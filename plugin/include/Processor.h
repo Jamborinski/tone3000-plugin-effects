@@ -291,6 +291,10 @@ public:
   // dip the audio.
   bool setBlockSlimSize(const std::string& blockId, double slimSize);
 
+  // Per-block stereo/mono choice for a stereo IR (ChainBlock::irStereoEnabled).
+  // Chain state, undoable. Rides the chain-edit fade like setBlockSlimSize.
+  bool setBlockIrStereo(const std::string& blockId, bool stereo);
+
   // Default NAM A2 size for newly added blocks (machine-wide user setting,
   // like multi-core), in the same slimmable-size domain. Existing blocks
   // keep their own per-block size; this only stamps blocks as loadTone
@@ -451,6 +455,12 @@ public:
   // the message thread.
   std::atomic<double> editorScale{1.0};
 
+  // Design px the user's window is taller than the design box at that scale
+  // (the content column stretches by it; see ui/core/WindowFit.h).
+  // Persisted with editorScale so the window reopens at the shape it was
+  // left in. 0 = the design's own aspect.
+  std::atomic<int> editorStretch{0};
+
   // Extra window height (design px) for persistent chrome strips, currently
   // just the hint bar. Persisted like editorScale so the next editor opens at
   // the height the UI's first paint will actually need, instead of growing a
@@ -512,7 +522,14 @@ public:
 
   // Tuner: enabled by the UI while the tuner screen is visible. Reads the raw
   // (pre-gain, pre-gate) input so gating never starves the pitch detector.
-  void setTunerEnabled(bool enabled) { tuner.setEnabled(enabled); }
+  // Closing the tuner also clears the mute, so the output can't stay silenced
+  // once the screen that offers the toggle is gone.
+  void setTunerEnabled(bool enabled) {
+    tuner.setEnabled(enabled);
+    if (!enabled) tunerMuted.store(false);
+  }
+  // Silences the output (faded) while the tuner screen is open; no effect otherwise.
+  void setTunerMuted(bool muted) { tunerMuted.store(muted); }
   juce::var getTunerReading() { return tuner.getReading(); }
 
   // Auto balance: one-shot chain energy match.
@@ -546,9 +563,9 @@ public:
   static juce::File getLogFile();
 
   // Location of the shared machine-wide settings file (the multi-core
-  // preference). Logged once at startup (see the constructor) so
-  // a "settings don't persist" report can be diagnosed straight from the
-  // log instead of guessed at.
+  // preference), in the app-data root (AppData.h). Logged once at startup
+  // (see the constructor) so a "settings don't persist" report can be
+  // diagnosed straight from the log instead of guessed at.
   static juce::File getSettingsFile();
 
   // PropertiesFile options for the native UI's per-machine preferences
@@ -1002,6 +1019,12 @@ private:
   // of stepping once per block. Audio thread only.
   juce::SmoothedValue<float> outputGainSmoother;
 
+  // Tuner mute: UI-set flag, faded through outputGainSmoother in the output
+  // stage. Only honoured while the tuner is enabled (setTunerEnabled(false)
+  // clears it).
+  std::atomic<bool> tunerMuted{false};
+  bool tunerMuteActive() const { return tunerMuted.load() && tuner.isEnabled(); }
+
   // Monotonic revision of everything getChainState() reports. Bumped on every
   // chain mutation (structure, params, load completion, stereo/side changes)
   // so the UI can cheaply skip resyncs when nothing changed. Mutable + const:
@@ -1197,6 +1220,7 @@ private:
     std::atomic<float>* pitchStep = nullptr;
     std::atomic<float>* pitchTonality = nullptr;
     std::atomic<float>* pitchWindow = nullptr;
+    std::atomic<float>* pitchMix = nullptr;
   } paramRefs;
   void resolveParamRefs();
 

@@ -25,6 +25,7 @@ TONE3000-CERTS/
 notes/
 build-ui/
 build-ui-release/
+build-ui-linux/
 
 # Local scratch + vendored deps
 .sp.py

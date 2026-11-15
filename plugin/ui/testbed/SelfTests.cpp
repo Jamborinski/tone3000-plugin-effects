@@ -21,9 +21,11 @@
 #include "core/Help.h"
 #include "core/KnobScale.h"
 #include "core/Labels.h"
+#include "core/MidiCatalog.h"
 #include "core/Pitch.h"
 #include "core/RichText.h"
 #include "core/TextFlow.h"
+#include "core/WindowFit.h"
 #include "model/ChainState.h"
 #include "model/Tone.h"
 #include "model/ToneQuery.h"
@@ -32,13 +34,22 @@
 #include "services/OAuth.h"
 #include "services/Pointer.h"
 #include "services/Tone3000Client.h"
+#include "services/Tone3000Session.h"
 #include "services/UiPrefs.h"
 #include "services/UpdateCheck.h"
+#include "views/Faceplate.h"
+#include "views/HintBar.h"
+#include "views/PluginHeader.h"
+#include "views/PresetBar.h"
+#include "views/block/BlockCard.h"
+#include "views/block/BlockDetail.h"
 #include "views/browser/FilterChip.h"
 #include "views/browser/Paginator.h"
 #include "views/browser/ToneCard.h"
+#include "views/gallery/ChainView.h"
 #include "views/gallery/GalleryGeometry.h"
 #include "views/gallery/EffectTile.h"
+#include "views/gallery/GalleryLane.h"
 #include "views/gallery/GalleryTile.h"
 #include "views/gallery/ToneTile.h"
 #include "views/block/BlockDetail.h"
@@ -47,6 +58,7 @@
 #include "views/nodeview/NodeViewToggle.h"
 #include "widgets/BackLink.h"
 #include "widgets/Avatar.h"
+#include "widgets/BackLink.h"
 #include "widgets/ChromeTextButton.h"
 #include "widgets/Clickable.h"
 #include "widgets/DbMeter.h"
@@ -58,6 +70,7 @@
 #include "widgets/Knob.h"
 #include "widgets/form/FormControls.h"
 #include "widgets/Popover.h"
+#include "widgets/QrCode.h"
 #include "widgets/SegmentedText.h"
 
 namespace t3k::ui::testbed {
@@ -603,6 +616,171 @@ struct Tone3000ClientTests : juce::UnitTest {
     expect(granted && granted->access == "A6" && granted->refresh == "R6");
   }
 };
+
+// Sign-in in a process with no browser (Config::signInViaApp, the iOS
+// AUv3): the device flow is the sign-in, and a sign-in made in the TONE3000
+// app is adopted from the shared preferences. Two UiPrefs on one file stand
+// in for the app's and the plugin's processes.
+struct Tone3000SessionTests : juce::UnitTest {
+  Tone3000SessionTests() : juce::UnitTest("Tone3000Session", "ui") {}
+
+  struct Process {
+    Process(const juce::File& file, juce::InterProcessLock& lock)
+        : props(file,
+                [&] {
+                  juce::PropertiesFile::Options o;
+                  o.millisecondsBeforeSaving = -1;
+                  o.processLock = &lock;
+                  return o;
+                }()),
+          prefs(&props, &lock) {}
+    juce::PropertiesFile props;
+    UiPrefs prefs;
+  };
+
+  struct Ears : ToneSession::Listener {
+    explicit Ears(const ToneSession& s) : session(s) {}
+    const ToneSession& session;
+    int sessionChanges = 0;
+    bool sawScreen = false;  // the flow was seen leaving (the sign-in screen came up)
+    void reset() { sessionChanges = 0, sawScreen = false; }
+    void sessionChanged() override { ++sessionChanges; }
+    void authFlowChanged() override {
+      sawScreen |= session.authFlow().phase == ToneSession::AuthFlow::Phase::leaving;
+    }
+  };
+
+  static void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+  void runTest() override {
+    using Phase = ToneSession::AuthFlow::Phase;
+    using DeviceState = ToneSession::AuthFlow::Device::State;
+    const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+    const auto* scenario = fixtures.find("main-stereo");
+    if (scenario == nullptr) {
+      expect(false, "main-stereo scenario missing");
+      return;
+    }
+    MockBackend backend(scenario->data);
+    ScriptedHttp http;
+    // The device endpoints as the server answers them: a code at once, then
+    // "not yet" to every poll until `approved` is set.
+    bool approved = false;
+    http.answer = [&](const HttpRequest& r) {
+      const auto path = r.url.toString(false);
+      if (path.endsWith("/oauth/device_authorization"))
+        return jsonResponse(200, R"({"device_code":"D1","user_code":"BCDF-GHJK",
+          "verification_uri":"https://www.tone3000.com/activate",
+          "verification_uri_complete":"https://www.tone3000.com/activate?user_code=BCDF-GHJK",
+          "expires_in":600,"interval":1})");
+      if (path.endsWith("/oauth/token"))
+        return approved ? jsonResponse(200, R"({"access_token":"A2","refresh_token":"R2","expires_in":3600})")
+                        : jsonResponse(400, R"({"error":"authorization_pending"})");
+      return jsonResponse(200, R"({"id":7,"username":"ada"})");
+    };
+    const auto file = juce::File::createTempFile("t3k-session.xml");
+    juce::InterProcessLock lock("TONE3000.ui-preferences.session-test");
+    Process app(file, lock), plugin(file, lock);
+    Tone3000Session::Config config;
+    config.apiOrigin = "https://api.test";
+    config.publishableKey = "pk_test";
+    config.signInViaApp = true;
+    Tone3000Session session(backend, plugin.prefs, http, config);
+    Ears ears(session);
+    session.addListener(&ears);
+    int browserOpens = 0;
+    session.onAuthenticated = [&] { ++browserOpens; };
+    const Tokens tokens{"A1", "R1", juce::Time::currentTimeMillis() + 3'600'000};
+    const auto access = [&] {
+      const auto t = Tokens::fromVar(plugin.prefs.getJson(UiPrefs::kTokens));
+      return t ? t->access : juce::String();
+    };
+    const auto deviceRequests = [&] {
+      return static_cast<int>(std::count_if(http.sent.begin(), http.sent.end(), [](const ScriptedHttp::Sent& s) {
+        return s.url.endsWith("/oauth/device_authorization");
+      }));
+    };
+
+    beginTest("signed out, login goes straight to the device code, no browser");
+    session.login(ToneSession::LoginIntent::plain);
+    const auto& flow = session.authFlow();
+    expect(flow.phase == Phase::leaving && flow.deviceOnly);
+    expect(flow.device && flow.device->state == DeviceState::waiting && flow.device->userCode == "BCDF-GHJK");
+    expect(flow.authorizeUrl.isEmpty());  // nothing to copy: there is no browser path
+    expectEquals(deviceRequests(), 1);
+    expect(!session.authenticated());
+
+    beginTest("the back arrow abandons it: the code poll and the app watch both stop");
+    session.cancelFlow();
+    expect(flow.phase == Phase::idle && !flow.device);
+    const auto polls = static_cast<int>(http.sent.size());
+    app.prefs.setJson(UiPrefs::kTokens, tokens.toVar());  // the app signs in after the dismissal
+    pump(Tone3000Session::kAppSignInPollMs + 300);
+    expect(flow.phase == Phase::idle);
+    expectEquals(ears.sessionChanges, 0);
+    expectEquals(static_cast<int>(http.sent.size()), polls);  // no device poll either
+    app.prefs.remove(UiPrefs::kTokens);
+
+    beginTest("the app signing in while the page is up finishes the flow by itself");
+    ears.reset();
+    session.login(ToneSession::LoginIntent::browse);
+    expect(flow.phase == Phase::leaving && flow.device.has_value());
+    app.prefs.setJson(UiPrefs::kTokens, tokens.toVar());
+    expect(!session.authenticated());  // not until the poll re-reads the file
+    pump(Tone3000Session::kAppSignInPollMs + 300);
+    expect(session.authenticated() && access() == "A1");
+    expect(flow.phase == Phase::idle && !flow.device);
+    expect(ears.sessionChanges >= 1);
+    expectEquals(browserOpens, 1);  // a browse-intent login still lands in the browser
+    expect(session.user().has_value() && session.user()->username == "ada");
+    session.logout();
+    app.prefs.sync();  // the app re-reads the file on its own schedule
+    expect(!session.authenticated() && !app.prefs.getJson(UiPrefs::kTokens).isObject());  // one sign-out for both
+
+    beginTest("the code being approved finishes it, and the app watch stops");
+    ears.reset();
+    http.sent.clear();
+    session.login(ToneSession::LoginIntent::plain);
+    expect(flow.phase == Phase::leaving && flow.deviceOnly);
+    approved = true;
+    pump(1500);  // the server's interval is 1 s
+    expect(session.authenticated() && access() == "A2");
+    expect(flow.phase == Phase::idle);
+    expectEquals(browserOpens, 1);  // plain intent: no browser
+    app.prefs.sync();
+    expect(Tokens::fromVar(app.prefs.getJson(UiPrefs::kTokens)).has_value());  // the app has them too
+    approved = false;
+
+    beginTest("already signed in by the app, a gated action simply goes ahead");
+    ears.reset();
+    http.sent.clear();
+    session.login(ToneSession::LoginIntent::plain);
+    expect(flow.phase == Phase::idle);
+    expect(!ears.sawScreen);  // never showed the page
+    expectEquals(deviceRequests(), 0);
+
+    beginTest("a loopback that will not bind falls back to the device code");
+    session.logout();
+    http.sent.clear();
+    auto unbound = config;
+    unbound.signInViaApp = false;
+    unbound.loopbackAddress = "192.0.2.1";  // TEST-NET-1: on no interface
+    Tone3000Session desktop(backend, plugin.prefs, http, unbound);
+    desktop.login(ToneSession::LoginIntent::plain);
+    const auto& fallback = desktop.authFlow();
+    expect(fallback.phase == Phase::leaving && !fallback.deviceOnly);
+    expect(fallback.device && fallback.device->state == DeviceState::waiting);
+    expect(fallback.authorizeUrl.isEmpty());  // no listener, so no link to copy
+    expectEquals(deviceRequests(), 1);
+    approved = true;
+    pump(1500);
+    expect(desktop.authenticated() && fallback.phase == Phase::idle);
+
+    session.removeListener(&ears);
+    file.deleteFile();
+  }
+};
+
 
 struct DragScrollerTests : juce::UnitTest {
   DragScrollerTests() : juce::UnitTest("DragScroller", "ui") {}
@@ -2625,6 +2803,270 @@ struct BlockSizeToggleTests : juce::UnitTest {
   }
 };
 
+// The block card's "=" button shows when the card opens with Per-Block
+// Normalization on, and follows the setting while open (issue #269).
+struct BlockNormalizeControlTests : juce::UnitTest {
+  BlockNormalizeControlTests() : juce::UnitTest("Block normalize control", "ui") {}
+
+  static void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+  static Clickable* named(juce::Component& root, const juce::String& name) {
+    return dynamic_cast<Clickable*>(drive::find(root, [&](juce::Component& c) {
+      auto* b = dynamic_cast<Clickable*>(&c);
+      return b != nullptr && b->accessibleName() == name && c.isShowing()
+             && c.findParentComponentOfClass<BlockCard>() != nullptr;
+    }));
+  }
+  static Clickable* button(juce::Component& root) { return named(root, "Normalize"); }
+
+  // The scenario with the setting already saved.
+  static Scenario withSetting(const Scenario& base, bool on) {
+    Scenario copy{base.id, base.data.clone(), base.hasDrive};
+    auto* storage = new juce::DynamicObject();
+    storage->setProperty(UiPrefs::kShowBlockNormalizeControl, on ? "true" : "false");
+    copy.data.getDynamicObject()->setProperty("localStorage", juce::var(storage));
+    return copy;
+  }
+
+  void runTest() override {
+    const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+    const auto* detail = fixtures.find("main-detail");
+    if (detail == nullptr) {
+      expect(false, "main-detail scenario missing");
+      return;
+    }
+
+    beginTest("a card opened with the setting on shows the button, beside the Out knob");
+    {
+      MockBackend backend(detail->data);
+      juce::DocumentWindow window("block normalize", juce::Colours::black, 0);
+      ScaledHost host(backend, withSetting(*detail, true), fixtures.root);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      pump(400);
+      auto& root = host.pluginRoot();
+      auto* card = dynamic_cast<BlockCard*>(
+          drive::find(root, [](juce::Component& c) { return dynamic_cast<BlockCard*>(&c) != nullptr; }));
+      expect(card != nullptr);
+      if (card == nullptr) return;
+      auto* normalize = button(root);
+      expect(normalize != nullptr);
+      if (normalize != nullptr) {
+        // Laid out in the card's bottom-right corner.
+        const auto inCard = card->getLocalArea(normalize, normalize->getLocalBounds());
+        expect(!inCard.isEmpty() && card->getLocalBounds().contains(inCard));
+        expect(inCard.getCentreX() > card->getWidth() / 2 && inCard.getCentreY() > card->getHeight() / 2);
+      }
+
+      beginTest("the button follows the setting while the card is open");
+      root.services().prefs.setBool(UiPrefs::kShowBlockNormalizeControl, false);
+      pump(30);
+      expect(button(root) == nullptr);
+      root.services().prefs.setBool(UiPrefs::kShowBlockNormalizeControl, true);
+      pump(30);
+      expect(button(root) != nullptr);
+
+      beginTest("the EQ view hides it and the tone view brings it back");
+      auto* eq = named(root, "EQ");
+      expect(eq != nullptr);
+      if (eq == nullptr) return;
+      drive::click(root, *eq);
+      pump(30);
+      expect(button(root) == nullptr);
+      // A setting change must not show it over the EQ.
+      root.services().prefs.setBool(UiPrefs::kShowBlockNormalizeControl, false);
+      root.services().prefs.setBool(UiPrefs::kShowBlockNormalizeControl, true);
+      pump(30);
+      expect(button(root) == nullptr);
+      drive::click(root, *eq);
+      pump(30);
+      expect(button(root) != nullptr);
+      window.setVisible(false);
+    }
+
+    beginTest("a card opened with the setting off has no button");
+    {
+      MockBackend backend(detail->data);
+      juce::DocumentWindow window("block normalize", juce::Colours::black, 0);
+      ScaledHost host(backend, withSetting(*detail, false), fixtures.root);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      pump(400);
+      auto& root = host.pluginRoot();
+      expect(named(root, "EQ") != nullptr);  // the card is up
+      expect(button(root) == nullptr);
+      window.setVisible(false);
+    }
+  }
+};
+
+// An IR block's card shows whether the IR runs stereo or mono, and why. The
+// glyph is a button only where the choice is the user's, and the output
+// meter splits while an IR runs stereo (issue #122).
+struct IrImageTests : juce::UnitTest {
+  IrImageTests() : juce::UnitTest("IR stereo indicator", "ui") {}
+
+  static void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+  static Clickable* button(juce::Component& root) {
+    return dynamic_cast<Clickable*>(drive::find(root, [](juce::Component& c) {
+      const auto help = c.getHelpText();
+      return dynamic_cast<Clickable*>(&c) != nullptr && c.isShowing() &&
+             (help.startsWith("Stereo IR") || help.startsWith("Mono IR")) &&
+             c.findParentComponentOfClass<BlockCard>() != nullptr;
+    }));
+  }
+
+  static bool meterSplit(juce::Component& root) {
+    auto* out = dynamic_cast<DbMeter*>(
+        drive::find(root, [](juce::Component& c) { return c.getName() == "output meter"; }));
+    return out != nullptr && out->stereo();
+  }
+
+  // The ids of the Out meter columns the card shows, left to right.
+  static juce::String outColumns(juce::Component& root) {
+    juce::StringArray ids;
+    drive::find(root, [&](juce::Component& c) {
+      auto* m = dynamic_cast<LiveDotMeter*>(&c);
+      if (m != nullptr && c.isShowing() && m->id().contains(":out")) ids.add(m->id());
+      return false;
+    });
+    ids.sort(false);
+    return ids.joinIntoString("|");
+  }
+
+  // What the processor would report for the scenario's IR block (blk-3).
+  static void report(juce::var chain, const char* image) {
+    for (auto& block : *chain["chain"].getArray())
+      if (block["blockId"].toString() == "blk-3") block.getDynamicObject()->setProperty("irImage", image);
+    chain.getDynamicObject()->setProperty("stereoIrActive", juce::String(image) == "stereo");
+  }
+
+  static juce::String reported(MockBackend& backend) {
+    for (const auto& block : *backend.getChainState(-1)["chain"].getArray())
+      if (block["blockId"].toString() == "blk-3") return block["irImage"].toString();
+    return {};
+  }
+
+  // main-detail with the card open on `blockId` and the IR reporting `image`.
+  static Scenario opened(const Scenario& base, const char* blockId, const char* image) {
+    Scenario copy{base.id, base.data.clone(), base.hasDrive};
+    copy.data["sessionStorage"].getDynamicObject()->setProperty("t3k.detailBlockId", blockId);
+    report(copy.data["chain"], image);
+    return copy;
+  }
+
+  void runTest() override {
+    const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+    const auto* detail = fixtures.find("main-detail");
+    if (detail == nullptr) {
+      expect(false, "main-detail scenario missing");
+      return;
+    }
+
+    {
+      const auto scenario = opened(*detail, "blk-3", "stereo");
+      MockBackend backend(scenario.data);
+      juce::DocumentWindow window("ir stereo", juce::Colours::black, 0);
+      ScaledHost host(backend, scenario, fixtures.root);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      pump(400);
+      auto& root = host.pluginRoot();
+
+      beginTest("a stereo IR shows a lit button and splits the output meter");
+      auto* stereo = button(root);
+      expect(stereo != nullptr);
+      if (stereo == nullptr) return;
+      expectEquals(stereo->getHelpText(), help::text(help::Key::irStereo));
+      expect(stereo->isEnabled());
+      expect(meterSplit(root));
+      expectEquals(outColumns(root), juce::String("block:blk-3:out:l|block:blk-3:out:r"));
+
+      beginTest("a click picks mono, and the meters go back to one column");
+      drive::click(root, *stereo);
+      pump(30);
+      expectEquals(reported(backend), juce::String("mono-user"));
+      expectEquals(stereo->getHelpText(), help::text(help::Key::irMonoUser));
+      expect(stereo->isEnabled());
+      expect(!meterSplit(root));
+      expectEquals(outColumns(root), juce::String("block:blk-3:out"));
+
+      beginTest("a second click brings stereo back");
+      drive::click(root, *stereo);
+      pump(30);
+      expectEquals(reported(backend), juce::String("stereo"));
+      expectEquals(stereo->getHelpText(), help::text(help::Key::irStereo));
+      expect(meterSplit(root));
+      expectEquals(outColumns(root), juce::String("block:blk-3:out:l|block:blk-3:out:r"));
+
+      beginTest("Spread on: the IR reads mono, names Spread, and has no choice to make");
+      auto* spread = root.services().backend.parameter("spreadEnabled");
+      spread->setValueNotifyingHost(1.0f);
+      pump(30);
+      expectEquals(stereo->getHelpText(), help::text(help::Key::irMonoSpread));
+      expect(!stereo->isEnabled());
+      expectEquals(outColumns(root), juce::String("block:blk-3:out"));
+      drive::click(root, *stereo);
+      pump(30);
+      expectEquals(reported(backend), juce::String("stereo"));
+      spread->setValueNotifyingHost(0.0f);
+      pump(30);
+      expectEquals(stereo->getHelpText(), help::text(help::Key::irStereo));
+      expect(stereo->isEnabled());
+
+      beginTest("a mono reason from the chain or the rig is display only");
+      const std::pair<const char*, help::Key> reasons[] = {
+          {"mono-file", help::Key::irMonoFile},
+          {"mono-nam-after", help::Key::irMonoNamAfter},
+          {"mono-stereo-chains", help::Key::irMonoStereoChains},
+          {"mono-dual-mono", help::Key::irMonoDualMono},
+          {"mono-output", help::Key::irMonoOutput},
+      };
+      for (const auto& [image, key] : reasons) {
+        auto chain = backend.getChainState(-1);
+        report(chain, image);
+        backend.setChain(chain);
+        pump(100);
+        expectEquals(stereo->getHelpText(), help::text(key), image);
+        expect(!stereo->isEnabled(), image);
+        drive::click(root, *stereo);
+        pump(30);
+        expectEquals(reported(backend), juce::String(image));
+        expect(!meterSplit(root), image);
+      }
+      window.setVisible(false);
+    }
+
+    beginTest("a block's output level parses per channel, or as one value for both");
+    {
+      const auto levels = MeterLevels::parse(juce::JSON::parse(
+          R"({"blocks": {"a": {"in": -20, "out": -6, "outLR": [-6, -12]}, "b": {"in": -20, "out": -9}}})"));
+      expectEquals(static_cast<int>(levels.blocks.size()), 2);
+      if (levels.blocks.size() != 2) return;
+      expectEquals(levels.blocks[0].outLR[0], -6.0f);
+      expectEquals(levels.blocks[0].outLR[1], -12.0f);
+      expectEquals(levels.blocks[1].outLR[0], -9.0f);
+      expectEquals(levels.blocks[1].outLR[1], -9.0f);
+    }
+
+    beginTest("a NAM block has no stereo/mono button");
+    {
+      const auto scenario = opened(*detail, "blk-2", "stereo");
+      MockBackend backend(scenario.data);
+      juce::DocumentWindow window("ir stereo", juce::Colours::black, 0);
+      ScaledHost host(backend, scenario, fixtures.root);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      pump(400);
+      auto& root = host.pluginRoot();
+      expect(drive::find(root, [](juce::Component& c) { return dynamic_cast<BlockCard*>(&c) != nullptr; }) != nullptr);
+      expect(button(root) == nullptr);
+      window.setVisible(false);
+    }
+  }
+};
+
 // Committing a typed CC number swaps the listening row for a mapping row of
 // the same height. The form host only re-flows on a height change, so the
 // card has to place its new rows itself or they sit at 0×0 and the card
@@ -2699,6 +3141,145 @@ struct MidiMapCommitTests : juce::UnitTest {
     expect(state && state->mappings.empty());
     expect(named(root, "Remove") == nullptr);
     window.setVisible(false);
+  }
+};
+
+// The tuner's speaker toggle: each click flips the backend mute and swaps the
+// button's name (its accessible title), and the choice is saved, so the
+// tuner reopens the way it was left.
+struct TunerMuteTests : juce::UnitTest {
+  TunerMuteTests() : juce::UnitTest("Tuner mute", "ui") {}
+
+  static void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+  static juce::Button* named(juce::Component& root, const juce::String& name) {
+    return dynamic_cast<juce::Button*>(
+        drive::find(root, [&](juce::Component& c) { return c.getName() == name && c.isShowing(); }));
+  }
+
+  void runTest() override {
+    const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+    const auto* scenario = fixtures.find("main-stereo");
+    if (scenario == nullptr) {
+      expect(false, "main-stereo scenario missing");
+      return;
+    }
+    MockBackend backend(scenario->data);
+    juce::DocumentWindow window("tuner mute", juce::Colours::black, 0);
+    ScaledHost host(backend, *scenario, fixtures.root);
+    window.setContentNonOwned(&host, true);
+    window.setVisible(true);
+    pump(400);
+    auto& root = host.pluginRoot();
+    root.setTunerShown(true);
+    pump(100);
+
+    beginTest("the tuner opens unmuted");
+    auto* mute = named(root, "Mute output");
+    expect(mute != nullptr, "no mute toggle on the tuner");
+    if (mute == nullptr) return;
+    expect(!backend.tunerMuted());
+
+    beginTest("a click mutes, and the toggle offers to unmute");
+    mute->onClick();
+    expect(backend.tunerMuted());
+    expect(named(root, "Mute output") == nullptr);
+    expect(named(root, "Unmute output") == mute);
+
+    beginTest("a second click unmutes");
+    mute->onClick();
+    expect(!backend.tunerMuted());
+    expect(named(root, "Mute output") == mute);
+
+    beginTest("closing a muted tuner brings the output back");
+    mute->onClick();
+    root.setTunerShown(false);
+    pump(50);
+    expect(!backend.tunerMuted());
+
+    beginTest("a reopened tuner is still muted");
+    root.setTunerShown(true);
+    pump(100);
+    expect(backend.tunerMuted());
+    auto* unmute = named(root, "Unmute output");
+    expect(unmute != nullptr);
+    if (unmute == nullptr) return;
+
+    beginTest("unmuting is kept the same way");
+    unmute->onClick();
+    root.setTunerShown(false);
+    pump(50);
+    root.setTunerShown(true);
+    pump(100);
+    expect(!backend.tunerMuted());
+    expect(named(root, "Mute output") != nullptr);
+    window.setVisible(false);
+
+    beginTest("a new editor opens the tuner muted too");
+    Scenario saved{scenario->id, scenario->data.clone(), scenario->hasDrive};
+    auto* storage = new juce::DynamicObject();
+    storage->setProperty(UiPrefs::kTunerMuted, "true");
+    saved.data.getDynamicObject()->setProperty("localStorage", juce::var(storage));
+    MockBackend nextBackend(saved.data);
+    ScaledHost nextHost(nextBackend, saved, fixtures.root);
+    nextHost.pluginRoot().setTunerShown(true);
+    pump(100);
+    expect(nextBackend.tunerMuted());
+  }
+};
+
+// The preset browser's "PC n" label gets a box at least as wide as its text;
+// a narrower one draws as "PC…" (issue #257).
+struct PresetPcLabelTests : juce::UnitTest {
+  PresetPcLabelTests() : juce::UnitTest("Preset PC label", "ui") {}
+
+  void runTest() override {
+    beginTest("every program number fits its label");
+    for (int pc = 0; pc < 128; ++pc) {
+      const auto text = Fonts::width(Fonts::mono(PresetBar::kPcLabelPx), "PC " + juce::String(pc));
+      expect(static_cast<float>(PresetBar::pcLabelWidth(pc)) >= text, "PC " + juce::String(pc));
+    }
+  }
+};
+
+// A MIDI control mapped to the tuner opens and closes the tuner screen, and
+// leaves Settings to show it.
+struct TunerMidiToggleTests : juce::UnitTest {
+  TunerMidiToggleTests() : juce::UnitTest("Tuner MIDI toggle", "ui") {}
+
+  static void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+  void runTest() override {
+    const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+    const auto* scenario = fixtures.find("main-mono");
+    if (scenario == nullptr) {
+      expect(false, "main-mono scenario missing");
+      return;
+    }
+    MockBackend backend(scenario->data);
+    ScaledHost host(backend, *scenario, fixtures.root);
+    pump(100);
+    auto& root = host.pluginRoot();
+
+    beginTest("the tuner is a mappable toggle");
+    const auto* target = midi::targetById("tuner");
+    expect(target != nullptr && target->kind == midi::TargetKind::toggle);
+
+    beginTest("each press opens or closes the tuner");
+    expect(!root.tunerShown());
+    backend.fireTunerToggle();
+    expect(root.tunerShown());
+    backend.fireTunerToggle();
+    expect(!root.tunerShown());
+
+    beginTest("opening it from Settings closes Settings");
+    root.openSettings();
+    pump(50);
+    expect(root.settings() != nullptr);
+    backend.fireTunerToggle();
+    pump(50);
+    expect(root.tunerShown());
+    expect(root.settings() == nullptr);
   }
 };
 
@@ -3063,9 +3644,241 @@ struct FaceplateDualMonoTests : juce::UnitTest {
   }
 };
 
+// core/WindowFit: the width picks the scale, a taller box stretches the
+// column, a shorter one letterboxes; the constrainer's minimum height follows
+// the width. Then the screens' response to a stretched column, through the
+// same ScaledHost the captures use: header, faceplate and hint bar hold their
+// heights, the titles stay put and the lanes / block card centre in the room.
+struct WindowFitTests : juce::UnitTest {
+  WindowFitTests() : juce::UnitTest("Window fit", "ui") {}
+
+  static void pump(int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); }
+
+  template <typename T>
+  static T* findView(juce::Component& root) {
+    return dynamic_cast<T*>(drive::find(root, [](juce::Component& c) { return dynamic_cast<T*>(&c) != nullptr; }));
+  }
+
+  // The scenario with the column stretched by `stretch` design px.
+  static Scenario stretched(const Scenario& base, int stretch) {
+    Scenario copy{base.id, base.data.clone(), base.hasDrive};
+    copy.data.getDynamicObject()->setProperty("stretch", stretch);
+    return copy;
+  }
+
+  void runTest() override {
+    using design::fit;
+    constexpr int kMinH = design::kHeight + design::kHintHeight;  // 614: the design box with the hint bar
+
+    beginTest("the design box at any scale fits exactly");
+    expectWithinAbsoluteError(fit(1024, kMinH, kMinH).scale, 1.0, 1e-9);
+    expectEquals(fit(1024, kMinH, kMinH).stretch, 0);
+    expectWithinAbsoluteError(fit(2048, 2 * kMinH, kMinH).scale, 2.0, 1e-9);
+    expectEquals(fit(2048, 2 * kMinH, kMinH).stretch, 0);
+
+    beginTest("a taller box keeps the width's scale and stretches by the surplus");
+    const auto ipad = fit(1024, 768, kMinH);  // a 4:3 screen at 1x
+    expectWithinAbsoluteError(ipad.scale, 1.0, 1e-9);
+    expectEquals(ipad.stretch, 768 - kMinH);
+    const auto scaled = fit(1536, 1152, kMinH);  // the same shape at 1.5x
+    expectWithinAbsoluteError(scaled.scale, 1.5, 1e-9);
+    expectEquals(scaled.stretch, 768 - kMinH);
+    expectEquals(fit(1024, 614 + 7, kMinH).stretch, 7);
+
+    beginTest("the stretch is capped");
+    expectEquals(fit(1024, kMinH + design::kMaxStretch + 300, kMinH).stretch, design::kMaxStretch);
+
+    beginTest("a box too short for its width scales by height and letterboxes, with no stretch");
+    const auto squat = fit(1024, 500, kMinH);
+    expectWithinAbsoluteError(squat.scale, 500.0 / kMinH, 1e-9);
+    expectEquals(squat.stretch, 0);
+    expect(fit(0, 0, kMinH).scale > 0.0, "an unsized box still fits at a positive scale");
+
+    beginTest("the constrainer's height range follows the width");
+    design::FitConstrainer c;
+    c.setMinDesignHeight(kMinH);
+    expectEquals(c.minHeightFor(1024), kMinH);
+    expectEquals(c.minHeightFor(2048), 2 * kMinH);
+    expectEquals(c.maxHeightFor(1024), kMinH + design::kMaxStretch);
+    const juce::Rectangle<int> limits(0, 0, 10000, 10000);
+    auto check = [&](juce::Rectangle<int> b, bool top = false) {
+      const auto previous = b;
+      c.checkBounds(b, previous, limits, top, false, !top, true);
+      return b;
+    };
+    expectEquals(check({0, 0, 1024, 500}).getHeight(), kMinH);                     // under the minimum: raised
+    expectEquals(check({0, 0, 1536, 700}).getHeight(), c.minHeightFor(1536));      // wider: the minimum rises with it
+    expectEquals(check({0, 0, 1024, 700}).getHeight(), 700);                       // taller is allowed
+    expectEquals(check({0, 0, 1024, 5000}).getHeight(), c.maxHeightFor(1024));     // up to the cap
+    expectEquals(check({0, 0, 800, 400}).getWidth(), design::kWidth);              // the width floors at 1x
+    expectEquals(check({0, 0, 800, 400}).getHeight(), kMinH);
+    expectEquals(check({0, 0, 3000, 3000}).getWidth(), juce::roundToInt(design::kWidth * design::kMaxScale));
+    expectEquals(check({0, 100, 1024, 500}, /*top=*/true).getBottom(), 600);        // a top drag keeps the bottom
+    expectEquals(check({0, 100, 1024, 500}, /*top=*/true).getHeight(), kMinH);
+
+    const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+    const auto* mono = fixtures.find("main-mono");
+    const auto* detail = fixtures.find("main-detail");
+    if (mono == nullptr || detail == nullptr) {
+      expect(false, "main-mono / main-detail scenarios missing");
+      return;
+    }
+    constexpr int kStretch = 160;
+
+    beginTest("the root takes the stretch into its column; header, faceplate and hint bar hold");
+    {
+      MockBackend backend(mono->data);
+      ScaledHost host(backend, stretched(*mono, kStretch), fixtures.root);
+      pump(100);
+      auto& root = host.pluginRoot();
+      expectEquals(host.getHeight(), kMinH + kStretch);
+      expectEquals(root.stretch(), kStretch);
+      expectEquals(root.designHeight(), kMinH + kStretch);
+      expectWithinAbsoluteError(root.services().zoom.factor(), 1.0, 1e-9);
+      auto* header = findView<PluginHeader>(root);
+      auto* plate = findView<Faceplate>(root);
+      auto* hints = findView<HintBar>(root);
+      auto* chain = findView<ChainView>(root);
+      expect(header != nullptr && plate != nullptr && hints != nullptr && chain != nullptr);
+      if (header == nullptr || plate == nullptr || hints == nullptr || chain == nullptr) return;
+      expectEquals(header->getHeight(), design::kHeaderHeight);
+      expectEquals(root.getLocalArea(header, header->getLocalBounds()).getY(), 0);
+      expectEquals(plate->getHeight(), design::kPlateHeight);
+      const auto plateInRoot = root.getLocalArea(plate, plate->getLocalBounds());
+      expectEquals(plateInRoot.getBottom(), design::kHeight + kStretch);
+      const auto hintsInRoot = root.getLocalArea(hints, hints->getLocalBounds());
+      expectEquals(hintsInRoot.getY(), design::kHeight + kStretch);
+      expectEquals(hintsInRoot.getBottom(), root.getHeight());
+      expectEquals(chain->getHeight(), design::kColumnHeight + kStretch);
+
+      beginTest("the gallery keeps its title in place and centres the lanes in the room");
+      const auto scroller = chain->scroller().getBounds();
+      expectEquals(scroller.getY(), ChainView::kPadY);  // the title's row stays under the header
+      expectEquals(scroller.getHeight(), design::kColumnHeight + kStretch - 2 * ChainView::kPadY);
+      auto* lane = findView<GalleryLane>(root);
+      expect(lane != nullptr);
+      if (lane == nullptr) return;
+      const auto laneInChain = chain->getLocalArea(lane, lane->getLocalBounds());
+      // Within a pixel of centre (integer halves on both sides).
+      expectWithinAbsoluteError(laneInChain.getCentreY(), chain->getHeight() / 2, 1);
+    }
+
+    beginTest("without stretch nothing moves");
+    {
+      MockBackend backend(mono->data);
+      ScaledHost host(backend, *mono, fixtures.root);
+      pump(100);
+      auto& root = host.pluginRoot();
+      expectEquals(root.stretch(), 0);
+      expectEquals(host.getHeight(), kMinH);
+      auto* chain = findView<ChainView>(root);
+      expect(chain != nullptr);
+      if (chain == nullptr) return;
+      expectEquals(chain->getHeight(), design::kColumnHeight);
+      expectEquals(chain->scroller().getY(), ChainView::kPadY);
+    }
+
+    beginTest("the block detail keeps its back link in place and centres the card below it");
+    {
+      MockBackend backend(detail->data);
+      ScaledHost host(backend, stretched(*detail, kStretch), fixtures.root);
+      pump(400);
+      auto& root = host.pluginRoot();
+      auto* view = findView<BlockDetail>(root);
+      auto* back = findView<BackLink>(root);
+      auto* card = findView<BlockCard>(root);
+      expect(view != nullptr && back != nullptr && card != nullptr);
+      if (view == nullptr || back == nullptr || card == nullptr) return;
+      expectEquals(view->getHeight(), design::kColumnHeight + kStretch);
+      expectEquals(view->getLocalArea(back, back->getLocalBounds()).getY(), BlockDetail::kPadY);
+      const auto cardInView = view->getLocalArea(card, card->getLocalBounds());
+      expectEquals(cardInView.getY(), kStretch / 2 + BlockDetail::kPadY + BackLink::kHeight + BlockDetail::kBackGap);
+      expectEquals(view->getHeight() - cardInView.getBottom(), kStretch / 2 + BlockDetail::kPadY);
+    }
+
+    beginTest("a stretched window gives the strip its chrome from the stretch, not the scale");
+    {
+      MockBackend backend(mono->data);
+      // Hints off: the window opens at the core height plus the stretch.
+      auto scenario = stretched(*mono, kStretch);
+      scenario.data.getDynamicObject()->setProperty("hints", false);
+      ScaledHost host(backend, scenario, fixtures.root);
+      pump(100);
+      auto& root = host.pluginRoot();
+      expectEquals(root.stretch(), kStretch);
+      expectEquals(host.getHeight(), design::kHeight + kStretch);
+      // A host that refuses the grow: the column gives up the strip's height.
+      const int before = host.getHeight();
+      root.services().hints.setEnabled(true);
+      pump(50);
+      expectEquals(host.getHeight(), before + design::kHintHeight);  // the grow was asked for
+      host.setSize(host.getWidth(), before);  // the refusal
+      pump(50);
+      expectWithinAbsoluteError(root.services().zoom.factor(), 1.0, 1e-9);
+      expectEquals(root.stretch(), kStretch - design::kHintHeight);
+      expectEquals(root.designHeight(), before);
+    }
+  }
+};
+
+// AuthFlow::deviceOnly (the iOS AUv3): Login opens the sign-in screen on
+// the device page itself, with no Copy Link (the app line under the cards
+// is in the scenario capture); the expired code offers New code alone.
+// Drives the `load-oauth-app-device*` scenarios.
+struct DeviceOnlySignInTests : juce::UnitTest {
+  DeviceOnlySignInTests() : juce::UnitTest("Sign-in: device only", "ui") {}
+
+  void runTest() override {
+    using Phase = ToneSession::AuthFlow::Phase;
+    {
+      beginTest("Login lands on the device page: code shown, nothing to copy");
+      LiveScenario live(*this, "load-oauth-app-device");
+      if (live.backend == nullptr || live.peer == nullptr) return;
+      auto& root = live.root();
+      live.drive();  // Account: → Login
+      const auto& flow = root.services().session.authFlow();
+      expect(flow.phase == Phase::leaving && flow.deviceOnly && flow.device.has_value());
+      expect(root.signInShown());
+      auto* screen = drive::find(root, [](juce::Component& c) { return c.getName() == "sign in"; });
+      expect(screen != nullptr);
+      if (screen == nullptr) return;
+      const auto shown = [&](const juce::String& name) {
+        auto* b = drive::buttonNamed(*screen, name);
+        return b != nullptr && b->isShowing();
+      };
+      expect(!shown("Copy Link"), "Copy Link has no URL to copy in an extension");
+      expect(!shown("Sign in on a different device"), "the device page is the page");
+      expect(drive::find(*screen, [](juce::Component& c) { return dynamic_cast<QrCode*>(&c) != nullptr && c.isShowing(); }) !=
+             nullptr);
+
+      beginTest("the back arrow abandons the flow and takes the screen down");
+      if (auto* back = drive::find(*screen, [](juce::Component& c) { return dynamic_cast<BackLink*>(&c) != nullptr; }))
+        drive::click(root, *back);
+      expect(LiveScenario::until([&] { return !root.signInShown(); }));
+      expect(flow.phase == Phase::idle);
+    }
+    {
+      beginTest("an expired code offers New code alone");
+      LiveScenario live(*this, "load-oauth-app-device-expired");
+      if (live.backend == nullptr || live.peer == nullptr) return;
+      auto& root = live.root();
+      live.drive();
+      auto* screen = drive::find(root, [](juce::Component& c) { return c.getName() == "sign in"; });
+      expect(screen != nullptr);
+      if (screen == nullptr) return;
+      auto* newCode = drive::buttonNamed(*screen, "New code");
+      expect(newCode != nullptr && newCode->isShowing());
+      auto* copy = drive::buttonNamed(*screen, "Copy Link");
+      expect(copy == nullptr || !copy->isShowing(), "no authorize URL to copy in an extension");
+    }
+  }
+};
+
+
 HtmlTests htmlTests;
 FontTests fontTests;
 RichFlowTests richFlowTests;
+WindowFitTests windowFitTests;
 AccessibilityTests accessibilityTests;
 FocusPolicyTests focusPolicyTests;
 SettingsKeyboardTests settingsKeyboardTests;
@@ -3079,7 +3892,12 @@ GlowCornerTests glowCornerTests;
 PresetReorderTests presetReorderTests;
 ChainCrossLaneDragTests chainCrossLaneDragTests;
 BlockSizeToggleTests blockSizeToggleTests;
+BlockNormalizeControlTests blockNormalizeControlTests;
+IrImageTests irImageTests;
 MidiMapCommitTests midiMapCommitTests;
+TunerMuteTests tunerMuteTests;
+TunerMidiToggleTests tunerMidiToggleTests;
+PresetPcLabelTests presetPcLabelTests;
 KnobReadoutTests knobReadoutTests;
 FaceplateEffectsTests faceplateEffectsTests;
 FaceplateDualMonoTests faceplateDualMonoTests;
@@ -3092,6 +3910,8 @@ PaginatorTests paginatorTests;
 DragScrollerTests dragScrollerTests;
 UiPrefsTests uiPrefsTests;
 Tone3000ClientTests tone3000ClientTests;
+Tone3000SessionTests tone3000SessionTests;
+DeviceOnlySignInTests deviceOnlySignInTests;
 ToneModelTests toneModelTests;
 ToneQueryTests toneQueryTests;
 ReadoutTests readoutTests;

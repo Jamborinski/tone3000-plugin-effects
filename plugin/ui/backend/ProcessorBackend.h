@@ -60,6 +60,7 @@ public:
                          int bits, double sampleRate) override;
   juce::var getConvPreview(const std::string& blockId) override;
   bool setBlockSlimSize(const std::string& blockId, double slimSize) override;
+  bool setBlockIrStereo(const std::string& blockId, bool stereo) override;
   bool setBlockEqBand(const std::string& blockId, int bandIndex, const juce::var& band) override;
   bool setBlockEqEnabled(const std::string& blockId, bool enabled) override;
   bool setBlockEqPre(const std::string& blockId, bool pre) override;
@@ -100,6 +101,7 @@ public:
 
   juce::var getMeterLevels() override;
   void setTunerEnabled(bool enabled) override;
+  void setTunerMuted(bool muted) override;
   juce::var getTunerReading() override;
   void startAutoBalance() override;
   void cancelAutoBalance() override;

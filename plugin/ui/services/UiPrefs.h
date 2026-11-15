@@ -66,6 +66,7 @@ public:
   // block grid + parameter strip, views/nodeview). View only — no block
   // param, no chain-state effect; the node grid maps the SAME left lane.
   static constexpr const char* kNodeView = "t3k.nodeView";
+  static constexpr const char* kTunerMuted = "t3k.tunerMuted";
   static constexpr const char* kTokens = "t3k_tokens";
   static constexpr const char* kCachedUser = "t3k.cachedUser";
   static constexpr const char* kUpdateNotice = "t3k.updateNotice";
