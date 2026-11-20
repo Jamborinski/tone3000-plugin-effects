@@ -438,7 +438,7 @@ CircCoeffs computeDmbj(double bass, double mid, double treb) {
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
   const double RT = RT2;
-  const double RVt = taperLog(0.30, 1);
+  const double RVt = 1.0;  // Rv is output volume, not tone — fixed at max
   const double RV2 = RVfull * RVt;
   const double RV1 = RVfull - RV2;
   const double RV = RV2;
@@ -1257,7 +1257,7 @@ CircCoeffs computeDmbr(double bass, double mid, double treb) {
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
   const double RT = RT2;
-  const double RVt = taperLog(0.30, 1);
+  const double RVt = 1.0;  // Rv is output volume, not tone — fixed at max
   const double RV2 = RVfull * RVt;
   const double RV1 = RVfull - RV2;
   const double RV = RV2;

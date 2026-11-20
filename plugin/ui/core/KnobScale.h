@@ -968,9 +968,9 @@ inline const KnobScale& ampFilterMode() {
 // 29 real amp tone stacks).
 inline const KnobScale& ampToneStackStyle() {
   static const char* const names[28] = {
-      "Generic", "BF TMB", "BF TB", "BLOND", "Brownface", "TWD BMAN",
+      "Generic", "BF TMB", "BF TB", "Blond", "Brownface", "TWD BMAN",
       "TWD DLX (Bright)", "TWD DLX (Normal)", "TWD WP", "TWD PRN",
-      "TWD PRN2", "TWD Era", "PRO J", "Plexi", "VX Chime",
+      "TWD PRN2", "TWD Era", "Pro J", "Plexi", "VX Chime",
       "HW DR", "HW CP", "D Jazz", "D Rock", "JP Bass",
       "RUS-60", "RUS-100H", "Tilt", "Seesaw", "Bell", "Console 73"};
   static const KnobScale s = [] {

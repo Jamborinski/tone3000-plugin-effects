@@ -1070,7 +1070,7 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(scales::ampToneStackStyle().format(1.0), juce::String("Console 73"));
     expectWithinAbsoluteError(knobToStored(scales::ampToneStackStyle(), 5.0 / 25), 5.0, 1e-9);
     expectEquals(scales::ampToneStackStyle().format(knobFromStored(scales::ampToneStackStyle(), 3.0)),
-                 juce::String("BLOND"));
+                 juce::String("Blond"));
     expectEquals(scales::ampToneStackStyle().steps.value_or(0), 26);
     // Pre/Post: 2 detents, stored is exactly 0/1.
     expectEquals(scales::ampToneStackPre().format(0.0), juce::String("Pre"));

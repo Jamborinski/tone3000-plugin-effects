@@ -175,7 +175,7 @@ AmpHeadToneStack::allToneStacks() {
       // American clean (TMB / TB tone-control layouts)
       {"ftmb", "BF TMB"},
       {"ftb", "BF TB"},
-      {"6g7", "BLOND"},
+      {"6g7", "Blond"},
       // Vintage tweed / brownface era
       {"brwn", "Brownface"},
       {"5f6a", "TWD BMAN"},
@@ -185,7 +185,7 @@ AmpHeadToneStack::allToneStacks() {
       {"5e2", "TWD PRN"},
       {"5f2a", "TWD PRN2"},
       {"eser", "TWD Era"},
-      {"fpjr", "PRO J"},
+      {"fpjr", "Pro J"},
       // British heads
       {"mars", "Plexi"},
       {"vox", "VX Chime"},
