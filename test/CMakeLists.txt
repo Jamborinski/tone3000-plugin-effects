@@ -21,6 +21,7 @@ add_test(NAME EqPinchTests COMMAND EqPinchTests)
 juce_add_console_app(DspTests PRODUCT_NAME "DspTests")
 
 target_sources(DspTests PRIVATE
+    src/amphead_knob_tests.cpp
     src/auto_offset_tests.cpp
     src/branch_tests.cpp
     src/budget_convolver_cost_tests.cpp
@@ -109,6 +110,21 @@ target_sources(DspTests PRIVATE
     # KnobScale make() scales format through labels::toFixed (the UI
     # readout formatter) -- the contract tests need its definition linked.
     ../plugin/ui/core/Labels.cpp
+    # The NAM Amp tone-stack (real DSP, compiled from the plugin tree): the
+    # dead-knob regression guard (amphead_knob_tests.cpp) drives the real
+    # AmpHeadToneStack + its four auto-generated circuit TUs.
+    ../plugin/src/effects/amphead/AmpHeadToneStack.cpp
+    ../plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp
+    ../plugin/src/effects/amphead/AmpHeadAmpCircuitsGen1.cpp
+    ../plugin/src/effects/amphead/AmpHeadAmpCircuitsAmps.cpp
+    ../plugin/src/effects/amphead/AmpHeadAmpCircuitsOther.cpp
+    # The rest of the amphead block: ProcessorState.cpp (already in this
+    # target) serializes the power-tone / enhancer / graphic-EQ / input-filter
+    # sub-modules, so their definitions must link too.
+    ../plugin/src/effects/amphead/AmpHeadPowerTone.cpp
+    ../plugin/src/effects/amphead/AmpHeadEnhancer.cpp
+    ../plugin/src/effects/amphead/AmpHeadGraphicEq.cpp
+    ../plugin/src/effects/amphead/AmpHeadInputFilter.cpp
     # The node grid's read-side model (NodeModel tests): the strip/drag
     # logic the node view paints from. ChainState is its data source.
     # EffectParams.cpp: the per-kind knob table the strip (and the EffectTile)
@@ -137,6 +153,9 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/conv
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/wave
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/volume
+    # The NAM Amp tone-stack headers (bare-include style, like the other
+    # per-effect dirs above).
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/amphead
     # KnobScale.h (the UI scale contract tests) needs the ui/core headers.
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/ui/core
     # NodeModel.h includes "model/ChainState.h" from the ui tree root.

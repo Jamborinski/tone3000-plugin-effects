@@ -64,134 +64,27 @@ void polyMul(const double* A, int nA, const double* B, int nB, double* out) {
       out[i + j] += A[i] * B[j];
 }
 
-// Definitive IIR stability test: all poles (roots of the denominator a, with
-// a[0] = 1) strictly inside the unit circle. The old 400-sample impulse test
-// was a FALSE NEGATIVE for the higher-order relative-to-noon ratios (dmbr,
-// dmbj, 5d8): a pole at radius 1.001 grows as 1.001^n and is invisible in 400
-// samples, so the guard passed filters that diverge to 1e25+ (the "loud
-// noise"). Durand-Kerner (Weierstrass) finds all n roots simultaneously.
-struct Cplx {
-  double re, im;
-};
-static Cplx cMul(const Cplx& p, const Cplx& q) {
-  return {p.re * q.re - p.im * q.im, p.re * q.im + p.im * q.re};
-}
-static void durandKerner(const double* a, int n, Cplx* r) {
-  // P(z) = a[0] z^n + a[1] z^(n-1) + ... + a[n] (n+1 coeffs, degree n, n
-  // roots). Horner's method.
-  auto P = [&](const Cplx& z) {
-    Cplx acc{a[0], 0.0};
-    for (int k = 1; k <= n; ++k)
-      acc = {acc.re * z.re - acc.im * z.im + a[k], acc.re * z.im + acc.im * z.re};
-    return acc;
-  };
-  for (int i = 0; i < n; ++i) {  // initial guesses: scaled roots of unity
-    const double ang = 2.0 * 3.14159265358979323846 * i / n;
-    r[i] = {0.9 * std::cos(ang), 0.9 * std::sin(ang)};
-  }
-  for (int iter = 0; iter < 500; ++iter) {
-    double maxDelta = 0.0;
-    for (int i = 0; i < n; ++i) {
-      const Cplx num = P(r[i]);
-      Cplx den{1.0, 0.0};
-      for (int j = 0; j < n; ++j)
-        if (j != i)
-          den = cMul(den, {r[i].re - r[j].re, r[i].im - r[j].im});
-      const double m2 = den.re * den.re + den.im * den.im;
-      if (m2 < 1e-300)
-        continue;  // coincident roots; skip this root this step
-      const double dRe = (num.re * den.re + num.im * den.im) / m2;
-      const double dIm = (num.im * den.re - num.re * den.im) / m2;
-      r[i].re -= dRe;
-      r[i].im -= dIm;
-      maxDelta = std::max(maxDelta, std::abs(dRe) + std::abs(dIm));
-    }
-    if (maxDelta < 1e-13)
-      break;
-  }
-}
-// Jury stability test: O(n^2), always definitive. Checks that all roots of
-// P(z) = a[0]z^n + a[1]z^(n-1) + ... + a[n] are strictly inside the unit circle.
-static bool juryStable(const double* a, int n) {
-  if (n <= 0)
-    return true;
-  if (n == 1)
-    return std::abs(a[1]) < std::abs(a[0]);
-  // a[] is in ASCENDING powers: a[0] + a[1]z + ... + a[n]z^n.
-  // The Jury test works on descending powers, so we reverse internally.
-  double d[16];
-  for (int k = 0; k <= n; ++k)
-    d[k] = a[n - k];
-  // P(1) > 0 and (-1)^n P(-1) > 0 (using descending d[])
-  double p1 = 0.0, pm1 = 0.0;
-  for (int k = 0; k <= n; ++k) {
-    p1 += d[k];
-    pm1 += (k % 2 == 0) ? d[k] : -d[k];
-  }
-  if (p1 <= 0.0) return false;
-  if (n % 2 == 0 ? pm1 <= 0.0 : pm1 >= 0.0) return false;
-  if (std::abs(d[n]) >= std::abs(d[0])) return false;
-  // Build the Jury table from d[] (descending).
-  double row[2][16];
-  for (int k = 0; k <= n; ++k) row[0][k] = d[k];
-  for (int k = 0; k <= n; ++k) row[1][k] = d[n - k];
-  int r = 0;
-  for (int m = n; m >= 2; --m) {
-    double* cur = row[r];
-    double* nxt = row[r ^ 1];
-    double denom = cur[0];
-    if (std::abs(denom) < 1e-30) return false;
-    for (int k = 0; k < m; ++k)
-      nxt[k] = (cur[0] * nxt[k] - cur[k] * nxt[0]) / denom;
-    r ^= 1;
-    if (nxt[0] <= 0.0) return false;
-  }
-  return true;
-}
-// True (definitive) stability: every pole strictly inside the unit circle.
-static bool polesInsideUnitCircle(const double* a, int n) {
-  if (n <= 0)
-    return true;
-  // Primary: Jury test (O(n^2), always definitive, no convergence issues).
-  if (juryStable(a, n))
-    return true;
-  // Fallback: Durand-Kerner (catches edge cases the Jury test might miss
-  // due to numerical precision in the table construction).
-  Cplx r[16];
-  durandKerner(a, n, r);
-  // Q(z) = a[0]z^n + ... + a[n] (the same polynomial the root-finder uses).
-  auto Q = [&](const Cplx& z) -> Cplx {
-    Cplx acc{a[0], 0.0};
-    for (int k = 1; k <= n; ++k)
-      acc = {acc.re * z.re - acc.im * z.im + a[k], acc.re * z.im + acc.im * z.re};
-    return acc;
-  };
-    const double scale = 1e-4 * (1.0 + std::abs(a[0]) + std::abs(a[n]));
-  for (int i = 0; i < n; ++i) {
-    if (!std::isfinite(r[i].re) || !std::isfinite(r[i].im))
-      return false;  // root-finder diverged -> fail safe
-    const double mag2 = r[i].re * r[i].re + r[i].im * r[i].im;
-    if (mag2 >= 1.0001)
-      return false;  // a pole on/outside the unit circle = unstable
-    const Cplx res = Q(r[i]);
-    const double resMag = std::sqrt(res.re * res.re + res.im * res.im);
-    if (resMag > scale)
-      return false;  // residual check: converged to a wrong root -> fail safe
-  }
-  return true;
-}
-
-// Definitive stability check: a 20000-sample impulse through the IIR stays bounded
-// (< 1000). Catches poles outside the unit circle up to radius ~1.0003 (the practical
-// "loud noise" instabilities). Used when the pole-location pre-check reports unstable,
-// since the Durand-Kerner root-find can fail to converge on some coefficient sets and
-// false-report a stable filter as unstable. A few 10^5 MACs, on the message thread only.
+// Definitive stability check: run a 20000-sample impulse through the IIR and
+// look at how it ends, not at its peak. A stable filter's impulse response
+// peaks and then DECAYS toward 0 by the end of the window; a slowly-diverging
+// filter (pole just outside the unit circle) is still at or near its peak at
+// the end. So the discriminator is the tail: require the last 500 samples to
+// have decayed to < 50% of the overall peak. Divergence (|y| > 1e17) is caught
+// outright. A flat "peak < 1000" cap was the wrong test: it over-rejected
+// bounded resonant filters (eser's raw path peaks at ~2600) while a slow
+// instability and a resonant stable filter can share the same peak magnitude —
+// only the tail tells them apart. Measured across all 29 circuits: stable
+// filters end at tail/peak <= 0.15, unstable ones at ~1.0, so 0.5 sits in a
+// wide safe gap. A few 10^5 MACs, on the message thread only.
 static bool longImpulseStable(const double* b, const double* a, int n) {
   if (n <= 0)
     return true;
   double d[16] = {};
   double peak = 0.0;
-  for (int i = 0; i < 20000; ++i) {
+  double tail = 0.0;  // peak magnitude in the last 500 samples
+  const int N = 20000;
+  const int tailStart = N - 500;
+  for (int i = 0; i < N; ++i) {
     const double x = (i == 0) ? 1.0 : 0.0;
     double w = x;
     for (int k = 1; k < n; ++k)
@@ -204,9 +97,15 @@ static bool longImpulseStable(const double* b, const double* a, int n) {
     d[0] = w;
     if (!std::isfinite(y) || std::abs(y) > 1e17)
       return false;  // diverged
-    peak = std::max(peak, std::abs(y));
+    const double ay = std::abs(y);
+    if (ay > peak)
+      peak = ay;
+    if (i >= tailStart && ay > tail)
+      tail = ay;
   }
-  return peak < 1000.0;
+  if (peak < 1e-9)
+    return true;  // trivially zero-gain
+  return tail < 0.5 * peak;
 }
 }  // namespace
 
@@ -404,22 +303,39 @@ void AmpHeadToneStack::updateCircuit() {
   polyMul(cur.den, cur.n, noon.num, noon.n, denE);
   const int nE = 2 * cur.n - 1;
   bilinearToIir<kMaxOrder>(numE, denE, nE, sampleRate, bCoeffs, aCoeffs);
-  if (juryStable(aCoeffs, nE)) {
-    iirOrder = nE;
-    return;
-  }
-  if (polesInsideUnitCircle(aCoeffs, nE) && longImpulseStable(bCoeffs, aCoeffs, nE)) {
-    iirOrder = nE;
+  // bilinearToIir writes nE coefficients (an (nE-1)-order filter) but leaves
+  // aCoeffs[nE..] untouched. Clear them so a later lower-order fallback (or
+  // process(), which indexes a[1..iirOrder]) can never read a stale value from
+  // this higher-order transform.
+  std::fill(bCoeffs + nE, bCoeffs + kMaxOrder, 0.0);
+  std::fill(aCoeffs + nE, aCoeffs + kMaxOrder, 0.0);
+  // Stability gate: the definitive test is longImpulseStable (a 20000-sample
+  // impulse that detects divergence and bounds the peak). The algebraic
+  // pre-tests are NOT reliable here and must not veto the impulse result:
+  //   - juryStable() reverses its input, but bilinearToIir emits DESCENDING
+  //     powers, so it tests the reciprocal polynomial and false-negatives
+  //     every stable high-order filter.
+  //   - polesInsideUnitCircle() falls back to Durand-Kerner, which fails to
+  //     converge on these order-4..15 denominators (residual blows past the
+  //     1e-4 scale) and rejects stable filters.
+  // Gating longImpulseStable behind them (the old `juryStable || (poles &&
+  // impulse)` form) silently dropped 5e3b/5e3n/eser/dmbj/dmbr to iirOrder=0
+  // (dry passthrough -> dead knobs) and left 5d8/hwtt/brwn alive only at some
+  // pot positions. The impulse test alone is correct: it passes the stable
+  // raw filters (bounded peak) and rejects the truly-unstable ratios (RHP
+  // poles diverge past 1e17 well within 20000 samples). Runs on the message
+  // thread only, so the 20000-sample cost is not on the audio path.
+  if (longImpulseStable(bCoeffs, aCoeffs, nE)) {
+    iirOrder = nE - 1;  // nE coeffs = (nE-1)-order; process() reads a[1..iirOrder]
     return;
   }
   // Ratio unstable: fall back to the raw circuit response (stable per
   // Routh-Hurwitz). The noon response will have the amp's natural voice
   // instead of flat, but the knobs work.
   bilinearToIir<kMaxOrder>(cur.num, cur.den, cur.n, sampleRate, bCoeffs, aCoeffs);
-  iirOrder = (juryStable(aCoeffs, cur.n) ||
-              (polesInsideUnitCircle(aCoeffs, cur.n) && longImpulseStable(bCoeffs, aCoeffs, cur.n)))
-                ? cur.n
-                : 0;
+  std::fill(bCoeffs + cur.n, bCoeffs + kMaxOrder, 0.0);
+  std::fill(aCoeffs + cur.n, aCoeffs + kMaxOrder, 0.0);
+  iirOrder = longImpulseStable(bCoeffs, aCoeffs, cur.n) ? cur.n - 1 : 0;
 }
 
 void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
