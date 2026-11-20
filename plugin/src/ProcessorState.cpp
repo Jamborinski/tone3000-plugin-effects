@@ -350,11 +350,17 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
     // prepareChain has seen.
     block.eq.restoreFromValueTree(blockState.getChildWithName("Eq"));
     if (block.type == ChainBlockType::NAM_AMP) {
-      block.ampFilter.restoreFromValueTree(blockState.getChildWithName("AmpFilter"));
-      block.ampToneStack.restoreFromValueTree(blockState.getChildWithName("AmpToneStack"));
-      block.ampGraphicEq.restoreFromValueTree(blockState.getChildWithName("AmpGraphicEq"));
+      // Child names must match each module's toValueTree() root (serializeBlockSettings
+      // appends them verbatim). They were written "Amp<X>" here while the save side
+      // writes "AmpHead<X>", so getChildWithName missed and every restore reset these
+      // four modules to defaults (the tone-stack type + EQ position were the visible
+      // ones; the input filter, graphic EQ and enhancer were lost too). Only
+      // AmpHeadPowerTone already matched.
+      block.ampFilter.restoreFromValueTree(blockState.getChildWithName("AmpHeadInputFilter"));
+      block.ampToneStack.restoreFromValueTree(blockState.getChildWithName("AmpHeadToneStack"));
+      block.ampGraphicEq.restoreFromValueTree(blockState.getChildWithName("AmpHeadGraphicEq"));
       block.ampPowerTone.restoreFromValueTree(blockState.getChildWithName("AmpHeadPowerTone"));
-      block.ampEnhancer.restoreFromValueTree(blockState.getChildWithName("AmpEnhancer"));
+      block.ampEnhancer.restoreFromValueTree(blockState.getChildWithName("AmpHeadEnhancer"));
     }
     if (block.type == ChainBlockType::EFFECT) {
       block.effectKind = effectKindFromString(blockState.getProperty("effectKind").toString());
