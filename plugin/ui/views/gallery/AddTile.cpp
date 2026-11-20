@@ -57,6 +57,8 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     items.push_back({.label = "Compressor", .icon = std::nullopt, .help = help::Key::addEffectCompressor, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "compressor"); }, .svg = audio_icons::kCompressor});
     items.push_back({.label = "Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "reverb"); }, .svg = audio_icons::kReverb});
     items.push_back({.label = "Convolver", .icon = std::nullopt, .help = help::Key::addEffectConvolution, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "convolution"); }, .svg = audio_icons::kConvolution});
+    items.push_back({"NAM Amp", Icon::Circle, help::Key::addEffectNamAmp,
+                     [this] { if (onAddEffect) onAddEffect(blockId(), "namamp"); }});
     items.push_back({"Wave", Icon::Circle, help::Key::addEffectWaveGen,
                      [this] { if (onAddEffect) onAddEffect(blockId(), "wave"); }});
     items.push_back({.label = "Volume", .icon = std::nullopt, .help = help::Key::addEffectVolume, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "volume"); }, .svg = audio_icons::kVolume});

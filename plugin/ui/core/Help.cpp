@@ -200,6 +200,8 @@ std::map<Key, String> buildTable() {
       U("Add Reverb: insert a digital comb-bank reverb in this slot. Right-click to tune decay, pre-delay, tone, size and modulation.");
   t[Key::addEffectConvolution] =
       U("Add Convolver: insert a true-conversion reverb block. Load an IR (mono/stereo/quad wav) to tune trim, length scale, width and gain.");
+  t[Key::addEffectNamAmp] =
+      U("Add NAM Amp: insert an amp-modeling block. Load a .nam file into it, then tune the tone stack, presence/depth and graphic EQ from its strip.");
 
   // Node view
   t[Key::nodeViewToggle] =
