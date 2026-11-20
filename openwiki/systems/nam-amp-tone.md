@@ -4,7 +4,7 @@ title: "NAM Amp tone stack"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T17:14:09.938Z
+    at: 2026-11-20T22:03:57.137Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -12,10 +12,10 @@ sources:
     resource: repo://plugin/include/effects/amphead/AmpHeadAmpCircuits.h
   - id: openwiki-source-e0b85baeac97146b87b648dc
     resource: repo://plugin/include/effects/amphead/AmpHeadPowerTone.h
-  - id: openwiki-source-4b7299086fd19b533f664b9d
-    resource: repo://plugin/include/effects/amphead/AmpHeadToneStack.h
   - id: openwiki-source-d77aa0012a71e655f23ec3c6
     resource: repo://plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp
+  - id: openwiki-source-acae5a0bb2e611527607ea2b
+    resource: repo://plugin/src/effects/amphead/AmpHeadCircuitMasks.h
   - id: openwiki-source-5948a9eee91b376c2007a1e7
     resource: repo://plugin/src/effects/amphead/AmpHeadPowerTone.cpp
   - id: openwiki-source-7a3c11cd64bc8d6de4397623
@@ -24,10 +24,8 @@ sources:
     resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
-  - id: openwiki-source-89d86f0570b08befb438b56a
-    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
-  - id: openwiki-source-258d4da2ad020fdc40f98700
-    resource: repo://plugin/ui/views/nodeview/NodeView.h
+  - id: openwiki-source-39eccaff3763d01906c97bca
+    resource: repo://tools/gen_amp_circuits.py
 generated: { by: "pi", at: "2026-11-20T17:14:09.938Z" }
 ---
 
