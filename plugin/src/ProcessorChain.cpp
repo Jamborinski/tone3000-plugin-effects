@@ -1383,7 +1383,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double ampGraphicEqB0 = 0.0, ampGraphicEqB1 = 0.0, ampGraphicEqB2 = 0.0,
            ampGraphicEqB3 = 0.0, ampGraphicEqB4 = 0.0;
     double ampGraphicEqLoCut = 0.0, ampGraphicEqHiCut = 0.0;
-    double ampPresence = 0.0, ampDensity = 0.0;  // 0..10
+    double ampPresence = 5.0, ampDensity = 5.0;  // 0..10 (5 = noon)
     double ampEnhancerDryWet = 0.0, ampEnhancerThickness = 0.5,
            ampEnhancerBody = 0.5, ampEnhancerBrilliance = 0.5;
     juce::String irImage;  // loaded IR blocks only
