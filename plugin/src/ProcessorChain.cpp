@@ -456,6 +456,13 @@ std::string TONE3000Processor::addNamAmpBlock(const juce::String& side, int inde
   prepareChainBlock(*block);
 
   landToneBlock(std::move(block), side, index);
+  // Presence/depth land at noon (5.0), matching the tone-stack knobs' default.
+  // A fresh block carries no amp params in its store, so without this the
+  // power-tone modules sit at their flat 0.0 constructor value and only move
+  // once the user touches a knob (the reverb/wave/volume re-arm above is the
+  // same post-splice pattern). setBlockParam clamps + pushes the engine.
+  setBlockParam(newId, "ampPresence", 5.0);
+  setBlockParam(newId, "ampDensity", 5.0);
   DBG("Added NAM Amp block " << newId << " on " << side << " @ " << index);
   return newId;
 }
