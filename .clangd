@@ -4,6 +4,7 @@ CompileFlags:
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/libs/juce/modules
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/include
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/include/effects/amphead
+    - -I/home/jamborinski/dev/git/tone3000-plugin-effects/libs/googletest/googletest/include
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/src
     - -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
     - -DJUCE_STANDALONE_APPLICATION=1
