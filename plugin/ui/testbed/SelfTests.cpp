@@ -4195,10 +4195,15 @@ struct NamAmpDspTests : juce::UnitTest {
             ts0.setBandGain(b, b == k ? 0.0f : 5.0f);
             ts1.setBandGain(b, b == k ? 10.0f : 5.0f);
           }
-          const double m0 = magAt(ts0, 1000.0);
-          const double m1 = magAt(ts1, 1000.0);
-          const double rel = std::abs(m0 - m1) / (std::abs(m0) + 1e-12);
-          if (rel > 0.001) empirical |= (1 << k);
+          // Measure at multiple frequencies — bass affects low Hz, treb affects high Hz.
+          bool changed = false;
+          for (const double hz : {87.0, 523.0, 2000.0, 7919.0}) {
+            const double m0 = magAt(ts0, hz);
+            const double m1 = magAt(ts1, hz);
+            const double rel = std::abs(m0 - m1) / (std::abs(m0) + 1e-12);
+            if (rel > 0.0001) { changed = true; break; }
+          }
+          if (changed) empirical |= (1 << k);
         }
         if (empirical != expected) {
           ++maskFailures;

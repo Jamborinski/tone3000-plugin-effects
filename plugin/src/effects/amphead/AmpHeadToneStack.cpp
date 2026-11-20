@@ -1,6 +1,7 @@
 #include "AmpHeadToneStack.h"
 #include <cmath>
 #include "AmpHeadAmpCircuits.h"
+#include "AmpHeadCircuitMasks.h"
 
 namespace {
 // Bilinear-transform an s-domain transfer function (ascending powers of s)
@@ -216,19 +217,11 @@ int AmpHeadToneStack::activeBands(int index) {
   if (isGeneric(index))
     return 7;  // the plain 3-band EQ uses all three
   const char* id = toneStack(index).id;
-  // Masks match the generator's position-based control mapping:
-  // 1-pot → bass, 2-pot → bass+treb, 3+ pot → all three.
-  if (!std::strcmp(id, "5e3b") || !std::strcmp(id, "5e3n") ||
-      !std::strcmp(id, "5e2") || !std::strcmp(id, "5f2a") ||
-      !std::strcmp(id, "fpjr") || !std::strcmp(id, "tilt"))
-    return 1;  // 1-pot: bass only
-  if (!std::strcmp(id, "ftb") || !std::strcmp(id, "brwn") ||
-      !std::strcmp(id, "5d8") || !std::strcmp(id, "6g7") ||
-      !std::strcmp(id, "eser") || !std::strcmp(id, "vox") ||
-      !std::strcmp(id, "hwcp") || !std::strcmp(id, "bone") ||
-      !std::strcmp(id, "neve"))
-    return 5;  // 2-pot: bass + treble
-  return 7;  // 3+ pot: all three
+  // AUTO-GENERATED masks from the tone-stack model controls (tools/gen_amp_circuits.py).
+  for (const auto& cm : t3k::amphead::kCircuitMasks)
+    if (!std::strcmp(id, cm.id))
+      return cm.mask;
+  return 7;  // fallback: all three
 }
 
 void AmpHeadToneStack::prepare(double newSampleRate) {

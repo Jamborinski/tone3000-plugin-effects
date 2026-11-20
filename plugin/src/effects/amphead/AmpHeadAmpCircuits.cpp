@@ -1,4 +1,5 @@
 #include "effects/amphead/AmpHeadAmpCircuits.h"
+#include <cstring>
 
 
 namespace {
@@ -37,34 +38,34 @@ double taperRevLog(double p, double x) {
 bool computeCircuit(const char* id, double bass, double mid,
                     double treb, CircCoeffs& out) {
 
-  if (id == "ftmb") { out = computeFtmb(bass, mid, treb); return true; }
-  if (id == "ftb") { out = computeFtb(bass, mid, treb); return true; }
-  if (id == "5f6a") { out = computeBassman5F6A(bass, mid, treb); return true; }
-  if (id == "brwn") { out = computeBrownface(bass, mid, treb); return true; }
-  if (id == "5e3b") { out = computeDeluxe5E3Bright(bass, mid, treb); return true; }
-  if (id == "5e3n") { out = computeDeluxe5E3Normal(bass, mid, treb); return true; }
-  if (id == "5d8") { out = computeTwin5D8(bass, mid, treb); return true; }
-  if (id == "5e2") { out = computePrinceton5E2(bass, mid, treb); return true; }
-  if (id == "5f2a") { out = computePrinceton5F2A(bass, mid, treb); return true; }
-  if (id == "fpjr") { out = computeProJunior(bass, mid, treb); return true; }
-  if (id == "6g7") { out = computeBandmaster6G7(bass, mid, treb); return true; }
-  if (id == "eser") { out = computeESeries(bass, mid, treb); return true; }
-  if (id == "mars") { out = computeMars(bass, mid, treb); return true; }
-  if (id == "vox") { out = computeVxChime(bass, mid, treb); return true; }
-  if (id == "hwtt") { out = computeHwtt(bass, mid, treb); return true; }
-  if (id == "hwcp") { out = computeHwcp(bass, mid, treb); return true; }
-  if (id == "dmbj") { out = computeDmbj(bass, mid, treb); return true; }
-  if (id == "dmbr") { out = computeDmbr(bass, mid, treb); return true; }
-  if (id == "bht5") { out = computeBlackstarHT5(bass, mid, treb); return true; }
-  if (id == "bone") { out = computeBoneRay(bass, mid, treb); return true; }
-  if (id == "crte") { out = computeCrate(bass, mid, treb); return true; }
-  if (id == "drz") { out = computeDrZ(bass, mid, treb); return true; }
-  if (id == "aria") { out = computeAria(bass, mid, treb); return true; }
-  if (id == "bnch") { out = computeBench(bass, mid, treb); return true; }
-  if (id == "fram") { out = computeFramusMidControl(bass, mid, treb); return true; }
-  if (id == "mig60") { out = computeSovtekMIG60(bass, mid, treb); return true; }
-  if (id == "mig100h") { out = computeSovtekMIG100H(bass, mid, treb); return true; }
-  if (id == "tilt") { out = computeTilt(bass, mid, treb); return true; }
-  if (id == "neve") { out = computeConsole73(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "ftmb")) { out = computeFtmb(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "ftb")) { out = computeFtb(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "5f6a")) { out = computeBassman5F6A(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "brwn")) { out = computeBrownface(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "5e3b")) { out = computeDeluxe5E3Bright(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "5e3n")) { out = computeDeluxe5E3Normal(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "5d8")) { out = computeTwin5D8(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "5e2")) { out = computePrinceton5E2(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "5f2a")) { out = computePrinceton5F2A(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "fpjr")) { out = computeProJunior(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "6g7")) { out = computeBandmaster6G7(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "eser")) { out = computeESeries(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "mars")) { out = computeMars(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "vox")) { out = computeVxChime(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "hwtt")) { out = computeHwtt(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "hwcp")) { out = computeHwcp(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "dmbj")) { out = computeDmbj(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "dmbr")) { out = computeDmbr(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "bht5")) { out = computeBlackstarHT5(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "bone")) { out = computeBoneRay(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "crte")) { out = computeCrate(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "drz")) { out = computeDrZ(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "aria")) { out = computeAria(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "bnch")) { out = computeBench(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "fram")) { out = computeFramusMidControl(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "mig60")) { out = computeSovtekMIG60(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "mig100h")) { out = computeSovtekMIG100H(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "tilt")) { out = computeTilt(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "neve")) { out = computeConsole73(bass, mid, treb); return true; }
   return false;
 }

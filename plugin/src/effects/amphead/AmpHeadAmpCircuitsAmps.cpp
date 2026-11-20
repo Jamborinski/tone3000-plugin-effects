@@ -1611,7 +1611,7 @@ CircCoeffs computeBlackstarHT5(double bass, double mid, double treb) {
   const double RTt = taperLinear(treb);
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
-  const double RISFt = taperLog(0.30, 0.5);
+  const double RISFt = taperLog(0.30, bass);
   const double RI11 = RISFfull * RISFt;
   const double RI12 = RISFfull - RI11;
   const double RI21 = RI12;
@@ -2134,7 +2134,7 @@ CircCoeffs computeBoneRay(double bass, double mid, double treb) {
   const double C2 = 1e-9;
   const double C3 = 4.7e-9;
   const double C4 = 4.7e-9;
-  const double RMt = taperLog(0.10, bass);
+  const double RMt = taperLog(0.10, mid);
   const double RM2 = RMfull * RMt;
   const double RM1 = RMfull - RM2;
   const double RM = RM2;
@@ -2316,7 +2316,7 @@ CircCoeffs computeDrZ(double bass, double mid, double treb) {
   const double C1 = 10e-9;
   const double C2 = 120e-12;
   const double C3 = 4700e-12;
-  const double RTt = taperLog(0.30, bass);
+  const double RTt = taperLog(0.30, treb);
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
   const double RT = RT2;
@@ -2684,7 +2684,7 @@ CircCoeffs computeFramusMidControl(double bass, double mid, double treb) {
   const double R1 = 100e3;
   const double C1 = 1e-9;
   const double C2 = 1e-9;
-  const double RMt = taperLinear(bass);
+  const double RMt = taperLinear(mid);
   const double RM2 = RMfull * RMt;
   const double RM1 = RMfull - RM2;
   const double RM = RM2;
