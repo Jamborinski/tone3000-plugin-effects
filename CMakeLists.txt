@@ -40,6 +40,21 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 project(TONE3000 VERSION ${T3K_VERSION} LANGUAGES C CXX)
 add_compile_options(-fsigned-char)
 
+# MinGW (Windows cross-compile): JUCE's `pointer_sized_uint` is 32-bit on this
+# target, so juce_HashMap.h's (uint64)(pointer_sized_uint)key cast is a
+# precision-losing hard error. -fpermissive downgrades it to a warning (the
+# standard MinGW/JUCE workaround). Scoped to MinGW so native Linux/macOS
+# builds are untouched.
+if (CMAKE_SYSTEM_NAME STREQUAL "Windows" AND MINGW)
+    add_compile_options(-fpermissive)
+    # This MinGW's include chain makes JUCE's platform detection miss the
+    # 64-bit case (pointer_sized_int falls to the 32-bit #else branch, so
+    # sizeof(pointer_sized_int) != sizeof(void*) and the CRITICAL_SECTION
+    # sanity check fails). Force JUCE's 64-bit type definitions. Same value
+    # JUCE would set from _WIN64; harmless if its detection already works.
+    add_compile_definitions(JUCE_64BIT=1)
+endif()
+
 # A toolchain file sets CMAKE_SYSTEM_NAME too late for the block above (it is
 # only read at project()), so T3K_IOS would stay off, the 10.15 macOS floor
 # would be forced into the cache and the desktop plugin formats would be
@@ -295,6 +310,58 @@ if (EXISTS "${_juce_asio}")
         string(REPLACE "__except (EXCEPTION_EXECUTE_HANDLER)" "else" _juce_asio_src "${_juce_asio_src}")
         file(WRITE "${_juce_asio}" "${_juce_asio_src}")
         message(STATUS "Patched JUCE ASIO: neutralise C SEH __try/__except to if/else (MinGW C++ rejects SEH)")
+    endif()
+endif()
+
+# T3K_MINGW_CSTRING: JUCE's juce_Memory.h calls memset() without including
+# <cstring>. glibc's include chain pulls it in transitively so it builds on
+# Linux; this MinGW-w64's chain does not, so the Windows cross-compile fails
+# with "'memset' was not declared". Add the include. Harmless on every
+# platform (cstring is standard; already transitively included elsewhere).
+# Idempotent configure-time patch, same rationale as the patches above.
+set(_juce_mem "${LIB_DIR}/juce/modules/juce_core/memory/juce_Memory.h")
+if (EXISTS "${_juce_mem}")
+    file(READ "${_juce_mem}" _juce_mem_src)
+    if (NOT _juce_mem_src MATCHES "T3K_MINGW_CSTRING")
+        string(REPLACE
+[=[namespace juce
+{]=]
+[=[#include <cstring>  // T3K_MINGW_CSTRING: MinGW's include chain doesn't pull <cstring> in transitively (memset/size_t); harmless everywhere.
+
+namespace juce
+{]=]
+        _juce_mem_src "${_juce_mem_src}")
+        if (NOT _juce_mem_src MATCHES "T3K_MINGW_CSTRING")
+            message(FATAL_ERROR
+                "T3K_MINGW_CSTRING: failed to patch ${_juce_mem}. "
+                "The JUCE source layout likely changed in this version. Update the patch "
+                "anchor in CMakeLists.txt.")
+        endif()
+        file(WRITE "${_juce_mem}" "${_juce_mem_src}")
+        message(STATUS "Patched JUCE Memory: added #include <cstring> (MinGW doesn't pull it in transitively; memset/size_t)")
+    endif()
+endif()
+
+# T3K_MINGW_JUCE_PATCHES: apply the remaining MinGW-only JUCE header/source gaps
+# (CaretPosition enum, __callback, __cpuid, NS_E_NO_MORE_SAMPLES,
+# D2D1_SATURATION_PROP_SATURATION) via the idempotent CRLF-aware Python patcher.
+# The cstring/permissive/JUCE_64BIT gaps above are inline; these five are
+# multi-line or CRLF-anchored, so they live in script/mingw-patch.py.
+if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/script/mingw-patch.py")
+    find_program(T3K_PYTHON3 NAMES python3 python)
+    if (T3K_PYTHON3)
+        execute_process(
+            COMMAND "${T3K_PYTHON3}" "${CMAKE_CURRENT_SOURCE_DIR}/script/mingw-patch.py" "${CMAKE_CURRENT_SOURCE_DIR}"
+            RESULT_VARIABLE _mingw_patch_rc
+            OUTPUT_VARIABLE _mingw_patch_out
+            ERROR_VARIABLE _mingw_patch_err)
+        if (NOT _mingw_patch_rc EQUAL 0)
+            message(FATAL_ERROR
+                "T3K_MINGW_JUCE_PATCHES: script/mingw-patch.py failed (rc=${_mingw_patch_rc}). "
+                "${_mingw_patch_err}")
+        endif()
+    else()
+        message(WARNING "T3K_MINGW_JUCE_PATCHES: python3 not found; the MinGW JUCE header patches will not be applied - the Windows cross-compile may fail.")
     endif()
 endif()
 

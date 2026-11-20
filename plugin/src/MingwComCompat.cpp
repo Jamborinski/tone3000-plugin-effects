@@ -37,8 +37,8 @@
 namespace juce { template <typename T> class ComSmartPtr; }
 
 // (1) __uuidof -> __mingw_uuidof<T>() explicit specializations for JUCE's ComSmartPtr wrappers.
-template <> const GUID & __mingw_uuidof<juce::ComSmartPtr<IDXGIDevice>> () noexcept { return __uuidof (IDXGIDevice); }
-template <> const GUID & __mingw_uuidof<juce::ComSmartPtr<IDXGISurface>> () noexcept { return __uuidof (IDXGISurface); }
+template <> const GUID & __mingw_uuidof<juce::ComSmartPtr<IDXGIDevice>> () { return __uuidof (IDXGIDevice); }
+template <> const GUID & __mingw_uuidof<juce::ComSmartPtr<IDXGISurface>> () { return __uuidof (IDXGISurface); }
 
 // Force emission of the (unreferenced-in-TU) explicit specializations as external symbols.
 __attribute__((used)) static const void *g_mingw_uuidof_device  = reinterpret_cast<const void*> (&__mingw_uuidof<juce::ComSmartPtr<IDXGIDevice>>);

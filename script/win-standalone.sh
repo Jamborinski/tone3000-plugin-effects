@@ -23,9 +23,15 @@ if [ -d "$TK/stage/usr/bin" ]; then
 fi
 
 echo "== building TONE3000_Standalone =="
-cmake --build build-win --target TONE3000_Standalone 2>&1 | tail -6
+BUILD_LOG=$(mktemp)
+cmake --build build-win --target TONE3000_Standalone --parallel "$(nproc)" 2>&1 | tee "$BUILD_LOG" | tail -6
 rc=${PIPESTATUS[0]}
-if [ "$rc" -ne 0 ]; then echo "BUILD FAILED rc=$rc"; exit "$rc"; fi
+if [ "$rc" -ne 0 ]; then
+  echo "BUILD FAILED rc=$rc -- first error (full log: $BUILD_LOG):"
+  grep -n -m1 -A8 'error:' "$BUILD_LOG" || echo "(no 'error:' line found)"
+  exit "$rc"
+fi
+rm -f "$BUILD_LOG"
 
 EXE=build-win/plugin/TONE3000_artefacts/Release/Standalone/TONE3000.exe
 [ -f "$EXE" ] || { echo "missing $EXE"; exit 1; }
