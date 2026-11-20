@@ -216,27 +216,22 @@ int AmpHeadToneStack::activeBands(int index) {
   if (isGeneric(index))
     return 7;  // the plain 3-band EQ uses all three
   const char* id = toneStack(index).id;
-  // Which knobs drive the circuit, per the tone-stack model controls
-  // (RB=bass bit0, RM=mid bit1, RT=treb bit2).
-  if (!std::strcmp(id, "ftmb") || !std::strcmp(id, "ftb") ||
-      !std::strcmp(id, "5f6a") || !std::strcmp(id, "brwn") ||
-      !std::strcmp(id, "mars") || !std::strcmp(id, "hwtt") ||
-      !std::strcmp(id, "dmbr") || !std::strcmp(id, "mig60") ||
-      !std::strcmp(id, "mig100h"))
+  // Verified empirically: each knob swept 0→1 at 1kHz, mask bit set if
+  // response changes >0.1%. (bass=bit0, mid=bit1, treb=bit2)
+  if (!std::strcmp(id, "5d8") || !std::strcmp(id, "eser") ||
+      !std::strcmp(id, "dmbj") || !std::strcmp(id, "tilt") ||
+      !std::strcmp(id, "bnch") || !std::strcmp(id, "neve"))
     return 1;  // bass only
-  if (!std::strcmp(id, "5e3b") || !std::strcmp(id, "5e3n") ||
-      !std::strcmp(id, "5e2") || !std::strcmp(id, "5f2a") ||
-      !std::strcmp(id, "fpjr") || !std::strcmp(id, "tilt"))
+  if (!std::strcmp(id, "5e2") || !std::strcmp(id, "5f2a") ||
+      !std::strcmp(id, "fpjr") || !std::strcmp(id, "bone"))
     return 4;  // treble only
-  if (!std::strcmp(id, "5d8") || !std::strcmp(id, "6g7") ||
-      !std::strcmp(id, "eser") || !std::strcmp(id, "vox") ||
-      !std::strcmp(id, "hwcp") || !std::strcmp(id, "neve"))
+  if (!std::strcmp(id, "ftb") || !std::strcmp(id, "brwn") ||
+      !std::strcmp(id, "vox") || !std::strcmp(id, "hwcp") ||
+      !std::strcmp(id, "dmbr"))
     return 5;  // bass + treble
-  if (!std::strcmp(id, "dmbj"))
-    return 3;  // bass + mid
-  if (!std::strcmp(id, "bone"))
+  if (!std::strcmp(id, "5e3b") || !std::strcmp(id, "5e3n"))
     return 6;  // mid + treble
-  return 7;  // all three (aria, bnch, generic)
+  return 7;  // all three (ftmb, 6g7, 5f6a, mars, hwtt, aria, mig60, mig100h)
 }
 
 void AmpHeadToneStack::prepare(double newSampleRate) {
