@@ -178,14 +178,14 @@ AmpHeadToneStack::allToneStacks() {
       // Vintage tweed / brownface era
       {"5f6a", "TWD BMAN"},
       {"brwn", "Brownface"},
-      {"5e3b", "TWD DLX"},
-      {"5e3n", "TWD DLX"},
-      {"5d8", "WP TWD"},
+      {"5e3b", "TWD DLX (Bright)"},
+      {"5e3n", "TWD DLX (Normal)"},
+      {"5d8", "TWD WP"},
       {"5e2", "TWD PRN"},
       {"5f2a", "TWD PRN2"},
+      {"eser", "TWD Era"},
       {"fpjr", "Blond"},
       {"6g7", "6G7"},
-      {"eser", "TWD Era"},
       // British heads
       {"mars", "Classic Brit"},
       {"vox", "VX Chime"},
@@ -194,7 +194,7 @@ AmpHeadToneStack::allToneStacks() {
       // Boutique
       {"dmbj", "D Jazz"},
       {"dmbr", "D Rock"},
-      {"bone", "Bone Ray"},
+      {"bone", "Seesaw"},
       {"crte", "Practice Box"},
       {"drz", "Z-style"},
       {"aria", "Bass JP"},
@@ -218,14 +218,20 @@ int AmpHeadToneStack::activeBands(int index) {
   if (isGeneric(index))
     return 7;  // the plain 3-band EQ uses all three
   const char* id = toneStack(index).id;
-  // The 2-pot circuits have no mid control (bass + treble only). Determined by
-  // confirming computeCircuit() ignores the mid position for these ids.
+  // Which knobs actually drive the circuit, determined empirically from
+  // computeCircuit() (a knob is active if moving it changes the response).
+  // 3-pot circuits use all three; the 2-pot circuits use bass+treble; the
+  // 1-pot circuits are mapped to the bass knob only in the port.
   static const char* const noMid[] = {
       "ftb",  "brwn", "5d8",  "5e2", "5f2a", "fpjr", "eser",
-      "vox",  "hwcp", "bone", "drz", "fram", "tilt", "neve"};
+      "vox",  "hwcp", "bone"};
   for (const char* m : noMid)
     if (std::strcmp(id, m) == 0)
       return 5;  // bass (bit 0) + treble (bit 2), no mid (bit 1)
+  static const char* const bassOnly[] = {"drz", "fram", "tilt", "neve"};
+  for (const char* m : bassOnly)
+    if (std::strcmp(id, m) == 0)
+      return 1;  // bass (bit 0) only
   return 7;
 }
 

@@ -968,11 +968,11 @@ inline const KnobScale& ampFilterMode() {
 // 29 real amp tone stacks).
 inline const KnobScale& ampToneStackStyle() {
   static const char* const names[28] = {
-      "Generic", "BF TMB", "BF TB", "TWD BMAN", "Brownface", "TWD DLX",
-      "TWD DLX", "WP TWD", "TWD PRN", "TWD PRN2", "Blond", "6G7", "TWD Era",
-      "Classic Brit", "VX Chime", "HW DR", "HW CP", "D Jazz", "D Rock",
-      "Bone Ray", "Practice Box", "Z-style", "Bass JP", "Hi-gain", "RUS-60",
-      "RUS-100H", "Tilt", "Console 73"};
+      "Generic", "BF TMB", "BF TB", "TWD BMAN", "Brownface", "TWD DLX (Bright)",
+      "TWD DLX (Normal)", "TWD WP", "TWD PRN", "TWD PRN2", "TWD Era",
+      "Blond", "6G7", "Classic Brit", "VX Chime", "HW DR", "HW CP",
+      "D Jazz", "D Rock", "Seesaw", "Practice Box", "Z-style", "Bass JP",
+      "Hi-gain", "RUS-60", "RUS-100H", "Tilt", "Console 73"};
   static const KnobScale s = [] {
     const int n = 27;  // 28 detents -> normalised 0, 1/27 .. 27/27
     auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };

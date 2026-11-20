@@ -162,6 +162,8 @@ void Knob::applyLive(float next, bool fine) {
 
 // Mouse
 void Knob::mouseDown(const juce::MouseEvent& e) {
+  if (!isEnabled())
+    return;  // a disabled (greyed-out) knob is not draggable
   const bool touch = e.source.isTouch();
   if (isSecondaryPress(e)) {  // right-click / Ctrl-click belongs to the group
     forwardSecondaryPress(*this, e);
