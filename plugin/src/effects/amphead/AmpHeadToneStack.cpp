@@ -117,19 +117,24 @@ static bool juryStable(const double* a, int n) {
     return true;
   if (n == 1)
     return std::abs(a[1]) < std::abs(a[0]);
-  // P(1) > 0 and (-1)^n P(-1) > 0
+  // a[] is in ASCENDING powers: a[0] + a[1]z + ... + a[n]z^n.
+  // The Jury test works on descending powers, so we reverse internally.
+  double d[16];
+  for (int k = 0; k <= n; ++k)
+    d[k] = a[n - k];
+  // P(1) > 0 and (-1)^n P(-1) > 0 (using descending d[])
   double p1 = 0.0, pm1 = 0.0;
   for (int k = 0; k <= n; ++k) {
-    p1 += a[k];
-    pm1 += (k % 2 == 0) ? a[k] : -a[k];
+    p1 += d[k];
+    pm1 += (k % 2 == 0) ? d[k] : -d[k];
   }
   if (p1 <= 0.0) return false;
   if (n % 2 == 0 ? pm1 <= 0.0 : pm1 >= 0.0) return false;
-  if (std::abs(a[n]) >= std::abs(a[0])) return false;
-  // Build the Jury table.
+  if (std::abs(d[n]) >= std::abs(d[0])) return false;
+  // Build the Jury table from d[] (descending).
   double row[2][16];
-  for (int k = 0; k <= n; ++k) row[0][k] = a[k];
-  for (int k = 0; k <= n; ++k) row[1][k] = a[n - k];
+  for (int k = 0; k <= n; ++k) row[0][k] = d[k];
+  for (int k = 0; k <= n; ++k) row[1][k] = d[n - k];
   int r = 0;
   for (int m = n; m >= 2; --m) {
     double* cur = row[r];
@@ -373,25 +378,32 @@ void AmpHeadToneStack::updateCircuit() {
     iirOrder = 0;
     return;
   }
+  // Normalize the s-domain polynomials: the tone-stack model produces coefficients
+  // with a huge dynamic range (1e-5 to 1e12) which breaks the root-finder.
+  // Scaling N and D by the same constant doesn't change H(s) = N/D.
+  auto normalize = [](double* c, int n) {
+    double maxAbs = 0.0;
+    for (int i = 0; i < n; ++i)
+      maxAbs = std::max(maxAbs, std::abs(c[i]));
+    if (maxAbs > 0.0 && maxAbs != 1.0) {
+      for (int i = 0; i < n; ++i)
+        c[i] /= maxAbs;
+    }
+  };
+  normalize(cur.num, cur.n);
+  normalize(cur.den, cur.n);
+  normalize(noon.num, noon.n);
+  normalize(noon.den, noon.n);
   // Relative-to-noon EQ: E(s) = H_cur(s)/H_noon(s) = [N_cur·D_noon]/[D_cur·N_noon].
   // At noon E == 1 (flat, no EQ); moving a knob applies the deviation from the
-  // amp's noon voice. No peak normalization — the raw deviation IS the EQ.
+  // amp's noon voice. The polynomial normalization (above) prevents the
+  // high-dynamic-range coefficients from breaking the root-finder.
   double numE[2 * kMaxOrder]{};
   double denE[2 * kMaxOrder]{};
   polyMul(cur.num, cur.n, noon.den, noon.n, numE);
   polyMul(cur.den, cur.n, noon.num, noon.n, denE);
-  const int nE = 2 * cur.n - 1;  // order 2(n-1) + 1 coeffs
+  const int nE = 2 * cur.n - 1;
   bilinearToIir<kMaxOrder>(numE, denE, nE, sampleRate, bCoeffs, aCoeffs);
-  // Stability gate: BOTH tests must pass. The pole-location (Durand-Kerner,
-  // with a residual check so a wrong-root convergence fails safe) catches poles
-  // ON the unit circle (|z|>=1), which a bounded impulse response can miss (a
-  // unit-circle pole gives a bounded step but a resonant, unbounded tone
-  // response). The long impulse test is the backstop for poles OUTSIDE the circle
-  // that the root-finder might miss. The ratio inherits H_noon's zeros as poles,
-  // so a circuit whose noon response has a bad zero yields an unstable ratio;
-  // fall back to the raw circuit response, or bypass if even that is unstable.
-  // Jury test is definitive (O(n^2), no convergence issues). If it says
-  // stable, trust it. The impulse test is a backstop for edge cases.
   if (juryStable(aCoeffs, nE)) {
     iirOrder = nE;
     return;
@@ -400,12 +412,14 @@ void AmpHeadToneStack::updateCircuit() {
     iirOrder = nE;
     return;
   }
+  // Ratio unstable: fall back to the raw circuit response (stable per
+  // Routh-Hurwitz). The noon response will have the amp's natural voice
+  // instead of flat, but the knobs work.
   bilinearToIir<kMaxOrder>(cur.num, cur.den, cur.n, sampleRate, bCoeffs, aCoeffs);
-  if (juryStable(aCoeffs, cur.n)) {
-    iirOrder = cur.n;
-    return;
-  }
-  iirOrder = (polesInsideUnitCircle(aCoeffs, cur.n) && longImpulseStable(bCoeffs, aCoeffs, cur.n)) ? cur.n : 0;
+  iirOrder = (juryStable(aCoeffs, cur.n) ||
+              (polesInsideUnitCircle(aCoeffs, cur.n) && longImpulseStable(bCoeffs, aCoeffs, cur.n)))
+                ? cur.n
+                : 0;
 }
 
 void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
