@@ -4173,6 +4173,44 @@ struct NamAmpDspTests : juce::UnitTest {
       expect(checked == (AmpHeadToneStack::kNumStyles - 1) * 15,
              "checked all " + juce::String(checked) + " circuit/knob combinations");
     }
+    {
+      beginTest("activeBands() masks match empirical knob sweep");
+      // For each circuit, sweep each knob 0->1 and check if the 1kHz response
+      // changes >0.1%. The resulting mask must match activeBands().
+      auto magAt = [](AmpHeadToneStack& ts, double hz) {
+        juce::AudioBuffer<float> in(1, N), out(1, N);
+        fill(in);
+        out = in; ts.process(out);
+        return mag(out, hz);
+      };
+      int maskFailures = 0;
+      for (int style = 1; style < AmpHeadToneStack::kNumStyles; ++style) {
+        const int expected = AmpHeadToneStack::activeBands(style);
+        int empirical = 0;
+        for (int k = 0; k < 3; ++k) {
+          AmpHeadToneStack ts0, ts1;
+          ts0.prepare(sr); ts1.prepare(sr);
+          ts0.setStyle(style); ts1.setStyle(style);
+          for (int b = 0; b < 3; ++b) {
+            ts0.setBandGain(b, b == k ? 0.0f : 5.0f);
+            ts1.setBandGain(b, b == k ? 10.0f : 5.0f);
+          }
+          const double m0 = magAt(ts0, 1000.0);
+          const double m1 = magAt(ts1, 1000.0);
+          const double rel = std::abs(m0 - m1) / (std::abs(m0) + 1e-12);
+          if (rel > 0.001) empirical |= (1 << k);
+        }
+        if (empirical != expected) {
+          ++maskFailures;
+          expect(false, "style " + juce::String(style) + " (" +
+                         juce::String(AmpHeadToneStack::toneStack(style).id) +
+                         ") activeBands=" + juce::String(expected) +
+                         " but empirical=" + juce::String(empirical));
+        }
+      }
+      expect(maskFailures == 0, "all " + juce::String(AmpHeadToneStack::kNumStyles - 1) +
+                                     " activeBands masks match the knob sweep");
+    }
   }
 };
 
