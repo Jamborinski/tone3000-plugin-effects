@@ -212,6 +212,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.appendChild(block.ampFilter.toValueTree(), nullptr);
       blockState.appendChild(block.ampToneStack.toValueTree(), nullptr);
       blockState.appendChild(block.ampGraphicEq.toValueTree(), nullptr);
+      blockState.appendChild(block.ampPowerTone.toValueTree(), nullptr);
       blockState.appendChild(block.ampEnhancer.toValueTree(), nullptr);
     }
 
@@ -352,6 +353,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.ampFilter.restoreFromValueTree(blockState.getChildWithName("AmpFilter"));
       block.ampToneStack.restoreFromValueTree(blockState.getChildWithName("AmpToneStack"));
       block.ampGraphicEq.restoreFromValueTree(blockState.getChildWithName("AmpGraphicEq"));
+      block.ampPowerTone.restoreFromValueTree(blockState.getChildWithName("AmpHeadPowerTone"));
       block.ampEnhancer.restoreFromValueTree(blockState.getChildWithName("AmpEnhancer"));
     }
     if (block.type == ChainBlockType::EFFECT) {

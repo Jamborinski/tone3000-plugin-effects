@@ -1383,6 +1383,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double ampGraphicEqB0 = 0.0, ampGraphicEqB1 = 0.0, ampGraphicEqB2 = 0.0,
            ampGraphicEqB3 = 0.0, ampGraphicEqB4 = 0.0;
     double ampGraphicEqLoCut = 0.0, ampGraphicEqHiCut = 0.0;
+    double ampPresence = 0.0, ampDensity = 0.0;  // 0..10
     double ampEnhancerDryWet = 0.0, ampEnhancerThickness = 0.5,
            ampEnhancerBody = 0.5, ampEnhancerBrilliance = 0.5;
     juce::String irImage;  // loaded IR blocks only
@@ -1598,6 +1599,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.ampGraphicEqB4 = block->ampGraphicEq.getBandGain(4);
           row.ampGraphicEqLoCut = block->ampGraphicEq.getLowCutoffHz() / 800.0;
           row.ampGraphicEqHiCut = block->ampGraphicEq.getHighCutoffHz() / 20000.0;
+          row.ampPresence = block->ampPowerTone.getPresence();
+          row.ampDensity = block->ampPowerTone.getDensity();
           row.ampEnhancerDryWet = block->ampEnhancer.getDryWet();
           row.ampEnhancerThickness = block->ampEnhancer.getThickness();
           row.ampEnhancerBody = block->ampEnhancer.getBody();
@@ -1820,6 +1823,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("ampGraphicEqB4", row.ampGraphicEqB4);
         params->setProperty("ampGraphicEqLoCut", row.ampGraphicEqLoCut);
         params->setProperty("ampGraphicEqHiCut", row.ampGraphicEqHiCut);
+        params->setProperty("ampPresence", row.ampPresence);
+        params->setProperty("ampDensity", row.ampDensity);
         params->setProperty("ampEnhancerDryWet", row.ampEnhancerDryWet);
         params->setProperty("ampEnhancerThickness", row.ampEnhancerThickness);
         params->setProperty("ampEnhancerBody", row.ampEnhancerBody);
@@ -2240,6 +2245,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                             param == "ampGraphicEqB1" || param == "ampGraphicEqB2" ||
                             param == "ampGraphicEqB3" || param == "ampGraphicEqB4" ||
                             param == "ampGraphicEqLoCut" || param == "ampGraphicEqHiCut" ||
+                            param == "ampPresence" || param == "ampDensity" ||
                             param == "ampEnhancerDryWet" || param == "ampEnhancerThickness" ||
                             param == "ampEnhancerBody" || param == "ampEnhancerBrilliance";
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
@@ -2279,6 +2285,8 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackStyle") {
     block->ampToneStack.setStyle(
         juce::jlimit(0, AmpHeadToneStack::kNumStyles - 1, static_cast<int>(value)));
+    block->ampPowerTone.setCircuit(
+        AmpHeadToneStack::toneStack(block->ampToneStack.getStyle()).id);
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackPre") {
     block->ampToneStack.setPre(value > 0.5);
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackEnabled") {
@@ -2302,6 +2310,10 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampGraphicEqHiCut") {
     block->ampGraphicEq.setHighCutoffHz(
         static_cast<double>(juce::jlimit(0.0, 1.0, value)) * 20000.0);
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampPresence") {
+    block->ampPowerTone.setPresence(juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampDensity") {
+    block->ampPowerTone.setDensity(juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampEnhancerDryWet") {
     block->ampEnhancer.setDryWet(juce::jlimit(0.0f, 1.0f, static_cast<float>(value)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampEnhancerThickness") {

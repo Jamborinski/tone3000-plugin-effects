@@ -170,7 +170,8 @@ private:
   void openModeMenu();
   void openTypeMenu();
   void showStripMenu(std::vector<ContextMenu::Item> items,
-                     const juce::Point<int>& anchor);
+                     const juce::Point<int>& anchor, int columns = 1,
+                     int colWidth = ContextMenu::kWidth);
   void hideStrip();  // the strip's X (left of power) — the ONLY close path
   void pullConvPreview(NodeStrip&, const ChainItem&);
   // Conv strip: the F In / F Out curve-band openers (right-click / long-press
@@ -181,6 +182,11 @@ private:
   // Convolution node: the strip's "Load IR..." button (async FileChooser,
   // mirrors EffectTile's convIrChooser_ flow).
   void startConvIrLoader(const std::string& blockId);
+  // NAM Amp face: the strip's "Load NAM..." button (OS picker via the
+  // LocalFiles service, the same path the tile menu's Load File uses)
+  // and the EQ-position (pre/post) toggle.
+  void startNamLoader(const std::string& blockId, juce::Component& from);
+  void toggleNamEqPos(const std::string& blockId);
   void applyPreview();  // drag: rebuild cells from the optimistic lane
   void moveActiveTo(int target);  // drag: splice the optimistic lane
   // Count of the preview's LEADING inserts: the grid is positional (m06828

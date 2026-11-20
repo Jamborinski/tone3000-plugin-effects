@@ -1,44 +1,56 @@
 #pragma once
 #include <array>
+#include <vector>
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "AmpHeadBiquad.h"
 
 /**
- * Three-band tone stack for the "NAM Amp" block (Bass / Mid / Treble), with a
- * selectable per-amp "style" preset and a pre/post placement flag. Maps to the
- * amp "multi-band EQ with selectable EQs based on different amp EQs / pre or
- * post EQ placement" controls.
+ * Tone stack for the "NAM Amp" block (Bass / Mid / Treble), selectable from a
+ * dropdown of real amp-head tone stacks plus a "Generic" 3-band EQ, with a
+ * pre/post placement flag ("EQ Pos").
  *
- * Bands (RBJ cookbook via amphead::Biquad):
- *   Bass   : low  shelf @ style bassFreq, 0-10 knob → ±style gainScale dB
- *   Mid    : bell   @ style midFreq,    0-10 knob → ±style gainScale dB
- *   Treble : high shelf @ style trebFreq, 0-10 knob → ±style gainScale dB
- * A knob value of 5 is flat (0 dB); 10 is full boost, 0 is full cut. The style
- * preset fixes each band's center frequency, Q, and the dB-per-knob scale so a
- * "DualRect" mid punch is deeper than a "Cali" one on the same knob.
+ * Two processing paths, chosen by the selected tone stack:
+ *
+ *  Generic (index 0, the default): the plain 3-band EQ the regular NAM block
+ *  loads — low shelf / bell / high shelf (RBJ cookbook via amphead::Biquad)
+ *  with neutral fixed frequencies. A knob at 5 is flat; 10 is full boost.
+ *
+ *  Amp circuits (indices 1..29): the actual amp-head transfer-function
+ *  topologies (Fender, Marshall, Vox, Hiwatt, Dumble, ...). Each is an LTI
+ *  filter H(s) whose coefficients depend on the three pot positions; the
+ *  block bilinear-transforms the s-domain coefficients into a direct-form-II
+ *  transposed IIR for real-time processing (zero latency, zero allocation).
+ *  The three band knobs map 1:1 to the circuit's (bass, mid, treb) pots.
  *
  * Pre/post: like BlockEq, the module just processes; the audio path calls it
- * before the model (pre) or after (post). Flat-skip: all three bands at 5 and
- * the module enabled → isActive() is false.
+ * before the model (pre) or after (post).
  */
 class AmpHeadToneStack {
 public:
   static constexpr int kNumBands = 3;  // 0 bass, 1 mid, 2 treble
-  static constexpr int kNumStyles = 8;
+  static constexpr int kNumCircuits = 28;
+  static constexpr int kGenericIndex = 0;
+  static constexpr int kNumStyles = kNumCircuits + 1;  // Generic + 29 circuits
+  // The relative-to-noon ratio E(s)=H_cur/H_noon is 2(n-1)-order, so up to
+  // 2*8-1 = 15 coefficients (dmbj). 16 leaves headroom.
+  static constexpr int kMaxOrder = 16;
 
-  struct Style {
+  // The full tone-stack library the block can select from. Index 0 is the
+  // "Generic" 3-band EQ; the rest are the real amp-head circuits. The strip's
+  // dropdown lists all entries in this order; the audio path resolves an
+  // index to its processor.
+  struct ToneStack {
+    const char* id;
     const char* name;
-    float bassFreq, midFreq, trebFreq;
-    float bassQ, midQ, trebQ;
-    float gainScale;  // dB at knob 10 (knob 0 → -gainScale)
   };
+  static const std::vector<ToneStack>& allToneStacks();
+  static int numToneStacks() { return (int)allToneStacks().size(); }
+  static const ToneStack& toneStack(int index);
+  static bool isGeneric(int index) { return index == kGenericIndex; }
 
   AmpHeadToneStack() = default;
-
-  static const Style& style(int index);
-  static int numStyles() { return kNumStyles; }
 
   /** Message thread (under chainMutex). */
   void prepare(double sampleRate);
@@ -52,7 +64,7 @@ public:
   void setEnabled(bool shouldBeEnabled);
   bool isEnabled() const { return enabled; }
 
-  bool isActive() const { return enabled && anyBandActive; }
+  bool isActive() const { return enabled && (isGeneric(styleIndex) ? anyBandActive : true); }
 
   /** Audio thread (under chainMutex). Only call when isActive(). */
   void process(juce::AudioBuffer<float>& buffer);
@@ -61,15 +73,26 @@ public:
   void restoreFromValueTree(const juce::ValueTree& tree);
 
 private:
-  static const std::array<Style, kNumStyles>& styles();
   void update();
+  void updateGeneric();
+  void updateCircuit();
+  void resetState();
 
-  int styleIndex{0};
+  int styleIndex{0};  // 0 = Generic, 1..29 = circuits
   float gains[kNumBands]{5.0f, 5.0f, 5.0f};
   bool pre{false};
   bool enabled{true};
   double sampleRate{48000.0};
+
+  // Generic 3-band biquad path.
   bool bandActive[kNumBands]{false, false, false};
   bool anyBandActive{false};
   amphead::Biquad bands[kNumBands];
+
+  // Circuit IIR path (direct-form-II delay line). a[0] is always 1. Sized for
+  // the relative-to-noon ratio (up to 15th order) with headroom.
+  double bCoeffs[kMaxOrder]{};
+  double aCoeffs[kMaxOrder]{};
+  double wd[2][kMaxOrder]{};  // one delay line per channel
+  int iirOrder{0};
 };

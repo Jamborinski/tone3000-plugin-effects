@@ -41,7 +41,7 @@ void AmpHeadEnhancer::process(juce::AudioBuffer<float>& buffer) {
   const int numChannels = juce::jmin(buffer.getNumChannels(), 2);
   const float wet = dryWet;
   const float invWet = 1.0f - wet;
-  const float kTailMask = kTailSamples - 1;
+  const int kTailMask = kTailSamples - 1;
 
   for (int ch = 0; ch < numChannels; ++ch) {
     auto* data = buffer.getWritePointer(ch);

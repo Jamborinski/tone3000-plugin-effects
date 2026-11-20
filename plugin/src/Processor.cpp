@@ -660,6 +660,9 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.ampFilter.prepare(chainRate);
   block.ampToneStack.prepare(chainRate);
   block.ampGraphicEq.prepare(chainRate);
+  block.ampPowerTone.prepare(chainRate);
+  block.ampPowerTone.setCircuit(
+      AmpHeadToneStack::toneStack(block.ampToneStack.getStyle()).id);
   block.ampEnhancer.prepare(chainRate);
   block.spectrum.prepare(chainRate);
   // Built-in effects size their delay lines off the chain rate.
@@ -1450,6 +1453,8 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
             block->ampToneStack.process(buffer);
           if (block->ampGraphicEq.isActive())
             block->ampGraphicEq.process(buffer);
+          if (block->ampPowerTone.isActive())
+            block->ampPowerTone.process(buffer);
           if (block->ampEnhancer.isActive())
             block->ampEnhancer.process(buffer);
         }

@@ -38,8 +38,13 @@ public:
   static constexpr int kPad = 6;
   // Visual-px nudge past the cursor tip.
   static constexpr int kCursorOffset = 6;
+  // Gap between columns in the multi-column layout.
+  static constexpr int kColGap = 4;
 
-  explicit ContextMenu(std::vector<Item> items);
+  // `columns` > 1 renders the rows in a grid (left column first, then the
+  // next); `colWidth` is each column's width (default kWidth).
+  explicit ContextMenu(std::vector<Item> items, int columns = 1,
+                       int colWidth = kWidth);
   ~ContextMenu() override;
 
   // Open with the top-left just past `point` (in `context` coordinates).
@@ -50,6 +55,9 @@ public:
 
 private:
   std::vector<std::unique_ptr<MenuRow>> rows_;
+  int columns_ = 1;
+  int colWidth_ = kWidth;
+  int rowsPerCol_ = 0;
 };
 
 }  // namespace t3k::ui

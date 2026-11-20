@@ -579,6 +579,12 @@ public:
     addAndMakeVisible(settingsExport_);
     settingsExport_.setVisible(false);
     settingsExport_.onClick = [this] { v_.startConvExportLoader(g_lastStripBlockId); };
+    loadNam_.onClick = [this] { v_.startNamLoader(g_lastStripBlockId, loadNam_); };
+    loadNam_.setVisible(false);
+    addAndMakeVisible(loadNam_);
+    eqPos_.onClick = [this] { v_.toggleNamEqPos(g_lastStripBlockId); };
+    eqPos_.setVisible(false);
+    addAndMakeVisible(eqPos_);
     clearContent();
   }
 
@@ -594,6 +600,14 @@ public:
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
   juce::TextButton& settingsExport() { return settingsExport_; }
+  // NAM Amp face chrome: the Load-NAM button, the EQ-position toggle, the
+  // tone-stack pot sliders (Bass/Mid/Treb) and the 5-band graphic-EQ sliders
+  // (user m00198 redesign; tone-stack pots added per the "where is the
+  // tonestack eq controls" follow-up).
+  juce::TextButton& loadNam() { return loadNam_; }
+  juce::TextButton& eqPos() { return eqPos_; }
+  std::vector<juce::Slider*>& eqSliders() { return eqSliders_; }
+  std::vector<juce::Slider*>& toneSliders() { return toneSliders_; }
   std::vector<Knob*>& knobs() { return knobs_; }
   const std::vector<Knob*>& knobs() const { return knobs_; }
   // One value string per knob (the strip's persistent readout line).
@@ -607,6 +621,8 @@ public:
   }
   void clearContent() {
     clearKnobs();
+    clearEqSliders();
+    clearToneSliders();
     name_.setVisible(false);
     modeB_.setVisible(false);
     typeB_.setVisible(false);
@@ -617,7 +633,18 @@ public:
     convIr_.setVisible(false);
     loadIr_.setVisible(false);
     settingsExport_.setVisible(false);
+    loadNam_.setVisible(false);
+    eqPos_.setVisible(false);
     repaint();
+  }
+
+  void clearEqSliders() {
+    for (auto* s : eqSliders_) delete s;
+    eqSliders_.clear();
+  }
+  void clearToneSliders() {
+    for (auto* s : toneSliders_) delete s;
+    toneSliders_.clear();
   }
 
   void addKnob(Knob* k, juce::String value) {
@@ -645,6 +672,26 @@ public:
       g.drawText(values_[i], kb.getX() + 8, kb.getBottom() + 3, 72, 14,
                  juce::Justification::topLeft);
     }
+    // NAM Amp face: the graphic-EQ band names above each slider (the
+    // slider's own text box shows the live dB value below the track). The
+    // tone-stack pots are knobs in the gain row, not sliders (user m01406).
+    if (!eqSliders_.empty()) {
+      auto row = eqSliders_[0]->getBounds();
+      for (auto* s : eqSliders_) row = row.getUnion(s->getBounds());
+      g.setFont(labelFont());
+      // Section label to the LEFT of the row (avoids the band names painted
+      // above each slider).
+      g.setColour(theme::kMuted.withAlpha(0.8f));
+      g.drawText("Graphic EQ", row.getX() - 92, row.getY() + 2, 84, 14,
+                 juce::Justification::centredRight);
+      static const juce::String bandNames[5] = {"100", "300", "1k", "3k",
+                                                "10k"};
+      for (int i = 0; i < (int)eqSliders_.size() && i < 5; ++i) {
+        g.setColour(theme::kMuted);
+        g.drawText(bandNames[i], eqSliders_[i]->getBounds(),
+                   juce::Justification::centredTop);
+      }
+    }
   }
 
   void resized() override { v_.layoutStripKnobs(); }
@@ -669,6 +716,11 @@ private:
   // Conv IR chrome: Load IR + Export (both right of the CONVOLUTION
   // mode bar; Start/End/curves live on the face / curve bands).
   juce::TextButton settingsExport_;
+  // NAM Amp face: Load-NAM file button + EQ-position (pre/post) toggle.
+  juce::TextButton loadNam_;
+  juce::TextButton eqPos_;
+  std::vector<juce::Slider*> toneSliders_;  // Bass/Mid/Treb for the circuit
+  std::vector<juce::Slider*> eqSliders_;
   std::vector<Knob*> knobs_;
   std::vector<juce::String> values_;
   int knobFace_ = 0;  // 0 = default kKnobFace; syncStrip sets the shrunk face
@@ -1179,11 +1231,15 @@ void NodeView::resized() {
   const bool convStrip =
       selB != nullptr && selB->isEffect && selB->effectKind == "convolution"
       && strip_->isVisible();
+  // The NAM Amp face carries a 5-band slider row below the gain trio.
+  const bool namStrip =
+      selB != nullptr && selB->isNamAmp && strip_->isVisible();
     // Conv strip: a single fixed band (Load IR + Export right of the mode
   // bar over the kernel plot) — the settings view is gone (Start/End
   // moved to the face, InCrv/OutCrv to the curve bands).
   const int convBand = convStrip ? 78 : 0;
-  const int stripH = kStripHeadH + 6 + convBand + kh + 20;
+  const int namBand = namStrip ? 118 : 0;  // the graphic-EQ slider row (bigger sliders, m01466)
+  const int stripH = kStripHeadH + 6 + convBand + namBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1216,7 +1272,23 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   mb.setHelpText("Click to open the mode menu");
   mb.setVisible(true);
   auto& tb = st.typeB();
-  if (k == "convolution") {
+  if (b.isNamAmp) {
+    // NAM Amp: the mode button IS the tone-stack selector -- "Tonestack:
+    // <selected>" opens the full amp-circuit library on click (the type line
+    // is folded into it, so it's hidden here). Load NAM + EQ Pos sit in the
+    // same header row to its right (user m01371).
+    const juce::String tsName =
+        juce::String(AmpHeadToneStack::toneStack(b.ampToneStackStyle).name);
+    mb.setButtonText("Tonestack: " + tsName);
+    mb.setHelpText("Click to choose the tone stack (" +
+                   juce::String(AmpHeadToneStack::numToneStacks()) +
+                   " amp circuits)");
+    tb.setVisible(false);
+    st.convPlot().setVisible(false);
+    st.convIr().setVisible(false);
+    st.loadIr().setVisible(false);
+    st.settingsExport().setVisible(false);
+  } else if (k == "convolution") {
     // The convolver has no mode axis: the line shows the kind, and the
     // waveform preview + IR loader fill the body (m01868).
     mb.setButtonText("CONVOLUTION");
@@ -1391,16 +1463,26 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   } else {
     add(&scales::gainDb(), "inputGain", "In", b.params.inputGain,
         help::Key::effectInput);
+    if (b.isNamAmp) {
+      // Tone-stack pots as knobs between In and Out (user m01406): the
+      // selected circuit's Bass/Mid/Treb control positions (0..10 store).
+      add(&scales::tonePot(), "ampToneStackBass", "Bass", b.ampToneStackBass,
+          help::Key::effectInput);
+      add(&scales::tonePot(), "ampToneStackMid", "Mid", b.ampToneStackMid,
+          help::Key::effectInput);
+      add(&scales::tonePot(), "ampToneStackTreb", "Treb", b.ampToneStackTreb,
+          help::Key::effectInput);
+      // Generic Presence + Depth: always-post NFB power-amp tone, independent
+      // of the tone-stack pre/post position (user m01466 / m01511).
+      add(&scales::tonePot(), "ampPresence", "Pres", b.ampPresence,
+          help::Key::effectInput);
+      add(&scales::tonePot(), "ampDensity", "Depth", b.ampDensity,
+          help::Key::effectInput);
+    }
     add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
         help::Key::effectOutput);
     add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
-    // NAM Amp: the amp control-chain knobs join the tone trio (the shared
-    // paramsFor "namamp" table — nine of them, so the strip lands exactly on
-    // the 12 cell cap). Plain tone/IR blocks stay trio-only.
-    if (b.isNamAmp) {
-      auto rest = paramsFor(b, false);
-      for (auto& p : rest) list.push_back(p);
-    }
+    // Plain tone/IR blocks also stay trio-only.
   }
   if (b.effectKind == "reverb") {
     const int mode = juce::jlimit(0, Reverb::kNumModes - 1, b.reverbMode);
@@ -1441,6 +1523,48 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   };
   for (int i = 0; i < (int)std::min(list.size(), (size_t)kMaxKnobs); ++i)
     addOne(i, list[i]);
+  // NAM Amp face: Load-NAM button + EQ-position toggle + 5 compact
+  // graphic-EQ sliders (user m00198). Built after the trio knobs so the
+  // layout pass (layoutStripKnobs) can place them in their own row.
+  if (b.isNamAmp) {
+    st.loadNam().setVisible(true);
+    st.loadNam().setButtonText("Load NAM...");
+    st.eqPos().setVisible(true);
+    st.eqPos().setButtonText(
+        juce::String(b.ampToneStackPre ? "EQ Pos: Pre" : "EQ Pos: Post"));
+    auto makeSlider = [&](double raw, double lo, double hi,
+                          const char* param, bool isDb) {
+      auto* s = new juce::Slider(juce::Slider::LinearVertical,
+                                 juce::Slider::TextBoxBelow);
+      s->setRange(lo, hi, 0.1);
+      s->setValue(raw, juce::dontSendNotification);
+      if (isDb) s->setTextValueSuffix(" dB");
+      const std::string p(param);
+      s->onValueChange = [this, id, p, sl = s]() {
+        services_.chain.setBlockParam(id.toStdString(), juce::String(p),
+                                      sl->getValue());
+      };
+      return s;
+    };
+    // 5-band graphic EQ (the post tone-stack shelf/bell section). The
+    // tone-stack pots are now KNOBS in the gain row (user m01406), so no
+    // tone sliders here.
+    st.clearToneSliders();
+    st.clearEqSliders();
+    {
+      const char* bandParams[5] = {"ampGraphicEqB0", "ampGraphicEqB1",
+                                   "ampGraphicEqB2", "ampGraphicEqB3",
+                                   "ampGraphicEqB4"};
+      const double eqRaw[5] = {b.ampGraphicEqB0, b.ampGraphicEqB1,
+                               b.ampGraphicEqB2, b.ampGraphicEqB3,
+                               b.ampGraphicEqB4};
+      for (int i = 0; i < 5; ++i) {
+        auto* s = makeSlider(eqRaw[i], -10.0, 10.0, bandParams[i], true);
+        st.eqSliders().push_back(s);
+        st.addAndMakeVisible(*s);
+      }
+    }
+  }
   // Conv face: long-press F In (10) / F Out (11) opens the curve band —
   // the touch counterpart of the right-click (gate-deck pattern).
   if (b.isEffect && b.effectKind == "convolution") {
@@ -1506,13 +1630,28 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     }
   } else {
     setv(0, &scales::gainDb(), in, true);
-    setv(1, &scales::gainDb(), out, true);
-    setv(2, &scales::percent(), mix, true);
     if (b.isNamAmp) {
-      auto rest = paramsFor(b, false);
-      size_t i = 0;
-      for (auto& p : rest)
-        setv(3 + i++, p.scale, p.raw, false);
+      // NAM face: the gain row is In / Bass / Mid / Treb / Pres / Depth /
+      // Out / Mix (the tone-stack pots + presence/depth are knobs, user
+      // m01406 / m01466); the graphic-EQ sliders + EQ-position label sync below.
+      setv(1, &scales::tonePot(), b.ampToneStackBass, false);
+      setv(2, &scales::tonePot(), b.ampToneStackMid, false);
+      setv(3, &scales::tonePot(), b.ampToneStackTreb, false);
+      setv(4, &scales::tonePot(), b.ampPresence, false);
+      setv(5, &scales::tonePot(), b.ampDensity, false);
+      setv(6, &scales::gainDb(), out, true);
+      setv(7, &scales::percent(), mix, true);
+      const double eqRaw[5] = {b.ampGraphicEqB0, b.ampGraphicEqB1,
+                               b.ampGraphicEqB2, b.ampGraphicEqB3,
+                               b.ampGraphicEqB4};
+      auto& sls = st.eqSliders();
+      for (int i = 0; i < 5 && i < (int)sls.size(); ++i)
+        sls[i]->setValue(eqRaw[i], juce::dontSendNotification);
+      st.eqPos().setButtonText(
+          juce::String(b.ampToneStackPre ? "EQ Pos: Pre" : "EQ Pos: Post"));
+    } else {
+      setv(1, &scales::gainDb(), out, true);
+      setv(2, &scales::percent(), mix, true);
     }
   }
   st.repaint();
@@ -1564,6 +1703,29 @@ void NodeView::layoutStripKnobs() {
   const int knobTop = plotTop + plotH + (conv ? 0 : headPad);
   for (int i = 0; i < n; ++i)
     st.knobs()[i]->setBounds(x0 + i * cw, knobTop, cw, kh);
+
+  // NAM Amp face: Load-NAM + EQ-Pos buttons to the right of the gain trio,
+  // and a compact 5-band graphic-EQ slider row below (user m00198).
+  if (st.loadNam().isVisible()) {
+    // Header row: [Tonestack: <sel>] [Load NAM...] [EQ Pos: Pre] -- the mode
+    // button is the tone-stack selector; Load NAM + EQ Pos sit right of it
+    // (user m01371). The tone-stack pots are knobs in the gain row (m01406).
+    st.modeB().setBounds(14, 23, 175, 24);
+    const int hbX = 14 + 175 + 8;
+    st.loadNam().setBounds(hbX, 23, 92, 24);
+    st.eqPos().setBounds(hbX + 92 + 8, 23, 96, 24);
+    auto layRow = [&](std::vector<juce::Slider*>& row, int top) {
+      const int m = (int)row.size();
+      if (m == 0) return;
+      const int slW = juce::jmin(72, (st.getWidth() - 40) / m);
+      const int slGridW = slW * m;
+      const int slX0 = (st.getWidth() - slGridW) / 2;
+      for (int i = 0; i < m; ++i)
+        row[i]->setBounds(slX0 + i * slW, top, slW, 84);
+    };
+    // Graphic EQ row (5 bands); leaves 16px above for its group label.
+    layRow(st.eqSliders(), knobTop + kh + 18);
+  }
 }
 
   // ------------------------------------------------------- conv curve bands (m04334 item 2)
@@ -1636,12 +1798,13 @@ void NodeView::mouseDown(const juce::MouseEvent& e) {
 // The strip's mode/type menu shares the cell-menu lifecycle: one live
 // ContextMenu at a time, released before the next opens.
 void NodeView::showStripMenu(std::vector<ContextMenu::Item> items,
-                             const juce::Point<int>& anchor) {
+                             const juce::Point<int>& anchor,
+                             int columns, int colWidth) {
   if (auto* old = stripMenu_.release()) {
     old->close();
     juce::MessageManager::callAsync([old] { delete old; });
   }
-  stripMenu_ = std::make_unique<ContextMenu>(std::move(items));
+  stripMenu_ = std::make_unique<ContextMenu>(std::move(items), columns, colWidth);
   // openAtPoint takes the CONTEXT component's LOCAL coordinates (same
   // convention as NodeCell::openMenu). The menu top-left opens at the
   // triggering button's top-left (m00157 item 9: the old centre-of-strip
@@ -1656,7 +1819,9 @@ void NodeView::openModeMenu() {
   const auto* b = model_.selectedId.empty()
                       ? nullptr
                       : services_.chain.state().findBlock(model_.selectedId);
-  if (b == nullptr || !b->isEffect) return;
+  if (b == nullptr) return;
+  if (b->isNamAmp) { openTypeMenu(); return; }  // mode button IS the tone-stack selector
+  if (!b->isEffect) return;
   const juce::String k = b->effectKind;
   const std::string id = model_.selectedId;
   const std::string kStr = k.toStdString();
@@ -1689,16 +1854,35 @@ void NodeView::openModeMenu() {
   showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft());
 }
 
-// Menu opener for the strip's type line (multi-type reverb modes only).
+// Menu opener for the strip's type line (multi-type reverb modes + the
+// NAM Amp tone-stack library).
 void NodeView::openTypeMenu() {
   const auto* b = model_.selectedId.empty()
                       ? nullptr
                       : services_.chain.state().findBlock(model_.selectedId);
-  if (b == nullptr || b->effectKind != "reverb") return;
+  if (b == nullptr) return;
+  const std::string id = model_.selectedId;
+  if (b->isNamAmp) {
+    // The full tone-stack dropdown: every amp circuit in the library,
+    // in library order; the current one is marked.
+    std::vector<ContextMenu::Item> items;
+    for (int t = 0; t < AmpHeadToneStack::numToneStacks(); ++t) {
+      const auto& ts = AmpHeadToneStack::toneStack(t);
+      items.push_back({juce::String(ts.name), std::nullopt, help::Key::nodeMode,
+                       [this, id, t] {
+                         services_.chain.setBlockParam(id, "ampToneStackStyle",
+                                                       (double)t);
+                       },
+                       false, juce::String(ts.name)});
+    }
+    showStripMenu(std::move(items),
+                 strip_->modeB().getLocalBounds().getBottomLeft(), 2, 172);
+    return;
+  }
+  if (b->effectKind != "reverb") return;
   const int m = juce::jlimit(0, Reverb::kNumModes - 1, b->reverbMode);
   const int n = Reverb::numTypes(m);
   if (n < 2) return;
-  const std::string id = model_.selectedId;
   std::vector<ContextMenu::Item> items;
   for (int t = 0; t < n; ++t)
     items.push_back({juce::String(reverbTypeName(m, t)), std::nullopt,
@@ -1916,6 +2100,22 @@ void NodeView::startConvIrLoader(const std::string& blockId) {
             name.isEmpty() ? juce::String("IR loaded") : name + juce::String(" loaded"));
         refresh();
       });
+}
+
+void NodeView::startNamLoader(const std::string& blockId, juce::Component& from) {
+  if (blockId.empty()) return;
+  // The OS picker + load is the shared LocalFiles service (the same path the
+  // tile menu's "Load File" row uses): it opens the chooser, loads the pick
+  // into the block, and toasts errors.
+  services_.localFiles.pick(blockId, LocalFiles::Kind::file, from);
+}
+
+void NodeView::toggleNamEqPos(const std::string& blockId) {
+  if (blockId.empty()) return;
+  const auto* b = services_.chain.state().findBlock(blockId);
+  if (b == nullptr || !b->isNamAmp) return;
+  services_.chain.setBlockParam(blockId, "ampToneStackPre",
+                                b->ampToneStackPre ? 0.0 : 1.0);
 }
 
 juce::String NodeView::convStripStateForE2E() const {

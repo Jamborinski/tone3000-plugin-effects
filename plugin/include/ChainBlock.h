@@ -23,6 +23,7 @@
 #include "effects/amphead/AmpHeadToneStack.h"
 #include "effects/amphead/AmpHeadGraphicEq.h"
 #include "effects/amphead/AmpHeadEnhancer.h"
+#include "effects/amphead/AmpHeadPowerTone.h"
 
 // Chain block types
 enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
@@ -340,6 +341,7 @@ struct ChainBlock {
   AmpHeadInputFilter ampFilter;
   AmpHeadToneStack ampToneStack;
   AmpHeadGraphicEq ampGraphicEq;
+  AmpHeadPowerTone ampPowerTone;
   AmpHeadEnhancer ampEnhancer;
 
   // Built-in effect (type == EFFECT): a self-contained DSP block with no

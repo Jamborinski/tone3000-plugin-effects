@@ -67,6 +67,10 @@ file(GLOB_RECURSE T3K_UI_SOURCES CONFIGURE_DEPENDS
     # Third-party code carried in-tree (each with its licence alongside):
     # Nayuki's QR Code generator (MIT), for the sign-in screen's device code.
     "${T3K_UI_DIR}/vendor/*/*.cpp" "${T3K_UI_DIR}/vendor/*/*.hpp"
+    # The amp-head module has impl files in plugin/src (unlike the other
+    # header-only effect engines): input filter, tone stack, graphic EQ,
+    # enhancer -- the NAM Amp block's four processors.
+    "${T3K_UI_DIR}/../src/effects/amphead/*.cpp"
 )
 
 function(t3k_add_native_ui target)
@@ -85,6 +89,7 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/conv"
         "${T3K_UI_DIR}/../include/effects/wave"
         "${T3K_UI_DIR}/../include/effects/volume"
+        "${T3K_UI_DIR}/../include/effects/amphead"
         # ChainBlock.h -> NamEngine.h -> NAM/dsp.h: the UI needs NAM's
         # decls (and its header-only deps); the impl stays in plugin/src.
         "${T3K_UI_DIR}/../NeuralAmpModelerCore"

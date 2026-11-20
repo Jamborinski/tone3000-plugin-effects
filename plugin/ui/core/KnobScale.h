@@ -98,6 +98,14 @@ inline const KnobScale& gainDb() {
   return s;
 }
 
+// NAM Amp tone-stack pots (Bass/Mid/Treb): the selected circuit's control
+// positions, stored 0..10 (mapped to 0..1 in the DSP). Stored domain ==
+// display domain, so the plain linear map is the whole contract.
+inline const KnobScale& tonePot() {
+  static const KnobScale s = linear(0, 10, "", 1);
+  return s;
+}
+
 // Stereo balance trim: 0.5 = centred, ±12 dB per channel at the ends.
 inline const KnobScale& balanceDb() {
   static const KnobScale s = linear(-12, 12, "dB", 1);
@@ -955,13 +963,18 @@ inline const KnobScale& ampFilterMode() {
   }();
   return s;
 }
-// Tone-stack amp model: eight detents, stored as the 0..7 style index the
-// chain's setStyle() consumes (Cali / DualRect / Bassman / JCM800 / 6505 /
-// SVT / Hiwatt / 13x).
+// Tone-stack amp circuit: thirty detents, stored as the 0..29 circuit index
+// the chain's setStyle() consumes (Generic = the plain 3-band EQ, then the
+// 29 real amp tone stacks).
 inline const KnobScale& ampToneStackStyle() {
-  static const char* const names[8] = {"Cali", "DualRect", "Bassman", "JCM800", "6505", "SVT", "Hiwatt", "13x"};
+  static const char* const names[29] = {
+      "Generic", "TMB", "TB", "5F6-A", "Brownface", "5E3 (Bright)",
+      "5E3 (Normal)", "5D8", "5E2", "5F2-A", "Pro Junior", "6G7", "E-Series",
+      "Classic Brit", "Chime", "DR", "CP", "Jazz", "Rock", "Bone Ray",
+      "Crate", "Z-style", "Aria", "Bench", "Mid-Control", "MIG-60",
+      "MIG-100H", "Tilt", "1073"};
   static const KnobScale s = [] {
-    const int n = 7;  // 8 detents -> normalised 0, 1/7 .. 7/7
+    const int n = 28;  // 29 detents -> normalised 0, 1/28 .. 28/28
     auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
     KnobScale c;
     c.toDisplay = [n](double v) { return std::round(v * n); };

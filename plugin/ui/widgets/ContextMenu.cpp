@@ -5,7 +5,9 @@
 
 namespace t3k::ui {
 
-ContextMenu::ContextMenu(std::vector<Item> items) {
+ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
+  columns_ = columns > 1 ? columns : 1;
+  colWidth_ = colWidth > 0 ? colWidth : kWidth;
   for (auto& item : items) {
     auto row = item.svg != nullptr
                    ? std::make_unique<MenuRow>(item.label, item.svg, MenuRow::kContext)
@@ -25,8 +27,10 @@ ContextMenu::ContextMenu(std::vector<Item> items) {
     addAndMakeVisible(*row);
     rows_.push_back(std::move(row));
   }
-  const int inner = MenuRow::kContext.height * static_cast<int>(rows_.size());
-  setSize(kWidth, kBorder * 2 + kPad * 2 + inner);
+  rowsPerCol_ = (static_cast<int>(rows_.size()) + columns_ - 1) / columns_;
+  const int inner = MenuRow::kContext.height * rowsPerCol_;
+  const int wide = columns_ * colWidth_ + (columns_ - 1) * kColGap;
+  setSize(wide, kBorder * 2 + kPad * 2 + inner);
 }
 
 ContextMenu::~ContextMenu() = default;
@@ -43,7 +47,14 @@ void ContextMenu::paint(juce::Graphics& g) {
 
 void ContextMenu::resized() {
   auto area = contentBounds().reduced(kPad);
-  for (auto& row : rows_) row->setBounds(area.removeFromTop(MenuRow::kContext.height));
+  const int rowH = MenuRow::kContext.height;
+  for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
+    const int col = i / rowsPerCol_;
+    const int r = i % rowsPerCol_;
+    rows_[static_cast<size_t>(i)]->setBounds(
+        area.getX() + col * (colWidth_ + kColGap), area.getY() + r * rowH,
+        colWidth_, rowH);
+  }
 }
 
 }  // namespace t3k::ui
