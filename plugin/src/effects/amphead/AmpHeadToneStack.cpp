@@ -63,29 +63,106 @@ void polyMul(const double* A, int nA, const double* B, int nB, double* out) {
       out[i + j] += A[i] * B[j];
 }
 
-// Practical stability test for a DF2 IIR: run an impulse through it; if the
-// response stays bounded the filter is (almost certainly) stable. The
-// relative-to-noon ratio inherits H_noon's zeros as poles, so a circuit with
-// an RHP zero yields an unstable ratio and we fall back to the raw response.
-bool impulseStable(const double* b, const double* a, int n, double& peak) {
-  double d[16]{};
-  peak = 0.0;
-  for (int i = 0; i < 400; ++i) {
+// Definitive IIR stability test: all poles (roots of the denominator a, with
+// a[0] = 1) strictly inside the unit circle. The old 400-sample impulse test
+// was a FALSE NEGATIVE for the higher-order relative-to-noon ratios (dmbr,
+// dmbj, 5d8): a pole at radius 1.001 grows as 1.001^n and is invisible in 400
+// samples, so the guard passed filters that diverge to 1e25+ (the "loud
+// noise"). Durand-Kerner (Weierstrass) finds all n roots simultaneously.
+struct Cplx {
+  double re, im;
+};
+static Cplx cMul(const Cplx& p, const Cplx& q) {
+  return {p.re * q.re - p.im * q.im, p.re * q.im + p.im * q.re};
+}
+static void durandKerner(const double* a, int n, Cplx* r) {
+  // P(z) = a[0] z^n + a[1] z^(n-1) + ... + a[n] (n+1 coeffs, degree n, n
+  // roots). Horner's method.
+  auto P = [&](const Cplx& z) {
+    Cplx acc{a[0], 0.0};
+    for (int k = 1; k <= n; ++k)
+      acc = {acc.re * z.re - acc.im * z.im + a[k], acc.re * z.im + acc.im * z.re};
+    return acc;
+  };
+  for (int i = 0; i < n; ++i) {  // initial guesses: scaled roots of unity
+    const double ang = 2.0 * 3.14159265358979323846 * i / n;
+    r[i] = {0.9 * std::cos(ang), 0.9 * std::sin(ang)};
+  }
+  for (int iter = 0; iter < 200; ++iter) {
+    double maxDelta = 0.0;
+    for (int i = 0; i < n; ++i) {
+      const Cplx num = P(r[i]);
+      Cplx den{1.0, 0.0};
+      for (int j = 0; j < n; ++j)
+        if (j != i)
+          den = cMul(den, {r[i].re - r[j].re, r[i].im - r[j].im});
+      const double m2 = den.re * den.re + den.im * den.im;
+      if (m2 < 1e-300)
+        continue;  // coincident roots; skip this root this step
+      const double dRe = (num.re * den.re + num.im * den.im) / m2;
+      const double dIm = (num.im * den.re - num.re * den.im) / m2;
+      r[i].re -= dRe;
+      r[i].im -= dIm;
+      maxDelta = std::max(maxDelta, std::abs(dRe) + std::abs(dIm));
+    }
+    if (maxDelta < 1e-13)
+      break;
+  }
+}
+// True (definitive) stability: every pole strictly inside the unit circle.
+static bool polesInsideUnitCircle(const double* a, int n) {
+  if (n <= 0)
+    return true;
+  Cplx r[16];
+  durandKerner(a, n, r);
+  // Q(z) = a[0]z^n + ... + a[n] (the same polynomial the root-finder uses).
+  auto Q = [&](const Cplx& z) -> Cplx {
+    Cplx acc{a[0], 0.0};
+    for (int k = 1; k <= n; ++k)
+      acc = {acc.re * z.re - acc.im * z.im + a[k], acc.re * z.im + acc.im * z.re};
+    return acc;
+  };
+  const double scale = 1e-6 * (1.0 + std::abs(a[0]) + std::abs(a[n]));
+  for (int i = 0; i < n; ++i) {
+    if (!std::isfinite(r[i].re) || !std::isfinite(r[i].im))
+      return false;  // root-finder diverged -> fail safe
+    const double mag2 = r[i].re * r[i].re + r[i].im * r[i].im;
+    if (mag2 >= 1.0)
+      return false;  // a pole on/outside the unit circle = unstable
+    const Cplx res = Q(r[i]);
+    const double resMag = std::sqrt(res.re * res.re + res.im * res.im);
+    if (resMag > scale)
+      return false;  // residual check: converged to a wrong root -> fail safe
+  }
+  return true;
+}
+
+// Definitive stability check: a 20000-sample impulse through the IIR stays bounded
+// (< 1000). Catches poles outside the unit circle up to radius ~1.0003 (the practical
+// "loud noise" instabilities). Used when the pole-location pre-check reports unstable,
+// since the Durand-Kerner root-find can fail to converge on some coefficient sets and
+// false-report a stable filter as unstable. A few 10^5 MACs, on the message thread only.
+static bool longImpulseStable(const double* b, const double* a, int n) {
+  if (n <= 0)
+    return true;
+  double d[16] = {};
+  double peak = 0.0;
+  for (int i = 0; i < 20000; ++i) {
     const double x = (i == 0) ? 1.0 : 0.0;
     double w = x;
-    for (int k = 1; k <= n; ++k)
-      w -= a[k] * d[static_cast<size_t>(k - 1)];
+    for (int k = 1; k < n; ++k)
+      w -= a[k] * d[k - 1];
     double y = b[0] * w;
-    for (int k = 1; k <= n; ++k)
-      y += b[k] * d[static_cast<size_t>(k - 1)];
+    for (int k = 1; k < n; ++k)
+      y += b[k] * d[k - 1];
     for (int k = n - 1; k >= 1; --k)
-      d[static_cast<size_t>(k)] = d[static_cast<size_t>(k - 1)];
+      d[k] = d[k - 1];
     d[0] = w;
-    if (!std::isfinite(y))
-      return false;
+    if (!std::isfinite(y) || std::abs(y) > 1e17)
+      return false;  // diverged
     peak = std::max(peak, std::abs(y));
   }
-  return peak < 1e6;
+  return peak < 1000.0;
 }
 }  // namespace
 
@@ -96,8 +173,8 @@ AmpHeadToneStack::allToneStacks() {
   static const std::vector<ToneStack> list{{
       {"generic", "Generic"},
       // American clean (TMB / TB tone-control layouts)
-      {"ftmb", "TMB"},
-      {"ftb", "TB"},
+      {"ftmb", "BF TMB"},
+      {"ftb", "BF TB"},
       // Vintage tweed / brownface era
       {"5f6a", "5F6-A"},
       {"brwn", "Brownface"},
@@ -138,6 +215,21 @@ const AmpHeadToneStack::ToneStack& AmpHeadToneStack::toneStack(int index) {
   return list[static_cast<size_t>(index)];
 }
 
+int AmpHeadToneStack::activeBands(int index) {
+  if (isGeneric(index))
+    return 7;  // the plain 3-band EQ uses all three
+  const char* id = toneStack(index).id;
+  // The 2-pot circuits have no mid control (bass + treble only). Determined by
+  // confirming computeCircuit() ignores the mid position for these ids.
+  static const char* const noMid[] = {
+      "ftb",  "brwn", "5d8",  "5e2", "5f2a", "fpjr", "eser",
+      "vox",  "hwcp", "bone", "drz", "fram", "tilt", "neve"};
+  for (const char* m : noMid)
+    if (std::strcmp(id, m) == 0)
+      return 5;  // bass (bit 0) + treble (bit 2), no mid (bit 1)
+  return 7;
+}
+
 void AmpHeadToneStack::prepare(double newSampleRate) {
   sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
   update();
@@ -162,9 +254,31 @@ void AmpHeadToneStack::setStyle(int styleIndexIn) {
   int idx = styleIndexIn < 0 ? 0 : (styleIndexIn >= kNumStyles ? kNumStyles - 1 : styleIndexIn);
   if (idx == styleIndex)
     return;
+  const bool wasCircuit = !isGeneric(styleIndex) && iirOrder > 0;
   styleIndex = idx;
-  update();
-  resetState();
+  const bool nowCircuit = !isGeneric(styleIndex);
+  if (wasCircuit && nowCircuit) {
+    // Circuit -> circuit: crossfade old->new over ~20 ms. Capture the old
+    // filter + its live delay-line state BEFORE update() overwrites the
+    // coefficients; the new filter starts from a zeroed line and ramps up. The
+    // blended output is continuous (no click) and the gain transition is
+    // smooth (no volume leap).
+    std::copy(bCoeffs, bCoeffs + kMaxOrder, oldB);
+    std::copy(aCoeffs, aCoeffs + kMaxOrder, oldA);
+    std::copy(&wd[0][0], &wd[0][0] + 2 * kMaxOrder, &oldWd[0][0]);
+    oldOrder = iirOrder;
+    update();
+    std::fill(std::begin(wd[0]), std::end(wd[1]), 0.0);  // new filter starts fresh
+    fading = true;
+    fadePos = 0.0;
+    const double fadeSamples = 0.020 * sampleRate;  // ~20 ms
+    fadeRate = fadeSamples > 0.0 ? 1.0 / fadeSamples : 1.0;
+  } else {
+    // Generic <-> circuit: the two paths have different structures (biquad vs
+    // IIR), so a simple reset (a small, brief click) is the honest option.
+    update();
+    resetState();
+  }
 }
 
 void AmpHeadToneStack::setPre(bool shouldBePre) {
@@ -183,6 +297,9 @@ void AmpHeadToneStack::resetState() {
   for (auto& f : bands)
     f.resetState();
   std::fill(std::begin(wd[0]), std::end(wd[1]), 0.0);
+  std::fill(std::begin(oldWd[0]), std::end(oldWd[1]), 0.0);
+  fading = false;
+  fadePos = 1.0;
 }
 
 void AmpHeadToneStack::update() {
@@ -233,15 +350,20 @@ void AmpHeadToneStack::updateCircuit() {
   polyMul(cur.den, cur.n, noon.num, noon.n, denE);
   const int nE = 2 * cur.n - 1;  // order 2(n-1) + 1 coeffs
   bilinearToIir<kMaxOrder>(numE, denE, nE, sampleRate, bCoeffs, aCoeffs);
-  // Stability guard: if the ratio is unstable (H_noon has an RHP zero), fall
-  // back to the raw circuit response — the amp's voice, not flat-centered.
-  double peak = 0.0;
-  if (!impulseStable(bCoeffs, aCoeffs, nE, peak)) {
-    bilinearToIir<kMaxOrder>(cur.num, cur.den, cur.n, sampleRate, bCoeffs, aCoeffs);
-    iirOrder = cur.n;
+  // Stability gate: BOTH tests must pass. The pole-location (Durand-Kerner,
+  // with a residual check so a wrong-root convergence fails safe) catches poles
+  // ON the unit circle (|z|>=1), which a bounded impulse response can miss (a
+  // unit-circle pole gives a bounded step but a resonant, unbounded tone
+  // response). The long impulse test is the backstop for poles OUTSIDE the circle
+  // that the root-finder might miss. The ratio inherits H_noon's zeros as poles,
+  // so a circuit whose noon response has a bad zero yields an unstable ratio;
+  // fall back to the raw circuit response, or bypass if even that is unstable.
+  if (polesInsideUnitCircle(aCoeffs, nE) && longImpulseStable(bCoeffs, aCoeffs, nE)) {
+    iirOrder = nE;
     return;
   }
-  iirOrder = nE;
+  bilinearToIir<kMaxOrder>(cur.num, cur.den, cur.n, sampleRate, bCoeffs, aCoeffs);
+  iirOrder = (polesInsideUnitCircle(aCoeffs, cur.n) && longImpulseStable(bCoeffs, aCoeffs, cur.n)) ? cur.n : 0;
 }
 
 void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
@@ -262,31 +384,54 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
     return;
   }
 
-  // Circuit IIR: direct-form-II delay line.
-  //   w[n] = x[n] - sum_{k} a[k] w[n-k]
-  //   y[n] = sum_{k} b[k] w[n-k]
-  // y[n] contains b[0]*x[n] directly, so the path is zero-latency.
+  // Circuit IIR: direct-form-II delay line. When a style crossfade is in
+  // progress, the old IIR (own state) and the new IIR run in parallel and the
+  // outputs are blended old->new; the fade advances once per sample.
   const int order = iirOrder;
   if (order <= 0)
     return;
   const double* b = bCoeffs;
   const double* a = aCoeffs;
-  for (int ch = 0; ch < numChannels; ++ch) {
-    auto* data = buffer.getWritePointer(ch);
-    double* d = wd[static_cast<size_t>(ch)];
-    for (int i = 0; i < numSamples; ++i) {
-      double wNow = data[i];
+  const bool doFade = fading && oldOrder > 0;
+  for (int i = 0; i < numSamples; ++i) {
+    const double t = doFade ? fadePos : 1.0;
+    for (int ch = 0; ch < numChannels; ++ch) {
+      auto* data = buffer.getWritePointer(ch);
+      double* d = wd[static_cast<size_t>(ch)];
+      const double x = data[i];
+      // New filter.
+      double wNow = x;
       for (int k = 1; k <= order; ++k)
         wNow -= a[k] * d[static_cast<size_t>(k - 1)];
-      // Feedforward from the OLD delay line: d[k-1] still holds w[n-k].
-      double y = b[0] * wNow;
+      double yNew = b[0] * wNow;
       for (int k = 1; k <= order; ++k)
-        y += b[k] * d[static_cast<size_t>(k - 1)];
-      // Then commit w[n] into the line.
+        yNew += b[k] * d[static_cast<size_t>(k - 1)];
       for (int k = order - 1; k >= 1; --k)
         d[static_cast<size_t>(k)] = d[static_cast<size_t>(k - 1)];
       d[0] = wNow;
-      data[i] = static_cast<float>(y);
+      if (doFade) {
+        // Old filter, with its own live state.
+        double* od = oldWd[static_cast<size_t>(ch)];
+        double wOld = x;
+        for (int k = 1; k <= oldOrder; ++k)
+          wOld -= oldA[k] * od[static_cast<size_t>(k - 1)];
+        double yOld = oldB[0] * wOld;
+        for (int k = 1; k <= oldOrder; ++k)
+          yOld += oldB[k] * od[static_cast<size_t>(k - 1)];
+        for (int k = oldOrder - 1; k >= 1; --k)
+          od[static_cast<size_t>(k)] = od[static_cast<size_t>(k - 1)];
+        od[0] = wOld;
+        data[i] = static_cast<float>(yOld * (1.0 - t) + yNew * t);
+      } else {
+        data[i] = static_cast<float>(yNew);
+      }
+    }
+    if (doFade) {
+      fadePos += fadeRate;
+      if (fadePos >= 1.0) {
+        fadePos = 1.0;
+        fading = false;
+      }
     }
   }
 }

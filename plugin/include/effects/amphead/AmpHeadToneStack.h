@@ -49,6 +49,10 @@ public:
   static int numToneStacks() { return (int)allToneStacks().size(); }
   static const ToneStack& toneStack(int index);
   static bool isGeneric(int index) { return index == kGenericIndex; }
+  // 3-bit mask of which tone bands the selected circuit actually uses (bit 0 =
+  // bass, 1 = mid, 2 = treble). Some circuits are 2-pot (no mid control); the
+  // unused knob is greyed out and pinned to noon so it can't affect the sound.
+  static int activeBands(int index);
 
   AmpHeadToneStack() = default;
 
@@ -95,4 +99,18 @@ private:
   double aCoeffs[kMaxOrder]{};
   double wd[2][kMaxOrder]{};  // one delay line per channel
   int iirOrder{0};
+
+  // Crossfade for smooth tone-stack switching: when the style changes
+  // circuit->circuit, the old IIR (with its accumulated delay-line state) and
+  // the new IIR run in parallel and the output is faded old->new over a few ms.
+  // An instant coefficient swap makes the new coefficients process the old
+  // state = a burst of energy (the click + volume leap). The old filter keeps
+  // its live state so the output stays continuous; the new filter ramps up.
+  double oldB[kMaxOrder]{};
+  double oldA[kMaxOrder]{};
+  double oldWd[2][kMaxOrder]{};
+  int oldOrder{0};
+  double fadePos{1.0};   // 1.0 = no fade in progress (only the new filter)
+  double fadeRate{0.0};  // per-sample fade increment
+  bool fading{false};
 };

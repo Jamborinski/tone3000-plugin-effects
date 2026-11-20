@@ -968,7 +968,7 @@ inline const KnobScale& ampFilterMode() {
 // 29 real amp tone stacks).
 inline const KnobScale& ampToneStackStyle() {
   static const char* const names[29] = {
-      "Generic", "TMB", "TB", "5F6-A", "Brownface", "5E3 (Bright)",
+      "Generic", "BF TMB", "BF TB", "5F6-A", "Brownface", "5E3 (Bright)",
       "5E3 (Normal)", "5D8", "5E2", "5F2-A", "Pro Junior", "6G7", "E-Series",
       "Classic Brit", "Chime", "DR", "CP", "Jazz", "Rock", "Bone Ray",
       "Crate", "Z-style", "Aria", "Bench", "Mid-Control", "MIG-60",

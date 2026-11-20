@@ -4106,6 +4106,73 @@ struct NamAmpDspTests : juce::UnitTest {
       const double l0 = powerGain("mars", 0.0f, 0.0f, 87.0);
       expect(lo > l0 + 0.1, "depth up boosts 87Hz (up=" + juce::String(lo, 3) + " flat=" + juce::String(l0, 3) + ")");
     }
+    {
+      beginTest("tone stack switch: crossfade keeps the output continuous (no click)");
+      // A sustained mid tone so the IIR accumulates real state, then switch the
+      // style mid-stream. The crossfade must keep the sample-to-sample delta
+      // small (no click) - an instant coefficient swap + state reset would jump
+      // the output. A 1201Hz 0.5 tone has a natural per-sample delta of ~0.085;
+      // a click would exceed 0.25.
+      AmpHeadToneStack ts;
+      ts.prepare(sr);
+      ts.setStyle(13);  // Classic Brit
+      ts.setBandGain(0, 8.0f);  // bass up (off-noon) so the gain change is real
+      const int n1 = 4096;
+      auto tone = [](int i) {
+        const double t = (double)i / sr;
+        return 0.5f * (float)std::sin(2.0 * juce::MathConstants<double>::pi * 1201.0 * t);
+      };
+      juce::AudioBuffer<float> inA(1, n1), outA(1, n1);
+      for (int i = 0; i < n1; ++i) inA.setSample(0, i, tone(i));
+      outA = inA;
+      ts.process(outA);  // settle (Classic Brit)
+      ts.setStyle(1);  // switch to TMB -> the crossfade starts here
+      juce::AudioBuffer<float> inB(1, 4096), outB(1, 4096);
+      for (int i = 0; i < 4096; ++i) inB.setSample(0, i, tone(n1 + i));
+      outB = inB;
+      ts.process(outB);  // the crossfade runs through the first ~20 ms
+      const double switchDelta = std::abs((double)outB.getSample(0, 0) - (double)outA.getSample(0, n1 - 1));
+      double peak = 0.0;
+      for (int i = 1; i < 1200; ++i)
+        peak = std::max(peak, std::abs((double)outB.getSample(0, i) - (double)outB.getSample(0, i - 1)));
+      expect(switchDelta < 0.25, "switch point is continuous (delta " + juce::String(switchDelta, 4) + ")");
+      expect(peak < 0.25, "crossfade window is click-free (peak delta " + juce::String(peak, 4) + ")");
+    }
+    {
+      beginTest("every tonestack is stable at every knob position");
+      // The user's demand: test EACH tonestack to make sure it ACTUALLY works. An
+      // unstable filter (a pole outside the unit circle from the relative-to-noon
+      // ratio) blows up to ~1e18 on any input with energy; a stable one stays
+      // bounded (peak well under 100 on the 7-sine test tone). The module's stability
+      // gate (pole-location pre-check + long impulse test, with a raw-voice fallback)
+      // must keep every circuit bounded at every knob position.
+      int checked = 0;
+      for (int style = 1; style < AmpHeadToneStack::kNumStyles; ++style) {  // skip Generic (0)
+        for (const float g : {0.0f, 2.5f, 5.0f, 7.5f, 10.0f}) {
+          for (int band = 0; band < 3; ++band) {
+            AmpHeadToneStack ts;
+            ts.prepare(sr);
+            ts.setStyle(style);
+            ts.setBandGain(0, band == 0 ? g : 5.0f);
+            ts.setBandGain(1, band == 1 ? g : 5.0f);
+            ts.setBandGain(2, band == 2 ? g : 5.0f);
+            juce::AudioBuffer<float> in(1, N), out(1, N);
+            fill(in);
+            out = in;
+            ts.process(out);
+            double peak = 0.0;
+            for (int i = 0; i < N; ++i)
+              peak = std::max(peak, std::abs((double)out.getSample(0, i)));
+            expect(std::isfinite(peak) && peak < 100.0,
+                   "style " + juce::String(style) + " band " + juce::String(band) + " gain " +
+                       juce::String(g) + " peak=" + juce::String(peak, 1));
+            ++checked;
+          }
+        }
+      }
+      expect(checked == (AmpHeadToneStack::kNumStyles - 1) * 15,
+             "checked all " + juce::String(checked) + " circuit/knob combinations");
+    }
   }
 };
 

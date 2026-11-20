@@ -1642,6 +1642,19 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       setv(5, &scales::tonePot(), b.ampDensity, false);
       setv(6, &scales::gainDb(), out, true);
       setv(7, &scales::percent(), mix, true);
+      // Grey out + pin to noon any tone band the selected circuit doesn't
+      // actually use (the 2-pot circuits have no mid, user m03264). Mask from
+      // activeBands(): bit 0=bass, 1=mid, 2=treb; knob index = 1+band.
+      const int bands = AmpHeadToneStack::activeBands(b.ampToneStackStyle);
+      for (int band = 0; band < 3; ++band) {
+        const size_t ki = (size_t)(1 + band);
+        const bool active = ((bands >> band) & 1) != 0;
+        if (ki < knobs.size()) {
+          knobs[ki]->setEnabled(active);
+          if (!active)
+            knobs[ki]->setValue(0.5f);  // noon on the 0..10 tonePot scale
+        }
+      }
       const double eqRaw[5] = {b.ampGraphicEqB0, b.ampGraphicEqB1,
                                b.ampGraphicEqB2, b.ampGraphicEqB3,
                                b.ampGraphicEqB4};
