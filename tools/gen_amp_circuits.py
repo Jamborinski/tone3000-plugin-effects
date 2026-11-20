@@ -284,10 +284,10 @@ def gen_model(mid, path, parent, cname):
             out.append(f"  const double {nm}full = {comps[nm]};")
         else:
             out.append(f"  const double {nm} = {comps[nm]};")
-    # Control mapping by NAME: RB→bass, RM→mid, RT→treb; RV skipped.
+    # Control mapping by NAME: RB→bass, RM→mid, RT→treb; RV* skipped.
     name_to_param = {"RB": "bass", "RM": "mid", "RT": "treb"}
     for (name, taper, reverse) in ctrls:
-        if name == "RV":
+        if name.startswith("RV"):
             pos = f"{ctrl_defaults.get(name, 0.5):g}"
         else:
             pos = name_to_param.get(name, "bass")

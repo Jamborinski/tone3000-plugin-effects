@@ -495,11 +495,11 @@ CircCoeffs computeDeluxe5E3Bright(double bass, double mid, double treb) {
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
   const double RT = RT2;
-  const double RVBt = taperLog(0.30, bass);
+  const double RVBt = taperLog(0.30, 0.5);
   const double RVB2 = RVBfull * RVBt;
   const double RVB1 = RVBfull - RVB2;
   const double RVB = RVB2;
-  const double RVNt = taperLog(0.30, bass);
+  const double RVNt = taperLog(0.30, 0.5);
   const double RVN2 = RVNfull * RVNt;
   const double RVN1 = RVNfull - RVN2;
   const double RVN = RVN2;
@@ -600,11 +600,11 @@ CircCoeffs computeDeluxe5E3Normal(double bass, double mid, double treb) {
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
   const double RT = RT2;
-  const double RVBt = taperLog(0.30, bass);
+  const double RVBt = taperLog(0.30, 0.5);
   const double RVB2 = RVBfull * RVBt;
   const double RVB1 = RVBfull - RVB2;
   const double RVB = RVB2;
-  const double RVNt = taperLog(0.30, bass);
+  const double RVNt = taperLog(0.30, 0.5);
   const double RVN2 = RVNfull * RVNt;
   const double RVN1 = RVNfull - RVN2;
   const double RVN = RVN2;
