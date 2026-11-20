@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:70224e3e9dec3e66597fa9d28a78bf169280d266f561c34629e8639aaf0ca569",
+  "pageVersion": "sha256:0b4527c8f0db24ae35f6355c5c98dffd3b63318256e87c2b9c53a9689414549f",
   "claims": [
     {
       "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
@@ -46,7 +46,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
-          "version": "repo-file-v1:sha256:1739982f521a328851bb2aaa847006dc9cfb0039db45fe5883bbf45e18425353"
+          "version": "repo-file-v1:sha256:60112497f10dbfbd16d156580fbfa7989388d89edab7634feea3a79c6a723385"
         }
       ]
     },
@@ -77,10 +77,24 @@
           "version": "repo-file-v1:sha256:d52b4f22e4ad80093e76c4095b9763a3a8e5768b160a1528156703a66226257b"
         }
       ]
+    },
+    {
+      "id": "claim_c404507b384340eb932e368474715868",
+      "statement": "The tone-stack stability gate is longImpulseStable alone: a 20000-sample impulse driven through the realized IIR at message-thread time is accepted only if it stays finite (cutoff at 1e17) AND decays (the tail of the last 500 samples is < 0.5*peak); a stable filter's impulse decays by the window's end, a slow instability is still at its peak. If the ratio E(s) fails, the block falls back to the raw H_current, gated by the same test; only if that also fails does it run dry (flat passthrough). The old 'juryStable || (polesInsideUnitCircle && impulse)' gate was removed because juryStable tested the reciprocal polynomial (a coefficient-orientation bug) and polesInsideUnitCircle's Durand-Kerner failed to converge on the order-4..15 denominators, so both false-rejected stable filters and silently dropped several circuits to the dry path (dead tone knobs). The realized order is iirOrder = n-1 (an n-coefficient denominator is (n-1)-order) and aCoeffs[n..]/bCoeffs[n..] are cleared after each transform so a lower-order fallback never reads a stale higher-order coefficient (a stale a[n] injects a spurious pole and diverges to NaN).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L277-L338",
+          "version": "repo-lines-v1:sha256:d2b9b57becc8c67d2bba4dc01eb8bd10f97ec4cd810a2920ed9ebc6eaf51fb9a:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUzMzA1OWFmODlkYjcyMWM1YTA4N2Y1OTc1YjEwZjk5YTZjMzVlNjQ4NWM5NzkyYjM0MTU5NzQ5MWUzMDNjNjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5ZDc1YjU1YTQ3OWUwMWFiNzY1MzYyZDQ2MzM1NGFmNWEwNTQzNmVmODU1MDMwMmM4NGUzNmI4N2UyNzAzYTYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAxNTE1ODJmMjFjNTgxYmU1NGE0NmIyNmRiZWM1YjAzYWY1NjE4Y2RiYTRhNDk0Y2Q2ZWQwNDE5ZjE1ZDk5OWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MDBhOWNlMzlmNjVlMTYwOGM2N2QxNmU5MGZjZTNmODQ5NmVlOWM3ZGMwNWU2NjQzNWVmY2JjODNhNDZkOWMifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L79-L108",
+          "version": "repo-lines-v1:sha256:27f54ddee4b63703506878de8b6528cd3645e0aacc16ea18aac3cc5cfa2d10af:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhOGY2YTFmMDRkOGMyMDJjZjM0NzAwMzQzYzQ5OGUwOGQzOWQxMWM5NTQ5M2E4NTQyZjI4MTNlMDQ1NGZjOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjODIxNmMzNDUxNDc0NjkwZjc4YTY2NTg5MjUyZGUzZjQ1MTJmYzgyMDk1Zjc2NmM0ZGZlOWRlZWVlZmZkOGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkNzNlNGQ2YzM5ZTFkYWFhMmUxYWRlZTcxZDM3MDU1MWYwYzNkNWUzNTZlMTBiZjk2NDZhNzFkMjI3MGY0ZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5YWJhMjkyZGE5MGZlNWUzNjY5YzlhMTA2ODU2ODc0Njg2ZTMxNjljYzFiNGQ2Mzc2MjlhNjQxNTBlNzFiZGEifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-20T22:03:57.137Z"
+    "at": "2026-11-20T22:47:10.801Z"
   }
 }

@@ -4,7 +4,7 @@ title: "NAM Amp tone stack"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T22:03:57.137Z
+    at: 2026-11-20T22:47:10.801Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -108,13 +108,32 @@ effect is not compressed.
 bilinear-transforms it into a **zero-latency, zero-allocation direct-form IIR**
 (`y[n]` contains `b[0]·x[n]` directly); delay lines are sized to 16. Coefficients
 are precomputed on the message thread (`updateCircuit`), so the audio path is only
-the IIR recursion (≤14 MACs/sample/channel).
+the IIR recursion (≤14 MACs/sample/channel). The realized order is recorded as
+`iirOrder = n-1` (an `n`-coefficient denominator is `(n-1)`-order), and the
+high-order slots `aCoeffs[n..]`/`bCoeffs[n..]` are zeroed after each transform so a
+later lower-order fallback can never read a stale coefficient left by a higher-order
+one (reading a stale `a[n]` injects a spurious pole and diverges the filter to NaN).
 
 **Stability guard.** `E(s)` inherits `H_noon`'s zeros as poles, so a circuit whose
-noon response has a right-half-plane zero yields an unstable ratio. `impulseStable`
-runs an impulse through the realized IIR at message-thread time; if the response is
-unbounded the block falls back to the raw `H_current` (the amp's voice, not
-flat-centered) rather than running an unstable filter.
+noon response has a right-half-plane zero yields an unstable ratio. The gate is
+`longImpulseStable` alone: it drives a 20000-sample impulse through the realized
+IIR at message-thread time and accepts it only if the response stays finite
+(cutoff at 1e17) *and* decays — a stable filter's impulse tail (last 500 samples)
+is well below its peak, while a slow instability is still at its peak — so it
+requires `tail(500) < 0.5·peak`. If the ratio fails, the block falls back to the
+raw `H_current` (the amp's voice, not flat-centered), gated by the same test; only
+if that also fails does it run dry (flat passthrough). The earlier gate
+(`juryStable || (polesInsideUnitCircle && impulse)`) was removed: `juryStable`
+tested the reciprocal polynomial (a coefficient-orientation bug) and
+`polesInsideUnitCircle`'s Durand-Kerner failed to converge on the order-4..15
+denominators, so both false-rejected stable filters and silently dropped several
+circuits to the dry path (dead tone knobs).
+
+**Regression test.** `test/src/amphead_knob_tests.cpp`
+(`AmpHeadToneStackTest.ActiveBandKnobsAffectOutput`) compiles the real
+`AmpHeadToneStack` and the circuit translation units and asserts, for every
+circuit, that each active-band knob moves the steady-state output by more than 2%
+— catching any circuit that regresses to the dry passthrough.
 
 ## Presence / depth (`AmpHeadPowerTone`)
 
