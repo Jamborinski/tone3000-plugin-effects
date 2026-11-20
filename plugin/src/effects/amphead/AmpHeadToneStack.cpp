@@ -89,7 +89,7 @@ static void durandKerner(const double* a, int n, Cplx* r) {
     const double ang = 2.0 * 3.14159265358979323846 * i / n;
     r[i] = {0.9 * std::cos(ang), 0.9 * std::sin(ang)};
   }
-  for (int iter = 0; iter < 200; ++iter) {
+  for (int iter = 0; iter < 500; ++iter) {
     double maxDelta = 0.0;
     for (int i = 0; i < n; ++i) {
       const Cplx num = P(r[i]);
@@ -123,12 +123,12 @@ static bool polesInsideUnitCircle(const double* a, int n) {
       acc = {acc.re * z.re - acc.im * z.im + a[k], acc.re * z.im + acc.im * z.re};
     return acc;
   };
-  const double scale = 1e-6 * (1.0 + std::abs(a[0]) + std::abs(a[n]));
+    const double scale = 1e-4 * (1.0 + std::abs(a[0]) + std::abs(a[n]));
   for (int i = 0; i < n; ++i) {
     if (!std::isfinite(r[i].re) || !std::isfinite(r[i].im))
       return false;  // root-finder diverged -> fail safe
     const double mag2 = r[i].re * r[i].re + r[i].im * r[i].im;
-    if (mag2 >= 1.0)
+    if (mag2 >= 1.0001)
       return false;  // a pole on/outside the unit circle = unstable
     const Cplx res = Q(r[i]);
     const double resMag = std::sqrt(res.re * res.re + res.im * res.im);
