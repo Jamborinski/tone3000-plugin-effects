@@ -175,30 +175,31 @@ AmpHeadToneStack::allToneStacks() {
       // American clean (TMB / TB tone-control layouts)
       {"ftmb", "BF TMB"},
       {"ftb", "BF TB"},
+      {"6g7", "BLOND"},
       // Vintage tweed / brownface era
-      {"5f6a", "TWD BMAN"},
       {"brwn", "Brownface"},
+      {"5f6a", "TWD BMAN"},
       {"5e3b", "TWD DLX (Bright)"},
       {"5e3n", "TWD DLX (Normal)"},
       {"5d8", "TWD WP"},
       {"5e2", "TWD PRN"},
       {"5f2a", "TWD PRN2"},
       {"eser", "TWD Era"},
-      {"fpjr", "Blond"},
-      {"6g7", "6G7"},
+      {"fpjr", "PRO J"},
       // British heads
-      {"mars", "Classic Brit"},
+      {"mars", "Plexi"},
       {"vox", "VX Chime"},
       {"hwtt", "HW DR"},
       {"hwcp", "HW CP"},
       // Boutique
       {"dmbj", "D Jazz"},
       {"dmbr", "D Rock"},
-      {"bone", "Seesaw"},
-      {"aria", "Bass JP"},
+      {"aria", "JP Bass"},
       {"mig60", "RUS-60"},
       {"mig100h", "RUS-100H"},
       {"tilt", "Tilt"},
+      {"bone", "Seesaw"},
+      {"bnch", "Bell"},
       {"neve", "Console 73"},
   }};
   return list;
@@ -221,14 +222,12 @@ int AmpHeadToneStack::activeBands(int index) {
   // 1-pot circuits are mapped to the bass knob only in the port.
   static const char* const noMid[] = {
       "ftb",  "brwn", "5d8",  "5e2", "5f2a", "fpjr", "eser",
-      "vox",  "hwcp", "bone"};
+      "vox",  "hwcp", "bone", "neve"};
   for (const char* m : noMid)
     if (std::strcmp(id, m) == 0)
       return 5;  // bass (bit 0) + treble (bit 2), no mid (bit 1)
-  static const char* const bassOnly[] = {"tilt", "neve"};
-  for (const char* m : bassOnly)
-    if (std::strcmp(id, m) == 0)
-      return 1;  // bass (bit 0) only
+  if (std::strcmp(id, "tilt") == 0)
+    return 2;  // mid (bit 1) only
   return 7;
 }
 

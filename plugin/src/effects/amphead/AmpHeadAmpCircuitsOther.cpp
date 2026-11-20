@@ -12,7 +12,7 @@ CircCoeffs computeTilt(double bass, double mid, double treb) {
   const double RF2 = 47e3;
   const double C1 = 5.6e-9;
   const double C2 = 5.6e-9;
-  const double RTt = taperLinear(bass);
+  const double RTt = taperLinear(mid);
   const double RT2 = RTfull * RTt;
   const double RT1 = RTfull - RT2;
   const double RT = RT2;

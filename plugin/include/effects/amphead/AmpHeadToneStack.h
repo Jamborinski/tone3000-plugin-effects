@@ -30,7 +30,7 @@
 class AmpHeadToneStack {
 public:
   static constexpr int kNumBands = 3;  // 0 bass, 1 mid, 2 treble
-  static constexpr int kNumCircuits = 24;
+  static constexpr int kNumCircuits = 25;
   static constexpr int kGenericIndex = 0;
   static constexpr int kNumStyles = kNumCircuits + 1;  // Generic + 29 circuits
   // The relative-to-noon ratio E(s)=H_cur/H_noon is 2(n-1)-order, so up to
