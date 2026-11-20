@@ -195,10 +195,7 @@ AmpHeadToneStack::allToneStacks() {
       {"dmbj", "D Jazz"},
       {"dmbr", "D Rock"},
       {"bone", "Seesaw"},
-      {"crte", "Practice Box"},
-      {"drz", "Z-style"},
       {"aria", "Bass JP"},
-      {"fram", "Hi-gain"},
       {"mig60", "RUS-60"},
       {"mig100h", "RUS-100H"},
       {"tilt", "Tilt"},
@@ -228,7 +225,7 @@ int AmpHeadToneStack::activeBands(int index) {
   for (const char* m : noMid)
     if (std::strcmp(id, m) == 0)
       return 5;  // bass (bit 0) + treble (bit 2), no mid (bit 1)
-  static const char* const bassOnly[] = {"drz", "fram", "tilt", "neve"};
+  static const char* const bassOnly[] = {"tilt", "neve"};
   for (const char* m : bassOnly)
     if (std::strcmp(id, m) == 0)
       return 1;  // bass (bit 0) only
