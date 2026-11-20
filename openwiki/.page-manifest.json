@@ -50,6 +50,13 @@
       "completedBy": "pi",
       "completedRunId": "8d7acc30-e38d-46b2-af18-29c6776526fd"
     },
+    "/openwiki/systems/nam-amp-tone.md": {
+      "pageVersion": "sha256:f1c871c3e8c389b90800fa4c5534e30793f36f070364fccee75117246faecd0e",
+      "completedBy": "pi",
+      "completedRunId": "e909152c-8c25-41cf-881e-5bab783469ef",
+      "gitHead": "da685c5a298e428c7cb6477c337e3c63219e6585",
+      "sourceFingerprint": "sha256:1d00f1ac9ff75bb56cf4f88cb0d349c368c081c3a5ac9c5760a1f5e26b186ab3"
+    },
     "/openwiki/systems/nam-engine.md": {
       "gitHead": "6813cb5493a0c73a2456d8211c750ce36c936328",
       "sourceFingerprint": "sha256:82cb161e3744cb8f063eb8d1b202593120c9e2beb972f14b477a64ecfc964929",
@@ -72,18 +79,18 @@
       "completedRunId": "8d7acc30-e38d-46b2-af18-29c6776526fd"
     },
     "/openwiki/systems/ui/node-view.md": {
+      "gitHead": "8c93e038daba1e2b441adf1215d4edc87a950839",
+      "sourceFingerprint": "sha256:aaef38c4f1d6d08c673b2853b100c8e4f47eaa6b1c29e9189a9bca18810c7b43",
       "pageVersion": "sha256:eebb09a9a8075aec6800aaa538691fdf0bf15eeab3fd5d757f88d9dd8bae9c92",
       "completedBy": "pi",
-      "completedRunId": "272ab0fa-d1b1-4f74-9bb3-c5f762c28b03",
-      "gitHead": "8c93e038daba1e2b441adf1215d4edc87a950839",
-      "sourceFingerprint": "sha256:aaef38c4f1d6d08c673b2853b100c8e4f47eaa6b1c29e9189a9bca18810c7b43"
+      "completedRunId": "272ab0fa-d1b1-4f74-9bb3-c5f762c28b03"
     },
     "/openwiki/systems/ui/page.md": {
+      "gitHead": "8c93e038daba1e2b441adf1215d4edc87a950839",
+      "sourceFingerprint": "sha256:aaef38c4f1d6d08c673b2853b100c8e4f47eaa6b1c29e9189a9bca18810c7b43",
       "pageVersion": "sha256:3f099c7bdc32f1ec302fd7df3b95ecf8182a528f78161ac7f1f76a5aa5e66448",
       "completedBy": "pi",
-      "completedRunId": "272ab0fa-d1b1-4f74-9bb3-c5f762c28b03",
-      "gitHead": "8c93e038daba1e2b441adf1215d4edc87a950839",
-      "sourceFingerprint": "sha256:aaef38c4f1d6d08c673b2853b100c8e4f47eaa6b1c29e9189a9bca18810c7b43"
+      "completedRunId": "272ab0fa-d1b1-4f74-9bb3-c5f762c28b03"
     }
   }
 }

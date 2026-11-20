@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:f1c871c3e8c389b90800fa4c5534e30793f36f070364fccee75117246faecd0e",
+  "claims": [
+    {
+      "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
+      "statement": "The NAM Amp block is ChainBlockType::NAM_AMP (id \"namamp\"); it drives the same NAM engine as a plain NAM block because isNamLikeBlock() covers both types at every engine site, and it adds an amp-head control chain on top. A block becomes a NAM Amp block via the chain snapshot's params.namAmp flag, which sets effectKind = \"namamp\".",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:0ba6efe60792d56cb740d9aafdf07241e8d0cc05bd5d8f67a3b8aa24b2c52aac"
+        }
+      ]
+    },
+    {
+      "id": "claim_cd80d3041f82479e8155083a60a19d21",
+      "statement": "The amp-head control chain runs in a fixed order in the post-chain, each gated by its own isActive(): AmpHeadInputFilter, then the tone stack (AmpHeadToneStack), then the 5-band graphic EQ (AmpHeadGraphicEq), then the presence/depth stage (AmpHeadPowerTone), then the enhancer (AmpHeadEnhancer).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:9b3290d9db00f2816a3e6c412b1ba2fadf3e7ff549140449b526b3cac7792c4c"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:9f558a524ebc8e9a4d162ea8d526c790ba1a4a0966f80cbcc7c6b16a06d81d18"
+        }
+      ]
+    },
+    {
+      "id": "claim_f6002fe1148d4029b8f22afcd6a542c2",
+      "statement": "AmpHeadToneStack offers a \"Generic\" 3-band EQ (index 0, the default — low shelf / bell / high shelf via amphead::Biquad, flat at knob 5) plus 28 real amp-head tone circuits whose ids and display names are brand-free.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadToneStack.h",
+          "version": "repo-file-v1:sha256:ecb043214fa076b28f106527fd1c66520bd888ada021c3b109b5804120d2b654"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
+          "version": "repo-file-v1:sha256:08d0ec5883f3bed3b8a2ae010dcd35202f158cff149790d8c2aa8bab37a366bf"
+        }
+      ]
+    },
+    {
+      "id": "claim_3de1ac3303ea44fd8b4bb7d4d9edf9e2",
+      "statement": "Each amp circuit is an LTI transfer function H(s)=N(s)/D(s) whose coefficients depend on the three pot positions (bass/mid/treb); the three band knobs map 1:1 to those pots. The topologies are pure arithmetic (no Math.*, no **), so they port to C++ directly; orders range from 4th to 8th.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadAmpCircuits.h",
+          "version": "repo-file-v1:sha256:407918a1eb6948c5ff5cc676bfe1f27a3983f44b00676abb9b0a5d43ef6c8955"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp",
+          "version": "repo-file-v1:sha256:94407d8b48fb50135e70964cfa2fece2afef4b03685f9d14a431d4ae2c6c7c71"
+        }
+      ]
+    },
+    {
+      "id": "claim_7e2ae6e1e7964245ae874f9f9bd3382c",
+      "statement": "The tone EQ is relative to noon: E(s) = H_current(s)/H_noon(s) = [N_cur*D_noon]/[D_cur*N_noon], so the knobs read exactly flat (0 dB) at noon and a knob move applies the deviation from the amp's noon voice. No peak-gain normalization is applied.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
+          "version": "repo-file-v1:sha256:08d0ec5883f3bed3b8a2ae010dcd35202f158cff149790d8c2aa8bab37a366bf"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4e91bacc12545bb957fa1365da83837",
+      "statement": "E(s) is 2(n-1)-order (up to 14th) and is bilinear-transformed into a zero-latency, zero-allocation direct-form IIR (delay lines sized to 16). Because E inherits H_noon's zeros as poles, an impulse-response stability guard (impulseStable) detects an unstable ratio at message-thread time and falls back to the raw circuit response.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadToneStack.h",
+          "version": "repo-file-v1:sha256:ecb043214fa076b28f106527fd1c66520bd888ada021c3b109b5804120d2b654"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
+          "version": "repo-file-v1:sha256:08d0ec5883f3bed3b8a2ae010dcd35202f158cff149790d8c2aa8bab37a366bf"
+        }
+      ]
+    },
+    {
+      "id": "claim_b66ebaf8907f46708ea018610c01ad5f",
+      "statement": "The presence/depth stage (AmpHeadPowerTone) is a separate always-post EQ: a 0-10 presence knob (1st-order high shelf) and a 0-10 depth knob (low shelf + resonant bell + low roll-off), both flat at 0, with per-tonestack curves from an 8-profile archetype table (american_clean, vintage_tweed, boutique_smooth, brit_crunch, brit_headroom, brit_chime, modern_tight, neutral_studio) rather than 28 hand-tuned entries.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadPowerTone.h",
+          "version": "repo-file-v1:sha256:172b259f59e98b9d15e08d2490349a21b8d18db13923f387c62a237a7bf38312"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadPowerTone.cpp",
+          "version": "repo-file-v1:sha256:23e04a3ccafcc3d2512f674ada3acefd5a7f3460508a08f22d95e7d06893dea4"
+        }
+      ]
+    },
+    {
+      "id": "claim_3b3a75c0c42845359a96a846a67be24d",
+      "statement": "The NodeView strip face for a NAM Amp block shows a combined \"Tonestack: <name>\" header button (opens the multi-column dropdown of all 29 tone stacks), a Load NAM file button (shared OS picker via LocalFiles), an EQ Pos pre/post toggle, the knob row In/Bass/Mid/Treb/Pres/Depth/Out/Mix, and a 5-band graphic-EQ slider row (100/300/1k/3k/10k).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:6d7287454d3c6ba75398f78c576a267b9162bc11b89bf6ed962e3c078dcb61e0"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
+          "version": "repo-file-v1:sha256:015e50508f582977e3f05ab87979eaf60d87447c83e6f3bdaf17af452604674c"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-20T17:14:09.938Z"
+  }
+}
