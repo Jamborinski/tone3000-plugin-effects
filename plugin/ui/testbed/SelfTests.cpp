@@ -1067,10 +1067,10 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(scales::ampFilterMode().steps.value_or(0), 3);
     // Amp circuit: 28 detents -> stored 0..27 circuit index (Generic first).
     expectEquals(scales::ampToneStackStyle().format(0.0), juce::String("Generic"));
-    expectEquals(scales::ampToneStackStyle().format(1.0), juce::String("1073"));
+    expectEquals(scales::ampToneStackStyle().format(1.0), juce::String("Console 73"));
     expectWithinAbsoluteError(knobToStored(scales::ampToneStackStyle(), 5.0 / 27), 5.0, 1e-9);
     expectEquals(scales::ampToneStackStyle().format(knobFromStored(scales::ampToneStackStyle(), 3.0)),
-                 juce::String("5F6-A"));
+                 juce::String("TWD BMAN"));
     expectEquals(scales::ampToneStackStyle().steps.value_or(0), 28);
     // Pre/Post: 2 detents, stored is exactly 0/1.
     expectEquals(scales::ampToneStackPre().format(0.0), juce::String("Pre"));
