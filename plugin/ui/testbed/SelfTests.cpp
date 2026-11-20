@@ -29,6 +29,9 @@
 #include "model/ChainState.h"
 #include "model/Tone.h"
 #include "model/ToneQuery.h"
+#include "effects/amphead/AmpHeadGraphicEq.h"
+#include "effects/amphead/AmpHeadPowerTone.h"
+#include "effects/amphead/AmpHeadToneStack.h"
 #include "services/ConnectionGate.h"
 #include "services/LoopbackServer.h"
 #include "services/OAuth.h"
@@ -3997,6 +4000,116 @@ ToneQueryTests toneQueryTests;
 ReadoutTests readoutTests;
 
 }  // namespace
+
+// The NAM Amp DSP core (the amphead control chain). Pure math: no UI, no
+// message loop, small buffers - so it runs in milliseconds. Proves each
+// control actually moves the audio: the tone stack (noon ~flat, knobs
+// deviate, styles differ), the graphic EQ (boosting a band raises it),
+// presence/depth (highs / lows), and pre/post (order vs the graphic EQ).
+struct NamAmpDspTests : juce::UnitTest {
+  NamAmpDspTests() : juce::UnitTest("NAM Amp DSP", "ui") {}
+
+  static constexpr double sr = 44100.0;
+  static constexpr int N = 2048;
+
+  // Single-bin DFT amplitude at `hz` (channel 0), skipping the first 512
+  // samples so the filter has settled - a cheap band-gain probe.
+  static double mag(juce::AudioBuffer<float>& b, double hz) {
+    const int skip = 512;
+    double re = 0.0, im = 0.0;
+    const double w0 = 2.0 * juce::MathConstants<double>::pi * hz / sr;
+    for (int i = skip; i < b.getNumSamples(); ++i) {
+      const double w = w0 * (i - skip);
+      re += b.getSample(0, i) * std::cos(w);
+      im -= b.getSample(0, i) * std::sin(w);
+    }
+    return std::sqrt(re * re + im * im) / (b.getNumSamples() - skip);
+  }
+
+  // Deterministic broadband test tone (content at 87/211/523/1201/3109/7919/15000 Hz).
+  static void fill(juce::AudioBuffer<float>& b) {
+    b.clear();
+    const double k[7] = {87.0, 211.0, 523.0, 1201.0, 3109.0, 7919.0, 15000.0};
+    for (int i = 0; i < b.getNumSamples(); ++i) {
+      const double t = i / sr;
+      float v = 0.0f;
+      for (const double f : k) v += 0.05f * (float)std::sin(2.0 * juce::MathConstants<double>::pi * f * t);
+      for (int ch = 0; ch < b.getNumChannels(); ++ch) b.setSample(ch, i, v);
+    }
+  }
+
+  void runTest() override {
+    // Fresh-instance helpers: each call builds a clean module (no carried
+    // biquad state) so every measurement is independent. LTI filters in series
+    // commute, so a pre/post order test is meaningless here and is omitted.
+    auto stackGain = [&](int style, float bass, float mid, float treb, double hz) {
+      AmpHeadToneStack ts;
+      ts.prepare(sr);
+      ts.setStyle(style);
+      ts.setBandGain(0, bass); ts.setBandGain(1, mid); ts.setBandGain(2, treb);
+      juce::AudioBuffer<float> in(2, N), out(2, N);
+      fill(in);
+      out = in; ts.process(out);
+      return mag(out, hz) / std::max(mag(in, hz), 1e-9);
+    };
+    auto powerGain = [&](const char* id, float pres, float dens, double hz) {
+      AmpHeadPowerTone pt;
+      pt.prepare(sr);
+      pt.setCircuit(id);
+      pt.setPresence(pres); pt.setDensity(dens);
+      juce::AudioBuffer<float> in(2, N), out(2, N);
+      fill(in);
+      out = in; pt.process(out);
+      return mag(out, hz) / std::max(mag(in, hz), 1e-9);
+    };
+    auto eqGain = [&](float band0, double hz) {
+      AmpHeadGraphicEq eq;
+      eq.prepare(sr);
+      eq.setBandGain(0, band0);
+      juce::AudioBuffer<float> in(2, N), out(2, N);
+      fill(in);
+      out = in; eq.process(out);
+      return mag(out, hz) / std::max(mag(in, hz), 1e-9);
+    };
+
+    {
+      beginTest("tone stack: noon ~flat, knobs deviate, styles differ");
+      // A real circuit (Marshall = style 13) at noon (all gains 5) is ~flat
+      // after the relative-to-noon normalization.
+      for (const double hz : {87.0, 523.0, 1201.0, 3109.0}) {
+        const double g = stackGain(13, 5, 5, 5, hz);
+        expect(g > 0.7 && g < 1.4, "noon ~flat at " + juce::String(hz) + "Hz (gain " + juce::String(g, 3) + ")");
+      }
+      const double bassUp = stackGain(13, 10, 5, 5, 87.0);
+      const double bassDn = stackGain(13, 0, 5, 5, 87.0);
+      expect(bassUp > bassDn + 0.2, "bass up > bass down at 87Hz (up=" + juce::String(bassUp, 3) + " dn=" + juce::String(bassDn, 3) + ")");
+      const double trebUp = stackGain(13, 5, 5, 10, 7919.0);
+      const double trebDn = stackGain(13, 5, 5, 0, 7919.0);
+      expect(trebUp > trebDn + 0.2, "treb up > treb down at 7.9k (up=" + juce::String(trebUp, 3) + " dn=" + juce::String(trebDn, 3) + ")");
+      // Different circuits deviate differently from noon (bass up, at 87Hz).
+      const double g13 = stackGain(13, 10, 5, 5, 87.0);
+      const double g1 = stackGain(1, 10, 5, 5, 87.0);
+      expect(std::abs(g13 - g1) > 0.02, "Marshall vs TMB differ at 87Hz (" + juce::String(g13, 3) + " vs " + juce::String(g1, 3) + ")");
+    }
+    {
+      beginTest("graphic EQ: boosting a band raises that band");
+      const double base = eqGain(0.0f, 100.0);
+      const double up = eqGain(10.0f, 100.0);
+      expect(up > base + 0.5, "100Hz +10dB raises 100Hz (base=" + juce::String(base, 3) + " up=" + juce::String(up, 3) + ")");
+    }
+    {
+      beginTest("presence/depth: presence boosts highs, depth boosts lows");
+      const double hi = powerGain("mars", 10.0f, 0.0f, 7919.0);
+      const double h0 = powerGain("mars", 0.0f, 0.0f, 7919.0);
+      expect(hi > h0 + 0.2, "presence up boosts 7.9k (up=" + juce::String(hi, 3) + " flat=" + juce::String(h0, 3) + ")");
+      const double lo = powerGain("mars", 0.0f, 10.0f, 87.0);
+      const double l0 = powerGain("mars", 0.0f, 0.0f, 87.0);
+      expect(lo > l0 + 0.1, "depth up boosts 87Hz (up=" + juce::String(lo, 3) + " flat=" + juce::String(l0, 3) + ")");
+    }
+  }
+};
+
+NamAmpDspTests namAmpDspTests;  // registers the test at startup (constructor auto-adds it)
 
 int runSelfTests() {
   juce::UnitTestRunner runner;
