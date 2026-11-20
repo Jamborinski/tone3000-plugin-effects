@@ -1651,6 +1651,7 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
         const bool active = ((bands >> band) & 1) != 0;
         if (ki < knobs.size()) {
           knobs[ki]->setEnabled(active);
+          knobs[ki]->setAlpha(active ? 1.0f : theme::kDisabledOpacity);
           if (!active)
             knobs[ki]->setValue(0.5f);  // noon on the 0..10 tonePot scale
         }

@@ -967,14 +967,14 @@ inline const KnobScale& ampFilterMode() {
 // the chain's setStyle() consumes (Generic = the plain 3-band EQ, then the
 // 29 real amp tone stacks).
 inline const KnobScale& ampToneStackStyle() {
-  static const char* const names[29] = {
+  static const char* const names[28] = {
       "Generic", "BF TMB", "BF TB", "5F6-A", "Brownface", "5E3 (Bright)",
       "5E3 (Normal)", "5D8", "5E2", "5F2-A", "Pro Junior", "6G7", "E-Series",
-      "Classic Brit", "Chime", "DR", "CP", "Jazz", "Rock", "Bone Ray",
-      "Crate", "Z-style", "Aria", "Bench", "Mid-Control", "MIG-60",
-      "MIG-100H", "Tilt", "1073"};
+      "Classic Brit", "Chime", "HW DR", "HW CP", "D Jazz", "D Rock",
+      "Bone Ray", "Compact", "Z-style", "Bass JP", "Hi-gain", "RUS-60",
+      "RUS-100H", "Tilt", "1073"};
   static const KnobScale s = [] {
-    const int n = 28;  // 29 detents -> normalised 0, 1/28 .. 28/28
+    const int n = 27;  // 28 detents -> normalised 0, 1/27 .. 27/27
     auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
     KnobScale c;
     c.toDisplay = [n](double v) { return std::round(v * n); };
