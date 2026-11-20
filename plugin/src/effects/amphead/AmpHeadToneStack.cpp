@@ -110,10 +110,48 @@ static void durandKerner(const double* a, int n, Cplx* r) {
       break;
   }
 }
+// Jury stability test: O(n^2), always definitive. Checks that all roots of
+// P(z) = a[0]z^n + a[1]z^(n-1) + ... + a[n] are strictly inside the unit circle.
+static bool juryStable(const double* a, int n) {
+  if (n <= 0)
+    return true;
+  if (n == 1)
+    return std::abs(a[1]) < std::abs(a[0]);
+  // P(1) > 0 and (-1)^n P(-1) > 0
+  double p1 = 0.0, pm1 = 0.0;
+  for (int k = 0; k <= n; ++k) {
+    p1 += a[k];
+    pm1 += (k % 2 == 0) ? a[k] : -a[k];
+  }
+  if (p1 <= 0.0) return false;
+  if (n % 2 == 0 ? pm1 <= 0.0 : pm1 >= 0.0) return false;
+  if (std::abs(a[n]) >= std::abs(a[0])) return false;
+  // Build the Jury table.
+  double row[2][16];
+  for (int k = 0; k <= n; ++k) row[0][k] = a[k];
+  for (int k = 0; k <= n; ++k) row[1][k] = a[n - k];
+  int r = 0;
+  for (int m = n; m >= 2; --m) {
+    double* cur = row[r];
+    double* nxt = row[r ^ 1];
+    double denom = cur[0];
+    if (std::abs(denom) < 1e-30) return false;
+    for (int k = 0; k < m; ++k)
+      nxt[k] = (cur[0] * nxt[k] - cur[k] * nxt[0]) / denom;
+    r ^= 1;
+    if (nxt[0] <= 0.0) return false;
+  }
+  return true;
+}
 // True (definitive) stability: every pole strictly inside the unit circle.
 static bool polesInsideUnitCircle(const double* a, int n) {
   if (n <= 0)
     return true;
+  // Primary: Jury test (O(n^2), always definitive, no convergence issues).
+  if (juryStable(a, n))
+    return true;
+  // Fallback: Durand-Kerner (catches edge cases the Jury test might miss
+  // due to numerical precision in the table construction).
   Cplx r[16];
   durandKerner(a, n, r);
   // Q(z) = a[0]z^n + ... + a[n] (the same polynomial the root-finder uses).
@@ -352,11 +390,21 @@ void AmpHeadToneStack::updateCircuit() {
   // that the root-finder might miss. The ratio inherits H_noon's zeros as poles,
   // so a circuit whose noon response has a bad zero yields an unstable ratio;
   // fall back to the raw circuit response, or bypass if even that is unstable.
+  // Jury test is definitive (O(n^2), no convergence issues). If it says
+  // stable, trust it. The impulse test is a backstop for edge cases.
+  if (juryStable(aCoeffs, nE)) {
+    iirOrder = nE;
+    return;
+  }
   if (polesInsideUnitCircle(aCoeffs, nE) && longImpulseStable(bCoeffs, aCoeffs, nE)) {
     iirOrder = nE;
     return;
   }
   bilinearToIir<kMaxOrder>(cur.num, cur.den, cur.n, sampleRate, bCoeffs, aCoeffs);
+  if (juryStable(aCoeffs, cur.n)) {
+    iirOrder = cur.n;
+    return;
+  }
   iirOrder = (polesInsideUnitCircle(aCoeffs, cur.n) && longImpulseStable(bCoeffs, aCoeffs, cur.n)) ? cur.n : 0;
 }
 

@@ -7,11 +7,11 @@ namespace t3k::amphead {
 struct CircuitMask { const char* id; int mask; };
 static const CircuitMask kCircuitMasks[] = {
   {"ftmb", 7},
-  {"ftb", 7},
+  {"ftb", 5},
   {"5f6a", 7},
   {"brwn", 5},
-  {"5e3b", 4},
-  {"5e3n", 4},
+  {"5e3b", 5},
+  {"5e3n", 5},
   {"5d8", 5},
   {"5e2", 4},
   {"5f2a", 4},
