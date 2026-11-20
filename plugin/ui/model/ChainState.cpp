@@ -275,6 +275,28 @@ ChainItem parseItem(const juce::var& v) {
   item.irImage = irImageFromString(str(v, "irImage"));
   item.inputLevelDbu = optNum(v, "inputLevelDbu");
   item.outputLevelDbu = optNum(v, "outputLevelDbu");
+  // NAM Amp control chain (present only on NAM_AMP blocks; defaults elsewhere).
+  item.isNamAmp = boolean(v["params"], "namAmp", false);
+  if (item.isNamAmp)
+    item.effectKind = "namamp";
+  item.ampFilterMode = static_cast<int>(num(v["params"], "ampFilterMode", 0));
+  item.ampToneStackStyle = static_cast<int>(num(v["params"], "ampToneStackStyle", 0));
+  item.ampToneStackPre = boolean(v["params"], "ampToneStackPre", false);
+  item.ampToneStackEnabled = boolean(v["params"], "ampToneStackEnabled", true);
+  item.ampToneStackBass = num(v["params"], "ampToneStackBass", 5.0);
+  item.ampToneStackMid = num(v["params"], "ampToneStackMid", 5.0);
+  item.ampToneStackTreb = num(v["params"], "ampToneStackTreb", 5.0);
+  item.ampGraphicEqB0 = num(v["params"], "ampGraphicEqB0", 0.0);
+  item.ampGraphicEqB1 = num(v["params"], "ampGraphicEqB1", 0.0);
+  item.ampGraphicEqB2 = num(v["params"], "ampGraphicEqB2", 0.0);
+  item.ampGraphicEqB3 = num(v["params"], "ampGraphicEqB3", 0.0);
+  item.ampGraphicEqB4 = num(v["params"], "ampGraphicEqB4", 0.0);
+  item.ampGraphicEqLoCut = num(v["params"], "ampGraphicEqLoCut", 0.0);
+  item.ampGraphicEqHiCut = num(v["params"], "ampGraphicEqHiCut", 0.0);
+  item.ampEnhancerDryWet = num(v["params"], "ampEnhancerDryWet", 0.0);
+  item.ampEnhancerThickness = num(v["params"], "ampEnhancerThickness", 0.5);
+  item.ampEnhancerBody = num(v["params"], "ampEnhancerBody", 0.5);
+  item.ampEnhancerBrilliance = num(v["params"], "ampEnhancerBrilliance", 0.5);
   item.params = parseParams(v["params"]);
   return item;
 }

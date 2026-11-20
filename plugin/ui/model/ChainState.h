@@ -229,6 +229,28 @@ struct ChainItem {
   double convSeconds = 0.0;
   double convRawSeconds = 0.0;  // the RAW IR length (Start/End face cap)
 
+  // NAM Amp block (ChainBlockType::NAM_AMP): the amp control chain around a
+  // NAM model. The 6-band BlockEq is unused here; these replace it.
+  int ampFilterMode = 0;            // 0=Neutral,1=Warm,2=Bright
+  int ampToneStackStyle = 0;        // 0..7 (AmpHeadToneStack::kNumStyles)
+  bool ampToneStackPre = false;     // true = pre-amp, false = post-amp
+  bool ampToneStackEnabled = true;
+  double ampToneStackBass = 5.0;    // 0..10 (5 = flat)
+  double ampToneStackMid = 5.0;
+  double ampToneStackTreb = 5.0;
+  double ampGraphicEqB0 = 0.0;      // -10..+10 dB @ 100 Hz
+  double ampGraphicEqB1 = 0.0;      // 300 Hz
+  double ampGraphicEqB2 = 0.0;      // 1 kHz
+  double ampGraphicEqB3 = 0.0;      // 3 kHz
+  double ampGraphicEqB4 = 0.0;      // 10 kHz
+  double ampGraphicEqLoCut = 0.0;   // 0..1 -> 0..800 Hz (0 = off)
+  double ampGraphicEqHiCut = 0.0;   // 0..1 -> 0..20 kHz (0 = off)
+  double ampEnhancerDryWet = 0.0;   // 0..1 (0 = off)
+  double ampEnhancerThickness = 0.5;
+  double ampEnhancerBody = 0.5;
+  double ampEnhancerBrilliance = 0.5;
+  bool isNamAmp = false;          // true = ChainBlockType::NAM_AMP (amp control chain)
+
   bool isTone() const { return !isInsert && !isEffect; }
 };
 

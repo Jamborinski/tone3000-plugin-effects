@@ -1,0 +1,57 @@
+#pragma once
+#include <juce_core/juce_core.h>
+#include <juce_data_structures/juce_data_structures.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+#include "AmpHeadBiquad.h"
+
+/**
+ * Five-band graphic EQ for the "NAM Amp" block, always on the post-amp wet
+ * path. Maps to the amp "5 band slider EQ post amp" control. Five fixed-center
+ * peaking biquads (±10 dB each) plus an optional low cut and high cut, mirroring
+ * the measured amp GraphicEQ7 (a 7-band ladder with 10-800 Hz low / 2-20 kHz high
+ * cuts); here the ladder is reduced to 5 centers for the requested 5-slider UI.
+ *
+ * Centers: 100 / 300 / 1k / 3k / 10k Hz, Q ≈ 0.707 (one octave spacing on the
+ * lower bands, matching a classic graphic-EQ feel). A band at 0 dB is inert
+ * (flat-skip). The module is skipped entirely when every band is 0 dB and both
+ * cuts are off.
+ */
+class AmpHeadGraphicEq {
+public:
+  static constexpr int kNumBands = 5;
+  static constexpr float kMaxGainDb = 10.0f;
+  static constexpr float kBandFreqs[kNumBands] = {100.0f, 300.0f, 1000.0f, 3000.0f, 10000.0f};
+  static constexpr float kBandQ = 0.707f;
+
+  AmpHeadGraphicEq() = default;
+
+  /** Message thread (under chainMutex). */
+  void prepare(double sampleRate);
+  /** band in [0,4]; gainDb in [-10, +10]. Message thread. */
+  bool setBandGain(int band, float gainDb);
+  float getBandGain(int band) const;
+  void setLowCutoffHz(float hz);   // 0 disables
+  void setHighCutoffHz(float hz);  // 0 disables
+  float getLowCutoffHz() const { return lowCutHz; }
+  float getHighCutoffHz() const { return highCutHz; }
+
+  bool isActive() const { return anyActive; }
+
+  /** Audio thread (under chainMutex). Only call when isActive(). */
+  void process(juce::AudioBuffer<float>& buffer);
+
+  juce::ValueTree toValueTree() const;
+  void restoreFromValueTree(const juce::ValueTree& tree);
+
+private:
+  void update();
+
+  float gains[kNumBands]{0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+  float lowCutHz{0.0f};
+  float highCutHz{0.0f};
+  double sampleRate{48000.0};
+  bool bandActive[kNumBands]{false, false, false, false, false};
+  bool anyActive{false};
+  amphead::Biquad bands[kNumBands];
+  amphead::Biquad lowCut, highCut;
+};

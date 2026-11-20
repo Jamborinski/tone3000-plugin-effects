@@ -208,6 +208,13 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
     blockState.setProperty("activeModelId", block.activeModelId, nullptr);
     blockState.appendChild(block.eq.toValueTree(), nullptr);
 
+    if (block.type == ChainBlockType::NAM_AMP) {
+      blockState.appendChild(block.ampFilter.toValueTree(), nullptr);
+      blockState.appendChild(block.ampToneStack.toValueTree(), nullptr);
+      blockState.appendChild(block.ampGraphicEq.toValueTree(), nullptr);
+      blockState.appendChild(block.ampEnhancer.toValueTree(), nullptr);
+    }
+
     if (block.type == ChainBlockType::EFFECT) {
       blockState.setProperty("effectKind", effectKindToString(block.effectKind), nullptr);
       blockState.setProperty("delayTimeMs", block.delayTimeMs, nullptr);
@@ -341,6 +348,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
     // duplicated, pasted and undo/preset-restored blocks, none of which
     // prepareChain has seen.
     block.eq.restoreFromValueTree(blockState.getChildWithName("Eq"));
+    if (block.type == ChainBlockType::NAM_AMP) {
+      block.ampFilter.restoreFromValueTree(blockState.getChildWithName("AmpFilter"));
+      block.ampToneStack.restoreFromValueTree(blockState.getChildWithName("AmpToneStack"));
+      block.ampGraphicEq.restoreFromValueTree(blockState.getChildWithName("AmpGraphicEq"));
+      block.ampEnhancer.restoreFromValueTree(blockState.getChildWithName("AmpEnhancer"));
+    }
     if (block.type == ChainBlockType::EFFECT) {
       block.effectKind = effectKindFromString(blockState.getProperty("effectKind").toString());
       block.delayTimeMs = juce::jlimit(Delay::kMinTimeMs, Delay::kMaxTimeMs,

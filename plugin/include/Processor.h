@@ -220,6 +220,12 @@ public:
   // lands. Caller holds chainMutex and has recorded history. Returns the
   // block's id, or "" if rejected (right lane without stereo mode).
   std::string addEffectBlock(EffectKind kind, const juce::String& side, int index);
+  // Add a NAM Amp block (a NAM model wrapped in the amp control chain: input
+  // filter, tone stack, 5-band graphic EQ, enhancer) to a lane at `index`, the
+  // way a tone lands. Starts empty (no model) as a clean passthrough; load a
+  // .nam into it to make it live. Message thread; takes chainMutex itself.
+  // Returns the block's id, or "" if rejected (right lane without stereo mode).
+  std::string addNamAmpBlock(const juce::String& side, int index);
 
   /** Load an IR file into a Convolution (EffectKind::Convolution) block.
       Reads the file (any format the basic formats cover — wav/aiff; mono,

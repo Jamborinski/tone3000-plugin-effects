@@ -47,6 +47,7 @@
 #include "views/browser/Paginator.h"
 #include "views/browser/ToneCard.h"
 #include "views/gallery/ChainView.h"
+#include "views/gallery/EffectParams.h"
 #include "views/gallery/GalleryGeometry.h"
 #include "views/gallery/EffectTile.h"
 #include "views/gallery/GalleryLane.h"
@@ -1052,6 +1053,85 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(scales::pan(true).format(0.5), juce::String("C"));
     expectEquals(scales::pan(true).format(0.0), juce::String("100L"));
     expectEquals(scales::pan(false).format(0.75), juce::String("50R"));
+
+    beginTest("NAM Amp knob scales: detent indices round-trip to the stored values");
+    // Voice: 3 detents -> stored 0..2 mode index.
+    expectEquals(scales::ampFilterMode().format(0.0), juce::String("Neutral"));
+    expectEquals(scales::ampFilterMode().format(0.5), juce::String("Warm"));
+    expectEquals(scales::ampFilterMode().format(1.0), juce::String("Bright"));
+    expectWithinAbsoluteError(knobToStored(scales::ampFilterMode(), 0.5), 1.0, 1e-9);
+    expectWithinAbsoluteError(knobFromStored(scales::ampFilterMode(), 2.0), 1.0, 1e-9);
+    expectEquals(scales::ampFilterMode().steps.value_or(0), 3);
+    // Amp model: 8 detents -> stored 0..7 style index.
+    expectEquals(scales::ampToneStackStyle().format(0.0), juce::String("Cali"));
+    expectEquals(scales::ampToneStackStyle().format(1.0), juce::String("13x"));
+    expectWithinAbsoluteError(knobToStored(scales::ampToneStackStyle(), 5.0 / 7), 5.0, 1e-9);
+    expectEquals(scales::ampToneStackStyle().format(knobFromStored(scales::ampToneStackStyle(), 3.0)),
+                 juce::String("JCM800"));
+    expectEquals(scales::ampToneStackStyle().steps.value_or(0), 8);
+    // Pre/Post: 2 detents, stored is exactly 0/1.
+    expectEquals(scales::ampToneStackPre().format(0.0), juce::String("Pre"));
+    expectEquals(scales::ampToneStackPre().format(1.0), juce::String("Post"));
+    expectWithinAbsoluteError(knobToStored(scales::ampToneStackPre(), 0.6), 1.0, 1e-9);
+    expectWithinAbsoluteError(knobToStored(scales::ampToneStackPre(), 0.4), 0.0, 1e-9);
+    // Tone stack bands: 0..10, 5 = flat.
+    expectEquals(scales::ampToneStackBand().format(0.5), juce::String("5.0"));
+    expectEquals(scales::ampToneStackBand().format(1.0), juce::String("10.0"));
+    // Graphic EQ: ±10 dB.
+    expectEquals(scales::ampEqDb().format(0.5), juce::String("0.0 dB"));
+    expectEquals(scales::ampEqDb().format(0.0), juce::String("-10.0 dB"));
+
+    beginTest("paramsFor: the namamp face is the nine control-chain knobs in order");
+    ChainItem na;
+    na.isNamAmp = true;
+    na.effectKind = "namamp";
+    na.ampFilterMode = 2;
+    na.ampToneStackStyle = 5;
+    na.ampToneStackPre = true;
+    na.ampToneStackBass = 7.0;
+    na.ampGraphicEqB1 = -3.0;
+    auto ps = paramsFor(na, false);
+    expectEquals(ps.size(), (size_t)9);
+    expectEquals(ps[0].param, juce::String("ampFilterMode"));
+    expectEquals(ps[1].param, juce::String("ampToneStackStyle"));
+    expectEquals(ps[2].param, juce::String("ampToneStackPre"));
+    expectEquals(ps[3].param, juce::String("ampToneStackBass"));
+    expectEquals(ps[4].param, juce::String("ampToneStackMid"));
+    expectEquals(ps[5].param, juce::String("ampToneStackTreb"));
+    expectEquals(ps[6].param, juce::String("ampGraphicEqB0"));
+    expectEquals(ps[7].param, juce::String("ampGraphicEqB1"));
+    expectEquals(ps[8].param, juce::String("ampGraphicEqB2"));
+    expectEquals(ps[0].raw, 2.0);
+    expectEquals(ps[2].raw, 1.0);
+    expectEquals(ps[3].raw, 7.0);
+    expectEquals(ps[7].raw, -3.0);
+
+    beginTest("ChainState::parse: params.namAmp flags the block and carries the control chain");
+    juce::DynamicObject::Ptr namParams = new juce::DynamicObject();
+    namParams->setProperty("namAmp", true);
+    namParams->setProperty("ampFilterMode", 1);
+    namParams->setProperty("ampToneStackStyle", 3);
+    namParams->setProperty("ampToneStackPre", true);
+    namParams->setProperty("ampToneStackBass", 6.5);
+    namParams->setProperty("ampGraphicEqB2", 2.0);
+    juce::DynamicObject::Ptr namItem = new juce::DynamicObject();
+    namItem->setProperty("blockId", "namamp-1");
+    namItem->setProperty("kind", "tone");
+    namItem->setProperty("params", juce::var(namParams.get()));
+    juce::Array<juce::var> namChain;
+    namChain.add(juce::var(namItem.get()));
+    juce::DynamicObject::Ptr namRoot = new juce::DynamicObject();
+    namRoot->setProperty("chain", juce::var(namChain));
+    auto ns = ChainState::parse(juce::var(namRoot.get()));
+    expectEquals(ns.chain.size(), (size_t)1);
+    const auto& nit = ns.chain[0];
+    expect(nit.isNamAmp);
+    expectEquals(nit.effectKind, juce::String("namamp"));
+    expectEquals(nit.ampFilterMode, 1);
+    expectEquals(nit.ampToneStackStyle, 3);
+    expect(nit.ampToneStackPre);
+    expectWithinAbsoluteError(nit.ampToneStackBass, 6.5, 1e-9);
+    expectWithinAbsoluteError(nit.ampGraphicEqB2, 2.0, 1e-9);
   }
 };
 

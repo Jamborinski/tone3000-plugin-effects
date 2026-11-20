@@ -931,5 +931,69 @@ inline const KnobScale& delayHeads() {
   return s;
 }
 
+// ---- NAM Amp (amp control chain, see effects/amphead/) -----------------
+// Graphic-EQ band gain: +-10 dB, 0 = flat (same shape as the 6-band EQ face
+// but the amp graph's narrower +-10 window).
+inline const KnobScale& ampEqDb() {
+  static const KnobScale s = linear(-10.0, 10.0, "dB", 1);
+  return s;
+}
+// Input voicing filter: three detents, stored as the 0..2 mode index
+// (Neutral / Warm / Bright) the chain's setMode() consumes.
+inline const KnobScale& ampFilterMode() {
+  static const char* const names[3] = {"Neutral", "Warm", "Bright"};
+  static const KnobScale s = [] {
+    const int n = 2;  // 3 detents -> normalised 0, 1/2, 1
+    auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::round(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.format = [n, idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = [n, idx](double v) { return juce::String(names[idx(v)]); };
+    c.steps = n + 1;
+    return c;
+  }();
+  return s;
+}
+// Tone-stack amp model: eight detents, stored as the 0..7 style index the
+// chain's setStyle() consumes (Cali / DualRect / Bassman / JCM800 / 6505 /
+// SVT / Hiwatt / 13x).
+inline const KnobScale& ampToneStackStyle() {
+  static const char* const names[8] = {"Cali", "DualRect", "Bassman", "JCM800", "6505", "SVT", "Hiwatt", "13x"};
+  static const KnobScale s = [] {
+    const int n = 7;  // 8 detents -> normalised 0, 1/7 .. 7/7
+    auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::round(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.format = [n, idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = [n, idx](double v) { return juce::String(names[idx(v)]); };
+    c.steps = n + 1;
+    return c;
+  }();
+  return s;
+}
+// Tone-stack placement: two detents (pre/post the model). The chain stores
+// 0/1 (setPre(value > 0.5)) — the stored value is exactly 0 or 1, the way
+// the handler clamps it.
+inline const KnobScale& ampToneStackPre() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double v) { return v > 0.5 ? 1.0 : 0.0; };
+    c.fromDisplay = [](double d) { return d > 0.0 ? 1.0 : 0.0; };
+    c.format = [](double v) { return v > 0.5 ? "Post" : "Pre"; };
+    c.editText = [](double v) { return v > 0.5 ? "post" : "pre"; };
+    c.steps = 2;
+    return c;
+  }();
+  return s;
+}
+// Tone-stack band level: the classic 0..10 guitar-knob window (5 = flat),
+// stored in the same units the engine clamps to (setBandGain 0..10).
+inline const KnobScale& ampToneStackBand() {
+  static const KnobScale s = linear(0.0, 10.0, "", 1);
+  return s;
+}
+
 }  // namespace scales
 }  // namespace t3k::ui

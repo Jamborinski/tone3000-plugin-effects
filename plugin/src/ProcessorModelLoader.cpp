@@ -857,14 +857,14 @@ TONE3000Processor::PreparedBlockModel TONE3000Processor::prepareBlockModelOffThr
   }
 
   juce::Logger::writeToLog("[ModelLoader] Preparing " +
-                           juce::String(type == ChainBlockType::NAM ? "NAM" : "IR") + " model: " +
+                           juce::String(isNamLikeBlock(type) ? "NAM" : "IR") + " model: " +
                            filename + " (" + juce::String((juce::int64)modelData.size()) + " bytes)");
 
   const int domainBlockSize = chainDomainBlockSize();
   out.preparedBlockSize = domainBlockSize;
 
   try {
-    if (type == ChainBlockType::NAM) {
+    if (isNamLikeBlock(type)) {
       // Parse the .nam JSON directly from the downloaded bytes. Never round-trip
       // through a temp file here: nam::get_dsp(std::filesystem::path) built from
       // a JUCE UTF-8 string mis-decodes non-ASCII characters (model names, user
@@ -1285,7 +1285,7 @@ void TONE3000Processor::applyPreparedModelToChainBlock(ChainBlock& block, ChainB
   // voice count, and neither can be re-prepared into the new one. Drop it
   // and re-queue; the rebuild reads the settled requirements and reuses the
   // block's in-memory model cache (no network).
-  if (newType == ChainBlockType::NAM && prepared.namEngine != nullptr) {
+  if (isNamLikeBlock(newType) && prepared.namEngine != nullptr) {
     const int liveFactor = chainOversampleFactor.load();
     const int liveVoices = wantedNamVoices();
     if (prepared.namEngine->getOversampleFactor() != liveFactor ||
@@ -1338,8 +1338,13 @@ void TONE3000Processor::applyPreparedModelToChainBlock(ChainBlock& block, ChainB
   // `prepared`, and the caller destroys them after releasing chainMutex;
   // NAM graph / convolution teardown must never run while the audio thread
   // can be blocked on the lock.
-  if (newType == ChainBlockType::NAM && prepared.namEngine != nullptr) {
-    block.type = newType;  // may differ while a tone swap was in flight
+  if (isNamLikeBlock(newType) && prepared.namEngine != nullptr) {
+    // NAM_AMP wraps the same engine as NAM: loading a NAM model into a
+    // NAM_AMP block must not demote it back to plain NAM (the control chain
+    // is the block's identity, not the model's).
+    block.type = (block.type == ChainBlockType::NAM_AMP && isNamLikeBlock(newType))
+                     ? ChainBlockType::NAM_AMP
+                     : newType;
     std::swap(block.namEngine, prepared.namEngine);            // new engine in, old out
     std::swap(block.convolverMono, prepared.convolverMono);    // null in, any old IR out
     std::swap(block.convolverStereo, prepared.convolverStereo);

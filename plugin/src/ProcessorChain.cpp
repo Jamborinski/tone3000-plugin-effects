@@ -428,6 +428,38 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   return newId;
 }
 
+std::string TONE3000Processor::addNamAmpBlock(const juce::String& side, int index) {
+  // Structural like a tone landing (a whole new block splices into the
+  // running chain), so mute-splice over the wet fade.
+  ChainEditFade editFade(*this);
+  juce::ScopedLock lock(chainMutex);
+
+  if (side == "right" && !stereoEnabled.load()) {
+    DBG("addNamAmpBlock: right lane requires stereo mode");
+    return "";
+  }
+
+  pushChainHistory();
+
+  const std::string newId = juce::Uuid().toString().toStdString();
+  auto block = std::make_unique<ChainBlock>(newId, ChainBlockType::NAM_AMP);
+  // A NAM Amp block carries a NAM model plus the amp control chain. It
+  // starts empty (no model) and is a clean passthrough until a .nam is
+  // loaded into it, so loaded stays false here.
+  block->mixNormalized = 1.0f;  // a NAM block replaces the signal, fully wet
+  block->applyDefaultMixOnLoad = false;
+  block->loaded = false;
+
+  // Size the control-chain modules + smoothers exactly like prepareChain does
+  // for a block that existed at startup; without this the amp modules' biquad
+  // coefficients and the smoothers are unreset.
+  prepareChainBlock(*block);
+
+  landToneBlock(std::move(block), side, index);
+  DBG("Added NAM Amp block " << newId << " on " << side << " @ " << index);
+  return newId;
+}
+
 juce::var TONE3000Processor::loadConvIr(const std::string& blockId,
                                         const juce::File& file) {
   // Message-thread method (see the header contract): takes the lock itself,
@@ -1101,7 +1133,7 @@ void TONE3000Processor::loadToneInBackground(const std::string& blockId, int fir
   }
 
   const juce::String filename =
-      modelName + (type == ChainBlockType::NAM ? ".nam" : ".wav");
+      modelName + (isNamLikeBlock(type) ? ".nam" : ".wav");
 
   double namSlimSize = 0.0;
   {
@@ -1210,7 +1242,7 @@ void TONE3000Processor::switchModelInBackground(const std::string& blockId, int 
   }
 
   const juce::String filename =
-      modelName + (blockTypeForPrepare == ChainBlockType::NAM ? ".nam" : ".wav");
+      modelName + (isNamLikeBlock(blockTypeForPrepare) ? ".nam" : ".wav");
 
   PreparedBlockModel prepared =
       prepareBlockModelOffThread(blockTypeForPrepare, modelData, filename, namSlimSize);
@@ -1342,6 +1374,17 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     bool convIrLoaded = false;  // the engine actually holds the IR (else: file missing)
     double convSeconds = 0.0;   // the edited kernel's length (time readout)
     double convRawSeconds = 0.0;  // the raw IR length (Start/End face cap)
+    // NAM Amp block (NAM_AMP): the amp control chain around the model.
+    bool isNamAmp = false;
+    int ampFilterMode = 0;
+    int ampToneStackStyle = 0;
+    bool ampToneStackPre = false, ampToneStackEnabled = true;
+    double ampToneStackBass = 5.0, ampToneStackMid = 5.0, ampToneStackTreb = 5.0;
+    double ampGraphicEqB0 = 0.0, ampGraphicEqB1 = 0.0, ampGraphicEqB2 = 0.0,
+           ampGraphicEqB3 = 0.0, ampGraphicEqB4 = 0.0;
+    double ampGraphicEqLoCut = 0.0, ampGraphicEqHiCut = 0.0;
+    double ampEnhancerDryWet = 0.0, ampEnhancerThickness = 0.5,
+           ampEnhancerBody = 0.5, ampEnhancerBrilliance = 0.5;
     juce::String irImage;  // loaded IR blocks only
   };
 
@@ -1390,7 +1433,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     auto copyLane = [&](const Lane& l, std::vector<BlockRow>& out) {
       int lastNamIndex = -1;
       for (int i = 0; i < static_cast<int>(l.size()); ++i) {
-        if (l[i]->type == ChainBlockType::NAM && l[i]->loaded && l[i]->enabled)
+        if (isNamLikeBlock(l[i]->type) && l[i]->loaded && l[i]->enabled)
           lastNamIndex = i;
       }
 
@@ -1520,7 +1563,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         // NAM calibration metadata off the loaded engine, absent when the
         // model carries none. Non-finite values never ship: the DSP rejects
         // them and JSON (presets) can't carry them.
-        if (block->type == ChainBlockType::NAM && block->namEngine != nullptr) {
+        if (isNamLikeBlock(block->type) && block->namEngine != nullptr) {
           if (block->namEngine->hasInputLevel() &&
               std::isfinite(block->namEngine->getInputLevel())) {
             row.hasInputDbu = true;
@@ -1539,6 +1582,27 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         row.outputGain = block->outputGainNormalized;
         row.mix = block->mixNormalized;
         row.eq = block->eq.toVar();
+        if (block->type == ChainBlockType::NAM_AMP) {
+          row.isNamAmp = true;
+          row.ampFilterMode = static_cast<int>(block->ampFilter.getMode());
+          row.ampToneStackStyle = block->ampToneStack.getStyle();
+          row.ampToneStackPre = block->ampToneStack.isPre();
+          row.ampToneStackEnabled = block->ampToneStack.isEnabled();
+          row.ampToneStackBass = block->ampToneStack.getBandGain(0);
+          row.ampToneStackMid = block->ampToneStack.getBandGain(1);
+          row.ampToneStackTreb = block->ampToneStack.getBandGain(2);
+          row.ampGraphicEqB0 = block->ampGraphicEq.getBandGain(0);
+          row.ampGraphicEqB1 = block->ampGraphicEq.getBandGain(1);
+          row.ampGraphicEqB2 = block->ampGraphicEq.getBandGain(2);
+          row.ampGraphicEqB3 = block->ampGraphicEq.getBandGain(3);
+          row.ampGraphicEqB4 = block->ampGraphicEq.getBandGain(4);
+          row.ampGraphicEqLoCut = block->ampGraphicEq.getLowCutoffHz() / 800.0;
+          row.ampGraphicEqHiCut = block->ampGraphicEq.getHighCutoffHz() / 20000.0;
+          row.ampEnhancerDryWet = block->ampEnhancer.getDryWet();
+          row.ampEnhancerThickness = block->ampEnhancer.getThickness();
+          row.ampEnhancerBody = block->ampEnhancer.getBody();
+          row.ampEnhancerBrilliance = block->ampEnhancer.getBrilliance();
+        }
         out.push_back(std::move(row));
       }
     };
@@ -1737,6 +1801,30 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
       params->setProperty("outputGain", row.outputGain);
       params->setProperty("mix", row.mix);
       params->setProperty("eq", row.eq);
+      if (row.isNamAmp) {
+        // The flag the UI's ChainState::parseItem keys off (boolean(params,
+        // "namAmp")) — without it every block parses as a plain tone and the
+        // NAM Amp face never shows.
+        params->setProperty("namAmp", true);
+        params->setProperty("ampFilterMode", row.ampFilterMode);
+        params->setProperty("ampToneStackStyle", row.ampToneStackStyle);
+        params->setProperty("ampToneStackPre", row.ampToneStackPre);
+        params->setProperty("ampToneStackEnabled", row.ampToneStackEnabled);
+        params->setProperty("ampToneStackBass", row.ampToneStackBass);
+        params->setProperty("ampToneStackMid", row.ampToneStackMid);
+        params->setProperty("ampToneStackTreb", row.ampToneStackTreb);
+        params->setProperty("ampGraphicEqB0", row.ampGraphicEqB0);
+        params->setProperty("ampGraphicEqB1", row.ampGraphicEqB1);
+        params->setProperty("ampGraphicEqB2", row.ampGraphicEqB2);
+        params->setProperty("ampGraphicEqB3", row.ampGraphicEqB3);
+        params->setProperty("ampGraphicEqB4", row.ampGraphicEqB4);
+        params->setProperty("ampGraphicEqLoCut", row.ampGraphicEqLoCut);
+        params->setProperty("ampGraphicEqHiCut", row.ampGraphicEqHiCut);
+        params->setProperty("ampEnhancerDryWet", row.ampEnhancerDryWet);
+        params->setProperty("ampEnhancerThickness", row.ampEnhancerThickness);
+        params->setProperty("ampEnhancerBody", row.ampEnhancerBody);
+        params->setProperty("ampEnhancerBrilliance", row.ampEnhancerBrilliance);
+      }
       item->setProperty("params", juce::var(params.get()));
 
       chainArray.add(juce::var(item.get()));
@@ -2146,7 +2234,14 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "compReleaseMs" || param == "compToneDb" ||
                              param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod";
   const bool isContinuous = param == "inputGain" || param == "outputGain" || param == "mix" ||
-                            isEffectParam;
+                            isEffectParam ||
+                            param == "ampToneStackBass" || param == "ampToneStackMid" ||
+                            param == "ampToneStackTreb" || param == "ampGraphicEqB0" ||
+                            param == "ampGraphicEqB1" || param == "ampGraphicEqB2" ||
+                            param == "ampGraphicEqB3" || param == "ampGraphicEqB4" ||
+                            param == "ampGraphicEqLoCut" || param == "ampGraphicEqHiCut" ||
+                            param == "ampEnhancerDryWet" || param == "ampEnhancerThickness" ||
+                            param == "ampEnhancerBody" || param == "ampEnhancerBrilliance";
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
@@ -2154,8 +2249,11 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
-                                param == "reverbType5";
-  const bool isKnown = isContinuous || param == "enabled" || param == "normalize";
+                                param == "reverbType5" ||
+                                param == "ampFilterMode" || param == "ampToneStackStyle" ||
+                                param == "ampToneStackPre" || param == "ampToneStackEnabled";
+  const bool isKnown = isContinuous || param == "enabled" || param == "normalize" ||
+                       param.startsWith("amp");
   if (!isKnown) {
     DBG("setBlockParam: unknown param: " << param);
     return false;
@@ -2175,6 +2273,43 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->outputGainNormalized = juce::jlimit(0.0f, 1.0f, static_cast<float>(value));
   } else if (param == "mix") {
     block->mixNormalized = juce::jlimit(0.0f, 1.0f, static_cast<float>(value));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampFilterMode") {
+    block->ampFilter.setMode(static_cast<AmpHeadInputFilter::Mode>(
+        juce::jlimit(0, 2, static_cast<int>(value))));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackStyle") {
+    block->ampToneStack.setStyle(
+        juce::jlimit(0, AmpHeadToneStack::kNumStyles - 1, static_cast<int>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackPre") {
+    block->ampToneStack.setPre(value > 0.5);
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackEnabled") {
+    block->ampToneStack.setEnabled(value > 0.5);
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackBass") {
+    block->ampToneStack.setBandGain(0, juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackMid") {
+    block->ampToneStack.setBandGain(1, juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackTreb") {
+    block->ampToneStack.setBandGain(2, juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param.startsWith("ampGraphicEqB")) {
+    const int band = (param == "ampGraphicEqB0") ? 0 :
+                     (param == "ampGraphicEqB1") ? 1 :
+                     (param == "ampGraphicEqB2") ? 2 :
+                     (param == "ampGraphicEqB3") ? 3 : 4;
+    block->ampGraphicEq.setBandGain(band,
+                                    juce::jlimit(-10.0f, 10.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampGraphicEqLoCut") {
+    block->ampGraphicEq.setLowCutoffHz(
+        static_cast<double>(juce::jlimit(0.0, 1.0, value)) * 800.0);
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampGraphicEqHiCut") {
+    block->ampGraphicEq.setHighCutoffHz(
+        static_cast<double>(juce::jlimit(0.0, 1.0, value)) * 20000.0);
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampEnhancerDryWet") {
+    block->ampEnhancer.setDryWet(juce::jlimit(0.0f, 1.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampEnhancerThickness") {
+    block->ampEnhancer.setThickness(juce::jlimit(0.0f, 1.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampEnhancerBody") {
+    block->ampEnhancer.setBody(juce::jlimit(0.0f, 1.0f, static_cast<float>(value)));
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampEnhancerBrilliance") {
+    block->ampEnhancer.setBrilliance(juce::jlimit(0.0f, 1.0f, static_cast<float>(value)));
   } else if (param == "delayTimeMs") {
     block->delayTimeMs =
         juce::jlimit(Delay::kMinTimeMs, Delay::kKnobMaxTimeMs, value);
@@ -2523,7 +2658,7 @@ bool TONE3000Processor::setBlockSlimSize(const std::string& blockId, double slim
   {
     juce::ScopedLock lock(chainMutex);
     const ChainBlock* block = findBlockById(blockId);
-    if (block == nullptr || block->type != ChainBlockType::NAM) {
+    if (block == nullptr || !isNamLikeBlock(block->type)) {
       DBG("setBlockSlimSize: not a NAM block: " << blockId);
       return false;
     }
@@ -2539,7 +2674,7 @@ bool TONE3000Processor::setBlockSlimSize(const std::string& blockId, double slim
   juce::ScopedLock lock(chainMutex);
 
   ChainBlock* block = findBlockById(blockId);
-  if (block == nullptr || block->type != ChainBlockType::NAM)
+  if (block == nullptr || !isNamLikeBlock(block->type))
     return false;
   if (block->namSlimSize == slimSize)
     return true;

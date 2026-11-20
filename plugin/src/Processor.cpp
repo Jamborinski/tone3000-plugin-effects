@@ -473,7 +473,7 @@ void TONE3000Processor::applyOversamplingSettings() {
   // them itself.
   for (auto& l : lanes)
     for (auto& block : l)
-      if (block->type == ChainBlockType::NAM && block->loaded && !block->modelLoading)
+      if (isNamLikeBlock(block->type) && block->loaded && !block->modelLoading)
         requeueLoadedNamEngine(*block);
 
   bumpChainRevision();
@@ -492,7 +492,7 @@ bool TONE3000Processor::requeueNamEnginesForVoiceCount() {
     for (auto& block : l) {
       // In-flight loads are left alone: the apply path's voice-drift guard
       // re-queues them itself (see applyPreparedModelToChainBlock).
-      if (block->type != ChainBlockType::NAM || !block->loaded || block->modelLoading ||
+      if (!isNamLikeBlock(block->type) || !block->loaded || block->modelLoading ||
           block->namEngine == nullptr || block->namEngine->getVoiceCount() == wanted)
         continue;
       requeueLoadedNamEngine(*block);
@@ -512,7 +512,7 @@ int TONE3000Processor::namEngineVoiceCount(const std::string& blockId) const {
   for (const auto& l : lanes)
     for (const auto& block : l)
       if (block->id == blockId)
-        return block->type == ChainBlockType::NAM && block->loaded && block->namEngine != nullptr
+        return isNamLikeBlock(block->type) && block->loaded && block->namEngine != nullptr
                    ? block->namEngine->getVoiceCount()
                    : 0;
   return 0;
@@ -588,7 +588,7 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
   const int domainBlockSize = chainDomainBlockSize();
   const double chainRate = chainSampleRate();
 
-  if (block.type == ChainBlockType::NAM) {
+  if (isNamLikeBlock(block.type)) {
     if (block.namEngine != nullptr) {
       block.namEngine->prepare(domainBlockSize);
       DBG("NAM engine prepared for block: " << block.id);
@@ -657,6 +657,10 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   const double chainRate = chainSampleRate();
   // Per-block EQ + spectrum analyzer need the sample rate for their math.
   block.eq.prepare(chainRate);
+  block.ampFilter.prepare(chainRate);
+  block.ampToneStack.prepare(chainRate);
+  block.ampGraphicEq.prepare(chainRate);
+  block.ampEnhancer.prepare(chainRate);
   block.spectrum.prepare(chainRate);
   // Built-in effects size their delay lines off the chain rate.
   block.delay.prepare(chainRate);
@@ -935,7 +939,7 @@ void TONE3000Processor::prepareToPlay(double sampleRate, int samplesPerBlock) {
       // factor here. prepare() cannot change an engine's phase count.
       // In-flight loads already have a factor guard at installation.
       for (auto& block : l) {
-        if (block->type == ChainBlockType::NAM && block->loaded && !block->modelLoading &&
+        if (isNamLikeBlock(block->type) && block->loaded && !block->modelLoading &&
             block->namEngine != nullptr &&
             block->namEngine->getOversampleFactor() != chainOversampleFactor.load()) {
           block->loaded = false;
@@ -1292,6 +1296,13 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
       }
     }
 
+    // NAM Amp: the pre tone stack runs before the input gain, shaping the
+    // signal that gets driven. Gated on loaded so an empty NAM_AMP block
+    // (no model) stays a clean passthrough.
+    if (block->type == ChainBlockType::NAM_AMP && block->loaded &&
+        block->ampToneStack.isPre() && block->ampToneStack.isActive())
+      block->ampToneStack.process(buffer);
+
     // Per-block input gain (0.5 == unity, ±24 dB), applied after the dry copy
     // so Mix still blends against the untouched signal; this drives the
     // block's DSP harder/softer like a drive control. The block input meter
@@ -1313,13 +1324,22 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         }
       }
 
-      // EQ in the PRE position: between the block's input gain and its model,
-      // shaping what drives the amp/IR. Skipped entirely when flat/bypassed
-      // (or in the default post position; see the POST stage below).
-      if (block->eq.isPre() && block->eq.isActive()) {
-        block->eq.process(buffer);
-        // Re-measure so the input meter still reads what the model receives.
+      if (block->type == ChainBlockType::NAM_AMP && block->loaded) {
+        // NAM Amp control chain: the input filter (Neutral/Warm/Bright) sits
+        // after the input gain. The 6-band BlockEq is not used on this block
+        // (its tone stack + graphic EQ replace it).
+        if (block->ampFilter.isActive())
+          block->ampFilter.process(buffer);
         blockInputPeak = bufferPeak(buffer, numChannels, numSamples);
+      } else {
+        // EQ in the PRE position: between the block's input gain and its model,
+        // shaping what drives the amp/IR. Skipped entirely when flat/bypassed
+        // (or in the default post position; see the POST stage below).
+        if (block->eq.isPre() && block->eq.isActive()) {
+          block->eq.process(buffer);
+          // Re-measure so the input meter still reads what the model receives.
+          blockInputPeak = bufferPeak(buffer, numChannels, numSamples);
+        }
       }
 
       const float blockInputDb =
@@ -1327,8 +1347,8 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
       block->inputMeterDb.store(std::max(-60.0f, blockInputDb));
     }
 
-    if (block->type == ChainBlockType::NAM) {
-      // NAM Processing (the engine runs at the chain rate, no per-block resampling)
+    if (isNamLikeBlock(block->type)) {
+      // NAM / NAM Amp processing (the engine runs at the chain rate, no per-block resampling)
       try {
         jassert(numSamples <= dryScratch.getNumSamples());
 
@@ -1421,6 +1441,18 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
           left[i] *= g;
           if (right) right[i] *= g;
         }
+
+        // NAM Amp post-model control chain: post tone stack (when not in the
+        // pre position), the 5-band graphic EQ, then the enhancer. All are
+        // zero-cost when flat/bypassed.
+        if (block->type == ChainBlockType::NAM_AMP && block->loaded) {
+          if (block->ampToneStack.isActive() && !block->ampToneStack.isPre())
+            block->ampToneStack.process(buffer);
+          if (block->ampGraphicEq.isActive())
+            block->ampGraphicEq.process(buffer);
+          if (block->ampEnhancer.isActive())
+            block->ampEnhancer.process(buffer);
+        }
       } catch (const std::exception&) {
         // RT-safe failure path: disable the block (stops it re-throwing every
         // block) and flag it; the message thread writes the log line when it
@@ -1505,7 +1537,7 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
     // model, before the dry/wet mix, so the dry share of Mix passes
     // untouched. Skipped entirely when flat/bypassed (the PRE position ran
     // before the model).
-    if (!block->eq.isPre() && block->eq.isActive()) {
+    if (block->type != ChainBlockType::NAM_AMP && !block->eq.isPre() && block->eq.isActive()) {
       block->eq.process(buffer);
     }
 
@@ -1663,7 +1695,7 @@ int TONE3000Processor::lastNamIndexOf(std::vector<std::unique_ptr<ChainBlock>>& 
     c.workFrom.assign(blocks.size() + 1, false);
     for (size_t i = 0; i < blocks.size(); ++i) {
       const bool work = blocks[i]->type != ChainBlockType::INSERT && blocks[i]->loaded;
-      if (blocks[i]->type == ChainBlockType::NAM && blocks[i]->loaded && blocks[i]->enabled)
+      if (isNamLikeBlock(blocks[i]->type) && blocks[i]->loaded && blocks[i]->enabled)
         c.lastNamIndex = static_cast<int>(i);
       if (work)
         c.workFrom[i] = true;

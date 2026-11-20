@@ -180,6 +180,33 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     }
     return full;
   }
+  if (k == "namamp") {
+    // NAM Amp strip face: the amp control chain around the loaded model
+    // (effects/amphead/). Nine knobs + the In/Out/Mix trio = the strip's 12
+    // cell cap, exactly: Voice/Amp/Pre are the model-side controls, the 3
+    // tone-stack bands are the selectable amp EQ, the three low graphic-EQ
+    // bands are the post-model EQ's low end. The upper graphic-EQ bands
+    // (3k/10k), the Lo/Hi cuts and the enhancer stay in the state (handlers
+    // in ProcessorChain.cpp) and will get a dedicated surface — they don't
+    // fit the strip face.
+    return {
+        {&scales::ampFilterMode(), "ampFilterMode", "Voice", (double)b.ampFilterMode,
+         help::Key::ampVoice},
+        {&scales::ampToneStackStyle(), "ampToneStackStyle", "Amp",
+         (double)b.ampToneStackStyle, help::Key::ampModel},
+        {&scales::ampToneStackPre(), "ampToneStackPre", "Pre",
+         b.ampToneStackPre ? 1.0 : 0.0, help::Key::ampPre},
+        {&scales::ampToneStackBand(), "ampToneStackBass", "Bass", b.ampToneStackBass,
+         help::Key::toneBass},
+        {&scales::ampToneStackBand(), "ampToneStackMid", "Mid", b.ampToneStackMid,
+         help::Key::toneMiddle},
+        {&scales::ampToneStackBand(), "ampToneStackTreb", "Treb", b.ampToneStackTreb,
+         help::Key::toneTreble},
+        {&scales::ampEqDb(), "ampGraphicEqB0", "100", b.ampGraphicEqB0, help::Key::ampEq100},
+        {&scales::ampEqDb(), "ampGraphicEqB1", "300", b.ampGraphicEqB1, help::Key::ampEq300},
+        {&scales::ampEqDb(), "ampGraphicEqB2", "1k", b.ampGraphicEqB2, help::Key::ampEq1k},
+    };
+  }
   return {
       {&scales::chorusRateHz(), "chorusRateHz", "Rate", b.chorusRateHz, help::Key::effectRate},
       {&scales::chorusDepthMs(), "chorusDepthMs", "Depth", b.chorusDepthMs,

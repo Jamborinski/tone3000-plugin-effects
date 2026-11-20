@@ -1394,6 +1394,13 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
         help::Key::effectOutput);
     add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+    // NAM Amp: the amp control-chain knobs join the tone trio (the shared
+    // paramsFor "namamp" table — nine of them, so the strip lands exactly on
+    // the 12 cell cap). Plain tone/IR blocks stay trio-only.
+    if (b.isNamAmp) {
+      auto rest = paramsFor(b, false);
+      for (auto& p : rest) list.push_back(p);
+    }
   }
   if (b.effectKind == "reverb") {
     const int mode = juce::jlimit(0, Reverb::kNumModes - 1, b.reverbMode);
@@ -1501,6 +1508,12 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     setv(0, &scales::gainDb(), in, true);
     setv(1, &scales::gainDb(), out, true);
     setv(2, &scales::percent(), mix, true);
+    if (b.isNamAmp) {
+      auto rest = paramsFor(b, false);
+      size_t i = 0;
+      for (auto& p : rest)
+        setv(3 + i++, p.scale, p.raw, false);
+    }
   }
   st.repaint();
 }

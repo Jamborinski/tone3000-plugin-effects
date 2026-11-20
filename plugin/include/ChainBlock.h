@@ -19,9 +19,13 @@
 #include "ConvolutionReverb.h"
 #include "Wave.h"
 #include "Volume.h"
+#include "effects/amphead/AmpHeadInputFilter.h"
+#include "effects/amphead/AmpHeadToneStack.h"
+#include "effects/amphead/AmpHeadGraphicEq.h"
+#include "effects/amphead/AmpHeadEnhancer.h"
 
 // Chain block types
-enum class ChainBlockType { NAM, IR, INSERT, EFFECT };
+enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
@@ -50,6 +54,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
 inline juce::String chainBlockTypeToString(ChainBlockType type) {
   switch (type) {
     case ChainBlockType::NAM: return "nam";
+    case ChainBlockType::NAM_AMP: return "namamp";
     case ChainBlockType::INSERT: return "insert";
     case ChainBlockType::EFFECT: return "effect";
     case ChainBlockType::IR: break;
@@ -59,9 +64,18 @@ inline juce::String chainBlockTypeToString(ChainBlockType type) {
 
 inline ChainBlockType chainBlockTypeFromString(const juce::String& s) {
   if (s == "nam") return ChainBlockType::NAM;
+  if (s == "namamp") return ChainBlockType::NAM_AMP;
   if (s == "insert") return ChainBlockType::INSERT;
   if (s == "effect") return ChainBlockType::EFFECT;
   return ChainBlockType::IR;
+}
+
+// NAM Amp drives the exact same namEngine (identical load + process +
+// normalization path) as a plain NAM block — it just wraps that engine in the
+// amp control chain (input filter, tone stack, graphic EQ, enhancer). Every
+// site that reasons about the engine itself therefore treats the two as one.
+inline bool isNamLikeBlock(ChainBlockType type) {
+  return type == ChainBlockType::NAM || type == ChainBlockType::NAM_AMP;
 }
 
 // Which chain is being processed/edited in stereo mode.
@@ -317,6 +331,16 @@ struct ChainBlock {
   // when its pre flag is on. Flat by default, in which case processing is
   // skipped entirely (single branch per audio block).
   BlockEq eq;
+
+  // NAM Amp (type == NAM_AMP) control chain — the amp-style wrappers around
+  // the shared namEngine. The block's input gain / mix / out gain are reused;
+  // these four modules add the input filter, the style-selectable pre/post
+  // tone stack, the post-amp 5-band graphic EQ, and the enhancer. See
+  // plugin/include/effects/amphead/. Inert for every other block type.
+  AmpHeadInputFilter ampFilter;
+  AmpHeadToneStack ampToneStack;
+  AmpHeadGraphicEq ampGraphicEq;
+  AmpHeadEnhancer ampEnhancer;
 
   // Built-in effect (type == EFFECT): a self-contained DSP block with no
   // model, so it is loaded from the moment it is created (see Delay.h /

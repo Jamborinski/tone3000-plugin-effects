@@ -353,6 +353,15 @@ target_sources(${PROJECT_NAME}
         src/AppData.cpp
         include/BlockEq.h
         src/BlockEq.cpp
+        include/effects/amphead/AmpHeadBiquad.h
+        include/effects/amphead/AmpHeadInputFilter.h
+        src/effects/amphead/AmpHeadInputFilter.cpp
+        include/effects/amphead/AmpHeadToneStack.h
+        src/effects/amphead/AmpHeadToneStack.cpp
+        include/effects/amphead/AmpHeadGraphicEq.h
+        src/effects/amphead/AmpHeadGraphicEq.cpp
+        include/effects/amphead/AmpHeadEnhancer.h
+        src/effects/amphead/AmpHeadEnhancer.cpp
         include/BlockSpectrum.h
         src/BlockSpectrum.cpp
         include/ChainBlock.h
