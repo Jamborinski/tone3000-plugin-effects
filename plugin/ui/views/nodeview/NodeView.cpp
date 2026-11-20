@@ -243,6 +243,7 @@ help::Key addHelpFor(const juce::String& k) {
   if (k == "convolution") return help::Key::addEffectConvolution;
   if (k == "wave") return help::Key::addEffectWaveGen;
   if (k == "volume") return help::Key::addEffectVolume;
+  if (k == "namamp") return help::Key::addEffectNamAmp;
   return help::Key::addEffectConvolution;
 }
 
