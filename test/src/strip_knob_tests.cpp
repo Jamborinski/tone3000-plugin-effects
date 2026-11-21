@@ -23,6 +23,7 @@
 #include "Reverb.h"
 #include "KnobScale.h"
 #include "EffectParams.h"
+#include "CabinetKnobSpecs.h"
 
 namespace {
 
@@ -457,4 +458,58 @@ TEST(StripGalleryParity, ToneNode) {
   b.params.outputGain = 0.5;
   b.params.mix = 1.0;
   checkParity("tone", b);
+}
+
+// ---------------------------------------------------------------------------
+// m03636 / m03644 — the cabinet face's 23-knob spec is the single source of
+// truth for BOTH the build (rebuildStripKnobs) + the resync
+// (updateStripKnobValues). This pins the mapping so a future edit can't drift
+// the two apart again. The bug this guards: the resync path had a stale
+// 7-knob list, so after moving ANY knob the resync wrote each param into the
+// wrong slot — "moving Out moves HP", "moving Pan moves its neighbour", and
+// every knob appeared to "reset" to a neighbour's value. Pins:
+//   1. Exactly 23 knobs, in the documented order (Mix, A's 10, Blend, B's 10,
+//      Out).
+//   2. Every param is UNIQUE — the core "moving one knob must not move its
+//      neighbour" law. Two knobs bound to the same param would clobber each
+//      other on resync.
+//   3. Every knob's position math round-trips through the strip's own write
+//      path (identity ? pos : knobToStored) — a turn lands where the readout
+//      says it will (reuses the m04302 checkPosition helper).
+TEST(StripKnob, CabinetEveryKnobSpec) {
+  auto b = itemFor("cabinet");
+  const auto specs = t3k::ui::cabinetKnobSpecs(b);
+  EXPECT_EQ(specs.size(), 23u) << "cabinet face must carry the full 23-knob grid";
+
+  // 1. The documented order (param names, index by index) — m02628 reverted
+  //    m04061: 5 per-IR top (Level/Pan/Smth/Punch/Phase) + 5 bottom
+  //    (HP/Low/Mid/High/LP) per IR, + Mix/Blend/Out = 23.
+  const std::vector<std::string> expected = {
+      "mix",
+      "cabLevelA", "cabPanA", "cabSmoothA", "cabPunchA", "cabPhaseA",
+      "cabHpA", "cabLowA", "cabMidA", "cabHighA", "cabLpA",
+      "cabBlend",
+      "cabLevelB", "cabPanB", "cabSmoothB", "cabPunchB", "cabPhaseB",
+      "cabHpB", "cabLowB", "cabMidB", "cabHighB", "cabLpB",
+      "outputGain"};
+  ASSERT_EQ(specs.size(), expected.size());
+  for (size_t i = 0; i < specs.size(); ++i)
+    EXPECT_EQ(specs[i].param.toStdString(), expected[i])
+        << "knob " << i << " param drift: got '" << specs[i].param
+        << "' want '" << expected[i] << "'";
+
+  // 2. Every param UNIQUE — the "moving one knob moves another" guard.
+  for (size_t i = 0; i < specs.size(); ++i)
+    for (size_t j = i + 1; j < specs.size(); ++j)
+      EXPECT_NE(specs[i].param, specs[j].param)
+          << "knobs " << i << " + " << j << " both bind '" << specs[i].param
+          << "' — resync would clobber one with the other";
+
+  // 3. Every knob's position math round-trips (the m04302 strip write path).
+  for (const auto& e : specs) {
+    const bool trio =
+        (e.param == "mix" || e.param == "inputGain" ||
+         e.param == "outputGain");
+    checkPosition("cabinet", e, trio);
+  }
 }

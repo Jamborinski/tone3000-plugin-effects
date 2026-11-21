@@ -542,17 +542,30 @@ struct ChainBlock {
   // ported). Blend 0 = slot A only, 1 = slot B only. The IRs are session
   // data loaded into `cab`; the paths (cabIrPathA/B) are the persisted
   // identity, restored via restoreConvIrsLocked.
-  double cabBlend = 0.0;    // 0..1 (0 = A, 1 = B)
-  double cabGainA = 0.5;    // 0..1 stored; slot A wet level, 0.5 = 0 dB
-  double cabGainB = 0.5;    // 0..1 stored; slot B wet level, 0.5 = 0 dB
-  bool cabPhaseA = false;   // slot A phase invert (baked at load)
-  bool cabPhaseB = false;   // slot B phase invert (baked at load)
+  double cabBlend = 0.5;    // 0..1 (0 = A, 1 = B) — 50% (equal blend) by default (m03379)
   bool cabAutoAlign = true; // auto phase-align both slots on IR load
+  // Per-IR post-chain params (user m03705/m03712): 5 controls per IR =
+  // Level (±24 dB, 0.5 = 0 dB) / Filter (0..1, covers HP+LP, 0.5 = open) /
+  // Smooth (0..1, 1 = no smoothing) / Punch (0..1, 0 = off) / Phase (3-detent
+  // int -1/0/+1 = -180/0/+180, live). Defaults are the NO-EFFECT positions
+  // (the engine's postBypass is true then, so the block's DSP is unchanged).
+  double cabLevelA = 0.5, cabLevelB = 0.5;
+  double cabPanA = 0.5, cabPanB = 0.5;
+  double cabSmoothA = 1.0, cabSmoothB = 1.0;
+  double cabLpA = 1.0, cabLpB = 1.0;
+  double cabHpA = 0.0, cabHpB = 0.0;
+  double cabLowA = 0.5, cabLowB = 0.5;
+  double cabMidA = 0.5, cabMidB = 0.5;
+  double cabHighA = 0.5, cabHighB = 0.5;
+  double cabPunchA = 0.0, cabPunchB = 0.0;
+  int cabPhaseA = 0, cabPhaseB = 0;
   /** Mirror the cabinet block's controls into the engine in one call. */
   void cabApplyParams() {
     cab.setBlend(cabBlend);
-    cab.setSlotGain(0, cabGainA);
-    cab.setSlotGain(1, cabGainB);
+    cab.setSlotParams(0, cabPanA, cabSmoothA, cabLpA, cabHpA, cabLowA,
+                      cabMidA, cabHighA, cabPunchA);
+    cab.setSlotParams(1, cabPanB, cabSmoothB, cabLpB, cabHpB, cabLowB,
+                      cabMidB, cabHighB, cabPunchB);
     cab.setAutoAlign(cabAutoAlign);
   }
   /** Mirror the convolution block's controls into the engine in one call.

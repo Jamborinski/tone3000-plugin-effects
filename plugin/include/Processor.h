@@ -275,6 +275,14 @@ public:
   // Message thread; safe to call from the editor at any time.
   juce::var getConvPreview(const std::string& blockId);
 
+  // Waveform-strip data for a cabinet block's TWO slot IRs:
+  // { sampleRateA, lengthA, channelsA, envLA, envRA, loadedA,
+  //   sampleRateB, lengthB, channelsB, envLB, envRB, loadedB }
+  // (a slot with no IR carries loaded:<n> and empty arrays). Message thread;
+  // safe to call from the editor at any time. Drives the tile's two preview
+  // strips (the cabinet's per-IR waveforms).
+  juce::var getCabinetPreview(const std::string& blockId);
+
   // TONE3000 OAuth access token. Updated by the UI after the Select flow and
   // again on every refresh. `fetchModelFromUrl` attaches it as a Bearer header
   // because the new TONE3000 model_url endpoints reject anonymous requests.

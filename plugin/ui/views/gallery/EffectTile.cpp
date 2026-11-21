@@ -190,7 +190,10 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                        : (block.effectKind == "delay" ||
                           block.effectKind == "chorus" ||
                           block.effectKind == "tremolo" ? 5
-                          : (block.effectKind == "wave" ? 2 : (block.effectKind == "volume" ? 1 : 3)))))),
+                          : (block.effectKind == "cabinet"
+                             ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
+                             : (block.effectKind == "wave" ? 2
+                                : (block.effectKind == "volume" ? 1 : 3))))))),
       compact_(size <= gallery::kStereoTileSize),
       mix_(knob("Mix", scales::percent(), 1.0f, help::Key::effectMix,
                 (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
@@ -310,6 +313,14 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   if (block_.effectKind == "convolution" && !compact_) {
     addAndMakeVisible(convPlot_);
     pullConvPreview();
+  }
+
+  // Two-IR cabinet: one preview strip per slot (full tiles only). Refreshed
+  // on every tile re-sync, like the conv strip.
+  if (block_.effectKind == "cabinet" && !compact_) {
+    addAndMakeVisible(cabPlotA_);
+    addAndMakeVisible(cabPlotB_);
+    pullCabinetPreview();
   }
 
   // Power + remove chrome (declared but previously never shown / wired).
@@ -703,6 +714,14 @@ void EffectTile::setBlock(const ChainItem& block) {
           (float)knobFromStored(scales::convFade(), block_.convOutCurve));
     }
   }
+  if (block_.effectKind == "cabinet") {
+    // Pick up the loaded-IR name / button caption per slot + refresh the two
+    // preview strips (a re-hydrated IR only re-appears if we pull it here,
+    // same as the conv's E-2 stale-waveform rule).
+    updateCabinetIrLabels();
+    if (!compact_)
+      pullCabinetPreview();
+  }
   syncKnobs();
   applySync();
   updateSyncLabel();
@@ -734,6 +753,42 @@ void EffectTile::pullConvPreview() {
   const double sr = std::max(1.0, (double)obj->getProperty("sampleRate"));
   convPlot_.setEnvelope(L, R, (double)obj->getProperty("length") / sr);
   convPlot_.setFades(fi, fo, ei, eo);
+}
+
+void EffectTile::pullCabinetPreview() {
+  if (block_.effectKind != "cabinet") return;
+  const juce::var v = services().chain.cabinetPreview(blockId());
+  auto* obj = v.getDynamicObject();
+  if (obj == nullptr) {
+    cabPlotA_.clearEnvelope();
+    cabPlotB_.clearEnvelope();
+    return;
+  }
+  // One strip per slot; a slot with no IR clears to empty. The loaded IRs
+  // have no conv-style fades, so setEnvelope draws the raw envelope (the
+  // plot's default fadeIn_/fadeOut_ are 0.0).
+  auto feed = [obj](KernelPlot& plot, const juce::String& tag) {
+    const juce::Identifier loadedId("loaded" + tag);
+    if (!obj->hasProperty(loadedId) || !obj->getProperty(loadedId)) {
+      plot.clearEnvelope();
+      return;
+    }
+    const juce::var lVar = obj->getProperty(juce::Identifier("envL" + tag));
+    const juce::var rVar = obj->getProperty(juce::Identifier("envR" + tag));
+    std::vector<float> L, R;
+    if (auto* a = lVar.getArray())
+      for (int i = 0; i < a->size(); ++i)
+        L.push_back((float)a->getReference(i));
+    if (auto* a = rVar.getArray())
+      for (int i = 0; i < a->size(); ++i)
+        R.push_back((float)a->getReference(i));
+    const double sr =
+        std::max(1.0, (double)obj->getProperty(juce::Identifier("sampleRate" + tag)));
+    plot.setEnvelope(L, R,
+                     (double)obj->getProperty(juce::Identifier("length" + tag)) / sr);
+  };
+  feed(cabPlotA_, "A");
+  feed(cabPlotB_, "B");
 }
 
 void EffectTile::open() {}  // built-in effects have no detail view
@@ -1505,16 +1560,33 @@ void EffectTile::resized() {
     convIrButton_.setBounds(28, 4, 68, 20);
     convIrLabel_.setBounds(4, 25, W - 8, 14);
     convIrSeconds_.setVisible(false);
+  } else if (block_.effectKind == "cabinet" && !compact_) {
+    // Full cabinet: two Load/Change-IR buttons + Export in the y=4 band;
+    // the two IR-name readouts split the y=25 band (A left, B right); the
+    // two preview strips own y=50..90 (positioned with the plots below).
+    cabIrButtonA_.setBounds(76, 4, 68, 20);
+    cabIrButtonB_.setBounds(148, 4, 68, 20);
+    cabExportButton_.setBounds(220, 4, 52, 20);
+    const int half = (W - 8) / 2;
+    cabIrLabelA_.setBounds(4, 25, half - 4, 14);
+    cabIrLabelB_.setBounds(4 + half + 4, 25, half - 4, 14);
+  } else if (block_.effectKind == "cabinet") {
+    // Compact cabinet: one Load IR A + name line; the rest rides the strip.
+    cabIrButtonA_.setBounds(28, 4, 68, 20);
+    cabIrLabelA_.setBounds(4, 25, W - 8, 14);
   }
 
   const int knobH =
       Knob::heightFor((compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary);
   const bool convFullTile = (block_.effectKind == "convolution") && !compact_;
   const bool convCompactTile = (block_.effectKind == "convolution") && compact_;
+  const bool cabFullTile = (block_.effectKind == "cabinet") && !compact_;
   const int rowGap = compact_ ? 6 : 8;
   // Full conv: the waveform strip owns y=46..90, so the knob rows start lower.
+  // Full cabinet: same — the two per-slot preview strips own that band.
   // Compact conv: one label line (y 25..39) then row 1 at 44.
-  const int row1Y = convFullTile ? 94 : (convCompactTile ? 44 : (compact_ ? 30 : 92));
+  const int row1Y =
+      (convFullTile || cabFullTile) ? 94 : (convCompactTile ? 44 : (compact_ ? 30 : 92));
   const int row2Y = row1Y + knobH + rowGap;
   const bool reverb = block_.effectKind == "reverb";
   const bool chorus = block_.effectKind == "chorus";
@@ -1533,7 +1605,8 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : ((delayFull || compFull) ? 5 : (reverbFull ? 6 : (five ? 4 : 3)));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                            : (cabFullTile ? 5
+                             : ((delayFull || compFull) ? 5 : (reverbFull ? 6 : (five ? 4 : 3))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -1553,7 +1626,14 @@ void EffectTile::resized() {
   // Decay/Pre/LoCut/Tone/Air/Mod (PLT face 2026-10-17, Mix on row 2);
   // compact = Mix/Decay/SigA/Tone (Pre + SigB + Mod hide).
   int x = 4;
-  if (reverbFull) {
+  if (cabFullTile) {
+    // 5-col cabinet face: row 1 = Mix | Blend | Gain A | Gain B | Inv A.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;  // Blend
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;  // Gain A
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;  // Gain B
+    knobD_.setBounds(x, row1Y, colW, knobH);             // Inv A
+  } else if (reverbFull) {
     // 2026-10-17 PLT face v2 row 1 (6 slots): Mix | Decay(A) | LoCut(F) | Tone(C) | Air(sigKnob_) | Mod(H)
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;     // Mix (row 1 this round, per user)
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;   // Decay
@@ -1641,12 +1721,24 @@ void EffectTile::resized() {
   } else if (five) {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;
+  } else if (cabFullTile) {
+    // row 2 = In | Inv B | Align | Out (In already placed by the !convFull above).
+    // The 6th param (Align) lives in sigKnob_ (knobAt(5)), not knobF_.
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Inv B
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Align
   } else {
     knobC_.setBounds(x, row2Y, colW, knobH); x += colW;
   }
   output_.setBounds(x, row2Y, colW, knobH);
   if (convFullTile) {
     convPlot_.setBounds(4, 50, W - 8, 40);
+  }
+  if (cabFullTile) {
+    // Two per-slot preview strips side by side (A left, B right), the same
+    // y-band the conv plot owns.
+    const int half = (W - 8) / 2;
+    cabPlotA_.setBounds(4, 50, half - 3, 40);
+    cabPlotB_.setBounds(4 + half + 2, 50, half - 3, 40);
   }
 }
 

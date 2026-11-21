@@ -32,6 +32,7 @@
 #include "core/Theme.h"
 #include "views/gallery/EffectParams.h"
 #include "views/gallery/KernelPlot.h"
+#include "views/nodeview/CabinetKnobSpecs.h"
 #include "widgets/ContextMenu.h"
 #include "widgets/IconButton.h"
 #include "widgets/Knob.h"
@@ -55,7 +56,6 @@ constexpr int kMargin = 36;  // In / Out label gutters on each side
 constexpr int kStripBottomGap = 16;
 constexpr int kStripHeadH = 56;  // header incl. the mode type line
 constexpr float kKnobFace = 44.0f;
-constexpr int kTypeHoldMs = 400;  // click-hold on the mode line -> cycle TYPE
 
 constexpr int kHoldMs = 250;        // mouse press -> drag hold
 constexpr int kMenuHoldMs = 500;    // touch press -> action sheet
@@ -576,16 +576,24 @@ public:
     convPlot_.setVisible(false);
     addAndMakeVisible(convIr_);
     convIr_.setVisible(false);
-    loadIr_.onClick = [this] { v_.startConvIrLoader(g_lastStripBlockId); };
+    addAndMakeVisible(cabPlotB_);
+    cabPlotB_.setVisible(false);
+    addAndMakeVisible(cabIrB_);
+    cabIrB_.setVisible(false);
+    // The strip's IR / align / export buttons are KIND-AWARE: the same
+    // button loads a conv IR, cabinet IR slot 1, a NAM preset, or toggles
+    // the cabinet phase-align (the dispatch looks up the current block's
+    // kind at click time — user m02510, the cabinet rework).
+    loadIr_.onClick = [this] { v_.stripPrimaryIrLoad(); };
     loadIr_.setVisible(false);
     addAndMakeVisible(loadIr_);
     addAndMakeVisible(settingsExport_);
     settingsExport_.setVisible(false);
-    settingsExport_.onClick = [this] { v_.startConvExportLoader(g_lastStripBlockId); };
-    loadNam_.onClick = [this] { v_.startNamLoader(g_lastStripBlockId, loadNam_); };
+    settingsExport_.onClick = [this] { v_.stripExport(); };
+    loadNam_.onClick = [this] { v_.stripSecondaryIrLoad(); };
     loadNam_.setVisible(false);
     addAndMakeVisible(loadNam_);
-    eqPos_.onClick = [this] { v_.toggleNamEqPos(g_lastStripBlockId); };
+    eqPos_.onClick = [this] { v_.stripAlignToggle(); };
     eqPos_.setVisible(false);
     addAndMakeVisible(eqPos_);
     clearContent();
@@ -602,6 +610,8 @@ public:
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
+  KernelPlot& cabPlotB() { return cabPlotB_; }
+  juce::Label& cabIrB() { return cabIrB_; }
   juce::TextButton& settingsExport() { return settingsExport_; }
   // NAM Amp face chrome: the Load-NAM button, the EQ-position toggle, the
   // tone-stack pot sliders (Bass/Mid/Treb) and the 5-band graphic-EQ sliders
@@ -634,6 +644,8 @@ public:
     hide_.setVisible(false);
     convPlot_.setVisible(false);
     convIr_.setVisible(false);
+    cabPlotB_.setVisible(false);
+    cabIrB_.setVisible(false);
     loadIr_.setVisible(false);
     settingsExport_.setVisible(false);
     loadNam_.setVisible(false);
@@ -716,10 +728,17 @@ private:
   // mono/stereo) — the conv strip lacked it while the gallery tile carried
   // it (user m03587).
   juce::Label convIr_;
+  // Cabinet face: a SECOND IR preview + name label (the cabinet blends TWO
+  // loaded IRs, each with its own Load button + waveform + name line —
+  // user m02510). Reuses the strip's loadNam_/eqPos_ buttons as "Load IR 2"
+  // + "Phase Align: Auto/Off" (no new button members).
+  KernelPlot cabPlotB_;
+  juce::Label cabIrB_;
   // Conv IR chrome: Load IR + Export (both right of the CONVOLUTION
   // mode bar; Start/End/curves live on the face / curve bands).
   juce::TextButton settingsExport_;
   // NAM Amp face: Load-NAM file button + EQ-position (pre/post) toggle.
+  // (Repurposed for the cabinet: "Load IR 2" + "Phase Align: Auto/Off".)
   juce::TextButton loadNam_;
   juce::TextButton eqPos_;
   std::vector<juce::Slider*> toneSliders_;  // Bass/Mid/Treb for the circuit
@@ -1232,7 +1251,10 @@ void NodeView::resized() {
   const auto* selB = sel.empty() ? nullptr
                                  : services_.chain.state().findBlock(sel);
   const bool convStrip =
-      selB != nullptr && selB->isEffect && selB->effectKind == "convolution"
+      selB != nullptr && selB->isEffect
+      && (selB->effectKind == "convolution"
+          || selB->effectKind == "cabinet")  // the cabinet's IR plots take the
+      // same band above the knob row (else the 23-knob row is clipped)
       && strip_->isVisible();
   // The NAM Amp face carries a 5-band slider row below the gain trio.
   const bool namStrip =
@@ -1241,8 +1263,14 @@ void NodeView::resized() {
   // bar over the kernel plot) — the settings view is gone (Start/End
   // moved to the face, InCrv/OutCrv to the curve bands).
   const int convBand = convStrip ? 78 : 0;
+  // The cabinet carries a 2nd per-IR knob row (2 rows of 5 under each
+  // preview, user m03184) — budget the extra row's height here.
+  const bool cabStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "cabinet"
+      && strip_->isVisible();
+  const int cabBand = cabStrip ? kh + 12 : 0;
   const int namBand = namStrip ? 118 : 0;  // the graphic-EQ slider row (bigger sliders, m01466)
-  const int stripH = kStripHeadH + 6 + convBand + namBand + kh + 20;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + namBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1305,6 +1333,25 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // no-IR guard toasts on click.
     st.settingsExport().setButtonText("Export");
     st.settingsExport().setVisible(true);
+  } else if (k == "cabinet") {
+    // Cabinet: TWO loaded IRs, each with its own Load button + waveform +
+    // name line, + a Phase-Align button + Export (user m02510). Reuses the
+    // strip's loadNam_/eqPos_ as "Load IR 2" + "Phase Align: Auto/Off".
+    mb.setButtonText("CABINET");
+    mb.setHelpText("Cabinet -- dual-IR blend (two loaded IRs, crossfaded by Blend)");
+    tb.setVisible(false);
+    st.loadIr().setButtonText("Load IR 1");
+    st.loadIr().setVisible(true);
+    st.loadNam().setButtonText("Load IR 2");
+    st.loadNam().setVisible(true);
+    st.eqPos().setButtonText(b.cabAutoAlign ? "Phase Align: Auto" : "Phase Align: Off");
+    st.eqPos().setVisible(true);
+    st.settingsExport().setButtonText("Export");
+    st.settingsExport().setVisible(true);
+    st.convPlot().setVisible(true);
+    st.cabPlotB().setVisible(true);
+    st.clearEqSliders();  // no NAM graphic-EQ sliders on the cabinet
+    pullCabinetPreview(st, b);
   } else if (k == "reverb") {
     mb.setHelpText("Click to open the mode menu -- type: " +
                    juce::String(reverbTypeName(b.reverbMode, nodeReverbTypeOf(b, b.reverbMode))) +
@@ -1322,8 +1369,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // doesn't leak the kernel's envelope onto the new effect (m06828 item 1).
     st.convPlot().setVisible(false);
     st.convIr().setVisible(false);
+    st.cabPlotB().setVisible(false);
+    st.cabIrB().setVisible(false);
     st.loadIr().setVisible(false);
     st.settingsExport().setVisible(false);
+    st.loadNam().setVisible(false);
+    st.eqPos().setVisible(false);
+    st.clearEqSliders();  // hide any leaked NAM graphic-EQ sliders (m02510)
   }
 }
 
@@ -1369,8 +1421,6 @@ void NodeView::syncStrip() {
   // Stacked header (Q-Cortex style): block name (bold white) over the
   // coloured MODE cycler + TYPE cycler; power/remove at the far right.
   // A click on the mode line cycles the mode, on the type line the type.
-  const juce::Colour kindCol =
-      b->isEffect ? Model::kind(b->effectKind).colour : theme::kMuted;
   st.name().setText(
       b->isEffect
           ? juce::String(Model::kind(b->effectKind).label).toUpperCase()
@@ -1434,13 +1484,23 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   // The cap must reach the gallery's full-conv face (3 trio + 9) — a tighter
   // cap silently drops trailing knobs (2026-10-17: 10 hid reverb LoCut
   // territory, user m00896). Dense strips shrink the face so 12 fit (task #9).
-  constexpr int kMaxKnobs = 12;
+  // The cabinet carries the full per-IR grid (23, user m02588/m02628), so its
+  // cap is raised below.
+  int kMaxKnobs = 12;
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
                  double raw, help::Key hk) {
     list.push_back(EffectParams{scale, param, label, raw, hk});
   };
-  if (b.isEffect) {
+  if (b.isEffect && b.effectKind == "cabinet") {
+    // Cabinet face (user m02510/m02628): the 23-knob per-IR grid. Single
+    // source of truth in cabinetKnobSpecs() (m03636/m03644) — the resync path
+    // (updateStripKnobValues) iterates the SAME list, so the build + resync
+    // orders can't drift. No "In" (Gain A/B cover the level) + no "Align"
+    // knob (it's the header's Phase-Align button).
+    kMaxKnobs = 24;
+    list = cabinetKnobSpecs(b);
+  } else if (b.isEffect) {
     // Parity law (m01128): strip face == full gallery face. The trio is
     // NOT part of paramsFor — the baseline inline loop added it first.
     // Wave/Volume faces carry NO trio (user m08349): the mix machinery
@@ -1498,7 +1558,7 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   closeConvCurveBands();  // the anchors below are about to be deleted
   st.clearKnobs();  // knobs only — clearContent hides the header (modeB_)
   g_stripDirty = false;
-  auto addOne = [&](int i, const EffectParams& p) {
+  auto addOne = [&](int, const EffectParams& p) {
     const auto* sc = p.scale;
     // Identity-stored knobs (mix/in/out): the stored value IS the 0..1 knob
     // position. Display-stored (paramsFor): convert through the scale.
@@ -1599,7 +1659,18 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     if (i < knobs.size()) knobs[i]->setValue((float)pos);
     if (i < vals.size()) vals[i] = sc->format(pos);
   };
-  if (b.isEffect) {
+  if (b.isEffect && b.effectKind == "cabinet") {
+    // Cabinet face: resync EVERY knob from the SAME 23-knob spec the build
+    // uses (cabinetKnobSpecs, m03636/m03644). The stale 7-knob list here used
+    // to write each param into the wrong slot ("moving Out moves HP").
+    const auto specs = cabinetKnobSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+    }
+  } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
     if (!noTrio) {
       setv(0, &scales::percent(), mix, true);
@@ -1699,7 +1770,8 @@ void NodeView::layoutStripKnobs() {
   // Conv node: the IR waveform plot + Load-IR button sit above the knob
   // row (m01868); the strip's extra height for it is budgeted in resized().
   const bool conv = st.convPlot().isVisible();
-  const int plotTop = kStripHeadH + 6 + (conv ? 18 : 0);  // convIr_ line
+  const bool cab = st.cabPlotB().isVisible();
+  const int plotTop = kStripHeadH + 6 + (conv ? 3 : 0);  // convIr_ line (tight gap, m03322)
   const int plotH = conv ? 64 : 0;
   // Dense strips (face < kKnobFace): tighten the vertical budget so the
   // shrunk face doesn't leave dead space.
@@ -1710,20 +1782,74 @@ void NodeView::layoutStripKnobs() {
     // with it (same Y), in the gap the red annotation pointed at.
     const int btnY = 23;  // == modeB_ y (setBounds above)
     const int btnX = 14 + nameW + 8;
-    st.loadIr().setBounds(btnX, btnY, 120, 22);
-    st.settingsExport().setBounds(btnX + 120 + 8, btnY, 58, 22);
-    st.convPlot().setBounds(14, plotTop, juce::jmin(520, st.getWidth() - 280), 56);
-    st.convIr().setFont(labelFont());
-    st.convIr().setColour(juce::Label::textColourId, theme::kWhite);
-    st.convIr().setBounds(14, 47, st.getWidth() - 280 - 200 - 14, 14);
+    if (cab) {
+      // Cabinet (user m02510): Load IR 1 / Load IR 2 / Phase Align / Export
+      // in the header row, two side-by-side waveform plots, two IR name
+      // lines (one per IR). The NAM chrome (loadNam_/eqPos_) is repurposed
+      // as "Load IR 2" + "Phase Align: Auto/Off".
+      st.loadIr().setBounds(btnX, btnY, 96, 22);            // Load IR 1
+      st.loadNam().setBounds(btnX + 96 + 6, btnY, 96, 22);   // Load IR 2
+      st.eqPos().setBounds(btnX + (96 + 6) * 2 + 6, btnY, 118, 22);  // Phase Align
+      st.settingsExport().setBounds(btnX + (96 + 6) * 2 + 6 + 118 + 6, btnY, 58, 22); // Export
+      // Align the two IR previews + name lines to the per-IR knob regions
+      // below (2-row layout, user m03184): each preview sits directly above
+      // its 2 rows of 5 controls, Mix far left, Blend/Out column in the middle.
+      const int avail = st.getWidth() - 28;
+      const int cW = 108;
+      const int aW = juce::jmax(200, (avail - cW - 2 * 8) / 2);
+      const int aX = 14, bX = aX + aW + 8 + cW + 8;
+      st.convPlot().setBounds(aX, plotTop, aW, 56);              // IR-1 (above its knobs)
+      st.cabPlotB().setBounds(bX, plotTop, aW, 56);              // IR-2 (above its knobs)
+      st.convIr().setFont(labelFont());
+      st.convIr().setColour(juce::Label::textColourId, theme::kWhite);
+      st.convIr().setBounds(aX, 47, aW, 14);
+      st.cabIrB().setFont(labelFont());
+      st.cabIrB().setColour(juce::Label::textColourId, theme::kWhite);
+      st.cabIrB().setBounds(bX, 47, aW, 14);
+    } else {
+      st.loadIr().setBounds(btnX, btnY, 120, 22);
+      st.settingsExport().setBounds(btnX + 120 + 8, btnY, 58, 22);
+      st.convPlot().setBounds(14, plotTop, juce::jmin(520, st.getWidth() - 280), 56);
+      st.convIr().setFont(labelFont());
+      st.convIr().setColour(juce::Label::textColourId, theme::kWhite);
+      st.convIr().setBounds(14, 47, st.getWidth() - 280 - 200 - 14, 14);
+    }
   }
   const int knobTop = plotTop + plotH + (conv ? 0 : headPad);
-  for (int i = 0; i < n; ++i)
-    st.knobs()[i]->setBounds(x0 + i * cw, knobTop, cw, kh);
+  if (cab && n >= 23) {
+    // 2-row-per-IR layout (user m03184, reverted to the 10-knob spec m02628,
+    // m04061): each IR's 10 controls in 2 rows of 5 directly under its
+    // preview (top: Level/Pan/Smth/Punch/Phase, bottom: HP/Low/Mid/High/LP).
+    // Mix sits in the center column between the two previews, above Blend;
+    // Blend/Out in the center knob rows (m03253).
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 12;  // m03513: a bit more gap between rows
+    const int avail = st.getWidth() - 28;
+    const int cW = 108;
+    const int aW = juce::jmax(200, (avail - cW - 2 * 8) / 2);
+    const int a5 = aW / 5, b5 = aW / 5;  // 5 columns per row
+    const int aX = 14, cX = aX + aW + 8, bX = cX + cW + 8;
+    st.knobs()[0]->setBounds(cX, plotTop - 6, cW, 56);  // Mix (center, m03615)
+    for (int i = 0; i < 5; ++i)
+      st.knobs()[1 + i]->setBounds(aX + i * a5, row1Y, a5, kh);  // A top: Level/Pan/Smth/Punch/Phase
+    for (int i = 0; i < 5; ++i)
+      st.knobs()[6 + i]->setBounds(aX + i * a5, row2Y, a5, kh);  // A bottom: HP/Low/Mid/High/LP
+    st.knobs()[11]->setBounds(cX, row1Y, cW, kh);              // Blend
+    for (int i = 0; i < 5; ++i)
+      st.knobs()[12 + i]->setBounds(bX + i * b5, row1Y, b5, kh);  // B top: Level/Pan/Smth/Punch/Phase
+    for (int i = 0; i < 5; ++i)
+      st.knobs()[17 + i]->setBounds(bX + i * b5, row2Y, b5, kh);  // B bottom: HP/Low/Mid/High/LP
+    st.knobs()[22]->setBounds(cX, row2Y, cW, kh);             // Out
+  } else {
+    for (int i = 0; i < n; ++i)
+      st.knobs()[i]->setBounds(x0 + i * cw, knobTop, cw, kh);
+  }
 
   // NAM Amp face: Load-NAM + EQ-Pos buttons to the right of the gain trio,
-  // and a compact 5-band graphic-EQ slider row below (user m00198).
-  if (st.loadNam().isVisible()) {
+  // and a compact 5-band graphic-EQ slider row below (user m00198). The
+  // cabinet repurposes loadNam_/eqPos_ as "Load IR 2" + "Phase Align" and
+  // lays them out in the if(cab) branch above, so skip this NAM reposition.
+  if (st.loadNam().isVisible() && !cab) {
     // Header row: [Tonestack: <sel>] [Load NAM...] [EQ Pos: Pre] -- the mode
     // button is the tone-stack selector; Load NAM + EQ Pos sit right of it
     // (user m01371). The tone-stack pots are knobs in the gain row (m01406).
@@ -1843,7 +1969,7 @@ void NodeView::openModeMenu() {
   const std::string id = model_.selectedId;
   const std::string kStr = k.toStdString();
   std::vector<ContextMenu::Item> items;
-  const auto push = [&](int m, const juce::String& label, bool current) {
+  const auto push = [&](int m, const juce::String& label, bool) {
     // m00157 item 9: bare label (no bullet/checkmark dot) + a per-mode
     // hover description.
     items.push_back({label, std::nullopt, help::Key::nodeMode,
@@ -2133,6 +2259,164 @@ void NodeView::toggleNamEqPos(const std::string& blockId) {
   if (b == nullptr || !b->isNamAmp) return;
   services_.chain.setBlockParam(blockId, "ampToneStackPre",
                                 b->ampToneStackPre ? 0.0 : 1.0);
+}
+
+// ------------------------------------------------------------------ cabinet strip (user m02510)
+// The strip's IR / align / export buttons are kind-aware: the same button
+// loads a conv IR, a cabinet IR slot, a NAM preset, or toggles the cabinet
+// phase-align. Each dispatch looks up the current block's kind at click time.
+
+void NodeView::stripPrimaryIrLoad() {
+  const std::string id = g_lastStripBlockId;
+  const auto* b = services_.chain.state().findBlock(id);
+  if (b == nullptr) return;
+  if (b->effectKind == "cabinet") startCabinetIrLoader(id, 0);
+  else if (b->effectKind == "convolution") startConvIrLoader(id);
+}
+void NodeView::stripSecondaryIrLoad() {
+  const std::string id = g_lastStripBlockId;
+  const auto* b = services_.chain.state().findBlock(id);
+  if (b == nullptr) return;
+  if (b->effectKind == "cabinet") startCabinetIrLoader(id, 1);
+  else if (b->isNamAmp) startNamLoader(id, strip_->loadNam());
+}
+void NodeView::stripAlignToggle() {
+  const std::string id = g_lastStripBlockId;
+  const auto* b = services_.chain.state().findBlock(id);
+  if (b == nullptr) return;
+  if (b->effectKind == "cabinet") toggleCabinetAlign(id);
+  else if (b->isNamAmp) toggleNamEqPos(id);
+}
+void NodeView::stripExport() {
+  const std::string id = g_lastStripBlockId;
+  const auto* b = services_.chain.state().findBlock(id);
+  if (b == nullptr) return;
+  if (b->effectKind == "cabinet") startCabinetExportLoader(id);
+  else if (b->effectKind == "convolution") startConvExportLoader(id);
+}
+
+// Feeds the cabinet's two waveform previews + IR name lines from the
+// per-slot kernel envelopes (the gallery tile does the same via
+// pullCabinetPreview; the strip carries its own KernelPlot pair).
+void NodeView::pullCabinetPreview(NodeStrip& st, const ChainItem& b) {
+  // The "\u00b7" middle dot + "\u2014" em-dash are multi-byte UTF-8 in the
+  // source; a bare juce::String(const char*) decodes them as Latin-1 and shows
+  // mojibake ("Â·"), so wrap them in CharPointer_UTF8 (the conv path does the
+  // same, m03344).
+  const juce::String dot = juce::String(juce::CharPointer_UTF8(" \u00b7 "));
+  const juce::String nameA = (b.cabIrLoadedA && b.cabIrNameA.isNotEmpty())
+      ? b.cabIrNameA + dot + juce::String(b.cabSecondsA, 2) + juce::String(" s")
+      : (b.cabIrLoadedA ? b.cabIrNameA : juce::String(juce::CharPointer_UTF8("IR 1 \u2014 none loaded")));
+  st.convIr().setText(nameA, juce::dontSendNotification);
+  st.convIr().setVisible(true);
+  const juce::String nameB = (b.cabIrLoadedB && b.cabIrNameB.isNotEmpty())
+      ? b.cabIrNameB + dot + juce::String(b.cabSecondsB, 2) + juce::String(" s")
+      : (b.cabIrLoadedB ? b.cabIrNameB : juce::String(juce::CharPointer_UTF8("IR 2 \u2014 none loaded")));
+  st.cabIrB().setText(nameB, juce::dontSendNotification);
+  st.cabIrB().setVisible(true);
+  const auto v = services_.chain.cabinetPreview(b.blockId);
+  const auto* obj = v.getDynamicObject();
+  if (obj == nullptr) {
+    st.convPlot().clearEnvelope();
+    st.cabPlotB().clearEnvelope();
+    st.convPlot().setVisible(true);
+    st.cabPlotB().setVisible(true);
+    st.repaint();
+    return;
+  }
+  auto feed = [&](KernelPlot& plot, const juce::String& tag) {
+    std::vector<float> envL, envR;
+    const auto lVar = obj->getProperty("envL" + tag);
+    const auto rVar = obj->getProperty("envR" + tag);
+    for (int i = 0; i < lVar.size(); ++i) envL.push_back((float)lVar[i]);
+    for (int i = 0; i < rVar.size(); ++i) envR.push_back((float)rVar[i]);
+    const double sr = juce::jmax(1.0, (double)obj->getProperty("sampleRate" + tag));
+    plot.setEnvelope(envL, envR,
+                     (double)juce::jmax(1, (int)obj->getProperty("length" + tag)) / sr);
+  };
+  feed(st.convPlot(), "A");
+  feed(st.cabPlotB(), "B");
+  st.convPlot().setVisible(true);
+  st.cabPlotB().setVisible(true);
+  st.repaint();
+}
+
+void NodeView::startCabinetIrLoader(const std::string& blockId, int slot) {
+  if (blockId.empty() || convIrChooser_ != nullptr) return;  // re-entry guard
+  convIrChooser_ = std::make_unique<juce::FileChooser>(
+      slot == 0 ? "Load IR 1" : "Load IR 2", juce::File{},
+      juce::String("*.wav;*.wave;*.aiff;*.aif"));
+  const int token = ++g_irLoaderSeq;
+  convIrChooser_->launchAsync(
+      juce::FileBrowserComponent::openMode |
+          juce::FileBrowserComponent::canSelectFiles,
+      [this, token, target = blockId, slot](const juce::FileChooser& chooser) {
+        if (token != g_irLoaderSeq) return;
+        juce::MessageManager::callAsync([this, token] {
+          if (token == g_irLoaderSeq) convIrChooser_.reset();
+        });
+        const auto results = chooser.getResults();
+        if (results.isEmpty()) return;
+        const juce::var res =
+            services_.chain.loadCabinetIr(target, slot, results.getReference(0));
+        const juce::String error = res["error"].toString();
+        if (error.isNotEmpty()) {
+          services_.toast.show(error);
+          return;
+        }
+        const juce::String name = res["irName"].toString();
+        services_.toast.show(name.isEmpty() ? juce::String("IR loaded")
+                                            : name + juce::String(" loaded"));
+        refresh();
+      });
+}
+
+void NodeView::toggleCabinetAlign(const std::string& blockId) {
+  if (blockId.empty()) return;
+  const auto* b = services_.chain.state().findBlock(blockId);
+  if (b == nullptr) return;
+  services_.chain.setBlockParam(blockId, "cabAutoAlign",
+                                b->cabAutoAlign ? 0.0 : 1.0);
+}
+
+void NodeView::startCabinetExportLoader(const std::string& blockId) {
+  if (blockId.empty() || convExportChooser_ != nullptr) return;  // re-entry
+  const auto* b = services_.chain.state().findBlock(blockId);
+  if (b == nullptr || (!b->cabIrLoadedA && !b->cabIrLoadedB)) {
+    services_.toast.show("No IR loaded in this block");
+    return;
+  }
+  const juce::String base =
+      b->cabIrNameA.isNotEmpty() ? b->cabIrNameA + juce::String("_blend_exported")
+                                 : juce::String("cabinet_blend_exported");
+  const juce::File def =
+      juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+          .getChildFile("Music").getChildFile(base).getChildFile("untitled.wav");
+  convExportChooser_ = std::make_unique<juce::FileChooser>(
+      "Export IR", def, "*.wav");
+  const int token = ++g_irLoaderSeq;
+  convExportChooser_->launchAsync(
+      juce::FileBrowserComponent::saveMode |
+          juce::FileBrowserComponent::canSelectFiles,
+      [this, token, target = blockId](const juce::FileChooser& chooser) {
+        if (token != g_irLoaderSeq) return;
+        juce::MessageManager::callAsync([this, token] {
+          if (token == g_irLoaderSeq) convExportChooser_.reset();
+        });
+        const auto results = chooser.getResults();
+        if (results.isEmpty()) return;
+        const juce::File dest = results.getReference(0);
+        // bits=0 / rate=0 = auto: export at the source IR's bit depth +
+        // sample rate (the same law the conv export uses, user m01947).
+        const juce::var res =
+            services_.chain.exportCabinetIr(target, dest, 0, 0.0);
+        const juce::String error = res["error"].toString();
+        if (error.isNotEmpty()) {
+          services_.toast.show("Export failed: " + error);
+          return;
+        }
+        services_.toast.show("IR exported: " + dest.getFileName());
+      });
 }
 
 juce::String NodeView::convStripStateForE2E() const {

@@ -130,6 +130,10 @@ juce::var ProcessorBackend::getConvPreview(const std::string& blockId) {
   return processor_.getConvPreview(blockId);
 }
 
+juce::var ProcessorBackend::getCabinetPreview(const std::string& blockId) {
+  return processor_.getCabinetPreview(blockId);
+}
+
 juce::var ProcessorBackend::loadConvIr(const std::string& blockId, const juce::File& file) {
   return processor_.loadConvIr(blockId, file);
 }

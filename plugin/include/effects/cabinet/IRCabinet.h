@@ -60,6 +60,20 @@
 #include "juce_events/juce_events.h"
 #include "effects/conv/BudgetConvolver.h"
 
+// A slot IR's waveform for the tile's preview strip: per-channel peak
+// windows of the loaded (quad-folded, polarity-baked) IR, normalised so 1.0
+// is the loudest window (per slot, so a quiet IR still fills the strip).
+// Same shape as ConvolutionReverb::KernelPreview; built on demand on the
+// message thread so the tile can draw it without the audio thread.
+struct IrKernelPreview {
+  int channels = 0;
+  int sampleRate = 0;
+  int length = 0;  // samples
+  int windows = 0;
+  std::vector<float> envL;
+  std::vector<float> envR;  // mono: empty
+};
+
 class IRCabinet {
  public:
   // Mirror of the house IR laws (stay in step with ConvolutionReverb.h).
@@ -95,7 +109,43 @@ class IRCabinet {
 
   // message thread: live params (no engine rebuild).
   void setBlend(double b);          // 0..1; 0 = slot A, 1 = slot B
-  void setSlotGain(int slot, double g);  // 0..1; 0.5 = 0 dB
+  void setSlotLevel(int slot, double g);  // 0..1; 0.5 = 0 dB (±24 dB window)
+
+  // Per-IR post-processing (the reference's per-mic editing, user m02628
+  // reverted from m03705): after the convolve, each slot's wet runs Level
+  // (setSlotLevel) -> Smooth (anti-alias LP) -> HP -> Low/Mid/High (3-band
+  // EQ) -> LP -> Pan (constant-power), all zero-latency 2-pole IIR, + a live
+  // 3-detent Phase (-180/0/+180 = a sign flip). Params are 0..1 knob
+  // positions (Phase is the -1/0/+1 detent); the .cpp maps them to the
+  // physical law:
+  //   Smooth: 0..1 -> 5 kHz..24 kHz (log) anti-alias LP (1 = full-open).
+  //   HP: 0..1 -> 20 Hz..5 kHz (log) high-pass (0 = full-open).
+  //   LP: 0..1 -> 200 Hz..20 kHz (log) low-pass (1 = full-open).
+  //   Low/Mid/High: 0..1 -> -12..+12 dB shelf/peak (0.5 = 0 dB = flat).
+  //   Pan: 0..1 -> hard-left..hard-right constant-power (0.5 = centre).
+  //   Phase: -1/0/+1 = -180/0/+180 (±180 = a sign flip; a true half-sample
+  //     shift would add latency the house zero-latency rule forbids).
+  // Re-setting the coefficients is O(1) on the message thread; the audio
+  // thread just runs the filters (zero allocation, zero added latency).
+  void setSlotPan(int slot, double p01);
+  void setSlotSmooth(int slot, double f01);
+  void setSlotLowpass(int slot, double f01);
+  void setSlotHighpass(int slot, double f01);
+  void setSlotEqLow(int slot, double f01);
+  void setSlotEqMid(int slot, double f01);
+  void setSlotEqHigh(int slot, double f01);
+  void setSlotPunch(int slot, double p01);  // 0..1; the reference-IR blend
+  // message thread: the LIVE 3-detent phase (-1/0/+1 = -180/0/+180). Applied
+  // in the audio path (not baked at load), so turning it takes effect now
+  // (m03712). No engine rebuild.
+  void setSlotPhase(int slot, int detent) {
+    if (slot >= 0 && slot < kNumSlots)
+      slots_[slot].phaseDetent_ = juce::jlimit(-1, 1, detent);
+  }
+  // Convenience: set all per-IR params at once (ChainBlock's apply path).
+  void setSlotParams(int slot, double pan01, double smooth01, double lp01,
+                     double hp01, double low01, double mid01, double high01,
+                     double punch01);
 
   // message thread: auto phase-align toggle (default on). When on, loading
   // (or re-loading) either slot re-runs realign(): a bounded cross-
@@ -162,10 +212,22 @@ class IRCabinet {
     const auto* s = slot(i);
     return s ? s->phaseInverted : false;
   }
+  // The LIVE 3-detent phase (-1/0/+1 = -180/0/+180, m03712): applied in the
+  // audio path (not baked at load), so turning it takes effect immediately.
+  // Distinct from the auto-align flip (phaseInverted).
+  int phaseDetent(int i) const {
+    const auto* s = slot(i);
+    return s ? s->phaseDetent_ : 0;
+  }
   // True zero latency by construction (both JUCE engines are zero-latency;
   // the tail split's kernel delay is the IR's own, inherent to the file).
   int wetLatencySamples() const { return 0; }
   juce::String lastError(int slot) const;
+
+  // message thread: the slot IR's waveform envelope for the tile preview
+  // strip (nullptr if the slot is empty). 1024 per-channel peak windows,
+  // normalised to 1.0 peak. Same shape as ConvolutionReverb::kernelPreview.
+  std::shared_ptr<const IrKernelPreview> kernelPreview(int i) const;
 
  private:
   // One slot's engine: the convolver (+ long-IR tail) built from the slot's
@@ -183,14 +245,51 @@ class IRCabinet {
     int rawCh_ = 0;          // original file channel count (1/2/4)
     double rawRate_ = 0.0;
     bool phaseInverted = false;
+    // The LIVE 3-detent phase (-1/0/+1 = -180/0/+180, m03712), applied in
+    // process() (not baked at load) so turning it takes effect immediately.
+    // ±180 = a sign flip (a true half-sample shift would add latency the
+    // house zero-latency rule forbids). Distinct from `phaseInverted` (the
+    // auto-align flip, baked at load by realign).
+    int phaseDetent_ = 0;
     juce::String name;
     juce::String lastError;
     std::shared_ptr<State> state;
+    // Per-IR post-chain: 6 bands x 2 channels (L/R) of 2-pole IIR filters
+    // (user m02628, reverted from the m03705 single-Filter simplification):
+    // [0]=Smooth (anti-alias LP) [1]=HP [2]=Low shelf [3]=Mid peak [4]=High
+    // shelf [5]=LP. A mono buffer uses channel 0 (the L pair); stereo uses
+    // both. Coefficients are re-set on prepare (rate change) + setSlotParams.
+    juce::dsp::IIR::Filter<float> bandL[6];
+    juce::dsp::IIR::Filter<float> bandR[6];
+    // Per-IR param targets (0..1 knob positions), the message-thread state
+    // rebuildFilters reads when it re-sets the coefficients. Defaults are the
+    // NO-EFFECT positions (Pan centre, Smooth/LP full-open, HP full-open,
+    // Low/Mid/High 0 dB, Punch off, Phase 0) so the post-chain bypasses and
+    // the block's DSP is unchanged until a control moves.
+    double pan01_ = 0.5, smooth01_ = 1.0;
+    double lp01_ = 1.0, hp01_ = 0.0;
+    double low01_ = 0.5, mid01_ = 0.5, high01_ = 0.5;
+    double punch01_ = 0.0;  // 0..1; blend of the reference miking IR
   };
 
   const SlotState* slot(int i) const {
     return (i >= 0 && i < kNumSlots) ? &slots_[i] : nullptr;
   }
+
+  // message thread: re-set a slot's 6-band filter coefficients from its
+  // current param targets + the engine rate (called from prepare on a rate
+  // change and from setSlotParams on a param change). No-op below 30 kHz.
+  void rebuildFilters(int slot);
+
+  // True when the slot's per-IR post-chain is at its no-effect default (pan
+  // centre, Smooth/LP full-open, HP full-open, EQ 0 dB) — process() skips the
+  // IIR chain then, so the default is a true bypass (keeps the block's DSP +
+  // the unit-impulse tests exact; a 24 kHz LP would otherwise smear a delta).
+  bool postBypass(int i) const;
+
+  // message thread: build the Punch reference-IR convolver (the synthesized
+  // close-mic miking profile) at the engine rate. See the .cpp for the shape.
+  std::shared_ptr<State> makePunchState(double rate) const;
 
   // message thread: build the whole next engine for one slot from its raw
   // IR (engine choice + normalise law in the .cpp). On failure: nullptr +
@@ -209,9 +308,18 @@ class IRCabinet {
   // message-thread target + per-sample audio-thread advance at ~5 ms.
   juce::SmoothedValue<float> blendSmoother_;
   juce::SmoothedValue<float> gainSmoother_[kNumSlots];
+  // Constant-power pan (per slot, L/R) — the per-IR Pan control (user m02628,
+  // reverted from m03705). Centre = 0 dB, hard edge = +3 dB.
+  juce::SmoothedValue<float> panSmoother_[kNumSlots][2];
 
   // RT scratch for the per-slot wets (sized in prepare; zero allocation in
   // steady state). 2 channels so a stereo buffer's both sides are covered;
   // a mono buffer reads channel 0 only.
   juce::AudioBuffer<float> wetScratch_[kNumSlots];
+  // The Punch reference-IR convolver (the Cabinetron FRED miking profile,
+  // user m02638: renamed "Punch"). Always loaded from a synthesized short
+  // close-mic profile; the per-slot punch01_ blends its wet in parallel.
+  std::shared_ptr<State> punchState_;
+  juce::AudioBuffer<float> punchScratch_;
+  juce::SmoothedValue<float> punchSmoother_[kNumSlots];
 };

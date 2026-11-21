@@ -97,6 +97,9 @@ public:
   // Convolution kernel waveform display (Phase C): { sampleRate, length,
   // channels, envL, envR } or {} when the block has no built kernel.
   virtual juce::var getConvPreview(const std::string& blockId) { return {}; }
+  // Two-slot cabinet IR waveforms: { loadedA/B, envLA/B, envRA/B,
+  // sampleRateA/B, lengthA/B, channelsA/B } or {} when not a cabinet block.
+  virtual juce::var getCabinetPreview(const std::string& blockId) { return {}; }
   virtual bool setBlockSlimSize(const std::string& blockId, double slimSize) = 0;
   virtual bool setBlockIrStereo(const std::string& blockId, bool stereo) = 0;
   virtual bool setBlockEqBand(const std::string& blockId, int bandIndex, const juce::var& band) = 0;

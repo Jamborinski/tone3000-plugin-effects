@@ -377,7 +377,9 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // Balanced wet by default: an effect is heard at ~half dry / half effect,
   // the same starting point a tone block's mix lands on. The compressor is
   // inline (its Mix is forced to 100% wet in the DSP), so start it at 100%.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::Wave || kind == EffectKind::Volume) ? 1.0f : 0.5f;
+  // The cabinet is a full replacement (fully wet by default, m03373) + the
+  // wave/volume are inline single-purpose blocks, so all start at 100%.
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -581,14 +583,16 @@ juce::var TONE3000Processor::loadCabinetIr(const std::string& blockId, int slot,
   if (!reader->read(&buf, 0, buf.getNumSamples(), 0, true, true))
     return err("Could not read " + file.getFileName());
 
-  // The slot's current phase-invert setting bakes into the new IR (the
-  // stored bool is the persisted identity; the engine's copy mirrors it).
-  const bool invert = (i == 0) ? block->cabPhaseA : block->cabPhaseB;
-
+  // The manual "Phase" flip is LIVE now (applied in process(), m03442), so it
+  // is NOT baked into the loaded IR here. The auto-align flip (realign) is the
+  // only thing that bakes polarity into the raw IR. The stored bool is the
+  // persisted identity; the engine's copy mirrors it live.
   juce::String loadError;
-  if (!block->cab.loadBuffer(i, buf, reader->sampleRate, invert, &loadError,
+  if (!block->cab.loadBuffer(i, buf, reader->sampleRate, false, &loadError,
                              file.getFileName()))
     return err(loadError);
+  // Apply the stored live Phase detent to the freshly-loaded slot.
+  block->cab.setSlotPhase(i, (i == 0) ? block->cabPhaseA : block->cabPhaseB);
 
   // E-2: record the source path so restoration can re-hydrate.
   if (i == 0)
@@ -784,10 +788,11 @@ void restoreCabinetIrInBlock(ChainBlock& b) {
     juce::AudioBuffer<float> buf(ch, static_cast<int>(reader->lengthInSamples));
     if (!reader->read(&buf, 0, buf.getNumSamples(), 0, true, true))
       return;
-    const bool invert = (i == 0) ? b.cabPhaseA : b.cabPhaseB;
     juce::String loadError;
-    b.cab.loadBuffer(i, buf, reader->sampleRate, invert, &loadError,
+    b.cab.loadBuffer(i, buf, reader->sampleRate, false, &loadError,
                      f.getFileName());
+    // The live Phase detent (m03712): apply the stored setting now.
+    b.cab.setSlotPhase(i, (i == 0) ? b.cabPhaseA : b.cabPhaseB);
     const int fileBits = (reader->bitsPerSample > 0) ? (int)reader->bitsPerSample : 16;
     if (i == 0)
       b.cabIrBitsA = fileBits;
@@ -834,6 +839,40 @@ juce::var TONE3000Processor::getConvPreview(const std::string& blockId) {
   obj->setProperty("channels", pv->channels);
   obj->setProperty("envL", juce::var(envL));
   obj->setProperty("envR", juce::var(envR));
+  return juce::var(obj);
+}
+
+juce::var TONE3000Processor::getCabinetPreview(const std::string& blockId) {
+  juce::ScopedLock lock(chainMutex);
+  ChainBlock* block = findBlockById(blockId);
+  if (block == nullptr || block->type != ChainBlockType::EFFECT ||
+      block->effectKind != EffectKind::Cabinet)
+    return juce::var();
+  auto* obj = new juce::DynamicObject();
+  for (int s = 0; s < 2; ++s) {
+    const juce::String tag = (s == 0) ? "A" : "B";
+    auto pv = block->cab.kernelPreview(s);
+    if (pv == nullptr) {
+      obj->setProperty("loaded" + tag, 0);
+      obj->setProperty("envL" + tag, juce::var(juce::Array<juce::var>{}));
+      obj->setProperty("envR" + tag, juce::var(juce::Array<juce::var>{}));
+      obj->setProperty("sampleRate" + tag, 0);
+      obj->setProperty("length" + tag, 0);
+      obj->setProperty("channels" + tag, 0);
+      continue;
+    }
+    juce::Array<juce::var> envL, envR;
+    for (float v : pv->envL)
+      envL.add(v);
+    for (float v : pv->envR)
+      envR.add(v);
+    obj->setProperty("loaded" + tag, 1);
+    obj->setProperty("envL" + tag, juce::var(envL));
+    obj->setProperty("envR" + tag, juce::var(envR));
+    obj->setProperty("sampleRate" + tag, pv->sampleRate);
+    obj->setProperty("length" + tag, pv->length);
+    obj->setProperty("channels" + tag, pv->channels);
+  }
   return juce::var(obj);
 }
 
@@ -1546,9 +1585,17 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double convRawSeconds = 0.0;  // the raw IR length (Start/End face cap)
     // Cabinet (Cabinet kind): two file-loaded IRs + blend.
     double cabBlend = 0.0;    // 0 = A, 1 = B
-    double cabGainA = 0.5, cabGainB = 0.5;  // 0.5 = 0 dB per slot
-    bool cabPhaseA = false, cabPhaseB = false;  // per-slot phase invert
     bool cabAutoAlign = true;  // auto phase-align both slots on IR load
+    double cabLevelA = 0.5, cabLevelB = 0.5;  // 0.5 = 0 dB per slot
+    double cabPanA = 0.5, cabPanB = 0.5;
+    double cabSmoothA = 1.0, cabSmoothB = 1.0;
+    double cabLpA = 1.0, cabLpB = 1.0;
+    double cabHpA = 0.0, cabHpB = 0.0;
+    double cabLowA = 0.5, cabLowB = 0.5;
+    double cabMidA = 0.5, cabMidB = 0.5;
+    double cabHighA = 0.5, cabHighB = 0.5;
+    double cabPunchA = 0.0, cabPunchB = 0.0;
+    int cabPhaseA = 0, cabPhaseB = 0;
     juce::String cabIrNameA, cabIrNameB;  // display only (session data)
     juce::String cabIrPathA, cabIrPathB;  // source files (restore identity)
     bool cabIrLoadedA = false, cabIrLoadedB = false;
@@ -1722,11 +1769,17 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.convRawSeconds =
               block->conv.hasIr() ? block->conv.rawSeconds() : 0.0;
           row.cabBlend = block->cabBlend;
-          row.cabGainA = block->cabGainA;
-          row.cabGainB = block->cabGainB;
-          row.cabPhaseA = block->cabPhaseA;
-          row.cabPhaseB = block->cabPhaseB;
           row.cabAutoAlign = block->cabAutoAlign;
+          row.cabLevelA = block->cabLevelA; row.cabLevelB = block->cabLevelB;
+          row.cabPanA = block->cabPanA; row.cabPanB = block->cabPanB;
+          row.cabSmoothA = block->cabSmoothA; row.cabSmoothB = block->cabSmoothB;
+          row.cabLpA = block->cabLpA; row.cabLpB = block->cabLpB;
+          row.cabHpA = block->cabHpA; row.cabHpB = block->cabHpB;
+          row.cabLowA = block->cabLowA; row.cabLowB = block->cabLowB;
+          row.cabMidA = block->cabMidA; row.cabMidB = block->cabMidB;
+          row.cabHighA = block->cabHighA; row.cabHighB = block->cabHighB;
+          row.cabPunchA = block->cabPunchA; row.cabPunchB = block->cabPunchB;
+          row.cabPhaseA = block->cabPhaseA; row.cabPhaseB = block->cabPhaseB;
           row.cabIrNameA = block->cab.irName(0);
           row.cabIrNameB = block->cab.irName(1);
           row.cabIrPathA = block->cabIrPathA;
@@ -1955,11 +2008,27 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         // (display only + restore path; the IR data itself is session and
         // does not persist).
         params->setProperty("cabBlend", row.cabBlend);
-        params->setProperty("cabGainA", row.cabGainA);
-        params->setProperty("cabGainB", row.cabGainB);
-        params->setProperty("cabPhaseA", row.cabPhaseA ? 1.0 : 0.0);
-        params->setProperty("cabPhaseB", row.cabPhaseB ? 1.0 : 0.0);
         params->setProperty("cabAutoAlign", row.cabAutoAlign ? 1.0 : 0.0);
+        params->setProperty("cabLevelA", row.cabLevelA);
+        params->setProperty("cabLevelB", row.cabLevelB);
+        params->setProperty("cabPanA", row.cabPanA);
+        params->setProperty("cabPanB", row.cabPanB);
+        params->setProperty("cabSmoothA", row.cabSmoothA);
+        params->setProperty("cabSmoothB", row.cabSmoothB);
+        params->setProperty("cabLpA", row.cabLpA);
+        params->setProperty("cabLpB", row.cabLpB);
+        params->setProperty("cabHpA", row.cabHpA);
+        params->setProperty("cabHpB", row.cabHpB);
+        params->setProperty("cabLowA", row.cabLowA);
+        params->setProperty("cabLowB", row.cabLowB);
+        params->setProperty("cabMidA", row.cabMidA);
+        params->setProperty("cabMidB", row.cabMidB);
+        params->setProperty("cabHighA", row.cabHighA);
+        params->setProperty("cabHighB", row.cabHighB);
+        params->setProperty("cabPunchA", row.cabPunchA);
+        params->setProperty("cabPunchB", row.cabPunchB);
+        params->setProperty("cabPhaseA", (double)row.cabPhaseA);
+        params->setProperty("cabPhaseB", (double)row.cabPhaseB);
         if (row.cabIrNameA.isNotEmpty())
           item->setProperty("cabIrNameA", row.cabIrNameA);
         if (row.cabIrNameB.isNotEmpty())
@@ -2456,7 +2525,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "volume" ||
                              param == "compRatio" || param == "compAttackMs" ||
                              param == "compReleaseMs" || param == "compToneDb" ||
-                             param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod" || param == "cabBlend" || param == "cabGainA" || param == "cabGainB" || param == "cabPhaseA" || param == "cabPhaseB" || param == "cabAutoAlign";
+                             param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod" || param == "cabBlend" || param == "cabLevelA" || param == "cabLevelB" || param == "cabPhaseA" || param == "cabPhaseB" || param == "cabAutoAlign" || param == "cabPanA" || param == "cabPanB" || param == "cabSmoothA" || param == "cabSmoothB" || param == "cabLpA" || param == "cabLpB" || param == "cabHpA" || param == "cabHpB" || param == "cabLowA" || param == "cabLowB" || param == "cabMidA" || param == "cabMidB" || param == "cabHighA" || param == "cabHighB" || param == "cabPunchA" || param == "cabPunchB";
   const bool isContinuous = param == "inputGain" || param == "outputGain" || param == "mix" ||
                             isEffectParam ||
                             param == "ampToneStackBass" || param == "ampToneStackMid" ||
@@ -2872,26 +2941,42 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->conv.setParams(block->convParams());
   }
   // Cabinet (EffectKind::Cabinet): the continuous params (blend, per-IR gain)
-  // map straight onto the engine; the two phase-invert toggles store state
-  // that is BAKED into the engine at the next IR load (loadCabinetIr / restore
-  // both read cabPhaseA/B) — the loaded kernel is not rebuilt live.
+  // map straight onto the engine; the two "Phase" toggles are LIVE now
+  // (m03442 — setSlotManualInvert applies in process(), no reload needed).
   else if (param == "cabBlend") {
     block->cabBlend = juce::jlimit(0.0, 1.0, value);
     block->cab.setBlend(block->cabBlend);
-  } else if (param == "cabGainA") {
-    block->cabGainA = juce::jlimit(0.0, 1.0, value);
-    block->cab.setSlotGain(0, block->cabGainA);
-  } else if (param == "cabGainB") {
-    block->cabGainB = juce::jlimit(0.0, 1.0, value);
-    block->cab.setSlotGain(1, block->cabGainB);
+  } else if (param == "cabLevelA") {
+    block->cabLevelA = juce::jlimit(0.0, 1.0, value);
+    block->cab.setSlotLevel(0, block->cabLevelA);
+  } else if (param == "cabLevelB") {
+    block->cabLevelB = juce::jlimit(0.0, 1.0, value);
+    block->cab.setSlotLevel(1, block->cabLevelB);
   } else if (param == "cabPhaseA") {
-    block->cabPhaseA = (value > 0.5);
+    block->cabPhaseA = (int)juce::jlimit(-1.0, 1.0, value);
+    block->cab.setSlotPhase(0, block->cabPhaseA);
   } else if (param == "cabPhaseB") {
-    block->cabPhaseB = (value > 0.5);
+    block->cabPhaseB = (int)juce::jlimit(-1.0, 1.0, value);
+    block->cab.setSlotPhase(1, block->cabPhaseB);
   } else if (param == "cabAutoAlign") {
     block->cabAutoAlign = (value > 0.5);
     block->cab.setAutoAlign(block->cabAutoAlign);
-  }
+  } else if (param == "cabPanA") { block->cabPanA = juce::jlimit(0.0,1.0,value); block->cab.setSlotPan(0, block->cabPanA); }
+  else if (param == "cabPanB") { block->cabPanB = juce::jlimit(0.0,1.0,value); block->cab.setSlotPan(1, block->cabPanB); }
+  else if (param == "cabSmoothA") { block->cabSmoothA = juce::jlimit(0.0,1.0,value); block->cab.setSlotSmooth(0, block->cabSmoothA); }
+  else if (param == "cabSmoothB") { block->cabSmoothB = juce::jlimit(0.0,1.0,value); block->cab.setSlotSmooth(1, block->cabSmoothB); }
+  else if (param == "cabLpA") { block->cabLpA = juce::jlimit(0.0,1.0,value); block->cab.setSlotLowpass(0, block->cabLpA); }
+  else if (param == "cabLpB") { block->cabLpB = juce::jlimit(0.0,1.0,value); block->cab.setSlotLowpass(1, block->cabLpB); }
+  else if (param == "cabHpA") { block->cabHpA = juce::jlimit(0.0,1.0,value); block->cab.setSlotHighpass(0, block->cabHpA); }
+  else if (param == "cabHpB") { block->cabHpB = juce::jlimit(0.0,1.0,value); block->cab.setSlotHighpass(1, block->cabHpB); }
+  else if (param == "cabLowA") { block->cabLowA = juce::jlimit(0.0,1.0,value); block->cab.setSlotEqLow(0, block->cabLowA); }
+  else if (param == "cabLowB") { block->cabLowB = juce::jlimit(0.0,1.0,value); block->cab.setSlotEqLow(1, block->cabLowB); }
+  else if (param == "cabMidA") { block->cabMidA = juce::jlimit(0.0,1.0,value); block->cab.setSlotEqMid(0, block->cabMidA); }
+  else if (param == "cabMidB") { block->cabMidB = juce::jlimit(0.0,1.0,value); block->cab.setSlotEqMid(1, block->cabMidB); }
+  else if (param == "cabHighA") { block->cabHighA = juce::jlimit(0.0,1.0,value); block->cab.setSlotEqHigh(0, block->cabHighA); }
+  else if (param == "cabHighB") { block->cabHighB = juce::jlimit(0.0,1.0,value); block->cab.setSlotEqHigh(1, block->cabHighB); }
+  else if (param == "cabPunchA") { block->cabPunchA = juce::jlimit(0.0,1.0,value); block->cab.setSlotPunch(0, block->cabPunchA); }
+  else if (param == "cabPunchB") { block->cabPunchB = juce::jlimit(0.0,1.0,value); block->cab.setSlotPunch(1, block->cabPunchB); }
 
   // Continuous drags settle into one bump after the gesture ends; discrete
   // toggles resync immediately.

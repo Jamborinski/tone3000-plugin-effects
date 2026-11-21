@@ -159,6 +159,10 @@ juce::var ChainStore::convPreview(const std::string& blockId) {
   return run([&] { return backend_.getConvPreview(blockId); });
 }
 
+juce::var ChainStore::cabinetPreview(const std::string& blockId) {
+  return run([&] { return backend_.getCabinetPreview(blockId); });
+}
+
 void ChainStore::setBlockEqBand(const std::string& blockId, int bandIndex, const EqBand& band) {
   backend_.setBlockEqBand(blockId, bandIndex, band.toVar());
 }

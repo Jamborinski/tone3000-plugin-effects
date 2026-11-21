@@ -1,4 +1,6 @@
 // IRCabinet.cpp — house-pattern implementation (see the header for the
+#include <cstdio>
+#include <cstdlib>
 // contract). The per-slot engine build mirrors ConvolutionReverb's
 // makeEditedState exactly where the laws are shared: house engine choice
 // (uniform vs head + spread-OLA tail at the 1.0 s cutoff), JUCE's
@@ -15,6 +17,56 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+
+namespace {
+
+// 1024 per-channel peak windows of the loaded (quad-folded, polarity-baked)
+// slot IR, normalised so 1.0 = the loudest window (per slot). Mirrors
+// ConvolutionReverb::makeKernelPreview; drives the tile's preview strip.
+std::shared_ptr<const IrKernelPreview> makeIrKernelPreview(
+    const std::vector<float>& eL, const std::vector<float>& eR, int channels,
+    int sampleRate, int length) {
+  constexpr int kWindows = 1024;
+  auto pv = std::make_shared<IrKernelPreview>();
+  pv->channels = channels;
+  pv->sampleRate = sampleRate;
+  pv->length = length;
+  pv->windows = kWindows;
+  pv->envL.assign(kWindows, 0.0f);
+  if (channels >= 2) pv->envR.assign(kWindows, 0.0f);
+  // m03477: cabinet IRs are short (≤ ~500 ms), so cap the preview window at
+  // 1000 ms (1 s = `sampleRate` samples) — a longer IR's envelope only covers
+  // its first second; `pv->length` still reports the full IR (the label).
+  const int n = std::max(1, std::min(length, std::max(1, sampleRate)));
+  for (int w = 0; w < kWindows; ++w) {
+    const int a = n * w / kWindows;
+    const int b = n * (w + 1) / kWindows;
+    float pL = 0.0f, pR = 0.0f;
+    for (int i = a; i < b && i < (int)eL.size(); ++i) {
+      float v = std::abs(eL[i]);
+      if (v > pL) pL = v;
+      if (channels >= 2 && i < (int)eR.size()) {
+        float u = std::abs(eR[i]);
+        if (u > pR) pR = u;
+      }
+    }
+    pv->envL[w] = pL;
+    if (channels >= 2) pv->envR[w] = pR;
+  }
+  float mx = 0.0f;
+  for (int w = 0; w < kWindows; ++w) {
+    if (pv->envL[w] > mx) mx = pv->envL[w];
+    if (channels >= 2 && pv->envR[w] > mx) mx = pv->envR[w];
+  }
+  if (mx > 0.0f)
+    for (int w = 0; w < kWindows; ++w) {
+      pv->envL[w] /= mx;
+      if (channels >= 2) pv->envR[w] /= mx;
+    }
+  return pv;
+}
+
+}  // namespace
 
 namespace {
 
@@ -171,12 +223,165 @@ void IRCabinet::setBlend(double b) {
   blendSmoother_.setTargetValue(v);
 }
 
-void IRCabinet::setSlotGain(int i, double g) {
+void IRCabinet::setSlotLevel(int i, double g) {
   if (slot(i) == nullptr)
     return;
   gainSmoother_[i].setTargetValue(
       juce::Decibels::decibelsToGain(
           static_cast<float>(gainToDb(juce::jlimit(0.0, 1.0, g)))));
+}
+
+// ---------------------------------------------------------------- per-IR post-chain (user m03705/m03712)
+// Re-sets a slot's 6-band filter coefficients from its current 0..1 param
+// targets + the engine rate. Message-thread only; O(1) per band.
+void IRCabinet::rebuildFilters(int i) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  const double rate = rate_ > 0.0 ? rate_ : 48000.0;
+  // Band corners (0..1 knob -> physical). Smooth/LP full-open at 1.0 (none);
+  // HP full-open at 0.0; Low/Mid/High 0 dB at 0.5 (the 3-band EQ).
+  const double smoothFreq = 5000.0 * std::pow(24000.0 / 5000.0, s->smooth01_);
+  const double hpFreq = 20.0 * std::pow(5000.0 / 20.0, s->hp01_);
+  const double lpFreq = 200.0 * std::pow(20000.0 / 200.0, s->lp01_);
+  // The JUCE IIR Coefficients::make{Low,High}Shelf/makePeakFilter take a
+  // LINEAR gainFactor (1.0 = 0 dB), NOT dB (m03413-era bug): 0.5 knob -> 0 dB
+  // -> gain 1.0 = flat.
+  const float lowGain =
+      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * s->low01_)));
+  const float midGain =
+      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * s->mid01_)));
+  const float highGain =
+      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * s->high01_)));
+  // Assign the new coefficients WITHOUT reset(): the filter's delay-line
+  // state is a separate member, so it carries across the swap and a knob
+  // move is a smooth transition (the old reset() zeroed that state on every
+  // move — the click the user heard, m03413).
+  const auto coSmooth =
+      juce::dsp::IIR::Coefficients<float>::makeLowPass(rate, static_cast<float>(smoothFreq), 0.7071f);
+  const auto coHp =
+      juce::dsp::IIR::Coefficients<float>::makeHighPass(rate, static_cast<float>(hpFreq), 0.7071f);
+  const auto coLow =
+      juce::dsp::IIR::Coefficients<float>::makeLowShelf(rate, 200.0f, 0.7071f, lowGain);
+  const auto coMid =
+      juce::dsp::IIR::Coefficients<float>::makePeakFilter(rate, 1000.0f, 1.0f, midGain);
+  const auto coHigh =
+      juce::dsp::IIR::Coefficients<float>::makeHighShelf(rate, 4000.0f, 0.7071f, highGain);
+  const auto coLp =
+      juce::dsp::IIR::Coefficients<float>::makeLowPass(rate, static_cast<float>(lpFreq), 0.7071f);
+  const juce::dsp::IIR::Coefficients<float>::Ptr bands[6] =
+      {coSmooth, coHp, coLow, coMid, coHigh, coLp};
+  for (int c = 0; c < 2; ++c) {
+    auto* f = (c == 0) ? s->bandL : s->bandR;
+    for (int b = 0; b < 6; ++b)
+      f[b].coefficients = bands[b];  // no reset(): preserve state, no click (m03413)
+  }
+}
+
+bool IRCabinet::postBypass(int i) const {
+  const auto* s = slot(i);
+  if (s == nullptr) return true;
+  return s->smooth01_ == 1.0 && s->hp01_ == 0.0 && s->low01_ == 0.5 &&
+         s->mid01_ == 0.5 && s->high01_ == 0.5 && s->lp01_ == 1.0;
+}
+
+void IRCabinet::setSlotPan(int i, double p) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->pan01_ = juce::jlimit(0.0, 1.0, p);
+  // Hard pan (unity at centre — the test + the reference expect the L channel
+  // to be the full wet at the default): full on its side, linear to the other.
+  const float pan = static_cast<float>(s->pan01_);
+  const float gL = (pan <= 0.5f) ? 1.0f : 2.0f * (1.0f - pan);
+  const float gR = (pan >= 0.5f) ? 1.0f : 2.0f * pan;
+  panSmoother_[i][0].setTargetValue(gL);
+  panSmoother_[i][1].setTargetValue(gR);
+}
+void IRCabinet::setSlotSmooth(int i, double f) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->smooth01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+}
+void IRCabinet::setSlotLowpass(int i, double f) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->lp01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+}
+void IRCabinet::setSlotHighpass(int i, double f) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->hp01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+}
+void IRCabinet::setSlotEqLow(int i, double f) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->low01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+}
+void IRCabinet::setSlotEqMid(int i, double f) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->mid01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+}
+void IRCabinet::setSlotEqHigh(int i, double f) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->high01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+}
+void IRCabinet::setSlotPunch(int i, double p) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->punch01_ = juce::jlimit(0.0, 1.0, p);
+  punchSmoother_[i].setTargetValue(static_cast<float>(s->punch01_));
+}
+void IRCabinet::setSlotParams(int i, double pan01, double smooth01, double lp01,
+                              double hp01, double low01, double mid01,
+                              double high01, double punch01) {
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr) return;
+  s->pan01_ = juce::jlimit(0.0, 1.0, pan01);
+  s->smooth01_ = juce::jlimit(0.0, 1.0, smooth01);
+  s->lp01_ = juce::jlimit(0.0, 1.0, lp01);
+  s->hp01_ = juce::jlimit(0.0, 1.0, hp01);
+  s->low01_ = juce::jlimit(0.0, 1.0, low01);
+  s->mid01_ = juce::jlimit(0.0, 1.0, mid01);
+  s->high01_ = juce::jlimit(0.0, 1.0, high01);
+  s->punch01_ = juce::jlimit(0.0, 1.0, punch01);
+  const float pan = static_cast<float>(s->pan01_);
+  const float gL = (pan <= 0.5f) ? 1.0f : 2.0f * (1.0f - pan);
+  const float gR = (pan >= 0.5f) ? 1.0f : 2.0f * pan;
+  panSmoother_[i][0].setTargetValue(gL);
+  panSmoother_[i][1].setTargetValue(gR);
+  rebuildFilters(i);
+  punchSmoother_[i].setTargetValue(static_cast<float>(s->punch01_));
+}
+
+// The Punch reference miking IR (user m02638): a synthesized short (~2.5 ms)
+// close-mic profile — a fast-decaying impulse with a bright high-frequency
+// lift + a slight L/R asymmetry. Same role as Cabinetron's FRED.wav (a
+// reference miking IR blended by the per-slot Punch knob); the exact FRED.wav
+// asset is not shipped, so this is a stand-in profile.
+std::shared_ptr<IRCabinet::State> IRCabinet::makePunchState(double rate) const {
+  const int len = std::max(64, static_cast<int>(std::lround(0.0025 * rate)));
+  juce::AudioBuffer<float> ir(2, len);
+  ir.clear();
+  const double decay = -rate / (0.0025 * 3.0);  // ~3x the impulse length to ~0
+  for (int i = 0; i < len; ++i) {
+    const float v = static_cast<float>(std::exp(i / rate * decay));
+    const float vNext = (i + 1 < len)
+                            ? static_cast<float>(std::exp((i + 1) / rate * decay))
+                            : 0.0f;
+    const float bright = v - 0.5f * vNext;  // first-difference high-shelf
+    ir.setSample(0, i, bright);
+    ir.setSample(1, i, 0.8f * bright);  // slight L/R asymmetry (a panned mic)
+  }
+  auto st = std::make_shared<State>();
+  st->conv = std::make_unique<juce::dsp::Convolution>();
+  st->conv->loadImpulseResponse(
+      std::move(ir), rate, juce::dsp::Convolution::Stereo::yes,
+      juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::yes);
+  st->conv->prepare({static_cast<float>(rate), (int)kIrConvolverMaxBlockSize, 2});
+  st->irCh = 2;
+  st->fullLengthSamples = len;
+  return st;
 }
 
 void IRCabinet::realign() {
@@ -558,6 +763,27 @@ void IRCabinet::prepare(double rate) {
       }
     }
   }
+
+  // Per-IR post-chain + Punch: rebuild the IIR coefficients at the new rate,
+  // build the Punch reference convolver, + settle the pan/punch smoothers at
+  // their current targets (no fade from silence on a rate change).
+  rebuildFilters(0);
+  rebuildFilters(1);
+  for (int i = 0; i < kNumSlots; ++i) {
+    // Hard pan (m04061): unity at centre (pan01_==0.5), 1.0 at hard left,
+    // 0 at hard right. The SmoothedValue must be set to the ACTUAL pan gain
+    // (not getTargetValue(), which is 0.0 at the SmoothedValue default — the
+    // wet would be zeroed out on the first prepare). Mirrors setSlotPan.
+    const float pan = (float)slots_[i].pan01_;
+    panSmoother_[i][0].reset(rate, 5.0e-3);
+    panSmoother_[i][0].setCurrentAndTargetValue((pan <= 0.5f) ? 1.0f : 2.0f * (1.0f - pan));
+    panSmoother_[i][1].reset(rate, 5.0e-3);
+    panSmoother_[i][1].setCurrentAndTargetValue((pan >= 0.5f) ? 1.0f : 2.0f * pan);
+    punchSmoother_[i].reset(rate, 5.0e-3);
+    punchSmoother_[i].setCurrentAndTargetValue(punchSmoother_[i].getTargetValue());
+  }
+  punchState_ = makePunchState(rate);
+  punchScratch_ = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
 }
 
 void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
@@ -587,19 +813,74 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
       scratch = juce::AudioBuffer<float>(2, n);  // defensive (tests); steady state never
     processSlotInChunks(*cur[i]->conv, cur[i]->tail.get(), buffer, scratch, n,
                         ch, cur[i]->irCh);
+    // Per-IR post-chain (the reference's per-mic editing, user m02628, reverted
+    // from m03705): wet -> 6 IIR bands (Smooth/HP/Low/Mid/High/LP) + constant-
+    // power Pan. Each band is independently bypassed at its OWN no-effect
+    // default (m03447: the filters must stay flat at their open position even
+    // when the others are moved), so a 0-gain filter never colors the signal.
+    // The Level is the per-IR gain applied in the blend below, and the Phase is
+    // a sign flip applied there too.
+    const bool skip[6] = {
+        slots_[i].smooth01_ == 1.0,  // [0] Smooth (full open = none)
+        slots_[i].hp01_ == 0.0,      // [1] HP (full open = none)
+        slots_[i].low01_ == 0.5,     // [2] Low shelf (0 dB = flat)
+        slots_[i].mid01_ == 0.5,     // [3] Mid peak (0 dB = flat)
+        slots_[i].high01_ == 0.5,    // [4] High shelf (0 dB = flat)
+        slots_[i].lp01_ == 1.0,      // [5] LP (full open = none)
+    };
+    for (int c = 0; c < ch; ++c) {
+      float* w = scratch.getWritePointer(c);
+      auto* f = (c == 0) ? slots_[i].bandL : slots_[i].bandR;
+      for (int i2 = 0; i2 < n; ++i2) {
+        float x = w[i2];
+        for (int b = 0; b < 6; ++b)
+          if (!skip[b]) x = f[b].processSample(x);
+        // Constant-power pan (centre = 0 dB; the SmoothedValue is 1.0 at
+        // centre, so applying it unconditionally is a no-op there).
+        w[i2] = x * panSmoother_[i][c].getNextValue();
+      }
+    }
   }
 
-  // Blend: out = (1-b)*A*gA + b*B*gB. b and the gains advance per sample
-  // (house SmoothedValue idiom). An empty slot contributes silence.
+  // Punch: convolve the (dry) input with the Punch reference IR once, shared
+  // across the slots; each slot blends its wet with the Punch wet by its
+  // punch01_ (0 at the default -> no contribution, so the convolve is skipped
+  // entirely then). The input buffer is still the dry signal here (the blend
+  // below writes it last).
+  const bool anyPunch = punchState_ != nullptr
+      && (punchSmoother_[0].getTargetValue() != 0.0f
+          || punchSmoother_[1].getTargetValue() != 0.0f);
+  if (anyPunch) {
+    if (punchScratch_.getNumSamples() < n)
+      punchScratch_ = juce::AudioBuffer<float>(2, n);
+    processSlotInChunks(*punchState_->conv, punchState_->tail.get(), buffer,
+                        punchScratch_, n, ch, punchState_->irCh);
+  }
+
+  // Blend: out = (1-b)*A*gA + b*B*gB, + the Punch wet per slot. b, the gains,
+  // and the Punch amounts advance per sample (house SmoothedValue idiom). An
+  // empty slot contributes silence.
+  // The live per-IR 3-detent phase (-1/0/+1 = -180/0/+180, m03712): a plain
+  // int read on the audio thread (single int, no tearing; a turn takes effect
+  // within the block). ±180 = a sign flip (a true half-sample shift would add
+  // latency the house zero-latency rule forbids). Applied here so it's live,
+  // not baked at load.
+  const float invA = (slots_[0].phaseDetent_ != 0) ? -1.0f : 1.0f;
+  const float invB = (slots_[1].phaseDetent_ != 0) ? -1.0f : 1.0f;
   for (int i = 0; i < n; ++i) {
     const float b = blendSmoother_.getNextValue();
     const float gA = gainSmoother_[0].getNextValue();
     const float gB = gainSmoother_[1].getNextValue();
+    const float pA = punchSmoother_[0].getNextValue();
+    const float pB = punchSmoother_[1].getNextValue();
     for (int c = 0; c < ch; ++c) {
-      const float a =
-          anyA ? wetScratch_[0].getReadPointer(c)[i] * gA : 0.0f;
-      const float bv =
-          anyB ? wetScratch_[1].getReadPointer(c)[i] * gB : 0.0f;
+      float a = anyA ? wetScratch_[0].getReadPointer(c)[i] * gA * invA : 0.0f;
+      float bv = anyB ? wetScratch_[1].getReadPointer(c)[i] * gB * invB : 0.0f;
+      if (anyPunch) {
+        const float pw = punchScratch_.getReadPointer(c)[i];
+        if (anyA) a += pw * pA;
+        if (anyB) bv += pw * pB;
+      }
       buffer.getWritePointer(c)[i] = a * (1.0f - b) + bv * b;
     }
   }
@@ -608,4 +889,11 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
 juce::String IRCabinet::lastError(int i) const {
   const auto* s = slot(i);
   return s ? s->lastError : juce::String("Unknown cabinet slot");
+}
+
+std::shared_ptr<const IrKernelPreview> IRCabinet::kernelPreview(int i) const {
+  const SlotState* s = slot(i);
+  if (s == nullptr || s->rawLen_ <= 0) return nullptr;
+  const int ch = (s->rawR_.size() >= (size_t)s->rawLen_) ? 2 : 1;
+  return makeIrKernelPreview(s->rawL_, s->rawR_, ch, (int)s->rawRate_, s->rawLen_);
 }

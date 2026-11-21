@@ -83,6 +83,9 @@ public:
   // Convolution block: the kernel's waveform-strip data (Phase C) — or {}
   // when the block has no built kernel yet. Reads on the message thread.
   juce::var convPreview(const std::string& blockId);
+  // Two-slot cabinet IR waveforms (the tile's two preview strips). Reads on
+  // the message thread; {} when the block has no loaded slot IR.
+  juce::var cabinetPreview(const std::string& blockId);
   void setBlockParam(const std::string& blockId, const juce::String& param, bool value) {
     setBlockParam(blockId, param, value ? 1.0 : 0.0);
   }

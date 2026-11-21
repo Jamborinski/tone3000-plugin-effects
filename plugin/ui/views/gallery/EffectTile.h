@@ -46,6 +46,7 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   void secondaryPressImpl(const juce::MouseEvent&);
   // Pull the currently-serving kernel's strip data (empty before any load).
   void pullConvPreview();
+  void pullCabinetPreview();
 
  private:
   void syncKnobs();
@@ -114,6 +115,8 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // Waveform strip (Phase C): edited-kernel envelope + fade curves.
   // Full tile only.
   KernelPlot convPlot_;
+  // Two-IR cabinet: one preview strip per slot (A/B), fed by cabinetPreview.
+  KernelPlot cabPlotA_, cabPlotB_;
   const KnobScale* scaleA_ = nullptr;
   const KnobScale* scaleB_ = nullptr;
   const KnobScale* scaleC_ = nullptr;

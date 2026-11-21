@@ -62,6 +62,7 @@ public:
   juce::var exportConvIr(const std::string& blockId, const juce::File& file,
                          int bits, double sampleRate) override;
   juce::var getConvPreview(const std::string& blockId) override;
+  juce::var getCabinetPreview(const std::string& blockId) override;
   bool setBlockSlimSize(const std::string& blockId, double slimSize) override;
   bool setBlockIrStereo(const std::string& blockId, bool stereo) override;
   bool setBlockEqBand(const std::string& blockId, int bandIndex, const juce::var& band) override;

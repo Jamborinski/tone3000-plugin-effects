@@ -70,7 +70,7 @@ TEST(IrCabinet, ZeroLatencySlotAwet) {
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
   cab.prepare(48000.0);
   cab.setBlend(0.0);      // slot A only (the prepare default — no ramp)
-  cab.setSlotGain(0, 0.5);  // unity (0 dB) — the prepare default, no ramp
+  cab.setSlotLevel(0, 0.5);  // unity (0 dB) — the prepare default, no ramp
   EXPECT_TRUE(cab.hasIr(0));
   EXPECT_FALSE(cab.hasIr(1));
   juce::AudioBuffer<float> buf(2, 256);
@@ -87,7 +87,7 @@ TEST(IrCabinet, BlendLawEmptySlotB) {
   IRCabinet cab;
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
   cab.prepare(48000.0);
-  cab.setSlotGain(0, 0.5);
+  cab.setSlotLevel(0, 0.5);
   const int n = 4800;  // ~20 time constants: fully settle the 5 ms exponential ramp
   juce::AudioBuffer<float> buf(2, n);
 
@@ -117,12 +117,12 @@ TEST(IrCabinet, GainLaw) {
   const int n = 4800;
   juce::AudioBuffer<float> buf(2, n);
 
-  cab.setSlotGain(0, 0.5);  // 0 dB
+  cab.setSlotLevel(0, 0.5);  // 0 dB
   Fill(buf, 1.0f);
   cab.process(buf);
   EXPECT_NEAR(buf.getSample(0, n - 1), 0.125f, 1e-4f);
 
-  cab.setSlotGain(0, 1.0);  // +24 dB = x10^(24/20) = x15.8489 (not x16)
+  cab.setSlotLevel(0, 1.0);  // +24 dB = x10^(24/20) = x15.8489 (not x16)
   Fill(buf, 1.0f);
   cab.process(buf);
   EXPECT_NEAR(buf.getSample(0, n - 1),
@@ -137,7 +137,7 @@ TEST(IrCabinet, PhaseInvert) {
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, true));
   cab.prepare(48000.0);
   cab.setBlend(0.0);
-  cab.setSlotGain(0, 0.5);
+  cab.setSlotLevel(0, 0.5);
   juce::AudioBuffer<float> buf(2, 256);
   Fill(buf, 1.0f);
   cab.process(buf);
@@ -160,7 +160,7 @@ TEST(IrCabinet, QuadDownmixLaw) {
   EXPECT_EQ(cab.rawChannelCount(0), 4);
   cab.prepare(48000.0);
   cab.setBlend(0.0);
-  cab.setSlotGain(0, 0.5);
+  cab.setSlotLevel(0, 0.5);
 
   juce::AudioBuffer<float> buf(2, 4);
   Fill(buf, 0.5f);
@@ -176,7 +176,7 @@ TEST(IrCabinet, MonoInput) {
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
   cab.prepare(48000.0);
   cab.setBlend(0.0);
-  cab.setSlotGain(0, 0.5);
+  cab.setSlotLevel(0, 0.5);
   juce::AudioBuffer<float> buf(1, 256);
   Fill(buf, 1.0f);
   cab.process(buf);
@@ -192,8 +192,8 @@ TEST(IrCabinet, BothSlotsLoadedLinearity) {
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
   ASSERT_TRUE(cab.loadBuffer(1, UnitDeltaIr(), 48000.0, false));
   cab.prepare(48000.0);
-  cab.setSlotGain(0, 0.5);
-  cab.setSlotGain(1, 0.5);
+  cab.setSlotLevel(0, 0.5);
+  cab.setSlotLevel(1, 0.5);
   const int n = 1024;
   juce::AudioBuffer<float> buf(2, n);
   for (double b : {0.0, 0.5, 1.0}) {
@@ -217,8 +217,8 @@ TEST(IrCabinet, AutoPhaseAlignCoherentBlend) {
   ASSERT_TRUE(cab.loadBuffer(1, UnitDeltaIrWithTail(1096, 96), 48000.0, false));
   EXPECT_EQ(cab.lastAlignOffset(), 96);
   cab.prepare(48000.0);
-  cab.setSlotGain(0, 0.5);
-  cab.setSlotGain(1, 0.5);
+  cab.setSlotLevel(0, 0.5);
+  cab.setSlotLevel(1, 0.5);
   cab.setBlend(0.5);
   const int n = 4000;
   juce::AudioBuffer<float> in(2, n), buf(2, n);
@@ -258,8 +258,8 @@ TEST(IrCabinet, AutoPhaseAlignPolarity) {
   ASSERT_TRUE(cab.loadBuffer(1, negB, 48000.0, false));
   EXPECT_EQ(cab.lastAlignOffset(), 96);
   cab.prepare(48000.0);
-  cab.setSlotGain(0, 0.5);
-  cab.setSlotGain(1, 0.5);
+  cab.setSlotLevel(0, 0.5);
+  cab.setSlotLevel(1, 0.5);
   cab.setBlend(0.5);
   const int n = 4000;
   juce::AudioBuffer<float> in(2, n), buf(2, n);
@@ -290,8 +290,8 @@ TEST(IrCabinet, ExportBlendedIrWritesWav) {
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
   ASSERT_TRUE(cab.loadBuffer(1, UnitDeltaIr(), 48000.0, false));
   cab.prepare(48000.0);
-  cab.setSlotGain(0, 0.5);
-  cab.setSlotGain(1, 0.5);
+  cab.setSlotLevel(0, 0.5);
+  cab.setSlotLevel(1, 0.5);
   cab.setBlend(0.5);
   const juce::File tmp =
       juce::File::getSpecialLocation(juce::File::tempDirectory)
@@ -323,4 +323,168 @@ TEST(IrCabinet, ExportBlendedIrWritesWav) {
   EXPECT_NEAR(back.getSample(0, 0), 0.125f, 1e-2f);
   EXPECT_NEAR(back.getSample(1, 0), 0.125f, 1e-2f);
   tmp.deleteFile();
+}
+
+// --- Per-IR post-chain (user m02588/m02628): pan / HP / Punch. A mid-range
+// SINE is used (not a delta) because the full-open 24 kHz smooth-LP + 20 Hz HP
+// smear a delta; a 100 Hz–1 kHz sine sits in the passband so only the param
+// under test moves the output.
+static juce::AudioBuffer<float> MakeSine(int ch, int n, double rate, double freq) {
+  juce::AudioBuffer<float> buf(ch, n);
+  for (int c = 0; c < ch; ++c)
+    for (int i = 0; i < n; ++i)
+      buf.setSample(c, i, (float)std::sin(2.0 * M_PI * freq * i / rate));
+  return buf;
+}
+static double Rms(const juce::AudioBuffer<float>& b, int ch) {
+  double s = 0.0;
+  const float* d = b.getReadPointer(ch);
+  const int n = b.getNumSamples();
+  for (int i = 0; i < n; ++i)
+    s += (double)d[i] * d[i];
+  return std::sqrt(s / (double)n);
+}
+
+// m03705: the per-IR Level (±24 dB) attenuates the slot's wet level. At the
+// bottom (0.0 = -24 dB) the output is ~1/15.8 of the unity (0.5) level.
+TEST(IrCabinet, PerIrLevelAttenuates) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);  // unity (0 dB)
+  cab.setBlend(0.0);
+  juce::AudioBuffer<float> unity = MakeSine(2, 4800, 48000.0, 1000.0);
+  cab.process(unity);
+  const double base = Rms(unity, 0);
+  // Warmup: settle the gain SmoothedValue (5 ms ≈ 240-sample TC; 2400 = 10τ).
+  cab.setSlotLevel(0, 0.0);  // bottom = -24 dB
+  juce::AudioBuffer<float> warm = MakeSine(2, 2400, 48000.0, 1000.0);
+  cab.process(warm);
+  juce::AudioBuffer<float> in = MakeSine(2, 4800, 48000.0, 1000.0);
+  cab.process(in);
+  const double low = Rms(in, 0);
+  EXPECT_GT(base, 0.05);
+  EXPECT_LT(low, 0.1 * base);  // -24 dB ≈ 1/15.8, well below 10% of unity
+}
+
+TEST(IrCabinet, PerIrFilterAttenuatesLow) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  juce::AudioBuffer<float> noFilter = MakeSine(2, 4800, 48000.0, 100.0);
+  cab.process(noFilter);
+  const double base = Rms(noFilter, 0);  // cabHpA=0.0 (default) → open
+  cab.setSlotHighpass(0, 1.0);  // max → 5 kHz HP (strong low-cut)
+  juce::AudioBuffer<float> withFilter = MakeSine(2, 4800, 48000.0, 100.0);
+  cab.process(withFilter);
+  const double filtered = Rms(withFilter, 0);
+  EXPECT_GT(base, 0.05);
+  EXPECT_LT(filtered, 0.1 * base);  // 100 Hz is far below the raised HP corner
+}
+
+TEST(IrCabinet, PerIrPunchAddsReference) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  juce::AudioBuffer<float> noPunch = MakeSine(2, 4800, 48000.0, 500.0);
+  cab.process(noPunch);
+  const double base = Rms(noPunch, 0);
+  cab.setSlotPunch(0, 1.0);  // full → the close-mic reference IR is blended in
+  juce::AudioBuffer<float> withPunch = MakeSine(2, 4800, 48000.0, 500.0);
+  cab.process(withPunch);
+  const double punch = Rms(withPunch, 0);
+  EXPECT_GT(base, 0.05);
+  EXPECT_GT(punch, 1.2 * base);  // the in-phase reference adds energy
+}
+
+// Max |sample| over the whole buffer — a click/reset spike shows up here.
+static double BlockMax(const juce::AudioBuffer<float>& b) {
+  double m = 0.0;
+  for (int c = 0; c < b.getNumChannels(); ++c)
+    for (int i = 0; i < b.getNumSamples(); ++i)
+      m = std::max(m, static_cast<double>(std::abs(b.getReadPointer(c)[i])));
+  return m;
+}
+
+// m03413: changing a per-IR knob mid-stream must not click. The fix is that
+// rebuildFilters re-sets the IIR coefficients WITHOUT reset() (the delay-line
+// state carries across), so the output transitions smoothly. A reset() click
+// would spike the very next block far above the steady state.
+TEST(IrCabinet, KnobChangeNoTransient) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  auto block = [&]() { return MakeSine(2, 256, 48000.0, 1000.0); };
+  double steady = 0.0;
+  for (int i = 0; i < 8; ++i) { auto b = block(); cab.process(b); steady = BlockMax(b); }
+  ASSERT_GT(steady, 1e-4);
+  for (int k = 0; k < 5; ++k) {
+    switch (k) {
+      case 0: cab.setSlotSmooth(0, 0.3);  break;
+      case 1: cab.setSlotHighpass(0, 0.8); break;
+      case 2: cab.setSlotLevel(0, 0.3);   break;
+      case 3: cab.setSlotPunch(0, 0.5);   break;
+      case 4: cab.setSlotPhase(0, +1);    break;
+    }
+    auto b = block();
+    cab.process(b);
+    const double after = BlockMax(b);
+    EXPECT_LT(after, 3.0 * (steady + 1e-6))
+        << "knob " << k << " click: after=" << after << " steady=" << steady;
+  }
+}
+
+// m03705/m03447: the per-IR Filter + Smooth must be a true bypass at their
+// no-effect defaults (Filter 0.5 = open, Smooth 1.0 = no smoothing) even when
+// the other per-IR knobs are moved. Moving one off-default changes the output;
+// returning it restores the exact pre-move output (per-band bypass, not an
+// all-or-nothing gate).
+TEST(IrCabinet, FilterAndSmoothBypassAtDefaults) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  // A 10 kHz sine: the narrow LP (0.0 → 200 Hz LP) kills it, the open
+  // LP (1.0, the no-effect default → postBypass) passes it.
+  auto block = [&]() { return MakeSine(2, 4800, 48000.0, 10000.0); };
+  // Moved off-default: the 200 Hz LP attenuates the 10 kHz sine.
+  cab.setSlotLowpass(0, 0.0);
+  auto bMoved = block(); cab.process(bMoved);
+  const double moved = Rms(bMoved, 0);
+  // Back to the no-effect default: postBypass → the 10 kHz sine passes.
+  cab.setSlotLowpass(0, 1.0);
+  auto bBack = block(); cab.process(bBack);
+  const double back = Rms(bBack, 0);
+  EXPECT_GT(back, 0.05);
+  EXPECT_GT(back, 1.2 * moved);  // the bypassed output >> the filtered output
+}
+
+// m03712: the live "Phase" 3-detent control (setSlotPhase) flips the slot's
+// polarity in the audio path immediately — no reload. Turning it to ±180
+// (a sign flip) negates the output; turning it back to 0 restores it.
+TEST(IrCabinet, LivePhaseDetentFlipsImmediately) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  auto block = [&]() { return MakeSine(2, 256, 48000.0, 1000.0); };
+  for (int i = 0; i < 8; ++i) { auto b = block(); cab.process(b); }
+  auto b1 = block(); cab.process(b1);
+  cab.setSlotPhase(0, +1);  // +180 = sign flip
+  auto b2 = block(); cab.process(b2);
+  const int n = b1.getNumSamples();
+  for (int i = 0; i < n; ++i)
+    EXPECT_NEAR(b2.getReadPointer(0)[i], -b1.getReadPointer(0)[i], 1e-4);
+  cab.setSlotPhase(0, 0);  // back to 0 = no flip
+  auto b3 = block(); cab.process(b3);
+  for (int i = 0; i < n; ++i)
+    EXPECT_NEAR(b3.getReadPointer(0)[i], b1.getReadPointer(0)[i], 1e-4);
 }

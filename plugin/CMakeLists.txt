@@ -444,9 +444,11 @@ if (NOT HEADLESS)
     else()
         # Space passthrough to the host DAW (see WindowKeyEvents.cpp).
         target_sources(${PROJECT_NAME} PRIVATE src/WindowKeyEvents.cpp)
-        if (UNIX)
+        if (UNIX AND NOT WIN32)
             # JUCE dlopens libX11 instead of linking it; the direct Xlib
-            # calls in WindowKeyEvents.cpp need the real link.
+            # calls in WindowKeyEvents.cpp need the real link. (WIN32 is the
+            # TARGET; UNIX is host-based, so a Windows cross-compile from
+            # Linux must skip this.)
             find_package(X11 REQUIRED)
             target_link_libraries(${PROJECT_NAME} PRIVATE X11::X11)
         endif()

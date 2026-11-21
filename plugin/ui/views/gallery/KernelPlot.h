@@ -119,12 +119,17 @@ public:
     if (fadeOut_ > 0.0f)
       ramp(1.0f - fadeOut_, 1.0f, true, expOut_);
 
-    // Duration label.
+    // Duration label. m03477: short IRs (cabinet, < 1 s) read in ms; longer
+    // ones (conv) in seconds.
     g.setFont(9.0f);
     g.setColour(theme::kMuted);
-    if (durationS_ > 0.0)
-      g.drawText(juce::String(durationS_, durationS_ < 1.0 ? 3 : 1) + "s", 6, 3, W - 12, 10,
-                 juce::Justification::centredLeft);
+    if (durationS_ > 0.0) {
+      const juce::String label =
+          (durationS_ < 1.0)
+              ? (juce::String(static_cast<int>(std::lround(durationS_ * 1000.0))) + " ms")
+              : (juce::String(durationS_, 1) + "s");
+      g.drawText(label, 6, 3, W - 12, 10, juce::Justification::centredLeft);
+    }
 
     if (envL_.empty()) {
       g.setColour(theme::kSubtle);

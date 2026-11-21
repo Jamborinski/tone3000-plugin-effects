@@ -232,12 +232,23 @@ struct ChainItem {
   // Cabinet block (EffectKind::Cabinet): two IR slots blended together.
   // Mirrors ChainBlock::cab* — the blend + per-IR gain (0.5 = 0 dB) + the two
   // phase-invert toggles, plus each slot's IR identity (name/path/loaded/seconds).
-  double cabBlend = 0.0;       // 0 = slot A only, 1 = slot B only
-  double cabGainA = 0.5;       // 0..1 over -24..+24 dB (0.5 = 0 dB)
-  double cabGainB = 0.5;
-  bool cabPhaseA = false;      // sign-flip slot A (baked at IR load)
-  bool cabPhaseB = false;      // sign-flip slot B (baked at IR load)
+  double cabBlend = 0.5;       // m03705: 0 = slot A only, 1 = slot B only (default 50/50)
   bool cabAutoAlign = true;    // auto phase-align both slots on IR load
+  // m03705 / m03712 per-IR controls: Level (±24 dB, 0.5 = 0 dB) / Filter (0..1,
+  // covers both the high- + low-pass) / Smooth (0..1, 1 = no smoothing) /
+  // Punch (0..1) / Phase (3-detent int -1/0/+1 = -180/0/+180, live). Defaults
+  // are the NO-EFFECT positions (Level 0.5 = 0 dB, Filter 0.5 = open, Smooth
+  // 1.0 = no smoothing, Punch 0.0 = off, Phase 0 = 0°).
+  double cabLevelA = 0.5, cabLevelB = 0.5;
+  double cabPanA = 0.5, cabPanB = 0.5;
+  double cabSmoothA = 1.0, cabSmoothB = 1.0;
+  double cabLpA = 1.0, cabLpB = 1.0;
+  double cabHpA = 0.0, cabHpB = 0.0;
+  double cabLowA = 0.5, cabLowB = 0.5;
+  double cabMidA = 0.5, cabMidB = 0.5;
+  double cabHighA = 0.5, cabHighB = 0.5;
+  double cabPunchA = 0.0, cabPunchB = 0.0;
+  int cabPhaseA = 0, cabPhaseB = 0;
   juce::String cabIrNameA;
   juce::String cabIrNameB;
   juce::String cabIrPathA;

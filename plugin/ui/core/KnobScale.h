@@ -510,6 +510,27 @@ inline const KnobScale& compScHp() {
     return s;
   }
 
+// Cabinet Phase (m03712): 3 detents -180 / 0 / +180, LIVE. The STORAGE is the
+// int detent (-1 / 0 / +1) the engine's phaseDetent_ reads; the display is the
+// degrees. (±180 = a sign flip — a true half-sample shift would add latency the
+// house zero-latency rule forbids, so both ±180 detents flip polarity.)
+inline const KnobScale& phase3() {
+  static const KnobScale s = [] {
+    const int n = 2;  // 3 detents -> normalised 0, 1/2, 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0 / 1 / 2
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)(idx(v) - 1); };  // 0->-1, 1->0, 2->+1
+    c.fromStored = [](double d) { return (d + 1.0) / 2.0; };  // -1->0, 0->0.5, +1->1
+    c.format = [](double v) { return juce::String(((int)std::lround(v * 2.0) - 1) * 180); };  // "-180"/"0"/"180"
+    c.editText = c.format;
+    c.steps = 3;  // the knob clicks between the three
+    return c;
+  }();
+  return s;
+}
+
 // CLIP (stage-coloration depth, compressor modes 1-4): STORAGE is the raw
 // 0..2 depth the engine clamps to (1.0 = noon = that mode's normal breakup;
 // 0 = clean, >1 = hotter) -- NOT the 0..200 % face. Same split class as

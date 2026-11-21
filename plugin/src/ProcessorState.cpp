@@ -324,11 +324,27 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       // path, plus the blend/gain/phase params the block's cabApplyParams()
       // pushes to the engine on restore.
       blockState.setProperty("cabBlend", block.cabBlend, nullptr);
-      blockState.setProperty("cabGainA", block.cabGainA, nullptr);
-      blockState.setProperty("cabGainB", block.cabGainB, nullptr);
-      blockState.setProperty("cabPhaseA", block.cabPhaseA, nullptr);
-      blockState.setProperty("cabPhaseB", block.cabPhaseB, nullptr);
       blockState.setProperty("cabAutoAlign", block.cabAutoAlign, nullptr);
+      blockState.setProperty("cabLevelA", block.cabLevelA, nullptr);
+      blockState.setProperty("cabLevelB", block.cabLevelB, nullptr);
+      blockState.setProperty("cabPanA", block.cabPanA, nullptr);
+      blockState.setProperty("cabPanB", block.cabPanB, nullptr);
+      blockState.setProperty("cabSmoothA", block.cabSmoothA, nullptr);
+      blockState.setProperty("cabSmoothB", block.cabSmoothB, nullptr);
+      blockState.setProperty("cabLpA", block.cabLpA, nullptr);
+      blockState.setProperty("cabLpB", block.cabLpB, nullptr);
+      blockState.setProperty("cabHpA", block.cabHpA, nullptr);
+      blockState.setProperty("cabHpB", block.cabHpB, nullptr);
+      blockState.setProperty("cabLowA", block.cabLowA, nullptr);
+      blockState.setProperty("cabLowB", block.cabLowB, nullptr);
+      blockState.setProperty("cabMidA", block.cabMidA, nullptr);
+      blockState.setProperty("cabMidB", block.cabMidB, nullptr);
+      blockState.setProperty("cabHighA", block.cabHighA, nullptr);
+      blockState.setProperty("cabHighB", block.cabHighB, nullptr);
+      blockState.setProperty("cabPunchA", block.cabPunchA, nullptr);
+      blockState.setProperty("cabPunchB", block.cabPunchB, nullptr);
+      blockState.setProperty("cabPhaseA", (double)block.cabPhaseA, nullptr);
+      blockState.setProperty("cabPhaseB", (double)block.cabPhaseB, nullptr);
       blockState.setProperty("cabIrPathA", block.cabIrPathA, nullptr);
       blockState.setProperty("cabIrPathB", block.cabIrPathB, nullptr);
       blockState.setProperty("cabIrNameA", block.cab.irName(0), nullptr);
@@ -568,18 +584,38 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // stored cabPhaseA/B when baking each slot); continuous params push to
       // the engine now so a cabinet block is live before the IR lands.
       block.cabBlend = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabBlend", 0.0)));
-      block.cabGainA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabGainA", 0.5)));
-      block.cabGainB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabGainB", 0.5)));
-      block.cabPhaseA = static_cast<bool>(blockState.getProperty("cabPhaseA", false));
-      block.cabPhaseB = static_cast<bool>(blockState.getProperty("cabPhaseB", false));
       block.cabAutoAlign = static_cast<bool>(blockState.getProperty("cabAutoAlign", true));
+      block.cabLevelA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLevelA", 0.5)));
+      block.cabLevelB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLevelB", 0.5)));
+      block.cabPanA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabPanA", 0.5)));
+      block.cabPanB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabPanB", 0.5)));
+      block.cabSmoothA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabSmoothA", 1.0)));
+      block.cabSmoothB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabSmoothB", 1.0)));
+      block.cabLpA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLpA", 1.0)));
+      block.cabLpB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLpB", 1.0)));
+      block.cabHpA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabHpA", 0.0)));
+      block.cabHpB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabHpB", 0.0)));
+      block.cabLowA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLowA", 0.5)));
+      block.cabLowB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLowB", 0.5)));
+      block.cabMidA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabMidA", 0.5)));
+      block.cabMidB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabMidB", 0.5)));
+      block.cabHighA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabHighA", 0.5)));
+      block.cabHighB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabHighB", 0.5)));
+      block.cabPunchA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabPunchA", 0.0)));
+      block.cabPunchB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabPunchB", 0.0)));
+      block.cabPhaseA = (int)juce::jlimit(-1.0, 1.0, static_cast<double>(blockState.getProperty("cabPhaseA", 0)));
+      block.cabPhaseB = (int)juce::jlimit(-1.0, 1.0, static_cast<double>(blockState.getProperty("cabPhaseB", 0)));
       block.cabIrPathA =
           blockState.getProperty("cabIrPathA", juce::String()).toString();
       block.cabIrPathB =
           blockState.getProperty("cabIrPathB", juce::String()).toString();
       block.cab.setBlend(block.cabBlend);
-      block.cab.setSlotGain(0, block.cabGainA);
-      block.cab.setSlotGain(1, block.cabGainB);
+      block.cab.setSlotParams(0, block.cabPanA, block.cabSmoothA, block.cabLpA,
+                              block.cabHpA, block.cabLowA, block.cabMidA,
+                              block.cabHighA, block.cabPunchA);
+      block.cab.setSlotParams(1, block.cabPanB, block.cabSmoothB, block.cabLpB,
+                              block.cabHpB, block.cabLowB, block.cabMidB,
+                              block.cabHighB, block.cabPunchB);
       block.cab.setAutoAlign(block.cabAutoAlign);
       block.delay.setParams({block.delayTimeMs, block.delayFeedback, block.delayDamping});
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
