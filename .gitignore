@@ -4,6 +4,7 @@ libs/
 bin/
 build/
 build-win/
+dist-win/
 build-arm64/
 build-x86_64/
 build-ios/

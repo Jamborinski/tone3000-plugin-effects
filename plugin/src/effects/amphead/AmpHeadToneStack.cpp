@@ -64,6 +64,113 @@ void polyMul(const double* A, int nA, const double* B, int nB, double* out) {
       out[i + j] += A[i] * B[j];
 }
 
+// --- Common-factor cancellation for the ratio polynomials (s-domain) ------
+//
+// E(s) = [N_cur·D_noon]/[D_cur·N_noon] is formed as raw polynomial products.
+// When the cur and noon models share a factor — typically s itself (a DC
+// pole/zero pair: both products then have a zero constant term) — the ratio
+// carries an exactly-cancelling pole/zero pair. The bilinear transform maps
+// that pair to z~+1, and in finite precision the pair SPLITS: the residual
+// pole can land slightly OUTSIDE the unit circle (measured: |p|~1.00003 at
+// 0 Hz for the Dumble rock model, mid=0). longImpulseStable cannot see it
+// (the pair's residue is ~1e-6, so the impulse stays tiny), but a real
+// signal pumps the internal integrator of the DF-II realization: measured
+// 1.5e5x at 1 kHz within one second, growing ~1.00003 per sample.
+//
+// Only the EXACT common factors of s are stripped here: common leading zeros
+// (a shared factor of s, i.e. a pole/zero pair at s=0) and common trailing
+// zeros (a shared factor at s=∞, i.e. a pole/zero pair at s=∞). Approximate
+// root-matching (Durand-Kerner + tolerance) was tried and rejected: on these
+// ill-conditioned order-11..13 products it mis-fires and over-cancels factors
+// that are not actually common, killing the ftmb/ftb mid and treble filters.
+// The residual near-cancelling pairs that are NOT exact s-factors are caught
+// downstream by schurCohnStableZ (a pole outside the unit circle), which
+// routes the knob to the stable raw fallback.
+//
+// Both strips matter: the bilinear transform maps s=0 → z=+1 and s=∞ → z=-1,
+// so an unstripped common factor leaves a pole exactly on the unit circle
+// (D_z(-1) = den[n-1]·w^{n-1}·(-2)^{n-1}). longImpulseStable is blind to it
+// (residue ~1e-6) and Schur-Cogn's |λ|→1 test then flips by a few ulps
+// between adjacent knob positions — the 5d8/dmbr raw fallback died
+// non-deterministically. Stripping the EXACT common factor removes the
+// spurious marginal pole while keeping the genuine (strictly-LHP) poles.
+//
+// Polynomials are ascending powers: p[0] + p[1]·s + ... + p[n-1]·s^(n-1).
+
+static int stripCommonSpowerS(double* num, double* den, int n) {
+  // Leading: shared factor of s (pole/zero pair at s=0 → z=+1).
+  for (;;) {
+    double sn = 0.0, sd = 0.0;
+    for (int i = 0; i < n; ++i) {
+      sn = std::max(sn, std::abs(num[i]));
+      sd = std::max(sd, std::abs(den[i]));
+    }
+    if (sn <= 0.0 || sd <= 0.0) break;
+    if (std::abs(num[0]) < 1e-9 * sn && std::abs(den[0]) < 1e-9 * sd) {
+      for (int i = 0; i + 1 < n; ++i) {
+        num[i] = num[i + 1];
+        den[i] = den[i + 1];
+      }
+      --n;
+    } else {
+      break;
+    }
+  }
+  // Trailing: shared factor at s=∞ (pole/zero pair at s=∞ → z=-1). Both top
+  // coefficients ~0 means the true degree is lower; dropping n is enough
+  // (bilinearToIir reads indices 0..n-1 only). Only the COMMON case is
+  // trimmed — a lone trailing zero in den would be a genuine marginal pole.
+  for (;;) {
+    double sn = 0.0, sd = 0.0;
+    for (int i = 0; i < n; ++i) {
+      sn = std::max(sn, std::abs(num[i]));
+      sd = std::max(sd, std::abs(den[i]));
+    }
+    if (sn <= 0.0 || sd <= 0.0) break;
+    if (std::abs(num[n - 1]) < 1e-9 * sn && std::abs(den[n - 1]) < 1e-9 * sd) {
+      --n;
+    } else {
+      break;
+    }
+  }
+  return n;
+}
+
+// Schur-Cohn stability test: all roots of P(z) = c[0]·z^n + c[1]·z^{n-1} +
+// ... + c[n] inside the unit circle, for c[0] > 0. Algebraic (no
+// root-finding), so it is immune to the Durand-Kerner convergence failures
+// the older pole-checker hit on these order-4..15 denominators. This is the
+// pole-location test the impulse test lacks: a near-cancelling pole/zero
+// pair (residue ~1e-6) leaves the impulse tiny even when the pole sits just
+// outside the unit circle — exactly the z~+1 residual integrator the s^k
+// strip prevents, or any RHP-zero-derived ratio pole. Each deflation step:
+// Q(z) = [P(z) - λP*(z)]/z with λ = c[n]/c[0]; P is stable iff |λ| < 1 and
+// Q is stable. A pole at 1.00003 is resolved comfortably in double precision
+// (the 1-λ² deflation floor is ~6e-5, i.e. ~1e-12 error amplification).
+// Message thread only.
+static bool schurCohnStableZ(const double* c, int n) {
+  double a[16];
+  std::copy(c, c + n + 1, a);
+  int deg = n;
+  while (deg >= 0) {
+    const double lead = a[0];
+    if (lead <= 0.0)
+      return false;
+    if (deg == 0)
+      return true;
+    const double lam = a[deg] / lead;
+    if (std::abs(lam) >= 1.0)
+      return false;
+    const double scale = lead - lam * a[deg];  // lead·(1-λ²) > 0
+    double q[16];
+    for (int k = 0; k < deg; ++k)
+      q[k] = (a[k] - lam * a[deg - k]) / scale;
+    std::copy(q, q + deg, a);  // in-place would corrupt a[deg-k] reads
+    --deg;
+  }
+  return true;
+}
+
 // Definitive stability check: run a 20000-sample impulse through the IIR and
 // look at how it ends, not at its peak. A stable filter's impulse response
 // peaks and then DECAYS toward 0 by the end of the window; a slowly-diverging
@@ -106,6 +213,34 @@ static bool longImpulseStable(const double* b, const double* a, int n) {
   if (peak < 1e-9)
     return true;  // trivially zero-gain
   return tail < 0.5 * peak;
+}
+
+// Unity-gain anchor: the scale factor that pins |H(1 kHz)| = 1 for an IIR
+// with coefficients b/a (n of each, a[0] == 1). The pot positions of the
+// amp-head models carry a large ABSOLUTE level swing on top of their tone
+// shape (the pot's voltage-divider gain moves with it): in the
+// relative-to-noon ratio E(s) = H_cur/H_noon that leak shows up as the 1 kHz
+// (and therefore overall) level moving with the knob — e.g. the bass pot
+// read "cut the lows, boost everything else, get louder" one way and "boost
+// the lows, everything else and the overall level get quieter" the other.
+// Multiplying b by 1/|H(1 kHz)| removes exactly that level term; the shape
+// (the actual measured curve relative to the 1 kHz anchor) is untouched, and a
+// numerator-only scale cannot move a pole, so the stability gate result
+// computed before the scale stays valid. At noon E == 1, |H(1 kHz)| == 1,
+// so the anchor is a no-op there.
+static double unityAnchorScale(const double* b, const double* a, int n, double sampleRate) {
+  const double w0 = 2.0 * M_PI * 1000.0 / sampleRate;
+  double reN = 0.0, imN = 0.0, reD = 0.0, imD = 0.0;
+  for (int k = 0; k < n; ++k) {
+    const double c = std::cos(w0 * k);
+    const double s = std::sin(w0 * k);
+    reN += b[k] * c;
+    imN -= b[k] * s;  // z^-k = e^{-j w0 k}
+    reD += a[k] * c;
+    imD -= a[k] * s;
+  }
+  const double g = std::hypot(reN, imN) / std::hypot(reD, imD);
+  return (std::isfinite(g) && g > 1e-12) ? 1.0 / g : 1.0;
 }
 }  // namespace
 
@@ -268,6 +403,17 @@ void AmpHeadToneStack::updateGeneric() {
 }
 
 void AmpHeadToneStack::updateCircuit() {
+  // NOTE on delay-line state: a knob move swaps the IIR coefficients under a
+  // running DF-II delay line, carrying the previous filter's state over. A
+  // slow pole (|p|~0.9999) can pump that carried state into a brief transient
+  // under a narrowband tone that sits on the pole (measured ~74x at 1 kHz on
+  // 5d8/dmbr treble=0 with a pure 1 kHz sine). We deliberately do NOT reset the
+  // line on a knob move: (a) the transient is a pre-existing, narrowband-only
+  // artifact — with real broadband signal the carried state is incoherent with
+  // the slow pole and the burst is negligible; and (b) a hard reset makes a
+  // slow-pole filter re-ring from zero on every knob move, a ~200 ms tonal dip
+  // that is far more audible in practice than the narrowband burst. Carrying
+  // the state (the pre-existing behavior) is the better real-world tradeoff.
   const ToneStack& ts = toneStack(styleIndex);
   const double pos[kNumBands] = {
       gains[0] / 10.0, gains[1] / 10.0, gains[2] / 10.0};
@@ -301,7 +447,14 @@ void AmpHeadToneStack::updateCircuit() {
   double denE[2 * kMaxOrder]{};
   polyMul(cur.num, cur.n, noon.den, noon.n, numE);
   polyMul(cur.den, cur.n, noon.num, noon.n, denE);
-  const int nE = 2 * cur.n - 1;
+  // Strip exact common factors of s from the ratio (see stripCommonSpowerS):
+  // a shared s^k (DC pole/zero pair) leaves a near-cancelling pair at z~+1
+  // whose residual pole can land slightly outside the unit circle — invisible
+  // to the impulse gate, but pumped to 1.5e5x within a second under a real
+  // signal (Dumble rock, mid=0); a shared s=∞ factor leaves one at z=-1 and
+  // flips Schur-Cogn by ulps (5d8/dmbr raw fallback). The strips are exact:
+  // E(s) is unchanged.
+  const int nE = stripCommonSpowerS(numE, denE, 2 * cur.n - 1);
   bilinearToIir<kMaxOrder>(numE, denE, nE, sampleRate, bCoeffs, aCoeffs);
   // bilinearToIir writes nE coefficients (an (nE-1)-order filter) but leaves
   // aCoeffs[nE..] untouched. Clear them so a later lower-order fallback (or
@@ -325,17 +478,51 @@ void AmpHeadToneStack::updateCircuit() {
   // raw filters (bounded peak) and rejects the truly-unstable ratios (RHP
   // poles diverge past 1e17 well within 20000 samples). Runs on the message
   // thread only, so the 20000-sample cost is not on the audio path.
-  if (longImpulseStable(bCoeffs, aCoeffs, nE)) {
+  // juryStableZ is added as a SECOND, independent gate: the impulse test is
+  // residue-weighted and is blind to a near-cancelling pole/zero pair whose
+  // pole sits just outside the unit circle (the z~+1 residual integrator,
+  // |p|~1.00003: impulse stays ~1e-6, a real signal grows 1.00003/sample).
+  // the algebraic Schur-Cohn test sees the pole location directly. A failed
+  // vote routes the knob to the raw fallback below (stable per Routh-Hurwitz),
+  // never to a dead passthrough.
+  const bool impR = longImpulseStable(bCoeffs, aCoeffs, nE);
+  const bool scR = schurCohnStableZ(aCoeffs, nE - 1);
+  if (impR && scR) {
+    // Pin the 1 kHz level to unity so the knobs move tone, not overall
+    // level (see unityAnchorScale).
+    const double anchor = unityAnchorScale(bCoeffs, aCoeffs, nE, sampleRate);
+    for (int m = 0; m < nE; ++m)
+      bCoeffs[m] *= anchor;
     iirOrder = nE - 1;  // nE coeffs = (nE-1)-order; process() reads a[1..iirOrder]
     return;
   }
   // Ratio unstable: fall back to the raw circuit response (stable per
   // Routh-Hurwitz). The noon response will have the amp's natural voice
   // instead of flat, but the knobs work.
-  bilinearToIir<kMaxOrder>(cur.num, cur.den, cur.n, sampleRate, bCoeffs, aCoeffs);
-  std::fill(bCoeffs + cur.n, bCoeffs + kMaxOrder, 0.0);
-  std::fill(aCoeffs + cur.n, aCoeffs + kMaxOrder, 0.0);
-  iirOrder = longImpulseStable(bCoeffs, aCoeffs, cur.n) ? cur.n - 1 : 0;
+  //
+  // The raw model carries the SAME structural hazard as the ratio: some
+  // circuits (5d8/dmbr) have a pole-zero pair exactly at s=∞ (both top
+  // coefficients zero), which the bilinear transform maps to a pole on the
+  // unit circle at z=-1. longImpulseStable is blind to it (residue ~0) and
+  // Schur-Cogn's |λ|→1 test then flips by a few ulps between adjacent knob
+  // positions, so the knob dies non-deterministically. Strip the exact common
+  // factors first (the raw response is unchanged) so the transform sees only
+  // the genuine, strictly-LHP poles.
+  double rNum[kMaxOrder], rDen[kMaxOrder];
+  std::copy(cur.num, cur.num + cur.n, rNum);
+  std::copy(cur.den, cur.den + cur.n, rDen);
+  const int nR = stripCommonSpowerS(rNum, rDen, cur.n);
+  bilinearToIir<kMaxOrder>(rNum, rDen, nR, sampleRate, bCoeffs, aCoeffs);
+  std::fill(bCoeffs + nR, bCoeffs + kMaxOrder, 0.0);
+  std::fill(aCoeffs + nR, aCoeffs + kMaxOrder, 0.0);
+  // Same unity anchor on the raw path: its absolute level (the amp's voice
+  // gain) must not swing with the knobs either.
+  const double anchorRaw = unityAnchorScale(bCoeffs, aCoeffs, nR, sampleRate);
+  for (int m = 0; m < nR; ++m)
+    bCoeffs[m] *= anchorRaw;
+  const bool impF = longImpulseStable(bCoeffs, aCoeffs, nR);
+  const bool scF = schurCohnStableZ(aCoeffs, nR - 1);
+  iirOrder = (impF && scF) ? nR - 1 : 0;
 }
 
 void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {

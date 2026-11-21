@@ -22,7 +22,12 @@
  *  filter H(s) whose coefficients depend on the three pot positions; the
  *  block bilinear-transforms the s-domain coefficients into a direct-form-II
  *  transposed IIR for real-time processing (zero latency, zero allocation).
- *  The three band knobs map 1:1 to the circuit's (bass, mid, treb) pots.
+ *  The response is relative to the circuit's noon voice (E = H_cur/H_noon)
+ *  and pinned to unity gain at 1 kHz, so the knobs move tone balance at
+ *  constant overall level — the pot positions of the models carry a large
+ *  absolute level swing, and without the anchor it leaks through as the
+ *  whole signal getting louder/quieter with the knobs. The three band
+ *  knobs map 1:1 to the circuit's (bass, mid, treb) pots.
  *
  * Pre/post: like BlockEq, the module just processes; the audio path calls it
  * before the model (pre) or after (post).
