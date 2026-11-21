@@ -26,6 +26,7 @@ target_sources(DspTests PRIVATE
     src/auto_offset_tests.cpp
     src/branch_tests.cpp
     src/budget_convolver_cost_tests.cpp
+    src/cabinet_tests.cpp
     src/clipboard_tests.cpp
     src/convolution_reverb_tests.cpp
     src/dsp_tests.cpp
@@ -87,6 +88,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/BlockSpectrum.cpp
     ../plugin/src/effects/conv/ConvolutionReverb.cpp
     ../plugin/src/effects/conv/BudgetConvolver.cpp
+    ../plugin/src/effects/cabinet/IRCabinet.cpp
     ../plugin/src/effects/chorus/Chorus.cpp
     ../plugin/src/effects/delay/Delay.cpp
     ../plugin/src/LegacyParamIds.cpp
@@ -152,6 +154,7 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/reverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/conv
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/cabinet
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/wave
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/volume
     # The NAM Amp tone-stack headers (bare-include style, like the other

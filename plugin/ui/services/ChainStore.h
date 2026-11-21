@@ -69,6 +69,15 @@ public:
   // ({ blockId, irName, seconds } or { blockId, error }); call on the UI
   // thread (blocks on the backend run).
   juce::var loadConvIr(const std::string& blockId, const juce::File& file);
+  // Cabinet block: install an IR file into one of the two slots (0 = A, 1 = B).
+  // Same contract as loadConvIr ({ blockId, slot, irName, seconds } or
+  // { blockId, slot, error }); call on the UI thread.
+  juce::var loadCabinetIr(const std::string& blockId, int slot, const juce::File& file);
+  // Cabinet block: export the blended, phase-aligned IR as a 16-bit WAV.
+  // Same contract as loadCabinetIr ({ blockId, path, seconds } or
+  // { blockId, error }); call on the UI thread.
+  juce::var exportCabinetIr(const std::string& blockId, const juce::File& file,
+                            int bits, double sampleRate);
   juce::var exportConvIr(const std::string& blockId, const juce::File& file,
                          int bits, double sampleRate);
   // Convolution block: the kernel's waveform-strip data (Phase C) — or {}

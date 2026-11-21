@@ -19,6 +19,7 @@ const Kind kKindTremolo = {juce::Colour(116, 160, 245), custom_icons::kFXTremolo
 const Kind kKindCompressor = {juce::Colour(64, 224, 208), custom_icons::kFxCompressor, "Comp"};
 const Kind kKindReverb = {juce::Colour(180, 100, 220), custom_icons::kFxReverb, "Rev"};
 const Kind kKindConvolution = {juce::Colour(180, 100, 220), custom_icons::kFxConv, "Conv Rev"};
+const Kind kKindCabinet = {juce::Colour(150, 120, 90), custom_icons::kFxConv, "Cabinet"};  // reuses the conv icon (no dedicated node art)
 const Kind kKindWave = {juce::Colour(200, 200, 210), custom_icons::kFxWave, "Wave"};
 const Kind kKindVolume = {juce::Colour(220, 200, 60), custom_icons::kFxVolume, "Vol"};
 const Kind kKindTone = {juce::Colour(220, 80, 70), custom_icons::kFxTone, "Tone"};
@@ -32,6 +33,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "compressor") return kKindCompressor;
   if (effectKind == "reverb") return kKindReverb;
   if (effectKind == "convolution") return kKindConvolution;
+  if (effectKind == "cabinet") return kKindCabinet;
   if (effectKind == "wave") return kKindWave;
   if (effectKind == "volume") return kKindVolume;
   if (effectKind == "namamp") return kKindNamAmp;
@@ -39,7 +41,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
 }
 
 std::vector<juce::String> Model::paletteKinds() {
-  return {"delay", "chorus", "tremolo", "compressor", "reverb", "convolution", "wave", "volume", "namamp"};
+  return {"delay", "chorus", "tremolo", "compressor", "reverb", "convolution", "cabinet", "wave", "volume", "namamp"};
 }
 
 const char* Model::paletteLabel(const juce::String& effectKind) {

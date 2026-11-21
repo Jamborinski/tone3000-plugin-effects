@@ -71,6 +71,8 @@ public:
   // E-2: the mock never hydrates an engine; a real one would load `file` and
   // report the built kernel's length in seconds.
   juce::var loadConvIr(const std::string&, const juce::File&) override { return {}; }
+  juce::var loadCabinetIr(const std::string&, int, const juce::File&) override { return {}; }
+  juce::var exportCabinetIr(const std::string&, const juce::File&, int, double) override { return {}; }
   juce::var exportConvIr(const std::string&, const juce::File&, int, double) override { return {}; }
   void setMultiCore(bool enabled) override;
   // Recorded so self-tests can check which Settings-page edits were stored

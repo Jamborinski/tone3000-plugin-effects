@@ -240,6 +240,24 @@ public:
       which the block owns. */
   juce::var loadConvIr(const std::string& blockId, const juce::File& file);
 
+  // Cabinet block: load an IR file into one of its two slots (0 = A, 1 = B).
+  // Same contract as loadConvIr (message thread, takes chainMutex itself,
+  // synchronous build, no history push). Returns { blockId, slot, irName,
+  // irPath, irLoaded, seconds } on success; { blockId, slot, error } on
+  // failure (file not found, decode failed, over the 30 s cap, bad slot,
+  // block not a Cabinet). The path is the persisted identity (cabIrPathA/B).
+  juce::var loadCabinetIr(const std::string& blockId, int slot, const juce::File& file);
+
+  // Cabinet block: export the blended, phase-aligned IR (both slots'
+  // normalised kernels combined at the current Blend/gain settings) to
+  // `file` as a 16-bit WAV at `sampleRate`. Same contract as exportConvIr
+  // (message thread, takes chainMutex itself, no history push). Returns
+  // { blockId, path, seconds } on success; { blockId, error } on failure.
+  // `bits` is accepted for API parity with exportConvIr (the export is
+  // 16-bit in v1).
+  juce::var exportCabinetIr(const std::string& blockId, const juce::File& file,
+                            int bits, double sampleRate);
+
   // Convolution block: export the baked kernel (trim/stretch/fades +
   // pre-delay + gain + width, at `bits`/`sampleRate`) to `file`.
   // var { blockId, error } on failure; { blockId, seconds } on success.

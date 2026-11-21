@@ -159,6 +159,13 @@ const std::map<juce::String, Drive>& drives() {
          nodeFirstBlock(root);
          wait(400);
        }},
+      {"node-cab-only",
+       [](PluginRoot& root, MockBackend&) {
+         // Single cabinet block: select it so the strip shows the cabinet
+         // face (Blend / Gain A / Gain B / Inv A / Inv B) for the capture.
+         nodeFirstBlock(root);
+         wait(500);
+       }},
       {"node-toggle-live",
        [](PluginRoot& root, MockBackend&) {
          // The m02657 imitated-click proof: the user turned the strip's knobs

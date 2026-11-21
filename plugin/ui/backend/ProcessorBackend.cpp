@@ -133,6 +133,13 @@ juce::var ProcessorBackend::getConvPreview(const std::string& blockId) {
 juce::var ProcessorBackend::loadConvIr(const std::string& blockId, const juce::File& file) {
   return processor_.loadConvIr(blockId, file);
 }
+juce::var ProcessorBackend::loadCabinetIr(const std::string& blockId, int slot, const juce::File& file) {
+  return processor_.loadCabinetIr(blockId, slot, file);
+}
+juce::var ProcessorBackend::exportCabinetIr(const std::string& blockId, const juce::File& file,
+                                            int bits, double sampleRate) {
+  return processor_.exportCabinetIr(blockId, file, bits, sampleRate);
+}
 juce::var ProcessorBackend::exportConvIr(const std::string& blockId, const juce::File& file,
                                          int bits, double sampleRate) {
   return processor_.exportConvIr(blockId, file, bits, sampleRate);

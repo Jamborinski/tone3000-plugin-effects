@@ -320,6 +320,27 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty(
           "convRawSeconds", block.conv.hasIr() ? block.conv.rawSeconds() : 0.0,
           nullptr);
+      // Cabinet (EffectKind::Cabinet): same E-2 law — kernels referenced by
+      // path, plus the blend/gain/phase params the block's cabApplyParams()
+      // pushes to the engine on restore.
+      blockState.setProperty("cabBlend", block.cabBlend, nullptr);
+      blockState.setProperty("cabGainA", block.cabGainA, nullptr);
+      blockState.setProperty("cabGainB", block.cabGainB, nullptr);
+      blockState.setProperty("cabPhaseA", block.cabPhaseA, nullptr);
+      blockState.setProperty("cabPhaseB", block.cabPhaseB, nullptr);
+      blockState.setProperty("cabAutoAlign", block.cabAutoAlign, nullptr);
+      blockState.setProperty("cabIrPathA", block.cabIrPathA, nullptr);
+      blockState.setProperty("cabIrPathB", block.cabIrPathB, nullptr);
+      blockState.setProperty("cabIrNameA", block.cab.irName(0), nullptr);
+      blockState.setProperty("cabIrNameB", block.cab.irName(1), nullptr);
+      blockState.setProperty("cabIrLoadedA", block.cab.hasIr(0), nullptr);
+      blockState.setProperty("cabIrLoadedB", block.cab.hasIr(1), nullptr);
+      blockState.setProperty(
+          "cabSecondsA", block.cab.hasIr(0) ? block.cab.irSeconds(0) : 0.0,
+          nullptr);
+      blockState.setProperty(
+          "cabSecondsB", block.cab.hasIr(1) ? block.cab.irSeconds(1) : 0.0,
+          nullptr);
     }
   }
 
@@ -542,6 +563,24 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // restored separately via restoreConvIrsLocked at the restore site.
       block.convIrPath =
           blockState.getProperty("convIrPath", juce::String()).toString();
+      // Cabinet (EffectKind::Cabinet): params + the two persisted IR paths.
+      // Kernel bytes re-hydrate via restoreConvIrsLocked (which reads the
+      // stored cabPhaseA/B when baking each slot); continuous params push to
+      // the engine now so a cabinet block is live before the IR lands.
+      block.cabBlend = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabBlend", 0.0)));
+      block.cabGainA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabGainA", 0.5)));
+      block.cabGainB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabGainB", 0.5)));
+      block.cabPhaseA = static_cast<bool>(blockState.getProperty("cabPhaseA", false));
+      block.cabPhaseB = static_cast<bool>(blockState.getProperty("cabPhaseB", false));
+      block.cabAutoAlign = static_cast<bool>(blockState.getProperty("cabAutoAlign", true));
+      block.cabIrPathA =
+          blockState.getProperty("cabIrPathA", juce::String()).toString();
+      block.cabIrPathB =
+          blockState.getProperty("cabIrPathB", juce::String()).toString();
+      block.cab.setBlend(block.cabBlend);
+      block.cab.setSlotGain(0, block.cabGainA);
+      block.cab.setSlotGain(1, block.cabGainB);
+      block.cab.setAutoAlign(block.cabAutoAlign);
       block.delay.setParams({block.delayTimeMs, block.delayFeedback, block.delayDamping});
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});

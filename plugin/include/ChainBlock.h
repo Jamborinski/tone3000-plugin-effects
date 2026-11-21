@@ -17,6 +17,7 @@
 #include "Compressor.h"
 #include "Reverb.h"
 #include "ConvolutionReverb.h"
+#include "IRCabinet.h"
 #include "Wave.h"
 #include "Volume.h"
 #include "effects/amphead/AmpHeadInputFilter.h"
@@ -30,13 +31,14 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Wave, Volume };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
   if (kind == EffectKind::Compressor) return "compressor";
   if (kind == EffectKind::Reverb) return "reverb";
   if (kind == EffectKind::Convolution) return "convolution";
+  if (kind == EffectKind::Cabinet) return "cabinet";
   if (kind == EffectKind::Wave) return "wave";
   if (kind == EffectKind::Volume) return "volume";
   return "delay";
@@ -47,6 +49,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "compressor") return EffectKind::Compressor;
   if (s == "reverb") return EffectKind::Reverb;
   if (s == "convolution") return EffectKind::Convolution;
+  if (s == "cabinet") return EffectKind::Cabinet;
   if (s == "wave") return EffectKind::Wave;
   if (s == "volume") return EffectKind::Volume;
   return EffectKind::Delay;
@@ -532,6 +535,26 @@ struct ChainBlock {
   double convInCurve = 0.5; // 0 = linear, 1 = strongest -- "InCrv"
   double convOutCurve = 0.5;// 0 = linear, 1 = strongest -- "OutCrv"
   double convMod = 0.0;     // 0..1 wet-tail modulation -- "Mod" (0 = off)
+  // Cabinet (EffectKind::Cabinet): two file-loaded IRs blended (see
+  // IRCabinet.h). The per-slot chain is the cabinet's per-mic editing
+  // (load -> resample -> normalise -> convolve -> gain) with a per-slot
+  // phase invert (the zero-latency alignment; the delay form is not
+  // ported). Blend 0 = slot A only, 1 = slot B only. The IRs are session
+  // data loaded into `cab`; the paths (cabIrPathA/B) are the persisted
+  // identity, restored via restoreConvIrsLocked.
+  double cabBlend = 0.0;    // 0..1 (0 = A, 1 = B)
+  double cabGainA = 0.5;    // 0..1 stored; slot A wet level, 0.5 = 0 dB
+  double cabGainB = 0.5;    // 0..1 stored; slot B wet level, 0.5 = 0 dB
+  bool cabPhaseA = false;   // slot A phase invert (baked at load)
+  bool cabPhaseB = false;   // slot B phase invert (baked at load)
+  bool cabAutoAlign = true; // auto phase-align both slots on IR load
+  /** Mirror the cabinet block's controls into the engine in one call. */
+  void cabApplyParams() {
+    cab.setBlend(cabBlend);
+    cab.setSlotGain(0, cabGainA);
+    cab.setSlotGain(1, cabGainB);
+    cab.setAutoAlign(cabAutoAlign);
+  }
   /** Mirror the convolution block's controls into the engine in one call.
       Starts from the engine's own default Params, so the non-persisted
       fields (preMs, the fades + curves) keep their documented defaults. */
@@ -556,6 +579,7 @@ struct ChainBlock {
   Compressor compressor;
   Reverb reverb;
   ConvolutionReverb conv;
+  IRCabinet cab;
   Wave wave;
   Volume vol;
 
@@ -563,6 +587,17 @@ struct ChainBlock {
   // the engine was (re)built from, so presets/app-restart/copy can
   // re-hydrate it (TONE3000Processor::restoreConvIrsLocked). Empty = none.
   juce::String convIrPath;
+  // The source IR's bit depth, captured at load (reader->bitsPerSample); the
+  // export matches it instead of a hardcoded 16/24. 16 = unknown/mono default.
+  int convIrBits = 16;
+  // Cabinet (EffectKind::Cabinet): the two slots' source files (same E-2
+  // law as convIrPath; both restored in restoreConvIrsLocked). Empty = none.
+  juce::String cabIrPathA;
+  juce::String cabIrPathB;
+  // The two source IRs' bit depths (captured at load); the export uses the
+  // higher of the two so the better IR isn't downgraded.
+  int cabIrBitsA = 16;
+  int cabIrBitsB = 16;
 
   /** Spread-family lane hint (see Delay::setLane): tells the L/R engines
       which side of the pair this block's signal is, so the split is the same

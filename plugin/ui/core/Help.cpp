@@ -232,6 +232,14 @@ std::map<Key, String> buildTable() {
   t[Key::convOutCurve] = knobDesktop("OutCrv", "steepness of the F Out ramp (0 = linear, 100 = strongest curve).");
   t[Key::convMod] = knobDesktop("Mod", "live wet-tail modulation (0 = off): incoherent wobble added to the reverb tail, dry untouched.");
   t[Key::convIrLoad] = knobDesktop("Load IR", "pick a wav/aiff impulse response (mono, stereo or quad). The quad law folds L=(c0+c2)/sqrt(2), R=(c1+c3)/sqrt(2).");
+  t[Key::addEffectCabinet] = U("Add a Cabinet block: two IR slots you load from files and blend between.");
+  t[Key::effectCabinet] = U("Cabinet setting: adjust the value for this block.");
+  t[Key::cabBlend] = knobDesktop("Blend", "crossfade between the two cabinet IRs: 0 = slot A only, 1 = slot B only.");
+  t[Key::cabGainA] = knobDesktop("Gain A", "level of cabinet IR slot A, -24..+24 dB (0.5 = unity).");
+  t[Key::cabGainB] = knobDesktop("Gain B", "level of cabinet IR slot B, -24..+24 dB (0.5 = unity).");
+  t[Key::cabPhaseA] = knobDesktop("Inv A", "invert the polarity (sign) of cabinet IR slot A. Applied when the IR is loaded.");
+  t[Key::cabPhaseB] = knobDesktop("Inv B", "invert the polarity (sign) of cabinet IR slot B. Applied when the IR is loaded.");
+  t[Key::cabAutoAlign] = knobDesktop("Align", "auto phase-align the two cabinet IRs when the second loads: trims the later one's pre-onset samples and flips its polarity if it's inverted. Off to keep both IRs exactly as loaded.");
   t[Key::effectReverb] = U("Reverb setting: adjust the value for this block.");
   t[Key::reverbDecay] = knobDesktop("Decay", "reverb tail length, 50-3000 ms.");
   t[Key::reverbPre] = knobDesktop("Pre", "reverb pre-delay, 0-60 ms (echoes the dry before the tail).");

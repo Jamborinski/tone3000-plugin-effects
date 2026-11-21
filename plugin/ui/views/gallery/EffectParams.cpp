@@ -180,6 +180,30 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     }
     return full;
   }
+  if (k == "cabinet") {
+    // Two-IR cabinet: Blend crossfades A->B; per-slot gain (0.5 = 0 dB) and a
+    // per-slot polarity invert (baked at IR load). The two IR load buttons live
+    // on the tile face (EffectTile), not as knobs.
+    const std::vector<EffectParams> full = {
+        {&scales::fraction01(), "cabBlend", "Blend", b.cabBlend, help::Key::cabBlend},
+        {&scales::convGain(), "cabGainA", "Gain A", b.cabGainA, help::Key::cabGainA},
+        {&scales::convGain(), "cabGainB", "Gain B", b.cabGainB, help::Key::cabGainB},
+        {&scales::compPunch(), "cabPhaseA", "Inv A", b.cabPhaseA ? 1.0 : 0.0,
+         help::Key::cabPhaseA},
+        {&scales::compPunch(), "cabPhaseB", "Inv B", b.cabPhaseB ? 1.0 : 0.0,
+         help::Key::cabPhaseB},
+        {&scales::compPunch(), "cabAutoAlign", "Align", b.cabAutoAlign ? 1.0 : 0.0,
+         help::Key::cabAutoAlign},
+    };
+    if (compact) {
+      // 4x2: Blend / Gain A / Inv A over the shared trio.
+      const int sel[3] = {0, 1, 3};
+      std::vector<EffectParams> c;
+      for (int j = 0; j < 3; ++j) c.push_back(full[sel[j]]);
+      return c;
+    }
+    return full;
+  }
   if (k == "namamp") {
     // NAM Amp strip face: the amp control chain around the loaded model
     // (effects/amphead/). Nine knobs + the In/Out/Mix trio = the strip's 12

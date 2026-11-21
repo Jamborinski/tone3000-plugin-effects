@@ -79,6 +79,14 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // flashes the toast on success/failure.
   void enterConvIrFile();
   void updateConvIrLabel();
+  // Cabinet: the two per-slot IR load pickers (slot 0 = A, 1 = B) + the
+  // loaded-kernel readout refresh. Same async-guarded FileChooser pattern as
+  // the conv IR picker; installs through chain.loadCabinetIr(blockId, slot, f).
+  void enterCabinetIrFile(int slot);
+  void updateCabinetIrLabels();
+  // Cabinet: the Export save-picker (mirrors the conv Export); on OK,
+  // chain.exportCabinetIr writes the blended-IR WAV.
+  void enterCabinetExport();
   // Convolution: the Export save-picker (same async-guard pattern as the IR
   // load picker); on OK, chain.exportConvIr writes the baked kernel WAV.
   void enterConvExport();
@@ -156,6 +164,17 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // is the only launch in this JUCE build -- no showOKDialog), so it is a
   // member, guarded exactly like LocalFiles' chooser.
   std::unique_ptr<juce::FileChooser> convIrChooser_;
+
+  // Cabinet only: the two per-slot IR load controls + readouts (name +
+  // missing state). Not a KnobScale; they surface the session IRs and offer
+  // the picker, exactly like the conv IR control but doubled for A/B.
+  juce::TextButton cabIrButtonA_, cabIrButtonB_;
+  juce::Label cabIrLabelA_, cabIrLabelB_;
+  std::unique_ptr<juce::FileChooser> cabIrChooserA_, cabIrChooserB_;
+  // Cabinet only, FULL tile: the Export button (blended IR -> 16-bit/48 kHz
+  // WAV) sits in the face next to the two IR load buttons.
+  juce::TextButton cabExportButton_;
+  std::unique_ptr<juce::FileChooser> cabExportChooser_;
 
   // Convolution only, FULL tile: the Export button (baked kernel ->
   // bare-RIFF WAV, default 24-bit/48 kHz) sits in the header row, right

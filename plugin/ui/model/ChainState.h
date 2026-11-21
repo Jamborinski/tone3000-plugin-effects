@@ -229,6 +229,24 @@ struct ChainItem {
   double convSeconds = 0.0;
   double convRawSeconds = 0.0;  // the RAW IR length (Start/End face cap)
 
+  // Cabinet block (EffectKind::Cabinet): two IR slots blended together.
+  // Mirrors ChainBlock::cab* — the blend + per-IR gain (0.5 = 0 dB) + the two
+  // phase-invert toggles, plus each slot's IR identity (name/path/loaded/seconds).
+  double cabBlend = 0.0;       // 0 = slot A only, 1 = slot B only
+  double cabGainA = 0.5;       // 0..1 over -24..+24 dB (0.5 = 0 dB)
+  double cabGainB = 0.5;
+  bool cabPhaseA = false;      // sign-flip slot A (baked at IR load)
+  bool cabPhaseB = false;      // sign-flip slot B (baked at IR load)
+  bool cabAutoAlign = true;    // auto phase-align both slots on IR load
+  juce::String cabIrNameA;
+  juce::String cabIrNameB;
+  juce::String cabIrPathA;
+  juce::String cabIrPathB;
+  bool cabIrLoadedA = false;
+  bool cabIrLoadedB = false;
+  double cabSecondsA = 0.0;
+  double cabSecondsB = 0.0;
+
   // NAM Amp block (ChainBlockType::NAM_AMP): the amp control chain around a
   // NAM model. The 6-band BlockEq is unused here; these replace it.
   int ampFilterMode = 0;            // 0=Neutral,1=Warm,2=Bright

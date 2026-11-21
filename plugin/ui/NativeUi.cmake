@@ -87,6 +87,7 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/compressor"
         "${T3K_UI_DIR}/../include/effects/reverb"
         "${T3K_UI_DIR}/../include/effects/conv"
+        "${T3K_UI_DIR}/../include/effects/cabinet"
         "${T3K_UI_DIR}/../include/effects/wave"
         "${T3K_UI_DIR}/../include/effects/volume"
         "${T3K_UI_DIR}/../include/effects/amphead"

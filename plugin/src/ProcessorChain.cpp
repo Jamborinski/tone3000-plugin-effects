@@ -524,6 +524,9 @@ juce::var TONE3000Processor::loadConvIr(const std::string& blockId,
 
   // E-2: record the source path so restoration can re-hydrate.
   block->convIrPath = file.getFullPathName();
+  // Capture the source IR's bit depth for the export (match the file, not a
+  // hardcoded 16/24). 0 = the reader didn't report one -> 16 default.
+  block->convIrBits = (reader->bitsPerSample > 0) ? (int)reader->bitsPerSample : 16;
 
   // The engine was built + installed synchronously inside loadBuffer (JUCE
   // runs its background build to completion when a prepared rate is already
@@ -539,6 +542,122 @@ juce::var TONE3000Processor::loadConvIr(const std::string& blockId,
   obj->setProperty("seconds", static_cast<double>(block->conv.editedSeconds()));
   return juce::var(obj);
 }
+juce::var TONE3000Processor::loadCabinetIr(const std::string& blockId, int slot,
+                                           const juce::File& file) {
+  // Message-thread method (same contract as loadConvIr): takes the lock
+  // itself, builds the engine synchronously, so by the time this returns
+  // the slot is live. No history push: an IR load is not an undoable param
+  // change (the block's settings still are).
+  juce::ScopedLock lock(chainMutex);
+  auto base = [&]() {
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty("blockId", juce::String(blockId));
+    obj->setProperty("slot", static_cast<int>(slot));
+    return obj;
+  };
+  auto err = [&](const juce::String& message) {
+    auto* obj = base();
+    obj->setProperty("error", message);
+    return juce::var(obj);
+  };
+  const int i = juce::jlimit(0, 1, slot);
+  ChainBlock* block = findBlockById(blockId);
+  if (block == nullptr || block->type != ChainBlockType::EFFECT ||
+      block->effectKind != EffectKind::Cabinet)
+    return err("Target block is not a Cabinet block");
+  if (!file.existsAsFile())
+    return err("File not found: " + file.getFileName());
+
+  // Decode to float (same house reader path as loadConvIr): the IR's own
+  // sample rate + channel layout ride along so the engine resamples and
+  // folds (quad law) exactly once at install.
+  juce::AudioFormatManager formatManager;
+  formatManager.registerBasicFormats();
+  std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(file));
+  if (reader == nullptr)
+    return err("Could not decode " + file.getFileName() + " (use wav / aiff)");
+  const int ch = juce::jlimit(1, 4, static_cast<int>(reader->numChannels));
+  juce::AudioBuffer<float> buf(ch, static_cast<int>(reader->lengthInSamples));
+  if (!reader->read(&buf, 0, buf.getNumSamples(), 0, true, true))
+    return err("Could not read " + file.getFileName());
+
+  // The slot's current phase-invert setting bakes into the new IR (the
+  // stored bool is the persisted identity; the engine's copy mirrors it).
+  const bool invert = (i == 0) ? block->cabPhaseA : block->cabPhaseB;
+
+  juce::String loadError;
+  if (!block->cab.loadBuffer(i, buf, reader->sampleRate, invert, &loadError,
+                             file.getFileName()))
+    return err(loadError);
+
+  // E-2: record the source path so restoration can re-hydrate.
+  if (i == 0)
+    block->cabIrPathA = file.getFullPathName();
+  else
+    block->cabIrPathB = file.getFullPathName();
+  // Capture the source IR's bit depth for the export (match the file). 0 =
+  // the reader didn't report one -> 16 default.
+  const int fileBits = (reader->bitsPerSample > 0) ? (int)reader->bitsPerSample : 16;
+  if (i == 0)
+    block->cabIrBitsA = fileBits;
+  else
+    block->cabIrBitsB = fileBits;
+
+  // The engine was built + installed synchronously inside loadBuffer (JUCE
+  // builds when a prepared rate is already set), so the slot is live right
+  // now. Ship the loaded IR's name to the tile readout via the chain state.
+  bumpChainRevision();
+
+  auto* obj = base();
+  obj->setProperty("irName", block->cab.irName(i));
+  obj->setProperty("irPath", (i == 0) ? block->cabIrPathA : block->cabIrPathB);
+  obj->setProperty("irLoaded", true);
+  obj->setProperty("seconds", static_cast<double>(block->cab.irSeconds(i)));
+  return juce::var(obj);
+}
+
+juce::var TONE3000Processor::exportCabinetIr(const std::string& blockId,
+                                             const juce::File& file, int bits,
+                                             double sampleRate) {
+  // Message-thread method (same contract as exportConvIr): takes the lock,
+  // builds + writes the file synchronously. No history push: an export is a
+  // read of the block's current settings, not a change.
+  juce::ScopedLock lock(chainMutex);
+  auto err = [&](const juce::String& message) {
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty("blockId", juce::String(blockId));
+    obj->setProperty("error", message);
+    return juce::var(obj);
+  };
+  ChainBlock* block = findBlockById(blockId);
+  if (block == nullptr || block->type != ChainBlockType::EFFECT ||
+      block->effectKind != EffectKind::Cabinet)
+    return err("Target block is not a Cabinet block");
+  if (!block->cab.hasIr(0) && !block->cab.hasIr(1))
+    return err("No IR loaded in this block");
+
+  // exportBlendedIr writes the WAV itself (the house WavAudioFormat pattern)
+  // and returns the full path, or {} + *error on failure. sampleRate <= 0 ->
+  // the engine picks the higher of the two loaded IRs' rates; bits <= 0 ->
+  // the higher of the two source IRs' bit depths (match the file, don't
+  // downgrade a 24-bit / 96 kHz IR).
+  const int outBits = (bits <= 0)
+                          ? juce::jlimit(16, 32, std::max(block->cabIrBitsA, block->cabIrBitsB))
+                          : juce::jlimit(16, 32, bits);
+  juce::String buildError;
+  const juce::String path =
+      block->cab.exportBlendedIr(file, sampleRate, outBits, &buildError);
+  if (path.isEmpty())
+    return err(buildError.isEmpty() ? "IR export failed" : buildError);
+
+  auto* obj = new juce::DynamicObject();
+  obj->setProperty("blockId", juce::String(blockId));
+  obj->setProperty("path", path);
+  obj->setProperty("seconds",
+                   std::max(block->cab.irSeconds(0), block->cab.irSeconds(1)));
+  return juce::var(obj);
+}
+
 juce::var TONE3000Processor::exportConvIr(const std::string& blockId,
                                           const juce::File& file, int bits,
                                           double sampleRate) {
@@ -559,8 +678,14 @@ juce::var TONE3000Processor::exportConvIr(const std::string& blockId,
   if (!block->conv.hasIr())
     return err("No IR loaded in this block");
 
-  const int outBits = juce::jlimit(16, 32, bits);
-  const double outRate = juce::jlimit(30000.0, 192000.0, sampleRate);
+  // bits / sampleRate <= 0 -> match the source IR (its captured bit depth +
+  // its own rate) so the export doesn't downgrade a 24-bit / 96 kHz IR.
+  const int outBits = (bits <= 0) ? juce::jlimit(16, 32, block->convIrBits)
+                                  : juce::jlimit(16, 32, bits);
+  const double srcRate = block->conv.rawRate();
+  const double outRate = (sampleRate <= 0.0)
+                             ? (srcRate > 0.0 ? srcRate : 48000.0)
+                             : juce::jlimit(30000.0, 192000.0, sampleRate);
 
   juce::String buildError;
   const juce::AudioBuffer<float> kernel = block->conv.exportKernel(outRate, &buildError);
@@ -628,6 +753,7 @@ void restoreConvIrInBlock(ChainBlock& b) {
     return;
   juce::String loadError;
   b.conv.loadBuffer(buf, reader->sampleRate, &loadError, f.getFileName());
+  b.convIrBits = (reader->bitsPerSample > 0) ? (int)reader->bitsPerSample : 16;
   // Seed the active width from the IR type (the restore path mirrors the UI
   // load path, so the block's convWidthMono / convWidthStereo slots stay
   // coherent after a duplicate, paste, or app-restart re-hydrate).
@@ -636,6 +762,41 @@ void restoreConvIrInBlock(ChainBlock& b) {
     b.conv.setParams(b.convParams());
   }
 }
+// Cabinet (EffectKind::Cabinet): re-hydrate both slots from their persisted
+// paths (same E-2 law as the conv block). Each slot is independent: a
+// missing/undecodable file leaves that slot empty (the UI's IR-missing
+// recovery state + Load-IR re-hydrates), the other still restores.
+void restoreCabinetIrInBlock(ChainBlock& b) {
+  if (b.type != ChainBlockType::EFFECT || b.effectKind != EffectKind::Cabinet)
+    return;
+  auto restoreSlot = [&](int i, const juce::String& path) {
+    if (path.isEmpty() || b.cab.hasIr(i))
+      return;
+    const juce::File f(path);
+    if (!f.existsAsFile())
+      return;
+    juce::AudioFormatManager formatManager;
+    formatManager.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formatManager.createReaderFor(f));
+    if (reader == nullptr)
+      return;
+    const int ch = juce::jlimit(1, 4, static_cast<int>(reader->numChannels));
+    juce::AudioBuffer<float> buf(ch, static_cast<int>(reader->lengthInSamples));
+    if (!reader->read(&buf, 0, buf.getNumSamples(), 0, true, true))
+      return;
+    const bool invert = (i == 0) ? b.cabPhaseA : b.cabPhaseB;
+    juce::String loadError;
+    b.cab.loadBuffer(i, buf, reader->sampleRate, invert, &loadError,
+                     f.getFileName());
+    const int fileBits = (reader->bitsPerSample > 0) ? (int)reader->bitsPerSample : 16;
+    if (i == 0)
+      b.cabIrBitsA = fileBits;
+    else
+      b.cabIrBitsB = fileBits;
+  };
+  restoreSlot(0, b.cabIrPathA);
+  restoreSlot(1, b.cabIrPathB);
+}
 }  // namespace
 
 void TONE3000Processor::restoreConvIrsLocked() {
@@ -643,8 +804,10 @@ void TONE3000Processor::restoreConvIrsLocked() {
   // (app start, preset, duplicate, paste) is already locked.
   for (Lane& l : lanes)
     for (auto& b : l)
-      if (b != nullptr)
+      if (b != nullptr) {
         restoreConvIrInBlock(*b);
+        restoreCabinetIrInBlock(*b);
+      }
 }
 
 
@@ -1381,6 +1544,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     bool convIrLoaded = false;  // the engine actually holds the IR (else: file missing)
     double convSeconds = 0.0;   // the edited kernel's length (time readout)
     double convRawSeconds = 0.0;  // the raw IR length (Start/End face cap)
+    // Cabinet (Cabinet kind): two file-loaded IRs + blend.
+    double cabBlend = 0.0;    // 0 = A, 1 = B
+    double cabGainA = 0.5, cabGainB = 0.5;  // 0.5 = 0 dB per slot
+    bool cabPhaseA = false, cabPhaseB = false;  // per-slot phase invert
+    bool cabAutoAlign = true;  // auto phase-align both slots on IR load
+    juce::String cabIrNameA, cabIrNameB;  // display only (session data)
+    juce::String cabIrPathA, cabIrPathB;  // source files (restore identity)
+    bool cabIrLoadedA = false, cabIrLoadedB = false;
+    double cabSecondsA = 0.0, cabSecondsB = 0.0;
     // NAM Amp block (NAM_AMP): the amp control chain around the model.
     bool isNamAmp = false;
     int ampFilterMode = 0;
@@ -1549,6 +1721,20 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
               block->conv.hasIr() ? block->conv.editedSeconds() : 0.0;
           row.convRawSeconds =
               block->conv.hasIr() ? block->conv.rawSeconds() : 0.0;
+          row.cabBlend = block->cabBlend;
+          row.cabGainA = block->cabGainA;
+          row.cabGainB = block->cabGainB;
+          row.cabPhaseA = block->cabPhaseA;
+          row.cabPhaseB = block->cabPhaseB;
+          row.cabAutoAlign = block->cabAutoAlign;
+          row.cabIrNameA = block->cab.irName(0);
+          row.cabIrNameB = block->cab.irName(1);
+          row.cabIrPathA = block->cabIrPathA;
+          row.cabIrPathB = block->cabIrPathB;
+          row.cabIrLoadedA = block->cab.hasIr(0);
+          row.cabIrLoadedB = block->cab.hasIr(1);
+          row.cabSecondsA = block->cab.hasIr(0) ? block->cab.irSeconds(0) : 0.0;
+          row.cabSecondsB = block->cab.hasIr(1) ? block->cab.irSeconds(1) : 0.0;
           row.enabled = block->enabled;
           row.inputGain = block->inputGainNormalized;
           row.outputGain = block->outputGainNormalized;
@@ -1764,6 +1950,32 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           item->setProperty("convSeconds", row.convSeconds);
         if (row.convRawSeconds > 0.0)
           item->setProperty("convRawSeconds", row.convRawSeconds);
+        // Cabinet block: the blend/gain/phase params ride the params object
+        // (like the conv params); the per-slot IR identity is item-level
+        // (display only + restore path; the IR data itself is session and
+        // does not persist).
+        params->setProperty("cabBlend", row.cabBlend);
+        params->setProperty("cabGainA", row.cabGainA);
+        params->setProperty("cabGainB", row.cabGainB);
+        params->setProperty("cabPhaseA", row.cabPhaseA ? 1.0 : 0.0);
+        params->setProperty("cabPhaseB", row.cabPhaseB ? 1.0 : 0.0);
+        params->setProperty("cabAutoAlign", row.cabAutoAlign ? 1.0 : 0.0);
+        if (row.cabIrNameA.isNotEmpty())
+          item->setProperty("cabIrNameA", row.cabIrNameA);
+        if (row.cabIrNameB.isNotEmpty())
+          item->setProperty("cabIrNameB", row.cabIrNameB);
+        if (row.cabIrPathA.isNotEmpty())
+          item->setProperty("cabIrPathA", row.cabIrPathA);
+        if (row.cabIrPathB.isNotEmpty())
+          item->setProperty("cabIrPathB", row.cabIrPathB);
+        if (row.cabIrLoadedA)
+          item->setProperty("cabIrLoadedA", true);
+        if (row.cabIrLoadedB)
+          item->setProperty("cabIrLoadedB", true);
+        if (row.cabSecondsA > 0.0)
+          item->setProperty("cabSecondsA", row.cabSecondsA);
+        if (row.cabSecondsB > 0.0)
+          item->setProperty("cabSecondsB", row.cabSecondsB);
         item->setProperty("params", juce::var(params.get()));
         chainArray.add(juce::var(item.get()));
         continue;
@@ -2244,7 +2456,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "volume" ||
                              param == "compRatio" || param == "compAttackMs" ||
                              param == "compReleaseMs" || param == "compToneDb" ||
-                             param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod";
+                             param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod" || param == "cabBlend" || param == "cabGainA" || param == "cabGainB" || param == "cabPhaseA" || param == "cabPhaseB" || param == "cabAutoAlign";
   const bool isContinuous = param == "inputGain" || param == "outputGain" || param == "mix" ||
                             isEffectParam ||
                             param == "ampToneStackBass" || param == "ampToneStackMid" ||
@@ -2658,6 +2870,27 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "convMod") {
     block->convMod = juce::jlimit(0.0, 1.0, value);
     block->conv.setParams(block->convParams());
+  }
+  // Cabinet (EffectKind::Cabinet): the continuous params (blend, per-IR gain)
+  // map straight onto the engine; the two phase-invert toggles store state
+  // that is BAKED into the engine at the next IR load (loadCabinetIr / restore
+  // both read cabPhaseA/B) — the loaded kernel is not rebuilt live.
+  else if (param == "cabBlend") {
+    block->cabBlend = juce::jlimit(0.0, 1.0, value);
+    block->cab.setBlend(block->cabBlend);
+  } else if (param == "cabGainA") {
+    block->cabGainA = juce::jlimit(0.0, 1.0, value);
+    block->cab.setSlotGain(0, block->cabGainA);
+  } else if (param == "cabGainB") {
+    block->cabGainB = juce::jlimit(0.0, 1.0, value);
+    block->cab.setSlotGain(1, block->cabGainB);
+  } else if (param == "cabPhaseA") {
+    block->cabPhaseA = (value > 0.5);
+  } else if (param == "cabPhaseB") {
+    block->cabPhaseB = (value > 0.5);
+  } else if (param == "cabAutoAlign") {
+    block->cabAutoAlign = (value > 0.5);
+    block->cab.setAutoAlign(block->cabAutoAlign);
   }
 
   // Continuous drags settle into one bump after the gesture ends; discrete

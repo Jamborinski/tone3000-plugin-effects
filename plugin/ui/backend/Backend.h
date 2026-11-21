@@ -82,6 +82,14 @@ public:
   virtual bool setBlockParam(const std::string& blockId, const juce::String& param, double value) = 0;
   // Convolution block: install an IR file (see TONE3000Processor::loadConvIr).
   virtual juce::var loadConvIr(const std::string& blockId, const juce::File& file) = 0;
+  // Cabinet block: install an IR file into one of the two slots (0 = A, 1 = B).
+  // See TONE3000Processor::loadCabinetIr.
+  virtual juce::var loadCabinetIr(const std::string& blockId, int slot, const juce::File& file) = 0;
+  // Cabinet block: export the blended, phase-aligned IR as a 16-bit WAV
+  // (see TONE3000Processor::exportCabinetIr). var { blockId, path, seconds }
+  // on success; { blockId, error } on failure.
+  virtual juce::var exportCabinetIr(const std::string& blockId, const juce::File& file,
+                                    int bits, double sampleRate) = 0;
   // Convolution block: export the baked kernel as WAV (see
   // TONE3000Processor::exportConvIr). var { blockId, error } on failure.
   virtual juce::var exportConvIr(const std::string& blockId, const juce::File& file,

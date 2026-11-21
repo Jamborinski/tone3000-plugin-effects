@@ -263,6 +263,21 @@ ChainItem parseItem(const juce::var& v) {
     item.convIrLoaded = boolean(v, "convIrLoaded", false);
     item.convSeconds = num(v, "convSeconds", 0.0);
     item.convRawSeconds = num(v, "convRawSeconds", 0.0);
+    // Cabinet block controls (params) + two IR slots' identity (item level).
+    item.cabBlend = num(v["params"], "cabBlend", 0.0);
+    item.cabGainA = num(v["params"], "cabGainA", 0.5);
+    item.cabGainB = num(v["params"], "cabGainB", 0.5);
+    item.cabPhaseA = boolean(v["params"], "cabPhaseA", false);
+    item.cabPhaseB = boolean(v["params"], "cabPhaseB", false);
+    item.cabAutoAlign = boolean(v["params"], "cabAutoAlign", true);
+    item.cabIrNameA = str(v, "cabIrNameA", "");
+    item.cabIrNameB = str(v, "cabIrNameB", "");
+    item.cabIrPathA = str(v, "cabIrPathA", "");
+    item.cabIrPathB = str(v, "cabIrPathB", "");
+    item.cabIrLoadedA = boolean(v, "cabIrLoadedA", false);
+    item.cabIrLoadedB = boolean(v, "cabIrLoadedB", false);
+    item.cabSecondsA = num(v, "cabSecondsA", 0.0);
+    item.cabSecondsB = num(v, "cabSecondsB", 0.0);
     item.params = parseParams(v["params"]);
     return item;
   }

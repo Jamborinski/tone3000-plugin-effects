@@ -53,6 +53,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Chorus) return audio_icons::kChorus;
   if (kind == EffectKind::Tremolo) return audio_icons::kTremolo;
   if (kind == EffectKind::Convolution) return audio_icons::kConvolution;
+  if (kind == EffectKind::Cabinet) return audio_icons::kCabinet;  // dedicated cabinet (speaker-cone) art
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
   return nullptr;
 }
@@ -98,6 +99,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Chorus) return audio_icons::kChorusNode;
   if (kind == EffectKind::Tremolo) return audio_icons::kTremoloNode;
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
+  if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
   if (kind == EffectKind::Volume) return audio_icons::kVolumeNode;
   return nullptr;
 }

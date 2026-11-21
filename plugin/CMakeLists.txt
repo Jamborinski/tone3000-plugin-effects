@@ -370,6 +370,8 @@ target_sources(${PROJECT_NAME}
         src/effects/conv/ConvolutionReverb.cpp
         include/effects/conv/BudgetConvolver.h
         src/effects/conv/BudgetConvolver.cpp
+        include/effects/cabinet/IRCabinet.h
+        src/effects/cabinet/IRCabinet.cpp
         include/ImageDeck.h
         include/Spread.h
         src/Spread.cpp
@@ -499,6 +501,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/reverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/conv
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/cabinet
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/wave
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/volume
         ${CMAKE_CURRENT_SOURCE_DIR}/NeuralAmpModelerCore

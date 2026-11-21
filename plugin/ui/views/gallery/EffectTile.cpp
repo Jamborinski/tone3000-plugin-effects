@@ -575,6 +575,30 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   // effect block is a different act from swapping a model tone, so a plain
   // FileChooser here, wired to the block's loadConvIr, and a live name/length
   // readout. The five knobs (Gain/Width/Start/End/Length) come from knobs().
+  if (block_.effectKind == "cabinet") {
+    // Two-IR cabinet: one Load/Change-IR button + readout per slot (A/B). The
+    // knobs (Blend / Gain A / Gain B / Inv A / Inv B) come from knobs().
+    for (int slot = 0; slot < 2; ++slot) {
+      auto& btn = (slot == 0) ? cabIrButtonA_ : cabIrButtonB_;
+      auto& lbl = (slot == 0) ? cabIrLabelA_ : cabIrLabelB_;
+      const juce::String name = (slot == 0) ? block_.cabIrNameA : block_.cabIrNameB;
+      btn.setButtonText(name.isNotEmpty() ? "Change IR" : "Load IR");
+      btn.setHelpText(help::text(help::Key::convIrLoad));
+      const int captured = slot;
+      btn.onClick = [this, captured] { this->enterCabinetIrFile(captured); };
+      addAndMakeVisible(btn);
+      lbl.setFont(Fonts::sans(11));
+      lbl.setColour(juce::Label::textColourId, theme::kGray);
+      addAndMakeVisible(lbl);
+    }
+    cabExportButton_.setButtonText("Export");
+    cabExportButton_.setHelpText(juce::String(juce::CharPointer_UTF8(
+        "Export the blended cabinet IRs as a single 24-bit WAV at the higher "
+        "loaded IR's sample rate; the save dialog's filename is editable")));
+    cabExportButton_.onClick = [this] { this->enterCabinetExport(); };
+    addAndMakeVisible(cabExportButton_);
+    updateCabinetIrLabels();
+  }
   if (block_.effectKind == "convolution") {
     convIrButton_.setButtonText(block_.convIrName.isNotEmpty() ? "Change IR" : "Load IR");
     convIrButton_.setHelpText(help::text(help::Key::convIrLoad));
@@ -1188,6 +1212,123 @@ void EffectTile::updateConvIrLabel() {
   convIrButton_.setHelpText(help::text(help::Key::convIrLoad));
 }
 
+void EffectTile::enterCabinetIrFile(int slot) {
+  if (block_.effectKind != "cabinet")
+    return;
+  const bool isA = (slot == 0);
+  // Re-entry guard per slot (a request while that dialog is up is resolved as
+  // cancelled), exactly like the conv IR picker. The chooser is a member
+  // outliving the async callback; a WeakReference guards against us vanishing.
+  auto& chooser = isA ? cabIrChooserA_ : cabIrChooserB_;
+  if (chooser != nullptr)
+    return;
+  // Mono / stereo / quad wav (the quad law folds the rear pair on load);
+  // aiff too - both decode through the house basic-formats reader.
+  chooser = std::make_unique<juce::FileChooser>("Load IR",
+                                                juce::File{},
+                                                juce::String("*.wav;*.wave;*.aiff;*.aif"));
+  const auto target = blockId();
+  juce::WeakReference<EffectTile> self(this);
+  chooser->launchAsync(juce::FileBrowserComponent::openMode |
+                           juce::FileBrowserComponent::canSelectFiles,
+                       [self, target, slot](const juce::FileChooser& c) {
+                         if (self == nullptr)
+                           return;
+                         juce::MessageManager::callAsync([self, slot] {
+                           if (self != nullptr)
+                             (slot == 0 ? self->cabIrChooserA_ : self->cabIrChooserB_)
+                                 .reset();
+                         });
+                         const auto results = c.getResults();
+                         if (results.isEmpty())
+                           return;
+                         const juce::var res = self->services().chain.loadCabinetIr(
+                             target, slot, results.getReference(0));
+                         const juce::String error = res["error"].toString();
+                         if (error.isNotEmpty()) {
+                           self->services().toast.show(error);
+                           return;
+                         }
+                         const juce::String name = res["irName"].toString();
+                         self->services().toast.show(name.isEmpty()
+                                                         ? juce::String("IR loaded")
+                                                         : name + juce::String(" loaded"));
+                         self->updateCabinetIrLabels();
+                       });
+}
+
+void EffectTile::enterCabinetExport() {
+  if (block_.effectKind != "cabinet")
+    return;
+  // Re-entry guard (a request while the save dialog is up is cancelled),
+  // exactly like the conv Export picker. The chooser is a member outliving the
+  // async callback; a WeakReference guards against us vanishing.
+  if (cabExportChooser_ != nullptr)
+    return;
+  cabExportChooser_ = std::make_unique<juce::FileChooser>("Export IR",
+                                                          juce::File{},
+                                                          juce::String("*.wav"));
+  const auto target = blockId();
+  juce::WeakReference<EffectTile> self(this);
+  cabExportChooser_->launchAsync(
+      juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
+      [self, target](const juce::FileChooser& c) {
+        if (self == nullptr)
+          return;
+        juce::MessageManager::callAsync([self] {
+          if (self != nullptr)
+            self->cabExportChooser_.reset();
+        });
+        const auto results = c.getResults();
+        if (results.isEmpty())
+          return;
+        const juce::var res = self->services().chain.exportCabinetIr(
+            target, results.getReference(0), 24, 0.0);
+        const juce::String error = res["error"].toString();
+        if (error.isNotEmpty()) {
+          self->services().toast.show(error);
+          return;
+        }
+        const juce::String path = res["path"].toString();
+        self->services().toast.show(path.isEmpty()
+                                        ? juce::String("IR exported")
+                                        : juce::String("IR exported"));
+      });
+}
+
+void EffectTile::updateCabinetIrLabels() {
+  if (block_.effectKind != "cabinet")
+    return;
+  for (int slot = 0; slot < 2; ++slot) {
+    auto& btn = (slot == 0) ? cabIrButtonA_ : cabIrButtonB_;
+    auto& lbl = (slot == 0) ? cabIrLabelA_ : cabIrLabelB_;
+    const juce::String name = (slot == 0) ? block_.cabIrNameA : block_.cabIrNameB;
+    const bool loaded = (slot == 0) ? block_.cabIrLoadedA : block_.cabIrLoadedB;
+    const double secs = (slot == 0) ? block_.cabSecondsA : block_.cabSecondsB;
+    const juce::String secondsText = (secs > 0.0005)
+        ? juce::String(secs, 2) + juce::String(" s")
+        : juce::String();
+    if (loaded && name.isNotEmpty()) {
+      const juce::String meta =
+          (compact_ && secondsText.isNotEmpty())
+              ? juce::String(juce::CharPointer_UTF8 (" \u00B7 ")) + secondsText
+              : juce::String();
+      lbl.setText(name + meta, juce::dontSendNotification);
+      btn.setButtonText("Change IR");
+    } else if (name.isNotEmpty()) {
+      // Identity persisted but engine not hydrated (file missing on this
+      // machine) - the Load-IR button re-hydrates.
+      lbl.setText(juce::String(juce::CharPointer_UTF8 ("IR FILE MISSING \u2014 ")) + name,
+                  juce::dontSendNotification);
+      btn.setButtonText("Load IR");
+    } else {
+      lbl.setText("No IR loaded", juce::dontSendNotification);
+      btn.setButtonText("Load IR");
+    }
+    btn.setHelpText(help::text(help::Key::convIrLoad));
+  }
+}
+
 void EffectTile::openConvCurveBand(Knob* anchor) {
   if (block_.effectKind != "convolution" || compact_ || anchor == nullptr)
     return;
@@ -1258,7 +1399,7 @@ void EffectTile::enterConvExport() {
           ? juce::File(block_.convIrName).getFileNameWithoutExtension()
           : juce::String("conv_ir");
   const juce::String defName =
-      base + "_exported_48k24" + juce::File::getSeparatorString() + "untitled.wav";
+      base + "_exported" + juce::File::getSeparatorString() + "untitled.wav";
   convExporting_ = true;
   convExportChooser_ =
       std::make_unique<juce::FileChooser>("Export IR", juce::File{}, "*.wav");
@@ -1279,10 +1420,11 @@ void EffectTile::enterConvExport() {
         const juce::File dest0 = chooser.getResult();
         if (dest0 == juce::File())  // cancelled
           return;
-        // Default 24-bit / 48 kHz; the chosen path's extension decides the
-        // format (WAV is the only writer we ship for this).
+        // Match the source IR's bit depth + sample rate (the backend reads the
+        // captured depth + the IR's own rate); the chosen path's extension
+        // decides the format (WAV is the only writer we ship for this).
         const juce::var res =
-            self->services().chain.exportConvIr(target, dest0, 24, 48000.0);
+            self->services().chain.exportConvIr(target, dest0, 0, 0.0);
         const juce::String error = res["error"].toString();
         if (error.isNotEmpty()) {
           self->services().toast.show("Export failed: " + error);
