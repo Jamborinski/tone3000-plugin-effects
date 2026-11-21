@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2fe3b46f865601ac5731fab7f8f7e825ba2c4e3902dd3f93c205511afd4c96d3",
+  "pageVersion": "sha256:cafc8e185d1612c7da6bd019d84ee2e3f594650275213e7a823fd6ce0f216844",
   "claims": [
     {
       "id": "claim_2e79f0d644c648b78ca40190d3145e2a",
@@ -26,27 +26,27 @@
         },
         {
           "resource": "repo://plugin/ui/services/UiPrefs.h",
-          "version": "repo-file-v1:sha256:78f45663d871343ac9b62a04129fbb5338b6e8cee510a287ee18f6cc3c15ac4b"
+          "version": "repo-file-v1:sha256:8224dac6832cd9ad3951db18763994db78666713c8c95b8db998459810825d7d"
         },
         {
           "resource": "repo://plugin/ui/views/PluginHeader.cpp",
-          "version": "repo-file-v1:sha256:d8510ec1692fb9f72c6594184be1f5524284616d03cbe1f87ba0494c736bca51"
+          "version": "repo-file-v1:sha256:259a9371f64b3052c337684e953b15f41319019ebf061d3cd639738df5dc0fd0"
         }
       ]
     },
     {
       "id": "claim_16650598556048e3b397f2915a50f702",
-      "statement": "The DAW-host state blob (getStateInformation at plugin/src/ProcessorState.cpp:611, setStateInformation at :677) is `T3KB` magic (kStateMagic, :35) + one format-flag byte + payload: flag 1 = gzip (8-byte LITTLE-ENDIAN original size + a zlib-wrapped stream from juce::GZIPCompressorOutputStream) — the block state now also carries waveLevel/waveShape/volume for the Wave/Volume blocks (save :229-231, load :375-380, re-arming each engine's setParams before prepareBlockForChainRate).",
+      "statement": "The DAW-host state blob (getStateInformation at plugin/src/ProcessorState.cpp:611, setStateInformation at :677) is `T3KB` magic (kStateMagic, :35) + one format-flag byte + payload: flag 1 = gzip (8-byte LITTLE-ENDIAN original size + a zlib-wrapped stream from juce::GZIPCompressorOutputStream) — the block state carries waveLevel/waveShape/volume for the Wave/Volume blocks (save :229-231, load :375-380, re-arming each engine's setParams before prepareBlockForChainRate). (The 19 SpringReverb spr* fields that also lived in this blob were removed with the Spring Reverb reversion, 2026-11-21.)",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:072f42a7b63412009e4126d1c1dbee3345e442bac0adfef9310263809808e2ae"
+          "version": "repo-file-v1:sha256:bf3ebb017387f4a1962122e46dca24580161e60e866bf92955563692b7a5c2e2"
         }
       ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-10-22T15:01:43.911Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T22:44:40.931Z"
   }
 }

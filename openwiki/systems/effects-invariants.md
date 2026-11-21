@@ -39,8 +39,6 @@ sources:
     resource: repo://plugin/include/effects/wave/Wave.h
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
-  - id: openwiki-source-4b8e7dce368774e92d99ea30
-    resource: repo://test/CMakeLists.txt
   - id: openwiki-source-22db8812ec3771683e6a7ddc
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
@@ -54,7 +52,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T15:01:43.911Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-21T19:18:32.063Z
+    at: 2026-11-21T22:44:40.931Z
 ---
 
 

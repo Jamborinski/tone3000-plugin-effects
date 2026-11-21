@@ -48,14 +48,10 @@ sources:
     resource: repo://test/src/state_size_tests.cpp
   - id: openwiki-source-a9b10161f0531edad6c09d8e
     resource: repo://test/src/strip_knob_tests.cpp
-  - id: openwiki-source-00b5c75e01afdd1121a90675
-    resource: repo://test/src/volume_tests.cpp
-  - id: openwiki-source-01eb32605666555598830605
-    resource: repo://test/src/wave_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-21T06:59:27.926Z
+    at: 2026-11-21T22:44:40.931Z
 ---
 
 # DSP test suite (DspTests)

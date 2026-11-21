@@ -4,7 +4,7 @@ title: "NAM Amp tone stack"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-20T22:47:10.801Z
+    at: 2026-11-21T22:44:40.931Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h

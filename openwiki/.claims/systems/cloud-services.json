@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7a0e3c8b98a0dee71d8b1906585e6c832f55de9d46a5f8dc5dd25e2db6f16c5b",
+  "pageVersion": "sha256:88ed303d4218342b2807632b3d9b07de0cc1f777cd0d66dbfb21c0c38db5e9cd",
   "claims": [
     {
       "id": "claim_1e4d5ebd51294e05b3d66af2b97ecc71",
@@ -8,11 +8,11 @@
       "evidence": [
         {
           "resource": "repo://.env.example",
-          "version": "repo-file-v1:sha256:46b33d92d331b77f531f4a6e8f7a91fc4bc5296c2364b43c5f6666ff9c921803"
+          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:2833d5ef946fc18137a14f31201d3ed2687a08ad878fd3964e4774f620bb8f88"
+          "version": "repo-file-v1:sha256:027a251e2b5ea0223489f0ee6a95e14514e27512b39c1d31c5a6a36af4f1b430"
         }
       ]
     },
@@ -42,7 +42,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/services/Tone3000Session.h",
-          "version": "repo-file-v1:sha256:6da213a61ed137b4e247c63debee0b04af8f3d7aa5d53762522259bed00141cb"
+          "version": "repo-file-v1:sha256:365dbc03a3801d07fcc148962c89ff5cd24989a912db4ca27705c007cde34ead"
         }
       ]
     },
@@ -62,7 +62,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:2833d5ef946fc18137a14f31201d3ed2687a08ad878fd3964e4774f620bb8f88"
+          "version": "repo-file-v1:sha256:027a251e2b5ea0223489f0ee6a95e14514e27512b39c1d31c5a6a36af4f1b430"
         },
         {
           "resource": "repo://plugin/ui/services/Tone3000Client.h",
@@ -76,7 +76,7 @@
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-10-22T00:04:34.217Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T22:44:40.931Z"
   }
 }

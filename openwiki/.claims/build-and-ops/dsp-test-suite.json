@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f625b9fbee421aa6ba03713791999ef0edff92ef5897353a2ce5b9e282e158a0",
+  "pageVersion": "sha256:2810c947bfefd8e6c9f2b5e29df2d31f5bf299e33a0b6472390cf23c4d01a333",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -89,16 +89,6 @@
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
           "version": "repo-file-v1:sha256:68c6d057dbb6e9035276fb6e95fc6517a09023fe5171e4a6b2ee0c2149e27188"
-        }
-      ]
-    },
-    {
-      "id": "claim_76ef652039d54119b5a86740771c8e5b",
-      "statement": "DspTests is a JUCE console app (juce_add_console_app) whose target_sources list compiles the real plugin sources straight from the plugin tree so the tests exercise the real processor, not a copy. After the repo-organization reorg the fork-only effect engines are listed from their new subdirectories: ../plugin/src/effects/conv/ConvolutionReverb.cpp, ../plugin/src/effects/conv/BudgetConvolver.cpp, ../plugin/src/effects/chorus/Chorus.cpp, ../plugin/src/effects/delay/Delay.cpp, plus the upstream-owned flat plugin/src files (AutoOffset.cpp, BlockEq.cpp, BlockSpectrum.cpp, LegacyParamIds.cpp, MidiMapper.cpp, NamEngine.cpp, PresetFile.cpp, PresetManager.cpp, Processor.cpp, ProcessorChain.cpp, ProcessorHistory.cpp, ProcessorModelLoader.cpp, ProcessorPresets.cpp, ProcessorState.cpp, Spread.cpp, StandaloneStateAutosave.cpp, PitchShift.cpp, StereoOffset.cpp, TunerDetector.cpp).",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -237,24 +227,6 @@
       ]
     },
     {
-      "id": "claim_b5810747b0c24d7fa17b491c6c9dd43c",
-      "statement": "Suite-size history (the state-size pass and after): 560 after the state-size closeout (728e144 + 9f34a3f); 575 after the conv wet-clip + Settings/Export-kernel pass (WetClip* + ConvIrExport* in convolution_reverb_tests.cpp); 579 after the face-rework pass (44a78ea: mod click-index/tap-body tests + ConvDwell scale tests); 581 after the 2026-10-21 conv strip-face closeout (9a5c3c8: ProcessorTest.ConvIrLoadResetsTrimWindowAndTime + ConvTrimScaleTest.CapIsRawLengthRoundedUp; conv Mod tests tanh-framed: ModLayerClipClickHunt + ModClipDisabledIsBitExact); 584 after the 2026-10-21 mod-click closeout (2b04a71: ConvolutionReverb.ModTapSmoothingLaw + TwoFreshEnginesSameModLayer shared-baseline law tests); 604 after the Wave + Volume block pass (6813cb5: test/src/wave_tests.cpp — 11 tests incl. WaveChain end-to-end — and test/src/volume_tests.cpp — 9 tests incl. VolumeChain end-to-end; node_model_tests.cpp palette asserts 8 kinds). Lower-bound; never assert stale totals.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
-        },
-        {
-          "resource": "repo://test/src/volume_tests.cpp",
-          "version": "repo-file-v1:sha256:66d13f511b57681ccbb12df4d540095c9ac0ff72fe97245a377ae42edaf0a71b"
-        },
-        {
-          "resource": "repo://test/src/wave_tests.cpp",
-          "version": "repo-file-v1:sha256:4f4f249f197dca855aa48b92eddf725323eebeb4d040cfc064cf9faa1ceb70dc"
-        }
-      ]
-    },
-    {
       "id": "claim_1724f6337a164c85b74d2038f0f39490",
       "statement": "The Cabinet block (commit 263966a + the 10-knob per-IR rework edc5855 + the 0-3ms Offset delay line 9ebc531) added test/src/cabinet_tests.cpp — 17 IrCabinet tests registered in test/CMakeLists.txt (which also compiles ../plugin/src/effects/cabinet/IRCabinet.cpp + adds the ../plugin/include/effects/cabinet include dir): ZeroLatencySlotAwet (first-sample h[0]*x[0], the unit-delta IR), BlendLawEmptySlotB (b=0 -> A only, b=1 -> silence, b=0.5 -> half A), GainLaw (0.5 = 0 dB unity, 1.0 = +24 dB x15.8489), PhaseInvert (sign flip, the auto-align polarity flip), QuadDownmixLaw (L=(c0+c2)/sqrt(2), R=(c1+c3)/sqrt(2)), MonoInput, BothSlotsLoadedLinearity, AutoPhaseAlignCoherentBlend (realign trims the later IR's pre-onset samples, lastAlignOffset correct, white-noise maxErr < 1e-3), AutoPhaseAlignPolarity (realign trims + auto-flips the inverted IR), PerIrLevelAttenuates (setSlotLevel 0.0 = -24 dB), PerIrFilterAttenuatesLow (setSlotHighpass 1.0 = 5 kHz HP, 100 Hz attenuated), PerIrPunchAddsReference (setSlotPunch 1.0 = the reference-IR blend), KnobChangeNoTransient (steady input, change each knob, max deviation < 3x steady — no reset() click), FilterAndSmoothBypassAtDefaults (the per-band no-effect bypass: the 0-dB EQ stays flat at noon even when Smooth/HP/LP move), PhaseTimeDelaysWet (setSlotPhaseTime(0, 1.0) -> 48-sample delay at 48k; 0ms = true bypass, the write-first-then-read IrPhaseDelay), ExportBlendedIrWritesWav (export the blended IR as .wav, re-read, assert 2ch 1-sample ~0.125). The test/src/strip_knob_tests.cpp CabinetEveryKnobSpec test (8th StripKnob test) pins the 23-knob cabinet mapping (mix, cabLevelA, cabPanA, cabSmoothA, cabPunchA, cabPhaseTimeA, cabHpA, cabLowA, cabMidA, cabHighA, cabLpA, cabBlend, cabLevelB, cabPanB, cabSmoothB, cabPunchB, cabPhaseTimeB, cabHpB, cabLowB, cabMidB, cabHighB, cabLpB, outputGain) — every param unique (the 'moving one knob moves another' guard) + every knob's position math round-trips. Suite total after the cabinet pass: 621 tests (604 + 17). Lower-bound; never assert stale totals.",
       "evidence": [
@@ -279,6 +251,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T06:59:27.926Z"
+    "at": "2026-11-21T22:44:40.931Z"
   }
 }

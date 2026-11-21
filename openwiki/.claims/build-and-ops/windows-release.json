@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5933d0206942afebb880e7b61356a3eb586c7e508fcfa109d1c39d178ac1e09e",
+  "pageVersion": "sha256:2f358bb62c630fd655a27b4b3f409b54a5b73d0705453a51d312faa92f61d228",
   "claims": [
     {
       "id": "claim_746e41b7d7214abc8858befedfaa8e01",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4a8b7e7151cc13e87bea6eb6f09ae298e88d4f61f4449370700dedae53c4df3e"
+          "version": "repo-file-v1:sha256:8b5419ab033815a33f96fdd9513ce2b4bdafb78134667b5c08192cafb01bb4b5"
         },
         {
           "resource": "repo://docs/agents/windows-build.md",
@@ -50,7 +50,7 @@
         },
         {
           "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:516d74377de7369fbf8f2cc82d6e1c8de2e2ccfd2cffd23386185ed1efec6d35"
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
     },
@@ -60,7 +60,7 @@
       "evidence": [
         {
           "resource": "repo://.env.example",
-          "version": "repo-file-v1:sha256:46b33d92d331b77f531f4a6e8f7a91fc4bc5296c2364b43c5f6666ff9c921803"
+          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
         },
         {
           "resource": "repo://docs/agents/windows-build.md",
@@ -72,13 +72,13 @@
         },
         {
           "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:516d74377de7369fbf8f2cc82d6e1c8de2e2ccfd2cffd23386185ed1efec6d35"
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-10-22T15:01:43.911Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T22:44:40.931Z"
   }
 }

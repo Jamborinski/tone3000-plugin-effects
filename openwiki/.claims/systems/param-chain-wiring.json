@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:371196a9f549398c85583b370f98ffffa7c224588dacc9e7f615c8b1c7063dff",
+  "pageVersion": "sha256:e922bed7edd8c61c96a42259d87fabe5a7683a24cc3e524404f67228b6b78ee0",
   "claims": [
     {
       "id": "claim_98609a97ed314b1a9901edeb10b9de3e",
@@ -28,7 +28,7 @@
     },
     {
       "id": "claim_ed5f8720ca514eaa812d7cb9d59e6a2c",
-      "statement": "A block param field round-trips only if it exists in all FOUR state places: (1) getChainState in plugin/src/ProcessorChain.cpp (the BlockRow struct, the copyLane copy, AND params->setProperty('<field>',…) in serializeChain); (2) parseItem in plugin/ui/model/ChainState.cpp (item.<field> = num(v[\"params\"], \"<field>\", default)); (3) updateBlockParam in plugin/src/ProcessorChain.cpp (the param == \"<field>\" branch); (4) ProcessorState.cpp (blockState.setProperty + getProperty restore). Missing any one = 'works sonically, snaps back to default on sync'. Two families sit in these four places: (a) CHAIN-LAYER dry-gain params — convDry, and reverbDry since the 2026-10-13 R1 pass — whose updateBlockParam branch does NOT call an engine setParams (the gain is applied in the chain's mix loop on the dry term only); (b) ENGINE params like reverbSharedMod (R2 shared Mod depth, 0..1 clamped), reverbWave (R2 Digital Shape, int 0..kNumWaves-1 clamped), and reverbLoCut (T-DAT-001, 0..1 clamped, stored fraction) — whose updateBlockParam branch stores the clamped value AND calls block->reverb.setParams(block->reverbParams()).",
+      "statement": "A block param field round-trips only if it exists in all FOUR state places: (1) getChainState in plugin/src/ProcessorChain.cpp (the BlockRow struct, the copyLane copy, AND params->setProperty('<field>',…) in serializeChain); (2) parseItem in plugin/ui/model/ChainState.cpp (item.<field> = num(v[\"params\"], \"<field>\", default)); (3) updateBlockParam in plugin/src/ProcessorChain.cpp (the param == \"<field>\" branch); (4) ProcessorState.cpp (blockState.setProperty + getProperty restore). Missing any one = 'works sonically, snaps back to default on sync'. Two families sit in these four places: (a) CHAIN-LAYER dry-gain params — convDry, and reverbDry since the 2026-10-13 R1 pass — whose updateBlockParam branch does NOT call an engine setParams (the gain is applied in the chain's mix loop on the dry term only); (b) ENGINE params like reverbSharedMod (R2 shared Mod depth, 0..1 clamped), reverbWave (R2 Digital Shape, int 0..kNumWaves-1 clamped), and reverbLoCut (T-DAT-001, 0..1 clamped, stored fraction) — whose updateBlockParam branch stores the clamped value AND calls the engine's setParams. (The 19 SpringReverb spr* fields that also lived here were removed with the Spring Reverb reversion, 2026-11-21.)",
       "evidence": [
         {
           "resource": "repo://docs/agents/ui-wiring.md",
@@ -37,6 +37,10 @@
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
           "version": "repo-file-v1:sha256:66dba2d6e7951af368d54d76f5888d711def9d05c73e3daef1309ebeebe13739"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:bf3ebb017387f4a1962122e46dca24580161e60e866bf92955563692b7a5c2e2"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
@@ -172,7 +176,7 @@
     },
     {
       "id": "claim_4a70f1f337164afd8f7f4e1d91abae05",
-      "statement": "KnobScale (plugin/ui/core/KnobScale.h, port of knobScale.ts) keeps three domains separate: normalised 0..1 knob position, a DISPLAY unit for the drag readout and type-in, and a STORAGE contract via toStored/fromStored. knobToStored()/knobFromStored() fall back to toDisplay/fromDisplay when no explicit storage pair is declared. Knobs whose stored domain is 0..1 but whose display unit is human MUST declare toStored/fromStored or the tile writes the display unit into a 0..1 param, the engine clamps to 1.0, and the next resync snaps the knob back to max (the 2026-10-06 Heads glitch). Current toStored list: gainDb +/-24 dB (KnobScale.h:91) -- declares an IDENTITY toStored/fromStored pair; delayHeads (1..4 heads); compClip (0..2 raw depth behind a 0..200% face); convDwell +/-18 dB (a display window over the SHARED 0..1 input-gain store with identity toStored); convWidth %; convFade %; convPitch 0.25x..4x. convTone no longer exists on the conv face (removed in the face rework, commit 44a78ea). convStartS/convEndS store seconds directly -- their per-IR faces come from convTrimScale, not a toStored split. The dB format() integer-check is std::abs(db - std::trunc(db)) < 0.05 (the original std::abs(db) - std::trunc(db) equals 2|db| for negative db, rendering \"-18.0 dB\"). T-DAT-001: reverbSharedMod and reverbWave have NO custom scale (sharedMod is plain 0..1; wave is an int 0..4 detent, identity-bound); LoCut uses loCutTaper() with toStored(n) = 0.85 * pow(n, 0.7) (0..0.85 fraction for the mode-0 45 Hz HPF blend). The Wave burst mode adds waveMode() (2 detents: Constant/Burst), waveBurstRate() (log 0.5-10 Hz), and waveBurstMs() (log 50-1000 ms) to the KnobScale. The spring reverb scales (springModel/springLevel/springPredelay/springHp/springLp/springPreamp/springMixPre/springVolume) are removed entirely.",
+      "statement": "KnobScale (plugin/ui/core/KnobScale.h, port of knobScale.ts) keeps three domains separate: normalised 0..1 knob position, a DISPLAY unit for the drag readout and type-in, and a STORAGE contract via toStored/fromStored. knobToStored()/knobFromStored() fall back to toDisplay/fromDisplay when no explicit storage pair is declared. Knobs whose stored domain is 0..1 but whose display unit is human MUST declare toStored/fromStored or the tile writes the display unit into a 0..1 param, the engine clamps to 1.0, and the next resync snaps the knob back to max (the 2026-10-06 Heads glitch). Current toStored list: gainDb +/-24 dB (KnobScale.h:91) -- declares an IDENTITY toStored/fromStored pair; delayHeads (1..4 heads); compClip (0..2 raw depth behind a 0..200% face); convDwell +/-18 dB (a display window over the SHARED 0..1 input-gain store with identity toStored); convWidth %; convFade %; convPitch 0.25x..4x. convTone no longer exists on the conv face (removed in the face rework, commit 44a78ea). convStartS/convEndS store seconds directly -- their per-IR faces come from convTrimScale, not a toStored split. The dB format() integer-check is std::abs(db - std::trunc(db)) < 0.05 (the original std::abs(db) - std::trunc(db) equals 2|db| for negative db, rendering \"-18.0 dB\"). T-DAT-001: reverbSharedMod and reverbWave have NO custom scale (sharedMod is plain 0..1; wave is an int 0..4 detent, identity-bound); LoCut uses loCutTaper() with toStored(n) = 0.85 * pow(n, 0.7). The Wave burst mode adds waveMode() (2 detents: Constant/Burst), waveBurstRate() (log 0.5-10 Hz), and waveBurstMs() (log 50-1000 ms). The OLD algorithmic spring-reverb scales (springModel/springLevel/springPredelay/springHp/springLp/springPreamp/springMixPre/springVolume) were removed in 5caf8ab; the NEW measured-IR SpringReverb's sprModel()/sprPre() scales were added in the 2026-11-21 spring-reverb-block pass and REMOVED again with its reversion (the pass was scrapped before shipping).",
       "evidence": [
         {
           "resource": "repo://docs/agents/ui-wiring.md",
@@ -245,6 +249,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T19:18:32.063Z"
+    "at": "2026-11-21T22:44:40.931Z"
   }
 }

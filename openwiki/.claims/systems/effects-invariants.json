@@ -1,25 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a29362a9385af421ab5d2f973cda6f8c235646c619b287ed322d4a1ba0c81499",
+  "pageVersion": "sha256:b22120b7a7aa9d46fd50922965dd765fb7fe6e3449fc44907497bc2d6d31f2f5",
   "claims": [
-    {
-      "id": "claim_9c6f8afc68d34500bf778a2da1af5f07",
-      "statement": "Each effect mode is a distinct DSP engine, not a preset, and its per-mode law + every CONSIDERED-&-DECLINED item in docs/agents/dsp-invariants.md and docs/agents/ir-reverb-training.md is a user-eared CONTRACT pinned by tests in test/src/: effect_tests.cpp, convolution_reverb_tests.cpp, plate_comb_tests.cpp, plate_texture_tests.cpp, plate_family_tests.cpp, budget_convolver_cost_tests.cpp, and more -- do NOT silently simplify the law back to a naive form (e.g. Compressor ratio law: detent 4:1 is the bit-identical keeper anchor, do NOT simplify to (n-1)/R which treated R as softness = INVERTED; chorus/tremolo kNumWaves must stay 5 together; BBD fc ~ 1/T from the SLEWED base tap). The delay design lives in plugin/docs/delay-modes.md; the IR training protocol + the plate/'140' instance + the biquad landmine live in docs/agents/ir-reverb-training.md.",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:98597409fc24a416a9fc2053986ee435456b609a48430b38f072774cd54a85d9"
-        },
-        {
-          "resource": "repo://docs/agents/ir-reverb-training.md",
-          "version": "repo-file-v1:sha256:e4193302a4efbc1c7d47bdd2f519f9fe4f92ebcf83f85efc90f1d568cdf2249f"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
-        }
-      ]
-    },
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
       "statement": "Spring (mode 1) metallic body + boing: the incommensurate resonator cluster (kSpringR1..R3 gains, IR-driven ears-pass — the 1.3–2.8 kHz pings lifted ~+4 dB RELATIVE to the 220–900 Hz body modes, ping + sparkle) replaces the old single-2-kHz boing ring, which is DISABLED (kSpringBoingGain = 0.000, 'replaced by the R1/R2/R3 cluster'; earlier value 0.028). Body gain kSpringBodyGain = 0.018 (modest — 'body is under the metal, not over it'). The processSpring body now lives out-of-class in effects/reverb/spring/Reverb_Spring.h (per-mode split of the former flat plugin/include/Reverb.h).",
@@ -255,6 +237,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T19:18:32.063Z"
+    "at": "2026-11-21T22:44:40.931Z"
   }
 }

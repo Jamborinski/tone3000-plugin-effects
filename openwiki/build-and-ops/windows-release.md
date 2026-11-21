@@ -17,8 +17,8 @@ sources:
     resource: repo://test/CMakeLists.txt
 generated: { by: "pi", at: "2026-10-22T04:28:30.830Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T15:01:43.911Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T22:44:40.931Z
 ---
 
 

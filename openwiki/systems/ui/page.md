@@ -60,8 +60,6 @@ sources:
     resource: repo://plugin/ui/views/PluginRoot.h
   - id: openwiki-source-cc9bf106d26f04ab8caa6c85
     resource: repo://plugin/ui/widgets/ConvCurveBand.h
-  - id: openwiki-source-14361c634307dc341a75daf8
-    resource: repo://plugin/ui/widgets/MenuRow.cpp
   - id: openwiki-source-b3e537fe86dd20c6a400c242
     resource: repo://script/tile-ocr.sh
   - id: openwiki-source-4b8e7dce368774e92d99ea30
@@ -70,8 +68,8 @@ sources:
     resource: repo://test/src/theme_palette_tests.cpp
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T21:22:30.968Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T22:44:40.931Z
 ---
 
 
