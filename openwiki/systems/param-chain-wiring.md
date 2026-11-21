@@ -29,14 +29,16 @@ sources:
     resource: repo://plugin/ui/services/UiPrefs.h
   - id: openwiki-source-96abacb5521ee5e28cd21153
     resource: repo://plugin/ui/views/ChainScreen.cpp
+  - id: openwiki-source-b683722959992e7ceb8c0595
+    resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
   - id: openwiki-source-78c1e0c44679b66507a1889c
     resource: repo://plugin/ui/views/PluginHeader.cpp
   - id: openwiki-source-a20d64964340cf417ace1f84
     resource: repo://test/src/add_at_slot_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T15:01:43.911Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T06:12:56.757Z
 ---
 
 

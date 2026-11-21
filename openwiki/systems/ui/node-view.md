@@ -33,6 +33,8 @@ sources:
     resource: repo://plugin/ui/views/ChainScreen.h
   - id: openwiki-source-6c2abe72c3679eefdf9c9c53
     resource: repo://plugin/ui/views/gallery/EffectParams.h
+  - id: openwiki-source-b683722959992e7ceb8c0595
+    resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
   - id: openwiki-source-cc9bf106d26f04ab8caa6c85
     resource: repo://plugin/ui/widgets/ConvCurveBand.h
   - id: openwiki-source-4b8e7dce368774e92d99ea30
@@ -43,8 +45,8 @@ sources:
     resource: repo://test/src/strip_knob_tests.cpp
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T21:22:30.968Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T06:12:56.757Z
 ---
 
 # Node view: the signal-line grid

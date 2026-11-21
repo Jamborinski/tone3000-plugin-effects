@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c9550f40ccf1d60f0ce389379ceb4ef9d223e48101e20b513cd102c716834ff1",
+  "pageVersion": "sha256:1302286bdd8baae1e106197597efa1815590b26a530e8772ccbb095adb65bd2e",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -28,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -130,7 +130,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -140,7 +140,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -150,11 +150,11 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:4649a2e6aa00ff21b61eacf3f3ce2ab8b6677622e559785f706681418578669c"
+          "version": "repo-file-v1:sha256:38ca2c2ba7421a04991f63ffa36e96896c5b3c6acf830148032e2f6ddafdc03c"
         }
       ]
     },
@@ -164,7 +164,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
@@ -172,7 +172,7 @@
         },
         {
           "resource": "repo://test/src/strip_knob_tests.cpp",
-          "version": "repo-file-v1:sha256:847371236f7a0a46e4c318f312b43b344de6f68807f663915f72c4f7ef1bc81d"
+          "version": "repo-file-v1:sha256:9bac8aba1ab59486e70ed2b8fd3fbeb282e818aa5fa37f28d379f2603961a4b8"
         }
       ]
     },
@@ -200,7 +200,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
@@ -242,7 +242,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         },
         {
           "resource": "repo://test/src/volume_tests.cpp",
@@ -253,10 +253,32 @@
           "version": "repo-file-v1:sha256:4f4f249f197dca855aa48b92eddf725323eebeb4d040cfc064cf9faa1ceb70dc"
         }
       ]
+    },
+    {
+      "id": "claim_1724f6337a164c85b74d2038f0f39490",
+      "statement": "The Cabinet block (commit 263966a + the 10-knob per-IR rework edc5855) added test/src/cabinet_tests.cpp — 17 IrCabinet tests registered in test/CMakeLists.txt (which also compiles ../plugin/src/effects/cabinet/IRCabinet.cpp + adds the ../plugin/include/effects/cabinet include dir): ZeroLatencySlotAwet (first-sample h[0]*x[0], the unit-delta IR), BlendLawEmptySlotB (b=0 -> A only, b=1 -> silence, b=0.5 -> half A), GainLaw (0.5 = 0 dB unity, 1.0 = +24 dB x15.8489), PhaseInvert (sign flip), QuadDownmixLaw (L=(c0+c2)/sqrt(2), R=(c1+c3)/sqrt(2)), MonoInput, BothSlotsLoadedLinearity, AutoPhaseAlignCoherentBlend (realign trims the later IR's pre-onset samples, lastAlignOffset correct, white-noise maxErr < 1e-3), AutoPhaseAlignPolarity (realign trims + auto-flips the inverted IR), PerIrLevelAttenuates (setSlotLevel 0.0 = -24 dB), PerIrFilterAttenuatesLow (setSlotHighpass 1.0 = 5 kHz HP, 100 Hz attenuated), PerIrPunchAddsReference (setSlotPunch 1.0 = the reference-IR blend), KnobChangeNoTransient (steady input, change each knob, max deviation < 3x steady — no reset() click), FilterAndSmoothBypassAtDefaults (the per-band no-effect bypass: the 0-dB EQ stays flat at noon even when Smooth/HP/LP move), LivePhaseDetentFlipsImmediately (setSlotPhase(0,+1) -> sign flip per-sample), ExportBlendedIrWritesWav (export the blended IR as .wav, re-read, assert 2ch 1-sample ~0.125). The test/src/strip_knob_tests.cpp CabinetEveryKnobSpec test (8th StripKnob test) pins the 23-knob cabinet mapping (mix, cabLevelA, cabPanA, cabSmoothA, cabPunchA, cabPhaseA, cabHpA, cabLowA, cabMidA, cabHighA, cabLpA, cabBlend, cabLevelB, cabPanB, cabSmoothB, cabPunchB, cabPhaseB, cabHpB, cabLowB, cabMidB, cabHighB, cabLpB, outputGain) — every param unique (the 'moving one knob moves another' guard) + every knob's position math round-trips. Suite total after the cabinet pass: 621 tests (604 + 17). Lower-bound; never assert stale totals.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp",
+          "version": "repo-file-v1:sha256:f022778653e38e4c947b462ce75786c14ecfb6ec5f52a2dadc859e1805053425"
+        },
+        {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+        },
+        {
+          "resource": "repo://test/src/cabinet_tests.cpp",
+          "version": "repo-file-v1:sha256:237b8968b95a0a5e7788cc0905ffd0d72200a170ca59af064aea6e6026b23232"
+        },
+        {
+          "resource": "repo://test/src/strip_knob_tests.cpp",
+          "version": "repo-file-v1:sha256:9bac8aba1ab59486e70ed2b8fd3fbeb282e818aa5fa37f28d379f2603961a4b8"
+        }
+      ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-10-22T15:01:43.911Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T06:12:56.757Z"
   }
 }

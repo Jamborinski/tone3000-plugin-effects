@@ -10,6 +10,8 @@ sources:
     resource: repo://docs/tickets/juce-e2e-suite-draft.md
   - id: openwiki-source-c80500302f4c953f647993ed
     resource: repo://docs/tickets/plate-dat-rebuild-draft.md
+  - id: openwiki-source-da9f31bb956db4b346ca69c7
+    resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
   - id: openwiki-source-b5b2a6c9978bb54fa1923b60
@@ -24,6 +26,8 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-a20d64964340cf417ace1f84
     resource: repo://test/src/add_at_slot_tests.cpp
+  - id: openwiki-source-20f55f362c8e987c0afa0304
+    resource: repo://test/src/cabinet_tests.cpp
   - id: openwiki-source-22db8812ec3771683e6a7ddc
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
@@ -50,8 +54,8 @@ sources:
     resource: repo://test/src/wave_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T15:01:43.911Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T06:12:56.757Z
 ---
 
 # DSP test suite (DspTests)

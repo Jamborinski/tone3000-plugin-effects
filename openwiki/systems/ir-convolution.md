@@ -7,10 +7,14 @@ sources:
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-1b69ab64c1d4a1a653d87502
     resource: repo://plugin/include/ChainDomain.h
+  - id: openwiki-source-1694127fb2225bc2d6c458b9
+    resource: repo://plugin/include/effects/cabinet/IRCabinet.h
   - id: openwiki-source-49cc2f4683cd66fe93498aed
     resource: repo://plugin/include/effects/conv/BudgetConvolver.h
   - id: openwiki-source-98413be46f92c72f6215e812
     resource: repo://plugin/include/effects/conv/ConvolutionReverb.h
+  - id: openwiki-source-da9f31bb956db4b346ca69c7
+    resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
   - id: openwiki-source-d8041e84a03828e0d221b0ce
     resource: repo://plugin/src/effects/conv/ConvolutionReverb.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
@@ -25,8 +29,8 @@ sources:
     resource: repo://test/src/processor_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T15:01:43.911Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T06:12:56.757Z
 ---
 
 
