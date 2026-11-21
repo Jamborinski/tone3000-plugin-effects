@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:60cff7560b704ac105c456c99870a22a8d85ab7436c50768516afc21561505c8",
+  "pageVersion": "sha256:533216fea8a7f8fb77b7bc4d0da4d0ceee61a1b4124de309783168ae43d1c3fe",
   "claims": [
     {
       "id": "claim_85d7c01917814cdd8ed3b245b004829d",
@@ -28,17 +28,17 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/Processor.h",
-          "version": "repo-file-v1:sha256:e694215eb24026f642d95380301404cd0c278dda16c37fc1dd0c54ff03ac3e42"
+          "version": "repo-file-v1:sha256:33930f1fbf5002cdce50e536dabff733f2d4c17c53dbe0cb9fa976e5d9f5ff12"
         }
       ]
     },
     {
       "id": "claim_e93cc2e5d62445e785f7d405836b3403",
-      "statement": "ChainBlock.h defines the block universe: ChainBlockType { NAM, IR, INSERT, EFFECT }, EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Wave, Volume }, ChainSide { Left, Right }, plus kMinLaneSlots=5 (an empty lane shows 5 slots), kWetFadeSeconds=0.025, and kIrConvolverMaxBlockSize=256. EFFECT blocks carry per-kind fields; Wave carries waveLevel (0..1) + waveShape (0..4) and Volume carries volume (0..1, 0.5 = 0 dB), each with a member engine (Wave wave; Volume vol;) at the tail of the struct.",
+      "statement": "ChainBlock.h defines the block universe: ChainBlockType { NAM, IR, INSERT, EFFECT }, EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume }, ChainSide { Left, Right }, plus kMinLaneSlots=5 (an empty lane shows 5 slots), kWetFadeSeconds=0.025, and kIrConvolverMaxBlockSize=256. EFFECT blocks carry per-kind fields; Wave carries waveLevel (0..1) + waveShape (0..4) + waveMode (0=Constant, 1=Burst the new default) + waveBurstRate (0.5-10 Hz) + waveBurstMs (50-1000 ms) and Volume carries volume (0..1, 0.5 = 0 dB), each with a member engine (Wave wave; Volume vol;) at the tail of the struct. The Spring Reverb effect kind is removed entirely (it is no longer in the enum).",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f1c6e36b244161e965a1b8ba2fc76eeacd30e952f84f1bf3f91946942fa29ef3"
+          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
         }
       ]
     },
@@ -48,7 +48,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f1c6e36b244161e965a1b8ba2fc76eeacd30e952f84f1bf3f91946942fa29ef3"
+          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
         }
       ]
     },
@@ -78,7 +78,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:84b878fd413d46bb50d831601d0255f52941cff02dbd8fb680e0bca79cd95464"
+          "version": "repo-file-v1:sha256:66dba2d6e7951af368d54d76f5888d711def9d05c73e3daef1309ebeebe13739"
         }
       ]
     },
@@ -88,7 +88,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f1c6e36b244161e965a1b8ba2fc76eeacd30e952f84f1bf3f91946942fa29ef3"
+          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f1c6e36b244161e965a1b8ba2fc76eeacd30e952f84f1bf3f91946942fa29ef3"
+          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
         }
       ]
     },
@@ -108,13 +108,13 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:84b878fd413d46bb50d831601d0255f52941cff02dbd8fb680e0bca79cd95464"
+          "version": "repo-file-v1:sha256:66dba2d6e7951af368d54d76f5888d711def9d05c73e3daef1309ebeebe13739"
         }
       ]
     },
     {
       "id": "claim_9729e685aa3d47c99ba128ff68653643",
-      "statement": "Wave and Volume blocks spawn at 100% mix (6d99a30, m08349): the chain laws in wave_tests (wave tone 0.7071 RMS = level*shape*1.0 mix) and volume_tests (−24/−12 dB = wet-only m²) are stated for mix 1.0, and the faces carry no Mix/In/Out trio.",
+      "statement": "Wave and Volume blocks spawn at 100% mix: the chain laws in wave_tests (wave tone 0.7071 RMS = level*shape*1.0 mix; the AllFiveShapesProduceToneAtFullLevel test pins waveMode=0 for the RMS check since the Burst default lowers the RMS) and volume_tests (-24/-12 dB = wet-only m^2) are stated for mix 1.0, and the faces carry no Mix/In/Out trio.",
       "evidence": [
         {
           "resource": "repo://test/src/volume_tests.cpp",
@@ -122,13 +122,27 @@
         },
         {
           "resource": "repo://test/src/wave_tests.cpp",
-          "version": "repo-file-v1:sha256:4f4f249f197dca855aa48b92eddf725323eebeb4d040cfc064cf9faa1ceb70dc"
+          "version": "repo-file-v1:sha256:bc43a24ae8c72778179577eab5c9f96442ac449f24608fb65004b00fadeee9e4"
+        }
+      ]
+    },
+    {
+      "id": "claim_00a229b1e6124adab962f2710be890bd",
+      "statement": "The EffectKind enum no longer has SpringReverb (removed with the engine, wiring, UI, tests, and the embedded NEVO IRs). The Processor's EFFECT dispatch no longer has a SpringReverb branch (it is {Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume}). The Wave engine's process() now applies a burst gate in Burst mode (waveMode=1, the new default): a ~5 ms smoothed on/off envelope driven by a free-running phase, with the Rate (waveBurstRate) and Len (waveBurstMs) knobs controlling the burst period and duration.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/wave/Wave.h",
+          "version": "repo-file-v1:sha256:ccc5862b090d4504dcfa04a97a4efc8631d2dc15c1bddf0ffd90037ffeb14c7d"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:8ee8daeeb8d1c6dee8aac7d466dd5973797b4b2046c5a57a8c7f536dbb60e6cf"
         }
       ]
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-10-22T15:01:43.911Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T19:18:32.063Z"
   }
 }

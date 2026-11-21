@@ -3,17 +3,21 @@ type: "Reference"
 title: "Audio path: chain domain, lanes, block types"
 openwiki_generated: true
 verified:
-  - by: openwiki/0.7.2
-    at: 2026-10-22T15:01:43.911Z
+  - by: openwiki/0.9.0
+    at: 2026-11-21T19:18:32.063Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-1b69ab64c1d4a1a653d87502
     resource: repo://plugin/include/ChainDomain.h
+  - id: openwiki-source-5723f435df85327cb6794590
+    resource: repo://plugin/include/effects/wave/Wave.h
   - id: openwiki-source-732fd101392931455320572e
     resource: repo://plugin/include/Processor.h
   - id: openwiki-source-f34a3221e7d4d261ce33d341
     resource: repo://plugin/include/RtWorkerPool.h
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-00b5c75e01afdd1121a90675

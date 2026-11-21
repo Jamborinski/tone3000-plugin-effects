@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4e39f4666c3bd69135234f58412a4c9babeb86fd02fe79043aa89b7fdf843a09",
+  "pageVersion": "sha256:a29362a9385af421ab5d2f973cda6f8c235646c619b287ed322d4a1ba0c81499",
   "claims": [
     {
       "id": "claim_9c6f8afc68d34500bf778a2da1af5f07",
@@ -16,7 +16,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a4dc2dfa93589226fc44bac4ca5d5dff2f15c359d7002392a068b44de90c2eb9"
+          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
         }
       ]
     },
@@ -106,7 +106,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:dd8e887f05193455813627144f3d1b6022b8326372466489d0d327f15842c513"
+          "version": "repo-file-v1:sha256:a46dc98a46bcc5a714453c97b0fda1236ac35861b4ca5aeb0015f6e06c005a8a"
         }
       ]
     },
@@ -220,21 +220,21 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:dd8e887f05193455813627144f3d1b6022b8326372466489d0d327f15842c513"
+          "version": "repo-file-v1:sha256:a46dc98a46bcc5a714453c97b0fda1236ac35861b4ca5aeb0015f6e06c005a8a"
         }
       ]
     },
     {
       "id": "claim_45704267803a4e92b6d8ebf62109e5f2",
-      "statement": "Wave (EffectKind::Wave) is a 440 Hz test-tone GENERATOR, not a mixer: process() OVERWRITES the input with the tone on every channel (identical sample to all channels). 5 shapes — 0=sine (default), 1=triangle, 2=saw-up, 3=saw-down, 4=square — selected by a 0..4 detent param; a shape switch crossfades over 8 ms (shapeMix_ smoothstep blends shape(prevShape_)→shape(shape_), so the switch is click-free and settles in <~1 ms). Level is 0..1 (linear gain on the tone). prepare(sampleRate) is idempotent and must NOT reset shape_/phase_/level_ — the processor restore funnel runs setParams THEN prepareBlockForChainRate→prepare(), so a prepare that resets state silently returns a restored shape back to sine (law: WaveChain.StateSaveRestorePreservesWaveFields / Wave.CrossfadeSettles).",
+      "statement": "Wave (EffectKind::Wave) is a 440 Hz test-tone GENERATOR, not a mixer: process() OVERWRITES the input with the tone on every channel (identical sample to all channels). 5 shapes -- 0=sine (default), 1=triangle, 2=saw-up, 3=saw-down, 4=square -- selected by a 0..4 detent param; a shape switch crossfades over 8 ms (shapeMix_ smoothstep blends shape(prevShape_) to shape(shape_), so the switch is click-free and settles in <~1 ms). Level is 0..1 (linear gain on the tone; the default is 0.25 = -12 dB). The Wave now has a Burst mode (waveMode=1, the new default): a ~5 ms smoothed on/off gate driven by a free-running phase, with the Rate (waveBurstRate, 0.5-10 Hz) and Len (waveBurstMs, 50-1000 ms) knobs controlling the burst period and duration. In Burst mode the tone is gated on/off periodically (guitar-like hits); in Constant mode (waveMode=0) it is a continuous tone. prepare(sampleRate) is idempotent and must NOT reset shape_/phase_/level_/mode_/phaseBurst_/gate_ -- the processor restore funnel runs setParams THEN prepareBlockForChainRate->prepare(), so a prepare that resets state silently returns a restored shape/mode back to sine/constant (law: WaveChain.StateSaveRestorePreservesWaveFields / Wave.CrossfadeSettles / WaveChain.BurstModeProducesPeriodicHits / WaveChain.ConstantModeIsContinuous / WaveChain.BurstRateControlsTheHitFrequency). The Spring Reverb effect kind is removed entirely (it is no longer an effect kind).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/wave/Wave.h",
-          "version": "repo-file-v1:sha256:9ddc1a6ab50a2176d02c7e5891f3e9186a920c8a59687da3d2f750261b9397be"
+          "version": "repo-file-v1:sha256:ccc5862b090d4504dcfa04a97a4efc8631d2dc15c1bddf0ffd90037ffeb14c7d"
         },
         {
           "resource": "repo://test/src/wave_tests.cpp",
-          "version": "repo-file-v1:sha256:4f4f249f197dca855aa48b92eddf725323eebeb4d040cfc064cf9faa1ceb70dc"
+          "version": "repo-file-v1:sha256:bc43a24ae8c72778179577eab5c9f96442ac449f24608fb65004b00fadeee9e4"
         }
       ]
     },
@@ -254,7 +254,7 @@
     }
   ],
   "verification": {
-    "by": "openwiki/0.7.2",
-    "at": "2026-10-22T15:01:43.911Z"
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T19:18:32.063Z"
   }
 }
