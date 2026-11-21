@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8dd678b1ad09f9fc054bbb8c0aa100bb9be17f05a043e836a7cc4509c31a49d6",
+  "pageVersion": "sha256:1788c46454384d37093554aa54e57bc04a9ee529b0b6e0493e82146a9ced1905",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:75a18903503b54874b96393f9e06c189abf7ba6f560c47a148a61da639a71176"
+          "version": "repo-file-v1:sha256:49c9fc9e73897c0a14e8070c48bc00d6993f623e86c0db8393ed05f673a4d743"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -110,7 +110,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -138,7 +138,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -162,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -172,7 +172,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -196,11 +196,11 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         },
         {
           "resource": "repo://test/src/strip_knob_tests.cpp",
-          "version": "repo-file-v1:sha256:9bac8aba1ab59486e70ed2b8fd3fbeb282e818aa5fa37f28d379f2603961a4b8"
+          "version": "repo-file-v1:sha256:e61b085b865786f5e9cbd7fd63337911df5b030d1eb22fbc70c5337727651547"
         }
       ]
     },
@@ -210,7 +210,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -220,7 +220,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -230,7 +230,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -244,7 +244,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -254,7 +254,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -264,7 +264,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -274,7 +274,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -296,7 +296,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -310,7 +310,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
@@ -334,7 +334,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -344,7 +344,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
@@ -366,21 +366,21 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         }
       ]
     },
     {
       "id": "claim_788fb68296bd404a99c2f8b699b9d56d",
-      "statement": "The Cabinet block's NODE-STRIP face (plugin/ui/views/nodeview/NodeView.cpp) is a 2-row 23-knob layout (user m02510/m02628/m03183) + two per-IR waveform previews + a Phase-Align toggle + an Export button. The 23 knobs use the single source of truth cabinetKnobSpecs(b) (CabinetKnobSpecs.h): Mix, A's 10 [Level/Pan/Smooth/Punch/Phase(top) + HP/Low/Mid/High/LP(bottom)], Blend, B's 10, Out. layoutStripKnobs (NodeView.cpp) has a `if (cab && n >= 23)` branch: aX=14 (A knobs at left edge), cW=108 (center column), aW=jmax(200,(avail-cW-16)/2), a5=aW/5; knobs[0]=Mix at (cX, plotTop-6, cW, 56) [center column, above Blend — the m03253 'move Mix to inbetween the two IR previews above Blend' fix]; knobs[1-5]=A top (aX+ia5, row1Y), knobs[6-10]=A bottom (aX+ia5, row2Y=row1Y+kh+12), knobs[11]=Blend (cX, row1Y), knobs[12-16]=B top (bX+ib5, row1Y), knobs[17-21]=B bottom (bX+ib5, row2Y), knobs[22]=Out (cX, row2Y). The two per-IR previews are the reused convPlot_ (IR 1) + the new cabPlotB_ (IR 2) KernelPlots, fed by pullCabinetPreview(st, b) (which reads services_.chain.cabinetPreview(blockId) — the property names envLA/B, envRA/B, sampleRateA/B, lengthA/B, loadedA/B — from ProcessorChain.cpp getCabinetPreview); the plots + the IR name labels (convIr_ + cabIrB_) are aligned to the aX/bX knob regions (each preview above its 10 knobs). The header buttons REUSE existing members (no new button members): loadIr_ -> 'Load IR 1' (stripPrimaryIrLoad -> startCabinetIrLoader(blockId, 0)), loadNam_ -> 'Load IR 2' (stripSecondaryIrLoad -> startCabinetIrLoader(blockId, 1)), eqPos_ -> 'Phase Align: Auto/Off' (stripAlignToggle -> toggleCabinetAlign -> setBlockParam cabAutoAlign 0/1), settingsExport_ -> 'Export' (stripExport -> startCabinetExportLoader -> exportCabinetIr(target, dest, 0, 0.0) = auto bits/rate). THE NAM-CHROME-LEAK FIX (user m02510): the NAM branch in layoutStripKnobs (`if (st.loadNam().isVisible())`) was firing for the cabinet (loadNam_ is repurposed as 'Load IR 2') and repositioning loadNam/eqPos/modeB on top of the cab branch's layout -> 'Phase Align overlaps Load IR 1'. FIXED: `if (st.loadNam().isVisible() && !cab)`. The refreshModeLine cabinet branch (NodeView.cpp) sets the mb 'CABINET' + the 4 header buttons + the 2 plots + the 2 IR name lines + clearEqSliders + pullCabinetPreview; the `else` branch (non-cab) ALSO hides loadNam/eqPos/cabPlotB/cabIrB + clearEqSliders (the leak fix for OTHER kinds). The cabinet node icon is audio_icons::kCabinetNode (AudioIcon.h audioNodeIconFor, the speaker-cone art — user m01184, NOT the reused kConvolution). The testbed e2e scenario 'node-cab-only' (fixtures/scenarios.json) + the drive (Scenarios.cpp: nodeFirstBlock clicks the first cell whose help text is 'Cabinet') renders the face headless via `--capture` for visual verification. The resize() cabStrip band height (cabBand = cabStrip ? kh + 12 : 0) budgets the 2nd knob row (the m03130 'no controls visible' fix — the convStrip gate was `effectKind==\"convolution\"` only, so convBand=0 for the cabinet + the knob row was clipped below the strip height).",
+      "statement": "The Cabinet block's NODE-STRIP face (plugin/ui/views/nodeview/NodeView.cpp) is a 2-row 23-knob layout (user m02510/m02628/m03183, updated m04652) + two per-IR waveform previews + a Phase-Align toggle + an Export button. The 23 knobs use the single source of truth cabinetKnobSpecs(b) (CabinetKnobSpecs.h): Mix, A's 10 [Level/Pan/Smooth/Punch/Offset(top) + HP/Low/Mid/High/LP(bottom)], Blend, B's 10, Out. layoutStripKnobs (NodeView.cpp) has a `if (cab && n >= 23)` branch: aX=14 (A knobs at left edge), cW=108 (center column), aW=jmax(200,(avail-cW-16)/2), a5=aW/5; knobs[0]=Mix at (cX, plotTop-6, cW, 56) [center column, above Blend — the m03253 'move Mix to inbetween the two IR previews above Blend' fix]; knobs[1-5]=A top (aX+ia5, row1Y), knobs[6-10]=A bottom (aX+ia5, row2Y=row1Y+kh+12), knobs[11]=Blend (cX, row1Y), knobs[12-16]=B top (bX+ib5, row1Y), knobs[17-21]=B bottom (bX+ib5, row2Y), knobs[22]=Out (cX, row2Y). The two per-IR previews are the reused convPlot_ (IR 1) + the new cabPlotB_ (IR 2) KernelPlots, fed by pullCabinetPreview(st, b) (which reads services_.chain.cabinetPreview(blockId) — the property names envLA/B, envRA/B, sampleRateA/B, lengthA/B, loadedA/B — from ProcessorChain.cpp getCabinetPreview); the plots + the IR name labels (convIr_ + cabIrB_) are aligned to the aX/bX knob regions (each preview above its 10 knobs). The header buttons REUSE existing members (no new button members): loadIr_ -> 'Load IR 1' (stripPrimaryIrLoad -> startCabinetIrLoader(blockId, 0)), loadNam_ -> 'Load IR 2' (stripSecondaryIrLoad -> startCabinetIrLoader(blockId, 1)), eqPos_ -> 'Phase Align: Auto/Off' (stripAlignToggle -> toggleCabinetAlign -> setBlockParam cabAutoAlign 0/1), settingsExport_ -> 'Export' (stripExport -> startCabinetExportLoader -> exportCabinetIr(target, dest, 0, 0.0) = auto bits/rate). THE NAM-CHROME-LEAK FIX (user m02510): the NAM branch in layoutStripKnobs (`if (st.loadNam().isVisible())`) was firing for the cabinet (loadNam_ is repurposed as 'Load IR 2') and repositioning loadNam/eqPos/modeB on top of the cab branch's layout -> 'Phase Align overlaps Load IR 1'. FIXED: `if (st.loadNam().isVisible() && !cab)`. The refreshModeLine cabinet branch (NodeView.cpp) sets the mb 'CABINET' + the 4 header buttons + the 2 plots + the 2 IR name lines + clearEqSliders + pullCabinetPreview; the `else` branch (non-cab) ALSO hides loadNam/eqPos/cabPlotB/cabIrB + clearEqSliders (the leak fix for OTHER kinds). The cabinet node icon is audio_icons::kCabinetNode (AudioIcon.h audioNodeIconFor, the speaker-cone art — user m01184, NOT the reused kConvolution). The testbed e2e scenario 'node-cab-only' (fixtures/scenarios.json) + the drive (Scenarios.cpp: nodeFirstBlock clicks the first cell whose help text is 'Cabinet') renders the face headless via `--capture` for visual verification. The resize() cabStrip band height (cabBand = cabStrip ? kh + 12 : 0) budgets the 2nd knob row (the m03130 'no controls visible' fix — the convStrip gate was `effectKind==\"convolution\"` only, so convBand=0 for the cabinet + the knob row was clipped below the strip height). The per-IR top row's 5th knob is 'Offset' (0-3ms delay line, scales::phaseMs() — the m04652 user-approved latency exception, replacing the 3-detent Phase sign-flip).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h",
-          "version": "repo-file-v1:sha256:443ed45d11a7b7372ee8a3de63a877c003edfb303783256f4a7b2e1d54b87f14"
+          "version": "repo-file-v1:sha256:426f984455f3d23e15b2781912e5b57cc5f94dc24e090bf839cd6099673de5e8"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f3b7c0150e87d0dfce813c987444dad143cd29ae9cd538c9497d87d743b7462a"
+          "version": "repo-file-v1:sha256:3038e3e90ffbce4c01d2b5926d57af8a838443485afbad01c569ea624e8bca05"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
@@ -391,6 +391,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T06:12:56.757Z"
+    "at": "2026-11-21T06:59:27.926Z"
   }
 }

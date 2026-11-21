@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1724dc097a231a62d2a1c3eb9d9abc662f6d7982e4b82ec3638346b8df4d341f",
+  "pageVersion": "sha256:47c4c857c5ddce0fde983e2a8b13055015c5bcaeabcabf6c2b80e0aa6ecbc2d6",
   "claims": [
     {
       "id": "claim_63767cf697ac4d45bfd45cb93f9a268b",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0e5b4d18597fa5c87fa0ea0ada6cad952415ce33011df05bf6432f22395157ce"
+          "version": "repo-file-v1:sha256:bb9850f65c4d923b6da2ecda220725109378e721fc81087f2917938c06edf3f4"
         },
         {
           "resource": "repo://plugin/include/ChainDomain.h",
@@ -42,7 +42,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0e5b4d18597fa5c87fa0ea0ada6cad952415ce33011df05bf6432f22395157ce"
+          "version": "repo-file-v1:sha256:bb9850f65c4d923b6da2ecda220725109378e721fc81087f2917938c06edf3f4"
         },
         {
           "resource": "repo://plugin/include/effects/conv/BudgetConvolver.h",
@@ -92,11 +92,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:62c871cb0cb01878786413970982556b334639ede0931c349b5bc820fd41b950"
+          "version": "repo-file-v1:sha256:fd83b2011aceeba87b1a481523a1a8a248c9e0287b9941172afed4b4e08d60ee"
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:12042678d6bebe21b441e8a83ae9f01d3fcc4e43f3c14fb3685fbd915d88f5a8"
+          "version": "repo-file-v1:sha256:51235d550877f2e715a31485e7536fc24fdf27c8d8c2c7178722721edc62f0d8"
         }
       ]
     },
@@ -142,7 +142,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:62c871cb0cb01878786413970982556b334639ede0931c349b5bc820fd41b950"
+          "version": "repo-file-v1:sha256:fd83b2011aceeba87b1a481523a1a8a248c9e0287b9941172afed4b4e08d60ee"
         },
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
@@ -192,25 +192,25 @@
     },
     {
       "id": "claim_7165d70a49b24bdfa376451352b3b137",
-      "statement": "The Cabinet block (EffectKind::Cabinet, plugin/include/effects/cabinet/IRCabinet.h + .cpp) is a DUAL-IR speaker-cabinet simulator (distinct from the single-IR ConvolutionReverb plate): two slots (A/B), each with its own juce::dsp::Convolution (short IR, JUCE Normalise::yes) + BudgetConvolver tail (long IR, the house 0.125/sqrt(max ch sum2) factor + Normalise::no, same as ConvolutionReverb). kMaxIrSeconds=30.0 (the cabinet cap, vs the conv's 10.0). The per-IR post-chain (the reference's per-mic editing, user m02628): 6 IIR bands per channel (bandL[6]/bandR[6], juce::dsp::IIR::Filter<float>) — [0]Smooth (makeLowPass 5k-24k), [1]HP (makeHighPass 20-5k), [2]Low shelf (200Hz), [3]Mid peak (1kHz), [4]High shelf (4kHz), [5]LP (makeLowPass 200-20k) — each independently BYPASSED at its OWN no-effect default (the skip[6] array in process(): smooth==1.0, hp==0.0, low/mid/high==0.5, lp==1.0), so a 0-gain filter never colors the signal (m03447: the 0-dB EQ stays flat at noon even when the others move). The coefficients are assigned WITHOUT reset() (f[b].coefficients=bands[b]; no f[b].reset()) so the IIR delay-line state carries across a coefficient change (no click on a knob move, m03413). The JUCE IIR Coefficients::make{Low,High}Shelf/makePeakFilter take a LINEAR gainFactor (1.0=0dB) NOT dB (the b30 gainFactor bug: passing 0.0 as '0dB' = total silence). The Pan is a HARD pan (gL=(pan<=0.5)?1.0:2.0*(1.0-pan), gR=(pan>=0.5)?1.0:2.0*pan — unity at centre, 1.0 at hard left/right, 0 at the opposite hard stop) applied via panSmoother_[i][c] (SmoothedValue, 5ms). CRITICAL (the wet=0 bug, m04061): prepare() must set the panSmoother_ to the ACTUAL hard-pan gain (not getTargetValue(), which is 0.0 at the SmoothedValue default) — otherwise the first prepare zeroes the wet. The per-IR 10-knob spec (user m04061): TOP ROW (5) = Level (±24dB, 0.5=0dB)/Pan/Smooth/Punch/Phase (3-detent int -1/0/+1 = -180/0/+180, LIVE — a sign flip applied in the blend, NOT baked at load; a true half-sample shift would add latency the house zero-latency rule forbids); BOTTOM ROW (5) = HP/Low/Mid/High/LP. The Punch is a 3rd always-loaded reference convolver (makePunchState: a synthesized ~2.5ms close-mic profile, exp decay + first-difference high-shelf + 0.8 R/L asymmetry) blended by the punch01_ (0 at default = no contribution). The auto phase-align (realign, the reference ParallelIRAlignment): on 2nd-IR load, bounded cross-correlation (±3ms) over the first ~100ms transient (downsampled 1/8), trim the LATER IR's pre-onset samples to the earlier onset (no delay added), auto-flip the later slot's polarity if the best correlation is negative (the max|acc| + sign tracking, NOT max(acc) — a plain max loses to the zero uncorrelated lags when the IRs are inverted), rebuild both convolvers. The export (exportBlendedIr): render the current cabinet state as a single .wav IR — per-slot raw (polarity-applied) * (0.125/sqrt(max ch sum2)) [the exact factor both engine paths apply], resample to the target rate (auto = max of the source rates), eff[c][i] = a*(1-b) + bv*b where a=ra*gA*invA, bv=rb*gB*invB, b=blend_. 17 IrCabinet tests guard the contract (see the dsp-test-suite page).",
+      "statement": "The Cabinet block (EffectKind::Cabinet, plugin/include/effects/cabinet/IRCabinet.h + .cpp) is a DUAL-IR speaker-cabinet simulator (distinct from the single-IR ConvolutionReverb plate): two slots (A/B), each with its own juce::dsp::Convolution (short IR, JUCE Normalise::yes) + BudgetConvolver tail (long IR, the house 0.125/sqrt(max ch sum2) factor + Normalise::no, same as ConvolutionReverb). kMaxIrSeconds=30.0 (the cabinet cap, vs the conv's 10.0). The per-IR post-chain (the reference's per-mic editing, user m02628): 6 IIR bands per channel (bandL[6]/bandR[6], juce::dsp::IIR::Filter<float>) — [0]Smooth (makeLowPass 5k-24k), [1]HP (makeHighPass 20-5k), [2]Low shelf (200Hz), [3]Mid peak (1kHz), [4]High shelf (4kHz), [5]LP (makeLowPass 200-20k) — each independently BYPASSED at its OWN no-effect default (the skip[6] array in process(): smooth==1.0, hp==0.0, low/mid/high==0.5, lp==1.0), so a 0-gain filter never colors the signal (m03447: the 0-dB EQ stays flat at noon even when the others move). The coefficients are assigned WITHOUT reset() (f[b].coefficients=bands[b]; no f[b].reset()) so the IIR delay-line state carries across a coefficient change (no click on a knob move, m03413). The JUCE IIR Coefficients::make{Low,High}Shelf/makePeakFilter take a LINEAR gainFactor (1.0=0dB) NOT dB (the b30 gainFactor bug: passing 0.0 as '0dB' = total silence). The Pan is a HARD pan (gL=(pan<=0.5)?1.0:2.0*(1.0-pan), gR=(pan>=0.5)?1.0:2.0*pan — unity at centre, 1.0 at hard left/right, 0 at the opposite hard stop) applied via panSmoother_[i][c] (SmoothedValue, 5ms). CRITICAL (the wet=0 bug, m04061): prepare() must set the panSmoother_ to the ACTUAL hard-pan gain (not getTargetValue(), which is 0.0 at the SmoothedValue default) — otherwise the first prepare zeroes the wet. The per-IR 10-knob spec (user m04061, updated m04652): TOP ROW (5) = Level (±24dB, 0.5=0dB)/Pan/Smooth/Punch/Offset (0-3ms per-slot delay line, IrPhaseDelay — a 2-channel circular buffer with linear-interpolated fractional-sample read; write-first-then-read so 0ms is TRUE BYPASS, no 1-sample minimum delay; the delay is a user-approved latency exception, the wet is delayed by phaseTimeMs_ * rate / 1000 samples); BOTTOM ROW (5) = HP/Low/Mid/High/LP. The Punch is a 3rd always-loaded reference convolver (makePunchState: a synthesized ~2.5ms close-mic profile, exp decay + first-difference high-shelf + 0.8 R/L asymmetry) blended by the punch01_ (0 at default = no contribution). The auto phase-align (realign, the reference ParallelIRAlignment): on 2nd-IR load, bounded cross-correlation (±3ms) over the first ~100ms transient (downsampled 1/8), trim the LATER IR's pre-onset samples to the earlier onset (no delay added), auto-flip the later slot's polarity if the best correlation is negative (the max|acc| + sign tracking, NOT max(acc) — a plain max loses to the zero uncorrelated lags when the IRs are inverted), rebuild both convolvers. The 'Phase Align: Auto/Off' button toggles the realign on load (distinct from the per-slot Offset delay). The export (exportBlendedIr): render the current cabinet state as a single .wav IR — per-slot raw (polarity-applied) * (0.125/sqrt(max ch sum2)) [the exact factor both engine paths apply], resample to the target rate (auto = max of the source rates), eff[c][i] = a*(1-b) + bv*b where a=ra*gA, bv=rb*gB, b=blend_ (the Offset delay is NOT baked into the export — it's a live audio-path operation). 17 IrCabinet tests guard the contract (see the dsp-test-suite page).",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0e5b4d18597fa5c87fa0ea0ada6cad952415ce33011df05bf6432f22395157ce"
+          "version": "repo-file-v1:sha256:bb9850f65c4d923b6da2ecda220725109378e721fc81087f2917938c06edf3f4"
         },
         {
           "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h",
-          "version": "repo-file-v1:sha256:59576f65a75e66a83e833b13eb21351dc428af6e773dce45573c9a0fd4902021"
+          "version": "repo-file-v1:sha256:aae4279312ac19f4d1ad75137092d44b45e5300b9601a7b34d988aa3178a3fb6"
         },
         {
           "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp",
-          "version": "repo-file-v1:sha256:f022778653e38e4c947b462ce75786c14ecfb6ec5f52a2dadc859e1805053425"
+          "version": "repo-file-v1:sha256:b500742036fc1711814546934864119de97f9ae99c96b573ef376fe7595837d6"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T06:12:56.757Z"
+    "at": "2026-11-21T06:59:27.926Z"
   }
 }
