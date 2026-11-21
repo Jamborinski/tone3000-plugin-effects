@@ -192,8 +192,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::convGain(), "cabLevelB", "Level B", b.cabLevelB, help::Key::cabLevelB},
         {&scales::fraction01(), "cabPanA", "Pan A", b.cabPanA, help::Key::cabPanA},
         {&scales::fraction01(), "cabPanB", "Pan B", b.cabPanB, help::Key::cabPanB},
-        {&scales::phase3(), "cabPhaseA", "Phase A", (double)b.cabPhaseA,
-         help::Key::cabPhaseA},
+        {&scales::phaseMs(), "cabPhaseTimeA", "PhTm A", b.cabPhaseTimeA,
+         help::Key::cabPhaseTimeA},
     };
     if (compact) {
       // 4x2: Blend / Level A / Pan A over the shared trio.

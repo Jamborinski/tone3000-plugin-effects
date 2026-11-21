@@ -74,6 +74,55 @@ struct IrKernelPreview {
   std::vector<float> envR;  // mono: empty
 };
 
+// A per-slot phase delay line (the user-approved 0-3 ms latency exception,
+// m04652): a small circular buffer with linear interpolation for the
+// fractional sample. The delay is in milliseconds (0-3 ms); the sample count
+// is computed from the engine rate at prepare time. At 0 ms the line is a
+// true bypass (reads the sample just written). Feeds the filtered wet,
+// outputs the delayed wet to a scratch buffer.
+struct IrPhaseDelay {
+  juce::AudioBuffer<float> buf;  // 2 channels
+  int write_ = 0;
+  int size_ = 0;
+  void prepare(int rate, int numCh) {
+    size_ = juce::jmin(1024, (int)(3.0 * rate / 1000.0) + 2);
+    buf.setSize(numCh, size_);
+    buf.clear();
+    write_ = 0;
+  }
+  void process(const juce::AudioBuffer<float>& in, juce::AudioBuffer<float>& out,
+               int n, float delaySamples) {
+    if (size_ <= 0) {
+      // Manual copy (avoids the copyFrom 5-arg overload trap). All channels,
+      // n samples.
+      const int ch0 = juce::jmin(in.getNumChannels(), out.getNumChannels());
+      for (int c = 0; c < ch0; ++c)
+        std::copy(in.getReadPointer(c), in.getReadPointer(c) + n,
+                  out.getWritePointer(c));
+      return;
+    }
+    const int ch = juce::jmin(in.getNumChannels(), out.getNumChannels());
+    const float d = juce::jlimit(0.0f, (float)(size_ - 2), delaySamples);
+    const int dInt = (int)d;
+    const float dFrac = d - dInt;
+    for (int i = 0; i < n; ++i) {
+      // Write FIRST, then read: at dInt=0 the read hits the just-written
+      // sample (true bypass, no 1-sample minimum delay); at dInt=k the read
+      // hits the value written k samples ago (a k-sample delay).
+      for (int c = 0; c < ch; ++c)
+        buf.getWritePointer(c)[write_] = in.getReadPointer(c)[i];
+      const int r0 = (write_ - dInt + size_) % size_;
+      const int r1 = (r0 - 1 + size_) % size_;
+      for (int c = 0; c < ch; ++c) {
+        out.getWritePointer(c)[i] =
+            buf.getWritePointer(c)[r0] * (1.0f - dFrac) +
+            buf.getWritePointer(c)[r1] * dFrac;
+      }
+      write_ = (write_ + 1) % size_;
+    }
+  }
+};
+
 class IRCabinet {
  public:
   // Mirror of the house IR laws (stay in step with ConvolutionReverb.h).
@@ -86,6 +135,9 @@ class IRCabinet {
 
   static constexpr int kNumSlots = 2;
   static constexpr double kMinGain = -24.0, kMaxGain = 24.0;  // dB
+  // The per-slot phase delay line's cap in ms (the reference's "Phase Time"
+  // range, user-approved latency exception m04652).
+  static constexpr double kMaxPhaseMs = 3.0;
 
   // Display/storage helpers (single source of the law; UI scales + the DSP
   // tests use these instead of re-deriving the mapping).
@@ -115,18 +167,20 @@ class IRCabinet {
   // reverted from m03705): after the convolve, each slot's wet runs Level
   // (setSlotLevel) -> Smooth (anti-alias LP) -> HP -> Low/Mid/High (3-band
   // EQ) -> LP -> Pan (constant-power), all zero-latency 2-pole IIR, + a live
-  // 3-detent Phase (-180/0/+180 = a sign flip). Params are 0..1 knob
-  // positions (Phase is the -1/0/+1 detent); the .cpp maps them to the
-  // physical law:
+  // 0-3 ms Phase delay line (the reference's "Phase Time", user-approved
+  // latency exception m04652). Params are 0..1 knob positions; the .cpp maps
+  // them to the physical law:
   //   Smooth: 0..1 -> 5 kHz..24 kHz (log) anti-alias LP (1 = full-open).
   //   HP: 0..1 -> 20 Hz..5 kHz (log) high-pass (0 = full-open).
   //   LP: 0..1 -> 200 Hz..20 kHz (log) low-pass (1 = full-open).
   //   Low/Mid/High: 0..1 -> -12..+12 dB shelf/peak (0.5 = 0 dB = flat).
   //   Pan: 0..1 -> hard-left..hard-right constant-power (0.5 = centre).
-  //   Phase: -1/0/+1 = -180/0/+180 (±180 = a sign flip; a true half-sample
-  //     shift would add latency the house zero-latency rule forbids).
+  //   Phase: 0..1 -> 0..3 ms delay (0 = no delay = true bypass). The delay
+  //     is a user-approved latency exception (m04652) — it adds up to 3 ms
+  //     (144 samples at 48k) to the slot's wet. At 0 ms the line is a true
+  //     bypass (zero added latency).
   // Re-setting the coefficients is O(1) on the message thread; the audio
-  // thread just runs the filters (zero allocation, zero added latency).
+  // thread just runs the filters (zero allocation).
   void setSlotPan(int slot, double p01);
   void setSlotSmooth(int slot, double f01);
   void setSlotLowpass(int slot, double f01);
@@ -135,12 +189,13 @@ class IRCabinet {
   void setSlotEqMid(int slot, double f01);
   void setSlotEqHigh(int slot, double f01);
   void setSlotPunch(int slot, double p01);  // 0..1; the reference-IR blend
-  // message thread: the LIVE 3-detent phase (-1/0/+1 = -180/0/+180). Applied
-  // in the audio path (not baked at load), so turning it takes effect now
-  // (m03712). No engine rebuild.
-  void setSlotPhase(int slot, int detent) {
+  // message thread: the LIVE 0-3 ms phase delay (the reference's "Phase
+  // Time", user-approved latency exception m04652). Applied in the audio
+  // path (not baked at load), so turning it takes effect now. No engine
+  // rebuild. 0 ms = true bypass (zero added latency).
+  void setSlotPhaseTime(int slot, double ms) {
     if (slot >= 0 && slot < kNumSlots)
-      slots_[slot].phaseDetent_ = juce::jlimit(-1, 1, detent);
+      slots_[slot].phaseTimeMs_ = juce::jlimit(0.0, kMaxPhaseMs, ms);
   }
   // Convenience: set all per-IR params at once (ChainBlock's apply path).
   void setSlotParams(int slot, double pan01, double smooth01, double lp01,
@@ -212,16 +267,21 @@ class IRCabinet {
     const auto* s = slot(i);
     return s ? s->phaseInverted : false;
   }
-  // The LIVE 3-detent phase (-1/0/+1 = -180/0/+180, m03712): applied in the
-  // audio path (not baked at load), so turning it takes effect immediately.
-  // Distinct from the auto-align flip (phaseInverted).
-  int phaseDetent(int i) const {
+  // The LIVE 0-3 ms phase delay (the reference's "Phase Time", user-approved
+  // latency exception m04652): applied in the audio path (not baked at load),
+  // so turning it takes effect immediately. 0 ms = true bypass (zero added
+  // latency). Distinct from the auto-align flip (phaseInverted).
+  double phaseTimeMs(int i) const {
     const auto* s = slot(i);
-    return s ? s->phaseDetent_ : 0;
+    return s ? s->phaseTimeMs_ : 0.0;
   }
-  // True zero latency by construction (both JUCE engines are zero-latency;
-  // the tail split's kernel delay is the IR's own, inherent to the file).
-  int wetLatencySamples() const { return 0; }
+  // Zero latency by construction for the convolve + filters; the phase delay
+  // line adds up to kMaxPhaseMs (user-approved exception m04652).
+  int wetLatencySamples() const {
+    // The phase delay is per-slot + user-controlled; report 0 (the convolve +
+    // filters are zero-latency; the delay is an explicit user choice).
+    return 0;
+  }
   juce::String lastError(int slot) const;
 
   // message thread: the slot IR's waveform envelope for the tile preview
@@ -245,12 +305,12 @@ class IRCabinet {
     int rawCh_ = 0;          // original file channel count (1/2/4)
     double rawRate_ = 0.0;
     bool phaseInverted = false;
-    // The LIVE 3-detent phase (-1/0/+1 = -180/0/+180, m03712), applied in
-    // process() (not baked at load) so turning it takes effect immediately.
-    // ±180 = a sign flip (a true half-sample shift would add latency the
-    // house zero-latency rule forbids). Distinct from `phaseInverted` (the
-    // auto-align flip, baked at load by realign).
-    int phaseDetent_ = 0;
+    // The LIVE 0-3 ms phase delay (the reference's "Phase Time", user-approved
+    // latency exception m04652), applied in process() (not baked at load) so
+    // turning it takes effect immediately. 0 ms = true bypass (zero added
+    // latency). Distinct from `phaseInverted` (the auto-align flip, baked at
+    // load by realign).
+    double phaseTimeMs_ = 0.0;
     juce::String name;
     juce::String lastError;
     std::shared_ptr<State> state;
@@ -316,6 +376,11 @@ class IRCabinet {
   // steady state). 2 channels so a stereo buffer's both sides are covered;
   // a mono buffer reads channel 0 only.
   juce::AudioBuffer<float> wetScratch_[kNumSlots];
+  // Per-slot phase delay line (the 0-3 ms "Phase Time", user-approved latency
+  // exception m04652). The filtered wet is fed in, the delayed wet is read
+  // out to phaseScratch_ in the blend loop.
+  IrPhaseDelay phaseDelay_[kNumSlots];
+  juce::AudioBuffer<float> phaseScratch_[kNumSlots];
   // The Punch reference-IR convolver (the Cabinetron FRED miking profile,
   // user m02638: renamed "Punch"). Always loaded from a synthesized short
   // close-mic profile; the per-slot punch01_ blends its wet in parallel.

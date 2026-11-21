@@ -343,8 +343,8 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("cabHighB", block.cabHighB, nullptr);
       blockState.setProperty("cabPunchA", block.cabPunchA, nullptr);
       blockState.setProperty("cabPunchB", block.cabPunchB, nullptr);
-      blockState.setProperty("cabPhaseA", (double)block.cabPhaseA, nullptr);
-      blockState.setProperty("cabPhaseB", (double)block.cabPhaseB, nullptr);
+      blockState.setProperty("cabPhaseTimeA", block.cabPhaseTimeA, nullptr);
+      blockState.setProperty("cabPhaseTimeB", block.cabPhaseTimeB, nullptr);
       blockState.setProperty("cabIrPathA", block.cabIrPathA, nullptr);
       blockState.setProperty("cabIrPathB", block.cabIrPathB, nullptr);
       blockState.setProperty("cabIrNameA", block.cab.irName(0), nullptr);
@@ -581,7 +581,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
           blockState.getProperty("convIrPath", juce::String()).toString();
       // Cabinet (EffectKind::Cabinet): params + the two persisted IR paths.
       // Kernel bytes re-hydrate via restoreConvIrsLocked (which reads the
-      // stored cabPhaseA/B when baking each slot); continuous params push to
+      // stored cabPhaseTimeA/B when baking each slot); continuous params push to
       // the engine now so a cabinet block is live before the IR lands.
       block.cabBlend = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabBlend", 0.0)));
       block.cabAutoAlign = static_cast<bool>(blockState.getProperty("cabAutoAlign", true));
@@ -603,8 +603,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.cabHighB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabHighB", 0.5)));
       block.cabPunchA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabPunchA", 0.0)));
       block.cabPunchB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabPunchB", 0.0)));
-      block.cabPhaseA = (int)juce::jlimit(-1.0, 1.0, static_cast<double>(blockState.getProperty("cabPhaseA", 0)));
-      block.cabPhaseB = (int)juce::jlimit(-1.0, 1.0, static_cast<double>(blockState.getProperty("cabPhaseB", 0)));
+      block.cabPhaseTimeA = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("cabPhaseTimeA", 0)));
+      block.cabPhaseTimeB = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("cabPhaseTimeB", 0)));
       block.cabIrPathA =
           blockState.getProperty("cabIrPathA", juce::String()).toString();
       block.cabIrPathB =

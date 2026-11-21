@@ -544,11 +544,12 @@ struct ChainBlock {
   // identity, restored via restoreConvIrsLocked.
   double cabBlend = 0.5;    // 0..1 (0 = A, 1 = B) — 50% (equal blend) by default (m03379)
   bool cabAutoAlign = true; // auto phase-align both slots on IR load
-  // Per-IR post-chain params (user m03705/m03712): 5 controls per IR =
-  // Level (±24 dB, 0.5 = 0 dB) / Filter (0..1, covers HP+LP, 0.5 = open) /
-  // Smooth (0..1, 1 = no smoothing) / Punch (0..1, 0 = off) / Phase (3-detent
-  // int -1/0/+1 = -180/0/+180, live). Defaults are the NO-EFFECT positions
-  // (the engine's postBypass is true then, so the block's DSP is unchanged).
+  // Per-IR post-chain params (user m04061/m04652): 5 controls per IR =
+  // Level (±24 dB, 0.5 = 0 dB) / Pan (0..1, 0.5 = centre) / Smooth (0..1, 1 =
+  // no smoothing) / Punch (0..1, 0 = off) / PhaseTime (0..3 ms delay, the
+  // reference's "Phase Time", user-approved latency exception m04652). Defaults
+  // are the NO-EFFECT positions (the engine's postBypass is true then, so the
+  // block's DSP is unchanged; 0 ms = true bypass = zero added latency).
   double cabLevelA = 0.5, cabLevelB = 0.5;
   double cabPanA = 0.5, cabPanB = 0.5;
   double cabSmoothA = 1.0, cabSmoothB = 1.0;
@@ -558,7 +559,7 @@ struct ChainBlock {
   double cabMidA = 0.5, cabMidB = 0.5;
   double cabHighA = 0.5, cabHighB = 0.5;
   double cabPunchA = 0.0, cabPunchB = 0.0;
-  int cabPhaseA = 0, cabPhaseB = 0;
+  double cabPhaseTimeA = 0.0, cabPhaseTimeB = 0.0;  // 0..3 ms
   /** Mirror the cabinet block's controls into the engine in one call. */
   void cabApplyParams() {
     cab.setBlend(cabBlend);
@@ -566,6 +567,8 @@ struct ChainBlock {
                       cabMidA, cabHighA, cabPunchA);
     cab.setSlotParams(1, cabPanB, cabSmoothB, cabLpB, cabHpB, cabLowB,
                       cabMidB, cabHighB, cabPunchB);
+    cab.setSlotPhaseTime(0, cabPhaseTimeA);
+    cab.setSlotPhaseTime(1, cabPhaseTimeB);
     cab.setAutoAlign(cabAutoAlign);
   }
   /** Mirror the convolution block's controls into the engine in one call.

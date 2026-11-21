@@ -284,8 +284,8 @@ ChainItem parseItem(const juce::var& v) {
     item.cabHighB = num(v["params"], "cabHighB", 0.5);
     item.cabPunchA = num(v["params"], "cabPunchA", 0.0);
     item.cabPunchB = num(v["params"], "cabPunchB", 0.0);
-    item.cabPhaseA = (int)juce::jlimit(-1.0, 1.0, num(v["params"], "cabPhaseA", 0.0));
-    item.cabPhaseB = (int)juce::jlimit(-1.0, 1.0, num(v["params"], "cabPhaseB", 0.0));
+    item.cabPhaseTimeA = juce::jlimit(0.0, 3.0, num(v["params"], "cabPhaseTimeA", 0.0));
+    item.cabPhaseTimeB = juce::jlimit(0.0, 3.0, num(v["params"], "cabPhaseTimeB", 0.0));
     item.cabIrNameA = str(v, "cabIrNameA", "");
     item.cabIrNameB = str(v, "cabIrNameB", "");
     item.cabIrPathA = str(v, "cabIrPathA", "");

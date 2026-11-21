@@ -12,9 +12,10 @@
 // paramsFor (it carries the full per-IR grid), so this shared spec is the one
 // place that order is defined.
 //
-// Per-IR controls (user m02628, reverted m04061): 10 =
-//   Top row (5):   Level (±24 dB) / Pan / Smooth / Punch / Phase (3-detent
-//                  -180/0/+180, live).
+// Per-IR controls (user m04061/m04652): 10 =
+//   Top row (5):   Level (±24 dB) / Pan / Smooth / Punch / PhaseTime (0-3 ms
+//                  delay, the reference's "Phase Time", user-approved latency
+//                  exception m04652; 0 = true bypass = zero added latency).
 //   Bottom row (5): HP / Low / Mid / High / LP (the separate high- + low-pass
 //                  + the 3-band EQ).
 // Center (between the two IR groups): Blend (top) + Out (bottom). Mix stays
@@ -54,10 +55,10 @@ inline std::vector<EffectParams> cabinetKnobSpecs(const ChainItem& b) {
       help::Key::cabSmoothA);
   add(&scales::fraction01(), "cabPunchA", "Punch", b.cabPunchA,
       help::Key::cabPunchA);
-  // Phase: 3 detents -180 / 0 / +180, stored as the int detent (-1/0/+1); the
-  // phase3() scale maps it to the knob + shows the degrees.
-  add(&scales::phase3(), "cabPhaseA", "Phase", (double)b.cabPhaseA,
-      help::Key::cabPhaseA);
+  // PhaseTime: 0..3 ms delay (the reference's "Phase Time", user-approved
+  // latency exception m04652); 0 = true bypass = zero added latency.
+  add(&scales::phaseMs(), "cabPhaseTimeA", "Offset", b.cabPhaseTimeA,
+      help::Key::cabPhaseTimeA);
   // Slot A bottom row: HP / Low / Mid / High / LP.
   add(&scales::fraction01(), "cabHpA", "HP", b.cabHpA,
       help::Key::cabHpA);
@@ -81,8 +82,8 @@ inline std::vector<EffectParams> cabinetKnobSpecs(const ChainItem& b) {
       help::Key::cabSmoothB);
   add(&scales::fraction01(), "cabPunchB", "Punch", b.cabPunchB,
       help::Key::cabPunchB);
-  add(&scales::phase3(), "cabPhaseB", "Phase", (double)b.cabPhaseB,
-      help::Key::cabPhaseB);
+  add(&scales::phaseMs(), "cabPhaseTimeB", "Offset", b.cabPhaseTimeB,
+      help::Key::cabPhaseTimeB);
   // Slot B bottom row: HP / Low / Mid / High / LP.
   add(&scales::fraction01(), "cabHpB", "HP", b.cabHpB,
       help::Key::cabHpB);

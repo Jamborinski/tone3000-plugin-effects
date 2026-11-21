@@ -430,7 +430,7 @@ TEST(IrCabinet, KnobChangeNoTransient) {
       case 1: cab.setSlotHighpass(0, 0.8); break;
       case 2: cab.setSlotLevel(0, 0.3);   break;
       case 3: cab.setSlotPunch(0, 0.5);   break;
-      case 4: cab.setSlotPhase(0, +1);    break;
+      case 4: cab.setSlotPhaseTime(0, 1.0);  break;
     }
     auto b = block();
     cab.process(b);
@@ -466,25 +466,36 @@ TEST(IrCabinet, FilterAndSmoothBypassAtDefaults) {
   EXPECT_GT(back, 1.2 * moved);  // the bypassed output >> the filtered output
 }
 
-// m03712: the live "Phase" 3-detent control (setSlotPhase) flips the slot's
-// polarity in the audio path immediately — no reload. Turning it to ±180
-// (a sign flip) negates the output; turning it back to 0 restores it.
-TEST(IrCabinet, LivePhaseDetentFlipsImmediately) {
+// m04652: the live "PhaseTime" 0-3 ms delay line (setSlotPhaseTime) delays the
+// slot's wet in the audio path immediately — no reload. 0 ms = true bypass
+// (the output is unchanged); 1 ms = 48 samples at 48k (the output is delayed
+// by 48 samples). A user-approved latency exception.
+TEST(IrCabinet, PhaseTimeDelaysWet) {
   IRCabinet cab;
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
   cab.prepare(48000.0);
   cab.setSlotLevel(0, 0.5);
   cab.setBlend(0.0);
-  auto block = [&]() { return MakeSine(2, 256, 48000.0, 1000.0); };
+  const int n = 512;
+  auto block = [&]() { return MakeSine(2, n, 48000.0, 1000.0); };
+  // 0 ms = true bypass: the output matches the no-delay reference.
+  cab.setSlotPhaseTime(0, 0.0);
+  for (int i = 0; i < 8; ++i) { auto b = block(); cab.process(b); }
+  auto b0 = block(); cab.process(b0);
+  // 1 ms = 48 samples at 48k: the output is delayed by 48 samples.
+  cab.setSlotPhaseTime(0, 1.0);
   for (int i = 0; i < 8; ++i) { auto b = block(); cab.process(b); }
   auto b1 = block(); cab.process(b1);
-  cab.setSlotPhase(0, +1);  // +180 = sign flip
+  // The delayed output should match the no-delay output shifted by 48 samples.
+  const int delay = 48;
+  for (int i = delay; i < n; ++i)
+    EXPECT_NEAR(b1.getReadPointer(0)[i], b0.getReadPointer(0)[i - delay], 1e-3)
+        << "sample " << i << ": delayed=" << b1.getReadPointer(0)[i]
+        << " ref=" << b0.getReadPointer(0)[i - delay];
+  // Back to 0 ms: the output matches the no-delay reference again.
+  cab.setSlotPhaseTime(0, 0.0);
+  for (int i = 0; i < 8; ++i) { auto b = block(); cab.process(b); }
   auto b2 = block(); cab.process(b2);
-  const int n = b1.getNumSamples();
   for (int i = 0; i < n; ++i)
-    EXPECT_NEAR(b2.getReadPointer(0)[i], -b1.getReadPointer(0)[i], 1e-4);
-  cab.setSlotPhase(0, 0);  // back to 0 = no flip
-  auto b3 = block(); cab.process(b3);
-  for (int i = 0; i < n; ++i)
-    EXPECT_NEAR(b3.getReadPointer(0)[i], b1.getReadPointer(0)[i], 1e-4);
+    EXPECT_NEAR(b2.getReadPointer(0)[i], b0.getReadPointer(0)[i], 1e-3);
 }

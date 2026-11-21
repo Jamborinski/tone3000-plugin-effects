@@ -234,11 +234,12 @@ struct ChainItem {
   // phase-invert toggles, plus each slot's IR identity (name/path/loaded/seconds).
   double cabBlend = 0.5;       // m03705: 0 = slot A only, 1 = slot B only (default 50/50)
   bool cabAutoAlign = true;    // auto phase-align both slots on IR load
-  // m03705 / m03712 per-IR controls: Level (±24 dB, 0.5 = 0 dB) / Filter (0..1,
-  // covers both the high- + low-pass) / Smooth (0..1, 1 = no smoothing) /
-  // Punch (0..1) / Phase (3-detent int -1/0/+1 = -180/0/+180, live). Defaults
-  // are the NO-EFFECT positions (Level 0.5 = 0 dB, Filter 0.5 = open, Smooth
-  // 1.0 = no smoothing, Punch 0.0 = off, Phase 0 = 0°).
+  // m04061 / m04652 per-IR controls: Level (±24 dB, 0.5 = 0 dB) / Pan (0..1,
+  // 0.5 = centre) / Smooth (0..1, 1 = no smoothing) / Punch (0..1) /
+  // PhaseTime (0..3 ms delay, the reference's "Phase Time", user-approved
+  // latency exception m04652). Defaults are the NO-EFFECT positions (Level
+  // 0.5 = 0 dB, Pan 0.5 = centre, Smooth 1.0 = no smoothing, Punch 0.0 = off,
+  // PhaseTime 0.0 = no delay = true bypass = zero added latency).
   double cabLevelA = 0.5, cabLevelB = 0.5;
   double cabPanA = 0.5, cabPanB = 0.5;
   double cabSmoothA = 1.0, cabSmoothB = 1.0;
@@ -248,7 +249,7 @@ struct ChainItem {
   double cabMidA = 0.5, cabMidB = 0.5;
   double cabHighA = 0.5, cabHighB = 0.5;
   double cabPunchA = 0.0, cabPunchB = 0.0;
-  int cabPhaseA = 0, cabPhaseB = 0;
+  double cabPhaseTimeA = 0.0, cabPhaseTimeB = 0.0;  // 0..3 ms
   juce::String cabIrNameA;
   juce::String cabIrNameB;
   juce::String cabIrPathA;

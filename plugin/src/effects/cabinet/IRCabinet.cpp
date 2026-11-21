@@ -748,6 +748,14 @@ void IRCabinet::prepare(double rate) {
   wetScratch_[0] = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
   wetScratch_[1] = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
 
+  // Phase delay line (the 0-3 ms "Phase Time", user-approved latency
+  // exception m04652): size the circular buffer at the current rate + the
+  // output scratch.
+  for (int i = 0; i < kNumSlots; ++i) {
+    phaseDelay_[i].prepare((int)rate, 2);
+    phaseScratch_[i] = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
+  }
+
   // First run (state == nullptr) or a rate change: a loaded engine was built
   // at the old rate (or not built yet), so each loaded slot rebuilds (hard
   // swap, no crossfade). Mirrors ConvolutionReverb::prepare's
@@ -840,6 +848,15 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
         w[i2] = x * panSmoother_[i][c].getNextValue();
       }
     }
+    // Phase delay line (the 0-3 ms "Phase Time", user-approved latency
+    // exception m04652): feed the filtered wet, read the delayed wet to the
+    // phase scratch. 0 ms = true bypass (the delay line reads the sample
+    // just written). Defensive resize (tests feed > kIrConvolverMaxBlockSize).
+    if (phaseScratch_[i].getNumSamples() < n)
+      phaseScratch_[i] = juce::AudioBuffer<float>(2, n);
+    const float delaySamples =
+        (float)(slots_[i].phaseTimeMs_ * rate_ / 1000.0);
+    phaseDelay_[i].process(scratch, phaseScratch_[i], n, delaySamples);
   }
 
   // Punch: convolve the (dry) input with the Punch reference IR once, shared
@@ -859,14 +876,11 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
 
   // Blend: out = (1-b)*A*gA + b*B*gB, + the Punch wet per slot. b, the gains,
   // and the Punch amounts advance per sample (house SmoothedValue idiom). An
-  // empty slot contributes silence.
-  // The live per-IR 3-detent phase (-1/0/+1 = -180/0/+180, m03712): a plain
-  // int read on the audio thread (single int, no tearing; a turn takes effect
-  // within the block). ±180 = a sign flip (a true half-sample shift would add
-  // latency the house zero-latency rule forbids). Applied here so it's live,
-  // not baked at load.
-  const float invA = (slots_[0].phaseDetent_ != 0) ? -1.0f : 1.0f;
-  const float invB = (slots_[1].phaseDetent_ != 0) ? -1.0f : 1.0f;
+  // empty slot contributes silence. The per-slot wet is the PHASE-DELAYED wet
+  // (phaseScratch_[i], the 0-3 ms "Phase Time" delay line, user-approved
+  // latency exception m04652) — NOT the raw wetScratch_[i]. At 0 ms the delay
+  // line is a true bypass (phaseScratch_ == wetScratch_), so the default is
+  // zero added latency.
   for (int i = 0; i < n; ++i) {
     const float b = blendSmoother_.getNextValue();
     const float gA = gainSmoother_[0].getNextValue();
@@ -874,8 +888,8 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
     const float pA = punchSmoother_[0].getNextValue();
     const float pB = punchSmoother_[1].getNextValue();
     for (int c = 0; c < ch; ++c) {
-      float a = anyA ? wetScratch_[0].getReadPointer(c)[i] * gA * invA : 0.0f;
-      float bv = anyB ? wetScratch_[1].getReadPointer(c)[i] * gB * invB : 0.0f;
+      float a = anyA ? phaseScratch_[0].getReadPointer(c)[i] * gA : 0.0f;
+      float bv = anyB ? phaseScratch_[1].getReadPointer(c)[i] * gB : 0.0f;
       if (anyPunch) {
         const float pw = punchScratch_.getReadPointer(c)[i];
         if (anyA) a += pw * pA;

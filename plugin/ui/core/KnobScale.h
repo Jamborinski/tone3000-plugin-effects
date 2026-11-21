@@ -531,6 +531,29 @@ inline const KnobScale& phase3() {
   return s;
 }
 
+// PHASE TIME (cabinet per-IR slot, the reference's "Phase Time", user-approved
+// latency exception m04652): 0..1 knob -> 0..3 ms delay. STORAGE is the ms
+// value the engine's phaseTimeMs_ reads (0 = true bypass = zero added latency,
+// 3 ms = 144 samples at 48k). The display is the ms value.
+inline const KnobScale& phaseMs() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double v) { return v * 3.0; };  // knob 0..1 -> 0..3 ms
+    c.fromDisplay = [](double d) { return d / 3.0; };  // ms display -> knob
+    c.toStored = [](double v) { return v * 3.0; };  // knob 0..1 -> 0..3 ms (stored)
+    c.fromStored = [](double d) { return d / 3.0; };  // ms stored -> knob
+    c.format = [](double v) {
+      const double ms = v * 3.0;
+      if (ms < 0.05)
+        return juce::String("0 ms");
+      return juce::String(ms, 1) + " ms";
+    };
+    c.editText = c.format;
+    return c;
+  }();
+  return s;
+}
+
 // CLIP (stage-coloration depth, compressor modes 1-4): STORAGE is the raw
 // 0..2 depth the engine clamps to (1.0 = noon = that mode's normal breakup;
 // 0 = clean, >1 = hotter) -- NOT the 0..200 % face. Same split class as

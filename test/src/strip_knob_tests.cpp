@@ -481,15 +481,15 @@ TEST(StripKnob, CabinetEveryKnobSpec) {
   const auto specs = t3k::ui::cabinetKnobSpecs(b);
   EXPECT_EQ(specs.size(), 23u) << "cabinet face must carry the full 23-knob grid";
 
-  // 1. The documented order (param names, index by index) — m02628 reverted
-  //    m04061: 5 per-IR top (Level/Pan/Smth/Punch/Phase) + 5 bottom
+  // 1. The documented order (param names, index by index) — m04061/m04652:
+  //    5 per-IR top (Level/Pan/Smth/Punch/PhTm) + 5 bottom
   //    (HP/Low/Mid/High/LP) per IR, + Mix/Blend/Out = 23.
   const std::vector<std::string> expected = {
       "mix",
-      "cabLevelA", "cabPanA", "cabSmoothA", "cabPunchA", "cabPhaseA",
+      "cabLevelA", "cabPanA", "cabSmoothA", "cabPunchA", "cabPhaseTimeA",
       "cabHpA", "cabLowA", "cabMidA", "cabHighA", "cabLpA",
       "cabBlend",
-      "cabLevelB", "cabPanB", "cabSmoothB", "cabPunchB", "cabPhaseB",
+      "cabLevelB", "cabPanB", "cabSmoothB", "cabPunchB", "cabPhaseTimeB",
       "cabHpB", "cabLowB", "cabMidB", "cabHighB", "cabLpB",
       "outputGain"};
   ASSERT_EQ(specs.size(), expected.size());

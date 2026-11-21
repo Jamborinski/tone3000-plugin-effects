@@ -1819,7 +1819,7 @@ void NodeView::layoutStripKnobs() {
   if (cab && n >= 23) {
     // 2-row-per-IR layout (user m03184, reverted to the 10-knob spec m02628,
     // m04061): each IR's 10 controls in 2 rows of 5 directly under its
-    // preview (top: Level/Pan/Smth/Punch/Phase, bottom: HP/Low/Mid/High/LP).
+    // preview (top: Level/Pan/Smth/Punch/PhTm, bottom: HP/Low/Mid/High/LP).
     // Mix sits in the center column between the two previews, above Blend;
     // Blend/Out in the center knob rows (m03253).
     const int row1Y = knobTop;
@@ -1831,12 +1831,12 @@ void NodeView::layoutStripKnobs() {
     const int aX = 14, cX = aX + aW + 8, bX = cX + cW + 8;
     st.knobs()[0]->setBounds(cX, plotTop - 6, cW, 56);  // Mix (center, m03615)
     for (int i = 0; i < 5; ++i)
-      st.knobs()[1 + i]->setBounds(aX + i * a5, row1Y, a5, kh);  // A top: Level/Pan/Smth/Punch/Phase
+      st.knobs()[1 + i]->setBounds(aX + i * a5, row1Y, a5, kh);  // A top: Level/Pan/Smth/Punch/PhTm
     for (int i = 0; i < 5; ++i)
       st.knobs()[6 + i]->setBounds(aX + i * a5, row2Y, a5, kh);  // A bottom: HP/Low/Mid/High/LP
     st.knobs()[11]->setBounds(cX, row1Y, cW, kh);              // Blend
     for (int i = 0; i < 5; ++i)
-      st.knobs()[12 + i]->setBounds(bX + i * b5, row1Y, b5, kh);  // B top: Level/Pan/Smth/Punch/Phase
+      st.knobs()[12 + i]->setBounds(bX + i * b5, row1Y, b5, kh);  // B top: Level/Pan/Smth/Punch/PhTm
     for (int i = 0; i < 5; ++i)
       st.knobs()[17 + i]->setBounds(bX + i * b5, row2Y, b5, kh);  // B bottom: HP/Low/Mid/High/LP
     st.knobs()[22]->setBounds(cX, row2Y, cW, kh);             // Out

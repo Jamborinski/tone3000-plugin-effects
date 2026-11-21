@@ -253,8 +253,8 @@ std::map<Key, String> buildTable() {
   t[Key::cabHighB] = knobDesktop("High B", "high shelf on cabinet IR slot B: 0.5 = flat (0 dB), lower = cuts the highs, higher = boosts them.");
   t[Key::cabPunchA] = knobDesktop("Punch A", "blend of the close-mic reference (Punch) IR into cabinet slot A: 0 = off, more = more aggressive mic character.");
   t[Key::cabPunchB] = knobDesktop("Punch B", "blend of the close-mic reference (Punch) IR into cabinet slot B: 0 = off, more = more aggressive mic character.");
-  t[Key::cabPhaseA] = knobDesktop("Phase A", "phase of cabinet IR slot A: 3 detents -180 / 0 / +180, live. ±180 flips the IR's polarity (a true half-sample shift would add latency).");
-  t[Key::cabPhaseB] = knobDesktop("Phase B", "phase of cabinet IR slot B: 3 detents -180 / 0 / +180, live. ±180 flips the IR's polarity (a true half-sample shift would add latency).");
+  t[Key::cabPhaseTimeA] = knobDesktop("PhTm A", "phase time of cabinet IR slot A: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) — it adds up to 3 ms to the slot's wet.");
+  t[Key::cabPhaseTimeB] = knobDesktop("PhTm B", "phase time of cabinet IR slot B: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) — it adds up to 3 ms to the slot's wet.");
   t[Key::cabAutoAlign] = knobDesktop("Align", "auto phase-align the two cabinet IRs when the second loads: trims the later one's pre-onset samples and flips its polarity if it's inverted. Off to keep both IRs exactly as loaded.");
   t[Key::effectReverb] = U("Reverb setting: adjust the value for this block.");
   t[Key::reverbDecay] = knobDesktop("Decay", "reverb tail length, 50-3000 ms.");
