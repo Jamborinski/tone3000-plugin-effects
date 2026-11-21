@@ -36,10 +36,11 @@ enum class Key {
   // Node view (small block grid + parameter strip, views/nodeview)
   nodeViewToggle, nodeView, nodeEmptySlot, node, nodePower, nodeRemove, nodeMode,
   addEffectDelay, addEffectChorus, addEffectTremolo, addEffectCompressor,
-  addEffectReverb, addEffectConvolution, addEffectNamAmp, addEffectWaveGen, effectWaveGen, waveLevel, waveShape, addEffectVolume, effectVolume, volume, effectConvolution, convGain, convDry, convWidth, convStartS, convEndS, convPitch,
+  addEffectReverb, addEffectConvolution, addEffectNamAmp, addEffectWaveGen, effectWaveGen, waveLevel, waveShape, waveMode, waveBurstRate, waveBurstMs, addEffectVolume, effectVolume, volume, effectConvolution, convGain, convDry, convWidth, convStartS, convEndS, convPitch,
   convPre, convFadeIn, convFadeOut, convInCurve, convOutCurve, convMod, convIrLoad, addEffectCabinet, effectCabinet, cabBlend, cabLevelA, cabLevelB, cabPanA, cabPanB, cabSmoothA, cabSmoothB, cabLpA, cabLpB, cabHpA, cabHpB, cabLowA, cabLowB, cabMidA, cabMidB, cabHighA, cabHighB, cabPunchA, cabPunchB, cabPhaseTimeA, cabPhaseTimeB, cabAutoAlign, effectReverb, reverbDecay, reverbPre, reverbTone, reverbSize, reverbWidth, reverbDwell, reverbType, reverbMode, reverbDensity, reverbMod, reverbSprings, reverbSag, reverbBright, reverbBloom, reverbEarly, reverbAir, reverbVolley, reverbBass, reverbBuild, reverbSpace, reverbDry, reverbSharedMod, reverbLoCut, reverbShape, effectDelay,
   effectChorus, effectTremolo, effectCompressor, effectMix, effectTime, effectFeedback, effectRate, effectDepth, effectInput, effectOutput,
-  effectDamping, delaySpread, effectSpread, delayMode, delayPing, delayHeads, delayChip, delayMod, delayRate, effectTone, effectWave, effectBpm, effectSubdivision, tremoloRate, tremoloDepth, tremoloTone, tremoloLfo, tremoloSpread, compRatio, compAttack, compRelease, compTone, compScHp, compMode, compThreshold, compMakeup, compIn, compMbc, compClip, compKnee, compType, loadFileTile, loadFolderTile, blockPower,
+  effectDamping, delaySpread, effectSpread, delayMode, delayPing, delayHeads, delayChip, delayMod, delayRate, effectTone, effectWave, effectBpm, effectSubdivision, tremoloRate, tremoloDepth, tremoloTone, tremoloLfo, tremoloSpread, compRatio, compAttack, compRelease, compTone, compScHp, compMode, compThreshold, compMakeup, compIn, compMbc, compClip, compKnee, compType,
+  loadFileTile, loadFolderTile, blockPower,
   // NAM Amp strip knobs (views/nodeview: the amp control chain on a tone)
   ampVoice, ampModel, ampPre, ampEq100, ampEq300, ampEq1k,
   retryLoad, swapTone, removeBlock, panLeft, panRight, panLink, monoSum, panMonoSum, soloLeft,

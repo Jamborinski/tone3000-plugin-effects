@@ -846,6 +846,47 @@ inline const KnobScale& waveShape() {
   }();
   return s;
 }
+// Wave burst mode: 2 detents (Constant / Burst).
+inline const KnobScale& waveMode() {
+  static const char* const names[2] = {"Constant", "Burst"};
+  static const KnobScale s = [] {
+    auto idx = [](double v) { int i = (int)std::round(v); return i < 0 ? 0 : (i > 1 ? 1 : i); };
+    KnobScale c;
+    c.toDisplay = [](double v) { return std::round(v); };
+    c.fromDisplay = [](double d) { return d; };
+    c.format = [idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = [idx](double v) { return juce::String(names[idx(v)]); };
+    c.steps = 2;  // 2 detents
+    return c;
+  }();
+  return s;
+}
+// Wave burst rate: how often a burst fires (0.5..10 Hz, log).
+inline const KnobScale& waveBurstRate() {
+  static const KnobScale s = [] {
+    const double min = 0.5, max = 10.0;
+    KnobScale c;
+    c.toDisplay = [min, max](double n) { return min * std::pow(max / min, n); };
+    c.fromDisplay = [min, max](double d) { return std::log(d / min) / std::log(max / min); };
+    c.format = [](double v) { return juce::String(v, 1) + " Hz"; };
+    c.steps = 0;
+    return c;
+  }();
+  return s;
+}
+// Wave burst length: how long each burst lasts (50..1000 ms, log).
+inline const KnobScale& waveBurstMs() {
+  static const KnobScale s = [] {
+    const double min = 50.0, max = 1000.0;
+    KnobScale c;
+    c.toDisplay = [min, max](double n) { return min * std::pow(max / min, n); };
+    c.fromDisplay = [min, max](double d) { return std::log(d / min) / std::log(max / min); };
+    c.format = [](double v) { return juce::String((int)v) + " ms"; };
+    c.steps = 0;
+    return c;
+  }();
+  return s;
+}
 
 // MOD: wet-tail modulation depth, stored 0..1 (0 = off/flat), shown 0..100 %.
 // The engine gates on mod > 0 per pass: an off dial is bit-identical to an

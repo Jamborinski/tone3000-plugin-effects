@@ -104,7 +104,14 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::waveLevel(), "waveLevel", "Output", b.waveLevel, help::Key::waveLevel},
         {&scales::waveShape(), "waveShape", "Shape", (double)b.waveShape,
          help::Key::waveShape},
+        {&scales::waveMode(), "waveMode", "Mode", (double)b.waveMode,
+         help::Key::waveMode},
+        {&scales::waveBurstRate(), "waveBurstRate", "Rate", b.waveBurstRate,
+         help::Key::waveBurstRate},
+        {&scales::waveBurstMs(), "waveBurstMs", "Len", b.waveBurstMs,
+         help::Key::waveBurstMs},
     };
+  ;
   if (k == "compressor")
     return {
         {&scales::compRatio(), "compRatio", "Ratio", b.compRatio, help::Key::compRatio},

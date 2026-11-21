@@ -193,6 +193,9 @@ ChainItem parseItem(const juce::var& v) {
       }
     item.waveLevel = num(v["params"], "waveLevel", 0.25);  // new kind: no dual-key
     item.waveShape = (int)num(v["params"], "waveShape", 0);
+    item.waveMode = (int)num(v["params"], "waveMode", 1);
+    item.waveBurstRate = num(v["params"], "waveBurstRate", 2.0);
+    item.waveBurstMs = num(v["params"], "waveBurstMs", 200.0);
     item.volume = num(v["params"], "volume", 0.5);
     item.compRatio = num(v["params"], "compRatio", 3.0);
     item.compAttackMs = num(v["params"], "compAttackMs", 10.0);
@@ -242,6 +245,7 @@ ChainItem parseItem(const juce::var& v) {
     item.reverbBuild = num(v["params"], "reverbBuild", 0.6);
     item.reverbSpace = num(v["params"], "reverbSpace", 0.7);
     item.reverbLoCut = num(v["params"], "reverbLoCut", 0.0);
+    // Spring Reverb block controls (params).
     // Convolution block controls (params) + loaded IR name (block top level).
     item.convGain = num(v["params"], "convGain", 0.5);
     item.convDry = num(v["params"], "convDry", 0.5);

@@ -204,7 +204,6 @@ const char* kindSvg(const juce::String& k) {
   if (k == "tremolo") return custom_icons::kFXTremolo;
   if (k == "compressor") return custom_icons::kFxCompressor;
   if (k == "reverb") return custom_icons::kFxReverb;
-  if (k == "convolution") return custom_icons::kFxConv;
   if (k == "cabinet") return custom_icons::kFxConv;  // reuses the conv node icon
   if (k == "wave") return custom_icons::kFxWave;
   if (k == "volume") return custom_icons::kFxVolume;
@@ -241,7 +240,6 @@ help::Key addHelpFor(const juce::String& k) {
   if (k == "tremolo") return help::Key::addEffectTremolo;
   if (k == "compressor") return help::Key::addEffectCompressor;
   if (k == "reverb") return help::Key::addEffectReverb;
-  if (k == "convolution") return help::Key::addEffectConvolution;
   if (k == "cabinet") return help::Key::addEffectCabinet;
   if (k == "wave") return help::Key::addEffectWaveGen;
   if (k == "volume") return help::Key::addEffectVolume;
@@ -1293,7 +1291,6 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = Compressor::modeName(b.compMode);
   } else if (k == "reverb") {
     modeLine = juce::String(std::string(Reverb::modeName(b.reverbMode)));
-  } else if (b.isEffect) {
     modeLine = b.effectKind.toUpperCase();
   } else {
     modeLine = "Tone";

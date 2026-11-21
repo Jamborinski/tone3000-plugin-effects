@@ -159,6 +159,9 @@ struct ChainItem {
   int tremoloWave = 0;         // LFO shape: 0=sine, 1=triangle, 2=saw, 3=square
   double waveLevel = 0.25;     // Wave (test-tone generator): 0..1 output level (-12 dBFS default)
   int waveShape = 0;           // 0=sine, 1=triangle, 2=saw up, 3=saw down, 4=square
+  int waveMode = 1;            // 0=constant, 1=burst (the new default)
+  double waveBurstRate = 2.0;  // 0.5..10 Hz (how often a burst fires)
+  double waveBurstMs = 200.0;  // 50..1000 ms (how long each burst lasts)
   double volume = 0.5;         // Volume block: 0..1 over -24..+24 dB (0.5 = 0 dB)
   // Compressor parameters (real units, mirroring ChainBlock / Compressor.h).
   double compRatio = 3.0;
@@ -196,6 +199,9 @@ struct ChainItem {
   double reverbBuild = 0.6;
   double reverbSpace = 0.7;
   double reverbLoCut = 0.0;
+
+  // wrap it like every other effect block.         // 0..5 (0 Twang..5 GBS); RE201 (4) default    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; Twang forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germanium // -12..+12 dB   // true = "Pre" mix (distortion only)
+
   // Per-mode TYPE (sub-model within a mode; the choice is remembered per
   // mode -- the 12-sig precedent). 0 = the mode's modeled/first type.
   // (Reverb::Params::type[]; plugin/docs/reverb-modes.md.)

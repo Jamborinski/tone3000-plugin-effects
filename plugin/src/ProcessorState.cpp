@@ -231,6 +231,9 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tremoloWaveV2", block.tremoloWave, nullptr);
       blockState.setProperty("waveLevel", block.waveLevel, nullptr);
       blockState.setProperty("waveShape", block.waveShape, nullptr);
+      blockState.setProperty("waveMode", (double)block.waveMode, nullptr);
+      blockState.setProperty("waveBurstRate", block.waveBurstRate, nullptr);
+      blockState.setProperty("waveBurstMs", block.waveBurstMs, nullptr);
       blockState.setProperty("volume", block.volume, nullptr);
       blockState.setProperty("chorusRateHz", block.chorusRateHz, nullptr);
       blockState.setProperty("chorusDepthMs", block.chorusDepthMs, nullptr);
@@ -432,6 +435,13 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.waveShape = static_cast<int>(juce::jlimit(
           Wave::kMinShape, Wave::kMaxShape,
           static_cast<int>(blockState.getProperty("waveShape", 0))));
+      block.waveMode = static_cast<int>(juce::jlimit(
+          Wave::kMinMode, Wave::kMaxMode,
+          static_cast<int>(blockState.getProperty("waveMode", 1))));
+      block.waveBurstRate = juce::jlimit(Wave::kMinBurstRate, Wave::kMaxBurstRate,
+                                         static_cast<double>(blockState.getProperty("waveBurstRate", 2.0)));
+      block.waveBurstMs = juce::jlimit(Wave::kMinBurstMs, Wave::kMaxBurstMs,
+                                       static_cast<double>(blockState.getProperty("waveBurstMs", 200.0)));
       block.volume = juce::jlimit(0.0, 1.0,
                                   static_cast<double>(blockState.getProperty("volume", 0.5)));
       block.chorusRateHz = juce::jlimit(Chorus::kMinRateHz, Chorus::kMaxRateHz,
@@ -625,7 +635,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                                   block.compThresholdDb, block.compMbc,
                                   block.compClip, block.compKnee, block.compType});
       block.reverb.setParams(block.reverbParams());
-      block.wave.setParams({block.waveLevel, block.waveShape});
+      block.wave.setParams({block.waveLevel, block.waveShape, block.waveMode, block.waveBurstRate, block.waveBurstMs});
       {
         const double db = Volume::kMinDb + block.volume * (Volume::kMaxDb - Volume::kMinDb);
         block.vol.setParams({db});

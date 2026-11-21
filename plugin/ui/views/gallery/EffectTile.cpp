@@ -192,7 +192,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           block.effectKind == "tremolo" ? 5
                           : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
-                             : (block.effectKind == "wave" ? 2
+                             : (block.effectKind == "wave" ? 5
                                 : (block.effectKind == "volume" ? 1 : 3))))))),
       compact_(size <= gallery::kStereoTileSize),
       mix_(knob("Mix", scales::percent(), 1.0f, help::Key::effectMix,

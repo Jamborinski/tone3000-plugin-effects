@@ -92,6 +92,16 @@ TEST(ConvDwellScale, DisplayWindowClampsToPlusMinus18Db) {
 
 // A Dwell written through the UI scale survives a chain round trip (the
 // store is untouched by the display clamp).
+// The Spring Reverb level knobs (drive/tension/decay/width/excite/presence/
+// ducking on the 0..10 face; predelay 0..40 ms; volume ±12 dB; hp/lp log) must
+// round-trip through the full processor state: the tile writes
+// knobToStored(scale, v) via setBlockParam, the processor stores it (clamped
+// to the engine's kMinX..kMaxX), and getChainState hands it back for the tile's
+// resync. A knob whose stored value escapes the engine's clamp range -- the
+// "changes sound then snaps back" class -- snaps to the wrong end on resync.
+// This is the permanent guard for the 2026-11-21 "finicky spring knobs" report.
+
+
 TEST(ChainRoundTrip, ConvDwellWrittenViaUiScaleSurvivesResync) {
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);

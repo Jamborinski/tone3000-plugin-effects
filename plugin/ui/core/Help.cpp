@@ -289,6 +289,9 @@ std::map<Key, String> buildTable() {
   t[Key::volume] = knobDesktop("Volume", "Output volume, -24..+24 dB (0 dB = unity).");
   t[Key::waveLevel] = knobDesktop("Output", "Tone output level: 0 silent, 100 full-scale (tone is 440 Hz).");
   t[Key::waveShape] = knobDesktop("Shape", "Tone waveform: Sine, Triangle, Saw, Saw (Down) or Square.");
+  t[Key::waveMode] = knobDesktop("Mode", "Constant: a continuous tone. Burst: periodic hits (a better guitar-like testbed).");
+  t[Key::waveBurstRate] = knobDesktop("Rate", "How often a burst fires (0.5..10 Hz).");
+  t[Key::waveBurstMs] = knobDesktop("Len", "How long each burst lasts (50..1000 ms).");
   t[Key::effectCompressor] = U("Compressor setting: adjust the value for this block.");
   t[Key::effectMix] = knobDesktop("Mix", "dry/wet blend of the effect.");
   t[Key::effectTime] = knobDesktop("Time", "delay time, 5-1000 ms. Toggle: sync to a note value.");
@@ -327,7 +330,7 @@ std::map<Key, String> buildTable() {
   t[Key::compKnee] = knobDesktop("KNEE", "KNEE (VCA soft-knee width): how abruptly gain reduction engages. Low is hard -- close to ratio control, with a sharper grab on transients; noon 6 dB is the classic VCA transition (the unedited sound); high is very soft -- the compressor glides in over a wider input range before it fully takes hold. The other four modes use CLIP, not KNEE.");
   t[Key::compType] = knobDesktop("Type", "a TYPE within the mode: a distinct voice BUILT on that mode's engine (a sub-model -- its own laws and structure, not a knob preset). Today each mode owns its single self-type (VCA/OPT/TUB/VMU/FET); the choice is remembered per mode, and a mode's other voices will appear here as they are built.");
   t[Key::compMbc] = knobDesktop("PUNCH", "PUNCH (parallel-blend comp): runs a second, lighter parallel path (3x the release, about half the gain reduction) alongside the main detector, blended 50/50 -- the classic parallel-comp punch: the body opens back up while the fast path still grabs peaks. In FET mode the fast and slow amp pairs are always active (as in the real FET unit's four parallel channels); there PUNCH opens the slow pair fully (1:1) -- peak clamp stays, the body runs clean, steady compression halves. In Opto mode it is a parallel LIGHT stage on the optical unit's hot gain path: lighter gain reduction drives it harder still (the real optical unit is a gain stage that saturates into its own ceiling), so the body OPENS -- louder and more colored, while the lagging optical cell lets the transient punch through. Works in every mode.");
-  // NAM Amp strip knobs (the amp control chain around a loaded model).
+  // Spring Reverb (the mechanical spring-tank reverb).
   t[Key::ampVoice] = knobDesktop("Voice", "input voicing filter ahead of the model: NEUTRAL is flat (no coloration), WARM darkens (low shelf up, highs rolled off), BRIGHT brightens (highs up, lows pulled back).");
   t[Key::ampModel] = knobDesktop("Amp", "the tone stack's amp model: the BASS/MID/TREBLE laws and mid punch change per model (Cali clean .. 13x gain). The knob position is the model, not a preset of one engine.");
   t[Key::ampPre] = knobDesktop("Pre/Post", "where the tone stack sits: PRE shapes the signal BEFORE it drives the model (drives it harder as you boost), POST EQs the model's OUTPUT (coloration without changing the drive).");

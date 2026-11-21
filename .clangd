@@ -4,6 +4,12 @@ CompileFlags:
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/libs/juce/modules
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/include
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/include/effects/amphead
+    - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/include/effects/conv
+    - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/include/effects/cabinet
+    - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/NeuralAmpModelerCore
+    - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/NeuralAmpModelerCore/Dependencies/eigen
+    - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/NeuralAmpModelerCore/Dependencies/nlohmann
+    - -DNAM_ENABLE_A2_FAST
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/libs/googletest/googletest/include
     - -I/home/jamborinski/dev/git/tone3000-plugin-effects/plugin/src
     - -DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1

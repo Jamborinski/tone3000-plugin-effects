@@ -78,7 +78,9 @@ TEST(Wave, AllFiveShapesProduceToneAtFullLevel) {
   for (int shape = Wave::kMinShape; shape <= Wave::kMaxShape; ++shape) {
     Wave fx;
     fx.prepare(kRate);
-    fx.setParams({1.0, shape});
+    fx.setParams({1.0, shape, 0});  // mode 0 = constant (the shape/level test
+                                    // wants a continuous tone, not the gated
+                                    // burst default — the gate lowers the RMS).
     auto out = runOne(fx, 24576);  // 0.512 s = 225.8 cycles
     EXPECT_GT(rms(out), 0.55) << "shape " << shape << " is silent";
     // Square/saw peak at 1.0, sine at ~1.0, triangle at ~1.0 on the grid.
@@ -106,6 +108,57 @@ TEST(Wave, LevelClampsToTheUnitRange) {
   auto lo = runOne(fx, 8192);
   EXPECT_NEAR(peakAbs(hi), 1.0, 1e-3);
   EXPECT_NEAR(peakAbs(lo), 0.0, 1e-3);
+}
+
+// ---------------------------------------------------------------- burst mode
+// The new default (mode 1) gates the tone into periodic hits: the output is
+// near-silent between bursts and full-scale during them. Constant mode (0) is
+// a continuous tone (no gate).
+TEST(Wave, BurstModeProducesPeriodicHits) {
+  Wave fx;
+  fx.prepare(kRate);
+  // 2 Hz rate, 200 ms length -> a burst every 500 ms, 200 ms on.
+  fx.setParams({0.5, 0, 1, 2.0, 200.0});
+  auto out = runOne(fx, 49152);  // 1.024 s = ~2 bursts
+  // The output must have both silent stretches (RMS below the constant tone)
+  // and full-scale peaks (the bursts reach the level).
+  EXPECT_GT(peakAbs(out), 0.45) << "bursts do not reach the level";
+  // The RMS of a 40%-duty gated sine is well below a continuous sine's ~0.35.
+  EXPECT_LT(rms(out), 0.30) << "burst mode is not gating (looks constant)";
+}
+
+TEST(Wave, ConstantModeIsContinuous) {
+  Wave fx;
+  fx.prepare(kRate);
+  fx.setParams({0.5, 0, 0, 2.0, 200.0});  // mode 0 = constant
+  auto out = runOne(fx, 49152);
+  // A continuous 440 Hz sine at 0.5 level has RMS ~0.35.
+  EXPECT_GT(rms(out), 0.30) << "constant mode is gating (should be continuous)";
+  EXPECT_NEAR(measuredFreqHz(out), 440.0, 2.0);
+}
+
+TEST(Wave, BurstRateControlsTheHitFrequency) {
+  Wave fx;
+  fx.prepare(kRate);
+  // 0.5 Hz (one hit / 2 s) vs 10 Hz (ten hits / s) over a 1 s window.
+  fx.setParams({0.5, 0, 1, 0.5, 200.0});
+  auto slow = runOne(fx, 48000);  // 1 s
+  fx.setParams({0.5, 0, 1, 10.0, 200.0});
+  auto fast = runOne(fx, 48000);  // 1 s
+  // Count the bursts (the number of times the output crosses above 0.4).
+  auto countHits = [](const std::vector<float>& v) {
+    int hits = 0;
+    bool in = false;
+    for (float s : v) {
+      const bool above = s > 0.4f;
+      if (above && !in) hits++;
+      in = above;
+    }
+    return hits;
+  };
+  EXPECT_GT(countHits(fast), countHits(slow))
+      << "higher burst rate should produce more hits";
+  EXPECT_GE(countHits(fast), 8) << "10 Hz over 1 s should give ~10 hits";
 }
 
 TEST(Wave, ShapeClampsToTheFiveDetents) {
@@ -185,6 +238,7 @@ TEST(WaveChain, AddBlockProducesToneThroughTheProcessor) {
   ASSERT_TRUE(proc.setBlockParam(id, "inputGain", 0.5));
   ASSERT_TRUE(proc.setBlockParam(id, "outputGain", 0.5));
   ASSERT_TRUE(proc.setBlockParam(id, "waveLevel", 1.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "waveMode", 0.0));  // constant (the burst default lowers the RMS)
   // The add splices the chain on the message thread and re-arms the
   // engine off-thread: settle both before driving, or the first blocks
   // run against the pre-re-arm engine (default level 0.25 -> rms 0.088
@@ -275,6 +329,7 @@ TEST(WaveChain, StateSaveRestorePreservesWaveFields) {
   ASSERT_FALSE(id.empty());
   ASSERT_TRUE(a.setBlockParam(id, "waveLevel", 1.0));
   ASSERT_TRUE(a.setBlockParam(id, "waveShape", 3.0));  // saw down
+  ASSERT_TRUE(a.setBlockParam(id, "waveMode", 0.0));  // constant (the burst default lowers the RMS)
   ASSERT_TRUE(a.setBlockParam(id, "inputGain", 0.5));
   ASSERT_TRUE(a.setBlockParam(id, "outputGain", 0.5));
 

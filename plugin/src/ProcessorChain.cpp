@@ -425,6 +425,8 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // Volume: same post-splice re-arm (its single knob is the engine's gain).
   if (kind == EffectKind::Volume)
     setBlockParam(newId, "volume", startVolume);
+  // Spring Reverb: same post-splice re-arm (pushing one knob pushes the whole
+  // block state into the engine via updateBlockParam's setParams).
   DBG("Added effect block " << newId << " (" << effectKindToString(kind) << " on " << side
                             << " @ " << index << ")");
   return newId;
@@ -1548,6 +1550,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double tremoloTone = 0.0, tremoloSpread = 0.0;
     int tremoloWave = 0;
     double waveLevel = 0.25, waveShape = 0.0;
+    int waveMode = 1;
+    double waveBurstRate = 2.0, waveBurstMs = 200.0;
     double volume = 0.5;
     double compRatio = 4.0, compAttackMs = 10.0, compReleaseMs = 150.0;
     double compToneDb = 0.0, compScHpHz = 100.0;
@@ -1705,6 +1709,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.tremoloDepth = block->tremoloDepth;
           row.tremoloTone = block->tremoloTone; row.tremoloSpread = block->tremoloSpread;
           row.waveLevel = block->waveLevel; row.waveShape = block->waveShape;
+          row.waveMode = block->waveMode; row.waveBurstRate = block->waveBurstRate; row.waveBurstMs = block->waveBurstMs;
           row.volume = block->volume;
           row.tremoloWave = block->tremoloWave;
           row.compRatio = block->compRatio;
@@ -1930,6 +1935,9 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("tremoloWaveV2", row.tremoloWave);
         params->setProperty("waveLevel", row.waveLevel);
         params->setProperty("waveShape", row.waveShape);
+        params->setProperty("waveMode", row.waveMode);
+        params->setProperty("waveBurstRate", row.waveBurstRate);
+        params->setProperty("waveBurstMs", row.waveBurstMs);
         params->setProperty("volume", row.volume);
         params->setProperty("compRatio", row.compRatio);
         params->setProperty("compAttackMs", row.compAttackMs);
@@ -2521,7 +2529,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
-                             param == "waveLevel" || param == "waveShape" ||
+                             param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
                              param == "volume" ||
                              param == "compRatio" || param == "compAttackMs" ||
                              param == "compReleaseMs" || param == "compToneDb" ||
@@ -2730,10 +2738,19 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              block->tremoloWave});
   } else if (param == "waveLevel") {
     block->waveLevel = juce::jlimit(Wave::kMinLevel, Wave::kMaxLevel, value);
-    block->wave.setParams({block->waveLevel, block->waveShape});
+    block->wave.setParams({block->waveLevel, block->waveShape, block->waveMode, block->waveBurstRate, block->waveBurstMs});
   } else if (param == "waveShape") {
     block->waveShape = juce::jlimit(Wave::kMinShape, Wave::kMaxShape, (int)value);
-    block->wave.setParams({block->waveLevel, block->waveShape});
+    block->wave.setParams({block->waveLevel, block->waveShape, block->waveMode, block->waveBurstRate, block->waveBurstMs});
+  } else if (param == "waveMode") {
+    block->waveMode = juce::jlimit(Wave::kMinMode, Wave::kMaxMode, (int)value);
+    block->wave.setParams({block->waveLevel, block->waveShape, block->waveMode, block->waveBurstRate, block->waveBurstMs});
+  } else if (param == "waveBurstRate") {
+    block->waveBurstRate = juce::jlimit(Wave::kMinBurstRate, Wave::kMaxBurstRate, value);
+    block->wave.setParams({block->waveLevel, block->waveShape, block->waveMode, block->waveBurstRate, block->waveBurstMs});
+  } else if (param == "waveBurstMs") {
+    block->waveBurstMs = juce::jlimit(Wave::kMinBurstMs, Wave::kMaxBurstMs, value);
+    block->wave.setParams({block->waveLevel, block->waveShape, block->waveMode, block->waveBurstRate, block->waveBurstMs});
   } else if (param == "volume") {
     // Stored normalised over ±24 dB (0.5 = 0 dB, scales::gainDb()); the
     // engine takes real dB.

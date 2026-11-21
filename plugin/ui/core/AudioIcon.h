@@ -43,7 +43,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   }
   if (kind == EffectKind::Reverb) {
     // Reverb.h modeName: 0 Plate,1 Spring,2 Room,3 Chamber,4 Hall,5 Digital
-    if (reverbMode == 1) return audio_icons::kSpringReverb;
+    if (reverbMode == 1) return audio_icons::kReverb;
     if (reverbMode == 2) return audio_icons::kRoomReverb;
     if (reverbMode == 3) return audio_icons::kChamberReverb;
     if (reverbMode == 4) return audio_icons::kHallReverb;
@@ -89,7 +89,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
     return audio_icons::kVcaCompressorNode;
   }
   if (kind == EffectKind::Reverb) {
-    if (reverbMode == 1) return audio_icons::kSpringReverbNode;
+    if (reverbMode == 1) return audio_icons::kReverbNode;
     if (reverbMode == 2) return audio_icons::kRoomReverbNode;
     if (reverbMode == 3) return audio_icons::kChamberReverbNode;
     if (reverbMode == 4) return audio_icons::kHallReverbNode;

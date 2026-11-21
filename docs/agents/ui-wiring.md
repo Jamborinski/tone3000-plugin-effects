@@ -50,6 +50,25 @@ the stored range; `linear`'s trailing arg is DECIMALS (not a step),
 `steps=` quantizes to an interval. Tile writes/resyncs never call
 toDisplay/fromDisplay directly. Pinned in `test/src/effect_ui_scale_tests.cpp`.
 
+## New-knob movement gate (MUST run before shipping a knob)
+A knob that **round-trips on paper but moves finicky in the UI** is a real
+defect, not a taste call. Every new knob (a new param + scale) **MUST** be added
+to the `ChainRoundTrip` sweep in `test/src/effect_ui_scale_tests.cpp` (see
+`SpringKnobsWrittenViaUiScaleSurviveResync`) **before it ships**: for each knob
+position `{0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}`, write `knobToStored(scale, n)`
+through `setBlockParam`, and verify (1) the stored value lands **inside the
+engine's `kMinX..kMaxX` clamp**, (2) `getChainState` hands it back **unchanged**,
+and (3) `knobFromStored(scale, back) ≈ n` (the resync knob position). A knob
+whose stored value escapes the clamp range -- the "changes sound then snaps
+back" class -- snaps to the wrong end on resync, which is exactly the 2026-11-21
+"finicky spring knobs" report (drive/tension/decay/width/predelay/excite/
+presence/ducking). **Do NOT ship a new knob until its sweep passes.** The same
+gate applies to any DSP effect that produces a tail/wash: add a
+**tail-audibility** test (an impulse must produce a wash peak above an audible
+floor, not just a finite/bounded one) -- see `SpringReverbTest.
+TailIsAudibleAtMaxDecay`. A reverb that "works" on paper but is inaudible is a
+bug.
+
 ## EffectTile knobs gate
 `EffectTile::numParams_` must list **every** effect kind with >3 knobs — a
 missing kind silently caps the tile at 3 (a new 5-knob kind regresses to 3).

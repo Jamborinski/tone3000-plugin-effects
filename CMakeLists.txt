@@ -169,6 +169,12 @@ CPMAddPackage(
     SOURCE_DIR ${LIB_DIR}/juce
 )
 
+# The vst3_helper MinGW link gap (CoCreateGuid / uuid.dll) is patched directly in
+# libs/juce/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt (T3K_MINGW_VST3HELPER_UUID
+# marker). It is applied there as a real CMake block, not via a [=[ ]=] string patch
+# here, because CMake 4.x mis-parses if/endif embedded in escaped-bracket strings and
+# that corrupts the rest of this file's block structure.
+
 # JUCE source patches (idempotent, configure time; JUCE lives in the
 # gitignored libs/). Each one is anchored on a T3K_* marker so a re-run is a
 # no-op, and fails loudly when the JUCE layout moves under it.
@@ -178,7 +184,10 @@ CPMAddPackage(
 # leave updateAvailableBufferSizes using a stale rate. Keep that final step
 # while bypassing the slow scan (one negotiation instead of many).
 set(_juce_ios_audio "${LIB_DIR}/juce/modules/juce_audio_devices/native/juce_Audio_ios.cpp")
-if (EXISTS "${_juce_ios_audio}")
+# The patch only touches the iOS audio source (never compiled for Windows), and
+# its idempotent marker check mis-fires in the full Windows cross-configure
+# context; it is a no-op there, so skip it off-iOS.
+if (NOT CMAKE_SYSTEM_NAME STREQUAL "Windows" AND EXISTS "${_juce_ios_audio}")
     file(READ "${_juce_ios_audio}" _juce_ios_audio_src)
     if (NOT _juce_ios_audio_src MATCHES "T3K_IOS_EXPLICIT_RATE_SYNC")
         set(_juce_ios_rate_old

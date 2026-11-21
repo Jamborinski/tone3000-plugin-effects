@@ -86,6 +86,30 @@ PATCHES = [
             "#endif\n"
         ),
     ),
+    (
+        # The VST3 manifest helper (a separate CMake sub-build) calls CoCreateGuid,
+        # which MinGW does not auto-link; without the Windows COM libs the VST3
+        # cross-compile dies at the tool's link step with `undefined reference to
+        # __imp_CoCreateGuid`. The Standalone .exe does not build this tool, so it
+        # is unaffected. Patched here (not hand-edited) because this file is
+        # CRLF-normalised by this script on every configure.
+        "extras/Build/CMake/juce_vst3_helper/CMakeLists.txt",
+        "T3K_MINGW_VST3HELPER_UUID",
+        "if(CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n"
+        "    target_link_libraries(${helper_name} PRIVATE \"-framework Foundation\")\n"
+        "endif()",
+        (
+            "if(CMAKE_SYSTEM_NAME STREQUAL \"Darwin\")\n"
+            "    target_link_libraries(${helper_name} PRIVATE \"-framework Foundation\")\n"
+            "endif()\n"
+            "\n"
+            "# T3K_MINGW_VST3HELPER_UUID: CoCreateGuid (uuid.dll) is not auto-linked by\n"
+            "# MinGW; the VST3 manifest helper needs the Windows COM libs to link.\n"
+            "if(CMAKE_SYSTEM_NAME STREQUAL \"Windows\" AND MINGW)\n"
+            "    target_link_libraries(${helper_name} PRIVATE -luuid -lole32)\n"
+            "endif()"
+        ),
+    ),
 ]
 
 

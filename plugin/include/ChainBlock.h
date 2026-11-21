@@ -397,6 +397,9 @@ struct ChainBlock {
   // replaces the buffer with a 440 Hz tone of the selected shape.
   double waveLevel = 0.25;      // 0..1 output level (-12 dBFS audition level; 0.5 was -6 dBFS and read as "really loud")
   int waveShape = 0;            // 0=sine, 1=triangle, 2=saw up, 3=saw down, 4=square
+  int waveMode = 1;             // 0=constant, 1=burst (the new default)
+  double waveBurstRate = 2.0;   // 0.5..10 Hz (how often a burst fires)
+  double waveBurstMs = 200.0;   // 50..1000 ms (how long each burst lasts)
   // Volume (EffectKind::Volume): single-knob output gain, ±24 dB (see
   // Volume.h). Normalised 0..1, 0.5 = 0 dB (scales::gainDb()).
   double volume = 0.5;
