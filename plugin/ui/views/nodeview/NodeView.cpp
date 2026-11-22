@@ -625,10 +625,16 @@ public:
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
   IconButton& hide() { return hide_; }
+  juce::TextButton& tapA() { return tapA_; }
+  juce::TextButton& tapB() { return tapB_; }
+  juce::TextButton& tapC() { return tapC_; }
+  juce::TextButton& tapD() { return tapD_; }
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
   KernelPlot& cabPlotB() { return cabPlotB_; }
+  bool studioDelayFace() const { return studioDelayFace_; }
+  void setStudioDelayFace(bool f) { studioDelayFace_ = f; }
   juce::Label& cabIrB() { return cabIrB_; }
   juce::TextButton& settingsExport() { return settingsExport_; }
   // NAM Amp face chrome: the Load-NAM button, the EQ-position toggle, the
@@ -668,6 +674,10 @@ public:
     settingsExport_.setVisible(false);
     loadNam_.setVisible(false);
     eqPos_.setVisible(false);
+    tapA_.setVisible(false);
+    tapB_.setVisible(false);
+    tapC_.setVisible(false);
+    tapD_.setVisible(false);
     repaint();
   }
 
@@ -740,6 +750,10 @@ private:
   IconButton power_{Icon::Power, 20};
   IconButton remove_{Icon::Trash2, 20};
   IconButton hide_{Icon::X, 20};  // the strip's ONLY close (left of power)
+  // The StudioDelay Taps A-D as TOGGLE buttons (user m02334: an on/off control
+  // is a button, not a knob). Shown only on the studioDelay face; each is
+  // highlighted while its tap is on.
+  juce::TextButton tapA_, tapB_, tapC_, tapD_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -751,6 +765,7 @@ private:
   // user m02510). Reuses the strip's loadNam_/eqPos_ buttons as "Load IR 2"
   // + "Phase Align: Auto/Off" (no new button members).
   KernelPlot cabPlotB_;
+  bool studioDelayFace_ = false;  // the StudioDelay 20-knob 2-row face (m02102)
   juce::Label cabIrB_;
   // Conv IR chrome: Load IR + Export (both right of the CONVOLUTION
   // mode bar; Start/End/curves live on the face / curve bands).
@@ -1287,8 +1302,14 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "cabinet"
       && strip_->isVisible();
   const int cabBand = cabStrip ? kh + 12 : 0;
+  // The StudioDelay face carries a 2nd knob row (20 knobs in 2 rows of 10,
+  // user m02102) — budget the extra row's height here (same as cabBand).
+  const bool sdStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "studioDelay"
+      && strip_->isVisible();
+  const int sdBand = sdStrip ? kh + 46 : 0;  // user m02210: fit row 2 + its text
   const int namBand = namStrip ? 118 : 0;  // the graphic-EQ slider row (bigger sliders, m01466)
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + namBand + kh + 20;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1506,6 +1527,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   // The cabinet carries the full per-IR grid (23, user m02588/m02628), so its
   // cap is raised below.
   int kMaxKnobs = 12;
+  if (b.isEffect && b.effectKind == "studioDelay") {
+    // StudioDelay: the full 17-knob face + the Mix/In/Out trio = 20 knobs in
+    // a 2-row strip (user m02102: "add a second row", not one long strip).
+    kMaxKnobs = 20;
+    st.setStudioDelayFace(true);
+  }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
                  double raw, help::Key hk) {
@@ -1605,6 +1632,35 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   };
   for (int i = 0; i < (int)std::min(list.size(), (size_t)kMaxKnobs); ++i)
     addOne(i, list[i]);
+  // StudioDelay: the Taps A-D are TOGGLE BUTTONS, not knobs (user m02334: an
+  // on/off control is a button, not a knob). Hide the 4 tap knobs (the last 4
+  // of the 20, row-2 cells 6-9) + put a toggle button in each of their cells.
+  if (b.isEffect && b.effectKind == "studioDelay") {
+    const char* tapParams[4] = {"studioDelayTapA", "studioDelayTapB",
+                                "studioDelayTapC", "studioDelayTapD"};
+    const char* tapLabels[4] = {"A", "B", "C", "D"};
+    juce::TextButton* tapBtns[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
+    const bool tapOn[4] = {b.studioDelayTapA, b.studioDelayTapB,
+                           b.studioDelayTapC, b.studioDelayTapD};
+    for (int i = 0; i < 4; ++i) {
+      if (16 + i < (int)st.knobs().size()) {
+        st.knobs()[16 + i]->setVisible(false);  // the button takes its cell
+        st.values()[16 + i] = "";  // no leftover "Off" readout under the button
+      }
+      auto* btn = tapBtns[i];
+      btn->setClickingTogglesState(true);
+      btn->setButtonText(tapLabels[i]);
+      btn->setToggleState(tapOn[i], juce::dontSendNotification);
+      const std::string param = tapParams[i];
+      btn->onClick = [this, id, param, btn]() {
+        services_.chain.setBlockParam(
+            id.toStdString(), juce::String(param),
+            btn->getToggleState() ? 1.0 : 0.0);
+      };
+      btn->setVisible(true);
+      st.addAndMakeVisible(*btn);
+    }
+  }
   // NAM Amp face: Load-NAM button + EQ-position toggle + 5 compact
   // graphic-EQ sliders (user m00198). Built after the trio knobs so the
   // layout pass (layoutStripKnobs) can place them in their own row.
@@ -1859,6 +1915,28 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < 5; ++i)
       st.knobs()[17 + i]->setBounds(bX + i * b5, row2Y, b5, kh);  // B bottom: HP/Low/Mid/High/LP
     st.knobs()[22]->setBounds(cX, row2Y, cW, kh);             // Out
+  } else if (st.studioDelayFace() && n >= 19) {
+    // StudioDelay: 20 knobs in 2 rows of 10 (m02102). Row 1: the Mix/In/Out
+    // trio + the core + first colour knobs; row 2: the rest + the taps.
+    const int perRow = 10;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;  // user m02210: more space between the rows
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    for (int i = 0; i < n; ++i) {
+      const int r = i / perRow;
+      const int c = i % perRow;
+      st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
+    }
+    // The Taps A-D are toggle buttons in row-2 cells 6-9 (the tap knobs are
+    // hidden; the buttons take their cells, user m02334).
+    {
+      juce::TextButton* tapBtns[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
+      for (int i = 0; i < 4; ++i)
+        tapBtns[i]->setBounds(sx0 + (6 + i) * cW, row2Y, cW, kh);
+    }
   } else {
     for (int i = 0; i < n; ++i)
       st.knobs()[i]->setBounds(x0 + i * cw, knobTop, cw, kh);

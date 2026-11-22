@@ -84,10 +84,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "studioDelay")
     return {
-        // The tile face shows the FIRST 9 (large) / 5 (compact) of these; the
-        // rest live in the state (setBlockParam) but not on the 8-widget face.
-        // Face (large 9): Time / Fb / Width / Mod / ModRate / EQ High / DIFF Amt
-        // / Col Age / Style.  Compact (5): the first five.
+        // Node-view strip order (user m02210: group the related knobs together):
+        // core (Time/Fb/Width/Mod/ModRate) + Style/Duck, then the EQ pair
+        // (High/Low), the DIFF pair (Amt/Size), the COLOR pair (Drive/Age) and
+        // the Taps A-D (on/off). The Mix/In/Out trio is prepended by the strip,
+        // so row 1 = trio + core + Style/Duck, row 2 = the four pairs.
         {&scales::delayTimeMs(), "studioDelayTimeMs", "Time", b.studioDelayTimeMs,
          help::Key::effectTime},
         {&scales::delayFeedback(), "studioDelayFeedback", "Fb", b.studioDelayFeedback,
@@ -98,31 +99,33 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioDelayMod},
         {&scales::fraction01(), "studioDelayModRate", "ModRate", b.studioDelayModRate,
          help::Key::studioDelayModRate},
-        {&scales::fraction01(), "studioDelayTone", "EQ High", b.studioDelayTone,
-         help::Key::studioDelayTone},
-        {&scales::studioDelayDensity(), "studioDelayDensity", "DIFF Amt",
-         b.studioDelayDensity, help::Key::studioDelayDensity},
-        {&scales::fraction01(), "studioDelayColorAge", "Col Age", b.studioDelayColorAge,
-         help::Key::studioDelayColorAge},
         {&scales::fraction01(), "studioDelayStyle", "Style",
          b.studioDelayStyle / 2.0, help::Key::studioDelayStyle},
-        // State-only (beyond the 9-knob face): EQ Low / DIFF Size / Col Drive /
-        // Duck / Taps A-D.
-        {&scales::fraction01(), "studioDelayEqLow", "EQ Low", b.studioDelayEqLow,
-         help::Key::studioDelayEqLow},
-        {&scales::fraction01(), "studioDelayDiffSize", "DIFF Size",
-         b.studioDelayDiffSize, help::Key::studioDelayDiffSize},
-        {&scales::fraction01(), "studioDelayColorDrive", "Col Drive",
-         b.studioDelayColorDrive, help::Key::studioDelayColorDrive},
         {&scales::fraction01(), "studioDelayDucking", "Duck", b.studioDelayDucking,
          help::Key::studioDelayDucking},
-        {&scales::fraction01(), "studioDelayTapA", "Tap A", b.studioDelayTapA ? 1.0 : 0.0,
+        // The EQ pair.
+        {&scales::fraction01(), "studioDelayTone", "EQ High", b.studioDelayTone,
+         help::Key::studioDelayTone},
+        {&scales::fraction01(), "studioDelayEqLow", "EQ Low", b.studioDelayEqLow,
+         help::Key::studioDelayEqLow},
+        // The DIFF pair.
+        {&scales::studioDelayDensity(), "studioDelayDensity", "DIFF Amt",
+         b.studioDelayDensity, help::Key::studioDelayDensity},
+        {&scales::fraction01(), "studioDelayDiffSize", "DIFF Size",
+         b.studioDelayDiffSize, help::Key::studioDelayDiffSize},
+        // The COLOR pair.
+        {&scales::fraction01(), "studioDelayColorDrive", "Col Drive",
+         b.studioDelayColorDrive, help::Key::studioDelayColorDrive},
+        {&scales::fraction01(), "studioDelayColorAge", "Col Age", b.studioDelayColorAge,
+         help::Key::studioDelayColorAge},
+        // The Taps A-D: on/off toggles, not a percentage (user m02210).
+        {&scales::onOff(), "studioDelayTapA", "Tap A", b.studioDelayTapA ? 1.0 : 0.0,
          help::Key::studioDelayTapA},
-        {&scales::fraction01(), "studioDelayTapB", "Tap B", b.studioDelayTapB ? 1.0 : 0.0,
+        {&scales::onOff(), "studioDelayTapB", "Tap B", b.studioDelayTapB ? 1.0 : 0.0,
          help::Key::studioDelayTapB},
-        {&scales::fraction01(), "studioDelayTapC", "Tap C", b.studioDelayTapC ? 1.0 : 0.0,
+        {&scales::onOff(), "studioDelayTapC", "Tap C", b.studioDelayTapC ? 1.0 : 0.0,
          help::Key::studioDelayTapC},
-        {&scales::fraction01(), "studioDelayTapD", "Tap D", b.studioDelayTapD ? 1.0 : 0.0,
+        {&scales::onOff(), "studioDelayTapD", "Tap D", b.studioDelayTapD ? 1.0 : 0.0,
          help::Key::studioDelayTapD},
     };
   if (k == "tremolo")

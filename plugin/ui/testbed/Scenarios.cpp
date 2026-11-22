@@ -159,6 +159,13 @@ const std::map<juce::String, Drive>& drives() {
          nodeFirstBlock(root);
          wait(400);
        }},
+      {"studio-delay-tile",
+       [](PluginRoot& root, MockBackend&) {
+         // Select the (single) StudioDelay block so the node-view strip shows
+         // its knobs (the main interface for this block).
+         nodeFirstBlock(root);
+         wait(500);
+       }},
       {"node-cab-only",
        [](PluginRoot& root, MockBackend&) {
          // Single cabinet block: select it so the strip shows the cabinet

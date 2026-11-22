@@ -187,7 +187,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     ? ((size <= gallery::kStereoTileSize) ? 5 : 9)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
-                       : (block.effectKind == "studioDelay" ? (size <= gallery::kStereoTileSize ? 5 : 9)
+                       : (block.effectKind == "studioDelay" ? (size <= gallery::kStereoTileSize ? 5 : 10)
                           : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ? 5
@@ -704,6 +704,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   const bool isDelay = block_.effectKind == "delay";
+  const bool isStudioDelay = block_.effectKind == "studioDelay";
   const bool isTrem = block_.effectKind == "tremolo";
   const bool isComp = block_.effectKind == "compressor";
   const bool isReverb = block_.effectKind == "reverb";
@@ -711,8 +712,10 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isWave = block_.effectKind == "wave";
   const bool isVol = block_.effectKind == "volume";
   setTitle(isDelay ? "Delay"
+           : isStudioDelay ? "Studio Delay"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
+                  : isStudioDelay ? help::Key::effectDelay
                   : isTrem ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
@@ -843,6 +846,7 @@ void EffectTile::togglePower() {
 }
 
 void EffectTile::syncKnobs() {
+
   mix_.setValue((float)block_.params.mix);
   // Every block's In knob is a plain (normalized) drive gain; the compressor's
   // threshold is a Thresh param knob, synced by the generic loop below.
@@ -1819,9 +1823,10 @@ void EffectTile::paint(juce::Graphics& g) {
                              : (delay ? "Delay" : (tremolo ? "Tremolo"
                                : (compressor ? "Compressor" : (reverb ? "Reverb"
                                : (convolution ? "Convolver"
-                                  : (block_.effectKind == "wave" ? "Wave"
-                                  : (block_.effectKind == "volume" ? "Volume"
-                                                                    : "Chorus")))))))));
+                                  : (block_.effectKind == "studioDelay" ? "Studio Delay"
+                        : (block_.effectKind == "wave" ? "Wave"
+                        : (block_.effectKind == "volume" ? "Volume"
+                                                          : "Chorus"))))))))));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

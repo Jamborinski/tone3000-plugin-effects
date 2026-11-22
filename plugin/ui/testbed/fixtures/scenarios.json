@@ -33388,6 +33388,59 @@
       "banner": false,
       "auth": false,
       "hasDrive": true
+    },
+    {
+      "id": "studio-delay-tile",
+      "section": "node",
+      "title": "Studio Delay",
+      "description": "Studio Delay block: the 17-mode modelled studio delay face (core + EQ/DIFF/COLOR + Style + Taps) in the node-view strip.",
+      "chain": {
+        "revision": 1,
+        "canUndo": false,
+        "canRedo": false,
+        "stereoEnabled": false,
+        "activeSide": "left",
+        "stereoInput": false,
+        "standalone": false,
+        "inputMode": "stereo",
+        "namFullSize": false,
+        "multiCore": true,
+        "sampleRate": 48000,
+        "chain": [
+          {
+            "blockId": "fx-sd",
+            "kind": "effect",
+            "effectKind": "studioDelay",
+            "params": {
+              "enabled": true,
+              "mix": 0.5,
+              "inputGain": 0.5,
+              "outputGain": 0.5,
+              "studioDelayMode": 0,
+              "studioDelayTimeMs": 320,
+              "studioDelayFeedback": 0.35,
+              "studioDelayTone": 0.5,
+              "studioDelaySpread": 0.0,
+              "studioDelayMod": 0.0,
+              "studioDelayModRate": 0.5,
+              "studioDelayDensity": 0.0,
+              "studioDelayDucking": 0.0,
+              "studioDelayEqLow": 0.0,
+              "studioDelayDiffSize": 0.0,
+              "studioDelayColorDrive": 0.0,
+              "studioDelayColorAge": 0.0,
+              "studioDelayStyle": 1,
+              "studioDelayTapA": false,
+              "studioDelayTapB": false,
+              "studioDelayTapC": false,
+              "studioDelayTapD": false
+            }
+          }
+        ]
+      },
+      "localStorage": {
+        "t3k.nodeView": "true"
+      }
     }
   ]
 }

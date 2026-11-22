@@ -98,6 +98,22 @@ inline const KnobScale& gainDb() {
   return s;
 }
 
+// A 2-detent on/off toggle (the StudioDelay Taps A-D): the stored value is
+// 0/1 (a bool), the knob clicks between Off (0) and On (1), and the readout
+// says so (user m02210: the taps are off/on, not a percentage).
+inline const KnobScale& onOff() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return n; }, [](double d) { return d; }, "", 0);
+    k.toStored = [](double n) { return n >= 0.5 ? 1.0 : 0.0; };
+    k.fromStored = [](double d) { return d; };
+    k.format = [](double n) { return n >= 0.5 ? "On" : "Off"; };
+    k.editText = [](double n) { return n >= 0.5 ? "1" : "0"; };
+    k.steps = 2;
+    return k;
+  }();
+  return s;
+}
+
 // NAM Amp tone-stack pots (Bass/Mid/Treb): the selected circuit's control
 // positions, stored 0..10 (mapped to 0..1 in the DSP). Stored domain ==
 // display domain, so the plain linear map is the whole contract.
