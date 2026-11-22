@@ -61,23 +61,25 @@ TEST(NodeModel, kindTableHasAllSixPalettesTone) {
   EXPECT_STREQ(Model::kind("").label, "Tone");
 }
 
-TEST(NodeModel, paletteOffersTenBuiltInEffectsInMenuOrder) {
+TEST(NodeModel, paletteOffersElevenBuiltInEffectsInMenuOrder) {
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 10u);
+  ASSERT_EQ(p.size(), 11u);
   EXPECT_EQ(p[0].toStdString(), "delay");
-  EXPECT_EQ(p[1].toStdString(), "chorus");
-  EXPECT_EQ(p[2].toStdString(), "tremolo");
-  EXPECT_EQ(p[3].toStdString(), "compressor");
-  EXPECT_EQ(p[4].toStdString(), "reverb");
-  EXPECT_EQ(p[5].toStdString(), "convolution");
-  EXPECT_EQ(p[6].toStdString(), "cabinet");
-  EXPECT_EQ(p[7].toStdString(), "wave");
-  EXPECT_EQ(p[8].toStdString(), "volume");
-  EXPECT_EQ(p[9].toStdString(), "namamp");
+  EXPECT_EQ(p[1].toStdString(), "studioDelay");
+  EXPECT_EQ(p[2].toStdString(), "chorus");
+  EXPECT_EQ(p[3].toStdString(), "tremolo");
+  EXPECT_EQ(p[4].toStdString(), "compressor");
+  EXPECT_EQ(p[5].toStdString(), "reverb");
+  EXPECT_EQ(p[6].toStdString(), "convolution");
+  EXPECT_EQ(p[7].toStdString(), "cabinet");
+  EXPECT_EQ(p[8].toStdString(), "wave");
+  EXPECT_EQ(p[9].toStdString(), "volume");
+  EXPECT_EQ(p[10].toStdString(), "namamp");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
   EXPECT_STREQ(Model::paletteLabel("volume"), "Vol");
+  EXPECT_STREQ(Model::paletteLabel("studioDelay"), "Studio Delay");
 }
 
 // ---------------------------------------------------------------- lane access

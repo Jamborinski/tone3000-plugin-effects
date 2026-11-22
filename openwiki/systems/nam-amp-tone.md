@@ -5,7 +5,7 @@ description: How the NAM Amp block's selectable tone stack realizes per-circuit 
 tags: [amp-head, tone-stack, iir, eq, stability, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-21T23:46:25.177Z
+    at: 2026-11-22T00:37:12.790Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h

@@ -56,9 +56,11 @@ sig knob (0..4). `Time` = delay ms (5..1000), `Fb` = feedback (0..0.9),
 5. `plugin/src/ProcessorState.cpp` — set/restore
 6. `plugin/ui/model/ChainState.cpp` — `parseItem`
 7. `plugin/ui/views/gallery/EffectParams.cpp` — `paramsFor`
-8. `plugin/ui/views/gallery/EffectTile.cpp` — `numParams_`, mode combo, sig knob
-9. `plugin/CMakeLists.txt` + `plugin/ui/NativeUi.cmake` + `test/CMakeLists.txt`
-10. `test/src/studio_delay_tests.cpp` + the `ChainRoundTrip` knob gate + a tail-audibility test + an all-17-modes bounded sweep
+8. `plugin/ui/views/gallery/EffectTile.cpp` — `numParams_`, 17-mode combo
+9. `plugin/ui/views/gallery/AddTile.cpp` — the add-effect menu (reuses the delay icon + help key)
+10. `plugin/ui/views/nodeview/NodeModel.cpp` — `kKindStudioDelay` + `kind()` branch + `paletteKinds()` (8→9 effect kinds) + `test/src/node_model_tests.cpp` (11-entry palette)
+11. `plugin/CMakeLists.txt` + `plugin/ui/NativeUi.cmake` + `test/CMakeLists.txt`
+12. `test/src/studio_delay_tests.cpp` + the `ChainRoundTrip` knob gate + a tail-audibility test + an all-17-modes bounded sweep
 
 ## Status
 - [x] engine (all 17 modes) + full block wiring
@@ -76,4 +78,5 @@ sig knob (0..4). `Time` = delay ms (5..1000), `Fb` = feedback (0..0.9),
 - [ ] Windows exe staging (cross-compile; open — run `script/win-standalone.sh` on the
       Windows build host)
 - [x] dsp-invariants.md record (StudioDelay mode laws + the tone-alpha^13 lesson below)
-- [ ] OpenWiki update (mode="update")
+- [x] OpenWiki update (mode="update") — all 13 pages refreshed: the EffectKind enum claim, the DSP-test-suite claim (649 + the 8-test StudioDelayTest suite), a new StudioDelay invariants claim, a new param-wiring claim, the state-blob claim (9 studioDelay* fields), the per-effect engine list (studio_delay/StudioDelay.h), + the node-view/page claims documenting the add-menu + node-view wiring.
+- [x] add-menu + node-view wiring (AddTile.cpp + NodeModel.cpp) — StudioDelay is pickable from the add-effect menu and shows as its own node (lighter teal, reuses the delay icon); the node-view palette grew 8→9 effect kinds (11-entry `paletteKinds()`).

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2f358bb62c630fd655a27b4b3f409b54a5b73d0705453a51d312faa92f61d228",
+  "pageVersion": "sha256:fe35ea57e5aededfef8eb6c6911b5123326f3a3f6ffff5b417536b5445dbb6a8",
   "claims": [
     {
       "id": "claim_746e41b7d7214abc8858befedfaa8e01",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         }
       ]
     },
@@ -79,6 +79,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T22:44:40.931Z"
+    "at": "2026-11-22T00:37:12.790Z"
   }
 }

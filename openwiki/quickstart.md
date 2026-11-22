@@ -24,6 +24,8 @@ sources:
     resource: repo://plugin/include/effects/reverb/plate/types/Reverb_DAT.h
   - id: openwiki-source-d4b9a9adb1644505c083378b
     resource: repo://plugin/include/effects/reverb/Reverb.h
+  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
+    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-e592877ce1adba0c2539910f
     resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-01229dcf87d08fe26802a88a
@@ -40,10 +42,12 @@ sources:
     resource: repo://script/win-standalone.sh
   - id: openwiki-source-4b8e7dce368774e92d99ea30
     resource: repo://test/CMakeLists.txt
+  - id: openwiki-source-f7314a6753252640f3c29f89
+    resource: repo://test/src/studio_delay_tests.cpp
 generated: { by: "pi", at: "2026-10-14T21:12:00.922Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-21T22:44:40.931Z
+    at: 2026-11-22T00:37:12.790Z
 ---
 
 # TONE3000

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b22120b7a7aa9d46fd50922965dd765fb7fe6e3449fc44907497bc2d6d31f2f5",
+  "pageVersion": "sha256:31a9c8ac4100e15c83bf6f98d2c9f0fb74ab1ed8715210690b1bbd660d3c174c",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:a46dc98a46bcc5a714453c97b0fda1236ac35861b4ca5aeb0015f6e06c005a8a"
+          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:98597409fc24a416a9fc2053986ee435456b609a48430b38f072774cd54a85d9"
+          "version": "repo-file-v1:sha256:a58db152455affe254a25ba44edacc663d017ec8c6c9eb1593597c86f33b09c7"
         },
         {
           "resource": "repo://plugin/include/effects/reverb/Reverb.h",
@@ -128,7 +128,7 @@
       "evidence": [
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:98597409fc24a416a9fc2053986ee435456b609a48430b38f072774cd54a85d9"
+          "version": "repo-file-v1:sha256:a58db152455affe254a25ba44edacc663d017ec8c6c9eb1593597c86f33b09c7"
         },
         {
           "resource": "repo://docs/tickets/complete/reverb-dry-mod-width-swing.md",
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:a46dc98a46bcc5a714453c97b0fda1236ac35861b4ca5aeb0015f6e06c005a8a"
+          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
         }
       ]
     },
@@ -233,10 +233,28 @@
           "version": "repo-file-v1:sha256:66d13f511b57681ccbb12df4d540095c9ac0ff72fe97245a377ae42edaf0a71b"
         }
       ]
+    },
+    {
+      "id": "claim_33da2636517a4397b1bd605aeed3c8bc",
+      "statement": "StudioDelay (EffectKind::StudioDelay, the 17-mode modelled studio delay; engine plugin/include/effects/studio_delay/StudioDelay.h) per-mode laws are contracts, not suggestions — each mode (0=Digital, 1=Pitch, 2=BBD, 3=PitchDuck, 4=HiFi, 5=Tape, 6=BBDuck, 7=RevPitch, 8=Ghost, 9=LoFi, 10=DuckTape, 11=Clarity, 12=ChromeTape, 13=RichPitch, 14=PhaserDDL, 15=Quartz, 16=Analog) is pinned by test/src/studio_delay_tests.cpp (All17ModesAreBoundedAndFinite sweeps every mode at 48k with mod+density+ducking on, asserting |out|<1e4). Standing rules: (1) the 13-pole tone cascade is dirac-peak alpha^13 — tone must stay GENTLE (toneAlpha=1-0.1*tone, alpha 1.0->0.9; peak 1.0->0.25); an aggressive alpha (0.475) hits ~5e-7 and the tone knob becomes a brick wall (the first ModKnobWaversTheTap failure). (2) The feedback loop gain must stay <1: fb clamped to kMaxFeedback=0.9 AND the Schroeder allpass gains cap at 0.98 (the z=-1 pole), so no runaway. (3) StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror MUST match its field order exactly (mode is 7th and an int; modRate is 6th and 0..1 normalised, NOT Hz); a mismatched order silently mis-wires every knob. (4) The test render() helper must return channel-0 samples in order (not interleaved ch0+ch1) or a single-sample dirac echo reads as 0. Zero-latency: all modes are causal (delay lines + LCG noise-LFO + 4-pt wobble + allpass diffusion), no look-ahead.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a58db152455affe254a25ba44edacc663d017ec8c6c9eb1593597c86f33b09c7"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:d6bb64c2a1ce65ff103c84bab331884efa621907ee7ae134e0df45c5cfa98546"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:d72aebc6e78d9bb14dfd84b2537b0dc645000af8d4039be3f1f14790e50279ba"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T22:44:40.931Z"
+    "at": "2026-11-22T00:37:12.790Z"
   }
 }

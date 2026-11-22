@@ -14,6 +14,8 @@ sources:
     resource: repo://docs/agents/ui-snapshots.md
   - id: openwiki-source-bd1c7579d37b2f053f6955d3
     resource: repo://plugin/docs/native-ui.md
+  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
+    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-d03af21fb5ca3fcbf4437434
     resource: repo://plugin/ui/core/Design.h
   - id: openwiki-source-e57b45326a18fab8a4fe2253
@@ -69,7 +71,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-21T22:44:40.931Z
+    at: 2026-11-22T00:37:12.790Z
 ---
 
 

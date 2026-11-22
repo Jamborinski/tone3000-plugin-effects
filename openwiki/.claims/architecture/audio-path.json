@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:298170c603419a983e281f8af292ba3af32a7adb6425f09b4a14e2248a5e1211",
+  "pageVersion": "sha256:70dd0af204c2f9fb90e424ab5be98f8ff5098a68c2ddc9fab0d5dd7423664f94",
   "claims": [
     {
       "id": "claim_85d7c01917814cdd8ed3b245b004829d",
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
+          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
         }
       ]
     },
@@ -68,7 +68,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:66dba2d6e7951af368d54d76f5888d711def9d05c73e3daef1309ebeebe13739"
+          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
         }
       ]
     },
@@ -78,7 +78,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
+          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
         }
       ]
     },
@@ -88,7 +88,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
+          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:66dba2d6e7951af368d54d76f5888d711def9d05c73e3daef1309ebeebe13739"
+          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
         }
       ]
     },
@@ -118,21 +118,21 @@
     },
     {
       "id": "claim_00a229b1e6124adab962f2710be890bd",
-      "statement": "The EffectKind enum is { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume }. The Spring Reverb effect type (re-added as a measured-IR spring convolver in the spring-reverb-block pass, 2026-11-21) was SCRAPPED + reverted the same day (the full plugin chain produced no sound at 100% mix and the no-sound root cause was not found) — so the enum does NOT have SpringReverb, and there are no spr* fields / `SpringReverb spr;` member / `springParams()` builder / SpringReverb dispatch branch. The Wave engine's process() applies a burst gate in Burst mode (waveMode=1, the default): a ~5 ms smoothed on/off envelope driven by a free-running phase, with Rate (waveBurstRate) and Len (waveBurstMs) controlling the burst period and duration.",
+      "statement": "The EffectKind enum is { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay }. StudioDelay is the 17-mode modelled studio delay (a self-contained engine like the other kinds, plugin/include/effects/studio_delay/StudioDelay.h). The Spring Reverb effect type was SCRAPPED + reverted (the full chain produced no sound at 100% mix and the root cause was not found) — so the enum does NOT have SpringReverb, and there are no spr* fields / SpringReverb member / springParams() builder / SpringReverb dispatch branch. The Wave engine's process() applies a burst gate in Burst mode (waveMode=1, the default): a ~5 ms smoothed on/off envelope driven by a free-running phase, with Rate (waveBurstRate) and Len (waveBurstMs) controlling the burst period and duration.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
+          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
         },
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:8ee8daeeb8d1c6dee8aac7d466dd5973797b4b2046c5a57a8c7f536dbb60e6cf"
+          "version": "repo-file-v1:sha256:ed607d2d29b12ed8a29e4d056c230d13c64d18ad62a37877037339080f75f4dc"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T22:44:40.931Z"
+    "at": "2026-11-22T00:37:12.790Z"
   }
 }

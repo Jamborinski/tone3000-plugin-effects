@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f7ddbf105867d84d89ba851b11fcbd49a475fa68e9fa0f74630fdf1e63f0dcc8",
+  "pageVersion": "sha256:f4e809566c2887036087c926c7da1551041b5c425fe834d971dec400e36efb23",
   "claims": [
     {
       "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e1797df0734993130fa8291e8913174a2ff33f0a9d93a218ea3727e139374b2b"
+          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
         }
       ]
     },
@@ -18,11 +18,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:8ee8daeeb8d1c6dee8aac7d466dd5973797b4b2046c5a57a8c7f536dbb60e6cf"
+          "version": "repo-file-v1:sha256:ed607d2d29b12ed8a29e4d056c230d13c64d18ad62a37877037339080f75f4dc"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:66dba2d6e7951af368d54d76f5888d711def9d05c73e3daef1309ebeebe13739"
+          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
         }
       ]
     },
@@ -113,6 +113,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T23:46:25.177Z"
+    "at": "2026-11-22T00:37:12.790Z"
   }
 }

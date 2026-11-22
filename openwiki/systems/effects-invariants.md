@@ -33,6 +33,8 @@ sources:
     resource: repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h
   - id: openwiki-source-71faa004d559bd7d9756a798
     resource: repo://plugin/include/effects/reverb/spring/Reverb_Spring.h
+  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
+    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-4eabee4987084673f651ae76
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
@@ -45,6 +47,8 @@ sources:
     resource: repo://test/src/effect_tests.cpp
   - id: openwiki-source-0368da5a39fa50284e393846
     resource: repo://test/src/plate_family_tests.cpp
+  - id: openwiki-source-f7314a6753252640f3c29f89
+    resource: repo://test/src/studio_delay_tests.cpp
   - id: openwiki-source-00b5c75e01afdd1121a90675
     resource: repo://test/src/volume_tests.cpp
   - id: openwiki-source-01eb32605666555598830605
@@ -52,7 +56,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T15:01:43.911Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-21T22:44:40.931Z
+    at: 2026-11-22T00:37:12.790Z
 ---
 
 

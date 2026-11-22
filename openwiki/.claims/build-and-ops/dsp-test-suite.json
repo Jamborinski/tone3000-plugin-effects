@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2810c947bfefd8e6c9f2b5e29df2d31f5bf299e33a0b6472390cf23c4d01a333",
+  "pageVersion": "sha256:fd55f080a570ec60e86f1d045209015d742cb8bb34fc5c0496e77016e38c57e8",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         }
       ]
     },
@@ -28,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         }
       ]
     },
@@ -130,7 +130,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         }
       ]
     },
@@ -140,7 +140,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
@@ -150,11 +150,11 @@
     },
     {
       "id": "claim_af453d11b49b46e7bde849726b2f9c50",
-      "statement": "test/src/strip_knob_tests.cpp registers three suites: 8 StripKnob tests (every paramsFor knob of Delay/Chorus/Tremolo/Compressor vca+clip/Reverb (all 6 modes)/Convolution/Tone/Cabinet round-trips through knobFromStored/knobToStored in [0,1] and formats to a finite readout; numeric readouts capped at 4 chars so INT64-scale garbage fails; the 8th test CabinetEveryKnobSpec pins the 23-knob cabinet mapping — mix, cabLevelA, cabPanA, cabSmoothA, cabPunchA, cabPhaseTimeA, cabHpA, cabLowA, cabMidA, cabHighA, cabLpA, cabBlend, cabLevelB, cabPanB, cabSmoothB, cabPunchB, cabPhaseTimeB, cabHpB, cabLowB, cabMidB, cabHighB, cabLpB, outputGain — every param unique (the 'moving one knob moves another' guard) + every knob's position math round-trips), 8 StripKnobPosition tests (identity-scale knobs report pos == raw 0..1, including In/Out gain knobs pinned to noon, commit 5b9bdd9), and 6 StripGalleryParity tests (strip ⊆ gallery and gallery ⊆ strip both directions for every kind/mode, plus the ≤12 knob-count cap, commits 0cb035e–22bbaf6). test/src/add_at_slot_tests.cpp registers 2 AddAtSlot tests (mid-lane gap filled in place + trailing insert; the mid-lane test asserts the removed blockId is gone while the gap persists); after the m06828 batch (commit 72f48ea) their trimmed-tail expectations were updated to the FLOOR-only baseline law — 6 slots, not 5 — with m06828 comments. test/CMakeLists.txt also compiles ../plugin/ui/views/gallery/EffectParams.cpp for the strip tests. Suite total after the m06828 batch: 552 tests (548 + 4 new ProcessorTest positional-grid tests in processor_tests.cpp: FarSlotAddLandsAtTheSlotWithLazyPadding, ReorderWithPadMaterialisesInserts, RemoveLeavesInsertGapWithoutLeftShift, RemoveRejectsInsertBlocks) — the count is a lower-bound snapshot; never assert a stale total on a red run.",
+      "statement": "test/src/strip_knob_tests.cpp registers three suites: 8 StripKnob tests (every paramsFor knob of Delay/Chorus/Tremolo/Compressor vca+clip/Reverb (all 6 modes)/Convolution/Tone/Cabinet/StudioDelay round-trips through knobFromStored/knobToStored in [0,1] and formats to a finite readout; numeric readouts capped at 4 chars so INT64-scale garbage fails; the 8th test CabinetEveryKnobSpec pins the 23-knob cabinet mapping — mix, cabLevelA, cabPanA, cabSmoothA, cabPunchA, cabPhaseTimeA, cabHpA, cabLowA, cabMidA, cabHighA, cabLpA, cabBlend, cabLevelB, cabPanB, cabSmoothB, cabPunchB, cabPhaseTimeB, cabHpB, cabLowB, cabMidB, cabHighB, cabLpB, outputGain — every param unique (the 'moving one knob moves another' guard) + every knob's position math round-trips), 8 StripKnobPosition tests (identity-scale knobs report pos == raw 0..1, including In/Out gain knobs pinned to noon, commit 5b9bdd9), and 6 StripGalleryParity tests (strip ⊆ gallery and gallery ⊆ strip both directions for every kind/mode, plus the ≤12 knob-count cap, commits 0cb035e–22bbaf6). test/src/add_at_slot_tests.cpp registers 2 AddAtSlot tests (mid-lane gap filled in place + trailing insert). test/CMakeLists.txt also compiles ../plugin/ui/views/gallery/EffectParams.cpp for the strip tests. The StudioDelay block added test/src/studio_delay_tests.cpp — 8 StudioDelayTest tests (LatencyTracksTheDialedTime, ParamsClampToTheDocumentedBounds, DelayedEchoIsAudible, FeedbackDecaysTheEchoTrain, TailIsAudibleAtMaxDecay, All17ModesAreBoundedAndFinite, ModKnobWaversTheTap, OutputStaysBoundedAndFinite) + compiles ../plugin/src/effects/studio_delay/StudioDelay.cpp with the ../plugin/include/effects/studio_delay include dir; its 5 paramsFor knobs (Time/Fb/Tone/Width/Mod) are covered by the strip round-trip. Suite total after the StudioDelay pass: 649 tests (lower-bound; never assert stale totals).",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
@@ -163,6 +163,10 @@
         {
           "resource": "repo://test/src/strip_knob_tests.cpp",
           "version": "repo-file-v1:sha256:e61b085b865786f5e9cbd7fd63337911df5b030d1eb22fbc70c5337727651547"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:d72aebc6e78d9bb14dfd84b2537b0dc645000af8d4039be3f1f14790e50279ba"
         }
       ]
     },
@@ -190,7 +194,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
@@ -236,7 +240,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:24ccd7a89650eaace55424b6cc7a2ca3d65a84dd829e70fcf9412f7670294ac7"
+          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
         },
         {
           "resource": "repo://test/src/cabinet_tests.cpp",
@@ -251,6 +255,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-21T22:44:40.931Z"
+    "at": "2026-11-22T00:37:12.790Z"
   }
 }
