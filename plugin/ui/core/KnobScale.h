@@ -114,6 +114,30 @@ inline const KnobScale& onOff() {
   return s;
 }
 
+// The StudioDelay STYLE: 3 detents (Single / Stereo / MS), stored as the
+// 0/1/2 int the engine reads. The knob clicks between the three + the readout
+// says the name (user m02421: snap to the 3 styles + show the name, not a %).
+inline const KnobScale& studioDelayStyle() {
+  static const KnobScale s = [] {
+    const int n = 2;  // 3 detents -> normalised 0, 1/2, 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    const char* names[3] = {"Single", "Stereo", "MS"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0 / 1 / 2
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };  // 0/1/2 (the stored int)
+    c.fromStored = [n](double d) { return d / n; };  // 0/1/2 -> knob 0/0.5/1
+    c.format = [names](double v) {
+      int i = (int)std::lround(v);
+      return i < 0 ? names[0] : (i > 2 ? names[2] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;  // the knob clicks between the three
+    return c;
+  }();
+  return s;
+}
+
 // NAM Amp tone-stack pots (Bass/Mid/Treb): the selected circuit's control
 // positions, stored 0..10 (mapped to 0..1 in the DSP). Stored domain ==
 // display domain, so the plain linear map is the whole contract.

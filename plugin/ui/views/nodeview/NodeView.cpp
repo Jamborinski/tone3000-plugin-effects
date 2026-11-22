@@ -1933,9 +1933,13 @@ void NodeView::layoutStripKnobs() {
     // The Taps A-D are toggle buttons in row-2 cells 6-9 (the tap knobs are
     // hidden; the buttons take their cells, user m02334).
     {
+      // Compact reference-style tap buttons (user m02421): shorter + centred in
+      // the cell, not the full knob height.
       juce::TextButton* tapBtns[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
+      const int tapH = 34;
+      const int tapY = row2Y + (kh - tapH) / 2;
       for (int i = 0; i < 4; ++i)
-        tapBtns[i]->setBounds(sx0 + (6 + i) * cW, row2Y, cW, kh);
+        tapBtns[i]->setBounds(sx0 + (6 + i) * cW + 6, tapY, cW - 12, tapH);
     }
   } else {
     for (int i = 0; i < n; ++i)

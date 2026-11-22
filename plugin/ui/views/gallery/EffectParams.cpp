@@ -99,8 +99,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioDelayMod},
         {&scales::fraction01(), "studioDelayModRate", "ModRate", b.studioDelayModRate,
          help::Key::studioDelayModRate},
-        {&scales::fraction01(), "studioDelayStyle", "Style",
-         b.studioDelayStyle / 2.0, help::Key::studioDelayStyle},
+        {&scales::studioDelayStyle(), "studioDelayStyle", "Style",
+         b.studioDelayStyle, help::Key::studioDelayStyle},
         {&scales::fraction01(), "studioDelayDucking", "Duck", b.studioDelayDucking,
          help::Key::studioDelayDucking},
         // The EQ pair.
