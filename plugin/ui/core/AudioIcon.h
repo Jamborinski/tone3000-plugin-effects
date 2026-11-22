@@ -55,6 +55,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Convolution) return audio_icons::kConvolution;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinet;  // dedicated cabinet (speaker-cone) art
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
+  if (kind == EffectKind::Overdrive) return audio_icons::kOverdrive;  // stompbox pedal-face art
   return nullptr;
 }
 
@@ -101,6 +102,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
   if (kind == EffectKind::Volume) return audio_icons::kVolumeNode;
+  if (kind == EffectKind::Overdrive) return audio_icons::kOverdriveNode;  // stompbox pedal-face node art
   return nullptr;
 }
 
