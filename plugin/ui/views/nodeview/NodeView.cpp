@@ -1883,9 +1883,11 @@ void NodeView::layoutStripKnobs() {
   st.name().setBounds(14, 3, nameW, 20);
   st.modeB().setBounds(14, 23, nameW, 22);
   st.typeB().setBounds(14, 46, nameW, 14);
-  // Overdrive: the kind label is hidden (set in refreshModeLine) — move the
-  // mode bar up to fill the gap so the user just sees the pedal name.
-  if (!st.name().isVisible() && st.modeB().isVisible()) {
+  // Overdrive: hide the kind label, move the mode bar up to fill the gap.
+  const bool isOd = st.name().getText() == "OVERDRIVE";
+  if (isOd) {
+    st.name().setVisible(false);
+    st.name().setText("", juce::dontSendNotification);
     st.modeB().setBounds(14, 3, nameW, 22);
   }
 
