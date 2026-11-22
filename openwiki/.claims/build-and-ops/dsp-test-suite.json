@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fd55f080a570ec60e86f1d045209015d742cb8bb34fc5c0496e77016e38c57e8",
+  "pageVersion": "sha256:bfde6b58a3ae54a04bb2fe59e4d992f13b6232df3288f31e62b5273e93423e0e",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         }
       ]
     },
@@ -28,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         }
       ]
     },
@@ -130,35 +130,39 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         }
       ]
     },
     {
       "id": "claim_b93e1f70f63e44658da686909cdb9d82",
-      "statement": "The node-view closeout (2026-10-18, commit 9201777) added src/node_model_tests.cpp — 9 NodeModel tests covering the kind table, paletteKinds, blockAt/indexOf, and the orderWith erase+insert splice used by grid drag-and-drop (permutation invariance, exact-slot move, same-slot no-op, unknown-id untouched, target clamping, empty-square move). The label test (node_model_tests.cpp:58) now expects Model::kind(\"convolution\").label == \"Conv Rev\" (m06828 item 3 rename). The count is a lower-bound snapshot; never assert a stale total on a red run.",
+      "statement": "The node-view closeout (2026-10-18, commit 9201777) added src/node_model_tests.cpp — 9 NodeModel tests covering the kind table, paletteKinds, blockAt/indexOf, and the orderWith erase+insert splice used by grid drag-and-drop (permutation invariance, exact-slot move, same-slot no-op, unknown-id untouched, target clamping, empty-square move). The label test (node_model_tests.cpp:58) expects Model::kind(\"convolution\").label == \"Conv Rev\" (m06828 item 3 rename). The Overdrive block added a Model::kind(\"overdrive\").label == \"Overdrive\" assertion + updated the palette test to 12 effect kinds (overdrive at index 2, paletteLabel(\"overdrive\")==\"Overdrive\"). The count is a lower-bound snapshot; never assert a stale total on a red run.",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:38ca2c2ba7421a04991f63ffa36e96896c5b3c6acf830148032e2f6ddafdc03c"
+          "version": "repo-file-v1:sha256:8ea0b694abf1e1aa9987595f6f43a5d965ff4af5f0d3c8f4a265088aa48614a5"
         }
       ]
     },
     {
       "id": "claim_af453d11b49b46e7bde849726b2f9c50",
-      "statement": "test/src/strip_knob_tests.cpp registers three suites: 8 StripKnob tests (every paramsFor knob of Delay/Chorus/Tremolo/Compressor vca+clip/Reverb (all 6 modes)/Convolution/Tone/Cabinet/StudioDelay round-trips through knobFromStored/knobToStored in [0,1] and formats to a finite readout; numeric readouts capped at 4 chars so INT64-scale garbage fails; the 8th test CabinetEveryKnobSpec pins the 23-knob cabinet mapping — mix, cabLevelA, cabPanA, cabSmoothA, cabPunchA, cabPhaseTimeA, cabHpA, cabLowA, cabMidA, cabHighA, cabLpA, cabBlend, cabLevelB, cabPanB, cabSmoothB, cabPunchB, cabPhaseTimeB, cabHpB, cabLowB, cabMidB, cabHighB, cabLpB, outputGain — every param unique (the 'moving one knob moves another' guard) + every knob's position math round-trips), 8 StripKnobPosition tests (identity-scale knobs report pos == raw 0..1, including In/Out gain knobs pinned to noon, commit 5b9bdd9), and 6 StripGalleryParity tests (strip ⊆ gallery and gallery ⊆ strip both directions for every kind/mode, plus the ≤12 knob-count cap, commits 0cb035e–22bbaf6). test/src/add_at_slot_tests.cpp registers 2 AddAtSlot tests (mid-lane gap filled in place + trailing insert). test/CMakeLists.txt also compiles ../plugin/ui/views/gallery/EffectParams.cpp for the strip tests. The StudioDelay block added test/src/studio_delay_tests.cpp — 8 StudioDelayTest tests (LatencyTracksTheDialedTime, ParamsClampToTheDocumentedBounds, DelayedEchoIsAudible, FeedbackDecaysTheEchoTrain, TailIsAudibleAtMaxDecay, All17ModesAreBoundedAndFinite, ModKnobWaversTheTap, OutputStaysBoundedAndFinite) + compiles ../plugin/src/effects/studio_delay/StudioDelay.cpp with the ../plugin/include/effects/studio_delay include dir; its 5 paramsFor knobs (Time/Fb/Tone/Width/Mod) are covered by the strip round-trip. Suite total after the StudioDelay pass: 649 tests (lower-bound; never assert stale totals).",
+      "statement": "test/src/strip_knob_tests.cpp registers three suites: 8 StripKnob tests (every paramsFor knob of Delay/Chorus/Tremolo/Compressor vca+clip/Reverb (all 6 modes)/Convolution/Tone/Cabinet/StudioDelay/Overdrive round-trips through knobFromStored/knobToStored in [0,1] and formats to a finite readout; numeric readouts capped at 4 chars so INT64-scale garbage fails; the 8th test CabinetEveryKnobSpec pins the 23-knob cabinet mapping — every param unique + every knob's position math round-trips), 8 StripKnobPosition tests (identity-scale knobs report pos == raw 0..1, including In/Out gain knobs pinned to noon), and 6 StripGalleryParity tests (strip ⊆ gallery and gallery ⊆ strip both directions for every kind/mode, plus the ≤12 knob-count cap). test/src/add_at_slot_tests.cpp registers 2 AddAtSlot tests (mid-lane gap filled in place + trailing insert). test/CMakeLists.txt compiles ../plugin/ui/views/gallery/EffectParams.cpp for the strip tests. The StudioDelay block added test/src/studio_delay_tests.cpp — 8 StudioDelayTest tests + compiles ../plugin/src/effects/studio_delay/StudioDelay.cpp with the ../plugin/include/effects/studio_delay include dir. The Overdrive block (commit 27b59bc) added test/src/overdrive_tests.cpp — 9 OverdriveTest tests (ParamsClampToTheDocumentedBounds, ZeroLatency, DriveLawIsTheSCurve, AllPedalsBoundedFinite, DriveIncreasesPeak, ToneDarkens, TBoostIsCleanBoost, LevelScalesOutput, SonicProbeBaseline pinning the per-pedal crest hierarchy B-Drive cleanest .. F-Fuzz/XXL/One-Dist hottest) + compiles ../plugin/src/effects/overdrive/Overdrive.cpp with the ../plugin/include/effects/overdrive include dir; its 3 fraction01 knobs (Drive/Tone/Level) are covered by the strip round-trip via the new ChainRoundTrip.OverdriveKnobsWrittenViaUiScaleSurviveResync test in effect_ui_scale_tests.cpp (a new Overdrive block defaults to 100% mix + In at line unity — the +12 dBu feed is internal to the engine, not on the In knob). Suite total after the Overdrive pass: 664 tests (lower-bound; never assert stale totals).",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
           "version": "repo-file-v1:sha256:2350e9e23f98f1bb14af3d74e518863aa8af623f8c0e1af7d98da6d2d0bbb567"
+        },
+        {
+          "resource": "repo://test/src/overdrive_tests.cpp",
+          "version": "repo-file-v1:sha256:2c63f72c3e43bb7d881cce9df2009d463625e71a85c3e4e9eaeeb34023f7a7b1"
         },
         {
           "resource": "repo://test/src/strip_knob_tests.cpp",
@@ -194,7 +198,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
@@ -240,7 +244,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/cabinet_tests.cpp",
@@ -255,6 +259,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-22T15:42:17.257Z"
   }
 }

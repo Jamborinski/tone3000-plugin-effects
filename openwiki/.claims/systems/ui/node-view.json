@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:53b2a6e75628a95fb898e3146a0d261b823bd5d1cb559c52d17028d9278d2d8d",
+  "pageVersion": "sha256:4cba309949b61a9fa443438370a540296fd2b97eb72a85809caf50e36325e11f",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:5e49cd68a20d51b1ad861f4b6e8844a47a1a64734a476feefc8ab60f8af89725"
+          "version": "repo-file-v1:sha256:2871fcdbf58af9c4f9e8cfae8be051827234ab842103eb51ee46254292b0bd26"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -110,7 +110,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -120,11 +120,11 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:68f7f7e378898e371f5a1c009b74b28f962f79a93129003979d1391b431fc002"
+          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:92ca61be9f60372c5229239b740439efd3296060d88bd631f8c0555bd9b63172"
+          "version": "repo-file-v1:sha256:8ea0b694abf1e1aa9987595f6f43a5d965ff4af5f0d3c8f4a265088aa48614a5"
         }
       ]
     },
@@ -134,11 +134,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e857b71cf8cc1c745541152948b893d3411af2d5d5e9009533be5284282da2c7"
+          "version": "repo-file-v1:sha256:7fde27228abdf7b100d805a2bcbd24b6aced994f3f0207e492790fde4cef0260"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -162,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -172,7 +172,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -182,13 +182,13 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
     {
       "id": "claim_b4e66de12a0d4aebab35d4b4958a01d7",
-      "statement": "NodeStrip is the selected block's parameter strip docked to the BOTTOM of the view (resized(): stripY = jmax(0, getHeight() - stripH - kStripBottomGap), kStripBottomGap = 16, kStripHeadH = 56; full width). 56 px header: block-kind label in caps over the mode line — context menus: modeB_ (-> NodeView::openModeMenu(), delay 4 / Compressor 5 / reverb 6 / StudioDelay 17 modes) and typeB_ (-> openTypeMenu(), reverb type list). Items are BARE labels, the menu ANCHORS at the invoking button, and every item carries a trailing helpText override (static modeBlurb(kind, m) one-liners for delay/comp/reverb/studioDelay [17 one-liners]). A mode pick writes the real param (delayMode/compMode/reverbMode/studioDelayMode via chain.setBlockParam). KNOB-COUNT LAW: the strip shows the FULL paramsFor(b, false) knob table plus the two reverb signature slots: reverb/conv 12, comp 10, delay/chorus/tremolo 8. THE STUDIODELAY FACE IS SPECIAL (user m02102 'add a second row'): rebuildStripKnobs sets kMaxKnobs=20 + st.setStudioDelayFace(true) for a studioDelay selection, so it renders the full 17-knob paramsFor face + the Mix/In/Out trio = 20 knobs in a TWO-ROW layout (layoutStripKnobs `if (st.studioDelayFace() && n>=19)`: 20 knobs in 2 rows of 10, row1Y + row2Y=row1Y+kh+26). The STUDIODELAY STYLE KNOB is a 5-detent named scale (scales::studioDelayStyle(): Single/Dual/Ratio/PingPong/Quad, KnobScale.h; the format maps the 0..1 knob pos to the 0..4 detent first — user m02654: it showed only Single/Dual when it read lround(0..1)). The TAPS A-D are TOGGLE BUTTONS, not knobs (user m02334): rebuildStripKnobs hides the 4 tap knobs (indices 16-19) + puts a juce::TextButton in each cell with its own state on the button ('Tap A: On'/'Tap A: Off', user m02541) that rewrites its label IMMEDIATELY on click (m02706: the resync round-trip lagged) + resyncs from the param in updateStripKnobValues; the strip paint skips the hidden knob cells so no stray readout shows under the buttons. kMaxKnobs = 12 (the general cap) and the face AUTO-SHRINKS: syncStrip sets setKnobFace(32) when the visible knob count > 8. In/Out knobs are pinned to the noon readout (m04302) and the Mix/In/Out knobs are IDENTITY-scaled. Strip visibility: setNodeView(false) hides cells AND strip; syncStrip() hides the strip when no block is selected; the hide_ Icon::X button is the ONLY strip close. The POWER button is lit-for-ON. Per-knob VALUE readout paints persistently above the knob face from KnobScale::format(knobFromStored(*scale, raw)), knob name below (labelOnTop = true); the paint skips HIDDEN knobs (the tap buttons). Panel: theme::kPanelBg @ 0.55 tinted fill, 10 px radius. Knobs are owned std::vector<Knob*>. Every strip knob is headless-tested by test/src/strip_knob_tests.cpp.",
+      "statement": "NodeStrip is the selected block's parameter strip docked to the BOTTOM of the view (resized(): stripY = jmax(0, getHeight() - stripH - kStripBottomGap), kStripBottomGap = 16, kStripHeadH = 56; full width). 56 px header: block-kind label in caps over the mode line — context menus: modeB_ (-> NodeView::openModeMenu(), delay 4 / Compressor 5 / reverb 6 / StudioDelay 17 / Overdrive 12 modes) and typeB_ (-> openTypeMenu(), reverb type list). Items are BARE labels, the menu ANCHORS at the invoking button, and every item carries a trailing helpText override (static modeBlurb(kind, m) one-liners for delay/comp/reverb/studioDelay/overdrive). A mode pick writes the real param (delayMode/compMode/reverbMode/studioDelayMode/overdriveMode via chain.setBlockParam). KNOB-COUNT LAW: the strip shows the FULL paramsFor(b, false) knob table plus the two reverb signature slots: reverb/conv 12, comp 10, delay/chorus/tremolo/overdrive 8 (overdrive is a 3-knob face Drive/Tone/Level). THE STUDIODELAY FACE IS SPECIAL (user m02102 'add a second row'): rebuildStripKnobs sets kMaxKnobs=20 + st.setStudioDelayFace(true) for a studioDelay selection, so it renders the full 17-knob paramsFor face + the Mix/In/Out trio = 20 knobs in a TWO-ROW layout (layoutStripKnobs `if (st.studioDelayFace() && n>=19)`). The StudioDelay style knob is a 5-detent named scale (scales::studioDelayStyle()); the Taps A-D are toggle buttons, not knobs. kMaxKnobs = 12 (the general cap) and the face AUTO-SHRINKS: syncStrip sets setKnobFace(32) when the visible knob count > 8. In/Out knobs are pinned to the noon readout and the Mix/In/Out knobs are IDENTITY-scaled. Strip visibility: setNodeView(false) hides cells AND strip; syncStrip() hides the strip when no block is selected; the hide_ Icon::X button is the ONLY strip close. The POWER button is lit-for-ON. Per-knob VALUE readout paints persistently above the knob face from KnobScale::format(knobFromStored(*scale, raw)), knob name below (labelOnTop = true); the paint skips HIDDEN knobs (the tap buttons). Panel: theme::kPanelBg @ 0.55 tinted fill, 10 px radius. Knobs are owned std::vector<Knob*>. Every strip knob is headless-tested by test/src/strip_knob_tests.cpp.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
@@ -200,7 +200,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -210,7 +210,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -220,7 +220,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -230,7 +230,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -244,7 +244,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -254,7 +254,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -264,7 +264,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -274,7 +274,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -296,7 +296,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -306,25 +306,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e857b71cf8cc1c745541152948b893d3411af2d5d5e9009533be5284282da2c7"
+          "version": "repo-file-v1:sha256:7fde27228abdf7b100d805a2bcbd24b6aced994f3f0207e492790fde4cef0260"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:92ca61be9f60372c5229239b740439efd3296060d88bd631f8c0555bd9b63172"
+          "version": "repo-file-v1:sha256:8ea0b694abf1e1aa9987595f6f43a5d965ff4af5f0d3c8f4a265088aa48614a5"
         }
       ]
     },
     {
       "id": "claim_2ea01629a18c4fb5a99093e1acdf6e00",
-      "statement": "The node grid's read-side model (plugin/ui/views/nodeview/NodeModel.{h,cpp} — a const view over ChainState: kind table with kind colours, paletteKinds, blockAt/indexOf, and orderWith splice) is exercised headlessly by test/src/node_model_tests.cpp. The kind table carries 9 effects — paletteKinds() = {delay, studioDelay, chorus, tremolo, compressor, reverb, convolution, wave, volume} (NodeModel.cpp:35-37) with kKindStudioDelay {juce::Colour(100,220,180), audio_icons::kDelayNode, \"Studio Delay\"} (the concentric-arc delay art, lighter teal than delay's 62,207,142 — user m02706: the earlier digital-delay-unit art read as a face) and kKindVolume {juce::Colour(200,200,120), kFxVolume, \"Vol\"} (NodeModel.cpp:19); the palette-order test is paletteOffersElevenBuiltInEffectsInMenuOrder (p[1]==\"studioDelay\", p[7]==\"wave\", p[8]==\"volume\", paletteLabel(\"studioDelay\")==\"Studio Delay\").",
+      "statement": "The node grid's read-side model (plugin/ui/views/nodeview/NodeModel.{h,cpp} — a const view over ChainState: kind table with kind colours, paletteKinds, blockAt/indexOf, and orderWith splice) is exercised headlessly by test/src/node_model_tests.cpp. The kind table carries 10 effects — paletteKinds() = {delay, studioDelay, overdrive, chorus, tremolo, compressor, reverb, convolution, wave, volume} (NodeModel.cpp) with kKindStudioDelay {juce::Colour(100,220,180), audio_icons::kDelayNode, \"Studio Delay\"} (the concentric-arc delay art, lighter teal than delay's 62,207,142) and kKindVolume {juce::Colour(200,200,120), kFxVolume, \"Vol\"} + kKindOverdrive {juce::Colour(240,130,50), \"Overdrive\"} (the orange border matching the NAM pedal-capture nodes; the rendered icon is the per-mode pedal-circuit art via audioNodeIconFor — see the cell-artwork claim). The palette-order test is paletteOffersTWELVEBuiltInEffectsInMenuOrder (p[2]==\"overdrive\", p[8]==\"wave\", p[9]==\"volume\", paletteLabel(\"overdrive\")==\"Overdrive\").",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e857b71cf8cc1c745541152948b893d3411af2d5d5e9009533be5284282da2c7"
+          "version": "repo-file-v1:sha256:7fde27228abdf7b100d805a2bcbd24b6aced994f3f0207e492790fde4cef0260"
         }
       ]
     },
@@ -334,7 +334,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -344,25 +344,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
     {
       "id": "claim_c5cc27a7517d4e999c2a24d57ae546f0",
-      "statement": "Cell artwork (ticket ui-svg-icon-library-draft, commit efe995d): the cell square's icon draws the hand-authored 93-icon pedal artwork TWO-TONE. cellAudioSvg(kindString) resolves the FAMILY face via audioIconFor(effectKindFromString(k), 0, 0, 0) (delay->kAnalogDelay tape face, comp->kVcaCompressor, reverb->kPlateReverb, chorus->kChorus, tremolo->kTremolo, conv->kConvolution, volume->kVolume; per-mode subtypes are resolved only off tiles, not cells), tone cells get audio_icons::kAmp directly via cellToneSvg(). studioDelay now has a DEDICATED face: kindSvg('studioDelay') returns audio_icons::kDelayNode (the concentric-arc delay symbol, NodeView.cpp — user m02706: the earlier digital-delay-unit art read as a face), the same art the delay cell uses, with the lighter-teal kKindStudioDelay border. NodeCell::paint calls Icons::drawTinted(g, svg, sq.reduced(8.0f), iconColour, theme::kSurface) — the two-tone parse maps white strokes to the icon colour and the #1c1d22 cut-outs to the strip surface — with the legacy single-tone Icons::draw kept as the fallback for kinds without artwork.",
+      "statement": "Cell artwork (ticket ui-svg-icon-library-draft, commit efe995d): the cell square's icon draws the hand-authored pedal artwork TWO-TONE. cellAudioSvg(kindString) resolves the FAMILY face via audioIconFor(effectKindFromString(k), 0, 0, 0) (delay->kAnalogDelay tape face, comp->kVcaCompressor, reverb->kPlateReverb, chorus->kChorus, tremolo->kTremolo, conv->kConvolution, volume->kVolume; per-mode subtypes are resolved only off tiles, not cells), tone cells get audio_icons::kAmp directly via cellToneSvg(). studioDelay has a DEDICATED face: kindSvg('studioDelay') returns audio_icons::kDelayNode (the concentric-arc delay symbol, the same art the delay cell uses, with the lighter-teal kKindStudioDelay border). The OVERDRIVE cell is SPECIAL-CASED PER-MODE: cellAudioSvg dispatches `if (s.kind == \"overdrive\") return overdriveNodeIconFor(s.overdriveMode);` — the 12 pedals map to their drive-type circuit art (kDistortion for the high-gain distortions 808/9-Scream/One/BAT/XXL/M-Dist, kFuzz Fuzz-Face for F/M-Fuzz, the kOverdrive stompbox for the clean drives B/O/S-Drive/T-Boost), re-resolved on a mode cycle because CellState carries overdriveMode (populated in fillCellsFrom on every chain change). NodeCell::paint calls Icons::drawTinted(g, svg, sq.reduced(8.0f), iconColour, theme::kSurface) — the two-tone parse maps white strokes to the icon colour and the #1c1d22 cut-outs to the strip surface — with the legacy single-tone Icons::draw kept as the fallback for kinds without artwork.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/core/AudioIcons.h",
-          "version": "repo-file-v1:sha256:9c0115b4325218ee19b80a7a6dd0cdac304565579c1c55265cc47e8447ffc391"
+          "resource": "repo://plugin/ui/core/AudioIcon.h",
+          "version": "repo-file-v1:sha256:6814182c0f8778468f8be5e42ff42332c0a3fd2189bb0fe8c959f79e44985e6c"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e857b71cf8cc1c745541152948b893d3411af2d5d5e9009533be5284282da2c7"
+          "version": "repo-file-v1:sha256:7fde27228abdf7b100d805a2bcbd24b6aced994f3f0207e492790fde4cef0260"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     },
@@ -376,7 +376,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
@@ -394,13 +394,35 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:e1a35db5b3953d046952b833c6f0e258945eb06ef7b443f5ce25f42c5d6f1671"
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
+        }
+      ]
+    },
+    {
+      "id": "claim_87af4ff71e404909ae50d877bb169490",
+      "statement": "The Overdrive node's per-mode pedal-circuit icon + orange border (NodeView.cpp + AudioIcon.h + NodeModel.cpp): kKindOverdrive carries the orange border colour (240,130,50) matching the NAM pedal-capture nodes. The icon is NOT a single static glyph — it is PER-MODE: AudioIcon.h overdriveIconFor(int mode)/overdriveNodeIconFor(int mode) map the 12 pedals to their drive-type circuit art (kDistortion for the high-gain distortions 808/9-Scream/One/BAT/XXL/M-Dist, kFuzz for the fuzzes F/M-Fuzz, kOverdrive stompbox for the clean drives B/O/S-Drive/T-Boost). The node view resolves it through CellState.overdriveMode (populated in fillCellsFrom on every chain change) + the cellAudioSvg overdrive branch, so the face re-resolves on a mode cycle. The strip's mode line (refreshModeLine) shows Overdrive::modeName(b.overdriveMode) and the modeB_ button opens openModeMenu's 12-pedal menu (a pick writes chain.setBlockParam(id, \"overdriveMode\", m)).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
+          "version": "repo-file-v1:sha256:eb044071fbf38b5d6b3c11a371ebe34d3d4c1d731c042c87fadba58ccabb5364"
+        },
+        {
+          "resource": "repo://plugin/ui/core/AudioIcon.h",
+          "version": "repo-file-v1:sha256:6814182c0f8778468f8be5e42ff42332c0a3fd2189bb0fe8c959f79e44985e6c"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
+          "version": "repo-file-v1:sha256:7fde27228abdf7b100d805a2bcbd24b6aced994f3f0207e492790fde4cef0260"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:1ff401e03d68fb1dbb95b4d45268de9f7d32a3bfafaecd5e361b42fac25e7b71"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T07:47:03.743Z"
+    "at": "2026-11-22T15:42:17.257Z"
   }
 }

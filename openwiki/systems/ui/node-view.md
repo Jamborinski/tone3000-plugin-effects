@@ -23,6 +23,8 @@ sources:
   - resource: repo://plugin/ui/testbed/fixtures/scenarios.json
   - resource: repo://plugin/ui/testbed/Host.cpp
   - resource: repo://docs/tickets/handoff/HANDOFF-nodeview.md
+  - id: openwiki-source-283997223c45550cf7f00a97
+    resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-2cc0983ddb88288e69accf75
@@ -48,7 +50,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T07:47:03.743Z
+    at: 2026-11-22T15:42:17.257Z
 ---
 
 # Node view: the signal-line grid

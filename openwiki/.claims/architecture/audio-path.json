@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:70dd0af204c2f9fb90e424ab5be98f8ff5098a68c2ddc9fab0d5dd7423664f94",
+  "pageVersion": "sha256:b7636bb1b98deea1eec8f4238f89f2a433f1590096a633d5c23ee97ed9644275",
   "claims": [
     {
       "id": "claim_85d7c01917814cdd8ed3b245b004829d",
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
         }
       ]
     },
@@ -68,7 +68,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
+          "version": "repo-file-v1:sha256:b538ce8441f90537aec8b0899dd8c7ebb06e01585657f2459350d8faf5bd5588"
         }
       ]
     },
@@ -78,7 +78,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
         }
       ]
     },
@@ -88,7 +88,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
+          "version": "repo-file-v1:sha256:b538ce8441f90537aec8b0899dd8c7ebb06e01585657f2459350d8faf5bd5588"
         }
       ]
     },
@@ -118,21 +118,21 @@
     },
     {
       "id": "claim_00a229b1e6124adab962f2710be890bd",
-      "statement": "The EffectKind enum is { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay }. StudioDelay is the 17-mode modelled studio delay (a self-contained engine like the other kinds, plugin/include/effects/studio_delay/StudioDelay.h). The Spring Reverb effect type was SCRAPPED + reverted (the full chain produced no sound at 100% mix and the root cause was not found) — so the enum does NOT have SpringReverb, and there are no spr* fields / SpringReverb member / springParams() builder / SpringReverb dispatch branch. The Wave engine's process() applies a burst gate in Burst mode (waveMode=1, the default): a ~5 ms smoothed on/off envelope driven by a free-running phase, with Rate (waveBurstRate) and Len (waveBurstMs) controlling the burst period and duration.",
+      "statement": "The EffectKind enum is { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive }. StudioDelay is the 17-mode modelled studio delay (a self-contained engine, plugin/include/effects/studio_delay/StudioDelay.h). Overdrive is the 12-pedal drive/fuzz/booster multimeter (a self-contained engine, plugin/include/effects/overdrive/Overdrive.h), a replace-in-place drive whose mix defaults to 100% wet; its audio dispatch is `block->overdrive.process(buffer)` in Processor.cpp and its prepare is `block.overdrive.prepare(chainRate)`. The Wave engine's process() applies a burst gate in Burst mode (waveMode=1, the default): a ~5 ms smoothed on/off envelope driven by a free-running phase, with Rate (waveBurstRate) and Len (waveBurstMs) controlling the burst period and duration.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
         },
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:ed607d2d29b12ed8a29e4d056c230d13c64d18ad62a37877037339080f75f4dc"
+          "version": "repo-file-v1:sha256:aa77a3ab5c596e912732164e2b0e5192c59482cf72f94113be8d68f228facb7c"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-22T15:42:17.257Z"
   }
 }

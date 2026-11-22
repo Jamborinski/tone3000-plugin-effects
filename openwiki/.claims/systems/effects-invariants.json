@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:31a9c8ac4100e15c83bf6f98d2c9f0fb74ab1ed8715210690b1bbd660d3c174c",
+  "pageVersion": "sha256:dbf538b4e449e38ac1571812185bd86370c6648294dc0828a53f3a1c3ce4e9ee",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:3917b206be9e91c4c5540303f641dbe9de83d31c8274ced929493c02a3483e86"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:a58db152455affe254a25ba44edacc663d017ec8c6c9eb1593597c86f33b09c7"
+          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
         },
         {
           "resource": "repo://plugin/include/effects/reverb/Reverb.h",
@@ -128,7 +128,7 @@
       "evidence": [
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:a58db152455affe254a25ba44edacc663d017ec8c6c9eb1593597c86f33b09c7"
+          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
         },
         {
           "resource": "repo://docs/tickets/complete/reverb-dry-mod-width-swing.md",
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:3917b206be9e91c4c5540303f641dbe9de83d31c8274ced929493c02a3483e86"
         }
       ]
     },
@@ -240,21 +240,43 @@
       "evidence": [
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:a58db152455affe254a25ba44edacc663d017ec8c6c9eb1593597c86f33b09c7"
+          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
         },
         {
           "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:d6bb64c2a1ce65ff103c84bab331884efa621907ee7ae134e0df45c5cfa98546"
+          "version": "repo-file-v1:sha256:43695656aaaac830766ea276bcb91430c84238d89d518a84a304f774088f507a"
         },
         {
           "resource": "repo://test/src/studio_delay_tests.cpp",
           "version": "repo-file-v1:sha256:d72aebc6e78d9bb14dfd84b2537b0dc645000af8d4039be3f1f14790e50279ba"
         }
       ]
+    },
+    {
+      "id": "claim_eb886834ea42460f90d9091c23332fd1",
+      "statement": "Overdrive (EffectKind::Overdrive, the 12-pedal drive/fuzz/booster multimeter; engine plugin/include/effects/overdrive/Overdrive.h) per-pedal laws are contracts, not suggestions. The 12 pedals (0=808-Scream, 1=9-Scream, 2=B-Drive, 3=O-Drive, 4=S-Drive, 5=One-Distortion, 6=BAT-Distortion, 7=XXL-Distortion, 8=M-Distortion, 9=F-Fuzz, 10=M-Fuzz, 11=T-Boost) share one pipeline but each carries its own PedalDef constants (preGain, driveMax, softK, clipT, toneHi/toneLo, toneQ, outGain, postToneHz) so they are SONICALLY DISTINCT — a shared constant makes pedals identical. (1) DRIVE LAW: the master gain-vs-knob is the analyzed drive S-curve drivePoly(x)=0.00008084625 + x*(0.02939130 + x*(0.27890638 + x*(-0.10574111 + x*(-0.12371781 + x*0.92173171)))) (clamped [0,1]); driveGain = 1 + drivePoly(drive)*(driveMax-1), so drive=0 is clean (gain 1) and drive=1 is heavy. (2) CLIP: a per-pedal soft-clip tanh(x*K)*(1/tanh K) (LEVEL-NEUTRAL, K from softK) followed by a per-pedal hard-clip ceiling (clipT). The softK is what separates the pedals — the fuzzes (F-Fuzz K=5.5, M-Fuzz K=4.8) are deeply squashed, clean drives (B-Drive K=0.7) a gentle warm bend; without it every pedal hit the same uniform clip and sounded identical. (3) INTERNAL FEED: kInternalInputDb=12.0 (inputTrimGain_=pow(10,12/20)=3.981) feeds the pedal at the user's +12 dBu interface level INSIDE the engine — the block's In knob stays at line unity (0.5); the per-pedal preGain is calibrated FOR this feed (halved so the net is +6 dB over the pre-feed build, preserving the crest spread). (4) TONE: per-pedal stage — a 1-pole LP (cutoff toneHi->toneLo log over the tone knob) for the plain drives, a resonant biquad (BAT), a 3-band (HP 300 Hz, blend=2*tone) + LP (M-Distortion), or a tanh soft-clip + LP (the fuzzes). (5) POST: the analyzed delta-IIR y=(x - p) + G*p where p is the PREVIOUS INPUT and G=0.9999 (near-DC-removing, ~unity on AC). The CREST FACTOR (peak/RMS) is the right metric for drive character (peak and 2nd-harmonic are flat/level-neutral because the tone LP filters the overtones); test/src/overdrive_tests.cpp SonicProbeBaseline pins the per-pedal crest hierarchy at drive=0.7, tone=0.5, level=0.5, 196 Hz: B-Drive cleanest (1.2463) > 808 (1.1170) > ... > One-Dist/XXL/F-Fuzz hottest (~1.03), with T-Boost a clean boost (0.99*x+0.01, no drive). Zero-latency: every pedal is causal (1-pole, biquad, tanh, hard clip, delta-IIR), no look-ahead; latencySamples()=0. Standing rules: ALWAYS MEASURE DSP changes sonically (the crest ladder, not ear-guess); the per-pedal constants are the contract — keep them distinct.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
+        },
+        {
+          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
+          "version": "repo-file-v1:sha256:eb044071fbf38b5d6b3c11a371ebe34d3d4c1d731c042c87fadba58ccabb5364"
+        },
+        {
+          "resource": "repo://plugin/src/effects/overdrive/Overdrive.cpp",
+          "version": "repo-file-v1:sha256:b71b33c10afd624a636be5054e79858a441054724cb89ad72aef98e6c863aed4"
+        },
+        {
+          "resource": "repo://test/src/overdrive_tests.cpp",
+          "version": "repo-file-v1:sha256:2c63f72c3e43bb7d881cce9df2009d463625e71a85c3e4e9eaeeb34023f7a7b1"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-22T15:42:17.257Z"
   }
 }

@@ -18,6 +18,8 @@ sources:
     resource: repo://docs/agents/windows-build.md
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-283997223c45550cf7f00a97
+    resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
     resource: repo://plugin/include/effects/reverb/plate/plate_engine.h
   - id: openwiki-source-59247f1e8aecef9a69f7ccae
@@ -42,12 +44,14 @@ sources:
     resource: repo://script/win-standalone.sh
   - id: openwiki-source-4b8e7dce368774e92d99ea30
     resource: repo://test/CMakeLists.txt
+  - id: openwiki-source-d5b2a08d709dd6b38d0538dd
+    resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
 generated: { by: "pi", at: "2026-10-14T21:12:00.922Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-22T15:42:17.257Z
 ---
 
 # TONE3000

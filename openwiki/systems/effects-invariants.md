@@ -21,6 +21,8 @@ sources:
     resource: repo://plugin/include/effects/compressor/varimu/types/Compressor_VariMu.h
   - id: openwiki-source-84a81621176cc9450e0ac15f
     resource: repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h
+  - id: openwiki-source-283997223c45550cf7f00a97
+    resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-b0e24661fab1f1c9f8906b3b
     resource: repo://plugin/include/effects/reverb/digital/Reverb_Plate.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
@@ -39,12 +41,16 @@ sources:
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
     resource: repo://plugin/include/effects/wave/Wave.h
+  - id: openwiki-source-b62c8a3f73019d2f75fad032
+    resource: repo://plugin/src/effects/overdrive/Overdrive.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-22db8812ec3771683e6a7ddc
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
     resource: repo://test/src/effect_tests.cpp
+  - id: openwiki-source-d5b2a08d709dd6b38d0538dd
+    resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-0368da5a39fa50284e393846
     resource: repo://test/src/plate_family_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
@@ -56,7 +62,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T15:01:43.911Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-22T15:42:17.257Z
 ---
 
 

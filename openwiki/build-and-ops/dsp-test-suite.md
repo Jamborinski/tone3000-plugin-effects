@@ -34,6 +34,8 @@ sources:
     resource: repo://test/src/effect_tests.cpp
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
+  - id: openwiki-source-d5b2a08d709dd6b38d0538dd
+    resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-0368da5a39fa50284e393846
     resource: repo://test/src/plate_family_tests.cpp
   - id: openwiki-source-9ff2ef0f7a4a77aed9113ced
@@ -53,7 +55,7 @@ sources:
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-22T15:42:17.257Z
 ---
 
 # DSP test suite (DspTests)
