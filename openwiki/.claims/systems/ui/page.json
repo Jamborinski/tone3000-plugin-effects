@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:978edde6570fd304b2f4203db66636f687abf3a0ba5277d8b85e3944ef883b30",
+  "pageVersion": "sha256:3d3fc39035ffbf9c566c1e4be77093807d9b6eb865e24bbb91ec2e10b10b0dcd",
   "claims": [
     {
       "id": "claim_bb603fefb13e4102bedfb66fd9ef0569",
@@ -72,11 +72,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:feca7bd247907818ea7e9fe94131a9c608a265d0f383470e25e49753af7779c2"
+          "version": "repo-file-v1:sha256:7362affc545ab5b2bb122ef6914ed9a4ee0ba28741604e7aacc923e40704aa3a"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         }
       ]
     },
@@ -86,7 +86,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         }
       ]
     },
@@ -100,7 +100,7 @@
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:feca7bd247907818ea7e9fe94131a9c608a265d0f383470e25e49753af7779c2"
+          "version": "repo-file-v1:sha256:7362affc545ab5b2bb122ef6914ed9a4ee0ba28741604e7aacc923e40704aa3a"
         },
         {
           "resource": "repo://plugin/ui/views/PluginHeader.cpp",
@@ -108,7 +108,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         }
       ]
     },
@@ -122,7 +122,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         }
       ]
     },
@@ -180,11 +180,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:feca7bd247907818ea7e9fe94131a9c608a265d0f383470e25e49753af7779c2"
+          "version": "repo-file-v1:sha256:7362affc545ab5b2bb122ef6914ed9a4ee0ba28741604e7aacc923e40704aa3a"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:4c184664d8e49f77143f597df2fec5494f9375cbb79973b43aff71b121253bc6"
+          "version": "repo-file-v1:sha256:9c1d348500c5d88af7876ffee55fdad25f7f7c3cda11b6c4c2bfeb57acd39995"
         }
       ]
     },
@@ -194,15 +194,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:feca7bd247907818ea7e9fe94131a9c608a265d0f383470e25e49753af7779c2"
+          "version": "repo-file-v1:sha256:7362affc545ab5b2bb122ef6914ed9a4ee0ba28741604e7aacc923e40704aa3a"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:4c184664d8e49f77143f597df2fec5494f9375cbb79973b43aff71b121253bc6"
+          "version": "repo-file-v1:sha256:9c1d348500c5d88af7876ffee55fdad25f7f7c3cda11b6c4c2bfeb57acd39995"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.h",
@@ -220,7 +220,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.h",
@@ -260,11 +260,11 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:4c184664d8e49f77143f597df2fec5494f9375cbb79973b43aff71b121253bc6"
+          "version": "repo-file-v1:sha256:9c1d348500c5d88af7876ffee55fdad25f7f7c3cda11b6c4c2bfeb57acd39995"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         }
       ]
     },
@@ -278,7 +278,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:c9418ec6c02d81a8c98ccb86fe28fbb39850f036aaecd74bc5ad3ab1fcdd140f"
+          "version": "repo-file-v1:sha256:a32efa10601eac5aa7916319db1b98226f4fea8334e219c9e81d5ee4c9344a14"
         }
       ]
     },
@@ -296,13 +296,13 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
         }
       ]
     },
     {
       "id": "claim_0435427d01f948acb8bcb595d9d2c5d2",
-      "statement": "Add-effect menu artwork (commit efe995d): ContextMenu::Item gained a trailing `const char* svg = nullptr;` member and MenuRow gained the MenuRow(label, const char* svg, Metrics) ctor (member svg_, preferredWidth on icon_ || svg_, paintButton branches svg_ -> Icons::drawTinted(g, svg_, iconBox, labelColour.withMultipliedAlpha(alpha)) : Icons::draw(g, *icon_, ...)). AddTile.cpp's built-in effect rows (delay, chorus, tremolo, compressor, reverb, convolution, volume) carry a FAMILY face via .svg = audio_icons::kDelay/kChorus/kTremolo/kCompressor/kReverb/kConvolution/kVolume (designated initializers, .icon = std::nullopt); the Wave row keeps its Icon::Circle and the Paste row its clipboard glyph (positional Item aggregates still compile because svg is trailing). ContextMenu.cpp routes item.svg != nullptr ? MenuRow(label, item.svg, kContext) : MenuRow(label, item.icon, kContext). (The springreverb row, between convolution and cabinet, that the 2026-11-21 spring-reverb-block pass added was REMOVED with its reversion.)",
+      "statement": "Add-effect menu artwork (commit efe995d): ContextMenu::Item gained a trailing `const char* svg = nullptr;` member and MenuRow gained the MenuRow(label, const char* svg, Metrics) ctor (member svg_, preferredWidth on icon_ || svg_, paintButton branches svg_ -> Icons::drawTinted(g, svg_, iconBox, labelColour.withMultipliedAlpha(alpha)) : Icons::draw(g, *icon_, ...)). AddTile.cpp's built-in effect rows (delay, studioDelay, chorus, tremolo, compressor, reverb, convolution, volume) carry a FAMILY face via .svg = audio_icons::kDelay (delay) / kDelay (studioDelay reuses the delay face) / kChorus / kTremolo / kCompressor / kReverb / kConvolution / kVolume (designated initializers, .icon = std::nullopt); the Wave row keeps its Icon::Circle and the Paste row its clipboard glyph (positional Item aggregates still compile because svg is trailing). ContextMenu.cpp routes item.svg != nullptr ? MenuRow(label, item.svg, kContext) : MenuRow(label, item.icon, kContext). (The springreverb row, between convolution and cabinet, that the 2026-11-21 spring-reverb-block pass added was REMOVED with its reversion.)",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
@@ -310,7 +310,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/AddTile.cpp",
-          "version": "repo-file-v1:sha256:738ed3d69d713bfe38811d38473954a3e1d5b516ed1fdcc705b61c62a0d645fe"
+          "version": "repo-file-v1:sha256:08520d3e0c594967048452e46cbb52e8416cbe15181b43f6b7415a9b13cec663"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.h",
@@ -320,25 +320,37 @@
     },
     {
       "id": "claim_c63b1534deb3401ab7c0986b24056e92",
-      "statement": "The StudioDelay tile face (EffectTile.cpp): a 5-knob face (Time/Fb/Tone/Width/Mod) driven by the SHARED paramsFor table (EffectParams.cpp paramsFor('studioDelay') — Time delayTimeMs scale, Fb delayFeedback, Tone/Width/Mod fraction01) + a 17-mode combo block (modeCombo_ populated from StudioDelay::modeName(m) for m in [0, kNumModes=17), mirroring the delay block's combo; compact_ uses the modeCycle_ cycler). mode/density/ducking/modRate are state-only (not on the face). numParams_ lists studioDelay->5 (the >3-knob gate). The tile title + header artwork fall to the default (StudioDelay has no dedicated pedal-art icon — the kindSvg/AudioIcon fallback). KNOWN UI GAP (to close): StudioDelay is NOT yet in the gallery AddTile.cpp add-menu nor the node-view NodeModel.cpp kind table — both are hardcoded 8-effect lists ({delay, chorus, tremolo, compressor, reverb, convolution, wave, volume}) — so the block is addable via state/setBlockParam and renders in the gallery strip, but is not pickable from the add-menu or shown in the node view.",
+      "statement": "The StudioDelay tile face (EffectTile.cpp): an 8-knob face (Time/Fb/Tone/Mod/ModRate/Width/Density/Ducking) driven by the SHARED paramsFor table (EffectParams.cpp paramsFor('studioDelay') — Time delayTimeMs scale, Fb delayFeedback, Tone/Mod/ModRate/Width/Ducking fraction01, Density studioDelayDensity() a continuous 0-100% scale [toDisplay 4.0*jlimit(0,1,n), fromDisplay jlimit(0,1,d/4), format roundToInt(n*25)+'%'; the stored value stays 0..4 which the engine scales diffusion + mod depth continuously — NOT a 5-step select]) + a 17-mode combo block (modeCombo_ populated from StudioDelay::modeName(m) for m in [0, kNumModes=17), mirroring the delay block's combo; compact_ uses the modeCycle_ cycler). numParams_ lists studioDelay->8 (the >3-knob gate). The tile title + header artwork fall to the default (StudioDelay has no dedicated pedal-art icon — the kindSvg/AudioIcon fallback, custom_icons::kFxDelay). The former KNOWN UI GAP is now CLOSED: StudioDelay is in the gallery AddTile.cpp add-menu (a 'Studio Delay' row reusing audio_icons::kDelay + the addEffectDelay help key) AND the node-view NodeModel.cpp kind table (kKindStudioDelay {juce::Colour(100,220,180), custom_icons::kFxDelay, 'Studio Delay'}, paletteKinds() now 9 effects) — so the block is pickable from the add-menu, shown in the node view, and renders in the gallery strip. The node-view mode button opens the 17-mode dropdown (see the node-view page).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
           "version": "repo-file-v1:sha256:d6bb64c2a1ce65ff103c84bab331884efa621907ee7ae134e0df45c5cfa98546"
         },
         {
+          "resource": "repo://plugin/ui/core/KnobScale.h",
+          "version": "repo-file-v1:sha256:7362affc545ab5b2bb122ef6914ed9a4ee0ba28741604e7aacc923e40704aa3a"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/AddTile.cpp",
+          "version": "repo-file-v1:sha256:08520d3e0c594967048452e46cbb52e8416cbe15181b43f6b7415a9b13cec663"
+        },
+        {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:4c184664d8e49f77143f597df2fec5494f9375cbb79973b43aff71b121253bc6"
+          "version": "repo-file-v1:sha256:9c1d348500c5d88af7876ffee55fdad25f7f7c3cda11b6c4c2bfeb57acd39995"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e7a51db526e641a8ebddbecd531dd8003f23f2d620ae8b86663cbca184cc1d3a"
+          "version": "repo-file-v1:sha256:22140f4acea510aac672cbe4f12ff55fce98ffddf4f8647a658b311c7ac3ddb5"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
+          "version": "repo-file-v1:sha256:ee8332304d963b95c455c8e23dcb3f4ec8213b9a006cfc1c9ee1be142c5bcd7a"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-22T04:09:01.116Z"
   }
 }
