@@ -90,9 +90,15 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::effectFeedback},
         {&scales::fraction01(), "studioDelayTone", "Tone", b.studioDelayTone,
          help::Key::delaySpread},
+        {&scales::fraction01(), "studioDelayMod", "Mod", b.studioDelayMod,
+         help::Key::delaySpread},
+        {&scales::fraction01(), "studioDelayModRate", "ModRate", b.studioDelayModRate,
+         help::Key::delaySpread},
         {&scales::fraction01(), "studioDelaySpread", "Width", b.studioDelaySpread,
          help::Key::delaySpread},
-        {&scales::fraction01(), "studioDelayMod", "Mod", b.studioDelayMod,
+        {&scales::studioDelayDensity(), "studioDelayDensity", "Density",
+         b.studioDelayDensity, help::Key::delaySpread},
+        {&scales::fraction01(), "studioDelayDucking", "Ducking", b.studioDelayDucking,
          help::Key::delaySpread},
     };
   if (k == "tremolo")

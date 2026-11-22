@@ -302,6 +302,20 @@ inline const KnobScale& delayFeedback() {
   }();
   return s;
 }
+// Studio Delay density: stored 0..4 (the engine's continuous wide/mod-depth
+// axis), shown 0..100% like the original's Density knob. The engine scales the
+// diffusion + mod depth continuously -- it is NOT a 5-step discrete select.
+inline const KnobScale& studioDelayDensity() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return 4.0 * juce::jlimit(0.0, 1.0, n); };
+    c.fromDisplay = [](double d) { return juce::jlimit(0.0, 1.0, d / 4.0); };
+    c.format = [](double n) { return juce::String(juce::roundToInt(n * 25.0)) + "%"; };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 25.0)); };
+    return c;
+  }();
+  return s;
+}
 // Delay damping: stored as a 0..1 fraction (0 = bright, 1 = dark), shown 0..100%.
 inline const KnobScale& delayDamping() {
   static const KnobScale s = [] {

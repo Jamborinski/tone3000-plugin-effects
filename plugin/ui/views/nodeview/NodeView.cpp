@@ -22,6 +22,7 @@
 #include "Compressor.h"
 #include "Delay.h"
 #include "Reverb.h"
+#include "StudioDelay.h"
 #include "core/AudioIcon.h"
 #include "core/CustomIcons.h"
 #include "core/DelayedCall.h"
@@ -119,8 +120,27 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "open stone chamber -- tight body, long bright tail",
       "concert hall -- slow to build, long and wide",
       "digital character -- the Digital engine's six subtypes"};
+  static const char* sd[StudioDelay::kNumModes] = {
+      "clean digital comb -- flat, precise, tight repeats",
+      "pitch-modulated echo -- the repeat detunes as the LFO voice wavers",
+      "bucket brigade -- slow smear, tone falls as the time lengthens",
+      "BBD line + side-chain ducking on the input",
+      "fixed-point LFO + allpass smoothing -- clean, wide",
+      "4-pt wobble + exp-quant soft-clip + a bias noise floor",
+      "tape family + ducking",
+      "allpass diffusion + level follower + resonant LP",
+      "resonant LP + noise-mod -- dark, smeary",
+      "noise-LFO trio + soft-knee follower + extra damping",
+      "tape + gate/duck + extra allpass diffusion",
+      "ramp diffusion + ring-LP spread + mantissa sideband",
+      "resonant biquad LP -- metallic tilt",
+      "variable-tap fractional delay + allpass smoothing",
+      "4-section allpass phaser ladder + delay",
+      "sparse noise-LFO trio -- crystalline",
+      "biquad LP + 2-state AP -- warm, tight"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
+  if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -1292,6 +1312,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "reverb") {
     modeLine = juce::String(std::string(Reverb::modeName(b.reverbMode)));
     modeLine = b.effectKind.toUpperCase();
+  } else if (k == "studioDelay") {
+    modeLine = StudioDelay::modeName(b.studioDelayMode);
   } else {
     modeLine = "Tone";
   }
@@ -1975,6 +1997,8 @@ void NodeView::openModeMenu() {
                          services_.chain.setBlockParam(id, "delayMode", (double)m);
                        else if (kStr == "compressor")
                          services_.chain.setBlockParam(id, "compMode", (double)m);
+                       else if (kStr == "studioDelay")
+                         services_.chain.setBlockParam(id, "studioDelayMode", (double)m);
                        else
                          services_.chain.setBlockParam(id, "reverbMode", (double)m);
                      },
@@ -1988,6 +2012,9 @@ void NodeView::openModeMenu() {
   } else if (kStr == "reverb") {
     for (int m = 0; m < Reverb::kNumModes; ++m)
       push(m, juce::String(std::string(Reverb::modeName(m))), b->reverbMode == m);
+  } else if (kStr == "studioDelay") {
+    for (int m = 0; m < StudioDelay::kNumModes; ++m)
+      push(m, StudioDelay::modeName(m), b->studioDelayMode == m);
   } else {
     return;  // chorus / tremolo / convolution have no mode axis.
   }
