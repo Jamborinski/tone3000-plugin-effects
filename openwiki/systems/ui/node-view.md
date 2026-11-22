@@ -27,8 +27,6 @@ sources:
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
-  - id: openwiki-source-2cc0983ddb88288e69accf75
-    resource: repo://plugin/ui/core/KnobScale.h
   - id: openwiki-source-c3846816d3d592e2ee7c8d4e
     resource: repo://plugin/ui/services/ChainStore.h
   - id: openwiki-source-b5b2a6c9978bb54fa1923b60
@@ -37,8 +35,6 @@ sources:
     resource: repo://plugin/ui/testbed/NodeViewE2E.cpp
   - id: openwiki-source-5ce285990005ab7ecadd0e65
     resource: repo://plugin/ui/views/ChainScreen.h
-  - id: openwiki-source-6c2abe72c3679eefdf9c9c53
-    resource: repo://plugin/ui/views/gallery/EffectParams.h
   - id: openwiki-source-b683722959992e7ceb8c0595
     resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
   - id: openwiki-source-cc9bf106d26f04ab8caa6c85
@@ -50,7 +46,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T15:42:17.257Z
+    at: 2026-11-22T22:19:33.507Z
 ---
 
 # Node view: the signal-line grid

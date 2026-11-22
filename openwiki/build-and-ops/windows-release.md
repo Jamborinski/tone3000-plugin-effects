@@ -5,20 +5,22 @@ openwiki_generated: true
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
+  - id: openwiki-source-ea70eb6c045047448e446296
+    resource: repo://.gitignore
   - id: openwiki-source-d44494ef3e497fea81240ef8
     resource: repo://CMakeLists.txt
   - id: openwiki-source-54aa3f4134fa6c214762f246
     resource: repo://docs/agents/windows-build.md
+  - id: openwiki-source-467ec9851958d7f76fab3f7e
+    resource: repo://plugin/CMakeLists.txt
   - id: openwiki-source-88584cf10e435bc9ae271488
     resource: repo://script/signing/sign-exe.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
-  - id: openwiki-source-4b8e7dce368774e92d99ea30
-    resource: repo://test/CMakeLists.txt
 generated: { by: "pi", at: "2026-10-22T04:28:30.830Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-22T22:19:33.507Z
 ---
 
 

@@ -1,21 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fe35ea57e5aededfef8eb6c6911b5123326f3a3f6ffff5b417536b5445dbb6a8",
+  "pageVersion": "sha256:a92e9e87b5ee859fe92b1d29fd63bb9185c9c9c47c7a3991715a8fa9afd497c4",
   "claims": [
-    {
-      "id": "claim_746e41b7d7214abc8858befedfaa8e01",
-      "statement": "build-win/ is a pre-configured CMake build tree (CMAKE_SYSTEM_NAME=Windows, x86_64-w64-mingw32-g++-posix from /home/jambo/buildkit/mingw/root, Ninja, Release); a plain `cmake --build build-win --target TONE3000_Standalone` produces build-win/plugin/TONE3000_artefacts/Release/Standalone/TONE3000.exe, a self-contained PE32+ x86-64 exe whose DLL imports must be Windows API DLLs only (no libstdc++/libgcc/libwinpthread). (test/CMakeLists.txt cited only as the repo's CMakeLists reference; the windows-build rule lives in docs.)",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/windows-build.md",
-          "version": "repo-file-v1:sha256:eee6b940a1c2b1486ca5378503813954d2e4e31a03c32fcb9257886dfb92fcbb"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:5729e0c059af76bbab19bd181b9d212a0c817dceac5f641823e098564a89c593"
-        }
-      ]
-    },
     {
       "id": "claim_3e44a53eef8142a1855b5a15642aca39",
       "statement": "The root CMakeLists.txt carries two idempotent MinGW configure-time patches that ASIO and DirectWrite need under MinGW and must be kept: T3K_MINGW_ASIO_SEH (rewrite the ASIO SDK's C-style __try/__except SEH to if/else in juce_audio_devices/asio/WINASIO.cpp) and T3K_MINGW_DWRITE_CRP (route IDWriteFactory::CreateCustomRenderingParams through the base COM interface in juce_graphics/fonts/juce_DirectWriteTypeface.cpp, whose MinGW header hides it behind the vtable). ASIO is a hard user requirement, ON by default via JUCE's bundled ASIO SDK. MinGW's libstdc++ lacks std::tanhf/std::floorf, so the codebase uses std::tanh/std::floor with float args.",
@@ -75,10 +61,24 @@
           "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
+    },
+    {
+      "id": "claim_1baa1039eb7c449486e34a7f59793241",
+      "statement": "build-win2/ is the active mingw cross-compile CMake tree (CMAKE_SYSTEM_NAME=Windows, x86_64-w64-mingw32-gcc-posix/g++-posix from /usr/bin/, Unix Makefiles, Release). Build: `PATH=\"/tmp/winshim:$PATH\" cmake --build build-win2 --target TONE3000_VST3 TONE3000_Standalone -j32`. The `/tmp/winshim/attrib` is a no-op shim (`#!/bin/sh\\nexit 0`) that prevents the VST3 helper's `attrib +s` from failing on Linux. Four CMake guards are patched in vendored libs/ (git-ignored): (1) VST3 helper `-luuid -lole32` guarded by `if(MINGW OR CMAKE_CXX_COMPILER MATCHES \"mingw\")`, (2) Windows import libs + `-static` for VST3 target, (3) `attrib +s` wrapped in `if(CMAKE_HOST_SYSTEM_NAME STREQUAL \"Windows\")`, (4) VST3 manifest helper no-op in cross-compile. Staging: `TS=$(date +%Y%m%d-%H%MSS); STAGE=\"build-win/stage/TONE3000-win-${TS}\"; mkdir -p \"$STAGE\"; cp ...exe \"$STAGE/\"; zip -qr \"$STAGE/TONE3000.vst3.zip\" TONE3000.vst3`. Server: `python3 -m http.server 8765 --directory build-win/stage`. Links: http://kubuntu-desk.local:8765/TONE3000-win-<ts>SS/.",
+      "evidence": [
+        {
+          "resource": "repo://.gitignore",
+          "version": "repo-file-v1:sha256:ee7bd60e85b65ab2a6769ea36cefca029a3b7239b7052b6de16b8a73dbb5f355"
+        },
+        {
+          "resource": "repo://plugin/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:76b4f0b511a96a7a010b57756006c153c000c7dc5452e0ef6db57f2712a7057b"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-22T22:19:33.507Z"
   }
 }
