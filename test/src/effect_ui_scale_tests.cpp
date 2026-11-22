@@ -340,6 +340,22 @@ TEST(ChainRoundTrip, StudioDelayStyleAndTapsWrittenViaUiScaleSurviveResync) {
     }
 }
 
+// The style knob must show all FIVE names as it turns (user m02654: only
+// Single/Dual ever showed because the format read the 0..1 knob pos, whose
+// lround is only 0/1). Turn it through every detent + check the label.
+TEST(ChainRoundTrip, StudioDelayStyleKnobShowsAllFiveNames) {
+  const auto& sc = scales::studioDelayStyle();
+  const char* expect[5] = {"Single", "Dual", "Ratio", "PingPong", "Quad"};
+  for (int i = 0; i < 5; ++i) {
+    const double pos = i / 4.0;  // 0, .25, .5, .75, 1
+    EXPECT_EQ(sc.format(pos), expect[i]) << "detent " << i;
+    // And the stored round-trips: pos -> stored int -> pos -> same name.
+    const double stored = sc.toStored(pos);
+    EXPECT_TRUE(near(stored, i)) << "stored " << i;
+    EXPECT_EQ(sc.format(sc.fromStored(stored)), expect[i]) << "roundtrip " << i;
+  }
+}
+
 TEST(ChainRoundTrip, StudioDelayColourKnobsWrittenViaUiScaleSurviveResync) {
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);

@@ -1767,9 +1767,21 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       setv((noTrio ? 0 : 3) + i++, p.scale, p.raw, false);
     // The StudioDelay taps (the last 4, indices 16-19) are toggle BUTTONS,
     // not knobs (m02334) -- their state is on the button, so no readout below.
-    if (b.effectKind == "studioDelay")
+    if (b.effectKind == "studioDelay") {
       for (size_t ti = 16; ti < 20 && ti < vals.size(); ++ti)
         vals[ti] = "";
+      // Resync the button TEXT + toggle from the param (m02654: clicking set
+      // the param but the label stayed "Off").
+      juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
+      const bool on[4] = {b.studioDelayTapA, b.studioDelayTapB,
+                          b.studioDelayTapC, b.studioDelayTapD};
+      const char* tl[4] = {"A", "B", "C", "D"};
+      for (int i = 0; i < 4; ++i) {
+        tbs[i]->setToggleState(on[i], juce::dontSendNotification);
+        tbs[i]->setButtonText(juce::String("Tap ") + tl[i] + ": "
+                              + (on[i] ? "On" : "Off"));
+      }
+    }
     if (b.effectKind == "reverb") {
       const int mode = juce::jlimit(0, Reverb::kNumModes - 1, b.reverbMode);
       for (int s = 0; s < 2; ++s) {

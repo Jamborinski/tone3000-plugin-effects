@@ -130,8 +130,11 @@ inline const KnobScale& studioDelayStyle() {
     c.fromDisplay = [n](double d) { return d / n; };
     c.toStored = [idx](double v) { return (double)idx(v); };  // 0..4 (the stored int)
     c.fromStored = [n](double d) { return d / n; };  // 0..4 -> knob 0..1
-    c.format = [names](double v) {
-      int i = (int)std::lround(v);
+    // v here is the KNOB position (0..1), not the stored int -- map it to the
+    // 0..4 detent first (user m02654: only Single/Dual ever showed because
+    // lround(0..1) is only 0/1).
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
       return i < 0 ? names[0] : (i > 4 ? names[4] : names[i]);
     };
     c.editText = c.format;
