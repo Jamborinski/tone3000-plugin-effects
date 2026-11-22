@@ -1358,11 +1358,12 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // The mode button IS the title for overdrive — hide the generic kind
     // label so the user just sees the pedal name + the Drive/Tone/Level knobs.
     st.name().setVisible(false);
+    // "Out" (knob 2) is redundant with "Level" (knob 5) — hide it.
     // Germanium Boost (mode 8): a simple 2-knob boost (Drive + Level).
-    // Hide the other 4 knobs (Mix, In, Out, Tone).
+    // Hide the other 3 knobs (Mix, In, Tone).
     const bool isBoost = (b.overdriveMode == 8);
     for (int ki = 0; ki < static_cast<int>(st.knobs().size()); ++ki) {
-      const bool hide = isBoost && (ki == 0 || ki == 1 || ki == 2 || ki == 4);
+      const bool hide = (ki == 2) || (isBoost && (ki == 0 || ki == 1 || ki == 4));
       st.knobs()[ki]->setVisible(!hide);
     }
   } else {
