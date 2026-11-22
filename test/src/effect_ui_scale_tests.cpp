@@ -355,6 +355,10 @@ TEST(ChainRoundTrip, OverdriveKnobsWrittenViaUiScaleSurviveResync) {
   // (Mix 100%), unlike a blendable effect (50%).
   EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "mix"), 1.0))
       << "a new Overdrive block should default to 100% mix";
+  // A drive pedal is fed hard: a fresh Overdrive block defaults to +12 dBu
+  // input (0.75 on the -24..+24 dB gain scale), not line unity.
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "inputGain"), 0.75))
+      << "a new Overdrive block should default to +12 dBu (0.75) input";
   const char* knobs[] = {"overdriveDrive", "overdriveTone", "overdriveLevel"};
   for (const char* k : knobs)
     for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {

@@ -382,6 +382,9 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // The overdrive is a replace-in-place drive (you want the pedal's output,
   // not a blend with the dry signal), so it starts fully wet too.
   block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive) ? 1.0f : 0.5f;
+  // A new overdrive block is fed hard: +12 dBu input (0.75 on the -24..+24 dB
+  // gain scale) so the pedal breaks up at a sensible level, not at line unity.
+  if (kind == EffectKind::Overdrive) block->inputGainNormalized = 0.75f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
