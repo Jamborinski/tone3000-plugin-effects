@@ -1355,9 +1355,6 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = StudioDelay::modeName(b.studioDelayMode);
   } else if (k == "overdrive") {
     modeLine = Overdrive::modeName(b.overdriveMode);
-    // The mode button IS the title for overdrive — hide the generic kind
-    // label so the user just sees the pedal name + the Drive/Tone/Level knobs.
-    st.name().setVisible(false);
     // "Out" (knob 2) is redundant with "Level" (knob 5) — hide it.
     // Germanium Boost (mode 8): a simple 2-knob boost (Drive + Level).
     // Hide the other 3 knobs (Mix, In, Tone).
@@ -1500,9 +1497,6 @@ void NodeView::syncStrip() {
   st.name().setFont(titleFont());
   st.name().setColour(juce::Label::textColourId, theme::kWhite);
   st.name().setVisible(true);
-  // Overdrive: hide the kind label (the mode bar IS the title).
-  if (b->isEffect && b->effectKind == "overdrive")
-    st.name().setVisible(false);
   st.power().onClick = [this, id] { togglePower(id); };
   st.power().setVisible(true);
   st.remove().setVisible(b->isEffect);
@@ -1895,15 +1889,6 @@ void NodeView::layoutStripKnobs() {
   st.name().setBounds(14, 3, nameW, 20);
   st.modeB().setBounds(14, 23, nameW, 22);
   st.typeB().setBounds(14, 46, nameW, 14);
-  // Overdrive: hide the kind label, move the mode bar up to fill the gap.
-  const bool isOd = st.name().getText() == "OVERDRIVE";
-  if (isOd) {
-    st.name().setVisible(false);
-    st.name().setText("", juce::dontSendNotification);
-    // Right-align the mode bar (user m03534)
-    const int rightEdge = st.hide().getX() - 8;
-    st.modeB().setBounds(rightEdge - nameW, 3, nameW, 22);
-  }
 
   // Knobs: a single row across the whole strip. Each cell holds one knob
   // (value readout painted above the face, name label below it).
