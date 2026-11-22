@@ -204,7 +204,7 @@ TEST(OverdriveTest, TBoostIsCleanBoost) {
   const auto inLo = sine(0.1f, 196.0f, 8192);
   Overdrive boost;
   boost.prepare(kFs);
-  boost.setParams({6, 1.0, 0.5, 0.5});  // drive=1 -> +18 dB shelf, level=0.5
+  boost.setParams({7, 1.0, 0.5, 0.5});  // drive=1 -> +18 dB shelf, level=0.5
   const float hiPeak = peak(render(boost, inHi), 4096);   // 2 kHz, above shelf
   const float loPeak = peak(render(boost, inLo), 4096);   // 196 Hz, below shelf
   EXPECT_GT(hiPeak, 0.5f);     // the treble is boosted
@@ -244,6 +244,7 @@ TEST(OverdriveTest, SonicProbeBaseline) {
       1.1036,  // Screamer 9 (tone stack: high shelf 800 Hz)
       1.4175,  // Nashville Drive (ODR-1 core drive + SPECTRUM treble-boost)
       1.1231,  // Overseer DS (tone stack: high shelf 2500 Hz)
+      1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
       1.0250,  // Mixer Distortion (no tone)
       1.4675,  // Big Fuzz (tone stack: LF shelf 200 Hz +4 dB warm + HF shelf 5 kHz)
       1.4205   // Germanium Boost (clean boost, no drive path)
@@ -262,8 +263,8 @@ TEST(OverdriveTest, SonicProbeBaseline) {
     EXPECT_TRUE(std::isfinite(p));
     EXPECT_NEAR(cf, crest[mode], 0.02f) << "pedal " << mode;
   }
-  // The Big Fuzz (mode 5) is noticeably more squashed than the Mixer Distortion (mode 4).
-  EXPECT_GT(crestArr[5], crestArr[4] + 0.1f);   // Big Fuzz > Mixer Distortion
+  // The Big Fuzz (mode 6) is noticeably more squashed than the Mixer Distortion (mode 5).
+  EXPECT_GT(crestArr[6], crestArr[5] + 0.1f);   // Big Fuzz > Mixer Distortion
 }
 
 // Systematic: every mode's TONE knob must (a) never go silent across its sweep
@@ -278,7 +279,7 @@ TEST(OverdriveTest, AllToneKnobsAreAudible) {
     for (int i = 0; i < 8192; ++i) in[i] += 0.1f * std::sin(2.0f * M_PI * f * i / kFs);
   const bool noTone[Overdrive::kNumModes] = {
       false, false, false, false,  // 0-3 (Screamer 808/9, Nashville, Overseer DS have tone)
-      true, false, true};        // 4-6 (Mixer no tone; Big Fuzz has tone; Germanium Boost no tone)
+      true, true, false, true};  // 4-7 (Mixer + Rodent no tone stack; Big Fuzz has tone; Germanium Boost no tone)
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     float p0 = 0, pMid = 0, p1 = 0;
     for (int ti = 0; ti <= 10; ++ti) {

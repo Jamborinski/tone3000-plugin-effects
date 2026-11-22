@@ -318,10 +318,10 @@ std::map<Key, String> buildTable() {
   t[Key::studioDelayTapC] = knobDesktop("Tap C", "the third extra delay tap (on/off): an echo at 1.5x the base time (a longer, trailing echo). Part of the 4-tap multi-tap (A-D).");
   t[Key::studioDelayTapD] = knobDesktop("Tap D", "the fourth extra delay tap (on/off): an echo at 2x the base time (the longest trailing echo). Part of the 4-tap multi-tap (A-D).");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
-  t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 7-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer DS, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
-  t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 7-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");
+  t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 8-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
+  t[Key::effectOverdrive] = knobDesktop("Overdrive", "an 8-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");
   t[Key::overdriveDrive] = knobDesktop("Drive", "how hard the pedal overdrives: 0 = clean (no drive), 1 = deep into the master clip (heavy). The amount follows the pedal's own drive curve, so the same knob position hits differently on a fuzz than on a transparent drive.");
-  t[Key::overdriveTone] = knobDesktop("Tone", "the pedal's tone: 0 = bright/airy, 1 = dark/warm. Each pedal colours it its own way. Mixer Distortion has no tone control and ignores this knob.");
+  t[Key::overdriveTone] = knobDesktop("Tone", "the pedal's tone: 0 = bright/airy, 1 = dark/warm. Each pedal colours it its own way -- the Rodent is a resonant filter, the fuzzes a soft-clip then LP. Mixer Distortion has no tone control and ignores this knob.");
   t[Key::overdriveLevel] = knobDesktop("Level", "the pedal's output level: 0 = silent, 0.5 = unity, 1 = +6 dB. Germanium Boost's gain rides on this knob alone.");
   t[Key::effectWave] = knobDesktop("Shape", "chorus LFO shape: Sine, Triangle, Saw, Saw (Down) or Square.");
   t[Key::effectBpm] = knobDesktop("BPM", "tempo for synced notes, 60-240 BPM.");

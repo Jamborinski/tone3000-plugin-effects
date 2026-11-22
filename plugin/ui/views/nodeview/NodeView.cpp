@@ -144,6 +144,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Screamer 9 -- a hotter, more open screamer with mid growl",
       "Nashville Drive -- a 4558-opamp natural overdrive: a warm, singing core with a treble-boost spectrum",
       "Overseer DS -- a hard, aggressive distortion with a bright, tilted top",
+      "Rodent -- a resonant, filter-scooped high-gain distortion",
       "Mixer Distortion -- a huge, heavy, saturated high-gain wall",
       "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top",
       "Germanium Boost -- a clean high-shelf treble boost (Drive sets the amount)"};
@@ -1882,6 +1883,11 @@ void NodeView::layoutStripKnobs() {
   st.name().setBounds(14, 3, nameW, 20);
   st.modeB().setBounds(14, 23, nameW, 22);
   st.typeB().setBounds(14, 46, nameW, 14);
+  // Overdrive: the kind label is hidden (set in refreshModeLine) — move the
+  // mode bar up to fill the gap so the user just sees the pedal name.
+  if (!st.name().isVisible() && st.modeB().isVisible()) {
+    st.modeB().setBounds(14, 3, nameW, 22);
+  }
 
   // Knobs: a single row across the whole strip. Each cell holds one knob
   // (value readout painted above the face, name label below it).

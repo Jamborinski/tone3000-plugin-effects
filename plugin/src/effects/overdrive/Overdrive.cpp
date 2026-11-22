@@ -30,8 +30,8 @@ float Overdrive::mirrorPoly(float x) {
 const char* Overdrive::modeName(int index) {
   static const char* names[kNumModes] = {
       "Screamer 808", "Screamer 9", "Nashville Drive", "Overseer DS",
-      "Mixer Distortion", "Big Fuzz",
-      "Germanium Boost"};
+      "Rodent", "Mixer Distortion",
+      "Big Fuzz", "Germanium Boost"};
   return names[juce::jlimit(0, kNumModes - 1, index)];
 }
 
@@ -60,6 +60,8 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
        0.f, 0.f, 1.0f, 16000.f, 0.9999f, 0.f},
       {"Overseer DS",    2.8f, 0.90f, 14.0f, 2.8f, 15000.f,  800.f, 0.f, false, false, false,
        0.f, 0.f, 0.55f, 7500.f, 0.9999f, 0.f},
+      {"Rodent",         2.9f, 0.90f, 13.0f, 2.6f, 12000.f,  600.f, 2.5f, true, false, false,
+       0.f, 0.f, 0.55f, 6000.f, 0.9999f, 0.f},
       {"Mixer Distortion", 2.3f, 0.95f, 18.0f, 3.6f, 14000.f,  700.f, 0.f, false, false, false,
        0.f, 0.f, 0.60f, 7000.f, 0.9999f, 0.f},
       {"Big Fuzz",       2.0f, 1.05f, 18.0f, 4.8f, 11000.f,  380.f, 0.f, false, false, true,
@@ -135,7 +137,7 @@ void Overdrive::setParams(const Params& p) {
     // the only tone mechanism. For the other modes the cutoff slides toneHi
     // (bright) -> toneLo (dark) as TONE rises.
     const int m0 = params_.mode;
-    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 3 || m0 == 5);
+    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 3 || m0 == 6);
     const float fc = toneStackMode ? def_->toneHiHz
                                    : def_->toneHiHz * std::pow(def_->toneLoHz / def_->toneHiHz, t);
     toneAlpha_ = 1.0f - std::exp(-2.0f * pi * fc / sr);
@@ -205,7 +207,7 @@ void Overdrive::setParams(const Params& p) {
     uni(0); uni(1); uni(2);
     const int m = params_.mode;
     const bool toneActive =
-        (m == 0 || m == 1 || m == 3 || m == 5);  // Screamer 808/9, Overseer DS, Big Fuzz; 4 (Mixer) no tone
+        (m == 0 || m == 1 || m == 3 || m == 6);  // Screamer 808/9, Overseer DS, Big Fuzz; 4 (Mixer) + 5 (Rodent) no tone stack
     if (toneActive && sampleRate_ > 0.0) {
       const float s = t;  // all tone knobs: TONE=0 dark, TONE=1 bright
       float lf = 0, lg = 0, hf = 0, hg = 0, mf = 0, mq = 0.7071f, mg = 0;
@@ -213,7 +215,7 @@ void Overdrive::setParams(const Params& p) {
         case 0:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // Screamer 808: high shelf 800 Hz
         case 1:         lf = 500; lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // Screamer 9: high shelf 800 Hz
         case 3:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Overseer DS: high shelf 2500 Hz
-        case 5:         lf = 200; lg = 4.0; hf = 5000; hg = 2.8; mf = 0; mq = 0.7071f; mg = 0; break; // Big Fuzz: warm (LF shelf 200 Hz +4 dB) + HF shelf
+        case 6:         lf = 200; lg = 4.0; hf = 5000; hg = 2.8; mf = 0; mq = 0.7071f; mg = 0; break; // Big Fuzz: warm (LF shelf 200 Hz +4 dB) + HF shelf
         default: break;
       }
       if (lg != 0.0f) {
