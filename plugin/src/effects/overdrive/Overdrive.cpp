@@ -139,7 +139,7 @@ void Overdrive::setParams(const Params& p) {
     // the only tone mechanism. For the other modes the cutoff slides toneHi
     // (bright) -> toneLo (dark) as TONE rises.
     const int m0 = params_.mode;
-    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 3 || m0 == 4 || m0 == 7);
+    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 3 || m0 == 4 || m0 == 6 || m0 == 7);
     const float fc = toneStackMode ? def_->toneHiHz
                                    : def_->toneHiHz * std::pow(def_->toneLoHz / def_->toneHiHz, t);
     toneAlpha_ = 1.0f - std::exp(-2.0f * pi * fc / sr);
@@ -209,7 +209,7 @@ void Overdrive::setParams(const Params& p) {
     uni(0); uni(1); uni(2);
     const int m = params_.mode;
     const bool toneActive =
-        (m == 0 || m == 1 || m == 3 || m == 4 || m == 7);  // Screamer 808/9, Overseer BD/DS, Big Fuzz; Rodent(5)+Mixer(6) no tone stack
+        (m == 0 || m == 1 || m == 3 || m == 4 || m == 6 || m == 7);  // Screamer 808/9, Overseer BD/DS, Mixer, Big Fuzz; Rodent(5) no tone stack
     if (toneActive && sampleRate_ > 0.0) {
       const float s = t;  // all tone knobs: TONE=0 dark, TONE=1 bright
       float lf = 0, lg = 0, hf = 0, hg = 0, mf = 0, mq = 0.7071f, mg = 0;
@@ -218,6 +218,7 @@ void Overdrive::setParams(const Params& p) {
         case 1:         lf = 500; lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // Screamer 9: high shelf 800 Hz
         case 3:         lf = 400; lg = 0;   hf = 2000; hg = 2.4; mf = 0;    mq = 0.7071f; mg = 0;  break; // Overseer BD: high shelf 2000 Hz
         case 4:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Overseer DS: high shelf 2500 Hz
+        case 6:         lf = 0;   lg = 0;   hf = 2000; hg = 2.0; mf = 0;    mq = 0.7071f; mg = 0;  break; // Mixer Distortion: high shelf 2000 Hz
         case 7:         lf = 200; lg = 4.0; hf = 5000; hg = 2.8; mf = 0; mq = 0.7071f; mg = 0; break; // Big Fuzz: warm (LF shelf 200 Hz +4 dB) + HF shelf
         default: break;
       }
