@@ -66,7 +66,7 @@ class Overdrive {
  public:
   static constexpr int kMaxChannels = 2;
   static constexpr int kNumModes = 11;
-  static constexpr int kOdr1Mode = 10;  // the ODR-1 "Nashville Drive" engine
+  static constexpr int kOdr1Mode = 2;   // the ODR-1 "Nashville Drive" engine
   // The fixed internal input feed: a +12 dBu line-level source (the user's
   // interface is set to +12 dBu) is driven into the pedal internally, so the
   // block's In knob stays at unity and the pedal breaks up at a sensible level.
@@ -74,7 +74,7 @@ class Overdrive {
   static const char* modeName(int index);
 
   struct Params {
-    int mode = 0;        // 0..9 (kNumModes)
+    int mode = 0;        // 0..10 (kNumModes)
     double drive = 0.5;  // 0..1 (DRIVE / DISTORTION / FUZZ / OVERDRIVE)
     double tone = 0.5;   // 0..1 (TONE: 0 = bright, 1 = dark)
     double level = 0.5;  // 0..1 (LEVEL / OUTPUT)

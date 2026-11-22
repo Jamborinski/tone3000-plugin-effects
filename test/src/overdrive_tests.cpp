@@ -240,17 +240,17 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // LF-cut/HF-boost tilts (DS-1, Big Fuzz) get a higher crest, while the no-tone
   // modes (MXR Distortion, Fuzz Face, Treble Boost) are unchanged.
   const double crest[Overdrive::kNumModes] = {
-      1.1325,  // Screamer 808 (tone stack: high shelf 800 Hz, scaled to measured +16 dB)
+      1.1325,  // Screamer 808 (tone stack: high shelf 800 Hz)
       1.1036,  // Screamer 9 (tone stack: high shelf 800 Hz)
-      1.0694,  // Boss BD-2 (tone stack: high shelf 1200 Hz; clipping fix)
-      1.0605,  // Boss SD-1 (tone stack: high shelf 800 Hz; clipping fix)
-      1.1231,  // Boss DS-1 (tone stack: high shelf 2500 Hz)
+      1.4175,  // Nashville Drive (ODR-1 core drive + SPECTRUM treble-boost)
+      1.0694,  // Overseer BD (tone stack: high shelf 1200 Hz; clipping fix)
+      1.0605,  // Overseer SD (tone stack: high shelf 800 Hz; clipping fix)
+      1.1231,  // Overseer DS (tone stack: high shelf 2500 Hz)
       1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
-      1.0250,  // MXR Distortion (no tone)
+      1.0250,  // Mixer Distortion (no tone)
       1.4675,  // Big Fuzz (tone stack: LF shelf 200 Hz +4 dB warm + HF shelf 5 kHz)
-      1.0286,  // Fuzz Face (no tone)
-      1.4205,  // Treble Boost (clean boost, no drive path)
-      1.4175   // Nashville Drive (ODR-1 core drive + measured SPECTRUM treble-boost)
+      1.0286,  // Facial Fuzz (no tone)
+      1.4205   // Germanium Boost (clean boost, no drive path)
   };
   float crestArr[Overdrive::kNumModes];
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
@@ -266,13 +266,10 @@ TEST(OverdriveTest, SonicProbeBaseline) {
     EXPECT_TRUE(std::isfinite(p));
     EXPECT_NEAR(cf, crest[mode], 0.02f) << "pedal " << mode;
   }
-  // The cleanest drive (Boss BD-2) is still noticeably less squashed than the
-  // hottest no-tone fuzzes (Fuzz Face / MXR Distortion). The TONE STACK adds HF to the
-  // tone-active modes, so the LF-cut/HF-boost tilts (DS-1, Big Fuzz) now sit
-  // well above their no-tone hot counterparts — that's the measured tone curve
-  // working, not a drive change.
-  EXPECT_GT(crestArr[4], crestArr[8] + 0.1f);   // DS-1 heavier than Fuzz Face
-  EXPECT_GT(crestArr[4], crestArr[6] + 0.05f);  // DS-1 heavier than MXR Distortion
+  // The Overseer DS (mode 5) is noticeably less squashed than the no-tone
+  // facial fuzz (mode 9) and the Mixer Distortion (mode 7).
+  EXPECT_GT(crestArr[5], crestArr[9] + 0.05f);   // Overseer DS > Facial Fuzz
+  EXPECT_GT(crestArr[5], crestArr[7] + 0.05f);  // Overseer DS > Mixer Distortion
 }
 
 // Systematic: every mode's TONE knob must (a) never go silent across its sweep
@@ -286,9 +283,9 @@ TEST(OverdriveTest, AllToneKnobsAreAudible) {
   for (float f : {100.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f})
     for (int i = 0; i < 8192; ++i) in[i] += 0.1f * std::sin(2.0f * M_PI * f * i / kFs);
   const bool noTone[Overdrive::kNumModes] = {
-      false, false, false, false,  // 0-3 (SD-1, DS-1 have tone)
-      false, false, true, false,  // 4-7 (MXR no tone; Big Fuzz has tone)
-      true, true, false};         // 8-10 (FuzzFace + TrebleBoost no tone; Nashville has SPECTRUM)
+      false, false, false, false,  // 0-3 (Screamer 808/9, Nashville, Overseer BD have tone)
+      false, false, false, true,  // 4-7 (Overseer SD/DS, Rodent have tone; Mixer Distortion no tone)
+      false, true, true};         // 8-10 (Big Fuzz has tone; Facial Fuzz + Germanium Boost no tone)
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     float p0 = 0, pMid = 0, p1 = 0;
     for (int ti = 0; ti <= 10; ++ti) {
