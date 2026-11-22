@@ -119,20 +119,23 @@ inline const KnobScale& onOff() {
 // says the name (user m02421: snap to the 3 styles + show the name, not a %).
 inline const KnobScale& studioDelayStyle() {
   static const KnobScale s = [] {
-    const int n = 2;  // 3 detents -> normalised 0, 1/2, 1
+    // The FIVE real the reference delay styles (user m02502: not just Single/Stereo):
+    // Single (same L/R + Spread), Dual (separate DELAY L/R), Ratio (R = L *
+    // ratio), PingPong (L->R->L cross feedback), Quad (multi-head tape, Taps).
+    const int n = 4;  // 5 detents -> normalised 0, .25, .5, .75, 1
     auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
-    const char* names[3] = {"Single", "Stereo", "MS"};
+    const char* names[5] = {"Single", "Dual", "Ratio", "PingPong", "Quad"};
     KnobScale c;
-    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0 / 1 / 2
+    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0..4
     c.fromDisplay = [n](double d) { return d / n; };
-    c.toStored = [idx](double v) { return (double)idx(v); };  // 0/1/2 (the stored int)
-    c.fromStored = [n](double d) { return d / n; };  // 0/1/2 -> knob 0/0.5/1
+    c.toStored = [idx](double v) { return (double)idx(v); };  // 0..4 (the stored int)
+    c.fromStored = [n](double d) { return d / n; };  // 0..4 -> knob 0..1
     c.format = [names](double v) {
       int i = (int)std::lround(v);
-      return i < 0 ? names[0] : (i > 2 ? names[2] : names[i]);
+      return i < 0 ? names[0] : (i > 4 ? names[4] : names[i]);
     };
     c.editText = c.format;
-    c.steps = 3;  // the knob clicks between the three
+    c.steps = 5;  // the knob clicks between the five
     return c;
   }();
   return s;

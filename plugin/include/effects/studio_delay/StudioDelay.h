@@ -91,7 +91,7 @@ class StudioDelay {
   static constexpr double kMinDiffSize = 0.0, kMaxDiffSize = 1.0;
   static constexpr double kMinColorDrive = 0.0, kMaxColorDrive = 1.0;
   static constexpr double kMinColorAge = 0.0, kMaxColorAge = 1.0;
-  static constexpr int kNumStyles = 3;
+  static constexpr int kNumStyles = 5;  // Single/Dual/Ratio/PingPong/Quad (user m02502)
   // Modulation rate face: 0..1 -> Hz on a log law (kMinModHz..kMaxModHz).
   static constexpr double kMinModHz = 0.05;
   static constexpr double kMaxModHz = 20.0;
@@ -123,7 +123,7 @@ class StudioDelay {
     double diffSize = 0.5;    // 0..1 allpass diffusion size (4-state .. 13-stage)
     double colorDrive = 0.0;  // 0..1 soft-clip drive on the repeats (COLOR Drive)
     double colorAge = 0.0;    // 0..1 delay-dependent darkening (COLOR Age)
-    int style = 1;           // 0=Single(mono), 1=Stereo, 2=MS (mid-side routing)
+    int style = 0;           // 0=Single, 1=Dual, 2=Ratio, 3=PingPong, 4=Quad
     bool tapA = false;       // Taps A-D: 4 extra taps at related times
     bool tapB = false;
     bool tapC = false;

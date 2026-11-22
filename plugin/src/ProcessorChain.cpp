@@ -2766,7 +2766,9 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->studioDelayColorAge = juce::jlimit(0.0, 1.0, value);
     block->studioDelay.setParams(block->studioDelayParams());
   } else if (param == "studioDelayStyle") {
-    block->studioDelayStyle = juce::jlimit(0, 2, (int)(value * 2.0 + 0.5));
+    // 5-detent scale (KnobScale.h studioDelayStyle) stores the 0..4 int directly;
+    // the value here is the raw stored value (0..4), not a 0..1 knob pos.
+    block->studioDelayStyle = juce::jlimit(0, StudioDelay::kNumStyles - 1, (int)(value + 0.5));
     block->studioDelay.setParams(block->studioDelayParams());
   } else if (param == "studioDelayTapA") {
     block->studioDelayTapA = value >= 0.5;

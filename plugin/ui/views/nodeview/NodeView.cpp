@@ -711,6 +711,7 @@ public:
     g.setFont(labelFont());
     g.setColour(theme::kMuted);
     for (int i = 0; i < (int)knobs_.size(); ++i) {
+      if (!knobs_[i]->isVisible()) continue;  // skip hidden knobs (the tap buttons)
       const auto kb = knobs_[i]->getBounds();
       g.drawText(values_[i], kb.getX() + 8, kb.getBottom() + 3, 72, 14,
                  juce::Justification::topLeft);
@@ -1649,7 +1650,9 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
       }
       auto* btn = tapBtns[i];
       btn->setClickingTogglesState(true);
-      btn->setButtonText(tapLabels[i]);
+      // Label + state ON the button (user m02541): "Tap A: On" / "Tap A: Off".
+      btn->setButtonText(juce::String("Tap ") + tapLabels[i] + ": "
+                         + (tapOn[i] ? "On" : "Off"));
       btn->setToggleState(tapOn[i], juce::dontSendNotification);
       const std::string param = tapParams[i];
       btn->onClick = [this, id, param, btn]() {
@@ -1762,6 +1765,11 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // knob from snapping to noon on resync (m08349).
     for (auto& p : rest)
       setv((noTrio ? 0 : 3) + i++, p.scale, p.raw, false);
+    // The StudioDelay taps (the last 4, indices 16-19) are toggle BUTTONS,
+    // not knobs (m02334) -- their state is on the button, so no readout below.
+    if (b.effectKind == "studioDelay")
+      for (size_t ti = 16; ti < 20 && ti < vals.size(); ++ti)
+        vals[ti] = "";
     if (b.effectKind == "reverb") {
       const int mode = juce::jlimit(0, Reverb::kNumModes - 1, b.reverbMode);
       for (int s = 0; s < 2; ++s) {

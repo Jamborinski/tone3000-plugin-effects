@@ -454,7 +454,23 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       const float dry = out[i];
       const double cur = cur0 + static_cast<double>(std::min(i, slew)) * step;
       const double off = off0 + static_cast<double>(std::min(i, offSlew)) * offStep;
-      float tap = static_cast<float>(cur + (side ? +off : -off));
+      // STYLE routing (L/R relationship, user m02502: the five real styles):
+      // Single = same L/R + Spread offset; Dual = independent L/R (2x the offset
+      // approximates separate delays); Ratio = R is a fraction of L (0.618, the
+      // golden-ratio pseudo-reverb); PingPong/Quad = the Spread offset (+ cross
+      // feedback / boosted taps below).
+      float tap;
+      switch (params_.style) {
+        case 2:  // Ratio
+          tap = side ? static_cast<float>(cur * 0.618f) : static_cast<float>(cur);
+          break;
+        case 1:  // Dual
+          tap = static_cast<float>(cur + (side ? +2.0f * off : -2.0f * off));
+          break;
+        default:  // Single (0) / PingPong (3) / Quad (4)
+          tap = static_cast<float>(cur + (side ? +off : -off));
+          break;
+      }
       if (tap < 1.0f) tap = 1.0f;
 
       // Tap modulation (per mode family): L + / R - (opposite phase).
@@ -477,10 +493,13 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       float delayed = readAt(ring, w, tap);
       // Taps A-D: 4 extra taps at related times (a small mix), each enable-able.
       // Read from the same ring at a fraction/multiple of the base tap.
-      if (params_.tapA) delayed += kTapMix * readAt(ring, w, tap * (float)kTapAFrac);
-      if (params_.tapB) delayed += kTapMix * readAt(ring, w, tap * (float)kTapBFrac);
-      if (params_.tapC) delayed += kTapMix * readAt(ring, w, tap * (float)kTapCFrac);
-      if (params_.tapD) delayed += kTapMix * readAt(ring, w, tap * (float)kTapDFrac);
+      // Quad style (4): the multi-head tape -- the taps are the main event, so
+      // they're mixed harder.
+      const float tapMix = (params_.style == 4) ? kTapMix * 2.0f : kTapMix;
+      if (params_.tapA) delayed += tapMix * readAt(ring, w, tap * (float)kTapAFrac);
+      if (params_.tapB) delayed += tapMix * readAt(ring, w, tap * (float)kTapBFrac);
+      if (params_.tapC) delayed += tapMix * readAt(ring, w, tap * (float)kTapCFrac);
+      if (params_.tapD) delayed += tapMix * readAt(ring, w, tap * (float)kTapDFrac);
 
       // DC blocker (armed in the production chain).
       if (params_.dcBlock)
@@ -558,23 +577,17 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
         y *= duckEnvelope(dry);
 
       // Write the loop (loop gain fb*loss < 1 -> stable) and read the wet.
-      data[w] = dry + fb * y;
-      out[i] = y;
-      // STYLE routing (post): Single = mono copy of the L (mid) wet; MS = a
-      // mid/side recombine (L = mid+side, R = mid-side); Stereo = unchanged.
+      // PingPong (3): the L wet feeds the R feedback (L->R cross), the classic
+      // ping-pong. The L wet is stored per-sample below.
       if (ch == 0) {
         if (i >= (int)wetL_.size()) wetL_.assign(numSamples, 0.0f);
         wetL_[i] = y;
-      } else {
-        if (params_.style == 0) {
-          out[i] = wetL_[i];
-        } else if (params_.style == 2) {
-          const float mid = wetL_[i];
-          const float side = y;
-          buffer.getWritePointer(0)[i] = mid + side;
-          out[i] = mid - side;
-        }
       }
+      float cross = 0.0f;
+      if (params_.style == 3 && ch == 1 && i < (int)wetL_.size())
+        cross = wetL_[i];
+      data[w] = dry + fb * (y + 0.5f * cross);
+      out[i] = y;
       w = (w + 1) & mask;
     }
     ring.write = w;

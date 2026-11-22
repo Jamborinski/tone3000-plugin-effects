@@ -534,8 +534,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                                               static_cast<double>(blockState.getProperty("studioDelayColorDrive", 0.0)));
       block.studioDelayColorAge = juce::jlimit(0.0, 1.0,
                                               static_cast<double>(blockState.getProperty("studioDelayColorAge", 0.0)));
-      block.studioDelayStyle = juce::jlimit(0, 2,
-                                             (int)blockState.getProperty("studioDelayStyle", 1));
+      block.studioDelayStyle = juce::jlimit(0, StudioDelay::kNumStyles - 1,
+                                             (int)blockState.getProperty("studioDelayStyle", 0));
       block.studioDelayTapA = blockState.getProperty("studioDelayTapA", false);
       block.studioDelayTapB = blockState.getProperty("studioDelayTapB", false);
       block.studioDelayTapC = blockState.getProperty("studioDelayTapC", false);

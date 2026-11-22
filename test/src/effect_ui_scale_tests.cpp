@@ -32,6 +32,7 @@
 #include "Tremolo.h"
 #include "Processor.h"
 #include "KnobScale.h"
+#include "StudioDelay.h"
 
 namespace {
 
@@ -320,10 +321,10 @@ TEST(ChainRoundTrip, StudioDelayStyleAndTapsWrittenViaUiScaleSurviveResync) {
   proc.prepareToPlay(48000, 512);
   const auto id = proc.addEffectBlock(EffectKind::StudioDelay, "left", 0);
   ASSERT_FALSE(id.empty());
-  // Style: 0/1/2 (the 0..1 knob maps to (int)(v*2+0.5)).
-  for (int st = 0; st < 3; ++st) {
-    const double knob = st / 2.0;            // 0, 0.5, 1.0
-    const double stored = knobToStored(scales::fraction01(), knob);
+  // Style: 0..4 (the 5-detent scale, KnobScale.h studioDelayStyle).
+  for (int st = 0; st < StudioDelay::kNumStyles; ++st) {
+    const double knob = st / (double)(StudioDelay::kNumStyles - 1);
+    const double stored = knobToStored(scales::studioDelayStyle(), knob);
     ASSERT_TRUE(proc.setBlockParam(id, "studioDelayStyle", stored)) << st;
     const double back = paramFromState(proc.getChainState(-1), "studioDelayStyle");
     EXPECT_TRUE(near(back, st)) << "style " << st;
