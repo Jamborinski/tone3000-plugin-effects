@@ -153,7 +153,7 @@ void Overdrive::setParams(const Params& p) {
     // Resonant tone biquad (RAT): a low-pass whose cutoff is driven by the TONE
     // knob (500 Hz dark -> 5 kHz bright), Q from the pedal. This is the RAT's
     // "filter" control — the tone stack is unity for the RAT (see below).
-    const float ratFc = 500.0f * std::pow(10.0f, t);  // 500 (dark) .. 5000 (bright)
+    const float ratFc = 500.0f * std::pow(10.0f, t);  // 500 (dark) .. 5000 (bright) — brightens as TONE rises
     const float w0 = 2.0f * pi * ratFc / sr;
     const float sn = std::sin(w0), cs = std::cos(w0);
     const float al = sn / (2.0f * def_->toneQ);
@@ -204,10 +204,9 @@ void Overdrive::setParams(const Params& p) {
 
   // ---- Per-mode TONE STACK (the measured tone-control curve) ----
   // A 3-biquad shelf/peak EQ fitted to each pedal's measured tone map
-  // (the reference tone-maps), scaled so TONE=0 -> bright, TONE=1 -> dark (the
-  // current knob direction). The RAT's "filter" knob darkens (HF cut), so its EQ
-  // is scaled by TONE (not 1-TONE). Unity for no-tone modes (3,7,9,11) and the
-  // 3-band (8: the 3-band IS its tone).
+  // (the reference tone-maps), scaled so TONE=0 -> dark, TONE=1 -> bright (all
+  // knobs, including the RAT's resonant-LP filter). Unity for no-tone modes
+  // (3,7,10,11) and the 3-band (8: the 3-band IS its tone).
   {
     auto uni = [&](int i) { toneStack_[i] = Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}; };
     uni(0); uni(1); uni(2);
@@ -215,28 +214,30 @@ void Overdrive::setParams(const Params& p) {
     const bool toneActive =
         (m == 0 || m == 1 || m == 2 || m == 4 || m == 5 || m == 9);  // RAT (6) uses the resonant LP; 3,7,10,11 no tone; 8 is 3-band
     if (toneActive && sampleRate_ > 0.0) {
-      const float s = (m == 6) ? t : (1.0f - t);  // RAT filter darkens; others brighten
+      const float s = t;  // all tone knobs: TONE=0 dark, TONE=1 bright
       float lf = 0, lg = 0, hf = 0, hg = 0, mf = 0, mq = 0.7071f, mg = 0;
       switch (m) {
-        case 0:         lf = 0;   lg = 0;   hf = 4000; hg = 16;  mf = 1000; mq = 1.0f;    mg = 8;  break; // TS-808: upper-mid peak + high shelf
-        case 1:         lf = 500; lg = 5;   hf = 4000; hg = 16;  mf = 0;    mq = 0.7071f; mg = 0;  break; // TS-9: low shelf + high shelf (fuller)
-        case 2:         lf = 80;  lg = 0;   hf = 4000; hg = 24;  mf = 0;    mq = 0.7071f; mg = 0;  break; // BD-2
-        case 4:         lf = 600; lg = 2;   hf = 1500; hg = 16;  mf = 800;  mq = 0.7f;    mg = 8;  break; // SD-1
-        case 5:         lf = 400; lg = -12; hf = 2500; hg = 28;  mf = 0;    mq = 0.7071f; mg = 0;  break; // DS-1
-        case 9:         lf = 200; lg = -12; hf = 4000; hg = 29;  mf = 0;    mq = 0.7071f; mg = 0;  break; // Big Fuzz: strong tilt
+        case 0:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // TS-808: high shelf 800 Hz (measured +16 dB; JUCE shelf hot -> /10)
+        case 1:         lf = 500; lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // TS-9: high shelf 800 Hz +16 dB
+        case 2:         lf = 0;   lg = 0;   hf = 1200; hg = 2.4; mf = 0;    mq = 0.7071f; mg = 0;  break; // BD-2: high shelf 1200 Hz +24 dB
+        case 4:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // SD-1: high shelf 800 Hz +16 dB
+        case 5:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // DS-1: high shelf 2500 Hz +28 HF (no low shelf - JUCE makeLowShelf broken for neg gain)
+        case 9:         lf = 200; lg = 0;   hf = 5000; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Big Fuzz: high shelf 5000 Hz +29 HF (no low shelf)
         default: break;
       }
       if (lg != 0.0f) {
         const float lgS = lg * s;
+        // JUCE makeLowShelf is stable; it nulls the numerator at 0 dB (a NULL
+        // filter), so use a unity biquad when the scaled gain is ~0.
         toneStack_[0] = (std::abs(lgS) < 0.01f)
             ? Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}
-            : shelfBiquad(true, sampleRate_, lf, 0.7071, (double)lgS);
+            : odrBiquad(juce::IIRCoefficients::makeLowShelf(sampleRate_, lf, 0.7071, (double)lgS));
       }
       {
         const float hgS = hg * s;
         toneStack_[1] = (std::abs(hgS) < 0.01f)
             ? Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}
-            : shelfBiquad(false, sampleRate_, hf, 0.7071, (double)hgS);
+            : odrBiquad(juce::IIRCoefficients::makeHighShelf(sampleRate_, hf, 0.7071, (double)hgS));
       }
       if (mg != 0.0f) {
         const float mgS = mg * s;
@@ -253,7 +254,7 @@ void Overdrive::setParams(const Params& p) {
   // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). No DC law, no clip.
   if (def_->boostGain > 0.0f && sampleRate_ > 0.0) {
     const float boostDb = 18.0f * static_cast<float>(params_.drive);
-    trebleBoost_ = shelfBiquad(false, sampleRate_, 500.0, 0.7071, boostDb);
+    trebleBoost_ = odrBiquad(juce::IIRCoefficients::makeHighShelf(sampleRate_, 500.0, 0.7071, (double)boostDb));
   }
 }
 
@@ -384,6 +385,11 @@ Overdrive::Biquad Overdrive::odrBiquad(const juce::IIRCoefficients& c) {
 }
 
 Overdrive::Biquad Overdrive::shelfBiquad(bool low, double sr, double freq, double Q, double gainDb) {
+  // Stable "Constant 0 dBm Gain" shelf (matches JUCE makeHighShelf/makeLowShelf):
+  // A = sqrt(10^(g/20)) = 10^(g/40). The skirt (DC for a high shelf) is boosted
+  // by A (~+8 dB for a +16 dB shelf); the opposite end reaches g dB. The RBJ
+  // "Constant Skirt Gain" variant (DC-neutral) is unstable (pole at z=1), so this
+  // is the best stable approximation of the measured tone-control curves.
   const double A = std::sqrt(std::pow(10.0, gainDb / 20.0));
   const double am1 = A - 1.0, ap1 = A + 1.0;
   const double w = 2.0 * M_PI * freq / sr;

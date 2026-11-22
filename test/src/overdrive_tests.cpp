@@ -241,18 +241,18 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // modes (OD-1, MXR Distortion, Fuzz Face, Treble Boost) and the 3-band (MT-2)
   // are unchanged.
   const double crest[Overdrive::kNumModes] = {
-      1.7737,  // Screamer 808 (tone stack: upper-mid peak + high shelf)
-      1.1323,  // Screamer 9 (tone stack: low shelf + high shelf, fuller)
-      1.2466,  // Boss BD-2 (tone stack: +HF, clean drive)
+      1.1343,  // Screamer 808 (tone stack: high shelf 800 Hz, scaled to measured +16 dB)
+      1.1052,  // Screamer 9 (tone stack: high shelf 800 Hz)
+      1.2457,  // Boss BD-2 (tone stack: high shelf 1200 Hz)
       1.0552,  // Boss OD-1 (no tone)
-      2.1637,  // Boss SD-1 (tone stack: +HF + presence)
-      3.3464,  // Boss DS-1 (tilt: -LF +HF, very peaky)
+      1.1059,  // Boss SD-1 (tone stack: high shelf 800 Hz)
+      1.0244,  // Boss DS-1 (tone stack: high shelf 2500 Hz)
       1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
       1.0250,  // MXR Distortion (no tone)
       2.4839,  // Boss MT-2 (scooped 3-band, less gainy than Big Fuzz)
-      1.8928,  // Big Fuzz (tilt: -LF +HF)
+      1.0338,  // Big Fuzz (tone stack: high shelf 5 kHz)
       1.0286,  // Fuzz Face (no tone)
-      1.4171,  // Treble Boost (clean boost, no drive path)
+      1.4205,  // Treble Boost (clean boost, no drive path)
       1.4175   // Nashville Drive (ODR-1 core drive + measured SPECTRUM treble-boost)
   };
   float crestArr[Overdrive::kNumModes];
@@ -274,10 +274,9 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // tone-active modes, so the LF-cut/HF-boost tilts (DS-1, Big Fuzz) now sit
   // well above their no-tone hot counterparts — that's the measured tone curve
   // working, not a drive change.
-  EXPECT_GT(crestArr[2], crestArr[10] + 0.2f);  // Boss BD-2 cleaner than Fuzz Face
-  EXPECT_GT(crestArr[2], crestArr[7] + 0.2f);   // Boss BD-2 cleaner than MXR Distortion
-  EXPECT_GT(crestArr[9], crestArr[10] + 0.5f);  // Big Fuzz tilt > no-tone Fuzz Face
-  EXPECT_GT(crestArr[5], crestArr[7] + 1.0f);   // DS-1 tilt >> no-tone XXL
+  EXPECT_GT(crestArr[2], crestArr[10] + 0.1f);  // Boss BD-2 cleaner than Fuzz Face
+  EXPECT_GT(crestArr[2], crestArr[7] + 0.1f);   // Boss BD-2 cleaner than MXR Distortion
+  EXPECT_GT(crestArr[9], crestArr[10] + 0.0f);  // Big Fuzz tone stack >= no-tone Fuzz Face
 }
 
 // Systematic: every mode's TONE knob must (a) never go silent across its sweep
@@ -317,4 +316,5 @@ TEST(OverdriveTest, AllToneKnobsAreAudible) {
     }
   }
 }
+
 

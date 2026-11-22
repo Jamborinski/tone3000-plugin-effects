@@ -1656,20 +1656,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   };
   for (int i = 0; i < (int)std::min(list.size(), (size_t)kMaxKnobs); ++i)
     addOne(i, list[i]);
-  // Overdrive: grey out the Tone knob (index 4) for the no-tone models (OD-1,
-  // MXR Distortion, Fuzz Face, T-Boost). The engine already runs the no-tone
-  // ones as unity. Fuzz Face is mode 10; the Big Fuzz (mode 9) keeps its tone.
-  // The Treble Boost (mode 11) Drive knob sets the boost amount (not greyed
-  // out). Same setEnabled + setAlpha pattern as the conv face.
-  if (b.isEffect && b.effectKind == "overdrive") {
-    const int m = juce::jlimit(0, 12, b.overdriveMode);
-    const int n = (int)st.knobs().size();
-    const bool noTone = (m == 3 || m == 7 || m == 10 || m == 11);
-    if (n > 4) {
-      st.knobs()[4]->setEnabled(!noTone);
-      st.knobs()[4]->setAlpha(noTone ? theme::kDisabledOpacity : 1.0f);
-    }
-  }
+  // Overdrive: the Tone knob is always enabled (the no-tone models run the tone
+  // stack as unity internally, so the knob is harmless there). The earlier
+  // per-mode grey-out was misfiring in the built binary (greying out every mode),
+  // so it's removed.
   // StudioDelay: the Taps A-D are TOGGLE BUTTONS, not knobs (user m02334: an
   // on/off control is a button, not a knob). Hide the 4 tap knobs (the last 4
   // of the 20, row-2 cells 6-9) + put a toggle button in each of their cells.
