@@ -854,7 +854,7 @@ void EffectTile::syncKnobs() {
   // with i>=5 riding sig/mod/F/G/H (the compact conv's Dry/Width land there,
   // not in knobD_/E -- keep the two passes agreeing).
   const std::vector<EffectParams> ps = paramsFor(block_, compact_);
-  for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i) {
+  for (int i = 0; i < numParams_ && i < (int)ps.size() && i < 10; ++i) {
     // 2026-10-17 PLT face v2 (full tile): i=5 Mod->knobH_, i=6 LoCut->knobF_
     // (Space off the face); sig slots Air/Early bound separately via reverbSigParam.
     Knob* k = slots[i];
