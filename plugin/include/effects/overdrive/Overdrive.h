@@ -44,12 +44,11 @@
  *   5  Boss DS-1       steepest drive curve (cubic powers)
  *   6  Rodent       resonant tone (the resonator)
  *   7  MXR Distortion  heaviest drive, no tone control
- *   8  Boss MT-2       3-band (low/mid/high)
+ *   8  Big Fuzz        fuzz + attenuated tail
  *   9  Fuzz Face       fuzz (soft-clip transfer), no tone control
- *   10 Big Fuzz        fuzz + attenuated tail
- *   11 Treble Boost    a clean high-shelf treble boost (500 Hz up); Drive sets
+ *   10 Treble Boost    a clean high-shelf treble boost (500 Hz up); Drive sets
  *                      the boost amount (0 = flat, 1 = +18 dB), no tone, no clip
- *   12 Nashville Drive ODR-1 "Natural Overdrive" -- a DIFFERENT engine (its own
+ *   11 Nashville Drive ODR-1 "Natural Overdrive" -- a DIFFERENT engine (its own
  *       pipeline, processOdr1): the 4558-opamp atan-soft-clip core drive + a
  *       SPECTRUM treble-boost stack (two peaks fitted to the pedal's measured
  *       tone-map: ~300 Hz low-mid + ~9 kHz treble) + the fixed headroom make-up
@@ -67,8 +66,8 @@
 class Overdrive {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 13;
-  static constexpr int kOdr1Mode = 12;  // the ODR-1 "Nashville Drive" engine
+  static constexpr int kNumModes = 12;
+  static constexpr int kOdr1Mode = 11;  // the ODR-1 "Nashville Drive" engine
   // The fixed internal input feed: a +12 dBu line-level source (the user's
   // interface is set to +12 dBu) is driven into the pedal internally, so the
   // block's In knob stays at unity and the pedal breaks up at a sensible level.
@@ -76,7 +75,7 @@ class Overdrive {
   static const char* modeName(int index);
 
   struct Params {
-    int mode = 0;        // 0..11 (kNumModes)
+    int mode = 0;        // 0..10 (kNumModes)
     double drive = 0.5;  // 0..1 (DRIVE / DISTORTION / FUZZ / OVERDRIVE)
     double tone = 0.5;   // 0..1 (TONE: 0 = bright, 1 = dark)
     double level = 0.5;  // 0..1 (LEVEL / OUTPUT)

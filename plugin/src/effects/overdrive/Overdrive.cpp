@@ -30,7 +30,7 @@ float Overdrive::mirrorPoly(float x) {
 const char* Overdrive::modeName(int index) {
   static const char* names[kNumModes] = {
       "Screamer 808", "Screamer 9", "Boss BD-2", "Boss OD-1", "Boss SD-1",
-      "Boss DS-1", "Rodent", "MXR Distortion", "Boss MT-2",
+      "Boss DS-1", "Rodent", "MXR Distortion",
       "Big Fuzz", "Fuzz Face", "Treble Boost", "Nashville Drive"};
   return names[juce::jlimit(0, kNumModes - 1, index)];
 }
@@ -66,15 +66,13 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
        0.f, 0.f, 0.55f, 6000.f, 0.9999f, 0.f},
       {"MXR Distortion", 2.3f, 0.95f, 18.0f, 3.6f, 14000.f,  700.f, 0.f, false, false, false,
        0.f, 0.f, 0.60f, 7000.f, 0.9999f, 0.f},
-      {"Boss MT-2",      3.0f, 0.80f, 11.0f, 2.2f, 18000.f,  800.f, 0.f, false, true, false,
-       0.f, 0.f, 0.55f, 8000.f, 0.9999f, 0.f},
       {"Big Fuzz",       2.0f, 1.05f, 18.0f, 4.8f, 11000.f,  380.f, 0.f, false, false, true,
        0.f, 0.f, 0.62f, 6000.f, 0.9999f, 0.f},
       {"Fuzz Face",      1.8f, 1.10f, 20.0f, 5.5f, 12000.f,  500.f, 0.f, false, false, true,
        0.f, 0.f, 0.65f, 6500.f, 0.9999f, 0.f},
       {"Treble Boost",   4.5f, 1.0f,  1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
        0.f, 0.f, 1.0f, 16000.f, 0.9999f, 4.0f},
-      // Mode 12 ("Nashville Drive" / ODR-1) runs its OWN pipeline (processOdr1);
+      // Mode 11 ("Nashville Drive" / ODR-1) runs its OWN pipeline (processOdr1);
       // this PedalDef is a placeholder so pedal() stays in-bounds. Its fields are
       // never read by the ODR-1 path.
       {"Nashville Drive", 4.5f, 1.0f,  1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
@@ -165,7 +163,7 @@ void Overdrive::setParams(const Params& p) {
     biqA2_ = (1.0f - al) * a0inv;
   }
 
-  // ---- ODR-1 "Nashville Drive" (mode 12) coefficient chain ----
+  // ---- ODR-1 "Nashville Drive" (mode 11) coefficient chain ----
   // Drive knob -> the 4558 core-drive feedback coeff d, mapped linearly over a
   // STABLE range (|d|<1 keeps the 2-pole state-feedback loop stable). The measured
   // tolerance law d = (0.36t-0.48)/0.35 spans [-1.371, -0.343], so the low end
@@ -206,13 +204,13 @@ void Overdrive::setParams(const Params& p) {
   // A 3-biquad shelf/peak EQ fitted to each pedal's measured tone map
   // (the reference tone-maps), scaled so TONE=0 -> dark, TONE=1 -> bright (all
   // knobs, including the RAT's resonant-LP filter). Unity for no-tone modes
-  // (3,7,10,11) and the 3-band (8: the 3-band IS its tone).
+  // (3, 7, 9, 10).
   {
     auto uni = [&](int i) { toneStack_[i] = Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}; };
     uni(0); uni(1); uni(2);
     const int m = params_.mode;
     const bool toneActive =
-        (m == 0 || m == 1 || m == 2 || m == 4 || m == 5 || m == 9);  // RAT (6) uses the resonant LP; 3,7,10,11 no tone; 8 is 3-band
+        (m == 0 || m == 1 || m == 2 || m == 4 || m == 5 || m == 8);  // RAT (6) uses the resonant LP; 3,7,9,10 no tone
     if (toneActive && sampleRate_ > 0.0) {
       const float s = t;  // all tone knobs: TONE=0 dark, TONE=1 bright
       float lf = 0, lg = 0, hf = 0, hg = 0, mf = 0, mq = 0.7071f, mg = 0;
@@ -222,7 +220,7 @@ void Overdrive::setParams(const Params& p) {
         case 2:         lf = 0;   lg = 0;   hf = 1200; hg = 2.4; mf = 0;    mq = 0.7071f; mg = 0;  break; // BD-2: high shelf 1200 Hz +24 dB
         case 4:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // SD-1: high shelf 800 Hz +16 dB
         case 5:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // DS-1: high shelf 2500 Hz +28 HF (no low shelf - JUCE makeLowShelf broken for neg gain)
-        case 9:         lf = 200; lg = 0;   hf = 5000; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Big Fuzz: high shelf 5000 Hz +29 HF (no low shelf)
+        case 8:         lf = 200; lg = 0;   hf = 5000; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Big Fuzz: high shelf 5000 Hz +29 HF (no low shelf)
         default: break;
       }
       if (lg != 0.0f) {
@@ -250,7 +248,7 @@ void Overdrive::setParams(const Params& p) {
     }
   }
 
-  // Treble Boost (mode 11): a clean high-shelf treble boost (500 Hz up). The
+  // Treble Boost (mode 10): a clean high-shelf treble boost (500 Hz up). The
   // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). No DC law, no clip.
   if (def_->boostGain > 0.0f && sampleRate_ > 0.0) {
     const float boostDb = 18.0f * static_cast<float>(params_.drive);

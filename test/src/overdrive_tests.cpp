@@ -238,8 +238,7 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // The per-mode TONE STACK (the measured tone-control curve) now dominates the
   // crest for the tone-active modes: the HF-boosting pedals (808/9/SD-1) and the
   // LF-cut/HF-boost tilts (DS-1, Big Fuzz) get a higher crest, while the no-tone
-  // modes (OD-1, MXR Distortion, Fuzz Face, Treble Boost) and the 3-band (MT-2)
-  // are unchanged.
+  // modes (OD-1, MXR Distortion, Fuzz Face, Treble Boost) are unchanged.
   const double crest[Overdrive::kNumModes] = {
       1.1343,  // Screamer 808 (tone stack: high shelf 800 Hz, scaled to measured +16 dB)
       1.1052,  // Screamer 9 (tone stack: high shelf 800 Hz)
@@ -249,7 +248,6 @@ TEST(OverdriveTest, SonicProbeBaseline) {
       1.0244,  // Boss DS-1 (tone stack: high shelf 2500 Hz)
       1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
       1.0250,  // MXR Distortion (no tone)
-      2.4839,  // Boss MT-2 (scooped 3-band, less gainy than Big Fuzz)
       1.0338,  // Big Fuzz (tone stack: high shelf 5 kHz)
       1.0286,  // Fuzz Face (no tone)
       1.4205,  // Treble Boost (clean boost, no drive path)
@@ -274,14 +272,14 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // tone-active modes, so the LF-cut/HF-boost tilts (DS-1, Big Fuzz) now sit
   // well above their no-tone hot counterparts — that's the measured tone curve
   // working, not a drive change.
-  EXPECT_GT(crestArr[2], crestArr[10] + 0.1f);  // Boss BD-2 cleaner than Fuzz Face
+  EXPECT_GT(crestArr[2], crestArr[9] + 0.1f);   // Boss BD-2 cleaner than Fuzz Face
   EXPECT_GT(crestArr[2], crestArr[7] + 0.1f);   // Boss BD-2 cleaner than MXR Distortion
-  EXPECT_GT(crestArr[9], crestArr[10] + 0.0f);  // Big Fuzz tone stack >= no-tone Fuzz Face
+  EXPECT_GT(crestArr[8], crestArr[9] + 0.0f);  // Big Fuzz tone stack >= no-tone Fuzz Face
 }
 
 // Systematic: every mode's TONE knob must (a) never go silent across its sweep
 // and (b) be audible (change the output) for the tone-active modes. The no-tone
-// modes (3,7,10,11) are exempt from (b) — their TONE knob is greyed out in the UI.
+// modes (3,7,9,10) are exempt from (b) — their TONE knob is greyed out in the UI.
 TEST(OverdriveTest, AllToneKnobsAreAudible) {
   // Broadband test signal: a sum of sines across the range the tone stacks
   // affect (100 Hz .. 10 kHz), so a high-shelf / low-shelf / tilt / resonant LP
@@ -292,8 +290,7 @@ TEST(OverdriveTest, AllToneKnobsAreAudible) {
   const bool noTone[Overdrive::kNumModes] = {
       false, false, false, true,  // 0-3 (OD-1 no tone)
       false, false, false, true,  // 4-7 (MXR Distortion no tone)
-      false, false, true, true,   // 8-11 (MT-2 3-band; Fuzz Face + Treble Boost no tone)
-      false};                     // 12 (Nashville Drive SPECTRUM)
+      false, true, true, false};  // 8-11 (Fuzz Face + Treble Boost no tone; Nashville has SPECTRUM)
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     float p0 = 0, pMid = 0, p1 = 0;
     for (int ti = 0; ti <= 10; ++ti) {

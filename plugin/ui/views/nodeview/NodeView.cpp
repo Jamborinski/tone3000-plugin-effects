@@ -148,7 +148,6 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Boss DS-1 -- a hard, aggressive distortion with a bright, tilted top",
       "Rodent -- a resonant, filter-scooped high-gain distortion",
       "MXR Distortion -- a huge, heavy, saturated high-gain wall",
-      "Boss MT-2 -- a 3-band, mid-scooped modern distortion",
       "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top",
       "Fuzz Face -- a bright, aggressive, screaming single-transistor fuzz",
       "Treble Boost -- a clean high-shelf treble boost (Drive sets the amount)",
