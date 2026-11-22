@@ -143,6 +143,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Screamer 808 -- a hard, biting overdrive with a bright, lifted top",
       "Screamer 9 -- a hotter, more open screamer with mid growl",
       "Nashville Drive -- a 4558-opamp natural overdrive: a warm, singing core with a treble-boost spectrum",
+      "Overseer BD -- a smooth, musical overdrive with a warm midrange",
       "Overseer DS -- a hard, aggressive distortion with a bright, tilted top",
       "Rodent -- a resonant, filter-scooped high-gain distortion",
       "Mixer Distortion -- a huge, heavy, saturated high-gain wall",
@@ -1891,7 +1892,9 @@ void NodeView::layoutStripKnobs() {
   if (isOd) {
     st.name().setVisible(false);
     st.name().setText("", juce::dontSendNotification);
-    st.modeB().setBounds(14, 3, nameW, 22);
+    // Right-align the mode bar (user m03534)
+    const int rightEdge = st.hide().getX() - 8;
+    st.modeB().setBounds(rightEdge - nameW, 3, nameW, 22);
   }
 
   // Knobs: a single row across the whole strip. Each cell holds one knob
