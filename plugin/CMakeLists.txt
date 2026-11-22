@@ -592,6 +592,18 @@ if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "GNU" AND TARGET ${PROJECT_NAME}_Sta
     target_link_options(${PROJECT_NAME}_Standalone PRIVATE -static)
 endif()
 
+# [MINW-CROSS] The VST3 plugin (.dll3) links the same SharedCode (juce_audio_devices
+# etc.) as the standalone, so it needs the same explicit Windows import libs
+# (winmm for midiIn/Out, ksuser for KSDATAFORMAT_*, d2d1/dwrite/d3d11 for the UI)
+# plus -static to ship as a self-contained .dll3 with no libstdc++/libgcc DLL deps.
+if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "GNU" AND TARGET ${PROJECT_NAME}_VST3)
+    target_link_libraries(${PROJECT_NAME}_VST3 PRIVATE
+        shcore d2d1 dwrite d3d11 dxgi dcomp
+        version imm32 ksuser sapi
+        ws2_32 cfgmgr32 dwmapi wininet shlwapi dbghelp winmm)
+    target_link_options(${PROJECT_NAME}_VST3 PRIVATE -static)
+endif()
+
 # [MINW-CROSS] JUCE's ComSmartPtr helpers call __uuidof(ptr) where ptr is a local
 # of type juce::ComSmartPtr<IDXGIDevice>/<IDXGISurface>. MSVC maps that to the
 # interface IID, but MinGW's __uuidof(expr) expands to

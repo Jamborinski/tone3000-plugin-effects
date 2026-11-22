@@ -917,6 +917,17 @@ void EffectTile::syncKnobs() {
   }
   if (block_.effectKind == "delay")
     syncDelayMode();
+  if (block_.effectKind == "overdrive") {
+    // No-tone models (OD-1, MXR Distortion, Fuzz Face, T-Boost): grey out the
+    // Tone knob (knobB_), the same setEnabled + setAlpha pattern the Delay sync
+    // uses for its non-applicable knobs. The engine already runs them as unity.
+    // Fuzz Face is now mode 10; the Big Fuzz (mode 9) keeps its tone. The
+    // Treble Boost (mode 11) Drive knob sets the boost amount (not greyed out).
+    const int m = juce::jlimit(0, Overdrive::kNumModes - 1, block_.overdriveMode);
+    const bool noTone = (m == 3 || m == 7 || m == 10 || m == 11);
+    knobB_.setEnabled(!noTone);
+    knobB_.setAlpha(noTone ? 0.35f : 1.0f);
+  }
 }
 
 void EffectTile::enterMode(int m) {

@@ -140,18 +140,19 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "sparse noise-LFO trio -- crystalline",
       "biquad LP + 2-state AP -- warm, tight"};
   static const char* od[Overdrive::kNumModes] = {
-      "808-Scream -- a hard, biting overdrive with a bright top",
-      "9-Scream -- a hotter, darker screamer with more mid growl",
-      "B-Drive -- a tight transparent boost with a gentle edge",
-      "O-Drive -- a warm, musical overdrive with a rounded core",
-      "S-Drive -- a smooth, singing mid-range drive",
-      "One-Distortion -- a steep, aggressive distortion with a tight low end",
-      "BAT-Distortion -- a resonant, filter-scooped high-gain distortion",
-      "XXL-Distortion -- a huge, heavy, saturated high-gain wall",
-      "M-Distortion -- a 3-band, mid-scooped modern distortion",
-      "F-Fuzz -- a soft-clip fuzz with a fubby, smeared body",
-      "M-Fuzz -- a darker, tighter fuzz with a sustained core",
-      "T-Boost -- a clean transparent boost (no drive knobs)"};
+      "Screamer 808 -- a hard, biting overdrive with a bright, lifted top",
+      "Screamer 9 -- a hotter, more open screamer with mid growl",
+      "Boss BD-2 -- a clean, transparent overdrive with a smooth top",
+      "Boss OD-1 -- a warm, musical overdrive with a rounded core",
+      "Boss SD-1 -- a smooth, singing mid-range drive",
+      "Boss DS-1 -- a hard, aggressive distortion with a bright, tilted top",
+      "Rodent -- a resonant, filter-scooped high-gain distortion",
+      "MXR Distortion -- a huge, heavy, saturated high-gain wall",
+      "Boss MT-2 -- a 3-band, mid-scooped modern distortion",
+      "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top",
+      "Fuzz Face -- a bright, aggressive, screaming single-transistor fuzz",
+      "Treble Boost -- a clean high-shelf treble boost (Drive sets the amount)",
+      "Nashville Drive -- a 4558-opamp natural overdrive: a warm, singing core with a V-shaped spectrum (bass+treble)"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -1655,6 +1656,20 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   };
   for (int i = 0; i < (int)std::min(list.size(), (size_t)kMaxKnobs); ++i)
     addOne(i, list[i]);
+  // Overdrive: grey out the Tone knob (index 4) for the no-tone models (OD-1,
+  // MXR Distortion, Fuzz Face, T-Boost). The engine already runs the no-tone
+  // ones as unity. Fuzz Face is mode 10; the Big Fuzz (mode 9) keeps its tone.
+  // The Treble Boost (mode 11) Drive knob sets the boost amount (not greyed
+  // out). Same setEnabled + setAlpha pattern as the conv face.
+  if (b.isEffect && b.effectKind == "overdrive") {
+    const int m = juce::jlimit(0, 12, b.overdriveMode);
+    const int n = (int)st.knobs().size();
+    const bool noTone = (m == 3 || m == 7 || m == 10 || m == 11);
+    if (n > 4) {
+      st.knobs()[4]->setEnabled(!noTone);
+      st.knobs()[4]->setAlpha(noTone ? theme::kDisabledOpacity : 1.0f);
+    }
+  }
   // StudioDelay: the Taps A-D are TOGGLE BUTTONS, not knobs (user m02334: an
   // on/off control is a button, not a knob). Hide the 4 tap knobs (the last 4
   // of the 20, row-2 cells 6-9) + put a toggle button in each of their cells.

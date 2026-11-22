@@ -46,6 +46,10 @@ target_sources(UiTestbed PRIVATE
     SelfTests.cpp
     NodeViewE2E.h
     NodeViewE2E.cpp
+    # The Overdrive engine has an impl file (Overdrive::modeName) that the UI
+    # (EffectTile/NodeView mode dropdowns) references; link it so the testbed
+    # resolves the symbol (the native-UI GLOB only carries the amp-head impls).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
 )
 
 target_compile_definitions(UiTestbed PRIVATE
@@ -89,6 +93,9 @@ target_sources(TileShot PRIVATE
     MockSession.cpp
     MockSignal.h
     MockSignal.cpp
+    # Same as UiTestbed: the UI references Overdrive::modeName (defined in
+    # Overdrive.cpp), which the native-UI GLOB does not carry.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
 )
 
 target_compile_definitions(TileShot PRIVATE

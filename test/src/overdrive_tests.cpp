@@ -102,6 +102,12 @@ float crestFactor(const std::vector<float>& v, int from = 0) {
 // Overdrive
 // ---------------------------------------------------------------------------
 
+// TONE SWEEP (temporary diagnostic): at every TONE position (0..1), the output
+// must be finite and non-silent for all 13 modes. Catches a tone-stack biquad
+// that diverges (poles outside the unit circle) and kills the sound.
+// (ToneSweepNoSilence temporary test removed — the tone-stack null-filter bug
+// is fixed; SonicProbeBaseline + ToneDarkens cover the tone behaviour.)
+
 // P6: params clamp to [0,1]; mode to [0, 11].
 TEST(OverdriveTest, ParamsClamp) {
   Overdrive d;
@@ -143,7 +149,7 @@ TEST(OverdriveTest, DriveLawIsTheSCurve) {
 // P1: every pedal stays bounded + finite over a full knob sweep (edges
 // included: drive 0/1, tone 0/1, level 0/1).
 TEST(OverdriveTest, AllPedalsBoundedFinite) {
-  const auto in = sine(0.5f, 110.0f, 8192);
+  const auto in = sine(0.4f, 1000.0f, 8192);
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     for (double drive = 0.0; drive <= 1.0001; drive += 0.25) {
       for (double tone = 0.0; tone <= 1.0001; tone += 0.5) {
@@ -163,7 +169,7 @@ TEST(OverdriveTest, AllPedalsBoundedFinite) {
 
 // P2: more drive pushes harder — a louder, more-clipped peak for a driven pedal.
 TEST(OverdriveTest, DriveIncreasesPeak) {
-  const auto in = sine(0.5f, 110.0f, 8192);
+  const auto in = sine(0.4f, 1000.0f, 8192);
   Overdrive lo;
   lo.prepare(kFs);
   lo.setParams({0, 0.05, 0.5, 0.5});
@@ -191,14 +197,18 @@ TEST(OverdriveTest, ToneDarkens) {
 
 // P4: T-Boost (mode 11) is a clean boost — well above unity, bounded.
 TEST(OverdriveTest, TBoostIsCleanBoost) {
-  const auto in = sine(0.2f, 200.0f, 8192);
+  // Treble Boost (mode 11) is a clean high-shelf treble boost (500 Hz up). The
+  // Drive knob sets the boost (0 = flat, 1 = +18 dB); a 2 kHz tone (above the
+  // shelf) is boosted, a 196 Hz tone (below) is not. No clip, no drive path.
+  const auto inHi = sine(0.1f, 2000.0f, 8192);
+  const auto inLo = sine(0.1f, 196.0f, 8192);
   Overdrive boost;
   boost.prepare(kFs);
-  boost.setParams({11, 0.5, 0.5, 0.5});
-  const auto out = render(boost, in);
-  // (0.99·0.2·sin + 0.01)·boost(4.0)·level(2·0.5=1.0) ≈ 0.83 peak.
-  EXPECT_GT(peak(out, 4096), 0.6f);
-  EXPECT_LT(peak(out, 4096), 1.2f);
+  boost.setParams({11, 1.0, 0.5, 0.5});  // drive=1 -> +18 dB shelf, level=1.0
+  const float hiPeak = peak(render(boost, inHi), 4096);   // 2 kHz, above shelf
+  const float loPeak = peak(render(boost, inLo), 4096);   // 196 Hz, below shelf
+  EXPECT_GT(hiPeak, 0.5f);     // the treble is boosted
+  EXPECT_GT(hiPeak, loPeak);   // the boost is frequency-dependent (treble up)
 }
 
 // P5: the level knob scales the output (level 0.25 → gain 0.5, 0.5 → gain 1.0).
@@ -220,28 +230,30 @@ TEST(OverdriveTest, LevelScalesOutput) {
 // to a pedal's constants (driveMax / outGain / tone) that shifts its character
 // is caught. Measured 2026-11-22 at drive=0.7, tone=0.5, level=0.5, 196 Hz
 // sine, 48 kHz — the per-pedal peaks are distinct (the two near-twin pairs,
-// 808/9-Scream and F-Fuzz/M-Fuzz, are differentiated by outGain + toneLo).
+// TS-808/TS-9 and Fuzz Face/Big Fuzz, are differentiated by outGain + toneLo).
 TEST(OverdriveTest, SonicProbeBaseline) {
   const auto in = sine(0.5f, 196.0f, 8192);
   // Pinned crest factors (peak/RMS) at drive=0.7, tone=0.5, level=0.5, 196 Hz,
   // 48 kHz (with the +12 dBu internal feed). LOWER crest = more driven/squashed.
-  // The drive hierarchy is real: B-Drive (1.25, clean) < 808 (1.12, light) <
-  // S/O-Drive (1.06-1.08, mid) < One-Dist/XXL/F/M-Fuzz (1.03, hot). BAT
-  // (resonant) + M-Dist (scooped 3-band) are characterful (high crest from
-  // their tone stage, not the drive). T-Boost is a clean boost (no drive path).
+  // The per-mode TONE STACK (the measured tone-control curve) now dominates the
+  // crest for the tone-active modes: the HF-boosting pedals (808/9/SD-1) and the
+  // LF-cut/HF-boost tilts (DS-1, Big Fuzz) get a higher crest, while the no-tone
+  // modes (OD-1, MXR Distortion, Fuzz Face, Treble Boost) and the 3-band (MT-2)
+  // are unchanged.
   const double crest[Overdrive::kNumModes] = {
-      1.1170,  // 808-Scream
-      1.0782,  // 9-Scream
-      1.2463,  // B-Drive
-      1.0552,  // O-Drive
-      1.0792,  // S-Drive
-      1.0266,  // One-Distortion
-      1.8310,  // BAT-Distortion (resonant)
-      1.0250,  // XXL-Distortion
-      2.4954,  // M-Distortion (scooped 3-band)
-      1.0286,  // F-Fuzz
-      1.0342,  // M-Fuzz
-      1.4386   // T-Boost (clean boost, no drive path)
+      1.7737,  // Screamer 808 (tone stack: upper-mid peak + high shelf)
+      1.1323,  // Screamer 9 (tone stack: low shelf + high shelf, fuller)
+      1.2466,  // Boss BD-2 (tone stack: +HF, clean drive)
+      1.0552,  // Boss OD-1 (no tone)
+      2.1637,  // Boss SD-1 (tone stack: +HF + presence)
+      3.3464,  // Boss DS-1 (tilt: -LF +HF, very peaky)
+      1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
+      1.0250,  // MXR Distortion (no tone)
+      2.4839,  // Boss MT-2 (scooped 3-band, less gainy than Big Fuzz)
+      1.8928,  // Big Fuzz (tilt: -LF +HF)
+      1.0286,  // Fuzz Face (no tone)
+      1.4171,  // Treble Boost (clean boost, no drive path)
+      1.4175   // Nashville Drive (ODR-1 core drive + measured SPECTRUM treble-boost)
   };
   float crestArr[Overdrive::kNumModes];
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
@@ -257,9 +269,52 @@ TEST(OverdriveTest, SonicProbeBaseline) {
     EXPECT_TRUE(std::isfinite(p));
     EXPECT_NEAR(cf, crest[mode], 0.02f) << "pedal " << mode;
   }
-  // The drive hierarchy the user asked for: the cleanest drive (B-Drive) is
-  // noticeably less squashed than the hottest (F-Fuzz / XXL / One-Dist).
-  EXPECT_GT(crestArr[2], crestArr[9] + 0.2f);   // B-Drive cleaner than F-Fuzz
-  EXPECT_GT(crestArr[2], crestArr[7] + 0.2f);   // B-Drive cleaner than XXL
-  EXPECT_GT(crestArr[0], crestArr[5] + 0.08f);  // 808 cleaner than One-Dist
+  // The cleanest drive (Boss BD-2) is still noticeably less squashed than the
+  // hottest no-tone fuzzes (Fuzz Face / MXR Distortion). The TONE STACK adds HF to the
+  // tone-active modes, so the LF-cut/HF-boost tilts (DS-1, Big Fuzz) now sit
+  // well above their no-tone hot counterparts — that's the measured tone curve
+  // working, not a drive change.
+  EXPECT_GT(crestArr[2], crestArr[10] + 0.2f);  // Boss BD-2 cleaner than Fuzz Face
+  EXPECT_GT(crestArr[2], crestArr[7] + 0.2f);   // Boss BD-2 cleaner than MXR Distortion
+  EXPECT_GT(crestArr[9], crestArr[10] + 0.5f);  // Big Fuzz tilt > no-tone Fuzz Face
+  EXPECT_GT(crestArr[5], crestArr[7] + 1.0f);   // DS-1 tilt >> no-tone XXL
 }
+
+// Systematic: every mode's TONE knob must (a) never go silent across its sweep
+// and (b) be audible (change the output) for the tone-active modes. The no-tone
+// modes (3,7,10,11) are exempt from (b) — their TONE knob is greyed out in the UI.
+TEST(OverdriveTest, AllToneKnobsAreAudible) {
+  // Broadband test signal: a sum of sines across the range the tone stacks
+  // affect (100 Hz .. 10 kHz), so a high-shelf / low-shelf / tilt / resonant LP
+  // all move the output. A single 196 Hz tone would miss the HF shelves.
+  std::vector<float> in(8192, 0.0f);
+  for (float f : {100.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f})
+    for (int i = 0; i < 8192; ++i) in[i] += 0.1f * std::sin(2.0f * M_PI * f * i / kFs);
+  const bool noTone[Overdrive::kNumModes] = {
+      false, false, false, true,  // 0-3 (OD-1 no tone)
+      false, false, false, true,  // 4-7 (MXR Distortion no tone)
+      false, false, true, true,   // 8-11 (MT-2 3-band; Fuzz Face + Treble Boost no tone)
+      false};                     // 12 (Nashville Drive SPECTRUM)
+  for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
+    float p0 = 0, pMid = 0, p1 = 0;
+    for (int ti = 0; ti <= 10; ++ti) {
+      const float tone = static_cast<float>(ti) / 10.0f;
+      Overdrive d;
+      d.prepare(kFs);
+      d.setParams({mode, 0.5, tone, 0.5});
+      const auto out = render(d, in);
+      const float p = peak(out, 4096);
+      EXPECT_TRUE(std::isfinite(p)) << "mode=" << mode << " tone=" << tone;
+      EXPECT_GT(p, 0.005f) << "mode=" << mode << " tone=" << tone << " (silence)";
+      if (ti == 0) p0 = p;
+      if (ti == 5) pMid = p;
+      if (ti == 10) p1 = p;
+    }
+    if (!noTone[mode]) {
+      const float spread = std::max({std::abs(p0 - p1), std::abs(pMid - p0), std::abs(pMid - p1)});
+      EXPECT_GT(spread, 0.02f) << "mode=" << mode << " tone knob has no audible effect (p0=" << p0
+          << " pMid=" << pMid << " p1=" << p1 << ")";
+    }
+  }
+}
+

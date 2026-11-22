@@ -423,7 +423,7 @@ struct ChainBlock {
   // Overdrive (EffectKind::Overdrive): 12-pedal overdrive/fuzz/booster
   // multimeter (see Overdrive.h). All params normalised 0..1 except mode.
   // ORDER MUST MATCH Overdrive::Params (positional).
-  int overdriveMode = 0;          // 0..11 (Overdrive::kNumModes)
+  int overdriveMode = 0;          // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;    // 0..1 (DRIVE / DISTORTION / FUZZ)
   double overdriveTone = 0.5;     // 0..1 (TONE: 0 bright, 1 dark)
   double overdriveLevel = 0.5;    // 0..1 (LEVEL / OUTPUT)

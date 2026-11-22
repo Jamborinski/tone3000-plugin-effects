@@ -170,7 +170,7 @@ struct ChainItem {
        studioDelayTapC = false, studioDelayTapD = false;
   double studioDelayModRate = 0.5;  // 0..1 -> Hz
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
-  int overdriveMode = 0;             // 0..11 (Overdrive::kNumModes)
+  int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1
   double overdriveTone = 0.5;        // 0..1
   double overdriveLevel = 0.5;       // 0..1
