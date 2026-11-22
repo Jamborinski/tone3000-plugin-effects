@@ -9,6 +9,32 @@
 
 namespace t3k::ui {
 
+// The per-mode overdrive pedal-circuit icon. The 12 pedals map to the three
+// drive-type circuits by character: the high-gain distortions (808/9-Scream,
+// One/BAT/XXL/M-Distortion) -> kDistortion, the fuzzes (F/M-Fuzz) -> kFuzz,
+// and the clean/silicon drives (B/O/S-Drive, T-Boost) -> kOverdrive (the
+// default stompbox). Large (full-render) + *Node (in-chain) variants.
+inline const char* overdriveIconFor(int mode) {
+  switch (mode) {
+    case 0: case 1: case 5: case 6: case 7: case 8:
+      return audio_icons::kDistortion;
+    case 9: case 10:
+      return audio_icons::kFuzz;
+    default:
+      return audio_icons::kOverdrive;
+  }
+}
+inline const char* overdriveNodeIconFor(int mode) {
+  switch (mode) {
+    case 0: case 1: case 5: case 6: case 7: case 8:
+      return audio_icons::kDistortionNode;
+    case 9: case 10:
+      return audio_icons::kFuzzNode;
+    default:
+      return audio_icons::kOverdriveNode;
+  }
+}
+
 // By block type: the non-effect faces. nullptr = no two-tone artwork (the
 // caller falls back to its single-tone glyph).
 inline const char* audioIconFor(ChainBlockType type) {
@@ -67,6 +93,8 @@ inline const char* audioIconFor(const juce::String& effectKind, int delayMode, i
 
 // ChainBlock convenience: pulls the subtype ints off the block.
 inline const char* audioIconFor(const ChainBlock& block) {
+  if (block.effectKind == EffectKind::Overdrive)
+    return overdriveIconFor(block.overdriveMode);  // per-pedal circuit icon
   return audioIconFor(block.effectKind, block.delayMode, block.compMode, block.reverbMode);
 }
 
@@ -112,6 +140,8 @@ inline const char* audioNodeIconFor(const juce::String& effectKind, int delayMod
 }
 
 inline const char* audioNodeIconFor(const ChainBlock& block) {
+  if (block.effectKind == EffectKind::Overdrive)
+    return overdriveNodeIconFor(block.overdriveMode);  // per-pedal circuit icon
   return audioNodeIconFor(block.effectKind, block.delayMode, block.compMode, block.reverbMode);
 }
 
