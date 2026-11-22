@@ -143,8 +143,6 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Screamer 808 -- a hard, biting overdrive with a bright, lifted top",
       "Screamer 9 -- a hotter, more open screamer with mid growl",
       "Nashville Drive -- a 4558-opamp natural overdrive: a warm, singing core with a treble-boost spectrum",
-      "Overseer DS -- a hard, aggressive distortion with a bright, tilted top",
-      "Rodent -- a resonant, filter-scooped high-gain distortion",
       "Mixer Distortion -- a huge, heavy, saturated high-gain wall",
       "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];

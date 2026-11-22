@@ -230,8 +230,6 @@ TEST(OverdriveTest, SonicProbeBaseline) {
       1.1325,  // Screamer 808 (tone stack: high shelf 800 Hz)
       1.1036,  // Screamer 9 (tone stack: high shelf 800 Hz)
       1.4175,  // Nashville Drive (ODR-1 core drive + SPECTRUM treble-boost)
-      1.1231,  // Overseer DS (tone stack: high shelf 2500 Hz)
-      1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
       1.0250,  // Mixer Distortion (no tone)
       1.4675   // Big Fuzz (tone stack: LF shelf 200 Hz +4 dB warm + HF shelf 5 kHz)
   };
@@ -249,9 +247,8 @@ TEST(OverdriveTest, SonicProbeBaseline) {
     EXPECT_TRUE(std::isfinite(p));
     EXPECT_NEAR(cf, crest[mode], 0.02f) << "pedal " << mode;
   }
-  // The Big Fuzz (mode 6) is noticeably more squashed than the Screamer 808 (mode 0).
-  EXPECT_GT(crestArr[6], crestArr[0] + 0.1f);   // Big Fuzz > Screamer 808
-  EXPECT_GT(crestArr[3], crestArr[5] + 0.05f);  // Overseer DS > Mixer Distortion
+  // The Big Fuzz (mode 4) is noticeably more squashed than the Mixer Distortion (mode 3).
+  EXPECT_GT(crestArr[4], crestArr[3] + 0.1f);   // Big Fuzz > Mixer Distortion
 }
 
 // Systematic: every mode's TONE knob must (a) never go silent across its sweep
@@ -265,8 +262,8 @@ TEST(OverdriveTest, AllToneKnobsAreAudible) {
   for (float f : {100.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f})
     for (int i = 0; i < 8192; ++i) in[i] += 0.1f * std::sin(2.0f * M_PI * f * i / kFs);
   const bool noTone[Overdrive::kNumModes] = {
-      false, false, false, false,  // 0-3 (Screamer 808/9, Nashville, Overseer DS have tone)
-      false, true, false};        // 4-6 (Rodent has tone; Mixer Distortion no tone; Big Fuzz has tone)
+      false, false, false,  // 0-2 (Screamer 808/9, Nashville have tone)
+      true, false};        // 3-4 (Mixer Distortion no tone; Big Fuzz has tone)
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     float p0 = 0, pMid = 0, p1 = 0;
     for (int ti = 0; ti <= 10; ++ti) {
