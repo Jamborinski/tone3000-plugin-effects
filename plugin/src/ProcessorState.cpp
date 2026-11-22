@@ -279,6 +279,10 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioDelayTapD", block.studioDelayTapD, nullptr);
       blockState.setProperty("studioDelayModRate", block.studioDelayModRate, nullptr);
       blockState.setProperty("studioDelayDcBlock", block.studioDelayDcBlock, nullptr);
+      blockState.setProperty("overdriveMode", block.overdriveMode, nullptr);
+      blockState.setProperty("overdriveDrive", block.overdriveDrive, nullptr);
+      blockState.setProperty("overdriveTone", block.overdriveTone, nullptr);
+      blockState.setProperty("overdriveLevel", block.overdriveLevel, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
       blockState.setProperty("compKnee", block.compKnee, nullptr);
@@ -543,6 +547,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioDelayModRate = juce::jlimit(0.0, 1.0,
                                               static_cast<double>(blockState.getProperty("studioDelayModRate", 0.5)));
       block.studioDelayDcBlock = static_cast<bool>(blockState.getProperty("studioDelayDcBlock", 1));
+      block.overdriveMode = juce::jlimit(0, Overdrive::kNumModes - 1, static_cast<int>(blockState.getProperty("overdriveMode", 0)));
+      block.overdriveDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveDrive", 0.5)));
+      block.overdriveTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveTone", 0.5)));
+      block.overdriveLevel = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveLevel", 0.5)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -681,6 +689,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.cab.setAutoAlign(block.cabAutoAlign);
       block.delay.setParams({block.delayTimeMs, block.delayFeedback, block.delayDamping});
       block.studioDelay.setParams(block.studioDelayParams());
+      block.overdrive.setParams(block.overdriveParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,

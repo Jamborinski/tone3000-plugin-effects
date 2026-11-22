@@ -169,6 +169,11 @@ struct ChainItem {
   bool studioDelayTapA = false, studioDelayTapB = false,
        studioDelayTapC = false, studioDelayTapD = false;
   double studioDelayModRate = 0.5;  // 0..1 -> Hz
+  // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
+  int overdriveMode = 0;             // 0..11 (Overdrive::kNumModes)
+  double overdriveDrive = 0.5;       // 0..1
+  double overdriveTone = 0.5;        // 0..1
+  double overdriveLevel = 0.5;       // 0..1
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)
   double tremoloTone = 0.0;    // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone

@@ -190,7 +190,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                        : (block.effectKind == "studioDelay" ? (size <= gallery::kStereoTileSize ? 5 : 10)
                           : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
-                             block.effectKind == "tremolo" ? 5
+                             block.effectKind == "tremolo" ||
+                             block.effectKind == "overdrive" ? 5
                              : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
                              : (block.effectKind == "wave" ? 5
@@ -530,6 +531,37 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "overdrive") {
+    // 12-pedal drive multimeter (see Overdrive.h). The mode combo drives
+    // overdriveMode; Drive/Tone/Level are the three knobs (the strip face).
+    for (int m = 0; m < Overdrive::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Pedal: ") + Overdrive::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, Overdrive::kNumModes - 1, block_.overdriveMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "overdriveMode", (double)m);
+        this->block_.overdriveMode = m;
+      }
+    };
+    modeCombo_.setHelpText("Overdrive pedal (12 overdrive / fuzz / boosters)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Pedal: ") + Overdrive::modeName(juce::jlimit(
+          0, Overdrive::kNumModes - 1, block_.overdriveMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.overdriveMode + 1) % Overdrive::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "overdriveMode", (double)nm);
+        this->block_.overdriveMode = nm;
+        modeCycle_.setButtonText(juce::String("Pedal: ") + Overdrive::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "reverb") {
     // Reverb-only: surface the shared "In" (inputGain) knob as "Dwell" -- a
     // product-copy choice for this block. Only the label + tooltip change here
@@ -711,11 +743,14 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isConv = block_.effectKind == "convolution";
   const bool isWave = block_.effectKind == "wave";
   const bool isVol = block_.effectKind == "volume";
+  const bool isOverdrive = block_.effectKind == "overdrive";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
+           : isOverdrive ? "Overdrive"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
+                  : isOverdrive ? help::Key::effectOverdrive
                   : isTrem ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb

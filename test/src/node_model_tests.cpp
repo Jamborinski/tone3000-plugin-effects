@@ -56,30 +56,33 @@ TEST(NodeModel, kindTableHasAllSixPalettesTone) {
   EXPECT_STREQ(Model::kind("compressor").label, "Comp");
   EXPECT_STREQ(Model::kind("reverb").label, "Rev");
   EXPECT_STREQ(Model::kind("convolution").label, "Conv Rev");
+  EXPECT_STREQ(Model::kind("overdrive").label, "Overdrive");
   // Tone is the fallback (a NAM capture, not a built-in effect).
   EXPECT_STREQ(Model::kind("someToneId").label, "Tone");
   EXPECT_STREQ(Model::kind("").label, "Tone");
 }
 
-TEST(NodeModel, paletteOffersElevenBuiltInEffectsInMenuOrder) {
+TEST(NodeModel, paletteOffersTwelveBuiltInEffectsInMenuOrder) {
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 11u);
+  ASSERT_EQ(p.size(), 12u);
   EXPECT_EQ(p[0].toStdString(), "delay");
   EXPECT_EQ(p[1].toStdString(), "studioDelay");
-  EXPECT_EQ(p[2].toStdString(), "chorus");
-  EXPECT_EQ(p[3].toStdString(), "tremolo");
-  EXPECT_EQ(p[4].toStdString(), "compressor");
-  EXPECT_EQ(p[5].toStdString(), "reverb");
-  EXPECT_EQ(p[6].toStdString(), "convolution");
-  EXPECT_EQ(p[7].toStdString(), "cabinet");
-  EXPECT_EQ(p[8].toStdString(), "wave");
-  EXPECT_EQ(p[9].toStdString(), "volume");
-  EXPECT_EQ(p[10].toStdString(), "namamp");
+  EXPECT_EQ(p[2].toStdString(), "overdrive");
+  EXPECT_EQ(p[3].toStdString(), "chorus");
+  EXPECT_EQ(p[4].toStdString(), "tremolo");
+  EXPECT_EQ(p[5].toStdString(), "compressor");
+  EXPECT_EQ(p[6].toStdString(), "reverb");
+  EXPECT_EQ(p[7].toStdString(), "convolution");
+  EXPECT_EQ(p[8].toStdString(), "cabinet");
+  EXPECT_EQ(p[9].toStdString(), "wave");
+  EXPECT_EQ(p[10].toStdString(), "volume");
+  EXPECT_EQ(p[11].toStdString(), "namamp");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
   EXPECT_STREQ(Model::paletteLabel("volume"), "Vol");
   EXPECT_STREQ(Model::paletteLabel("studioDelay"), "Studio Delay");
+  EXPECT_STREQ(Model::paletteLabel("overdrive"), "Overdrive");
 }
 
 // ---------------------------------------------------------------- lane access

@@ -23,6 +23,7 @@
 #include "Delay.h"
 #include "Reverb.h"
 #include "StudioDelay.h"
+#include "Overdrive.h"
 #include "core/AudioIcon.h"
 #include "core/CustomIcons.h"
 #include "core/DelayedCall.h"
@@ -138,9 +139,23 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "4-section allpass phaser ladder + delay",
       "sparse noise-LFO trio -- crystalline",
       "biquad LP + 2-state AP -- warm, tight"};
+  static const char* od[Overdrive::kNumModes] = {
+      "808-Scream -- a hard, biting overdrive with a bright top",
+      "9-Scream -- a hotter, darker screamer with more mid growl",
+      "B-Drive -- a tight transparent boost with a gentle edge",
+      "O-Drive -- a warm, musical overdrive with a rounded core",
+      "S-Drive -- a smooth, singing mid-range drive",
+      "One-Distortion -- a steep, aggressive distortion with a tight low end",
+      "BAT-Distortion -- a resonant, filter-scooped high-gain distortion",
+      "XXL-Distortion -- a huge, heavy, saturated high-gain wall",
+      "M-Distortion -- a 3-band, mid-scooped modern distortion",
+      "F-Fuzz -- a soft-clip fuzz with a fubby, smeared body",
+      "M-Fuzz -- a darker, tighter fuzz with a sustained core",
+      "T-Boost -- a clean transparent boost (no drive knobs)"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
+  if (kind == "overdrive") return od[juce::jlimit(0, Overdrive::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -1337,6 +1352,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = b.effectKind.toUpperCase();
   } else if (k == "studioDelay") {
     modeLine = StudioDelay::modeName(b.studioDelayMode);
+  } else if (k == "overdrive") {
+    modeLine = Overdrive::modeName(b.overdriveMode);
   } else {
     modeLine = "Tone";
   }
@@ -2107,6 +2124,8 @@ void NodeView::openModeMenu() {
                          services_.chain.setBlockParam(id, "compMode", (double)m);
                        else if (kStr == "studioDelay")
                          services_.chain.setBlockParam(id, "studioDelayMode", (double)m);
+                       else if (kStr == "overdrive")
+                         services_.chain.setBlockParam(id, "overdriveMode", (double)m);
                        else
                          services_.chain.setBlockParam(id, "reverbMode", (double)m);
                      },
@@ -2123,6 +2142,9 @@ void NodeView::openModeMenu() {
   } else if (kStr == "studioDelay") {
     for (int m = 0; m < StudioDelay::kNumModes; ++m)
       push(m, StudioDelay::modeName(m), b->studioDelayMode == m);
+  } else if (kStr == "overdrive") {
+    for (int m = 0; m < Overdrive::kNumModes; ++m)
+      push(m, Overdrive::modeName(m), b->overdriveMode == m);
   } else {
     return;  // chorus / tremolo / convolution have no mode axis.
   }

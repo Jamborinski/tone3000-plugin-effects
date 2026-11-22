@@ -44,6 +44,7 @@ target_sources(DspTests PRIVATE
     src/state_size_tests.cpp
     src/studio_delay_tests.cpp
     src/studio_delay_sonic_probe.cpp
+    src/overdrive_tests.cpp
     src/spring_conv_compare.cpp
     src/spring_ir_test.cpp
     src/effect_ui_scale_tests.cpp
@@ -94,6 +95,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/chorus/Chorus.cpp
     ../plugin/src/effects/delay/Delay.cpp
     ../plugin/src/effects/studio_delay/StudioDelay.cpp
+    ../plugin/src/effects/overdrive/Overdrive.cpp
     ../plugin/src/LegacyParamIds.cpp
     ../plugin/src/MidiMapper.cpp
     ../plugin/src/NamEngine.cpp
@@ -153,6 +155,7 @@ target_include_directories(DspTests PRIVATE
     # bare-include style ("Reverb.h") resolves through these paths.
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studio_delay
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/overdrive
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor

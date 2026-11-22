@@ -340,6 +340,37 @@ TEST(ChainRoundTrip, StudioDelayStyleAndTapsWrittenViaUiScaleSurviveResync) {
     }
 }
 
+// The Overdrive knobs (Drive / Tone / Level) are 0..1 fraction01 stores and
+// the mode is a discrete int — all must round-trip cleanly: what the knob
+// writes is exactly what the state keeps, and the position recovers on
+// resync. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
+// sweep.)
+TEST(ChainRoundTrip, OverdriveKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::Overdrive, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // A drive is replace-in-place: a fresh Overdrive block defaults to fully wet
+  // (Mix 100%), unlike a blendable effect (50%).
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "mix"), 1.0))
+      << "a new Overdrive block should default to 100% mix";
+  const char* knobs[] = {"overdriveDrive", "overdriveTone", "overdriveLevel"};
+  for (const char* k : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      const double stored = knobToStored(scales::fraction01(), pos);
+      ASSERT_TRUE(proc.setBlockParam(id, k, stored)) << k;
+      const double back = paramFromState(proc.getChainState(-1), k);
+      EXPECT_TRUE(near(back, stored)) << k << " pos=" << pos;
+    }
+  // The mode (discrete int) round-trips too.
+  for (int m = 0; m < Overdrive::kNumModes; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "overdriveMode", (double)m)) << m;
+    const double back = paramFromState(proc.getChainState(-1), "overdriveMode");
+    EXPECT_TRUE(near(back, m)) << "mode " << m;
+  }
+}
+
 // The style knob must show all FIVE names as it turns (user m02654: only
 // Single/Dual ever showed because the format read the 0..1 knob pos, whose
 // lround is only 0/1). Turn it through every detent + check the label.

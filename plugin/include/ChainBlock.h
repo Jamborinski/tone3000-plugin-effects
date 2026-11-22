@@ -13,6 +13,7 @@
 #include "NamEngine.h"
 #include "Delay.h"
 #include "StudioDelay.h"
+#include "Overdrive.h"
 #include "Chorus.h"
 #include "Tremolo.h"
 #include "Compressor.h"
@@ -32,7 +33,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -43,6 +44,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Wave) return "wave";
   if (kind == EffectKind::Volume) return "volume";
   if (kind == EffectKind::StudioDelay) return "studioDelay";
+  if (kind == EffectKind::Overdrive) return "overdrive";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -55,6 +57,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "wave") return EffectKind::Wave;
   if (s == "volume") return EffectKind::Volume;
   if (s == "studioDelay") return EffectKind::StudioDelay;
+  if (s == "overdrive") return EffectKind::Overdrive;
   return EffectKind::Delay;
 }
 
@@ -417,6 +420,18 @@ struct ChainBlock {
             studioDelayTapB, studioDelayTapC, studioDelayTapD,
             studioDelayDcBlock};
   }
+  // Overdrive (EffectKind::Overdrive): 12-pedal overdrive/fuzz/booster
+  // multimeter (see Overdrive.h). All params normalised 0..1 except mode.
+  // ORDER MUST MATCH Overdrive::Params (positional).
+  int overdriveMode = 0;          // 0..11 (Overdrive::kNumModes)
+  double overdriveDrive = 0.5;    // 0..1 (DRIVE / DISTORTION / FUZZ)
+  double overdriveTone = 0.5;     // 0..1 (TONE: 0 bright, 1 dark)
+  double overdriveLevel = 0.5;    // 0..1 (LEVEL / OUTPUT)
+  Overdrive::Params overdriveParams() const {
+    // ORDER MUST MATCH Overdrive::Params exactly (positional): {mode, drive,
+    //  tone, level}.
+    return {overdriveMode, overdriveDrive, overdriveTone, overdriveLevel};
+  }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
   double chorusSpread = 1.0;    // 0..1 (stereo spread / LFO phase offset)
@@ -631,6 +646,7 @@ struct ChainBlock {
   }
   Delay delay;
   StudioDelay studioDelay;
+  Overdrive overdrive;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;

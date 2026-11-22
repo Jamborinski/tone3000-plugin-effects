@@ -187,6 +187,12 @@ ChainItem parseItem(const juce::var& v) {
     item.studioDelayTapC = num(v["params"], "studioDelayTapC", 0.0) >= 0.5;
     item.studioDelayTapD = num(v["params"], "studioDelayTapD", 0.0) >= 0.5;
     item.studioDelayModRate = num(v["params"], "studioDelayModRate", 0.5);
+    item.overdriveMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
+        num(v["params"], "overdriveMode", 0)));
+    item.overdriveDrive = num(v["params"], "overdriveDrive", 0.5);
+    item.overdriveTone = num(v["params"], "overdriveTone", 0.5);
+    item.overdriveLevel = num(v["params"], "overdriveLevel", 0.5);
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);
     item.chorusSpread = num(v["params"], "chorusSpread", 1.0);

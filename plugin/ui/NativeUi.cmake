@@ -83,6 +83,7 @@ function(t3k_add_native_ui target)
         # the same dirs the plugin build adds (plugin/CMakeLists.txt ~L450f).
         "${T3K_UI_DIR}/../include/effects/delay"
         "${T3K_UI_DIR}/../include/effects/studio_delay"
+        "${T3K_UI_DIR}/../include/effects/overdrive"
         "${T3K_UI_DIR}/../include/effects/chorus"
         "${T3K_UI_DIR}/../include/effects/tremolo"
         "${T3K_UI_DIR}/../include/effects/compressor"
