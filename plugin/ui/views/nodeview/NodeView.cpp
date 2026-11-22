@@ -1355,12 +1355,11 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = StudioDelay::modeName(b.studioDelayMode);
   } else if (k == "overdrive") {
     modeLine = Overdrive::modeName(b.overdriveMode);
-    // "Level" (knob 5) is redundant with "Out" (knob 2) — hide Level.
-    // Germanium Boost (mode 8): a simple boost — hide Mix, In, Tone too.
+    // Germanium Boost (mode 8): grey out the Tone knob (it has no tone control).
     const bool isBoost = (b.overdriveMode == 8);
     for (int ki = 0; ki < static_cast<int>(st.knobs().size()); ++ki) {
-      const bool hide = (ki == 5) || (isBoost && (ki == 0 || ki == 1 || ki == 4));
-      st.knobs()[ki]->setVisible(!hide);
+      st.knobs()[ki]->setVisible(true);
+      st.knobs()[ki]->setEnabled(!(isBoost && ki == 4));
     }
   } else {
     modeLine = "Tone";
@@ -1894,7 +1893,7 @@ void NodeView::layoutStripKnobs() {
   const int kh = st.knobHeight();
   const int n = (int)st.knobs().size();
   if (n == 0) return;
-  const int cw = juce::jmin(140, (st.getWidth() - 24) / n);
+  const int cw = (n <= 5) ? (st.getWidth() - 24) / n : juce::jmin(140, (st.getWidth() - 24) / n);
   const int gridW = cw * n;
   const int x0 = (st.getWidth() - gridW) / 2;
   // Conv node: the IR waveform plot + Load-IR button sit above the knob

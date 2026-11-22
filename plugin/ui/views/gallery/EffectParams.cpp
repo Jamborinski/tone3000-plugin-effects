@@ -130,16 +130,14 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "overdrive")
     return {
-        // 12-pedal drive multimeter (see Overdrive.h): the shared sub-engine
-        // is selected by the mode combo; Drive/Tone/Level are the three knobs
-        // (all 0..1, percent display). T-Boost ignores Drive/Tone (no knobs
-        // on the pedal) — the face still shows them, the engine drops them.
+        // 9-pedal drive multimeter (see Overdrive.h): the shared sub-engine
+        // is selected by the mode combo; Drive/Tone are the two effect knobs
+        // (all 0..1, percent display). Output level is the base block's
+        // "Out" knob (±24 dB) — no separate Level knob.
         {&scales::fraction01(), "overdriveDrive", "Drive", b.overdriveDrive,
          help::Key::overdriveDrive},
         {&scales::fraction01(), "overdriveTone", "Tone", b.overdriveTone,
          help::Key::overdriveTone},
-        {&scales::fraction01(), "overdriveLevel", "Level", b.overdriveLevel,
-         help::Key::overdriveLevel},
     };
   if (k == "tremolo")
     return {
