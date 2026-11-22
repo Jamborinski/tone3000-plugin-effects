@@ -403,6 +403,8 @@ target_sources(${PROJECT_NAME}
         src/PitchShift.cpp
         include/effects/delay/Delay.h
         src/effects/delay/Delay.cpp
+        include/effects/studio_delay/StudioDelay.h
+        src/effects/studio_delay/StudioDelay.cpp
         include/effects/chorus/Chorus.h
         src/effects/chorus/Chorus.cpp
 )
@@ -498,6 +500,7 @@ target_include_directories(${PROJECT_NAME}
         # #include lines in upstream-owned files (e.g. ChainBlock.h) need to
         # change.
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/delay
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studio_delay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor

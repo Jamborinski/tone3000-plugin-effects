@@ -82,6 +82,19 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // Damp is PARKED (2026-10-06): engine + state stay intact (ProcessorChain
         // "delayDamping" handler); this slot can hold it again.
     };
+  if (k == "studioDelay")
+    return {
+        {&scales::delayTimeMs(), "studioDelayTimeMs", "Time", b.studioDelayTimeMs,
+         help::Key::effectTime},
+        {&scales::delayFeedback(), "studioDelayFeedback", "Fb", b.studioDelayFeedback,
+         help::Key::effectFeedback},
+        {&scales::fraction01(), "studioDelayTone", "Tone", b.studioDelayTone,
+         help::Key::delaySpread},
+        {&scales::fraction01(), "studioDelaySpread", "Width", b.studioDelaySpread,
+         help::Key::delaySpread},
+        {&scales::fraction01(), "studioDelayMod", "Mod", b.studioDelayMod,
+         help::Key::delaySpread},
+    };
   if (k == "tremolo")
     return {
         {&scales::tremoloRate(), "tremoloRateHz", "Rate", b.tremoloRateHz, help::Key::tremoloRate},

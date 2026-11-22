@@ -12,6 +12,7 @@
 #include "ChainOversampler.h"
 #include "NamEngine.h"
 #include "Delay.h"
+#include "StudioDelay.h"
 #include "Chorus.h"
 #include "Tremolo.h"
 #include "Compressor.h"
@@ -31,7 +32,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -41,6 +42,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Cabinet) return "cabinet";
   if (kind == EffectKind::Wave) return "wave";
   if (kind == EffectKind::Volume) return "volume";
+  if (kind == EffectKind::StudioDelay) return "studioDelay";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -52,6 +54,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "cabinet") return EffectKind::Cabinet;
   if (s == "wave") return EffectKind::Wave;
   if (s == "volume") return EffectKind::Volume;
+  if (s == "studioDelay") return EffectKind::StudioDelay;
   return EffectKind::Delay;
 }
 
@@ -380,6 +383,27 @@ struct ChainBlock {
             delayMode, delayPing, delayHeads, delayChip, delayMod, delayRateHz,
             delayMagRateHz, delayMmRateHz, true};
   }
+  // Studio Delay (EffectKind::StudioDelay): 17-mode modelled delay (see
+  // StudioDelay.h). Params normalised 0..1 except timeMs (ms) + the mod-rate
+  // Hz knob. ORDER MUST MATCH StudioDelay::Params (positional).
+  int studioDelayMode = 0;            // 0..16 (StudioDelay::kNumModes)
+  double studioDelayTimeMs = 320.0;   // 5..10000 ms
+  double studioDelayFeedback = 0.35;  // 0..0.9 (echo decay per pass)
+  double studioDelayTone = 0.5;       // 0..1 (feedback low-cut: 0 bright, 1 dark)
+  double studioDelaySpread = 0.0;     // 0..1 (stereo L/R time offset)
+  double studioDelayMod = 0.0;        // 0..1 (tap modulation depth)
+  double studioDelayDensity = 0.0;    // 0..4 (sub-variant; 4 = wide)
+  double studioDelayDucking = 0.0;    // 0..1 (side-chain duck depth)
+  double studioDelayModRate = 0.5;    // 0..1 -> Hz via modRateHz()
+  bool studioDelayDcBlock = true;     // DC blocker on the loop (armed)
+  StudioDelay::Params studioDelayParams() const {
+    // ORDER MUST MATCH StudioDelay::Params exactly (positional):
+    // {timeMs, feedback, tone, spread, mod, modRate, mode, density, ducking, dcBlock}.
+    return {studioDelayTimeMs, studioDelayFeedback, studioDelayTone,
+            studioDelaySpread, studioDelayMod, studioDelayModRate,
+            studioDelayMode, studioDelayDensity, studioDelayDucking,
+            studioDelayDcBlock};
+  }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
   double chorusSpread = 1.0;    // 0..1 (stereo spread / LFO phase offset)
@@ -593,6 +617,7 @@ struct ChainBlock {
     return p;
   }
   Delay delay;
+  StudioDelay studioDelay;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;

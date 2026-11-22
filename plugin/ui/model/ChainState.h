@@ -152,6 +152,16 @@ struct ChainItem {
   double delayMmRateHz = 5.0;   // MemGuy (5) signature: waver speed Hz (0.5..30)
   double delayMagRateHz = 5.0;  // Magnetic (4) signature: wobble speed Hz (0.5..30)
   double delayRateHz = 5.0;     // Mod signature: wobble speed Hz (0.5..30; classic 5 Hz)
+  // Studio Delay (EffectKind::StudioDelay): 17-mode modelled delay.
+  int studioDelayMode = 0;          // 0..16 (StudioDelay::kNumModes)
+  double studioDelayTimeMs = 320.0;
+  double studioDelayFeedback = 0.35;
+  double studioDelayTone = 0.5;
+  double studioDelaySpread = 0.0;
+  double studioDelayMod = 0.0;
+  double studioDelayDensity = 0.0;  // 0..4 sub-variant
+  double studioDelayDucking = 0.0;
+  double studioDelayModRate = 0.5;  // 0..1 -> Hz
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)
   double tremoloTone = 0.0;    // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone

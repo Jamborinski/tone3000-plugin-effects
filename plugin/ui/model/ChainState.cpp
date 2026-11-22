@@ -167,6 +167,17 @@ ChainItem parseItem(const juce::var& v) {
     item.delayFeedback = num(v["params"], "delayFeedback", 0.35);
     item.delayDamping = num(v["params"], "delayDamping", 0.0);
     item.delaySpread = num(v["params"], "delaySpread", 0.0);
+    item.studioDelayMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(StudioDelay::kNumModes) - 1.0,
+        num(v["params"], "studioDelayMode", 0)));
+    item.studioDelayTimeMs = num(v["params"], "studioDelayTimeMs", 320.0);
+    item.studioDelayFeedback = num(v["params"], "studioDelayFeedback", 0.35);
+    item.studioDelayTone = num(v["params"], "studioDelayTone", 0.5);
+    item.studioDelaySpread = num(v["params"], "studioDelaySpread", 0.0);
+    item.studioDelayMod = num(v["params"], "studioDelayMod", 0.0);
+    item.studioDelayDensity = num(v["params"], "studioDelayDensity", 0.0);
+    item.studioDelayDucking = num(v["params"], "studioDelayDucking", 0.0);
+    item.studioDelayModRate = num(v["params"], "studioDelayModRate", 0.5);
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);
     item.chorusSpread = num(v["params"], "chorusSpread", 1.0);

@@ -674,6 +674,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.conv.prepare(chainRate);
   block.cab.prepare(chainRate);
   block.wave.prepare(chainRate);
+  block.studioDelay.prepare(chainRate);
   block.vol.prepare(chainRate);
 }
 
@@ -1535,6 +1536,8 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         block->cab.process(buffer);
       else if (block->effectKind == EffectKind::Wave)
         block->wave.process(buffer);
+      else if (block->effectKind == EffectKind::StudioDelay)
+        block->studioDelay.process(buffer);
       else if (block->effectKind == EffectKind::Volume)
         block->vol.process(buffer);
       else

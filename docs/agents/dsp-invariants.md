@@ -381,3 +381,35 @@ harness, not a short-render peak cap.
   nothing) — 2× faster than
   commenting stages in and out of a 400-line function.
 
+## StudioDelay (17-mode modelled delay) — invariants
+- **Per-mode laws are contracts.** Each of the 17 modes (`StudioDelay::modeName`) has a
+  signature stage set (LCG noise-LFO trio / 4-pt wobble / BBD `fc ∝ 1/T` / 13-pole LP
+  cascade / Schroeder allpass diffusion / exp-quant soft-clip LUT / 3-band ducking /
+  8.24 fixed-point LFO / polyphase resampler / phaser ladder). `DspTests
+  StudioDelayTest.All17ModesAreBoundedAndFinite` sweeps every mode with full
+  mod+density+ducking and asserts the output stays bounded + finite — extend it if a
+  mode's loop gain or delay base changes.
+- **The 13-pole tone cascade multiplies `alpha^13` on a transient.** A dirac's peak
+  through 13 cascaded 1-poles is `alpha^13` *regardless of the per-pole cutoff* — so an
+  aggressive `toneAlpha` (0.475 at tone=0.5) brick-walls the repeats to ~5e-7 (the
+  `ModKnobWaversTheTap` failure that shipped as a silent-echo bug). The Tone knob maps
+  `toneAlpha = 1.0 - 0.1*tone` (alpha 1.0→0.9, gentle) so the cascade darkens without
+  killing; a dirac peak stays 1.0→0.25 across the knob. Rule: any N-pole cascade used as
+  a *tone* (not a hard brick wall) must keep per-pole alpha high, or the transient peak
+  collapses as `alpha^N`.
+- **Feedback loop gain < 1.** The repeat loop is `data[w] = dry + fb*y` with `fb ≤
+  kMaxFeedback (0.9)`; the diffusion allpass gains cap below 1 (0.98) and the exp-quant
+  soft-clip LUT keeps the tape path bounded. `StudioDelayTest.OutputStaysBoundedAndFinite`
+  (Tape mode, high fb + mod + density) is the guard.
+- **`Params` is a positional aggregate.** `ChainBlock::studioDelayParams()` mirrors the
+  field order `{timeMs, feedback, tone, spread, mod, modRate, mode, density, ducking,
+  dcBlock}` *exactly*; `modRate` is stored **0..1** (→ Hz via `modRateHz()`), `density`
+  is **0..4** (the sub-variant axis), `mode` is the 7th (int). A field-order mismatch
+  here is a silent narrowing-conversion warning that lands the wrong value in the engine
+  (this was the first build failure) — keep the mirror and the test `setParams({...})`
+  calls in lockstep.
+- **The test `render()` helper returns channel 0 in order.** A channel-interleaved
+  output makes `out[tap]` miss the tap sample (a dirac echo reads as 0 even when the
+  engine is correct) — the `DelayedEchoIsAudible`/`FeedbackDecays` failures that were a
+  harness bug, not the engine. Same class as the AudioBuffer `clear()` rule above.
+

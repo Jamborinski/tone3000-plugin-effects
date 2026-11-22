@@ -260,6 +260,16 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("delayMmRateHz", block.delayMmRateHz, nullptr);
       blockState.setProperty("delayMagRateHz", block.delayMagRateHz, nullptr);
       blockState.setProperty("delayRateHz", block.delayRateHz, nullptr);
+      blockState.setProperty("studioDelayMode", block.studioDelayMode, nullptr);
+      blockState.setProperty("studioDelayTimeMs", block.studioDelayTimeMs, nullptr);
+      blockState.setProperty("studioDelayFeedback", block.studioDelayFeedback, nullptr);
+      blockState.setProperty("studioDelayTone", block.studioDelayTone, nullptr);
+      blockState.setProperty("studioDelaySpread", block.studioDelaySpread, nullptr);
+      blockState.setProperty("studioDelayMod", block.studioDelayMod, nullptr);
+      blockState.setProperty("studioDelayDensity", block.studioDelayDensity, nullptr);
+      blockState.setProperty("studioDelayDucking", block.studioDelayDucking, nullptr);
+      blockState.setProperty("studioDelayModRate", block.studioDelayModRate, nullptr);
+      blockState.setProperty("studioDelayDcBlock", block.studioDelayDcBlock, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
       blockState.setProperty("compKnee", block.compKnee, nullptr);
@@ -491,6 +501,25 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.delayDamping = juce::jlimit(Delay::kMinDamping, Delay::kMaxDamping,
                                         static_cast<double>(
                                             blockState.getProperty("delayDamping", 0.0)));
+      block.studioDelayMode = juce::jlimit(0, StudioDelay::kNumModes - 1,
+                                           static_cast<int>(blockState.getProperty("studioDelayMode", 0)));
+      block.studioDelayTimeMs = juce::jlimit(StudioDelay::kMinTimeMs, StudioDelay::kMaxTimeMs,
+                                             static_cast<double>(blockState.getProperty("studioDelayTimeMs", 320.0)));
+      block.studioDelayFeedback = juce::jlimit(StudioDelay::kMinFeedback, StudioDelay::kMaxFeedback,
+                                               static_cast<double>(blockState.getProperty("studioDelayFeedback", 0.35)));
+      block.studioDelayTone = juce::jlimit(0.0, 1.0,
+                                           static_cast<double>(blockState.getProperty("studioDelayTone", 0.5)));
+      block.studioDelaySpread = juce::jlimit(0.0, 1.0,
+                                             static_cast<double>(blockState.getProperty("studioDelaySpread", 0.0)));
+      block.studioDelayMod = juce::jlimit(0.0, 1.0,
+                                          static_cast<double>(blockState.getProperty("studioDelayMod", 0.0)));
+      block.studioDelayDensity = juce::jlimit(0.0, StudioDelay::kMaxDensity,
+                                              static_cast<double>(blockState.getProperty("studioDelayDensity", 0.0)));
+      block.studioDelayDucking = juce::jlimit(0.0, 1.0,
+                                              static_cast<double>(blockState.getProperty("studioDelayDucking", 0.0)));
+      block.studioDelayModRate = juce::jlimit(0.0, 1.0,
+                                              static_cast<double>(blockState.getProperty("studioDelayModRate", 0.5)));
+      block.studioDelayDcBlock = static_cast<bool>(blockState.getProperty("studioDelayDcBlock", 1));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -628,6 +657,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                               block.cabHighB, block.cabPunchB);
       block.cab.setAutoAlign(block.cabAutoAlign);
       block.delay.setParams({block.delayTimeMs, block.delayFeedback, block.delayDamping});
+      block.studioDelay.setParams(block.studioDelayParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,

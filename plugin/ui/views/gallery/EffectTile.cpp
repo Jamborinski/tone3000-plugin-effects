@@ -189,7 +189,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
                        : (block.effectKind == "delay" ||
                           block.effectKind == "chorus" ||
-                          block.effectKind == "tremolo" ? 5
+                          block.effectKind == "tremolo" ||
+                          block.effectKind == "studioDelay" ? 5
                           : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
                              : (block.effectKind == "wave" ? 5
@@ -492,6 +493,38 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              " -- click to switch to the next mode");
       modeCycle_.onClick = [this] {
         this->enterDelayMode((this->block_.delayMode + 1) % Delay::kNumModes);
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
+  if (block_.effectKind == "studioDelay") {
+    // 17 modelled delay characters (the reference-style mode set). The mode
+    // combo drives studioDelayMode; density/ducking/modRate persist in state
+    // (round-trip) and are not on this face yet.
+    for (int m = 0; m < StudioDelay::kNumModes; ++m)
+      modeCombo_.addItem(StudioDelay::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, StudioDelay::kNumModes - 1, block_.studioDelayMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "studioDelayMode", (double)m);
+        this->block_.studioDelayMode = m;
+      }
+    };
+    modeCombo_.setHelpText("Studio Delay mode (17 modelled delay characters)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(StudioDelay::modeName(juce::jlimit(
+          0, StudioDelay::kNumModes - 1, block_.studioDelayMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.studioDelayMode + 1) % StudioDelay::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "studioDelayMode", (double)nm);
+        this->block_.studioDelayMode = nm;
+        modeCycle_.setButtonText(StudioDelay::modeName(nm));
       };
       addAndMakeVisible(modeCycle_);
     }

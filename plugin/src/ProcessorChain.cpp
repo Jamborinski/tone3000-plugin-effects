@@ -1542,6 +1542,14 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     int delaySubdivision = 6;
     bool delaySynced = false;
 
+    // Studio Delay (EffectKind::StudioDelay) — 17-mode modelled delay.
+    int studioDelayMode = 0;
+    double studioDelayTimeMs = 320.0, studioDelayFeedback = 0.35,
+        studioDelayTone = 0.5, studioDelaySpread = 0.0;
+    double studioDelayMod = 0.0, studioDelayDensity = 0.0,
+        studioDelayDucking = 0.0, studioDelayModRate = 0.5;
+    bool studioDelayDcBlock = true;
+
     double chorusRateHz = 0.8, chorusDepthMs = 1.5, chorusSpread = 1.0;
     double chorusTone = 0.5;
     int chorusWave = 0;
@@ -1700,6 +1708,16 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.delayFeedback = block->delayFeedback;
           row.delayDamping = block->delayDamping;
           row.delaySpread = block->delaySpread;
+          row.studioDelayMode = block->studioDelayMode;
+          row.studioDelayTimeMs = block->studioDelayTimeMs;
+          row.studioDelayFeedback = block->studioDelayFeedback;
+          row.studioDelayTone = block->studioDelayTone;
+          row.studioDelaySpread = block->studioDelaySpread;
+          row.studioDelayMod = block->studioDelayMod;
+          row.studioDelayDensity = block->studioDelayDensity;
+          row.studioDelayDucking = block->studioDelayDucking;
+          row.studioDelayModRate = block->studioDelayModRate;
+          row.studioDelayDcBlock = block->studioDelayDcBlock;
           row.chorusRateHz = block->chorusRateHz;
           row.chorusDepthMs = block->chorusDepthMs;
           row.chorusSpread = block->chorusSpread;
@@ -1921,6 +1939,16 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("delayFeedback", row.delayFeedback);
         params->setProperty("delayDamping", row.delayDamping);
         params->setProperty("delaySpread", row.delaySpread);
+        params->setProperty("studioDelayMode", row.studioDelayMode);
+        params->setProperty("studioDelayTimeMs", row.studioDelayTimeMs);
+        params->setProperty("studioDelayFeedback", row.studioDelayFeedback);
+        params->setProperty("studioDelayTone", row.studioDelayTone);
+        params->setProperty("studioDelaySpread", row.studioDelaySpread);
+        params->setProperty("studioDelayMod", row.studioDelayMod);
+        params->setProperty("studioDelayDensity", row.studioDelayDensity);
+        params->setProperty("studioDelayDucking", row.studioDelayDucking);
+        params->setProperty("studioDelayModRate", row.studioDelayModRate);
+        params->setProperty("studioDelayDcBlock", row.studioDelayDcBlock);
         params->setProperty("chorusRateHz", row.chorusRateHz);
         params->setProperty("chorusDepthMs", row.chorusDepthMs);
         params->setProperty("chorusSpread", row.chorusSpread);
@@ -2526,7 +2554,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2547,7 +2575,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -2672,6 +2700,41 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->delayRateHz =
         juce::jlimit(Delay::kRateMinHz, Delay::kRateMaxHz, value);
     block->delay.setParams(block->delayParams());
+  } else if (param == "studioDelayMode") {
+    block->studioDelayMode = juce::jlimit(0, StudioDelay::kNumModes - 1, (int)value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayTimeMs") {
+    block->studioDelayTimeMs =
+        juce::jlimit(StudioDelay::kMinTimeMs, StudioDelay::kMaxTimeMs, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayFeedback") {
+    block->studioDelayFeedback =
+        juce::jlimit(StudioDelay::kMinFeedback, StudioDelay::kMaxFeedback, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayTone") {
+    block->studioDelayTone =
+        juce::jlimit(StudioDelay::kMinTone, StudioDelay::kMaxTone, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelaySpread") {
+    block->studioDelaySpread =
+        juce::jlimit(StudioDelay::kMinSpread, StudioDelay::kMaxSpread, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayMod") {
+    block->studioDelayMod =
+        juce::jlimit(StudioDelay::kMinMod, StudioDelay::kMaxMod, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayDensity") {
+    block->studioDelayDensity =
+        juce::jlimit(StudioDelay::kMinDensity, StudioDelay::kMaxDensity, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayDucking") {
+    block->studioDelayDucking =
+        juce::jlimit(StudioDelay::kMinDucking, StudioDelay::kMaxDucking, value);
+    block->studioDelay.setParams(block->studioDelayParams());
+  } else if (param == "studioDelayModRate") {
+    block->studioDelayModRate =
+        juce::jlimit(0.0, 1.0, value);
+    block->studioDelay.setParams(block->studioDelayParams());
   } else if (param == "chorusRateHz") {
     block->chorusRateHz =
         juce::jlimit(Chorus::kMinRateHz, Chorus::kMaxRateHz, value);
