@@ -1359,7 +1359,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     const bool isBoost = (b.overdriveMode == 8);
     for (int ki = 0; ki < static_cast<int>(st.knobs().size()); ++ki) {
       st.knobs()[ki]->setVisible(true);
-      st.knobs()[ki]->setEnabled(!(isBoost && ki == 4));
+      const bool disabled = isBoost && ki == 4;
+      st.knobs()[ki]->setEnabled(!disabled);
+      st.knobs()[ki]->setAlpha(disabled ? 0.4f : 1.0f);
     }
   } else {
     modeLine = "Tone";
