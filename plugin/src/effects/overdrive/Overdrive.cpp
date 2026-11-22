@@ -29,8 +29,9 @@ float Overdrive::mirrorPoly(float x) {
 
 const char* Overdrive::modeName(int index) {
   static const char* names[kNumModes] = {
-      "Screamer 808", "Screamer 9", "Nashville Drive",
-      "Mixer Distortion", "Big Fuzz"};
+      "Screamer 808", "Screamer 9", "Nashville Drive", "Overseer DS",
+      "Mixer Distortion", "Big Fuzz",
+      "Germanium Boost"};
   return names[juce::jlimit(0, kNumModes - 1, index)];
 }
 
@@ -57,10 +58,14 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
       // this PedalDef is a placeholder so pedal() stays in-bounds.
       {"Nashville Drive", 4.5f, 1.0f, 1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
        0.f, 0.f, 1.0f, 16000.f, 0.9999f, 0.f},
+      {"Overseer DS",    2.8f, 0.90f, 14.0f, 2.8f, 15000.f,  800.f, 0.f, false, false, false,
+       0.f, 0.f, 0.55f, 7500.f, 0.9999f, 0.f},
       {"Mixer Distortion", 2.3f, 0.95f, 18.0f, 3.6f, 14000.f,  700.f, 0.f, false, false, false,
        0.f, 0.f, 0.60f, 7000.f, 0.9999f, 0.f},
       {"Big Fuzz",       2.0f, 1.05f, 18.0f, 4.8f, 11000.f,  380.f, 0.f, false, false, true,
        0.f, 0.f, 0.62f, 6000.f, 0.9999f, 0.f},
+      {"Germanium Boost", 4.0f, 1.0f, 0.f, 0.f, 0.f, 0.f, 0.f, false, false, false,
+       0.f, 0.f, 0.f, 0.f, 0.f, 4.0f},
   };
   return kPedals[juce::jlimit(0, kNumModes - 1, mode)];
 }
@@ -130,7 +135,7 @@ void Overdrive::setParams(const Params& p) {
     // the only tone mechanism. For the other modes the cutoff slides toneHi
     // (bright) -> toneLo (dark) as TONE rises.
     const int m0 = params_.mode;
-    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 4);
+    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 3 || m0 == 5);
     const float fc = toneStackMode ? def_->toneHiHz
                                    : def_->toneHiHz * std::pow(def_->toneLoHz / def_->toneHiHz, t);
     toneAlpha_ = 1.0f - std::exp(-2.0f * pi * fc / sr);
@@ -200,14 +205,15 @@ void Overdrive::setParams(const Params& p) {
     uni(0); uni(1); uni(2);
     const int m = params_.mode;
     const bool toneActive =
-        (m == 0 || m == 1 || m == 4);  // Screamer 808/9 + Big Fuzz; 3 (Mixer) no tone
+        (m == 0 || m == 1 || m == 3 || m == 5);  // Screamer 808/9, Overseer DS, Big Fuzz; 4 (Mixer) no tone
     if (toneActive && sampleRate_ > 0.0) {
       const float s = t;  // all tone knobs: TONE=0 dark, TONE=1 bright
       float lf = 0, lg = 0, hf = 0, hg = 0, mf = 0, mq = 0.7071f, mg = 0;
       switch (m) {
         case 0:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // Screamer 808: high shelf 800 Hz
         case 1:         lf = 500; lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // Screamer 9: high shelf 800 Hz
-        case 4:         lf = 200; lg = 4.0; hf = 5000; hg = 2.8; mf = 0; mq = 0.7071f; mg = 0; break; // Big Fuzz: warm (LF shelf 200 Hz +4 dB) + HF shelf
+        case 3:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Overseer DS: high shelf 2500 Hz
+        case 5:         lf = 200; lg = 4.0; hf = 5000; hg = 2.8; mf = 0; mq = 0.7071f; mg = 0; break; // Big Fuzz: warm (LF shelf 200 Hz +4 dB) + HF shelf
         default: break;
       }
       if (lg != 0.0f) {
@@ -236,7 +242,12 @@ void Overdrive::setParams(const Params& p) {
     // (Facial Fuzz removed — no fixed HF shelf mode anymore)
   }
 
-  // (Germanium Boost mode removed — no tilt block needed)
+  // Germanium Boost (mode 6): a clean high-shelf treble boost (500 Hz up). The
+  // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). No clip, no drive path.
+  if (def_->boostGain > 0.0f && sampleRate_ > 0.0) {
+    const float boostDb = 18.0f * static_cast<float>(params_.drive);
+    trebleBoost_ = odrBiquad(juce::IIRCoefficients::makeHighShelf(sampleRate_, 500.0, 0.7071, (double)boostDb));
+  }
 }
 
 int Overdrive::latencySamples() const { return 0; }  // all causal -> zero latency
@@ -281,19 +292,7 @@ void Overdrive::process(juce::AudioBuffer<float>& buffer) {
         const float a1 = trebleBoost_.a1, a2 = trebleBoost_.a2;
         const float y = b0 * x + b1 * st[0] + b2 * st[1] - a1 * st[2] - a2 * st[3];
         st[1] = st[0]; st[0] = x; st[3] = st[2]; st[2] = y;
-        // Tilt (TONE knob): two peak filters (200 Hz + 3000 Hz) with separate
-        // state (toneStackS_ offset 12..19).
-        float xt = y;
-        for (int ti = 0; ti < 2; ++ti) {
-          const Biquad& tb = (ti == 0) ? tiltLow_ : tiltHigh_;
-          const float tb0 = tb.b0, tb1 = tb.b1, tb2 = tb.b2;
-          const float ta1 = tb.a1, ta2 = tb.a2;
-          float* tst = &toneStackS_[12 * static_cast<size_t>(ch) + 12 + 4 * ti];
-          const float ty = tb0 * xt + tb1 * tst[0] + tb2 * tst[1] - ta1 * tst[2] - ta2 * tst[3];
-          tst[1] = tst[0]; tst[0] = xt; tst[3] = tst[2]; tst[2] = ty;
-          xt = ty;
-        }
-        out[i] = xt * levelGain_;
+        out[i] = y * levelGain_;
         continue;
       }
 

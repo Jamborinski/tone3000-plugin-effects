@@ -143,8 +143,10 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Screamer 808 -- a hard, biting overdrive with a bright, lifted top",
       "Screamer 9 -- a hotter, more open screamer with mid growl",
       "Nashville Drive -- a 4558-opamp natural overdrive: a warm, singing core with a treble-boost spectrum",
+      "Overseer DS -- a hard, aggressive distortion with a bright, tilted top",
       "Mixer Distortion -- a huge, heavy, saturated high-gain wall",
-      "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top"};
+      "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top",
+      "Germanium Boost -- a clean high-shelf treble boost (Drive sets the amount)"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -1991,12 +1993,6 @@ void NodeView::layoutStripKnobs() {
   } else {
     for (int i = 0; i < n; ++i)
       st.knobs()[i]->setBounds(x0 + i * cw, knobTop, cw, kh);
-  }
-  // Overdrive: the mode button sits in the knob row (right of Level) instead
-  // of the header — the user just sees the pedal name + Drive/Tone/Level.
-  if (st.modeB().isVisible() && !st.name().isVisible() && !st.loadNam().isVisible()) {
-    const int btnW = juce::jmin(140, cw);
-    st.modeB().setBounds(x0 + n * cw + 4, knobTop + (kh - 26) / 2, btnW, 26);
   }
 
   // NAM Amp face: Load-NAM + EQ-Pos buttons to the right of the gain trio,

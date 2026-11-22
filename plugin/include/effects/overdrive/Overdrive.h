@@ -65,7 +65,7 @@
 class Overdrive {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 5;
+  static constexpr int kNumModes = 7;
   static constexpr int kOdr1Mode = 2;   // the ODR-1 "Nashville Drive" engine
   // The fixed internal input feed: a +12 dBu line-level source (the user's
   // interface is set to +12 dBu) is driven into the pedal internally, so the
