@@ -1491,6 +1491,9 @@ void NodeView::syncStrip() {
   st.name().setFont(titleFont());
   st.name().setColour(juce::Label::textColourId, theme::kWhite);
   st.name().setVisible(true);
+  // Overdrive: hide the kind label (the mode bar IS the title).
+  if (b->isEffect && b->effectKind == "overdrive")
+    st.name().setVisible(false);
   st.power().onClick = [this, id] { togglePower(id); };
   st.power().setVisible(true);
   st.remove().setVisible(b->isEffect);
