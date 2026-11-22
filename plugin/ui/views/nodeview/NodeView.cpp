@@ -1387,6 +1387,21 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.convIr().setVisible(false);
     st.loadIr().setVisible(false);
     st.settingsExport().setVisible(false);
+    // Grey out inactive tone-stack knobs on every selection (not just rebuild).
+    if (b.ampToneStackStyle >= 0 &&
+        b.ampToneStackStyle < AmpHeadToneStack::numToneStacks()) {
+      const int bands = AmpHeadToneStack::activeBands(b.ampToneStackStyle);
+      for (int band = 0; band < 3; ++band) {
+        const size_t ki = (size_t)(1 + band);
+        const bool active = ((bands >> band) & 1) != 0;
+        if (ki < st.knobs().size()) {
+          st.knobs()[ki]->setEnabled(active);
+          st.knobs()[ki]->setAlpha(active ? 1.0f : theme::kDisabledOpacity);
+          if (!active)
+            st.knobs()[ki]->setValue(0.5f);
+        }
+      }
+    }
   } else if (k == "convolution") {
     // The convolver has no mode axis: the line shows the kind, and the
     // waveform preview + IR loader fill the body (m01868).
@@ -2033,6 +2048,26 @@ void NodeView::layoutStripKnobs() {
     };
     // Graphic EQ row (5 bands); leaves 16px above for its group label.
     layRow(st.eqSliders(), knobTop + kh + 18);
+  }
+  // NAM Amp: re-apply the tone-stack grey-out as the LAST step so nothing
+  // after this can re-enable the knobs (fixes the un-grey on re-select).
+  if (st.loadNam().isVisible() && !cab) {
+    const auto* b = services_.chain.state().findBlock(
+        model_.selectedId);
+    if (b && b->isNamAmp && b->ampToneStackStyle >= 0 &&
+        b->ampToneStackStyle < AmpHeadToneStack::numToneStacks()) {
+      const int bands = AmpHeadToneStack::activeBands(b->ampToneStackStyle);
+      for (int band = 0; band < 3; ++band) {
+        const size_t ki = (size_t)(1 + band);
+        const bool active = ((bands >> band) & 1) != 0;
+        if (ki < st.knobs().size()) {
+          st.knobs()[ki]->setEnabled(active);
+          st.knobs()[ki]->setAlpha(active ? 1.0f : theme::kDisabledOpacity);
+          if (!active)
+            st.knobs()[ki]->setValue(0.5f);
+        }
+      }
+    }
   }
 }
 
