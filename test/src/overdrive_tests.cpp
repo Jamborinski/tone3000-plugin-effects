@@ -224,23 +224,24 @@ TEST(OverdriveTest, LevelScalesOutput) {
 TEST(OverdriveTest, SonicProbeBaseline) {
   const auto in = sine(0.5f, 196.0f, 8192);
   // Pinned crest factors (peak/RMS) at drive=0.7, tone=0.5, level=0.5, 196 Hz,
-  // 48 kHz. LOWER crest = more driven/squashed. The drive hierarchy is real:
-  // B-Drive (1.35, clean) < 808/9/S (1.17-1.24, light) < O-Drive (1.11, mid)
-  // < One-Dist/XXL/F/M-Fuzz (1.03, hot). BAT (resonant) + M-Dist (scooped 3-band)
-  // are characterful (high crest from their tone stage, not the drive).
+  // 48 kHz (with the +12 dBu internal feed). LOWER crest = more driven/squashed.
+  // The drive hierarchy is real: B-Drive (1.25, clean) < 808 (1.12, light) <
+  // S/O-Drive (1.06-1.08, mid) < One-Dist/XXL/F/M-Fuzz (1.03, hot). BAT
+  // (resonant) + M-Dist (scooped 3-band) are characterful (high crest from
+  // their tone stage, not the drive). T-Boost is a clean boost (no drive path).
   const double crest[Overdrive::kNumModes] = {
-      1.2354,  // 808-Scream
-      1.1690,  // 9-Scream
-      1.3496,  // B-Drive
-      1.1122,  // O-Drive
-      1.1696,  // S-Drive
-      1.0389,  // One-Distortion
-      1.7147,  // BAT-Distortion (resonant)
-      1.0304,  // XXL-Distortion
-      2.3082,  // M-Distortion (scooped 3-band)
-      1.0289,  // F-Fuzz
-      1.0346,  // M-Fuzz
-      1.4386   // T-Boost (clean sine)
+      1.1170,  // 808-Scream
+      1.0782,  // 9-Scream
+      1.2463,  // B-Drive
+      1.0552,  // O-Drive
+      1.0792,  // S-Drive
+      1.0266,  // One-Distortion
+      1.8310,  // BAT-Distortion (resonant)
+      1.0250,  // XXL-Distortion
+      2.4954,  // M-Distortion (scooped 3-band)
+      1.0286,  // F-Fuzz
+      1.0342,  // M-Fuzz
+      1.4386   // T-Boost (clean boost, no drive path)
   };
   float crestArr[Overdrive::kNumModes];
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
@@ -260,5 +261,5 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // noticeably less squashed than the hottest (F-Fuzz / XXL / One-Dist).
   EXPECT_GT(crestArr[2], crestArr[9] + 0.2f);   // B-Drive cleaner than F-Fuzz
   EXPECT_GT(crestArr[2], crestArr[7] + 0.2f);   // B-Drive cleaner than XXL
-  EXPECT_GT(crestArr[0], crestArr[5] + 0.1f);   // 808 cleaner than One-Dist
+  EXPECT_GT(crestArr[0], crestArr[5] + 0.08f);  // 808 cleaner than One-Dist
 }

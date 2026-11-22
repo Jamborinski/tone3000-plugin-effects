@@ -213,6 +213,8 @@ struct CellState {
   int delayMode = 0;
   int compMode = 0;
   int reverbMode = 0;
+  int overdriveMode = 0;  // the 12-pedal drive multimeter: the icon re-resolves
+                          // (distortion/fuzz/overdrive face) on a mode cycle.
   // Tone-block classification (NAM/IR + gear) — the cell face is type-based:
   // pedal NAM -> overdrive, other NAM -> amp, IR -> speaker (m02397).
   // `tone` distinguishes tone blocks from effects: `kind` carries `effectKind`
@@ -254,6 +256,7 @@ const char* kindSvg(const juce::String& k) {
 // LIVE block state so cycling e.g. plate -> digital reverb changes the cell
 // face (m02397).
 const char* cellAudioSvg(const CellState& s) {
+  if (s.kind == "overdrive") return overdriveNodeIconFor(s.overdriveMode);
   if (const char* svg = audioNodeIconFor(effectKindFromString(s.kind), s.delayMode,
                                          s.compMode, s.reverbMode))
     return svg;
@@ -890,6 +893,7 @@ void NodeView::fillCellsFrom(const std::vector<ChainItem>& lane) {
       cs.delayMode = (int)it.delayMode;
       cs.compMode = (int)it.compMode;
       cs.reverbMode = (int)it.reverbMode;
+      cs.overdriveMode = (int)it.overdriveMode;
       cs.tone = it.isTone();
       cs.toneIsIr = !it.isEffect && it.tone.format.equalsIgnoreCase("ir");
       cs.toneIsPedal =

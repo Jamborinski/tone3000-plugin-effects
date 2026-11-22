@@ -47,27 +47,30 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
       // (deep fuzz). softK is the saturation depth, clipT the hard ceiling,
       // driveMax the input push -- together they make the pedals genuinely
       // distinct (the user's "some should sound a LOT more overdriven").
-      {"808-Scream",     4.5f, 1.5f,  6.0f, 1.0f, 16000.f,  900.f, 0.f, false, false, false,
+      // The preGain is calibrated FOR the +12 dBu internal feed (kInternalInputDb):
+      // it's halved vs a line-unity feed so the net drive breaks up more than a
+      // clean pedal without flattening the per-pedal character.
+      {"808-Scream",     4.5f, 0.75f, 6.0f, 1.0f, 16000.f,  900.f, 0.f, false, false, false,
        0.f, 0.f, 0.45f, 8000.f, 0.9999f, 0.f},
-      {"9-Scream",       4.5f, 1.6f,  7.0f, 1.2f, 18000.f, 1150.f, 0.f, false, false, false,
+      {"9-Scream",       4.5f, 0.80f, 7.0f, 1.2f, 18000.f, 1150.f, 0.f, false, false, false,
        0.f, 0.f, 0.48f, 8500.f, 0.9999f, 0.f},
-      {"B-Drive",        4.5f, 1.3f,  4.0f, 0.7f, 20000.f, 1200.f, 0.f, false, false, false,
+      {"B-Drive",        4.5f, 0.65f, 4.0f, 0.7f, 20000.f, 1200.f, 0.f, false, false, false,
        0.f, 0.f, 0.52f, 9000.f, 0.9999f, 0.f},
-      {"O-Drive",        4.0f, 1.7f,  8.0f, 1.5f, 15000.f,  800.f, 0.f, false, false, false,
+      {"O-Drive",        4.0f, 0.85f, 8.0f, 1.5f, 15000.f,  800.f, 0.f, false, false, false,
        0.f, 0.f, 0.45f, 7000.f, 0.9999f, 0.f},
-      {"S-Drive",        4.3f, 1.6f,  7.0f, 1.2f, 16000.f,  900.f, 0.f, false, false, false,
+      {"S-Drive",        4.3f, 0.80f, 7.0f, 1.2f, 16000.f,  900.f, 0.f, false, false, false,
        0.f, 0.f, 0.45f, 8000.f, 0.9999f, 0.f},
-      {"One-Distortion", 2.8f, 1.8f, 14.0f, 2.8f, 15000.f,  800.f, 0.f, false, false, false,
+      {"One-Distortion", 2.8f, 0.90f, 14.0f, 2.8f, 15000.f,  800.f, 0.f, false, false, false,
        0.f, 0.f, 0.55f, 7500.f, 0.9999f, 0.f},
-      {"BAT-Distortion", 2.9f, 1.8f, 13.0f, 2.6f, 12000.f,  600.f, 2.5f, true, false, false,
+      {"BAT-Distortion", 2.9f, 0.90f, 13.0f, 2.6f, 12000.f,  600.f, 2.5f, true, false, false,
        0.f, 0.f, 0.55f, 6000.f, 0.9999f, 0.f},
-      {"XXL-Distortion", 2.3f, 1.9f, 18.0f, 3.6f, 14000.f,  700.f, 0.f, false, false, false,
+      {"XXL-Distortion", 2.3f, 0.95f, 18.0f, 3.6f, 14000.f,  700.f, 0.f, false, false, false,
        0.f, 0.f, 0.60f, 7000.f, 0.9999f, 0.f},
-      {"M-Distortion",   3.2f, 1.7f, 11.0f, 2.2f, 18000.f,  800.f, 0.f, false, true, false,
+      {"M-Distortion",   3.2f, 0.85f, 11.0f, 2.2f, 18000.f,  800.f, 0.f, false, true, false,
        0.f, 0.f, 0.50f, 8000.f, 0.9999f, 0.f},
-      {"F-Fuzz",         1.8f, 2.2f, 20.0f, 5.5f, 12000.f,  500.f, 0.f, false, false, true,
+      {"F-Fuzz",         1.8f, 1.10f, 20.0f, 5.5f, 12000.f,  500.f, 0.f, false, false, true,
        0.f, 0.f, 0.65f, 6500.f, 0.9999f, 0.f},
-      {"M-Fuzz",         2.0f, 2.1f, 18.0f, 4.8f, 11000.f,  380.f, 0.f, false, false, true,
+      {"M-Fuzz",         2.0f, 1.05f, 18.0f, 4.8f, 11000.f,  380.f, 0.f, false, false, true,
        0.f, 0.f, 0.62f, 6000.f, 0.9999f, 0.f},
       {"T-Boost",        4.5f, 1.0f,  1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
        0.f, 0.f, 1.0f, 16000.f, 0.9999f, 4.0f},
@@ -116,6 +119,9 @@ void Overdrive::setParams(const Params& p) {
   // drive=0 the gain is 1.0 (clean, no drive); at drive=1 it is driveMax
   // (heavy, deep into the master clip).
   driveGain_ = 1.0f + drivePoly(d) * (def_->driveMax - 1.0f);
+  // The fixed +12 dBu internal feed: the user's interface is set to +12 dBu, so
+  // the pedal is driven at that line level internally (the In knob stays unity).
+  inputTrimGain_ = std::pow(10.0f, static_cast<float>(kInternalInputDb) / 20.0f);
   // Per-pedal soft-clip saturation (the tanh K) + its 1/tanh(K) normalization.
   softClipK_ = def_->softK;
   softClipInv_ =
@@ -184,8 +190,9 @@ void Overdrive::process(juce::AudioBuffer<float>& buffer) {
         continue;
       }
 
-      // Drive push (stage A): the overdrive gain from the drive polynomial.
-      x = (x * preGain) * driveGain_;
+      // Drive push (stage A): the internal +12 dBu feed + the overdrive gain
+      // from the drive polynomial.
+      x = (x * inputTrimGain_ * preGain) * driveGain_;
       // Per-pedal soft-clip (the warm saturation character): tanh(x·K)/tanh(K).
       // Higher K squashes harder (fuzz); low K is a gentle warm bend (clean drive).
       if (softClipK_ > 1e-3f) x = std::tanh(x * softClipK_) * softClipInv_;

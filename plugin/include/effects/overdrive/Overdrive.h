@@ -15,7 +15,8 @@
  * The engine is the shared sub-engine pipeline of a 12-pedal drive multimeter:
  * every pedal runs the same core chain
  *
- *   x = in · preGain · driveGain        (driveGain from the drive polynomial)
+ *   x = in · inputTrim · preGain · driveGain   (inputTrim = the fixed +12 dBu
+ *        internal feed; driveGain from the drive polynomial)
  *   x = tanh(x·softK)/tanh(softK)       (per-pedal soft-clip: the saturation character)
  *   x = clip(x, ±clipT)                 (the per-pedal overdrive ceiling)
  *   x -= bias1
@@ -57,6 +58,10 @@ class Overdrive {
  public:
   static constexpr int kMaxChannels = 2;
   static constexpr int kNumModes = 12;
+  // The fixed internal input feed: a +12 dBu line-level source (the user's
+  // interface is set to +12 dBu) is driven into the pedal internally, so the
+  // block's In knob stays at unity and the pedal breaks up at a sensible level.
+  static constexpr double kInternalInputDb = 12.0;
   static const char* modeName(int index);
 
   struct Params {
@@ -113,6 +118,7 @@ class Overdrive {
   Params params_;
   const PedalDef* def_ = nullptr;
   // Computed in setParams (the knob -> coefficient chain):
+  float inputTrimGain_ = 1.0f; // the fixed +12 dBu internal feed (dbToGain)
   float driveGain_ = 1.0f;   // the overdrive push (1.0 clean .. driveMax)
   float softClipK_ = 0.0f;   // per-pedal soft-clip saturation K
   float softClipInv_ = 1.0f; // 1/tanh(K) (the soft-clip normalization)
