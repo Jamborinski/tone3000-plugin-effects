@@ -91,7 +91,7 @@ void Overdrive::prepare(double sampleRate) {
   postDelta_.assign(kMaxChannels, 0.0f);
   odrCore_.assign(4 * kMaxChannels, 0.0f);
   odrShelf_.assign(8 * kMaxChannels, 0.0f);
-  toneStackS_.assign(12 * kMaxChannels, 0.0f);
+  toneStackS_.assign(24 * kMaxChannels, 0.0f);
   setParams(params_);
 }
 
@@ -264,18 +264,16 @@ void Overdrive::setParams(const Params& p) {
     const float boostDb = 18.0f * static_cast<float>(params_.drive);
     trebleBoost_ = odrBiquad(juce::IIRCoefficients::makeHighShelf(sampleRate_, 500.0, 0.7071, (double)boostDb));
     // Tilt: a low peak (200 Hz) + high peak (3000 Hz) that move in opposite
-    // directions. tilt = (0.5 - TONE) * 2 -> [-1, 1], 0 at noon. Uses
-    // makePeakFilter (works for both + and - gains, unlike makeLowShelf).
+    // directions. tilt = (0.5 - TONE) * 2 -> [-1, 1], 0 at noon.
     const float tilt = (0.5f - t) * 2.0f;
-    const float lfGain = -tilt * 6.0f;  // TONE=0 -> -6 dB (bass cut), TONE=1 -> +6 dB (bass boost)
-    const float hfGain = tilt * 6.0f;   // TONE=0 -> +6 dB (treble boost), TONE=1 -> -6 dB (treble cut)
-    toneStack_[0] = (std::abs(lfGain) < 0.01f)
+    const float lfGain = -tilt * 6.0f;
+    const float hfGain = tilt * 6.0f;
+    tiltLow_ = (std::abs(lfGain) < 0.01f)
         ? Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}
         : odrBiquad(juce::IIRCoefficients::makePeakFilter(sampleRate_, 200.0, 0.7071, (double)lfGain));
-    toneStack_[1] = (std::abs(hfGain) < 0.01f)
+    tiltHigh_ = (std::abs(hfGain) < 0.01f)
         ? Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}
         : odrBiquad(juce::IIRCoefficients::makePeakFilter(sampleRate_, 3000.0, 0.7071, (double)hfGain));
-    toneStack_[2] = Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f};  // no mid peak for the tilt
   }
 }
 

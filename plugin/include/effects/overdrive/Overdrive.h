@@ -173,4 +173,5 @@ class Overdrive {
   // Treble Boost (mode 9): a clean high-shelf treble boost (500 Hz up). The
   // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). No DC law, no clip.
   Biquad trebleBoost_;
+  Biquad tiltLow_, tiltHigh_;  // Germanium Boost tilt (200 Hz + 3000 Hz)
 };
