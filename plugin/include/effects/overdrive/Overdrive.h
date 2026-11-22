@@ -16,7 +16,8 @@
  * every pedal runs the same core chain
  *
  *   x = in · preGain · driveGain        (driveGain from the drive polynomial)
- *   x = clip(x, ±clipT)                 (the master overdrive ceiling)
+ *   x = tanh(x·softK)/tanh(softK)       (per-pedal soft-clip: the saturation character)
+ *   x = clip(x, ±clipT)                 (the per-pedal overdrive ceiling)
  *   x -= bias1
  *   x = tone(x)                         (per-pedal: 1-pole LP / resonant / 3-band)
  *   x *= outGain
@@ -81,9 +82,10 @@ class Overdrive {
  private:
   struct PedalDef {
     const char* name;
-    float clipT;      // master overdrive ceiling (the universal pre-clip)
+    float clipT;      // per-pedal hard-clip ceiling (lower = harder drive)
     float preGain;    // input gain (bring the signal to working level)
     float driveMax;   // max driveGain at drive=1 (the overdrive push)
+    float softK;      // per-pedal soft-clip saturation (0=clean, high=squashed fuzz)
     float toneHiHz;   // tone LP cutoff at tone=0 (bright)
     float toneLoHz;   // tone LP cutoff at tone=1 (dark)
     float toneQ;      // tone resonance (>1 = the resonant BAT)
@@ -112,6 +114,8 @@ class Overdrive {
   const PedalDef* def_ = nullptr;
   // Computed in setParams (the knob -> coefficient chain):
   float driveGain_ = 1.0f;   // the overdrive push (1.0 clean .. driveMax)
+  float softClipK_ = 0.0f;   // per-pedal soft-clip saturation K
+  float softClipInv_ = 1.0f; // 1/tanh(K) (the soft-clip normalization)
   float levelGain_ = 1.0f;   // the level knob (0..2, default 1.0)
   float toneAlpha_ = 0.0f;   // 1-pole tone LP alpha
   float biqB0_ = 0, biqB1_ = 0, biqB2_ = 0, biqA1_ = 0, biqA2_ = 0;  // BAT tone

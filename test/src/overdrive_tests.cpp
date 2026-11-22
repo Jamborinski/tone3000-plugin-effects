@@ -54,6 +54,48 @@ float peak(const std::vector<float>& v, int from = 0) {
   return p;
 }
 
+// DFT single-bin amplitude at `freq` (Hz) over v[from..].
+float dftAmp(const std::vector<float>& v, float freq, int from = 0) {
+  const double w = 2.0 * M_PI * freq / kFs;
+  double re = 0.0, im = 0.0;
+  for (size_t i = static_cast<size_t>(from); i < v.size(); ++i) {
+    re += v[i] * std::cos(w * (static_cast<double>(i) - from));
+    im -= v[i] * std::sin(w * (static_cast<double>(i) - from));
+  }
+  const double n = static_cast<double>(v.size() - from);
+  re *= 2.0 / n;
+  im *= 2.0 / n;
+  return static_cast<float>(std::sqrt(re * re + im * im));
+}
+
+// The 2nd-harmonic / fundamental amplitude ratio -- the "overdriven-ness"
+// metric. A clean drive is near 0; a hot distortion / fuzz is high (a flat,
+// harmonically-rich waveform). This is what "sounds more overdriven" means.
+float harmonicRatio(const std::vector<float>& v, float f0, int from = 0) {
+  const float h1 = dftAmp(v, f0, from);
+  const float h2 = dftAmp(v, 2.0f * f0, from);
+  return h1 > 1e-4f ? h2 / h1 : 0.0f;
+}
+
+// Crest factor = peak / RMS. A pure sine is sqrt(2)~1.414; a saturated
+// square wave is 1.0. LOWER = more driven/squashed. This is the robust
+// "overdriven-ness" metric (captures the whole harmonic spectrum, not just
+// the 2nd, and is not fooled by the tone LP removing high harmonics).
+float crestFactor(const std::vector<float>& v, int from = 0) {
+  double sum = 0.0;
+  int n = 0;
+  float p = 0.0f;
+  for (size_t i = static_cast<size_t>(from); i < v.size(); ++i) {
+    const float x = v[i];
+    sum += static_cast<double>(x) * x;
+    p = std::max(p, std::abs(x));
+    ++n;
+  }
+  if (n == 0) return 0.0f;
+  const float rms = static_cast<float>(std::sqrt(sum / n));
+  return rms > 1e-4f ? p / rms : 0.0f;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -181,29 +223,42 @@ TEST(OverdriveTest, LevelScalesOutput) {
 // 808/9-Scream and F-Fuzz/M-Fuzz, are differentiated by outGain + toneLo).
 TEST(OverdriveTest, SonicProbeBaseline) {
   const auto in = sine(0.5f, 196.0f, 8192);
-  const double expect[Overdrive::kNumModes] = {
-      1.1860,  // 808-Scream
-      1.3052,  // 9-Scream
-      0.7436,  // B-Drive
-      1.0873,  // O-Drive
-      1.1369,  // S-Drive
-      1.2840,  // One-Distortion
-      1.1061,  // BAT-Distortion
-      1.2950,  // XXL-Distortion
-      0.6360,  // M-Distortion
-      0.5024,  // F-Fuzz
-      0.5627,  // M-Fuzz
-      2.0200   // T-Boost
+  // Pinned crest factors (peak/RMS) at drive=0.7, tone=0.5, level=0.5, 196 Hz,
+  // 48 kHz. LOWER crest = more driven/squashed. The drive hierarchy is real:
+  // B-Drive (1.35, clean) < 808/9/S (1.17-1.24, light) < O-Drive (1.11, mid)
+  // < One-Dist/XXL/F/M-Fuzz (1.03, hot). BAT (resonant) + M-Dist (scooped 3-band)
+  // are characterful (high crest from their tone stage, not the drive).
+  const double crest[Overdrive::kNumModes] = {
+      1.2354,  // 808-Scream
+      1.1690,  // 9-Scream
+      1.3496,  // B-Drive
+      1.1122,  // O-Drive
+      1.1696,  // S-Drive
+      1.0389,  // One-Distortion
+      1.7147,  // BAT-Distortion (resonant)
+      1.0304,  // XXL-Distortion
+      2.3082,  // M-Distortion (scooped 3-band)
+      1.0289,  // F-Fuzz
+      1.0346,  // M-Fuzz
+      1.4386   // T-Boost (clean sine)
   };
+  float crestArr[Overdrive::kNumModes];
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     Overdrive d;
     d.prepare(kFs);
     d.setParams({mode, 0.7, 0.5, 0.5});
     const auto out = render(d, in);
     const float p = peak(out, 4096);
-    std::printf("[overdrive-probe] pedal %d (%s) drive=0.7 tone=0.5 peak=%.4f\n",
-                mode, Overdrive::modeName(mode), p);
+    const float cf = crestFactor(out, 4096);
+    crestArr[mode] = cf;
+    std::printf("[overdrive-probe] pedal %2d (%-15s) drive=0.7 tone=0.5 peak=%.4f crest=%.4f\n",
+                mode, Overdrive::modeName(mode), p, cf);
     EXPECT_TRUE(std::isfinite(p));
-    EXPECT_NEAR(p, expect[mode], 0.01f) << "pedal " << mode;
+    EXPECT_NEAR(cf, crest[mode], 0.02f) << "pedal " << mode;
   }
+  // The drive hierarchy the user asked for: the cleanest drive (B-Drive) is
+  // noticeably less squashed than the hottest (F-Fuzz / XXL / One-Dist).
+  EXPECT_GT(crestArr[2], crestArr[9] + 0.2f);   // B-Drive cleaner than F-Fuzz
+  EXPECT_GT(crestArr[2], crestArr[7] + 0.2f);   // B-Drive cleaner than XXL
+  EXPECT_GT(crestArr[0], crestArr[5] + 0.1f);   // 808 cleaner than One-Dist
 }

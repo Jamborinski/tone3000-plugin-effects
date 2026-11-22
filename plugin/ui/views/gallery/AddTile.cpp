@@ -3,6 +3,7 @@
 #include "GalleryGeometry.h"
 #include "core/Help.h"
 #include "core/Icons.h"
+#include "core/CustomIcons.h"
 #include "core/Paint.h"
 #include "core/Theme.h"
 
@@ -10,14 +11,8 @@ namespace t3k::ui {
 
 namespace {
 // The add-menu rows show the family artwork (single-tone tint of the label
-// colour); wave keeps its Lucide dot.
-using audio_icons::kChorus;
-using audio_icons::kCompressor;
-using audio_icons::kConvolution;
-using audio_icons::kDelay;
-using audio_icons::kReverb;
-using audio_icons::kTremolo;
-using audio_icons::kVolume;
+// colour); wave keeps its Lucide dot. Icons are referenced by fully-qualified
+// audio_icons::k* / custom_icons::kFx* names.
 }  // namespace
 
 AddTile::Routing AddTile::routingFor(int index, int count) {
@@ -68,7 +63,7 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     items.push_back({.label = "Studio Delay", .icon = std::nullopt, .help = help::Key::addEffectDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioDelay"); }, .svg = audio_icons::kDigitalDelay});
     // Overdrive reuses the distortion icon + its own help key (the 12-pedal
     // drive multimeter; no dedicated icon art yet).
-    items.push_back({.label = "Overdrive", .icon = std::nullopt, .help = help::Key::addEffectOverdrive, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "overdrive"); }, .svg = audio_icons::kCompressor});
+    items.push_back({.label = "Overdrive", .icon = std::nullopt, .help = help::Key::addEffectOverdrive, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "overdrive"); }, .svg = custom_icons::kFxOverdrive});
   }
   for (auto& item : localLoadItems()) items.push_back(std::move(item));
   return items;

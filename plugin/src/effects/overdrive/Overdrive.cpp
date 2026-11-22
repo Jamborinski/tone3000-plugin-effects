@@ -40,31 +40,36 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
   // pipeline (clip -> drive -> tone -> outGain -> postTone -> post) is the
   // same for every pedal; only these seeds differ.
   static const PedalDef kPedals[kNumModes] = {
-      // name           clipT  pre  dmax  hiHz    loHz    Q    res 3bd fz
+      // name           clipT pre  dmax  softK hiHz    loHz    Q    res 3bd fz
       //                b1   b2   outG  postHz    postG   boost
-      {"808-Scream",     4.5f, 2.0f,  9.0f, 16000.f,  900.f, 0.f, false, false, false,
-       0.f, 0.f, 0.40f, 8000.f, 0.9999f, 0.f},
-      {"9-Scream",       4.5f, 2.0f,  9.0f, 18000.f, 1150.f, 0.f, false, false, false,
-       0.f, 0.f, 0.44f, 8500.f, 0.9999f, 0.f},
-      {"B-Drive",        4.5f, 1.5f,  5.0f, 20000.f, 1200.f, 0.f, false, false, false,
-       0.f, 0.f, 0.50f, 9000.f, 0.9999f, 0.f},
-      {"O-Drive",        4.5f, 2.0f,  8.0f, 15000.f,  800.f, 0.f, false, false, false,
-       0.f, 0.f, 0.40f, 7000.f, 0.9999f, 0.f},
-      {"S-Drive",        4.5f, 2.0f,  8.5f, 16000.f,  900.f, 0.f, false, false, false,
-       0.f, 0.f, 0.40f, 8000.f, 0.9999f, 0.f},
-      {"One-Distortion", 4.5f, 2.0f, 10.0f, 15000.f,  800.f, 0.f, false, false, false,
-       0.f, 0.f, 0.40f, 7500.f, 0.9999f, 0.f},
-      {"BAT-Distortion", 4.5f, 2.0f,  8.0f, 12000.f,  600.f, 2.5f, true, false, false,
-       0.f, 0.f, 0.40f, 6000.f, 0.9999f, 0.f},
-      {"XXL-Distortion", 4.5f, 2.0f, 12.0f, 14000.f,  700.f, 0.f, false, false, false,
-       0.f, 0.f, 0.35f, 7000.f, 0.9999f, 0.f},
-      {"M-Distortion",   4.5f, 2.0f,  9.0f, 18000.f,  800.f, 0.f, false, true, false,
-       0.f, 0.f, 0.40f, 8000.f, 0.9999f, 0.f},
-      {"F-Fuzz",         3.0f, 2.5f, 10.0f, 12000.f,  500.f, 0.f, false, false, true,
-       0.f, 0.f, 0.50f, 6500.f, 0.9999f, 0.f},
-      {"M-Fuzz",         3.0f, 2.5f,  9.0f, 11000.f,  380.f, 0.f, false, false, true,
-       0.f, 0.f, 0.56f, 6000.f, 0.9999f, 0.f},
-      {"T-Boost",        4.5f, 1.0f,  1.0f, 16000.f, 16000.f, 0.f, false, false, false,
+      // Character spread (low->high drive): B-Drive (clean) .. 808/9/S/O (light-mid)
+      // .. M-Dist (mid-high) .. BAT/One-Dist (high) .. XXL (very high) .. F/M-Fuzz
+      // (deep fuzz). softK is the saturation depth, clipT the hard ceiling,
+      // driveMax the input push -- together they make the pedals genuinely
+      // distinct (the user's "some should sound a LOT more overdriven").
+      {"808-Scream",     4.5f, 1.5f,  6.0f, 1.0f, 16000.f,  900.f, 0.f, false, false, false,
+       0.f, 0.f, 0.45f, 8000.f, 0.9999f, 0.f},
+      {"9-Scream",       4.5f, 1.6f,  7.0f, 1.2f, 18000.f, 1150.f, 0.f, false, false, false,
+       0.f, 0.f, 0.48f, 8500.f, 0.9999f, 0.f},
+      {"B-Drive",        4.5f, 1.3f,  4.0f, 0.7f, 20000.f, 1200.f, 0.f, false, false, false,
+       0.f, 0.f, 0.52f, 9000.f, 0.9999f, 0.f},
+      {"O-Drive",        4.0f, 1.7f,  8.0f, 1.5f, 15000.f,  800.f, 0.f, false, false, false,
+       0.f, 0.f, 0.45f, 7000.f, 0.9999f, 0.f},
+      {"S-Drive",        4.3f, 1.6f,  7.0f, 1.2f, 16000.f,  900.f, 0.f, false, false, false,
+       0.f, 0.f, 0.45f, 8000.f, 0.9999f, 0.f},
+      {"One-Distortion", 2.8f, 1.8f, 14.0f, 2.8f, 15000.f,  800.f, 0.f, false, false, false,
+       0.f, 0.f, 0.55f, 7500.f, 0.9999f, 0.f},
+      {"BAT-Distortion", 2.9f, 1.8f, 13.0f, 2.6f, 12000.f,  600.f, 2.5f, true, false, false,
+       0.f, 0.f, 0.55f, 6000.f, 0.9999f, 0.f},
+      {"XXL-Distortion", 2.3f, 1.9f, 18.0f, 3.6f, 14000.f,  700.f, 0.f, false, false, false,
+       0.f, 0.f, 0.60f, 7000.f, 0.9999f, 0.f},
+      {"M-Distortion",   3.2f, 1.7f, 11.0f, 2.2f, 18000.f,  800.f, 0.f, false, true, false,
+       0.f, 0.f, 0.50f, 8000.f, 0.9999f, 0.f},
+      {"F-Fuzz",         1.8f, 2.2f, 20.0f, 5.5f, 12000.f,  500.f, 0.f, false, false, true,
+       0.f, 0.f, 0.65f, 6500.f, 0.9999f, 0.f},
+      {"M-Fuzz",         2.0f, 2.1f, 18.0f, 4.8f, 11000.f,  380.f, 0.f, false, false, true,
+       0.f, 0.f, 0.62f, 6000.f, 0.9999f, 0.f},
+      {"T-Boost",        4.5f, 1.0f,  1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
        0.f, 0.f, 1.0f, 16000.f, 0.9999f, 4.0f},
   };
   return kPedals[juce::jlimit(0, kNumModes - 1, mode)];
@@ -111,6 +116,10 @@ void Overdrive::setParams(const Params& p) {
   // drive=0 the gain is 1.0 (clean, no drive); at drive=1 it is driveMax
   // (heavy, deep into the master clip).
   driveGain_ = 1.0f + drivePoly(d) * (def_->driveMax - 1.0f);
+  // Per-pedal soft-clip saturation (the tanh K) + its 1/tanh(K) normalization.
+  softClipK_ = def_->softK;
+  softClipInv_ =
+      (softClipK_ > 1e-3f) ? 1.0f / static_cast<float>(std::tanh(softClipK_)) : 1.0f;
   // Level knob: 0..1 -> 0..2 gain (default 0.5 = 1.0 unity).
   levelGain_ = 2.0f * static_cast<float>(params_.level);
 
@@ -177,7 +186,10 @@ void Overdrive::process(juce::AudioBuffer<float>& buffer) {
 
       // Drive push (stage A): the overdrive gain from the drive polynomial.
       x = (x * preGain) * driveGain_;
-      // The master overdrive ceiling: symmetric hard clamp.
+      // Per-pedal soft-clip (the warm saturation character): tanh(x·K)/tanh(K).
+      // Higher K squashes harder (fuzz); low K is a gentle warm bend (clean drive).
+      if (softClipK_ > 1e-3f) x = std::tanh(x * softClipK_) * softClipInv_;
+      // The per-pedal overdrive ceiling: symmetric hard clamp.
       if (x > clipT) x = clipT;
       else if (x < -clipT) x = -clipT;
       x -= bias1;

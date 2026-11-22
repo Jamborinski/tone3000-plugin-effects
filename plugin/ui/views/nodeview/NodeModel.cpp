@@ -18,9 +18,8 @@ const Kind kKindDelay = {juce::Colour(62, 207, 142), custom_icons::kFxDelay, "De
 // Studio Delay is a delay block (reuses the delay icon) in a lighter teal so it
 // reads as its own node distinct from the plain Delay.
 const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), audio_icons::kDelayNode, "Studio Delay"};
-// Overdrive: a warm red-orange drive node (reuses the compressor icon; no
-// dedicated node art yet).
-const Kind kKindOverdrive = {juce::Colour(230, 96, 60), custom_icons::kFxCompressor, "Overdrive"};
+// Overdrive: a warm red-orange drive node with the clipped-wave distortion glyph.
+const Kind kKindOverdrive = {juce::Colour(230, 96, 60), custom_icons::kFxOverdrive, "Overdrive"};
 const Kind kKindChorus = {juce::Colour(88, 144, 235), custom_icons::kFxChorus, "Chorus"};
 const Kind kKindTremolo = {juce::Colour(116, 160, 245), custom_icons::kFXTremolo, "Trem"};
 const Kind kKindCompressor = {juce::Colour(64, 224, 208), custom_icons::kFxCompressor, "Comp"};
