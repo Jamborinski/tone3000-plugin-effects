@@ -1760,6 +1760,14 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
       };
     }
   }
+  // Germanium Boost (mode 8): grey out the Tone knob on every (re)build.
+  if (b.isEffect && b.effectKind == "overdrive" && b.overdriveMode == 8) {
+    for (auto& k : st.knobs()) { k->setEnabled(true); k->setAlpha(1.0f); }
+    if (st.knobs().size() > 4) {
+      st.knobs()[4]->setEnabled(false);
+      st.knobs()[4]->setAlpha(0.4f);
+    }
+  }
 }
 
 void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
