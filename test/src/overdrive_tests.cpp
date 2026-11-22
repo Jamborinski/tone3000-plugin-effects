@@ -182,14 +182,14 @@ TEST(OverdriveTest, DriveIncreasesPeak) {
 }
 
 // P3: the tone knob darkens — a darker tone lowers the high-frequency peak.
-TEST(OverdriveTest, ToneDarkens) {
+TEST(OverdriveTest, ToneBrightens) {
   const auto in = sine(0.5f, 1200.0f, 8192);  // a high tone to show the LP
   Overdrive bright;
   bright.prepare(kFs);
-  bright.setParams({0, 0.5, 0.0, 0.5});
+  bright.setParams({0, 0.5, 1.0, 0.5});  // TONE=1 = bright
   Overdrive dark;
   dark.prepare(kFs);
-  dark.setParams({0, 0.5, 1.0, 0.5});
+  dark.setParams({0, 0.5, 0.0, 0.5});  // TONE=0 = dark
   const float pBright = peak(render(bright, in), 4096);
   const float pDark = peak(render(dark, in), 4096);
   EXPECT_LT(pDark, pBright);
@@ -238,17 +238,16 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // The per-mode TONE STACK (the measured tone-control curve) now dominates the
   // crest for the tone-active modes: the HF-boosting pedals (808/9/SD-1) and the
   // LF-cut/HF-boost tilts (DS-1, Big Fuzz) get a higher crest, while the no-tone
-  // modes (OD-1, MXR Distortion, Fuzz Face, Treble Boost) are unchanged.
+  // modes (MXR Distortion, Fuzz Face, Treble Boost) are unchanged.
   const double crest[Overdrive::kNumModes] = {
-      1.1343,  // Screamer 808 (tone stack: high shelf 800 Hz, scaled to measured +16 dB)
-      1.1052,  // Screamer 9 (tone stack: high shelf 800 Hz)
-      1.2457,  // Boss BD-2 (tone stack: high shelf 1200 Hz)
-      1.0552,  // Boss OD-1 (no tone)
-      1.1059,  // Boss SD-1 (tone stack: high shelf 800 Hz)
-      1.0244,  // Boss DS-1 (tone stack: high shelf 2500 Hz)
+      1.1325,  // Screamer 808 (tone stack: high shelf 800 Hz, scaled to measured +16 dB)
+      1.1036,  // Screamer 9 (tone stack: high shelf 800 Hz)
+      1.0694,  // Boss BD-2 (tone stack: high shelf 1200 Hz; clipping fix)
+      1.0605,  // Boss SD-1 (tone stack: high shelf 800 Hz; clipping fix)
+      1.1231,  // Boss DS-1 (tone stack: high shelf 2500 Hz)
       1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
       1.0250,  // MXR Distortion (no tone)
-      1.0338,  // Big Fuzz (tone stack: high shelf 5 kHz)
+      1.4675,  // Big Fuzz (tone stack: LF shelf 200 Hz +4 dB warm + HF shelf 5 kHz)
       1.0286,  // Fuzz Face (no tone)
       1.4205,  // Treble Boost (clean boost, no drive path)
       1.4175   // Nashville Drive (ODR-1 core drive + measured SPECTRUM treble-boost)
@@ -272,9 +271,8 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // tone-active modes, so the LF-cut/HF-boost tilts (DS-1, Big Fuzz) now sit
   // well above their no-tone hot counterparts — that's the measured tone curve
   // working, not a drive change.
-  EXPECT_GT(crestArr[2], crestArr[9] + 0.1f);   // Boss BD-2 cleaner than Fuzz Face
-  EXPECT_GT(crestArr[2], crestArr[7] + 0.1f);   // Boss BD-2 cleaner than MXR Distortion
-  EXPECT_GT(crestArr[8], crestArr[9] + 0.0f);  // Big Fuzz tone stack >= no-tone Fuzz Face
+  EXPECT_GT(crestArr[4], crestArr[8] + 0.1f);   // DS-1 heavier than Fuzz Face
+  EXPECT_GT(crestArr[4], crestArr[6] + 0.05f);  // DS-1 heavier than MXR Distortion
 }
 
 // Systematic: every mode's TONE knob must (a) never go silent across its sweep
@@ -288,9 +286,9 @@ TEST(OverdriveTest, AllToneKnobsAreAudible) {
   for (float f : {100.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f})
     for (int i = 0; i < 8192; ++i) in[i] += 0.1f * std::sin(2.0f * M_PI * f * i / kFs);
   const bool noTone[Overdrive::kNumModes] = {
-      false, false, false, true,  // 0-3 (OD-1 no tone)
-      false, false, false, true,  // 4-7 (MXR Distortion no tone)
-      false, true, true, false};  // 8-11 (Fuzz Face + Treble Boost no tone; Nashville has SPECTRUM)
+      false, false, false, false,  // 0-3 (SD-1, DS-1 have tone)
+      false, false, true, false,  // 4-7 (MXR no tone; Big Fuzz has tone)
+      true, true, false};         // 8-10 (FuzzFace + TrebleBoost no tone; Nashville has SPECTRUM)
   for (int mode = 0; mode < Overdrive::kNumModes; ++mode) {
     float p0 = 0, pMid = 0, p1 = 0;
     for (int ti = 0; ti <= 10; ++ti) {

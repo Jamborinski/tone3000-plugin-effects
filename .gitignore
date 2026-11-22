@@ -48,3 +48,4 @@ build-ui-debug/
 .pi/
 SVG Style Images/
 node_modules/
+build-win2/

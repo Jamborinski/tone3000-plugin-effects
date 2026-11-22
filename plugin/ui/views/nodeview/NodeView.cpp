@@ -143,7 +143,6 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Screamer 808 -- a hard, biting overdrive with a bright, lifted top",
       "Screamer 9 -- a hotter, more open screamer with mid growl",
       "Boss BD-2 -- a clean, transparent overdrive with a smooth top",
-      "Boss OD-1 -- a warm, musical overdrive with a rounded core",
       "Boss SD-1 -- a smooth, singing mid-range drive",
       "Boss DS-1 -- a hard, aggressive distortion with a bright, tilted top",
       "Rodent -- a resonant, filter-scooped high-gain distortion",

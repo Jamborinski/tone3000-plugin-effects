@@ -29,8 +29,8 @@ float Overdrive::mirrorPoly(float x) {
 
 const char* Overdrive::modeName(int index) {
   static const char* names[kNumModes] = {
-      "Screamer 808", "Screamer 9", "Boss BD-2", "Boss OD-1", "Boss SD-1",
-      "Boss DS-1", "Rodent", "MXR Distortion",
+      "Screamer 808", "Screamer 9", "Boss BD-2", "Boss SD-1", "Boss DS-1",
+      "Rodent", "MXR Distortion",
       "Big Fuzz", "Fuzz Face", "Treble Boost", "Nashville Drive"};
   return names[juce::jlimit(0, kNumModes - 1, index)];
 }
@@ -54,11 +54,9 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
        0.f, 0.f, 0.45f, 8000.f, 0.9999f, 0.f},
       {"Screamer 9",    4.5f, 0.80f, 7.0f, 1.2f, 18000.f, 1150.f, 0.f, false, false, false,
        0.f, 0.f, 0.48f, 8500.f, 0.9999f, 0.f},
-      {"Boss BD-2",      4.5f, 0.65f, 4.0f, 0.7f, 20000.f, 1200.f, 0.f, false, false, false,
+      {"Boss BD-2",      3.0f, 1.00f, 8.0f, 1.5f, 20000.f, 1200.f, 0.f, false, false, false,
        0.f, 0.f, 0.52f, 9000.f, 0.9999f, 0.f},
-      {"Boss OD-1",      4.0f, 0.85f, 8.0f, 1.5f, 15000.f,  800.f, 0.f, false, false, false,
-       0.f, 0.f, 0.45f, 7000.f, 0.9999f, 0.f},
-      {"Boss SD-1",      4.3f, 0.80f, 7.0f, 1.2f, 16000.f,  900.f, 0.f, false, false, false,
+      {"Boss SD-1",      2.5f, 1.10f, 12.0f, 2.5f, 16000.f,  900.f, 0.f, false, false, false,
        0.f, 0.f, 0.45f, 8000.f, 0.9999f, 0.f},
       {"Boss DS-1",      2.8f, 0.90f, 14.0f, 2.8f, 15000.f,  800.f, 0.f, false, false, false,
        0.f, 0.f, 0.55f, 7500.f, 0.9999f, 0.f},
@@ -72,7 +70,7 @@ const Overdrive::PedalDef& Overdrive::pedal(int mode) {
        0.f, 0.f, 0.65f, 6500.f, 0.9999f, 0.f},
       {"Treble Boost",   4.5f, 1.0f,  1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
        0.f, 0.f, 1.0f, 16000.f, 0.9999f, 4.0f},
-      // Mode 11 ("Nashville Drive" / ODR-1) runs its OWN pipeline (processOdr1);
+      // Mode 10 ("Nashville Drive" / ODR-1) runs its OWN pipeline (processOdr1);
       // this PedalDef is a placeholder so pedal() stays in-bounds. Its fields are
       // never read by the ODR-1 path.
       {"Nashville Drive", 4.5f, 1.0f,  1.0f, 0.0f, 16000.f, 16000.f, 0.f, false, false, false,
@@ -141,8 +139,14 @@ void Overdrive::setParams(const Params& p) {
   if (sampleRate_ > 0.0) {
     const float sr = static_cast<float>(sampleRate_);
     const float pi = static_cast<float>(M_PI);
-    // Tone 1-pole LP: cutoff slides toneHi (bright) -> toneLo (dark).
-    const float fc = def_->toneHiHz * std::pow(def_->toneLoHz / def_->toneHiHz, t);
+    // Tone 1-pole LP: for tone-stack modes (0,1,2,3,4,7) the core LP is fixed
+    // at the brightest cutoff (a light neutral smoothing) so the TONE STACK is
+    // the only tone mechanism. For the other modes the cutoff slides toneHi
+    // (bright) -> toneLo (dark) as TONE rises.
+    const int m0 = params_.mode;
+    const bool toneStackMode = (m0 == 0 || m0 == 1 || m0 == 2 || m0 == 3 || m0 == 4 || m0 == 7);
+    const float fc = toneStackMode ? def_->toneHiHz
+                                   : def_->toneHiHz * std::pow(def_->toneLoHz / def_->toneHiHz, t);
     toneAlpha_ = 1.0f - std::exp(-2.0f * pi * fc / sr);
     // Post tone LP: a light per-pedal post colour.
     postAlpha_ = 1.0f - std::exp(-2.0f * pi * def_->postToneHz / sr);
@@ -163,7 +167,7 @@ void Overdrive::setParams(const Params& p) {
     biqA2_ = (1.0f - al) * a0inv;
   }
 
-  // ---- ODR-1 "Nashville Drive" (mode 11) coefficient chain ----
+  // ---- ODR-1 "Nashville Drive" (mode 10) coefficient chain ----
   // Drive knob -> the 4558 core-drive feedback coeff d, mapped linearly over a
   // STABLE range (|d|<1 keeps the 2-pole state-feedback loop stable). The measured
   // tolerance law d = (0.36t-0.48)/0.35 spans [-1.371, -0.343], so the low end
@@ -204,13 +208,13 @@ void Overdrive::setParams(const Params& p) {
   // A 3-biquad shelf/peak EQ fitted to each pedal's measured tone map
   // (the reference tone-maps), scaled so TONE=0 -> dark, TONE=1 -> bright (all
   // knobs, including the RAT's resonant-LP filter). Unity for no-tone modes
-  // (3, 7, 9, 10).
+  // (6, 8, 9).
   {
     auto uni = [&](int i) { toneStack_[i] = Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}; };
     uni(0); uni(1); uni(2);
     const int m = params_.mode;
     const bool toneActive =
-        (m == 0 || m == 1 || m == 2 || m == 4 || m == 5 || m == 8);  // RAT (6) uses the resonant LP; 3,7,9,10 no tone
+        (m == 0 || m == 1 || m == 2 || m == 3 || m == 4 || m == 7);  // RAT (5) uses the resonant LP; 6,8,9 no tone
     if (toneActive && sampleRate_ > 0.0) {
       const float s = t;  // all tone knobs: TONE=0 dark, TONE=1 bright
       float lf = 0, lg = 0, hf = 0, hg = 0, mf = 0, mq = 0.7071f, mg = 0;
@@ -218,9 +222,9 @@ void Overdrive::setParams(const Params& p) {
         case 0:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // TS-808: high shelf 800 Hz (measured +16 dB; JUCE shelf hot -> /10)
         case 1:         lf = 500; lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // TS-9: high shelf 800 Hz +16 dB
         case 2:         lf = 0;   lg = 0;   hf = 1200; hg = 2.4; mf = 0;    mq = 0.7071f; mg = 0;  break; // BD-2: high shelf 1200 Hz +24 dB
-        case 4:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // SD-1: high shelf 800 Hz +16 dB
-        case 5:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // DS-1: high shelf 2500 Hz +28 HF (no low shelf - JUCE makeLowShelf broken for neg gain)
-        case 8:         lf = 200; lg = 0;   hf = 5000; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // Big Fuzz: high shelf 5000 Hz +29 HF (no low shelf)
+        case 3:         lf = 0;   lg = 0;   hf = 800;  hg = 1.6; mf = 0;    mq = 0.7071f; mg = 0;  break; // SD-1: high shelf 800 Hz +16 dB
+        case 4:         lf = 400; lg = 0;   hf = 2500; hg = 2.8; mf = 0;    mq = 0.7071f; mg = 0;  break; // DS-1: high shelf 2500 Hz +28 HF (no low shelf - JUCE makeLowShelf broken for neg gain)
+        case 7:         lf = 200; lg = 4.0; hf = 5000; hg = 2.8; mf = 0; mq = 0.7071f; mg = 0; break; // Big Fuzz: warm (LF shelf 200 Hz +4 dB) + HF shelf
         default: break;
       }
       if (lg != 0.0f) {
@@ -246,13 +250,33 @@ void Overdrive::setParams(const Params& p) {
             : odrBiquad(juce::IIRCoefficients::makePeakFilter(sampleRate_, mf, mq, mgS));
       }
     }
+    // Fuzz Face (mode 8): a FIXED bright HF shelf (not TONE-controlled) to make
+    // it bright and spitty (vs the Big Fuzz's warm/scooped character).
+    if (m == 8 && sampleRate_ > 0.0) {
+      toneStack_[1] = odrBiquad(juce::IIRCoefficients::makeHighShelf(sampleRate_, 4000.0, 0.7071, 3.0));
+    }
   }
 
-  // Treble Boost (mode 10): a clean high-shelf treble boost (500 Hz up). The
-  // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). No DC law, no clip.
+  // Treble Boost (mode 9): a clean high-shelf treble boost (500 Hz up). The
+  // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). The TONE knob is a
+  // TILT: noon (0.5) = flat, left (0.0) = bright (bass cut + treble boost),
+  // right (1.0) = dark (bass boost + treble cut). No DC law, no clip.
   if (def_->boostGain > 0.0f && sampleRate_ > 0.0) {
     const float boostDb = 18.0f * static_cast<float>(params_.drive);
     trebleBoost_ = odrBiquad(juce::IIRCoefficients::makeHighShelf(sampleRate_, 500.0, 0.7071, (double)boostDb));
+    // Tilt: a low peak (200 Hz) + high peak (3000 Hz) that move in opposite
+    // directions. tilt = (0.5 - TONE) * 2 -> [-1, 1], 0 at noon. Uses
+    // makePeakFilter (works for both + and - gains, unlike makeLowShelf).
+    const float tilt = (0.5f - t) * 2.0f;
+    const float lfGain = -tilt * 6.0f;  // TONE=0 -> -6 dB (bass cut), TONE=1 -> +6 dB (bass boost)
+    const float hfGain = tilt * 6.0f;   // TONE=0 -> +6 dB (treble boost), TONE=1 -> -6 dB (treble cut)
+    toneStack_[0] = (std::abs(lfGain) < 0.01f)
+        ? Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}
+        : odrBiquad(juce::IIRCoefficients::makePeakFilter(sampleRate_, 200.0, 0.7071, (double)lfGain));
+    toneStack_[1] = (std::abs(hfGain) < 0.01f)
+        ? Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f}
+        : odrBiquad(juce::IIRCoefficients::makePeakFilter(sampleRate_, 3000.0, 0.7071, (double)hfGain));
+    toneStack_[2] = Biquad{1.0f, 0.0f, 0.0f, 0.0f, 0.0f};  // no mid peak for the tilt
   }
 }
 
@@ -290,8 +314,9 @@ void Overdrive::process(juce::AudioBuffer<float>& buffer) {
 
       if (isBoost) {
         // T-Boost: a clean high-shelf treble boost (500 Hz up). The Drive knob
-        // sets the boost amount (0 = flat, 1 = +18 dB); the Level knob is a
-        // clean output volume. No DC law, no clipping.
+        // sets the boost amount (0 = flat, 1 = +18 dB); the TONE knob is a tilt
+        // (noon=flat, left=bright, right=dark); the Level knob is a clean
+        // output volume. No DC law, no clipping.
         float* st = &toneStackS_[12 * static_cast<size_t>(ch)];  // [x1,x2,y1,y2]
         const float b0 = trebleBoost_.b0, b1 = trebleBoost_.b1, b2 = trebleBoost_.b2;
         const float a1 = trebleBoost_.a1, a2 = trebleBoost_.a2;

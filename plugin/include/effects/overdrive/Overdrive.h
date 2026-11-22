@@ -39,16 +39,15 @@
  *   0  Screamer 808   scream/distortion, mid-heavy
  *   1  Screamer 9     scream/distortion (9-series, brighter)
  *   2  Boss BD-2       clean drive/boost (mild)
- *   3  Boss OD-1       overdrive, no tone control
- *   4  Boss SD-1       overdrive
- *   5  Boss DS-1       steepest drive curve (cubic powers)
- *   6  Rodent       resonant tone (the resonator)
- *   7  MXR Distortion  heaviest drive, no tone control
- *   8  Big Fuzz        fuzz + attenuated tail
- *   9  Fuzz Face       fuzz (soft-clip transfer), no tone control
- *   10 Treble Boost    a clean high-shelf treble boost (500 Hz up); Drive sets
+ *   3  Boss SD-1       overdrive
+ *   4  Boss DS-1       steepest drive curve (cubic powers)
+ *   5  Rodent       resonant tone (the resonator)
+ *   6  MXR Distortion  heaviest drive, no tone control
+ *   7  Big Fuzz        fuzz + attenuated tail
+ *   8  Fuzz Face       fuzz (soft-clip transfer), no tone control
+ *   9  Treble Boost    a clean high-shelf treble boost (500 Hz up); Drive sets
  *                      the boost amount (0 = flat, 1 = +18 dB), no tone, no clip
- *   11 Nashville Drive ODR-1 "Natural Overdrive" -- a DIFFERENT engine (its own
+ *   10 Nashville Drive ODR-1 "Natural Overdrive" -- a DIFFERENT engine (its own
  *       pipeline, processOdr1): the 4558-opamp atan-soft-clip core drive + a
  *       SPECTRUM treble-boost stack (two peaks fitted to the pedal's measured
  *       tone-map: ~300 Hz low-mid + ~9 kHz treble) + the fixed headroom make-up
@@ -66,8 +65,8 @@
 class Overdrive {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 12;
-  static constexpr int kOdr1Mode = 11;  // the ODR-1 "Nashville Drive" engine
+  static constexpr int kNumModes = 11;
+  static constexpr int kOdr1Mode = 10;  // the ODR-1 "Nashville Drive" engine
   // The fixed internal input feed: a +12 dBu line-level source (the user's
   // interface is set to +12 dBu) is driven into the pedal internally, so the
   // block's In knob stays at unity and the pedal breaks up at a sensible level.
@@ -75,7 +74,7 @@ class Overdrive {
   static const char* modeName(int index);
 
   struct Params {
-    int mode = 0;        // 0..10 (kNumModes)
+    int mode = 0;        // 0..9 (kNumModes)
     double drive = 0.5;  // 0..1 (DRIVE / DISTORTION / FUZZ / OVERDRIVE)
     double tone = 0.5;   // 0..1 (TONE: 0 = bright, 1 = dark)
     double level = 0.5;  // 0..1 (LEVEL / OUTPUT)
@@ -95,8 +94,8 @@ class Overdrive {
   static float mirrorPoly(float x);
 
  private:
-  // The ODR-1 "Nashville Drive" engine (mode 12): its own pipeline, isolated so
-  // the 12 shared-pipeline modes stay bit-identical. A DFII biquad (the RBJ
+  // The ODR-1 "Nashville Drive" engine (mode 10): its own pipeline, isolated so
+  // the 10 shared-pipeline modes stay bit-identical. A DFII biquad (the RBJ
   // shelf / all-pass section of the V-shape spectrum stack).
   struct Biquad { float b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0; };
   static Biquad odrBiquad(const juce::IIRCoefficients& c);
@@ -150,7 +149,7 @@ class Overdrive {
   float postAlpha_ = 0.0f;   // post tone LP alpha
   float hpAlpha_ = 0.0f;     // 3-band HP alpha (M-Dist)
 
-  // ---- ODR-1 "Nashville Drive" (mode 12) state + computed coefficients ----
+  // ---- ODR-1 "Nashville Drive" (mode 10) state + computed coefficients ----
   // Core-drive (4558) per-channel state: A (the feedback tap-mix), s2, s3, s4
   // (the 2-pole state-feedback delay line). 4 floats x 2 channels.
   std::vector<float> odrCore_;   // 4 * kMaxChannels
@@ -171,7 +170,7 @@ class Overdrive {
   // tone-control curve (the reference tone map). Scaled by (1-TONE) in setParams
   // so TONE=0 -> bright (full EQ), TONE=1 -> dark (no EQ). Unity for no-tone modes.
   Biquad toneStack_[3];  // [0]=low shelf, [1]=high shelf, [2]=mid peak
-  // Treble Boost (mode 11): a clean high-shelf treble boost (500 Hz up). The
+  // Treble Boost (mode 9): a clean high-shelf treble boost (500 Hz up). The
   // Drive knob sets the boost amount (0 = flat, 1 = +18 dB). No DC law, no clip.
   Biquad trebleBoost_;
 };
