@@ -220,6 +220,7 @@ bool presetEmpty(const std::vector<ChainItem>& lane) {
 
 const char* kindSvg(const juce::String& k) {
   if (k == "delay") return custom_icons::kFxDelay;
+  if (k == "studioDelay") return audio_icons::kDelayNode;  // the concentric-arc delay art (m02706: the -Node unit read as a face)
   if (k == "chorus") return custom_icons::kFxChorus;
   if (k == "tremolo") return custom_icons::kFXTremolo;
   if (k == "compressor") return custom_icons::kFxCompressor;
@@ -1655,10 +1656,15 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
                          + (tapOn[i] ? "On" : "Off"));
       btn->setToggleState(tapOn[i], juce::dontSendNotification);
       const std::string param = tapParams[i];
-      btn->onClick = [this, id, param, btn]() {
+      const std::string label = tapLabels[i];
+      btn->onClick = [this, id, param, label, btn]() {
+        const bool on = btn->getToggleState();
+        // Update the label IMMEDIATELY (m02706: waiting for the param->state->
+        // resync round-trip left a visible lag before the text flipped).
+        btn->setButtonText(juce::String("Tap ") + juce::String(label) + ": "
+                           + (on ? "On" : "Off"));
         services_.chain.setBlockParam(
-            id.toStdString(), juce::String(param),
-            btn->getToggleState() ? 1.0 : 0.0);
+            id.toStdString(), juce::String(param), on ? 1.0 : 0.0);
       };
       btn->setVisible(true);
       st.addAndMakeVisible(*btn);
