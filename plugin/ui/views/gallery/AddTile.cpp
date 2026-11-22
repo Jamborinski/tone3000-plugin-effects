@@ -65,7 +65,7 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     items.push_back({.label = "Volume", .icon = std::nullopt, .help = help::Key::addEffectVolume, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "volume"); }, .svg = audio_icons::kVolume});
     // Studio Delay reuses the delay icon + help key (no dedicated icon art);
     // it is a delay block, just with a 17-mode modelled engine.
-    items.push_back({.label = "Studio Delay", .icon = std::nullopt, .help = help::Key::addEffectDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioDelay"); }, .svg = audio_icons::kDelay});
+    items.push_back({.label = "Studio Delay", .icon = std::nullopt, .help = help::Key::addEffectDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioDelay"); }, .svg = audio_icons::kDigitalDelay});
   }
   for (auto& item : localLoadItems()) items.push_back(std::move(item));
   return items;

@@ -268,6 +268,15 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioDelayMod", block.studioDelayMod, nullptr);
       blockState.setProperty("studioDelayDensity", block.studioDelayDensity, nullptr);
       blockState.setProperty("studioDelayDucking", block.studioDelayDucking, nullptr);
+      blockState.setProperty("studioDelayEqLow", block.studioDelayEqLow, nullptr);
+      blockState.setProperty("studioDelayDiffSize", block.studioDelayDiffSize, nullptr);
+      blockState.setProperty("studioDelayColorDrive", block.studioDelayColorDrive, nullptr);
+      blockState.setProperty("studioDelayColorAge", block.studioDelayColorAge, nullptr);
+      blockState.setProperty("studioDelayStyle", block.studioDelayStyle, nullptr);
+      blockState.setProperty("studioDelayTapA", block.studioDelayTapA, nullptr);
+      blockState.setProperty("studioDelayTapB", block.studioDelayTapB, nullptr);
+      blockState.setProperty("studioDelayTapC", block.studioDelayTapC, nullptr);
+      blockState.setProperty("studioDelayTapD", block.studioDelayTapD, nullptr);
       blockState.setProperty("studioDelayModRate", block.studioDelayModRate, nullptr);
       blockState.setProperty("studioDelayDcBlock", block.studioDelayDcBlock, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
@@ -517,6 +526,20 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                                               static_cast<double>(blockState.getProperty("studioDelayDensity", 0.0)));
       block.studioDelayDucking = juce::jlimit(0.0, 1.0,
                                               static_cast<double>(blockState.getProperty("studioDelayDucking", 0.0)));
+      block.studioDelayEqLow = juce::jlimit(0.0, 1.0,
+                                              static_cast<double>(blockState.getProperty("studioDelayEqLow", 0.0)));
+      block.studioDelayDiffSize = juce::jlimit(0.0, 1.0,
+                                              static_cast<double>(blockState.getProperty("studioDelayDiffSize", 0.5)));
+      block.studioDelayColorDrive = juce::jlimit(0.0, 1.0,
+                                              static_cast<double>(blockState.getProperty("studioDelayColorDrive", 0.0)));
+      block.studioDelayColorAge = juce::jlimit(0.0, 1.0,
+                                              static_cast<double>(blockState.getProperty("studioDelayColorAge", 0.0)));
+      block.studioDelayStyle = juce::jlimit(0, 2,
+                                             (int)blockState.getProperty("studioDelayStyle", 1));
+      block.studioDelayTapA = blockState.getProperty("studioDelayTapA", false);
+      block.studioDelayTapB = blockState.getProperty("studioDelayTapB", false);
+      block.studioDelayTapC = blockState.getProperty("studioDelayTapC", false);
+      block.studioDelayTapD = blockState.getProperty("studioDelayTapD", false);
       block.studioDelayModRate = juce::jlimit(0.0, 1.0,
                                               static_cast<double>(blockState.getProperty("studioDelayModRate", 0.5)));
       block.studioDelayDcBlock = static_cast<bool>(blockState.getProperty("studioDelayDcBlock", 1));

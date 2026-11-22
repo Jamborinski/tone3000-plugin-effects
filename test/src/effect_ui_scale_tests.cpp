@@ -305,6 +305,64 @@ TEST(ChainRoundTrip, DelayModWrittenViaUiScaleSurvivesResyncInEveryMode) {
   }
 }
 
+// The Studio Delay row-2 colour knobs (EQ High / EQ Low / DIFF Amt / DIFF
+// Size / Col Drive / Col Age) must each round-trip cleanly: what the knob
+// writes is exactly what the state keeps, and the knob position recovers on
+// resync. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
+// sweep.) EQ High = the tone store, DIFF Amt = the density store (0..4), the
+// other four are 0..1 fraction01 stores.
+// The Studio Delay Phase-2 knobs (Style 0/1/2 + the 4-tap Taps A-D on/off)
+// must round-trip: the style maps a 0..1 knob to 0/1/2 and back, and each tap
+// is a 0/1 on/off store. (ui-wiring NEW-KNOB GATE.)
+TEST(ChainRoundTrip, StudioDelayStyleAndTapsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::StudioDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Style: 0/1/2 (the 0..1 knob maps to (int)(v*2+0.5)).
+  for (int st = 0; st < 3; ++st) {
+    const double knob = st / 2.0;            // 0, 0.5, 1.0
+    const double stored = knobToStored(scales::fraction01(), knob);
+    ASSERT_TRUE(proc.setBlockParam(id, "studioDelayStyle", stored)) << st;
+    const double back = paramFromState(proc.getChainState(-1), "studioDelayStyle");
+    EXPECT_TRUE(near(back, st)) << "style " << st;
+  }
+  // Taps A-D: 0/1 on/off.
+  const char* taps[] = {"studioDelayTapA", "studioDelayTapB", "studioDelayTapC", "studioDelayTapD"};
+  for (int t = 0; t < 4; ++t)
+    for (int on = 0; on <= 1; ++on) {
+      const double stored = on;
+      ASSERT_TRUE(proc.setBlockParam(id, taps[t], stored)) << taps[t];
+      const double back = paramFromState(proc.getChainState(-1), taps[t]);
+      EXPECT_TRUE(near(back, on)) << taps[t] << " on=" << on;
+    }
+}
+
+TEST(ChainRoundTrip, StudioDelayColourKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::StudioDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const struct { const char* name; double pos; bool density; } cases[] = {
+      {"studioDelayTone", 0.4, false},        // EQ High
+      {"studioDelayEqLow", 0.3, false},
+      {"studioDelayDensity", 0.6, true},      // DIFF Amt (0..4 store)
+      {"studioDelayDiffSize", 0.5, false},
+      {"studioDelayColorDrive", 0.7, false},
+      {"studioDelayColorAge", 0.2, false},
+  };
+  for (const auto& c : cases) {
+    const auto& s = c.density ? scales::studioDelayDensity() : scales::fraction01();
+    const double stored = knobToStored(s, c.pos);
+    ASSERT_TRUE(proc.setBlockParam(id, c.name, stored)) << c.name;
+    const double back = paramFromState(proc.getChainState(-1), c.name);
+    EXPECT_TRUE(near(back, stored)) << "stored round-trip " << c.name;
+    EXPECT_TRUE(near(knobFromStored(s, back), c.pos)) << "resync knob " << c.name;
+  }
+}
+
 // Mod mode's unique RATE (delayRateHz): a REAL-unit Hz store (the
 // delayTimeMs/chorusRateHz class) -- what the knob writes is exactly the
 // displayed Hz within 0.5..30, the ends map to the constants, and the

@@ -395,13 +395,26 @@ struct ChainBlock {
   double studioDelayDensity = 0.0;    // 0..4 (sub-variant; 4 = wide)
   double studioDelayDucking = 0.0;    // 0..1 (side-chain duck depth)
   double studioDelayModRate = 0.5;    // 0..1 -> Hz via modRateHz()
+  double studioDelayEqLow = 0.0;      // 0..1 (EQ Low high-pass blend)
+  double studioDelayDiffSize = 0.5;   // 0..1 (DIFF Size: 4-state .. 13-stage)
+  double studioDelayColorDrive = 0.0; // 0..1 (COLOR Drive soft-clip)
+  double studioDelayColorAge = 0.0;   // 0..1 (COLOR Age darkening)
+  int studioDelayStyle = 1;          // 0=Single, 1=Stereo, 2=MS
+  bool studioDelayTapA = false;      // Taps A-D (4-tap multi-tap)
+  bool studioDelayTapB = false;
+  bool studioDelayTapC = false;
+  bool studioDelayTapD = false;
   bool studioDelayDcBlock = true;     // DC blocker on the loop (armed)
   StudioDelay::Params studioDelayParams() const {
     // ORDER MUST MATCH StudioDelay::Params exactly (positional):
-    // {timeMs, feedback, tone, spread, mod, modRate, mode, density, ducking, dcBlock}.
+    // {timeMs, feedback, tone, spread, mod, modRate, mode, density, ducking,
+    //  eqLow, diffSize, colorDrive, colorAge, style, tapA-D, dcBlock}.
     return {studioDelayTimeMs, studioDelayFeedback, studioDelayTone,
             studioDelaySpread, studioDelayMod, studioDelayModRate,
             studioDelayMode, studioDelayDensity, studioDelayDucking,
+            studioDelayEqLow, studioDelayDiffSize, studioDelayColorDrive,
+            studioDelayColorAge, studioDelayStyle, studioDelayTapA,
+            studioDelayTapB, studioDelayTapC, studioDelayTapD,
             studioDelayDcBlock};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)

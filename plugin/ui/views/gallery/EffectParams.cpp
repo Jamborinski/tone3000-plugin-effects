@@ -84,22 +84,43 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "studioDelay")
     return {
+        // Row 1 (core): Time / Fb / Width / Mod / ModRate / Duck.
         {&scales::delayTimeMs(), "studioDelayTimeMs", "Time", b.studioDelayTimeMs,
          help::Key::effectTime},
         {&scales::delayFeedback(), "studioDelayFeedback", "Fb", b.studioDelayFeedback,
          help::Key::effectFeedback},
-        {&scales::fraction01(), "studioDelayTone", "Tone", b.studioDelayTone,
-         help::Key::delaySpread},
-        {&scales::fraction01(), "studioDelayMod", "Mod", b.studioDelayMod,
-         help::Key::delaySpread},
-        {&scales::fraction01(), "studioDelayModRate", "ModRate", b.studioDelayModRate,
-         help::Key::delaySpread},
         {&scales::fraction01(), "studioDelaySpread", "Width", b.studioDelaySpread,
          help::Key::delaySpread},
-        {&scales::studioDelayDensity(), "studioDelayDensity", "Density",
-         b.studioDelayDensity, help::Key::delaySpread},
-        {&scales::fraction01(), "studioDelayDucking", "Ducking", b.studioDelayDucking,
-         help::Key::delaySpread},
+        {&scales::fraction01(), "studioDelayMod", "Mod", b.studioDelayMod,
+         help::Key::studioDelayMod},
+        {&scales::fraction01(), "studioDelayModRate", "ModRate", b.studioDelayModRate,
+         help::Key::studioDelayModRate},
+        {&scales::fraction01(), "studioDelayDucking", "Duck", b.studioDelayDucking,
+         help::Key::studioDelayDucking},
+        // Row 2 (EQ / DIFF / COLOR): the post-repeat colour stages.
+        {&scales::fraction01(), "studioDelayTone", "EQ High", b.studioDelayTone,
+         help::Key::studioDelayTone},
+        {&scales::fraction01(), "studioDelayEqLow", "EQ Low", b.studioDelayEqLow,
+         help::Key::studioDelayEqLow},
+        {&scales::studioDelayDensity(), "studioDelayDensity", "DIFF Amt",
+         b.studioDelayDensity, help::Key::studioDelayDensity},
+        {&scales::fraction01(), "studioDelayDiffSize", "DIFF Size",
+         b.studioDelayDiffSize, help::Key::studioDelayDiffSize},
+        {&scales::fraction01(), "studioDelayColorDrive", "Col Drive",
+         b.studioDelayColorDrive, help::Key::studioDelayColorDrive},
+        {&scales::fraction01(), "studioDelayColorAge", "Col Age", b.studioDelayColorAge,
+         help::Key::studioDelayColorAge},
+        // Row 3 (STYLE + Taps A-D): the L/R routing + the 4-tap multi-tap.
+        {&scales::fraction01(), "studioDelayStyle", "Style",
+         b.studioDelayStyle / 2.0, help::Key::studioDelayStyle},
+        {&scales::fraction01(), "studioDelayTapA", "Tap A", b.studioDelayTapA ? 1.0 : 0.0,
+         help::Key::studioDelayTapA},
+        {&scales::fraction01(), "studioDelayTapB", "Tap B", b.studioDelayTapB ? 1.0 : 0.0,
+         help::Key::studioDelayTapB},
+        {&scales::fraction01(), "studioDelayTapC", "Tap C", b.studioDelayTapC ? 1.0 : 0.0,
+         help::Key::studioDelayTapC},
+        {&scales::fraction01(), "studioDelayTapD", "Tap D", b.studioDelayTapD ? 1.0 : 0.0,
+         help::Key::studioDelayTapD},
     };
   if (k == "tremolo")
     return {

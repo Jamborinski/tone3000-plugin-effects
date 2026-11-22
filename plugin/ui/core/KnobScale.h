@@ -310,8 +310,8 @@ inline const KnobScale& studioDelayDensity() {
     KnobScale c;
     c.toDisplay = [](double n) { return 4.0 * juce::jlimit(0.0, 1.0, n); };
     c.fromDisplay = [](double d) { return juce::jlimit(0.0, 1.0, d / 4.0); };
-    c.format = [](double n) { return juce::String(juce::roundToInt(n * 25.0)) + "%"; };
-    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 25.0)); };
+    c.format = [](double n) { return juce::String(juce::roundToInt(n * 100.0)) + "%"; };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)); };
     return c;
   }();
   return s;

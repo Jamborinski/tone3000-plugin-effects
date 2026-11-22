@@ -123,6 +123,29 @@ void StudioDelay::resonantBiquadLp(float& y, float x, float f, float q, float* s
   y = static_cast<float>(v);
 }
 
+void StudioDelay::metallicPeak(float& y, float x, float f, float q, float* st) const {
+  // Peaking EQ (causal, +6 dB at f): the ChromeTape "metallic" colour -- a
+  // resonant shelf-peak around ~2.5 kHz layered on top of the dark LP. The LP
+  // has already cut 2.5 kHz heavily, so the loop gain stays < 1 (stable).
+  // st = {x1, x2, y1, y2}.
+  const double w0 = 2.0 * M_PI * f / sampleRate_;
+  const double sn = std::sin(w0), cs = std::cos(w0);
+  const double alpha = sn / (2.0 * q);
+  const double A = std::pow(10.0, 6.0 / 40.0);  // +6 dB
+  const double a0 = 1.0 + alpha / q;
+  const double b0 = (1.0 + alpha * A) / a0;
+  const double b1 = (-2.0 * cs) / a0;
+  const double b2 = (1.0 - alpha * A) / a0;
+  const double a1 = (-2.0 * cs) / a0;
+  const double a2 = (1.0 - alpha / q) / a0;
+  const double v = b0 * x + b1 * st[0] + b2 * st[1] - a1 * st[2] - a2 * st[3];
+  st[3] = st[2];
+  st[2] = v;
+  st[1] = st[0];
+  st[0] = x;
+  y = static_cast<float>(v);
+}
+
 float StudioDelay::softClipLut(float x) const {
   // Exp-quant soft-clip (tape saturation): a LUT-based soft clip that
   // compresses peaks. |x| in [0, 2] maps to [0, 1]; symmetric.
@@ -208,6 +231,10 @@ void StudioDelay::prepare(double sampleRate) {
   ap4_.assign(4 * kMaxChannels, 0.0f);
   ap13_.assign(13 * 2 * kMaxChannels, 0.0f);
   biquad_.assign(4 * kMaxChannels, 0.0f);
+  metal_.assign(4 * kMaxChannels, 0.0f);
+  hp_.assign(1 * kMaxChannels, 0.0f);
+  ageLp_.assign(1 * kMaxChannels, 0.0f);
+  wetL_.assign(4096, 0.0f);
   levelFol_.assign(2 * kMaxChannels, 0.0f);
   pitchBuf_.assign(4 * kMaxChannels, 0.0f);
   phaser_.assign(8 * kMaxChannels, 0.0f);
@@ -259,6 +286,7 @@ void StudioDelay::reset() {
   std::fill(ap4_.begin(), ap4_.end(), 0.0f);
   std::fill(ap13_.begin(), ap13_.end(), 0.0f);
   std::fill(biquad_.begin(), biquad_.end(), 0.0f);
+  std::fill(metal_.begin(), metal_.end(), 0.0f);
   std::fill(levelFol_.begin(), levelFol_.end(), 0.0f);
   std::fill(pitchBuf_.begin(), pitchBuf_.end(), 0.0f);
   std::fill(phaser_.begin(), phaser_.end(), 0.0f);
@@ -288,7 +316,16 @@ void StudioDelay::setParams(const Params& p) {
   params_.mod = juce::jlimit(kMinMod, kMaxMod, p.mod);
   params_.density = juce::jlimit(kMinDensity, kMaxDensity, p.density);
   params_.ducking = juce::jlimit(kMinDucking, kMaxDucking, p.ducking);
+  params_.eqLow = juce::jlimit(kMinEqLow, kMaxEqLow, p.eqLow);
+  params_.diffSize = juce::jlimit(kMinDiffSize, kMaxDiffSize, p.diffSize);
+  params_.colorDrive = juce::jlimit(kMinColorDrive, kMaxColorDrive, p.colorDrive);
+  params_.colorAge = juce::jlimit(kMinColorAge, kMaxColorAge, p.colorAge);
+  // EQ Low high-pass pole (100 Hz): the 1-pole LP coeff the HP is derived from.
+  hpAlpha_ = (sampleRate_ > 0.0)
+      ? 1.0f - std::exp(-2.0f * static_cast<float>(M_PI) * 100.0f / static_cast<float>(sampleRate_))
+      : 0.0f;
   params_.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  params_.style = juce::jlimit(0, kNumStyles - 1, p.style);
 
   // Per-mode stage flags (see the class comment).
   useCascade_ = (params_.mode == 0 || params_.mode == 9 || params_.mode == 15);
@@ -302,6 +339,26 @@ void StudioDelay::setParams(const Params& p) {
   useLevelFol_ = (params_.mode == 7 || params_.mode == 9);
   useResample_ = (params_.mode == 1 || params_.mode == 13);
   usePhaser_ = (params_.mode == 14);
+  // Per-mode tone constants: the 7 biquad modes each get their OWN cutoff +
+  // resonance (a single shared 600 Hz LP made them tonally identical), and the
+  // 3 cascade modes each get their OWN 1-pole alpha (Quartz brighter, LoFi
+  // darker). The tone knob still slides each mode's cutoff within its range.
+  useMetal_ = (params_.mode == 12);  // ChromeTape: the metallic resonant peak
+  switch (params_.mode) {
+    case 4:  biqFreq_ = 1500.0f * (1.0f - 0.50f * static_cast<float>(params_.tone)); biqQ_ = 0.7f; break;  // HiFi: clean/bright (~1125Hz@0.5)
+    case 8:  biqFreq_ =  600.0f * (1.0f - 0.70f * static_cast<float>(params_.tone)); biqQ_ = 0.8f; break;  // Ghost: ethereal/dark (~450Hz@0.5)
+    case 11: biqFreq_ = 1150.0f * (1.0f - 0.70f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // Clarity: mid-bright (~736Hz@0.5)
+    case 12: biqFreq_ = 1300.0f * (1.0f - 0.65f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // ChromeTape: bright + metal (~943Hz@0.5)
+    case 13: biqFreq_ =  850.0f * (1.0f - 0.75f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // RichPitch: mid (~594Hz@0.5)
+    case 16: biqFreq_ =  700.0f * (1.0f - 0.75f * static_cast<float>(params_.tone)); biqQ_ = 0.7f; break;  // Analog: warm (~490Hz@0.5)
+    case 7:  biqFreq_ = 1000.0f * (1.0f - 0.75f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // RevPitch: mid (~700Hz@0.5)
+    default: biqFreq_ = 1000.0f * (1.0f - 0.80f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;
+  }
+  switch (params_.mode) {
+    case 15: cascadeAlpha_ = 1.0f - 0.06f * static_cast<float>(params_.tone); break;  // Quartz: brighter
+    case 9:  cascadeAlpha_ = 1.0f - 0.16f * static_cast<float>(params_.tone); break;  // LoFi: darker
+    default: cascadeAlpha_ = 1.0f - 0.10f * static_cast<float>(params_.tone); break;  // Digital + default
+  }
   // Diffusion depth (0 = light, 4 = wide/double): all modes carry some
   // allpass; the amount scales with the density axis.
   diffusionOn_ = (params_.density > 0.0);
@@ -389,6 +446,7 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
     float* a4 = &ap4_[4 * ch];
     float* a13 = &ap13_[26 * ch];
     float* biq = &biquad_[4 * ch];
+    float* metal = &metal_[4 * ch];
     float* fol = &levelFol_[2 * ch];
     float* ph = &phaser_[8 * ch];
 
@@ -417,6 +475,12 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       }
 
       float delayed = readAt(ring, w, tap);
+      // Taps A-D: 4 extra taps at related times (a small mix), each enable-able.
+      // Read from the same ring at a fraction/multiple of the base tap.
+      if (params_.tapA) delayed += kTapMix * readAt(ring, w, tap * (float)kTapAFrac);
+      if (params_.tapB) delayed += kTapMix * readAt(ring, w, tap * (float)kTapBFrac);
+      if (params_.tapC) delayed += kTapMix * readAt(ring, w, tap * (float)kTapCFrac);
+      if (params_.tapD) delayed += kTapMix * readAt(ring, w, tap * (float)kTapDFrac);
 
       // DC blocker (armed in the production chain).
       if (params_.dcBlock)
@@ -424,10 +488,20 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
 
       // Feedback-loop tone + colour stages (per mode).
       float y = delayed;
+
+      // EQ Low: a high-pass blend on the repeats (0 = flat, 1 = full 100 Hz HP).
+      if (params_.eqLow > 0.0f) {
+        float& hps = hp_[static_cast<size_t>(ch)];
+        hps += hpAlpha_ * (y - hps);
+        y -= static_cast<float>(params_.eqLow) * hps;
+      }
       if (useCascade_)
-        lpCascade13(y, y, toneAlpha, lp13);
-      else if (useBiquad_)
-        resonantBiquadLp(y, y, 1000.0 * (1.0 - 0.8 * params_.tone), 1.0, biq);
+        lpCascade13(y, y, cascadeAlpha_, lp13);
+      else if (useBiquad_) {
+        resonantBiquadLp(y, y, biqFreq_, biqQ_, biq);
+        if (useMetal_)
+          metallicPeak(y, y, 2500.0f, 3.0f, metal);
+      }
       else if (useBbd_) {
         // `fc ∝ 1/T` law: the cutoff falls with the (slewed) tap.
         double norm = (2.0 * M_PI * 5000.0 / sampleRate_) / std::max(cur, 1.0);
@@ -440,13 +514,14 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       // Diffusion (allpass), scaled by density (wide = deeper).
       if (diffusionOn_) {
         const float dg = 0.9f;  // allpass gain (< 1 for stability)
-        if (params_.mode == 7) {  // RevPitch: the densest (13-stage + 4-state)
-          thirteensAllpass(y, y, dg, a13);
-          fourStateAllpass(y, y, dg, a4);
-        } else if (params_.mode == 14) {  // PhaserDDL: the phaser ladder
+        const bool big = params_.diffSize >= 0.5f;  // DIFF Size: 4-state .. 13-stage
+        if (params_.mode == 14) {  // PhaserDDL: the phaser ladder (size-independent)
           for (int s = 0; s < 4; ++s)
             twoStateAllpass(y, y, 0.98f, &ph[2 * s]);
-        } else if (params_.mode == 0 || params_.mode == 9 || params_.mode == 15)
+        } else if (params_.mode == 7) {  // RevPitch: the densest (always 13+4)
+          thirteensAllpass(y, y, dg, a13);
+          fourStateAllpass(y, y, dg, a4);
+        } else if (big)
           thirteensAllpass(y, y, dg, a13);
         else
           fourStateAllpass(y, y, dg, a4);
@@ -455,6 +530,24 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       // Saturation (tape family): exp-quant soft-clip LUT.
       if (useTapeSat_)
         y = softClipLut(y);
+
+      // COLOR Drive: a general soft-clip on the repeats (0 = clean, 1 = heavy).
+      if (params_.colorDrive > 0.0f) {
+        const float drv = 1.0f + 4.0f * static_cast<float>(params_.colorDrive);
+        y = std::tanh(y * drv) / std::tanh(drv);
+      }
+
+      // COLOR Age: a delay-dependent darkening (1-pole LP; the quieter/older the
+      // repeat, the darker it gets). 0 = flat, 1 = heavy.
+      if (params_.colorAge > 0.0f) {
+        float& al = ageLp_[static_cast<size_t>(ch)];
+        const float lvl = juce::jmin(1.0f, std::fabs(y) * 2.0f);
+        const float age = static_cast<float>(params_.colorAge) * (1.0f - 0.5f * lvl);
+        const float aA = 1.0f - std::exp(-2.0f * static_cast<float>(M_PI) *
+                                         (12000.0f - 11500.0f * age) / static_cast<float>(sampleRate_));
+        al += aA * (y - al);
+        y += age * (al - y);
+      }
 
       // Level follower (LoFi/RevPitch): a loop normaliser.
       if (useLevelFol_)
@@ -467,6 +560,21 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       // Write the loop (loop gain fb*loss < 1 -> stable) and read the wet.
       data[w] = dry + fb * y;
       out[i] = y;
+      // STYLE routing (post): Single = mono copy of the L (mid) wet; MS = a
+      // mid/side recombine (L = mid+side, R = mid-side); Stereo = unchanged.
+      if (ch == 0) {
+        if (i >= (int)wetL_.size()) wetL_.assign(numSamples, 0.0f);
+        wetL_[i] = y;
+      } else {
+        if (params_.style == 0) {
+          out[i] = wetL_[i];
+        } else if (params_.style == 2) {
+          const float mid = wetL_[i];
+          const float side = y;
+          buffer.getWritePointer(0)[i] = mid + side;
+          out[i] = mid - side;
+        }
+      }
       w = (w + 1) & mask;
     }
     ring.write = w;

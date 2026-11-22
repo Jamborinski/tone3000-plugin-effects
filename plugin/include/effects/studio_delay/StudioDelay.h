@@ -87,6 +87,11 @@ class StudioDelay {
   static constexpr double kMaxDensity = 4.0; // 0..4 sub-variant (4 = wide)
   static constexpr double kMinDucking = 0.0;
   static constexpr double kMaxDucking = 1.0;
+  static constexpr double kMinEqLow = 0.0, kMaxEqLow = 1.0;
+  static constexpr double kMinDiffSize = 0.0, kMaxDiffSize = 1.0;
+  static constexpr double kMinColorDrive = 0.0, kMaxColorDrive = 1.0;
+  static constexpr double kMinColorAge = 0.0, kMaxColorAge = 1.0;
+  static constexpr int kNumStyles = 3;
   // Modulation rate face: 0..1 -> Hz on a log law (kMinModHz..kMaxModHz).
   static constexpr double kMinModHz = 0.05;
   static constexpr double kMaxModHz = 20.0;
@@ -96,6 +101,12 @@ class StudioDelay {
   }
   // Full-depth tap wobble in ms (the noise-LFO / wobble depth at Mod = 1).
   static constexpr double kModWobbleMs = 6.0;
+  // Tap A-D time offsets as a fraction of the base delay (the 4-tap multi-tap).
+  static constexpr double kTapAFrac = 0.50;
+  static constexpr double kTapBFrac = 0.33;
+  static constexpr double kTapCFrac = 1.50;
+  static constexpr double kTapDFrac = 2.00;
+  static constexpr float  kTapMix = 0.15f;   // each enabled tap's mix gain
 
   struct Params {
     double timeMs = 300.0;    // base echo time
@@ -108,6 +119,15 @@ class StudioDelay {
     double density = 0.0;     // 0..4 sub-variant (4 = wide)
     double ducking = 0.0;     // 0..1 side-chain duck depth (PitchDuck/BBDuck/
                               // DuckTape + the duck family)
+    double eqLow = 0.0;       // 0..1 high-pass blend on the repeats (EQ Low)
+    double diffSize = 0.5;    // 0..1 allpass diffusion size (4-state .. 13-stage)
+    double colorDrive = 0.0;  // 0..1 soft-clip drive on the repeats (COLOR Drive)
+    double colorAge = 0.0;    // 0..1 delay-dependent darkening (COLOR Age)
+    int style = 1;           // 0=Single(mono), 1=Stereo, 2=MS (mid-side routing)
+    bool tapA = false;       // Taps A-D: 4 extra taps at related times
+    bool tapB = false;
+    bool tapC = false;
+    bool tapD = false;
     bool dcBlock = false;     // armed in the production chain (ChainBlock::
                               // studioDelayParams), off in the standalone
                               // engine so the pure math stays pinnable
@@ -157,6 +177,7 @@ class StudioDelay {
   void fourStateAllpass(float& y, float x, float g, float* state) const;
   void thirteensAllpass(float& y, float x, float g, float* state) const;
   void resonantBiquadLp(float& y, float x, float f, float q, float* state) const;
+  void metallicPeak(float& y, float x, float f, float q, float* state) const;
   float softClipLut(float x) const;        // exp-quant soft clip (LUT)
   void levelFollower(float& y, float x, float* state) const;  // soft-knee
   float duckEnvelope(float x);             // 3-band side-chain duck gain
@@ -191,8 +212,16 @@ class StudioDelay {
   bool useLevelFol_ = false;  // loop level follower (LoFi/RevPitch)
   bool useResample_ = false;  // polyphase resample tap (Pitch/RichPitch)
   bool usePhaser_ = false;    // phaser ladder (PhaserDDL)
+  bool useMetal_ = false;     // metallic resonant peak (ChromeTape)
   bool diffusionOn_ = false;  // allpass diffusion (density > 0)
   float duckDepth_ = 0.0f;
+  // Per-mode tone constants (set in setParams): the 7 biquad modes each get
+  // their OWN cutoff + resonance (not one shared filter), and the 3 cascade
+  // modes each get their OWN 1-pole alpha, so the personalities separate.
+  float biqFreq_ = 1000.0f;    // per-mode biquad LP cutoff (Hz)
+  float biqQ_ = 1.0f;          // per-mode biquad LP resonance
+  float cascadeAlpha_ = 0.95f; // per-mode cascade 1-pole alpha
+  float hpAlpha_ = 0.0f;    // 1-pole HP coeff (100 Hz pole, EQ Low)
 
   uint32_t lcgState_ = 0x269ec3;     // LCG seed (the measured 15-bit LCG)
   // 3-voice noise-LFO (delay modulation; Digital/LoFi/Quartz/Pitch family):
@@ -212,6 +241,10 @@ class StudioDelay {
   std::vector<float> ap4_;         // 4 * 2
   std::vector<float> ap13_;        // 13 * 2
   std::vector<float> biquad_;      // 4 per channel (x1, x2, y1, y2)
+  std::vector<float> metal_;       // 4 per channel (ChromeTape peaking-EQ state)
+  std::vector<float> hp_;        // 1 per channel (EQ Low high-pass state)
+  std::vector<float> ageLp_;     // 1 per channel (COLOR Age low-pass state)
+  std::vector<float> wetL_;     // numSamples (STYLE MS/Single recombine)
   std::vector<float> clipLut_;     // 64-entry exp-quant soft-clip LUT
   std::vector<float> levelFol_;    // 2 * 2 (threshold state)
   float duckLevel_ = 0.0f;         // side-chain duck envelope state

@@ -43,6 +43,7 @@ target_sources(DspTests PRIVATE
     src/spring_noise_burst.cpp
     src/state_size_tests.cpp
     src/studio_delay_tests.cpp
+    src/studio_delay_sonic_probe.cpp
     src/spring_conv_compare.cpp
     src/spring_ir_test.cpp
     src/effect_ui_scale_tests.cpp

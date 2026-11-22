@@ -412,4 +412,14 @@ harness, not a short-render peak cap.
   output makes `out[tap]` miss the tap sample (a dirac echo reads as 0 even when the
   engine is correct) — the `DelayedEchoIsAudible`/`FeedbackDecays` failures that were a
   harness bug, not the engine. Same class as the AudioBuffer `clear()` rule above.
+- **A shared filter with mode-independent constants makes its modes identical.** The 7
+  "biquad" modes originally all called `resonantBiquadLp(y, y, 1000*(1-0.8*tone), 1.0, biq)`
+  — one 600 Hz/Q1 LP — so they were tonally identical by construction (the sonic probe's
+  closest-pair distance was 0.031). Fix: give each mode its OWN cutoff + Q (`biqFreq_`/
+  `biqQ_`, set in `setParams`, spanning ~450→1125 Hz) and each cascade mode its OWN 1-pole
+  alpha (`cascadeAlpha_`); ChromeTape adds a +9 dB 2.5 kHz peaking EQ (`metallicPeak`, loop-
+  stable because the LP has already cut 2.5 kHz). Verify separation with the probe
+  (`test/src/studio_delay_sonic_probe.cpp`, `--gtest_filter=*SonicProbe*`): after the spread
+  the closest biquad pair rose to ~0.10 and each mode has a distinct spectral peak.
+  Rule: any per-mode "personality" must come from a per-mode constant, not a shared one.
 

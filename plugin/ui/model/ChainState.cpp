@@ -177,6 +177,15 @@ ChainItem parseItem(const juce::var& v) {
     item.studioDelayMod = num(v["params"], "studioDelayMod", 0.0);
     item.studioDelayDensity = num(v["params"], "studioDelayDensity", 0.0);
     item.studioDelayDucking = num(v["params"], "studioDelayDucking", 0.0);
+    item.studioDelayEqLow = num(v["params"], "studioDelayEqLow", 0.0);
+    item.studioDelayDiffSize = num(v["params"], "studioDelayDiffSize", 0.5);
+    item.studioDelayColorDrive = num(v["params"], "studioDelayColorDrive", 0.0);
+    item.studioDelayColorAge = num(v["params"], "studioDelayColorAge", 0.0);
+    item.studioDelayStyle = (int)num(v["params"], "studioDelayStyle", 1.0);
+    item.studioDelayTapA = num(v["params"], "studioDelayTapA", 0.0) >= 0.5;
+    item.studioDelayTapB = num(v["params"], "studioDelayTapB", 0.0) >= 0.5;
+    item.studioDelayTapC = num(v["params"], "studioDelayTapC", 0.0) >= 0.5;
+    item.studioDelayTapD = num(v["params"], "studioDelayTapD", 0.0) >= 0.5;
     item.studioDelayModRate = num(v["params"], "studioDelayModRate", 0.5);
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);

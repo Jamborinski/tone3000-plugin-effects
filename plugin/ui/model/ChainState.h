@@ -161,6 +161,13 @@ struct ChainItem {
   double studioDelayMod = 0.0;
   double studioDelayDensity = 0.0;  // 0..4 sub-variant
   double studioDelayDucking = 0.0;
+  double studioDelayEqLow = 0.0;
+  double studioDelayDiffSize = 0.5;
+  double studioDelayColorDrive = 0.0;
+  double studioDelayColorAge = 0.0;
+  int studioDelayStyle = 1;
+  bool studioDelayTapA = false, studioDelayTapB = false,
+       studioDelayTapC = false, studioDelayTapD = false;
   double studioDelayModRate = 0.5;  // 0..1 -> Hz
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)

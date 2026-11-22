@@ -187,7 +187,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     ? ((size <= gallery::kStereoTileSize) ? 5 : 9)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
-                       : (block.effectKind == "studioDelay" ? 8
+                       : (block.effectKind == "studioDelay" ? 17
                           : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ? 5
@@ -503,7 +503,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     // combo drives studioDelayMode; density/ducking/modRate persist in state
     // (round-trip) and are not on this face yet.
     for (int m = 0; m < StudioDelay::kNumModes; ++m)
-      modeCombo_.addItem(StudioDelay::modeName(m), m + 1);
+      modeCombo_.addItem(juce::String("Mode: ") + StudioDelay::modeName(m), m + 1);
     modeCombo_.setSelectedId(
         juce::jlimit(0, StudioDelay::kNumModes - 1, block_.studioDelayMode) + 1,
         juce::dontSendNotification);
@@ -518,13 +518,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {
-      modeCycle_.setButtonText(StudioDelay::modeName(juce::jlimit(
+      modeCycle_.setButtonText(juce::String("Mode: ") + StudioDelay::modeName(juce::jlimit(
           0, StudioDelay::kNumModes - 1, block_.studioDelayMode)));
       modeCycle_.onClick = [this] {
         const int nm = (this->block_.studioDelayMode + 1) % StudioDelay::kNumModes;
         this->services().chain.setBlockParam(blockId(), "studioDelayMode", (double)nm);
         this->block_.studioDelayMode = nm;
-        modeCycle_.setButtonText(StudioDelay::modeName(nm));
+        modeCycle_.setButtonText(juce::String("Mode: ") + StudioDelay::modeName(nm));
       };
       addAndMakeVisible(modeCycle_);
     }
