@@ -1351,6 +1351,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = StudioDelay::modeName(b.studioDelayMode);
   } else if (k == "overdrive") {
     modeLine = Overdrive::modeName(b.overdriveMode);
+    // The mode button IS the title for overdrive — hide the generic kind
+    // label so the user just sees the pedal name + the Drive/Tone/Level knobs.
+    st.name().setVisible(false);
   } else {
     modeLine = "Tone";
   }
@@ -1988,6 +1991,12 @@ void NodeView::layoutStripKnobs() {
   } else {
     for (int i = 0; i < n; ++i)
       st.knobs()[i]->setBounds(x0 + i * cw, knobTop, cw, kh);
+  }
+  // Overdrive: the mode button sits in the knob row (right of Level) instead
+  // of the header — the user just sees the pedal name + Drive/Tone/Level.
+  if (st.modeB().isVisible() && !st.name().isVisible() && !st.loadNam().isVisible()) {
+    const int btnW = juce::jmin(140, cw);
+    st.modeB().setBounds(x0 + n * cw + 4, knobTop + (kh - 26) / 2, btnW, 26);
   }
 
   // NAM Amp face: Load-NAM + EQ-Pos buttons to the right of the gain trio,
