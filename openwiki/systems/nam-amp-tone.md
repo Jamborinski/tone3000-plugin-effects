@@ -5,7 +5,7 @@ description: How the NAM Amp block's selectable tone stack realizes per-circuit 
 tags: [amp-head, tone-stack, iir, eq, stability, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-23T01:19:59.210Z
+    at: 2026-11-23T04:23:33.585Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -33,7 +33,7 @@ sources:
     resource: repo://test/src/amphead_knob_tests.cpp
   - id: openwiki-source-39eccaff3763d01906c97bca
     resource: repo://tools/gen_amp_circuits.py
-generated: { by: "pi", at: "2026-11-23T01:19:59.210Z" }
+generated: { by: "pi", at: "2026-11-23T04:23:33.585Z" }
 ---
 
 # NAM Amp tone stack
@@ -80,10 +80,13 @@ The tone stack is selectable from a dropdown of **36 entries**: a **Generic**
 3-band EQ at index 0 (the default — the plain tone control a regular NAM block
 loads: low shelf / bell / high shelf via `amphead::Biquad`, flat at knob 5, full
 boost at 10), followed by **35 real amp-head tone circuits** (Fender-family,
-Marshall, Vox, Hiwatt, Dumble, Sovtek, ...). Circuit ids are short and
-**brand-free** (e.g. `5f6a`, `b45`, `p50`, `vox`, `dmbj`); the display names in
-the dropdown are likewise generic, with one deliberate exception — the `mars`
-circuit reads **Brit 800**.
+Marshall, Vox, Hiwatt, Dumble, Sovtek, ...). The 35 are ordered by **family** in
+the dropdown: Fender (Blackface → Modern → Blond → Brownface → Tweed) → D Style
+→ Marshall → Bogner → RUS → Vox-style (VX Chime + Peerless 30) → Hiwatt → Orange
+(Tangy 15) → Hi-gain → Bass → Other. Circuit ids are short and **brand-free**
+(e.g. `5f6a`, `b45`, `p50`, `vox`, `dmbj`); the display names in the dropdown are
+likewise generic, with one deliberate exception — the `mars` circuit reads
+**Brit 800**.
 
 ### The circuits
 
@@ -230,7 +233,8 @@ The NodeView strip for a selected NAM Amp block shows, top to bottom:
 
 - A combined **`Tonestack: <name>`** header button — clicking it opens the
   multi-column dropdown of all 36 tone stacks (a `ContextMenu` with a `columns`
-  parameter; the amp list uses 2 columns).
+  parameter; the amp list uses **3 columns** — `NodeView::openTypeMenu` passes
+  `showStripMenu(..., 3, 156)` — filled column-major for the 36-entry list).
 - A **Load NAM** file button (the shared OS file picker via `LocalFiles`) and an
   **EQ Pos** pre/post toggle, in the same row as the header.
 - The knob row **In / Bass / Mid / Treb / Pres / Depth / Out / Mix**.

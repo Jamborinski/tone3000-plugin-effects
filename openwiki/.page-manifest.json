@@ -51,11 +51,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/nam-amp-tone.md": {
-      "pageVersion": "sha256:cfe70e223659c1ed7cc01a68748a100c988d11cac710c03289f766f15425b88f",
+      "pageVersion": "sha256:8ea0551003e08c9daa7b5f567eaa59c98f0281ecb2e114788308858d5b4a91d2",
       "completedBy": "pi",
-      "completedRunId": "1bbff774-abb1-457e-bc02-5c5b3889c879",
-      "gitHead": "b36b97baddf589bd2bde38363af6ef91cf6c7e6f",
-      "sourceFingerprint": "sha256:beef28bc2d75dd59b532ec8847f6463fc8942c505ada18a521fc9c1d6a808237"
+      "completedRunId": "5ea7e4ca-18f0-4c02-9643-6362f695928a",
+      "gitHead": "abd598449a72fe0a04ab0b3898ff3e1cac900d26",
+      "sourceFingerprint": "sha256:b7432289338a0d0f853f158d38432ec4272352cd3640dcc9079ca09a3f52639e"
     },
     "/openwiki/systems/nam-engine.md": {
       "gitHead": "b5183ca9d941907d2b88e581d24ab8ea9db548a5",

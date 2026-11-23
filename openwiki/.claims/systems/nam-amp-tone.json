@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cfe70e223659c1ed7cc01a68748a100c988d11cac710c03289f766f15425b88f",
+  "pageVersion": "sha256:8ea0551003e08c9daa7b5f567eaa59c98f0281ecb2e114788308858d5b4a91d2",
   "claims": [
     {
       "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
@@ -49,7 +49,7 @@
           "version": "repo-lines-v1:sha256:ad88256d9d12d09cecbb14ddae9dc06816a6e836291ebac89d89c3be5bfc3c7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZDc4ODE1YzE0ZTViNWYwYWE4MGZlMjI0OTA4Y2Q5YzJlNDA0ODgxYmUzOWY4MDk1OWQ5MmI5ODg4MjhkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxODA3ZGZlMzdkNjFiMmQzMjEzNTQyMmQ4Y2EzNWRlNjU2MjZkYTQxNDY5ZmI1M2U4YWYzYzA4ZWM2YjViZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlY2ZlNDkwZWQwYTcxYTVhODY1NjhhNDE3NzAyOWJlZTNjMThjYzRiM2RlMzkyNGRkYTAwNGI5NTlmYjE2MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZmRhYWEyODJlNGFjNWZhMDdmNjBlMmRhN2EzMWMzZjk3NTc1ZDJhYjIzMTUwN2ZlNzUxZjZmNGJmZWZiZWUifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L505-L508",
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L514-L517",
           "version": "repo-lines-v1:sha256:619312987a826b1750d12b0e8169cb63bcd644c9d1ddd22b3c20b2d3399713d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmVlMGRlNDgzMzY0MjQ3OTU5Mjg2Y2I5ODc2MTRhMWI3NzRjOGJhZDA3OWM2NTJiM2MyMmI3NzA2NTYwNWIzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTg3ZjdmOTBiYjY4OGRlYjM4YTFhMjgxODFkZDYwM2VlOTU2NzM1YmE1NjdmMmFjNGViZGVlYjUyZjA0ZTliYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGUyNTUzNDUzMTNhODAyYTUxZTY0NTZhODI4ZTdlODQ1N2Y4Y2QyYWY3MTM2Mzk4NDg0YWY3NWJhZTQxNjIyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM3YTJhYTEyM2VlMWMyNTU0Y2Y1ZGU0M2IyNWIxYjIxY2ZmZjVlNTliMzU2OGYxMzRjMjNhOWQ2NzEzNzAyOSJ9"
         }
       ]
@@ -95,7 +95,7 @@
           "version": "repo-lines-v1:sha256:d66a50fba68084c9eda4fa46865e3023cb1dec2d0f0c901e0e5300fb7971d90d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxZjMxYWIwYzQyOGZhMThhMWM0NjZiMjYwYTMzMjQ1YjNkYTBjNWFmZjFjYmY1MjMwN2ZhZTExY2ZlYjUyYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMDI5YmY5NzQ1ZDYwZjBmZDc2MTJiMDc1ZTU2ODU1OTE5MDg1Y2IwZGJmM2RlYmQ1NGIwZmY2ZDk2Njc0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwZGZjZGM3ZDBkMTlhNzJkOThlZDYxNTRiMTQ0ZjAwOGUzMzRmYzNmYTA3NzRkMjI3OWMwYzBjNzNiMzI5NjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyNDBiMThjZjMyNjFhNWI0ZTUyYmVhY2ZmYmM0NzAxODFiNmNlYzgzM2NiMzE1MjNhM2MzYmJlMDRiYWMwMTgifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L500-L537",
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L509-L546",
           "version": "repo-lines-v1:sha256:0b894815d56c751c90958a1ee532610746011da9a8424f363600d82af3668ab0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjNzM1NzkwYjEwMDM4YmU0ZjE0NjMzMjAwYjRmNzYwNDYxMDU3ZDAyZTk2YTYxZmI2OTVjNjc5ZmE0M2IzMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZTk2OTAyOGU4MTc2MGNjMDA5OTM4MTIyOGNhODYxM2Y3YWQzOTg5ZjI4YWMyMThlZGYyYmI0OGMwMmViMzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMTBhNTI4YTZmMGJhMWQxZTZiNTk1MzFkYzY5ZDY2ZDBkMzljNWJiYWViY2FiNWEwOWYzNzFlZmRkYmJiMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MDBhOWNlMzlmNjVlMTYwOGM2N2QxNmU5MGZjZTNmODQ5NmVlOWM3ZGMwNWU2NjQzNWVmY2JjODNhNDZkOWMifQ"
         }
       ]
@@ -124,7 +124,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
-          "version": "repo-file-v1:sha256:dc0a5d78177fa550a49523c969d2fa8cf23dcb546c57637ca3d3aa60b60e476e"
+          "version": "repo-file-v1:sha256:a5784c624d21c2937cf2fc3a14a9aad827176fd77687a3430b98d5b416ad3d76"
         }
       ]
     },
@@ -141,6 +141,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-23T01:19:59.210Z"
+    "at": "2026-11-23T04:23:33.585Z"
   }
 }
