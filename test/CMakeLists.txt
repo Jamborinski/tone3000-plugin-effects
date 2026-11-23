@@ -98,6 +98,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/studio_delay/StudioDelay.cpp
     ../plugin/src/effects/overdrive/Overdrive.cpp
     ../plugin/src/effects/retroreverb/RetroReVerb.cpp
+    ../plugin/src/effects/retroreverb/hall.cpp
     ../plugin/src/LegacyParamIds.cpp
     ../plugin/src/MidiMapper.cpp
     ../plugin/src/NamEngine.cpp
@@ -159,6 +160,7 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studio_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/overdrive
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor

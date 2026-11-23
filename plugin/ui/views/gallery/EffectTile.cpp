@@ -563,9 +563,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "retroreverb") {
-    // 22-mode vintage-verb reverb (see RetroReverb.h). The mode combo drives
-    // retroReverbMode; the two rows of knobs (Decay/Size/Attack/ModRate/
-    // ModDepth/Damp/Pre/HiCut/LoCut/Early/Late) are the strip face.
+    // 6-program modelled retro reverb (see RetroReverb.h). The mode combo
+    // drives retroReverbMode; the two rows of knobs (Decay/Pre/Diffuse/XOver/
+    // Treble/Mid/Bass/ModRate/ModDepth/Damp) are the strip face.
     for (int m = 0; m < RetroReverb::kNumModes; ++m)
       modeCombo_.addItem(juce::String("Mode: ") + RetroReverb::modeName(m), m + 1);
     modeCombo_.setSelectedId(
@@ -578,27 +578,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.retroReverbMode = m;
       }
     };
-    modeCombo_.setHelpText("Retro Reverb mode (22 vintage-verb characters)");
+    modeCombo_.setHelpText("Retro Reverb program (6 modelled characters)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
-    // The 22-color tonal coloration selector (the 2nd column of the 2-column
-    // header, user m01126). Each color applies a cascaded 1-pole LP bank at a
-    // per-color frequency (RetroReverb::colorName).
-    for (int c = 0; c < RetroReverb::kNumColors; ++c)
-      colorCombo_.addItem(juce::String("Color: ") + RetroReverb::colorName(c), c + 1);
-    colorCombo_.setSelectedId(
-        juce::jlimit(0, RetroReverb::kNumColors - 1, block_.retroReverbColor) + 1,
-        juce::dontSendNotification);
-    colorCombo_.onChange = [this] {
-      const int c = colorCombo_.getSelectedId() - 1;
-      if (c >= 0) {
-        this->services().chain.setBlockParam(blockId(), "retroReverbColor", (double)c);
-        this->block_.retroReverbColor = c;
-      }
-    };
-    colorCombo_.setHelpText("Retro Reverb color (22 tonal colorations)");
-    addAndMakeVisible(colorCombo_);
-    colorCombo_.setVisible(!compact_);
     if (compact_) {
       modeCycle_.setButtonText(juce::String("Mode: ") + RetroReverb::modeName(juce::jlimit(
           0, RetroReverb::kNumModes - 1, block_.retroReverbMode)));
@@ -1667,11 +1649,8 @@ void EffectTile::resized() {
     modeCombo_.setBounds(W - 14 - 44 - 8 - 120, 44, 120, 26);
     typeCycle_.setBounds(W - 14 - 44, 44, 44, 26);
   } else if (retroReverb && !compact_) {
-    // Two-column selector (user m01126): mode (left 120px) + color (right
-    // 120px), both 26px tall at y=44. The color column is the 2nd column the
-    // user asked for (one for mode select, one for color select).
-    modeCombo_.setBounds(W - 14 - 240, 44, 120, 26);
-    colorCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+    // Single-column program selector (6 programs, like the other effects).
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   } else if (delay && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (compressor)
@@ -1786,8 +1765,9 @@ void EffectTile::resized() {
     sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW; // Air (mode-0 sig A)
     knobH_.setBounds(x, row1Y, colW, knobH);              // Mod
   } else if (retroReverbFull) {
-    // 6-col retroreverb face (user m01126): row 1 = Mix | Decay | Size | Attack
-    // | Damp | Pre (Shape + Damping + PreDelay grouped on the top row).
+    // 6-col retroreverb face: row 1 = Mix | Decay | Pre | Diffuse | XOver |
+    // Treble (the core shape group on the top row; the rest of the 10 knobs
+    // live on the node strip's 2 rows).
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Decay
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Size
@@ -1844,8 +1824,8 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;   // Size
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Width
   } else if (retroReverbFull) {
-    // 6-col retroreverb face row 2: In | ModRate | ModDepth | HiCut | LoCut | Out
-    // (Mod + EQ grouped on the bottom row; In/Out bracket the row).
+    // 6-col retroreverb face row 2: In | Mid | Bass | ModRate | ModDepth | Out
+    // (the ps list binds slots in order; In/Out bracket the row).
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModRate
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModDepth
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // HiCut

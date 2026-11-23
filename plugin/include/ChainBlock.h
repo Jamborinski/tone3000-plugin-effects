@@ -435,30 +435,26 @@ struct ChainBlock {
     //  tone, level}.
     return {overdriveMode, overdriveDrive, overdriveTone, overdriveLevel};
   }
-  // RetroReverb (EffectKind::RetroReverb): a 22-mode vintage-verb reverb (see
-  // RetroReverb.h). All params normalised 0..1 except mode.
+  // RetroReverb (EffectKind::RetroReverb): the 6-program modelled retro reverb
+  // (see RetroReverb.h). All params normalised 0..1 except mode.
   // ORDER MUST MATCH RetroReverb::Params (positional).
-  int retroReverbMode = 0;         // 0..18 (RetroReverb::kNumModes)
-  int retroReverbColor = 0;        // 0..2 (RetroReverb::kNumColors) — Eighties/Seventies/NOW
-  double retroReverbColorF = 0.0;  // 0..1 UI fraction (0.0=Eighties, 0.5=Seventies, 1.0=NOW)
-  double retroReverbDecay = 0.5;   // 0..1 (comb feedback / tail length)
-  double retroReverbPreDelay = 0.2; // 0..1 (0..80 ms)
-  double retroReverbSize = 0.5;    // 0..1 (comb-delay scale / room size)
-  double retroReverbAttack = 0.5;  // 0..1 (early-reflection density)
-  double retroReverbModRate = 0.25; // 0..1 (0.05..8 Hz LFO rate)
-  double retroReverbModDepth = 0.4; // 0..1 (LFO + LCG depth)
-  double retroReverbHighFreq = 0.5; // 0..1 (400..12000 Hz damping LP)
-  double retroReverbHighCut = 0.7;  // 0..1 (1000..20000 Hz output EQ HP)
-  double retroReverbLowCut = 0.05;  // 0..1 (10..400 Hz output EQ LP)
-  double retroReverbEarlyDiff = 1.0; // 0..1 (early diffusion)
-  double retroReverbLateDiff = 1.0;  // 0..1 (late diffusion)
+  int retroReverbMode = 0;          // 0..5 (RetroReverb::kNumModes)
+  double retroReverbDecay = 0.5;    // 0..1 (tail length / depth)
+  double retroReverbPre = 0.2;      // 0..1 (pre-delay within the program's span)
+  double retroReverbDiffusion = 0.15; // 0..1 (diffusion density)
+  double retroReverbCrossover = 0.5; // 0..1 (bass/mid/treble crossover point)
+  double retroReverbTreble = 0.5;   // 0..1 (high-band level)
+  double retroReverbMid = 0.5;      // 0..1 (mid-band level)
+  double retroReverbBass = 0.5;     // 0..1 (low-band level)
+  double retroReverbModRate = 0.25; // 0..1 (modulation period, fast..slow)
+  double retroReverbModDepth = 0.4; // 0..1 (modulation step depth)
+  double retroReverbDamp = 0.0;     // 0..1 (output dirt / darkening)
   RetroReverb::Params retroReverbParams() const {
-    // ORDER MUST MATCH RetroReverb::Params exactly (positional): {mode, color,
-    //  decay, preDelay, size, attack, modRate, modDepth, highFreq, highCut,
-    //  lowCut, earlyDiff, lateDiff}.
-    return {retroReverbMode, retroReverbColor, retroReverbDecay, retroReverbPreDelay, retroReverbSize,
-            retroReverbAttack, retroReverbModRate, retroReverbModDepth, retroReverbHighFreq,
-            retroReverbHighCut, retroReverbLowCut, retroReverbEarlyDiff, retroReverbLateDiff};
+    // ORDER MUST MATCH RetroReverb::Params exactly (positional): {mode, decay,
+    //  pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, damp}.
+    return {retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion,
+            retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass,
+            retroReverbModRate, retroReverbModDepth, retroReverbDamp};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)

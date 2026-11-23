@@ -676,6 +676,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.wave.prepare(chainRate);
   block.studioDelay.prepare(chainRate);
   block.overdrive.prepare(chainRate);
+  block.retroReverb.prepare(chainRate);
   block.vol.prepare(chainRate);
 }
 
@@ -1533,6 +1534,8 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         block->studioDelay.process(buffer);
       else if (block->effectKind == EffectKind::Overdrive)
         block->overdrive.process(buffer);
+      else if (block->effectKind == EffectKind::RetroReverb)
+        block->retroReverb.process(buffer);
       else if (block->effectKind == EffectKind::Volume)
         block->vol.process(buffer);
       else
@@ -1941,6 +1944,7 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     outputMeterLevelR.store(-60.0f);
     return;
   }
+
 
   updateCachedParameters();
 

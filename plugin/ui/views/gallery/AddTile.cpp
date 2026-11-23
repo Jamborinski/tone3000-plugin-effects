@@ -64,6 +64,9 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     // Overdrive reuses the distortion icon + its own help key (the 12-pedal
     // drive multimeter; no dedicated icon art yet).
     items.push_back({.label = "Overdrive", .icon = std::nullopt, .help = help::Key::addEffectOverdrive, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "overdrive"); }, .svg = custom_icons::kFxOverdrive});
+    // Retro Reverb reuses the reverb icon + its own help key (the 6-program
+    // modelled retro reverb; no dedicated icon art yet).
+    items.push_back({.label = "Retro Reverb", .icon = std::nullopt, .help = help::Key::addEffectRetroReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "retroreverb"); }, .svg = audio_icons::kReverb});
   }
   for (auto& item : localLoadItems()) items.push_back(std::move(item));
   return items;

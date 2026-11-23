@@ -1587,10 +1587,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     kMaxKnobs = 20;
     st.setStudioDelayFace(true);
   } else if (b.isEffect && b.effectKind == "retroreverb") {
-    // RetroReverb: 3 trio + 11 effect = 14 knobs in a 2-row strip (user
+    // RetroReverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (user
     // m01803: "NODE BLOCK needs 2 rows"). Does NOT set studioDelayFace —
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
-    kMaxKnobs = 14;
+    kMaxKnobs = 13;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -2236,8 +2236,8 @@ void NodeView::openModeMenu() {
   } else if (kStr == "retroreverb") {
     for (int m = 0; m < RetroReverb::kNumModes; ++m)
       push(m, RetroReverb::modeName(m), b->retroReverbMode == m);
-    // Multi-column dropdown (user m02084): 22 modes in 3 columns.
-    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 3, 120);
+    // Multi-column dropdown: 6 programs in 2 columns.
+    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 2, 120);
     return;
   } else {
     return;  // chorus / tremolo / convolution have no mode axis.

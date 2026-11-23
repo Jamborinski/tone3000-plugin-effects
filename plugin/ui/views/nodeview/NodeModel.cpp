@@ -54,7 +54,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
 }
 
 std::vector<juce::String> Model::paletteKinds() {
-  return {"delay", "studioDelay", "overdrive", "chorus", "tremolo", "compressor", "reverb", "convolution", "cabinet", "wave", "volume", "namamp"};
+  return {"delay", "studioDelay", "overdrive", "retroreverb", "chorus", "tremolo", "compressor", "reverb", "convolution", "cabinet", "wave", "volume", "namamp"};
 }
 
 const char* Model::paletteLabel(const juce::String& effectKind) {

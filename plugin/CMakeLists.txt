@@ -409,6 +409,7 @@ target_sources(${PROJECT_NAME}
         src/effects/overdrive/Overdrive.cpp
         include/effects/retroreverb/RetroReverb.h
         src/effects/retroreverb/RetroReVerb.cpp
+        src/effects/retroreverb/hall.cpp
         include/effects/chorus/Chorus.h
         src/effects/chorus/Chorus.cpp
 )
@@ -507,6 +508,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studio_delay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/overdrive
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/retroreverb
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/retroreverb/engine
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor

@@ -174,21 +174,18 @@ struct ChainItem {
   double overdriveDrive = 0.5;       // 0..1
   double overdriveTone = 0.5;        // 0..1
   double overdriveLevel = 0.5;       // 0..1
-  // RetroReverb (EffectKind::RetroReverb): 22-mode vintage-verb reverb.
-  int retroReverbMode = 0;           // 0..18 (RetroReverb::kNumModes)
-  int retroReverbColor = 0;          // 0..2 (RetroReverb::kNumColors: Eighties/Seventies/NOW)
-  double retroReverbColorF = 0.0;   // 0..1 UI fraction (0.0=Eighties, 0.5=Seventies, 1.0=NOW)
+  // RetroReverb (EffectKind::RetroReverb): 6-program modelled retro reverb.
+  int retroReverbMode = 0;           // 0..5 (RetroReverb::kNumModes)
   double retroReverbDecay = 0.5;     // 0..1
-  double retroReverbPreDelay = 0.2;  // 0..1
-  double retroReverbSize = 0.5;      // 0..1
-  double retroReverbAttack = 0.5;    // 0..1
+  double retroReverbPre = 0.2;       // 0..1
+  double retroReverbDiffusion = 0.15; // 0..1
+  double retroReverbCrossover = 0.5; // 0..1
+  double retroReverbTreble = 0.5;    // 0..1
+  double retroReverbMid = 0.5;       // 0..1
+  double retroReverbBass = 0.5;      // 0..1
   double retroReverbModRate = 0.25;  // 0..1
   double retroReverbModDepth = 0.4;  // 0..1
-  double retroReverbHighFreq = 0.5;  // 0..1
-  double retroReverbHighCut = 0.7;   // 0..1
-  double retroReverbLowCut = 0.05;   // 0..1
-  double retroReverbEarlyDiff = 1.0; // 0..1
-  double retroReverbLateDiff = 1.0;  // 0..1
+  double retroReverbDamp = 0.0;      // 0..1
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)
   double tremoloTone = 0.0;    // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone
