@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:672753918ab04aeb2be98d9a3b933d1fb467de0884e6a62fad8a4e94c495016f",
+  "pageVersion": "sha256:faeafbe2751a320a26855b5edc79b6a33173d2fb0c10450bac6ffaae10ecaf88",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:97dfe62a5abb76b160544e8dcbfea2c47afb71f5282fc38f8fe98945991f74f0"
+          "version": "repo-file-v1:sha256:4dd1bc802cd2b9c4d0b9194acf33c5b5f3e4f5fdf838f74f5a880b95273f8fa9"
         }
       ]
     },
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:97dfe62a5abb76b160544e8dcbfea2c47afb71f5282fc38f8fe98945991f74f0"
+          "version": "repo-file-v1:sha256:4dd1bc802cd2b9c4d0b9194acf33c5b5f3e4f5fdf838f74f5a880b95273f8fa9"
         }
       ]
     },
@@ -269,10 +269,70 @@
           "version": "repo-file-v1:sha256:9c2caeba2d9bf756840c326abe0be40b993528d78254b78591b274fbad7528aa"
         }
       ]
+    },
+    {
+      "id": "claim_b15785893d20434b96764847df27b2b0",
+      "statement": "RetroReverb is a 22-mode vintage-verb reverb engine with 21 comb filters, 2 allpass filters, and a 16-slot diffusion ring. Each mode has its own LFO modulation parameters (rate, depth, comb index). The engine is zero-latency and stable across all 22 modes at all sample rates 44.1-96 kHz.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h",
+          "version": "repo-file-v1:sha256:75f97ba49fba7da1572ea8866aaa8a33130b6b1ac60d0bc2bee69d711448e027"
+        },
+        {
+          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
+          "version": "repo-file-v1:sha256:2b4fc3324a015c4d08eb32479345d3dae50e63b2443187f56e992ee47cac8ae5"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:5aeb43dd3d21a56e820176302b704b98117508f0d60755e76474060f32cacff9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd0500e791784d02ba6b70a149c5b743",
+      "statement": "RetroReverb has a 22-color tonal cascaded LP coloration system. Each color has a unique frequency (11210-26770 Hz) and stage count (2-8 stages). The coloration uses exponential alpha = 1-exp(-2*PI*hf/sr) for stability. Color 11 (Smooth Plate, 4250 Hz, 5 stages) is the darkest; color 19 (Palace, bypass) is the brightest.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
+          "version": "repo-file-v1:sha256:2b4fc3324a015c4d08eb32479345d3dae50e63b2443187f56e992ee47cac8ae5"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:5aeb43dd3d21a56e820176302b704b98117508f0d60755e76474060f32cacff9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff107b20d9ee4a8b9866f8d90c2fe4af",
+      "statement": "RetroReverb's tone stack (JUCE IIR Biquad filters) zeros the signal in the full processor chain despite valid parameters (bassDb=0, midDb=0, trebDb=0). The tone stack is currently disabled (bypassed) in process(). The root cause is NOT identified - the block input is zero when the RetroReverb block is added to the chain, even at mix=0.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:3f453014e233f544fe5a9c6747cc05ee05634fdebb2652e68861b3eac0956308"
+        },
+        {
+          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
+          "version": "repo-file-v1:sha256:2b4fc3324a015c4d08eb32479345d3dae50e63b2443187f56e992ee47cac8ae5"
+        }
+      ]
+    },
+    {
+      "id": "claim_6742052eb91f423682c5237661773998",
+      "statement": "RetroReverb is removed from the node view palette menu (NodeModel.cpp paletteKinds()) due to the audio path issue. The engine code and UI code are retained in the repository for future re-integration once the root cause of the silence is identified.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/gallery/AddTile.cpp",
+          "version": "repo-file-v1:sha256:656db4d6a02f1e7f86b5125a313e7076653efa46aea39125cb51323c04095e7d"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
+          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T22:19:33.507Z"
+    "at": "2026-11-23T18:19:29.551Z"
   }
 }

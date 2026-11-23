@@ -37,11 +37,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/effects-invariants.md": {
-      "gitHead": "8c64a1326a091bbcdb2254f35c98f5a5f01cb5d6",
-      "sourceFingerprint": "sha256:c74b2106e0563f0b54e81e200ebedf55b040c03701d8423c455404dbd03f9f50",
-      "pageVersion": "sha256:672753918ab04aeb2be98d9a3b933d1fb467de0884e6a62fad8a4e94c495016f",
+      "pageVersion": "sha256:faeafbe2751a320a26855b5edc79b6a33173d2fb0c10450bac6ffaae10ecaf88",
       "completedBy": "pi",
-      "completedRunId": "316ab6c3-3cf7-423b-8d05-d11626fb7aaf"
+      "completedRunId": "728e77f1-d5e6-4b45-acc6-79646e9f78be",
+      "gitHead": "393279b96d6f4281674cd601fe9ab23ae5339272",
+      "sourceFingerprint": "sha256:39884a0f3874c90a3e6139bd82f36da1050e792d6416430beabe852b8151e460"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "b5183ca9d941907d2b88e581d24ab8ea9db548a5",
@@ -51,11 +51,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/nam-amp-tone.md": {
+      "gitHead": "abd598449a72fe0a04ab0b3898ff3e1cac900d26",
+      "sourceFingerprint": "sha256:b7432289338a0d0f853f158d38432ec4272352cd3640dcc9079ca09a3f52639e",
       "pageVersion": "sha256:8ea0551003e08c9daa7b5f567eaa59c98f0281ecb2e114788308858d5b4a91d2",
       "completedBy": "pi",
-      "completedRunId": "5ea7e4ca-18f0-4c02-9643-6362f695928a",
-      "gitHead": "abd598449a72fe0a04ab0b3898ff3e1cac900d26",
-      "sourceFingerprint": "sha256:b7432289338a0d0f853f158d38432ec4272352cd3640dcc9079ca09a3f52639e"
+      "completedRunId": "5ea7e4ca-18f0-4c02-9643-6362f695928a"
     },
     "/openwiki/systems/nam-engine.md": {
       "gitHead": "b5183ca9d941907d2b88e581d24ab8ea9db548a5",
@@ -79,11 +79,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/ui/node-view.md": {
-      "gitHead": "8c64a1326a091bbcdb2254f35c98f5a5f01cb5d6",
-      "sourceFingerprint": "sha256:c74b2106e0563f0b54e81e200ebedf55b040c03701d8423c455404dbd03f9f50",
-      "pageVersion": "sha256:803ed78fb09e7a1d28354cca20ea4b3f1d5e5a3a4f8a9deecbc125953ee7921c",
+      "pageVersion": "sha256:746303f2f8e2aea332c748ebbc3666ecbf87918763aa2c05ff1cb1c78cc0e81d",
       "completedBy": "pi",
-      "completedRunId": "316ab6c3-3cf7-423b-8d05-d11626fb7aaf"
+      "completedRunId": "728e77f1-d5e6-4b45-acc6-79646e9f78be",
+      "gitHead": "393279b96d6f4281674cd601fe9ab23ae5339272",
+      "sourceFingerprint": "sha256:39884a0f3874c90a3e6139bd82f36da1050e792d6416430beabe852b8151e460"
     },
     "/openwiki/systems/ui/page.md": {
       "gitHead": "bdb75369d552ef75362308789343063c22932c23",

@@ -35,6 +35,8 @@ sources:
     resource: repo://plugin/ui/testbed/NodeViewE2E.cpp
   - id: openwiki-source-5ce285990005ab7ecadd0e65
     resource: repo://plugin/ui/views/ChainScreen.h
+  - id: openwiki-source-7fb62e48416333f990bd3d93
+    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-b683722959992e7ceb8c0595
     resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
   - id: openwiki-source-cc9bf106d26f04ab8caa6c85
@@ -46,7 +48,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T22:19:33.507Z
+    at: 2026-11-23T18:19:29.551Z
 ---
 
 # Node view: the signal-line grid

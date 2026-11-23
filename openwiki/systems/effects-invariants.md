@@ -23,6 +23,8 @@ sources:
     resource: repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
+  - id: openwiki-source-8888a3cc8005ad18b4b97700
+    resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
   - id: openwiki-source-b0e24661fab1f1c9f8906b3b
     resource: repo://plugin/include/effects/reverb/digital/Reverb_Plate.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
@@ -43,8 +45,16 @@ sources:
     resource: repo://plugin/include/effects/wave/Wave.h
   - id: openwiki-source-b62c8a3f73019d2f75fad032
     resource: repo://plugin/src/effects/overdrive/Overdrive.cpp
+  - id: openwiki-source-c450b8608814ecdd909d165d
+    resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-b32de023cc88008ae01fd3d9
+    resource: repo://plugin/ui/views/gallery/AddTile.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-6c6aec85293529969361622d
+    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
   - id: openwiki-source-22db8812ec3771683e6a7ddc
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
@@ -53,6 +63,8 @@ sources:
     resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-0368da5a39fa50284e393846
     resource: repo://test/src/plate_family_tests.cpp
+  - id: openwiki-source-8d04ab42b784a78ade49a34b
+    resource: repo://test/src/retro_reverb_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
   - id: openwiki-source-00b5c75e01afdd1121a90675
@@ -62,7 +74,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T15:01:43.911Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T22:19:33.507Z
+    at: 2026-11-23T18:19:29.551Z
 ---
 
 
