@@ -2229,7 +2229,7 @@ void NodeView::openTypeMenu() {
                        false, juce::String(ts.name)});
     }
     showStripMenu(std::move(items),
-                 strip_->modeB().getLocalBounds().getBottomLeft(), 2, 172);
+                 strip_->modeB().getLocalBounds().getBottomLeft(), 3, 156);
     return;
   }
   if (b->effectKind != "reverb") return;

@@ -1113,13 +1113,13 @@ inline const KnobScale& ampFilterMode() {
 // the 35 real amp tone stacks). Order mirrors allToneStacks() exactly.
 inline const KnobScale& ampToneStackStyle() {
   static const char* const names[36] = {
-      "Generic", "BF TMB", "BF TB", "Blond", "Brownface", "TWD BMAN",
-      "TWD DLX (Bright)", "TWD DLX (Normal)", "TWD WP", "TWD PRN",
-      "TWD PRN2", "TWD Era", "Pro J", "Brit 800", "VX Chime",
-      "HW DR", "HW CP", "D Jazz", "D Rock", "JP Bass",
-      "RUS-60", "RUS-100H", "Tilt", "Seesaw", "Bell", "Console 73",
-      "Brit 45", "Brit Plexi", "Super Hi-Gain", "Bogged OD", "Tangy 15",
-      "BF PRN", "Peerless 30", "Pea50 Hi-Gain", "Rec Hi-Gain", "Amped Bass"};
+      "Generic", "BF TMB", "BF TB", "BF PRN", "Pro J", "Blond",
+      "Brownface", "TWD BMAN", "TWD DLX (Bright)", "TWD DLX (Normal)", "TWD PRN",
+      "TWD PRN2", "TWD Era", "TWD WP", "D Jazz", "D Rock",
+      "Brit 45", "Brit Plexi", "Brit 800", "Bogged OD", "RUS-60",
+      "RUS-100H", "VX Chime", "Peerless 30", "HW DR", "HW CP",
+      "Tangy 15", "Super Hi-Gain", "Rec Hi-Gain", "Pea50 Hi-Gain", "JP Bass",
+      "Amped Bass", "Tilt", "Seesaw", "Bell", "Console 73"};
   static const KnobScale s = [] {
     const int n = 35;  // 36 detents -> normalised 0, 1/35 .. 35/35
     auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };

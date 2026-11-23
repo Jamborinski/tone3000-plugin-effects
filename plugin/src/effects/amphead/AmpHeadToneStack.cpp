@@ -251,46 +251,55 @@ const std::vector<AmpHeadToneStack::ToneStack>&
 AmpHeadToneStack::allToneStacks() {
   static const std::vector<ToneStack> list{{
       {"generic", "Generic"},
-      // American clean (TMB / TB tone-control layouts)
+      // Fender - Blackface
       {"ftmb", "BF TMB"},
       {"ftb", "BF TB"},
+      {"prn", "BF PRN"},
+      // Fender - Modern
+      {"fpjr", "Pro J"},
+      // Fender - singletons
       {"6g7", "Blond"},
-      // Vintage tweed / brownface era
       {"brwn", "Brownface"},
+      // Fender - Tweed
       {"5f6a", "TWD BMAN"},
       {"5e3b", "TWD DLX (Bright)"},
       {"5e3n", "TWD DLX (Normal)"},
-      {"5d8", "TWD WP"},
       {"5e2", "TWD PRN"},
       {"5f2a", "TWD PRN2"},
       {"eser", "TWD Era"},
-      {"fpjr", "Pro J"},
-      // British heads
-      {"mars", "Brit 800"},
-      {"vox", "VX Chime"},
-      {"hwtt", "HW DR"},
-      {"hwcp", "HW CP"},
-      // Boutique
+      {"5d8", "TWD WP"},
+      // Dumble
       {"dmbj", "D Jazz"},
       {"dmbr", "D Rock"},
-      {"aria", "JP Bass"},
+      // Marshall
+      {"b45", "Brit 45"},
+      {"bpex", "Brit Plexi"},
+      {"mars", "Brit 800"},
+      // Bogner
+      {"bgn", "Bogged OD"},
+      // RUS / Matchless-bass
       {"mig60", "RUS-60"},
       {"mig100h", "RUS-100H"},
+      // Vox-style (Vox + Matchless DC30)
+      {"vox", "VX Chime"},
+      {"dc30", "Peerless 30"},
+      // Hiwatt
+      {"hwtt", "HW DR"},
+      {"hwcp", "HW CP"},
+      // Orange
+      {"ad15", "Tangy 15"},
+      // High-gain
+      {"slo", "Super Hi-Gain"},
+      {"rect", "Rec Hi-Gain"},
+      {"p50", "Pea50 Hi-Gain"},
+      // Bass
+      {"aria", "JP Bass"},
+      {"svt", "Amped Bass"},
+      // Other
       {"tilt", "Tilt"},
       {"bone", "Seesaw"},
       {"bnch", "Bell"},
       {"neve", "Console 73"},
-      // Appended 2026-11 (schematic-verified FMV / Baxandall variants)
-      {"b45", "Brit 45"},
-      {"bpex", "Brit Plexi"},
-      {"slo", "Super Hi-Gain"},
-      {"bgn", "Bogged OD"},
-      {"ad15", "Tangy 15"},
-      {"prn", "BF PRN"},
-      {"dc30", "Peerless 30"},
-      {"p50", "Pea50 Hi-Gain"},
-      {"rect", "Rec Hi-Gain"},
-      {"svt", "Amped Bass"},
   }};
   return list;
 }

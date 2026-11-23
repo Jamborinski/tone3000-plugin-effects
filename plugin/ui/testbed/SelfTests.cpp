@@ -1067,9 +1067,9 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(scales::ampFilterMode().steps.value_or(0), 3);
     // Amp circuit: 36 detents -> stored 0..35 circuit index (Generic first).
     expectEquals(scales::ampToneStackStyle().format(0.0), juce::String("Generic"));
-    expectEquals(scales::ampToneStackStyle().format(1.0), juce::String("Amped Bass"));
+    expectEquals(scales::ampToneStackStyle().format(1.0), juce::String("Console 73"));
     expectWithinAbsoluteError(knobToStored(scales::ampToneStackStyle(), 5.0 / 35), 5.0, 1e-9);
-    expectEquals(scales::ampToneStackStyle().format(knobFromStored(scales::ampToneStackStyle(), 3.0)),
+    expectEquals(scales::ampToneStackStyle().format(knobFromStored(scales::ampToneStackStyle(), 5.0)),
                  juce::String("Blond"));
     expectEquals(scales::ampToneStackStyle().steps.value_or(0), 36);
     // Pre/Post: 2 detents, stored is exactly 0/1.
@@ -4071,27 +4071,36 @@ struct NamAmpDspTests : juce::UnitTest {
       out = in; eq.process(out);
       return mag(out, hz) / std::max(mag(in, hz), 1e-9);
     };
+    // Look a circuit up by id (not a hardcoded index) so these behavioural
+    // tests survive menu reordering.
+    auto idxOf = [](const char* id) {
+      for (int i = 0; i < AmpHeadToneStack::numToneStacks(); ++i)
+        if (juce::String(AmpHeadToneStack::toneStack(i).id) == id) return i;
+      return -1;
+    };
+    const int ukStack = idxOf("mars");  // Marshall / "Brit 800"
+    const int tmb = idxOf("ftmb");  // Fender TMB
 
     {
       beginTest("tone stack: noon ~flat, knobs deviate, styles differ");
-      // A real circuit (Marshall = style 13) at noon (all gains 5) is ~flat
-      // after the relative-to-noon normalization.
+      // A real circuit (Marshall) at noon (all gains 5) is ~flat after the
+      // relative-to-noon normalization. ukStack/tmb are id lookups (above).
       for (const double hz : {87.0, 523.0, 1201.0, 3109.0}) {
-        const double g = stackGain(13, 5, 5, 5, hz);
+        const double g = stackGain(ukStack, 5, 5, 5, hz);
         expect(g > 0.7 && g < 1.4, "noon ~flat at " + juce::String(hz) + "Hz (gain " + juce::String(g, 3) + ")");
       }
-      const double bassUp = stackGain(13, 10, 5, 5, 87.0);
-      const double bassDn = stackGain(13, 0, 5, 5, 87.0);
+      const double bassUp = stackGain(ukStack, 10, 5, 5, 87.0);
+      const double bassDn = stackGain(ukStack, 0, 5, 5, 87.0);
       expect(bassUp > bassDn + 0.2, "bass up > bass down at 87Hz (up=" + juce::String(bassUp, 3) + " dn=" + juce::String(bassDn, 3) + ")");
-      const double trebUp = stackGain(13, 5, 5, 10, 7919.0);
-      const double trebDn = stackGain(13, 5, 5, 0, 7919.0);
+      const double trebUp = stackGain(ukStack, 5, 5, 10, 7919.0);
+      const double trebDn = stackGain(ukStack, 5, 5, 0, 7919.0);
       // The Marshall FMV treble control's net swing at 7.9 kHz (above its ~5 kHz
       // peak) is modest (~0.25 dB); the bar just needs to separate a live knob
       // (real swing) from a dead one (0).
       expect(trebUp > trebDn + 0.01, "treb up > treb down at 7.9k (up=" + juce::String(trebUp, 3) + " dn=" + juce::String(trebDn, 3) + ")");
       // Different circuits deviate differently from noon (bass up, at 87Hz).
-      const double g13 = stackGain(13, 10, 5, 5, 87.0);
-      const double g1 = stackGain(1, 10, 5, 5, 87.0);
+      const double g13 = stackGain(ukStack, 10, 5, 5, 87.0);
+      const double g1 = stackGain(tmb, 10, 5, 5, 87.0);
       expect(std::abs(g13 - g1) > 0.02, "Marshall vs TMB differ at 87Hz (" + juce::String(g13, 3) + " vs " + juce::String(g1, 3) + ")");
     }
     {
@@ -4118,7 +4127,7 @@ struct NamAmpDspTests : juce::UnitTest {
       // a click would exceed 0.25.
       AmpHeadToneStack ts;
       ts.prepare(sr);
-      ts.setStyle(13);  // Classic Brit
+      ts.setStyle(ukStack);  // Marshall (Brit 800)
       ts.setBandGain(0, 8.0f);  // bass up (off-noon) so the gain change is real
       const int n1 = 4096;
       auto tone = [](int i) {
@@ -4128,8 +4137,8 @@ struct NamAmpDspTests : juce::UnitTest {
       juce::AudioBuffer<float> inA(1, n1), outA(1, n1);
       for (int i = 0; i < n1; ++i) inA.setSample(0, i, tone(i));
       outA = inA;
-      ts.process(outA);  // settle (Classic Brit)
-      ts.setStyle(1);  // switch to TMB -> the crossfade starts here
+      ts.process(outA);  // settle (Marshall)
+      ts.setStyle(tmb);  // switch to TMB -> the crossfade starts here
       juce::AudioBuffer<float> inB(1, 4096), outB(1, 4096);
       for (int i = 0; i < 4096; ++i) inB.setSample(0, i, tone(n1 + i));
       outB = inB;
