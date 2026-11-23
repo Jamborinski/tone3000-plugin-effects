@@ -1,6 +1,6 @@
 #pragma once
 
-// Amp-head tone-stack circuits: the 29 real amp-head transfer-function
+// Amp-head tone-stack circuits: the 39 real amp-head transfer-function
 // topologies. Each circuit is an LTI filter H(s) = N(s)/D(s) whose
 // coefficients depend on the potentiometer positions; the tone-stack block
 // bilinear-transforms the s-domain coefficients into a direct-form IIR for
@@ -17,7 +17,9 @@ struct CircCoeffs {
   int n;  // coefficient count (order + 1), 2..8
 };
 
-// Potentiometer tapers: piecewise-linear with end dead zones.
+// Potentiometer tapers.
+// taperLog: true exponential (audio) taper, p(x) = (b^x - 1)/(b - 1) with
+// b = ((1-p)/p)^2 so the midpoint sits at percentage p of the pot.
 // x = normalized pot position 0..1; p = midpoint percentage (0.05..0.35).
 double taperLinear(double x);
 double taperLog(double p, double x);
@@ -53,6 +55,16 @@ CircCoeffs computeSovtekMIG60(double bass, double mid, double treb);
 CircCoeffs computeSovtekMIG100H(double bass, double mid, double treb);
 CircCoeffs computeTilt(double bass, double mid, double treb);
 CircCoeffs computeConsole73(double bass, double mid, double treb);
+CircCoeffs computeB45(double bass, double mid, double treb);
+CircCoeffs computeBpex(double bass, double mid, double treb);
+CircCoeffs computeSlo(double bass, double mid, double treb);
+CircCoeffs computeBgn(double bass, double mid, double treb);
+CircCoeffs computeAd15(double bass, double mid, double treb);
+CircCoeffs computePrincetonAA1164(double bass, double mid, double treb);
+CircCoeffs computeDc30(double bass, double mid, double treb);
+CircCoeffs computeP50(double bass, double mid, double treb);
+CircCoeffs computeRect(double bass, double mid, double treb);
+CircCoeffs computeSvt(double bass, double mid, double treb);
 
 // Dispatcher by table id string ("ftmb", "brwn", ...). Returns false for an
 // unknown id (out is left untouched).

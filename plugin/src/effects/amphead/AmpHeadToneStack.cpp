@@ -244,8 +244,9 @@ static double unityAnchorScale(const double* b, const double* a, int n, double s
 }
 }  // namespace
 
-// The tone-stack library: "Generic" (the plain 3-band EQ) first, then the 29
-// actual amp-head circuits. Order is the dropdown order.
+// The tone-stack library: "Generic" (the plain 3-band EQ) first, then the 35
+// actual amp-head circuits. Order is the dropdown order. New entries are
+// APPENDED (never inserted) so existing presets' style indices stay valid.
 const std::vector<AmpHeadToneStack::ToneStack>&
 AmpHeadToneStack::allToneStacks() {
   static const std::vector<ToneStack> list{{
@@ -265,7 +266,7 @@ AmpHeadToneStack::allToneStacks() {
       {"eser", "TWD Era"},
       {"fpjr", "Pro J"},
       // British heads
-      {"mars", "Plexi"},
+      {"mars", "Brit 800"},
       {"vox", "VX Chime"},
       {"hwtt", "HW DR"},
       {"hwcp", "HW CP"},
@@ -279,6 +280,17 @@ AmpHeadToneStack::allToneStacks() {
       {"bone", "Seesaw"},
       {"bnch", "Bell"},
       {"neve", "Console 73"},
+      // Appended 2026-11 (schematic-verified FMV / Baxandall variants)
+      {"b45", "Brit 45"},
+      {"bpex", "Brit Plexi"},
+      {"slo", "Super Hi-Gain"},
+      {"bgn", "Bogged OD"},
+      {"ad15", "Tangy 15"},
+      {"prn", "BF PRN"},
+      {"dc30", "Peerless 30"},
+      {"p50", "Pea50 Hi-Gain"},
+      {"rect", "Rec Hi-Gain"},
+      {"svt", "Amped Bass"},
   }};
   return list;
 }

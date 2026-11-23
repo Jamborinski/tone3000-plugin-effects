@@ -24,6 +24,16 @@ MODELS = [
     ("6g7", "Fender/Bandmaster6G7.js", None, "Bandmaster6G7"),
     ("eser", "Fender/ESeries.js", None, "ESeries"),
     ("mars", "misc/Marshall.js", "Fender/Bassman5F6A.js", "Marshall"),
+    ("b45", "misc/MarshallJTM45.js", "Fender/FenderTMB.js", "MarshallJTM45"),
+    ("bpex", "misc/Marshall1959.js", "Fender/FenderTMB.js", "Marshall1959"),
+    ("slo", "misc/SoldanoSLO100.js", "Fender/FenderTMB.js", "SoldanoSLO100"),
+    ("bgn", "misc/BognerEcstasy.js", "Fender/FenderTMB.js", "BognerEcstasy"),
+    ("ad15", "misc/OrangeAD15.js", "Fender/FenderTMB.js", "OrangeAD15"),
+    ("prn", "Fender/PrincetonAA1164.js", "Fender/FenderTMB.js", "PrincetonAA1164"),
+    ("dc30", "misc/MatchlessDC30.js", "Fender/FenderTMB.js", "MatchlessDC30"),
+    ("p50", "misc/Peavey5150.js", None, "Peavey5150"),
+    ("rect", "misc/MesaDualRectifierRed.js", None, "MesaDualRectifierRed"),
+    ("svt", "misc/AmpegSVT.js", None, "AmpegSVT"),
     ("vox", "misc/Vox.js", None, "Vox"),
     ("hwtt", "misc/HiwattDR.js", None, "HiwattDR"),
     ("hwcp", "misc/HiwattCP.js", None, "HiwattCP"),
@@ -69,6 +79,8 @@ def extract_block(src, start_marker):
 
 def parse_components(defn):
     m = re.search(r"components:\s*\{(.*?)\}\s*,", defn, re.S)
+    if m is None:
+        raise ValueError("components block not found")
     out = {}
     for k, v in re.findall(r"([A-Za-z][A-Za-z0-9]*):\s*([\d.eE+-]+)", m.group(1)):
         out[k] = v
@@ -78,6 +90,8 @@ def parse_components(defn):
 def parse_controls(defn):
     # The controls block closes at 6-space indent (inner entries are deeper).
     m = re.search(r"controls:\s*\{([\s\S]*?)\n\s{6}\}", defn)
+    if m is None:
+        raise ValueError("controls block not found")
     cbody = m.group(1)
     out = []
     for km in re.finditer(r"([A-Z][A-Z0-9]*):\s*(\{[^{}]*\}|Tapers\.\w+|Tapers\[['\"]\w+['\"]\])", cbody):
@@ -162,6 +176,8 @@ def taper_cxx(taper):
     if taper == "Linear":
         return "taperLinear("
     m = re.match(r"(\d+)([AC])", taper)
+    if m is None:
+        raise ValueError(f"unknown taper {taper!r}")
     p = float(m.group(1)) / 100.0
     if m.group(2) == "A":
         return f"taperLog({p:.2f}, "
@@ -176,6 +192,8 @@ def gen_brownface(mid, path, cname):
     comps = parse_components(defn)
     ctrls, _ = parse_controls(defn)
     rm = re.search(r"return\s*\[\s*\[([^\]]+)\]\s*,\s*\[([^\]]+)\]\s*\]", body, re.S)
+    if rm is None:
+        raise ValueError("return [num, den] not found in brownface body")
     num_names = [x.strip() for x in rm.group(1).split(",") if x.strip()]
     den_names = [x.strip() for x in rm.group(2).split(",") if x.strip()]
     allnames = num_names + den_names
@@ -329,39 +347,27 @@ def gen_model(mid, path, parent, cname):
 
 
 HEADER = '''#include "effects/amphead/AmpHeadAmpCircuits.h"
+#include <cmath>
 #include <cstring>
 
 
-namespace {
-constexpr double kDzLo = 0.08;
-constexpr double kDzHi = 0.06;
-constexpr double kBreak = 0.60;
+// Potentiometer tapers.
+//
+// taperLog: true exponential (audio) taper — the wiper position of a log pot:
+// p(x) = (b^x - 1) / (b - 1), with base b chosen so the midpoint (x = 0.5)
+// sits at percentage `p` of the pot: b = ((1-p)/p)^2.  x = normalized pot
+// position 0..1.
+double taperLinear(double x) { return x; }
 
-double taperLogP(double p, double x, double dzLo, double dzHi) {
-  const double ar = 1.0 - dzLo - dzHi;
-  if (x <= dzLo) return 0.0;
-  if (x >= 1.0 - dzHi) return 1.0;
-  const double im = (0.5 - dzLo) / ar;
-  const double yb = p * kBreak / im;
-  const double s1 = yb / kBreak;
-  const double s2 = (1.0 - yb) / (1.0 - kBreak);
-  const double t = (x - dzLo) / ar;
-  return t < kBreak ? t * s1 : (t - kBreak) * s2 + yb;
+double taperLog(double p, double x) {
+  const double r = (1.0 - p) / p;
+  const double b = r * r;
+  return (std::pow(b, x) - 1.0) / (b - 1.0);
 }
-
-}  // namespace
-
-double taperLinear(double x) {
-  if (x <= kDzLo) return 0.0;
-  if (x >= 1.0 - kDzHi) return 1.0;
-  return (x - kDzLo) / (1.0 - kDzLo - kDzHi);
-}
-
-double taperLog(double p, double x) { return taperLogP(p, x, kDzLo, kDzHi); }
 
 double taperRevLog(double p, double x) {
-  // Mirror of the A taper with the dead zones swapped.
-  return 1.0 - taperLogP(p, 1.0 - x, kDzHi, kDzLo);
+  // Mirror of the A taper.
+  return 1.0 - taperLog(p, 1.0 - x);
 }
 
 '''
@@ -374,12 +380,13 @@ def main():
     fams = {
         "AmpHeadAmpCircuitsGen1.cpp":
             {"ftmb", "ftb", "5f6a", "brwn", "5e3b", "5e3n", "5d8",
-             "5e2", "5f2a", "fpjr", "6g7", "eser"},
+             "5e2", "5f2a", "fpjr", "6g7", "eser", "prn"},
         "AmpHeadAmpCircuitsAmps.cpp":
-            {"mars", "vox", "hwtt", "hwcp", "dmbj", "dmbr", "bht5",
+            {"mars", "b45", "bpex", "slo", "bgn", "ad15", "dc30", "vox",
+             "hwtt", "hwcp", "dmbj", "dmbr", "bht5",
              "bone", "crte", "drz", "aria", "bnch", "fram", "mig60",
              "mig100h"},
-        "AmpHeadAmpCircuitsOther.cpp": {"tilt", "neve"},
+        "AmpHeadAmpCircuitsOther.cpp": {"p50", "rect", "svt", "tilt", "neve"},
     }
     buckets = {k: [] for k in fams}
     dispatch = []

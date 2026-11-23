@@ -1,6 +1,188 @@
 #include "effects/amphead/AmpHeadAmpCircuits.h"
 
 
+CircCoeffs computeP50(double bass, double mid, double treb) {
+  // Fixed components (a control's full pot value keeps the
+  // <name>full spelling so the body's <name> stays free).
+  const double RIN = 31e3;
+  const double RL = 1e6;
+  const double R1 = 47e3;
+  const double C1 = 570e-12;
+  const double C2 = 22e-9;
+  const double C3 = 22e-9;
+  const double RSH = 47e3;
+  const double RBfull = 1e6;
+  const double RMfull = 50e3;
+  const double RTfull = 250e3;
+  const double RBt = taperLog(0.10, bass);
+  const double RB2 = RBfull * RBt;
+  const double RB1 = RBfull - RB2;
+  const double RB = RB2;
+  const double RMt = taperLinear(mid);
+  const double RM2 = RMfull * RMt;
+  const double RM1 = RMfull - RM2;
+  const double RM = RM2;
+  const double RTt = taperLinear(treb);
+  const double RT2 = RTfull * RTt;
+  const double RT1 = RTfull - RT2;
+  const double RT = RT2;
+  const double t0 = 2.0e+23*RM;
+  const double t1 = RB*RM;
+  const double t2 = 5.358e+18*RT1;
+  const double t3 = RB*RT2;
+  const double t4 = RM*RT1;
+  const double t5 = RM*RT2;
+  const double t6 = 114000000000000.0*t4;
+  const double t7 = RM*t3;
+  const double t8 = RB*RT1;
+  const double t9 = RB*t4;
+  const double t10 = RT1*t3;
+  const double t11 = t3*t4;
+  const double denA = 2.0e+23*RB*RM + 9.4e+27*RB + 2.0e+23*RM*RT2 + 2.094e+29*RM + 9.4e+27*RT2 + 9.4e+33;
+  const double denB = 114000000000000.0*RB*RM*RT1 + 4400000000000000.0*RB*RM*RT2 + 5.410734e+21*RB*RM + 5.358e+18*RB*RT1 + 2.068e+20*RB*RT2 + 2.44584898e+26*RB + 114000000000000.0*RM*RT1*RT2 + 1.19358e+20*RM*RT1 + 1.217534e+21*RM*RT2 + 1.141318898e+27*RM + 5.358e+18*RT1*RT2 + 5.358e+24*RT1 + 3.7784898e+25*RT2 + 3.2426898e+31;
+  const double denC = 2508000.0*RB*RM*RT1*RT2 + 3017124000000.0*RB*RM*RT1 + 14685748000000.0*RB*RM*RT2 + 1.2897207268e+19*RB*RM + 117876000000.0*RB*RT1*RT2 + 1.36264656e+17*RB*RT1 + 4.76398956e+17*RB*RT2 + 3.69946790664e+23*RB + 627000000000.0*RM*RT1*RT2 + 6.45388656e+17*RM*RT1 + 6.41616624e+17*RM*RT2 + 1.8732146664e+22*RM + 18388656000000000.0*RT1*RT2 + 1.8388656e+22*RT1 + 1.8732146664e+22*RT2 + 3.43490664e+26;
+  const double denD = 6897.0*RB*RM*RT1*RT2 + 7099275216.0*RB*RM*RT1 + 7057782864.0*RB*RM*RT2 + 206053613304000.0*RB*RM + 202275216.0*RB*RT1*RT2 + 202275216000000.0*RB*RT1 + 206053613304000.0*RB*RT2 + 3.778397304e+18*RB;
+  const double numA = 0;
+  const double numB = 4.514e+21*RB*RM + 2.12158e+26*RB + 1.14e+20*RM*RT2 + 4.18958e+26*RM + 5.358e+24*RT2;
+  const double numC = 2508000000000.0*RB*RM*RT1 + 2508000000000.0*RB*RM*RT2 + 4.903228e+18*RB*RM + 1.17876e+17*RB*RT1 + 1.17876e+17*RB*RT2 + 1.1080344e+22*RB + 2.35752e+17*RM*RT1 + 4.71504e+17*RM*RT2 + 1.1080344e+22*RM + 1.1080344e+22*RT2;
+  const double numD = 2593272000.0*RB*RM*RT1 + 5186544000.0*RB*RM*RT2 + 121883784000000.0*RB*RM + 121883784000000.0*RB*RT2;
+  CircCoeffs c;
+  c.n = 4;
+  c.num[0] = numA;
+  c.num[1] = numB;
+  c.num[2] = numC;
+  c.num[3] = numD;
+  c.den[0] = denA;
+  c.den[1] = denB;
+  c.den[2] = denC;
+  c.den[3] = denD;
+  return c;
+}
+
+CircCoeffs computeRect(double bass, double mid, double treb) {
+  // Fixed components (a control's full pot value keeps the
+  // <name>full spelling so the body's <name> stays free).
+  const double RIN = 1e3;
+  const double RL = 1e6;
+  const double R1 = 47e3;
+  const double C1 = 680e-12;
+  const double C2 = 20e-9;
+  const double C3 = 20e-9;
+  const double RPRE = 22e3;
+  const double CPRE = 3e-9;
+  const double RPRP = 12.5e3;
+  const double RBfull = 1e6;
+  const double RMfull = 25e3;
+  const double RTfull = 250e3;
+  const double RBt = taperLog(0.10, bass);
+  const double RB2 = RBfull * RBt;
+  const double RB1 = RBfull - RB2;
+  const double RB = RB2;
+  const double RMt = taperLinear(mid);
+  const double RM2 = RMfull * RMt;
+  const double RM1 = RMfull - RM2;
+  const double RM = RM2;
+  const double RTt = taperLinear(treb);
+  const double RT2 = RTfull * RTt;
+  const double RT1 = RTfull - RT2;
+  const double RT = RT2;
+  const double t0 = 2.5e+24*RB;
+  const double t1 = 8.5e+22*RT1;
+  const double t2 = RM*RT2;
+  const double t3 = RB*RM;
+  const double t4 = RB*RT1;
+  const double t5 = RB*RT2;
+  const double t6 = RM*RT1;
+  const double t7 = RT1*RT2;
+  const double t8 = RM*t4;
+  const double t9 = RB*t2;
+  const double t10 = RB*t7;
+  const double t11 = RT1*t2;
+  const double t12 = t2*t4;
+  const double denA = 1.25e+32*RB + 1.25e+32*RM + 1.25e+32*RT2 + 1.25e+38;
+  const double denB = 2.5e+24*RB*RM + 8.5e+22*RB*RT1 + 2.5e+24*RB*RT2 + 3.2130225e+30*RB + 8.5e+22*RM*RT1 + 5.0e+24*RM*RT2 + 5.7130225e+30*RM + 8.5e+22*RT1*RT2 + 8.5e+28*RT1 + 7.130225e+29*RT2 + 2.530225e+35;
+  const double denC = 1700000000000000.0*RB*RM*RT1 + 50000000000000000.0*RB*RM*RT2 + 6.186045e+22*RB*RM + 1700000000000000.0*RB*RT1*RT2 + 2.1269975e+21*RB*RT1 + 1.186045e+22*RB*RT2 + 3.5743110975e+27*RB + 3400000000000000.0*RM*RT1*RT2 + 3.8269975e+21*RM*RT1 + 1.89209e+22*RM*RT2 + 1.4313610975e+27*RM + 4.269975e+20*RT1*RT2 + 1.719975e+26*RT1 + 9.172610975e+26*RT2 + 2.50085975e+31;
+  const double denD = 34000000.0*RB*RM*RT1*RT2 + 40907950000000.0*RB*RM*RT1 + 189209000000000.0*RB*RM*RT2 + 1.440422395e+19*RB*RM + 6907950000000.0*RB*RT1*RT2 + 2.3144412e+18*RB*RT1 + 9.26322395e+18*RB*RT2 + 2.672091893e+23*RB + 10551900000000.0*RM*RT1*RT2 + 8.583912e+17*RM*RT1 + 3.624519e+17*RM*RT2 + 1.70352393e+22*RM + 5.064912e+17*RT1*RT2 + 1.68912e+22*RT1 + 1.73871393e+22*RT2 + 1.65393e+25;
+  const double denE = 105519.0*RB*RM*RT1*RT2 + 8583912000.0*RB*RM*RT1 + 3624519000.0*RB*RM*RT2 + 170352393000000.0*RB*RM + 5064912000.0*RB*RT1*RT2 + 168912000000000.0*RB*RT1 + 173871393000000.0*RB*RT2 + 1.65393e+17*RB;
+  const double numA = 0;
+  const double numB = 2.585e+30*RB + 5.085e+30*RM + 8.5e+28*RT2;
+  const double numC = 5.17e+22*RB*RM + 1.7e+21*RB*RT1 + 1.7e+21*RB*RT2 + 4.273475e+26*RB + 3.4e+21*RM*RT1 + 3.4e+21*RM*RT2 + 6.860975e+26*RM + 1.685975e+26*RT2;
+  const double numD = 34000000000000.0*RB*RM*RT1 + 34000000000000.0*RB*RM*RT2 + 6.94895e+18*RB*RM + 1.7595e+17*RB*RT1 + 1.77395e+18*RB*RT2 + 1.65393e+22*RB + 3.519e+17*RM*RT1 + 3.519e+17*RM*RT2 + 1.65393e+22*RM + 1.65393e+22*RT2;
+  const double numE = 3519000000.0*RB*RM*RT1 + 3519000000.0*RB*RM*RT2 + 165393000000000.0*RB*RM + 165393000000000.0*RB*RT2;
+  CircCoeffs c;
+  c.n = 5;
+  c.num[0] = numA;
+  c.num[1] = numB;
+  c.num[2] = numC;
+  c.num[3] = numD;
+  c.num[4] = numE;
+  c.den[0] = denA;
+  c.den[1] = denB;
+  c.den[2] = denC;
+  c.den[3] = denD;
+  c.den[4] = denE;
+  return c;
+}
+
+CircCoeffs computeSvt(double bass, double mid, double treb) {
+  // Fixed components (a control's full pot value keeps the
+  // <name>full spelling so the body's <name> stays free).
+  const double RIN = 30e3;
+  const double RL = 1e6;
+  const double R1 = 220e3;
+  const double R2 = 22e3;
+  const double R3 = 120e3;
+  const double CB1 = 1e-9;
+  const double CB2 = 1e-8;
+  const double CT1 = 47e-12;
+  const double CT2 = 470e-12;
+  const double RBfull = 1e6;
+  const double RTfull = 1e6;
+  const double RBt = taperLog(0.10, bass);
+  const double RB2 = RBfull * RBt;
+  const double RB1 = RBfull - RB2;
+  const double RB = RB2;
+  const double RTt = taperLog(0.10, treb);
+  const double RT2 = RTfull * RTt;
+  const double RT1 = RTfull - RT2;
+  const double RT = RT2;
+  const double t0 = 5.0e+32*RB1;
+  const double t1 = RB2*RT2;
+  const double t2 = RB1*RB2;
+  const double t3 = RB1*RT1;
+  const double t4 = RB1*RT2;
+  const double t5 = RB2*RT1;
+  const double t6 = RT1*RT2;
+  const double t7 = RB2*t3;
+  const double t8 = RB1*t1;
+  const double t9 = RB1*t6;
+  const double t10 = RT1*t1;
+  const double t11 = t1*t3;
+  const double denA = 5.0e+32*RB1*RB2 + 5.0e+32*RB1*RT2 + 5.71e+38*RB1 + 5.0e+32*RB2*RT2 + 6.85e+38*RB2 + 1.36e+38*RT2 + 1.5507e+44;
+  const double denB = 2.35e+23*RB1*RB2*RT1 + 5.735e+24*RB1*RB2*RT2 + 6.654205e+30*RB1*RB2 + 2.35e+23*RB1*RT1*RT2 + 2.6837e+29*RB1*RT1 + 1.93575e+29*RB1*RT2 + 1.9258211e+35*RB1 + 2.35e+23*RB2*RT1*RT2 + 3.2195e+29*RB2*RT1 + 1.471155e+30*RB2*RT2 + 1.6458797e+36*RB2 + 6.392e+28*RT1*RT2 + 7.28829e+34*RT1 + 1.552551e+34*RT2 + 1.00226654e+40;
+  const double denC = 2585000000000000.0*RB1*RB2*RT1*RT2 + 3.01702635e+21*RB1*RB2*RT1 + 2.05828135e+21*RB1*RB2*RT2 + 2.02133215e+27*RB1*RB2 + 7.529635e+19*RB1*RT1*RT2 + 7.48296917e+25*RB1*RT1 + 1.71409517e+25*RB1*RT2 + 1.00697171e+31*RB1 + 6.5057635e+20*RB2*RT1*RT2 + 7.32696959e+26*RB2*RT1 + 1.59454409e+26*RB2*RT2 + 1.00339313e+32*RB2 + 3.0844267e+24*RT1*RT2 + 4.98089738e+29*RT1 + 4.32482438e+29*RT2 + 1.1226138e+34;
+  const double denD = 764339850000.0*RB1*RB2*RT1*RT2 + 7.52164876e+17*RB1*RB2*RT1 + 1.75608826e+17*RB1*RB2*RT2 + 1.0080983e+23*RB1*RB2 + 3084426700000000.0*RB1*RT1*RT2 + 4.98089738e+20*RB1*RT1 + 4.32482438e+20*RB1*RT2 + 1.1226138e+25*RB1 + 30844267000000000.0*RB2*RT1*RT2 + 4.98089738e+21*RB2*RT1 + 4.32482438e+21*RB2*RT2 + 1.1226138e+26*RB2;
+  const double denE = 30844267.0*RB1*RB2*RT1*RT2 + 4980897380000.0*RB1*RB2*RT1 + 4324824380000.0*RB1*RB2*RT2 + 1.1226138e+17*RB1*RB2;
+  const double numA = 5.0e+38*RB2 + 1.1e+43;
+  const double numB = 5.235e+29*RB1*RB2 + 2.35e+28*RB1*RT2 + 1.4337e+34*RB1 + 2.35e+29*RB2*RT1 + 2.35e+28*RB2*RT2 + 1.1799e+35*RB2 + 5.17e+33*RT1 + 5.687e+33*RT2 + 7.9618e+38;
+  const double numC = 2.46045e+20*RB1*RB2*RT1 + 2.69545e+20*RB1*RB2*RT2 + 1.5136e+26*RB1*RB2 + 1.1045e+19*RB1*RT1*RT2 + 6.73839e+24*RB1*RT1 + 7.25539e+24*RB1*RT2 + 7.9618e+29*RB1 + 1.1045e+19*RB2*RT1*RT2 + 5.54553e+25*RB2*RT1 + 6.06253e+25*RB2*RT2 + 7.9618e+30*RB2 + 2.67289e+24*RT1*RT2 + 3.742046e+29*RT1 + 3.742046e+29*RT2;
+  const double numD = 121495000000.0*RB1*RB2*RT1*RT2 + 71139200000000000.0*RB1*RB2*RT1 + 76309200000000000.0*RB1*RB2*RT2 + 7.9618e+21*RB1*RB2 + 2672890000000000.0*RB1*RT1*RT2 + 3.742046e+20*RB1*RT1 + 3.742046e+20*RB1*RT2 + 26728900000000000.0*RB2*RT1*RT2 + 3.742046e+21*RB2*RT1 + 3.742046e+21*RB2*RT2;
+  const double numE = 26728900.0*RB1*RB2*RT1*RT2 + 3742046000000.0*RB1*RB2*RT1 + 3742046000000.0*RB1*RB2*RT2;
+  CircCoeffs c;
+  c.n = 5;
+  c.num[0] = numA;
+  c.num[1] = numB;
+  c.num[2] = numC;
+  c.num[3] = numD;
+  c.num[4] = numE;
+  c.den[0] = denA;
+  c.den[1] = denB;
+  c.den[2] = denC;
+  c.den[3] = denD;
+  c.den[4] = denE;
+  return c;
+}
+
 CircCoeffs computeTilt(double bass, double mid, double treb) {
   // Fixed components (a control's full pot value keeps the
   // <name>full spelling so the body's <name> stays free).

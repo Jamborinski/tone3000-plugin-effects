@@ -1,37 +1,25 @@
 #include "effects/amphead/AmpHeadAmpCircuits.h"
+#include <cmath>
 #include <cstring>
 
 
-namespace {
-constexpr double kDzLo = 0.08;
-constexpr double kDzHi = 0.06;
-constexpr double kBreak = 0.60;
+// Potentiometer tapers.
+//
+// taperLog: true exponential (audio) taper — the wiper position of a log pot:
+// p(x) = (b^x - 1) / (b - 1), with base b chosen so the midpoint (x = 0.5)
+// sits at percentage `p` of the pot: b = ((1-p)/p)^2.  x = normalized pot
+// position 0..1.
+double taperLinear(double x) { return x; }
 
-double taperLogP(double p, double x, double dzLo, double dzHi) {
-  const double ar = 1.0 - dzLo - dzHi;
-  if (x <= dzLo) return 0.0;
-  if (x >= 1.0 - dzHi) return 1.0;
-  const double im = (0.5 - dzLo) / ar;
-  const double yb = p * kBreak / im;
-  const double s1 = yb / kBreak;
-  const double s2 = (1.0 - yb) / (1.0 - kBreak);
-  const double t = (x - dzLo) / ar;
-  return t < kBreak ? t * s1 : (t - kBreak) * s2 + yb;
+double taperLog(double p, double x) {
+  const double r = (1.0 - p) / p;
+  const double b = r * r;
+  return (std::pow(b, x) - 1.0) / (b - 1.0);
 }
-
-}  // namespace
-
-double taperLinear(double x) {
-  if (x <= kDzLo) return 0.0;
-  if (x >= 1.0 - kDzHi) return 1.0;
-  return (x - kDzLo) / (1.0 - kDzLo - kDzHi);
-}
-
-double taperLog(double p, double x) { return taperLogP(p, x, kDzLo, kDzHi); }
 
 double taperRevLog(double p, double x) {
-  // Mirror of the A taper with the dead zones swapped.
-  return 1.0 - taperLogP(p, 1.0 - x, kDzHi, kDzLo);
+  // Mirror of the A taper.
+  return 1.0 - taperLog(p, 1.0 - x);
 }
 
 
@@ -51,6 +39,16 @@ bool computeCircuit(const char* id, double bass, double mid,
   if (!std::strcmp(id, "6g7")) { out = computeBandmaster6G7(bass, mid, treb); return true; }
   if (!std::strcmp(id, "eser")) { out = computeESeries(bass, mid, treb); return true; }
   if (!std::strcmp(id, "mars")) { out = computeMars(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "b45")) { out = computeB45(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "bpex")) { out = computeBpex(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "slo")) { out = computeSlo(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "bgn")) { out = computeBgn(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "ad15")) { out = computeAd15(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "prn")) { out = computePrincetonAA1164(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "dc30")) { out = computeDc30(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "p50")) { out = computeP50(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "rect")) { out = computeRect(bass, mid, treb); return true; }
+  if (!std::strcmp(id, "svt")) { out = computeSvt(bass, mid, treb); return true; }
   if (!std::strcmp(id, "vox")) { out = computeVxChime(bass, mid, treb); return true; }
   if (!std::strcmp(id, "hwtt")) { out = computeHwtt(bass, mid, treb); return true; }
   if (!std::strcmp(id, "hwcp")) { out = computeHwcp(bass, mid, treb); return true; }

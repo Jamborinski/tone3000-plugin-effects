@@ -1328,3 +1328,68 @@ CircCoeffs computeESeries(double bass, double mid, double treb) {
   c.den[4] = denXRe;
   return c;
 }
+
+CircCoeffs computePrincetonAA1164(double bass, double mid, double treb) {
+  // Fixed components (a control's full pot value keeps the
+  // <name>full spelling so the body's <name> stays free).
+  const double RIN = 38e3;
+  const double RL = 1e6;
+  const double RBfull = 250e3;
+  const double RM = 6.8e3;
+  const double RTfull = 250e3;
+  const double R1 = 100e3;
+  const double C1 = 250e-12;
+  const double C2 = 100e-9;
+  const double C3 = 47e-9;
+  const double RBt = taperLog(0.10, bass);
+  const double RB2 = RBfull * RBt;
+  const double RB1 = RBfull - RB2;
+  const double RB = RB2;
+  const double RTt = taperLog(0.10, treb);
+  const double RT2 = RTfull * RTt;
+  const double RT1 = RTfull - RT2;
+  const double RT = RT2;
+  const double t0 = RT1*RT2;
+  const double t1 = RIN + RT1;
+  const double t2 = RM + RT2;
+  const double t3 = R1*t2;
+  const double t4 = RT1 + RT2;
+  const double t5 = RIN + RM;
+  const double t6 = R1 + t4;
+  const double t7 = C2*C3;
+  const double t8 = C1*RB*t7;
+  const double t9 = C2 + C3;
+  const double t10 = RL + t2;
+  const double t11 = R1*t10;
+  const double t12 = RIN + RL;
+  const double t13 = RIN*RL + RM*t12;
+  const double t14 = RT2*t5 + t11 + t13;
+  const double t15 = RL + t1;
+  const double t16 = R1*t15;
+  const double t17 = RL + RT2;
+  const double t18 = C3*RM;
+  const double t19 = RB + RM;
+  const double t20 = C2*t19;
+  const double t21 = RB + t10;
+  const double t22 = RB + t2;
+  const double t23 = C1 + C2;
+  const double denAIm = t8*(RIN*(RM*t4 + t0) + RL*(R1*t4 + t5*t6) + RM*t0 + t1*t3);
+  const double denBRe = C1*t9*(RIN*(RT2*(RL + RM) + t11) + RL*(RM*RT2 + t3) + RT1*t14) + RB*(C1*(C2*(RT1*t12 + RT2*t15 + t16) + C3*(RT1*t5 + t13 + t16)) + t14*t7);
+  const double denCIm = C1*(RB*(RL + RT1) + RIN*t22 + RL*(t4 + t5) + RT1*t2) + t17*t20 + t18*(RB + t17) + t21*t9*(R1 + RIN);
+  const double denDRe = t21;
+  const double numAIm = RL*t8*(R1*RT2 + RM*t6);
+  const double numBRe = RL*(C1*(R1*t22*t9 + t4*(t18 + t20)) + RB*t18*t23);
+  const double numCIm = RL*(C1*RT2 + t18 + t19*t23);
+  const double numDRe = 0;
+  CircCoeffs c;
+  c.n = 4;
+  c.num[0] = numDRe;
+  c.num[1] = numCIm;
+  c.num[2] = numBRe;
+  c.num[3] = numAIm;
+  c.den[0] = denDRe;
+  c.den[1] = denCIm;
+  c.den[2] = denBRe;
+  c.den[3] = denAIm;
+  return c;
+}

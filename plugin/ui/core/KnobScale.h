@@ -493,8 +493,8 @@ inline const KnobScale& compRatio() {
     const int n = 8;  // 9 detents -> normalised positions 0, 1/8 .. 8/8
     auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
     KnobScale c;
-    c.toDisplay = [idx, &steps](double v) { return steps[idx(v)]; };
-    c.fromDisplay = [n, &steps](double d) {
+    c.toDisplay = [idx](double v) { return steps[idx(v)]; };
+    c.fromDisplay = [n](double d) {
       int best = 0; double bestDiff = 1e9;
       for (int i = 0; i < 9; ++i) {
         const double diff = std::fabs(steps[i] - d);
@@ -502,8 +502,8 @@ inline const KnobScale& compRatio() {
       }
       return best / (double)n;
     };
-    c.format = [idx, &steps](double v) { return juce::String(juce::roundToInt(steps[idx(v)])) + ":1"; };
-    c.editText = [idx, &steps](double v) { return juce::String(juce::roundToInt(steps[idx(v)])); };
+    c.format = [idx](double v) { return juce::String(juce::roundToInt(steps[idx(v)])) + ":1"; };
+    c.editText = [idx](double v) { return juce::String(juce::roundToInt(steps[idx(v)])); };
     c.steps = n + 1;  // 9 detents -> the knob clicks between them
     return c;
   }();
@@ -1108,18 +1108,20 @@ inline const KnobScale& ampFilterMode() {
   }();
   return s;
 }
-// Tone-stack amp circuit: thirty detents, stored as the 0..29 circuit index
-// the chain's setStyle() consumes (Generic = the plain 3-band EQ, then the
-// 29 real amp tone stacks).
+// Tone-stack amp circuit: thirty-six detents, stored as the 0..35 circuit
+// index the chain's setStyle() consumes (Generic = the plain 3-band EQ, then
+// the 35 real amp tone stacks). Order mirrors allToneStacks() exactly.
 inline const KnobScale& ampToneStackStyle() {
-  static const char* const names[28] = {
+  static const char* const names[36] = {
       "Generic", "BF TMB", "BF TB", "Blond", "Brownface", "TWD BMAN",
       "TWD DLX (Bright)", "TWD DLX (Normal)", "TWD WP", "TWD PRN",
-      "TWD PRN2", "TWD Era", "Pro J", "Plexi", "VX Chime",
+      "TWD PRN2", "TWD Era", "Pro J", "Brit 800", "VX Chime",
       "HW DR", "HW CP", "D Jazz", "D Rock", "JP Bass",
-      "RUS-60", "RUS-100H", "Tilt", "Seesaw", "Bell", "Console 73"};
+      "RUS-60", "RUS-100H", "Tilt", "Seesaw", "Bell", "Console 73",
+      "Brit 45", "Brit Plexi", "Super Hi-Gain", "Bogged OD", "Tangy 15",
+      "BF PRN", "Peerless 30", "Pea50 Hi-Gain", "Rec Hi-Gain", "Amped Bass"};
   static const KnobScale s = [] {
-    const int n = 25;  // 26 detents -> normalised 0, 1/25 .. 25/25
+    const int n = 35;  // 36 detents -> normalised 0, 1/35 .. 35/35
     auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
     KnobScale c;
     c.toDisplay = [n](double v) { return std::round(v * n); };
