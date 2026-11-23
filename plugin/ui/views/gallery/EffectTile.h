@@ -142,6 +142,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // Compressor only: discrete character mode (VCA / Tube-STA / Opto / FET / Vari-Mu).
   juce::ComboBox modeCombo_;
 
+  // RetroReverb only: the 22-color tonal coloration selector (sits right of
+  // the mode combo in the 2-column header, user m01126). Each color applies a
+  // cascaded 1-pole LP bank at a per-color frequency (RetroReverb::colorName).
+  juce::ComboBox colorCombo_;
+
   // Compressor only: PUNCH parallel-blend toggle (sits right of the power button).
   juce::TextButton mbcToggle_;
 

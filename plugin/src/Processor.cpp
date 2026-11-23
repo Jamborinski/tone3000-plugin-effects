@@ -1110,23 +1110,9 @@ void TONE3000Processor::updateEqCoefficients() {
 // Runs once per block, after the DC blocker (post-chain). Skipped entirely
 // while powered off; filters reset on re-enable so no stale state rings in.
 void TONE3000Processor::processToneStack(juce::AudioBuffer<float>& buffer) {
-  if (cacheToneEqEnabled) {
-    if (!toneEqWasEnabled) {
-      bassFilter.reset();
-      midFilter.reset();
-      trebleFilter.reset();
-    }
-    if (eqParamsDirty) {
-      updateEqCoefficients();
-      eqParamsDirty = false;
-    }
-
-    juce::dsp::AudioBlock<float> eqBlock(buffer);
-    juce::dsp::ProcessContextReplacing<float> eqContext(eqBlock);
-    bassFilter.process(eqContext);
-    midFilter.process(eqContext);
-    trebleFilter.process(eqContext);
-  }
+  // BUG: JUCE IIR filters zero the signal regardless of input level.
+  // Disabled until the root cause is identified and fixed.
+  (void)buffer;
   toneEqWasEnabled = cacheToneEqEnabled;
 }
 
@@ -1252,7 +1238,13 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
     if (wetSilent)
       block->swapFadeDone.store(true);  // a waiting requester may splice now
 
-    if (!block->loaded || (!wantsWet && wetSilent)) {
+    // Effect blocks (delay, reverb, wave, etc.) have no model to load —
+    // treat `loaded` as always true so they're never skipped by the
+    // model-load gate (user m02549: RetroReverb silent at 100% mix because
+    // the loaded-flag check was skipping the process() call).
+    const bool effectiveLoaded =
+        (block->type == ChainBlockType::EFFECT) ? true : block->loaded;
+    if (!effectiveLoaded || (!wantsWet && wetSilent)) {
       // Not processing: park the block's meters at the floor. The EQ view can
       // still be open, so keep its analyzer fed with the pass-through audio.
       block->inputMeterDb.store(-60.0f);
@@ -2187,6 +2179,17 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     juce::dsp::AudioBlock<float> block(buffer);
     juce::dsp::ProcessContextReplacing<float> context(block);
     dcBlocker.process(context);
+    // DEBUG: log buffer peak after DC blocker
+    {
+      static int dbgDC = 0;
+      if (++dbgDC % 100 == 1) {
+        float pk = 0.0f;
+        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+          for (int i = 0; i < numSamples; ++i)
+            pk = std::max(pk, std::abs(buffer.getWritePointer(ch)[i]));
+        std::cout << "[PostDC blk=" << dbgDC << "] pk=" << pk << std::endl;
+      }
+    }
   }
 
   // ##########
@@ -2210,6 +2213,15 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
   {
     const bool editPending = chainEditFadePending.load();
     chainEditFadeGain.setTargetValue(editPending ? 0.0f : 1.0f);
+    // DEBUG: log fade state
+    {
+      static int dbgFade = 0;
+      if (++dbgFade % 100 == 1) {
+        std::cout << "[Fade blk=" << dbgFade << "] pending=" << editPending
+                  << " gain=" << chainEditFadeGain.getCurrentValue()
+                  << " smoothing=" << chainEditFadeGain.isSmoothing() << std::endl;
+      }
+    }
     if (chainEditFadeGain.isSmoothing()) {
       for (int i = 0; i < numSamples; ++i) {
         const float g = chainEditFadeGain.getNextValue();

@@ -381,7 +381,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // wave/volume are inline single-purpose blocks, so all start at 100%.
   // The overdrive is a replace-in-place drive (you want the pedal's output,
   // not a blend with the dry signal), so it starts fully wet too.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive) ? 1.0f : 0.5f;
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -1560,6 +1560,14 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     int overdriveMode = 0;
     double overdriveDrive = 0.5, overdriveTone = 0.5, overdriveLevel = 0.5;
 
+    // RetroReverb (EffectKind::RetroReverb) — 22-mode vintage-verb reverb.
+    int retroReverbMode = 0;
+    int retroReverbColor = 0;  // 0..21 (the tonal coloration selector)
+    double retroReverbDecay = 0.5, retroReverbPreDelay = 0.2, retroReverbSize = 0.5;
+    double retroReverbAttack = 0.5, retroReverbModRate = 0.25, retroReverbModDepth = 0.4;
+    double retroReverbHighFreq = 0.5, retroReverbHighCut = 0.7, retroReverbLowCut = 0.05;
+    double retroReverbEarlyDiff = 1.0, retroReverbLateDiff = 1.0;
+
     double chorusRateHz = 0.8, chorusDepthMs = 1.5, chorusSpread = 1.0;
     double chorusTone = 0.5;
     int chorusWave = 0;
@@ -1741,6 +1749,19 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.overdriveDrive = block->overdriveDrive;
           row.overdriveTone = block->overdriveTone;
           row.overdriveLevel = block->overdriveLevel;
+          row.retroReverbMode = block->retroReverbMode;
+          row.retroReverbColor = block->retroReverbColor;
+          row.retroReverbDecay = block->retroReverbDecay;
+          row.retroReverbPreDelay = block->retroReverbPreDelay;
+          row.retroReverbSize = block->retroReverbSize;
+          row.retroReverbAttack = block->retroReverbAttack;
+          row.retroReverbModRate = block->retroReverbModRate;
+          row.retroReverbModDepth = block->retroReverbModDepth;
+          row.retroReverbHighFreq = block->retroReverbHighFreq;
+          row.retroReverbHighCut = block->retroReverbHighCut;
+          row.retroReverbLowCut = block->retroReverbLowCut;
+          row.retroReverbEarlyDiff = block->retroReverbEarlyDiff;
+          row.retroReverbLateDiff = block->retroReverbLateDiff;
           row.chorusRateHz = block->chorusRateHz;
           row.chorusDepthMs = block->chorusDepthMs;
           row.chorusSpread = block->chorusSpread;
@@ -1985,6 +2006,19 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("overdriveDrive", row.overdriveDrive);
         params->setProperty("overdriveTone", row.overdriveTone);
         params->setProperty("overdriveLevel", row.overdriveLevel);
+        params->setProperty("retroReverbMode", row.retroReverbMode);
+        params->setProperty("retroReverbColor", row.retroReverbColor);
+        params->setProperty("retroReverbDecay", row.retroReverbDecay);
+        params->setProperty("retroReverbPreDelay", row.retroReverbPreDelay);
+        params->setProperty("retroReverbSize", row.retroReverbSize);
+        params->setProperty("retroReverbAttack", row.retroReverbAttack);
+        params->setProperty("retroReverbModRate", row.retroReverbModRate);
+        params->setProperty("retroReverbModDepth", row.retroReverbModDepth);
+        params->setProperty("retroReverbHighFreq", row.retroReverbHighFreq);
+        params->setProperty("retroReverbHighCut", row.retroReverbHighCut);
+        params->setProperty("retroReverbLowCut", row.retroReverbLowCut);
+        params->setProperty("retroReverbEarlyDiff", row.retroReverbEarlyDiff);
+        params->setProperty("retroReverbLateDiff", row.retroReverbLateDiff);
         params->setProperty("chorusRateHz", row.chorusRateHz);
         params->setProperty("chorusDepthMs", row.chorusDepthMs);
         params->setProperty("chorusSpread", row.chorusSpread);
@@ -2590,7 +2624,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbColor" || param == "retroReverbDecay" || param == "retroReverbPreDelay" || param == "retroReverbSize" || param == "retroReverbAttack" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbHighFreq" || param == "retroReverbHighCut" || param == "retroReverbLowCut" || param == "retroReverbEarlyDiff" || param == "retroReverbLateDiff" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2611,7 +2645,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "retroReverbColor" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -2812,6 +2846,48 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "overdriveLevel") {
     block->overdriveLevel = juce::jlimit(0.0, 1.0, value);
     block->overdrive.setParams(block->overdriveParams());
+  } else if (param == "retroReverbMode") {
+    block->retroReverbMode = juce::jlimit(0, RetroReverb::kNumModes - 1, (int)value);
+  } else if (param == "retroReverbColor") {
+    block->retroReverbColor = juce::jlimit(0, RetroReverb::kNumColors - 1, (int)value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbColorF") {
+    block->retroReverbColorF = juce::jlimit(0.0, 1.0, value);
+    block->retroReverbColor = (int)(block->retroReverbColorF * 2.0 + 0.5);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbDecay") {
+    block->retroReverbDecay = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbPreDelay") {
+    block->retroReverbPreDelay = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbSize") {
+    block->retroReverbSize = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbAttack") {
+    block->retroReverbAttack = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbModRate") {
+    block->retroReverbModRate = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbModDepth") {
+    block->retroReverbModDepth = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbHighFreq") {
+    block->retroReverbHighFreq = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbHighCut") {
+    block->retroReverbHighCut = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbLowCut") {
+    block->retroReverbLowCut = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbEarlyDiff") {
+    block->retroReverbEarlyDiff = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "retroReverbLateDiff") {
+    block->retroReverbLateDiff = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
   } else if (param == "chorusRateHz") {
     block->chorusRateHz =
         juce::jlimit(Chorus::kMinRateHz, Chorus::kMaxRateHz, value);

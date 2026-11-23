@@ -212,6 +212,8 @@ struct CellState {
   int reverbMode = 0;
   int overdriveMode = 0;  // the 12-pedal drive multimeter: the icon re-resolves
                           // (distortion/fuzz/overdrive face) on a mode cycle.
+  int retroReverbMode = 0;  // the 22-mode vintage-verb reverb: the icon is a
+                            // fixed reverb face (the mode only changes the DSP).
   // Tone-block classification (NAM/IR + gear) — the cell face is type-based:
   // pedal NAM -> overdrive, other NAM -> amp, IR -> speaker (m02397).
   // `tone` distinguishes tone blocks from effects: `kind` carries `effectKind`
@@ -891,6 +893,7 @@ void NodeView::fillCellsFrom(const std::vector<ChainItem>& lane) {
       cs.compMode = (int)it.compMode;
       cs.reverbMode = (int)it.reverbMode;
       cs.overdriveMode = (int)it.overdriveMode;
+      cs.retroReverbMode = (int)it.retroReverbMode;
       cs.tone = it.isTone();
       cs.toneIsIr = !it.isEffect && it.tone.format.equalsIgnoreCase("ir");
       cs.toneIsPedal =
@@ -1327,7 +1330,13 @@ void NodeView::resized() {
       && strip_->isVisible();
   const int sdBand = sdStrip ? kh + 46 : 0;  // user m02210: fit row 2 + its text
   const int namBand = namStrip ? 118 : 0;  // the graphic-EQ slider row (bigger sliders, m01466)
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + kh + 20;
+  // The RetroReverb face carries a 2nd knob row (13 knobs in 2 rows, user
+  // m01803) — budget the extra row's height here (same as cabBand).
+  const bool rrStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "retroreverb"
+      && strip_->isVisible();
+  const int rrBand = rrStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1363,6 +1372,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       st.knobs()[ki]->setEnabled(!disabled);
       st.knobs()[ki]->setAlpha(disabled ? 0.4f : 1.0f);
     }
+  } else if (k == "retroreverb") {
+    modeLine = RetroReverb::modeName(b.retroReverbMode);
   } else {
     modeLine = "Tone";
   }
@@ -1575,6 +1586,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // a 2-row strip (user m02102: "add a second row", not one long strip).
     kMaxKnobs = 20;
     st.setStudioDelayFace(true);
+  } else if (b.isEffect && b.effectKind == "retroreverb") {
+    // RetroReverb: 3 trio + 11 effect = 14 knobs in a 2-row strip (user
+    // m01803: "NODE BLOCK needs 2 rows"). Does NOT set studioDelayFace —
+    // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
+    kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -1994,7 +2010,7 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < 5; ++i)
       st.knobs()[17 + i]->setBounds(bX + i * b5, row2Y, b5, kh);  // B bottom: HP/Low/Mid/High/LP
     st.knobs()[22]->setBounds(cX, row2Y, cW, kh);             // Out
-  } else if (st.studioDelayFace() && n >= 19) {
+  } else if (st.studioDelayFace() && n >= 13) {
     // StudioDelay: 20 knobs in 2 rows of 10 (m02102). Row 1: the Mix/In/Out
     // trio + the core + first colour knobs; row 2: the rest + the taps.
     const int perRow = 10;
@@ -2019,6 +2035,20 @@ void NodeView::layoutStripKnobs() {
       const int tapY = row2Y + (kh - tapH) / 2;
       for (int i = 0; i < 4; ++i)
         tapBtns[i]->setBounds(sx0 + (6 + i) * cW + 6, tapY, cW - 12, tapH);
+    }
+  } else if (n >= 12) {
+    // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272).
+    const int perRow = 7;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    for (int i = 0; i < n; ++i) {
+      const int r = i / perRow;
+      const int c = i % perRow;
+      st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
     }
   } else {
     for (int i = 0; i < n; ++i)
@@ -2182,6 +2212,8 @@ void NodeView::openModeMenu() {
                          services_.chain.setBlockParam(id, "studioDelayMode", (double)m);
                        else if (kStr == "overdrive")
                          services_.chain.setBlockParam(id, "overdriveMode", (double)m);
+                       else if (kStr == "retroreverb")
+                         services_.chain.setBlockParam(id, "retroReverbMode", (double)m);
                        else
                          services_.chain.setBlockParam(id, "reverbMode", (double)m);
                      },
@@ -2201,6 +2233,12 @@ void NodeView::openModeMenu() {
   } else if (kStr == "overdrive") {
     for (int m = 0; m < Overdrive::kNumModes; ++m)
       push(m, Overdrive::modeName(m), b->overdriveMode == m);
+  } else if (kStr == "retroreverb") {
+    for (int m = 0; m < RetroReverb::kNumModes; ++m)
+      push(m, RetroReverb::modeName(m), b->retroReverbMode == m);
+    // Multi-column dropdown (user m02084): 22 modes in 3 columns.
+    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 3, 120);
+    return;
   } else {
     return;  // chorus / tremolo / convolution have no mode axis.
   }

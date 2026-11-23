@@ -21,6 +21,9 @@ const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), audio_icons::kDelayN
 // Overdrive: an orange drive node (same border as the NAM pedal captures) with
 // the stompbox pedal-face art (kOverdrive/kOverdriveNode via audioNodeIconFor).
 const Kind kKindOverdrive = {juce::Colour(240, 130, 50), custom_icons::kFxOverdrive, "Overdrive"};
+// Retro Reverb: a warm purple-violet node (darker than the main Reverb) with the
+// reverb node art (kReverbNode) — it is a reverb, just a 22-mode vintage-verb engine.
+const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), audio_icons::kReverbNode, "Retro Rev"};
 const Kind kKindChorus = {juce::Colour(88, 144, 235), custom_icons::kFxChorus, "Chorus"};
 const Kind kKindTremolo = {juce::Colour(116, 160, 245), custom_icons::kFXTremolo, "Trem"};
 const Kind kKindCompressor = {juce::Colour(64, 224, 208), custom_icons::kFxCompressor, "Comp"};
@@ -37,6 +40,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "delay") return kKindDelay;
   if (effectKind == "studioDelay") return kKindStudioDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
+  if (effectKind == "retroreverb") return kKindRetroReverb;
   if (effectKind == "chorus") return kKindChorus;
   if (effectKind == "tremolo") return kKindTremolo;
   if (effectKind == "compressor") return kKindCompressor;

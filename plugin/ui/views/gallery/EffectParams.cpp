@@ -139,6 +139,38 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "overdriveTone", "Tone", b.overdriveTone,
          help::Key::overdriveTone},
     };
+  if (k == "retroreverb")
+    return {
+        // 22-mode vintage-verb reverb (see RetroReverb.h). The mode combo
+        // (header-left, like the other effects) selects the character; these
+        // are the two rows of controls (all 0..1, percent display). The Mix
+        // and Out are the base block's trio.
+        {&scales::fraction01(), "retroReverbDecay", "Decay", b.retroReverbDecay,
+         help::Key::retroReverbDecay},
+        {&scales::fraction01(), "retroReverbSize", "Size", b.retroReverbSize,
+         help::Key::retroReverbSize},
+        {&scales::fraction01(), "retroReverbAttack", "Attack", b.retroReverbAttack,
+         help::Key::retroReverbAttack},
+        {&scales::fraction01(), "retroReverbModRate", "ModRate", b.retroReverbModRate,
+         help::Key::retroReverbModRate},
+        {&scales::fraction01(), "retroReverbModDepth", "ModDepth", b.retroReverbModDepth,
+         help::Key::retroReverbModDepth},
+        {&scales::fraction01(), "retroReverbHighFreq", "Damp", b.retroReverbHighFreq,
+         help::Key::retroReverbHighFreq},
+        {&scales::fraction01(), "retroReverbPreDelay", "Pre", b.retroReverbPreDelay,
+         help::Key::retroReverbPreDelay},
+        {&scales::fraction01(), "retroReverbHighCut", "HiCut", b.retroReverbHighCut,
+         help::Key::retroReverbHighCut},
+        {&scales::fraction01(), "retroReverbLowCut", "LoCut", b.retroReverbLowCut,
+         help::Key::retroReverbLowCut},
+        {&scales::fraction01(), "retroReverbEarlyDiff", "Early", b.retroReverbEarlyDiff,
+         help::Key::retroReverbEarlyDiff},
+        // Color: 3-option tonal preset (Eighties/Seventies/NOW), 0..1 fraction
+        // (0.0=Eighties, 0.5=Seventies, 1.0=NOW) — mapped to int 0..2 in the
+        // processor chain (user m02212).
+        {&scales::retroReverbColor(), "retroReverbColorF", "Color", b.retroReverbColorF,
+         help::Key::retroReverbColor},
+    };
   if (k == "tremolo")
     return {
         {&scales::tremoloRate(), "tremoloRateHz", "Rate", b.tremoloRateHz, help::Key::tremoloRate},

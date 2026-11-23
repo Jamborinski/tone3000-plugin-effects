@@ -283,6 +283,19 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("overdriveDrive", block.overdriveDrive, nullptr);
       blockState.setProperty("overdriveTone", block.overdriveTone, nullptr);
       blockState.setProperty("overdriveLevel", block.overdriveLevel, nullptr);
+      blockState.setProperty("retroReverbMode", block.retroReverbMode, nullptr);
+      blockState.setProperty("retroReverbColor", block.retroReverbColor, nullptr);
+      blockState.setProperty("retroReverbDecay", block.retroReverbDecay, nullptr);
+      blockState.setProperty("retroReverbPreDelay", block.retroReverbPreDelay, nullptr);
+      blockState.setProperty("retroReverbSize", block.retroReverbSize, nullptr);
+      blockState.setProperty("retroReverbAttack", block.retroReverbAttack, nullptr);
+      blockState.setProperty("retroReverbModRate", block.retroReverbModRate, nullptr);
+      blockState.setProperty("retroReverbModDepth", block.retroReverbModDepth, nullptr);
+      blockState.setProperty("retroReverbHighFreq", block.retroReverbHighFreq, nullptr);
+      blockState.setProperty("retroReverbHighCut", block.retroReverbHighCut, nullptr);
+      blockState.setProperty("retroReverbLowCut", block.retroReverbLowCut, nullptr);
+      blockState.setProperty("retroReverbEarlyDiff", block.retroReverbEarlyDiff, nullptr);
+      blockState.setProperty("retroReverbLateDiff", block.retroReverbLateDiff, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
       blockState.setProperty("compKnee", block.compKnee, nullptr);
@@ -551,6 +564,19 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.overdriveDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveDrive", 0.5)));
       block.overdriveTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveTone", 0.5)));
       block.overdriveLevel = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveLevel", 0.5)));
+      block.retroReverbMode = juce::jlimit(0, RetroReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("retroReverbMode", 0)));
+      block.retroReverbColor = juce::jlimit(0, RetroReverb::kNumColors - 1, static_cast<int>(blockState.getProperty("retroReverbColor", 0)));
+      block.retroReverbDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDecay", 0.5)));
+      block.retroReverbPreDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbPreDelay", 0.2)));
+      block.retroReverbSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbSize", 0.5)));
+      block.retroReverbAttack = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbAttack", 0.5)));
+      block.retroReverbModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModRate", 0.25)));
+      block.retroReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModDepth", 0.4)));
+      block.retroReverbHighFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbHighFreq", 0.5)));
+      block.retroReverbHighCut = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbHighCut", 0.7)));
+      block.retroReverbLowCut = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbLowCut", 0.05)));
+      block.retroReverbEarlyDiff = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbEarlyDiff", 1.0)));
+      block.retroReverbLateDiff = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbLateDiff", 1.0)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -690,6 +716,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.delay.setParams({block.delayTimeMs, block.delayFeedback, block.delayDamping});
       block.studioDelay.setParams(block.studioDelayParams());
       block.overdrive.setParams(block.overdriveParams());
+      block.retroReverb.setParams(block.retroReverbParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,

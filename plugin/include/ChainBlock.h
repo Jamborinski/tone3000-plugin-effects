@@ -14,6 +14,7 @@
 #include "Delay.h"
 #include "StudioDelay.h"
 #include "Overdrive.h"
+#include "RetroReverb.h"
 #include "Chorus.h"
 #include "Tremolo.h"
 #include "Compressor.h"
@@ -33,7 +34,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -45,6 +46,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Volume) return "volume";
   if (kind == EffectKind::StudioDelay) return "studioDelay";
   if (kind == EffectKind::Overdrive) return "overdrive";
+  if (kind == EffectKind::RetroReverb) return "retroreverb";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -58,6 +60,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "volume") return EffectKind::Volume;
   if (s == "studioDelay") return EffectKind::StudioDelay;
   if (s == "overdrive") return EffectKind::Overdrive;
+  if (s == "retroreverb") return EffectKind::RetroReverb;
   return EffectKind::Delay;
 }
 
@@ -432,6 +435,31 @@ struct ChainBlock {
     //  tone, level}.
     return {overdriveMode, overdriveDrive, overdriveTone, overdriveLevel};
   }
+  // RetroReverb (EffectKind::RetroReverb): a 22-mode vintage-verb reverb (see
+  // RetroReverb.h). All params normalised 0..1 except mode.
+  // ORDER MUST MATCH RetroReverb::Params (positional).
+  int retroReverbMode = 0;         // 0..18 (RetroReverb::kNumModes)
+  int retroReverbColor = 0;        // 0..2 (RetroReverb::kNumColors) — Eighties/Seventies/NOW
+  double retroReverbColorF = 0.0;  // 0..1 UI fraction (0.0=Eighties, 0.5=Seventies, 1.0=NOW)
+  double retroReverbDecay = 0.5;   // 0..1 (comb feedback / tail length)
+  double retroReverbPreDelay = 0.2; // 0..1 (0..80 ms)
+  double retroReverbSize = 0.5;    // 0..1 (comb-delay scale / room size)
+  double retroReverbAttack = 0.5;  // 0..1 (early-reflection density)
+  double retroReverbModRate = 0.25; // 0..1 (0.05..8 Hz LFO rate)
+  double retroReverbModDepth = 0.4; // 0..1 (LFO + LCG depth)
+  double retroReverbHighFreq = 0.5; // 0..1 (400..12000 Hz damping LP)
+  double retroReverbHighCut = 0.7;  // 0..1 (1000..20000 Hz output EQ HP)
+  double retroReverbLowCut = 0.05;  // 0..1 (10..400 Hz output EQ LP)
+  double retroReverbEarlyDiff = 1.0; // 0..1 (early diffusion)
+  double retroReverbLateDiff = 1.0;  // 0..1 (late diffusion)
+  RetroReverb::Params retroReverbParams() const {
+    // ORDER MUST MATCH RetroReverb::Params exactly (positional): {mode, color,
+    //  decay, preDelay, size, attack, modRate, modDepth, highFreq, highCut,
+    //  lowCut, earlyDiff, lateDiff}.
+    return {retroReverbMode, retroReverbColor, retroReverbDecay, retroReverbPreDelay, retroReverbSize,
+            retroReverbAttack, retroReverbModRate, retroReverbModDepth, retroReverbHighFreq,
+            retroReverbHighCut, retroReverbLowCut, retroReverbEarlyDiff, retroReverbLateDiff};
+  }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
   double chorusSpread = 1.0;    // 0..1 (stereo spread / LFO phase offset)
@@ -647,6 +675,7 @@ struct ChainBlock {
   Delay delay;
   StudioDelay studioDelay;
   Overdrive overdrive;
+  RetroReverb retroReverb;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;

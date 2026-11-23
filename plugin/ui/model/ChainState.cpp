@@ -193,6 +193,23 @@ ChainItem parseItem(const juce::var& v) {
     item.overdriveDrive = num(v["params"], "overdriveDrive", 0.5);
     item.overdriveTone = num(v["params"], "overdriveTone", 0.5);
     item.overdriveLevel = num(v["params"], "overdriveLevel", 0.5);
+    item.retroReverbMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(RetroReverb::kNumModes) - 1.0,
+        num(v["params"], "retroReverbMode", 0)));
+    item.retroReverbColor = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(RetroReverb::kNumColors) - 1.0,
+        num(v["params"], "retroReverbColor", 0)));
+    item.retroReverbDecay = num(v["params"], "retroReverbDecay", 0.5);
+    item.retroReverbPreDelay = num(v["params"], "retroReverbPreDelay", 0.2);
+    item.retroReverbSize = num(v["params"], "retroReverbSize", 0.5);
+    item.retroReverbAttack = num(v["params"], "retroReverbAttack", 0.5);
+    item.retroReverbModRate = num(v["params"], "retroReverbModRate", 0.25);
+    item.retroReverbModDepth = num(v["params"], "retroReverbModDepth", 0.4);
+    item.retroReverbHighFreq = num(v["params"], "retroReverbHighFreq", 0.5);
+    item.retroReverbHighCut = num(v["params"], "retroReverbHighCut", 0.7);
+    item.retroReverbLowCut = num(v["params"], "retroReverbLowCut", 0.05);
+    item.retroReverbEarlyDiff = num(v["params"], "retroReverbEarlyDiff", 1.0);
+    item.retroReverbLateDiff = num(v["params"], "retroReverbLateDiff", 1.0);
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);
     item.chorusSpread = num(v["params"], "chorusSpread", 1.0);

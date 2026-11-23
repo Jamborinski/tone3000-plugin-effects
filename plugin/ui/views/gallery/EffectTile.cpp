@@ -562,6 +562,56 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "retroreverb") {
+    // 22-mode vintage-verb reverb (see RetroReverb.h). The mode combo drives
+    // retroReverbMode; the two rows of knobs (Decay/Size/Attack/ModRate/
+    // ModDepth/Damp/Pre/HiCut/LoCut/Early/Late) are the strip face.
+    for (int m = 0; m < RetroReverb::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Mode: ") + RetroReverb::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, RetroReverb::kNumModes - 1, block_.retroReverbMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "retroReverbMode", (double)m);
+        this->block_.retroReverbMode = m;
+      }
+    };
+    modeCombo_.setHelpText("Retro Reverb mode (22 vintage-verb characters)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    // The 22-color tonal coloration selector (the 2nd column of the 2-column
+    // header, user m01126). Each color applies a cascaded 1-pole LP bank at a
+    // per-color frequency (RetroReverb::colorName).
+    for (int c = 0; c < RetroReverb::kNumColors; ++c)
+      colorCombo_.addItem(juce::String("Color: ") + RetroReverb::colorName(c), c + 1);
+    colorCombo_.setSelectedId(
+        juce::jlimit(0, RetroReverb::kNumColors - 1, block_.retroReverbColor) + 1,
+        juce::dontSendNotification);
+    colorCombo_.onChange = [this] {
+      const int c = colorCombo_.getSelectedId() - 1;
+      if (c >= 0) {
+        this->services().chain.setBlockParam(blockId(), "retroReverbColor", (double)c);
+        this->block_.retroReverbColor = c;
+      }
+    };
+    colorCombo_.setHelpText("Retro Reverb color (22 tonal colorations)");
+    addAndMakeVisible(colorCombo_);
+    colorCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Mode: ") + RetroReverb::modeName(juce::jlimit(
+          0, RetroReverb::kNumModes - 1, block_.retroReverbMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.retroReverbMode + 1) % RetroReverb::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "retroReverbMode", (double)nm);
+        this->block_.retroReverbMode = nm;
+        modeCycle_.setButtonText(juce::String("Mode: ") + RetroReverb::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "reverb") {
     // Reverb-only: surface the shared "In" (inputGain) knob as "Dwell" -- a
     // product-copy choice for this block. Only the label + tooltip change here
@@ -744,13 +794,16 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isWave = block_.effectKind == "wave";
   const bool isVol = block_.effectKind == "volume";
   const bool isOverdrive = block_.effectKind == "overdrive";
+  const bool isRetroReverb = block_.effectKind == "retroreverb";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isOverdrive ? "Overdrive"
+           : isRetroReverb ? "Retro Reverb"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
                   : isOverdrive ? help::Key::effectOverdrive
+                  : isRetroReverb ? help::Key::effectRetroReverb
                   : isTrem ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
@@ -1599,6 +1652,8 @@ void EffectTile::resized() {
 
   const bool delay = block_.effectKind == "delay";
   const bool compressor = block_.effectKind == "compressor";
+  const bool retroReverb = block_.effectKind == "retroreverb";
+  const bool retroReverbFull = retroReverb && !compact_;
   if (delay)
     syncToggle_.setBounds(28, 4, compact_ ? 30 : 36, 20);
   if (block_.effectKind == "reverb" && !compact_) {
@@ -1611,6 +1666,12 @@ void EffectTile::resized() {
     // as reverb): both share the y=44 band, combo slides left to make room.
     modeCombo_.setBounds(W - 14 - 44 - 8 - 120, 44, 120, 26);
     typeCycle_.setBounds(W - 14 - 44, 44, 44, 26);
+  } else if (retroReverb && !compact_) {
+    // Two-column selector (user m01126): mode (left 120px) + color (right
+    // 120px), both 26px tall at y=44. The color column is the 2nd column the
+    // user asked for (one for mode select, one for color select).
+    modeCombo_.setBounds(W - 14 - 240, 44, 120, 26);
+    colorCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   } else if (delay && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (compressor)
@@ -1689,7 +1750,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (reverbFull ? 6 : (five ? 4 : 3))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (five ? 4 : 3)))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -1724,6 +1785,15 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;   // Tone
     sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW; // Air (mode-0 sig A)
     knobH_.setBounds(x, row1Y, colW, knobH);              // Mod
+  } else if (retroReverbFull) {
+    // 6-col retroreverb face (user m01126): row 1 = Mix | Decay | Size | Attack
+    // | Damp | Pre (Shape + Damping + PreDelay grouped on the top row).
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Decay
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Size
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
+    sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Damp
+    modKnob_.setBounds(x, row1Y, colW, knobH);             // Pre
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -1773,6 +1843,13 @@ void EffectTile::resized() {
   } else if (reverbCompact) {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;   // Size
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Width
+  } else if (retroReverbFull) {
+    // 6-col retroreverb face row 2: In | ModRate | ModDepth | HiCut | LoCut | Out
+    // (Mod + EQ grouped on the bottom row; In/Out bracket the row).
+    knobD_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModRate
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModDepth
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // HiCut
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // LoCut
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC
