@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f4e809566c2887036087c926c7da1551041b5c425fe834d971dec400e36efb23",
+  "pageVersion": "sha256:cfe70e223659c1ed7cc01a68748a100c988d11cac710c03289f766f15425b88f",
   "claims": [
     {
       "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:c50ecae75e21d473267191130b38c28f17ae79aa7d96d71234a5a60b66da2187"
         }
       ]
     },
@@ -18,25 +18,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:ed607d2d29b12ed8a29e4d056c230d13c64d18ad62a37877037339080f75f4dc"
+          "version": "repo-file-v1:sha256:aa77a3ab5c596e912732164e2b0e5192c59482cf72f94113be8d68f228facb7c"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
+          "version": "repo-file-v1:sha256:b538ce8441f90537aec8b0899dd8c7ebb06e01585657f2459350d8faf5bd5588"
         }
       ]
     },
     {
       "id": "claim_3de1ac3303ea44fd8b4bb7d4d9edf9e2",
-      "statement": "Each amp circuit is an LTI transfer function H(s)=N(s)/D(s) whose coefficients depend on the three pot positions (bass/mid/treb); the three band knobs map 1:1 to those pots. The topologies are pure arithmetic (no Math.*, no **), so they port to C++ directly; orders range from 4th to 8th.",
+      "statement": "Each amp circuit is a linear time-invariant transfer function H(s) = N(s)/D(s) whose coefficients depend on the three pot positions (bass / mid / treble); the three band knobs map 1:1 to those pots (knob 0..10 -> pot 0..1). The topologies are pure arithmetic (no Math.*, no **), so they port to C++ directly; the 35 computeXxx(bass, mid, treb) functions live in AmpHeadAmpCircuits{,Fender,Amps,Other}.cpp (split across translation units because a few have very deep coefficient-expression trees that are slow to compile as one unit). Circuit orders range from 3rd (Peavey 5150) to 8th.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/amphead/AmpHeadAmpCircuits.h",
-          "version": "repo-file-v1:sha256:407918a1eb6948c5ff5cc676bfe1f27a3983f44b00676abb9b0a5d43ef6c8955"
+          "version": "repo-file-v1:sha256:9f97f8dd0ec39a6dac559f8b2600e442988f3af5b74d66fee367e4f19aeb8b68"
         },
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp",
-          "version": "repo-file-v1:sha256:94407d8b48fb50135e70964cfa2fece2afef4b03685f9d14a431d4ae2c6c7c71"
+          "version": "repo-file-v1:sha256:06a15db49083f290e879c11f89f96b3718501574a8d2620361054ae207b2b56e"
         }
       ]
     },
@@ -45,11 +45,11 @@
       "statement": "The tone EQ is relative to noon: E(s) = H_current(s)/H_noon(s) = [N_cur*D_noon]/[D_cur*N_noon], so the knobs read exactly flat (0 dB) at noon and a knob move applies the deviation from the amp's noon voice. The 1 kHz unity anchor (unityAnchorScale) then multiplies b[] by 1/|H(1kHz)| so every knob position is pinned to unity at 1 kHz — knobs move tone, not overall level (the pot's absolute voltage-divider gain leak no longer shows up as a 1 kHz/overall level swing). At noon E==1 so |H(1kHz)|==1 and the anchor is a no-op (noon stays exactly flat), and the numerator-only scale cannot move a pole, so the stability-gate result computed before the scale stays valid.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L231-L248",
-          "version": "repo-lines-v1:sha256:f25b46ea796a98f0126e19c041a3705eeffe6f290293f6023fc51ca2709d70cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZDc4ODE1YzE0ZTViNWYwYWE4MGZlMjI0OTA4Y2Q5YzJlNDA0ODgxYmUzOWY4MDk1OWQ5MmI5ODg4MjhkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzIxMjUwNjgyOTk1NGU5OGZkOTllNmM5N2ViMDFkYzlhMmQ4ZjNhN2UwODYxYmY2ZDU0MGRlNmM4YWIxMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlY2ZlNDkwZWQwYTcxYTVhODY1NjhhNDE3NzAyOWJlZTNjMThjYzRiM2RlMzkyNGRkYTAwNGI5NTlmYjE2MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZmRhYWEyODJlNGFjNWZhMDdmNjBlMmRhN2EzMWMzZjk3NTc1ZDJhYjIzMTUwN2ZlNzUxZjZmNGJmZWZiZWUifQ"
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L231-L249",
+          "version": "repo-lines-v1:sha256:ad88256d9d12d09cecbb14ddae9dc06816a6e836291ebac89d89c3be5bfc3c7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZDc4ODE1YzE0ZTViNWYwYWE4MGZlMjI0OTA4Y2Q5YzJlNDA0ODgxYmUzOWY4MDk1OWQ5MmI5ODg4MjhkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxODA3ZGZlMzdkNjFiMmQzMjEzNTQyMmQ4Y2EzNWRlNjU2MjZkYTQxNDY5ZmI1M2U4YWYzYzA4ZWM2YjViZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlY2ZlNDkwZWQwYTcxYTVhODY1NjhhNDE3NzAyOWJlZTNjMThjYzRiM2RlMzkyNGRkYTAwNGI5NTlmYjE2MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZmRhYWEyODJlNGFjNWZhMDdmNjBlMmRhN2EzMWMzZjk3NTc1ZDJhYjIzMTUwN2ZlNzUxZjZmNGJmZWZiZWUifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L493-L496",
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L505-L508",
           "version": "repo-lines-v1:sha256:619312987a826b1750d12b0e8169cb63bcd644c9d1ddd22b3c20b2d3399713d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmVlMGRlNDgzMzY0MjQ3OTU5Mjg2Y2I5ODc2MTRhMWI3NzRjOGJhZDA3OWM2NTJiM2MyMmI3NzA2NTYwNWIzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTg3ZjdmOTBiYjY4OGRlYjM4YTFhMjgxODFkZDYwM2VlOTU2NzM1YmE1NjdmMmFjNGViZGVlYjUyZjA0ZTliYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGUyNTUzNDUzMTNhODAyYTUxZTY0NTZhODI4ZTdlODQ1N2Y4Y2QyYWY3MTM2Mzk4NDg0YWY3NWJhZTQxNjIyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM3YTJhYTEyM2VlMWMyNTU0Y2Y1ZGU0M2IyNWIxYjIxY2ZmZjVlNTliMzU2OGYxMzRjMjNhOWQ2NzEzNzAyOSJ9"
         }
       ]
@@ -70,15 +70,15 @@
     },
     {
       "id": "claim_3391e955593e46bba8b7f9a563cd90bc",
-      "statement": "The amp-head circuit TUs and the per-circuit knob masks (AmpHeadCircuitMasks.h) are generated by tools/gen_amp_circuits.py from the YATSC model files in tools/tonestack-models/ (29 .js files). The generator maps control names to params (RB→bass, RM→mid, RT→treb, RV*→skipped) and computes each circuit's active-bands mask from the generated function body. Regenerating overwrites the 4 TUs (AmpHeadAmpCircuits{,Fender,Amps,Other}.cpp) + the dispatcher (AmpHeadAmpCircuits.cpp) + the mask header. The dispatcher uses strcmp (not pointer comparison).",
+      "statement": "The amp-head circuit TUs and the per-circuit knob masks (AmpHeadCircuitMasks.h) are generated by tools/gen_amp_circuits.py from the YATSC model files in tools/tonestack-models/ (39 .js files). The generator maps control names to params (RB->bass, RM->mid, RT->treb, RV*->skipped) and computes each circuit's active-bands mask from the generated function body: 3-band circuits get mask 7, and the 2-pot circuits (BF PRN, Peerless 30, Amped Bass, which have no mid) get mask 5. Regenerating overwrites the 4 TUs (AmpHeadAmpCircuits{,Fender,Amps,Other}.cpp) + the dispatcher (AmpHeadAmpCircuits.cpp) + the mask header. The dispatcher uses strcmp (not pointer comparison).",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadCircuitMasks.h",
-          "version": "repo-file-v1:sha256:bfe86cdef0f56e8ae234255c55db64ef936e722368cd75c183fd4d5e2e7aa2fa"
+          "version": "repo-file-v1:sha256:8a7127336de11a9b4ed372549548ba7d74f7b9288e6b05a2c2aa296c371a497b"
         },
         {
           "resource": "repo://tools/gen_amp_circuits.py",
-          "version": "repo-file-v1:sha256:d52b4f22e4ad80093e76c4095b9763a3a8e5768b160a1528156703a66226257b"
+          "version": "repo-file-v1:sha256:7efbc0507323f525992dc87b9cee16ea72a31d5950285928889b232e59ae8cc4"
         }
       ]
     },
@@ -95,7 +95,7 @@
           "version": "repo-lines-v1:sha256:d66a50fba68084c9eda4fa46865e3023cb1dec2d0f0c901e0e5300fb7971d90d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxZjMxYWIwYzQyOGZhMThhMWM0NjZiMjYwYTMzMjQ1YjNkYTBjNWFmZjFjYmY1MjMwN2ZhZTExY2ZlYjUyYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMDI5YmY5NzQ1ZDYwZjBmZDc2MTJiMDc1ZTU2ODU1OTE5MDg1Y2IwZGJmM2RlYmQ1NGIwZmY2ZDk2Njc0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwZGZjZGM3ZDBkMTlhNzJkOThlZDYxNTRiMTQ0ZjAwOGUzMzRmYzNmYTA3NzRkMjI3OWMwYzBjNzNiMzI5NjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyNDBiMThjZjMyNjFhNWI0ZTUyYmVhY2ZmYmM0NzAxODFiNmNlYzgzM2NiMzE1MjNhM2MzYmJlMDRiYWMwMTgifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L488-L525",
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L500-L537",
           "version": "repo-lines-v1:sha256:0b894815d56c751c90958a1ee532610746011da9a8424f363600d82af3668ab0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjNzM1NzkwYjEwMDM4YmU0ZjE0NjMzMjAwYjRmNzYwNDYxMDU3ZDAyZTk2YTYxZmI2OTVjNjc5ZmE0M2IzMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZTk2OTAyOGU4MTc2MGNjMDA5OTM4MTIyOGNhODYxM2Y3YWQzOTg5ZjI4YWMyMThlZGYyYmI0OGMwMmViMzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMTBhNTI4YTZmMGJhMWQxZTZiNTk1MzFkYzY5ZDY2ZDBkMzljNWJiYWViY2FiNWEwOWYzNzFlZmRkYmJiMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MDBhOWNlMzlmNjVlMTYwOGM2N2QxNmU5MGZjZTNmODQ5NmVlOWM3ZGMwNWU2NjQzNWVmY2JjODNhNDZkOWMifQ"
         }
       ]
@@ -109,10 +109,38 @@
           "version": "repo-lines-v1:sha256:39a0fc545f527934fff41b3e936cc559a343486ad07b9b4b2cb20eff3062c1e1:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlMmZiYjA0NzFlMzAzNzExNGJlYTk3ZGM1OGQ3ZGU3ZjM5NTcxMGM4ZDNjZjhjNDNhYzYzYWYyOTYwOGVlMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmMWRjMjBjMzExNDZkNTZkZjc2MzQ5ZmZhNzY4NGVlZTJhNDRiZjczYzBmZmQ1MjgyMThlNWM3ZGYwMTFhOTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwOGJkYTgwNGU5MmNiOGFmZWFjMzU4MGUzYzVlYTUyMTQ0NTViNTA3ODA1YzAzMjY1ZTQ0YzU2ZGJmYmU0YmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzM2M4NDQ4YWFhMGQ3Yzg1MTk2ZmNkN2FkZTFjMjQ0ZjgxZTJiNzUzMDc4NGQ5YzE0ZGY0MzVhZDRjNWY4OWUifQ"
         }
       ]
+    },
+    {
+      "id": "claim_0ba0962196f84621b997a9ae266c76b4",
+      "statement": "The tone stack offers 35 real amp-head circuits (kNumCircuits=35; kNumStyles=36 including the Generic EQ at index 0). The ten most recent additions, from verified netlists, are Brit 45 (b45, JTM45), Brit Plexi (bpex, 1959 Super Lead), Super Hi-Gain (slo, SLO-100), Bogged OD (bgn, Bogner Ecstasy), Tangy 15 (ad15, Orange AD15), BF PRN (prn, Princeton AA1164), Peerless 30 (dc30, Matchless DC30), Pea50 Hi-Gain (p50, Peavey 5150 with a 47k mid shunt), Rec Hi-Gain (rect, Mesa Dual Rectifier Red with a post-stack presence shunt), and Amped Bass (svt, Ampeg SVT '72, a Baxandall 2-pot). The 'mars' circuit's display name is 'Brit 800' (id unchanged, so existing presets keep working). Seven of the ten are FMV/FTB constant variants; the 5150/Mesa/SVT are exact closed forms of their distinct netlists.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadAmpCircuitsAmps.cpp",
+          "version": "repo-file-v1:sha256:bd6d262750e098aa286769784077224195af1d379f66833a58d896c78f4b8c26"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadAmpCircuitsOther.cpp",
+          "version": "repo-file-v1:sha256:22e7326d7123a7bd60b32c6d48c9b67467c6f1ed3cf4de6f0d580fc2f2cbc9fb"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
+          "version": "repo-file-v1:sha256:dc0a5d78177fa550a49523c969d2fa8cf23dcb546c57637ca3d3aa60b60e476e"
+        }
+      ]
+    },
+    {
+      "id": "claim_5640688249aa49e4b79cf54f549dca6c",
+      "statement": "The tone-stack knob tapers are true-exponential audio tapers: taperLog(p, x) = (b^x - 1)/(b - 1) with b = ((1-p)/p)^2, and taperRevLog(p, x) = 1 - taperLog(p, 1-x); taperLinear(x) = x. This replaced the earlier dead-zone piecewise-linear approximation (taperLogP with kDzLo/kDzHi/kBreak), so a 10A (log) knob at the physical centre (x=0.5) now sits at ~10% of the pot range, as a real audio taper does.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp",
+          "version": "repo-file-v1:sha256:06a15db49083f290e879c11f89f96b3718501574a8d2620361054ae207b2b56e"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-23T01:19:59.210Z"
   }
 }

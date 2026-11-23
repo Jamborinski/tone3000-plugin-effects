@@ -1,11 +1,11 @@
 ---
 type: Reference
 title: NAM Amp tone stack
-description: How the NAM Amp block's selectable tone stack realizes per-circuit EQ — the relative-to-noon ratio, the 1 kHz unity anchor, the common-s-factor strip, the dual stability gate, and the knob regression tests.
+description: How the NAM Amp block's selectable tone stack realizes per-circuit EQ — the relative-to-noon ratio, the 1 kHz unity anchor, the common-s-factor strip, the dual stability gate, the true-exponential knob tapers, and the knob regression tests.
 tags: [amp-head, tone-stack, iir, eq, stability, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-23T01:19:59.210Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -15,6 +15,10 @@ sources:
     resource: repo://plugin/include/effects/amphead/AmpHeadPowerTone.h
   - id: openwiki-source-d77aa0012a71e655f23ec3c6
     resource: repo://plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp
+  - id: openwiki-source-54ef421882f65ac8457e4d01
+    resource: repo://plugin/src/effects/amphead/AmpHeadAmpCircuitsAmps.cpp
+  - id: openwiki-source-c71178784d527c64aee588e5
+    resource: repo://plugin/src/effects/amphead/AmpHeadAmpCircuitsOther.cpp
   - id: openwiki-source-acae5a0bb2e611527607ea2b
     resource: repo://plugin/src/effects/amphead/AmpHeadCircuitMasks.h
   - id: openwiki-source-5948a9eee91b376c2007a1e7
@@ -29,7 +33,7 @@ sources:
     resource: repo://test/src/amphead_knob_tests.cpp
   - id: openwiki-source-39eccaff3763d01906c97bca
     resource: repo://tools/gen_amp_circuits.py
-generated: { by: "pi", at: "2026-11-21T23:46:25.177Z" }
+generated: { by: "pi", at: "2026-11-23T01:19:59.210Z" }
 ---
 
 # NAM Amp tone stack
@@ -72,24 +76,58 @@ presence/depth stage.
 
 ## The tone stack (`AmpHeadToneStack`)
 
-The tone stack is selectable from a dropdown of **29 entries**: a **Generic**
+The tone stack is selectable from a dropdown of **36 entries**: a **Generic**
 3-band EQ at index 0 (the default — the plain tone control a regular NAM block
 loads: low shelf / bell / high shelf via `amphead::Biquad`, flat at knob 5, full
-boost at 10), followed by **28 real amp-head tone circuits** (Fender-family,
+boost at 10), followed by **35 real amp-head tone circuits** (Fender-family,
 Marshall, Vox, Hiwatt, Dumble, Sovtek, ...). Circuit ids are short and
-**brand-free** (e.g. `5f6a`, `mars`, `vox`, `dmbj`); the display names in the
-dropdown are likewise generic.
+**brand-free** (e.g. `5f6a`, `b45`, `p50`, `vox`, `dmbj`); the display names in
+the dropdown are likewise generic, with one deliberate exception — the `mars`
+circuit reads **Brit 800**.
 
 ### The circuits
 
 Each circuit is a linear time-invariant transfer function `H(s) = N(s)/D(s)`
 whose coefficients depend on the three pot positions (bass / mid / treble). The
 three band knobs map 1:1 to those pots (knob 0..10 → pot 0..1). The topologies are
-pure arithmetic (no `Math.*`, no `**`), so they port to C++ directly; the 28
+pure arithmetic (no `Math.*`, no `**`), so they port to C++ directly; the 35
 `computeXxx(bass, mid, treb)` functions live in `AmpHeadAmpCircuits{,Fender,Amps,
 Other}.cpp` (split across translation units because a few — the 1073-style and the
 Dumble ones — have very deep coefficient-expression trees that are slow to compile
-as one unit). Orders range from 4th to 8th.
+as one unit). Orders range from **3rd** (Peavey 5150) to 8th.
+
+**The 35-circuit family.** Most circuits are **FMV** (Fender Middle-Vintage
+3-band) or **FTB** (Fender 2-pot, fixed mid) constant variants — the same netlist
+with different R/C values, which is how real amp tone stacks differ from one
+another. The ten most recent additions, from verified netlists, are:
+
+| id   | name            | amp               | topology                    |
+|------|-----------------|-------------------|-----------------------------|
+| b45  | Brit 45         | JTM45             | FMV                         |
+| bpex | Brit Plexi      | 1959 Super Lead   | FMV                         |
+| slo  | Super Hi-Gain   | SLO-100           | FMV                         |
+| bgn  | Bogged OD       | Bogner Ecstasy    | FMV                         |
+| ad15 | Tangy 15        | Orange AD15       | FMV                         |
+| prn  | BF PRN          | Princeton AA1164  | FTB (fixed 6.8k mid)        |
+| dc30 | Peerless 30     | Matchless DC30    | FTB (fixed 18k mid)         |
+| p50  | Pea50 Hi-Gain   | Peavey 5150       | FMV + 47k mid shunt         |
+| rect | Rec Hi-Gain     | Mesa Dual Rect Red| FMV + presence shunt        |
+| svt  | Amped Bass      | Ampeg SVT '72     | Baxandall 2-pot             |
+
+The `prn`, `dc30`, and `svt` circuits have **no mid pot** (2-pot), so their
+`activeBands` mask is **5** (bass + treble) and the mid knob is greyed out in the
+UI; the rest are 3-band (mask **7**). The `p50`, `rect`, and `svt` topologies are
+**exact closed forms** of their distinct netlists (the 5150 mid shunt, the Mesa
+post-stack presence shunt, and the Ampeg Baxandall), derived symbolically and
+verified to 0.000 dB against a numeric MNA solve; the other seven are constant
+swaps of the verified FMV/FTB bodies.
+
+**Knob tapers.** The pot-position tapers are **true-exponential audio tapers**:
+`taperLog(p, x) = (b^x − 1)/(b − 1)` with `b = ((1−p)/p)²`, and
+`taperRevLog(p, x) = 1 − taperLog(p, 1−x)`; `taperLinear(x) = x`. This replaced the
+earlier dead-zone piecewise-linear approximation, so a 10A (log) knob at the
+physical centre (x = 0.5) now sits at ~10 % of the pot range, as a real audio
+taper does, rather than the old approximation's position.
 
 ### Relative-to-noon EQ
 
@@ -184,14 +222,14 @@ flat at 0. Per-tonestack behavior comes from an **8-profile archetype table**
 (`american_clean`, `vintage_tweed`, `boutique_smooth`, `brit_crunch`,
 `brit_headroom`, `brit_chime`, `modern_tight`, `neutral_studio`) — each profile sets
 the presence corner range / max gain and the depth center / Q / max gain, and the
-28 circuits map onto these profiles by id rather than 28 hand-tuned entries.
+35 circuits map onto these profiles by id rather than 35 hand-tuned entries.
 
 ## Strip face
 
 The NodeView strip for a selected NAM Amp block shows, top to bottom:
 
 - A combined **`Tonestack: <name>`** header button — clicking it opens the
-  multi-column dropdown of all 29 tone stacks (a `ContextMenu` with a `columns`
+  multi-column dropdown of all 36 tone stacks (a `ContextMenu` with a `columns`
   parameter; the amp list uses 2 columns).
 - A **Load NAM** file button (the shared OS file picker via `LocalFiles`) and an
   **EQ Pos** pre/post toggle, in the same row as the header.
