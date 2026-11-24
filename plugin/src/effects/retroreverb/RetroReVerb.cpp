@@ -101,6 +101,10 @@ void RetroReverb::setParams(const Params& next) {
     xp.pre = static_cast<float>(params_.pre);
     xp.diffusion = static_cast<float>(params_.diffusion);
     xp.dirt = static_cast<float>(params_.dirt);
+    xp.mid = static_cast<float>(params_.mid);
+    xp.bass = static_cast<float>(params_.bass);
+    xp.modRate = static_cast<float>(params_.modRate);
+    xp.modDepth = static_cast<float>(params_.modDepth);
     if (auto* b = loadSharedXlBank()) xl_.setControls(mode - 6, *b, xp);
     return;
   }

@@ -332,6 +332,45 @@ TEST(RetroReverbTest, XlDecayIsLive) {
   EXPECT_GT(diffRms, 0.05 * baseRms) << "XL decay=0.9 must measurably change the response";
 }
 
+// ModRate/ModDepth: the extended programs' modulation (the reference wobble) is
+// enabled + driven by these two knobs. modDepth scales the modulator step,
+// modRate scales its rate. Both must be live (measurably change the response)
+// and stay bounded/finite (the modulator misbehaves past the safe 0.5x..2x band).
+TEST(RetroReverbTest, ModRateModDepthAreLive) {
+  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  auto renderMod = [&](double modRate, double modDepth) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 6;  // first extended program (has a real modulation)
+    p.modRate = modRate;
+    p.modDepth = modDepth;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outD01 = renderMod(0.5, 0.1);
+  const auto outD09 = renderMod(0.5, 0.9);
+  const auto outR01 = renderMod(0.1, 0.5);
+  const auto outR09 = renderMod(0.9, 0.5);
+  ASSERT_EQ(outD01.size(), outD09.size());
+  for (float s : outD09) EXPECT_TRUE(std::isfinite(s));
+  for (float s : outR09) EXPECT_TRUE(std::isfinite(s));
+  auto diffRms = [](const std::vector<float>& a, const std::vector<float>& b) {
+    double diff = 0.0;
+    for (size_t i = 16000; i < a.size(); ++i) {
+      const double d = static_cast<double>(a[i]) - b[i];
+      diff += d * d;
+    }
+    return std::sqrt(diff / static_cast<double>(a.size() - 16000));
+  };
+  const double depthDiff = diffRms(outD01, outD09);
+  const double rateDiff = diffRms(outR01, outR09);
+  std::cout << "  [xl-mod] depthDiffRms=" << depthDiff
+            << " rateDiffRms=" << rateDiff << std::endl;
+  EXPECT_GT(depthDiff, 1e-4) << "modDepth=0.9 must measurably change the response";
+  EXPECT_GT(rateDiff, 1e-4) << "modRate=0.9 must measurably change the response";
+}
+
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),
 // 0.5 = the native image (the identity path, no M/S math at all), 1 = extended
 // (the side energy doubles, the mid is untouched).

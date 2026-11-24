@@ -8,7 +8,8 @@ namespace retroreverb::xl {
 // The fader values the block drives on an extended program. Mapped onto the
 // program's 48 raw fader slots + the separate dirt/diffusion/mod paths.
 struct XlParams {
-  float decay=0.5f, treble=0.5f, pre=0.2f, diffusion=0.15f, dirt=0.0f;
+  float decay=0.5f, treble=0.5f, pre=0.2f, diffusion=0.15f, dirt=0.0f,
+        mid=0.5f, bass=0.5f, modRate=0.5f, modDepth=0.5f;
 };
 // The program's factory fader state, rebuilt from its UI pages (cell -> raw).
 static std::array<uint8_t,48> factoryRaw(const ProgramData& prog) noexcept {
@@ -40,6 +41,21 @@ static void applyFaders(const ProgramData& prog, std::array<uint8_t,48>& raw,
       raw[2] = (uint8_t)(std::min(254.0f, c2 * 2.0f * (1.0f - p.treble)));
       break;
     }
+  // mid -> presence shelf: the high-factory FILTER cells 3 + 9 on the standard
+  // programs are a presence/air gain (not a true mid band). 0.5 = factory,
+  // up = more presence, down = less. Guarded on factory > 128 so the
+  // modulation programs (14-16), which don't use 3/9 as presence, are skipped.
+  for (const auto& sl : prog.controls.slots)
+    if (sl.kind==ControlKind::filter && (sl.cell==3 || sl.cell==9) && raw[sl.cell] > 128)
+      raw[sl.cell] = (uint8_t)(std::min(254.0f, raw[sl.cell] * (0.5f + p.mid)));
+  // bass -> the multiband low band (only the Multiband Delay program has a
+  // real low-cut at cell 18; the standard programs have no low-cut filter).
+  // bass up = less cut = more low end.
+  bool hasLow=false, hasCell2=false;
+  for (const auto& sl : prog.controls.slots)
+    if (sl.kind==ControlKind::filter) { if (sl.cell==18) hasLow=true; if (sl.cell==2) hasCell2=true; }
+  if (hasLow && !hasCell2)
+    raw[18] = (uint8_t)(std::min(254.0f, raw[18] + p.bass * 250.0f));
 }
 
 struct XLEngineSet {
@@ -131,7 +147,30 @@ struct XLEngineSet {
     e.set_dynamics(prog.dynamics, prog.initial_dynamics);
     e.set_native_controls(prog.settings<g>(), prog.controls, raw, false);
     e.set_dirt(p.dirt);
-    e.set_diffusion(prog.diffusion, prog.diffusion_index);
+    // Drive the diffusion LEVEL from the user's Diffuse knob (1..63, matching
+    // the base-6 convention) while keeping the program's allpass PROFILE
+    // (the shape). Previously used prog.diffusion_index (factory), which
+    // silently dropped the user's Diffuse control on the extended programs.
+    e.set_diffusion(prog.diffusion, uint8_t(1 + p.diffusion * 62.0f));
+    // modRate/ModDepth -> the program's modulation rate + step (the reference
+    // wobble). The XL modulation is off by default; enable it when the program
+    // has a real modulation (flags&15 > 0) so the knobs do something. modRate
+    // scales rate_tenths (0.1x..5x the factory rate), ModDepth scales step
+    // (0.1x..5x the factory depth). Programs without a modulation are untouched.
+    {
+      const auto& m=prog.modulation;
+      const unsigned count=m.flags&15u;
+      if(count>0u && m.rate_tenths>1u) {
+        ModulationProfile mod=m;
+        // 0.5x..2x the factory rate/step: the factory values are the designed
+        // range, and the reference modulator misbehaves (hangs) past ~2x, so
+        // keep the knobs inside a safe band instead of 0.1x..5x.
+        mod.rate_tenths=(uint32_t)std::min(100000.0,(double)m.rate_tenths*(0.5+p.modRate*1.5));
+        mod.step=(uint8_t)std::min(64.0,(double)m.step*(0.5+p.modDepth*1.5));
+        if(mod.step<1u) mod.step=1u;
+        e.set_modulation(mod,prog.initial_modulation,true);
+      }
+    }
   }
   void setControls(unsigned index, const Bank& bank, const XlParams& p) noexcept {
     switch (index) {
