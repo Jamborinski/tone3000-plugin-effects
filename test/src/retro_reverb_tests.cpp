@@ -397,8 +397,16 @@ TEST(RetroReverbTest, XlFilterIsLive) {
   const auto outT1 = renderFilter(1.0, 0.5);
   const auto outM0 = renderFilter(0.5, 0.0);
   const auto outM1 = renderFilter(0.5, 1.0);
+  auto renderBass = [&](double bass) {
+    RetroReverb d; d.prepare(kFs);
+    RetroReverb::Params p; p.mode = 19; p.bass = bass;
+    d.setParams(p);
+    return render(d, in);
+  };
   const auto outX0 = renderCross(0.0);
   const auto outX1 = renderCross(1.0);
+  const auto outB0 = renderBass(0.0);
+  const auto outB1 = renderBass(1.0);
   ASSERT_EQ(outT0.size(), outT1.size());
   for (float s : outT1) EXPECT_TRUE(std::isfinite(s));
   for (float s : outM1) EXPECT_TRUE(std::isfinite(s));
@@ -427,6 +435,11 @@ TEST(RetroReverbTest, XlFilterIsLive) {
   const double crossDiff = diffRms(outX0, outX1);
   std::cout << "  [xl-filter] crossDiffRms=" << crossDiff << std::endl;
   EXPECT_GT(crossDiff, 1e-4) << "crossover must measurably change the response";
+  // bass: a post low-shelf that boosts/cuts the low-end.
+  // bass=1 (more rumble) must differ from bass=0 (tighter lows).
+  const double bassDiff = diffRms(outB0, outB1);
+  std::cout << "  [xl-filter] bassDiffRms=" << bassDiff << std::endl;
+  EXPECT_GT(bassDiff, 1e-4) << "bass must measurably change the response";
 }
 
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),

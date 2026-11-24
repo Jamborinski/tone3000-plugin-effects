@@ -72,6 +72,7 @@ void RetroReverb::reset() {
   xl_.resetAll(*xbank);
   lpf_y1_l_ = lpf_y1_r_ = 0.0f;
   hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
+  sh_low_l_ = sh_low_r_ = 0.0f;
 }
 
 void RetroReverb::setParams(const Params& next) {
@@ -172,6 +173,15 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   else hpfFc = 20.0f * std::pow(10.0f, static_cast<float>((0.5 - params_.crossover) * 2.0));
   const float hpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * hpfFc / 48000.0f);
   const float hpfC0 = 1.0f + hpfA, hpfC1 = -(1.0f + hpfA), hpfC2 = 1.0f - hpfA;
+  // Bass: a one-pole low-shelf at 200 Hz. 0.5 = 0 dB (flat); the knob spans
+  // -6..+6 dB (0 = tighter lows, 1 = more rumble). A low-pass extracts the
+  // lows; the gain boosts/cuts them. Stable by construction (one pole).
+  {
+    const float shDb = static_cast<float>((params_.bass - 0.5) * 12.0);
+    shGain_ = std::pow(10.0f, shDb / 20.0f);
+    const float shFc = 200.0f;
+    shA_ = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * shFc / 48000.0f);
+  }
   for (int s = 0; s < numSamples; ++s) {
     const float left = numChannels > 0 ? buffer.getSample(0, s) : 0.0f;
     const float right = numChannels > 1 ? buffer.getSample(1, s) : left;
@@ -196,6 +206,13 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
       lpf_y1_l_ += lpfA * (outLeft - lpf_y1_l_);
       lpf_y1_r_ += lpfA * (outRight - lpf_y1_r_);
       outLeft = lpf_y1_l_; outRight = lpf_y1_r_;
+      // one-pole low-shelf (bass, boosts/cuts the lows)
+      {
+        sh_low_l_ += shA_ * (outLeft - sh_low_l_);
+        sh_low_r_ += shA_ * (outRight - sh_low_r_);
+        outLeft = sh_low_l_ * shGain_ + (outLeft - sh_low_l_);
+        outRight = sh_low_r_ * shGain_ + (outRight - sh_low_r_);
+      }
     }
     if (numChannels > 0) buffer.setSample(0, s, outLeft);
     if (numChannels > 1) buffer.setSample(1, s, outRight);

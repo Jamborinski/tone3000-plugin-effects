@@ -112,4 +112,11 @@ class RetroReverb {
   // low-end rumble. With the treble LPF above it, the two form a band-pass.
   float hpf_x1_l_ = 0.0f, hpf_y1_l_ = 0.0f;
   float hpf_x1_r_ = 0.0f, hpf_y1_r_ = 0.0f;
+  // Post low-shelf state for the bass (extended programs only). The standard
+  // XL programs have no low band (only #16 does), so the bass drives a
+  // biquad low-shelf on the wet output that boosts/cuts the low-end. It
+  // complements the crossover high-pass (the floor) by setting the level.
+  // One-pole low-shelf (bass): a low-pass state per channel + the shelf gain.
+  float sh_low_l_ = 0.0f, sh_low_r_ = 0.0f;
+  float shGain_ = 1.0f, shA_ = 0.1f;
 };
