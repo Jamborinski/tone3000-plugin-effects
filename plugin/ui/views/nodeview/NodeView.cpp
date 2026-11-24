@@ -1746,8 +1746,14 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     list.push_back(reverbSigSlot(b, mode, 0));
     list.push_back(reverbSigSlot(b, mode, 1));
   }
-  const int face = (int)std::min(list.size(), (size_t)kMaxKnobs) > 8 ? 32
-                                                                     : (int)kKnobFace;
+  // The NAM Amp keeps the full 44px face even at 10 knobs (user m02489): the
+  // 2 cut knobs fill the white space, so the face must NOT shrink to 32px the
+  // way other dense strips do.
+  const int face =
+      b.isNamAmp
+          ? (int)kKnobFace
+          : ((int)std::min(list.size(), (size_t)kMaxKnobs) > 8 ? 32
+                                                               : (int)kKnobFace);
   st.setKnobFace(face);
   closeConvCurveBands();  // the anchors below are about to be deleted
   st.clearKnobs();  // knobs only — clearContent hides the header (modeB_)
@@ -2203,7 +2209,10 @@ void NodeView::layoutStripKnobs() {
     if (nKnobs >= 10 && nSl > 0) {
       // Keep the knobs at their pre-LC/HC size (the 8-knob cell width) so
       // adding the 2 cut knobs doesn't shrink the existing 8 — the row just
-      // extends (user m02280). The sliders absorb the extra width.
+      // extends into the white space that used to sit before the graphic EQ
+      // (user m02351). The "Graphic EQ" label + toggle live in the header row
+      // above the sliders, so the old 96px pre-slider gap is dropped and the
+      // sliders keep their original width.
       const int cwNam = juce::jmin(140, (st.getWidth() - 24) / 8);
       const int row1Y = knobTop;
       const int rowGap = 18;
@@ -2216,10 +2225,10 @@ void NodeView::layoutStripKnobs() {
         st.knobs()[topOrder[c]]->setBounds(knobX0 + c * cwNam, row1Y, cwNam, kh);
         st.knobs()[botOrder[c]]->setBounds(knobX0 + c * cwNam, row2Y, cwNam, kh);
       }
-      // 5 tall sliders on the right, as tall as the 2 knob rows. The 96px gap
-      // after the knobs leaves room for the centred "Graphic EQ" header row
-      // (label + On/Off toggle) above the sliders.
-      const int slX0 = knobX0 + leftW + 96;
+      // 5 tall sliders on the right, as tall as the 2 knob rows. The old 96px
+      // pre-slider gap is dropped (the header row above carries the label +
+      // toggle) so the sliders keep their pre-LC/HC width (user m02351).
+      const int slX0 = knobX0 + leftW + 8;
       const int slRight = st.getWidth() - 14;
       const int slW = juce::jmax(20, (slRight - slX0) / nSl);
       // "Graphic EQ" + On/Off toggle sit in a header row ABOVE the sliders,

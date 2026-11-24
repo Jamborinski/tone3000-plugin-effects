@@ -152,52 +152,67 @@ inline const KnobScale& tonePot() {
   return s;
 }
 
-// NAM Amp Low Cut (high-pass, user m01989): 0..1 -> 20..300 Hz on a log (geo)
-// taper. The STORAGE is the 0..1 knob position (the DSP maps it to Hz); the
-// identity storage contract keeps knobFromStored from falling back to the Hz
-// display. At 0 (20 Hz) the filter is bypassed + the readout says "Off".
+// NAM Amp Low Cut (high-pass, user m01989/m02417): 0..1 knob position.
+// Deadzone 0..2% snaps to "Off" + bypasses the filter. Active sweep 2..100%
+// maps log to 20..300 Hz (~107 Hz at 12 o'clock). The storage is the 0..1 knob
+// position (the DSP maps it to Hz); the identity storage contract keeps
+// knobFromStored from falling back to the Hz display.
 inline const KnobScale& lowCutHz() {
   static const KnobScale s = [] {
     const double lo = 20.0, ratio = 300.0 / 20.0;  // 15
-    auto toFreq = [lo, ratio](double n) { return lo * std::pow(ratio, n); };
-    auto fromFreq = [lo, ratio](double f) {
-      return std::log(f / lo) / std::log(ratio);
+    const double dz = 0.02;  // deadzone: 0..2% -> Off
+    auto toFreq = [lo, ratio, dz](double n) {
+      const double t = juce::jlimit(0.0, 1.0, (n - dz) / (1.0 - dz));
+      return lo * std::pow(ratio, t);
+    };
+    auto fromFreq = [lo, ratio, dz](double f) {
+      const double t = std::log(f / lo) / std::log(ratio);
+      return dz + t * (1.0 - dz);
     };
     KnobScale k;
     k.toDisplay = toFreq;
     k.fromDisplay = fromFreq;
     k.toStored = [](double n) { return n; };  // store the 0..1 knob position
     k.fromStored = [](double d) { return d; };
-    k.format = [toFreq](double n) -> juce::String {
-      if (n <= 0.002) return juce::String("Off");
+    k.format = [toFreq, dz](double n) -> juce::String {
+      if (n <= dz) return juce::String("Off");
       const double f = toFreq(n);
       return f < 1000.0 ? (juce::String(f, 0) + " Hz")
                         : (juce::String(f / 1000.0, 2) + " kHz");
     };
-    k.editText = [toFreq](double n) { return juce::String(toFreq(n), 0); };
+    k.editText = [toFreq, dz](double n) {
+      if (n <= dz) return juce::String("0");
+      return juce::String(toFreq(n), 0);
+    };
     return k;
   }();
   return s;
 }
 
-// NAM Amp High Cut (low-pass, user m01989): 0..1 -> 2k..20k Hz on a log taper,
-// oriented so turning clockwise (increasing) raises the cutoff (brighter). At
-// 1 (20 kHz) the filter is bypassed + the readout says "Off". Same identity
-// storage contract as lowCutHz().
+// NAM Amp High Cut (low-pass, user m01989/m02417): 0..1 knob position.
+// Active sweep 0..98% maps log to 2k..20k Hz (~6.5 kHz at 12 o'clock),
+// oriented so turning clockwise raises the cutoff (brighter). Deadzone
+// 98..100% snaps to "Off" + bypasses the filter. Same identity storage
+// contract as lowCutHz().
 inline const KnobScale& highCutHz() {
   static const KnobScale s = [] {
     const double lo = 2000.0, ratio = 20000.0 / 2000.0;  // 10
-    auto toFreq = [lo, ratio](double n) { return lo * std::pow(ratio, n); };
-    auto fromFreq = [lo, ratio](double f) {
-      return std::log(f / lo) / std::log(ratio);
+    const double dz = 0.98;  // deadzone: 98..100% -> Off
+    auto toFreq = [lo, ratio, dz](double n) {
+      const double t = juce::jlimit(0.0, 1.0, n / dz);
+      return lo * std::pow(ratio, t);
+    };
+    auto fromFreq = [lo, ratio, dz](double f) {
+      const double t = std::log(f / lo) / std::log(ratio);
+      return t * dz;
     };
     KnobScale k;
     k.toDisplay = toFreq;
     k.fromDisplay = fromFreq;
-    k.toStored = [](double n) { return n; };
+    k.toStored = [](double n) { return n; };  // store the 0..1 knob position
     k.fromStored = [](double d) { return d; };
-    k.format = [toFreq](double n) -> juce::String {
-      if (n >= 0.998) return juce::String("Off");
+    k.format = [toFreq, dz](double n) -> juce::String {
+      if (n >= dz) return juce::String("Off");
       const double f = toFreq(n);
       return f < 1000.0 ? (juce::String(f, 0) + " Hz")
                         : (juce::String(f / 1000.0, 2) + " kHz");
