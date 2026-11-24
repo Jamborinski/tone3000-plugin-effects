@@ -2278,7 +2278,7 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
                             return juce::String(std::string(Reverb::modeName(m)));
                           }};
   if (kind == "retroreverb")
-    return ModeTableEntry{RetroReverb::kNumModes, "retroReVerbMode",
+    return ModeTableEntry{RetroReverb::kNumModes, "retroReverbMode",
                           [](int m) { return RetroReverb::modeName(m); }};
   return std::nullopt;
 }
