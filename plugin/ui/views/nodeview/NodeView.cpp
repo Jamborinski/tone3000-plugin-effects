@@ -760,17 +760,21 @@ public:
     if (!eqSliders_.empty()) {
       auto row = eqSliders_[0]->getBounds();
       for (auto* s : eqSliders_) row = row.getUnion(s->getBounds());
-      g.setFont(labelFont());
-      // Section label to the LEFT of the row (avoids the band names painted
-      // above each slider).
+      // Section label to the LEFT of the row, in the knob-NAME font so it
+      // matches the Bass/Mid/Treb labels; lifted 4px so it sits on the
+      // knob-name line (the track top is 4px lower, leaving headroom).
+      g.setFont(Fonts::sans(14.0f));
       g.setColour(theme::kMuted.withAlpha(0.8f));
-      g.drawText("Graphic EQ", row.getX() - 92, row.getY() + 2, 84, 14,
+      g.drawText("Graphic EQ", row.getX() - 92, row.getY() - 4, 84, 17,
                  juce::Justification::centredRight);
+      // Band names stay in the small label font, on the knob-name line.
+      g.setFont(labelFont());
       static const juce::String bandNames[5] = {"100", "300", "1k", "3k",
                                                 "10k"};
       for (int i = 0; i < (int)eqSliders_.size() && i < 5; ++i) {
         g.setColour(theme::kMuted);
-        g.drawText(bandNames[i], eqSliders_[i]->getBounds(),
+        g.drawText(bandNames[i],
+                   eqSliders_[i]->getBounds().withY(eqSliders_[i]->getY() - 4),
                    juce::Justification::centredTop);
       }
     }
@@ -1692,8 +1696,8 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     auto rest = paramsFor(b, false);
     for (auto& p : rest) list.push_back(p);
   } else {
-    add(&scales::gainDb(), "inputGain", "In", b.params.inputGain,
-        help::Key::effectInput);
+    add(&scales::gainDb(), "inputGain", b.isNamAmp ? "Gain" : "In",
+        b.params.inputGain, help::Key::effectInput);
     if (b.isNamAmp) {
       // Tone-stack pots as knobs between In and Out (user m01406): the
       // selected circuit's Bass/Mid/Treb control positions (0..10 store).
@@ -2153,17 +2157,41 @@ void NodeView::layoutStripKnobs() {
     const int hbX = 14 + 175 + 8;
     st.loadNam().setBounds(hbX, 23, 92, 24);
     st.eqPos().setBounds(hbX + 92 + 8, 23, 96, 24);
-    auto layRow = [&](std::vector<juce::Slider*>& row, int top) {
-      const int m = (int)row.size();
-      if (m == 0) return;
-      const int slW = juce::jmin(72, (st.getWidth() - 40) / m);
-      const int slGridW = slW * m;
-      const int slX0 = (st.getWidth() - slGridW) / 2;
-      for (int i = 0; i < m; ++i)
-        row[i]->setBounds(slX0 + i * slW, top, slW, 84);
-    };
-    // Graphic EQ row (5 bands); leaves 16px above for its group label.
-    layRow(st.eqSliders(), knobTop + kh + 18);
+
+    // NAM Amp face (user m00971): 2 rows of 4 knobs on the LEFT + 5 tall
+    // graphic-EQ sliders on the RIGHT (where the old right 4 knobs were).
+    //   Top row:    Gain Bass Mid  Treb   (knobs 0,1,2,3)
+    //   Bottom row: Mix  Depth Pres Out   (knobs 7,5,4,6)
+    const int nKnobs = (int)st.knobs().size();
+    const int nSl = (int)st.eqSliders().size();
+    if (nKnobs >= 8 && nSl > 0) {
+      const int row1Y = knobTop;
+      const int rowGap = 18;
+      const int row2Y = row1Y + kh + rowGap;
+      const int knobX0 = 14;
+      const int leftW = 4 * cw;
+      const int topOrder[4] = {0, 1, 2, 3};
+      const int botOrder[4] = {7, 5, 4, 6};
+      for (int c = 0; c < 4; ++c) {
+        st.knobs()[topOrder[c]]->setBounds(knobX0 + c * cw, row1Y, cw, kh);
+        st.knobs()[botOrder[c]]->setBounds(knobX0 + c * cw, row2Y, cw, kh);
+      }
+      // 5 tall sliders on the right, as tall as the 2 knob rows. The 96px gap
+      // after the knobs leaves room for the "Graphic EQ" label (painted at
+      // sliderX0 - 92 in paint()).
+      const int slX0 = knobX0 + leftW + 96;
+      const int slRight = st.getWidth() - 14;
+      const int slW = juce::jmax(20, (slRight - slX0) / nSl);
+      // Top aligns with the knob NAME text (the label sits kEditorOverflow=2px
+      // into each knob component); the bottom extends past the 2nd knob row so
+      // each slider's dB readout lines up with the bottom-row knob readouts.
+      // The +4 leaves headroom so the track top doesn't crowd the band labels
+      // (painted 4px up, back on the knob-name line).
+      const int slTop = row1Y + 2 + 4;
+      const int slH = (row2Y + kh + 17) - slTop;
+      for (int i = 0; i < nSl; ++i)
+        st.eqSliders()[i]->setBounds(slX0 + i * slW, slTop, slW, slH);
+    }
   }
   // NAM Amp: re-apply the tone-stack grey-out as the LAST step so nothing
   // after this can re-enable the knobs (fixes the un-grey on re-select).
