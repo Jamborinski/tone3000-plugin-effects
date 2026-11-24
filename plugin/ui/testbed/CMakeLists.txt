@@ -52,6 +52,12 @@ target_sources(UiTestbed PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
     # The RetroReverb engine likewise (RetroReverb::modeName in the mode combos).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/RetroReVerb.cpp"
+    # The 224 engine's hall impl (RetroReVerb.cpp calls retroreverb::Hall::*).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/hall.cpp"
+    # The generic preset store (NodeView's preset Save/Load/Delete).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/PresetStore.cpp"
+    # The app-data root (PresetStore.cpp calls t3k::appdata::root()).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/AppData.cpp"
 )
 
 target_compile_definitions(UiTestbed PRIVATE

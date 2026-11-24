@@ -85,6 +85,10 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/studio_delay"
         "${T3K_UI_DIR}/../include/effects/overdrive"
         "${T3K_UI_DIR}/../include/effects/retroreverb"
+        # The RetroReverb 224/XL engine subdirs (circuit_control.hpp etc. live
+        # in engine/; the xl graphs include it).
+        "${T3K_UI_DIR}/../include/effects/retroreverb/engine"
+        "${T3K_UI_DIR}/../include/effects/retroreverb/xl"
         "${T3K_UI_DIR}/../include/effects/chorus"
         "${T3K_UI_DIR}/../include/effects/tremolo"
         "${T3K_UI_DIR}/../include/effects/compressor"

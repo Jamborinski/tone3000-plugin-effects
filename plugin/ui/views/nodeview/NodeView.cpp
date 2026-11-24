@@ -2049,10 +2049,14 @@ void NodeView::layoutStripKnobs() {
     } else {
       st.loadIr().setBounds(btnX, btnY, 120, 22);
       st.settingsExport().setBounds(btnX + 120 + 8, btnY, 58, 22);
-      // Compact square preview at the bottom-right of the knob rows (user
-      // m02801): frees the crowded top; shows the first few seconds (set in
-      // pullConvPreview via setVisibleSeconds).
-      st.convPlot().setBounds(st.getWidth() - 14 - 130, plotTop, 130, 130);
+      // Rectangle preview under the Pre + Start knobs (row 2, columns 5-6),
+      // not overlapping Start (user m02884). Shows the first few seconds.
+      {
+        const int cW = juce::jmin(140, (st.getWidth() - 28) / 7);
+        const int sx0 = (st.getWidth() - cW * 7) / 2;
+        const int row2Y = plotTop + st.knobHeight() + 26;
+        st.convPlot().setBounds(sx0 + 5 * cW, row2Y, 2 * cW, st.knobHeight() + 30);
+      }
       st.convIr().setFont(labelFont());
       st.convIr().setColour(juce::Label::textColourId, theme::kWhite);
       st.convIr().setBounds(14, 47, st.getWidth() - 280 - 200 - 14, 14);
