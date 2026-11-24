@@ -20,6 +20,8 @@ sources:
     resource: repo://plugin/ui/core/Design.h
   - id: openwiki-source-e57b45326a18fab8a4fe2253
     resource: repo://plugin/ui/core/Help.cpp
+  - id: openwiki-source-9af7ea122a661abb63161219
+    resource: repo://plugin/ui/core/Help.h
   - id: openwiki-source-2cc0983ddb88288e69accf75
     resource: repo://plugin/ui/core/KnobScale.h
   - id: openwiki-source-da304caef10b32452ef11981
@@ -70,10 +72,10 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-fde83b2ad879efba1865ca8d
     resource: repo://test/src/theme_palette_tests.cpp
-generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
+generated: { by: "pi", at: "2026-11-24T22:05:49.195Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T07:47:03.743Z
+    at: 2026-11-24T22:05:49.195Z
 ---
 
 
@@ -448,6 +450,42 @@ Everything else in `plugin/ui` (views, widgets, services, `NativeEditor`)
 is excluded, so a green `DspTests` run does NOT prove the UI links: UI
 changes must be verified via the testbed (`--selftest` / `--capture`) or a
 GUI plugin build target before committing.
+
+## Help system contents (2026-11-24 help-copy alignment)
+
+All tooltip/hint copy lives in one table: keys are the `help::Key` enum in
+`plugin/ui/core/Help.h`, desktop blurb strings in `plugin/ui/core/Help.cpp`
+`buildTable()` (every non-ASCII literal goes through `U()` =
+`juce::String::fromUTF8`). The 2026-11-24 alignment pass (commit db2375d)
+made every knob's mouse-over copy match the engine's actual law, adding 19
+keys and rewording a dozen entries:
+
+- **10 spring reverb keys** (`springSize/Resonance/Damping/Coupling/Spread/
+  Pitch/Coils/Stages/ModRate/ModDepth`) — the 10 spring knobs previously
+  reused generic chorus/delay/IR copy (Resonance said "echo repeats 0-90%",
+  Pitch said "time-scale of the IR"); now: size = density-comb base delay
+  (ms), resonance = feedback/HF loss, damping = per-sample allpass loss,
+  coupling = coil cross-coupling, spread = per-coil delay jitter, pitch =
+  +/-32 st, coils = 1-7, stages = 1-256, mod rate = 0-100 Hz quadratic,
+  mod depth = up to 50% of base delay.
+- **7 NAM amp keys** (`ampLC/ampHC/ampDepth/ampPres/ampToneBass/ampToneMid/
+  ampToneTreb`) — the strip's 7 non-trio knobs all reused `effectInput`
+  ("pre-effect input level") before.
+- **2 add-menu keys** (`addEffectSpringReverb` = "multi-coil mechanical
+  spring reverb", `addEffectOceanReverb` = "FDN wash reverb") — the node
+  view's `addHelpFor` now returns these instead of falling through to
+  `addEffectReverb` (the gallery `AddTile.cpp` Spring Reverb row, :72,
+  still cites `addEffectReverb`).
+- **Reworded entries:** `reverbDecay` (50-5000 ms + per-mode caps Room 2 s /
+  Plate-Spring 2.5 / Digital 2.75 / Chamber 3 / Hall 3.5), `reverbDwell`
+  (wet input +/-24 dB, +/-18 conv), `studioDelayStyle` (the 5 real styles
+  Single/Dual/Ratio/PingPong/Quad), `delayRate` (Mod ~2 Hz, MemGuy ~4 Hz
+  landing), `retroReverb*` (28 programs), `addEffectConvolution` (typo fix),
+  `oceanBloom` (panWidth = Spread x Bloom), `reverbBuild` (10-150 ms cluster
+  energy), `reverbSpace` (L/R lateral split).
+- **Mode-combo copy** (`EffectTile.cpp`): :552 now reads "Overdrive pedal
+  (9 overdrive / fuzz / boosters)" (was "12 overdrive...") and :584 "Retro
+  Reverb program (28 modelled programs)" (was "6 modelled characters").
 
 ## Cross-references
 

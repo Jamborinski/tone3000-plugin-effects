@@ -35,6 +35,8 @@ sources:
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-5212c579fc63e955b265fd2b
     resource: repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp
+  - id: openwiki-source-7a3c11cd64bc8d6de4397623
+    resource: repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-2cc0983ddb88288e69accf75
@@ -55,10 +57,10 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
-generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
+generated: { by: "pi", at: "2026-11-24T22:05:49.195Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T21:29:17.574Z
+    at: 2026-11-24T22:05:49.195Z
 ---
 
 # Node view: the signal-line grid
@@ -327,6 +329,12 @@ shows a 13-knob strip (3 trio In/Out/Mix + 10 effect) that the generic
 - **Border colour:** the tile's border is the kind colour from
   `NodeModel.cpp`'s `kKindOceanReverb` = `juce::Colour(180, 100, 220)`
   (purple, matching the Reverb/Spring/Conv family).
+- **Dedicated add-menu help (2026-11-24 help-copy alignment):** `addHelpFor`
+  returns a dedicated key per kind — `springReverb` →
+  `help::Key::addEffectSpringReverb` ("multi-coil mechanical spring reverb")
+  and `oceanReverb` → `help::Key::addEffectOceanReverb` ("FDN wash reverb") —
+  both stop falling through to `addEffectReverb` (whose "digital comb-bank
+  reverb" copy no longer described these blocks).
 
 ## Visibility law (batch 3)
 
@@ -445,7 +453,15 @@ the NAM cell to the 8-knob width (`cwNam = jmin(140,(width-24)/8)`) not the
 global n-based `cw`, so the 5-per-row layout has room to spare. The 5 graphic-EQ
 sliders sit in the remaining right space (`slX0 = knobX0 + leftW + 8`, 8 px gap —
 no pre-slider gap, since the 'Graphic EQ' label + power toggle live in the header
-row above the slider column).
+row above the slider column). The seven non-trio knobs carry DEDICATED
+help keys (2026-11-24 help-copy alignment; before it all seven reused the
+generic `effectInput` = "pre-effect input level"): LC → `ampLC` (log
+20-300 Hz high-pass, 0-2 % off), HC → `ampHC` (log 2-20 kHz low-pass,
+98-100 % off), Depth → `ampDepth` (NFB power-amp density: ~85-100 Hz bell up
+to +7 dB + low shelf), Pres → `ampPres` (NFB presence: high shelf up to
++8 dB, corner 4.5 → 1.8 kHz), Bass/Mid/Treb → `ampToneBass`/`ampToneMid`/
+`ampToneTreb` (the circuit's 0-10 tone-stack pots; the Generic circuit is a
+100 Hz shelf ±9 / 1 kHz bell ±10 / 3.5 kHz shelf ±10).
 
 The 5 graphic-EQ sliders have a **power on/off toggle** (an
 `IconButton eqToggle_{Icon::Power,17}` beside the centred 'Graphic EQ' label)

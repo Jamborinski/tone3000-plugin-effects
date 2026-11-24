@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fcf878de8db370cdd2f3851de1e76ba6014993654cf8b94fc23e95fe7f4ab5a2",
+  "pageVersion": "sha256:e260e2608edad0967fe3f59d0d712ea9d7312091ac9fe2ce22dc60ab962ba069",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:a4e41f080da4390ed2d2f1465d70d30e5804b90ce4f162c8843700120ca9b22d"
+          "version": "repo-file-v1:sha256:11ac790bc36c3022d95f8d67d4b18fdcd71796b40f19d737347fde2e81b78fa4"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -101,16 +101,6 @@
         {
           "resource": "repo://plugin/ui/views/PluginRoot.cpp",
           "version": "repo-file-v1:sha256:5a374dae7ff516b6aa84a8512a717c651e0de5d3a53eea2a5ea765a46d0ef3ab"
-        }
-      ]
-    },
-    {
-      "id": "claim_12d20b84d71648b6a98f1151f17b6741",
-      "statement": "Grid drag-and-drop (m06828 batch, commit 72f48ea, superseding the 6df21a2 drag-UX closeout): cellDragMove computes the target slot from the GHOST CENTRE (not the raw pointer, which carries the grab offset) with `slot = floor((x - rowX_) / cellW_)` — FLOOR, no half-tile offset — so swap thresholds are SYMMETRIC: crossing ~1 tile left or right targets the neighbour, hovering one's own slot targets it (the old roundToInt(v)=floor(v+0.5) evaluated a slot's own centre k+0.5 and rounded UP: instant right swap while a left swap needed 1.5 tiles, m05941). While the pointer is in the grid the other cells LIVE-REFLOW through the optimistic preview_ lane and a NodeView::DropGlow overlay child (separate from the Ghost, because NodeView's own paint sits UNDER its children) paints a soft halo — rounded-rect wash at 30% alpha + 1.5 px border at 70% in the DRAGGED BLOCK'S OWN border colour (Model::kind colour), centred on the target cell's visible square (m06686: inset x by (slotW - sq)/2) — so the user can see where the effect lands, especially with same-icon effects (m06356/m06359). POSITIONAL LAW (m06828 item 4): a far target beyond the compact lane tail no longer clamps — moveActiveTo splices at `to = jlimit(lead, n, lead + target)` where lead = countLeadingInserts(preview_) (raw list index diverges from grid slot by leading inserts; without this a far drop landed one slot off), and pads preview_ with fresh insert ChainItems (juce::Uuid ids) up to the target first, so dragging to slot 19 with 11 effects lands AT 19. cellDragEnd: an off-grid drop (dragInGrid_ false) CANCELS — cancelDrag() discards the preview, no commit (the ONLY cancel path; a right-click mid-drag no longer cancels, see the pointer-grammar claim, m06828-2); an in-grid drop commits the full-lane id list from preview_ through chain.reorderBlocks with a `>=` size gate (padded id lists are valid commits — reorderChainBlocks materialises the new insert ids), and a drop back on the origin slot is a no-op permutation.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -138,7 +128,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -162,7 +152,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -172,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -182,7 +172,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -192,33 +182,23 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
-        }
-      ]
-    },
-    {
-      "id": "claim_57d61facdbca4d5ea1ab52284ffaf04e",
-      "statement": "Pointer grammar on a node (SUCCEEDED — see the current pointer-grammar claim for the 2026-10-18 law): the 2026-10-17 bug-batch stage of the drag used a light-alpha Procreate-style clone (setAlpha(0.35f)) + setMouseCursor(juce::MouseCursor::DraggingHandCursor) on the ghost, a per-cell drop-slot preview, and a paint-side displacement CASCADE preview via model_.orderWith(draggingId_, g_dropTarget) re-deriving the would-be lane order. All three superseded by the f0b06d4 gallery-faithful law: the ghost is now full-size OPAQUE (setAlpha(1.0f), no cursor swap) and the live grid reflow IS the drop preview; the 2026-10-18 drag-UX closeout added the centered DropGlow target marker and the right-click-during-drag cancel.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
     {
       "id": "claim_21c6fbf316824f9499f5546bddc38d9c",
-      "statement": "Repaint invariants (bug found in the 2026-10-15 capture hunt — the line stayed invisible for a whole debug session): setNodeView(bool) (NodeView.cpp:637) and chainChanged() (NodeView.cpp:669) both END WITH repaint(), because refresh() only updates the cell children; the body (signal line segments, In/Out labels, strip) must repaint on first-time activation, on lane row gain/loss, and on selection change or the line silently stays absent until an unrelated invalidate. Line numbers re-verified after the 2026-10-20-21 conv face rework (44a78ea); the law is unchanged.",
+      "statement": "Repaint invariants (bug found in the 2026-10-15 capture hunt — the line stayed invisible for a whole debug session): setNodeView(bool) (NodeView.cpp:899) and chainChanged() (NodeView.cpp:931) both END WITH repaint(), because refresh() only updates the cell children; the body (signal line segments, In/Out labels, strip) must repaint on first-time activation, on lane row gain/loss, and on selection change or the line silently stays absent until an unrelated invalidate. Line numbers re-verified 2026-11-24 (were 637/669, then 665/697 after the m05125/m05609 strip work); the law is unchanged.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
     {
       "id": "claim_919072a01ad845d7b4bce7f74ab3613e",
-      "statement": "The convolution node's strip carries an IR preview: pullConvPreview (NodeView.cpp:1621) pulls chain.convPreview(blockId) (envL/envR arrays + length/sampleRate + fade curves, same pattern as the gallery EffectTile::pullConvPreview) into the strip's KernelPlot (convPlot_). Batch 3 (item 6): with NO kernel loaded (null dynamic object) the preview now setVisible(true) with a cleared envelope + the loaded block's fade curves, so the flat plot + 'Load IR…' button lay out and the strip's knobs are no longer clipped. The 'Load IR…' button (loadIr_, NodeView.cpp:519) calls startConvIrLoader (NodeView.cpp:1678) which launches an async juce::FileChooser (*.wav;*.wave;*.aiff;*.aif) and on OK calls chain.loadConvIr(blockId, file); a g_irLoaderSeq token guard (plus a convIrChooser_ re-entry guard) drops stale chooser results (WeakReference<Component> is private in JUCE 9, so the loader is token-guarded); an 'error' property on the result is toasted. CLEAR LAW (m06828 item 1, commit 72f48ea; the conv-settings-chrome bits dropped with the 44a78ea face rework): refreshModeLine's non-conv branch hides convPlot_/convIr_/loadIr_ AND settingsExport_, so selecting any other kind after a convolution block leaks nothing onto the new strip.",
+      "statement": "The convolution node's strip carries an IR preview: pullConvPreview (NodeView.cpp:3009) pulls chain.convPreview(blockId) (envL/envR arrays + length/sampleRate + fade curves, same pattern as the gallery EffectTile::pullConvPreview) into the strip's KernelPlot (convPlot_). Batch 3 (item 6): with NO kernel loaded (null dynamic object) the preview now setVisible(true) with a cleared envelope + the loaded block's fade curves, so the flat plot + 'Load IR…' button lay out and the strip's knobs are no longer clipped. The 'Load IR…' button (loadIr_) calls startConvIrLoader (NodeView.cpp:3067) which launches an async juce::FileChooser (*.wav;*.wave;*.aiff;*.aif) and on OK calls chain.loadConvIr(blockId, file); a g_irLoaderSeq token guard (plus a convIrChooser_ re-entry guard) drops stale chooser results (WeakReference<Component> is private in JUCE 9, so the loader is token-guarded); an 'error' property on the result is toasted. CLEAR LAW (m06828 item 1, commit 72f48ea; the conv-settings-chrome bits dropped with the 44a78ea face rework): refreshModeLine's non-conv branch hides convPlot_/convIr_/loadIr_ AND settingsExport_, so selecting any other kind after a convolution block leaks nothing onto the new strip. Line numbers re-verified 2026-11-24 (were 1621/519/1678).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/services/ChainStore.h",
@@ -226,27 +206,27 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
     {
       "id": "claim_95037ec4d42848e98cade27ff6dff11b",
-      "statement": "Conv strip Dwell face: the conv strip's second knob (idx 1) is labelled 'Dwell' and runs scales::convDwell() — the +/-18 dB DISPLAY window on the shared inputGainNormalized store with identity toStored (NodeView.cpp:1313-1317, help::Key::reverbDwell); the value resync path is setv(1, &scales::convDwell(), in, false) at :1406. The e2e layer pins the rename as TEXT: convStripStateForE2E's labels section must contain 'Dwell' and no bare 'In' (conv-strip.js checks).",
+      "statement": "Conv strip Dwell face: the conv strip's second knob (idx 1) is labelled 'Dwell' and runs scales::convDwell() — the +/-18 dB DISPLAY window on the shared inputGainNormalized store with identity toStored (NodeView.cpp:1731, help::Key::reverbDwell); the value resync path is setv(1, &scales::convDwell(), in, false) at :1971. The e2e layer pins the rename as TEXT: convStripStateForE2E's labels section must contain 'Dwell' and no bare 'In' (conv-strip.js checks). Line numbers re-verified 2026-11-24 (were 1313-1317/:1406).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
     {
       "id": "claim_5ae0db27868f4115a4512560cee34614",
-      "statement": "Conv strip thumbs + curve bands (m05141 + m04334 item 2): ONLY the F In / F Out faces (knobs()[10]/[11] on the 12-knob conv face mix/dwell/out/dry/time/pre/start/end/width/mod/f-in/f-out) get Knob::Thumb::secondary — the black 'right-clickable' thumb the Gate knob uses — via setThumb right after their onLongPress wiring (NodeView.cpp:1378-1386); every other strip knob stays primary (the earlier blanket secondary was the bug m05141 called out). onLongPress (500 ms touch; mouse secondary presses forward through Knob.cpp to the parent) calls openConvCurveBand(anchor) (:1487): it maps knob index 10 -> curveInBand_, 11 -> curveOutBand_ (NodeView-owned members created with the strip at :633-642), closes the other band, resyncs the band knob from the block's convInCurve/convOutCurve stored value, and opens the band over the anchor's OverlayHost with Placement::above. The bands are the SAME plugin/ui/widgets/ConvCurveBand.h panel the gallery tile uses (kWidth=130, kHeight=76, single InCrv/OutCrv knob on scales::convFade(), its own knob also Thumb::secondary); the band's onChange writes back through chain.setBlockParam(id, 'convInCurve'/'convOutCurve', knobToStored). closeConvCurveBands() runs on strip rebuild (:1341) and selection change (:656).",
+      "statement": "Conv strip thumbs + curve bands (m05141 + m04334 item 2): ONLY the F In / F Out faces (knobs()[10]/[11] on the 12-knob conv face mix/dwell/out/dry/time/pre/start/end/width/mod/f-in/f-out) get Knob::Thumb::secondary — the black 'right-clickable' thumb the Gate knob uses — via setThumb right after their onLongPress wiring (NodeView.cpp:1922-1929); every other strip knob stays primary (the earlier blanket secondary was the bug m05141 called out). onLongPress (500 ms touch; mouse secondary presses forward through Knob.cpp to the parent) calls openConvCurveBand(anchor) (NodeView.cpp:2318): it maps knob index 10 -> curveInBand_, 11 -> curveOutBand_ (NodeView-owned members created with the strip at :872-875), closes the other band, resyncs the band knob from the block's convInCurve/convOutCurve stored value, and opens the band over the anchor's OverlayHost with Placement::above. The bands are the SAME plugin/ui/widgets/ConvCurveBand.h panel the gallery tile uses (kWidth=130, kHeight=76, single InCrv/OutCrv knob on scales::convFade(), its own knob also Thumb::secondary); the band's onChange writes back through chain.setBlockParam(id, 'convInCurve'/'convOutCurve', knobToStored). closeConvCurveBands() runs on strip rebuild (:1791), before opening a band (:2337), and in the destructor (:895). Line numbers re-verified 2026-11-24 (were 1378-1386/:1487/:633-642/:1341/:656).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -256,7 +236,7 @@
     },
     {
       "id": "claim_004ab9985f0e44dfbcc3e507de81f60c",
-      "statement": "Conv-strip e2e surface: convStripStateForE2E() (NodeView.cpp:1842) returns 'no-strip' or a 6-section pipe-joined string '<loadIrVis>:<exportVis>|<toast>|<convIr>|<labels comma-joined>|<loadX>,<exportX>' — the labels section exists to pin the Dwell rename and the x-section to pin the inline-with-the-bar button positions. convCurveBandStateForE2E() (:1872) returns 'none' (no conv strip) / 'closed' / 'in' / 'out'. The node-conv-strip handler in plugin/ui/testbed/NodeViewE2E.cpp:261-279 takes blockId (selectBlockForShot) + op in {export-click, curve-in, curve-out} (curve ops drive openConvCurveBandForE2E on knobsForE2E()[10]/[11]) and returns {state, band}. plugin/ui/testbed/e2e/conv-strip.js is a STANDALONE 11-check script (own process — two AppConnections in one process race on socket teardown, TestCentre.cpp:97) pinning: face chrome visible, Dwell not In, Load IR/Export inline with the bar, guard toast on export with no IR, F In/F Out bands open + mutual dismissal, chrome stable. A second standalone op, node-add (NodeViewE2E.cpp:280), drives the REAL add path via nv->addEffectForE2E(index, kind) (public NodeView.h hook, d0045a7) for the wave/volume 1-2 param faces.",
+      "statement": "Conv-strip e2e surface: convStripStateForE2E() (NodeView.cpp:3278) returns 'no-strip' or a 6-section pipe-joined string '<loadIrVis>:<exportVis>|<toast>|<convIr>|<labels comma-joined>|<loadX>,<exportX>' — the labels section exists to pin the Dwell rename and the x-section to pin the inline-with-the-bar button positions. convCurveBandStateForE2E() (NodeView.cpp:3308) returns 'none' (no conv strip) / 'closed' / 'in' / 'out'. The node-conv-strip handler in plugin/ui/testbed/NodeViewE2E.cpp:261-279 takes blockId (selectBlockForShot) + op in {export-click, curve-in, curve-out} (curve ops drive openConvCurveBandForE2E on knobsForE2E()[10]/[11]) and returns {state, band}. plugin/ui/testbed/e2e/conv-strip.js is a STANDALONE 11-check script (own process — two AppConnections in one process race on socket teardown, TestCentre.cpp:97) pinning: face chrome visible, Dwell not In, Load IR/Export inline with the bar, guard toast on export with no IR, F In/F Out bands open + mutual dismissal, chrome stable. A second standalone op, node-add (NodeViewE2E.cpp:280), drives the REAL add path via nv->addEffectForE2E(index, kind) (public NodeView.h hook, d0045a7) for the wave/volume 1-2 param faces. Line numbers re-verified 2026-11-24 (were 1842/1872).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/NodeViewE2E.cpp",
@@ -268,25 +248,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
-        }
-      ]
-    },
-    {
-      "id": "claim_66685d63a3d44ae2b8850739bcc3edfc",
-      "statement": "Repaint invariants: setNodeView(bool) (NodeView.cpp:665) and chainChanged() (NodeView.cpp:697) both END WITH repaint(), because refresh() only updates the cell children; the body (signal line segments, IR preview) needs the full repaint. (Line numbers drifted from 637/669 after the m05125/m05609 strip work.)",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
-        },
-        {
-          "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:e0c42107eecd901d2256bf320f3a5e7996cf40ab195c011913f39e8ea5688460"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -301,28 +263,8 @@
       ]
     },
     {
-      "id": "claim_0519e7f963c545bf9b51c7a3f12bb009",
-      "statement": "The convolution node's strip carries an IR preview: pullConvPreview (NodeView.cpp:1755) pulls chain.convPreview(blockId) (envL/envR arrays + length/sampleRate + fade curves, same pattern as the gallery EffectTile::pullConvPreview) into the strip's KernelPlot (convPlot_). (Line number drifted from 1621 after the m05125 strip rework.)",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
-        }
-      ]
-    },
-    {
-      "id": "claim_2a9b2410d8a648b5896c5c5154156c46",
-      "statement": "Conv-strip e2e surface: convStripStateForE2E() (NodeView.cpp:1842) returns 'no-strip' or a 6-section pipe-joined string '<loadIrVis>:<exportVis>|<toast>|<convIr>|<labels comma-joined>|<loadX>,<exportX>' — the labels section pins the Dwell rename and the x-section pins the inline-with-the-bar buttons (m05125). (Line number drifted from 1837.)",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
-        }
-      ]
-    },
-    {
       "id": "claim_c5cc27a7517d4e999c2a24d57ae546f0",
-      "statement": "Cell artwork (ticket ui-svg-icon-library-draft, commit efe995d): the cell square's icon draws the hand-authored pedal artwork TWO-TONE. cellAudioSvg(kindString) resolves the FAMILY face via audioIconFor(effectKindFromString(k), 0, 0, 0) (delay->kAnalogDelay tape face, comp->kVcaCompressor, reverb->kPlateReverb, chorus->kChorus, tremolo->kTremolo, conv->kConvolution, volume->kVolume; per-mode subtypes are resolved only off tiles, not cells), tone cells get audio_icons::kAmp directly via cellToneSvg(). studioDelay has a DEDICATED face: kindSvg('studioDelay') returns audio_icons::kDelayNode (the concentric-arc delay symbol, the same art the delay cell uses, with the lighter-teal kKindStudioDelay border). The OVERDRIVE cell is SPECIAL-CASED PER-MODE: cellAudioSvg dispatches `if (s.kind == \"overdrive\") return overdriveNodeIconFor(s.overdriveMode);` — the 12 pedals map to their drive-type circuit art (kDistortion for the high-gain distortions 808/9-Scream/One/BAT/XXL/M-Dist, kFuzz Fuzz-Face for F/M-Fuzz, the kOverdrive stompbox for the clean drives B/O/S-Drive/T-Boost), re-resolved on a mode cycle because CellState carries overdriveMode (populated in fillCellsFrom on every chain change). NodeCell::paint calls Icons::drawTinted(g, svg, sq.reduced(8.0f), iconColour, theme::kSurface) — the two-tone parse maps white strokes to the icon colour and the #1c1d22 cut-outs to the strip surface — with the legacy single-tone Icons::draw kept as the fallback for kinds without artwork.",
+      "statement": "Cell artwork (ticket ui-svg-icon-library-draft, commit efe995d): the cell square's icon draws the hand-authored pedal artwork TWO-TONE. cellAudioSvg(kindString) resolves the FAMILY face via audioIconFor(effectKindFromString(k), 0, 0, 0) (delay->kAnalogDelay tape face, comp->kVcaCompressor, reverb->kPlateReverb, chorus->kChorus, tremolo->kTremolo, conv->kConvolution, volume->kVolume; per-mode subtypes are resolved only off tiles, not cells), tone cells get audio_icons::kAmp directly via cellToneSvg(). studioDelay has a DEDICATED face: kindSvg('studioDelay') returns audio_icons::kDelayNode (the concentric-arc delay symbol, the same art the delay cell uses, with the lighter-teal kKindStudioDelay border). The OVERDRIVE cell is SPECIAL-CASED PER-MODE: cellAudioSvg dispatches `if (s.kind == \"overdrive\") return overdriveNodeIconFor(s.overdriveMode);` — the 9 pedals (kNumModes=9 as of the 2026-11-24 help-copy audit: Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) map to their drive-type circuit art (kDistortion for the high-gain distortions, kFuzz for the fuzzes, the kOverdrive stompbox for the clean drives/boost), re-resolved on a mode cycle because CellState carries overdriveMode (populated in fillCellsFrom on every chain change). NodeCell::paint calls Icons::drawTinted(g, svg, sq.reduced(8.0f), iconColour, theme::kSurface) — the two-tone parse maps white strokes to the icon colour and the #1c1d22 cut-outs to the strip surface — with the legacy single-tone Icons::draw kept as the fallback for kinds without artwork.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
@@ -334,7 +276,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -348,7 +290,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
@@ -366,7 +308,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -388,7 +330,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -398,7 +340,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -416,7 +358,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -426,7 +368,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -444,7 +386,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -480,13 +422,45 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+        }
+      ]
+    },
+    {
+      "id": "claim_4ef38dde076c427cace686d247f5621e",
+      "statement": "The node view's addHelpFor (NodeView.cpp) maps each effect kind to a DEDICATED add-menu help key — in particular springReverb -> help::Key::addEffectSpringReverb ('multi-coil mechanical spring reverb') and oceanReverb -> help::Key::addEffectOceanReverb ('FDN wash reverb'), both defined in Help.h/Help.cpp; since the 2026-11-24 help-copy alignment both stopped falling through to addEffectReverb, whose 'digital comb-bank reverb' copy no longer described these blocks.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/Help.cpp",
+          "version": "repo-file-v1:sha256:11ac790bc36c3022d95f8d67d4b18fdcd71796b40f19d737347fde2e81b78fa4"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+        }
+      ]
+    },
+    {
+      "id": "claim_0ea529611ef74eff9de19c5954faf69e",
+      "statement": "The NAM Amp node strip's seven non-trio knobs carry dedicated help keys (2026-11-24 help-copy alignment; before it all seven reused the generic effectInput = 'pre-effect input level'): LC -> ampLC (log 20-300 Hz high-pass, 0-2% off-deadzone), HC -> ampHC (log 2-20 kHz low-pass, 98-100% off-deadzone), Depth -> ampDepth (NFB power-amp density: ~85-100 Hz resonant bell up to +7 dB + low shelf, per-circuit curve), Pres -> ampPres (NFB presence: high shelf up to +8 dB, corner 4.5 -> 1.8 kHz, always post-NFB), Bass/Mid/Treb -> ampToneBass/ampToneMid/ampToneTreb (the circuit's 0-10 tone-stack pots; the Generic circuit is a 100 Hz low shelf +/-9 dB / 1 kHz bell +/-10 dB / 3.5 kHz high shelf +/-10 dB).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
+          "version": "repo-file-v1:sha256:3cd75783de957ba70007db8ed2cb4de11dd18a81be9559b8d7cdb5470a7f410d"
+        },
+        {
+          "resource": "repo://plugin/ui/core/Help.cpp",
+          "version": "repo-file-v1:sha256:11ac790bc36c3022d95f8d67d4b18fdcd71796b40f19d737347fde2e81b78fa4"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T21:29:17.574Z"
+    "at": "2026-11-24T22:05:49.195Z"
   }
 }
