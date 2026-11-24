@@ -165,6 +165,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::retroReverbModDepth},
         {&scales::fraction01(), "retroReverbDamp", "Damp", b.retroReverbDamp,
          help::Key::retroReverbDamp},
+        {&scales::fraction01(), "retroReverbWidth", "Width", b.retroReverbWidth,
+         help::Key::retroReverbWidth},
     };
   if (k == "tremolo")
     return {

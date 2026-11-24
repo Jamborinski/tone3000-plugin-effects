@@ -168,6 +168,7 @@ private:
   void updateStripKnobValues(NodeStrip&, const ChainItem&);
   void refreshModeLine(NodeStrip&, const ChainItem&);
   void openModeMenu();
+  void openPresetMenu();
   void openTypeMenu();
   void showStripMenu(std::vector<ContextMenu::Item> items,
                      const juce::Point<int>& anchor, int columns = 1,

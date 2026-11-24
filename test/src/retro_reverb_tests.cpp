@@ -1,4 +1,5 @@
-// RetroReverb (EffectKind::RetroReverb): the 6-program modelled retro reverb
+// RetroReverb (EffectKind::RetroReverb): the 28-program modelled retro reverb
+// (6 base characters + 22 extended characters).
 // engine (RetroReverb.h). Exercises the engine directly, the way
 // overdrive_tests.cpp drives Overdrive: the params clamp, zero latency, the
 // per-program boundedness/finite over a full knob sweep, the decay tail
@@ -47,6 +48,31 @@ std::vector<float> render(RetroReverb& d, const std::vector<float>& in) {
       out.push_back(buf.getSample(0, i));
   }
   return out;
+}
+
+// Stereo variant: returns {channel 0, channel 1} so width (M/S) behaviour can
+// be measured against both outputs.
+std::pair<std::vector<float>, std::vector<float>> renderStereo(RetroReverb& d,
+                                                               const std::vector<float>& in) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> l, r;
+  l.reserve(in.size());
+  r.reserve(in.size());
+  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+    const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < n; ++i) {
+      l.push_back(buf.getSample(0, i));
+      r.push_back(buf.getSample(1, i));
+    }
+  }
+  return {l, r};
 }
 
 // A short excitation burst followed by silence: the reverb tail lives in the
@@ -133,6 +159,7 @@ TEST(RetroReverbTest, ParamsClamp) {
   p.modRate = -1.0;
   p.modDepth = 9.0;
   p.damp = -1.0;
+  p.width = 9.0;
   d.setParams(p);
   EXPECT_EQ(d.params().mode, RetroReverb::kNumModes - 1);
   EXPECT_DOUBLE_EQ(d.params().decay, 1.0);
@@ -145,6 +172,7 @@ TEST(RetroReverbTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().modRate, 0.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 1.0);
   EXPECT_DOUBLE_EQ(d.params().damp, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().width, 1.0);
 }
 
 // P1: zero latency -- all primitives are causal (no look-ahead).
@@ -270,6 +298,45 @@ TEST(RetroReverbTest, DampChangesTone) {
     EXPECT_TRUE(std::isfinite(s));
 }
 
+// Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),
+// 0.5 = the native image (the identity path, no M/S math at all), 1 = extended
+// (the side energy doubles, the mid is untouched).
+TEST(RetroReverbTest, WidthShapesTheStereoImage) {
+  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  auto renderWidth = [&](double width) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 0;
+    p.width = width;
+    d.setParams(p);
+    return renderStereo(d, in);
+  };
+  const auto [lMono, rMono] = renderWidth(0.0);
+  const auto [lNat, rNat] = renderWidth(0.5);
+  const auto [lWide, rWide] = renderWidth(1.0);
+  ASSERT_EQ(lNat.size(), lMono.size());
+  // mono: the two channels are bit-identical (side gain exactly 0)
+  float maxMonoDiff = 0.0f;
+  for (size_t i = 0; i < lMono.size(); ++i)
+    maxMonoDiff = std::max(maxMonoDiff, std::abs(lMono[i] - rMono[i]));
+  EXPECT_EQ(maxMonoDiff, 0.0f);
+  // extended: the side doubles and the mid is preserved vs the native image
+  float maxMidErr = 0.0f, maxSideErr = 0.0f, peak = 0.0f;
+  for (size_t i = 0; i < lNat.size(); ++i) {
+    const float m = (lNat[i] + rNat[i]) * 0.5f;
+    maxMidErr = std::max(maxMidErr, std::abs((lWide[i] + rWide[i]) * 0.5f - m));
+    maxSideErr = std::max(maxSideErr,
+                          std::abs(std::abs(lWide[i] - rWide[i]) -
+                                   std::abs(lNat[i] - rNat[i]) * 2.0f));
+    peak = std::max(peak, std::max(std::abs(lWide[i]), std::abs(rWide[i])));
+  }
+  EXPECT_LT(maxMidErr, 1e-5f);
+  EXPECT_LT(maxSideErr, 1e-4f);
+  EXPECT_GT(peak, 0.01f) << "the extended render must still be audible";
+  EXPECT_LT(peak, 100.0f);
+}
+
 // P6: the engine is reset cleanly -- after reset(), the next render from the
 // same params produces the same output (deterministic, no leftover state).
 TEST(RetroReverbTest, ResetIsClean) {
@@ -299,15 +366,32 @@ TEST(RetroReverbTest, ModeNamesDistinct) {
   EXPECT_STREQ(RetroReverb::modeName(3), "Acoustic Chamber");
   EXPECT_STREQ(RetroReverb::modeName(4), "Percussion Plate A");
   EXPECT_STREQ(RetroReverb::modeName(5), "Small Hall A");
+  // The 22 extended characters follow the six base ones.
+  EXPECT_STREQ(RetroReverb::modeName(6), "Concert Hall");
+  EXPECT_STREQ(RetroReverb::modeName(7), "Bright Hall");
+  EXPECT_STREQ(RetroReverb::modeName(20), "Chorus & Echo");
+  EXPECT_STREQ(RetroReverb::modeName(27), "Rich Split");
 }
 
 // P8: every program must produce a non-silent reverb tail with the default
 // params. A continuous sine is used (the reverb's feedback accumulates
 // energy for a sustained input, so every program produces an audible tail).
 TEST(RetroReverbTest, AllProgramsProduceSignal) {
-  std::vector<float> in(4096);
-  for (int i = 0; i < 4096; ++i)
-    in[static_cast<size_t>(i)] = 0.5f * std::sin(2.0 * M_PI * 440.0 * i / kFs);
+  // A broadband noise BURST followed by a silence tail: the burst excites
+  // every character (including the delay / modulation programs a pure tone
+  // leaves silent) and the tail captures the reverb's decay, so the peak
+  // reflects the actual character rather than a quiet steady-state.
+  std::vector<float> in(32768);
+  uint64_t seed = 0x12345678ull;
+  for (int i = 0; i < 32768; ++i) {
+    if (i < 4000) {
+      seed = seed * 1664525ull + 1013904223ull;
+      in[static_cast<size_t>(i)] =
+          static_cast<float>(static_cast<int32_t>(seed >> 8) >> 8) / 8388608.0f;
+    } else {
+      in[static_cast<size_t>(i)] = 0.0f;
+    }
+  }
   for (int m = 0; m < RetroReverb::kNumModes; ++m) {
     RetroReverb d;
     d.prepare(kFs);

@@ -602,6 +602,9 @@ public:
     addAndMakeVisible(name_);
     modeB_.onClick = [this] { v_.openModeMenu(); };
     addAndMakeVisible(modeB_);
+    presetB_.onClick = [this] { v_.openPresetMenu(); };
+    addAndMakeVisible(presetB_);
+    presetB_.setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -639,6 +642,7 @@ public:
 
   juce::Label& name() { return name_; }
   juce::TextButton& modeB() { return modeB_; }
+  juce::TextButton& presetB() { return presetB_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -765,6 +769,7 @@ private:
   // short click cycles the MODE; the type line under it cycles the TYPE
   // (visible only for multi-type modes, e.g. the plate arms).
   juce::TextButton modeB_;
+  juce::TextButton presetB_;  // factory-224 preset loader (retroreverb only)
   juce::TextButton typeB_;
   IconButton power_{Icon::Power, 20};
   IconButton remove_{Icon::Trash2, 20};
@@ -1455,9 +1460,24 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setHelpText("Click to open the " +
                    juce::String(std::string(Reverb::modeName(b.reverbMode))) + " type menu");
     tb.setVisible(nt > 1);
+  } else if (k == "retroreverb") {
+    // Factory-224 preset loader: a button right of the mode bar.
+    st.presetB().setButtonText("Presets");
+    st.presetB().setHelpText("Load a factory 224 preset (program + authentic control settings)");
+    st.presetB().setVisible(true);
+    st.convPlot().setVisible(false);
+    st.convIr().setVisible(false);
+    st.cabPlotB().setVisible(false);
+    st.cabIrB().setVisible(false);
+    st.loadIr().setVisible(false);
+    st.settingsExport().setVisible(false);
+    st.loadNam().setVisible(false);
+    st.eqPos().setVisible(false);
+    st.clearEqSliders();
   } else {
     mb.setHelpText("Click to open the mode menu");
     tb.setVisible(false);
+    st.presetB().setVisible(false);
     // Clear the conv-only strip state (waveform preview, IR name line, Load
     // IR button) so switching from a convolution block to any other kind
     // doesn't leak the kernel's envelope onto the new effect (m06828 item 1).
@@ -1927,6 +1947,8 @@ void NodeView::layoutStripKnobs() {
   const int nameW = juce::jmax(0, juce::jmin(st.getWidth() - 248, 320));
   st.name().setBounds(14, 3, nameW, 20);
   st.modeB().setBounds(14, 23, nameW, 22);
+  if (st.presetB().isVisible())
+    st.presetB().setBounds(14 + nameW + 8, 23, 76, 22);
   st.typeB().setBounds(14, 46, nameW, 14);
 
   // Knobs: a single row across the whole strip. Each cell holds one knob
@@ -2236,13 +2258,61 @@ void NodeView::openModeMenu() {
   } else if (kStr == "retroreverb") {
     for (int m = 0; m < RetroReverb::kNumModes; ++m)
       push(m, RetroReverb::modeName(m), b->retroReverbMode == m);
-    // Multi-column dropdown: 6 programs in 2 columns.
-    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 2, 120);
+    // Multi-column dropdown: the 28 characters (6 base + 22 extended) in 4
+    // columns (7 rows).
+    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 4, 130);
     return;
   } else {
     return;  // chorus / tremolo / convolution have no mode axis.
   }
   showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft());
+}
+
+// The six authentic 224 factory presets, extracted from the original firmware
+// (each program's real factory control values). damp is 0 for all: the 224 has
+// no dirt control (that is our analog-model addition).
+struct RetroPreset {
+  const char* name;
+  int mode;
+  double decay, pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, damp;
+};
+static const RetroPreset kRetroPresets[] = {
+    {"Small Hall B",       0, 0.3239, 0.0, 0.3226, 0.1613, 0.7742, 0.3548, 0.5,    0.0,    0.0476, 0.0},
+    {"Vocal Plate",        1, 0.0,    0.0, 0.0484, 0.2903, 1.0,    0.3871, 0.3667, 0.0,    0.0476, 0.0},
+    {"Large Hall B",       2, 0.2958, 0.0, 0.0,    0.1613, 0.7419, 0.4516, 0.5333, 0.0,    0.0476, 0.0},
+    {"Acoustic Chamber",   3, 0.0,    0.0, 0.0,    0.2903, 0.9032, 0.3871, 0.4667, 0.0,    0.0476, 0.0},
+    {"Percussion Plate A", 4, 0.0,    0.0, 0.5806, 0.2903, 1.0,    0.3871, 0.3667, 0.0,    0.0476, 0.0},
+    {"Small Hall A",       5, 0.3239, 0.0, 0.4355, 0.1613, 0.9032, 0.3548, 0.5,    0.0,    0.0476, 0.0},
+};
+
+void NodeView::openPresetMenu() {
+  const auto* b = model_.selectedId.empty()
+                      ? nullptr
+                      : services_.chain.state().findBlock(model_.selectedId);
+  if (b == nullptr || !b->isEffect) return;
+  if (b->effectKind.toStdString() != "retroreverb") return;
+  const std::string id = model_.selectedId;
+  std::vector<ContextMenu::Item> items;
+  for (const auto& p : kRetroPresets) {
+    const juce::String label = p.name;
+    items.push_back({label, std::nullopt, help::Key::nodeMode,
+                     [this, id, p] {
+                       services_.chain.setBlockParam(id, "retroReverbMode", (double)p.mode);
+                       services_.chain.setBlockParam(id, "retroReverbDecay", p.decay);
+                       services_.chain.setBlockParam(id, "retroReverbPre", p.pre);
+                       services_.chain.setBlockParam(id, "retroReverbDiffusion", p.diffusion);
+                       services_.chain.setBlockParam(id, "retroReverbCrossover", p.crossover);
+                       services_.chain.setBlockParam(id, "retroReverbTreble", p.treble);
+                       services_.chain.setBlockParam(id, "retroReverbMid", p.mid);
+                       services_.chain.setBlockParam(id, "retroReverbBass", p.bass);
+                       services_.chain.setBlockParam(id, "retroReverbModRate", p.modRate);
+                       services_.chain.setBlockParam(id, "retroReverbModDepth", p.modDepth);
+                       services_.chain.setBlockParam(id, "retroReverbDamp", p.damp);
+                     },
+                     false,
+                     "Factory 224 preset: loads this program's authentic control settings"});
+  }
+  showStripMenu(std::move(items), strip_->presetB().getLocalBounds().getTopLeft(), 1, 170);
 }
 
 // Menu opener for the strip's type line (multi-type reverb modes + the

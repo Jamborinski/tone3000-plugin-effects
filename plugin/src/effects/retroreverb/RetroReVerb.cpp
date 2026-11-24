@@ -12,11 +12,21 @@ const retroreverb::ProgramBank* loadSharedBank() {
                                                    retroreverb::kBankSize, bank);
   return loaded ? &bank : nullptr;
 }
+
+const retroreverb::xl::Bank* loadSharedXlBank() {
+  static retroreverb::xl::Bank bank{};
+  static const bool loaded =
+      retroreverb::xl::read_bank(retroreverb::xl::kBankData,
+                                 retroreverb::xl::kBankBytes, bank);
+  return loaded ? &bank : nullptr;
+}
 }  // namespace
 
 const char* RetroReverb::modeName(int index) {
-  return retroreverb::program_names[
-      std::clamp(index, 0, static_cast<int>(retroreverb::program_count) - 1)];
+  if (index < 0) index = 0;
+  if (index < 6) return retroreverb::program_names[index];
+  if (index < kNumModes) return retroreverb::xl::graphs[index - 6].name;
+  return retroreverb::program_names[retroreverb::program_count - 1];
 }
 
 void RetroReverb::prepare(double sampleRate) {
@@ -24,9 +34,11 @@ void RetroReverb::prepare(double sampleRate) {
   // The engine runs at its native 48 kHz (the house 48k chain domain).
   if (std::abs(sampleRate - kSampleRate) > 1.0) return;
   const auto* bank = loadSharedBank();
-  if (bank == nullptr) return;
+  const auto* xbank = loadSharedXlBank();
+  if (bank == nullptr || xbank == nullptr) return;
   engine_.prepare(*bank,
-                  static_cast<unsigned>(juce::jlimit(0, kNumModes - 1, params_.mode)));
+                  static_cast<unsigned>(juce::jlimit(0, 5, params_.mode)));
+  if (!xl_.prepareAll(*xbank)) return;
   prepared_ = true;
   setParams(params_);
 }
@@ -34,10 +46,12 @@ void RetroReverb::prepare(double sampleRate) {
 void RetroReverb::reset() {
   if (!prepared_) return;
   const auto* bank = loadSharedBank();
-  if (bank == nullptr) return;
+  const auto* xbank = loadSharedXlBank();
+  if (bank == nullptr || xbank == nullptr) return;
   // activate() re-prepares the program network and clears the audio state.
   engine_.activate(*bank,
-                   static_cast<unsigned>(juce::jlimit(0, kNumModes - 1, params_.mode)));
+                   static_cast<unsigned>(juce::jlimit(0, 5, params_.mode)));
+  xl_.resetAll(*xbank);
 }
 
 void RetroReverb::setParams(const Params& next) {
@@ -53,10 +67,14 @@ void RetroReverb::setParams(const Params& next) {
   params_.modRate = juce::jlimit(0.0, 1.0, params_.modRate);
   params_.modDepth = juce::jlimit(0.0, 1.0, params_.modDepth);
   params_.damp = juce::jlimit(0.0, 1.0, params_.damp);
+  params_.width = juce::jlimit(0.0, 1.0, params_.width);
   if (!prepared_) return;
 
-  // Map the 0..1 knob values onto the prepared control ranges.
+  // The 10 effect faders are the base (six-program) character's controls. The
+  // 22 extended characters run their prepared factory control state; Mix and
+  // Width (applied in process()) are the shared, always-live controls.
   const unsigned mode = static_cast<unsigned>(params_.mode);
+  if (mode >= 6) return;
   retroreverb::Controls c;
   c.bass = 1 + static_cast<int>(params_.bass * 30.0);           // 1..31
   c.mid = static_cast<int>(params_.mid * 31.0);                 // 0..31
@@ -92,12 +110,27 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   const int numChannels = buffer.getNumChannels();
   const int numSamples = buffer.getNumSamples();
   if (!prepared_ || numSamples <= 0) return;
+
+  // Width: an M/S reshape of the wet stereo image. g = 2*width, so 0.5 = unity
+  // (g = 1, bit-identical), 0 = mono (g = 0), 1 = extended (g = 2). Mono
+  // buffers have no side component, so width is a no-op there.
+  const float g = static_cast<float>(params_.width * 2.0);
+  const bool shape = (g != 1.0f) && numChannels > 1;
+  const bool isXl = params_.mode >= 6;
+  const unsigned xlIndex = static_cast<unsigned>(params_.mode - 6);
   for (int s = 0; s < numSamples; ++s) {
     const float left = numChannels > 0 ? buffer.getSample(0, s) : 0.0f;
     const float right = numChannels > 1 ? buffer.getSample(1, s) : left;
     float outLeft = 0.0f, outRight = 0.0f;
     // Wet only: the house Mix blends this against the dry copy.
-    engine_.process(left, right, outLeft, outRight, true);
+    if (isXl) xl_.process(xlIndex, left, right, outLeft, outRight);
+    else engine_.process(left, right, outLeft, outRight, true);
+    if (shape) {
+      const float m = (outLeft + outRight) * 0.5f;
+      const float side = (outLeft - outRight) * 0.5f * g;
+      outLeft = m + side;
+      outRight = m - side;
+    }
     if (numChannels > 0) buffer.setSample(0, s, outLeft);
     if (numChannels > 1) buffer.setSample(1, s, outRight);
   }

@@ -6,6 +6,8 @@
 
 #include "engine/engine.hpp"
 #include "engine/bank_data.inc"
+#include "xl/xl_engine_set.hpp"
+#include "xl/bank_data_xl.inc"
 
 /**
  * RetroReverb: a ChainBlockType::EFFECT block (EffectKind::RetroReverb).
@@ -64,7 +66,7 @@
 class RetroReverb {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 6;  // the six prepared programs
+  static constexpr int kNumModes = 28;  // 6 base + 22 extended programs
   static constexpr double kSampleRate = 48000.0;
 
   static const char* modeName(int index);
@@ -81,6 +83,7 @@ class RetroReverb {
     double modRate = 0.25;   // 0..1 -> modulation period 1..15
     double modDepth = 0.4;   // 0..1 -> modulation step 1..64
     double damp = 0.0;       // 0..1 -> converter dirt
+    double width = 0.5;      // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
   };
 
   void prepare(double sampleRate);
@@ -94,6 +97,7 @@ class RetroReverb {
  private:
   static const retroreverb::ProgramBank* sharedBank();
   retroreverb::DesktopEngine48 engine_{};
+  retroreverb::xl::XLEngineSet xl_{};  // the 22 extended characters
   Params params_;
   bool prepared_ = false;
 };
