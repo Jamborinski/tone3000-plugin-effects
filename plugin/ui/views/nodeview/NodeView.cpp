@@ -2014,6 +2014,19 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       auto& sls = st.eqSliders();
       for (int i = 0; i < 5 && i < (int)sls.size(); ++i)
         sls[i]->setValue(eqRaw[i], juce::dontSendNotification);
+      // Re-apply the graphic-EQ on/off grey-out on the SAME-block refresh
+      // path (syncStrip line ~1579): clicking the power toggle changes the
+      // param + lands a chain revision, which takes this in-place branch
+      // (NOT rebuildStripKnobs), so the sliders/label/toggle must re-grey
+      // here or the click appears to do nothing (user m02581).
+      const bool eqOn = b.ampGraphicEqOn > 0.5;
+      st.setEqEnabled(eqOn);
+      st.eqToggle().setActive(eqOn);
+      st.eqToggle().setColour(eqOn ? theme::kWhite : theme::kMuted);
+      for (auto* s : st.eqSliders()) {
+        s->setEnabled(eqOn);
+        s->setAlpha(eqOn ? 1.0f : theme::kDisabledOpacity);
+      }
       st.eqPos().setButtonText(
           juce::String(b.ampToneStackPre ? "EQ Pos: Pre" : "EQ Pos: Post"));
     } else {
