@@ -1638,7 +1638,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double ampGraphicEqB0 = 0.0, ampGraphicEqB1 = 0.0, ampGraphicEqB2 = 0.0,
            ampGraphicEqB3 = 0.0, ampGraphicEqB4 = 0.0;
     bool ampGraphicEqOn = true;
-    double ampGraphicEqLoCut = 0.0, ampGraphicEqHiCut = 0.0;
+    double ampGraphicEqLoCut = 0.0, ampGraphicEqHiCut = 1.0;
     double ampPresence = 5.0, ampDensity = 5.0;  // 0..10 (5 = noon)
     double ampEnhancerDryWet = 0.0, ampEnhancerThickness = 0.5,
            ampEnhancerBody = 0.5, ampEnhancerBrilliance = 0.5;
@@ -1910,8 +1910,16 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.ampGraphicEqB3 = block->ampGraphicEq.getBandGain(3);
           row.ampGraphicEqB4 = block->ampGraphicEq.getBandGain(4);
           row.ampGraphicEqOn = block->ampGraphicEq.isEnabled();
-          row.ampGraphicEqLoCut = block->ampGraphicEq.getLowCutoffHz() / 800.0;
-          row.ampGraphicEqHiCut = block->ampGraphicEq.getHighCutoffHz() / 20000.0;
+          // Log-invert the Hz back to the 0..1 knob position (LC off at 0 / 20 Hz,
+          // HC off at 1 / 20 kHz; user m01989).
+          row.ampGraphicEqLoCut = (block->ampGraphicEq.getLowCutoffHz() <= 0.0f)
+                                      ? 0.0
+                                      : std::log(block->ampGraphicEq.getLowCutoffHz() / 20.0) /
+                                            std::log(15.0);
+          row.ampGraphicEqHiCut = (block->ampGraphicEq.getHighCutoffHz() <= 0.0f)
+                                      ? 1.0
+                                      : std::log(block->ampGraphicEq.getHighCutoffHz() / 2000.0) /
+                                            std::log(10.0);
           row.ampPresence = block->ampPowerTone.getPresence();
           row.ampDensity = block->ampPowerTone.getDensity();
           row.ampEnhancerDryWet = block->ampEnhancer.getDryWet();
@@ -2702,11 +2710,16 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->ampGraphicEq.setBandGain(band,
                                     juce::jlimit(-10.0f, 10.0f, static_cast<float>(value)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampGraphicEqLoCut") {
+    // 0..1 -> 20..300 Hz log taper; off (bypass) at 0 / 20 Hz (user m01989).
+    const double v = static_cast<double>(juce::jlimit(0.0, 1.0, value));
     block->ampGraphicEq.setLowCutoffHz(
-        static_cast<double>(juce::jlimit(0.0, 1.0, value)) * 800.0);
+        static_cast<float>(v < 0.002 ? 0.0 : 20.0 * std::pow(15.0, v)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampGraphicEqHiCut") {
+    // 0..1 -> 2k..20k Hz log taper (clockwise = brighter); off (bypass) at
+    // 1 / 20 kHz (user m01989).
+    const double v = static_cast<double>(juce::jlimit(0.0, 1.0, value));
     block->ampGraphicEq.setHighCutoffHz(
-        static_cast<double>(juce::jlimit(0.0, 1.0, value)) * 20000.0);
+        static_cast<float>(v > 0.998 ? 0.0 : 2000.0 * std::pow(10.0, v)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampPresence") {
     block->ampPowerTone.setPresence(juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampDensity") {

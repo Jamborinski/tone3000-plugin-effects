@@ -368,7 +368,7 @@ ChainItem parseItem(const juce::var& v) {
   item.ampGraphicEqB4 = num(v["params"], "ampGraphicEqB4", 0.0);
   item.ampGraphicEqOn = num(v["params"], "ampGraphicEqOn", 1.0);
   item.ampGraphicEqLoCut = num(v["params"], "ampGraphicEqLoCut", 0.0);
-  item.ampGraphicEqHiCut = num(v["params"], "ampGraphicEqHiCut", 0.0);
+  item.ampGraphicEqHiCut = num(v["params"], "ampGraphicEqHiCut", 1.0);
   item.ampPresence = num(v["params"], "ampPresence", 5.0);
   item.ampDensity = num(v["params"], "ampDensity", 5.0);
   item.ampEnhancerDryWet = num(v["params"], "ampEnhancerDryWet", 0.0);

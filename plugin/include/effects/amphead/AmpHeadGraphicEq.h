@@ -59,4 +59,11 @@ private:
   bool enabled{true};
   amphead::Biquad bands[kNumBands];
   amphead::Biquad lowCut, highCut;
+  // Cut-filter coefficient smoothing (click-free engage/bypass, user m01989).
+  // Each cut's TARGET coefficients (real filter when on, passthrough when off)
+  // are computed in update(); process() lerps the live biquad's coefficients
+  // toward them every sample so a knob move or an on/off engage never clicks.
+  struct CutTarget { float b0{1.0f}, b1{0.0f}, b2{0.0f}, a1{0.0f}, a2{0.0f}; };
+  CutTarget lowCutTgt, highCutTgt;
+  float cutLerp{0.0f};  // per-sample lerp factor (set in prepare)
 };

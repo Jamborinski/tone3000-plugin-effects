@@ -315,8 +315,8 @@ struct ChainItem {
   double ampGraphicEqB3 = 0.0;      // 3 kHz
   double ampGraphicEqB4 = 0.0;      // 10 kHz
   double ampGraphicEqOn = 1.0;      // 0/1: graphic-EQ on/off (1 = on)
-  double ampGraphicEqLoCut = 0.0;   // 0..1 -> 0..800 Hz (0 = off)
-  double ampGraphicEqHiCut = 0.0;   // 0..1 -> 0..20 kHz (0 = off)
+  double ampGraphicEqLoCut = 0.0;   // 0..1 -> 20..300 Hz log (0 = off / 20 Hz)
+  double ampGraphicEqHiCut = 1.0;   // 0..1 -> 2k..20k Hz log (1 = off / 20 kHz)
   double ampPresence = 5.0;         // 0..10 (NFB presence, always post; 5 = noon)
   double ampDensity = 5.0;          // 0..10 (low-end resonance, always post; 5 = noon)
   double ampEnhancerDryWet = 0.0;   // 0..1 (0 = off)

@@ -3,7 +3,14 @@
 
 void AmpHeadGraphicEq::prepare(double newSampleRate) {
   sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+  cutLerp = 1.0f - (float)std::exp(-1.0 / (0.005 * sampleRate));  // 5 ms
   update();
+  // Snap the live cut coeffs to their targets (no ramp from a stale state on
+  // (re)prepare — the smoothing is only for live parameter moves).
+  lowCut.b0 = lowCutTgt.b0; lowCut.b1 = lowCutTgt.b1; lowCut.b2 = lowCutTgt.b2;
+  lowCut.a1 = lowCutTgt.a1; lowCut.a2 = lowCutTgt.a2;
+  highCut.b0 = highCutTgt.b0; highCut.b1 = highCutTgt.b1; highCut.b2 = highCutTgt.b2;
+  highCut.a1 = highCutTgt.a1; highCut.a2 = highCutTgt.a2;
   for (auto& f : bands)
     f.resetState();
   lowCut.resetState();
@@ -46,15 +53,26 @@ void AmpHeadGraphicEq::update() {
     bandActive[static_cast<size_t>(i)] = active;
     anyActive = anyActive || active;
   }
+  // Low cut: the TARGET is the real high-pass (when on) or a passthrough
+  // (b0=1, rest=0) when off — process() lerps the live coeffs toward it, so
+  // engaging/bypassing at the extreme is click-free (user m01989).
   if (lowCutHz > 0.0f) {
+    amphead::Biquad tmp;
     amphead::makeRbj(amphead::RbjType::LowCut, static_cast<double>(lowCutHz), 0.0, 0.707,
-                     sampleRate, lowCut);
+                     sampleRate, tmp);
+    lowCutTgt = {tmp.b0, tmp.b1, tmp.b2, tmp.a1, tmp.a2};
     anyActive = true;
+  } else {
+    lowCutTgt = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
   }
   if (highCutHz > 0.0f) {
+    amphead::Biquad tmp;
     amphead::makeRbj(amphead::RbjType::HighCut, static_cast<double>(highCutHz), 0.0, 0.707,
-                     sampleRate, highCut);
+                     sampleRate, tmp);
+    highCutTgt = {tmp.b0, tmp.b1, tmp.b2, tmp.a1, tmp.a2};
     anyActive = true;
+  } else {
+    highCutTgt = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
   }
 }
 
@@ -65,15 +83,25 @@ void AmpHeadGraphicEq::process(juce::AudioBuffer<float>& buffer) {
     auto* data = buffer.getWritePointer(ch);
     for (int i = 0; i < numSamples; ++i) {
       float x = data[i];
-      if (lowCutHz > 0.0f)
-        x = lowCut.processSample(x, ch);
+      // Smooth the cut-filter coefficients toward their targets (click-free);
+      // a cut that is off has a passthrough target, so it becomes a no-op.
+      lowCut.b0 += cutLerp * (lowCutTgt.b0 - lowCut.b0);
+      lowCut.b1 += cutLerp * (lowCutTgt.b1 - lowCut.b1);
+      lowCut.b2 += cutLerp * (lowCutTgt.b2 - lowCut.b2);
+      lowCut.a1 += cutLerp * (lowCutTgt.a1 - lowCut.a1);
+      lowCut.a2 += cutLerp * (lowCutTgt.a2 - lowCut.a2);
+      x = lowCut.processSample(x, ch);
       for (int b = 0; b < kNumBands; ++b) {
         if (!bandActive[static_cast<size_t>(b)])
           continue;
         x = bands[static_cast<size_t>(b)].processSample(x, ch);
       }
-      if (highCutHz > 0.0f)
-        x = highCut.processSample(x, ch);
+      highCut.b0 += cutLerp * (highCutTgt.b0 - highCut.b0);
+      highCut.b1 += cutLerp * (highCutTgt.b1 - highCut.b1);
+      highCut.b2 += cutLerp * (highCutTgt.b2 - highCut.b2);
+      highCut.a1 += cutLerp * (highCutTgt.a1 - highCut.a1);
+      highCut.a2 += cutLerp * (highCutTgt.a2 - highCut.a2);
+      x = highCut.processSample(x, ch);
       data[i] = x;
     }
   }

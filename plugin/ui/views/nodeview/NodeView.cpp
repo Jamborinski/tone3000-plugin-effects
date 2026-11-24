@@ -1459,7 +1459,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
         b.ampToneStackStyle < AmpHeadToneStack::numToneStacks()) {
       const int bands = AmpHeadToneStack::activeBands(b.ampToneStackStyle);
       for (int band = 0; band < 3; ++band) {
-        const size_t ki = (size_t)(1 + band);
+        const size_t ki = (size_t)(6 + band);
         const bool active = ((bands >> band) & 1) != 0;
         if (ki < st.knobs().size()) {
           st.knobs()[ki]->setEnabled(active);
@@ -1710,24 +1710,35 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     add(&scales::gainDb(), "inputGain", b.isNamAmp ? "Gain" : "In",
         b.params.inputGain, help::Key::effectInput);
     if (b.isNamAmp) {
-      // Tone-stack pots as knobs between In and Out (user m01406): the
-      // selected circuit's Bass/Mid/Treb control positions (0..10 store).
+      // NAM layout (user m01989):  Top    = Gain Mix Out LC HC
+      //                           Bottom = Depth Bass Mid Treb Pres
+      add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+      add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+          help::Key::effectOutput);
+      // Low Cut / High Cut: log-tapered high-pass / low-pass, off at the
+      // extreme (LC off at 0% / 20 Hz, HC off at 100% / 20 kHz).
+      add(&scales::lowCutHz(), "ampGraphicEqLoCut", "LC", b.ampGraphicEqLoCut,
+          help::Key::effectInput);
+      add(&scales::highCutHz(), "ampGraphicEqHiCut", "HC", b.ampGraphicEqHiCut,
+          help::Key::effectInput);
+      add(&scales::tonePot(), "ampDensity", "Depth", b.ampDensity,
+          help::Key::effectInput);
+      // Tone-stack pots (user m01406): the selected circuit's Bass/Mid/Treb
+      // control positions (0..10 store).
       add(&scales::tonePot(), "ampToneStackBass", "Bass", b.ampToneStackBass,
           help::Key::effectInput);
       add(&scales::tonePot(), "ampToneStackMid", "Mid", b.ampToneStackMid,
           help::Key::effectInput);
       add(&scales::tonePot(), "ampToneStackTreb", "Treb", b.ampToneStackTreb,
           help::Key::effectInput);
-      // Generic Presence + Depth: always-post NFB power-amp tone, independent
-      // of the tone-stack pre/post position (user m01466 / m01511).
+      // Generic Presence: always-post NFB power-amp tone (user m01466).
       add(&scales::tonePot(), "ampPresence", "Pres", b.ampPresence,
           help::Key::effectInput);
-      add(&scales::tonePot(), "ampDensity", "Depth", b.ampDensity,
-          help::Key::effectInput);
+    } else {
+      add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+          help::Key::effectOutput);
+      add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
     }
-    add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
-        help::Key::effectOutput);
-    add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
     // Plain tone/IR blocks also stay trio-only.
   }
   if (b.effectKind == "reverb") {
@@ -1966,22 +1977,23 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
   } else {
     setv(0, &scales::gainDb(), in, true);
     if (b.isNamAmp) {
-      // NAM face: the gain row is In / Bass / Mid / Treb / Pres / Depth /
-      // Out / Mix (the tone-stack pots + presence/depth are knobs, user
-      // m01406 / m01466); the graphic-EQ sliders + EQ-position label sync below.
-      setv(1, &scales::tonePot(), b.ampToneStackBass, false);
-      setv(2, &scales::tonePot(), b.ampToneStackMid, false);
-      setv(3, &scales::tonePot(), b.ampToneStackTreb, false);
-      setv(4, &scales::tonePot(), b.ampPresence, false);
+      // NAM face (user m01989): Top = Gain Mix Out LC HC,
+      //                        Bottom = Depth Bass Mid Treb Pres.
+      setv(1, &scales::percent(), mix, true);
+      setv(2, &scales::gainDb(), out, true);
+      setv(3, &scales::lowCutHz(), b.ampGraphicEqLoCut, false);
+      setv(4, &scales::highCutHz(), b.ampGraphicEqHiCut, false);
       setv(5, &scales::tonePot(), b.ampDensity, false);
-      setv(6, &scales::gainDb(), out, true);
-      setv(7, &scales::percent(), mix, true);
+      setv(6, &scales::tonePot(), b.ampToneStackBass, false);
+      setv(7, &scales::tonePot(), b.ampToneStackMid, false);
+      setv(8, &scales::tonePot(), b.ampToneStackTreb, false);
+      setv(9, &scales::tonePot(), b.ampPresence, false);
       // Grey out + pin to noon any tone band the selected circuit doesn't
       // actually use (the 2-pot circuits have no mid, user m03264). Mask from
-      // activeBands(): bit 0=bass, 1=mid, 2=treb; knob index = 1+band.
+      // activeBands(): bit 0=bass, 1=mid, 2=treb; knob index = 6+band.
       const int bands = AmpHeadToneStack::activeBands(b.ampToneStackStyle);
       for (int band = 0; band < 3; ++band) {
-        const size_t ki = (size_t)(1 + band);
+        const size_t ki = (size_t)(6 + band);
         const bool active = ((bands >> band) & 1) != 0;
         if (ki < knobs.size()) {
           knobs[ki]->setEnabled(active);
@@ -2182,23 +2194,27 @@ void NodeView::layoutStripKnobs() {
     st.loadNam().setBounds(hbX, 23, 92, 24);
     st.eqPos().setBounds(hbX + 92 + 8, 23, 96, 24);
 
-    // NAM Amp face (user m00971): 2 rows of 4 knobs on the LEFT + 5 tall
-    // graphic-EQ sliders on the RIGHT (where the old right 4 knobs were).
-    //   Top row:    Gain Bass Mid  Treb   (knobs 0,1,2,3)
-    //   Bottom row: Mix  Depth Pres Out   (knobs 7,5,4,6)
+    // NAM Amp face (user m00971 / m01989): 2 rows of 5 knobs on the LEFT +
+    // 5 tall graphic-EQ sliders on the RIGHT.
+    //   Top row:    Gain Mix Out LC  HC       (knobs 0,1,2,3,4)
+    //   Bottom row: Depth Bass Mid Treb Pres  (knobs 5,6,7,8,9)
     const int nKnobs = (int)st.knobs().size();
     const int nSl = (int)st.eqSliders().size();
-    if (nKnobs >= 8 && nSl > 0) {
+    if (nKnobs >= 10 && nSl > 0) {
+      // Keep the knobs at their pre-LC/HC size (the 8-knob cell width) so
+      // adding the 2 cut knobs doesn't shrink the existing 8 — the row just
+      // extends (user m02280). The sliders absorb the extra width.
+      const int cwNam = juce::jmin(140, (st.getWidth() - 24) / 8);
       const int row1Y = knobTop;
       const int rowGap = 18;
       const int row2Y = row1Y + kh + rowGap;
       const int knobX0 = 14;
-      const int leftW = 4 * cw;
-      const int topOrder[4] = {0, 1, 2, 3};
-      const int botOrder[4] = {7, 5, 4, 6};
-      for (int c = 0; c < 4; ++c) {
-        st.knobs()[topOrder[c]]->setBounds(knobX0 + c * cw, row1Y, cw, kh);
-        st.knobs()[botOrder[c]]->setBounds(knobX0 + c * cw, row2Y, cw, kh);
+      const int leftW = 5 * cwNam;
+      const int topOrder[5] = {0, 1, 2, 3, 4};  // Gain Mix Out LC HC
+      const int botOrder[5] = {5, 6, 7, 8, 9};  // Depth Bass Mid Treb Pres
+      for (int c = 0; c < 5; ++c) {
+        st.knobs()[topOrder[c]]->setBounds(knobX0 + c * cwNam, row1Y, cwNam, kh);
+        st.knobs()[botOrder[c]]->setBounds(knobX0 + c * cwNam, row2Y, cwNam, kh);
       }
       // 5 tall sliders on the right, as tall as the 2 knob rows. The 96px gap
       // after the knobs leaves room for the centred "Graphic EQ" header row
@@ -2230,7 +2246,7 @@ void NodeView::layoutStripKnobs() {
         b->ampToneStackStyle < AmpHeadToneStack::numToneStacks()) {
       const int bands = AmpHeadToneStack::activeBands(b->ampToneStackStyle);
       for (int band = 0; band < 3; ++band) {
-        const size_t ki = (size_t)(1 + band);
+        const size_t ki = (size_t)(6 + band);
         const bool active = ((bands >> band) & 1) != 0;
         if (ki < st.knobs().size()) {
           st.knobs()[ki]->setEnabled(active);
