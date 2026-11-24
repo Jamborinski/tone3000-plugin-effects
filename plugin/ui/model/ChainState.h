@@ -314,6 +314,7 @@ struct ChainItem {
   double ampGraphicEqB2 = 0.0;      // 1 kHz
   double ampGraphicEqB3 = 0.0;      // 3 kHz
   double ampGraphicEqB4 = 0.0;      // 10 kHz
+  double ampGraphicEqOn = 1.0;      // 0/1: graphic-EQ on/off (1 = on)
   double ampGraphicEqLoCut = 0.0;   // 0..1 -> 0..800 Hz (0 = off)
   double ampGraphicEqHiCut = 0.0;   // 0..1 -> 0..20 kHz (0 = off)
   double ampPresence = 5.0;         // 0..10 (NFB presence, always post; 5 = noon)

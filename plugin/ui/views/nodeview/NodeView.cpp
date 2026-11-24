@@ -648,6 +648,9 @@ public:
     eqPos_.onClick = [this] { v_.stripAlignToggle(); };
     eqPos_.setVisible(false);
     addAndMakeVisible(eqPos_);
+    eqToggle_.onClick = [this] { v_.stripEqToggle(); };
+    eqToggle_.setVisible(false);
+    addAndMakeVisible(eqToggle_);
     clearContent();
   }
 
@@ -681,6 +684,9 @@ public:
   // tonestack eq controls" follow-up).
   juce::TextButton& loadNam() { return loadNam_; }
   juce::TextButton& eqPos() { return eqPos_; }
+  IconButton& eqToggle() { return eqToggle_; }
+  void setEqEnabled(bool on) { eqEnabled_ = on; }
+  bool eqEnabled() const { return eqEnabled_; }
   std::vector<juce::Slider*>& eqSliders() { return eqSliders_; }
   std::vector<juce::Slider*>& toneSliders() { return toneSliders_; }
   std::vector<Knob*>& knobs() { return knobs_; }
@@ -760,19 +766,22 @@ public:
     if (!eqSliders_.empty()) {
       auto row = eqSliders_[0]->getBounds();
       for (auto* s : eqSliders_) row = row.getUnion(s->getBounds());
-      // Section label to the LEFT of the row, in the knob-NAME font so it
-      // matches the Bass/Mid/Treb labels; lifted 4px so it sits on the
-      // knob-name line (the track top is 4px lower, leaving headroom).
+      // Section label ABOVE the sliders, centred over the 5-slider column
+      // (the On/Off toggle button sits right of it; layoutStripKnobs places
+      // it at the same groupX with the same 80/6/52 metrics so they read as
+      // one header group). Greyed out when the EQ is toggled off.
+      const int kLabelW = 80, kGap = 6, kBtnW = 17;
+      const int groupX = row.getCentreX() - (kLabelW + kGap + kBtnW) / 2;
       g.setFont(Fonts::sans(14.0f));
-      g.setColour(theme::kMuted.withAlpha(0.8f));
-      g.drawText("Graphic EQ", row.getX() - 92, row.getY() - 4, 84, 17,
-                 juce::Justification::centredRight);
-      // Band names stay in the small label font, on the knob-name line.
+      g.setColour(theme::kMuted.withAlpha(eqEnabled_ ? 0.8f : 0.4f));
+      g.drawText("Graphic EQ", groupX, row.getY() - 24, kLabelW, 17,
+                 juce::Justification::centredLeft);
+      // Band names stay in the small label font, just above each slider top.
       g.setFont(labelFont());
       static const juce::String bandNames[5] = {"100", "300", "1k", "3k",
                                                 "10k"};
       for (int i = 0; i < (int)eqSliders_.size() && i < 5; ++i) {
-        g.setColour(theme::kMuted);
+        g.setColour(theme::kMuted.withAlpha(eqEnabled_ ? 1.0f : 0.4f));
         g.drawText(bandNames[i],
                    eqSliders_[i]->getBounds().withY(eqSliders_[i]->getY() - 4),
                    juce::Justification::centredTop);
@@ -821,6 +830,8 @@ private:
   // (Repurposed for the cabinet: "Load IR 2" + "Phase Align: Auto/Off".)
   juce::TextButton loadNam_;
   juce::TextButton eqPos_;
+  IconButton eqToggle_{Icon::Power, 17};  // graphic-EQ on/off (NAM face)
+  bool eqEnabled_ = true;      // greys the sliders + label when the EQ is off
   std::vector<juce::Slider*> toneSliders_;  // Bass/Mid/Treb for the circuit
   std::vector<juce::Slider*> eqSliders_;
   std::vector<Knob*> knobs_;
@@ -1838,6 +1849,19 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
         st.eqSliders().push_back(s);
         st.addAndMakeVisible(*s);
       }
+      // On/Off toggle: the graphic-EQ bypass (the button sits right of the
+      // centred "Graphic EQ" label). When off, the 5 sliders + the label
+      // grey out and the DSP path is bypassed (ampGraphicEq.isActive()==false).
+      const bool eqOn = b.ampGraphicEqOn > 0.5;
+      st.setEqEnabled(eqOn);
+      st.eqToggle().setVisible(true);
+      st.eqToggle().setActive(eqOn);
+      st.eqToggle().setFillWhenActive(false);
+      st.eqToggle().setColour(eqOn ? theme::kWhite : theme::kMuted);
+      for (auto* s : st.eqSliders()) {
+        s->setEnabled(eqOn);
+        s->setAlpha(eqOn ? 1.0f : theme::kDisabledOpacity);
+      }
     }
   }
   // Conv face: long-press F In (10) / F Out (11) opens the curve band —
@@ -2177,17 +2201,21 @@ void NodeView::layoutStripKnobs() {
         st.knobs()[botOrder[c]]->setBounds(knobX0 + c * cw, row2Y, cw, kh);
       }
       // 5 tall sliders on the right, as tall as the 2 knob rows. The 96px gap
-      // after the knobs leaves room for the "Graphic EQ" label (painted at
-      // sliderX0 - 92 in paint()).
+      // after the knobs leaves room for the centred "Graphic EQ" header row
+      // (label + On/Off toggle) above the sliders.
       const int slX0 = knobX0 + leftW + 96;
       const int slRight = st.getWidth() - 14;
       const int slW = juce::jmax(20, (slRight - slX0) / nSl);
-      // Top aligns with the knob NAME text (the label sits kEditorOverflow=2px
-      // into each knob component); the bottom extends past the 2nd knob row so
-      // each slider's dB readout lines up with the bottom-row knob readouts.
-      // The +4 leaves headroom so the track top doesn't crowd the band labels
-      // (painted 4px up, back on the knob-name line).
-      const int slTop = row1Y + 2 + 4;
+      // "Graphic EQ" + On/Off toggle sit in a header row ABOVE the sliders,
+      // centred over the 5-slider column (the label is painted in paint() at
+      // the same groupX). The sliders start lower — their max height is
+      // reduced to make room for the header row.
+      const int eqLabelY = row1Y + 2;  // on the knob-name line
+      const int colCX = slX0 + (nSl * slW) / 2;
+      const int kLabelW = 80, kGap = 6, kBtnW = 17;
+      const int groupX = colCX - (kLabelW + kGap + kBtnW) / 2;
+      st.eqToggle().setBounds(groupX + kLabelW + kGap, eqLabelY, kBtnW, 17);
+      const int slTop = eqLabelY + 24;  // 24px below for the header row
       const int slH = (row2Y + kh + 17) - slTop;
       for (int i = 0; i < nSl; ++i)
         st.eqSliders()[i]->setBounds(slX0 + i * slW, slTop, slW, slH);
@@ -3010,6 +3038,13 @@ void NodeView::toggleNamEqPos(const std::string& blockId) {
   if (b == nullptr || !b->isNamAmp) return;
   services_.chain.setBlockParam(blockId, "ampToneStackPre",
                                 b->ampToneStackPre ? 0.0 : 1.0);
+}
+void NodeView::stripEqToggle() {
+  const std::string id = g_lastStripBlockId;
+  const auto* b = services_.chain.state().findBlock(id);
+  if (b == nullptr || !b->isNamAmp) return;
+  services_.chain.setBlockParam(id, "ampGraphicEqOn",
+                                b->ampGraphicEqOn > 0.5 ? 0.0 : 1.0);
 }
 
 // ------------------------------------------------------------------ cabinet strip (user m02510)

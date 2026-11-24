@@ -35,7 +35,11 @@ public:
   float getLowCutoffHz() const { return lowCutHz; }
   float getHighCutoffHz() const { return highCutHz; }
 
-  bool isActive() const { return anyActive; }
+  /** Message thread. Bypasses the whole ladder when off. */
+  void setEnabled(bool shouldBeEnabled) { enabled = shouldBeEnabled; }
+  bool isEnabled() const { return enabled; }
+
+  bool isActive() const { return enabled && anyActive; }
 
   /** Audio thread (under chainMutex). Only call when isActive(). */
   void process(juce::AudioBuffer<float>& buffer);
@@ -52,6 +56,7 @@ private:
   double sampleRate{48000.0};
   bool bandActive[kNumBands]{false, false, false, false, false};
   bool anyActive{false};
+  bool enabled{true};
   amphead::Biquad bands[kNumBands];
   amphead::Biquad lowCut, highCut;
 };

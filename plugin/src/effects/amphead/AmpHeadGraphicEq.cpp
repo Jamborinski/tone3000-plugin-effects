@@ -81,6 +81,7 @@ void AmpHeadGraphicEq::process(juce::AudioBuffer<float>& buffer) {
 
 juce::ValueTree AmpHeadGraphicEq::toValueTree() const {
   juce::ValueTree tree("AmpHeadGraphicEq");
+  tree.setProperty("enabled", enabled, nullptr);
   tree.setProperty("lowCutHz", static_cast<double>(lowCutHz), nullptr);
   tree.setProperty("highCutHz", static_cast<double>(highCutHz), nullptr);
   for (int i = 0; i < kNumBands; ++i)
@@ -94,6 +95,7 @@ void AmpHeadGraphicEq::restoreFromValueTree(const juce::ValueTree& tree) {
   lowCutHz = 0.0f;
   highCutHz = 0.0f;
   if (tree.isValid()) {
+    enabled = static_cast<bool>(tree.getProperty("enabled", true));
     lowCutHz = static_cast<float>(tree.getProperty("lowCutHz", 0.0));
     highCutHz = static_cast<float>(tree.getProperty("highCutHz", 0.0));
     for (int i = 0; i < kNumBands; ++i)

@@ -192,6 +192,7 @@ private:
   // and the EQ-position (pre/post) toggle.
   void startNamLoader(const std::string& blockId, juce::Component& from);
   void toggleNamEqPos(const std::string& blockId);
+  void stripEqToggle();  // the strip's graphic-EQ on/off toggle button
   // Cabinet strip (user m02510): kind-aware dispatch for the strip's IR /
   // align / export buttons (the same button serves conv + cabinet + NAM),
   // the dual-IR waveform preview, the per-slot IR loaders, the phase-align

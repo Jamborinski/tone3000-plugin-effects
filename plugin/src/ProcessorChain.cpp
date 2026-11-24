@@ -1637,6 +1637,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double ampToneStackBass = 5.0, ampToneStackMid = 5.0, ampToneStackTreb = 5.0;
     double ampGraphicEqB0 = 0.0, ampGraphicEqB1 = 0.0, ampGraphicEqB2 = 0.0,
            ampGraphicEqB3 = 0.0, ampGraphicEqB4 = 0.0;
+    bool ampGraphicEqOn = true;
     double ampGraphicEqLoCut = 0.0, ampGraphicEqHiCut = 0.0;
     double ampPresence = 5.0, ampDensity = 5.0;  // 0..10 (5 = noon)
     double ampEnhancerDryWet = 0.0, ampEnhancerThickness = 0.5,
@@ -1908,6 +1909,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.ampGraphicEqB2 = block->ampGraphicEq.getBandGain(2);
           row.ampGraphicEqB3 = block->ampGraphicEq.getBandGain(3);
           row.ampGraphicEqB4 = block->ampGraphicEq.getBandGain(4);
+          row.ampGraphicEqOn = block->ampGraphicEq.isEnabled();
           row.ampGraphicEqLoCut = block->ampGraphicEq.getLowCutoffHz() / 800.0;
           row.ampGraphicEqHiCut = block->ampGraphicEq.getHighCutoffHz() / 20000.0;
           row.ampPresence = block->ampPowerTone.getPresence();
@@ -2212,6 +2214,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("ampGraphicEqB2", row.ampGraphicEqB2);
         params->setProperty("ampGraphicEqB3", row.ampGraphicEqB3);
         params->setProperty("ampGraphicEqB4", row.ampGraphicEqB4);
+        params->setProperty("ampGraphicEqOn", row.ampGraphicEqOn);
         params->setProperty("ampGraphicEqLoCut", row.ampGraphicEqLoCut);
         params->setProperty("ampGraphicEqHiCut", row.ampGraphicEqHiCut);
         params->setProperty("ampPresence", row.ampPresence);
@@ -2648,7 +2651,8 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                                 param == "reverbType3" || param == "reverbType4" ||
                                 param == "reverbType5" ||
                                 param == "ampFilterMode" || param == "ampToneStackStyle" ||
-                                param == "ampToneStackPre" || param == "ampToneStackEnabled";
+                                param == "ampToneStackPre" || param == "ampToneStackEnabled" ||
+                                param == "ampGraphicEqOn";
   const bool isKnown = isContinuous || param == "enabled" || param == "normalize" ||
                        param.startsWith("amp");
   if (!isKnown) {
@@ -2682,6 +2686,8 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->ampToneStack.setPre(value > 0.5);
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackEnabled") {
     block->ampToneStack.setEnabled(value > 0.5);
+  } else if (block->type == ChainBlockType::NAM_AMP && param == "ampGraphicEqOn") {
+    block->ampGraphicEq.setEnabled(value > 0.5);
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackBass") {
     block->ampToneStack.setBandGain(0, juce::jlimit(0.0f, 10.0f, static_cast<float>(value)));
   } else if (block->type == ChainBlockType::NAM_AMP && param == "ampToneStackMid") {
