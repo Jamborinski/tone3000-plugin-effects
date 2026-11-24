@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8ea0551003e08c9daa7b5f567eaa59c98f0281ecb2e114788308858d5b4a91d2",
+  "pageVersion": "sha256:2ffe904679ebf8c6ee6e37882e738ba54e8f0f86264bc29049b5acc443ba49ba",
   "claims": [
     {
       "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:c50ecae75e21d473267191130b38c28f17ae79aa7d96d71234a5a60b66da2187"
+          "version": "repo-file-v1:sha256:6ba4b56a09f8618cfac51bb4a6b7d48a7368493db477bd94ad0cb17c46802a7f"
         }
       ]
     },
@@ -18,11 +18,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:aa77a3ab5c596e912732164e2b0e5192c59482cf72f94113be8d68f228facb7c"
+          "version": "repo-file-v1:sha256:f443740cbd75e07661d2fb351657340293f7a24c239c1239988a4b1d19b0f8fa"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:b538ce8441f90537aec8b0899dd8c7ebb06e01585657f2459350d8faf5bd5588"
+          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
         }
       ]
     },
@@ -42,15 +42,15 @@
     },
     {
       "id": "claim_7e2ae6e1e7964245ae874f9f9bd3382c",
-      "statement": "The tone EQ is relative to noon: E(s) = H_current(s)/H_noon(s) = [N_cur*D_noon]/[D_cur*N_noon], so the knobs read exactly flat (0 dB) at noon and a knob move applies the deviation from the amp's noon voice. The 1 kHz unity anchor (unityAnchorScale) then multiplies b[] by 1/|H(1kHz)| so every knob position is pinned to unity at 1 kHz — knobs move tone, not overall level (the pot's absolute voltage-divider gain leak no longer shows up as a 1 kHz/overall level swing). At noon E==1 so |H(1kHz)|==1 and the anchor is a no-op (noon stays exactly flat), and the numerator-only scale cannot move a pole, so the stability-gate result computed before the scale stays valid.",
+      "statement": "The tone EQ is relative to noon: E(s) = H_current(s)/H_noon(s) = [N_cur*D_noon]/[D_cur*N_noon], so the knobs read exactly flat (0 dB) at noon and a knob move applies the deviation from the amp's noon voice. The 1 kHz unity anchor (unityAnchorScale, line 231) then multiplies b[] by 1/|H(1kHz)| so every knob position is pinned to unity at 1 kHz — knobs move tone, not overall level (the pot's absolute voltage-divider gain leak no longer shows up as a 1 kHz/overall level swing). At noon E==1 so |H(1kHz)|==1 and the anchor is a no-op (noon stays exactly flat), and the numerator-only scale cannot move a pole, so the stability-gate result computed before the scale stays valid.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L231-L249",
-          "version": "repo-lines-v1:sha256:ad88256d9d12d09cecbb14ddae9dc06816a6e836291ebac89d89c3be5bfc3c7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZDc4ODE1YzE0ZTViNWYwYWE4MGZlMjI0OTA4Y2Q5YzJlNDA0ODgxYmUzOWY4MDk1OWQ5MmI5ODg4MjhkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxODA3ZGZlMzdkNjFiMmQzMjEzNTQyMmQ4Y2EzNWRlNjU2MjZkYTQxNDY5ZmI1M2U4YWYzYzA4ZWM2YjViZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlY2ZlNDkwZWQwYTcxYTVhODY1NjhhNDE3NzAyOWJlZTNjMThjYzRiM2RlMzkyNGRkYTAwNGI5NTlmYjE2MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4ZmRhYWEyODJlNGFjNWZhMDdmNjBlMmRhN2EzMWMzZjk3NTc1ZDJhYjIzMTUwN2ZlNzUxZjZmNGJmZWZiZWUifQ"
+          "version": "repo-lines-v1:sha256:41b1cb70f277d54989093af0f9f55f4223f300f1c2e4f3ecbbbf2532b57a9e46:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ZDc4ODE1YzE0ZTViNWYwYWE4MGZlMjI0OTA4Y2Q5YzJlNDA0ODgxYmUzOWY4MDk1OWQ5MmI5ODg4MjhkMDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmNTBmOTA2ODE5ZmJlMzYzNTI1Nzk5OGU4NDNjOWYxMWM0YmQ3ODA5ODgzYmQ0NWNmYzhlYjkzZDkzOTg0MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlY2ZlNDkwZWQwYTcxYTVhODY1NjhhNDE3NzAyOWJlZTNjMThjYzRiM2RlMzkyNGRkYTAwNGI5NTlmYjE2MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ1MzNkNWJkNGZjZmMzYmU2Y2EzMjAxYzkzY2MzMjU2ZmMxOWYyM2E3NmVkZWMxYWNiNjA5MTU5ZmQ3NzAxNzcifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L514-L517",
-          "version": "repo-lines-v1:sha256:619312987a826b1750d12b0e8169cb63bcd644c9d1ddd22b3c20b2d3399713d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmVlMGRlNDgzMzY0MjQ3OTU5Mjg2Y2I5ODc2MTRhMWI3NzRjOGJhZDA3OWM2NTJiM2MyMmI3NzA2NTYwNWIzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTg3ZjdmOTBiYjY4OGRlYjM4YTFhMjgxODFkZDYwM2VlOTU2NzM1YmE1NjdmMmFjNGViZGVlYjUyZjA0ZTliYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGUyNTUzNDUzMTNhODAyYTUxZTY0NTZhODI4ZTdlODQ1N2Y4Y2QyYWY3MTM2Mzk4NDg0YWY3NWJhZTQxNjIyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM3YTJhYTEyM2VlMWMyNTU0Y2Y1ZGU0M2IyNWIxYjIxY2ZmZjVlNTliMzU2OGYxMzRjMjNhOWQ2NzEzNzAyOSJ9"
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L642-L650",
+          "version": "repo-lines-v1:sha256:7a5d053734a736c6ba5f1954636de76e6c3b7672aef4dad5f9f5f53aae5d7eb3:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjIyZTAxNjEwN2I3N2M4YzM4MWVlMjJjYjM5ODIyOWJkMzJlYjMzMjIyYjU2ZGEzYTcwNzU1OGQ0M2U2YmVlMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWJlZGQxMzhkNTdjZDkwM2ZiYmM3NGM0MGEwMzc2YTY3ZDhjZTU2MWNhOGU1MWFlMzQ0YWU2YmU5NGFiNDM0NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTdiM2M1ZWViZjM0ZjVlODllNmNlNmM2YmMzZmVlMzU4N2NlNGIxZDFhOTRlZGY5NmU4YjQ5Zjg5NzE5NGEyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjg5N2VlNTQ5MWRkYjQ2N2E0ZGNkMWFhOTJmNWU4MTllMDJhMThmMjYzZGY4ZGU0NmE5MTAzY2Q3N2MzNGMwZiJ9"
         }
       ]
     },
@@ -95,7 +95,7 @@
           "version": "repo-lines-v1:sha256:d66a50fba68084c9eda4fa46865e3023cb1dec2d0f0c901e0e5300fb7971d90d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxZjMxYWIwYzQyOGZhMThhMWM0NjZiMjYwYTMzMjQ1YjNkYTBjNWFmZjFjYmY1MjMwN2ZhZTExY2ZlYjUyYzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMDI5YmY5NzQ1ZDYwZjBmZDc2MTJiMDc1ZTU2ODU1OTE5MDg1Y2IwZGJmM2RlYmQ1NGIwZmY2ZDk2Njc0YTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUwZGZjZGM3ZDBkMTlhNzJkOThlZDYxNTRiMTQ0ZjAwOGUzMzRmYzNmYTA3NzRkMjI3OWMwYzBjNzNiMzI5NjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyNDBiMThjZjMyNjFhNWI0ZTUyYmVhY2ZmYmM0NzAxODFiNmNlYzgzM2NiMzE1MjNhM2MzYmJlMDRiYWMwMTgifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L509-L546",
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L673-L710",
           "version": "repo-lines-v1:sha256:0b894815d56c751c90958a1ee532610746011da9a8424f363600d82af3668ab0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjNzM1NzkwYjEwMDM4YmU0ZjE0NjMzMjAwYjRmNzYwNDYxMDU3ZDAyZTk2YTYxZmI2OTVjNjc5ZmE0M2IzMGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZTk2OTAyOGU4MTc2MGNjMDA5OTM4MTIyOGNhODYxM2Y3YWQzOTg5ZjI4YWMyMThlZGYyYmI0OGMwMmViMzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhMTBhNTI4YTZmMGJhMWQxZTZiNTk1MzFkYzY5ZDY2ZDBkMzljNWJiYWViY2FiNWEwOWYzNzFlZmRkYmJiMmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MDBhOWNlMzlmNjVlMTYwOGM2N2QxNmU5MGZjZTNmODQ5NmVlOWM3ZGMwNWU2NjQzNWVmY2JjODNhNDZkOWMifQ"
         }
       ]
@@ -124,7 +124,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp",
-          "version": "repo-file-v1:sha256:a5784c624d21c2937cf2fc3a14a9aad827176fd77687a3430b98d5b416ad3d76"
+          "version": "repo-file-v1:sha256:3cd75783de957ba70007db8ed2cb4de11dd18a81be9559b8d7cdb5470a7f410d"
         }
       ]
     },
@@ -137,10 +137,56 @@
           "version": "repo-file-v1:sha256:06a15db49083f290e879c11f89f96b3718501574a8d2620361054ae207b2b56e"
         }
       ]
+    },
+    {
+      "id": "claim_447c21e85b6c4af99485bdcee8f7e4b3",
+      "statement": "A knob move changes the IIR coefficients, and swapping them in place under a loaded direct-form-II delay line bursts the slow poles (~10x broadband click, worst on the 15th-order stacks). The fix is two-fold on the message thread: circuit stacks use startCircuitCrossfade() (line 454) which captures the old coefficient set + delay-line state, switches to the new coefficients with a zeroed line, and blends old->new over ~20 ms in process() (a crossfade, not a coefficient lerp, because an intermediate 15th-order IIR coefficient set can itself be unstable); the Generic index-0 biquad path smooths its coefficients per sample toward the target with a 5 ms time constant (coefLerp = 1 - exp(-1/(0.005*sr))).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L454-L470",
+          "version": "repo-lines-v1:sha256:de84d7f6ca044f8978fe2a602d7240a04d2dbe87d1ea7b575bc34e22d5cb3810:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1ZmEyODdmMjYwZmM2MTE4YzlkYzk1NThmYmE5ZWU0OWUyNGJlZGU0ZDA2ZjZlYWYxMDExNzEyNDAyODM4OGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyMDUzZTlhNGJlNTQ0Y2IwNjhiMzVkM2VlYWYxYjMyOTc0ZDkwOTZlODZkYmMxZDNkYjZmODgxNzIxNjVkYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhMjBkNDA3ODY0NWNmNzY2MWJjNzQ4MzE0NjVmNjc2ZDU0YjE0NGI2YjcyNTZjN2ZmOTBlODEwMzIzZmNhOTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjOWQ1MWNjZmU5M2NmZTdlZjRlZDdjYTQ5NWUzNmRlMjIzY2NjODRlODFkNGQ3OGRmZjUzODVhNGNiZGM0Y2MifQ"
+        },
+        {
+          "resource": "repo://test/src/amphead_knob_pop_tests.cpp",
+          "version": "repo-file-v1:sha256:cd1605f6e86ccd8d9a580e243283196e207a815a3a1b1db806fcbccdf0105cd2"
+        }
+      ]
+    },
+    {
+      "id": "claim_fa7c179416d3416a854e1b777d372f22",
+      "statement": "A few circuits' real netlists make a band knob barely move the response (dmbj treble 0.08 dB, 5e3b/5e3n treble 0.29 dB, dc30 treble 0.06 dB). The weak-knob boost is a per-knob deviation amplification: total = E(x) + sum_k (K_k - 1)*D_k(x), where E is the main relative-to-noon ratio (which already includes the weak knob at 1x) and D_k is that knob's individual deviation-from-noon IIR, so the weak knob's contribution is scaled 1x->Kx (K = targetDb/measuredMaxMove, treble 2.5 dB / mid 4.0 dB) while the healthy knobs' contributions in E are untouched. computeDeviationIir (line 292) builds each D_k in the z-domain (b[i]=bE[i]-aE[i], a=aE — sharing E_k's denominator so it is stable exactly where E_k is) and cascades a narrow 1 kHz notch so D_k(1 kHz)=0 exactly (a magnitude-only anchor leaves a phase residual e^{j*phi}-1 ~ j*phi that the (K-1) gain would otherwise amplify past the 5% 1-kHz test threshold). kWeakKnobBoosts[] (line 257) lists the (circuit, band, K) triples; setupWeakKnobDeviations (line 561) runs from update().",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L257-L292",
+          "version": "repo-lines-v1:sha256:6ed47536dee12f93900b512fc53b9679081e6897f779e736164515df24bfc816:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEwMjA1YzFiNmQyMzBiMTdhYjE2ZjgzYjI1NWI2MDZhZmNmYjM3NTNiOGU1MTE3ODAyMzE4ZjgxZmZjYzc0NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiN2I3YTNlMDc1YTk4MjRjMThjOGFjZjIyZjRkNDRiZGM4NjA5N2U5N2I2NzkzZDMzNTg4YzIwZWRmZDZjMmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0OWMyNWIyOTMzMGMyYzlkMjM3MWMzYzhjMzA3ZmMyNTlmZDQ4OGEyNjBiMzcyNDc3MTEwZTAxYmNiNzA3ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1ZWMyNGE0NDBmMzRlYTY3OTExMzQxNTE2MDJmODhlM2YxZGZmN2UyZTNiY2RhZmNjMWNmNDUwNTUzNWI0ODMifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L561-L561",
+          "version": "repo-lines-v1:sha256:b9c95652e22ff2f98eab3961c639d5be00326d88d600552bf45fb9529eaf5fb6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjljOTU2NTJlMjJmZjJmOThlYWIzOTYxYzYzOWQ1YmUwMDMyNmQ4OGQ2MDA1NTJiZjQ1ZmI5NTI5ZWFmNWZiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjljOTU2NTJlMjJmZjJmOThlYWIzOTYxYzYzOWQ1YmUwMDMyNmQ4OGQ2MDA1NTJiZjQ1ZmI5NTI5ZWFmNWZiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjY3OWFhNDQ5OWIzNjY3ZTcxMmJjNzk1MDJiMjAxNGFmNjRkMDFlOGE1ZTMyZTRjMDdkYWZlYjlkNDQ3ZDQzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f5ecc26414e64df595a9721de29abcef",
+      "statement": "The 5-band graphic EQ (AmpHeadGraphicEq) has an on/off bypass via an ampGraphicEqOn param (default on, plumbed through ProcessorChain + ChainState like ampToneStackEnabled): isEnabled()/setEnabled() and isActive() = enabled && anyActive, so Processor.cpp's existing `if (isActive())` gate bypasses the whole EQ with no extra wiring; when off the UI greys the 5 sliders + the 'Graphic EQ' label + the power toggle. It also has low/high cut filters: two 2nd-order Butterworth (Q=0.707) biquads (RbjType::LowCut / RbjType::HighCut) driven by setLowCutoffHz/setHighCutoffHz (0 = off), with a log taper + 2% off-deadzone at each end (LC 20 Hz Off -> 300 Hz, HC 2 kHz -> 20 kHz Off, clockwise = brighter); the cut coefficients are smoothed per sample toward the target with a 5 ms time constant (cutLerp) so engage/bypass at the extremes is click-free, and anyActive counts the cuts when their cutoff is > 0 Hz.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadGraphicEq.h",
+          "version": "repo-file-v1:sha256:cb948d154350b9078f141df6cda92411d270e3986f02fd57bf1dd4a9c49846d8"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp#L35-L103",
+          "version": "repo-lines-v1:sha256:ceb867d2f83fc457d949c61635bcd3404c3e825dd2a2e26cfc4031b9baac8a75:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTI5NGVmZTAxNzRjZTY5MzdmOWI0NWQ1NGIzZDg1NjU5OGE0MDBmOGNlYjUyM2ZlMjM0OTBiZDFmYWMzZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMjcxN2NjZGExMTE1Y2U5YmRkYzcyYTQ1NjM1MjlhZTZkYTlkY2E5MjVmYTM4ZTlhZmU1M2EzYzIxMDZhYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmMzBiMzBiOWZhNjAyNmM3NzMwMmM5Y2ZjODlmZWYxOGMyYmViYWZiYmE4MzIxOWJmYThjNGI5OTA3YTkzMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1ZjI1Njk0MzgyMWVjNjg2NjU5OTQyNzRkNGIxMGRjNzViMjAwOTRmZjU4MzkwYWNmMDVjMGZhNTVhNTMxMWUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-23T04:23:33.585Z"
+    "at": "2026-11-24T17:11:29.908Z"
   }
 }

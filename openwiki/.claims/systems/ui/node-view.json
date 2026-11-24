@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a3c8586cd96e7f3a56927772dc5714a4247b4dcbeee702b51209409f707409f2",
+  "pageVersion": "sha256:89548bd3ce8ac738206b179a86c9a931f0b083aaa3afb27c91f42f1036da3835",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -110,7 +110,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:462078d2a694f746cf0216515f578960ec8864369054dbd16ec4fd22731f6bb7"
+          "version": "repo-file-v1:sha256:a2ab8e0da088204e1193966042ef0ceba906c2255245263031e47dd54146356b"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
@@ -138,7 +138,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -162,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -172,7 +172,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -192,7 +192,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -202,7 +202,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -212,7 +212,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -226,7 +226,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -236,7 +236,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -246,7 +246,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -268,7 +268,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -282,7 +282,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
@@ -306,7 +306,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -316,7 +316,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -334,7 +334,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -348,11 +348,11 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
-          "version": "repo-file-v1:sha256:13faedee48ed0f71ff6c850d744c99eec05d1a8077f233855634e5f6a50c65fd"
+          "version": "repo-file-v1:sha256:0df6025000bcf709082a07569ff58c63615f10f86944745bdbeee5c785b55f46"
         }
       ]
     },
@@ -366,7 +366,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -388,7 +388,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -398,7 +398,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
         }
       ]
     },
@@ -416,13 +416,59 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+        }
+      ]
+    },
+    {
+      "id": "claim_3bd6969f408943ff9ce60917d00acf13",
+      "statement": "The NAM Amp node strip face is a 2-row-of-5 knob layout (user m01989): top row Gain/Mix/Out/LC/HC, bottom row Depth/Bass/Mid/Treb/Pres (rebuildStripKnobs NAM branch, NodeView.cpp). The NAM Amp keeps the full 44 px knob face even at 10 knobs — the `>8 knobs → 32 px face` auto-shrink (rebuildStripKnobs `const int face = ... > 8 ? 32 : kKnobFace`) is skipped for NAM (`b.isNamAmp ? kKnobFace : ...`), and layoutStripKnobs sizes the NAM cell to the 8-knob width (`cwNam = jmin(140,(width-24)/8)`) not the global n-based cw, so the 5-per-row layout has room to spare. The 5 graphic-EQ sliders sit in the remaining right space (slX0 = knobX0 + leftW + 8, 8 px gap, no pre-slider gap since the 'Graphic EQ' label + power toggle live in the header row above the slider column).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+        }
+      ]
+    },
+    {
+      "id": "claim_17da43a062dd45d5b59d5773cb8e6883",
+      "statement": "The 5 graphic-EQ sliders have a power on/off toggle (an IconButton eqToggle_{Icon::Power,17} beside the centred 'Graphic EQ' label) that sets the ampGraphicEqOn param (NodeView::stripEqToggle → setBlockParam; ProcessorChain.cpp → AmpHeadGraphicEq::setEnabled; isActive() = enabled && anyActive so the DSP bypasses the whole EQ when off). When off, the 5 sliders + the 'Graphic EQ' label + the 5 band labels grey out (setAlpha kDisabledOpacity) — re-applied on the same-block refresh path (updateStripKnobValues NAM branch) not just rebuildStripKnobs, because clicking the toggle lands a chain revision that takes the same-block syncStrip branch (updateStripKnobValues) rather than a full rebuild (the bug: a grey-out placed only in rebuildStripKnobs made the toggle appear to do nothing). Each slider is an EqResetSlider (a juce::Slider subclass): Alt+click resets that band to 0 dB (the middle of the -10..10 range) via mouseDown's isAltDown() → setValue(0, sendNotification) → onValueChange → setBlockParam (user m02674).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadGraphicEq.h",
+          "version": "repo-file-v1:sha256:cb948d154350b9078f141df6cda92411d270e3986f02fd57bf1dd4a9c49846d8"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+        }
+      ]
+    },
+    {
+      "id": "claim_5d1c2225045a433b8d97d9d2a722430c",
+      "statement": "The 2 graphic-EQ cut knobs (LC = low-cut/high-pass, HC = high-cut/low-pass) run the scales::lowCutHz()/highCutHz() log scales (KnobScale.h): LC 20 Hz (Off) → 300 Hz, HC 2 kHz → 20 kHz, both logarithmic with an off-deadzone (LC 0-2% → 'Off' + bypass, active 2-100%; HC active 0-98%, deadzone 98-100% → 'Off' + bypass). The knob stores the 0..1 position (identity toStored); ProcessorChain.cpp maps position→Hz (log) → AmpHeadGraphicEq::setLowCutoffHz/setHighCutoffHz and back for read-back. The DSP (AmpHeadGraphicEq.cpp) reuses the existing RbjType::LowCut/HighCut biquads (Q=0.707) with per-sample coefficient smoothing (cutLerp, 5 ms) so engage/bypass at the deadzone is click-free (a 0 Hz target = passthrough {1,0,0,0,0}). The readout shows 'Off' in the deadzone else 'X Hz'/'X.X kHz'.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp",
+          "version": "repo-file-v1:sha256:1fd025c915ea4a90652e849e924a5a81288de08371f9e0fe0b7b99fb12d1682f"
+        },
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h",
+          "version": "repo-file-v1:sha256:a5f96f44b6bcf6abe0d9aeb5e46a5b9736b32852900868791c2c8d5fedcd49a9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T08:32:51.364Z"
+    "at": "2026-11-24T17:11:29.908Z"
   }
 }

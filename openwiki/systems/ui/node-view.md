@@ -23,6 +23,8 @@ sources:
   - resource: repo://plugin/ui/testbed/fixtures/scenarios.json
   - resource: repo://plugin/ui/testbed/Host.cpp
   - resource: repo://docs/tickets/handoff/HANDOFF-nodeview.md
+  - id: openwiki-source-e1cc8a969c1b2c818030cc94
+    resource: repo://plugin/include/effects/amphead/AmpHeadGraphicEq.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-8888a3cc8005ad18b4b97700
@@ -31,6 +33,12 @@ sources:
     resource: repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-5212c579fc63e955b265fd2b
+    resource: repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-2cc0983ddb88288e69accf75
+    resource: repo://plugin/ui/core/KnobScale.h
   - id: openwiki-source-c3846816d3d592e2ee7c8d4e
     resource: repo://plugin/ui/services/ChainStore.h
   - id: openwiki-source-b5b2a6c9978bb54fa1923b60
@@ -47,10 +55,10 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
-generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
+generated: { by: "pi", at: "2026-11-24T17:11:29.908Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T08:32:51.364Z
+    at: 2026-11-24T17:11:29.908Z
 ---
 
 # Node view: the signal-line grid
@@ -397,6 +405,49 @@ args → `nv->addEffectForE2E(index, kind)` (public hook in NodeView.h, next to
 returns `{id, labels, state}`. The 8-check standalone
 `plugin/ui/testbed/e2e/wave-volume-add.js` uses it to pin the real add path
 for the 1-2 param wave/volume faces (the m07658 crash site).
+
+## NAM Amp strip face (2-row-of-5 + graphic EQ)
+
+The NAM Amp node strip is a **2-row-of-5** knob layout (user m01989): top row
+Gain / Mix / Out / LC / HC, bottom row Depth / Bass / Mid / Treb / Pres
+(`rebuildStripKnobs` NAM branch, NodeView.cpp). The 10 knobs fill the white
+space the old 2-row-of-4 left ahead of the graphic-EQ sliders. The NAM Amp keeps
+the **full 44 px knob face** even at 10 knobs: the `>8 knobs → 32 px face`
+auto-shrink (`rebuildStripKnobs` `const int face = ... > 8 ? 32 : kKnobFace`) is
+skipped for NAM (`b.isNamAmp ? kKnobFace : ...`), and `layoutStripKnobs` sizes
+the NAM cell to the 8-knob width (`cwNam = jmin(140,(width-24)/8)`) not the
+global n-based `cw`, so the 5-per-row layout has room to spare. The 5 graphic-EQ
+sliders sit in the remaining right space (`slX0 = knobX0 + leftW + 8`, 8 px gap —
+no pre-slider gap, since the 'Graphic EQ' label + power toggle live in the header
+row above the slider column).
+
+The 5 graphic-EQ sliders have a **power on/off toggle** (an
+`IconButton eqToggle_{Icon::Power,17}` beside the centred 'Graphic EQ' label)
+that sets the `ampGraphicEqOn` param (`NodeView::stripEqToggle` →
+`setBlockParam`; ProcessorChain.cpp → `AmpHeadGraphicEq::setEnabled`;
+`isActive() = enabled && anyActive`, so the DSP bypasses the whole EQ when off).
+When off, the 5 sliders + the 'Graphic EQ' label + the 5 band labels grey out
+(`setAlpha kDisabledOpacity`) — and this grey-out is re-applied on the
+**same-block refresh path** (`updateStripKnobValues` NAM branch), not just
+`rebuildStripKnobs`: clicking the toggle lands a chain revision that takes the
+same-block `syncStrip` branch (`updateStripKnobValues`) rather than a full
+rebuild, so a grey-out placed only in `rebuildStripKnobs` made the toggle appear
+to do nothing. Each slider is an **`EqResetSlider`** (a `juce::Slider`
+subclass): Alt+click resets that band to 0 dB (the middle of the −10…10 range)
+via `mouseDown`'s `isAltDown()` → `setValue(0, sendNotification)` →
+`onValueChange` → `setBlockParam` (user m02674).
+
+The 2 graphic-EQ cut knobs (**LC** = low-cut/high-pass, **HC** =
+high-cut/low-pass) run the `scales::lowCutHz()` / `highCutHz()` log scales
+(KnobScale.h): LC 20 Hz (Off) → 300 Hz, HC 2 kHz → 20 kHz, both logarithmic with
+an off-deadzone (LC 0–2 % → 'Off' + bypass, active 2–100 %; HC active 0–98 %, 
+deadzone 98–100 % → 'Off' + bypass). The knob stores the 0..1 position (identity
+`toStored`); ProcessorChain.cpp maps position→Hz (log) →
+`AmpHeadGraphicEq::setLowCutoffHz/setHighCutoffHz` and back for read-back. The
+DSP (AmpHeadGraphicEq.cpp) reuses the existing `RbjType::LowCut/HighCut`
+biquads (Q=0.707) with per-sample coefficient smoothing (`cutLerp`, 5 ms) so
+engage/bypass at the deadzone is click-free (a 0 Hz target = passthrough
+`{1,0,0,0,0}`). The readout shows 'Off' in the deadzone else 'X Hz' / 'X.X kHz'.
 
 ## Testbed
 
