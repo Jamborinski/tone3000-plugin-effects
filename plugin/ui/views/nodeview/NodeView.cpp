@@ -1342,12 +1342,14 @@ void NodeView::resized() {
     // Conv strip: a single fixed band (Load IR + Export right of the mode
   // bar over the kernel plot) — the settings view is gone (Start/End
   // moved to the face, InCrv/OutCrv to the curve bands).
-  const int convBand = convStrip ? 78 : 0;
-  // The cabinet carries a 2nd per-IR knob row (2 rows of 5 under each
-  // preview, user m03184) — budget the extra row's height here.
   const bool cabStrip =
       selB != nullptr && selB->isEffect && selB->effectKind == "cabinet"
       && strip_->isVisible();
+  // Only the cabinet keeps a top IR-plot band; the convolution's preview
+  // moved to a compact bottom-right square (m02801).
+  const int convBand = cabStrip ? 78 : 0;
+  // The cabinet carries a 2nd per-IR knob row (2 rows of 5 under each
+  // preview, user m03184) — budget the extra row's height here.
   const int cabBand = cabStrip ? kh + 12 : 0;
   // The StudioDelay face carries a 2nd knob row (20 knobs in 2 rows of 10,
   // user m02102) — budget the extra row's height here (same as cabBand).
@@ -2010,7 +2012,7 @@ void NodeView::layoutStripKnobs() {
   const bool conv = st.convPlot().isVisible();
   const bool cab = st.cabPlotB().isVisible();
   const int plotTop = kStripHeadH + 6 + (conv ? 3 : 0);  // convIr_ line (tight gap, m03322)
-  const int plotH = conv ? 64 : 0;
+  const int plotH = cab ? 64 : 0;  // only the cabinet keeps a top plot band
   // Dense strips (face < kKnobFace): tighten the vertical budget so the
   // shrunk face doesn't leave dead space.
   const int headPad = st.knobFace() < (int)kKnobFace ? 2 : 6;
@@ -2047,7 +2049,10 @@ void NodeView::layoutStripKnobs() {
     } else {
       st.loadIr().setBounds(btnX, btnY, 120, 22);
       st.settingsExport().setBounds(btnX + 120 + 8, btnY, 58, 22);
-      st.convPlot().setBounds(14, plotTop, juce::jmin(520, st.getWidth() - 280), 56);
+      // Compact square preview at the bottom-right of the knob rows (user
+      // m02801): frees the crowded top; shows the first few seconds (set in
+      // pullConvPreview via setVisibleSeconds).
+      st.convPlot().setBounds(st.getWidth() - 14 - 130, plotTop, 130, 130);
       st.convIr().setFont(labelFont());
       st.convIr().setColour(juce::Label::textColourId, theme::kWhite);
       st.convIr().setBounds(14, 47, st.getWidth() - 280 - 200 - 14, 14);
@@ -2912,6 +2917,7 @@ void NodeView::pullConvPreview(NodeStrip& st, const ChainItem& b) {
   st.convPlot().setEnvelope(envL, envR,
                             (double)juce::jmax(
                                 1, (int)obj->getProperty("length")) / sr);
+  st.convPlot().setVisibleSeconds(2.0);  // compact preview: first 2s (m02801)
   st.convPlot().setFades((float)b.convFadeIn, (float)b.convFadeOut,
                          KernelPlot::fadeExponent(b.convInCurve),
                          KernelPlot::fadeExponent(b.convOutCurve));

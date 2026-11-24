@@ -33,6 +33,14 @@ public:
     repaint();
   }
 
+  // Show only the first `secs` of the kernel stretched to the plot width
+  // (0 = the full kernel). Used by the strip's compact bottom-right preview
+  // so a long IR reads as a small square of its attack + initial decay.
+  void setVisibleSeconds(double secs) {
+    visibleSeconds_ = secs > 0.0 ? secs : 0.0;
+    repaint();
+  }
+
   // Fractions of the kernel (0..1) + the two ramp exponents.
   void setFades(float fadeIn, float fadeOut, double expIn, double expOut) {
     fadeIn_ = juce::jlimit(0.0f, 1.0f, fadeIn);
@@ -73,12 +81,21 @@ public:
     g.drawHorizontalLine(left, bottom, right);
 
     // The envelope (L blue, R yellow; mono = single line).
+    // Crop to the visible window (first visibleSeconds_, stretched to width).
+    const auto lastIdx = [this](size_t n) -> size_t {
+      if (n < 2) return 1;
+      if (visibleSeconds_ <= 0.0 || durationS_ <= 0.0) return n - 1;
+      const double frac = std::min(1.0, visibleSeconds_ / durationS_);
+      return (size_t)std::min((double)(n - 1), (double)(n - 1) * frac);
+    };
     auto plotLine = [&](const std::vector<float>& env, juce::Colour c) {
       if (env.size() < 2) return;
+      const size_t last = lastIdx(env.size());
+      if (last < 1) return;
       juce::Path p;
       p.startNewSubPath(left, bottom);
-      for (size_t i = 0; i < env.size(); ++i) {
-        const float x = left + static_cast<float>(float(i) / float(env.size() - 1)) * w;
+      for (size_t i = 0; i <= last; ++i) {
+        const float x = left + static_cast<float>(float(i) / float(last)) * w;
         p.lineTo(x, yFor(env[i]));
       }
       p.lineTo(right, bottom);
@@ -86,8 +103,8 @@ public:
       g.fillPath(p);
       g.setColour(c);
       p = juce::Path();
-      for (size_t i = 0; i < env.size(); ++i) {
-        const float x = left + static_cast<float>(float(i) / float(env.size() - 1)) * w;
+      for (size_t i = 0; i <= last; ++i) {
+        const float x = left + static_cast<float>(float(i) / float(last)) * w;
         if (i == 0) p.startNewSubPath(x, yFor(env[i])); else p.lineTo(x, yFor(env[i]));
       }
       g.strokePath(p, juce::PathStrokeType(1.0f));
@@ -143,6 +160,7 @@ private:
   float fadeIn_ = 0.0f, fadeOut_ = 0.0f;
   double expIn_ = 1.0, expOut_ = 1.0;
   double durationS_ = 0.0;
+  double visibleSeconds_ = 0.0;
 };
 
 }  // namespace t3k::ui
