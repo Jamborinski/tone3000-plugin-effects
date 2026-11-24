@@ -106,4 +106,10 @@ class RetroReverb {
   // (a treble cut is a low-pass: it removes the highs, not the lows).
   float lpf_y1_l_ = 0.0f;
   float lpf_y1_r_ = 0.0f;
+  // Post high-pass state for the crossover (extended programs only). The XL
+  // tone has no 4-band split, so the crossover (the low/mid boundary on the
+  // base programs) drives a one-pole HPF on the wet output that trims the
+  // low-end rumble. With the treble LPF above it, the two form a band-pass.
+  float hpf_x1_l_ = 0.0f, hpf_y1_l_ = 0.0f;
+  float hpf_x1_r_ = 0.0f, hpf_y1_r_ = 0.0f;
 };

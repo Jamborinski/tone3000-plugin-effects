@@ -387,10 +387,18 @@ TEST(RetroReverbTest, XlFilterIsLive) {
     d.setParams(p);
     return render(d, in);
   };
+  auto renderCross = [&](double cross) {
+    RetroReverb d; d.prepare(kFs);
+    RetroReverb::Params p; p.mode = 19; p.crossover = cross;
+    d.setParams(p);
+    return render(d, in);
+  };
   const auto outT0 = renderFilter(0.0, 0.5);
   const auto outT1 = renderFilter(1.0, 0.5);
   const auto outM0 = renderFilter(0.5, 0.0);
   const auto outM1 = renderFilter(0.5, 1.0);
+  const auto outX0 = renderCross(0.0);
+  const auto outX1 = renderCross(1.0);
   ASSERT_EQ(outT0.size(), outT1.size());
   for (float s : outT1) EXPECT_TRUE(std::isfinite(s));
   for (float s : outM1) EXPECT_TRUE(std::isfinite(s));
@@ -413,6 +421,12 @@ TEST(RetroReverbTest, XlFilterIsLive) {
   // high-pass on the wet output. treble=0 (dark) must cut the tail harder
   // than treble=1 (bright).
   EXPECT_GT(trebleDiff, 1e-4) << "treble must measurably change the response";
+  // crossover: a one-pole post high-pass that trims the low-end rumble.
+  // crossover=0 (bright, less rumble) must cut the tail harder than
+  // crossover=1 (full lows).
+  const double crossDiff = diffRms(outX0, outX1);
+  std::cout << "  [xl-filter] crossDiffRms=" << crossDiff << std::endl;
+  EXPECT_GT(crossDiff, 1e-4) << "crossover must measurably change the response";
 }
 
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),
