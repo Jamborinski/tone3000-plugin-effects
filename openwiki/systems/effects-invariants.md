@@ -9,6 +9,8 @@ sources:
     resource: repo://docs/agents/ir-reverb-training.md
   - id: openwiki-source-a57c88194aa852db387a04a3
     resource: repo://docs/tickets/complete/reverb-dry-mod-width-swing.md
+  - id: openwiki-source-e2fb14576702431774114c7c
+    resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-91074e18f1fa0619e744b65b
@@ -37,6 +39,8 @@ sources:
     resource: repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h
   - id: openwiki-source-71faa004d559bd7d9756a798
     resource: repo://plugin/include/effects/reverb/spring/Reverb_Spring.h
+  - id: openwiki-source-cae28cd39989113d05981d35
+    resource: repo://plugin/include/effects/springreverb/SpringReverb.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-4eabee4987084673f651ae76
@@ -47,14 +51,14 @@ sources:
     resource: repo://plugin/src/effects/overdrive/Overdrive.cpp
   - id: openwiki-source-c450b8608814ecdd909d165d
     resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
-  - id: openwiki-source-188eb58cae406426dba902dc
-    resource: repo://plugin/src/Processor.cpp
-  - id: openwiki-source-b32de023cc88008ae01fd3d9
-    resource: repo://plugin/ui/views/gallery/AddTile.cpp
+  - id: openwiki-source-a301af578b480472c83fab60
+    resource: repo://plugin/src/effects/springreverb/SpringReverb.cpp
+  - id: openwiki-source-e592877ce1adba0c2539910f
+    resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
-  - id: openwiki-source-6c6aec85293529969361622d
-    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-22db8812ec3771683e6a7ddc
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
@@ -65,16 +69,18 @@ sources:
     resource: repo://test/src/plate_family_tests.cpp
   - id: openwiki-source-8d04ab42b784a78ade49a34b
     resource: repo://test/src/retro_reverb_tests.cpp
+  - id: openwiki-source-acb248903e8ec00bd0f2f5ed
+    resource: repo://test/src/spring_reverb_effect_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
   - id: openwiki-source-00b5c75e01afdd1121a90675
     resource: repo://test/src/volume_tests.cpp
   - id: openwiki-source-01eb32605666555598830605
     resource: repo://test/src/wave_tests.cpp
-generated: { by: "pi", at: "2026-10-22T15:01:43.911Z" }
+generated: { by: "pi", at: "2026-11-24T20:04:49.426Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-23T18:19:29.551Z
+    at: 2026-11-24T20:04:49.426Z
 ---
 
 
@@ -517,8 +523,57 @@ What this engine adds over the amp-IR path (the creative / modeling layer):
   `L = (c0 + c2)/√2, R = (c1 + c3)/√2` — JUCE itself reads only channels
   0/1 and would silently drop the rear pair, so the fold happens here first.
 
+## Spring Reverb (`SpringReverb`) — standalone multi-coil spring verb (EffectKind `springReverb`)
+
+A **standalone** spring reverb effect, added 2026-11-24 (commit `e834741`) —
+distinct from the `Reverb.h` **Spring mode** (mode 1, the metallic boing
+cluster above). The engine lives in `plugin/src/effects/springreverb/SpringReverb.cpp`
+(+ `plugin/include/effects/springreverb/SpringReverb.h`), a **multi-coil
+transposed-all-pass / density-comb / damping / tanh-soft-clip** spring model,
+zero-latency causal.
+
+**Per-coil DSP** (up to 7 coils; even coils → L, odd → R, mono sums): a
+modulated delay line (an LFO wavers the read tap), a density comb (fixed
+`b1 = −0.6`), a transposed all-pass dispersion chain (up to 256 stages,
+`out = mem − a·in; mem = in + a·out`), a one-pole damping low-pass, and a
+`tanh` soft clip. Coils **cross-couple** (each coil's input is its drive + a
+fraction of the previous coil's output); a DC block sits in the feedback. The
+output is a **wet sum** over the active coils — `latencySamples()` returns
+**0** (the internal delay lines do not shift the dry; the chain's Mix stage
+handles the dry/wet blend, same convention as `RetroReverb`).
+
+**10 knobs** (all stored **0..1**, `scales::fraction01`; the engine derives
+real units internally so a stored value never escapes the [0,1] clamp):
+`springSize` (0.5, base delay length 50→4000 samples), `springResonance`
+(0.65, feedback/sustain), `springDamping` (0.4, per-coil LPF darkness),
+`springCoupling` (0.2, inter-coil cross-couple), `springSpread` (0.2, L/R
+split), `springPitch` (0.5, −32..+32 st), `springCoils` (0.167 = 2, 1..7
+active coils), `springStages` (0.12 ≈ 32, 1..256 all-pass stages),
+`springModRate` (0.05, n²·100 Hz LFO), `springModDepth` (0.4, 0..0.5 of the
+base delay). Size is the "size/decay" axis; Resonance is the "sustain/feedback"
+axis.
+
+**Guards:** `test/src/spring_reverb_effect_tests.cpp` (`SpringReverbTest` —
+ParamsClamp, ZeroLatency, DerivedConstants, DefaultsDeriveTwoCoils,
+AllKnobsBoundedFinite, TailIsAudible, ResonanceIncreasesTail,
+CoilsChangeResponse, ModIsLive, FullScaleBlockIsFinite) + the
+`ChainRoundTrip.SpringKnobsWrittenViaUiScaleSurviveResync` knob sweep
+(`test/src/effect_ui_scale_tests.cpp`).
+
 ## Cross-references
 
+- **New-EffectKind wiring surface** (the pattern `springReverb` exercised,
+  2026-11-24): every layer — `ChainBlock.h` (enum + fields + `xxxParams()` +
+  engine instance), `Processor.cpp` (`prepare` + `process` dispatch),
+  `ProcessorState.cpp` (serialize/restore/`setParams`), `ProcessorChain.cpp`
+  (`BlockRow` + `copyLane` + `serializeChain` + `isEffectParam` +
+  `updateBlockParam`), `ChainState` (.h/.cpp), gallery
+  (`EffectParams`/`EffectTile`/`AddTile`), node-view (`NodeModel`/`NodeView`),
+  the three build trees (root `plugin/CMakeLists.txt` + `build-ui` via
+  `plugin/ui/NativeUi.cmake` + the testbed `CMakeLists.txt`), the `TileShot`
+  `shots()` registry, a `DspTests` suite + a `ChainRoundTrip` knob sweep. A
+  >12-knob effect also needs a `kMaxKnobs` + `srBand` entry in `NodeView.cpp`
+  for the strip 2-row layout. See `/openwiki/systems/param-chain-wiring.md`.
 - `docs/agents/dsp-invariants.md` — the authoritative per-mode law table +
   every CONSIDERED-&-DECLINED block (this page is the readable version).
 - `docs/agents/ir-reverb-training.md` — convolved-IR training protocol

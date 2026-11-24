@@ -3,6 +3,7 @@
 libs/
 bin/
 build/
+build2/
 build-win/
 dist-win/
 build-arm64/

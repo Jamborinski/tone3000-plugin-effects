@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:faeafbe2751a320a26855b5edc79b6a33173d2fb0c10450bac6ffaae10ecaf88",
+  "pageVersion": "sha256:2c8fe898142d474f3eaccd4130e467ce6929f0894f6a0eb2edf027f441861803",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:4dd1bc802cd2b9c4d0b9194acf33c5b5f3e4f5fdf838f74f5a880b95273f8fa9"
+          "version": "repo-file-v1:sha256:58aaf3529d551897dcbcf7bf6a69e84efc1f9df483bfddc6a1f1482d1fbb2758"
         }
       ]
     },
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:4dd1bc802cd2b9c4d0b9194acf33c5b5f3e4f5fdf838f74f5a880b95273f8fa9"
+          "version": "repo-file-v1:sha256:58aaf3529d551897dcbcf7bf6a69e84efc1f9df483bfddc6a1f1482d1fbb2758"
         }
       ]
     },
@@ -276,15 +276,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h",
-          "version": "repo-file-v1:sha256:75f97ba49fba7da1572ea8866aaa8a33130b6b1ac60d0bc2bee69d711448e027"
+          "version": "repo-file-v1:sha256:038b10308990778f364714818801259c784081119fccf0db04bac8e2cd384b1c"
         },
         {
           "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
-          "version": "repo-file-v1:sha256:2b4fc3324a015c4d08eb32479345d3dae50e63b2443187f56e992ee47cac8ae5"
+          "version": "repo-file-v1:sha256:3e5f8f5eed569c87a9501d98678b3a0ee60157e65847ef567a7fa0d1984a9bb8"
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:5aeb43dd3d21a56e820176302b704b98117508f0d60755e76474060f32cacff9"
+          "version": "repo-file-v1:sha256:6e744c4c50a7e44c093f166eeb1f6b3ed2c3a4e69aec76cc89d004d651e21100"
         }
       ]
     },
@@ -294,45 +294,53 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
-          "version": "repo-file-v1:sha256:2b4fc3324a015c4d08eb32479345d3dae50e63b2443187f56e992ee47cac8ae5"
+          "version": "repo-file-v1:sha256:3e5f8f5eed569c87a9501d98678b3a0ee60157e65847ef567a7fa0d1984a9bb8"
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:5aeb43dd3d21a56e820176302b704b98117508f0d60755e76474060f32cacff9"
+          "version": "repo-file-v1:sha256:6e744c4c50a7e44c093f166eeb1f6b3ed2c3a4e69aec76cc89d004d651e21100"
         }
       ]
     },
     {
-      "id": "claim_ff107b20d9ee4a8b9866f8d90c2fe4af",
-      "statement": "RetroReverb's tone stack (JUCE IIR Biquad filters) zeros the signal in the full processor chain despite valid parameters (bassDb=0, midDb=0, trebDb=0). The tone stack is currently disabled (bypassed) in process(). The root cause is NOT identified - the block input is zero when the RetroReverb block is added to the chain, even at mix=0.",
+      "id": "claim_eba4f0c0419d4e95aac081d431c2e01a",
+      "statement": "Spring Reverb (EffectKind 'springReverb') is a standalone multi-coil spring reverb engine (plugin/src/effects/springreverb/SpringReverb.cpp) with 10 knobs (springSize/springResonance/springDamping/springCoupling/springSpread/springPitch/springCoils/springStages/springModRate/springModDepth, all stored 0..1), a 1-7 coil transposed-all-pass / density-comb / damping / tanh-soft-clip spring model with inter-coil cross-couple, and a zero-latency wet-sum convention (latencySamples() returns 0). It is distinct from the Reverb.h 'Spring' mode (mode 1).",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:3f453014e233f544fe5a9c6747cc05ee05634fdebb2652e68861b3eac0956308"
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
+          "version": "repo-file-v1:sha256:f12b3fde66108b122bd8a72eee8e972c1aeb2eed8d2c2e48d00df601eddce14f"
         },
         {
-          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
-          "version": "repo-file-v1:sha256:2b4fc3324a015c4d08eb32479345d3dae50e63b2443187f56e992ee47cac8ae5"
+          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp",
+          "version": "repo-file-v1:sha256:6bee486fd10a0c292b00dc9969f2232c64f84b1de29051d7622264bbfe4bff2d"
+        },
+        {
+          "resource": "repo://test/src/spring_reverb_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:00c9d4ee495559f87706fed1c823b01e1c247264d38cf15ad28576399ffa288b"
         }
       ]
     },
     {
-      "id": "claim_6742052eb91f423682c5237661773998",
-      "statement": "RetroReverb is removed from the node view palette menu (NodeModel.cpp paletteKinds()) due to the audio path issue. The engine code and UI code are retained in the repository for future re-integration once the root cause of the silence is identified.",
+      "id": "claim_60b5386e73b44364a96e1361ef2fb5a0",
+      "statement": "Adding a new EffectKind requires wiring every layer: ChainBlock.h (enum + fields + xxxParams() + engine instance), Processor.cpp (prepare + process dispatch), ProcessorState.cpp (serialize/restore/setParams), ProcessorChain.cpp (BlockRow + copyLane + serializeChain + isEffectParam + updateBlockParam), ChainState (.h/.cpp), gallery (EffectParams/EffectTile/AddTile), node-view (NodeModel/NodeView), the three build trees (root plugin/CMakeLists.txt + build-ui via plugin/ui/NativeUi.cmake + the testbed CMakeLists.txt), the TileShot shots() registry, a DspTests suite, and a ChainRoundTrip knob sweep. A >12-knob effect additionally needs a kMaxKnobs + srBand entry in NodeView.cpp for the strip 2-row layout.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/gallery/AddTile.cpp",
-          "version": "repo-file-v1:sha256:656db4d6a02f1e7f86b5125a313e7076653efa46aea39125cb51323c04095e7d"
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:397f836ae81d75557fd67ed9fd629b4acebc46f87fb79058da84cd82ad1b8fa8"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "resource": "repo://plugin/ui/NativeUi.cmake",
+          "version": "repo-file-v1:sha256:5262aead48be3ee75222d8db9d32acd3e612f81015d7f67b8a5dd615208a7339"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:9f6bc82dc6d8c9776cbb603ce27f63e50d5e24f8786ddedfaa9573a1f98d4b13"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-23T18:19:29.551Z"
+    "at": "2026-11-24T20:04:49.426Z"
   }
 }
