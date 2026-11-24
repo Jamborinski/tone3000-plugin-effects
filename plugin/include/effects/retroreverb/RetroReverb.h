@@ -100,4 +100,10 @@ class RetroReverb {
   retroreverb::xl::XLEngineSet xl_{};  // the 22 extended characters
   Params params_;
   bool prepared_ = false;
+  // Post low-pass state for the treble (extended programs only). The
+  // in-feedback high-cut of the ported network is dead (its delay-line taps
+  // are empty), so the treble drives a one-pole LPF on the wet output
+  // (a treble cut is a low-pass: it removes the highs, not the lows).
+  float lpf_y1_l_ = 0.0f;
+  float lpf_y1_r_ = 0.0f;
 };

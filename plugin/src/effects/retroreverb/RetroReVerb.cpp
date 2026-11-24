@@ -70,6 +70,7 @@ void RetroReverb::reset() {
   engine_.activate(*bank,
                    static_cast<unsigned>(juce::jlimit(0, 5, params_.mode)));
   xl_.resetAll(*xbank);
+  lpf_y1_l_ = lpf_y1_r_ = 0.0f;
 }
 
 void RetroReverb::setParams(const Params& next) {
@@ -151,6 +152,16 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   const bool shape = (g != 1.0f) && numChannels > 1;
   const bool isXl = params_.mode >= 6;
   const unsigned xlIndex = static_cast<unsigned>(params_.mode - 6);
+  // Post low-pass for the treble (extended programs only): the in-feedback
+  // high-cut of the ported network is dead (its delay-line taps are empty),
+  // so drive a one-pole LPF on the wet output. A treble cut removes the
+  // highs, so this is a low-pass: the default (0.5) and up are neutral
+  // (~20 kHz, no cut) so they don't fight the mid shelf; the lower half
+  // ramps the cutoff down to ~1.5 kHz (dark).
+  float lpfFc;
+  if (params_.treble >= 0.5) lpfFc = 20000.0f;
+  else lpfFc = 1500.0f * std::pow(20000.0f / 1500.0f, static_cast<float>(params_.treble * 2.0));
+  const float lpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * lpfFc / 48000.0f);
   for (int s = 0; s < numSamples; ++s) {
     const float left = numChannels > 0 ? buffer.getSample(0, s) : 0.0f;
     const float right = numChannels > 1 ? buffer.getSample(1, s) : left;
@@ -163,6 +174,12 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
       const float side = (outLeft - outRight) * 0.5f * g;
       outLeft = m + side;
       outRight = m - side;
+    }
+    if (isXl) {
+      // one-pole LPF per channel: y[n] = y[n-1] + a*(x[n] - y[n-1])
+      lpf_y1_l_ += lpfA * (outLeft - lpf_y1_l_);
+      lpf_y1_r_ += lpfA * (outRight - lpf_y1_r_);
+      outLeft = lpf_y1_l_; outRight = lpf_y1_r_;
     }
     if (numChannels > 0) buffer.setSample(0, s, outLeft);
     if (numChannels > 1) buffer.setSample(1, s, outRight);

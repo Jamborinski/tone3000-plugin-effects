@@ -408,9 +408,11 @@ TEST(RetroReverbTest, XlFilterIsLive) {
             << " midDiffRms=" << midDiff << std::endl;
   // mid (the presence shelf, cells 3+9) is live via the apply_static recompile.
   EXPECT_GT(midDiff, 1e-4) << "mid=1.0 must measurably change the response";
-  // treble (the high-cut, cell 2) is not yet wired into the audible path on
-  // the extended programs (the 2-pole high-cut needs the full parameter
-  // compiler); logged so the follow-up can track it. Not asserted.
+  // treble: the in-feedback high-cut (cell 2) is dead in the ported network
+  // (its delay-line taps are empty), so the treble drives a one-pole post
+  // high-pass on the wet output. treble=0 (dark) must cut the tail harder
+  // than treble=1 (bright).
+  EXPECT_GT(trebleDiff, 1e-4) << "treble must measurably change the response";
 }
 
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),
