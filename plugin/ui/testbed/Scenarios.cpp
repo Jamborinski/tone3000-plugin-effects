@@ -308,6 +308,12 @@ const std::map<juce::String, Drive>& drives() {
          jassert(std::abs(nodeLaneParam(be, 0, "mix") - 0.88) < 1e-3);
          jassert(nodeLaneParam(be, 0, "delayMode") == 1.0);
          jassert(nodeLaneParam(be, 3, "mix") == 0.5);
+         // Capture: select the conv block so the final state shows the conv
+         // strip (the top-left IR preview layout, m03096).
+         if (auto* conv = byHelpPrefix(root, "Conv Rev")) {
+           click(root, *conv);
+           wait(500);
+         }
        }},
       {"node-drag-drop",
        [](PluginRoot& root, MockBackend& be) {

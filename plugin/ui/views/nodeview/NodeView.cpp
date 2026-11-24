@@ -1369,7 +1369,7 @@ void NodeView::resized() {
   const bool convKnob2Row =
       selB != nullptr && selB->isEffect && selB->effectKind == "convolution"
       && strip_->isVisible();
-  const int convKnobBand = convKnob2Row ? kh + 26 : 0;
+  const int convKnobBand = convKnob2Row ? kh + 56 : 0;  // the top-left preview adds 30px
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
@@ -2049,14 +2049,7 @@ void NodeView::layoutStripKnobs() {
     } else {
       st.loadIr().setBounds(btnX, btnY, 120, 22);
       st.settingsExport().setBounds(btnX + 120 + 8, btnY, 58, 22);
-      // Rectangle preview under the Pre + Start knobs (row 2, columns 5-6),
-      // not overlapping Start (user m02884). Shows the first few seconds.
-      {
-        const int cW = juce::jmin(140, (st.getWidth() - 28) / 7);
-        const int sx0 = (st.getWidth() - cW * 7) / 2;
-        const int row2Y = plotTop + st.knobHeight() + 26;
-        st.convPlot().setBounds(sx0 + 5 * cW, row2Y, 2 * cW, st.knobHeight() + 30);
-      }
+      // The plot is positioned in the conv knob-layout branch (top-left, m03096).
       st.convIr().setFont(labelFont());
       st.convIr().setColour(juce::Label::textColourId, theme::kWhite);
       st.convIr().setBounds(14, 47, st.getWidth() - 280 - 200 - 14, 14);
@@ -2113,6 +2106,22 @@ void NodeView::layoutStripKnobs() {
       for (int i = 0; i < 4; ++i)
         tapBtns[i]->setBounds(sx0 + (6 + i) * cW + 6, tapY, cW - 12, tapH);
     }
+  } else if (conv && !cab && n == 12) {
+    // Conv (user m03096): the IR preview occupies the top-left (columns 0-1
+    // of row 1, where Mix + Dwell used to be); the 12 knobs shift right +
+    // Pre/Start drop to row 2. Row 1: 5 knobs (columns 2-6); row 2: 7 knobs.
+    const int perRow = 7;
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 30 + 26;  // below the (kh+30) preview
+    st.convPlot().setBounds(sx0, row1Y, 2 * cW, kh + 30);  // preview top-left
+    for (int i = 0; i < 5; ++i)  // row 1: knobs 0-4 in columns 2-6
+      st.knobs()[i]->setBounds(sx0 + (2 + i) * cW, row1Y, cW, kh);
+    for (int i = 0; i < 7; ++i)  // row 2: knobs 5-11 in columns 0-6
+      st.knobs()[5 + i]->setBounds(sx0 + i * cW, row2Y, cW, kh);
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272).
     const int perRow = 7;
