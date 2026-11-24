@@ -125,9 +125,13 @@ struct XLEngineSet {
     const auto& prog=bank.programs[idx];
     auto raw=factoryRaw(prog);
     applyFaders(prog, raw, p);
+    // Enable the program's dynamics profile so the process path actually
+    // applies the compiled control state (set_native_controls alone leaves
+    // dynamics_profile_ disabled and the fader changes are discarded).
+    e.set_dynamics(prog.dynamics, prog.initial_dynamics);
     e.set_native_controls(prog.settings<g>(), prog.controls, raw, false);
     e.set_dirt(p.dirt);
-    e.set_diffusion(prog.diffusion, (uint8_t)(p.diffusion*63.0f));
+    e.set_diffusion(prog.diffusion, prog.diffusion_index);
   }
   void setControls(unsigned index, const Bank& bank, const XlParams& p) noexcept {
     switch (index) {

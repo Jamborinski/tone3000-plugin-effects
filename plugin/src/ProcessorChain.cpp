@@ -2875,6 +2875,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->retroReverb.setParams(block->retroReverbParams());
   } else if (param == "retroReverbDirt") {
     block->retroReverbDirt = juce::jlimit(0.0, 1.0, value);
+    block->retroReverb.setParams(block->retroReverbParams());
   } else if (param == "retroReverbWidth") {
     block->retroReverbWidth = juce::jlimit(0.0, 1.0, value);
     block->retroReverb.setParams(block->retroReverbParams());
