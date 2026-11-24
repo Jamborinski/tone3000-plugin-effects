@@ -169,6 +169,10 @@ private:
   void refreshModeLine(NodeStrip&, const ChainItem&);
   void openModeMenu();
   void openPresetMenu();
+  void openPresetRename();
+  void saveCurrentPreset();
+  void deleteCurrentPreset();
+  void updatePresetButtons();
   void openTypeMenu();
   void showStripMenu(std::vector<ContextMenu::Item> items,
                      const juce::Point<int>& anchor, int columns = 1,
@@ -223,6 +227,10 @@ private:
   mutable NodeCell* dragCell_ = nullptr;
   juce::Point<float> grabOffset_;
   std::string activeId_;  // the in-flight lane item (inserts are lane items too)
+  // Current Retro Reverb preset (UI state): name shown on the strip
+  // rename button + whether it is a user preset (only those rename/delete).
+  juce::String currentPresetName_ = "Default";
+  bool currentPresetIsUser_ = false;
   int dragFromCell_ = -1;
   bool dragInGrid_ = false;
   // The drag's OPTIMISTIC lane (m03710, gallery imitation): empty when idle;

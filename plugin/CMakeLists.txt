@@ -351,6 +351,8 @@ target_sources(${PROJECT_NAME}
     PRIVATE
         include/AppData.h
         src/AppData.cpp
+        include/PresetStore.h
+        src/PresetStore.cpp
         include/BlockEq.h
         src/BlockEq.cpp
         include/effects/amphead/AmpHeadBiquad.h

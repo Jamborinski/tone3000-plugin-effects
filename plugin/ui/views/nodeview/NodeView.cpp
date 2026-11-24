@@ -17,6 +17,8 @@
 // up).
 #include "NodeView.h"
 
+#include "PresetStore.h"
+
 #include <cmath>
 
 #include "Compressor.h"
@@ -605,6 +607,17 @@ public:
     presetB_.onClick = [this] { v_.openPresetMenu(); };
     addAndMakeVisible(presetB_);
     presetB_.setVisible(false);
+    presetNameB_.onClick = [this] { v_.openPresetRename(); };
+    addAndMakeVisible(presetNameB_);
+    presetNameB_.setVisible(false);
+    savePresetB_.setButtonText("Save");
+    savePresetB_.onClick = [this] { v_.saveCurrentPreset(); };
+    addAndMakeVisible(savePresetB_);
+    savePresetB_.setVisible(false);
+    deletePresetB_.setButtonText("Delete");
+    deletePresetB_.onClick = [this] { v_.deleteCurrentPreset(); };
+    addAndMakeVisible(deletePresetB_);
+    deletePresetB_.setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -643,6 +656,9 @@ public:
   juce::Label& name() { return name_; }
   juce::TextButton& modeB() { return modeB_; }
   juce::TextButton& presetB() { return presetB_; }
+  juce::TextButton& presetNameB() { return presetNameB_; }
+  juce::TextButton& savePresetB() { return savePresetB_; }
+  juce::TextButton& deletePresetB() { return deletePresetB_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -770,6 +786,9 @@ private:
   // (visible only for multi-type modes, e.g. the plate arms).
   juce::TextButton modeB_;
   juce::TextButton presetB_;  // factory-224 preset loader (retroreverb only)
+  juce::TextButton presetNameB_;  // current preset name (opens rename)
+  juce::TextButton savePresetB_;  // save current as a user preset
+  juce::TextButton deletePresetB_;  // delete current user preset
   juce::TextButton typeB_;
   IconButton power_{Icon::Power, 20};
   IconButton remove_{Icon::Trash2, 20};
@@ -933,6 +952,8 @@ void NodeView::refresh() {
 
 void NodeView::selectCell(const std::string& id) {
   model_.select(id);
+  currentPresetName_ = "Default";
+  currentPresetIsUser_ = false;
   syncStrip();
   for (auto& c : cells_) c->repaint();
 }
@@ -1358,6 +1379,13 @@ void NodeView::resized() {
 void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   const std::string k = b.effectKind.toStdString();
   juce::String modeLine;
+  // Preset bar (retroreverb only): hide by default, the retroreverb branch
+  // shows it -- guarantees no leak when switching kinds (conv/cabinet/nam
+  // don't touch it).
+  st.presetB().setVisible(false);
+  st.presetNameB().setVisible(false);
+  st.savePresetB().setVisible(false);
+  st.deletePresetB().setVisible(false);
   if (k == "delay") {
     modeLine = Delay::modeName(b.delayMode);
   } else if (k == "compressor") {
@@ -1463,8 +1491,15 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "retroreverb") {
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
-    st.presetB().setHelpText("Load a factory 224 preset (program + authentic control settings)");
+    st.presetB().setHelpText("Choose a preset (built-in or user)");
     st.presetB().setVisible(true);
+    st.presetNameB().setHelpText("Rename the current user preset");
+    st.presetNameB().setVisible(true);
+    st.savePresetB().setHelpText("Save the current program + controls as a user preset");
+    st.savePresetB().setVisible(true);
+    st.deletePresetB().setHelpText("Delete the current user preset");
+    st.deletePresetB().setVisible(true);
+    updatePresetButtons();
     st.convPlot().setVisible(false);
     st.convIr().setVisible(false);
     st.cabPlotB().setVisible(false);
@@ -1607,10 +1642,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     kMaxKnobs = 20;
     st.setStudioDelayFace(true);
   } else if (b.isEffect && b.effectKind == "retroreverb") {
-    // RetroReverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (user
+    // RetroReverb: 3 trio + 11 effect = 14 knobs in a 2-row strip (user
     // m01803: "NODE BLOCK needs 2 rows"). Does NOT set studioDelayFace —
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
-    kMaxKnobs = 13;
+    kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -1947,8 +1982,13 @@ void NodeView::layoutStripKnobs() {
   const int nameW = juce::jmax(0, juce::jmin(st.getWidth() - 248, 320));
   st.name().setBounds(14, 3, nameW, 20);
   st.modeB().setBounds(14, 23, nameW, 22);
-  if (st.presetB().isVisible())
-    st.presetB().setBounds(14 + nameW + 8, 23, 76, 22);
+  if (st.presetB().isVisible()) {
+    const int px = 14 + nameW + 8;
+    st.presetB().setBounds(px, 23, 70, 22);
+    st.presetNameB().setBounds(px + 70 + 6, 23, 100, 22);
+    st.savePresetB().setBounds(px + 70 + 6 + 100 + 6, 23, 50, 22);
+    st.deletePresetB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6, 23, 58, 22);
+  }
   st.typeB().setBounds(14, 46, nameW, 14);
 
   // Knobs: a single row across the whole strip. Each cell holds one knob
@@ -2274,46 +2314,380 @@ void NodeView::openModeMenu() {
 struct RetroPreset {
   const char* name;
   int mode;
-  double decay, pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, damp;
+  double decay, pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, damp,
+      width;
 };
+// The ten built-in presets: a Default (the factory knob positions) plus the
+// nine curated starters. Each is mode/program dependent — it sets the program
+// and all eleven control values. The nine starters are come from the
+// reference character list to this block's control set (the reference's
+// seconds/Hz/ms units are mapped onto the 0..1 knob ranges).
 static const RetroPreset kRetroPresets[] = {
-    {"Small Hall B",       0, 0.3239, 0.0, 0.3226, 0.1613, 0.7742, 0.3548, 0.5,    0.0,    0.0476, 0.0},
-    {"Vocal Plate",        1, 0.0,    0.0, 0.0484, 0.2903, 1.0,    0.3871, 0.3667, 0.0,    0.0476, 0.0},
-    {"Large Hall B",       2, 0.2958, 0.0, 0.0,    0.1613, 0.7419, 0.4516, 0.5333, 0.0,    0.0476, 0.0},
-    {"Acoustic Chamber",   3, 0.0,    0.0, 0.0,    0.2903, 0.9032, 0.3871, 0.4667, 0.0,    0.0476, 0.0},
-    {"Percussion Plate A", 4, 0.0,    0.0, 0.5806, 0.2903, 1.0,    0.3871, 0.3667, 0.0,    0.0476, 0.0},
-    {"Small Hall A",       5, 0.3239, 0.0, 0.4355, 0.1613, 0.9032, 0.3548, 0.5,    0.0,    0.0476, 0.0},
+    {"Default",                0, 0.50, 0.20, 0.15, 0.50, 0.50, 0.50, 0.50, 0.25, 0.40, 0.00, 0.50},
+    {"Small Hall A",           5, 0.49, 0.30, 0.71, 0.37, 0.65, 0.42, 0.31, 0.40, 0.53, 0.00, 0.50},
+    {"Small Hall B",           0, 0.70, 0.16, 0.51, 0.43, 0.51, 0.51, 0.61, 0.67, 0.93, 0.00, 0.50},
+    {"Large Hall",             2, 0.85, 0.43, 0.64, 0.32, 0.56, 0.78, 0.89, 0.53, 0.50, 0.00, 0.80},
+    {"Plate A",                4, 0.21, 0.07, 0.95, 0.29, 0.81, 0.20, 0.10, 0.13, 1.00, 0.00, 0.50},
+    {"Plate B",                1, 0.35, 0.36, 0.79, 0.34, 0.60, 0.27, 0.16, 0.27, 0.40, 0.30, 0.50},
+    {"Constant Density Plate", 3, 0.28, 0.12, 0.87, 0.25, 0.74, 0.16, 0.12, 0.20, 0.40, 0.00, 0.50},
+    {"Chamber",                3, 0.56, 0.18, 0.50, 0.37, 0.68, 0.24, 0.25, 0.27, 0.50, 0.00, 0.80},
+    {"Room",                   3, 0.42, 0.03, 0.71, 0.32, 0.70, 0.04, 0.05, 0.07, 0.80, 0.00, 0.50},
+    {"Chorus",                 1, 0.30, 0.49, 0.50, 0.25, 0.90, 0.44, 0.00, 0.30, 0.17, 0.00, 1.00},
 };
+
+namespace {
+// Generic per-kind preset capture: the block params a preset records. Adding
+// a kind = add its branch here + a factory table entry below. The param names
+// mirror the <kind>Mode/<kind><Knob> strings the chain's setBlockParam matches.
+static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) {
+  if (b.effectKind.toStdString() != "retroreverb") return {};
+  return {
+      {"retroReverbMode", (double)b.retroReverbMode},
+      {"retroReverbDecay", b.retroReverbDecay},
+      {"retroReverbPre", b.retroReverbPre},
+      {"retroReverbDiffusion", b.retroReverbDiffusion},
+      {"retroReverbCrossover", b.retroReverbCrossover},
+      {"retroReverbTreble", b.retroReverbTreble},
+      {"retroReverbMid", b.retroReverbMid},
+      {"retroReverbBass", b.retroReverbBass},
+      {"retroReverbModRate", b.retroReverbModRate},
+      {"retroReverbModDepth", b.retroReverbModDepth},
+      {"retroReverbDamp", b.retroReverbDamp},
+      {"retroReverbWidth", b.retroReverbWidth},
+  };
+}
+
+// Generic factory-preset table per kind (name + captured param map).
+static std::vector<t3k::presets::Preset> presetFactoryTable(
+    const std::string& kind) {
+  if (kind != "retroreverb") return {};
+  std::vector<t3k::presets::Preset> out;
+  for (const auto& p : kRetroPresets) {
+    t3k::presets::Preset pr;
+    pr.name = p.name;
+    pr.values = {
+        {"retroReverbMode", (double)p.mode},
+        {"retroReverbDecay", p.decay},
+        {"retroReverbPre", p.pre},
+        {"retroReverbDiffusion", p.diffusion},
+        {"retroReverbCrossover", p.crossover},
+        {"retroReverbTreble", p.treble},
+        {"retroReverbMid", p.mid},
+        {"retroReverbBass", p.bass},
+        {"retroReverbModRate", p.modRate},
+        {"retroReverbModDepth", p.modDepth},
+        {"retroReverbDamp", p.damp},
+        {"retroReverbWidth", p.width},
+    };
+    out.push_back(std::move(pr));
+  }
+  return out;
+}
+
+// A text-input content component for a preset name prompt (save + rename).
+class PresetNameContent : public juce::Component {
+public:
+  PresetNameContent(const juce::String& initial, std::function<void(juce::String)> onOk)
+      : onOk_(std::move(onOk)) {
+    editor_.setText(initial);
+    addAndMakeVisible(editor_);
+    ok_.setButtonText("Save");
+    ok_.onClick = [this] {
+      const juce::String name = editor_.getText().trim();
+      if (name.isNotEmpty()) onOk_(name);
+      getTopLevelComponent()->exitModalState();
+    };
+    cancel_.setButtonText("Cancel");
+    cancel_.onClick = [this] { getTopLevelComponent()->exitModalState(); };
+    addAndMakeVisible(ok_);
+    addAndMakeVisible(cancel_);
+    setSize(280, 100);
+  }
+  void resized() override {
+    editor_.setBounds(12, 12, 256, 24);
+    ok_.setBounds(12, 58, 80, 28);
+    cancel_.setBounds(188, 58, 80, 28);
+  }
+private:
+  juce::TextEditor editor_;
+  juce::TextButton ok_, cancel_;
+  std::function<void(juce::String)> onOk_;
+};
+// Show a modal preset-name prompt (save + rename) via a DialogWindow.
+void showPresetNameDialog(const juce::String& title, const juce::String& initial,
+                          std::function<void(juce::String)> onOk) {
+  auto* content = new PresetNameContent(initial, std::move(onOk));
+  auto* dlg = new juce::DialogWindow(title, juce::Colour(0xff2b2b2b), false);
+  dlg->setContentOwned(content, true);
+  dlg->setResizeLimits(280, 136, 420, 200);
+  dlg->centreWithSize(280, 136);
+  dlg->setVisible(true);
+  dlg->enterModalState(true, nullptr, true);
+}
+// A simple yes/no confirm dialog (preset delete).
+class PresetConfirmContent : public juce::Component {
+public:
+  PresetConfirmContent(const juce::String& message, const juce::String& yesLabel,
+                       std::function<void()> onYes)
+      : onYes_(std::move(onYes)) {
+    label_.setText(message, juce::NotificationType::dontSendNotification);
+    addAndMakeVisible(label_);
+    yes_.setButtonText(yesLabel);
+    yes_.onClick = [this] {
+      onYes_();
+      getTopLevelComponent()->exitModalState();
+    };
+    no_.setButtonText("Cancel");
+    no_.onClick = [this] { getTopLevelComponent()->exitModalState(); };
+    addAndMakeVisible(yes_);
+    addAndMakeVisible(no_);
+    setSize(300, 100);
+  }
+  void resized() override {
+    label_.setBounds(14, 12, 272, 40);
+    yes_.setBounds(14, 60, 100, 28);
+    no_.setBounds(186, 60, 100, 28);
+  }
+private:
+  juce::Label label_;
+  juce::TextButton yes_, no_;
+  std::function<void()> onYes_;
+};
+void showPresetConfirmDialog(const juce::String& title, const juce::String& message,
+                             std::function<void()> onYes,
+                             const juce::String& yesLabel = "Delete") {
+  auto* content = new PresetConfirmContent(message, yesLabel, std::move(onYes));
+  auto* dlg = new juce::DialogWindow(title, juce::Colour(0xff2b2b2b), false);
+  dlg->setContentOwned(content, true);
+  dlg->setResizeLimits(300, 136, 420, 200);
+  dlg->centreWithSize(300, 136);
+  dlg->setVisible(true);
+  dlg->enterModalState(true, nullptr, true);
+}
+// Two-column preset picker: factory presets in the left column, user presets
+// in the right (rendered only when they exist), with a vertical divider
+// between them. Reuses MenuRow for hover/click/help behaviour.
+class PresetMenu : public Popover {
+public:
+  struct Entry {
+    juce::String name;
+    juce::String help;
+    std::function<void()> onSelect;
+  };
+  PresetMenu(std::vector<Entry> factory, std::vector<Entry> user) {
+    rowH_ = MenuRow::kContext.height;
+    hasUser_ = !user.empty();
+    for (auto& e : factory) addRow(std::move(e), factoryRows_);
+    for (auto& e : user) addRow(std::move(e), userRows_);
+    const int nF = (int)factoryRows_.size();
+    const int nU = (int)userRows_.size();
+    const int rows = juce::jmax(nF, hasUser_ ? nU : 0);
+    const int w = kPad * 2 + colW_ + (hasUser_ ? colGap + colW_ : 0);
+    const int h = kBorder * 2 + kPad * 2 + rows * rowH_;
+    setSize(w, h);
+  }
+  void openAtPoint(juce::Component& context, juce::Point<int> point) {
+    openAt(context, point.translated(6, 6));
+  }
+  void paint(juce::Graphics& g) override {
+    auto box = getLocalBounds().toFloat();
+    paint::fill(g, box, theme::kPanelCorner, theme::kPanelBg);
+    paint::border(g, box, theme::kPanelCorner, theme::kBorder);
+    if (hasUser_) {
+      const int dx = kPad + colW_ + colGap / 2;
+      g.setColour(theme::kBorder);
+      g.drawLine(dx, kPad + 2, dx, getHeight() - kPad - 2);
+    }
+  }
+  void resized() override {
+    const int x0 = kPad;
+    for (int i = 0; i < (int)factoryRows_.size(); ++i)
+      factoryRows_[(size_t)i]->setBounds(x0, kPad + i * rowH_, colW_, rowH_);
+    if (hasUser_) {
+      const int x1 = kPad + colW_ + colGap;
+      for (int i = 0; i < (int)userRows_.size(); ++i)
+        userRows_[(size_t)i]->setBounds(x1, kPad + i * rowH_, colW_, rowH_);
+    }
+  }
+private:
+  void addRow(Entry e, std::vector<std::unique_ptr<MenuRow>>& out) {
+    auto row = std::make_unique<MenuRow>(e.name, std::nullopt, MenuRow::kContext);
+    row->setHelpText(e.help.isNotEmpty() ? e.help : help::text(help::Key::nodeMode));
+    row->onClick = [this, cb = std::move(e.onSelect)] {
+      close();
+      if (cb) cb();
+    };
+    addAndMakeVisible(*row);
+    out.push_back(std::move(row));
+  }
+  static constexpr int colW_ = 156;
+  static constexpr int colGap = 10;
+  static constexpr int kPad = 6;
+  static constexpr int kBorder = 1;
+  int rowH_ = 0;
+  bool hasUser_ = false;
+  std::vector<std::unique_ptr<MenuRow>> factoryRows_;
+  std::vector<std::unique_ptr<MenuRow>> userRows_;
+};
+static std::unique_ptr<PresetMenu> s_presetMenu;
+static void showPresetMenu(std::vector<PresetMenu::Entry> factory,
+                           std::vector<PresetMenu::Entry> user,
+                           juce::Component& anchor,
+                           const juce::Point<int>& at) {
+  if (auto* old = s_presetMenu.release()) {
+    old->close();
+    juce::MessageManager::callAsync([old] { delete old; });
+  }
+  s_presetMenu = std::make_unique<PresetMenu>(std::move(factory), std::move(user));
+  s_presetMenu->openAtPoint(anchor, at);
+}
+
+}  // namespace
 
 void NodeView::openPresetMenu() {
   const auto* b = model_.selectedId.empty()
                       ? nullptr
                       : services_.chain.state().findBlock(model_.selectedId);
   if (b == nullptr || !b->isEffect) return;
-  if (b->effectKind.toStdString() != "retroreverb") return;
+  const std::string kind = b->effectKind.toStdString();
+  auto factory = presetFactoryTable(kind);
+  if (factory.empty()) return;  // no preset support for this kind
   const std::string id = model_.selectedId;
-  std::vector<ContextMenu::Item> items;
-  for (const auto& p : kRetroPresets) {
-    const juce::String label = p.name;
-    items.push_back({label, std::nullopt, help::Key::nodeMode,
-                     [this, id, p] {
-                       services_.chain.setBlockParam(id, "retroReverbMode", (double)p.mode);
-                       services_.chain.setBlockParam(id, "retroReverbDecay", p.decay);
-                       services_.chain.setBlockParam(id, "retroReverbPre", p.pre);
-                       services_.chain.setBlockParam(id, "retroReverbDiffusion", p.diffusion);
-                       services_.chain.setBlockParam(id, "retroReverbCrossover", p.crossover);
-                       services_.chain.setBlockParam(id, "retroReverbTreble", p.treble);
-                       services_.chain.setBlockParam(id, "retroReverbMid", p.mid);
-                       services_.chain.setBlockParam(id, "retroReverbBass", p.bass);
-                       services_.chain.setBlockParam(id, "retroReverbModRate", p.modRate);
-                       services_.chain.setBlockParam(id, "retroReverbModDepth", p.modDepth);
-                       services_.chain.setBlockParam(id, "retroReverbDamp", p.damp);
-                     },
-                     false,
-                     "Factory 224 preset: loads this program's authentic control settings"});
+
+  // Apply a preset: set every captured param on the block.
+  auto apply = [this, id](const t3k::presets::Preset& p) {
+    for (const auto& v : p.values)
+      services_.chain.setBlockParam(id, v.param.toStdString(), v.value);
+  };
+  auto select = [this](const juce::String& name, bool isUser) {
+    currentPresetName_ = name;
+    currentPresetIsUser_ = isUser;
+    updatePresetButtons();
+  };
+
+  std::vector<PresetMenu::Entry> f;
+  for (const auto& p : factory) {
+    PresetMenu::Entry e;
+    e.name = p.name;
+    e.help = "Built-in preset: loads this program's control settings";
+    e.onSelect = [apply, select, p] { apply(p); select(p.name, false); };
+    f.push_back(std::move(e));
   }
-  showStripMenu(std::move(items), strip_->presetB().getLocalBounds().getTopLeft(), 1, 170);
+  std::vector<PresetMenu::Entry> u;
+  for (const auto& p : t3k::presets::Store::load(juce::String(kind))) {
+    PresetMenu::Entry e;
+    e.name = p.name;
+    e.help = "User preset: your saved control settings";
+    e.onSelect = [apply, select, p] { apply(p); select(p.name, true); };
+    u.push_back(std::move(e));
+  }
+  showPresetMenu(std::move(f), std::move(u), *strip_,
+                 strip_->presetB().getLocalBounds().getTopLeft());
 }
+
+void NodeView::updatePresetButtons() {
+  if (strip_ == nullptr) return;
+  auto& st = *strip_;
+  st.presetNameB().setButtonText(
+      currentPresetName_.isNotEmpty() ? currentPresetName_ : "Default");
+  st.presetNameB().setEnabled(currentPresetIsUser_);
+  st.presetNameB().setAlpha(currentPresetIsUser_ ? 1.0f : theme::kDisabledOpacity);
+  st.deletePresetB().setEnabled(currentPresetIsUser_);
+  st.deletePresetB().setAlpha(currentPresetIsUser_ ? 1.0f : theme::kDisabledOpacity);
+}
+
+void NodeView::saveCurrentPreset() {
+  const auto* b = model_.selectedId.empty()
+                      ? nullptr
+                      : services_.chain.state().findBlock(model_.selectedId);
+  if (b == nullptr || !b->isEffect) return;
+  const std::string kind = b->effectKind.toStdString();
+  auto values = presetCapture(*b);
+  if (values.empty()) return;
+  // Default the name from the current preset: a factory preset's name +
+  // " (User)", or the user preset's own name.
+  const juce::String defaultName = currentPresetIsUser_
+                                       ? currentPresetName_
+                                       : (currentPresetName_.isNotEmpty()
+                                              ? currentPresetName_ + " (User)"
+                                              : "My Preset");
+  showPresetNameDialog(
+      "Save preset", defaultName,
+      [this, kind, values](juce::String name) mutable {
+        auto all = t3k::presets::Store::load(juce::String(kind));
+        int idx = -1;
+        for (int i = 0; i < (int)all.size(); ++i)
+          if (all[i].name == name) { idx = i; break; }
+        auto commit = [this, kind, all, idx, name, values] mutable {
+          t3k::presets::Preset p;
+          p.name = name;
+          p.values = values;
+          if (idx >= 0) all[idx] = std::move(p);
+          else all.push_back(std::move(p));
+          t3k::presets::Store::save(juce::String(kind), all);
+          currentPresetName_ = name;
+          currentPresetIsUser_ = true;
+          updatePresetButtons();
+        };
+        if (idx >= 0) {
+          // A user preset with this name exists: confirm before overwriting.
+          // (A name matching a built-in is NOT a collision -- user presets
+          // are stored independently of the factory list.)
+          showPresetConfirmDialog(
+              "Overwrite preset",
+              "A user preset named \"" + name +
+                  "\" already exists.\nOverwrite it?",
+              commit, "Overwrite");
+        } else {
+          commit();
+        }
+      });
+}
+
+void NodeView::openPresetRename() {
+  if (!currentPresetIsUser_) return;
+  const auto* b = model_.selectedId.empty()
+                      ? nullptr
+                      : services_.chain.state().findBlock(model_.selectedId);
+  if (b == nullptr) return;
+  const std::string kind = b->effectKind.toStdString();
+  const juce::String oldName = currentPresetName_;
+  showPresetNameDialog(
+      "Rename preset", oldName,
+      [this, kind, oldName](juce::String newName) {
+        auto all = t3k::presets::Store::load(juce::String(kind));
+        for (auto& p : all)
+          if (p.name == oldName) { p.name = newName; break; }
+        t3k::presets::Store::save(juce::String(kind), all);
+        currentPresetName_ = newName;
+        updatePresetButtons();
+      });
+}
+
+void NodeView::deleteCurrentPreset() {
+  if (!currentPresetIsUser_) return;
+  const auto* b = model_.selectedId.empty()
+                      ? nullptr
+                      : services_.chain.state().findBlock(model_.selectedId);
+  if (b == nullptr) return;
+  const std::string kind = b->effectKind.toStdString();
+  const juce::String name = currentPresetName_;
+  showPresetConfirmDialog(
+      "Delete preset", "Delete \"" + name + "\"?\nThis cannot be undone.",
+      [this, kind, name] {
+        auto all = t3k::presets::Store::load(juce::String(kind));
+        all.erase(std::remove_if(all.begin(), all.end(),
+                                 [&](const t3k::presets::Preset& p) {
+                                   return p.name == name;
+                                 }),
+                  all.end());
+        t3k::presets::Store::save(juce::String(kind), all);
+        currentPresetName_ = "Default";
+        currentPresetIsUser_ = false;
+        updatePresetButtons();
+      });
+}
+
 
 // Menu opener for the strip's type line (multi-type reverb modes + the
 // NAM Amp tone-stack library).

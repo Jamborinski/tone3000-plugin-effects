@@ -1,6 +1,9 @@
 #include "RetroReverb.h"
 
 #include <algorithm>
+#include <memory>
+
+#include "juce_core/zip/juce_zlib.h"
 
 namespace {
 // The prepared bank is loaded once and shared by every block instance.
@@ -15,9 +18,24 @@ const retroreverb::ProgramBank* loadSharedBank() {
 
 const retroreverb::xl::Bank* loadSharedXlBank() {
   static retroreverb::xl::Bank bank{};
-  static const bool loaded =
-      retroreverb::xl::read_bank(retroreverb::xl::kBankData,
-                                 retroreverb::xl::kBankBytes, bank);
+  static const bool loaded = [] {
+    // The prepared bank ships zlib-compressed; expand it once into a
+    // transient buffer, parse it into the small Bank struct, release it.
+    auto buf = std::make_unique<unsigned char[]>(
+        retroreverb::xl::kBankDataRawBytes);
+    z_stream stream{};
+    stream.next_in = const_cast<Bytef*>(retroreverb::xl::kBankDataCompressed);
+    stream.avail_in = retroreverb::xl::kBankDataCompressedBytes;
+    stream.next_out = buf.get();
+    stream.avail_out = retroreverb::xl::kBankDataRawBytes;
+    if (inflateInit(&stream) != Z_OK) return false;
+    const int rc = inflate(&stream, Z_FINISH);
+    const unsigned long produced = stream.total_out;
+    inflateEnd(&stream);
+    if (rc != Z_STREAM_END || produced != retroreverb::xl::kBankDataRawBytes)
+      return false;
+    return retroreverb::xl::read_bank(buf.get(), produced, bank);
+  }();
   return loaded ? &bank : nullptr;
 }
 }  // namespace
