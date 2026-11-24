@@ -260,6 +260,7 @@ const char* kindSvg(const juce::String& k) {
   if (k == "tremolo") return custom_icons::kFXTremolo;
   if (k == "compressor") return custom_icons::kFxCompressor;
   if (k == "reverb") return custom_icons::kFxReverb;
+  if (k == "springReverb") return custom_icons::kFxSpringReverb;  // reuses the reverb node icon
   if (k == "cabinet") return custom_icons::kFxConv;  // reuses the conv node icon
   if (k == "wave") return custom_icons::kFxWave;
   if (k == "volume") return custom_icons::kFxVolume;
@@ -297,6 +298,7 @@ help::Key addHelpFor(const juce::String& k) {
   if (k == "tremolo") return help::Key::addEffectTremolo;
   if (k == "compressor") return help::Key::addEffectCompressor;
   if (k == "reverb") return help::Key::addEffectReverb;
+  if (k == "springReverb") return help::Key::addEffectReverb;  // reuses the reverb help
   if (k == "cabinet") return help::Key::addEffectCabinet;
   if (k == "wave") return help::Key::addEffectWaveGen;
   if (k == "volume") return help::Key::addEffectVolume;
@@ -1402,7 +1404,13 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "convolution"
       && strip_->isVisible();
   const int convKnobBand = convKnob2Row ? kh + 56 : 0;  // the top-left preview adds 30px
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + kh + 20;
+  // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
+  // extra row's height here (same as rrBand).
+  const bool srStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "springReverb"
+      && strip_->isVisible();
+  const int srBand = srStrip ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + srBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1685,6 +1693,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // RetroReverb: 3 trio + 11 effect = 14 knobs in a 2-row strip (user
     // m01803: "NODE BLOCK needs 2 rows"). Does NOT set studioDelayFace —
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
+    kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "springReverb") {
+    // Spring Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
+    // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;

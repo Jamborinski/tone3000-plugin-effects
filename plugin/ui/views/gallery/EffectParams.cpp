@@ -168,6 +168,32 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "retroReverbWidth", "Width", b.retroReverbWidth,
          help::Key::retroReverbWidth},
     };
+  if (k == "springReverb")
+    return {
+        // Multi-coil mechanical spring reverb (see SpringReverb.h). All ten
+        // knobs are stored 0..1 (fraction01); the engine derives real units
+        // internally. The Mix/In/Out trio is the base block's strip head.
+        {&scales::fraction01(), "springSize", "Size", b.springSize,
+         help::Key::reverbSize},
+        {&scales::fraction01(), "springResonance", "Resonance", b.springResonance,
+         help::Key::effectFeedback},
+        {&scales::fraction01(), "springDamping", "Damp", b.springDamping,
+         help::Key::effectTone},
+        {&scales::fraction01(), "springCoupling", "Couple", b.springCoupling,
+         help::Key::effectSpread},
+        {&scales::fraction01(), "springSpread", "Spread", b.springSpread,
+         help::Key::effectSpread},
+        {&scales::fraction01(), "springPitch", "Pitch", b.springPitch,
+         help::Key::convPitch},
+        {&scales::fraction01(), "springCoils", "Coils", b.springCoils,
+         help::Key::effectDepth},
+        {&scales::fraction01(), "springStages", "Stages", b.springStages,
+         help::Key::effectDepth},
+        {&scales::fraction01(), "springModRate", "ModRate", b.springModRate,
+         help::Key::effectRate},
+        {&scales::fraction01(), "springModDepth", "ModDepth", b.springModDepth,
+         help::Key::effectDepth},
+    };
   if (k == "tremolo")
     return {
         {&scales::tremoloRate(), "tremoloRateHz", "Rate", b.tremoloRateHz, help::Key::tremoloRate},

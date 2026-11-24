@@ -1567,6 +1567,12 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double retroReverbBass = 0.5, retroReverbModRate = 0.25, retroReverbModDepth = 0.4;
     double retroReverbDirt = 0.0, retroReverbWidth = 0.5;
 
+    // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
+    double springSize = 0.5, springResonance = 0.65, springDamping = 0.4;
+    double springCoupling = 0.2, springSpread = 0.2, springPitch = 0.5;
+    double springCoils = 0.167, springStages = 0.12;
+    double springModRate = 0.05, springModDepth = 0.4;
+
     double chorusRateHz = 0.8, chorusDepthMs = 1.5, chorusSpread = 1.0;
     double chorusTone = 0.5;
     int chorusWave = 0;
@@ -1761,6 +1767,16 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.retroReverbModDepth = block->retroReverbModDepth;
           row.retroReverbDirt = block->retroReverbDirt;
           row.retroReverbWidth = block->retroReverbWidth;
+          row.springSize = block->springSize;
+          row.springResonance = block->springResonance;
+          row.springDamping = block->springDamping;
+          row.springCoupling = block->springCoupling;
+          row.springSpread = block->springSpread;
+          row.springPitch = block->springPitch;
+          row.springCoils = block->springCoils;
+          row.springStages = block->springStages;
+          row.springModRate = block->springModRate;
+          row.springModDepth = block->springModDepth;
           row.chorusRateHz = block->chorusRateHz;
           row.chorusDepthMs = block->chorusDepthMs;
           row.chorusSpread = block->chorusSpread;
@@ -2027,6 +2043,16 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("retroReverbModDepth", row.retroReverbModDepth);
         params->setProperty("retroReverbDirt", row.retroReverbDirt);
         params->setProperty("retroReverbWidth", row.retroReverbWidth);
+        params->setProperty("springSize", row.springSize);
+        params->setProperty("springResonance", row.springResonance);
+        params->setProperty("springDamping", row.springDamping);
+        params->setProperty("springCoupling", row.springCoupling);
+        params->setProperty("springSpread", row.springSpread);
+        params->setProperty("springPitch", row.springPitch);
+        params->setProperty("springCoils", row.springCoils);
+        params->setProperty("springStages", row.springStages);
+        params->setProperty("springModRate", row.springModRate);
+        params->setProperty("springModDepth", row.springModDepth);
         params->setProperty("chorusRateHz", row.chorusRateHz);
         params->setProperty("chorusDepthMs", row.chorusDepthMs);
         params->setProperty("chorusSpread", row.chorusSpread);
@@ -2633,7 +2659,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2900,6 +2926,36 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "retroReverbWidth") {
     block->retroReverbWidth = juce::jlimit(0.0, 1.0, value);
     block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "springSize") {
+    block->springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springResonance") {
+    block->springResonance = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springDamping") {
+    block->springDamping = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springCoupling") {
+    block->springCoupling = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springSpread") {
+    block->springSpread = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springPitch") {
+    block->springPitch = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springCoils") {
+    block->springCoils = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springStages") {
+    block->springStages = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springModRate") {
+    block->springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springModDepth") {
+    block->springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
   } else if (param == "chorusRateHz") {
     block->chorusRateHz =
         juce::jlimit(Chorus::kMinRateHz, Chorus::kMaxRateHz, value);

@@ -234,6 +234,18 @@ struct ChainItem {
   double reverbBuild = 0.6;
   double reverbSpace = 0.7;
   double reverbLoCut = 0.0;
+  // Spring Reverb block (EffectKind::SpringReverb): 10 controls, all stored 0..1
+  // (fraction01); the engine derives real units internally.
+  double springSize = 0.5;
+  double springResonance = 0.65;
+  double springDamping = 0.4;
+  double springCoupling = 0.2;
+  double springSpread = 0.2;
+  double springPitch = 0.5;
+  double springCoils = 0.167;
+  double springStages = 0.12;
+  double springModRate = 0.05;
+  double springModDepth = 0.4;
 
   // wrap it like every other effect block.         // 0..5 (0 Twang..5 GBS); RE201 (4) default    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; Twang forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germanium // -12..+12 dB   // true = "Pre" mix (distortion only)
 

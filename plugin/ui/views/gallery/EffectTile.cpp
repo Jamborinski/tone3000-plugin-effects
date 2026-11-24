@@ -187,7 +187,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     ? ((size <= gallery::kStereoTileSize) ? 5 : 9)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
-                       : (block.effectKind == "studioDelay" ? (size <= gallery::kStereoTileSize ? 5 : 10)
+                       : ((block.effectKind == "studioDelay" ||
+                           block.effectKind == "springReverb")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 10)
                           : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
@@ -777,10 +779,12 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isVol = block_.effectKind == "volume";
   const bool isOverdrive = block_.effectKind == "overdrive";
   const bool isRetroReverb = block_.effectKind == "retroreverb";
+  const bool isSpringReverb = block_.effectKind == "springReverb";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
+           : isSpringReverb ? "Spring Reverb"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
@@ -1712,6 +1716,9 @@ void EffectTile::resized() {
       (convFullTile || cabFullTile) ? 94 : (convCompactTile ? 44 : (compact_ ? 30 : 92));
   const int row2Y = row1Y + knobH + rowGap;
   const bool reverb = block_.effectKind == "reverb";
+  const bool springReverb = block_.effectKind == "springReverb";
+  const bool springReverbFull = springReverb && !compact_;
+  const bool springReverbCompact = springReverb && compact_;
   const bool chorus = block_.effectKind == "chorus";
   const bool five = delay || compressor || reverb || chorus || (block_.effectKind == "tremolo") || (block_.effectKind == "convolution");
   // The full delay tile carries a seventh and eighth knob (the shared Mod +
@@ -1728,8 +1735,8 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (five ? 4 : 3)))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                            : (springReverbFull ? 7 : (cabFullTile ? 5
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -1774,6 +1781,17 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
     sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Damp
     modKnob_.setBounds(x, row1Y, colW, knobH);             // Pre
+  } else if (springReverbFull) {
+    // 7-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
+    // Spread | Pitch (A/B/C/D/E + sig); row 2 = In | Coils | Stages |
+    // ModRate | ModDepth | Out (mod/F/G/H). All 10 effect knobs visible.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Size
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Resonance
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Damp
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Couple
+    knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Spread
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Pitch
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -1858,6 +1876,16 @@ void EffectTile::resized() {
     // tile, so bounds on them would land on nothing).
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;  // Dry (wet level)
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Width
+  } else if (springReverbFull) {
+    // Row 2 = In | Coils | Stages | ModRate | ModDepth | Out (Out placed after).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Coils
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Stages
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModRate
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModDepth
+  } else if (springReverbCompact) {
+    // Compact 4-col: row 1 = Mix/Size/Resonance/Damp (default else); row 2 =
+    // In | Couple | Out. The remaining 6 params ride the node strip.
+    knobD_.setBounds(x, row2Y, colW, knobH); x += colW;    // Couple
   } else if (five) {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;

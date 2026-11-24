@@ -285,7 +285,17 @@ ChainItem parseItem(const juce::var& v) {
     item.reverbBuild = num(v["params"], "reverbBuild", 0.6);
     item.reverbSpace = num(v["params"], "reverbSpace", 0.7);
     item.reverbLoCut = num(v["params"], "reverbLoCut", 0.0);
-    // Spring Reverb block controls (params).
+    // Spring Reverb block controls (params), all 0..1.
+    item.springSize = num(v["params"], "springSize", 0.5);
+    item.springResonance = num(v["params"], "springResonance", 0.65);
+    item.springDamping = num(v["params"], "springDamping", 0.4);
+    item.springCoupling = num(v["params"], "springCoupling", 0.2);
+    item.springSpread = num(v["params"], "springSpread", 0.2);
+    item.springPitch = num(v["params"], "springPitch", 0.5);
+    item.springCoils = num(v["params"], "springCoils", 0.167);
+    item.springStages = num(v["params"], "springStages", 0.12);
+    item.springModRate = num(v["params"], "springModRate", 0.05);
+    item.springModDepth = num(v["params"], "springModDepth", 0.4);
     // Convolution block controls (params) + loaded IR name (block top level).
     item.convGain = num(v["params"], "convGain", 0.5);
     item.convDry = num(v["params"], "convDry", 0.5);

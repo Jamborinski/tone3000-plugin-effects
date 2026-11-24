@@ -52,6 +52,8 @@ target_sources(UiTestbed PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
     # The RetroReverb engine likewise (RetroReverb::modeName in the mode combos).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/RetroReVerb.cpp"
+    # The Spring Reverb engine impl (SpringReverb.cpp) -- same reason.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/springreverb/SpringReverb.cpp"
     # The 224 engine's hall impl (RetroReVerb.cpp calls retroreverb::Hall::*).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/hall.cpp"
     # The generic preset store (NodeView's preset Save/Load/Delete).
@@ -75,6 +77,9 @@ target_link_libraries(UiTestbed PRIVATE
     juce::juce_gui_extra
     juce::juce_audio_processors
     juce::juce_audio_utils
+    # The SpringReverb engine (ChainBlock.h -> SpringReverb.h) uses
+    # juce::dsp::DelayLine from the juce_dsp module.
+    juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
     # The e2e command layer (inert unless launched with --e2e-test-port=N).
@@ -106,6 +111,14 @@ target_sources(TileShot PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
     # ...and RetroReverb::modeName (RetroReVerb.cpp), same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/RetroReVerb.cpp"
+    # ...and the 224 engine's hall impl (RetroReVerb.cpp calls retroreverb::Hall::*).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/hall.cpp"
+    # ...and the Spring Reverb engine impl (SpringReverb.cpp), same reason.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/springreverb/SpringReverb.cpp"
+    # The generic preset store (NodeView's preset Save/Load/Delete).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/PresetStore.cpp"
+    # The app-data root (PresetStore.cpp calls t3k::appdata::root()).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/AppData.cpp"
 )
 
 target_compile_definitions(TileShot PRIVATE
@@ -122,6 +135,8 @@ target_link_libraries(TileShot PRIVATE
     juce::juce_gui_extra
     juce::juce_audio_processors
     juce::juce_audio_utils
+    # Same as UiTestbed: the SpringReverb engine needs juce::juce_dsp.
+    juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
 )

@@ -69,6 +69,10 @@ inline constexpr const char* kFxCompressor =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 17h18"/><path d="M8 7v10M16 7v10"/></svg>)svg";
 inline constexpr const char* kFxReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6l7 8 7-8v14"/></svg>)svg";
+// Spring Reverb: a vertical coil (spring) with end caps — the metal-spring
+// metaphor, distinct from the plate/digital reverb box art.
+inline constexpr const char* kFxSpringReverb =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M12 3c6 2 6 4 0 6c6 2 6 4 0 6c6 2 6 4 0 6"/></svg>)svg";
 inline constexpr const char* kFxConv =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h5v5H4zM15 15h5v5h-5z"/><path d="M9 9l6 6"/></svg>)svg";
 inline constexpr const char* kFxWave =

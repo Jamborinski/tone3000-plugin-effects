@@ -6,6 +6,7 @@
 #include <ChainBlock.h>
 
 #include "AudioIcons.h"
+#include "CustomIcons.h"
 
 namespace t3k::ui {
 
@@ -83,6 +84,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdrive;  // stompbox pedal-face art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverb;  // vintage-verb digital reverb
+  if (kind == EffectKind::SpringReverb) return custom_icons::kFxSpringReverb;  // dedicated spring-coil art
   return nullptr;
 }
 

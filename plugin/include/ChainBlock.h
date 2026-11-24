@@ -16,6 +16,7 @@
 #include "Overdrive.h"
 #include "RetroReverb.h"
 #include "Chorus.h"
+#include "SpringReverb.h"
 #include "Tremolo.h"
 #include "Compressor.h"
 #include "Reverb.h"
@@ -34,7 +35,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -47,6 +48,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::StudioDelay) return "studioDelay";
   if (kind == EffectKind::Overdrive) return "overdrive";
   if (kind == EffectKind::RetroReverb) return "retroreverb";
+  if (kind == EffectKind::SpringReverb) return "springReverb";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -61,6 +63,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "studioDelay") return EffectKind::StudioDelay;
   if (s == "overdrive") return EffectKind::Overdrive;
   if (s == "retroreverb") return EffectKind::RetroReverb;
+  if (s == "springReverb") return EffectKind::SpringReverb;
   return EffectKind::Delay;
 }
 
@@ -562,6 +565,27 @@ struct ChainBlock {
             reverbType0, reverbType1, reverbType2, reverbType3, reverbType4, reverbType5,
             reverbSharedMod, reverbWave, reverbLoCut};
   }
+  // SpringReverb (EffectKind::SpringReverb): the mechanical spring-tank
+  // reverb (see SpringReverb.h). All params normalised 0..1; the engine
+  // derives the human units (delay samples, Hz, semitones, counts) itself, so
+  // the stored value never escapes the 0..1 clamp (round-trip gate).
+  // ORDER MUST MATCH SpringReverb::Params (positional).
+  double springSize = 0.5;        // 0..1 -> base delay length
+  double springResonance = 0.65;  // 0..1 -> feedback
+  double springDamping = 0.4;     // 0..1 -> HF loss
+  double springCoupling = 0.2;    // 0..1 -> coil cross-coupling
+  double springSpread = 0.2;      // 0..1 -> per-coil length spread
+  double springPitch = 0.5;       // 0..1 -> -32..+32 semitones (0.5 = 0)
+  double springCoils = 0.167;     // 0..1 -> 1..7 coils (0.167 = 2)
+  double springStages = 0.12;     // 0..1 -> 1..256 dispersion stages
+  double springModRate = 0.05;    // 0..1 -> 0..100 Hz
+  double springModDepth = 0.4;    // 0..1 -> fraction of base delay
+  SpringReverb::Params springReverbParams() const {
+    // ORDER MUST MATCH SpringReverb::Params exactly (positional).
+    return {springSize, springResonance, springDamping, springCoupling,
+            springSpread, springPitch, springCoils, springStages,
+            springModRate, springModDepth};
+  }
   // Convolution (EffectKind::Convolution): IR-driven convolution reverb (see
   // ConvolutionReverb.h). Five user controls, all normalised except the two
   // trim times (seconds of the raw IR). Pre-delay, fades and fade curves run
@@ -677,6 +701,7 @@ struct ChainBlock {
   Tremolo tremolo;
   Compressor compressor;
   Reverb reverb;
+  SpringReverb springReverb;
   ConvolutionReverb conv;
   IRCabinet cab;
   Wave wave;

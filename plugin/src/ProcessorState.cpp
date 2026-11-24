@@ -330,6 +330,17 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("reverbBuild", block.reverbBuild, nullptr);
       blockState.setProperty("reverbSpace", block.reverbSpace, nullptr);
       blockState.setProperty("reverbLoCut", block.reverbLoCut, nullptr);
+      // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
+      blockState.setProperty("springSize", block.springSize, nullptr);
+      blockState.setProperty("springResonance", block.springResonance, nullptr);
+      blockState.setProperty("springDamping", block.springDamping, nullptr);
+      blockState.setProperty("springCoupling", block.springCoupling, nullptr);
+      blockState.setProperty("springSpread", block.springSpread, nullptr);
+      blockState.setProperty("springPitch", block.springPitch, nullptr);
+      blockState.setProperty("springCoils", block.springCoils, nullptr);
+      blockState.setProperty("springStages", block.springStages, nullptr);
+      blockState.setProperty("springModRate", block.springModRate, nullptr);
+      blockState.setProperty("springModDepth", block.springModDepth, nullptr);
       blockState.setProperty("convGain", block.convGain, nullptr);
       blockState.setProperty("convDry", block.convDry, nullptr);
       blockState.setProperty("convWidth", block.convWidth, nullptr);
@@ -573,6 +584,17 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverbModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModRate", 0.25)));
       block.retroReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModDepth", 0.4)));
       block.retroReverbDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDirt", 0.0)));
+      // SpringReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
+      block.springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSize", 0.5)));
+      block.springResonance = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springResonance", 0.65)));
+      block.springDamping = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springDamping", 0.4)));
+      block.springCoupling = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springCoupling", 0.2)));
+      block.springSpread = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSpread", 0.2)));
+      block.springPitch = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springPitch", 0.5)));
+      block.springCoils = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springCoils", 0.167)));
+      block.springStages = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springStages", 0.12)));
+      block.springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModRate", 0.05)));
+      block.springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModDepth", 0.4)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -720,6 +742,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                                   block.compThresholdDb, block.compMbc,
                                   block.compClip, block.compKnee, block.compType});
       block.reverb.setParams(block.reverbParams());
+      block.springReverb.setParams(block.springReverbParams());
       block.wave.setParams({block.waveLevel, block.waveShape, block.waveMode, block.waveBurstRate, block.waveBurstMs});
       {
         const double db = Volume::kMinDb + block.volume * (Volume::kMaxDb - Volume::kMinDb);
