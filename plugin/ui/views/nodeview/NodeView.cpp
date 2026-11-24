@@ -2249,8 +2249,42 @@ void NodeView::showStripMenu(std::vector<ContextMenu::Item> items,
 
 // Menu opener for the strip's mode line (m02657: menus, not click/hold
 // cyclers). A row per mode of the block's engine; the current one is marked.
-void NodeView::openModeMenu() {
+namespace {
+// The simple-list mode kinds: one entry per kind drives the mode menu. Adding
+// a kind = add its entry here (numModes + the <kind>Mode param name + the
+// per-class name function). Special cases (NAM tone-stack type menu,
+// conv/cabinet IR pickers) and no-mode kinds (chorus/tremolo) are NOT here.
+struct ModeTableEntry {
+  int numModes;
+  const char* paramName;
+  std::function<juce::String(int)> name;
+};
+static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
+  if (kind == "delay")
+    return ModeTableEntry{Delay::kNumModes, "delayMode",
+                          [](int m) { return Delay::modeName(m); }};
+  if (kind == "compressor")
+    return ModeTableEntry{Compressor::kNumModes, "compMode",
+                          [](int m) { return Compressor::modeName(m); }};
+  if (kind == "studioDelay")
+    return ModeTableEntry{StudioDelay::kNumModes, "studioDelayMode",
+                          [](int m) { return StudioDelay::modeName(m); }};
+  if (kind == "overdrive")
+    return ModeTableEntry{Overdrive::kNumModes, "overdriveMode",
+                          [](int m) { return Overdrive::modeName(m); }};
+  if (kind == "reverb")
+    return ModeTableEntry{Reverb::kNumModes, "reverbMode",
+                          [](int m) {
+                            return juce::String(std::string(Reverb::modeName(m)));
+                          }};
+  if (kind == "retroreverb")
+    return ModeTableEntry{RetroReverb::kNumModes, "retroReVerbMode",
+                          [](int m) { return RetroReverb::modeName(m); }};
+  return std::nullopt;
+}
+}  // namespace
 
+void NodeView::openModeMenu() {
   const auto* b = model_.selectedId.empty()
                       ? nullptr
                       : services_.chain.state().findBlock(model_.selectedId);
@@ -2258,54 +2292,26 @@ void NodeView::openModeMenu() {
   if (b->isNamAmp) { openTypeMenu(); return; }  // mode button IS the tone-stack selector
   if (!b->isEffect) return;
   const juce::String k = b->effectKind;
+  auto entry = modeTable(k.toStdString());
+  if (!entry) return;  // no simple-list mode axis
   const std::string id = model_.selectedId;
-  const std::string kStr = k.toStdString();
+  const std::string param = entry->paramName;
   std::vector<ContextMenu::Item> items;
-  const auto push = [&](int m, const juce::String& label, bool) {
-    // m00157 item 9: bare label (no bullet/checkmark dot) + a per-mode
-    // hover description.
-    items.push_back({label, std::nullopt, help::Key::nodeMode,
-                     [this, id, kStr, m] {
-                       if (kStr == "delay")
-                         services_.chain.setBlockParam(id, "delayMode", (double)m);
-                       else if (kStr == "compressor")
-                         services_.chain.setBlockParam(id, "compMode", (double)m);
-                       else if (kStr == "studioDelay")
-                         services_.chain.setBlockParam(id, "studioDelayMode", (double)m);
-                       else if (kStr == "overdrive")
-                         services_.chain.setBlockParam(id, "overdriveMode", (double)m);
-                       else if (kStr == "retroreverb")
-                         services_.chain.setBlockParam(id, "retroReverbMode", (double)m);
-                       else
-                         services_.chain.setBlockParam(id, "reverbMode", (double)m);
+  for (int m = 0; m < entry->numModes; ++m) {
+    // Bare label (no checkmark dot) + a per-mode hover description.
+    items.push_back({entry->name(m), std::nullopt, help::Key::nodeMode,
+                     [this, id, param, m] {
+                       services_.chain.setBlockParam(id, param, (double)m);
                      },
                      false,
                      modeBlurb(k, m)});
-  };
-  if (kStr == "delay") {
-    for (int m = 0; m < Delay::kNumModes; ++m) push(m, Delay::modeName(m), b->delayMode == m);
-  } else if (kStr == "compressor") {
-    for (int m = 0; m < Compressor::kNumModes; ++m) push(m, Compressor::modeName(m), b->compMode == m);
-  } else if (kStr == "reverb") {
-    for (int m = 0; m < Reverb::kNumModes; ++m)
-      push(m, juce::String(std::string(Reverb::modeName(m))), b->reverbMode == m);
-  } else if (kStr == "studioDelay") {
-    for (int m = 0; m < StudioDelay::kNumModes; ++m)
-      push(m, StudioDelay::modeName(m), b->studioDelayMode == m);
-  } else if (kStr == "overdrive") {
-    for (int m = 0; m < Overdrive::kNumModes; ++m)
-      push(m, Overdrive::modeName(m), b->overdriveMode == m);
-  } else if (kStr == "retroreverb") {
-    for (int m = 0; m < RetroReverb::kNumModes; ++m)
-      push(m, RetroReverb::modeName(m), b->retroReverbMode == m);
-    // Multi-column dropdown: the 28 characters (6 base + 22 extended) in 4
-    // columns (7 rows).
-    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 4, 130);
-    return;
-  } else {
-    return;  // chorus / tremolo / convolution have no mode axis.
   }
-  showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft());
+  // Retro reverb: the 28 characters (6 base + 22 extended) in a 4-column
+  // dropdown (7 rows); the other kinds use the default single column.
+  if (k == "retroreverb")
+    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 4, 130);
+  else
+    showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft());
 }
 
 // The six authentic 224 factory presets, extracted from the original firmware
