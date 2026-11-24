@@ -410,6 +410,46 @@ TEST(RetroReverbTest, BareProgramModIsLive) {
 // Calibration: measure each reference (same-type) preset's wet magnitude at a
 // few frequencies across the treble/crossover/bass fader extremes. Prints the
 // per-frequency response so we can fit the per-type post-filter parameters.
+// The reference modulator can run away (the phase uint8_t wraps) at certain
+// modRate/modDepth ratios. The clamp in modulation.hpp keeps the phase in
+// range, so the output must stay finite across a grid of rate/depth values on
+// a fallback program (the Rich Plate, mode 19).
+TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
+  const double kFsT = 48000.0;
+  const int mode = 19;  // Rich Plate (bare: uses the Plate (3) fallback mod)
+  const double in[] = {0.0, 0.25, 0.5, 0.75, 1.0};
+  auto renderMod = [&](double modRate, double modDepth) -> double {
+    RetroReverb d; d.prepare((int)kFsT);
+    RetroReverb::Params p; p.mode = mode;
+    p.modRate = modRate; p.modDepth = modDepth;
+    d.setParams(p);
+    const int total = (int)(kFsT * 1.0);
+    double peak = 0.0;
+    const int block = 512;
+    juce::AudioBuffer<float> buf(1, block);
+    for (int off = 0; off < total; off += block) {
+      const int n = (int)std::min((size_t)block, (size_t)(total - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i)
+        buf.setSample(0, i, (float)std::sin(2.0 * M_PI * 440.0 * (off + i) / kFsT) * 0.5f);
+      d.process(buf);
+      for (int i = 0; i < n; ++i) {
+        const float v = buf.getSample(0, i);
+        if (!std::isfinite(v)) return -1.0;  // flag a non-finite sample
+        peak = std::max(peak, (double)std::abs(v));
+      }
+    }
+    return peak;
+  };
+  for (double r : in) for (double dp : in) {
+    const double peak = renderMod(r, dp);
+    std::cout << "  [mod-grid] rate=" << r << " depth=" << dp << " peak=" << peak << std::endl;
+    EXPECT_GT(peak, 0.0) << "the mod output must be finite (no runaway) at rate=" << r << " depth=" << dp;
+    // The peak must be bounded (a runaway would blow to a huge value).
+    EXPECT_LT(peak, 10.0) << "the mod output must stay bounded at rate=" << r << " depth=" << dp;
+  }
+}
+
 TEST(RetroReverbTest, CalibrateReferencePresets) {
   const double kFsT = 48000.0;
   const double kFreqs[] = {50,100,200,500,1000,2000,5000,10000,20000};

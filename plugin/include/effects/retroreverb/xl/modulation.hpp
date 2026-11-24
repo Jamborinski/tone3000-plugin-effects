@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -84,6 +85,12 @@ public:
                 phase^=1;
                 value=int(phase)+(((up && !(phase&1)) || (!up && (phase&1)))?profile.step:-int(profile.step));
             }
+            // Clamp the next phase to 0..255: at high step values (the mod
+            // depth knob) the value can overshoot and the uint8_t wraparound
+            // drives the modulation into a runaway oscillation. Clamping keeps
+            // the phase in range (the modulator saturates instead of running
+            // away) for every rate/depth combination.
+            value=std::clamp(value,0,255);
             phase=uint8_t(value);s.phase[i]=phase;
             const uint8_t first=uint8_t((phase&0xfc)|(cap&3));
             const uint8_t second=uint8_t(((cap|3)-4-first)|3);

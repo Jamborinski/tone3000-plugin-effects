@@ -90,6 +90,12 @@ void RetroReverb::setParams(const Params& next) {
   params_.dirt = juce::jlimit(0.0, 1.0, params_.dirt);
   params_.width = juce::jlimit(0.0, 1.0, params_.width);
   if (!prepared_) return;
+  // Reset the post-filter state (treble LPF, crossover HPF, bass low-shelf) so
+  // a fader move doesn't click: the filters' internal state is from the old
+  // coefficients, so carrying it into the new coefficients produces a transient.
+  lpf_y1_l_ = lpf_y1_r_ = 0.0f;
+  hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
+  sh_low_l_ = sh_low_r_ = 0.0f;
 
   // The 10 effect faders are the base (six-program) character's controls. The
   // 22 extended characters run their prepared factory control state; Mix and
