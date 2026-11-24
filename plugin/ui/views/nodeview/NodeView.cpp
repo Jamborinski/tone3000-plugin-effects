@@ -1362,7 +1362,13 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "retroreverb"
       && strip_->isVisible();
   const int rrBand = rrStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + kh + 20;
+  // The convolution face carries a 2nd knob row (12 knobs in 2 rows of 7, the
+  // n>=12 branch) -- budget the extra row's height here (same as rrBand).
+  const bool convKnob2Row =
+      selB != nullptr && selB->isEffect && selB->effectKind == "convolution"
+      && strip_->isVisible();
+  const int convKnobBand = convKnob2Row ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
