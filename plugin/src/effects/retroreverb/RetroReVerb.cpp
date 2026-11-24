@@ -169,7 +169,7 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   float lpfFc;
   if (params_.treble >= 0.5) lpfFc = 20000.0f;
   else lpfFc = 3000.0f * std::pow(20000.0f / 3000.0f, static_cast<float>(params_.treble * 2.0));
-  const float lpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * lpfFc / 48000.0f);
+  float lpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * lpfFc / 48000.0f);
   // Crossover: a unity-gain one-pole HPF that trims the low-end rumble. 0.5
   // and up are neutral (~20 Hz, no cut); the lower half ramps the cutoff up
   // to ~200 Hz. Unity high-frequency gain (c0=1+a, c1=-(1+a), c2=1-a) so the
@@ -177,8 +177,8 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   float hpfFc;
   if (params_.crossover >= 0.5) hpfFc = 20.0f;
   else hpfFc = 20.0f * std::pow(5.0f, static_cast<float>((0.5 - params_.crossover) * 2.0));
-  const float hpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * hpfFc / 48000.0f);
-  const float hpfC0 = 1.0f + hpfA, hpfC1 = -(1.0f + hpfA), hpfC2 = 1.0f - hpfA;
+  float hpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * hpfFc / 48000.0f);
+  float hpfC0 = 1.0f + hpfA, hpfC1 = -(1.0f + hpfA), hpfC2 = 1.0f - hpfA;
   // Bass: a one-pole low-shelf at 200 Hz. 0.5 = 0 dB (flat); the knob spans
   // -6..+6 dB (0 = tighter lows, 1 = more rumble). A low-pass extracts the
   // lows; the gain boosts/cuts them. Stable by construction (one pole).
@@ -187,6 +187,23 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
     shGain_ = std::pow(10.0f, shDb / 20.0f);
     const float shFc = 200.0f;
     shA_ = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * shFc / 48000.0f);
+  }
+  // Smooth the post-filter coefficients toward the target (10% per block) so
+  // a fader move doesn't click: an abrupt coefficient change with the filter
+  // state still loaded produces a transient. The ramp makes the change
+  // gradual. Only the extended programs use these filters.
+  if (isXl) {
+    const float k = 0.1f;
+    lpfA = lpfA_prev_ + k * (lpfA - lpfA_prev_);
+    hpfA = hpfA_prev_ + k * (hpfA - hpfA_prev_);
+    hpfC0 = hpfC0_prev_ + k * (hpfC0 - hpfC0_prev_);
+    hpfC1 = hpfC1_prev_ + k * (hpfC1 - hpfC1_prev_);
+    hpfC2 = hpfC2_prev_ + k * (hpfC2 - hpfC2_prev_);
+    shGain_ = shGain_prev_ + k * (shGain_ - shGain_prev_);
+    shA_ = shA_prev_ + k * (shA_ - shA_prev_);
+    lpfA_prev_ = lpfA; hpfA_prev_ = hpfA;
+    hpfC0_prev_ = hpfC0; hpfC1_prev_ = hpfC1; hpfC2_prev_ = hpfC2;
+    shGain_prev_ = shGain_; shA_prev_ = shA_;
   }
   for (int s = 0; s < numSamples; ++s) {
     const float left = numChannels > 0 ? buffer.getSample(0, s) : 0.0f;
@@ -220,6 +237,11 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
         outRight = sh_low_r_ * shGain_ + (outRight - sh_low_r_);
       }
     }
+    // Safety net: bound the wet output so a modulator runaway (or any
+    // transient) can't blow past +-1.0. The normal path stays well under
+    // this, so the clamp is only active during a runaway.
+    outLeft = std::clamp(outLeft, -1.0f, 1.0f);
+    outRight = std::clamp(outRight, -1.0f, 1.0f);
     if (numChannels > 0) buffer.setSample(0, s, outLeft);
     if (numChannels > 1) buffer.setSample(1, s, outRight);
   }

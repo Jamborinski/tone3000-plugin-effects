@@ -179,8 +179,13 @@ struct XLEngineSet {
       const unsigned count=m.flags&15u;
       if(count>0u && m.rate_tenths>1u) {
         ModulationProfile mod=m;
-        mod.rate_tenths=(uint32_t)std::min(100000.0,(double)m.rate_tenths*(0.5+p.modRate*1.5));
-        mod.step=(uint8_t)std::min(64.0,(double)m.step*(0.5+p.modDepth*1.5));
+        // 0.5x..1.5x the factory rate/step + a step cap of 32: the reference
+        // modulator's feedback loop runs away (the phase/address saturate and
+        // oscillate) past ~1.5x on some rate/depth combinations, so keep the
+        // knobs inside a narrower safe band than the 0.5x..2x that was tried
+        // first. The clamp in modulation.hpp still bounds the phase.
+        mod.rate_tenths=(uint32_t)std::min(100000.0,(double)m.rate_tenths*(0.5+p.modRate*1.0));
+        mod.step=(uint8_t)std::min(32.0,(double)m.step*(0.5+p.modDepth*1.0));
         if(mod.step<1u) mod.step=1u;
         e.set_modulation(mod,src.initial_modulation,true);
       }

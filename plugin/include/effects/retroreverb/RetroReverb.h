@@ -119,4 +119,10 @@ class RetroReverb {
   // One-pole low-shelf (bass): a low-pass state per channel + the shelf gain.
   float sh_low_l_ = 0.0f, sh_low_r_ = 0.0f;
   float shGain_ = 1.0f, shA_ = 0.1f;
+  // Previous post-filter coefficients (for smoothing): a fader move changes
+  // the target coefficients abruptly, which clicks. We ramp the live
+  // coefficients toward the target each block so the change is gradual.
+  float lpfA_prev_ = 0.1f, hpfA_prev_ = 0.001f;
+  float hpfC0_prev_ = 1.002f, hpfC1_prev_ = -1.002f, hpfC2_prev_ = -0.002f;
+  float shGain_prev_ = 1.0f, shA_prev_ = 0.05f;
 };
