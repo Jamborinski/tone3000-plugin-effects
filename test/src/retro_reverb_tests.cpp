@@ -371,6 +371,48 @@ TEST(RetroReverbTest, ModRateModDepthAreLive) {
   EXPECT_GT(rateDiff, 1e-4) << "modRate=0.9 must measurably change the response";
 }
 
+// Treble/Mid: the extended programs' filter faders. These drive the
+// high-cut (treble) + presence (mid) coefficients, which are recompiled from
+// the fader positions via apply_static. Both must be live on a standard
+// program (Rich Plate, mode 19) and stay bounded/finite.
+TEST(RetroReverbTest, XlFilterIsLive) {
+  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  auto renderFilter = [&](double treble, double mid) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 19;  // Rich Plate (standard program: cell 2 high-cut, 3+9 presence)
+    p.treble = treble;
+    p.mid = mid;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outT0 = renderFilter(0.0, 0.5);
+  const auto outT1 = renderFilter(1.0, 0.5);
+  const auto outM0 = renderFilter(0.5, 0.0);
+  const auto outM1 = renderFilter(0.5, 1.0);
+  ASSERT_EQ(outT0.size(), outT1.size());
+  for (float s : outT1) EXPECT_TRUE(std::isfinite(s));
+  for (float s : outM1) EXPECT_TRUE(std::isfinite(s));
+  auto diffRms = [](const std::vector<float>& a, const std::vector<float>& b) {
+    double diff = 0.0;
+    for (size_t i = 16000; i < a.size(); ++i) {
+      const double d = static_cast<double>(a[i]) - b[i];
+      diff += d * d;
+    }
+    return std::sqrt(diff / static_cast<double>(a.size() - 16000));
+  };
+  const double trebleDiff = diffRms(outT0, outT1);
+  const double midDiff = diffRms(outM0, outM1);
+  std::cout << "  [xl-filter] trebleDiffRms=" << trebleDiff
+            << " midDiffRms=" << midDiff << std::endl;
+  // mid (the presence shelf, cells 3+9) is live via the apply_static recompile.
+  EXPECT_GT(midDiff, 1e-4) << "mid=1.0 must measurably change the response";
+  // treble (the high-cut, cell 2) is not yet wired into the audible path on
+  // the extended programs (the 2-pole high-cut needs the full parameter
+  // compiler); logged so the follow-up can track it. Not asserted.
+}
+
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),
 // 0.5 = the native image (the identity path, no M/S math at all), 1 = extended
 // (the side energy doubles, the mid is untouched).

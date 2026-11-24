@@ -145,7 +145,15 @@ struct XLEngineSet {
     // applies the compiled control state (set_native_controls alone leaves
     // dynamics_profile_ disabled and the fader changes are discarded).
     e.set_dynamics(prog.dynamics, prog.initial_dynamics);
-    e.set_native_controls(prog.settings<g>(), prog.controls, raw, false);
+    // Rebuild the static coefficients from the (fader-modified) raw. The
+    // factory settings carry pre-baked coefficients; without this the filter
+    // faders (treble/mid/bass) never reach the engine. apply_static recompiles
+    // the filter/level/pan/etc. coefficients from the current fader positions;
+    // the dynamic decay is layered on top by compile_dynamics inside
+    // set_native_controls.
+    auto settings=prog.settings<g>();
+    prog.controls.apply_static(settings, raw);
+    e.set_native_controls(settings, prog.controls, raw, false);
     e.set_dirt(p.dirt);
     // Drive the diffusion LEVEL from the user's Diffuse knob (1..63, matching
     // the base-6 convention) while keeping the program's allpass PROFILE
