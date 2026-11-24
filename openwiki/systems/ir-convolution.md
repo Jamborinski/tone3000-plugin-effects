@@ -23,6 +23,10 @@ sources:
     resource: repo://plugin/src/ProcessorModelLoader.cpp
   - id: openwiki-source-2cc0983ddb88288e69accf75
     resource: repo://plugin/ui/core/KnobScale.h
+  - id: openwiki-source-1a15a167cd5dc3b691b54618
+    resource: repo://plugin/ui/views/gallery/KernelPlot.h
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-323fe87bd1df0bede6a732eb
     resource: repo://test/src/convolution_reverb_tests.cpp
   - id: openwiki-source-a95d9a96cf87c30a610c9c3b
@@ -30,7 +34,7 @@ sources:
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-24T05:47:58.395Z
 ---
 
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:746303f2f8e2aea332c748ebbc3666ecbf87918763aa2c05ff1cb1c78cc0e81d",
+  "pageVersion": "sha256:7eac6de1892ad56e32a260ab76d21967a0500601c151604d69ce3b390acd1c55",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:cea2a454a6bc9a074993834c33444965b85d640ed1ce1b0e7f67af1e8c88185e"
+          "version": "repo-file-v1:sha256:12f500f5da44ac66680ffaa03305e55451a3468e3695758c6cb3d20a6335cfa1"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -110,7 +110,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -120,11 +120,11 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:9123544c17a75d95d25e7ef00250091a19e139b3606c54be381f2bbd7561130d"
+          "version": "repo-file-v1:sha256:462078d2a694f746cf0216515f578960ec8864369054dbd16ec4fd22731f6bb7"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:8ea0b694abf1e1aa9987595f6f43a5d965ff4af5f0d3c8f4a265088aa48614a5"
+          "version": "repo-file-v1:sha256:e0c42107eecd901d2256bf320f3a5e7996cf40ab195c011913f39e8ea5688460"
         }
       ]
     },
@@ -134,11 +134,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -162,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -172,7 +172,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -192,7 +192,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -202,7 +202,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -212,7 +212,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -226,17 +226,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
-        }
-      ]
-    },
-    {
-      "id": "claim_f0c127a5602e4e208f46f6c825583195",
-      "statement": "Conv strip header, m05125 layout (supersedes the 89afb4e right-aligned buttons and m04482's below-the-bar position): for a conv selection layoutStripKnobs places Load IR (120x22) and Export (58x22) at btnY=23 — the SAME Y as the CONVOLUTION mode bar (modeB_.setBounds(14, 23, nameW, 22)) — starting at btnX = 14 + nameW + 8 (nameW = jmax(0, jmin(W-248, 320))), i.e. inline with the bar in the gap its red annotation pointed at (NodeView.cpp:1470-1473). The IR name/time label (convIr_, 14 px) sits at (14, 47) and the KernelPlot at (14, plotTop, jmin(520, W-280), 56), plotTop = kStripHeadH + 6 + 18; the conv band height is budgeted in resized() (convBand = convStrip ? 78 : 0). startConvExportLoader (NodeView.cpp:1880): no IR in the block -> guard toast 'No IR loaded in this block' (the e2e-pinned path, the save dialog can't be driven headless); else a save-mode FileChooser defaulting to ~/Music/<irName>_exported_48k24/untitled.wav (untitled_exported_48k24 when the block has no IR name — spec spc-1792589064398-69352, mirrored by the tile at EffectTile.cpp:1244) and, on pick, chain.exportConvIr(blockId, dest, 24, 48000); a convExportChooser_ + g_irLoaderSeq token guard drops stale results. startConvIrLoader (NodeView.cpp:1807) runs the async juce::FileChooser (*.wav;*.wave;*.aiff;*.aif) -> chain.loadConvIr(blockId, file), same token guard. CLEAR LAW: refreshModeLine's non-conv branch hides convPlot_/convIr_/loadIr_ AND settingsExport_, so selecting another kind after a convolution block leaks nothing.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -246,7 +236,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -256,7 +246,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -278,7 +268,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -288,15 +278,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:8ea0b694abf1e1aa9987595f6f43a5d965ff4af5f0d3c8f4a265088aa48614a5"
+          "version": "repo-file-v1:sha256:e0c42107eecd901d2256bf320f3a5e7996cf40ab195c011913f39e8ea5688460"
         }
       ]
     },
@@ -306,7 +296,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
         }
       ]
     },
@@ -316,7 +306,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -326,7 +316,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -340,11 +330,11 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -358,11 +348,11 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
-          "version": "repo-file-v1:sha256:c2ede53b4372e78774b2a6ce5632f7668e36ea90d0d303d805074770a2eee977"
+          "version": "repo-file-v1:sha256:13faedee48ed0f71ff6c850d744c99eec05d1a8077f233855634e5f6a50c65fd"
         }
       ]
     },
@@ -376,7 +366,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
@@ -394,35 +384,41 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     },
     {
-      "id": "claim_1bf23f0101c7419a9904c5b8393b9d55",
-      "statement": "RetroReverb node strip: 14 knobs (3 trio + 11 effect) in a 2-row layout (2 rows of 7). layoutStripKnobs has an `else if (n >= 13)` branch for the 2-row layout. kMaxKnobs increased to 14 in NodeView.h. The 3-column mode dropdown (22 modes) and 3-column color dropdown (22 colors) replace the single-column lists. The effect is removed from paletteKinds() in NodeModel.cpp due to an audio path issue (block input zeroed when added to chain).",
+      "id": "claim_5dad6236aab34f32bb2273549f4147a4",
+      "statement": "Conv strip header (current, post top-left-preview rework): layoutStripKnobs' `conv && !cab && n==12` branch places the KernelPlot IR preview TOP-LEFT at (sx0, row1Y, 2*cW, kh+30) — columns 0-1 of row 1; row 1's 5 knobs (Mix/Dwell/Out/Dry/Time) occupy columns 2-6 at row1Y; row 2's 7 knobs (Pre/Start/End/Width/Mod/F In/F Out) occupy columns 0-6 at row1Y+kh+30+26. The Load IR/Export buttons + mode bar stay at the top (btnY=23); the IR name line (convIr_) is at (14, 47). resized() budgets the preview's extra 30px via convKnobBand (kh+56) + convBand (78). pullConvPreview sets convPlot_.setVisibleSeconds(2.0) (first 2s of the kernel stretched to the plot width). Supersedes the m05125 full-width top-plot layout.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:4dd1bc802cd2b9c4d0b9194acf33c5b5f3e4f5fdf838f74f5a880b95273f8fa9"
-        },
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+        }
+      ]
+    },
+    {
+      "id": "claim_a25e36e6611f41c8beb1e4ae693ec668",
+      "statement": "RetroReverb node strip: 14 knobs (3 trio Mix/Diffusion/Out + 11 effect) in a 2-row layout (2 rows of 7) via layoutStripKnobs' `else if (n >= 13)` branch; kMaxKnobs = 14 in NodeView.h. The mode menu covers 28 programs (6 base + 22 extended) via modeTable(kind) (numModes=28, param 'retroReverbMode' [lowercase-v], RetroReverb::modeName) rendered as a 4-column dropdown. The effect IS in paletteKinds() (NodeModel.cpp). Supersedes the earlier 22-mode 'removed from palette due to an audio-path issue' claim — that wet-silent issue was resolved by the Processor.cpp prepare/process dispatch fix.",
+      "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:1dc79f1c00b012763d014d27a660c8597f7e371abe300217b5167812ab3636fa"
+          "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h",
+          "version": "repo-file-v1:sha256:5659d5616899054a24cbcf5774afb7123f23e3209c1a9d72cec107cea8ed0cef"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:8b7ca44643e00c37a4034ae52cba254aee777267e421595d0c1813d2dd27a45e"
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-23T18:19:29.551Z"
+    "at": "2026-11-24T05:47:58.395Z"
   }
 }

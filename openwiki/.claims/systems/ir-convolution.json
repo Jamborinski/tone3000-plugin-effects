@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8410eff23629eaf33c14e4def9b19ab23d53ed627e972609085061bbc0b0b270",
+  "pageVersion": "sha256:6f84586378cc8396369635136d6846e4be9c62aaacc94a07e3ae3291208227f4",
   "claims": [
     {
       "id": "claim_63767cf697ac4d45bfd45cb93f9a268b",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:6ba4b56a09f8618cfac51bb4a6b7d48a7368493db477bd94ad0cb17c46802a7f"
         },
         {
           "resource": "repo://plugin/include/ChainDomain.h",
@@ -78,11 +78,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
+          "version": "repo-file-v1:sha256:087d1014fd356a34fe67ec205cfac0864532f15952b8f8f736b1e7162834ac4d"
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:feca7bd247907818ea7e9fe94131a9c608a265d0f383470e25e49753af7779c2"
+          "version": "repo-file-v1:sha256:de2d9565fae1298601bd0c4e0e219d29a7b9cba6a89940f499b3cf7b4b570e26"
         }
       ]
     },
@@ -128,7 +128,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:f4c71e2d807208c4a7d751a56a9a32e983b84f6d26f5248ede61d7bf7e6427f4"
+          "version": "repo-file-v1:sha256:087d1014fd356a34fe67ec205cfac0864532f15952b8f8f736b1e7162834ac4d"
         },
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
@@ -182,7 +182,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:089093cf59f89f2cbecb027552a390894f818418b8f0bf7cd7e162507bc1bb62"
+          "version": "repo-file-v1:sha256:6ba4b56a09f8618cfac51bb4a6b7d48a7368493db477bd94ad0cb17c46802a7f"
         },
         {
           "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h",
@@ -193,10 +193,24 @@
           "version": "repo-file-v1:sha256:b500742036fc1711814546934864119de97f9ae99c96b573ef376fe7595837d6"
         }
       ]
+    },
+    {
+      "id": "claim_52dfe8899cd046649628ae72afa3c65b",
+      "statement": "The Conv Reverb face's IR waveform preview (KernelPlot, plugin/ui/views/gallery/KernelPlot.h) renders the loaded IR's per-sample peak amplitude as a filled envelope region. A setVisibleSeconds(n) crop (n>0) shows only the FIRST n seconds of the kernel stretched to the plot width (the conv face sets 2.0 s in pullConvPreview), so a long reverb IR shows its attack + initial decay rather than the whole tail; n<=0 shows the full kernel. The envelope is peak-normalized (max|env| -> 1.0, 0.025 if empty) with a 0.5 s attack fade-in overlay (the pre-delay ramp the engine applies at playback start). Strip layout (NodeView.cpp layoutStripKnobs, conv && !cab && n==12 branch): the preview sits TOP-LEFT at columns 0-1 of row 1 (setBounds(sx0, row1Y, 2*cW, kh+30)); row 1's 5 knobs (Mix/Dwell/Out/Dry/Time) occupy columns 2-6, and row 2's 7 knobs (Pre/Start/End/Width/Mod/F In/F Out) occupy columns 0-6 at row1Y+kh+30+26. resized() budgets the preview's extra 30px via convKnobBand (kh+56, not kh+26). The dual-IR Cabinet face keeps its two top plots (Level A/B) unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/gallery/KernelPlot.h",
+          "version": "repo-file-v1:sha256:62faa95bd062fb7287710bacd9b998cc063fec4335ebb22dd00f8c0d135962d1"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:1a103ec59cb479ad713ccfa1731bd6467f46663b2601b7be54f444410f0fe338"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T00:37:12.790Z"
+    "at": "2026-11-24T05:47:58.395Z"
   }
 }
