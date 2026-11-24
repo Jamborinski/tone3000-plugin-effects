@@ -8,7 +8,7 @@ namespace retroreverb::xl {
 // The fader values the block drives on an extended program. Mapped onto the
 // program's 48 raw fader slots + the separate dirt/diffusion/mod paths.
 struct XlParams {
-  float decay=0.5f, pre=0.2f, diffusion=0.15f, dirt=0.0f;
+  float decay=0.5f, treble=0.5f, pre=0.2f, diffusion=0.15f, dirt=0.0f;
 };
 // The program's factory fader state, rebuilt from its UI pages (cell -> raw).
 static std::array<uint8_t,48> factoryRaw(const ProgramData& prog) noexcept {
@@ -30,6 +30,16 @@ static void applyFaders(const ProgramData& prog, std::array<uint8_t,48>& raw,
   for (const auto& sl : prog.controls.slots)
     if (sl.kind==ControlKind::predelay && sl.cell<48)
       raw[sl.cell]=(uint8_t)(p.pre*254.0f);
+  // treble -> cell 2 (a high-cut on the programs where cell 2 is a filter).
+  // 0.5 = the program's default cut; up = brighter (less cut), down = darker.
+  // Programs whose filters live in the 30..39 cells (chorus/delay) have no
+  // cell-2 filter, so leave it untouched there.
+  for (const auto& sl : prog.controls.slots)
+    if (sl.kind==ControlKind::filter && sl.cell==2) {
+      const float c2 = raw[2];
+      raw[2] = (uint8_t)(std::min(254.0f, c2 * 2.0f * (1.0f - p.treble)));
+      break;
+    }
 }
 
 struct XLEngineSet {

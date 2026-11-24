@@ -97,6 +97,7 @@ void RetroReverb::setParams(const Params& next) {
     // the separate dirt/diffusion paths. The tone slots stay at factory values.
     retroreverb::xl::XlParams xp;
     xp.decay = static_cast<float>(params_.decay);
+    xp.treble = static_cast<float>(params_.treble);
     xp.pre = static_cast<float>(params_.pre);
     xp.diffusion = static_cast<float>(params_.diffusion);
     xp.dirt = static_cast<float>(params_.dirt);
