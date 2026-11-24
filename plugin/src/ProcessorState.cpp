@@ -293,7 +293,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("retroReverbBass", block.retroReverbBass, nullptr);
       blockState.setProperty("retroReverbModRate", block.retroReverbModRate, nullptr);
       blockState.setProperty("retroReverbModDepth", block.retroReverbModDepth, nullptr);
-      blockState.setProperty("retroReverbDamp", block.retroReverbDamp, nullptr);
+      blockState.setProperty("retroReverbDirt", block.retroReverbDirt, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
       blockState.setProperty("compKnee", block.compKnee, nullptr);
@@ -572,7 +572,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverbBass = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbBass", 0.5)));
       block.retroReverbModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModRate", 0.25)));
       block.retroReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModDepth", 0.4)));
-      block.retroReverbDamp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDamp", 0.0)));
+      block.retroReverbDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDirt", 0.0)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));

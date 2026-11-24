@@ -2315,12 +2315,12 @@ void NodeView::openModeMenu() {
 }
 
 // The six authentic 224 factory presets, extracted from the original firmware
-// (each program's real factory control values). damp is 0 for all: the 224 has
+// (each program's real factory control values). dirt is 0 for all: the 224 has
 // no dirt control (that is our analog-model addition).
 struct RetroPreset {
   const char* name;
   int mode;
-  double decay, pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, damp,
+  double decay, pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, dirt,
       width;
 };
 // The ten built-in presets: a Default (the factory knob positions) plus the
@@ -2358,7 +2358,7 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
       {"retroReverbBass", b.retroReverbBass},
       {"retroReverbModRate", b.retroReverbModRate},
       {"retroReverbModDepth", b.retroReverbModDepth},
-      {"retroReverbDamp", b.retroReverbDamp},
+      {"retroReverbDirt", b.retroReverbDirt},
       {"retroReverbWidth", b.retroReverbWidth},
   };
 }
@@ -2382,7 +2382,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"retroReverbBass", p.bass},
         {"retroReverbModRate", p.modRate},
         {"retroReverbModDepth", p.modDepth},
-        {"retroReverbDamp", p.damp},
+        {"retroReverbDirt", p.dirt},
         {"retroReverbWidth", p.width},
     };
     out.push_back(std::move(pr));

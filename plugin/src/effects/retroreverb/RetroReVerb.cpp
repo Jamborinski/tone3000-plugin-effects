@@ -84,7 +84,7 @@ void RetroReverb::setParams(const Params& next) {
   params_.bass = juce::jlimit(0.0, 1.0, params_.bass);
   params_.modRate = juce::jlimit(0.0, 1.0, params_.modRate);
   params_.modDepth = juce::jlimit(0.0, 1.0, params_.modDepth);
-  params_.damp = juce::jlimit(0.0, 1.0, params_.damp);
+  params_.dirt = juce::jlimit(0.0, 1.0, params_.dirt);
   params_.width = juce::jlimit(0.0, 1.0, params_.width);
   if (!prepared_) return;
 
@@ -92,7 +92,17 @@ void RetroReverb::setParams(const Params& next) {
   // 22 extended characters run their prepared factory control state; Mix and
   // Width (applied in process()) are the shared, always-live controls.
   const unsigned mode = static_cast<unsigned>(params_.mode);
-  if (mode >= 6) return;
+  if (mode >= 6) {
+    // Extended character: drive the program's raw faders (decay/pre-delay) +
+    // the separate dirt/diffusion paths. The tone slots stay at factory values.
+    retroreverb::xl::XlParams xp;
+    xp.decay = static_cast<float>(params_.decay);
+    xp.pre = static_cast<float>(params_.pre);
+    xp.diffusion = static_cast<float>(params_.diffusion);
+    xp.dirt = static_cast<float>(params_.dirt);
+    if (auto* b = loadSharedXlBank()) xl_.setControls(mode - 6, *b, xp);
+    return;
+  }
   retroreverb::Controls c;
   c.bass = 1 + static_cast<int>(params_.bass * 30.0);           // 1..31
   c.mid = static_cast<int>(params_.mid * 31.0);                 // 0..31
@@ -120,7 +130,7 @@ void RetroReverb::setParams(const Params& next) {
   p.analog = true;
   p.output_left = 0;   // front outputs
   p.output_right = 2;
-  p.dirt = static_cast<float>(juce::jlimit(0.0, 1.0, params_.damp));
+  p.dirt = static_cast<float>(juce::jlimit(0.0, 1.0, params_.dirt));
   engine_.set_parameters(p);
 }
 

@@ -205,7 +205,7 @@ ChainItem parseItem(const juce::var& v) {
     item.retroReverbBass = num(v["params"], "retroReverbBass", 0.5);
     item.retroReverbModRate = num(v["params"], "retroReverbModRate", 0.25);
     item.retroReverbModDepth = num(v["params"], "retroReverbModDepth", 0.4);
-    item.retroReverbDamp = num(v["params"], "retroReverbDamp", 0.0);
+    item.retroReverbDirt = num(v["params"], "retroReverbDirt", 0.0);
     item.retroReverbWidth = num(v["params"], "retroReverbWidth", 0.5);
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);

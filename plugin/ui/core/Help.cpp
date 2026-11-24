@@ -335,7 +335,7 @@ std::map<Key, String> buildTable() {
   t[Key::retroReverbBass] = knobDesktop("Bass", "the low-band level of the reverb tone, 0 = none, 1 = full.");
   t[Key::retroReverbModRate] = knobDesktop("ModRate", "the modulation period: how fast the reverb slowly warms and shifts. 0 = fastest, 1 = slowest.");
   t[Key::retroReverbModDepth] = knobDesktop("ModDepth", "the modulation step depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
-  t[Key::retroReverbDamp] = knobDesktop("Damp", "the output darkening (dirt): 0 = clean, 1 = dark/gritty.");
+  t[Key::retroReverbDirt] = knobDesktop("Dirt", "the converter's analog/digital character: 0 = clean digital boundary, 1 = full analog dirt (gritty).");
   t[Key::retroReverbWidth] = knobDesktop("Width", "the stereo image width: 0 = mono, 0.5 = native, 1 = extended.");
   t[Key::effectWave] = knobDesktop("Shape", "chorus LFO shape: Sine, Triangle, Saw, Saw (Down) or Square.");
   t[Key::effectBpm] = knobDesktop("BPM", "tempo for synced notes, 60-240 BPM.");

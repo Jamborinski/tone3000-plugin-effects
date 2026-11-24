@@ -185,7 +185,7 @@ struct ChainItem {
   double retroReverbBass = 0.5;      // 0..1
   double retroReverbModRate = 0.25;  // 0..1
   double retroReverbModDepth = 0.4;  // 0..1
-  double retroReverbDamp = 0.0;      // 0..1
+  double retroReverbDirt = 0.0;      // 0..1
   double retroReverbWidth = 0.5;   // 0..1 (M/S width)
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)

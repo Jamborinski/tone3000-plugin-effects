@@ -5,6 +5,33 @@ namespace retroreverb::xl {
 // One prepared native engine per extended character (22 graphs). prepareAll()
 // arms every engine from the bank; resetAll() clears state and re-arms; process()
 // dispatches by index (0..21), wet-only (the block's Mix adds the dry).
+// The fader values the block drives on an extended program. Mapped onto the
+// program's 48 raw fader slots + the separate dirt/diffusion/mod paths.
+struct XlParams {
+  float decay=0.5f, pre=0.2f, diffusion=0.15f, dirt=0.0f;
+};
+// The program's factory fader state, rebuilt from its UI pages (cell -> raw).
+static std::array<uint8_t,48> factoryRaw(const ProgramData& prog) noexcept {
+  std::array<uint8_t,48> raw{};
+  for (unsigned p=0; p<prog.page_count; ++p)
+    for (unsigned s=0; s<6; ++s) {
+      const unsigned cell=prog.pages[p].cells[s];
+      if (cell<48) raw[cell]=prog.pages[p].raw[s];
+    }
+  return raw;
+}
+// Map the block's faders onto the program's raw slots. Decay is the consistent
+// low/mid cells (0/1); pre-delay is the program's predelay slot(s); the tone
+// slots stay at their factory values (the filter cell layout is per-program).
+static void applyFaders(const ProgramData& prog, std::array<uint8_t,48>& raw,
+                        const XlParams& p) noexcept {
+  raw[0]=(uint8_t)(p.decay*254.0f);
+  raw[1]=(uint8_t)(p.decay*254.0f);
+  for (const auto& sl : prog.controls.slots)
+    if (sl.kind==ControlKind::predelay && sl.cell<48)
+      raw[sl.cell]=(uint8_t)(p.pre*254.0f);
+}
+
 struct XLEngineSet {
   Native48<Graph::concert> e0;  Native48<Graph::bright_hall> e1;  Native48<Graph::dark_hall> e2;  Native48<Graph::plate> e3;  Native48<Graph::room> e4;  Native48<Graph::rich_chamber> e5;  Native48<Graph::small_room> e6;  Native48<Graph::chamber> e7;  Native48<Graph::dark_chamber> e8;  Native48<Graph::inverse_room> e9;  Native48<Graph::small_plate> e10;  Native48<Graph::cd_plate_a> e11;  Native48<Graph::cd_plate_b> e12;  Native48<Graph::rich_plate> e13;  Native48<Graph::chorus_echo> e14;  Native48<Graph::resonant_chords> e15;  Native48<Graph::multiband_delay> e16;  Native48<Graph::hall_hall> e17;  Native48<Graph::plate_plate> e18;  Native48<Graph::plate_hall> e19;  Native48<Graph::plate_chorus> e20;  Native48<Graph::rich_split> e21;
   bool prepareAll(const Bank& bank) noexcept {
@@ -80,6 +107,42 @@ struct XLEngineSet {
       case 19: e19.process(l, r, ol, or_, true); break;
       case 20: e20.process(l, r, ol, or_, true); break;
       case 21: e21.process(l, r, ol, or_, true); break;
+      default: break;
+    }
+  }
+  template<Graph g, unsigned idx>
+  static void setControlsImpl(Native48<g>& e, const Bank& bank, const XlParams& p) noexcept {
+    const auto& prog=bank.programs[idx];
+    auto raw=factoryRaw(prog);
+    applyFaders(prog, raw, p);
+    e.set_native_controls(prog.settings<g>(), prog.controls, raw, false);
+    e.set_dirt(p.dirt);
+    e.set_diffusion(prog.diffusion, (uint8_t)(p.diffusion*63.0f));
+  }
+  void setControls(unsigned index, const Bank& bank, const XlParams& p) noexcept {
+    switch (index) {
+      case 0: setControlsImpl<Graph::concert,0>(e0,bank,p); break;
+      case 1: setControlsImpl<Graph::bright_hall,1>(e1,bank,p); break;
+      case 2: setControlsImpl<Graph::dark_hall,2>(e2,bank,p); break;
+      case 3: setControlsImpl<Graph::plate,3>(e3,bank,p); break;
+      case 4: setControlsImpl<Graph::room,4>(e4,bank,p); break;
+      case 5: setControlsImpl<Graph::rich_chamber,5>(e5,bank,p); break;
+      case 6: setControlsImpl<Graph::small_room,6>(e6,bank,p); break;
+      case 7: setControlsImpl<Graph::chamber,7>(e7,bank,p); break;
+      case 8: setControlsImpl<Graph::dark_chamber,8>(e8,bank,p); break;
+      case 9: setControlsImpl<Graph::inverse_room,9>(e9,bank,p); break;
+      case 10: setControlsImpl<Graph::small_plate,10>(e10,bank,p); break;
+      case 11: setControlsImpl<Graph::cd_plate_a,11>(e11,bank,p); break;
+      case 12: setControlsImpl<Graph::cd_plate_b,12>(e12,bank,p); break;
+      case 13: setControlsImpl<Graph::rich_plate,13>(e13,bank,p); break;
+      case 14: setControlsImpl<Graph::chorus_echo,14>(e14,bank,p); break;
+      case 15: setControlsImpl<Graph::resonant_chords,15>(e15,bank,p); break;
+      case 16: setControlsImpl<Graph::multiband_delay,16>(e16,bank,p); break;
+      case 17: setControlsImpl<Graph::hall_hall,17>(e17,bank,p); break;
+      case 18: setControlsImpl<Graph::plate_plate,18>(e18,bank,p); break;
+      case 19: setControlsImpl<Graph::plate_hall,19>(e19,bank,p); break;
+      case 20: setControlsImpl<Graph::plate_chorus,20>(e20,bank,p); break;
+      case 21: setControlsImpl<Graph::rich_split,21>(e21,bank,p); break;
       default: break;
     }
   }

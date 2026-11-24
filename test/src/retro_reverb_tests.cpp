@@ -158,7 +158,7 @@ TEST(RetroReverbTest, ParamsClamp) {
   p.bass = 9.0;
   p.modRate = -1.0;
   p.modDepth = 9.0;
-  p.damp = -1.0;
+  p.dirt = -1.0;
   p.width = 9.0;
   d.setParams(p);
   EXPECT_EQ(d.params().mode, RetroReverb::kNumModes - 1);
@@ -171,7 +171,7 @@ TEST(RetroReverbTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().bass, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modRate, 0.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 1.0);
-  EXPECT_DOUBLE_EQ(d.params().damp, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().dirt, 0.0);
   EXPECT_DOUBLE_EQ(d.params().width, 1.0);
 }
 
@@ -183,18 +183,18 @@ TEST(RetroReverbTest, ZeroLatency) {
 }
 
 // P2: every program stays bounded + finite over the stability-relevant knob
-// edges: decay {0, .5, 1} x damp {0, 1}.
+// edges: decay {0, .5, 1} x dirt {0, 1}.
 TEST(RetroReverbTest, AllProgramsBoundedFinite) {
   const auto in = burstThenSilence(0.4f, 256, 8192);
   for (int mode = 0; mode < RetroReverb::kNumModes; ++mode) {
     for (double decay = 0.0; decay <= 1.0001; decay += 0.5) {
-      for (double damp = 0.0; damp <= 1.0001; damp += 1.0) {
+      for (double dirt = 0.0; dirt <= 1.0001; dirt += 1.0) {
         RetroReverb d;
         d.prepare(kFs);
         RetroReverb::Params p;
         p.mode = mode;
         p.decay = decay;
-        p.damp = damp;
+        p.dirt = dirt;
         d.setParams(p);
         const auto out = render(d, in);
         for (float s : out)
@@ -274,28 +274,62 @@ TEST(RetroReverbTest, PreDelayIsLive) {
 }
 
 // P5: the converter dirt (Damp) audibly changes the tail while keeping it
-// bounded: the damp=1 render differs from damp=0 and stays finite/bounded.
+// bounded: the dirt=1 render differs from dirt=0 and stays finite/bounded.
 TEST(RetroReverbTest, DampChangesTone) {
   const auto in = burstThenSilence(0.5f, 16000, 8192);
-  auto renderDamp = [&](double damp) {
+  auto renderDirt = [&](double dirt) {
     RetroReverb d;
     d.prepare(kFs);
     RetroReverb::Params p;
     p.mode = 0;
-    p.damp = damp;
+    p.dirt = dirt;
     d.setParams(p);
     return render(d, in);
   };
-  const auto outClean = renderDamp(0.0);
-  const auto outDirty = renderDamp(1.0);
+  const auto outClean = renderDirt(0.0);
+  const auto outDirty = renderDirt(1.0);
   ASSERT_EQ(outClean.size(), outDirty.size());
   double diff = 0.0;
   for (size_t i = 16000; i < outClean.size(); ++i)
     diff += std::abs(static_cast<double>(outClean[i]) - outDirty[i]);
-  EXPECT_GT(diff, 1.0) << "damp=1 must audibly change the tail";
+  EXPECT_GT(diff, 1.0) << "dirt=1 must audibly change the tail";
   EXPECT_LT(peak(outDirty), 100.0f);
   for (float s : outDirty)
     EXPECT_TRUE(std::isfinite(s));
+}
+
+// The extended (XL) programs' faders are live too: driving an extended
+// program's decay measurably changes its response while keeping it bounded +
+// finite. (Before the control mapping, extended programs ignored every fader.)
+TEST(RetroReverbTest, XlDecayIsLive) {
+  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  auto renderXl = [&](double decay) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 6;  // first extended program
+    p.decay = decay;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outA = renderXl(0.1);
+  const auto outB = renderXl(0.9);
+  ASSERT_EQ(outA.size(), outB.size());
+  EXPECT_LT(peak(outA), 100.0f);
+  EXPECT_LT(peak(outB), 100.0f);
+  for (float s : outB) EXPECT_TRUE(std::isfinite(s));
+  double diff = 0.0, base = 0.0;
+  for (size_t i = 16000; i < outA.size(); ++i) {
+    const double d = static_cast<double>(outA[i]) - outB[i];
+    diff += d * d;
+    base += static_cast<double>(outA[i]) * outA[i];
+  }
+  const double n = static_cast<double>(outA.size() - 16000);
+  const double diffRms = std::sqrt(diff / n);
+  const double baseRms = std::sqrt(base / n);
+  std::cout << "  [xl-decay] baseRms=" << baseRms << " diffRms=" << diffRms << std::endl;
+  EXPECT_GT(baseRms, 1e-5);
+  EXPECT_GT(diffRms, 0.05 * baseRms) << "XL decay=0.9 must measurably change the response";
 }
 
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),

@@ -43,7 +43,7 @@
  *   bass      -> tail table bass axis 1..31
  *   modRate   -> modulation period 1..15 (shorter = faster)
  *   modDepth  -> modulation step 1..64
- *   damp      -> converter dirt 0..1 (0 = clean digital boundary)
+ *   dirt      -> converter dirt 0..1 (0 = clean digital boundary)
  *
  * The prepared bank (kBankData, ~120 KB) holds per-program coefficient
  * tables, delay offsets, pre-delay tables, modulation descriptors/sequence
@@ -82,7 +82,7 @@ class RetroReverb {
     double bass = 0.5;       // 0..1 -> 1..31
     double modRate = 0.25;   // 0..1 -> modulation period 1..15
     double modDepth = 0.4;   // 0..1 -> modulation step 1..64
-    double damp = 0.0;       // 0..1 -> converter dirt
+    double dirt = 0.0;       // 0..1 -> converter dirt
     double width = 0.5;      // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
   };
 

@@ -448,14 +448,14 @@ struct ChainBlock {
   double retroReverbBass = 0.5;     // 0..1 (low-band level)
   double retroReverbModRate = 0.25; // 0..1 (modulation period, fast..slow)
   double retroReverbModDepth = 0.4; // 0..1 (modulation step depth)
-  double retroReverbDamp = 0.0;     // 0..1 (output dirt / darkening)
+  double retroReverbDirt = 0.0;     // 0..1 (output dirt / darkening)
   double retroReverbWidth = 0.5;    // 0..1 (M/S width: 0=mono, 0.5=unity, 1=extended)
   RetroReverb::Params retroReverbParams() const {
     // ORDER MUST MATCH RetroReverb::Params exactly (positional): {mode, decay,
-    //  pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, damp, width}.
+    //  pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, dirt, width}.
     return {retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion,
             retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass,
-            retroReverbModRate, retroReverbModDepth, retroReverbDamp, retroReverbWidth};
+            retroReverbModRate, retroReverbModDepth, retroReverbDirt, retroReverbWidth};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
