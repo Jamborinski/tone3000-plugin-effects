@@ -162,7 +162,7 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   // ramps the cutoff down to ~1.5 kHz (dark).
   float lpfFc;
   if (params_.treble >= 0.5) lpfFc = 20000.0f;
-  else lpfFc = 1500.0f * std::pow(20000.0f / 1500.0f, static_cast<float>(params_.treble * 2.0));
+  else lpfFc = 3000.0f * std::pow(20000.0f / 3000.0f, static_cast<float>(params_.treble * 2.0));
   const float lpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * lpfFc / 48000.0f);
   // Crossover: a unity-gain one-pole HPF that trims the low-end rumble. 0.5
   // and up are neutral (~20 Hz, no cut); the lower half ramps the cutoff up
@@ -170,7 +170,7 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   // neutral setting is flat, not a narrow band-pass.
   float hpfFc;
   if (params_.crossover >= 0.5) hpfFc = 20.0f;
-  else hpfFc = 20.0f * std::pow(10.0f, static_cast<float>((0.5 - params_.crossover) * 2.0));
+  else hpfFc = 20.0f * std::pow(5.0f, static_cast<float>((0.5 - params_.crossover) * 2.0));
   const float hpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * hpfFc / 48000.0f);
   const float hpfC0 = 1.0f + hpfA, hpfC1 = -(1.0f + hpfA), hpfC2 = 1.0f - hpfA;
   // Bass: a one-pole low-shelf at 200 Hz. 0.5 = 0 dB (flat); the knob spans

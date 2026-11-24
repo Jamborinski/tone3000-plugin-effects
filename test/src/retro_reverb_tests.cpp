@@ -407,6 +407,55 @@ TEST(RetroReverbTest, BareProgramModIsLive) {
 // high-cut (treble) + presence (mid) coefficients, which are recompiled from
 // the fader positions via apply_static. Both must be live on a standard
 // program (Rich Plate, mode 19) and stay bounded/finite.
+// Calibration: measure each reference (same-type) preset's wet magnitude at a
+// few frequencies across the treble/crossover/bass fader extremes. Prints the
+// per-frequency response so we can fit the per-type post-filter parameters.
+TEST(RetroReverbTest, CalibrateReferencePresets) {
+  const double kFsT = 48000.0;
+  const double kFreqs[] = {50,100,200,500,1000,2000,5000,10000,20000};
+  const int kNumFreqs = 9;
+  struct Ref { int mode; const char* name; };
+  const Ref kRefs[] = {{6,"hall"},{9,"plate"},{10,"room"},{13,"chamber"},{20,"chorus"},{26,"split"}};
+  auto single = [&](int mode, double freq, double treble, double bass, double cross) -> double {
+    RetroReverb d; d.prepare((int)kFsT);
+    RetroReverb::Params p; p.mode = mode;
+    p.treble = treble; p.bass = bass; p.crossover = cross;
+    d.setParams(p);
+    const int total = (int)(kFsT * 1.5);
+    const int settle = (int)(total * 0.75);
+    double acc = 0.0; int cnt = 0;
+    const int block = 512;
+    juce::AudioBuffer<float> buf(1, block);
+    for (int off = 0; off < total; off += block) {
+      const int n = (int)std::min((size_t)block, (size_t)(total - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const int smp = off + i;
+        buf.setSample(0, i, (float)std::sin(2.0 * M_PI * freq * smp / kFsT));
+      }
+      d.process(buf);
+      if (off >= settle)
+        for (int i = 0; i < n; ++i) { const float v = buf.getSample(0,i); acc += (double)v*v; ++cnt; }
+    }
+    return cnt ? std::sqrt(acc / cnt) : 0.0;
+  };
+  for (const auto& ref : kRefs) {
+    for (int f = 0; f < kNumFreqs; ++f) {
+      const double mT0 = single(ref.mode, kFreqs[f], 0.0, 0.5, 0.5);
+      const double mT1 = single(ref.mode, kFreqs[f], 1.0, 0.5, 0.5);
+      const double mC0 = single(ref.mode, kFreqs[f], 0.5, 0.5, 0.0);
+      const double mC1 = single(ref.mode, kFreqs[f], 0.5, 0.5, 1.0);
+      const double mB0 = single(ref.mode, kFreqs[f], 0.5, 0.0, 0.5);
+      const double mB1 = single(ref.mode, kFreqs[f], 0.5, 1.0, 0.5);
+      std::cout << "  [cal] " << ref.name << " f=" << kFreqs[f]
+        << "  T0=" << mT0 << " T1=" << mT1
+        << "  C0=" << mC0 << " C1=" << mC1
+        << "  B0=" << mB0 << " B1=" << mB1 << std::endl;
+    }
+  }
+  SUCCEED();
+}
+
 TEST(RetroReverbTest, XlFilterIsLive) {
   const auto in = burstThenSilence(0.5f, 16000, 8192);
   auto renderFilter = [&](double treble, double mid) {
