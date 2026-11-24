@@ -341,6 +341,17 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("springStages", block.springStages, nullptr);
       blockState.setProperty("springModRate", block.springModRate, nullptr);
       blockState.setProperty("springModDepth", block.springModDepth, nullptr);
+      // OceanReverb (EffectKind::OceanReverb) -- all stored 0..1.
+      blockState.setProperty("oceanSize", block.oceanSize, nullptr);
+      blockState.setProperty("oceanFeedback", block.oceanFeedback, nullptr);
+      blockState.setProperty("oceanDamping", block.oceanDamping, nullptr);
+      blockState.setProperty("oceanLoCut", block.oceanLoCut, nullptr);
+      blockState.setProperty("oceanPreDiffuse", block.oceanPreDiffuse, nullptr);
+      blockState.setProperty("oceanTankDiffuse", block.oceanTankDiffuse, nullptr);
+      blockState.setProperty("oceanModRate", block.oceanModRate, nullptr);
+      blockState.setProperty("oceanModDepth", block.oceanModDepth, nullptr);
+      blockState.setProperty("oceanSpread", block.oceanSpread, nullptr);
+      blockState.setProperty("oceanBloom", block.oceanBloom, nullptr);
       blockState.setProperty("convGain", block.convGain, nullptr);
       blockState.setProperty("convDry", block.convDry, nullptr);
       blockState.setProperty("convWidth", block.convWidth, nullptr);
@@ -595,6 +606,17 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.springStages = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springStages", 0.12)));
       block.springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModRate", 0.05)));
       block.springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModDepth", 0.4)));
+      // OceanReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
+      block.oceanSize = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSize", 0.5)));
+      block.oceanFeedback = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanFeedback", 0.58)));
+      block.oceanDamping = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanDamping", 0.3)));
+      block.oceanLoCut = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanLoCut", 0.1)));
+      block.oceanPreDiffuse = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanPreDiffuse", 0.65)));
+      block.oceanTankDiffuse = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanTankDiffuse", 0.53)));
+      block.oceanModRate = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanModRate", 0.48)));
+      block.oceanModDepth = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanModDepth", 0.08)));
+      block.oceanSpread = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSpread", 0.3)));
+      block.oceanBloom = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanBloom", 0.0)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -743,6 +765,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                                   block.compClip, block.compKnee, block.compType});
       block.reverb.setParams(block.reverbParams());
       block.springReverb.setParams(block.springReverbParams());
+      block.oceanReverb.setParams(block.oceanReverbParams());
       block.wave.setParams({block.waveLevel, block.waveShape, block.waveMode, block.waveBurstRate, block.waveBurstMs});
       {
         const double db = Volume::kMinDb + block.volume * (Volume::kMaxDb - Volume::kMinDb);

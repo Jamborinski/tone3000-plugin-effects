@@ -17,6 +17,7 @@
 #include "RetroReverb.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
+#include "OceanReverb.h"
 #include "Tremolo.h"
 #include "Compressor.h"
 #include "Reverb.h"
@@ -35,7 +36,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -49,6 +50,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Overdrive) return "overdrive";
   if (kind == EffectKind::RetroReverb) return "retroreverb";
   if (kind == EffectKind::SpringReverb) return "springReverb";
+  if (kind == EffectKind::OceanReverb) return "oceanReverb";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -64,6 +66,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "overdrive") return EffectKind::Overdrive;
   if (s == "retroreverb") return EffectKind::RetroReverb;
   if (s == "springReverb") return EffectKind::SpringReverb;
+  if (s == "oceanReverb") return EffectKind::OceanReverb;
   return EffectKind::Delay;
 }
 
@@ -586,6 +589,26 @@ struct ChainBlock {
             springSpread, springPitch, springCoils, springStages,
             springModRate, springModDepth};
   }
+  // OceanReverb (EffectKind::OceanReverb): the 32-line FDN reverb (see
+  // OceanReverb.h), cloned from the open-source Aquaton FDN reverb. All params
+  // normalised 0..1; the engine derives the real units (delay scale, Hz,
+  // sample depths) itself, so the stored value never escapes the 0..1 clamp
+  // (round-trip gate). ORDER MUST MATCH OceanReverb::Params (positional).
+  double oceanSize = 0.5;        // 0..1 -> FDN base-delay scale (0.1..4x)
+  double oceanFeedback = 0.58;   // 0..1 -> feedback (tail length)
+  double oceanDamping = 0.3;     // 0..1 -> high-freq loss (0 bright, 1 dark)
+  double oceanLoCut = 0.1;       // 0..1 -> low-freq cut (0..~2 kHz)
+  double oceanPreDiffuse = 0.65; // 0..1 -> input diffusion density
+  double oceanTankDiffuse = 0.53;// 0..1 -> per-line tank diffusion density
+  double oceanModRate = 0.48;    // 0..1 -> mod rate (log, ~0.01..8 Hz)
+  double oceanModDepth = 0.08;   // 0..1 -> mod depth (0..50 samples)
+  double oceanSpread = 0.3;      // 0..1 -> stereo spread / width
+  double oceanBloom = 0.0;       // 0..1 -> bloom panning amount
+  OceanReverb::Params oceanReverbParams() const {
+    // ORDER MUST MATCH OceanReverb::Params exactly (positional).
+    return {oceanSize, oceanFeedback, oceanDamping, oceanLoCut, oceanPreDiffuse,
+            oceanTankDiffuse, oceanModRate, oceanModDepth, oceanSpread, oceanBloom};
+  }
   // Convolution (EffectKind::Convolution): IR-driven convolution reverb (see
   // ConvolutionReverb.h). Five user controls, all normalised except the two
   // trim times (seconds of the raw IR). Pre-delay, fades and fade curves run
@@ -702,6 +725,7 @@ struct ChainBlock {
   Compressor compressor;
   Reverb reverb;
   SpringReverb springReverb;
+  OceanReverb oceanReverb;
   ConvolutionReverb conv;
   IRCabinet cab;
   Wave wave;

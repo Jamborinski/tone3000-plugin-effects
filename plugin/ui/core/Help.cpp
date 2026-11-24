@@ -281,6 +281,18 @@ std::map<Key, String> buildTable() {
   t[Key::reverbBass] = knobDesktop("Bass", "Chamber: the extended low-frequency tail (bass outlasts the high end).");
   t[Key::reverbBuild] = knobDesktop("Build", "Hall: the long wide early build-up (lateral energy = the spatial impression).");
   t[Key::reverbSpace] = knobDesktop("Space", "Hall: the air / lateral width of the space.");
+  // Ocean Reverb (the 16-line FDN wash) — dedicated copy; the generic effect*/plate keys
+  // misdescribed these controls (chorus tone, chorus depth, plate bloom, ...).
+  t[Key::oceanSize] = knobDesktop("Size", "scales every FDN line's base delay (0.1x-4x) -- bigger = a longer, more spacious wash.");
+  t[Key::oceanFeedback] = knobDesktop("Feedback", "how hard the diffusion network feeds back into itself -- more = a longer, denser tail (0.58 ~ the reference setting).");
+  t[Key::oceanDamping] = knobDesktop("Damp", "high-frequency loss on the wash -- 0 = bright, 1 = dark (the tail low-passes as it rises).");
+  t[Key::oceanLoCut] = knobDesktop("LoCut", "low-frequency cut under the wash -- 0 = no cut, rising to ~2 kHz. Shaves the low-end body out of the tail without touching the dry signal.");
+  t[Key::oceanPreDiffuse] = knobDesktop("PreDiff", "input diffusion density -- smears the incoming signal through an allpass before it enters the network; more = a blurrier, softer onset.");
+  t[Key::oceanTankDiffuse] = knobDesktop("TankDiff", "per-line tank diffusion density -- more = denser, more smeared individual lines (a thicker, less comb-like body).");
+  t[Key::oceanModRate] = knobDesktop("ModRate", "speed of the LFO that wobbles the FDN delays (log, ~0.01-8 Hz) -- more = faster movement.");
+  t[Key::oceanModDepth] = knobDesktop("ModDepth", "how much that LFO wobbles the delays (0-50 samples) -- more = deeper, more 'underwater' motion on the tail.");
+  t[Key::oceanSpread] = knobDesktop("Spread", "stereo width of the wash -- 0 = mono (L == R), 1 = wide.");
+  t[Key::oceanBloom] = knobDesktop("Bloom", "how much the stereo image opens up as Spread rises -- more = a wider, more enveloping wash.");
   t[Key::effectDelay] = U("Delay setting: adjust the value for this block.");
   t[Key::effectChorus] = U("Chorus setting: adjust the value for this block.");
   t[Key::effectTremolo] = U("Tremolo setting: adjust the value for this block.");

@@ -402,6 +402,32 @@ TEST(ChainRoundTrip, SpringKnobsWrittenViaUiScaleSurviveResync) {
     }
 }
 
+// Ocean Reverb's ten 0..1 knobs must round-trip through the UI scale
+// unchanged. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
+// sweep.)
+TEST(ChainRoundTrip, OceanKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::OceanReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const char* knobs[] = {
+      "oceanSize", "oceanFeedback", "oceanDamping", "oceanLoCut",
+      "oceanPreDiffuse", "oceanTankDiffuse", "oceanModRate", "oceanModDepth",
+      "oceanSpread", "oceanBloom",
+  };
+  for (const char* k : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      const double stored = knobToStored(scales::fraction01(), pos);
+      ASSERT_TRUE(proc.setBlockParam(id, k, stored)) << k;
+      const double back = paramFromState(proc.getChainState(-1), k);
+      EXPECT_TRUE(near(back, stored)) << k << " pos=" << pos;
+      // And the display side: stored -> knob pos must land back on `pos`.
+      EXPECT_TRUE(near(knobFromStored(scales::fraction01(), back), pos))
+          << k << " pos=" << pos;
+    }
+}
+
 // The style knob must show all FIVE names as it turns (user m02654: only
 // Single/Dual ever showed because the format read the 0..1 knob pos, whose
 // lround is only 0/1). Turn it through every detent + check the label.

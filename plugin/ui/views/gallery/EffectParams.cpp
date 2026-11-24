@@ -194,6 +194,34 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "springModDepth", "ModDepth", b.springModDepth,
          help::Key::effectDepth},
     };
+  if (k == "oceanReverb")
+    return {
+        // 16-line active FDN ocean reverb (32 allocated; see OceanReverb.h).
+        // All ten knobs are stored 0..1 (fraction01); the engine derives real
+        // units internally. The Mix/In/Out trio is the base block's strip head.
+        // Dedicated help::Key::ocean* copy -- the generic effect* keys read as
+        // chorus/delay/plate and misdescribed these FDN controls.
+        {&scales::fraction01(), "oceanSize", "Size", b.oceanSize,
+         help::Key::oceanSize},
+        {&scales::fraction01(), "oceanFeedback", "Feedback", b.oceanFeedback,
+         help::Key::oceanFeedback},
+        {&scales::fraction01(), "oceanDamping", "Damp", b.oceanDamping,
+         help::Key::oceanDamping},
+        {&scales::fraction01(), "oceanLoCut", "LoCut", b.oceanLoCut,
+         help::Key::oceanLoCut},
+        {&scales::fraction01(), "oceanPreDiffuse", "PreDiff", b.oceanPreDiffuse,
+         help::Key::oceanPreDiffuse},
+        {&scales::fraction01(), "oceanTankDiffuse", "TankDiff", b.oceanTankDiffuse,
+         help::Key::oceanTankDiffuse},
+        {&scales::fraction01(), "oceanModRate", "ModRate", b.oceanModRate,
+         help::Key::oceanModRate},
+        {&scales::fraction01(), "oceanModDepth", "ModDepth", b.oceanModDepth,
+         help::Key::oceanModDepth},
+        {&scales::fraction01(), "oceanSpread", "Spread", b.oceanSpread,
+         help::Key::oceanSpread},
+        {&scales::fraction01(), "oceanBloom", "Bloom", b.oceanBloom,
+         help::Key::oceanBloom},
+    };
   if (k == "tremolo")
     return {
         {&scales::tremoloRate(), "tremoloRateHz", "Rate", b.tremoloRateHz, help::Key::tremoloRate},

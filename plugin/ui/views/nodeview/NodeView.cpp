@@ -260,7 +260,8 @@ const char* kindSvg(const juce::String& k) {
   if (k == "tremolo") return custom_icons::kFXTremolo;
   if (k == "compressor") return custom_icons::kFxCompressor;
   if (k == "reverb") return custom_icons::kFxReverb;
-  if (k == "springReverb") return custom_icons::kFxSpringReverb;  // reuses the reverb node icon
+  if (k == "springReverb") return custom_icons::kFxSpringReverb;
+  if (k == "oceanReverb") return custom_icons::kFxOceanReverb;  // the curling ocean-wave art
   if (k == "cabinet") return custom_icons::kFxConv;  // reuses the conv node icon
   if (k == "wave") return custom_icons::kFxWave;
   if (k == "volume") return custom_icons::kFxVolume;
@@ -299,6 +300,7 @@ help::Key addHelpFor(const juce::String& k) {
   if (k == "compressor") return help::Key::addEffectCompressor;
   if (k == "reverb") return help::Key::addEffectReverb;
   if (k == "springReverb") return help::Key::addEffectReverb;  // reuses the reverb help
+  if (k == "oceanReverb") return help::Key::addEffectReverb;
   if (k == "cabinet") return help::Key::addEffectCabinet;
   if (k == "wave") return help::Key::addEffectWaveGen;
   if (k == "volume") return help::Key::addEffectVolume;
@@ -1407,7 +1409,8 @@ void NodeView::resized() {
   // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
   // extra row's height here (same as rrBand).
   const bool srStrip =
-      selB != nullptr && selB->isEffect && selB->effectKind == "springReverb"
+      selB != nullptr && selB->isEffect
+      && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + srBand + kh + 20;
@@ -1694,8 +1697,9 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // m01803: "NODE BLOCK needs 2 rows"). Does NOT set studioDelayFace —
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
     kMaxKnobs = 14;
-  } else if (b.isEffect && b.effectKind == "springReverb") {
-    // Spring Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
+  } else if (b.isEffect
+             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
+    // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   }

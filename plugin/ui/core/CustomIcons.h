@@ -73,6 +73,11 @@ inline constexpr const char* kFxReverb =
 // metaphor, distinct from the plate/digital reverb box art.
 inline constexpr const char* kFxSpringReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M12 3c6 2 6 4 0 6c6 2 6 4 0 6c6 2 6 4 0 6"/></svg>)svg";
+// Ocean Reverb: a curling breaking wave over a wavy water line -- the ocean
+// metaphor, distinct from the plate/spring reverb art and the generic
+// waveform glyphs (Wave/Chorus).
+inline constexpr const char* kFxOceanReverb =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c0-9 7-14 13-14 4 0 6 3 6 6 0 3-2 5-5 5-2 0-3-1-3-3"/><path d="M2 21c2.3-1.8 4.6-1.8 6.9 0s4.6 1.8 6.9 0 4.6-1.8 6.9 0"/></svg>)svg";
 inline constexpr const char* kFxConv =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h5v5H4zM15 15h5v5h-5z"/><path d="M9 9l6 6"/></svg>)svg";
 inline constexpr const char* kFxWave =

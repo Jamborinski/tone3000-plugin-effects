@@ -85,6 +85,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdrive;  // stompbox pedal-face art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverb;  // vintage-verb digital reverb
   if (kind == EffectKind::SpringReverb) return custom_icons::kFxSpringReverb;  // dedicated spring-coil art
+  if (kind == EffectKind::OceanReverb) return custom_icons::kFxOceanReverb;  // dedicated ocean-wave art
   return nullptr;
 }
 

@@ -296,6 +296,20 @@ ChainItem parseItem(const juce::var& v) {
     item.springStages = num(v["params"], "springStages", 0.12);
     item.springModRate = num(v["params"], "springModRate", 0.05);
     item.springModDepth = num(v["params"], "springModDepth", 0.4);
+    // Ocean Reverb block controls (params), all 0..1 (mirrors the spring block
+    // above). Without these the UI deserializer left ChainItem.ocean* at their
+    // struct defaults, so every resync snapped the knobs back even though the
+    // DSP held the real value (sound changed, display reset).
+    item.oceanSize = num(v["params"], "oceanSize", 0.5);
+    item.oceanFeedback = num(v["params"], "oceanFeedback", 0.58);
+    item.oceanDamping = num(v["params"], "oceanDamping", 0.3);
+    item.oceanLoCut = num(v["params"], "oceanLoCut", 0.1);
+    item.oceanPreDiffuse = num(v["params"], "oceanPreDiffuse", 0.65);
+    item.oceanTankDiffuse = num(v["params"], "oceanTankDiffuse", 0.53);
+    item.oceanModRate = num(v["params"], "oceanModRate", 0.48);
+    item.oceanModDepth = num(v["params"], "oceanModDepth", 0.08);
+    item.oceanSpread = num(v["params"], "oceanSpread", 0.3);
+    item.oceanBloom = num(v["params"], "oceanBloom", 0.0);
     // Convolution block controls (params) + loaded IR name (block top level).
     item.convGain = num(v["params"], "convGain", 0.5);
     item.convDry = num(v["params"], "convDry", 0.5);

@@ -70,6 +70,9 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     // Spring Reverb reuses the reverb icon + help key (the mechanical
     // spring-tank reverb; no dedicated icon art yet).
     items.push_back({.label = "Spring Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "springReverb"); }, .svg = custom_icons::kFxSpringReverb});
+    // Ocean Reverb reuses the reverb icon + help key (the 32-line FDN reverb;
+    // dedicated ocean-wave art).
+    items.push_back({.label = "Ocean Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "oceanReverb"); }, .svg = custom_icons::kFxOceanReverb});
   }
   for (auto& item : localLoadItems()) items.push_back(std::move(item));
   return items;

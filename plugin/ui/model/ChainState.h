@@ -247,6 +247,19 @@ struct ChainItem {
   double springModRate = 0.05;
   double springModDepth = 0.4;
 
+  // Ocean Reverb block (EffectKind::OceanReverb): 10 controls, all stored 0..1
+  // (fraction01); the engine derives real units internally.
+  double oceanSize = 0.5;
+  double oceanFeedback = 0.58;
+  double oceanDamping = 0.3;
+  double oceanLoCut = 0.1;
+  double oceanPreDiffuse = 0.65;
+  double oceanTankDiffuse = 0.53;
+  double oceanModRate = 0.48;
+  double oceanModDepth = 0.08;
+  double oceanSpread = 0.3;
+  double oceanBloom = 0.0;
+
   // wrap it like every other effect block.         // 0..5 (0 Twang..5 GBS); RE201 (4) default    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; Twang forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germanium // -12..+12 dB   // true = "Pre" mix (distortion only)
 
   // Per-mode TYPE (sub-model within a mode; the choice is remembered per
