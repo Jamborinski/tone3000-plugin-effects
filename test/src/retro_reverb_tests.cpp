@@ -371,6 +371,38 @@ TEST(RetroReverbTest, ModRateModDepthAreLive) {
   EXPECT_GT(rateDiff, 1e-4) << "modRate=0.9 must measurably change the response";
 }
 
+// The five bare extended programs (no native modulation) borrow the
+// modulation of the closest same-type program, so the mod knobs work on
+// every program. The Rich Plate (mode 19, program 13) is bare; its mod
+// depth must now measurably change the response via the Plate (3) fallback.
+TEST(RetroReverbTest, BareProgramModIsLive) {
+  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  auto renderMod = [&](double modDepth) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 19;  // Rich Plate (program 13, bare: no native modulation)
+    p.modDepth = modDepth;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outD01 = renderMod(0.1);
+  const auto outD09 = renderMod(0.9);
+  ASSERT_EQ(outD01.size(), outD09.size());
+  for (float s : outD09) EXPECT_TRUE(std::isfinite(s));
+  auto diffRms = [](const std::vector<float>& a, const std::vector<float>& b) {
+    double diff = 0.0;
+    for (size_t i = 16000; i < a.size(); ++i) {
+      const double d = static_cast<double>(a[i]) - b[i];
+      diff += d * d;
+    }
+    return std::sqrt(diff / static_cast<double>(a.size() - 16000));
+  };
+  const double depthDiff = diffRms(outD01, outD09);
+  std::cout << "  [bare-mod] depthDiffRms=" << depthDiff << std::endl;
+  EXPECT_GT(depthDiff, 1e-4) << "the bare Rich Plate's modDepth must change the response via the fallback";
+}
+
 // Treble/Mid: the extended programs' filter faders. These drive the
 // high-cut (treble) + presence (mid) coefficients, which are recompiled from
 // the fader positions via apply_static. Both must be live on a standard

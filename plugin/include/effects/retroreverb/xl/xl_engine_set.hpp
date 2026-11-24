@@ -163,20 +163,26 @@ struct XLEngineSet {
     // modRate/ModDepth -> the program's modulation rate + step (the reference
     // wobble). The XL modulation is off by default; enable it when the program
     // has a real modulation (flags&15 > 0) so the knobs do something. modRate
-    // scales rate_tenths (0.1x..5x the factory rate), ModDepth scales step
-    // (0.1x..5x the factory depth). Programs without a modulation are untouched.
+    // scales rate_tenths, ModDepth scales step, both 0.5x..2x the factory
+    // value (the reference modulator misbehaves past ~2x, so keep the knobs in
+    // a safe band). The five bare programs (no native mod) borrow the
+    // modulation of the closest same-type program that has one (the fallback
+    // table below) so the knobs work on every program.
     {
-      const auto& m=prog.modulation;
+      static const unsigned modFallback[22]={
+        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,4,
+        0xFF,0xFF,0xFF,3,0xFF,14,14,0xFF,0xFF,0xFF,
+        0xFF,20};
+      const unsigned fb=(idx<22u)?modFallback[idx]:0xFFu;
+      const auto& src=(fb!=0xFFu)?bank.programs[fb]:prog;
+      const auto& m=src.modulation;
       const unsigned count=m.flags&15u;
       if(count>0u && m.rate_tenths>1u) {
         ModulationProfile mod=m;
-        // 0.5x..2x the factory rate/step: the factory values are the designed
-        // range, and the reference modulator misbehaves (hangs) past ~2x, so
-        // keep the knobs inside a safe band instead of 0.1x..5x.
         mod.rate_tenths=(uint32_t)std::min(100000.0,(double)m.rate_tenths*(0.5+p.modRate*1.5));
         mod.step=(uint8_t)std::min(64.0,(double)m.step*(0.5+p.modDepth*1.5));
         if(mod.step<1u) mod.step=1u;
-        e.set_modulation(mod,prog.initial_modulation,true);
+        e.set_modulation(mod,src.initial_modulation,true);
       }
     }
   }
