@@ -86,6 +86,17 @@ private:
   void updateGeneric();
   void updateCircuit();
   void resetState();
+  // Capture the currently-running circuit filter (coeffs + live delay-line
+  // state) as the crossfade's "old" side, recompute the coefficients for the
+  // new parameter position, and start a ~20 ms old->new blend. A coefficient
+  // swap under a loaded DF-II delay line pumps the slow pole into an audible
+  // pop; running both filters and blending keeps the output continuous.
+  // Used by setStyle (circuit->circuit) and setBandGain (knob move).
+  void startCircuitCrossfade();
+  // Populate the weak-knob deviation filters (devB/devA/devGain/devOrder/
+  // numDev) for the current circuit + knob positions. Called after
+  // updateCircuit().
+  void setupWeakKnobDeviations();
 
   int styleIndex{0};  // 0 = Generic, 1..29 = circuits
   float gains[kNumBands]{5.0f, 5.0f, 5.0f};
@@ -97,6 +108,13 @@ private:
   bool bandActive[kNumBands]{false, false, false};
   bool anyBandActive{false};
   amphead::Biquad bands[kNumBands];
+  // Anti-pop for the generic path: the live biquad coefficients (bands) are
+  // smoothed toward their targets (bandTarget) per-sample in process(). A
+  // hard coefficient swap under a loaded TDF2 state pumps a transient
+  // (measured ~3.2x on the 1 kHz bell when maxing mid); a per-sample lerp
+  // keeps the coefficients continuous. 2nd-order lerp is stability-safe.
+  amphead::Biquad bandTarget[kNumBands];
+  float coefLerp{0.0f};  // per-sample lerp factor (from a ~5 ms time constant)
 
   // Circuit IIR path (direct-form-II delay line). a[0] is always 1. Sized for
   // the relative-to-noon ratio (up to 15th order) with headroom.
@@ -104,6 +122,30 @@ private:
   double aCoeffs[kMaxOrder]{};
   double wd[2][kMaxOrder]{};  // one delay line per channel
   int iirOrder{0};
+
+  // Weak-knob boost: some measured pots move the response by only ~0.06-0.33 dB
+  // across the full sweep (near-dead to the ear). For each such pot we run its
+  // individual deviation-from-noon as a separate (stable, low-gain) IIR and add
+  // it back scaled by (K-1), amplifying ONLY that knob's contribution from 1x
+  // to Kx while leaving the healthy knobs' contributions (in the main ratio)
+  // unchanged. The deviation filter's poles are the ratio's poles, so it is
+  // stable wherever the ratio is; the scalar gain (K-1) cannot move a pole.
+  static constexpr int kMaxWeakKnobs = 2;
+  double devB[kMaxWeakKnobs][kMaxOrder]{};
+  double devA[kMaxWeakKnobs][kMaxOrder]{};
+  double devWd[2][kMaxWeakKnobs][kMaxOrder]{};  // per-channel delay lines
+  int devOrder[kMaxWeakKnobs]{};
+  double devGain[kMaxWeakKnobs]{};  // (K-1)
+  int numDev{0};
+
+  // Crossfade (old side) for the weak-knob deviation filters, mirroring the
+  // main filter's oldB/oldA/oldWd so a knob move blends the whole system.
+  double oldDevB[kMaxWeakKnobs][kMaxOrder]{};
+  double oldDevA[kMaxWeakKnobs][kMaxOrder]{};
+  double oldDevWd[2][kMaxWeakKnobs][kMaxOrder]{};
+  int oldDevOrder[kMaxWeakKnobs]{};
+  double oldDevGain[kMaxWeakKnobs]{};
+  int oldNumDev{0};
 
   // Crossfade for smooth tone-stack switching: when the style changes
   // circuit->circuit, the old IIR (with its accumulated delay-line state) and

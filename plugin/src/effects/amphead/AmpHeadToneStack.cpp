@@ -242,6 +242,125 @@ static double unityAnchorScale(const double* b, const double* a, int n, double s
   const double g = std::hypot(reN, imN) / std::hypot(reD, imD);
   return (std::isfinite(g) && g > 1e-12) ? 1.0 / g : 1.0;
 }
+
+// Weak-knob boost table: the measured pots that move the response by only
+// ~0.06-0.33 dB across the full 0..10 sweep (near-dead to the ear). K is the
+// target amplification of that knob's contribution (1x -> Kx). K was chosen so
+// the knob's max move reaches a "noticeable" level comparable to the healthy
+// pots (treble ~2.5 dB, mid ~4 dB): K = target / measured-max-move. See the
+// FullSweepPerFrequency analysis (test/src/amphead_tone_report.cpp).
+struct WeakKnobBoost {
+  const char* id;
+  int band;  // 0 bass, 1 mid, 2 treble
+  double k;
+};
+static const WeakKnobBoost kWeakKnobBoosts[] = {
+    {"dc30", 2, 2.5 / 0.06},  // treble  ~0.06 dB -> ~2.5 dB
+    {"dmbj", 2, 2.5 / 0.08},  // treble  ~0.08 dB -> ~2.5 dB
+    {"hwtt", 2, 2.5 / 0.12},  // treble  ~0.12 dB -> ~2.5 dB
+    {"dmbj", 1, 4.0 / 0.25},  // mid     ~0.25 dB -> ~4 dB
+    {"5e3b", 2, 2.5 / 0.29},  // treble  ~0.29 dB -> ~2.5 dB
+    {"5e3n", 2, 2.5 / 0.29},  // treble  ~0.29 dB -> ~2.5 dB
+    {"dmbr", 1, 4.0 / 0.33},  // mid     ~0.33 dB -> ~4 dB
+    // Milder cluster: functional but subtle (0.8-1.7 dB). Bumped "a bit more
+    // noticeable" to ~3 dB treble / ~4 dB mid. ad15 uses both slots (treb+mid).
+    {"fpjr", 2, 3.0 / 1.6},  // treble  ~1.6 dB -> ~3 dB
+    {"5d8", 2, 3.0 / 1.3},   // treble  ~1.3 dB -> ~3 dB
+    {"b45", 2, 3.0 / 1.3},   // treble  ~1.3 dB -> ~3 dB
+    {"bpex", 2, 3.0 / 1.3},  // treble  ~1.3 dB -> ~3 dB
+    {"mars", 2, 3.0 / 1.3},  // treble  ~1.3 dB -> ~3 dB
+    {"bgn", 2, 3.0 / 1.3},   // treble  ~1.3 dB -> ~3 dB
+    {"vox", 2, 3.0 / 1.7},   // treble  ~1.7 dB -> ~3 dB
+    {"ad15", 2, 3.0 / 0.8},  // treble  ~0.8 dB -> ~3 dB
+    {"ad15", 1, 4.0 / 1.0},  // mid     ~1.0 dB -> ~4 dB
+    {"bone", 2, 3.0 / 0.8},  // treble  ~0.8 dB -> ~3 dB
+    {"neve", 2, 3.0 / 1.0},  // treble  ~1.0 dB -> ~3 dB
+    {"bnch", 2, 3.0 / 2.4},  // treble  ~2.4 dB -> ~3 dB
+};
+
+// Compute the weak-knob DEVIATION filter D_k = E_k - 1, where E_k is the
+// relative-to-noon ratio with only `band` at `pos` (others at 0.5). The
+// deviation is taken in the Z-DOMAIN from E_k's IIR coefficients:
+// D_k = E_k - 1 = (b_Ek - a_Ek) / a_Ek. Its denominator is a_Ek (identical to
+// E_k's), so D_k has E_k's poles and is stable exactly where E_k is stable.
+// (Taking the deviation in the s-domain instead — (N_k·D_noon - D_k·N_noon)/
+// (D_k·N_noon) — introduces common factors of s (E(0)=E(∞)=1) that
+// stripCommonSpowerS removes from the denominator, changing the pole set to an
+// unstable one for some circuits, e.g. 5e3b/5e3n treble.)
+// Returns false if computeCircuit fails or E_k is unstable; on success writes
+// b/a (n coeffs, a[0] == 1) and sets nOut.
+static bool computeDeviationIir(const char* id, int band, double pos,
+                                double sampleRate, double* b, double* a,
+                                int& nOut) {
+  const int MO = AmpHeadToneStack::kMaxOrder;
+  CircCoeffs hk, noon;
+  double p[3] = {0.5, 0.5, 0.5};
+  p[band] = pos;
+  if (!computeCircuit(id, p[0], p[1], p[2], hk))
+    return false;
+  if (!computeCircuit(id, 0.5, 0.5, 0.5, noon))
+    return false;
+  auto normalize = [](double* c, int n) {
+    double m = 0.0;
+    for (int i = 0; i < n; ++i)
+      m = std::max(m, std::abs(c[i]));
+    if (m > 0.0 && m != 1.0)
+      for (int i = 0; i < n; ++i)
+        c[i] /= m;
+  };
+  normalize(hk.num, hk.n);
+  normalize(hk.den, hk.n);
+  normalize(noon.num, noon.n);
+  normalize(noon.den, noon.n);
+  // E_k = H_k/H_noon = (N_k·D_noon)/(D_k·N_noon), as an IIR filter.
+  double numE[2 * MO]{};
+  double denE[2 * MO]{};
+  polyMul(hk.num, hk.n, noon.den, noon.n, numE);
+  polyMul(hk.den, hk.n, noon.num, noon.n, denE);
+  const int nE = stripCommonSpowerS(numE, denE, 2 * hk.n - 1);
+  double bE[MO]{};
+  double aE[MO]{};
+  bilinearToIir<MO>(numE, denE, nE, sampleRate, bE, aE);
+  std::fill(bE + nE, bE + MO, 0.0);
+  std::fill(aE + nE, aE + MO, 0.0);
+  // Pin the 1 kHz level to unity (same anchor the main filter applies) so the
+  // deviation is exactly 0 at 1 kHz and the "knobs move tone, not level"
+  // property is preserved. A numerator-only scale cannot move a pole.
+  const double anchor = unityAnchorScale(bE, aE, nE, sampleRate);
+  for (int i = 0; i < nE; ++i)
+    bE[i] *= anchor;
+  // E_k must be stable (the deviation inherits its poles).
+  if (!longImpulseStable(bE, aE, nE) || !schurCohnStableZ(aE, nE - 1))
+    return false;
+  // D_k = (bE - aE)/aE.
+  double bD[MO]{};
+  double aD[MO]{};
+  for (int i = 0; i < nE; ++i)
+    bD[i] = bE[i] - aE[i];
+  std::copy(aE, aE + MO, aD);
+  // Cascade a narrow 1 kHz notch so D_k(1 kHz) == 0 EXACTLY (complex). The
+  // magnitude anchor pins |E_k(1 kHz)| = 1 but not its phase, leaving
+  // D_k(1 kHz) = e^{j phi} - 1 ~= j*phi; the (K-1) boost gain then leaks that
+  // residual into the 1 kHz level (the "anchor not holding" failure). The notch
+  // (numerator zero at e^{+/- j w0}) forces D_k(1 kHz) = 0 while staying ~1
+  // everywhere else (r close to 1). Adds 2 to the order.
+  const double w0 = 2.0 * M_PI * 1000.0 / sampleRate;
+  const double c = std::cos(w0);
+  const double r = 0.99;
+  const double bN[3] = {1.0, -2.0 * c, 1.0};
+  const double aN[3] = {1.0, -2.0 * r * c, r * r};
+  double bNotch[2 * MO]{};
+  double aNotch[2 * MO]{};
+  polyMul(bD, nE, bN, 3, bNotch);
+  polyMul(aD, nE, aN, 3, aNotch);
+  const int nN = nE + 2;
+  for (int i = 0; i < nN; ++i) {
+    b[i] = bNotch[i];
+    a[i] = aNotch[i];
+  }
+  nOut = nN;
+  return true;
+}
 }  // namespace
 
 // The tone-stack library: "Generic" (the plain 3-band EQ) first, then the 35
@@ -325,14 +444,62 @@ int AmpHeadToneStack::activeBands(int index) {
 void AmpHeadToneStack::prepare(double newSampleRate) {
   sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
   update();
+  // Snap the generic biquad coefficients to their targets (no 5 ms ramp-from-
+  // flat on startup); subsequent knob moves smooth per-sample in process().
+  for (int i = 0; i < kNumBands; ++i)
+    bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
   resetState();
+}
+
+void AmpHeadToneStack::startCircuitCrossfade() {
+  // Circuit -> circuit parameter change: crossfade old->new over ~20 ms.
+  // Capture the old filter + its live delay-line state BEFORE update()
+  // overwrites the coefficients; the new filter starts from a zeroed line and
+  // ramps up. The blended output is continuous (no click) and the gain
+  // transition is smooth (no volume leap).
+  std::copy(bCoeffs, bCoeffs + kMaxOrder, oldB);
+  std::copy(aCoeffs, aCoeffs + kMaxOrder, oldA);
+  std::copy(&wd[0][0], &wd[0][0] + 2 * kMaxOrder, &oldWd[0][0]);
+  oldOrder = iirOrder;
+  // Capture the old weak-knob deviation filters (coeffs + live state) too, so
+  // the whole system (main + deviations) crossfades as a unit.
+  oldNumDev = numDev;
+  for (int k = 0; k < numDev; ++k) {
+    std::copy(devB[k], devB[k] + kMaxOrder, oldDevB[k]);
+    std::copy(devA[k], devA[k] + kMaxOrder, oldDevA[k]);
+    // The two channels of band k are NOT contiguous in [2][kMaxWeakKnobs][
+    // kMaxOrder] layout (except the last band), so copy each channel.
+    std::copy(devWd[0][k], devWd[0][k] + kMaxOrder, oldDevWd[0][k]);
+    std::copy(devWd[1][k], devWd[1][k] + kMaxOrder, oldDevWd[1][k]);
+    oldDevOrder[k] = devOrder[k];
+    oldDevGain[k] = devGain[k];
+  }
+  update();
+  std::fill(std::begin(wd[0]), std::end(wd[1]), 0.0);  // new filter starts fresh
+  for (int k = 0; k < kMaxWeakKnobs; ++k) {
+    std::fill(devWd[0][k], devWd[0][k] + kMaxOrder, 0.0);
+    std::fill(devWd[1][k], devWd[1][k] + kMaxOrder, 0.0);
+  }
+  fading = true;
+  fadePos = 0.0;
+  const double fadeSamples = 0.020 * sampleRate;  // ~20 ms
+  fadeRate = fadeSamples > 0.0 ? 1.0 / fadeSamples : 1.0;
 }
 
 bool AmpHeadToneStack::setBandGain(int band, float value0to10) {
   if (band < 0 || band >= kNumBands)
     return false;
   gains[static_cast<size_t>(band)] = juce::jlimit(0.0f, 10.0f, value0to10);
-  update();
+  // Circuit IIR path: a hard coefficient swap under the running DF-II delay
+  // line pumps the slow pole into an audible pop (measured ~10x broadband /
+  // ~2x at 1 kHz on the worst circuits). Crossfade old->new instead (the
+  // state-carry is preserved inside the old filter, the new one ramps up).
+  // Generic biquad path: low-order, the swap transient is negligible, so a
+  // plain update() is fine.
+  if (!isGeneric(styleIndex) && iirOrder > 0)
+    startCircuitCrossfade();
+  else
+    update();
   return true;
 }
 
@@ -350,21 +517,7 @@ void AmpHeadToneStack::setStyle(int styleIndexIn) {
   styleIndex = idx;
   const bool nowCircuit = !isGeneric(styleIndex);
   if (wasCircuit && nowCircuit) {
-    // Circuit -> circuit: crossfade old->new over ~20 ms. Capture the old
-    // filter + its live delay-line state BEFORE update() overwrites the
-    // coefficients; the new filter starts from a zeroed line and ramps up. The
-    // blended output is continuous (no click) and the gain transition is
-    // smooth (no volume leap).
-    std::copy(bCoeffs, bCoeffs + kMaxOrder, oldB);
-    std::copy(aCoeffs, aCoeffs + kMaxOrder, oldA);
-    std::copy(&wd[0][0], &wd[0][0] + 2 * kMaxOrder, &oldWd[0][0]);
-    oldOrder = iirOrder;
-    update();
-    std::fill(std::begin(wd[0]), std::end(wd[1]), 0.0);  // new filter starts fresh
-    fading = true;
-    fadePos = 0.0;
-    const double fadeSamples = 0.020 * sampleRate;  // ~20 ms
-    fadeRate = fadeSamples > 0.0 ? 1.0 / fadeSamples : 1.0;
+    startCircuitCrossfade();
   } else {
     // Generic <-> circuit: the two paths have different structures (biquad vs
     // IIR), so a simple reset (a small, brief click) is the honest option.
@@ -390,6 +543,12 @@ void AmpHeadToneStack::resetState() {
     f.resetState();
   std::fill(std::begin(wd[0]), std::end(wd[1]), 0.0);
   std::fill(std::begin(oldWd[0]), std::end(oldWd[1]), 0.0);
+  for (int k = 0; k < kMaxWeakKnobs; ++k) {
+    std::fill(devWd[0][k], devWd[0][k] + kMaxOrder, 0.0);
+    std::fill(devWd[1][k], devWd[1][k] + kMaxOrder, 0.0);
+    std::fill(oldDevWd[0][k], oldDevWd[0][k] + kMaxOrder, 0.0);
+    std::fill(oldDevWd[1][k], oldDevWd[1][k] + kMaxOrder, 0.0);
+  }
   fading = false;
   fadePos = 1.0;
 }
@@ -397,8 +556,10 @@ void AmpHeadToneStack::resetState() {
 void AmpHeadToneStack::update() {
   if (isGeneric(styleIndex))
     updateGeneric();
-  else
+  else {
     updateCircuit();
+    setupWeakKnobDeviations();
+  }
 }
 
 void AmpHeadToneStack::updateGeneric() {
@@ -412,11 +573,15 @@ void AmpHeadToneStack::updateGeneric() {
       {amphead::RbjType::HighShelf, 3500.0, 0.8, 10.0},
   };
   anyBandActive = false;
+  // Per-sample lerp factor for a ~5 ms coefficient-smoothing time constant
+  // (anti-pop; see bandTarget). Sample-rate independent.
+  coefLerp = 1.0f - static_cast<float>(std::exp(-1.0 / (0.005 * sampleRate)));
   for (int i = 0; i < kNumBands; ++i) {
     const float v = gains[static_cast<size_t>(i)];
     const double gainDb = (v - 5.0f) / 5.0f * cfg[i].gainDb;
+    // Compute the TARGET coefficients; process() smooths bands[] toward these.
     amphead::makeRbj(cfg[i].type, cfg[i].freq, gainDb, cfg[i].q, sampleRate,
-                     bands[static_cast<size_t>(i)]);
+                     bandTarget[static_cast<size_t>(i)]);
     const bool active = std::abs(static_cast<float>(gainDb)) >= 0.05f;
     bandActive[static_cast<size_t>(i)] = active;
     anyBandActive = anyBandActive || active;
@@ -424,17 +589,16 @@ void AmpHeadToneStack::updateGeneric() {
 }
 
 void AmpHeadToneStack::updateCircuit() {
-  // NOTE on delay-line state: a knob move swaps the IIR coefficients under a
-  // running DF-II delay line, carrying the previous filter's state over. A
-  // slow pole (|p|~0.9999) can pump that carried state into a brief transient
-  // under a narrowband tone that sits on the pole (measured ~74x at 1 kHz on
-  // 5d8/dmbr treble=0 with a pure 1 kHz sine). We deliberately do NOT reset the
-  // line on a knob move: (a) the transient is a pre-existing, narrowband-only
-  // artifact — with real broadband signal the carried state is incoherent with
-  // the slow pole and the burst is negligible; and (b) a hard reset makes a
-  // slow-pole filter re-ring from zero on every knob move, a ~200 ms tonal dip
-  // that is far more audible in practice than the narrowband burst. Carrying
-  // the state (the pre-existing behavior) is the better real-world tradeoff.
+  // NOTE on delay-line state: this function only recomputes the IIR
+  // coefficients. The caller owns the state transition. On a knob move the
+  // caller is startCircuitCrossfade() (via setBandGain), which captures the
+  // old filter + its live delay-line state, calls this to compute the new
+  // coefficients, then zeros the new filter's line and runs a ~20 ms
+  // old->new crossfade in process(). That keeps the output continuous (no
+  // pop) without a hard reset (no ~200 ms tonal dip): a raw coefficient swap
+  // under a loaded DF-II line pumps the slow pole into an audible burst
+  // (measured ~10x broadband / ~2x at 1 kHz on the worst circuits). The
+  // prepare()/restore paths call this directly and resetState() afterwards.
   const ToneStack& ts = toneStack(styleIndex);
   const double pos[kNumBands] = {
       gains[0] / 10.0, gains[1] / 10.0, gains[2] / 10.0};
@@ -546,61 +710,110 @@ void AmpHeadToneStack::updateCircuit() {
   iirOrder = (impF && scF) ? nR - 1 : 0;
 }
 
+void AmpHeadToneStack::setupWeakKnobDeviations() {
+  numDev = 0;
+  if (iirOrder <= 0)
+    return;  // dead main filter: no response to amplify
+  const ToneStack& ts = toneStack(styleIndex);
+  for (const auto& wk : kWeakKnobBoosts) {
+    if (std::strcmp(ts.id, wk.id) != 0)
+      continue;
+    if (numDev >= kMaxWeakKnobs)
+      break;
+    const double pos = gains[static_cast<size_t>(wk.band)] / 10.0;
+    double b[kMaxOrder]{};
+    double a[kMaxOrder]{};
+    int n = 0;
+    if (!computeDeviationIir(ts.id, wk.band, pos, sampleRate, b, a, n))
+      continue;
+    // Gate the deviation filter (it shares E_k's poles, so it is stable where
+    // E_k is; the gate is a safety net).
+    if (!longImpulseStable(b, a, n) || !schurCohnStableZ(a, n - 1))
+      continue;
+    std::copy(b, b + kMaxOrder, devB[numDev]);
+    std::copy(a, a + kMaxOrder, devA[numDev]);
+    devOrder[numDev] = n - 1;
+    devGain[numDev] = wk.k - 1.0;
+    ++numDev;
+  }
+}
+
 void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
   const int numSamples = buffer.getNumSamples();
   const int numChannels = juce::jmin(buffer.getNumChannels(), 2);
 
   if (isGeneric(styleIndex)) {
-    for (int b = 0; b < kNumBands; ++b) {
-      if (!bandActive[static_cast<size_t>(b)])
-        continue;
-      auto& f = bands[static_cast<size_t>(b)];
-      for (int ch = 0; ch < numChannels; ++ch) {
-        auto* data = buffer.getWritePointer(ch);
-        for (int i = 0; i < numSamples; ++i)
-          data[i] = f.processSample(data[i], ch);
+    // Anti-pop: smooth the biquad coefficients toward their targets per-sample
+    // (a hard swap under a loaded TDF2 state pumps a transient, ~3.2x on the
+    // 1 kHz bell when maxing mid). Then apply the active biquads in series.
+    for (int ch = 0; ch < numChannels; ++ch) {
+      auto* data = buffer.getWritePointer(ch);
+      for (int i = 0; i < numSamples; ++i) {
+        for (int b = 0; b < kNumBands; ++b) {
+          auto& f = bands[static_cast<size_t>(b)];
+          auto& t = bandTarget[static_cast<size_t>(b)];
+          f.b0 += coefLerp * (t.b0 - f.b0);
+          f.b1 += coefLerp * (t.b1 - f.b1);
+          f.b2 += coefLerp * (t.b2 - f.b2);
+          f.a1 += coefLerp * (t.a1 - f.a1);
+          f.a2 += coefLerp * (t.a2 - f.a2);
+        }
+        float x = data[i];
+        for (int b = 0; b < kNumBands; ++b)
+          if (bandActive[static_cast<size_t>(b)])
+            x = bands[static_cast<size_t>(b)].processSample(x, ch);
+        data[i] = x;
       }
     }
     return;
   }
 
-  // Circuit IIR: direct-form-II delay line. When a style crossfade is in
-  // progress, the old IIR (own state) and the new IIR run in parallel and the
-  // outputs are blended old->new; the fade advances once per sample.
+  // Circuit IIR: direct-form-II delay line. The system is the main ratio
+  // filter PLUS (for weak knobs) one deviation filter each, summed with a
+  // gain. When a style/knob crossfade is in progress, the old system (own
+  // state) and the new system run in parallel and the outputs are blended
+  // old->new; the fade advances once per sample.
   const int order = iirOrder;
   if (order <= 0)
     return;
   const double* b = bCoeffs;
   const double* a = aCoeffs;
   const bool doFade = fading && oldOrder > 0;
+  // Run one DF-II filter on x, updating its delay line d in place, and return
+  // the output sample.
+  auto runIir = [](double* d, int ord, const double* bb, const double* aa,
+                   double x) -> double {
+    double w = x;
+    for (int k = 1; k <= ord; ++k)
+      w -= aa[k] * d[static_cast<size_t>(k - 1)];
+    double y = bb[0] * w;
+    for (int k = 1; k <= ord; ++k)
+      y += bb[k] * d[static_cast<size_t>(k - 1)];
+    for (int k = ord - 1; k >= 1; --k)
+      d[static_cast<size_t>(k)] = d[static_cast<size_t>(k - 1)];
+    d[0] = w;
+    return y;
+  };
   for (int i = 0; i < numSamples; ++i) {
     const double t = doFade ? fadePos : 1.0;
     for (int ch = 0; ch < numChannels; ++ch) {
       auto* data = buffer.getWritePointer(ch);
-      double* d = wd[static_cast<size_t>(ch)];
       const double x = data[i];
-      // New filter.
-      double wNow = x;
-      for (int k = 1; k <= order; ++k)
-        wNow -= a[k] * d[static_cast<size_t>(k - 1)];
-      double yNew = b[0] * wNow;
-      for (int k = 1; k <= order; ++k)
-        yNew += b[k] * d[static_cast<size_t>(k - 1)];
-      for (int k = order - 1; k >= 1; --k)
-        d[static_cast<size_t>(k)] = d[static_cast<size_t>(k - 1)];
-      d[0] = wNow;
+      // New system: main ratio + weak-knob deviation filters.
+      double yNew =
+          runIir(wd[static_cast<size_t>(ch)], order, b, a, x);
+      for (int k = 0; k < numDev; ++k)
+        yNew += devGain[k] *
+                runIir(devWd[static_cast<size_t>(ch)][k], devOrder[k], devB[k],
+                       devA[k], x);
       if (doFade) {
-        // Old filter, with its own live state.
-        double* od = oldWd[static_cast<size_t>(ch)];
-        double wOld = x;
-        for (int k = 1; k <= oldOrder; ++k)
-          wOld -= oldA[k] * od[static_cast<size_t>(k - 1)];
-        double yOld = oldB[0] * wOld;
-        for (int k = 1; k <= oldOrder; ++k)
-          yOld += oldB[k] * od[static_cast<size_t>(k - 1)];
-        for (int k = oldOrder - 1; k >= 1; --k)
-          od[static_cast<size_t>(k)] = od[static_cast<size_t>(k - 1)];
-        od[0] = wOld;
+        // Old system, with its own live state (main + deviations).
+        double yOld = runIir(oldWd[static_cast<size_t>(ch)], oldOrder, oldB,
+                             oldA, x);
+        for (int k = 0; k < oldNumDev; ++k)
+          yOld += oldDevGain[k] *
+                  runIir(oldDevWd[static_cast<size_t>(ch)][k], oldDevOrder[k],
+                         oldDevB[k], oldDevA[k], x);
         data[i] = static_cast<float>(yOld * (1.0 - t) + yNew * t);
       } else {
         data[i] = static_cast<float>(yNew);
@@ -641,5 +854,9 @@ void AmpHeadToneStack::restoreFromValueTree(const juce::ValueTree& tree) {
           static_cast<float>(tree.getProperty("gain" + juce::String(i), 5.0));
   }
   update();
+  // Snap the generic biquad coefficients to their targets (preset load); knob
+  // moves afterwards smooth per-sample in process().
+  for (int i = 0; i < kNumBands; ++i)
+    bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
   resetState();
 }

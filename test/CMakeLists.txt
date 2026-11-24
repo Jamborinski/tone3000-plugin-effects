@@ -22,6 +22,8 @@ juce_add_console_app(DspTests PRODUCT_NAME "DspTests")
 
 target_sources(DspTests PRIVATE
     src/amphead_knob_tests.cpp
+    src/amphead_knob_pop_tests.cpp
+    src/amphead_tone_report.cpp
     src/amp_persist_tests.cpp
     src/auto_offset_tests.cpp
     src/branch_tests.cpp
