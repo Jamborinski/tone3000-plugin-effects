@@ -27,6 +27,8 @@ sources:
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-8888a3cc8005ad18b4b97700
     resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
+  - id: openwiki-source-08d05ba1a475b622ca12080a
+    resource: repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-c3846816d3d592e2ee7c8d4e
@@ -48,7 +50,7 @@ sources:
 generated: { by: "pi", at: "2026-10-22T21:22:30.968Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T05:47:58.395Z
+    at: 2026-11-24T08:32:51.364Z
 ---
 
 # Node view: the signal-line grid

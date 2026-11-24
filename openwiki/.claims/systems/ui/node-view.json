@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7eac6de1892ad56e32a260ab76d21967a0500601c151604d69ce3b390acd1c55",
+  "pageVersion": "sha256:a3c8586cd96e7f3a56927772dc5714a4247b4dcbeee702b51209409f707409f2",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -404,11 +404,15 @@
     },
     {
       "id": "claim_a25e36e6611f41c8beb1e4ae693ec668",
-      "statement": "RetroReverb node strip: 14 knobs (3 trio Mix/Diffusion/Out + 11 effect) in a 2-row layout (2 rows of 7) via layoutStripKnobs' `else if (n >= 13)` branch; kMaxKnobs = 14 in NodeView.h. The mode menu covers 28 programs (6 base + 22 extended) via modeTable(kind) (numModes=28, param 'retroReverbMode' [lowercase-v], RetroReverb::modeName) rendered as a 4-column dropdown. The effect IS in paletteKinds() (NodeModel.cpp). Supersedes the earlier 22-mode 'removed from palette due to an audio-path issue' claim — that wet-silent issue was resolved by the Processor.cpp prepare/process dispatch fix.",
+      "statement": "RetroReverb node strip: 14 knobs (3 trio Mix/Diffusion/Out + 11 effect) in a 2-row layout (2 rows of 7) via layoutStripKnobs' `else if (n >= 13)` branch; kMaxKnobs = 14 in NodeView.h. The mode menu covers 28 programs (6 base + 22 extended) via modeTable(kind) (numModes=28, param 'retroReverbMode' [lowercase-v], RetroReverb::modeName) rendered as a 4-column dropdown. The effect IS in paletteKinds() (NodeModel.cpp). The 11 effect knobs include the extended-program faders (Decay/Pre/Diffuse/Crossover/Treble/Mid/Bass/ModRate/ModDepth/Dirt/Width) — the extended programs drive them via the post-filters (treble LPF, crossover HPF, bass low-shelf) + the in-network presence (mid) + the modulation fallback. Supersedes the earlier 22-mode 'removed from palette due to an audio-path issue' claim — that wet-silent issue was resolved by the Processor.cpp prepare/process dispatch fix.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h",
-          "version": "repo-file-v1:sha256:5659d5616899054a24cbcf5774afb7123f23e3209c1a9d72cec107cea8ed0cef"
+          "version": "repo-file-v1:sha256:038b10308990778f364714818801259c784081119fccf0db04bac8e2cd384b1c"
+        },
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp",
+          "version": "repo-file-v1:sha256:8c8127e3c8575cc47e4d262054d5449f2b54780594648d9baa98d18ebd416db3"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
@@ -419,6 +423,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T05:47:58.395Z"
+    "at": "2026-11-24T08:32:51.364Z"
   }
 }
