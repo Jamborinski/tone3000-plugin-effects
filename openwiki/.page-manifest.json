@@ -16,11 +16,11 @@
       "completedRunId": "663292c5-846d-47c6-9b7d-d7cbe0bd9a84"
     },
     "/openwiki/build-and-ops/windows-release.md": {
-      "gitHead": "8c64a1326a091bbcdb2254f35c98f5a5f01cb5d6",
-      "sourceFingerprint": "sha256:c74b2106e0563f0b54e81e200ebedf55b040c03701d8423c455404dbd03f9f50",
-      "pageVersion": "sha256:a92e9e87b5ee859fe92b1d29fd63bb9185c9c9c47c7a3991715a8fa9afd497c4",
+      "pageVersion": "sha256:4dad7e9fa0208de32679dbc6e0b54cab50ffbd5c793dc2bae4aa28ddb6a452d3",
       "completedBy": "pi",
-      "completedRunId": "316ab6c3-3cf7-423b-8d05-d11626fb7aaf"
+      "completedRunId": "e1210495-ea2b-4c14-84b9-e67f6b0e1cba",
+      "gitHead": "83cda521a3d788379d47d466aa3ab9680cedb553",
+      "sourceFingerprint": "sha256:4fb4362d043349bc051c719cc95cc42922bc88b01ff8d21b3e49411f775fe9a9"
     },
     "/openwiki/quickstart.md": {
       "gitHead": "e0a8dc2b3072456411090de7e0a53cf7ea8222f4",
@@ -37,11 +37,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/effects-invariants.md": {
-      "pageVersion": "sha256:2c8fe898142d474f3eaccd4130e467ce6929f0894f6a0eb2edf027f441861803",
+      "pageVersion": "sha256:c9925bb56611628f60f5b99a43c936296a1d08e39b653d3aeef6194f9abe3d22",
       "completedBy": "pi",
-      "completedRunId": "6ff166e6-81c7-4de2-a5c1-1d182fa2edfd",
-      "gitHead": "e8347412b89ab2ccd56b225fae0876342c7ea39e",
-      "sourceFingerprint": "sha256:8a4873ecdde260b69458da4e929ff3efee6c237c0269e71fcdad8f739c603e6a"
+      "completedRunId": "e1210495-ea2b-4c14-84b9-e67f6b0e1cba",
+      "gitHead": "83cda521a3d788379d47d466aa3ab9680cedb553",
+      "sourceFingerprint": "sha256:4fb4362d043349bc051c719cc95cc42922bc88b01ff8d21b3e49411f775fe9a9"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "2f5450ee4759b35d4f6549c21d4d1430b74dc14e",
@@ -65,11 +65,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/param-chain-wiring.md": {
-      "gitHead": "e0a8dc2b3072456411090de7e0a53cf7ea8222f4",
-      "sourceFingerprint": "sha256:bb44876562182851ef076b368c0b770039caa5dfc4513aee4df78872f81e2280",
-      "pageVersion": "sha256:bd1988aebf76601f4be7c6590cb49f1211f622c19c98c7799cd4029b61b58f43",
+      "pageVersion": "sha256:4aa0cc5c5f1a536b4e8d80678f3c0ce620d55b4072467492c049dd21210bef98",
       "completedBy": "pi",
-      "completedRunId": "663292c5-846d-47c6-9b7d-d7cbe0bd9a84"
+      "completedRunId": "e1210495-ea2b-4c14-84b9-e67f6b0e1cba",
+      "gitHead": "83cda521a3d788379d47d466aa3ab9680cedb553",
+      "sourceFingerprint": "sha256:4fb4362d043349bc051c719cc95cc42922bc88b01ff8d21b3e49411f775fe9a9"
     },
     "/openwiki/systems/presets-persistence.md": {
       "gitHead": "b5183ca9d941907d2b88e581d24ab8ea9db548a5",
@@ -79,11 +79,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/ui/node-view.md": {
-      "gitHead": "027f2218f65d05d843319508378639450c35c03a",
-      "sourceFingerprint": "sha256:3617bd2b17c931ced5513f0ef51e2318afe3039017377342ff46a2e850562145",
-      "pageVersion": "sha256:89548bd3ce8ac738206b179a86c9a931f0b083aaa3afb27c91f42f1036da3835",
+      "pageVersion": "sha256:fcf878de8db370cdd2f3851de1e76ba6014993654cf8b94fc23e95fe7f4ab5a2",
       "completedBy": "pi",
-      "completedRunId": "62ce8665-5ebf-437f-851e-37381d4f490d"
+      "completedRunId": "e1210495-ea2b-4c14-84b9-e67f6b0e1cba",
+      "gitHead": "83cda521a3d788379d47d466aa3ab9680cedb553",
+      "sourceFingerprint": "sha256:4fb4362d043349bc051c719cc95cc42922bc88b01ff8d21b3e49411f775fe9a9"
     },
     "/openwiki/systems/ui/page.md": {
       "gitHead": "bdb75369d552ef75362308789343063c22932c23",

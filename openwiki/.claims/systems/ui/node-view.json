@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:89548bd3ce8ac738206b179a86c9a931f0b083aaa3afb27c91f42f1036da3835",
+  "pageVersion": "sha256:fcf878de8db370cdd2f3851de1e76ba6014993654cf8b94fc23e95fe7f4ab5a2",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:12f500f5da44ac66680ffaa03305e55451a3468e3695758c6cb3d20a6335cfa1"
+          "version": "repo-file-v1:sha256:a4e41f080da4390ed2d2f1465d70d30e5804b90ce4f162c8843700120ca9b22d"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -110,7 +110,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ab8e0da088204e1193966042ef0ceba906c2255245263031e47dd54146356b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
@@ -134,11 +134,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -162,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -172,7 +172,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -182,7 +182,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -192,7 +192,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -202,7 +202,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -212,7 +212,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -226,7 +226,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -236,7 +236,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -246,7 +246,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -268,7 +268,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -278,11 +278,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
@@ -296,7 +296,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
         }
       ]
     },
@@ -306,7 +306,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -316,7 +316,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -326,15 +326,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:53637bf3727f1a3edec9c59e91a9d917d248093f6585c9fa622e0ef8d0566035"
+          "version": "repo-file-v1:sha256:de461e31362379fe44d0558d91a9c40ad97b12ea6e277534c5606581fdb338e8"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -348,7 +348,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
@@ -366,7 +366,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -380,15 +380,15 @@
         },
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:53637bf3727f1a3edec9c59e91a9d917d248093f6585c9fa622e0ef8d0566035"
+          "version": "repo-file-v1:sha256:de461e31362379fe44d0558d91a9c40ad97b12ea6e277534c5606581fdb338e8"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:a0b927cb87164c53eb91f6ae69e63d39dd8e767271be3c1139671bf936d2623c"
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -398,7 +398,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -416,7 +416,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -426,7 +426,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -440,11 +440,11 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
+          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:780b9e4f2fd5d4466f3d6aef3796ea9be34549f7047b7dd743453e7016196c2f"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
         }
       ]
     },
@@ -454,7 +454,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
+          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
         },
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp",
@@ -465,10 +465,28 @@
           "version": "repo-file-v1:sha256:a5f96f44b6bcf6abe0d9aeb5e46a5b9736b32852900868791c2c8d5fedcd49a9"
         }
       ]
+    },
+    {
+      "id": "claim_33c384902ad84d2ca5afd17b2ab8ef9f",
+      "statement": "The reverb family (Spring Reverb springReverb, Ocean Reverb oceanReverb) shows a 13-knob node strip (3 trio In/Out/Mix + 10 effect) handled by two NodeView.cpp special cases added 2026-11-24 when Ocean Reverb shipped: (1) Icon resolution — kindSvg(s.kind) maps the effectKind STRING to a custom_icons SVG (if (k == \"oceanReVerb\") return custom_icons::kFxOceanReverb;); the string must EXACTLY match the block's effectKind or the cell falls through to the default icon kFxDelay — the Ocean Reverb's first ship had if (k == \"oceanReVerb\") (capital-V) in BOTH kindSvg and addHelpFor, so the strip tile rendered the generic reverb box and the tile hover-help fell through, fixed by lowercasing the v; (2) kMaxKnobs=14 cap — rebuildStripKnobs sets kMaxKnobs=14 for springReverb||oceanReverb (the default 12 would silently DROP the 13th knob oceanBloom), the 13 knobs laying out as 2 rows of 7 via the n>=12/perRow=7 branch of layoutStripKnobs; (3) 2nd-row height budget — resized() computes srStrip for springReverb||oceanReverb to budget the 2nd knob row's height (without it the bottom row is clipped); (4) Border colour — the tile border is the kind colour from NodeModel.cpp's kKindOceanReverb = juce::Colour(180,100,220) (purple, matching the Reverb/Spring/Conv family).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/CustomIcons.h",
+          "version": "repo-file-v1:sha256:e39cc3125dbe91c771716c0328aeeb2ddd0e3b6a29371d7bc970ab58954d1596"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T17:11:29.908Z"
+    "at": "2026-11-24T21:29:17.574Z"
   }
 }

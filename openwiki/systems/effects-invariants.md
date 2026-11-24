@@ -23,6 +23,8 @@ sources:
     resource: repo://plugin/include/effects/compressor/varimu/types/Compressor_VariMu.h
   - id: openwiki-source-84a81621176cc9450e0ac15f
     resource: repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h
+  - id: openwiki-source-a96c3e6a6062309e86c426ba
+    resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-8888a3cc8005ad18b4b97700
@@ -47,6 +49,8 @@ sources:
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
     resource: repo://plugin/include/effects/wave/Wave.h
+  - id: openwiki-source-0863da961afe27f7704110e8
+    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-b62c8a3f73019d2f75fad032
     resource: repo://plugin/src/effects/overdrive/Overdrive.cpp
   - id: openwiki-source-c450b8608814ecdd909d165d
@@ -63,6 +67,8 @@ sources:
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
     resource: repo://test/src/effect_tests.cpp
+  - id: openwiki-source-4cb316e553c5910540cb01e2
+    resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-d5b2a08d709dd6b38d0538dd
     resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-0368da5a39fa50284e393846
@@ -77,10 +83,10 @@ sources:
     resource: repo://test/src/volume_tests.cpp
   - id: openwiki-source-01eb32605666555598830605
     resource: repo://test/src/wave_tests.cpp
-generated: { by: "pi", at: "2026-11-24T20:04:49.426Z" }
+generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T20:04:49.426Z
+    at: 2026-11-24T21:29:17.574Z
 ---
 
 
@@ -560,10 +566,50 @@ CoilsChangeResponse, ModIsLive, FullScaleBlockIsFinite) + the
 `ChainRoundTrip.SpringKnobsWrittenViaUiScaleSurviveResync` knob sweep
 (`test/src/effect_ui_scale_tests.cpp`).
 
+## Ocean Reverb (`OceanReverb`) — standalone FDN verb (EffectKind `oceanReverb`)
+
+A **standalone** FDN (feedback-delay-network) reverb, added 2026-11-24 —
+distinct from the `Reverb.h` modes above and from `SpringReverb`. The engine
+lives in `plugin/src/effects/oceanreverb/OceanReverb.cpp` (+
+`plugin/include/effects/oceanreverb/OceanReverb.h`), a **32-line FDN**
+(`kNumLines = 32`, `kFdnOrder = 16`), zero-latency causal.
+
+**Per-line DSP:** each of the 32 lines is a modulated delay line feeding a
+16-stage diffusion (all-pass) network; the line outputs are cross-coupled back
+into the other lines' inputs (the FDN feedback), a one-pole damping low-pass
+darkens the tail, and a `tanh` soft clip tames the summed wet. The input is
+diffused across the lines before entry; a DC block sits in the feedback. The
+output is a **wet sum** over the lines — `latencySamples()` returns **0**
+(the internal delay lines do not shift the dry; the chain's Mix stage handles
+the dry/wet blend, same convention as `SpringReverb`/`RetroReverb`).
+
+**Per-sample baseDelay write (the gotcha):** the FDN line delay is set every
+sample as `fdnLines[i].baseDelay = base[i] * curSize` — `base[i]` is the
+per-line nominal delay and `curSize` the live size scale. Leaving `baseDelay`
+at its 0 init collapses every line to a ~1-sample delay and **Size stops doing
+anything** — the `SizeChangesResponse` guard pins exactly this.
+
+**10 knobs** (all stored **0..1**, `scales::fraction01`; the engine derives
+real units internally so a stored value never escapes the [0,1] clamp):
+`oceanSize` (0.5, base-delay scale ~0.1–4×), `oceanFeedback` (0.58, tail
+length), `oceanDamping` (0.3, high-freq loss — 0 bright → 1 dark),
+`oceanLoCut` (0.1, low-freq cut 0..~2 kHz), `oceanPreDiffuse` (0.65, input
+diffusion density), `oceanTankDiffuse` (0.53, per-line tank diffusion),
+`oceanModRate` (0.48, log ~0.01–8 Hz), `oceanModDepth` (0.08, 0–50 samples),
+`oceanSpread` (0.3, stereo width), `oceanBloom` (0.0, bloom panning). Size is
+the "size" axis; Feedback is the "tail/decay" axis.
+
+**Guards:** `test/src/ocean_reverb_effect_tests.cpp` (`OceanReverbTest` —
+ParamsClamp, ZeroLatency, DerivedConstants, AllKnobsBoundedFinite,
+TailIsAudible, FeedbackIncreasesTail, SizeChangesResponse, ModIsLive,
+FullScaleBlockIsFinite) + the
+`ChainRoundTrip.OceanKnobsWrittenViaUiScaleSurviveResync` knob sweep
+(`test/src/effect_ui_scale_tests.cpp`).
+
 ## Cross-references
 
-- **New-EffectKind wiring surface** (the pattern `springReverb` exercised,
-  2026-11-24): every layer — `ChainBlock.h` (enum + fields + `xxxParams()` +
+- **New-EffectKind wiring surface** (the pattern `springReverb` + `oceanReverb`
+  exercised, 2026-11-24): every layer — `ChainBlock.h` (enum + fields + `xxxParams()` +
   engine instance), `Processor.cpp` (`prepare` + `process` dispatch),
   `ProcessorState.cpp` (serialize/restore/`setParams`), `ProcessorChain.cpp`
   (`BlockRow` + `copyLane` + `serializeChain` + `isEffectParam` +

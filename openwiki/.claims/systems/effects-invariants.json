@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2c8fe898142d474f3eaccd4130e467ce6929f0894f6a0eb2edf027f441861803",
+  "pageVersion": "sha256:c9925bb56611628f60f5b99a43c936296a1d08e39b653d3aeef6194f9abe3d22",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:58aaf3529d551897dcbcf7bf6a69e84efc1f9df483bfddc6a1f1482d1fbb2758"
+          "version": "repo-file-v1:sha256:1b6893bde8a55964811efca45e7cc0da926e9b5e5882f1e465917355fd099006"
         }
       ]
     },
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:58aaf3529d551897dcbcf7bf6a69e84efc1f9df483bfddc6a1f1482d1fbb2758"
+          "version": "repo-file-v1:sha256:1b6893bde8a55964811efca45e7cc0da926e9b5e5882f1e465917355fd099006"
         }
       ]
     },
@@ -326,7 +326,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:397f836ae81d75557fd67ed9fd629b4acebc46f87fb79058da84cd82ad1b8fa8"
+          "version": "repo-file-v1:sha256:47620ce40d44fd8bcd29e35368cca66480774f56e5af047218763a90906628cf"
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
@@ -334,13 +334,41 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:9f6bc82dc6d8c9776cbb603ce27f63e50d5e24f8786ddedfaa9573a1f98d4b13"
+          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+        }
+      ]
+    },
+    {
+      "id": "claim_b15de3b51bd04d6fae243071de526c4d",
+      "statement": "Ocean Reverb is a standalone 32-line FDN (feedback-delay-network) effect, EffectKind oceanReverb (kNumLines=32, kFdnOrder=16), in plugin/src/effects/oceanreverb/OceanReverb.cpp + plugin/include/effects/oceanreverb/OceanReverb.h; it is zero-latency causal (latencySamples()==0 — the internal delay lines do not shift the dry, the chain's Mix stage blends dry/wet, same convention as SpringReverb/RetroReverb). Its 10 knobs (oceanSize 0.5, oceanFeedback 0.58, oceanDamping 0.3, oceanLoCut 0.1, oceanPreDiffuse 0.65, oceanTankDiffuse 0.53, oceanModRate 0.48, oceanModDepth 0.08, oceanSpread 0.3, oceanBloom 0.0) are ALL stored 0..1 (scales::fraction01) and the engine derives real units internally, so a stored value never escapes the [0,1] clamp.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h",
+          "version": "repo-file-v1:sha256:6322e3f9c1cd7b085f2377de0ce007597afcb71e781566135deea15882111c5e"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
+          "version": "repo-file-v1:sha256:d095571a62e1aaff906aea192922282b5f5f4594285138f7d7b143ca7e41b717"
+        }
+      ]
+    },
+    {
+      "id": "claim_6fb4fa78df1a4f03b3c48453b2735318",
+      "statement": "The Ocean Reverb FDN line delay is written every sample as fdnLines[i].baseDelay = base[i]*curSize (base[i] the per-line nominal delay, curSize the live size scale). If baseDelay is left at its 0 init, every line collapses to a ~1-sample delay and the Size knob stops doing anything — the SizeChangesResponse guard in test/src/ocean_reverb_effect_tests.cpp pins exactly this.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
+          "version": "repo-file-v1:sha256:d095571a62e1aaff906aea192922282b5f5f4594285138f7d7b143ca7e41b717"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:8c9b7fc4809ad29e947b28eebce7cb04bc9ae09e0c713d312516813cf0051dc7"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T20:04:49.426Z"
+    "at": "2026-11-24T21:29:17.574Z"
   }
 }

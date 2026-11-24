@@ -55,10 +55,10 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
-generated: { by: "pi", at: "2026-11-24T17:11:29.908Z" }
+generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T17:11:29.908Z
+    at: 2026-11-24T21:29:17.574Z
 ---
 
 # Node view: the signal-line grid
@@ -301,6 +301,32 @@ iconColour, theme::kSurface)` with the two-tone parse (white→icon colour,
 single-tone `Icons::draw(g, kindSvg(s.kind), ...)` for kinds without artwork
 (wave). `kindSvg` (the old CustomIcons table) is retained as that fallback,
 not as the primary path.
+
+## Reverb-family 13-knob strips (Spring/Ocean) — icon + knob-cap + 2nd-row budget
+
+The reverb family (Spring Reverb `springReverb`, Ocean Reverb `oceanReverb`)
+shows a 13-knob strip (3 trio In/Out/Mix + 10 effect) that the generic
+12-knob law above does not cover. Two `NodeView.cpp` special cases handle it
+(added 2026-11-24 when Ocean Reverb shipped — Spring Reverb already had them):
+
+- **Icon resolution (the casing gotcha):** `kindSvg(s.kind)` maps the
+  effectKind **string** to a `custom_icons` SVG — `if (k == "oceanReVerb")
+  return custom_icons::kFxOceanReverb;` (the curling-ocean-wave + wavy-base
+  art). The string must **exactly match** the block's `effectKind` or the cell
+  falls through to the **default icon** (`kFxDelay`). The Ocean Reverb's first
+  ship had `if (k == "oceanReVerb")` (capital-V) in BOTH `kindSvg` AND
+  `addHelpFor`, so the strip tile rendered the generic reverb box and the tile
+  hover-help fell through — fixed by lowercasing the `v`.
+- **`kMaxKnobs = 14` cap:** `rebuildStripKnobs` sets `kMaxKnobs = 14` for
+  `springReverb || oceanReverb` (the default is 12, which would silently DROP
+  the 13th knob — Ocean's `oceanBloom`). The 13 knobs lay out as 2 rows of 7
+  via the `n >= 12` / `perRow = 7` branch of `layoutStripKnobs`.
+- **2nd-row height budget:** `resized()` computes `srStrip` for
+  `springReverb || oceanReverb` to budget the 2nd knob row's height; without
+  it the bottom row is clipped below the strip.
+- **Border colour:** the tile's border is the kind colour from
+  `NodeModel.cpp`'s `kKindOceanReverb` = `juce::Colour(180, 100, 220)`
+  (purple, matching the Reverb/Spring/Conv family).
 
 ## Visibility law (batch 3)
 

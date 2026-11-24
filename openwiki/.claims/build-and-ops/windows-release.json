@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a92e9e87b5ee859fe92b1d29fd63bb9185c9c9c47c7a3991715a8fa9afd497c4",
+  "pageVersion": "sha256:4dad7e9fa0208de32679dbc6e0b54cab50ffbd5c793dc2bae4aa28ddb6a452d3",
   "claims": [
     {
       "id": "claim_3e44a53eef8142a1855b5a15642aca39",
@@ -64,21 +64,25 @@
     },
     {
       "id": "claim_1baa1039eb7c449486e34a7f59793241",
-      "statement": "build-win2/ is the active mingw cross-compile CMake tree (CMAKE_SYSTEM_NAME=Windows, x86_64-w64-mingw32-gcc-posix/g++-posix from /usr/bin/, Unix Makefiles, Release). Build: `PATH=\"/tmp/winshim:$PATH\" cmake --build build-win2 --target TONE3000_VST3 TONE3000_Standalone -j32`. The `/tmp/winshim/attrib` is a no-op shim (`#!/bin/sh\\nexit 0`) that prevents the VST3 helper's `attrib +s` from failing on Linux. Four CMake guards are patched in vendored libs/ (git-ignored): (1) VST3 helper `-luuid -lole32` guarded by `if(MINGW OR CMAKE_CXX_COMPILER MATCHES \"mingw\")`, (2) Windows import libs + `-static` for VST3 target, (3) `attrib +s` wrapped in `if(CMAKE_HOST_SYSTEM_NAME STREQUAL \"Windows\")`, (4) VST3 manifest helper no-op in cross-compile. Staging: `TS=$(date +%Y%m%d-%H%MSS); STAGE=\"build-win/stage/TONE3000-win-${TS}\"; mkdir -p \"$STAGE\"; cp ...exe \"$STAGE/\"; zip -qr \"$STAGE/TONE3000.vst3.zip\" TONE3000.vst3`. Server: `python3 -m http.server 8765 --directory build-win/stage`. Links: http://kubuntu-desk.local:8765/TONE3000-win-<ts>SS/.",
+      "statement": "The Windows standalone build + stage + LAN-host flow is owned by `script/win-standalone.sh`, documented end-to-end in the repo skill `.agents/skills/generate-windows-build/SKILL.md`. The active build tree is `build-win/` (system MinGW `x86_64-w64-mingw32-g++` from /usr/bin/, CMAKE_SYSTEM_NAME=Windows, Unix Makefiles, Release); a plain build does NOT pick up new/removed sources (the plugin/CMakeLists.txt source list is evaluate-at-configure-time), so reconfigure with `cmake -S . -B build-win` after adding/removing an effect. On this standalone (non-WSL) box the script stages TONE3000.exe to `~/Downloads/TONE3000-win-<YYYYMMDD-HHMMSS>/` (run-timestamp only; it falls back to $HOME/Downloads because there is no /mnt/c). The staging dir is served bounded over the LAN — `timeout 3600 python3 -m http.server <port> --bind 0.0.0.0 --directory <staged-dir>` — and the user downloads from `http://kubuntu-desk.local:<port>/TONE3000.exe` (rendered in a fenced code block so the UI shows a copy button).",
       "evidence": [
         {
-          "resource": "repo://.gitignore",
-          "version": "repo-file-v1:sha256:ee7bd60e85b65ab2a6769ea36cefca029a3b7239b7052b6de16b8a73dbb5f355"
+          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
+          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
         },
         {
           "resource": "repo://plugin/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:76b4f0b511a96a7a010b57756006c153c000c7dc5452e0ef6db57f2712a7057b"
+          "version": "repo-file-v1:sha256:47b6c513362d0f7cee8693f6f7a8ff1222fd42d92fbc3f1d3d314e559bd0ebd5"
+        },
+        {
+          "resource": "repo://script/win-standalone.sh",
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T22:19:33.507Z"
+    "at": "2026-11-24T21:29:17.574Z"
   }
 }

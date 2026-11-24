@@ -35,10 +35,12 @@ sources:
     resource: repo://plugin/ui/views/PluginHeader.cpp
   - id: openwiki-source-a20d64964340cf417ace1f84
     resource: repo://test/src/add_at_slot_tests.cpp
-generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
+  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
+    resource: repo://test/src/effect_ui_scale_tests.cpp
+generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T15:42:17.257Z
+    at: 2026-11-24T21:29:17.574Z
 ---
 
 
@@ -186,6 +188,40 @@ subtype host, shipped 2026-10-16):
   `Options().withTargetComponent(typeCycle_)`). Modal loops are off-limits
   for plugins — `juce_PopupMenu.h` guards the sync `showMenu` path with
   `#if JUCE_MODAL_LOOPS_PERMITTED` and the plugin build disables it.
+
+### Ocean Reverb `ocean*` (10 params, shipped 2026-11-24) — the `parseItem` gotcha in the wild
+
+The standalone Ocean Reverb's 10 params (`oceanSize`, `oceanFeedback`,
+`oceanDamping`, `oceanLoCut`, `oceanPreDiffuse`, `oceanTankDiffuse`,
+`oceanModRate`, `oceanModDepth`, `oceanSpread`, `oceanBloom`) follow the
+FOUR-STATE-PLACES law, and they are the cleanest recent instance of the
+**`parseItem` failure mode** the rule warns about:
+
+1. `getChainState` — `BlockRow` carries the 10 `ocean*` fields + the
+   `copyLane` mirror + `params->setProperty("ocean*", …)` in
+   `serializeChain`.
+2. `parseItem` — `item.ocean* = num(v["params"], "ocean*", default)` × 10
+   (defaults 0.5/0.58/0.3/0.1/0.65/0.53/0.48/0.08/0.3/0.0, matching
+   `ChainState.h`).
+3. `updateBlockParam` — the 10 `param == "ocean*"` branches, each clamped via
+   `juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, value)` then
+   `block->oceanReverb.setParams(block->oceanReverbParams())`.
+4. `ProcessorState.cpp` — `blockState.setProperty("ocean*", …)` + `getProperty`
+   restore + `block.oceanReverb.setParams(block.oceanReverbParams())` before
+   `prepareBlockForChainRate`.
+
+**The bug:** the 10 `parseItem` reads were **missing on first ship**. The DSP
+block updated on knob drag (so the sound changed — place 3 was wired), and the
+DSP serialized all 10 to JSON, but on the next resync
+(`UiClock → ChainStore::refresh → parseItem`) the `ChainItem.ocean*` kept its
+struct defaults because `parseItem` never read them → the knobs snapped back.
+Adding the 10 reads to `parseItem` fixed it. All 10 knobs store pure 0..1
+(`scales::fraction01`), so there is **no** `toStored` split (storage ==
+display); the only failure was the missing `parseItem` read.
+
+The `ChainRoundTrip.OceanKnobsWrittenViaUiScaleSurviveResync` sweep
+(`test/src/effect_ui_scale_tests.cpp`) pins the knob↔stored math; the 10
+`ocean*` defaults also match `plugin/src/ProcessorState.cpp`'s restore.
 
 ## A representative knob end-to-end (reverb mix)
 
