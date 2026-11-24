@@ -82,6 +82,23 @@ int g_irLoaderSeq = 0;  // the active Load-IR launch (stale-token guard)
 // rebuilds the strip knobs once (fresh scale pointers, spec 43563).
 double g_lastConvRawSeconds = -1.0;
 
+// A graphic-EQ slider that resets to 0 dB on Alt+click (user m02674). The
+// range is -10..10, so 0 is the middle (noon), NOT the minimum -- a plain
+// getMinimum() reset would snap to -10. setValue(..., sendNotification)
+// fires onValueChange -> setBlockParam, so the param follows to 0.
+class EqResetSlider : public juce::Slider {
+public:
+  EqResetSlider()
+      : juce::Slider(juce::Slider::LinearVertical, juce::Slider::TextBoxBelow) {}
+  void mouseDown(const juce::MouseEvent& e) override {
+    if (e.mods.isAltDown()) {
+      setValue(0.0, juce::sendNotification);
+      return;
+    }
+    juce::Slider::mouseDown(e);
+  }
+};
+
 juce::Font labelFont() { return Fonts::sans(11.0f); }
 juce::Font titleFont() { return Fonts::sans(15.0f, true); }
 
@@ -1837,8 +1854,7 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
         juce::String(b.ampToneStackPre ? "EQ Pos: Pre" : "EQ Pos: Post"));
     auto makeSlider = [&](double raw, double lo, double hi,
                           const char* param, bool isDb) {
-      auto* s = new juce::Slider(juce::Slider::LinearVertical,
-                                 juce::Slider::TextBoxBelow);
+      auto* s = new EqResetSlider();
       s->setRange(lo, hi, 0.1);
       s->setValue(raw, juce::dontSendNotification);
       if (isDb) s->setTextValueSuffix(" dB");
