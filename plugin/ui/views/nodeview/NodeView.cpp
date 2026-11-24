@@ -299,8 +299,8 @@ help::Key addHelpFor(const juce::String& k) {
   if (k == "tremolo") return help::Key::addEffectTremolo;
   if (k == "compressor") return help::Key::addEffectCompressor;
   if (k == "reverb") return help::Key::addEffectReverb;
-  if (k == "springReverb") return help::Key::addEffectReverb;  // reuses the reverb help
-  if (k == "oceanReverb") return help::Key::addEffectReverb;
+  if (k == "springReverb") return help::Key::addEffectSpringReverb;
+  if (k == "oceanReverb") return help::Key::addEffectOceanReverb;
   if (k == "cabinet") return help::Key::addEffectCabinet;
   if (k == "wave") return help::Key::addEffectWaveGen;
   if (k == "volume") return help::Key::addEffectVolume;
@@ -1751,22 +1751,22 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
       // Low Cut / High Cut: log-tapered high-pass / low-pass, off at the
       // extreme (LC off at 0% / 20 Hz, HC off at 100% / 20 kHz).
       add(&scales::lowCutHz(), "ampGraphicEqLoCut", "LC", b.ampGraphicEqLoCut,
-          help::Key::effectInput);
+          help::Key::ampLC);
       add(&scales::highCutHz(), "ampGraphicEqHiCut", "HC", b.ampGraphicEqHiCut,
-          help::Key::effectInput);
+          help::Key::ampHC);
       add(&scales::tonePot(), "ampDensity", "Depth", b.ampDensity,
-          help::Key::effectInput);
+          help::Key::ampDepth);
       // Tone-stack pots (user m01406): the selected circuit's Bass/Mid/Treb
       // control positions (0..10 store).
       add(&scales::tonePot(), "ampToneStackBass", "Bass", b.ampToneStackBass,
-          help::Key::effectInput);
+          help::Key::ampToneBass);
       add(&scales::tonePot(), "ampToneStackMid", "Mid", b.ampToneStackMid,
-          help::Key::effectInput);
+          help::Key::ampToneMid);
       add(&scales::tonePot(), "ampToneStackTreb", "Treb", b.ampToneStackTreb,
-          help::Key::effectInput);
+          help::Key::ampToneTreb);
       // Generic Presence: always-post NFB power-amp tone (user m01466).
       add(&scales::tonePot(), "ampPresence", "Pres", b.ampPresence,
-          help::Key::effectInput);
+          help::Key::ampPres);
     } else {
       add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
           help::Key::effectOutput);

@@ -198,8 +198,12 @@ std::map<Key, String> buildTable() {
       U("Add Compressor: insert a built-in multi-mode compressor in this slot. Right-click to tune ratio, attack, release, tone and mode.");
   t[Key::addEffectReverb] =
       U("Add Reverb: insert a digital comb-bank reverb in this slot. Right-click to tune decay, pre-delay, tone, size and modulation.");
+  t[Key::addEffectSpringReverb] =
+      U("Add Spring Reverb: insert a multi-coil mechanical spring reverb in this slot. Right-click to tune size, resonance, damping, coupling, pitch, coils, dispersion and modulation.");
+  t[Key::addEffectOceanReverb] =
+      U("Add Ocean Reverb: insert an FDN wash reverb in this slot. Right-click to tune size, feedback, damping, pre-diffusion, modulation and spread.");
   t[Key::addEffectConvolution] =
-      U("Add Convolver: insert a true-conversion reverb block. Load an IR (mono/stereo/quad wav) to tune trim, length scale, width and gain.");
+      U("Add Convolver: insert a true convolution reverb block. Load an IR (mono/stereo/quad wav) to tune trim, length scale, width and gain.");
   t[Key::addEffectNamAmp] =
       U("Add NAM Amp: insert an amp-modeling block. Load a .nam file into it, then tune the tone stack, presence/depth and graphic EQ from its strip.");
 
@@ -257,7 +261,7 @@ std::map<Key, String> buildTable() {
   t[Key::cabPhaseTimeB] = knobDesktop("PhTm B", "phase time of cabinet IR slot B: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) — it adds up to 3 ms to the slot's wet.");
   t[Key::cabAutoAlign] = knobDesktop("Align", "auto phase-align the two cabinet IRs when the second loads: trims the later one's pre-onset samples and flips its polarity if it's inverted. Off to keep both IRs exactly as loaded.");
   t[Key::effectReverb] = U("Reverb setting: adjust the value for this block.");
-  t[Key::reverbDecay] = knobDesktop("Decay", "reverb tail length, 50-3000 ms.");
+  t[Key::reverbDecay] = knobDesktop("Decay", "reverb tail length, 50-5000 ms (each mode caps the dial: Room 2 s, Plate / Spring 2.5 s, Digital 2.75 s, Chamber 3 s, Hall 3.5 s). Above the cap the wash's HF darkens so the long tail stays smooth.");
   t[Key::reverbPre] = knobDesktop("Pre", "reverb pre-delay, 0-60 ms (echoes the dry before the tail).");
   t[Key::reverbTone] = knobDesktop("Tone", "reverb brightness, 0 bright to 100% dark.");
   t[Key::reverbSize] = knobDesktop("Size", "reverb size, scales all delay times for a bigger or smaller space.");
@@ -266,7 +270,7 @@ std::map<Key, String> buildTable() {
   t[Key::reverbSharedMod] = knobDesktop("Mod", "lush, warbly chorus ADDED TO the reverb (0 = off, today's static behaviour). Six slow, interweaving delay taps, each darkened (6 kHz) and smoothed on the write path (an 80 ms one-pole) so no transient can be re-emitted -- clicks are removed at the source, not reduced in a post-mix. Layered on top of the FULL reverb level, so turning it on never drops the wet or cuts the front; the sweep ramps in naturally all the way 0 -> 100 %. Body is set by measurement (R2_ModSonicSweep / R2_ModChordClickHunt): at full the chorus layer sits ~10 dB under wet, and the sustained-chord click index is 0.007 (vs 0.351 unsmoothed) with body x0.99999 -- measured to the floor and A/B-picked.");
   t[Key::reverbLoCut] = knobDesktop("LoCut", "high-pass blend under the plate (0 = off, bit-identical to no cut). Rises toward the 45 Hz reference as the knob opens, shaving the low-end body out of the tail without touching the dry signal or the Mod layer.");
   t[Key::reverbShape] = knobDesktop("Shape", "Digital: the LFO shape of the tap waver: Sine, Triangle, Saw, Saw (Down) or Square. Sine = today's default.");
-  t[Key::reverbDwell] = knobDesktop("Dwell", "increases the dwell of the reverb.");
+  t[Key::reverbDwell] = knobDesktop("Dwell", "the wet input level of this reverb block, -24..+24 dB (0 dB = unity) -- push it to drive the reverb harder so the tail blooms. On convolution tiles the dial is a -18..+18 dB window.");
   t[Key::reverbMode] = knobDesktop("Mode", "reverb type: Plate (dense 2D wash), Spring (1D metallic), Room (short early set), Chamber (diffuse + LF tail), Hall (long, wide, spatial), Digital (clean 8-comb, the fallback). Select to apply that mode's starting dials; the two signature knobs follow the mode.");
   t[Key::reverbType] = knobDesktop("Type", "a TYPE within the mode: a distinct character BUILT on that mode's engine (a sub-model -- its own laws and structure, not a knob preset). The choice is remembered per mode.");
   t[Key::reverbDensity] = knobDesktop("Density", "Digital: how thick the tail sounds -- low is a crisp dry echo, high blends into a big dense wash.");
@@ -279,8 +283,8 @@ std::map<Key, String> buildTable() {
   t[Key::reverbAir] = knobDesktop("Air", "Room: per-tap air-absorption darkening (the tail darkens over time).");
   t[Key::reverbVolley] = knobDesktop("Volley", "Chamber: the short diffuse early cluster (a dense volley of reflections).");
   t[Key::reverbBass] = knobDesktop("Bass", "Chamber: the extended low-frequency tail (bass outlasts the high end).");
-  t[Key::reverbBuild] = knobDesktop("Build", "Hall: the long wide early build-up (lateral energy = the spatial impression).");
-  t[Key::reverbSpace] = knobDesktop("Space", "Hall: the air / lateral width of the space.");
+  t[Key::reverbBuild] = knobDesktop("Build", "Hall: the long early build-up -- the energy of the 10-150 ms reflection cluster; more = a longer, denser build.");
+  t[Key::reverbSpace] = knobDesktop("Space", "Hall: the lateral width of the early field (more energy on L, less on R) -- the spatial impression.");
   // Ocean Reverb (the 16-line FDN wash) — dedicated copy; the generic effect*/plate keys
   // misdescribed these controls (chorus tone, chorus depth, plate bloom, ...).
   t[Key::oceanSize] = knobDesktop("Size", "scales every FDN line's base delay (0.1x-4x) -- bigger = a longer, more spacious wash.");
@@ -292,7 +296,17 @@ std::map<Key, String> buildTable() {
   t[Key::oceanModRate] = knobDesktop("ModRate", "speed of the LFO that wobbles the FDN delays (log, ~0.01-8 Hz) -- more = faster movement.");
   t[Key::oceanModDepth] = knobDesktop("ModDepth", "how much that LFO wobbles the delays (0-50 samples) -- more = deeper, more 'underwater' motion on the tail.");
   t[Key::oceanSpread] = knobDesktop("Spread", "stereo width of the wash -- 0 = mono (L == R), 1 = wide.");
-  t[Key::oceanBloom] = knobDesktop("Bloom", "how much the stereo image opens up as Spread rises -- more = a wider, more enveloping wash.");
+  t[Key::oceanBloom] = knobDesktop("Bloom", "scales the stereo spread of the paired FDN lines (pan width = Spread x Bloom) -- more = a wider, more enveloping wash.");
+  t[Key::springSize] = knobDesktop("Size", "the base delay of the spring tank (50-4000 samples @48k) -- how big the spring sounds.");
+  t[Key::springResonance] = knobDesktop("Resonance", "the coil feedback -- higher = a longer, more ringing tail; near the top edge the spring self-oscillates.");
+  t[Key::springDamping] = knobDesktop("Damp", "the spring's high-frequency loss -- more = a darker, duller tail (a real spring's damping).");
+  t[Key::springCoupling] = knobDesktop("Couple", "the coil cross-coupling -- more = the L/R springs smear into each other.");
+  t[Key::springSpread] = knobDesktop("Spread", "the per-coil length spread -- more = the multi-coil tail dephases into a denser wash.");
+  t[Key::springPitch] = knobDesktop("Pitch", "the spring delay is pitched by -32..+32 semitones (0.5 = 0) -- detunes the metallic ring to fit the mix.");
+  t[Key::springCoils] = knobDesktop("Coils", "how many spring coils blend (1-7) -- more = a smoother, thicker tail.");
+  t[Key::springStages] = knobDesktop("Stages", "allpass dispersion stages per coil (1-256) -- more = a smoother, less resonant ring.");
+  t[Key::springModRate] = knobDesktop("ModRate", "wobble speed on the spring delay (0-100 Hz, quadratic dial). 0 = no movement.");
+  t[Key::springModDepth] = knobDesktop("ModDepth", "wobble depth on the spring delay (up to 50% of the base delay) -- more = a deeper, looser waver.");
   t[Key::effectDelay] = U("Delay setting: adjust the value for this block.");
   t[Key::effectChorus] = U("Chorus setting: adjust the value for this block.");
   t[Key::effectTremolo] = U("Tremolo setting: adjust the value for this block.");
@@ -324,7 +338,7 @@ std::map<Key, String> buildTable() {
   t[Key::studioDelayDiffSize] = knobDesktop("DIFF Size", "the allpass diffusion SIZE: 0 = a short 4-stage smear (tight), 1 = a long 13-stage smear (wide, smeared). The AMOUNT of smear is the DIFF Amt knob beside it; the mode decides the family, this picks short vs long.");
   t[Key::studioDelayColorDrive] = knobDesktop("Col Drive", "a soft-clip drive on the repeats: 0 = clean, 1 = a heavy saturation that thickens and compresses the tail. A general colour stage on top of the per-mode character.");
   t[Key::studioDelayColorAge] = knobDesktop("Col Age", "a delay-dependent darkening: the older (quieter) a repeat gets, the darker it turns. 0 = the tail stays bright, 1 = the repeats lose their top end as they fade -- the tape-worn, age-in effect.");
-  t[Key::studioDelayStyle] = knobDesktop("Style", "the L/R routing: left = Single (mono -- both speakers get the same echo), centre = Stereo (independent L/R echoes, the default), right = MS (mid-side -- the centre and the spread are delayed separately for a wider, more stable image).");
+  t[Key::studioDelayStyle] = knobDesktop("Style", "the L/R routing: Single = one shared tap (mono, both speakers get the same echo) with a small Spread offset; Dual = independent L/R echoes (double the Spread offset); Ratio = R is 0.618x the L time (golden-ratio pseudo-reverb); PingPong = the echo bounces L to R with a cross feedback; Quad = the multi-head tape (the A-D taps are mixed 2x harder for the widest image).");
   t[Key::studioDelayTapA] = knobDesktop("Tap A", "the first extra delay tap (on/off): a second echo at half the base time. The 4 taps (A-D) layer extra echoes at related times -- A = 0.5x, B = 0.33x, C = 1.5x, D = 2.0x the base time -- for a denser, multi-tap tail.");
   t[Key::studioDelayTapB] = knobDesktop("Tap B", "the second extra delay tap (on/off): an echo at a third of the base time. Part of the 4-tap multi-tap (A-D) that layers extra echoes for a denser tail.");
   t[Key::studioDelayTapC] = knobDesktop("Tap C", "the third extra delay tap (on/off): an echo at 1.5x the base time (a longer, trailing echo). Part of the 4-tap multi-tap (A-D).");
@@ -335,9 +349,9 @@ std::map<Key, String> buildTable() {
   t[Key::overdriveDrive] = knobDesktop("Drive", "how hard the pedal overdrives: 0 = clean (no drive), 1 = deep into the master clip (heavy). The amount follows the pedal's own drive curve, so the same knob position hits differently on a fuzz than on a transparent drive.");
   t[Key::overdriveTone] = knobDesktop("Tone", "the pedal's tone: 0 = bright/airy, 1 = dark/warm. Each pedal colours it its own way -- the Rodent is a resonant filter, the fuzzes a soft-clip then LP. Mixer Distortion has no tone control and ignores this knob.");
   t[Key::overdriveLevel] = knobDesktop("Level", "the pedal's output level: 0 = silent, 0.5 = unity, 1 = +6 dB. Germanium Boost's gain rides on this knob alone.");
-  t[Key::addEffectRetroReverb] = knobDesktop("Retro Reverb", "a 6-program modelled retro reverb: pick a program (Small Hall B, Vocal Plate, Large Hall B, Acoustic Chamber, Percussion Plate A, Small Hall A) and shape it with the two rows of controls.");
-  t[Key::effectRetroReverb] = knobDesktop("Retro Reverb", "a 6-program modelled retro reverb. The mode combo (header-left, like the other effects) picks the program; the two rows of knobs shape the decay, tone bands, and modulation.");
-  t[Key::retroReverbMode] = knobDesktop("Mode", "the reverb program: Small Hall B, Vocal Plate, Large Hall B, Acoustic Chamber, Percussion Plate A, Small Hall A. Each program carries its own network and control response.");
+  t[Key::addEffectRetroReverb] = knobDesktop("Retro Reverb", "a 28-program modelled retro reverb: 6 vintage programs (Small Hall B, Vocal Plate, Large Hall B, Acoustic Chamber, Percussion Plate A, Small Hall A) plus 22 extended character programs (Concert Hall, Dark Chamber, CD Plate A/B, Chorus & Echo, Multiband Delay, ...). Pick a program and shape it with the two rows of controls.");
+  t[Key::effectRetroReverb] = knobDesktop("Retro Reverb", "a 28-program modelled retro reverb (6 vintage core + 22 extended). The mode combo (header-left, like the other effects) picks the program; the two rows of knobs shape the decay, tone bands, and modulation.");
+  t[Key::retroReverbMode] = knobDesktop("Mode", "the reverb program: 6 vintage core programs (Small Hall B, Vocal Plate, Large Hall B, Acoustic Chamber, Percussion Plate A, Small Hall A) plus 22 extended characters (Concert Hall, Bright/Dark Hall, Plate, Rich Chamber, Inverse Room, CD Plate A/B, Chorus & Echo, Resonant Chords, Multiband Delay, Rich Split, ...). Each program carries its own network and control response.");
   t[Key::retroReverbDecay] = knobDesktop("Decay", "the reverb tail length: 0 = very short (small), 1 = long (cathedral). The program sets the base; this scales it.");
   t[Key::retroReverbPre] = knobDesktop("Pre", "the pre-delay: the dry gap before the reverb starts, in the program's own pre-delay range. 0 = the program's minimum gap, 1 = its widest.");
   t[Key::retroReverbDiffusion] = knobDesktop("Diffuse", "the diffusion density: how spread out the reverb field is. 0 = focused, 1 = fully diffused.");
@@ -370,7 +384,7 @@ std::map<Key, String> buildTable() {
   t[Key::delayHeads] = knobDesktop("Heads", "how many heads the multi-head tape echo plays with, at even intervals -- 1 = the plain single echo, more = the wider Space-Echo style repeat cluster (half the time is the slowest head, so a synced subdivision always lands on the beat).");
   t[Key::delayChip] = knobDesktop("Chip", "how vintage the bucket-brigade runs: drive + per-pass loss + darkening, all scaled together. 0% = the cleanest BBD (still darkening with time -- that is the chip), 100% = maximum drive and muddiness.");
   t[Key::delayMod] = knobDesktop("Mod", "modulation depth on the repeat path, in EVERY delay mode: the echoes waver in pitch around the dialed time while the dry note stays put. Each mode moves it its own way -- Digital and Mod the classic 5 Hz vibrato (left and right out of phase, the wide duo motion), Tape a slow flutter drift, BBD a deep spacey wobble, Magnetic a tape-style warble, MemGuy a mid-sweep chorus/vibrato waver. 0 = the straight tap (no waver), 1 = maximum waver.");
-  t[Key::delayRate] = knobDesktop("Rate", "wobble SPEED for the Mod, Magnetic and MemGuy delays (each mode's UNIQUE rate control): how fast the repeats waver in pitch around the dialed time. 0.5 Hz = a super-slow drift, 30 Hz = fast flutter; MemGuy (the Memory Man RATE pot) and Mod start on the classic 5 Hz mid-sweep; Magnetic starts on the slow 1 Hz wow -- sweep is chorus-slow down to fast-vibrato either way. The wobble\'s DEPTH is the shared Mod knob beside it (0 = straight taps).");
+  t[Key::delayRate] = knobDesktop("Rate", "wobble SPEED for the Mod, Magnetic and MemGuy delays (each mode's UNIQUE rate control): how fast the repeats waver in pitch around the dialed time. 0.5 Hz = a super-slow drift, 30 Hz = fast flutter; Mod lands around 2 Hz and MemGuy around 4 Hz mid-sweep on the dial; Magnetic starts on the slow 1 Hz wow -- sweep is chorus-slow down to fast-vibrato either way. The wobble's DEPTH is the shared Mod knob beside it (0 = straight taps).");
   t[Key::compClip] = knobDesktop("CLIP", "CLIP (harmonic coloration depth, every compressor mode except VCA): how strongly the mode's stage colours the tone once compression takes hold. Noon (100%) is that mode's normal breakup -- the unedited sound. Turn down toward 0% and the colouring fades out: the compression still moves the body, only the added harmonics are removed. Turn up past 100% to drive the stage hotter than stock -- more breakup, more ceiling. VCA is clean by design; that mode shows KNEE instead.");
   t[Key::compKnee] = knobDesktop("KNEE", "KNEE (VCA soft-knee width): how abruptly gain reduction engages. Low is hard -- close to ratio control, with a sharper grab on transients; noon 6 dB is the classic VCA transition (the unedited sound); high is very soft -- the compressor glides in over a wider input range before it fully takes hold. The other four modes use CLIP, not KNEE.");
   t[Key::compType] = knobDesktop("Type", "a TYPE within the mode: a distinct voice BUILT on that mode's engine (a sub-model -- its own laws and structure, not a knob preset). Today each mode owns its single self-type (VCA/OPT/TUB/VMU/FET); the choice is remembered per mode, and a mode's other voices will appear here as they are built.");
@@ -382,6 +396,13 @@ std::map<Key, String> buildTable() {
   t[Key::ampEq100] = knobDesktop("100", "post-model graphic EQ @ 100 Hz, ±10 dB: body and low-end weight. 0 dB = flat.");
   t[Key::ampEq300] = knobDesktop("300", "post-model graphic EQ @ 300 Hz, ±10 dB: low-mid girth (mud lives here). 0 dB = flat.");
   t[Key::ampEq1k] = knobDesktop("1k", "post-model graphic EQ @ 1 kHz, ±10 dB: mid presence. 0 dB = flat.");
+  t[Key::ampLC] = knobDesktop("Low Cut", "log-tapered high-pass, 20-300 Hz (~107 Hz at noon); 0-2% = Off (bypassed).");
+  t[Key::ampHC] = knobDesktop("High Cut", "log-tapered low-pass, 2-20 kHz (~6.5 kHz at noon); 98-100% = Off (bypassed).");
+  t[Key::ampDepth] = knobDesktop("Depth", "power-amp Density tone (0-10, 0 = off): a resonant low-mid bell (~85-100 Hz, up to +7 dB) plus a low shelf whose shoulder sweeps 110-220 Hz; the curve is per-circuit.");
+  t[Key::ampPres] = knobDesktop("Pres", "power-amp Presence tone (0-10, 0 = off): a high shelf boosting up to +8 dB whose corner sweeps down 4.5 -> 1.8 kHz; always post-NFB.");
+  t[Key::ampToneBass] = knobDesktop("Bass", "the amp circuit's tone-stack lows pot (0-10, 5 = noon). The Generic circuit is a ±9 dB 100 Hz low shelf; modelled circuits use their own pot wiring; unused bands are greyed.");
+  t[Key::ampToneMid] = knobDesktop("Mid", "the amp circuit's tone-stack mids pot (0-10, 5 = noon). The Generic circuit is a ±10 dB 1 kHz bell; modelled circuits use their own pot wiring; unused bands are greyed.");
+  t[Key::ampToneTreb] = knobDesktop("Treb", "the amp circuit's tone-stack treble pot (0-10, 5 = noon). The Generic circuit is a ±10 dB 3.5 kHz high shelf; modelled circuits use their own pot wiring; unused bands are greyed.");
   t[Key::effectSubdivision] =
       knobDesktop("Time", "synced note length: 1/16T, 1/16, 1/8T, D8, 1/8, 1/4T, 1/4, 1/2, 1/1.");
   t[Key::loadFileTile] =

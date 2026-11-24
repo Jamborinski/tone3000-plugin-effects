@@ -36,16 +36,20 @@ enum class Key {
   // Node view (small block grid + parameter strip, views/nodeview)
   nodeViewToggle, nodeView, nodeEmptySlot, node, nodePower, nodeRemove, nodeMode,
   addEffectDelay, addEffectChorus, addEffectTremolo, addEffectCompressor,
-  addEffectReverb, addEffectConvolution, addEffectNamAmp, addEffectWaveGen, effectWaveGen, waveLevel, waveShape, waveMode, waveBurstRate, waveBurstMs, addEffectVolume, effectVolume, volume, effectConvolution, convGain, convDry, convWidth, convStartS, convEndS, convPitch,
+  addEffectReverb, addEffectSpringReverb, addEffectOceanReverb, addEffectConvolution, addEffectNamAmp, addEffectWaveGen, effectWaveGen, waveLevel, waveShape, waveMode, waveBurstRate, waveBurstMs, addEffectVolume, effectVolume, volume, effectConvolution, convGain, convDry, convWidth, convStartS, convEndS, convPitch,
   convPre, convFadeIn, convFadeOut, convInCurve, convOutCurve, convMod, convIrLoad, addEffectCabinet, effectCabinet, cabBlend, cabLevelA, cabLevelB, cabPanA, cabPanB, cabSmoothA, cabSmoothB, cabLpA, cabLpB, cabHpA, cabHpB, cabLowA, cabLowB, cabMidA, cabMidB, cabHighA, cabHighB, cabPunchA, cabPunchB, cabPhaseTimeA, cabPhaseTimeB, cabAutoAlign, effectReverb, reverbDecay, reverbPre, reverbTone, reverbSize, reverbWidth, reverbDwell, reverbType, reverbMode, reverbDensity, reverbMod, reverbSprings, reverbSag, reverbBright, reverbBloom, reverbEarly, reverbAir, reverbVolley, reverbBass, reverbBuild, reverbSpace, reverbDry, reverbSharedMod, reverbLoCut, reverbShape, effectDelay,
   // Ocean Reverb (the FDN wash): dedicated copy — the generic effect* keys read as chorus/delay/plate
   oceanSize, oceanFeedback, oceanDamping, oceanLoCut, oceanPreDiffuse, oceanTankDiffuse, oceanModRate, oceanModDepth, oceanSpread, oceanBloom,
+  // Spring Reverb (multi-coil mechanical spring): dedicated copy — the generic effect* keys read as chorus/delay/IR
+  springSize, springResonance, springDamping, springCoupling, springSpread, springPitch,
+  springCoils, springStages, springModRate, springModDepth,
   effectChorus, effectTremolo, effectCompressor, effectMix, effectTime, effectFeedback, effectRate, effectDepth, effectInput, effectOutput,
   effectDamping, delaySpread, effectSpread, delayMode, delayPing, delayHeads, delayChip, delayMod, delayRate, effectTone, effectWave, effectBpm, effectSubdivision, studioDelayTone, studioDelayMod, studioDelayModRate, studioDelayDensity, studioDelayDucking, studioDelayEqLow, studioDelayDiffSize, studioDelayColorDrive, studioDelayColorAge, studioDelayStyle, studioDelayTapA, studioDelayTapB, studioDelayTapC, studioDelayTapD, addEffectOverdrive, effectOverdrive, overdriveDrive, overdriveTone, overdriveLevel, addEffectRetroReverb, effectRetroReverb, retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion, retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass, retroReverbModRate, retroReverbModDepth, retroReverbDirt,
     retroReverbWidth, tremoloRate, tremoloDepth, tremoloTone, tremoloLfo, tremoloSpread, compRatio, compAttack, compRelease, compTone, compScHp, compMode, compThreshold, compMakeup, compIn, compMbc, compClip, compKnee, compType,
   loadFileTile, loadFolderTile, blockPower,
   // NAM Amp strip knobs (views/nodeview: the amp control chain on a tone)
   ampVoice, ampModel, ampPre, ampEq100, ampEq300, ampEq1k,
+  ampLC, ampHC, ampDepth, ampPres, ampToneBass, ampToneMid, ampToneTreb,
   retryLoad, swapTone, removeBlock, panLeft, panRight, panLink, monoSum, panMonoSum, soloLeft,
   soloRight, invertLeft, invertRight, swapChains, branchGap, branchJunction,
   // Block card

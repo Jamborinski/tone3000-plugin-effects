@@ -549,7 +549,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.overdriveMode = m;
       }
     };
-    modeCombo_.setHelpText("Overdrive pedal (12 overdrive / fuzz / boosters)");
+    modeCombo_.setHelpText("Overdrive pedal (9 overdrive / fuzz / boosters)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {
@@ -581,7 +581,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.retroReverbMode = m;
       }
     };
-    modeCombo_.setHelpText("Retro Reverb program (6 modelled characters)");
+    modeCombo_.setHelpText("Retro Reverb program (28 modelled programs)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {
