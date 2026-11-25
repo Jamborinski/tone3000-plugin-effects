@@ -635,6 +635,10 @@ inline const KnobScale& compScHp() {
 // contract holds with the plain identity storage.
 
 // Ratio: 5 detents (4:1, 8:1, 12:1, 20:1, All). "All" = flat + FET drive.
+// Storage snaps to the nearest detent on WRITE (toStored) so every set path
+// (node-strip drag, preset, host, resync) stores the same value the readout
+// claims; the gallery tile's steps=5 already snaps the drag position, and the
+// engine quantises with the same lround.
 inline const KnobScale& fetRatio() {
   static const char* const names[5] = {"4:1", "8:1", "12:1", "20:1", "All"};
   static const KnobScale s = [] {
@@ -646,7 +650,7 @@ inline const KnobScale& fetRatio() {
     c.format = [idx](double v) { return juce::String(names[idx(v)]); };
     c.editText = c.format;
     c.steps = n + 1;  // 5 detents
-    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.toStored = [n](double v) { return std::lround(v * n) / n; };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();
@@ -665,7 +669,7 @@ inline const KnobScale& fetAttack() {
     c.format = [idx](double v) { return juce::String(idx(v) + 1); };
     c.editText = c.format;
     c.steps = n + 1;  // 7 detents
-    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.toStored = [n](double v) { return std::lround(v * n) / n; };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();
@@ -683,7 +687,7 @@ inline const KnobScale& fetRelease() {
     c.format = [idx](double v) { return juce::String(idx(v) + 1); };
     c.editText = c.format;
     c.steps = n + 1;
-    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.toStored = [n](double v) { return std::lround(v * n) / n; };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();

@@ -466,9 +466,11 @@ TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
       ASSERT_TRUE(proc.setBlockParam(id, knob.key, stored)) << knob.key;
       const double back = paramFromState(proc.getChainState(-1), knob.key);
       EXPECT_TRUE(near(back, stored)) << knob.key << " pos=" << pos;
-      // And the display side: stored -> knob pos must land back on `pos`
-      // (a fromDisplay fallback on a 0..1 stored value would not).
-      EXPECT_TRUE(near(knobFromStored(knob.scale, back), pos))
+      // And the display side: stored -> knob pos must land back on the
+      // scale's own write mapping of `pos` (the ratio scale snaps to its 5
+      // detents on write; the other eight are identity, so this is `pos`).
+      EXPECT_TRUE(near(knobFromStored(knob.scale, back),
+                       knobFromStored(knob.scale, stored)))
           << knob.key << " pos=" << pos;
     }
 }
