@@ -188,7 +188,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
                        : ((block.effectKind == "fetCompressor")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // compact: Ratio/Thresh/Attack/Release/Warp; full 8-col face wires the first ten (Bnd/Gn ride the node strip only)
+                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // compact: Ratio/Thresh/Attack/Release/Body; full 6-col face wires the first nine (Sag/Sat ride the node strip only)
                           : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
                            block.effectKind == "oceanReverb")
@@ -1747,7 +1747,7 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 7 : (cabFullTile ? 5
+                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
                              : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
@@ -1803,14 +1803,13 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
   } else if (fetCompressorFull) {
-    // 7-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Warp | Det
+    // 6-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Body
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thresh
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Atk
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rel
-    knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Warp
-    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Det
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Body
   } else if (springReverbFull) {
     // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
     // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |

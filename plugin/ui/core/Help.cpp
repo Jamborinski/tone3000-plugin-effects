@@ -317,7 +317,7 @@ std::map<Key, String> buildTable() {
   t[Key::fetThreshold] = knobDesktop("Thresh", "the detector's hard-knee threshold, -48 to +6 dB. It auto-follows the Ratio button (higher ratio = higher threshold), and you can fine-tune it after the ratio is set -- the value holds until you change the ratio again. In All mode the threshold is inactive.");
   t[Key::fetAttack] = knobDesktop("Attack", "detector attack, 7 positions (default 5) -- lower = snappier, closer clamping on transients.");
   t[Key::fetRelease] = knobDesktop("Release", "detector release, 7 positions (default 4) -- lower = tighter recovery between notes.");
-  t[Key::fetSag] = knobDesktop("Ahead", "the 'Look ahead' detector delay (transient escape), 0-10 ms: delays the detector's reading (looser, more program-dependent feel) without adding output latency. 0 = direct.");
+  t[Key::fetSag] = knobDesktop("Sag", "the detector 'sag' delay (transient escape), 0-10 ms: the gain reduction lags behind the signal for a looser, more program-dependent feel. 0 = direct. (No output latency.)");
   t[Key::fetDetect] = knobDesktop("Detect", "detection mode: Linked (one detector, L+R), Dual (per-channel), Reversed (cross-driven L/R), Mid (center only), Side (stereo difference only).");
   t[Key::fetScHp] = knobDesktop("SC HP", "side-chain high-pass, 20-1200 Hz (log) -- what the detector ignores below this; keep low-end out of the detection.");
   t[Key::fetScLp] = knobDesktop("SC LP", "side-chain low-pass, 3-20 kHz -- what the detector ignores above this.");
