@@ -57,6 +57,10 @@ sources:
     resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
   - id: openwiki-source-a301af578b480472c83fab60
     resource: repo://plugin/src/effects/springreverb/SpringReverb.cpp
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-8a517d0ba4e262c409b9866c
+    resource: repo://plugin/src/ProcessorModelLoader.cpp
   - id: openwiki-source-e592877ce1adba0c2539910f
     resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-7fb62e48416333f990bd3d93
@@ -86,7 +90,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T21:29:17.574Z
+    at: 2026-11-25T03:46:12.164Z
 ---
 
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4aa0cc5c5f1a536b4e8d80678f3c0ce620d55b4072467492c049dd21210bef98",
+  "pageVersion": "sha256:9affde075b2263027e44a30cf93f8bffa113deaeeefe0ac05658be71a312911c",
   "claims": [
     {
       "id": "claim_98609a97ed314b1a9901edeb10b9de3e",
@@ -36,15 +36,15 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         }
       ]
     },
@@ -82,7 +82,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
@@ -106,19 +106,19 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.h",
-          "version": "repo-file-v1:sha256:9e3731cd697d0a640ea84081237af8b5768052d176f6b8841c53186ae5520dea"
+          "version": "repo-file-v1:sha256:d43bb298cbaffbee50216b59238dfbb5dbf931c581346cc59ef35c17017078f9"
         }
       ]
     },
@@ -128,15 +128,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:47620ce40d44fd8bcd29e35368cca66480774f56e5af047218763a90906628cf"
+          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
@@ -144,7 +144,7 @@
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         }
       ]
     },
@@ -154,23 +154,23 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:47620ce40d44fd8bcd29e35368cca66480774f56e5af047218763a90906628cf"
+          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.h",
-          "version": "repo-file-v1:sha256:9e3731cd697d0a640ea84081237af8b5768052d176f6b8841c53186ae5520dea"
+          "version": "repo-file-v1:sha256:d43bb298cbaffbee50216b59238dfbb5dbf931c581346cc59ef35c17017078f9"
         }
       ]
     },
@@ -194,11 +194,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
@@ -206,7 +206,7 @@
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         }
       ]
     },
@@ -216,11 +216,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:5262aead48be3ee75222d8db9d32acd3e612f81015d7f67b8a5dd615208a7339"
+          "version": "repo-file-v1:sha256:ae22129516840fade4d3a85efb0c60881a363b5a4646ae1ea07ef648dbbc830f"
         }
       ]
     },
@@ -230,15 +230,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h",
@@ -252,23 +252,23 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:47620ce40d44fd8bcd29e35368cca66480774f56e5af047218763a90906628cf"
+          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.h",
-          "version": "repo-file-v1:sha256:9e3731cd697d0a640ea84081237af8b5768052d176f6b8841c53186ae5520dea"
+          "version": "repo-file-v1:sha256:d43bb298cbaffbee50216b59238dfbb5dbf931c581346cc59ef35c17017078f9"
         }
       ]
     },
@@ -278,23 +278,23 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:47620ce40d44fd8bcd29e35368cca66480774f56e5af047218763a90906628cf"
+          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.h",
-          "version": "repo-file-v1:sha256:9e3731cd697d0a640ea84081237af8b5768052d176f6b8841c53186ae5520dea"
+          "version": "repo-file-v1:sha256:d43bb298cbaffbee50216b59238dfbb5dbf931c581346cc59ef35c17017078f9"
         }
       ]
     },
@@ -304,25 +304,55 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:c2542943ab2e6368a4e302d54dc646be5a5ea93ce101f625ae05c80f85703208"
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp",
-          "version": "repo-file-v1:sha256:79e08a6b80952d9b91b9fa28b1a9de633f8333e5da1199dd968e2148b6febfd1"
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
         },
         {
           "resource": "repo://test/src/effect_ui_scale_tests.cpp",
-          "version": "repo-file-v1:sha256:feebd7252760ebab1aada7601cb66f899c1394ce4bb38ae7ab49fec1bfd85270"
+          "version": "repo-file-v1:sha256:6d70a5f664184d5adcf6b5cd42fd389a6ca3a81e3f46f6f3dad8b1e5679892c8"
+        }
+      ]
+    },
+    {
+      "id": "claim_439c9ed8ea774cc29ef9c9576baa9e7c",
+      "statement": "The Spring Reverb's 11 params (springSize/springResonance/springDamping/springCoupling/springSpread/springPitch/springCoils/springStages/springModRate/springModDepth/springWidth) follow the FOUR-state-place rule (claim_ed5f8720): (1) ChainBlock.h fields (springWidth = 0.5, the 11th, after springModDepth) + springReverbParams() positional list + ProcessorChain.cpp BlockRow mirror + copyLane + params->setProperty in serializeChain + the 11 names in the isEffectParam list; (2) ChainState.h fields + ChainState.cpp parseItem (item.springWidth = num(v[\"params\"], \"springWidth\", 0.5)); (3) ProcessorChain.cpp setBlockParam branches — each stores the jlimit(0,1)-clamped value and calls block->springReverb.setParams(block->springReverbParams()) (engine-param family); (4) ProcessorState.cpp blockState.setProperty + getProperty restore (jlimit 0..1) + setParams before prepare. The UI face: EffectParams.cpp paramsFor('springReverb') lists all 11 (springWidth at index 9 as 'Width', &scales::fraction01()); the full gallery tile is an 8-column face (row 1: Mix/Size/Resonance/Damp/Couple/Spread/Pitch/Width; row 2: In/Coils/Stages/ModRate/Out) so ModDepth is node-strip-only. Guarded by ChainRoundTrip.SpringKnobsWrittenViaUiScaleSurviveResync (effect_ui_scale_tests.cpp sweeps all 11 through the UI scale) and SpringReverbTest clamp/bounds tests.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:8587c3ecfbaf866b23163d422a5615385d2a42bb89154e09e1ad3d616132e8ff"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:bac283128ba00a142c6b1257efc8da2e900f0c6b4e2b0f7b6a6f5848eb166662"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp",
+          "version": "repo-file-v1:sha256:2086ff565f56f66f91e31bcf90b1553843c3ce68f3d8ee890be7383b777d670e"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.h",
+          "version": "repo-file-v1:sha256:d43bb298cbaffbee50216b59238dfbb5dbf931c581346cc59ef35c17017078f9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
+          "version": "repo-file-v1:sha256:655f0231790452935ffa861da5ba385c7a375dc8a8db347a13bbd1c1af9c818e"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T21:29:17.574Z"
+    "at": "2026-11-25T03:46:12.164Z"
   }
 }

@@ -12,6 +12,10 @@ sources:
     resource: repo://docs/tickets/plate-dat-rebuild-draft.md
   - id: openwiki-source-da9f31bb956db4b346ca69c7
     resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
+  - id: openwiki-source-2967745298cd95aee61b0fdb
+    resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
+  - id: openwiki-source-e592877ce1adba0c2539910f
+    resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
   - id: openwiki-source-b5b2a6c9978bb54fa1923b60
@@ -20,8 +24,16 @@ sources:
     resource: repo://plugin/ui/testbed/e2e/node-drag.js
   - id: openwiki-source-5ce252cfdcd91a240c635a5e
     resource: repo://plugin/ui/testbed/NodeViewE2E.cpp
+  - id: openwiki-source-ddbfab857e6d7cadc2cf06f7
+    resource: repo://plugin/ui/testbed/TileShot.cpp
+  - id: openwiki-source-6c6aec85293529969361622d
+    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
+  - id: openwiki-source-00540617e3b1abc188cb598f
+    resource: repo://script/build-testbed.sh
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
     resource: repo://script/test-dsp.sh
+  - id: openwiki-source-c449bcbfb9687867fec13167
+    resource: repo://script/tileshot-batch.sh
   - id: openwiki-source-4b8e7dce368774e92d99ea30
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-a20d64964340cf417ace1f84
@@ -50,12 +62,14 @@ sources:
     resource: repo://test/src/state_size_tests.cpp
   - id: openwiki-source-a9b10161f0531edad6c09d8e
     resource: repo://test/src/strip_knob_tests.cpp
+  - id: openwiki-source-7d12488e442d24bacbfd43bf
+    resource: repo://test/src/studio_delay_sonic_probe.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T15:42:17.257Z
+    at: 2026-11-25T03:46:12.164Z
 ---
 
 # DSP test suite (DspTests)

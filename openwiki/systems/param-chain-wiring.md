@@ -29,6 +29,8 @@ sources:
     resource: repo://plugin/ui/services/UiPrefs.h
   - id: openwiki-source-96abacb5521ee5e28cd21153
     resource: repo://plugin/ui/views/ChainScreen.cpp
+  - id: openwiki-source-d806f0d9a2546c7efd4d27ac
+    resource: repo://plugin/ui/views/gallery/EffectParams.cpp
   - id: openwiki-source-b683722959992e7ceb8c0595
     resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
   - id: openwiki-source-78c1e0c44679b66507a1889c
@@ -40,7 +42,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T21:29:17.574Z
+    at: 2026-11-25T03:46:12.164Z
 ---
 
 

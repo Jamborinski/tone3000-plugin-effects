@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bfde6b58a3ae54a04bb2fe59e4d992f13b6232df3288f31e62b5273e93423e0e",
+  "pageVersion": "sha256:acc6b45bcd5ed33b1bbf7436fd183838f127ffe6fb7749b40d27d5b096876308",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         }
       ]
     },
@@ -28,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -102,7 +102,7 @@
         },
         {
           "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:7cf48ee3fbf1d19a64c5246cd2119f2feb26bcc193801f3cb25ef5e129cf6195"
+          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
         },
         {
           "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         }
       ]
     },
@@ -130,21 +130,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
-        }
-      ]
-    },
-    {
-      "id": "claim_b93e1f70f63e44658da686909cdb9d82",
-      "statement": "The node-view closeout (2026-10-18, commit 9201777) added src/node_model_tests.cpp — 9 NodeModel tests covering the kind table, paletteKinds, blockAt/indexOf, and the orderWith erase+insert splice used by grid drag-and-drop (permutation invariance, exact-slot move, same-slot no-op, unknown-id untouched, target clamping, empty-square move). The label test (node_model_tests.cpp:58) expects Model::kind(\"convolution\").label == \"Conv Rev\" (m06828 item 3 rename). The Overdrive block added a Model::kind(\"overdrive\").label == \"Overdrive\" assertion + updated the palette test to 12 effect kinds (overdrive at index 2, paletteLabel(\"overdrive\")==\"Overdrive\"). The count is a lower-bound snapshot; never assert a stale total on a red run.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
-        },
-        {
-          "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:8ea0b694abf1e1aa9987595f6f43a5d965ff4af5f0d3c8f4a265088aa48614a5"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         }
       ]
     },
@@ -154,7 +140,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
@@ -162,7 +148,7 @@
         },
         {
           "resource": "repo://test/src/overdrive_tests.cpp",
-          "version": "repo-file-v1:sha256:2c63f72c3e43bb7d881cce9df2009d463625e71a85c3e4e9eaeeb34023f7a7b1"
+          "version": "repo-file-v1:sha256:9c2caeba2d9bf756840c326abe0be40b993528d78254b78591b274fbad7528aa"
         },
         {
           "resource": "repo://test/src/strip_knob_tests.cpp",
@@ -184,7 +170,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:cadfb63c5c14f32929ecafb3b6c49931e1084e58fda3c5e9264df00bd05eda48"
+          "version": "repo-file-v1:sha256:f9f0ac2d0422e9bc6ff2f37c34b47f5ee610b56b0c3b3eeb57dbeacc89cc12e4"
         },
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
@@ -198,7 +184,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
@@ -244,7 +230,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:6894dcd6062ce6a84c06eac50031c70e9cf901b4210fca61c13d7103d729c17b"
+          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
         },
         {
           "resource": "repo://test/src/cabinet_tests.cpp",
@@ -255,10 +241,76 @@
           "version": "repo-file-v1:sha256:e61b085b865786f5e9cbd7fd63337911df5b030d1eb22fbc70c5337727651547"
         }
       ]
+    },
+    {
+      "id": "claim_7102728403b24b4db4e932b25e6d3863",
+      "statement": "script/build-testbed.sh is the fast testbed build entry point (2026-11-24): it exports a userland ccache 4.14.3 (~/bin/ccache, static musl binary — the box has no passwordless sudo, so no apt) onto PATH, reconfigures the standalone testbed project once with -DCMAKE_CXX_COMPILER_LAUNCHER=$HOME/bin/ccache (cmake -S plugin/ui/testbed -B build-ui) if CMakeCache.txt lacks the launcher, then builds with --parallel 32 (T3K_BUILD_JOBS overrides). Measured: full rebuild of both targets (433 objects) 40.6 s (was ~20 min), no-op incremental 1.6 s, single-file touch + rebuild 2.1 s; ccache hit rate 78.7% after warm-up.",
+      "evidence": [
+        {
+          "resource": "repo://script/build-testbed.sh",
+          "version": "repo-file-v1:sha256:25146d1af3f3340c6bf92e37635be404e92da168d8c6bcd9d080cb540ca63352"
+        }
+      ]
+    },
+    {
+      "id": "claim_7c862d7fb27e4e8fa2fdca841b3dad23",
+      "statement": "script/tileshot-batch.sh renders all TileShot kinds in parallel: it starts ONE Xvfb on a free high display (:97–:101, lock-file checked, trap-killed on exit), runs TileShot per kind with DISPLAY set at 8-way concurrency (wait -n pacing), and writes <out>/<kind>.png (default /tmp/tileshots, --scale default 2, --kinds subset, --jobs override). Verified: all 21 kinds in ~1.4 s wall (serial was ~9.5 s); safe to re-run (overwrites outputs); exits 1 with the failed names on any failure. TileShot is multi-instance-safe (moreThanOneInstanceAllowed = true) which is what makes the fan-out valid.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/TileShot.cpp",
+          "version": "repo-file-v1:sha256:32670bc0dc8c6e495e7120f53b7368703b8395d22f4cee1f89be5afe0acd3f84"
+        },
+        {
+          "resource": "repo://script/tileshot-batch.sh",
+          "version": "repo-file-v1:sha256:0994ef52958ec28f97746a5054e95b047ec49afe08dcbc672f68759d31fa1137"
+        }
+      ]
+    },
+    {
+      "id": "claim_7bac99ab533b431c8940cf73bda01c0a",
+      "statement": "JUCE AudioBuffer<float> is NOT zero-initialized: test/src/studio_delay_sonic_probe.cpp's measureMode used to allocate buf(2, 65536), write only 4096 samples per loop iteration, and call eng.process(buf) which processed all 65536 — the 61440 unwritten samples were heap garbage whose NaN bit-patterns depended on prior tests' allocations. The engine faithfully propagated the host NaN until the Tape-mode (mode 5) soft-clip LUT index (int)NaN exploded as a std::vector operator[] assert in a later, seemingly-unrelated test. Fixed by processing in 4096-sample blocks (buf sized to the block). Lesson: any test that feeds an engine must write every sample the engine will read, or zero the buffer first.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:c15b4456bf2967dd4e8eec2ae7035db2ea82a2a00194d166fb51c6bc53b8d0ea"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_sonic_probe.cpp",
+          "version": "repo-file-v1:sha256:07e87c45a6c3fd47154a4432ff65d154367aa4c7ece88588b4f68dd799f7b2df"
+        }
+      ]
+    },
+    {
+      "id": "claim_2da665bdb2e34491b10ee2c866d589e3",
+      "statement": "The standalone testbed build compiles the Ocean Reverb engine: plugin/ui/NativeUi.cmake's t3k_add_native_ui() include list carries include/effects/oceanreverb, and plugin/ui/testbed/CMakeLists.txt adds plugin/src/effects/oceanreverb/OceanReverb.cpp to target_sources of BOTH UiTestbed and TileShot (mirroring the SpringReverb pattern). This was missing at commit 83cda52 (the effect landed without its testbed wiring) and broke both testbed targets with 'OceanReverb.h: No such file or directory' until repaired on 2026-11-24.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/NativeUi.cmake",
+          "version": "repo-file-v1:sha256:ae22129516840fade4d3a85efb0c60881a363b5a4646ae1ea07ef648dbbc830f"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:f9f0ac2d0422e9bc6ff2f37c34b47f5ee610b56b0c3b3eeb57dbeacc89cc12e4"
+        }
+      ]
+    },
+    {
+      "id": "claim_aaab23b7602f429992795da91d0c2048",
+      "statement": "node_model_tests.cpp (test/src/) stands at 9 NodeModel tests covering the kind table, paletteKinds, blockAt/indexOf, and the orderWith erase+insert splice used by grid drag-and-drop; the effect-kind palette has grown past the 12-kind snapshot to 15 kinds as springReverb and oceanReverb (plus studioDelay) joined Model::paletteKinds() — the palette test is a lower-bound snapshot, never assert a stale total.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
+          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+        },
+        {
+          "resource": "repo://test/src/node_model_tests.cpp",
+          "version": "repo-file-v1:sha256:e0c42107eecd901d2256bf320f3a5e7996cf40ab195c011913f39e8ea5688460"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T15:42:17.257Z"
+    "at": "2026-11-25T03:46:12.164Z"
   }
 }

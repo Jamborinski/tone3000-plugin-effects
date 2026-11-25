@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c9925bb56611628f60f5b99a43c936296a1d08e39b653d3aeef6194f9abe3d22",
+  "pageVersion": "sha256:b27bc3ed20e8cf3047ff8d2500bafec5ba39714ce1e1c72ba487aa78abeb2ef2",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:1b6893bde8a55964811efca45e7cc0da926e9b5e5882f1e465917355fd099006"
+          "version": "repo-file-v1:sha256:a8e5477c43698798e55e9f7ccef7fb9150ef9264a44b6881d911f78ba6869c7b"
         }
       ]
     },
@@ -118,7 +118,7 @@
         },
         {
           "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:7cf48ee3fbf1d19a64c5246cd2119f2feb26bcc193801f3cb25ef5e129cf6195"
+          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
         }
       ]
     },
@@ -140,7 +140,7 @@
         },
         {
           "resource": "repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h",
-          "version": "repo-file-v1:sha256:df24acca0dff34ab55654e3f8163e465dbc891b22cba915903cd6fa7f06098c4"
+          "version": "repo-file-v1:sha256:34eeff707fab1081f6fc103324475916d19658c01aa09f5783e646e4631cd1e5"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -148,7 +148,7 @@
         },
         {
           "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:7cf48ee3fbf1d19a64c5246cd2119f2feb26bcc193801f3cb25ef5e129cf6195"
+          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
         }
       ]
     },
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:1b6893bde8a55964811efca45e7cc0da926e9b5e5882f1e465917355fd099006"
+          "version": "repo-file-v1:sha256:a8e5477c43698798e55e9f7ccef7fb9150ef9264a44b6881d911f78ba6869c7b"
         }
       ]
     },
@@ -303,38 +303,20 @@
       ]
     },
     {
-      "id": "claim_eba4f0c0419d4e95aac081d431c2e01a",
-      "statement": "Spring Reverb (EffectKind 'springReverb') is a standalone multi-coil spring reverb engine (plugin/src/effects/springreverb/SpringReverb.cpp) with 10 knobs (springSize/springResonance/springDamping/springCoupling/springSpread/springPitch/springCoils/springStages/springModRate/springModDepth, all stored 0..1), a 1-7 coil transposed-all-pass / density-comb / damping / tanh-soft-clip spring model with inter-coil cross-couple, and a zero-latency wet-sum convention (latencySamples() returns 0). It is distinct from the Reverb.h 'Spring' mode (mode 1).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
-          "version": "repo-file-v1:sha256:f12b3fde66108b122bd8a72eee8e972c1aeb2eed8d2c2e48d00df601eddce14f"
-        },
-        {
-          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp",
-          "version": "repo-file-v1:sha256:6bee486fd10a0c292b00dc9969f2232c64f84b1de29051d7622264bbfe4bff2d"
-        },
-        {
-          "resource": "repo://test/src/spring_reverb_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:00c9d4ee495559f87706fed1c823b01e1c247264d38cf15ad28576399ffa288b"
-        }
-      ]
-    },
-    {
       "id": "claim_60b5386e73b44364a96e1361ef2fb5a0",
       "statement": "Adding a new EffectKind requires wiring every layer: ChainBlock.h (enum + fields + xxxParams() + engine instance), Processor.cpp (prepare + process dispatch), ProcessorState.cpp (serialize/restore/setParams), ProcessorChain.cpp (BlockRow + copyLane + serializeChain + isEffectParam + updateBlockParam), ChainState (.h/.cpp), gallery (EffectParams/EffectTile/AddTile), node-view (NodeModel/NodeView), the three build trees (root plugin/CMakeLists.txt + build-ui via plugin/ui/NativeUi.cmake + the testbed CMakeLists.txt), the TileShot shots() registry, a DspTests suite, and a ChainRoundTrip knob sweep. A >12-knob effect additionally needs a kMaxKnobs + srBand entry in NodeView.cpp for the strip 2-row layout.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:47620ce40d44fd8bcd29e35368cca66480774f56e5af047218763a90906628cf"
+          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:5262aead48be3ee75222d8db9d32acd3e612f81015d7f67b8a5dd615208a7339"
+          "version": "repo-file-v1:sha256:ae22129516840fade4d3a85efb0c60881a363b5a4646ae1ea07ef648dbbc830f"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4cd8a8d7f53b4232e9c66c5ae2dbd55bf7b0d4c9e19c9f3c7a494379bc5f173e"
+          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
         }
       ]
     },
@@ -365,10 +347,62 @@
           "version": "repo-file-v1:sha256:8c9b7fc4809ad29e947b28eebce7cb04bc9ae09e0c713d312516813cf0051dc7"
         }
       ]
+    },
+    {
+      "id": "claim_1c0dc196d1a344bfb58246e7bce54811",
+      "statement": "Spring Reverb (EffectKind 'springReverb') is a standalone multi-coil spring reverb engine (plugin/src/effects/springreverb/SpringReverb.cpp) with 11 params (springSize/springResonance/springDamping/springCoupling/springSpread/springPitch/springCoils/springStages/springModRate/springModDepth + springWidth, all stored 0..1), a 1-7 coil transposed-all-pass / density-comb / damping / tanh-soft-clip spring model with inter-coil cross-couple, and a zero-latency wet-sum convention (latencySamples() returns 0). It is distinct from the Reverb.h 'Spring' mode (mode 1). The Width param (added 2026-11-24) is a wet M/S image width: wg = width*2, l = mid + wg*side, r = mid - wg*side, applied ONLY at the final buffer write (coil sums and all internal state are width-invariant, so every width value renders the same internal engine); 0 = mono, 0.5 = unity (wg == 1 is an exact no-op, bit-identical), 1 = extended. In the UI the full tile is an 8-col face with Width in the row-1 tail and ModDepth (the 11th param) is node-strip-only; the WidthIsMSReshape test pins the 0/0.5/1 endpoints and reseedSprings(uint32_t) is the public test hook that makes engine instances deterministic (prepare() otherwise randomizes the allpass coefficients with an unseeded juce::Random).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
+          "version": "repo-file-v1:sha256:4d5b4eb3cc0d7741aaa70cbfacd9b973378500a817c6d6e1ff62c4f4914dc4c6"
+        },
+        {
+          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp",
+          "version": "repo-file-v1:sha256:4c8f50fc3762596a280a38e7dc02c43785e3158ab0b1c232018a22c281819c4b"
+        },
+        {
+          "resource": "repo://test/src/spring_reverb_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:9c8e60f3ec0b6cb1e68c8c9b2c447c264db02a73f6b5b5566eedfb93a654f400"
+        }
+      ]
+    },
+    {
+      "id": "claim_50a06a10bf1e4c3994f008ae8307a412",
+      "statement": "Logger teardown order invariant (2026-11-24 crash fix): the processor's shutdown path must call juce::Logger::setCurrentLogger(nullptr) BEFORE deleting the logger object — the JUCE Logger destructor jasserts currentLogger != this (juce_Logger.cpp:44 'You're deleting this logger while it's still being used!'). Deleting first fired the assert during DspTests teardown after the model-loading suites (it surfaced as an abort in the 'NeuralAmpModelerCore' area of the suite).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:be98a340dc6e743338c0c8779a886351d3505de033b8f1f7e897bdbc4180248b"
+        }
+      ]
+    },
+    {
+      "id": "claim_d5b1fdafe56948e18cf56ac56b52a01a",
+      "statement": "processSharedModSmear clamps the effective voice count to kModVoices: nv = juce::jmin((smTestVoices_ > 1) ? smTestVoices_ : kModVoices, kModVoices). The stack arrays (ph[kModVoices]/vt[kModVoices]) and the per-voice constant tables (kModVoiceD[7]/kModVoiceR[6]/kModVoiceO[6]) and biquad state (smBqX1_[ch][7]) are all sized for kModVoices = 7, so a test-sweep voice count above 7 (e.g. R2_ModTransientHunt's 'voices 12') used to write past the end of the stack arrays — caught by the stack canary at function exit. The clamp makes any requested count degrade to the 7-voice engine instead of overflowing.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h",
+          "version": "repo-file-v1:sha256:34eeff707fab1081f6fc103324475916d19658c01aa09f5783e646e4631cd1e5"
+        },
+        {
+          "resource": "repo://test/src/effect_tests.cpp",
+          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
+        }
+      ]
+    },
+    {
+      "id": "claim_16e89aa065cc4cdf9c7ab4148967fe6e",
+      "statement": "ProcessorModelLoader re-derives the loaded model's inputChannels_ from the actual IR file's channel count instead of trusting the .meta sidecar (2026-11-24 fix): the sidecar can disagree with the IR it accompanies, and a stereo IR declared mono made the model process one channel, breaking the ReverbQuality.TableBaseline_SixModes baseline. The IR is the ground truth for channel count; the sidecar is metadata only.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
+          "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T21:29:17.574Z"
+    "at": "2026-11-25T03:46:12.164Z"
   }
 }
