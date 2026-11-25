@@ -314,6 +314,7 @@ ChainItem parseItem(const juce::var& v) {
     // FET Compressor block controls (params), all 0..1 (same law as the ocean
     // block above: without these every resync would snap the knobs back).
     item.fetRatio = num(v["params"], "fetRatio", 0.25);
+    item.fetThreshold = num(v["params"], "fetThreshold", 5.0 / 9.0);
     item.fetAttack = num(v["params"], "fetAttack", 4.0 / 6.0);
     item.fetRelease = num(v["params"], "fetRelease", 3.0 / 6.0);
     item.fetSag = num(v["params"], "fetSag", 0.0);

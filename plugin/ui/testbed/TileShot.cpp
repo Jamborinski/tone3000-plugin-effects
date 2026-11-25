@@ -189,6 +189,18 @@ std::vector<Shot> shots() {
          return i;
        },
        noKernel, false},
+      {"fetComp", gallery::kTileSize, "FET Compressor defaults (8:1, -18 dB)",
+       [] { return effectItem("fetCompressor"); }, noKernel, false},
+      {"fetComp-shift", gallery::kTileSize,
+       "FET Compressor shifted (20:1, -6 dB re-base, warp 6 ms)",
+       [] {
+         auto i = effectItem("fetCompressor");
+         i.fetRatio = 0.75;      // 20:1
+         i.fetThreshold = 7.0 / 9.0;  // -6 dB (the 20:1 baseline)
+         i.fetSag = 0.6;    // 6 ms
+         return i;
+       },
+       noKernel, false},
       {"reverb", gallery::kTileSize, "reverb defaults (Plate)",
        [] { return effectItem("reverb"); }, noKernel, false},
       {"reverb-shift", gallery::kTileSize, "reverb shifted (Springs mode, 2400 ms decay)",

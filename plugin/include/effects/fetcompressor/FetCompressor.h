@@ -81,8 +81,29 @@ class FetCompressor {
   // The four classic ratios (index 0..3); "All" is index 4.
   static constexpr double kRatios[4] = {4.0, 8.0, 12.0, 20.0};
   // Ratio-tied hard-knee thresholds (higher ratio => higher threshold, per
-  // the FET compressor manual: there is no threshold control).
+  // the FET compressor manual: there is no threshold control). The user-facing
+  // threshold param fine-tunes on top: a ratio change re-bases it to the
+  // button's value (ProcessorChain's "fetRatio" branch), then the user's
+  // adjustments persist until the next ratio change.
   static constexpr double kThresholdDb[4] = {-24.0, -18.0, -12.0, -6.0};
+  static constexpr double kThrMinDb = -48.0;  // knob face: -48..+6 dB
+  static constexpr double kThrMaxDb = +6.0;
+
+  static double thresholdDbFromNorm(double n) {
+    return kThrMinDb + (kThrMaxDb - kThrMinDb)
+           * juce::jlimit(kMinParam, kMaxParam, n);
+  }
+  static double thresholdNormFromDb(double db) {
+    return juce::jlimit(kMinParam, kMaxParam,
+                        (db - kThrMinDb) / (kThrMaxDb - kThrMinDb));
+  }
+  // The baseline a ratio change re-bases the threshold to. All-mode has no
+  // GR, so it parks at the 8:1 baseline (-18 dB) like the default.
+  static double baselineThresholdNorm(int ratioIdx) {
+    if (ratioIdx < 0 || ratioIdx >= 4)
+      return 5.0 / 9.0;  // -18 dB (8:1 baseline)
+    return thresholdNormFromDb(kThresholdDb[static_cast<size_t>(ratioIdx)]);
+  }
   // 7-position attack ladder in ms (pos 5 = 3.0 ms is the factory default).
   static constexpr double kAttackMs[7] = {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};
   // 7-position release ladder in ms (pos 4 = 100 ms is the factory default).
@@ -101,6 +122,7 @@ class FetCompressor {
 
   struct Params {
     double ratio = 0.25;        // 0..1, 5 detents: 4:1, 8:1, 12:1, 20:1, All (default 8:1)
+    double threshold = 5.0/9.0; // 0..1 -> -48..+6 dB (default = 8:1 baseline, -18 dB)
     double attack = 4.0 / 6.0;  // 0..1, 7 detents, default position 5
     double release = 3.0 / 6.0; // 0..1, 7 detents, default position 4
     double sag = 0.0;      // 0..1 -> 0..+10 ms detector delay (0 = direct)
@@ -139,7 +161,7 @@ class FetCompressor {
   double derivedAttackMs() const { return kAttackMs[static_cast<size_t>(atkIdx_)]; }
   double derivedReleaseMs() const { return kReleaseMs[static_cast<size_t>(relIdx_)]; }
   double derivedThresholdDb() const {
-    return allMode_ ? 0.0 : kThresholdDb[static_cast<size_t>(ratioIdx_)];
+    return allMode_ ? 0.0 : thresholdDbFromNorm(params_.threshold);
   }
   double derivedSagMs() const { return sagMs_; }
   double derivedScHpHz() const { return scHpHz_; }

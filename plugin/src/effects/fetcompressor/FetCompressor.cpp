@@ -91,6 +91,7 @@ void FetCompressor::setParams(const Params& p) {
   params_ = p;
   // Clamp every stored param to 0..1 (the round-trip gate's clamp range).
   params_.ratio = juce::jlimit(kMinParam, kMaxParam, p.ratio);
+  params_.threshold = juce::jlimit(kMinParam, kMaxParam, p.threshold);
   params_.attack = juce::jlimit(kMinParam, kMaxParam, p.attack);
   params_.release = juce::jlimit(kMinParam, kMaxParam, p.release);
   params_.sag = juce::jlimit(kMinParam, kMaxParam, p.sag);
@@ -106,7 +107,7 @@ void FetCompressor::setParams(const Params& p) {
   detectIdx_ = detectIndexFromNorm(params_.detect);
   allMode_ = (ratioIdx_ == kNumRatios - 1);
   ratio_ = static_cast<float>(allMode_ ? kRatios[1] : kRatios[static_cast<size_t>(ratioIdx_)]);
-  thrDb_ = static_cast<float>(allMode_ ? 0.0 : kThresholdDb[static_cast<size_t>(ratioIdx_)]);
+  thrDb_ = static_cast<float>(allMode_ ? 0.0 : thresholdDbFromNorm(params_.threshold));
 
   sagMs_ = kMaxSagMs * params_.sag;
   scHpHz_ = scHpHzFromNorm(params_.scHp);

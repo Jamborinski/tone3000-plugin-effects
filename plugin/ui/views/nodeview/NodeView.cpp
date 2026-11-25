@@ -1702,9 +1702,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
     kMaxKnobs = 14;
   } else if (b.isEffect
-             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
+             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb"
+                 || b.effectKind == "fetCompressor")) {
     // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
+    // FET Compressor: 3 trio + 10 effect (Ratio/Thresh/Attack/Release/Warp/
+    // Detect/SC x4) = 13, same layout.
     kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;

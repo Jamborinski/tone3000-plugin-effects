@@ -226,27 +226,31 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "fetCompressor")
     return {
-        // FET-style FET feedback compressor (see FetCompressor.h). All nine
+        // FET-style FET feedback compressor (see FetCompressor.h). All ten
         // knobs are stored 0..1; the engine quantises the detents (ratio /
         // attack / release / detect) and derives real units internally.
-        // Dedicated help::Key::fet* copy.
+        // Order maps to tile slots A,B,C,D,E,sig,mod,F,G,H (7-col face).
+        // A ratio change re-bases B (Threshold) to the button's internal
+        // value; the user's fine-tune persists until the next ratio change.
         {&scales::fetRatio(), "fetRatio", "Ratio", b.fetRatio,
          help::Key::fetRatio},
-        {&scales::fetAttack(), "fetAttack", "Attack", b.fetAttack,
+        {&scales::fetThreshold(), "fetThreshold", "Thr", b.fetThreshold,
+         help::Key::fetThreshold},
+        {&scales::fetAttack(), "fetAttack", "Atk", b.fetAttack,
          help::Key::fetAttack},
-        {&scales::fetRelease(), "fetRelease", "Release", b.fetRelease,
+        {&scales::fetRelease(), "fetRelease", "Rel", b.fetRelease,
          help::Key::fetRelease},
         {&scales::fetSag(), "fetSag", "Warp", b.fetSag,
          help::Key::fetSag},
-        {&scales::fetDetect(), "fetDetect", "Detect", b.fetDetect,
+        {&scales::fetDetect(), "fetDetect", "Det", b.fetDetect,
          help::Key::fetDetect},
-        {&scales::fetScHp(), "fetScHp", juce::String::fromUTF8("SC·HP"), b.fetScHp,
+        {&scales::fetScHp(), "fetScHp", "HP", b.fetScHp,
          help::Key::fetScHp},
-        {&scales::fetScLp(), "fetScLp", juce::String::fromUTF8("SC·LP"), b.fetScLp,
+        {&scales::fetScLp(), "fetScLp", "LP", b.fetScLp,
          help::Key::fetScLp},
-        {&scales::fetScBand(), "fetScBand", juce::String::fromUTF8("SC·Band"), b.fetScBand,
+        {&scales::fetScBand(), "fetScBand", "Bnd", b.fetScBand,
          help::Key::fetScBand},
-        {&scales::fetScBandGain(), "fetScBandGain", juce::String::fromUTF8("SC·Gain"), b.fetScBandGain,
+        {&scales::fetScBandGain(), "fetScBandGain", "Gn", b.fetScBandGain,
          help::Key::fetScBandGain},
     };
   if (k == "tremolo")

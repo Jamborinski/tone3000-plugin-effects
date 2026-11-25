@@ -657,6 +657,21 @@ inline const KnobScale& fetRatio() {
   return s;
 }
 
+// Threshold: linear -48..+6 dB face (54 dB span covers every ratio baseline
+// with fine-tune headroom). A ratio change re-bases the stored value to the
+// button's internal threshold (ProcessorChain's "fetRatio" branch); the
+// user's adjustments then persist until the next ratio change.
+inline const KnobScale& fetThreshold() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return -48.0 + 54.0 * n; },
+                       [](double d) { return (d + 48.0) / 54.0; }, "dB", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
 // Attack: 7 detents (positions 1..7; the FET face has no ms readout — the
 // number IS the knob position). Storage 0..1 identity.
 inline const KnobScale& fetAttack() {

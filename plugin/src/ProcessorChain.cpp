@@ -1582,7 +1582,8 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double oceanSpread = 0.3, oceanBloom = 0.0;
 
     // FetCompressor (EffectKind::FetCompressor) -- all stored 0..1.
-    double fetRatio = 0.25, fetAttack = 4.0 / 6.0, fetRelease = 3.0 / 6.0;
+    double fetRatio = 0.25, fetThreshold = 5.0 / 9.0;
+    double fetAttack = 4.0 / 6.0, fetRelease = 3.0 / 6.0;
     double fetSag = 0.0;
     double fetScHp = 0.393, fetScLp = 1.0;
     double fetScBand = 0.502, fetScBandGain = 0.5;
@@ -1804,6 +1805,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.oceanSpread = block->oceanSpread;
           row.oceanBloom = block->oceanBloom;
           row.fetRatio = block->fetRatio;
+          row.fetThreshold = block->fetThreshold;
           row.fetAttack = block->fetAttack;
           row.fetRelease = block->fetRelease;
           row.fetSag = block->fetSag;
@@ -2100,6 +2102,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("oceanSpread", row.oceanSpread);
         params->setProperty("oceanBloom", row.oceanBloom);
         params->setProperty("fetRatio", row.fetRatio);
+        params->setProperty("fetThreshold", row.fetThreshold);
         params->setProperty("fetAttack", row.fetAttack);
         params->setProperty("fetRelease", row.fetRelease);
         params->setProperty("fetSag", row.fetSag);
@@ -2714,7 +2717,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetScBand" || param == "fetScBandGain" || param == "fetDetect" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetScBand" || param == "fetScBandGain" || param == "fetDetect" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -3046,6 +3049,14 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->oceanReverb.setParams(block->oceanReverbParams());
   } else if (param == "fetRatio") {
     block->fetRatio = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, value);
+    // Ratio change re-bases the threshold to the button's internal value
+    // (4:1 -> -24, 8:1 -> -18, 12:1 -> -12, 20:1 -> -6 dB); the user's
+    // fine-tune on top persists until the NEXT ratio change.
+    block->fetThreshold =
+        FetCompressor::baselineThresholdNorm(FetCompressor::ratioIndexFromNorm(block->fetRatio));
+    block->fetCompressor.setParams(block->fetCompressorParams());
+  } else if (param == "fetThreshold") {
+    block->fetThreshold = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, value);
     block->fetCompressor.setParams(block->fetCompressorParams());
   } else if (param == "fetAttack") {
     block->fetAttack = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, value);

@@ -447,6 +447,7 @@ TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
     const t3k::ui::KnobScale& scale;
   } knobs[] = {
       {"fetRatio", scales::fetRatio()},
+      {"fetThreshold", scales::fetThreshold()},
       {"fetAttack", scales::fetAttack()},
       {"fetRelease", scales::fetRelease()},
       {"fetSag", scales::fetSag()},
@@ -467,12 +468,44 @@ TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
       const double back = paramFromState(proc.getChainState(-1), knob.key);
       EXPECT_TRUE(near(back, stored)) << knob.key << " pos=" << pos;
       // And the display side: stored -> knob pos must land back on the
-      // scale's own write mapping of `pos` (the ratio scale snaps to its 5
-      // detents on write; the other eight are identity, so this is `pos`).
+      // scale's own write mapping of `pos` (the ratio/attack/release scales
+      // snap to their detents on write; the other seven are identity, so this
+      // is `pos`).
       EXPECT_TRUE(near(knobFromStored(knob.scale, back),
                        knobFromStored(knob.scale, stored)))
           << knob.key << " pos=" << pos;
     }
+}
+
+// The user's threshold fine-tune persists across resyncs, and a RATIO change
+// re-bases the threshold to that button's internal value (user m01185: "when
+// changing ratio it should automatically set it based on the internal ratio,
+// but a user should be able to finetune it themselves after it ratio gets
+// set"). The baselines: 4:1 = -24 dB, 8:1 = -18 dB, 12:1 = -12 dB,
+// 20:1 = -6 dB, All = park at -18 dB.
+TEST(ChainRoundTrip, FetCompressorRatioChangeRebasesThreshold) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::FetCompressor, "left", 0);
+  ASSERT_FALSE(id.empty());
+  auto thr = [&]() {
+    return paramFromState(proc.getChainState(-1), "fetThreshold");
+  };
+  // 12:1 re-bases to -12 dB = norm (−12+48)/54 = 2/3.
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.5));
+  EXPECT_TRUE(near(thr(), 2.0 / 3.0)) << "12:1 must re-base to -12 dB";
+  // The user's fine-tune then persists.
+  ASSERT_TRUE(proc.setBlockParam(id, "fetThreshold", 0.3));
+  EXPECT_TRUE(near(thr(), 0.3)) << "the user's value must hold";
+  // ...until the next ratio change: 4:1 re-bases to -24 dB = 4/9.
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.0));
+  EXPECT_TRUE(near(thr(), 4.0 / 9.0)) << "4:1 must re-base to -24 dB";
+  // 20:1 re-bases to -6 dB = 7/9; All parks at the 8:1 baseline (5/9).
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.75));
+  EXPECT_TRUE(near(thr(), 7.0 / 9.0)) << "20:1 must re-base to -6 dB";
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 1.0));
+  EXPECT_TRUE(near(thr(), 5.0 / 9.0)) << "All must park at -18 dB";
 }
 
 // The style knob must show all FIVE names as it turns (user m02654: only

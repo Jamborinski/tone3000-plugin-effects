@@ -188,7 +188,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
                        : ((block.effectKind == "fetCompressor")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // 5 detents (Ratio/Attack/Release/Warp/Detect) compact; +4 SC knobs full
+                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // compact: Ratio/Thresh/Attack/Release/Warp; full 7-col face = +Detect/SC·HP/SC·LP/SC·Band/SC·Gain
                           : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
                            block.effectKind == "oceanReverb")
@@ -1747,7 +1747,7 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
+                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 7 : (cabFullTile ? 5
                              : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
@@ -1803,13 +1803,14 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
   } else if (fetCompressorFull) {
-    // 6-col FET face: row 1 = Mix | Ratio | Attack | Release | Warp | Detect
+    // 7-col FET face: row 1 = Mix | Ratio | Thresh | Attack | Release | Warp | Detect
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
-    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
-    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Release
-    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Warp
-    knobE_.setBounds(x, row1Y, colW, knobH);               // Detect
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thresh
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Release
+    knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Warp
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Detect
   } else if (springReverbFull) {
     // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
     // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |
@@ -1909,10 +1910,10 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Width
   } else if (fetCompressorFull) {
     // Row 2 = In | SC·HP | SC·LP | SC·Band | SC·Gain | Out (In placed above).
-    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // SC·HP
-    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // SC·LP
-    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·Band
-    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·Gain
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // SC·HP
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·LP
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·Band
+    knobH_.setBounds(x, row2Y, colW, knobH);               // SC·Gain
   } else if (oceanReverbFull) {
     // Row 2 = In | ModRate | ModDepth | Spread | Bloom | Out (Out placed after).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // ModRate
@@ -1997,9 +1998,15 @@ void EffectTile::paint(juce::Graphics& g) {
                                : (compressor ? "Compressor" : (reverb ? "Reverb"
                                : (convolution ? "Convolver"
                                   : (block_.effectKind == "studioDelay" ? "Studio Delay"
+                        : (block_.effectKind == "overdrive" ? "Overdrive"
+                        : (block_.effectKind == "retroreverb" ? "Retro Reverb"
+                        : (block_.effectKind == "springReverb" ? "Spring Reverb"
+                        : (block_.effectKind == "oceanReverb" ? "Ocean Reverb"
+                        : (block_.effectKind == "fetCompressor" ? "FET Compressor"
+                        : (block_.effectKind == "cabinet" ? "Cabinet"
                         : (block_.effectKind == "wave" ? "Wave"
                         : (block_.effectKind == "volume" ? "Volume"
-                                                          : "Chorus"))))))))));
+                                                          : "Chorus"))))))))))))))));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

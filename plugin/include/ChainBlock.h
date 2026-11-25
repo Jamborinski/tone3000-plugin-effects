@@ -511,6 +511,7 @@ struct ChainBlock {
   // block-level gains (the FET compressor's Input / MakeUp stage); the block is
   // inline (Mix starts at 100% wet). Zero host latency.
   double fetRatio = 0.25;          // 0..1, 5 detents: 4:1, 8:1, 12:1, 20:1, All
+  double fetThreshold = 5.0/9.0;   // 0..1 -> -48..+6 dB (default 8:1 baseline -18)
   double fetAttack = 4.0 / 6.0;    // 0..1, 7 detents, default position 5
   double fetRelease = 3.0 / 6.0;   // 0..1, 7 detents, default position 4
   double fetSag = 0.0;        // 0..1 -> 0..+10 ms detector delay (0 = direct)
@@ -522,8 +523,8 @@ struct ChainBlock {
   /** Mirror the FET Compressor block's controls into the engine in one call.
       ORDER MUST MATCH the FetCompressor::Params aggregate (positional). */
   FetCompressor::Params fetCompressorParams() const {
-    return {fetRatio, fetAttack, fetRelease, fetSag, fetScHp, fetScLp,
-            fetScBand, fetScBandGain, fetDetect};
+    return {fetRatio, fetThreshold, fetAttack, fetRelease, fetSag, fetScHp,
+            fetScLp, fetScBand, fetScBandGain, fetDetect};
   }
   // Reverb (EffectKind::Reverb): 8-knob digital comb bank (see Reverb.h).
   // reverbDry — a DRY-path gain on the reverb block (ALL modes):

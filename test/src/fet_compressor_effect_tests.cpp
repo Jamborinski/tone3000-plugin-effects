@@ -165,6 +165,10 @@ TEST(FetCompressorTest, RatioOrdersCompressionDepth) {
   for (double r : ratios) {
     FetCompressor::Params p;
     p.ratio = r;
+    // The chain re-bases the threshold to the button's internal value on a
+    // ratio change; the engine alone honours whatever threshold it's given.
+    p.threshold = FetCompressor::baselineThresholdNorm(
+        FetCompressor::ratioIndexFromNorm(r));
     const float outRms = steadyRms(p, 0.9f);  // -3.9 dBFS tone
     EXPECT_GT(outRms, 1e-4f) << "ratio pos " << r << " must not kill the tone";
     EXPECT_LT(outRms, 0.9f / std::sqrt(2.0) + 1e-3f);  // gain never INCREASES
@@ -173,6 +177,28 @@ TEST(FetCompressorTest, RatioOrdersCompressionDepth) {
           << "ratio pos " << r << " must compress LESS (higher ratio-tied threshold)";
     prev = outRms;
   }
+}
+
+// The threshold fine-tune law: at a fixed level, raising the threshold
+// releases the compressor (less GR); lowering it clamps harder. The
+// ratio-change re-basing itself is a chain-layer concern (tested in
+// effect_ui_scale_tests.cpp).
+TEST(FetCompressorTest, ThresholdFineTuneChangesGainReduction) {
+  FetCompressor::Params p;
+  p.ratio = 0.25;  // 8:1
+  p.threshold = FetCompressor::baselineThresholdNorm(1);  // -18 dB
+  const float atBaseline = steadyRms(p, 0.9f);
+
+  p.threshold = FetCompressor::baselineThresholdNorm(1) + 0.1;  // ~-12.6 dB
+  const float raised = steadyRms(p, 0.9f);
+  EXPECT_GT(raised, atBaseline + 1e-3f)
+      << "raising the threshold must release the compressor";
+
+  p.threshold = FetCompressor::baselineThresholdNorm(1) - 0.1;  // ~-23.4 dB
+  const float lowered = steadyRms(p, 0.9f);
+  EXPECT_LT(lowered, atBaseline - 1e-3f)
+      << "lowering the threshold must clamp harder";
+  EXPECT_GT(raised, lowered + 1e-3f);
 }
 
 // The "All" button: flat GR (no compression) but the FET drive is added --
@@ -276,6 +302,7 @@ TEST(FetCompressorTest, AllKnobsBoundedFinite) {
     d.prepare(kFs);
     FetCompressor::Params p;
     p.ratio = v;
+    p.threshold = v;
     p.attack = v;
     p.release = v;
     p.sag = v;

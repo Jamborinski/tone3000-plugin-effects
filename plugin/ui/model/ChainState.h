@@ -264,6 +264,7 @@ struct ChainItem {
   // FET Compressor block (EffectKind::FetCompressor): 9 controls, all stored
   // 0..1 (fraction01); the engine derives real units internally.
   double fetRatio = 0.25;
+  double fetThreshold = 5.0 / 9.0;
   double fetAttack = 4.0 / 6.0;
   double fetRelease = 3.0 / 6.0;
   double fetSag = 0.0;
