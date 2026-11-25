@@ -1572,6 +1572,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double springCoupling = 0.2, springSpread = 0.2, springPitch = 0.5;
     double springCoils = 0.167, springStages = 0.12;
     double springModRate = 0.05, springModDepth = 0.4;
+    double springWidth = 0.5;
 
     // OceanReverb (EffectKind::OceanReverb) -- all stored 0..1.
     double oceanSize = 0.5, oceanFeedback = 0.58, oceanDamping = 0.3;
@@ -1783,6 +1784,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.springStages = block->springStages;
           row.springModRate = block->springModRate;
           row.springModDepth = block->springModDepth;
+          row.springWidth = block->springWidth;
           row.oceanSize = block->oceanSize;
           row.oceanFeedback = block->oceanFeedback;
           row.oceanDamping = block->oceanDamping;
@@ -2069,6 +2071,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("springStages", row.springStages);
         params->setProperty("springModRate", row.springModRate);
         params->setProperty("springModDepth", row.springModDepth);
+        params->setProperty("springWidth", row.springWidth);
         params->setProperty("oceanSize", row.oceanSize);
         params->setProperty("oceanFeedback", row.oceanFeedback);
         params->setProperty("oceanDamping", row.oceanDamping);
@@ -2685,7 +2688,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2981,6 +2984,9 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->springReverb.setParams(block->springReverbParams());
   } else if (param == "springModDepth") {
     block->springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
+    block->springReverb.setParams(block->springReverbParams());
+  } else if (param == "springWidth") {
+    block->springWidth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
     block->springReverb.setParams(block->springReverbParams());
   } else if (param == "oceanSize") {
     block->oceanSize = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, value);

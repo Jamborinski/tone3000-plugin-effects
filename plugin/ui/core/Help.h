@@ -42,7 +42,7 @@ enum class Key {
   oceanSize, oceanFeedback, oceanDamping, oceanLoCut, oceanPreDiffuse, oceanTankDiffuse, oceanModRate, oceanModDepth, oceanSpread, oceanBloom,
   // Spring Reverb (multi-coil mechanical spring): dedicated copy — the generic effect* keys read as chorus/delay/IR
   springSize, springResonance, springDamping, springCoupling, springSpread, springPitch,
-  springCoils, springStages, springModRate, springModDepth,
+  springCoils, springStages, springModRate, springModDepth, springWidth,
   effectChorus, effectTremolo, effectCompressor, effectMix, effectTime, effectFeedback, effectRate, effectDepth, effectInput, effectOutput,
   effectDamping, delaySpread, effectSpread, delayMode, delayPing, delayHeads, delayChip, delayMod, delayRate, effectTone, effectWave, effectBpm, effectSubdivision, studioDelayTone, studioDelayMod, studioDelayModRate, studioDelayDensity, studioDelayDucking, studioDelayEqLow, studioDelayDiffSize, studioDelayColorDrive, studioDelayColorAge, studioDelayStyle, studioDelayTapA, studioDelayTapB, studioDelayTapC, studioDelayTapD, addEffectOverdrive, effectOverdrive, overdriveDrive, overdriveTone, overdriveLevel, addEffectRetroReverb, effectRetroReverb, retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion, retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass, retroReverbModRate, retroReverbModDepth, retroReverbDirt,
     retroReverbWidth, tremoloRate, tremoloDepth, tremoloTone, tremoloLfo, tremoloSpread, compRatio, compAttack, compRelease, compTone, compScHp, compMode, compThreshold, compMakeup, compIn, compMbc, compClip, compKnee, compType,

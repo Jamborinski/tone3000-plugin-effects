@@ -71,7 +71,11 @@
       // voices smear into a slow swirling texture instead of one crisp comb
       // (single-voice was the "crispy static" the user rejected).
       double ph[kModVoices];
-      const int nv = (smTestVoices_ > 1) ? smTestVoices_ : kModVoices;
+      // Clamp to the voice-table / stack-array size: the smTestVoices_ hook
+      // must not be able to overflow ph[]/vt[]/kModVoiceD[] (R2_ModTransientHunt
+      // sweeps up to 12 -- unclamped, that smashed the stack canary).
+      const int nv = juce::jmin((smTestVoices_ > 1) ? smTestVoices_ : kModVoices,
+                                kModVoices);
       for (int v = 1; v < nv; ++v)
         ph[v] = smPh_[c] * kModVoiceR[v] + kModVoiceO[v];
       float* wr = chRing_[c].data();

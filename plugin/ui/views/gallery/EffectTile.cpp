@@ -1740,7 +1740,7 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : (springReverbFull ? 7 : (oceanReverbFull ? 7 : (cabFullTile ? 5
+                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (cabFullTile ? 5
                              : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
@@ -1796,16 +1796,18 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
   } else if (springReverbFull) {
-    // 7-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
-    // Spread | Pitch (A/B/C/D/E + sig); row 2 = In | Coils | Stages |
-    // ModRate | ModDepth | Out (mod/F/G/H). All 10 effect knobs visible.
+    // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
+    // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |
+    // Stages | ModRate | Out (mod/F/G). ModDepth rides the node strip (the
+    // face has 10 knob slots; 11 knobs).
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Size
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Resonance
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Damp
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Couple
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Spread
-    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Pitch
+    sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Pitch
+    knobH_.setBounds(x, row1Y, colW, knobH);               // Width
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -1897,11 +1899,10 @@ void EffectTile::resized() {
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Spread
     knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // Bloom
   } else if (springReverbFull) {
-    // Row 2 = In | Coils | Stages | ModRate | ModDepth | Out (Out placed after).
+    // Row 2 = In | Coils | Stages | ModRate | Out (ModDepth on the node strip).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Coils
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Stages
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModRate
-    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModDepth
   } else if (springReverbCompact) {
     // Compact 4-col: row 1 = Mix/Size/Resonance/Damp (default else); row 2 =
     // In | Couple | Out. The remaining 6 params ride the node strip.

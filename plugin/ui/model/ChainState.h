@@ -246,6 +246,7 @@ struct ChainItem {
   double springStages = 0.12;
   double springModRate = 0.05;
   double springModDepth = 0.4;
+  double springWidth = 0.5;
 
   // Ocean Reverb block (EffectKind::OceanReverb): 10 controls, all stored 0..1
   // (fraction01); the engine derives real units internally.

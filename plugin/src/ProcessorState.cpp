@@ -341,6 +341,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("springStages", block.springStages, nullptr);
       blockState.setProperty("springModRate", block.springModRate, nullptr);
       blockState.setProperty("springModDepth", block.springModDepth, nullptr);
+      blockState.setProperty("springWidth", block.springWidth, nullptr);
       // OceanReverb (EffectKind::OceanReverb) -- all stored 0..1.
       blockState.setProperty("oceanSize", block.oceanSize, nullptr);
       blockState.setProperty("oceanFeedback", block.oceanFeedback, nullptr);
@@ -606,6 +607,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.springStages = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springStages", 0.12)));
       block.springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModRate", 0.05)));
       block.springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModDepth", 0.4)));
+      block.springWidth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springWidth", 0.5)));
       // OceanReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.oceanSize = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSize", 0.5)));
       block.oceanFeedback = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanFeedback", 0.58)));

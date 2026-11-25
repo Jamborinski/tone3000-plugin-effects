@@ -5,6 +5,7 @@
 #include "AppData.h"
 #include "StandaloneStateAutosave.h"
 #include <cmath>
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -22,6 +23,11 @@
 // ##############
 // MAIN PROCESSOR
 // ##############
+// Live TONE3000Processor count: the file logger is created by the first
+// instance that finds no current logger and must be deleted by the LAST
+// instance destroyed (setCurrentLogger does not own previous loggers).
+static std::atomic<int> t3kLiveProcessors{0};
+
 TONE3000Processor::TONE3000Processor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
@@ -38,7 +44,9 @@ TONE3000Processor::TONE3000Processor()
       loadingThreadPool(3) {
   // Attach the file logger first thing: state restore (and the background
   // model loads it queues) runs before prepareToPlay, and its diagnostics
-  // used to vanish because the logger didn't exist yet.
+  // used to vanish because the logger didn't exist yet. The live-instance
+  // count lets the last destructor delete it (see ~TONE3000Processor).
+  ++t3kLiveProcessors;
   if (!juce::Logger::getCurrentLogger()) {
     juce::Logger::setCurrentLogger(new juce::FileLogger(getLogFile(), "TONE3000 JUCE Log"));
   }
@@ -519,6 +527,14 @@ int TONE3000Processor::namEngineVoiceCount(const std::string& blockId) const {
 }
 
 TONE3000Processor::~TONE3000Processor() {
+  // Drain the model-load pool before anything a queued or in-flight job may
+  // reference (`this`, the chain blocks) is torn down: a background
+  // switchModelInBackground that outlives the lane clear below free-reads
+  // the rig it is loading into (the nondeterministic heap corruption that
+  // used to crash later, unrelated tests). The timeout is a backstop for a
+  // pathological job; the load jobs are bounded (the swap-fade wait bails
+  // out when no audio callbacks are running).
+  loadingThreadPool.removeAllJobs(true, 5000);
   parameters.removeParameterListener("osEnabled", this);
   parameters.removeParameterListener("osFactor", this);
   for (const auto& paramId : presetParameterIds())
@@ -536,8 +552,16 @@ TONE3000Processor::~TONE3000Processor() {
 
   juce::Logger::writeToLog("[Processor] Destructor called");
 
-  // Clean up the logger to prevent leaks
-  juce::Logger::setCurrentLogger(nullptr);
+  // Clean up the logger to prevent leaks: setCurrentLogger(nullptr) alone
+  // abandoned the FileLogger (one leak per processor, which the JUCE leak
+  // detector aborts on at exit). Only the LAST live instance deletes it, so
+  // a second, still-alive processor never logs into a destroyed logger.
+  if (--t3kLiveProcessors == 0) {
+    if (auto* logger = juce::Logger::getCurrentLogger()) {
+      juce::Logger::setCurrentLogger(nullptr);
+      delete logger;
+    }
+  }
 }
 
 // #############

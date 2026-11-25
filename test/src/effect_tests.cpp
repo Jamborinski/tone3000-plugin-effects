@@ -3842,7 +3842,7 @@ TEST(ReverbTest, R2_ModTransientHunt) {
   line("dark 3k (amt 4.5, 6v)",       3000.0, 4.5, 6);
   line("dark 2k (amt 6.5, 6v)",       2000.0, 6.5, 6);
   line("dark 1.5k (amt 8, 6v)",       1500.0, 8.0, 6);
-  line("voices 12 (6k, amt 5, 12v)",  6000.0, 5.0, 12);
+  line("voices 12 (6k, amt 5, 12v->7 clamped)",  6000.0, 5.0, 12);
   SUCCEED();
 }
 

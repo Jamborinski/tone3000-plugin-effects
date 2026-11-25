@@ -92,18 +92,23 @@ ModeSonic measureMode(int mode) {
     eng.setParams(probeParams(mode));
     eng.reset();
     const int n = 65536;
+    const int blk = 4096;
     auto noise = whiteNoise(n, 0.3f, 1234u + static_cast<unsigned>(mode));
-    juce::AudioBuffer<float> buf(2, n);
+    // Block-sized buffer: the engine processes WHATEVER numSamples the buffer
+    // carries, so an n-sized buffer here would feed it 61440 samples of
+    // uninitialised heap garbage per call (JUCE AudioBuffer does not
+    // zero-init) -- the garbage's NaN bit patterns then depend on what the
+    // earlier tests allocated and crash a random later test.
+    juce::AudioBuffer<float> buf(2, blk);
     std::vector<float> tail;
     tail.reserve(32768);
     // Process in blocks; keep the last 32768 samples of ch0 (steady-state).
-    const int blk = 4096;
     for (int s = 0; s < n; s += blk) {
       for (int c = 0; c < 2; ++c)
-        for (int i = 0; i < blk; ++i) buf.setSample(c, s + i, noise[s + i]);
+        for (int i = 0; i < blk; ++i) buf.setSample(c, i, noise[s + i]);
       eng.process(buf);
       if (s + blk > n - 32768)
-        for (int i = std::max(0, n - 32768); i < n; ++i) tail.push_back(buf.getSample(0, i));
+        for (int i = std::max(0, n - 32768 - s); i < blk; ++i) tail.push_back(buf.getSample(0, i));
     }
     double sum = 0.0;
     for (int b = 0; b < kNumBands; ++b) { r.spec[b] = dftMag(tail, kBands[b]); sum += r.spec[b]; }

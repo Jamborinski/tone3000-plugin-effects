@@ -583,11 +583,12 @@ struct ChainBlock {
   double springStages = 0.12;     // 0..1 -> 1..256 dispersion stages
   double springModRate = 0.05;    // 0..1 -> 0..100 Hz
   double springModDepth = 0.4;    // 0..1 -> fraction of base delay
+  double springWidth = 0.5;       // 0..1 -> M/S width (0.5 = unity)
   SpringReverb::Params springReverbParams() const {
     // ORDER MUST MATCH SpringReverb::Params exactly (positional).
     return {springSize, springResonance, springDamping, springCoupling,
             springSpread, springPitch, springCoils, springStages,
-            springModRate, springModDepth};
+            springModRate, springModDepth, springWidth};
   }
   // OceanReverb (EffectKind::OceanReverb): the 32-line FDN reverb (see
   // OceanReverb.h), cloned from the open-source Aquaton FDN reverb. All params

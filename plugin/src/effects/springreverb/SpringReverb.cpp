@@ -136,6 +136,7 @@ void SpringReverb::setParams(const Params& p) {
   params_.stages = juce::jlimit(kMinParam, kMaxParam, p.stages);
   params_.modRate = juce::jlimit(kMinParam, kMaxParam, p.modRate);
   params_.modDepth = juce::jlimit(kMinParam, kMaxParam, p.modDepth);
+  params_.width = juce::jlimit(kMinParam, kMaxParam, p.width);
 
   if (sampleRate_ <= 0.0)
     return;  // not prepared yet; process() is a no-op until prepare().
@@ -237,6 +238,11 @@ void SpringReverb::randomizeSprings() {
   }
 }
 
+void SpringReverb::reseedSprings(uint32_t seed) {
+  random_.setSeed(seed);
+  randomizeSprings();
+}
+
 void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   if (sampleRate_ <= 0.0 || activeCoils_ <= 0)
     return;
@@ -257,6 +263,10 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   const float xc = xCouple_ * (lane_ > 0 ? -1.0f : 1.0f);  // lane phase flips the couple
   const float lfoR = lfoRate_;
   const float norm = normFactor_;
+  // Width: an M/S reshape of the wet stereo sum (same law as RetroReverb):
+  // g = 2*width, so 0.5 = unity (g = 1, bit-identical), 0 = mono (g = 0),
+  // 1 = extended (g = 2). Mono buffers have no side component: no-op there.
+  const float wg = static_cast<float>(params_.width * 2.0);
   constexpr float kInputDrive = 0.75f;  // the tank drive (the original's 0.5*1.5)
 
   for (int i = 0; i < numSamples; ++i) {
@@ -286,7 +296,17 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
     }
 
     outL[i] = sumL * norm;
-    if (outR)
-      outR[i] = sumR * norm;
+    if (outR) {
+      float r = sumR * norm;
+      float l = outL[i];
+      if (wg != 1.0f) {
+        const float mid = 0.5f * (l + r);
+        const float side = 0.5f * (l - r);
+        l = mid + wg * side;
+        r = mid - wg * side;
+        outL[i] = l;
+      }
+      outR[i] = r;
+    }
   }
 }

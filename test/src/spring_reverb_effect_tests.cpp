@@ -116,6 +116,7 @@ TEST(SpringReverbTest, ParamsClamp) {
   p.stages = -1.0;
   p.modRate = 9.0;
   p.modDepth = -1.0;
+  p.width = 9.0;
   d.setParams(p);
 
   const SpringReverb::Params& q = d.params();
@@ -129,6 +130,7 @@ TEST(SpringReverbTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(q.stages, 0.0);
   EXPECT_DOUBLE_EQ(q.modRate, 1.0);
   EXPECT_DOUBLE_EQ(q.modDepth, 0.0);
+  EXPECT_DOUBLE_EQ(q.width, 1.0);
 }
 
 // Zero latency: the whole chain is causal.
@@ -196,7 +198,7 @@ TEST(SpringReverbTest, DefaultsDeriveTwoCoils) {
 TEST(SpringReverbTest, AllKnobsBoundedFinite) {
   const std::vector<float> in = burstThenSilence(0.8f, 2048, 16384);
   const double grid[7] = {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0};
-  const int params[10] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+  const int params[11] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
   for (int pi : params) {
     for (double v : grid) {
       SpringReverb d;
@@ -212,6 +214,7 @@ TEST(SpringReverbTest, AllKnobsBoundedFinite) {
       p.stages = v;
       p.modRate = v;
       p.modDepth = v;
+      p.width = v;
       d.setParams(p);
       const std::vector<float> out = render(d, in);
       for (float s : out)
@@ -241,6 +244,56 @@ TEST(SpringReverbTest, TailIsAudible) {
   const float washPeak = peak(out, 1024);
   EXPECT_GT(washPeak, 1e-3) << "the spring tail must be audibly above the floor";
   EXPECT_LT(washPeak, 100.0f);
+}
+
+// Width: an M/S reshape of the wet stereo sum (same law as RetroReverb):
+// g = 2*width, so 0.5 = unity (bit-identical), 0 = mono, 1 = extended.
+// Render the same input at width=0.5 (unity) and verify the mono/extended
+// runs are the exact M/S transforms of it: width=0 gives L=R=(L0+R0)/2;
+// width=1 doubles the side: L'=(3L0-R0)/2, R'=(L0-3R0)/2.
+TEST(SpringReverbTest, WidthIsMSReshape) {
+  auto renderStereo = [](double width) {
+    SpringReverb d;
+    d.prepare(kFs);
+    d.reseedSprings(0x5eed1234u);  // identical allpass coeffs across runs
+    SpringReverb::Params p;
+    p.width = width;
+    d.setParams(p);
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 32768);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    std::vector<float> l, r;
+    l.reserve(in.size());
+    r.reserve(in.size());
+    for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+      const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < n; ++i) {
+        l.push_back(buf.getSample(0, i));
+        r.push_back(buf.getSample(1, i));
+      }
+    }
+    return std::make_pair(std::move(l), std::move(r));
+  };
+
+  const auto unity = renderStereo(0.5);
+  const auto mono = renderStereo(0.0);
+  const auto wide = renderStereo(1.0);
+  ASSERT_EQ(unity.first.size(), mono.first.size());
+  ASSERT_EQ(unity.first.size(), wide.first.size());
+  for (size_t i = 0; i < unity.first.size(); ++i) {
+    const float l0 = unity.first[i], r0 = unity.second[i];
+    const float mid = 0.5f * (l0 + r0);
+    EXPECT_NEAR(mono.first[i], mid, 1e-6f) << "mono L i=" << i;
+    EXPECT_NEAR(mono.second[i], mid, 1e-6f) << "mono R i=" << i;
+    EXPECT_NEAR(wide.first[i], 0.5f * (3.0f * l0 - r0), 1e-5f) << "wide L i=" << i;
+    EXPECT_NEAR(wide.second[i], 0.5f * (3.0f * r0 - l0), 1e-5f) << "wide R i=" << i;
+  }
 }
 
 // Higher resonance = more feedback = a louder, longer tail.

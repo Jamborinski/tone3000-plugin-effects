@@ -65,6 +65,7 @@ class SpringReverb {
     double stages = 0.12;     // 0..1 -> 1..256 dispersion stages (0.12 ~= 32)
     double modRate = 0.05;    // 0..1 -> 0..100 Hz (quadratic)
     double modDepth = 0.4;    // 0..1 -> fraction of the base delay (0..0.5)
+    double width = 0.5;       // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
   };
 
   void prepare(double sampleRate);
@@ -85,6 +86,9 @@ class SpringReverb {
   double derivedDelaySamples() const { return baseDelay_; }
   double derivedPitchScale() const { return pitchScale_; }
   double derivedFeedback() const { return feedback_; }
+  /** Public for tests: re-seed and re-draw the per-coil allpass coefficients
+      so independent engines are bit-identical (deterministic comparison runs). */
+  void reseedSprings(uint32_t seed);
 
  private:
   // One allpass (transposed direct form II, the "optimized" form).

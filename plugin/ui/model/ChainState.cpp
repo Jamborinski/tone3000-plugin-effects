@@ -296,6 +296,7 @@ ChainItem parseItem(const juce::var& v) {
     item.springStages = num(v["params"], "springStages", 0.12);
     item.springModRate = num(v["params"], "springModRate", 0.05);
     item.springModDepth = num(v["params"], "springModDepth", 0.4);
+    item.springWidth = num(v["params"], "springWidth", 0.5);
     // Ocean Reverb block controls (params), all 0..1 (mirrors the spring block
     // above). Without these the UI deserializer left ChainItem.ocean* at their
     // struct defaults, so every resync snapped the knobs back even though the

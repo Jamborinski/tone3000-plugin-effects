@@ -307,6 +307,7 @@ std::map<Key, String> buildTable() {
   t[Key::springStages] = knobDesktop("Stages", "allpass dispersion stages per coil (1-256) -- more = a smoother, less resonant ring.");
   t[Key::springModRate] = knobDesktop("ModRate", "wobble speed on the spring delay (0-100 Hz, quadratic dial). 0 = no movement.");
   t[Key::springModDepth] = knobDesktop("ModDepth", "wobble depth on the spring delay (up to 50% of the base delay) -- more = a deeper, looser waver.");
+  t[Key::springWidth] = knobDesktop("Width", "the wet stereo image width (M/S): 0 = mono, 50% = natural, 100% = extended.");
   t[Key::effectDelay] = U("Delay setting: adjust the value for this block.");
   t[Key::effectChorus] = U("Chorus setting: adjust the value for this block.");
   t[Key::effectTremolo] = U("Tremolo setting: adjust the value for this block.");

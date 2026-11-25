@@ -872,6 +872,18 @@ TONE3000Processor::PreparedBlockModel TONE3000Processor::prepareBlockModelOffThr
       const nlohmann::json config =
           nlohmann::json::parse(modelData.begin(), modelData.end());
 
+      // A .nam that parses to JSON missing the top-level model fields (an
+      // empty object '{}' -- the state-dedup tests feed one) would hit
+      // nlohmann's const operator[] assert inside nam::get_dsp (debug builds
+      // abort, release reads past the map end) before the null-DSP handling
+      // below could act; fail it here as an unloadable model.
+      if (!config.is_object() || !config.contains("version") ||
+          !config.contains("architecture") || !config.contains("config")) {
+        juce::Logger::writeToLog(
+            "[ModelLoader] Failed to load NAM model: missing top-level model fields");
+        return out;
+      }
+
       // Oversampling: phase-safe architectures get one native-rate instance
       // per phase (see NamEngine.h); anything else runs a single instance
       // time-scaled at the full chain rate. Dual mono doubles the set: one

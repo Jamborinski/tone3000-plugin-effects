@@ -388,7 +388,7 @@ TEST(ChainRoundTrip, SpringKnobsWrittenViaUiScaleSurviveResync) {
   const char* knobs[] = {
       "springSize", "springResonance", "springDamping", "springCoupling",
       "springSpread", "springPitch", "springCoils", "springStages",
-      "springModRate", "springModDepth",
+      "springModRate", "springModDepth", "springWidth",
   };
   for (const char* k : knobs)
     for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {

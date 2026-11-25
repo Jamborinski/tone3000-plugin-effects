@@ -191,6 +191,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::springStages},
         {&scales::fraction01(), "springModRate", "ModRate", b.springModRate,
          help::Key::springModRate},
+        {&scales::fraction01(), "springWidth", "Width", b.springWidth,
+         help::Key::springWidth},
         {&scales::fraction01(), "springModDepth", "ModDepth", b.springModDepth,
          help::Key::springModDepth},
     };
