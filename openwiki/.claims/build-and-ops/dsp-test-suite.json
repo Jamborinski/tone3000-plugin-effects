@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:acc6b45bcd5ed33b1bbf7436fd183838f127ffe6fb7749b40d27d5b096876308",
+  "pageVersion": "sha256:1028df39415d92b07d2135d2fda9db50a794138283bd90ea8f46cd64e0ce2356",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         }
       ]
     },
@@ -28,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         }
       ]
     },
@@ -130,7 +130,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         }
       ]
     },
@@ -140,7 +140,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
@@ -184,7 +184,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
@@ -230,7 +230,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         },
         {
           "resource": "repo://test/src/cabinet_tests.cpp",
@@ -295,22 +295,52 @@
       ]
     },
     {
-      "id": "claim_aaab23b7602f429992795da91d0c2048",
-      "statement": "node_model_tests.cpp (test/src/) stands at 9 NodeModel tests covering the kind table, paletteKinds, blockAt/indexOf, and the orderWith erase+insert splice used by grid drag-and-drop; the effect-kind palette has grown past the 12-kind snapshot to 15 kinds as springReverb and oceanReverb (plus studioDelay) joined Model::paletteKinds() — the palette test is a lower-bound snapshot, never assert a stale total.",
+      "id": "claim_1fdde597aef24e40af1149f5076f8959",
+      "statement": "The FET Compressor block (commit cb51267) added test/src/fet_compressor_effect_tests.cpp — 8 FetCompressorTest tests driving the engine directly (kBlock=4096 render helper pushing mono to both channels, kFs=48000 from test_helpers.h): ParamsClamp (all 9 params clamp to 0..1), ZeroLatency (latencySamples()==0), RatioOrdersCompressionDepth (a -3.9 dBFS 440 Hz tone: output RMS strictly INCREASES with the ratio button 4:1->20:1, because the ratio-tied thresholds rise -24/-18/-12/-6 dB, so at a fixed level the low-ratio buttons compress hardest), AllModeIsFlatPlusDrive (the All button is flat on a quiet tone within 2e-3 and adds the 0.75/0.25 FET drive on a loud tone), TimeWarpLetsTransientsEscape (+10 ms warp raises the burst-region RMS 0..512 vs 0 ms, transient escapes the delayed detector), SideDetectionIsSilentOnMono (Side detent 1.0 is silent on mono within 2e-3; Mid detent 0.75 compresses — the detect param is 0..1 normalised, NOT a 0-4 index), ScHighPassChangesDetection (SC HPF at 1200 Hz removes a 50 Hz tone from the detector; the tone window is cycle-aligned: 9600 samples = 10 cycles of 960), AllKnobsBoundedFinite (7-value grid over all 9 knobs simultaneously: finite, peak < 1.2). Registered at line 53 of test/CMakeLists.txt, which also compiles ../plugin/src/effects/fetcompressor/FetCompressor.cpp and adds the plugin/include/effects/fetcompressor include dir.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
         },
         {
+          "resource": "repo://test/src/fet_compressor_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:51279b1d1c57ed163963e88385cfd5c8b0f4bec38a21af3e5f042b3cd7c5562a"
+        }
+      ]
+    },
+    {
+      "id": "claim_84a659eb3d66439abebbab9ee8a028be",
+      "statement": "effect_ui_scale_tests.cpp carries TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync): the 9-knob (fetRatio/fetAttack/fetRelease/fetTimeWarp/fetDetect/fetScHp/fetScLp/fetScBand/fetScBandGain) x 7-position {0,0.1,0.25,0.5,0.75,0.9,1.0} sweep drives every knob through its REAL UI scale — knobToStored -> setBlockParam -> paramFromState(getChainState) -> knobFromStored — asserting the stored value stays inside [0,1] (a display-unit leak would clamp and be caught), the chain state echoes it back, and the knob position round-trips. This is the per-knob round-trip gate for the 4 state places.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/effect_ui_scale_tests.cpp",
+          "version": "repo-file-v1:sha256:52faca033e9f54acb95459a20caf53fbc250c4ad284320c33f84cd885c841cc0"
+        }
+      ]
+    },
+    {
+      "id": "claim_2093e18c6df64bbb854599163b4b097b",
+      "statement": "script/test-dsp.sh's `find build/test -name DspTests | head -1` is non-deterministic and can run a STALE artifact (observed: a 08:50 Release binary with 0 FET symbols while the fresh build produced the Debug one); for a deterministic run, execute the specific artifact path build/test/DspTests_artefacts/Debug/DspTests directly with --gtest_filter.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:9687741a4aeff5266793a02cff1b407fb03cd1d9bba6a05aff8798a46366cf9e"
+        }
+      ]
+    },
+    {
+      "id": "claim_775783395c074f21be16c82e67e04cdb",
+      "statement": "node_model_tests.cpp's palette test is now paletteOffersSixteenBuiltInEffectsInMenuOrder: ASSERT_EQ(p.size(), 16u) with per-slot order pins — \"fetCompressor\" sits at index 7 directly after \"compressor\"; reverb 8, springReverb 9, oceanReverb 10, convolution 11, cabinet 12, wave 13, volume 14, namamp 15. The 15-kind lower-bound snapshot was superseded by the exact 16-kind order test when the FET Compressor block landed.",
+      "evidence": [
+        {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:e0c42107eecd901d2256bf320f3a5e7996cf40ab195c011913f39e8ea5688460"
+          "version": "repo-file-v1:sha256:24e819aa340e863528d11f5598fcbb713248630dee11c8202a5826de38d54cf1"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-25T03:46:12.164Z"
+    "at": "2026-11-25T07:43:56.815Z"
   }
 }

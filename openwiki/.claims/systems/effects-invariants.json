@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b27bc3ed20e8cf3047ff8d2500bafec5ba39714ce1e1c72ba487aa78abeb2ef2",
+  "pageVersion": "sha256:0eb5ba452fb380111d7fd3567fe2ef3876910c625df82dd613d51fca6d19edaf",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:a8e5477c43698798e55e9f7ccef7fb9150ef9264a44b6881d911f78ba6869c7b"
+          "version": "repo-file-v1:sha256:4f19038d4f368f627d0c7baeb68902798c30047e2b30d94523a26c0e6a2366ef"
         }
       ]
     },
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:a8e5477c43698798e55e9f7ccef7fb9150ef9264a44b6881d911f78ba6869c7b"
+          "version": "repo-file-v1:sha256:4f19038d4f368f627d0c7baeb68902798c30047e2b30d94523a26c0e6a2366ef"
         }
       ]
     },
@@ -308,7 +308,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:a74ccaa81e004de34f3d947aa92a3ce3beffdd1ff1abfb66e0527968a998598a"
+          "version": "repo-file-v1:sha256:2690cb4cd9cc662d72ec18c8308d89eebb4d38fb7015933cbfa53496613199be"
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
@@ -316,7 +316,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:6359756686cbdd976273012736feb167d951e91d86474900a4a7f37e7c36f14f"
         }
       ]
     },
@@ -372,7 +372,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:be98a340dc6e743338c0c8779a886351d3505de033b8f1f7e897bdbc4180248b"
+          "version": "repo-file-v1:sha256:eec411f6d5d68af3e1cab99b4ada5aa17103c3b78d10692906a2ae14becd7995"
         }
       ]
     },
@@ -399,10 +399,38 @@
           "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
         }
       ]
+    },
+    {
+      "id": "claim_be5933e969f4458695f27defca1b3013",
+      "statement": "FET Compressor (EffectKind fetCompressor, plugin/include/effects/fetcompressor/FetCompressor.h + plugin/src/effects/fetcompressor/FetCompressor.cpp, commit cb51267) is a zero-latency 1176-style FET FEEDBACK compressor: the ratio buttons 4:1/8:1/12:1/20:1/All carry ratio-TIED hard-knee thresholds (higher ratio => higher threshold: -24/-18/-12/-6 dB; no standalone threshold knob), so at a fixed signal level the LOW-ratio buttons compress hardest. Seven-position attack (0.3/0.5/0.8/1.5/3/5/10 ms) and release (10/25/50/100/200/400/800 ms) ladders use the analyzed one-pole coefficient form 1-exp(-1/(t*sr)). Time Warp 0..+10 ms delays ONLY the detector's internal reading (zero latency: the -5 ms look-ahead half is dropped and the analyzed 12-tap FIR's ~4-sample group delay is removed entirely). The side-chain EQ is detection-only (the main path never sees it): HPF 20 Hz..1.2 kHz, LPF 3..20 kHz (RBJ biquads Q=1), peaking band 30 Hz..16 kHz at +/-12 dB whose Q = 1 + 2*(gainDb+12)/24 narrows as the band gain rises. Five detection modes: Linked (L+R, 6 dB hotter than Mid), Dual (per-channel), Reversed (cross-drive: L's GR from R and back), Mid (0.5*(L+R)), Side (0.8660254*(L-R)) — the k3 DFT constants. The program-dependent swell (up to +3 dB * min(1, grDb/12) on the held body, brief peaks stay at the selected ratio) is FEED-FORWARD ONLY: putting it inside the feedback loop raises the loop gain to (1-1/R)*(1+3/12) > 1 at 8:1 and up, and the gain reduction limit-cycles (audible pumping) instead of settling. The All button = flat GR + the added FET drive (0.75/0.85 core gain, 0.25/0.15 slope into +/-1 softClip). The feedback tap is x*grPrev (the previous sample's BASE gain reduction, one-sample causal).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h",
+          "version": "repo-file-v1:sha256:9adb951b34e43acefa84509bc8b5cf723f452c870fd404193e818c73a7d6de0f"
+        },
+        {
+          "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
+          "version": "repo-file-v1:sha256:37d1a09710f063ea001891f6ebe5d1f7223b64b113fec7c09eb320e6c4fb2e46"
+        }
+      ]
+    },
+    {
+      "id": "claim_d0ca387fdc2b4a6cb6f580efe1a0c05e",
+      "statement": "The FET Compressor block reuses the COMP block's FET-mode icon art: audio_icons::kFetCompressor (gallery tile / add menu) and audio_icons::kFetCompressorNode (node view), with the compressor-family cyan border juce::Colour(64, 224, 208) in NodeModel.cpp's kKindFetCompressor — the same family colour as the Compressor kind, following the pattern where Spring/Ocean Reverb share the reverb family colour with their own icons. The 12-knob strip (3 trio + 9 effect) needs only the srStrip 2-row height budget entry in NodeView.cpp (resized() condition), not a kMaxKnobs cap change (the default 12 cap holds).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/AudioIcon.h",
+          "version": "repo-file-v1:sha256:22eabd1d66cc654a43690c8cad8d83d54878e8952feae22eb5080e1a3ea36f55"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
+          "version": "repo-file-v1:sha256:98e7540910f9a5abd83798af65b1721ce66b1280e2a824f37232f0c919aa4139"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-25T03:46:12.164Z"
+    "at": "2026-11-25T07:43:56.815Z"
   }
 }

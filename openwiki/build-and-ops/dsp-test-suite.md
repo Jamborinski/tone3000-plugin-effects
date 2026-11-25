@@ -26,8 +26,6 @@ sources:
     resource: repo://plugin/ui/testbed/NodeViewE2E.cpp
   - id: openwiki-source-ddbfab857e6d7cadc2cf06f7
     resource: repo://plugin/ui/testbed/TileShot.cpp
-  - id: openwiki-source-6c6aec85293529969361622d
-    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
   - id: openwiki-source-00540617e3b1abc188cb598f
     resource: repo://script/build-testbed.sh
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
@@ -44,6 +42,10 @@ sources:
     resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
     resource: repo://test/src/effect_tests.cpp
+  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
+    resource: repo://test/src/effect_ui_scale_tests.cpp
+  - id: openwiki-source-8e394cf3f5a70c9ed48b76f9
+    resource: repo://test/src/fet_compressor_effect_tests.cpp
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
   - id: openwiki-source-d5b2a08d709dd6b38d0538dd
@@ -69,7 +71,7 @@ sources:
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-25T03:46:12.164Z
+    at: 2026-11-25T07:43:56.815Z
 ---
 
 # DSP test suite (DspTests)

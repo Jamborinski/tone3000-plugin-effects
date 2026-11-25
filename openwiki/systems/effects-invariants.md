@@ -23,6 +23,8 @@ sources:
     resource: repo://plugin/include/effects/compressor/varimu/types/Compressor_VariMu.h
   - id: openwiki-source-84a81621176cc9450e0ac15f
     resource: repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h
+  - id: openwiki-source-0d5f2e135e90a308ece9431c
+    resource: repo://plugin/include/effects/fetcompressor/FetCompressor.h
   - id: openwiki-source-a96c3e6a6062309e86c426ba
     resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
@@ -49,6 +51,8 @@ sources:
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
     resource: repo://plugin/include/effects/wave/Wave.h
+  - id: openwiki-source-a85441fdc4db6201f83d500c
+    resource: repo://plugin/src/effects/fetcompressor/FetCompressor.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-b62c8a3f73019d2f75fad032
@@ -61,10 +65,14 @@ sources:
     resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-8a517d0ba4e262c409b9866c
     resource: repo://plugin/src/ProcessorModelLoader.cpp
+  - id: openwiki-source-662a719979ab4536c76a7da5
+    resource: repo://plugin/ui/core/AudioIcon.h
   - id: openwiki-source-e592877ce1adba0c2539910f
     resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-6c6aec85293529969361622d
+    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-22db8812ec3771683e6a7ddc
@@ -90,7 +98,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-25T03:46:12.164Z
+    at: 2026-11-25T07:43:56.815Z
 ---
 
 
