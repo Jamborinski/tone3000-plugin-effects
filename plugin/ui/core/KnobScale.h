@@ -640,16 +640,17 @@ inline const KnobScale& compScHp() {
 // claims; the gallery tile's steps=5 already snaps the drag position, and the
 // engine quantises with the same lround.
 inline const KnobScale& fetRatio() {
-  static const char* const names[5] = {"4:1", "8:1", "12:1", "20:1", "All"};
+  static const char* const names[6] = {"1:1", "4:1", "8:1", "12:1", "20:1",
+                                       "All"};
   static const KnobScale s = [] {
-    const int n = 4;  // 5 detents -> normalised 0, 1/4 .. 1
+    const int n = 5;  // 6 detents -> normalised 0, 1/5 .. 1
     auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
     KnobScale c;
     c.toDisplay = [idx](double v) { return idx(v); };
     c.fromDisplay = [n](double d) { return d / n; };
     c.format = [idx](double v) { return juce::String(names[idx(v)]); };
     c.editText = c.format;
-    c.steps = n + 1;  // 5 detents
+    c.steps = n + 1;  // 6 detents
     c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;

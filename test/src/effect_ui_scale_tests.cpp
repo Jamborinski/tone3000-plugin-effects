@@ -493,20 +493,23 @@ TEST(ChainRoundTrip, FetCompressorRatioChangeRebasesThreshold) {
   auto thr = [&]() {
     return paramFromState(proc.getChainState(-1), "fetThreshold");
   };
-  // 12:1 re-bases to -12 dB = norm (−12+48)/54 = 2/3.
-  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.5));
+  // 12:1 (detent 3 of 6) re-bases to -12 dB = norm (−12+48)/54 = 2/3.
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.6));
   EXPECT_TRUE(near(thr(), 2.0 / 3.0)) << "12:1 must re-base to -12 dB";
   // The user's fine-tune then persists.
   ASSERT_TRUE(proc.setBlockParam(id, "fetThreshold", 0.3));
   EXPECT_TRUE(near(thr(), 0.3)) << "the user's value must hold";
-  // ...until the next ratio change: 4:1 re-bases to -24 dB = 4/9.
-  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.0));
+  // ...until the next ratio change: 4:1 (detent 1) re-bases to -24 dB = 4/9.
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.2));
   EXPECT_TRUE(near(thr(), 4.0 / 9.0)) << "4:1 must re-base to -24 dB";
-  // 20:1 re-bases to -6 dB = 7/9; All parks at the 8:1 baseline (5/9).
-  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.75));
+  // 20:1 (detent 4) re-bases to -6 dB = 7/9; All (detent 5) parks at the
+  // 8:1 baseline (5/9); 1:1 (detent 0) is a bypass and also parks at 5/9.
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.8));
   EXPECT_TRUE(near(thr(), 7.0 / 9.0)) << "20:1 must re-base to -6 dB";
   ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 1.0));
   EXPECT_TRUE(near(thr(), 5.0 / 9.0)) << "All must park at -18 dB";
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.0));
+  EXPECT_TRUE(near(thr(), 5.0 / 9.0)) << "1:1 (bypass) must park at -18 dB";
 }
 
 // The style knob must show all FIVE names as it turns (user m02654: only

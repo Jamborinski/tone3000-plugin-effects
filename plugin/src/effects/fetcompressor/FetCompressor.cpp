@@ -163,8 +163,13 @@ void FetCompressor::setParams(const Params& p) {
   relIdx_ = atkRelIndexFromNorm(params_.release);
   detectIdx_ = detectIndexFromNorm(params_.detect);
   allMode_ = (ratioIdx_ == kNumRatios - 1);
-  ratio_ = static_cast<float>(allMode_ ? kRatios[1] : kRatios[static_cast<size_t>(ratioIdx_)]);
-  thrDb_ = static_cast<float>(allMode_ ? 0.0 : thresholdDbFromNorm(params_.threshold));
+  bypassMode_ = (ratioIdx_ == 0);  // 1:1: the compression circuit is off
+  ratio_ = static_cast<float>((allMode_ || bypassMode_)
+                                  ? kRatios[1]
+                                  : kRatios[static_cast<size_t>(ratioIdx_ - 1)]);
+  thrDb_ = static_cast<float>((allMode_ || bypassMode_)
+                                  ? 0.0
+                                  : thresholdDbFromNorm(params_.threshold));
 
   sagMs_ = kMaxSagMs * params_.sag;
   scHpHz_ = scHpHzFromNorm(params_.scHp);
@@ -204,6 +209,11 @@ void FetCompressor::setParams(const Params& p) {
 }
 
 float FetCompressor::detect(Detector& d, float drive) noexcept {
+  // 1:1 bypass: no gain reduction at all (the compression circuit is off).
+  if (bypassMode_) {
+    d.grPrev = 1.0f;
+    return 1.0f;
+  }
   // (a) FEEDBACK DETECTION -- the detector reads the already-compressed
   // signal (the previous sample's applied GR; one-sample delay, causal).
   float x = drive * d.grPrev;
@@ -284,7 +294,10 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
     // 0.75/0.85 clip law (noon = the current behaviour); the other modes get
     // the same shaper with the core gain made up, so noon is a transparent
     // pass with a gentle ceiling above ~0.85.
-    if (allMode_) {
+    if (bypassMode_) {
+      // 1:1: the compression circuit is off (no GR, no drive, no Sat). The
+      // signal passes through the tone EQ only.
+    } else if (allMode_) {
       oL = softClip(oL * satIn_);
       oR = softClip(oR * satIn_);
     } else {

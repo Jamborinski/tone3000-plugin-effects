@@ -72,7 +72,7 @@ class FetCompressor {
   static constexpr double kMaxParam = 1.0;
 
   // --- The five ratio buttons (the last is "All") ---
-  static constexpr int kNumRatios = 5;
+  static constexpr int kNumRatios = 6;
   // --- The 7-position attack / release ladders ---
   static constexpr int kNumAtkRel = 7;
   // --- The five detection modes ---
@@ -97,12 +97,13 @@ class FetCompressor {
     return juce::jlimit(kMinParam, kMaxParam,
                         (db - kThrMinDb) / (kThrMaxDb - kThrMinDb));
   }
-  // The baseline a ratio change re-bases the threshold to. All-mode has no
-  // GR, so it parks at the 8:1 baseline (-18 dB) like the default.
+  // The baseline a ratio change re-bases the threshold to. 1:1 (bypass) and
+  // All-mode have no GR, so they park at the 8:1 baseline (-18 dB) like the
+  // default. Detents 1..4 (4:1/8:1/12:1/20:1) use kThresholdDb[0..3].
   static double baselineThresholdNorm(int ratioIdx) {
-    if (ratioIdx < 0 || ratioIdx >= 4)
+    if (ratioIdx <= 0 || ratioIdx >= 5)
       return 5.0 / 9.0;  // -18 dB (8:1 baseline)
-    return thresholdNormFromDb(kThresholdDb[static_cast<size_t>(ratioIdx)]);
+    return thresholdNormFromDb(kThresholdDb[static_cast<size_t>(ratioIdx - 1)]);
   }
   // 7-position attack ladder in ms (pos 5 = 3.0 ms is the factory default).
   static constexpr double kAttackMs[7] = {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};
@@ -146,7 +147,7 @@ class FetCompressor {
   static constexpr float kSideScale = 0.8660254f;
 
   struct Params {
-    double ratio = 0.25;        // 0..1, 5 detents: 4:1, 8:1, 12:1, 20:1, All (default 8:1)
+    double ratio = 0.4;         // 0..1, 6 detents: 1:1 (bypass), 4:1, 8:1, 12:1, 20:1, All (default 8:1)
     double threshold = 5.0/9.0; // 0..1 -> -48..+6 dB (default = 8:1 baseline, -18 dB)
     double attack = 4.0 / 6.0;  // 0..1, 7 detents, default position 5
     double release = 3.0 / 6.0; // 0..1, 7 detents, default position 4
@@ -189,10 +190,11 @@ class FetCompressor {
   // Public for tests: the derived per-block constants.
   int ratioIndex() const { return ratioIdx_; }
   bool isAllMode() const { return allMode_; }
+  bool isBypassMode() const { return bypassMode_; }
   double derivedAttackMs() const { return kAttackMs[static_cast<size_t>(atkIdx_)]; }
   double derivedReleaseMs() const { return kReleaseMs[static_cast<size_t>(relIdx_)]; }
   double derivedThresholdDb() const {
-    return allMode_ ? 0.0 : thresholdDbFromNorm(params_.threshold);
+    return (allMode_ || bypassMode_) ? 0.0 : thresholdDbFromNorm(params_.threshold);
   }
   double derivedSagMs() const { return sagMs_; }
   double derivedScHpHz() const { return scHpHz_; }
@@ -303,6 +305,7 @@ class FetCompressor {
   int relIdx_ = 3;
   int detectIdx_ = 0;
   bool allMode_ = false;
+  bool bypassMode_ = false;  // 1:1 detent: the compression circuit is off
   double sagMs_ = 0.0;
   double scHpHz_ = 100.0;
   double scLpHz_ = 20000.0;

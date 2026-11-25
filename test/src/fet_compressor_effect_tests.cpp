@@ -161,7 +161,7 @@ TEST(FetCompressorTest, ZeroLatency) {
 // output RMS RISES as the ratio button rises -- the opposite of a
 // standard FET with an independent threshold knob.
 TEST(FetCompressorTest, RatioOrdersCompressionDepth) {
-  const double ratios[4] = {0.0, 0.25, 0.5, 0.75};  // detents 0..3 (4/8/12/20)
+  const double ratios[4] = {0.2, 0.4, 0.6, 0.8};  // detents 1..4 (4/8/12/20; 1:1 bypass is 0.0)
   float prev = 0.0f;
   for (double r : ratios) {
     FetCompressor::Params p;
@@ -186,16 +186,16 @@ TEST(FetCompressorTest, RatioOrdersCompressionDepth) {
 // effect_ui_scale_tests.cpp).
 TEST(FetCompressorTest, ThresholdFineTuneChangesGainReduction) {
   FetCompressor::Params p;
-  p.ratio = 0.25;  // 8:1
-  p.threshold = FetCompressor::baselineThresholdNorm(1);  // -18 dB
+  p.ratio = 0.4;  // 8:1 (detent 2 of 6)
+  p.threshold = FetCompressor::baselineThresholdNorm(2);  // -18 dB
   const float atBaseline = steadyRms(p, 0.9f);
 
-  p.threshold = FetCompressor::baselineThresholdNorm(1) + 0.1;  // ~-12.6 dB
+  p.threshold = FetCompressor::baselineThresholdNorm(2) + 0.1;  // ~-12.6 dB
   const float raised = steadyRms(p, 0.9f);
   EXPECT_GT(raised, atBaseline + 1e-3f)
       << "raising the threshold must release the compressor";
 
-  p.threshold = FetCompressor::baselineThresholdNorm(1) - 0.1;  // ~-23.4 dB
+  p.threshold = FetCompressor::baselineThresholdNorm(2) - 0.1;  // ~-23.4 dB
   const float lowered = steadyRms(p, 0.9f);
   EXPECT_LT(lowered, atBaseline - 1e-3f)
       << "lowering the threshold must clamp harder";
@@ -205,6 +205,32 @@ TEST(FetCompressorTest, ThresholdFineTuneChangesGainReduction) {
 // The "All" button: flat GR (no compression) but the FET drive is added --
 // its soft-clip core gain is 0.75/0.85 ~ -1 dB on every signal, so "flat"
 // means flat gain REDUCTION, not unity gain.
+TEST(FetCompressorTest, BypassModeTurnsOffCompression) {
+  // 1:1 (detent 0): the compression circuit is off -- no GR, no drive, no
+  // Sat. A hot tone passes through the tone EQ (noon = identity) at its
+  // input level; the same tone through a real ratio button compresses.
+  FetCompressor d;
+  d.prepare(kFs);
+  FetCompressor::Params p;
+  p.ratio = 0.0;  // 1:1 bypass
+  d.setParams(p);
+  ASSERT_TRUE(d.isBypassMode());
+  const std::vector<float> in = tone(0.9f, 500.0f, 9216);
+  const std::vector<float> out = render(d, in);
+  EXPECT_NEAR(peak(out), 0.9f, 1e-2f) << "1:1 must pass the tone at input level";
+  for (float s : out) EXPECT_TRUE(std::isfinite(s));
+
+  // The same tone through a real ratio button compresses (peak drops).
+  FetCompressor c;
+  c.prepare(kFs);
+  FetCompressor::Params q;
+  q.ratio = 0.4;  // 8:1
+  q.threshold = FetCompressor::baselineThresholdNorm(2);
+  c.setParams(q);
+  const std::vector<float> comp = render(c, in);
+  EXPECT_LT(peak(comp), peak(out) - 1e-2f) << "8:1 must compress the same tone";
+}
+
 TEST(FetCompressorTest, AllModeIsFlatPlusDrive) {
   // Quiet tone (well below the ratio thresholds): All = no compression, only
   // the FET drive's core gain (0.75/0.85; a 0.05 tone never leaves the core).
@@ -337,7 +363,7 @@ TEST(FetCompressorTest, DetentScalesStoreEveryDetent) {
     const t3k::ui::KnobScale* s;
     int n;
   } cases[] = {
-      {&t3k::ui::scales::fetRatio(), 4},
+      {&t3k::ui::scales::fetRatio(), 5},
       {&t3k::ui::scales::fetAttack(), 6},
       {&t3k::ui::scales::fetRelease(), 6},
       {&t3k::ui::scales::fetDetect(), 4},
