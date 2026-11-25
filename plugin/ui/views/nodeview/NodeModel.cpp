@@ -27,6 +27,10 @@ const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), audio_icons::kReverbN
 const Kind kKindChorus = {juce::Colour(88, 144, 235), custom_icons::kFxChorus, "Chorus"};
 const Kind kKindTremolo = {juce::Colour(116, 160, 245), custom_icons::kFXTremolo, "Trem"};
 const Kind kKindCompressor = {juce::Colour(64, 224, 208), custom_icons::kFxCompressor, "Comp"};
+// FET Compressor: the compressor family colour (cyan = dynamics) with the
+// dedicated FET-gate art -- like the spring/ocean reverbs sharing the reverb
+// colour with their own icons.
+const Kind kKindFetCompressor = {juce::Colour(64, 224, 208), audio_icons::kFetCompressorNode, "FET Comp"};
 const Kind kKindReverb = {juce::Colour(180, 100, 220), custom_icons::kFxReverb, "Rev"};
 const Kind kKindSpringReverb = {juce::Colour(180, 100, 220), custom_icons::kFxSpringReverb, "Spring Reverb"};
 const Kind kKindOceanReverb = {juce::Colour(180, 100, 220), custom_icons::kFxOceanReverb, "Ocean Reverb"};
@@ -46,6 +50,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "chorus") return kKindChorus;
   if (effectKind == "tremolo") return kKindTremolo;
   if (effectKind == "compressor") return kKindCompressor;
+  if (effectKind == "fetCompressor") return kKindFetCompressor;
   if (effectKind == "reverb") return kKindReverb;
   if (effectKind == "springReverb") return kKindSpringReverb;
   if (effectKind == "oceanReverb") return kKindOceanReverb;
@@ -58,7 +63,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
 }
 
 std::vector<juce::String> Model::paletteKinds() {
-  return {"delay", "studioDelay", "overdrive", "retroreverb", "chorus", "tremolo", "compressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
+  return {"delay", "studioDelay", "overdrive", "retroreverb", "chorus", "tremolo", "compressor", "fetCompressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
 }
 
 const char* Model::paletteLabel(const juce::String& effectKind) {

@@ -353,6 +353,16 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("oceanModDepth", block.oceanModDepth, nullptr);
       blockState.setProperty("oceanSpread", block.oceanSpread, nullptr);
       blockState.setProperty("oceanBloom", block.oceanBloom, nullptr);
+      // FetCompressor (EffectKind::FetCompressor) -- all stored 0..1.
+      blockState.setProperty("fetRatio", block.fetRatio, nullptr);
+      blockState.setProperty("fetAttack", block.fetAttack, nullptr);
+      blockState.setProperty("fetRelease", block.fetRelease, nullptr);
+      blockState.setProperty("fetSag", block.fetSag, nullptr);
+      blockState.setProperty("fetScHp", block.fetScHp, nullptr);
+      blockState.setProperty("fetScLp", block.fetScLp, nullptr);
+      blockState.setProperty("fetScBand", block.fetScBand, nullptr);
+      blockState.setProperty("fetScBandGain", block.fetScBandGain, nullptr);
+      blockState.setProperty("fetDetect", block.fetDetect, nullptr);
       blockState.setProperty("convGain", block.convGain, nullptr);
       blockState.setProperty("convDry", block.convDry, nullptr);
       blockState.setProperty("convWidth", block.convWidth, nullptr);
@@ -619,6 +629,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.oceanModDepth = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanModDepth", 0.08)));
       block.oceanSpread = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSpread", 0.3)));
       block.oceanBloom = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanBloom", 0.0)));
+      // FetCompressor (all 0..1, clamped to the engine's kMinParam..kMaxParam).
+      block.fetRatio = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetRatio", 0.25)));
+      block.fetAttack = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetAttack", 4.0 / 6.0)));
+      block.fetRelease = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetRelease", 3.0 / 6.0)));
+      block.fetSag = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetSag", 0.0)));
+      block.fetScHp = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScHp", 0.393)));
+      block.fetScLp = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScLp", 1.0)));
+      block.fetScBand = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScBand", 0.502)));
+      block.fetScBandGain = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScBandGain", 0.5)));
+      block.fetDetect = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetDetect", 0.0)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -768,6 +788,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.reverb.setParams(block.reverbParams());
       block.springReverb.setParams(block.springReverbParams());
       block.oceanReverb.setParams(block.oceanReverbParams());
+      block.fetCompressor.setParams(block.fetCompressorParams());
       block.wave.setParams({block.waveLevel, block.waveShape, block.waveMode, block.waveBurstRate, block.waveBurstMs});
       {
         const double db = Volume::kMinDb + block.volume * (Volume::kMaxDb - Volume::kMinDb);

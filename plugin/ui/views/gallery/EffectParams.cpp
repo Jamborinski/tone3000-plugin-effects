@@ -224,6 +224,31 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "oceanBloom", "Bloom", b.oceanBloom,
          help::Key::oceanBloom},
     };
+  if (k == "fetCompressor")
+    return {
+        // FET-style FET feedback compressor (see FetCompressor.h). All nine
+        // knobs are stored 0..1; the engine quantises the detents (ratio /
+        // attack / release / detect) and derives real units internally.
+        // Dedicated help::Key::fet* copy.
+        {&scales::fetRatio(), "fetRatio", "Ratio", b.fetRatio,
+         help::Key::fetRatio},
+        {&scales::fetAttack(), "fetAttack", "Attack", b.fetAttack,
+         help::Key::fetAttack},
+        {&scales::fetRelease(), "fetRelease", "Release", b.fetRelease,
+         help::Key::fetRelease},
+        {&scales::fetSag(), "fetSag", "Warp", b.fetSag,
+         help::Key::fetSag},
+        {&scales::fetDetect(), "fetDetect", "Detect", b.fetDetect,
+         help::Key::fetDetect},
+        {&scales::fetScHp(), "fetScHp", juce::String::fromUTF8("SC·HP"), b.fetScHp,
+         help::Key::fetScHp},
+        {&scales::fetScLp(), "fetScLp", juce::String::fromUTF8("SC·LP"), b.fetScLp,
+         help::Key::fetScLp},
+        {&scales::fetScBand(), "fetScBand", juce::String::fromUTF8("SC·Band"), b.fetScBand,
+         help::Key::fetScBand},
+        {&scales::fetScBandGain(), "fetScBandGain", juce::String::fromUTF8("SC·Gain"), b.fetScBandGain,
+         help::Key::fetScBandGain},
+    };
   if (k == "tremolo")
     return {
         {&scales::tremoloRate(), "tremoloRateHz", "Rate", b.tremoloRateHz, help::Key::tremoloRate},

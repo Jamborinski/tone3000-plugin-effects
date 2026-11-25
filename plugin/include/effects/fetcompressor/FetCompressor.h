@@ -1,0 +1,230 @@
+#pragma once
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+
+/**
+ * FetCompressor: a ChainBlockType::EFFECT block (EffectKind::FetCompressor).
+ *
+ * A FET-style FET FEEDBACK compressor, cloned from the Arturia Comp FET compressor
+ * reference analysis analysis ((purged)
+ * analysis/Arturia/Compressors/Comp FET compressor/the reference notes). The FET compressor has NO
+ * threshold knob: the transfer curve is picked by the ratio buttons and the
+ * amount of gain reduction falls out of the input level, which is the
+ * behaviour this engine reproduces:
+ *
+ *   1. Side-chain EQ (detection path only): 2-pole HPF 20 Hz..1.2 kHz,
+ *      2-pole LPF 3..20 kHz (-12 dB/oct), peaking band 30 Hz..16 kHz with
+ *      -12..+12 dB whose bandwidth NARROWS as the gain rises (Q 1..3).
+ *   2. Detection mix (five modes, from the measured 3-point DFT constants
+ *      0.5 / sqrt(3)/2 = 0.8660254): Linked = L+R (a 6 dB hotter sum than
+ *      Mid), Mid = 0.5(L+R), Side = 0.8660254(L-R), Dual = per-channel,
+ *      Reversed = per-channel with the detectors cross-driven.
+ *   3. Feedback detection: the detector reads the ALREADY-COMPRESSED signal
+ *      (x * previous-sample GR), so a held level reads lower in the detector
+ *      and the settled GR is softer than a feed-forward law gives (the
+ *      "sweets and warms, but not as accurate" feedback-design character).
+ *   4. One-pole envelope follower with 7-position attack / release ladders
+ *      (coef = 1 - exp(-1/(t*sr)), the measured one-pole detector form).
+ *   5. Ratio law: hard-knee post-knee slope with a RATIO-TIED threshold
+ *      (higher ratio => higher threshold, per the manual): 4:1 -> -24 dB,
+ *      8:1 -> -18 dB, 12:1 -> -12 dB, 20:1 -> -6 dB.
+ *   6. Program-dependent swell: the deeper the detector, the more EXTRA GR,
+ *      up to +3 dB on the held body (the FET "the ratio increases a bit
+ *      after the transient" material behaviour).
+ *   7. "All" ratio button: all four ratios at once => FLAT response (no
+ *      ratio GR) + ADDED distortion -- the measured 0.75/0.25 soft-clip
+ *      saturator form (the source function in the reference notes sec.7b) as an
+ *      odd-symmetric waveshaper.
+ *
+ * Zero latency (the reference notes sec.11, the house zero-latency law): Sag is
+ * clamped to the 0..+10 ms "Loose" half (no look-ahead buffer, nothing
+ * reported to the host). Positive Sag only delays the DETECTOR's
+ * internal reading (a one-pole on the detection path), so fast transients
+ * escape the gain-reduction decision -- it costs no host latency. The
+ * one-sided 12-tap k13 FIR's ~4-sample group delay is dropped entirely
+ * (it only smoothed the detector; a sub-kHz envelope does not need it).
+ *
+ * In/Out/Mix: the FET Compressor is an INLINE block (its Mix starts at 100%
+ * wet, like the Compressor); In/Out are the block-level input/output gains
+ * (the FET compressor's Input / MakeUp stage). process() replaces the buffer in
+ * place; latencySamples() == 0.
+ *
+ * Threading: prepare() sizes the biquads; setParams() on the message thread
+ * (under chainMutex) precomputes every per-sample coefficient (detector
+ * ladders, biquad coefficients, mode); process() on the audio thread runs
+ * the per-sample state with zero allocation.
+ *
+ * All Params are stored 0..1 (the UI scales are fraction01 / detent
+ * scales); the human-facing units (ms, Hz, dB, ratio) are derived inside
+ * setParams() so the stored value never escapes the 0..1 clamp (the
+ * round-trip gate in test/src/effect_ui_scale_tests.cpp).
+ */
+class FetCompressor {
+ public:
+  // --- Engine limits ---
+  // Max stored param (0..1) so a value never escapes the clamp.
+  static constexpr double kMinParam = 0.0;
+  static constexpr double kMaxParam = 1.0;
+
+  // --- The five ratio buttons (the last is "All") ---
+  static constexpr int kNumRatios = 5;
+  // --- The 7-position attack / release ladders ---
+  static constexpr int kNumAtkRel = 7;
+  // --- The five detection modes ---
+  static constexpr int kNumDetect = 5;
+
+  // The four classic ratios (index 0..3); "All" is index 4.
+  static constexpr double kRatios[4] = {4.0, 8.0, 12.0, 20.0};
+  // Ratio-tied hard-knee thresholds (higher ratio => higher threshold, per
+  // the FET compressor manual: there is no threshold control).
+  static constexpr double kThresholdDb[4] = {-24.0, -18.0, -12.0, -6.0};
+  // 7-position attack ladder in ms (pos 5 = 3.0 ms is the factory default).
+  static constexpr double kAttackMs[7] = {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};
+  // 7-position release ladder in ms (pos 4 = 100 ms is the factory default).
+  static constexpr double kReleaseMs[7] = {10.0, 25.0, 50.0, 100.0, 200.0, 400.0, 800.0};
+  // Sag (Loose half only, zero-latency): 0..+10 ms of DETECTOR-side
+  // delay. 0 = direct (no smoothing).
+  static constexpr double kMaxSagMs = 10.0;
+  // Program-dependent extra GR ceiling (dB) on the held body.
+  static constexpr double kMaxSwellDb = 3.0;
+
+  // The measured 3-point DFT constants (the reference notes sec.2 k3): cos 60 deg and
+  // sqrt(3)/2. Mid detection uses 0.5(L+R); Side detection uses
+  // 0.8660254(L-R).
+  static constexpr float kMidScale = 0.5f;
+  static constexpr float kSideScale = 0.8660254f;
+
+  struct Params {
+    double ratio = 0.25;        // 0..1, 5 detents: 4:1, 8:1, 12:1, 20:1, All (default 8:1)
+    double attack = 4.0 / 6.0;  // 0..1, 7 detents, default position 5
+    double release = 3.0 / 6.0; // 0..1, 7 detents, default position 4
+    double sag = 0.0;      // 0..1 -> 0..+10 ms detector delay (0 = direct)
+    double scHp = 0.393;        // 0..1 -> 20 Hz..1.2 kHz HPF (log)
+    double scLp = 1.0;          // 0..1 -> 3 kHz..20 kHz LPF (log)
+    double scBand = 0.502;      // 0..1 -> 30 Hz..16 kHz peaking band (log)
+    double scBandGain = 0.5;    // 0..1 -> -12..+12 dB band gain (0.5 = flat)
+    double detect = 0.0;        // 0..1, 5 detents: Linked, Dual, Reversed, Mid, Side
+  };
+
+  void prepare(double sampleRate);
+  void reset();
+  void setParams(const Params& params);
+  void process(juce::AudioBuffer<float>& buffer);
+  int latencySamples() const { return 0; }
+
+  const Params& params() const { return params_; }
+
+  // --- Detent quantisation (public for the UI readouts / tests) ---
+  static int ratioIndexFromNorm(double n) {
+    return juce::jlimit(0, kNumRatios - 1,
+                        static_cast<int>(std::lround(n * (kNumRatios - 1))));
+  }
+  static int atkRelIndexFromNorm(double n) {
+    return juce::jlimit(0, kNumAtkRel - 1,
+                        static_cast<int>(std::lround(n * (kNumAtkRel - 1))));
+  }
+  static int detectIndexFromNorm(double n) {
+    return juce::jlimit(0, kNumDetect - 1,
+                        static_cast<int>(std::lround(n * (kNumDetect - 1))));
+  }
+
+  // Public for tests: the derived per-block constants.
+  int ratioIndex() const { return ratioIdx_; }
+  bool isAllMode() const { return allMode_; }
+  double derivedAttackMs() const { return kAttackMs[static_cast<size_t>(atkIdx_)]; }
+  double derivedReleaseMs() const { return kReleaseMs[static_cast<size_t>(relIdx_)]; }
+  double derivedThresholdDb() const {
+    return allMode_ ? 0.0 : kThresholdDb[static_cast<size_t>(ratioIdx_)];
+  }
+  double derivedSagMs() const { return sagMs_; }
+  double derivedScHpHz() const { return scHpHz_; }
+  double derivedScLpHz() const { return scLpHz_; }
+  double derivedScBandHz() const { return scBandHz_; }
+  double derivedScBandGainDb() const { return scBandGainDb_; }
+  int detectIndex() const { return detectIdx_; }
+
+ private:
+  // --- One RBJ-cookbook biquad (state on the audio thread, coefficients on
+  //     the message thread via setParams -- the control-rate split the other
+  //     engine filters use) ---
+  struct Biquad {
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
+    float a1 = 0.0f, a2 = 0.0f;
+    float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
+
+    void setLowPass(double sr, double hz) noexcept;
+    void setHighPass(double sr, double hz) noexcept;
+    void setPeaking(double sr, double hz, double gainDb, double q) noexcept;
+    inline float process(float x) noexcept {
+      const float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x;
+      y2 = y1; y1 = y;
+      return y;
+    }
+    void reset() noexcept { x1 = x2 = y1 = y2 = 0.0f; }
+  };
+
+  // --- One detector chain: SC EQ -> time-warp one-pole -> rectify ->
+  //     one-pole envelope -> GR law. `detect()` returns the gain to apply to
+  //     the CURRENT sample (the feedback tap uses the previous sample's GR). ---
+  struct Detector {
+    Biquad hp, lp, band;
+    float twPrev = 0.0f;  // time-warp one-pole state
+    float env = 0.0f;     // rectified one-pole level (linear)
+    float grPrev = 1.0f;  // the applied GR of the previous sample (feedback)
+
+    void reset() noexcept {
+      hp.reset(); lp.reset(); band.reset();
+      twPrev = env = 0.0f;
+      grPrev = 1.0f;
+    }
+  };
+
+  // The measured 0.75/0.25 soft-clip (the reference notes sec.7b the source function) as an
+  // odd-symmetric waveshaper: core gain 0.75/c, then the 0.25/(1-c) gentle
+  // slope into a +/-1 clamp. c = 0.85: the core is ~-1 dB (a mild darkening)
+  // and the peaks fold at 0.85. Used only in "All" mode, where the response
+  // is flat and the distortion is the feature.
+  static constexpr float kClipC = 0.85f;
+  static float softClip(float x) noexcept {
+    const float a = std::fabsf(x);
+    if (a <= kClipC)
+      return x * (0.75f / kClipC);
+    const float s = (x > 0.0f) ? 1.0f : -1.0f;
+    return s * (0.75f + 0.25f * (a - kClipC) / (1.0f - kClipC));
+  }
+
+  // One detector pass over the (mode-mixed) drive signal; returns the GR for
+  // the current sample.
+  float detect(Detector& d, float drive) noexcept;
+
+  Detector detA_;  // L channel (or the sum/mid/side drive)
+  Detector detB_;  // R channel (Dual / Reversed)
+
+  // Per-sample targets computed in setParams().
+  float atkCoef_ = 0.0f;   // 1 - exp(-1/(t*sr))
+  float relCoef_ = 0.0f;
+  float sagCoef_ = 0.0f;    // 0..1 (0 = direct, no sag)
+  float ratio_ = 8.0f;     // 4..20 (inert in All mode)
+  float thrDb_ = -18.0f;   // inert in All mode
+  int ratioIdx_ = 1;
+  int atkIdx_ = 4;
+  int relIdx_ = 3;
+  int detectIdx_ = 0;
+  bool allMode_ = false;
+  double sagMs_ = 0.0;
+  double scHpHz_ = 100.0;
+  double scLpHz_ = 20000.0;
+  double scBandHz_ = 700.0;
+  double scBandGainDb_ = 0.0;
+
+  double sampleRate_ = 0.0;
+  Params params_;
+
+  void updateBiquads(Detector& d) const;
+};

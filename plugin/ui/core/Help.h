@@ -43,6 +43,11 @@ enum class Key {
   // Spring Reverb (multi-coil mechanical spring): dedicated copy — the generic effect* keys read as chorus/delay/IR
   springSize, springResonance, springDamping, springCoupling, springSpread, springPitch,
   springCoils, springStages, springModRate, springModDepth, springWidth,
+  // FET Compressor (FET-class FET feedback comp): dedicated copy — the generic
+  // effect*/comp* keys read as the VCA/Opto compressor and misdescribe the
+  // ratio-tied threshold, the detented 7-position times, and the SC EQ face.
+  fetRatio, fetAttack, fetRelease, fetSag, fetDetect, fetScHp, fetScLp, fetScBand, fetScBandGain,
+  addEffectFetCompressor, effectFetCompressor,
   effectChorus, effectTremolo, effectCompressor, effectMix, effectTime, effectFeedback, effectRate, effectDepth, effectInput, effectOutput,
   effectDamping, delaySpread, effectSpread, delayMode, delayPing, delayHeads, delayChip, delayMod, delayRate, effectTone, effectWave, effectBpm, effectSubdivision, studioDelayTone, studioDelayMod, studioDelayModRate, studioDelayDensity, studioDelayDucking, studioDelayEqLow, studioDelayDiffSize, studioDelayColorDrive, studioDelayColorAge, studioDelayStyle, studioDelayTapA, studioDelayTapB, studioDelayTapC, studioDelayTapD, addEffectOverdrive, effectOverdrive, overdriveDrive, overdriveTone, overdriveLevel, addEffectRetroReverb, effectRetroReverb, retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion, retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass, retroReverbModRate, retroReverbModDepth, retroReverbDirt,
     retroReverbWidth, tremoloRate, tremoloDepth, tremoloTone, tremoloLfo, tremoloSpread, compRatio, compAttack, compRelease, compTone, compScHp, compMode, compThreshold, compMakeup, compIn, compMbc, compClip, compKnee, compType,

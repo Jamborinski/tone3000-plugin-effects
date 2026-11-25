@@ -694,6 +694,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.chorus.prepare(chainRate);
   block.tremolo.prepare(chainRate);
   block.compressor.prepare(chainRate);
+  block.fetCompressor.prepare(chainRate);
   block.reverb.prepare(chainRate);
   block.conv.prepare(chainRate);
   block.cab.prepare(chainRate);
@@ -1548,6 +1549,8 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         block->chorus.process(buffer);
       else if (block->effectKind == EffectKind::Compressor)
         block->compressor.process(buffer);
+      else if (block->effectKind == EffectKind::FetCompressor)
+        block->fetCompressor.process(buffer);
       else if (block->effectKind == EffectKind::Reverb)
         block->reverb.process(buffer);
       else if (block->effectKind == EffectKind::Convolution)

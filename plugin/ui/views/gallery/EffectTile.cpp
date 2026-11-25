@@ -187,7 +187,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     ? ((size <= gallery::kStereoTileSize) ? 5 : 9)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
-                       : ((block.effectKind == "studioDelay" ||
+                       : ((block.effectKind == "fetCompressor")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // 5 detents (Ratio/Attack/Release/Warp/Detect) compact; +4 SC knobs full
+                          : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
                            block.effectKind == "oceanReverb")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
@@ -198,7 +200,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
                              : (block.effectKind == "wave" ? 5
-                                : (block.effectKind == "volume" ? 1 : 3)))))))),
+                                : (block.effectKind == "volume" ? 1 : 3))))))))),
       compact_(size <= gallery::kStereoTileSize),
       mix_(knob("Mix", scales::percent(), 1.0f, help::Key::effectMix,
                 (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
@@ -782,17 +784,20 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isRetroReverb = block_.effectKind == "retroreverb";
   const bool isSpringReverb = block_.effectKind == "springReverb";
   const bool isOceanReverb = block_.effectKind == "oceanReverb";
+  const bool isFetCompressor = block_.effectKind == "fetCompressor";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
            : isSpringReverb ? "Spring Reverb"
            : isOceanReverb ? "Ocean Reverb"
+           : isFetCompressor ? "FET Compressor"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
+                  : isFetCompressor ? help::Key::effectFetCompressor
                   : isTrem ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
@@ -1723,9 +1728,11 @@ void EffectTile::resized() {
   const bool springReverbFull = springReverb && !compact_;
   const bool oceanReverb = block_.effectKind == "oceanReverb";
   const bool oceanReverbFull = oceanReverb && !compact_;
+  const bool fetCompressor = block_.effectKind == "fetCompressor";
+  const bool fetCompressorFull = fetCompressor && !compact_;
   const bool springReverbCompact = springReverb && compact_;
   const bool chorus = block_.effectKind == "chorus";
-  const bool five = delay || compressor || reverb || chorus || (block_.effectKind == "tremolo") || (block_.effectKind == "convolution");
+  const bool five = delay || compressor || reverb || chorus || (block_.effectKind == "tremolo") || (block_.effectKind == "convolution") || fetCompressor;
   // The full delay tile carries a seventh and eighth knob (the shared Mod +
   // the mode's unique sig), so it runs a 5-column grid: row 1 =
   // Mix/Time/BPM/Div/Fb, row 2 = In/Width/Mod/[unique]/Out (the unique
@@ -1740,8 +1747,8 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -1795,6 +1802,14 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // LoCut
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
+  } else if (fetCompressorFull) {
+    // 6-col FET face: row 1 = Mix | Ratio | Attack | Release | Warp | Detect
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Release
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Warp
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Detect
   } else if (springReverbFull) {
     // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
     // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |
@@ -1892,6 +1907,12 @@ void EffectTile::resized() {
     // tile, so bounds on them would land on nothing).
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;  // Dry (wet level)
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Width
+  } else if (fetCompressorFull) {
+    // Row 2 = In | SC·HP | SC·LP | SC·Band | SC·Gain | Out (In placed above).
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // SC·HP
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // SC·LP
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·Band
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·Gain
   } else if (oceanReverbFull) {
     // Row 2 = In | ModRate | ModDepth | Spread | Bloom | Out (Out placed after).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // ModRate

@@ -308,6 +308,18 @@ std::map<Key, String> buildTable() {
   t[Key::springModRate] = knobDesktop("ModRate", "wobble speed on the spring delay (0-100 Hz, quadratic dial). 0 = no movement.");
   t[Key::springModDepth] = knobDesktop("ModDepth", "wobble depth on the spring delay (up to 50% of the base delay) -- more = a deeper, looser waver.");
   t[Key::springWidth] = knobDesktop("Width", "the wet stereo image width (M/S): 0 = mono, 50% = natural, 100% = extended.");
+  // FET Compressor (FET-class FET feedback comp; see FetCompressor.h).
+  t[Key::fetRatio] = knobDesktop("Ratio", "the compression ratio, detented to the classic FET-style set: 4:1, 8:1, 12:1, 20:1, or All. The threshold follows the ratio (higher ratio = higher threshold, harder knee). All = flat response + the added FET drive.");
+  t[Key::fetAttack] = knobDesktop("Attack", "detector attack, 7 positions (default 5) -- lower = snappier, closer clamping on transients.");
+  t[Key::fetRelease] = knobDesktop("Release", "detector release, 7 positions (default 4) -- lower = tighter recovery between notes.");
+  t[Key::fetSag] = knobDesktop("Warp", "the 'Sag' detector delay, 0-10 ms: delays the detector's reading (looser, more program-dependent feel) without adding output latency. 0 = direct.");
+  t[Key::fetDetect] = knobDesktop("Detect", "detection mode: Linked (one detector, L+R), Dual (per-channel), Reversed (cross-driven L/R), Mid (center only), Side (stereo difference only).");
+  t[Key::fetScHp] = knobDesktop("SC·HP", "side-chain high-pass, 20-1200 Hz (log) -- what the detector ignores below this; keep low-end out of the detection.");
+  t[Key::fetScLp] = knobDesktop("SC·LP", "side-chain low-pass, 3-20 kHz -- what the detector ignores above this.");
+  t[Key::fetScBand] = knobDesktop("SC·Band", "side-chain band-centre, 30-16 kHz (log) -- the frequency the detection emphasises.");
+  t[Key::fetScBandGain] = knobDesktop("SC·Gain", "side-chain band gain, -12..+12 dB (0 = flat); the band narrows as the gain rises.");
+  t[Key::effectFetCompressor] = U("FET Compressor setting: FET-style FET feedback compressor (ratio-tied threshold, 7-position attack/release, side-chain EQ, five detection modes). Zero host latency.");
+  t[Key::addEffectFetCompressor] = U("Add a FET Compressor block to the chain.");
   t[Key::effectDelay] = U("Delay setting: adjust the value for this block.");
   t[Key::effectChorus] = U("Chorus setting: adjust the value for this block.");
   t[Key::effectTremolo] = U("Tremolo setting: adjust the value for this block.");

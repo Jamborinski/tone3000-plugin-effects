@@ -311,6 +311,17 @@ ChainItem parseItem(const juce::var& v) {
     item.oceanModDepth = num(v["params"], "oceanModDepth", 0.08);
     item.oceanSpread = num(v["params"], "oceanSpread", 0.3);
     item.oceanBloom = num(v["params"], "oceanBloom", 0.0);
+    // FET Compressor block controls (params), all 0..1 (same law as the ocean
+    // block above: without these every resync would snap the knobs back).
+    item.fetRatio = num(v["params"], "fetRatio", 0.25);
+    item.fetAttack = num(v["params"], "fetAttack", 4.0 / 6.0);
+    item.fetRelease = num(v["params"], "fetRelease", 3.0 / 6.0);
+    item.fetSag = num(v["params"], "fetSag", 0.0);
+    item.fetScHp = num(v["params"], "fetScHp", 0.393);
+    item.fetScLp = num(v["params"], "fetScLp", 1.0);
+    item.fetScBand = num(v["params"], "fetScBand", 0.502);
+    item.fetScBandGain = num(v["params"], "fetScBandGain", 0.5);
+    item.fetDetect = num(v["params"], "fetDetect", 0.0);
     // Convolution block controls (params) + loaded IR name (block top level).
     item.convGain = num(v["params"], "convGain", 0.5);
     item.convDry = num(v["params"], "convDry", 0.5);

@@ -50,6 +50,9 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     items.push_back({.label = "Chorus", .icon = std::nullopt, .help = help::Key::addEffectChorus, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "chorus"); }, .svg = audio_icons::kChorus});
     items.push_back({.label = "Tremolo", .icon = std::nullopt, .help = help::Key::addEffectTremolo, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "tremolo"); }, .svg = audio_icons::kTremolo});
     items.push_back({.label = "Compressor", .icon = std::nullopt, .help = help::Key::addEffectCompressor, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "compressor"); }, .svg = audio_icons::kCompressor});
+    // FET Compressor: the FET-style FET feedback comp (reuses the FET-compressor
+    // icon from the COMP's FET mode).
+    items.push_back({.label = "FET Compressor", .icon = std::nullopt, .help = help::Key::addEffectFetCompressor, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "fetCompressor"); }, .svg = audio_icons::kFetCompressor});
     items.push_back({.label = "Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "reverb"); }, .svg = audio_icons::kReverb});
     items.push_back({.label = "Convolver", .icon = std::nullopt, .help = help::Key::addEffectConvolution, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "convolution"); }, .svg = audio_icons::kConvolution});
     items.push_back({.label = "Cabinet", .icon = std::nullopt, .help = help::Key::addEffectCabinet, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "cabinet"); }, .svg = audio_icons::kConvolution});

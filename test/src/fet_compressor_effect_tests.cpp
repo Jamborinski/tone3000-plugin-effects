@@ -1,0 +1,297 @@
+// FetCompressor (EffectKind::FetCompressor): a FET-class FET feedback
+// compressor cloned from the Comp FET compressor RE analysis (see FetCompressor.h).
+// The detector reads the ALREADY-COMPRESSED signal (feedback law), the
+// threshold is tied to the ratio button (no threshold control), the Attack /
+// Release are 7 detents each, Sag delays the detector only (zero host
+// latency), and the side-chain carries an HPF/LPF/semiparametric band.
+//
+// Exercises the engine directly, the way ocean_reverb_effect_tests.cpp drives
+// OceanReverb: the params clamp, zero latency, the GR law (ratio ordering,
+// the All button's flat + FET drive), Sag's transient escape, the five
+// detection modes, the SC EQ's audible effect, and boundedness/finite over a
+// full knob sweep.
+//
+// The engine runs at its native 48 kHz (the house 48k chain domain); at any
+// other rate the block is not prepared and process() passes the dry through
+// untouched.
+
+#include "FetCompressor.h"
+#include "test_helpers.h"
+
+#include <gtest/gtest.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace {
+
+constexpr int kBlock = 4096;
+
+// Render `in` (mono, pushed identically to both channels) through the engine
+// in kBlock-sized blocks, returning channel 0 in order. The engine GAINS the
+// signal in place (out = x * gr [+ FET drive in All mode]), so this is the
+// compressed output.
+std::vector<float> render(FetCompressor& d, const std::vector<float>& in) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> out;
+  out.reserve(in.size());
+  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+    const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < n; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+// A steady sine (the GR law settles on a constant; a tone is the compressor's
+// bread-and-butter program).
+std::vector<float> tone(float amp, double hz, int len) {
+  std::vector<float> v;
+  v.reserve(static_cast<size_t>(len));
+  const double w = 2.0 * M_PI * hz / kFs;
+  for (int i = 0; i < len; ++i)
+    v.push_back(static_cast<float>(amp * std::sin(w * static_cast<double>(i))));
+  return v;
+}
+
+// A hard pluck burst followed by `tailLen` samples of silence (the transient
+// the Sag law is about).
+std::vector<float> burstThenSilence(float amp, int burstLen, int tailLen) {
+  std::vector<float> v;
+  v.reserve(static_cast<size_t>(burstLen + tailLen));
+  uint32_t seed = 0x12345678u;
+  for (int i = 0; i < burstLen; ++i) {
+    seed = seed * 1664525u + 1013904223u;
+    const float n = static_cast<float>(static_cast<int32_t>(seed) >> 8) / 8388608.0f;
+    const float env = 1.0f - static_cast<float>(i) / static_cast<float>(burstLen);
+    v.push_back(amp * n * env);
+  }
+  for (int i = 0; i < tailLen; ++i)
+    v.push_back(0.0f);
+  return v;
+}
+
+float peak(const std::vector<float>& v, int from = 0) {
+  float p = 0.0f;
+  for (size_t i = static_cast<size_t>(from); i < v.size(); ++i)
+    p = std::max(p, std::abs(v[i]));
+  return p;
+}
+
+// RMS of v[from..from+len] -- the steady-state GR reads on a settled tone.
+float rms(const std::vector<float>& v, int from, int len) {
+  double sum = 0.0;
+  int n = 0;
+  for (size_t i = static_cast<size_t>(from); i < v.size() && n < len; ++i, ++n) {
+    const float x = v[i];
+    sum += static_cast<double>(x) * x;
+  }
+  if (n == 0)
+    return 0.0f;
+  return static_cast<float>(std::sqrt(sum / static_cast<double>(n)));
+}
+
+// Steady-state output RMS of a 440 Hz tone at `amp` through a freshly
+// prepared engine with the given params (settled: skip the first 2048).
+float steadyRms(FetCompressor::Params p, float amp = 0.5f) {
+  FetCompressor d;
+  d.prepare(kFs);
+  d.setParams(p);
+  const std::vector<float> out = render(d, tone(amp, 440.0, 8192));
+  return rms(out, 2048, 8192 - 2048);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// FetCompressor
+// ---------------------------------------------------------------------------
+
+// P0: every stored param clamps to [0,1] (the round-trip gate's clamp range).
+TEST(FetCompressorTest, ParamsClamp) {
+  FetCompressor d;
+  d.prepare(kFs);
+  FetCompressor::Params p;
+  p.ratio = 9.0;
+  p.attack = -1.0;
+  p.release = 9.0;
+  p.sag = -1.0;
+  p.scHp = 9.0;
+  p.scLp = -1.0;
+  p.scBand = 9.0;
+  p.scBandGain = -1.0;
+  p.detect = 9.0;
+  d.setParams(p);
+
+  const FetCompressor::Params& q = d.params();
+  EXPECT_DOUBLE_EQ(q.ratio, 1.0);
+  EXPECT_DOUBLE_EQ(q.attack, 0.0);
+  EXPECT_DOUBLE_EQ(q.release, 1.0);
+  EXPECT_DOUBLE_EQ(q.sag, 0.0);
+  EXPECT_DOUBLE_EQ(q.scHp, 1.0);
+  EXPECT_DOUBLE_EQ(q.scLp, 0.0);
+  EXPECT_DOUBLE_EQ(q.scBand, 1.0);
+  EXPECT_DOUBLE_EQ(q.scBandGain, 0.0);
+  EXPECT_DOUBLE_EQ(q.detect, 1.0);
+}
+
+// Zero latency: the detector's Sag delays the DETECTOR'S READING, not
+// the output -- the host latency is 0 samples.
+TEST(FetCompressorTest, ZeroLatency) {
+  FetCompressor d;
+  d.prepare(kFs);
+  EXPECT_EQ(d.latencySamples(), 0);
+}
+
+// The ratio-tied GR law: the FET compressor has NO threshold control -- the
+// threshold is tied to the ratio button and RISES with it (-24 / -18 /
+// -12 / -6 dB for 4:1 / 8:1 / 12:1 / 20:1). So at a fixed signal level the
+// LOW ratio compresses hardest (its knee is deepest below the level) and the
+// output RMS RISES as the ratio button rises -- the opposite of a
+// standard FET with an independent threshold knob.
+TEST(FetCompressorTest, RatioOrdersCompressionDepth) {
+  const double ratios[4] = {0.0, 0.25, 0.5, 0.75};  // detents 0..3 (4/8/12/20)
+  float prev = 0.0f;
+  for (double r : ratios) {
+    FetCompressor::Params p;
+    p.ratio = r;
+    const float outRms = steadyRms(p, 0.9f);  // -3.9 dBFS tone
+    EXPECT_GT(outRms, 1e-4f) << "ratio pos " << r << " must not kill the tone";
+    EXPECT_LT(outRms, 0.9f / std::sqrt(2.0) + 1e-3f);  // gain never INCREASES
+    if (prev > 0.0f)
+      EXPECT_GT(outRms, prev + 1e-4f)
+          << "ratio pos " << r << " must compress LESS (higher ratio-tied threshold)";
+    prev = outRms;
+  }
+}
+
+// The "All" button: flat GR (no compression) but the FET drive is added --
+// its soft-clip core gain is 0.75/0.85 ~ -1 dB on every signal, so "flat"
+// means flat gain REDUCTION, not unity gain.
+TEST(FetCompressorTest, AllModeIsFlatPlusDrive) {
+  // Quiet tone (well below the ratio thresholds): All = no compression, only
+  // the FET drive's core gain (0.75/0.85; a 0.05 tone never leaves the core).
+  FetCompressor::Params all;
+  all.ratio = 1.0;  // detent 4 = All
+  const float quietOut = steadyRms(all, 0.05f);
+  const float dryQuiet = 0.05f / std::sqrt(2.0);
+  EXPECT_NEAR(quietOut, dryQuiet * (0.75f / 0.85f), 5e-4f)
+      << "All mode must be flat-GR (only the FET core gain) on a quiet tone";
+
+  // The FET drive is an odd-symmetric soft-clip (core 0.75/c): a loud tone's
+  // output must measurably deviate from a plain gain-0 pass (the drive adds
+  // harmonic content, which a single-band RMS on the same sine can see as a
+  // level change through the 0.75/0.85 core gain).
+  FetCompressor d;
+  d.prepare(kFs);
+  d.setParams(all);
+  const std::vector<float> in = tone(0.8f, 440.0, 8192);
+  const std::vector<float> out = render(d, in);
+  const float outRms = rms(out, 2048, 8192 - 2048);
+  const float dryRms = rms(in, 2048, 8192 - 2048);
+  EXPECT_GT(std::fabs(outRms - dryRms), 1e-3f) << "All mode must add the FET drive";
+  EXPECT_LT(peak(out), 1.01f) << "the soft-clip must stay in range";
+}
+
+// Sag law: the detector's reading is one-pole delayed by the dialed ms,
+// so a hard transient sees LESS instantaneous gain reduction at max warp than
+// at zero (the reading has not caught up). The output stays in range either
+// way (zero host latency).
+TEST(FetCompressorTest, SagLetsTransientsEscape) {
+  auto burstRms = [](double warp) {
+    FetCompressor d;
+    d.prepare(kFs);
+    FetCompressor::Params p;
+    p.ratio = 0.75;  // 20:1 (the deepest GR)
+    p.sag = warp;
+    d.setParams(p);
+    const std::vector<float> out = render(d, burstThenSilence(0.9f, 512, 4096));
+    // The first sample sees GR = 1 in both cases (the env has not developed),
+    // so the whole-buffer peak is identical; the escape is in the burst body
+    // (samples ~10-300), where the direct detector has caught up and the
+    // warped one has not.
+    return rms(out, 0, 512);
+  };
+  const float direct = burstRms(0.0);
+  const float warped = burstRms(1.0);
+  EXPECT_GT(warped, direct) << "max Sag must let the transient body through";
+  EXPECT_LT(warped, 1.2f) << "the FET gain must stay bounded";
+}
+
+// Detection modes: Side on a MONO signal (L == R) sees zero difference -> no
+// GR (the dry passes); Mid sees the full signal -> GR applies.
+TEST(FetCompressorTest, SideDetectionIsSilentOnMono) {
+  auto modeRms = [](double detect) {
+    FetCompressor::Params p;
+    p.ratio = 0.75;  // 20:1
+    p.detect = detect;
+    return steadyRms(p, 0.95f);  // -2.7 dBFS: well above the 20:1 button's -6 dB knee
+  };
+  const float side = modeRms(1.0);  // detent 4 = Side
+  const float mid = modeRms(0.75f);   // detent 3 = Mid (3/4 = 0.75, the 0..1 param)
+  const float dry = 0.95f / std::sqrt(2.0);
+  EXPECT_NEAR(side, dry, 2e-3f) << "Side on a mono tone must be inaudible (no GR)";
+  EXPECT_LT(mid, side - 1e-4f) << "Mid must compress the mono tone";
+}
+
+// The side-chain HPF: a 50 Hz tone is compressed with the default (~100 Hz)
+// HPF, but passes flat when the HPF is pushed past the tone (1200 Hz at max).
+// 50 Hz at 48 kHz is 960 samples/cycle; 9600 samples = exactly 10 cycles so
+// the window RMS is exact (a non-aligned window's RMS deviates by ~0.05%).
+TEST(FetCompressorTest, ScHighPassChangesDetection) {
+  auto lowRms = [](double scHp) {
+    FetCompressor::Params p;
+    p.ratio = 0.75;  // 20:1
+    p.scHp = scHp;
+    FetCompressor d;
+    d.prepare(kFs);
+    d.setParams(p);
+    const std::vector<float> out = render(d, tone(0.8f, 50.0, 9600));
+    return rms(out, 0, 9600);
+  };
+  const float hpfLow = lowRms(0.0);   // 20 Hz: the 50 Hz tone is detected
+  const float hpfHigh = lowRms(1.0);  // 1200 Hz: the 50 Hz tone is not
+  const float dry = 0.8f / std::sqrt(2.0);
+  EXPECT_LT(hpfLow, dry - 1e-4f) << "with the HPF below the tone, GR must apply";
+  EXPECT_NEAR(hpfHigh, dry, 1e-3f) << "with the HPF past the tone, no GR";
+}
+
+// P0: every knob, swept alone across its 0..1 range (with the others at the
+// same value), keeps the output finite and bounded.
+TEST(FetCompressorTest, AllKnobsBoundedFinite) {
+  const std::vector<float> in = burstThenSilence(0.9f, 2048, 8192);
+  const double grid[7] = {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0};
+  for (double v : grid) {
+    FetCompressor d;
+    d.prepare(kFs);
+    FetCompressor::Params p;
+    p.ratio = v;
+    p.attack = v;
+    p.release = v;
+    p.sag = v;
+    p.scHp = v;
+    p.scLp = v;
+    p.scBand = v;
+    p.scBandGain = v;
+    p.detect = v;
+    d.setParams(p);
+    const std::vector<float> out = render(d, in);
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s)) << "v=" << v;
+    // The gain is always <= 1 outside All mode's soft-clip (which is itself
+    // bounded by its 0.75/0.25 law), so the output can never exceed the
+    // input peak by more than a hair.
+    EXPECT_LT(peak(out), 1.2f) << "v=" << v;
+  }
+}
+

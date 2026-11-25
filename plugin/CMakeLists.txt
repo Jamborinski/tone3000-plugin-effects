@@ -418,6 +418,8 @@ target_sources(${PROJECT_NAME}
         src/effects/springreverb/SpringReverb.cpp
         include/effects/oceanreverb/OceanReverb.h
         src/effects/oceanreverb/OceanReverb.cpp
+        include/effects/fetcompressor/FetCompressor.h
+        src/effects/fetcompressor/FetCompressor.cpp
 )
 
 # Include GUI for Desktop builds
@@ -522,6 +524,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/conv
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/springreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/oceanreverb
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/fetcompressor
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/cabinet
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/wave
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/volume

@@ -428,6 +428,51 @@ TEST(ChainRoundTrip, OceanKnobsWrittenViaUiScaleSurviveResync) {
     }
 }
 
+// FET Compressor's nine 0..1 knobs must round-trip through the UI scale
+// unchanged. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
+// sweep.) This drives the KNOB'S OWN scale on both sides -- the storage-pair
+// contract: a scale that displays human units (Hz/dB/detent names) but stores
+// 0..1 MUST declare identity toStored/fromStored, or the tile writes the
+// display unit into the 0..1 param (clamped) and the resync snaps the knob
+// back -- the "changes sound then resets" glitch this file pins for every
+// other effect.
+TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::FetCompressor, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const struct {
+    const char* key;
+    const t3k::ui::KnobScale& scale;
+  } knobs[] = {
+      {"fetRatio", scales::fetRatio()},
+      {"fetAttack", scales::fetAttack()},
+      {"fetRelease", scales::fetRelease()},
+      {"fetSag", scales::fetSag()},
+      {"fetDetect", scales::fetDetect()},
+      {"fetScHp", scales::fetScHp()},
+      {"fetScLp", scales::fetScLp()},
+      {"fetScBand", scales::fetScBand()},
+      {"fetScBandGain", scales::fetScBandGain()},
+  };
+  for (const auto& knob : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      // The write path the tile uses: knob position -> stored value.
+      const double stored = knobToStored(knob.scale, pos);
+      // The stored value must stay in the 0..1 clamp range (a display-unit
+      // leak like 155 Hz / detent index 4 would clamp and corrupt state).
+      EXPECT_TRUE(inside(0.0, 1.0, stored)) << knob.key << " pos=" << pos;
+      ASSERT_TRUE(proc.setBlockParam(id, knob.key, stored)) << knob.key;
+      const double back = paramFromState(proc.getChainState(-1), knob.key);
+      EXPECT_TRUE(near(back, stored)) << knob.key << " pos=" << pos;
+      // And the display side: stored -> knob pos must land back on `pos`
+      // (a fromDisplay fallback on a 0..1 stored value would not).
+      EXPECT_TRUE(near(knobFromStored(knob.scale, back), pos))
+          << knob.key << " pos=" << pos;
+    }
+}
+
 // The style knob must show all FIVE names as it turns (user m02654: only
 // Single/Dual ever showed because the format read the 0..1 knob pos, whose
 // lround is only 0/1). Turn it through every detent + check the label.

@@ -50,6 +50,7 @@ target_sources(DspTests PRIVATE
     src/retro_reverb_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
+    src/fet_compressor_effect_tests.cpp
     src/spring_conv_compare.cpp
     src/spring_ir_test.cpp
     src/effect_ui_scale_tests.cpp
@@ -105,6 +106,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/retroreverb/hall.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
     ../plugin/src/effects/oceanreverb/OceanReverb.cpp
+    ../plugin/src/effects/fetcompressor/FetCompressor.cpp
     ../plugin/src/LegacyParamIds.cpp
     ../plugin/src/MidiMapper.cpp
     ../plugin/src/NamEngine.cpp
@@ -173,6 +175,7 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/reverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/springreverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/oceanreverb
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/fetcompressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/conv
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/cabinet
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/wave

@@ -67,6 +67,10 @@ inline constexpr const char* kFXTremolo =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M8 9c2 2 6 2 8 0M8 15c2-2 6-2 8 0"/></svg>)svg";
 inline constexpr const char* kFxCompressor =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 17h18"/><path d="M8 7v10M16 7v10"/></svg>)svg";
+// FET Compressor: a field-effect transistor gate mark (channel bar + gate
+// plate with leads) -- the FET metaphor, distinct from the compressor grille.
+inline constexpr const char* kFxFetCompressor =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h6M16 12h6"/><path d="M10 5v14"/><path d="M14 8v8"/></svg>)svg";
 inline constexpr const char* kFxReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6l7 8 7-8v14"/></svg>)svg";
 // Spring Reverb: a vertical coil (spring) with end caps — the metal-spring

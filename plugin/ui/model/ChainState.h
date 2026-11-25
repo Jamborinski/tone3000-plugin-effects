@@ -261,6 +261,18 @@ struct ChainItem {
   double oceanSpread = 0.3;
   double oceanBloom = 0.0;
 
+  // FET Compressor block (EffectKind::FetCompressor): 9 controls, all stored
+  // 0..1 (fraction01); the engine derives real units internally.
+  double fetRatio = 0.25;
+  double fetAttack = 4.0 / 6.0;
+  double fetRelease = 3.0 / 6.0;
+  double fetSag = 0.0;
+  double fetScHp = 0.393;
+  double fetScLp = 1.0;
+  double fetScBand = 0.502;
+  double fetScBandGain = 0.5;
+  double fetDetect = 0.0;
+
   // wrap it like every other effect block.         // 0..5 (0 Twang..5 GBS); RE201 (4) default    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; Twang forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germanium // -12..+12 dB   // true = "Pre" mix (distortion only)
 
   // Per-mode TYPE (sub-model within a mode; the choice is remembered per

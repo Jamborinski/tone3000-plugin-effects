@@ -20,6 +20,7 @@
 #include "OceanReverb.h"
 #include "Tremolo.h"
 #include "Compressor.h"
+#include "FetCompressor.h"
 #include "Reverb.h"
 #include "ConvolutionReverb.h"
 #include "IRCabinet.h"
@@ -36,11 +37,12 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
   if (kind == EffectKind::Compressor) return "compressor";
+  if (kind == EffectKind::FetCompressor) return "fetCompressor";
   if (kind == EffectKind::Reverb) return "reverb";
   if (kind == EffectKind::Convolution) return "convolution";
   if (kind == EffectKind::Cabinet) return "cabinet";
@@ -57,6 +59,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "chorus") return EffectKind::Chorus;
   if (s == "tremolo") return EffectKind::Tremolo;
   if (s == "compressor") return EffectKind::Compressor;
+  if (s == "fetCompressor") return EffectKind::FetCompressor;
   if (s == "reverb") return EffectKind::Reverb;
   if (s == "convolution") return EffectKind::Convolution;
   if (s == "cabinet") return EffectKind::Cabinet;
@@ -501,6 +504,27 @@ struct ChainBlock {
   bool compMbc = false;        // PUNCH: 50/50 parallel-blend (default off)
   double compClip = 1.0;       // CLIP [0..2]: 1 (noon) = that mode's normal breakup (modes 1-4)
   double compKnee = 6.0;       // KNEE [1..11] dB: VCA soft-knee width; 6 = the classic
+  // FET Compressor (EffectKind::FetCompressor): the FET-style FET feedback
+  // compressor cloned from the Comp FET compressor RE analysis (see FetCompressor.h).
+  // All params stored 0..1 (detent scales quantise internally); the engine
+  // derives the real units (ratio, ms, Hz, dB) itself. In/Out/Mix are the
+  // block-level gains (the FET compressor's Input / MakeUp stage); the block is
+  // inline (Mix starts at 100% wet). Zero host latency.
+  double fetRatio = 0.25;          // 0..1, 5 detents: 4:1, 8:1, 12:1, 20:1, All
+  double fetAttack = 4.0 / 6.0;    // 0..1, 7 detents, default position 5
+  double fetRelease = 3.0 / 6.0;   // 0..1, 7 detents, default position 4
+  double fetSag = 0.0;        // 0..1 -> 0..+10 ms detector delay (0 = direct)
+  double fetScHp = 0.393;          // 0..1 -> 20 Hz..1.2 kHz SC high-pass (log)
+  double fetScLp = 1.0;            // 0..1 -> 3 kHz..20 kHz SC low-pass (log)
+  double fetScBand = 0.502;        // 0..1 -> 30 Hz..16 kHz SC band centre (log)
+  double fetScBandGain = 0.5;      // 0..1 -> -12..+12 dB SC band gain (0.5 = flat)
+  double fetDetect = 0.0;          // 0..1, 5 detents: Linked, Dual, Reversed, Mid, Side
+  /** Mirror the FET Compressor block's controls into the engine in one call.
+      ORDER MUST MATCH the FetCompressor::Params aggregate (positional). */
+  FetCompressor::Params fetCompressorParams() const {
+    return {fetRatio, fetAttack, fetRelease, fetSag, fetScHp, fetScLp,
+            fetScBand, fetScBandGain, fetDetect};
+  }
   // Reverb (EffectKind::Reverb): 8-knob digital comb bank (see Reverb.h).
   // reverbDry — a DRY-path gain on the reverb block (ALL modes):
   // 0.5 = 0 dB (unity), the -24..+24 dB face. Applied to the DRY term of the
@@ -724,6 +748,7 @@ struct ChainBlock {
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;
+  FetCompressor fetCompressor;
   Reverb reverb;
   SpringReverb springReverb;
   OceanReverb oceanReverb;

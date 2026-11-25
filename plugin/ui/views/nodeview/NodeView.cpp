@@ -259,6 +259,7 @@ const char* kindSvg(const juce::String& k) {
   if (k == "chorus") return custom_icons::kFxChorus;
   if (k == "tremolo") return custom_icons::kFXTremolo;
   if (k == "compressor") return custom_icons::kFxCompressor;
+  if (k == "fetCompressor") return audio_icons::kFetCompressorNode;  // the FET-compressor node art (same as the COMP FET mode)
   if (k == "reverb") return custom_icons::kFxReverb;
   if (k == "springReverb") return custom_icons::kFxSpringReverb;
   if (k == "oceanReverb") return custom_icons::kFxOceanReverb;  // the curling ocean-wave art
@@ -298,6 +299,7 @@ help::Key addHelpFor(const juce::String& k) {
   if (k == "chorus") return help::Key::addEffectChorus;
   if (k == "tremolo") return help::Key::addEffectTremolo;
   if (k == "compressor") return help::Key::addEffectCompressor;
+  if (k == "fetCompressor") return help::Key::addEffectFetCompressor;
   if (k == "reverb") return help::Key::addEffectReverb;
   if (k == "springReverb") return help::Key::addEffectSpringReverb;
   if (k == "oceanReverb") return help::Key::addEffectOceanReverb;
@@ -1407,10 +1409,12 @@ void NodeView::resized() {
       && strip_->isVisible();
   const int convKnobBand = convKnob2Row ? kh + 56 : 0;  // the top-left preview adds 30px
   // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
-  // extra row's height here (same as rrBand).
+  // extra row's height here (same as rrBand). Ocean Reverb: 13. FET
+  // Compressor: 3 trio + 9 effect = 12, the same n>=12 2-row layout.
   const bool srStrip =
       selB != nullptr && selB->isEffect
-      && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb")
+      && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
+          || selB->effectKind == "fetCompressor")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + srBand + kh + 20;

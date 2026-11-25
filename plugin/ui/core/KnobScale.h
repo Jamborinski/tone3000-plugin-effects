@@ -626,6 +626,150 @@ inline const KnobScale& compScHp() {
   return s;
 }
 
+// ── FET Compressor (see FetCompressor.h) ─────────────────────────────────
+// The FET compressor is an FET-class FET feedback compressor: the RATIO button
+// (4:1/8:1/12:1/20:1/All) ties the threshold, the Attack/Release are 7
+// detents each, and Sag delays the DETECTOR only (zero host latency).
+// Every knob is stored 0..1 (identity storage — the engine quantises the
+// detents and derives real units internally), so the ChainRoundTrip sweep
+// contract holds with the plain identity storage.
+
+// Ratio: 5 detents (4:1, 8:1, 12:1, 20:1, All). "All" = flat + FET drive.
+inline const KnobScale& fetRatio() {
+  static const char* const names[5] = {"4:1", "8:1", "12:1", "20:1", "All"};
+  static const KnobScale s = [] {
+    const int n = 4;  // 5 detents -> normalised 0, 1/4 .. 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.format = [idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = c.format;
+    c.steps = n + 1;  // 5 detents
+    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+
+// Attack: 7 detents (positions 1..7; the FET face has no ms readout — the
+// number IS the knob position). Storage 0..1 identity.
+inline const KnobScale& fetAttack() {
+  static const KnobScale s = [] {
+    const int n = 6;  // 7 detents -> normalised 0, 1/6 .. 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v) + 1; };  // 1..7
+    c.fromDisplay = [n](double d) { return (d - 1.0) / n; };
+    c.format = [idx](double v) { return juce::String(idx(v) + 1); };
+    c.editText = c.format;
+    c.steps = n + 1;  // 7 detents
+    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+
+// Release: 7 detents (positions 1..7).
+inline const KnobScale& fetRelease() {
+  static const KnobScale s = [] {
+    const int n = 6;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v) + 1; };  // 1..7
+    c.fromDisplay = [n](double d) { return (d - 1.0) / n; };
+    c.format = [idx](double v) { return juce::String(idx(v) + 1); };
+    c.editText = c.format;
+    c.steps = n + 1;
+    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+
+// Sag: 0..+10 ms detector delay (the measured −5 ms lookahead half is
+// dropped — zero host latency; 0 = direct, no smoothing).
+inline const KnobScale& fetSag() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 10.0 * n; },
+                       [](double d) { return d / 10.0; }, "ms", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Detection: 5 detents (Linked / Dual / Reversed / Mid / Side).
+inline const KnobScale& fetDetect() {
+  static const char* const names[5] = {"Linked", "Dual", "Reversed", "Mid", "Side"};
+  static const KnobScale s = [] {
+    const int n = 4;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.format = [idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = c.format;
+    c.steps = n + 1;
+    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+
+// Side-chain HPF: log over 20..1200 Hz (the detection high-pass face).
+inline const KnobScale& fetScHp() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 20.0 * std::pow(60.0, n); },
+                       [](double d) { return std::log(d / 20.0) / std::log(60.0); }, "Hz", 0);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Side-chain LPF: log over 3000..20000 Hz (−12 dB/oct on the detection path).
+inline const KnobScale& fetScLp() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 3000.0 * std::pow(20000.0 / 3000.0, n); },
+                       [](double d) { return std::log(d / 3000.0) / std::log(20000.0 / 3000.0); }, "Hz", 0);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Side-chain band centre: log over 30..16000 Hz (semiparametric on the SC).
+inline const KnobScale& fetScBand() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 30.0 * std::pow(16000.0 / 30.0, n); },
+                       [](double d) { return std::log(d / 30.0) / std::log(16000.0 / 30.0); }, "Hz", 0);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Side-chain band gain: −12..+12 dB (0 = flat; the band's Q narrows as the
+// gain rises, engine-side).
+inline const KnobScale& fetScBandGain() {
+  static const KnobScale s = [] {
+    KnobScale k = linear(-12.0, 12.0, "dB", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
   // PUNCH: two detents (compMbc is a bool) -- the knob clicks between OFF and
   // ON and the stored value is exactly 0 or 1, the way the chain expects.
   inline const KnobScale& compPunch() {

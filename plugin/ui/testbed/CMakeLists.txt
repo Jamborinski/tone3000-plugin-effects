@@ -56,6 +56,8 @@ target_sources(UiTestbed PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/springreverb/SpringReverb.cpp"
     # The Ocean Reverb engine impl (OceanReverb.cpp) -- same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/oceanreverb/OceanReverb.cpp"
+    # The FET Compressor engine impl (FetCompressor.cpp) -- same reason.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/fetcompressor/FetCompressor.cpp"
     # The 224 engine's hall impl (RetroReVerb.cpp calls retroreverb::Hall::*).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/hall.cpp"
     # The generic preset store (NodeView's preset Save/Load/Delete).
@@ -119,6 +121,8 @@ target_sources(TileShot PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/springreverb/SpringReverb.cpp"
     # ...and the Ocean Reverb engine impl (OceanReverb.cpp), same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/oceanreverb/OceanReverb.cpp"
+    # ...and the FET Compressor engine impl (FetCompressor.cpp), same reason.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/fetcompressor/FetCompressor.cpp"
     # The generic preset store (NodeView's preset Save/Load/Delete).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/PresetStore.cpp"
     # The app-data root (PresetStore.cpp calls t3k::appdata::root()).
