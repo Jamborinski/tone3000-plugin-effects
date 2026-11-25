@@ -244,7 +244,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::fetAttack},
         {&scales::fetRelease(), "fetRelease", "Rel", b.fetRelease,
          help::Key::fetRelease},
-        {&scales::fetSag(), "fetSag", "Peak", b.fetSag,
+        {&scales::fetSag(), "fetSag", "Ahead", b.fetSag,
          help::Key::fetSag},
         {&scales::fetBody(), "fetBody", "Body", b.fetBody,
          help::Key::fetBody},

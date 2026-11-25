@@ -510,8 +510,8 @@ struct ChainBlock {
   // derives the real units (ratio, ms, Hz, dB) itself. In/Out/Mix are the
   // block-level gains (the FET compressor's Input / MakeUp stage); the block is
   // inline (Mix starts at 100% wet). Zero host latency.
-  double fetRatio = 0.4;           // 0..1, 6 detents: 1:1, 4:1, 8:1, 12:1, 20:1, All
-  double fetThreshold = 5.0/9.0;   // 0..1 -> -48..+6 dB (default 8:1 baseline -18)
+  double fetRatio = 0.2;           // 0..1, 6 detents: 1:1, 4:1, 8:1, 12:1, 20:1, All (default 4:1)
+  double fetThreshold = 4.0/9.0;   // 0..1 -> -48..+6 dB (default 4:1 baseline -24)
   double fetAttack = 4.0 / 6.0;    // 0..1, 7 detents, default position 5
   double fetRelease = 3.0 / 6.0;   // 0..1, 7 detents, default position 4
   double fetSag = 0.0;        // 0..1 -> 0..+10 ms detector delay (0 = direct)

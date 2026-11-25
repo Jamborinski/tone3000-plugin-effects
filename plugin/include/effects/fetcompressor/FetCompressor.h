@@ -147,8 +147,8 @@ class FetCompressor {
   static constexpr float kSideScale = 0.8660254f;
 
   struct Params {
-    double ratio = 0.4;         // 0..1, 6 detents: 1:1 (bypass), 4:1, 8:1, 12:1, 20:1, All (default 8:1)
-    double threshold = 5.0/9.0; // 0..1 -> -48..+6 dB (default = 8:1 baseline, -18 dB)
+    double ratio = 0.2;         // 0..1, 6 detents: 1:1 (bypass), 4:1, 8:1, 12:1, 20:1, All (default 4:1)
+    double threshold = 4.0/9.0; // 0..1 -> -48..+6 dB (default = 4:1 baseline, -24 dB)
     double attack = 4.0 / 6.0;  // 0..1, 7 detents, default position 5
     double release = 3.0 / 6.0; // 0..1, 7 detents, default position 4
     double sag = 0.0;      // 0..1 -> 0..+10 ms detector delay (0 = direct)
