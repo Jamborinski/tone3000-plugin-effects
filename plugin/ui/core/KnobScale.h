@@ -813,12 +813,25 @@ inline const KnobScale& fetPresence() {
   return s;
 }
 
-// Sat: headroom / saturation trim, -6..+6 dB drive (0 = the normal value at
+// Mid: broad amp-like peaking bell @850 Hz, -8..+8 dB (0 = 0 dB / true
+// bypass). Punch / solo definition, or scoop the mids for rhythm guitars.
+inline const KnobScale& fetMid() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return -8.0 + 16.0 * n; },
+                       [](double d) { return (d + 8.0) / 16.0; }, "dB", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Sat: headroom / saturation trim, -12..+12 dB drive (0 = the normal value at
 // noon). Drives the non-compression stage harder for FET harmonics.
 inline const KnobScale& fetSat() {
   static const KnobScale s = [] {
-    KnobScale k = make([](double n) { return -6.0 + 12.0 * n; },
-                       [](double d) { return (d + 6.0) / 12.0; }, "dB", 1);
+    KnobScale k = make([](double n) { return -12.0 + 24.0 * n; },
+                       [](double d) { return (d + 12.0) / 24.0; }, "dB", 1);
     k.toStored = [](double n) { return n; };    // identity storage (0..1)
     k.fromStored = [](double d) { return d; };
     return k;

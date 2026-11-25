@@ -321,6 +321,7 @@ ChainItem parseItem(const juce::var& v) {
     item.fetScHp = num(v["params"], "fetScHp", 0.393);
     item.fetScLp = num(v["params"], "fetScLp", 1.0);
     item.fetBody = num(v["params"], "fetBody", 0.5);
+    item.fetMid = num(v["params"], "fetMid", 0.5);
     item.fetPresence = num(v["params"], "fetPresence", 0.5);
     item.fetSat = num(v["params"], "fetSat", 0.5);
     // Convolution block controls (params) + loaded IR name (block top level).

@@ -92,6 +92,23 @@ void FetCompressor::Biquad::setShelf(double sr, double hz, double gainDb, double
             static_cast<float>(a2 / a0));
 }
 
+void FetCompressor::Biquad::setMid(double sr, double hz, double gainDb,
+                                   double q) noexcept {
+  // RBJ peaking bell (same math as setPeaking), but writes the TARGETS so
+  // process() ramps toward them (zipper-free, like the shelves). At 0 dB
+  // (A=1) b0=1, b1=a1, b2=a2 -> the exact identity: true bypass.
+  const double w0 = kTwoPi * std::min(hz, sr * 0.49) / sr;
+  const double sn = std::sin(w0), cs = std::cos(w0);
+  const double A = std::pow(10.0, gainDb / 40.0);
+  const double a = sn / (2.0 * q);
+  const double a0 = 1.0 + a / A;
+  setTarget(static_cast<float>((1.0 + a * A) / a0),
+            static_cast<float>(-2.0 * cs / a0),
+            static_cast<float>((1.0 - a * A) / a0),
+            static_cast<float>(-2.0 * cs / a0),
+            static_cast<float>((1.0 - a / A) / a0));
+}
+
 //==============================================================================
 // FetCompressor
 //==============================================================================
@@ -101,6 +118,7 @@ void FetCompressor::prepare(double sampleRate) {
   const float mu = static_cast<float>(1.0 - std::exp(-1.0 / (0.010 * sampleRate_)));
   for (ShelfPair* t : {&shelfL_, &shelfR_}) {
     t->lo.mu = mu;
+    t->mid.mu = mu;
     t->hi.mu = mu;
   }
   setParams(params_);
@@ -136,6 +154,7 @@ void FetCompressor::setParams(const Params& p) {
   params_.scBandGain = juce::jlimit(kMinParam, kMaxParam, p.scBandGain);
   params_.detect = juce::jlimit(kMinParam, kMaxParam, p.detect);
   params_.body = juce::jlimit(kMinParam, kMaxParam, p.body);
+  params_.mid = juce::jlimit(kMinParam, kMaxParam, p.mid);
   params_.presence = juce::jlimit(kMinParam, kMaxParam, p.presence);
   params_.sat = juce::jlimit(kMinParam, kMaxParam, p.sat);
 
@@ -154,6 +173,7 @@ void FetCompressor::setParams(const Params& p) {
   scBandGainDb_ = scBandGainDbFromNorm(params_.scBandGain);
 
   bodyDb_ = shelfDbFromNorm(params_.body);
+  midDb_ = shelfDbFromNorm(params_.mid);
   presDb_ = shelfDbFromNorm(params_.presence);
   satIn_ = static_cast<float>(std::pow(10.0, 2.0 * kSatMaxDb * (params_.sat - 0.5) / 20.0));
 
@@ -173,10 +193,12 @@ void FetCompressor::setParams(const Params& p) {
   updateBiquads(detA_);
   updateBiquads(detB_);
 
-  // Tone shelves: Body (low, 180 Hz) + Presence (high, 3.2 kHz). At 0 dB
-  // each shelf is the exact identity, so both at noon = true bypass.
+  // Tone: Body (low shelf, 180 Hz) -> Mid (peaking, 850 Hz) -> Presence
+  // (high shelf, 3.2 kHz). At 0 dB each stage is the exact identity, so all
+  // three at noon = true bypass.
   for (ShelfPair* t : {&shelfL_, &shelfR_}) {
     t->lo.setShelf(sampleRate_, kBodyHz, bodyDb_, kShelfQ, false);
+    t->mid.setMid(sampleRate_, kMidHz, midDb_, kMidQ);
     t->hi.setShelf(sampleRate_, kPresenceHz, presDb_, kShelfQ, true);
   }
 }
@@ -269,10 +291,10 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
       oL = softClip(oL * satIn_) * kSatMake;
       oR = softClip(oR * satIn_) * kSatMake;
     }
-    // Tone shelves: Body + Presence, post-compression.
-    oL = shelfL_.lo.process(shelfL_.hi.process(oL));
+    // Tone: Body -> Mid -> Presence, post-compression.
+    oL = shelfL_.hi.process(shelfL_.mid.process(shelfL_.lo.process(oL)));
     if (chR)
-      oR = shelfR_.lo.process(shelfR_.hi.process(oR));
+      oR = shelfR_.hi.process(shelfR_.mid.process(shelfR_.lo.process(oR)));
 
     chL[n] = oL;
     if (chR)

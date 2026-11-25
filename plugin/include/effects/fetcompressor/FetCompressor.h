@@ -123,13 +123,18 @@ class FetCompressor {
   static constexpr double kPresenceHz = 3200.0;
   static constexpr double kShelfMaxDb = 8.0;
   static constexpr double kShelfQ = 0.7071067811865476;
+  // Mid: a broad, amp-like peaking bell at 850 Hz (fixed), Q 0.85 (wide,
+  // musical), +/-8 dB. Sits in series between Body and Presence. At 0 dB
+  // the RBJ peaking is the exact identity -> true bypass.
+  static constexpr double kMidHz = 850.0;
+  static constexpr double kMidQ = 0.85;
   static double shelfDbFromNorm(double n) noexcept {
     return -kShelfMaxDb + 2.0 * kShelfMaxDb * juce::jlimit(0.0, 1.0, n);
   }
 
   // Sat: headroom / saturation trim. Drives the non-compression stage by
   // +/-kSatMaxDb around the normal value (sat = 0.5 -> unity pre-gain).
-  static constexpr double kSatMaxDb = 6.0;
+  static constexpr double kSatMaxDb = 12.0;
   // Non-All-mode make-up: the soft-clip's 0.75/kClipC core gain undone, so
   // noon is a transparent pass (with a gentle ceiling above ~0.85).
   static constexpr float kSatMake = 0.85f / 0.75f;
@@ -149,8 +154,9 @@ class FetCompressor {
     double scHp = 0.393;        // 0..1 -> 20 Hz..1.2 kHz HPF (log)
     double scLp = 1.0;          // 0..1 -> 3 kHz..20 kHz LPF (log)
     double body = 0.5;           // 0..1 -> -8..+8 dB low shelf @180 Hz (0.5 = 0 dB)
+    double mid = 0.5;            // 0..1 -> -8..+8 dB peaking bell @850 Hz Q0.85 (0.5 = 0 dB)
     double presence = 0.5;       // 0..1 -> -8..+8 dB high shelf @3.2 kHz (0.5 = 0 dB)
-    double sat = 0.5;           // 0..1 -> -6..+6 dB saturation drive (0.5 = normal)
+    double sat = 0.5;           // 0..1 -> -12..+12 dB saturation drive (0.5 = normal)
     // Hidden (not user-exposed): the chain's positional aggregate stops at
     // `sat`, so these three keep their NSDMI defaults. Order must stay LAST.
     double scBand = 0.502;      // 0..1 -> 30 Hz..16 kHz peaking band (log)
@@ -214,6 +220,9 @@ class FetCompressor {
     void setLowPass(double sr, double hz) noexcept;
     void setHighPass(double sr, double hz) noexcept;
     void setPeaking(double sr, double hz, double gainDb, double q) noexcept;
+    // RBJ peaking bell, writes the TARGETS (ramped in process() like the
+    // shelves) so real-time turns are zipper-free. 0 dB = exact identity.
+    void setMid(double sr, double hz, double gainDb, double q) noexcept;
     // RBJ-style shelf from the verified analog prototype (0 dB = exact
     // identity): low -> gain at DC, high -> gain at Nyquist. Writes the
     // TARGETS; process() ramps toward them.
@@ -275,10 +284,11 @@ class FetCompressor {
   Detector detB_;  // R channel (Dual / Reversed)
 
   // Tone-shelf state, per channel (shared coefficients, separate states):
-  // lo = Body (low shelf @180 Hz), hi = Presence (high shelf @3.2 kHz).
+  // lo = Body (low shelf @180 Hz), mid = Mid (peaking @850 Hz), hi = Presence
+  // (high shelf @3.2 kHz). Signal order: Body -> Mid -> Presence.
   struct ShelfPair {
-    Biquad lo, hi;
-    void reset() noexcept { lo.reset(); hi.reset(); }
+    Biquad lo, mid, hi;
+    void reset() noexcept { lo.reset(); mid.reset(); hi.reset(); }
   };
   ShelfPair shelfL_, shelfR_;
 
@@ -299,6 +309,7 @@ class FetCompressor {
   double scBandHz_ = 700.0;
   double scBandGainDb_ = 0.0;
   double bodyDb_ = 0.0;   // Body low shelf gain (0 = identity)
+  double midDb_ = 0.0;    // Mid peaking gain (0 = identity)
   double presDb_ = 0.0;   // Presence high shelf gain (0 = identity)
   float satIn_ = 1.0f;    // pre-clip drive gain (1.0 at noon)
 

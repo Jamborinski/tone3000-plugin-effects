@@ -322,9 +322,9 @@ TEST(FetCompressorTest, AllKnobsBoundedFinite) {
       EXPECT_TRUE(std::isfinite(s)) << "v=" << v;
     // The gain is always <= 1 outside All mode's soft-clip (which is itself
     // bounded by its 0.75/0.25 law). The corners can ADD gain: All-mode drive
-    // (x1.995 at max Sat) + +8 dB Body + +8 dB Presence = ~16 dB on top, so
-    // the cap is the bounded-drive ceiling, not the unity hair.
-    EXPECT_LT(peak(out), 5.0f) << "v=" << v;
+    // (x3.98 at max Sat, -12..+12 dB) + +8 dB Body + +8 dB Presence on top of
+    // the 0.9 burst, so the cap is the bounded-drive ceiling, not the unity hair.
+    EXPECT_LT(peak(out), 11.0f) << "v=" << v;
   }
 }
 
@@ -422,6 +422,49 @@ TEST(FetCompressorTest, PresenceBendsHighShelf) {
   EXPECT_GT(down.first, down.second * 1.5) << "min Presence must cut the highs";
 }
 
+TEST(FetCompressorTest, MidIsFlatAtNoon) {
+  // Mid at 0.5 (0 dB) is a true bypass: 850 Hz (the bell center), 150 Hz and
+  // 4 kHz all pass flat. 7680 = 8x960 cycle-aligned for 150 Hz + 4 kHz; the
+  // 850 Hz windowing error is ~0.5% (17 cycles), well under the tolerance.
+  auto run = [](double hz) {
+    FetCompressor d;
+    d.prepare(kFs);
+    FetCompressor::Params p;
+    p.ratio = 0.75;
+    p.threshold = 7.0 / 9.0;  // 20:1 baseline (-6 dB): 0.2 amp below the knee -> no GR
+    p.mid = 0.5;              // 0 dB = true bypass
+    d.setParams(p);
+    const std::vector<float> in = tone(0.2f, static_cast<float>(hz), 7680);
+    return rms(render(d, in), 1920, 5760);  // settled (skips the coeff ramp)
+  };
+  const double dry = 0.2 / std::sqrt(2.0);
+  for (double hz : {850.0, 150.0, 4000.0})
+    EXPECT_NEAR(run(hz), dry, 1e-3) << "h=" << hz << " Hz must be flat at 0 dB";
+}
+
+TEST(FetCompressorTest, MidBendsPeakingBell) {
+  // Max Mid (+8 dB peaking @850 Hz) lifts 850 Hz ~+8 dB and leaves 150 Hz +
+  // 4 kHz near 0 dB; min Mid scoops 850 Hz ~-8 dB. The 850 Hz tone must
+  // separate from the flanks in both directions.
+  auto run = [](double mid, double hz) {
+    FetCompressor d;
+    d.prepare(kFs);
+    FetCompressor::Params p;
+    p.ratio = 0.75;
+    p.threshold = 7.0 / 9.0;
+    p.mid = mid;
+    d.setParams(p);
+    const std::vector<float> in = tone(0.2f, static_cast<float>(hz), 7680);
+    return rms(render(d, in), 1920, 5760);  // settled (skips the coeff ramp)
+  };
+  const double cUp = run(1.0, 850.0), lUp = run(1.0, 150.0), hUp = run(1.0, 4000.0);
+  EXPECT_GT(cUp, lUp * 1.5) << "max Mid must lift 850 Hz over the low flank";
+  EXPECT_GT(cUp, hUp * 1.5) << "max Mid must lift 850 Hz over the high flank";
+  const double cDn = run(0.0, 850.0), lDn = run(0.0, 150.0), hDn = run(0.0, 4000.0);
+  EXPECT_GT(lDn, cDn * 1.5) << "min Mid must scoop 850 Hz below the low flank";
+  EXPECT_GT(hDn, cDn * 1.5) << "min Mid must scoop 850 Hz below the high flank";
+}
+
 TEST(FetCompressorTest, SatIsTransparentAtNoon) {
   // Non-All modes: the shaper is gain-compensated (kSatMake inverts the
   // 0.75/0.85 core), so noon is a transparent pass at low levels (0.2 amp
@@ -457,6 +500,8 @@ TEST(FetCompressorTest, SatDrivesHarder) {
   EXPECT_GT(peak(hot), peak(noon) * 1.2f) << "max Sat must drive harder";
   for (float s : hot)
     EXPECT_TRUE(std::isfinite(s));
-  EXPECT_LT(peak(hot), 1.5f) << "the soft-clip must stay in range";
+  // Max Sat (+12 dB = x3.98) on the 0.6 tone -> ~3.3 post-soft-clip; the cap
+  // is the bounded-drive ceiling for the wider -12..+12 range.
+  EXPECT_LT(peak(hot), 4.0f) << "the soft-clip must stay in range";
 }
 

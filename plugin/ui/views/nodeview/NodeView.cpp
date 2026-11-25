@@ -1707,9 +1707,9 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
-    // FET Compressor: 3 trio + 10 effect = 13 knobs; the n>=12 / perRow=7
+    // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
     // branch in layoutStripKnobs handles the 2-row layout.
-    kMaxKnobs = 13;
+    kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,

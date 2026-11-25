@@ -227,16 +227,15 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
   if (k == "fetCompressor")
     return {
         // FET-style FET feedback compressor (see FetCompressor.h). All
-        // thirteen knobs are stored 0..1; the engine quantises the detents
-        // (ratio / attack / release / detect) and derives real units
-        // internally.
+        // fourteen knobs are stored 0..1; the engine quantises the detents
+        // (ratio / attack / release) and derives real units internally.
         // Order maps to tile slots A,B,C,D,E,sig,mod,F,G,H (7-col face):
-        //   row 1: Mix Ratio Thr Atk Rel Warp Det
-        //   row 2: In  Body Pres HP  LP  Out
-        // Bnd/Gn/Sat ride the node strip only (13 knobs, the springReverb
-        // pattern: the face has 10 knob slots). A ratio change re-bases B
-        // (Threshold) to the button's internal value; the user's fine-tune
-        // persists until the next ratio change.
+        //   row 1: Mix Ratio Thr Atk Rel Warp Body
+        //   row 2: In  Mid  Pres HP  LP  Out
+        // Sat rides the node strip only (14 knobs, the springReverb pattern:
+        // the face has 10 knob slots). A ratio change re-bases B (Threshold)
+        // to the button's internal value; the user's fine-tune persists until
+        // the next ratio change.
         {&scales::fetRatio(), "fetRatio", "Ratio", b.fetRatio,
          help::Key::fetRatio},
         {&scales::fetThreshold(), "fetThreshold", "Thr", b.fetThreshold,
@@ -245,15 +244,17 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::fetAttack},
         {&scales::fetRelease(), "fetRelease", "Rel", b.fetRelease,
          help::Key::fetRelease},
-        {&scales::fetSag(), "fetSag", "Warp", b.fetSag,
+        {&scales::fetSag(), "fetSag", "Peak", b.fetSag,
          help::Key::fetSag},
         {&scales::fetBody(), "fetBody", "Body", b.fetBody,
          help::Key::fetBody},
+        {&scales::fetMid(), "fetMid", "Mid", b.fetMid,
+         help::Key::fetMid},
         {&scales::fetPresence(), "fetPresence", "Pres", b.fetPresence,
          help::Key::fetPresence},
-        {&scales::fetScHp(), "fetScHp", "HP", b.fetScHp,
+        {&scales::fetScHp(), "fetScHp", "sHP", b.fetScHp,
          help::Key::fetScHp},
-        {&scales::fetScLp(), "fetScLp", "LP", b.fetScLp,
+        {&scales::fetScLp(), "fetScLp", "sLP", b.fetScLp,
          help::Key::fetScLp},
         {&scales::fetSat(), "fetSat", "Sat", b.fetSat,
          help::Key::fetSat},

@@ -271,6 +271,7 @@ struct ChainItem {
   double fetScHp = 0.393;
   double fetScLp = 1.0;
   double fetBody = 0.5;
+  double fetMid = 0.5;
   double fetPresence = 0.5;
   double fetSat = 0.5;
 

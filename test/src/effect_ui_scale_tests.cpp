@@ -449,6 +449,7 @@ TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
       {"fetRatio", scales::fetRatio()},
       {"fetThreshold", scales::fetThreshold()},
       {"fetBody", scales::fetBody()},
+      {"fetMid", scales::fetMid()},
       {"fetPresence", scales::fetPresence()},
       {"fetSat", scales::fetSat()},
       {"fetAttack", scales::fetAttack()},
