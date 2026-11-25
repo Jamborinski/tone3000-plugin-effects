@@ -361,9 +361,9 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("fetSag", block.fetSag, nullptr);
       blockState.setProperty("fetScHp", block.fetScHp, nullptr);
       blockState.setProperty("fetScLp", block.fetScLp, nullptr);
-      blockState.setProperty("fetScBand", block.fetScBand, nullptr);
-      blockState.setProperty("fetScBandGain", block.fetScBandGain, nullptr);
-      blockState.setProperty("fetDetect", block.fetDetect, nullptr);
+      blockState.setProperty("fetBody", block.fetBody, nullptr);
+      blockState.setProperty("fetPresence", block.fetPresence, nullptr);
+      blockState.setProperty("fetSat", block.fetSat, nullptr);
       blockState.setProperty("convGain", block.convGain, nullptr);
       blockState.setProperty("convDry", block.convDry, nullptr);
       blockState.setProperty("convWidth", block.convWidth, nullptr);
@@ -638,9 +638,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.fetSag = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetSag", 0.0)));
       block.fetScHp = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScHp", 0.393)));
       block.fetScLp = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScLp", 1.0)));
-      block.fetScBand = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScBand", 0.502)));
-      block.fetScBandGain = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScBandGain", 0.5)));
-      block.fetDetect = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetDetect", 0.0)));
+      block.fetBody = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetBody", 0.5)));
+      block.fetPresence = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetPresence", 0.5)));
+      block.fetSat = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetSat", 0.5)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));

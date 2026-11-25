@@ -310,6 +310,9 @@ std::map<Key, String> buildTable() {
   t[Key::springWidth] = knobDesktop("Width", "the wet stereo image width (M/S): 0 = mono, 50% = natural, 100% = extended.");
   // FET Compressor (FET-class FET feedback comp; see FetCompressor.h).
   t[Key::fetRatio] = knobDesktop("Ratio", "the compression ratio, detented to the classic FET-style set: 4:1, 8:1, 12:1, 20:1, or All. Changing the ratio re-sets the Threshold to the button's internal value (4:1 = -24 dB, 8:1 = -18 dB, 12:1 = -12 dB, 20:1 = -6 dB); your fine-tune on top then persists until the next ratio change. All = flat response + the added FET drive.");
+  t[Key::fetBody] = knobDesktop("Body", "post-compression low shelf at 180 Hz, -8 to +8 dB: adds warmth and cabinet thump, or cleans up muddy low-mids without boosting sub-rumble. 0 dB = transparent (the shelf pair is a true bypass at 0 dB).");
+  t[Key::fetPresence] = knobDesktop("Pres", "post-compression high shelf at 3.2 kHz, -8 to +8 dB: enhances pick attack and string articulation, or tames overdrive fizz without harsh 10 kHz hiss. 0 dB = transparent.");
+  t[Key::fetSat] = knobDesktop("Sat", "headroom / saturation trim: pushes the FET drive stage harder for extra harmonics without slamming the gain-reduction. -6 to +6 dB; noon is the normal value.");
   t[Key::fetThreshold] = knobDesktop("Thresh", "the detector's hard-knee threshold, -48 to +6 dB. It auto-follows the Ratio button (higher ratio = higher threshold), and you can fine-tune it after the ratio is set -- the value holds until you change the ratio again. In All mode the threshold is inactive.");
   t[Key::fetAttack] = knobDesktop("Attack", "detector attack, 7 positions (default 5) -- lower = snappier, closer clamping on transients.");
   t[Key::fetRelease] = knobDesktop("Release", "detector release, 7 positions (default 4) -- lower = tighter recovery between notes.");

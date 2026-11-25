@@ -188,7 +188,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
                        : ((block.effectKind == "fetCompressor")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // compact: Ratio/Thresh/Attack/Release/Warp; full 7-col face = +Detect/SC·HP/SC·LP/SC·Band/SC·Gain
+                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // compact: Ratio/Thresh/Attack/Release/Warp; full 8-col face wires the first ten (Bnd/Gn ride the node strip only)
                           : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
                            block.effectKind == "oceanReverb")
@@ -1803,14 +1803,14 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
   } else if (fetCompressorFull) {
-    // 7-col FET face: row 1 = Mix | Ratio | Thresh | Attack | Release | Warp | Detect
+    // 7-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Warp | Det
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thresh
-    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
-    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Release
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Atk
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rel
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Warp
-    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Detect
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Det
   } else if (springReverbFull) {
     // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
     // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |
@@ -1909,11 +1909,13 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;  // Dry (wet level)
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Width
   } else if (fetCompressorFull) {
-    // Row 2 = In | SC·HP | SC·LP | SC·Band | SC·Gain | Out (In placed above).
-    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // SC·HP
-    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·LP
-    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC·Band
-    knobH_.setBounds(x, row2Y, colW, knobH);               // SC·Gain
+    // Row 2 = In | Body | Pres | HP | LP | Out (In/Out placed by the
+    // surrounding code; Bnd/Gn/Sat ride the node strip only -- 13 knobs,
+    // the springReverb pattern).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Body
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Pres
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // HP
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // LP
   } else if (oceanReverbFull) {
     // Row 2 = In | ModRate | ModDepth | Spread | Bloom | Out (Out placed after).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // ModRate

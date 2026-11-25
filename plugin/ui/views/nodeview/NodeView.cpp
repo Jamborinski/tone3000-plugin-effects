@@ -1702,13 +1702,14 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
     kMaxKnobs = 14;
   } else if (b.isEffect
-             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb"
-                 || b.effectKind == "fetCompressor")) {
+             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
     // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
-    // FET Compressor: 3 trio + 10 effect (Ratio/Thresh/Attack/Release/Warp/
-    // Detect/SC x4) = 13, same layout.
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "fetCompressor") {
+    // FET Compressor: 3 trio + 10 effect = 13 knobs; the n>=12 / perRow=7
+    // branch in layoutStripKnobs handles the 2-row layout.
+    kMaxKnobs = 13;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -2221,8 +2222,9 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < 7; ++i)  // row 2: knobs 5-11 in columns 0-6
       st.knobs()[5 + i]->setBounds(sx0 + i * cW, row2Y, cW, kh);
   } else if (n >= 12) {
-    // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272).
-    const int perRow = 7;
+    // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
+    // Compressor (16): 2 rows of 8.
+    const int perRow = n > 14 ? 8 : 7;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
     const int avail = st.getWidth() - 28;

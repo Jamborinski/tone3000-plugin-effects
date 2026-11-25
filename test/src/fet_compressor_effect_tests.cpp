@@ -16,6 +16,7 @@
 // untouched.
 
 #include "FetCompressor.h"
+#include "KnobScale.h"
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -261,11 +262,12 @@ TEST(FetCompressorTest, SideDetectionIsSilentOnMono) {
     FetCompressor::Params p;
     p.ratio = 0.75;  // 20:1
     p.detect = detect;
-    return steadyRms(p, 0.95f);  // -2.7 dBFS: well above the 20:1 button's -6 dB knee
+    return steadyRms(p, 0.8f);  // -4.95 dBFS: above the 20:1 button's -6 dB knee, but
+                                 // 0.8 peak stays in the linear Sat region (sat noon = identity)
   };
   const float side = modeRms(1.0);  // detent 4 = Side
   const float mid = modeRms(0.75f);   // detent 3 = Mid (3/4 = 0.75, the 0..1 param)
-  const float dry = 0.95f / std::sqrt(2.0);
+  const float dry = 0.8f / std::sqrt(2.0);
   EXPECT_NEAR(side, dry, 2e-3f) << "Side on a mono tone must be inaudible (no GR)";
   EXPECT_LT(mid, side - 1e-4f) << "Mid must compress the mono tone";
 }
@@ -311,14 +313,150 @@ TEST(FetCompressorTest, AllKnobsBoundedFinite) {
     p.scBand = v;
     p.scBandGain = v;
     p.detect = v;
+    p.body = v;
+    p.presence = v;
+    p.sat = v;
     d.setParams(p);
     const std::vector<float> out = render(d, in);
     for (float s : out)
       EXPECT_TRUE(std::isfinite(s)) << "v=" << v;
     // The gain is always <= 1 outside All mode's soft-clip (which is itself
-    // bounded by its 0.75/0.25 law), so the output can never exceed the
-    // input peak by more than a hair.
-    EXPECT_LT(peak(out), 1.2f) << "v=" << v;
+    // bounded by its 0.75/0.25 law). The corners can ADD gain: All-mode drive
+    // (x1.995 at max Sat) + +8 dB Body + +8 dB Presence = ~16 dB on top, so
+    // the cap is the bounded-drive ceiling, not the unity hair.
+    EXPECT_LT(peak(out), 5.0f) << "v=" << v;
   }
+}
+
+TEST(FetCompressorTest, DetentScalesStoreEveryDetent) {
+  // Regression: the detent snap was INTEGER division (lround(v*n)/n with an
+  // int n): 1/4 == 0, 2/4 == 0, 3/4 == 0, so every middle detent stored 0
+  // and only the top position survived -- the ratio knob could only reach
+  // 4:1/All, Attack/Release were stuck on 1.
+  const struct {
+    const t3k::ui::KnobScale* s;
+    int n;
+  } cases[] = {
+      {&t3k::ui::scales::fetRatio(), 4},
+      {&t3k::ui::scales::fetAttack(), 6},
+      {&t3k::ui::scales::fetRelease(), 6},
+      {&t3k::ui::scales::fetDetect(), 4},
+  };
+  for (const auto& c : cases)
+    for (int i = 0; i <= c.n; ++i) {
+      const double pos = i / static_cast<double>(c.n);
+      EXPECT_DOUBLE_EQ(t3k::ui::knobToStored(*c.s, pos), pos)
+          << "n=" << c.n << " i=" << i;
+    }
+}
+
+TEST(FetCompressorTest, BodyPresenceFlatAtNoon) {
+  // Both shelves at 0 dB are the exact identity (verified numerically), so
+  // noon must be a true bypass: unity gain, zero phase shift. 150 Hz and
+  // 4 kHz tones (one on each shelf's band), 0.2 amp: the Linked detector sees
+  // L+R = 0.4 peak (-8 dB, below the 20:1 knee) so there is no GR; 7680
+  // samples = 24 cycles of 150 Hz and 640 of 4 kHz (cycle-aligned).
+  auto flat = [](double hz) {
+    FetCompressor d;
+    d.prepare(kFs);
+    FetCompressor::Params p;
+    p.ratio = 0.75;  // 20:1
+    p.threshold = 7.0 / 9.0;  // the 20:1 baseline (-6 dB), so a 0.2-amp tone is below the knee
+    d.setParams(p);
+    const std::vector<float> in = tone(0.2f, static_cast<float>(hz), 7680);
+    const std::vector<float> out = render(d, in);
+    EXPECT_NEAR(rms(out, 0, 7680), rms(in, 0, 7680), 1e-3f);
+  };
+  flat(150.0);
+  flat(4000.0);
+}
+
+TEST(FetCompressorTest, BodyBendsLowShelf) {
+  // Max Body (+8 dB low shelf @180 Hz) lifts 150 Hz ~+8 dB and leaves 4 kHz
+  // at ~0 dB; min Body cuts 150 Hz ~-8 dB. The two tones must separate by a
+  // wide margin in both directions.
+  auto pair = [](double body) {
+    auto run = [body](double hz) {
+      FetCompressor d;
+      d.prepare(kFs);
+      FetCompressor::Params p;
+      p.ratio = 0.75;
+      p.threshold = 7.0 / 9.0;  // 20:1 baseline (-6 dB): 0.2 amp is below the knee -> no GR
+      p.body = body;
+      d.setParams(p);
+      const std::vector<float> in = tone(0.2f, static_cast<float>(hz), 7680);
+      // The shelf ramps its COEFFICIENTS identity -> target over ~10 ms
+      // (zipper-free); a coefficient ramp is not a gain blend, so measure from
+      // 1920 (40 ms, ~98% settled). 5760 = 6x960 stays cycle-aligned for both
+      // 150 Hz and 4 kHz.
+      return rms(render(d, in), 1920, 5760);
+    };
+    return std::make_pair(run(150.0), run(4000.0));
+  };
+  const auto up = pair(1.0);
+  EXPECT_GT(up.first, up.second * 1.5) << "max Body must lift the lows";
+  const auto down = pair(0.0);
+  EXPECT_GT(down.second, down.first * 1.5) << "min Body must cut the lows";
+}
+
+TEST(FetCompressorTest, PresenceBendsHighShelf) {
+  // Max Presence (+8 dB high shelf @3.2 kHz) lifts 4 kHz ~+8 dB and leaves
+  // 150 Hz at ~0 dB; min Presence cuts 4 kHz ~-8 dB.
+  auto pair = [](double pres) {
+    auto run = [pres](double hz) {
+      FetCompressor d;
+      d.prepare(kFs);
+      FetCompressor::Params p;
+      p.ratio = 0.75;
+      p.threshold = 7.0 / 9.0;  // 20:1 baseline (-6 dB): 0.2 amp is below the knee -> no GR
+      p.presence = pres;
+      d.setParams(p);
+      const std::vector<float> in = tone(0.2f, static_cast<float>(hz), 7680);
+      return rms(render(d, in), 1920, 5760);  // ~98% settled (skips the coeff ramp); 5760 = 6x960 cycle-aligned
+    };
+    return std::make_pair(run(150.0), run(4000.0));
+  };
+  const auto up = pair(1.0);
+  EXPECT_GT(up.second, up.first * 1.5) << "max Presence must lift the highs";
+  const auto down = pair(0.0);
+  EXPECT_GT(down.first, down.second * 1.5) << "min Presence must cut the highs";
+}
+
+TEST(FetCompressorTest, SatIsTransparentAtNoon) {
+  // Non-All modes: the shaper is gain-compensated (kSatMake inverts the
+  // 0.75/0.85 core), so noon is a transparent pass at low levels (0.2 amp
+  // never leaves the core; Linked peak 0.4 = -8 dB is below the 20:1 knee so
+  // there is no GR). 500 Hz = 96 samples/cycle, 9216 = 96 cycles.
+  FetCompressor d;
+  d.prepare(kFs);
+  FetCompressor::Params p;
+  p.ratio = 0.75;  // 20:1
+  p.threshold = 7.0 / 9.0;  // 20:1 baseline (-6 dB): 0.2 amp is below the knee -> no GR
+  d.setParams(p);
+  const std::vector<float> in = tone(0.2f, 500.0f, 9216);
+  const std::vector<float> out = render(d, in);
+  EXPECT_NEAR(rms(out, 0, 9216), rms(in, 0, 9216), 1e-3f)
+      << "Sat at noon must be transparent in non-All modes";
+}
+
+TEST(FetCompressorTest, SatDrivesHarder) {
+  // All mode: max Sat pushes ~2x into the 0.75/0.85 soft-clip, so the peak
+  // rises well above noon while staying finite and in range.
+  auto run = [](double sat) {
+    FetCompressor d;
+    d.prepare(kFs);
+    FetCompressor::Params p;
+    p.ratio = 1.0;  // All: flat + drive
+    p.sat = sat;
+    d.setParams(p);
+    const std::vector<float> in = tone(0.6f, 500.0f, 9216);
+    return render(d, in);
+  };
+  const std::vector<float> noon = run(0.5);
+  const std::vector<float> hot = run(1.0);
+  EXPECT_GT(peak(hot), peak(noon) * 1.2f) << "max Sat must drive harder";
+  for (float s : hot)
+    EXPECT_TRUE(std::isfinite(s));
+  EXPECT_LT(peak(hot), 1.5f) << "the soft-clip must stay in range";
 }
 

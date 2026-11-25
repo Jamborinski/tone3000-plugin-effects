@@ -448,14 +448,14 @@ TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
   } knobs[] = {
       {"fetRatio", scales::fetRatio()},
       {"fetThreshold", scales::fetThreshold()},
+      {"fetBody", scales::fetBody()},
+      {"fetPresence", scales::fetPresence()},
+      {"fetSat", scales::fetSat()},
       {"fetAttack", scales::fetAttack()},
       {"fetRelease", scales::fetRelease()},
       {"fetSag", scales::fetSag()},
-      {"fetDetect", scales::fetDetect()},
       {"fetScHp", scales::fetScHp()},
       {"fetScLp", scales::fetScLp()},
-      {"fetScBand", scales::fetScBand()},
-      {"fetScBandGain", scales::fetScBandGain()},
   };
   for (const auto& knob : knobs)
     for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {

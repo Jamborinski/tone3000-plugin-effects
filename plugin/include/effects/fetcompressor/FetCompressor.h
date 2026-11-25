@@ -114,6 +114,26 @@ class FetCompressor {
   // Program-dependent extra GR ceiling (dB) on the held body.
   static constexpr double kMaxSwellDb = 3.0;
 
+  // Post-compression Baxandall-style shelving EQ, per channel: a low shelf
+  // (Body, 180 Hz) and a high shelf (Presence, 3.2 kHz), Q = 1/sqrt(2) each
+  // (the classic Baxandall value), +/-8 dB at the ends. Both at 0 dB the
+  // shelf pair is the EXACT identity (verified numerically) -> true bypass:
+  // unity gain, zero phase shift.
+  static constexpr double kBodyHz = 180.0;
+  static constexpr double kPresenceHz = 3200.0;
+  static constexpr double kShelfMaxDb = 8.0;
+  static constexpr double kShelfQ = 0.7071067811865476;
+  static double shelfDbFromNorm(double n) noexcept {
+    return -kShelfMaxDb + 2.0 * kShelfMaxDb * juce::jlimit(0.0, 1.0, n);
+  }
+
+  // Sat: headroom / saturation trim. Drives the non-compression stage by
+  // +/-kSatMaxDb around the normal value (sat = 0.5 -> unity pre-gain).
+  static constexpr double kSatMaxDb = 6.0;
+  // Non-All-mode make-up: the soft-clip's 0.75/kClipC core gain undone, so
+  // noon is a transparent pass (with a gentle ceiling above ~0.85).
+  static constexpr float kSatMake = 0.85f / 0.75f;
+
   // The measured 3-point DFT constants (the reference notes sec.2 k3): cos 60 deg and
   // sqrt(3)/2. Mid detection uses 0.5(L+R); Side detection uses
   // 0.8660254(L-R).
@@ -128,6 +148,11 @@ class FetCompressor {
     double sag = 0.0;      // 0..1 -> 0..+10 ms detector delay (0 = direct)
     double scHp = 0.393;        // 0..1 -> 20 Hz..1.2 kHz HPF (log)
     double scLp = 1.0;          // 0..1 -> 3 kHz..20 kHz LPF (log)
+    double body = 0.5;           // 0..1 -> -8..+8 dB low shelf @180 Hz (0.5 = 0 dB)
+    double presence = 0.5;       // 0..1 -> -8..+8 dB high shelf @3.2 kHz (0.5 = 0 dB)
+    double sat = 0.5;           // 0..1 -> -6..+6 dB saturation drive (0.5 = normal)
+    // Hidden (not user-exposed): the chain's positional aggregate stops at
+    // `sat`, so these three keep their NSDMI defaults. Order must stay LAST.
     double scBand = 0.502;      // 0..1 -> 30 Hz..16 kHz peaking band (log)
     double scBandGain = 0.5;    // 0..1 -> -12..+12 dB band gain (0.5 = flat)
     double detect = 0.0;        // 0..1, 5 detents: Linked, Dual, Reversed, Mid, Side
@@ -177,18 +202,39 @@ class FetCompressor {
   struct Biquad {
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
     float a1 = 0.0f, a2 = 0.0f;
+    // Target coefficients: setShelf() (the tone shelves) writes these and
+    // process() ramps the live coefficients toward them per sample, so
+    // real-time knob turns are zipper-free. The SC biquads (low/high pass,
+    // peaking) still write the live coefficients directly.
+    float b0t = 1.0f, b1t = 0.0f, b2t = 0.0f;
+    float a1t = 0.0f, a2t = 0.0f;
+    float mu = 0.0f;  // per-sample ramp (0 = instant)
     float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
 
     void setLowPass(double sr, double hz) noexcept;
     void setHighPass(double sr, double hz) noexcept;
     void setPeaking(double sr, double hz, double gainDb, double q) noexcept;
+    // RBJ-style shelf from the verified analog prototype (0 dB = exact
+    // identity): low -> gain at DC, high -> gain at Nyquist. Writes the
+    // TARGETS; process() ramps toward them.
+    void setShelf(double sr, double hz, double gainDb, double q, bool high) noexcept;
+    void setTarget(float nb0, float nb1, float nb2, float na1, float na2) noexcept {
+      b0t = nb0; b1t = nb1; b2t = nb2; a1t = na1; a2t = na2;
+    }
     inline float process(float x) noexcept {
+      if (mu > 0.0f) {
+        b0 += mu * (b0t - b0); b1 += mu * (b1t - b1);
+        b2 += mu * (b2t - b2); a1 += mu * (a1t - a1); a2 += mu * (a2t - a2);
+      }
       const float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
       x2 = x1; x1 = x;
       y2 = y1; y1 = y;
       return y;
     }
-    void reset() noexcept { x1 = x2 = y1 = y2 = 0.0f; }
+    void reset() noexcept {
+      x1 = x2 = y1 = y2 = 0.0f;
+      b0 = b0t; b1 = b1t; b2 = b2t; a1 = a1t; a2 = a2t;
+    }
   };
 
   // --- One detector chain: SC EQ -> time-warp one-pole -> rectify ->
@@ -228,6 +274,14 @@ class FetCompressor {
   Detector detA_;  // L channel (or the sum/mid/side drive)
   Detector detB_;  // R channel (Dual / Reversed)
 
+  // Tone-shelf state, per channel (shared coefficients, separate states):
+  // lo = Body (low shelf @180 Hz), hi = Presence (high shelf @3.2 kHz).
+  struct ShelfPair {
+    Biquad lo, hi;
+    void reset() noexcept { lo.reset(); hi.reset(); }
+  };
+  ShelfPair shelfL_, shelfR_;
+
   // Per-sample targets computed in setParams().
   float atkCoef_ = 0.0f;   // 1 - exp(-1/(t*sr))
   float relCoef_ = 0.0f;
@@ -244,6 +298,9 @@ class FetCompressor {
   double scLpHz_ = 20000.0;
   double scBandHz_ = 700.0;
   double scBandGainDb_ = 0.0;
+  double bodyDb_ = 0.0;   // Body low shelf gain (0 = identity)
+  double presDb_ = 0.0;   // Presence high shelf gain (0 = identity)
+  float satIn_ = 1.0f;    // pre-clip drive gain (1.0 at noon)
 
   double sampleRate_ = 0.0;
   Params params_;

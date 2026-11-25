@@ -46,7 +46,7 @@ enum class Key {
   // FET Compressor (FET-class FET feedback comp): dedicated copy — the generic
   // effect*/comp* keys read as the VCA/Opto compressor and misdescribe the
   // ratio-tied threshold, the detented 7-position times, and the SC EQ face.
-  fetRatio, fetThreshold, fetAttack, fetRelease, fetSag, fetDetect, fetScHp, fetScLp, fetScBand, fetScBandGain,
+  fetRatio, fetThreshold, fetBody, fetPresence, fetSat, fetAttack, fetRelease, fetSag, fetDetect, fetScHp, fetScLp, fetScBand, fetScBandGain,
   addEffectFetCompressor, effectFetCompressor,
   effectChorus, effectTremolo, effectCompressor, effectMix, effectTime, effectFeedback, effectRate, effectDepth, effectInput, effectOutput,
   effectDamping, delaySpread, effectSpread, delayMode, delayPing, delayHeads, delayChip, delayMod, delayRate, effectTone, effectWave, effectBpm, effectSubdivision, studioDelayTone, studioDelayMod, studioDelayModRate, studioDelayDensity, studioDelayDucking, studioDelayEqLow, studioDelayDiffSize, studioDelayColorDrive, studioDelayColorAge, studioDelayStyle, studioDelayTapA, studioDelayTapB, studioDelayTapC, studioDelayTapD, addEffectOverdrive, effectOverdrive, overdriveDrive, overdriveTone, overdriveLevel, addEffectRetroReverb, effectRetroReverb, retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion, retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass, retroReverbModRate, retroReverbModDepth, retroReverbDirt,

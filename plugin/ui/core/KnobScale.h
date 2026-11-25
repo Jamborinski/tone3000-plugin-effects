@@ -650,7 +650,7 @@ inline const KnobScale& fetRatio() {
     c.format = [idx](double v) { return juce::String(names[idx(v)]); };
     c.editText = c.format;
     c.steps = n + 1;  // 5 detents
-    c.toStored = [n](double v) { return std::lround(v * n) / n; };  // snap to nearest detent
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();
@@ -684,7 +684,7 @@ inline const KnobScale& fetAttack() {
     c.format = [idx](double v) { return juce::String(idx(v) + 1); };
     c.editText = c.format;
     c.steps = n + 1;  // 7 detents
-    c.toStored = [n](double v) { return std::lround(v * n) / n; };  // snap to nearest detent
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();
@@ -702,7 +702,7 @@ inline const KnobScale& fetRelease() {
     c.format = [idx](double v) { return juce::String(idx(v) + 1); };
     c.editText = c.format;
     c.steps = n + 1;
-    c.toStored = [n](double v) { return std::lround(v * n) / n; };  // snap to nearest detent
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();
@@ -734,7 +734,7 @@ inline const KnobScale& fetDetect() {
     c.format = [idx](double v) { return juce::String(names[idx(v)]); };
     c.editText = c.format;
     c.steps = n + 1;
-    c.toStored = [](double v) { return v; };    // identity storage (0..1)
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
     c.fromStored = [](double d) { return d; };
     return c;
   }();
@@ -782,6 +782,43 @@ inline const KnobScale& fetScBand() {
 inline const KnobScale& fetScBandGain() {
   static const KnobScale s = [] {
     KnobScale k = linear(-12.0, 12.0, "dB", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Tilt: post-compression tilt EQ, -6..+6 dB (0 = flat at noon). The engine
+// applies a matched low-shelf/high-shelf pair pivoting at 800 Hz.
+inline const KnobScale& fetBody() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return -8.0 + 16.0 * n; },
+                       [](double d) { return (d + 8.0) / 16.0; }, "dB", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+inline const KnobScale& fetPresence() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return -8.0 + 16.0 * n; },
+                       [](double d) { return (d + 8.0) / 16.0; }, "dB", 1);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Sat: headroom / saturation trim, -6..+6 dB drive (0 = the normal value at
+// noon). Drives the non-compression stage harder for FET harmonics.
+inline const KnobScale& fetSat() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return -6.0 + 12.0 * n; },
+                       [](double d) { return (d + 6.0) / 12.0; }, "dB", 1);
     k.toStored = [](double n) { return n; };    // identity storage (0..1)
     k.fromStored = [](double d) { return d; };
     return k;

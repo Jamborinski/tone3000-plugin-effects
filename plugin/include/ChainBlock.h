@@ -517,14 +517,14 @@ struct ChainBlock {
   double fetSag = 0.0;        // 0..1 -> 0..+10 ms detector delay (0 = direct)
   double fetScHp = 0.393;          // 0..1 -> 20 Hz..1.2 kHz SC high-pass (log)
   double fetScLp = 1.0;            // 0..1 -> 3 kHz..20 kHz SC low-pass (log)
-  double fetScBand = 0.502;        // 0..1 -> 30 Hz..16 kHz SC band centre (log)
-  double fetScBandGain = 0.5;      // 0..1 -> -12..+12 dB SC band gain (0.5 = flat)
-  double fetDetect = 0.0;          // 0..1, 5 detents: Linked, Dual, Reversed, Mid, Side
+  double fetBody = 0.5;            // 0..1 -> -8..+8 dB low shelf @180 Hz (0.5 = 0 dB)
+  double fetPresence = 0.5;        // 0..1 -> -8..+8 dB high shelf @3.2 kHz (0.5 = 0 dB)
+  double fetSat = 0.5;             // 0..1 -> -6..+6 dB saturation drive (0.5 = normal)
   /** Mirror the FET Compressor block's controls into the engine in one call.
       ORDER MUST MATCH the FetCompressor::Params aggregate (positional). */
   FetCompressor::Params fetCompressorParams() const {
     return {fetRatio, fetThreshold, fetAttack, fetRelease, fetSag, fetScHp,
-            fetScLp, fetScBand, fetScBandGain, fetDetect};
+            fetScLp, fetBody, fetPresence, fetSat};
   }
   // Reverb (EffectKind::Reverb): 8-knob digital comb bank (see Reverb.h).
   // reverbDry — a DRY-path gain on the reverb block (ALL modes):

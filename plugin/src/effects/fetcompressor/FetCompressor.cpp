@@ -65,17 +65,52 @@ void FetCompressor::Biquad::setPeaking(double sr, double hz, double gainDb,
   b2 /= static_cast<float>(a0);
 }
 
+void FetCompressor::Biquad::setShelf(double sr, double hz, double gainDb, double q,
+                                     bool high) noexcept {
+  // RBJ Audio-EQ-Cookbook low shelf: exact identity at 0 dB and stable
+  // (poles well inside the unit circle). The digital high shelf is the low
+  // shelf mirrored z -> -z (flip the signs of b1 and a1) -- but that mirror
+  // moves a shelf at f0 to (sr/2 - f0), so compute the low shelf at the
+  // mirrored center (sr/2 - hz) to land the high shelf at hz. (The earlier
+  // analog-prototype bilinear form was the identity at 0 dB in exact math but
+  // put a double pole ON the unit circle, marginally unstable in float32.)
+  const double center = high ? (sr * 0.5 - hz) : hz;
+  const double w0 = 2.0 * juce::MathConstants<double>::pi * center / sr;
+  const double c = std::cos(w0);
+  const double A = std::pow(10.0, gainDb / 40.0);
+  const double sA = std::sqrt(A);
+  const double alpha = std::sin(w0) / (2.0 * q);
+  double b0 = A * ((A + 1.0) - (A - 1.0) * c + 2.0 * sA * alpha);
+  double b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * c);
+  double b2 = A * ((A + 1.0) - (A - 1.0) * c - 2.0 * sA * alpha);
+  const double a0 = (A + 1.0) + (A - 1.0) * c + 2.0 * sA * alpha;
+  double a1 = -2.0 * ((A - 1.0) + (A + 1.0) * c);
+  const double a2 = (A + 1.0) + (A - 1.0) * c - 2.0 * sA * alpha;
+  if (high) { b1 = -b1; a1 = -a1; }  // z -> -z mirror: gain at Nyquist
+  setTarget(static_cast<float>(b0 / a0), static_cast<float>(b1 / a0),
+            static_cast<float>(b2 / a0), static_cast<float>(a1 / a0),
+            static_cast<float>(a2 / a0));
+}
+
 //==============================================================================
 // FetCompressor
 //==============================================================================
 void FetCompressor::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
+  // Zipper-free tone-shelf turns: a ~10 ms per-sample coefficient ramp.
+  const float mu = static_cast<float>(1.0 - std::exp(-1.0 / (0.010 * sampleRate_)));
+  for (ShelfPair* t : {&shelfL_, &shelfR_}) {
+    t->lo.mu = mu;
+    t->hi.mu = mu;
+  }
   setParams(params_);
 }
 
 void FetCompressor::reset() {
   detA_.reset();
   detB_.reset();
+  shelfL_.reset();
+  shelfR_.reset();
 }
 
 void FetCompressor::updateBiquads(Detector& d) const {
@@ -100,6 +135,9 @@ void FetCompressor::setParams(const Params& p) {
   params_.scBand = juce::jlimit(kMinParam, kMaxParam, p.scBand);
   params_.scBandGain = juce::jlimit(kMinParam, kMaxParam, p.scBandGain);
   params_.detect = juce::jlimit(kMinParam, kMaxParam, p.detect);
+  params_.body = juce::jlimit(kMinParam, kMaxParam, p.body);
+  params_.presence = juce::jlimit(kMinParam, kMaxParam, p.presence);
+  params_.sat = juce::jlimit(kMinParam, kMaxParam, p.sat);
 
   ratioIdx_ = ratioIndexFromNorm(params_.ratio);
   atkIdx_ = atkRelIndexFromNorm(params_.attack);
@@ -114,6 +152,10 @@ void FetCompressor::setParams(const Params& p) {
   scLpHz_ = scLpHzFromNorm(params_.scLp);
   scBandHz_ = scBandHzFromNorm(params_.scBand);
   scBandGainDb_ = scBandGainDbFromNorm(params_.scBandGain);
+
+  bodyDb_ = shelfDbFromNorm(params_.body);
+  presDb_ = shelfDbFromNorm(params_.presence);
+  satIn_ = static_cast<float>(std::pow(10.0, 2.0 * kSatMaxDb * (params_.sat - 0.5) / 20.0));
 
   if (sampleRate_ <= 0.0)
     return;  // not prepared yet; process() is a no-op until prepare().
@@ -130,6 +172,13 @@ void FetCompressor::setParams(const Params& p) {
 
   updateBiquads(detA_);
   updateBiquads(detB_);
+
+  // Tone shelves: Body (low, 180 Hz) + Presence (high, 3.2 kHz). At 0 dB
+  // each shelf is the exact identity, so both at noon = true bypass.
+  for (ShelfPair* t : {&shelfL_, &shelfR_}) {
+    t->lo.setShelf(sampleRate_, kBodyHz, bodyDb_, kShelfQ, false);
+    t->hi.setShelf(sampleRate_, kPresenceHz, presDb_, kShelfQ, true);
+  }
 }
 
 float FetCompressor::detect(Detector& d, float drive) noexcept {
@@ -209,11 +258,21 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
 
     float oL = L * grL;
     float oR = R * grR;
-    // "All" ratio button: flat response + the added FET distortion.
+    // Sat: drive the non-compression stage. All mode keeps the measured
+    // 0.75/0.85 clip law (noon = the current behaviour); the other modes get
+    // the same shaper with the core gain made up, so noon is a transparent
+    // pass with a gentle ceiling above ~0.85.
     if (allMode_) {
-      oL = softClip(oL);
-      oR = softClip(oR);
+      oL = softClip(oL * satIn_);
+      oR = softClip(oR * satIn_);
+    } else {
+      oL = softClip(oL * satIn_) * kSatMake;
+      oR = softClip(oR * satIn_) * kSatMake;
     }
+    // Tone shelves: Body + Presence, post-compression.
+    oL = shelfL_.lo.process(shelfL_.hi.process(oL));
+    if (chR)
+      oR = shelfR_.lo.process(shelfR_.hi.process(oR));
 
     chL[n] = oL;
     if (chR)
