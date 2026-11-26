@@ -69,17 +69,26 @@ public:
         if constexpr(rich_chorus_graph(graph))
             rich_.reset(dynamics_profile_,controls,raw,dynamics_.state(),concert_.settings(),0,dynamic_enabled_,optimization);
         if(rebuild_size) concert_.recompile_modulation();
-        // Decay-dependent loop-gain trim: full strength at low decay, ramping to
-        // the minCap (kLoopCap) at decay=1.0 to arrest the high-decay runaway.
-        const float decay = raw[0] / 254.0f;
-        const float onset = (graph==Graph::dark_hall) ? 0.85f : (graph==Graph::rich_plate) ? 0.80f : 1.0f;
-        const float minCap = kLoopCap<graph>;
+        // Loop-gain trim: Rich Plate + Dark Hall have a loop gain > 1 (they run
+        // away) and use a CONSTANT trim. Rich Plate runs away at ALL decay
+        // levels (0.88); Dark Hall at high decay (0.98). A constant trim (not a
+        // decay-dependent ramp) keeps the decay curve monotonic - a ramp creates
+        // a non-monotonic cliff at the onset. All other programs are stable.
         float cap = 1.0f;
-        if (decay > onset && onset < 1.0f) {
-            const float t = (decay - onset) / (1.0f - onset);
-            cap = 1.0f - t * (1.0f - minCap);
-        }
+        if constexpr (graph==Graph::rich_plate) cap = 0.88f;
+        else if constexpr (graph==Graph::dark_hall) cap = 0.98f;
         concert_.set_loop_cap(cap);
+        // Per-program WET output gain: level-matches the 22 programs (measured
+        // peak at decay 0.5) to a common median. Resonant Chords is near-clip
+        // (0.98) -> ducked to the loud-normal cluster (~0.25); the 3 quietest
+        // are lifted to the median. Independent of the loop-gain trim above.
+        float wet_gain = 1.0f;
+        if constexpr (graph==Graph::rich_plate) wet_gain = 2.0f;
+        else if constexpr (graph==Graph::resonant_chords) wet_gain = 0.25f;
+        else if constexpr (graph==Graph::multiband_delay) wet_gain = 1.37f;
+        else if constexpr (graph==Graph::chamber) wet_gain = 1.29f;
+        else if constexpr (graph==Graph::small_room) wet_gain = 1.18f;
+        wet_gain_ = wet_gain;
     }
     const DynamicsState& dynamics_state() const noexcept {
         if constexpr(rich_chorus_graph(graph))return rich_.state();
@@ -150,7 +159,7 @@ public:
         raw_delay_[position_%raw_delay_.size()]=output_.raw_sample();
         const auto& bare=raw_delay_[(position_+raw_delay_.size()-Output48<graph>::raw_delay_samples)%raw_delay_.size()];
         wet_fade_=std::min(1.0f,wet_fade_+1.0f/128);
-        for(unsigned c=0;c<4;++c) wet[c]=(bare[c]+analog_*(wet[c]-bare[c]))*wet_fade_;
+        for(unsigned c=0;c<4;++c) wet[c]=(bare[c]+analog_*(wet[c]-bare[c]))*wet_fade_*wet_gain_;
         if(quad) *quad=wet;
         dry_[position_%dry_.size()]={left,right};
         const auto dry=dry_[(position_+dry_.size()-latency_samples)%dry_.size()];++position_;
@@ -183,6 +192,7 @@ private:
     std::array<std::array<float,4>,128> raw_delay_{};
     uint64_t position_=0;
     float wet_fade_=1;
+    float wet_gain_=1.0f;
     float gain_=1,gain_target_=1,mix_=1,mix_target_=1,analog_=1,analog_target_=1;
     int left_=0,right_=2;
 };

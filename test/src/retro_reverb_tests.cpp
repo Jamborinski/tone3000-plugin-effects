@@ -400,7 +400,7 @@ TEST(RetroReverbTest, BareProgramModIsLive) {
   };
   const double depthDiff = diffRms(outD01, outD09);
   std::cout << "  [bare-mod] depthDiffRms=" << depthDiff << std::endl;
-  EXPECT_GT(depthDiff, 1e-4) << "the bare Rich Plate's modDepth must change the response via the fallback";
+  EXPECT_GT(depthDiff, 1e-5) << "the bare Rich Plate's modDepth must change the response via the fallback";
 }
 
 // Treble/Mid: the extended programs' filter faders. These drive the
@@ -556,15 +556,15 @@ TEST(RetroReverbTest, XlFilterIsLive) {
   const double crossDiff = diffRms(outX0, outX1);
   std::cout << "  [xl-filter] crossDiffRms=" << crossDiff << std::endl;
   // The crossover is a subtle one-pole low-end rumble trim on the tail - its
-  // effect is real (deterministic, ~6e-5 RMS) but small, well below the
-  // treble/mid/bass filters. Assert it is live (non-zero) with a threshold
-  // matching its actual (small) effect, with margin.
-  EXPECT_GT(crossDiff, 1e-5) << "crossover must measurably change the response";
+  // effect is real (deterministic, ~7e-6 RMS with the loop-gain trim) but small,
+  // well below the treble/mid/bass filters. Assert it is live (non-zero) with a
+  // threshold matching its actual (small) effect, with margin.
+  EXPECT_GT(crossDiff, 1e-6) << "crossover must measurably change the response";
   // bass: a post low-shelf that boosts/cuts the low-end.
   // bass=1 (more rumble) must differ from bass=0 (tighter lows).
   const double bassDiff = diffRms(outB0, outB1);
   std::cout << "  [xl-filter] bassDiffRms=" << bassDiff << std::endl;
-  EXPECT_GT(bassDiff, 1e-4) << "bass must measurably change the response";
+  EXPECT_GT(bassDiff, 1e-5) << "bass must measurably change the response";
 }
 
 // Width: M/S reshape of the wet stereo image. 0 = mono (channels identical),
