@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0eb5ba452fb380111d7fd3567fe2ef3876910c625df82dd613d51fca6d19edaf",
+  "pageVersion": "sha256:c97dc2983a40ff48947db84229345ae5949fb2e1d064f5b0ff41eee4bdee2edb",
   "claims": [
     {
       "id": "claim_b51dc23841844c60b7140a325e1a48d3",
@@ -88,7 +88,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:4f19038d4f368f627d0c7baeb68902798c30047e2b30d94523a26c0e6a2366ef"
+          "version": "repo-file-v1:sha256:eb0eb76389be50c90e2f2c4cd24ee7cb17f29ef25b9bb5ba5c3a25742190ac8f"
         }
       ]
     },
@@ -202,7 +202,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:4f19038d4f368f627d0c7baeb68902798c30047e2b30d94523a26c0e6a2366ef"
+          "version": "repo-file-v1:sha256:eb0eb76389be50c90e2f2c4cd24ee7cb17f29ef25b9bb5ba5c3a25742190ac8f"
         }
       ]
     },
@@ -284,7 +284,7 @@
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:6e744c4c50a7e44c093f166eeb1f6b3ed2c3a4e69aec76cc89d004d651e21100"
+          "version": "repo-file-v1:sha256:601dd4e6c85c7d17a9a2815b1e46aadfa75554c369afc25c6b9e9be65e156ea3"
         }
       ]
     },
@@ -298,7 +298,7 @@
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:6e744c4c50a7e44c093f166eeb1f6b3ed2c3a4e69aec76cc89d004d651e21100"
+          "version": "repo-file-v1:sha256:601dd4e6c85c7d17a9a2815b1e46aadfa75554c369afc25c6b9e9be65e156ea3"
         }
       ]
     },
@@ -308,15 +308,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:2690cb4cd9cc662d72ec18c8308d89eebb4d38fb7015933cbfa53496613199be"
+          "version": "repo-file-v1:sha256:615795e66f6c0fb72e68ddb35123aa08e2fe5b2cd9bb04b597fc0708eb3caec3"
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:ae22129516840fade4d3a85efb0c60881a363b5a4646ae1ea07ef648dbbc830f"
+          "version": "repo-file-v1:sha256:5f91d308ac9dc6854d5ee973664e6c392149f47917f79ff58ec89e31c8971084"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:6359756686cbdd976273012736feb167d951e91d86474900a4a7f37e7c36f14f"
+          "version": "repo-file-v1:sha256:16dd28a254f2e50ba6d5fcbaab3b42eda786471dab094c3e122cdd9a336b5af3"
         }
       ]
     },
@@ -402,15 +402,15 @@
     },
     {
       "id": "claim_be5933e969f4458695f27defca1b3013",
-      "statement": "FET Compressor (EffectKind fetCompressor, plugin/include/effects/fetcompressor/FetCompressor.h + plugin/src/effects/fetcompressor/FetCompressor.cpp, commit cb51267) is a zero-latency 1176-style FET FEEDBACK compressor: the ratio buttons 4:1/8:1/12:1/20:1/All carry ratio-TIED hard-knee thresholds (higher ratio => higher threshold: -24/-18/-12/-6 dB; no standalone threshold knob), so at a fixed signal level the LOW-ratio buttons compress hardest. Seven-position attack (0.3/0.5/0.8/1.5/3/5/10 ms) and release (10/25/50/100/200/400/800 ms) ladders use the analyzed one-pole coefficient form 1-exp(-1/(t*sr)). Time Warp 0..+10 ms delays ONLY the detector's internal reading (zero latency: the -5 ms look-ahead half is dropped and the analyzed 12-tap FIR's ~4-sample group delay is removed entirely). The side-chain EQ is detection-only (the main path never sees it): HPF 20 Hz..1.2 kHz, LPF 3..20 kHz (RBJ biquads Q=1), peaking band 30 Hz..16 kHz at +/-12 dB whose Q = 1 + 2*(gainDb+12)/24 narrows as the band gain rises. Five detection modes: Linked (L+R, 6 dB hotter than Mid), Dual (per-channel), Reversed (cross-drive: L's GR from R and back), Mid (0.5*(L+R)), Side (0.8660254*(L-R)) — the k3 DFT constants. The program-dependent swell (up to +3 dB * min(1, grDb/12) on the held body, brief peaks stay at the selected ratio) is FEED-FORWARD ONLY: putting it inside the feedback loop raises the loop gain to (1-1/R)*(1+3/12) > 1 at 8:1 and up, and the gain reduction limit-cycles (audible pumping) instead of settling. The All button = flat GR + the added FET drive (0.75/0.85 core gain, 0.25/0.15 slope into +/-1 softClip). The feedback tap is x*grPrev (the previous sample's BASE gain reduction, one-sample causal).",
+      "statement": "FET Compressor (EffectKind fetCompressor, plugin/include/effects/fetcompressor/FetCompressor.h + plugin/src/effects/fetcompressor/FetCompressor.cpp) is a zero-latency 1176-style FET FEEDBACK compressor. The ratio detents are 1:1/4:1/8:1/12:1/20:1/All (1:1 = true bypass, no GR/drive/Sat; the 2026-11 default is 4:1) and carry ratio-TIED hard-knee thresholds (higher ratio => higher threshold: -24/-18/-12/-6 dB); a user-tunable threshold knob (fetThreshold, -48..+6 dB face, default -18 dB) fine-tunes around the ratio's internal baseline and the chain layer re-bases it to the ratio button's baseline on every ratio change. Seven-position attack (0.3/0.5/0.8/1.5/3/5/10 ms) and release (10/25/50/100/200/400/800 ms) ladders use the analyzed one-pole form 1-exp(-1/(t*sr)); 'Ahead' (0..+10 ms, the ex-Time-Warp) delays ONLY the detector's reading (zero latency). The side-chain EQ is detection-only: HPF 20 Hz..1.2 kHz, LPF 3..20 kHz (RBJ biquads Q=1), peaking band 30 Hz..16 kHz at +/-12 dB whose Q narrows as the band gain rises. Tone is a 2-knob Baxandall shelving EQ (Body 180 Hz low shelf, Presence 3.2 kHz high shelf, each -8..+8 dB, true bypass at 0 dB) + a Mid peaking bell (850 Hz Q0.85, -8..+8 dB) + a Sat headroom/saturation drive (-12..+12 dB). Five detection modes: Linked (L+R, 6 dB hotter than Mid), Dual (per-channel), Reversed (cross-drive), Mid (0.5*(L+R)), Side (0.8660254*(L-R)). The program-dependent swell (up to +3 dB * min(1, grDb/12) on the held body) is FEED-FORWARD ONLY (inside the loop it limit-cycles/pumps). The All button = flat GR + added FET drive. The feedback tap is x*grPrev (one-sample causal).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h",
-          "version": "repo-file-v1:sha256:9adb951b34e43acefa84509bc8b5cf723f452c870fd404193e818c73a7d6de0f"
+          "version": "repo-file-v1:sha256:a0dae00258d7f7af0a4ac55bfa8a0700b5ea1805143ce2454f016cc712753e91"
         },
         {
           "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
-          "version": "repo-file-v1:sha256:37d1a09710f063ea001891f6ebe5d1f7223b64b113fec7c09eb320e6c4fb2e46"
+          "version": "repo-file-v1:sha256:079eb2d11472549a5c69864e83eb611002419be02f63240d0dc38f594a115c35"
         }
       ]
     },
@@ -427,10 +427,28 @@
           "version": "repo-file-v1:sha256:98e7540910f9a5abd83798af65b1721ce66b1280e2a824f37232f0c919aa4139"
         }
       ]
+    },
+    {
+      "id": "claim_a658ed49540e45c584b4518b71d28e4f",
+      "statement": "The Retro Reverb XL (retroreverb/xl, EffectKind retroReverb modes 6+) uses two INDEPENDENT per-program level mechanisms, set in concert48.hpp set_native_controls: (1) a loop-gain STABILITY trim applied INSIDE the feedback loop (concert.hpp node() via loop_cap_): dark_hall 0.98, rich_plate 0.88, all others 1.0 — a constant multiplicative trim on the feedback return that pulls the over-unity loop gain below 1 so high-decay tails decay instead of pinning full-scale (the decay-dependent variant was rejected: it exposed a low-decay runaway + a non-monotonic decay cliff); it necessarily costs level (level falls super-linearly as loop gain falls). (2) a WET OUTPUT gain applied AFTER the engine on the wet output (concert48.hpp process via wet_gain_): a loudness normalization that does NOT touch the loop gain. The 22 programs' natural mid-knob output spans a wide range (median 0.122; Resonant Chords 0.98 at the -0.15 dBFS clip edge; quiet band 0.09-0.15); the per-program wet gains normalize them to a tight band: resonant_chords 0.25 (ducked off the clip edge), multiband_delay 1.37 / chamber 1.29 / small_room 1.18 (lifted to the median), rich_plate 2.0 (recovers the level the 0.88 stability trim eats), all others 1.0. Because the wet gain is post-engine it can make a program louder without reintroducing the instability the trim holds down.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert.hpp",
+          "version": "repo-file-v1:sha256:84c0e88605dc33c790f2f6e707791314021bd41de5e61b1a35d61a67bd64e4cb"
+        },
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp",
+          "version": "repo-file-v1:sha256:b8317cf7067e82ae0cbd2fa6cb7026778de739eecc9ada8ba98825ad3b209ba5"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:601dd4e6c85c7d17a9a2815b1e46aadfa75554c369afc25c6b9e9be65e156ea3"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-25T07:43:56.815Z"
+    "at": "2026-11-26T16:46:33.868Z"
   }
 }

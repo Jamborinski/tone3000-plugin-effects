@@ -31,6 +31,10 @@ sources:
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-8888a3cc8005ad18b4b97700
     resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
+  - id: openwiki-source-6c23a4b94ae8d6251039f6f5
+    resource: repo://plugin/include/effects/retroreverb/xl/concert.hpp
+  - id: openwiki-source-e467a1da613bf4f0e1f37915
+    resource: repo://plugin/include/effects/retroreverb/xl/concert48.hpp
   - id: openwiki-source-b0e24661fab1f1c9f8906b3b
     resource: repo://plugin/include/effects/reverb/digital/Reverb_Plate.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
@@ -95,10 +99,10 @@ sources:
     resource: repo://test/src/volume_tests.cpp
   - id: openwiki-source-01eb32605666555598830605
     resource: repo://test/src/wave_tests.cpp
-generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
+generated: { by: "pi", at: "2026-11-26T16:46:33.868Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-25T07:43:56.815Z
+    at: 2026-11-26T16:46:33.868Z
 ---
 
 
@@ -617,6 +621,51 @@ TailIsAudible, FeedbackIncreasesTail, SizeChangesResponse, ModIsLive,
 FullScaleBlockIsFinite) + the
 `ChainRoundTrip.OceanKnobsWrittenViaUiScaleSurviveResync` knob sweep
 (`test/src/effect_ui_scale_tests.cpp`).
+
+## Retro Reverb XL (`retroreverb/xl`) — 22-program bank verb: level normalization + stability trims
+
+A **standalone** 22-program vintage-verb reverb (EffectKind `retroReverb`, the
+modes 6+ in `RetroReVerb.cpp`), distinct from the 6-mode `Reverb.h` above. The
+engine is a bank of 22 ARU (additive-recurrent-unit) graphs
+(`plugin/include/effects/retroreverb/xl/graph_list.inc`, one `Native48<G>`
+per graph, `bank_data_xl.inc` holds the per-program coefficients/modulation/
+diffusion). The 48 kHz `Native48<G>` wrapper (`concert48.hpp`) downsamples to
+the native 20.48 kHz ARU rate, runs the integer network (`concert.hpp`), and
+upsamples back. Zero-latency, wet-only.
+
+**Two independent per-program level mechanisms** (the key distinction — do not
+conflate them):
+
+1. **Loop-gain stability trim** (applied *inside* the feedback loop, in
+   `concert.hpp` `node()` via `loop_cap_`, set from `concert48.hpp`
+   `set_native_controls`). Some programs have an over-unity feedback loop that
+   **runs away** (ramps to full scale and pins) at high decay. A constant
+   multiplicative trim on the feedback return pulls the effective loop gain
+   below 1 so the tail decays instead of pinning. Current values:
+   `dark_hall 0.98`, `rich_plate 0.88`, all others `1.0`. The trim is a
+   **stability** measure — it necessarily costs level (level falls
+   super-linearly as loop gain falls), so it is kept at the mildest value that
+   stops the runaway. A decay-*dependent* trim was tried and rejected: it
+   exposed a low-decay runaway (the trim is 1.0 at low decay) and produced a
+   non-monotonic decay cliff, so the trims are constant.
+2. **Wet output gain** (applied *after* the engine, on the wet output in
+   `concert48.hpp` `process` via `wet_gain_`, set from `set_native_controls`).
+   A **loudness** normalization, separate from the stability trim. The 22
+   programs' natural output levels span a wide range (measured at mid-knob,
+   0.5-amp burst: median 0.122; Resonant Chords 0.98 at the clip edge; the
+   quiet band 0.09–0.15). The per-program wet gains normalize them to a tight
+   band: `resonant_chords 0.25` (ducked off the −0.15 dBFS clip edge into the
+   ~0.25 "loud normal" cluster), `multiband_delay 1.37` / `chamber 1.29` /
+   `small_room 1.18` (lifted to the 0.122 median), `rich_plate 2.0` (recovers
+   the level the 0.88 stability trim eats), all others `1.0`. Because the wet
+   gain is applied *after* the engine it does **not** touch the loop gain —
+   it can make a program louder without reintroducing the instability the trim
+   is holding down.
+
+**Guards:** `test/src/retro_reverb_tests.cpp` (`RetroReverbTest` — 19 tests
+incl. `HighDecayTailDecays` (the runaway guard: 14 previously-unstable modes
+at decay 0.9/1.0 must decay, not pin full-scale), `XlFilterIsLive`,
+`AllProgramsProduceSignal`, `AllProgramsBoundedFinite`).
 
 ## Cross-references
 
