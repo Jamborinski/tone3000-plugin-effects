@@ -69,6 +69,17 @@ public:
         if constexpr(rich_chorus_graph(graph))
             rich_.reset(dynamics_profile_,controls,raw,dynamics_.state(),concert_.settings(),0,dynamic_enabled_,optimization);
         if(rebuild_size) concert_.recompile_modulation();
+        // Decay-dependent loop-gain trim: full strength at low decay, ramping to
+        // the minCap (kLoopCap) at decay=1.0 to arrest the high-decay runaway.
+        const float decay = raw[0] / 254.0f;
+        const float onset = (graph==Graph::dark_hall) ? 0.85f : (graph==Graph::rich_plate) ? 0.80f : 1.0f;
+        const float minCap = kLoopCap<graph>;
+        float cap = 1.0f;
+        if (decay > onset && onset < 1.0f) {
+            const float t = (decay - onset) / (1.0f - onset);
+            cap = 1.0f - t * (1.0f - minCap);
+        }
+        concert_.set_loop_cap(cap);
     }
     const DynamicsState& dynamics_state() const noexcept {
         if constexpr(rich_chorus_graph(graph))return rich_.state();

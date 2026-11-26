@@ -24,11 +24,13 @@ namespace retroreverb::xl {
 // for overflow prevention (clipping artifacts). The per-graph runaway is
 // arrested by the kLoopCap trim below, not by a hotter per-graph drive.
 static constexpr float kSoftClipDrive = 1.5f;
-// Per-graph feedback loop-gain trim: mildest factor that keeps the extreme-decay
-// runaway below unity loop gain (the tanh drive cannot arrest a below-knee runaway).
+// Per-graph feedback loop-gain MIN cap: mildest factor that keeps the
+// extreme-decay runaway below unity loop gain (the tanh drive cannot arrest a
+// below-knee runaway). The runtime member loop_cap_ ramps from 1.0 (full
+// strength) to this min value as decay approaches 1.0.
 template<Graph g> static constexpr float kLoopCap =
     (g==Graph::dark_hall) ? 0.98f :
-    (g==Graph::rich_plate) ? 0.94f :
+    (g==Graph::rich_plate) ? 0.88f :
     1.0f;
 // Prepared control data, deliberately separate from the native graph. This
 // desktop-only type is not included by the Daisy engine or its bank format.
@@ -108,6 +110,7 @@ public:
     void set_dark_stability(float original) noexcept {
         if constexpr(graph==Graph::dark_hall) {stability_.amount(original);stability_.update(settings_);}
     }
+    void set_loop_cap(float cap) noexcept { loop_cap_ = cap; }
     uint32_t dark_stability_gain() const noexcept {return stability_.gain();}
     void reset() noexcept {
         settings_=base_settings_;
@@ -211,7 +214,7 @@ private:
         auto operand=int32_t(registers_[RA])*8;
         if constexpr(graph==Graph::dark_hall && (Row==41 || Row==42 || Row==94 || Row==95))
             operand=decltype(operand)(stability_.apply(operand));
-        operand=int32_t(float(operand)*kLoopCap<graph>);
+        operand=int32_t(float(operand)*loop_cap_);
         const float scaled=float(operand)*kSoftClipDrive/262144.0f;
         operand=int32_t(std::tanh(scaled)*(262144.0f/kSoftClipDrive));
         edge(previous_magnitude_&3,previous_negative_,!Shift,operand,false);
@@ -227,6 +230,7 @@ private:
     std::array<float,rows> coeff_smooth_{};
     bool coeff_init_=false;
     std::array<bool,rows> is_mod_row_{};
+    float loop_cap_ = 1.0f;
     DarkHallStability stability_;
     ModulationProfile modulation_{};
     ModulationState initial_modulation_{};
