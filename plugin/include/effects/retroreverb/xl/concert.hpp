@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <type_traits>
 #include "modulation.hpp"
@@ -19,6 +20,16 @@
 #endif
 
 namespace retroreverb::xl {
+// In-loop soft-clip drive for the feedback-return operand: uniform tanh drive
+// for overflow prevention (clipping artifacts). The per-graph runaway is
+// arrested by the kLoopCap trim below, not by a hotter per-graph drive.
+static constexpr float kSoftClipDrive = 1.5f;
+// Per-graph feedback loop-gain trim: mildest factor that keeps the extreme-decay
+// runaway below unity loop gain (the tanh drive cannot arrest a below-knee runaway).
+template<Graph g> static constexpr float kLoopCap =
+    (g==Graph::dark_hall) ? 0.98f :
+    (g==Graph::rich_plate) ? 0.96f :
+    1.0f;
 // Prepared control data, deliberately separate from the native graph. This
 // desktop-only type is not included by the Daisy engine or its bank format.
 template<unsigned Rows> struct NetworkSettings {
@@ -174,6 +185,9 @@ private:
         auto operand=int32_t(registers_[RA])*8;
         if constexpr(graph==Graph::dark_hall && (Row==41 || Row==42 || Row==94 || Row==95))
             operand=decltype(operand)(stability_.apply(operand));
+        operand=int32_t(float(operand)*kLoopCap<graph>);
+        const float scaled=float(operand)*kSoftClipDrive/262144.0f;
+        operand=int32_t(std::tanh(scaled)*(262144.0f/kSoftClipDrive));
         edge(previous_magnitude_&3,previous_negative_,!Shift,operand,false);
         if constexpr(Transfer) result_=int16_t(sum()>>3);
         const int coefficient=settings_.coefficients[Row];

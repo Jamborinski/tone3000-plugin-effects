@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include "size.hpp"
@@ -160,9 +161,11 @@ struct ControlProfile {
                 }
                 case ControlKind::mid_decay: {
                     const unsigned mid=decay_index(raw),lf=std::max(1u,unsigned(values[slot.cell-1])>>3);
+                    // front-load: loop gain rises faster at low knob positions, spreading the convex decay range
+                    const unsigned loop_gain = 1 + (unsigned)(31.0 * std::pow(double(mid) / 32.0, 0.5) + 0.5);
                     for(unsigned t=0;t<slot.group[0].count;++t) {
                         const auto& target=slot.group[0].targets[t];
-                        if(!target.meta) {set_magnitude(settings,target,mid);continue;}
+                        if(!target.meta) {set_magnitude(settings,target,loop_gain);continue;}
                         const auto magnitude=decay_coefficient(target.meta,mid);set_magnitude(settings,target,magnitude);
                         if(target.meta&64) {
                             const int coefficient=int(decay_coefficient(target.second_meta,lf))-int(magnitude);
