@@ -361,6 +361,16 @@ std::map<Key, String> buildTable() {
   t[Key::studioDelayTapB] = knobDesktop("Tap B", "the second extra delay tap (on/off): an echo at a third of the base time. Part of the 4-tap multi-tap (A-D) that layers extra echoes for a denser tail.");
   t[Key::studioDelayTapC] = knobDesktop("Tap C", "the third extra delay tap (on/off): an echo at 1.5x the base time (a longer, trailing echo). Part of the 4-tap multi-tap (A-D).");
   t[Key::studioDelayTapD] = knobDesktop("Tap D", "the fourth extra delay tap (on/off): an echo at 2x the base time (the longest trailing echo). Part of the 4-tap multi-tap (A-D).");
+  // BBD Delay (the analog bucket-brigade delay)
+  t[Key::addEffectBbdDelay] =
+      U("Add BBD Delay: insert an analog bucket-brigade delay in this slot. Right-click to tune time, feedback, tone, warble rate/depth, width, grain and dirt.");
+  t[Key::effectBbdDelay] = U("BBD Delay setting: adjust the value for this analog bucket-brigade delay block.");
+  t[Key::bbdDelayTone] = knobDesktop("Tone", "the damping on the repeat path: 0 = bright, 1 = dark, muted paper-tape tone.");
+  t[Key::bbdDelayModRate] = knobDesktop("ModRate", "the BBD warble SPEED: how fast the bucket-brigade stage clock wobbles (the slow analog flutter).");
+  t[Key::bbdDelayModDepth] = knobDesktop("Mod", "the BBD warble DEPTH: how hard the stage clock wobbles (the thickness of the analog smear).");
+  t[Key::bbdDelayWidth] = knobDesktop("Width", "stereo width of the BBD output: 0 = centre, 1 = wide.");
+  t[Key::bbdDelayGrain] = knobDesktop("Grain", "analog allpass coloration of the BBD stages: 0 = clean (allpass bypassed, digital-timed), 1 = full BBD smear.");
+  t[Key::bbdDelayDirt] = knobDesktop("Dirt", "analog saturation on the BBD loop: 0 = clean, 1 = grungy.");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");

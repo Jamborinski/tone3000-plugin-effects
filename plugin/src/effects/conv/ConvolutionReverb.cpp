@@ -556,6 +556,8 @@ bool ConvolutionReverb::loadBuffer(const juce::AudioBuffer<float>& src,
   return lastError_.isEmpty() && hasIr();
 }
 
+void ConvolutionReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
 void ConvolutionReverb::setParams(const Params& p) {
   const bool shapeChanged =
       p.startS != params_.startS || p.endS != params_.endS ||
@@ -574,6 +576,12 @@ void ConvolutionReverb::setParams(const Params& p) {
   params_.fadeOutCurve = juce::jlimit(0.0, 1.0, params_.fadeOutCurve);
   params_.mod = juce::jlimit(0.0, 1.0, params_.mod);
   // mod is LIVE (the wet-tail modulation stage gates on it per pass).
+
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): 0 at
+  // width=0, kMaxHaasSamples at width=1. The L lane reads the wet δ samples
+  // earlier (the R lane reads the current wet), so the two 1-ch lanes
+  // genuinely differ; inert on 2ch buffers (their width is the M/S fold).
+  laneOff_ = static_cast<int>(kMaxHaasSamples * params_.width);
 
   // Live wet path: smoothed Gain (0.5 = 0 dB), pre-delay width.
   gainSmoother_.setTargetValue(
@@ -659,6 +667,12 @@ void ConvolutionReverb::prepare(double rate) {
 }
 
 void ConvolutionReverb::reset() {
+  // House reset contract: no stale state may leak into the first pass. The
+  // rings (pre / haas / mod) are kept -- their contents are PAST wet/input,
+  // still correct for any delay width. The per-lane Haas ring is zeroed: a
+  // fresh pass must not read a stale lane offset's history.
+  std::fill(std::begin(laneBuf_), std::end(laneBuf_), 0.0f);
+  lanePos_ = 0;
   if (!hasIr() || rate_ <= 0.0)
     return;
   // House reset contract: a fresh engine, no stale wet leaking. The rings
@@ -917,6 +931,25 @@ void ConvolutionReverb::process(juce::AudioBuffer<float>& buffer) {
       fadePos_ = std::min(1.0f, fadePos_ + static_cast<float>(step));
       if (fadePos_ >= 1.0f && dying_ == dying)
         dying_ = nullptr;
+    }
+  }
+
+  // 6. Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L
+  //    lane reads the FINAL wet δ samples earlier (the ring holds PAST wet;
+  //    strictly causal, no look-ahead), the R lane reads the current wet, so
+  //    the two 1-ch lane instances produce genuinely different L/R. δ =
+  //    kMaxHaasSamples * width (0 at width 0 → L == R). Inert on 2ch buffers
+  //    (their width is the M/S fold above) and at width 0 (laneOff_ == 0).
+  //    Applied LAST so it offsets the complete wet (serving + dying tail).
+  if (ch == 1 && laneOff_ > 0) {
+    float* w = buffer.getWritePointer(0);
+    const uint32_t off = static_cast<uint32_t>(laneOff_);
+    for (int i = 0; i < n; ++i) {
+      const float cur = w[i];
+      if (lane_ == 0)
+        w[i] = laneBuf_[(lanePos_ + 64u - off) & 63u];
+      laneBuf_[lanePos_ & 63u] = cur;
+      lanePos_ = (lanePos_ + 1u) & 63u;
     }
   }
 }

@@ -169,6 +169,17 @@ struct ChainItem {
   bool studioDelayTapA = false, studioDelayTapB = false,
        studioDelayTapC = false, studioDelayTapD = false;
   double studioDelayModRate = 0.5;  // 0..1 -> Hz
+  // BBD Delay (EffectKind::BbdDelay): the analog bucket-brigade delay.
+  // All params normalised 0..1 except mode (mirrors ChainBlock.h defaults).
+  int bbdDelayMode = 0;              // 0..3 (BbdDelay::kNumModes)
+  double bbdDelayTime = 0.5;         // 0..1 -> delay ms
+  double bbdDelayFeedback = 0.4;     // 0..1 -> loop gain
+  double bbdDelayTone = 0.5;         // 0..1 -> damping
+  double bbdDelayModRate = 0.5;      // 0..1 -> BBD warble rate
+  double bbdDelayModDepth = 0.5;     // 0..1 -> BBD warble depth
+  double bbdDelayWidth = 0.5;        // 0..1 -> stereo width
+  double bbdDelayGrain = 1.0;        // 0..1 -> allpass coloration (0 = bypass)
+  double bbdDelayDirt = 0.0;         // 0..1 -> saturation
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

@@ -18,6 +18,7 @@ const Kind kKindDelay = {juce::Colour(62, 207, 142), custom_icons::kFxDelay, "De
 // Studio Delay is a delay block (reuses the delay icon) in a lighter teal so it
 // reads as its own node distinct from the plain Delay.
 const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), audio_icons::kDelayNode, "Studio Delay"};
+const Kind kKindBbdDelay = {juce::Colour(62, 207, 142), audio_icons::kBbdNode, "BBD Delay"};
 // Overdrive: an orange drive node (same border as the NAM pedal captures) with
 // the stompbox pedal-face art (kOverdrive/kOverdriveNode via audioNodeIconFor).
 const Kind kKindOverdrive = {juce::Colour(240, 130, 50), custom_icons::kFxOverdrive, "Overdrive"};
@@ -45,6 +46,7 @@ const Kind kKindNamAmp = {juce::Colour(240, 130, 50), custom_icons::kFxTone, "NA
 const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "delay") return kKindDelay;
   if (effectKind == "studioDelay") return kKindStudioDelay;
+  if (effectKind == "bbdDelay") return kKindBbdDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
   if (effectKind == "retroreverb") return kKindRetroReverb;
   if (effectKind == "chorus") return kKindChorus;
@@ -63,7 +65,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
 }
 
 std::vector<juce::String> Model::paletteKinds() {
-  return {"delay", "studioDelay", "overdrive", "retroreverb", "chorus", "tremolo", "compressor", "fetCompressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
+  return {"delay", "studioDelay", "bbdDelay", "overdrive", "retroreverb", "chorus", "tremolo", "compressor", "fetCompressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
 }
 
 const char* Model::paletteLabel(const juce::String& effectKind) {

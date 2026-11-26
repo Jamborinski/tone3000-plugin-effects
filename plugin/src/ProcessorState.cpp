@@ -294,6 +294,16 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("retroReverbModRate", block.retroReverbModRate, nullptr);
       blockState.setProperty("retroReverbModDepth", block.retroReverbModDepth, nullptr);
       blockState.setProperty("retroReverbDirt", block.retroReverbDirt, nullptr);
+      // BbdDelay (EffectKind::BbdDelay) -- all stored 0..1 except mode.
+      blockState.setProperty("bbdDelayMode", block.bbdDelayMode, nullptr);
+      blockState.setProperty("bbdDelayTime", block.bbdDelayTime, nullptr);
+      blockState.setProperty("bbdDelayFeedback", block.bbdDelayFeedback, nullptr);
+      blockState.setProperty("bbdDelayTone", block.bbdDelayTone, nullptr);
+      blockState.setProperty("bbdDelayModRate", block.bbdDelayModRate, nullptr);
+      blockState.setProperty("bbdDelayModDepth", block.bbdDelayModDepth, nullptr);
+      blockState.setProperty("bbdDelayWidth", block.bbdDelayWidth, nullptr);
+      blockState.setProperty("bbdDelayGrain", block.bbdDelayGrain, nullptr);
+      blockState.setProperty("bbdDelayDirt", block.bbdDelayDirt, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
       blockState.setProperty("compKnee", block.compKnee, nullptr);
@@ -608,6 +618,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverbModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModRate", 0.25)));
       block.retroReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModDepth", 0.4)));
       block.retroReverbDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDirt", 0.0)));
+      // BbdDelay (all 0..1 except mode).
+      block.bbdDelayMode = juce::jlimit(0, BbdDelay::kNumModes - 1, static_cast<int>(blockState.getProperty("bbdDelayMode", 0)));
+      block.bbdDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime", 0.5)));
+      block.bbdDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayFeedback", 0.4)));
+      block.bbdDelayTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTone", 0.5)));
+      block.bbdDelayModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayModRate", 0.5)));
+      block.bbdDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayModDepth", 0.5)));
+      block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
+      block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 1.0)));
+      block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
       // SpringReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSize", 0.5)));
       block.springResonance = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springResonance", 0.65)));
@@ -783,6 +803,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioDelay.setParams(block.studioDelayParams());
       block.overdrive.setParams(block.overdriveParams());
       block.retroReverb.setParams(block.retroReverbParams());
+      block.bbdDelay.setParams(block.bbdDelayParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,

@@ -187,6 +187,19 @@ ChainItem parseItem(const juce::var& v) {
     item.studioDelayTapC = num(v["params"], "studioDelayTapC", 0.0) >= 0.5;
     item.studioDelayTapD = num(v["params"], "studioDelayTapD", 0.0) >= 0.5;
     item.studioDelayModRate = num(v["params"], "studioDelayModRate", 0.5);
+    // BBD Delay block controls: mode int + 0..1 fractions (ChainBlock.h
+    // defaults) so the displayed knob values survive UiClock resync.
+    item.bbdDelayMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(BbdDelay::kNumModes) - 1.0,
+        num(v["params"], "bbdDelayMode", 0)));
+    item.bbdDelayTime = num(v["params"], "bbdDelayTime", 0.5);
+    item.bbdDelayFeedback = num(v["params"], "bbdDelayFeedback", 0.4);
+    item.bbdDelayTone = num(v["params"], "bbdDelayTone", 0.5);
+    item.bbdDelayModRate = num(v["params"], "bbdDelayModRate", 0.5);
+    item.bbdDelayModDepth = num(v["params"], "bbdDelayModDepth", 0.5);
+    item.bbdDelayWidth = num(v["params"], "bbdDelayWidth", 0.5);
+    item.bbdDelayGrain = num(v["params"], "bbdDelayGrain", 1.0);
+    item.bbdDelayDirt = num(v["params"], "bbdDelayDirt", 0.0);
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

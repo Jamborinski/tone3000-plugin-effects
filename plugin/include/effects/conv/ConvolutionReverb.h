@@ -192,6 +192,10 @@ class ConvolutionReverb {
   // depth scales with Width (0 = mono center, 1 = full spread).
   static constexpr double kHaasDelayMs = 3.5;
   static constexpr double kHaasDepth = 0.55;
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
+  // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
+  // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).
+  static constexpr int kMaxHaasSamples = 12;
   // Wet peak management (behind the scenes, no user knob, never baked): a
   // fixed soft-knee ceiling on the serving engine's wet, applied LAST in
   // process() (after Width/Gain/Mod). Shape: a small flat lift at low
@@ -286,6 +290,10 @@ class ConvolutionReverb {
   // message thread: live params. IR-shaping members (startS / endS / pitch
   // / fades) rebuild the engine; pre / gain / width apply live.
   void setParams(const Params& p);
+
+  /** Lane hint (0 = left, 1 = right): picks the per-lane Haas read offset so
+      the two stereo-chain 1-ch lanes produce genuinely different L/R wet. */
+  void setLane(int lane);
 
   // prepareToPlay / sample-rate change: sizes the pre-delay ring and gives
   // the engine a fresh build at the new rate (JUCE re-samples the IR to the
@@ -441,6 +449,15 @@ class ConvolutionReverb {
   std::vector<float> haasBuf_;
   int haasCap_ = 0;
   size_t haasPos_ = 0;
+
+  // Per-lane Haas ring (1ch / stereo-chain width, the BBD law): a 64-sample
+  // wet history the L lane reads δ samples earlier so the two 1-ch lane
+  // instances genuinely differ. Audio-owned; zeroed in reset(). δ (laneOff_)
+  // <= kMaxHaasSamples (12), so 64 always covers it with margin.
+  float laneBuf_[64] = {};
+  uint32_t lanePos_ = 0;
+  int lane_ = 0;     // 0 = left, 1 = right (setLane hint)
+  int laneOff_ = 0;  // per-lane Haas offset in samples (0..kMaxHaasSamples)
 
   // House gain law (Processor.h:967 SmoothedValue idiom): message-thread
   // target plus per-sample audio-thread advance at ~5 ms.

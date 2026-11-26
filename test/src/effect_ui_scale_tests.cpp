@@ -719,3 +719,45 @@ TEST(ConvTrimScaleTest, CapIsRawLengthRoundedUp) {
     EXPECT_NEAR(knobFromStored(sc, sc.toDisplay(n)), n, 1e-9);
   }
 }
+
+// BBD Delay (EffectKind::BbdDelay) knob-sweep gate: the 7 face knobs all
+// store 0..1 fractions (the engine maps Time 0..1 -> samples internally; the
+// Time face is bbdDelayTimeMs -- ms DISPLAY, identity 0..1 STORAGE -- so a
+// ms-store scale like delayTimeMs would blow the engine's 0..1 clamp and snap
+// the knob to max on resync). Values are written through the storage contract
+// (knobToStored, exactly what the tile does) and every sweep position must
+// land inside the engine clamp and round-trip back to the same knob position
+// on resync (ui-wiring NEW-KNOB GATE).
+TEST(ChainRoundTrip, BbdDelayKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  struct Knob {
+    const t3k::ui::KnobScale* scale;
+    const char* param;
+  };
+  const Knob knobs[] = {
+      {&scales::bbdDelayTimeMs(), "bbdDelayTime"},
+      {&scales::delayFeedback(), "bbdDelayFeedback"},
+      {&scales::fraction01(), "bbdDelayTone"},
+      {&scales::fraction01(), "bbdDelayModRate"},
+      {&scales::fraction01(), "bbdDelayModDepth"},
+      {&scales::fraction01(), "bbdDelayWidth"},
+      {&scales::fraction01(), "bbdDelayDirt"},
+  };
+  for (const auto& k : knobs) {
+    for (double n : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      const double written = knobToStored(*k.scale, n);
+      ASSERT_TRUE(proc.setBlockParam(id, k.param, written))
+          << k.param << " @ " << n;
+      const double stored = paramFromState(proc.getChainState(-1), k.param);
+      EXPECT_TRUE(stored >= -1e-9 && stored <= 1.0 + 1e-9)
+          << k.param << " @ " << n << " stored " << stored;
+      EXPECT_TRUE(near(stored, written)) << k.param << " @ " << n;
+      EXPECT_TRUE(near(knobFromStored(*k.scale, stored), n))
+          << k.param << " resync @ " << n;
+    }
+  }
+}

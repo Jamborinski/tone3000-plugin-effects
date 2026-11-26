@@ -128,6 +128,30 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::onOff(), "studioDelayTapD", "Tap D", b.studioDelayTapD ? 1.0 : 0.0,
          help::Key::studioDelayTapD},
     };
+  if (k == "bbdDelay")
+    return {
+        // 8-knob face (mode stays off the face; the engine maps the stored
+        // 0..1 fraction to samples internally). Time shows the SAME ms the
+        // engine delays by (bbdDelayTimeMs, identity 0..1 storage) -- not
+        // fraction01 (%), and not delayTimeMs whose ms store would blow the
+        // engine's 0..1 clamp and snap the knob back on resync).
+        {&scales::bbdDelayTimeMs(), "bbdDelayTime", "Time", b.bbdDelayTime,
+         help::Key::effectTime},
+        {&scales::delayFeedback(), "bbdDelayFeedback", "Fb", b.bbdDelayFeedback,
+         help::Key::effectFeedback},
+        {&scales::fraction01(), "bbdDelayTone", "Tone", b.bbdDelayTone,
+         help::Key::bbdDelayTone},
+        {&scales::fraction01(), "bbdDelayModRate", "ModRate", b.bbdDelayModRate,
+         help::Key::bbdDelayModRate},
+        {&scales::fraction01(), "bbdDelayModDepth", "Mod", b.bbdDelayModDepth,
+         help::Key::bbdDelayModDepth},
+        {&scales::fraction01(), "bbdDelayWidth", "Width", b.bbdDelayWidth,
+         help::Key::bbdDelayWidth},
+        {&scales::fraction01(), "bbdDelayGrain", "Grain", b.bbdDelayGrain,
+         help::Key::bbdDelayGrain},
+        {&scales::fraction01(), "bbdDelayDirt", "Dirt", b.bbdDelayDirt,
+         help::Key::bbdDelayDirt},
+    };
   if (k == "overdrive")
     return {
         // 9-pedal drive multimeter (see Overdrive.h): the shared sub-engine

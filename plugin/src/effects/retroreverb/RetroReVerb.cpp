@@ -61,6 +61,8 @@ void RetroReverb::prepare(double sampleRate) {
   setParams(params_);
 }
 
+void RetroReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
 void RetroReverb::reset() {
   if (!prepared_) return;
   const auto* bank = loadSharedBank();
@@ -73,6 +75,9 @@ void RetroReverb::reset() {
   lpf_y1_l_ = lpf_y1_r_ = 0.0f;
   hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
   sh_low_l_ = sh_low_r_ = 0.0f;
+  // Per-lane Haas ring: no stale offset history may leak into the first pass.
+  for (int i = 0; i < 64; ++i) laneBuf_[i] = 0.0f;
+  lanePos_ = 0;
 }
 
 void RetroReverb::setParams(const Params& next) {
@@ -89,6 +94,11 @@ void RetroReverb::setParams(const Params& next) {
   params_.modDepth = juce::jlimit(0.0, 1.0, params_.modDepth);
   params_.dirt = juce::jlimit(0.0, 1.0, params_.dirt);
   params_.width = juce::jlimit(0.0, 1.0, params_.width);
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): 0 at
+  // width=0, kMaxHaasSamples at width=1. The L lane reads the wet δ samples
+  // earlier (the R lane reads the current wet), so the two 1-ch lanes
+  // genuinely differ; inert on 2ch buffers (their width is the M/S fold).
+  laneOff_ = static_cast<int>(kMaxHaasSamples * params_.width);
   if (!prepared_) return;
   // Reset the post-filter state (treble LPF, crossover HPF, bass low-shelf) so
   // a fader move doesn't click: the filters' internal state is from the old
@@ -242,6 +252,19 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
     // this, so the clamp is only active during a runaway.
     outLeft = std::clamp(outLeft, -1.0f, 1.0f);
     outRight = std::clamp(outRight, -1.0f, 1.0f);
+    // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L
+    // lane reads the wet δ samples earlier (the ring holds PAST wet; strictly
+    // causal, no look-ahead), the R lane reads the current wet, so the two
+    // 1-ch lane instances produce genuinely different L/R. δ =
+    // kMaxHaasSamples * width (0 at width 0 → L == R). Inert on 2ch buffers
+    // (their width is the M/S reshape above) and at width 0 (laneOff_ == 0).
+    if (numChannels == 1 && laneOff_ > 0) {
+      const float cur = outLeft;
+      if (lane_ == 0)
+        outLeft = laneBuf_[(lanePos_ + 64u - static_cast<uint32_t>(laneOff_)) & 63u];
+      laneBuf_[lanePos_ & 63u] = cur;
+      lanePos_ = (lanePos_ + 1u) & 63u;
+    }
     if (numChannels > 0) buffer.setSample(0, s, outLeft);
     if (numChannels > 1) buffer.setSample(1, s, outRight);
   }

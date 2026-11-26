@@ -68,6 +68,10 @@ class RetroReverb {
   static constexpr int kMaxChannels = 2;
   static constexpr int kNumModes = 28;  // 6 base + 22 extended programs
   static constexpr double kSampleRate = 48000.0;
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
+  // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
+  // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).
+  static constexpr int kMaxHaasSamples = 12;
 
   static const char* modeName(int index);
 
@@ -89,6 +93,9 @@ class RetroReverb {
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
+  /** Lane hint (0 = left, 1 = right): picks the per-lane Haas read offset so
+      the two stereo-chain 1-ch lanes produce genuinely different L/R wet. */
+  void setLane(int lane);
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const { return 0; }
   const Params& params() const { return params_; }
@@ -125,4 +132,12 @@ class RetroReverb {
   float lpfA_prev_ = 0.1f, hpfA_prev_ = 0.001f;
   float hpfC0_prev_ = 1.002f, hpfC1_prev_ = -1.002f, hpfC2_prev_ = -0.002f;
   float shGain_prev_ = 1.0f, shA_prev_ = 0.05f;
+  // Per-lane Haas ring (1ch / stereo-chain width, the BBD law): a 64-sample
+  // wet history the L lane reads δ samples earlier so the two 1-ch lane
+  // instances genuinely differ. Audio-owned; zeroed in reset(). δ (laneOff_)
+  // <= kMaxHaasSamples (12), so 64 always covers it with margin.
+  float laneBuf_[64] = {};
+  uint32_t lanePos_ = 0;
+  int lane_ = 0;     // 0 = left, 1 = right (setLane hint)
+  int laneOff_ = 0;  // per-lane Haas offset in samples (0..kMaxHaasSamples)
 };

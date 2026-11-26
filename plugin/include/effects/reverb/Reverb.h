@@ -658,6 +658,10 @@ class Reverb {
     double loCut = 0.0;
   };
 
+  /** Lane hint (0 = left, 1 = right): picks the per-lane Haas read offset so
+      the two stereo-chain 1-ch lanes produce genuinely different L/R wet. */
+  void setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
   void prepare(double sampleRate) {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
     modPhase_ = 0.0;  // start the Mod LFO at phase 0
@@ -741,8 +745,11 @@ class Reverb {
     for (auto& ch : lines_)
       for (auto& L : ch) L.clear();
     modPhase_ = 0.0;  // restart the Mod LFO
-    whWrite_ = 0;  // R3: width-Haas mid history ring
+    whWrite_ = 0;
     for (size_t i = 0; i < whRing_.size(); ++i) whRing_[i] = 0.0f;
+    // Per-lane Haas ring: no stale offset history may leak into the first pass.
+    for (int i = 0; i < 64; ++i) laneBuf_[i] = 0.0f;
+    lanePos_ = 0;
     for (int c = 0; c < kMaxChannels; ++c) {
       boingRe_[c] = 0.0f; boingIm_[c] = 0.0f; dripEnv_[c] = 0.0f; splashLp_[c] = 0.0f;
       onsetEnv_[c] = 0.0f; whipLp_[c] = 0.0f; plateOnsetLp_[c] = 0.0f;
@@ -1042,6 +1049,12 @@ class Reverb {
     widthHaasOn_ = (params_.width > 0.0) && (sampleRate_ > 0.0);
     widthHaasDelay_ = static_cast<size_t>(
         std::max(1, static_cast<int>(kWidthHaasDelayMs * 0.001 * sampleRate_)));  // 168 @48k
+    // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): 0 at
+    // width=0, kMaxHaasSamples at width=1. The L lane reads the wet δ samples
+    // earlier (the R lane reads the current wet), so the two 1-ch lanes
+    // genuinely differ; inert on 2ch buffers (their width is the M/S fold /
+    // post-mix Haas above) and at width 0 (applyLaneHaas never enters).
+    laneOff_ = static_cast<int>(kMaxHaasSamples * params_.width);
   }
 
   // Width (R3, 2026-10-15) -- the convolver's own Haas law, shared by every
@@ -1055,6 +1068,10 @@ class Reverb {
   // Bit-exact no-op when width == 0 or on 1ch (never entered).
   static constexpr double kWidthHaasDelayMs = 3.5;   // mirrors ConvolutionReverb.h kHaasDelayMs
   static constexpr double kWidthHaasDepth = 0.55;    // mirrors ConvolutionReverb.h kHaasDepth
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
+  // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
+  // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).
+  static constexpr int kMaxHaasSamples = 12;
   // R3, 1ch buffers (production per-lane) AND 2ch buffers: the tap scale is
   // the SAME as pre-R3 (ch-0 shorter by 0.05*width, ch-1 longer) so the
   // comb taps are unchanged. The 2ch buffer additionally gets the convolver
@@ -1082,6 +1099,27 @@ class Reverb {
       wpos = (wpos + 1u) & msk;
     }
     whWrite_ = wpos;
+  }
+
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
+  // reads the wet δ samples earlier (the ring holds PAST wet; strictly
+  // causal, no look-ahead), the R lane reads the current wet, so the two 1-ch
+  // lane instances produce genuinely different L/R. δ = kMaxHaasSamples * width
+  // (0 at width 0 → L == R). Inert on 2ch buffers (their width is the M/S fold
+  // / post-mix Haas above) and at width 0 (laneOff_ == 0, never entered). Called
+  // LAST in every process() arm, so it offsets the complete wet.
+  void applyLaneHaas(juce::AudioBuffer<float>& buffer) {
+    if (buffer.getNumChannels() != 1 || laneOff_ <= 0) return;
+    const int n = buffer.getNumSamples();
+    float* w = buffer.getWritePointer(0);
+    const uint32_t off = static_cast<uint32_t>(laneOff_);
+    for (int i = 0; i < n; ++i) {
+      const float cur = w[i];
+      if (lane_ == 0)
+        w[i] = laneBuf_[(lanePos_ + 64u - off) & 63u];
+      laneBuf_[lanePos_ & 63u] = cur;
+      lanePos_ = (lanePos_ + 1u) & 63u;
+    }
   }
 
   int latencySamples() const {
@@ -1115,6 +1153,7 @@ class Reverb {
     if (springOn) {
       processSpring(buffer);
       applyWidthHaas(buffer);
+      applyLaneHaas(buffer);
       if (sharedOn_) processSharedModSmear(buffer);
       return;
     }
@@ -1144,6 +1183,7 @@ class Reverb {
           R[i] = mid - side;
         }
       }
+      applyLaneHaas(buffer);
       if (sharedOn_) processSharedModSmear(buffer);
       return;
     }
@@ -1153,6 +1193,7 @@ class Reverb {
     if (plateOn) {
       processPlate(buffer);
       applyWidthHaas(buffer);
+      applyLaneHaas(buffer);
       if (sharedOn_) processSharedModSmear(buffer);
       return;
     }
@@ -1163,6 +1204,7 @@ class Reverb {
     if (roomOn) {
       processRoom(buffer);
       applyWidthHaas(buffer);
+      applyLaneHaas(buffer);
       if (sharedOn_) processSharedModSmear(buffer);
       return;
     }
@@ -1173,6 +1215,7 @@ class Reverb {
     if (chamberOn) {
       processChamber(buffer);
       applyWidthHaas(buffer);
+      applyLaneHaas(buffer);
       if (sharedOn_) processSharedModSmear(buffer);
       return;
     }
@@ -1185,6 +1228,7 @@ class Reverb {
     if (hallOn) {
       processHall(buffer);
       applyWidthHaas(buffer);
+      applyLaneHaas(buffer);
       if (sharedOn_) processSharedModSmear(buffer);
       return;
     }
@@ -1193,6 +1237,7 @@ class Reverb {
     // through here (the bit-exact anchor); the digital laws (density / mod
     // waver) layer on top of it.
     processComb(buffer);
+    applyLaneHaas(buffer);
   }
 
   // Subtle level-driven soft-shoulder for the spring driver color: identity
@@ -1561,6 +1606,14 @@ class Reverb {
   uint32_t whWrite_   = 0;
   bool widthHaasOn_   = false;
   size_t widthHaasDelay_ = 0;
+  // Per-lane Haas ring (1ch / stereo-chain width, the BBD law): a 64-sample
+  // wet history the L lane reads δ samples earlier so the two 1-ch lane
+  // instances genuinely differ. Audio-owned; zeroed in reset(). δ (laneOff_)
+  // <= kMaxHaasSamples (12), so 64 always covers it with margin.
+  float laneBuf_[64] = {};
+  uint32_t lanePos_  = 0;
+  int lane_    = 0;  // 0 = left, 1 = right (setLane hint)
+  int laneOff_ = 0;  // per-lane Haas offset in samples (0..kMaxHaasSamples)
   uint32_t chDelayMax_  = 0;    // max delay samples (at current sample rate, sharedMod 1)
 
   // ---------------------------------------------------------------- PLT ("T-DAT-001")

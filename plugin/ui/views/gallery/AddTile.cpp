@@ -64,6 +64,9 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     // Studio Delay reuses the delay icon + help key (no dedicated icon art);
     // it is a delay block, just with a 17-mode modelled engine.
     items.push_back({.label = "Studio Delay", .icon = std::nullopt, .help = help::Key::addEffectDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioDelay"); }, .svg = audio_icons::kDigitalDelay});
+    // BBD Delay: the analog bucket-brigade delay (dedicated kBbd art + its own
+    // help key).
+    items.push_back({.label = "BBD Delay", .icon = std::nullopt, .help = help::Key::addEffectBbdDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "bbdDelay"); }, .svg = audio_icons::kBbd});
     // Overdrive reuses the distortion icon + its own help key (the 12-pedal
     // drive multimeter; no dedicated icon art yet).
     items.push_back({.label = "Overdrive", .icon = std::nullopt, .help = help::Key::addEffectOverdrive, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "overdrive"); }, .svg = custom_icons::kFxOverdrive});

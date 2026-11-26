@@ -48,6 +48,7 @@ target_sources(DspTests PRIVATE
     src/studio_delay_sonic_probe.cpp
     src/overdrive_tests.cpp
     src/retro_reverb_tests.cpp
+    src/bbd_delay_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
     src/fet_compressor_effect_tests.cpp
@@ -104,6 +105,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/overdrive/Overdrive.cpp
     ../plugin/src/effects/retroreverb/RetroReVerb.cpp
     ../plugin/src/effects/retroreverb/hall.cpp
+    ../plugin/src/effects/bbd_delay/BbdDelay.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
     ../plugin/src/effects/oceanreverb/OceanReverb.cpp
     ../plugin/src/effects/fetcompressor/FetCompressor.cpp
@@ -169,6 +171,7 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/overdrive
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor

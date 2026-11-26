@@ -296,6 +296,7 @@ const char* cellToneSvg(const CellState& s) {
 
 help::Key addHelpFor(const juce::String& k) {
   if (k == "delay") return help::Key::addEffectDelay;
+  if (k == "bbdDelay") return help::Key::addEffectBbdDelay;
   if (k == "chorus") return help::Key::addEffectChorus;
   if (k == "tremolo") return help::Key::addEffectTremolo;
   if (k == "compressor") return help::Key::addEffectCompressor;

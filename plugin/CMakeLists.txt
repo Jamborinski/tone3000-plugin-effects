@@ -412,6 +412,8 @@ target_sources(${PROJECT_NAME}
         include/effects/retroreverb/RetroReverb.h
         src/effects/retroreverb/RetroReVerb.cpp
         src/effects/retroreverb/hall.cpp
+        include/effects/bbd_delay/BbdDelay.h
+        src/effects/bbd_delay/BbdDelay.cpp
         include/effects/chorus/Chorus.h
         src/effects/chorus/Chorus.cpp
         include/effects/springreverb/SpringReverb.h
@@ -517,6 +519,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/overdrive
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/retroreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/retroreverb/engine
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbd_delay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor

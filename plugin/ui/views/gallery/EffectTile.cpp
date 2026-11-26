@@ -191,7 +191,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? (size <= gallery::kStereoTileSize ? 5 : 9) // compact: Ratio/Thresh/Attack/Release/Body; full 6-col face wires the first nine (Sag/Sat ride the node strip only)
                           : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
-                           block.effectKind == "oceanReverb")
+                           block.effectKind == "oceanReverb" ||
+                           block.effectKind == "bbdDelay")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
                           : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
@@ -785,8 +786,10 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isSpringReverb = block_.effectKind == "springReverb";
   const bool isOceanReverb = block_.effectKind == "oceanReverb";
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
+  const bool isBbdDelay = block_.effectKind == "bbdDelay";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
+           : isBbdDelay ? "BBD Delay"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
            : isSpringReverb ? "Spring Reverb"
@@ -795,6 +798,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
+                  : isBbdDelay ? help::Key::effectBbdDelay
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
                   : isFetCompressor ? help::Key::effectFetCompressor
@@ -1999,6 +2003,7 @@ void EffectTile::paint(juce::Graphics& g) {
                                : (compressor ? "Compressor" : (reverb ? "Reverb"
                                : (convolution ? "Convolver"
                                   : (block_.effectKind == "studioDelay" ? "Studio Delay"
+                        : (block_.effectKind == "bbdDelay" ? "BBD Delay"
                         : (block_.effectKind == "overdrive" ? "Overdrive"
                         : (block_.effectKind == "retroreverb" ? "Retro Reverb"
                         : (block_.effectKind == "springReverb" ? "Spring Reverb"
@@ -2007,7 +2012,7 @@ void EffectTile::paint(juce::Graphics& g) {
                         : (block_.effectKind == "cabinet" ? "Cabinet"
                         : (block_.effectKind == "wave" ? "Wave"
                         : (block_.effectKind == "volume" ? "Volume"
-                                                          : "Chorus"))))))))))))))));
+                                                          : "Chorus")))))))))))))))));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

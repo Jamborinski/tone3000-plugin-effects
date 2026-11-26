@@ -15,6 +15,7 @@
 #include "StudioDelay.h"
 #include "Overdrive.h"
 #include "RetroReverb.h"
+#include "BbdDelay.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
 #include "OceanReverb.h"
@@ -37,7 +38,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -53,6 +54,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::RetroReverb) return "retroreverb";
   if (kind == EffectKind::SpringReverb) return "springReverb";
   if (kind == EffectKind::OceanReverb) return "oceanReverb";
+  if (kind == EffectKind::BbdDelay) return "bbdDelay";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -70,6 +72,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "retroreverb") return EffectKind::RetroReverb;
   if (s == "springReverb") return EffectKind::SpringReverb;
   if (s == "oceanReverb") return EffectKind::OceanReverb;
+  if (s == "bbdDelay") return EffectKind::BbdDelay;
   return EffectKind::Delay;
 }
 
@@ -466,6 +469,25 @@ struct ChainBlock {
             retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass,
             retroReverbModRate, retroReverbModDepth, retroReverbDirt, retroReverbWidth};
   }
+  // BbdDelay (EffectKind::BbdDelay): the analog bucket-brigade delay (see
+  // BbdDelay.h). All params normalised 0..1 except mode.
+  // ORDER MUST MATCH BbdDelay::Params (positional).
+  int bbdDelayMode = 0;              // 0..3 (BbdDelay::kNumModes)
+  double bbdDelayTime = 0.5;         // 0..1 -> delay ms
+  double bbdDelayFeedback = 0.4;     // 0..1 -> loop gain
+  double bbdDelayTone = 0.5;         // 0..1 -> damping
+  double bbdDelayModRate = 0.5;      // 0..1 -> BBD warble rate
+  double bbdDelayModDepth = 0.5;     // 0..1 -> BBD warble depth
+  double bbdDelayWidth = 0.5;        // 0..1 -> stereo width
+  double bbdDelayGrain = 1.0;        // 0..1 -> allpass coloration (0 = bypass)
+  double bbdDelayDirt = 0.0;         // 0..1 -> saturation
+  BbdDelay::Params bbdDelayParams() const {
+    // ORDER MUST MATCH BbdDelay::Params exactly (positional): {mode, time,
+    //  feedback, tone, modRate, modDepth, width, grain, dirt}.
+    return {bbdDelayMode, bbdDelayTime, bbdDelayFeedback, bbdDelayTone,
+            bbdDelayModRate, bbdDelayModDepth, bbdDelayWidth, bbdDelayGrain,
+            bbdDelayDirt};
+  }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
   double chorusSpread = 1.0;    // 0..1 (stereo spread / LFO phase offset)
@@ -747,6 +769,7 @@ struct ChainBlock {
   StudioDelay studioDelay;
   Overdrive overdrive;
   RetroReverb retroReverb;
+  BbdDelay bbdDelay;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;
@@ -783,6 +806,13 @@ struct ChainBlock {
     delay.setLane(lane);
     chorus.setLane(lane);
     tremolo.setLane(lane);
+    bbdDelay.setLane(lane);
+    oceanReverb.setLane(lane);
+    springReverb.setLane(lane);
+    studioDelay.setLane(lane);
+    reverb.setLane(lane);
+    retroReverb.setLane(lane);
+    conv.setLane(lane);
   }
 
   // Spectrum analyzer for the EQ editor backdrop. Only fed by the audio thread

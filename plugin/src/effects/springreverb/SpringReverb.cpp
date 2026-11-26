@@ -59,7 +59,12 @@ void SpringReverb::SpringLine::reset() {
 float SpringReverb::SpringLine::process(float in, float feedback, float lfoRate,
                                         double sr) {
   // --- LFO (branch-free wrap) ---
-  const float lfoIncrement = lfoRate * static_cast<float>(sr);
+  // Phase increment in cycles-per-sample: lfoRate is Hz, so divide by the
+  // sample rate. (The old `lfoRate * sr` jumped the phase 48000x too far
+  // each sample, wrapping to a pseudorandom value per sample; the resulting
+  // random modDelay then indexed past the 6000-sample coil delay line -- a
+  // latent heap OOB.)
+  const float lfoIncrement = lfoRate / static_cast<float>(sr);
   lfoPhase += lfoIncrement;
   lfoPhase -= static_cast<float>(std::floor(lfoPhase));
   const float lfo = std::sin(lfoPhase * kTwoPi);

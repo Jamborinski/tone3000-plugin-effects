@@ -213,6 +213,8 @@ std::vector<Shot> shots() {
        noKernel, false},
       {"springReverb", gallery::kTileSize, "spring reverb defaults",
        [] { return effectItem("springReverb"); }, noKernel, false},
+      {"bbdDelay", gallery::kTileSize, "BBD delay defaults",
+       [] { return effectItem("bbdDelay"); }, noKernel, false},
       {"nam", gallery::kTileSize, "NAM tone, model 40W loaded", [] { return namItem(false); },
        noKernel, true},
       {"nam-shift", gallery::kTileSize, "NAM tone, model 25W downloading (loading-dots state)",

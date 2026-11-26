@@ -382,7 +382,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // The overdrive is a replace-in-place drive (you want the pedal's output,
   // not a blend with the dry signal), so it starts fully wet too. The FET
   // Compressor is an inline gain block (like the compressor), so 100% wet.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb) ? 1.0f : 0.5f;
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::BbdDelay) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -1568,6 +1568,13 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double retroReverbBass = 0.5, retroReverbModRate = 0.25, retroReverbModDepth = 0.4;
     double retroReverbDirt = 0.0, retroReverbWidth = 0.5;
 
+    // BbdDelay (EffectKind::BbdDelay) -- analog bucket-brigade delay.
+    int bbdDelayMode = 0;
+    double bbdDelayTime = 0.5, bbdDelayFeedback = 0.4, bbdDelayTone = 0.5;
+    double bbdDelayModRate = 0.5, bbdDelayModDepth = 0.5;
+    double bbdDelayWidth = 0.5, bbdDelayGrain = 1.0;
+    double bbdDelayDirt = 0.0;
+
     // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
     double springSize = 0.5, springResonance = 0.65, springDamping = 0.4;
     double springCoupling = 0.2, springSpread = 0.2, springPitch = 0.5;
@@ -1785,6 +1792,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.retroReverbModDepth = block->retroReverbModDepth;
           row.retroReverbDirt = block->retroReverbDirt;
           row.retroReverbWidth = block->retroReverbWidth;
+          row.bbdDelayMode = block->bbdDelayMode;
+          row.bbdDelayTime = block->bbdDelayTime;
+          row.bbdDelayFeedback = block->bbdDelayFeedback;
+          row.bbdDelayTone = block->bbdDelayTone;
+          row.bbdDelayModRate = block->bbdDelayModRate;
+          row.bbdDelayModDepth = block->bbdDelayModDepth;
+          row.bbdDelayWidth = block->bbdDelayWidth;
+          row.bbdDelayGrain = block->bbdDelayGrain;
+          row.bbdDelayDirt = block->bbdDelayDirt;
           row.springSize = block->springSize;
           row.springResonance = block->springResonance;
           row.springDamping = block->springDamping;
@@ -2083,6 +2099,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("retroReverbModDepth", row.retroReverbModDepth);
         params->setProperty("retroReverbDirt", row.retroReverbDirt);
         params->setProperty("retroReverbWidth", row.retroReverbWidth);
+        params->setProperty("bbdDelayMode", row.bbdDelayMode);
+        params->setProperty("bbdDelayTime", row.bbdDelayTime);
+        params->setProperty("bbdDelayFeedback", row.bbdDelayFeedback);
+        params->setProperty("bbdDelayTone", row.bbdDelayTone);
+        params->setProperty("bbdDelayModRate", row.bbdDelayModRate);
+        params->setProperty("bbdDelayModDepth", row.bbdDelayModDepth);
+        params->setProperty("bbdDelayWidth", row.bbdDelayWidth);
+        params->setProperty("bbdDelayGrain", row.bbdDelayGrain);
+        params->setProperty("bbdDelayDirt", row.bbdDelayDirt);
         params->setProperty("springSize", row.springSize);
         params->setProperty("springResonance", row.springResonance);
         params->setProperty("springDamping", row.springDamping);
@@ -2721,7 +2746,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2742,7 +2767,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "bbdDelayMode" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -2988,6 +3013,33 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "retroReverbWidth") {
     block->retroReverbWidth = juce::jlimit(0.0, 1.0, value);
     block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "bbdDelayMode") {
+    block->bbdDelayMode = juce::jlimit(0, BbdDelay::kNumModes - 1, (int)value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayTime") {
+    block->bbdDelayTime = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayFeedback") {
+    block->bbdDelayFeedback = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayTone") {
+    block->bbdDelayTone = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayModRate") {
+    block->bbdDelayModRate = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayModDepth") {
+    block->bbdDelayModDepth = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayWidth") {
+    block->bbdDelayWidth = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayGrain") {
+    block->bbdDelayGrain = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
+  } else if (param == "bbdDelayDirt") {
+    block->bbdDelayDirt = juce::jlimit(0.0, 1.0, value);
+    block->bbdDelay.setParams(block->bbdDelayParams());
   } else if (param == "springSize") {
     block->springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
     block->springReverb.setParams(block->springReverbParams());
