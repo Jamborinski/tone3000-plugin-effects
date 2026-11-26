@@ -28,7 +28,7 @@ static constexpr float kSoftClipDrive = 1.5f;
 // runaway below unity loop gain (the tanh drive cannot arrest a below-knee runaway).
 template<Graph g> static constexpr float kLoopCap =
     (g==Graph::dark_hall) ? 0.98f :
-    (g==Graph::rich_plate) ? 0.96f :
+    (g==Graph::rich_plate) ? 0.94f :
     1.0f;
 // Prepared control data, deliberately separate from the native graph. This
 // desktop-only type is not included by the Daisy engine or its bank format.
@@ -51,13 +51,13 @@ public:
     static constexpr unsigned delay_words=65536;
     bool prepare(const Settings& settings) noexcept {
         if(!settings.valid()) return false;
-        settings_=base_settings_=compiler_settings_=settings;modulation_enabled_=false;initial_modulation_={};reset();return true;
+        settings_=base_settings_=compiler_settings_=settings;modulation_enabled_=false;initial_modulation_={};reset();rebuild_is_mod_row();update_coeff_target();return true;
     }
     // Updating coefficients/addresses retains the tail. A program/firmware
     // change must explicitly reset the instance instead.
     bool set_settings(const Settings& settings) noexcept {
         if(!settings.valid()) return false;
-        settings_=base_settings_=settings;
+        settings_=base_settings_=settings;update_coeff_target();
         if constexpr(graph==Graph::dark_hall) stability_.update(settings_);
         return true;
     }
@@ -77,7 +77,7 @@ public:
     bool set_modulation(const ModulationProfile& profile,const ModulationState& state,bool enabled) noexcept {
         if(!profile.valid(rows) || !state.valid()) return false;
         modulation_=profile;modulator_.reset(state);initial_modulation_=state;
-        modulation_enabled_=enabled;modulation_clock_=0;return true;
+        modulation_enabled_=enabled;modulation_clock_=0;rebuild_is_mod_row();return true;
     }
     const ModulationState& modulation_state() const noexcept {return modulator_.state();}
     void set_chorus(uint8_t raw) noexcept {modulation_.set_chorus(raw);}
@@ -94,14 +94,15 @@ public:
             settings_.coefficients[row]=compiler_settings_.coefficients[row];
             settings_.offsets[row]=compiler_settings_.offsets[row];
         }
+        update_coeff_target();
     }
     void enable_modulation(bool enabled) noexcept {
         if(enabled!=modulation_enabled_) recompile_modulation();
-        modulation_enabled_=enabled;
+        modulation_enabled_=enabled;rebuild_is_mod_row();
     }
     void set_diffusion(const DiffusionProfile& profile,uint8_t index) noexcept {
         profile.apply(settings_,index,0,0);profile.apply(base_settings_,index,0,0);
-        profile.apply(compiler_settings_,index,0,0);
+        profile.apply(compiler_settings_,index,0,0);update_coeff_target();
     }
     const Settings& settings() const noexcept {return settings_;}
     void set_dark_stability(float original) noexcept {
@@ -129,6 +130,7 @@ public:
     template<class Emit> void process_stream(int16_t left,int16_t right,Emit&& emit) noexcept {
         if(first_) first_=false;else ++position_;
         if constexpr(graph==Graph::dark_hall) stability_.advance(rate_numerator,rate_denominator);
+        for(size_t i=0;i<rows;++i) { const float gap=coeff_target_[i]-coeff_smooth_[i]; if(gap!=0.0f) coeff_smooth_[i]+=gap*0.05f; }
         GraphExecutor<std::remove_reference_t<Emit>>{*this,emit}.run(left,right);
         if(modulation_enabled_) {
             modulation_clock_+=modulation_.rate_tenths*rate_denominator;
@@ -169,6 +171,30 @@ private:
         operand_=load?value:(operand_>>2);
         acc_=zero?0:added;
     }
+    // The applied coefficient is a smoothed copy of the freshly compiled one:
+    // a knob move changes settings_.coefficients instantly and applying the new
+    // value immediately clicks. coeff_target_ tracks each compile; coeff_smooth_
+    // ramps toward it (0.05/sample) in process_stream and node() reads the
+    // rounded smooth value. With no knob move the gap is 0, so the applied value
+    // equals the compiled one and the settled tail is untouched.
+    void update_coeff_target() noexcept {
+        for(unsigned i=0;i<rows;++i) coeff_target_[i]=float(settings_.coefficients[i]);
+        if(!coeff_init_) { coeff_smooth_=coeff_target_; coeff_init_=true; }
+    }
+    // Rows the modulation LFO rewrites per tick (modulator_.step writes
+    // modulation_.rows[i] and +1). Those rows apply the LIVE coefficient in
+    // node: a continuous LFO must not be smoothed (smoothing adds lag and
+    // smears the living tail). All other rows use the smoothed coefficient
+    // (discrete knob moves). Rebuilt when the modulation profile/enabled state
+    // changes; empty when modulation is off.
+    void rebuild_is_mod_row() noexcept {
+        is_mod_row_.fill(false);
+        if(modulation_enabled_)
+            for(unsigned i=0;i<(modulation_.flags&15);++i) {
+                is_mod_row_[modulation_.rows[i]]=true;
+                is_mod_row_[modulation_.rows[i]+1]=true;
+            }
+    }
     template<unsigned Row,unsigned Op,unsigned RA,unsigned WA,bool Transfer,bool Zero,unsigned Outputs,bool Shift,bool WriteX=false>
     inline int16_t node(int16_t input=0) noexcept {
         edge((previous_magnitude_>>2)&3,previous_negative_,false,0,false);
@@ -190,13 +216,17 @@ private:
         operand=int32_t(std::tanh(scaled)*(262144.0f/kSoftClipDrive));
         edge(previous_magnitude_&3,previous_negative_,!Shift,operand,false);
         if constexpr(Transfer) result_=int16_t(sum()>>3);
-        const int coefficient=settings_.coefficients[Row];
+        const int coefficient=is_mod_row_[Row]?settings_.coefficients[Row]:int(coeff_smooth_[Row]+(coeff_smooth_[Row]>=0.0f?0.5f:-0.5f));
         const unsigned magnitude=unsigned(coefficient<0?-coefficient:coefficient);
         edge((magnitude>>4)&3,coefficient<0,false,0,Zero);
         previous_magnitude_=magnitude;previous_negative_=coefficient<0;
         return bus;
     }
     Settings settings_{},base_settings_{},compiler_settings_{};
+    std::array<float,rows> coeff_target_{};
+    std::array<float,rows> coeff_smooth_{};
+    bool coeff_init_=false;
+    std::array<bool,rows> is_mod_row_{};
     DarkHallStability stability_;
     ModulationProfile modulation_{};
     ModulationState initial_modulation_{};

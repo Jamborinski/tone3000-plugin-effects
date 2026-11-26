@@ -169,9 +169,15 @@ struct XLEngineSet {
     // modulation of the closest same-type program that has one (the fallback
     // table below) so the knobs work on every program.
     {
+      // prog 13 (Rich Plate) now carries its OWN native 8-tap modulation profile
+      // (see bank_data_xl.inc), so it no longer borrows Plate's (prog 3) 1-tap
+      // profile. Plate's tap targets row 26/27, which is the low-delay inject +
+      // the 2nd FEEDBACK allpass inside Rich Plate's 109-row graph -> the LFO
+      // rewrites the feedback coefficient and jitters its in-loop delay, producing
+      // zipper noise + a 10^6x deep-tail HF floor. 0xFF = no borrow.
       static const unsigned modFallback[22]={
         0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,4,
-        0xFF,0xFF,0xFF,3,0xFF,14,14,0xFF,0xFF,0xFF,
+        0xFF,0xFF,0xFF,0xFF,0xFF,14,14,0xFF,0xFF,0xFF,
         0xFF,20};
       const unsigned fb=(idx<22u)?modFallback[idx]:0xFFu;
       const auto& src=(fb!=0xFFu)?bank.programs[fb]:prog;
