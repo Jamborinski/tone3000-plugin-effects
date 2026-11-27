@@ -1483,10 +1483,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
   } else if (k == "studioreverb") {
     modeLine = StudioReverb::modeName(b.studioReverbMode);
-    // Normal/Ambient space-size toggle on the mode line (beside the voice
-    // name, right of the preset bar in the layout).
+    // Normal/Lush space-size toggle on the mode line, between the voice
+    // name and the preset bar.
     const bool amb = b.studioReverbAmbient > 0.5;
-    st.spaceB().setButtonText(amb ? "Big" : "Nor");
+    st.spaceB().setButtonText(amb ? "Lush" : "Normal");
     st.spaceB().setToggleState(amb, juce::dontSendNotification);
     st.spaceB().setHelpText(
         "Space size: Normal = the guitar-sized room (shorter tail, tighter "
@@ -2127,13 +2127,18 @@ void NodeView::layoutStripKnobs() {
   st.name().setBounds(14, 3, nameW, 20);
   st.modeB().setBounds(14, 23, nameW, 22);
   if (st.presetB().isVisible()) {
-    const int px = 14 + nameW + 8;
+    // The Normal/Lush space-size toggle (Studio ReVerb only) sits BETWEEN the
+    // mode button and the preset bar: [mode] [Normal/Lush] [Presets] [Default]
+    // [Save] [Delete].
+    int px = 14 + nameW + 8;
+    if (st.spaceB().isVisible()) {
+      st.spaceB().setBounds(px, 23, 78, 22);
+      px += 78 + 6;
+    }
     st.presetB().setBounds(px, 23, 70, 22);
     st.presetNameB().setBounds(px + 70 + 6, 23, 100, 22);
     st.savePresetB().setBounds(px + 70 + 6 + 100 + 6, 23, 50, 22);
     st.deletePresetB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6, 23, 58, 22);
-    if (st.spaceB().isVisible())
-      st.spaceB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6 + 58 + 6, 23, 78, 22);
   }
   st.typeB().setBounds(14, 46, nameW, 14);
 

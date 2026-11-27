@@ -623,14 +623,14 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     // 0 = Normal (guitar-sized: decay <= 10 s, pre <= 60 ms, damped
     // wet/size/diffusion), 1 = Ambient (the full-size space, the block's
     // original voicing).
-    spaceToggle_.setButtonText(block_.studioReverbAmbient > 0.5 ? "Big" : "Nor");
+    spaceToggle_.setButtonText(block_.studioReverbAmbient > 0.5 ? "Lush" : "Normal");
     spaceToggle_.setClickingTogglesState(true);
     spaceToggle_.setToggleState(block_.studioReverbAmbient > 0.5, juce::dontSendNotification);
     spaceToggle_.setHelpText(help::text(help::Key::studioReverbAmbient));
     spaceToggle_.onClick = [this] {
       const bool on = spaceToggle_.getToggleState();
       block_.studioReverbAmbient = on ? 1.0 : 0.0;
-      spaceToggle_.setButtonText(on ? "Big" : "Nor");
+      spaceToggle_.setButtonText(on ? "Lush" : "Normal");
       this->services().chain.setBlockParam(blockId(), "studioReverbAmbient",
                                            block_.studioReverbAmbient);
     };
@@ -876,7 +876,7 @@ void EffectTile::setBlock(const ChainItem& block) {
   if (block_.effectKind == "studioreverb") {
     const bool amb = block_.studioReverbAmbient > 0.5;
     spaceToggle_.setToggleState(amb, juce::dontSendNotification);
-    spaceToggle_.setButtonText(amb ? "Big" : "Nor");
+    spaceToggle_.setButtonText(amb ? "Lush" : "Normal");
   }
   if (block_.effectKind == "convolution") {
     updateConvIrLabel();  // pick up the loaded-kernel name / button caption
