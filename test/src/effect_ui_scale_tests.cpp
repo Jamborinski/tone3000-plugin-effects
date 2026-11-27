@@ -762,17 +762,17 @@ TEST(ChainRoundTrip, BbdDelayKnobsWrittenViaUiScaleSurviveResync) {
   }
 }
 
-TEST(ChainRoundTrip, StudioReverbAmbientToggleSurvivesResync) {
-  // The 0/1 space-size toggle (Normal/Ambient) stores the raw 0/1 value and
-  // must survive the chain-state round trip at both ends.
+TEST(ChainRoundTrip, StudioReverbSpaceSelectorSurvivesResync) {
+  // The 0/1/2 space-size selector (Tight/Normal/Lush) stores the raw value
+  // and must survive the chain-state round trip at all three settings.
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);
   proc.prepareToPlay(48000, 512);
   const auto id = proc.addEffectBlock(EffectKind::StudioReverb, "left", 0);
   ASSERT_FALSE(id.empty());
-  for (double v : {0.0, 1.0}) {
-    ASSERT_TRUE(proc.setBlockParam(id, "studioReverbAmbient", v)) << "set " << v;
-    EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "studioReverbAmbient"), v)
-        << "studioReverbAmbient did not round trip at " << v;
+  for (double v : {0.0, 1.0, 2.0}) {
+    ASSERT_TRUE(proc.setBlockParam(id, "studioReverbSpace", v)) << "set " << v;
+    EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "studioReverbSpace"), v)
+        << "studioReverbSpace did not round trip at " << v;
   }
 }

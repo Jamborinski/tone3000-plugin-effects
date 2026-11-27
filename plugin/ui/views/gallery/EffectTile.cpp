@@ -22,6 +22,12 @@ namespace {
 // single header line.
 inline constexpr int kCompactKnobFace = 32;
 
+// Studio ReVerb's space-mode names (0 = Tight, 1 = Normal, 2 = Lush).
+juce::String studioReverbSpaceName(double v) {
+  const int s = juce::jlimit(0, 2, (int)std::round(v));
+  return s == 0 ? "Tight" : (s == 2 ? "Lush" : "Normal");
+}
+
 Knob::Options knob(const juce::String& label, const KnobScale& scale, float defaultValue,
                    help::Key help, int faceSize = theme::kKnobSizeSecondary) {
   Knob::Options o;
@@ -619,20 +625,23 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     modeCombo_.setHelpText("Studio Reverb voice (24 modelled voices)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
-    // Normal/Ambient: the space-size toggle beside the mode selector.
-    // 0 = Normal (guitar-sized: decay <= 10 s, pre <= 60 ms, damped
-    // wet/size/diffusion), 1 = Ambient (the full-size space, the block's
-    // original voicing).
-    spaceToggle_.setButtonText(block_.studioReverbAmbient > 0.5 ? "Lush" : "Normal");
-    spaceToggle_.setClickingTogglesState(true);
-    spaceToggle_.setToggleState(block_.studioReverbAmbient > 0.5, juce::dontSendNotification);
-    spaceToggle_.setHelpText(help::text(help::Key::studioReverbAmbient));
+    // Tight/Normal/Lush: the space-size selector beside the mode selector.
+    // 0 = Tight (guitar-sized: decay <= 10 s, pre <= 60 ms, damped
+    // wet/size/diffusion), 1 = Normal (decay <= 12 s, pre <= 80 ms),
+    // 2 = Lush (the full-size space, the block's original voicing).
+    // Click cycles Tight > Normal > Lush.
+    spaceToggle_.setClickingTogglesState(false);
+    spaceToggle_.setButtonText(studioReverbSpaceName(block_.studioReverbSpace));
+    spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
+                                juce::dontSendNotification);
+    spaceToggle_.setHelpText(help::text(help::Key::studioReverbSpace));
     spaceToggle_.onClick = [this] {
-      const bool on = spaceToggle_.getToggleState();
-      block_.studioReverbAmbient = on ? 1.0 : 0.0;
-      spaceToggle_.setButtonText(on ? "Lush" : "Normal");
-      this->services().chain.setBlockParam(blockId(), "studioReverbAmbient",
-                                           block_.studioReverbAmbient);
+      const int cur =
+          juce::jlimit(0, 2, (int)std::round(block_.studioReverbSpace));
+      block_.studioReverbSpace = (double)((cur + 1) % 3);
+      spaceToggle_.setButtonText(studioReverbSpaceName(block_.studioReverbSpace));
+      this->services().chain.setBlockParam(blockId(), "studioReverbSpace",
+                                           block_.studioReverbSpace);
     };
     addAndMakeVisible(spaceToggle_);
     spaceToggle_.setVisible(!compact_);
@@ -874,9 +883,9 @@ void EffectTile::setBlock(const ChainItem& block) {
   if (block_.effectKind == "compressor")
     mbcToggle_.setToggleState(block_.compMbc, juce::dontSendNotification);
   if (block_.effectKind == "studioreverb") {
-    const bool amb = block_.studioReverbAmbient > 0.5;
-    spaceToggle_.setToggleState(amb, juce::dontSendNotification);
-    spaceToggle_.setButtonText(amb ? "Lush" : "Normal");
+    spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
+                                juce::dontSendNotification);
+    spaceToggle_.setButtonText(studioReverbSpaceName(block_.studioReverbSpace));
   }
   if (block_.effectKind == "convolution") {
     updateConvIrLabel();  // pick up the loaded-kernel name / button caption

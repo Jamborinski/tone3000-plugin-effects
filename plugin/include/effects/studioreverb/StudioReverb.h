@@ -33,14 +33,17 @@
  *   11 Small Room
  *   12 Medium Room
  *
- * Space-size toggle (`ambient`, 0/1):
- *   0 (Normal, the default) = guitar-sized space: the decay range caps at
- *     10 s and the pre-delay range at 60 ms (the skew stays 0.4), and the
- *     wet share / size / diffusion are scaled down (0.80 / 0.70 / 0.75) so a
- *     50 % knob lands around a 1.9 s tail / 10.6 ms pre.
- *   1 (Ambient) = the full-size space: the original 0.2-30 s decay and
+ * Space-size selector (`space`, 0/1/2, 1 = Normal the default):
+ *   0 (Tight) = the tightest guitar space: the decay range caps at 10 s and
+ *     the pre-delay range at 60 ms (the skew stays 0.4), and the wet share /
+ *     size / diffusion are scaled down (0.80 / 0.70 / 0.75) so a 50 % knob
+ *     lands around a 1.9 s tail / 10.6 ms pre.
+ *   1 (Normal, the default) = the guitar-sized space: one step lazier than
+ *     Tight — 0.2-12 s decay, 0-80 ms pre-delay, scales 0.85 / 0.78 / 0.82,
+ *     a 50 % knob lands around a 2.3 s tail / 14.2 ms pre.
+ *   2 (Lush) = the full-size space: the original 0.2-30 s decay and
  *     0-250 ms pre-delay ranges, no scaling — bit-identical to the block
- *     before the toggle existed.
+ *     before the selector existed.
  *
  * Per-voice controls (all 0..1 in this wrapper):
  *   decay -> tail length in the voice's own range
@@ -91,11 +94,12 @@ class StudioReverb {
     double modRate = 0.5;   // 0..1 -> modulation rate
     double modDepth = 0.5;  // 0..1 -> modulation depth
     double duck = 0.0;      // 0..1 -> dry-sidechain duck depth (0 = off)
-    double ambient = 0.0;   // 0/1 (1 = Ambient full space, 0 = Normal guitar-sized)
+    double space = 1.0;     // 0/1/2 (0 = Tight, 1 = Normal, 2 = Lush)
   };
 
   /** The block-level wet share scale for the current space mode: 1.0 in
-      Ambient (identity), 0.80 in Normal so the guitar stays dry-dominant.
+      Lush (identity), 0.85 in Normal, 0.80 in Tight so the guitar stays
+      dry-dominant.
       The house mix (Processor.cpp) multiplies it onto the block Mix. */
   float mixScale() const;
 

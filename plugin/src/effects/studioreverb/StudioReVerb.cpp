@@ -8,6 +8,7 @@
 #include "PresetCalibration.hpp"  // srverb::factoryVoices / collectVoiceParameters
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 // Mode -> voice name, in the order of srverb::factoryVoices() (the 20 shared
@@ -24,10 +25,12 @@ constexpr char kVoiceNames[24][24] = {
 };
 static_assert(std::size(kVoiceNames) == 24);
 
-// Space-size tuning per Normal/Ambient mode. Ambient is the legacy voicing,
-// bit-identical: the same predelay/decay maxima the param table carries and
-// no scaling. Normal retunes the spatial set for a guitar: shorter decay
-// tail, tighter pre-delay, damped wet share / size / diffusion.
+// Space-size tuning per space mode (0 = Tight, 1 = Normal, the default,
+// 2 = Lush). Lush is the legacy voicing, bit-identical: the same
+// predelay/decay maxima the param table carries and no scaling. Normal and
+// Tight retune the spatial set for a guitar: shorter decay tail, tighter
+// pre-delay, damped wet share / size / diffusion (Normal one step lazier
+// than Tight).
 struct SpaceTuning {
   float preMax;       // predelay range max (ms)
   float decayMax;     // decay range max (s)
@@ -35,8 +38,9 @@ struct SpaceTuning {
   float sizeScale;    // size knob scale
   float diffuseScale; // diffusion knob scale
 };
-constexpr SpaceTuning kAmbientSpace = {250.0f, 30.0f, 1.0f, 1.0f, 1.0f};
-constexpr SpaceTuning kNormalSpace = {60.0f, 10.0f, 0.80f, 0.70f, 0.75f};
+constexpr SpaceTuning kTightSpace  = {60.0f, 10.0f, 0.80f, 0.70f, 0.75f};
+constexpr SpaceTuning kNormalSpace = {80.0f, 12.0f, 0.85f, 0.78f, 0.82f};
+constexpr SpaceTuning kLushSpace   = {250.0f, 30.0f, 1.0f, 1.0f, 1.0f};
 }  // namespace
 
 const char* StudioReverb::modeName(int index) {
@@ -76,16 +80,17 @@ void StudioReverb::setParams(const Params& params) {
   // rangeFrom01 pre-conversion: that double conversion pushed the physical
   // value into dspFromHost, which clamped it to the range max for skewed
   // params and pinned decay/predelay across most of the knob.
-  // The space-size toggle retunes only the predelay/decay range maxima
-  // (Normal caps them at 60 ms / 10 s); Ambient keeps the table maxima.
-  const bool ambient = p.ambient > 0.5;
-  const SpaceTuning& space = ambient ? kAmbientSpace : kNormalSpace;
+  // The space mode retunes only the predelay/decay range maxima (Tight caps
+  // them at 60 ms / 10 s, Normal at 80 ms / 12 s); Lush keeps the table maxima.
+  const int space = static_cast<int>(std::clamp(std::round(p.space), 0.0, 2.0));
+  const SpaceTuning& spaceTuning = (space == 0) ? kTightSpace
+                          : (space == 2) ? kLushSpace : kNormalSpace;
   auto setKnob = [&](srverb::ParamId id, double v01) {
     srverb::ParamDesc d = srverb::paramDesc(id);
     if (id == srverb::Predelay)
-      d.max = space.preMax;
+      d.max = spaceTuning.preMax;
     else if (id == srverb::Decay)
-      d.max = space.decayMax;
+      d.max = spaceTuning.decayMax;
     const int index = srverb::paramIndexForId(d.id);
     core_.setParameter(index, srverb::dspFromHost(d, static_cast<float>(std::clamp(v01, 0.0, 1.0))));
   };
@@ -107,8 +112,8 @@ void StudioReverb::setParams(const Params& params) {
 
   setKnob(srverb::Decay, p.decay);
   setKnob(srverb::Predelay, p.pre);
-  setKnob(srverb::Size, p.size * space.sizeScale);
-  setKnob(srverb::Diffusion, p.diffusion * space.diffuseScale);
+  setKnob(srverb::Size, p.size * spaceTuning.sizeScale);
+  setKnob(srverb::Diffusion, p.diffusion * spaceTuning.diffuseScale);
   setKnob(srverb::LoCut, p.loCut);
   setKnob(srverb::HiCut, p.hiCut);
   setKnob(srverb::Tone, p.tone);
@@ -124,7 +129,9 @@ void StudioReverb::setParams(const Params& params) {
 void StudioReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
 
 float StudioReverb::mixScale() const {
-  return params_.ambient > 0.5 ? kAmbientSpace.mixScale : kNormalSpace.mixScale;
+  const int space = static_cast<int>(std::clamp(std::round(params_.space), 0.0, 2.0));
+  return (space == 0) ? kTightSpace.mixScale
+       : (space == 2) ? kLushSpace.mixScale : kNormalSpace.mixScale;
 }
 
 void StudioReverb::process(juce::AudioBuffer<float>& buffer) {

@@ -488,15 +488,15 @@ struct ChainBlock {
   double studioReverbModRate = 0.25; // 0..1 (modulation period, fast..slow)
   double studioReverbModDepth = 0.4; // 0..1 (modulation depth)
   double studioReverbDuck = 0.0;     // 0..1 (side-chain duck depth)
-  double studioReverbAmbient = 0.0;  // 0/1 (1 = Ambient full space, 0 = Normal guitar-sized)
+  double studioReverbSpace = 1.0;   // 0/1/2 (0 = Tight, 1 = Normal, 2 = Lush)
   StudioReverb::Params studioReverbParams() const {
     // ORDER MUST MATCH StudioReverb::Params exactly (positional): {mode,
     //  decay, pre, size, diffusion, loCut, hiCut, tone, width, modRate,
-    //  modDepth, duck, ambient}.
+    //  modDepth, duck, space}.
     return {studioReverbMode, studioReverbDecay, studioReverbPre, studioReverbSize,
             studioReverbDiffusion, studioReverbLoCut, studioReverbHiCut, studioReverbTone,
             studioReverbWidth, studioReverbModRate, studioReverbModDepth, studioReverbDuck,
-            studioReverbAmbient};
+            studioReverbSpace};
   }
   // BbdDelay (EffectKind::BbdDelay): the analog bucket-brigade delay (see
   // BbdDelay.h). All params normalised 0..1 except mode.

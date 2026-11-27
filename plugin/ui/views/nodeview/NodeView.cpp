@@ -1449,6 +1449,12 @@ void NodeView::resized() {
 // (a mode pick, a param change) can refresh it immediately -- batch-3
 // m04252 item 7b: selecting a mode changed the engine but the strip's line
 // kept showing the old one.
+// Studio ReVerb's space-mode names (0 = Tight, 1 = Normal, 2 = Lush).
+static juce::String studioReverbSpaceName(double v) {
+  const int s = juce::jlimit(0, 2, (int)std::round(v));
+  return s == 0 ? "Tight" : (s == 2 ? "Lush" : "Normal");
+}
+
 void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   const std::string k = b.effectKind.toStdString();
   juce::String modeLine;
@@ -1483,14 +1489,15 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
   } else if (k == "studioreverb") {
     modeLine = StudioReverb::modeName(b.studioReverbMode);
-    // Normal/Lush space-size toggle on the mode line, between the voice
-    // name and the preset bar.
-    const bool amb = b.studioReverbAmbient > 0.5;
-    st.spaceB().setButtonText(amb ? "Lush" : "Normal");
-    st.spaceB().setToggleState(amb, juce::dontSendNotification);
+    // Space-size selector on the mode line, between the voice name and the
+    // preset bar. Click cycles Tight > Normal > Lush.
+    st.spaceB().setButtonText(studioReverbSpaceName(b.studioReverbSpace));
+    st.spaceB().setToggleState(std::round(b.studioReverbSpace) == 2.0,
+                               juce::dontSendNotification);
     st.spaceB().setHelpText(
-        "Space size: Normal = the guitar-sized room (shorter tail, tighter "
-        "pre-delay, drier blend), Ambient = the full-size space");
+        "Space size: Tight = the smallest guitar room (shortest tail, "
+        "tightest pre-delay, driest blend), Normal = the guitar-sized room, "
+        "Lush = the full-size space. Click to cycle.");
     st.spaceB().setVisible(true);
   } else {
     modeLine = "Tone";
@@ -2567,7 +2574,7 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"studioReverbModRate", b.studioReverbModRate},
         {"studioReverbModDepth", b.studioReverbModDepth},
         {"studioReverbDuck", b.studioReverbDuck},
-        {"studioReverbAmbient", b.studioReverbAmbient},
+        {"studioReverbSpace", b.studioReverbSpace},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -3224,15 +3231,16 @@ void NodeView::stripExport() {
   else if (b->effectKind == "convolution") startConvExportLoader(id);
 }
 
-// Studio ReVerb strip: the Normal/Ambient space-size toggle on the mode line.
-// Flips the 0/1 param through the chain (the engine re-tunes its decay/pre
-// ranges + the wet/size/diffusion scales on the next setParams).
+// Studio ReVerb strip: the Tight/Normal/Lush space-size selector on the
+// mode line. Cycles the 0/1/2 param through the chain (the engine re-tunes
+// its decay/pre ranges + the wet/size/diffusion scales on the next
+// setParams).
 void NodeView::stripSpaceToggle() {
   const std::string id = g_lastStripBlockId;
   const auto* b = services_.chain.state().findBlock(id);
   if (b == nullptr || b->effectKind != "studioreverb") return;
-  const double next = (b->studioReverbAmbient > 0.5) ? 0.0 : 1.0;
-  services_.chain.setBlockParam(id, "studioReverbAmbient", next);
+  const int cur = juce::jlimit(0, 2, (int)std::round(b->studioReverbSpace));
+  services_.chain.setBlockParam(id, "studioReverbSpace", (double)((cur + 1) % 3));
 }
 
 // Feeds the cabinet's two waveform previews + IR name lines from the

@@ -237,7 +237,7 @@ ChainItem parseItem(const juce::var& v) {
     item.studioReverbModRate = num(v["params"], "studioReverbModRate", 0.25);
     item.studioReverbModDepth = num(v["params"], "studioReverbModDepth", 0.4);
     item.studioReverbDuck = num(v["params"], "studioReverbDuck", 0.0);
-    item.studioReverbAmbient = juce::jlimit(0.0, 1.0, num(v["params"], "studioReverbAmbient", 0.0));
+    item.studioReverbSpace = juce::jlimit(0.0, 2.0, num(v["params"], "studioReverbSpace", 1.0));
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);
     item.chorusSpread = num(v["params"], "chorusSpread", 1.0);
