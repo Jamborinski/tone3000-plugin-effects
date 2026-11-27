@@ -105,6 +105,26 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/overdrive/Overdrive.cpp
     ../plugin/src/effects/retroreverb/RetroReVerb.cpp
     ../plugin/src/effects/retroreverb/hall.cpp
+    ../plugin/src/effects/studioreverb/StudioReVerb.cpp
+    ../plugin/src/effects/studioreverb/engine/SREngineCore.cpp
+    ../plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp
+    ../plugin/src/effects/studioreverb/engine/dsp/SectionReverbEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/dsp/NonLinBurstEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/DattorroPlateVintage.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/DattorroTank.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/DiffusionStage.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/EarlyReflections.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/FDNReverb.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/NonLinearEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/OctaveGEQDesign.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/OutputDiffusion.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/QuadTank.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/ReverseRoomEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/ShimmerEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/SixAPTankEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/SpringEngine.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/VelvetTail.cpp
+    ../plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp
     ../plugin/src/effects/bbd_delay/BbdDelay.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
     ../plugin/src/effects/oceanreverb/OceanReverb.cpp
@@ -171,6 +191,8 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/overdrive
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studioreverb
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/src/effects/studioreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo

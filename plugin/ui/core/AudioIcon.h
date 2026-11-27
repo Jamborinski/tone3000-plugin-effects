@@ -84,6 +84,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdrive;  // stompbox pedal-face art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverb;  // vintage-verb digital reverb
+  if (kind == EffectKind::StudioReverb) return audio_icons::kReverb;  // the plain reverb art (no dedicated studio icon yet)
   if (kind == EffectKind::SpringReverb) return custom_icons::kFxSpringReverb;  // dedicated spring-coil art
   if (kind == EffectKind::OceanReverb) return custom_icons::kFxOceanReverb;  // dedicated ocean-wave art
   if (kind == EffectKind::FetCompressor) return audio_icons::kFetCompressor;  // the FET-compressor art (same as the COMP's FET mode)
@@ -138,6 +139,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Volume) return audio_icons::kVolumeNode;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdriveNode;  // stompbox pedal-face node art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverbNode;  // vintage-verb digital reverb
+  if (kind == EffectKind::StudioReverb) return audio_icons::kReverbNode;  // the plain reverb node art (no dedicated studio icon yet)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbdNode;  // the analog bucket-brigade delay node
   return nullptr;
 }

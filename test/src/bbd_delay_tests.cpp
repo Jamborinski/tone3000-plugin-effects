@@ -174,7 +174,9 @@ TEST(BbdDelayTest, ImpulseProducesRepeatingEchoes) {
 // feeds the engine the wrong knob, killing the repeats in the chain while
 // the engine-direct tests still pass.
 TEST(BbdDelayTest, ChainBlockMirrorOrderFeedsEngine) {
-  ChainBlock block("test-bbd", ChainBlockType::EFFECT);
+  // static: ChainBlock embeds every effect engine (~4 MB); stack-allocating
+  // it overflows the 8 MB default test-thread stack.
+  static ChainBlock block("test-bbd", ChainBlockType::EFFECT);
   block.effectKind = EffectKind::BbdDelay;
   // The user's dead settings (Mix 100% is the block's house mix, not an
   // engine param).

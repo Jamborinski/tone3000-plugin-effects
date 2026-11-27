@@ -1755,7 +1755,9 @@ TEST(DelayTest, MemGuyWaverFollowsItsOwnRateKnob) {
 // resyncs) while the engine reads the wrong field, and no engine-level test
 // would ever see it.
 TEST(DelayChainBlockTest, MemGuyRateKnobSurvivesTheChainBlockMapping) {
-  ChainBlock b("delay-mm-map", ChainBlockType::EFFECT);
+  // static: ChainBlock embeds every effect engine (~4 MB); stack-allocating
+  // it overflows the 8 MB default test-thread stack.
+  static ChainBlock b("delay-mm-map", ChainBlockType::EFFECT);
   b.delayMode = 5;                        // MemGuy
   b.delayMod = 0.35;                      // an audible depth
   b.delayMmRateHz = 12.0;                 // the user's knob
@@ -1771,7 +1773,7 @@ TEST(DelayChainBlockTest, MemGuyRateKnobSurvivesTheChainBlockMapping) {
   EXPECT_DOUBLE_EQ(p.sigMod, 0.35) << "the shared depth (delayMod) must survive too";
   EXPECT_EQ((int)p.mode, 5) << "the mode must survive";
   // Same discipline for Magnetic's wobble:
-  ChainBlock mb("delay-mag-map", ChainBlockType::EFFECT);
+  static ChainBlock mb("delay-mag-map", ChainBlockType::EFFECT);
   mb.delayMode = 4;
   mb.delayMagRateHz = 1.5;
   mb.delayMmRateHz = 5.0;  // at rest

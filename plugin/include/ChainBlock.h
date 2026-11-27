@@ -15,6 +15,7 @@
 #include "StudioDelay.h"
 #include "Overdrive.h"
 #include "RetroReverb.h"
+#include "effects/studioreverb/StudioReverb.h"
 #include "BbdDelay.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
@@ -38,7 +39,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -55,6 +56,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::SpringReverb) return "springReverb";
   if (kind == EffectKind::OceanReverb) return "oceanReverb";
   if (kind == EffectKind::BbdDelay) return "bbdDelay";
+  if (kind == EffectKind::StudioReverb) return "studioreverb";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -73,6 +75,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "springReverb") return EffectKind::SpringReverb;
   if (s == "oceanReverb") return EffectKind::OceanReverb;
   if (s == "bbdDelay") return EffectKind::BbdDelay;
+  if (s == "studioreverb") return EffectKind::StudioReverb;
   return EffectKind::Delay;
 }
 
@@ -469,6 +472,30 @@ struct ChainBlock {
             retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass,
             retroReverbModRate, retroReverbModDepth, retroReverbDirt, retroReverbWidth};
   }
+  // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb
+  // (see effects/studioreverb/StudioReverb.h). All params normalised 0..1
+  // except mode.
+  // ORDER MUST MATCH StudioReverb::Params (positional).
+  int studioReverbMode = 0;          // 0..23 (StudioReverb::kNumModes)
+  double studioReverbDecay = 0.5;    // 0..1 (tail length / depth)
+  double studioReverbPre = 0.2;      // 0..1 (pre-delay)
+  double studioReverbSize = 0.5;     // 0..1 (room size)
+  double studioReverbDiffusion = 0.5; // 0..1 (diffusion density)
+  double studioReverbLoCut = 0.0;    // 0..1 (low-frequency cut)
+  double studioReverbHiCut = 1.0;    // 0..1 (high-frequency cut)
+  double studioReverbTone = 0.5;     // 0..1 (overall tone / air)
+  double studioReverbWidth = 0.5;    // 0..1 (M/S width: 0=mono, 0.5=unity, 1=extended)
+  double studioReverbModRate = 0.25; // 0..1 (modulation period, fast..slow)
+  double studioReverbModDepth = 0.4; // 0..1 (modulation depth)
+  double studioReverbDuck = 0.0;     // 0..1 (side-chain duck depth)
+  StudioReverb::Params studioReverbParams() const {
+    // ORDER MUST MATCH StudioReverb::Params exactly (positional): {mode,
+    //  decay, pre, size, diffusion, loCut, hiCut, tone, width, modRate,
+    //  modDepth, duck}.
+    return {studioReverbMode, studioReverbDecay, studioReverbPre, studioReverbSize,
+            studioReverbDiffusion, studioReverbLoCut, studioReverbHiCut, studioReverbTone,
+            studioReverbWidth, studioReverbModRate, studioReverbModDepth, studioReverbDuck};
+  }
   // BbdDelay (EffectKind::BbdDelay): the analog bucket-brigade delay (see
   // BbdDelay.h). All params normalised 0..1 except mode.
   // ORDER MUST MATCH BbdDelay::Params (positional).
@@ -769,6 +796,7 @@ struct ChainBlock {
   StudioDelay studioDelay;
   Overdrive overdrive;
   RetroReverb retroReverb;
+  StudioReverb studioReverb;
   BbdDelay bbdDelay;
   Chorus chorus;
   Tremolo tremolo;
@@ -812,6 +840,7 @@ struct ChainBlock {
     studioDelay.setLane(lane);
     reverb.setLane(lane);
     retroReverb.setLane(lane);
+    studioReverb.setLane(lane);
     conv.setLane(lane);
   }
 

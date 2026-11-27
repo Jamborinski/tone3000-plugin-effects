@@ -198,6 +198,19 @@ struct ChainItem {
   double retroReverbModDepth = 0.4;  // 0..1
   double retroReverbDirt = 0.0;      // 0..1
   double retroReverbWidth = 0.5;   // 0..1 (M/S width)
+  // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb.
+  int studioReverbMode = 0;            // 0..23 (StudioReverb::kNumModes)
+  double studioReverbDecay = 0.5;     // 0..1 (tail length / depth)
+  double studioReverbPre = 0.2;       // 0..1 (pre-delay)
+  double studioReverbSize = 0.5;      // 0..1 (room size)
+  double studioReverbDiffusion = 0.5; // 0..1 (diffusion density)
+  double studioReverbLoCut = 0.0;     // 0..1 (low-frequency cut)
+  double studioReverbHiCut = 1.0;     // 0..1 (high-frequency cut)
+  double studioReverbTone = 0.5;      // 0..1 (overall tone / air)
+  double studioReverbWidth = 0.5;     // 0..1 (M/S width)
+  double studioReverbModRate = 0.25;  // 0..1 (modulation period)
+  double studioReverbModDepth = 0.4;  // 0..1 (modulation depth)
+  double studioReverbDuck = 0.0;      // 0..1 (side-chain duck depth)
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)
   double tremoloTone = 0.0;    // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone

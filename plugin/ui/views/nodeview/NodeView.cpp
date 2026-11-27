@@ -233,6 +233,8 @@ struct CellState {
                           // (distortion/fuzz/overdrive face) on a mode cycle.
   int retroReverbMode = 0;  // the 22-mode vintage-verb reverb: the icon is a
                             // fixed reverb face (the mode only changes the DSP).
+  int studioReverbMode = 0;  // the 24-voice studio reverb: the icon is a fixed
+                             // reverb face (the mode only changes the DSP).
   // Tone-block classification (NAM/IR + gear) — the cell face is type-based:
   // pedal NAM -> overdrive, other NAM -> amp, IR -> speaker (m02397).
   // `tone` distinguishes tone blocks from effects: `kind` carries `effectKind`
@@ -822,7 +824,7 @@ private:
   // short click cycles the MODE; the type line under it cycles the TYPE
   // (visible only for multi-type modes, e.g. the plate arms).
   juce::TextButton modeB_;
-  juce::TextButton presetB_;  // factory-224 preset loader (retroreverb only)
+  juce::TextButton presetB_;  // preset loader (retroreverb + studioreverb)
   juce::TextButton presetNameB_;  // current preset name (opens rename)
   juce::TextButton savePresetB_;  // save current as a user preset
   juce::TextButton deletePresetB_;  // delete current user preset
@@ -957,6 +959,7 @@ void NodeView::fillCellsFrom(const std::vector<ChainItem>& lane) {
       cs.reverbMode = (int)it.reverbMode;
       cs.overdriveMode = (int)it.overdriveMode;
       cs.retroReverbMode = (int)it.retroReverbMode;
+      cs.studioReverbMode = (int)it.studioReverbMode;
       cs.tone = it.isTone();
       cs.toneIsIr = !it.isEffect && it.tone.format.equalsIgnoreCase("ir");
       cs.toneIsPedal =
@@ -1403,6 +1406,12 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "retroreverb"
       && strip_->isVisible();
   const int rrBand = rrStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
+  // The StudioReverb face carries a 2nd knob row (15 knobs in 2 rows, the
+  // n>=12 branch) -- budget the extra row's height here (same as rrBand).
+  const bool stRrStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "studioreverb"
+      && strip_->isVisible();
+  const int stRrBand = stRrStrip ? kh + 26 : 0;
   // The convolution face carries a 2nd knob row (12 knobs in 2 rows of 7, the
   // n>=12 branch) -- budget the extra row's height here (same as rrBand).
   const bool convKnob2Row =
@@ -1418,7 +1427,7 @@ void NodeView::resized() {
           || selB->effectKind == "fetCompressor")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + convKnobBand + srBand + kh + 20;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1435,8 +1444,8 @@ void NodeView::resized() {
 void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   const std::string k = b.effectKind.toStdString();
   juce::String modeLine;
-  // Preset bar (retroreverb only): hide by default, the retroreverb branch
-  // shows it -- guarantees no leak when switching kinds (conv/cabinet/nam
+  // Preset bar (retroreverb/studioReverb): hide by default, those branches
+  // show it -- guarantees no leak when switching kinds (conv/cabinet/nam
   // don't touch it).
   st.presetB().setVisible(false);
   st.presetNameB().setVisible(false);
@@ -1463,6 +1472,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     }
   } else if (k == "retroreverb") {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
+  } else if (k == "studioreverb") {
+    modeLine = StudioReverb::modeName(b.studioReverbMode);
   } else {
     modeLine = "Tone";
   }
@@ -1544,7 +1555,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setHelpText("Click to open the " +
                    juce::String(std::string(Reverb::modeName(b.reverbMode))) + " type menu");
     tb.setVisible(nt > 1);
-  } else if (k == "retroreverb") {
+  } else if (k == "retroreverb" || k == "studioreverb") {
+    // Preset bar: the retroreverb one carries the factory-224 preset table;
+    // the studioreverb one reuses the bar for USER presets (its factory table
+    // is empty -- no built-in presets are shipped with it).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -1702,6 +1716,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // m01803: "NODE BLOCK needs 2 rows"). Does NOT set studioDelayFace —
     // the n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout.
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "studioreverb") {
+    // StudioReverb: 3 trio + 12 effect = 15 knobs in a 2-row strip; the
+    // n>=12 branch in layoutStripKnobs handles the 2-row layout (2x8).
+    kMaxKnobs = 15;
   } else if (b.isEffect
              && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
     // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
@@ -2440,6 +2458,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "retroreverb")
     return ModeTableEntry{RetroReverb::kNumModes, "retroReverbMode",
                           [](int m) { return RetroReverb::modeName(m); }};
+  if (kind == "studioreverb")
+    return ModeTableEntry{StudioReverb::kNumModes, "studioReverbMode",
+                          [](int m) { return StudioReverb::modeName(m); }};
   return std::nullopt;
 }
 }  // namespace
@@ -2468,7 +2489,8 @@ void NodeView::openModeMenu() {
   }
   // Retro reverb: the 28 characters (6 base + 22 extended) in a 4-column
   // dropdown (7 rows); the other kinds use the default single column.
-  if (k == "retroreverb")
+  // Studio reverb: 24 voices -- same 4-column treatment.
+  if (k == "retroreverb" || k == "studioreverb")
     showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft(), 4, 130);
   else
     showStripMenu(std::move(items), strip_->modeB().getLocalBounds().getTopLeft());
@@ -2506,6 +2528,21 @@ namespace {
 // a kind = add its branch here + a factory table entry below. The param names
 // mirror the <kind>Mode/<kind><Knob> strings the chain's setBlockParam matches.
 static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) {
+  if (b.effectKind.toStdString() == "studioreverb")
+    return {
+        {"studioReverbMode", (double)b.studioReverbMode},
+        {"studioReverbDecay", b.studioReverbDecay},
+        {"studioReverbPre", b.studioReverbPre},
+        {"studioReverbSize", b.studioReverbSize},
+        {"studioReverbDiffusion", b.studioReverbDiffusion},
+        {"studioReverbLoCut", b.studioReverbLoCut},
+        {"studioReverbHiCut", b.studioReverbHiCut},
+        {"studioReverbTone", b.studioReverbTone},
+        {"studioReverbWidth", b.studioReverbWidth},
+        {"studioReverbModRate", b.studioReverbModRate},
+        {"studioReverbModDepth", b.studioReverbModDepth},
+        {"studioReverbDuck", b.studioReverbDuck},
+    };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
       {"retroReverbMode", (double)b.retroReverbMode},

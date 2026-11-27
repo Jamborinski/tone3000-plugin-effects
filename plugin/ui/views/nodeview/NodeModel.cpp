@@ -25,6 +25,10 @@ const Kind kKindOverdrive = {juce::Colour(240, 130, 50), custom_icons::kFxOverdr
 // Retro Reverb: a warm purple-violet node (darker than the main Reverb) with the
 // reverb node art (kReverbNode) — it is a reverb, just a 22-mode vintage-verb engine.
 const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), audio_icons::kReverbNode, "Retro Rev"};
+// Studio Reverb: the reverb family colour (like the spring/ocean reverbs
+// sharing the reverb colour with their own icons) with the plain reverb node
+// art -- it is a reverb, just a 24-voice modelled studio engine.
+const Kind kKindStudioReverb = {juce::Colour(180, 100, 220), audio_icons::kReverbNode, "Studio Reverb"};
 const Kind kKindChorus = {juce::Colour(88, 144, 235), custom_icons::kFxChorus, "Chorus"};
 const Kind kKindTremolo = {juce::Colour(116, 160, 245), custom_icons::kFXTremolo, "Trem"};
 const Kind kKindCompressor = {juce::Colour(64, 224, 208), custom_icons::kFxCompressor, "Comp"};
@@ -49,6 +53,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "bbdDelay") return kKindBbdDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
   if (effectKind == "retroreverb") return kKindRetroReverb;
+  if (effectKind == "studioreverb") return kKindStudioReverb;
   if (effectKind == "chorus") return kKindChorus;
   if (effectKind == "tremolo") return kKindTremolo;
   if (effectKind == "compressor") return kKindCompressor;
@@ -65,7 +70,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
 }
 
 std::vector<juce::String> Model::paletteKinds() {
-  return {"delay", "studioDelay", "bbdDelay", "overdrive", "retroreverb", "chorus", "tremolo", "compressor", "fetCompressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
+  return {"delay", "studioDelay", "bbdDelay", "overdrive", "retroreverb", "studioreverb", "chorus", "tremolo", "compressor", "fetCompressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
 }
 
 const char* Model::paletteLabel(const juce::String& effectKind) {

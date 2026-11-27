@@ -60,6 +60,29 @@ target_sources(UiTestbed PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/fetcompressor/FetCompressor.cpp"
     # The BBD Delay engine impl (BbdDelay.cpp) -- same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/bbd_delay/BbdDelay.cpp"
+    # The Studio Reverb engine impl (StudioReVerb.cpp) -- same reason, plus
+    # the srverb engine core it wraps (SREngineCore.cpp pulls in the config
+    # tables + the section/burst DSP + the legacy engine port).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/StudioReVerb.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/SREngineCore.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/EngineConfigTables.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/dsp/SectionReverbEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/dsp/NonLinBurstEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/DattorroPlateVintage.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/DattorroTank.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/DiffusionStage.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/EarlyReflections.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/FDNReverb.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/NonLinearEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/OctaveGEQDesign.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/OutputDiffusion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/QuadTank.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/ReverseRoomEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/ShimmerEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/SixAPTankEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/SpringEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/VelvetTail.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp"
     # The 224 engine's hall impl (RetroReVerb.cpp calls retroreverb::Hall::*).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/hall.cpp"
     # The generic preset store (NodeView's preset Save/Load/Delete).
@@ -127,6 +150,29 @@ target_sources(TileShot PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/fetcompressor/FetCompressor.cpp"
     # ...and the BBD Delay engine impl (BbdDelay.cpp), same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/bbd_delay/BbdDelay.cpp"
+    # ...and the Studio Reverb engine impl (StudioReVerb.cpp), same reason,
+    # plus the srverb engine core it wraps (config tables + section/burst
+    # DSP + the legacy engine port).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/StudioReVerb.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/SREngineCore.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/EngineConfigTables.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/dsp/SectionReverbEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/dsp/NonLinBurstEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/DattorroPlateVintage.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/DattorroTank.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/DiffusionStage.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/EarlyReflections.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/FDNReverb.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/NonLinearEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/OctaveGEQDesign.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/OutputDiffusion.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/QuadTank.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/ReverseRoomEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/ShimmerEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/SixAPTankEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/SpringEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/VelvetTail.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp"
     # The generic preset store (NodeView's preset Save/Load/Delete).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/PresetStore.cpp"
     # The app-data root (PresetStore.cpp calls t3k::appdata::root()).

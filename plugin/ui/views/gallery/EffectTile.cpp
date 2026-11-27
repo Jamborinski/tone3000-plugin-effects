@@ -600,6 +600,38 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "studioreverb") {
+    // 24-voice modelled studio reverb (see StudioReverb.h). The mode combo
+    // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
+    // Diffuse/LoCut/HiCut/Tone/Width/ModRate/ModDepth/Duck) are the strip face.
+    for (int m = 0; m < StudioReverb::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Mode: ") + StudioReverb::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, StudioReverb::kNumModes - 1, block_.studioReverbMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "studioReverbMode", (double)m);
+        this->block_.studioReverbMode = m;
+      }
+    };
+    modeCombo_.setHelpText("Studio Reverb voice (24 modelled voices)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Mode: ") + StudioReverb::modeName(juce::jlimit(
+          0, StudioReverb::kNumModes - 1, block_.studioReverbMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.studioReverbMode + 1) % StudioReverb::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "studioReverbMode", (double)nm);
+        this->block_.studioReverbMode = nm;
+        modeCycle_.setButtonText(juce::String("Mode: ") + StudioReverb::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "reverb") {
     // Reverb-only: surface the shared "In" (inputGain) knob as "Dwell" -- a
     // product-copy choice for this block. Only the label + tooltip change here
@@ -783,6 +815,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isVol = block_.effectKind == "volume";
   const bool isOverdrive = block_.effectKind == "overdrive";
   const bool isRetroReverb = block_.effectKind == "retroreverb";
+  const bool isStudioReverb = block_.effectKind == "studioreverb";
   const bool isSpringReverb = block_.effectKind == "springReverb";
   const bool isOceanReverb = block_.effectKind == "oceanReverb";
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
@@ -792,6 +825,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isBbdDelay ? "BBD Delay"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
+           : isStudioReverb ? "Studio Reverb"
            : isSpringReverb ? "Spring Reverb"
            : isOceanReverb ? "Ocean Reverb"
            : isFetCompressor ? "FET Compressor"
@@ -801,6 +835,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isBbdDelay ? help::Key::effectBbdDelay
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
+                  : isStudioReverb ? help::Key::effectStudioReverb
                   : isFetCompressor ? help::Key::effectFetCompressor
                   : isTrem ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
@@ -1652,6 +1687,8 @@ void EffectTile::resized() {
   const bool compressor = block_.effectKind == "compressor";
   const bool retroReverb = block_.effectKind == "retroreverb";
   const bool retroReverbFull = retroReverb && !compact_;
+  const bool studioReverb = block_.effectKind == "studioreverb";
+  const bool studioReverbFull = studioReverb && !compact_;
   if (delay)
     syncToggle_.setBounds(28, 4, compact_ ? 30 : 36, 20);
   if (block_.effectKind == "reverb" && !compact_) {
@@ -1666,6 +1703,9 @@ void EffectTile::resized() {
     typeCycle_.setBounds(W - 14 - 44, 44, 44, 26);
   } else if (retroReverb && !compact_) {
     // Single-column program selector (6 programs, like the other effects).
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+  } else if (studioReverb && !compact_) {
+    // Single-column voice selector (24 voices, like the other effects).
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   } else if (delay && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
@@ -1752,7 +1792,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -1797,6 +1837,16 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Attack
     sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Damp
     modKnob_.setBounds(x, row1Y, colW, knobH);             // Pre
+  } else if (studioReverbFull) {
+    // 6-col studioreverb face: row 1 = Mix | Decay | Pre | Size | Diffuse |
+    // LoCut (the core shape group on the top row; the rest of the 12 knobs
+    // live on the node strip's 2 rows).
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Decay
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Pre
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Size
+    sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Diffuse
+    modKnob_.setBounds(x, row1Y, colW, knobH);             // LoCut
   } else if (oceanReverbFull) {
     // 7-col ocean face: row 1 = Mix | Size | Feedback | Damp | LoCut | PreDiff | TankDiff
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
@@ -1883,6 +1933,13 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModDepth
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // HiCut
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // LoCut
+  } else if (studioReverbFull) {
+    // 6-col studioreverb face row 2: In | HiCut | Tone | Width | ModRate | Out
+    // (the ps list binds slots in order; In/Out bracket the row).
+    knobD_.setBounds(x, row2Y, colW, knobH); x += colW;    // HiCut
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Tone
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Width
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModRate
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC

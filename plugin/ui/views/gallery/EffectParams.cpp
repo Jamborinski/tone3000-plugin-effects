@@ -192,6 +192,35 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "retroReverbWidth", "Width", b.retroReverbWidth,
          help::Key::retroReverbWidth},
     };
+  if (k == "studioreverb")
+    return {
+        // 24-voice modelled studio reverb (see StudioReverb.h). The mode
+        // combo (header-left, like the other effects) selects the voice;
+        // these are the two rows of controls (all 0..1, percent display).
+        // The Mix/In/Out trio is the base block's strip head.
+        {&scales::fraction01(), "studioReverbDecay", "Decay", b.studioReverbDecay,
+         help::Key::studioReverbDecay},
+        {&scales::fraction01(), "studioReverbPre", "Pre", b.studioReverbPre,
+         help::Key::studioReverbPre},
+        {&scales::fraction01(), "studioReverbSize", "Size", b.studioReverbSize,
+         help::Key::studioReverbSize},
+        {&scales::fraction01(), "studioReverbDiffusion", "Diffuse", b.studioReverbDiffusion,
+         help::Key::studioReverbDiffusion},
+        {&scales::fraction01(), "studioReverbLoCut", "LoCut", b.studioReverbLoCut,
+         help::Key::studioReverbLoCut},
+        {&scales::fraction01(), "studioReverbHiCut", "HiCut", b.studioReverbHiCut,
+         help::Key::studioReverbHiCut},
+        {&scales::fraction01(), "studioReverbTone", "Tone", b.studioReverbTone,
+         help::Key::studioReverbTone},
+        {&scales::fraction01(), "studioReverbWidth", "Width", b.studioReverbWidth,
+         help::Key::studioReverbWidth},
+        {&scales::fraction01(), "studioReverbModRate", "ModRate", b.studioReverbModRate,
+         help::Key::studioReverbModRate},
+        {&scales::fraction01(), "studioReverbModDepth", "ModDepth", b.studioReverbModDepth,
+         help::Key::studioReverbModDepth},
+        {&scales::fraction01(), "studioReverbDuck", "Duck", b.studioReverbDuck,
+         help::Key::studioReverbDuck},
+    };
   if (k == "springReverb")
     return {
         // Multi-coil mechanical spring reverb (see SpringReverb.h). All ten

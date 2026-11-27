@@ -73,6 +73,9 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
     // Retro Reverb reuses the reverb icon + its own help key (the 6-program
     // modelled retro reverb; no dedicated icon art yet).
     items.push_back({.label = "Retro Reverb", .icon = std::nullopt, .help = help::Key::addEffectRetroReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "retroreverb"); }, .svg = audio_icons::kReverb});
+    // Studio Reverb reuses the reverb icon + its own help key (the 24-voice
+    // modelled studio reverb; no dedicated icon art yet).
+    items.push_back({.label = "Studio Reverb", .icon = std::nullopt, .help = help::Key::addEffectStudioReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioreverb"); }, .svg = audio_icons::kReverb});
     // Spring Reverb reuses the reverb icon + help key (the mechanical
     // spring-tank reverb; no dedicated icon art yet).
     items.push_back({.label = "Spring Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "springReverb"); }, .svg = custom_icons::kFxSpringReverb});

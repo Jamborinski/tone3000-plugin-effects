@@ -220,6 +220,23 @@ ChainItem parseItem(const juce::var& v) {
     item.retroReverbModDepth = num(v["params"], "retroReverbModDepth", 0.4);
     item.retroReverbDirt = num(v["params"], "retroReverbDirt", 0.0);
     item.retroReverbWidth = num(v["params"], "retroReverbWidth", 0.5);
+    // StudioReverb block controls (params), all 0..1 except mode (same law
+    // as the retroreverb block above: without these every resync would snap
+    // the knobs back to the struct defaults).
+    item.studioReverbMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(StudioReverb::kNumModes) - 1.0,
+        num(v["params"], "studioReverbMode", 0)));
+    item.studioReverbDecay = num(v["params"], "studioReverbDecay", 0.5);
+    item.studioReverbPre = num(v["params"], "studioReverbPre", 0.2);
+    item.studioReverbSize = num(v["params"], "studioReverbSize", 0.5);
+    item.studioReverbDiffusion = num(v["params"], "studioReverbDiffusion", 0.5);
+    item.studioReverbLoCut = num(v["params"], "studioReverbLoCut", 0.0);
+    item.studioReverbHiCut = num(v["params"], "studioReverbHiCut", 1.0);
+    item.studioReverbTone = num(v["params"], "studioReverbTone", 0.5);
+    item.studioReverbWidth = num(v["params"], "studioReverbWidth", 0.5);
+    item.studioReverbModRate = num(v["params"], "studioReverbModRate", 0.25);
+    item.studioReverbModDepth = num(v["params"], "studioReverbModDepth", 0.4);
+    item.studioReverbDuck = num(v["params"], "studioReverbDuck", 0.0);
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);
     item.chorusDepthMs = num(v["params"], "chorusDepthMs", 1.5);
     item.chorusSpread = num(v["params"], "chorusSpread", 1.0);

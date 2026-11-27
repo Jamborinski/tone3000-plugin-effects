@@ -1,0 +1,112 @@
+#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <cstdint>
+
+#include "SREngineCore.hpp"
+
+/**
+ * StudioReverb: a ChainBlockType::EFFECT block (EffectKind::StudioReverb).
+ *
+ * A 24-voice studio reverb: one shared reverb engine (a Dattorro-style
+ * multiband network with early-field, tank and FDN stages) plus three
+ * in-place own engines (a burst non-linear engine and a section reverb in
+ * its room / chamber / vintage-plate models), each voice's factory tuning
+ * installed from static voicing tables. The signal path per block is
+ * engine render -> early fields -> octave trim -> stereo bands -> band
+ * limit -> ducker -> wet/dry mix; every coefficient is plain data, no
+ * allocation in the audio path.
+ *
+ * The 24 voices (the mode axis, `mode`):
+ *   0  Vocal Plate           13 Live Room            20 Nonlinear Small
+ *   1  Vintage Vocal Plate   14 Tiled Room           21 Nonlinear Medium
+ *   2  Drum Plate            15 Ambience             22 Nonlinear Large
+ *   3  Vintage Gold Plate    16 1981 Gated Snare     23 Nonlinear Huge
+ *   4  Surf '63 Spring       17 Reverse Taps
+ *   5  Bright Hall           18 Black Hole
+ *   6  Vocal Hall            19 Deep Blue Day
+ *   7  Cathedral Large Hall
+ *   8  Blade Runner 224
+ *   9  79 Vocal Chamber
+ *   10 Large Chamber
+ *   11 Small Drum Room
+ *   12 Medium Drum Room
+ *
+ * Per-voice controls (all 0..1 in this wrapper):
+ *   decay -> tail length in the voice's own range
+ *   pre   -> pre-delay ms
+ *   size  -> physical size
+ *   diffusion -> diffusion
+ *   loCut -> output low cut
+ *   hiCut -> output high cut
+ *   tone  -> spectral tilt (treble damping + high-cut corner)
+ *   width -> stereo width (0 = mono)
+ *   modRate/modDepth -> tail modulation
+ *   duck  -> dry-sidechain wet ducking depth (0 = off)
+ *
+ * A mode change installs the voice's factory row (engine config + voicing
+ * patch + damping card + early field) and then applies the 11 knob
+ * overrides through the plain/host/dsp range math, so a voice at its
+ * defaults sounds exactly its factory row. A knob-only change re-pushes
+ * values without touching the running tail.
+ *
+ * Zero latency: the engine reports 0 samples; the mix is applied in place
+ * (process() replaces the buffer with the mixed signal).
+ *
+ * Threading, like RetroReverb: prepare() from prepareToPlay sizes/arms the
+ * engine; setParams() on the message thread under chainMutex; process() on
+ * the audio thread with zero allocation.
+ */
+class StudioReverb {
+ public:
+  static constexpr int kMaxChannels = 2;
+  static constexpr int kNumModes = 24;
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
+  // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
+  // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).
+  static constexpr int kMaxHaasSamples = 12;
+
+  static const char* modeName(int index);
+
+  struct Params {
+    int mode = 0;           // 0..23 (kNumModes)
+    double decay = 0.5;     // 0..1 -> voice's decay range
+    double pre = 0.2;       // 0..1 -> pre-delay range
+    double size = 0.5;      // 0..1 -> size range
+    double diffusion = 0.5; // 0..1 -> diffusion range
+    double loCut = 0.5;     // 0..1 -> low-cut range
+    double hiCut = 0.5;     // 0..1 -> high-cut range
+    double tone = 0.0;      // 0..1 -> spectral tilt (-1..+1)
+    double width = 0.5;     // 0..1 -> stereo width (0 = mono)
+    double modRate = 0.5;   // 0..1 -> modulation rate
+    double modDepth = 0.5;  // 0..1 -> modulation depth
+    double duck = 0.0;      // 0..1 -> dry-sidechain duck depth (0 = off)
+  };
+
+  void prepare(double sampleRate);
+  void reset();
+  void setParams(const Params& params);
+  /** Lane hint (0 = left, 1 = right): picks the per-lane Haas read offset so
+      the two stereo-chain 1-ch lanes produce genuinely different L/R wet. */
+  void setLane(int lane);
+  void process(juce::AudioBuffer<float>& buffer);
+  int latencySamples() const { return 0; }
+  const Params& params() const { return params_; }
+  bool ready() const { return prepared_; }
+
+ private:
+  srverb::SREngineCore core_{};
+  Params params_;
+  int lastMode_ = -1;  // voice already installed in the core (-1: none)
+  double sampleRate_ = 0.0;
+  bool prepared_ = false;
+  // Per-lane Haas ring (1ch / stereo-chain width, the BBD law): a 64-sample
+  // wet history the L lane reads δ samples earlier so the two 1-ch lane
+  // instances genuinely differ. Audio-owned; zeroed in reset(). δ (laneOff_)
+  // <= kMaxHaasSamples (12), so 64 always covers it with margin.
+  float laneBuf_[64] = {};
+  uint32_t lanePos_ = 0;
+  int lane_ = 0;     // 0 = left, 1 = right (setLane hint)
+  int laneOff_ = 0;  // per-lane Haas offset in samples (0..kMaxHaasSamples)
+};

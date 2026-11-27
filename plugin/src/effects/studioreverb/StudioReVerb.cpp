@@ -1,0 +1,140 @@
+// See StudioReverb.h. The 24 voices, in mode order, are the factory voice
+// list from the engine's voicing tables (PresetCalibration.hpp
+// factoryVoices()); setParams() installs a voice change by pushing the
+// voice's factory row through the same plain/host/dsp range math the DAF
+// path uses, then overlays the 11 knob values.
+
+#include "effects/studioreverb/StudioReverb.h"
+#include "PresetCalibration.hpp"  // srverb::factoryVoices / collectVoiceParameters
+
+#include <algorithm>
+
+namespace {
+// Mode -> voice name, in the order of srverb::factoryVoices() (the 20 shared
+// factory rows with their own-engine reassignments, then the 4 nonlinear
+// burst voices). Kept as names so a voice table change in the engine updates
+// both sides of the mapping.
+constexpr char kVoiceNames[24][24] = {
+    "Vocal Plate",         "Vintage Vocal Plate", "Drum Plate",          "Vintage Gold Plate",
+    "Surf '63 Spring",     "Bright Hall",         "Vocal Hall",          "Cathedral Large Hall",
+    "Blade Runner 224",    "79 Vocal Chamber",    "Large Chamber",       "Small Drum Room",
+    "Medium Drum Room",    "Live Room",           "Tiled Room",          "Ambience",
+    "1981 Gated Snare",    "Reverse Taps",        "Black Hole",          "Deep Blue Day",
+    "Nonlinear Small",     "Nonlinear Medium",    "Nonlinear Large",     "Nonlinear Huge",
+};
+static_assert(std::size(kVoiceNames) == 24);
+}  // namespace
+
+const char* StudioReverb::modeName(int index) {
+  if (index < 0) index = 0;
+  if (index < kNumModes) return kVoiceNames[index];
+  return kVoiceNames[kNumModes - 1];
+}
+
+void StudioReverb::prepare(double sampleRate) {
+  sampleRate_ = sampleRate;
+  core_.prepare(sampleRate, 8192);
+  prepared_ = true;
+}
+
+void StudioReverb::reset() {
+  core_.reset();
+  if (sampleRate_ > 0.0) core_.prepare(sampleRate_, 8192);
+  // Per-lane Haas ring: no stale offset history may leak into the first pass.
+  for (int i = 0; i < 64; ++i) laneBuf_[i] = 0.0f;
+  lanePos_ = 0;
+}
+
+void StudioReverb::setParams(const Params& params) {
+  Params p = params;
+  p.mode = std::clamp(p.mode, 0, kNumModes - 1);
+
+  // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): 0 at
+  // width=0, kMaxHaasSamples at width=1. The L lane reads the wet δ samples
+  // earlier (the R lane reads the current wet), so the two 1-ch lanes
+  // genuinely differ.
+  laneOff_ = static_cast<int>(kMaxHaasSamples * p.width);
+
+  // Knob 0..1 -> engine dsp value, the house range math: 0..1 -> plain
+  // through the parameter's own range (skew applied), snapped, then the
+  // two cv round trips dspFromHost does.
+  auto setKnob = [&](srverb::ParamId id, double v01) {
+    const srverb::ParamDesc& d = srverb::paramDesc(id);
+    const int index = srverb::paramIndexForId(d.id);
+    const float plain = srverb::rangeFrom01(d, static_cast<float>(std::clamp(v01, 0.0, 1.0)));
+    const float host = srverb::rangeSnap(d, plain);
+    core_.setParameter(index, srverb::dspFromHost(d, host));
+  };
+
+  if (p.mode != lastMode_) {
+    // A voice change: install the factory row first (every parameter the
+    // voice ships with, in the order the DAF recall path emits it), then the
+    // voicing (engine config + patch + damping card + early field), then the
+    // knobs on top.
+    const auto& voices = srverb::factoryVoices();
+    const auto& voice = voices[static_cast<size_t>(p.mode)];
+    srverb::collectVoiceParameters(voice, [&](const char* id, float plain) {
+      const srverb::ParamDesc& d = srverb::paramDesc(srverb::paramIndexForId(id));
+      core_.setParameter(srverb::paramIndexForId(id), srverb::dspFromHost(d, srverb::plainToHost(d, plain)));
+    });
+    core_.applyVoiceConfig(voice);
+    lastMode_ = p.mode;
+  }
+
+  setKnob(srverb::Decay, p.decay);
+  setKnob(srverb::Predelay, p.pre);
+  setKnob(srverb::Size, p.size);
+  setKnob(srverb::Diffusion, p.diffusion);
+  setKnob(srverb::LoCut, p.loCut);
+  setKnob(srverb::HiCut, p.hiCut);
+  setKnob(srverb::Tone, p.tone);
+  setKnob(srverb::Width, p.width);
+  setKnob(srverb::ModRate, p.modRate);
+  setKnob(srverb::ModDepth, p.modDepth);
+  setKnob(srverb::Duck, p.duck);
+  setKnob(srverb::Mix, 1.0);  // the block's house Mix does the dry/wet blend
+
+  params_ = p;
+}
+
+void StudioReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
+void StudioReverb::process(juce::AudioBuffer<float>& buffer) {
+  const int numChannels = buffer.getNumChannels();
+  const int numSamples = buffer.getNumSamples();
+  if (!prepared_ || numSamples <= 0 || numChannels <= 0) return;
+
+  float* ch0 = buffer.getWritePointer(0);
+  float* ch1 = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+
+  // The core processes stereo in place and mixes dry/wet internally; a 1ch
+  // buffer is promoted to stereo internally and read back on channel 0.
+  if (numChannels > 1) {
+    const float* in[2] = { ch0, ch1 };
+    float* out[2] = { ch0, ch1 };
+    core_.processBlock(in, out, 2, numSamples);
+  } else {
+    const float* in[1] = { ch0 };
+    float* out[1] = { ch0 };
+    core_.processBlock(in, out, 1, numSamples);
+  }
+
+  for (int s = 0; s < numSamples; ++s) {
+    float outLeft = std::clamp(ch0[s], -1.0f, 1.0f);
+    // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L
+    // lane reads the wet δ samples earlier (the ring holds PAST wet; strictly
+    // causal, no look-ahead), the R lane reads the current wet, so the two
+    // 1-ch lane instances produce genuinely different L/R. δ =
+    // kMaxHaasSamples * width (0 at width 0 → L == R). Inert on 2ch buffers
+    // and at width 0 (laneOff_ == 0).
+    if (numChannels == 1 && laneOff_ > 0) {
+      const float cur = outLeft;
+      if (lane_ == 0)
+        outLeft = laneBuf_[(lanePos_ + 64u - static_cast<uint32_t>(laneOff_)) & 63u];
+      laneBuf_[lanePos_ & 63u] = cur;
+      lanePos_ = (lanePos_ + 1u) & 63u;
+    }
+    ch0[s] = outLeft;
+    if (ch1 != nullptr) ch1[s] = std::clamp(ch1[s], -1.0f, 1.0f);
+  }
+}
