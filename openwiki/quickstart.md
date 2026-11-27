@@ -30,12 +30,20 @@ sources:
     resource: repo://plugin/include/effects/reverb/Reverb.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-a39b5bf3f0c2579fe0c85ecb
+    resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-e592877ce1adba0c2539910f
     resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-01229dcf87d08fe26802a88a
     resource: repo://plugin/ui/README.md
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
+  - id: openwiki-source-7fb62e48416333f990bd3d93
+    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
   - id: openwiki-source-88584cf10e435bc9ae271488
@@ -50,10 +58,12 @@ sources:
     resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
-generated: { by: "pi", at: "2026-11-27T00:27:56.399Z" }
+  - id: openwiki-source-ccb8fb926b1af7486149bed6
+    resource: repo://test/src/studio_reverb_sweep_tests.cpp
+generated: { by: "pi", at: "2026-11-27T23:43:29.803Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-27T00:27:56.399Z
+    at: 2026-11-27T23:43:29.803Z
 ---
 
 # TONE3000
@@ -242,13 +252,19 @@ is available on this machine for smoke-testing the staged exe.
   `effects/volume/Volume.h` (±24 dB output gain, 2026-10-22 commit 6813cb5), and the single-engine
   `effects/bbd_delay/BbdDelay.h` (a reference BBD analog delay — the
   time-warble + high-frequency-loss + tanh-saturation BBD core, 8 knobs, Haas-lane
-  stereo width; see `openwiki/systems/bbd-delay.md`))
+  stereo width; see `openwiki/systems/bbd-delay.md`), and the single-engine
+  `effects/studioreverb/StudioReverb.h` (a 24-voice modelled reverb with
+  Tight/Normal/Lush space voicing; see `openwiki/systems/studio-reverb.md`))
   together with
   `docs/agents/dsp-invariants.md` for the CONSIDERED &
   DECLINED contracts.
 - **BBD Delay block** — `openwiki/systems/bbd-delay.md`: the reference
   BBD analog delay engine (the 8 knobs, the RHP-zero damping bank, the causal
   64-tap FIR read, the tanh soft-clip) and its chain/UI integration.
+- **Studio ReVerb block** — `openwiki/systems/studio-reverb.md`: the 24-voice
+  modelled reverb (Tight/Normal/Lush space voicing, per-voice mod re-seeding on
+  mode change, host 0..1 → DSP mapping via `dspFromHost`) and its chain/UI
+  integration.
 - **Stereo width/spread lanes** — `openwiki/systems/stereo-width-lanes.md`: the
   `setSpreadLane()` per-lane desync that makes the width/spread knobs real in the
   1-ch-per-lane chain (Haas offset vs per-lane flip vs M/S pan).

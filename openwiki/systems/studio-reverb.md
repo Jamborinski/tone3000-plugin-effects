@@ -1,0 +1,107 @@
+---
+type: "Reference"
+title: "Studio Reverb (24-voice modelled reverb block)"
+openwiki_generated: true
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-11-27T23:43:29.803Z
+sources:
+  - id: openwiki-source-e2fb14576702431774114c7c
+    resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-a39b5bf3f0c2579fe0c85ecb
+    resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
+  - id: openwiki-source-b81d64eb49508d1843cd096c
+    resource: repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp
+  - id: openwiki-source-7bf419e66554e92ea8a4e0f0
+    resource: repo://plugin/src/effects/studioreverb/engine/ParamTables.hpp
+  - id: openwiki-source-0fb5ab4eaeb790ad1e1e6b27
+    resource: repo://plugin/src/effects/studioreverb/engine/SREngineCore.hpp
+  - id: openwiki-source-6922f44ba66fcb22426ea8b8
+    resource: repo://plugin/src/effects/studioreverb/StudioReVerb.cpp
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-7fb62e48416333f990bd3d93
+    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-ccb8fb926b1af7486149bed6
+    resource: repo://test/src/studio_reverb_sweep_tests.cpp
+generated: { by: "pi", at: "2026-11-27T23:43:29.803Z" }
+---
+
+# Studio Reverb (24-voice modelled reverb block)
+
+The Studio ReVerb block is a 24-voice modelled reverb added to the chain. It is
+registered as `EffectKind::StudioReverb` (chain string `"studioreverb"`) and follows
+the house effect-block contract: params live in `plugin/include/ChainBlock.h`,
+serialization and param dispatch in `plugin/src/ProcessorChain.cpp`, prepare/process
+in `plugin/src/Processor.cpp`, and the DSP in `plugin/src/effects/studioreverb/`.
+
+## Params and state
+
+The block carries 13 params: `studioReverbMode` (0..23, voice), `studioReverbSpace`
+(0/1/2, space voicing), and 11 0..1 knobs (Decay, Pre, Size, Diffuse, LoCut, HiCut,
+Tone, Width, ModRate, ModDepth, Duck). All 13 are stored through the four state
+places (Processor param tree, ProcessorChain row, ChainState, and preset capture).
+
+## Space voicing (Tight / Normal / Lush)
+
+`plugin/src/effects/studioreverb/StudioReVerb.cpp` defines three `SpaceTuning`
+constants that scale the voice tables:
+
+| Mode   | Index | preMax | decayMax | mixScale | sizeScale | diffuseScale |
+|--------|-------|--------|----------|----------|-----------|--------------|
+| Tight  | 0     | 60 ms  | 10 s     | 0.80     | 0.70      | 0.75         |
+| Normal | 1     | 80 ms  | 12 s     | 0.85     | 0.78      | 0.82         |
+| Lush   | 2     | 250 ms | 30 s     | 1.00     | 1.00      | 1.00         |
+
+Normal is the default. `mixScale` caps the house mix applied in
+`plugin/src/Processor.cpp`; the pre/decay maxima cap the skewed knob ranges;
+size/diffusion are scaled before reaching the engine.
+
+## Knob mapping (host 0..1 -> DSP)
+
+Skewed params (Decay, Predelay) take the host 0..1 value **straight into
+`dspFromHost`** — no `rangeFrom01` pre-conversion. An earlier double conversion
+clamped the sweep to the range max across most of the knob. Measured 50% pins:
+Tight 1.932 s / 10.61 ms, Normal 2.286 s / 14.14 ms, Lush 5.468 s / 44.19 ms.
+Endpoints: 0.2 s / 0 ms up to 30 s / 250 ms (Lush) and 10 s / 60 ms (Tight).
+
+## Per-voice mod re-seeding
+
+On a `studioReVerbMode` change, `ProcessorChain` `updateBlockParam` re-seeds the
+block's `modRate`/`modDepth` params to the selected voice's factory 0..1 values
+(via `rangeTo01`). New blocks start at voice 0's values. Knob writes after a mode
+change are kept, and state restore does not clobber them. This fixes the wild
+5 Hz / default-0.4 wobble that previously overrode every voice's calm factory mod
+(and made Small Room, voice 11, sound modulated).
+
+## Voice list (24)
+
+Combo order: Plate, Vintage Plate, Gold Plate, Dark Plate, Surf '63 Spring, Bright
+Hall, Hall, Cathedral, 78 Digital, 79 Chamber, Large Chamber, Small Room, Medium
+Room, Live Room, Tiled Room, Ambience, 80s Gated, Reverse Taps, Black Hole, Deep
+Blue Day, Nonlinear Small, Nonlinear Medium, Nonlinear Large, Nonlinear Huge.
+
+## Engine and latency
+
+`SREngineCore` (`plugin/src/effects/studioreverb/engine/SREngineCore.hpp`) is zero
+host latency: `getLatencySamples() == 0` and in-place `process`.
+`processBlock` clips input to 8192-sample blocks — test renders must respect that
+(mod-knob liveness needs 0.75 s settle renders, `kModRenderLen = 36000`).
+
+## UI
+
+- Gallery tile (`plugin/ui/views/gallery/EffectTile.cpp`): 2-row knob strip, mode
+  combo, and a 3-state space cycle button beside it.
+- Node strip (`plugin/ui/views/nodeview/NodeView.cpp`): `[mode] [space] [Presets]
+  [Default] [Save] [Delete]`; the space button carries a per-mode help tooltip.
+
+## Tests
+
+`test/src/studio_reverb_sweep_tests.cpp` renders all 24 voices x 3 space modes x 11
+knobs and asserts `KnobsAreLiveAndBounded` (0/0.25/0.5/0.75/1 sweeps, 1e-5 rel-L2
+liveness margin, `|x| < 1.5` finiteness) plus `TailDecaysAfterBurst`; all 151
+tests pass.

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:7bf7d0f40335fd1d0f2ff510ecdcd13edc301c6dadeec00c0a7168cf1a3b1d1b",
+  "claims": [
+    {
+      "id": "claim_a5d12a69800d403cbee0070bc12b031a",
+      "statement": "The Studio ReVerb block is a 24-voice modelled reverb registered as EffectKind::StudioReverb (chain string \"studioreverb\"), wired through ChainBlock.h params, ProcessorChain.cpp serialization, and Processor.cpp prepare/process; it exposes 13 params (mode, space, and 11 0..1 knobs) stored through all four state places.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:1a8ab444026d9934c516499b23a59617270ee8b28a0c47aeda7d224787f84e08"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
+          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:ecb0c11247cf6c10c88240c8a1cd41c5167cba6225d9cf0f3b9699fbd093e34c"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:9536f97a1222fdd193a577c57f6853d4fadd2ff0ea1a8ec2782c2dee5e9bab2b"
+        }
+      ]
+    },
+    {
+      "id": "claim_a08db14e347e4184809e2ff5b4e04f98",
+      "statement": "Space voicing uses three SpaceTuning constants in StudioReVerb.cpp: kTightSpace={preMax 60ms, decayMax 10s, mixScale 0.80, sizeScale 0.70, diffuseScale 0.75} (index 0), kNormalSpace={80ms, 12s, 0.85, 0.78, 0.82} (index 1, the default), and kLushSpace={250ms, 30s, 1, 1, 1} (index 2); the studioReverbSpace 0/1/2 param selects them and the mixScale caps the house mix applied in Processor.cpp.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:ecb0c11247cf6c10c88240c8a1cd41c5167cba6225d9cf0f3b9699fbd093e34c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/StudioReVerb.cpp",
+          "version": "repo-file-v1:sha256:e1695423eb8fb3321fd727594d6c31d2144e50ee7597fa5abfbc70b72e96bf20"
+        }
+      ]
+    },
+    {
+      "id": "claim_4cc5497463c0422b9e600acc05fd53c5",
+      "statement": "Skewed knobs (decay, predelay) map host 0..1 values straight into dspFromHost without a rangeFrom01 pre-conversion; an earlier double conversion clamped the sweep to the range max across most of the knob. Measured 50% pins are Tight 1.932s/10.61ms, Normal 2.286s/14.14ms, Lush 5.468s/44.19ms, with endpoints 0.2s/0ms to 30s/250ms (Lush) and 10s/60ms (Tight).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/StudioReVerb.cpp",
+          "version": "repo-file-v1:sha256:e1695423eb8fb3321fd727594d6c31d2144e50ee7597fa5abfbc70b72e96bf20"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/ParamTables.hpp",
+          "version": "repo-file-v1:sha256:35a5df9c910ccd1fc0a1d041dccf1f1562a1656648ec9ae090be11530e594474"
+        },
+        {
+          "resource": "repo://test/src/studio_reverb_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:132f96143ebcf69853faf1504fe13bdf4387f56676ee8f6acf0abc73f5cd2cdc"
+        }
+      ]
+    },
+    {
+      "id": "claim_05e21f533dcc4ad78069268b586dc87b",
+      "statement": "On a studioReVerbMode change, ProcessorChain updateBlockParam re-seeds the block's modRate/modDepth params to the selected voice's factory 0..1 values via rangeTo01; new blocks start at voice 0's values and knob writes after a mode change are kept, fixing the wild 5Hz/default-0.4 wobble that made Small Room (voice 11) sound modulated.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:9536f97a1222fdd193a577c57f6853d4fadd2ff0ea1a8ec2782c2dee5e9bab2b"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
+          "version": "repo-file-v1:sha256:fac2141511a6334863f8ea3abee7bfe965dfc7381fb6c125cb944d628ccd581d"
+        }
+      ]
+    },
+    {
+      "id": "claim_f90689e8ad4645f787f54d7f58558d37",
+      "statement": "The engine (SREngineCore) is zero host latency: getLatencySamples()==0 and in-place process; processBlock clips input to 8192-sample blocks, which test renders must respect (mod-knob liveness needs 0.75s settle renders, kModRenderLen=36000).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/SREngineCore.hpp",
+          "version": "repo-file-v1:sha256:c8d3998f50bcbe7947566da15a0bd07dab8d93937783a5b77e5b09193ddda3e9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7104a5c352f248f599e631f23fd61013",
+      "statement": "The voice combo order (24) is: Plate, Vintage Plate, Gold Plate, Dark Plate, Surf '63 Spring, Bright Hall, Hall, Cathedral, 78 Digital, 79 Chamber, Large Chamber, Small Room, Medium Room, Live Room, Tiled Room, Ambience, 80s Gated, Reverse Taps, Black Hole, Deep Blue Day, Nonlinear Small, Nonlinear Medium, Nonlinear Large, Nonlinear Huge.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
+          "version": "repo-file-v1:sha256:fac2141511a6334863f8ea3abee7bfe965dfc7381fb6c125cb944d628ccd581d"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:fe8311f598c838bf79bd6cb25dc67fd299be3eee9d004b0ada1ac40c79c6e16b"
+        }
+      ]
+    },
+    {
+      "id": "claim_6d234a575f084698a15a719a1aa07450",
+      "statement": "The exhaustive sweep suite test/src/studio_reverb_sweep_tests.cpp renders all 24 voices x 3 space modes x 11 knobs and asserts KnobsAreLiveAndBounded (0/0.25/0.5/0.75/1 sweeps with a 1e-5 rel-L2 liveness margin and |x|<1.5 finiteness) plus TailDecaysAfterBurst, and all 151 tests pass.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/studio_reverb_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:132f96143ebcf69853faf1504fe13bdf4387f56676ee8f6acf0abc73f5cd2cdc"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4bec53c6f224280969f059635b26d14",
+      "statement": "UI: the gallery tile (EffectTile.cpp) is a 2-row knob strip with the mode combo and a 3-state space cycle button beside it; the node strip (NodeView.cpp) shows the order [mode] [space] [Presets] [Default] [Save] [Delete], and the space button carries a per-mode help tooltip.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:fe8311f598c838bf79bd6cb25dc67fd299be3eee9d004b0ada1ac40c79c6e16b"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:459a545ac035560c5e180c58ff3c651e6cafaa756fcc42a29d5475442bd9371c"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-27T23:43:29.803Z"
+  }
+}

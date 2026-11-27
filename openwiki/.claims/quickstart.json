@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:20a7efbd3937cf61e9c1dc379b0a1be5e824531ed29180c3d95022e852e08073",
+  "pageVersion": "sha256:ee4378b9c36e700ebd555ffd1ed49456b7d5298c33a45d4f2d17d1c2ffb89df2",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -26,7 +26,7 @@
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:7aa6f2c4de51867992e43e7a62ed0ac0c591dd7174c8230e1cd1b3c9587a2eea"
+          "version": "repo-file-v1:sha256:9ff1d56e9910a08c679a29e2811659dca8bc829ef9b006c3fb45893c33c73670"
         }
       ]
     },
@@ -50,7 +50,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:04dc0fd0c9ffe276f829685e483561fe2989c3a6714d8cae868a8bfb5b37b8c6"
+          "version": "repo-file-v1:sha256:ce88429a5c3d6d89b65d8b922e3c27dc9b64641921b2233a657c3253f773380e"
         }
       ]
     },
@@ -122,7 +122,7 @@
     },
     {
       "id": "claim_31f0ef541ff94a4585e702c670f14435",
-      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter]: configure-if-needed -> cmake --build build --target DspTests -> running build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/ (NAM A2 captures a2-amp-test.nam / a2-amp-cab-test.nam / a2-am-test-2.nam, cab-ir-test(-2).wav, reverb-ir-mono/stereo-test.wav, em240-gold-plate-5s.wav, syn20-amp-c1/c2.nam); from plugin/ui it pulls in core/Labels.cpp (KnobScale readout formatter), views/nodeview/NodeModel.cpp + model/ChainState.cpp (the node grid's read-side model), views/gallery/EffectParams.cpp (the shared paramsFor knob table), plus the theme tokens compiled inline by test/src/theme_palette_tests.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target, e.g. TONE3000_Standalone, or the testbed). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 469 after the plate '140' final pass, 487 after the R2 thirteenth cut (2026-10-15), 503 / 73 suites after the 2026-10-16 reverb-budget-quality-uplift pass, 511 / 75 after the T-DAT-001 wave-3 closeout (2026-10-17), 512 / 75 after the 2026-10-14 swappable-theme palette test, 521 after the 2026-10-18 node-view closeout (9 new NodeModel tests), 530 / 78 after the node-view batch-2 closeout (7 StripKnob + 2 AddAtSlot tests), 552 / 80 after the m06828 batch (commit 72f48ea), 560 after the 2026-10-20 optimization-findings state-size pass (commits 728e144 + 9f34a3f), 584 after the 2026-10-21 mod-click closeout (2b04a71), 604 after the Wave + Volume block pass (6813cb5: test/src/wave_tests.cpp 11 + test/src/volume_tests.cpp 9), 649 after the StudioDelay pass (test/src/studio_delay_tests.cpp adds 8 StudioDelayTest tests and compiles ../plugin/src/effects/studio_delay/StudioDelay.cpp), and 664 after the Overdrive pass (test/src/overdrive_tests.cpp adds 9 OverdriveTest tests + compiles ../plugin/src/effects/overdrive/Overdrive.cpp; the node_model palette test grew to 12 with overdrive at index 2). Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
+      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter]: configure-if-needed -> cmake --build build --target DspTests -> running build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/ (NAM A2 captures a2-amp-test.nam / a2-amp-cab-test.nam / a2-am-test-2.nam, cab-ir-test(-2).wav, reverb-ir-mono/stereo-test.wav, em240-gold-plate-5s.wav, syn20-amp-c1/c2.nam); from plugin/ui it pulls in core/Labels.cpp (KnobScale readout formatter), views/nodeview/NodeModel.cpp + model/ChainState.cpp (the node grid's read-side model), views/gallery/EffectParams.cpp (the shared paramsFor knob table), plus the theme tokens compiled inline by test/src/theme_palette_tests.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target, e.g. TONE3000_Standalone, or the testbed). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 469 after the plate '140' final pass, 487 after the R2 thirteenth cut (2026-10-15), 503 / 73 suites after the 2026-10-16 reverb-budget-quality-uplift pass, 511 / 75 after the T-DAT-001 wave-3 closeout (2026-10-17), 512 / 75 after the 2026-10-14 swappable-theme palette test, 521 after the 2026-10-18 node-view closeout (9 new NodeModel tests), 530 / 78 after the node-view batch-2 closeout (7 StripKnob + 2 AddAtSlot tests), 552 / 80 after the m06828 batch (commit 72f48ea), 560 after the 2026-10-20 optimization-findings state-size pass (commits 728e144 + 9f34a3f), 584 after the 2026-10-21 mod-click closeout (2b04a71), 604 after the Wave + Volume block pass (6813cb5: test/src/wave_tests.cpp 11 + test/src/volume_tests.cpp 9), 649 after the StudioDelay pass (test/src/studio_delay_tests.cpp adds 8 StudioDelayTest tests and compiles ../plugin/src/effects/studio_delay/StudioDelay.cpp), 664 after the Overdrive pass (test/src/overdrive_tests.cpp adds 9 OverdriveTest tests + compiles ../plugin/src/effects/overdrive/Overdrive.cpp; the node_model palette test grew to 12 with overdrive at index 2), and the 2026-11-27 Studio ReVerb pass (test/src/studio_reverb_tests.cpp 6 core tests, test/src/studio_reverb_sweep_tests.cpp 151-test exhaustive voice/space/knob sweep, test/src/studio_reverb_voice_mod_tests.cpp 5 per-voice mod re-seeding tests; compiles the 20 ../plugin/src/effects/studioreverb/ sources + 2 include dirs; the node_model palette test grew to 18 with studioreverb at index 5). Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
@@ -130,7 +130,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:30004b657e64c25ab2a70cde5e0213189abb4b161d83ed1aab8b7db90d5268f4"
+          "version": "repo-file-v1:sha256:12768b0f11331f3d656bbd2acd6ba77d0f38ea6e133acb03b81dc158bd16623e"
         },
         {
           "resource": "repo://test/src/overdrive_tests.cpp",
@@ -139,6 +139,10 @@
         {
           "resource": "repo://test/src/studio_delay_tests.cpp",
           "version": "repo-file-v1:sha256:d72aebc6e78d9bb14dfd84b2537b0dc645000af8d4039be3f1f14790e50279ba"
+        },
+        {
+          "resource": "repo://test/src/studio_reverb_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:132f96143ebcf69853faf1504fe13bdf4387f56676ee8f6acf0abc73f5cd2cdc"
         }
       ]
     },
@@ -158,7 +162,7 @@
     },
     {
       "id": "claim_f06f129c586f4d12aa7c822865d7433b",
-      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant; the NAM engine and the reverb/convolver run inside the chain (convDry and reverbDry are chain-layer dry-gain fields on the Convolution and Reverb effect blocks respectively). After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header that pulls in its per-mode engine bodies via #include at the file end (single-engine effects are just the one header), plus thin mode/subtype wrappers: delay/Delay.h, chorus/Chorus.h, tremolo/Tremolo.h, wave/Wave.h (440 Hz tone generator, 5 shapes), volume/Volume.h (+/-24 dB gain), bbd_delay/BbdDelay.h (a reference BBD analog delay: per-channel delay line + 5-stage allpass coloration + PRNG warble mod + 64-tap causal FIR fractional read + 16 RHP-zero biquad damping bank + tanh soft-clip, 8 knobs, Haas-lane stereo width), studio_delay/StudioDelay.h (a 17-mode modelled studio delay), and overdrive/Overdrive.h (a 12-pedal drive/fuzz/booster multimeter) are single-engine; the reverb host at effects/reverb/Reverb.h has one engine header per mode family (digital/comb_engine.h, digital/Reverb_Plate.h legacy comb-plate arm, plate/plate_engine.h DAT Dattorro tank + datApf, spring/Reverb_Spring.h, room/Reverb_Room.h, chamber/Reverb_Chamber.h, hall/Reverb_Hall.h, shared/Reverb_SharedMod.h) plus thin type wrappers at digital/types/Reverb_DIG.h and plate/types/Reverb_DAT.h; the compressor host at effects/compressor/Compressor.h has one engine header per mode family (vca/tube/opto/fet/varimu) plus thin type wrappers at <mode>/types/Compressor_<Mode>.h; and the convolver at effects/conv/ConvolutionReverb.h soft-clamps the ADDED mod layer only. All of Wave, Volume, StudioDelay, Overdrive, and BbdDelay engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset the engine state -- the processor restore path runs setParams THEN prepareBlockForChainRate->prepare(). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs (including effects/studio_delay, effects/wave, effects/volume, effects/overdrive and effects/bbd_delay) to its include path so ChainBlock.h's bare engine includes resolve. (The springreverb/ engine dir + its NativeUi.cmake include path that the 2026-11-21 spring-reverb-block pass added were REMOVED with its reversion.)",
+      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant; the NAM engine and the reverb/convolver run inside the chain (convDry and reverbDry are chain-layer dry-gain fields on the Convolution and Reverb effect blocks respectively). After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header that pulls in its per-mode engine bodies via #include at the file end (single-engine effects are just the one header), plus thin mode/subtype wrappers: delay/Delay.h, chorus/Chorus.h, tremolo/Tremolo.h, wave/Wave.h (440 Hz tone generator, 5 shapes), volume/Volume.h (+/-24 dB gain), bbd_delay/BbdDelay.h (a reference BBD analog delay: per-channel delay line + 5-stage allpass coloration + PRNG warble mod + 64-tap causal FIR fractional read + 16 RHP-zero biquad damping bank + tanh soft-clip, 8 knobs, Haas-lane stereo width), studio_delay/StudioDelay.h (a 17-mode modelled studio delay), overdrive/Overdrive.h (a 12-pedal drive/fuzz/booster multimeter), and studioreverb/StudioReverb.h (a 24-voice modelled reverb host; its engine bodies live in plugin/src/effects/studioreverb/engine/ — SREngineCore + section/burst dsp + 16 legacy engines — pulled in by StudioReVerb.cpp, with 3 SpaceTuning space modes and zero host latency; see openwiki/systems/studio-reverb.md) are single-engine; the reverb host at effects/reverb/Reverb.h has one engine header per mode family (digital/comb_engine.h, digital/Reverb_Plate.h legacy comb-plate arm, plate/plate_engine.h DAT Dattorro tank + datApf, spring/Reverb_Spring.h, room/Reverb_Room.h, chamber/Reverb_Chamber.h, hall/Reverb_Hall.h, shared/Reverb_SharedMod.h) plus thin type wrappers at digital/types/Reverb_DIG.h and plate/types/Reverb_DAT.h; the compressor host at effects/compressor/Compressor.h has one engine header per mode family (vca/tube/opto/fet/varimu) plus thin type wrappers at <mode>/types/Compressor_<Mode>.h; and the convolver at effects/conv/ConvolutionReverb.h soft-clamps the ADDED mod layer only. All of Wave, Volume, StudioDelay, Overdrive, BbdDelay, and StudioReverb engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset the engine state -- the processor restore path runs setParams THEN prepareBlockForChainRate->prepare(). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs (including effects/studio_delay, effects/wave, effects/volume, effects/overdrive, effects/bbd_delay, and the effects/studioreverb/engine dir) to its include path so ChainBlock.h's bare engine includes resolve. (The springreverb/ engine dir + its NativeUi.cmake include path that the 2026-11-21 spring-reverb-block pass added were REMOVED with its reversion.)",
       "evidence": [
         {
           "resource": "repo://README.md",
@@ -166,7 +170,7 @@
         },
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:a70e8de40d1a4e7c95faa4412471ce59a0cbf36a3e37bb9d53e07e9187a6c3c5"
+          "version": "repo-file-v1:sha256:1a8ab444026d9934c516499b23a59617270ee8b28a0c47aeda7d224787f84e08"
         },
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
@@ -179,12 +183,38 @@
         {
           "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
           "version": "repo-file-v1:sha256:43695656aaaac830766ea276bcb91430c84238d89d518a84a304f774088f507a"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
+          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+        }
+      ]
+    },
+    {
+      "id": "claim_aacff66ed2ef4db38407cb657337a0b8",
+      "statement": "Task routing for the Studio ReVerb block: params live in plugin/include/ChainBlock.h (EffectKind::StudioReverb, chain string \"studioreverb\", 13 param fields in StudioReverb::Params order), the engine in plugin/src/effects/studioreverb/ (StudioReVerb.cpp + engine/ SREngineCore/EngineConfigTables/ParamTables + dsp/ + legacy/), the UI in plugin/ui/views/gallery/EffectTile.cpp (2-row knob strip + mode combo + 3-state space cycle) and plugin/ui/views/nodeview/NodeView.cpp (strip), and the tests in test/src/studio_reverb*_tests.cpp.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:1a8ab444026d9934c516499b23a59617270ee8b28a0c47aeda7d224787f84e08"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:9536f97a1222fdd193a577c57f6853d4fadd2ff0ea1a8ec2782c2dee5e9bab2b"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:fe8311f598c838bf79bd6cb25dc67fd299be3eee9d004b0ada1ac40c79c6e16b"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:459a545ac035560c5e180c58ff3c651e6cafaa756fcc42a29d5475442bd9371c"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-27T00:27:56.399Z"
+    "at": "2026-11-27T23:43:29.803Z"
   }
 }
