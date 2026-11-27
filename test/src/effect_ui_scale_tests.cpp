@@ -740,7 +740,7 @@ TEST(ChainRoundTrip, BbdDelayKnobsWrittenViaUiScaleSurviveResync) {
   };
   const Knob knobs[] = {
       {&scales::bbdDelayTimeMs(), "bbdDelayTime"},
-      {&scales::delayFeedback(), "bbdDelayFeedback"},
+      {&scales::bbdDelayFeedback(), "bbdDelayFeedback"},
       {&scales::fraction01(), "bbdDelayTone"},
       {&scales::fraction01(), "bbdDelayModRate"},
       {&scales::fraction01(), "bbdDelayModDepth"},

@@ -1873,3 +1873,119 @@ TEST(BbdDelayTest, TimeKnobIsMonotonicFiniteAndStable) {
     EXPECT_LT(pk, 1.2f) << "Time=" << t << " sustained output is clipping/unstable";
   }
 }
+
+// P24: FEEDBACK-KNOB TOP + TAIL-STABILITY GATE. The Fb knob spans 0..100 %
+// mapped LINEARLY to loop gain 0..0.99 (scales::bbdDelayFeedback; the 0.99 is
+// a hard safety cap -- a gain-1.0 loop is marginally stable and would ring
+// forever). This test pins the engine's ACTUAL repeat behaviour at the top
+// of the knob (supervisor decision 2026-11-26: the measured BBD's short tail IS
+// the BBD character -- the 16-biquad damping bank in biquad_bank.hpp
+// multiplies damping_ = 0.3 - tone·0.25 into the feedback every pass, so the
+// per-repeat gain is fbGain·damping·|biquad|, NOT fbGain alone):
+//   measured per-pass gain at 440 Hz, fb=1.0 (→0.99), 10 ms burst, 100 ms
+//   delay: tone 0.00: 0.122 | 0.25: 0.241 (max) | 0.50: 0.177 |
+//   0.75: 0.060 | 1.00: 0.041  →  ≈5 audible repeats (−60 dB rel first)
+//   at the best tone. (A bank retune to a near-unity loop would extend this
+//   to 100+ repeats; it is held pending user sign-off.)
+// Asserts: at the top of the knob the 5th repeat is still above the −60 dB
+// floor (rel first) AND above an absolute audible floor; the train is
+// STABLE (non-increasing, no runaway growth); feedback=0 produces no
+// repeats at all (control).
+TEST(BbdDelayTest, FeedbackTopOfKnobTailIsStableAndRepeats) {
+  // time=0.05 -> delaySamples ≈ 0.05·(2·48000−65) ≈ 4797 smp (≈100 ms).
+  // 20 repeats ≈ 95940 smp; render 200000 smp (4.17 s) with margin.
+  const int kTotal = 200000;
+  const double kTime = 0.05;
+  // The engine computes delaySamples = time·maxDelay with
+  // maxDelay = min(2·sr, lineSize−64−1); recompute it the same way so the
+  // measurement windows land on the repeat train.
+  const int kDly = static_cast<int>(std::lround(
+      kTime * std::min(2.0 * kFs, 2.0 * kFs + 256.0 - 64.0 - 1.0)));
+
+  auto run = [&](double feedback, double tone) {
+    BbdDelay d;
+    d.prepare(kFs);
+    BbdDelay::Params p;
+    p.time = kTime;
+    p.feedback = feedback;
+    p.tone = tone;
+    p.modRate = 0.5;
+    p.modDepth = 0.0;  // no wobble: a clean, on-grid repeat train
+    p.width = 0.0;
+    p.grain = 0.0;     // true-bypass allpass
+    p.dirt = 0.0;
+    d.setParams(p);
+    std::vector<float> in(kTotal, 0.0f);
+    // 10 ms 440 Hz burst (a pluck-like musical excitation; shorter than the
+    // 100 ms repeat period, so the repeats are discrete and measurable).
+    for (int i = 0; i < 480; ++i)
+      in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+    return render(d, in);
+  };
+  auto windowPeak = [](const std::vector<float>& v, int center) {
+    float pk = 0.0f;
+    for (int i = center - 80; i <= center + 80; ++i)
+      if (i >= 0 && i < static_cast<int>(v.size()))
+        pk = std::max(pk, std::abs(v[static_cast<size_t>(i)]));
+    return pk;
+  };
+
+  // --- Top of the knob: feedback=1.0 -> loop gain 0.99, best tone (0.25) ---
+  const auto out = run(1.0, 0.25);
+  ASSERT_EQ(out.size(), static_cast<size_t>(kTotal));
+  bool finite = true;
+  for (float s : out)
+    if (!std::isfinite(s)) finite = false;
+  EXPECT_TRUE(finite) << "top-of-knob tail is non-finite (loop unstable)";
+
+  // The 64-tap FIR read smears each burst ±~32 smp, so window ±80.
+  std::vector<float> pk(21, 0.0f);  // pk[n] = the n-th repeat (n=1..20)
+  for (int n = 1; n <= 20; ++n)
+    pk[static_cast<size_t>(n)] = windowPeak(out, n * kDly);
+  for (int n = 1; n <= 20; n += 2)
+    std::cout << "  [fb-tail] repeat#" << n << " (t≈" << (n * kDly * 1000) / kFs
+              << " ms) peak=" << pk[static_cast<size_t>(n)] << std::endl;
+
+  const float first = pk[1];
+  EXPECT_GT(first, 0.3f) << "no first echo at t≈delay -- the repeats are missing";
+
+  // The 5th repeat (≈5× the delay time) is still above the −60 dB floor
+  // RELATIVE to the first repeat AND above an absolute audible floor.
+  // Measured: first=0.707, r5≈2.4e-3 (per-pass ≈0.241 at tone 0.25).
+  const float f5 = pk[5];
+  std::cout << "  [fb-tail] repeat#5/first=" << (first > 0.0f ? f5 / first : 0.0f) << std::endl;
+  EXPECT_GT(f5, 1e-3f * first)
+      << "5th repeat is >60 dB below the first -- the tail died before 5 repeats";
+  EXPECT_GT(f5, 1e-3f)
+      << "5th repeat is below the absolute audible floor at the top of the knob";
+
+  // STABILITY: the train must be non-increasing (loop gain < 1: no runaway
+  // growth). 10 % tolerance covers the FIR window picking a slightly
+  // stronger lobe of a smeared repeat.
+  for (int n = 2; n <= 20; ++n)
+    EXPECT_LE(pk[static_cast<size_t>(n)], 1.1f * pk[static_cast<size_t>(n - 1)])
+        << "repeat#" << n << " louder than repeat#" << (n - 1)
+        << " -- runaway growth (loop gain >= 1?)";
+
+  // Report the REAL audible-repeat count at the top of the knob:
+  // repeats above −60 dB relative to the first repeat.
+  int audible60 = 0;
+  for (int n = 1; n <= 20; ++n)
+    if (pk[static_cast<size_t>(n)] > 1e-3f * first) ++audible60;
+  std::cout << "  [fb-tail] top-of-knob (loop gain 0.99, tone 0.25): audible "
+               "repeats (−60 dB rel first): "
+            << audible60 << std::endl;
+  EXPECT_GE(audible60, 5)
+      << "fewer than 5 audible repeats at the top of the knob";
+
+  // --- Control: feedback=0 -> no repeats at all ---
+  const auto out0 = run(0.0, 0.25);
+  ASSERT_EQ(out0.size(), static_cast<size_t>(kTotal));
+  const float first0 = windowPeak(out0, kDly);
+  std::cout << "  [fb-tail] feedback=0: first=" << first0
+            << " second=" << windowPeak(out0, 2 * kDly) << std::endl;
+  EXPECT_GT(first0, 0.3f) << "feedback=0: no first echo (wet path dead?)";
+  for (int n = 2; n <= 20; ++n)
+    EXPECT_LT(windowPeak(out0, n * kDly), 1e-4f)
+        << "feedback=0: repeat#" << n << " present -- the loop must not close";
+}

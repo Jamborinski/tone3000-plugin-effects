@@ -74,8 +74,12 @@ void BbdDelay::setParams(const Params& params) {
   const double maxDelay = std::min(2.0 * sampleRate_, lineSize - 64.0 - 1.0);
   delaySamples_ = static_cast<float>(juce::jlimit(0.0, maxDelay, p.time * maxDelay));
 
-  // feedback → loop gain 0..0.95.
-  feedbackGain_ = static_cast<float>(p.feedback * 0.95);
+  // feedback → loop gain 0..0.99. The 0–100 % knob (scales::bbdDelayFeedback
+  // in plugin/ui/core/KnobScale.h) maps linearly to 0→0.99. The 0.99 cap is a
+  // hard safety limit: a gain-1.0 loop is marginally stable and would ring
+  // forever; 0.99 keeps the tail strictly decaying while long (0.99^n ->
+  // ~100+ audible repeats).
+  feedbackGain_ = static_cast<float>(juce::jlimit(0.0, 0.99, p.feedback * 0.99));
 
   // tone → biquad bank index + damping amount.
   biquadBank_.setTone(p.tone);

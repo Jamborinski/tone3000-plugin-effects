@@ -1361,6 +1361,25 @@ inline const KnobScale& bbdDelayTimeMs() {
   }();
   return s;
 }
+// BBD Delay Fb face: 0..100% knob mapped LINEARLY to loop gain 0..0.99
+// (BbdDelay.cpp setParams: feedbackGain = min(0.99, f·0.99)). The top is
+// 0.99, NOT 1.0 -- a gain-1.0 loop is marginally stable and rings forever;
+// 0.99 keeps the loop strictly decaying while giving a long tail
+// (0.99^n -> ~100+ audible repeats). The storage pair stays identity 0..1
+// so a resync never snaps.
+inline const KnobScale& bbdDelayFeedback() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return n; };
+    c.fromDisplay = [](double d) { return d; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) { return juce::String(juce::roundToInt(n * 100.0)) + "%"; };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)); };
+    return c;
+  }();
+  return s;
+}
 // Tape delay signature: 4 detents = 1..4 heads (normalised 0, 1/3, 2/3, 1),
 // the same map as Delay::headsFromNormalized -- the knob readout and the DSP
 // must name the same head count.
