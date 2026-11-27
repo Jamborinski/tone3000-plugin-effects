@@ -69,12 +69,15 @@ void StudioReverb::setParams(const Params& params) {
   // genuinely differ.
   laneOff_ = static_cast<int>(kMaxHaasSamples * p.width);
 
-  // Knob 0..1 -> engine dsp value, the house range math: 0..1 -> plain
-  // through the parameter's own range (skew applied), snapped, then the
-  // two cv round trips dspFromHost does. The space-size toggle retunes only
-  // the predelay/decay range maxima (Normal caps them at 60 ms / 10 s);
-  // Ambient keeps the table maxima, so its values are bit-identical to the
-  // pre-toggle path.
+  // Knob 0..1 -> engine dsp value, the host chain: the block's 0..1 knobs ARE
+  // the host coordinate (skewed params expose a normalised 0..1, un-skewed
+  // ones turn in their 0..1 plain range), and dspFromHost applies the two cv
+  // round trips the JUCE path does (the snap lives inside cvFrom01). No
+  // rangeFrom01 pre-conversion: that double conversion pushed the physical
+  // value into dspFromHost, which clamped it to the range max for skewed
+  // params and pinned decay/predelay across most of the knob.
+  // The space-size toggle retunes only the predelay/decay range maxima
+  // (Normal caps them at 60 ms / 10 s); Ambient keeps the table maxima.
   const bool ambient = p.ambient > 0.5;
   const SpaceTuning& space = ambient ? kAmbientSpace : kNormalSpace;
   auto setKnob = [&](srverb::ParamId id, double v01) {
@@ -84,9 +87,7 @@ void StudioReverb::setParams(const Params& params) {
     else if (id == srverb::Decay)
       d.max = space.decayMax;
     const int index = srverb::paramIndexForId(d.id);
-    const float plain = srverb::rangeFrom01(d, static_cast<float>(std::clamp(v01, 0.0, 1.0)));
-    const float host = srverb::rangeSnap(d, plain);
-    core_.setParameter(index, srverb::dspFromHost(d, host));
+    core_.setParameter(index, srverb::dspFromHost(d, static_cast<float>(std::clamp(v01, 0.0, 1.0))));
   };
 
   if (p.mode != lastMode_) {

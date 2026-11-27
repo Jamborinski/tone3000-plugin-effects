@@ -1,14 +1,16 @@
 // StudioReverb (EffectKind::StudioReverb): the 24-voice modelled studio reverb.
 //
 // Pins the space-size toggle (param "studioReverbAmbient", 0 = Normal, 1 =
-// Ambient):
-//   - Ambient (1) is the legacy voicing, bit-identical: the predelay/decay
-//     ranges keep the ported table maxima (250 ms / 30 s, skew 0.4) and no
-//     scale touches size/diffusion/mix — the engine values must equal the
-//     pre-toggle rangeFrom01/rangeSnap/dspFromHost math exactly.
-//   - Normal (0, the default) is guitar-sized: decay max 10 s, predelay max
-//     60 ms (same skew), so a 50 % knob lands ~1.9 s / ~10.6 ms; size x0.70,
-//     diffusion x0.75, and the block's house mix capped x0.80 (mixScale()).
+// Ambient) and the 0..1 -> DSP knob chain (the host coordinate goes straight
+// into dspFromHost — no rangeFrom01 pre-conversion, which used to clamp the
+// skewed decay/predelay to their range max across most of the knob):
+//   - Ambient (1) is the legacy voicing: the predelay/decay ranges keep the
+//     ported table maxima (250 ms / 30 s, skew 0.4) and no scale touches
+//     size/diffusion/mix.
+//   - Normal (0, the default) is guitar-sized: decay 0.2–10 s, predelay
+//     0–60 ms (same skew), so a 50 % knob lands ~1.93 s / ~10.6 ms; size
+//     x0.70, diffusion x0.75, and the block's house mix capped x0.80
+//     (mixScale()).
 // The toggle also round-trips through the chain state (setBlockParam ->
 // getChainState -> ChainState::parse) and reaches the engine end-to-end
 // (Normal renders a drier, shorter tail than Ambient at the same knobs).
@@ -31,31 +33,87 @@
 
 namespace {
 
-// The pre-toggle (legacy) knob->engine value for a 0..1 knob position:
-// exactly the ported rangeFrom01/rangeSnap/dspFromHost path with the UNCHANGED
-// table maxima (decay 30 s, predelay 250 ms). This is what the old code
-// computed, so Ambient must reproduce it bit-for-bit.
-float legacyEngineValue(int index, float fraction) {
-  const auto d = srverb::paramDesc(index);
-  return srverb::dspFromHost(d, srverb::rangeSnap(d, srverb::rangeFrom01(d, fraction)));
+// The knob->engine value for a 0..1 knob position: the host chain exactly as
+// setKnob applies it — the 0..1 knob is the host coordinate and dspFromHost
+// does the two cv round trips (snap lives inside cvFrom01). maxOverride
+// retunes the predelay/decay range cap per mode (0 = the table max).
+float engineValueAt(int index, float v01, float maxOverride = 0.0f) {
+  srverb::ParamDesc d = srverb::paramDesc(index);
+  if (maxOverride > 0.0f) d.max = maxOverride;
+  return srverb::dspFromHost(d, v01);
 }
 
 }  // namespace
 
-TEST(StudioReverbSpaceTest, AmbientModeMatchesLegacyRanges) {
-  // The ported setKnob does a double conversion (rangeFrom01 -> physical, then
-  // dspFromHost), and dspFromHost clamps any host > 1.0 to the range max for
-  // skewed params. So a 50 % decay/pre knob lands on the range MAXIMUM: 30 s /
-  // 250 ms in the legacy table. Ambient keeps those exact maxima, so it must
-  // reproduce the legacy path bit-for-bit at every knob position.
+TEST(StudioReverbSpaceTest, KnobSweepIsContinuous) {
+  // The fixed chain sweeps continuously in both modes (the old double
+  // conversion pinned the 50 % knob to the range max). Pinned from the skew
+  // curve: 0.5^(1/0.4) of the range span plus min.
+  // 50 %: Big decay 0.2 + 29.8*0.176777 ≈ 5.468 s, Nor 0.2 + 9.8*0.176777 ≈
+  //       1.932 s; Big pre 250*0.176777 ≈ 44.19 ms, Nor 60*0.176777 ≈ 10.61 ms.
+  // Endpoints: 0 % -> min (0.2 s / 0 ms), 100 % -> per-mode max.
+  auto decayPreAt = [&](float v01, float ambient, float& dec, float& pre) {
+    StudioReverb e;
+    e.prepare(48000.0);
+    StudioReverb::Params q;
+    q.ambient = ambient;
+    q.decay = v01;
+    q.pre = v01;
+    e.setParams(q);
+    dec = e.engineParam(srverb::Decay);
+    pre = e.engineParam(srverb::Predelay);
+  };
+
+  float dec = 0.0f, pre = 0.0f;
+
+  decayPreAt(0.5f, 1.0f, dec, pre);
+  EXPECT_NEAR(dec, 5.468f, 0.05f) << "Big 50 % decay (expected ≈5.47 s)";
+  EXPECT_NEAR(pre, 44.19f, 0.5f) << "Big 50 % predelay (expected ≈44.2 ms)";
+
+  decayPreAt(0.5f, 0.0f, dec, pre);
+  EXPECT_NEAR(dec, 1.932f, 0.05f) << "Nor 50 % decay (expected ≈1.93 s)";
+  EXPECT_NEAR(pre, 10.61f, 0.5f) << "Nor 50 % predelay (expected ≈10.6 ms)";
+
+  decayPreAt(0.0f, 1.0f, dec, pre);
+  EXPECT_NEAR(dec, 0.2f, 1e-4f) << "Big 0 % decay must be the range min";
+  EXPECT_NEAR(pre, 0.0f, 1e-4f) << "Big 0 % predelay must be the range min";
+
+  decayPreAt(0.0f, 0.0f, dec, pre);
+  EXPECT_NEAR(dec, 0.2f, 1e-4f) << "Nor 0 % decay must be the range min";
+  EXPECT_NEAR(pre, 0.0f, 1e-4f) << "Nor 0 % predelay must be the range min";
+
+  decayPreAt(1.0f, 1.0f, dec, pre);
+  EXPECT_NEAR(dec, 30.0f, 1e-3f) << "Big 100 % decay must be the per-mode max";
+  EXPECT_NEAR(pre, 250.0f, 1e-2f) << "Big 100 % predelay must be the per-mode max";
+
+  decayPreAt(1.0f, 0.0f, dec, pre);
+  EXPECT_NEAR(dec, 10.0f, 1e-3f) << "Nor 100 % decay must be the per-mode max";
+  EXPECT_NEAR(pre, 60.0f, 1e-2f) << "Nor 100 % predelay must be the per-mode max";
+
+  // Strictly increasing through the sweep (no flat clamp plateau).
+  auto isIncreasing = [&](float ambient) {
+    float prevDec = -1.0f, prevPre = -1.0f;
+    for (int i = 0; i <= 10; ++i) {
+      const float v01 = static_cast<float>(i) / 10.0f;
+      float dec2 = 0.0f, pre2 = 0.0f;
+      decayPreAt(v01, ambient, dec2, pre2);
+      if (dec2 < prevDec) return false;
+      if (i > 0 && (dec2 == prevDec || pre2 <= prevPre)) return false;
+      prevDec = dec2;
+      prevPre = pre2;
+    }
+    return true;
+  };
+  EXPECT_TRUE(isIncreasing(1.0f)) << "Big sweep is not strictly increasing";
+  EXPECT_TRUE(isIncreasing(0.0f)) << "Nor sweep is not strictly increasing";
+}
+
+TEST(StudioReverbSpaceTest, AmbientKeepsTableMaxima) {
+  // Ambient keeps the ported table maxima (decay 30 s, predelay 250 ms) with
+  // no scale on size/diffusion/mix: the engine values follow the continuous
+  // host chain at the ORIGINAL maxima.
   StudioReverb eng;
   eng.prepare(48000.0);
-
-  // Document the legacy maxima the old math clamps to at 50 %.
-  EXPECT_FLOAT_EQ(legacyEngineValue(srverb::Decay, 0.5f), 30.0f)
-      << "legacy decay max drifted (the old table max was 30 s)";
-  EXPECT_FLOAT_EQ(legacyEngineValue(srverb::Predelay, 0.5f), 250.0f)
-      << "legacy predelay max drifted (the old table max was 250 ms)";
 
   for (float v01 : {0.1f, 0.3f, 0.5f, 0.9f, 1.0f}) {
     StudioReverb::Params p;
@@ -65,12 +123,20 @@ TEST(StudioReverbSpaceTest, AmbientModeMatchesLegacyRanges) {
     p.size = 0.5;
     p.diffusion = 0.5;
     eng.setParams(p);
-    // Bit-identical to the pre-change math (same maxima as the table).
-    EXPECT_FLOAT_EQ(eng.engineParam(srverb::Decay), legacyEngineValue(srverb::Decay, v01))
+    EXPECT_FLOAT_EQ(eng.engineParam(srverb::Decay), engineValueAt(srverb::Decay, v01))
         << "ambient decay at " << v01;
-    EXPECT_FLOAT_EQ(eng.engineParam(srverb::Predelay), legacyEngineValue(srverb::Predelay, v01))
+    EXPECT_FLOAT_EQ(eng.engineParam(srverb::Predelay), engineValueAt(srverb::Predelay, v01))
         << "ambient pre at " << v01;
   }
+
+  // The 50 % knob is the continuous skew midpoint, NOT the clamped max.
+  StudioReverb::Params pm;
+  pm.ambient = 1.0;
+  pm.decay = 0.5;
+  pm.pre = 0.5;
+  eng.setParams(pm);
+  EXPECT_NEAR(eng.engineParam(srverb::Decay), 5.468f, 0.05f);
+  EXPECT_NEAR(eng.engineParam(srverb::Predelay), 44.19f, 0.5f);
 
   // No scaling in Ambient: size/diffusion are identity, mix uncapped.
   StudioReverb::Params pa;
@@ -85,8 +151,9 @@ TEST(StudioReverbSpaceTest, AmbientModeMatchesLegacyRanges) {
 
 TEST(StudioReverbSpaceTest, NormalModeIsGuitarSized) {
   // Normal caps the decay range at 10 s and predelay at 60 ms (same skew 0.4),
-  // so a 50 % knob clamps to those guitar maxima. It also scales size x0.70,
-  // diffusion x0.75, and caps the house mix x0.80.
+  // so the sweep is continuous over 0.2–10 s / 0–60 ms and the 50 % knob lands
+  // ≈1.93 s / ≈10.6 ms. It also scales size x0.70, diffusion x0.75, and caps
+  // the house mix x0.80.
   StudioReverb eng;
   eng.prepare(48000.0);
   StudioReverb::Params p;
@@ -97,17 +164,19 @@ TEST(StudioReverbSpaceTest, NormalModeIsGuitarSized) {
   p.diffusion = 0.5;
   eng.setParams(p);
 
-  // Guitar maxima: the 50 % knob clamps to the new range caps.
-  EXPECT_FLOAT_EQ(eng.engineParam(srverb::Decay), 10.0f);
-  EXPECT_FLOAT_EQ(eng.engineParam(srverb::Predelay), 60.0f);
+  // Guitar-sized continuous sweep: the 50 % knob lands at the skew midpoint.
+  EXPECT_NEAR(eng.engineParam(srverb::Decay), 1.932f, 0.05f)
+      << "Nor 50 % decay (expected ≈1.93 s)";
+  EXPECT_NEAR(eng.engineParam(srverb::Predelay), 10.61f, 0.5f)
+      << "Nor 50 % predelay (expected ≈10.6 ms)";
   // Normal retunes size/diffusion and caps the house mix.
   EXPECT_FLOAT_EQ(eng.engineParam(srverb::Size), 0.35f);
   EXPECT_FLOAT_EQ(eng.engineParam(srverb::Diffusion), 0.375f);
   EXPECT_FLOAT_EQ(eng.mixScale(), 0.8f);
 
   // The range is genuinely compressed (not just the max lowered): at a low
-  // knob position that does NOT clamp, Normal's engine decay is well below
-  // Ambient's for the same knob.
+  // knob position Normal's engine decay is well below Ambient's for the same
+  // knob.
   auto engineDecayAt = [&](float v01, float ambient) {
     StudioReverb e;
     e.prepare(48000.0);
