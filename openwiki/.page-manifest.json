@@ -23,11 +23,18 @@
       "completedRunId": "e1210495-ea2b-4c14-84b9-e67f6b0e1cba"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "e0a8dc2b3072456411090de7e0a53cf7ea8222f4",
-      "sourceFingerprint": "sha256:bb44876562182851ef076b368c0b770039caa5dfc4513aee4df78872f81e2280",
-      "pageVersion": "sha256:fa03d22ad45d16fb6571eafa191aa9ded73d5b98dc478e2629c1cad2c2db0097",
+      "pageVersion": "sha256:20a7efbd3937cf61e9c1dc379b0a1be5e824531ed29180c3d95022e852e08073",
       "completedBy": "pi",
-      "completedRunId": "663292c5-846d-47c6-9b7d-d7cbe0bd9a84"
+      "completedRunId": "ae6bc7fb-9dda-4a0f-93ed-0e2e49f35b85",
+      "gitHead": "1cead8b486848bb83cba93fd55030b0023916d83",
+      "sourceFingerprint": "sha256:3ff02a8005fc5d319bd826ddc9b4aad2031d13f24563eb4aad4671cc5f9ab140"
+    },
+    "/openwiki/systems/bbd-delay.md": {
+      "pageVersion": "sha256:ab6b47e59c1d1eed2103c7cda6f0d74dc9994e3da39662a2d887ba2d7dc02500",
+      "completedBy": "pi",
+      "completedRunId": "ae6bc7fb-9dda-4a0f-93ed-0e2e49f35b85",
+      "gitHead": "1cead8b486848bb83cba93fd55030b0023916d83",
+      "sourceFingerprint": "sha256:3ff02a8005fc5d319bd826ddc9b4aad2031d13f24563eb4aad4671cc5f9ab140"
     },
     "/openwiki/systems/cloud-services.md": {
       "gitHead": "b5183ca9d941907d2b88e581d24ab8ea9db548a5",
@@ -37,11 +44,11 @@
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
     },
     "/openwiki/systems/effects-invariants.md": {
+      "gitHead": "b9f486493d36c3863e31fd26d90dd73c20ff382c",
+      "sourceFingerprint": "sha256:5937610547092c54401916cd52d5dfd912f353450d7aff6f5bed366025e622f9",
       "pageVersion": "sha256:c97dc2983a40ff48947db84229345ae5949fb2e1d064f5b0ff41eee4bdee2edb",
       "completedBy": "pi",
-      "completedRunId": "ede99144-2e03-4e7f-9ea3-e6e24274e633",
-      "gitHead": "b9f486493d36c3863e31fd26d90dd73c20ff382c",
-      "sourceFingerprint": "sha256:5937610547092c54401916cd52d5dfd912f353450d7aff6f5bed366025e622f9"
+      "completedRunId": "ede99144-2e03-4e7f-9ea3-e6e24274e633"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "2f5450ee4759b35d4f6549c21d4d1430b74dc14e",
@@ -77,6 +84,13 @@
       "pageVersion": "sha256:4c3e33b9ccd56041f8fdbdfc20f349eda9d45371d2e520cab961c6d1c1696506",
       "completedBy": "pi",
       "completedRunId": "d6e2b644-17f0-412a-b8b5-ba4f9b186b5f"
+    },
+    "/openwiki/systems/stereo-width-lanes.md": {
+      "pageVersion": "sha256:16a4e59c4f6a4d8a43d6af7ac73add2667bb723eaad50a5f597ccae7490142e8",
+      "completedBy": "pi",
+      "completedRunId": "ae6bc7fb-9dda-4a0f-93ed-0e2e49f35b85",
+      "gitHead": "1cead8b486848bb83cba93fd55030b0023916d83",
+      "sourceFingerprint": "sha256:3ff02a8005fc5d319bd826ddc9b4aad2031d13f24563eb4aad4671cc5f9ab140"
     },
     "/openwiki/systems/ui/node-view.md": {
       "gitHead": "db2375db0eae5840a69e96d0c9f393719300a5bf",

@@ -18,6 +18,8 @@ sources:
     resource: repo://docs/agents/windows-build.md
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-645fcec1d0779d4d397d8ec7
+    resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
@@ -48,10 +50,10 @@ sources:
     resource: repo://test/src/overdrive_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
-generated: { by: "pi", at: "2026-10-14T21:12:00.922Z" }
+generated: { by: "pi", at: "2026-11-27T00:27:56.399Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T15:42:17.257Z
+    at: 2026-11-27T00:27:56.399Z
 ---
 
 # TONE3000
@@ -236,11 +238,20 @@ is available on this machine for smoke-testing the staged exe.
   at `<mode>/types/Compressor_<Mode>.h` (engine/wrapper split, commit 3ffb35b;
   the per-block `compType` field selects the mode's sub-type, 1 per mode today),
   `effects/conv/ConvolutionReverb.h`, the single-engine
-  `effects/wave/Wave.h` (440 Hz tone generator, 5 shapes) and
-  `effects/volume/Volume.h` (±24 dB output gain, 2026-10-22 commit 6813cb5))
+  `effects/wave/Wave.h` (440 Hz tone generator, 5 shapes),
+  `effects/volume/Volume.h` (±24 dB output gain, 2026-10-22 commit 6813cb5), and the single-engine
+  `effects/bbd_delay/BbdDelay.h` (a reference BBD analog delay — the
+  time-warble + high-frequency-loss + tanh-saturation BBD core, 8 knobs, Haas-lane
+  stereo width; see `openwiki/systems/bbd-delay.md`))
   together with
   `docs/agents/dsp-invariants.md` for the CONSIDERED &
   DECLINED contracts.
+- **BBD Delay block** — `openwiki/systems/bbd-delay.md`: the reference
+  BBD analog delay engine (the 8 knobs, the RHP-zero damping bank, the causal
+  64-tap FIR read, the tanh soft-clip) and its chain/UI integration.
+- **Stereo width/spread lanes** — `openwiki/systems/stereo-width-lanes.md`: the
+  `setSpreadLane()` per-lane desync that makes the width/spread knobs real in the
+  1-ch-per-lane chain (Haas offset vs per-lane flip vs M/S pan).
 - **Knob-to-DSP wiring** — `plugin/ui/core/KnobScale.h`,
   `plugin/ui/services/ParamBinding.h`, and `docs/agents/ui-wiring.md` for
   the "four state places" rule on new block fields.

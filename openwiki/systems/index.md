@@ -1,5 +1,6 @@
 # Files
 
+- [BBD Delay block](bbd-delay.md) - The BBD Delay effect block — a reference BBD (bucket-brigade) analog delay engine with an 8-knob parameter set, lane-aware 1-channel stereo width, and its integration into the chain and UI.
 - [TONE3000 Cloud and session services](cloud-services.md)
 - [Built-in effects: modes, dials, invariants](effects-invariants.md)
 - [IR convolution and `BudgetConvolver`](ir-convolution.md)
@@ -7,6 +8,7 @@
 - [NAM engine and model loading](nam-engine.md)
 - [Parameter system and knob-to-DSP wiring](param-chain-wiring.md)
 - [Presets and runtime persistence](presets-persistence.md) - The .t3kpreset on-disk format (v1 T3KB / v2 T3KH), the PresetManager three-tier layout and lazy migration, bounded chain undo history, per-machine UI prefs, and the standalone autosave path.
+- [Stereo width/spread lane system](stereo-width-lanes.md) - How the plugin produces real stereo from its one-channel-per-lane chain — the setSpreadLane() lane-desync pattern, which effects use it, and the Haas-lane vs per-lane-flip vs M/S mechanisms.
 
 # Directories
 
