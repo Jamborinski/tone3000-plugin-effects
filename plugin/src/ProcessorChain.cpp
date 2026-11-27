@@ -1,4 +1,5 @@
 #include "Processor.h"
+#include "PresetCalibration.hpp"  // srverb::factoryVoices (per-voice mod reseed)
 #include <algorithm>
 #include <cmath>
 
@@ -3049,6 +3050,16 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->retroReverb.setParams(block->retroReverbParams());
   } else if (param == "studioReverbMode") {
     block->studioReverbMode = juce::jlimit(0, StudioReverb::kNumModes - 1, (int)value);
+    // A voice change re-seeds the mod knobs to the new voice's built-in mod:
+    // its factory row's mod_rate/mod_depth through the ported 0..1 knob math
+    // (the same rangeTo01 the knob mapping uses). Subsequent knob writes are
+    // not overridden — only mode changes re-seed; saved state always wins on
+    // load (the restore path never routes through setBlockParam).
+    const auto& voice = srverb::factoryVoices()[static_cast<size_t>(block->studioReverbMode)];
+    block->studioReverbModRate =
+        srverb::rangeTo01(srverb::paramDesc(srverb::paramIndexForId("mod_rate")), voice.modRate);
+    block->studioReverbModDepth =
+        srverb::rangeTo01(srverb::paramDesc(srverb::paramIndexForId("mod_depth")), voice.modDepth);
     block->studioReverb.setParams(block->studioReverbParams());
   } else if (param == "studioReverbDecay") {
     block->studioReverbDecay = juce::jlimit(0.0, 1.0, value);

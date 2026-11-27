@@ -14,9 +14,10 @@ namespace {
 // Mode -> voice name, in the order of srverb::factoryVoices() (the 20 shared
 // factory rows with their own-engine reassignments, then the 4 nonlinear
 // burst voices). Kept as names so a voice table change in the engine updates
-// both sides of the mapping.
+// both sides of the mapping. Display names only: the factory rows' preset
+// keys stay as the engine spells them (index 2 is the "Drum Plate" row).
 constexpr char kVoiceNames[24][24] = {
-    "Plate",               "Vintage Plate",     "Drum Plate",          "Gold Plate",
+    "Plate",               "Vintage Plate",     "Dark Plate",          "Gold Plate",
     "Surf '63 Spring",     "Bright Hall",         "Hall",              "Cathedral",
     "78 Digital",            "79 Chamber",          "Large Chamber",       "Small Room",
     "Medium Room",         "Live Room",           "Tiled Room",          "Ambience",

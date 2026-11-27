@@ -1454,6 +1454,17 @@ static juce::String studioReverbSpaceName(double v) {
   const int s = juce::jlimit(0, 2, (int)std::round(v));
   return s == 0 ? "Tight" : (s == 2 ? "Lush" : "Normal");
 }
+// Per-mode tooltip for the space selector: one short line summarizing the
+// mode the button is currently set to (the house hover tooltip is the
+// component's help text).
+static juce::String studioReverbSpaceTooltip(double v) {
+  const int s = juce::jlimit(0, 2, (int)std::round(v));
+  if (s == 0)
+    return "Tight: the smallest guitar space - decay to 10 s, pre-delay to 60 ms, mix capped at 80%.";
+  if (s == 2)
+    return "Lush: the full-size studio space - 0.2-30 s decay, 0-250 ms pre-delay, mix uncapped.";
+  return "Normal: the guitar-sized space - decay to 12 s, pre-delay to 80 ms, mix capped at 85%.";
+}
 
 void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   const std::string k = b.effectKind.toStdString();
@@ -1494,10 +1505,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.spaceB().setButtonText(studioReverbSpaceName(b.studioReverbSpace));
     st.spaceB().setToggleState(std::round(b.studioReverbSpace) == 2.0,
                                juce::dontSendNotification);
-    st.spaceB().setHelpText(
-        "Space size: Tight = the smallest guitar room (shortest tail, "
-        "tightest pre-delay, driest blend), Normal = the guitar-sized room, "
-        "Lush = the full-size space. Click to cycle.");
+    st.spaceB().setHelpText(studioReverbSpaceTooltip(b.studioReverbSpace));
     st.spaceB().setVisible(true);
   } else {
     modeLine = "Tone";

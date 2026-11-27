@@ -485,8 +485,16 @@ struct ChainBlock {
   double studioReverbHiCut = 1.0;    // 0..1 (high-frequency cut)
   double studioReverbTone = 0.5;     // 0..1 (overall tone / air)
   double studioReverbWidth = 0.5;    // 0..1 (M/S width: 0=mono, 0.5=unity, 1=extended)
-  double studioReverbModRate = 0.25; // 0..1 (modulation period, fast..slow)
-  double studioReverbModDepth = 0.4; // 0..1 (modulation depth)
+  // Mod defaults: voice 0's (Plate's) built-in factory mod in the ported 0..1
+  // knob space (the ported range math, not the plain Hz/depth), so a fresh
+  // chain starts at its voice's mod. A voice change re-seeds both (the
+  // ProcessorChain studioReverbMode branch); saved state always wins on load.
+  double studioReverbModRate = srverb::rangeTo01(
+      srverb::paramDesc(srverb::paramIndexForId("mod_rate")),
+      getFactoryPresets().front().modRate); // 0..1 (modulation period, fast..slow)
+  double studioReverbModDepth = srverb::rangeTo01(
+      srverb::paramDesc(srverb::paramIndexForId("mod_depth")),
+      getFactoryPresets().front().modDepth); // 0..1 (modulation depth)
   double studioReverbDuck = 0.0;     // 0..1 (side-chain duck depth)
   double studioReverbSpace = 1.0;   // 0/1/2 (0 = Tight, 1 = Normal, 2 = Lush)
   StudioReverb::Params studioReverbParams() const {

@@ -21,7 +21,7 @@
  * The 24 voices (the mode axis, `mode`):
  *   0  Plate                 13 Live Room            20 Nonlinear Small
  *   1  Vintage Plate         14 Tiled Room           21 Nonlinear Medium
- *   2  Drum Plate            15 Ambience             22 Nonlinear Large
+ *   2  Dark Plate            15 Ambience             22 Nonlinear Large
  *   3  Gold Plate            16 80s Gated            23 Nonlinear Huge
  *   4  Surf '63 Spring       17 Reverse Taps
  *   5  Bright Hall           18 Black Hole

@@ -57,6 +57,7 @@ target_sources(DspTests PRIVATE
     src/effect_ui_scale_tests.cpp
     src/studio_reverb_tests.cpp
     src/studio_reverb_sweep_tests.cpp
+    src/studio_reverb_voice_mod_tests.cpp
     src/wave_tests.cpp
     src/volume_tests.cpp
     src/theme_palette_tests.cpp

@@ -27,6 +27,17 @@ juce::String studioReverbSpaceName(double v) {
   const int s = juce::jlimit(0, 2, (int)std::round(v));
   return s == 0 ? "Tight" : (s == 2 ? "Lush" : "Normal");
 }
+// Per-mode tooltip for the space selector: one short line summarizing the
+// mode the button is currently set to (the house hover tooltip is the
+// component's help text).
+juce::String studioReverbSpaceTooltip(double v) {
+  const int s = juce::jlimit(0, 2, (int)std::round(v));
+  if (s == 0)
+    return "Tight: the smallest guitar space - decay to 10 s, pre-delay to 60 ms, mix capped at 80%.";
+  if (s == 2)
+    return "Lush: the full-size studio space - 0.2-30 s decay, 0-250 ms pre-delay, mix uncapped.";
+  return "Normal: the guitar-sized space - decay to 12 s, pre-delay to 80 ms, mix capped at 85%.";
+}
 
 Knob::Options knob(const juce::String& label, const KnobScale& scale, float defaultValue,
                    help::Key help, int faceSize = theme::kKnobSizeSecondary) {
@@ -634,12 +645,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     spaceToggle_.setButtonText(studioReverbSpaceName(block_.studioReverbSpace));
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
                                 juce::dontSendNotification);
-    spaceToggle_.setHelpText(help::text(help::Key::studioReverbSpace));
+    spaceToggle_.setHelpText(studioReverbSpaceTooltip(block_.studioReverbSpace));
     spaceToggle_.onClick = [this] {
       const int cur =
           juce::jlimit(0, 2, (int)std::round(block_.studioReverbSpace));
       block_.studioReverbSpace = (double)((cur + 1) % 3);
       spaceToggle_.setButtonText(studioReverbSpaceName(block_.studioReverbSpace));
+      spaceToggle_.setHelpText(studioReverbSpaceTooltip(block_.studioReverbSpace));
       this->services().chain.setBlockParam(blockId(), "studioReverbSpace",
                                            block_.studioReverbSpace);
     };
@@ -886,6 +898,7 @@ void EffectTile::setBlock(const ChainItem& block) {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
                                 juce::dontSendNotification);
     spaceToggle_.setButtonText(studioReverbSpaceName(block_.studioReverbSpace));
+    spaceToggle_.setHelpText(studioReverbSpaceTooltip(block_.studioReverbSpace));
   }
   if (block_.effectKind == "convolution") {
     updateConvIrLabel();  // pick up the loaded-kernel name / button caption
