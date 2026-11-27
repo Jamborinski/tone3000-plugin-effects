@@ -644,6 +644,12 @@ public:
     deletePresetB_.onClick = [this] { v_.deleteCurrentPreset(); };
     addAndMakeVisible(deletePresetB_);
     deletePresetB_.setVisible(false);
+    // Studio ReVerb only: the Normal/Ambient space-size toggle on the mode
+    // line (0 = Normal guitar-sized, 1 = Ambient full space).
+    spaceB_.setClickingTogglesState(true);
+    spaceB_.onClick = [this] { v_.stripSpaceToggle(); };
+    addAndMakeVisible(spaceB_);
+    spaceB_.setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -688,6 +694,7 @@ public:
   juce::TextButton& presetNameB() { return presetNameB_; }
   juce::TextButton& savePresetB() { return savePresetB_; }
   juce::TextButton& deletePresetB() { return deletePresetB_; }
+  juce::TextButton& spaceB() { return spaceB_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -828,6 +835,7 @@ private:
   juce::TextButton presetNameB_;  // current preset name (opens rename)
   juce::TextButton savePresetB_;  // save current as a user preset
   juce::TextButton deletePresetB_;  // delete current user preset
+  juce::TextButton spaceB_;  // Studio ReVerb Normal/Ambient space-size toggle
   juce::TextButton typeB_;
   IconButton power_{Icon::Power, 20};
   IconButton remove_{Icon::Trash2, 20};
@@ -1451,6 +1459,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   st.presetNameB().setVisible(false);
   st.savePresetB().setVisible(false);
   st.deletePresetB().setVisible(false);
+  st.spaceB().setVisible(false);
   if (k == "delay") {
     modeLine = Delay::modeName(b.delayMode);
   } else if (k == "compressor") {
@@ -1474,6 +1483,15 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
   } else if (k == "studioreverb") {
     modeLine = StudioReverb::modeName(b.studioReverbMode);
+    // Normal/Ambient space-size toggle on the mode line (beside the voice
+    // name, right of the preset bar in the layout).
+    const bool amb = b.studioReverbAmbient > 0.5;
+    st.spaceB().setButtonText(amb ? "Big" : "Nor");
+    st.spaceB().setToggleState(amb, juce::dontSendNotification);
+    st.spaceB().setHelpText(
+        "Space size: Normal = the guitar-sized room (shorter tail, tighter "
+        "pre-delay, drier blend), Ambient = the full-size space");
+    st.spaceB().setVisible(true);
   } else {
     modeLine = "Tone";
   }
@@ -2114,6 +2132,8 @@ void NodeView::layoutStripKnobs() {
     st.presetNameB().setBounds(px + 70 + 6, 23, 100, 22);
     st.savePresetB().setBounds(px + 70 + 6 + 100 + 6, 23, 50, 22);
     st.deletePresetB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6, 23, 58, 22);
+    if (st.spaceB().isVisible())
+      st.spaceB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6 + 58 + 6, 23, 78, 22);
   }
   st.typeB().setBounds(14, 46, nameW, 14);
 
@@ -2542,6 +2562,7 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"studioReverbModRate", b.studioReverbModRate},
         {"studioReverbModDepth", b.studioReverbModDepth},
         {"studioReverbDuck", b.studioReverbDuck},
+        {"studioReverbAmbient", b.studioReverbAmbient},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -3196,6 +3217,17 @@ void NodeView::stripExport() {
   if (b == nullptr) return;
   if (b->effectKind == "cabinet") startCabinetExportLoader(id);
   else if (b->effectKind == "convolution") startConvExportLoader(id);
+}
+
+// Studio ReVerb strip: the Normal/Ambient space-size toggle on the mode line.
+// Flips the 0/1 param through the chain (the engine re-tunes its decay/pre
+// ranges + the wet/size/diffusion scales on the next setParams).
+void NodeView::stripSpaceToggle() {
+  const std::string id = g_lastStripBlockId;
+  const auto* b = services_.chain.state().findBlock(id);
+  if (b == nullptr || b->effectKind != "studioreverb") return;
+  const double next = (b->studioReverbAmbient > 0.5) ? 0.0 : 1.0;
+  services_.chain.setBlockParam(id, "studioReverbAmbient", next);
 }
 
 // Feeds the cabinet's two waveform previews + IR name lines from the

@@ -200,6 +200,7 @@ private:
   void stripPrimaryIrLoad();
   void stripSecondaryIrLoad();
   void stripAlignToggle();
+  void stripSpaceToggle();  // studio reverb: Normal/Ambient space-size toggle
   void stripExport();
   void pullCabinetPreview(NodeStrip&, const ChainItem&);
   void startCabinetIrLoader(const std::string& blockId, int slot);

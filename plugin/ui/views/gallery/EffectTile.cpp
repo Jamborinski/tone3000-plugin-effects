@@ -619,6 +619,23 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     modeCombo_.setHelpText("Studio Reverb voice (24 modelled voices)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
+    // Normal/Ambient: the space-size toggle beside the mode selector.
+    // 0 = Normal (guitar-sized: decay <= 10 s, pre <= 60 ms, damped
+    // wet/size/diffusion), 1 = Ambient (the full-size space, the block's
+    // original voicing).
+    spaceToggle_.setButtonText(block_.studioReverbAmbient > 0.5 ? "Big" : "Nor");
+    spaceToggle_.setClickingTogglesState(true);
+    spaceToggle_.setToggleState(block_.studioReverbAmbient > 0.5, juce::dontSendNotification);
+    spaceToggle_.setHelpText(help::text(help::Key::studioReverbAmbient));
+    spaceToggle_.onClick = [this] {
+      const bool on = spaceToggle_.getToggleState();
+      block_.studioReverbAmbient = on ? 1.0 : 0.0;
+      spaceToggle_.setButtonText(on ? "Big" : "Nor");
+      this->services().chain.setBlockParam(blockId(), "studioReverbAmbient",
+                                           block_.studioReverbAmbient);
+    };
+    addAndMakeVisible(spaceToggle_);
+    spaceToggle_.setVisible(!compact_);
     if (compact_) {
       modeCycle_.setButtonText(juce::String("Mode: ") + StudioReverb::modeName(juce::jlimit(
           0, StudioReverb::kNumModes - 1, block_.studioReverbMode)));
@@ -856,6 +873,11 @@ void EffectTile::setBlock(const ChainItem& block) {
   power_.setOn(enabled_);
   if (block_.effectKind == "compressor")
     mbcToggle_.setToggleState(block_.compMbc, juce::dontSendNotification);
+  if (block_.effectKind == "studioreverb") {
+    const bool amb = block_.studioReverbAmbient > 0.5;
+    spaceToggle_.setToggleState(amb, juce::dontSendNotification);
+    spaceToggle_.setButtonText(amb ? "Big" : "Nor");
+  }
   if (block_.effectKind == "convolution") {
     updateConvIrLabel();  // pick up the loaded-kernel name / button caption
     // A re-hydrated IR (E-2: state carries path+length but never bytes) only
@@ -1705,8 +1727,11 @@ void EffectTile::resized() {
     // Single-column program selector (6 programs, like the other effects).
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   } else if (studioReverb && !compact_) {
-    // Single-column voice selector (24 voices, like the other effects).
+    // Single-column voice selector (24 voices, like the other effects) + the
+    // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
+    // selector, the user's call).
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+    spaceToggle_.setBounds(W - 14 - 120 - 8 - 78, 44, 78, 26);
   } else if (delay && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (compressor)

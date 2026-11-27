@@ -211,6 +211,7 @@ struct ChainItem {
   double studioReverbModRate = 0.25;  // 0..1 (modulation period)
   double studioReverbModDepth = 0.4;  // 0..1 (modulation depth)
   double studioReverbDuck = 0.0;      // 0..1 (side-chain duck depth)
+  double studioReverbAmbient = 0.0;   // 0/1 (1 = Ambient full space, 0 = Normal guitar-sized)
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)
   double tremoloDepth = 0.5;   // 0..1 (modulation depth)
   double tremoloTone = 0.0;    // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone

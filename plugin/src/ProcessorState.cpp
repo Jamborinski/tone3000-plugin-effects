@@ -304,6 +304,9 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("bbdDelayWidth", block.bbdDelayWidth, nullptr);
       blockState.setProperty("bbdDelayGrain", block.bbdDelayGrain, nullptr);
       blockState.setProperty("bbdDelayDirt", block.bbdDelayDirt, nullptr);
+      // StudioReverb (EffectKind::StudioReverb): the space-size toggle
+      // (0 = Normal guitar-sized, 1 = Ambient full space).
+      blockState.setProperty("studioReverbAmbient", block.studioReverbAmbient, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
       blockState.setProperty("compKnee", block.compKnee, nullptr);
@@ -628,6 +631,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
       block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 1.0)));
       block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
+      block.studioReverbAmbient = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbAmbient", 0.0)));
       // SpringReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSize", 0.5)));
       block.springResonance = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springResonance", 0.65)));
@@ -804,6 +808,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.overdrive.setParams(block.overdriveParams());
       block.retroReverb.setParams(block.retroReverbParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
+      block.studioReverb.setParams(block.studioReverbParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,

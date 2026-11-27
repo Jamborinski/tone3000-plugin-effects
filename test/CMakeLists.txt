@@ -55,6 +55,7 @@ target_sources(DspTests PRIVATE
     src/spring_conv_compare.cpp
     src/spring_ir_test.cpp
     src/effect_ui_scale_tests.cpp
+    src/studio_reverb_tests.cpp
     src/wave_tests.cpp
     src/volume_tests.cpp
     src/theme_palette_tests.cpp

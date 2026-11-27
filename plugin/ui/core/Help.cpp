@@ -405,6 +405,7 @@ std::map<Key, String> buildTable() {
   t[Key::studioReverbModRate] = knobDesktop("ModRate", "the modulation period: how fast the reverb slowly warms and shifts. 0 = fastest, 1 = slowest.");
   t[Key::studioReverbModDepth] = knobDesktop("ModDepth", "the modulation depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
   t[Key::studioReverbDuck] = knobDesktop("Duck", "side-chain ducking on the reverb tail: when the dry signal hits, the tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in voices that expose it.");
+  t[Key::studioReverbAmbient] = knobDesktop("Space", "the space size: 'Nor' is the guitar-sized room (shorter tail, tighter pre-delay, drier blend) for tracking, 'Big' is the full-size space for big washes. Click to switch.");
   t[Key::effectWave] = knobDesktop("Shape", "chorus LFO shape: Sine, Triangle, Saw, Saw (Down) or Square.");
   t[Key::effectBpm] = knobDesktop("BPM", "tempo for synced notes, 60-240 BPM.");
   t[Key::tremoloRate] = knobDesktop("Rate", "Tremolo LFO rate in Hz; higher = faster.");

@@ -145,6 +145,10 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // Compressor only: PUNCH parallel-blend toggle (sits right of the power button).
   juce::TextButton mbcToggle_;
 
+  // Studio ReVerb only: the Normal/Ambient space-size toggle beside the
+  // mode selector (0 = Normal guitar-sized, 1 = Ambient full space).
+  juce::TextButton spaceToggle_;
+
   // Compressor only, TIGHT tiles: the character-mode cycle button that
   // replaces the mode combo (compact header has no room for the combo row);
   // clicks step to the next mode with that mode's defaults.

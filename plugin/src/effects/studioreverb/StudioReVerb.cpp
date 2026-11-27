@@ -15,14 +15,28 @@ namespace {
 // burst voices). Kept as names so a voice table change in the engine updates
 // both sides of the mapping.
 constexpr char kVoiceNames[24][24] = {
-    "Vocal Plate",         "Vintage Vocal Plate", "Drum Plate",          "Vintage Gold Plate",
-    "Surf '63 Spring",     "Bright Hall",         "Vocal Hall",          "Cathedral Large Hall",
-    "Blade Runner 224",    "79 Vocal Chamber",    "Large Chamber",       "Small Drum Room",
-    "Medium Drum Room",    "Live Room",           "Tiled Room",          "Ambience",
-    "1981 Gated Snare",    "Reverse Taps",        "Black Hole",          "Deep Blue Day",
+    "Plate",               "Vintage Plate",     "Drum Plate",          "Gold Plate",
+    "Surf '63 Spring",     "Bright Hall",         "Hall",              "Cathedral",
+    "78 Digital",            "79 Chamber",          "Large Chamber",       "Small Room",
+    "Medium Room",         "Live Room",           "Tiled Room",          "Ambience",
+    "80s Gated",           "Reverse Taps",        "Black Hole",          "Deep Blue Day",
     "Nonlinear Small",     "Nonlinear Medium",    "Nonlinear Large",     "Nonlinear Huge",
 };
 static_assert(std::size(kVoiceNames) == 24);
+
+// Space-size tuning per Normal/Ambient mode. Ambient is the legacy voicing,
+// bit-identical: the same predelay/decay maxima the param table carries and
+// no scaling. Normal retunes the spatial set for a guitar: shorter decay
+// tail, tighter pre-delay, damped wet share / size / diffusion.
+struct SpaceTuning {
+  float preMax;       // predelay range max (ms)
+  float decayMax;     // decay range max (s)
+  float mixScale;     // block wet share scale (applied at the house mix)
+  float sizeScale;    // size knob scale
+  float diffuseScale; // diffusion knob scale
+};
+constexpr SpaceTuning kAmbientSpace = {250.0f, 30.0f, 1.0f, 1.0f, 1.0f};
+constexpr SpaceTuning kNormalSpace = {60.0f, 10.0f, 0.80f, 0.70f, 0.75f};
 }  // namespace
 
 const char* StudioReverb::modeName(int index) {
@@ -57,9 +71,18 @@ void StudioReverb::setParams(const Params& params) {
 
   // Knob 0..1 -> engine dsp value, the house range math: 0..1 -> plain
   // through the parameter's own range (skew applied), snapped, then the
-  // two cv round trips dspFromHost does.
+  // two cv round trips dspFromHost does. The space-size toggle retunes only
+  // the predelay/decay range maxima (Normal caps them at 60 ms / 10 s);
+  // Ambient keeps the table maxima, so its values are bit-identical to the
+  // pre-toggle path.
+  const bool ambient = p.ambient > 0.5;
+  const SpaceTuning& space = ambient ? kAmbientSpace : kNormalSpace;
   auto setKnob = [&](srverb::ParamId id, double v01) {
-    const srverb::ParamDesc& d = srverb::paramDesc(id);
+    srverb::ParamDesc d = srverb::paramDesc(id);
+    if (id == srverb::Predelay)
+      d.max = space.preMax;
+    else if (id == srverb::Decay)
+      d.max = space.decayMax;
     const int index = srverb::paramIndexForId(d.id);
     const float plain = srverb::rangeFrom01(d, static_cast<float>(std::clamp(v01, 0.0, 1.0)));
     const float host = srverb::rangeSnap(d, plain);
@@ -83,8 +106,8 @@ void StudioReverb::setParams(const Params& params) {
 
   setKnob(srverb::Decay, p.decay);
   setKnob(srverb::Predelay, p.pre);
-  setKnob(srverb::Size, p.size);
-  setKnob(srverb::Diffusion, p.diffusion);
+  setKnob(srverb::Size, p.size * space.sizeScale);
+  setKnob(srverb::Diffusion, p.diffusion * space.diffuseScale);
   setKnob(srverb::LoCut, p.loCut);
   setKnob(srverb::HiCut, p.hiCut);
   setKnob(srverb::Tone, p.tone);
@@ -98,6 +121,10 @@ void StudioReverb::setParams(const Params& params) {
 }
 
 void StudioReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
+float StudioReverb::mixScale() const {
+  return params_.ambient > 0.5 ? kAmbientSpace.mixScale : kNormalSpace.mixScale;
+}
 
 void StudioReverb::process(juce::AudioBuffer<float>& buffer) {
   const int numChannels = buffer.getNumChannels();

@@ -19,19 +19,28 @@
  * allocation in the audio path.
  *
  * The 24 voices (the mode axis, `mode`):
- *   0  Vocal Plate           13 Live Room            20 Nonlinear Small
- *   1  Vintage Vocal Plate   14 Tiled Room           21 Nonlinear Medium
+ *   0  Plate                 13 Live Room            20 Nonlinear Small
+ *   1  Vintage Plate         14 Tiled Room           21 Nonlinear Medium
  *   2  Drum Plate            15 Ambience             22 Nonlinear Large
- *   3  Vintage Gold Plate    16 1981 Gated Snare     23 Nonlinear Huge
+ *   3  Gold Plate            16 80s Gated            23 Nonlinear Huge
  *   4  Surf '63 Spring       17 Reverse Taps
  *   5  Bright Hall           18 Black Hole
- *   6  Vocal Hall            19 Deep Blue Day
- *   7  Cathedral Large Hall
- *   8  Blade Runner 224
- *   9  79 Vocal Chamber
+ *   6  Hall                  19 Deep Blue Day
+ *   7  Cathedral
+ *   8  78 Digital
+ *   9  79 Chamber
  *   10 Large Chamber
- *   11 Small Drum Room
- *   12 Medium Drum Room
+ *   11 Small Room
+ *   12 Medium Room
+ *
+ * Space-size toggle (`ambient`, 0/1):
+ *   0 (Normal, the default) = guitar-sized space: the decay range caps at
+ *     10 s and the pre-delay range at 60 ms (the skew stays 0.4), and the
+ *     wet share / size / diffusion are scaled down (0.80 / 0.70 / 0.75) so a
+ *     50 % knob lands around a 1.9 s tail / 10.6 ms pre.
+ *   1 (Ambient) = the full-size space: the original 0.2-30 s decay and
+ *     0-250 ms pre-delay ranges, no scaling — bit-identical to the block
+ *     before the toggle existed.
  *
  * Per-voice controls (all 0..1 in this wrapper):
  *   decay -> tail length in the voice's own range
@@ -82,7 +91,13 @@ class StudioReverb {
     double modRate = 0.5;   // 0..1 -> modulation rate
     double modDepth = 0.5;  // 0..1 -> modulation depth
     double duck = 0.0;      // 0..1 -> dry-sidechain duck depth (0 = off)
+    double ambient = 0.0;   // 0/1 (1 = Ambient full space, 0 = Normal guitar-sized)
   };
+
+  /** The block-level wet share scale for the current space mode: 1.0 in
+      Ambient (identity), 0.80 in Normal so the guitar stays dry-dominant.
+      The house mix (Processor.cpp) multiplies it onto the block Mix. */
+  float mixScale() const;
 
   void prepare(double sampleRate);
   void reset();
@@ -94,6 +109,10 @@ class StudioReverb {
   int latencySamples() const { return 0; }
   const Params& params() const { return params_; }
   bool ready() const { return prepared_; }
+  /** Test probe: the plain engine parameter value at the ported param-table
+      index (SREngineCore::getParameter) — lets a test pin the exact float
+      the knob->engine range math produced. */
+  float engineParam(int index) const { return core_.getParameter(index); }
 
  private:
   srverb::SREngineCore core_{};

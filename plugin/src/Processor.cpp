@@ -1608,7 +1608,13 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
     const float cabPadGain = juce::Decibels::decibelsToGain(irOffsetDb);
     const float gainDb = (block->outputGainNormalized - 0.5f) * 48.0f;
     block->outputGainSmoother.setTargetValue(juce::Decibels::decibelsToGain(gainDb));
-    block->mixSmoother.setTargetValue(juce::jlimit(0.0f, 1.0f, block->mixNormalized));
+    // Studio ReVerb Normal (guitar-sized) space: cap the block's wet share so
+    // the guitar stays dry-dominant (the wrapper's space tuning carries the
+    // 0.80 scale; Ambient is identity). Rides the mix smoother, so a mode
+    // flip glides like any mix change.
+    const float studioMixCap =
+        (block->effectKind == EffectKind::StudioReverb) ? block->studioReverb.mixScale() : 1.0f;
+    block->mixSmoother.setTargetValue(juce::jlimit(0.0f, 1.0f, block->mixNormalized * studioMixCap));
 
     float blockOutputPeakL = 0.0f, blockOutputPeakR = 0.0f;
     for (int i = 0; i < numSamples; ++i) {
