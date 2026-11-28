@@ -29,7 +29,7 @@ constexpr int kTotal = 44100 * 2;
 constexpr int kHalf = 44100;  // first half: 1 kHz sine; second half: pluck train
 
 const char* const kModeNames[8] = {
-    "OPTO", "FET BLACK", "VCA", "BUS", "FET BLUE", "STUDIO VCA", "DIGITAL", "MULTIBAND"};
+    "OPTO", "FET BLUE", "VCA", "BUS", "FET BLACK", "STUDIO VCA", "DIGITAL", "PARALLEL"};
 
 // -12 dBFS in linear amplitude.
 constexpr double kSineAmp = 0.251188643150958;

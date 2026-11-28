@@ -746,6 +746,239 @@ inline const KnobScale& eqGainDb() {
   return s;
 }
 
+// ── StudioCompressor mode-aware readout scales ──────────────────────────
+// The Studio Compressor's Thr/Ratio/Atk/Rel knobs are stored 0..1 (identity
+// storage — the engine maps to real units internally per mode). The readout
+// must show the CURRENT mode's native domain, not a generic %. These factory
+// functions return a static KnobScale per mode; all carry identity toStored/
+// fromStored (same class as scHpHz/eqGainDb above).
+
+namespace detail {
+
+// A KnobScale whose format always returns "—" (not applicable in this mode).
+inline const KnobScale& notApplicable() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return n; };
+    c.fromDisplay = [](double d) { return d; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double) { return juce::String("—"); };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)) + "%"; };
+    return c;
+  }();
+  return s;
+}
+
+// Helper: build a log-map scale with identity storage.
+inline KnobScale makeLogScale(double lo, double hi, juce::String unit, int decimals) {
+  const double ratio = hi / lo;
+  KnobScale k;
+  k.toDisplay = [lo, ratio](double n) { return lo * std::pow(ratio, n); };
+  k.fromDisplay = [lo, ratio](double d) { return std::log(std::max(d, lo) / lo) / std::log(ratio); };
+  k.toStored = [](double n) { return n; };
+  k.fromStored = [](double d) { return d; };
+  k.format = [lo, ratio, unit, decimals](double n) {
+    const double v = lo * std::pow(ratio, n);
+    return labels::toFixed(v, decimals) + (unit.isNotEmpty() ? " " + unit : juce::String());
+  };
+  k.editText = [lo, ratio, decimals](double n) {
+    return labels::toFixed(lo * std::pow(ratio, n), decimals);
+  };
+  return k;
+}
+
+// Helper: build a linear dB scale with identity storage.
+inline KnobScale makeDbScale(double loDb, double hiDb) {
+  KnobScale k;
+  k.toDisplay = [loDb, hiDb](double n) { return loDb + n * (hiDb - loDb); };
+  k.fromDisplay = [loDb, hiDb](double d) { return (d - loDb) / (hiDb - loDb); };
+  k.toStored = [](double n) { return n; };
+  k.fromStored = [](double d) { return d; };
+  k.format = [loDb, hiDb](double n) {
+    const double v = loDb + n * (hiDb - loDb);
+    return labels::toFixed(v, 1) + " dB";
+  };
+  k.editText = [loDb, hiDb](double n) { return labels::toFixed(loDb + n * (hiDb - loDb), 1); };
+  return k;
+}
+
+// Helper: fixed-value scale (the knob is inert; the readout shows a constant).
+inline KnobScale makeFixedScale(juce::String text) {
+  KnobScale k;
+  k.toDisplay = [](double n) { return n; };
+  k.fromDisplay = [](double d) { return d; };
+  k.toStored = [](double n) { return n; };
+  k.fromStored = [](double d) { return d; };
+  k.format = [text](double) { return text; };
+  k.editText = [text](double) { return text; };
+  return k;
+}
+
+} // namespace detail
+
+// Threshold: per-mode domain (dB for most; OPTO is a 0..100% leveler).
+inline const KnobScale& scThreshold(int mode) {
+  static const KnobScale t0 = [] {
+    KnobScale c = percent();
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  static const KnobScale t1 = detail::makeDbScale(-60.0, 0.0);
+  static const KnobScale t2 = detail::makeDbScale(-55.0, 0.0);
+  static const KnobScale t3 = detail::makeDbScale(-30.0, 15.0);
+  static const KnobScale t4 = detail::makeFixedScale(juce::String("-10 dB"));
+  static const KnobScale t5 = detail::makeDbScale(-50.0, 20.0);
+  static const KnobScale t6 = detail::makeDbScale(-60.0, 0.0);
+  static const KnobScale t7 = detail::makeDbScale(-60.0, 0.0);
+  static const KnobScale* const table[8] = {&t0, &t1, &t2, &t3, &t4, &t5, &t6, &t7};
+  return *table[juce::jlimit(0, 7, mode)];
+}
+
+// Ratio: per-mode domain (detent names, log, or law-position).
+inline const KnobScale& scRatio(int mode) {
+  static const char* const kFetBlackRatioNames[5] = {"4:1", "8:1", "12:1", "20:1", "All"};
+  static const char* const kBusRatioNames[3] = {"2:1", "4:1", "10:1"};
+  static const KnobScale t0 = detail::notApplicable();
+  static const KnobScale t1 = [] {
+    const int n = 4;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };
+    c.fromStored = [](double d) { return d; };
+    c.format = [idx](double v) { return juce::String(kFetBlackRatioNames[idx(v)]); };
+    c.editText = [idx](double v) { return juce::String(kFetBlackRatioNames[idx(v)]); };
+    c.steps = n + 1;
+    return c;
+  }();
+  static const KnobScale t2 = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return n * 100.0; };
+    c.fromDisplay = [](double d) { return d / 100.0; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) {
+      const int v = juce::roundToInt(n * 100.0);
+      if (v >= 100) return juce::String("INF");
+      return juce::String(v) + ":1";
+    };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)); };
+    return c;
+  }();
+  static const KnobScale t3 = [] {
+    const int n = 2;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };
+    c.fromStored = [](double d) { return d; };
+    c.format = [idx](double v) { return juce::String(kBusRatioNames[idx(v)]); };
+    c.editText = [idx](double v) { return juce::String(kBusRatioNames[idx(v)]); };
+    c.steps = n + 1;
+    return c;
+  }();
+  static const KnobScale t4 = [] {
+    const int n = 10;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v) + 1; };
+    c.fromDisplay = [n](double d) { return (d - 1.0) / n; };
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };
+    c.fromStored = [](double d) { return d; };
+    c.format = [idx](double v) { return juce::String(idx(v) + 1) + ":1"; };
+    c.editText = [idx](double v) { return juce::String(idx(v) + 1); };
+    c.steps = n + 1;
+    return c;
+  }();
+  static const KnobScale t5 = detail::makeLogScale(1.0, 50.0, ":1", 0);
+  static const KnobScale t6 = detail::makeLogScale(1.0, 100.0, ":1", 0);
+  static const KnobScale t7 = detail::makeLogScale(1.0, 20.0, ":1", 0);
+  static const KnobScale* const table[8] = {&t0, &t1, &t2, &t3, &t4, &t5, &t6, &t7};
+  return *table[juce::jlimit(0, 7, mode)];
+}
+
+// Attack: per-mode domain (log ms or detents).
+inline const KnobScale& scAttack(int mode) {
+  static const double kBusAttackMs[6] = {0.53, 1.45, 3.15, 13.1, 38.6, 124.1};
+  static const KnobScale t0 = detail::notApplicable();
+  static const KnobScale t1 = detail::makeLogScale(0.02, 80.0, "ms", 2);
+  static const KnobScale t2 = detail::makeLogScale(0.1, 50.0, "ms", 1);
+  static const KnobScale t3 = [] {
+    const int n = 5;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return kBusAttackMs[idx(v)]; };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };
+    c.fromStored = [](double d) { return d; };
+    c.format = [idx](double v) {
+      const double ms = kBusAttackMs[idx(v)];
+      return labels::toFixed(ms, ms < 10 ? 2 : 1) + " ms";
+    };
+    c.editText = [idx](double v) { return labels::toFixed(kBusAttackMs[idx(v)], 1); };
+    c.steps = n + 1;
+    return c;
+  }();
+  static const KnobScale t4 = detail::makeLogScale(0.02, 80.0, "ms", 2);
+  static const KnobScale t5 = detail::makeLogScale(0.1805, 75.0, "ms", 2);
+  static const KnobScale t6 = detail::makeLogScale(0.01, 500.0, "ms", 2);
+  static const KnobScale t7 = detail::makeLogScale(0.1, 100.0, "ms", 1);
+  static const KnobScale* const table[8] = {&t0, &t1, &t2, &t3, &t4, &t5, &t6, &t7};
+  return *table[juce::jlimit(0, 7, mode)];
+}
+
+// Release: per-mode domain (log ms, legacy unit, or detents).
+inline const KnobScale& scRelease(int mode) {
+  static const char* const kBusReleaseNames[5] = {"100", "300", "600", "1200", "Auto"};
+  static const KnobScale t0 = detail::notApplicable();
+  static const KnobScale t1 = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return 50.0 + n * 1050.0; };
+    c.fromDisplay = [](double d) { return (d - 50.0) / 1050.0; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
+    return c;
+  }();
+  static const KnobScale t2 = detail::makeLogScale(10.0, 5000.0, "ms", 0);
+  static const KnobScale t3 = [] {
+    const int n = 4;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };
+    c.fromStored = [](double d) { return d; };
+    c.format = [idx](double v) {
+      const int i = idx(v);
+      return i < 4 ? (juce::String(kBusReleaseNames[i]) + " ms") : juce::String("Auto");
+    };
+    c.editText = [idx](double v) { return juce::String(kBusReleaseNames[idx(v)]); };
+    c.steps = n + 1;
+    return c;
+  }();
+  static const KnobScale t4 = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return 50.0 + n * 1050.0; };
+    c.fromDisplay = [](double d) { return (d - 50.0) / 1050.0; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
+    return c;
+  }();
+  static const KnobScale t5 = detail::makeLogScale(100.0, 4000.0, "ms", 0);
+  static const KnobScale t6 = detail::makeLogScale(1.0, 5000.0, "ms", 0);
+  static const KnobScale t7 = detail::makeLogScale(10.0, 1000.0, "ms", 0);
+  static const KnobScale* const table[8] = {&t0, &t1, &t2, &t3, &t4, &t5, &t6, &t7};
+  return *table[juce::jlimit(0, 7, mode)];
+}
+
 // ── FET Compressor (see FetCompressor.h) ─────────────────────────────────
 // The FET compressor is an FET-class FET feedback compressor: the RATIO button
 // (4:1/8:1/12:1/20:1/All) ties the threshold, the Attack/Release are 7

@@ -641,6 +641,8 @@ public:
 
     // Stereo link amount for the panel-drive OR in process(); 0 = each channel on its own.
     void setLinkWeight(float weight) noexcept { linkWeight = weight; }
+    // Soft-onset knee depth in dB ahead of the light table (0 = off; the measured level is read exactly).
+    void setKneeDb(float v) noexcept { kneeDb = v; }
     // Lab-only: the plugin runs kOptoFloorLawDefaults.
     void setFloorLaw(const std::array<float, 6>& law) noexcept
     {
@@ -984,7 +986,20 @@ public:
         else
             litLevel = el + (litLevel - el) * L::sel(el > litLevel, Kd(litAttack), Kd(litRelease));
         put<L>(ch, &CellState::litLevel, litLevel);
-        D light = inert ? Kd(0.0) : lightAtT<L>(el, elLevelDb);
+        // Soft-onset knee pre-warp: the level the light table reads is L - K*s(u) with
+        // u = (L - (R - K)) / K and s(u) = u^2(3-2u) clamped to [0,1]. R is the leveler's
+        // 0 dBFS reference expressed in the el domain: the detector weighting scales a
+        // full-scale input down to about -40 dB of el level (calibrated), so R = -40 dB
+        // there, not 0. K <= 0 leaves L bit-identical. The cell model and tables are untouched.
+        constexpr double kOptoKneeReferenceDb = -40.0;
+        const D elKneeDb = Kd(static_cast<double>(kneeDb));
+        const D elLevelKneeDb = elKneeDb <= Kd(0.0) ? elLevelDb
+            : elLevelDb - elKneeDb * L::map([](double u) noexcept
+                {
+                    const double c = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
+                    return c * c * (3.0 - 2.0 * c);
+                }, (elLevelDb - Kd(kOptoKneeReferenceDb - static_cast<double>(kneeDb))) / elKneeDb);
+        D light = inert ? Kd(0.0) : lightAtT<L>(el, elLevelKneeDb);
         if (cellParams.lightCeiling > 0.0f)
             light = light / (Kd(1.0) + light / Kd(static_cast<double>(cellParams.lightCeiling)));
         const D lawLight = light;   // what the drive asks of the panel, ahead of the frequency law and the charge stores
@@ -2449,6 +2464,7 @@ private:
     double cachedElementPr = -1.0;
     float cachedElementStrength = 0.0f;
     float linkWeight = 0.0f;
+    float kneeDb = 0.0f;   // soft-onset pre-warp depth in dB (see setKneeDb)
     std::array<float, 6> floorLaw = kOptoFloorLawDefaults;
     std::array<float, 6> fluxLaw = kOptoFluxLimitDefaults;
     double fluxHighPassStep = 0.0, fluxLowPassStep = 0.0, fluxRelease = 0.0;

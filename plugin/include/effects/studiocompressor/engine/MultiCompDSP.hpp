@@ -35,7 +35,7 @@ public:
     enum class Parameter
     {
         Mode, Bypass, StereoLink, Mix, SidechainHP, TruePeakEnable, TruePeakQuality, ExternalSidechain, AutoMakeup, Distortion, DistortionAmount,
-        Oversampling, GlobalLookahead, OptoPeakReduction, OptoGain, OptoLimit,
+        Oversampling, GlobalLookahead, OptoPeakReduction, OptoGain, OptoLimit, OptoRatio, OptoAttack, OptoRelease,
         FetInput, FetOutput, FetAttack, FetRelease, FetRatio, FetCurve, FetTransient, FetThreshold,
         VcaThreshold, VcaRatio, VcaAttack, VcaRelease, VcaOutput, VcaOverEasy, VcaClassicDetector,
         BusThreshold, BusRatio, BusAttack, BusRelease, BusMakeup, BusMix,
@@ -47,6 +47,7 @@ public:
         BusHeadroom, BusFadeRate, BusFade,
         StudioVcaInput, StudioVcaAutoRelease,
         FetBlueRatio, FetBlueScFilter, FetBlueHeadroom,
+        SoftKnee, VcaAttackScale, VcaReleaseScale, StudioVcaReleaseScale,
         None // Host-persisted display controls have no audio parameter binding.
     };
     enum class MultibandParameter { Threshold, Ratio, Attack, Release, Makeup, Bypass, Solo, Enabled };

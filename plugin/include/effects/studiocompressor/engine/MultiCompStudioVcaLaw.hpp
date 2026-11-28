@@ -166,12 +166,16 @@ inline double expNegative(double x) noexcept
     return std::exp(-x);
 }
 
-inline Coefficients coefficients(double attackMs, double releaseMs, bool autoRelease, double sampleRate) noexcept
+inline Coefficients coefficients(double attackMs, double releaseMs, bool autoRelease, double sampleRate,
+                                 double releaseScale = 1.0) noexcept
 {
     Coefficients c;
     c.attack = onePole(attackMs, sampleRate);
     c.release = onePole(releaseTauMs(releaseMs), sampleRate);
-    c.autoRate = 1000.0 / (kAutoTauMs * sampleRate);
+    // releaseScale (1.0 = the reference exactly) multiplies the Auto release
+    // time: the decay exponent per sample is divided by it (division by 1.0 is
+    // exact, so the default stays bit-identical).
+    c.autoRate = 1000.0 / (kAutoTauMs * sampleRate) / std::max(1.0e-3, releaseScale);
     c.autoCharge = onePole(kAutoChargeMs, sampleRate);
     c.autoRecover = onePole(kAutoRecoverMs, sampleRate);
     c.autoRelease = autoRelease;

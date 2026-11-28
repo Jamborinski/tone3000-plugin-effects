@@ -206,8 +206,9 @@ struct ChainItem {
   double studioCompressorRelease = 0.5;   // 0..1
   double studioCompressorMakeup = 0.5;    // 0..1
   double studioCompressorMix = 1.0;       // 0..1 (engine dry/wet mix)
-  double studioCompressorKnee = 0.5;      // 0..1 (Digital only)
+  double studioCompressorKnee = 0.0;      // 0..1 (soft knee 0..20 dB; 0 = hard)
   double studioCompressorDrive = 0.0;     // 0..1 (FET/Studio VCA)
+  double studioCompressorSag = 0.0;       // 0..1 (0..3 dB gain-reduction droop; 0 = off)
   double studioCompressorZeroLatency = 1.0; // 1.0 = latency pad OFF (default), 0.0 = ON
   double studioCompressorScHp = 0.0;        // 0..1 (0 = Off; detector HPF 20..500 Hz)
   double studioCompressorEqLowFreq = 0.465; // 0..1 (30..400 Hz log)

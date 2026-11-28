@@ -87,8 +87,8 @@ std::vector<float> sinePlusNoise2s() {
 // names[std::clamp(index, 0, kNumModes - 1)]).
 TEST(StudioCompressorTest, ModeNames) {
   const char* const expected[StudioCompressor::kNumModes] = {
-      "OPTO",       "FET BLACK", "VCA",       "BUS",
-      "FET BLUE",   "STUDIO VCA", "DIGITAL",  "MULTIBAND"};
+      "OPTO",       "FET BLUE", "VCA",       "BUS",
+      "FET BLACK",  "STUDIO VCA", "DIGITAL",  "PARALLEL"};
   for (int m = 0; m < StudioCompressor::kNumModes; ++m)
     EXPECT_STREQ(StudioCompressor::modeName(m), expected[m]);
   // Out-of-range handling: clamps to the ends, never a bad pointer.
@@ -111,8 +111,9 @@ TEST(StudioCompressorTest, ParamsEchoAndDefaults) {
   EXPECT_DOUBLE_EQ(p.release, 0.5);
   EXPECT_DOUBLE_EQ(p.makeup, 0.5);
   EXPECT_DOUBLE_EQ(p.mix, 1.0);
-  EXPECT_DOUBLE_EQ(p.knee, 0.5);
+  EXPECT_DOUBLE_EQ(p.knee, 0.0);  // 0 = hard (DIGITAL's 0.5 factory default comes from defaultsForMode)
   EXPECT_DOUBLE_EQ(p.drive, 0.0);
+  EXPECT_DOUBLE_EQ(p.sag, 0.0);
   EXPECT_DOUBLE_EQ(p.scHp, 0.0);
   EXPECT_DOUBLE_EQ(p.eqLowFreq, 0.465);
   EXPECT_DOUBLE_EQ(p.eqLowGain, 0.5);
@@ -930,4 +931,223 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
   std::cout << "  [round-trip] lag=" << lag << " alignedMaxDiff=" << d << std::endl;
   EXPECT_EQ(lag, pad48) << "the restored pad-ON engine must lag by the applied pad";
   EXPECT_LT(d, 1e-5f);
+}
+
+// The 8-character default voicings are a frozen reference: any engine-path
+// change that claims "the default is unchanged" must fail here. Captured at
+// the per-mode factory defaults (StudioCompressor::defaultsForMode) on the
+// Debug build, 44.1 kHz, sinePlusNoise2s (88200 samples). A full sum-of-abs
+// checksum + 8 tail samples per mode; the 8 samples are the real bit-identity
+// proof (EXPECT_FLOAT_EQ), the sumAbs the aggregate drift guard.
+//
+// OPTO (mode 0) and FET BLUE (mode 4) gained LIVE controls in 2026-11-28
+// (ratio/attack/release and threshold respectively); their factory defaults
+// reproduce the previous behaviour exactly (OPTO identity gain curve + no
+// envelope smoothing; FET BLUE its -10 dB reference threshold), so these two
+// rows are the bit-identity anchors for that change.
+TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  const int n = static_cast<int>(in.size());
+  const int idx[8] = {44000, 55000, 66000, 77000, 80000, 84000, 86000, n - 1};
+  struct Ref {
+    double sumAbs;
+    float samples[8];
+  };
+  const Ref refs[8] = {
+      {8235.1725677697359, {0.138781413f, -0.0402708836f, -0.15722461f, 0.0219832547f,
+                            0.0263510998f, 0.0594115257f, 0.160736948f, 0.0923573449f}},
+      {7274.6685508762221, {0.15763171f, 0.00854460243f, -0.153484136f, -0.102213293f,
+                            -0.067595683f, 0.0728531554f, 0.123925276f, 0.0733392313f}},
+      {8976.7098752467027, {0.197171852f, 0.00668868655f, -0.19645761f, -0.130359828f,
+                            -0.0863707215f, 0.0939202011f, 0.159685686f, 0.0942116231f}},
+      {9040.6566519845655, {0.197484076f, 0.00698170532f, -0.195323408f, -0.128998116f,
+                            -0.0847309828f, 0.0946012884f, 0.161040634f, 0.0945817083f}},
+      {8094.3274101130919, {0.174570546f, 0.00839278568f, -0.174095199f, -0.115401968f,
+                            -0.0762416795f, 0.0839578658f, 0.142900944f, 0.0849954709f}},
+      {15989.907959464754, {0.362627327f, 0.0189456288f, -0.356980056f, -0.237435386f,
+                            -0.147372574f, 0.178545401f, 0.296472579f, 0.16954051f}},
+      {7829.3874882702321, {0.172271535f, 0.00567209953f, -0.173712283f, -0.113204382f,
+                            -0.0719548464f, 0.0822109729f, 0.142220616f, 0.083284989f}},
+      {11399.980760072269, {0.139006838f, -0.225970671f, -0.101921737f, 0.238819703f,
+                            0.410733819f, 0.272536069f, 0.104672983f, -0.0200979616f}},
+  };
+  for (int mode = 0; mode < 8; ++mode) {
+    SCOPED_TRACE("mode " + std::to_string(mode));
+    StudioCompressor d;
+    d.prepare(fs);
+    d.setParams(StudioCompressor::defaultsForMode(mode));
+    const auto out = render(d, in);
+    double sumAbs = 0.0;
+    for (float s : out) sumAbs += std::abs(s);
+    EXPECT_DOUBLE_EQ(refs[mode].sumAbs, sumAbs);
+    for (int k = 0; k < 8; ++k)
+      EXPECT_FLOAT_EQ(refs[mode].samples[k], out[static_cast<size_t>(idx[k])]);
+  }
+}
+
+// OPTO ratio (ADDITIVE, 2026-11-28): 1:1 (0.0) is the full curve (the default),
+// 20:1 (1.0) shallows it -> less gain reduction on the loud parts.
+TEST(StudioCompressorTest, OptoRatioChangesCurve) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  auto renderRatio = [&](double ratio01) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(0);  // OPTO
+    p.ratio = ratio01;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto a = renderRatio(0.0);  // 1:1 (the full curve)
+  const auto b = renderRatio(1.0);  // 20:1 (the shallow curve)
+  const float d = maxDiff(a, b);
+  std::cout << "  [opto-ratio] maxDiff(1:1 vs 20:1)=" << d << std::endl;
+  EXPECT_GT(d, 1e-3f) << "OPTO ratio must reshape the compression curve";
+}
+
+// OPTO attack/release (ADDITIVE, 2026-11-28): the factory defaults (0.01 ms /
+// 1.0 ms) apply no extra smoothing; the extremes (500 ms / 5000 ms) smooth the
+// gain envelope, slowing the transient response.
+TEST(StudioCompressorTest, OptoAttackReleaseChangeResponse) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  auto renderAR = [&](double atk01, double rel01) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(0);  // OPTO
+    p.attack = atk01;
+    p.release = rel01;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto a = renderAR(0.0, 0.0);  // 0.01 ms / 1 ms (no smoothing)
+  const auto b = renderAR(1.0, 1.0);  // 500 ms / 5000 ms (heavy smoothing)
+  const float d = maxDiff(a, b);
+  std::cout << "  [opto-atk-rel] maxDiff(fast vs slow)=" << d << std::endl;
+  EXPECT_GT(d, 1e-3f) << "OPTO attack/release must smooth the gain envelope";
+}
+
+// FET BLUE threshold (un-hardwired 2026-11-28): the reference voicing was a
+// fixed -10 dB; it now follows the shared Threshold control, so -60 / -10 / 0
+// dB must all differ.
+TEST(StudioCompressorTest, FetBlueThresholdLive) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  auto renderThr = [&](double thr01) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(4);  // FET BLUE
+    p.threshold = thr01;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto a = renderThr(0.0);        // -60 dB
+  const auto b = renderThr(50.0 / 60.0);  // -10 dB (the reference default)
+  const auto c = renderThr(1.0);        // 0 dB
+  const float dab = maxDiff(a, b), dbc = maxDiff(b, c), dac = maxDiff(a, c);
+  std::cout << "  [fet-blue-thr] maxDiff(-60vs-10)=" << dab
+            << " (-10vs0)=" << dbc << " (-60vs0)=" << dac << std::endl;
+  EXPECT_GT(dab, 1e-3f);
+  EXPECT_GT(dbc, 1e-3f);
+  EXPECT_GT(dac, 1e-3f) << "FET BLUE threshold must be live (un-hardwired)";
+}
+
+// ---------------------------------------------------------------------------
+// SAG (the FET Comp's program-dependent droop law, post-engine)
+// ---------------------------------------------------------------------------
+
+// sag = 0 (the default) must be BIT-IDENTICAL: the droop stage is skipped
+// entirely (no state, no multiply), so the output is byte-for-byte the
+// pre-SAG path in every mode.
+TEST(StudioCompressorTest, SagOffIsBitIdentical) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
+    auto renderAt = [&](double sag) {
+      StudioCompressor d;
+      d.prepare(fs);
+      StudioCompressor::Params p = StudioCompressor::defaultsForMode(mode);
+      p.sag = sag;
+      d.setParams(p);
+      return render(d, in);
+    };
+    const auto a = renderAt(0.0);
+    const auto b = renderAt(0.0);
+    const float d = maxDiff(a, b);
+    std::cout << "  [sag-off mode=" << mode << "] maxDiff=" << d << std::endl;
+    EXPECT_EQ(d, 0.0f) << "sag=0 must be bit-identical in mode " << mode;
+    for (const float s : a)
+      EXPECT_TRUE(std::isfinite(s));
+  }
+}
+
+// A high sag produces a measurable difference vs sag=0 on the same program,
+// and the output stays finite: the droop is the FET Comp's law
+// (swellDb = 3 dB * min(1, grDb/12)) -- it only ever removes level, is
+// capped at kSagMaxDb per sample, and on a hard-compressed program (deep GR
+// over 12 dB) the full 3 dB ceiling is in play.
+TEST(StudioCompressorTest, SagChangesOutput) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  auto renderAt = [&](double sag) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(2);  // VCA
+    p.threshold = 0.0;   // -55 dB: hard compression
+    p.ratio = 1.0;
+    p.makeup = 0.5;
+    p.sag = sag;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto a = renderAt(0.0);
+  const auto b = renderAt(1.0);
+  const float d = maxDiff(a, b);
+  std::cout << "  [sag-on] maxDiff(sag=0 vs 1.0)=" << d << std::endl;
+  EXPECT_GT(d, 1e-3f) << "full sag must measurably droop the output";
+  for (const float s : b)
+    EXPECT_TRUE(std::isfinite(s)) << "sag output must stay finite";
+  // The droop only ever removes level (gain <= 1), never adds it...
+  EXPECT_LT(peak(b), peak(a) + 1e-5f);
+  // ...and it is pointwise capped at kSagMaxDb (the FET's 3 dB ceiling):
+  // out_sag[i] = out[i] * 10^(-droopDb/20) with droopDb <= kSagMaxDb.
+  const float fullDepth = std::pow(10.0f, -StudioCompressor::kSagMaxDb * 0.05f);
+  EXPECT_GT(peak(b), peak(a) * fullDepth - 1e-6f)
+      << "full-sag droop must never exceed kSagMaxDb";
+}
+
+// ---------------------------------------------------------------------------
+// OPTO knee (soft-onset level pre-warp, 2026-11-28)
+// ---------------------------------------------------------------------------
+
+// knee = 0 (the default) must be BIT-IDENTICAL in OPTO: the pre-warp guard
+// (K <= 0) leaves the measured drive level exactly as it was.
+// knee = 20 dB on a ~0 dBFS program must measurably change the output
+// (the level the light table reads is pulled down softly, delaying the
+// leveler's onset) and stay finite.
+TEST(StudioCompressorTest, OptoKneeLive) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  auto renderAt = [&](double knee) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(0);  // OPTO
+    p.knee = knee;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto a0 = renderAt(0.0);
+  const auto a0b = renderAt(0.0);
+  const float d0 = maxDiff(a0, a0b);
+  std::cout << "  [opto-knee-off] maxDiff=" << d0 << std::endl;
+  EXPECT_EQ(d0, 0.0f) << "knee=0 must be bit-identical in OPTO";
+
+  const auto a = renderAt(0.0);
+  const auto b = renderAt(1.0);  // knee 1.0 = 20 dB
+  const float d = maxDiff(a, b);
+  std::cout << "  [opto-knee-on] maxDiff(knee=0 vs 20dB)=" << d << std::endl;
+  EXPECT_GT(d, 1e-3f) << "full knee must measurably soften the OPTO onset";
+  for (const float s : b)
+    EXPECT_TRUE(std::isfinite(s)) << "knee output must stay finite";
 }

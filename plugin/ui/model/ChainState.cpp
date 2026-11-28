@@ -230,8 +230,9 @@ ChainItem parseItem(const juce::var& v) {
     item.studioCompressorRelease = num(v["params"], "studioCompressorRelease", 0.5);
     item.studioCompressorMakeup = num(v["params"], "studioCompressorMakeup", 0.5);
     item.studioCompressorMix = num(v["params"], "studioCompressorMix", 1.0);
-    item.studioCompressorKnee = num(v["params"], "studioCompressorKnee", 0.5);
+    item.studioCompressorKnee = num(v["params"], "studioCompressorKnee", 0.0);
     item.studioCompressorDrive = num(v["params"], "studioCompressorDrive", 0.0);
+    item.studioCompressorSag = num(v["params"], "studioCompressorSag", 0.0);
     item.studioCompressorZeroLatency = num(v["params"], "studioCompressorZeroLatency", 1.0);
     item.studioCompressorScHp = num(v["params"], "studioCompressorScHp", 0.0);
     item.studioCompressorEqLowFreq = num(v["params"], "studioCompressorEqLowFreq", 0.465);

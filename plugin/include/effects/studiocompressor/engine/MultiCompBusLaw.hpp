@@ -9,6 +9,15 @@ namespace studiocomp::busLaw
 // Charging drive in dB and its slope with respect to detector level.
 struct Drive { float value, slope; };
 
+// SHARED soft-knee level offset (the T-curve form: 0 for kneeDb <= 0, 0.5*knee
+// at overDb = 0, -> 0 as overDb -> +inf). The same formula as
+// studiocomp::softKneeLevelOffsetDb in MultiCompParams.hpp, duplicated here so
+// this law header stays include-order independent.
+inline float softKneeOffsetDb(float overDb, float kneeDb) noexcept
+{
+    return kneeDb > 0.0f ? 0.5f * kneeDb * (1.0f - std::tanhf(overDb / kneeDb)) : 0.0f;
+}
+
 // Piecewise-linear node table. Beyond the last node the last segment continues:
 // the native drive keeps steepening, and a held constant would drop the law's
 // slope back to its linear term (the 2:1 / 30 ms / 0.1 s gap was exactly that).
@@ -56,7 +65,7 @@ inline Drive fourToOneCorrection(float over) noexcept
 // operate on the compressed detector level in dBFS RMS; applying a feedforward
 // (1 - 1/ratio) slope here would divide the compression a second time.
 // 10:1 carries a measured slope scale and knee-weighted offset (same sweeps).
-inline Drive drive(float detectorDb, float threshold, int ratio) noexcept
+inline Drive drive(float detectorDb, float threshold, int ratio, float userKneeDb = 0.0f) noexcept
 {
     struct Law { float taper, bias, slope, knee, curvature; };
     static constexpr Law laws[] = {
@@ -67,7 +76,10 @@ inline Drive drive(float detectorDb, float threshold, int ratio) noexcept
     constexpr float tenToOneScale = 1.03098309f, tenToOneOffset = 0.770660579f;
     const int ratioIndex = std::clamp(ratio, 0, 2);
     const auto& law = laws[ratioIndex];
-    const float over = detectorDb - (law.taper * threshold + law.bias);
+    // SHARED soft knee (un-inerted 2026-11-28): shifts the detector level toward
+    // the law's onset; 0 = the reference law exactly.
+    const float over0 = detectorDb - (law.taper * threshold + law.bias);
+    const float over = over0 + softKneeOffsetDb(over0, userKneeDb);
     const float tail = std::exp(-std::abs(over) / law.knee);
     const float knee = std::max(over, 0.0f) + law.knee * std::log1p(tail);
     const float kneeSlope = (over >= 0.0f ? 1.0f : tail) / (1.0f + tail);
@@ -93,8 +105,8 @@ inline Drive drive(float detectorDb, float threshold, int ratio) noexcept
     return d.value > 0.0f ? d : Drive{0.0f, 0.0f};
 }
 
-inline float reductionDb(float detectorDb, float threshold, int ratio) noexcept
+inline float reductionDb(float detectorDb, float threshold, int ratio, float userKneeDb = 0.0f) noexcept
 {
-    return drive(detectorDb, threshold, ratio).value;
+    return drive(detectorDb, threshold, ratio, userKneeDb).value;
 }
 } // namespace studiocomp::busLaw

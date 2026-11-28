@@ -552,6 +552,7 @@ int runStrip(const juce::StringArray& a) {
   juce::File out;
   float scale = 2.0f;
   int width = 920;
+  int stripMode = -1;
   for (int i = 2; i < a.size(); ++i) {
     if (a[i] == "--out" && i + 1 < a.size())
       out = cwd.getChildFile(a[++i]);
@@ -559,6 +560,8 @@ int runStrip(const juce::StringArray& a) {
       scale = (float)a[++i].getDoubleValue();
     else if (a[i] == "--width" && i + 1 < a.size())
       width = a[++i].getIntValue();
+    else if (a[i] == "--mode" && i + 1 < a.size())
+      stripMode = a[++i].getIntValue();
   }
   const juce::String kind = a[1];
   if (out == juce::File())
@@ -598,6 +601,8 @@ int runStrip(const juce::StringArray& a) {
       std::cerr << "could not add a " << kind.toStdString() << " block" << std::endl;
       return 2;
     }
+    if (stripMode >= 0)
+      world.backend.setBlockParam(id, "studioCompressorMode", (double)stripMode);
   }
 
   nodeview::NodeView view(world.get());

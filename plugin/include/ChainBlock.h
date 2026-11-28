@@ -482,13 +482,19 @@ struct ChainBlock {
   // ORDER MUST MATCH StudioCompressor::Params (positional).
   int studioCompressorMode = 0;            // 0..7 (StudioCompressor::kNumModes)
   double studioCompressorThreshold = 0.5;  // 0..1 -> the mode's threshold range
-  double studioCompressorRatio = 0.5;      // 0..1 -> the mode's ratio range
-  double studioCompressorAttack = 0.5;     // 0..1 -> the mode's attack range
-  double studioCompressorRelease = 0.5;    // 0..1 -> the mode's release range
+  // The block starts in OPTO (mode 0): ratio/attack/release are the additive
+  // OPTO controls whose factory default is the identity (0.0), so a fresh block
+  // renders bit-identically. A mode change re-seeds the character's voicing
+  // (StudioCompressor::defaultsForMode, ProcessorChain); threshold stays 0.5.
+  double studioCompressorRatio = 0.0;      // 0..1 -> the mode's ratio range
+  double studioCompressorAttack = 0.0;     // 0..1 -> the mode's attack range
+  double studioCompressorRelease = 0.0;    // 0..1 -> the mode's release range
   double studioCompressorMakeup = 0.5;     // 0..1 -> the mode's makeup gain range
   double studioCompressorMix = 1.0;        // 0..1 -> the engine's dry/wet mix
-  double studioCompressorKnee = 0.5;       // 0..1 -> 0..20 dB (Digital only)
+  double studioCompressorKnee = 0.0;       // 0..1 -> 0..20 dB soft knee (0 = hard;
+                                           // DIGITAL's factory default is 0.5 via defaultsForMode)
   double studioCompressorDrive = 0.0;      // 0..1 -> mode input gain (FET/Studio VCA)
+  double studioCompressorSag = 0.0;        // 0..1 -> 0..3 dB gain-reduction-dependent droop (0 = off)
   double studioCompressorZeroLatency = 1.0; // 1.0 = latency pad OFF (default), 0.0 = ON
   double studioCompressorScHp = 0.0;        // 0 = Off, (0..1] -> 20..500 Hz log (detector only)
   double studioCompressorEqLowFreq = 0.465; // 0..1 -> 30..400 Hz log (~100 Hz)
@@ -500,12 +506,13 @@ struct ChainBlock {
   double studioCompressorEqHighGain = 0.5;  // 0..1 -> -12..+12 dB
   StudioCompressor::Params studioCompressorParams() const {
     // ORDER MUST MATCH StudioCompressor::Params exactly (positional):
-    // {mode, threshold, ratio, attack, release, makeup, mix, knee, drive,
+    // {mode, threshold, ratio, attack, release, makeup, mix, knee, drive, sag,
     //  zeroLatency, scHp, eqLowFreq, eqLowGain, eqMidFreq, eqMidGain, eqMidQ,
     //  eqHighFreq, eqHighGain}.
     return {studioCompressorMode, studioCompressorThreshold, studioCompressorRatio,
             studioCompressorAttack, studioCompressorRelease, studioCompressorMakeup,
             studioCompressorMix, studioCompressorKnee, studioCompressorDrive,
+            studioCompressorSag,
             studioCompressorZeroLatency, studioCompressorScHp, studioCompressorEqLowFreq,
             studioCompressorEqLowGain, studioCompressorEqMidFreq, studioCompressorEqMidGain,
             studioCompressorEqMidQ, studioCompressorEqHighFreq, studioCompressorEqHighGain};

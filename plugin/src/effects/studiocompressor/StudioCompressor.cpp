@@ -38,10 +38,34 @@ constexpr float dbToLinear(double db) noexcept
 
 const char* StudioCompressor::modeName(int index)
 {
+  // Display-only swap (2026-11-28): mode 1 is "FET BLUE" and mode 4 is
+  // "FET BLACK" (the mode indices/behaviours are unchanged); mode 7 reads
+  // "PARALLEL" (was "MULTIBAND").
   static const char* const names[kNumModes] = {
-      "OPTO",       "FET BLACK", "VCA",       "BUS",
-      "FET BLUE",   "STUDIO VCA", "DIGITAL",  "MULTIBAND"};
+      "OPTO",       "FET BLUE", "VCA",       "BUS",
+      "FET BLACK",  "STUDIO VCA", "DIGITAL",  "PARALLEL"};
   return names[std::clamp(index, 0, kNumModes - 1)];
+}
+
+StudioCompressor::Params StudioCompressor::defaultsForMode(int mode)
+{
+  Params p;  // global defaults: threshold/ratio/attack/release/makeup = 0.5, ...
+  p.mode = std::clamp(mode, 0, kNumModes - 1);
+  if (p.mode == 0) {
+    // OPTO: the additive ratio/attack/release default to the identity (off).
+    p.ratio = 0.0;
+    p.attack = 0.0;
+    p.release = 0.0;
+  } else if (p.mode == 4) {
+    // FET BLUE: the reference voicing is -10 dB threshold; 50/60 on the
+    // lerp(-60,0,t) face reproduces -10.0f exactly (the previous hardwire).
+    p.threshold = 50.0 / 60.0;
+  } else if (p.mode == 6) {
+    // DIGITAL: the shared knee param's global default is 0.0 (hard); the
+    // DIGITAL factory voicing keeps the reference's 10 dB soft knee.
+    p.knee = 0.5;
+  }
+  return p;
 }
 
 void StudioCompressor::prepare(double sampleRate)
@@ -50,8 +74,9 @@ void StudioCompressor::prepare(double sampleRate)
   postEq[0].setSampleRate(sampleRate);
   postEq[1].setSampleRate(sampleRate);
   trimGain_.prepare(sampleRate, kTrimTau);
+  sampleRate_ = sampleRate;
   prepared_ = true;
-  setParams(params_);
+  setParams(params_);  // re-derives the SAG follower coefficients (needs the rate)
   // Snap the trim gain onto the current mode's target (no ramp on prepare).
   trimGain_.snap(dbToLinear(kModeTrimDb[std::clamp(params_.mode, 0, kNumModes - 1)]));
 }
@@ -61,6 +86,9 @@ void StudioCompressor::reset()
   engine_.reset();
   postEq[0].reset();
   postEq[1].reset();
+  // SAG: clear the level followers (the droop starts from no sag).
+  for (auto& s : sag_)
+    s = SagState{};
   // Snap the trim gain to the current mode (no ramp on reset).
   trimGain_.snap(dbToLinear(kModeTrimDb[std::clamp(params_.mode, 0, kNumModes - 1)]));
 }
@@ -71,6 +99,20 @@ void StudioCompressor::setParams(const Params& p)
   using P = studiocomp::MultiCompDSP::Parameter;
   using MB = studiocomp::MultiCompDSP::MultibandParameter;
   auto& e = engine_;
+
+  // SAG: the amount is stored for process(); 0.0 = the stage is a strict
+  // no-op (the output is multiplied by exactly 1.0f). The follower
+  // coefficients come from the FET Comp's 7-position attack/release ladders
+  // (same tables and detent mapping: lround(n*6), clamped 0..6), driven by
+  // this block's attack/release params.
+  sagAmount_ = clamp01(p.sag);
+  if (sampleRate_ > 0.0) {
+    const int n = kSagAtkRelPositions - 1;
+    const int atkIdx = std::clamp(static_cast<int>(std::lround(p.attack * n)), 0, n);
+    const int relIdx = std::clamp(static_cast<int>(std::lround(p.release * n)), 0, n);
+    sagAtkCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (kSagAttackMs[static_cast<size_t>(atkIdx)] * 0.001 * sampleRate_)));
+    sagRelCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (kSagReleaseMs[static_cast<size_t>(relIdx)] * 0.001 * sampleRate_)));
+  }
 
   const int mode = std::clamp(p.mode, 0, kNumModes - 1);
   e.setMode(mode);
@@ -92,10 +134,14 @@ void StudioCompressor::setParams(const Params& p)
   e.setMix(100.0f);
 
   switch (mode) {
-    case 0: // OPTO: a leveler — no threshold/ratio/attack/release in this
-            // character; threshold steers the peak reduction, makeup the Gain.
+    case 0: // OPTO: a leveler; threshold steers the peak reduction, makeup the
+            // Gain. ratio/attack/release are ADDITIVE (the measured path has none):
+            // a strict no-op at the OPTO factory defaults (defaultsForMode(0)).
       e.setParameter(P::OptoPeakReduction, clamp01(p.threshold) * 100.0f);
       e.setParameter(P::OptoGain, clamp01(p.makeup) * 100.0f);
+      e.setParameter(P::OptoRatio, logMap(p.ratio, 1.0f, 20.0f));
+      e.setParameter(P::OptoAttack, logMap(p.attack, 0.01f, 500.0f));
+      e.setParameter(P::OptoRelease, logMap(p.release, 1.0f, 5000.0f));
       break;
     case 1: // FET BLACK: ratio is a 5-position detent; release's legacy
             // domain is 50..1100 with 50 at the SLOW stop (not a time).
@@ -116,8 +162,14 @@ void StudioCompressor::setParams(const Params& p)
                      lerp(studiocomp::vcaLaw::kThresholdMinDb,
                           studiocomp::vcaLaw::kThresholdMaxDb, p.threshold));
       e.setParameter(P::VcaRatio, clamp01(p.ratio) * 100.0f);
+      // VCA Attack/Release (un-inerted 2026-11-28): the engine's VCA detector
+      // is a fixed-tau RMS integrator, so the knobs scale that fixed step
+      // (2^(+/-2) = 4x..0.25x) with 1.0 at the 0.5 default position (the
+      // reference tau). The ms values are driven too (host-visible state).
       e.setParameter(P::VcaAttack, logMap(p.attack, 0.1f, 50.0f));
       e.setParameter(P::VcaRelease, logMap(p.release, 10.0f, 5000.0f));
+      e.setParameter(P::VcaAttackScale, std::pow(2.0, 2.0 * (0.5 - p.attack)));
+      e.setParameter(P::VcaReleaseScale, std::pow(2.0, 2.0 * (0.5 - p.release)));
       e.setParameter(P::VcaOutput, lerp(-20.0f, 20.0f, p.makeup));
       break;
     case 3: // BUS: console detents — 3 ratio, 6 attack, 5 release positions;
@@ -139,6 +191,12 @@ void StudioCompressor::setParams(const Params& p)
       e.setParameter(P::StudioVcaRatio, logMap(p.ratio, 1.0f, 50.0f));
       e.setParameter(P::StudioVcaAttack, logMap(p.attack, 0.1805f, 75.0f));
       e.setParameter(P::StudioVcaRelease, logMap(p.release, 100.0f, 4000.0f));
+      // STUDIO VCA Release (un-inerted 2026-11-28): the engine's autoRelease
+      // is on by default, so the knob modulates the AUTO-release time: the
+      // auto tau is multiplied by 2^(+/-2) (0.25x..4x), 1.0 at the 0.5
+      // default (the reference law exactly). Higher = slower.
+      e.setParameter(P::StudioVcaReleaseScale,
+                     static_cast<float>(std::pow(2.0, 2.0 * (p.release - 0.5))));
       e.setParameter(P::StudioVcaOutput, lerp(-20.0f, 40.0f, p.makeup));
       e.setParameter(P::StudioVcaInput, lerp(-18.0f, 18.0f, p.drive));
       break;
@@ -173,8 +231,17 @@ void StudioCompressor::setParams(const Params& p)
       break;
   }
 
+  // SHARED soft knee (un-inerted 2026-11-28): 0..20 dB, 0 = today's hard-knee
+  // behaviour exactly. Live in every mode: FET BLUE/BLACK (the C6 loop's
+  // detector drive), VCA/BUS/STUDIO VCA/PARALLEL (each mode's over-threshold
+  // law), OPTO (a soft-onset level pre-warp ahead of the photocell's
+  // level-to-light table; cell model untouched); DIGITAL has its own
+  // digitalKnee (also driven by the same knob, case 6 above).
+  e.setParameter(P::SoftKnee, lerp(0.0f, 20.0f, p.knee));
+
   // Sidechain HP: detector-only, 0 -> Off, (0,1] -> 20..500 Hz log. Applies in
-  // OPTO/VCA/BUS/DIGITAL/MULTIBAND (the engine's modeHasSidechainHP gate).
+  // every mode (the engine's modeHasSidechainHP gate; FET/FetBlue/StudioVCA
+  // un-inerted 2026-11-28).
   e.setParameter(P::SidechainHP,
                  p.scHp <= 0.0 ? 0.0f : logMap(p.scHp, 20.0f, 500.0f));
 
@@ -211,6 +278,22 @@ void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
     out[ch] = buffer.getWritePointer(ch);
   }
 
+  // SAG input follower (the FET law's GR input, captured pre-engine): the
+  // engine processes the buffer IN PLACE (in[ch] == out[ch]), so the
+  // pre-engine level must be tracked BEFORE engine_.processBlock overwrites
+  // it. Zero latency: the follower reads the current sample. Skipped (and
+  // bit-identical) when sag = 0.
+  if (sagAmount_ > 0.0f) {
+    for (int ch = 0; ch < numChannels; ++ch) {
+      auto& s = sag_[static_cast<size_t>(ch)];
+      const float* src = in[ch];
+      for (int i = 0; i < numSamples; ++i) {
+        const float magIn = std::fabsf(src[i]);
+        s.inLevel += (magIn > s.inLevel ? sagAtkCoef_ : sagRelCoef_) * (magIn - s.inLevel);
+      }
+    }
+  }
+
   engine_.processBlock(in.data(), out.data(), numChannels, numSamples);
 
   // Per-mode output level trim: a smoothed gain multiply on the engine
@@ -221,6 +304,33 @@ void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
     const float g = trimGain_.next();
     for (int ch = 0; ch < numChannels; ++ch)
       out[ch][i] *= g;
+  }
+
+  // SAG: the FET Comp's program-dependent droop law (FetCompressor.cpp
+  // detect()): swellDb = kMaxSwellDb * min(1, grDb/12) -- up to 3 dB of extra
+  // droop at 12 dB of gain reduction, linear between, none at/below 0. The GR
+  // is measured post-engine as the level gap between the pre-engine input
+  // (captured above, before the in-place engine pass) and the (trimmed)
+  // output, each tracked by a one-pole follower on the FET attack/release
+  // ladders (the slow release is the recovery). Scaled by the Sag knob.
+  // Placed POST-engine, after the per-mode trim (it sags the final level, not
+  // the detector) and BEFORE the post-EQ (which re-voices the already-sagged
+  // signal). Zero latency: the output follower reads the current sample
+  // (pre-sag, like the FET's feed-forward swell). sag = 0 skips the stage
+  // entirely (bit-identical default).
+  if (sagAmount_ > 0.0f) {
+    const float maxDroopDb = kSagMaxDb * sagAmount_;
+    for (int ch = 0; ch < numChannels; ++ch) {
+      auto& s = sag_[static_cast<size_t>(ch)];
+      float* data = out[ch];
+      for (int i = 0; i < numSamples; ++i) {
+        const float magOut = std::fabsf(data[i]);
+        s.outLevel += (magOut > s.outLevel ? sagAtkCoef_ : sagRelCoef_) * (magOut - s.outLevel);
+        const float grDb = 20.0f * std::log10f(std::max(s.inLevel, 1e-7f) / std::max(s.outLevel, 1e-7f));
+        const float droopDb = maxDroopDb * std::clamp(grDb / kSagOnsetGrDb, 0.0f, 1.0f);
+        data[i] *= std::pow(10.0f, -droopDb * 0.05f);
+      }
+    }
   }
 
   // Post-EQ: per-channel low shelf / mid peak / high shelf on the engine

@@ -26,6 +26,18 @@ inline float clampFinite(float value, float lo, float hi, float fallback) noexce
     return std::isfinite(value) ? std::clamp(value, lo, hi) : fallback;
 }
 
+// SHARED soft-knee level offset (the T-curve form): for an over-threshold dB
+// `overDb` and knee width `kneeDb`, raises the level fed to a mode's
+// hard-knee law by up to knee/2, so the gain curve bends smoothly around the
+// threshold. 0 for kneeDb <= 0 (exact no-op, the default), 0.5*knee at
+// overDb = 0 (reduction starts half a knee early), and -> 0 as overDb -> +inf
+// (the law is unchanged at depth; the offset is bounded by knee/2). The
+// caller adds it to the level coordinate: over' = over + offset(over).
+inline float softKneeLevelOffsetDb(float overDb, float kneeDb) noexcept
+{
+    return kneeDb > 0.0f ? 0.5f * kneeDb * (1.0f - std::tanhf(overDb / kneeDb)) : 0.0f;
+}
+
 // The FET Attack control's legacy plain domain (ms) and skew; daf-plugin's fet_attack descriptor carries them.
 inline constexpr float kFetAttackMinMs = 0.02f, kFetAttackMaxMs = 80.0f, kFetAttackSkew = 0.3f;
 
@@ -172,6 +184,11 @@ struct MultiCompParameterState
     std::atomic<float> stereoLink{100.0f};
     std::atomic<float> mix{100.0f};
     std::atomic<float> sidechainHP{0.0f};
+    // SHARED soft-knee width (dB) for the modes with an over-threshold
+    // reduction law (FET, VCA, Bus, FetBlue, StudioVCA, Multiband; Digital
+    // has its own digitalKnee). 0.0 = today's behaviour exactly; OPTO is a
+    // threshold-less leveler and ignores it (softKneeLevelOffsetDb).
+    std::atomic<float> softKnee{0.0f};
     std::atomic<int> envelopeCurve{0};
     std::atomic<bool> globalSidechainListen{false};
     std::atomic<float> mbMix{100.0f}, mbOutput{0.0f};
@@ -190,6 +207,12 @@ struct MultiCompParameterState
 
     std::atomic<float> optoPeakReduction{0.0f}, optoGain{kOptoGainUnityKnob};
     std::atomic<bool> optoLimit{false};
+    // ADDITIVE ratio/attack/release for the OPTO leveler (the measured opto path
+    // has no such controls). Defaults are the exact no-op: optoRatio 1.0 =
+    // full curve depth (the reference), optoAttack 0.01 ms / optoRelease 1.0 ms
+    // = the domain minima (exact bypass, the cell's own dynamics). A default
+    // OPTO render is therefore bit-identical to the un-controlled path.
+    std::atomic<float> optoRatio{1.0f}, optoAttack{0.01f}, optoRelease{1.0f};
 
     std::atomic<float> fetInput{0.0f}, fetOutput{0.0f}, fetAttack{0.2f}, fetRelease{400.0f};
     std::atomic<int> fetRatio{0}, fetCurve{0};
@@ -206,6 +229,11 @@ struct MultiCompParameterState
         vcaRatio{vcaLaw::kCompressDefaultPosition}, vcaAttack{1.0f},
         vcaRelease{100.0f}, vcaOutput{0.0f};
     std::atomic<bool> vcaOverEasy{false}, vcaClassicDetector{false};
+    // VCA detector timing scales: the reference detector is a fixed-tau RMS
+    // integrator (vcaRmsCoeff), so the VCA Attack/Release knobs scale that
+    // fixed one-pole step instead of setting an absolute time (1.0 = the
+    // reference tau exactly; >1 faster, <1 slower). See pushVcaDetector.
+    std::atomic<float> vcaAttackScale{1.0f}, vcaReleaseScale{1.0f};
 
     std::atomic<float> busThreshold{0.0f}, busMakeup{0.0f}, busMix{100.0f};
     std::atomic<int> busRatio{0}, busAttack{2}, busRelease{1};
@@ -216,6 +244,9 @@ struct MultiCompParameterState
     std::atomic<float> studioVcaThreshold{-10.0f}, studioVcaRatio{1.5f}, studioVcaAttack{7.2305f}, studioVcaRelease{1000.0f}, studioVcaOutput{0.0f};
     std::atomic<float> studioVcaInput{0.0f};
     std::atomic<bool> studioVcaAutoRelease{true};
+    // Auto-release time multiplier (1.0 = the reference law exactly; >1
+    // slower): the Studio VCA's Auto release tau is divided by this factor.
+    std::atomic<float> studioVcaReleaseScale{1.0f};
 
     std::atomic<float> digitalThreshold{-20.0f}, digitalRatio{4.0f}, digitalKnee{6.0f}, digitalAttack{10.0f}, digitalRelease{100.0f}, digitalLookahead{0.0f}, digitalMix{100.0f}, digitalOutput{0.0f};
     std::atomic<bool> digitalAdaptive{false};

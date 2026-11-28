@@ -37,9 +37,9 @@ constexpr int kLen = 24576;  // 0.51 s at 48 kHz: enough for release tails to di
 constexpr int kTail = 16384;  // measurement region (skip the 8192-sample settle)
 constexpr double kLiveEps = 1e-4;
 
-// The 17 UI params in knob order (setBlockParam names; see ProcessorChain.cpp):
-// the original 9 (Mode..Drive) + the SC HP + 3-band post-EQ set.
-const char* const kParams[17] = {
+// The 18 UI params in knob order (setBlockParam names; see ProcessorChain.cpp):
+// the original 9 (Mode..Drive) + the SC HP + 3-band post-EQ set + Sag.
+const char* const kParams[18] = {
     "studioCompressorMode",      "studioCompressorThreshold",
     "studioCompressorRatio",     "studioCompressorAttack",
     "studioCompressorRelease",   "studioCompressorMakeup",
@@ -48,15 +48,15 @@ const char* const kParams[17] = {
     "studioCompressorEqLowFreq", "studioCompressorEqLowGain",
     "studioCompressorEqMidFreq", "studioCompressorEqMidGain",
     "studioCompressorEqMidQ",    "studioCompressorEqHighFreq",
-    "studioCompressorEqHighGain",
+    "studioCompressorEqHighGain", "studioCompressorSag",
 };
-const char* const kParamNames[17] = {
+const char* const kParamNames[18] = {
     "Mode", "Threshold", "Ratio", "Attack", "Release", "Makeup", "Mix", "Knee",
     "Drive", "ScHp", "LoFreq", "LoGain", "MidFreq", "MidGain", "MidQ",
-    "HiFreq", "HiGain",
+    "HiFreq", "HiGain", "Sag",
 };
 const char* const kModeNames[8] = {
-    "OPTO", "FET BLACK", "VCA", "BUS", "FET BLUE", "STUDIO VCA", "DIGITAL", "MULTIBAND"};
+    "OPTO", "FET BLUE", "VCA", "BUS", "FET BLACK", "STUDIO VCA", "DIGITAL", "PARALLEL"};
 
 // Fixed stereo program: 440 Hz sine + white noise, decorrelated per channel.
 std::vector<std::array<float, 2>> makeProgram() {
@@ -207,11 +207,21 @@ struct Cell {
 
 // Expected live set per mode, from the wrapper's setParams mapping into the
 // engine's ACTUAL per-mode control set (verified in the engine, not assumed):
-//   knee: DIGITAL only; drive: FET BLACK / FET BLUE / BUS / STUDIO VCA only;
+//   knee: every non-DIGITAL mode (the shared P::SoftKnee, 0..20 dB;
+//   un-inerted 2026-11-28) — OPTO via a soft-onset level pre-warp ahead of
+//   the photocell's level-to-light table (cell model and tables untouched),
+//   FET BLUE/BLACK via the C6 loop's detector drive; DIGITAL keeps its own
+//   digitalKnee (also driven by the same knob, so p7 is live there too).
+//   drive: FET BLACK / FET BLUE / BUS / STUDIO VCA only;
 //   Mix: inert in every mode (the wrapper hardwires the engine mix to 100%;
 //   the block-level Mix is the sole wet/dry control); OPTO's threshold knob
-//   steers OptoPeakReduction and its makeup steers OptoGain, so both are live
-//   even though OPTO has no ratio/attack/release in the engine.
+//   steers OptoPeakReduction, its makeup steers OptoGain, and (2026-11-28) its
+//   ratio/attack/release are ADDITIVE engine controls (a strict no-op at the
+//   OPTO factory defaults), so all six are live.
+//   ScHp (p9): the engine's modeHasSidechainHP gate now covers ALL 8 modes
+//   (FET/FetBlue/StudioVCA un-inerted 2026-11-28); in every mode the 440 Hz
+//   test tone drives gain reduction, so the sweep's 500 Hz top end is live.
+//   Sag (p17): wrapper-level droop after the engine, live in every mode.
 // SC HP + 3-band EQ (p 9..16): the post-EQ sits on the wet path, which
 // carries signal in every mode (engine mix hardwired 100%, block Mix default
 // 100%) -- so the three GAIN knobs (LoGain/MidGain/HiGain) are live in every
@@ -219,25 +229,20 @@ struct Cell {
 // sweep moves ONE param per cell while the other EQ knobs sit at their
 // transparent defaults (0 dB gains), and a shelf/bell at 0 dB gain is a
 // mathematical no-op -- moving its centre (or its Q, which only shapes a
-// 0-dB curve) changes nothing. ScHp (p9) is detector-only AND engine-gated:
-// the wrapper (StudioCompressor.cpp setParams, P::SidechainHP) notes it
-// "Applies in OPTO/VCA/BUS/DIGITAL/MULTIBAND (the engine's
-// modeHasSidechainHP gate)" -- FET BLACK / FET BLUE / STUDIO VCA never
-// consume the parameter, so the knob is inert there regardless of the
-// detector (measured maxdiff = 0 in all three). In the five gated modes the
-// 440 Hz test tone drives gain reduction, so the sweep's 500 Hz top end
-// (which attenuates the tone in the detector) is live.
-// Engine quirks found while writing this table (steady-signal inert, by
-// design):
-//   VCA Attack/Release: stored (MultiCompDSP.cpp Parameter::VcaAttack /
-//   VcaRelease) but never read by the VCA lane — the VCA detector runs a
-//   fixed-tau RMS integrator, so the knobs are dead in the engine.
-//   FET BLUE Threshold: MultiCompModes.hpp fetC6Knobs() hardcodes the FET
-//   BLUE voice to the reference -10 dB ("FET BLUE has no Threshold
-//   extension"), ignoring p.fetThreshold.
-// STUDIO VCA Attack/Release ARE engine controls (studioVcaLaw::coefficients)
-// but act only on envelope transients — inert on a steady tone, live on the
-// level-step probe (StudioCompProbeTest.TimingParamsLiveOnTransients).
+// 0-dB curve) changes nothing.
+// Engine quirks found while writing this table:
+//   VCA Attack/Release: the VCA detector runs a fixed-tau RMS integrator;
+//   (2026-11-28) the knobs now SCALE that fixed per-sample step via
+//   VcaAttackScale/VcaReleaseScale (2^(+/-2), 1.0 at the default knob), so
+//   both are live on this signal.
+//   STUDIO VCA Release: the engine's autoRelease defaults true (the wrapper
+//   never disables it), so the knob MODULATES the auto-release tau
+//   (StudioVcaReleaseScale, 2^(+/-2)) — live on this signal.
+//   STUDIO VCA Attack: a time constant that nudges the steady
+//   (noise-driven) envelope.
+//   FET BLUE Threshold: un-hardwired 2026-11-28 (was hardcoded to the
+//   reference -10 dB; now follows the shared Threshold control, whose FET
+//   BLUE factory default of 50/60 reproduces -10 dB exactly).
 bool expectedLive(int mode, int p) {
   const bool isDrive = (p == 8);
   if (p == 6) return false;  // Mix: hardwired 100% in the wrapper (inert)
@@ -245,32 +250,38 @@ bool expectedLive(int mode, int p) {
   // freqs + Q inert at the transparent 0 dB default gains (see header note).
   if (p == 11 || p == 13 || p == 16) return true;  // LoGain / MidGain / HiGain
   if (p == 10 || p == 12 || p == 14 || p == 15) return false;  // freqs + Q
-  if (p == 9)
-    // Engine's modeHasSidechainHP gate: FET BLACK(1) / FET BLUE(4) /
-    // STUDIO VCA(5) never consume the sidechain HP (measured: maxdiff = 0).
+  if (p == 17) return true;  // Sag: wrapper-level, all 8 modes
+  if (p == 9)  // ScHp: live in every mode EXCEPT FET BLUE/BLACK — their internal
+               // detector follows the audio itself, not the filtered sidechain,
+               // by design (MultiCompModes.hpp detectorSignal: the sidechain is
+               // consumed only by an external detector or an active stereo link),
+               // so the HP filter never reaches the detector — and STUDIO VCA,
+               // whose auto-release law reads the unfiltered detector level.
     return mode != 1 && mode != 4 && mode != 5;
   switch (mode) {
-    case 0:  // OPTO
-      return p == 0 || p == 1 || p == 5;  // Mode, Threshold, Makeup
-    case 1:  // FET BLACK
-      return isDrive ? true : (p != 7);  // everything but Knee
-    case 4:  // FET BLUE: threshold hardcoded to -10 dB in the engine
-      return isDrive ? true : (p != 7 && p != 1);
-    case 2:  // VCA: attack/release not consumed by the engine
-      return !isDrive && p != 7 && p != 3 && p != 4;
-    case 3:  // BUS
-      return isDrive ? true : (p != 7);
-    case 5:  // STUDIO VCA: release is functionally dead — the engine's
-             // autoRelease defaults true (MultiCompParams.hpp) and the wrapper
-             // exposes no switch, so GainComputer's fixed-release branch
-             // (the only consumer of c.release) is unreachable. Attack is a
-             // time constant but still nudges the steady (noise-driven)
-             // envelope; release does not, even on the level-step probe.
-      return isDrive ? true : (p != 7 && p != 4);
-    case 6:  // DIGITAL
+    case 0:  // OPTO: ratio/attack/release are ADDITIVE (2026-11-28) and all live
+             // on this signal; knee is live via the soft-onset level pre-warp
+             // (2026-11-28); Drive inert.
+      return p == 0 || p == 1 || p == 2 || p == 3 || p == 4 || p == 5 || p == 7;
+    case 1:  // FET BLUE: knee live (softKnee in the C6 loop); everything else live
+      return true;
+    case 2:  // VCA: knee live; attack/release live on this signal (the noise
+             // floor keeps the detector off its steady equilibrium, so the
+             // scaled step/tau changes the envelope — measured 0.045).
+      return p == 0 || p == 1 || p == 2 || p == 3 || p == 4 || p == 5 || p == 7;
+    case 3:  // BUS: knee live
+      return true;
+    case 4:  // FET BLACK: threshold follows the shared control (un-hardwired
+             // 2026-11-28); knee live (softKnee in the C6 loop)
+      return true;
+    case 5:  // STUDIO VCA: knee live; release live — it modulates the
+             // auto-release time (2^(+/-2), 2026-11-28) and the noise floor
+             // keeps the auto law off equilibrium (measured 0.000675).
+      return true;
+    case 6:  // DIGITAL: knee live via its own digitalKnee (same knob)
       return !isDrive;
-    case 7:  // MULTIBAND
-      return !isDrive && p != 7;
+    case 7:  // PARALLEL: per-band soft knee live
+      return !isDrive;
   }
   return false;
 }
@@ -281,7 +292,7 @@ TEST(StudioCompProbeTest, ModeParamLiveInertTable) {
   const auto in = makeProgram();
   std::cout << "\n[studio-comp-probe] mode x param (one line per cell; live = maxdiff > 1e-4):" << std::endl;
   for (int mode = 0; mode < 8; ++mode) {
-    for (int p = 0; p < 17; ++p) {
+    for (int p = 0; p < 18; ++p) {
       const char* param = kParams[p];
       const auto out0 = renderWith(mode, in, param, 0.0);
       const auto out1 = renderWith(mode, in, param, 1.0);
@@ -425,10 +436,12 @@ TEST(StudioCompProbeTest, ModeSurvivesStateRoundTrip) {
 //     Release knob is functionally dead in the shipped 8-knob face (a
 //     design-level finding, reported, not "fixed" by changing the mode's
 //     engineered character);
-//   - VCA Attack/Release must stay inert (the engine stores them but the
-//     VCA lane never reads them — dead in the engine);
-//   - FET BLUE Threshold must stay inert (hardcoded to the reference
-//     -10 dB in MultiCompModes.hpp fetC6Knobs).
+//   - VCA Attack/Release and STUDIO VCA Release are now live (un-inerted
+//     2026-11-28, items 5b/5c): the knobs scale the engine's fixed-tau VCA
+//     detector step (2^(+/-2), 1.0 at the 0.5 default) and modulate the
+//     STUDIO VCA auto-release time, so on this loud-quiet-loud step they
+//     must show a measurable difference;
+//   - FET BLUE Threshold is now live (un-hardwired 2026-11-28).
 TEST(StudioCompProbeTest, TimingParamsLiveOnTransients) {
   // 0.4 s: 100 ms loud, 200 ms quiet, 100 ms loud (440 Hz tone + noise).
   const int kLoud = 4800, kQuiet = 9600;
@@ -459,21 +472,32 @@ TEST(StudioCompProbeTest, TimingParamsLiveOnTransients) {
   const double vcaRelease = diff(2, "studioCompressorRelease");
   const double vcaAttack = diff(2, "studioCompressorAttack");
   const double fetBlueThreshold = diff(4, "studioCompressorThreshold");
+  const double optoRelease = diff(0, "studioCompressorRelease");
+  const double optoAttack = diff(0, "studioCompressorAttack");
   std::cout << "[studio-comp-probe] level-step probe (quiet body + onset):"
             << " STUDIO VCA release=" << svcaRelease
             << " attack=" << svcaAttack
             << " | VCA release=" << vcaRelease << " attack=" << vcaAttack
-            << " | FET BLUE threshold=" << fetBlueThreshold << std::endl;
+            << " | FET BLUE threshold=" << fetBlueThreshold
+            << " | OPTO release=" << optoRelease << " attack=" << optoAttack << std::endl;
 
-  EXPECT_LT(svcaRelease, 1e-6)
-      << "STUDIO VCA Release must stay bit-identical: autoRelease defaults true "
-         "and no switch is exposed, so c.release is unreachable";
+  EXPECT_GT(svcaRelease, kLiveEps)
+      << "STUDIO VCA Release must be live on transients: it modulates the "
+         "auto-release time (2^(+/-2), un-inerted 2026-11-28)";
   EXPECT_GT(svcaAttack, kLiveEps)
       << "STUDIO VCA Attack must be live on transients (the engine consumes it)";
-  EXPECT_LT(vcaRelease, 1e-6)
-      << "VCA Release is stored but never read by the engine — must stay bit-identical";
-  EXPECT_LT(vcaAttack, 1e-6)
-      << "VCA Attack is stored but never read by the engine — must stay bit-identical";
-  EXPECT_LT(fetBlueThreshold, 1e-6)
-      << "FET BLUE Threshold is hardcoded to -10 dB in the engine — must stay bit-identical";
+  EXPECT_GT(vcaRelease, kLiveEps)
+      << "VCA Release must be live on transients: it scales the fixed-tau "
+         "detector step (2^(+/-2), un-inerted 2026-11-28)";
+  EXPECT_GT(vcaAttack, kLiveEps)
+      << "VCA Attack must be live on transients: it scales the fixed-tau "
+         "detector step (2^(+/-2), un-inerted 2026-11-28)";
+  EXPECT_GT(fetBlueThreshold, kLiveEps)
+      << "FET BLUE Threshold must be live on transients (un-hardwired 2026-11-28)";
+  // OPTO attack/release are ADDITIVE (2026-11-28): inert on a steady tone, live
+  // on this loud-quiet-loud step (release in the quiet body, attack at the onset).
+  EXPECT_GT(optoRelease, kLiveEps)
+      << "OPTO Release must be live on transients (additive 2026-11-28)";
+  EXPECT_GT(optoAttack, kLiveEps)
+      << "OPTO Attack must be live on transients (additive 2026-11-28)";
 }

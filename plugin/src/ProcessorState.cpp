@@ -304,6 +304,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioCompressorMix", block.studioCompressorMix, nullptr);
       blockState.setProperty("studioCompressorKnee", block.studioCompressorKnee, nullptr);
       blockState.setProperty("studioCompressorDrive", block.studioCompressorDrive, nullptr);
+      blockState.setProperty("studioCompressorSag", block.studioCompressorSag, nullptr);
       blockState.setProperty("studioCompressorZeroLatency", block.studioCompressorZeroLatency, nullptr);
       blockState.setProperty("studioCompressorScHp", block.studioCompressorScHp, nullptr);
       blockState.setProperty("studioCompressorEqLowFreq", block.studioCompressorEqLowFreq, nullptr);
@@ -661,8 +662,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressorRelease = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRelease", 0.5)));
       block.studioCompressorMakeup = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMakeup", 0.5)));
       block.studioCompressorMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMix", 1.0)));
-      block.studioCompressorKnee = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorKnee", 0.5)));
+      block.studioCompressorKnee = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorKnee", 0.0)));
       block.studioCompressorDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorDrive", 0.0)));
+      block.studioCompressorSag = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorSag", 0.0)));
       block.studioCompressorZeroLatency =
           static_cast<double>(blockState.getProperty("studioCompressorZeroLatency", 1.0)) > 0.5 ? 1.0 : 0.0;
       block.studioCompressorScHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorScHp", 0.0)));

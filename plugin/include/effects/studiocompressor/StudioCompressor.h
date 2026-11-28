@@ -22,19 +22,20 @@
  * driven here only through its parameter API; the JUCE AudioProcessor, editor
  * and preset layers of the original were NOT ported.
  *
- * The eight modes (the mode axis, `mode`):
+ * The eight modes (the mode axis, `mode`): display names are the 2026-11-28
+ * FET swap + PARALLEL rename (mode indices/behaviours are unchanged):
  *   0  OPTO        optical leveler (Gain knob + peak reduction; no
  *                  threshold/ratio/attack/release in this character)
- *   1  FET BLACK   FET compressor (FET-style; ratio is a 5-position detent)
+ *   1  FET BLUE    FET-blue character (11-position ratio, shares the FET
+ *                  timing and threshold controls)
  *   2  VCA         classic VCA compressor (measured compress-law positions)
  *   3  BUS         console-bus compressor (3 ratio / 6 attack / 5 release
  *                  detents)
- *   4  FET BLUE    FET-blue character (11-position ratio, shares the FET
- *                  timing and threshold controls)
+ *   4  FET BLACK   FET-style FET (5-position ratio detent)
  *   5  STUDIO VCA  slow studio VCA (float ratio, ms attack/release)
  *   6  DIGITAL     true-peak-capable digital compressor (the only mode with
  *                  a knee)
- *   7  MULTIBAND   4-band multiband (all four bands take the same
+ *   7  PARALLEL    4-band multiband (all four bands take the same
  *                  threshold/ratio/attack/release/makeup)
  *
  * Control mapping (wrapper 0..1 -> engine units; per the mode's real ranges,
@@ -45,8 +46,11 @@
  *   release   -> across the mode's release range
  *   makeup    -> the mode's output/makeup gain (dB)
  *   mix       -> the engine's global Mix (0..100 %), applied by the core
- *   knee      -> Digital knee (0..20 dB); inert in the other modes
+ *   knee      -> soft knee 0..20 dB (0 = today's hard knee); live in FET
+ *                BLUE/VCA/BUS/FET BLACK/STUDIO VCA/PARALLEL (OPTO has no
+ *                threshold law; DIGITAL's own knee is the same knob)
  *   drive     -> the mode's input gain (FET/Studio VCA); inert elsewhere
+ *   sag       -> 0..kSagMaxDb gain-reduction-dependent droop, post-engine (0 = off)
  *
  * Threading, like Delay/StudioDelay/Overdrive/RetroReverb: prepare() from
  * prepareToPlay arms the engine; setParams() on the message thread under
@@ -221,6 +225,25 @@ class StudioCompressor {
       -11.80f, +23.80f, +6.64f, -5.16f, +11.69f, +3.05f, +9.75f, +6.38f};
   static constexpr float kTrimTau = 0.05f;  // 50 ms one-pole ramp on mode change
 
+  // SAG: the FET Comp's program-dependent droop law, ported post-engine
+  // (FetCompressor.cpp detect(): swellDb = kMaxSwellDb * min(1, grDb/12)).
+  // The deeper the engine's gain reduction, the more the gain sags: up to
+  // kSagMaxDb at kSagOnsetGrDb of GR, linear between, none at/below 0. The GR
+  // is measured as the level gap between the engine input and the (trimmed)
+  // output, each tracked by a one-pole follower on the FET Comp's own
+  // 7-position attack/release ladders (same ms tables, same detent mapping,
+  // driven by the block's attack/release params; the slow release is the
+  // recovery). Zero latency (no lookahead): both followers read the current
+  // sample. sag = 0.0 skips the stage entirely (bit-identical default).
+  // See process() for the placement (after trimGain_, before the post-EQ).
+  static constexpr float kSagMaxDb = 3.0f;      // full droop (FET kMaxSwellDb)
+  static constexpr float kSagOnsetGrDb = 12.0f; // 0 -> full droop over this much GR (FET: grDb/12)
+  static constexpr int kSagAtkRelPositions = 7;
+  static constexpr double kSagAttackMs[kSagAtkRelPositions] =
+      {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};         // FET kAttackMs
+  static constexpr double kSagReleaseMs[kSagAtkRelPositions] =
+      {10.0, 25.0, 50.0, 100.0, 200.0, 400.0, 800.0};  // FET kReleaseMs
+
   static const char* modeName(int index);
 
   struct Params {
@@ -231,8 +254,10 @@ class StudioCompressor {
     double release = 0.5;   // 0..1 -> the mode's release range
     double makeup = 0.5;    // 0..1 -> the mode's output/makeup range (dB)
     double mix = 1.0;       // 0..1 -> 0..100 % dry/wet (core-applied)
-    double knee = 0.5;      // 0..1 -> 0..20 dB (Digital only)
+    double knee = 0.0;      // 0..1 -> 0..20 dB soft knee (0.0 = today's hard-knee
+                            // behaviour; OPTO has no threshold law and ignores it)
     double drive = 0.0;     // 0..1 -> mode input gain (FET/Studio VCA)
+    double sag = 0.0;       // 0..1 -> 0..kSagMaxDb gain-reduction-dependent droop (0 = off)
     // Zero-latency toggle: 1.0 = the engine's mode-equalising latency pad is
     // OFF (default; the output carries no added pad samples), 0.0 = pad ON
     // (a fixed 73/79/91-sample pad at 44.1/48, 88.2/96, 176.4/192 kHz so the
@@ -248,6 +273,20 @@ class StudioCompressor {
     double eqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (0.667 ~= 8 kHz)
     double eqHighGain = 0.5;  // 0..1 -> -12..+12 dB
   };
+
+  // Per-mode factory defaults (the "reset to this mode" voicing). Every mode
+  // shares one Params struct, so the character-specific factory values live
+  // here and are seeded onto the block on a mode change (ProcessorChain):
+  //   - OPTO: the additive ratio/attack/release default to the identity
+  //     (0.0 on each 0..1 face -> ratio 1.0, attack 0.01 ms, release 1.0 ms,
+  //     a strict no-op), so a fresh OPTO block renders bit-identically.
+  //   - FET BLUE: threshold 50/60 (the lerp(-60,0,t) face's exact -10 dB, the
+  //     reference voicing the engine previously hardcoded).
+  //   - DIGITAL: knee 0.5 -> the reference's 10 dB soft knee (the shared knee
+  //     param's global default is 0.0 = hard, so DIGITAL keeps its 10 dB only
+  //     via this mode default).
+  // The other modes keep the Params defaults (0.5).
+  static Params defaultsForMode(int mode);
 
   void prepare(double sampleRate);
   void reset();
@@ -265,6 +304,19 @@ class StudioCompressor {
   Params params_;
   PostEq postEq[2];  // post-EQ, one per channel (stereo-independent)
   studiocomp::SmoothedValue trimGain_{};  // per-mode output level trim (dB->linear)
+  // SAG state: per-channel one-pole level followers (linear) on the engine
+  // input and the post-trim output; their gap is the GR the droop law reads.
+  // Idle (never read by process()) while params_.sag == 0, so the default
+  // path is untouched.
+  struct SagState {
+    float inLevel = 0.0f;
+    float outLevel = 0.0f;
+  };
+  SagState sag_[2]{};
+  float sagAmount_ = 0.0f;   // 0..1 (params_.sag, from setParams)
+  float sagAtkCoef_ = 0.0f;  // per-sample attack coefficient of the SAG followers (FET ladder)
+  float sagRelCoef_ = 0.0f;  // per-sample release coefficient (the slow recovery, FET ladder)
+  double sampleRate_ = 0.0;  // armed in prepare(); 0 = not prepared (setParams skips the sag coefs)
   int lane_ = 0;
   bool prepared_ = false;
 };

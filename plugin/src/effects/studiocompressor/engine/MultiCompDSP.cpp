@@ -463,6 +463,9 @@ void MultiCompDSP::setParameter(Parameter parameter, float value) noexcept
         case Parameter::OptoPeakReduction: params.optoPeakReduction.store(value, std::memory_order_relaxed); break;
         case Parameter::OptoGain: params.optoGain.store(value, std::memory_order_relaxed); break;
         case Parameter::OptoLimit: params.optoLimit.store(b, std::memory_order_relaxed); break;
+        case Parameter::OptoRatio: params.optoRatio.store(value, std::memory_order_relaxed); break;
+        case Parameter::OptoAttack: params.optoAttack.store(value, std::memory_order_relaxed); break;
+        case Parameter::OptoRelease: params.optoRelease.store(value, std::memory_order_relaxed); break;
         case Parameter::FetInput: params.fetInput.store(value, std::memory_order_relaxed); break;
         case Parameter::FetOutput: params.fetOutput.store(value, std::memory_order_relaxed); break;
         case Parameter::FetAttack: params.fetAttack.store(value, std::memory_order_relaxed); break;
@@ -520,6 +523,10 @@ void MultiCompDSP::setParameter(Parameter parameter, float value) noexcept
         case Parameter::ScHighFreq: params.scHighFreq.store(std::clamp(value, 2000.0f, 16000.0f), std::memory_order_relaxed); break;
         case Parameter::ScHighGain: params.scHighGain.store(std::clamp(value, -12.0f, 12.0f), std::memory_order_relaxed); break;
         case Parameter::StereoLinkMode: params.stereoLinkMode.store(std::clamp(static_cast<int>(value), 0, 2), std::memory_order_relaxed); break;
+        case Parameter::SoftKnee: params.softKnee.store(std::clamp(value, 0.0f, 20.0f), std::memory_order_relaxed); break;
+        case Parameter::VcaAttackScale: params.vcaAttackScale.store(std::clamp(value, 0.0f, 100.0f), std::memory_order_relaxed); break;
+        case Parameter::VcaReleaseScale: params.vcaReleaseScale.store(std::clamp(value, 0.0f, 100.0f), std::memory_order_relaxed); break;
+        case Parameter::StudioVcaReleaseScale: params.studioVcaReleaseScale.store(std::clamp(value, 0.0f, 100.0f), std::memory_order_relaxed); break;
     }
 }
 
@@ -766,10 +773,12 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     const bool settledBypass = requestedBypass && bypassSettled;
     const float* filteredSidechain[kMaxChannels] = {processedSidechain[0].data(), processedSidechain[1].data()};
     // Only faces that carry this control (Opto / Digital SC HP, VCA PULL/SC,
-    // Bus SC FILTER) apply it. Elsewhere a value set on one of those faces acted
+    // Bus SC FILTER, and -- un-inerted 2026-11-28 -- FET / FET BLUE / Studio VCA)
+    // apply it. Elsewhere a value set on one of those faces acted
     // unseen after a mode switch.
-    const bool modeHasSidechainHP = mode == MultiCompMode::Opto || mode == MultiCompMode::VCA
-        || mode == MultiCompMode::Bus || mode == MultiCompMode::Digital
+    const bool modeHasSidechainHP = mode == MultiCompMode::Opto || mode == MultiCompMode::FET
+        || mode == MultiCompMode::VCA || mode == MultiCompMode::Bus || mode == MultiCompMode::FetBlue
+        || mode == MultiCompMode::StudioVCA || mode == MultiCompMode::Digital
         || mode == MultiCompMode::Multiband;
     const float sidechainHP = modeHasSidechainHP ? params.sidechainHP.load(std::memory_order_relaxed) : 0.0f;
     // In VCA mode the SC HP control is the reference VCA compressor's PULL/SC switch: settings
@@ -1740,12 +1749,20 @@ void MultiCompDSP::prepareLookahead(const float* const* in,
 
 void MultiCompDSP::syncModeParameters(MultiCompMode mode, float digitalLookaheadMs) noexcept
 {
+    // Shared parameters, consumed by several modes' per-sample paths off this snapshot.
+    copyParameter(modeParams.softKnee, params.softKnee);
+    copyParameter(modeParams.vcaAttackScale, params.vcaAttackScale);
+    copyParameter(modeParams.vcaReleaseScale, params.vcaReleaseScale);
+    copyParameter(modeParams.studioVcaReleaseScale, params.studioVcaReleaseScale);
     switch (mode)
     {
         case MultiCompMode::Opto:
             copyParameter(modeParams.optoPeakReduction, params.optoPeakReduction);
             copyParameter(modeParams.optoGain, params.optoGain);
             copyParameter(modeParams.optoLimit, params.optoLimit);
+            copyParameter(modeParams.optoRatio, params.optoRatio);
+            copyParameter(modeParams.optoAttack, params.optoAttack);
+            copyParameter(modeParams.optoRelease, params.optoRelease);
             break;
         case MultiCompMode::FET:
         case MultiCompMode::FetBlue:
@@ -2919,6 +2936,9 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
             const float attack = attacks[bandIndex];
             const float release = releases[bandIndex];
             const float makeupGain = makeupGains[bandIndex];
+            // SHARED soft-knee width (un-inerted 2026-11-28): shifts each band's
+            // detector level toward its threshold law; 0 = today exactly.
+            const float userKneeDb = params.softKnee.load(std::memory_order_relaxed);
             for (int i = 0; i < nSamples; ++i)
             {
                 const float own = sidechain != nullptr ? std::abs(sidechainBands[static_cast<size_t>(band)][static_cast<size_t>(ch)][static_cast<size_t>(i)]) : std::abs(bands[static_cast<size_t>(band)][static_cast<size_t>(ch)][static_cast<size_t>(i)]);
@@ -2926,7 +2946,10 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
                 // detector independently; global stereo-link blending is not
                 // applied to this path.
                 const float detector = own;
-                const float db = gainToDecibels(std::max(detector, 1.0e-5f));
+                const float db0 = gainToDecibels(std::max(detector, 1.0e-5f));
+                // The soft-knee offset is applied to the level, leaving the law's own
+                // 6 dB quadratic knee on top (offset 0 at kneeDb = 0, the default).
+                const float db = db0 + softKneeLevelOffsetDb(db0 - threshold, userKneeDb);
                 constexpr float kneeDb = 6.0f;
                 const float kneeStart = threshold - kneeDb * 0.5f;
                 float reduction = 0.0f;

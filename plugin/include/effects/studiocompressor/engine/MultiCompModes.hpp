@@ -1092,7 +1092,7 @@ public:
         {   // mid-sample (never in the DSP's block path): phase by phase
             for (int i = 0; i < numSamples; ++i)
                 for (int phase = 0; phase < osFactor; ++phase)
-                    envelopes[i * osFactor + phase] = advanceVcaEnvelope(d, sidechain[i], thresholdDb, slope);
+                    envelopes[i * osFactor + phase] = advanceVcaEnvelope(d, sidechain[i], thresholdDb, slope, p);
             return;
         }
         // The phases' read positions in the power history (advanceVcaEnvelope).
@@ -1114,12 +1114,28 @@ public:
         {   // pushVcaDetector() with the state in registers; the ring takes the block's tail.
             const float rmsCoeff = vcaRmsCoeff, oneMinusCoeff = 1.0f - vcaRmsCoeff;
             const float floorPower = vcaDetectorFloorPower, rise = vcaDetectorRise;
+            // VCA Attack/Release (un-inerted 2026-11-28): scale the fixed-tau
+            // one-pole step; 1.0 on both = the reference arithmetic bit-exactly.
+            const float attackScale = p.vcaAttackScale.load(std::memory_order_relaxed);
+            const float releaseScale = p.vcaReleaseScale.load(std::memory_order_relaxed);
+            const float step0 = 1.0f - rmsCoeff;
+            const float stepUp = (attackScale == 1.0f) ? step0 : step0 * attackScale;
+            const float stepDown = (releaseScale == 1.0f) ? step0 : step0 * releaseScale;
+            const bool referenceTiming = (stepUp == step0) && (stepDown == step0);
             float rms = d.rms;
             for (int i = 0; i < numSamples; ++i)
             {
                 const float previous = std::max(rms, floorPower);
-                rms = std::min(previous * rmsCoeff + sidechain[i] * sidechain[i] * oneMinusCoeff,
-                               previous * rise);
+                const float x2 = sidechain[i] * sidechain[i];
+                if (referenceTiming)
+                    rms = std::min(previous * rmsCoeff + x2 * oneMinusCoeff,
+                                   previous * rise);
+                else
+                {
+                    const float step = (x2 >= previous) ? stepUp : stepDown;
+                    rms = std::min(previous * (1.0f - step) + x2 * step,
+                                   previous * rise);
+                }
                 if (!std::isfinite(rms)) rms = 0.0f;
                 power[kHistory + i] = rms;
             }
@@ -1139,7 +1155,8 @@ public:
                 aligned[i * osFactor] = recent[i] + (recent[i - 1] - recent[i]) * f;
         }
         // Pass 3: the law on every phase, in place.
-        vcaLawGains(envelopes, envelopes, numSamples * osFactor, thresholdDb, slope);
+        vcaLawGains(envelopes, envelopes, numSamples * osFactor, thresholdDb, slope,
+                   p.softKnee.load(std::memory_order_relaxed));
         d.envelope = envelopes[numSamples * osFactor - 1];
     }
 
@@ -1297,6 +1314,11 @@ public:
         for (; k + 4 <= n; k += 4) fastmath::log2x4(overDb + k, overDb + k);
         for (; k < n; ++k) overDb[k] = fastmath::log2(overDb[k]);
         for (int i = 0; i < n; ++i) overDb[i] = kTwentyLog10Of2 * overDb[i] - threshold;
+        // SHARED soft knee (un-inerted 2026-11-28): rounds the static law's onset;
+        // 0 = today's curve exactly.
+        const float kneeDb = p.softKnee.load(std::memory_order_relaxed);
+        if (kneeDb > 0.0f)
+            for (int i = 0; i < n; ++i) overDb[i] += softKneeLevelOffsetDb(overDb[i], kneeDb);
         // The gain computer feeds back on itself, so it runs sample by sample; its gain in dB becomes a power of
         // two, four lanes at a time.
         g.run(n, [&](int i) noexcept { return law.gainDb(overDb[i]); }, c, gains);
@@ -1340,15 +1362,19 @@ public:
         const float attack = p.studioVcaAttack.load(std::memory_order_relaxed);
         const float release = p.studioVcaRelease.load(std::memory_order_relaxed);
         const bool autoRelease = p.studioVcaAutoRelease.load(std::memory_order_relaxed);
+        // Auto-release time multiplier (un-inerted 2026-11-28): 1.0 = the reference law exactly.
+        const float releaseScale = p.studioVcaReleaseScale.load(std::memory_order_relaxed);
         const double rate = fs * osFactor;
         if (attack != studioVcaCoefficientAttack || release != studioVcaCoefficientRelease
-            || autoRelease != studioVcaCoefficientAuto || rate != studioVcaCoefficientRate)
+            || autoRelease != studioVcaCoefficientAuto || rate != studioVcaCoefficientRate
+            || releaseScale != studioVcaCoefficientReleaseScale)
         {
             studioVcaCoefficientAttack = attack;
             studioVcaCoefficientRelease = release;
             studioVcaCoefficientAuto = autoRelease;
             studioVcaCoefficientRate = rate;
-            studioVcaCoefficients = studioVcaLaw::coefficients(attack, release, autoRelease, rate);
+            studioVcaCoefficientReleaseScale = releaseScale;
+            studioVcaCoefficients = studioVcaLaw::coefficients(attack, release, autoRelease, rate, releaseScale);
         }
         return studioVcaCoefficients;
     }
@@ -1396,6 +1422,7 @@ public:
             processOptoPreStage(input[1], 1, sidechain[1], p, external, detector[1], true, false, 1.0f, right);
             return;
         }
+        optoCell.setKneeDb(p.softKnee.load(std::memory_order_relaxed));
         const auto oldGain = optoCell.processLightPair(input, sidechain, external,
             detector, p.optoLimit.load(std::memory_order_relaxed),
             p.optoPeakReduction.load(std::memory_order_relaxed));
@@ -1411,6 +1438,10 @@ public:
                 optoMakeup = optoKnobToLinearGain(gainKnob);
             }
             const float makeup = optoMakeup;
+            // ADDITIVE ratio/attack/release (optoControlledGain); an exact no-op
+            // at the factory defaults, so the reference path stays bit-identical.
+            const float outGain[2] = {optoControlledGain(0, oldGain[0], p),
+                                      optoControlledGain(1, oldGain[1], p)};
             OptoStageFeed* feeds[2] = {&left, &right};
             for (size_t c = 0; c < 2; ++c)
             {
@@ -1418,7 +1449,7 @@ public:
                     *feeds[c] = OptoStageFeed{0.0f, 1.0f, 1.0f, true};
                 else
                 {
-                    const float compressed = (audio[c] - term[c]) * oldGain[c];
+                    const float compressed = (audio[c] - term[c]) * outGain[c];
                     feeds[c]->input = (compressed + 0.0f) * makeup;
                     feeds[c]->muted = false;
                     feeds[c]->settledGain = 1.0f;
@@ -1488,6 +1519,38 @@ public:
                 outputs[k] = feeds[k].muted ? 0.0f : outputs[k] * settled[k] * meter[k];
     }
 
+    // ADDITIVE ratio/attack/release control on the OPTO gain reduction. The
+    // measured opto path has no such controls, so at the factory defaults every
+    // stage is an exact no-op and a default render is bit-identical:
+    //   - ratio (1..20) scales the reduction depth: g = 1 - (1 - gain)/ratio.
+    //     ratio 1.0 leaves the reference curve untouched (the <= 1.0 gate
+    //     returns `gain` bit-exactly, since 1 - (1 - g) is not guaranteed == g
+    //     in float); 20.0 is 20x shallower.
+    //   - attack/release smooth the (ratio-scaled) reduction with a one-pole
+    //     envelope (release when the gain rises, attack when it falls); the
+    //     domain minimum for each (0.01 ms / 1.0 ms) is an exact bypass.
+    // Runs once per (channel, oversampled phase) at the anti-alias rate.
+    float optoControlledGain(int ch, float gain, const MultiCompParameterState& p) noexcept
+    {
+        const float ratio = p.optoRatio.load(std::memory_order_relaxed);
+        const float scaled = ratio <= 1.0f ? gain : 1.0f - (1.0f - gain) * (1.0f / ratio);
+        const float attackMs = p.optoAttack.load(std::memory_order_relaxed);
+        const float releaseMs = p.optoRelease.load(std::memory_order_relaxed);
+        auto& d = opto[static_cast<size_t>(std::clamp(ch, 0, 1))];
+        if (attackMs <= 0.01f && releaseMs <= 1.0f)   // both off: exact no-op
+        {
+            d.grSmooth = scaled;
+            return scaled;
+        }
+        const float dt = 1.0f / static_cast<float>(fs * static_cast<double>(std::max(1, oversamplingFactor())));
+        const float attack = attackMs <= 0.01f ? 1.0f : 1.0f - std::exp(-dt / attackMs);
+        const float release = releaseMs <= 1.0f ? 1.0f : 1.0f - std::exp(-dt / releaseMs);
+        const float c = scaled >= d.grSmooth ? release : attack;
+        const float g = d.grSmooth + c * (scaled - d.grSmooth);
+        d.grSmooth = g;
+        return g;
+    }
+
     std::array<float, 2> processOptoLightPair(const std::array<float, 2>& input,
                                               const std::array<float, 2>& sidechain,
                                               const MultiCompParameterState& p, bool external,
@@ -1496,6 +1559,7 @@ public:
         if (!optoCell.linked())
             return {{processOpto(input[0], 0, sidechain[0], p, external, detector[0], true),
                      processOpto(input[1], 1, sidechain[1], p, external, detector[1], true)}};
+        optoCell.setKneeDb(p.softKnee.load(std::memory_order_relaxed));
         const auto oldGain = optoCell.processLightPair(input, sidechain, external,
             detector, p.optoLimit.load(std::memory_order_relaxed),
             p.optoPeakReduction.load(std::memory_order_relaxed));
@@ -1680,6 +1744,11 @@ private:
     struct OptoState
     {
         float gainMean = 1.0f;
+        // ADDITIVE ratio/attack/release envelope (see optoControlledGain): the
+        // previous smoothed gain-reduction factor for this channel. Idle at the
+        // factory defaults (the envelope is bypassed), so it never touches the
+        // reference path; re-seeded to 1.0 by reset/prepare (OptoState{}).
+        float grSmooth = 1.0f;
         // Two cascaded one-pole low-passes of the cell gain at half the tone
         // frequency (unity at reset, so a fresh instance has no ripple
         // transient); the gain minus this is the ripple the audio scales.
@@ -1943,6 +2012,7 @@ private:
     float studioVcaCoefficientAttack = -1.0f, studioVcaCoefficientRelease = -1.0f;
     double studioVcaCoefficientRate = -1.0;
     bool studioVcaCoefficientAuto = false;
+    float studioVcaCoefficientReleaseScale = -1.0f;
     float studioVcaInputDb = 0.0f, studioVcaInputGainValue = 1.0f;   // decibelsToGain(0) is exactly 1
     std::array<DigitalState, 2> digital{};
     // busLaw::headroomDrive() is a std::pow evaluated two to three times per
@@ -3089,7 +3159,7 @@ private:
     // The voice's settled sine law (FetVoice): a quadratic knee on the driven level, reduction slopes (1 - 1/R)
     // rather than the nominal faceplate ratios, as the law is the feed-forward equivalent of the feedback one.
     static float fetReferenceReductionDb(const FetVoice& voice, float inputLevelDb, int ratioIndex,
-                                         float thresholdControlDb) noexcept
+                                         float thresholdControlDb, float kneeDb = 0.0f) noexcept
     {
         ratioIndex = std::clamp(ratioIndex, 0, voice.ratioCount - 1);
         const float slope = voice.reductionSlopes[static_cast<size_t>(ratioIndex)];
@@ -3097,6 +3167,11 @@ private:
         // extension shifts the measured transfer without changing its shape.
         const float threshold = voice.thresholdsDb[static_cast<size_t>(ratioIndex)]
             + thresholdControlDb + 10.0f;
+        // SHARED soft knee (un-inerted 2026-11-28): shifts the driven level toward
+        // this ratio's threshold law; 0 = the reference curve exactly. The voice's
+        // own fitted quadratic knee stays on top.
+        if (kneeDb > 0.0f)
+            inputLevelDb += softKneeLevelOffsetDb(inputLevelDb - threshold, kneeDb);
         const float width = voice.kneeWidthsDb[static_cast<size_t>(ratioIndex)];
         const float kneeStart = threshold - width * 0.5f;
         if (inputLevelDb <= kneeStart) return 0.0f;
@@ -3951,6 +4026,7 @@ private:
                              bool cellPreAdvanced, float pairGain, OptoStageFeed& feed) noexcept
     {
         auto& d = opto[ch];
+        optoCell.setKneeDb(p.softKnee.load(std::memory_order_relaxed));
         // Native opto leveler HF rise acts on the audio before harmonic generation:
         // 1 -> 4 kHz fundamentals at -6 dBFS / PR 0 move H2..H5 by
         // +.03/-.12/-.10/-.03 dB where a post-colour shelf predicts
@@ -3965,11 +4041,12 @@ private:
         // added later as a residual with no fundamental term, so the static
         // law no longer has to anticipate or invert a colour-stage level shift.
         const float appliedGain = cellPreAdvanced ? pairGain : optoCell.gain(ch);
+        const float outGain = optoControlledGain(ch, appliedGain, p);
         // The cell's input element takes its term off the audio ahead of the
         // gain (zero while the element is off).
         const float compressed = (audio - optoCell.elementTerm(
             ch, cellInput, appliedGain,
-            p.optoPeakReduction.load(std::memory_order_relaxed))) * appliedGain;
+            p.optoPeakReduction.load(std::memory_order_relaxed))) * outGain;
         const bool limit = p.optoLimit.load(std::memory_order_relaxed);
         // Side-chain selection, level estimator, static law and cell
         // populations are OptoCell (MultiCompOptoCell.hpp). It advances this
@@ -5252,6 +5329,7 @@ private:
         int ratioIndex = 0;
         bool external = false;
         bool scFilter = false;   // the voice's side-chain filter switched in (FET BLUE's SC Filter)
+        float softKneeDb = 0.0f;   // SHARED soft knee (0 = the reference loop exactly)
     };
     FetC6Knobs fetC6Knobs(const MultiCompParameterState& p, bool external, float outputDb) noexcept
     {
@@ -5261,8 +5339,12 @@ private:
         k.inputGain = memoized(fetInputGainMemo[memo], p.fetInput.load(std::memory_order_relaxed),
                                [voice](float v) noexcept { return decibelsToGain(fetInputGainDb(*voice, v)); });
         k.ratioIndex = fetRatioIndex(p);
-        // FET BLUE has no Threshold extension: it reads the reference-compatible -10 dB.
-        k.thresholdControlDb = fetVoiceIndex == 1 ? -10.0f : p.fetThreshold.load(std::memory_order_relaxed);
+        k.softKneeDb = p.softKnee.load(std::memory_order_relaxed);
+        // FET BLUE shares the FET Threshold control (un-hardwired 2026-11-28). The
+        // reference voicing is -10 dB, which the wrapper's FET BLUE default
+        // (p.threshold = 50/60 on the lerp(-60,0,t) face) reproduces exactly, so a
+        // default render stays bit-identical to the previous fixed -10 dB.
+        k.thresholdControlDb = p.fetThreshold.load(std::memory_order_relaxed);
         k.attackPosition = memoized(fetAttackPositionMemo, p.fetAttack.load(std::memory_order_relaxed),
                                     [](float v) noexcept { return fetAttackPosition(v); });
         k.releasePosition = fetReleasePositionOf(p);
@@ -5770,6 +5852,23 @@ private:
         // dB, is that magnitude times exp(-dbToNeper A). No logarithm per sample, and the exponential's argument
         // then moves only as fast as the charge (its expansion seldom refreshes).
         const F drive = vmax(magnitude, Kf(1.0e-9f));
+        // SHARED soft knee (un-inerted 2026-11-28): the C6 loop reads the level only through
+        // this drive, so the knee lifts the detector level toward the ratio's threshold law
+        // (the same softKneeLevelOffsetDb the other modes' laws use). 0 leaves the loop
+        // bit-identical (no per-sample log); the voice's own fitted knee stays on top.
+        F driveKnee = drive;
+        if (k.softKneeDb > 0.0f)
+        {
+            const double K = static_cast<double>(k.softKneeDb);
+            const double thr = static_cast<double>(
+                fetVoice->thresholdsDb[static_cast<size_t>(ratioIndex)] + k.thresholdControlDb + 10.0f);
+            driveKnee = L::mapF([K, thr](float v) noexcept {
+                const double levelDb = 20.0 * std::log10(static_cast<double>(v));
+                const double offset = static_cast<double>(
+                    softKneeLevelOffsetDb(static_cast<float>(levelDb - thr), static_cast<float>(K)));
+                return static_cast<float>(v * std::pow(10.0, 0.05 * offset));
+            }, drive);
+        }
         const F slow = L::toF(s.slowGrDb + L::toD(tailDb));
         // The lagged current of the last sample lands on top of the leak; the
         // sum keeps the loop's 60 dB bound.
@@ -5893,7 +5992,7 @@ private:
             }
             const F growth = expandedExpT<L>(s.overshootExp, Kf(-dbToNeper)
                 * ((unitTransient ? c + slowNow : (c + slowNow) / transientFactor) + settledLevelDb), active);
-            const F ratio = drive * growth * tipRatio;
+            const F ratio = driveKnee * growth * tipRatio;
             const F bracket = (unitTransient ? Kf(1.0f) + appliedSlope : (Kf(1.0f) + appliedSlope) / transientFactor)
                 + (creepOn ? Kf(1.0f) + slowSlope + creepSlope : Kf(1.0f) + slowSlope) * levelSlope
                 + floorSlope * (Kf(1.0f) + appliedSlope);
@@ -5965,7 +6064,7 @@ private:
             const F levelLow = c + slowNowLow + Kf(attackLoadDb)
                 + fetStaticOutputLevelDbT<L>(*fetVoice, c + settledLow + settledAdd, ratioIndex, k.thresholdControlDb,
                                              unusedSlope, !floorOnApplied);
-            const F room = levelLow * Kf(1.0f / 6.02059991f) - Kf(0.002f) - lanes::vlog2Above(drive);
+            const F room = levelLow * Kf(1.0f / 6.02059991f) - Kf(0.002f) - lanes::vlog2Above(driveKnee);
             quiet = bounded && Kf(1.3840f) < room;
             if (!L::all(quiet) && L::any(bounded && room > Kf(0.0f)))
             {
@@ -6014,7 +6113,7 @@ private:
         {
             const F exponent = Kf(dbToNeper) * (s.carryLevelSlope * (charge0 - s.carryCharge)
                 + s.carrySlowSlope * (slowFloat - s.carrySlow));
-            const F ratio = drive * s.carryQuotient * (Kf(1.0f) - exponent + Kf(0.5f) * exponent * exponent);
+            const F ratio = driveKnee * s.carryQuotient * (Kf(1.0f) - exponent + Kf(0.5f) * exponent * exponent);
             first.over = L::sel(carried, ratio - Kf(1.0f), first.over);
             first.weight = L::sel(carried, vmin(Kf(1.0f), s.carryWeight + s.carryWeightSlope * (u - s.carryU)),
                                   first.weight);
@@ -6603,11 +6702,13 @@ private:
                     // below supplies only the difference to the measured knee,
                     // so every harmonic ratio remains on its fitted axis.
                     reduction = fetReferenceReductionDb(
-                        kFetBlackVoice, detectorLevelDb, ratioIndex, thresholdControlDb);
+                        kFetBlackVoice, detectorLevelDb, ratioIndex, thresholdControlDb,
+                        p.softKnee.load(std::memory_order_relaxed));
                 }
                 else
                     reduction = fetReferenceReductionDb(
-                        kFetBlackVoice, detectorLevelDb, ratioIndex, thresholdControlDb);
+                        kFetBlackVoice, detectorLevelDb, ratioIndex, thresholdControlDb,
+                        p.softKnee.load(std::memory_order_relaxed));
                 if (ratioIndex == 4)
                     reduction += fetAllProcessorCorrectionDb(detectorLevelDb);
             }
@@ -7003,22 +7104,27 @@ private:
         // 10 log10 of the power, floored at -180 dB: 20 log10 of the RMS level.
         return kTenLog10Of2 * fastmath::log2(std::max(power, 1.0e-18f));
     }
-    static float vcaLawExponent(float rawDetectorDb, float thresholdDb, float slope) noexcept
+    static float vcaLawExponent(float rawDetectorDb, float thresholdDb, float slope,
+                                float kneeDb = 0.0f) noexcept
     {
         // The calibration campaign specifies sine levels in peak dBFS, while
         // the RMS detector is 3.0103 dB lower. Select the measured correction
         // in the campaign's domain, then apply it to the detector's dB value.
         const float detectorDb = rawDetectorDb
             + vcaLaw::detectorCorrectionDb(rawDetectorDb + 3.0103f);
-        const float over = detectorDb - thresholdDb;
+        // SHARED soft knee (un-inerted 2026-11-28): rounds the onset; 0 = the
+        // reference hard law exactly.
+        const float over = detectorDb - thresholdDb
+            + softKneeLevelOffsetDb(detectorDb - thresholdDb, kneeDb);
         const float reduction = over > 0.0f ? std::min(over * (1.0f - slope), 60.0f) : 0.0f;
         return (-reduction) * kLog2Of10Over20;   // the gain is 2 to this power
     }
-    static float vcaLawGain(float power, float thresholdDb, float slope) noexcept
+    static float vcaLawGain(float power, float thresholdDb, float slope, float kneeDb = 0.0f) noexcept
     {
-        return fastmath::exp2(vcaLawExponent(vcaLawRawDb(power), thresholdDb, slope));
+        return fastmath::exp2(vcaLawExponent(vcaLawRawDb(power), thresholdDb, slope, kneeDb));
     }
-    static void vcaLawGains(const float* power, float* gain, int n, float thresholdDb, float slope) noexcept
+    static void vcaLawGains(const float* power, float* gain, int n, float thresholdDb, float slope,
+                            float kneeDb = 0.0f) noexcept
     {
         int k = 0;
         for (; k + 4 <= n; k += 4)
@@ -7026,16 +7132,17 @@ private:
             float floored[4], log2Power[4], exponent[4];
             for (int lane = 0; lane < 4; ++lane) floored[lane] = std::max(power[k + lane], 1.0e-18f);
             fastmath::log2x4(floored, log2Power);
-            vcaLawExponents4(log2Power, thresholdDb, slope, exponent);
+            vcaLawExponents4(log2Power, thresholdDb, slope, exponent, kneeDb);
             fastmath::exp2x4(exponent, gain + k);
         }
-        for (; k < n; ++k) gain[k] = vcaLawGain(power[k], thresholdDb, slope);
+        for (; k < n; ++k) gain[k] = vcaLawGain(power[k], thresholdDb, slope, kneeDb);
     }
     static constexpr float kTenLog10Of2 = 3.01029996f, kTwentyLog10Of2 = 6.02059991f, kLog2Of10Over20 = 0.166096405f;
 
     // vcaLawExponent(kTenLog10Of2 * log2Power[lane], ...) for four lanes, lane by
     // lane the same operations (the correction's segment rows are read per lane).
-    static void vcaLawExponents4(const float* log2Power, float thresholdDb, float slope, float* exponent) noexcept
+    static void vcaLawExponents4(const float* log2Power, float thresholdDb, float slope, float* exponent,
+                                 float kneeDb = 0.0f) noexcept
     {
 #if defined(__aarch64__)
         const float32x4_t raw = vmulq_f32(vdupq_n_f32(kTenLog10Of2), vld1q_f32(log2Power));
@@ -7064,13 +7171,21 @@ private:
         for (int lane = 0; lane < 4; ++lane)
             if (!inside[lane]) corrections[lane] = vcaLaw::detectorCorrectionDb(levels[lane]);
         correction = vld1q_f32(corrections);
-        const float32x4_t over = vsubq_f32(vaddq_f32(raw, correction), vdupq_n_f32(thresholdDb));
+        const float32x4_t overVec = vsubq_f32(vaddq_f32(raw, correction), vdupq_n_f32(thresholdDb));
+        // SHARED soft knee (un-inerted 2026-11-28): the offset is lane-dependent,
+        // so it is applied lane by lane; 0 = the reference hard law exactly.
+        float over[4];
+        vst1q_f32(over, overVec);
+        if (kneeDb > 0.0f)
+            for (int lane = 0; lane < 4; ++lane)
+                over[lane] += softKneeLevelOffsetDb(over[lane], kneeDb);
+        const float32x4_t over = vld1q_f32(over);
         const float32x4_t reduction = vbslq_f32(vcgtq_f32(over, vdupq_n_f32(0.0f)),
             vminq_f32(vmulq_f32(over, vdupq_n_f32(1.0f - slope)), vdupq_n_f32(60.0f)), vdupq_n_f32(0.0f));
         vst1q_f32(exponent, vmulq_f32(vnegq_f32(reduction), vdupq_n_f32(kLog2Of10Over20)));
 #else
         for (int lane = 0; lane < 4; ++lane)
-            exponent[lane] = vcaLawExponent(kTenLog10Of2 * log2Power[lane], thresholdDb, slope);
+            exponent[lane] = vcaLawExponent(kTenLog10Of2 * log2Power[lane], thresholdDb, slope, kneeDb);
 #endif
     }
 
@@ -7098,16 +7213,32 @@ private:
     }
 
     // The VCA detector's host-rate step: one sample into the RMS integrator
-    // and the power history.
-    void pushVcaDetector(VCAState& d, float sidechain) noexcept
+    // and the power history. VCA Attack/Release (un-inerted 2026-11-28) scale
+    // the fixed-tau one-pole step; 1.0 on both = the reference formula
+    // bit-exactly (the default).
+    void pushVcaDetector(VCAState& d, float sidechain,
+                         float attackScale = 1.0f, float releaseScale = 1.0f) noexcept
     {
         const float rmsCoeff = vcaRmsCoeff;
         // The state climbs at most vcaDetectorRise per sample from its
         // floor; energy arriving faster is discarded (MultiCompVcaLaw.hpp,
         // DETECTOR ONSET).
         const float previous = std::max(d.rms, vcaDetectorFloorPower);
-        d.rms = std::min(previous * rmsCoeff + sidechain * sidechain * (1.0f - rmsCoeff),
-                         previous * vcaDetectorRise);
+        const float x2 = sidechain * sidechain;
+        const float step0 = 1.0f - rmsCoeff;
+        const float stepUp = (attackScale == 1.0f) ? step0 : step0 * attackScale;
+        const float stepDown = (releaseScale == 1.0f) ? step0 : step0 * releaseScale;
+        float next;
+        if (stepUp == step0 && stepDown == step0)
+            next = previous * rmsCoeff + x2 * step0;   // the reference arithmetic
+        else
+        {
+            // Above the fixed tau: the knob's scale multiplies the one-pole step
+            // in each direction (rising level = attack, falling = release).
+            const float step = (x2 >= previous) ? stepUp : stepDown;
+            next = previous * (1.0f - step) + x2 * step;
+        }
+        d.rms = std::min(next, previous * vcaDetectorRise);
         // A finite but absurd input (|x| > 1.8e19) overflows the power
         // state to infinity within one block; the aligned-history read
         // below would then interpolate inf - inf = NaN and the gain cell
@@ -7122,7 +7253,8 @@ private:
 
     // One oversampled phase of the VCA: the detector advances on the native
     // phase; returns the cell gain for this phase (also kept in d.envelope).
-    float advanceVcaEnvelope(VCAState& d, float sidechain, float thresholdDb, float slope) noexcept
+    float advanceVcaEnvelope(VCAState& d, float sidechain, float thresholdDb, float slope,
+                             const MultiCompParameterState& p) noexcept
     {
         // VCA compressor model (reference campaign 2026-09-01). The unit is a true-RMS
         // detector driving the gain directly: one first-order power integrator,
@@ -7139,7 +7271,10 @@ private:
         // this gain cell later, through the upsampling FIR. Applying today's
         // power to that delayed audio adds unintended lookahead: the measured
         // 50 Hz burst reads 7.57 dB at 1x but 7.78 dB at 4x (reference 7.60 dB).
-        if (d.phase == 0) pushVcaDetector(d, sidechain);
+        if (d.phase == 0)
+            pushVcaDetector(d, sidechain,
+                            p.vcaAttackScale.load(std::memory_order_relaxed),
+                            p.vcaReleaseScale.load(std::memory_order_relaxed));
         // The wide 127-tap SCOversampler's upsampling group delays are 63
         // samples at 2x, and 2*63 + 7 at 4x (31.5 / 33.25 host samples; the
         // classic 47-tap stage gave 11.5 / 13.25). Read that same time in the
@@ -7162,14 +7297,15 @@ private:
         // the numerical floor across the 100-cell static grid) and its H3
         // (~-69 dBc) is what this detector's own 2 kHz ripple imposes on a
         // 1 kHz carrier, so the gain is applied clean.
-        d.envelope = vcaLawGain(alignedRms, thresholdDb, slope);
+        d.envelope = vcaLawGain(alignedRms, thresholdDb, slope,
+                                p.softKnee.load(std::memory_order_relaxed));
         return d.envelope;
     }
 
     float processVCA(float input, int ch, float sidechain,
                      const MultiCompParameterState& p, bool /*external*/) noexcept
     {
-        const float envelope = advanceVcaEnvelope(vca[ch], sidechain, vcaThresholdDb(p), vcaSlopeFor(p));
+        const float envelope = advanceVcaEnvelope(vca[ch], sidechain, vcaThresholdDb(p), vcaSlopeFor(p), p);
         // The reference's output gain remains linear at +20 dB: a -0.1 dBFS
         // unity-ratio sine peaks at 9.888659 (2026-09-07 capture). A +/-2
         // guard here clips ordinary makeup gain and loses 11.26 dB RMS on
@@ -7245,9 +7381,10 @@ private:
     // ratio-independent RCs measured on saturated (flat-drive) sidechains.
     static constexpr float busDetectorExponent = 1.02129996f;
 
-    static busLaw::Drive busCappedDrive(float detectorDb, float threshold, int ratio) noexcept
+    static busLaw::Drive busCappedDrive(float detectorDb, float threshold, int ratio,
+                                        float userKneeDb = 0.0f) noexcept
     {
-        const busLaw::Drive d = busLaw::drive(detectorDb, threshold, ratio);
+        const busLaw::Drive d = busLaw::drive(detectorDb, threshold, ratio, userKneeDb);
         // More than 16 widths below the ceiling the smooth minimum is the drive to < 1e-7 dB.
         if (d.value < busDriveCeiling - 16.0f * busDriveCeilingWidth) return d;
         const float lo = std::min(d.value, busDriveCeiling), hi = std::max(d.value, busDriveCeiling);
@@ -7266,12 +7403,14 @@ private:
         const float y = gainToDecibels(std::max(level, 1.0e-9f));
         const float threshold = p.busThreshold.load(std::memory_order_relaxed);
         const int ratio = p.busRatio.load(std::memory_order_relaxed);
+        // SHARED soft knee (un-inerted 2026-11-28): 0 = the reference law exactly.
+        const float userKneeDb = p.softKnee.load(std::memory_order_relaxed);
         constexpr float excess = busDetectorExponent - 1.0f;
-        float r = busCappedDrive(y, threshold, ratio).value;
+        float r = busCappedDrive(y, threshold, ratio, userKneeDb).value;
         if (r <= 0.0f) return 0.0f;          // below the knee: no drive at any exponent
         for (int i = 0; i < 4; ++i)
         {
-            const busLaw::Drive f = busCappedDrive(y + excess * r, threshold, ratio);
+            const busLaw::Drive f = busCappedDrive(y + excess * r, threshold, ratio, userKneeDb);
             const float step = (r - f.value) / std::max(1.0f - excess * f.slope, 0.05f);
             r -= step;
             if (std::abs(step) <= 1.0e-5f * r) break;

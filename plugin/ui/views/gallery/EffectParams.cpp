@@ -196,23 +196,26 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     return {
         // 8-character studio compressor (see StudioCompressor.h). The mode
         // combo (header-left, like the other effects) selects the character;
-        // these are the rows of controls (all 0..1, percent display). The
-        // internal Mix knob was removed (redundant with the block-level Mix;
-        // the engine mix is hardwired to 100% in StudioCompressor::setParams).
-        {&scales::fraction01(), "studioCompressorThreshold", "Thr", b.studioCompressorThreshold,
+        // these are the rows of controls. The Thr/Ratio/Atk/Rel readouts show
+        // the CURRENT mode's native domain (dB, detent names, ms) via the
+        // mode-aware scales in KnobScale.h — not a generic %.
+        {&scales::scThreshold(b.studioCompressorMode), "studioCompressorThreshold", "Thr", b.studioCompressorThreshold,
          help::Key::studioCompressorThreshold},
-        {&scales::fraction01(), "studioCompressorRatio", "Ratio", b.studioCompressorRatio,
+        {&scales::scRatio(b.studioCompressorMode), "studioCompressorRatio", "Ratio", b.studioCompressorRatio,
          help::Key::studioCompressorRatio},
-        {&scales::fraction01(), "studioCompressorAttack", "Atk", b.studioCompressorAttack,
+        {&scales::scAttack(b.studioCompressorMode), "studioCompressorAttack", "Atk", b.studioCompressorAttack,
          help::Key::studioCompressorAttack},
         {&scales::fraction01(), "studioCompressorMakeup", "Makeup", b.studioCompressorMakeup,
          help::Key::studioCompressorMakeup},
-        {&scales::fraction01(), "studioCompressorRelease", "Rel", b.studioCompressorRelease,
+        {&scales::scRelease(b.studioCompressorMode), "studioCompressorRelease", "Rel", b.studioCompressorRelease,
          help::Key::studioCompressorRelease},
         {&scales::fraction01(), "studioCompressorKnee", "Knee", b.studioCompressorKnee,
          help::Key::studioCompressorKnee},
-        {&scales::fraction01(), "studioCompressorDrive", "Drive", b.studioCompressorDrive,
-         help::Key::studioCompressorDrive},
+        // SAG REPLACES Drive in the UI (2026-11-28): the chain keeps the Drive
+        // param (default, unused by the UI); the knob slot shows the level
+        // droop as 0..100%.
+        {&scales::fraction01(), "studioCompressorSag", "Sag", b.studioCompressorSag,
+         help::Key::studioCompressorSag},
         // SC HP + 3-band post-EQ (see StudioCompressor.h). Order = the face
         // slot order: the first 9 entries bind to the gallery tile's 9 knob
         // cells (A-G + sig/mod); the last 6 (SC HP, Lo Freq, Mid Freq, Mid
