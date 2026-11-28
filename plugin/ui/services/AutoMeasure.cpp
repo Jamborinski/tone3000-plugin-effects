@@ -6,7 +6,7 @@ namespace t3k::ui {
 
 namespace {
 constexpr int kPollMs = 200;
-const juce::String kSeparator = juce::String::fromUTF8(" \xc2\xb7 ");  // " · "
+const juce::String kSeparator = " - ";  // ASCII: the display chain mangles UTF-8
 }  // namespace
 
 AutoMeasure::AutoMeasure(Backend& backend, Toast& toast, Kind kind)
@@ -31,7 +31,7 @@ juce::String AutoMeasure::doneMessage(Kind kind, const AutoMeasureResult& result
   juce::String line = "Aligned";
   if (std::abs(ms) >= 0.05)
     line += kSeparator + (ms > 0 ? "R" : "L") + " +" + juce::String(std::abs(ms), 2) + " ms";
-  if (flipped) line += kSeparator + juce::String::fromUTF8("\xc3\x98 flipped");
+  if (flipped) line += kSeparator + "O flipped";
   return line;
 }
 

@@ -76,6 +76,11 @@ std::string g_lastStripBlockId;
 // syncStrip rebuilds the knob row (the values loop reads the stale param).
 bool g_stripDirty = false;
 int g_stripCompMode = 0;
+// The strip's last studioCompressor mode: a mode change swaps the
+// Thr/Ratio/Atk/Rel scales (scales::sc*(mode)) — same rebuild flag as the
+// comp's KNEE/CLIP watch, without it the readouts stay in the old mode's
+// domain until a fresh pick.
+int g_stripStudioCompMode = -1;
 int g_irLoaderSeq = 0;  // the active Load-IR launch (stale-token guard)
 // The selected conv block's raw IR length (seconds) — an IR swap to a
 // DIFFERENT length changes the Start/End scale cap, so the next sync
@@ -1699,6 +1704,7 @@ void NodeView::syncStrip() {
   layoutStripKnobs();
   // A fresh pick starts clean: the comp-mode watch arms on this block's mode.
   g_stripCompMode = b->compMode;
+  g_stripStudioCompMode = b->studioCompressorMode;
   st.repaint();
   // The strip's height depends on the knob count and face size — re-run the
   // layout so a freshly selected 12-knob block grows/shrinks correctly
@@ -2062,6 +2068,22 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       setv(2, &scales::gainDb(), out, true);
     }
     auto rest = paramsFor(b, false);
+    if (b.effectKind == "studioCompressor" && rest.size() >= 8) {
+      // Same EQ-row re-seat as rebuildStripKnobs (the strip face groups the
+      // gains, then the tuning knobs) -- the in-place refresh must walk the
+      // SAME order or every turn scrambles the last 8 readouts.
+      const size_t n = rest.size();
+      std::vector<EffectParams> eq(rest.begin() + static_cast<long>(n - 8),
+                                   rest.end());
+      rest[n - 8] = std::move(eq[2]);  // SC HP
+      rest[n - 7] = std::move(eq[0]);  // Lo Gain
+      rest[n - 6] = std::move(eq[5]);  // Mid Gain
+      rest[n - 5] = std::move(eq[1]);  // Hi Gain
+      rest[n - 4] = std::move(eq[3]);  // Lo Freq
+      rest[n - 3] = std::move(eq[4]);  // Mid Freq
+      rest[n - 2] = std::move(eq[6]);  // Mid Q
+      rest[n - 1] = std::move(eq[7]);  // Hi Freq
+    }
     size_t i = 0;
     // noTrio faces start at knob 0 (wave/volume carry only the paramsFor
     // knobs); the gainDb storage contract (KnobScale.h) keeps the Volume
@@ -2098,6 +2120,14 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // full knob rebuild; syncStrip runs it right after this call.
     if (b.effectKind == "compressor" && g_stripCompMode != b.compMode) {
       g_stripCompMode = b.compMode;
+      g_stripDirty = true;
+    }
+    // studioCompressor: the mode-aware Thr/Ratio/Atk/Rel scales (and their
+    // onChange write-conversion) must re-bind on a mode change — the same
+    // full-rebuild flag as the comp's signature-slot watch above.
+    if (b.effectKind == "studioCompressor"
+        && g_stripStudioCompMode != b.studioCompressorMode) {
+      g_stripStudioCompMode = b.studioCompressorMode;
       g_stripDirty = true;
     }
   } else {

@@ -755,21 +755,6 @@ inline const KnobScale& eqGainDb() {
 
 namespace detail {
 
-// A KnobScale whose format always returns "—" (not applicable in this mode).
-inline const KnobScale& notApplicable() {
-  static const KnobScale s = [] {
-    KnobScale c;
-    c.toDisplay = [](double n) { return n; };
-    c.fromDisplay = [](double d) { return d; };
-    c.toStored = [](double n) { return n; };
-    c.fromStored = [](double d) { return d; };
-    c.format = [](double) { return juce::String("—"); };
-    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)) + "%"; };
-    return c;
-  }();
-  return s;
-}
-
 // Helper: build a log-map scale with identity storage.
 inline KnobScale makeLogScale(double lo, double hi, juce::String unit, int decimals) {
   const double ratio = hi / lo;
@@ -828,7 +813,9 @@ inline const KnobScale& scThreshold(int mode) {
   static const KnobScale t1 = detail::makeDbScale(-60.0, 0.0);
   static const KnobScale t2 = detail::makeDbScale(-55.0, 0.0);
   static const KnobScale t3 = detail::makeDbScale(-30.0, 15.0);
-  static const KnobScale t4 = detail::makeFixedScale(juce::String("-10 dB"));
+  // FET BLACK (mode 4): live threshold, -60..0 dB (the old fixed "-10 dB"
+  // placeholder was the hardwired-threshold era; the engine reads it live).
+  static const KnobScale t4 = detail::makeDbScale(-60.0, 0.0);
   static const KnobScale t5 = detail::makeDbScale(-50.0, 20.0);
   static const KnobScale t6 = detail::makeDbScale(-60.0, 0.0);
   static const KnobScale t7 = detail::makeDbScale(-60.0, 0.0);
@@ -840,7 +827,8 @@ inline const KnobScale& scThreshold(int mode) {
 inline const KnobScale& scRatio(int mode) {
   static const char* const kFetBlackRatioNames[5] = {"4:1", "8:1", "12:1", "20:1", "All"};
   static const char* const kBusRatioNames[3] = {"2:1", "4:1", "10:1"};
-  static const KnobScale t0 = detail::notApplicable();
+  // OPTO (mode 0): LIVE additive ratio, log 1..20 (StudioCompressor.cpp case 0).
+  static const KnobScale t0 = detail::makeLogScale(1.0, 20.0, ":1", 0);
   static const KnobScale t1 = [] {
     const int n = 4;
     auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
@@ -904,7 +892,8 @@ inline const KnobScale& scRatio(int mode) {
 // Attack: per-mode domain (log ms or detents).
 inline const KnobScale& scAttack(int mode) {
   static const double kBusAttackMs[6] = {0.53, 1.45, 3.15, 13.1, 38.6, 124.1};
-  static const KnobScale t0 = detail::notApplicable();
+  // OPTO (mode 0): LIVE additive attack, log 0.01..500 ms (case 0).
+  static const KnobScale t0 = detail::makeLogScale(0.01, 500.0, "ms", 2);
   static const KnobScale t1 = detail::makeLogScale(0.02, 80.0, "ms", 2);
   static const KnobScale t2 = detail::makeLogScale(0.1, 50.0, "ms", 1);
   static const KnobScale t3 = [] {
@@ -934,14 +923,21 @@ inline const KnobScale& scAttack(int mode) {
 // Release: per-mode domain (log ms, legacy unit, or detents).
 inline const KnobScale& scRelease(int mode) {
   static const char* const kBusReleaseNames[5] = {"100", "300", "600", "1200", "Auto"};
-  static const KnobScale t0 = detail::notApplicable();
+  // OPTO (mode 0): LIVE additive release, log 1..5000 ms (case 0).
+  static const KnobScale t0 = detail::makeLogScale(1.0, 5000.0, "ms", 0);
+  // FET release: the engine's legacy 50..1100 domain, read out with an
+  // explicit time unit (ms, or s past 1000).
   static const KnobScale t1 = [] {
     KnobScale c;
     c.toDisplay = [](double n) { return 50.0 + n * 1050.0; };
     c.fromDisplay = [](double d) { return (d - 50.0) / 1050.0; };
     c.toStored = [](double n) { return n; };
     c.fromStored = [](double d) { return d; };
-    c.format = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
+    c.format = [](double n) {
+      const double v = 50.0 + n * 1050.0;
+      return v >= 1000.0 ? (juce::String(v / 1000.0, 1) + " s")
+                         : (juce::String(juce::roundToInt(v)) + " ms");
+    };
     c.editText = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
     return c;
   }();
@@ -962,16 +958,7 @@ inline const KnobScale& scRelease(int mode) {
     c.steps = n + 1;
     return c;
   }();
-  static const KnobScale t4 = [] {
-    KnobScale c;
-    c.toDisplay = [](double n) { return 50.0 + n * 1050.0; };
-    c.fromDisplay = [](double d) { return (d - 50.0) / 1050.0; };
-    c.toStored = [](double n) { return n; };
-    c.fromStored = [](double d) { return d; };
-    c.format = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
-    c.editText = [](double n) { return juce::String(juce::roundToInt(50.0 + n * 1050.0)); };
-    return c;
-  }();
+  static const KnobScale t4 = t1;  // FET BLACK shares the FET release law (t1)
   static const KnobScale t5 = detail::makeLogScale(100.0, 4000.0, "ms", 0);
   static const KnobScale t6 = detail::makeLogScale(1.0, 5000.0, "ms", 0);
   static const KnobScale t7 = detail::makeLogScale(10.0, 1000.0, "ms", 0);

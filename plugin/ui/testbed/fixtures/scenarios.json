@@ -33493,6 +33493,59 @@
     "t3k.nodeView": "true"
    },
    "hasDrive": true
+  }
+  ,
+  {
+   "id": "node-studio-comp-knob",
+   "section": "main",
+   "title": "Signal chain - Studio Compressor block selected (OPTO), Atk knob turned",
+   "description": "The node view with a studioCompressor block. The drive selects it, turns the Atk knob, and the strip readout must follow (stale-scale regression guard).",
+   "chain": {
+    "revision": 1,
+    "canUndo": true,
+    "canRedo": false,
+    "stereoEnabled": false,
+    "activeSide": "left",
+    "stereoInput": false,
+    "standalone": false,
+    "inputMode": "stereo",
+    "namFullSize": false,
+    "multiCore": true,
+    "sampleRate": 48000,
+    "chain": [
+     {
+      "blockId": "fx-studio-comp",
+      "kind": "effect",
+      "effectKind": "studioCompressor",
+      "params": {
+       "enabled": true,
+       "mix": 1.0,
+       "inputGain": 0.5,
+       "outputGain": 0.5,
+       "studioCompressorMode": 0,
+       "studioCompressorThreshold": 0.5,
+       "studioCompressorRatio": 0.5,
+       "studioCompressorAttack": 0.5,
+       "studioCompressorRelease": 0.5,
+       "studioCompressorMakeup": 0.5,
+       "studioCompressorMix": 1.0,
+       "studioCompressorKnee": 0.5,
+       "studioCompressorDrive": 0.0
+      }
+     },
+     {
+      "blockId": "ins-1",
+      "kind": "insert"
+     }
+    ]
+   },
+   "hints": true,
+   "banner": false,
+   "auth": false,
+   "localStorage": {
+    "t3k.nodeView": "true"
+   },
+   "hasDrive": true
   },
   {
    "id": "node-studio-comp-svca",

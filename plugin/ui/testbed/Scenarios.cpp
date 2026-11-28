@@ -5,6 +5,7 @@
 #include <map>
 
 #include "Drive.h"
+#include "core/KnobScale.h"
 #include "views/PluginRoot.h"
 #include "views/browser/FilterChip.h"
 #include "widgets/ContextMenu.h"
@@ -280,6 +281,45 @@ const std::map<juce::String, Drive>& drives() {
          jassert(mode != nullptr);
          if (mode == nullptr) return;
          jassert(dynamic_cast<juce::TextButton*>(mode)->getButtonText() == "STUDIO VCA");
+       }},
+      {"node-studio-comp-knob",
+       [](PluginRoot& root, MockBackend&) {
+         // [studioCompressor, insert] -> select the Studio Comp node (OPTO,
+         // mode 0) and turn the strip's Atk knob: the readout must FOLLOW the
+         // knob. The stale-scale bug (mode-aware sc*(mode) scales bound once
+         // at build) froze the text in the previous mode's domain until a
+         // fresh pick; the strip's mode watch + the tile's wireEffectKnobs
+         // resync keep scale and readout in step.
+         auto* node = byHelpPrefix(root, "Studio Comp");
+         jassert(node != nullptr);
+         if (node == nullptr) return;
+         click(root, *node);
+         wait(400);
+         // The NodeView is the lane component that OWNS the strip (the cell
+         // found above is its child, not a NodeView).
+         auto* nv = dynamic_cast<nodeview::NodeView*>(find(root, [](juce::Component& c) {
+           return dynamic_cast<nodeview::NodeView*>(&c) != nullptr;
+         }));
+         jassert(nv != nullptr);
+         if (nv == nullptr) return;
+         Knob* atk = nullptr;
+         for (auto* k : nv->knobsForE2E())
+           if (k != nullptr && k->knobLabel() == "Atk") atk = k;
+         jassert(atk != nullptr);
+         if (atk == nullptr) return;
+         const float v0 = atk->value();
+         atk->driveEmit(0.75f);
+         wait(400);
+         jassert(std::abs(atk->value() - 0.75f) < 0.01f);
+         // The strip's value label must now carry the NEW readout text in
+         // the OPTO domain (log 0.01..500 ms): 0.75 -> 0.71 ms.
+         const juce::String expect = scales::scAttack(0).format(0.75f);
+         jassert(expect != scales::scAttack(0).format((double)v0));
+         auto* lbl = find(root, [expect](juce::Component& c) {
+           auto* l = dynamic_cast<juce::Label*>(&c);
+           return l != nullptr && l->isVisible() && l->getText() == expect;
+         });
+         jassert(lbl != nullptr);
        }},
       {"node-studio-comp-add-menu",
        [](PluginRoot& root, MockBackend& be) {

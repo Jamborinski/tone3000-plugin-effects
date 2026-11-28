@@ -28,8 +28,8 @@ String alt(const char* gesture) { return chord("\u2325", "Alt", gesture); }
 // Shared legend for every knob (touch has no modifiers or second button).
 const String& knobKeys() {
   static const String keys =
-      kTouch ? U("drag up or down: adjust · double tap: reset · tap the name: type")
-             : shift("drag") + U(": fine · double-click: type · ") + alt("click") + ": reset";
+      kTouch ? U("drag up or down: adjust - double tap: reset - tap the name: type")
+             : shift("drag") + U(": fine - double-click: type - ") + alt("click") + ": reset";
   return keys;
 }
 
@@ -52,7 +52,7 @@ std::map<Key, String> buildTable() {
   std::map<Key, String> t;
 
   // Faceplate: gains
-  t[Key::inputLevel] = knobDesktop("Input", "chain input level, ±24 dB.");
+  t[Key::inputLevel] = knobDesktop("Input", "chain input level, +/-24 dB.");
   t[Key::inputMode] = U("Input Mode: how the stereo source feeds the chain. Click: choose.");
   // Menu rows. The first two are the same routing (the natural one for the
   // chain mode), worded for what it does there: a mono chain sums, stereo
@@ -61,11 +61,11 @@ std::map<Key, String> buildTable() {
   t[Key::inputModeStereo] = U("Stereo: channel 1 feeds the Left chain, channel 2 the Right.");
   t[Key::inputModeDualMono] =
       U("Dual Mono (L&R): L and R each run the chain separately, identical stereo chains. "
-        "2× CPU (spread across cores with Multi-core). Spread off.");
+        "2x CPU (spread across cores with Multi-core). Spread off.");
   t[Key::inputModeLeft] = U("Left: channel 1 on both sides.");
   t[Key::inputModeRight] = U("Right: channel 2 on both sides.");
-  t[Key::outputLevel] = knobDesktop("Output", "master output level, ±24 dB.");
-  t[Key::outputBalance] = knobDesktop("Balance", "level trim between chains, ±12 dB (pre-pan). Center: off.");
+  t[Key::outputLevel] = knobDesktop("Output", "master output level, +/-24 dB.");
+  t[Key::outputBalance] = knobDesktop("Balance", "level trim between chains, +/-12 dB (pre-pan). Center: off.");
   t[Key::autoBalance] = U("Auto Balance: click, play ~2 s to match chain levels. Click again: cancel.");
 
   // Faceplate: gate, tone stack, stereo image
@@ -75,27 +75,27 @@ std::map<Key, String> buildTable() {
   t[Key::gatePower] = kTouch ? U("Gate Power: noise gate on/off.")
                              : U("Gate Power: noise gate on/off. Right-click: advanced.");
   t[Key::gateRelease] =
-      knobDesktop("Release", "how fast the gate closes, 5-500 ms. Short: tight · long: natural tails.");
+      knobDesktop("Release", "how fast the gate closes, 5-500 ms. Short: tight - long: natural tails.");
   t[Key::gateHold] = knobDesktop("Hold", "time the gate stays open after the signal drops, 0-200 ms.");
-  t[Key::gateRange] = knobDesktop("Range", "how deep the gate closes, 20-80 dB. 80: mute · 20: tame.");
+  t[Key::gateRange] = knobDesktop("Range", "how deep the gate closes, 20-80 dB. 80: mute - 20: tame.");
   t[Key::pitch] = knobDesktop("Pitch Shift",
-                              "transpose the input ±24 semitones. STEP off: whammy sweep. Right-click: advanced.");
+                              "transpose the input +/-24 semitones. STEP off: whammy sweep. Right-click: advanced.");
   t[Key::pitchPower] = kTouch ? U("Pitch Power: pitch shift on/off. On adds latency.")
                               : U("Pitch Power: pitch shift on/off. On adds latency. Right-click: advanced.");
   t[Key::pitchStep] = U("STEP: snap the shift to whole semitones (transpose). Off: smooth sweep, like a whammy.");
   t[Key::pitchTonality] =
       knobDesktop("Tonality", "highs above this stay put, 1-20 kHz. Keeps pick attack bright; Off: pure shift.");
   t[Key::pitchWindow] = knobDesktop(
-      "Buffer", "shifter delay buffer, 20-60 ms. Short: less latency · long: cleaner, more latency.");
+      "Buffer", "shifter delay buffer, 20-60 ms. Short: less latency - long: cleaner, more latency.");
   t[Key::pitchMix] =
-      knobDesktop("Mix", "dry/shifted blend. 100%: pure shift · lower: mix the dry back in.");
-  t[Key::toneBass] = knobDesktop("Bass", "tone stack lows, 0-10: ±20 dB shelf at 150 Hz.");
-  t[Key::toneMiddle] = knobDesktop("Middle", "tone stack mids, 0-10: ±15 dB bell at 425 Hz.");
-  t[Key::toneTreble] = knobDesktop("Treble", "tone stack highs, 0-10: ±10 dB shelf at 1.8 kHz.");
+      knobDesktop("Mix", "dry/shifted blend. 100%: pure shift - lower: mix the dry back in.");
+  t[Key::toneBass] = knobDesktop("Bass", "tone stack lows, 0-10: +/-20 dB shelf at 150 Hz.");
+  t[Key::toneMiddle] = knobDesktop("Middle", "tone stack mids, 0-10: +/-15 dB bell at 425 Hz.");
+  t[Key::toneTreble] = knobDesktop("Treble", "tone stack highs, 0-10: +/-10 dB shelf at 1.8 kHz.");
   t[Key::tonePower] = U("Tone Stack Power: Bass/Middle/Treble on/off.");
   t[Key::spreadOffset] =
-      knobDesktop("Offset", "double-track lag, ≤24 ms toward L or R. Center: off. Right-click: advanced.");
-  t[Key::spreadWobble] = knobDesktop("Wobble", "humanizing delay drift, up to ±1.2 ms.");
+      knobDesktop("Offset", "double-track lag, up to 24 ms toward L or R. Center: off. Right-click: advanced.");
+  t[Key::spreadWobble] = knobDesktop("Wobble", "humanizing delay drift, up to +/-1.2 ms.");
   t[Key::spreadWobblePower] =
       U("Wobble Power: delay drift on/off. Off: a static, more comb-like double.");
   t[Key::spreadCrossover] = knobDesktop("Crossover", "lows below the cutoff stay dual-mono, 33-520 Hz.");
@@ -108,14 +108,14 @@ std::map<Key, String> buildTable() {
   t[Key::spreadPower] = kTouch ? U("Spread Power: spread off; collapses its controls.")
                                : U("Spread Power: spread off; collapses its controls. Right-click: advanced.");
   t[Key::imageCorrelation] =
-      U("Mono safety: dim: safe · yellow: caution · red: cancellation on mono sum.");
+      U("Mono safety: dim: safe - yellow: caution - red: cancellation on mono sum.");
   t[Key::spreadMonoOutput] =
       U("Spread: unavailable, the output is mono (mono track or one-channel output device).");
   t[Key::spreadDualMono] =
       U("Spread off in Dual Mono: the chain already outputs two real channels.");
   t[Key::alignOffset] = knobDesktop(
-      "Offset", "corrective chain alignment, ≤24 ms toward L or R. Center: off. Right-click: advanced.");
-  t[Key::alignWobble] = knobDesktop("Wobble", "humanizing drift of the align delay, up to ±1.2 ms.");
+      "Offset", "corrective chain alignment, up to 24 ms toward L or R. Center: off. Right-click: advanced.");
+  t[Key::alignWobble] = knobDesktop("Wobble", "humanizing drift of the align delay, up to +/-1.2 ms.");
   t[Key::alignWobblePower] = U("Wobble Power: drifts the delayed chain like an ADT double-track.");
   t[Key::alignCrossover] = knobDesktop("Crossover", "lows below the cutoff skip the deck, 33-520 Hz.");
   t[Key::alignCrossoverPower] = U("Crossover Power: on keeps lows out of the delay and diffusion.");
@@ -124,7 +124,7 @@ std::map<Key, String> buildTable() {
   t[Key::alignPower] = kTouch ? U("Align Power: align off; collapses its controls.")
                               : U("Align Power: align off; collapses its controls. Right-click: advanced.");
   t[Key::autoAlign] =
-      U("Auto Align: a ½ s internal sweep time-aligns the chains and fixes inverted polarity. Click again: cancel.");
+      U("Auto Align: a 0.5 s internal sweep time-aligns the chains and fixes inverted polarity. Click again: cancel.");
 
   // Top bar
   t[Key::tuner] = U("Tuner: chromatic tuner. Click again: back.");
@@ -141,12 +141,12 @@ std::map<Key, String> buildTable() {
   t[Key::presetBrowse] = U("Presets: browse factory and user presets.");
   t[Key::presetSave] = U("Save Preset: store the current chain. Same name: overwrite.");
   t[Key::presetNew] = U("New: clear the chain and reset every control to its default.");
-  t[Key::presetRename] = U("Rename: edit name. Enter: commit · Esc: cancel.");
+  t[Key::presetRename] = U("Rename: edit name. Enter: commit - Esc: cancel.");
   t[Key::presetDelete] = U("Delete: remove this preset.");
   t[Key::presetReorder] = U("Reorder: drag presets into a custom order. Prev/Next and MIDI follow it.");
   t[Key::presetDrag] = U("Drag: move this preset within its section.");
   t[Key::presetPcToggle] =
-      U("MIDI PC: show each preset’s program change number. Prev/Next and PC follow the list order.");
+      U("MIDI PC: show each preset's program change number. Prev/Next and PC follow the list order.");
   t[Key::presetPc] = U("PC: the MIDI program change number that loads this preset.");
 
   // Tone browser
@@ -163,7 +163,7 @@ std::map<Key, String> buildTable() {
   t[Key::browserMakes] = U("Makes: only tones of the chosen makes and models.");
   t[Key::browserCreators] = U("Creators: only tones by the chosen creators.");
   t[Key::browserCalibrated] = U("Calibrated: only tones with a calibrated model.");
-  t[Key::browserClearFilter] = U("Click the name: change this filter · ×: clear it.");
+  t[Key::browserClearFilter] = U("Click the name: change this filter - x: clear it.");
   t[Key::browserProfileLocked] =
       U("Unavailable while a profile filter is set: your own tones list by title and gear only. Clear the profile to use it.");
   t[Key::browserCalibratedIr] = U("Not for impulse responses: cabinets and spaces carry no calibration data.");
@@ -180,7 +180,7 @@ std::map<Key, String> buildTable() {
 
   // Chain gallery
   t[Key::addTile] =
-      U("Add Tone: browse TONE3000 for this slot, or drop a .nam or IR .wav file (or a folder of them). Right-click: paste / load file · drag: move.");
+      U("Add Tone: browse TONE3000 for this slot, or drop a .nam or IR .wav file (or a folder of them). Right-click: paste / load file - drag: move.");
   t[Key::closeToneBrowser] = U("Close: back to the chain.");
   t[Key::copyBlock] = U("Copy: copy this block (tone, model and all settings).");
   t[Key::pasteBlock] = U("Paste: add a copy of the copied block in this slot.");
@@ -257,15 +257,15 @@ std::map<Key, String> buildTable() {
   t[Key::cabHighB] = knobDesktop("High B", "high shelf on cabinet IR slot B: 0.5 = flat (0 dB), lower = cuts the highs, higher = boosts them.");
   t[Key::cabPunchA] = knobDesktop("Punch A", "blend of the close-mic reference (Punch) IR into cabinet slot A: 0 = off, more = more aggressive mic character.");
   t[Key::cabPunchB] = knobDesktop("Punch B", "blend of the close-mic reference (Punch) IR into cabinet slot B: 0 = off, more = more aggressive mic character.");
-  t[Key::cabPhaseTimeA] = knobDesktop("PhTm A", "phase time of cabinet IR slot A: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) — it adds up to 3 ms to the slot's wet.");
-  t[Key::cabPhaseTimeB] = knobDesktop("PhTm B", "phase time of cabinet IR slot B: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) — it adds up to 3 ms to the slot's wet.");
+  t[Key::cabPhaseTimeA] = knobDesktop("PhTm A", "phase time of cabinet IR slot A: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) - it adds up to 3 ms to the slot's wet.");
+  t[Key::cabPhaseTimeB] = knobDesktop("PhTm B", "phase time of cabinet IR slot B: 0-3 ms delay (the reference's 'Phase Time'). 0 = no delay (true bypass), 3 ms = 144 samples at 48k. A user-approved latency exception (m04652) - it adds up to 3 ms to the slot's wet.");
   t[Key::cabAutoAlign] = knobDesktop("Align", "auto phase-align the two cabinet IRs when the second loads: trims the later one's pre-onset samples and flips its polarity if it's inverted. Off to keep both IRs exactly as loaded.");
   t[Key::effectReverb] = U("Reverb setting: adjust the value for this block.");
   t[Key::reverbDecay] = knobDesktop("Decay", "reverb tail length, 50-5000 ms (each mode caps the dial: Room 2 s, Plate / Spring 2.5 s, Digital 2.75 s, Chamber 3 s, Hall 3.5 s). Above the cap the wash's HF darkens so the long tail stays smooth.");
   t[Key::reverbPre] = knobDesktop("Pre", "reverb pre-delay, 0-60 ms (echoes the dry before the tail).");
   t[Key::reverbTone] = knobDesktop("Tone", "reverb brightness, 0 bright to 100% dark.");
   t[Key::reverbSize] = knobDesktop("Size", "reverb size, scales all delay times for a bigger or smaller space.");
-  t[Key::reverbWidth] = knobDesktop("Width", "reverb stereo width — 0 = mono (L == R), 1 = wide (decorrelated channels).");
+  t[Key::reverbWidth] = knobDesktop("Width", "reverb stereo width - 0 = mono (L == R), 1 = wide (decorrelated channels).");
   t[Key::reverbDry] = knobDesktop("Dry", "level of the DRY (un-processed) path that blends in under the Mix, -24..+24 dB (0.5 = unity). Does not touch the wet reverb tail; Mix and Dwell keep their usual roles.");
   t[Key::reverbSharedMod] = knobDesktop("Mod", "lush, warbly chorus ADDED TO the reverb (0 = off, today's static behaviour). Six slow, interweaving delay taps, each darkened (6 kHz) and smoothed on the write path (an 80 ms one-pole) so no transient can be re-emitted -- clicks are removed at the source, not reduced in a post-mix. Layered on top of the FULL reverb level, so turning it on never drops the wet or cuts the front; the sweep ramps in naturally all the way 0 -> 100 %. Body is set by measurement (R2_ModSonicSweep / R2_ModChordClickHunt): at full the chorus layer sits ~10 dB under wet, and the sustained-chord click index is 0.007 (vs 0.351 unsmoothed) with body x0.99999 -- measured to the floor and A/B-picked.");
   t[Key::reverbLoCut] = knobDesktop("LoCut", "high-pass blend under the plate (0 = off, bit-identical to no cut). Rises toward the 45 Hz reference as the knob opens, shaving the low-end body out of the tail without touching the dry signal or the Mod layer.");
@@ -285,7 +285,7 @@ std::map<Key, String> buildTable() {
   t[Key::reverbBass] = knobDesktop("Bass", "Chamber: the extended low-frequency tail (bass outlasts the high end).");
   t[Key::reverbBuild] = knobDesktop("Build", "Hall: the long early build-up -- the energy of the 10-150 ms reflection cluster; more = a longer, denser build.");
   t[Key::reverbSpace] = knobDesktop("Space", "Hall: the lateral width of the early field (more energy on L, less on R) -- the spatial impression.");
-  // Ocean Reverb (the 16-line FDN wash) — dedicated copy; the generic effect*/plate keys
+  // Ocean Reverb (the 16-line FDN wash) - dedicated copy; the generic effect*/plate keys
   // misdescribed these controls (chorus tone, chorus depth, plate bloom, ...).
   t[Key::oceanSize] = knobDesktop("Size", "scales every FDN line's base delay (0.1x-4x) -- bigger = a longer, more spacious wash.");
   t[Key::oceanFeedback] = knobDesktop("Feedback", "how hard the diffusion network feeds back into itself -- more = a longer, denser tail (0.58 ~ the reference setting).");
@@ -321,8 +321,8 @@ std::map<Key, String> buildTable() {
   t[Key::fetDetect] = knobDesktop("Detect", "detection mode: Linked (one detector, L+R), Dual (per-channel), Reversed (cross-driven L/R), Mid (center only), Side (stereo difference only).");
   t[Key::fetScHp] = knobDesktop("SC HP", "side-chain high-pass, 20-1200 Hz (log) -- what the detector ignores below this; keep low-end out of the detection.");
   t[Key::fetScLp] = knobDesktop("SC LP", "side-chain low-pass, 3-20 kHz -- what the detector ignores above this.");
-  t[Key::fetScBand] = knobDesktop("SC·Band", "side-chain band-centre, 30-16 kHz (log) -- the frequency the detection emphasises.");
-  t[Key::fetScBandGain] = knobDesktop("SC·Gain", "side-chain band gain, -12..+12 dB (0 = flat); the band narrows as the gain rises.");
+  t[Key::fetScBand] = knobDesktop("SC-Band", "side-chain band-centre, 30-16 kHz (log) -- the frequency the detection emphasises.");
+  t[Key::fetScBandGain] = knobDesktop("SC-Gain", "side-chain band gain, -12..+12 dB (0 = flat); the band narrows as the gain rises.");
   t[Key::effectFetCompressor] = U("FET Compressor setting: FET-style FET feedback compressor (ratio-tied threshold, 7-position attack/release, side-chain EQ, five detection modes). Zero host latency.");
   t[Key::addEffectFetCompressor] = U("Add a FET Compressor block to the chain.");
   t[Key::effectDelay] = U("Delay setting: adjust the value for this block.");
@@ -391,19 +391,19 @@ std::map<Key, String> buildTable() {
   t[Key::retroReverbModDepth] = knobDesktop("ModDepth", "the modulation step depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
   t[Key::retroReverbDirt] = knobDesktop("Dirt", "the converter's analog/digital character: 0 = clean digital boundary, 1 = full analog dirt (gritty).");
   t[Key::retroReverbWidth] = knobDesktop("Width", "the stereo image width: 0 = mono, 0.5 = native, 1 = extended.");
-  t[Key::addEffectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor: OPTO, FET Blue, VCA, Bus, FET Black, Studio VCA, Digital and Parallel. Pick a character in the mode combo and shape it with the two rows of controls.");
-  t[Key::effectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor. Modes: OPTO (optical leveler), FET Blue/Black (FET-style), VCA (classic), Bus (console), Studio VCA (slow), Digital (true-peak, knee), Parallel (4-band). Pick a character in the mode combo; the knobs show that mode's native units.");
-  t[Key::studioCompressorThreshold] = knobDesktop("Thr", "the detector threshold in the current mode's native range: OPTO = peak reduction %, FET Blue -60..0 dB, FET Black -60..0 dB, VCA -55..0 dB, Bus -30..+15 dB, Studio VCA -50..+20 dB, Digital/Parallel -60..0 dB per band.");
-  t[Key::studioCompressorRatio] = knobDesktop("Ratio", "the compression ratio in the current mode's domain: OPTO 1..20, FET Black 5 detents (4:1-All), FET Blue 11 detents, VCA 1:1..INF, Bus 3 detents (2:1/4:1/10:1), Studio VCA 1..50, Digital 1..100, Parallel 1..20 per band.");
-  t[Key::studioCompressorAttack] = knobDesktop("Atk", "the detector attack time in the current mode's range (e.g. FET 0.02-80 ms log, VCA 0.1-50 ms, Bus 6 detents). Short = punchy, long = transparent.");
-  t[Key::studioCompressorRelease] = knobDesktop("Rel", "the detector release time in the current mode's range (e.g. FET 50-1100, VCA 10-5000 ms log, Bus 5 detents incl. Auto). Long = smoother, short = tighter.");
+  t[Key::addEffectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor: OPTO, FET BLUE, VCA, BUS, FET BLACK, STUDIO VCA, DIGITAL, PARALLEL. Pick a character in the mode menu and shape it with the two rows of controls.");
+  t[Key::effectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor. Modes: OPTO (optical leveler), FET BLUE (aggressive, 5 ratio detents), VCA (classic), BUS (console), FET BLACK (11 ratio detents, 2:1/SLO), STUDIO VCA (slow), DIGITAL (knee), PARALLEL (4-band, fixed crossovers, shared settings). Pick a character in the mode menu; the knobs show that mode's native units.");
+  t[Key::studioCompressorThreshold] = knobDesktop("Thr", "the detector level in the current mode's native range: OPTO = peak reduction 0-100%, FET BLUE/BLACK -60..0 dB, VCA -55..0 dB, BUS -30..+15 dB, STUDIO VCA -50..+20 dB, DIGITAL/PARALLEL -60..0 dB (PARALLEL applies it to all 4 bands). Live in every mode.");
+  t[Key::studioCompressorRatio] = knobDesktop("Ratio", "the compression ratio in the current mode's domain: OPTO 1-20 log (live), FET BLUE 5 detents (4:1/8:1/12:1/20:1/All), VCA 1:1..INF, BUS 3 detents (2:1/4:1/10:1), FET BLACK 11 detents (1:1-11:1), STUDIO VCA 1-50 log, DIGITAL 1-100 log, PARALLEL 1-20 log on all 4 bands.");
+  t[Key::studioCompressorAttack] = knobDesktop("Atk", "the detector attack time in the current mode's range: OPTO 0.01-500 ms log, FET BLUE/BLACK 0.02-80 ms log, VCA 0.1-50 ms, BUS 6 detents, STUDIO VCA 0.18-75 ms, DIGITAL 0.01-500 ms, PARALLEL 0.1-100 ms. Live in every mode. Short = punchy, long = transparent.");
+  t[Key::studioCompressorRelease] = knobDesktop("Rel", "the release time in the current mode's range: OPTO 1-5000 ms log, FET BLUE/BLACK 50-1100 (legacy units), VCA 10-5000 ms log, BUS 5 detents incl. Auto, STUDIO VCA 100-4000 ms log, DIGITAL 1-5000 ms, PARALLEL 10-1000 ms. In STUDIO VCA it modulates the auto-release (higher = slower). Long = smoother, short = tighter.");
   t[Key::studioCompressorMakeup] = knobDesktop("Makeup", "the output/makeup gain after compression: makes up the level the compressor took out.");
   t[Key::studioCompressorMix] = knobDesktop("Mix", "the block-level dry/wet blend: 1 = fully compressed, 0 = dry.");
-  t[Key::studioCompressorKnee] = knobDesktop("Knee", "the compression knee width, 0..20 dB (default 0 = hard). Live in every mode: in OPTO it softens the leveler's onset (a soft-onset pre-warp of the drive level), in FET Blue, VCA, Bus, FET Black and Studio VCA it widens the threshold law, in Parallel it applies per band, and Digital uses its own built-in knee from the same knob. A wider knee transitions more gently into compression.");
-  t[Key::studioCompressorDrive] = knobDesktop("Drive", "the input gain into the compressor: pushes the character harder for its own breakup.");
-  t[Key::studioCompressorSag] = knobDesktop("Sag", "gain-reduction-dependent gain droop, 0..100% (the FET Comp's program-dependent sag law): the deeper the compression, the more the output sags -- up to 3 dB at full sag, reached at 12 dB of gain reduction, with the FET's one-pole recovery. 0% = off (bit-identical). Applied after compression, before the post-EQ.");
+  t[Key::studioCompressorKnee] = knobDesktop("Knee", "the shared soft knee, 0-20 dB (0 = hard). Live in all 8 modes: OPTO = soft-onset of the leveler, FET BLUE/BLACK = detector drive, VCA/BUS/STUDIO VCA/PARALLEL = the over-threshold law, and DIGITAL also drives its own built-in knee from the same knob. A wider knee transitions more gently into compression.");
+  t[Key::studioCompressorDrive] = knobDesktop("Drive", "(no longer on the face: Sag replaced Drive. The stored value still feeds the FET/Studio VCA input-gain detents.)");
+  t[Key::studioCompressorSag] = knobDesktop("Sag", "gain-reduction-dependent gain droop, 0-100% (the FET Comp's program-dependent sag law): the deeper the compression, the more the output sags -- up to 3 dB at full sag, reached at 12 dB of gain reduction, with the FET's one-pole recovery. 0% = off (bit-identical). Applied after compression, before the post-EQ.");
   t[Key::studioCompressorZeroLatency] = knobDesktop("ZL", "Zero-latency: off by default removes the 73-sample engine pad. Toggle to restore it (~1.5 ms).");
-  t[Key::studioCompressorScHp] = knobDesktop("SC HP", "High-pass on the compression detector only (never the audio), live in all 8 modes. 20-500 Hz; Off at minimum. Raise it so rumble stops driving the gain reduction.");
+  t[Key::studioCompressorScHp] = knobDesktop("SC HP", "High-pass on the compression detector only (never the audio), live in all 8 modes (in FET BLUE/BLACK the engine's internal detector follows its own audio). 20-500 Hz; Off at minimum. Raise it so rumble stops driving the gain reduction.");
   t[Key::studioCompressorEqLowFreq] = knobDesktop("Lo Freq", "the low-shelf centre frequency of the post-EQ: 30-400 Hz log. Noon = 100 Hz. (Node strip only.)");
   t[Key::studioCompressorEqLowGain] = knobDesktop("Lo Gain", "the low-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
   t[Key::studioCompressorEqMidFreq] = knobDesktop("Mid Freq", "the peaking-band centre frequency of the post-EQ: 200-5000 Hz log. Noon = 1 kHz. (Node strip only.)");
@@ -456,16 +456,16 @@ std::map<Key, String> buildTable() {
   t[Key::ampVoice] = knobDesktop("Voice", "input voicing filter ahead of the model: NEUTRAL is flat (no coloration), WARM darkens (low shelf up, highs rolled off), BRIGHT brightens (highs up, lows pulled back).");
   t[Key::ampModel] = knobDesktop("Amp", "the tone stack's amp model: the BASS/MID/TREBLE laws and mid punch change per model (Cali clean .. 13x gain). The knob position is the model, not a preset of one engine.");
   t[Key::ampPre] = knobDesktop("Pre/Post", "where the tone stack sits: PRE shapes the signal BEFORE it drives the model (drives it harder as you boost), POST EQs the model's OUTPUT (coloration without changing the drive).");
-  t[Key::ampEq100] = knobDesktop("100", "post-model graphic EQ @ 100 Hz, ±10 dB: body and low-end weight. 0 dB = flat.");
-  t[Key::ampEq300] = knobDesktop("300", "post-model graphic EQ @ 300 Hz, ±10 dB: low-mid girth (mud lives here). 0 dB = flat.");
-  t[Key::ampEq1k] = knobDesktop("1k", "post-model graphic EQ @ 1 kHz, ±10 dB: mid presence. 0 dB = flat.");
+  t[Key::ampEq100] = knobDesktop("100", "post-model graphic EQ @ 100 Hz, +/-10 dB: body and low-end weight. 0 dB = flat.");
+  t[Key::ampEq300] = knobDesktop("300", "post-model graphic EQ @ 300 Hz, +/-10 dB: low-mid girth (mud lives here). 0 dB = flat.");
+  t[Key::ampEq1k] = knobDesktop("1k", "post-model graphic EQ @ 1 kHz, +/-10 dB: mid presence. 0 dB = flat.");
   t[Key::ampLC] = knobDesktop("Low Cut", "log-tapered high-pass, 20-300 Hz (~107 Hz at noon); 0-2% = Off (bypassed).");
   t[Key::ampHC] = knobDesktop("High Cut", "log-tapered low-pass, 2-20 kHz (~6.5 kHz at noon); 98-100% = Off (bypassed).");
   t[Key::ampDepth] = knobDesktop("Depth", "power-amp Density tone (0-10, 0 = off): a resonant low-mid bell (~85-100 Hz, up to +7 dB) plus a low shelf whose shoulder sweeps 110-220 Hz; the curve is per-circuit.");
   t[Key::ampPres] = knobDesktop("Pres", "power-amp Presence tone (0-10, 0 = off): a high shelf boosting up to +8 dB whose corner sweeps down 4.5 -> 1.8 kHz; always post-NFB.");
-  t[Key::ampToneBass] = knobDesktop("Bass", "the amp circuit's tone-stack lows pot (0-10, 5 = noon). The Generic circuit is a ±9 dB 100 Hz low shelf; modelled circuits use their own pot wiring; unused bands are greyed.");
-  t[Key::ampToneMid] = knobDesktop("Mid", "the amp circuit's tone-stack mids pot (0-10, 5 = noon). The Generic circuit is a ±10 dB 1 kHz bell; modelled circuits use their own pot wiring; unused bands are greyed.");
-  t[Key::ampToneTreb] = knobDesktop("Treb", "the amp circuit's tone-stack treble pot (0-10, 5 = noon). The Generic circuit is a ±10 dB 3.5 kHz high shelf; modelled circuits use their own pot wiring; unused bands are greyed.");
+  t[Key::ampToneBass] = knobDesktop("Bass", "the amp circuit's tone-stack lows pot (0-10, 5 = noon). The Generic circuit is a +/-9 dB 100 Hz low shelf; modelled circuits use their own pot wiring; unused bands are greyed.");
+  t[Key::ampToneMid] = knobDesktop("Mid", "the amp circuit's tone-stack mids pot (0-10, 5 = noon). The Generic circuit is a +/-10 dB 1 kHz bell; modelled circuits use their own pot wiring; unused bands are greyed.");
+  t[Key::ampToneTreb] = knobDesktop("Treb", "the amp circuit's tone-stack treble pot (0-10, 5 = noon). The Generic circuit is a +/-10 dB 3.5 kHz high shelf; modelled circuits use their own pot wiring; unused bands are greyed.");
   t[Key::effectSubdivision] =
       knobDesktop("Time", "synced note length: 1/16T, 1/16, 1/8T, D8, 1/8, 1/4T, 1/4, 1/2, 1/1.");
   t[Key::loadFileTile] =
@@ -476,11 +476,11 @@ std::map<Key, String> buildTable() {
   t[Key::retryLoad] = U("Retry: re-download this model.");
   t[Key::swapTone] = U("Swap: replace this tone, keeping its slot.");
   t[Key::removeBlock] = U("Remove: delete this block.");
-  t[Key::panLeft] = knobDesktop("Pan L", "Left chain, hard left ↔ center.");
-  t[Key::panRight] = knobDesktop("Pan R", "Right chain, center ↔ hard right.");
+  t[Key::panLeft] = knobDesktop("Pan L", "Left chain, hard left  <->  center.");
+  t[Key::panRight] = knobDesktop("Pan R", "Right chain, center  <->  hard right.");
   t[Key::panLink] = U("Link Pans: mirror both pan knobs.");
   t[Key::monoSum] =
-      U("Mono output: both chains summed to one channel. Bal/S/Ø still shape the blend; pans are off.");
+      U("Mono output: both chains summed to one channel. Bal/S/O still shape the blend; pans are off.");
   t[Key::panMonoSum] =
       U("Pan: unavailable, the output is mono. The chains are summed instead (see MONO).");
   t[Key::soloLeft] = U("Solo L: hear the Left chain alone.");
@@ -494,13 +494,13 @@ std::map<Key, String> buildTable() {
   t[Key::branchJunction] = U("Branch Point: the other chain starts here. Click: make chains independent.");
 
   // Block card
-  t[Key::blockIn] = knobDesktop("In", "block input gain, ±24 dB.");
-  t[Key::blockOut] = knobDesktop("Out", "block output gain, ±24 dB.");
-  t[Key::blockOutIr] = knobDesktop("Out", "block output gain, ±24 dB (IR pre-trimmed -18 dB).");
+  t[Key::blockIn] = knobDesktop("In", "block input gain, +/-24 dB.");
+  t[Key::blockOut] = knobDesktop("Out", "block output gain, +/-24 dB.");
+  t[Key::blockOutIr] = knobDesktop("Out", "block output gain, +/-24 dB (IR pre-trimmed -18 dB).");
   t[Key::blockMix] = knobDesktop("Mix", "dry/wet blend.");
-  t[Key::blockNormalize] = U("Normalize: level this block’s loudness. Off: raw capture level.");
+  t[Key::blockNormalize] = U("Normalize: level this block's loudness. Off: raw capture level.");
   t[Key::blockNormalizeOverridden] =
-      U("Normalize: overridden — calibration hands this model’s true output level to the next NAM block.");
+      U("Normalize: overridden - calibration hands this model's true output level to the next NAM block.");
   t[Key::irStereo] = U("Stereo IR: left and right use their own channels. Click: mono.");
   t[Key::irMonoUser] = U("Stereo IR in mono: the left channel on both sides. Click: stereo.");
   t[Key::irMonoFile] = U("Mono IR.");
@@ -509,12 +509,12 @@ std::map<Key, String> buildTable() {
   t[Key::irMonoDualMono] = U("Stereo IR in mono: Dual Mono runs each side on its own.");
   t[Key::irMonoOutput] = U("Stereo IR in mono: the output is mono.");
   t[Key::irMonoSpread] = U("Stereo IR in mono: Spread builds its image from the left channel.");
-  t[Key::blockSize] = U("NAM Size: LITE saves CPU · FULL is highest quality. Sets this block only.");
+  t[Key::blockSize] = U("NAM Size: LITE saves CPU - FULL is highest quality. Sets this block only.");
   t[Key::blockSizeChip] =
-      U("NAM Size: this block’s size differs from your default. To choose per block, enable it in Settings.");
+      U("NAM Size: this block's size differs from your default. To choose per block, enable it in Settings.");
   t[Key::blockCalibrated] =
-      U("Calibration: active — levels set from this model’s calibration data.");
-  t[Key::blockUncalibrated] = U("Calibration: inactive — this model has no calibration data.");
+      U("Calibration: active - levels set from this model's calibration data.");
+  t[Key::blockUncalibrated] = U("Calibration: inactive - this model has no calibration data.");
   t[Key::eqToggle] = U("EQ: 6-band EQ editor. Outline: EQ shaping the sound.");
   t[Key::toneInfo] = U("Info: tone description, makes, and tags from TONE3000.");
   t[Key::toneInfoLogin] = U("Log In: sign in to TONE3000 to see tone details.");
@@ -531,16 +531,16 @@ std::map<Key, String> buildTable() {
   t[Key::backToChain] = U("Back: chain overview.");
 
   // EQ editor
-  t[Key::eqFader] = kTouch ? U("Band Fader: gain, ±15 dB. drag: adjust · double tap: reset.")
-                           : U("Band Fader: gain, ±15 dB. ") + shift("drag") +
-                                 U(": fine · double-click / ") + alt("click") + ": reset.";
+  t[Key::eqFader] = kTouch ? U("Band Fader: gain, +/-15 dB. drag: adjust - double tap: reset.")
+                           : U("Band Fader: gain, +/-15 dB. ") + shift("drag") +
+                                 U(": fine - double-click / ") + alt("click") + ": reset.";
   t[Key::eqFaderPass] = U("Pass Band: no gain. Shape it in Curve view.");
-  t[Key::eqDot] = kTouch ? U("Band Dot: drag: freq + gain · double tap: reset. Q: two fingers — spread to widen the band, pinch to narrow it.")
-                         : U("Band Dot: drag: freq + gain · scroll: Q · ") + shift("drag") +
-                               U(": fine · ") + alt("click") + ": reset.";
-  t[Key::eqFreqChip] = U("Freq: click to type (“800”, “1.2k”). Enter: commit · Esc: cancel.");
-  t[Key::eqGainChip] = U("Gain: click to type, ±15 dB. Enter: commit · Esc: cancel.");
-  t[Key::eqQChip] = kTouch ? U("Q: tap to type. Enter: commit · Esc: cancel.")
+  t[Key::eqDot] = kTouch ? U("Band Dot: drag: freq + gain - double tap: reset. Q: two fingers - spread to widen the band, pinch to narrow it.")
+                         : U("Band Dot: drag: freq + gain - scroll: Q - ") + shift("drag") +
+                               U(": fine - ") + alt("click") + ": reset.";
+  t[Key::eqFreqChip] = U("Freq: click to type (800, 1.2k). Enter: commit - Esc: cancel.");
+  t[Key::eqGainChip] = U("Gain: click to type, +/-15 dB. Enter: commit - Esc: cancel.");
+  t[Key::eqQChip] = kTouch ? U("Q: tap to type. Enter: commit - Esc: cancel.")
                            : "Q: scroll the graph (" + shift("scroll") + ": fine) or click to type.";
 
   // Meters
@@ -570,9 +570,9 @@ const String& text(Key key) {
 }
 
 String toneTile(const String& title) {
-  return kTouch ? title + U(". Tap: open · drag: reorder · touch and hold: menu.")
-                : title + U(". Click: open · drag: reorder · ") + alt("drag") +
-                      ": duplicate · right-click: copy / load file.";
+  return kTouch ? title + U(". Tap: open - drag: reorder - touch and hold: menu.")
+                : title + U(". Click: open - drag: reorder - ") + alt("drag") +
+                      ": duplicate - right-click: copy / load file.";
 }
 
 String bandType(const String& label) { return label + ": band curve shape."; }

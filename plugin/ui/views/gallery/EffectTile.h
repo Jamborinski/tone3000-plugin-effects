@@ -50,6 +50,12 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
 
  private:
   void syncKnobs();
+  // Re-wire the face param knobs (scale pointer, detents, label, help,
+  // onChange) from paramsFor(block_). Called at construction AND on every
+  // syncKnobs resync: the studioCompressor's Thr/Ratio/Atk/Rel scales are
+  // mode-aware, so a mode change must re-point them (stale-scale readout /
+  // stale-write-conversion bug) the same way the comp's 670 release swap does.
+  void wireEffectKnobs();
   void togglePower();
   void applySync();
   void updateSyncLabel();

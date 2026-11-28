@@ -275,42 +275,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     this->services().chain.setBlockParam(blockId(), "outputGain", (double)v);
   };
 
-  Knob* knobs[5] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_};
+  // Face param knobs: scale/label/help/onChange wiring lives in
+  // wireEffectKnobs() so the syncKnobs resync can re-run it (the
+  // studioCompressor's mode-aware scales must re-point on a mode change).
+  wireEffectKnobs();
+  // Legacy scaleA_/paramA_ & friends (assigned-only; nothing re-reads them):
+  // keep them in sync from the same param list.
   const std::vector<EffectParams> ps = paramsFor(block_, compact_);
-  auto knobAt = [=](int i) -> Knob* {
-    // Reverb full tile: index 5 = shared Mod -> knobH_ (row 1, 6-col even
-    // layout), index 6 = Dry -> knobF_ (row 2) -- NOT sigKnob_/modKnob_,
-    // which carry the per-mode Sig A/B (wired in resized(), not the param list).
-    if (block_.effectKind == "reverb" && !compact_ && i == 5)
-      return &knobH_;  // Mod (row 1, right end)
-    if (block_.effectKind == "reverb" && !compact_ && i == 6)
-      return &knobF_;  // LoCut — 2026-10-17 PLT face (v2: same slot, Space dropped)
-    // studioCompressor full tile: the default map binds ps[0..8] to
-    // A,B,C,D,E,sig,mod,F,G -- the face's 9 effect cells. The ps list's last
-    // 6 (SC HP, Lo Freq, Mid Freq, Mid Gain, Mid Q, Hi Freq) are deliberately
-    // node-strip-only: the 224px tile has no third knob row, so the strip's
-    // 2x9 grid is their home (supervisor decision, 2026-11-28).
-    return i < 5 ? knobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
-                    : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : &knobH_))));
-  };
-  for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i) {
-    Knob* k = knobAt(i);
-    k->setScale(ps[i].scale);
-    k->setSteps(ps[i].scale->steps);  // detent-click for stepped scales (Ratio/LFO/Div/PUNCH)
-    k->setLabel(ps[i].label);
-    k->setHelp(ps[i].help);
-    k->setValue((float)knobFromStored(*ps[i].scale, ps[i].raw));
-    k->onChange = [this, sc = ps[i].scale, param = ps[i].param](float v) {
-      const double real = knobToStored(*sc, (double)v);
-      this->services().chain.setBlockParam(blockId(), param, real);
-      if (param == "delayBpm") {
-        this->block_.delayBpm = real;
-        this->updateSyncLabel();
-      }
-      if (param == "delaySubdivision")
-        this->block_.delaySubdivision = (int)real;
-    };
-  }
   // Volume has 1 param, wave 2 — the A/B/C slots are only meaningful for the
   // 3+ param faces, so guard the reads (scaleA_/paramA_ & friends are
   // assigned-only legacy; nothing re-reads them).
@@ -338,6 +309,18 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     // 2026-10-17 PLT face v2: Dwell/In re-shown in row 2 col 1 (always visible now).
     addAndMakeVisible(output_);
   }
+  // The add-order slot map (mirrors wireEffectKnobs' knobAt): param i lives
+  // in slot i, i>=5 riding sig/mod/F/G/H (reverb's full-tile 5/6 swap to
+  // H/F included).
+  Knob* ctorKnobs[5] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_};
+  auto knobAt = [=](int i) -> Knob* {
+    if (block_.effectKind == "reverb" && !compact_ && i == 5)
+      return &knobH_;  // Mod (row 1, right end)
+    if (block_.effectKind == "reverb" && !compact_ && i == 6)
+      return &knobF_;  // LoCut
+    return i < 5 ? ctorKnobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
+                        : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : &knobH_))));
+  };
   for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i)
     addAndMakeVisible(*knobAt(i));  // comp row 2: SC + PUNCH ride sigKnob_/modKnob_
   // Waveform strip (Phase C): full conv tiles only. Refreshed on every
@@ -772,7 +755,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       const int n = Reverb::numTypes(m);
       juce::PopupMenu menu;
       for (int i = 0; i < n; ++i)
-        menu.addItem(i + 1, juce::String(compactReverbTypeName(m, i)) + " — " + reverbTypeBlurb(m, i),
+        menu.addItem(i + 1, juce::String(compactReverbTypeName(m, i)) + " - " + reverbTypeBlurb(m, i),
                      true, (i == cur));
       menu.showMenuAsync(
           juce::PopupMenu::Options().withTargetComponent(typeCycle_),
@@ -1053,6 +1036,45 @@ void EffectTile::togglePower() {
   repaint();
 }
 
+void EffectTile::wireEffectKnobs() {
+  Knob* knobs[5] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_};
+  const std::vector<EffectParams> ps = paramsFor(block_, compact_);
+  auto knobAt = [=](int i) -> Knob* {
+    // Reverb full tile: index 5 = shared Mod -> knobH_ (row 1, 6-col even
+    // layout), index 6 = Dry -> knobF_ (row 2) -- NOT sigKnob_/modKnob_,
+    // which carry the per-mode Sig A/B (wired in resized(), not the param list).
+    if (block_.effectKind == "reverb" && !compact_ && i == 5)
+      return &knobH_;  // Mod (row 1, right end)
+    if (block_.effectKind == "reverb" && !compact_ && i == 6)
+      return &knobF_;  // LoCut
+    // studioCompressor full tile: the default map binds ps[0..8] to
+    // A,B,C,D,E,sig,mod,F,G -- the face's 9 effect cells. The ps list's last
+    // 6 (SC HP, Lo Freq, Mid Freq, Mid Gain, Mid Q, Hi Freq) are deliberately
+    // node-strip-only: the 224px tile has no third knob row, so the strip's
+    // 2x9 grid is their home (supervisor decision, 2026-11-28).
+    return i < 5 ? knobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
+                    : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : &knobH_))));
+  };
+  for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i) {
+    Knob* k = knobAt(i);
+    k->setScale(ps[i].scale);
+    k->setSteps(ps[i].scale->steps);  // detent-click for stepped scales (Ratio/LFO/Div/PUNCH)
+    k->setLabel(ps[i].label);
+    k->setHelp(ps[i].help);
+    k->setValue((float)knobFromStored(*ps[i].scale, ps[i].raw));
+    k->onChange = [this, sc = ps[i].scale, param = ps[i].param](float v) {
+      const double real = knobToStored(*sc, (double)v);
+      this->services().chain.setBlockParam(blockId(), param, real);
+      if (param == "delayBpm") {
+        this->block_.delayBpm = real;
+        this->updateSyncLabel();
+      }
+      if (param == "delaySubdivision")
+        this->block_.delaySubdivision = (int)real;
+    };
+  }
+}
+
 void EffectTile::syncKnobs() {
 
   mix_.setValue((float)block_.params.mix);
@@ -1065,6 +1087,12 @@ void EffectTile::syncKnobs() {
   // Slot order mirrors the constructor's knobAt: param i lives in slot i,
   // with i>=5 riding sig/mod/F/G/H (the compact conv's Dry/Width land there,
   // not in knobD_/E -- keep the two passes agreeing).
+  // Re-wire the face knobs (scale pointer, detents, label, help, onChange)
+  // on EVERY resync: the studioCompressor's Thr/Ratio/Atk/Rel scales are
+  // mode-aware (scales::scThreshold(mode) & co.), so a mode change must
+  // re-point them here or the readout stays in the OLD mode's domain (and
+  // the onChange lambda converts writes through the stale scale).
+  wireEffectKnobs();
   const std::vector<EffectParams> ps = paramsFor(block_, compact_);
   for (int i = 0; i < numParams_ && i < (int)ps.size() && i < 10; ++i) {
     // 2026-10-17 PLT face v2 (full tile): i=5 Mod->knobH_, i=6 LoCut->knobF_
