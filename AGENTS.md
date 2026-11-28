@@ -149,6 +149,25 @@ LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests
   sharpness/click metric (derivative RMS, transient hunt). Pin the useful
   ones as tests. Full protocol (stimuli, deciding metrics per artifact class,
   probe matrix, diagnostic tree): `docs/agents/audio-testing.md`.
+- **New-effect acceptance checklist — MANDATORY before declaring a new
+  effect done** (user rule 2026-11-28, Studio Compressor): every item that
+  applies must have concrete evidence (screenshots + numbers), not "it
+  compiles":
+  - **Screenshots in the app**: the effect on the NODE STRIP and its gallery
+    tile (TileShot / UiTestbed under Xvfb).
+  - **Drive every knob in-app** (chain `setBlockParam`, param 0 vs 1, same
+    signal): report a live/inert table per mode. A param may be inert in a
+    mode only if the engine has no such control there — say which.
+  - **Modes differ** (only if the effect has modes): render the same signal
+    in every mode, pairwise max-diff matrix — every off-diagonal > 1e-4.
+    Two identical modes = bug.
+  - **Add-menu present**: the effect is in the node-block "Add" menu
+    (AddTile) and node palette (NodeModel) — show the menu screenshot.
+  - **Mode persistence** (only if the effect has modes): a selected mode +
+    non-default params survive close→reopen through the REAL autosave path
+    (serialize to state → restore into a fresh processor → mode/params
+    match and the render matches that mode). Default block restores to
+    mode 0.
 - **JUCE 9.0.3 (fork) API traps, measured 2026-10-20:**
   - `juce::MemoryOutputStream` has NO `(void*, size_t)` default-arg trap you'd expect —
     `juce::MemoryOutputStream out(nullptr, false)` silently matches the
