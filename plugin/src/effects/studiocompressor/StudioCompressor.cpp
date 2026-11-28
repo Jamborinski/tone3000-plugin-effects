@@ -41,6 +41,8 @@ const char* StudioCompressor::modeName(int index)
 void StudioCompressor::prepare(double sampleRate)
 {
   engine_.prepare(sampleRate, 2048);
+  postEq[0].setSampleRate(sampleRate);
+  postEq[1].setSampleRate(sampleRate);
   prepared_ = true;
   setParams(params_);
 }
@@ -48,6 +50,8 @@ void StudioCompressor::prepare(double sampleRate)
 void StudioCompressor::reset()
 {
   engine_.reset();
+  postEq[0].reset();
+  postEq[1].reset();
 }
 
 void StudioCompressor::setParams(const Params& p)
@@ -59,6 +63,12 @@ void StudioCompressor::setParams(const Params& p)
 
   const int mode = std::clamp(p.mode, 0, kNumModes - 1);
   e.setMode(mode);
+  // Zero-latency toggle: the engine's host-latency pad (its
+  // setHostLatencyPadding control) delays every mode's output up to the
+  // deepest mode's base latency so the report is mode-invariant. Off by
+  // default (zeroLatency = 1.0): the pad stage is bypassed and the output
+  // carries no added pad samples.
+  e.setHostLatencyPadding(p.zeroLatency <= 0.5);
   // The internal Mix is hardwired to 100%: it is redundant with the
   // block-level Mix (the block's wet/dry law), so the UI knob was removed
   // and p.mix is no longer driven to the engine (the Params field stays for
@@ -147,6 +157,24 @@ void StudioCompressor::setParams(const Params& p)
       e.setParameter(P::MbMix, 100.0f);
       break;
   }
+
+  // Sidechain HP: detector-only, 0 -> Off, (0,1] -> 20..500 Hz log. Applies in
+  // OPTO/VCA/BUS/DIGITAL/MULTIBAND (the engine's modeHasSidechainHP gate).
+  e.setParameter(P::SidechainHP,
+                 p.scHp <= 0.0 ? 0.0f : logMap(p.scHp, 20.0f, 500.0f));
+
+  // Post-EQ targets (the stage smooths to them at audio rate).
+  {
+    const float lowHz = logMap(p.eqLowFreq, 30.0f, 400.0f);
+    const float lowDb = static_cast<float>(p.eqLowGain - 0.5) * 24.0f;
+    const float midHz = logMap(p.eqMidFreq, 200.0f, 5000.0f);
+    const float midDb = static_cast<float>(p.eqMidGain - 0.5) * 24.0f;
+    const float midQ = 0.5f + static_cast<float>(p.eqMidQ) * 3.5f;
+    const float highHz = logMap(p.eqHighFreq, 2000.0f, 16000.0f);
+    const float highDb = static_cast<float>(p.eqHighGain - 0.5) * 24.0f;
+    for (auto& eq : postEq)
+      eq.setTargets(lowHz, lowDb, midHz, midDb, midQ, highHz, highDb);
+  }
 }
 
 void StudioCompressor::setLane(int lane)
@@ -170,6 +198,15 @@ void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
 
   engine_.processBlock(in.data(), out.data(), numChannels, numSamples);
 
+  // Post-EQ: per-channel low shelf / mid peak / high shelf on the engine
+  // output (transparent at the 0 dB defaults, true-bypassed per band).
+  for (int ch = 0; ch < numChannels; ++ch) {
+    auto& eq = postEq[static_cast<size_t>(ch)];
+    float* data = out[ch];
+    for (int i = 0; i < numSamples; ++i)
+      data[i] = eq.process(data[i]);
+  }
+
   // Output guard: the core sanitizes its inputs, but makeup + drive can push
   // the output hard; replace any non-finite sample with silence.
   for (int ch = 0; ch < numChannels; ++ch) {
@@ -182,5 +219,9 @@ void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
 
 int StudioCompressor::latencySamples() const
 {
-  return prepared_ ? engine_.getLatencySamples() : 0;
+  if (!prepared_) return 0;
+  // Only the pad's contribution is reported: off by default (true zero
+  // latency); on, the SR-dependent pad length (73 @44.1/48 kHz, 79 @88.2/96,
+  // 91 @176.4/192) read from the engine, not hardcoded.
+  return params_.zeroLatency <= 0.5 ? engine_.getMaximumLatencyPaddingSamples() : 0;
 }

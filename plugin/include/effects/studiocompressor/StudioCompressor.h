@@ -1,6 +1,11 @@
 #pragma once
+#include <algorithm>
+#include <array>
+
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include "dsp/SCFilters.hpp"
+#include "dsp/SCSmoothed.hpp"
 #include "engine/MultiCompDSP.hpp"
 
 /**
@@ -49,6 +54,159 @@
  * prepare()). The engine keeps its internal mix, so process() replaces the
  * buffer contents with the (mixed) output and only guards non-finite samples.
  */
+// Post-EQ: a low shelf, a mid peak and a high shelf in series, applied to the
+// engine output per channel. All frequency/gain/Q values are SmoothedValue
+// (tau 0.02 s) so parameter moves never zipper; coefficients are re-designed
+// only when a smoothed value's bits actually move (last-applied cache).
+//
+// Each band is true-bypassed with a click-free crossfade: a SmoothedValue
+// blend (tau 0.02 s) targets 1 when |gainDb| > 0.05 and 0 otherwise. At
+// 0 dB the band's coefficients are the exact identity (verified for the RBJ
+// shelf/peak at A = 1), so y = w*filter + (1-w)*x is click-free by
+// construction at both ends of the fade; when the blend decays to
+// <= 0.0005 with target 0 the band is bypassed outright (no biquad
+// processing, zero phase and CPU).
+class PostEq {
+ public:
+  static constexpr float kShelfQ = 0.707f;
+  static constexpr float kOffBlend = 0.0005f;
+  static constexpr float kTau = 0.02f;
+
+  void setSampleRate(double fs) noexcept
+  {
+    fs_ = fs;
+    low_.reset();
+    mid_.reset();
+    high_.reset();
+    fLow_.prepare(fs, kTau);
+    gLow_.prepare(fs, kTau);
+    fMid_.prepare(fs, kTau);
+    gMid_.prepare(fs, kTau);
+    qMid_.prepare(fs, kTau);
+    fHigh_.prepare(fs, kTau);
+    gHigh_.prepare(fs, kTau);
+    bLow_.prepare(fs, kTau);
+    bMid_.prepare(fs, kTau);
+    bHigh_.prepare(fs, kTau);
+  }
+
+  void setTargets(float lowHz, float lowDb, float midHz, float midDb, float midQ,
+                  float highHz, float highDb) noexcept
+  {
+    fLow_.setTarget(lowHz);
+    gLow_.setTarget(lowDb);
+    fMid_.setTarget(midHz);
+    gMid_.setTarget(midDb);
+    qMid_.setTarget(midQ);
+    fHigh_.setTarget(highHz);
+    gHigh_.setTarget(highDb);
+    bLow_.setTarget(std::abs(lowDb) > 0.05f ? 1.0f : 0.0f);
+    bMid_.setTarget(std::abs(midDb) > 0.05f ? 1.0f : 0.0f);
+    bHigh_.setTarget(std::abs(highDb) > 0.05f ? 1.0f : 0.0f);
+  }
+
+  // Snap every smoothed value onto its target and re-derive the coefficients:
+  // prepare() (fresh rate, no ramp) and reset() (clear state) both want this.
+  void snapToTargets() noexcept
+  {
+    fLow_.snap(fLow_.targetValue());
+    gLow_.snap(gLow_.targetValue());
+    fMid_.snap(fMid_.targetValue());
+    gMid_.snap(gMid_.targetValue());
+    qMid_.snap(qMid_.targetValue());
+    fHigh_.snap(fHigh_.targetValue());
+    gHigh_.snap(gHigh_.targetValue());
+    bLow_.snap(bLow_.targetValue());
+    bMid_.snap(bMid_.targetValue());
+    bHigh_.snap(bHigh_.targetValue());
+    lastLowF_ = fLow_.value();
+    lastLowG_ = gLow_.value();
+    low_.setCoeffs(studiocomp::Biquad::shelf(fs_, fLow_.value(), gLow_.value(), kShelfQ, false));
+    lastMidF_ = fMid_.value();
+    lastMidG_ = gMid_.value();
+    lastMidQ_ = qMid_.value();
+    mid_.setCoeffs(studiocomp::Biquad::peak(fs_, fMid_.value(), gMid_.value(), qMid_.value()));
+    lastHighF_ = fHigh_.value();
+    lastHighG_ = gHigh_.value();
+    high_.setCoeffs(studiocomp::Biquad::shelf(fs_, fHigh_.value(), gHigh_.value(), kShelfQ, true));
+  }
+
+  void reset() noexcept
+  {
+    low_.reset();
+    mid_.reset();
+    high_.reset();
+    snapToTargets();
+  }
+
+  float process(float x) noexcept
+  {
+    x = bandLow(x);
+    x = bandMid(x);
+    x = bandHigh(x);
+    return x;
+  }
+
+ private:
+  // Advance a band's smoothers, re-designing the coefficients only when a
+  // smoothed value's bits moved (last-applied cache), then run the
+  // true-bypass crossfade for one sample.
+  float bandLow(float x) noexcept
+  {
+    const float f = fLow_.next();
+    const float g = gLow_.next();
+    if (f != lastLowF_ || g != lastLowG_) {
+      lastLowF_ = f;
+      lastLowG_ = g;
+      low_.setCoeffs(studiocomp::Biquad::shelf(fs_, f, g, kShelfQ, false));
+    }
+    const float w = bLow_.next();
+    if (bLow_.targetValue() <= 0.5f && w <= kOffBlend)
+      return x;  // true bypass: the biquad does not run at all
+    return w * low_.process(x) + (1.0f - w) * x;
+  }
+
+  float bandMid(float x) noexcept
+  {
+    const float f = fMid_.next();
+    const float g = gMid_.next();
+    const float q = qMid_.next();
+    if (f != lastMidF_ || g != lastMidG_ || q != lastMidQ_) {
+      lastMidF_ = f;
+      lastMidG_ = g;
+      lastMidQ_ = q;
+      mid_.setCoeffs(studiocomp::Biquad::peak(fs_, f, g, q));
+    }
+    const float w = bMid_.next();
+    if (bMid_.targetValue() <= 0.5f && w <= kOffBlend)
+      return x;
+    return w * mid_.process(x) + (1.0f - w) * x;
+  }
+
+  float bandHigh(float x) noexcept
+  {
+    const float f = fHigh_.next();
+    const float g = gHigh_.next();
+    if (f != lastHighF_ || g != lastHighG_) {
+      lastHighF_ = f;
+      lastHighG_ = g;
+      high_.setCoeffs(studiocomp::Biquad::shelf(fs_, f, g, kShelfQ, true));
+    }
+    const float w = bHigh_.next();
+    if (bHigh_.targetValue() <= 0.5f && w <= kOffBlend)
+      return x;
+    return w * high_.process(x) + (1.0f - w) * x;
+  }
+
+  studiocomp::Biquad low_, mid_, high_;
+  studiocomp::SmoothedValue fLow_, gLow_, fMid_, gMid_, qMid_, fHigh_, gHigh_;
+  studiocomp::SmoothedValue bLow_, bMid_, bHigh_;
+  double fs_ = 44100.0;
+  float lastLowF_ = 0.0f, lastLowG_ = 0.0f;
+  float lastMidF_ = 0.0f, lastMidG_ = 0.0f, lastMidQ_ = 0.0f;
+  float lastHighF_ = 0.0f, lastHighG_ = 0.0f;
+};
+
 class StudioCompressor {
  public:
   static constexpr int kNumModes = 8;
@@ -65,6 +223,20 @@ class StudioCompressor {
     double mix = 1.0;       // 0..1 -> 0..100 % dry/wet (core-applied)
     double knee = 0.5;      // 0..1 -> 0..20 dB (Digital only)
     double drive = 0.0;     // 0..1 -> mode input gain (FET/Studio VCA)
+    // Zero-latency toggle: 1.0 = the engine's mode-equalising latency pad is
+    // OFF (default; the output carries no added pad samples), 0.0 = pad ON
+    // (a fixed 73/79/91-sample pad at 44.1/48, 88.2/96, 176.4/192 kHz so the
+    // reported latency never moves with the mode).
+    double zeroLatency = 1.0;  // 1.0 = pad OFF (default), 0.0 = pad ON
+    // Post-EQ + sidechain HP (defaults = transparent: 0 dB gains, SC HP off).
+    double scHp = 0.0;        // 0 -> Off; (0,1] -> 20..500 Hz log (detector only)
+    double eqLowFreq = 0.465; // 0..1 -> 30..400 Hz log (0.465 ~= 100 Hz)
+    double eqLowGain = 0.5;   // 0..1 -> -12..+12 dB
+    double eqMidFreq = 0.5;   // 0..1 -> 200..5000 Hz log (0.5 = 1 kHz)
+    double eqMidGain = 0.5;   // 0..1 -> -12..+12 dB
+    double eqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear (0.143 ~= 1.0)
+    double eqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (0.667 ~= 8 kHz)
+    double eqHighGain = 0.5;  // 0..1 -> -12..+12 dB
   };
 
   void prepare(double sampleRate);
@@ -81,6 +253,7 @@ class StudioCompressor {
  private:
   studiocomp::MultiCompDSP engine_{};
   Params params_;
+  PostEq postEq[2];  // post-EQ, one per channel (stereo-independent)
   int lane_ = 0;
   bool prepared_ = false;
 };

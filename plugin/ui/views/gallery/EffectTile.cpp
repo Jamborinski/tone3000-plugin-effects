@@ -207,7 +207,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                        : ((block.effectKind == "fetCompressor")
                           ? (size <= gallery::kStereoTileSize ? 5 : 9) // compact: Ratio/Thresh/Attack/Release/Body; full 6-col face wires the first nine (Sag/Sat ride the node strip only)
                           : ((block.effectKind == "studioCompressor")
-                             ? (size <= gallery::kStereoTileSize ? 3 : 7) // full 6-col face: Thr/Ratio/Atk/Rel/Makeup row 1, Knee/Drive row 2 (the internal Mix is off the face)
+                             ? (size <= gallery::kStereoTileSize ? 3 : 9) // full 6-col face: Thr/Ratio/Atk/Makeup/Rel row 1, LoGain/Knee/HiGain/Drive row 2 (the 224px tile has 9 effect cells; SC HP + the 4 remaining EQ knobs ride the node strip)
                              : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
                            block.effectKind == "oceanReverb" ||
@@ -285,6 +285,11 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       return &knobH_;  // Mod (row 1, right end)
     if (block_.effectKind == "reverb" && !compact_ && i == 6)
       return &knobF_;  // LoCut — 2026-10-17 PLT face (v2: same slot, Space dropped)
+    // studioCompressor full tile: the default map binds ps[0..8] to
+    // A,B,C,D,E,sig,mod,F,G -- the face's 9 effect cells. The ps list's last
+    // 6 (SC HP, Lo Freq, Mid Freq, Mid Gain, Mid Q, Hi Freq) are deliberately
+    // node-strip-only: the 224px tile has no third knob row, so the strip's
+    // 2x9 grid is their home (supervisor decision, 2026-11-28).
     return i < 5 ? knobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
                     : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : &knobH_))));
   };
@@ -1929,15 +1934,18 @@ void EffectTile::resized() {
     modKnob_.setBounds(x, row1Y, colW, knobH);             // Pre
   } else if (studioCompressorFull) {
     // 6-col studioCompressor face: row 1 = Mix | Thr(A) | Ratio(B) | Atk(C) |
-    // Rel(D) | (open) -- the ps list binds slots in order (Thr, Ratio, Atk,
-    // Rel, Makeup, Knee, Drive -> A, B, C, D, E, sig, mod). The internal Mix
-    // was removed, so Makeup/Knee/Drive sit on row 2 (the "Makeup" label
-    // would clip in the last column).
+    // Makeup(D) | Rel(E) -- the ps list binds slots in order (Thr, Ratio,
+    // Atk, Makeup, Rel, Knee, Drive, LoGain, HiGain -> A, B, C, D, E, sig,
+    // mod, F, G). "Makeup" sits in col 4 (not the edge cell) because its
+    // 6-char label clips at the tile border. The 6 remaining params (SC HP,
+    // Lo Freq, Mid Freq, Mid Gain, Mid Q, Hi Freq) are node-strip-only: the
+    // 224px tile has no third row.
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thr
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Atk
-    knobD_.setBounds(x, row1Y, colW, knobH);               // Rel
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Makeup
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Rel
   } else if (studioReverbFull) {
     // 6-col studioreverb face: row 1 = Mix | Decay | Pre | Size | Diffuse |
     // LoCut (the core shape group on the top row; the rest of the 12 knobs
@@ -2035,14 +2043,15 @@ void EffectTile::resized() {
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // HiCut
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // LoCut
   } else if (studioCompressorFull) {
-    // 6-col studioCompressor face row 2: In | Makeup(E) | Knee(sig) |
-    // Drive(mod) | (open) | Out (the ps list binds slots in order; In/Out
-    // bracket the row). The freed F slot is empty now that the internal Mix
-    // is gone; x advances past Drive so output_ lands in the last column.
-    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Makeup
+    // 6-col studioCompressor face row 2: In | LoGain(F) | Knee(sig) |
+    // HiGain(G) | Drive(mod) | Out (the ps list binds slots in order; In/Out
+    // bracket the row). The two 7-char gain labels are separated by a short
+    // label so their text can't collide; the 6 strip-only params keep this
+    // face at 9 effect knobs -- see the knobAt() comment.
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Lo Gain
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Knee
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Hi Gain
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Drive
-    x += colW;
   } else if (studioReverbFull) {
     // 6-col studioreverb face row 2: In | HiCut | Tone | Width | ModRate | Out
     // (the ps list binds slots in order; In/Out bracket the row).

@@ -232,6 +232,15 @@ ChainItem parseItem(const juce::var& v) {
     item.studioCompressorMix = num(v["params"], "studioCompressorMix", 1.0);
     item.studioCompressorKnee = num(v["params"], "studioCompressorKnee", 0.5);
     item.studioCompressorDrive = num(v["params"], "studioCompressorDrive", 0.0);
+    item.studioCompressorZeroLatency = num(v["params"], "studioCompressorZeroLatency", 1.0);
+    item.studioCompressorScHp = num(v["params"], "studioCompressorScHp", 0.0);
+    item.studioCompressorEqLowFreq = num(v["params"], "studioCompressorEqLowFreq", 0.465);
+    item.studioCompressorEqLowGain = num(v["params"], "studioCompressorEqLowGain", 0.5);
+    item.studioCompressorEqMidFreq = num(v["params"], "studioCompressorEqMidFreq", 0.5);
+    item.studioCompressorEqMidGain = num(v["params"], "studioCompressorEqMidGain", 0.5);
+    item.studioCompressorEqMidQ = num(v["params"], "studioCompressorEqMidQ", 0.143);
+    item.studioCompressorEqHighFreq = num(v["params"], "studioCompressorEqHighFreq", 0.667);
+    item.studioCompressorEqHighGain = num(v["params"], "studioCompressorEqHighGain", 0.5);
     // StudioReverb block controls (params), all 0..1 except mode (same law
     // as the retroreverb block above: without these every resync would snap
     // the knobs back to the struct defaults).

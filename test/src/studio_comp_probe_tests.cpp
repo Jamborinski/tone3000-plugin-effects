@@ -37,19 +37,24 @@ constexpr int kLen = 24576;  // 0.51 s at 48 kHz: enough for release tails to di
 constexpr int kTail = 16384;  // measurement region (skip the 8192-sample settle)
 constexpr double kLiveEps = 1e-4;
 
-// The 8 UI params in knob order (setBlockParam names; see ProcessorChain.cpp).
-const char* const kParams[8] = {
+// The 17 UI params in knob order (setBlockParam names; see ProcessorChain.cpp):
+// the original 9 (Mode..Drive) + the SC HP + 3-band post-EQ set.
+const char* const kParams[17] = {
     "studioCompressorMode",      "studioCompressorThreshold",
     "studioCompressorRatio",     "studioCompressorAttack",
     "studioCompressorRelease",   "studioCompressorMakeup",
     "studioCompressorMix",       "studioCompressorKnee",
+    "studioCompressorDrive",     "studioCompressorScHp",
+    "studioCompressorEqLowFreq", "studioCompressorEqLowGain",
+    "studioCompressorEqMidFreq", "studioCompressorEqMidGain",
+    "studioCompressorEqMidQ",    "studioCompressorEqHighFreq",
+    "studioCompressorEqHighGain",
 };
-const char* const kParamNames[8] = {
+const char* const kParamNames[17] = {
     "Mode", "Threshold", "Ratio", "Attack", "Release", "Makeup", "Mix", "Knee",
+    "Drive", "ScHp", "LoFreq", "LoGain", "MidFreq", "MidGain", "MidQ",
+    "HiFreq", "HiGain",
 };
-// Drive is the 8th knob; kept separate because the task's matrix is
-// mode x {Mode..Knee} with Drive appended below.
-constexpr const char* kDrive = "studioCompressorDrive";
 const char* const kModeNames[8] = {
     "OPTO", "FET BLACK", "VCA", "BUS", "FET BLUE", "STUDIO VCA", "DIGITAL", "MULTIBAND"};
 
@@ -207,6 +212,21 @@ struct Cell {
 //   the block-level Mix is the sole wet/dry control); OPTO's threshold knob
 //   steers OptoPeakReduction and its makeup steers OptoGain, so both are live
 //   even though OPTO has no ratio/attack/release in the engine.
+// SC HP + 3-band EQ (p 9..16): the post-EQ sits on the wet path, which
+// carries signal in every mode (engine mix hardwired 100%, block Mix default
+// 100%) -- so the three GAIN knobs (LoGain/MidGain/HiGain) are live in every
+// mode. The FREQ knobs and MidQ are inert in this sweep by construction: the
+// sweep moves ONE param per cell while the other EQ knobs sit at their
+// transparent defaults (0 dB gains), and a shelf/bell at 0 dB gain is a
+// mathematical no-op -- moving its centre (or its Q, which only shapes a
+// 0-dB curve) changes nothing. ScHp (p9) is detector-only AND engine-gated:
+// the wrapper (StudioCompressor.cpp setParams, P::SidechainHP) notes it
+// "Applies in OPTO/VCA/BUS/DIGITAL/MULTIBAND (the engine's
+// modeHasSidechainHP gate)" -- FET BLACK / FET BLUE / STUDIO VCA never
+// consume the parameter, so the knob is inert there regardless of the
+// detector (measured maxdiff = 0 in all three). In the five gated modes the
+// 440 Hz test tone drives gain reduction, so the sweep's 500 Hz top end
+// (which attenuates the tone in the detector) is live.
 // Engine quirks found while writing this table (steady-signal inert, by
 // design):
 //   VCA Attack/Release: stored (MultiCompDSP.cpp Parameter::VcaAttack /
@@ -221,6 +241,14 @@ struct Cell {
 bool expectedLive(int mode, int p) {
   const bool isDrive = (p == 8);
   if (p == 6) return false;  // Mix: hardwired 100% in the wrapper (inert)
+  // 3-band EQ: gains live in every mode (wet path always carries signal);
+  // freqs + Q inert at the transparent 0 dB default gains (see header note).
+  if (p == 11 || p == 13 || p == 16) return true;  // LoGain / MidGain / HiGain
+  if (p == 10 || p == 12 || p == 14 || p == 15) return false;  // freqs + Q
+  if (p == 9)
+    // Engine's modeHasSidechainHP gate: FET BLACK(1) / FET BLUE(4) /
+    // STUDIO VCA(5) never consume the sidechain HP (measured: maxdiff = 0).
+    return mode != 1 && mode != 4 && mode != 5;
   switch (mode) {
     case 0:  // OPTO
       return p == 0 || p == 1 || p == 5;  // Mode, Threshold, Makeup
@@ -253,15 +281,15 @@ TEST(StudioCompProbeTest, ModeParamLiveInertTable) {
   const auto in = makeProgram();
   std::cout << "\n[studio-comp-probe] mode x param (one line per cell; live = maxdiff > 1e-4):" << std::endl;
   for (int mode = 0; mode < 8; ++mode) {
-    for (int p = 0; p < 9; ++p) {
-      const char* param = (p < 8) ? kParams[p] : kDrive;
+    for (int p = 0; p < 17; ++p) {
+      const char* param = kParams[p];
       const auto out0 = renderWith(mode, in, param, 0.0);
       const auto out1 = renderWith(mode, in, param, 1.0);
       const Cell c{tailRms(out0), tailRms(out1), maxAbsDiff(out0, out1)};
-      const bool want = (p < 8) ? expectedLive(mode, p) : expectedLive(mode, 8);
+      const bool want = expectedLive(mode, p);
       EXPECT_EQ(c.live(), want)
           << "mode " << mode << " (" << kModeNames[mode] << ") param "
-          << (p < 8 ? kParamNames[p] : "Drive") << " is " << (c.live() ? "live" : "inert")
+          << kParamNames[p] << " is " << (c.live() ? "live" : "inert")
           << " (maxdiff " << c.diff << "), expected " << (want ? "live" : "inert");
       // Boundedness: the output guard must keep every render finite.
       for (const auto& s : out1)
@@ -269,7 +297,7 @@ TEST(StudioCompProbeTest, ModeParamLiveInertTable) {
       // One self-contained line per cell (the processor's embedded DEBUG
       // prints share stdout and would shred a column layout).
       std::cout << "  cell mode=" << kModeNames[mode] << " param="
-                << (p < 8 ? kParamNames[p] : "Drive") << " rms0=" << c.rms0
+                << kParamNames[p] << " rms0=" << c.rms0
                 << " rms1=" << c.rms1 << " maxdiff=" << c.diff << " "
                 << (c.live() ? "LIVE" : "INERT") << std::endl;
     }

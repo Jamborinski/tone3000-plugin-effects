@@ -205,14 +205,35 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioCompressorRatio},
         {&scales::fraction01(), "studioCompressorAttack", "Atk", b.studioCompressorAttack,
          help::Key::studioCompressorAttack},
-        {&scales::fraction01(), "studioCompressorRelease", "Rel", b.studioCompressorRelease,
-         help::Key::studioCompressorRelease},
         {&scales::fraction01(), "studioCompressorMakeup", "Makeup", b.studioCompressorMakeup,
          help::Key::studioCompressorMakeup},
+        {&scales::fraction01(), "studioCompressorRelease", "Rel", b.studioCompressorRelease,
+         help::Key::studioCompressorRelease},
         {&scales::fraction01(), "studioCompressorKnee", "Knee", b.studioCompressorKnee,
          help::Key::studioCompressorKnee},
         {&scales::fraction01(), "studioCompressorDrive", "Drive", b.studioCompressorDrive,
          help::Key::studioCompressorDrive},
+        // SC HP + 3-band post-EQ (see StudioCompressor.h). Order = the face
+        // slot order: the first 9 entries bind to the gallery tile's 9 knob
+        // cells (A-G + sig/mod); the last 6 (SC HP, Lo Freq, Mid Freq, Mid
+        // Gain, Mid Q, Hi Freq) are node-strip-only -- the 224px tile has no
+        // third row, so the strip (2x9) is their home.
+        {&scales::eqGainDb(), "studioCompressorEqLowGain", "Lo Gain", b.studioCompressorEqLowGain,
+         help::Key::studioCompressorEqLowGain},
+        {&scales::eqGainDb(), "studioCompressorEqHighGain", "Hi Gain", b.studioCompressorEqHighGain,
+         help::Key::studioCompressorEqHighGain},
+        {&scales::scHpHz(), "studioCompressorScHp", "SC HP", b.studioCompressorScHp,
+         help::Key::studioCompressorScHp},
+        {&scales::eqLowFreqHz(), "studioCompressorEqLowFreq", "Lo Freq", b.studioCompressorEqLowFreq,
+         help::Key::studioCompressorEqLowFreq},
+        {&scales::eqMidFreqHz(), "studioCompressorEqMidFreq", "Mid Freq", b.studioCompressorEqMidFreq,
+         help::Key::studioCompressorEqMidFreq},
+        {&scales::eqGainDb(), "studioCompressorEqMidGain", "Mid Gain", b.studioCompressorEqMidGain,
+         help::Key::studioCompressorEqMidGain},
+        {&scales::eqMidQ(), "studioCompressorEqMidQ", "Mid Q", b.studioCompressorEqMidQ,
+         help::Key::studioCompressorEqMidQ},
+        {&scales::eqHighFreqHz(), "studioCompressorEqHighFreq", "Hi Freq", b.studioCompressorEqHighFreq,
+         help::Key::studioCompressorEqHighFreq},
     };
   if (k == "studioreverb")
     return {

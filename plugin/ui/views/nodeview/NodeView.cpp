@@ -1384,12 +1384,6 @@ void NodeView::resized() {
   const std::string sel = model_.selectedId;
   const auto* selB = sel.empty() ? nullptr
                                  : services_.chain.state().findBlock(sel);
-  const bool convStrip =
-      selB != nullptr && selB->isEffect
-      && (selB->effectKind == "convolution"
-          || selB->effectKind == "cabinet")  // the cabinet's IR plots take the
-      // same band above the knob row (else the 23-knob row is clipped)
-      && strip_->isVisible();
   // The NAM Amp face carries a 5-band slider row below the gain trio.
   const bool namStrip =
       selB != nullptr && selB->isNamAmp && strip_->isVisible();
@@ -1770,11 +1764,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // branch in layoutStripKnobs handles the 2-row layout.
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "studioCompressor") {
-    // StudioCompressor: 3 trio + 7 effect = 10 knobs in a 2-row strip (row 1:
-    // Mix/In/Out/Thr/Ratio/Atk/Rel, row 2: Makeup/Knee/Drive) — the
-    // studioCompFace branch in layoutStripKnobs handles the 2x7 layout. The
+    // StudioCompressor: 3 trio + 15 effect = 18 knobs in a 2-row strip
+    // (row 1: Mix/In/Out/Thr/Ratio/Atk/Rel/Makeup/Knee, row 2:
+    // Drive/LoGain/HiGain/SC HP/LoFreq/MidFreq/MidGain/MidQ/HiFreq) — the
+    // studioCompFace branch in layoutStripKnobs handles the 2x9 layout. The
     // internal Mix knob is gone (engine mix hardwired to 100%).
-    kMaxKnobs = 10;
+    kMaxKnobs = 18;
     st.setStudioCompFace(true);
   }
   std::vector<EffectParams> list;
@@ -2295,10 +2290,10 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < 7; ++i)  // row 2: knobs 5-11 in columns 0-6
       st.knobs()[5 + i]->setBounds(sx0 + i * cW, row2Y, cW, kh);
   } else if (st.studioCompFace() && n >= 10) {
-    // StudioCompressor (10 knobs): 2 rows of 7 — row 1 is the trio + Thr/
-    // Ratio/Atk/Rel, row 2 the last 3 (Makeup/Knee/Drive). Same grid math as
-    // the n>=12 branch below.
-    const int perRow = 7;
+    // StudioCompressor (18 knobs): 2 rows of 9 — row 1 is the trio + the
+    // core comp knobs, row 2 the drive + the SC HP / 3-band EQ set. Same
+    // grid math as the n>=12 branch below.
+    const int perRow = 9;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
     const int avail = st.getWidth() - 28;
@@ -3283,6 +3278,7 @@ void NodeView::stripSpaceToggle() {
   const int cur = juce::jlimit(0, 2, (int)std::round(b->studioReverbSpace));
   services_.chain.setBlockParam(id, "studioReverbSpace", (double)((cur + 1) % 3));
 }
+
 
 // Feeds the cabinet's two waveform previews + IR name lines from the
 // per-slot kernel envelopes (the gallery tile does the same via

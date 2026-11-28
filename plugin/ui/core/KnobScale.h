@@ -626,6 +626,126 @@ inline const KnobScale& compScHp() {
   return s;
 }
 
+// ── StudioCompressor SC HP + 3-band post-EQ (see StudioCompressor.h) ──────
+// All five scales store the 0..1 knob position (identity storage): the chain
+// param is normalised and the engine maps it to real units internally, so
+// knobFromStored must NOT fall back to the Hz/dB display (the snap-back the
+// gainDb()/lowCutHz() comments describe).
+
+// SC HP: detector high-pass, 0 = Off, (0..1] log over 20..500 Hz. Same
+// geometry + 2% "Off" deadzone as the NAM lowCutHz(); only the top end differs.
+inline const KnobScale& scHpHz() {
+  static const KnobScale s = [] {
+    const double lo = 20.0, ratio = 500.0 / 20.0;  // 25
+    const double dz = 0.02;  // deadzone: 0..2% -> Off
+    auto toFreq = [lo, ratio, dz](double n) {
+      const double t = juce::jlimit(0.0, 1.0, (n - dz) / (1.0 - dz));
+      return lo * std::pow(ratio, t);
+    };
+    auto fromFreq = [lo, ratio, dz](double f) {
+      const double t = std::log(f / lo) / std::log(ratio);
+      return dz + t * (1.0 - dz);
+    };
+    KnobScale k;
+    k.toDisplay = toFreq;
+    k.fromDisplay = fromFreq;
+    k.toStored = [](double n) { return n; };  // store the 0..1 knob position
+    k.fromStored = [](double d) { return d; };
+    k.format = [toFreq, dz](double n) -> juce::String {
+      if (n <= dz) return juce::String("Off");
+      const double f = toFreq(n);
+      return f < 1000.0 ? (juce::String(f, 0) + " Hz")
+                        : (juce::String(f / 1000.0, 2) + " kHz");
+    };
+    k.editText = [toFreq, dz](double n) {
+      if (n <= dz) return juce::String("0");
+      return juce::String(toFreq(n), 0);
+    };
+    return k;
+  }();
+  return s;
+}
+
+// EQ Low Freq: 30..400 Hz log (0.465 ~= 100 Hz).
+inline const KnobScale& eqLowFreqHz() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 30.0 * std::pow(400.0 / 30.0, n); },
+                       [](double d) { return std::log(d / 30.0) / std::log(400.0 / 30.0); },
+                       "Hz", 0);
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// EQ Mid Freq: 200..5000 Hz log (0.5 = 1 kHz).
+inline const KnobScale& eqMidFreqHz() {
+  static const KnobScale s = [] {
+    const double lo = 200.0, ratio = 5000.0 / 200.0;  // 25
+    auto toFreq = [lo, ratio](double n) { return lo * std::pow(ratio, n); };
+    KnobScale k;
+    k.toDisplay = toFreq;
+    k.fromDisplay = [lo, ratio](double d) { return std::log(d / lo) / std::log(ratio); };
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    k.format = [toFreq](double n) -> juce::String {
+      const double f = toFreq(n);
+      return f < 1000.0 ? (juce::String(f, 0) + " Hz")
+                        : (juce::String(f / 1000.0, 2) + " kHz");
+    };
+    k.editText = [toFreq](double n) { return juce::String(toFreq(n), 0); };
+    return k;
+  }();
+  return s;
+}
+
+// EQ High Freq: 2000..16000 Hz log (0.667 ~= 8 kHz).
+inline const KnobScale& eqHighFreqHz() {
+  static const KnobScale s = [] {
+    const double lo = 2000.0, ratio = 16000.0 / 2000.0;  // 8
+    auto toFreq = [lo, ratio](double n) { return lo * std::pow(ratio, n); };
+    KnobScale k;
+    k.toDisplay = toFreq;
+    k.fromDisplay = [lo, ratio](double d) { return std::log(d / lo) / std::log(ratio); };
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    k.format = [toFreq](double n) {
+      const double f = toFreq(n);
+      return f < 1000.0 ? (juce::String(f, 0) + " Hz")
+                        : (juce::String(f / 1000.0, 2) + " kHz");
+    };
+    k.editText = [toFreq](double n) { return juce::String(toFreq(n), 0); };
+    return k;
+  }();
+  return s;
+}
+
+// EQ Mid Q: 0.5..4.0 linear (0.143 ~= 1.0), read out as "Q x.x".
+inline const KnobScale& eqMidQ() {
+  static const KnobScale s = [] {
+    KnobScale k = linear(0.5, 4.0, "", 1);
+    k.format = [](double n) { return juce::String("Q ") + labels::toFixed(0.5 + n * 3.5, 1); };
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// EQ band gains (all three): the compTone() law (-12..+12 dB, 0.5 = 0 dB) with
+// the identity storage contract the 0..1-stored chain params need — plain
+// compTone() would write the dB reading into a 0..1 param and snap back.
+inline const KnobScale& eqGainDb() {
+  static const KnobScale s = [] {
+    KnobScale k = compTone();
+    k.toStored = [](double n) { return n; };    // identity storage (0..1)
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
 // ── FET Compressor (see FetCompressor.h) ─────────────────────────────────
 // The FET compressor is an FET-class FET feedback compressor: the RATIO button
 // (4:1/8:1/12:1/20:1/All) ties the threshold, the Attack/Release are 7

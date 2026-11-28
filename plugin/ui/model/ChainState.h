@@ -208,6 +208,15 @@ struct ChainItem {
   double studioCompressorMix = 1.0;       // 0..1 (engine dry/wet mix)
   double studioCompressorKnee = 0.5;      // 0..1 (Digital only)
   double studioCompressorDrive = 0.0;     // 0..1 (FET/Studio VCA)
+  double studioCompressorZeroLatency = 1.0; // 1.0 = latency pad OFF (default), 0.0 = ON
+  double studioCompressorScHp = 0.0;        // 0..1 (0 = Off; detector HPF 20..500 Hz)
+  double studioCompressorEqLowFreq = 0.465; // 0..1 (30..400 Hz log)
+  double studioCompressorEqLowGain = 0.5;   // 0..1 (-12..+12 dB)
+  double studioCompressorEqMidFreq = 0.5;   // 0..1 (200..5000 Hz log)
+  double studioCompressorEqMidGain = 0.5;   // 0..1 (-12..+12 dB)
+  double studioCompressorEqMidQ = 0.143;    // 0..1 (0.5..4.0 linear)
+  double studioCompressorEqHighFreq = 0.667;// 0..1 (2000..16000 Hz log)
+  double studioCompressorEqHighGain = 0.5;  // 0..1 (-12..+12 dB)
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb.
   int studioReverbMode = 0;            // 0..23 (StudioReverb::kNumModes)
   double studioReverbDecay = 0.5;     // 0..1 (tail length / depth)

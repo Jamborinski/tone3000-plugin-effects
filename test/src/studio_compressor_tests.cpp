@@ -113,6 +113,14 @@ TEST(StudioCompressorTest, ParamsEchoAndDefaults) {
   EXPECT_DOUBLE_EQ(p.mix, 1.0);
   EXPECT_DOUBLE_EQ(p.knee, 0.5);
   EXPECT_DOUBLE_EQ(p.drive, 0.0);
+  EXPECT_DOUBLE_EQ(p.scHp, 0.0);
+  EXPECT_DOUBLE_EQ(p.eqLowFreq, 0.465);
+  EXPECT_DOUBLE_EQ(p.eqLowGain, 0.5);
+  EXPECT_DOUBLE_EQ(p.eqMidFreq, 0.5);
+  EXPECT_DOUBLE_EQ(p.eqMidGain, 0.5);
+  EXPECT_DOUBLE_EQ(p.eqMidQ, 0.143);
+  EXPECT_DOUBLE_EQ(p.eqHighFreq, 0.667);
+  EXPECT_DOUBLE_EQ(p.eqHighGain, 0.5);
 
   StudioCompressor::Params q;
   q.mode = 6;
@@ -283,16 +291,17 @@ TEST(StudioCompressorTest, ResetAndReprepareClean) {
     std::cout << "  [reset] maxDiff=" << maxDiff << std::endl;
     EXPECT_LT(maxDiff, 1e-4f) << "reset()+prepare() must not change the response";
   }
-  // Latency: >= 0 unprepared, >= 0 and stable after prepare at both rates.
+  // Latency: the pad is OFF by default, so the wrapper reports 0 (true zero
+  // latency) at every rate; the report stays deterministic.
   StudioCompressor d;
   EXPECT_GE(d.latencySamples(), 0);
   d.prepare(44100.0);
   const int lat44 = d.latencySamples();
-  EXPECT_GE(lat44, 0);
+  EXPECT_EQ(lat44, 0);
   EXPECT_EQ(lat44, d.latencySamples());  // deterministic
   d.prepare(48000.0);
   const int lat48 = d.latencySamples();
-  EXPECT_GE(lat48, 0);
+  EXPECT_EQ(lat48, 0);
   EXPECT_EQ(lat48, d.latencySamples());
   std::cout << "  [latency] 44.1k=" << lat44 << " 48k=" << lat48 << std::endl;
 }
@@ -347,4 +356,536 @@ TEST(StudioCompressorTest, FullProcessor_StudioCompressorBlock_Renders) {
   EXPECT_LT(peakOut, 10.0f) << "chain output ran away";
 
   proc.releaseResources();
+}
+
+// ---------------------------------------------------------------------------
+// Post-EQ + sidechain HP
+// ---------------------------------------------------------------------------
+
+// maxdiff between two renders (same length, elementwise |a-b| max).
+float maxDiff(const std::vector<float>& a, const std::vector<float>& b) {
+  float d = 0.0f;
+  for (size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+    d = std::max(d, std::abs(a[i] - b[i]));
+  return d;
+}
+
+// The lag (in samples) at which `delayed` best matches `base` shifted back
+// by that lag (delayed[i] == base[i - lag]), searched around `expect`.
+int crossCorrLag(const std::vector<float>& delayed, const std::vector<float>& base,
+                 int expect) {
+  int bestLag = -1;
+  double bestScore = -1.0;
+  for (int lag = std::max(0, expect - (expect > 0 ? 80 : 0)); lag <= expect + 8; ++lag) {
+    double score = 0.0;
+    for (size_t i = static_cast<size_t>(lag); i < base.size(); ++i)
+      score += static_cast<double>(delayed[i]) * base[i - static_cast<size_t>(lag)];
+    if (score > bestScore) {
+      bestScore = score;
+      bestLag = lag;
+    }
+  }
+  return bestLag;
+}
+
+// maxdiff of `delayed` against `base` shifted back by `lag` (the aligned
+// region only: i in [lag, n)).
+float alignedMaxDiff(const std::vector<float>& delayed, const std::vector<float>& base,
+                     int lag) {
+  float d = 0.0f;
+  for (size_t i = static_cast<size_t>(lag); i < std::min(delayed.size(), base.size()); ++i)
+    d = std::max(d, std::abs(delayed[i] - base[i - static_cast<size_t>(lag)]));
+  return d;
+}
+
+// ---------------------------------------------------------------------------
+// Zero-latency toggle (the engine's mode-equalising latency pad)
+// ---------------------------------------------------------------------------
+
+// latencySamples() reports ONLY the pad's contribution: 0 by default (pad
+// OFF, true zero latency) at every rate; with zeroLatency = 0.0 (pad ON) the
+// SR-dependent pad length read from the engine: 73 @ 44.1/48 kHz, 79 @
+// 88.2/96, 91 @ 176.4/192.
+TEST(StudioCompressorTest, ZeroLatencyDefaultLatencyReport) {
+  StudioCompressor d;
+  d.prepare(44100.0);
+  EXPECT_EQ(d.latencySamples(), 0) << "pad OFF by default";
+  StudioCompressor::Params p;
+  p.zeroLatency = 0.0;  // pad ON
+  d.setParams(p);
+  EXPECT_EQ(d.latencySamples(), 73) << "44.1 kHz pad";
+  d.prepare(48000.0);  // re-prepare re-seeds the engine with the last params
+  EXPECT_EQ(d.latencySamples(), 73) << "48 kHz pad";
+  d.prepare(88200.0);
+  EXPECT_EQ(d.latencySamples(), 79) << "88.2 kHz pad";
+  d.prepare(176400.0);
+  EXPECT_EQ(d.latencySamples(), 91) << "176.4 kHz pad";
+  // Back to zero-latency: the report drops to 0 again.
+  p.zeroLatency = 1.0;
+  d.setParams(p);
+  EXPECT_EQ(d.latencySamples(), 0);
+}
+
+// The pad's APPLIED length for a mode: the engine pads every mode's output
+// up to the deepest mode's base latency (73 @ 44.1/48k), so the shift is
+// 73 - baseLatency(mode) (MultiCompDSP.cpp paddingForMode): 0 for OPTO (the
+// deepest, 67 anti-alias + 6 opto stage), 6 for the anti-alias-only modes
+// (base 67), and the full 73 for native-rate MULTIBAND (base 0).
+int appliedPadForMode(int mode) {
+  if (mode == 0) return 0;            // OPTO: already at the deepest base
+  if (mode == 7) return 73;           // MULTIBAND: native-rate, takes all of it
+  return 73 - 67;                     // 6: anti-alias-only base (44.1/48 kHz)
+}
+
+// The pad is a PURE shift: with an aggressive (compressing) setting in
+// OPTO/BUS/DIGITAL/MULTIBAND, the pad-ON render must equal the pad-OFF
+// render shifted by EXACTLY the mode's applied pad length (nothing else in
+// the engine is coupled to the pad). 2 s @ 44.1k sine + noise.
+TEST(StudioCompressorTest, PadOffIsPureShift) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  for (int mode : {0, 3, 6, 7}) {  // OPTO, BUS, DIGITAL, MULTIBAND
+    const int pad = appliedPadForMode(mode);
+    auto renderAt = [&](double zeroLatency) {
+      StudioCompressor d;
+      d.prepare(fs);
+      StudioCompressor::Params p;
+      p.mode = mode;
+      p.threshold = 0.0;  // lowest threshold: compresses hard in every mode
+      p.ratio = 1.0;      // max ratio
+      p.zeroLatency = zeroLatency;
+      d.setParams(p);
+      return render(d, in);
+    };
+    const auto off = renderAt(1.0);  // pad OFF (default)
+    const auto on = renderAt(0.0);   // pad ON
+    const int lag = crossCorrLag(on, off, pad);
+    const float d = alignedMaxDiff(on, off, lag);
+    std::cout << "  [pure-shift mode=" << mode << "] lag=" << lag
+              << " alignedMaxDiff=" << d << std::endl;
+    EXPECT_EQ(lag, pad) << "the pad-ON output must lag by exactly the applied pad";
+    EXPECT_LT(d, 1e-5f) << "pad-off must be the pad-on output shifted";
+  }
+}
+
+// With ALL defaults (zeroLatency = 1.0) and a gentle non-compressing signal,
+// the pad-OFF (default) render is BIT-identical to the pad-ON render shifted
+// by the mode's applied pad length, in every mode: the pad is the only
+// difference.
+TEST(StudioCompressorTest, PadOffDefaultTransparent) {
+  const double fs = 44100.0;
+  // -40 dBFS 440 Hz: no mode's detector engages at the default thresholds.
+  const auto in = makeSine(static_cast<int>(fs * 2.0), 440.0, 0.01f, fs);
+  for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
+    const int pad = appliedPadForMode(mode);
+    auto renderAt = [&](double zeroLatency) {
+      StudioCompressor d;
+      d.prepare(fs);
+      StudioCompressor::Params p;
+      p.mode = mode;
+      p.zeroLatency = zeroLatency;
+      d.setParams(p);
+      return render(d, in);
+    };
+    const auto off = renderAt(1.0);
+    const auto on = renderAt(0.0);
+    const float d = alignedMaxDiff(on, off, pad);
+    std::cout << "  [transparent mode=" << mode << "] alignedMaxDiff=" << d
+              << std::endl;
+    EXPECT_EQ(d, 0.0f) << "default pad-off must be the pad-on render shifted";
+  }
+}
+
+// Defaults are transparent: in all 8 modes, rendering a gentle (non-compressing)
+// 440 Hz tone with the new params at their defaults (scHp=0, all gains 0.5 ->
+// 0 dB, spec-default freqs/Q) must be BIT-identical to a render with scHp=1.0
+// (max, 500 Hz) -- the EQ blend is fully 0 (0 dB -> true bypass) and the sidechain
+// HP only touches the detector, which at this level changes nothing. Also
+// identical to the explicit-bypass spelling (scHp=0, gains 0.5).
+TEST(StudioCompressorTest, DefaultsAreBitTransparent) {
+  const double fs = 44100.0;
+  // -40 dBFS: ~10 dB below the tightest default threshold (multiband -30 dB),
+  // so no mode's detector engages and the SC HP cannot move any gain.
+  const auto in = makeSine(static_cast<int>(fs * 2.0), 440.0, 0.01f, fs);
+  for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
+    auto renderAt = [&](double scHp) {
+      StudioCompressor d;
+      d.prepare(fs);
+      StudioCompressor::Params p;
+      p.mode = mode;
+      p.scHp = scHp;
+      d.setParams(p);
+      return render(d, in);
+    };
+    const auto def = renderAt(0.0);           // defaults
+    const auto hpMax = renderAt(1.0);         // scHp max (500 Hz)
+    const float d = maxDiff(def, hpMax);
+    std::cout << "  [defaults mode=" << mode << "] maxDiff(scHp=0 vs 1.0)=" << d
+              << std::endl;
+    EXPECT_EQ(d, 0.0f) << "audio path must be untouched in mode " << mode;
+  }
+}
+
+// The sidechain HP filters the DETECTOR only: a 30 Hz sine at a compressing
+// level (VCA, -55 dB threshold, max ratio) renders LOUDER with scHp=1.0
+// (500 Hz) -- the low end is attenuated in the detector, so less gain
+// reduction -- with a visible difference. At a non-compressing level the
+// outputs are bit-identical (the audio path is never filtered).
+TEST(StudioCompressorTest, ScHpIsDetectorOnly) {
+  const double fs = 44100.0;
+  auto renderAt = [&](double scHp, const std::vector<float>& in) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p;
+    p.mode = 2;           // VCA
+    p.threshold = 0.0;    // -55 dB threshold: compresses hard
+    p.ratio = 1.0;        // max ratio
+    p.makeup = 0.5;       // 0 dB output
+    p.scHp = scHp;
+    d.setParams(p);
+    return render(d, in);
+  };
+
+  const auto loud = makeSine(static_cast<int>(fs * 2.0), 30.0, 0.3f, fs);
+  const auto off = renderAt(0.0, loud);
+  const auto on = renderAt(1.0, loud);
+  const float rmsOff = rms(off), rmsOn = rms(on);
+  const float loudDiff = maxDiff(off, on);
+  std::cout << "  [scHp loud] rms(off)=" << rmsOff << " rms(on)=" << rmsOn
+            << " maxDiff=" << loudDiff << std::endl;
+  EXPECT_GT(rmsOn, 1.1f * rmsOff) << "HP on the detector must reduce the gain reduction";
+  EXPECT_GT(loudDiff, 1e-3f) << "HP on vs off must visibly change the output";
+
+  // Non-compressing level (BUS threshold at its +15 dB top): the detector path
+  // is inert, so the audio must pass through identically.
+  auto renderQuiet = [&](double scHp) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p;
+    p.mode = 3;           // BUS
+    p.threshold = 1.0;    // +15 dB threshold: a -34 dBFS tone never engages
+    p.makeup = 0.5;
+    p.scHp = scHp;
+    d.setParams(p);
+    return render(d, makeSine(static_cast<int>(fs * 2.0), 30.0, 0.02f, fs));
+  };
+  const auto qOff = renderQuiet(0.0);
+  const auto qOn = renderQuiet(1.0);
+  const float qd = maxDiff(qOff, qOn);
+  std::cout << "  [scHp quiet] maxDiff=" << qd << std::endl;
+  EXPECT_EQ(qd, 0.0f) << "audio path must stay unfiltered";
+}
+
+// The SC HP gate now includes MULTIBAND: a low-frequency-dominant signal at
+// compressing settings renders differently with scHp=1.0, proving the HP
+// reaches the multiband detector path.
+TEST(StudioCompressorTest, ScHpMultiband) {
+  const double fs = 44100.0;
+  auto makeIn = [&]() {
+    auto low = makeSine(static_cast<int>(fs * 2.0), 40.0, 0.5f, fs);
+    auto noise = makeNoise(static_cast<int>(fs * 2.0), 0x5EEDu, 0.05f);
+    for (size_t i = 0; i < low.size(); ++i) low[i] += noise[i];
+    return low;
+  };
+  auto renderAt = [&](double scHp, const std::vector<float>& in) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p;
+    p.mode = 7;           // MULTIBAND
+    p.threshold = 0.0;    // -60 dB threshold: compresses
+    p.ratio = 1.0;        // 20:1
+    p.makeup = 0.5;       // 0 dB makeup
+    p.scHp = scHp;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto in = makeIn();
+  const auto off = renderAt(0.0, in);
+  const auto on = renderAt(1.0, in);
+  const float d = maxDiff(off, on);
+  std::cout << "  [scHp multiband] maxDiff=" << d << std::endl;
+  EXPECT_GT(d, 1e-3f) << "the SC HP must reach the multiband detector path";
+}
+
+// A fixed-params VCA render with no compression (threshold at 0 dB, 0 dB
+// makeup) and the post-EQ voicing: 0 dB gains unless overridden.
+std::vector<float> renderEqVoicing(const std::vector<float>& in, double fs,
+                                   StudioCompressor::Params p) {
+  p.mode = 2;           // VCA
+  p.threshold = 1.0;    // 0 dB threshold: no compression at the test levels
+  p.makeup = 0.5;       // 0 dB output
+  StudioCompressor d;
+  d.prepare(fs);
+  d.setParams(p);
+  return render(d, in);
+}
+
+// Each EQ band acts on its own tone: +12 dB low shelf (100 Hz) lifts a 100 Hz
+// tone > 1.5x; +12 dB high shelf (8 kHz) lifts an 8 kHz tone; +12 dB mid peak
+// (1 kHz, Q=1) lifts a 1 kHz tone. Selectivity sanity: an active band leaves
+// the other bands' tones within ~1 dB.
+TEST(StudioCompressorTest, EqBandsAct) {
+  const double fs = 44100.0;
+  const int n = static_cast<int>(fs * 2.0);
+  const int skip = static_cast<int>(fs * 0.5);  // drop the 0.5 s settling transient
+
+  auto check = [&](const char* what, double toneHz, float amp,
+                   const std::vector<float>& out, double minRatio) {
+    const float inRms = 0.7071f * amp;
+    const float outRms = rms(out, skip);
+    const float ratio = outRms / inRms;
+    std::cout << "  [eq " << what << "] tone=" << toneHz << " Hz ratio=" << ratio
+              << std::endl;
+    EXPECT_GT(ratio, static_cast<float>(minRatio)) << what;
+  };
+  auto checkFlat = [&](const char* what, double toneHz, float amp,
+                       const std::vector<float>& out) {
+    const float inRms = 0.7071f * amp;
+    const float ratio = rms(out, skip) / inRms;
+    std::cout << "  [eq " << what << "] flat check tone=" << toneHz << " Hz ratio="
+              << ratio << std::endl;
+    EXPECT_GT(ratio, 0.79f) << what << " must not cut the other band";
+    EXPECT_LT(ratio, 1.26f) << what << " must not boost the other band";
+  };
+
+  // Low shelf +12 dB: 100 Hz up, 8 kHz flat.
+  {
+    StudioCompressor::Params p;
+    p.eqLowGain = 1.0;  // +12 dB
+    const auto outLow = renderEqVoicing(makeSine(n, 100.0, 0.3f, fs), fs, p);
+    check("low-shelf@100", 100.0, 0.3f, outLow, 1.5);
+    const auto outHi = renderEqVoicing(makeSine(n, 8000.0, 0.3f, fs), fs, p);
+    checkFlat("low-shelf@8k", 8000.0, 0.3f, outHi);
+  }
+  // High shelf +12 dB: 8 kHz up, 100 Hz flat.
+  {
+    StudioCompressor::Params p;
+    p.eqHighGain = 1.0;  // +12 dB
+    const auto outHi = renderEqVoicing(makeSine(n, 8000.0, 0.3f, fs), fs, p);
+    check("high-shelf@8k", 8000.0, 0.3f, outHi, 1.5);
+    const auto outLow = renderEqVoicing(makeSine(n, 100.0, 0.3f, fs), fs, p);
+    checkFlat("high-shelf@100", 100.0, 0.3f, outLow);
+  }
+  // Mid peak +12 dB (1 kHz, Q=1): 1 kHz up, 100 Hz and 8 kHz flat.
+  {
+    StudioCompressor::Params p;
+    p.eqMidGain = 1.0;  // +12 dB
+    const auto outMid = renderEqVoicing(makeSine(n, 1000.0, 0.3f, fs), fs, p);
+    check("mid-peak@1k", 1000.0, 0.3f, outMid, 1.5);
+    const auto outLow = renderEqVoicing(makeSine(n, 100.0, 0.3f, fs), fs, p);
+    checkFlat("mid-peak@100", 100.0, 0.3f, outLow);
+    const auto outHi = renderEqVoicing(makeSine(n, 8000.0, 0.3f, fs), fs, p);
+    checkFlat("mid-peak@8k", 8000.0, 0.3f, outHi);
+  }
+}
+
+// Gains at 0.5 (0 dB) -> the per-band blend stays at 0, the biquads never
+// run, and the output is BIT-identical to the all-bypass render: the
+// true-bypass path is exact.
+TEST(StudioCompressorTest, EqNoonBitBypass) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  // Two fresh devices (engine state must not carry between the renders):
+  // all-default params vs the same params spelled as explicit bypass values
+  // must render sample-identically: 0 dB gains take the exact true-bypass path.
+  auto renderFresh = [&](const StudioCompressor::Params& p) {
+    StudioCompressor d;
+    d.prepare(fs);
+    d.setParams(p);
+    return render(d, in);
+  };
+  StudioCompressor::Params def;  // all defaults: gains 0.5, scHp 0
+  const auto out = renderFresh(def);
+  StudioCompressor::Params q = def;
+  q.scHp = 0.0;
+  q.eqLowGain = 0.5;
+  q.eqMidGain = 0.5;
+  q.eqHighGain = 0.5;
+  const auto outBypass = renderFresh(q);
+  const float d2 = maxDiff(out, outBypass);
+  std::cout << "  [eq-noon] maxDiff(default vs explicit bypass)=" << d2
+            << std::endl;
+  EXPECT_EQ(d2, 0.0f) << "0 dB gains must take the exact true-bypass path";
+}
+
+// Step the low-shelf gain from -12 dB to +12 dB in 12 steps (one render each)
+// over a continuous 100 Hz tone: no sample exceeds 0.6 (no impulse/click) and
+// the output is continuous (consecutive-sample delta < 0.1).
+TEST(StudioCompressorTest, EqSweepAcrossNoonNoClicks) {
+  const double fs = 44100.0;
+  // Multiple of the render helper's 4096 block: a partial final block would be
+  // zero-padded inside the helper and feed zeros into the engine's delay line.
+  const int chunk = 11 * kBlock;
+  StudioCompressor d;
+  d.prepare(fs);
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(chunk) * 12);
+  for (int step = 0; step < 12; ++step) {
+    // 12 steps from -12 dB (param 0.0) to +12 dB (param 1.0).
+    const double gain = 0.5 + (step - 5.5) / 11.0;
+    StudioCompressor::Params p;
+    p.mode = 2;           // VCA, no compression at this level
+    p.threshold = 1.0;    // 0 dB threshold
+    p.makeup = 0.5;       // 0 dB output
+    p.eqLowGain = gain;
+    d.setParams(p);
+    std::vector<float> in(chunk);
+    for (int i = 0; i < chunk; ++i) {
+      const int smp = step * chunk + i;  // phase-continuous across chunks
+      in[static_cast<size_t>(i)] =
+          0.25f * static_cast<float>(std::sin(2.0 * M_PI * 100.0 * smp / fs));
+    }
+    const auto chunkOut = render(d, in);
+    out.insert(out.end(), chunkOut.begin(), chunkOut.end());
+  }
+  float peak = 0.0f, maxDelta = 0.0f;
+  size_t maxDeltaAt = 0;
+  for (size_t i = 0; i < out.size(); ++i) {
+    peak = std::max(peak, std::abs(out[i]));
+    if (i > 0)
+      if (std::abs(out[i] - out[i - 1]) > maxDelta) {
+        maxDelta = std::abs(out[i] - out[i - 1]);
+        maxDeltaAt = i;
+      }
+  }
+  std::cout << "  [eq-sweep] peak=" << peak << " maxDelta=" << maxDelta
+            << " at " << maxDeltaAt << " (chunks of " << chunk << ")" << std::endl;
+  EXPECT_LT(peak, 0.6f) << "a step across 0 dB must not produce a click";
+  EXPECT_LT(maxDelta, 0.1f) << "the output must stay continuous across steps";
+}
+
+// Sample-rate change: prepare at 44.1 kHz, render, re-prepare at 48 kHz with
+// the same params, render -- the output stays finite and the 100 Hz tone's
+// EQ gain (relative to the same render with 0 dB EQ) is unchanged within 1 dB.
+TEST(StudioCompressorTest, EqSampleRateChange) {
+  const int n = static_cast<int>(44100.0 * 2.0);
+  const int skip = static_cast<int>(44100.0 * 0.5);
+
+  auto renderAt = [&](double fs, double lowGain) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p;
+    p.eqLowGain = lowGain;
+    d.setParams(p);
+    return render(d, makeSine(n, 100.0, 0.3f, fs));
+  };
+
+  const auto dry441 = renderAt(44100.0, 0.5);
+  const auto eq441 = renderAt(44100.0, 1.0);   // +12 dB
+  const auto dry48 = renderAt(48000.0, 0.5);
+  const auto eq48 = renderAt(48000.0, 1.0);
+  for (float s : eq48) EXPECT_TRUE(std::isfinite(s));
+
+  // Engine gain cancels in the dry/eq ratio per rate; the two rates must agree.
+  const float g441 = rms(eq441, skip) / rms(dry441, skip);
+  const float g48 = rms(eq48, skip) / rms(dry48, skip);
+  const float drift = 20.0f * std::log10(g48 / g441);
+  std::cout << "  [eq-rate] g441=" << g441 << " g48=" << g48 << " drift="
+            << drift << " dB" << std::endl;
+  EXPECT_GT(g441, 1.5f) << "+12 dB low shelf must be audible at 44.1 kHz";
+  EXPECT_LT(std::abs(drift), 1.0f) << "the EQ gain must survive the rate change";
+}
+
+// ---------------------------------------------------------------------------
+// State round trip
+// ---------------------------------------------------------------------------
+
+// The zero-latency toggle must survive a getStateInformation ->
+// setStateInformation round trip (the standalone app's exit/reload): a block
+// set to zeroLatency = 0.0 (pad ON) + mode 5 restores to 0.0 with the engine
+// padded again (its render lags a pad-OFF sibling by exactly the 48k pad);
+// a never-touched block restores to the 1.0 default.
+TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
+  const double sr = 48000.0;  // the house chain rate
+  const int blockSize = 4096;
+  const int pad48 = appliedPadForMode(5);  // STUDIO VCA: 73 - 67 = 6 @ 48 kHz
+
+  TONE3000Processor proc;
+  const std::string id = proc.addEffectBlock(EffectKind::StudioCompressor, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorZeroLatency", 0.0));  // pad ON
+  ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorMode", 5.0));         // STUDIO VCA
+  proc.prepareToPlay(sr, blockSize);
+
+  juce::MemoryBlock blob;
+  proc.getStateInformation(blob);
+  ASSERT_GT(blob.getSize(), 0);
+
+  // One row of the chain-state payload by id.
+  auto rowParam = [&](TONE3000Processor& p, const juce::String& blockId) {
+    const juce::var state = p.getChainState(-1);
+    for (const auto* laneKey : {"chain", "chainRight"})
+      if (const auto* lane = state[laneKey].getArray())
+        for (const auto& item : *lane)
+          if (item["blockId"].toString() == blockId)
+            return static_cast<double>(item["params"]["studioCompressorZeroLatency"]);
+    return -1.0;
+  };
+
+  {
+    TONE3000Processor restored;
+    restored.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+    const double v = rowParam(restored, juce::String(id));
+    std::cout << "  [round-trip] restored zeroLatency=" << v << std::endl;
+    EXPECT_DOUBLE_EQ(v, 0.0) << "the pad-ON setting must survive the round trip";
+  }
+
+  // Never-touched block: the default 1.0 (pad OFF) survives the round trip.
+  {
+    TONE3000Processor fresh;
+    const std::string id2 =
+        fresh.addEffectBlock(EffectKind::StudioCompressor, "left", 0);
+    ASSERT_FALSE(id2.empty());
+    juce::MemoryBlock blob2;
+    fresh.getStateInformation(blob2);
+    TONE3000Processor restored2;
+    restored2.setStateInformation(blob2.getData(), static_cast<int>(blob2.getSize()));
+    const double v = rowParam(restored2, juce::String(id2));
+    std::cout << "  [round-trip] never-touched zeroLatency=" << v << std::endl;
+    EXPECT_DOUBLE_EQ(v, 1.0) << "an untouched block must keep the pad-OFF default";
+  }
+
+  // The restored block's ENGINE is padded again: its render lags a pad-OFF
+  // sibling (same state, toggle flipped) by exactly the 48k pad.
+  auto renderProc = [&](TONE3000Processor& p, const std::vector<float>& in) {
+    p.prepareToPlay(sr, blockSize);
+    juce::AudioBuffer<float> buf(2, blockSize);
+    juce::MidiBuffer midi;
+    std::vector<float> out;
+    out.reserve(in.size());
+    for (size_t off = 0; off < in.size(); off += static_cast<size_t>(blockSize)) {
+      const int n = static_cast<int>(std::min<size_t>(blockSize, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+        buf.setSample(1, i, in[off + static_cast<size_t>(i)]);
+      }
+      p.processBlock(buf, midi);
+      for (int i = 0; i < n; ++i) out.push_back(buf.getSample(0, i));
+    }
+    return out;
+  };
+
+  TONE3000Processor padOn, padOff;
+  padOn.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+  padOff.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+  ASSERT_TRUE(padOff.setBlockParam(id, "studioCompressorZeroLatency", 1.0));
+
+  const auto in = [] {
+    const double fs = 48000.0;
+    const int n = static_cast<int>(fs * 2.0);
+    auto sine = makeSine(n, 440.0, 0.5f, fs);
+    auto noise = makeNoise(n, 0x5EEDu, 0.25f);
+    for (size_t i = 0; i < sine.size(); ++i)
+      sine[i] += noise[i];
+    return sine;
+  }();
+
+  const auto outOn = renderProc(padOn, in);
+  const auto outOff = renderProc(padOff, in);
+  const int lag = crossCorrLag(outOn, outOff, pad48);
+  const float d = alignedMaxDiff(outOn, outOff, lag);
+  std::cout << "  [round-trip] lag=" << lag << " alignedMaxDiff=" << d << std::endl;
+  EXPECT_EQ(lag, pad48) << "the restored pad-ON engine must lag by the applied pad";
+  EXPECT_LT(d, 1e-5f);
 }

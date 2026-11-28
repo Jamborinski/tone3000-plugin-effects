@@ -401,6 +401,15 @@ std::map<Key, String> buildTable() {
   t[Key::studioCompressorMix] = knobDesktop("Mix", "the engine's dry/wet blend: 1 = fully compressed, 0 = dry. Parallel blend with the unprocessed signal.");
   t[Key::studioCompressorKnee] = knobDesktop("Knee", "the compression knee width: 0 = hard knee, 1 = very soft. Only the Digital character has a knee; inert in the other modes.");
   t[Key::studioCompressorDrive] = knobDesktop("Drive", "the input gain into the compressor: pushes the character harder for its own breakup. Only the FET Black/Blue and Studio VCA characters use it.");
+  t[Key::studioCompressorZeroLatency] = knobDesktop("ZL", "Zero-latency: off by default removes the 73-sample engine pad. Toggle to restore it (~1.5 ms).");
+  t[Key::studioCompressorScHp] = knobDesktop("SC HP", "High-pass on the compression detector only (never the audio). Off = lows trigger fully. 20-500 Hz; raise it so rumble and boom stop driving the gain reduction.");
+  t[Key::studioCompressorEqLowFreq] = knobDesktop("Lo Freq", "the low shelf centre of the post-EQ: 30-400 Hz. Moves where the Lo Gain trim acts (node strip only).");
+  t[Key::studioCompressorEqLowGain] = knobDesktop("Lo Gain", "the low shelf gain of the post-EQ: -12..+12 dB. Darken or add body after the compression.");
+  t[Key::studioCompressorEqMidFreq] = knobDesktop("Mid Freq", "the peaking band centre of the post-EQ: 200-5000 Hz (node strip only).");
+  t[Key::studioCompressorEqMidGain] = knobDesktop("Mid Gain", "the peaking band gain of the post-EQ: -12..+12 dB. Boost presence or scoop the mids.");
+  t[Key::studioCompressorEqMidQ] = knobDesktop("Mid Q", "the peaking band width of the post-EQ: Q 0.5-4.0. Lower = broad, higher = surgical (node strip only).");
+  t[Key::studioCompressorEqHighFreq] = knobDesktop("Hi Freq", "the high shelf centre of the post-EQ: 2-16 kHz (node strip only).");
+  t[Key::studioCompressorEqHighGain] = knobDesktop("Hi Gain", "the high shelf gain of the post-EQ: -12..+12 dB. Brighten or tame the top end.");
   t[Key::addEffectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb: pick a voice in the mode combo and shape it with the two rows of controls (decay, pre-delay, size, diffusion, the low/high cut, tone, width, modulation, ducking).");
   t[Key::effectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb. The mode combo (header-left, like the other effects) picks the voice; the two rows of knobs shape the decay, tone, and modulation.");
   t[Key::studioReverbMode] = knobDesktop("Mode", "the reverb voice: one of 24 modelled studio characters. Each voice carries its own network and control response.");

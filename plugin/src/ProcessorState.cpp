@@ -304,6 +304,15 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioCompressorMix", block.studioCompressorMix, nullptr);
       blockState.setProperty("studioCompressorKnee", block.studioCompressorKnee, nullptr);
       blockState.setProperty("studioCompressorDrive", block.studioCompressorDrive, nullptr);
+      blockState.setProperty("studioCompressorZeroLatency", block.studioCompressorZeroLatency, nullptr);
+      blockState.setProperty("studioCompressorScHp", block.studioCompressorScHp, nullptr);
+      blockState.setProperty("studioCompressorEqLowFreq", block.studioCompressorEqLowFreq, nullptr);
+      blockState.setProperty("studioCompressorEqLowGain", block.studioCompressorEqLowGain, nullptr);
+      blockState.setProperty("studioCompressorEqMidFreq", block.studioCompressorEqMidFreq, nullptr);
+      blockState.setProperty("studioCompressorEqMidGain", block.studioCompressorEqMidGain, nullptr);
+      blockState.setProperty("studioCompressorEqMidQ", block.studioCompressorEqMidQ, nullptr);
+      blockState.setProperty("studioCompressorEqHighFreq", block.studioCompressorEqHighFreq, nullptr);
+      blockState.setProperty("studioCompressorEqHighGain", block.studioCompressorEqHighGain, nullptr);
       // BbdDelay (EffectKind::BbdDelay) -- all stored 0..1 except mode.
       blockState.setProperty("bbdDelayMode", block.bbdDelayMode, nullptr);
       blockState.setProperty("bbdDelayTime", block.bbdDelayTime, nullptr);
@@ -654,6 +663,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressorMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMix", 1.0)));
       block.studioCompressorKnee = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorKnee", 0.5)));
       block.studioCompressorDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorDrive", 0.0)));
+      block.studioCompressorZeroLatency =
+          static_cast<double>(blockState.getProperty("studioCompressorZeroLatency", 1.0)) > 0.5 ? 1.0 : 0.0;
+      block.studioCompressorScHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorScHp", 0.0)));
+      block.studioCompressorEqLowFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqLowFreq", 0.465)));
+      block.studioCompressorEqLowGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqLowGain", 0.5)));
+      block.studioCompressorEqMidFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqMidFreq", 0.5)));
+      block.studioCompressorEqMidGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqMidGain", 0.5)));
+      block.studioCompressorEqMidQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqMidQ", 0.143)));
+      block.studioCompressorEqHighFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighFreq", 0.667)));
+      block.studioCompressorEqHighGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighGain", 0.5)));
       // BbdDelay (all 0..1 except mode).
       block.bbdDelayMode = juce::jlimit(0, BbdDelay::kNumModes - 1, static_cast<int>(blockState.getProperty("bbdDelayMode", 0)));
       block.bbdDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime", 0.5)));

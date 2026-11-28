@@ -1575,6 +1575,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         studioCompressorAttack = 0.5, studioCompressorRelease = 0.5;
     double studioCompressorMakeup = 0.5, studioCompressorMix = 1.0,
         studioCompressorKnee = 0.5, studioCompressorDrive = 0.0;
+    double studioCompressorZeroLatency = 1.0;  // 1.0 = pad OFF (default), 0.0 = ON
+    double studioCompressorScHp = 0.0;        // 0 = Off, (0..1] -> 20..500 Hz log (detector only)
+    double studioCompressorEqLowFreq = 0.465; // 0..1 -> 30..400 Hz log
+    double studioCompressorEqLowGain = 0.5;   // 0..1 -> -12..+12 dB
+    double studioCompressorEqMidFreq = 0.5;   // 0..1 -> 200..5000 Hz log
+    double studioCompressorEqMidGain = 0.5;   // 0..1 -> -12..+12 dB
+    double studioCompressorEqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear
+    double studioCompressorEqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log
+    double studioCompressorEqHighGain = 0.5;  // 0..1 -> -12..+12 dB
 
     // StudioReverb (EffectKind::StudioReverb) -- modelled studio reverb.
     int studioReverbMode = 0;
@@ -1817,6 +1826,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.studioCompressorMix = block->studioCompressorMix;
           row.studioCompressorKnee = block->studioCompressorKnee;
           row.studioCompressorDrive = block->studioCompressorDrive;
+          row.studioCompressorZeroLatency = block->studioCompressorZeroLatency;
+          row.studioCompressorScHp = block->studioCompressorScHp;
+          row.studioCompressorEqLowFreq = block->studioCompressorEqLowFreq;
+          row.studioCompressorEqLowGain = block->studioCompressorEqLowGain;
+          row.studioCompressorEqMidFreq = block->studioCompressorEqMidFreq;
+          row.studioCompressorEqMidGain = block->studioCompressorEqMidGain;
+          row.studioCompressorEqMidQ = block->studioCompressorEqMidQ;
+          row.studioCompressorEqHighFreq = block->studioCompressorEqHighFreq;
+          row.studioCompressorEqHighGain = block->studioCompressorEqHighGain;
           row.studioReverbMode = block->studioReverbMode;
           row.studioReverbDecay = block->studioReverbDecay;
           row.studioReverbPre = block->studioReverbPre;
@@ -2146,6 +2164,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("studioCompressorMix", row.studioCompressorMix);
         params->setProperty("studioCompressorKnee", row.studioCompressorKnee);
         params->setProperty("studioCompressorDrive", row.studioCompressorDrive);
+        params->setProperty("studioCompressorZeroLatency", row.studioCompressorZeroLatency);
+        params->setProperty("studioCompressorScHp", row.studioCompressorScHp);
+        params->setProperty("studioCompressorEqLowFreq", row.studioCompressorEqLowFreq);
+        params->setProperty("studioCompressorEqLowGain", row.studioCompressorEqLowGain);
+        params->setProperty("studioCompressorEqMidFreq", row.studioCompressorEqMidFreq);
+        params->setProperty("studioCompressorEqMidGain", row.studioCompressorEqMidGain);
+        params->setProperty("studioCompressorEqMidQ", row.studioCompressorEqMidQ);
+        params->setProperty("studioCompressorEqHighFreq", row.studioCompressorEqHighFreq);
+        params->setProperty("studioCompressorEqHighGain", row.studioCompressorEqHighGain);
         params->setProperty("studioReverbMode", row.studioReverbMode);
         params->setProperty("studioReverbDecay", row.studioReverbDecay);
         params->setProperty("studioReverbPre", row.studioReverbPre);
@@ -2806,7 +2833,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioCompressorZeroLatency" || param == "studioCompressorScHp" || param == "studioCompressorEqLowFreq" || param == "studioCompressorEqLowGain" || param == "studioCompressorEqMidFreq" || param == "studioCompressorEqMidGain" || param == "studioCompressorEqMidQ" || param == "studioCompressorEqHighFreq" || param == "studioCompressorEqHighGain" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2827,7 +2854,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -3099,6 +3126,34 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->studioCompressor.setParams(block->studioCompressorParams());
   } else if (param == "studioCompressorDrive") {
     block->studioCompressorDrive = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorZeroLatency") {
+    // 0/1 toggle (1.0 = the engine's latency pad is OFF, the default).
+    block->studioCompressorZeroLatency = value > 0.5 ? 1.0 : 0.0;
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorScHp") {
+    block->studioCompressorScHp = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqLowFreq") {
+    block->studioCompressorEqLowFreq = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqLowGain") {
+    block->studioCompressorEqLowGain = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqMidFreq") {
+    block->studioCompressorEqMidFreq = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqMidGain") {
+    block->studioCompressorEqMidGain = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqMidQ") {
+    block->studioCompressorEqMidQ = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqHighFreq") {
+    block->studioCompressorEqHighFreq = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorEqHighGain") {
+    block->studioCompressorEqHighGain = juce::jlimit(0.0, 1.0, value);
     block->studioCompressor.setParams(block->studioCompressorParams());
   } else if (param == "studioReverbMode") {
     block->studioReverbMode = juce::jlimit(0, StudioReverb::kNumModes - 1, (int)value);

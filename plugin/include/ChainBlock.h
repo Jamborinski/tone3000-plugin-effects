@@ -489,12 +489,26 @@ struct ChainBlock {
   double studioCompressorMix = 1.0;        // 0..1 -> the engine's dry/wet mix
   double studioCompressorKnee = 0.5;       // 0..1 -> 0..20 dB (Digital only)
   double studioCompressorDrive = 0.0;      // 0..1 -> mode input gain (FET/Studio VCA)
+  double studioCompressorZeroLatency = 1.0; // 1.0 = latency pad OFF (default), 0.0 = ON
+  double studioCompressorScHp = 0.0;        // 0 = Off, (0..1] -> 20..500 Hz log (detector only)
+  double studioCompressorEqLowFreq = 0.465; // 0..1 -> 30..400 Hz log (~100 Hz)
+  double studioCompressorEqLowGain = 0.5;   // 0..1 -> -12..+12 dB
+  double studioCompressorEqMidFreq = 0.5;   // 0..1 -> 200..5000 Hz log (1 kHz)
+  double studioCompressorEqMidGain = 0.5;   // 0..1 -> -12..+12 dB
+  double studioCompressorEqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear (~1.0)
+  double studioCompressorEqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (~8 kHz)
+  double studioCompressorEqHighGain = 0.5;  // 0..1 -> -12..+12 dB
   StudioCompressor::Params studioCompressorParams() const {
     // ORDER MUST MATCH StudioCompressor::Params exactly (positional):
-    // {mode, threshold, ratio, attack, release, makeup, mix, knee, drive}.
+    // {mode, threshold, ratio, attack, release, makeup, mix, knee, drive,
+    //  zeroLatency, scHp, eqLowFreq, eqLowGain, eqMidFreq, eqMidGain, eqMidQ,
+    //  eqHighFreq, eqHighGain}.
     return {studioCompressorMode, studioCompressorThreshold, studioCompressorRatio,
             studioCompressorAttack, studioCompressorRelease, studioCompressorMakeup,
-            studioCompressorMix, studioCompressorKnee, studioCompressorDrive};
+            studioCompressorMix, studioCompressorKnee, studioCompressorDrive,
+            studioCompressorZeroLatency, studioCompressorScHp, studioCompressorEqLowFreq,
+            studioCompressorEqLowGain, studioCompressorEqMidFreq, studioCompressorEqMidGain,
+            studioCompressorEqMidQ, studioCompressorEqHighFreq, studioCompressorEqHighGain};
   }
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb
   // (see effects/studioreverb/StudioReverb.h). All params normalised 0..1

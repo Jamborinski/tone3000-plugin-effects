@@ -769,7 +769,8 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     // Bus SC FILTER) apply it. Elsewhere a value set on one of those faces acted
     // unseen after a mode switch.
     const bool modeHasSidechainHP = mode == MultiCompMode::Opto || mode == MultiCompMode::VCA
-        || mode == MultiCompMode::Bus || mode == MultiCompMode::Digital;
+        || mode == MultiCompMode::Bus || mode == MultiCompMode::Digital
+        || mode == MultiCompMode::Multiband;
     const float sidechainHP = modeHasSidechainHP ? params.sidechainHP.load(std::memory_order_relaxed) : 0.0f;
     // In VCA mode the SC HP control is the reference VCA compressor's PULL/SC switch: settings
     // at or above 1 Hz engage the reference's measured half-order tilt in
