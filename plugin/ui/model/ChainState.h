@@ -198,6 +198,16 @@ struct ChainItem {
   double retroReverbModDepth = 0.4;  // 0..1
   double retroReverbDirt = 0.0;      // 0..1
   double retroReverbWidth = 0.5;   // 0..1 (M/S width)
+  // StudioCompressor (EffectKind::StudioCompressor): 8-character studio comp.
+  int studioCompressorMode = 0;          // 0..7 (StudioCompressor::kNumModes)
+  double studioCompressorThreshold = 0.5; // 0..1
+  double studioCompressorRatio = 0.5;     // 0..1
+  double studioCompressorAttack = 0.5;    // 0..1
+  double studioCompressorRelease = 0.5;   // 0..1
+  double studioCompressorMakeup = 0.5;    // 0..1
+  double studioCompressorMix = 1.0;       // 0..1 (engine dry/wet mix)
+  double studioCompressorKnee = 0.5;      // 0..1 (Digital only)
+  double studioCompressorDrive = 0.0;     // 0..1 (FET/Studio VCA)
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb.
   int studioReverbMode = 0;            // 0..23 (StudioReverb::kNumModes)
   double studioReverbDecay = 0.5;     // 0..1 (tail length / depth)

@@ -262,6 +262,7 @@ const char* kindSvg(const juce::String& k) {
   if (k == "tremolo") return custom_icons::kFXTremolo;
   if (k == "compressor") return custom_icons::kFxCompressor;
   if (k == "fetCompressor") return audio_icons::kFetCompressorNode;  // the FET-compressor node art (same as the COMP FET mode)
+  if (k == "studioCompressor") return custom_icons::kFxCompressor;  // the generic compressor art (8-character studio comp)
   if (k == "reverb") return custom_icons::kFxReverb;
   if (k == "springReverb") return custom_icons::kFxSpringReverb;
   if (k == "oceanReverb") return custom_icons::kFxOceanReverb;  // the curling ocean-wave art
@@ -709,6 +710,8 @@ public:
   KernelPlot& cabPlotB() { return cabPlotB_; }
   bool studioDelayFace() const { return studioDelayFace_; }
   void setStudioDelayFace(bool f) { studioDelayFace_ = f; }
+  bool studioCompFace() const { return studioCompFace_; }
+  void setStudioCompFace(bool f) { studioCompFace_ = f; }
   juce::Label& cabIrB() { return cabIrB_; }
   juce::TextButton& settingsExport() { return settingsExport_; }
   // NAM Amp face chrome: the Load-NAM button, the EQ-position toggle, the
@@ -856,6 +859,7 @@ private:
   // + "Phase Align: Auto/Off" (no new button members).
   KernelPlot cabPlotB_;
   bool studioDelayFace_ = false;  // the StudioDelay 20-knob 2-row face (m02102)
+  bool studioCompFace_ = false;   // the StudioCompressor 10-knob 2-row face
   juce::Label cabIrB_;
   // Conv IR chrome: Load IR + Export (both right of the CONVOLUTION
   // mode bar; Start/End/curves live on the face / curve bands).
@@ -1432,7 +1436,8 @@ void NodeView::resized() {
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
-          || selB->effectKind == "fetCompressor")
+          || selB->effectKind == "fetCompressor"
+          || selB->effectKind == "studioCompressor")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
@@ -1498,6 +1503,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     }
   } else if (k == "retroreverb") {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
+  } else if (k == "studioCompressor") {
+    modeLine = StudioCompressor::modeName(b.studioCompressorMode);
   } else if (k == "studioreverb") {
     modeLine = StudioReverb::modeName(b.studioReverbMode);
     // Space-size selector on the mode line, between the voice name and the
@@ -1762,6 +1769,13 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
     // branch in layoutStripKnobs handles the 2-row layout.
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "studioCompressor") {
+    // StudioCompressor: 3 trio + 7 effect = 10 knobs in a 2-row strip (row 1:
+    // Mix/In/Out/Thr/Ratio/Atk/Rel, row 2: Makeup/Knee/Drive) — the
+    // studioCompFace branch in layoutStripKnobs handles the 2x7 layout. The
+    // internal Mix knob is gone (engine mix hardwired to 100%).
+    kMaxKnobs = 10;
+    st.setStudioCompFace(true);
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -2280,6 +2294,22 @@ void NodeView::layoutStripKnobs() {
       st.knobs()[i]->setBounds(sx0 + (2 + i) * cW, row1Y, cW, kh);
     for (int i = 0; i < 7; ++i)  // row 2: knobs 5-11 in columns 0-6
       st.knobs()[5 + i]->setBounds(sx0 + i * cW, row2Y, cW, kh);
+  } else if (st.studioCompFace() && n >= 10) {
+    // StudioCompressor (10 knobs): 2 rows of 7 — row 1 is the trio + Thr/
+    // Ratio/Atk/Rel, row 2 the last 3 (Makeup/Knee/Drive). Same grid math as
+    // the n>=12 branch below.
+    const int perRow = 7;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    for (int i = 0; i < n; ++i) {
+      const int r = i / perRow;
+      const int c = i % perRow;
+      st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
+    }
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
     // Compressor (16): 2 rows of 8.
@@ -2498,6 +2528,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "retroreverb")
     return ModeTableEntry{RetroReverb::kNumModes, "retroReverbMode",
                           [](int m) { return RetroReverb::modeName(m); }};
+  if (kind == "studioCompressor")
+    return ModeTableEntry{StudioCompressor::kNumModes, "studioCompressorMode",
+                          [](int m) { return StudioCompressor::modeName(m); }};
   if (kind == "studioreverb")
     return ModeTableEntry{StudioReverb::kNumModes, "studioReverbMode",
                           [](int m) { return StudioReverb::modeName(m); }};

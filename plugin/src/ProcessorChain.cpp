@@ -383,7 +383,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // The overdrive is a replace-in-place drive (you want the pedal's output,
   // not a blend with the dry signal), so it starts fully wet too. The FET
   // Compressor is an inline gain block (like the compressor), so 100% wet.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::BbdDelay) ? 1.0f : 0.5f;
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::BbdDelay || kind == EffectKind::StudioCompressor) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -1569,6 +1569,13 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double retroReverbBass = 0.5, retroReverbModRate = 0.25, retroReverbModDepth = 0.4;
     double retroReverbDirt = 0.0, retroReverbWidth = 0.5;
 
+    // StudioCompressor (EffectKind::StudioCompressor) -- 8-character studio comp.
+    int studioCompressorMode = 0;
+    double studioCompressorThreshold = 0.5, studioCompressorRatio = 0.5,
+        studioCompressorAttack = 0.5, studioCompressorRelease = 0.5;
+    double studioCompressorMakeup = 0.5, studioCompressorMix = 1.0,
+        studioCompressorKnee = 0.5, studioCompressorDrive = 0.0;
+
     // StudioReverb (EffectKind::StudioReverb) -- modelled studio reverb.
     int studioReverbMode = 0;
     double studioReverbDecay = 0.5, studioReverbPre = 0.2, studioReverbSize = 0.5;
@@ -1801,6 +1808,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.retroReverbModDepth = block->retroReverbModDepth;
           row.retroReverbDirt = block->retroReverbDirt;
           row.retroReverbWidth = block->retroReverbWidth;
+          row.studioCompressorMode = block->studioCompressorMode;
+          row.studioCompressorThreshold = block->studioCompressorThreshold;
+          row.studioCompressorRatio = block->studioCompressorRatio;
+          row.studioCompressorAttack = block->studioCompressorAttack;
+          row.studioCompressorRelease = block->studioCompressorRelease;
+          row.studioCompressorMakeup = block->studioCompressorMakeup;
+          row.studioCompressorMix = block->studioCompressorMix;
+          row.studioCompressorKnee = block->studioCompressorKnee;
+          row.studioCompressorDrive = block->studioCompressorDrive;
           row.studioReverbMode = block->studioReverbMode;
           row.studioReverbDecay = block->studioReverbDecay;
           row.studioReverbPre = block->studioReverbPre;
@@ -2121,6 +2137,15 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("retroReverbModDepth", row.retroReverbModDepth);
         params->setProperty("retroReverbDirt", row.retroReverbDirt);
         params->setProperty("retroReverbWidth", row.retroReverbWidth);
+        params->setProperty("studioCompressorMode", row.studioCompressorMode);
+        params->setProperty("studioCompressorThreshold", row.studioCompressorThreshold);
+        params->setProperty("studioCompressorRatio", row.studioCompressorRatio);
+        params->setProperty("studioCompressorAttack", row.studioCompressorAttack);
+        params->setProperty("studioCompressorRelease", row.studioCompressorRelease);
+        params->setProperty("studioCompressorMakeup", row.studioCompressorMakeup);
+        params->setProperty("studioCompressorMix", row.studioCompressorMix);
+        params->setProperty("studioCompressorKnee", row.studioCompressorKnee);
+        params->setProperty("studioCompressorDrive", row.studioCompressorDrive);
         params->setProperty("studioReverbMode", row.studioReverbMode);
         params->setProperty("studioReverbDecay", row.studioReverbDecay);
         params->setProperty("studioReverbPre", row.studioReverbPre);
@@ -2781,7 +2806,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2802,7 +2827,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -3048,6 +3073,33 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "retroReverbWidth") {
     block->retroReverbWidth = juce::jlimit(0.0, 1.0, value);
     block->retroReverb.setParams(block->retroReverbParams());
+  } else if (param == "studioCompressorMode") {
+    block->studioCompressorMode = juce::jlimit(0, StudioCompressor::kNumModes - 1, (int)value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorThreshold") {
+    block->studioCompressorThreshold = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorRatio") {
+    block->studioCompressorRatio = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorAttack") {
+    block->studioCompressorAttack = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorRelease") {
+    block->studioCompressorRelease = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorMakeup") {
+    block->studioCompressorMakeup = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorMix") {
+    block->studioCompressorMix = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorKnee") {
+    block->studioCompressorKnee = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
+  } else if (param == "studioCompressorDrive") {
+    block->studioCompressorDrive = juce::jlimit(0.0, 1.0, value);
+    block->studioCompressor.setParams(block->studioCompressorParams());
   } else if (param == "studioReverbMode") {
     block->studioReverbMode = juce::jlimit(0, StudioReverb::kNumModes - 1, (int)value);
     // A voice change re-seeds the mod knobs to the new voice's built-in mod

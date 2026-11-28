@@ -412,6 +412,9 @@ target_sources(${PROJECT_NAME}
         include/effects/retroreverb/RetroReverb.h
         src/effects/retroreverb/RetroReVerb.cpp
         src/effects/retroreverb/hall.cpp
+        include/effects/studiocompressor/StudioCompressor.h
+        src/effects/studiocompressor/StudioCompressor.cpp
+        src/effects/studiocompressor/engine/MultiCompDSP.cpp
         include/effects/studioreverb/StudioReverb.h
         src/effects/studioreverb/StudioReVerb.cpp
         src/effects/studioreverb/engine/SREngineCore.cpp
@@ -540,6 +543,8 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/overdrive
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/retroreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/retroreverb/engine
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studiocompressor
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studiocompressor/engine
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studioreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/src/effects/studioreverb/engine
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbd_delay

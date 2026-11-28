@@ -192,6 +192,28 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "retroReverbWidth", "Width", b.retroReverbWidth,
          help::Key::retroReverbWidth},
     };
+  if (k == "studioCompressor")
+    return {
+        // 8-character studio compressor (see StudioCompressor.h). The mode
+        // combo (header-left, like the other effects) selects the character;
+        // these are the rows of controls (all 0..1, percent display). The
+        // internal Mix knob was removed (redundant with the block-level Mix;
+        // the engine mix is hardwired to 100% in StudioCompressor::setParams).
+        {&scales::fraction01(), "studioCompressorThreshold", "Thr", b.studioCompressorThreshold,
+         help::Key::studioCompressorThreshold},
+        {&scales::fraction01(), "studioCompressorRatio", "Ratio", b.studioCompressorRatio,
+         help::Key::studioCompressorRatio},
+        {&scales::fraction01(), "studioCompressorAttack", "Atk", b.studioCompressorAttack,
+         help::Key::studioCompressorAttack},
+        {&scales::fraction01(), "studioCompressorRelease", "Rel", b.studioCompressorRelease,
+         help::Key::studioCompressorRelease},
+        {&scales::fraction01(), "studioCompressorMakeup", "Makeup", b.studioCompressorMakeup,
+         help::Key::studioCompressorMakeup},
+        {&scales::fraction01(), "studioCompressorKnee", "Knee", b.studioCompressorKnee,
+         help::Key::studioCompressorKnee},
+        {&scales::fraction01(), "studioCompressorDrive", "Drive", b.studioCompressorDrive,
+         help::Key::studioCompressorDrive},
+    };
   if (k == "studioreverb")
     return {
         // 24-voice modelled studio reverb (see StudioReverb.h). The mode

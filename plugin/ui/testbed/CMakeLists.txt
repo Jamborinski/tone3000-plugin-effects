@@ -52,6 +52,10 @@ target_sources(UiTestbed PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
     # The RetroReverb engine likewise (RetroReverb::modeName in the mode combos).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/RetroReVerb.cpp"
+    # The Studio Compressor engine likewise (StudioCompressor::modeName in the
+    # mode combos) + the multi-comp core it wraps (MultiCompDSP.cpp).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studiocompressor/StudioCompressor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studiocompressor/engine/MultiCompDSP.cpp"
     # The Spring Reverb engine impl (SpringReverb.cpp) -- same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/springreverb/SpringReverb.cpp"
     # The Ocean Reverb engine impl (OceanReverb.cpp) -- same reason.
@@ -140,6 +144,10 @@ target_sources(TileShot PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/overdrive/Overdrive.cpp"
     # ...and RetroReverb::modeName (RetroReVerb.cpp), same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/RetroReVerb.cpp"
+    # ...and StudioCompressor::modeName (StudioCompressor.cpp) + the multi-comp core
+    # it wraps (MultiCompDSP.cpp), same reason.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studiocompressor/StudioCompressor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/studiocompressor/engine/MultiCompDSP.cpp"
     # ...and the 224 engine's hall impl (RetroReVerb.cpp calls retroreverb::Hall::*).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/retroreverb/hall.cpp"
     # ...and the Spring Reverb engine impl (SpringReverb.cpp), same reason.

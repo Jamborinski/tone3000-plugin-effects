@@ -93,6 +93,10 @@ function(t3k_add_native_ui target)
         # in engine/; the xl graphs include it).
         "${T3K_UI_DIR}/../include/effects/retroreverb/engine"
         "${T3K_UI_DIR}/../include/effects/retroreverb/xl"
+        # The StudioCompressor wrapper includes the multi-comp engine core bare
+        # ("MultiCompDSP.hpp"), which pulls the dsp/ + hardware/ subdirs.
+        "${T3K_UI_DIR}/../include/effects/studiocompressor"
+        "${T3K_UI_DIR}/../include/effects/studiocompressor/engine"
         # The StudioReverb wrapper includes the srverb engine core bare
         # ("SREngineCore.hpp"); the header lives in src, not include/.
         "${T3K_UI_DIR}/../src/effects/studioreverb/engine"

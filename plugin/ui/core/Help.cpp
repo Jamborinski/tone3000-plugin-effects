@@ -391,6 +391,16 @@ std::map<Key, String> buildTable() {
   t[Key::retroReverbModDepth] = knobDesktop("ModDepth", "the modulation step depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
   t[Key::retroReverbDirt] = knobDesktop("Dirt", "the converter's analog/digital character: 0 = clean digital boundary, 1 = full analog dirt (gritty).");
   t[Key::retroReverbWidth] = knobDesktop("Width", "the stereo image width: 0 = mono, 0.5 = native, 1 = extended.");
+  t[Key::addEffectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor: OPTO, FET Black, VCA, Bus, FET Blue, Studio VCA, Digital and Multiband. Pick a character in the mode combo and shape it with the two rows of controls.");
+  t[Key::effectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor. The mode combo (header-left, like the other effects) picks the character; the two rows of knobs shape the threshold, ratio, timing, makeup and blend.");
+  t[Key::studioCompressorThreshold] = knobDesktop("Thr", "the detector threshold: higher = less compression. Each character uses its own threshold range.");
+  t[Key::studioCompressorRatio] = knobDesktop("Ratio", "the compression ratio: 0 = no gain reduction, 1 = maximum. Detent characters (FET Black/Blue, Bus) step through their hardware positions.");
+  t[Key::studioCompressorAttack] = knobDesktop("Atk", "the detector attack time: how fast the compressor starts reducing gain after the signal passes the threshold. Short = punchy, long = transparent.");
+  t[Key::studioCompressorRelease] = knobDesktop("Rel", "the detector release time: how fast the gain returns after the signal drops below the threshold.");
+  t[Key::studioCompressorMakeup] = knobDesktop("Makeup", "the output/makeup gain after compression: makes up the level the compressor took out.");
+  t[Key::studioCompressorMix] = knobDesktop("Mix", "the engine's dry/wet blend: 1 = fully compressed, 0 = dry. Parallel blend with the unprocessed signal.");
+  t[Key::studioCompressorKnee] = knobDesktop("Knee", "the compression knee width: 0 = hard knee, 1 = very soft. Only the Digital character has a knee; inert in the other modes.");
+  t[Key::studioCompressorDrive] = knobDesktop("Drive", "the input gain into the compressor: pushes the character harder for its own breakup. Only the FET Black/Blue and Studio VCA characters use it.");
   t[Key::addEffectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb: pick a voice in the mode combo and shape it with the two rows of controls (decay, pre-delay, size, diffusion, the low/high cut, tone, width, modulation, ducking).");
   t[Key::effectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb. The mode combo (header-left, like the other effects) picks the voice; the two rows of knobs shape the decay, tone, and modulation.");
   t[Key::studioReverbMode] = knobDesktop("Mode", "the reverb voice: one of 24 modelled studio characters. Each voice carries its own network and control response.");

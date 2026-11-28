@@ -1,0 +1,186 @@
+#include "StudioCompressor.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace {
+
+constexpr float clamp01(double v) noexcept
+{
+  return std::clamp(static_cast<float>(v), 0.0f, 1.0f);
+}
+
+constexpr float lerp(float lo, float hi, double t) noexcept
+{
+  return lo + (hi - lo) * static_cast<float>(t);
+}
+
+// Logarithmic sweep: t=0 -> lo, t=1 -> hi, exponential in between.
+constexpr float logMap(double t, float lo, float hi) noexcept
+{
+  const float x = clamp01(t);
+  return lo * std::pow(hi / lo, x);
+}
+
+constexpr float detent(double t, int positions) noexcept
+{
+  return static_cast<float>(std::lround(clamp01(t) * positions));
+}
+
+} // namespace
+
+const char* StudioCompressor::modeName(int index)
+{
+  static const char* const names[kNumModes] = {
+      "OPTO",       "FET BLACK", "VCA",       "BUS",
+      "FET BLUE",   "STUDIO VCA", "DIGITAL",  "MULTIBAND"};
+  return names[std::clamp(index, 0, kNumModes - 1)];
+}
+
+void StudioCompressor::prepare(double sampleRate)
+{
+  engine_.prepare(sampleRate, 2048);
+  prepared_ = true;
+  setParams(params_);
+}
+
+void StudioCompressor::reset()
+{
+  engine_.reset();
+}
+
+void StudioCompressor::setParams(const Params& p)
+{
+  params_ = p;
+  using P = studiocomp::MultiCompDSP::Parameter;
+  using MB = studiocomp::MultiCompDSP::MultibandParameter;
+  auto& e = engine_;
+
+  const int mode = std::clamp(p.mode, 0, kNumModes - 1);
+  e.setMode(mode);
+  // The internal Mix is hardwired to 100%: it is redundant with the
+  // block-level Mix (the block's wet/dry law), so the UI knob was removed
+  // and p.mix is no longer driven to the engine (the Params field stays for
+  // save compatibility). Modes with their own face mix (BUS/DIGITAL/MULTIBAND)
+  // take 100% the same way below.
+  e.setMix(100.0f);
+
+  switch (mode) {
+    case 0: // OPTO: a leveler — no threshold/ratio/attack/release in this
+            // character; threshold steers the peak reduction, makeup the Gain.
+      e.setParameter(P::OptoPeakReduction, clamp01(p.threshold) * 100.0f);
+      e.setParameter(P::OptoGain, clamp01(p.makeup) * 100.0f);
+      break;
+    case 1: // FET BLACK: ratio is a 5-position detent; release's legacy
+            // domain is 50..1100 with 50 at the SLOW stop (not a time).
+    case 4: // FET BLUE: shares FET threshold/timing/output; 11-position ratio.
+      e.setParameter(P::FetThreshold, lerp(-60.0f, 0.0f, p.threshold));
+      if (mode == 1)
+        e.setParameter(P::FetRatio, detent(p.ratio, 4));
+      else
+        e.setParameter(P::FetBlueRatio, detent(p.ratio, 10));
+      e.setParameter(P::FetAttack, logMap(p.attack, 0.02f, 80.0f));
+      e.setParameter(P::FetRelease, lerp(50.0f, 1100.0f, p.release));
+      e.setParameter(P::FetOutput, lerp(-20.0f, 20.0f, p.makeup));
+      e.setParameter(P::FetInput, lerp(0.0f, 20.0f, p.drive));
+      break;
+    case 2: // VCA: threshold -55..0 dB; ratio is the measured compress-law
+            // knob position 0..100 (1:1 .. INF).
+      e.setParameter(P::VcaThreshold,
+                     lerp(studiocomp::vcaLaw::kThresholdMinDb,
+                          studiocomp::vcaLaw::kThresholdMaxDb, p.threshold));
+      e.setParameter(P::VcaRatio, clamp01(p.ratio) * 100.0f);
+      e.setParameter(P::VcaAttack, logMap(p.attack, 0.1f, 50.0f));
+      e.setParameter(P::VcaRelease, logMap(p.release, 10.0f, 5000.0f));
+      e.setParameter(P::VcaOutput, lerp(-20.0f, 20.0f, p.makeup));
+      break;
+    case 3: // BUS: console detents — 3 ratio, 6 attack, 5 release positions;
+            // drive steers the input headroom detent (4 dB steps).
+      e.setParameter(P::BusThreshold, lerp(-30.0f, 15.0f, p.threshold));
+      e.setParameter(P::BusRatio, detent(p.ratio, 2));
+      e.setParameter(P::BusAttack, detent(p.attack, 5));
+      e.setParameter(P::BusRelease, detent(p.release, 4));
+      e.setParameter(P::BusMakeup, lerp(0.0f, 20.0f, p.makeup));
+      e.setParameter(P::BusHeadroom, detent(p.drive, 6));
+      // BUS applies its Mix on its own face; the global Mix stays out of it
+      // (MultiCompDSP.cpp: globalMixTarget), so the wrapper's mix must drive
+      // the mode's own mix param. Hardwired 100% (internal Mix removed from
+      // the UI; the block-level Mix is the sole wet/dry control).
+      e.setParameter(P::BusMix, 100.0f);
+      break;
+    case 5: // STUDIO VCA.
+      e.setParameter(P::StudioVcaThreshold, lerp(-50.0f, 20.0f, p.threshold));
+      e.setParameter(P::StudioVcaRatio, logMap(p.ratio, 1.0f, 50.0f));
+      e.setParameter(P::StudioVcaAttack, logMap(p.attack, 0.1805f, 75.0f));
+      e.setParameter(P::StudioVcaRelease, logMap(p.release, 100.0f, 4000.0f));
+      e.setParameter(P::StudioVcaOutput, lerp(-20.0f, 40.0f, p.makeup));
+      e.setParameter(P::StudioVcaInput, lerp(-18.0f, 18.0f, p.drive));
+      break;
+    case 6: // DIGITAL: the only mode with a knee.
+      e.setParameter(P::DigitalThreshold, lerp(-60.0f, 0.0f, p.threshold));
+      e.setParameter(P::DigitalRatio, logMap(p.ratio, 1.0f, 100.0f));
+      e.setParameter(P::DigitalKnee, lerp(0.0f, 20.0f, p.knee));
+      e.setParameter(P::DigitalAttack, logMap(p.attack, 0.01f, 500.0f));
+      e.setParameter(P::DigitalRelease, logMap(p.release, 1.0f, 5000.0f));
+      e.setParameter(P::DigitalOutput, lerp(-24.0f, 24.0f, p.makeup));
+      // Like BUS, DIGITAL mixes on its own face (digitalMixRamp); without
+      // this the mode's mix stays at its 0 default and the output is dry.
+      // Hardwired 100% (internal Mix removed from the UI).
+      e.setParameter(P::DigitalMix, 100.0f);
+      break;
+    case 7: // MULTIBAND: all four bands take the same settings.
+      for (int band = 0; band < studiocomp::kMultiCompBands; ++band) {
+        e.setMultibandParameter(band, MB::Threshold,
+                                lerp(-60.0f, 0.0f, p.threshold));
+        e.setMultibandParameter(band, MB::Ratio,
+                                logMap(p.ratio, 1.0f, 20.0f));
+        e.setMultibandParameter(band, MB::Attack,
+                                logMap(p.attack, 0.1f, 100.0f));
+        e.setMultibandParameter(band, MB::Release,
+                                logMap(p.release, 10.0f, 1000.0f));
+        e.setMultibandParameter(band, MB::Makeup,
+                                lerp(-12.0f, 12.0f, p.makeup));
+      }
+      // MULTIBAND mixes through its own MB Mix; the global Mix is out of it.
+      // Hardwired 100% (internal Mix removed from the UI).
+      e.setParameter(P::MbMix, 100.0f);
+      break;
+  }
+}
+
+void StudioCompressor::setLane(int lane)
+{
+  lane_ = std::clamp(lane, 0, 1);
+}
+
+void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
+{
+  if (!prepared_ || buffer.getNumSamples() == 0)
+    return;
+
+  const int numSamples = buffer.getNumSamples();
+  const int numChannels = std::min(buffer.getNumChannels(), 2);
+  std::array<const float*, 2> in{};
+  std::array<float*, 2> out{};
+  for (int ch = 0; ch < numChannels; ++ch) {
+    in[ch] = buffer.getReadPointer(ch);
+    out[ch] = buffer.getWritePointer(ch);
+  }
+
+  engine_.processBlock(in.data(), out.data(), numChannels, numSamples);
+
+  // Output guard: the core sanitizes its inputs, but makeup + drive can push
+  // the output hard; replace any non-finite sample with silence.
+  for (int ch = 0; ch < numChannels; ++ch) {
+    auto* data = out[ch];
+    for (int i = 0; i < numSamples; ++i)
+      if (!std::isfinite(data[i]))
+        data[i] = 0.0f;
+  }
+}
+
+int StudioCompressor::latencySamples() const
+{
+  return prepared_ ? engine_.getLatencySamples() : 0;
+}

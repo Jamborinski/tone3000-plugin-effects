@@ -294,6 +294,16 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("retroReverbModRate", block.retroReverbModRate, nullptr);
       blockState.setProperty("retroReverbModDepth", block.retroReverbModDepth, nullptr);
       blockState.setProperty("retroReverbDirt", block.retroReverbDirt, nullptr);
+      // StudioCompressor (EffectKind::StudioCompressor) -- all stored 0..1 except mode.
+      blockState.setProperty("studioCompressorMode", block.studioCompressorMode, nullptr);
+      blockState.setProperty("studioCompressorThreshold", block.studioCompressorThreshold, nullptr);
+      blockState.setProperty("studioCompressorRatio", block.studioCompressorRatio, nullptr);
+      blockState.setProperty("studioCompressorAttack", block.studioCompressorAttack, nullptr);
+      blockState.setProperty("studioCompressorRelease", block.studioCompressorRelease, nullptr);
+      blockState.setProperty("studioCompressorMakeup", block.studioCompressorMakeup, nullptr);
+      blockState.setProperty("studioCompressorMix", block.studioCompressorMix, nullptr);
+      blockState.setProperty("studioCompressorKnee", block.studioCompressorKnee, nullptr);
+      blockState.setProperty("studioCompressorDrive", block.studioCompressorDrive, nullptr);
       // BbdDelay (EffectKind::BbdDelay) -- all stored 0..1 except mode.
       blockState.setProperty("bbdDelayMode", block.bbdDelayMode, nullptr);
       blockState.setProperty("bbdDelayTime", block.bbdDelayTime, nullptr);
@@ -634,6 +644,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverbModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModRate", 0.25)));
       block.retroReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModDepth", 0.4)));
       block.retroReverbDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDirt", 0.0)));
+      // StudioCompressor (all 0..1 except mode).
+      block.studioCompressorMode = juce::jlimit(0, StudioCompressor::kNumModes - 1, static_cast<int>(blockState.getProperty("studioCompressorMode", 0)));
+      block.studioCompressorThreshold = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorThreshold", 0.5)));
+      block.studioCompressorRatio = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRatio", 0.5)));
+      block.studioCompressorAttack = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorAttack", 0.5)));
+      block.studioCompressorRelease = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRelease", 0.5)));
+      block.studioCompressorMakeup = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMakeup", 0.5)));
+      block.studioCompressorMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMix", 1.0)));
+      block.studioCompressorKnee = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorKnee", 0.5)));
+      block.studioCompressorDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorDrive", 0.0)));
       // BbdDelay (all 0..1 except mode).
       block.bbdDelayMode = juce::jlimit(0, BbdDelay::kNumModes - 1, static_cast<int>(blockState.getProperty("bbdDelayMode", 0)));
       block.bbdDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime", 0.5)));
@@ -834,6 +854,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioDelay.setParams(block.studioDelayParams());
       block.overdrive.setParams(block.overdriveParams());
       block.retroReverb.setParams(block.retroReverbParams());
+      block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
       if (block.effectKind == EffectKind::StudioReverb)
         // The mod is the voice's built-in: re-seed it from the restored mode
