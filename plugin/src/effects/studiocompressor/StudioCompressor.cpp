@@ -52,10 +52,13 @@ StudioCompressor::Params StudioCompressor::defaultsForMode(int mode)
   Params p;  // global defaults: threshold/ratio/attack/release/makeup = 0.5, ...
   p.mode = std::clamp(mode, 0, kNumModes - 1);
   if (p.mode == 0) {
-    // OPTO: the additive ratio/attack/release default to the identity (off).
-    p.ratio = 0.0;
-    p.attack = 0.0;
-    p.release = 0.0;
+    // OPTO: the additive ratio/attack/release default to the RIGHT end (1.0)
+    // = the original opto behaviour (bit-identical). The left end (0.0) is
+    // gentler: ratio 0.0 = leveler off, attack/release 0.0 = maximum
+    // smoothing. See setParams for the inverted logMap(1-t, ...) mapping.
+    p.ratio = 1.0;
+    p.attack = 1.0;
+    p.release = 1.0;
   } else if (p.mode == 4) {
     // FET BLUE: the reference voicing is -10 dB threshold; 50/60 on the
     // lerp(-60,0,t) face reproduces -10.0f exactly (the previous hardwire).
@@ -137,11 +140,13 @@ void StudioCompressor::setParams(const Params& p)
     case 0: // OPTO: a leveler; threshold steers the peak reduction, makeup the
             // Gain. ratio/attack/release are ADDITIVE (the measured path has none):
             // a strict no-op at the OPTO factory defaults (defaultsForMode(0)).
+            // The face is INVERTED relative to the law (2026-11-28 re-anchor):
+            // p.ratio=1.0 (right) = original depth; p.ratio=0.0 (left) = off.
       e.setParameter(P::OptoPeakReduction, clamp01(p.threshold) * 100.0f);
       e.setParameter(P::OptoGain, clamp01(p.makeup) * 100.0f);
-      e.setParameter(P::OptoRatio, logMap(p.ratio, 1.0f, 20.0f));
-      e.setParameter(P::OptoAttack, logMap(p.attack, 0.01f, 500.0f));
-      e.setParameter(P::OptoRelease, logMap(p.release, 1.0f, 5000.0f));
+      e.setParameter(P::OptoRatio, logMap(1.0 - p.ratio, 1.0f, 20.0f));
+      e.setParameter(P::OptoAttack, logMap(1.0 - p.attack, 0.01f, 500.0f));
+      e.setParameter(P::OptoRelease, logMap(1.0 - p.release, 1.0f, 5000.0f));
       break;
     case 1: // FET BLACK: ratio is a 5-position detent; release's legacy
             // domain is 50..1100 with 50 at the SLOW stop (not a time).

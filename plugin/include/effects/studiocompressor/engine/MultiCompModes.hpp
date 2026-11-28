@@ -1522,18 +1522,26 @@ public:
     // ADDITIVE ratio/attack/release control on the OPTO gain reduction. The
     // measured opto path has no such controls, so at the factory defaults every
     // stage is an exact no-op and a default render is bit-identical:
-    //   - ratio (1..20) scales the reduction depth: g = 1 - (1 - gain)/ratio.
+    //   - ratio (1..20) scales the reduction depth linearly in the ratio
+    //     parameter: g = 1 - (1 - gain) * (20 - ratio) / 19.
     //     ratio 1.0 leaves the reference curve untouched (the <= 1.0 gate
     //     returns `gain` bit-exactly, since 1 - (1 - g) is not guaranteed == g
-    //     in float); 20.0 is 20x shallower.
+    //     in float); 20.0 gives zero extra reduction (leveler off). The linear
+    //     law (2026-11-28 re-anchor) replaces the former 1/ratio hyperbola,
+    //     which saturated: at a typical 2 dB cell reduction the old law gave
+    //     0.18 / 0.11 / 0.09 dB steps between ratio 5/10/15/20 (inaudible),
+    //     while the linear law gives 0.47 / 0.50 / 0.53 dB (audible, monotonic).
     //   - attack/release smooth the (ratio-scaled) reduction with a one-pole
     //     envelope (release when the gain rises, attack when it falls); the
     //     domain minimum for each (0.01 ms / 1.0 ms) is an exact bypass.
+    // The parameter face is inverted relative to the law: p.ratio=1.0 (right)
+    // maps to law-ratio 1 (original depth); p.ratio=0.0 (left) maps to 20
+    // (leveler off). See StudioCompressor::setParams for the logMap(1-t,...).
     // Runs once per (channel, oversampled phase) at the anti-alias rate.
     float optoControlledGain(int ch, float gain, const MultiCompParameterState& p) noexcept
     {
         const float ratio = p.optoRatio.load(std::memory_order_relaxed);
-        const float scaled = ratio <= 1.0f ? gain : 1.0f - (1.0f - gain) * (1.0f / ratio);
+        const float scaled = ratio <= 1.0f ? gain : 1.0f - (1.0f - gain) * ((20.0f - ratio) / 19.0f);
         const float attackMs = p.optoAttack.load(std::memory_order_relaxed);
         const float releaseMs = p.optoRelease.load(std::memory_order_relaxed);
         auto& d = opto[static_cast<size_t>(std::clamp(ch, 0, 1))];

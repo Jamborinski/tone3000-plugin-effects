@@ -277,9 +277,10 @@ class StudioCompressor {
   // Per-mode factory defaults (the "reset to this mode" voicing). Every mode
   // shares one Params struct, so the character-specific factory values live
   // here and are seeded onto the block on a mode change (ProcessorChain):
-  //   - OPTO: the additive ratio/attack/release default to the identity
-  //     (0.0 on each 0..1 face -> ratio 1.0, attack 0.01 ms, release 1.0 ms,
+  //   - OPTO: the additive ratio/attack/release default to the RIGHT end
+  //     (1.0 on each 0..1 face -> ratio 1.0, attack 0.01 ms, release 1.0 ms,
   //     a strict no-op), so a fresh OPTO block renders bit-identically.
+  //     The left end (0.0) is gentler: leveler off / maximum smoothing.
   //   - FET BLUE: threshold 50/60 (the lerp(-60,0,t) face's exact -10 dB, the
   //     reference voicing the engine previously hardcoded).
   //   - DIGITAL: knee 0.5 -> the reference's 10 dB soft knee (the shared knee

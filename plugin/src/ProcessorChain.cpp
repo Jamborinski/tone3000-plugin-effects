@@ -1571,14 +1571,14 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
 
     // StudioCompressor (EffectKind::StudioCompressor) -- 8-character studio comp.
     // The block starts in OPTO (mode 0): ratio/attack/release are the additive
-    // OPTO controls whose factory default is the identity (0.0), so a fresh
-    // block renders bit-identically. A mode change re-seeds the character's
+    // OPTO controls whose factory default is the RIGHT end (1.0) = the original
+    // opto behaviour (bit-identical). A mode change re-seeds the character's
     // voicing (StudioCompressor::defaultsForMode, applied in the
     // studioCompressorMode handler); threshold stays 0.5 here (FET BLUE's -10 dB
     // default is applied on entering that mode).
     int studioCompressorMode = 0;
-    double studioCompressorThreshold = 0.5, studioCompressorRatio = 0.0,
-        studioCompressorAttack = 0.0, studioCompressorRelease = 0.0;
+    double studioCompressorThreshold = 0.5, studioCompressorRatio = 1.0,
+        studioCompressorAttack = 1.0, studioCompressorRelease = 1.0;
     double studioCompressorMakeup = 0.5, studioCompressorMix = 1.0,
         studioCompressorKnee = 0.0, studioCompressorDrive = 0.0;
     double studioCompressorSag = 0.0;        // 0..1 -> 0..3 dB gain-reduction-dependent droop (0 = off)
@@ -3114,9 +3114,9 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
         juce::jlimit(0, StudioCompressor::kNumModes - 1, (int)value);
     if (scMode != block->studioCompressorMode) {
       // A mode change resets the character-specific voicing to that mode's
-      // factory defaults (OPTO's additive ratio/attack/release -> the identity;
-      // FET BLUE -> its -10 dB threshold). Not done on restore — that path sets
-      // the block fields directly from saved state.
+      // factory defaults (OPTO's additive ratio/attack/release -> the right
+      // end 1.0 = original; FET BLUE -> its -10 dB threshold). Not done on
+      // restore — that path sets the block fields directly from saved state.
       const StudioCompressor::Params d = StudioCompressor::defaultsForMode(scMode);
       block->studioCompressorThreshold = d.threshold;
       block->studioCompressorRatio = d.ratio;

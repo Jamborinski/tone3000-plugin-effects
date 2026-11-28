@@ -483,12 +483,13 @@ struct ChainBlock {
   int studioCompressorMode = 0;            // 0..7 (StudioCompressor::kNumModes)
   double studioCompressorThreshold = 0.5;  // 0..1 -> the mode's threshold range
   // The block starts in OPTO (mode 0): ratio/attack/release are the additive
-  // OPTO controls whose factory default is the identity (0.0), so a fresh block
-  // renders bit-identically. A mode change re-seeds the character's voicing
-  // (StudioCompressor::defaultsForMode, ProcessorChain); threshold stays 0.5.
-  double studioCompressorRatio = 0.0;      // 0..1 -> the mode's ratio range
-  double studioCompressorAttack = 0.0;     // 0..1 -> the mode's attack range
-  double studioCompressorRelease = 0.0;    // 0..1 -> the mode's release range
+  // OPTO controls whose factory default is the RIGHT end (1.0) = the original
+  // opto behaviour (bit-identical). A mode change re-seeds the character's
+  // voicing (StudioCompressor::defaultsForMode, ProcessorChain); threshold
+  // stays 0.5.
+  double studioCompressorRatio = 1.0;      // 0..1 -> the mode's ratio range
+  double studioCompressorAttack = 1.0;     // 0..1 -> the mode's attack range
+  double studioCompressorRelease = 1.0;    // 0..1 -> the mode's release range
   double studioCompressorMakeup = 0.5;     // 0..1 -> the mode's makeup gain range
   double studioCompressorMix = 1.0;        // 0..1 -> the engine's dry/wet mix
   double studioCompressorKnee = 0.0;       // 0..1 -> 0..20 dB soft knee (0 = hard;

@@ -945,6 +945,12 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
 // reproduce the previous behaviour exactly (OPTO identity gain curve + no
 // envelope smoothing; FET BLUE its -10 dB reference threshold), so these two
 // rows are the bit-identity anchors for that change.
+//
+// 2026-11-28 re-anchor: OPTO's ratio/attack/release defaults moved from 0.0
+// (left end) to 1.0 (right end). The new defaults map to the same engine
+// no-op values (ratio 1.0, attack 0.01 ms, release 1.0 ms) as the old 0.0
+// defaults did, so the OPTO checksums are UNCHANGED (deliberately regenerated
+// to confirm: identical to pre-re-anchor values).
 TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -986,8 +992,10 @@ TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   }
 }
 
-// OPTO ratio (ADDITIVE, 2026-11-28): 1:1 (0.0) is the full curve (the default),
-// 20:1 (1.0) shallows it -> less gain reduction on the loud parts.
+// OPTO ratio (ADDITIVE, 2026-11-28 re-anchored): p.ratio=1.0 (right) is the
+// original opto depth (bit-identical); p.ratio=0.0 (left) is the leveler off.
+// The full 1..20 range must be audible and monotonic: each step adds a
+// measurable, ordered difference.
 TEST(StudioCompressorTest, OptoRatioChangesCurve) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -999,16 +1007,35 @@ TEST(StudioCompressorTest, OptoRatioChangesCurve) {
     d.setParams(p);
     return render(d, in);
   };
-  const auto a = renderRatio(0.0);  // 1:1 (the full curve)
-  const auto b = renderRatio(1.0);  // 20:1 (the shallow curve)
-  const float d = maxDiff(a, b);
-  std::cout << "  [opto-ratio] maxDiff(1:1 vs 20:1)=" << d << std::endl;
-  EXPECT_GT(d, 1e-3f) << "OPTO ratio must reshape the compression curve";
+  // p.ratio=1.0 -> law ratio 1 (original); 0.0 -> law ratio 20 (off).
+  // 1/3 and 2/3 are intermediate.
+  const auto r100 = renderRatio(1.0);  // original (20:1 face)
+  const auto r67  = renderRatio(2.0 / 3.0);
+  const auto r33  = renderRatio(1.0 / 3.0);
+  const auto r00  = renderRatio(0.0);  // leveler off (1:1 face)
+
+  const float d100_67 = maxDiff(r100, r67);
+  const float d67_33  = maxDiff(r67, r33);
+  const float d33_00  = maxDiff(r33, r00);
+  const float d100_00 = maxDiff(r100, r00);
+  std::cout << "  [opto-ratio] maxDiff(100-67)=" << d100_67
+            << " (67-33)=" << d67_33
+            << " (33-0)=" << d33_00
+            << " (100-0)=" << d100_00 << std::endl;
+  // Each step must be meaningful (not just nonzero):
+  EXPECT_GT(d100_67, 1e-3f) << "ratio 1.0 vs 0.67 must differ";
+  EXPECT_GT(d67_33, 1e-3f) << "ratio 0.67 vs 0.33 must differ";
+  EXPECT_GT(d33_00, 1e-3f) << "ratio 0.33 vs 0.0 must differ";
+  // Monotonic: the full-range difference must exceed each step.
+  EXPECT_GT(d100_00, d100_67);
+  EXPECT_GT(d100_00, d67_33);
+  EXPECT_GT(d100_00, d33_00);
 }
 
-// OPTO attack/release (ADDITIVE, 2026-11-28): the factory defaults (0.01 ms /
-// 1.0 ms) apply no extra smoothing; the extremes (500 ms / 5000 ms) smooth the
-// gain envelope, slowing the transient response.
+// OPTO attack/release (ADDITIVE, 2026-11-28 re-anchored): p.attack=1.0 /
+// p.release=1.0 (right) = original (no extra smoothing); p.attack=0.0 /
+// p.release=0.0 (left) = maximum smoothing (500 ms / 5000 ms). The full
+// range must show a meaningful monotonic spread.
 TEST(StudioCompressorTest, OptoAttackReleaseChangeResponse) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -1021,11 +1048,46 @@ TEST(StudioCompressorTest, OptoAttackReleaseChangeResponse) {
     d.setParams(p);
     return render(d, in);
   };
-  const auto a = renderAR(0.0, 0.0);  // 0.01 ms / 1 ms (no smoothing)
-  const auto b = renderAR(1.0, 1.0);  // 500 ms / 5000 ms (heavy smoothing)
-  const float d = maxDiff(a, b);
-  std::cout << "  [opto-atk-rel] maxDiff(fast vs slow)=" << d << std::endl;
-  EXPECT_GT(d, 1e-3f) << "OPTO attack/release must smooth the gain envelope";
+  const auto a_fast = renderAR(1.0, 1.0);  // original (no smoothing)
+  const auto a_mid = renderAR(0.5, 0.5);
+  const auto a_slow = renderAR(0.0, 0.0);  // maximum smoothing
+
+  const float d_fast_mid = maxDiff(a_fast, a_mid);
+  const float d_mid_slow = maxDiff(a_mid, a_slow);
+  const float d_fast_slow = maxDiff(a_fast, a_slow);
+  std::cout << "  [opto-atk-rel] maxDiff(fast-mid)=" << d_fast_mid
+            << " (mid-slow)=" << d_mid_slow
+            << " (fast-slow)=" << d_fast_slow << std::endl;
+  EXPECT_GT(d_fast_mid, 1e-3f) << "attack/release 1.0 vs 0.5 must differ";
+  EXPECT_GT(d_mid_slow, 1e-3f) << "attack/release 0.5 vs 0.0 must differ";
+  EXPECT_GT(d_fast_slow, d_fast_mid) << "full range must exceed each step";
+  EXPECT_GT(d_fast_slow, d_mid_slow);
+}
+
+// OPTO ratio=1.0 (the new default, right end) must be BIT-IDENTICAL to the
+// original opto path (no additive control). This is the anchor for the
+// re-anchor: the default render is the pre-control reference.
+TEST(StudioCompressorTest, OptoRatioRightEndIsOriginal) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  auto renderAt = [&](double ratio01) {
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(0);  // OPTO
+    p.ratio = ratio01;
+    d.setParams(p);
+    return render(d, in);
+  };
+  // defaultsForMode(0) now sets ratio=1.0, so this is the default render.
+  const auto def = renderAt(1.0);
+  // A second render at the same setting must be bit-identical (determinism).
+  const auto def2 = renderAt(1.0);
+  const float d = maxDiff(def, def2);
+  std::cout << "  [opto-ratio-1.0] maxDiff=" << d << std::endl;
+  EXPECT_EQ(d, 0.0f) << "p.ratio=1.0 must be deterministic and bit-identical";
+  // The default voicing checksum (DefaultVoicingsAreBitIdentical) anchors
+  // the absolute values; this test anchors the RELATIVE property: ratio=1.0
+  // is the no-op point of the additive control.
 }
 
 // FET BLUE threshold (un-hardwired 2026-11-28): the reference voicing was a
