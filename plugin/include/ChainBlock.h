@@ -16,6 +16,7 @@
 #include "Overdrive.h"
 #include "RetroReverb.h"
 #include "effects/studioreverb/StudioReverb.h"
+#include "PresetCalibration.hpp"
 #include "BbdDelay.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
@@ -487,8 +488,10 @@ struct ChainBlock {
   double studioReverbWidth = 0.5;    // 0..1 (M/S width: 0=mono, 0.5=unity, 1=extended)
   // Mod defaults: voice 0's (Plate's) built-in factory mod in the ported 0..1
   // knob space (the ported range math, not the plain Hz/depth), so a fresh
-  // chain starts at its voice's mod. A voice change re-seeds both (the
-  // ProcessorChain studioReverbMode branch); saved state always wins on load.
+  // chain starts at its voice's mod. A voice change (the ProcessorChain
+  // studioReverbMode branch) and every state restore (applyBlockSettings)
+  // re-seed both via studioReverbSeedVoiceMod(), so a stale wild value from a
+  // pre-voicing save can't survive a voice change or a load.
   double studioReverbModRate = srverb::rangeTo01(
       srverb::paramDesc(srverb::paramIndexForId("mod_rate")),
       getFactoryPresets().front().modRate); // 0..1 (modulation period, fast..slow)
@@ -505,6 +508,19 @@ struct ChainBlock {
             studioReverbDiffusion, studioReverbLoCut, studioReverbHiCut, studioReverbTone,
             studioReverbWidth, studioReverbModRate, studioReverbModDepth, studioReverbDuck,
             studioReverbSpace};
+  }
+  // The voice's built-in mod in 0..1 knob space (the ported range math the
+  // knob mapping uses): the mode-change branch and the state-restore path
+  // both re-seed the block's mod knobs to the selected voice's factory row.
+  void studioReverbSeedVoiceMod() {
+    const auto& voice = srverb::factoryVoices()[static_cast<size_t>(
+        juce::jlimit(0, StudioReverb::kNumModes - 1, studioReverbMode))];
+    studioReverbModRate =
+        srverb::rangeTo01(srverb::paramDesc(srverb::paramIndexForId("mod_rate")),
+                          voice.modRate);
+    studioReverbModDepth =
+        srverb::rangeTo01(srverb::paramDesc(srverb::paramIndexForId("mod_depth")),
+                          voice.modDepth);
   }
   // BbdDelay (EffectKind::BbdDelay): the analog bucket-brigade delay (see
   // BbdDelay.h). All params normalised 0..1 except mode.

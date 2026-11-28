@@ -304,8 +304,21 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("bbdDelayWidth", block.bbdDelayWidth, nullptr);
       blockState.setProperty("bbdDelayGrain", block.bbdDelayGrain, nullptr);
       blockState.setProperty("bbdDelayDirt", block.bbdDelayDirt, nullptr);
-      // StudioReverb (EffectKind::StudioReverb): the space-size selector
-      // (0 = Tight, 1 = Normal, 2 = Lush).
+      // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
+      // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
+      // persisted: the mod is the voice's built-in, and the restore path
+      // re-seeds it from the restored mode (studioReverbSeedVoiceMod), so a
+      // stale wild value from a pre-voicing save can't survive a load.
+      blockState.setProperty("studioReverbMode", block.studioReverbMode, nullptr);
+      blockState.setProperty("studioReverbDecay", block.studioReverbDecay, nullptr);
+      blockState.setProperty("studioReverbPre", block.studioReverbPre, nullptr);
+      blockState.setProperty("studioReverbSize", block.studioReverbSize, nullptr);
+      blockState.setProperty("studioReverbDiffusion", block.studioReverbDiffusion, nullptr);
+      blockState.setProperty("studioReverbLoCut", block.studioReverbLoCut, nullptr);
+      blockState.setProperty("studioReverbHiCut", block.studioReverbHiCut, nullptr);
+      blockState.setProperty("studioReverbTone", block.studioReverbTone, nullptr);
+      blockState.setProperty("studioReverbWidth", block.studioReverbWidth, nullptr);
+      blockState.setProperty("studioReverbDuck", block.studioReverbDuck, nullptr);
       blockState.setProperty("studioReverbSpace", block.studioReverbSpace, nullptr);
       blockState.setProperty("compMbc", block.compMbc, nullptr);
       blockState.setProperty("compClip", block.compClip, nullptr);
@@ -631,6 +644,20 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
       block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 1.0)));
       block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
+      // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
+      // 9 user knobs (same round trip as the save side; a state from before
+      // the voice knobs persisted restores at their defaults). modRate/
+      // modDepth are re-seeded from the restored mode below, not read here.
+      block.studioReverbMode = juce::jlimit(0, StudioReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("studioReverbMode", 0)));
+      block.studioReverbDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbDecay", 0.5)));
+      block.studioReverbPre = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbPre", 0.2)));
+      block.studioReverbSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbSize", 0.5)));
+      block.studioReverbDiffusion = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbDiffusion", 0.5)));
+      block.studioReverbLoCut = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbLoCut", 0.0)));
+      block.studioReverbHiCut = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbHiCut", 1.0)));
+      block.studioReverbTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbTone", 0.5)));
+      block.studioReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbWidth", 0.5)));
+      block.studioReverbDuck = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbDuck", 0.0)));
       block.studioReverbSpace = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("studioReverbSpace", 1.0)));
       // SpringReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSize", 0.5)));
@@ -808,6 +835,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.overdrive.setParams(block.overdriveParams());
       block.retroReverb.setParams(block.retroReverbParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
+      if (block.effectKind == EffectKind::StudioReverb)
+        // The mod is the voice's built-in: re-seed it from the restored mode
+        // (not from the state) so a stale wild value from a pre-voicing save
+        // can't survive a load.
+        block.studioReverbSeedVoiceMod();
       block.studioReverb.setParams(block.studioReverbParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
