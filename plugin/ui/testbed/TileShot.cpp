@@ -191,6 +191,18 @@ std::vector<Shot> shots() {
        noKernel, false},
       {"fetComp", gallery::kTileSize, "FET Compressor defaults (8:1, -18 dB)",
        [] { return effectItem("fetCompressor"); }, noKernel, false},
+      {"studioComp", gallery::kTileSize, "Studio Compressor defaults (OPTO mode)",
+       [] { return effectItem("studioCompressor"); }, noKernel, false},
+      {"studioComp-shift", gallery::kTileSize,
+       "Studio Compressor shifted (DIGITAL mode, ratio 4, thr -18)",
+       [] {
+         auto i = effectItem("studioCompressor");
+         i.studioCompressorMode = 6;
+         i.studioCompressorRatio = 0.5;      // log 1..100 -> ~4:1
+         i.studioCompressorThreshold = 0.7;  // ~-18 dB
+         return i;
+       },
+       noKernel, false},
       {"fetComp-shift", gallery::kTileSize,
        "FET Compressor shifted (20:1, -6 dB re-base, warp 6 ms)",
        [] {

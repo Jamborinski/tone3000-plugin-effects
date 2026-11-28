@@ -51,3 +51,5 @@ SVG Style Images/
 node_modules/
 build-win2/
 a.out
+build-debug/
+build-sweep/

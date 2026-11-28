@@ -251,6 +251,49 @@ const std::map<juce::String, Drive>& drives() {
          wait(500);
          jassert(nodeLaneKind(be, 2) == "delay");
        }},
+      {"node-studio-comp",
+       [](PluginRoot& root, MockBackend& be) {
+         // [studioCompressor, insert] -> select the Studio Comp node: the
+         // strip must show its mode button reading OPTO (the block's saved
+         // mode 0) over the 8-knob face.
+         auto* node = byHelpPrefix(root, "Studio Comp");
+         jassert(node != nullptr);
+         if (node == nullptr) return;
+         click(root, *node);
+         wait(400);
+         auto* mode = byHelpPrefix(root, "Click to open the mode menu");
+         jassert(mode != nullptr);
+         if (mode == nullptr) return;
+         jassert(dynamic_cast<juce::TextButton*>(mode)->getButtonText() == "OPTO");
+       }},
+      {"node-studio-comp-svca",
+       [](PluginRoot& root, MockBackend& be) {
+         // [studioCompressor(mode 5), insert] -> select the node: the strip
+         // must read STUDIO VCA (the goal-5 persistence state, loaded from
+         // the scenario's saved params).
+         auto* node = byHelpPrefix(root, "Studio Comp");
+         jassert(node != nullptr);
+         if (node == nullptr) return;
+         click(root, *node);
+         wait(400);
+         auto* mode = byHelpPrefix(root, "Click to open the mode menu");
+         jassert(mode != nullptr);
+         if (mode == nullptr) return;
+         jassert(dynamic_cast<juce::TextButton*>(mode)->getButtonText() == "STUDIO VCA");
+       }},
+      {"node-studio-comp-add-menu",
+       [](PluginRoot& root, MockBackend& be) {
+         // [studioCompressor, insert] -> click the empty slot: the add
+         // menu opens. Assert the Studio Compressor row is present, then
+         // LEAVE THE MENU OPEN — the capture is the proof (goal 4).
+         auto* empty = byHelpPrefix(root, "Empty slot");
+         jassert(empty != nullptr);
+         if (empty == nullptr) return;
+         click(root, *empty);
+         wait(300);
+         auto* row = byHelpPrefix(root, "Studio Compressor:");
+         jassert(row != nullptr);
+       }},
       {"node-remove",
        [](PluginRoot& root, MockBackend& be) {
          // [compressor, chorus, insert] -> select the chorus, menu, Remove.
