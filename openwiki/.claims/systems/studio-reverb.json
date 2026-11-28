@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7bf7d0f40335fd1d0f2ff510ecdcd13edc301c6dadeec00c0a7168cf1a3b1d1b",
+  "pageVersion": "sha256:648c1d6f483b4b53d4d3c1ac75182df62c1dd80d91af64a6d73b97b2de219494",
   "claims": [
     {
       "id": "claim_a5d12a69800d403cbee0070bc12b031a",
-      "statement": "The Studio ReVerb block is a 24-voice modelled reverb registered as EffectKind::StudioReverb (chain string \"studioreverb\"), wired through ChainBlock.h params, ProcessorChain.cpp serialization, and Processor.cpp prepare/process; it exposes 13 params (mode, space, and 11 0..1 knobs) stored through all four state places.",
+      "statement": "The Studio ReVerb block is a 24-voice modelled reverb registered as EffectKind::StudioReverb (chain string \"studioreverb\"), wired through ChainBlock.h params, ProcessorChain.cpp serialization, and Processor.cpp prepare/process; it exposes 13 params (mode, space, and 11 0..1 knobs), of which 11 (all except modRate/modDepth) persist through the four state places — the two mod params are the voice's built-in and are re-seeded on restore instead of saved.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:1a8ab444026d9934c516499b23a59617270ee8b28a0c47aeda7d224787f84e08"
+          "version": "repo-file-v1:sha256:8d129e9518035a16689d7215787d93bc750f709212036fd2bc1719d481ef5d9a"
         },
         {
           "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
@@ -20,7 +20,11 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:9536f97a1222fdd193a577c57f6853d4fadd2ff0ea1a8ec2782c2dee5e9bab2b"
+          "version": "repo-file-v1:sha256:9ad672fa33bbf0557286a70a64cdbf5022c0da2b92df1e8e0a48899f3c8b986c"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:b70a1121de05321e28d9f6437013ab07c467b2d30cc9e48a09650a3c17b3bd7b"
         }
       ]
     },
@@ -58,11 +62,19 @@
     },
     {
       "id": "claim_05e21f533dcc4ad78069268b586dc87b",
-      "statement": "On a studioReVerbMode change, ProcessorChain updateBlockParam re-seeds the block's modRate/modDepth params to the selected voice's factory 0..1 values via rangeTo01; new blocks start at voice 0's values and knob writes after a mode change are kept, fixing the wild 5Hz/default-0.4 wobble that made Small Room (voice 11) sound modulated.",
+      "statement": "Both the studioReVerbMode-change path (ProcessorChain updateBlockParam) and the state-restore path (ProcessorState.cpp applyBlockSettings) call the single shared helper ChainBlock::studioReVerbSeedVoiceMod(), which maps the block's current mode to its voice's factory 0..1 modRate/modDepth via srverb::rangeTo01; new blocks start at voice 0's values and knob writes after a mode change are kept, fixing the wild 5Hz/default-0.4 wobble that made Small Room (voice 11) sound modulated.",
       "evidence": [
         {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:8d129e9518035a16689d7215787d93bc750f709212036fd2bc1719d481ef5d9a"
+        },
+        {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:9536f97a1222fdd193a577c57f6853d4fadd2ff0ea1a8ec2782c2dee5e9bab2b"
+          "version": "repo-file-v1:sha256:9ad672fa33bbf0557286a70a64cdbf5022c0da2b92df1e8e0a48899f3c8b986c"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:b70a1121de05321e28d9f6437013ab07c467b2d30cc9e48a09650a3c17b3bd7b"
         },
         {
           "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
@@ -117,10 +129,24 @@
           "version": "repo-file-v1:sha256:459a545ac035560c5e180c58ff3c651e6cafaa756fcc42a29d5475442bd9371c"
         }
       ]
+    },
+    {
+      "id": "claim_c64481e85ecf4a97811f5fb9891ddd5f",
+      "statement": "The ValueTree state path (plugin/src/ProcessorState.cpp) persists studioReVerbMode/Decay/Pre/Size/Diffusion/LoCut/HiCut/Tone/Width/Duck + Space on save and reads them back with jlimit (former defaults as fallbacks) on load, immediately followed by studioReVerbSeedVoiceMod() before setParams; modRate/modDepth are deliberately not persisted so a stale wild value from a pre-voicing save cannot survive a load. Before this pass the state path persisted only studioReverbSpace, so every restore silently fell back to the ChainBlock defaults (mode 0 + voice-0 factory mod 1.51 Hz / 0.37) — a saved Small Room came back as a wobbling Plate.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:b70a1121de05321e28d9f6437013ab07c467b2d30cc9e48a09650a3c17b3bd7b"
+        },
+        {
+          "resource": "repo://test/src/studio_reverb_state_restore_tests.cpp",
+          "version": "repo-file-v1:sha256:feca212b70cd025d94735a738a61f3f145ee2d9786ed6429536aa00b014e7006"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-27T23:43:29.803Z"
+    "at": "2026-11-28T02:36:41.319Z"
   }
 }

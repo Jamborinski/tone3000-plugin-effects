@@ -4,7 +4,7 @@ title: "Studio Reverb (24-voice modelled reverb block)"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-27T23:43:29.803Z
+    at: 2026-11-28T02:36:41.319Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -22,13 +22,17 @@ sources:
     resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-906b35776f47040ec6806bce
+    resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-af825eacb752860ea9313dd9
+    resource: repo://test/src/studio_reverb_state_restore_tests.cpp
   - id: openwiki-source-ccb8fb926b1af7486149bed6
     resource: repo://test/src/studio_reverb_sweep_tests.cpp
-generated: { by: "pi", at: "2026-11-27T23:43:29.803Z" }
+generated: { by: "pi", at: "2026-11-28T02:36:41.319Z" }
 ---
 
 # Studio Reverb (24-voice modelled reverb block)
@@ -78,6 +82,25 @@ change are kept, and state restore does not clobber them. This fixes the wild
 5 Hz / default-0.4 wobble that previously overrode every voice's calm factory mod
 (and made Small Room, voice 11, sound modulated).
 
+Both the mode-change path and the restore path call the same
+`ChainBlock::studioReVerbSeedVoiceMod()` helper (single source of truth; maps the
+current mode to its voice's factory `modRate`/`modDepth` via `srverb::rangeTo01`).
+
+## State persistence
+
+The ValueTree state path (`plugin/src/ProcessorState.cpp`) persists
+`studioReVerbMode/Decay/Pre/Size/Diffusion/LoCut/HiCut/Tone/Width/Duck` +
+`Space` on save, and reads them back with `jlimit` (former defaults as
+fallbacks) on load, immediately followed by `studioReVerbSeedVoiceMod()`
+before `setParams`. `modRate`/`modDepth` are **deliberately not persisted** —
+mod is the voice's built-in and every restore re-seeds it, so a stale wild value
+from a pre-voicing save cannot survive a load.
+
+This fixed a silent-voice-loss bug: the state path previously persisted only
+`studioReverbSpace`, so every restore fell back to the `ChainBlock` defaults
+(mode 0 + voice-0 factory mod 1.51 Hz / 0.37) — a saved Small Room came back as
+a wobbling Plate.
+
 ## Voice list (24)
 
 Combo order: Plate, Vintage Plate, Gold Plate, Dark Plate, Surf '63 Spring, Bright
@@ -105,3 +128,12 @@ host latency: `getLatencySamples() == 0` and in-place `process`.
 knobs and asserts `KnobsAreLiveAndBounded` (0/0.25/0.5/0.75/1 sweeps, 1e-5 rel-L2
 liveness margin, `|x| < 1.5` finiteness) plus `TailDecaysAfterBurst`; all 151
 tests pass.
+
+`test/src/studio_reverb_state_restore_tests.cpp` (suite `StudioReverbStateRestore`,
+4 tests) covers the state path: `VoiceAndKnobsRoundTripState` (mode 11 + knobs
+survive a real `getStateInformation` blob round trip),
+`StaleWildModInStateIsReseeded` (a pre-voicing 0.25/0.4 snapshot comes back with
+the voice's factory mod), `LegacyStateRestoresVoiceZeroBuiltInMod` (bare block
+trees keep working), and `SmallRoomFactoryModIsCalmVsWild` (differential render:
+voice 11 factory mod LFO swing 4.6e-10 — silent — vs 7.7e-3 for the old restored
+state).
