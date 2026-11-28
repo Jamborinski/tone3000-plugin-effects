@@ -28,6 +28,12 @@ constexpr float detent(double t, int positions) noexcept
   return static_cast<float>(std::lround(clamp01(t) * positions));
 }
 
+// dB -> linear amplitude gain (the per-mode output trim's mapping).
+constexpr float dbToLinear(double db) noexcept
+{
+  return static_cast<float>(std::pow(10.0, db / 20.0));
+}
+
 } // namespace
 
 const char* StudioCompressor::modeName(int index)
@@ -43,8 +49,11 @@ void StudioCompressor::prepare(double sampleRate)
   engine_.prepare(sampleRate, 2048);
   postEq[0].setSampleRate(sampleRate);
   postEq[1].setSampleRate(sampleRate);
+  trimGain_.prepare(sampleRate, kTrimTau);
   prepared_ = true;
   setParams(params_);
+  // Snap the trim gain onto the current mode's target (no ramp on prepare).
+  trimGain_.snap(dbToLinear(kModeTrimDb[std::clamp(params_.mode, 0, kNumModes - 1)]));
 }
 
 void StudioCompressor::reset()
@@ -52,6 +61,8 @@ void StudioCompressor::reset()
   engine_.reset();
   postEq[0].reset();
   postEq[1].reset();
+  // Snap the trim gain to the current mode (no ramp on reset).
+  trimGain_.snap(dbToLinear(kModeTrimDb[std::clamp(params_.mode, 0, kNumModes - 1)]));
 }
 
 void StudioCompressor::setParams(const Params& p)
@@ -63,6 +74,10 @@ void StudioCompressor::setParams(const Params& p)
 
   const int mode = std::clamp(p.mode, 0, kNumModes - 1);
   e.setMode(mode);
+  // Per-mode output level trim: retarget the smoothed gain to this mode's
+  // trim (process() applies it as a multiply before the post-EQ). Ramps over
+  // kTrimTau on a mode change; prepare()/reset() snap it in place.
+  trimGain_.setTarget(dbToLinear(kModeTrimDb[mode]));
   // Zero-latency toggle: the engine's host-latency pad (its
   // setHostLatencyPadding control) delays every mode's output up to the
   // deepest mode's base latency so the report is mode-invariant. Off by
@@ -197,6 +212,16 @@ void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
   }
 
   engine_.processBlock(in.data(), out.data(), numChannels, numSamples);
+
+  // Per-mode output level trim: a smoothed gain multiply on the engine
+  // output, applied BEFORE the post-EQ (which re-voices the already-leveled
+  // signal). The gain snaps in prepare()/reset() and ramps over kTrimTau on a
+  // mode change, so a mode switch is click-free.
+  for (int i = 0; i < numSamples; ++i) {
+    const float g = trimGain_.next();
+    for (int ch = 0; ch < numChannels; ++ch)
+      out[ch][i] *= g;
+  }
 
   // Post-EQ: per-channel low shelf / mid peak / high shelf on the engine
   // output (transparent at the 0 dB defaults, true-bypassed per band).

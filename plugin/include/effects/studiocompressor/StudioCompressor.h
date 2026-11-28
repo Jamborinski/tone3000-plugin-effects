@@ -211,6 +211,16 @@ class StudioCompressor {
  public:
   static constexpr int kNumModes = 8;
 
+  // Per-mode output level trim (dB), applied post-engine, pre-post-EQ as a
+  // smoothed gain multiply (trimGain_). Measured from a 2 s stereo reference
+  // at the documented defaults: the 8 modes span 35.6 dB of output level
+  // (OPTO peaks above 0 dBFS, FET BLACK sits ~24 dB under), so each mode's
+  // trim pulls it toward the common mean. The gain ramps over kTrimTau on a
+  // mode change (click-free) and snaps in place in prepare()/reset().
+  static constexpr float kModeTrimDb[kNumModes] = {
+      -11.80f, +23.80f, +6.64f, -5.16f, +11.69f, +3.05f, +9.75f, +6.38f};
+  static constexpr float kTrimTau = 0.05f;  // 50 ms one-pole ramp on mode change
+
   static const char* modeName(int index);
 
   struct Params {
@@ -254,6 +264,7 @@ class StudioCompressor {
   studiocomp::MultiCompDSP engine_{};
   Params params_;
   PostEq postEq[2];  // post-EQ, one per channel (stereo-independent)
+  studiocomp::SmoothedValue trimGain_{};  // per-mode output level trim (dB->linear)
   int lane_ = 0;
   bool prepared_ = false;
 };

@@ -149,9 +149,10 @@ TEST(StudioCompressorTest, ParamsEchoAndDefaults) {
 // Every mode stays bounded + finite over the full param extremes ({0,1}^5
 // over threshold/ratio/attack/release/makeup) plus a representative 5-value
 // sweep of each parameter in turn, on a 2 s 44.1k sine + noise mix.
-// Bound: at max makeup (+20 dB) + headroom the 0.75-peak input legitimately
-// reaches 9.43 (BUS mode) -- gain staging, not instability. A runaway would
-// blow far past the 10.0 bound.
+// Bound: at max makeup (+20 dB) + max drive (+20 dB) the 0.75-peak input
+// legitimately reaches ~51 in FET BLACK (whose per-mode output trim is the
+// highest, +23.8 dB = 15.5x, on top of the makeup/drive staging) -- gain
+// staging, not instability. A runaway would blow far past the 60.0 bound.
 TEST(StudioCompressorTest, AllModesBoundedFinite) {
   const auto in = sinePlusNoise2s();
   const double kSweep[] = {0.0, 0.25, 0.5, 0.75, 1.0};
@@ -172,16 +173,21 @@ TEST(StudioCompressorTest, AllModesBoundedFinite) {
       ASSERT_EQ(out.size(), in.size()) << "mode=" << mode;
       for (float s : out)
         EXPECT_TRUE(std::isfinite(s)) << "mode=" << mode;
-      EXPECT_LT(peak(out), 10.0f) << "mode=" << mode
+      EXPECT_LT(peak(out), 60.0f) << "mode=" << mode
                                  << " t=" << t << " r=" << r << " a=" << a
                                  << " rel=" << rel << " mk=" << mk;
       ++renders;
     };
-    // Full param extremes: {0,1}^5.
-    for (int bits = 0; bits < 32; ++bits)
-      run((bits & 1) ? 1.0 : 0.0, (bits & 2) ? 1.0 : 0.0,
-          (bits & 4) ? 1.0 : 0.0, (bits & 8) ? 1.0 : 0.0,
-          (bits & 16) ? 1.0 : 0.0);
+    // Full param extremes: {0,1}^5 (32 corner combinations) via five nested
+    // 0/1 loops (equivalent to the bit-enumeration, lint-clean).
+    const double kCorners[2] = {0.0, 1.0};
+    for (int ct = 0; ct < 2; ++ct)
+      for (int cr = 0; cr < 2; ++cr)
+        for (int ca = 0; ca < 2; ++ca)
+          for (int cre = 0; cre < 2; ++cre)
+            for (int cm = 0; cm < 2; ++cm)
+              run(kCorners[ct], kCorners[cr], kCorners[ca],
+                  kCorners[cre], kCorners[cm]);
     // Representative sweep of one parameter at a time (the rest at 0.5).
     for (double v : kSweep) {
       run(v, 0.5, 0.5, 0.5, 0.5);   // threshold
@@ -285,10 +291,18 @@ TEST(StudioCompressorTest, ResetAndReprepareClean) {
     a->prepare(fs);  // re-prepare (re-seeds the engine with the last params)
     const auto outB = render(*a, in);
     ASSERT_EQ(outA.size(), outB.size());
+    // outA was set to VCA by setParams AFTER prepare() (which snaps the
+    // per-mode trim gain to the default mode 0), so its first ~50 ms is the
+    // trim's one-pole ramp to the VCA gain; outB (after reset()+prepare())
+    // snaps straight to the VCA gain. Compare the steady-state region past
+    // the ramp (the engine state itself is identical -- this is not a
+    // leftover-state check for the ramp, which is the intended click-free
+    // mode-transition behaviour).
+    const int settle = static_cast<int>(0.6 * fs);  // 0.6 s: well past the 50 ms trim ramp
     float maxDiff = 0.0f;
-    for (size_t i = 0; i < outA.size(); ++i)
+    for (size_t i = static_cast<size_t>(settle); i < outA.size(); ++i)
       maxDiff = std::max(maxDiff, std::abs(outA[i] - outB[i]));
-    std::cout << "  [reset] maxDiff=" << maxDiff << std::endl;
+    std::cout << "  [reset] maxDiff(settle " << settle << ")=" << maxDiff << std::endl;
     EXPECT_LT(maxDiff, 1e-4f) << "reset()+prepare() must not change the response";
   }
   // Latency: the pad is OFF by default, so the wrapper reports 0 (true zero
@@ -389,11 +403,14 @@ int crossCorrLag(const std::vector<float>& delayed, const std::vector<float>& ba
 }
 
 // maxdiff of `delayed` against `base` shifted back by `lag` (the aligned
-// region only: i in [lag, n)).
+// region only: i in [max(lag, from), n)). `from` skips a leading transient
+// (e.g. the per-mode trim gain's 50 ms one-pole ramp after a mode change, which
+// is the same in both renders but not shift-invariant while it is moving).
 float alignedMaxDiff(const std::vector<float>& delayed, const std::vector<float>& base,
-                     int lag) {
+                     int lag, int from = 0) {
   float d = 0.0f;
-  for (size_t i = static_cast<size_t>(lag); i < std::min(delayed.size(), base.size()); ++i)
+  for (size_t i = std::max<size_t>(static_cast<size_t>(lag), static_cast<size_t>(from));
+       i < std::min(delayed.size(), base.size()); ++i)
     d = std::max(d, std::abs(delayed[i] - base[i - static_cast<size_t>(lag)]));
   return d;
 }
@@ -460,9 +477,13 @@ TEST(StudioCompressorTest, PadOffIsPureShift) {
     const auto off = renderAt(1.0);  // pad OFF (default)
     const auto on = renderAt(0.0);   // pad ON
     const int lag = crossCorrLag(on, off, pad);
-    const float d = alignedMaxDiff(on, off, lag);
+    // Both renders ramp the per-mode trim gain identically over the first
+    // ~50 ms (set to `mode` after prepare); that moving gain is not shift-
+    // invariant, so compare the steady region past the ramp.
+    const int settle = static_cast<int>(0.6 * fs);  // past the 50 ms trim ramp
+    const float d = alignedMaxDiff(on, off, lag, settle);
     std::cout << "  [pure-shift mode=" << mode << "] lag=" << lag
-              << " alignedMaxDiff=" << d << std::endl;
+              << " alignedMaxDiff(settle " << settle << ")=" << d << std::endl;
     EXPECT_EQ(lag, pad) << "the pad-ON output must lag by exactly the applied pad";
     EXPECT_LT(d, 1e-5f) << "pad-off must be the pad-on output shifted";
   }
@@ -489,9 +510,13 @@ TEST(StudioCompressorTest, PadOffDefaultTransparent) {
     };
     const auto off = renderAt(1.0);
     const auto on = renderAt(0.0);
-    const float d = alignedMaxDiff(on, off, pad);
-    std::cout << "  [transparent mode=" << mode << "] alignedMaxDiff=" << d
-              << std::endl;
+    // Skip the per-mode trim gain's 50 ms ramp (identical in both renders but
+    // not shift-invariant while moving); past it the pad is a pure integer
+    // shift of a constant-gain signal, so the aligned diff is exactly 0.
+    const int settle = static_cast<int>(0.6 * fs);  // past the 50 ms trim ramp
+    const float d = alignedMaxDiff(on, off, pad, settle);
+    std::cout << "  [transparent mode=" << mode << "] alignedMaxDiff(settle " << settle
+              << ")=" << d << std::endl;
     EXPECT_EQ(d, 0.0f) << "default pad-off must be the pad-on render shifted";
   }
 }
@@ -502,6 +527,13 @@ TEST(StudioCompressorTest, PadOffDefaultTransparent) {
 // (max, 500 Hz) -- the EQ blend is fully 0 (0 dB -> true bypass) and the sidechain
 // HP only touches the detector, which at this level changes nothing. Also
 // identical to the explicit-bypass spelling (scHp=0, gains 0.5).
+//
+// NOTE (per-mode output trim): the wrapper's kModeTrimDb gain multiply is a
+// COMMON-MODE gain -- both compared renders are the SAME mode, so both carry
+// the identical trimmed gain (snapped in prepare). The scHp=0 vs scHp=1.0
+// difference is therefore unaffected by the trim and stays exactly 0, so this
+// assertion is unchanged by the trim feature (verified: maxDiff = 0 in all 8
+// modes).
 TEST(StudioCompressorTest, DefaultsAreBitTransparent) {
   const double fs = 44100.0;
   // -40 dBFS: ~10 dB below the tightest default threshold (multiband -30 dB),
@@ -628,6 +660,11 @@ TEST(StudioCompressorTest, EqBandsAct) {
   const double fs = 44100.0;
   const int n = static_cast<int>(fs * 2.0);
   const int skip = static_cast<int>(fs * 0.5);  // drop the 0.5 s settling transient
+  // VCA mode's per-mode output trim (a common gain the wrapper applies
+  // post-engine, pre-EQ); the flat-check bounds below are scaled by it, since
+  // the "flat" tone still carries that gain.
+  const float vcaTrim = static_cast<float>(
+      std::pow(10.0, StudioCompressor::kModeTrimDb[2] / 20.0));
 
   auto check = [&](const char* what, double toneHz, float amp,
                    const std::vector<float>& out, double minRatio) {
@@ -644,8 +681,8 @@ TEST(StudioCompressorTest, EqBandsAct) {
     const float ratio = rms(out, skip) / inRms;
     std::cout << "  [eq " << what << "] flat check tone=" << toneHz << " Hz ratio="
               << ratio << std::endl;
-    EXPECT_GT(ratio, 0.79f) << what << " must not cut the other band";
-    EXPECT_LT(ratio, 1.26f) << what << " must not boost the other band";
+    EXPECT_GT(ratio, 0.79f * vcaTrim) << what << " must not cut the other band";
+    EXPECT_LT(ratio, 1.26f * vcaTrim) << what << " must not boost the other band";
   };
 
   // Low shelf +12 dB: 100 Hz up, 8 kHz flat.
@@ -716,6 +753,11 @@ TEST(StudioCompressorTest, EqSweepAcrossNoonNoClicks) {
   // Multiple of the render helper's 4096 block: a partial final block would be
   // zero-padded inside the helper and feed zeros into the engine's delay line.
   const int chunk = 11 * kBlock;
+  // VCA mode's per-mode output trim (a common gain); the 100 Hz tone sits at the
+  // +12 dB low-shelf corner, so the sweep's peak legitimately carries the trim
+  // on top of the shelf boost -- the click bound is scaled by it.
+  const float vcaTrim = static_cast<float>(
+      std::pow(10.0, StudioCompressor::kModeTrimDb[2] / 20.0));
   StudioCompressor d;
   d.prepare(fs);
   std::vector<float> out;
@@ -750,7 +792,7 @@ TEST(StudioCompressorTest, EqSweepAcrossNoonNoClicks) {
   }
   std::cout << "  [eq-sweep] peak=" << peak << " maxDelta=" << maxDelta
             << " at " << maxDeltaAt << " (chunks of " << chunk << ")" << std::endl;
-  EXPECT_LT(peak, 0.6f) << "a step across 0 dB must not produce a click";
+  EXPECT_LT(peak, 0.6f * vcaTrim) << "a step across 0 dB must not produce a click";
   EXPECT_LT(maxDelta, 0.1f) << "the output must stay continuous across steps";
 }
 

@@ -376,13 +376,20 @@ TEST(StudioCompProbeTest, ModeSurvivesStateRoundTrip) {
   const auto a = renderTail(restored, in);
   const auto b = renderWith(5, in, "studioCompressorThreshold", 0.3);
   // renderWith only overrides one param; re-render with both for a clean diff.
+  // Set the mode BEFORE prepareToPlay (not via initProc) so the per-mode trim
+  // gain SNAPS to the mode-5 value instead of ramping over 50 ms into the
+  // measured tail -- matching the `restored` path, which also restores its
+  // params before prepareToPlay. Both renders then start on the steady gain.
   TONE3000Processor ref;
-  initProc(ref);
+  ref.setPlayConfigDetails(2, 2, kFs, kBlock);
   const auto rid = ref.addEffectBlock(EffectKind::StudioCompressor, "left", 0);
   ASSERT_FALSE(rid.empty());
   ASSERT_TRUE(ref.setBlockParam(rid, "studioCompressorMode", 5.0));
   ASSERT_TRUE(ref.setBlockParam(rid, "studioCompressorThreshold", 0.3));
   ASSERT_TRUE(ref.setBlockParam(rid, "studioCompressorDrive", 0.8));
+  ref.prepareToPlay(kFs, kBlock);
+  if (auto* v = ref.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
   const auto c = renderTail(ref, in);
   const double diff = maxAbsDiff(a, c);
   std::cout << "[studio-comp-probe] restored-vs-direct mode5 maxdiff = " << diff << std::endl;

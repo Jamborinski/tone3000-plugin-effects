@@ -50,6 +50,7 @@ target_sources(DspTests PRIVATE
     src/retro_reverb_tests.cpp
     src/studio_compressor_tests.cpp
     src/studio_comp_probe_tests.cpp
+    src/studio_comp_level_tests.cpp
     src/bbd_delay_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
