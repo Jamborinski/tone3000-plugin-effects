@@ -168,6 +168,21 @@ LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests
     (serialize to state → restore into a fresh processor → mode/params
     match and the render matches that mode). Default block restores to
     mode 0.
+- **Multi-mode measured effects: level-match the modes at defaults** (learned
+  2026-11-28, Studio Compressor — raw spread was 35.6 dB: OPTO clipping at
+  +2.65 dBFS, FET BLACK −23.8 dB under). Before shipping, render one fixed
+  reference (sine + pluck train) through every mode at default params,
+  measure RMS/peak per mode, and apply a per-mode trim table in the WRAPPER
+  (post-engine, pre-user-gain, smoothed on mode switch, engine DSP
+  untouched). Pin it with a level test asserting post-trim RMS within ±3 dB
+  of the mean (StudioCompLevelTest is the template).
+- **Windows cross-build gate for engine code** (learned 2026-11-28):
+  MinGW defines EMPTY `near`/`far` preprocessor macros (windows.h/malloc.h
+  via JUCE), so C++ identifiers named `near`/`far` compile on Linux and break
+  the Windows build (first bite: MultiCompOversampler halfbandSum params →
+  nearP/farP). Linux DspTests green is NOT proof the Windows build works —
+  after adding/changing engine code, run
+  `T3K_STAGE_DIR=<dir> bash script/win-standalone.sh` and check it compiles.
 - **JUCE 9.0.3 (fork) API traps, measured 2026-10-20:**
   - `juce::MemoryOutputStream` has NO `(void*, size_t)` default-arg trap you'd expect —
     `juce::MemoryOutputStream out(nullptr, false)` silently matches the

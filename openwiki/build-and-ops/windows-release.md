@@ -13,6 +13,8 @@ sources:
     resource: repo://docs/agents/windows-build.md
   - id: openwiki-source-467ec9851958d7f76fab3f7e
     resource: repo://plugin/CMakeLists.txt
+  - id: openwiki-source-ce12111d1f85e9e4594a0ecb
+    resource: repo://plugin/include/effects/studiocompressor/engine/MultiCompOversampler.hpp
   - id: openwiki-source-88584cf10e435bc9ae271488
     resource: repo://script/signing/sign-exe.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
@@ -20,7 +22,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T21:29:17.574Z
+    at: 2026-11-28T17:49:31.712Z
 ---
 
 # Windows release pipeline

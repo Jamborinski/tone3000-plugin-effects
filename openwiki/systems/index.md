@@ -9,6 +9,7 @@
 - [Parameter system and knob-to-DSP wiring](param-chain-wiring.md)
 - [Presets and runtime persistence](presets-persistence.md) - The .t3kpreset on-disk format (v1 T3KB / v2 T3KH), the PresetManager three-tier layout and lazy migration, bounded chain undo history, per-machine UI prefs, and the standalone autosave path.
 - [Stereo width/spread lane system](stereo-width-lanes.md) - How the plugin produces real stereo from its one-channel-per-lane chain — the setSpreadLane() lane-desync pattern, which effects use it, and the Haas-lane vs per-lane-flip vs M/S mechanisms.
+- [Studio Compressor](studio-compressor.md)
 - [Studio Reverb (24-voice modelled reverb block)](studio-reverb.md)
 
 # Directories

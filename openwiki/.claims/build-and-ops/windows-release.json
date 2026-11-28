@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4dad7e9fa0208de32679dbc6e0b54cab50ffbd5c793dc2bae4aa28ddb6a452d3",
+  "pageVersion": "sha256:4ef20fb6f99728f00dfe43f7e3e168bab49665849c589e2cf964c9d8d935689e",
   "claims": [
     {
       "id": "claim_3e44a53eef8142a1855b5a15642aca39",
@@ -72,7 +72,21 @@
         },
         {
           "resource": "repo://plugin/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:47b6c513362d0f7cee8693f6f7a8ff1222fd42d92fbc3f1d3d314e559bd0ebd5"
+          "version": "repo-file-v1:sha256:ffa2ddf3b8656ba0e3ea1b451ccde47fdb0335d4a82d879189a6b7cee4578de2"
+        },
+        {
+          "resource": "repo://script/win-standalone.sh",
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+        }
+      ]
+    },
+    {
+      "id": "claim_5b0c0edfcacc4c9ba8ec93c94a3ac5e7",
+      "statement": "MinGW defines empty `near`/`far` preprocessor macros (windows.h/malloc.h, pulled in via JUCE on Windows), so C++ identifiers named `near` or `far` compile on Linux but break the Windows cross-build — e.g. the Studio Compressor engine's halfbandSum() params had to be renamed nearP/farP (commit 40c7e4a). Linux DspTests being green is NOT proof the Windows build works; run script/win-standalone.sh after adding engine code.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompOversampler.hpp",
+          "version": "repo-file-v1:sha256:240d42976c6e6d61d81fbc30665e400218193c63194b3cbfcb18b18958f7b617"
         },
         {
           "resource": "repo://script/win-standalone.sh",
@@ -83,6 +97,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T21:29:17.574Z"
+    "at": "2026-11-28T17:49:31.712Z"
   }
 }

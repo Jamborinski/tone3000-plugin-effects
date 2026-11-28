@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d92f7a4b9b5700ca207c716cb4c62c1b6b88ba0e4c83e5a3e3ec965a614d6f58",
+  "claims": [
+    {
+      "id": "claim_d64199a8a037423287035ab62e63b3fe",
+      "statement": "Studio Compressor (EffectKind StudioCompressor, id \"studioCompressor\") is a port of an analyzed 8-mode multi-channel compressor engine. The DSP core lives in plugin/include/effects/studiocompressor/{engine,dsp,hardware}/ plus plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp (include-path rewrites only vs the reference); the wrapper StudioCompressor.h/.cpp follows the plain C++ effect API (prepare/reset/setParams/setLane/process/latencySamples) like RetroReverb, and is wired through ChainBlock, ProcessorChain persistence, gallery tile (9 of 15 params), node strip (18-knob 2x9 face + mode selector), add-effect menu, help, and icons.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:b1aab8dd145816b83b24cedc851e92a976c785b23b024d19ead4d16f0eb7e134"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
+          "version": "repo-file-v1:sha256:871b3b2974077a1764a94b9dc2def039bc1a8c20d37d9d0ba6db226cb3d0b757"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:513b6f71526673b1eedfcf4545038e38b24b892e0f49a312f30e0ad5beacfcfe"
+        }
+      ]
+    },
+    {
+      "id": "claim_9cccd24784064c5f801ce2618b890496",
+      "statement": "The 8 modes are OPTO, FET BLACK, VCA, BUS, FET BLUE, STUDIO VCA, DIGITAL, MULTIBAND. Per-mode param liveness (measured, encoded in the probe test): FET BLUE threshold is hardwired (-10 dB), VCA attack/release use a fixed-tau detector (stored but unread), STUDIO VCA release is gated behind its auto-release default, and the sidechain HP is inert in FET BLACK/FET BLUE/STUDIO VCA because those engines never consume P::SidechainHP. The 4-band crossover (per-band compression) runs only in MULTIBAND; all other modes use the single global detector path.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:513b6f71526673b1eedfcf4545038e38b24b892e0f49a312f30e0ad5beacfcfe"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp",
+          "version": "repo-file-v1:sha256:f55e388b6f58a1b96bb3266cddf2ed6bead5848acac1b15d2d7d1e50342cc14b"
+        },
+        {
+          "resource": "repo://test/src/studio_comp_probe_tests.cpp",
+          "version": "repo-file-v1:sha256:b64ddb9a30fda114177fe8fbb6b31d3abb81d3b5041fbcfbfe36b002ed5942f6"
+        }
+      ]
+    },
+    {
+      "id": "claim_789ad980c1574f528116bca41d182e94",
+      "statement": "The wrapper Params struct has 17 fields in fixed order: mode, threshold, ratio, attack, release, mix, knee, drive, scHp, eqLowFreq, eqLowGain, eqMidFreq, eqMidGain, eqMidQ, eqHighFreq, eqHighGain, zeroLatency (all continuous values 0..1 normalized). The internal engine mix is hardwired to full-wet (100) including the per-mode BusMix/DigitalMix/MbMix ramps; the block-level Mix is the single dry/wet blend control.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
+          "version": "repo-file-v1:sha256:871b3b2974077a1764a94b9dc2def039bc1a8c20d37d9d0ba6db226cb3d0b757"
+        }
+      ]
+    },
+    {
+      "id": "claim_fef30fda2f7741e588ffd6b6a63f6ff1",
+      "statement": "Sidechain HP (scHp) is a 20-500 Hz log detector-only high-pass (min = Off, true bypass) that reuses the engine's existing sidechainHP atomic, applied before the multiband crossover in MULTIBAND. The 3-band post-EQ (eqLow/eqMid/eqHigh) is a low shelf 30-400 Hz / peaking 200 Hz-5 kHz (Q 0.5-4) / high shelf 2-16 kHz with +/-12 dB gains, built from the DuskFilters biquad designers, with a true noon bypass (biquads skipped when flat) and a click-free smoothed crossfade; it sits on the wet path after the per-mode level trim.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:513b6f71526673b1eedfcf4545038e38b24b892e0f49a312f30e0ad5beacfcfe"
+        }
+      ]
+    },
+    {
+      "id": "claim_b747162015ce45a4a5f9b2211767af29",
+      "statement": "kModeTrimDb is an always-on per-mode output level normalization in the wrapper: {OPTO -11.80, FET BLACK +23.80, VCA +6.64, BUS -5.16, FET BLUE +11.69, STUDIO VCA +3.05, DIGITAL +9.75, MULTIBAND +6.38} dB, measured from a 2 s reference at defaults where the raw engine spread was 35.6 dB (OPTO peak-clipping at +2.65 dBFS, FET BLACK -23.8 dB under). The gain is applied post-engine, pre-postEq, smoothed on mode switch (short tau, snapped in prepare/reset); the analyzed engine DSP is untouched. Post-trim default spread is < 0.2 dB across all 8 modes.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:513b6f71526673b1eedfcf4545038e38b24b892e0f49a312f30e0ad5beacfcfe"
+        },
+        {
+          "resource": "repo://test/src/studio_comp_level_tests.cpp",
+          "version": "repo-file-v1:sha256:a80e37c60f6f42fb6156f994eecd56a3554ad8fc6892ead4f05bc40d39fe16a0"
+        }
+      ]
+    },
+    {
+      "id": "claim_6b62e87e73fa44c3a3550480babbde6e",
+      "statement": "The zeroLatency chain param (studioCompressorZeroLatency, 1.0 = pad OFF = zero latency, the default) drives the engine's existing setHostLatencyPadding gate. Pad ON yields the uniform host latency 73/79/91 samples at 44.1/96/192 kHz; pad OFF output is bit-identical to pad ON shifted by the exact applied pad (73 - baseLatency(mode): 0 for OPTO, 6 for anti-aliased modes, 73 for MULTIBAND), verified by the PadOffIsPureShift test. It is an internal measurement tool (settable via setBlockParam for sample-accurate A/B against the reference) with no UI control.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompDSP.hpp",
+          "version": "repo-file-v1:sha256:4524248438cb2085860893a0a576f8b3e2f2d0d6fbb0300bfdc1babc2c189117"
+        },
+        {
+          "resource": "repo://test/src/studio_compressor_tests.cpp",
+          "version": "repo-file-v1:sha256:da7419422de0ddde02626cc0a582f8f17ff6e02d06f9084db0173064665c077f"
+        }
+      ]
+    },
+    {
+      "id": "claim_a69170c2bc71402c82a8bdaf90439232",
+      "statement": "Three test suites cover the effect: test/src/studio_compressor_tests.cpp (StudioCompressorTest: defaults bit-transparent, SC HP detector-only + multiband, EQ bands act / noon bit-bypass / no-click sweep / sample-rate change, zero-latency + pad-off tests), test/src/studio_comp_probe_tests.cpp (StudioCompProbeTest: 17-param live/inert sweep matrix aligned to measured truth), and test/src/studio_comp_level_tests.cpp (StudioCompLevelTest: prints the per-mode RMS/peak table and asserts post-trim RMS within +/-3 dB of the mean). All 23 studio-comp tests pass in DspTests.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/studio_comp_level_tests.cpp",
+          "version": "repo-file-v1:sha256:a80e37c60f6f42fb6156f994eecd56a3554ad8fc6892ead4f05bc40d39fe16a0"
+        },
+        {
+          "resource": "repo://test/src/studio_comp_probe_tests.cpp",
+          "version": "repo-file-v1:sha256:b64ddb9a30fda114177fe8fbb6b31d3abb81d3b5041fbcfbfe36b002ed5942f6"
+        },
+        {
+          "resource": "repo://test/src/studio_compressor_tests.cpp",
+          "version": "repo-file-v1:sha256:da7419422de0ddde02626cc0a582f8f17ff6e02d06f9084db0173064665c077f"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-28T17:49:31.712Z"
+  }
+}
