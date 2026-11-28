@@ -64,12 +64,14 @@ private:
 //   start, then + taps[i] * (x[NSide - 1 - i] + x[NSide + i]) for i = 0 .. NSide - 1,
 // the pair at distances (2i + 1) / 2 either side of the centre. start is the centre
 // term: 0.5 x the centre sample, or +0 where the centre is a stuffed zero.
-// near[i] = x[NSide - 1 - i] (HalfbandHistory::nearHalf), far[i] = x[NSide + i] (farHalf).
+// nearP[i] = x[NSide - 1 - i] (HalfbandHistory::nearHalf), farP[i] = x[NSide + i] (farHalf).
+// (Parameters are named nearP/farP, not near/far: the latter are empty macros in
+// MinGW's <windows.h>/<malloc.h>, so the bare names break the Windows build.)
 template <int NSide>
-inline float halfbandSum(float start, const float* near, const float* far, const float* taps) noexcept
+inline float halfbandSum(float start, const float* nearP, const float* farP, const float* taps) noexcept
 {
     float acc = start;
-    for (int i = 0; i < NSide; ++i) acc += taps[i] * (near[i] + far[i]);
+    for (int i = 0; i < NSide; ++i) acc += taps[i] * (nearP[i] + farP[i]);
     return acc;
 }
 
