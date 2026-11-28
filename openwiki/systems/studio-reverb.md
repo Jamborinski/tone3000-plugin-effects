@@ -4,7 +4,7 @@ title: "Studio Reverb (24-voice modelled reverb block)"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-28T02:36:41.319Z
+    at: 2026-11-28T05:26:54.449Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -12,6 +12,8 @@ sources:
     resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
   - id: openwiki-source-b81d64eb49508d1843cd096c
     resource: repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp
+  - id: openwiki-source-2e9c3b61befbb3c97dbac048
+    resource: repo://plugin/src/effects/studioreverb/engine/legacy/DattorroTank.cpp
   - id: openwiki-source-7bf419e66554e92ea8a4e0f0
     resource: repo://plugin/src/effects/studioreverb/engine/ParamTables.hpp
   - id: openwiki-source-0fb5ab4eaeb790ad1e1e6b27
@@ -28,11 +30,13 @@ sources:
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-05dcef769cd0433b1611a35e
+    resource: repo://test/src/studio_reverb_small_room_wild_tests.cpp
   - id: openwiki-source-af825eacb752860ea9313dd9
     resource: repo://test/src/studio_reverb_state_restore_tests.cpp
   - id: openwiki-source-ccb8fb926b1af7486149bed6
     resource: repo://test/src/studio_reverb_sweep_tests.cpp
-generated: { by: "pi", at: "2026-11-28T02:36:41.319Z" }
+generated: { by: "pi", at: "2026-11-28T05:26:54.449Z" }
 ---
 
 # Studio Reverb (24-voice modelled reverb block)
@@ -121,6 +125,25 @@ host latency: `getLatencySamples() == 0` and in-place `process`.
   combo, and a 3-state space cycle button beside it.
 - Node strip (`plugin/ui/views/nodeview/NodeView.cpp`): `[mode] [space] [Presets]
   [Default] [Save] [Delete]`; the space button carries a per-mode help tooltip.
+
+## Mode smear
+
+Mode smear is a per-voice delay-read wander (the tank's read pointer drifts by
+`depthSamples` at `rateHz`), applied by `DattorroTank::setModeSmear` (depth
+clamped 0..512 samples, rate 0.001..5 Hz, active only when depth > 1e-3) and
+configured from `kModeSmearByName` in
+`plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp`. It is engine
+calibration, independent of the ModRate/ModDepth knobs; an unlisted name or
+depth 0 is bit-null (off). `SRVERB_MODESMEAR="depthSamp,rateHz"` overrides for
+rebuild-free sweeps. Current rows: Ambience {80, 2.5}, Vintage Gold Plate
+{40, 2.5}, Deep Blue Day {100, 2.0}, Small Drum Room {0, 0}.
+
+Voice 11 (Small Room) mode smear is intentionally disabled ({0, 0}; it was
+{300, 2.5}) — a user-approved calm-room product decision. The 300-sample @
+2.5 Hz wander read as "wild" on bright tones (a 440 Hz cycle is ~109 samples,
+so ±300 samples is ±17 rad of phase modulation); measured spectral sidebands
+at 440 ± 2.5 Hz were 2.49x the carrier with smear on and 0.70x (unmodulated
+baseline) with it off.
 
 ## Tests
 

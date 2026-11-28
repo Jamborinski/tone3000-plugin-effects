@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:648c1d6f483b4b53d4d3c1ac75182df62c1dd80d91af64a6d73b97b2de219494",
+  "pageVersion": "sha256:6c4fe64dbf2eb126b5ce32349f682838e4457bdd2521e21a310249aa970c917f",
   "claims": [
     {
       "id": "claim_a5d12a69800d403cbee0070bc12b031a",
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
-          "version": "repo-file-v1:sha256:fac2141511a6334863f8ea3abee7bfe965dfc7381fb6c125cb944d628ccd581d"
+          "version": "repo-file-v1:sha256:822f28e87ac53f53fb57171954fbaeeb18b7b18f3ec7dfe366ecc1b00658cb9d"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
-          "version": "repo-file-v1:sha256:fac2141511a6334863f8ea3abee7bfe965dfc7381fb6c125cb944d628ccd581d"
+          "version": "repo-file-v1:sha256:822f28e87ac53f53fb57171954fbaeeb18b7b18f3ec7dfe366ecc1b00658cb9d"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
@@ -143,10 +143,48 @@
           "version": "repo-file-v1:sha256:feca212b70cd025d94735a738a61f3f145ee2d9786ed6429536aa00b014e7006"
         }
       ]
+    },
+    {
+      "id": "claim_1eb2092662c147d9b03c15502e3f377f",
+      "statement": "Mode smear is a per-voice delay-read wander applied by DattorroTank::setModeSmear (depth clamped 0..512 samples, rate 0.001..5 Hz, active only when depth > 1e-3), configured from kModeSmearByName in EngineConfigTables.cpp; it is engine calibration independent of the ModRate/ModDepth knobs, an unlisted name or depth 0 is bit-null (off), and SRVERB_MODESMEAR=\"depthSamp,rateHz\" overrides it for rebuild-free sweeps.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
+          "version": "repo-file-v1:sha256:822f28e87ac53f53fb57171954fbaeeb18b7b18f3ec7dfe366ecc1b00658cb9d"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/DattorroTank.cpp",
+          "version": "repo-file-v1:sha256:406be25ce6dffc1ffd629359d63f350b0b028ed10d14c86f7baa4978c338a15a"
+        }
+      ]
+    },
+    {
+      "id": "claim_929b49aefb1d413f99d963c0998d8635",
+      "statement": "Voice 11 (Small Room) mode smear is intentionally disabled: kModeSmearByName {\"Small Drum Room\", {0.0f, 0.0f}} (was {300.0f, 2.5f}) — a user-approved calm-room product decision. The 300-sample @ 2.5 Hz wander read as 'wild' on bright tones (a 440 Hz cycle is ~109 samples, so ±300 samples is ±17 rad of phase modulation); measured spectral sidebands at 440 ± 2.5 Hz were 2.49x the carrier with smear on and 0.70x (unmodulated baseline) with it off. All other listed voices keep their anti-boing rows (Ambience {80, 2.5}, Vintage Gold Plate {40, 2.5}, Deep Blue Day {100, 2.0}).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
+          "version": "repo-file-v1:sha256:822f28e87ac53f53fb57171954fbaeeb18b7b18f3ec7dfe366ecc1b00658cb9d"
+        },
+        {
+          "resource": "repo://test/src/studio_reverb_small_room_wild_tests.cpp",
+          "version": "repo-file-v1:sha256:19726928854165f8e1c39edc1687e0a1b95983265ff5dfeac9f4014776fd6f51"
+        }
+      ]
+    },
+    {
+      "id": "claim_51d76b3983944bb7855a396c1c79d017",
+      "statement": "The StudioReverbSmallRoomWild suite (test/src/studio_reverb_small_room_wild_tests.cpp, 4 tests) pins the diagnosis: AppPathLfoSwingMatchesDirectBlock (real app path processor → setBlockParam → render, LFO swing ~2e-9, calm), RestorePathLfoSwingIsCalm (~2.6e-9), NonModTailWobbleAtModZero (asserts spectral sideband/carrier ratio < 1.0 at 440 ± 2.5 Hz — the wobble is gone), and EngineParamVectorVoice11 (engine param vector matches the factory row + overrides).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/studio_reverb_small_room_wild_tests.cpp",
+          "version": "repo-file-v1:sha256:19726928854165f8e1c39edc1687e0a1b95983265ff5dfeac9f4014776fd6f51"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-28T02:36:41.319Z"
+    "at": "2026-11-28T05:26:54.449Z"
   }
 }
