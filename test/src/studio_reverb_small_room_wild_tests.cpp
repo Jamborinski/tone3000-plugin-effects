@@ -297,18 +297,22 @@ TEST(StudioReverbSmallRoomWild, NonModTailWobbleAtModZero) {
   // Voice 11, modRate=0 AND modDepth=0: whatever wobble remains is NON-mod
   // (mode smear / density jitter / cross-feed — engine config, not the knobs).
   // The default decay01=0.5 gives a long (Normal-space ~6 s) tail.
+  //
+  // Product decision: voice 11's mode smear is intentionally disabled (depth 0),
+  // so the tail must be calm — no 2.5 Hz sideband spread. The sideband/carrier
+  // ratio should sit at the ~0.7 baseline (measured: smear ON 2.490 vs OFF 0.702).
   const auto sigBuf = renderDirect(11, 0.0, 0.0);
   const auto sig = std::vector<float>(sigBuf.getReadPointer(0),
                                       sigBuf.getReadPointer(0) + sigBuf.getNumSamples());
   const double level = tailLevel(sig);
   std::cout << "  [non-mod] tail level=" << level << std::endl;
 
-  // The mode smear is a 2.5 Hz delay wander; on a 440 Hz tone tail it spreads
-  // the carrier into sidebands (440 +/- 2.5 Hz, and higher orders). Measure how
-  // much of the settled tail's energy sits OUTSIDE the 440 Hz carrier: a calm
-  // (unmodulated) tail is almost all carrier, a modulated one leaks energy into
-  // the sidebands. Goertzel at 440 Hz + the 1st-order sidebands over a 0.5 s
-  // settled window (0.5-1.0 s, where the level is stable).
+  // The mode smear (when active) is a 2.5 Hz delay wander; on a 440 Hz tone tail it
+  // spreads the carrier into sidebands (440 +/- 2.5 Hz, and higher orders). Measure
+  // how much of the settled tail's energy sits OUTSIDE the 440 Hz carrier: a calm
+  // (unmodulated) tail is almost all carrier (ratio ~0.7), a modulated one leaks
+  // energy into the sidebands (ratio ~2.5). Goertzel at 440 Hz + the 1st-order
+  // sidebands over a 0.5 s settled window (0.5-1.0 s, where the level is stable).
   const int from = 24000, win = 24000;  // 0.5 s - 1.0 s
   const double c440 = goertzelMag(sig, from, win, 440.0);
   const double cLo = goertzelMag(sig, from, win, 437.5);  // 440 - 2.5
@@ -326,9 +330,12 @@ TEST(StudioReverbSmallRoomWild, NonModTailWobbleAtModZero) {
             << "  dom freq=" << w.freqHz << " Hz" << std::endl;
 
   EXPECT_GT(level, 1e-4) << "render is silent";
-  // The measurement is printed for the report; the assertion only pins that a
-  // wobble is present when the mode smear is on (the default build).
-  std::cout << "  [non-mod] (run with SRVERB_MODESMEAR=0,0 to see it drop out)" << std::endl;
+  // Mode smear is disabled for voice 11 (calm-room product decision): the
+  // sideband/carrier ratio must be at the ~0.7 unmodulated baseline, not the
+  // ~2.5 value the active smear produced. Threshold 1.0 cleanly separates.
+  EXPECT_LT(sidebandRatio, 1.0)
+      << "tail wobble present: sideband/carrier=" << sidebandRatio
+      << " (expected ~0.7 with smear disabled)";
 }
 
 // ── 3. PARAM VECTOR: the exact engine floats voice 11 receives ──────────────

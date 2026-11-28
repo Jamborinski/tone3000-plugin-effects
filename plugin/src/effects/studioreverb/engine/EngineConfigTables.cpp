@@ -1997,7 +1997,7 @@ void FactoryPreset::applyEngineConfig (SharedReverbEngine& engine) const
             // depth that reaches target+3 — a deep smear shifts the tail T60 and nets worse; a
             // gentle one matched to the gap clears the boing with ~no collateral. depth 0 (unlisted)
             // = off = bit-null. Env SRVERB_MODESMEAR="depthSamp,rateHz" for rebuild-free sweeps.
-            { "Small Drum Room",    { 300.0f, 2.5f } },  // 2026-07-07 150,2.0->300,2.5: deeper smear pairs with the diffusion-0.30 sharpen (FactoryPresets.h) — closes ss-sub + T60-125/500 (net 24->21), boing stays Δ+2.5. (was: needs −9 dB: 25.6→13.4 ✓)
+            { "Small Drum Room",    {   0.0f, 0.0f } },  // voice 11 (Small Room): mode smear intentionally disabled — calm-room product decision
             { "Ambience",           {  80.0f, 2.5f } },  // needs −4 dB: 21.0→~12.8 (Δ−1.2) ✓; 20→19
             { "Vintage Gold Plate", {  40.0f, 2.5f } },  // needs −1.3 dB: 18.5→~11.8 (Δ−2.4) ✓; 19→16
             { "Deep Blue Day",      { 100.0f, 2.0f } },  // Shimmer FDN, measured at NATIVE 50% wet (fleet_audit convention): boing 6.9→+0.6 ✓ + closes piano-low-growth + env_shape (opens 1 HF-spec) → 25→21. (My earlier "shimmer incompatible" finding was a 100%-wet artifact.)
