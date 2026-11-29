@@ -157,4 +157,40 @@ inline const char* audioNodeIconFor(const ChainBlock& block) {
   return audioNodeIconFor(block.effectKind, block.delayMode, block.compMode, block.reverbMode);
 }
 
+// The single-tone FALLBACK glyph a node cell draws when the kind (or its
+// mode) has no two-tone *Node art. NodeModel's kind table uses these as its
+// `icon` field, so nodes and menus share ONE kind->artwork source.
+inline const char* nodeKindGlyph(const char* kind) {
+  if (kind == "delay") return custom_icons::kFxDelay;
+  if (kind == "studioDelay") return audio_icons::kDelayNode;
+  if (kind == "bbdDelay") return audio_icons::kBbdNode;
+  if (kind == "overdrive") return custom_icons::kFxOverdrive;
+  if (kind == "retroreverb") return audio_icons::kReverbNode;
+  if (kind == "studioCompressor") return audio_icons::kCompressorNode;
+  if (kind == "studioreverb") return audio_icons::kReverbNode;
+  if (kind == "chorus") return custom_icons::kFxChorus;
+  if (kind == "tremolo") return custom_icons::kFXTremolo;
+  if (kind == "compressor") return custom_icons::kFxCompressor;
+  if (kind == "fetCompressor") return audio_icons::kFetCompressorNode;
+  if (kind == "reverb") return custom_icons::kFxReverb;
+  if (kind == "springReverb") return custom_icons::kFxSpringReverb;
+  if (kind == "oceanReverb") return custom_icons::kFxOceanReverb;
+  if (kind == "convolution") return custom_icons::kFxConv;
+  if (kind == "cabinet") return custom_icons::kFxConv;
+  if (kind == "wave") return custom_icons::kFxWave;
+  if (kind == "volume") return custom_icons::kFxVolume;
+  return custom_icons::kFxTone;  // NAM amp / tone: the tone glyph
+}
+
+// The artwork a NODE SQUARE draws for a fresh block of `kind` (default mode
+// 0): the low-detail *Node art where the kind has it, else its single-tone
+// glyph. The add menus (gallery + node view) render their leaf rows through
+// this, so a menu row and the node it creates always show the SAME icon.
+inline const char* nodeKindIcon(const char* kind) {
+  if (kind == "namamp") return audio_icons::kAmpNode;  // the NAM cell's amp face
+  if (kind == "overdrive") return overdriveNodeIconFor(0);  // the pedal's default circuit
+  if (const char* svg = audioNodeIconFor(kind, 0, 0, 0)) return svg;
+  return nodeKindGlyph(kind);
+}
+
 }  // namespace t3k::ui

@@ -1,18 +1,40 @@
 #include "AddTile.h"
 
 #include "GalleryGeometry.h"
+#include "core/AddMenuCategories.h"
+#include "core/AudioIcon.h"
 #include "core/Help.h"
 #include "core/Icons.h"
-#include "core/CustomIcons.h"
 #include "core/Paint.h"
 #include "core/Theme.h"
 
 namespace t3k::ui {
 
 namespace {
-// The add-menu rows show the family artwork (single-tone tint of the label
-// colour); wave keeps its Lucide dot. Icons are referenced by fully-qualified
-// audio_icons::k* / custom_icons::kFx* names.
+// The add-menu leaf's row copy: the full effect name (the node view's
+// submenu uses the kind table's short labels instead). Icons render through
+// nodeKindIcon (core/AudioIcon.h) — the same artwork the node square shows.
+const char* addLeafLabel(const char* kind) {
+  if (kind == "wave") return "Wave";
+  if (kind == "volume") return "Volume";
+  if (kind == "delay") return "Delay";
+  if (kind == "studioDelay") return "Studio Delay";
+  if (kind == "bbdDelay") return "BBD Delay";
+  if (kind == "reverb") return "Reverb";
+  if (kind == "springReverb") return "Spring Reverb";
+  if (kind == "oceanReverb") return "Ocean Reverb";
+  if (kind == "convolution") return "Convolver";
+  if (kind == "retroreverb") return "Retro Reverb";
+  if (kind == "studioreverb") return "Studio Reverb";
+  if (kind == "chorus") return "Chorus";
+  if (kind == "tremolo") return "Tremolo";
+  if (kind == "compressor") return "Compressor";
+  if (kind == "fetCompressor") return "FET Compressor";
+  if (kind == "studioCompressor") return "Studio Compressor";
+  if (kind == "overdrive") return "Overdrive";
+  if (kind == "namamp") return "NAM Amp";
+  return "Cabinet";
+}
 }  // namespace
 
 AddTile::Routing AddTile::routingFor(int index, int count) {
@@ -46,111 +68,27 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
        [this] { if (onPaste) onPaste(blockId()); }, /*disabled=*/!canPaste_},
   };
   if (onAddEffect) {
-    // Categorized add menu (user-approved order): the 19 effect kinds sit in
-    // SEVEN top-level submenus. New effects land in one of these categories
-    // (keep the order: Utility, Delays, Reverb, Modulation, Dynamics, Drive,
-    // Amp); a kind missing from every submenu is not addable.
-    auto leaf = [this](const char* label, help::Key hk, const char* kind,
-                       const char* svg = nullptr) {
-      ContextMenu::Item it;
-      it.label = label;
-      it.help = hk;
-      it.svg = svg;
-      it.onSelect = [this, kind] { if (onAddEffect) onAddEffect(blockId(), kind); };
-      return it;
-    };
-
-    ContextMenu::Item utility;
-    utility.label = "Utility";
-    utility.help = help::Key::addEffectsCatUtility;
-    utility.submenu = {
-        leaf("Wave", help::Key::addEffectWaveGen, "wave"),
-        leaf("Volume", help::Key::addEffectVolume, "volume", audio_icons::kVolume),
-    };
-    items.push_back(std::move(utility));
-
-    ContextMenu::Item delays;
-    delays.label = "Delays";
-    delays.help = help::Key::addEffectsCatDelays;
-    delays.submenu = {
-        leaf("Delay", help::Key::addEffectDelay, "delay", audio_icons::kDelay),
-        // Studio Delay reuses the delay icon + help key (no dedicated icon
-        // art); it is a delay block, just with a 17-mode modelled engine.
-        leaf("Studio Delay", help::Key::addEffectDelay, "studioDelay",
-             audio_icons::kDigitalDelay),
-        // BBD Delay: the analog bucket-brigade delay (dedicated kBbd art).
-        leaf("BBD Delay", help::Key::addEffectBbdDelay, "bbdDelay", audio_icons::kBbd),
-    };
-    items.push_back(std::move(delays));
-
-    ContextMenu::Item reverb;
-    reverb.label = "Reverb";
-    reverb.help = help::Key::addEffectsCatReverb;
-    reverb.submenu = {
-        leaf("Reverb", help::Key::addEffectReverb, "reverb", audio_icons::kReverb),
-        // Spring Reverb reuses the reverb icon + help key; dedicated ocean-wave
-        // art for Ocean, no dedicated art yet for Spring/Retro.
-        leaf("Spring Reverb", help::Key::addEffectReverb, "springReverb",
-             custom_icons::kFxSpringReverb),
-        leaf("Ocean Reverb", help::Key::addEffectReverb, "oceanReverb",
-             custom_icons::kFxOceanReverb),
-        leaf("Convolver", help::Key::addEffectConvolution, "convolution",
-             audio_icons::kConvolution),
-        // Retro Reverb reuses the reverb icon + its own help key.
-        leaf("Retro Reverb", help::Key::addEffectRetroReverb, "retroreverb",
-             audio_icons::kReverb),
-        // Studio Reverb reuses the reverb icon + its own help key.
-        leaf("Studio Reverb", help::Key::addEffectStudioReverb, "studioreverb",
-             audio_icons::kReverb),
-    };
-    items.push_back(std::move(reverb));
-
-    ContextMenu::Item modulation;
-    modulation.label = "Modulation";
-    modulation.help = help::Key::addEffectsCatModulation;
-    modulation.submenu = {
-        leaf("Chorus", help::Key::addEffectChorus, "chorus", audio_icons::kChorus),
-        leaf("Tremolo", help::Key::addEffectTremolo, "tremolo", audio_icons::kTremolo),
-    };
-    items.push_back(std::move(modulation));
-
-    ContextMenu::Item dynamics;
-    dynamics.label = "Dynamics";
-    dynamics.help = help::Key::addEffectsCatDynamics;
-    dynamics.submenu = {
-        leaf("Compressor", help::Key::addEffectCompressor, "compressor",
-             audio_icons::kCompressor),
-        // FET Compressor: the FET-style FET feedback comp (reuses the
-        // FET-compressor icon from the COMP's FET mode).
-        leaf("FET Compressor", help::Key::addEffectFetCompressor, "fetCompressor",
-             audio_icons::kFetCompressor),
-        // Studio Compressor reuses the compressor icon + its own help key.
-        leaf("Studio Compressor", help::Key::addEffectStudioCompressor,
-             "studioCompressor", audio_icons::kCompressor),
-    };
-    items.push_back(std::move(dynamics));
-
-    ContextMenu::Item drive;
-    drive.label = "Drive";
-    drive.help = help::Key::addEffectsCatDrive;
-    // Overdrive reuses the distortion icon + its own help key (the 12-pedal
-    // drive multimeter; no dedicated icon art yet).
-    drive.submenu = {
-        leaf("Overdrive", help::Key::addEffectOverdrive, "overdrive",
-             custom_icons::kFxOverdrive),
-    };
-    items.push_back(std::move(drive));
-
-    ContextMenu::Item amp;
-    amp.label = "Amp";
-    amp.help = help::Key::addEffectsCatAmp;
-    amp.submenu = {
-        {"NAM Amp", Icon::Circle, help::Key::addEffectNamAmp,
-         [this] { if (onAddEffect) onAddEffect(blockId(), "namamp"); }},
-        leaf("Cabinet", help::Key::addEffectCabinet, "cabinet",
-             audio_icons::kConvolution),
-    };
-    items.push_back(std::move(amp));
+    // Categorized add menu: the SEVEN top-level submenus come from the shared
+    // table (core/AddMenuCategories.h) — the same tree the node view's
+    // empty-slot menu builds. Keep the order: Utility, Delays, Reverb,
+    // Modulation, Dynamics, Drive, Amp; a kind missing from every submenu is
+    // not addable from either menu.
+    for (const auto& cat : effectMenuCategories()) {
+      ContextMenu::Item c;
+      c.label = cat.label;
+      c.help = cat.help;
+      for (const auto& spec : cat.kinds) {
+        ContextMenu::Item it;
+        it.label = addLeafLabel(spec.kind);
+        it.help = spec.help;
+        it.svg = nodeKindIcon(spec.kind);
+        it.onSelect = [this, kind = spec.kind] {
+          if (onAddEffect) onAddEffect(blockId(), kind);
+        };
+        c.submenu.push_back(std::move(it));
+      }
+      items.push_back(std::move(c));
+    }
   }
   for (auto& item : localLoadItems()) items.push_back(std::move(item));
   return items;

@@ -1,7 +1,7 @@
 #include "NodeModel.h"
 
-#include "core/AudioIcons.h"
-#include "core/CustomIcons.h"
+#include "core/AddMenuCategories.h"
+#include "core/AudioIcon.h"
 
 namespace t3k::ui::nodeview {
 
@@ -14,39 +14,39 @@ namespace {
 //   Purple = Reverb (all subtypes including convolution),
 //   White = Looper / Utilities (wave).
 // Toned for this repo's dark surfaces; local constants, not theme tokens.
-const Kind kKindDelay = {juce::Colour(62, 207, 142), custom_icons::kFxDelay, "Delay"};
+const Kind kKindDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("delay"), "Delay"};
 // Studio Delay is a delay block (reuses the delay icon) in a lighter teal so it
 // reads as its own node distinct from the plain Delay.
-const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), audio_icons::kDelayNode, "Studio Delay"};
-const Kind kKindBbdDelay = {juce::Colour(62, 207, 142), audio_icons::kBbdNode, "BBD Delay"};
+const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), nodeKindGlyph("studioDelay"), "Studio Delay"};
+const Kind kKindBbdDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("bbdDelay"), "BBD Delay"};
 // Overdrive: an orange drive node (same border as the NAM pedal captures) with
 // the stompbox pedal-face art (kOverdrive/kOverdriveNode via audioNodeIconFor).
-const Kind kKindOverdrive = {juce::Colour(240, 130, 50), custom_icons::kFxOverdrive, "Overdrive"};
+const Kind kKindOverdrive = {juce::Colour(240, 130, 50), nodeKindGlyph("overdrive"), "Overdrive"};
 // Retro Reverb: a warm purple-violet node (darker than the main Reverb) with the
 // reverb node art (kReverbNode) — it is a reverb, just a 22-mode vintage-verb engine.
-const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), audio_icons::kReverbNode, "Retro Rev"};
+const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), nodeKindGlyph("retroreverb"), "Retro Rev"};
 // Studio Compressor: the compressor family colour (cyan = dynamics) with the
 // generic compressor node art -- like the FET comp sharing the family colour
 // with its own icon. It is a compressor, just an 8-character studio engine.
-const Kind kKindStudioCompressor = {juce::Colour(64, 224, 208), audio_icons::kCompressorNode, "Studio Comp"};
+const Kind kKindStudioCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("studioCompressor"), "Studio Comp"};
 // Studio Reverb: the reverb family colour (like the spring/ocean reverbs
 // sharing the reverb colour with their own icons) with the plain reverb node
 // art -- it is a reverb, just a 24-voice modelled studio engine.
-const Kind kKindStudioReverb = {juce::Colour(180, 100, 220), audio_icons::kReverbNode, "Studio Reverb"};
-const Kind kKindChorus = {juce::Colour(88, 144, 235), custom_icons::kFxChorus, "Chorus"};
-const Kind kKindTremolo = {juce::Colour(116, 160, 245), custom_icons::kFXTremolo, "Trem"};
-const Kind kKindCompressor = {juce::Colour(64, 224, 208), custom_icons::kFxCompressor, "Comp"};
+const Kind kKindStudioReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("studioreverb"), "Studio Reverb"};
+const Kind kKindChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("chorus"), "Chorus"};
+const Kind kKindTremolo = {juce::Colour(116, 160, 245), nodeKindGlyph("tremolo"), "Trem"};
+const Kind kKindCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("compressor"), "Comp"};
 // FET Compressor: the compressor family colour (cyan = dynamics) with the
 // dedicated FET-gate art -- like the spring/ocean reverbs sharing the reverb
 // colour with their own icons.
-const Kind kKindFetCompressor = {juce::Colour(64, 224, 208), audio_icons::kFetCompressorNode, "FET Comp"};
-const Kind kKindReverb = {juce::Colour(180, 100, 220), custom_icons::kFxReverb, "Rev"};
-const Kind kKindSpringReverb = {juce::Colour(180, 100, 220), custom_icons::kFxSpringReverb, "Spring Reverb"};
-const Kind kKindOceanReverb = {juce::Colour(180, 100, 220), custom_icons::kFxOceanReverb, "Ocean Reverb"};
-const Kind kKindConvolution = {juce::Colour(180, 100, 220), custom_icons::kFxConv, "Conv Rev"};
-const Kind kKindCabinet = {juce::Colour(150, 120, 90), custom_icons::kFxConv, "Cabinet"};  // reuses the conv icon (no dedicated node art)
-const Kind kKindWave = {juce::Colour(200, 200, 210), custom_icons::kFxWave, "Wave"};
-const Kind kKindVolume = {juce::Colour(220, 200, 60), custom_icons::kFxVolume, "Vol"};
+const Kind kKindFetCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("fetCompressor"), "FET Comp"};
+const Kind kKindReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("reverb"), "Rev"};
+const Kind kKindSpringReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("springReverb"), "Spring Reverb"};
+const Kind kKindOceanReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("oceanReverb"), "Ocean Reverb"};
+const Kind kKindConvolution = {juce::Colour(180, 100, 220), nodeKindGlyph("convolution"), "Conv Rev"};
+const Kind kKindCabinet = {juce::Colour(150, 120, 90), nodeKindGlyph("cabinet"), "Cabinet"};  // reuses the conv icon (no dedicated node art)
+const Kind kKindWave = {juce::Colour(200, 200, 210), nodeKindGlyph("wave"), "Wave"};
+const Kind kKindVolume = {juce::Colour(220, 200, 60), nodeKindGlyph("volume"), "Vol"};
 const Kind kKindTone = {juce::Colour(220, 80, 70), custom_icons::kFxTone, "Tone"};
 const Kind kKindNamAmp = {juce::Colour(240, 130, 50), custom_icons::kFxTone, "NAM Amp"};
 }  // namespace
@@ -75,7 +75,9 @@ const Kind& Model::kind(const juce::String& effectKind) {
 }
 
 std::vector<juce::String> Model::paletteKinds() {
-  return {"delay", "studioDelay", "bbdDelay", "overdrive", "retroreverb", "studioCompressor", "studioreverb", "chorus", "tremolo", "compressor", "fetCompressor", "reverb", "springReverb", "oceanReverb", "convolution", "cabinet", "wave", "volume", "namamp"};
+  // The shared 7-category table's flat form (core/AddMenuCategories.h) — the
+  // same kinds both add menus offer, in category order.
+  return t3k::ui::allEffectKinds();
 }
 
 const char* Model::paletteLabel(const juce::String& effectKind) {

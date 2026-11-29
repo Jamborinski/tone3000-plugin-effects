@@ -20,17 +20,21 @@ ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
       row->setEnabled(false);
       row->setMouseCursor(juce::MouseCursor::NormalCursor);
     }
+    const int i = static_cast<int>(rows_.size());
     if (!item.submenu.empty()) {
       row->setHasSubmenu(true);
       auto* rowPtr = row.get();
-      row->onClick = [this, rowPtr, subs = std::move(item.submenu)] {
-        openSubmenu(*rowPtr, std::move(subs));
-      };
+      // A click opens the submenu (the primary path); a 400 ms hover on the
+      // row does too (timerCallback -> openSubmenu, same entry point).
+      row->onClick = [this, rowPtr, i] { openSubmenu(*rowPtr, i); };
+      row->onHover = [this, i](bool inside) { rowHovered(i, inside); };
+      submenus_.push_back(std::move(item.submenu));
     } else {
       row->onClick = [this, onSelect = std::move(item.onSelect)] {
         dismiss();
         if (onSelect) onSelect();
       };
+      submenus_.push_back({});
     }
     addAndMakeVisible(*row);
     rows_.push_back(std::move(row));
@@ -47,11 +51,14 @@ void ContextMenu::openAtPoint(juce::Component& context, juce::Point<int> point) 
   openAt(context, point.translated(kCursorOffset, kCursorOffset));
 }
 
-void ContextMenu::openSubmenu(MenuRow& row, std::vector<Item> subs) {
+void ContextMenu::openSubmenu(MenuRow& row, int index) {
   auto* overlay = getParentComponent();
   if (overlay == nullptr) return;
+  // The pointer may have already opened this row's submenu (click after
+  // hover intent, or the intent firing under a click): keep the open one.
+  if (index == openRow_ && submenu_ != nullptr) return;
   submenu_.reset();  // a different category row: the old menu goes
-  auto menu = std::make_unique<ContextMenu>(std::move(subs));
+  auto menu = std::make_unique<ContextMenu>(submenus_[index]);
   // The row's box in the overlay's own space (both panels are sized in
   // overlay px before the adopted scale transform).
   const auto rowBox = overlay->getLocalArea(this, row.getLocalBounds());
@@ -59,8 +66,81 @@ void ContextMenu::openSubmenu(MenuRow& row, std::vector<Item> subs) {
   const int x = rowBox.getRight() + w + 2 > overlay->getWidth()
                     ? rowBox.getX() - w - 2
                     : rowBox.getRight() + 2;
+  // Inside the submenu: stay open; leaving it starts the close grace.
+  menu->onHoverState = [this](bool inside) { submenuHovered(inside); };
   menu->openAt(*overlay, {x, rowBox.getY()});
   submenu_ = std::move(menu);
+  openRow_ = index;
+}
+
+void ContextMenu::closeSubmenu() {
+  if (submenu_) {
+    submenu_->onHoverState = nullptr;
+    submenu_.reset();
+  }
+  openRow_ = -1;
+  submenuHovered_ = false;
+}
+
+void ContextMenu::rowHovered(int index, bool inside) {
+  if (inside) {
+    if (submenus_[index].empty()) return;
+    intentRow_ = index;
+    timerMode_ = TimerMode::openIntent;
+    startTimer(kHoverIntentMs);
+  } else if (intentRow_ == index) {
+    intentRow_ = -1;
+    if (timerMode_ == TimerMode::openIntent) {
+      timerMode_ = TimerMode::none;
+      stopTimer();
+    }
+  }
+}
+
+void ContextMenu::submenuHovered(bool inside) {
+  if (inside) {
+    submenuHovered_ = true;
+    if (timerMode_ == TimerMode::closeGrace) {
+      timerMode_ = TimerMode::none;
+      stopTimer();
+    }
+  } else {
+    submenuHovered_ = false;
+    if (openRow_ >= 0) {
+      timerMode_ = TimerMode::closeGrace;
+      startTimer(kCloseGraceMs);
+    }
+  }
+}
+
+void ContextMenu::mouseEnter(const juce::MouseEvent& e) {
+  (void)e;
+  if (onHoverState) onHoverState(true);
+}
+
+void ContextMenu::mouseExit(const juce::MouseEvent& e) {
+  (void)e;
+  if (onHoverState) onHoverState(false);
+}
+
+void ContextMenu::timerCallback() {
+  switch (timerMode_) {
+    case TimerMode::openIntent: {
+      const int i = intentRow_;
+      timerMode_ = TimerMode::none;
+      stopTimer();
+      if (i >= 0 && i < static_cast<int>(rows_.size()) && !submenus_[i].empty())
+        openSubmenu(*rows_[i], i);
+      break;
+    }
+    case TimerMode::closeGrace:
+      timerMode_ = TimerMode::none;
+      stopTimer();
+      if (!submenuHovered_) closeSubmenu();
+      break;
+    default:
+      break;
+  }
 }
 
 void ContextMenu::paint(juce::Graphics& g) {

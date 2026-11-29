@@ -27,6 +27,7 @@
 #include "StudioDelay.h"
 #include "Overdrive.h"
 #include "core/AudioIcon.h"
+#include "core/AddMenuCategories.h"
 #include "core/CustomIcons.h"
 #include "core/DelayedCall.h"
 #include "core/Fonts.h"
@@ -302,56 +303,32 @@ const char* cellToneSvg(const CellState& s) {
   return audio_icons::kAmpNode;
 }
 
-help::Key addHelpFor(const juce::String& k) {
-  if (k == "delay") return help::Key::addEffectDelay;
-  if (k == "bbdDelay") return help::Key::addEffectBbdDelay;
-  if (k == "chorus") return help::Key::addEffectChorus;
-  if (k == "tremolo") return help::Key::addEffectTremolo;
-  if (k == "compressor") return help::Key::addEffectCompressor;
-  if (k == "fetCompressor") return help::Key::addEffectFetCompressor;
-  if (k == "reverb") return help::Key::addEffectReverb;
-  if (k == "springReverb") return help::Key::addEffectSpringReverb;
-  if (k == "oceanReverb") return help::Key::addEffectOceanReverb;
-  if (k == "cabinet") return help::Key::addEffectCabinet;
-  if (k == "wave") return help::Key::addEffectWaveGen;
-  if (k == "volume") return help::Key::addEffectVolume;
-  if (k == "namamp") return help::Key::addEffectNamAmp;
-  return help::Key::addEffectConvolution;
-}
+}  // namespace
 
-// The cell's right-click menu (NodeCell::openMenu, tested in
-// test/src/strip_knob_tests.cpp — m00157 item 11: EVERY node kind — tone
-// AND effect — must carry Remove; inserts carry the add list).
-struct CellMenuItem {
-  juce::String label;
-  std::optional<t3k::ui::Icon> icon;
-  t3k::ui::help::Key help;
-  bool remove = false;
-  // The add-list entry's kind (empty for power/remove). The menu labels are
-  // bare ("Delay", "Conv Rev" ...) — the + icon carries the add meaning,
-  // there is no "+ " text prefix to reverse-map (m06828 item 3).
-  juce::String addKind;
-};
-
-std::vector<CellMenuItem> cellMenuItems(const t3k::ui::ChainItem* b,
-                                        const CellState& state,
-                                        const std::vector<juce::String>& palette) {
-  std::vector<CellMenuItem> items;
-  if (b != nullptr && !b->isInsert) {
-    items.push_back({state.active ? "Power: off" : "Power: on", Icon::Power,
-                     help::Key::blockPower, false});
-    // m00157 item 11: tone (NAM) nodes lost Remove when the effect-only guard
-    // was written — EVERY populated node carries it.
-    items.push_back({"Remove", Icon::Trash2, help::Key::removeBlock, true});
-  } else {
-    for (const auto& kind : palette)
-      items.push_back({Model::paletteLabel(kind), Icon::Plus, addHelpFor(kind),
-                       false, kind});
+// The empty-slot add menu (the shared 7-category table,
+// core/AddMenuCategories.h): the SAME tree the gallery's AddTile menu
+// builds; the leaves carry the kind table's bare label + the NODE artwork
+// for the kind (nodeKindIcon), so a row and the node it creates show the
+// same icon.
+std::vector<ContextMenu::Item> NodeView::addMenuItems(
+    const std::function<void(const std::string&)>& onAdd) {
+  std::vector<ContextMenu::Item> items;
+  for (const auto& cat : t3k::ui::effectMenuCategories()) {
+    ContextMenu::Item c;
+    c.label = cat.label;
+    c.help = cat.help;
+    for (const auto& spec : cat.kinds) {
+      ContextMenu::Item leaf;
+      leaf.label = Model::paletteLabel(spec.kind);
+      leaf.help = spec.help;
+      leaf.svg = t3k::ui::nodeKindIcon(spec.kind);
+      leaf.onSelect = [kind = spec.kind, onAdd] { onAdd(kind); };
+      c.submenu.push_back(std::move(leaf));
+    }
+    items.push_back(std::move(c));
   }
   return items;
 }
-
-}  // namespace
 
 // Static drag-cursor state (declared on NodeView; the anonymous namespace
 // above is NOT an enclosing namespace, so the definition lives here).
@@ -406,22 +383,24 @@ private:
     }
     const auto* b = v_.modelRef().blockAt(i_);
     std::vector<ContextMenu::Item> items;
-    for (const auto& it : cellMenuItems(b, state_, v_.modelRef().paletteKinds())) {
-      if (it.remove)
-        items.push_back({"Remove", Icon::Trash2, help::Key::removeBlock,
-                         [id = b->blockId, this] {
-                           v_.hostServices().chain.removeBlock(id);
-                         },
-                         false});
-      else if (!it.addKind.isEmpty()) {
-        items.push_back({it.label, Icon::Plus, addHelpFor(it.addKind),
-                         [idx = i_, kind = it.addKind, this] { v_.addIntoCell(idx, kind); },
-                         false});
-      } else {
-        items.push_back({it.label, Icon::Power, help::Key::blockPower,
-                         [id = b->blockId, this] { v_.togglePower(id); },
-                         false});
-      }
+    if (b == nullptr || b->isInsert) {
+      // m00157 item 11: an insert carries the add list — the shared
+      // 7-category tree (same table as the gallery's AddTile menu).
+      const int idx = i_;
+      items = addMenuItems([this, idx](const std::string& kind) {
+        v_.addIntoCell(idx, kind);
+      });
+    } else {
+      items.push_back({state_.active ? "Power: off" : "Power: on", Icon::Power,
+                       help::Key::blockPower,
+                       [id = b->blockId, this] { v_.togglePower(id); }, false});
+      // m00157 item 11: tone (NAM) nodes lost Remove when the effect-only
+      // guard was written — EVERY populated node carries it.
+      items.push_back({"Remove", Icon::Trash2, help::Key::removeBlock,
+                       [id = b->blockId, this] {
+                         v_.hostServices().chain.removeBlock(id);
+                       },
+                       false});
     }
     menu_ = std::make_unique<ContextMenu>(std::move(items));
     menu_->openAtPoint(*this, at);

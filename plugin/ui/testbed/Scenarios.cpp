@@ -96,6 +96,15 @@ juce::Component* stripKnob(PluginRoot& root, juce::Component& node) {
   }
   return nullptr;
 }
+// Drop every open context menu on the overlay (a leaf pick dismisses only
+// its SUBMENU; the category menu stays up, and drive::click's synthesized
+// press bypasses the Popover's global outside-press watcher, so the capture
+// end state closes the cascade explicitly).
+void closeOverlayMenus(PluginRoot& root) {
+  for (int i = 0; i < root.overlayLayer().getNumChildComponents(); ++i)
+    if (auto* m = dynamic_cast<ContextMenu*>(root.overlayLayer().getChildComponent(i)))
+      m->close();
+}
 MenuRow* overlayMenuRow(PluginRoot& root, int index) {
   // ContextMenu sits in the overlay layer; its rows are the ContextMenu's
   // OWN children (MenuRow), not the layer's.
@@ -237,13 +246,20 @@ const std::map<juce::String, Drive>& drives() {
       {"node-add-gap",
        [](PluginRoot& root, MockBackend& be) {
          // [compressor, chorus, insert] -> click the empty slot (the
-         // pass-through square after the chorus), pick Delay. The delay must
-         // land AT the clicked slot (index 2) — not the front (batch-3
-         // item 5: adds landed at index 0).
+         // pass-through square after the chorus), open the Delays submenu,
+         // pick Delay. The delay must land AT the clicked slot (index 2) —
+         // not the front (batch-3 item 5: adds landed at index 0).
          auto* empty = byHelpPrefix(root, "Empty slot");
          jassert(empty != nullptr);
          if (empty == nullptr) return;
          click(root, *empty);
+         wait(300);
+         // The add menu is the shared 7-category tree: Delay sits in the
+         // Delays submenu, so open that first.
+         auto* delays = byHelpPrefix(root, "Delays:");
+         jassert(delays != nullptr);
+         if (delays == nullptr) return;
+         click(root, *delays);
          wait(300);
          auto* row = byHelpPrefix(root, "Add Delay:");
          jassert(row != nullptr);
@@ -251,6 +267,10 @@ const std::map<juce::String, Drive>& drives() {
          click(root, *row);
          wait(500);
          jassert(nodeLaneKind(be, 2) == "delay");
+         // The leaf pick dismisses only the submenu; drop the category menu
+         // too so the capture's end state is clean.
+         closeOverlayMenus(root);
+         wait(200);
        }},
       {"node-studio-comp",
        [](PluginRoot& root, MockBackend& be) {
@@ -324,12 +344,18 @@ const std::map<juce::String, Drive>& drives() {
       {"node-studio-comp-add-menu",
        [](PluginRoot& root, MockBackend& be) {
          // [studioCompressor, insert] -> click the empty slot: the add
-         // menu opens. Assert the Studio Compressor row is present, then
-         // LEAVE THE MENU OPEN — the capture is the proof (goal 4).
+         // menu opens. The add menu is the shared 7-category tree, so open
+         // the Dynamics submenu to make the Studio Compressor row visible,
+         // then LEAVE THE MENUS OPEN — the capture is the proof (goal 4).
          auto* empty = byHelpPrefix(root, "Empty slot");
          jassert(empty != nullptr);
          if (empty == nullptr) return;
          click(root, *empty);
+         wait(300);
+         auto* dynamics = byHelpPrefix(root, "Dynamics:");
+         jassert(dynamics != nullptr);
+         if (dynamics == nullptr) return;
+         click(root, *dynamics);
          wait(300);
          auto* row = byHelpPrefix(root, "Studio Compressor:");
          jassert(row != nullptr);
@@ -538,6 +564,13 @@ const std::map<juce::String, Drive>& drives() {
          if (farCell == nullptr) return;
          click(root, *farCell);
          wait(300);
+         // The add menu is the shared 7-category tree: Delay sits in the
+         // Delays submenu, so open that first.
+         auto* delays = byHelpPrefix(root, "Delays:");
+         jassert(delays != nullptr);
+         if (delays == nullptr) return;
+         click(root, *delays);
+         wait(300);
          auto* row = byHelpPrefix(root, "Add Delay:");
          jassert(row != nullptr);
          if (row == nullptr) return;
@@ -553,6 +586,10 @@ const std::map<juce::String, Drive>& drives() {
          jassert(nodeLaneKind(be, 0) == "compressor");
          jassert(nodeLaneKind(be, 1) == "insert");
          jassert(nodeLaneKind(be, 3) == "insert");
+         // The leaf pick dismisses only the submenu; drop the category menu
+         // too so the capture's end state is clean.
+         closeOverlayMenus(root);
+         wait(200);
        }},
       {"node-switch-view",
        [](PluginRoot& root, MockBackend&) {

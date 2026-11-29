@@ -4,6 +4,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <optional>
 
 #include "core/Icons.h"
@@ -36,10 +37,17 @@ public:
   // A submenu marker (a ">" chevron at the row's right edge) for rows that
   // open a nested menu instead of acting (the add-tile's category headers).
   void setHasSubmenu(bool on);
+  // Pointer enter/exit on this row (the parent menu's hover-intent hook for
+  // submenu rows).
+  std::function<void(bool)> onHover;
   // Width the row wants for its content (icon + gap + label + padding).
   int preferredWidth() const;
 
   void paintButton(juce::Graphics& g, bool highlighted, bool down) override;
+
+protected:
+  void mouseEnter(const juce::MouseEvent& e) override;
+  void mouseExit(const juce::MouseEvent& e) override;
 
 private:
   juce::String label_;

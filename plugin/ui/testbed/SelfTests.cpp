@@ -16,6 +16,8 @@
 
 #include "Drive.h"
 #include "Host.h"
+#include "core/AddMenuCategories.h"
+#include "core/AudioIcon.h"
 #include "core/Design.h"
 #include "core/Fonts.h"
 #include "core/Help.h"
@@ -1030,6 +1032,112 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
+    beginTest("node-view add menu: the same 7 categories / 19 iconed leaves");
+    {
+      // The node view's empty-slot menu builds from the SAME shared table as
+      // the gallery's AddTile menu: seven categories, 19 leaves, each leaf a
+      // bare kind label with the NODE artwork for its kind (nodeKindIcon),
+      // no "+" icon. A regression to the flat 18-row list (or a missing kind
+      // or icon) fails here.
+      const auto cats = t3k::ui::effectMenuCategories();
+      std::vector<std::string> added;
+      const auto items = t3k::ui::nodeview::NodeView::addMenuItems(
+          [&](const std::string& k) { added.push_back(k); });
+      expect(items.size() == cats.size());
+      int total = 0;
+      for (size_t c = 0; c < items.size() && c < cats.size(); ++c) {
+        expect(items[c].label == cats[c].label);
+        expect(items[c].help == cats[c].help);
+        expect(items[c].submenu.size() == cats[c].kinds.size());
+        for (size_t i = 0; i < items[c].submenu.size() && i < cats[c].kinds.size();
+             ++i) {
+          const auto& leaf = items[c].submenu[i];
+          const auto& spec = cats[c].kinds[i];
+          expect(leaf.submenu.empty());  // leaves have no further nesting
+          expect(leaf.svg == t3k::ui::nodeKindIcon(spec.kind));
+          expect(leaf.svg != nullptr);  // every leaf carries its kind icon
+          expect(leaf.icon == std::nullopt);  // no "+" (or other) glyph rows
+          expect(leaf.help == spec.help);
+          expect(leaf.label == juce::String(nodeview::Model::paletteLabel(spec.kind)));
+          total++;
+        }
+      }
+      expect(total == 19);
+      // Every leaf's kind reaches the add callback exactly once (nothing
+      // lost, nothing doubled across categories).
+      for (const auto& cat : items)
+        for (const auto& leaf : cat.submenu)
+          if (leaf.onSelect) {
+            added.clear();
+            leaf.onSelect();
+            expect(added.size() == 1);
+          }
+    }
+
+    beginTest("context menu: a category row auto-opens its submenu on hover");
+    {
+      // Hover a submenu row -> after the intent delay the submenu opens;
+      // leaving the submenu closes it after the grace period. Headless: the
+      // row's onHover hook and the submenu's onHoverState stand in for real
+      // pointer enter/exit. openAt needs the context inside an OverlayHost,
+      // so a minimal stub supplies the overlay layer.
+      struct OverlayHostStub : public t3k::ui::OverlayHost, public juce::Component {
+        juce::Component layer;
+        juce::Component& overlayLayer() override { return layer; }
+      };
+      juce::DocumentWindow window("menu hover", juce::Colours::black, 0);
+      OverlayHostStub host;
+      juce::Component ctx;
+      host.layer.setSize(640, 480);
+      ctx.setBounds(200, 100, 240, 120);
+      host.layer.addAndMakeVisible(ctx);
+      host.addAndMakeVisible(host.layer);  // the stub IS the parent-chain host
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+
+      t3k::ui::ContextMenu::Item cat;
+      cat.label = "Delays";
+      cat.help = t3k::ui::help::Key::addEffectsCatDelays;
+      t3k::ui::ContextMenu::Item a;
+      a.label = "Delay";
+      a.help = t3k::ui::help::Key::addEffectDelay;
+      cat.submenu.push_back(a);
+      t3k::ui::ContextMenu menu(
+          std::vector<t3k::ui::ContextMenu::Item>{std::move(cat)});
+      menu.openAt(ctx, {10, 10});
+      expect(menu.isOpen());
+      auto* row = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(0));
+      expect(row != nullptr);
+      if (row != nullptr) {
+        expect(row->onHover != nullptr);
+        // Not open before the intent (the layer holds ctx + the menu).
+        expect(host.layer.getNumChildComponents() == 2);
+        row->onHover(true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(
+            t3k::ui::ContextMenu::kHoverIntentMs + 150);
+        // The submenu opened: a SECOND ContextMenu in the overlay layer.
+        t3k::ui::ContextMenu* sub = nullptr;
+        for (auto* c : host.layer.getChildren())
+          if (auto* m = dynamic_cast<t3k::ui::ContextMenu*>(c))
+            if (m != &menu) sub = m;
+        expect(sub != nullptr);
+        if (sub != nullptr) {
+          // Leaving the submenu: after the close grace it is gone.
+          sub->onHoverState(false);
+          juce::MessageManager::getInstance()->runDispatchLoopUntil(
+              t3k::ui::ContextMenu::kCloseGraceMs + 150);
+          int menus = 0;
+          for (auto* c : host.layer.getChildren())
+            if (dynamic_cast<t3k::ui::ContextMenu*>(c) != nullptr) ++menus;
+          expect(menus == 1);
+        }
+        row->onHover(false);
+      }
+      menu.close();
+      window.setVisible(false);
+    }
+
     beginTest("panning() is false for a control at rest, inside a scroller or not");
     {
       Page p;
@@ -1814,7 +1922,6 @@ struct ScrollSurfacesTests : juce::UnitTest {
   }
 
   void runTest() override {
-    using KP = juce::KeyPress;
     const auto settingsPage = [](PluginRoot& root) {
       return root.settings() != nullptr ? &root.settings()->scroller() : nullptr;
     };

@@ -101,6 +101,12 @@ public:
   // e2e add-path hook (wave/volume OOB crash, user m07658): real add path,
   // exposed for the testbed like the other *ForShot/*ForE2E methods.
   void addEffectForE2E(int index, const juce::String& kind) { addIntoCell(index, kind); }
+  // The empty-slot add menu as a nested ContextMenu::Item tree: the shared
+  // seven categories (core/AddMenuCategories.h), a leaf per kind (bare kind
+  // label, icon = the node artwork for the kind via nodeKindIcon). `onAdd`
+  // gets the kind. Pure model — the selftest asserts the tree headless.
+  static std::vector<ContextMenu::Item> addMenuItems(
+      const std::function<void(const std::string&)>& onAdd);
   // e2e: which conv curve band is open ("in"/"out"/"closed"/"none")
   // + the anchored knob's armed flag — the F In / F Out curve
   // popovers (m04334 item 2) on the strip, the acceptance surface.

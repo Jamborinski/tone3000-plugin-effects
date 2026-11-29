@@ -17,7 +17,7 @@
 
 namespace t3k::ui {
 
-class ContextMenu : public Popover {
+class ContextMenu : public Popover, private juce::Timer {
 public:
   struct Item {
     juce::String label;
@@ -44,6 +44,12 @@ public:
   static constexpr int kCursorOffset = 6;
   // Gap between columns in the multi-column layout.
   static constexpr int kColGap = 4;
+  // A submenu opens on its category row after this much uninterrupted hover
+  // (hover intent — a passing pointer doesn't flicker the panel open).
+  static constexpr int kHoverIntentMs = 400;
+  // Leaving an open submenu gives this much grace before it closes, so
+  // crossing the 2-px gap back onto the category row doesn't shut it.
+  static constexpr int kCloseGraceMs = 250;
 
   // `columns` > 1 renders the rows in a grid (left column first, then the
   // next); `colWidth` is each column's width (default kWidth).
@@ -54,20 +60,43 @@ public:
   // Open with the top-left just past `point` (in `context` coordinates).
   void openAtPoint(juce::Component& context, juce::Point<int> point);
 
+  // The panel's own enter/exit, for the PARENT of a submenu: true while the
+  // pointer is inside this panel (keeps the submenu open; starts the close
+  // grace on exit). Set by openSubmenu on the menu it opens.
+  std::function<void(bool)> onHoverState;
+
   void paint(juce::Graphics& g) override;
   void resized() override;
+
+protected:
+  void mouseEnter(const juce::MouseEvent& e) override;
+  void mouseExit(const juce::MouseEvent& e) override;
+  void timerCallback() override;
 
 private:
   // Open this item's nested menu to the right of its row (flipping left when
   // it would run past the overlay's edge).
-  void openSubmenu(MenuRow& row, std::vector<Item> subs);
+  void openSubmenu(MenuRow& row, int index);
+  void closeSubmenu();
+  // A submenu row's pointer enter/exit: the hover-intent open + the re-arm
+  // bookkeeping (a click stays the primary open path).
+  void rowHovered(int index, bool inside);
+  void submenuHovered(bool inside);
 
   std::vector<std::unique_ptr<MenuRow>> rows_;
+  // Parallel to rows_: each row's submenu items (empty = no submenu).
+  std::vector<std::vector<Item>> submenus_;
   int columns_ = 1;
   int colWidth_ = kWidth;
   int rowsPerCol_ = 0;
   // The row's open submenu (one at a time); kept alive by the parent.
   std::unique_ptr<ContextMenu> submenu_;
+  // Hover-intent / close-grace timer state (one timer, two modes).
+  enum class TimerMode { none, openIntent, closeGrace };
+  TimerMode timerMode_ = TimerMode::none;
+  int intentRow_ = -1;
+  int openRow_ = -1;
+  bool submenuHovered_ = false;
 };
 
 }  // namespace t3k::ui
