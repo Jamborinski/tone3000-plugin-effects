@@ -8,6 +8,7 @@
 #include "core/KnobScale.h"
 #include "views/PluginRoot.h"
 #include "views/browser/FilterChip.h"
+#include "views/gallery/AddTile.h"
 #include "widgets/ContextMenu.h"
 #include "widgets/DbMeter.h"
 #include "widgets/DragScroller.h"
@@ -359,6 +360,45 @@ const std::map<juce::String, Drive>& drives() {
          wait(300);
          auto* row = byHelpPrefix(root, "Studio Compressor:");
          jassert(row != nullptr);
+       }},
+      {"node-add-menu-reverb",
+       [](PluginRoot& root, MockBackend&) {
+         // [studioCompressor, insert] -> click the empty slot (the add
+         // menu opens mid-screen, away from the window edges), open the
+         // Reverb submenu (6 items) and LEAVE BOTH OPEN: the capture is
+         // the centering proof — the submenu's midpoint must sit on the
+         // Reverb row's centre.
+         auto* empty = byHelpPrefix(root, "Empty slot");
+         jassert(empty != nullptr);
+         if (empty == nullptr) return;
+         click(root, *empty);
+         wait(300);
+         auto* reverb = byHelpPrefix(root, "Reverb:");
+         jassert(reverb != nullptr);
+         if (reverb == nullptr) return;
+         click(root, *reverb);
+         wait(300);
+       }},
+      {"main-add-menu-reverb",
+       [](PluginRoot& root, MockBackend&) {
+         // Gallery: right-click the Add Tile (its menu opens mid-screen,
+         // away from the window edges), open the Reverb submenu (6 items)
+         // and LEAVE BOTH OPEN: the capture is the centering proof — the
+         // submenu's midpoint must sit on the Reverb row's centre. The
+         // hint bar echoes the hovered tile's help text, so target the
+         // AddTile component itself, not the shared "Add Tone:" prefix.
+         auto* add = find(root, [](juce::Component& c) {
+           return dynamic_cast<t3k::ui::AddTile*>(&c) != nullptr && c.isVisible();
+         });
+         jassert(add != nullptr);
+         if (add == nullptr) return;
+         click(root, *add, true);
+         wait(300);
+         auto* reverb = byHelpPrefix(root, "Reverb:");
+         jassert(reverb != nullptr);
+         if (reverb == nullptr) return;
+         click(root, *reverb);
+         wait(300);
        }},
       {"node-remove",
        [](PluginRoot& root, MockBackend& be) {

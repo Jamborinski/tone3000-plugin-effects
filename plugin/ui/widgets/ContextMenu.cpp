@@ -70,32 +70,24 @@ void ContextMenu::openSubmenu(MenuRow& row, int index) {
   // the row's centre (not top-aligned); openAt->placeAt keeps it inside the
   // overlay, so it clamps at the top/bottom edges.
   const int y = rowBox.getCentreY() - menu->getHeight() / 2;
-  // Inside the submenu: stay open; leaving it starts the close grace.
-  menu->onHoverState = [this](bool inside) { submenuHovered(inside); };
   menu->openAt(*overlay, {x, y});
   submenu_ = std::move(menu);
   openRow_ = index;
 }
 
 void ContextMenu::closeSubmenu() {
-  if (submenu_) {
-    submenu_->onHoverState = nullptr;
+  if (submenu_)
     submenu_.reset();
-  }
   openRow_ = -1;
-  submenuHovered_ = false;
 }
 
 void ContextMenu::rowHovered(int index, bool inside) {
   if (inside) {
     if (submenus_[index].empty()) return;
-    // A category row under the pointer keeps the panel family open: cancel
-    // a close grace armed by the exit from an open submenu (a switch), then
-    // arm this row's own intent. The old submenu is replaced by openSubmenu.
-    if (timerMode_ == TimerMode::closeGrace) {
-      timerMode_ = TimerMode::none;
-      stopTimer();
-    }
+    // Arm this row's open intent; the old submenu (any category) is replaced
+    // by openSubmenu when it fires. A submenu itself never closes on mouse-
+    // exit: it stays up until a leaf pick, an outside press, Escape, or a
+    // switch to a different category.
     intentRow_ = index;
     timerMode_ = TimerMode::openIntent;
     startTimer(kHoverIntentMs);
@@ -108,50 +100,13 @@ void ContextMenu::rowHovered(int index, bool inside) {
   }
 }
 
-void ContextMenu::submenuHovered(bool inside) {
-  if (inside) {
-    submenuHovered_ = true;
-    if (timerMode_ == TimerMode::closeGrace) {
-      timerMode_ = TimerMode::none;
-      stopTimer();
-    }
-  } else {
-    submenuHovered_ = false;
-    if (openRow_ >= 0) {
-      timerMode_ = TimerMode::closeGrace;
-      startTimer(kCloseGraceMs);
-    }
-  }
-}
-
-void ContextMenu::mouseEnter(const juce::MouseEvent& e) {
-  (void)e;
-  if (onHoverState) onHoverState(true);
-}
-
-void ContextMenu::mouseExit(const juce::MouseEvent& e) {
-  (void)e;
-  if (onHoverState) onHoverState(false);
-}
-
 void ContextMenu::timerCallback() {
-  switch (timerMode_) {
-    case TimerMode::openIntent: {
-      const int i = intentRow_;
-      timerMode_ = TimerMode::none;
-      stopTimer();
-      if (i >= 0 && i < static_cast<int>(rows_.size()) && !submenus_[i].empty())
-        openSubmenu(*rows_[i], i);
-      break;
-    }
-    case TimerMode::closeGrace:
-      timerMode_ = TimerMode::none;
-      stopTimer();
-      if (!submenuHovered_) closeSubmenu();
-      break;
-    default:
-      break;
-  }
+  if (timerMode_ != TimerMode::openIntent) return;
+  const int i = intentRow_;
+  timerMode_ = TimerMode::none;
+  stopTimer();
+  if (i >= 0 && i < static_cast<int>(rows_.size()) && !submenus_[i].empty())
+    openSubmenu(*rows_[i], i);
 }
 
 void ContextMenu::paint(juce::Graphics& g) {

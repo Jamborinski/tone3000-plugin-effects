@@ -1076,13 +1076,16 @@ struct DragScrollerTests : juce::UnitTest {
 
     beginTest("context menu: a category row auto-opens its submenu on hover");
     {
-      // Hover a submenu row -> after the intent delay the submenu opens,
+      // Hover a category row -> after the intent delay its submenu opens,
       // VERTICALLY CENTERED on the trigger row (its midpoint on the row's
-      // centre). Leaving the TRIGGER ROW does not close it (persistent
-      // open); leaving the SUBMENU closes it after the grace period.
-      // Headless: the row's onHover hook and the submenu's onHoverState
-      // stand in for real pointer enter/exit. openAt needs the context
-      // inside an OverlayHost, so a minimal stub supplies the overlay layer.
+      // centre) at the submenu's REAL laid-out height (the constructor sizes
+      // the panel: 2 borders + 2 pads + rows x 34). The submenu PERSISTS no
+      // matter where the mouse goes: leaving both the row and the submenu
+      // does not close it. It closes ONLY on a leaf pick, an outside press,
+      // Escape, or a switch to a different category (which replaces it).
+      // Headless: the row's onHover hook stands in for real pointer
+      // enter/exit; openAt needs the context inside an OverlayHost, so a
+      // minimal stub supplies the overlay layer.
       struct OverlayHostStub : public t3k::ui::OverlayHost, public juce::Component {
         juce::Component layer;
         juce::Component& overlayLayer() override { return layer; }
@@ -1098,24 +1101,36 @@ struct DragScrollerTests : juce::UnitTest {
       window.setVisible(true);
       juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
 
-      t3k::ui::ContextMenu::Item cat;
-      cat.label = "Delays";
-      cat.help = t3k::ui::help::Key::addEffectsCatDelays;
+      auto makeLeaf = [](const juce::String& label) {
+        t3k::ui::ContextMenu::Item it;
+        it.label = label;
+        it.help = t3k::ui::help::Key::addEffectDelay;
+        return it;
+      };
+      // Category A: SIX submenu items (the Reverb shape) -> the real 218-px
+      // height, so the centering formula is pinned against a tall panel,
+      // not a 1-item stub. Category B: two items (the replace check).
       t3k::ui::ContextMenu::Item a;
-      a.label = "Delay";
-      a.help = t3k::ui::help::Key::addEffectDelay;
-      cat.submenu.push_back(a);
-      t3k::ui::ContextMenu menu(
-          std::vector<t3k::ui::ContextMenu::Item>{std::move(cat)});
+      a.label = "Delays";
+      a.help = t3k::ui::help::Key::addEffectsCatDelays;
+      for (const auto& n : {"Delay", "Studio Delay", "BBD Delay", "Reverb", "Spring", "Ocean"})
+        a.submenu.push_back(makeLeaf(n));
+      t3k::ui::ContextMenu::Item b;
+      b.label = "Drive";
+      b.help = t3k::ui::help::Key::addEffectsCatDrive;
+      b.submenu.push_back(makeLeaf("Overdrive"));
+      b.submenu.push_back(makeLeaf("Cabinet"));
+      t3k::ui::ContextMenu menu({std::move(a), std::move(b)});
       menu.openAt(ctx, {10, 10});
       expect(menu.isOpen());
-      auto* row = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(0));
-      expect(row != nullptr);
-      if (row != nullptr) {
-        expect(row->onHover != nullptr);
+      auto* rowA = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(0));
+      auto* rowB = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(1));
+      expect(rowA != nullptr && rowB != nullptr);
+      if (rowA != nullptr && rowB != nullptr) {
+        expect(rowA->onHover != nullptr);
         // Not open before the intent (the layer holds ctx + the menu).
         expect(host.layer.getNumChildComponents() == 2);
-        row->onHover(true);
+        rowA->onHover(true);
         juce::MessageManager::getInstance()->runDispatchLoopUntil(
             t3k::ui::ContextMenu::kHoverIntentMs + 150);
         // The submenu opened: a SECOND ContextMenu in the overlay layer.
@@ -1125,26 +1140,113 @@ struct DragScrollerTests : juce::UnitTest {
             if (m != &menu) sub = m;
         expect(sub != nullptr);
         if (sub != nullptr) {
+          // The REAL laid-out height of the 6-item panel: borders + padding
+          // + 6 x 34-px rows. If the panel were unsized at open time (the
+          // suspected top-alignment cause) this would be 0 and the formula
+          // below would degenerate to top-alignment.
+          const int realH = t3k::ui::Popover::kBorder * 2 + t3k::ui::ContextMenu::kPad * 2 +
+                            MenuRow::kContext.height * 6;
+          expect(sub->getHeight() == realH);
           // Centered on the trigger row: the submenu's top-left Y == the
-          // row's centre Y (in the overlay layer) minus half the submenu
-          // height. This layout (row near y 117, submenu ~38 px tall in a
+          // row's centre Y (in the overlay layer) minus half the REAL
+          // height. This layout (row near y 134, 218-px submenu in a
           // 480-px-tall overlay) leaves the placement unclamped.
-          const auto rowBox = host.layer.getLocalArea(&menu, row->getLocalBounds());
+          const auto rowBox = host.layer.getLocalArea(&menu, rowA->getLocalBounds());
           const int expectedY = rowBox.getCentreY() - sub->getHeight() / 2;
           expect(std::abs(sub->getY() - expectedY) <= 1);
-          // Persistent open: leaving the TRIGGER ROW does not close it.
-          row->onHover(false);
-          juce::MessageManager::getInstance()->runDispatchLoopUntil(
-              t3k::ui::ContextMenu::kCloseGraceMs + 150);
+          // Persistent open: the mouse leaves the TRIGGER ROW and the
+          // SUBMENU alike (no pointer is anywhere near either) and the
+          // submenu STAYS open -- there is no close-on-exit path any more.
+          rowA->onHover(false);
+          juce::MessageManager::getInstance()->runDispatchLoopUntil(700);
           expect(sub->isOpen());
-          // Leaving the SUBMENU: after the close grace it is gone.
-          sub->onHoverState(false);
+          // Hovering a DIFFERENT category replaces it (after its own
+          // intent): the old 218-px panel goes, the 2-item one (82 px) up.
+          rowB->onHover(true);
           juce::MessageManager::getInstance()->runDispatchLoopUntil(
-              t3k::ui::ContextMenu::kCloseGraceMs + 150);
+              t3k::ui::ContextMenu::kHoverIntentMs + 150);
+          sub = nullptr;
+          for (auto* c : host.layer.getChildren())
+            if (auto* m = dynamic_cast<t3k::ui::ContextMenu*>(c))
+              if (m != &menu) sub = m;
+          expect(sub != nullptr && sub->getHeight() ==
+                 t3k::ui::Popover::kBorder * 2 + t3k::ui::ContextMenu::kPad * 2 +
+                 MenuRow::kContext.height * 2);
+          // An outside press closes it too -- but the headless harness
+          // cannot inject one (this JUCE fork's MouseInputSource has no
+          // public event-injection API, and a direct component mouseDown
+          // bypasses the global outside-press watcher; the testbed's
+          // scenarios close menus via close() for the same reason). The
+          // watcher itself is exercised by the e2e drag suite on a live
+          // X display. What IS reachable headless: Escape.
+          rowA->onHover(true);
+          juce::MessageManager::getInstance()->runDispatchLoopUntil(
+              t3k::ui::ContextMenu::kHoverIntentMs + 150);
+          sub = nullptr;
+          for (auto* c : host.layer.getChildren())
+            if (auto* m = dynamic_cast<t3k::ui::ContextMenu*>(c))
+              if (m != &menu) sub = m;
+          if (sub != nullptr)
+            sub->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+          juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
           int menus = 0;
           for (auto* c : host.layer.getChildren())
             if (dynamic_cast<t3k::ui::ContextMenu*>(c) != nullptr) ++menus;
           expect(menus == 1);
+        }
+      }
+      menu.close();
+      window.setVisible(false);
+    }
+
+    beginTest("context menu: a centered submenu clamps only at the overlay edge");
+    {
+      // The same centered formula with the trigger row near the TOP of the
+      // overlay: the centered top would be negative, so placeAt's jlimit is
+      // the ONLY thing that moves it -- and only as far as the true
+      // off-screen clamp (y == 0), not to top-alignment on the row.
+      struct OverlayHostStub : public t3k::ui::OverlayHost, public juce::Component {
+        juce::Component layer;
+        juce::Component& overlayLayer() override { return layer; }
+      };
+      juce::DocumentWindow window("menu clamp", juce::Colours::black, 0);
+      OverlayHostStub host;
+      juce::Component ctx;
+      host.layer.setSize(640, 480);
+      ctx.setBounds(200, 40, 240, 120);  // the row lands within half a 218-px panel of the top
+      host.layer.addAndMakeVisible(ctx);
+      host.addAndMakeVisible(host.layer);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+
+      t3k::ui::ContextMenu::Item cat;
+      cat.label = "Reverb";
+      cat.help = t3k::ui::help::Key::addEffectsCatReverb;
+      for (int i = 0; i < 6; ++i) {
+        t3k::ui::ContextMenu::Item it;
+        it.label = juce::String("leaf") + juce::String(i);
+        it.help = t3k::ui::help::Key::addEffectDelay;
+        cat.submenu.push_back(it);
+      }
+      t3k::ui::ContextMenu menu({std::move(cat)});
+      menu.openAt(ctx, {10, 10});
+      auto* row = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(0));
+      if (row != nullptr) {
+        row->onHover(true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(
+            t3k::ui::ContextMenu::kHoverIntentMs + 150);
+        t3k::ui::ContextMenu* sub = nullptr;
+        for (auto* c : host.layer.getChildren())
+          if (auto* m = dynamic_cast<t3k::ui::ContextMenu*>(c))
+            if (m != &menu) sub = m;
+        expect(sub != nullptr);
+        if (sub != nullptr) {
+          const auto rowBox = host.layer.getLocalArea(&menu, row->getLocalBounds());
+          const int centeredY = rowBox.getCentreY() - sub->getHeight() / 2;
+          expect(centeredY < 0);  // the precondition: centering overruns the top
+          expect(sub->getY() == 0);  // the true clamp, not the row's top
+          expect(sub->getY() + sub->getHeight() <= host.layer.getHeight());
         }
       }
       menu.close();

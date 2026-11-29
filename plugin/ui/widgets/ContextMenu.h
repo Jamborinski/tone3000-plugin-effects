@@ -47,12 +47,6 @@ public:
   // A submenu opens on its category row after this much uninterrupted hover
   // (hover intent — a passing pointer doesn't flicker the panel open).
   static constexpr int kHoverIntentMs = 400;
-  // Category-switch grace: leaving an open submenu toward a DIFFERENT
-  // category row keeps the old one up this long (the row cancels it and
-  // opens its own after the intent), so the switch doesn't flicker. The
-  // trigger row itself never closes its submenu on mouse-exit — a submenu
-  // stays open until a leaf pick, an outside press, Escape, or a switch.
-  static constexpr int kCloseGraceMs = 250;
 
   // `columns` > 1 renders the rows in a grid (left column first, then the
   // next); `colWidth` is each column's width (default kWidth).
@@ -63,17 +57,10 @@ public:
   // Open with the top-left just past `point` (in `context` coordinates).
   void openAtPoint(juce::Component& context, juce::Point<int> point);
 
-  // The panel's own enter/exit, for the PARENT of a submenu: true while the
-  // pointer is inside this panel (keeps the submenu open; starts the close
-  // grace on exit). Set by openSubmenu on the menu it opens.
-  std::function<void(bool)> onHoverState;
-
   void paint(juce::Graphics& g) override;
   void resized() override;
 
 protected:
-  void mouseEnter(const juce::MouseEvent& e) override;
-  void mouseExit(const juce::MouseEvent& e) override;
   void timerCallback() override;
 
 private:
@@ -95,11 +82,10 @@ private:
   // The row's open submenu (one at a time); kept alive by the parent.
   std::unique_ptr<ContextMenu> submenu_;
   // Hover-intent / close-grace timer state (one timer, two modes).
-  enum class TimerMode { none, openIntent, closeGrace };
+  enum class TimerMode { none, openIntent };
   TimerMode timerMode_ = TimerMode::none;
   int intentRow_ = -1;
   int openRow_ = -1;
-  bool submenuHovered_ = false;
 };
 
 }  // namespace t3k::ui
