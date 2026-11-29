@@ -399,6 +399,49 @@ const std::map<juce::String, Drive>& drives() {
          unhover(root);
          wait(300);
        }},
+      {"node-add-menu-pin-move",
+       [](PluginRoot& root, MockBackend&) {
+         // The 2026-11-28 user-bug repro: pin DRIVE, then click REVERB (the
+         // pin moves), then PARK THE POINTER AWAY from every menu: the
+         // capture must show the Reverb row's selected fill + its 6-item
+         // submenu, and the Drive row with NO fill at all (before the fix
+         // the Drive row kept a residual hover fill from the button's stuck
+         // internal over state).
+         auto* empty = byHelpPrefix(root, "Empty slot");
+         jassert(empty != nullptr);
+         if (empty == nullptr) return;
+         click(root, *empty);
+         wait(300);
+         // Category rows of the shared 7-category tree: 2=Reverb, 5=Drive,
+         // 6=Amp (never touched — the fill baseline in the capture).
+         auto* reverb = overlayMenuRow(root, 2);
+         auto* driveRow = overlayMenuRow(root, 5);
+         jassert(reverb != nullptr && driveRow != nullptr);
+         if (reverb == nullptr || driveRow == nullptr) return;
+         click(root, *driveRow);  // pin Drive
+         // Wait out the 400 ms hover-intent armed by the pointer move above
+         // BEFORE moving the pin: a pin move inside that window would let the
+         // armed intent re-open Drive's submenu (the user paces their clicks
+         // slower; the window itself is a separate, unreported race).
+         wait(500);
+         jassert(driveRow->isSelected());
+         click(root, *reverb);  // the pin MOVES to Reverb
+         wait(300);
+         jassert(reverb->isSelected() && !driveRow->isSelected());
+         // Park the pointer: leave both rows (the synthetic exits run the
+         // rows' own enter/exit handlers through the public base virtual).
+         const auto src = juce::Desktop::getInstance().getMainMouseSource();
+         for (auto* r : {driveRow, reverb}) {
+           auto e = juce::MouseEvent(src, juce::Point<float>(), juce::ModifierKeys(), 0.0f,
+                                      0.0f, 0.0f, 0.0f, 0.0f, r, r, juce::Time::getCurrentTime(),
+                                      juce::Point<float>(), juce::Time::getCurrentTime(), 0,
+                                      false);
+           static_cast<juce::Component&>(*r).mouseExit(e);
+         }
+         jassert(!driveRow->isHovered() && !reverb->isHovered());
+         unhover(root);
+         wait(300);
+       }},
       {"main-add-menu-reverb",
        [](PluginRoot& root, MockBackend&) {
          // Gallery: right-click the Add Tile (its menu opens mid-screen,

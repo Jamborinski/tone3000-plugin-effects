@@ -48,11 +48,17 @@ void MenuRow::setSelected(bool on) {
 
 void MenuRow::mouseEnter(const juce::MouseEvent& e) {
   (void)e;
+  if (hovered_) return;
+  hovered_ = true;
+  repaint();
   if (onHover) onHover(true);
 }
 
 void MenuRow::mouseExit(const juce::MouseEvent& e) {
   (void)e;
+  if (!hovered_) return;
+  hovered_ = false;
+  repaint();
   if (onHover) onHover(false);
 }
 
@@ -61,13 +67,18 @@ int MenuRow::preferredWidth() const {
   return metrics_.padX * 2 + (icon_ || svg_ ? metrics_.icon + metrics_.gap : 0) + text;
 }
 
-void MenuRow::paintButton(juce::Graphics& g, bool highlighted, bool) {
+void MenuRow::paintButton(juce::Graphics& g, bool, bool) {
   auto box = getLocalBounds();
   if (selected_ && isEnabled() && !disabledLook_)
     // The click-to-pin highlight: persistent (pointer-independent) and
     // slightly stronger than the hover fill below.
     paint::fill(g, box.toFloat(), 8.0f, juce::Colours::white.withAlpha(0.12f));
-  else if (highlighted && isEnabled() && !disabledLook_)
+  else if (hovered_ && isEnabled() && !disabledLook_)
+    // The hover fill is driven from the explicit hovered_ flag (set in
+    // mouseEnter/mouseExit), NEVER from the `highlighted`/down parameters
+    // (juce::Button's internal over/down state, which sticks after a click
+    // because this class's enter/exit overrides swallow the base handlers
+    // — painting from it left a residual fill on a row the pointer had left).
     paint::fill(g, box.toFloat(), 8.0f, juce::Colours::white.withAlpha(0.08f));
 
   const float alpha = disabledLook_ ? theme::kDisabledOpacity : 1.0f;

@@ -43,6 +43,14 @@ public:
   // explicit flag.
   void setSelected(bool on);
   bool isSelected() const { return selected_; }
+  // Explicit hover state (the pointer is over the row right now), painted
+  // slightly weaker than the selected fill. Deliberately NOT juce::Button's
+  // internal over/down state: MenuRow's mouseEnter/mouseExit overrides
+  // swallow the base handlers, so after a click the internal state is stuck
+  // at "over" (mouseUp leaves it there, the exit never resets it) and a
+  // fill driven from it would survive the pointer leaving the row (the
+  // 2026-11-28 pinned-menu double-highlight bug).
+  bool isHovered() const { return hovered_; }
   // Pointer enter/exit on this row (the parent menu's hover-intent hook for
   // submenu rows).
   std::function<void(bool)> onHover;
@@ -64,6 +72,7 @@ private:
   bool disabledLook_ = false;
   bool hasSubmenu_ = false;
   bool selected_ = false;
+  bool hovered_ = false;
 };
 
 }  // namespace t3k::ui

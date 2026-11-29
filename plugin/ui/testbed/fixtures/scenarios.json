@@ -33755,6 +33755,58 @@
    "hasDrive": true
   },
   {
+   "id": "node-add-menu-pin-move",
+   "section": "main",
+   "title": "Signal chain - node grid, add menu pin moved from Drive to Reverb",
+   "description": "The node view; the drive pins the Drive category, clicks the Reverb category (the pin moves), and parks the pointer AWAY from the menus: the capture proves the Reverb row shows its selected fill with its 6-item submenu open and the Drive row has NO residual fill (the 2026-11-28 double-highlight bug).",
+   "chain": {
+    "revision": 1,
+    "canUndo": true,
+    "canRedo": false,
+    "stereoEnabled": false,
+    "activeSide": "left",
+    "stereoInput": false,
+    "standalone": false,
+    "inputMode": "stereo",
+    "namFullSize": false,
+    "multiCore": true,
+    "sampleRate": 48000,
+    "chain": [
+     {
+      "blockId": "fx-studio-comp",
+      "kind": "effect",
+      "effectKind": "studioCompressor",
+      "params": {
+       "enabled": true,
+       "mix": 1.0,
+       "inputGain": 0.5,
+       "outputGain": 0.5,
+       "studioCompressorMode": 0,
+       "studioCompressorThreshold": 0.5,
+       "studioCompressorRatio": 0.5,
+       "studioCompressorAttack": 0.5,
+       "studioCompressorRelease": 0.5,
+       "studioCompressorMakeup": 0.5,
+       "studioCompressorMix": 1.0,
+       "studioCompressorKnee": 0.5,
+       "studioCompressorDrive": 0.0
+      }
+     },
+     {
+      "blockId": "ins-1",
+      "kind": "insert"
+     }
+    ]
+   },
+   "hints": true,
+   "banner": false,
+   "auth": false,
+   "localStorage": {
+    "t3k.nodeView": "true"
+   },
+   "hasDrive": true
+  },
+  {
    "id": "main-add-menu-reverb",
    "section": "main",
    "title": "Signal chain - gallery, Add Tile menu with the Reverb submenu open",

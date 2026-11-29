@@ -1405,6 +1405,125 @@ struct DragScrollerTests : juce::UnitTest {
       window.setVisible(false);
     }
 
+    beginTest("context menu: a pin move leaves NO residual fill on the old row");
+    {
+      // The 2026-11-28 user-visible bug: pin a category, click a DIFFERENT
+      // one (the pin moves), park the pointer away — the OLD row kept a fill.
+      // selected_ WAS cleared correctly (the pin test above proves it), so the
+      // fill came from juce::Button's INTERNAL over state: a real pointer's
+      // mouseUp leaves it at buttonOver and this class's mouseExit override
+      // swallows the base reset, so isOver() stays true and the old paint's
+      // `highlighted` fill survived. The paint must now depend only on
+      // selected_/hovered_. Headless reproduction: a synthetic enter/exit pair
+      // drives the explicit flag, and setState(buttonOver) models the exact
+      // internal residue a real pointer leaves (this fork's MouseInputSource
+      // has no public injection API to make the real path stick).
+      struct OverlayHostStub : public t3k::ui::OverlayHost, public juce::Component {
+        juce::Component layer;
+        juce::Component& overlayLayer() override { return layer; }
+      };
+      juce::DocumentWindow window("menu pin residual", juce::Colours::black, 0);
+      OverlayHostStub host;
+      juce::Component ctx;
+      host.layer.setSize(640, 480);
+      ctx.setBounds(200, 100, 240, 120);
+      host.layer.addAndMakeVisible(ctx);
+      host.addAndMakeVisible(host.layer);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+
+      auto makeLeaf = [](const juce::String& label) {
+        t3k::ui::ContextMenu::Item it;
+        it.label = label;
+        it.help = t3k::ui::help::Key::addEffectDelay;
+        return it;
+      };
+      t3k::ui::ContextMenu::Item a;
+      a.label = "Delays";
+      a.help = t3k::ui::help::Key::addEffectsCatDelays;
+      for (const auto& n : {"Delay", "Studio Delay", "BBD Delay", "Reverb", "Spring", "Ocean"})
+        a.submenu.push_back(makeLeaf(n));
+      t3k::ui::ContextMenu::Item b;
+      b.label = "Drive";
+      b.help = t3k::ui::help::Key::addEffectsCatDrive;
+      b.submenu.push_back(makeLeaf("Overdrive"));
+      b.submenu.push_back(makeLeaf("Cabinet"));
+      t3k::ui::ContextMenu::Item c;  // never touched: the fill baseline
+      c.label = "Amp";
+      c.help = t3k::ui::help::Key::addEffectsCatAmp;
+      c.submenu.push_back(makeLeaf("NAM Amp"));
+      t3k::ui::ContextMenu menu({std::move(a), std::move(b), std::move(c)});
+      menu.openAt(ctx, {10, 10});
+      auto* rowA = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(0));
+      auto* rowB = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(1));
+      auto* rowC = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(2));
+      jassert(rowA != nullptr && rowB != nullptr && rowC != nullptr);
+      if (rowA != nullptr && rowB != nullptr && rowC != nullptr) {
+        // Mean luminance of a flat-fill patch (right of the label, left of
+        // the chevron) — the region the residual fill lives in.
+        auto rowLuma = [](t3k::ui::MenuRow* row) {
+          juce::Image img(juce::Image::ARGB, row->getWidth(), row->getHeight(), true);
+          juce::Graphics g(img);
+          g.fillAll(juce::Colour(0xFF141416));  // the menu panel background behind the row
+          row->paintEntireComponent(g, false);
+          long long sum = 0;
+          int n = 0;
+          for (int y = row->getHeight() / 2 - 2; y <= row->getHeight() / 2 + 2; ++y)
+            for (int x = row->getWidth() - 34; x <= row->getWidth() - 24; ++x) {
+              auto px = img.getPixelAt(x, y);
+              sum += (long long)juce::roundToInt(px.getBrightness() * 255.0);
+              ++n;
+            }
+          return static_cast<double>(sum) / n;
+        };
+        // Pin A, then move the pin to B: the user's Drive -> Reverb sequence.
+        rowA->onClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        jassert(rowA->isSelected());
+        rowB->onClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        jassert(rowB->isSelected() && !rowA->isSelected());
+        // Park the pointer: it leaves BOTH rows (the synthetic exit runs
+        // MenuRow's override — reached through the PUBLIC base virtual, the
+        // override itself is protected — which now clears the explicit flag).
+        const auto src = juce::Desktop::getInstance().getMainMouseSource();
+        auto enterExit = [&](t3k::ui::MenuRow* r, bool enter) {
+          auto e = juce::MouseEvent(src, juce::Point<float>(), juce::ModifierKeys(), 0.0f, 0.0f, 0.0f,
+                                    0.0f, 0.0f, r, r, juce::Time::getCurrentTime(),
+                                    juce::Point<float>(), juce::Time::getCurrentTime(), 0, false);
+          if (enter) static_cast<juce::Component&>(*r).mouseEnter(e);
+          else static_cast<juce::Component&>(*r).mouseExit(e);
+        };
+        enterExit(rowA, false);
+        enterExit(rowB, false);
+        expect(rowA->isSelected() == false);
+        expect(rowA->isHovered() == false);
+        expect(rowB->isSelected() == true);
+        expect(rowB->isHovered() == false);
+        // The real pointer's residue: juce::Button's internal state is stuck
+        // at buttonOver (mouseUp left it; the swallowed base exit never
+        // resets it). The paint must not care.
+        rowA->setState(juce::Button::buttonOver);
+        // (1) the old row paints EXACTLY like a never-touched row: no fill.
+        expect(std::abs(rowLuma(rowA) - rowLuma(rowC)) < 2.0);
+        // (2) the pinned row's selected fill is still there (~0.12 white
+        // over #141416 adds ~28 luminance).
+        expect(rowLuma(rowB) - rowLuma(rowC) > 10.0);
+        // (3) the hover fill itself now comes from the EXPLICIT flag: a
+        // pointer over the old row shows the 0.08 fill (~19 luminance) and
+        // leaving clears it again.
+        enterExit(rowA, true);
+        expect(rowA->isHovered() == true);
+        expect(rowLuma(rowA) - rowLuma(rowC) > 8.0);
+        enterExit(rowA, false);
+        expect(rowA->isHovered() == false);
+        expect(std::abs(rowLuma(rowA) - rowLuma(rowC)) < 2.0);
+      }
+      menu.close();
+      window.setVisible(false);
+    }
+
     beginTest("context menu: a centered submenu clamps only at the overlay edge");
     {
       // The same centered formula with the trigger row near the TOP of the
