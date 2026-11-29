@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1028df39415d92b07d2135d2fda9db50a794138283bd90ea8f46cd64e0ce2356",
+  "pageVersion": "sha256:7da4524085c56b75922ef7a8603ea76ec58a1ebf594780ba576d5b4cee89584f",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         }
       ]
     },
@@ -28,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         }
       ]
     },
@@ -38,7 +38,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/dat_probe_tests.cpp",
@@ -102,7 +102,7 @@
         },
         {
           "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
+          "version": "repo-file-v1:sha256:d8e89abd10e76d1e597943bbbda3e39a482b64169de5edec73301928b9593eea"
         },
         {
           "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
@@ -120,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         }
       ]
     },
@@ -130,7 +130,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         }
       ]
     },
@@ -140,7 +140,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/add_at_slot_tests.cpp",
@@ -170,7 +170,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:f9f0ac2d0422e9bc6ff2f37c34b47f5ee610b56b0c3b3eeb57dbeacc89cc12e4"
+          "version": "repo-file-v1:sha256:424cb9e34b9ddf3704be2327388672e70463c34d3bec233f6c884073f266a9a3"
         },
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
@@ -180,11 +180,11 @@
     },
     {
       "id": "claim_b77f695bc4c44231a0b33476d5350a09",
-      "statement": "The optimization-findings state-size work added src/state_size_tests.cpp (line 36 of test/CMakeLists.txt): 8 tests pinning the DAW-host state footprint — a 2+2 dual-mono NAM rig with 4 blocks sharing one ~8 MB synthetic LCG payload, v1 raw-blob baseline (33.6 MB, ~5 ms save), the v2 ModelLibrary dedup shape (one payload + ref strings), the gzip flag layer (incompressible LCG payload saves flag 0 raw; real 360 KB-class SYN20 captures syn20-amp-c1.nam/syn20-amp-c2.nam save flag 1 with saved < rawSize+5), byte-identical re-saves, v1-forward-compat restore, and a corrupt-header fuzz case. The test-side blob parser lives in shared header test/src/StateSizeBlob.h (parseFlagAwareStateBlob / blobTreeContains), consumed by state_cache, processor, pitch_shift and gate tests because the state header gained the format flag. Full-suite snapshot after this pass: 560 tests (lower-bound; never assert stale totals).",
+      "statement": "The optimization-findings state-size work added src/state_size_tests.cpp (line 46 of test/CMakeLists.txt): 8 tests pinning the DAW-host state footprint — a 2+2 dual-mono NAM rig with 4 blocks sharing one ~8 MB synthetic LCG payload, v1 raw-blob baseline (33.6 MB, ~5 ms save), the v2 ModelLibrary dedup shape (one payload + ref strings), the gzip flag layer (incompressible LCG payload saves flag 0 raw; real 360 KB-class SYN20 captures save flag 1 with saved < rawSize+5), byte-identical re-saves, v1-forward-compat restore, and a corrupt-header fuzz case. The test-side blob parser lives in shared header test/src/StateSizeBlob.h (parseFlagAwareStateBlob / blobTreeContains), consumed by state_cache, processor, pitch_shift and gate tests because the state header gained the format flag. Full-suite snapshot after this pass: 560 tests (lower-bound; never assert stale totals).",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
@@ -230,7 +230,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/cabinet_tests.cpp",
@@ -258,7 +258,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/TileShot.cpp",
-          "version": "repo-file-v1:sha256:32670bc0dc8c6e495e7120f53b7368703b8395d22f4cee1f89be5afe0acd3f84"
+          "version": "repo-file-v1:sha256:508a8ffa8343fdc9af246857c57a4dfba9cfdb284bb01d613c2ce50d507f25b3"
         },
         {
           "resource": "repo://script/tileshot-batch.sh",
@@ -286,11 +286,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:ae22129516840fade4d3a85efb0c60881a363b5a4646ae1ea07ef648dbbc830f"
+          "version": "repo-file-v1:sha256:60471006d7a28f79434c451ad2797fc1e6c19df9ddaf860ec431e3e17b3cf934"
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:f9f0ac2d0422e9bc6ff2f37c34b47f5ee610b56b0c3b3eeb57dbeacc89cc12e4"
+          "version": "repo-file-v1:sha256:424cb9e34b9ddf3704be2327388672e70463c34d3bec233f6c884073f266a9a3"
         }
       ]
     },
@@ -300,21 +300,25 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a2ded4daed088399b2f7b7221b314bc7013817704dc5ca9789f257311fbb1877"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/fet_compressor_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:51279b1d1c57ed163963e88385cfd5c8b0f4bec38a21af3e5f042b3cd7c5562a"
+          "version": "repo-file-v1:sha256:46d2f8e890f1ecbbe332f9ddc4f0ce8d2cd9223bc0ae02c1acd6d7d2ba5dd3b5"
         }
       ]
     },
     {
       "id": "claim_84a659eb3d66439abebbab9ee8a028be",
-      "statement": "effect_ui_scale_tests.cpp carries TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync): the 9-knob (fetRatio/fetAttack/fetRelease/fetTimeWarp/fetDetect/fetScHp/fetScLp/fetScBand/fetScBandGain) x 7-position {0,0.1,0.25,0.5,0.75,0.9,1.0} sweep drives every knob through its REAL UI scale — knobToStored -> setBlockParam -> paramFromState(getChainState) -> knobFromStored — asserting the stored value stays inside [0,1] (a display-unit leak would clamp and be caught), the chain state echoes it back, and the knob position round-trips. This is the per-knob round-trip gate for the 4 state places.",
+      "statement": "effect_ui_scale_tests.cpp carries TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync): the 9-knob (fetRatio/fetAttack/fetRelease/fetTimeWarp/fetDetect/fetScHp/fetScLp/fetScBand/fetScBandGain) x 7-position {0,0.1,0.25,0.5,0.75,0.9,1.0} sweep drives every knob through its REAL UI scale — knobToStored -> setBlockParam -> paramFromState(getChainState) -> knobFromStored — asserting the stored value stays inside [0,1] (a display-unit leak would clamp and be caught), the chain state echoes it back, and the knob position round-trips. The fet_compressor_effect_tests.cpp file sits at line 58 of test/CMakeLists.txt. This is the per-knob round-trip gate for the 4 state places.",
       "evidence": [
         {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
+        },
+        {
           "resource": "repo://test/src/effect_ui_scale_tests.cpp",
-          "version": "repo-file-v1:sha256:52faca033e9f54acb95459a20caf53fbc250c4ad284320c33f84cd885c841cc0"
+          "version": "repo-file-v1:sha256:95e971f948b8ea38e6dfdfc56ae62cf7b94d35a2c0bdebb93897d1c1605b98bd"
         }
       ]
     },
@@ -330,17 +334,49 @@
     },
     {
       "id": "claim_775783395c074f21be16c82e67e04cdb",
-      "statement": "node_model_tests.cpp's palette test is now paletteOffersSixteenBuiltInEffectsInMenuOrder: ASSERT_EQ(p.size(), 16u) with per-slot order pins — \"fetCompressor\" sits at index 7 directly after \"compressor\"; reverb 8, springReverb 9, oceanReverb 10, convolution 11, cabinet 12, wave 13, volume 14, namamp 15. The 15-kind lower-bound snapshot was superseded by the exact 16-kind order test when the FET Compressor block landed.",
+      "statement": "node_model_tests.cpp's palette test is paletteOffersNineteenBuiltInEffectsInCategoryOrder: ASSERT_EQ(p.size(), 19u) with per-slot order pins in the 7-category add-menu order (Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); the 16-kind and 18-kind snapshots were superseded when the FET Compressor landed and the categorized menu (commit 5c9eaaf) made NodeModel::paletteKinds() mirror AddMenuCategories.h's allEffectKinds() table.",
       "evidence": [
         {
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
+          "version": "repo-file-v1:sha256:f1a5108561cca3b45b1ff17f2207ee10abf4459f3a6f95f957f15cbc4e07765a"
+        },
+        {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:24e819aa340e863528d11f5598fcbb713248630dee11c8202a5826de38d54cf1"
+          "version": "repo-file-v1:sha256:092deba422a3a1000e7bef4467af90afd9b84fa4ea46d9539529fb2efd75be80"
+        }
+      ]
+    },
+    {
+      "id": "claim_d072e399a3a944dd8bc0e72bb20d0599",
+      "statement": "test/src/all_params_sweep_tests.cpp registers the AllParamsSweep.EveryEffectParamIsLive audit (line 52 of test/CMakeLists.txt, compiles the full Processor chain): for EVERY one of the 19 effect kinds it sweeps every param of the block to 20/50/80% and requires the rendered output to change pairwise by more than 1e-4 (catches dead knobs and fake on/off toggles), and sweeps the mode param for multi-mode effects. ~9 code-cited exemptions exist (each with the engine line it is inert at), e.g. compClip is bit-equal-inert in the classic-comp non-VCA modes (FET/Opto/Tube/VariMu: plugin/src/effects/compressor/Compressor_Fet.h:157-159 only applies it in VCA mode), stereo-only spread params under a mono probe, and conv IR-tail energy below the probe floor. Runtime ~436 s; it is a standalone test (not in the default fast set) and passed 19/19 effect rows with 0 flags at commit 1215000.",
+      "evidence": [
+        {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
+        },
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:e9d9a4f90dafd35ae5dea4abad5dc111c0beba9bdede685e97b60647e6b9d8e1"
+        }
+      ]
+    },
+    {
+      "id": "claim_bf6f449277094b9882ae52021c23c6be",
+      "statement": "The UiTestbed --selftest mode carries the context-menu regression gate (~60 assertions across 4 DPI/scale configs): 400 ms hover-intent open, persistent submenus (no close-on-exit), click-to-pin selection (pin release on re-click / other-row / pick / outside / Esc), and centered-on-row submenu placement — the 16-assert centering block is the regression guard for the getLocalArea(source, box) coordinate-space fix (submenus anchored on the menu top-left when the row-local box was passed with the menu as source). The pin/highlight gate does in-test pixel reads (paintEntireComponent into a juce::Image) because hook-based drive::click uses triggerClick(), which bypasses the juce::Button pointer-state the hover fill depends on.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:066d4d67457871f8c5bedde37d77bd82f0e770f7bab93712bafbb4b3e4799607"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
+          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-25T07:43:56.815Z"
+    "at": "2026-11-29T06:33:45.566Z"
   }
 }

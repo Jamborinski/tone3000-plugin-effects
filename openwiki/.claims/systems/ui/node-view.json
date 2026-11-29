@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e260e2608edad0967fe3f59d0d712ea9d7312091ac9fe2ce22dc60ab962ba069",
+  "pageVersion": "sha256:24ea032e96091b4e2008e4c4eb5fc63e1ce67d305d929e35cdda402911e5adc5",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:11ac790bc36c3022d95f8d67d4b18fdcd71796b40f19d737347fde2e81b78fa4"
+          "version": "repo-file-v1:sha256:e045d6fa7bce8dc7c2b17e2288d43f1ea228558a477abc91ac01d68f1f1309cd"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -110,11 +110,11 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:e9fa2b734d86af9ea36f687ea6d1328f83621a7aaa943209429fcdd6323aa715"
+          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
         },
         {
           "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:e0c42107eecd901d2256bf320f3a5e7996cf40ab195c011913f39e8ea5688460"
+          "version": "repo-file-v1:sha256:092deba422a3a1000e7bef4467af90afd9b84fa4ea46d9539529fb2efd75be80"
         }
       ]
     },
@@ -124,11 +124,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+          "version": "repo-file-v1:sha256:102f275bf9c6f5e4b3dcab431babe95919f2b7f962ad650048a0918fc84aa212"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -142,7 +142,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/fixtures/scenarios.json",
-          "version": "repo-file-v1:sha256:17a1150effc2649affba446a1c29cb563647ac732853c7a79ad315107fcb1c3b"
+          "version": "repo-file-v1:sha256:fc2548d908f55a6faec34d11416f6de9ad1c6fcfb7f4a5f6d1d6fa56267ef7cb"
         }
       ]
     },
@@ -152,17 +152,21 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
     {
       "id": "claim_1457c04b498f493fb23426150388f294",
-      "statement": "Pointer grammar on a node: a short click selects the block (params load into the strip); a 250 ms hold (kHoldMs = 250) begins a lane drag; motion before the hold cancels the timer; right-click opens the block menu (power toggle, help key nodePower; remove, help key nodeRemove; plus the palette add-menu over Model::paletteKinds()) — since the 2026-10-17 bug batch Remove is offered on ALL node kinds including tone (NAM/conv) nodes (cellMenuItems guards only !b->isInsert); since the m06828 batch (commit 72f48ea) the palette add entries are BARE labels (\"Delay\", \"Chorus\", \"Trem\", \"Comp\", \"Rev\", \"Conv Rev\") routed by a CellMenuItem::addKind field (the old \"+ \"-prefixed label string + paletteKindForLabel reverse-lookup is deleted — the double-plus in the menu), and Model's convolution label is \"Conv Rev\", not \"IR\". CANCEL LAW (m06828-2, superseding m05916-3): a right-click WHILE a left-button drag is in flight OPENS THE MENU AND THE DRAG SURVIVES — the mouseDown popup branch no longer cancels; NodeCell::mouseUp ends the drag only on a LEFT release (`if (v_.isDragging()) { if (!g_e2eReleaseButton) v_.cellDragEnd(*this); return; }` — mouseWasClicked(int) does not exist in JUCE 9 and is false on any up, so the e2e handler stamps NodeView::setE2eReleaseButton around the synthetic right mouseUp; real input never sets it). Release off the signal chain is the ONLY cancel (the off-grid preview is discarded by cancelDrag). DOUBLE-CLICK toggles the block's power (NodeCell::mouseDoubleClick -> NodeView::togglePower -> setBlockParam(id, \"enabled\", 0|1)). Cell hover sets a help text (occupied title, ' (powered off)' suffix when off, nodeEmptySlot key for true gaps) driving the JUCE tooltip and the bottom hint bar via the HintBus HintTracker. Drags use juce::Component::createComponentSnapshot ghosts; since 2026-10-18 (f0b06d4, user m03710) the ghost is a FULL-SIZE OPAQUE clone (setAlpha(1.0f)) at the cell's actual overlay position, created with cell.getLocalBounds() — getBounds() is parent-space and the snapshot clip made it 0×0 for every cell past the first (the m04679/m04723 quarter-ghost/no-ghost bugs) — the OS cursor is NEVER swapped, and the live reflow of the other cells is the drop preview (no cascade clones). A suppress-click-until timestamp keeps a drop from firing a stray select.",
+      "statement": "Pointer grammar on a node: a short click selects the block (params load into the strip); a 250 ms hold (kHoldMs = 250) begins a lane drag; motion before the hold cancels the timer; right-click opens the block menu (power toggle, help key nodePower; remove, help key nodeRemove; plus the add-menu — since the 7-category pass (commit 5c9eaaf) the add entries are 7 category rows (Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp) from the shared AddMenuCategories.h table, each expanding on hover into a submenu whose rows render the NODE icon (AudioIcon.h nodeKindIcon, the same source as the node cells) with NO '+' prefixes; the gallery's AddTile menu iterates the same table). Remove is offered on ALL node kinds including tone (NAM/conv) nodes (cellMenuItems guards only !b->isInsert). CANCEL LAW (m06828-2): a right-click WHILE a left-button drag is in flight OPENS THE MENU AND THE DRAG SURVIVES; release off the signal chain is the ONLY cancel. DOUBLE-CLICK toggles the block's power. Cell hover sets a help text driving the JUCE tooltip and the bottom hint bar via the HintBus HintTracker. Drags use juce::Component::createComponentSnapshot ghosts: since 2026-10-18 (f0b06d4) the ghost is a FULL-SIZE OPAQUE clone (setAlpha(1.0f)) created with cell.getLocalBounds() — the OS cursor is NEVER swapped, and the live reflow of the other cells is the drop preview. A suppress-click-until timestamp keeps a drop from firing a stray select.",
       "evidence": [
         {
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
+          "version": "repo-file-v1:sha256:f1a5108561cca3b45b1ff17f2207ee10abf4459f3a6f95f957f15cbc4e07765a"
+        },
+        {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -172,7 +176,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -182,7 +186,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -192,7 +196,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -206,7 +210,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -216,7 +220,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -226,7 +230,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         },
         {
           "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
@@ -248,17 +252,25 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
     {
       "id": "claim_2ea01629a18c4fb5a99093e1acdf6e00",
-      "statement": "The node grid's read-side model (plugin/ui/views/nodeview/NodeModel.{h,cpp} — a const view over ChainState: kind table with kind colours, paletteKinds, blockAt/indexOf, and orderWith splice) is exercised headlessly by test/src/node_model_tests.cpp. The kind table carries 10 effects — paletteKinds() = {delay, studioDelay, overdrive, chorus, tremolo, compressor, reverb, convolution, wave, volume} (NodeModel.cpp) with kKindStudioDelay {juce::Colour(100,220,180), audio_icons::kDelayNode, \"Studio Delay\"} (the concentric-arc delay art, lighter teal than delay's 62,207,142) and kKindVolume {juce::Colour(200,200,120), kFxVolume, \"Vol\"} + kKindOverdrive {juce::Colour(240,130,50), \"Overdrive\"} (the orange border matching the NAM pedal-capture nodes; the rendered icon is the per-mode pedal-circuit art via audioNodeIconFor — see the cell-artwork claim). The palette-order test is paletteOffersTWELVEBuiltInEffectsInMenuOrder (p[2]==\"overdrive\", p[8]==\"wave\", p[9]==\"volume\", paletteLabel(\"overdrive\")==\"Overdrive\").",
+      "statement": "The node grid's read-side model (plugin/ui/views/nodeview/NodeModel.{h,cpp} — a const view over ChainState: kind table with kind colours, paletteKinds, blockAt/indexOf, and orderWith splice) is exercised headlessly by test/src/node_model_tests.cpp. Since the 7-category menu pass (commit 5c9eaaf) paletteKinds() returns the 19 effect kinds from the shared AddMenuCategories.h table (allEffectKinds()), and the palette-order test is paletteOffersNineteenBuiltInEffectsInCategoryOrder (ASSERT_EQ(p.size(), 19u) with per-slot pins in category order). The kind table's per-kind colours/icons are unchanged (e.g. kKindStudioDelay {juce::Colour(100,220,180), kDelayNode, \"Studio Delay\"}, kKindOverdrive {juce::Colour(240,130,50)}); the convolution label is \"Conv Rev\".",
       "evidence": [
         {
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
+          "version": "repo-file-v1:sha256:f1a5108561cca3b45b1ff17f2207ee10abf4459f3a6f95f957f15cbc4e07765a"
+        },
+        {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+          "version": "repo-file-v1:sha256:102f275bf9c6f5e4b3dcab431babe95919f2b7f962ad650048a0918fc84aa212"
+        },
+        {
+          "resource": "repo://test/src/node_model_tests.cpp",
+          "version": "repo-file-v1:sha256:092deba422a3a1000e7bef4467af90afd9b84fa4ea46d9539529fb2efd75be80"
         }
       ]
     },
@@ -268,15 +280,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:de461e31362379fe44d0558d91a9c40ad97b12ea6e277534c5606581fdb338e8"
+          "version": "repo-file-v1:sha256:f88078cbb3635f191192c48fc4b1155c61919d5e07c7d8467d97317841e7afc9"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+          "version": "repo-file-v1:sha256:102f275bf9c6f5e4b3dcab431babe95919f2b7f962ad650048a0918fc84aa212"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -290,11 +302,11 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
-          "version": "repo-file-v1:sha256:0df6025000bcf709082a07569ff58c63615f10f86944745bdbeee5c785b55f46"
+          "version": "repo-file-v1:sha256:dde06d4159b4b4142899b9f509901a16de5ff4f2d05521a6fb6b6b5f4f3ed47a"
         }
       ]
     },
@@ -308,7 +320,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -322,15 +334,15 @@
         },
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:de461e31362379fe44d0558d91a9c40ad97b12ea6e277534c5606581fdb338e8"
+          "version": "repo-file-v1:sha256:f88078cbb3635f191192c48fc4b1155c61919d5e07c7d8467d97317841e7afc9"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+          "version": "repo-file-v1:sha256:102f275bf9c6f5e4b3dcab431babe95919f2b7f962ad650048a0918fc84aa212"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -340,7 +352,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -350,15 +362,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h",
-          "version": "repo-file-v1:sha256:038b10308990778f364714818801259c784081119fccf0db04bac8e2cd384b1c"
+          "version": "repo-file-v1:sha256:937050e6ba228c54839c6174c4471a44b57f47875377e113c6f0203b8e2b918b"
         },
         {
           "resource": "repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp",
-          "version": "repo-file-v1:sha256:8c8127e3c8575cc47e4d262054d5449f2b54780594648d9baa98d18ebd416db3"
+          "version": "repo-file-v1:sha256:8e47b0b83e24f70fe875c4bda93c40f898f0dcf8fed5e6748c926260de7f7abb"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -368,7 +380,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -382,11 +394,11 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:4c8980e2e20c164a702ddaa9c375298bbd816089d2e442e9682684c58b9aada2"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -396,7 +408,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:7079dfef3f65c52d6615d7017392ae79ba0bebef17075d47a8215eb4632028f4"
+          "version": "repo-file-v1:sha256:4c8980e2e20c164a702ddaa9c375298bbd816089d2e442e9682684c58b9aada2"
         },
         {
           "resource": "repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp",
@@ -404,7 +416,7 @@
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:a5f96f44b6bcf6abe0d9aeb5e46a5b9736b32852900868791c2c8d5fedcd49a9"
+          "version": "repo-file-v1:sha256:79bc01ca022259901d0199bee7ee941b5bf3904d7670f470aee472868b46e296"
         }
       ]
     },
@@ -414,15 +426,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/CustomIcons.h",
-          "version": "repo-file-v1:sha256:e39cc3125dbe91c771716c0328aeeb2ddd0e3b6a29371d7bc970ab58954d1596"
+          "version": "repo-file-v1:sha256:00256a62997432fa0853095fed6a6bcf19d2e920222c45cff3f0e9c701f30098"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:e72808f5bb88c5fa50ea7815b3a5131c2df0aaa2df78bd27dd38bea1edf886b1"
+          "version": "repo-file-v1:sha256:102f275bf9c6f5e4b3dcab431babe95919f2b7f962ad650048a0918fc84aa212"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -432,11 +444,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:11ac790bc36c3022d95f8d67d4b18fdcd71796b40f19d737347fde2e81b78fa4"
+          "version": "repo-file-v1:sha256:e045d6fa7bce8dc7c2b17e2288d43f1ea228558a477abc91ac01d68f1f1309cd"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
         }
       ]
     },
@@ -450,17 +462,67 @@
         },
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:11ac790bc36c3022d95f8d67d4b18fdcd71796b40f19d737347fde2e81b78fa4"
+          "version": "repo-file-v1:sha256:e045d6fa7bce8dc7c2b17e2288d43f1ea228558a477abc91ac01d68f1f1309cd"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:39751845e4f4bbacd014307b6fe77d409f85ec5e2dad4c8d70f243563ab7b9e8"
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
+        }
+      ]
+    },
+    {
+      "id": "claim_6b988c2604d24914b3b595a0eaedb224",
+      "statement": "The add-effect menu (node view right-click AND gallery + button) is defined ONCE in plugin/ui/core/AddMenuCategories.h: effectMenuCategories() returns the 7 categories Utility (Wave, Vol), Delays (Delay, Studio Delay, BBD Delay), Reverb (Rev, Spring Reverb, Ocean Reverb, Conv Rev, Retro Rev, Studio Reverb), Modulation (Chorus, Trem), Dynamics (Comp, FET Comp, Studio Comp), Drive (Overdrive), Amp (NAM Amp, Cabinet) — 19 kinds total, also exposed as allEffectKinds() for NodeModel::paletteKinds(). The bare-label CellMenuItem::addKind routing (no '+ ' prefixes) dates from commit 72f48ea and was kept. A 400 ms hover-intent (kHoverIntentMs) opens a category's submenu; submenus are PERSISTENT (no close-on-exit grace) and close only on leaf pick, outside press, Esc, category switch, or click-toggle on the open category.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
+          "version": "repo-file-v1:sha256:f1a5108561cca3b45b1ff17f2207ee10abf4459f3a6f95f957f15cbc4e07765a"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:a6d339e29db4f5e8b29c47238270d232135535059dca4eba203f8d84e0f372e2"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
+          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca287ba78d4848d18998e22f2ac2e274",
+      "statement": "ContextMenu submenu placement is centered on the category row: openSubmenu computes y = rowBox.getCentreY() - menu->getHeight()/2 (with the x offset beside the parent) and clamps via Popover::placeAt. The 2026-11-28 centering fix (commit 5d7c6e4): the row box must be obtained with overlay->getLocalArea(&row, row.getLocalBounds()) — getLocalArea(source, box) interprets box in the SOURCE component's local space, so passing the menu as source with a row-local box silently drops the row's within-menu offset (submenus anchored on the menu's top-left, every category), and the content scale multiplies the error (measured -7*S px pre-fix). A 16-assert selftest block across 4 DPI/scale configs is the regression guard; pixel-verified 0-1 px at the user's geometry (Dynamics row, FET Comp submenu, root-scale 2.0).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:066d4d67457871f8c5bedde37d77bd82f0e770f7bab93712bafbb4b3e4799607"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
+          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
+        }
+      ]
+    },
+    {
+      "id": "claim_0a95d8b626b441b1ab5def4b31059951",
+      "statement": "MenuRow selection uses an explicit click-to-pin state machine (commit 214f151): clicking a category row pins it (persistent 0.12-alpha selected fill via MenuRow::setSelected), clicking the pinned row again releases, clicking another row MOVES the pin (the old row's fill must clear — the 2026-11-28 fix c7e7f49), hover is a no-op while pinned, and leaf pick / outside press / Esc / submenu onDismiss release the pin. Root cause of the stuck-highlight bug: MenuRow's mouseEnter/mouseExit overrides swallowed the juce::Button base pointer-state resets (juce_Button.cpp:467-468), so buttonState stayed buttonOver after a click and the hover fill painted forever — the fix drives paint ONLY from explicit hovered_/selected_ flags (paintButton: selected_ ? 0.12 : hovered_ ? 0.08 : none). The selftest gate reads pixels in-test (paintEntireComponent into a juce::Image) because drive::click uses triggerClick(), which bypasses the pointer state the old paint path read.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:066d4d67457871f8c5bedde37d77bd82f0e770f7bab93712bafbb4b3e4799607"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
+          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/MenuRow.cpp",
+          "version": "repo-file-v1:sha256:8bbf2177a2630126790b0d430426bf53159411f78f50e3c4e0fe39f4817c4b8d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T22:05:49.195Z"
+    "at": "2026-11-29T06:33:45.566Z"
   }
 }

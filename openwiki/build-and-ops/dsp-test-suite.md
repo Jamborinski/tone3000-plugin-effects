@@ -14,6 +14,8 @@ sources:
     resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
   - id: openwiki-source-2967745298cd95aee61b0fdb
     resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
+  - id: openwiki-source-0490e4977561f96691e5608f
+    resource: repo://plugin/ui/core/AddMenuCategories.h
   - id: openwiki-source-e592877ce1adba0c2539910f
     resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
@@ -24,8 +26,12 @@ sources:
     resource: repo://plugin/ui/testbed/e2e/node-drag.js
   - id: openwiki-source-5ce252cfdcd91a240c635a5e
     resource: repo://plugin/ui/testbed/NodeViewE2E.cpp
+  - id: openwiki-source-91b4ff9757dfba3f149ba6d5
+    resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-ddbfab857e6d7cadc2cf06f7
     resource: repo://plugin/ui/testbed/TileShot.cpp
+  - id: openwiki-source-6879ab46df7ba08919406407
+    resource: repo://plugin/ui/widgets/ContextMenu.cpp
   - id: openwiki-source-00540617e3b1abc188cb598f
     resource: repo://script/build-testbed.sh
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
@@ -36,6 +42,8 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-a20d64964340cf417ace1f84
     resource: repo://test/src/add_at_slot_tests.cpp
+  - id: openwiki-source-c181f978df7f65c97221e13e
+    resource: repo://test/src/all_params_sweep_tests.cpp
   - id: openwiki-source-20f55f362c8e987c0afa0304
     resource: repo://test/src/cabinet_tests.cpp
   - id: openwiki-source-22db8812ec3771683e6a7ddc
@@ -71,7 +79,7 @@ sources:
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-25T07:43:56.815Z
+    at: 2026-11-29T06:33:45.566Z
 ---
 
 # DSP test suite (DspTests)

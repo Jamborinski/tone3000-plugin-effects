@@ -39,6 +39,8 @@ sources:
     resource: repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-0490e4977561f96691e5608f
+    resource: repo://plugin/ui/core/AddMenuCategories.h
   - id: openwiki-source-2cc0983ddb88288e69accf75
     resource: repo://plugin/ui/core/KnobScale.h
   - id: openwiki-source-c3846816d3d592e2ee7c8d4e
@@ -47,12 +49,18 @@ sources:
     resource: repo://plugin/ui/testbed/e2e/conv-strip.js
   - id: openwiki-source-5ce252cfdcd91a240c635a5e
     resource: repo://plugin/ui/testbed/NodeViewE2E.cpp
+  - id: openwiki-source-91b4ff9757dfba3f149ba6d5
+    resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-5ce285990005ab7ecadd0e65
     resource: repo://plugin/ui/views/ChainScreen.h
   - id: openwiki-source-b683722959992e7ceb8c0595
     resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
+  - id: openwiki-source-6879ab46df7ba08919406407
+    resource: repo://plugin/ui/widgets/ContextMenu.cpp
   - id: openwiki-source-cc9bf106d26f04ab8caa6c85
     resource: repo://plugin/ui/widgets/ConvCurveBand.h
+  - id: openwiki-source-14361c634307dc341a75daf8
+    resource: repo://plugin/ui/widgets/MenuRow.cpp
   - id: openwiki-source-4b8e7dce368774e92d99ea30
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-949fdcdad6535ec560064216
@@ -60,7 +68,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T22:05:49.195Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T22:05:49.195Z
+    at: 2026-11-29T06:33:45.566Z
 ---
 
 # Node view: the signal-line grid

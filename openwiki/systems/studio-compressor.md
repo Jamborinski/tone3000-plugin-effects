@@ -4,7 +4,7 @@ title: "Studio Compressor"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-28T17:49:31.712Z
+    at: 2026-11-29T06:33:45.566Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -12,10 +12,18 @@ sources:
     resource: repo://plugin/include/effects/studiocompressor/engine/MultiCompDSP.hpp
   - id: openwiki-source-d7453f8d409b0c39705afc9a
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
+  - id: openwiki-source-a85441fdc4db6201f83d500c
+    resource: repo://plugin/src/effects/fetcompressor/FetCompressor.cpp
   - id: openwiki-source-ce158bb0e9ca475ffb4e6182
     resource: repo://plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
+  - id: openwiki-source-0490e4977561f96691e5608f
+    resource: repo://plugin/ui/core/AddMenuCategories.h
+  - id: openwiki-source-e57b45326a18fab8a4fe2253
+    resource: repo://plugin/ui/core/Help.cpp
+  - id: openwiki-source-2cc0983ddb88288e69accf75
+    resource: repo://plugin/ui/core/KnobScale.h
   - id: openwiki-source-a3e4d9d062f1758c81a9f4dc
     resource: repo://test/src/studio_comp_level_tests.cpp
   - id: openwiki-source-f2e6d828e262908a4f973421
