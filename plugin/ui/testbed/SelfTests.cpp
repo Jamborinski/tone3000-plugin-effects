@@ -1076,11 +1076,13 @@ struct DragScrollerTests : juce::UnitTest {
 
     beginTest("context menu: a category row auto-opens its submenu on hover");
     {
-      // Hover a submenu row -> after the intent delay the submenu opens;
-      // leaving the submenu closes it after the grace period. Headless: the
-      // row's onHover hook and the submenu's onHoverState stand in for real
-      // pointer enter/exit. openAt needs the context inside an OverlayHost,
-      // so a minimal stub supplies the overlay layer.
+      // Hover a submenu row -> after the intent delay the submenu opens,
+      // VERTICALLY CENTERED on the trigger row (its midpoint on the row's
+      // centre). Leaving the TRIGGER ROW does not close it (persistent
+      // open); leaving the SUBMENU closes it after the grace period.
+      // Headless: the row's onHover hook and the submenu's onHoverState
+      // stand in for real pointer enter/exit. openAt needs the context
+      // inside an OverlayHost, so a minimal stub supplies the overlay layer.
       struct OverlayHostStub : public t3k::ui::OverlayHost, public juce::Component {
         juce::Component layer;
         juce::Component& overlayLayer() override { return layer; }
@@ -1123,7 +1125,19 @@ struct DragScrollerTests : juce::UnitTest {
             if (m != &menu) sub = m;
         expect(sub != nullptr);
         if (sub != nullptr) {
-          // Leaving the submenu: after the close grace it is gone.
+          // Centered on the trigger row: the submenu's top-left Y == the
+          // row's centre Y (in the overlay layer) minus half the submenu
+          // height. This layout (row near y 117, submenu ~38 px tall in a
+          // 480-px-tall overlay) leaves the placement unclamped.
+          const auto rowBox = host.layer.getLocalArea(&menu, row->getLocalBounds());
+          const int expectedY = rowBox.getCentreY() - sub->getHeight() / 2;
+          expect(std::abs(sub->getY() - expectedY) <= 1);
+          // Persistent open: leaving the TRIGGER ROW does not close it.
+          row->onHover(false);
+          juce::MessageManager::getInstance()->runDispatchLoopUntil(
+              t3k::ui::ContextMenu::kCloseGraceMs + 150);
+          expect(sub->isOpen());
+          // Leaving the SUBMENU: after the close grace it is gone.
           sub->onHoverState(false);
           juce::MessageManager::getInstance()->runDispatchLoopUntil(
               t3k::ui::ContextMenu::kCloseGraceMs + 150);
@@ -1132,7 +1146,6 @@ struct DragScrollerTests : juce::UnitTest {
             if (dynamic_cast<t3k::ui::ContextMenu*>(c) != nullptr) ++menus;
           expect(menus == 1);
         }
-        row->onHover(false);
       }
       menu.close();
       window.setVisible(false);

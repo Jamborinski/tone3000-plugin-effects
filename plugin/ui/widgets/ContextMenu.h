@@ -47,8 +47,11 @@ public:
   // A submenu opens on its category row after this much uninterrupted hover
   // (hover intent — a passing pointer doesn't flicker the panel open).
   static constexpr int kHoverIntentMs = 400;
-  // Leaving an open submenu gives this much grace before it closes, so
-  // crossing the 2-px gap back onto the category row doesn't shut it.
+  // Category-switch grace: leaving an open submenu toward a DIFFERENT
+  // category row keeps the old one up this long (the row cancels it and
+  // opens its own after the intent), so the switch doesn't flicker. The
+  // trigger row itself never closes its submenu on mouse-exit — a submenu
+  // stays open until a leaf pick, an outside press, Escape, or a switch.
   static constexpr int kCloseGraceMs = 250;
 
   // `columns` > 1 renders the rows in a grid (left column first, then the

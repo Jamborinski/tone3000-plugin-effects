@@ -66,9 +66,13 @@ void ContextMenu::openSubmenu(MenuRow& row, int index) {
   const int x = rowBox.getRight() + w + 2 > overlay->getWidth()
                     ? rowBox.getX() - w - 2
                     : rowBox.getRight() + 2;
+  // Centered vertically on the trigger row: the submenu's midpoint sits on
+  // the row's centre (not top-aligned); openAt->placeAt keeps it inside the
+  // overlay, so it clamps at the top/bottom edges.
+  const int y = rowBox.getCentreY() - menu->getHeight() / 2;
   // Inside the submenu: stay open; leaving it starts the close grace.
   menu->onHoverState = [this](bool inside) { submenuHovered(inside); };
-  menu->openAt(*overlay, {x, rowBox.getY()});
+  menu->openAt(*overlay, {x, y});
   submenu_ = std::move(menu);
   openRow_ = index;
 }
@@ -85,6 +89,13 @@ void ContextMenu::closeSubmenu() {
 void ContextMenu::rowHovered(int index, bool inside) {
   if (inside) {
     if (submenus_[index].empty()) return;
+    // A category row under the pointer keeps the panel family open: cancel
+    // a close grace armed by the exit from an open submenu (a switch), then
+    // arm this row's own intent. The old submenu is replaced by openSubmenu.
+    if (timerMode_ == TimerMode::closeGrace) {
+      timerMode_ = TimerMode::none;
+      stopTimer();
+    }
     intentRow_ = index;
     timerMode_ = TimerMode::openIntent;
     startTimer(kHoverIntentMs);
