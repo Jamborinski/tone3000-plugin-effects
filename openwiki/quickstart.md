@@ -32,6 +32,8 @@ sources:
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-a39b5bf3f0c2579fe0c85ecb
     resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
+  - id: openwiki-source-b1ce19049c4177b4bbd6b633
+    resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-e592877ce1adba0c2539910f
@@ -40,6 +42,8 @@ sources:
     resource: repo://plugin/ui/README.md
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
+  - id: openwiki-source-d806f0d9a2546c7efd4d27ac
+    resource: repo://plugin/ui/views/gallery/EffectParams.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
@@ -60,10 +64,10 @@ sources:
     resource: repo://test/src/studio_delay_tests.cpp
   - id: openwiki-source-ccb8fb926b1af7486149bed6
     resource: repo://test/src/studio_reverb_sweep_tests.cpp
-generated: { by: "pi", at: "2026-11-27T23:43:29.803Z" }
+generated: { by: "pi", at: "2026-11-29T23:01:03.384Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-27T23:43:29.803Z
+    at: 2026-11-29T23:01:03.384Z
 ---
 
 # TONE3000
@@ -252,7 +256,11 @@ is available on this machine for smoke-testing the staged exe.
   `effects/volume/Volume.h` (±24 dB output gain, 2026-10-22 commit 6813cb5), and the single-engine
   `effects/bbd_delay/BbdDelay.h` (a reference BBD analog delay — the
   time-warble + high-frequency-loss + tanh-saturation BBD core, 8 knobs, Haas-lane
-  stereo width; see `openwiki/systems/bbd-delay.md`), and the single-engine
+  stereo width; see `openwiki/systems/bbd-delay.md`), the single-engine
+  `effects/tapeecho/TapeEcho.h` (a three-head tape delay — 1x/1.9x/2.75x read
+  heads on a 40-500 ms Time scale, wow & flutter, age-driven noise/dropouts —
+  plus a parallel `SpringReverb` tank in Standard/Tape mode; see
+  `openwiki/systems/tape-echo.md`), and the single-engine
   `effects/studioreverb/StudioReverb.h` (a 24-voice modelled reverb with
   Tight/Normal/Lush space voicing; see `openwiki/systems/studio-reverb.md`))
   together with
@@ -261,6 +269,10 @@ is available on this machine for smoke-testing the staged exe.
 - **BBD Delay block** — `openwiki/systems/bbd-delay.md`: the reference
   BBD analog delay engine (the 8 knobs, the RHP-zero damping bank, the causal
   64-tap FIR read, the tanh soft-clip) and its chain/UI integration.
+- **Tape Echo block** — `openwiki/systems/tape-echo.md`: the three-head tape
+  delay (1x/1.9x/2.75x heads, 40-500 ms Time scale, tempo sync detents) with a
+  parallel SpringReverb tank (Standard/Tape modes), and its chain/UI
+  integration (10-knob face, H1/H2/H3/Rev/Sync toggles).
 - **Studio ReVerb block** — `openwiki/systems/studio-reverb.md`: the 24-voice
   modelled reverb (Tight/Normal/Lush space voicing, per-voice mod re-seeding on
   mode change, host 0..1 → DSP mapping via `dspFromHost`) and its chain/UI

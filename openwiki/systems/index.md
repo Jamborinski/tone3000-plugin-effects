@@ -11,6 +11,7 @@
 - [Stereo width/spread lane system](stereo-width-lanes.md) - How the plugin produces real stereo from its one-channel-per-lane chain — the setSpreadLane() lane-desync pattern, which effects use it, and the Haas-lane vs per-lane-flip vs M/S mechanisms.
 - [Studio Compressor](studio-compressor.md)
 - [Studio Reverb (24-voice modelled reverb block)](studio-reverb.md)
+- [Tape Echo effect](tape-echo.md) - The TapeEcho block — a three-head tape delay (1x/1.9x/2.75x read heads, 40-500 ms Time scale, wow & flutter, generation loss, age-driven noise and splice dropouts) with a parallel SpringReverb tank in Standard or Tape mode — and its chain/UI integration.
 
 # Directories
 

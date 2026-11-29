@@ -256,3 +256,10 @@ Use the repository's documented maintenance process to refresh generated pages a
   refresh the human-facing `.md` prose. If new facts need to be visible in
   the page text (a new law/constant/section), hand-edit the page `.md` and
   commit it with the claims.
+
+## Code style conventions
+- **Naming:** classes PascalCase (`Chorus`, `StudioReverb`); methods/members camelCase (`setParams`, `params_`); constants `k`+PascalCase (`kMaxDelaySlew`, `kBaseMs`); files PascalCase matching class (`Chorus.h`).
+- **Formatting:** 2-space indent; K&R braces (same-line for methods, next-line for classes); pointer/ref style `type& name` / `type* name` (no space before &/*); ~100-col soft limit.
+- **Includes:** `#pragma once` → JUCE modules `<juce_*/juce_*.h>` → `<std>` → project `"X.h"` (see plugin/include/effects/chorus/Chorus.h:1-7).
+- **Errors:** `DBG()` for diagnostics; early-return with safe defaults; no exceptions in audio path; `assert` only for invariants that cannot fail at runtime.
+- **Commits:** `Component: imperative description` (e.g. `Tape Echo: three-head tape delay…`); no conventional-commit prefixes.

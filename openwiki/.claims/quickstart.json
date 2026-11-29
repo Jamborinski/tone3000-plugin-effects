@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ee4378b9c36e700ebd555ffd1ed49456b7d5298c33a45d4f2d17d1c2ffb89df2",
+  "pageVersion": "sha256:adba00bda77926235f5ff35b4d7e42678526022977f277e8dee64f09e825d06f",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -26,7 +26,7 @@
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:9ff1d56e9910a08c679a29e2811659dca8bc829ef9b006c3fb45893c33c73670"
+          "version": "repo-file-v1:sha256:60471006d7a28f79434c451ad2797fc1e6c19df9ddaf860ec431e3e17b3cf934"
         }
       ]
     },
@@ -50,7 +50,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:ce88429a5c3d6d89b65d8b922e3c27dc9b64641921b2233a657c3253f773380e"
+          "version": "repo-file-v1:sha256:424cb9e34b9ddf3704be2327388672e70463c34d3bec233f6c884073f266a9a3"
         }
       ]
     },
@@ -60,7 +60,7 @@
       "evidence": [
         {
           "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:b6f67eea667c1a6672b3964414151e2bb965710b3d26db7ed0a3a1839fbe4d4d"
+          "version": "repo-file-v1:sha256:51196ac605c6240ef6e532323df658ca7823654458eef4eadd1d2ac87fdd284e"
         },
         {
           "resource": "repo://docs/agents/audio-testing.md",
@@ -100,7 +100,7 @@
       "evidence": [
         {
           "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:b6f67eea667c1a6672b3964414151e2bb965710b3d26db7ed0a3a1839fbe4d4d"
+          "version": "repo-file-v1:sha256:51196ac605c6240ef6e532323df658ca7823654458eef4eadd1d2ac87fdd284e"
         },
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
@@ -130,7 +130,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:12768b0f11331f3d656bbd2acd6ba77d0f38ea6e133acb03b81dc158bd16623e"
+          "version": "repo-file-v1:sha256:15002757ebb8654b22c87a161437256ffe1b662ebf0cce47ce9d71f281affd36"
         },
         {
           "resource": "repo://test/src/overdrive_tests.cpp",
@@ -152,7 +152,7 @@
       "evidence": [
         {
           "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:b6f67eea667c1a6672b3964414151e2bb965710b3d26db7ed0a3a1839fbe4d4d"
+          "version": "repo-file-v1:sha256:51196ac605c6240ef6e532323df658ca7823654458eef4eadd1d2ac87fdd284e"
         },
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
@@ -170,7 +170,7 @@
         },
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:1a8ab444026d9934c516499b23a59617270ee8b28a0c47aeda7d224787f84e08"
+          "version": "repo-file-v1:sha256:0f933ff62f9b7d6a10218758a107f7f998725f1079114bd6ce87faf4dc84b722"
         },
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
@@ -196,25 +196,43 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:1a8ab444026d9934c516499b23a59617270ee8b28a0c47aeda7d224787f84e08"
+          "version": "repo-file-v1:sha256:0f933ff62f9b7d6a10218758a107f7f998725f1079114bd6ce87faf4dc84b722"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:9536f97a1222fdd193a577c57f6853d4fadd2ff0ea1a8ec2782c2dee5e9bab2b"
+          "version": "repo-file-v1:sha256:bce48d27a3bc9961de3b1bff6ccfc64c627bfcb2e30a80e9e8ed50442468ec0c"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:fe8311f598c838bf79bd6cb25dc67fd299be3eee9d004b0ada1ac40c79c6e16b"
+          "version": "repo-file-v1:sha256:482e20130c3837ecef3905d88cdfe70fe5aa7edab694d187c80821c4a7ce8d8a"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:459a545ac035560c5e180c58ff3c651e6cafaa756fcc42a29d5475442bd9371c"
+          "version": "repo-file-v1:sha256:a5788c4d7b78c741868f157e73f275505b894a5c7ca6be3ff40bacf39617aaa6"
+        }
+      ]
+    },
+    {
+      "id": "claim_bdd8ee37a2ea4e7ab732e483d1493d16",
+      "statement": "Tape Echo is a distinct effect kind (EffectKind::TapeEcho in plugin/include/ChainBlock.h): the engine lives in plugin/include/effects/tapeecho/TapeEcho.h with a parallel SpringReverb tank, and its params are wired through paramsFor() in plugin/ui/views/gallery/EffectParams.cpp (10-knob face plus node-strip params); the systems page /openwiki/systems/tape-echo.md documents the engine and integration.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L45-L45",
+          "version": "repo-lines-v1:sha256:45f18e8d30213fe64929ed2ffff32ee6e15e010739543744a6c87958970d466a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDVmMThlOGQzMDIxM2ZlNjQ5MjllZDJmZmZmMzJlZTZlMTVlMDEwNzM5NTQzNzQ0YTZjODc5NTg5NzBkNDY2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDVmMThlOGQzMDIxM2ZlNjQ5MjllZDJmZmZmMzJlZTZlMTVlMDEwNzM5NTQzNzQ0YTZjODc5NTg5NzBkNDY2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
+          "version": "repo-file-v1:sha256:12117d2f0a53b0e3422352638b3ae7cfad5fca530e3987459dcb9a87cda185ea"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L155-L192",
+          "version": "repo-lines-v1:sha256:3615e4ebcd87a43d2625f35272f7f968d7f01d8cba302152a5dc013edce82c9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNDZmMWZjODEyMGE5MThhMGE3NTNmYTk4MGFkYzA5ODNhNWQ5M2RkZTAxMWE3NmJkNDVlYWZkMjMxYzFmMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3ZDY3MWJkMTA4M2M1MWU3YzQ3ZmM2MzdjNThlNDU4ODkwMGFjZjZlNDNiM2FhZmE4MWEyZDMwZGZkNmVmODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYzQ3ZDMwNmI2MDkwMmRlZjRhMzRlZGQ3NDk5ODc5NTQ1YzFmZGM0MzRjMDYyZjdlZGRjZWIzM2ZjYTIxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MjA0YzlmZjZhMTVhNDE4ZWM4OWY1MDM3NzMxZmYwMzA5ZjQxYTFiNGE0MDllZTAxMGQ4YzUyNWNhZWYxYjQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-27T23:43:29.803Z"
+    "at": "2026-11-29T23:01:03.384Z"
   }
 }
