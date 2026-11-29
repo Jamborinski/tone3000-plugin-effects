@@ -33703,6 +33703,58 @@
    "hasDrive": true
   },
   {
+   "id": "node-add-menu-reverb-pinned",
+   "section": "main",
+   "title": "Signal chain - node grid, add menu with the Reverb category PINNED",
+   "description": "The node view; the drive clicks the empty slot, clicks the Reverb category (which pins it), and parks the pointer AWAY from the menus: the capture proves the pinned row keeps its persistent selected highlight and its submenu stays open with no pointer near the menu.",
+   "chain": {
+    "revision": 1,
+    "canUndo": true,
+    "canRedo": false,
+    "stereoEnabled": false,
+    "activeSide": "left",
+    "stereoInput": false,
+    "standalone": false,
+    "inputMode": "stereo",
+    "namFullSize": false,
+    "multiCore": true,
+    "sampleRate": 48000,
+    "chain": [
+     {
+      "blockId": "fx-studio-comp",
+      "kind": "effect",
+      "effectKind": "studioCompressor",
+      "params": {
+       "enabled": true,
+       "mix": 1.0,
+       "inputGain": 0.5,
+       "outputGain": 0.5,
+       "studioCompressorMode": 0,
+       "studioCompressorThreshold": 0.5,
+       "studioCompressorRatio": 0.5,
+       "studioCompressorAttack": 0.5,
+       "studioCompressorRelease": 0.5,
+       "studioCompressorMakeup": 0.5,
+       "studioCompressorMix": 1.0,
+       "studioCompressorKnee": 0.5,
+       "studioCompressorDrive": 0.0
+      }
+     },
+     {
+      "blockId": "ins-1",
+      "kind": "insert"
+     }
+    ]
+   },
+   "hints": true,
+   "banner": false,
+   "auth": false,
+   "localStorage": {
+    "t3k.nodeView": "true"
+   },
+   "hasDrive": true
+  },
+  {
    "id": "main-add-menu-reverb",
    "section": "main",
    "title": "Signal chain - gallery, Add Tile menu with the Reverb submenu open",

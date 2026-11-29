@@ -379,6 +379,26 @@ const std::map<juce::String, Drive>& drives() {
          click(root, *reverb);
          wait(300);
        }},
+      {"node-add-menu-reverb-pinned",
+       [](PluginRoot& root, MockBackend&) {
+         // The click-to-PIN proof: click the empty slot, click the Reverb
+         // category (which PINS it), then PARK THE POINTER AWAY from the
+         // menus: the capture must show the Reverb row's persistent selected
+         // highlight and its submenu still open with no pointer anywhere
+         // near the menu.
+         auto* empty = byHelpPrefix(root, "Empty slot");
+         jassert(empty != nullptr);
+         if (empty == nullptr) return;
+         click(root, *empty);
+         wait(300);
+         auto* reverb = byHelpPrefix(root, "Reverb:");
+         jassert(reverb != nullptr);
+         if (reverb == nullptr) return;
+         click(root, *reverb);
+         wait(300);
+         unhover(root);
+         wait(300);
+       }},
       {"main-add-menu-reverb",
        [](PluginRoot& root, MockBackend&) {
          // Gallery: right-click the Add Tile (its menu opens mid-screen,

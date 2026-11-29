@@ -24,19 +24,24 @@ ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
     if (!item.submenu.empty()) {
       row->setHasSubmenu(true);
       auto* rowPtr = row.get();
-      // A click TOGGLES the submenu: the first click opens it (the primary
-      // path), a second click on the already-open category closes it and drops
-      // the armed open intent (so a lingering pointer does not immediately
-      // re-open it). A 400 ms hover on the row opens it too (timerCallback ->
-      // openSubmenu, same entry point) -- the hover path never closes, it only
-      // opens or replaces. The row's hover fill itself is JUCE's buttonState
-      // (hover-driven); clearing the armed intent is what stops the re-open.
+      // A click PINS the row: the pinned row keeps its submenu open and its
+      // persistent selected highlight no matter where the pointer goes, and
+      // hovering other categories no longer opens/replaces it — a click on a
+      // different row is the only way to move the pin. A second click on the
+      // pinned row UNPINS (closes the submenu, clears the highlight) and
+      // drops the armed open intent, so a lingering pointer does not
+      // re-open it. A 400 ms hover on an UNPINNED row opens it too
+      // (timerCallback -> openSubmenu, same entry point) -- the hover path
+      // never closes, it only opens or replaces.
       row->onClick = [this, rowPtr, i] {
-        if (i == openRow_ && submenu_ != nullptr) {
-          closeSubmenu();
+        if (pinnedRow_ == i) {
+          closeSubmenu();  // unpins (clears the highlight) too
           rowHovered(i, false);  // drop the armed open intent for this row
           return;
         }
+        unpin();  // the old row (if any) is unpinned; its submenu closes
+        pinnedRow_ = i;
+        rowPtr->setSelected(true);
         openSubmenu(*rowPtr, i);
       };
       row->onHover = [this, i](bool inside) { rowHovered(i, inside); };
@@ -71,6 +76,15 @@ void ContextMenu::openSubmenu(MenuRow& row, int index) {
   if (index == openRow_ && submenu_ != nullptr) return;
   submenu_.reset();  // a different category row: the old menu goes
   auto menu = std::make_unique<ContextMenu>(submenus_[index]);
+  // A leaf pick, an outside press, or Escape on the SUBMENU closes it AND
+  // drops the parent's pin (the row's selected highlight goes with it):
+  // back to the plain hover-intent state.
+  menu->onDismiss = [this, index] {
+    if (openRow_ == index) {
+      openRow_ = -1;
+      unpin();
+    }
+  };
   // The row's box in the overlay's own space: the source is the ROW itself
   // (not the menu), so the row's offset WITHIN the menu is included. Using
   // the menu here treated row.getLocalBounds() (0,0-origin, row-local) as if
@@ -94,11 +108,22 @@ void ContextMenu::closeSubmenu() {
   if (submenu_)
     submenu_.reset();
   openRow_ = -1;
+  unpin();
+}
+
+void ContextMenu::unpin() {
+  if (pinnedRow_ < 0) return;
+  if (rows_[static_cast<size_t>(pinnedRow_)])
+    rows_[static_cast<size_t>(pinnedRow_)]->setSelected(false);
+  pinnedRow_ = -1;
 }
 
 void ContextMenu::rowHovered(int index, bool inside) {
   if (inside) {
     if (submenus_[index].empty()) return;
+    // The pinned row owns the open submenu: hovering a DIFFERENT row does
+    // nothing (no open, no replace, no close) — only a click moves the pin.
+    if (pinnedRow_ >= 0 && index != pinnedRow_) return;
     // Arm this row's open intent; the old submenu (any category) is replaced
     // by openSubmenu when it fires. A submenu itself never closes on mouse-
     // exit: it stays up until a leaf pick, an outside press, Escape, or a

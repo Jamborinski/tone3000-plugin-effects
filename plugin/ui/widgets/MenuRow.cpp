@@ -40,6 +40,12 @@ void MenuRow::setHasSubmenu(bool on) {
   repaint();
 }
 
+void MenuRow::setSelected(bool on) {
+  if (selected_ == on) return;
+  selected_ = on;
+  repaint();
+}
+
 void MenuRow::mouseEnter(const juce::MouseEvent& e) {
   (void)e;
   if (onHover) onHover(true);
@@ -57,7 +63,11 @@ int MenuRow::preferredWidth() const {
 
 void MenuRow::paintButton(juce::Graphics& g, bool highlighted, bool) {
   auto box = getLocalBounds();
-  if (highlighted && isEnabled() && !disabledLook_)
+  if (selected_ && isEnabled() && !disabledLook_)
+    // The click-to-pin highlight: persistent (pointer-independent) and
+    // slightly stronger than the hover fill below.
+    paint::fill(g, box.toFloat(), 8.0f, juce::Colours::white.withAlpha(0.12f));
+  else if (highlighted && isEnabled() && !disabledLook_)
     paint::fill(g, box.toFloat(), 8.0f, juce::Colours::white.withAlpha(0.08f));
 
   const float alpha = disabledLook_ ? theme::kDisabledOpacity : 1.0f;

@@ -37,6 +37,12 @@ public:
   // A submenu marker (a ">" chevron at the row's right edge) for rows that
   // open a nested menu instead of acting (the add-tile's category headers).
   void setHasSubmenu(bool on);
+  // A persistent selected highlight (the context menu's click-to-pin state):
+  // painted independent of the pointer, slightly stronger than the hover
+  // fill. JUCE's buttonState is hover-driven, so the pin carries its own
+  // explicit flag.
+  void setSelected(bool on);
+  bool isSelected() const { return selected_; }
   // Pointer enter/exit on this row (the parent menu's hover-intent hook for
   // submenu rows).
   std::function<void(bool)> onHover;
@@ -57,6 +63,7 @@ private:
   juce::Colour labelColour_;
   bool disabledLook_ = false;
   bool hasSubmenu_ = false;
+  bool selected_ = false;
 };
 
 }  // namespace t3k::ui

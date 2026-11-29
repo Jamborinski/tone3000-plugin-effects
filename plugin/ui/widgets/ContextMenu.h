@@ -68,6 +68,10 @@ private:
   // it would run past the overlay's edge).
   void openSubmenu(MenuRow& row, int index);
   void closeSubmenu();
+  // Drop the click-to-pin state (idempotent): clears the row's persistent
+  // selected highlight. A leaf pick, an outside press, or Escape on the
+  // submenu closes it AND unpins.
+  void unpin();
   // A submenu row's pointer enter/exit: the hover-intent open + the re-arm
   // bookkeeping (a click stays the primary open path).
   void rowHovered(int index, bool inside);
@@ -86,6 +90,10 @@ private:
   TimerMode timerMode_ = TimerMode::none;
   int intentRow_ = -1;
   int openRow_ = -1;
+  // Click-to-pin: the category row whose submenu is locked open by a click
+  // (-1 = nothing pinned; plain hover-intent behaviour applies). While
+  // pinned, hovering other rows is inert — only a click moves the pin.
+  int pinnedRow_ = -1;
 };
 
 }  // namespace t3k::ui

@@ -1273,6 +1273,138 @@ struct DragScrollerTests : juce::UnitTest {
       window.setVisible(false);
     }
 
+    beginTest("context menu: a click pins the category (hover can't move it)");
+    {
+      // The click-to-PIN selection model: a click on a category row pins it —
+      // its submenu stays open and the row keeps a persistent SELECTED
+      // highlight no matter where the pointer goes; hovering a DIFFERENT row
+      // does nothing (no open, no replace, no close); only a click moves the
+      // pin; a second click on the pinned row unpins; a leaf pick, an outside
+      // press, or Escape on the submenu closes it AND unpins. With nothing
+      // pinned, plain hover-intent behaviour applies (a hover-open does NOT
+      // pin). Headless: the row's onClick/onHover hooks stand in for real
+      // clicks/pointer moves; the pin state is observed through the row's
+      // isSelected() (the persistent-highlight flag) and the submenu panel.
+      struct OverlayHostStub : public t3k::ui::OverlayHost, public juce::Component {
+        juce::Component layer;
+        juce::Component& overlayLayer() override { return layer; }
+      };
+      juce::DocumentWindow window("menu pin", juce::Colours::black, 0);
+      OverlayHostStub host;
+      juce::Component ctx;
+      host.layer.setSize(640, 480);
+      ctx.setBounds(200, 100, 240, 120);
+      host.layer.addAndMakeVisible(ctx);
+      host.addAndMakeVisible(host.layer);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+
+      auto makeLeaf = [](const juce::String& label) {
+        t3k::ui::ContextMenu::Item it;
+        it.label = label;
+        it.help = t3k::ui::help::Key::addEffectDelay;
+        return it;
+      };
+      t3k::ui::ContextMenu::Item a;
+      a.label = "Delays";
+      a.help = t3k::ui::help::Key::addEffectsCatDelays;
+      for (const auto& n : {"Delay", "Studio Delay", "BBD Delay", "Reverb", "Spring", "Ocean"})
+        a.submenu.push_back(makeLeaf(n));
+      t3k::ui::ContextMenu::Item b;
+      b.label = "Drive";
+      b.help = t3k::ui::help::Key::addEffectsCatDrive;
+      b.submenu.push_back(makeLeaf("Overdrive"));
+      b.submenu.push_back(makeLeaf("Cabinet"));
+      t3k::ui::ContextMenu menu({std::move(a), std::move(b)});
+      menu.openAt(ctx, {10, 10});
+      auto* rowA = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(0));
+      auto* rowB = dynamic_cast<t3k::ui::MenuRow*>(menu.getChildComponent(1));
+      expect(rowA != nullptr && rowB != nullptr);
+      if (rowA != nullptr && rowB != nullptr) {
+        auto submenu = [&] {  // the open SUBMENU panel (not the category menu)
+          t3k::ui::ContextMenu* sub = nullptr;
+          for (auto* c : host.layer.getChildren())
+            if (auto* m = dynamic_cast<t3k::ui::ContextMenu*>(c))
+              if (m != &menu) sub = m;
+          return sub;
+        };
+        const int h6 = t3k::ui::Popover::kBorder * 2 + t3k::ui::ContextMenu::kPad * 2 +
+                       MenuRow::kContext.height * 6;  // A's 6-item panel
+        const int h2 = t3k::ui::Popover::kBorder * 2 + t3k::ui::ContextMenu::kPad * 2 +
+                       MenuRow::kContext.height * 2;  // B's 2-item panel
+        // (a) click A -> pinned: A's submenu open, A selected, B not.
+        expect(submenu() == nullptr);
+        rowA->onClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        t3k::ui::ContextMenu* sub = submenu();
+        expect(sub != nullptr && sub->getHeight() == h6);
+        expect(rowA->isSelected() == true);
+        expect(rowB->isSelected() == false);
+        // (b) hover B for > intent while A is pinned: NOTHING happens — A's
+        // submenu is still the one open (not replaced by B's), and B is not
+        // selected.
+        rowB->onHover(true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(
+            t3k::ui::ContextMenu::kHoverIntentMs + 150);
+        sub = submenu();
+        expect(sub != nullptr && sub->getHeight() == h6);
+        expect(rowA->isSelected() == true);
+        expect(rowB->isSelected() == false);
+        // (c) click B -> the pin MOVES: B's 2-item submenu open, B selected,
+        // A unselected (its highlight cleared) and its panel gone.
+        rowB->onClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        sub = submenu();
+        expect(sub != nullptr && sub->getHeight() == h2);
+        expect(rowB->isSelected() == true);
+        expect(rowA->isSelected() == false);
+        // (d) click B again -> unpinned: the submenu closes and B's
+        // selected state clears.
+        rowB->onClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        expect(submenu() == nullptr);
+        expect(rowB->isSelected() == false);
+        // (e) regression: with nothing pinned, hover-intent STILL opens a
+        // submenu — and a hover-open does NOT pin (no selected state).
+        rowA->onHover(true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(
+            t3k::ui::ContextMenu::kHoverIntentMs + 150);
+        sub = submenu();
+        expect(sub != nullptr && sub->getHeight() == h6);
+        expect(rowA->isSelected() == false);
+        // (f) Escape on the submenu closes it AND unpins (asserted on a
+        // CLICK-pinned row: the selected state must go with the panel).
+        rowA->onHover(false);
+        rowA->onClick();  // pin A again
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        sub = submenu();
+        expect(sub != nullptr && rowA->isSelected() == true);
+        if (sub != nullptr)
+          sub->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        expect(submenu() == nullptr);
+        expect(rowA->isSelected() == false);
+        // (g) a LEAF pick on a pinned submenu closes the submenu and unpins
+        // the parent's row (the category menu itself stays open).
+        rowA->onClick();  // pin A again
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        sub = submenu();
+        expect(sub != nullptr && rowA->isSelected() == true);
+        if (sub != nullptr) {
+          auto* leaf = dynamic_cast<t3k::ui::MenuRow*>(sub->getChildComponent(0));
+          expect(leaf != nullptr && leaf->onClick != nullptr);
+          if (leaf != nullptr && leaf->onClick != nullptr) leaf->onClick();
+        }
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(50);
+        expect(menu.isOpen());  // the category menu survives the leaf pick
+        expect(submenu() == nullptr);
+        expect(rowA->isSelected() == false);
+      }
+      menu.close();
+      window.setVisible(false);
+    }
+
     beginTest("context menu: a centered submenu clamps only at the overlay edge");
     {
       // The same centered formula with the trigger row near the TOP of the
