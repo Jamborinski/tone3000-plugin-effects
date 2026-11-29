@@ -577,30 +577,33 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "tapeEcho") {
-    // Three-head tape delay + spring (see TapeEcho.h). Five 0/1 toggle
+    // Three-head tape delay + spring (see TapeEcho.h). Six 0/1 toggle
     // buttons: H1/H2/H3 add each read head to the playback sum, REV gates
-    // the spring return, Sync gates tempo sync. Same pattern as
+    // the spring return, Sync gates tempo sync, Spr switches the spring
+    // tank Standard/Tape. Same pattern as
     // mbcToggle_/syncToggle_ (setClickingTogglesState + setBlockParam).
     // Rate/Intensity/Input/Bass/Treble/Echo/Rev/Wow/Age are the face knobs;
-    // Noise/Dwell/E Pan/R Pan ride the strip. (Rec/Hum/Spr are pinned to
-    // fixed defaults -- record on, 60 Hz hum, Tape spring -- no UI.)
-    juce::TextButton* btns[5] = {&tapeTogH1_, &tapeTogH2_, &tapeTogH3_,
-                                 &tapeTogRev_, &tapeTogSync_};
-    const char* labelsFull[5] = {"H1", "H2", "H3", "REV", "Sync"};
-    const char* labelsCompact[5] = {"H1", "H2", "H3", "RV", "SY"};
+    // Noise/Dwell/E Pan/R Pan ride the strip. (Rec/Hum are pinned to
+    // fixed defaults -- record on, 60 Hz hum -- no UI.)
+    juce::TextButton* btns[6] = {&tapeTogH1_, &tapeTogH2_, &tapeTogH3_,
+                                 &tapeTogRev_, &tapeTogSync_, &tapeTogSpr_};
+    const char* labelsFull[6] = {"H1", "H2", "H3", "REV", "Sync", "Spr"};
+    const char* labelsCompact[6] = {"H1", "H2", "H3", "RV", "SY", "SP"};
     const char* const* labels = compact_ ? labelsCompact : labelsFull;
-    const char* params[5] = {"tapeEchoHead1", "tapeEchoHead2",
-                             "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync"};
-    const help::Key keys[5] = {help::Key::tapeEchoHead1, help::Key::tapeEchoHead2,
+    const char* params[6] = {"tapeEchoHead1", "tapeEchoHead2",
+                             "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync",
+                             "tapeEchoSpring"};
+    const help::Key keys[6] = {help::Key::tapeEchoHead1, help::Key::tapeEchoHead2,
                                help::Key::tapeEchoHead3, help::Key::tapeEchoRev,
-                               help::Key::tapeEchoSync};
+                               help::Key::tapeEchoSync, help::Key::tapeEchoSpring};
     auto getVal = [this](int i) {
       switch (i) {
         case 0: return this->block_.tapeEchoHead1;
         case 1: return this->block_.tapeEchoHead2;
         case 2: return this->block_.tapeEchoHead3;
         case 3: return this->block_.tapeEchoRev;
-        default: return this->block_.tapeEchoSync;
+        case 4: return this->block_.tapeEchoSync;
+        default: return this->block_.tapeEchoSpring;
       }
     };
     auto setVal = [this](int i, double v) {
@@ -609,10 +612,11 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         case 1: this->block_.tapeEchoHead2 = v; break;
         case 2: this->block_.tapeEchoHead3 = v; break;
         case 3: this->block_.tapeEchoRev = v; break;
-        default: this->block_.tapeEchoSync = v; break;
+        case 4: this->block_.tapeEchoSync = v; break;
+        default: this->block_.tapeEchoSpring = v; break;
       }
     };
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
       btns[i]->setButtonText(labels[i]);
       btns[i]->setClickingTogglesState(true);
       btns[i]->setToggleState(getVal(i) >= 0.5, juce::dontSendNotification);
@@ -1007,12 +1011,13 @@ void EffectTile::setBlock(const ChainItem& block) {
   if (block_.effectKind == "compressor")
     mbcToggle_.setToggleState(block_.compMbc, juce::dontSendNotification);
   if (block_.effectKind == "tapeEcho") {
-    // Resync the five head/spring/routing toggle buttons from the block.
+    // Resync the six head/spring/routing toggle buttons from the block.
     tapeTogH1_.setToggleState(block_.tapeEchoHead1 >= 0.5, juce::dontSendNotification);
     tapeTogH2_.setToggleState(block_.tapeEchoHead2 >= 0.5, juce::dontSendNotification);
     tapeTogH3_.setToggleState(block_.tapeEchoHead3 >= 0.5, juce::dontSendNotification);
     tapeTogRev_.setToggleState(block_.tapeEchoRev >= 0.5, juce::dontSendNotification);
     tapeTogSync_.setToggleState(block_.tapeEchoSync >= 0.5, juce::dontSendNotification);
+    tapeTogSpr_.setToggleState(block_.tapeEchoSpring >= 0.5, juce::dontSendNotification);
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -1927,14 +1932,14 @@ void EffectTile::resized() {
   } else if (delay && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (block_.effectKind == "tapeEcho") {
-    // Five H1/H2/H3/REV/Sync toggles where the mode selector was: the y=44
+    // Six H1/H2/H3/REV/Sync/Spr toggles where the mode selector was: the y=44
     // band on the full tile, the header icon slot on the compact tile. One
-    // row of 5 in both: 224 px -> 26-px pitch / 25-px cells (5*26=130 fits
-    // from x=3); 160 px -> 16-px cells from x=28 (5*16=80 fits; 2-char
+    // row of 6 in both: 224 px -> 26-px pitch / 25-px cells (6*26=156 fits
+    // from x=3); 160 px -> 16-px cells from x=28 (6*16=96 fits; 2-char
     // compact labels, the tile's established abbreviated-toggle pattern).
-    juce::TextButton* togs[5] = {&tapeTogH1_, &tapeTogH2_, &tapeTogH3_,
-                                 &tapeTogRev_, &tapeTogSync_};
-    for (int i = 0; i < 5; ++i) {
+    juce::TextButton* togs[6] = {&tapeTogH1_, &tapeTogH2_, &tapeTogH3_,
+                                 &tapeTogRev_, &tapeTogSync_, &tapeTogSpr_};
+    for (int i = 0; i < 6; ++i) {
       if (compact_)
         togs[i]->setBounds(28 + i * 16, 4, 16, 20);
       else

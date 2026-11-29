@@ -170,16 +170,23 @@ void SpringReverb::setParams(const Params& p) {
   // Tape mode: a small, dark, fast spring character. Reshape the derived
   // constants so the per-coil targets below pick them up.
   if (params_.mode >= 1) {
-    baseDelay_ = juce::jlimit(60.0, 160.0, baseDelay_ * 0.2);
-    feedback_ = juce::jlimit(0.30f, 0.60f, feedback_ * 0.7f);
+    baseDelay_ = juce::jlimit(400.0, 800.0, baseDelay_ * 0.40);
+    feedback_ = juce::jlimit(0.70f, 0.88f, feedback_);
     activeCoils_ = juce::jlimit(2, 3, activeCoils_);
-    stages_ = juce::jlimit(16, 32, stages_);
+    stages_ = 0;
   }
 
   // Modulation: rate 0..1 -> 0..100 Hz (quadratic: slow at the low end);
-  // depth 0..1 -> a fraction (0..0.5) of the base delay.
-  lfoRate_ = static_cast<float>(params_.modRate * params_.modRate * 100.0);
-  lfoDepth_ = static_cast<float>(params_.modDepth * 0.5);
+  // depth 0..1 -> a fraction (0..0.5) of the base delay. Tape mode forces the
+  // per-coil delay modulation off: the wobble read as a "modulated" spring,
+  // and the reference recipe uses zero modulation.
+  if (params_.mode >= 1) {
+    lfoRate_ = 0.0f;
+    lfoDepth_ = 0.0f;
+  } else {
+    lfoRate_ = static_cast<float>(params_.modRate * params_.modRate * 100.0);
+    lfoDepth_ = static_cast<float>(params_.modDepth * 0.5);
+  }
 
   // Per-coil level normalization (keep the sum in range as coils are added).
   normFactor_ = static_cast<float>(
@@ -192,16 +199,8 @@ void SpringReverb::setParams(const Params& p) {
 
   const int safeCoils = juce::jmin(activeCoils_, SpringReverb::kMaxCoils);
   const float invCoilCount = (safeCoils > 1) ? 1.0f / (safeCoils - 1) : 1.0f;
-  // Tape mode darkens the spring: fold the +0.25 damping into this local (the
-  // value that derives s.dampingCoeff) instead of mutating the stored
-  // params_.damping, so params_ always reports the clamped input. The [kMin,
-  // kMax] clamp is applied to the pre-pitch value exactly as before.
-  const double tapeDamping =
-      (params_.mode >= 1)
-          ? juce::jlimit(kMinParam, kMaxParam, params_.damping + 0.25)
-          : params_.damping;
   const float effectiveDamping = static_cast<float>(
-      juce::jlimit(0.0, 0.99, tapeDamping + pitchDampingOffset));
+      juce::jlimit(0.0, 0.99, params_.damping + pitchDampingOffset));
 
   for (int c = 0; c < SpringReverb::kMaxCoils; ++c) {
     auto& s = springs_[static_cast<size_t>(c)];
