@@ -613,17 +613,22 @@ struct ChainBlock {
   double tapeEchoEchoPan = 0.5;     // 0..1
   double tapeEchoReverbPan = 0.5;   // 0..1
   double tapeEchoDwell = 0.7;       // 0..1 spring/reverb drive
+  double tapeEchoSpringSize = 0.8;  // 0..1 -> SpringReverb size (tank delay length)
+  double tapeEchoSpringDecay = 0.8; // 0..1 -> SpringReverb resonance (decay/feedback)
+  double tapeEchoSpringDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
+  double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
   TapeEcho::Params tapeEchoParams() const {
   // ORDER MUST MATCH TapeEcho::Params exactly (positional): {head1, head2,
   //  head3, rev, rate, intensity, input, record, age, noise, hum, wow, bass,
   //  treble, echoLevel, reverbLevel, spring, sync, echoPan, reverbPan,
-  //  dwell}.
+  //  dwell, springSize, springDecay, springDark, springDiffuse}.
   return {tapeEchoHead1, tapeEchoHead2, tapeEchoHead3, tapeEchoRev,
       tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
       tapeEchoRecord, tapeEchoAge, tapeEchoNoise, tapeEchoHum,
       tapeEchoWow, tapeEchoBass, tapeEchoTreble, tapeEchoEchoLevel,
       tapeEchoReverbLevel, tapeEchoSpring, tapeEchoSync, tapeEchoEchoPan,
-      tapeEchoReverbPan, tapeEchoDwell};
+      tapeEchoReverbPan, tapeEchoDwell, tapeEchoSpringSize,
+      tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)

@@ -204,6 +204,10 @@ struct ChainItem {
   double tapeEchoEchoPan = 0.5;      // 0..1
   double tapeEchoReverbPan = 0.5;    // 0..1
   double tapeEchoDwell = 0.7;        // 0..1 spring/reverb drive
+  double tapeEchoSpringSize = 0.8;   // 0..1 -> SpringReverb size (tank delay length)
+  double tapeEchoSpringDecay = 0.8;  // 0..1 -> SpringReverb resonance (decay/feedback)
+  double tapeEchoSpringDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
+  double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

@@ -346,6 +346,10 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoEchoPan", block.tapeEchoEchoPan, nullptr);
       blockState.setProperty("tapeEchoReverbPan", block.tapeEchoReverbPan, nullptr);
       blockState.setProperty("tapeEchoDwell", block.tapeEchoDwell, nullptr);
+      blockState.setProperty("tapeEchoSpringSize", block.tapeEchoSpringSize, nullptr);
+      blockState.setProperty("tapeEchoSpringDecay", block.tapeEchoSpringDecay, nullptr);
+      blockState.setProperty("tapeEchoSpringDark", block.tapeEchoSpringDark, nullptr);
+      blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -730,6 +734,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoEchoPan = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoEchoPan", 0.5)));
       block.tapeEchoReverbPan = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoReverbPan", 0.5)));
       block.tapeEchoDwell = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDwell", 0.7)));
+      block.tapeEchoSpringSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringSize", 0.8)));
+      block.tapeEchoSpringDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDecay", 0.8)));
+      block.tapeEchoSpringDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDark", 0.65)));
+      block.tapeEchoSpringDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDiffuse", 0.60)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

@@ -62,6 +62,10 @@ class TapeEcho {
     double echoPan = 0.5;    // 0..1
     double reverbPan = 0.5;  // 0..1
     double dwell = 0.7;      // 0..1 spring/reverb drive
+    double springSize = 0.8; // 0..1 -> SpringReverb size (tank delay length)
+    double springDecay = 0.8;// 0..1 -> SpringReverb resonance (decay/feedback)
+    double springDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
+    double springDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
   };
 
   void prepare(double sampleRate);

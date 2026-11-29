@@ -173,6 +173,9 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::tapeEchoEchoLevel},
         {&scales::fraction01(), "tapeEchoReverbLevel", "Rev", b.tapeEchoReverbLevel,
          help::Key::tapeEchoReverbLevel},
+        // Spring tank Dark/Diffuse are hidden from the face (2026-11-29: the
+        // spring is tuned enough); the params stay in the machinery (state,
+        // gates, DSP mapping) at their 0.65/0.60 defaults.
         {&scales::fraction01(), "tapeEchoWow", "Wow", b.tapeEchoWow,
          help::Key::tapeEchoWow},
         {&scales::tapeEchoAge(), "tapeEchoAge", "Age", b.tapeEchoAge,

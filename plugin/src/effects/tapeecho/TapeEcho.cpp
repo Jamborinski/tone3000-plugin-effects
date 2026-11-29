@@ -156,6 +156,10 @@ void TapeEcho::setParams(const Params& in) {
   // --- Spring (SpringReverb mode: 0 = Standard, 1 = Tape) ---
   SpringReverb::Params sp;
   sp.mode = p.spring >= 0.5 ? 1 : 0;
+  sp.size = p.springSize;
+  sp.resonance = p.springDecay;
+  sp.damping = p.springDark;
+  sp.stages = p.springDiffuse;
   spring_.setParams(sp);
 
   // --- Tempo sync ---

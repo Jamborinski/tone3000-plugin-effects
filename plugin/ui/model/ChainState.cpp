@@ -223,6 +223,10 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoEchoPan = num(v["params"], "tapeEchoEchoPan", 0.5);
     item.tapeEchoReverbPan = num(v["params"], "tapeEchoReverbPan", 0.5);
     item.tapeEchoDwell = num(v["params"], "tapeEchoDwell", 0.7);
+    item.tapeEchoSpringSize = num(v["params"], "tapeEchoSpringSize", 0.8);
+    item.tapeEchoSpringDecay = num(v["params"], "tapeEchoSpringDecay", 0.8);
+    item.tapeEchoSpringDark = num(v["params"], "tapeEchoSpringDark", 0.65);
+    item.tapeEchoSpringDiffuse = num(v["params"], "tapeEchoSpringDiffuse", 0.60);
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

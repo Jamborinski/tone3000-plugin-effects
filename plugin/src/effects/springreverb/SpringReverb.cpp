@@ -173,7 +173,11 @@ void SpringReverb::setParams(const Params& p) {
     baseDelay_ = juce::jlimit(400.0, 800.0, baseDelay_ * 0.40);
     feedback_ = juce::jlimit(0.70f, 0.88f, feedback_);
     activeCoils_ = juce::jlimit(2, 3, activeCoils_);
-    stages_ = 0;
+    // Diffusion stays live in tape mode (the anti-metallic control); the null
+    // sweep bounded the safe allpass depth to 24 stages, so map the 0..1 param
+    // linearly onto 0..24 instead of the mode-0 1..256 scale.
+    stages_ = juce::jlimit(0, 24,
+                           static_cast<int>(std::lround(params_.stages * 24.0)));
   }
 
   // Modulation: rate 0..1 -> 0..100 Hz (quadratic: slow at the low end);

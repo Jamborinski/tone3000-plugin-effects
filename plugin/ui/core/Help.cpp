@@ -394,6 +394,10 @@ std::map<Key, String> buildTable() {
   t[Key::tapeEchoEchoPan] = knobDesktop("Echo Pan", "the balance of the echo return: 0 = left, 0.5 = centre, 1 = right.");
   t[Key::tapeEchoReverbPan] = knobDesktop("Rev Pan", "the balance of the spring return: 0 = left, 0.5 = centre, 1 = right.");
   t[Key::tapeEchoDwell] = knobDesktop("Dwell", "Spring/reverb drive — feeds only the spring return, not the tape. 0 = no spring feed, 1 = the spring is driven hard.");
+  t[Key::tapeEchoSpringSize] = knobDesktop("Size", "Spring tank size — delay length and character of the reverb return.");
+  t[Key::tapeEchoSpringDecay] = knobDesktop("Decay", "Spring decay — how long the reverb return rings.");
+  t[Key::tapeEchoSpringDark] = knobDesktop("Dark", "Spring tone — how dark the reverb return is.");
+  t[Key::tapeEchoSpringDiffuse] = knobDesktop("Diffuse", "Spring diffusion — low is metallic/springy, high is smoother/mellower.");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");

@@ -716,7 +716,6 @@ public:
   juce::TextButton& tapC() { return tapC_; }
   juce::TextButton& tapD() { return tapD_; }
   juce::TextButton& tapeSync() { return tapeSync_; }
-  juce::TextButton& tapeSpr() { return tapeSpr_; }
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
@@ -772,7 +771,6 @@ public:
     tapC_.setVisible(false);
     tapD_.setVisible(false);
     tapeSync_.setVisible(false);
-    tapeSpr_.setVisible(false);
     repaint();
   }
 
@@ -862,12 +860,11 @@ private:
   // is a button, not a knob). Shown only on the studioDelay face; each is
   // highlighted while its tap is on.
   juce::TextButton tapA_, tapB_, tapC_, tapD_;
-  // The TapeEcho Sync toggle (tempo sync) — part of the strip's 6-button
-  // header group (H1/H2/H3/Rev on tapA_..tapD_ + these), same 0/1 toggle
-  // pattern. (Rec/Hum are pinned to fixed defaults and have no UI.)
+  // The TapeEcho Sync toggle (tempo sync) — part of the strip's 5-button
+  // header group (H1/H2/H3/Rev on tapA_..tapD_ + this), same 0/1 toggle
+  // pattern. (Rec/Hum are pinned to fixed defaults and have no UI; the
+  // spring tank is pinned to Tape and has no UI.)
   juce::TextButton tapeSync_;
-  // The TapeEcho Spr toggle (spring tank Standard/Tape, tapeEchoSpring).
-  juce::TextButton tapeSpr_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -1456,7 +1453,7 @@ void NodeView::resized() {
           || selB->effectKind == "studioCompressor"
           || selB->effectKind == "tapeEcho")
       && strip_->isVisible();
-  const int srBand = srStrip ? kh + 26 : 0;
+  const int srBand = srStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
@@ -1542,22 +1539,22 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     if (b.tapeEchoRev >= 0.5)
       heads += juce::String(juce::CharPointer_UTF8(" \u00b7 Rev"));
     modeLine = heads;
-    // The six H1/H2/H3/Rev/Sync/Spr toggle buttons in the strip (same 0/1
+    // The five H1/H2/H3/Rev/Sync toggle buttons in the strip (same 0/1
     // toggle pattern as the studioDelay Tap A-D buttons below). (Rec/Hum are
-    // pinned to fixed defaults -- record on, 60 Hz hum -- no UI.)
-    juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                &st.tapeSync(), &st.tapeSpr()};
-    const char* tparams[6] = {"tapeEchoHead1", "tapeEchoHead2",
-                              "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync",
-                              "tapeEchoSpring"};
-    const char* tlabels[6] = {"H1", "H2", "H3", "Rev", "Sync", "Spr"};
-    const help::Key tkeys[6] = {help::Key::tapeEchoHead1, help::Key::tapeEchoHead2,
+    // pinned to fixed defaults -- record on, 60 Hz hum -- no UI; the spring
+    // tank is pinned to Tape and has no UI.)
+    juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapeSync()};
+    const char* tparams[5] = {"tapeEchoHead1", "tapeEchoHead2",
+                              "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync"};
+    const char* tlabels[5] = {"H1", "H2", "H3", "Rev", "Sync"};
+    const help::Key tkeys[5] = {help::Key::tapeEchoHead1, help::Key::tapeEchoHead2,
                                 help::Key::tapeEchoHead3, help::Key::tapeEchoRev,
-                                help::Key::tapeEchoSync, help::Key::tapeEchoSpring};
-    const bool ton[6] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
+                                help::Key::tapeEchoSync};
+    const bool ton[5] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
                          b.tapeEchoHead3 >= 0.5, b.tapeEchoRev >= 0.5,
-                         b.tapeEchoSync >= 0.5, b.tapeEchoSpring >= 0.5};
-    for (int i = 0; i < 6; ++i) {
+                         b.tapeEchoSync >= 0.5};
+    for (int i = 0; i < 5; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -1827,8 +1824,8 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 13 effect = 16 knobs in a 2-row strip (the E Pan /
-    // R Pan knobs ride the strip; the n>=12 / perRow=8 branch in
-    // layoutStripKnobs handles the 2x8 layout).
+    // R Pan knobs ride the strip; the n>=12 branch in layoutStripKnobs
+    // handles the 2x8 layout). Spring Dark/Diffuse are hidden from the face.
     kMaxKnobs = 16;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
     // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
@@ -2173,17 +2170,17 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
                               + (on[i] ? "On" : "Off"));
       }
     }
-    // TapeEcho: the six H1/H2/H3/Rev/Sync/Spr toggles (same buttons as the
-    // studioDelay taps + the Sync/Spr tape-specific members) resync their
+    // TapeEcho: the five H1/H2/H3/Rev/Sync toggles (same buttons as the
+    // studioDelay taps + the Sync tape-specific member) resync their
     // state + text from the params.
     if (b.effectKind == "tapeEcho") {
-      juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  &st.tapeSync(), &st.tapeSpr()};
-      const bool on[6] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
+      juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapeSync()};
+      const bool on[5] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
                           b.tapeEchoHead3 >= 0.5, b.tapeEchoRev >= 0.5,
-                          b.tapeEchoSync >= 0.5, b.tapeEchoSpring >= 0.5};
-      const char* tl[6] = {"H1", "H2", "H3", "Rev", "Sync", "Spr"};
-      for (int i = 0; i < 6; ++i) {
+                          b.tapeEchoSync >= 0.5};
+      const char* tl[5] = {"H1", "H2", "H3", "Rev", "Sync"};
+      for (int i = 0; i < 5; ++i) {
         tbs[i]->setToggleState(on[i], juce::dontSendNotification);
         tbs[i]->setButtonText(juce::String(tl[i]) + (on[i] ? ": On" : ": Off"));
       }
@@ -2294,32 +2291,31 @@ void NodeView::layoutStripKnobs() {
     st.savePresetB().setBounds(px + 70 + 6 + 100 + 6, 23, 50, 22);
     st.deletePresetB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6, 23, 58, 22);
   }
-  // TapeEcho: the six H1/H2/H3/Rev/Sync/Spr toggle buttons sit in the header
+  // TapeEcho: the five H1/H2/H3/Rev/Sync toggle buttons sit in the header
   // row, right of the mode button (the mode selector is gone -- the buttons
-  // ARE the routing controls). 6 x 44-px buttons (6*44 + 5*6 = 294 px) may
+  // ARE the routing controls). 5 x 44-px buttons (5*44 + 4*6 = 248 px) may
   // not always fit next to the (up-to-320-px) mode button, so when the
-  // header row overflows the trailing ones wrap to a second row above the
+  // header row overflows the trailing one wraps to a second row above the
   // knob grid.
   {
     const auto* blk = services_.chain.state().findBlock(model_.selectedId);
     if (blk && blk->isEffect && blk->effectKind == "tapeEcho" &&
         !st.presetB().isVisible()) {
-      juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  &st.tapeSync(), &st.tapeSpr()};
+      juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapeSync()};
       const int tx = 14 + nameW + 8;
-      const int rowW = 6 * 44 + 5 * 6;
+      const int rowW = 5 * 44 + 4 * 6;
       if (tx + rowW <= st.getWidth() - 44) {
-        for (int i = 0; i < 6; ++i) {
+        for (int i = 0; i < 5; ++i) {
           tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
         }
       } else {
         for (int i = 0; i < 4; ++i)
           tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
         // Second row: below the mode button (ends at y=45), above the knob
-        // grid (knobTop >= 64 on the dense 32-px face); the two wrap
-        // buttons sit side by side at the row's left edge.
+        // grid (knobTop >= 64 on the dense 32-px face); the wrap button sits
+        // at the row's left edge.
         tbs[4]->setBounds(14, 45, 44, 18);
-        tbs[5]->setBounds(14 + 44 + 6, 45, 44, 18);
       }
     }
   }
@@ -2466,10 +2462,13 @@ void NodeView::layoutStripKnobs() {
     }
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
-    // Compressor (16): 2 rows of 8.
+    // Compressor (16): 2 rows of 8. Tape Echo (18): 3 rows — 8 + 8 + 2, the
+    // two Spring Decay/Size knobs ride a 3rd row at row 1's first-two x
+    // positions (right next to Rev, per the paramsFor order).
     const int perRow = n > 14 ? 8 : 7;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
+    const int row3Y = row2Y + kh + 26;  // 3rd row (n > 16: tapeEcho's 18 knobs)
     const int avail = st.getWidth() - 28;
     const int cW = juce::jmin(140, avail / perRow);
     const int gridW = cW * perRow;
@@ -2477,7 +2476,8 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < n; ++i) {
       const int r = i / perRow;
       const int c = i % perRow;
-      st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
+      const int ry = (r == 0) ? row1Y : (r == 1 ? row2Y : row3Y);
+      st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
     }
   } else {
     for (int i = 0; i < n; ++i)
