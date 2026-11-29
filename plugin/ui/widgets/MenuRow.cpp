@@ -34,6 +34,12 @@ void MenuRow::setDisabledLook(bool disabled) {
   repaint();
 }
 
+void MenuRow::setHasSubmenu(bool on) {
+  if (hasSubmenu_ == on) return;
+  hasSubmenu_ = on;
+  repaint();
+}
+
 int MenuRow::preferredWidth() const {
   const int text = juce::roundToInt(Fonts::width(Fonts::sans(metrics_.fontPx), label_));
   return metrics_.padX * 2 + (icon_ || svg_ ? metrics_.icon + metrics_.gap : 0) + text;
@@ -57,6 +63,19 @@ void MenuRow::paintButton(juce::Graphics& g, bool highlighted, bool) {
   }
   paint::text(g, label_, content, Fonts::sans(metrics_.fontPx),
               labelColour_.withMultipliedAlpha(alpha));
+  if (hasSubmenu_) {
+    // A ">" chevron in the row's right padding: this row opens a submenu.
+    g.setColour(labelColour_.withMultipliedAlpha(alpha));
+    juce::Path chevron;
+    const auto c = box.withTrimmedRight(metrics_.padX - 4).withTrimmedLeft(metrics_.padX);
+    const float cx = c.getRight() - 5.0f;
+    const float cy = c.getCentreY();
+    chevron.startNewSubPath(cx - 3.0f, cy - 4.5f);
+    chevron.lineTo(cx + 1.5f, cy);
+    chevron.lineTo(cx - 3.0f, cy + 4.5f);
+    g.strokePath(chevron, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
+  }
 }
 
 }  // namespace t3k::ui

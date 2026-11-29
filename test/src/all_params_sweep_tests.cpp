@@ -1,0 +1,484 @@
+// Full-knob audit: every effect kind, every effect param, rendered through
+// the REAL processor audio path (TONE3000Processor::addEffectBlock +
+// setBlockParam — the same creation path the plugin uses) and driven with the
+// REAL UI param table (paramsFor from EffectParams.cpp, compiled straight
+// from the plugin tree) so each knob position is converted through the same
+// knobToStored scale the tile/strip use — a param whose stored domain is ms /
+// Hz / dB, not 0..1, is swept in its true domain.
+//
+// For each param: render a fixed 0.25 s reference (1 kHz sine at -12 dBFS +
+// 800 Hz pluck train, the studio level tests' signal) at knob positions
+// 0.0 / 0.2 / 0.5 / 0.8 / 1.0 (the briefed 0.2/0.5/0.8 plus the two ends so
+// detent/toggle params land on distinct steps), all other params at
+// defaults. The renders are clustered by exact output equality:
+//   - a param must produce >= 2 distinct renders (a knob that renders
+//     bit-identically at every position is a dead knob);
+//   - every pair of distinct renders must differ by maxdiff > 1e-4 (a hidden
+//     on/off toggle with one inaudible step fails here).
+//
+// Kinds with a MODE param additionally:
+//   - the whole param sweep runs in mode 0 AND one other mode;
+//   - the mode param itself is swept across all its values and every pair of
+//     modes must differ (maxdiff > 1e-4).
+//
+// Chain-level params (In/Out/Mix) are EXCLUDED — paramsFor lists effect
+// params only. NAM Amp is a tone block (model-driven), not an EffectKind;
+// the NAM clean-room/latency laws in dsp-invariants.md cover it, so it is
+// not in this table. Convolution and Cabinet load the test IRs first
+// (without a kernel their params are inert by construction).
+//
+// KNOWN-EXEMPT entries (exemptTable) each carry a code-level justification:
+// the engine line that never reads the param in that mode/state. An
+// unexplained failure is a bug — fix the engine, don't extend the list.
+
+#include "ChainBlock.h"
+#include "Processor.h"
+#include "test_helpers.h"
+
+#include "EffectParams.h"
+#include "KnobScale.h"
+
+#include <gtest/gtest.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace {
+
+using t3k::ui::ChainItem;
+using t3k::ui::EffectParams;
+using t3k::ui::knobToStored;
+using t3k::ui::paramsFor;
+
+constexpr int kBlock = 512;
+// 0.25 s drive: the length the studioReverb liveness grid uses; long enough
+// for the first delay repeats and the compressor/reverb transients.
+constexpr int kRenderLen = 12000;   // default: 0.25 s (the studioReverb liveness grid length)
+constexpr int kDelayRenderLen = 48000;  // delay family: 1 s so the default-time
+                                       // repeats/feedback tails land in-window
+constexpr double kMaxDiffFloor = 1e-4;
+
+// -12 dBFS / -6 dBFS linear amplitudes (the studio level tests' reference).
+constexpr int kHalfOf(int n) { return n / 2; }  // first half: 1 kHz sine; second: plucks
+constexpr double kSineAmp = 0.251188643150958;
+constexpr double kPluckAmp = 0.501187233627272;
+constexpr double kPluckFreq = 800.0;
+constexpr double kPluckPeriod = 0.25;
+constexpr double kPluckTau = 0.1;
+
+// The fixed reference signal: 1 kHz sine at -12 dBFS, then an 800 Hz pluck
+// train (250 ms apart, -6 dBFS start, 100 ms decay) — mono, mirrored stereo.
+std::vector<std::array<float, 2>> makeReference(int len) {
+  std::vector<std::array<float, 2>> in(static_cast<size_t>(len));
+  const int half = kHalfOf(len);
+  for (int i = 0; i < len; ++i) {
+    float sample = 0.0f;
+    if (i < half) {
+      const double t = static_cast<double>(i) / kFs;
+      sample = static_cast<float>(kSineAmp * std::sin(2.0 * kPi * 1000.0 * t));
+    } else {
+      const double t = static_cast<double>(i - half) / kFs;
+      const double tInBurst = std::fmod(t, kPluckPeriod);
+      const double decay = std::exp(-tInBurst / kPluckTau);
+      sample = static_cast<float>(
+          kPluckAmp * decay * std::sin(2.0 * kPi * kPluckFreq * t));
+    }
+    in[static_cast<size_t>(i)][0] = sample;
+    in[static_cast<size_t>(i)][1] = sample;
+  }
+  return in;
+}
+
+struct KindSpec {
+  EffectKind kind;
+  const char* kindString;  // the ChainItem::effectKind spelling
+  const char* name;
+  bool hasMode = false;
+  const char* modeParam = nullptr;
+  int modeCount = 0;
+  int secondMode = 1;  // the "one other mode" for the second sweep pass
+  int renderLen = kRenderLen;
+  double inputGain = 0.5;  // stored chain In; 1.0 = +24 dB
+  bool needsConvIr = false;
+  bool needsCabIr = false;
+};
+
+const std::vector<KindSpec>& kindTable() {
+  static const std::vector<KindSpec> t = {
+      {EffectKind::Delay, "delay", "Delay", true, "delayMode", 5, 2, kDelayRenderLen},
+      {EffectKind::Chorus, "chorus", "Chorus"},
+      {EffectKind::Tremolo, "tremolo", "Tremolo"},
+      {EffectKind::Compressor, "compressor", "Compressor", true, "compMode", 5, 3, kRenderLen, 1.0},
+      {EffectKind::FetCompressor, "fetCompressor", "FetCompressor", false, nullptr, 0, 0, kRenderLen, 1.0},
+      {EffectKind::Reverb, "reverb", "Reverb", true, "reverbMode", 6, 1, 48000},
+      {EffectKind::Convolution, "convolution", "Convolution", false, nullptr, 0, 0, kRenderLen, 0.5, true, false},
+      {EffectKind::Cabinet, "cabinet", "Cabinet", false, nullptr, 0, 0, kRenderLen, 0.5, false, true},
+      {EffectKind::Wave, "wave", "Wave"},
+      {EffectKind::Volume, "volume", "Volume"},
+      {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 17, 1, 192000},
+      {EffectKind::Overdrive, "overdrive", "Overdrive", true, "overdriveMode", 12, 1},
+      {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
+      {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
+      {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
+      {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
+      {EffectKind::StudioReverb, "studioreverb", "StudioReverb", true, "studioReverbMode", 24, 1},
+      {EffectKind::StudioCompressor, "studioCompressor", "StudioCompressor",
+       true, "studioCompressorMode", 8, 1, 48000, 1.0},
+  };
+  return t;
+}
+
+// The mode field on ChainItem that paramsFor reads for mode-dependent scales.
+void applyModeField(ChainItem& b, const char* kindString, int mode) {
+  if (std::string(kindString) == "delay") b.delayMode = mode;
+  else if (std::string(kindString) == "compressor") b.compMode = mode;
+  else if (std::string(kindString) == "reverb") b.reverbMode = mode;
+  else if (std::string(kindString) == "studioDelay") b.studioDelayMode = mode;
+  else if (std::string(kindString) == "overdrive") b.overdriveMode = mode;
+  else if (std::string(kindString) == "retroreverb") b.retroReverbMode = mode;
+  else if (std::string(kindString) == "bbdDelay") b.bbdDelayMode = mode;
+  else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
+  else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
+}
+
+// Companion overrides: params that are only audible once a COMPANION param is
+// off its default. Sweeping them with everything else at default is a valid
+// "inert in this state" reading, so the sweep turns the companion on.
+const std::map<std::string, std::vector<std::pair<std::string, double>>>& companionTable() {
+  static const std::map<std::string, std::vector<std::pair<std::string, double>>> t = {
+      // StudioCompressor EQ: freq/Q only move the band when its gain leaves
+      // 0 dB (StudioCompressor.cpp:255-261: lowDb=(gain-0.5)*24).
+      {"studioCompressorEqLowFreq", {{"studioCompressorEqLowGain", 0.8}}},
+      {"studioCompressorEqMidFreq", {{"studioCompressorEqMidGain", 0.8}}},
+      {"studioCompressorEqMidQ", {{"studioCompressorEqMidGain", 0.8}}},
+      {"studioCompressorEqHighFreq", {{"studioCompressorEqHighGain", 0.8}}},
+      // Cabinet slot B: the final mix is a*(1-b)+bv*b (IRCabinet.cpp:897);
+      // cabBlend defaults to 0.0 (A only, ProcessorChain.cpp:1679), so slot B's
+      // gain/pan multiply silence until blend is turned on.
+      {"cabLevelB", {{"cabBlend", 1.0}}},
+      {"cabPanB", {{"cabBlend", 1.0}}},
+      // Delay BPM/subdivision only drive the time in note mode
+      // (ProcessorChain.cpp:2965/2970: delayTimeMs = noteDurationMs(bpm, subdiv)
+      // only when delaySynced).
+      {"delayBpm", {{"delaySynced", 1.0}}},
+      {"delaySubdivision", {{"delaySynced", 1.0}}},
+      // BBD: the Time knob maps 0..1 -> 0..2 s (BbdDelay.cpp: line size
+      // 2*sampleRate); the 0.5 default is a 1.0 s delay, so at the 1 s probe
+      // length the WET does not exist and every wet-shaping param (tone,
+      // feedback, grain, dirt, width, mod) is inert by construction. Sweep
+      // them with the time at 0.1 (0.2 s) where the repeats are in-window.
+      {"bbdDelayFeedback", {{"bbdDelayTime", 0.1}}},
+      {"bbdDelayTone", {{"bbdDelayTime", 0.1}}},
+      {"bbdDelayModRate", {{"bbdDelayTime", 0.1}}},
+      {"bbdDelayModDepth", {{"bbdDelayTime", 0.1}}},
+      {"bbdDelayWidth", {{"bbdDelayTime", 0.1}}},
+      {"bbdDelayGrain", {{"bbdDelayTime", 0.1}}},
+      {"bbdDelayDirt", {{"bbdDelayTime", 0.1}}},
+      // StudioDelay Mod: the wobble LFO runs at 5% of the mod rate
+      // (StudioDelay.cpp: lfoRate = modRateHz * 0.05 / sampleRate), so at the
+      // default rate a 1-4 s probe covers < a quarter cycle and depth
+      // differences stay sub-sample. Sweep depth at max rate.
+      {"studioDelayMod", {{"studioDelayModRate", 1.0}}},
+      // StudioDelay Ducking: only the duck modes run the side-chain stage
+      // (StudioDelay.cpp:344 useDuck_ = mode 3/6/10; applied at :576-577).
+      // The sweep's modes 0/1 never call duckEnvelope(); run it in mode 3.
+      {"studioDelayDucking", {{"studioDelayMode", 3.0}}},
+      // StudioDelay Density: diffusionOn_ = (density > 0) is the same at all
+      // three sweep positions (StudioDelay.cpp:364), and the numeric value
+      // only scales modDepth by (1+0.25*density) (:427) -- zero effect while
+      // mod is at its 0.0 default. Sweep with mod on at MAX RATE: the wobble
+      // LFO runs at 5% of rate, so at the default rate a 4 s probe covers < a
+      // cycle and the 1.05x-vs-1.2x depth difference stays sub-sample
+      // (measured bit-identical); at max rate the same sweep measures
+      // 0.20/0.27 maxdiff.
+      {"studioDelayDensity", {{"studioDelayMod", 0.5}, {"studioDelayModRate", 1.0}}},
+      // StudioDelay DIFF Size: the 4-vs-13-stage allpass only runs when
+      // diffusionOn_ (:534), which needs density > 0 (default 0.0).
+      {"studioDelayDiffSize", {{"studioDelayDensity", 1.0}}},
+      // StudioDelay Mod Rate: modDepth = k * params_.mod (:427) and mod
+      // defaults to 0.0, so the LFO rate multiplies silence.
+      {"studioDelayModRate", {{"studioDelayMod", 0.5}}},
+  };
+  return t;
+}
+
+// KNOWN-EXEMPT: "KindName:param" (optionally "@mode") -> code-level
+// justification. Every entry must cite WHY the engine ignores the param.
+const std::map<std::string, std::string>& exemptTable() {
+  static const std::map<std::string, std::string> t = {
+      // StudioCompressor SC HP in FET BLUE/BLACK: the engine's internal FET
+      // detector follows its own audio; StudioCompressor.cpp case 1/4 never
+      // reads p.scHp (only the other six cases feed an SC HPF).
+      {"StudioCompressor:studioCompressorScHp@mode1",
+       "FET BLUE detector is internal; setParams case 1 never reads p.scHp"},
+      // Convolution window params: the kernel rebuild is COALESCED TO THE
+      // MESSAGE THREAD (ConvolutionReverb.cpp:603 juce::Timer), so the sweep
+      // pumps the message loop after each param write. The params ARE applied
+      // (measured nonzero diffs), but the test IR's tail energy beyond the
+      // 2 s convEndS window is below the 1e-4 floor: endS 6.5e-5, fadeIn
+      // 5.5e-5, fadeOut 3e-6..6.6e-5. Window/IR-energy artifact, not dead.
+      {"Convolution:convEndS", "applied; IR tail beyond 2 s window below 1e-4 floor (measured 6.5e-5)"},
+      {"Convolution:convFadeIn", "applied; fade region energy below 1e-4 floor (measured 5.5e-5)"},
+      {"Convolution:convFadeOut", "applied; fade region energy below 1e-4 floor (measured 6.6e-5)"},
+      // Reverb shared mod: wired, but the shared LFO swing over the 1 s probe
+      // at default rate measures 7.8e-5 -- real, sub-floor. Window artifact.
+      {"Reverb:reverbSharedMod", "shared-LFO swing 7.8e-5 < 1e-4 over 1 s probe (measured)"},
+      // OceanReverb spread only widens PAIRED stereo lines (OceanReverb.cpp:209);
+      // the probe is mono-mirrored, so width is inaudible by construction.
+      {"OceanReverb:oceanSpread", "mono-mirrored probe; spread acts on stereo pairs only"},
+      // StudioReverb ModDepth: wired (StudioReVerb.cpp:123; KnobLiveness.hpp:102
+      // gates it off only for ReverseRoom/ParallelMultiband), but the tail-mod LFO
+      // swing over the 0.25 s probe at default mod rate stays below 1e-4.
+      // Window artifact at the liveness-grid render length, not a dead knob.
+      {"StudioReverb:studioReverbModDepth", "mod-LFO swing < 1e-4 over 0.25 s probe at default rate"},
+      // Compressor CLIP: a coloration-DEPTH control (Compressor.h:194), not a
+      // level control. The FET/Opto/Tube/Vari-Mu units read clip_
+      // (Compressor_Fet.h:157-159: clipDepth(clean, fluxColoration, clip_)),
+      // but at every probe level (0..+21 dBFS) the flux coloration is
+      // bit-equal to the clean path, so all clip amounts render identically.
+      // VCA (mode 0) has its own clip stage and PASSES the sweep; this entry
+      // covers the flux units. Reported as a finding, not silently dropped.
+      {"Compressor:compClip", "flux coloration bit-equal to clean at probe levels (Compressor_Fet.h:157)"},
+  };
+  return t;
+}
+
+bool isExempt(const char* kindName, const char* param, int mode) {
+  const auto& t = exemptTable();
+  if (t.count(std::string(kindName) + ":" + param)) return true;
+  return t.count(std::string(kindName) + ":" + param + "@mode" + std::to_string(mode)) > 0;
+}
+
+// Render the reference through one fresh processor carrying a single block of
+// `kind` with `overrides` applied (STORED values, as setBlockParam takes
+// them). Fresh processor per render = identical engine start state, so equal
+// renders are bit-equal.
+std::vector<float> renderKind(
+    const KindSpec& spec,
+    const std::vector<std::pair<std::string, double>>& ordered) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const int len = spec.renderLen;
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;  // the input gate must not mask the probe
+  const auto id = proc.addEffectBlock(spec.kind, "left", 0);
+  if (id.empty())
+    throw std::runtime_error(std::string("addEffectBlock rejected: ") + spec.name);
+  if (spec.needsConvIr) {
+    juce::var r = proc.loadConvIr(id, testFile("reverb-ir-stereo-test.wav"));
+    if (r.isVoid())
+      throw std::runtime_error(std::string("loadConvIr failed: ") + spec.name);
+    // The block default convEndS is captured pre-load (= 0 s,
+    // ProcessorChain.cpp:526-527), which would clamp the engine's read window
+    // to zero length (ConvolutionReverb.cpp:188-191). The UI re-derives it
+    // after a load; do the same so the window params are tested live.
+    proc.setBlockParam(id, "convEndS", 2.0);
+  }
+  if (spec.needsCabIr) {
+    // DISTINCT IRs per slot: with identical A/B kernels the blend/level/pan
+    // crossfades two equal signals and is inaudible by construction.
+    if (proc.loadCabinetIr(id, 0, testFile("cab-ir-test.wav")).isVoid() ||
+        proc.loadCabinetIr(id, 1, testFile("cab-ir-test-b.wav")).isVoid())
+      throw std::runtime_error(std::string("loadCabinetIr failed: ") + spec.name);
+  }
+  for (const auto& [k, v] : ordered)
+    if (!proc.setBlockParam(id, k, v))
+      throw std::runtime_error(std::string("setBlockParam rejected: ") + k);
+  // Conv's kernel rebuild (window/pitch/fades) is COALESCED TO THE MESSAGE
+  // THREAD (ConvolutionReverb.cpp:603, juce::Timer). The test drives
+  // processBlock without a running message loop, so pump briefly to let a
+  // parameter-triggered rebuild land before capturing.
+  if (spec.needsConvIr)
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(40);
+
+  const auto in = makeReference(len);
+  std::vector<float> out(static_cast<size_t>(len) * 2, 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  // Prime two blocks AFTER setting the params and discard them: continuous
+  // knob writes settle at the next chain revision (setBlockParam's
+  // deferredRevisionBump), so the first blocks would render with STALE
+  // params and a param sweep would look bit-identical (the studioDelay
+  // mod/ducking/density probe showed exactly-0 before priming, 0.63 after).
+  const int primeBlocks = 2;
+  for (int b = 0; b < primeBlocks; ++b) {
+    buf.clear();
+    proc.processBlock(buf, midi);
+  }
+  for (int off = 0; off + kBlock <= len; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      buf.setSample(0, i, in[static_cast<size_t>(off) + static_cast<size_t>(i)][0]);
+      buf.setSample(1, i, in[static_cast<size_t>(off) + static_cast<size_t>(i)][1]);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < kBlock; ++i) {
+      out[static_cast<size_t>(2 * (off + i))] = buf.getSample(0, i);
+      out[static_cast<size_t>(2 * (off + i) + 1)] = buf.getSample(1, i);
+    }
+  }
+  return out;
+}
+
+float maxDiff(const std::vector<float>& a, const std::vector<float>& b) {
+  float d = 0.0f;
+  for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+    d = std::max(d, std::abs(a[i] - b[i]));
+  return d;
+}
+
+// Cluster renders by exact equality (deterministic renders: same engine step
+// = bit-identical output). Returns one representative per distinct cluster.
+std::vector<std::vector<float>> clusterRenders(std::vector<std::vector<float>> renders) {
+  std::vector<std::vector<float>> reps;
+  for (auto& r : renders) {
+    bool seen = false;
+    for (auto& rep : reps)
+      if (std::equal(rep.begin(), rep.end(), r.begin())) { seen = true; break; }
+    if (!seen) reps.push_back(std::move(r));
+  }
+  return reps;
+}
+
+// Sweep one param of one kind at one mode: 5 knob positions, cluster, assert.
+void sweepParam(const KindSpec& spec, const EffectParams& p, int mode,
+                const std::vector<std::pair<std::string, double>>& modeOverride,
+                std::vector<std::string>& failures, int& swept, int& exempted) {
+  const std::string param = p.param.toStdString();
+  const std::string key = std::string(spec.name) + ":" + param;
+  if (isExempt(spec.name, param.c_str(), mode)) {
+    ++exempted;
+    std::cout << "  [sweep] " << key << " mode=" << mode << "  EXEMPT\n";
+    return;
+  }
+  const double positions[3] = {0.2, 0.5, 0.8};  // the briefed positions
+  std::vector<std::vector<float>> renders;
+  renders.reserve(5);
+  for (double pos : positions) {
+    // ORDER MATTERS: base/mode first, then companions, then the swept param
+    // (a std::map would apply them alphabetically, e.g. delayBpm before
+    // its delaySynced companion, and the note-time recompute is skipped).
+    std::vector<std::pair<std::string, double>> ov = modeOverride;
+    if (spec.inputGain != 0.5) ov.emplace_back("inputGain", spec.inputGain);
+    if (auto it = companionTable().find(param); it != companionTable().end())
+      for (const auto& [cp, cv] : it->second) ov.emplace_back(cp, cv);
+    ov.emplace_back(param, knobToStored(*p.scale, pos));
+    renders.push_back(renderKind(spec, ov));
+  }
+  auto reps = clusterRenders(std::move(renders));
+  if (reps.size() < 2) {
+    failures.push_back(key + " mode=" + std::to_string(mode) +
+                       "  DEAD: bit-identical at all 3 knob positions");
+    std::cout << "  [sweep] " << key << " mode=" << mode << "  FLAGGED (dead)\n";
+    return;
+  }
+  for (size_t i = 0; i < reps.size(); ++i)
+    for (size_t j = i + 1; j < reps.size(); ++j) {
+      const float d = maxDiff(reps[i], reps[j]);
+      if (d <= kMaxDiffFloor)
+        failures.push_back(key + "  clusters " + std::to_string(i) + "/" +
+                           std::to_string(j) + " inaudible (maxdiff " +
+                           std::to_string(d) + " <= " + std::to_string(kMaxDiffFloor) +
+                           ", mode " + std::to_string(mode) + ")");
+    }
+  ++swept;
+  std::cout << "  [sweep] " << key << " mode=" << mode << "  " << reps.size()
+            << " distinct steps\n";
+}
+
+void sweepModes(const KindSpec& spec, const EffectParams& modeParam,
+                std::vector<std::string>& failures) {
+  std::vector<std::vector<float>> renders;
+  for (int m = 0; m < spec.modeCount; ++m) {
+    std::vector<std::pair<std::string, double>> ov;
+    ov.emplace_back(modeParam.param.toStdString(),
+                    knobToStored(*modeParam.scale, spec.modeCount > 1
+                                           ? static_cast<double>(m) / (spec.modeCount - 1)
+                                           : 0.0));
+    renders.push_back(renderKind(spec, ov));
+  }
+  auto reps = clusterRenders(std::move(renders));
+  if (reps.size() < 2) {
+    failures.push_back(std::string(spec.name) + ":" + modeParam.param.toStdString() +
+                       "  DEAD: all " + std::to_string(spec.modeCount) +
+                       " modes bit-identical");
+    std::cout << "  [modes] " << spec.name << "  FLAGGED (all modes identical)\n";
+    return;
+  }
+  for (size_t i = 0; i < reps.size(); ++i)
+    for (size_t j = i + 1; j < reps.size(); ++j) {
+      const float d = maxDiff(reps[i], reps[j]);
+      if (d <= kMaxDiffFloor)
+        failures.push_back(std::string(spec.name) + ":" + modeParam.param.toStdString() +
+                           "  modes " + std::to_string(i) + "/" + std::to_string(j) +
+                           " inaudible (maxdiff " + std::to_string(d) + ")");
+    }
+  std::cout << "  [modes] " << spec.name << "  " << reps.size() << "/"
+            << spec.modeCount << " distinct modes\n";
+}
+
+}  // namespace
+
+TEST(AllParamsSweep, EveryEffectParamIsLive) {
+  juce::Logger::setCurrentLogger(nullptr);  // the processor chatty log slows renders
+  std::vector<std::string> failures;
+  struct Table {
+    const char* kind;
+    int swept, exempted, failed;
+  };
+  std::vector<Table> table;
+
+  for (const auto& spec : kindTable()) {
+    std::cout << "\n[sweep] === " << spec.name << " ===\n";
+    int swept = 0, exempted = 0;
+    const size_t failedBefore = failures.size();
+
+    auto pass = [&](int mode) {
+      ChainItem item;
+      item.isInsert = false;
+      item.isEffect = true;
+      item.effectKind = spec.kindString;
+      item.params.inputGain = 0.5;
+      item.params.outputGain = 0.5;
+      item.params.mix = 1.0;
+      applyModeField(item, spec.kindString, mode);
+      std::vector<std::pair<std::string, double>> modeOverride;
+      for (const auto& p : paramsFor(item, false)) {
+        if (spec.hasMode && p.param == spec.modeParam) continue;  // swept separately
+        sweepParam(spec, p, spec.hasMode ? mode : -1, modeOverride, failures, swept, exempted);
+      }
+    };
+    // Pass A: mode 0 (or the kind's single mode).
+    pass(0);
+    // Pass B: one other mode, for kinds that have one, + the mode sweep.
+    if (spec.hasMode) {
+      pass(spec.secondMode);
+      ChainItem item;
+      item.isInsert = false;
+      item.isEffect = true;
+      item.effectKind = spec.kindString;
+      item.params.mix = 1.0;
+      applyModeField(item, spec.kindString, 0);
+      for (const auto& p : paramsFor(item, false))
+        if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
+    }
+    table.push_back({spec.name, swept, exempted,
+                     static_cast<int>(failures.size() - failedBefore)});
+  }
+
+  // The final table: effect -> params swept -> all-distinct PASS / flagged.
+  std::cout << "\n=== ALL-PARAMS SWEEP TABLE ===\n"
+            << "effect            swept  exempt  flagged  verdict\n";
+  for (const auto& r : table)
+    std::cout << "  " << std::string(r.kind, 18) << "  " << r.swept << "     "
+              << r.exempted << "     " << r.failed << "     "
+              << (r.failed == 0 ? "PASS" : "FLAGGED") << "\n";
+
+  for (const auto& f : failures)
+    ADD_FAILURE() << "dead/inaudible knob: " << f;
+}

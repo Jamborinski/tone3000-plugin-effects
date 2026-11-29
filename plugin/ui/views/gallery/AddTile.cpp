@@ -46,45 +46,111 @@ std::vector<ContextMenu::Item> AddTile::menuItems() {
        [this] { if (onPaste) onPaste(blockId()); }, /*disabled=*/!canPaste_},
   };
   if (onAddEffect) {
-    items.push_back({.label = "Delay", .icon = std::nullopt, .help = help::Key::addEffectDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "delay"); }, .svg = audio_icons::kDelay});
-    items.push_back({.label = "Chorus", .icon = std::nullopt, .help = help::Key::addEffectChorus, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "chorus"); }, .svg = audio_icons::kChorus});
-    items.push_back({.label = "Tremolo", .icon = std::nullopt, .help = help::Key::addEffectTremolo, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "tremolo"); }, .svg = audio_icons::kTremolo});
-    items.push_back({.label = "Compressor", .icon = std::nullopt, .help = help::Key::addEffectCompressor, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "compressor"); }, .svg = audio_icons::kCompressor});
-    // FET Compressor: the FET-style FET feedback comp (reuses the FET-compressor
-    // icon from the COMP's FET mode).
-    items.push_back({.label = "FET Compressor", .icon = std::nullopt, .help = help::Key::addEffectFetCompressor, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "fetCompressor"); }, .svg = audio_icons::kFetCompressor});
-    items.push_back({.label = "Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "reverb"); }, .svg = audio_icons::kReverb});
-    items.push_back({.label = "Convolver", .icon = std::nullopt, .help = help::Key::addEffectConvolution, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "convolution"); }, .svg = audio_icons::kConvolution});
-    items.push_back({.label = "Cabinet", .icon = std::nullopt, .help = help::Key::addEffectCabinet, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "cabinet"); }, .svg = audio_icons::kConvolution});
-    items.push_back({"NAM Amp", Icon::Circle, help::Key::addEffectNamAmp,
-                     [this] { if (onAddEffect) onAddEffect(blockId(), "namamp"); }});
-    items.push_back({"Wave", Icon::Circle, help::Key::addEffectWaveGen,
-                     [this] { if (onAddEffect) onAddEffect(blockId(), "wave"); }});
-    items.push_back({.label = "Volume", .icon = std::nullopt, .help = help::Key::addEffectVolume, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "volume"); }, .svg = audio_icons::kVolume});
-    // Studio Delay reuses the delay icon + help key (no dedicated icon art);
-    // it is a delay block, just with a 17-mode modelled engine.
-    items.push_back({.label = "Studio Delay", .icon = std::nullopt, .help = help::Key::addEffectDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioDelay"); }, .svg = audio_icons::kDigitalDelay});
-    // BBD Delay: the analog bucket-brigade delay (dedicated kBbd art + its own
-    // help key).
-    items.push_back({.label = "BBD Delay", .icon = std::nullopt, .help = help::Key::addEffectBbdDelay, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "bbdDelay"); }, .svg = audio_icons::kBbd});
+    // Categorized add menu (user-approved order): the 19 effect kinds sit in
+    // SEVEN top-level submenus. New effects land in one of these categories
+    // (keep the order: Utility, Delays, Reverb, Modulation, Dynamics, Drive,
+    // Amp); a kind missing from every submenu is not addable.
+    auto leaf = [this](const char* label, help::Key hk, const char* kind,
+                       const char* svg = nullptr) {
+      ContextMenu::Item it;
+      it.label = label;
+      it.help = hk;
+      it.svg = svg;
+      it.onSelect = [this, kind] { if (onAddEffect) onAddEffect(blockId(), kind); };
+      return it;
+    };
+
+    ContextMenu::Item utility;
+    utility.label = "Utility";
+    utility.help = help::Key::addEffectsCatUtility;
+    utility.submenu = {
+        leaf("Wave", help::Key::addEffectWaveGen, "wave"),
+        leaf("Volume", help::Key::addEffectVolume, "volume", audio_icons::kVolume),
+    };
+    items.push_back(std::move(utility));
+
+    ContextMenu::Item delays;
+    delays.label = "Delays";
+    delays.help = help::Key::addEffectsCatDelays;
+    delays.submenu = {
+        leaf("Delay", help::Key::addEffectDelay, "delay", audio_icons::kDelay),
+        // Studio Delay reuses the delay icon + help key (no dedicated icon
+        // art); it is a delay block, just with a 17-mode modelled engine.
+        leaf("Studio Delay", help::Key::addEffectDelay, "studioDelay",
+             audio_icons::kDigitalDelay),
+        // BBD Delay: the analog bucket-brigade delay (dedicated kBbd art).
+        leaf("BBD Delay", help::Key::addEffectBbdDelay, "bbdDelay", audio_icons::kBbd),
+    };
+    items.push_back(std::move(delays));
+
+    ContextMenu::Item reverb;
+    reverb.label = "Reverb";
+    reverb.help = help::Key::addEffectsCatReverb;
+    reverb.submenu = {
+        leaf("Reverb", help::Key::addEffectReverb, "reverb", audio_icons::kReverb),
+        // Spring Reverb reuses the reverb icon + help key; dedicated ocean-wave
+        // art for Ocean, no dedicated art yet for Spring/Retro.
+        leaf("Spring Reverb", help::Key::addEffectReverb, "springReverb",
+             custom_icons::kFxSpringReverb),
+        leaf("Ocean Reverb", help::Key::addEffectReverb, "oceanReverb",
+             custom_icons::kFxOceanReverb),
+        leaf("Convolver", help::Key::addEffectConvolution, "convolution",
+             audio_icons::kConvolution),
+        // Retro Reverb reuses the reverb icon + its own help key.
+        leaf("Retro Reverb", help::Key::addEffectRetroReverb, "retroreverb",
+             audio_icons::kReverb),
+        // Studio Reverb reuses the reverb icon + its own help key.
+        leaf("Studio Reverb", help::Key::addEffectStudioReverb, "studioreverb",
+             audio_icons::kReverb),
+    };
+    items.push_back(std::move(reverb));
+
+    ContextMenu::Item modulation;
+    modulation.label = "Modulation";
+    modulation.help = help::Key::addEffectsCatModulation;
+    modulation.submenu = {
+        leaf("Chorus", help::Key::addEffectChorus, "chorus", audio_icons::kChorus),
+        leaf("Tremolo", help::Key::addEffectTremolo, "tremolo", audio_icons::kTremolo),
+    };
+    items.push_back(std::move(modulation));
+
+    ContextMenu::Item dynamics;
+    dynamics.label = "Dynamics";
+    dynamics.help = help::Key::addEffectsCatDynamics;
+    dynamics.submenu = {
+        leaf("Compressor", help::Key::addEffectCompressor, "compressor",
+             audio_icons::kCompressor),
+        // FET Compressor: the FET-style FET feedback comp (reuses the
+        // FET-compressor icon from the COMP's FET mode).
+        leaf("FET Compressor", help::Key::addEffectFetCompressor, "fetCompressor",
+             audio_icons::kFetCompressor),
+        // Studio Compressor reuses the compressor icon + its own help key.
+        leaf("Studio Compressor", help::Key::addEffectStudioCompressor,
+             "studioCompressor", audio_icons::kCompressor),
+    };
+    items.push_back(std::move(dynamics));
+
+    ContextMenu::Item drive;
+    drive.label = "Drive";
+    drive.help = help::Key::addEffectsCatDrive;
     // Overdrive reuses the distortion icon + its own help key (the 12-pedal
     // drive multimeter; no dedicated icon art yet).
-    items.push_back({.label = "Overdrive", .icon = std::nullopt, .help = help::Key::addEffectOverdrive, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "overdrive"); }, .svg = custom_icons::kFxOverdrive});
-    // Retro Reverb reuses the reverb icon + its own help key (the 6-program
-    // modelled retro reverb; no dedicated icon art yet).
-    items.push_back({.label = "Retro Reverb", .icon = std::nullopt, .help = help::Key::addEffectRetroReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "retroreverb"); }, .svg = audio_icons::kReverb});
-    // Studio Compressor reuses the compressor icon + its own help key (the
-    // 8-character studio compressor; no dedicated icon art yet).
-    items.push_back({.label = "Studio Compressor", .icon = std::nullopt, .help = help::Key::addEffectStudioCompressor, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioCompressor"); }, .svg = audio_icons::kCompressor});
-    // Studio Reverb reuses the reverb icon + its own help key (the 24-voice
-    // modelled studio reverb; no dedicated icon art yet).
-    items.push_back({.label = "Studio Reverb", .icon = std::nullopt, .help = help::Key::addEffectStudioReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "studioreverb"); }, .svg = audio_icons::kReverb});
-    // Spring Reverb reuses the reverb icon + help key (the mechanical
-    // spring-tank reverb; no dedicated icon art yet).
-    items.push_back({.label = "Spring Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "springReverb"); }, .svg = custom_icons::kFxSpringReverb});
-    // Ocean Reverb reuses the reverb icon + help key (the 32-line FDN reverb;
-    // dedicated ocean-wave art).
-    items.push_back({.label = "Ocean Reverb", .icon = std::nullopt, .help = help::Key::addEffectReverb, .onSelect = [this] { if (onAddEffect) onAddEffect(blockId(), "oceanReverb"); }, .svg = custom_icons::kFxOceanReverb});
+    drive.submenu = {
+        leaf("Overdrive", help::Key::addEffectOverdrive, "overdrive",
+             custom_icons::kFxOverdrive),
+    };
+    items.push_back(std::move(drive));
+
+    ContextMenu::Item amp;
+    amp.label = "Amp";
+    amp.help = help::Key::addEffectsCatAmp;
+    amp.submenu = {
+        {"NAM Amp", Icon::Circle, help::Key::addEffectNamAmp,
+         [this] { if (onAddEffect) onAddEffect(blockId(), "namamp"); }},
+        leaf("Cabinet", help::Key::addEffectCabinet, "cabinet",
+             audio_icons::kConvolution),
+    };
+    items.push_back(std::move(amp));
   }
   for (auto& item : localLoadItems()) items.push_back(std::move(item));
   return items;

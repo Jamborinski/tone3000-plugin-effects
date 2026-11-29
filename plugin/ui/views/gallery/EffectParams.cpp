@@ -219,11 +219,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // SC HP + 3-band post-EQ (see StudioCompressor.h). Order = the face
         // slot order: the first 9 entries bind to the gallery tile's 9 knob
         // cells (A-G + sig/mod); the last 6 (SC HP, Lo Freq, Mid Freq, Mid
-        // Gain, Mid Q, Hi Freq) are node-strip-only -- the 224px tile has no
+        // Med EQ, Mid Q, Hi Freq) are node-strip-only -- the 224px tile has no
         // third row, so the strip (2x9) is their home.
-        {&scales::eqGainDb(), "studioCompressorEqLowGain", "Lo Gain", b.studioCompressorEqLowGain,
+        {&scales::eqGainDb(), "studioCompressorEqLowGain", "Low EQ", b.studioCompressorEqLowGain,
          help::Key::studioCompressorEqLowGain},
-        {&scales::eqGainDb(), "studioCompressorEqHighGain", "Hi Gain", b.studioCompressorEqHighGain,
+        {&scales::eqGainDb(), "studioCompressorEqHighGain", "Hi EQ", b.studioCompressorEqHighGain,
          help::Key::studioCompressorEqHighGain},
         {&scales::scHpHz(), "studioCompressorScHp", "SC HP", b.studioCompressorScHp,
          help::Key::studioCompressorScHp},
@@ -231,7 +231,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioCompressorEqLowFreq},
         {&scales::eqMidFreqHz(), "studioCompressorEqMidFreq", "Mid Freq", b.studioCompressorEqMidFreq,
          help::Key::studioCompressorEqMidFreq},
-        {&scales::eqGainDb(), "studioCompressorEqMidGain", "Mid Gain", b.studioCompressorEqMidGain,
+        {&scales::eqGainDb(), "studioCompressorEqMidGain", "Med EQ", b.studioCompressorEqMidGain,
          help::Key::studioCompressorEqMidGain},
         {&scales::eqMidQ(), "studioCompressorEqMidQ", "Mid Q", b.studioCompressorEqMidQ,
          help::Key::studioCompressorEqMidQ},

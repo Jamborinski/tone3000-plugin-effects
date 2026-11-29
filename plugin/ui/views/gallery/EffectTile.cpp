@@ -1049,7 +1049,7 @@ void EffectTile::wireEffectKnobs() {
       return &knobF_;  // LoCut
     // studioCompressor full tile: the default map binds ps[0..8] to
     // A,B,C,D,E,sig,mod,F,G -- the face's 9 effect cells. The ps list's last
-    // 6 (SC HP, Lo Freq, Mid Freq, Mid Gain, Mid Q, Hi Freq) are deliberately
+    // 6 (SC HP, Lo Freq, Mid Freq, Med EQ, Mid Q, Hi Freq) are deliberately
     // node-strip-only: the 224px tile has no third knob row, so the strip's
     // 2x9 grid is their home (supervisor decision, 2026-11-28).
     return i < 5 ? knobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
@@ -1966,7 +1966,7 @@ void EffectTile::resized() {
     // Atk, Makeup, Rel, Knee, Drive, LoGain, HiGain -> A, B, C, D, E, sig,
     // mod, F, G). "Makeup" sits in col 4 (not the edge cell) because its
     // 6-char label clips at the tile border. The 6 remaining params (SC HP,
-    // Lo Freq, Mid Freq, Mid Gain, Mid Q, Hi Freq) are node-strip-only: the
+    // Lo Freq, Mid Freq, Med EQ, Mid Q, Hi Freq) are node-strip-only: the
     // 224px tile has no third row.
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thr
@@ -2076,9 +2076,9 @@ void EffectTile::resized() {
     // bracket the row). The two 7-char gain labels are separated by a short
     // label so their text can't collide; the 6 strip-only params keep this
     // face at 9 effect knobs -- see the knobAt() comment.
-    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Lo Gain
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Low EQ
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Knee
-    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Hi Gain
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Hi EQ
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Drive
   } else if (studioReverbFull) {
     // 6-col studioreverb face row 2: In | HiCut | Tone | Width | ModRate | Out

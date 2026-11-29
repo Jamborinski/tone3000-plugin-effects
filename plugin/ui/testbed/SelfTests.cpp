@@ -50,6 +50,7 @@
 #include "views/browser/Paginator.h"
 #include "views/browser/ToneCard.h"
 #include "views/gallery/ChainView.h"
+#include "views/gallery/AddTile.h"
 #include "views/gallery/EffectParams.h"
 #include "views/gallery/GalleryGeometry.h"
 #include "views/gallery/EffectTile.h"
@@ -953,6 +954,80 @@ struct DragScrollerTests : juce::UnitTest {
       Page page;
       expect(page.s.keyPressed(key(KP::downKey)));  // a page's keys are its own
       expectEquals(page.s.getViewPositionY(), DragScroller::kKeyLineStep);
+    }
+
+    beginTest("add-tile menu: the approved 7-category tree, all 19 kinds present");
+    {
+      // Menu MODEL capture (headless): the gallery's empty-slot AddTile is not
+      // rendered in a capturable scenario, so the categorized add menu is
+      // asserted on its model — the exact Item tree the "+" opens — and
+      // printed. A regression to the flat 19-row list (or a missing kind)
+      // fails here.
+      // The tile needs a live Services& (stored, never dereferenced by
+      // menuItems()); the ScaledHost mock stack provides one.
+      const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
+      const auto* scenario = fixtures.find("main-mono");
+      if (scenario == nullptr) {
+        expect(false, "main-mono scenario missing");
+        return;
+      }
+      MockBackend backend(scenario->data);
+      juce::DocumentWindow window("add menu", juce::Colours::black, 0);
+      ScaledHost host(backend, *scenario, fixtures.root);
+      window.setContentNonOwned(&host, true);
+      window.setVisible(true);
+      juce::MessageManager::getInstance()->runDispatchLoopUntil(400);
+      struct Probe : t3k::ui::AddTile {
+        using AddTile::AddTile;
+        auto items() { return menuItems(); }  // protected in the base
+      };
+      Probe tile(host.sharedServices(), "insert-test", 96);
+      std::vector<juce::String> kinds;
+      tile.onAddEffect = [&](const std::string&, const juce::String& k) { kinds.push_back(k); };
+      const auto items = tile.items();
+      // Paste + the 7 categories + the two base-class local-file-load rows.
+      expect(items.size() == 10u);
+      expect(items[0].label == "Paste");
+      const juce::String expectedCats[7] = {"Utility", "Delays", "Reverb", "Modulation",
+                                            "Dynamics", "Drive", "Amp"};
+      const juce::String expectedLeaves[7][6] = {
+          {"Wave", "Volume"}, {"Delay", "Studio Delay", "BBD Delay"},
+          {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb", "Studio Reverb"},
+          {"Chorus", "Tremolo"}, {"Compressor", "FET Compressor", "Studio Compressor"},
+          {"Overdrive"}, {"NAM Amp", "Cabinet"}};
+      const int expectedCount[7] = {2, 3, 6, 2, 3, 1, 2};
+      int total = 0;
+      for (int c = 0; c < 7; ++c) {
+        const auto& cat = items[1 + c];
+        std::cout << "  [menu] " << cat.label;
+        expect(cat.label == expectedCats[c]);
+        expect(cat.submenu.size() == static_cast<size_t>(expectedCount[c]));
+        for (const auto& leaf : cat.submenu) {
+          std::cout << " " << leaf.label;
+          expect(leaf.submenu.empty());  // leaves have no further nesting
+        }
+        std::cout << " (count=" << cat.submenu.size() << " expected=" << expectedCount[c]
+                  << " kinds:";
+        for (const auto& leaf : cat.submenu)
+          std::cout << " " << (leaf.onSelect ? "ok" : "NOSEL");
+        std::cout << std::endl;
+        for (int i = 0; i < expectedCount[c]; ++i) {
+          if (cat.submenu[i].label != expectedLeaves[c][i])
+            std::cout << "  MISMATCH[" << c << "][" << i << "]: '" << cat.submenu[i].label
+                      << "' != '" << expectedLeaves[c][i] << "'\n";
+          expect(cat.submenu[i].label == expectedLeaves[c][i]);
+        }
+        total += expectedCount[c];
+      }
+      expect(total == 19);
+      // Every leaf's kind reaches the onAddEffect callback (nothing lost).
+      for (int c = 0; c < 7; ++c)
+        for (const auto& leaf : items[1 + c].submenu)
+          if (leaf.onSelect) {
+            kinds.clear();
+            leaf.onSelect();
+            expect(kinds.size() == 1);
+          }
     }
 
     beginTest("panning() is false for a control at rest, inside a scroller or not");

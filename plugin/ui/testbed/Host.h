@@ -26,6 +26,7 @@ public:
   ScaledHost(Backend& backend, const Scenario& scenario, const juce::var& fixtures);
 
   PluginRoot& pluginRoot() { return *root; }
+  Services& sharedServices() { return services; }
   // The resize policy for a window around us (TestbedWindow), tracking the
   // chrome as NativeEditor's does.
   design::FitConstrainer& constrainer() { return bounds_; }

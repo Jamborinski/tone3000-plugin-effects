@@ -32,6 +32,10 @@ public:
     // `icon` is ignored. Trailing so positional aggregate call sites keep
     // compiling -- set it via designated initialiser.
     const char* svg = nullptr;
+    // Non-empty = a SUBMENU: clicking the row opens a nested ContextMenu of
+    // these items instead of running `onSelect` (the add-tile's category
+    // headers: Utility / Delays / Reverb / Modulation / Dynamics / Drive / Amp).
+    std::vector<Item> submenu;
   };
 
   static constexpr int kWidth = 148;
@@ -54,10 +58,16 @@ public:
   void resized() override;
 
 private:
+  // Open this item's nested menu to the right of its row (flipping left when
+  // it would run past the overlay's edge).
+  void openSubmenu(MenuRow& row, std::vector<Item> subs);
+
   std::vector<std::unique_ptr<MenuRow>> rows_;
   int columns_ = 1;
   int colWidth_ = kWidth;
   int rowsPerCol_ = 0;
+  // The row's open submenu (one at a time); kept alive by the parent.
+  std::unique_ptr<ContextMenu> submenu_;
 };
 
 }  // namespace t3k::ui

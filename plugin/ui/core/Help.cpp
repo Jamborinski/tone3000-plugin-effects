@@ -405,12 +405,12 @@ std::map<Key, String> buildTable() {
   t[Key::studioCompressorZeroLatency] = knobDesktop("ZL", "Zero-latency: off by default removes the 73-sample engine pad. Toggle to restore it (~1.5 ms).");
   t[Key::studioCompressorScHp] = knobDesktop("SC HP", "High-pass on the compression detector only (never the audio), live in all 8 modes (in FET BLUE/BLACK the engine's internal detector follows its own audio). 20-500 Hz; Off at minimum. Raise it so rumble stops driving the gain reduction.");
   t[Key::studioCompressorEqLowFreq] = knobDesktop("Lo Freq", "the low-shelf centre frequency of the post-EQ: 30-400 Hz log. Noon = 100 Hz. (Node strip only.)");
-  t[Key::studioCompressorEqLowGain] = knobDesktop("Lo Gain", "the low-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
+  t[Key::studioCompressorEqLowGain] = knobDesktop("Low EQ", "the low-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
   t[Key::studioCompressorEqMidFreq] = knobDesktop("Mid Freq", "the peaking-band centre frequency of the post-EQ: 200-5000 Hz log. Noon = 1 kHz. (Node strip only.)");
-  t[Key::studioCompressorEqMidGain] = knobDesktop("Mid Gain", "the peaking-band gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
+  t[Key::studioCompressorEqMidGain] = knobDesktop("Med EQ", "the peaking-band gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
   t[Key::studioCompressorEqMidQ] = knobDesktop("Mid Q", "the peaking-band width of the post-EQ: Q 0.5-4.0. Lower = broad, higher = surgical. (Node strip only.)");
   t[Key::studioCompressorEqHighFreq] = knobDesktop("Hi Freq", "the high-shelf centre frequency of the post-EQ: 2-16 kHz log. Noon = 8 kHz. (Node strip only.)");
-  t[Key::studioCompressorEqHighGain] = knobDesktop("Hi Gain", "the high-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
+  t[Key::studioCompressorEqHighGain] = knobDesktop("Hi EQ", "the high-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
   t[Key::addEffectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb: pick a voice in the mode combo and shape it with the two rows of controls (decay, pre-delay, size, diffusion, the low/high cut, tone, width, modulation, ducking).");
   t[Key::effectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb. The mode combo (header-left, like the other effects) picks the voice; the two rows of knobs shape the decay, tone, and modulation.");
   t[Key::studioReverbMode] = knobDesktop("Mode", "the reverb voice: one of 24 modelled studio characters. Each voice carries its own network and control response.");
@@ -549,6 +549,16 @@ std::map<Key, String> buildTable() {
   // The hint bar itself
   t[Key::cpuLoad] = U("CPU: audio engine load.");
   t[Key::hideHints] = U("Hide Info Bar: hide this bar. Re-enable in Settings.");
+
+  // Add-tile menu category headers (the submenus that group the 19 effect
+  // kinds). New effects land in one of these categories (AddTile.cpp).
+  t[Key::addEffectsCatUtility] = U("Utility: source-shaping blocks -- the Wave generator and the Volume stage.");
+  t[Key::addEffectsCatDelays] = U("Delays: the classic multi-tap Delay, the 17-mode modelled Studio Delay, and the analog BBD Delay.");
+  t[Key::addEffectsCatReverb] = U("Reverb: the mode-based Rev, Spring Reverb, Ocean Reverb, the IR Conv Rev, the 6-program Retro Reverb, and the 24-voice Studio Reverb.");
+  t[Key::addEffectsCatModulation] = U("Modulation: Chorus and Tremolo.");
+  t[Key::addEffectsCatDynamics] = U("Dynamics: the stock Comp, the FET-style FET Comp, and the 8-mode Studio Comp.");
+  t[Key::addEffectsCatDrive] = U("Drive: the 12-pedal modelled Overdrive.");
+  t[Key::addEffectsCatAmp] = U("Amp: the NAM Amp (loaded capture) and the Cabinet.");
 
   for (auto& [key, value] : t) value = touchify(value);
   return t;

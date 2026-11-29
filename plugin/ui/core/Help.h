@@ -70,6 +70,11 @@ enum class Key {
   clipDot,
   // The hint bar itself
   cpuLoad, hideHints,
+  // Add-tile menu: the category headers (Utility/Delays/Reverb/Modulation/
+  // Dynamics/Drive/Amp) that group the 19 effect kinds into submenus.
+  addEffectsCatUtility, addEffectsCatDelays, addEffectsCatReverb,
+  addEffectsCatModulation, addEffectsCatDynamics, addEffectsCatDrive,
+  addEffectsCatAmp,
 };
 
 // The (touch-reworded when applicable) copy for a key.

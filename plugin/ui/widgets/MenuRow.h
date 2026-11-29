@@ -33,6 +33,9 @@ public:
 
   void setLabelColour(juce::Colour colour);
   void setDisabledLook(bool disabled);
+  // A submenu marker (a ">" chevron at the row's right edge) for rows that
+  // open a nested menu instead of acting (the add-tile's category headers).
+  void setHasSubmenu(bool on);
   // Width the row wants for its content (icon + gap + label + padding).
   int preferredWidth() const;
 
@@ -45,6 +48,7 @@ private:
   Metrics metrics_;
   juce::Colour labelColour_;
   bool disabledLook_ = false;
+  bool hasSubmenu_ = false;
 };
 
 }  // namespace t3k::ui

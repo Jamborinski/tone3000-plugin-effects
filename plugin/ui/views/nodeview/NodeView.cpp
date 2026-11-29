@@ -1816,17 +1816,17 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     for (auto& p : rest) list.push_back(p);
     if (b.effectKind == "studioCompressor") {
       // EQ row re-seat (2026-11-28, strip ONLY — the gallery tile keeps the
-      // paramsFor order): row 2 reads Sag | SC HP | Lo Gain | Mid Gain |
-      // Hi Gain | Lo Freq | Mid Freq | Mid Q | Hi Freq (gains grouped, then
+      // paramsFor order): row 2 reads Sag | SC HP | Low EQ | Med EQ |
+      // Hi EQ | Lo Freq | Mid Freq | Mid Q | Hi Freq (gains grouped, then
       // the tuning knobs). The last 8 list entries are the EQ knobs.
       const size_t n = list.size();
       if (n >= 11) {
         std::vector<EffectParams> eq(list.begin() + static_cast<long>(n - 8),
                                      list.end());
         list[n - 8] = std::move(eq[2]);  // SC HP
-        list[n - 7] = std::move(eq[0]);  // Lo Gain
-        list[n - 6] = std::move(eq[5]);  // Mid Gain
-        list[n - 5] = std::move(eq[1]);  // Hi Gain
+        list[n - 7] = std::move(eq[0]);  // Low EQ
+        list[n - 6] = std::move(eq[5]);  // Med EQ
+        list[n - 5] = std::move(eq[1]);  // Hi EQ
         list[n - 4] = std::move(eq[3]);  // Lo Freq
         list[n - 3] = std::move(eq[4]);  // Mid Freq
         list[n - 2] = std::move(eq[6]);  // Mid Q
@@ -2076,9 +2076,9 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       std::vector<EffectParams> eq(rest.begin() + static_cast<long>(n - 8),
                                    rest.end());
       rest[n - 8] = std::move(eq[2]);  // SC HP
-      rest[n - 7] = std::move(eq[0]);  // Lo Gain
-      rest[n - 6] = std::move(eq[5]);  // Mid Gain
-      rest[n - 5] = std::move(eq[1]);  // Hi Gain
+      rest[n - 7] = std::move(eq[0]);  // Low EQ
+      rest[n - 6] = std::move(eq[5]);  // Med EQ
+      rest[n - 5] = std::move(eq[1]);  // Hi EQ
       rest[n - 4] = std::move(eq[3]);  // Lo Freq
       rest[n - 3] = std::move(eq[4]);  // Mid Freq
       rest[n - 2] = std::move(eq[6]);  // Mid Q
