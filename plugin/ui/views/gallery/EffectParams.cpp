@@ -159,7 +159,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // except Age, which stores the 0/1/2 int (New/Used/Old) on the
         // 3-detent tapeEchoAge scale. Noise is the 10th param: on the full
         // tile it rides the node strip (the 6-col face has 9 effect cells).
-        {&scales::tapeEchoRateMs(), "tapeEchoRate", "Rate", b.tapeEchoRate,
+        {&scales::tapeEchoRateMs(), "tapeEchoRate", "Time", b.tapeEchoRate,
          help::Key::tapeEchoRate},
         {&scales::fraction01(), "tapeEchoIntensity", "Feedback", b.tapeEchoIntensity,
          help::Key::tapeEchoIntensity},

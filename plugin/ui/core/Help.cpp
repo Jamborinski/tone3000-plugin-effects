@@ -379,7 +379,7 @@ std::map<Key, String> buildTable() {
   t[Key::tapeEchoHead2] = knobDesktop("H2", "read head 2 (1.9x the base time) into the playback sum: on = this head is heard, off = muted.");
   t[Key::tapeEchoHead3] = knobDesktop("H3", "read head 3 (2.75x the base time) into the playback sum: on = this head is heard, off = muted.");
   t[Key::tapeEchoRev] = knobDesktop("REV", "the spring tank return (on/off): on = the spring is heard in the output, off = muted. The spring is always fed, only the return is gated.");
-  t[Key::tapeEchoRate] = knobDesktop("Rate", "the tape speed: 0 = slow (177 ms base time), 1 = fast (69 ms). In Sync mode it becomes the note detent (1/4 down to d1/32, plus the +- variants).");
+  t[Key::tapeEchoRate] = knobDesktop("Time", "the tape speed: 0 = slow (500 ms base time), 1 = fast (40 ms). In Sync mode it becomes the note detent (1/4 down to d1/32, plus the +- variants).");
   t[Key::tapeEchoIntensity] = knobDesktop("Intensity", "the regeneration into the tape loop: the repeats feed back with generation loss and saturation; the top end may self-oscillate (that is intended). 0 = no repeats.");
   t[Key::tapeEchoInput] = knobDesktop("Drive", "the tape record drive: how hard the signal is driven through the tape record section's soft clip before it is written (saturation drive + record level). 0 = clean, 1 = hard-saturated recording. The spring is unaffected; see Dwell.");
   t[Key::tapeEchoAge] = knobDesktop("Age", "the tape condition: New (0), Used (1) or Old (2). Aging darkens the generation loss, raises the noise bed, and makes the splice dropouts more frequent.");
@@ -390,7 +390,7 @@ std::map<Key, String> buildTable() {
   t[Key::tapeEchoEchoLevel] = knobDesktop("Echo", "the echo return level: the loudness of the tape heads' combined output.");
   t[Key::tapeEchoReverbLevel] = knobDesktop("Rev", "the spring return level: the loudness of the spring tank (active in the Rev modes).");
   t[Key::tapeEchoSpring] = knobDesktop("Spring", "the spring tank character: Standard (full-size) or Tape (small, dark, fast). The spring is fed from the pre-saturation signal and stays live even when Record is off.");
-  t[Key::tapeEchoSync] = knobDesktop("Sync", "tempo sync (on/off): the leading head follows the Rate detent at the host tempo (held at its maximum time, never transposed); the other heads keep their 1.9x/2.75x ratios.");
+  t[Key::tapeEchoSync] = knobDesktop("Sync", "tempo sync (on/off): the leading head follows the Time detent at the host tempo (held at its maximum time, never transposed); the other heads keep their 1.9x/2.75x ratios.");
   t[Key::tapeEchoEchoPan] = knobDesktop("Echo Pan", "the balance of the echo return: 0 = left, 0.5 = centre, 1 = right.");
   t[Key::tapeEchoReverbPan] = knobDesktop("Rev Pan", "the balance of the spring return: 0 = left, 0.5 = centre, 1 = right.");
   t[Key::tapeEchoDwell] = knobDesktop("Dwell", "Spring/reverb drive — feeds only the spring return, not the tape. 0 = no spring feed, 1 = the spring is driven hard.");

@@ -101,9 +101,9 @@ void TapeEcho::setParams(const Params& in) {
   revGateTarget_ = p.rev >= 0.5 ? 1.0f : 0.0f;
   revGateCoef_ = static_cast<float>(poleCoef(60.0, sr));  // ~5 ms click-free gate
 
-  // --- Base delays: Head1 = lerp(177ms, 69ms, rate) (SLOW at rate=0),
+  // --- Base delays: Head1 = lerp(500ms, 40ms, rate) (SLOW at rate=0),
   //     Head2 = 1.9x, Head3 = 2.75x ---
-  const double h1Ms = 177.0 - 108.0 * p.rate;
+  const double h1Ms = 500.0 - 460.0 * p.rate;
   baseDelay_[0] = static_cast<float>(h1Ms * sr / 1000.0);
   baseDelay_[1] = baseDelay_[0] * 1.9f;
   baseDelay_[2] = baseDelay_[0] * 2.75f;

@@ -35,10 +35,10 @@
  */
 class TapeEcho {
  public:
-  // Max tape loop length: Head3 = 2.75 x 177 ms = 486.75 ms, plus the max
+  // Max tape loop length: Head3 = 2.75 x 500 ms = 1375 ms, plus the max
   // wobble depth (3% of the base delay) and sync margin. Reads clamp to
   // this capacity minus the interpolation window.
-  static constexpr double kMaxCapacityMs = 560.0;
+  static constexpr double kMaxCapacityMs = 1500.0;
 
   struct Params {
     double head1 = 1.0;      // 0/1: read head 1 (1x) into playback
@@ -165,5 +165,5 @@ class TapeEcho {
   // d1/16, t1/8, 1/32, d1/32, 1/8+ (x0.9), 1/8- (x1.1), 1/16+ (x1.1).
   static constexpr double kSyncDetents[11] = {
       1.0, 0.75, 0.5, 0.25, 0.375, 1.0 / 3.0, 0.125, 0.1875, 0.45, 0.55, 0.275};
-  static constexpr double kHead1MaxMs = 177.0;  // the sync clamp (rate=0)
+  static constexpr double kHead1MaxMs = 500.0;  // the sync clamp (rate=0)
 };

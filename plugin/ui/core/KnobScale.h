@@ -1743,27 +1743,27 @@ inline const KnobScale& tapeEchoAge() {
   }();
   return s;
 }
-// Tape Echo Rate face: the engine stores 0..1 tape speed with SLOW at 0
-// (rate=0 -> 177 ms) and FAST at 1 (rate=1 -> 69 ms), but the knob is
-// REVERSED: LEFT = fast (69 ms), RIGHT = slow (177 ms). The display is linear
-// over 69..177 ms; the storage pair flips the position (toStored =
-// 1.0 - (ms - 69.0) / (177.0 - 69.0)) so the stored param keeps its existing
+// Tape Echo Time face: the engine stores 0..1 tape speed with SLOW at 0
+// (rate=0 -> 500 ms) and FAST at 1 (rate=1 -> 40 ms), but the knob is
+// REVERSED: LEFT = fast (40 ms), RIGHT = slow (500 ms). The display is linear
+// over 40..500 ms; the storage pair flips the position (toStored =
+// 1.0 - (ms - 40.0) / (500.0 - 40.0)) so the stored param keeps its existing
 // meaning bit-for-bit.
 inline const KnobScale& tapeEchoRateMs() {
   static const KnobScale s = [] {
     KnobScale c;
-    c.toDisplay = [](double n) { return 69.0 + juce::jlimit(0.0, 1.0, n) * 108.0; };
-    c.fromDisplay = [](double d) { return (juce::jlimit(69.0, 177.0, d) - 69.0) / 108.0; };
+    c.toDisplay = [](double n) { return 40.0 + juce::jlimit(0.0, 1.0, n) * 460.0; };
+    c.fromDisplay = [](double d) { return (juce::jlimit(40.0, 500.0, d) - 40.0) / 460.0; };
     c.toStored = [](double n) {
-      const double ms = 69.0 + juce::jlimit(0.0, 1.0, n) * 108.0;
-      return 1.0 - (ms - 69.0) / (177.0 - 69.0);
+      const double ms = 40.0 + juce::jlimit(0.0, 1.0, n) * 460.0;
+      return 1.0 - (ms - 40.0) / (500.0 - 40.0);
     };
     c.fromStored = [](double d) { return 1.0 - juce::jlimit(0.0, 1.0, d); };
     c.format = [](double n) {
-      return juce::String(juce::roundToInt(69.0 + juce::jlimit(0.0, 1.0, n) * 108.0)) + " ms";
+      return juce::String(juce::roundToInt(40.0 + juce::jlimit(0.0, 1.0, n) * 460.0)) + " ms";
     };
     c.editText = [](double n) {
-      return juce::String(juce::roundToInt(69.0 + juce::jlimit(0.0, 1.0, n) * 108.0));
+      return juce::String(juce::roundToInt(40.0 + juce::jlimit(0.0, 1.0, n) * 460.0));
     };
     return c;
   }();
