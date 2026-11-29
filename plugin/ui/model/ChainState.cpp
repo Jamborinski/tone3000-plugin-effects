@@ -200,11 +200,12 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdDelayWidth = num(v["params"], "bbdDelayWidth", 0.5);
     item.bbdDelayGrain = num(v["params"], "bbdDelayGrain", 1.0);
     item.bbdDelayDirt = num(v["params"], "bbdDelayDirt", 0.0);
-    // Tape Echo block controls: mode int + 0..1 fractions (age 0..2) so the
+    // Tape Echo block controls: 0..1 fractions (age 0..2) so the
     // displayed knob values survive UiClock resync.
-    item.tapeEchoMode = static_cast<int>(juce::jlimit(
-        0.0, static_cast<double>(TapeEcho::kNumModes) - 1.0,
-        num(v["params"], "tapeEchoMode", 0)));
+    item.tapeEchoHead1 = juce::jlimit(0.0, 1.0, num(v["params"], "tapeEchoHead1", 1.0));
+    item.tapeEchoHead2 = juce::jlimit(0.0, 1.0, num(v["params"], "tapeEchoHead2", 0.0));
+    item.tapeEchoHead3 = juce::jlimit(0.0, 1.0, num(v["params"], "tapeEchoHead3", 0.0));
+    item.tapeEchoRev = juce::jlimit(0.0, 1.0, num(v["params"], "tapeEchoRev", 0.0));
     item.tapeEchoRate = num(v["params"], "tapeEchoRate", 0.5);
     item.tapeEchoIntensity = num(v["params"], "tapeEchoIntensity", 0.3);
     item.tapeEchoInput = num(v["params"], "tapeEchoInput", 0.8);

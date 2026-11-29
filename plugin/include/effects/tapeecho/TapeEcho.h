@@ -35,15 +35,16 @@
  */
 class TapeEcho {
  public:
-  static constexpr int kNumModes = 12;  // head/spring routings (see modeName)
-
   // Max tape loop length: Head3 = 2.75 x 177 ms = 486.75 ms, plus the max
   // wobble depth (3% of the base delay) and sync margin. Reads clamp to
   // this capacity minus the interpolation window.
   static constexpr double kMaxCapacityMs = 560.0;
 
   struct Params {
-    int mode = 0;            // 0..11 (kNumModes) head/spring routings
+    double head1 = 1.0;      // 0/1: read head 1 (1x) into playback
+    double head2 = 0.0;      // 0/1: read head 2 (1.9x) into playback
+    double head3 = 0.0;      // 0/1: read head 3 (2.75x) into playback
+    double rev = 0.0;        // 0/1: spring tank return on/off
     double rate = 0.5;       // 0..1 free-time tape speed; in sync mode = detent 0..10
     double intensity = 0.3;  // 0..1 regeneration (may self-oscillate at the top)
     double input = 0.8;      // 0..1 record/spring drive + saturation drive
@@ -77,7 +78,6 @@ class TapeEcho {
   int latencySamples() const { return 0; }
 
   const Params& params() const { return params_; }
-  static const char* modeName(int mode);
 
  private:
   // --- DSP state (all pre-allocated in prepare()) ---
@@ -95,7 +95,7 @@ class TapeEcho {
   // --- Control values (mapped from Params in setParams()) ---
   int lane_ = 0;
   int headMask_ = 1;        // bits 0/1/2 = heads 1/2/3
-  bool springActive_ = false;
+  int syncLead_ = 0;        // sync leading head: H1 if active, else H2, else H3
   float baseDelay_[3] = {0.0f, 0.0f, 0.0f};  // samples
   int capacity_ = 1;
 
@@ -105,6 +105,9 @@ class TapeEcho {
   float recGate_ = 1.0f;        // smoothed record on/off gate
   float recGateTarget_ = 1.0f;
   float recGateCoef_ = 0.1f;    // 1-pole coeff (~5 ms)
+  float revGate_ = 0.0f;        // smoothed spring-return on/off gate (click-free)
+  float revGateTarget_ = 0.0f;
+  float revGateCoef_ = 0.1f;    // 1-pole coeff (~5 ms)
   float tapeWrite_ = 0.0f;      // 1-sample-old write pushed into the delay lines
 
   // Regeneration.

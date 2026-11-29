@@ -181,6 +181,12 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::tapeEchoNoise},
         {&scales::fraction01(), "tapeEchoDwell", "Dwell", b.tapeEchoDwell,
          help::Key::tapeEchoDwell},
+        // E Pan / R Pan: the echo + spring-return balance knobs. Face-off
+        // (numParams_ caps the tile at 10); they ride the node strip.
+        {&scales::fraction01(), "tapeEchoEchoPan", "E Pan", b.tapeEchoEchoPan,
+         help::Key::tapeEchoEchoPan},
+        {&scales::fraction01(), "tapeEchoReverbPan", "R Pan", b.tapeEchoReverbPan,
+         help::Key::tapeEchoReverbPan},
     };
   if (k == "overdrive")
     return {

@@ -590,10 +590,12 @@ struct ChainBlock {
             bbdDelayDirt};
   }
   // TapeEcho (EffectKind::TapeEcho): three-head tape delay + spring reverb
-  // (see TapeEcho.h). All params normalised 0..1 except mode (0..11) and
-  // age (0..2).
+  // (see TapeEcho.h). All params normalised 0..1 except age (0..2).
   // ORDER MUST MATCH TapeEcho::Params (positional).
-  int tapeEchoMode = 0;             // 0..11 (TapeEcho::kNumModes)
+  double tapeEchoHead1 = 1.0;       // 0/1: read head 1 (1x) into playback
+  double tapeEchoHead2 = 0.0;       // 0/1: read head 2 (1.9x) into playback
+  double tapeEchoHead3 = 0.0;       // 0/1: read head 3 (2.75x) into playback
+  double tapeEchoRev = 0.0;         // 0/1: spring tank return on/off
   double tapeEchoRate = 0.5;        // 0..1 tape speed; sync mode = detent 0..10
   double tapeEchoIntensity = 0.3;   // 0..1 regeneration
   double tapeEchoInput = 0.8;       // 0..1 record/spring drive
@@ -612,10 +614,12 @@ struct ChainBlock {
   double tapeEchoReverbPan = 0.5;   // 0..1
   double tapeEchoDwell = 0.7;       // 0..1 spring/reverb drive
   TapeEcho::Params tapeEchoParams() const {
-  // ORDER MUST MATCH TapeEcho::Params exactly (positional): {mode, rate,
-  //  intensity, input, record, age, noise, hum, wow, bass, treble,
-  //  echoLevel, reverbLevel, spring, sync, echoPan, reverbPan, dwell}.
-  return {tapeEchoMode, tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
+  // ORDER MUST MATCH TapeEcho::Params exactly (positional): {head1, head2,
+  //  head3, rev, rate, intensity, input, record, age, noise, hum, wow, bass,
+  //  treble, echoLevel, reverbLevel, spring, sync, echoPan, reverbPan,
+  //  dwell}.
+  return {tapeEchoHead1, tapeEchoHead2, tapeEchoHead3, tapeEchoRev,
+      tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
       tapeEchoRecord, tapeEchoAge, tapeEchoNoise, tapeEchoHum,
       tapeEchoWow, tapeEchoBass, tapeEchoTreble, tapeEchoEchoLevel,
       tapeEchoReverbLevel, tapeEchoSpring, tapeEchoSync, tapeEchoEchoPan,

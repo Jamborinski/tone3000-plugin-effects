@@ -324,9 +324,11 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("bbdDelayWidth", block.bbdDelayWidth, nullptr);
       blockState.setProperty("bbdDelayGrain", block.bbdDelayGrain, nullptr);
       blockState.setProperty("bbdDelayDirt", block.bbdDelayDirt, nullptr);
-      // TapeEcho (EffectKind::TapeEcho) -- all stored 0..1 except mode
-      // (0..11) and age (0..2).
-      blockState.setProperty("tapeEchoMode", block.tapeEchoMode, nullptr);
+      // TapeEcho (EffectKind::TapeEcho) -- all stored 0..1 except age (0..2).
+      blockState.setProperty("tapeEchoHead1", block.tapeEchoHead1, nullptr);
+      blockState.setProperty("tapeEchoHead2", block.tapeEchoHead2, nullptr);
+      blockState.setProperty("tapeEchoHead3", block.tapeEchoHead3, nullptr);
+      blockState.setProperty("tapeEchoRev", block.tapeEchoRev, nullptr);
       blockState.setProperty("tapeEchoRate", block.tapeEchoRate, nullptr);
       blockState.setProperty("tapeEchoIntensity", block.tapeEchoIntensity, nullptr);
       blockState.setProperty("tapeEchoInput", block.tapeEchoInput, nullptr);
@@ -706,8 +708,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
       block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 1.0)));
       block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
-      // TapeEcho (all 0..1 except mode 0..11 and age 0..2).
-      block.tapeEchoMode = juce::jlimit(0, TapeEcho::kNumModes - 1, static_cast<int>(blockState.getProperty("tapeEchoMode", 0)));
+      // TapeEcho (all 0..1 except age 0..2).
+      block.tapeEchoHead1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHead1", 1.0)));
+      block.tapeEchoHead2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHead2", 0.0)));
+      block.tapeEchoHead3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHead3", 0.0)));
+      block.tapeEchoRev = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoRev", 0.0)));
       block.tapeEchoRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoRate", 0.5)));
       block.tapeEchoIntensity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoIntensity", 0.3)));
       block.tapeEchoInput = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoInput", 0.8)));

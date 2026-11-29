@@ -715,6 +715,7 @@ public:
   juce::TextButton& tapB() { return tapB_; }
   juce::TextButton& tapC() { return tapC_; }
   juce::TextButton& tapD() { return tapD_; }
+  juce::TextButton& tapeSync() { return tapeSync_; }
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
@@ -769,6 +770,7 @@ public:
     tapB_.setVisible(false);
     tapC_.setVisible(false);
     tapD_.setVisible(false);
+    tapeSync_.setVisible(false);
     repaint();
   }
 
@@ -858,6 +860,10 @@ private:
   // is a button, not a knob). Shown only on the studioDelay face; each is
   // highlighted while its tap is on.
   juce::TextButton tapA_, tapB_, tapC_, tapD_;
+  // The TapeEcho Sync toggle (tempo sync) — part of the strip's 5-button
+  // header group (H1/H2/H3/Rev on tapA_..tapD_ + this), same 0/1 toggle
+  // pattern. (Rec/Hum/Spr are pinned to fixed defaults and have no UI.)
+  juce::TextButton tapeSync_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -1438,7 +1444,7 @@ void NodeView::resized() {
   // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
   // extra row's height here (same as rrBand). Ocean Reverb: 13. FET
   // Compressor: 3 trio + 9 effect = 12, the same n>=12 2-row layout. Tape
-  // Echo: 3 trio + 10 effect = 13, the same n>=12 2-row layout.
+  // Echo: 3 trio + 13 effect = 16, the same n>=12 2-row layout (2x8).
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
@@ -1522,9 +1528,42 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.spaceB().setHelpText(studioReverbSpaceTooltip(b.studioReverbSpace));
     st.spaceB().setVisible(true);
   } else if (k == "tapeEcho") {
-    modeLine = juce::String("Head: ")
-               + TapeEcho::modeName(juce::jlimit(0, TapeEcho::kNumModes - 1,
-                                                 b.tapeEchoMode));
+    // Compact summary of the four toggles: "H1+H3 · Rev" ("Rev" only when
+    // the spring return is on; "No heads" when none are active).
+    juce::String heads;
+    if (b.tapeEchoHead1 >= 0.5) heads += "H1";
+    if (b.tapeEchoHead2 >= 0.5) { if (heads.isNotEmpty()) heads += "+"; heads += "H2"; }
+    if (b.tapeEchoHead3 >= 0.5) { if (heads.isNotEmpty()) heads += "+"; heads += "H3"; }
+    if (heads.isEmpty()) heads = "No heads";
+    if (b.tapeEchoRev >= 0.5)
+      heads += juce::String(juce::CharPointer_UTF8(" \u00b7 Rev"));
+    modeLine = heads;
+    // The five H1/H2/H3/Rev/Sync toggle buttons in the strip (same 0/1 toggle
+    // pattern as the studioDelay Tap A-D buttons below). (Rec/Hum/Spr are
+    // pinned to fixed defaults -- record on, 60 Hz hum, Tape spring -- no UI.)
+    juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapeSync()};
+    const char* tparams[5] = {"tapeEchoHead1", "tapeEchoHead2",
+                              "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync"};
+    const char* tlabels[5] = {"H1", "H2", "H3", "Rev", "Sync"};
+    const bool ton[5] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
+                         b.tapeEchoHead3 >= 0.5, b.tapeEchoRev >= 0.5,
+                         b.tapeEchoSync >= 0.5};
+    for (int i = 0; i < 5; ++i) {
+      tbs[i]->setClickingTogglesState(true);
+      tbs[i]->setButtonText(tlabels[i]);
+      tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
+      const std::string param = tparams[i];
+      const char* label = tlabels[i];
+      tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+        const bool on = btn->getToggleState();
+        btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
+        services_.chain.setBlockParam(
+            model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+      };
+      tbs[i]->setVisible(true);
+      st.addAndMakeVisible(*tbs[i]);
+    }
   } else {
     modeLine = "Tone";
   }
@@ -1773,12 +1812,15 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 branch in layoutStripKnobs handles the 2-row layout (2x8).
     kMaxKnobs = 15;
   } else if (b.isEffect
-             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb"
-                 || b.effectKind == "tapeEcho")) {
+             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
     // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
-    // Tape Echo: 3 trio + 10 effect = 13, the same layout.
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "tapeEcho") {
+    // Tape Echo: 3 trio + 13 effect = 16 knobs in a 2-row strip (the E Pan /
+    // R Pan knobs ride the strip; the n>=12 / perRow=8 branch in
+    // layoutStripKnobs handles the 2x8 layout).
+    kMaxKnobs = 16;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
     // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
     // branch in layoutStripKnobs handles the 2-row layout.
@@ -2121,6 +2163,21 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
                               + (on[i] ? "On" : "Off"));
       }
     }
+    // TapeEcho: the five H1/H2/H3/Rev/Sync toggles (same buttons as the
+    // studioDelay taps + the Sync tape-specific member) resync their state +
+    // text from the params.
+    if (b.effectKind == "tapeEcho") {
+      juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapeSync()};
+      const bool on[5] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
+                          b.tapeEchoHead3 >= 0.5, b.tapeEchoRev >= 0.5,
+                          b.tapeEchoSync >= 0.5};
+      const char* tl[5] = {"H1", "H2", "H3", "Rev", "Sync"};
+      for (int i = 0; i < 5; ++i) {
+        tbs[i]->setToggleState(on[i], juce::dontSendNotification);
+        tbs[i]->setButtonText(juce::String(tl[i]) + (on[i] ? ": On" : ": Off"));
+      }
+    }
     if (b.effectKind == "reverb") {
       const int mode = juce::jlimit(0, Reverb::kNumModes - 1, b.reverbMode);
       for (int s = 0; s < 2; ++s) {
@@ -2226,6 +2283,33 @@ void NodeView::layoutStripKnobs() {
     st.presetNameB().setBounds(px + 70 + 6, 23, 100, 22);
     st.savePresetB().setBounds(px + 70 + 6 + 100 + 6, 23, 50, 22);
     st.deletePresetB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6, 23, 58, 22);
+  }
+  // TapeEcho: the five H1/H2/H3/Rev/Sync toggle buttons sit in the header
+  // row, right of the mode button (the mode selector is gone -- the buttons
+  // ARE the routing controls). 5 x 44-px buttons (5*44 + 4*6 = 244 px) may
+  // not always fit next to the (up-to-320-px) mode button, so when the
+  // header row overflows the last one wraps to a second row above the knob
+  // grid.
+  {
+    const auto* blk = services_.chain.state().findBlock(model_.selectedId);
+    if (blk && blk->isEffect && blk->effectKind == "tapeEcho" &&
+        !st.presetB().isVisible()) {
+      juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapeSync()};
+      const int tx = 14 + nameW + 8;
+      const int rowW = 5 * 44 + 4 * 6;
+      if (tx + rowW <= st.getWidth() - 44) {
+        for (int i = 0; i < 5; ++i) {
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+        }
+      } else {
+        for (int i = 0; i < 4; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+        // Second row: below the mode button (ends at y=45), above the knob
+        // grid (knobTop >= 64 on the dense 32-px face).
+        tbs[4]->setBounds(14, 45, 44, 18);
+      }
+    }
   }
   st.typeB().setBounds(14, 46, nameW, 14);
 
@@ -2592,11 +2676,8 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "studioreverb")
     return ModeTableEntry{StudioReverb::kNumModes, "studioReverbMode",
                           [](int m) { return StudioReverb::modeName(m); }};
-  if (kind == "tapeEcho")
-    return ModeTableEntry{TapeEcho::kNumModes, "tapeEchoMode",
-                          [](int m) {
-                            return juce::String("Head: ") + TapeEcho::modeName(m);
-                          }};
+  // tapeEcho: NO mode-table entry -- its routing is the four H1/H2/H3/Rev
+  // toggle buttons in the strip (refreshModeLine), not a mode menu.
   return std::nullopt;
 }
 }  // namespace

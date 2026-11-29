@@ -155,6 +155,13 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // mode selector (0 = Normal guitar-sized, 1 = Ambient full space).
   juce::TextButton spaceToggle_;
 
+  // TapeEcho only: the five H1/H2/H3/REV/Sync toggle buttons (head read +
+  // spring return + tempo sync on/off), replacing the 12-position mode
+  // selector (same 0/1 toggle pattern as syncToggle_/mbcToggle_). (Rec/Hum/
+  // Spr are pinned to fixed defaults and have no UI.)
+  juce::TextButton tapeTogH1_, tapeTogH2_, tapeTogH3_, tapeTogRev_,
+      tapeTogSync_;
+
   // Compressor only, TIGHT tiles: the character-mode cycle button that
   // replaces the mode combo (compact header has no room for the combo row);
   // clicks step to the next mode with that mode's defaults.

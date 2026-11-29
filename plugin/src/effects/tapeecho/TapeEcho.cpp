@@ -15,13 +15,6 @@ double poleCoef(double hz, double sr) {
 //==============================================================================
 // TapeEcho
 //==============================================================================
-const char* TapeEcho::modeName(int mode) {
-  static const char* names[kNumModes] = {
-      "H1",       "H2",        "H3",       "H2+H3",     "H1+Rev",  "H2+Rev",
-      "H3+Rev",   "H1+H2+Rev", "H2+H3+Rev", "H1+H3+Rev", "All+Rev", "Rev"};
-  return names[juce::jlimit(0, kNumModes - 1, mode)];
-}
-
 void TapeEcho::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
   capacity_ = static_cast<int>(std::lround(kMaxCapacityMs * sampleRate_ / 1000.0)) + 64;
@@ -48,6 +41,7 @@ void TapeEcho::reset() {
   spring_.reset();
   springBuf_.fill(0.0f);
   recGate_ = 1.0f;
+  revGate_ = 0.0f;
   tapeWrite_ = 0.0f;
   colorMem_ = 0.0f;
   hpfMem_ = 0.0f;
@@ -71,7 +65,10 @@ void TapeEcho::setHostBpm(double bpm) {
 
 void TapeEcho::setParams(const Params& in) {
   Params p = in;
-  p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  p.head1 = p.head1 >= 0.5 ? 1.0 : 0.0;
+  p.head2 = p.head2 >= 0.5 ? 1.0 : 0.0;
+  p.head3 = p.head3 >= 0.5 ? 1.0 : 0.0;
+  p.rev = p.rev >= 0.5 ? 1.0 : 0.0;
   p.rate = juce::jlimit(0.0, 1.0, p.rate);
   p.intensity = juce::jlimit(0.0, 1.0, p.intensity);
   p.input = juce::jlimit(0.0, 1.0, p.input);
@@ -95,13 +92,14 @@ void TapeEcho::setParams(const Params& in) {
   const double ageFrac = p.age * 0.5;
   const int ageIdx = juce::jlimit(0, 2, static_cast<int>(std::lround(p.age)));
 
-  // --- Head routing ---
-  // 0={1} 1={2} 2={3} 3={2,3} 4={1,rev} 5={2,rev} 6={3,rev} 7={1,2,rev}
-  // 8={2,3,rev} 9={1,3,rev} 10={1,2,3,rev} 11={rev}
-  static const int masks[kNumModes] = {0x1, 0x2, 0x4, 0x6, 0x1, 0x2, 0x4, 0x3,
-                                       0x6, 0x5, 0x7, 0x0};
-  headMask_ = masks[p.mode];
-  springActive_ = p.mode >= 4;
+  // --- Head routing: each head toggle independently adds its read to the
+  //     playback sum (no active head -> no echo return). The sync leading
+  //     head is the first active one (H1, else H2, else H3; fallback H1). ---
+  headMask_ = (p.head1 >= 0.5 ? 0x1 : 0) | (p.head2 >= 0.5 ? 0x2 : 0) |
+              (p.head3 >= 0.5 ? 0x4 : 0);
+  syncLead_ = (headMask_ & 0x1) ? 0 : (headMask_ & 0x2) ? 1 : (headMask_ & 0x4) ? 2 : 0;
+  revGateTarget_ = p.rev >= 0.5 ? 1.0f : 0.0f;
+  revGateCoef_ = static_cast<float>(poleCoef(60.0, sr));  // ~5 ms click-free gate
 
   // --- Base delays: Head1 = lerp(177ms, 69ms, rate) (SLOW at rate=0),
   //     Head2 = 1.9x, Head3 = 2.75x ---
@@ -198,18 +196,21 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // mode: the engine is fed the average and writes both channels).
     const float x = isStereo ? 0.5f * (inL[i] + inR[i]) : inL[i];
 
-    // --- Tempo sync: the LEADING active head (first in the mode's set) gets
+    // --- Tempo sync: the LEADING active head (H1, else H2, else H3) gets
     //     min(noteMs, headMaxMs) -- HOLD AT MAX, no transposition; the other
-    //     heads keep their 1.9 / 2.75 ratios. ---
+    //     heads keep their 1 / 1.9 / 2.75 ratios around that base. ---
     if (syncMode_ && headMask_ != 0) {
       hostBpmSmooth_ += 0.002 * (hostBpmTarget_ - hostBpmSmooth_);
       const double bpm = hostBpmSmooth_ > 0.0 ? hostBpmSmooth_ : 120.0;
       const int detent = juce::jlimit(0, 10, syncDetent_);
       const double noteMs = 60000.0 / bpm * kSyncDetents[static_cast<size_t>(detent)];
       const double d0Ms = std::min(noteMs, static_cast<double>(headMaxMs));
-      baseDelay_[0] = static_cast<float>(d0Ms * sampleRate_ / 1000.0);
-      baseDelay_[1] = baseDelay_[0] * 1.9f;
-      baseDelay_[2] = baseDelay_[0] * 2.75f;
+      // The leading head lands on d0Ms; the base divides back out its ratio.
+      static const double kHeadMult[3] = {1.0, 1.9, 2.75};
+      const double baseMs = d0Ms / kHeadMult[static_cast<size_t>(syncLead_)];
+      baseDelay_[0] = static_cast<float>(baseMs * kHeadMult[0] * sampleRate_ / 1000.0);
+      baseDelay_[1] = static_cast<float>(baseMs * kHeadMult[1] * sampleRate_ / 1000.0);
+      baseDelay_[2] = static_cast<float>(baseMs * kHeadMult[2] * sampleRate_ / 1000.0);
     }
 
     // --- Wow & flutter: advance the 3 LFOs, sum to a +-1 wave ---
@@ -259,8 +260,11 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
       juce::AudioBuffer<float> springTmp(channels, 2, 1);
       spring_.process(springTmp);
     }
-    const float rev =
-        0.5f * (springBuf_[0] + springBuf_[1]) * reverbLevelGain_;
+    // The spring INPUT feed above stays always-on; only the RETURN is gated
+    // (rev toggle) through a click-free 1-pole ramp.
+    revGate_ += revGateCoef_ * (revGateTarget_ - revGate_);
+    const float rev = 0.5f * (springBuf_[0] + springBuf_[1]) *
+                      reverbLevelGain_ * revGate_;
 
     // --- Regeneration: playback -> generation coloration -> saturation ->
     //     feedback into the tape write side. ---
@@ -312,8 +316,8 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // --- Sum the panned returns (+ the bed on the echo path) ---
     const float bedL = bed * eL;
     const float bedR = bed * eR;
-    float wetL = echo * eL + (springActive_ ? rev * vL : 0.0f) + bedL;
-    float wetR = echo * eR + (springActive_ ? rev * vR : 0.0f) + bedR;
+    float wetL = echo * eL + rev * vL + bedL;
+    float wetR = echo * eR + rev * vR + bedR;
 
     // Safety clamp (the regeneration loop may self-oscillate at the top).
     wetL = std::isfinite(wetL) ? juce::jlimit(-10.0f, 10.0f, wetL) : 0.0f;
