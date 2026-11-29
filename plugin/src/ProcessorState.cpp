@@ -324,6 +324,26 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("bbdDelayWidth", block.bbdDelayWidth, nullptr);
       blockState.setProperty("bbdDelayGrain", block.bbdDelayGrain, nullptr);
       blockState.setProperty("bbdDelayDirt", block.bbdDelayDirt, nullptr);
+      // TapeEcho (EffectKind::TapeEcho) -- all stored 0..1 except mode
+      // (0..11) and age (0..2).
+      blockState.setProperty("tapeEchoMode", block.tapeEchoMode, nullptr);
+      blockState.setProperty("tapeEchoRate", block.tapeEchoRate, nullptr);
+      blockState.setProperty("tapeEchoIntensity", block.tapeEchoIntensity, nullptr);
+      blockState.setProperty("tapeEchoInput", block.tapeEchoInput, nullptr);
+      blockState.setProperty("tapeEchoRecord", block.tapeEchoRecord, nullptr);
+      blockState.setProperty("tapeEchoAge", block.tapeEchoAge, nullptr);
+      blockState.setProperty("tapeEchoNoise", block.tapeEchoNoise, nullptr);
+      blockState.setProperty("tapeEchoHum", block.tapeEchoHum, nullptr);
+      blockState.setProperty("tapeEchoWow", block.tapeEchoWow, nullptr);
+      blockState.setProperty("tapeEchoBass", block.tapeEchoBass, nullptr);
+      blockState.setProperty("tapeEchoTreble", block.tapeEchoTreble, nullptr);
+      blockState.setProperty("tapeEchoEchoLevel", block.tapeEchoEchoLevel, nullptr);
+      blockState.setProperty("tapeEchoReverbLevel", block.tapeEchoReverbLevel, nullptr);
+      blockState.setProperty("tapeEchoSpring", block.tapeEchoSpring, nullptr);
+      blockState.setProperty("tapeEchoSync", block.tapeEchoSync, nullptr);
+      blockState.setProperty("tapeEchoEchoPan", block.tapeEchoEchoPan, nullptr);
+      blockState.setProperty("tapeEchoReverbPan", block.tapeEchoReverbPan, nullptr);
+      blockState.setProperty("tapeEchoDwell", block.tapeEchoDwell, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -388,6 +408,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("springModRate", block.springModRate, nullptr);
       blockState.setProperty("springModDepth", block.springModDepth, nullptr);
       blockState.setProperty("springWidth", block.springWidth, nullptr);
+      blockState.setProperty("springReverbMode", block.springReverbMode, nullptr);
       // OceanReverb (EffectKind::OceanReverb) -- all stored 0..1.
       blockState.setProperty("oceanSize", block.oceanSize, nullptr);
       blockState.setProperty("oceanFeedback", block.oceanFeedback, nullptr);
@@ -685,6 +706,25 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
       block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 1.0)));
       block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
+      // TapeEcho (all 0..1 except mode 0..11 and age 0..2).
+      block.tapeEchoMode = juce::jlimit(0, TapeEcho::kNumModes - 1, static_cast<int>(blockState.getProperty("tapeEchoMode", 0)));
+      block.tapeEchoRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoRate", 0.5)));
+      block.tapeEchoIntensity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoIntensity", 0.3)));
+      block.tapeEchoInput = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoInput", 0.8)));
+      block.tapeEchoRecord = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoRecord", 1.0)));
+      block.tapeEchoAge = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("tapeEchoAge", 0.0)));
+      block.tapeEchoNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoNoise", 0.0)));
+      block.tapeEchoHum = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHum", 0.0)));
+      block.tapeEchoWow = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWow", 0.25)));
+      block.tapeEchoBass = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoBass", 0.5)));
+      block.tapeEchoTreble = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoTreble", 0.5)));
+      block.tapeEchoEchoLevel = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoEchoLevel", 0.7)));
+      block.tapeEchoReverbLevel = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoReverbLevel", 0.5)));
+      block.tapeEchoSpring = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpring", 1.0)));
+      block.tapeEchoSync = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSync", 0.0)));
+      block.tapeEchoEchoPan = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoEchoPan", 0.5)));
+      block.tapeEchoReverbPan = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoReverbPan", 0.5)));
+      block.tapeEchoDwell = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDwell", 0.7)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/
@@ -712,6 +752,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModRate", 0.05)));
       block.springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModDepth", 0.4)));
       block.springWidth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springWidth", 0.5)));
+      block.springReverbMode = juce::jlimit(0, SpringReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("springReverbMode", 0)));
       // OceanReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.oceanSize = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSize", 0.5)));
       block.oceanFeedback = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanFeedback", 0.58)));
@@ -877,6 +918,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverb.setParams(block.retroReverbParams());
       block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
+      block.tapeEcho.setParams(block.tapeEchoParams());
       if (block.effectKind == EffectKind::StudioReverb)
         // The mod is the voice's built-in: re-seed it from the restored mode
         // (not from the state) so a stale wild value from a pre-voicing save

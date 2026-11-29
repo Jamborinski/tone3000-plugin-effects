@@ -90,6 +90,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::FetCompressor) return audio_icons::kFetCompressor;  // the FET-compressor art (same as the COMP's FET mode)
   if (kind == EffectKind::StudioCompressor) return audio_icons::kCompressor;  // the generic compressor art (no dedicated studio icon yet)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbd;  // the analog bucket-brigade delay stomp
+  if (kind == EffectKind::TapeEcho) return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
   return nullptr;
 }
 
@@ -162,6 +163,7 @@ inline const char* audioNodeIconFor(const ChainBlock& block) {
 // `icon` field, so nodes and menus share ONE kind->artwork source.
 inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "delay") return custom_icons::kFxDelay;
+  if (kind == "tapeEcho") return audio_icons::kSeDelayNode;
   if (kind == "studioDelay") return audio_icons::kDelayNode;
   if (kind == "bbdDelay") return audio_icons::kBbdNode;
   if (kind == "overdrive") return custom_icons::kFxOverdrive;

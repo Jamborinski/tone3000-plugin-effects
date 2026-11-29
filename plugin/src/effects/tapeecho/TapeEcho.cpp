@@ -1,0 +1,325 @@
+#include "TapeEcho.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+constexpr double kTwoPi = 6.283185307179586;
+
+// 1-pole coefficient for a one-pole at the given Hz (Nyquist-safe).
+double poleCoef(double hz, double sr) {
+  return 1.0 - std::exp(-kTwoPi * std::min(hz, sr * 0.24) / sr);
+}
+}  // namespace
+
+//==============================================================================
+// TapeEcho
+//==============================================================================
+const char* TapeEcho::modeName(int mode) {
+  static const char* names[kNumModes] = {
+      "H1",       "H2",        "H3",       "H2+H3",     "H1+Rev",  "H2+Rev",
+      "H3+Rev",   "H1+H2+Rev", "H2+H3+Rev", "H1+H3+Rev", "All+Rev", "Rev"};
+  return names[juce::jlimit(0, kNumModes - 1, mode)];
+}
+
+void TapeEcho::prepare(double sampleRate) {
+  sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
+  capacity_ = static_cast<int>(std::lround(kMaxCapacityMs * sampleRate_ / 1000.0)) + 64;
+
+  juce::dsp::ProcessSpec spec;
+  spec.sampleRate = sampleRate_;
+  spec.maximumBlockSize = 1024;
+  spec.numChannels = 1;
+  for (auto& line : lines_) {
+    line.setMaximumDelayInSamples(capacity_);
+    line.prepare(spec);
+  }
+
+  spring_.prepare(sampleRate_);
+
+  setParams(params_);
+  reset();
+  prepared_ = true;
+}
+
+void TapeEcho::reset() {
+  for (auto& line : lines_)
+    line.reset();
+  spring_.reset();
+  springBuf_.fill(0.0f);
+  recGate_ = 1.0f;
+  tapeWrite_ = 0.0f;
+  colorMem_ = 0.0f;
+  hpfMem_ = 0.0f;
+  lpfMem_ = 0.0f;
+  for (auto& p : lfoPhase_)
+    p = 0.0f;
+  humPhase_ = 0.0f;
+  rumbleMem_ = 0.0f;
+  hissMem_ = 0.0f;
+  notchRemaining_ = 0;
+  notchTarget_ = 1.0f;
+  notchCurrent_ = 1.0f;
+  hostBpmSmooth_ = hostBpmTarget_;
+}
+
+void TapeEcho::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
+void TapeEcho::setHostBpm(double bpm) {
+  hostBpmTarget_ = (bpm > 0.0 && bpm < 1000.0) ? bpm : 120.0;
+}
+
+void TapeEcho::setParams(const Params& in) {
+  Params p = in;
+  p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  p.rate = juce::jlimit(0.0, 1.0, p.rate);
+  p.intensity = juce::jlimit(0.0, 1.0, p.intensity);
+  p.input = juce::jlimit(0.0, 1.0, p.input);
+  p.record = p.record >= 0.5 ? 1.0 : 0.0;
+  p.age = juce::jlimit(0.0, 2.0, p.age);
+  p.noise = juce::jlimit(0.0, 1.0, p.noise);
+  p.hum = p.hum >= 0.5 ? 1.0 : 0.0;
+  p.wow = juce::jlimit(0.0, 1.0, p.wow);
+  p.bass = juce::jlimit(0.0, 1.0, p.bass);
+  p.treble = juce::jlimit(0.0, 1.0, p.treble);
+  p.echoLevel = juce::jlimit(0.0, 1.0, p.echoLevel);
+  p.reverbLevel = juce::jlimit(0.0, 1.0, p.reverbLevel);
+  p.spring = p.spring >= 0.5 ? 1.0 : 0.0;
+  p.sync = p.sync >= 0.5 ? 1.0 : 0.0;
+  p.echoPan = juce::jlimit(0.0, 1.0, p.echoPan);
+  p.reverbPan = juce::jlimit(0.0, 1.0, p.reverbPan);
+  p.dwell = juce::jlimit(0.0, 1.0, p.dwell);
+  params_ = p;
+
+  const double sr = sampleRate_;
+  const double ageFrac = p.age * 0.5;
+  const int ageIdx = juce::jlimit(0, 2, static_cast<int>(std::lround(p.age)));
+
+  // --- Head routing ---
+  // 0={1} 1={2} 2={3} 3={2,3} 4={1,rev} 5={2,rev} 6={3,rev} 7={1,2,rev}
+  // 8={2,3,rev} 9={1,3,rev} 10={1,2,3,rev} 11={rev}
+  static const int masks[kNumModes] = {0x1, 0x2, 0x4, 0x6, 0x1, 0x2, 0x4, 0x3,
+                                       0x6, 0x5, 0x7, 0x0};
+  headMask_ = masks[p.mode];
+  springActive_ = p.mode >= 4;
+
+  // --- Base delays: Head1 = lerp(177ms, 69ms, rate) (SLOW at rate=0),
+  //     Head2 = 1.9x, Head3 = 2.75x ---
+  const double h1Ms = 177.0 - 108.0 * p.rate;
+  baseDelay_[0] = static_cast<float>(h1Ms * sr / 1000.0);
+  baseDelay_[1] = baseDelay_[0] * 1.9f;
+  baseDelay_[2] = baseDelay_[0] * 2.75f;
+
+  // --- Record path ---
+  driveGain_ = static_cast<float>(1.0 + 4.0 * p.input);
+  // Spring feed level, driven by dwell ONLY (0 = no spring feed, 1 = ~1.4).
+  springDrive_ = static_cast<float>(1.4 * p.dwell);
+  recGateTarget_ = p.record >= 0.5 ? 1.0f : 0.0f;
+  recGateCoef_ = static_cast<float>(poleCoef(60.0, sr));  // ~5 ms click-free gate
+
+  // --- Regeneration: intensity^2 curve reaching 1.2 at max (self-oscillation
+  //     is intentional at the top end). Generation loss = 1-pole LPF whose
+  //     cutoff falls 8 kHz (New) -> 2.5 kHz (Old). ---
+  fbGain_ = static_cast<float>(1.2 * p.intensity * p.intensity);
+  const double colorHz = 8000.0 * std::pow(2500.0 / 8000.0, p.age * 0.5);
+  colorLpfCoef_ = static_cast<float>(poleCoef(colorHz, sr));
+
+  // --- Echo-return tone (echo path only) ---
+  hpfCoef_ = static_cast<float>(poleCoef(30.0 + 500.0 * p.bass, sr));
+  lpfCoef_ = static_cast<float>(poleCoef(3000.0 + 40000.0 * p.treble, sr));
+
+  // --- Levels + constant-power balance pans ---
+  echoLevelGain_ = static_cast<float>(p.echoLevel);
+  reverbLevelGain_ = static_cast<float>(p.reverbLevel);
+  echoPanL_ = static_cast<float>(std::sqrt(1.0 - p.echoPan));
+  echoPanR_ = static_cast<float>(std::sqrt(p.echoPan));
+  revPanL_ = static_cast<float>(std::sqrt(1.0 - p.reverbPan));
+  revPanR_ = static_cast<float>(std::sqrt(p.reverbPan));
+
+  // --- Wow & flutter: 0.05 Hz wow + 0.7 Hz + 4.3 Hz flutter ---
+  lfoInc_[0] = static_cast<float>(0.05 / sr);
+  lfoInc_[1] = static_cast<float>(0.7 / sr);
+  lfoInc_[2] = static_cast<float>(4.3 / sr);
+  wobbleDepth_ = static_cast<float>(0.002 + 0.02 * p.wow + 0.008 * ageFrac);
+
+  // --- Noise bed: hum (50/60 Hz) + rumble (~40 Hz 1-pole) + hiss (~3 kHz
+  //     1-pole), quiet bed x 10^(noise*60/20) x ageFactor ---
+  humInc_ = static_cast<float>((p.hum >= 0.5 ? 50.0 : 60.0) / sr);
+  rumbleCoef_ = static_cast<float>(poleCoef(40.0, sr));
+  hissCoef_ = static_cast<float>(poleCoef(3000.0, sr));
+  static const double ageFactor[3] = {0.6, 1.0, 1.6};
+  noiseGain_ = static_cast<float>(2.0e-5 * std::pow(10.0, 3.0 * p.noise) *
+                                   ageFactor[static_cast<size_t>(ageIdx)]);
+
+  // --- Splice dropouts: probability scales with age ---
+  static const double dropPerSec[3] = {0.001, 0.005, 0.02};
+  dropProbPerSec_ = dropPerSec[static_cast<size_t>(ageIdx)];
+
+  // --- Spring (SpringReverb mode: 0 = Standard, 1 = Tape) ---
+  SpringReverb::Params sp;
+  sp.mode = p.spring >= 0.5 ? 1 : 0;
+  spring_.setParams(sp);
+
+  // --- Tempo sync ---
+  syncMode_ = p.sync >= 0.5;
+  syncDetent_ = juce::jlimit(0, 10, static_cast<int>(std::lround(p.rate * 10.0)));
+}
+
+void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
+  if (!prepared_ || sampleRate_ <= 0.0)
+    return;
+
+  const int numChannels = buffer.getNumChannels();
+  const int numSamples = buffer.getNumSamples();
+  const bool isStereo = numChannels > 1;
+
+  const float* inL = buffer.getReadPointer(0);
+  const float* inR = isStereo ? buffer.getReadPointer(1) : inL;
+  float* outL = buffer.getWritePointer(0);
+  float* outR = isStereo ? buffer.getWritePointer(1) : outL;
+
+  // Per-lane mono buffers take one side of each balance; a 2-channel buffer
+  // takes both, so the L+R pair of the stereo chain yields the full balance.
+  const float leftSel = (lane_ > 0) ? 0.0f : 1.0f;
+  const float rightSel = (lane_ > 0) ? 1.0f : 0.0f;
+  const float eL = isStereo ? echoPanL_ : (echoPanL_ * leftSel + echoPanR_ * rightSel);
+  const float eR = isStereo ? echoPanR_ : (echoPanL_ * leftSel + echoPanR_ * rightSel);
+  const float vL = isStereo ? revPanL_ : (revPanL_ * leftSel + revPanR_ * rightSel);
+  const float vR = isStereo ? revPanR_ : (revPanL_ * leftSel + revPanR_ * rightSel);
+
+  const int maxRead = capacity_ - 8;
+  const uint32_t dropThreshold = dropProbPerSec_ > 0.0
+      ? static_cast<uint32_t>(dropProbPerSec_ * (4294967295.0 / sampleRate_))
+      : 0u;
+  const int headMaxMs = static_cast<int>(std::lround(kHead1MaxMs));
+
+  for (int i = 0; i < numSamples; ++i) {
+    // Mono input for the per-lane engine (2ch buffers are the mono-chain
+    // mode: the engine is fed the average and writes both channels).
+    const float x = isStereo ? 0.5f * (inL[i] + inR[i]) : inL[i];
+
+    // --- Tempo sync: the LEADING active head (first in the mode's set) gets
+    //     min(noteMs, headMaxMs) -- HOLD AT MAX, no transposition; the other
+    //     heads keep their 1.9 / 2.75 ratios. ---
+    if (syncMode_ && headMask_ != 0) {
+      hostBpmSmooth_ += 0.002 * (hostBpmTarget_ - hostBpmSmooth_);
+      const double bpm = hostBpmSmooth_ > 0.0 ? hostBpmSmooth_ : 120.0;
+      const int detent = juce::jlimit(0, 10, syncDetent_);
+      const double noteMs = 60000.0 / bpm * kSyncDetents[static_cast<size_t>(detent)];
+      const double d0Ms = std::min(noteMs, static_cast<double>(headMaxMs));
+      baseDelay_[0] = static_cast<float>(d0Ms * sampleRate_ / 1000.0);
+      baseDelay_[1] = baseDelay_[0] * 1.9f;
+      baseDelay_[2] = baseDelay_[0] * 2.75f;
+    }
+
+    // --- Wow & flutter: advance the 3 LFOs, sum to a +-1 wave ---
+    float w = 0.0f;
+    for (int k = 0; k < 3; ++k) {
+      lfoPhase_[static_cast<size_t>(k)] += lfoInc_[static_cast<size_t>(k)];
+      lfoPhase_[static_cast<size_t>(k)] -=
+          static_cast<float>(std::floor(lfoPhase_[static_cast<size_t>(k)]));
+    }
+    w = (0.5714f * std::sin(lfoPhase_[0] * kTwoPi) +
+         0.2857f * std::sin(lfoPhase_[1] * kTwoPi) +
+         0.1429f * std::sin(lfoPhase_[2] * kTwoPi)) *
+        wobbleDepth_;
+
+    // --- Tape write (push) BEFORE the head reads: the delay lines take the
+    //     1-sample-old write (record-gated input + regenerated feedback); the
+    //     current write is computed below, after the reads, and stored for the
+    //     next sample -- push-then-pop, matching SpringReverb's delay order. ---
+    for (auto& line : lines_)
+      line.pushSample(0, tapeWrite_);
+
+    // --- Read the three heads (wobble-scaled positions, clamped) ---
+    float r0 = 0.0f, r1 = 0.0f, r2 = 0.0f;
+    for (int h = 0; h < 3; ++h) {
+      const float d = std::max(
+          1.0f, std::min(baseDelay_[static_cast<size_t>(h)] * (1.0f + w),
+                         static_cast<float>(maxRead)));
+      const float v =
+          lines_[static_cast<size_t>(h)].popSample(0, d);
+      if (h == 0) r0 = v;
+      else if (h == 1) r1 = v;
+      else r2 = v;
+    }
+
+    float playback = 0.0f;
+    if (headMask_ & 0x1) playback += r0;
+    if (headMask_ & 0x2) playback += r1;
+    if (headMask_ & 0x4) playback += r2;
+
+    // --- Spring: fed from the PRE-saturation signal ALWAYS (it stays live
+    //     when record is off), 1 sample at a time through the scratch buffer;
+    //     the feed level is the dwell-driven springDrive_ (0 = no spring).
+    springBuf_[0] = x * springDrive_;
+    springBuf_[1] = x * springDrive_;
+    {
+      float* channels[2] = {springBuf_.data(), springBuf_.data() + 1};
+      juce::AudioBuffer<float> springTmp(channels, 2, 1);
+      spring_.process(springTmp);
+    }
+    const float rev =
+        0.5f * (springBuf_[0] + springBuf_[1]) * reverbLevelGain_;
+
+    // --- Regeneration: playback -> generation coloration -> saturation ->
+    //     feedback into the tape write side. ---
+    float fb = playback;
+    colorMem_ += colorLpfCoef_ * (fb - colorMem_);
+    fb = std::tanh(colorMem_ * 1.5f) * 0.9f * fbGain_;
+
+    // --- Record path: input drive -> tanh soft-clip -> record gate. This is
+    //     the write pushed into the delay lines on the NEXT sample (the push-
+    //     then-pop order above), so it is stored, not written, here. ---
+    recGate_ += recGateCoef_ * (recGateTarget_ - recGate_);
+    tapeWrite_ = std::tanh(x * driveGain_) * recGate_ + fb;
+
+    // --- Echo return: level -> bass HPF -> treble LPF -> splice dropouts ---
+    float echo = playback * echoLevelGain_;
+    hpfMem_ += hpfCoef_ * (echo - hpfMem_);
+    echo -= hpfMem_;
+    lpfMem_ += lpfCoef_ * (echo - lpfMem_);
+    echo = lpfMem_;
+
+    if (notchRemaining_ > 0) {
+      --notchRemaining_;
+      if (notchRemaining_ == 0)
+        notchTarget_ = 1.0f;
+    } else if (dropThreshold > 0u &&
+               (lcg_ = lcg_ * 1664525u + 1013904223u) < dropThreshold) {
+      const int ms = 5 + static_cast<int>(lcg_ % 26u);  // 5..30 ms
+      notchRemaining_ =
+          std::max(1, static_cast<int>(ms * sampleRate_ / 1000.0));
+      // Depth up to -12 dB (gain floor 0.2512); a lighter tap is common.
+      notchTarget_ = 0.2512f + 0.7488f *
+                         static_cast<float>((lcg_ >> 16) & 0xffu) / 255.0f;
+    }
+    notchCurrent_ += 0.25f * (notchTarget_ - notchCurrent_);
+    echo *= notchCurrent_;
+
+    // --- Noise bed: hum + rumble + hiss (follows the echo return path) ---
+    humPhase_ += humInc_;
+    humPhase_ -= static_cast<float>(std::floor(humPhase_));
+    lcg_ = lcg_ * 1664525u + 1013904223u;
+    const float white =
+        static_cast<float>(lcg_ >> 8) / 8388607.5f - 1.0f;  // -1..1
+    rumbleMem_ += rumbleCoef_ * (white - rumbleMem_);
+    hissMem_ += hissCoef_ * (white - hissMem_);
+    const float bed = (std::sin(humPhase_ * kTwoPi) * 0.5f + rumbleMem_ * 0.5f +
+                       hissMem_ * 0.5f) *
+                      noiseGain_;
+
+    // --- Sum the panned returns (+ the bed on the echo path) ---
+    const float bedL = bed * eL;
+    const float bedR = bed * eR;
+    float wetL = echo * eL + (springActive_ ? rev * vL : 0.0f) + bedL;
+    float wetR = echo * eR + (springActive_ ? rev * vR : 0.0f) + bedR;
+
+    // Safety clamp (the regeneration loop may self-oscillate at the top).
+    wetL = std::isfinite(wetL) ? juce::jlimit(-10.0f, 10.0f, wetL) : 0.0f;
+    wetR = std::isfinite(wetR) ? juce::jlimit(-10.0f, 10.0f, wetR) : 0.0f;
+    outL[i] = wetL;
+    if (isStereo)
+      outR[i] = wetR;
+  }
+}

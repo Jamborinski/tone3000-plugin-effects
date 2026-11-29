@@ -19,6 +19,7 @@
 #include "effects/studioreverb/StudioReverb.h"
 #include "PresetCalibration.hpp"
 #include "BbdDelay.h"
+#include "effects/tapeecho/TapeEcho.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
 #include "OceanReverb.h"
@@ -41,7 +42,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -60,6 +61,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::BbdDelay) return "bbdDelay";
   if (kind == EffectKind::StudioReverb) return "studioreverb";
   if (kind == EffectKind::StudioCompressor) return "studioCompressor";
+  if (kind == EffectKind::TapeEcho) return "tapeEcho";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -80,6 +82,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "bbdDelay") return EffectKind::BbdDelay;
   if (s == "studioreverb") return EffectKind::StudioReverb;
   if (s == "studioCompressor") return EffectKind::StudioCompressor;
+  if (s == "tapeEcho") return EffectKind::TapeEcho;
   return EffectKind::Delay;
 }
 
@@ -586,6 +589,38 @@ struct ChainBlock {
             bbdDelayModRate, bbdDelayModDepth, bbdDelayWidth, bbdDelayGrain,
             bbdDelayDirt};
   }
+  // TapeEcho (EffectKind::TapeEcho): three-head tape delay + spring reverb
+  // (see TapeEcho.h). All params normalised 0..1 except mode (0..11) and
+  // age (0..2).
+  // ORDER MUST MATCH TapeEcho::Params (positional).
+  int tapeEchoMode = 0;             // 0..11 (TapeEcho::kNumModes)
+  double tapeEchoRate = 0.5;        // 0..1 tape speed; sync mode = detent 0..10
+  double tapeEchoIntensity = 0.3;   // 0..1 regeneration
+  double tapeEchoInput = 0.8;       // 0..1 record/spring drive
+  double tapeEchoRecord = 1.0;      // 0/1 record feed toggle
+  double tapeEchoAge = 0.0;         // 0..2: 0=New, 1=Used, 2=Old
+  double tapeEchoNoise = 0.0;       // 0..1 noise bed level
+  double tapeEchoHum = 0.0;         // 0/1: 0=60 Hz, 1=50 Hz
+  double tapeEchoWow = 0.25;        // 0..1 wow & flutter depth
+  double tapeEchoBass = 0.5;        // 0..1 echo return bass
+  double tapeEchoTreble = 0.5;      // 0..1 echo return treble
+  double tapeEchoEchoLevel = 0.7;   // 0..1 echo return level
+  double tapeEchoReverbLevel = 0.5; // 0..1 spring return level
+  double tapeEchoSpring = 1.0;      // 0/1 spring type (0 Standard, 1 Tape)
+  double tapeEchoSync = 0.0;        // 0/1 tempo sync
+  double tapeEchoEchoPan = 0.5;     // 0..1
+  double tapeEchoReverbPan = 0.5;   // 0..1
+  double tapeEchoDwell = 0.7;       // 0..1 spring/reverb drive
+  TapeEcho::Params tapeEchoParams() const {
+  // ORDER MUST MATCH TapeEcho::Params exactly (positional): {mode, rate,
+  //  intensity, input, record, age, noise, hum, wow, bass, treble,
+  //  echoLevel, reverbLevel, spring, sync, echoPan, reverbPan, dwell}.
+  return {tapeEchoMode, tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
+      tapeEchoRecord, tapeEchoAge, tapeEchoNoise, tapeEchoHum,
+      tapeEchoWow, tapeEchoBass, tapeEchoTreble, tapeEchoEchoLevel,
+      tapeEchoReverbLevel, tapeEchoSpring, tapeEchoSync, tapeEchoEchoPan,
+      tapeEchoReverbPan, tapeEchoDwell};
+  }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
   double chorusSpread = 1.0;    // 0..1 (stereo spread / LFO phase offset)
@@ -730,11 +765,12 @@ struct ChainBlock {
   double springModRate = 0.05;    // 0..1 -> 0..100 Hz
   double springModDepth = 0.4;    // 0..1 -> fraction of base delay
   double springWidth = 0.5;       // 0..1 -> M/S width (0.5 = unity)
+  int springReverbMode = 0;       // 0 = Standard, 1 = Tape
   SpringReverb::Params springReverbParams() const {
     // ORDER MUST MATCH SpringReverb::Params exactly (positional).
     return {springSize, springResonance, springDamping, springCoupling,
             springSpread, springPitch, springCoils, springStages,
-            springModRate, springModDepth, springWidth};
+            springModRate, springModDepth, springWidth, springReverbMode};
   }
   // OceanReverb (EffectKind::OceanReverb): the 32-line FDN reverb (see
   // OceanReverb.h), cloned from the open-source Aquaton FDN reverb. All params
@@ -870,6 +906,7 @@ struct ChainBlock {
   StudioCompressor studioCompressor;
   StudioReverb studioReverb;
   BbdDelay bbdDelay;
+  TapeEcho tapeEcho;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;
@@ -907,6 +944,7 @@ struct ChainBlock {
     chorus.setLane(lane);
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
+    tapeEcho.setLane(lane);
     oceanReverb.setLane(lane);
     springReverb.setLane(lane);
     studioDelay.setLane(lane);

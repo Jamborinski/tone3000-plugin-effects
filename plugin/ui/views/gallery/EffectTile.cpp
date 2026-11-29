@@ -211,7 +211,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : ((block.effectKind == "studioDelay" ||
                            block.effectKind == "springReverb" ||
                            block.effectKind == "oceanReverb" ||
-                           block.effectKind == "bbdDelay")
+                           block.effectKind == "bbdDelay" ||
+                           block.effectKind == "tapeEcho")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
                           : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
@@ -575,6 +576,38 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "tapeEcho") {
+    // Three-head tape delay + spring (see TapeEcho.h). The mode combo drives
+    // tapeEchoMode (the head/spring routing); Rate/Intensity/Input/Bass/
+    // Treble/Echo/Rev/Wow/Age are the face knobs, Noise rides the strip.
+    for (int m = 0; m < TapeEcho::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Head: ") + TapeEcho::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, TapeEcho::kNumModes - 1, block_.tapeEchoMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "tapeEchoMode", (double)m);
+        this->block_.tapeEchoMode = m;
+      }
+    };
+    modeCombo_.setHelpText(help::text(help::Key::tapeEchoMode));
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Head: ") + TapeEcho::modeName(juce::jlimit(
+          0, TapeEcho::kNumModes - 1, block_.tapeEchoMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.tapeEchoMode + 1) % TapeEcho::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "tapeEchoMode", (double)nm);
+        this->block_.tapeEchoMode = nm;
+        modeCycle_.setButtonText(juce::String("Head: ") + TapeEcho::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "retroreverb") {
     // 6-program modelled retro reverb (see RetroReverb.h). The mode combo
     // drives retroReverbMode; the two rows of knobs (Decay/Pre/Diffuse/XOver/
@@ -688,6 +721,38 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->services().chain.setBlockParam(blockId(), "studioReverbMode", (double)nm);
         this->block_.studioReverbMode = nm;
         modeCycle_.setButtonText(juce::String("Mode: ") + StudioReverb::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
+  if (block_.effectKind == "springReverb") {
+    // 2-mode spring reverb (see SpringReverb.h). The mode combo drives
+    // springReverbMode; the knobs (Size/Resonance/Damp/Couple/Spread/Pitch/
+    // Coils/Stages/ModRate/ModDepth/Width) are the strip face.
+    for (int m = 0; m < SpringReverb::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Spring: ") + SpringReverb::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, SpringReverb::kNumModes - 1, block_.springReverbMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "springReverbMode", (double)m);
+        this->block_.springReverbMode = m;
+      }
+    };
+    modeCombo_.setHelpText("Spring Reverb mode (Standard / Tape)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Spring: ") + SpringReverb::modeName(juce::jlimit(
+          0, SpringReverb::kNumModes - 1, block_.springReverbMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.springReverbMode + 1) % SpringReverb::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "springReverbMode", (double)nm);
+        this->block_.springReverbMode = nm;
+        modeCycle_.setButtonText(juce::String("Spring: ") + SpringReverb::modeName(nm));
       };
       addAndMakeVisible(modeCycle_);
     }
@@ -882,9 +947,11 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isOceanReverb = block_.effectKind == "oceanReverb";
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
+  const bool isTapeEcho = block_.effectKind == "tapeEcho";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
+           : isTapeEcho ? "Tape Echo"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
            : isStudioCompressor ? "Studio Compressor"
@@ -1897,6 +1964,8 @@ void EffectTile::resized() {
   const bool oceanReverbFull = oceanReverb && !compact_;
   const bool fetCompressor = block_.effectKind == "fetCompressor";
   const bool fetCompressorFull = fetCompressor && !compact_;
+  const bool tapeEcho = (block_.effectKind == "tapeEcho");
+  const bool tapeEchoFull = tapeEcho && !compact_;
   const bool springReverbCompact = springReverb && compact_;
   const bool chorus = block_.effectKind == "chorus";
   const bool five = delay || compressor || reverb || chorus || (block_.effectKind == "tremolo") || (block_.effectKind == "convolution") || fetCompressor;
@@ -1915,7 +1984,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2014,6 +2083,17 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Spread
     sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Pitch
     knobH_.setBounds(x, row1Y, colW, knobH);               // Width
+  } else if (tapeEchoFull) {
+    // 6-col tape face: row 1 = Mix | Rate | Inten | Input | Bass | Treble
+    // (the ps list binds slots in order; In/Out bracket row 2 = In | Echo |
+    // Rev | Wow | Age | Out). Noise (the 10th param) rides the node strip,
+    // the studioCompressor 9-cell pattern.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rate
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Inten
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Input
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Bass
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Treble
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2087,6 +2167,13 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Tone
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Width
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // ModRate
+  } else if (tapeEchoFull) {
+    // 6-col tape face row 2: In | Echo | Rev | Wow | Age | Out (the ps list
+    // binds slots in order; In/Out bracket the row).
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Echo
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Rev
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Wow
+    knobG_.setBounds(x, row2Y, colW, knobH);               // Age
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC

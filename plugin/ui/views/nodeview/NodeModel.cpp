@@ -19,6 +19,8 @@ const Kind kKindDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("delay"), "De
 // reads as its own node distinct from the plain Delay.
 const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), nodeKindGlyph("studioDelay"), "Studio Delay"};
 const Kind kKindBbdDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("bbdDelay"), "BBD Delay"};
+// Tape Echo: the delay family colour (like BBD Delay) with its own glyph.
+const Kind kKindTapeEcho = {juce::Colour(62, 207, 142), nodeKindGlyph("tapeEcho"), "Tape Echo"};
 // Overdrive: an orange drive node (same border as the NAM pedal captures) with
 // the stompbox pedal-face art (kOverdrive/kOverdriveNode via audioNodeIconFor).
 const Kind kKindOverdrive = {juce::Colour(240, 130, 50), nodeKindGlyph("overdrive"), "Overdrive"};
@@ -55,6 +57,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "delay") return kKindDelay;
   if (effectKind == "studioDelay") return kKindStudioDelay;
   if (effectKind == "bbdDelay") return kKindBbdDelay;
+  if (effectKind == "tapeEcho") return kKindTapeEcho;
   if (effectKind == "overdrive") return kKindOverdrive;
   if (effectKind == "retroreverb") return kKindRetroReverb;
   if (effectKind == "studioCompressor") return kKindStudioCompressor;

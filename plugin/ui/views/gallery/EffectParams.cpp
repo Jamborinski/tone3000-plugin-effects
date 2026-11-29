@@ -152,6 +152,36 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "bbdDelayDirt", "Dirt", b.bbdDelayDirt,
          help::Key::bbdDelayDirt},
     };
+  if (k == "tapeEcho")
+    return {
+        // 10-knob face (mode stays off the face; the engine maps the stored
+        // values to samples/Hz/gains internally). All 0..1 fraction knobs
+        // except Age, which stores the 0/1/2 int (New/Used/Old) on the
+        // 3-detent tapeEchoAge scale. Noise is the 10th param: on the full
+        // tile it rides the node strip (the 6-col face has 9 effect cells).
+        {&scales::tapeEchoRateMs(), "tapeEchoRate", "Rate", b.tapeEchoRate,
+         help::Key::tapeEchoRate},
+        {&scales::fraction01(), "tapeEchoIntensity", "Feedback", b.tapeEchoIntensity,
+         help::Key::tapeEchoIntensity},
+        {&scales::fraction01(), "tapeEchoInput", "Drive", b.tapeEchoInput,
+         help::Key::tapeEchoInput},
+        {&scales::fraction01(), "tapeEchoBass", "Bass", b.tapeEchoBass,
+         help::Key::tapeEchoBass},
+        {&scales::fraction01(), "tapeEchoTreble", "Treble", b.tapeEchoTreble,
+         help::Key::tapeEchoTreble},
+        {&scales::fraction01(), "tapeEchoEchoLevel", "Echo", b.tapeEchoEchoLevel,
+         help::Key::tapeEchoEchoLevel},
+        {&scales::fraction01(), "tapeEchoReverbLevel", "Rev", b.tapeEchoReverbLevel,
+         help::Key::tapeEchoReverbLevel},
+        {&scales::fraction01(), "tapeEchoWow", "Wow", b.tapeEchoWow,
+         help::Key::tapeEchoWow},
+        {&scales::tapeEchoAge(), "tapeEchoAge", "Age", b.tapeEchoAge,
+         help::Key::tapeEchoAge},
+        {&scales::fraction01(), "tapeEchoNoise", "Noise", b.tapeEchoNoise,
+         help::Key::tapeEchoNoise},
+        {&scales::fraction01(), "tapeEchoDwell", "Dwell", b.tapeEchoDwell,
+         help::Key::tapeEchoDwell},
+    };
   if (k == "overdrive")
     return {
         // 9-pedal drive multimeter (see Overdrive.h): the shared sub-engine

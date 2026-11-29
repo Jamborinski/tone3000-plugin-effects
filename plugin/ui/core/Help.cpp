@@ -371,6 +371,28 @@ std::map<Key, String> buildTable() {
   t[Key::bbdDelayWidth] = knobDesktop("Width", "stereo width of the BBD output: 0 = centre, 1 = wide.");
   t[Key::bbdDelayGrain] = knobDesktop("Grain", "analog allpass coloration of the BBD stages: 0 = clean (allpass bypassed, digital-timed), 1 = full BBD smear.");
   t[Key::bbdDelayDirt] = knobDesktop("Dirt", "analog saturation on the BBD loop: 0 = clean, 1 = grungy.");
+  // Tape Echo (the three-head tape delay + spring reverb)
+  t[Key::addEffectTapeEcho] =
+      U("Add Tape Echo: insert a three-head tape delay with a spring tank in this slot. Right-click to tune speed, regeneration, tone, wow, aging, noise and the echo/spring levels.");
+  t[Key::effectTapeEcho] = U("Tape Echo setting: adjust the value for this tape delay + spring reverb block.");
+  t[Key::tapeEchoMode] = knobDesktop("Head", "the head/spring routing: H1/H2/H3 are the three tape heads (1x/1.9x/2.75x the base time), Rev adds the spring tank, All+Rev runs all three heads plus the spring.");
+  t[Key::tapeEchoRate] = knobDesktop("Rate", "the tape speed: 0 = slow (177 ms base time), 1 = fast (69 ms). In Sync mode it becomes the note detent (1/4 down to d1/32, plus the +- variants).");
+  t[Key::tapeEchoIntensity] = knobDesktop("Intensity", "the regeneration into the tape loop: the repeats feed back with generation loss and saturation; the top end may self-oscillate (that is intended). 0 = no repeats.");
+  t[Key::tapeEchoInput] = knobDesktop("Drive", "the tape record drive: how hard the signal is driven through the tape record section's soft clip before it is written (saturation drive + record level). 0 = clean, 1 = hard-saturated recording. The spring is unaffected; see Dwell.");
+  t[Key::tapeEchoRecord] = knobDesktop("Record", "the tape record feed (on/off): off = the tape no longer captures new signal (the echo dries out) while the spring stays live; on = normal recording into the delay.");
+  t[Key::tapeEchoAge] = knobDesktop("Age", "the tape condition: New (0), Used (1) or Old (2). Aging darkens the generation loss, raises the noise bed, and makes the splice dropouts more frequent.");
+  t[Key::tapeEchoNoise] = knobDesktop("Noise", "the machine noise bed (0..+60 dB over a quiet floor): the hum, the low rumble and the hiss of the tape transport.");
+  t[Key::tapeEchoHum] = knobDesktop("Hum", "the mains hum frequency of the noise bed: 60 Hz or 50 Hz.");
+  t[Key::tapeEchoWow] = knobDesktop("Wow", "the wow & flutter depth: how much the tape speed wobbles (0.05 Hz wow + 0.7/4.3 Hz flutter), warbling the echo pitch and timing.");
+  t[Key::tapeEchoBass] = knobDesktop("Bass", "the echo return's low end: 0 = full bass, 1 = the repeats lose their lows. Only the echo path is affected, not the spring.");
+  t[Key::tapeEchoTreble] = knobDesktop("Treble", "the echo return's top end: 0 = dark repeats, 1 = full highs. Only the echo path is affected, not the spring.");
+  t[Key::tapeEchoEchoLevel] = knobDesktop("Echo", "the echo return level: the loudness of the tape heads' combined output.");
+  t[Key::tapeEchoReverbLevel] = knobDesktop("Rev", "the spring return level: the loudness of the spring tank (active in the Rev modes).");
+  t[Key::tapeEchoSpring] = knobDesktop("Spring", "the spring tank character: Standard (full-size) or Tape (small, dark, fast). The spring is fed from the pre-saturation signal and stays live even when Record is off.");
+  t[Key::tapeEchoSync] = knobDesktop("Sync", "tempo sync (on/off): the leading head follows the Rate detent at the host tempo (held at its maximum time, never transposed); the other heads keep their 1.9x/2.75x ratios.");
+  t[Key::tapeEchoEchoPan] = knobDesktop("Echo Pan", "the balance of the echo return: 0 = left, 0.5 = centre, 1 = right.");
+  t[Key::tapeEchoReverbPan] = knobDesktop("Rev Pan", "the balance of the spring return: 0 = left, 0.5 = centre, 1 = right.");
+  t[Key::tapeEchoDwell] = knobDesktop("Dwell", "Spring/reverb drive — feeds only the spring return, not the tape. 0 = no spring feed, 1 = the spring is driven hard.");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");

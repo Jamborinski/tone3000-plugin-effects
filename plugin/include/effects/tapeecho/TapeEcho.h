@@ -1,0 +1,162 @@
+#pragma once
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <array>
+
+#include "SpringReverb.h"
+
+/**
+ * TapeEcho: a ChainBlockType::EFFECT block (EffectKind::TapeEcho).
+ *
+ * A three-head tape-delay + spring-reverb model: one tape loop with three
+ * read heads at 1x / 1.9x / 2.75x the base delay time, wow & flutter on the
+ * read position, generation loss + saturation on the feedback path, an
+ * aging-dependent noise bed (hum / rumble / hiss), random splice dropouts,
+ * and a spring tank (SpringReverb, Standard or Tape mode) in parallel.
+ *
+ * Like the other model-less effects, process() replaces the dry in the
+ * buffer with the WET echo+spring sum; the block's surrounding input-gain /
+ * Mix / Out-gain machinery blends wet against the dry copy it already made.
+ * Power/bypass is the block's enabled flag + wet fade, not a param.
+ *
+ * Threading, like BbdDelay/SpringReverb: prepare() from prepareToPlay sizes
+ * the delay lines; setParams() on the message thread under chainMutex
+ * precomputes the per-sample state; process() on the audio thread with zero
+ * allocation.
+ *
+ * All Params are stored on the scales named in their comments (0..1 for the
+ * continuous knobs, small ints for the selects); the human-facing units (ms,
+ * Hz, gains) are derived inside setParams() so the stored values never
+ * escape their clamps.
+ */
+class TapeEcho {
+ public:
+  static constexpr int kNumModes = 12;  // head/spring routings (see modeName)
+
+  // Max tape loop length: Head3 = 2.75 x 177 ms = 486.75 ms, plus the max
+  // wobble depth (3% of the base delay) and sync margin. Reads clamp to
+  // this capacity minus the interpolation window.
+  static constexpr double kMaxCapacityMs = 560.0;
+
+  struct Params {
+    int mode = 0;            // 0..11 (kNumModes) head/spring routings
+    double rate = 0.5;       // 0..1 free-time tape speed; in sync mode = detent 0..10
+    double intensity = 0.3;  // 0..1 regeneration (may self-oscillate at the top)
+    double input = 0.8;      // 0..1 record/spring drive + saturation drive
+    double record = 1.0;     // 0/1 tape record feed toggle
+    double age = 0.0;        // 0..2: 0=New, 1=Used, 2=Old
+    double noise = 0.0;      // 0..1 -> +0..60 dB over the quiet bed
+    double hum = 0.0;        // 0/1: 0=60 Hz, 1=50 Hz
+    double wow = 0.25;       // 0..1 wow & flutter depth
+    double bass = 0.5;       // 0..1 echo return bass
+    double treble = 0.5;     // 0..1 echo return treble
+    double echoLevel = 0.7;  // 0..1 echo return level
+    double reverbLevel = 0.5;  // 0..1 spring return level
+    double spring = 1.0;     // 0/1 spring type -> SpringReverb mode (0 Standard, 1 Tape)
+    double sync = 0.0;       // 0/1 tempo sync
+    double echoPan = 0.5;    // 0..1
+    double reverbPan = 0.5;  // 0..1
+    double dwell = 0.7;      // 0..1 spring/reverb drive
+  };
+
+  void prepare(double sampleRate);
+  void reset();
+  void setParams(const Params& params);
+  /** Lane hint (0 = left, 1 = right). In stereo-chain mode each lane is mono
+      and this picks the L/R share of the panned returns; in mono-chain mode
+      the buffer carries both channels and it is inert. */
+  void setLane(int lane);
+  /** Host tempo for sync mode (the processor pushes it when it knows the
+      playhead bpm; a 120 BPM fallback is used until/when it does not). */
+  void setHostBpm(double bpm);
+  void process(juce::AudioBuffer<float>& buffer);
+  int latencySamples() const { return 0; }
+
+  const Params& params() const { return params_; }
+  static const char* modeName(int mode);
+
+ private:
+  // --- DSP state (all pre-allocated in prepare()) ---
+  // The three read heads share one tape: the same write sample is pushed into
+  // all three lines; each head pops it back at its own (modulated) delay.
+  std::array<juce::dsp::DelayLine<float,
+                                    juce::dsp::DelayLineInterpolationTypes::Linear>,
+             3>
+      lines_;
+  SpringReverb spring_;
+  // Spring I/O scratch: the 1-sample buffer is a stack object referencing
+  // this preallocated array, so process() never touches the heap.
+  std::array<float, 2> springBuf_ = {0.0f, 0.0f};
+
+  // --- Control values (mapped from Params in setParams()) ---
+  int lane_ = 0;
+  int headMask_ = 1;        // bits 0/1/2 = heads 1/2/3
+  bool springActive_ = false;
+  float baseDelay_[3] = {0.0f, 0.0f, 0.0f};  // samples
+  int capacity_ = 1;
+
+  // Record path.
+  float driveGain_ = 1.0f;      // tanh drive on the record path
+  float springDrive_ = 0.98f;   // feed gain into the spring (dwell-driven)
+  float recGate_ = 1.0f;        // smoothed record on/off gate
+  float recGateTarget_ = 1.0f;
+  float recGateCoef_ = 0.1f;    // 1-pole coeff (~5 ms)
+  float tapeWrite_ = 0.0f;      // 1-sample-old write pushed into the delay lines
+
+  // Regeneration.
+  float fbGain_ = 0.0f;         // intensity^2 curve, ~1.2 at max
+  float colorLpfCoef_ = 0.1f;   // generation loss 1-pole LPF (age-scaled)
+  float colorMem_ = 0.0f;
+
+  // Echo-return tone (NOT on the dry, NOT on the spring).
+  float hpfCoef_ = 0.0f;        // bass 1-pole HPF
+  float hpfMem_ = 0.0f;
+  float lpfCoef_ = 0.1f;        // treble 1-pole LPF
+  float lpfMem_ = 0.0f;
+
+  // Levels + pans (constant-power balance law: L = sqrt(1-p), R = sqrt(p)).
+  float echoLevelGain_ = 0.7f;
+  float reverbLevelGain_ = 0.5f;
+  float echoPanL_ = 0.7071f, echoPanR_ = 0.7071f;
+  float revPanL_ = 0.7071f, revPanR_ = 0.7071f;
+
+  // Wow & flutter: 3 LFOs (0.05 / 0.7 / 4.3 Hz) summing to a +-1 wave.
+  float lfoPhase_[3] = {0.0f, 0.0f, 0.0f};
+  float lfoInc_[3] = {0.0f, 0.0f, 0.0f};
+  float wobbleDepth_ = 0.0f;    // fraction of the base delay
+
+  // Noise bed (hum sine + lowpassed rumble + lowpassed hiss).
+  float humPhase_ = 0.0f;
+  float humInc_ = 0.0f;
+  float rumbleCoef_ = 0.0f, rumbleMem_ = 0.0f;
+  float hissCoef_ = 0.0f, hissMem_ = 0.0f;
+  float noiseGain_ = 0.0f;      // bed x 10^(noise*3) x ageFactor
+  uint32_t lcg_ = 0x2545F491u;
+
+  // Splice dropout: short random gain notches on the playback path.
+  int notchRemaining_ = 0;
+  float notchTarget_ = 1.0f;
+  float notchCurrent_ = 1.0f;
+  double dropProbPerSec_ = 0.0;  // age-scaled
+  uint32_t dropThresholdU_ = 0;  // per-sample LCG threshold (from sr)
+
+  // Tempo sync.
+  bool syncMode_ = false;
+  int syncDetent_ = 6;
+  double hostBpmTarget_ = 120.0;
+  double hostBpmSmooth_ = 120.0;
+
+  double sampleRate_ = 48000.0;
+  bool prepared_ = false;
+  Params params_;
+
+  // 11-detent sync table in beats (quarter = 1.0): 1/4, d1/8, 1/8, 1/16,
+  // d1/16, t1/8, 1/32, d1/32, 1/8+ (x0.9), 1/8- (x1.1), 1/16+ (x1.1).
+  static constexpr double kSyncDetents[11] = {
+      1.0, 0.75, 0.5, 0.25, 0.375, 1.0 / 3.0, 0.125, 0.1875, 0.45, 0.55, 0.275};
+  static constexpr double kHead1MaxMs = 177.0;  // the sync clamp (rate=0)
+};

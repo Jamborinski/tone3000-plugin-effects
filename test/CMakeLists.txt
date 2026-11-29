@@ -137,6 +137,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/studioreverb/engine/legacy/VelvetTail.cpp
     ../plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp
     ../plugin/src/effects/bbd_delay/BbdDelay.cpp
+    ../plugin/src/effects/tapeecho/TapeEcho.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
     ../plugin/src/effects/oceanreverb/OceanReverb.cpp
     ../plugin/src/effects/fetcompressor/FetCompressor.cpp
@@ -209,6 +210,7 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studioreverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/src/effects/studioreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tapeecho
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor

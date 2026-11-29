@@ -40,6 +40,7 @@ class SpringReverb {
  public:
   // --- Engine limits ---
   static constexpr int kMaxCoils = 7;      // up to 7 spring coils
+  static constexpr int kNumModes = 2;      // 0 = Standard, 1 = Tape
   static constexpr int kMaxStages = 256;   // allpass dispersion stages per coil
   // Size maps 0..1 -> [kMinDelaySamples .. kMaxDelaySamples] (the base spring
   // length). The tail length then comes from the feedback, like a real tank.
@@ -66,6 +67,7 @@ class SpringReverb {
     double modRate = 0.05;    // 0..1 -> 0..100 Hz (quadratic)
     double modDepth = 0.4;    // 0..1 -> fraction of the base delay (0..0.5)
     double width = 0.5;       // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
+    int mode = 0;             // 0..kNumModes-1: 0 = Standard, 1 = Tape
   };
 
   void prepare(double sampleRate);
@@ -79,6 +81,7 @@ class SpringReverb {
   int latencySamples() const;
 
   const Params& params() const { return params_; }
+  static const char* modeName(int mode);
 
   // Public for tests: the derived per-block constants.
   int derivedCoils() const { return activeCoils_; }

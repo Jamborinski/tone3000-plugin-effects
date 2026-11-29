@@ -38,7 +38,8 @@ inline const std::vector<EffectMenuCategory>& effectMenuCategories() {
         // Studio Delay reuses the delay copy (a delay block with a
         // 17-mode modelled engine; no dedicated hint line).
         {"studioDelay", help::Key::addEffectDelay},
-        {"bbdDelay", help::Key::addEffectBbdDelay}}},
+        {"bbdDelay", help::Key::addEffectBbdDelay},
+        {"tapeEcho", help::Key::addEffectTapeEcho}}},
       {"Reverb", help::Key::addEffectsCatReverb,
        {{"reverb", help::Key::addEffectReverb},
         {"springReverb", help::Key::addEffectSpringReverb},

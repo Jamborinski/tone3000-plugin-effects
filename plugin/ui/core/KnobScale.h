@@ -1720,6 +1720,55 @@ inline const KnobScale& bbdDelayFeedback() {
   }();
   return s;
 }
+// Tape Echo Age face: 3 detents (New / Used / Old) stored as the 0/1/2 int
+// the engine reads (the 0..2 scale the other knobs don't have); the knob
+// clicks between the three and the readout says the name.
+inline const KnobScale& tapeEchoAge() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    const char* names[3] = {"New", "Used", "Old"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Tape Echo Rate face: the engine stores 0..1 tape speed with SLOW at 0
+// (rate=0 -> 177 ms) and FAST at 1 (rate=1 -> 69 ms), but the knob is
+// REVERSED: LEFT = fast (69 ms), RIGHT = slow (177 ms). The display is linear
+// over 69..177 ms; the storage pair flips the position (toStored =
+// 1.0 - (ms - 69.0) / (177.0 - 69.0)) so the stored param keeps its existing
+// meaning bit-for-bit.
+inline const KnobScale& tapeEchoRateMs() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return 69.0 + juce::jlimit(0.0, 1.0, n) * 108.0; };
+    c.fromDisplay = [](double d) { return (juce::jlimit(69.0, 177.0, d) - 69.0) / 108.0; };
+    c.toStored = [](double n) {
+      const double ms = 69.0 + juce::jlimit(0.0, 1.0, n) * 108.0;
+      return 1.0 - (ms - 69.0) / (177.0 - 69.0);
+    };
+    c.fromStored = [](double d) { return 1.0 - juce::jlimit(0.0, 1.0, d); };
+    c.format = [](double n) {
+      return juce::String(juce::roundToInt(69.0 + juce::jlimit(0.0, 1.0, n) * 108.0)) + " ms";
+    };
+    c.editText = [](double n) {
+      return juce::String(juce::roundToInt(69.0 + juce::jlimit(0.0, 1.0, n) * 108.0));
+    };
+    return c;
+  }();
+  return s;
+}
 // Tape delay signature: 4 detents = 1..4 heads (normalised 0, 1/3, 2/3, 1),
 // the same map as Delay::headsFromNormalized -- the knob readout and the DSP
 // must name the same head count.

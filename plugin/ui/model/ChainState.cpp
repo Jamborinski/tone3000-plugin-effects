@@ -200,6 +200,28 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdDelayWidth = num(v["params"], "bbdDelayWidth", 0.5);
     item.bbdDelayGrain = num(v["params"], "bbdDelayGrain", 1.0);
     item.bbdDelayDirt = num(v["params"], "bbdDelayDirt", 0.0);
+    // Tape Echo block controls: mode int + 0..1 fractions (age 0..2) so the
+    // displayed knob values survive UiClock resync.
+    item.tapeEchoMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(TapeEcho::kNumModes) - 1.0,
+        num(v["params"], "tapeEchoMode", 0)));
+    item.tapeEchoRate = num(v["params"], "tapeEchoRate", 0.5);
+    item.tapeEchoIntensity = num(v["params"], "tapeEchoIntensity", 0.3);
+    item.tapeEchoInput = num(v["params"], "tapeEchoInput", 0.8);
+    item.tapeEchoRecord = num(v["params"], "tapeEchoRecord", 1.0);
+    item.tapeEchoAge = num(v["params"], "tapeEchoAge", 0.0);
+    item.tapeEchoNoise = num(v["params"], "tapeEchoNoise", 0.0);
+    item.tapeEchoHum = num(v["params"], "tapeEchoHum", 0.0);
+    item.tapeEchoWow = num(v["params"], "tapeEchoWow", 0.25);
+    item.tapeEchoBass = num(v["params"], "tapeEchoBass", 0.5);
+    item.tapeEchoTreble = num(v["params"], "tapeEchoTreble", 0.5);
+    item.tapeEchoEchoLevel = num(v["params"], "tapeEchoEchoLevel", 0.7);
+    item.tapeEchoReverbLevel = num(v["params"], "tapeEchoReverbLevel", 0.5);
+    item.tapeEchoSpring = num(v["params"], "tapeEchoSpring", 1.0);
+    item.tapeEchoSync = num(v["params"], "tapeEchoSync", 0.0);
+    item.tapeEchoEchoPan = num(v["params"], "tapeEchoEchoPan", 0.5);
+    item.tapeEchoReverbPan = num(v["params"], "tapeEchoReverbPan", 0.5);
+    item.tapeEchoDwell = num(v["params"], "tapeEchoDwell", 0.7);
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

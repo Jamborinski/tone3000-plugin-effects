@@ -438,6 +438,8 @@ target_sources(${PROJECT_NAME}
         src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp
         include/effects/bbd_delay/BbdDelay.h
         src/effects/bbd_delay/BbdDelay.cpp
+        include/effects/tapeecho/TapeEcho.h
+        src/effects/tapeecho/TapeEcho.cpp
         include/effects/chorus/Chorus.h
         src/effects/chorus/Chorus.cpp
         include/effects/springreverb/SpringReverb.h
@@ -548,6 +550,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studioreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/src/effects/studioreverb/engine
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbd_delay
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tapeecho
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor

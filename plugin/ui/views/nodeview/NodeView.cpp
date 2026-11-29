@@ -25,6 +25,7 @@
 #include "Delay.h"
 #include "Reverb.h"
 #include "StudioDelay.h"
+#include "TapeEcho.h"
 #include "Overdrive.h"
 #include "core/AudioIcon.h"
 #include "core/AddMenuCategories.h"
@@ -263,6 +264,7 @@ bool presetEmpty(const std::vector<ChainItem>& lane) {
 
 const char* kindSvg(const juce::String& k) {
   if (k == "delay") return custom_icons::kFxDelay;
+  if (k == "tapeEcho") return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
   if (k == "studioDelay") return audio_icons::kDelayNode;  // the concentric-arc delay art (m02706: the -Node unit read as a face)
   if (k == "chorus") return custom_icons::kFxChorus;
   if (k == "tremolo") return custom_icons::kFXTremolo;
@@ -1435,12 +1437,14 @@ void NodeView::resized() {
   const int convKnobBand = convKnob2Row ? kh + 56 : 0;  // the top-left preview adds 30px
   // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
   // extra row's height here (same as rrBand). Ocean Reverb: 13. FET
-  // Compressor: 3 trio + 9 effect = 12, the same n>=12 2-row layout.
+  // Compressor: 3 trio + 9 effect = 12, the same n>=12 2-row layout. Tape
+  // Echo: 3 trio + 10 effect = 13, the same n>=12 2-row layout.
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
           || selB->effectKind == "fetCompressor"
-          || selB->effectKind == "studioCompressor")
+          || selB->effectKind == "studioCompressor"
+          || selB->effectKind == "tapeEcho")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
@@ -1517,6 +1521,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
                                juce::dontSendNotification);
     st.spaceB().setHelpText(studioReverbSpaceTooltip(b.studioReverbSpace));
     st.spaceB().setVisible(true);
+  } else if (k == "tapeEcho") {
+    modeLine = juce::String("Head: ")
+               + TapeEcho::modeName(juce::jlimit(0, TapeEcho::kNumModes - 1,
+                                                 b.tapeEchoMode));
   } else {
     modeLine = "Tone";
   }
@@ -1765,9 +1773,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 branch in layoutStripKnobs handles the 2-row layout (2x8).
     kMaxKnobs = 15;
   } else if (b.isEffect
-             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
+             && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb"
+                 || b.effectKind == "tapeEcho")) {
     // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
+    // Tape Echo: 3 trio + 10 effect = 13, the same layout.
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
     // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
@@ -2582,6 +2592,11 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "studioreverb")
     return ModeTableEntry{StudioReverb::kNumModes, "studioReverbMode",
                           [](int m) { return StudioReverb::modeName(m); }};
+  if (kind == "tapeEcho")
+    return ModeTableEntry{TapeEcho::kNumModes, "tapeEchoMode",
+                          [](int m) {
+                            return juce::String("Head: ") + TapeEcho::modeName(m);
+                          }};
   return std::nullopt;
 }
 }  // namespace
