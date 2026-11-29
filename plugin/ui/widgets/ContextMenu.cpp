@@ -24,9 +24,21 @@ ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
     if (!item.submenu.empty()) {
       row->setHasSubmenu(true);
       auto* rowPtr = row.get();
-      // A click opens the submenu (the primary path); a 400 ms hover on the
-      // row does too (timerCallback -> openSubmenu, same entry point).
-      row->onClick = [this, rowPtr, i] { openSubmenu(*rowPtr, i); };
+      // A click TOGGLES the submenu: the first click opens it (the primary
+      // path), a second click on the already-open category closes it and drops
+      // the armed open intent (so a lingering pointer does not immediately
+      // re-open it). A 400 ms hover on the row opens it too (timerCallback ->
+      // openSubmenu, same entry point) -- the hover path never closes, it only
+      // opens or replaces. The row's hover fill itself is JUCE's buttonState
+      // (hover-driven); clearing the armed intent is what stops the re-open.
+      row->onClick = [this, rowPtr, i] {
+        if (i == openRow_ && submenu_ != nullptr) {
+          closeSubmenu();
+          rowHovered(i, false);  // drop the armed open intent for this row
+          return;
+        }
+        openSubmenu(*rowPtr, i);
+      };
       row->onHover = [this, i](bool inside) { rowHovered(i, inside); };
       submenus_.push_back(std::move(item.submenu));
     } else {
@@ -59,9 +71,12 @@ void ContextMenu::openSubmenu(MenuRow& row, int index) {
   if (index == openRow_ && submenu_ != nullptr) return;
   submenu_.reset();  // a different category row: the old menu goes
   auto menu = std::make_unique<ContextMenu>(submenus_[index]);
-  // The row's box in the overlay's own space (both panels are sized in
-  // overlay px before the adopted scale transform).
-  const auto rowBox = overlay->getLocalArea(this, row.getLocalBounds());
+  // The row's box in the overlay's own space: the source is the ROW itself
+  // (not the menu), so the row's offset WITHIN the menu is included. Using
+  // the menu here treated row.getLocalBounds() (0,0-origin, row-local) as if
+  // it were already menu-local, anchoring every submenu on the menu's
+  // top-left instead of the hovered row (the real-app top-alignment bug).
+  const auto rowBox = overlay->getLocalArea(&row, row.getLocalBounds());
   const int w = menu->getWidth();
   const int x = rowBox.getRight() + w + 2 > overlay->getWidth()
                     ? rowBox.getX() - w - 2

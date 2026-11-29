@@ -818,6 +818,94 @@ int runStripMenu(const juce::StringArray& a) {
   return 0;
 }
 
+// --add-menu: render the NODE VIEW with the empty-slot ADD menu open and a
+// category's submenu expanded, at a non-1.0 root scale -- the pixel
+// verification that a nested submenu stays centered on its trigger row at
+// the real window scale (the m-menu-fix3 top-alignment bug). The overlay and
+// the node view are both children of a root scaled by --root-scale, exactly
+// like NativeEditor -> PluginRoot; a regression to anchoring the submenu on
+// the menu's top-left offsets it by the row's within-menu offset, magnified
+// by that scale.
+// Usage: TileShot --add-menu [--cell N] [--cat C] [--scale N] [--root-scale S]
+//        [--width W] [--out f.png]
+int runAddMenu(const juce::StringArray& a) {
+  const auto cwd = juce::File::getCurrentWorkingDirectory();
+  juce::File out;
+  float scale = 2.0f;    // capture resolution
+  int width = 1024;      // design px (the node view's width)
+  int cell = 1;          // the empty slot to open from (near the top)
+  int cat = 4;           // Dynamics
+  float rootScale = 2.0f;  // the fit scale (the real window's width / 1024)
+  for (int i = 1; i < a.size(); ++i) {
+    if (a[i] == "--out" && i + 1 < a.size())
+      out = cwd.getChildFile(a[++i]);
+    else if (a[i] == "--scale" && i + 1 < a.size())
+      scale = (float)a[++i].getDoubleValue();
+    else if (a[i] == "--width" && i + 1 < a.size())
+      width = a[++i].getIntValue();
+    else if (a[i] == "--cell" && i + 1 < a.size())
+      cell = a[++i].getIntValue();
+    else if (a[i] == "--cat" && i + 1 < a.size())
+      cat = a[++i].getIntValue();
+    else if (a[i] == "--root-scale" && i + 1 < a.size())
+      rootScale = (float)a[++i].getDoubleValue();
+  }
+  if (out == juce::File()) out = cwd.getChildFile("add-menu.png");
+
+  // The overlay + the node view are both children of a root scaled by
+  // --root-scale, mirroring NativeEditor -> PluginRoot -> overlay_ + node view.
+  struct ScaledDragHost : juce::Component, t3k::ui::OverlayHost {
+    juce::Component root;
+    juce::Component overlay;
+    ScaledDragHost() {
+      root.setBounds(getLocalBounds());
+      overlay.setBounds(root.getLocalBounds());
+      root.addAndMakeVisible(overlay);
+      addAndMakeVisible(root);
+    }
+    juce::Component& overlayLayer() override { return overlay; }
+  };
+
+  juce::DynamicObject empty;
+  const juce::var scenario = VarOfRef(&empty);
+  ShotWorld world(scenario, scenario);
+  if (world.backend.addEffectBlock("compressor", "left", 0).empty()) {
+    std::cerr << "could not seed the compressor block" << std::endl;
+    return 2;
+  }
+
+  ScaledDragHost host;
+  nodeview::NodeView view(world.get());
+  view.setSize(width, 560);
+  view.setNodeView(true);
+  host.root.addChildComponent(view);
+  host.root.addAndMakeVisible(view);
+  host.setSize(juce::roundToInt(width * rootScale), juce::roundToInt(560 * rootScale));
+  host.root.setBounds(0, 0, width, 560);
+  host.root.setTransform(juce::AffineTransform::scale(rootScale));
+  host.overlay.setBounds(view.getLocalBounds());
+  host.overlay.toFront(true);
+  juce::MessageManager::getInstance()->runDispatchLoopUntil(600);  // settle
+
+  view.openAddMenuForShot(cell, cat);
+  juce::MessageManager::getInstance()->runDispatchLoopUntil(200);  // menu paints
+
+  const auto image = host.createComponentSnapshot(host.getLocalBounds(), true, scale);
+  out.deleteFile();
+  juce::PNGImageFormat png;
+  if (juce::FileOutputStream stream(out); !stream.openedOk()) {
+    std::cerr << "cannot write " << out.getFullPathName() << std::endl;
+    return 2;
+  } else if (!png.writeImageToStream(image, stream)) {
+    std::cerr << "PNG encode failed" << std::endl;
+    return 2;
+  }
+  std::cout << "add-menu (cell " << cell << " cat " << cat << " rootScale "
+            << rootScale << ") -> " << out.getFullPathName() << " ("
+            << image.getWidth() << "x" << image.getHeight() << ")" << std::endl;
+  return 0;
+}
+
 class TileShotApp : public juce::JUCEApplication {
 public:
   const juce::String getApplicationName() override { return "TileShot"; }
@@ -841,6 +929,8 @@ public:
       code = runStripDrag(args);
     else if (args.size() >= 2 && args[0] == "--strip-menu")
       code = runStripMenu(args);
+    else if (args.size() >= 2 && args[0] == "--add-menu")
+      code = runAddMenu(args);
     else if (args.size() == 1 && args[0] == "--list")
       code = runList();
     else

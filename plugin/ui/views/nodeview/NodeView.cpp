@@ -365,6 +365,31 @@ public:
     (void)menuIndex;
   }
 
+  // Shot helper: open this cell's menu, then (if submenuIndex >= 0) open the
+  // category at that index's submenu -- the deterministic stand-in for a real
+  // right-click + hover, so the add-menu's centring can be pixel-verified.
+  void openMenuForShot(int submenuIndex) {
+    // runDispatchLoopUntil is only compiled in when JUCE allows modal loops
+    // (JUCE_MODAL_LOOPS_PERMITTED, =1 for the testbed targets, =0 on the
+    // Windows main-plugin build) -- this helper is shot-only, so a no-op
+    // dispatch is fine where the loop is unavailable.
+    auto dispatch = [](int ms) {
+#if JUCE_MODAL_LOOPS_PERMITTED
+      juce::MessageManager::getInstance()->runDispatchLoopUntil(ms);
+#else
+      (void)ms;
+#endif
+    };
+    openMenu(getLocalBounds().getCentre());
+    dispatch(100);
+    if (submenuIndex < 0) return;
+    if (auto* menu = menu_.get()) {
+      if (auto* row = dynamic_cast<t3k::ui::MenuRow*>(menu->getChildComponent(submenuIndex)))
+        if (row->onClick) row->onClick();
+      dispatch(100);
+    }
+  }
+
 private:
   NodeView& v_;
   int i_;
@@ -3135,6 +3160,11 @@ void NodeView::beginDragFromShot(int fromCell, int toCell) {
 void NodeView::openModeMenuForShot() { openModeMenu(); }
 
 void NodeView::openTypeMenuForShot() { openTypeMenu(); }
+
+void NodeView::openAddMenuForShot(int cellIndex, int submenuIndex) {
+  if (cellIndex < 0 || cellIndex >= (int)cells_.size()) return;
+  cells_[cellIndex]->openMenuForShot(submenuIndex);
+}
 
 void NodeView::endDragFromShot() { cancelDrag(); }
 // m05916-3 shot probe: the right-click-during-drag cancel path (same one

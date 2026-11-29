@@ -73,6 +73,10 @@ public:
   void openModeMenuForShot();
   // Open the strip's type menu (TileShot --strip-menu --type probe path).
   void openTypeMenuForShot();
+  // Open the cell's add menu (the shared 7-category tree), then the category
+  // at submenuIndex's submenu (TileShot --add-menu probe: pixel-verify the
+  // centring of a nested submenu at the real window scale).
+  void openAddMenuForShot(int cellIndex, int submenuIndex);
   juce::StringArray stripKnobLabelsForShot() const;
   // m01453/m01481 shot probes: a cell's centre in THIS component's
   // coordinates (testbed drives aim drags at exact slots), and the
