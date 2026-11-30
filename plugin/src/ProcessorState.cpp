@@ -947,7 +947,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                               block.cabHpB, block.cabLowB, block.cabMidB,
                               block.cabHighB, block.cabPunchB);
       block.cab.setAutoAlign(block.cabAutoAlign);
-      block.delay.setParams({block.delayTimeMs, block.delayFeedback, block.delayDamping});
+      block.delay.setParams(block.delayParams());
       block.studioDelay.setParams(block.studioDelayParams());
       block.overdrive.setParams(block.overdriveParams());
       block.retroReverb.setParams(block.retroReverbParams());
@@ -963,6 +963,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioReverb.setParams(block.studioReverbParams());
       block.chorus.setParams({block.chorusRateHz, block.chorusDepthMs, block.chorusSpread,
                               block.chorusTone, block.chorusWave});
+      block.tremolo.setParams({block.tremoloRateHz, block.tremoloDepth, block.tremoloSpread,
+                               0.5 + block.tremoloTone * (1.0 / 36.0),  // dB -> 0..1 (mirror live path)
+                               block.tremoloWave});
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,
                                   block.compReleaseMs, block.compToneDb, block.compScHpHz,
                                   block.compThresholdDb, block.compMbc,

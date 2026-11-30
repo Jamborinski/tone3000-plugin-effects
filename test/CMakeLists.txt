@@ -54,6 +54,7 @@ target_sources(DspTests PRIVATE
     src/studio_comp_level_tests.cpp
     src/bbd_delay_tests.cpp
     src/rack_delay_tests.cpp
+    src/chain_load_param_restore_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
     src/fet_compressor_effect_tests.cpp

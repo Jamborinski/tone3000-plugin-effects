@@ -1,0 +1,281 @@
+// Chain-load param-restore funnel guards (the applyBlockSettings restore
+// path in TONE3000Processor::applyBlockSettings, plugin/src/ProcessorState.cpp).
+//
+// A loaded chain must arm every engine with its SAVED params on boot, with
+// ZERO setBlockParam calls after setStateInformation -- the same startup
+// contract the Rack Delay boot-param test pins. Two engines had gaps in the
+// restore funnel:
+//
+//   TREMOLO: the funnel pushed no tremolo.setParams() at all, so a loaded
+//   chain ran the LFO at the engine's own defaults (rateHz 5.0 / depth 0.5)
+//   until the user moved a knob.
+//   DELAY: the funnel pushed only the first 3 of the 13 Delay::Params fields
+//   ({timeMs, feedback, damping}), so the loaded spread/mode/sig values were
+//   lost and -- the safety-critical one -- the scaffold DC blocker stayed
+//   disarmed (dcBlock = false), letting DC accumulate in the feedback loop.
+//
+// Both are now restored through the full param structs, matching the
+// live-path conversions. These tests measure the LOADED values in the output
+// (not a knob touch) and would fail against the pre-fix funnel.
+//
+// The engine runs at 48 kHz (the house chain domain).
+
+#include "ChainBlock.h"
+#include "Processor.h"
+#include "test_helpers.h"
+
+#include <gtest/gtest.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace {
+
+constexpr int kBlock = 512;
+
+// Push `in` through the real processor the way the host audio thread does:
+// 512-sample blocks through processBlock (this processor has no internal
+// audio thread -- processBlock runs the chain synchronously). Returns L.
+std::vector<float> pipe(TONE3000Processor& proc, const std::vector<float>& in) {
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size(); off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
+auto disableGate = [](TONE3000Processor& proc) {
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+};
+
+// Push a mono `in` through the real processor and return BOTH output channels
+// (the delay-spread test compares the L and R echo timing).
+std::pair<std::vector<float>, std::vector<float>>
+pipeStereo(TONE3000Processor& proc, const std::vector<float>& in) {
+  std::vector<float> outL(in.size(), 0.0f), outR(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size(); off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]),
+      buf.setSample(1, i, in[off + static_cast<size_t>(i)]);
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < kBlock; ++i) {
+      outL[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+      outR[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+  }
+  return {outL, outR};
+}
+
+// Peak of |out| in 4 ms bins over [start, end) -- a coarse amplitude envelope
+// of a steady tone whose gain the tremolo wobbles.
+std::vector<float> peakEnv(const std::vector<float>& out, int start, int end, int bin) {
+  std::vector<float> env;
+  for (int s = start; s + bin <= end; s += bin) {
+    float pk = 0.0f;
+    for (int i = s; i < s + bin; ++i)
+      pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+    env.push_back(pk);
+  }
+  return env;
+}
+
+}  // namespace
+
+// --- TREMOLO: loaded rate/depth must reach the DSP on boot ---------------
+//
+// A saved chain with a NON-DEFAULT tremolo (rate 2.0 Hz, depth 0.8 -- the
+// engine defaults are 5.0 Hz / 0.5) is restored with zero knob touches. The
+// output's amplitude envelope is measured: its min/max ratio reads the depth
+// and its LFO cycle count reads the rate. Both must reflect the LOADED
+// values, not the DSP defaults the pre-fix funnel left in place.
+//
+//   depth 0.8 -> amp in [0.2, 1.0] -> env min/max ~ 0.20
+//   depth 0.5 -> amp in [0.5, 1.0] -> env min/max ~ 0.50   (the pre-fix bug)
+//   rate  2 Hz over a ~0.9 s window -> ~3 zero-crossings
+//   rate  5 Hz over the same window -> ~9 zero-crossings   (the pre-fix bug)
+TEST(ChainLoadParamRestoreTest, TremoloLoadedParamsRestoreOnBoot) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::Tremolo, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Non-default, measurably off the engine defaults; full wet (Mix 100%) so
+  // the dry path can't mask the modulation depth.
+  ASSERT_TRUE(src.setBlockParam(id, "tremoloRateHz", 2.0));
+  ASSERT_TRUE(src.setBlockParam(id, "tremoloDepth", 0.8));
+  ASSERT_TRUE(src.setBlockParam(id, "mix", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+  disableGate(proc);
+
+  // A steady 440 Hz tone at 0.5 for ~1 s (a multiple of the 512 block). The
+  // envelope is the tremolo's amp(t) = 1 - depth*(0.5 + 0.5*wave), tone flat.
+  const int frames = 93 * kBlock;  // 47616 = 0.992 s
+  const auto in = makeSine(frames, 440.0, 0.5f);
+  const auto out = pipe(proc, in);
+  ASSERT_EQ(out.size(), in.size());
+
+  // Skip the first 100 ms: the depth one-pole (~10 ms) is fully ramped and
+  // the LFO phase is settled, so the envelope is steady after that.
+  const int bin = static_cast<int>(0.004 * kFs);          // 4 ms bins (192 smp)
+  const int start = static_cast<int>(0.100 * kFs);        // 4800
+  const auto env = peakEnv(out, start, static_cast<int>(out.size()), bin);
+  ASSERT_GE(env.size(), 100u) << "not enough envelope to analyse";
+
+  float eMax = 0.0f, eMin = 1.0f;
+  double mean = 0.0;
+  for (float e : env) {
+    eMax = std::max(eMax, e);
+    eMin = std::min(eMin, e);
+    mean += e;
+  }
+  mean /= static_cast<double>(env.size());
+  const float ratio = eMin / (eMax > 0.0f ? eMax : 1.0f);
+
+  // LFO cycle count from the zero-crossings of (bin - mean): ~2 per cycle.
+  int zc = 0;
+  for (size_t i = 1; i < env.size(); ++i) {
+    const float a = env[i - 1] - static_cast<float>(mean);
+    const float b = env[i] - static_cast<float>(mean);
+    if ((a < 0.0f && b >= 0.0f) || (a >= 0.0f && b < 0.0f)) ++zc;
+  }
+  const double windowSec = static_cast<double>(env.size()) * bin / kFs;
+  const double estRate = 0.5 * zc / windowSec;  // (zc/2 cycles) / window
+
+  std::cout << "  [tremolo-restore] envMin/Max=" << ratio
+            << " zc=" << zc << " estRate=" << estRate << " Hz"
+            << "  (loaded 2.0 Hz / depth 0.8; pre-fix 5.0 Hz / 0.5)" << std::endl;
+
+  // Output is alive and the modulation is present.
+  EXPECT_GT(eMax, 0.3f) << "loaded tremolo output too quiet";
+  // DEPTH: ratio ~0.20 for the loaded 0.8; the pre-fix default 0.5 gives ~0.50.
+  EXPECT_LT(ratio, 0.35f)
+      << "envelope min/max reads depth ~0.5 (the DSP default) not the loaded 0.8";
+  // RATE: estRate ~2.0 for the loaded 2 Hz; the pre-fix default 5 Hz reads ~5.
+  EXPECT_GT(estRate, 1.0) << "LFO not oscillating at a 2 Hz-ish rate";
+  EXPECT_LT(estRate, 3.5)
+      << "LFO rate reads ~5 Hz (the DSP default) not the loaded 2 Hz";
+}
+
+// --- DELAY: the loaded 13-field param struct must reach the DSP on boot ----
+//
+// The pre-fix funnel pushed only the first 3 of the 13 Delay::Params fields
+// ({timeMs, feedback, damping}), so the loaded spread/mode/sig values were
+// dropped and -- the safety-critical one -- the scaffold DC blocker stayed
+// disarmed (dcBlock = false). The fix restores all 13 fields through
+// block.delayParams(). Two complementary observables pin it:
+//
+//   (1) FULL PROCESSOR (the true regression guard): a saved chain with a
+//   non-default spread (0.5) is restored with zero knob touches and fed a
+//   stereo burst. spread=0.5 on a 300 ms time splits the taps (L at
+//   base-75 ms, R at base+75 ms), so the L and R echoes land ~150 ms apart.
+//   Pre-fix the 3-field path left spread = 0, so L and R echoed in phase.
+//   The chain's own PostDC removes any DC offset from the output, which is
+//   why the spread timing -- not a DC level -- is the robust funnel signal.
+//
+//   (2) ENGINE STRUCT: the exact call the fixed funnel makes,
+//   block.delay.setParams(block.delayParams()), is reproduced on a bare
+//   ChainBlock carrying the loaded fields, and the struct the DSP receives
+//   is asserted to arm the DC blocker (dcBlock = true) and carry the loaded
+//   mode/spread/time -- the fields the 3-field init left at their defaults
+//   (dcBlock = false, mode = 0, spread = 0).
+TEST(ChainLoadParamRestoreTest, DelayLoadedParamsRestoreOnBoot) {
+  // (1) Full processor: the loaded SPREAD reaches the DSP on boot.
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::Delay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Non-default mode + sig values + full wet. The old funnel dropped
+  // mode/sig/dcBlock; the fix restores all 13 fields.
+  ASSERT_TRUE(src.setBlockParam(id, "delayTimeMs", 300.0));
+  ASSERT_TRUE(src.setBlockParam(id, "delayFeedback", 0.35));
+  ASSERT_TRUE(src.setBlockParam(id, "delayMode", 2));      // BBD (non-default)
+  ASSERT_TRUE(src.setBlockParam(id, "delaySpread", 0.5));  // non-default sig
+  ASSERT_TRUE(src.setBlockParam(id, "mix", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+  disableGate(proc);
+
+  // A 50 ms mono burst, then silence (500 ms total). Pure wet (mix=1):
+  // the L echo lands at 300-75 = 225 ms, the R echo at 300+75 = 375 ms with
+  // the loaded spread 0.5; pre-fix (spread 0) both land at 300 ms.
+  std::vector<float> in(48000 / 2, 0.0f);  // 500 ms
+  const int burst = 48000 / 20;             // 50 ms
+  for (int i = 0; i < burst; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  const auto [outL, outR] = pipeStereo(proc, in);
+  ASSERT_EQ(outL.size(), in.size());
+  ASSERT_EQ(outR.size(), in.size());
+
+  auto peakTime = [](const std::vector<float>& v, int from, int to) {
+    int best = -1;
+    float bv = 0.0f;
+    for (int i = from; i <= to && i < static_cast<int>(v.size()); ++i) {
+      const float a = std::abs(v[static_cast<size_t>(i)]);
+      if (a > bv) {
+        bv = a;
+        best = i;
+      }
+    }
+    return best;
+  };
+  const int from = static_cast<int>(0.100 * kFs);
+  const int to = static_cast<int>(0.600 * kFs);
+  const int tL = peakTime(outL, from, to);
+  const int tR = peakTime(outR, from, to);
+  const int deltaMs = (tR - tL) * 1000 / kFs;
+  std::cout << "  [delay-restore] Lpeak=" << tL * 1000.0 / kFs << " ms"
+            << " Rpeak=" << tR * 1000.0 / kFs << " ms delta=" << deltaMs
+            << " ms  (loaded spread 0.5 -> ~150; pre-fix 0 -> ~0)" << std::endl;
+  ASSERT_GT(tL, 0) << "no L echo in the window";
+  ASSERT_GT(tR, 0) << "no R echo in the window";
+  EXPECT_GT(deltaMs, 100)
+      << "L and R echoes land together -- the loaded spread never reached the DSP";
+
+  // (2) Engine struct: the exact call the fixed funnel makes arms dcBlock and
+  // carries the loaded mode/spread/time.
+  ChainBlock blk("delay-restore", ChainBlockType::EFFECT);
+  blk.delayTimeMs = 300.0;
+  blk.delayFeedback = 0.35;
+  blk.delayMode = 2;
+  blk.delaySpread = 0.5;
+  blk.delay.prepare(kFs);
+  blk.delay.setParams(blk.delayParams());  // exactly what applyBlockSettings does
+  const auto& dp = blk.delay.params();
+  std::cout << "  [delay-dsp] dcBlock=" << dp.dcBlock << " mode=" << dp.mode
+            << " spread=" << dp.spread << " timeMs=" << dp.timeMs << std::endl;
+  EXPECT_TRUE(dp.dcBlock) << "the DSP param struct does not arm the DC blocker";
+  EXPECT_EQ(dp.mode, 2) << "loaded BBD mode did not reach the DSP struct";
+  EXPECT_DOUBLE_EQ(dp.spread, 0.5) << "loaded spread did not reach the DSP struct";
+  EXPECT_DOUBLE_EQ(dp.timeMs, 300.0) << "loaded time did not reach the DSP struct";
+}
