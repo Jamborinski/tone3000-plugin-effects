@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio , GNU GPL v3.0 or later (see repository LICENSE).
 //
 // SCCrossover.hpp , allocation-free Linkwitz-Riley 4th-order crossover.
 // A LR4 branch is two cascaded Butterworth second-order sections (Q = 1/sqrt(2)).

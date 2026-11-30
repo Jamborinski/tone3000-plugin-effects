@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // Polyphase form of SCOversampler's halfband 2x / 4x oversampler for multi-character compressor.
 //
 // Same tap sets, latency and history semantics as OversamplerT (the 2x stage is

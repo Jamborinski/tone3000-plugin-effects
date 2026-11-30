@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // OPTO (optical) cell: CANDIDATE from package T4-P4c (2026-09-23). Lab-core use only.
 //
 // FEEDBACK T4 cell with the production statics frozen in:

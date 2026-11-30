@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio , GNU GPL v3.0 or later (see repository LICENSE).
 // Framework-free parameter and enum definitions for Multi-Comp.
 #pragma once
 

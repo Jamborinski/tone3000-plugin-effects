@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // SCFastMath.hpp: base-2 logarithm and exponential for gain laws and
 // curves evaluated over a block.
 //

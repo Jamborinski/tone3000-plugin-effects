@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // Natural logarithm, exponential and power in double precision, for one value or for the two lanes of a
 // lanes::D2 (MultiCompLanes.hpp). Both forms perform the same IEEE operations in the same order (separate multiply
 // and add, no fusion; the plugin builds with -ffp-contract=off), so a lane's value does not depend on which form

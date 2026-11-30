@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio — GNU GPL v3.0 or later (see repository LICENSE).
 // Third-party components in the built plugins (ISC-licensed components; Dear ImGui — MIT; and
 // others) are attributed in plugins/shared-components/THIRD_PARTY_LICENSES.md.
 //

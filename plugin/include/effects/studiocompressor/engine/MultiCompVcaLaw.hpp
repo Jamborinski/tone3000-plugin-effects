@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio — GNU GPL v3.0 or later (see repository LICENSE).
 //
 // Measured control laws of the VCA mode's reference unit (reference VCA compressor plugin,
 // campaign: the VCA reference-comparison harness in the tooling harness).

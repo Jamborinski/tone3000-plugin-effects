@@ -10,8 +10,7 @@
 /**
  * OceanReverb: a ChainBlockType::EFFECT block (EffectKind::OceanReverb).
  *
- * A wide Feedback Delay Network (FDN) reverb, cloned from the open-source
- * "Aquaton" FDN reverb (aquanode-plugins). The architecture:
+ * A wide Feedback Delay Network (FDN) reverb. The architecture:
  *
  *   1. Input diffusion  – a variable-tap allpass chain per channel (pre-smears
  *                         the input before it hits the FDN).

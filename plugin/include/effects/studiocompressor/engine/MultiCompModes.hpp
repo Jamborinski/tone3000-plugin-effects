@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio , GNU GPL v3.0 or later (see repository LICENSE).
 // Framework-free compressor mode math.  The detector/gain-cell equations in
 // this file are direct C++17 transcriptions of multicomp.cpp; JUCE containers,
 // Decibels, jlimit and IIR filters are replaced by small local helpers/shared DSP.

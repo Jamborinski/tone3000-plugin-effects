@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio — GNU GPL v3.0 or later.
 #pragma once
 #include <algorithm>
 #include <cmath>

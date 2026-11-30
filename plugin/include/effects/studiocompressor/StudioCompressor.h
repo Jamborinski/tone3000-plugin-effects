@@ -10,9 +10,7 @@
 
 /**
  * StudioCompressor: a ChainBlockType::EFFECT block (Stage 2) wrapping the
- * multi-character compressor (multi-comp) DSP core — an eight-character studio compressor ported
- * verbatim from the SC Audio Multi-Comp (ISC/GPL dual-licensed core,
- * framework-free C++17).
+ * multi-character compressor (multi-comp) DSP core — an eight-character studio compressor.
  *
  * The engine (studiocomp::MultiCompDSP) is a full per-sample model:
  * per-mode detector/compressor laws (OPTO cells, FET cells, VCA laws,

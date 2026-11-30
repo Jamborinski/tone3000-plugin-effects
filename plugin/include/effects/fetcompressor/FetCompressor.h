@@ -10,9 +10,7 @@
 /**
  * FetCompressor: a ChainBlockType::EFFECT block (EffectKind::FetCompressor).
  *
- * A FET-style FET FEEDBACK compressor, cloned from the Arturia Comp FET compressor
- * reference analysis analysis ((purged)
- * analysis/Arturia/Compressors/Comp FET compressor/the reference notes). The FET compressor has NO
+ * A FET-style FET FEEDBACK compressor. The FET compressor has NO
  * threshold knob: the transfer curve is picked by the ratio buttons and the
  * amount of gain reduction falls out of the input level, which is the
  * behaviour this engine reproduces:

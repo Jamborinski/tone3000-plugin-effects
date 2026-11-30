@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // Lane policies for per-sample steps written once as a template over a policy (the OPTO cell in
 // MultiCompOptoCell.hpp, the FET's C6 loop in MultiCompModes.hpp): a step runs either on one channel (Lane1: plain
 // double / float / int / bool) or on two channels at once (Lane2: two-lane NEON registers on arm64; elsewhere the

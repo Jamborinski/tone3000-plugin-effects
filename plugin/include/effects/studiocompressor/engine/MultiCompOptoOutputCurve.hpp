@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // The Opto output stage's transfer (the generated curve of MultiCompOptoOutputStage.hpp) evaluated one sample at a
 // time or four at once. Both forms perform the same IEEE single-precision operations in the same order (separate
 // multiply and add, no fusion; the plugin builds with -ffp-contract=off), so a sample's value does not depend on

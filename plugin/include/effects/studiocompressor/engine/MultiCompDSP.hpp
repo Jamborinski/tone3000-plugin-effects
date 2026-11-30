@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio , GNU GPL v3.0 or later (see repository LICENSE).
 // MultiCompDSP , framework-free C++17 DSP core (zero JUCE/DAF includes).
 #pragma once
 

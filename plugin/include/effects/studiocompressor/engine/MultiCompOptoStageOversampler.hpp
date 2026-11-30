@@ -1,4 +1,3 @@
-// Copyright (C) 2026 SC Audio, GNU GPL v3.0 or later (see repository LICENSE).
 // Local 2x oversampling around the Opto output stage (MultiCompOptoOutputStage.hpp).
 //
 // The stage's curve carries the reference's small-signal harmonics, and at the
