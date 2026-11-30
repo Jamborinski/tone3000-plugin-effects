@@ -82,17 +82,24 @@ void WetDelayBuffer::setModulation(double rateHz, double depth) {
 
 void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
                                   double driveGain, double feedbackGain,
-                                  double tap2Gain, double tap1Gain) {
+                                  double tap2Gain, double tap1Gain,
+                                  double clarity) {
   highPassL_.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
   highPassR_.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
   lowPassL_.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
   lowPassR_.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
-  const int clamped = std::max(0, std::min(2, bitIndex));
-  quantLevels_ = 1 << (clamped * 4 + 8);  // 8/12/16-bit -> 256/4096/65536
+  const int clamped = std::max(0, std::min(3, bitIndex));
+  // 8/12/16/24-bit -> 256/4096/65536/16777216 levels. 1<<24 fits int32; the
+  // dither amplitude (0.5/levels) scales down with the grid, so 24-bit is
+  // transparent with no special-case branch.
+  static const int kLevels[4] = {256, 4096, 65536, 16777216};
+  quantLevels_ = kLevels[clamped];
   driveGain_ = static_cast<float>(driveGain);
   fbGain_ = static_cast<float>(feedbackGain);
   tap2Gain_ = static_cast<float>(tap2Gain);
   tap1Gain_ = static_cast<float>(tap1Gain);
+  clarity_ = static_cast<float>(
+      std::max(0.0, std::min(1.0, clarity)));
 }
 
 void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
@@ -200,12 +207,30 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   delayedR = lowPassR_.process(delayedR);
 
   // 2x companding boost around the A/D bit-depth quantize (lower noise floor,
-  // the the classic rack delay trick), with TPDF dither. quantLevels_ selects 8/12/16-bit.
+  // the the classic rack delay trick), with TPDF dither. quantLevels_ selects 8/12/16/24-bit.
+  // Clarity noise-SHAPES the dither: shaped = white - lp(white) with the
+  // per-channel one-pole lp = a*lp + (1-a)*white, a = 0.1 (fc ≈ 8.8 kHz on
+  // the 24 kHz line: tuned so the in-band 20 Hz-20 kHz floor drops ~18 dB at
+  // clarity = 1 -- the low/mid band where the 12-bit floor is audible loses
+  // most of its dither energy while the high-band stepping character stays).
+  // Blend: dither = (1-clarity)*tpdf + clarity*shaped. At clarity = 0 the
+  // blend is EXACTLY the TPDF term: (1.0f-0.0f)*w + 0.0f*shaped == w is exact
+  // in IEEE-754 (x*1.0f == x, x + (±0) == x), so the default path stays
+  // bit-identical to the pre-clarity path.
   const float kQuantGain = 2.0f;
   const float levels = static_cast<float>(quantLevels_);
   const float ditherAmp = 0.5f / levels;
-  const float ditherL = (ditherDist_(rng_) + ditherDist_(rng_)) * ditherAmp;
-  const float ditherR = (ditherDist_(rng_) + ditherDist_(rng_)) * ditherAmp;
+  const float wL = ditherDist_(rng_) + ditherDist_(rng_);
+  const float wR = ditherDist_(rng_) + ditherDist_(rng_);
+  constexpr float kShapeA = 0.1f;
+  lpL_ = kShapeA * lpL_ + (1.0f - kShapeA) * wL;
+  lpR_ = kShapeA * lpR_ + (1.0f - kShapeA) * wR;
+  const float shapedL = wL - lpL_;
+  const float shapedR = wR - lpR_;
+  const float ditherL =
+      ((1.0f - clarity_) * wL + clarity_ * shapedL) * ditherAmp;
+  const float ditherR =
+      ((1.0f - clarity_) * wR + clarity_ * shapedR) * ditherAmp;
   delayedL = std::floor((delayedL * kQuantGain + ditherL) * levels + 0.5f) /
              (levels * kQuantGain);
   delayedR = std::floor((delayedR * kQuantGain + ditherR) * levels + 0.5f) /
@@ -238,6 +263,8 @@ void WetDelayBuffer::reset() {
   writePos_ = 0;
   lastOutL_ = 0.0f;
   lastOutR_ = 0.0f;
+  lpL_ = 0.0f;
+  lpR_ = 0.0f;
   lfoPhase_ = 0.0f;
 
   antiAliasL_.reset();

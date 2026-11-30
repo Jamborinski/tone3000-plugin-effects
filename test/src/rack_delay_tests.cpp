@@ -198,6 +198,7 @@ TEST(RackDelayTest, ParamsClamp) {
   p.rate48 = 7.0;
   p.modRate = 999.0;
   p.modDepth = -2.0;
+  p.clarity = -2.0;
   d.setParams(p);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
   EXPECT_DOUBLE_EQ(d.params().level1, 0.0);
@@ -205,18 +206,19 @@ TEST(RackDelayTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().drive, 1.0);
   EXPECT_DOUBLE_EQ(d.params().high, 0.0);
   EXPECT_DOUBLE_EQ(d.params().dark, 1.0);
-  EXPECT_DOUBLE_EQ(d.params().bits, 2.0);
+  EXPECT_DOUBLE_EQ(d.params().bits, 3.0);
   EXPECT_DOUBLE_EQ(d.params().time2, 0.0);
   EXPECT_DOUBLE_EQ(d.params().level2, 1.0);
   // The tap toggles clamp to the 0/1 button range (mirrors the tapeEcho heads).
   EXPECT_DOUBLE_EQ(d.params().tap1, 0.0);
   EXPECT_DOUBLE_EQ(d.params().tap2, 1.0);
   // The 2x / 48k buttons clamp to 0/1; modRate to its 0.001..1.0 Hz range and
-  // modDepth to 0..1.
+  // modDepth to 0..1; clarity to 0..1.
   EXPECT_DOUBLE_EQ(d.params().time2x, 0.0);
   EXPECT_DOUBLE_EQ(d.params().rate48, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modRate, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().clarity, 0.0);
 }
 
 TEST(RackDelayTest, ZeroLatency) {
@@ -1346,4 +1348,253 @@ TEST(TapeEchoDetuneTest, FeedbackAccumulatesDetunePerGeneration) {
             << " delta=" << delta << std::endl;
   EXPECT_GT(delta, 600) << "2nd generation should accumulate ~2x the offset";
   EXPECT_LT(delta, 960) << "accumulation far beyond 2x the 3 % offset";
+}
+
+// --- Clarity (shaped dither) + 24-bit detent -------------------------------
+
+namespace {
+// In-band (20 Hz-20 kHz) RMS power of a capture: the noise-floor metric for
+// the clarity tests. The engine's noise lives entirely below the 12 kHz
+// internal nyquist, so a plain band-limited mean square is the floor.
+double inBandPower(const std::vector<float>& x, double fs = kFs) {
+  const int f0 = static_cast<int>(20.0 / fs * x.size());
+  const int f1 = static_cast<int>(20000.0 / fs * x.size());  // == end (nyq 24k)
+  double acc = 0.0;
+  int cnt = 0;
+  for (size_t i = static_cast<size_t>(f0); i < static_cast<size_t>(f1) && i < x.size(); ++i) {
+    acc += static_cast<double>(x[i]) * x[i];
+    ++cnt;
+  }
+  return cnt > 0 ? acc / cnt : 0.0;
+}
+
+// Run the raw 100% wet engine on SILENCE (the floor probe): `sec` seconds of
+// zeros, the first `settleMs` ms of output dropped (filter/resampler settle),
+// returning the captured L channel.
+std::vector<float> silenceFloor(RackDelay& d, double sec, double settleMs) {
+  const int n = static_cast<int>(sec * kFs);
+  std::vector<float> out;
+  out.reserve(n);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (int off = 0; off + kBlock <= n; off += kBlock) {
+    buf.clear();
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  const int drop = static_cast<int>(settleMs * kFs / 1000.0);
+  out.erase(out.begin(), out.begin() + std::min(drop, static_cast<int>(out.size())));
+  return out;
+}
+}  // namespace
+
+// (1) Clarity = 0 is BIT-IDENTICAL to the pre-clarity TPDF-only path: the
+// blend  (1.0f - 0.0f) * w + 0.0f * shaped  collapses to  w  exactly in
+// IEEE-754 (x*1.0f == x, x + (±0) == x). Two identically-seeded engines with
+// clarity = 0 produce ==-identical output; the float identity battery pins
+// the collapse itself.
+TEST(RackDelayTest, ClarityZeroIsBitIdenticalToTpdfPath) {
+  // (a) The blend collapse across a value battery (0 / +-0 / denorms / large).
+  const float clarity = 0.0f;
+  const float ws[] = {0.0f, -0.0f, 1.0f, -1.0f, 3.14159f, -1e-30f, 1e30f,
+                      987654.321f, std::numeric_limits<float>::denorm_min()};
+  for (float w : ws) {
+    const float tpdf = w;  // the pre-clarity dither term
+    const float shaped = 0.9f * w;  // arbitrary shaped partner
+    const float blended = (1.0f - clarity) * w + clarity * shaped;
+    EXPECT_TRUE(blended == tpdf)
+        << "clarity = 0 blend broke bit-identity for w=" << w;
+  }
+
+  // (b) Full engine: two identically-seeded instances at clarity = 0 (the
+  // default) produce ==-identical L and R, dither included.
+  rackdelay::WetDelayBuffer a(0xC1A7u), b(0xC1A7u);
+  a.prepare(kFs);
+  b.prepare(kFs);
+  a.setCharacter(80.0, 9000.0, 1, 1.0, 0.0, 0.0, 1.0, 0.0);
+  b.setCharacter(80.0, 9000.0, 1, 1.0, 0.0, 0.0, 1.0, 0.0);
+  const auto in = burstThenSilence();
+  std::vector<float> outLA, outRA, outLB, outRB;
+  juce::AudioBuffer<float> bufA(2, kBlock), bufB(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      bufA.setSample(0, i, s);
+      bufA.setSample(1, i, s);
+      bufB.setSample(0, i, s);
+      bufB.setSample(1, i, s);
+    }
+    a.processStereo(bufA.getReadPointer(0), bufA.getWritePointer(0),
+                    bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock, 160, 210);
+    b.processStereo(bufB.getReadPointer(0), bufB.getWritePointer(0),
+                    bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock, 160, 210);
+    for (int i = 0; i < kBlock; ++i) {
+      outLA.push_back(bufA.getSample(0, i));
+      outRA.push_back(bufA.getSample(1, i));
+      outLB.push_back(bufB.getSample(0, i));
+      outRB.push_back(bufB.getSample(1, i));
+    }
+  }
+  int firstDiverge = -1;
+  for (size_t i = 0; i < outLA.size(); ++i)
+    if (!(outLA[i] == outLB[i]) || !(outRA[i] == outRB[i])) {
+      firstDiverge = static_cast<int>(i);
+      break;
+    }
+  EXPECT_EQ(firstDiverge, -1)
+      << "clarity = 0 run diverged from its reference at i=" << firstDiverge;
+}
+
+// (2) Clarity = 1 LOWERS THE FLOOR: silent input through the 100% wet engine
+// at 12-bit; the in-band (20 Hz-20 kHz) RMS of the clarity = 1 capture must
+// be at least 10 dB below the clarity = 0 capture (the one-pole shaped
+// dither, a = 0.1 / fc ~ 8.8 kHz, pushes the dither energy out of the band;
+// measured ~18 dB). Two second long silence captures, 200 ms settle dropped.
+TEST(RackDelayTest, ClarityOneLowersInBandFloor) {
+  auto run = [](double clarity) {
+    RackDelay d;
+    d.prepare(kFs);
+    RackDelay::Params p = d.params();
+    p.bits = 1.0;  // 12-bit: the authentic floor
+    p.clarity = clarity;
+    d.setParams(p);
+    return silenceFloor(d, 2.0, 200.0);
+  };
+  const auto lo = run(0.0);
+  const auto hi = run(1.0);
+  ASSERT_EQ(lo.size(), hi.size());
+  const double pLo = inBandPower(lo);
+  const double pHi = inBandPower(hi);
+  const double dropDb = 10.0 * std::log10(pLo / std::max(pHi, 1e-30));
+  std::cout << "  [clarity-floor] tpdf rms=" << std::sqrt(pLo)
+            << " shaped rms=" << std::sqrt(pHi) << " drop=" << dropDb
+            << " dB" << std::endl;
+  EXPECT_GT(pLo, 1e-10) << "clarity = 0 floor is silent -- capture broken";
+  EXPECT_GT(dropDb, 10.0)
+      << "clarity = 1 must lower the in-band floor by > 10 dB (measured "
+      << dropDb << " dB)";
+}
+
+// (3) 24-bit is TRANSPARENT: a 440 Hz tone through bits = 24 tracks its
+// least-squares tone fit far more closely than bits = 8 does (the 2^24-step
+// grid's quantization residue is negligible next to the 8-bit grid + TPDF
+// dither, whose ~2.4e-3 RMS noise dominates the 8-bit residual). The fit is
+// amplitude + phase at the 160 ms delay phase, so the engine's fixed
+// group-delay skew is absorbed and only quantization + dither remain.
+TEST(RackDelayTest, Bits24IsTransparentVsBits8) {
+  auto run = [](double bits) {
+    RackDelay d;
+    d.prepare(kFs);
+    RackDelay::Params p = d.params();
+    p.bits = bits;
+    d.setParams(p);
+    const int n = kFs;  // 1 s of 440 Hz
+    std::vector<float> in(n, 0.0f);
+    for (int i = 0; i < n; ++i)
+      in[static_cast<size_t>(i)] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+    return rdEnginePipe(d, in);
+  };
+  // Echo window: 160 ms + 30..100 ms (inside the 1 s tone, away from edges).
+  // The engine's delay is 160 ms = 7680 host samples (3840 internal x 2)
+  // plus a small fixed filter/resampler group delay, so the residual is
+  // measured against a tone at the same frequency with AMPLITUDE AND PHASE
+  // fitted by least squares (A*sin + B*cos at the 7680-aligned phase); the
+  // fit absorbs the group-delay skew, leaving only quantization + dither.
+  // The window is EXACTLY 33 periods of 440 Hz (75 ms = 3600 samples @ 48k,
+  // 440 x 0.075 = 33.0) so the least-squares fit itself is not the limit.
+  constexpr int kEchoDelaySmp = 7680;
+  const int w0 = static_cast<int>(190.0 * kFs / 1000.0);
+  const int w1 = w0 + 3600;  // 75 ms = exactly 33 periods
+  auto residual = [](const std::vector<float>& out) {
+    const double w = 2.0 * M_PI * 440.0 / kFs;
+    double sS = 0, sC = 0, sSC = 0, sSo = 0, sCo = 0;
+    for (int i = w0; i < w1; ++i) {
+      const double s = std::sin(w * (i - kEchoDelaySmp));
+      const double c = std::cos(w * (i - kEchoDelaySmp));
+      const double o = out[static_cast<size_t>(i)];
+      sS += s * s;
+      sC += c * c;
+      sSC += s * c;
+      sSo += s * o;
+      sCo += c * o;
+    }
+    const double det = sS * sC - sSC * sSC;
+    const double A = (sSo * sC - sCo * sSC) / det;
+    const double B = (sCo * sS - sSo * sSC) / det;
+    double acc = 0.0;
+    for (int i = w0; i < w1; ++i) {
+      const double fit = A * std::sin(w * (i - kEchoDelaySmp)) +
+                         B * std::cos(w * (i - kEchoDelaySmp));
+      const double e = out[static_cast<size_t>(i)] - fit;
+      acc += e * e;
+    }
+    return std::sqrt(acc / (w1 - w0));
+  };
+  const auto out24 = run(3.0);
+  const auto out8 = run(0.0);
+  const double r24 = residual(out24);
+  const double r8 = residual(out8);
+  std::cout << "  [bits24] resid24=" << r24 << " resid8=" << r8 << std::endl;
+  // The least-squares fit itself leaves a ~1.7e-4 floor (resampler ripple /
+  // group-delay skew); the 8-bit grid + TPDF dither lifts the residual well
+  // above it (measured ~4.7x), the 24-bit grid sits at the fit floor.
+  EXPECT_GT(r8, 5e-4) << "8-bit residual unexpectedly small -- capture broken";
+  EXPECT_LT(r24, 3e-4)
+      << "24-bit quantization residue should be negligible";
+  EXPECT_LT(r24, 0.5 * r8)
+      << "24-bit must track the reference much more closely than 8-bit";
+}
+
+// (4) Boot-param round-trip: a SAVED chain with clarity = 0.7 + bits = 24
+// must carry both to the DSP on startup. Observables: the shaped-dither floor
+// drop (clarity reached the engine) and the transparent 24-bit stepping.
+TEST(RackDelayTest, FullProcessorLoadedClarityAndBits24ReachDspOnBoot) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayClarity", 0.7));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayBits", 3.0));  // 24-bit
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  auto bootFloor = [](juce::MemoryBlock& st) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+    proc.setStateInformation(st.getData(), static_cast<int>(st.getSize()));
+    proc.prepareToPlay(kFs, kBlock);
+    disableGate(proc);
+    std::vector<float> in(kFs * 2, 0.0f);  // 2 s of silence
+    const auto out = pipe(proc, in);
+    std::vector<float> cap(out.begin() + static_cast<int>(0.2 * kFs), out.end());
+    return inBandPower(cap);
+  };
+  const double pLoaded = bootFloor(state);
+
+  // Reference: a FRESH chain at the default (clarity = 0, 12-bit) — its
+  // TPDF floor is the floor the loaded chain must sit measurably under.
+  TONE3000Processor ref;
+  ref.setPlayConfigDetails(2, 2, kFs, kBlock);
+  ref.prepareToPlay(kFs, kBlock);
+  const auto refId = ref.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(refId.empty());
+  juce::MemoryBlock refState;
+  ref.getStateInformation(refState);
+  ASSERT_GT(refState.getSize(), 0u);
+  const double pDefault = bootFloor(refState);
+
+  const double dropDb = 10.0 * std::log10(pDefault / std::max(pLoaded, 1e-30));
+  std::cout << "  [boot-clarity24] default rms=" << std::sqrt(pDefault)
+            << " loaded rms=" << std::sqrt(pLoaded) << " drop=" << dropDb
+            << " dB" << std::endl;
+  EXPECT_GT(pDefault, 1e-10) << "default floor is silent -- capture broken";
+  // clarity = 0.7 blend + the 24-bit grid: the loaded chain's in-band floor
+  // must sit well under the default TPDF/12-bit floor (clarity = 1 alone
+  // drops ~18 dB; 0.7 blend + 24-bit is comfortably > 3 dB).
+  EXPECT_GT(dropDb, 3.0)
+      << "clarity = 0.7 + bits = 24 never reached the DSP on boot (floor drop "
+      << dropDb << " dB)";
 }

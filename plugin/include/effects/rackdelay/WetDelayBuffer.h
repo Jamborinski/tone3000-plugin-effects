@@ -138,10 +138,11 @@ class WetDelayBuffer {
   void setInternalRate(double rate);
 
   // Re-arm the tunable character from RackDelay::setParams: the HP/LP cutoffs
-  // (internal 24 kHz rate), the quantizer bit depth (bitIndex 0/1/2 -> 8/12/16),
-  // the input drive gain (applied before the anti-alias stage), and the
-  // feedback gain (repeats folded back through the filtered/quant line). All
-  // per-sample DSP just reads the members this sets; no allocation here.
+  // (internal 24 kHz rate), the quantizer bit depth (bitIndex 0/1/2/3 ->
+  // 8/12/16/24), the input drive gain (applied before the anti-alias stage),
+  // the feedback gain (repeats folded back through the filtered/quant line),
+  // and the clarity blend (0..1, 0 = pure TPDF dither, 1 = fully shaped).
+  // All per-sample DSP just reads the members this sets; no allocation here.
   // tap2Gain is the second tap's level (0..1, 0 = the tap is silent and the
   // read collapses to the single-tap original bit-identically). tap1Gain is
   // the first tap's level (0..1, the level1 param; 1.0 = the default single-
@@ -149,7 +150,7 @@ class WetDelayBuffer {
   // IEEE-754, so the default path stays bit-identical to the pre-gate read.
   void setCharacter(double hpHz, double lpHz, int bitIndex, double driveGain,
                     double feedbackGain, double tap2Gain = 0.0,
-                    double tap1Gain = 1.0);
+                    double tap1Gain = 1.0, double clarity = 0.0);
 
   // Process a block of stereo samples at the given delay time (ms). The
   // anti-alias scratch is preallocated in prepare(); the defensive grow below
@@ -195,7 +196,14 @@ class WetDelayBuffer {
   float fbGain_ = 0.0f;      // feedback gain (0 = single repeat, no feedback)
   float tap2Gain_ = 0.0f;    // second tap level (0 = tap silent / single-tap)
   float tap1Gain_ = 1.0f;    // first tap enable gate (0 = output silenced)
-  int quantLevels_ = 4096;   // 256 / 4096 / 65536 (8/12/16-bit)
+  int quantLevels_ = 4096;   // 256 / 4096 / 65536 / 16777216 (8/12/16/24-bit)
+  // Clarity: the TPDF-vs-shaped-dither blend (0 = pure TPDF dither, bit-
+  // identical to the pre-clarity path; 1 = fully one-pole shaped). The shaped
+  // partner is white - lp(white) with the per-channel one-pole states lpL_ /
+  // lpR_ below (reset() clears them).
+  float clarity_ = 0.0f;
+  float lpL_ = 0.0f;         // shaped-dither one-pole state, left channel
+  float lpR_ = 0.0f;         // shaped-dither one-pole state, right channel
   // Post-HP/LP/post-quant output of the PREVIOUS 24 kHz sample, per channel:
   // the feedback source. Cleared by reset().
   float lastOutL_ = 0.0f;

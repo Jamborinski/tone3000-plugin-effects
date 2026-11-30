@@ -826,3 +826,66 @@ TEST(ChainRoundTrip, StudioReverbSpaceSelectorSurvivesResync) {
         << "studioReverbSpace did not round trip at " << v;
   }
 }
+
+// --- Rack Delay Clarity + 24-bit detent (2026-11-30) ------------------------
+
+// The Bits face is a 4-detent scale (8/12/16/24): every detent round-trips
+// through the scale AND through the chain state, the readout names the depth
+// (24 included), and out-of-range writes clamp to the 0..3 stored range.
+TEST(ChainRoundTrip, RackDelayBitsDetentsRoundTripAtAllFourDepths) {
+  const auto& s = scales::rackDelayBits();
+  const double detents[4] = {0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0};
+  const double stored[4] = {0.0, 1.0, 2.0, 3.0};  // 8/12/16/24-bit
+  const char* labels[4] = {"8", "12", "16", "24"};
+  for (int i = 0; i < 4; ++i) {
+    EXPECT_DOUBLE_EQ(s.toStored(detents[i]), stored[i])
+        << "detent " << i << " does not store its depth index";
+    EXPECT_TRUE(near(knobFromStored(s, stored[i]), detents[i]))
+        << "fromStored(" << stored[i] << ")";
+    EXPECT_EQ(s.format(detents[i]).toStdString(), labels[i])
+        << "detent " << i << " readout";
+    EXPECT_TRUE(near(s.fromDisplay(s.toDisplay(detents[i])), detents[i]))
+        << "display round trip at detent " << i;
+  }
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (double v : {0.0, 1.0, 2.0, 3.0}) {
+    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayBits", v)) << v;
+    EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayBits"), v)
+        << "rackDelayBits did not round trip at " << v;
+  }
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayBits", 7.0));
+  EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayBits"), 3.0)
+      << "upper clamp to the 24-bit detent";
+}
+
+// The Clarity face is the linear identity scale (like Width): the stored
+// value IS the knob position, the readout is a 0-100% percentage, and the
+// value survives the chain-state round trip.
+TEST(ChainRoundTrip, RackDelayClarityLinearIdentityRoundTrips) {
+  const auto& s = scales::convWidth();  // the linear identity % face (like Width)
+  for (double v : {0.0, 0.25, 0.5, 0.6, 0.7, 1.0}) {
+    EXPECT_DOUBLE_EQ(s.toStored(v), v) << "toStored identity at " << v;
+    EXPECT_DOUBLE_EQ(knobFromStored(s, v), v) << "fromStored identity at " << v;
+    EXPECT_EQ(s.format(v).toStdString(),
+              juce::String(juce::roundToInt(v * 100.0)) + "%")
+        << "percent readout at " << v;
+  }
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (double v : {0.0, 0.7, 1.0}) {
+    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayClarity", v)) << v;
+    EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayClarity"), v)
+        << "rackDelayClarity did not round trip at " << v;
+  }
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayClarity", 5.0));
+  EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayClarity"), 1.0)
+      << "upper clamp";
+}

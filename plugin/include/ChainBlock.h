@@ -646,7 +646,7 @@ struct ChainBlock {
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
   double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz (=80 Hz)
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
-  double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit (1 = 12-bit)
+  double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit)
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   double rackDelayTime2 = 200.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 210 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 is OFF by default so sonically inert until enabled)
@@ -656,14 +656,16 @@ struct ChainBlock {
   double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz, 0 = 24 kHz)
   double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.001..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF, bit-identical)
+  double rackDelayClarity = 0.0;       // 0..1: dither clarity (0 = pure TPDF, bit-identical; 1 = shaped, floor drops ~18 dB)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
-    //  level2, tap1, tap2, time2x, rate48, modRate, modDepth}.
+    //  level2, tap1, tap2, time2x, rate48, modRate, modDepth, clarity}.
     return {rackDelayTime, rackDelayLevel1, rackDelayFeedback, rackDelayDrive,
             rackDelayHigh, rackDelayDark, rackDelayBits, rackDelayWidth,
             rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2,
-            rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth};
+            rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth,
+            rackDelayClarity};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)

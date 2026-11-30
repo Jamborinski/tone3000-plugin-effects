@@ -218,7 +218,7 @@ struct ChainItem {
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
   double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
-  double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit
+  double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   double rackDelayTime2 = 200.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 210 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 OFF by default -> inert until enabled)
@@ -228,6 +228,7 @@ struct ChainItem {
   double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz)
   double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.001..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
+  double rackDelayClarity = 0.0;       // 0..1: dither clarity (0 = pure TPDF, bit-identical)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

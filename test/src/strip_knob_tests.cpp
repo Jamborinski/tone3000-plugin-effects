@@ -124,6 +124,52 @@ TEST(StripKnob, DelayEveryKnob) {
   sweepAll("delay", b);
 }
 
+// Rack Delay strip (n = 16: trio + 13 params): every knob sweeps cleanly
+// (covers the new Clarity knob + the 4-detent Bits face automatically).
+TEST(StripKnob, RackDelayEveryKnob) {
+  auto b = itemFor("rackDelay");
+  sweepAll("rackDelay", b);
+}
+
+// The n = 16 Rack Delay grid: pins the explicit cell assignment the NodeView
+// layout uses (the arrays mirror NodeView.cpp's rrow[16]/rcol[16] for the
+// paramsFor order) so a future re-order can't silently move a knob to the
+// wrong cell. Row 1 reads Mix In Out Time1 Time2 Feedback Drive HP Dark;
+// row 2 reads Bits Width Clarity Level1 Level2 ModRate ModDepth.
+TEST(StripGalleryParity, RackDelaySixteenKnobGrid) {
+  auto b = itemFor("rackDelay");
+  const auto knobs = stripKnobs(b);
+  ASSERT_EQ(knobs.size(), 16u) << "rackDelay strip must be trio + 13 params";
+  // The paramsFor order the layout derives from (NodeView.cpp).
+  const char* order[16] = {"mix", "inputGain", "outputGain", "rackDelayTime",
+                           "rackDelayFeedback", "rackDelayDrive", "rackDelayHigh",
+                           "rackDelayDark", "rackDelayBits", "rackDelayWidth",
+                           "rackDelayClarity", "rackDelayTime2", "rackDelayLevel2",
+                           "rackDelayLevel1", "rackDelayModRate", "rackDelayModDepth"};
+  for (int i = 0; i < 16; ++i)
+    EXPECT_EQ(knobs[static_cast<size_t>(i)].param, order[i])
+        << "knob " << i << " is " << knobs[static_cast<size_t>(i)].param
+           << " -- the paramsFor order the layout derives from changed";
+  // The cell assignment (mirrors NodeView.cpp's rrow[16]/rcol[16]).
+  const int rrow[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1};
+  const int rcol[16] = {0, 1, 2, 3, 5, 6, 7, 8, 0, 1, 2, 4, 4, 3, 5, 6};
+  juce::String grid[2][9];
+  for (int i = 0; i < 16; ++i) {
+    ASSERT_LT(rcol[i], 9) << "knob " << i << " col out of range";
+    ASSERT_FALSE(grid[rrow[i]][rcol[i]].isNotEmpty())
+        << "cell (" << rrow[i] << "," << rcol[i] << ") claimed twice";
+    grid[rrow[i]][rcol[i]] = knobs[static_cast<size_t>(i)].label;
+  }
+  const char* row1[9] = {"Mix", "In", "Out", "Time 1", "Time 2", "Feedback",
+                         "Drive", "HP", "Dark"};
+  for (int c = 0; c < 9; ++c)
+    EXPECT_EQ(grid[0][c].toStdString(), row1[c]) << "row 1 col " << c;
+  const char* row2[7] = {"Bits", "Width", "Clarity", "Level 1", "Level 2",
+                         "Mod Rate", "Mod Depth"};
+  for (int c = 0; c < 7; ++c)
+    EXPECT_EQ(grid[1][c].toStdString(), row2[c]) << "row 2 col " << c;
+}
+
 TEST(StripKnob, ChorusEveryKnob) {
   auto b = itemFor("chorus");
   sweepAll("chorus", b);

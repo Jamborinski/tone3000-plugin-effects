@@ -198,8 +198,9 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
   if (k == "rackDelay")
     return {
         // 80s studio rack delay (see RackDelay.h): a single continuous 20-400
-        // ms time, feedback, drive, the HP/Dark hardware filter pair, and the
-        // 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
+        // ms time, feedback, drive, the HP/Dark hardware filter pair, the
+        // 8/12/16/24-bit A/D depth and the Clarity dither-shaping blend.
+        // 100% wet send/parallel, no dry path.
         {&scales::rackDelayTime(), "rackDelayTime", "Time 1", b.rackDelayTime,
          help::Key::rackDelayTime},
         {&scales::fraction01(), "rackDelayFeedback", "Feedback", b.rackDelayFeedback,
@@ -214,6 +215,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::rackDelayBits},
         {&scales::convWidth(), "rackDelayWidth", "Width", b.rackDelayWidth,
          help::Key::rackDelayWidth},
+        {&scales::convWidth(), "rackDelayClarity", "Clarity", b.rackDelayClarity,
+         help::Key::rackDelayClarity},
         {&scales::rackDelayTime(), "rackDelayTime2", "Time 2", b.rackDelayTime2,
          help::Key::rackDelayTime2},
         {&scales::convWidth(), "rackDelayLevel2", "Level 2", b.rackDelayLevel2,

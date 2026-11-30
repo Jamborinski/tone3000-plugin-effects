@@ -1882,21 +1882,22 @@ inline const KnobScale& rackDelayDark() {
   }();
   return s;
 }
-// Rack Delay Bits face: 3 detents = 8/12/16-bit A/D depth, stored as the 0/1/2
-// value the engine reads. The knob clicks between the three + shows the depth.
+// Rack Delay Bits face: 4 detents = 8/12/16/24-bit A/D depth, stored as the
+// 0/1/2/3 value the engine reads. The knob clicks between the four + shows
+// the depth. 24 = transparent (the engine is float32 = 24-bit mantissa).
 inline const KnobScale& rackDelayBits() {
   static const KnobScale s = [] {
-    const int n = 2;  // 3 detents -> normalised 0, .5, 1
-    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > 2 ? 2 : i); };
-    const char* labels3[3] = {"8", "12", "16"};
+    const int n = 3;  // 4 detents -> normalised 0, 1/3, 2/3, 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > 3 ? 3 : i); };
+    const char* labels4[4] = {"8", "12", "16", "24"};
     KnobScale c;
-    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0..2
+    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0..3
     c.fromDisplay = [n](double d) { return d / n; };
-    c.toStored = [idx](double v) { return (double)idx(v); };  // 0/1/2 (the stored value)
-    c.fromStored = [n](double d) { return juce::jlimit(0.0, 2.0, d) / n; };
-    c.format = [labels3, idx](double v) { return labels3[idx(v)]; };
+    c.toStored = [idx](double v) { return (double)idx(v); };  // 0/1/2/3 (the stored value)
+    c.fromStored = [n](double d) { return juce::jlimit(0.0, 3.0, d) / n; };
+    c.format = [labels4, idx](double v) { return labels4[idx(v)]; };
     c.editText = c.format;
-    c.steps = 3;  // the knob clicks between the three
+    c.steps = 4;  // the knob clicks between the four
     return c;
   }();
   return s;

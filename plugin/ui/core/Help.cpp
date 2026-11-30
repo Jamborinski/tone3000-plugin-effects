@@ -409,7 +409,7 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayDrive] = knobDesktop("Drive", "+0 to +12 dB of gain pushed into the line before the anti-alias stage: 0 = clean, higher pushes the 2x compander and the bit quantization harder for grit. The hotter the input, the more the quantizer chews.");
   t[Key::rackDelayHigh] = knobDesktop("HP", "the hardware high-pass on the rack line: 20-200 Hz. Low (20 Hz) keeps the low end thump in the repeats; high (200 Hz) tins them for a tighter, more distant echo.");
   t[Key::rackDelayDark] = knobDesktop("Dark", "the hardware low-pass on the rack line: 2-12 kHz. High (12 kHz) keeps the repeats bright and crisp; low (2 kHz) rounds and darkens them the way an old transformer does.");
-  t[Key::rackDelayBits] = knobDesktop("Bits", "the A/D bit depth of the line: 8, 12, or 16 bit (with TPDF dither). 16 = cleanest, 12 = the authentic the classic rack delay-style floor, 8 = the heaviest, most crushed character.");
+  t[Key::rackDelayBits] = knobDesktop("Bits", "the A/D bit depth of the line: 8, 12, 16, or 24 bit (with TPDF dither). 24 = transparent (the engine is float32), 16 = cleanest, 12 = the authentic the classic rack delay-style floor, 8 = the heaviest, most crushed character.");
   t[Key::rackDelayWidth] = knobDesktop("Width", "stereo width of the wet: 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
   t[Key::rackDelayTime2] = knobDesktop("Time 2", "Second tap delay time.");
   t[Key::rackDelayLevel1] = knobDesktop("Level 1", "First tap level.");
@@ -420,6 +420,7 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayRate48] = knobDesktop("48k", "Runs the internal line at 48 kHz instead of 24 kHz, preserving more high end.");
   t[Key::rackDelayModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the tap delay time (0.001-1.0 Hz).");
   t[Key::rackDelayModDepth] = knobDesktop("Mod Depth", "LFO wobble depth (0-100%, up to +/-10% of the tap time). 0 = off.");
+  t[Key::rackDelayClarity] = knobDesktop("Clarity", "dither clarity: noise-shapes the quantization dither so its energy moves out of the band. 0 = pure TPDF dither (the authentic floor), 100% = shaped dither (the noise floor drops, the bit-stepping character stays).");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");

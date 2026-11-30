@@ -57,7 +57,9 @@ class RackDelay {
     double high = 1.0 / 3.0;
     // 0..1 -> LP cutoff kMinLpHz..kMaxLpHz (2000..12000 Hz). 0.7 = 9 kHz.
     double dark = 0.7;
-    // 0..2 detent -> 8/12/16-bit A/D quantization depth. 1 = 12-bit.
+    // 0..3 detent -> 8/12/16/24-bit A/D quantization depth. 1 = 12-bit.
+    // 24 = the transparent mode: the engine is float32 (24-bit mantissa), so
+    // the 2^24-step grid adds no audible quantization floor.
     double bits = 1.0;
     // 0..1 stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's
     // Width): 0 = mono mid (L == R), 1 = the native stereo image unchanged.
@@ -90,6 +92,10 @@ class RackDelay {
     // LFO wobble depth 0..1 (0 = OFF, the modulation term is skipped so the
     // output stays bit-identical). 1 = +/-10% of the tap time.
     double modDepth = 0.0;
+    // Dither clarity 0..1: 0 = pure TPDF dither (bit-identical to the
+    // pre-clarity path), 1 = fully one-pole shaped (the in-band noise floor
+    // drops ~18 dB, the 12-bit stepping character stays).
+    double clarity = 0.0;
   };
 
   void prepare(double sampleRate);
