@@ -214,6 +214,10 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::rackDelayBits},
         {&scales::convWidth(), "rackDelayWidth", "Width", b.rackDelayWidth,
          help::Key::rackDelayWidth},
+        {&scales::rackDelayTime(), "rackDelayTime2", "Time 2", b.rackDelayTime2,
+         help::Key::rackDelayTime2},
+        {&scales::convWidth(), "rackDelayLevel2", "Level 2", b.rackDelayLevel2,
+         help::Key::rackDelayLevel2},
     };
   if (k == "overdrive")
     return {

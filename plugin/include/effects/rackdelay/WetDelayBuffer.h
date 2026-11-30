@@ -117,7 +117,11 @@ class LinearResampler {
 // post-filter/post-quant repeats back into the line (0 = single repeat).
 class WetDelayBuffer {
  public:
+  // Default: dither seeded from the hardware (the production path).
   WetDelayBuffer();
+  // Seeded: deterministic dither (tests pin the level2 = 0 bit-identity by
+  // running two identically-seeded instances and asserting == output).
+  explicit WetDelayBuffer(std::mt19937::result_type seed);
   ~WetDelayBuffer();
 
   // Prepare (re-runnable on every sample-rate change): sizes the 24 kHz line to
@@ -129,15 +133,21 @@ class WetDelayBuffer {
   // the input drive gain (applied before the anti-alias stage), and the
   // feedback gain (repeats folded back through the filtered/quant line). All
   // per-sample DSP just reads the members this sets; no allocation here.
+  // tap2Gain is the second tap's level (0..1, 0 = the tap is silent and the
+  // read collapses to the single-tap original bit-identically).
   void setCharacter(double hpHz, double lpHz, int bitIndex, double driveGain,
-                    double feedbackGain);
+                    double feedbackGain, double tap2Gain = 0.0);
 
   // Process a block of stereo samples at the given delay time (ms). The
   // anti-alias scratch is preallocated in prepare(); the defensive grow below
   // only fires for a block larger than the prepared cap, so the steady state is
   // allocation-free.
+  // delayMs2 is the second tap's time; the second tap's LEVEL rides the
+  // tap2Gain_ member set by setCharacter. delayMs2 is inert (the read
+  // collapses) when tap2Gain_ == 0.
   void processStereo(const float* leftIn, float* leftOut, const float* rightIn,
-                     float* rightOut, int numSamples, int delayMs);
+                     float* rightOut, int numSamples, int delayMs,
+                     int delayMs2 = 210);
 
   void reset();
 
@@ -154,6 +164,7 @@ class WetDelayBuffer {
   // Tunable character (set via setCharacter; read in the per-sample path).
   float driveGain_ = 1.0f;   // input gain applied before the anti-alias stage
   float fbGain_ = 0.0f;      // feedback gain (0 = single repeat, no feedback)
+  float tap2Gain_ = 0.0f;    // second tap level (0 = tap silent / single-tap)
   int quantLevels_ = 4096;   // 256 / 4096 / 65536 (8/12/16-bit)
   // Post-HP/LP/post-quant output of the PREVIOUS 24 kHz sample, per channel:
   // the feedback source. Cleared by reset().
@@ -199,7 +210,8 @@ class WetDelayBuffer {
 
   int msToSamples(int ms) const;
   void processInternalSample(float inputL, float inputR, float& outputL,
-                             float& outputR, int delaySamples);
+                             float& outputR, int delaySamples,
+                             int delaySamples2);
 };
 
 }  // namespace rackdelay

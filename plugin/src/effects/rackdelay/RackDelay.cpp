@@ -25,9 +25,14 @@ void RackDelay::setParams(const Params& in) {
   p.dark = juce::jlimit(0.0, 1.0, p.dark);
   p.bits = juce::jlimit(0.0, 2.0, p.bits);
   p.width = juce::jlimit(0.0, 1.0, p.width);
+  p.time2 = juce::jlimit(0.0, 1.0, p.time2);
+  p.level2 = juce::jlimit(0.0, 1.0, p.level2);
   params_ = p;
   delayMs_ = static_cast<int>(
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time));
+  // Second tap time: same 20..400 ms range/scale as Time.
+  delayMs2_ = static_cast<int>(
+      std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time2));
   // Feedback gain capped below 1 (0..0.95). At 0 the delay line writes the raw
   // downsampled input, so the default path is bit-identical to the no-feedback
   // original.
@@ -38,7 +43,7 @@ void RackDelay::setParams(const Params& in) {
   const double hpHz = kMinHpHz + (kMaxHpHz - kMinHpHz) * p.high;
   const double lpHz = kMinLpHz + (kMaxLpHz - kMinLpHz) * p.dark;
   const int bitIndex = static_cast<int>(std::lround(p.bits));  // 0/1/2 -> 8/12/16
-  buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain);
+  buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain, p.level2);
 }
 
 void RackDelay::process(juce::AudioBuffer<float>& buffer) {
@@ -55,7 +60,7 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
   float* outR = isStereo ? buffer.getWritePointer(1) : outL;
 
   if (isStereo) {
-    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_);
+    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_, delayMs2_);
     // Stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's Width):
     // width=1 passes the stereo image through unchanged (the default; the
     // guard keeps it bit-identical to the no-width original), width=0 collapses
@@ -83,10 +88,10 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
       monoScratch_.assign(numSamples, 0.0f);
     static const float kZero = 0.0f;
     if (lane_ > 0) {
-      buffer_.processStereo(&kZero, outL, inL, monoScratch_.data(), numSamples, delayMs_);
+      buffer_.processStereo(&kZero, outL, inL, monoScratch_.data(), numSamples, delayMs_, delayMs2_);
       std::copy(monoScratch_.begin(), monoScratch_.begin() + numSamples, outL);
     } else {
-      buffer_.processStereo(inL, outL, &kZero, monoScratch_.data(), numSamples, delayMs_);
+      buffer_.processStereo(inL, outL, &kZero, monoScratch_.data(), numSamples, delayMs_, delayMs2_);
       // outL already holds the left output (in-place).
     }
   }

@@ -361,6 +361,8 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackDelayDark", block.rackDelayDark, nullptr);
       blockState.setProperty("rackDelayBits", block.rackDelayBits, nullptr);
       blockState.setProperty("rackDelayWidth", block.rackDelayWidth, nullptr);
+      blockState.setProperty("rackDelayTime2", block.rackDelayTime2, nullptr);
+      blockState.setProperty("rackDelayLevel2", block.rackDelayLevel2, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -760,6 +762,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDark", 0.7)));
       block.rackDelayBits = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("rackDelayBits", 1.0)));
       block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 1.0)));
+      // The 2nd-tap fields default when a pre-second-tap save is loaded
+      // (getProperty's default arg covers the missing key): time2 = 210 ms,
+      // level2 = 0 (silent) so an old chain is bit-identical to its original.
+      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 0.5)));
+      block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

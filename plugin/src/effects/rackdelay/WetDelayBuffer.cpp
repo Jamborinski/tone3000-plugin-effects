@@ -7,7 +7,10 @@
 namespace rackdelay {
 
 WetDelayBuffer::WetDelayBuffer()
-    : rng_(std::random_device{}()), ditherDist_(-1.0f, 1.0f) {}
+    : WetDelayBuffer(std::random_device{}()) {}
+
+WetDelayBuffer::WetDelayBuffer(std::mt19937::result_type seed)
+    : rng_(seed), ditherDist_(-1.0f, 1.0f) {}
 
 WetDelayBuffer::~WetDelayBuffer() = default;
 
@@ -48,7 +51,8 @@ void WetDelayBuffer::prepare(double sampleRate, int maxDelayMs) {
 }
 
 void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
-                                  double driveGain, double feedbackGain) {
+                                  double driveGain, double feedbackGain,
+                                  double tap2Gain) {
   highPassL_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
   highPassR_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
   lowPassL_.setCoefficients(kInternalSampleRate, lpHz, OnePoleFilter::Type::LowPass);
@@ -57,11 +61,12 @@ void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
   quantLevels_ = 1 << (clamped * 4 + 8);  // 8/12/16-bit -> 256/4096/65536
   driveGain_ = static_cast<float>(driveGain);
   fbGain_ = static_cast<float>(feedbackGain);
+  tap2Gain_ = static_cast<float>(tap2Gain);
 }
 
 void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
                                    const float* rightIn, float* rightOut,
-                                   int numSamples, int delayMs) {
+                                   int numSamples, int delayMs, int delayMs2) {
   if (bufferL_.empty() || bufferR_.empty() || numSamples <= 0)
     return;
 
@@ -75,6 +80,8 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
   // Delay in samples at the internal rate, clamped to the line's capacity.
   int delaySamples = msToSamples(delayMs);
   delaySamples = std::max(1, std::min(delaySamples, maxSamples_ - 1));
+  int delaySamples2 = msToSamples(delayMs2);
+  delaySamples2 = std::max(1, std::min(delaySamples2, maxSamples_ - 1));
 
   // 1) Anti-alias the input at host rate (drive gain applied to the input first).
   for (int i = 0; i < numSamples; ++i) {
@@ -95,7 +102,7 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
   // 3) Run the internal-rate delay line.
   for (int i = 0; i < internal; ++i)
     processInternalSample(tempDownL_[i], tempDownR_[i], tempDelayedL_[i], tempDelayedR_[i],
-                          delaySamples);
+                          delaySamples, delaySamples2);
 
   // 4) Upsample back to host rate.
   upsamplerL_.upsample(tempDelayedL_.data(), internal, leftOut, numSamples,
@@ -111,16 +118,28 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
 }
 
 void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& outputL,
-                                           float& outputR, int delaySamples) {
+                                           float& outputR, int delaySamples,
+                                           int delaySamples2) {
   int readPos = writePos_ - delaySamples;
   if (readPos < 0)
     readPos += maxSamples_;
+  // Second tap read: same wrap logic as the first (delaySamples2 is clamped to
+  // [1, maxSamples_-1] in processStereo, so a single +maxSamples_ wraps it).
+  int readPos2 = writePos_ - delaySamples2;
+  if (readPos2 < 0)
+    readPos2 += maxSamples_;
 
   bufferL_[writePos_] = inputL + fbGain_ * lastOutL_;
   bufferR_[writePos_] = inputR + fbGain_ * lastOutR_;
 
-  float delayedL = bufferL_[readPos];
-  float delayedR = bufferR_[readPos];
+  // Two taps share one filter chain: tap1 gain is 1.0, tap2 gain is tap2Gain_.
+  // The sum  r1 + tap2Gain_ * r2  collapses to  r1 + 0.0f  when tap2Gain_ == 0,
+  // which equals r1 in IEEE-754 (the +0.0 add is an identity; the -0/+0 sign
+  // case is ==-equal), so the level2 = 0 path is bit-identical to the
+  // single-tap original. The shared crosstalk/HP/LP/quant chain runs once on
+  // the sum below (no per-tap state).
+  float delayedL = bufferL_[readPos] + tap2Gain_ * bufferL_[readPos2];
+  float delayedR = bufferR_[readPos] + tap2Gain_ * bufferR_[readPos2];
 
   // 1% analog L<->R bleed (each channel picks up a little of the other).
   // Simultaneous temporaries: both sides read the pre-bleed values, so the R

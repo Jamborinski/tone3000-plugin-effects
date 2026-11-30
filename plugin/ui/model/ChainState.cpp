@@ -236,6 +236,8 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayDark = num(v["params"], "rackDelayDark", 0.7);
     item.rackDelayBits = num(v["params"], "rackDelayBits", 1.0);
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
+    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 0.5);
+    item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 0.0);
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

@@ -647,11 +647,14 @@ struct ChainBlock {
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
   double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit (1 = 12-bit)
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double rackDelayTime2 = 0.5;         // 0..1 -> 20..400 ms, the SECOND tap's time (default = 210 ms)
+  double rackDelayLevel2 = 0.0;        // 0..1 -> the SECOND tap's level (0 = silent / single-tap)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
-    // {time, feedback, drive, high, dark, bits, width}.
+    // {time, feedback, drive, high, dark, bits, width, time2, level2}.
     return {rackDelayTime, rackDelayFeedback, rackDelayDrive, rackDelayHigh,
-            rackDelayDark, rackDelayBits, rackDelayWidth};
+            rackDelayDark, rackDelayBits, rackDelayWidth, rackDelayTime2,
+            rackDelayLevel2};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)

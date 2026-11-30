@@ -56,6 +56,12 @@ class RackDelay {
     // Width): 0 = mono mid (L == R), 1 = the native stereo image unchanged.
     // Inert on a single (mono-lane) channel.
     double width = 1.0;
+    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (20..400 ms) linearly, the
+    // SECOND tap's time. Default 0.5 maps to 210 ms. Shares the Time range.
+    double time2 = 0.5;
+    // 0..1 -> the SECOND tap's level (its read gain). 0.0 = the tap is silent
+    // and the output is bit-identical to the single-tap original.
+    double level2 = 0.0;
   };
 
   void prepare(double sampleRate);
@@ -81,6 +87,7 @@ class RackDelay {
   // --- Control values (mapped from Params in setParams()) ---
   int lane_ = 0;
   int delayMs_ = 20;  // mapped from params_.time in setParams()
+  int delayMs2_ = 210;  // mapped from params_.time2 in setParams()
 
   double sampleRate_ = 48000.0;
   bool prepared_ = false;
