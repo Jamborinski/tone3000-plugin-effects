@@ -249,7 +249,7 @@ ChainItem parseItem(const juce::var& v) {
     // modRate 0.5 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
     item.rackDelayTime2x = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTime2x", 0.0));
     item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 0.0));
-    item.rackDelayModRate = juce::jlimit(0.05, 20.0, num(v["params"], "rackDelayModRate", 0.5));
+    item.rackDelayModRate = juce::jlimit(0.001, 1.0, num(v["params"], "rackDelayModRate", 0.5));
     item.rackDelayModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayModDepth", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,

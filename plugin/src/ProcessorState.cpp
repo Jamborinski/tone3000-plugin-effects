@@ -788,7 +788,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // modRate 0.5 Hz, modDepth 0 (OFF): an old chain is bit-identical.
       block.rackDelayTime2x = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2x", 0.0)));
       block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 0.0)));
-      block.rackDelayModRate = juce::jlimit(0.05, 20.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.5)));
+      block.rackDelayModRate = juce::jlimit(0.001, 1.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.5)));
       block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before

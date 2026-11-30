@@ -1815,11 +1815,32 @@ inline const KnobScale& rackDelayTime() {
   }();
   return s;
 }
-// Rack Delay Mod Rate face: the LFO wobble speed in real Hz (0.05..20). The
-// display domain IS the stored domain (a real-unit store, like modRateHz), so
-// no toStored/fromStored override is needed; the engine reads the value in Hz.
+// Rack Delay Mod Rate face: the LFO wobble speed in real Hz (0.001..1.0). The
+// 3-decade span is LOG (house pattern, like modRateHz) -- a linear knob would
+// make the useful low end a sliver. The display domain IS the stored domain
+// (a real-unit store, like modRateHz), so no toStored/fromStored override is
+// needed; the engine reads the value in Hz.
 inline const KnobScale& rackDelayModRate() {
-  static const KnobScale s = linear(0.05, 20.0, "Hz", 2);
+  static const KnobScale s = [] {
+    auto hz = [](double n) {
+      return 0.001 * std::pow(1000.0, juce::jlimit(0.0, 1.0, n));
+    };
+    KnobScale c = make(
+        hz,
+        [](double d) {
+          return std::log(std::max(d, 0.001) / 0.001) / std::log(1000.0);
+        },
+        "Hz", 2);
+    // Readout: 3 decimals below 0.01 Hz (0.001 Hz must not read "0.00 Hz"),
+    // 2 decimals across the rest of the range ("0.50 Hz", "1.00 Hz").
+    auto hzText = [hz](double n) {
+      const double v = hz(n);
+      return labels::toFixed(v, v < 0.01 ? 3 : 2);
+    };
+    c.format = [hzText](double n) { return hzText(n) + " Hz"; };
+    c.editText = [hzText](double n) { return hzText(n); };
+    return c;
+  }();
   return s;
 }
 // Rack Delay Drive face: +0..+12 dB input gain, stored as the 0..1 value the

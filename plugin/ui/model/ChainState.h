@@ -226,7 +226,7 @@ struct ChainItem {
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
   double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time)
   double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz)
-  double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.05..20)
+  double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.001..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)

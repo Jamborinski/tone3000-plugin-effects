@@ -418,7 +418,7 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayTap2] = knobDesktop("T2", "Enables or disables tap 2.");
   t[Key::rackDelayTime2x] = knobDesktop("2x", "Doubles the delay time (10-1500 ms becomes 20-3000 ms). The time knob keeps showing the base time.");
   t[Key::rackDelayRate48] = knobDesktop("48k", "Runs the internal line at 48 kHz instead of 24 kHz, preserving more high end.");
-  t[Key::rackDelayModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the tap delay time (0.05-20 Hz).");
+  t[Key::rackDelayModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the tap delay time (0.001-1.0 Hz).");
   t[Key::rackDelayModDepth] = knobDesktop("Mod Depth", "LFO wobble depth (0-100%, up to +/-10% of the tap time). 0 = off.");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");

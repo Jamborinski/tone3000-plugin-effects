@@ -1638,7 +1638,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
     double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time)
     double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz)
-    double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.05..20)
+    double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.001..1.0)
     double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
 
     // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
@@ -3498,7 +3498,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->rackDelayRate48 = juce::jlimit(0.0, 1.0, value);
     block->rackDelay.setParams(block->rackDelayParams());
   } else if (param == "rackDelayModRate") {
-    block->rackDelayModRate = juce::jlimit(0.05, 20.0, value);
+    block->rackDelayModRate = juce::jlimit(0.001, 1.0, value);
     block->rackDelay.setParams(block->rackDelayParams());
   } else if (param == "rackDelayModDepth") {
     block->rackDelayModDepth = juce::jlimit(0.0, 1.0, value);

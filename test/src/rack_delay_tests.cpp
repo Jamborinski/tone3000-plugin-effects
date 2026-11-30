@@ -211,11 +211,11 @@ TEST(RackDelayTest, ParamsClamp) {
   // The tap toggles clamp to the 0/1 button range (mirrors the tapeEcho heads).
   EXPECT_DOUBLE_EQ(d.params().tap1, 0.0);
   EXPECT_DOUBLE_EQ(d.params().tap2, 1.0);
-  // The 2x / 48k buttons clamp to 0/1; modRate to its 0.05..20 Hz range and
+  // The 2x / 48k buttons clamp to 0/1; modRate to its 0.001..1.0 Hz range and
   // modDepth to 0..1.
   EXPECT_DOUBLE_EQ(d.params().time2x, 0.0);
   EXPECT_DOUBLE_EQ(d.params().rate48, 1.0);
-  EXPECT_DOUBLE_EQ(d.params().modRate, 20.0);
+  EXPECT_DOUBLE_EQ(d.params().modRate, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 0.0);
 }
 
@@ -1066,9 +1066,9 @@ TEST(RackDelayTest, ModDepthWandersPeakPosition) {
     d.setParams(p);
     return rdEnginePipe(d, sig);
   };
-  // 5 Hz LFO (200 ms period), depth 1.0 = +/-10% of 160 ms = +/-16 ms.
-  const auto outFlat = run(5.0, 0.0);
-  const auto outMod = run(5.0, 1.0);
+  // 1 Hz LFO (1000 ms period), depth 1.0 = +/-10% of 160 ms = +/-16 ms.
+  const auto outFlat = run(1.0, 0.0);
+  const auto outMod = run(1.0, 1.0);
   const int base = static_cast<int>(160.0 * kFs / 1000.0);
   const int half = static_cast<int>(0.030 * kFs);
   auto deviationSpread = [&](const std::vector<float>& out) {
@@ -1140,7 +1140,7 @@ TEST(RackDelayTest, FullProcessorLoadedNonDefault2x48kModReachesDspOnBoot) {
   ASSERT_FALSE(id.empty());
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2x", 1.0));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayRate48", 1.0));
-  ASSERT_TRUE(src.setBlockParam(id, "rackDelayModRate", 5.0));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayModRate", 1.0));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayModDepth", 0.5));
   juce::MemoryBlock state;
   src.getStateInformation(state);

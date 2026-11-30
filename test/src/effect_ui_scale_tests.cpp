@@ -762,6 +762,56 @@ TEST(ChainRoundTrip, BbdDelayKnobsWrittenViaUiScaleSurviveResync) {
   }
 }
 
+// Rack Delay Mod Rate (rackDelayModRate): a REAL-Hz store on a 3-decade LOG
+// face (0.001..1.0 Hz, 0.5 Hz default). The stored domain IS Hz (no toStored
+// split, like modRateHz), so the knob position round-trips exactly at the key
+// rates, the low end must not read "0.00 Hz", and out-of-range writes clamp
+// to the new 0.001..1.0 Hz range.
+TEST(EffectUiScales, RackDelayModRateLogFaceRoundTrips) {
+  const auto& s = scales::rackDelayModRate();
+  EXPECT_TRUE(near(s.toDisplay(0.0), 0.001)) << "knob lo";
+  EXPECT_TRUE(near(s.toDisplay(1.0), 1.0)) << "knob hi";
+  for (double hz : {0.001, 0.01, 0.1, 0.5, 1.0}) {
+    const double n = knobFromStored(s, hz);
+    EXPECT_TRUE(n >= 0.0 && n <= 1.0) << "knob pos for " << hz << " Hz";
+    EXPECT_TRUE(near(knobToStored(s, n), hz)) << "round trip at " << hz << " Hz";
+  }
+  // The 0.5 Hz default sits just right of centre on the log face.
+  const double nDefault = knobFromStored(s, 0.5);
+  EXPECT_TRUE(nDefault > 0.5 && nDefault < 1.0) << "0.5 Hz default position";
+  // Readout: the low end keeps 3 decimals, the rest 2.
+  EXPECT_EQ(s.format(knobFromStored(s, 0.001)).toStdString(), "0.001 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 0.002)).toStdString(), "0.002 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 0.01)).toStdString(), "0.01 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 0.5)).toStdString(), "0.50 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 1.0)).toStdString(), "1.00 Hz");
+}
+
+TEST(ChainRoundTrip, RackDelayModRateWrittenViaUiScaleSurvivesResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const auto& s = scales::rackDelayModRate();
+  for (double hz : {0.001, 0.01, 0.1, 0.5, 1.0}) {
+    const double stored = knobToStored(s, knobFromStored(s, hz));
+    EXPECT_TRUE(stored >= 0.001 - 1e-9 && stored <= 1.0 + 1e-9) << hz;
+    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayModRate", stored)) << hz;
+    const double back = paramFromState(proc.getChainState(-1), "rackDelayModRate");
+    EXPECT_TRUE(near(back, stored)) << "stored round trip at " << hz;
+    EXPECT_TRUE(near(knobFromStored(s, back), knobFromStored(s, hz)))
+        << "resync knob position at " << hz;
+  }
+  // Out-of-range writes clamp to the 0.001..1.0 Hz range.
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayModRate", 5.0));
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "rackDelayModRate"), 1.0))
+      << "upper clamp";
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayModRate", 0.0001));
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "rackDelayModRate"), 0.001))
+      << "lower clamp";
+}
+
 TEST(ChainRoundTrip, StudioReverbSpaceSelectorSurvivesResync) {
   // The 0/1/2 space-size selector (Tight/Normal/Lush) stores the raw value
   // and must survive the chain-state round trip at all three settings.

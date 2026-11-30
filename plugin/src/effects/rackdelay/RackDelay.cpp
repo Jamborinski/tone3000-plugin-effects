@@ -37,7 +37,7 @@ void RackDelay::setParams(const Params& in) {
   p.tap2 = juce::jlimit(0.0, 1.0, p.tap2);
   p.time2x = juce::jlimit(0.0, 1.0, p.time2x);
   p.rate48 = juce::jlimit(0.0, 1.0, p.rate48);
-  p.modRate = juce::jlimit(0.05, 20.0, p.modRate);
+  p.modRate = juce::jlimit(0.001, 1.0, p.modRate);
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   params_ = p;
   // The 2x button doubles the effective delay (base 10-1500 ms -> 20-3000
