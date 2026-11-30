@@ -213,6 +213,7 @@ struct ChainItem {
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 20..400 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
   double rackDelayTime = 140.0 / 380.0; // 0..1 -> 20..400 ms (default = 160 ms)
+  double rackDelayLevel1 = 1.0;        // 0..1 -> the FIRST tap's level (1 = 100%; 0 = silent / tap 1 off)
   double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
   double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz
@@ -220,7 +221,7 @@ struct ChainItem {
   double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   double rackDelayTime2 = 0.5;         // 0..1 -> 20..400 ms, the SECOND tap's time (default = 210 ms)
-  double rackDelayLevel2 = 0.0;        // 0..1 -> the SECOND tap's level (0 = silent / single-tap)
+  double rackDelayLevel2 = 0.5;        // 0..1 -> the SECOND tap's level (default 50%; T2 OFF by default -> inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.

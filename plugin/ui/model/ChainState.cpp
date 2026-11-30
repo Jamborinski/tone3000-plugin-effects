@@ -230,6 +230,9 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 1.0);
     item.tapeEchoDetune = num(v["params"], "tapeEchoDetune", 0.5);
     item.rackDelayTime = num(v["params"], "rackDelayTime", 140.0 / 380.0);
+    // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
+    // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.
+    item.rackDelayLevel1 = num(v["params"], "rackDelayLevel1", 1.0);
     item.rackDelayFeedback = num(v["params"], "rackDelayFeedback", 0.0);
     item.rackDelayDrive = num(v["params"], "rackDelayDrive", 0.0);
     item.rackDelayHigh = num(v["params"], "rackDelayHigh", 1.0 / 3.0);
@@ -237,7 +240,7 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayBits = num(v["params"], "rackDelayBits", 1.0);
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
     item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 0.5);
-    item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 0.0);
+    item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 0.5);
     // Back-compat: pre-button saves carry no property -> tap1 ON (1), tap2
     // OFF (0) (level2 defaults to 0, so old chains are sonically unchanged).
     item.rackDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap1", 1.0));

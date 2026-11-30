@@ -412,6 +412,7 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayBits] = knobDesktop("Bits", "the A/D bit depth of the line: 8, 12, or 16 bit (with TPDF dither). 16 = cleanest, 12 = the authentic the classic rack delay-style floor, 8 = the heaviest, most crushed character.");
   t[Key::rackDelayWidth] = knobDesktop("Width", "stereo width of the wet: 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
   t[Key::rackDelayTime2] = knobDesktop("Time 2", "Second tap delay time.");
+  t[Key::rackDelayLevel1] = knobDesktop("Level 1", "First tap level.");
   t[Key::rackDelayLevel2] = knobDesktop("Level 2", "Second tap level. 0 mutes the tap.");
   t[Key::rackDelayTap1] = knobDesktop("T1", "Enables or disables tap 1.");
   t[Key::rackDelayTap2] = knobDesktop("T2", "Enables or disables tap 2.");

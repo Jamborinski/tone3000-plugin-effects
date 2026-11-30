@@ -355,6 +355,7 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
+      blockState.setProperty("rackDelayLevel1", block.rackDelayLevel1, nullptr);
       blockState.setProperty("rackDelayFeedback", block.rackDelayFeedback, nullptr);
       blockState.setProperty("rackDelayDrive", block.rackDelayDrive, nullptr);
       blockState.setProperty("rackDelayHigh", block.rackDelayHigh, nullptr);
@@ -758,6 +759,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 140.0 / 380.0)));
+      // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
+      // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.
+      block.rackDelayLevel1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel1", 1.0)));
       block.rackDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayFeedback", 0.0)));
       block.rackDelayDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDrive", 0.0)));
       block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 1.0 / 3.0)));
@@ -766,9 +770,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 1.0)));
       // The 2nd-tap fields default when a pre-second-tap save is loaded
       // (getProperty's default arg covers the missing key): time2 = 210 ms,
-      // level2 = 0 (silent) so an old chain is bit-identical to its original.
+      // level2 = 0.5 (50%). T2 is OFF by default, so an old chain is
+      // sonically unchanged (the tap is gated even with level2 > 0).
       block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 0.5)));
-      block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 0.0)));
+      block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 0.5)));
       // Back-compat: chains saved before the Tap 1/Tap 2 buttons existed
       // carry no property at all -- tap1 loads ON (1) and tap2 loads OFF
       // (0): level2 defaults to 0 too, so an old chain is sonically

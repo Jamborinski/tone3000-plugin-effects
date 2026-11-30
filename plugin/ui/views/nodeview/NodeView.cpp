@@ -1576,11 +1576,19 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       st.addAndMakeVisible(*tbs[i]);
     }
   } else if (k == "rackDelay") {
-    // The two T1/T2 tap toggle buttons sit beside the "Tone" mode bar --
+    // The mode bar shows a TAP SUMMARY of which taps are on, mirroring the
+    // TapeEcho head-summary format ("H1" / "H1+H2" / "No heads") with T1/T2:
+    // "T1" / "T1+T2" / "No taps". It live-updates as the T1/T2 buttons toggle
+    // (refreshModeLine runs on every same-block chain revision).
+    juce::String taps;
+    if (b.rackDelayTap1 >= 0.5) taps += "T1";
+    if (b.rackDelayTap2 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T2"; }
+    if (taps.isEmpty()) taps = "No taps";
+    modeLine = taps;
+    // The two T1/T2 tap toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
     // TapeEcho H1/H2/H3/Rev/Sync heads above. The taps are the routing
-    // controls; the bar itself keeps the generic "Tone" line.
-    modeLine = "Tone";
+    // controls; the bar reflects their state.
     juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
     const char* tparams[2] = {"rackDelayTap1", "rackDelayTap2"};
     const char* tlabels[2] = {"T1", "T2"};
@@ -1854,6 +1862,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
              && (b.effectKind == "springReverb" || b.effectKind == "oceanReverb")) {
     // Spring/Ocean Reverb: 3 trio + 10 effect = 13 knobs in a 2-row strip (the
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
+    kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "rackDelay") {
+    // Rack Delay: 3 trio + 10 effect = 13 knobs in a 2-row strip of 9 (the
+    // n>=12 / perRow=9 branch in layoutStripKnobs handles the 2x9 layout).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E

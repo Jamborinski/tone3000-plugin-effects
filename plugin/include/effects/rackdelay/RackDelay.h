@@ -41,6 +41,11 @@ class RackDelay {
     // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (20..400 ms) linearly.
     // Default (140.0/380.0) maps to 160 ms.
     double time = 140.0 / 380.0;
+    // 0..1 -> the FIRST tap's level (its read gain). 1.0 (default) = 100%: the
+    // 1.0f * r1 == r1 identity keeps the default path bit-identical to the
+    // pre-level1 read; 0.0 silences the first tap (equivalent to T1 off).
+    // Symmetric to level2 (the second tap's level) so both taps have a level.
+    double level1 = 1.0;
     // 0..1 -> feedback gain 0.0..kMaxFeedbackGain (repeats fed back through the
     // 24 kHz/quant path). 0 = single repeat (the original behaviour).
     double feedback = 0.0;
@@ -59,9 +64,10 @@ class RackDelay {
     // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (20..400 ms) linearly, the
     // SECOND tap's time. Default 0.5 maps to 210 ms. Shares the Time range.
     double time2 = 0.5;
-    // 0..1 -> the SECOND tap's level (its read gain). 0.0 = the tap is silent
-    // and the output is bit-identical to the single-tap original.
-    double level2 = 0.0;
+    // 0..1 -> the SECOND tap's level (its read gain). Default 0.5 (50%). T2 is
+    // OFF by default, so the tap is gated and the output is bit-identical to
+    // the single-tap original until the Tap 2 button is turned on.
+    double level2 = 0.5;
     // 0/1: Tap 1 enable (the main delay). 1 (default) = on; 0 = the whole
     // output is silenced (no echoes). Button, not a knob (mirrors the
     // TapeEcho head toggles).

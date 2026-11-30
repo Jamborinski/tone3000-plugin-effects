@@ -19,6 +19,7 @@ void RackDelay::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
 void RackDelay::setParams(const Params& in) {
   Params p = in;
   p.time = juce::jlimit(0.0, 1.0, p.time);
+  p.level1 = juce::jlimit(0.0, 1.0, p.level1);
   p.feedback = juce::jlimit(0.0, 1.0, p.feedback);
   p.drive = juce::jlimit(0.0, 1.0, p.drive);
   p.high = juce::jlimit(0.0, 1.0, p.high);
@@ -46,10 +47,11 @@ void RackDelay::setParams(const Params& in) {
   const double lpHz = kMinLpHz + (kMaxLpHz - kMinLpHz) * p.dark;
   const int bitIndex = static_cast<int>(std::lround(p.bits));  // 0/1/2 -> 8/12/16
   // Tap enable gates (the Tap 1/Tap 2 buttons): effective read gains. The
-  // defaults (tap1 = 1, tap2 = 1) yield 1.0f * r1 + level2 * r2, bit-identical
-  // to the pre-gate read (1.0f * r == r and r + 0.0f * r2 == r are exact in
-  // IEEE-754).
-  const float tap1Gain = (p.tap1 >= 0.5) ? 1.0f : 0.0f;
+  // defaults (tap1 = 1, level1 = 1, tap2 = 1) yield 1.0f * r1 + level2 * r2,
+  // bit-identical to the pre-gate read (1.0f * r == r and r + 0.0f * r2 == r
+  // are exact in IEEE-754). tap1 rides level1 (0 = the tap is silenced, like
+  // T1 off); tap2 rides level2.
+  const float tap1Gain = (p.tap1 >= 0.5) ? static_cast<float>(p.level1) : 0.0f;
   const float tap2Gain = (p.tap2 >= 0.5) ? static_cast<float>(p.level2) : 0.0f;
   buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain, tap2Gain, tap1Gain);
 }

@@ -135,9 +135,9 @@ class WetDelayBuffer {
   // per-sample DSP just reads the members this sets; no allocation here.
   // tap2Gain is the second tap's level (0..1, 0 = the tap is silent and the
   // read collapses to the single-tap original bit-identically). tap1Gain is
-  // the first tap's enable gate (1.0 = on / the default single-tap read, 0.0
-  // = the whole output is silenced); 1.0f * r1 == r1 is exact in IEEE-754, so
-  // the default path stays bit-identical to the pre-gate read.
+  // the first tap's level (0..1, the level1 param; 1.0 = the default single-
+  // tap read, 0.0 = the whole output is silenced); 1.0f * r1 == r1 is exact in
+  // IEEE-754, so the default path stays bit-identical to the pre-gate read.
   void setCharacter(double hpHz, double lpHz, int bitIndex, double driveGain,
                     double feedbackGain, double tap2Gain = 0.0,
                     double tap1Gain = 1.0);

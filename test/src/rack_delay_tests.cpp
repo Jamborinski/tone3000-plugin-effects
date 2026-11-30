@@ -184,6 +184,7 @@ TEST(RackDelayTest, ParamsClamp) {
   d.prepare(kFs);
   RackDelay::Params p;
   p.time = 5.0;
+  p.level1 = -0.5;
   p.feedback = -3.0;
   p.drive = 9.0;
   p.high = -1.0;
@@ -195,6 +196,7 @@ TEST(RackDelayTest, ParamsClamp) {
   p.tap2 = 7.0;
   d.setParams(p);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().level1, 0.0);
   EXPECT_DOUBLE_EQ(d.params().feedback, 0.0);
   EXPECT_DOUBLE_EQ(d.params().drive, 1.0);
   EXPECT_DOUBLE_EQ(d.params().high, 0.0);
@@ -599,16 +601,66 @@ TEST(RackDelayTest, BothTapsOffProduceNoEchoes) {
   EXPECT_LT(peak2, 0.01f) << "210 ms tap should be silent with both taps off";
 }
 
+// --- Level 1 (first tap's read gain, mirrors Level 2) --------------------
+
+// (1) level1 scales the first tap's echo amplitude: at 100% (default) the 160
+// ms echo is full; at 50% it is ~half the peak. The 210 ms tap (T2 off by
+// default) stays silent throughout.
+TEST(RackDelayTest, Level1ScalesFirstTapAmplitude) {
+  const auto in = burstThenSilence();
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const auto peakAt = [&](RackDelay& d) {
+    return windowPeak(rdEnginePipe(d, in), c1 - w / 2, c1 + w / 2);
+  };
+
+  RackDelay full;
+  full.prepare(kFs);  // level1 = 1.0 (default)
+  const float p100 = peakAt(full);
+
+  RackDelay half;
+  half.prepare(kFs);
+  RackDelay::Params p = half.params();
+  p.level1 = 0.5;
+  half.setParams(p);
+  const float p50 = peakAt(half);
+
+  std::cout << "  [level1] 100%=" << p100 << " 50%=" << p50 << std::endl;
+  EXPECT_GT(p100, 0.05f) << "100% first-tap echo missing";
+  // 50% level ~ half the 100% peak (the shared chain is linear on the read,
+  // so the ratio is ~0.5 within the quantize floor).
+  EXPECT_GT(p50, 0.35f * p100) << "50% level did not scale the first tap down";
+  EXPECT_LT(p50, 0.65f * p100) << "50% level is not ~half the 100% peak";
+}
+
+// (2) level1 = 0 silences the first tap entirely (equivalent to the T1 button
+// off): the 160 ms echo drops to the quantized floor even with T1 left ON.
+TEST(RackDelayTest, Level1ZeroSilencesFirstTap) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p = d.params();
+  p.level1 = 0.0;  // T1 left ON, but its level is 0 -> the first tap is silent
+  d.setParams(p);
+  const auto out = rdEnginePipe(d, burstThenSilence());
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
+  std::cout << "  [level1-zero] peak1(185ms)=" << peak1 << std::endl;
+  EXPECT_LT(peak1, 0.01f) << "the 160 ms tap should be silent at level1 = 0";
+}
+
 // (8) FRESH-DEFAULT contract: a new block (no setParams push) carries
 // tap1 = 1 / tap2 = 0, so only the 160 ms tap-1 echo is present. level2 is
 // turned to 0.8 WITHOUT touching tap2, proving the gate (not the level)
 // silences the 210 ms tap in the default state.
 TEST(RackDelayTest, DefaultsProduceOnlyTap1Echo) {
-  // The stored defaults: T1 on, T2 off.
+  // The stored defaults: T1 on, T2 off, level1 = 100%, level2 = 50% (inert
+  // while T2 is gated off).
   const RackDelay::Params dflt;
   EXPECT_DOUBLE_EQ(dflt.tap1, 1.0);
   EXPECT_DOUBLE_EQ(dflt.tap2, 0.0);
-  EXPECT_DOUBLE_EQ(dflt.level2, 0.0);
+  EXPECT_DOUBLE_EQ(dflt.level1, 1.0);
+  EXPECT_DOUBLE_EQ(dflt.level2, 0.5);
 
   RackDelay d;
   d.prepare(kFs);  // NO setParams: the startup state must already be tap-1-only
@@ -703,6 +755,75 @@ TEST(RackDelayTest, LegacyStateWithoutTapFieldsLoadsTap2Off) {
       << "tap-1 echo missing -- pre-button saves keep the main tap ON";
   EXPECT_LT(tap2, 0.03f)
       << "the T2 gate should load OFF for pre-button saves";
+}
+
+// Back-compat: a saved block whose state carries NO rackDelayLevel1 property
+// (a pre-level1 save) loads level1 = 1.0 (100%) through the full restore path
+// -- sonically unchanged, so the 160 ms tap-1 echo is present at full
+// amplitude. The blob is re-parsed, the property stripped from the block tree,
+// and the state re-saved in the raw (flag 0) format the loader accepts.
+TEST(RackDelayTest, LegacyStateWithoutLevel1LoadsFull) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  // Re-parse the blob (magic 'T3KB' + format flag + raw/gzip ValueTree
+  // payload -- the same layout ProcessorState.cpp writes).
+  const auto* p = static_cast<const uint8_t*>(state.getData());
+  const size_t total = state.getSize();
+  juce::MemoryBlock raw;
+  if (p[4] == 0) {
+    raw = juce::MemoryBlock(p + 5, total - 5);
+  } else if (p[4] == 1) {
+    int64_t rawSize = 0;
+    for (int i = 0; i < 8; ++i)
+      rawSize |= static_cast<int64_t>(p[5 + i]) << (8 * i);
+    juce::MemoryInputStream in(p + 13, total - 13, false);
+    juce::GZIPDecompressorInputStream gz(
+        &in, false, juce::GZIPDecompressorInputStream::zlibFormat, rawSize);
+    juce::MemoryOutputStream decompressed(rawSize > 0 ? rawSize : 256);
+    decompressed.writeFromInputStream(gz, -1);
+    raw = decompressed.getMemoryBlock();
+  }
+  juce::ValueTree stateTree = juce::ValueTree::readFromData(
+      static_cast<const char*>(raw.getData()), raw.getSize());
+  ASSERT_TRUE(stateTree.isValid());
+  const auto blocks = stateTree.getChildWithName("ChainSnapshot")
+                          .getChildWithName("ChainBlocks");
+  ASSERT_GE(blocks.getNumChildren(), 1);
+  auto blockTree = blocks.getChild(0);
+  ASSERT_TRUE(blockTree.hasProperty("rackDelayLevel1"));
+  blockTree.removeProperty("rackDelayLevel1", nullptr);
+
+  juce::MemoryOutputStream treeOut;
+  stateTree.writeToStream(treeOut);
+  juce::MemoryBlock legacy;
+  juce::MemoryOutputStream out(legacy, false);
+  const char magic[4] = {'T', '3', 'K', 'B'};
+  out.write(magic, 4);
+  out.writeByte(0);  // flag 0 = raw tree bytes
+  out.write(treeOut.getData(), treeOut.getDataSize());
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(legacy.getData(), static_cast<int>(legacy.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  auto inSig = burstThenSilence();
+  const auto outSig = pipe(proc, inSig);
+  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
+  const int w = static_cast<int>(0.015 * kFs);
+  const float tap1 = windowPeak(outSig, dTap1 - w, dTap1 + w);
+  std::cout << "  [legacy-level1] tap1(160ms)=" << tap1 << std::endl;
+  // If level1 had loaded 0 (the bug) the tap-1 echo would be silent; a present
+  // echo at full amplitude proves it loaded 1.0 (100%).
+  EXPECT_GT(tap1, 0.05f)
+      << "tap-1 echo missing -- pre-level1 saves should load level1 = 1.0";
 }
 
 // A saved chain with the Tap 2 button OFF (a non-default 0/1 toggle) must
