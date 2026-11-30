@@ -238,9 +238,10 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
     item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 0.5);
     item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 0.0);
-    // Back-compat: pre-button saves carry no property -> ON (1), not 0.
+    // Back-compat: pre-button saves carry no property -> tap1 ON (1), tap2
+    // OFF (0) (level2 defaults to 0, so old chains are sonically unchanged).
     item.rackDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap1", 1.0));
-    item.rackDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap2", 1.0));
+    item.rackDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap2", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

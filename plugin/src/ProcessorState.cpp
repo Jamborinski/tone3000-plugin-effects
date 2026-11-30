@@ -770,10 +770,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 0.5)));
       block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 0.0)));
       // Back-compat: chains saved before the Tap 1/Tap 2 buttons existed
-      // carry no property at all -- they must load ON (1), not 0, or old
-      // Rack Delay blocks would go silent.
+      // carry no property at all -- tap1 loads ON (1) and tap2 loads OFF
+      // (0): level2 defaults to 0 too, so an old chain is sonically
+      // unchanged.
       block.rackDelayTap1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap1", 1.0)));
-      block.rackDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap2", 1.0)));
+      block.rackDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap2", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

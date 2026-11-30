@@ -295,9 +295,11 @@ TEST(RackDelayTest, FullProcessorRestoredStateBeforeAudioStarts) {
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
   // Non-default 2nd tap: time2 -> 320 ms, level2 0.8 (on). The restored block
-  // must carry these to the DSP via the funnel on boot.
+  // must carry these to the DSP via the funnel on boot. tap2 is set
+  // explicitly: T2 is OFF by default since the button change.
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 300.0 / 380.0));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 1.0));
   juce::MemoryBlock state;
   src.getStateInformation(state);
   ASSERT_GT(state.getSize(), 0u);
@@ -327,9 +329,11 @@ TEST(RackDelayTest, FullProcessorRestoredStateAfterAudioStarted) {
   src.prepareToPlay(kFs, kBlock);
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
-  // Non-default 2nd tap: time2 -> 320 ms, level2 0.8 (on).
+  // Non-default 2nd tap: time2 -> 320 ms, level2 0.8 (on). tap2 is set
+  // explicitly: T2 is OFF by default since the button change.
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 300.0 / 380.0));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 1.0));
   juce::MemoryBlock state;
   src.getStateInformation(state);
   ASSERT_GT(state.getSize(), 0u);
@@ -464,6 +468,7 @@ TEST(RackDelayTest, SecondTapAtDistinctTimeProducesTwoPeaks) {
   d.prepare(kFs);
   RackDelay::Params p;
   p.level2 = 0.8;  // tap2 on
+  p.tap2 = 1.0;    // explicit: T2 is OFF by default since the button change
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
   // Echo centres: the 50 ms burst delayed to each tap, centred at +25 ms.
@@ -507,6 +512,7 @@ TEST(RackDelayTest, BothTapsWithFeedbackProduceGenerations) {
   RackDelay::Params p;
   p.feedback = 0.5;
   p.level2 = 0.8;
+  p.tap2 = 1.0;  // explicit: T2 is OFF by default since the button change
   d.setParams(p);
   auto in = burstThenSilence();
   in.resize(kFs);  // 1 s: the 420 ms generation is in range
@@ -556,6 +562,7 @@ TEST(RackDelayTest, Tap1ButtonOffSilencesOnlyFirstTap) {
   d.prepare(kFs);
   RackDelay::Params p;
   p.level2 = 0.8;
+  p.tap2 = 1.0;  // explicit: T2 is OFF by default since the button change
   p.tap1 = 0.0;  // the Tap 1 button is OFF -> only the first tap is gated
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
@@ -590,6 +597,112 @@ TEST(RackDelayTest, BothTapsOffProduceNoEchoes) {
             << std::endl;
   EXPECT_LT(peak1, 0.01f) << "160 ms tap should be silent with both taps off";
   EXPECT_LT(peak2, 0.01f) << "210 ms tap should be silent with both taps off";
+}
+
+// (8) FRESH-DEFAULT contract: a new block (no setParams push) carries
+// tap1 = 1 / tap2 = 0, so only the 160 ms tap-1 echo is present. level2 is
+// turned to 0.8 WITHOUT touching tap2, proving the gate (not the level)
+// silences the 210 ms tap in the default state.
+TEST(RackDelayTest, DefaultsProduceOnlyTap1Echo) {
+  // The stored defaults: T1 on, T2 off.
+  const RackDelay::Params dflt;
+  EXPECT_DOUBLE_EQ(dflt.tap1, 1.0);
+  EXPECT_DOUBLE_EQ(dflt.tap2, 0.0);
+  EXPECT_DOUBLE_EQ(dflt.level2, 0.0);
+
+  RackDelay d;
+  d.prepare(kFs);  // NO setParams: the startup state must already be tap-1-only
+  RackDelay::Params p = d.params();
+  p.level2 = 0.8;  // level knob on, T2 button left at its (off) default
+  d.setParams(p);
+  const auto out = rdEnginePipe(d, burstThenSilence());
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
+  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
+  const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
+  std::cout << "  [defaults] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+            << std::endl;
+  EXPECT_GT(peak1, 0.05f) << "tap-1 echo missing in the default state";
+  EXPECT_LT(peak2, 0.01f)
+      << "210 ms tap should be gated by the T2-off default even with level2 = 0.8";
+}
+
+// (9) Back-compat: a saved block whose state carries NO rackDelayTap1/
+// rackDelayTap2 properties (pre-button save) loads tap1 = 1 (ON) and
+// tap2 = 0 (OFF) through the full restore path -- sonically unchanged,
+// because level2 defaults to 0 as well. The blob is re-parsed, the two
+// properties stripped from the block tree, and the state re-saved in the
+// raw (flag 0) format the loader accepts.
+TEST(RackDelayTest, LegacyStateWithoutTapFieldsLoadsTap2Off) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 300.0 / 380.0));  // -> 320 ms
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  // Re-parse the blob (magic 'T3KB' + format flag + raw/gzip ValueTree
+  // payload -- the same layout ProcessorState.cpp writes).
+  const auto* p = static_cast<const uint8_t*>(state.getData());
+  const size_t total = state.getSize();
+  juce::MemoryBlock raw;
+  if (p[4] == 0) {
+    raw = juce::MemoryBlock(p + 5, total - 5);
+  } else if (p[4] == 1) {
+    int64_t rawSize = 0;
+    for (int i = 0; i < 8; ++i)
+      rawSize |= static_cast<int64_t>(p[5 + i]) << (8 * i);
+    juce::MemoryInputStream in(p + 13, total - 13, false);
+    juce::GZIPDecompressorInputStream gz(
+        &in, false, juce::GZIPDecompressorInputStream::zlibFormat, rawSize);
+    juce::MemoryOutputStream decompressed(rawSize > 0 ? rawSize : 256);
+    decompressed.writeFromInputStream(gz, -1);
+    raw = decompressed.getMemoryBlock();
+  }
+  juce::ValueTree stateTree = juce::ValueTree::readFromData(
+      static_cast<const char*>(raw.getData()), raw.getSize());
+  ASSERT_TRUE(stateTree.isValid());
+  const auto blocks = stateTree.getChildWithName("ChainSnapshot")
+                          .getChildWithName("ChainBlocks");
+  ASSERT_GE(blocks.getNumChildren(), 1);
+  auto blockTree = blocks.getChild(0);
+  ASSERT_TRUE(blockTree.hasProperty("rackDelayTap2"));
+  blockTree.removeProperty("rackDelayTap1", nullptr);
+  blockTree.removeProperty("rackDelayTap2", nullptr);
+
+  juce::MemoryOutputStream treeOut;
+  stateTree.writeToStream(treeOut);
+  juce::MemoryBlock legacy;
+  juce::MemoryOutputStream out(legacy, false);
+  const char magic[4] = {'T', '3', 'K', 'B'};
+  out.write(magic, 4);
+  out.writeByte(0);  // flag 0 = raw tree bytes
+  out.write(treeOut.getData(), treeOut.getDataSize());
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(legacy.getData(), static_cast<int>(legacy.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  auto inSig = burstThenSilence();
+  inSig.resize(kFs);  // 1 s: the 320 ms 2nd-tap echo would be in range
+  const auto outSig = pipe(proc, inSig);
+  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
+  const int dTap2 = static_cast<int>(320.0 * kFs / 1000.0);            // 320 ms
+  const int w = static_cast<int>(0.015 * kFs);
+  const float tap1 = windowPeak(outSig, dTap1 - w, dTap1 + w);
+  const float tap2 = windowPeak(outSig, dTap2 - w, dTap2 + w);
+  std::cout << "  [legacy-load] tap1(160ms)=" << tap1
+            << " tap2(320ms)=" << tap2 << std::endl;
+  EXPECT_GT(tap1, 0.03f)
+      << "tap-1 echo missing -- pre-button saves keep the main tap ON";
+  EXPECT_LT(tap2, 0.03f)
+      << "the T2 gate should load OFF for pre-button saves";
 }
 
 // A saved chain with the Tap 2 button OFF (a non-default 0/1 toggle) must
@@ -645,11 +758,13 @@ TEST(RackDelayTest, FullProcessorLoadedNonDefaultFeedbackRepeatsOnBoot) {
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
   // Non-default: time 0.5 -> 210 ms, feedback 0.5 -> ~0.475 gain repeats,
-  // time2 -> 320 ms, level2 0.8 -> the 2nd tap is on.
+  // time2 -> 320 ms, level2 0.8 -> the 2nd tap is on. tap2 is set
+  // explicitly: T2 is OFF by default since the button change.
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime", 0.5));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayFeedback", 0.5));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 300.0 / 380.0));  // -> 320 ms
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 1.0));
   juce::MemoryBlock state;
   src.getStateInformation(state);
   ASSERT_GT(state.getSize(), 0u);

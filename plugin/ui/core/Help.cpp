@@ -413,8 +413,8 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayWidth] = knobDesktop("Width", "stereo width of the wet: 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
   t[Key::rackDelayTime2] = knobDesktop("Time 2", "Second tap delay time.");
   t[Key::rackDelayLevel2] = knobDesktop("Level 2", "Second tap level. 0 mutes the tap.");
-  t[Key::rackDelayTap1] = knobDesktop("Tap 1", "Enables or disables the first tap.");
-  t[Key::rackDelayTap2] = knobDesktop("Tap 2", "Enables or disables the second tap.");
+  t[Key::rackDelayTap1] = knobDesktop("T1", "Enables or disables tap 1.");
+  t[Key::rackDelayTap2] = knobDesktop("T2", "Enables or disables tap 2.");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");
