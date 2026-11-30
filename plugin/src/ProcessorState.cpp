@@ -370,7 +370,7 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackDelayRate48", block.rackDelayRate48, nullptr);
       blockState.setProperty("rackDelayModRate", block.rackDelayModRate, nullptr);
       blockState.setProperty("rackDelayModDepth", block.rackDelayModDepth, nullptr);
-      blockState.setProperty("rackDelayClarity", block.rackDelayClarity, nullptr);
+      blockState.setProperty("rackDelayNoise", block.rackDelayNoise, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -786,14 +786,14 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayTap1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap1", 1.0)));
       block.rackDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap2", 0.0)));
       // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
-      // modRate 0.5 Hz, modDepth 0 (OFF): an old chain is bit-identical.
+      // modRate 0.05 Hz, modDepth 0 (OFF): an old chain is bit-identical.
       block.rackDelayTime2x = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2x", 0.0)));
       block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 0.0)));
-      block.rackDelayModRate = juce::jlimit(0.001, 1.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.5)));
+      block.rackDelayModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.05)));
       block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.0)));
-      // Back-compat: pre-clarity saves carry no property -> clarity 0 (pure
-      // TPDF dither): an old chain is bit-identical.
-      block.rackDelayClarity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayClarity", 0.0)));
+      // Back-compat: pre-noise saves carry no property -> noise 0 (fully
+      // shaped, the clean floor).
+      block.rackDelayNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayNoise", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

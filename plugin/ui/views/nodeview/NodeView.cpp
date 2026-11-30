@@ -1879,7 +1879,7 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   } else if (b.isEffect && b.effectKind == "rackDelay") {
     // Rack Delay: 3 trio + 13 effect = 16 knobs in a 2-row strip of 9 (the
     // n==16 explicit-cell branch in layoutStripKnobs lays out the vertically
-    // paired Time/Level knobs; Clarity sits beside Width on row 2).
+    // paired Time/Level knobs; Noise sits beside Width on row 2).
     kMaxKnobs = 16;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E
@@ -2569,14 +2569,14 @@ void NodeView::layoutStripKnobs() {
     if (rackDelayStrip && n == 16) {
       // Rack Delay (16 knobs): VERTICALLY-PAIRED tap controls. Time 1 / Time 2
       // sit side by side on row 1 (cols 3/4) with Level 1 / Level 2 DIRECTLY
-      // beneath them on row 2 (cols 3/4); Clarity lands beside Width on row 2
+      // beneath them on row 2 (cols 3/4); Noise lands beside Width on row 2
       // (col 2) and Mod Rate / Mod Depth take the remaining free row-2 cells.
       // This is explicit cell assignment (not row-major fill). Knob order is
       // the paramsFor list: 0 Mix, 1 In, 2 Out, 3 Time1, 4 Feedback, 5 Drive,
-      // 6 HP, 7 Dark, 8 Bits, 9 Width, 10 Clarity, 11 Time2, 12 Level2,
+      // 6 HP, 7 Dark, 8 Bits, 9 Width, 10 Noise, 11 Time2, 12 Level2,
       // 13 Level1, 14 ModRate, 15 ModDepth.
       //   row 1: Mix In Out Time1 Time2 Feedback Drive HP Dark  (cols 0-8)
-      //   row 2: Bits Width Clarity Level1 Level2 ModRate ModDepth (cols 0-6)
+      //   row 2: Bits Width Noise Level1 Level2 ModRate ModDepth (cols 0-6)
       const int rrow[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1};
       const int rcol[16] = {0, 1, 2, 3, 5, 6, 7, 8, 0, 1, 2, 4, 4, 3, 5, 6};
       for (int i = 0; i < n; ++i) {

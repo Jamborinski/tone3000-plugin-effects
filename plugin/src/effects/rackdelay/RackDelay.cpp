@@ -37,9 +37,9 @@ void RackDelay::setParams(const Params& in) {
   p.tap2 = juce::jlimit(0.0, 1.0, p.tap2);
   p.time2x = juce::jlimit(0.0, 1.0, p.time2x);
   p.rate48 = juce::jlimit(0.0, 1.0, p.rate48);
-  p.modRate = juce::jlimit(0.001, 1.0, p.modRate);
+  p.modRate = juce::jlimit(0.01, 1.0, p.modRate);
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
-  p.clarity = juce::jlimit(0.0, 1.0, p.clarity);
+  p.noise = juce::jlimit(0.0, 1.0, p.noise);
   params_ = p;
   // The 2x button doubles the effective delay (base 10-1500 ms -> 20-3000
   // ms); the knob keeps showing the BASE time.
@@ -77,7 +77,7 @@ void RackDelay::setParams(const Params& in) {
   const float tap1Gain = (p.tap1 >= 0.5) ? static_cast<float>(p.level1) : 0.0f;
   const float tap2Gain = (p.tap2 >= 0.5) ? static_cast<float>(p.level2) : 0.0f;
   buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain, tap2Gain,
-                       tap1Gain, p.clarity);
+                       tap1Gain, p.noise);
   // Triangle-LFO wobble (shared across both taps). modDepth = 0 makes the LFO
   // term contribute exactly nothing, keeping the default bit-identical.
   buffer_.setModulation(p.modRate, p.modDepth);

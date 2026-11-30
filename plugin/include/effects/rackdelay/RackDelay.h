@@ -87,15 +87,15 @@ class RackDelay {
     // 0/1: the 48k button. 0 (default) = the internal line runs at 24 kHz;
     // 1 = it runs at 48 kHz (wider anti-alias band, more high end preserved).
     double rate48 = 0.0;
-    // LFO wobble speed in Hz (0.05..20, real-unit store). Default 0.5.
-    double modRate = 0.5;
+    // LFO wobble speed in Hz (0.01..1.0, real-unit store). Default 0.05.
+    double modRate = 0.05;
     // LFO wobble depth 0..1 (0 = OFF, the modulation term is skipped so the
     // output stays bit-identical). 1 = +/-10% of the tap time.
     double modDepth = 0.0;
-    // Dither clarity 0..1: 0 = pure TPDF dither (bit-identical to the
-    // pre-clarity path), 1 = fully one-pole shaped (the in-band noise floor
-    // drops ~18 dB, the 12-bit stepping character stays).
-    double clarity = 0.0;
+    // Dither noise 0..1: 0 = fully one-pole shaped (clean -- the in-band
+    // noise floor drops ~18 dB), 1 = pure TPDF dither (bit-identical to the
+    // pre-noise path, the original 12-bit floor). Default 0 (cleanest).
+    double noise = 0.0;
   };
 
   void prepare(double sampleRate);

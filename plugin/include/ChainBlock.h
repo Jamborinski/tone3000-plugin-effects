@@ -654,18 +654,18 @@ struct ChainBlock {
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
   double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time, 10-1500 -> 20-3000 ms)
   double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz, 0 = 24 kHz)
-  double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.001..1.0)
+  double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF, bit-identical)
-  double rackDelayClarity = 0.0;       // 0..1: dither clarity (0 = pure TPDF, bit-identical; 1 = shaped, floor drops ~18 dB)
+  double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
-    //  level2, tap1, tap2, time2x, rate48, modRate, modDepth, clarity}.
+    //  level2, tap1, tap2, time2x, rate48, modRate, modDepth, noise}.
     return {rackDelayTime, rackDelayLevel1, rackDelayFeedback, rackDelayDrive,
             rackDelayHigh, rackDelayDark, rackDelayBits, rackDelayWidth,
             rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2,
             rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth,
-            rackDelayClarity};
+            rackDelayNoise};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)

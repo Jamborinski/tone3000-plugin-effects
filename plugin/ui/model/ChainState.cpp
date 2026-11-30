@@ -246,14 +246,14 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap1", 1.0));
     item.rackDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap2", 0.0));
     // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
-    // modRate 0.5 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
+    // modRate 0.05 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
     item.rackDelayTime2x = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTime2x", 0.0));
     item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 0.0));
-    item.rackDelayModRate = juce::jlimit(0.001, 1.0, num(v["params"], "rackDelayModRate", 0.5));
+    item.rackDelayModRate = juce::jlimit(0.01, 1.0, num(v["params"], "rackDelayModRate", 0.05));
     item.rackDelayModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayModDepth", 0.0));
-    // Back-compat: pre-clarity saves carry no property -> clarity 0 (pure
-    // TPDF dither): an old chain is bit-identical.
-    item.rackDelayClarity = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayClarity", 0.0));
+    // Back-compat: pre-noise saves carry no property -> noise 0 (fully
+    // shaped, the clean floor).
+    item.rackDelayNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayNoise", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

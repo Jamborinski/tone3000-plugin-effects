@@ -762,27 +762,29 @@ TEST(ChainRoundTrip, BbdDelayKnobsWrittenViaUiScaleSurviveResync) {
   }
 }
 
-// Rack Delay Mod Rate (rackDelayModRate): a REAL-Hz store on a 3-decade LOG
-// face (0.001..1.0 Hz, 0.5 Hz default). The stored domain IS Hz (no toStored
+// Rack Delay Mod Rate (rackDelayModRate): a REAL-Hz store on a 2-decade LOG
+// face (0.01..1.0 Hz, 0.05 Hz default). The stored domain IS Hz (no toStored
 // split, like modRateHz), so the knob position round-trips exactly at the key
-// rates, the low end must not read "0.00 Hz", and out-of-range writes clamp
-// to the new 0.001..1.0 Hz range.
+// rates, the minimum reads cleanly "0.01 Hz" (never "0.00"), and out-of-range
+// writes clamp to the 0.01..1.0 Hz range.
 TEST(EffectUiScales, RackDelayModRateLogFaceRoundTrips) {
   const auto& s = scales::rackDelayModRate();
-  EXPECT_TRUE(near(s.toDisplay(0.0), 0.001)) << "knob lo";
+  EXPECT_TRUE(near(s.toDisplay(0.0), 0.01)) << "knob lo";
   EXPECT_TRUE(near(s.toDisplay(1.0), 1.0)) << "knob hi";
-  for (double hz : {0.001, 0.01, 0.1, 0.5, 1.0}) {
+  for (double hz : {0.01, 0.015, 0.05, 0.1, 0.5, 1.0}) {
     const double n = knobFromStored(s, hz);
     EXPECT_TRUE(n >= 0.0 && n <= 1.0) << "knob pos for " << hz << " Hz";
     EXPECT_TRUE(near(knobToStored(s, n), hz)) << "round trip at " << hz << " Hz";
   }
-  // The 0.5 Hz default sits just right of centre on the log face.
-  const double nDefault = knobFromStored(s, 0.5);
-  EXPECT_TRUE(nDefault > 0.5 && nDefault < 1.0) << "0.5 Hz default position";
-  // Readout: the low end keeps 3 decimals, the rest 2.
-  EXPECT_EQ(s.format(knobFromStored(s, 0.001)).toStdString(), "0.001 Hz");
-  EXPECT_EQ(s.format(knobFromStored(s, 0.002)).toStdString(), "0.002 Hz");
+  // The 0.05 Hz default sits left of centre on the 2-decade log face.
+  const double nDefault = knobFromStored(s, 0.05);
+  EXPECT_TRUE(nDefault > 0.0 && nDefault < 0.5) << "0.05 Hz default position";
+  // Readout: 2 decimals by default (the minimum reads "0.01 Hz", the 0.05 Hz
+  // default reads "0.05 Hz"); 3 decimals where 2 would lose the value.
   EXPECT_EQ(s.format(knobFromStored(s, 0.01)).toStdString(), "0.01 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 0.015)).toStdString(), "0.015 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 0.05)).toStdString(), "0.05 Hz");
+  EXPECT_EQ(s.format(knobFromStored(s, 0.1)).toStdString(), "0.10 Hz");
   EXPECT_EQ(s.format(knobFromStored(s, 0.5)).toStdString(), "0.50 Hz");
   EXPECT_EQ(s.format(knobFromStored(s, 1.0)).toStdString(), "1.00 Hz");
 }
@@ -794,21 +796,21 @@ TEST(ChainRoundTrip, RackDelayModRateWrittenViaUiScaleSurvivesResync) {
   const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
   const auto& s = scales::rackDelayModRate();
-  for (double hz : {0.001, 0.01, 0.1, 0.5, 1.0}) {
+  for (double hz : {0.01, 0.015, 0.05, 0.1, 0.5, 1.0}) {
     const double stored = knobToStored(s, knobFromStored(s, hz));
-    EXPECT_TRUE(stored >= 0.001 - 1e-9 && stored <= 1.0 + 1e-9) << hz;
+    EXPECT_TRUE(stored >= 0.01 - 1e-9 && stored <= 1.0 + 1e-9) << hz;
     ASSERT_TRUE(proc.setBlockParam(id, "rackDelayModRate", stored)) << hz;
     const double back = paramFromState(proc.getChainState(-1), "rackDelayModRate");
     EXPECT_TRUE(near(back, stored)) << "stored round trip at " << hz;
     EXPECT_TRUE(near(knobFromStored(s, back), knobFromStored(s, hz)))
         << "resync knob position at " << hz;
   }
-  // Out-of-range writes clamp to the 0.001..1.0 Hz range.
+  // Out-of-range writes clamp to the 0.01..1.0 Hz range.
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayModRate", 5.0));
   EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "rackDelayModRate"), 1.0))
       << "upper clamp";
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayModRate", 0.0001));
-  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "rackDelayModRate"), 0.001))
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "rackDelayModRate"), 0.01))
       << "lower clamp";
 }
 
@@ -827,7 +829,7 @@ TEST(ChainRoundTrip, StudioReverbSpaceSelectorSurvivesResync) {
   }
 }
 
-// --- Rack Delay Clarity + 24-bit detent (2026-11-30) ------------------------
+// --- Rack Delay Noise + 24-bit detent (2026-11-30) -------------------------
 
 // The Bits face is a 4-detent scale (8/12/16/24): every detent round-trips
 // through the scale AND through the chain state, the readout names the depth
@@ -863,10 +865,10 @@ TEST(ChainRoundTrip, RackDelayBitsDetentsRoundTripAtAllFourDepths) {
       << "upper clamp to the 24-bit detent";
 }
 
-// The Clarity face is the linear identity scale (like Width): the stored
+// The Noise face is the linear identity scale (like Width): the stored
 // value IS the knob position, the readout is a 0-100% percentage, and the
 // value survives the chain-state round trip.
-TEST(ChainRoundTrip, RackDelayClarityLinearIdentityRoundTrips) {
+TEST(ChainRoundTrip, RackDelayNoiseLinearIdentityRoundTrips) {
   const auto& s = scales::convWidth();  // the linear identity % face (like Width)
   for (double v : {0.0, 0.25, 0.5, 0.6, 0.7, 1.0}) {
     EXPECT_DOUBLE_EQ(s.toStored(v), v) << "toStored identity at " << v;
@@ -881,11 +883,11 @@ TEST(ChainRoundTrip, RackDelayClarityLinearIdentityRoundTrips) {
   const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
   for (double v : {0.0, 0.7, 1.0}) {
-    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayClarity", v)) << v;
-    EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayClarity"), v)
-        << "rackDelayClarity did not round trip at " << v;
+    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayNoise", v)) << v;
+    EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayNoise"), v)
+        << "rackDelayNoise did not round trip at " << v;
   }
-  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayClarity", 5.0));
-  EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayClarity"), 1.0)
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayNoise", 5.0));
+  EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayNoise"), 1.0)
       << "upper clamp";
 }

@@ -1815,27 +1815,32 @@ inline const KnobScale& rackDelayTime() {
   }();
   return s;
 }
-// Rack Delay Mod Rate face: the LFO wobble speed in real Hz (0.001..1.0). The
-// 3-decade span is LOG (house pattern, like modRateHz) -- a linear knob would
+// Rack Delay Mod Rate face: the LFO wobble speed in real Hz (0.01..1.0). The
+// 2-decade span is LOG (house pattern, like modRateHz) -- a linear knob would
 // make the useful low end a sliver. The display domain IS the stored domain
 // (a real-unit store, like modRateHz), so no toStored/fromStored override is
 // needed; the engine reads the value in Hz.
 inline const KnobScale& rackDelayModRate() {
   static const KnobScale s = [] {
     auto hz = [](double n) {
-      return 0.001 * std::pow(1000.0, juce::jlimit(0.0, 1.0, n));
+      return 0.01 * std::pow(100.0, juce::jlimit(0.0, 1.0, n));
     };
     KnobScale c = make(
         hz,
         [](double d) {
-          return std::log(std::max(d, 0.001) / 0.001) / std::log(1000.0);
+          return std::log(std::max(d, 0.01) / 0.01) / std::log(100.0);
         },
         "Hz", 2);
-    // Readout: 3 decimals below 0.01 Hz (0.001 Hz must not read "0.00 Hz"),
-    // 2 decimals across the rest of the range ("0.50 Hz", "1.00 Hz").
+    // Readout: 2 decimals by default (the minimum reads cleanly "0.01 Hz",
+    // the 0.05 Hz default reads "0.05 Hz"); 3 decimals inside the low decade
+    // only when 2 would lose the value (0.015 Hz reads "0.015", not the
+    // ambiguous "0.01"). The 1e-4 tolerance absorbs the float32 knob-position
+    // rounding (a true 3rd decimal moves v*100 from an integer by >= 0.01).
     auto hzText = [hz](double n) {
       const double v = hz(n);
-      return labels::toFixed(v, v < 0.01 ? 3 : 2);
+      const bool needs3 = v < 0.1 &&
+          std::fabs(v * 100.0 - std::round(v * 100.0)) > 1e-4;
+      return labels::toFixed(v, needs3 ? 3 : 2);
     };
     c.format = [hzText](double n) { return hzText(n) + " Hz"; };
     c.editText = [hzText](double n) { return hzText(n); };

@@ -125,7 +125,7 @@ TEST(StripKnob, DelayEveryKnob) {
 }
 
 // Rack Delay strip (n = 16: trio + 13 params): every knob sweeps cleanly
-// (covers the new Clarity knob + the 4-detent Bits face automatically).
+// (covers the new Noise knob + the 4-detent Bits face automatically).
 TEST(StripKnob, RackDelayEveryKnob) {
   auto b = itemFor("rackDelay");
   sweepAll("rackDelay", b);
@@ -135,7 +135,7 @@ TEST(StripKnob, RackDelayEveryKnob) {
 // layout uses (the arrays mirror NodeView.cpp's rrow[16]/rcol[16] for the
 // paramsFor order) so a future re-order can't silently move a knob to the
 // wrong cell. Row 1 reads Mix In Out Time1 Time2 Feedback Drive HP Dark;
-// row 2 reads Bits Width Clarity Level1 Level2 ModRate ModDepth.
+// row 2 reads Bits Width Noise Level1 Level2 ModRate ModDepth.
 TEST(StripGalleryParity, RackDelaySixteenKnobGrid) {
   auto b = itemFor("rackDelay");
   const auto knobs = stripKnobs(b);
@@ -144,7 +144,7 @@ TEST(StripGalleryParity, RackDelaySixteenKnobGrid) {
   const char* order[16] = {"mix", "inputGain", "outputGain", "rackDelayTime",
                            "rackDelayFeedback", "rackDelayDrive", "rackDelayHigh",
                            "rackDelayDark", "rackDelayBits", "rackDelayWidth",
-                           "rackDelayClarity", "rackDelayTime2", "rackDelayLevel2",
+                           "rackDelayNoise", "rackDelayTime2", "rackDelayLevel2",
                            "rackDelayLevel1", "rackDelayModRate", "rackDelayModDepth"};
   for (int i = 0; i < 16; ++i)
     EXPECT_EQ(knobs[static_cast<size_t>(i)].param, order[i])
@@ -164,7 +164,7 @@ TEST(StripGalleryParity, RackDelaySixteenKnobGrid) {
                          "Drive", "HP", "Dark"};
   for (int c = 0; c < 9; ++c)
     EXPECT_EQ(grid[0][c].toStdString(), row1[c]) << "row 1 col " << c;
-  const char* row2[7] = {"Bits", "Width", "Clarity", "Level 1", "Level 2",
+  const char* row2[7] = {"Bits", "Width", "Noise", "Level 1", "Level 2",
                          "Mod Rate", "Mod Depth"};
   for (int c = 0; c < 7; ++c)
     EXPECT_EQ(grid[1][c].toStdString(), row2[c]) << "row 2 col " << c;
