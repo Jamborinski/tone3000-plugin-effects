@@ -1,0 +1,483 @@
+// RackDelay (EffectKind::RackDelay): the 80s studio rack delay.
+// Exercises the engine directly (params clamp, zero latency, startup
+// prepare-only state) and the full TONE3000Processor chain path — including
+// the startup sequences (new block with no param push; restored host state
+// before and after prepareToPlay) that must produce wet output with ZERO
+// setBlockParam calls, the same contract TapeEcho/BbdDelay satisfy.
+//
+// The engine runs at 48 kHz (the house chain domain).
+
+#include "RackDelay.h"
+#include "TapeEcho.h"
+#include "ChainBlock.h"
+#include "Processor.h"
+#include "test_helpers.h"
+
+#include <gtest/gtest.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <vector>
+
+namespace {
+
+constexpr int kBlock = 512;
+
+// The stored default time (140/380) maps to 160 ms.
+constexpr double kDefaultDelayMs = 160.0;
+
+// 50 ms of 440 Hz at 0.5 amplitude, then 400 ms of silence.
+std::vector<float> burstThenSilence() {
+  std::vector<float> v(48000 / 4 + 1, 0.0f);
+  const int burstLen = 48000 / 20;  // 50 ms
+  for (int i = 0; i < burstLen; ++i)
+    v[static_cast<size_t>(i)] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  return v;
+}
+
+float windowPeak(const std::vector<float>& v, int start, int end) {
+  float pk = 0.0f;
+  for (int i = std::max(0, start); i <= std::min(static_cast<int>(v.size()) - 1, end); ++i)
+    pk = std::max(pk, std::abs(v[static_cast<size_t>(i)]));
+  return pk;
+}
+
+// Push `in` through the real processor the way the host audio thread does:
+// 512-sample blocks through processBlock (this processor has no internal
+// audio thread — processBlock runs the chain synchronously).
+std::vector<float> pipe(TONE3000Processor& proc, const std::vector<float>& in) {
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size(); off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
+auto disableGate = [](TONE3000Processor& proc) {
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+};
+
+// A stereo burst with a strong L/R imbalance (L = 0.9, R = 0.1 at 440 Hz) so
+// the M/S width fold has real side material, then silence. The pair is static
+// enough that the 160 ms echo reproduces the same L/R image.
+std::pair<std::vector<float>, std::vector<float>> stereoBurstLR() {
+  std::vector<float> l(48000 / 4 + 1, 0.0f), r(48000 / 4 + 1, 0.0f);
+  const int burstLen = 48000 / 20;  // 50 ms
+  for (int i = 0; i < burstLen; ++i)
+    l[static_cast<size_t>(i)] =
+        0.9f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs)),
+    r[static_cast<size_t>(i)] =
+        0.1f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  return {l, r};
+}
+
+// Run the engine on a 2-channel buffer and return BOTH output channels (the
+// width tests compare L and R of the wet echo).
+std::pair<std::vector<float>, std::vector<float>>
+pipeStereo(RackDelay& d, const std::vector<float>& inL, const std::vector<float>& inR) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> outL, outR;
+  outL.reserve(inL.size());
+  outR.reserve(inR.size());
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= inL.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      buf.setSample(0, i, inL[off + static_cast<size_t>(i)]);
+      buf.setSample(1, i, inR[off + static_cast<size_t>(i)]);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      outL.push_back(buf.getSample(0, i));
+      outR.push_back(buf.getSample(1, i));
+    }
+  }
+  return {outL, outR};
+}
+
+// The startup contract: a block that has only ever been prepare()d (no
+// setBlockParam / setParams push) must already produce its wet echo.
+// `dryPass` = true for the full processor (the house Mix 50% lets the dry
+// burst through at t=0); false for the raw 100% wet engine, where the
+// pre-echo region must be near-silent instead.
+void expectStartupEcho(const std::vector<float>& out, const char* what, bool dryPass) {
+  for (float s : out)
+    EXPECT_TRUE(std::isfinite(s)) << what << ": non-finite output";
+
+  const int dStart = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
+  const int dEnd = dStart + static_cast<int>(0.050 * kFs);     // + the 50 ms burst
+  const float pre = windowPeak(out, 0, dStart - 16);
+  const float echo = windowPeak(out, dStart, dEnd);
+  std::cout << "  [" << what << "] pre(0..160ms)=" << pre
+            << " echo(160..210ms)=" << echo << std::endl;
+
+  if (dryPass) {
+    EXPECT_GT(pre, 0.05f) << what << ": dry burst missing";
+    EXPECT_GT(echo, 0.01f * pre) << what << ": echo far below the nominal level";
+  } else {
+    EXPECT_LT(pre, 0.01f) << what << ": pre-echo region not silent -- wet missing";
+    EXPECT_GT(echo, 0.05f) << what << ": echo below the nominal level for a 0.5 input";
+  }
+  EXPECT_GT(echo, 1e-3f)
+      << what << ": NO echo at the 160 ms default -- the startup-silence bug";
+}
+
+}  // namespace
+
+// --- Engine-level -----------------------------------------------------------
+
+TEST(RackDelayTest, EngineStartupPrepareOnlyProducesEcho) {
+  RackDelay d;
+  d.prepare(kFs);  // NO setParams call: the startup state must already work
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> out;
+  out.reserve(48000 / 4);
+  const auto in = burstThenSilence();
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size(); off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]),
+      buf.setSample(1, i, in[off + static_cast<size_t>(i)]);
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  expectStartupEcho(out, "engine-prepare-only", false);
+}
+
+TEST(RackDelayTest, ParamsClamp) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p;
+  p.time = 5.0;
+  p.feedback = -3.0;
+  p.drive = 9.0;
+  p.high = -1.0;
+  p.dark = 42.0;
+  p.bits = 7.0;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.params().time, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().feedback, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().drive, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().high, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().dark, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().bits, 2.0);
+}
+
+TEST(RackDelayTest, ZeroLatency) {
+  RackDelay d;
+  EXPECT_EQ(d.latencySamples(), 0);
+}
+
+// --- Width (M/S fold of the wet, mirrors the conv reverb's Width) ----------
+
+// width=1.0 is the default: the guard skips the fold, so the native stereo
+// image passes through unchanged (L stays louder than R for the 0.9/0.1 pair).
+TEST(RackDelayTest, WidthDefaultPreservesStereo) {
+  RackDelay d;
+  d.prepare(kFs);  // default params -> width = 1.0
+  auto [inL, inR] = stereoBurstLR();
+  auto [outL, outR] = pipeStereo(d, inL, inR);
+  const int dStart = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
+  const int dEnd = dStart + static_cast<int>(0.040 * kFs);
+  float pkL = 0.0f, pkR = 0.0f;
+  for (int i = dStart; i <= dEnd && i < static_cast<int>(outL.size()); ++i) {
+    pkL = std::max(pkL, std::abs(outL[static_cast<size_t>(i)]));
+    pkR = std::max(pkR, std::abs(outR[static_cast<size_t>(i)]));
+  }
+  std::cout << "  [width-default] echo L=" << pkL << " R=" << pkR << std::endl;
+  EXPECT_GT(pkL, 0.05f) << "echo L missing at the 160 ms default";
+  // The 0.9/0.1 pair must stay clearly L-louder (not collapsed to L == R):
+  // the width=1 default is a passthrough, so the stereo image is preserved.
+  EXPECT_GT(pkL, 2.0f * pkR)
+      << "width=1 (default) should preserve the L/R imbalance";
+}
+
+// width=0.0 folds the wet to the mono mid on BOTH channels, exactly the conv
+// reverb's Width contract: L == R == 0.5*(L1 + R1) where (L1, R1) is the
+// native (width=1) image. The dither is a fixed-seed mt19937, so the two
+// engine instances produce identical noise and the mid relation is exact.
+TEST(RackDelayTest, WidthZeroCollapsesToMonoMid) {
+  auto [inL, inR] = stereoBurstLR();
+
+  RackDelay dWide;
+  dWide.prepare(kFs);  // width = 1.0 (native image)
+  auto [wideL, wideR] = pipeStereo(dWide, inL, inR);
+
+  RackDelay dMono;
+  dMono.prepare(kFs);
+  RackDelay::Params p;
+  p.width = 0.0;
+  dMono.setParams(p);
+  auto [monoL, monoR] = pipeStereo(dMono, inL, inR);
+
+  const int dStart = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
+  const int dEnd = dStart + static_cast<int>(0.040 * kFs);
+  int n = 0;
+  for (int i = dStart; i <= dEnd && i < static_cast<int>(monoL.size()); ++i) {
+    const size_t s = static_cast<size_t>(i);
+    const float mid = 0.5f * (wideL[s] + wideR[s]);
+    // Both channels collapse to the same value (mono), and that value is the
+    // mid of the native stereo image. The mono check is exact within one run;
+    // the mid check absorbs the ~1e-4 cross-run dither difference (two engine
+    // instances dither independently).
+    EXPECT_NEAR(monoL[s], monoR[s], 1e-4f) << "width=0: L != R at i=" << i;
+    EXPECT_NEAR(monoL[s], mid, 2e-3f) << "width=0: L != mid(L1+R1) at i=" << i;
+    ++n;
+  }
+  EXPECT_GT(n, 100) << "not enough echo samples to check the width fold";
+}
+
+// --- Full-processor chain path ----------------------------------------------
+
+TEST(RackDelayTest, FullProcessorNewBlockNoParamPushProducesEcho) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Deliberately NO setBlockParam: addEffectBlock's prepareChainBlock is the
+  // only arming the engine gets.
+  const auto out = pipe(proc, burstThenSilence());
+  expectStartupEcho(out, "new-block-no-param-push", true);
+}
+
+// The standalone startup order: host state is restored BEFORE the audio
+// device starts (setStateInformation, then prepareToPlay). No knob is touched.
+TEST(RackDelayTest, FullProcessorRestoredStateBeforeAudioStarts) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  ASSERT_FALSE(src.addEffectBlock(EffectKind::RackDelay, "left", 0).empty());
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  const auto out = pipe(proc, burstThenSilence());
+  expectStartupEcho(out, "restore-before-prepareToPlay", true);
+}
+
+// The inverse order (audio running, then a host state restore — DAW preset
+// browsers do this mid-playback): the restored block must be armed too.
+TEST(RackDelayTest, FullProcessorRestoredStateAfterAudioStarted) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  ASSERT_FALSE(src.addEffectBlock(EffectKind::RackDelay, "left", 0).empty());
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  const auto out = pipe(proc, burstThenSilence());
+  expectStartupEcho(out, "restore-after-prepareToPlay", true);
+}
+
+// --- TapeEcho Detune (DC offset on the delay-line read rate) ----------------
+//
+// The engine reads each head at d = baseDelay * (1 + detuneOffset) * (1 + w);
+// the 0.5 param default maps to detuneOffset = 0.0 so the default path must
+// stay bit-identical to the pre-detune code, and the ends (+/-1.5 %) shift
+// the measured repeat interval by the offset.
+
+namespace {
+
+// Head 1 only, no spring, no feedback (single repeat), the 0.5 = 270 ms
+// base time, wow=0 (the 0.2 % floor depth stays, the LFO phase is identical
+// across runs so it cancels in the comparisons).
+TapeEcho::Params teParams(double detune, double intensity) {
+  TapeEcho::Params p;
+  p.head1 = 1.0;
+  p.head2 = 0.0;
+  p.head3 = 0.0;
+  p.rev = 0.0;
+  p.rate = 0.5;
+  p.intensity = intensity;
+  p.input = 0.8;
+  p.record = 1.0;
+  p.age = 0.0;
+  p.noise = 0.0;
+  p.hum = 0.0;
+  p.wow = 0.0;
+  p.bass = 0.5;
+  p.treble = 0.5;
+  p.echoLevel = 1.0;
+  p.reverbLevel = 0.0;
+  p.spring = 0.0;
+  p.sync = 0.0;
+  p.echoPan = 0.5;
+  p.reverbPan = 0.5;
+  p.dwell = 0.0;
+  p.width = 1.0;
+  p.detune = detune;
+  return p;
+}
+
+std::vector<float> tePipe(TapeEcho& te, const std::vector<float>& in) {
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    te.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
+int tePeakSample(const std::vector<float>& out, int from, int to) {
+  int best = -1;
+  float bv = 0.0f;
+  for (int i = std::max(0, from);
+       i <= std::min(to, static_cast<int>(out.size()) - 1); ++i) {
+    const float v = std::abs(out[static_cast<size_t>(i)]);
+    if (v > bv) {
+      bv = v;
+      best = i;
+    }
+  }
+  return best;
+}
+
+// The 0.5 default base time (rate=0.5 -> 270 ms).
+constexpr int kTeBaseDelaySmp = static_cast<int>(270.0 * 48.0);  // 12960 @ 48 kHz
+
+// 50 ms of 440 Hz at 0.5 amplitude, then silence to 700 ms -- long enough
+// for the 270 ms first repeat AND the ~540 ms second repeat (the feedback
+// test) to land in the buffer (the shared burstThenSilence() stops at 250
+// ms, before the echo arrives).
+std::vector<float> teBurst() {
+  std::vector<float> v(48000 * 7 / 10, 0.0f);
+  const int burstLen = 48000 / 20;  // 50 ms
+  for (int i = 0; i < burstLen; ++i)
+    v[static_cast<size_t>(i)] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  return v;
+}
+
+}  // namespace
+
+// (1) The 0.5 default (detuneOffset = 0.0) is bit-identical to the pre-detune
+// read: the factor (1.0f + 0.0f) is exact in IEEE-754, so
+// baseDelay * 1.0f * (1+w) == baseDelay * (1+w) sample for sample. The first
+// loop pins that float identity; the second pins the engine's determinism at
+// the default so any future non-exact rewrite of the factor fails here.
+TEST(TapeEchoDetuneTest, DefaultIsBitIdentical) {
+  for (float w : {0.0f, 0.002f, -0.002f, 0.5f, -0.5f, 1.0f}) {
+    for (float bd : {1.0f, 4320.0f, 12960.0f, 35100.0f}) {
+      const float pre = bd * (1.0f + w);
+      const float post = bd * (1.0f + 0.0f) * (1.0f + w);
+      EXPECT_TRUE(pre == post) << "x*1.0f lost exactness for w=" << w;
+    }
+  }
+
+  TapeEcho a, b;
+  a.prepare(kFs);  // default params: detune = 0.5
+  b.prepare(kFs);
+  a.setParams(teParams(0.5, 0.0));
+  b.setParams(teParams(0.5, 0.0));
+  const auto in = teBurst();
+  const auto oa = tePipe(a, in);
+  const auto ob = tePipe(b, in);
+  ASSERT_EQ(oa.size(), ob.size());
+  for (size_t i = 0; i < oa.size(); ++i)
+    EXPECT_TRUE(oa[i] == ob[i]) << "default-detune run diverged at i=" << i;
+}
+
+// (2) Right of centre (+3 %) lengthens the measured repeat interval by ~
+// the offset: the first repeat's peak shifts late by 0.03 * 12960 ~= 389
+// samples (the wobble floor is 0.2 % and identical across runs, so the
+// tolerance is generous).
+TEST(TapeEchoDetuneTest, RightOfCenterLengthensRepeat) {
+  const auto in = teBurst();
+  TapeEcho base, fast;
+  base.prepare(kFs);
+  base.setParams(teParams(0.5, 0.0));
+  fast.prepare(kFs);
+  fast.setParams(teParams(1.0, 0.0));
+  const int from = kTeBaseDelaySmp - static_cast<int>(0.020 * kFs);
+  const int to = kTeBaseDelaySmp + static_cast<int>(0.040 * kFs);
+  const int pBase = tePeakSample(tePipe(base, in), from, to);
+  const int pFast = tePeakSample(tePipe(fast, in), from, to);
+  ASSERT_GT(pBase, 0);
+  ASSERT_GT(pFast, 0);
+  const int delta = pFast - pBase;  // ~ +389 samples
+  std::cout << "  [detune-right] base=" << pBase << " fast=" << pFast
+            << " delta=" << delta << std::endl;
+  EXPECT_GT(delta, 300) << "+3 % should shift the repeat late by ~389 smp";
+  EXPECT_LT(delta, 480) << "shift far beyond the 3 % offset";
+}
+
+// (3) Left of centre (-3 %) shortens it: the peak shifts early by ~389
+// samples.
+TEST(TapeEchoDetuneTest, LeftOfCenterShortensRepeat) {
+  const auto in = teBurst();
+  TapeEcho base, slow;
+  base.prepare(kFs);
+  base.setParams(teParams(0.5, 0.0));
+  slow.prepare(kFs);
+  slow.setParams(teParams(0.0, 0.0));
+  const int from = kTeBaseDelaySmp - static_cast<int>(0.040 * kFs);
+  const int to = kTeBaseDelaySmp + static_cast<int>(0.020 * kFs);
+  const int pBase = tePeakSample(tePipe(base, in), from, to);
+  const int pSlow = tePeakSample(tePipe(slow, in), from, to);
+  ASSERT_GT(pBase, 0);
+  ASSERT_GT(pSlow, 0);
+  const int delta = pBase - pSlow;  // ~ +389 samples (slow lands early)
+  std::cout << "  [detune-left] base=" << pBase << " slow=" << pSlow
+            << " delta=" << delta << std::endl;
+  EXPECT_GT(delta, 300) << "-3 % should shift the repeat early by ~389 smp";
+  EXPECT_LT(delta, 480) << "shift far beyond the 3 % offset";
+}
+
+// With feedback on, each loop pass re-applies the read-rate offset, so the
+// 2nd generation's shift is ~2x the 1st generation's (the accumulation a real
+// machine shows): the second repeat peak at ~540 ms moves by ~0.06 * 12960
+// ~= 778 samples at +3 %.
+TEST(TapeEchoDetuneTest, FeedbackAccumulatesDetunePerGeneration) {
+  const auto in = teBurst();
+  TapeEcho base, detuned;
+  base.prepare(kFs);
+  base.setParams(teParams(0.5, 0.6));
+  detuned.prepare(kFs);
+  detuned.setParams(teParams(1.0, 0.6));
+  const int from2 = 2 * kTeBaseDelaySmp - static_cast<int>(0.030 * kFs);
+  const int to2 = 2 * kTeBaseDelaySmp + static_cast<int>(0.060 * kFs);
+  const int pBase = tePeakSample(tePipe(base, in), from2, to2);
+  const int pDet = tePeakSample(tePipe(detuned, in), from2, to2);
+  ASSERT_GT(pBase, 0);
+  ASSERT_GT(pDet, 0);
+  const int delta = pDet - pBase;  // ~ +778 samples (2x the 1st-gen shift)
+  std::cout << "  [detune-feedback] base=" << pBase << " detuned=" << pDet
+            << " delta=" << delta << std::endl;
+  EXPECT_GT(delta, 600) << "2nd generation should accumulate ~2x the offset";
+  EXPECT_LT(delta, 960) << "accumulation far beyond 2x the 3 % offset";
+}

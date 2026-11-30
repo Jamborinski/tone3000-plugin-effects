@@ -53,6 +53,7 @@ target_sources(DspTests PRIVATE
     src/studio_comp_probe_tests.cpp
     src/studio_comp_level_tests.cpp
     src/bbd_delay_tests.cpp
+    src/rack_delay_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
     src/fet_compressor_effect_tests.cpp
@@ -138,6 +139,8 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp
     ../plugin/src/effects/bbd_delay/BbdDelay.cpp
     ../plugin/src/effects/tapeecho/TapeEcho.cpp
+    ../plugin/src/effects/rackdelay/RackDelay.cpp
+    ../plugin/src/effects/rackdelay/WetDelayBuffer.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
     ../plugin/src/effects/oceanreverb/OceanReverb.cpp
     ../plugin/src/effects/fetcompressor/FetCompressor.cpp
@@ -211,6 +214,7 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/src/effects/studioreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tapeecho
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor

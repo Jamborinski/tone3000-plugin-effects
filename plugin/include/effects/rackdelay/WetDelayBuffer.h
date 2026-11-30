@@ -1,0 +1,205 @@
+// DSP derived from yonie/wetdelay (MIT).
+
+#pragma once
+
+#include <vector>
+#include <cmath>
+#include <random>
+
+namespace rackdelay {
+
+// One-pole (6 dB/oct) filter -- the 1st-order LPF/HPF used for anti-alias,
+// reconstruction and the 80 Hz / 9 kHz character shaping.
+class OnePoleFilter {
+ public:
+  enum class Type { LowPass, HighPass };
+
+  OnePoleFilter() = default;
+
+  // Arms the filter for a cutoff at the given rate: coefficient = exp(-2*pi*fc/fs).
+  void setCoefficients(double sampleRate, double cutoffHz, Type filterType) {
+    type_ = filterType;
+    const double omega = 2.0 * 3.14159265358979323846 * cutoffHz / sampleRate;
+    coefficient_ = static_cast<float>(std::exp(-omega));
+  }
+
+  // Process a single sample.
+  float process(float input) {
+    float output;
+    if (type_ == Type::LowPass)
+      output = (1.0f - coefficient_) * input + coefficient_ * mem_;  // y = (1-a)x + a*y[n-1]
+    else
+      output = coefficient_ * (mem_ + input - x1_);                 // y = a*(y[n-1] + x - x[n-1])
+    mem_ = output;
+    x1_ = input;
+    return output;
+  }
+
+  void reset() {
+    mem_ = 0.0f;
+    x1_ = 0.0f;
+  }
+
+ private:
+  float mem_ = 0.0f;       // previous output y[n-1]
+  float x1_ = 0.0f;        // previous input x[n-1] (high-pass path)
+  float coefficient_ = 0.0f;
+  Type type_ = Type::LowPass;
+};
+
+// Simple linear-interpolation resampler (phase-continuous across blocks).
+class LinearResampler {
+ public:
+  LinearResampler() = default;
+
+  void reset() {
+    phase_ = 0.0;
+    lastSample_ = 0.0f;
+  }
+
+  // Downsample from a higher rate to a lower rate; returns the samples written.
+  int downsample(const float* input, int inputSamples, float* output,
+                 int maxOutputSamples, double inputRate, double outputRate) {
+    const double ratio = inputRate / outputRate;
+    int outCount = 0;
+    for (int i = 0; i < inputSamples && outCount < maxOutputSamples; ++i) {
+      const float current = input[i];
+      while (phase_ < 1.0 && outCount < maxOutputSamples) {
+        const float t = static_cast<float>(phase_);
+        output[outCount++] = lastSample_ + t * (current - lastSample_);
+        phase_ += ratio;
+      }
+      phase_ -= 1.0;
+      lastSample_ = current;
+    }
+    return outCount;
+  }
+
+  // Upsample from a lower rate to a higher rate; returns the samples written.
+  int upsample(const float* input, int inputSamples, float* output,
+               int outputSamples, double inputRate, double outputRate) {
+    const double ratio = inputRate / outputRate;
+    int inIndex = 0;
+    for (int i = 0; i < outputSamples; ++i) {
+      // Clamp the interpolation coefficient to [0,1]: when a block starves the
+      // loop below leaves phase_ >= 1 and an unclamped t would extrapolate past
+      // the input; clamped it degrades to sample-and-hold (below the 12-bit floor).
+      double p = phase_;
+      if (p < 0.0) p = 0.0;
+      else if (p > 1.0) p = 1.0;
+      const float t = static_cast<float>(p);
+      const float current = (inIndex < inputSamples) ? input[inIndex] : lastSample_;
+      output[i] = lastSample_ + t * (current - lastSample_);
+      phase_ += ratio;
+      while (phase_ >= 1.0 && inIndex < inputSamples) {
+        lastSample_ = input[inIndex++];
+        phase_ -= 1.0;
+      }
+    }
+    if (inIndex > 0 && inIndex <= inputSamples)
+      lastSample_ = input[inIndex - 1];
+    // Wrap the leftover phase back into [0,1): without this the per-block
+    // shortfall accumulates and the overshoot grows the longer the plugin runs.
+    if (phase_ >= 1.0 || phase_ < 0.0)
+      phase_ -= std::floor(phase_);
+    return outputSamples;
+  }
+
+ private:
+  double phase_ = 0.0;
+  float lastSample_ = 0.0f;
+};
+
+// Stereo circular delay with an 80s rack character: 24 kHz internal line with a
+// 10 kHz anti-alias/reconstruction resample, an 80 Hz HPF + 9 kHz LPF, a 1%
+// L<->R crosstalk bleed, and 12-bit quantization with TPDF dither (the classic rack delay-
+// style 2x companding). Optional feedback loop: fbGain 0..0.95 folds the
+// post-filter/post-quant repeats back into the line (0 = single repeat).
+class WetDelayBuffer {
+ public:
+  WetDelayBuffer();
+  ~WetDelayBuffer();
+
+  // Prepare (re-runnable on every sample-rate change): sizes the 24 kHz line to
+  // maxDelayMs and re-arms the host-rate resampling ratios + anti-alias filters.
+  void prepare(double sampleRate, int maxDelayMs = 2000);
+
+  // Re-arm the tunable character from RackDelay::setParams: the HP/LP cutoffs
+  // (internal 24 kHz rate), the quantizer bit depth (bitIndex 0/1/2 -> 8/12/16),
+  // the input drive gain (applied before the anti-alias stage), and the
+  // feedback gain (repeats folded back through the filtered/quant line). All
+  // per-sample DSP just reads the members this sets; no allocation here.
+  void setCharacter(double hpHz, double lpHz, int bitIndex, double driveGain,
+                    double feedbackGain);
+
+  // Process a block of stereo samples at the given delay time (ms). The
+  // anti-alias scratch is preallocated in prepare(); the defensive grow below
+  // only fires for a block larger than the prepared cap, so the steady state is
+  // allocation-free.
+  void processStereo(const float* leftIn, float* leftOut, const float* rightIn,
+                     float* rightOut, int numSamples, int delayMs);
+
+  void reset();
+
+ private:
+  // 24 kHz internal line (the authentic 80s rack rate).
+  static constexpr double kInternalSampleRate = 24000.0;
+  // Character filters (24 kHz): 80 Hz low-cut, 9 kHz warm rolloff.
+  static constexpr double kHighPassFreq = 80.0;
+  static constexpr double kLowPassFreq = 9000.0;
+  static constexpr double kAntiAliasFreq = 10000.0;  // 10 kHz before the 24 kHz nyquist
+  // 1% (-40 dB) analog L<->R bleed.
+  static constexpr float kCrosstalkAmount = 0.01f;
+
+  // Tunable character (set via setCharacter; read in the per-sample path).
+  float driveGain_ = 1.0f;   // input gain applied before the anti-alias stage
+  float fbGain_ = 0.0f;      // feedback gain (0 = single repeat, no feedback)
+  int quantLevels_ = 4096;   // 256 / 4096 / 65536 (8/12/16-bit)
+  // Post-HP/LP/post-quant output of the PREVIOUS 24 kHz sample, per channel:
+  // the feedback source. Cleared by reset().
+  float lastOutL_ = 0.0f;
+  float lastOutR_ = 0.0f;
+
+  // Main circular delay line at the internal rate.
+  std::vector<float> bufferL_;
+  std::vector<float> bufferR_;
+  int writePos_ = 0;
+  int maxSamples_ = 0;
+  double hostSampleRate_ = 44100.0;
+
+  // Down/upsample resamplers (phase-continuous across blocks).
+  LinearResampler downsamplerL_;
+  LinearResampler downsamplerR_;
+  LinearResampler upsamplerL_;
+  LinearResampler upsamplerR_;
+
+  // Resample scratch (internal rate) + host-rate anti-alias scratch. All
+  // preallocated in prepare() so processStereo never touches the heap.
+  std::vector<float> tempDownL_;
+  std::vector<float> tempDownR_;
+  std::vector<float> tempDelayedL_;
+  std::vector<float> tempDelayedR_;
+  std::vector<float> filteredInL_;
+  std::vector<float> filteredInR_;
+
+  // 10 kHz anti-alias (before down) + reconstruction (after up) at host rate.
+  OnePoleFilter antiAliasL_;
+  OnePoleFilter antiAliasR_;
+  OnePoleFilter reconstructL_;
+  OnePoleFilter reconstructR_;
+  // 80 Hz HPF + 9 kHz LPF at the internal rate (the rack's tonal character).
+  OnePoleFilter highPassL_;
+  OnePoleFilter highPassR_;
+  OnePoleFilter lowPassL_;
+  OnePoleFilter lowPassR_;
+
+  // Dither source: TPDF = two summed uniforms per channel per sample.
+  std::mt19937 rng_;
+  std::uniform_real_distribution<float> ditherDist_;
+
+  int msToSamples(int ms) const;
+  void processInternalSample(float inputL, float inputR, float& outputL,
+                             float& outputR, int delaySamples);
+};
+
+}  // namespace rackdelay

@@ -440,6 +440,10 @@ target_sources(${PROJECT_NAME}
         src/effects/bbd_delay/BbdDelay.cpp
         include/effects/tapeecho/TapeEcho.h
         src/effects/tapeecho/TapeEcho.cpp
+        include/effects/rackdelay/WetDelayBuffer.h
+        src/effects/rackdelay/WetDelayBuffer.cpp
+        include/effects/rackdelay/RackDelay.h
+        src/effects/rackdelay/RackDelay.cpp
         include/effects/chorus/Chorus.h
         src/effects/chorus/Chorus.cpp
         include/effects/springreverb/SpringReverb.h
@@ -551,6 +555,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/src/effects/studioreverb/engine
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbd_delay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tapeecho
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor

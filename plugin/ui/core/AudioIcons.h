@@ -223,6 +223,11 @@ inline constexpr const char* kPreamp =
 inline constexpr const char* kPreampTube =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10.5a3 3 0 0 1 6 0V17a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1Z"/><path d="M12 3v3.5"/><path d="M9.5 21v-3M12 21v-3M14.5 21v-3"/></svg>)svg";
 
+// The 80s studio rack delay (Rack Delay block): a wide low rack slab with
+// flange screws, two control knobs, and the repeating-signal dash motif.
+inline constexpr const char* kRackDelay =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="6.4" width="20.8" height="11.2" rx="1.6"/><circle cx="4.2" cy="9.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="4.2" cy="14.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="19.8" cy="9.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="19.8" cy="14.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="8" cy="12" r="1.5" fill="#ffffff" stroke="none"/><circle cx="11.6" cy="12" r="1.5" fill="#ffffff" stroke="none"/><path d="M14 12h2"/><path d="M16.8 12h1.1"/></svg>)svg";
+
 inline constexpr const char* kReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 20.2 7.55v9.9L12 22.4l-8.2-4.95v-9.9z"/><path d="M12 7.2 16.85 10.05v4.9L12 17.8l-4.85-2.85v-4.9z" stroke-width="1.6"/></svg>)svg";
 
@@ -506,6 +511,9 @@ inline constexpr const char* kPreampNode =
 inline constexpr const char* kPreampTubeNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10.5a3 3 0 0 1 6 0V17a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1Z"/><path d="M12 3v3.5"/></svg>)svg";
 
+inline constexpr const char* kRackDelayNode =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="7.4" width="20.8" height="9.2" rx="1.6"/><circle cx="4.2" cy="12" r="0.85" fill="#ffffff" stroke="none"/><circle cx="19.8" cy="12" r="0.85" fill="#ffffff" stroke="none"/><circle cx="7.6" cy="12" r="1.4" fill="#ffffff" stroke="none"/><circle cx="11" cy="12" r="1.4" fill="#ffffff" stroke="none"/><path d="M13.8 12h2"/><path d="M16.9 12h1"/></svg>)svg";
+
 inline constexpr const char* kReverbNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 20.2 7.55v9.9L12 22.4l-8.2-4.95v-9.9z"/><path d="M12 7.2 16.85 10.05v4.9L12 17.8l-4.85-2.85v-4.9z" stroke-width="1.6"/></svg>)svg";
 
@@ -649,6 +657,7 @@ inline constexpr Entry kTable[] = {
     {"poweramp", kPoweramp, kPowerampNode},
     {"preamp", kPreamp, kPreampNode},
     {"preamp-tube", kPreampTube, kPreampTubeNode},
+    {"rack-delay", kRackDelay, kRackDelayNode},
     {"reverb", kReverb, kReverbNode},
     {"rl_distortion", kRl_distortion, kRl_distortionNode},
     {"room-reverb", kRoomReverb, kRoomReverbNode},

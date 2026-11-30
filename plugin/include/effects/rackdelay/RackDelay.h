@@ -1,0 +1,88 @@
+#pragma once
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include "WetDelayBuffer.h"
+
+/**
+ * RackDelay: a ChainBlockType::EFFECT block (EffectKind::RackDelay).
+ *
+ * An 80s studio rack delay: a single 100% wet echo with a continuous
+ * 20-400 ms time and an optional feedback loop (fbGain 0..0.95, 0 = single
+ * repeat) and no dry path. The wet is built by
+ * a 24 kHz / 12-bit-dithered delay line with an 80 Hz high-pass, a 9 kHz
+ * low-pass and a 1% L<->R crosstalk bleed (see WetDelayBuffer.h, vendored from
+ * the MIT-licensed the upstream project). It is a send/parallel block: process()
+ * REPLACES the dry in the buffer with the wet, exactly like the original, and
+ * the surrounding input-gain / Mix / Out-gain machinery blends it against the
+ * dry copy the chain already made. Power/bypass is the block's enabled flag +
+ * wet fade, not a param.
+ *
+ * Threading, like TapeEcho: prepare() from prepareToPlay sizes the buffer;
+ * setParams() on the message thread under chainMutex maps the stored 0..1
+ * time to the delay ms (kMinTimeMs..kMaxTimeMs); process() on the audio thread
+ * with zero allocation.
+ */
+class RackDelay {
+ public:
+  // The continuous rack delay time range (ms). The stored param is a 0..1
+  // normalised value; setParams() maps it linearly to the ms the engine runs at.
+  static constexpr double kMinTimeMs = 20.0;
+  static constexpr double kMaxTimeMs = 400.0;
+
+  // Feedback gain ceiling (kept below 1 for stability).
+  static constexpr double kMaxFeedbackGain = 0.95;
+  // Character-filter cutoff ranges (internal 24 kHz line).
+  static constexpr double kMinHpHz = 20.0;
+  static constexpr double kMaxHpHz = 200.0;
+  static constexpr double kMinLpHz = 2000.0;
+  static constexpr double kMaxLpHz = 12000.0;
+
+  struct Params {
+    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (20..400 ms) linearly.
+    // Default (140.0/380.0) maps to 160 ms.
+    double time = 140.0 / 380.0;
+    // 0..1 -> feedback gain 0.0..kMaxFeedbackGain (repeats fed back through the
+    // 24 kHz/quant path). 0 = single repeat (the original behaviour).
+    double feedback = 0.0;
+    // 0..1 -> +0..+12 dB input gain, applied before the anti-alias stage.
+    double drive = 0.0;
+    // 0..1 -> HP cutoff kMinHpHz..kMaxHpHz (20..200 Hz). 1/3 = 80 Hz.
+    double high = 1.0 / 3.0;
+    // 0..1 -> LP cutoff kMinLpHz..kMaxLpHz (2000..12000 Hz). 0.7 = 9 kHz.
+    double dark = 0.7;
+    // 0..2 detent -> 8/12/16-bit A/D quantization depth. 1 = 12-bit.
+    double bits = 1.0;
+    // 0..1 stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's
+    // Width): 0 = mono mid (L == R), 1 = the native stereo image unchanged.
+    // Inert on a single (mono-lane) channel.
+    double width = 1.0;
+  };
+
+  void prepare(double sampleRate);
+  void reset();
+  void setParams(const Params& params);
+  /** Lane hint (0 = left, 1 = right). Mirrors TapeEcho: in stereo-chain mode
+      each lane is mono and this picks which side of the pair the block feeds;
+      in mono-chain mode the buffer carries both channels and it is inert. */
+  void setLane(int lane);
+  void process(juce::AudioBuffer<float>& buffer);
+  int latencySamples() const { return 0; }
+
+  const Params& params() const { return params_; }
+
+ private:
+  // --- DSP state (all pre-allocated in prepare()) ---
+  rackdelay::WetDelayBuffer buffer_;
+  // Mono-lane downmix scratch: the stereo engine needs both L/R (for its
+  // crosstalk) even when the buffer carries one channel, so the R output is
+  // run into this preallocated buffer and averaged into the single channel.
+  std::vector<float> monoScratch_;
+
+  // --- Control values (mapped from Params in setParams()) ---
+  int lane_ = 0;
+  int delayMs_ = 20;  // mapped from params_.time in setParams()
+
+  double sampleRate_ = 48000.0;
+  bool prepared_ = false;
+  Params params_;
+};

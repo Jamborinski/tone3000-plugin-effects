@@ -1,0 +1,93 @@
+#include "RackDelay.h"
+
+#include <algorithm>
+#include <cmath>
+
+void RackDelay::prepare(double sampleRate) {
+  sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
+  buffer_.prepare(sampleRate_, 2000);
+  monoScratch_.assign(8196, 0.0f);
+  setParams(params_);
+  reset();
+  prepared_ = true;
+}
+
+void RackDelay::reset() { buffer_.reset(); }
+
+void RackDelay::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+
+void RackDelay::setParams(const Params& in) {
+  Params p = in;
+  p.time = juce::jlimit(0.0, 1.0, p.time);
+  p.feedback = juce::jlimit(0.0, 1.0, p.feedback);
+  p.drive = juce::jlimit(0.0, 1.0, p.drive);
+  p.high = juce::jlimit(0.0, 1.0, p.high);
+  p.dark = juce::jlimit(0.0, 1.0, p.dark);
+  p.bits = juce::jlimit(0.0, 2.0, p.bits);
+  p.width = juce::jlimit(0.0, 1.0, p.width);
+  params_ = p;
+  delayMs_ = static_cast<int>(
+      std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time));
+  // Feedback gain capped below 1 (0..0.95). At 0 the delay line writes the raw
+  // downsampled input, so the default path is bit-identical to the no-feedback
+  // original.
+  const double fbGain = kMaxFeedbackGain * p.feedback;
+  // Drive: +0..+12 dB (0 dB at 0), applied before the anti-alias stage.
+  const double driveGain = std::pow(10.0, 0.6 * p.drive);
+  // Character-filter cutoffs (linear in the stored 0..1 value).
+  const double hpHz = kMinHpHz + (kMaxHpHz - kMinHpHz) * p.high;
+  const double lpHz = kMinLpHz + (kMaxLpHz - kMinLpHz) * p.dark;
+  const int bitIndex = static_cast<int>(std::lround(p.bits));  // 0/1/2 -> 8/12/16
+  buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain);
+}
+
+void RackDelay::process(juce::AudioBuffer<float>& buffer) {
+  if (!prepared_ || sampleRate_ <= 0.0)
+    return;
+
+  const int numChannels = buffer.getNumChannels();
+  const int numSamples = buffer.getNumSamples();
+  const bool isStereo = numChannels > 1;
+
+  const float* inL = buffer.getReadPointer(0);
+  const float* inR = isStereo ? buffer.getReadPointer(1) : inL;
+  float* outL = buffer.getWritePointer(0);
+  float* outR = isStereo ? buffer.getWritePointer(1) : outL;
+
+  if (isStereo) {
+    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_);
+    // Stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's Width):
+    // width=1 passes the stereo image through unchanged (the default; the
+    // guard keeps it bit-identical to the no-width original), width=0 collapses
+    // to the mono mid on both channels.
+    const float w = static_cast<float>(params_.width);
+    if (w != 1.0f) {
+      for (int i = 0; i < numSamples; ++i) {
+        const float l = outL[i], r = outR[i];
+        const float m = 0.5f * (l + r);
+        const float s = 0.5f * (l - r);
+        outL[i] = m + w * s;
+        outR[i] = m - w * s;
+      }
+    }
+  } else {
+    // Mono lane: the engine is stereo (its 1% L<->R crosstalk needs both
+    // sides), so feed the single channel to the lane's side (lane_ mirrors
+    // TapeEcho: 0 = left, 1 = right), zero the other, run it, and take the
+    // fed side's output. monoScratch_ always carries the R side. The
+    // anti-alias step copies all inputs before any output is written, so
+    // the in-place replace is safe.
+    // Defensive grow for a block larger than the prepared cap (never on the
+    // normal audio path): keeps the function safe without a per-call allocation.
+    if (numSamples > static_cast<int>(monoScratch_.size()))
+      monoScratch_.assign(numSamples, 0.0f);
+    static const float kZero = 0.0f;
+    if (lane_ > 0) {
+      buffer_.processStereo(&kZero, outL, inL, monoScratch_.data(), numSamples, delayMs_);
+      std::copy(monoScratch_.begin(), monoScratch_.begin() + numSamples, outL);
+    } else {
+      buffer_.processStereo(inL, outL, &kZero, monoScratch_.data(), numSamples, delayMs_);
+      // outL already holds the left output (in-place).
+    }
+  }
+}

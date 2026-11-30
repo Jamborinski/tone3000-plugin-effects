@@ -178,6 +178,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // gates, DSP mapping) at their 0.65/0.60 defaults.
         {&scales::fraction01(), "tapeEchoWow", "Wow", b.tapeEchoWow,
          help::Key::tapeEchoWow},
+        {&scales::tapeEchoDetune(), "tapeEchoDetune", "Detune", b.tapeEchoDetune,
+         help::Key::tapeEchoDetune},
         {&scales::tapeEchoAge(), "tapeEchoAge", "Age", b.tapeEchoAge,
          help::Key::tapeEchoAge},
         {&scales::fraction01(), "tapeEchoNoise", "Noise", b.tapeEchoNoise,
@@ -190,6 +192,28 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::tapeEchoEchoPan},
         {&scales::fraction01(), "tapeEchoReverbPan", "R Pan", b.tapeEchoReverbPan,
          help::Key::tapeEchoReverbPan},
+        {&scales::convWidth(), "tapeEchoWidth", "Width", b.tapeEchoWidth,
+         help::Key::tapeEchoWidth},
+    };
+  if (k == "rackDelay")
+    return {
+        // 80s studio rack delay (see RackDelay.h): a single continuous 20-400
+        // ms time, feedback, drive, the HP/Dark hardware filter pair, and the
+        // 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
+        {&scales::rackDelayTime(), "rackDelayTime", "Time", b.rackDelayTime,
+         help::Key::rackDelayTime},
+        {&scales::fraction01(), "rackDelayFeedback", "Feedback", b.rackDelayFeedback,
+         help::Key::rackDelayFeedback},
+        {&scales::rackDelayDrive(), "rackDelayDrive", "Drive", b.rackDelayDrive,
+         help::Key::rackDelayDrive},
+        {&scales::rackDelayHigh(), "rackDelayHigh", "HP", b.rackDelayHigh,
+         help::Key::rackDelayHigh},
+        {&scales::rackDelayDark(), "rackDelayDark", "Dark", b.rackDelayDark,
+         help::Key::rackDelayDark},
+        {&scales::rackDelayBits(), "rackDelayBits", "Bits", b.rackDelayBits,
+         help::Key::rackDelayBits},
+        {&scales::convWidth(), "rackDelayWidth", "Width", b.rackDelayWidth,
+         help::Key::rackDelayWidth},
     };
   if (k == "overdrive")
     return {

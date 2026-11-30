@@ -706,6 +706,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.studioReverb.prepare(chainRate);
   block.bbdDelay.prepare(chainRate);
   block.tapeEcho.prepare(chainRate);
+  block.rackDelay.prepare(chainRate);
   block.springReverb.prepare(chainRate);
   block.oceanReverb.prepare(chainRate);
   block.vol.prepare(chainRate);
@@ -1577,6 +1578,8 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         block->bbdDelay.process(buffer);
       else if (block->effectKind == EffectKind::TapeEcho)
         block->tapeEcho.process(buffer);
+      else if (block->effectKind == EffectKind::RackDelay)
+        block->rackDelay.process(buffer);
       else if (block->effectKind == EffectKind::SpringReverb)
         block->springReverb.process(buffer);
       else if (block->effectKind == EffectKind::OceanReverb)

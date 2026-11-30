@@ -66,6 +66,15 @@ class TapeEcho {
     double springDecay = 0.8;// 0..1 -> SpringReverb resonance (decay/feedback)
     double springDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
     double springDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
+    // 0..1 stereo WIDTH of the wet (echo + spring returns; M/S fold, mirrors
+    // the conv reverb's Width): 0 = mono mid (L == R), 1 = the native stereo
+    // image unchanged. Inert on a single (mono-lane) channel.
+    double width = 1.0;
+    // 0..1 tape speed DETUNE: 0.5 = 0 % (true speed, bit-identical to the
+    // pre-detune path), 0 = -3 % (fast/sharp), 1 = +3 % (slow/flat).
+    // A DC offset on the delay-line read rate; the wobble rides on top of
+    // it, so with feedback the offset accumulates per generation.
+    double detune = 0.5;
   };
 
   void prepare(double sampleRate);
@@ -135,6 +144,11 @@ class TapeEcho {
   float lfoPhase_[3] = {0.0f, 0.0f, 0.0f};
   float lfoInc_[3] = {0.0f, 0.0f, 0.0f};
   float wobbleDepth_ = 0.0f;    // fraction of the base delay
+
+  // Detune: DC offset on the read rate (fraction of the base delay, i.e. the
+  // rate multiplies by 1 + detuneOffset_; 0.0 at the 0.5 param default so
+  // the default path stays bit-identical).
+  double detuneOffset_ = 0.0;   // -0.03..+0.03
 
   // Noise bed (hum sine + lowpassed rumble + lowpassed hiss).
   float humPhase_ = 0.0f;

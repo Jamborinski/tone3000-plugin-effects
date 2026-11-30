@@ -208,6 +208,17 @@ struct ChainItem {
   double tapeEchoSpringDecay = 0.8;  // 0..1 -> SpringReverb resonance (decay/feedback)
   double tapeEchoSpringDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
+  double tapeEchoWidth = 1.0;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-1.5 %)
+  // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
+  // 20..400 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
+  double rackDelayTime = 140.0 / 380.0; // 0..1 -> 20..400 ms (default = 160 ms)
+  double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95
+  double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
+  double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz
+  double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
+  double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit
+  double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

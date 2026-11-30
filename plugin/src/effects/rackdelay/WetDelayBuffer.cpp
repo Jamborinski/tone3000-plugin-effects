@@ -1,0 +1,189 @@
+// DSP derived from yonie/wetdelay (MIT).
+
+#include "WetDelayBuffer.h"
+
+#include <algorithm>
+
+namespace rackdelay {
+
+WetDelayBuffer::WetDelayBuffer()
+    : rng_(std::random_device{}()), ditherDist_(-1.0f, 1.0f) {}
+
+WetDelayBuffer::~WetDelayBuffer() = default;
+
+void WetDelayBuffer::prepare(double sampleRate, int maxDelayMs) {
+  hostSampleRate_ = sampleRate;
+
+  // Main delay line is at the internal 24 kHz rate, sized for maxDelayMs.
+  maxSamples_ = static_cast<int>(maxDelayMs * kInternalSampleRate / 1000.0);
+  bufferL_.assign(maxSamples_, 0.0f);
+  bufferR_.assign(maxSamples_, 0.0f);
+  writePos_ = 0;
+
+  // Resample scratch sized for a 4096-host-sample block at the internal rate.
+  const int maxInternalBlock = static_cast<int>(4096 * kInternalSampleRate / sampleRate) + 16;
+  tempDownL_.assign(maxInternalBlock, 0.0f);
+  tempDownR_.assign(maxInternalBlock, 0.0f);
+  tempDelayedL_.assign(maxInternalBlock, 0.0f);
+  tempDelayedR_.assign(maxInternalBlock, 0.0f);
+
+  // Anti-alias scratch to a generous host-block cap so the audio path never
+  // grows it (the resample math above already assumes <= 4096 host samples).
+  filteredInL_.assign(8196, 0.0f);
+  filteredInR_.assign(8196, 0.0f);
+
+  // 10 kHz anti-alias (before down) + reconstruction (after up), host rate.
+  antiAliasL_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
+  antiAliasR_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
+  reconstructL_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
+  reconstructR_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
+
+  // Character filters at the internal 24 kHz rate: 80 Hz HPF + 9 kHz LPF.
+  highPassL_.setCoefficients(kInternalSampleRate, kHighPassFreq, OnePoleFilter::Type::HighPass);
+  highPassR_.setCoefficients(kInternalSampleRate, kHighPassFreq, OnePoleFilter::Type::HighPass);
+  lowPassL_.setCoefficients(kInternalSampleRate, kLowPassFreq, OnePoleFilter::Type::LowPass);
+  lowPassR_.setCoefficients(kInternalSampleRate, kLowPassFreq, OnePoleFilter::Type::LowPass);
+
+  reset();
+}
+
+void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
+                                  double driveGain, double feedbackGain) {
+  highPassL_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
+  highPassR_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
+  lowPassL_.setCoefficients(kInternalSampleRate, lpHz, OnePoleFilter::Type::LowPass);
+  lowPassR_.setCoefficients(kInternalSampleRate, lpHz, OnePoleFilter::Type::LowPass);
+  const int clamped = std::max(0, std::min(2, bitIndex));
+  quantLevels_ = 1 << (clamped * 4 + 8);  // 8/12/16-bit -> 256/4096/65536
+  driveGain_ = static_cast<float>(driveGain);
+  fbGain_ = static_cast<float>(feedbackGain);
+}
+
+void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
+                                   const float* rightIn, float* rightOut,
+                                   int numSamples, int delayMs) {
+  if (bufferL_.empty() || bufferR_.empty() || numSamples <= 0)
+    return;
+
+  // Defensive grow for a block larger than the prepared cap (never on the
+  // normal audio path): keeps the function safe without a per-call allocation.
+  if (numSamples > static_cast<int>(filteredInL_.size())) {
+    filteredInL_.assign(numSamples, 0.0f);
+    filteredInR_.assign(numSamples, 0.0f);
+  }
+
+  // Delay in samples at the internal rate, clamped to the line's capacity.
+  int delaySamples = msToSamples(delayMs);
+  delaySamples = std::max(1, std::min(delaySamples, maxSamples_ - 1));
+
+  // 1) Anti-alias the input at host rate (drive gain applied to the input first).
+  for (int i = 0; i < numSamples; ++i) {
+    filteredInL_[i] = antiAliasL_.process(leftIn[i] * driveGain_);
+    filteredInR_[i] = antiAliasR_.process(rightIn[i] * driveGain_);
+  }
+
+  // 2) Downsample to the internal 24 kHz rate.
+  int internalSamples =
+      std::min(static_cast<int>(numSamples * kInternalSampleRate / hostSampleRate_) + 1,
+               static_cast<int>(tempDownL_.size()));
+  const int downL = downsamplerL_.downsample(filteredInL_.data(), numSamples, tempDownL_.data(),
+                                             internalSamples, hostSampleRate_, kInternalSampleRate);
+  const int downR = downsamplerR_.downsample(filteredInR_.data(), numSamples, tempDownR_.data(),
+                                             internalSamples, hostSampleRate_, kInternalSampleRate);
+  const int internal = std::min(downL, downR);
+
+  // 3) Run the internal-rate delay line.
+  for (int i = 0; i < internal; ++i)
+    processInternalSample(tempDownL_[i], tempDownR_[i], tempDelayedL_[i], tempDelayedR_[i],
+                          delaySamples);
+
+  // 4) Upsample back to host rate.
+  upsamplerL_.upsample(tempDelayedL_.data(), internal, leftOut, numSamples,
+                       kInternalSampleRate, hostSampleRate_);
+  upsamplerR_.upsample(tempDelayedR_.data(), internal, rightOut, numSamples,
+                       kInternalSampleRate, hostSampleRate_);
+
+  // 5) Reconstruction filter (smooths the stepped output).
+  for (int i = 0; i < numSamples; ++i) {
+    leftOut[i] = reconstructL_.process(leftOut[i]);
+    rightOut[i] = reconstructR_.process(rightOut[i]);
+  }
+}
+
+void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& outputL,
+                                           float& outputR, int delaySamples) {
+  int readPos = writePos_ - delaySamples;
+  if (readPos < 0)
+    readPos += maxSamples_;
+
+  bufferL_[writePos_] = inputL + fbGain_ * lastOutL_;
+  bufferR_[writePos_] = inputR + fbGain_ * lastOutR_;
+
+  float delayedL = bufferL_[readPos];
+  float delayedR = bufferR_[readPos];
+
+  // 1% analog L<->R bleed (each channel picks up a little of the other).
+  // Simultaneous temporaries: both sides read the pre-bleed values, so the R
+  // path does not pick up an extra c^2 term (matches the wetdelay reference).
+  float crosstalkedL = delayedL + kCrosstalkAmount * delayedR;
+  float crosstalkedR = delayedR + kCrosstalkAmount * delayedL;
+  delayedL = crosstalkedL;
+  delayedR = crosstalkedR;
+
+  // Character: parameterised HPF then LPF (internal rate).
+  delayedL = highPassL_.process(delayedL);
+  delayedR = highPassR_.process(delayedR);
+  delayedL = lowPassL_.process(delayedL);
+  delayedR = lowPassR_.process(delayedR);
+
+  // 2x companding boost around the A/D bit-depth quantize (lower noise floor,
+  // the the classic rack delay trick), with TPDF dither. quantLevels_ selects 8/12/16-bit.
+  const float kQuantGain = 2.0f;
+  const float levels = static_cast<float>(quantLevels_);
+  const float ditherAmp = 0.5f / levels;
+  const float ditherL = (ditherDist_(rng_) + ditherDist_(rng_)) * ditherAmp;
+  const float ditherR = (ditherDist_(rng_) + ditherDist_(rng_)) * ditherAmp;
+  delayedL = std::floor((delayedL * kQuantGain + ditherL) * levels + 0.5f) /
+             (levels * kQuantGain);
+  delayedR = std::floor((delayedR * kQuantGain + ditherR) * levels + 0.5f) /
+             (levels * kQuantGain);
+
+  outputL = delayedL;
+  outputR = delayedR;
+
+  // Feedback source for the next 24 kHz sample: the post-HP/LP/post-quant out.
+  lastOutL_ = delayedL;
+  lastOutR_ = delayedR;
+
+  ++writePos_;
+  if (writePos_ >= maxSamples_)
+    writePos_ = 0;
+}
+
+void WetDelayBuffer::reset() {
+  std::fill(bufferL_.begin(), bufferL_.end(), 0.0f);
+  std::fill(bufferR_.begin(), bufferR_.end(), 0.0f);
+  writePos_ = 0;
+  lastOutL_ = 0.0f;
+  lastOutR_ = 0.0f;
+
+  antiAliasL_.reset();
+  antiAliasR_.reset();
+  reconstructL_.reset();
+  reconstructR_.reset();
+  highPassL_.reset();
+  highPassR_.reset();
+  lowPassL_.reset();
+  lowPassR_.reset();
+
+  downsamplerL_.reset();
+  downsamplerR_.reset();
+  upsamplerL_.reset();
+  upsamplerR_.reset();
+}
+
+int WetDelayBuffer::msToSamples(int ms) const {
+  return static_cast<int>(ms * kInternalSampleRate / 1000.0);
+}
+
+}  // namespace rackdelay

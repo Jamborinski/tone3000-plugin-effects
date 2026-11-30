@@ -20,6 +20,7 @@
 #include "PresetCalibration.hpp"
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
+#include "effects/rackdelay/RackDelay.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
 #include "OceanReverb.h"
@@ -42,7 +43,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, RackDelay };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -62,6 +63,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::StudioReverb) return "studioreverb";
   if (kind == EffectKind::StudioCompressor) return "studioCompressor";
   if (kind == EffectKind::TapeEcho) return "tapeEcho";
+  if (kind == EffectKind::RackDelay) return "rackDelay";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -83,6 +85,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "studioreverb") return EffectKind::StudioReverb;
   if (s == "studioCompressor") return EffectKind::StudioCompressor;
   if (s == "tapeEcho") return EffectKind::TapeEcho;
+  if (s == "rackDelay") return EffectKind::RackDelay;
   return EffectKind::Delay;
 }
 
@@ -617,18 +620,38 @@ struct ChainBlock {
   double tapeEchoSpringDecay = 0.8; // 0..1 -> SpringReverb resonance (decay/feedback)
   double tapeEchoSpringDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
+  double tapeEchoWidth = 1.0;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE: 0.5 = 0 %, 0 = -3 % (fast), 1 = +3 % (slow)
   TapeEcho::Params tapeEchoParams() const {
   // ORDER MUST MATCH TapeEcho::Params exactly (positional): {head1, head2,
   //  head3, rev, rate, intensity, input, record, age, noise, hum, wow, bass,
   //  treble, echoLevel, reverbLevel, spring, sync, echoPan, reverbPan,
-  //  dwell, springSize, springDecay, springDark, springDiffuse}.
+  //  dwell, springSize, springDecay, springDark, springDiffuse, width, detune}.
   return {tapeEchoHead1, tapeEchoHead2, tapeEchoHead3, tapeEchoRev,
       tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
       tapeEchoRecord, tapeEchoAge, tapeEchoNoise, tapeEchoHum,
       tapeEchoWow, tapeEchoBass, tapeEchoTreble, tapeEchoEchoLevel,
       tapeEchoReverbLevel, tapeEchoSpring, tapeEchoSync, tapeEchoEchoPan,
       tapeEchoReverbPan, tapeEchoDwell, tapeEchoSpringSize,
-      tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse};
+      tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse,
+      tapeEchoWidth, tapeEchoDetune};
+  }
+  // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
+  // RackDelay.h). A continuous 20..400 ms time plus feedback, drive, HP/Dark
+  // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
+  // ORDER MUST MATCH RackDelay::Params (positional).
+  double rackDelayTime = 140.0 / 380.0; // 0..1 -> 20..400 ms (default = 160 ms)
+  double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95 (0 = single repeat)
+  double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
+  double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz (=80 Hz)
+  double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
+  double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit (1 = 12-bit)
+  double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  RackDelay::Params rackDelayParams() const {
+    // ORDER MUST MATCH RackDelay::Params exactly (positional):
+    // {time, feedback, drive, high, dark, bits, width}.
+    return {rackDelayTime, rackDelayFeedback, rackDelayDrive, rackDelayHigh,
+            rackDelayDark, rackDelayBits, rackDelayWidth};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
@@ -782,7 +805,7 @@ struct ChainBlock {
             springModRate, springModDepth, springWidth, springReverbMode};
   }
   // OceanReverb (EffectKind::OceanReverb): the 32-line FDN reverb (see
-  // OceanReverb.h), cloned from the open-source Aquaton FDN reverb. All params
+  // OceanReverb.h). All params
   // normalised 0..1; the engine derives the real units (delay scale, Hz,
   // sample depths) itself, so the stored value never escapes the 0..1 clamp
   // (round-trip gate). ORDER MUST MATCH OceanReverb::Params (positional).
@@ -916,6 +939,7 @@ struct ChainBlock {
   StudioReverb studioReverb;
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
+  RackDelay rackDelay;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;
@@ -954,6 +978,7 @@ struct ChainBlock {
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);
+    rackDelay.setLane(lane);
     oceanReverb.setLane(lane);
     springReverb.setLane(lane);
     studioDelay.setLane(lane);

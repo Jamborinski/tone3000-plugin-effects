@@ -1743,6 +1743,27 @@ inline const KnobScale& tapeEchoAge() {
   }();
   return s;
 }
+// Tape Echo Detune face: 0..1 -> -3.0..+3.0 % tape speed offset, centre
+// (0.5) = 0 % = true speed. The readout is signed with one decimal ("-2.4 %",
+// "+0.0 %", "+3.0 %").
+inline const KnobScale& tapeEchoDetune() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    const auto pct = [](double n) { return (n - 0.5) * 6.0; };
+    c.toDisplay = pct;
+    c.fromDisplay = [](double d) { return 0.5 + juce::jlimit(-3.0, 3.0, d) / 6.0; };
+    c.toStored = [](double n) { return n; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    c.format = [pct](double n) {
+      const double v = pct(n);
+      return (v >= 0.0 ? juce::String("+") : juce::String()) +
+             labels::toFixed(v, 1) + " %";
+    };
+    c.editText = [pct](double n) { return labels::toFixed(pct(n), 1); };
+    return c;
+  }();
+  return s;
+}
 // Tape Echo Time face: the engine stores 0..1 tape speed with SLOW at 0
 // (rate=0 -> 500 ms) and FAST at 1 (rate=1 -> 40 ms), but the knob is
 // REVERSED: LEFT = fast (40 ms), RIGHT = slow (500 ms). The display is linear
@@ -1765,6 +1786,88 @@ inline const KnobScale& tapeEchoRateMs() {
     c.editText = [](double n) {
       return juce::String(juce::roundToInt(40.0 + juce::jlimit(0.0, 1.0, n) * 460.0));
     };
+    return c;
+  }();
+  return s;
+}
+// Rack Delay Time face: a continuous 20-400 ms delay time stored as the 0..1
+// normalised value the engine reads; the readout says the ms.
+inline const KnobScale& rackDelayTime() {
+  static const KnobScale s = [] {
+    KnobScale c = make([](double n) { return 20.0 + juce::jlimit(0.0, 1.0, n) * 420.0; },
+                       [](double d) { return (juce::jlimit(20.0, 400.0, d) - 20.0) / 420.0; },
+                       "ms", 0);
+    // STORAGE is the 0..1 normalised value the engine clamps to (NOT the ms
+    // shown above) -- without the split the tile would write the ms display
+    // (20..400) straight into the 0..1 param.
+    c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    // Readout: whole ms when integral, one decimal otherwise.
+    auto msText = [](double n) {
+      const double ms = 20.0 + juce::jlimit(0.0, 1.0, n) * 420.0;
+      const double whole = juce::roundToInt(ms);
+      return std::abs(ms - whole) < 0.05 ? juce::String((int)whole) : juce::String(ms, 1);
+    };
+    c.format = [msText](double n) { return msText(n) + " ms"; };
+    c.editText = [msText](double n) { return msText(n); };
+    return c;
+  }();
+  return s;
+}
+// Rack Delay Drive face: +0..+12 dB input gain, stored as the 0..1 value the
+// engine reads (gain = pow(10, 0.6 * stored)). The readout says the dB.
+inline const KnobScale& rackDelayDrive() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 12.0 * juce::jlimit(0.0, 1.0, n); },
+                       [](double d) { return juce::jlimit(0.0, 12.0, d) / 12.0; }, "dB", 1);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    return k;
+  }();
+  return s;
+}
+// Rack Delay High face: HP cutoff 20..200 Hz, stored 0..1 (1/3 = 80 Hz).
+inline const KnobScale& rackDelayHigh() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return 20.0 + juce::jlimit(0.0, 1.0, n) * 180.0; },
+                       [](double d) { return (juce::jlimit(20.0, 200.0, d) - 20.0) / 180.0; },
+                       "Hz", 0);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    return k;
+  }();
+  return s;
+}
+// Rack Delay Dark face: LP cutoff 2..12 kHz, stored 0..1 (0.7 = 9 kHz).
+inline const KnobScale& rackDelayDark() {
+  static const KnobScale s = [] {
+    auto toFreq = [](double n) { return 2000.0 + juce::jlimit(0.0, 1.0, n) * 10000.0; };
+    KnobScale k;
+    k.toDisplay = toFreq;
+    k.fromDisplay = [](double d) { return (juce::jlimit(2000.0, 12000.0, d) - 2000.0) / 10000.0; };
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toFreq](double n) { return juce::String(toFreq(n) / 1000.0, 1) + " kHz"; };
+    k.editText = [toFreq](double n) { return juce::String(toFreq(n) / 1000.0, 1); };
+    return k;
+  }();
+  return s;
+}
+// Rack Delay Bits face: 3 detents = 8/12/16-bit A/D depth, stored as the 0/1/2
+// value the engine reads. The knob clicks between the three + shows the depth.
+inline const KnobScale& rackDelayBits() {
+  static const KnobScale s = [] {
+    const int n = 2;  // 3 detents -> normalised 0, .5, 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > 2 ? 2 : i); };
+    const char* labels3[3] = {"8", "12", "16"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };  // 0..2
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };  // 0/1/2 (the stored value)
+    c.fromStored = [n](double d) { return juce::jlimit(0.0, 2.0, d) / n; };
+    c.format = [labels3, idx](double v) { return labels3[idx(v)]; };
+    c.editText = c.format;
+    c.steps = 3;  // the knob clicks between the three
     return c;
   }();
   return s;

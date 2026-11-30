@@ -86,6 +86,8 @@ void TapeEcho::setParams(const Params& in) {
   p.echoPan = juce::jlimit(0.0, 1.0, p.echoPan);
   p.reverbPan = juce::jlimit(0.0, 1.0, p.reverbPan);
   p.dwell = juce::jlimit(0.0, 1.0, p.dwell);
+  p.width = juce::jlimit(0.0, 1.0, p.width);
+  p.detune = juce::jlimit(0.0, 1.0, p.detune);
   params_ = p;
 
   const double sr = sampleRate_;
@@ -139,6 +141,11 @@ void TapeEcho::setParams(const Params& in) {
   lfoInc_[1] = static_cast<float>(0.7 / sr);
   lfoInc_[2] = static_cast<float>(4.3 / sr);
   wobbleDepth_ = static_cast<float>(0.002 + 0.02 * p.wow + 0.008 * ageFrac);
+
+  // --- Detune: 0.5 = 0 % (true speed), the ends reach +/-3 % tape speed
+  //     offset (3 % ~= 52 cents). A DC term on the delay-line read rate;
+  //     0.0 at the default keeps the default path bit-identical. ---
+  detuneOffset_ = (p.detune - 0.5) * 0.06;
 
   // --- Noise bed: hum (50/60 Hz) + rumble (~40 Hz 1-pole) + hiss (~3 kHz
   //     1-pole), quiet bed x 10^(noise*60/20) x ageFactor ---
@@ -239,8 +246,14 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // --- Read the three heads (wobble-scaled positions, clamped) ---
     float r0 = 0.0f, r1 = 0.0f, r2 = 0.0f;
     for (int h = 0; h < 3; ++h) {
+      // The detune offset multiplies the read rate (delay length) BEFORE the
+      // wobble, so the wobble rides on top of it: (1 + detune) * (1 + w). At
+      // the 0.5 default detuneOffset_ is 0.0, the (1.0f + 0.0f) factor is
+      // exact, and the read stays bit-identical to the pre-detune path.
       const float d = std::max(
-          1.0f, std::min(baseDelay_[static_cast<size_t>(h)] * (1.0f + w),
+          1.0f, std::min(baseDelay_[static_cast<size_t>(h)] *
+                             (1.0f + static_cast<float>(detuneOffset_)) *
+                             (1.0f + w),
                          static_cast<float>(maxRead)));
       const float v =
           lines_[static_cast<size_t>(h)].popSample(0, d);
@@ -326,6 +339,19 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // Safety clamp (the regeneration loop may self-oscillate at the top).
     wetL = std::isfinite(wetL) ? juce::jlimit(-10.0f, 10.0f, wetL) : 0.0f;
     wetR = std::isfinite(wetR) ? juce::jlimit(-10.0f, 10.0f, wetR) : 0.0f;
+    // Stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's Width):
+    // width=1 passes the stereo image through unchanged (the default; the
+    // guard keeps it bit-identical to the no-width original), width=0 collapses
+    // to the mono mid on both channels. Inert on a single (mono-lane) channel.
+    if (isStereo) {
+      const float w = static_cast<float>(params_.width);
+      if (w != 1.0f) {
+        const float m = 0.5f * (wetL + wetR);
+        const float s = 0.5f * (wetL - wetR);
+        wetL = m + w * s;
+        wetR = m - w * s;
+      }
+    }
     outL[i] = wetL;
     if (isStereo)
       outR[i] = wetR;

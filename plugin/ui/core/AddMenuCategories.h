@@ -39,7 +39,8 @@ inline const std::vector<EffectMenuCategory>& effectMenuCategories() {
         // 17-mode modelled engine; no dedicated hint line).
         {"studioDelay", help::Key::addEffectDelay},
         {"bbdDelay", help::Key::addEffectBbdDelay},
-        {"tapeEcho", help::Key::addEffectTapeEcho}}},
+        {"tapeEcho", help::Key::addEffectTapeEcho},
+        {"rackDelay", help::Key::addEffectRackDelay}}},
       {"Reverb", help::Key::addEffectsCatReverb,
        {{"reverb", help::Key::addEffectReverb},
         {"springReverb", help::Key::addEffectSpringReverb},

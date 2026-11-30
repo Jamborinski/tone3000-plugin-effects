@@ -1445,7 +1445,7 @@ void NodeView::resized() {
   // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
   // extra row's height here (same as rrBand). Ocean Reverb: 13. FET
   // Compressor: 3 trio + 9 effect = 12, the same n>=12 2-row layout. Tape
-  // Echo: 3 trio + 13 effect = 16, the same n>=12 2-row layout (2x8).
+  // Echo: 3 trio + 15 effect = 18, the n>=12 2-row layout (2x9).
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
@@ -1823,10 +1823,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
-    // Tape Echo: 3 trio + 13 effect = 16 knobs in a 2-row strip (the E Pan /
-    // R Pan knobs ride the strip; the n>=12 branch in layoutStripKnobs
-    // handles the 2x8 layout). Spring Dark/Diffuse are hidden from the face.
-    kMaxKnobs = 16;
+    // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E
+    // Pan / R Pan / Dwell / Detune knobs ride the strip; the n>=12 branch in
+    // layoutStripKnobs handles the 9 + 9 layout). Spring Dark/Diffuse are
+    // hidden from the face.
+    kMaxKnobs = 18;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
     // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
     // branch in layoutStripKnobs handles the 2-row layout.
@@ -2462,10 +2463,17 @@ void NodeView::layoutStripKnobs() {
     }
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
-    // Compressor (16): 2 rows of 8. Tape Echo (18): 3 rows — 8 + 8 + 2, the
-    // two Spring Decay/Size knobs ride a 3rd row at row 1's first-two x
-    // positions (right next to Rev, per the paramsFor order).
-    const int perRow = n > 14 ? 8 : 7;
+    // Compressor (16): 2 rows of 8. Tape Echo (17): 3 rows — 8 + 8 + 1, the
+    // 17th knob (Width) rides the 3rd row at row 1's first x position (the
+    // 18-knob 8 + 8 + 2 shape is the same generic loop).
+    // Tape Echo (17-18): 2 rows of 9 -- the user's 2-row strip call (the
+    // 8 + 8 + 2 3-row shape is gone for tape; the generic loop below keeps
+    // the 3-row path available for other blocks).
+    const auto* kindBlk = services_.chain.state().findBlock(model_.selectedId);
+    const bool tapeEchoStrip =
+        kindBlk != nullptr && kindBlk->isEffect &&
+        kindBlk->effectKind == "tapeEcho";
+    const int perRow = (tapeEchoStrip && n >= 17) ? 9 : (n > 14 ? 8 : 7);
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
     const int row3Y = row2Y + kh + 26;  // 3rd row (n > 16: tapeEcho's 18 knobs)

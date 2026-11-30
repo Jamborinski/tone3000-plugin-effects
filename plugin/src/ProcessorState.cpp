@@ -350,6 +350,17 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoSpringDecay", block.tapeEchoSpringDecay, nullptr);
       blockState.setProperty("tapeEchoSpringDark", block.tapeEchoSpringDark, nullptr);
       blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
+      blockState.setProperty("tapeEchoWidth", block.tapeEchoWidth, nullptr);
+blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
+      // RackDelay (EffectKind::RackDelay) -- the continuous 20..400 ms time (0..1)
+      // plus feedback/drive/HP/Dark/bits.
+      blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
+      blockState.setProperty("rackDelayFeedback", block.rackDelayFeedback, nullptr);
+      blockState.setProperty("rackDelayDrive", block.rackDelayDrive, nullptr);
+      blockState.setProperty("rackDelayHigh", block.rackDelayHigh, nullptr);
+      blockState.setProperty("rackDelayDark", block.rackDelayDark, nullptr);
+      blockState.setProperty("rackDelayBits", block.rackDelayBits, nullptr);
+      blockState.setProperty("rackDelayWidth", block.rackDelayWidth, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -738,6 +749,17 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoSpringDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDecay", 0.8)));
       block.tapeEchoSpringDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDark", 0.65)));
       block.tapeEchoSpringDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDiffuse", 0.60)));
+      block.tapeEchoWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWidth", 1.0)));
+      block.tapeEchoDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDetune", 0.5)));
+      // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
+      // plus feedback/drive/HP/Dark/bits.
+      block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 140.0 / 380.0)));
+      block.rackDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayFeedback", 0.0)));
+      block.rackDelayDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDrive", 0.0)));
+      block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 1.0 / 3.0)));
+      block.rackDelayDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDark", 0.7)));
+      block.rackDelayBits = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("rackDelayBits", 1.0)));
+      block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 1.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/
