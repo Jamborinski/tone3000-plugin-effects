@@ -1877,10 +1877,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "rackDelay") {
-    // Rack Delay: 3 trio + 12 effect = 15 knobs in a 2-row strip of 9 (the
-    // n==15 explicit-cell branch in layoutStripKnobs lays out the vertically
-    // paired Time/Level knobs).
-    kMaxKnobs = 15;
+    // Rack Delay: 3 trio + 13 effect = 16 knobs in a 2-row strip of 9 (the
+    // n==16 explicit-cell branch in layoutStripKnobs lays out the vertically
+    // paired Time/Level knobs; Clarity sits beside Width on row 2).
+    kMaxKnobs = 16;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E
     // Pan / R Pan / Dwell / Detune knobs ride the strip; the n>=12 branch in
