@@ -1585,21 +1585,22 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     if (b.rackDelayTap2 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T2"; }
     if (taps.isEmpty()) taps = "No taps";
     modeLine = taps;
-    // The four T1/T2/2x/48k toggle buttons sit beside the mode bar --
+    // The four 48k/T1/T2/2x toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
-    // TapeEcho H1/H2/H3/Rev/Sync heads above. T1/T2 are the routing controls
-    // (the bar reflects their state); 2x doubles the time and 48k switches
-    // the internal line rate (each shows its own On/Off state).
+    // TapeEcho H1/H2/H3/Rev/Sync heads above. 48k is leftmost (directly right
+    // of the mode readout), 2x sits far right after T2. T1/T2 are the routing
+    // controls (the bar reflects their state); 2x doubles the time and 48k
+    // switches the internal line rate (each shows its own On/Off state).
     juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
-    const char* tparams[4] = {"rackDelayTap1", "rackDelayTap2",
-                              "rackDelayTime2x", "rackDelayRate48"};
-    const char* tlabels[4] = {"T1", "T2", "2x", "48k"};
-    const help::Key tkeys[4] = {help::Key::rackDelayTap1,
+    const char* tparams[4] = {"rackDelayRate48", "rackDelayTap1",
+                              "rackDelayTap2", "rackDelayTime2x"};
+    const char* tlabels[4] = {"48k", "T1", "T2", "2x"};
+    const help::Key tkeys[4] = {help::Key::rackDelayRate48,
+                                help::Key::rackDelayTap1,
                                 help::Key::rackDelayTap2,
-                                help::Key::rackDelayTime2x,
-                                help::Key::rackDelayRate48};
-    const bool ton[4] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5,
-                         b.rackDelayTime2x >= 0.5, b.rackDelayRate48 >= 0.5};
+                                help::Key::rackDelayTime2x};
+    const bool ton[4] = {b.rackDelayRate48 >= 0.5, b.rackDelayTap1 >= 0.5,
+                         b.rackDelayTap2 >= 0.5, b.rackDelayTime2x >= 0.5};
     for (int i = 0; i < 4; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
@@ -1843,6 +1844,13 @@ void NodeView::updateStripChrome(const ChainItem& b) {
 // in updateStripKnobValues.
 void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   const juce::String id = b.blockId;
+  // The face flags are per-KIND and the NodeStrip is reused across blocks:
+  // reset both first, or a StudioDelay block leaks its 10-column face onto
+  // the next selected block (a Rack Delay strip then laid its 15 knobs out
+  // as 10+5 and parked the header tap buttons in grid cells, so the last
+  // row-2 knobs looked missing at non-testbed widths).
+  st.setStudioDelayFace(false);
+  st.setStudioCompFace(false);
   // The cap must reach the gallery's full-conv face (3 trio + 9) — a tighter
   // cap silently drops trailing knobs (2026-10-17: 10 hid reverb LoCut
   // territory, user m00896). Dense strips shrink the face so 12 fit (task #9).
@@ -2241,7 +2249,8 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // "Tone" mode bar, same 0/1 pattern as the TapeEcho heads) resync state
     // + text from the params.
     if (b.effectKind == "rackDelay") {
-      juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
+      // T1/T2 now live in header slots 2/3 (48k took slot 1, 2x takes 4).
+      juce::TextButton* tbs[2] = {&st.tapB(), &st.tapC()};
       const bool on[2] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5};
       const char* tl[2] = {"T1", "T2"};
       for (int i = 0; i < 2; ++i) {
@@ -2357,11 +2366,11 @@ void NodeView::layoutStripKnobs() {
   }
   // TapeEcho: the five H1/H2/H3/Rev/Sync toggle buttons sit in the header
   // row, right of the mode button (the mode selector is gone -- the buttons
-  // ARE the routing controls). RackDelay: the two T1/T2 tap toggles take the
-  // same spot beside the "Tone" mode bar. 5 x 44-px buttons (5*44 + 4*6 =
-  // 248 px) may not always fit next to the (up-to-320-px) mode button, so
-  // when the header row overflows the trailing one wraps to a second row
-  // above the knob grid.
+  // ARE the routing controls). RackDelay: the four 48k/T1/T2/2x toggles take
+  // the same spot beside the tap-summary mode bar. 5 x 44-px buttons
+  // (5*44 + 4*6 = 248 px) may not always fit next to the (up-to-320-px) mode
+  // button, so when the header row overflows the trailing one wraps to a
+  // second row above the knob grid.
   {
     const auto* blk = services_.chain.state().findBlock(model_.selectedId);
     const bool heads = blk && blk->isEffect && blk->effectKind == "tapeEcho"
@@ -2564,10 +2573,10 @@ void NodeView::layoutStripKnobs() {
       // the remaining free row-2 cells. This is explicit cell assignment (not
       // row-major fill -- there aren't enough row-2 items to land the pair
       // under via fill order).
-      //   row 1: Mix In Out Time1 Time2 Feedback Drive HP Dark   (cols 0-8)
-      //   row 2: Width Bits [free] Level1 Level2 ModRate ModDepth [free free]
+      //   row 1: Mix In Out Time1 Time2 Feedback Drive HP Dark  (cols 0-8)
+      //   row 2: Bits Width ModRate Level1 Level2 ModDepth      (cols 0-5)
       const int rrow[15] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1};
-      const int rcol[15] = {0, 1, 2, 3, 5, 6, 7, 8, 1, 0, 4, 4, 3, 5, 6};
+      const int rcol[15] = {0, 1, 2, 3, 5, 6, 7, 8, 0, 1, 4, 4, 3, 2, 5};
       for (int i = 0; i < n; ++i) {
         const int ry = (rrow[i] == 0) ? row1Y : row2Y;
         st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
