@@ -954,6 +954,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
       block.tapeEcho.setParams(block.tapeEchoParams());
+      block.rackDelay.setParams(block.rackDelayParams());
       if (block.effectKind == EffectKind::StudioReverb)
         // The mod is the voice's built-in: re-seed it from the restored mode
         // (not from the state) so a stale wild value from a pre-voicing save

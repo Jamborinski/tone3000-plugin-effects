@@ -296,6 +296,78 @@ TEST(RackDelayTest, FullProcessorRestoredStateAfterAudioStarted) {
   expectStartupEcho(out, "restore-after-prepareToPlay", true);
 }
 
+TEST(RackDelayTest, EngineFeedbackProducesSecondGeneration) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p;
+  p.feedback = 0.5;  // ~0.475 gain repeats
+  d.setParams(p);
+  const auto in0 = burstThenSilence();
+  std::vector<float> in(in0.begin(), in0.end());
+  in.resize(kFs);  // 1 s: the 2nd generation lands at 320 ms, in range
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> out;
+  out.reserve(kFs);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size(); off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]),
+      buf.setSample(1, i, in[off + static_cast<size_t>(i)]);
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  const int d1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
+  const int d2 = 2 * d1;
+  const float gen1 = windowPeak(out, d1 - 240, d1 + 240);
+  const float gen2 = windowPeak(out, d2 - 240, d2 + 240);
+  std::cout << "  [engine-feedback] gen1=" << gen1 << " gen2=" << gen2 << std::endl;
+  EXPECT_GT(gen1, 0.05f) << "1st repeat missing";
+  EXPECT_GT(gen2, 0.02f) << "feedback generation missing from the engine";
+  EXPECT_LT(gen2, gen1) << "feedback generation should be attenuated";
+}
+
+// The boot-param bug: a SAVED chain whose Rack Delay has non-default
+// Feedback (and Time) must produce its feedback generations on startup, with
+// no knob touched. Before the restore funnel pushed rackDelay.setParams(),
+// the engine ran on its own defaults (feedback = 0) until the user moved a
+// knob. Non-default time proves the loaded Time reached the DSP too.
+TEST(RackDelayTest, FullProcessorLoadedNonDefaultFeedbackRepeatsOnBoot) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Non-default: time 0.5 -> 210 ms, feedback 0.5 -> ~0.475 gain repeats.
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime", 0.5));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayFeedback", 0.5));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+  disableGate(proc);
+  auto in = burstThenSilence();
+  in.resize(kFs);  // 1 s: the 420 ms feedback generation is in range
+  const auto out = pipe(proc, in);
+
+  const int d1 = static_cast<int>(210.0 * kFs / 1000.0);   // 1st repeat at 210 ms
+  const int d2 = 2 * d1;                                   // 2nd (feedback) repeat
+  const auto win = [&](int c, int w) { return windowPeak(out, c - w / 2, c + w / 2); };
+  const float gen1 = win(d1, static_cast<int>(0.040 * kFs));
+  const float gen2 = win(d2, static_cast<int>(0.040 * kFs));
+  std::cout << "  [loaded-boot] gen1(210ms)=" << gen1 << " gen2(420ms)=" << gen2
+            << std::endl;
+  EXPECT_GT(gen1, 0.05f) << "1st repeat missing at the LOADED 210 ms time";
+  EXPECT_GT(gen2, 0.02f)
+      << "NO feedback generation at 420 ms -- the loaded feedback never "
+         "reached the DSP on boot";
+  EXPECT_LT(gen2, gen1) << "feedback generation should be attenuated";
+}
+
 // --- TapeEcho Detune (DC offset on the delay-line read rate) ----------------
 //
 // The engine reads each head at d = baseDelay * (1 + detuneOffset) * (1 + w);
