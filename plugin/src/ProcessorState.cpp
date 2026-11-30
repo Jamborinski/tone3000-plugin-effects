@@ -352,7 +352,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
       blockState.setProperty("tapeEchoWidth", block.tapeEchoWidth, nullptr);
 blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
-      // RackDelay (EffectKind::RackDelay) -- the continuous 20..400 ms time (0..1)
+      // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
       blockState.setProperty("rackDelayLevel1", block.rackDelayLevel1, nullptr);
@@ -366,6 +366,10 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackDelayLevel2", block.rackDelayLevel2, nullptr);
       blockState.setProperty("rackDelayTap1", block.rackDelayTap1, nullptr);
       blockState.setProperty("rackDelayTap2", block.rackDelayTap2, nullptr);
+      blockState.setProperty("rackDelayTime2x", block.rackDelayTime2x, nullptr);
+      blockState.setProperty("rackDelayRate48", block.rackDelayRate48, nullptr);
+      blockState.setProperty("rackDelayModRate", block.rackDelayModRate, nullptr);
+      blockState.setProperty("rackDelayModDepth", block.rackDelayModDepth, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -758,7 +762,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDetune", 0.5)));
       // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
-      block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 140.0 / 380.0)));
+      block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 150.0 / 1490.0)));
       // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
       // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.
       block.rackDelayLevel1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel1", 1.0)));
@@ -772,14 +776,20 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // (getProperty's default arg covers the missing key): time2 = 210 ms,
       // level2 = 0.5 (50%). T2 is OFF by default, so an old chain is
       // sonically unchanged (the tap is gated even with level2 > 0).
-      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 0.5)));
-      block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 0.5)));
+      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 200.0 / 1490.0)));
+      block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 1.0)));
       // Back-compat: chains saved before the Tap 1/Tap 2 buttons existed
       // carry no property at all -- tap1 loads ON (1) and tap2 loads OFF
       // (0): level2 defaults to 0 too, so an old chain is sonically
       // unchanged.
       block.rackDelayTap1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap1", 1.0)));
       block.rackDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap2", 0.0)));
+      // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
+      // modRate 0.5 Hz, modDepth 0 (OFF): an old chain is bit-identical.
+      block.rackDelayTime2x = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2x", 0.0)));
+      block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 0.0)));
+      block.rackDelayModRate = juce::jlimit(0.05, 20.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.5)));
+      block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

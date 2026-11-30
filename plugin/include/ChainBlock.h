@@ -637,10 +637,10 @@ struct ChainBlock {
       tapeEchoWidth, tapeEchoDetune};
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
-  // RackDelay.h). A continuous 20..400 ms time plus feedback, drive, HP/Dark
+  // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
   // ORDER MUST MATCH RackDelay::Params (positional).
-  double rackDelayTime = 140.0 / 380.0; // 0..1 -> 20..400 ms (default = 160 ms)
+  double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)
   double rackDelayLevel1 = 1.0;        // 0..1 -> the FIRST tap's level (1 = 100%; 0 = silent / tap 1 off)
   double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95 (0 = single repeat)
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
@@ -648,17 +648,22 @@ struct ChainBlock {
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
   double rackDelayBits = 1.0;          // 0..2 detent -> 8/12/16-bit (1 = 12-bit)
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
-  double rackDelayTime2 = 0.5;         // 0..1 -> 20..400 ms, the SECOND tap's time (default = 210 ms)
-  double rackDelayLevel2 = 0.5;        // 0..1 -> the SECOND tap's level (default 50%; T2 is OFF by default so sonically inert until enabled)
+  double rackDelayTime2 = 200.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 210 ms)
+  double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 is OFF by default so sonically inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
+  double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time, 10-1500 -> 20-3000 ms)
+  double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz, 0 = 24 kHz)
+  double rackDelayModRate = 0.5;       // Hz: LFO wobble speed (0.05..20)
+  double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF, bit-identical)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
-    //  level2, tap1, tap2}.
+    //  level2, tap1, tap2, time2x, rate48, modRate, modDepth}.
     return {rackDelayTime, rackDelayLevel1, rackDelayFeedback, rackDelayDrive,
             rackDelayHigh, rackDelayDark, rackDelayBits, rackDelayWidth,
-            rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2};
+            rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2,
+            rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)

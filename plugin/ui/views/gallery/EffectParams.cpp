@@ -200,7 +200,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // 80s studio rack delay (see RackDelay.h): a single continuous 20-400
         // ms time, feedback, drive, the HP/Dark hardware filter pair, and the
         // 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
-        {&scales::rackDelayTime(), "rackDelayTime", "Time", b.rackDelayTime,
+        {&scales::rackDelayTime(), "rackDelayTime", "Time 1", b.rackDelayTime,
          help::Key::rackDelayTime},
         {&scales::fraction01(), "rackDelayFeedback", "Feedback", b.rackDelayFeedback,
          help::Key::rackDelayFeedback},
@@ -220,6 +220,10 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::rackDelayLevel2},
         {&scales::convWidth(), "rackDelayLevel1", "Level 1", b.rackDelayLevel1,
          help::Key::rackDelayLevel1},
+        {&scales::rackDelayModRate(), "rackDelayModRate", "Mod Rate", b.rackDelayModRate,
+         help::Key::rackDelayModRate},
+        {&scales::fraction01(), "rackDelayModDepth", "Mod Depth", b.rackDelayModDepth,
+         help::Key::rackDelayModDepth},
     };
   if (k == "overdrive")
     return {

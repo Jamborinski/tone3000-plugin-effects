@@ -124,9 +124,18 @@ class WetDelayBuffer {
   explicit WetDelayBuffer(std::mt19937::result_type seed);
   ~WetDelayBuffer();
 
-  // Prepare (re-runnable on every sample-rate change): sizes the 24 kHz line to
-  // maxDelayMs and re-arms the host-rate resampling ratios + anti-alias filters.
-  void prepare(double sampleRate, int maxDelayMs = 2000);
+  // Prepare (re-runnable on every sample-rate change): sizes the line to the
+  // WORST-CASE internal rate (48 kHz, the rate48 mode) so a 24k<->48k switch
+  // never re-allocates, and re-arms the host-rate resampling ratios +
+  // anti-alias filters for the CURRENT internalRate_ (24 kHz by default).
+  void prepare(double sampleRate, int maxDelayMs = 3000);
+
+  // Switch the internal line rate between 24 kHz and 48 kHz (the rate48
+  // button). Re-arms the anti-alias / reconstruction filters at the new rate's
+  // cutoff (24k keeps the 10 kHz, 48k uses ~19 kHz) and CLEARS the line: the
+  // stored samples are in different time units, so a clean reset on the switch
+  // is the contract (like a sample-rate change).
+  void setInternalRate(double rate);
 
   // Re-arm the tunable character from RackDelay::setParams: the HP/LP cutoffs
   // (internal 24 kHz rate), the quantizer bit depth (bitIndex 0/1/2 -> 8/12/16),
@@ -153,15 +162,31 @@ class WetDelayBuffer {
                      float* rightOut, int numSamples, int delayMs,
                      int delayMs2 = 210);
 
+  // Triangle-LFO modulation of the taps' read delay (the SDE-style wobble).
+  // rateHz is the LFO frequency; depth is 0..1 (0 = OFF). depth is scaled to
+  // +/-10% of the tap time (depthScaled = depth * 0.10). At depth = 0 the LFO
+  // term contributes EXACTLY nothing (the delay falls back to the plain int
+  // read), so the default path stays bit-identical.
+  void setModulation(double rateHz, double depth);
+
   void reset();
 
  private:
-  // 24 kHz internal line (the authentic 80s rack rate).
-  static constexpr double kInternalSampleRate = 24000.0;
-  // Character filters (24 kHz): 80 Hz low-cut, 9 kHz warm rolloff.
+  // Internal line rate: 24 kHz (the authentic 80s rack rate) by default, 48
+  // kHz when the rate48 button is on (a runtime member set by setInternalRate).
+  static constexpr double kDefaultInternalRate = 24000.0;
+  static constexpr double kFastInternalRate = 48000.0;
+  // The line is ALWAYS sized for the fast (48 kHz) rate's worst case so a
+  // 24k<->48k switch never reallocates the buffers.
+  static constexpr double kMaxInternalRate = 48000.0;
+  // Character filters (internal rate): 80 Hz low-cut, 9 kHz warm rolloff.
   static constexpr double kHighPassFreq = 80.0;
   static constexpr double kLowPassFreq = 9000.0;
-  static constexpr double kAntiAliasFreq = 10000.0;  // 10 kHz before the 24 kHz nyquist
+  // Anti-alias / reconstruction cutoff per internal rate: 24k keeps the 10 kHz
+  // before its 12 kHz nyquist; 48k uses ~19 kHz before its 24 kHz nyquist (a
+  // wider band so the 48k mode preserves more high end).
+  static constexpr double kAntiAliasFreq24 = 10000.0;
+  static constexpr double kAntiAliasFreq48 = 19000.0;
   // 1% (-40 dB) analog L<->R bleed.
   static constexpr float kCrosstalkAmount = 0.01f;
 
@@ -182,6 +207,19 @@ class WetDelayBuffer {
   int writePos_ = 0;
   int maxSamples_ = 0;
   double hostSampleRate_ = 44100.0;
+  // The CURRENT internal line rate (kDefaultInternalRate / kFastInternalRate);
+  // a runtime member set by setInternalRate (the rate48 button). All the
+  // resample ratios, ms->sample math and character-filter coefficients read
+  // this, so the 24k path is bit-identical to the old 24000.0 constant.
+  double internalRate_ = kDefaultInternalRate;
+
+  // Triangle-LFO modulation state (see setModulation). lfoPhase_ advances
+  // rateHz/internalRate_ per internal sample; modDepthScaled_ is depth*0.10
+  // (0 = the modulation term is skipped and the plain int delay read is used,
+  // keeping the default bit-identical).
+  float lfoPhase_ = 0.0f;
+  float modRate_ = 0.0f;
+  float modDepthScaled_ = 0.0f;
 
   // Down/upsample resamplers (phase-continuous across blocks).
   LinearResampler downsamplerL_;
@@ -214,6 +252,7 @@ class WetDelayBuffer {
   std::uniform_real_distribution<float> ditherDist_;
 
   int msToSamples(int ms) const;
+  double antiAliasCutoff() const;
   void processInternalSample(float inputL, float inputR, float& outputL,
                              float& outputR, int delaySamples,
                              int delaySamples2);

@@ -1794,17 +1794,18 @@ inline const KnobScale& tapeEchoRateMs() {
 // normalised value the engine reads; the readout says the ms.
 inline const KnobScale& rackDelayTime() {
   static const KnobScale s = [] {
-    KnobScale c = make([](double n) { return 20.0 + juce::jlimit(0.0, 1.0, n) * 420.0; },
-                       [](double d) { return (juce::jlimit(20.0, 400.0, d) - 20.0) / 420.0; },
+    KnobScale c = make([](double n) { return 10.0 + juce::jlimit(0.0, 1.0, n) * 1490.0; },
+                       [](double d) { return (juce::jlimit(10.0, 1500.0, d) - 10.0) / 1490.0; },
                        "ms", 0);
     // STORAGE is the 0..1 normalised value the engine clamps to (NOT the ms
     // shown above) -- without the split the tile would write the ms display
-    // (20..400) straight into the 0..1 param.
+    // (10..1500) straight into the 0..1 param.
     c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
     c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
-    // Readout: whole ms when integral, one decimal otherwise.
+    // Readout: whole ms when integral, one decimal otherwise (1500 ms needs no
+    // decimal; the style matches the old 20..400 ms face).
     auto msText = [](double n) {
-      const double ms = 20.0 + juce::jlimit(0.0, 1.0, n) * 420.0;
+      const double ms = 10.0 + juce::jlimit(0.0, 1.0, n) * 1490.0;
       const double whole = juce::roundToInt(ms);
       return std::abs(ms - whole) < 0.05 ? juce::String((int)whole) : juce::String(ms, 1);
     };
@@ -1812,6 +1813,13 @@ inline const KnobScale& rackDelayTime() {
     c.editText = [msText](double n) { return msText(n); };
     return c;
   }();
+  return s;
+}
+// Rack Delay Mod Rate face: the LFO wobble speed in real Hz (0.05..20). The
+// display domain IS the stored domain (a real-unit store, like modRateHz), so
+// no toStored/fromStored override is needed; the engine reads the value in Hz.
+inline const KnobScale& rackDelayModRate() {
+  static const KnobScale s = linear(0.05, 20.0, "Hz", 2);
   return s;
 }
 // Rack Delay Drive face: +0..+12 dB input gain, stored as the 0..1 value the

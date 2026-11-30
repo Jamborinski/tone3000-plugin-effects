@@ -1585,17 +1585,22 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     if (b.rackDelayTap2 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T2"; }
     if (taps.isEmpty()) taps = "No taps";
     modeLine = taps;
-    // The two T1/T2 tap toggle buttons sit beside the mode bar --
+    // The four T1/T2/2x/48k toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
-    // TapeEcho H1/H2/H3/Rev/Sync heads above. The taps are the routing
-    // controls; the bar reflects their state.
-    juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
-    const char* tparams[2] = {"rackDelayTap1", "rackDelayTap2"};
-    const char* tlabels[2] = {"T1", "T2"};
-    const help::Key tkeys[2] = {help::Key::rackDelayTap1,
-                                help::Key::rackDelayTap2};
-    const bool ton[2] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5};
-    for (int i = 0; i < 2; ++i) {
+    // TapeEcho H1/H2/H3/Rev/Sync heads above. T1/T2 are the routing controls
+    // (the bar reflects their state); 2x doubles the time and 48k switches
+    // the internal line rate (each shows its own On/Off state).
+    juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
+    const char* tparams[4] = {"rackDelayTap1", "rackDelayTap2",
+                              "rackDelayTime2x", "rackDelayRate48"};
+    const char* tlabels[4] = {"T1", "T2", "2x", "48k"};
+    const help::Key tkeys[4] = {help::Key::rackDelayTap1,
+                                help::Key::rackDelayTap2,
+                                help::Key::rackDelayTime2x,
+                                help::Key::rackDelayRate48};
+    const bool ton[4] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5,
+                         b.rackDelayTime2x >= 0.5, b.rackDelayRate48 >= 0.5};
+    for (int i = 0; i < 4; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -1864,9 +1869,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "rackDelay") {
-    // Rack Delay: 3 trio + 10 effect = 13 knobs in a 2-row strip of 9 (the
-    // n>=12 / perRow=9 branch in layoutStripKnobs handles the 2x9 layout).
-    kMaxKnobs = 14;
+    // Rack Delay: 3 trio + 12 effect = 15 knobs in a 2-row strip of 9 (the
+    // n==15 explicit-cell branch in layoutStripKnobs lays out the vertically
+    // paired Time/Level knobs).
+    kMaxKnobs = 15;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E
     // Pan / R Pan / Dwell / Detune knobs ride the strip; the n>=12 branch in
@@ -2363,7 +2369,7 @@ void NodeView::layoutStripKnobs() {
     const bool taps = blk && blk->isEffect && blk->effectKind == "rackDelay"
                       && !st.presetB().isVisible();
     if (heads || taps) {
-      const int nBtns = heads ? 5 : 2;
+      const int nBtns = heads ? 5 : 4;
       juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
                                   &st.tapeSync()};
       const int tx = 14 + nameW + 8;
@@ -2551,11 +2557,28 @@ void NodeView::layoutStripKnobs() {
     const int cW = juce::jmin(140, avail / perRow);
     const int gridW = cW * perRow;
     const int sx0 = (st.getWidth() - gridW) / 2;
-    for (int i = 0; i < n; ++i) {
-      const int r = i / perRow;
-      const int c = i % perRow;
-      const int ry = (r == 0) ? row1Y : (r == 1 ? row2Y : row3Y);
-      st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
+    if (rackDelayStrip && n == 15) {
+      // Rack Delay (15 knobs): VERTICALLY-PAIRED tap controls. Time 1 / Time 2
+      // sit side by side on row 1 (cols 3/4) with Level 1 / Level 2 DIRECTLY
+      // beneath them on row 2 (cols 3/4); the Mod Rate / Mod Depth knobs take
+      // the remaining free row-2 cells. This is explicit cell assignment (not
+      // row-major fill -- there aren't enough row-2 items to land the pair
+      // under via fill order).
+      //   row 1: Mix In Out Time1 Time2 Feedback Drive HP Dark   (cols 0-8)
+      //   row 2: Width Bits [free] Level1 Level2 ModRate ModDepth [free free]
+      const int rrow[15] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1};
+      const int rcol[15] = {0, 1, 2, 3, 5, 6, 7, 8, 1, 0, 4, 4, 3, 5, 6};
+      for (int i = 0; i < n; ++i) {
+        const int ry = (rrow[i] == 0) ? row1Y : row2Y;
+        st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
+      }
+    } else {
+      for (int i = 0; i < n; ++i) {
+        const int r = i / perRow;
+        const int c = i % perRow;
+        const int ry = (r == 0) ? row1Y : (r == 1 ? row2Y : row3Y);
+        st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
+      }
     }
   } else {
     for (int i = 0; i < n; ++i)

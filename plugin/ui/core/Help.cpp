@@ -404,7 +404,7 @@ std::map<Key, String> buildTable() {
   t[Key::addEffectRackDelay] =
       U("Add Rack Delay: insert an 80s studio rack delay in this slot. It is a 100% wet single echo with a continuous 20-400 ms time and no feedback -- run it as a send or parallel, not inline.");
   t[Key::effectRackDelay] = U("Rack Delay setting: adjust the value for this 80s studio rack delay block.");
-  t[Key::rackDelayTime] = knobDesktop("Time", "the delay time: a continuous 20-400 ms range (higher = longer echo). The echo is 100% wet with no dry path, built on a 24 kHz / dithered line with a high-pass, a low-pass, and a 1% L<->R crosstalk bleed for that analog rack character.");
+  t[Key::rackDelayTime] = knobDesktop("Time 1", "the delay time: a continuous 10-1500 ms range (higher = longer echo). The echo is 100% wet with no dry path, built on a 24 kHz (or 48 kHz in 48k mode) / dithered line with a high-pass, a low-pass, and a 1% L<->R crosstalk bleed for that analog rack character.");
   t[Key::rackDelayFeedback] = knobDesktop("Feedback", "the repeats fed back through the 24 kHz / bit-quantized line: 0 = a single repeat (the original single-shot echo), higher = longer decaying tails that pick up the same high-pass, low-pass, and bit-crush as the first repeat. Capped just below full to stay stable.");
   t[Key::rackDelayDrive] = knobDesktop("Drive", "+0 to +12 dB of gain pushed into the line before the anti-alias stage: 0 = clean, higher pushes the 2x compander and the bit quantization harder for grit. The hotter the input, the more the quantizer chews.");
   t[Key::rackDelayHigh] = knobDesktop("HP", "the hardware high-pass on the rack line: 20-200 Hz. Low (20 Hz) keeps the low end thump in the repeats; high (200 Hz) tins them for a tighter, more distant echo.");
@@ -416,6 +416,10 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayLevel2] = knobDesktop("Level 2", "Second tap level. 0 mutes the tap.");
   t[Key::rackDelayTap1] = knobDesktop("T1", "Enables or disables tap 1.");
   t[Key::rackDelayTap2] = knobDesktop("T2", "Enables or disables tap 2.");
+  t[Key::rackDelayTime2x] = knobDesktop("2x", "Doubles the delay time (10-1500 ms becomes 20-3000 ms). The time knob keeps showing the base time.");
+  t[Key::rackDelayRate48] = knobDesktop("48k", "Runs the internal line at 48 kHz instead of 24 kHz, preserving more high end.");
+  t[Key::rackDelayModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the tap delay time (0.05-20 Hz).");
+  t[Key::rackDelayModDepth] = knobDesktop("Mod Depth", "LFO wobble depth (0-100%, up to +/-10% of the tap time). 0 = off.");
   t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");

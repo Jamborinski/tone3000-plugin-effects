@@ -26,8 +26,10 @@ class RackDelay {
  public:
   // The continuous rack delay time range (ms). The stored param is a 0..1
   // normalised value; setParams() maps it linearly to the ms the engine runs at.
-  static constexpr double kMinTimeMs = 20.0;
-  static constexpr double kMaxTimeMs = 400.0;
+  // 10-1500 ms (the the classic rack delay range); the 2x button doubles the effective
+  // time to 20-3000 ms in the DSP.
+  static constexpr double kMinTimeMs = 10.0;
+  static constexpr double kMaxTimeMs = 1500.0;
 
   // Feedback gain ceiling (kept below 1 for stability).
   static constexpr double kMaxFeedbackGain = 0.95;
@@ -38,9 +40,9 @@ class RackDelay {
   static constexpr double kMaxLpHz = 12000.0;
 
   struct Params {
-    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (20..400 ms) linearly.
-    // Default (140.0/380.0) maps to 160 ms.
-    double time = 140.0 / 380.0;
+    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (10..1500 ms) linearly.
+    // Default (150.0/1490.0) maps to 160 ms.
+    double time = 150.0 / 1490.0;
     // 0..1 -> the FIRST tap's level (its read gain). 1.0 (default) = 100%: the
     // 1.0f * r1 == r1 identity keeps the default path bit-identical to the
     // pre-level1 read; 0.0 silences the first tap (equivalent to T1 off).
@@ -61,13 +63,14 @@ class RackDelay {
     // Width): 0 = mono mid (L == R), 1 = the native stereo image unchanged.
     // Inert on a single (mono-lane) channel.
     double width = 1.0;
-    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (20..400 ms) linearly, the
-    // SECOND tap's time. Default 0.5 maps to 210 ms. Shares the Time range.
-    double time2 = 0.5;
-    // 0..1 -> the SECOND tap's level (its read gain). Default 0.5 (50%). T2 is
+    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (10..1500 ms) linearly, the
+    // SECOND tap's time. Default 200.0/1490.0 maps to 210 ms. Shares the Time
+    // range.
+    double time2 = 200.0 / 1490.0;
+    // 0..1 -> the SECOND tap's level (its read gain). Default 1.0 (100%). T2 is
     // OFF by default, so the tap is gated and the output is bit-identical to
     // the single-tap original until the Tap 2 button is turned on.
-    double level2 = 0.5;
+    double level2 = 1.0;
     // 0/1: Tap 1 enable (the main delay). 1 (default) = on; 0 = the whole
     // output is silenced (no echoes). Button, not a knob (mirrors the
     // TapeEcho head toggles).
@@ -75,6 +78,18 @@ class RackDelay {
     // 0/1: Tap 2 enable. 0 (default) = the tap is gated even with level2 > 0;
     // 1 = the second tap is heard at level2.
     double tap2 = 0.0;
+    // 0/1: the 2x button. 1 = the effective delay time is doubled (10-1500 ms
+    // -> 20-3000 ms); the knob still shows the BASE time (like the real SDE's
+    // 2x button).
+    double time2x = 0.0;
+    // 0/1: the 48k button. 0 (default) = the internal line runs at 24 kHz;
+    // 1 = it runs at 48 kHz (wider anti-alias band, more high end preserved).
+    double rate48 = 0.0;
+    // LFO wobble speed in Hz (0.05..20, real-unit store). Default 0.5.
+    double modRate = 0.5;
+    // LFO wobble depth 0..1 (0 = OFF, the modulation term is skipped so the
+    // output stays bit-identical). 1 = +/-10% of the tap time.
+    double modDepth = 0.0;
   };
 
   void prepare(double sampleRate);
@@ -102,6 +117,9 @@ class RackDelay {
   int delayMs_ = 20;  // mapped from params_.time in setParams()
   int delayMs2_ = 210;  // mapped from params_.time2 in setParams()
 
+  // The current internal line rate (24000/48000): tracks params_.rate48 so
+  // setParams() only resets the line when the 24k<->48k switch actually flips.
+  double internalRate_ = 24000.0;
   double sampleRate_ = 48000.0;
   bool prepared_ = false;
   Params params_;

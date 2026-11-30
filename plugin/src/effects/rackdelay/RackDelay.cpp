@@ -5,7 +5,12 @@
 
 void RackDelay::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
-  buffer_.prepare(sampleRate_, 2000);
+  // Size the line for the 48 kHz x 3000 ms worst case (144000 samples/channel):
+  // the 2x button pushes the delay to 3000 ms and the 48k button doubles the
+  // line rate, so the buffers must hold both at once. Allocated ONCE here; a
+  // 24k<->48k switch later never reallocates (see WetDelayBuffer::setInternalRate).
+  buffer_.prepare(sampleRate_, 3000);
+  internalRate_ = 24000.0;
   monoScratch_.assign(8196, 0.0f);
   setParams(params_);
   reset();
@@ -30,12 +35,29 @@ void RackDelay::setParams(const Params& in) {
   p.level2 = juce::jlimit(0.0, 1.0, p.level2);
   p.tap1 = juce::jlimit(0.0, 1.0, p.tap1);
   p.tap2 = juce::jlimit(0.0, 1.0, p.tap2);
+  p.time2x = juce::jlimit(0.0, 1.0, p.time2x);
+  p.rate48 = juce::jlimit(0.0, 1.0, p.rate48);
+  p.modRate = juce::jlimit(0.05, 20.0, p.modRate);
+  p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   params_ = p;
-  delayMs_ = static_cast<int>(
+  // The 2x button doubles the effective delay (base 10-1500 ms -> 20-3000
+  // ms); the knob keeps showing the BASE time.
+  const bool doubled = p.time2x >= 0.5;
+  int baseMs = static_cast<int>(
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time));
-  // Second tap time: same 20..400 ms range/scale as Time.
-  delayMs2_ = static_cast<int>(
+  int baseMs2 = static_cast<int>(
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time2));
+  delayMs_ = doubled ? baseMs * 2 : baseMs;
+  delayMs2_ = doubled ? baseMs2 * 2 : baseMs2;
+  // The 48k button switches the internal line rate. On an actual 24k<->48k
+  // flip, setInternalRate re-arms the anti-alias filters at the new rate's
+  // cutoff AND clears the line (the stored samples are in different time
+  // units); a no-op switch leaves the line untouched.
+  const double newRate = (p.rate48 >= 0.5) ? 48000.0 : 24000.0;
+  if (newRate != internalRate_) {
+    internalRate_ = newRate;
+    buffer_.setInternalRate(newRate);
+  }
   // Feedback gain capped below 1 (0..0.95). At 0 the delay line writes the raw
   // downsampled input, so the default path is bit-identical to the no-feedback
   // original.
@@ -54,6 +76,9 @@ void RackDelay::setParams(const Params& in) {
   const float tap1Gain = (p.tap1 >= 0.5) ? static_cast<float>(p.level1) : 0.0f;
   const float tap2Gain = (p.tap2 >= 0.5) ? static_cast<float>(p.level2) : 0.0f;
   buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain, tap2Gain, tap1Gain);
+  // Triangle-LFO wobble (shared across both taps). modDepth = 0 makes the LFO
+  // term contribute exactly nothing, keeping the default bit-identical.
+  buffer_.setModulation(p.modRate, p.modDepth);
 }
 
 void RackDelay::process(juce::AudioBuffer<float>& buffer) {

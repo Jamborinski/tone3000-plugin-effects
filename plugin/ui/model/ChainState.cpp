@@ -229,7 +229,7 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoSpringDiffuse = num(v["params"], "tapeEchoSpringDiffuse", 0.60);
     item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 1.0);
     item.tapeEchoDetune = num(v["params"], "tapeEchoDetune", 0.5);
-    item.rackDelayTime = num(v["params"], "rackDelayTime", 140.0 / 380.0);
+    item.rackDelayTime = num(v["params"], "rackDelayTime", 150.0 / 1490.0);
     // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
     // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.
     item.rackDelayLevel1 = num(v["params"], "rackDelayLevel1", 1.0);
@@ -239,12 +239,18 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayDark = num(v["params"], "rackDelayDark", 0.7);
     item.rackDelayBits = num(v["params"], "rackDelayBits", 1.0);
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
-    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 0.5);
-    item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 0.5);
+    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 200.0 / 1490.0);
+    item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 1.0);
     // Back-compat: pre-button saves carry no property -> tap1 ON (1), tap2
     // OFF (0) (level2 defaults to 0, so old chains are sonically unchanged).
     item.rackDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap1", 1.0));
     item.rackDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap2", 0.0));
+    // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
+    // modRate 0.5 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
+    item.rackDelayTime2x = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTime2x", 0.0));
+    item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 0.0));
+    item.rackDelayModRate = juce::jlimit(0.05, 20.0, num(v["params"], "rackDelayModRate", 0.5));
+    item.rackDelayModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayModDepth", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

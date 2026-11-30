@@ -17,14 +17,17 @@ WetDelayBuffer::~WetDelayBuffer() = default;
 void WetDelayBuffer::prepare(double sampleRate, int maxDelayMs) {
   hostSampleRate_ = sampleRate;
 
-  // Main delay line is at the internal 24 kHz rate, sized for maxDelayMs.
-  maxSamples_ = static_cast<int>(maxDelayMs * kInternalSampleRate / 1000.0);
+  // Main delay line is sized for the FAST (48 kHz) internal rate's worst case
+  // so a 24k<->48k switch never reallocates; the resample ratios + ms->sample
+  // math use the CURRENT internalRate_ (24 kHz by default).
+  maxSamples_ = static_cast<int>(maxDelayMs * kMaxInternalRate / 1000.0);
   bufferL_.assign(maxSamples_, 0.0f);
   bufferR_.assign(maxSamples_, 0.0f);
   writePos_ = 0;
 
-  // Resample scratch sized for a 4096-host-sample block at the internal rate.
-  const int maxInternalBlock = static_cast<int>(4096 * kInternalSampleRate / sampleRate) + 16;
+  // Resample scratch sized for a 4096-host-sample block at the FAST rate.
+  const int maxInternalBlock =
+      static_cast<int>(4096 * kMaxInternalRate / sampleRate) + 16;
   tempDownL_.assign(maxInternalBlock, 0.0f);
   tempDownR_.assign(maxInternalBlock, 0.0f);
   tempDelayedL_.assign(maxInternalBlock, 0.0f);
@@ -35,28 +38,55 @@ void WetDelayBuffer::prepare(double sampleRate, int maxDelayMs) {
   filteredInL_.assign(8196, 0.0f);
   filteredInR_.assign(8196, 0.0f);
 
-  // 10 kHz anti-alias (before down) + reconstruction (after up), host rate.
-  antiAliasL_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
-  antiAliasR_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
-  reconstructL_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
-  reconstructR_.setCoefficients(sampleRate, kAntiAliasFreq, OnePoleFilter::Type::LowPass);
+  // Anti-alias (before down) + reconstruction (after up) at host rate, for
+  // the CURRENT internal rate (10 kHz at 24 kHz -- the bit-identical default).
+  const double aaHz = antiAliasCutoff();
+  antiAliasL_.setCoefficients(sampleRate, aaHz, OnePoleFilter::Type::LowPass);
+  antiAliasR_.setCoefficients(sampleRate, aaHz, OnePoleFilter::Type::LowPass);
+  reconstructL_.setCoefficients(sampleRate, aaHz, OnePoleFilter::Type::LowPass);
+  reconstructR_.setCoefficients(sampleRate, aaHz, OnePoleFilter::Type::LowPass);
 
-  // Character filters at the internal 24 kHz rate: 80 Hz HPF + 9 kHz LPF.
-  highPassL_.setCoefficients(kInternalSampleRate, kHighPassFreq, OnePoleFilter::Type::HighPass);
-  highPassR_.setCoefficients(kInternalSampleRate, kHighPassFreq, OnePoleFilter::Type::HighPass);
-  lowPassL_.setCoefficients(kInternalSampleRate, kLowPassFreq, OnePoleFilter::Type::LowPass);
-  lowPassR_.setCoefficients(kInternalSampleRate, kLowPassFreq, OnePoleFilter::Type::LowPass);
+  // Character filters at the internal rate: 80 Hz HPF + 9 kHz LPF.
+  highPassL_.setCoefficients(internalRate_, kHighPassFreq, OnePoleFilter::Type::HighPass);
+  highPassR_.setCoefficients(internalRate_, kHighPassFreq, OnePoleFilter::Type::HighPass);
+  lowPassL_.setCoefficients(internalRate_, kLowPassFreq, OnePoleFilter::Type::LowPass);
+  lowPassR_.setCoefficients(internalRate_, kLowPassFreq, OnePoleFilter::Type::LowPass);
 
   reset();
+}
+
+void WetDelayBuffer::setInternalRate(double rate) {
+  internalRate_ = (rate > 0.0) ? rate : kDefaultInternalRate;
+  // Re-arm the anti-alias / reconstruction filters at the new rate's cutoff
+  // (10 kHz @ 24k, ~19 kHz @ 48k). The character HP/LP filters are re-armed by
+  // the setCharacter() call RackDelay::setParams makes immediately after.
+  const double aaHz = antiAliasCutoff();
+  antiAliasL_.setCoefficients(hostSampleRate_, aaHz, OnePoleFilter::Type::LowPass);
+  antiAliasR_.setCoefficients(hostSampleRate_, aaHz, OnePoleFilter::Type::LowPass);
+  reconstructL_.setCoefficients(hostSampleRate_, aaHz, OnePoleFilter::Type::LowPass);
+  reconstructR_.setCoefficients(hostSampleRate_, aaHz, OnePoleFilter::Type::LowPass);
+  // The stored samples are in the previous rate's time units: clear the line
+  // (a clean reset on the mode switch, like a sample-rate change).
+  reset();
+}
+
+double WetDelayBuffer::antiAliasCutoff() const {
+  return (internalRate_ > 32000.0) ? kAntiAliasFreq48 : kAntiAliasFreq24;
+}
+
+void WetDelayBuffer::setModulation(double rateHz, double depth) {
+  modRate_ = static_cast<float>(rateHz > 0.0 ? rateHz : 0.0);
+  modDepthScaled_ = static_cast<float>(
+      std::max(0.0, std::min(1.0, depth)) * 0.10);
 }
 
 void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
                                   double driveGain, double feedbackGain,
                                   double tap2Gain, double tap1Gain) {
-  highPassL_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
-  highPassR_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
-  lowPassL_.setCoefficients(kInternalSampleRate, lpHz, OnePoleFilter::Type::LowPass);
-  lowPassR_.setCoefficients(kInternalSampleRate, lpHz, OnePoleFilter::Type::LowPass);
+  highPassL_.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
+  highPassR_.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
+  lowPassL_.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
+  lowPassR_.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
   const int clamped = std::max(0, std::min(2, bitIndex));
   quantLevels_ = 1 << (clamped * 4 + 8);  // 8/12/16-bit -> 256/4096/65536
   driveGain_ = static_cast<float>(driveGain);
@@ -90,14 +120,15 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
     filteredInR_[i] = antiAliasR_.process(rightIn[i] * driveGain_);
   }
 
-  // 2) Downsample to the internal 24 kHz rate.
+  // 2) Downsample to the internal rate (24 kHz or 48 kHz, the current
+  // internalRate_); the resampler computes the ratio from the two rates.
   int internalSamples =
-      std::min(static_cast<int>(numSamples * kInternalSampleRate / hostSampleRate_) + 1,
+      std::min(static_cast<int>(numSamples * internalRate_ / hostSampleRate_) + 1,
                static_cast<int>(tempDownL_.size()));
   const int downL = downsamplerL_.downsample(filteredInL_.data(), numSamples, tempDownL_.data(),
-                                             internalSamples, hostSampleRate_, kInternalSampleRate);
+                                             internalSamples, hostSampleRate_, internalRate_);
   const int downR = downsamplerR_.downsample(filteredInR_.data(), numSamples, tempDownR_.data(),
-                                             internalSamples, hostSampleRate_, kInternalSampleRate);
+                                             internalSamples, hostSampleRate_, internalRate_);
   const int internal = std::min(downL, downR);
 
   // 3) Run the internal-rate delay line.
@@ -107,9 +138,9 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
 
   // 4) Upsample back to host rate.
   upsamplerL_.upsample(tempDelayedL_.data(), internal, leftOut, numSamples,
-                       kInternalSampleRate, hostSampleRate_);
+                       internalRate_, hostSampleRate_);
   upsamplerR_.upsample(tempDelayedR_.data(), internal, rightOut, numSamples,
-                       kInternalSampleRate, hostSampleRate_);
+                       internalRate_, hostSampleRate_);
 
   // 5) Reconstruction filter (smooths the stepped output).
   for (int i = 0; i < numSamples; ++i) {
@@ -121,12 +152,23 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
 void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& outputL,
                                            float& outputR, int delaySamples,
                                            int delaySamples2) {
-  int readPos = writePos_ - delaySamples;
+  // Triangle-LFO wobble on the read delay (the SDE-style modulation). At
+  // depth 0 (modDepthScaled_ == 0) the base delay stays the plain int value,
+  // so the read is BIT-IDENTICAL to the pre-modulation path (lround of an
+  // integer-valued float is exact). Both taps share the same LFO phase.
+  float base1 = static_cast<float>(delaySamples);
+  float base2 = static_cast<float>(delaySamples2);
+  if (modDepthScaled_ > 0.0f) {
+    const float lfo = 1.0f - 4.0f * std::fabs(lfoPhase_ - 0.5f);
+    base1 *= (1.0f + modDepthScaled_ * lfo);
+    base2 *= (1.0f + modDepthScaled_ * lfo);
+  }
+  int readPos = writePos_ - static_cast<int>(std::lround(base1));
   if (readPos < 0)
     readPos += maxSamples_;
-  // Second tap read: same wrap logic as the first (delaySamples2 is clamped to
+  // Second tap read: same wrap logic as the first (base2 is clamped to
   // [1, maxSamples_-1] in processStereo, so a single +maxSamples_ wraps it).
-  int readPos2 = writePos_ - delaySamples2;
+  int readPos2 = writePos_ - static_cast<int>(std::lround(base2));
   if (readPos2 < 0)
     readPos2 += maxSamples_;
 
@@ -179,6 +221,15 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   ++writePos_;
   if (writePos_ >= maxSamples_)
     writePos_ = 0;
+
+  // Advance the shared triangle-LFO phase by one internal-sample step
+  // (rateHz cycles/sec at the internal rate). The accumulator is independent
+  // of the buffer/output, so it never disturbs the depth-0 bit-identity.
+  if (modRate_ > 0.0f) {
+    lfoPhase_ += modRate_ / static_cast<float>(internalRate_);
+    if (lfoPhase_ >= 1.0f)
+      lfoPhase_ -= 1.0f;
+  }
 }
 
 void WetDelayBuffer::reset() {
@@ -187,6 +238,7 @@ void WetDelayBuffer::reset() {
   writePos_ = 0;
   lastOutL_ = 0.0f;
   lastOutR_ = 0.0f;
+  lfoPhase_ = 0.0f;
 
   antiAliasL_.reset();
   antiAliasR_.reset();
@@ -204,7 +256,7 @@ void WetDelayBuffer::reset() {
 }
 
 int WetDelayBuffer::msToSamples(int ms) const {
-  return static_cast<int>(ms * kInternalSampleRate / 1000.0);
+  return static_cast<int>(ms * internalRate_ / 1000.0);
 }
 
 }  // namespace rackdelay
