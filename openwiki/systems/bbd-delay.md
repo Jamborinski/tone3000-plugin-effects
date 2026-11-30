@@ -5,7 +5,7 @@ description: The BBD Delay effect block — a reference BBD (bucket-brigade) ana
 tags: [bbd-delay, effect-block, delay, analog-emulation, stereo-width]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-27T00:27:56.399Z
+    at: 2026-11-30T20:50:37.708Z
 sources:
   - id: openwiki-source-645fcec1d0779d4d397d8ec7
     resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b7636bb1b98deea1eec8f4238f89f2a433f1590096a633d5c23ee97ed9644275",
+  "pageVersion": "sha256:5e790098cc7903d42bbcad61bcd901666bb73f6244d62ec36399bab042036900",
   "claims": [
     {
       "id": "claim_85d7c01917814cdd8ed3b245b004829d",
@@ -33,16 +33,6 @@
       ]
     },
     {
-      "id": "claim_ab6a260d26634c54be916240657e0fe9",
-      "statement": "processConvolverInChunks splits the host stream into <=256-frame chunks to feed the JUCE convolver, bounding the per-call cost of its non-uniform OLA tail; hosts at or below the cap get exactly the raw block.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
-        }
-      ]
-    },
-    {
       "id": "claim_a75e2667417e4b0d839c1ea062ab59b6",
       "statement": "RtWorkerPool is a realtime fork/join pool with nesting depth 1 (a lane job can fork its NAM block's phases); it is deadlock-free by construction because a joiner never parks — it claims and runs its jobs inline, stealing work back if every worker is descheduled or busy.",
       "evidence": [
@@ -63,46 +53,6 @@
       ]
     },
     {
-      "id": "claim_8e1d6a15f5b7466d95ca8d720c5d9eb0",
-      "statement": "Block swaps, model downloads and preset splices are audio-thread splices: ProcessorChain fades with the 25 ms wet fade where a single block can fade, or performs a mute-splice of the whole chain output where no single block can fade (e.g. removing a running chain).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:b538ce8441f90537aec8b0899dd8c7ebb06e01585657f2459350d8faf5bd5588"
-        }
-      ]
-    },
-    {
-      "id": "claim_b475e17892e74c049bdfb106aef8c5fe",
-      "statement": "The reverb param block in ChainBlock.h now carries the T-DAT-001 PLT fields: reverbLoCut (0.0 = bit-exact pass, the only new field, appended after reverbWave) and the aggregate Reverb::Params reverbParams() ends in `reverbSharedMod, reverbWave, reverbLoCut`, matching the Reverb::Params struct order.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
-        }
-      ]
-    },
-    {
-      "id": "claim_a597e9068dbe45efab24d11469bc679b",
-      "statement": "The ChainBlock effect-param struct carries the compressor subtype field compType (added alongside compMode): compMode is 0=VCA,1=Opto,2=Opto-2A,3=FET,4=Vari-Mu and compType is the per-mode TYPE (sub-model within the mode; 0 = the mode's own engine, clamped by Compressor::numTypes).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
-        }
-      ]
-    },
-    {
-      "id": "claim_ca32d23cd5af4370bec4c1a5dd5fa73e",
-      "statement": "ProcessorChain's per-lane BlockRow state row copies compType from the block (row.compType = block->compType), serializes it via params->setProperty(\"compType\", ...), and setBlockParam accepts \"compType\" in the effect-param list; all compressor setParams call sites pass block->compType.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:b538ce8441f90537aec8b0899dd8c7ebb06e01585657f2459350d8faf5bd5588"
-        }
-      ]
-    },
-    {
       "id": "claim_9729e685aa3d47c99ba128ff68653643",
       "statement": "Wave and Volume blocks spawn at 100% mix: the chain laws in wave_tests (wave tone 0.7071 RMS = level*shape*1.0 mix; the AllFiveShapesProduceToneAtFullLevel test pins waveMode=0 for the RMS check since the Burst default lowers the RMS) and volume_tests (-24/-12 dB = wet-only m^2) are stated for mix 1.0, and the faces carry no Mix/In/Out trio.",
       "evidence": [
@@ -115,24 +65,10 @@
           "version": "repo-file-v1:sha256:bc43a24ae8c72778179577eab5c9f96442ac449f24608fb65004b00fadeee9e4"
         }
       ]
-    },
-    {
-      "id": "claim_00a229b1e6124adab962f2710be890bd",
-      "statement": "The EffectKind enum is { Delay, Chorus, Tremolo, Compressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive }. StudioDelay is the 17-mode modelled studio delay (a self-contained engine, plugin/include/effects/studio_delay/StudioDelay.h). Overdrive is the 12-pedal drive/fuzz/booster multimeter (a self-contained engine, plugin/include/effects/overdrive/Overdrive.h), a replace-in-place drive whose mix defaults to 100% wet; its audio dispatch is `block->overdrive.process(buffer)` in Processor.cpp and its prepare is `block.overdrive.prepare(chainRate)`. The Wave engine's process() applies a burst gate in Burst mode (waveMode=1, the default): a ~5 ms smoothed on/off envelope driven by a free-running phase, with Rate (waveBurstRate) and Len (waveBurstMs) controlling the burst period and duration.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:824ebbf5d229f05574bc3be6bd749fe2518a849d06ca0c77ff1096fb94afb6e2"
-        },
-        {
-          "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:aa77a3ab5c596e912732164e2b0e5192c59482cf72f94113be8d68f228facb7c"
-        }
-      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-22T15:42:17.257Z"
+    "at": "2026-11-30T20:50:37.708Z"
   }
 }

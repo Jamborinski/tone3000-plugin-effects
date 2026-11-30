@@ -5,12 +5,6 @@ openwiki_generated: true
 sources:
   - id: openwiki-source-7bffef5a8b4bf505c090b70d
     resource: repo://docs/agents/dsp-invariants.md
-  - id: openwiki-source-087e13e369c1d3edf1b937d1
-    resource: repo://docs/agents/ir-reverb-training.md
-  - id: openwiki-source-a57c88194aa852db387a04a3
-    resource: repo://docs/tickets/complete/reverb-dry-mod-width-swing.md
-  - id: openwiki-source-e2fb14576702431774114c7c
-    resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-91074e18f1fa0619e744b65b
@@ -23,76 +17,30 @@ sources:
     resource: repo://plugin/include/effects/compressor/varimu/types/Compressor_VariMu.h
   - id: openwiki-source-84a81621176cc9450e0ac15f
     resource: repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h
-  - id: openwiki-source-0d5f2e135e90a308ece9431c
-    resource: repo://plugin/include/effects/fetcompressor/FetCompressor.h
-  - id: openwiki-source-a96c3e6a6062309e86c426ba
-    resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
-  - id: openwiki-source-8888a3cc8005ad18b4b97700
-    resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
   - id: openwiki-source-6c23a4b94ae8d6251039f6f5
     resource: repo://plugin/include/effects/retroreverb/xl/concert.hpp
   - id: openwiki-source-e467a1da613bf4f0e1f37915
     resource: repo://plugin/include/effects/retroreverb/xl/concert48.hpp
-  - id: openwiki-source-b0e24661fab1f1c9f8906b3b
-    resource: repo://plugin/include/effects/reverb/digital/Reverb_Plate.h
-  - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
-    resource: repo://plugin/include/effects/reverb/plate/plate_engine.h
-  - id: openwiki-source-59247f1e8aecef9a69f7ccae
-    resource: repo://plugin/include/effects/reverb/plate/types/Reverb_DAT.h
-  - id: openwiki-source-d4b9a9adb1644505c083378b
-    resource: repo://plugin/include/effects/reverb/Reverb.h
-  - id: openwiki-source-64f81fc5081b9545023ce6a0
-    resource: repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h
-  - id: openwiki-source-71faa004d559bd7d9756a798
-    resource: repo://plugin/include/effects/reverb/spring/Reverb_Spring.h
-  - id: openwiki-source-cae28cd39989113d05981d35
-    resource: repo://plugin/include/effects/springreverb/SpringReverb.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-4eabee4987084673f651ae76
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
     resource: repo://plugin/include/effects/wave/Wave.h
-  - id: openwiki-source-a85441fdc4db6201f83d500c
-    resource: repo://plugin/src/effects/fetcompressor/FetCompressor.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-b62c8a3f73019d2f75fad032
     resource: repo://plugin/src/effects/overdrive/Overdrive.cpp
-  - id: openwiki-source-c450b8608814ecdd909d165d
-    resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
-  - id: openwiki-source-a301af578b480472c83fab60
-    resource: repo://plugin/src/effects/springreverb/SpringReverb.cpp
-  - id: openwiki-source-188eb58cae406426dba902dc
-    resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-8a517d0ba4e262c409b9866c
     resource: repo://plugin/src/ProcessorModelLoader.cpp
-  - id: openwiki-source-662a719979ab4536c76a7da5
-    resource: repo://plugin/ui/core/AudioIcon.h
-  - id: openwiki-source-e592877ce1adba0c2539910f
-    resource: repo://plugin/ui/NativeUi.cmake
-  - id: openwiki-source-7fb62e48416333f990bd3d93
-    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
-  - id: openwiki-source-6c6aec85293529969361622d
-    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
-  - id: openwiki-source-89d86f0570b08befb438b56a
-    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
-  - id: openwiki-source-22db8812ec3771683e6a7ddc
-    resource: repo://test/src/dat_probe_tests.cpp
-  - id: openwiki-source-9122ffeb8c7fc8e2457955ce
-    resource: repo://test/src/effect_tests.cpp
   - id: openwiki-source-4cb316e553c5910540cb01e2
     resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-d5b2a08d709dd6b38d0538dd
     resource: repo://test/src/overdrive_tests.cpp
-  - id: openwiki-source-0368da5a39fa50284e393846
-    resource: repo://test/src/plate_family_tests.cpp
   - id: openwiki-source-8d04ab42b784a78ade49a34b
     resource: repo://test/src/retro_reverb_tests.cpp
-  - id: openwiki-source-acb248903e8ec00bd0f2f5ed
-    resource: repo://test/src/spring_reverb_effect_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
   - id: openwiki-source-00b5c75e01afdd1121a90675
@@ -102,7 +50,7 @@ sources:
 generated: { by: "pi", at: "2026-11-26T16:46:33.868Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-26T16:46:33.868Z
+    at: 2026-11-30T20:50:37.708Z
 ---
 
 

@@ -3,38 +3,12 @@ type: "Reference"
 title: "IR convolution and `BudgetConvolver`"
 openwiki_generated: true
 sources:
-  - id: openwiki-source-e2fb14576702431774114c7c
-    resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-1b69ab64c1d4a1a653d87502
-    resource: repo://plugin/include/ChainDomain.h
-  - id: openwiki-source-1694127fb2225bc2d6c458b9
-    resource: repo://plugin/include/effects/cabinet/IRCabinet.h
   - id: openwiki-source-49cc2f4683cd66fe93498aed
     resource: repo://plugin/include/effects/conv/BudgetConvolver.h
-  - id: openwiki-source-98413be46f92c72f6215e812
-    resource: repo://plugin/include/effects/conv/ConvolutionReverb.h
-  - id: openwiki-source-da9f31bb956db4b346ca69c7
-    resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
-  - id: openwiki-source-d8041e84a03828e0d221b0ce
-    resource: repo://plugin/src/effects/conv/ConvolutionReverb.cpp
-  - id: openwiki-source-fd29254520bef2ca5ddb33d0
-    resource: repo://plugin/src/ProcessorChain.cpp
-  - id: openwiki-source-8a517d0ba4e262c409b9866c
-    resource: repo://plugin/src/ProcessorModelLoader.cpp
-  - id: openwiki-source-2cc0983ddb88288e69accf75
-    resource: repo://plugin/ui/core/KnobScale.h
-  - id: openwiki-source-1a15a167cd5dc3b691b54618
-    resource: repo://plugin/ui/views/gallery/KernelPlot.h
-  - id: openwiki-source-89d86f0570b08befb438b56a
-    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
-  - id: openwiki-source-323fe87bd1df0bede6a732eb
-    resource: repo://test/src/convolution_reverb_tests.cpp
-  - id: openwiki-source-a95d9a96cf87c30a610c9c3b
-    resource: repo://test/src/processor_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T08:32:51.364Z
+    at: 2026-11-30T20:50:37.708Z
 ---
 
 

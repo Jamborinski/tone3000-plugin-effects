@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7da4524085c56b75922ef7a8603ea76ec58a1ebf594780ba576d5b4cee89584f",
+  "pageVersion": "sha256:28faf360b342783a9929ed60a7b915b8708d006b238ebd299986fe215648ef98",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -13,82 +13,12 @@
       ]
     },
     {
-      "id": "claim_5a6caa1d89544c4da8088d5e4fd846de",
-      "statement": "The fixture set in test/files/ ships the ground truth: NAM A2 captures (a2-am-test-2.nam, a2-amp-test.nam, a2-amp-cab-test.nam), cabinet IRs (cab-ir-test.wav, cab-ir-test-2.wav), reverb IRs (reverb-ir-mono-test.wav, reverb-ir-stereo-test.wav), and em240-gold-plate-5s.wav, the EMT 240 plate reference used by the plate-mode law tests.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        }
-      ]
-    },
-    {
-      "id": "claim_234b89260757466897514267c525035f",
-      "statement": "DspTests compiles the real StandaloneStateAutosave portable no-op stub (not the iOS-only .mm observer) because Processor.cpp's constructor calls StandaloneStateAutosave::install(); this suite never runs where the real observer would be compiled.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        }
-      ]
-    },
-    {
-      "id": "claim_8ddfa533a06748b88500ee5da886842f",
-      "statement": "The plate guard suite lives in three registered test files in test/CMakeLists.txt: src/plate_comb_tests.cpp, src/plate_family_tests.cpp (P1 EMT140 family table, P2 cross-model, P4 knob laws incl. SizeLaw, P5 stereo image, P6 cap/CPU; baselines re-pinned 2026-10-16 by the P2.1 density uplift: level-law baseline 93.95 @2000 ms, comb cap 21.98 @2500 ms), and src/plate_texture_tests.cpp (baselines re-pinned 2026-10-16: level 93.95 (was 78.23 pre-uplift), comb kModelComb 19.39 @2000 ms retained as the final-pass anchor).",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/plate_family_tests.cpp",
-          "version": "repo-file-v1:sha256:68c6d057dbb6e9035276fb6e95fc6517a09023fe5171e4a6b2ee0c2149e27188"
-        },
-        {
-          "resource": "repo://test/src/plate_texture_tests.cpp",
-          "version": "repo-file-v1:sha256:79fe5bf27f5ff0d2238b3ec5aa978176ea6afe17ff6545a21be867db1ec6043f"
-        }
-      ]
-    },
-    {
       "id": "claim_49ddcff1eeae4a768036ec3c85952a43",
       "statement": "The R1 reverb Dry anchor test TEST(ProcessorTest, ReverbDryScalesOnlyTheDryPathAllModes) (test/src/processor_tests.cpp) loops all 6 reverb modes; at mix=0 it asserts a -6 dB Dry setting scales the dry term by exactly gain(-6 dB); at mix=1 it asserts the wet (reverb tail) output is invariant under the Dry knob. It runs in ~460 ms and passes. The positional m06828 tests added below sit further down the same file (line numbers shifted).",
       "evidence": [
         {
           "resource": "repo://test/src/processor_tests.cpp",
           "version": "repo-file-v1:sha256:b060b7b2881eaf60caee43390d0f015c62993a9ec70602dcfc1b75abf90cf13c"
-        }
-      ]
-    },
-    {
-      "id": "claim_3a509d209b1b4b2aae6190e94a245b3a",
-      "statement": "The P2 probe suites added by the 2026-10-16 reverb-budget-quality-uplift pass are registered in test/CMakeLists.txt (src/reverb_probe_tmp.cpp Plate Probe suite W1 lift sweep ship 1.15, src/room_probe_tmp.cpp Room Probe suite W2 wash norm 1.20, src/chamber_probe_tmp.cpp Chamber Probe suite W2 washFrac 1.60 + 8.0 kHz cap sweep 12000->8000 Hz). They compile the real plugin sources and guard the shipped constant values so a regression in the plate lift, room wash normalization, or chamber wash fraction fails the suite.",
-      "evidence": [
-        {
-          "resource": "repo://docs/tickets/complete/reverb-budget-quality-uplift.md",
-          "version": "repo-file-v1:sha256:6c5453974a34dec5e3eb1583883812f6d1605458cf0aaf94242764f07f1b169b"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        }
-      ]
-    },
-    {
-      "id": "claim_f2a2aaaee09f48d9845b953145937d7f",
-      "statement": "The T-DAT-001 plate-DAT rebuild added the standing DatGuards suite in test/src/dat_probe_tests.cpp, registered in test/CMakeLists.txt: StableAcrossSizeDecayGrid, LongerDecayKeepsTheLongTail, LoCutDropsTheLowBand (stable one-pole HPF x LPF band meter), AirLiftsTheTopBand, WidthWidensThePlateImage (width-gated M/S side gain), ModZeroIsBitPass and ModOneAudiblyChangesTheRender (both pinned to the sharedMod gate field after the wave-3 Mod rebind to the post-wet shared-chorus layer), with DatGuards.* running 8 tests total. Legacy-plate color/dwell guards re-pinned to the mode 5 / type[5]==2 arm via helpers in test/src/plate_family_tests.cpp (plateLegacyP/plateLegacyAt) and test/src/plate_texture_tests.cpp (plateLegacy Defaults/plateLegacyDecay). The interim diagnostic suites (dat_exp, goldengrid, loopsolo, loopgain, arb, rerun, boundary2, margin, finallaw, sitekill, s_datDecDrive scaffolding) were removed at closeout.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/dat_probe_tests.cpp",
-          "version": "repo-file-v1:sha256:d25de9e0ad214a7757b0064448c64558324eabeb1deae1b2a6e09c0695222ef4"
-        },
-        {
-          "resource": "repo://test/src/plate_family_tests.cpp",
-          "version": "repo-file-v1:sha256:68c6d057dbb6e9035276fb6e95fc6517a09023fe5171e4a6b2ee0c2149e27188"
         }
       ]
     },
@@ -115,52 +45,6 @@
       ]
     },
     {
-      "id": "claim_99714b23cf00411783d117e6d8b99cfe",
-      "statement": "The swappable-theme ticket (2026-10-14) added src/theme_palette_tests.cpp to the DspTests target_sources, which compiles the real plugin/ui/core/Theme.h inline palette globals (ThemePalette / applyPalette / resetPalette / ocrPalette) and asserts the default palette round-trips, so the UI colour tokens are exercised by the headless suite without pulling in any other UI source beyond the existing Labels.cpp.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        }
-      ]
-    },
-    {
-      "id": "claim_9b3c22799b234c21904ef8fd83186f6e",
-      "statement": "DspTests pulls exactly FOUR UI files from the plugin tree: plugin/ui/core/Labels.cpp (the KnobScale readout formatter the scale-contract tests link), plugin/ui/views/nodeview/NodeModel.cpp (the node grid's read-side model) + plugin/ui/model/ChainState.cpp (NodeModel's data source, added by the 2026-10-18 node-view closeout), and plugin/ui/views/gallery/EffectParams.cpp (the shared paramsFor knob table, added by the node-view batch-2 closeout for the per-knob strip readout tests); the include path adds plugin/ui and plugin/ui/views/nodeview on top of plugin/ui/core. A green DspTests run still does not prove the full UI links — views, widgets, and services remain excluded.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        }
-      ]
-    },
-    {
-      "id": "claim_af453d11b49b46e7bde849726b2f9c50",
-      "statement": "test/src/strip_knob_tests.cpp registers three suites: 8 StripKnob tests (every paramsFor knob of Delay/Chorus/Tremolo/Compressor vca+clip/Reverb (all 6 modes)/Convolution/Tone/Cabinet/StudioDelay/Overdrive round-trips through knobFromStored/knobToStored in [0,1] and formats to a finite readout; numeric readouts capped at 4 chars so INT64-scale garbage fails; the 8th test CabinetEveryKnobSpec pins the 23-knob cabinet mapping — every param unique + every knob's position math round-trips), 8 StripKnobPosition tests (identity-scale knobs report pos == raw 0..1, including In/Out gain knobs pinned to noon), and 6 StripGalleryParity tests (strip ⊆ gallery and gallery ⊆ strip both directions for every kind/mode, plus the ≤12 knob-count cap). test/src/add_at_slot_tests.cpp registers 2 AddAtSlot tests (mid-lane gap filled in place + trailing insert). test/CMakeLists.txt compiles ../plugin/ui/views/gallery/EffectParams.cpp for the strip tests. The StudioDelay block added test/src/studio_delay_tests.cpp — 8 StudioDelayTest tests + compiles ../plugin/src/effects/studio_delay/StudioDelay.cpp with the ../plugin/include/effects/studio_delay include dir. The Overdrive block (commit 27b59bc) added test/src/overdrive_tests.cpp — 9 OverdriveTest tests (ParamsClampToTheDocumentedBounds, ZeroLatency, DriveLawIsTheSCurve, AllPedalsBoundedFinite, DriveIncreasesPeak, ToneDarkens, TBoostIsCleanBoost, LevelScalesOutput, SonicProbeBaseline pinning the per-pedal crest hierarchy B-Drive cleanest .. F-Fuzz/XXL/One-Dist hottest) + compiles ../plugin/src/effects/overdrive/Overdrive.cpp with the ../plugin/include/effects/overdrive include dir; its 3 fraction01 knobs (Drive/Tone/Level) are covered by the strip round-trip via the new ChainRoundTrip.OverdriveKnobsWrittenViaUiScaleSurviveResync test in effect_ui_scale_tests.cpp (a new Overdrive block defaults to 100% mix + In at line unity — the +12 dBu feed is internal to the engine, not on the In knob). Suite total after the Overdrive pass: 664 tests (lower-bound; never assert stale totals).",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/add_at_slot_tests.cpp",
-          "version": "repo-file-v1:sha256:2350e9e23f98f1bb14af3d74e518863aa8af623f8c0e1af7d98da6d2d0bbb567"
-        },
-        {
-          "resource": "repo://test/src/overdrive_tests.cpp",
-          "version": "repo-file-v1:sha256:9c2caeba2d9bf756840c326abe0be40b993528d78254b78591b274fbad7528aa"
-        },
-        {
-          "resource": "repo://test/src/strip_knob_tests.cpp",
-          "version": "repo-file-v1:sha256:e61b085b865786f5e9cbd7fd63337911df5b030d1eb22fbc70c5337727651547"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:d72aebc6e78d9bb14dfd84b2537b0dc645000af8d4039be3f1f14790e50279ba"
-        }
-      ]
-    },
-    {
       "id": "claim_866f7c29830442b38f34d7cc14f2785e",
       "statement": "A juce-end-to-end layer is a SUPPLEMENT (2026-10-18, commit f0b06d4; spec spc-1792273651114-39383: supplement only, never a replacement): plugin/ui/testbed/CMakeLists.txt does add_subdirectory(libs/focusrite-e2e) and links focusrite-e2e::focusrite-e2e into UiTestbed; the JS client lives in plugin/ui/testbed/e2e/ (npm package.json, node_modules/ gitignored). node-drag.js carries 35 check() asserts (opaque-ghost / follows-pointer / no-origin-box / post-drag-idle / symmetric 1-tile swap / drop-glow / off-chain cancel / right-press-SURVIVES-drag / positional far-slot drop laws) and runs under `xvfb-run -a node plugin/ui/testbed/e2e/node-drag.js`; e2e.js APP honors a T3K_E2E_APP env override (commit 72f48ea) so the rig can point at an alternate UiTestbed build tree without editing the file. DspTests, the testbed selftest, and TileShot goldens remain the primary gates.",
       "evidence": [
@@ -175,20 +59,6 @@
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
           "version": "repo-file-v1:sha256:abd241b5825e73f0a06c4b48b57c9ecafb03cdccbc10712efdd2a154e9ad37bd"
-        }
-      ]
-    },
-    {
-      "id": "claim_b77f695bc4c44231a0b33476d5350a09",
-      "statement": "The optimization-findings state-size work added src/state_size_tests.cpp (line 46 of test/CMakeLists.txt): 8 tests pinning the DAW-host state footprint — a 2+2 dual-mono NAM rig with 4 blocks sharing one ~8 MB synthetic LCG payload, v1 raw-blob baseline (33.6 MB, ~5 ms save), the v2 ModelLibrary dedup shape (one payload + ref strings), the gzip flag layer (incompressible LCG payload saves flag 0 raw; real 360 KB-class SYN20 captures save flag 1 with saved < rawSize+5), byte-identical re-saves, v1-forward-compat restore, and a corrupt-header fuzz case. The test-side blob parser lives in shared header test/src/StateSizeBlob.h (parseFlagAwareStateBlob / blobTreeContains), consumed by state_cache, processor, pitch_shift and gate tests because the state header gained the format flag. Full-suite snapshot after this pass: 560 tests (lower-bound; never assert stale totals).",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/state_size_tests.cpp",
-          "version": "repo-file-v1:sha256:62163390e75c0bd10d830593ccf0a5900e3282b0578ed5868222c7a7ea973b76"
         }
       ]
     },
@@ -217,28 +87,6 @@
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
           "version": "repo-file-v1:sha256:abd241b5825e73f0a06c4b48b57c9ecafb03cdccbc10712efdd2a154e9ad37bd"
-        }
-      ]
-    },
-    {
-      "id": "claim_1724f6337a164c85b74d2038f0f39490",
-      "statement": "The Cabinet block (commit 263966a + the 10-knob per-IR rework edc5855 + the 0-3ms Offset delay line 9ebc531) added test/src/cabinet_tests.cpp — 17 IrCabinet tests registered in test/CMakeLists.txt (which also compiles ../plugin/src/effects/cabinet/IRCabinet.cpp + adds the ../plugin/include/effects/cabinet include dir): ZeroLatencySlotAwet (first-sample h[0]*x[0], the unit-delta IR), BlendLawEmptySlotB (b=0 -> A only, b=1 -> silence, b=0.5 -> half A), GainLaw (0.5 = 0 dB unity, 1.0 = +24 dB x15.8489), PhaseInvert (sign flip, the auto-align polarity flip), QuadDownmixLaw (L=(c0+c2)/sqrt(2), R=(c1+c3)/sqrt(2)), MonoInput, BothSlotsLoadedLinearity, AutoPhaseAlignCoherentBlend (realign trims the later IR's pre-onset samples, lastAlignOffset correct, white-noise maxErr < 1e-3), AutoPhaseAlignPolarity (realign trims + auto-flips the inverted IR), PerIrLevelAttenuates (setSlotLevel 0.0 = -24 dB), PerIrFilterAttenuatesLow (setSlotHighpass 1.0 = 5 kHz HP, 100 Hz attenuated), PerIrPunchAddsReference (setSlotPunch 1.0 = the reference-IR blend), KnobChangeNoTransient (steady input, change each knob, max deviation < 3x steady — no reset() click), FilterAndSmoothBypassAtDefaults (the per-band no-effect bypass: the 0-dB EQ stays flat at noon even when Smooth/HP/LP move), PhaseTimeDelaysWet (setSlotPhaseTime(0, 1.0) -> 48-sample delay at 48k; 0ms = true bypass, the write-first-then-read IrPhaseDelay), ExportBlendedIrWritesWav (export the blended IR as .wav, re-read, assert 2ch 1-sample ~0.125). The test/src/strip_knob_tests.cpp CabinetEveryKnobSpec test (8th StripKnob test) pins the 23-knob cabinet mapping (mix, cabLevelA, cabPanA, cabSmoothA, cabPunchA, cabPhaseTimeA, cabHpA, cabLowA, cabMidA, cabHighA, cabLpA, cabBlend, cabLevelB, cabPanB, cabSmoothB, cabPunchB, cabPhaseTimeB, cabHpB, cabLowB, cabMidB, cabHighB, cabLpB, outputGain) — every param unique (the 'moving one knob moves another' guard) + every knob's position math round-trips. Suite total after the cabinet pass: 621 tests (604 + 17). Lower-bound; never assert stale totals.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp",
-          "version": "repo-file-v1:sha256:b500742036fc1711814546934864119de97f9ae99c96b573ef376fe7595837d6"
-        },
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/cabinet_tests.cpp",
-          "version": "repo-file-v1:sha256:2528fd75eae044e544c1fb4fc5314ce716c9b49b2eceeefac5880f28c4e24090"
-        },
-        {
-          "resource": "repo://test/src/strip_knob_tests.cpp",
-          "version": "repo-file-v1:sha256:e61b085b865786f5e9cbd7fd63337911df5b030d1eb22fbc70c5337727651547"
         }
       ]
     },
@@ -281,82 +129,12 @@
       ]
     },
     {
-      "id": "claim_2da665bdb2e34491b10ee2c866d589e3",
-      "statement": "The standalone testbed build compiles the Ocean Reverb engine: plugin/ui/NativeUi.cmake's t3k_add_native_ui() include list carries include/effects/oceanreverb, and plugin/ui/testbed/CMakeLists.txt adds plugin/src/effects/oceanreverb/OceanReverb.cpp to target_sources of BOTH UiTestbed and TileShot (mirroring the SpringReverb pattern). This was missing at commit 83cda52 (the effect landed without its testbed wiring) and broke both testbed targets with 'OceanReverb.h: No such file or directory' until repaired on 2026-11-24.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:60471006d7a28f79434c451ad2797fc1e6c19df9ddaf860ec431e3e17b3cf934"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:424cb9e34b9ddf3704be2327388672e70463c34d3bec233f6c884073f266a9a3"
-        }
-      ]
-    },
-    {
-      "id": "claim_1fdde597aef24e40af1149f5076f8959",
-      "statement": "The FET Compressor block (commit cb51267) added test/src/fet_compressor_effect_tests.cpp — 8 FetCompressorTest tests driving the engine directly (kBlock=4096 render helper pushing mono to both channels, kFs=48000 from test_helpers.h): ParamsClamp (all 9 params clamp to 0..1), ZeroLatency (latencySamples()==0), RatioOrdersCompressionDepth (a -3.9 dBFS 440 Hz tone: output RMS strictly INCREASES with the ratio button 4:1->20:1, because the ratio-tied thresholds rise -24/-18/-12/-6 dB, so at a fixed level the low-ratio buttons compress hardest), AllModeIsFlatPlusDrive (the All button is flat on a quiet tone within 2e-3 and adds the 0.75/0.25 FET drive on a loud tone), TimeWarpLetsTransientsEscape (+10 ms warp raises the burst-region RMS 0..512 vs 0 ms, transient escapes the delayed detector), SideDetectionIsSilentOnMono (Side detent 1.0 is silent on mono within 2e-3; Mid detent 0.75 compresses — the detect param is 0..1 normalised, NOT a 0-4 index), ScHighPassChangesDetection (SC HPF at 1200 Hz removes a 50 Hz tone from the detector; the tone window is cycle-aligned: 9600 samples = 10 cycles of 960), AllKnobsBoundedFinite (7-value grid over all 9 knobs simultaneously: finite, peak < 1.2). Registered at line 53 of test/CMakeLists.txt, which also compiles ../plugin/src/effects/fetcompressor/FetCompressor.cpp and adds the plugin/include/effects/fetcompressor include dir.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/fet_compressor_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:46d2f8e890f1ecbbe332f9ddc4f0ce8d2cd9223bc0ae02c1acd6d7d2ba5dd3b5"
-        }
-      ]
-    },
-    {
-      "id": "claim_84a659eb3d66439abebbab9ee8a028be",
-      "statement": "effect_ui_scale_tests.cpp carries TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync): the 9-knob (fetRatio/fetAttack/fetRelease/fetTimeWarp/fetDetect/fetScHp/fetScLp/fetScBand/fetScBandGain) x 7-position {0,0.1,0.25,0.5,0.75,0.9,1.0} sweep drives every knob through its REAL UI scale — knobToStored -> setBlockParam -> paramFromState(getChainState) -> knobFromStored — asserting the stored value stays inside [0,1] (a display-unit leak would clamp and be caught), the chain state echoes it back, and the knob position round-trips. The fet_compressor_effect_tests.cpp file sits at line 58 of test/CMakeLists.txt. This is the per-knob round-trip gate for the 4 state places.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/effect_ui_scale_tests.cpp",
-          "version": "repo-file-v1:sha256:95e971f948b8ea38e6dfdfc56ae62cf7b94d35a2c0bdebb93897d1c1605b98bd"
-        }
-      ]
-    },
-    {
       "id": "claim_2093e18c6df64bbb854599163b4b097b",
       "statement": "script/test-dsp.sh's `find build/test -name DspTests | head -1` is non-deterministic and can run a STALE artifact (observed: a 08:50 Release binary with 0 FET symbols while the fresh build produced the Debug one); for a deterministic run, execute the specific artifact path build/test/DspTests_artefacts/Debug/DspTests directly with --gtest_filter.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
           "version": "repo-file-v1:sha256:9687741a4aeff5266793a02cff1b407fb03cd1d9bba6a05aff8798a46366cf9e"
-        }
-      ]
-    },
-    {
-      "id": "claim_775783395c074f21be16c82e67e04cdb",
-      "statement": "node_model_tests.cpp's palette test is paletteOffersNineteenBuiltInEffectsInCategoryOrder: ASSERT_EQ(p.size(), 19u) with per-slot order pins in the 7-category add-menu order (Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); the 16-kind and 18-kind snapshots were superseded when the FET Compressor landed and the categorized menu (commit 5c9eaaf) made NodeModel::paletteKinds() mirror AddMenuCategories.h's allEffectKinds() table.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
-          "version": "repo-file-v1:sha256:f1a5108561cca3b45b1ff17f2207ee10abf4459f3a6f95f957f15cbc4e07765a"
-        },
-        {
-          "resource": "repo://test/src/node_model_tests.cpp",
-          "version": "repo-file-v1:sha256:092deba422a3a1000e7bef4467af90afd9b84fa4ea46d9539529fb2efd75be80"
-        }
-      ]
-    },
-    {
-      "id": "claim_d072e399a3a944dd8bc0e72bb20d0599",
-      "statement": "test/src/all_params_sweep_tests.cpp registers the AllParamsSweep.EveryEffectParamIsLive audit (line 52 of test/CMakeLists.txt, compiles the full Processor chain): for EVERY one of the 19 effect kinds it sweeps every param of the block to 20/50/80% and requires the rendered output to change pairwise by more than 1e-4 (catches dead knobs and fake on/off toggles), and sweeps the mode param for multi-mode effects. ~9 code-cited exemptions exist (each with the engine line it is inert at), e.g. compClip is bit-equal-inert in the classic-comp non-VCA modes (FET/Opto/Tube/VariMu: plugin/src/effects/compressor/Compressor_Fet.h:157-159 only applies it in VCA mode), stereo-only spread params under a mono probe, and conv IR-tail energy below the probe floor. Runtime ~436 s; it is a standalone test (not in the default fast set) and passed 19/19 effect rows with 0 flags at commit 1215000.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4e0e4df0944c294ef2b7009c4661742a9a2048addd42c7392033dd59f93f89db"
-        },
-        {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:e9d9a4f90dafd35ae5dea4abad5dc111c0beba9bdede685e97b60647e6b9d8e1"
         }
       ]
     },
@@ -377,6 +155,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T06:33:45.566Z"
+    "at": "2026-11-30T20:50:37.708Z"
   }
 }

@@ -4,12 +4,8 @@ title: "Studio Reverb (24-voice modelled reverb block)"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-28T05:26:54.449Z
+    at: 2026-11-30T20:50:37.708Z
 sources:
-  - id: openwiki-source-e2fb14576702431774114c7c
-    resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-a39b5bf3f0c2579fe0c85ecb
-    resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
   - id: openwiki-source-b81d64eb49508d1843cd096c
     resource: repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp
   - id: openwiki-source-2e9c3b61befbb3c97dbac048
@@ -20,20 +16,8 @@ sources:
     resource: repo://plugin/src/effects/studioreverb/engine/SREngineCore.hpp
   - id: openwiki-source-6922f44ba66fcb22426ea8b8
     resource: repo://plugin/src/effects/studioreverb/StudioReVerb.cpp
-  - id: openwiki-source-188eb58cae406426dba902dc
-    resource: repo://plugin/src/Processor.cpp
-  - id: openwiki-source-fd29254520bef2ca5ddb33d0
-    resource: repo://plugin/src/ProcessorChain.cpp
-  - id: openwiki-source-906b35776f47040ec6806bce
-    resource: repo://plugin/src/ProcessorState.cpp
-  - id: openwiki-source-7fb62e48416333f990bd3d93
-    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
-  - id: openwiki-source-89d86f0570b08befb438b56a
-    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-05dcef769cd0433b1611a35e
     resource: repo://test/src/studio_reverb_small_room_wild_tests.cpp
-  - id: openwiki-source-af825eacb752860ea9313dd9
-    resource: repo://test/src/studio_reverb_state_restore_tests.cpp
   - id: openwiki-source-ccb8fb926b1af7486149bed6
     resource: repo://test/src/studio_reverb_sweep_tests.cpp
 generated: { by: "pi", at: "2026-11-28T05:26:54.449Z" }

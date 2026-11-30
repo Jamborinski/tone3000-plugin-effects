@@ -1,39 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5bdcb9dba63649c255d523f4da7a6d50b077ae31c1491c4ecc458ef285feff01",
+  "pageVersion": "sha256:1c1e6576a0460c6cdacd502fd1bf65595865f8b366a8bdf0d10c3e1a0c4c61bf",
   "claims": [
-    {
-      "id": "claim_d57ce0554b7a4601b098fbf920a6c0c5",
-      "statement": "TapeEcho's three read heads share one tape: the same write sample is pushed into all three delay lines and each head pops it at 1x, 1.9x, or 2.75x the base delay (baseDelay_[1] = baseDelay_[0] * 1.9f, baseDelay_[2] = baseDelay_[0] * 2.75f).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:12117d2f0a53b0e3422352638b3ae7cfad5fca530e3987459dcb9a87cda185ea"
-        },
-        {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L105-L109",
-          "version": "repo-lines-v1:sha256:d95bd143e6e0229b9911b691c9e5cf49d6008dcc17bda7abf39791e2de08acff:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDAyYmY2Y2YyMGJhMmExMmQyMGNjYWJlNzVmZTQzZjc0NjlkZjk4NTllZTBkN2QyMWQxMjQwOTUxMzkwODJkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODdjMTQyNzE4MGJmMWI2YjdiNmY5MGQyZGI4Njc3YzdmODJlZThiZGI4ZjQ5NWVmZDJjOTk2NmZhZWMwNTZkMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmI2OTEyMWRhNjI0MmMyNGQ2OWY1ZmEyODhiOTdjYTczOTZmMWZjNzhhYWNkYWFlNDJhZDlhM2MxYzBmODgwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2RiMTdkYTEyNzBiODU3MzU1YjdkNDdiMmEzNzQ2Y2E1NDZmMDFiZmIzMzk3NmE1MTBkOTQxZjY2MzAxY2U1MyJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_c419b63cea1944e7bc3fed6db2741ef8",
-      "statement": "The Time knob drives the base delay on a 40-500 ms scale (scales::tapeEchoRateMs in KnobScale.h, knob left = fast); Head3 max is 2.75 x 500 ms = 1375 ms, so delay lines are allocated for kMaxCapacityMs = 1500 ms (72,064 samples @48 kHz plus window) and reads clamp to capacity_ - 8.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:12117d2f0a53b0e3422352638b3ae7cfad5fca530e3987459dcb9a87cda185ea"
-        },
-        {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L20-L27",
-          "version": "repo-lines-v1:sha256:a30c87e7adc5a72f3355d695b23147b2f2c6c4a9efaa3127c67398e5ebd18c17:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTIzMTIxOTQ1ZGEzMDFhMmRkOTE0MjkyZGQ4YjI5NWUwY2Q1NDFjNzA0NTQyNjMyNTA5MTRmM2FkZjdmM2Q3ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzA5MzMxOGNmY2JlZDA5MGZmOWYyMWQ2OGE2OTIzZGVkYzYxOGFkNjNkYzIzOGU4OTUyMzc3YjhmM2FhYzFhNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzQ5MDc5ZDc1ZjJlNzBmZjE4MGU5YjcyNWFhZWZjZjUzNDU4NjhjNzg3ZjdhODZkMjNiNDgxODNjZWRhYzQwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjYxNTg0ZjQ4OWY0NGYzOTFkYTY4MmZkMjc4ZGY2NTU0Nzg2OTFiOGRlOWQ0YmY1MGFiNWI3MjkwNzgyMTdkZSJ9"
-        },
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h#L1752-L1762",
-          "version": "repo-lines-v1:sha256:906fd1eaa6e805af8019ff9d1a8d34a2c9707fb742d3cd914b7eb406048fa363:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1NWIwYzQ4ZGM1NWNiMDQyOTRkOWMyOGViYjc0YmE1ZGY5NTM3MDFlNWY1MTRiN2FkZDA3ZDMxOWU4YjVmYjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMmJmY2NjMDkwZThjZWU1ZGEyMGJlMDVmMTM1MmJmODcyNjYwZmFlNzI3ZDdhNTJiY2ZjMTg2ZmIyMTJiNjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYyMmE1MDljYTU5ZTQ5ODNiNTAyNjczZDNmZTI2OTRiYmUyMzA0MmE1NDAxNjZlOTIzZTk1NWZkZWIzMjBhODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzNmRlMjkzYzU4YmZiZGQ0NGJjM2I0NTZiY2ViMzQzZDIxYzBiYzE0MjlkNDFmYzVkNjBlNTdiMWE0ZTJjMzkifQ"
-        }
-      ]
-    },
     {
       "id": "claim_9950e654261c436390a7d72b6c8a4092",
       "statement": "Tape mode of SpringReverb (mode >= 1) is a small, dark, fast tank: base delay clamped to 400-800 samples, feedback pinned 0.70-0.88, coils limited to 2-3, dispersion remapped from the Standard 1..256 scale to 0-24 stages, and the per-coil delay LFO forced off (lfoRate_ = lfoDepth_ = 0).",
@@ -57,52 +25,10 @@
           "version": "repo-file-v1:sha256:0e73d29fdab2cba74b507e322f9ffb65d051a94236932011d3bbbdb97c01701a"
         }
       ]
-    },
-    {
-      "id": "claim_f78d1860be18401da32586f5c5072220",
-      "statement": "Sync mode replaces the free Time knob with an 11-detent beat table (kSyncDetents) derived from the host BPM (120 BPM fallback until setHostBpm is pushed), clamped to kHead1MaxMs = 500 ms, with the heads keeping their 1 / 1.9 / 2.75 ratios.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:12117d2f0a53b0e3422352638b3ae7cfad5fca530e3987459dcb9a87cda185ea"
-        },
-        {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L167-L213",
-          "version": "repo-lines-v1:sha256:b941ee7a363bb94032f49ea262a676c5317877e8b5dcc3b688b97b4b8a363c47:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJmNTVhNjQ4OGVjMjk4MTVmNDQ4NzExNTI5ZDhiNzE2NjkxMDBmYzE0YWVmMjMwYWFhODZjZmEyNGRiYjBjNWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5MDYzZjQ1YWNlOTRmZDJkNTAxZWJhNjhiYzhmYmM0NDE5ODUyMDg3OTQ5MjA1NjBlN2Y3OGMyYTcwZTljYjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3YTJmMTc2ODc1YmQ3ZTQzMDYwMGQ2OTgxYTQ0Y2E2ZmZhN2E1MDRmZTAxOTI5MmNmM2VhZjg5OWY0ZDA3YmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2ODE3Nzg4OWRhOTAwODU2ZjlmYzU2N2EwNjQ2MzIwYmYyYmFlNGQ3NzEyOWMxYmNkN2UxMDMzNjUwY2NjNzMifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_940525f6e2ca458fbcbcafed2bc7f1f2",
-      "statement": "The Tape Echo face exposes 10 knobs (Time, Feedback, Drive, Bass, Treble, Echo, Rev, Wow, Age, Noise) from paramsFor() in EffectParams.cpp; E Pan, R Pan, and Dwell are face-off under the 10-param cap and ride the node strip; Dark/Diffuse are hidden at 0.65/0.60 defaults; the 5 routing toggles H1/H2/H3/Rev/Sync are wired in EffectTile.cpp to block_.tapeEchoHead1/2/3, tapeEchoRev, tapeEchoSync.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L155-L192",
-          "version": "repo-lines-v1:sha256:3615e4ebcd87a43d2625f35272f7f968d7f01d8cba302152a5dc013edce82c9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNDZmMWZjODEyMGE5MThhMGE3NTNmYTk4MGFkYzA5ODNhNWQ5M2RkZTAxMWE3NmJkNDVlYWZkMjMxYzFmMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3ZDY3MWJkMTA4M2M1MWU3YzQ3ZmM2MzdjNThlNDU4ODkwMGFjZjZlNDNiM2FhZmE4MWEyZDMwZGZkNmVmODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYzQ3ZDMwNmI2MDkwMmRlZjRhMzRlZGQ3NDk5ODc5NTQ1YzFmZGM0MzRjMDYyZjdlZGRjZWIzM2ZjYTIxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MjA0YzlmZjZhMTVhNDE4ZWM4OWY1MDM3NzMxZmYwMzA5ZjQxYTFiNGE0MDllZTAxMGQ4YzUyNWNhZWYxYjQifQ"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L593-L613",
-          "version": "repo-lines-v1:sha256:42f3e49dcbb86dca9d11a1773861529714e0e9fa4aca90910fa2d55565fb7e63:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhMDc1ZGIxMDUzMjQxNzk2YmFlNTBiMWU4OTI5MTRkOTY3M2JhZjhlMGFjYTZlYjVjZmZmZWE2MzQ0ZGExZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmY2NlYjY5NjNmNzVlZDViMTU3Njk3YjYzZDQyMDEyODg0ZTFmMWVmZGU0ZWE2ZTc2N2E3YjE1MjJjMjUzMWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI5YjY5YTkxMzU1NjFjODg3MDhlYWUyZTc4YmUwNjAzNjVhNzkwMzZhYjM5ZDBhNDFmZmMxMjIzZGJmM2M5YWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5Y2IzMmQ4NGIwZTkwYzA4ZWYzNjY0YTcxN2QxYThiYTVlYjYyN2NmOGMzYzE0NDMwZWUxNDc3YjljODMxY2UifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_25a4d18584f44801bbfff81afcc73794",
-      "statement": "Like the other model-less effects, TapeEcho::process() replaces the dry in the buffer with the WET echo+spring sum; the block's input-gain/EQ/Mix/Out-gain machinery blends wet against the dry copy, and threading is prepare() sizes delay lines / setParams() precomputes under chainMutex / process() zero-allocation on the audio thread.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:12117d2f0a53b0e3422352638b3ae7cfad5fca530e3987459dcb9a87cda185ea"
-        },
-        {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp",
-          "version": "repo-file-v1:sha256:b1b59e3b55f060661add6cf6b7affd56b712b5430b5b3a63adb3359f9d7df73d"
-        }
-      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T23:01:03.384Z"
+    "at": "2026-11-30T20:50:37.708Z"
   }
 }

@@ -3,24 +3,8 @@ type: "Reference"
 title: "Parameter system and knob-to-DSP wiring"
 openwiki_generated: true
 sources:
-  - id: openwiki-source-da6fd5ac2a3719541ddf1725
-    resource: repo://docs/agents/ui-wiring.md
-  - id: openwiki-source-e2fb14576702431774114c7c
-    resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-7162675b87d5c606d8e7cac9
     resource: repo://plugin/include/MidiMapper.h
-  - id: openwiki-source-fd29254520bef2ca5ddb33d0
-    resource: repo://plugin/src/ProcessorChain.cpp
-  - id: openwiki-source-906b35776f47040ec6806bce
-    resource: repo://plugin/src/ProcessorState.cpp
-  - id: openwiki-source-2cc0983ddb88288e69accf75
-    resource: repo://plugin/ui/core/KnobScale.h
-  - id: openwiki-source-20c83d572d97ba03f654862b
-    resource: repo://plugin/ui/model/ChainState.cpp
-  - id: openwiki-source-44f6dfbbe93c22f4f01d2fc3
-    resource: repo://plugin/ui/model/ChainState.h
-  - id: openwiki-source-e592877ce1adba0c2539910f
-    resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-9c84f7315af438c161067be5
     resource: repo://plugin/ui/services/ParamBinding.cpp
   - id: openwiki-source-5b6ba89ac0a58ff2acd95eed
@@ -29,20 +13,12 @@ sources:
     resource: repo://plugin/ui/services/UiPrefs.h
   - id: openwiki-source-96abacb5521ee5e28cd21153
     resource: repo://plugin/ui/views/ChainScreen.cpp
-  - id: openwiki-source-d806f0d9a2546c7efd4d27ac
-    resource: repo://plugin/ui/views/gallery/EffectParams.cpp
-  - id: openwiki-source-b683722959992e7ceb8c0595
-    resource: repo://plugin/ui/views/nodeview/CabinetKnobSpecs.h
   - id: openwiki-source-78c1e0c44679b66507a1889c
     resource: repo://plugin/ui/views/PluginHeader.cpp
-  - id: openwiki-source-a20d64964340cf417ace1f84
-    resource: repo://test/src/add_at_slot_tests.cpp
-  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
-    resource: repo://test/src/effect_ui_scale_tests.cpp
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-25T07:43:56.815Z
+    at: 2026-11-30T20:50:37.708Z
 ---
 
 

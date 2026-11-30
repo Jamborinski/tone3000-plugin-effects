@@ -5,22 +5,12 @@ description: The TapeEcho block — a three-head tape delay (1x/1.9x/2.75x read 
 tags: [tape-echo, spring-reverb, delay, reverb, effect, dsp, ui]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T23:01:03.384Z
+    at: 2026-11-30T20:50:37.708Z
 sources:
   - id: openwiki-source-cae28cd39989113d05981d35
     resource: repo://plugin/include/effects/springreverb/SpringReverb.h
-  - id: openwiki-source-b1ce19049c4177b4bbd6b633
-    resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
   - id: openwiki-source-a301af578b480472c83fab60
     resource: repo://plugin/src/effects/springreverb/SpringReverb.cpp
-  - id: openwiki-source-a30eb182b4a0f7aa927011d0
-    resource: repo://plugin/src/effects/tapeecho/TapeEcho.cpp
-  - id: openwiki-source-2cc0983ddb88288e69accf75
-    resource: repo://plugin/ui/core/KnobScale.h
-  - id: openwiki-source-d806f0d9a2546c7efd4d27ac
-    resource: repo://plugin/ui/views/gallery/EffectParams.cpp
-  - id: openwiki-source-7fb62e48416333f990bd3d93
-    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
 generated: { by: "pi", at: "2026-11-29T23:01:03.384Z" }
 ---
 

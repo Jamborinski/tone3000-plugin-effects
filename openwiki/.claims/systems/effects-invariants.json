@@ -1,157 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c97dc2983a40ff48947db84229345ae5949fb2e1d064f5b0ff41eee4bdee2edb",
+  "pageVersion": "sha256:35cb19e8cc91283baddd99295bf3acf66a76048d0c0d3e7b2d610d50120ca71d",
   "claims": [
-    {
-      "id": "claim_b51dc23841844c60b7140a325e1a48d3",
-      "statement": "Spring (mode 1) metallic body + boing: the incommensurate resonator cluster (kSpringR1..R3 gains, IR-driven ears-pass — the 1.3–2.8 kHz pings lifted ~+4 dB RELATIVE to the 220–900 Hz body modes, ping + sparkle) replaces the old single-2-kHz boing ring, which is DISABLED (kSpringBoingGain = 0.000, 'replaced by the R1/R2/R3 cluster'; earlier value 0.028). Body gain kSpringBodyGain = 0.018 (modest — 'body is under the metal, not over it'). The processSpring body now lives out-of-class in effects/reverb/spring/Reverb_Spring.h (per-mode split of the former flat plugin/include/Reverb.h).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/spring/Reverb_Spring.h",
-          "version": "repo-file-v1:sha256:d9eda21ecaee9f6080d7bd01dc38d330749a4ebdd3c7240ea8b7b519f0f3112f"
-        }
-      ]
-    },
-    {
-      "id": "claim_7f9bb02dd95c47ba8743ab516e1bd4b3",
-      "statement": "CONSIDERED & DECLINED (2026-10-13 final pass; keep the full block; do NOT re-try blind): (1) in-loop darkening/body (comb +4.7 to +10 dB, fb-capped gain, one unstable); (2) 2nd-order biquad out-stages at low fc MEASURED UNSTABLE (unnormalised peaking; pole radius 1.127 to NaN), DC-DEAD (lowpass form DC gain 0.035 = a resonator not a lowpass; 6-12 kHz passed uncut), or wrong-shape (a 240 Hz peaking at 600 Hz-1.2 kHz) -- ONLY 1st-order stages (y += a*(x-y), a = 1-exp(-2*pi*fc/fs)) are stable and DC-exact; if ever required: JUCE BiquadCoefficients AND numeric pole radius < 1 AND DC gain checks before shipping; (3) body-ADD out-stage (worked +4 dB but 50 % NEUTRAL rebalance already reproduces the EMT body -- REMOVED); (4) denser onset pings: L1 dense-9-tap bank 42.7 to 29.5, Hadamard 42.7 to 25.1 (more in-band energy = higher floor = thinner peaks); (5) C3 near-miss (5 uneven taps sum 1.14, whip 0.026 KEPT): only +2.5 dB ping (37.15 to 39.70) vs C (3 taps, whip 0.015: 37.15 to 45.66, within 0.9 dB of ref 46.60) -- the lever is the FLOOR (kPlateBrightOnset), not tap count or sum; (6) extra series-LPF stage for Size law (can only darken -- wrong direction for size 1 = brighter; its low-band swamps the body at high-freq tail offsets -- rejected in favor of the corner shift kPlateSizeCornerFrac); (7) trained M/S split (the Haas-offset mechanism already gives a documented bounded image, S-M -4.06 dB at width 1.0; a mid/side gain would be an unmeasured constant -- documented as the model's MEASURED difference instead); (8) value-matching the reference comb (19.39 vs EMT 140's 14.71: different cavity physics; the model's own comb law -- growth with its own decay -- is pinned relative to its own baseline per ticket no-forced-match). Note (engine reorg 9bf4469): the legacy PLT arm's processPlate body remains in effects/reverb/digital/Reverb_Plate.h; the Digital comb base it overlays now lives in effects/reverb/digital/comb_engine.h.",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/ir-reverb-training.md",
-          "version": "repo-file-v1:sha256:e4193302a4efbc1c7d47bdd2f519f9fe4f92ebcf83f85efc90f1d568cdf2249f"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/digital/Reverb_Plate.h",
-          "version": "repo-file-v1:sha256:ecc44658f4873138df3d47d0825b5795923c98838d2cebc592a65ad9c581f6d0"
-        }
-      ]
-    },
-    {
-      "id": "claim_0d20c973d2da4c78bf40e8d69cf1e0f5",
-      "statement": "R3 WIDTH LAW (2026-10-16, SHIPPED — supersedes any description of the reverb width as merely a per-bank tap-length drift): width is a TWO-LAYER control, coherent in all 6 reverb modes. LAYER 1 (RETAINED, bit-exact to pre-R3; present at the plain/Digital/Spring/Plate sites — Room/Chamber/Hall never used it): widthTapScaleFor(ch, numChannels) = (ch==0) ? (1.0 − 0.05*width) : (1.0 + 0.05*width) with kMaxWidthSpread = 0.05, i.e. ch-0 taps 5pct·width shorter, ch-1 5pct·width longer — the spectral-decorrelation baseline (a first R3 cut removed it and 1ch mono pins moved; it was restored). LAYER 2 (NEW, the ticket's 'match the convolver' ask): applyWidthHaas in effects/reverb/Reverb.h — a post-mix convolver-MATCHING Haas/M-S stage mirroring ConvolutionReverb's mono-IR spread constants kHaasDelayMs = 3.5 ms (kWidthHaasDelayMs) / kHaasDepth = 0.55 (kWidthHaasDepth), applied at EVERY mode's exit BEFORE processSharedModSmear. Per sample: mid = 0.5(L+R) is stored in a per-instance power-of-2 ring (whRing_/whMask_/whWrite_, sized in prepare(), cleared in reset()); half = 0.5*width*kHaasDepth*mid[d samples ago]*0.5; L += 2*half, R −= 2*half — i.e. side = width*0.55*mid[3.5 ms behind], split ± onto L/R. Properties: SUM-EXACT — (L+R)/2 unchanged at every sample, so every mono/level pin stayed green; GATED (widthHaasOn_ = 2ch buffer && width>0 && sampleRate_>0) — width 0 = bit-exact no-op (zero flops) and 1ch buffers (the production per-lane mode) are width-inert in layer 2, keeping only layer 1 (bit-identical to pre-R3). Net effect: Room/Chamber/Hall NOW respond to Width (previously inert); the stereo image is the convolver's Haas pair instead of a synthetic tap-length drift. P5 (PlateKnobLaw.StereoImageAtWidth1) re-measured under the two-layer law: tail [1.0, 2.5 s) at 2ch width 1.0 = mid −21.40 dB, side −24.91 dB = side-over-mid −3.51 dB (the pre-R3 tapScale-only measurement was −4.06 dB; the test's soft assertions sideE<midE and midE>−90 stay intact). DspTests green; the reverb tile goldens were re-shot and verified at 0 px. Ticket: docs/tickets/complete/reverb-dry-mod-width-swing.md. (Layout note, engine reorg 9bf4469: widthTapScaleFor now lives in effects/reverb/digital/comb_engine.h as the comb's per-bank tap spread; applyWidthHaas + its ring/constants + the width law dispatch all remain in effects/reverb/Reverb.h, called by every engine header.)",
-      "evidence": [
-        {
-          "resource": "repo://docs/tickets/complete/reverb-dry-mod-width-swing.md",
-          "version": "repo-file-v1:sha256:4763b150be1457825e9f212f9943426a0a7feec41351987c07449abc44fc5f75"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/digital/Reverb_Plate.h",
-          "version": "repo-file-v1:sha256:ecc44658f4873138df3d47d0825b5795923c98838d2cebc592a65ad9c581f6d0"
-        },
-        {
-          "resource": "repo://test/src/plate_family_tests.cpp",
-          "version": "repo-file-v1:sha256:68c6d057dbb6e9035276fb6e95fc6517a09023fe5171e4a6b2ee0c2149e27188"
-        }
-      ]
-    },
-    {
-      "id": "claim_c3da4b6a50f84b0d85fd3dc4fe03ff42",
-      "statement": "LEGACY COMB PLATE (the 2026-10-13 '140' tuned law) survives ONLY on the Digital PLT entry (mode 5, type[5]==2, bright/bloom armed - plateOn gate in effects/reverb/Reverb.h), bit-identical to the pre-T-DAT-001 engine: kPlateAirHzBright 4900 / kPlateAirHzDark 3600, kPlateAirStages 2, kPlateBodyHz 550, onset taps {14.2, 26.9, 51.3} ms, kPlateWashAp 0.62 / kPlateWashRef 0.244, kPlateBloomFrac 0.32, kPlateColorAmt 0.3, kPlateDecayLift 1.15, kPlateFbCeilingUp 0.965 (test hooks plateCeilTest_/plateLiftTest_), Size-law corner shift kPlateSizeCornerFrac 0.30 (size 1 = brighter, MEASURED direction). The processPlate body now lives out-of-class in effects/reverb/digital/Reverb_Plate.h (per-mode split). Baseline pins retained on that arm: level-law 93.95@2000 ms, comb cap 21.98@2500 ms (re-pinned tests now drive the mode5/type2 arm via plateLegacyP()/plateLegacyAt() helpers). All other modes bit-identical to pre-T-DAT. The CONSIDERED-&-DECLINED block (2026-10-13, docs/agents/ir-reverb-training.md + dsp-invariants.md) remains a contract for that arm.",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/ir-reverb-training.md",
-          "version": "repo-file-v1:sha256:e4193302a4efbc1c7d47bdd2f519f9fe4f92ebcf83f85efc90f1d568cdf2249f"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/digital/Reverb_Plate.h",
-          "version": "repo-file-v1:sha256:ecc44658f4873138df3d47d0825b5795923c98838d2cebc592a65ad9c581f6d0"
-        },
-        {
-          "resource": "repo://test/src/plate_family_tests.cpp",
-          "version": "repo-file-v1:sha256:68c6d057dbb6e9035276fb6e95fc6517a09023fe5171e4a6b2ee0c2149e27188"
-        }
-      ]
-    },
-    {
-      "id": "claim_52d9c4e89fa94730b579f25161e17798",
-      "statement": "MODE/SUBTYPE (type) tuning rule — GENERAL across all effects (plate/'140' is the instance): a mode + model/subtype (Params::type[mode] axis, numTypes(), defaultDialsForType(), UI type chip) MAY carry its own knob defaults and its own tone law tuned against its own reference IR — permissive (CAN, not MUST) — but it must NEVER override the generic/shared path or the OTHER modes (bit-identical pins keep them separate: shared comb lines, norm/wash, convolver, and 15-digit pins for every other mode). The plate/'140' tuned law now lives on the Digital PLT entry (mode 5, type[5]==2, bright/bloom armed) after T-DAT-001 moved the default plate (mode 0) to the DAT engine. The same rule applies to delay subtypes (Straight/Mod/BBD/Mem), compressor subtypes, chorus/tape subtypes — each may have its own defaults and law (tuned to ITS reference) provided the generic path stays separate.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:eb0eb76389be50c90e2f2c4cd24ee7cb17f29ef25b9bb5ba5c3a25742190ac8f"
-        }
-      ]
-    },
-    {
-      "id": "claim_2b20d9b0adc14af9a8da6a5857769c33",
-      "statement": "T-DAT-001 (2026-10-17, wave 3, commit 1d069c9; the default plate engine = a MODIFIED port of the Dattorro plate algorithm (Dattorro 1997), restructured to repo style with repo constants, zero-latency preserved. The processDat body now lives out-of-class in effects/reverb/plate/plate_engine.h (the engine header; effects/reverb/plate/types/Reverb_DAT.h is the thin wrapper that pulls it in — engine/wrapper split of the former per-mode split of flat plugin/include/Reverb.h). Dispatch: mode 0 ALWAYS runs processDat(), then the width stage, then `if (sharedOn_) processSharedModSmear(buffer)` — the shared R2 post-wet Mod layer. processDat = two mono tanks (one per channel) with the fig-8 A/B crossfeed, 4 input allpasses (gains 0.98/0.98/0.83/0.83, capped under 1 for the z=-1 pole), APF delay bases in SAMPLES x(0.25+1.5*size), node-tap splits per side (c==0 vs c==1 tap sets x0.6), pre-ring Early taps 2/5/9 ms x early, in-LPF 13.5 kHz, Air shelf 4.5 kHz (6.0*air on acc-low), LoCut one-pole HPF 45 Hz (stored 0 = bit-pass). TONE (wave 3, user m03344 wired-backwards fix): inverted — `tinv = 1.0 - tone; datDmpA_ = tinv * (1 - exp(-2pi*(800*16^tinv)/sr))`; tone 1 = damping coef exactly 0 = bright, tone 0 = darkest; guard ReverbTest.FullToneKeepsTheSustainedTail (sustained(1.0) > sustained(0.0)) in test/src/effect_tests.cpp. DECAY KNOB drives the fig-8 loop multiplier datDec_ at all 6 decay sites: datDec_ = 0.15 + (0.82-0.15)*log10(clamp(decayMs,50,2500)/50)/log10(2500/50), UNIFORM 0.82 ceiling — measured energy-growth-slope boundary decaying<=0.84 / growing>=0.88 across sizes; 0.82 = boundary minus margin; the 'runaway' seen mid-hunt was unzeroed AudioBuffer probe garbage, not the engine. Width on the DAT arm: width-gated M/S side post stage (w=0 mono pin, w=1 full per-side image). Standing guards: suite DatGuards in test/src/dat_probe_tests.cpp (StableAcrossSizeDecayGrid, LongerDecayKeepsTheLongTail, LoCutDropsTheLowBand, AirLiftsTheTopBand, WidthWidensThePlateImage, ModZeroIsBitPass, ModOneAudiblyChangesTheRender — the two Mod guards pinned to the sharedMod gate field after wave 3). CPU ceiling (23 us/block@128, pinned 2026-10-16) WAIVED for mode 0 at user direction (m00552); other modes keep their ceiling pins. Legacy color/dwell/bright laws (BloomMakesTheLowEndOutlast, BrightDensifiesTheOnset, PlateKnobLaw arm) are anchored on the mode 5 / type[5]==2 arm, not mode 0.",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/plate/plate_engine.h",
-          "version": "repo-file-v1:sha256:b71bc466e8d788ce1ff8d206e4279e9043fdfec5d8da79b197df0a733ad57069"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/plate/types/Reverb_DAT.h",
-          "version": "repo-file-v1:sha256:e1241ca2696587d4815cb219dfc8bd9f8e56b2d1765cc0e2c15b20b6b67794cd"
-        },
-        {
-          "resource": "repo://test/src/dat_probe_tests.cpp",
-          "version": "repo-file-v1:sha256:d25de9e0ad214a7757b0064448c64558324eabeb1deae1b2a6e09c0695222ef4"
-        },
-        {
-          "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
-        }
-      ]
-    },
-    {
-      "id": "claim_477436eacd7240ef801afb8c28520577",
-      "statement": "The R2 shared-Mod contract (2026-10-15 thirteenth/final cut, commit 1aa620e; reused for the plate in T-DAT-001 wave 3): `Reverb::Params::sharedMod` (0..1, clamped in setParams) gates `processSharedModSmear` — a post-mix, wet-unity ADDED multi-voice chorus layer on the WET reverb output (`out = wet + amt*dsum`; NEVER a crossfade — the ear rejected it for volume drop + anti-phase clicks). The processSharedModSmear body now lives out-of-class in effects/reverb/shared/Reverb_SharedMod.h (per-mode split); the mechanism constants live in effects/reverb/Reverb.h: kModVoices = 7 (6 delay lines v=1..6 of incommensurate depth/rate + the undelayed voice), kSharedModDepthMs = 18.0 (deepest voice at sharedMod 1), kModWriteTauMs = 80.0 (ring-write one-pole smoothing — the click/hiss fix; TAU BELONGS ON AN ADDED wet path like this, NEVER inside a feedback-loop feed: the DAT engine's first Mod attempt put an identical tau one-pole on the in-loop AP ring writes and the wet collapsed to dry-only (user A/B rejected: 'all wet disappears / only get dry'), so the in-loop LFO was removed and mode 0's Mod knob was re-bound to this stage instead), kModChorusAmt = 3.0 (layer amount, measured), per-voice 12 dB/oct darkening biquad, smoothstep output taper inaudible below ~50% Mod, fixed-sine LFO `waveValue(0, phase)`. OFF (sharedMod == 0, the default) the WHOLE path is never entered → all 6 modes bit-identical to the pre-R2 engine (pinned by R2_SharedModZeroIsBitExactAllSixModes at 15-digit level); for mode 0 the plate face's Mod knob IS the sharedMod control (face id `reverbSharedMod` via ChainBlock/ProcessorChain; the old `reverbMod` field is inert in the DAT engine). Standing rules: ALWAYS MEASURE DSP changes sonically; never ship an ear-guess without the measured ladder. Tickets: docs/tickets/complete/reverb-dry-mod-width-swing.md, docs/tickets/plate-dat-rebuild-draft.md (wave 3 log).",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
-        },
-        {
-          "resource": "repo://docs/tickets/complete/reverb-dry-mod-width-swing.md",
-          "version": "repo-file-v1:sha256:4763b150be1457825e9f212f9943426a0a7feec41351987c07449abc44fc5f75"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:874d200a4c5281dbf7bd434098d31a1e5d9b47f1666a5f50acc965ac03e8d829"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h",
-          "version": "repo-file-v1:sha256:34eeff707fab1081f6fc103324475916d19658c01aa09f5783e646e4631cd1e5"
-        },
-        {
-          "resource": "repo://test/src/dat_probe_tests.cpp",
-          "version": "repo-file-v1:sha256:d25de9e0ad214a7757b0064448c64558324eabeb1deae1b2a6e09c0695222ef4"
-        },
-        {
-          "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
-        }
-      ]
-    },
     {
       "id": "claim_b182ce18c8da4cb6b9ccb416dea74d99",
       "statement": "COMPRESSION (5 modes; engine/wrapper reorg, commit 3ffb35b, mirroring the reverb engine reorg 9bf4469): plugin/include/effects/compressor/Compressor.h is now the HOST class — kNumModes=5, mode names (0=VCA,1=Tube-STA,2=Opto-2A,3=FET,4=Vari-Mu), defaultTimingForMode/defaultThresholdForMode/defaultClipForMode/defaultKneeForMode, colorizeForMode, the shared range constants, the 11-field Params aggregate (mode, ratio, attackMs, releaseMs, toneDb, scHpHz, thresholdDb, mbc, clip, kneeDb, type), setParams (clamps type_ by numTypes), process dispatching detector<Mode>/output<Mode>, recalc, the flux integrator, and the per-mode law functions. The per-mode detector/output bodies live out-of-class in compressor/{vca,tube,opto,fet,varimu}/Compressor_<X>.h, pulled in by #include at the end of Compressor.h (vca→tube→opto→fet→varimu).",
@@ -189,20 +39,6 @@
         {
           "resource": "repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h",
           "version": "repo-file-v1:sha256:adb875e1daa1f772f776b1556f097798678d11e4480c74f0ebf490f3a0322bee"
-        }
-      ]
-    },
-    {
-      "id": "claim_fa5945da978f44ab83e89d52e9c29101",
-      "statement": "The compType subtype is wired through the UI type chip: the full compressor tile carries a per-mode type cycler button (typeCycle_) that cycles compactCompTypeName labels in ENGINE-index order {VCA, TUB, OPT, FET, VMU} (0=VCA 1=Tube 2=Opto 3=FET 4=Vari-Mu; the 2026-10-14 label fix, commit 5f93ab9, reordered the self[] array from the old display order {…VMU, FET} to engine order {…FET, VMU} so the chip text matches the loaded engine) and calls setBlockParam(\"compType\", i); the compact tile hides it (one self-type is a no-op). This is the compressor instance of the GENERAL mode/subtype tuning rule — numTypes() is the gate, defaultDialsForType()-style defaults may be added per type, and every other mode stays bit-identical (DspTests 512/512 held across the reorg and the label fix).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
-          "version": "repo-file-v1:sha256:5ffe74a1aceac4d3bb9095480ceb3d21ad7e2fc752d2ca2d9e0a458cfb0d5c5d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:eb0eb76389be50c90e2f2c4cd24ee7cb17f29ef25b9bb5ba5c3a25742190ac8f"
         }
       ]
     },
@@ -271,70 +107,6 @@
       ]
     },
     {
-      "id": "claim_b15785893d20434b96764847df27b2b0",
-      "statement": "RetroReverb is a 22-mode vintage-verb reverb engine with 21 comb filters, 2 allpass filters, and a 16-slot diffusion ring. Each mode has its own LFO modulation parameters (rate, depth, comb index). The engine is zero-latency and stable across all 22 modes at all sample rates 44.1-96 kHz.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h",
-          "version": "repo-file-v1:sha256:038b10308990778f364714818801259c784081119fccf0db04bac8e2cd384b1c"
-        },
-        {
-          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
-          "version": "repo-file-v1:sha256:3e5f8f5eed569c87a9501d98678b3a0ee60157e65847ef567a7fa0d1984a9bb8"
-        },
-        {
-          "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:601dd4e6c85c7d17a9a2815b1e46aadfa75554c369afc25c6b9e9be65e156ea3"
-        }
-      ]
-    },
-    {
-      "id": "claim_fd0500e791784d02ba6b70a149c5b743",
-      "statement": "RetroReverb has a 22-color tonal cascaded LP coloration system. Each color has a unique frequency (11210-26770 Hz) and stage count (2-8 stages). The coloration uses exponential alpha = 1-exp(-2*PI*hf/sr) for stability. Color 11 (Smooth Plate, 4250 Hz, 5 stages) is the darkest; color 19 (Palace, bypass) is the brightest.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
-          "version": "repo-file-v1:sha256:3e5f8f5eed569c87a9501d98678b3a0ee60157e65847ef567a7fa0d1984a9bb8"
-        },
-        {
-          "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:601dd4e6c85c7d17a9a2815b1e46aadfa75554c369afc25c6b9e9be65e156ea3"
-        }
-      ]
-    },
-    {
-      "id": "claim_60b5386e73b44364a96e1361ef2fb5a0",
-      "statement": "Adding a new EffectKind requires wiring every layer: ChainBlock.h (enum + fields + xxxParams() + engine instance), Processor.cpp (prepare + process dispatch), ProcessorState.cpp (serialize/restore/setParams), ProcessorChain.cpp (BlockRow + copyLane + serializeChain + isEffectParam + updateBlockParam), ChainState (.h/.cpp), gallery (EffectParams/EffectTile/AddTile), node-view (NodeModel/NodeView), the three build trees (root plugin/CMakeLists.txt + build-ui via plugin/ui/NativeUi.cmake + the testbed CMakeLists.txt), the TileShot shots() registry, a DspTests suite, and a ChainRoundTrip knob sweep. A >12-knob effect additionally needs a kMaxKnobs + srBand entry in NodeView.cpp for the strip 2-row layout.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:615795e66f6c0fb72e68ddb35123aa08e2fe5b2cd9bb04b597fc0708eb3caec3"
-        },
-        {
-          "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:5f91d308ac9dc6854d5ee973664e6c392149f47917f79ff58ec89e31c8971084"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:16dd28a254f2e50ba6d5fcbaab3b42eda786471dab094c3e122cdd9a336b5af3"
-        }
-      ]
-    },
-    {
-      "id": "claim_b15de3b51bd04d6fae243071de526c4d",
-      "statement": "Ocean Reverb is a standalone 32-line FDN (feedback-delay-network) effect, EffectKind oceanReverb (kNumLines=32, kFdnOrder=16), in plugin/src/effects/oceanreverb/OceanReverb.cpp + plugin/include/effects/oceanreverb/OceanReverb.h; it is zero-latency causal (latencySamples()==0 — the internal delay lines do not shift the dry, the chain's Mix stage blends dry/wet, same convention as SpringReverb/RetroReverb). Its 10 knobs (oceanSize 0.5, oceanFeedback 0.58, oceanDamping 0.3, oceanLoCut 0.1, oceanPreDiffuse 0.65, oceanTankDiffuse 0.53, oceanModRate 0.48, oceanModDepth 0.08, oceanSpread 0.3, oceanBloom 0.0) are ALL stored 0..1 (scales::fraction01) and the engine derives real units internally, so a stored value never escapes the [0,1] clamp.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h",
-          "version": "repo-file-v1:sha256:6322e3f9c1cd7b085f2377de0ce007597afcb71e781566135deea15882111c5e"
-        },
-        {
-          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
-          "version": "repo-file-v1:sha256:d095571a62e1aaff906aea192922282b5f5f4594285138f7d7b143ca7e41b717"
-        }
-      ]
-    },
-    {
       "id": "claim_6fb4fa78df1a4f03b3c48453b2735318",
       "statement": "The Ocean Reverb FDN line delay is written every sample as fdnLines[i].baseDelay = base[i]*curSize (base[i] the per-line nominal delay, curSize the live size scale). If baseDelay is left at its 0 init, every line collapses to a ~1-sample delay and the Size knob stops doing anything — the SizeChangesResponse guard in test/src/ocean_reverb_effect_tests.cpp pins exactly this.",
       "evidence": [
@@ -349,82 +121,12 @@
       ]
     },
     {
-      "id": "claim_1c0dc196d1a344bfb58246e7bce54811",
-      "statement": "Spring Reverb (EffectKind 'springReverb') is a standalone multi-coil spring reverb engine (plugin/src/effects/springreverb/SpringReverb.cpp) with 11 params (springSize/springResonance/springDamping/springCoupling/springSpread/springPitch/springCoils/springStages/springModRate/springModDepth + springWidth, all stored 0..1), a 1-7 coil transposed-all-pass / density-comb / damping / tanh-soft-clip spring model with inter-coil cross-couple, and a zero-latency wet-sum convention (latencySamples() returns 0). It is distinct from the Reverb.h 'Spring' mode (mode 1). The Width param (added 2026-11-24) is a wet M/S image width: wg = width*2, l = mid + wg*side, r = mid - wg*side, applied ONLY at the final buffer write (coil sums and all internal state are width-invariant, so every width value renders the same internal engine); 0 = mono, 0.5 = unity (wg == 1 is an exact no-op, bit-identical), 1 = extended. In the UI the full tile is an 8-col face with Width in the row-1 tail and ModDepth (the 11th param) is node-strip-only; the WidthIsMSReshape test pins the 0/0.5/1 endpoints and reseedSprings(uint32_t) is the public test hook that makes engine instances deterministic (prepare() otherwise randomizes the allpass coefficients with an unseeded juce::Random).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
-          "version": "repo-file-v1:sha256:4d5b4eb3cc0d7741aaa70cbfacd9b973378500a817c6d6e1ff62c4f4914dc4c6"
-        },
-        {
-          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp",
-          "version": "repo-file-v1:sha256:4c8f50fc3762596a280a38e7dc02c43785e3158ab0b1c232018a22c281819c4b"
-        },
-        {
-          "resource": "repo://test/src/spring_reverb_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:9c8e60f3ec0b6cb1e68c8c9b2c447c264db02a73f6b5b5566eedfb93a654f400"
-        }
-      ]
-    },
-    {
-      "id": "claim_50a06a10bf1e4c3994f008ae8307a412",
-      "statement": "Logger teardown order invariant (2026-11-24 crash fix): the processor's shutdown path must call juce::Logger::setCurrentLogger(nullptr) BEFORE deleting the logger object — the JUCE Logger destructor jasserts currentLogger != this (juce_Logger.cpp:44 'You're deleting this logger while it's still being used!'). Deleting first fired the assert during DspTests teardown after the model-loading suites (it surfaced as an abort in the 'NeuralAmpModelerCore' area of the suite).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:eec411f6d5d68af3e1cab99b4ada5aa17103c3b78d10692906a2ae14becd7995"
-        }
-      ]
-    },
-    {
-      "id": "claim_d5b1fdafe56948e18cf56ac56b52a01a",
-      "statement": "processSharedModSmear clamps the effective voice count to kModVoices: nv = juce::jmin((smTestVoices_ > 1) ? smTestVoices_ : kModVoices, kModVoices). The stack arrays (ph[kModVoices]/vt[kModVoices]) and the per-voice constant tables (kModVoiceD[7]/kModVoiceR[6]/kModVoiceO[6]) and biquad state (smBqX1_[ch][7]) are all sized for kModVoices = 7, so a test-sweep voice count above 7 (e.g. R2_ModTransientHunt's 'voices 12') used to write past the end of the stack arrays — caught by the stack canary at function exit. The clamp makes any requested count degrade to the 7-voice engine instead of overflowing.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/reverb/shared/Reverb_SharedMod.h",
-          "version": "repo-file-v1:sha256:34eeff707fab1081f6fc103324475916d19658c01aa09f5783e646e4631cd1e5"
-        },
-        {
-          "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:1794da64005ebc2a36142aa66ad6147660f6a3374454be0ed819a77d7da6339a"
-        }
-      ]
-    },
-    {
       "id": "claim_16e89aa065cc4cdf9c7ab4148967fe6e",
       "statement": "ProcessorModelLoader re-derives the loaded model's inputChannels_ from the actual IR file's channel count instead of trusting the .meta sidecar (2026-11-24 fix): the sidecar can disagree with the IR it accompanies, and a stereo IR declared mono made the model process one channel, breaking the ReverbQuality.TableBaseline_SixModes baseline. The IR is the ground truth for channel count; the sidecar is metadata only.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
           "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
-        }
-      ]
-    },
-    {
-      "id": "claim_be5933e969f4458695f27defca1b3013",
-      "statement": "FET Compressor (EffectKind fetCompressor, plugin/include/effects/fetcompressor/FetCompressor.h + plugin/src/effects/fetcompressor/FetCompressor.cpp) is a zero-latency 1176-style FET FEEDBACK compressor. The ratio detents are 1:1/4:1/8:1/12:1/20:1/All (1:1 = true bypass, no GR/drive/Sat; the 2026-11 default is 4:1) and carry ratio-TIED hard-knee thresholds (higher ratio => higher threshold: -24/-18/-12/-6 dB); a user-tunable threshold knob (fetThreshold, -48..+6 dB face, default -18 dB) fine-tunes around the ratio's internal baseline and the chain layer re-bases it to the ratio button's baseline on every ratio change. Seven-position attack (0.3/0.5/0.8/1.5/3/5/10 ms) and release (10/25/50/100/200/400/800 ms) ladders use the analyzed one-pole form 1-exp(-1/(t*sr)); 'Ahead' (0..+10 ms, the ex-Time-Warp) delays ONLY the detector's reading (zero latency). The side-chain EQ is detection-only: HPF 20 Hz..1.2 kHz, LPF 3..20 kHz (RBJ biquads Q=1), peaking band 30 Hz..16 kHz at +/-12 dB whose Q narrows as the band gain rises. Tone is a 2-knob Baxandall shelving EQ (Body 180 Hz low shelf, Presence 3.2 kHz high shelf, each -8..+8 dB, true bypass at 0 dB) + a Mid peaking bell (850 Hz Q0.85, -8..+8 dB) + a Sat headroom/saturation drive (-12..+12 dB). Five detection modes: Linked (L+R, 6 dB hotter than Mid), Dual (per-channel), Reversed (cross-drive), Mid (0.5*(L+R)), Side (0.8660254*(L-R)). The program-dependent swell (up to +3 dB * min(1, grDb/12) on the held body) is FEED-FORWARD ONLY (inside the loop it limit-cycles/pumps). The All button = flat GR + added FET drive. The feedback tap is x*grPrev (one-sample causal).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h",
-          "version": "repo-file-v1:sha256:a0dae00258d7f7af0a4ac55bfa8a0700b5ea1805143ce2454f016cc712753e91"
-        },
-        {
-          "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
-          "version": "repo-file-v1:sha256:079eb2d11472549a5c69864e83eb611002419be02f63240d0dc38f594a115c35"
-        }
-      ]
-    },
-    {
-      "id": "claim_d0ca387fdc2b4a6cb6f580efe1a0c05e",
-      "statement": "The FET Compressor block reuses the COMP block's FET-mode icon art: audio_icons::kFetCompressor (gallery tile / add menu) and audio_icons::kFetCompressorNode (node view), with the compressor-family cyan border juce::Colour(64, 224, 208) in NodeModel.cpp's kKindFetCompressor — the same family colour as the Compressor kind, following the pattern where Spring/Ocean Reverb share the reverb family colour with their own icons. The 12-knob strip (3 trio + 9 effect) needs only the srStrip 2-row height budget entry in NodeView.cpp (resized() condition), not a kMaxKnobs cap change (the default 12 cap holds).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:22eabd1d66cc654a43690c8cad8d83d54878e8952feae22eb5080e1a3ea36f55"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:98e7540910f9a5abd83798af65b1721ce66b1280e2a824f37232f0c919aa4139"
         }
       ]
     },
@@ -449,6 +151,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-26T16:46:33.868Z"
+    "at": "2026-11-30T20:50:37.708Z"
   }
 }

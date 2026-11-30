@@ -3,18 +3,12 @@ type: "Reference"
 title: "Windows release pipeline"
 openwiki_generated: true
 sources:
-  - id: openwiki-source-bc80a91a0a263d4e447ce23f
-    resource: repo://.agents/skills/generate-windows-build/SKILL.md
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
   - id: openwiki-source-d44494ef3e497fea81240ef8
     resource: repo://CMakeLists.txt
   - id: openwiki-source-54aa3f4134fa6c214762f246
     resource: repo://docs/agents/windows-build.md
-  - id: openwiki-source-467ec9851958d7f76fab3f7e
-    resource: repo://plugin/CMakeLists.txt
-  - id: openwiki-source-ce12111d1f85e9e4594a0ecb
-    resource: repo://plugin/include/effects/studiocompressor/engine/MultiCompOversampler.hpp
   - id: openwiki-source-88584cf10e435bc9ae271488
     resource: repo://script/signing/sign-exe.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
@@ -22,7 +16,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-28T17:49:31.712Z
+    at: 2026-11-30T20:50:37.708Z
 ---
 
 # Windows release pipeline

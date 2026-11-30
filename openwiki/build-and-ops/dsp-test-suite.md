@@ -4,20 +4,12 @@ title: DSP test suite (DspTests)
 description: The GoogleTest suite under test/ that compiles the real plugin sources against shipped fixtures — the canonical ./script/test-dsp.sh loop, the gtest silent-0 comma-filter trap, and the a2-amp / cab-ir / reverb-ir fixture set.
 tags: [testing, dsp-tests, googletest, fixtures, script]
 sources:
-  - id: openwiki-source-55524a0481117f837a7bb064
-    resource: repo://docs/tickets/complete/reverb-budget-quality-uplift.md
   - id: openwiki-source-6c72f2be6bf89ccc6f2c645f
     resource: repo://docs/tickets/juce-e2e-suite-draft.md
   - id: openwiki-source-c80500302f4c953f647993ed
     resource: repo://docs/tickets/plate-dat-rebuild-draft.md
-  - id: openwiki-source-da9f31bb956db4b346ca69c7
-    resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
   - id: openwiki-source-2967745298cd95aee61b0fdb
     resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
-  - id: openwiki-source-0490e4977561f96691e5608f
-    resource: repo://plugin/ui/core/AddMenuCategories.h
-  - id: openwiki-source-e592877ce1adba0c2539910f
-    resource: repo://plugin/ui/NativeUi.cmake
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
   - id: openwiki-source-b5b2a6c9978bb54fa1923b60
@@ -38,48 +30,20 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-c449bcbfb9687867fec13167
     resource: repo://script/tileshot-batch.sh
-  - id: openwiki-source-4b8e7dce368774e92d99ea30
-    resource: repo://test/CMakeLists.txt
-  - id: openwiki-source-a20d64964340cf417ace1f84
-    resource: repo://test/src/add_at_slot_tests.cpp
-  - id: openwiki-source-c181f978df7f65c97221e13e
-    resource: repo://test/src/all_params_sweep_tests.cpp
-  - id: openwiki-source-20f55f362c8e987c0afa0304
-    resource: repo://test/src/cabinet_tests.cpp
-  - id: openwiki-source-22db8812ec3771683e6a7ddc
-    resource: repo://test/src/dat_probe_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
     resource: repo://test/src/effect_tests.cpp
-  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
-    resource: repo://test/src/effect_ui_scale_tests.cpp
-  - id: openwiki-source-8e394cf3f5a70c9ed48b76f9
-    resource: repo://test/src/fet_compressor_effect_tests.cpp
-  - id: openwiki-source-949fdcdad6535ec560064216
-    resource: repo://test/src/node_model_tests.cpp
-  - id: openwiki-source-d5b2a08d709dd6b38d0538dd
-    resource: repo://test/src/overdrive_tests.cpp
-  - id: openwiki-source-0368da5a39fa50284e393846
-    resource: repo://test/src/plate_family_tests.cpp
-  - id: openwiki-source-9ff2ef0f7a4a77aed9113ced
-    resource: repo://test/src/plate_texture_tests.cpp
   - id: openwiki-source-a95d9a96cf87c30a610c9c3b
     resource: repo://test/src/processor_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
   - id: openwiki-source-cbee6d7a85a49f4ea2d7a315
     resource: repo://test/src/reverb_quality_p1_tests.cpp
-  - id: openwiki-source-95d19d59abc2626104f1ad90
-    resource: repo://test/src/state_size_tests.cpp
-  - id: openwiki-source-a9b10161f0531edad6c09d8e
-    resource: repo://test/src/strip_knob_tests.cpp
   - id: openwiki-source-7d12488e442d24bacbfd43bf
     resource: repo://test/src/studio_delay_sonic_probe.cpp
-  - id: openwiki-source-f7314a6753252640f3c29f89
-    resource: repo://test/src/studio_delay_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-29T06:33:45.566Z
+    at: 2026-11-30T20:50:37.708Z
 ---
 
 # DSP test suite (DspTests)

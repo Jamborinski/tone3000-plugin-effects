@@ -1,31 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2ffe904679ebf8c6ee6e37882e738ba54e8f0f86264bc29049b5acc443ba49ba",
+  "pageVersion": "sha256:262e619b7a0b0ac6fdde227abc8d4174a7c7611afae2cadf40147344dfc56da0",
   "claims": [
-    {
-      "id": "claim_7ccbd9099a8046bb8f41cf860f86cc04",
-      "statement": "The NAM Amp block is ChainBlockType::NAM_AMP (id \"namamp\"); it drives the same NAM engine as a plain NAM block because isNamLikeBlock() covers both types at every engine site, and it adds an amp-head control chain on top. A block becomes a NAM Amp block via the chain snapshot's params.namAmp flag, which sets effectKind = \"namamp\".",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:6ba4b56a09f8618cfac51bb4a6b7d48a7368493db477bd94ad0cb17c46802a7f"
-        }
-      ]
-    },
-    {
-      "id": "claim_cd80d3041f82479e8155083a60a19d21",
-      "statement": "The amp-head control chain runs in a fixed order in the post-chain, each gated by its own isActive(): AmpHeadInputFilter, then the tone stack (AmpHeadToneStack), then the 5-band graphic EQ (AmpHeadGraphicEq), then the presence/depth stage (AmpHeadPowerTone), then the enhancer (AmpHeadEnhancer).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:f443740cbd75e07661d2fb351657340293f7a24c239c1239988a4b1d19b0f8fa"
-        },
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
-        }
-      ]
-    },
     {
       "id": "claim_3de1ac3303ea44fd8b4bb7d4d9edf9e2",
       "statement": "Each amp circuit is a linear time-invariant transfer function H(s) = N(s)/D(s) whose coefficients depend on the three pot positions (bass / mid / treble); the three band knobs map 1:1 to those pots (knob 0..10 -> pot 0..1). The topologies are pure arithmetic (no Math.*, no **), so they port to C++ directly; the 35 computeXxx(bass, mid, treb) functions live in AmpHeadAmpCircuits{,Fender,Amps,Other}.cpp (split across translation units because a few have very deep coefficient-expression trees that are slow to compile as one unit). Circuit orders range from 3rd (Peavey 5150) to 8th.",
@@ -165,28 +141,10 @@
           "version": "repo-lines-v1:sha256:b9c95652e22ff2f98eab3961c639d5be00326d88d600552bf45fb9529eaf5fb6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjljOTU2NTJlMjJmZjJmOThlYWIzOTYxYzYzOWQ1YmUwMDMyNmQ4OGQ2MDA1NTJiZjQ1ZmI5NTI5ZWFmNWZiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjljOTU2NTJlMjJmZjJmOThlYWIzOTYxYzYzOWQ1YmUwMDMyNmQ4OGQ2MDA1NTJiZjQ1ZmI5NTI5ZWFmNWZiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjY3OWFhNDQ5OWIzNjY3ZTcxMmJjNzk1MDJiMjAxNGFmNjRkMDFlOGE1ZTMyZTRjMDdkYWZlYjlkNDQ3ZDQzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSJ9"
         }
       ]
-    },
-    {
-      "id": "claim_f5ecc26414e64df595a9721de29abcef",
-      "statement": "The 5-band graphic EQ (AmpHeadGraphicEq) has an on/off bypass via an ampGraphicEqOn param (default on, plumbed through ProcessorChain + ChainState like ampToneStackEnabled): isEnabled()/setEnabled() and isActive() = enabled && anyActive, so Processor.cpp's existing `if (isActive())` gate bypasses the whole EQ with no extra wiring; when off the UI greys the 5 sliders + the 'Graphic EQ' label + the power toggle. It also has low/high cut filters: two 2nd-order Butterworth (Q=0.707) biquads (RbjType::LowCut / RbjType::HighCut) driven by setLowCutoffHz/setHighCutoffHz (0 = off), with a log taper + 2% off-deadzone at each end (LC 20 Hz Off -> 300 Hz, HC 2 kHz -> 20 kHz Off, clockwise = brighter); the cut coefficients are smoothed per sample toward the target with a 5 ms time constant (cutLerp) so engage/bypass at the extremes is click-free, and anyActive counts the cuts when their cutoff is > 0 Hz.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/amphead/AmpHeadGraphicEq.h",
-          "version": "repo-file-v1:sha256:cb948d154350b9078f141df6cda92411d270e3986f02fd57bf1dd4a9c49846d8"
-        },
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:37e0540819e96b40277d4610965fcd320546b70b0a98f78be1919169c1d5da3c"
-        },
-        {
-          "resource": "repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp#L35-L103",
-          "version": "repo-lines-v1:sha256:ceb867d2f83fc457d949c61635bcd3404c3e825dd2a2e26cfc4031b9baac8a75:eyJzZWxlY3RlZExpbmVDb3VudCI6NjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3YTI5NGVmZTAxNzRjZTY5MzdmOWI0NWQ1NGIzZDg1NjU5OGE0MDBmOGNlYjUyM2ZlMjM0OTBiZDFmYWMzZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjMjcxN2NjZGExMTE1Y2U5YmRkYzcyYTQ1NjM1MjlhZTZkYTlkY2E5MjVmYTM4ZTlhZmU1M2EzYzIxMDZhYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNmMzBiMzBiOWZhNjAyNmM3NzMwMmM5Y2ZjODlmZWYxOGMyYmViYWZiYmE4MzIxOWJmYThjNGI5OTA3YTkzMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1ZjI1Njk0MzgyMWVjNjg2NjU5OTQyNzRkNGIxMGRjNzViMjAwOTRmZjU4MzkwYWNmMDVjMGZhNTVhNTMxMWUifQ"
-        }
-      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-24T17:11:29.908Z"
+    "at": "2026-11-30T20:50:37.708Z"
   }
 }

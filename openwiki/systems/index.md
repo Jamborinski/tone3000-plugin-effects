@@ -8,6 +8,7 @@
 - [NAM engine and model loading](nam-engine.md)
 - [Parameter system and knob-to-DSP wiring](param-chain-wiring.md)
 - [Presets and runtime persistence](presets-persistence.md) - The .t3kpreset on-disk format (v1 T3KB / v2 T3KH), the PresetManager three-tier layout and lazy migration, bounded chain undo history, per-machine UI prefs, and the standalone autosave path.
+- [Rack Delay effect](rack-delay.md) - The RackDelay block — a 24 kHz companded multi-tap delay (SDE-3000-inspired) with a 3 s circular line, 8/12/16/24-bit quantization, shaped-dither Noise control, three toggleable taps, 48k mode, 2x time, triangle-LFO modulation, HP/Dark shelving, M/S Width, and Feedback — and its chain/UI integration.
 - [Stereo width/spread lane system](stereo-width-lanes.md) - How the plugin produces real stereo from its one-channel-per-lane chain — the setSpreadLane() lane-desync pattern, which effects use it, and the Haas-lane vs per-lane-flip vs M/S mechanisms.
 - [Studio Compressor](studio-compressor.md)
 - [Studio Reverb (24-voice modelled reverb block)](studio-reverb.md)

@@ -5,14 +5,10 @@ description: How the NAM Amp block's selectable tone stack realizes per-circuit 
 tags: [amp-head, tone-stack, iir, eq, stability, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T17:11:29.908Z
+    at: 2026-11-30T20:50:37.708Z
 sources:
-  - id: openwiki-source-e2fb14576702431774114c7c
-    resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-fee178d153a5a005066f5b57
     resource: repo://plugin/include/effects/amphead/AmpHeadAmpCircuits.h
-  - id: openwiki-source-e1cc8a969c1b2c818030cc94
-    resource: repo://plugin/include/effects/amphead/AmpHeadGraphicEq.h
   - id: openwiki-source-e0b85baeac97146b87b648dc
     resource: repo://plugin/include/effects/amphead/AmpHeadPowerTone.h
   - id: openwiki-source-d77aa0012a71e655f23ec3c6
@@ -23,16 +19,10 @@ sources:
     resource: repo://plugin/src/effects/amphead/AmpHeadAmpCircuitsOther.cpp
   - id: openwiki-source-acae5a0bb2e611527607ea2b
     resource: repo://plugin/src/effects/amphead/AmpHeadCircuitMasks.h
-  - id: openwiki-source-5212c579fc63e955b265fd2b
-    resource: repo://plugin/src/effects/amphead/AmpHeadGraphicEq.cpp
   - id: openwiki-source-5948a9eee91b376c2007a1e7
     resource: repo://plugin/src/effects/amphead/AmpHeadPowerTone.cpp
   - id: openwiki-source-7a3c11cd64bc8d6de4397623
     resource: repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp
-  - id: openwiki-source-188eb58cae406426dba902dc
-    resource: repo://plugin/src/Processor.cpp
-  - id: openwiki-source-fd29254520bef2ca5ddb33d0
-    resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-9392e8198103d40dbab021a0
     resource: repo://test/src/amphead_knob_pop_tests.cpp
   - id: openwiki-source-08c31db2ec4b79a7448fda9b

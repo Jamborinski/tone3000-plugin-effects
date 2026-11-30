@@ -8,8 +8,6 @@ sources:
     resource: repo://plugin/include/PresetFile.h
   - id: openwiki-source-9b427132a1d345ae7e7734ef
     resource: repo://plugin/src/PresetFile.cpp
-  - id: openwiki-source-906b35776f47040ec6806bce
-    resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-e7bf1d2f34f6dff9ef218ca0
     resource: repo://plugin/ui/services/UiPrefs.cpp
   - id: openwiki-source-1ab80eacb9347c8b1c174e6c
@@ -19,7 +17,7 @@ sources:
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-22T00:37:12.790Z
+    at: 2026-11-30T20:50:37.708Z
 ---
 
 # Presets and runtime persistence

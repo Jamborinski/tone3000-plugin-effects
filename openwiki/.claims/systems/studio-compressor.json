@@ -1,61 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a4e7db1040c054d03f4ae70f36bf7406ca8e00ed64496459a3f7a82bb07d4f02",
+  "pageVersion": "sha256:074fe59d494e22521fce6a9552096ad750153b15e07f36ae24f3875a322182bc",
   "claims": [
-    {
-      "id": "claim_d64199a8a037423287035ab62e63b3fe",
-      "statement": "Studio Compressor (EffectKind StudioCompressor, id \"studioCompressor\") is a port of an analyzed 8-mode multi-channel compressor engine. The DSP core lives in plugin/include/effects/studiocompressor/{engine,dsp,hardware}/ plus plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp (include-path rewrites + small law additions vs the reference); the wrapper StudioCompressor.h/.cpp follows the plain C++ effect API (prepare/reset/setParams/setLane/process/latencySamples) like RetroReverb, and is wired through ChainBlock (18 chain fields), ProcessorChain persistence, gallery tile (9 of 18 params), node strip (18-knob 2x9 face + mode selector, Sag seated in the old Drive slot), add-effect menu (Dynamics category of the shared AddMenuCategories.h table), help, and icons.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0a0bdf5aefd9c86fb08759260ed4d0a28c5906473d72338fc68812c8bba66fd2"
-        },
-        {
-          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:e986d70dcede49bf1f327c964ce71ffca9df114e4134e2ebbf496e5f03390350"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:72be9fa1ada67e869146f0c749c8b18cac0b2975eff95474e68a9459d6d3e3fd"
-        },
-        {
-          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
-          "version": "repo-file-v1:sha256:f1a5108561cca3b45b1ff17f2207ee10abf4459f3a6f95f957f15cbc4e07765a"
-        }
-      ]
-    },
-    {
-      "id": "claim_9cccd24784064c5f801ce2618b890496",
-      "statement": "The 8 modes (indices 0-7 unchanged) are displayed as OPTO, FET BLUE, VCA, BUS, FET BLACK, STUDIO VCA, DIGITAL, PARALLEL (the 1176-convention rename: aggressive 5-detent = FET BLUE at index 1, gentle 2:1/SLO = FET BLACK at index 4; MULTIBAND renamed PARALLEL; display-only, engine paths untouched). After the un-hardwire pass the param liveness is: FET threshold is live in both FET modes (engine reads p.fetThreshold; wrapper default 50/60 = -10 dB exact), VCA attack/release are live (VcaAttackScale/VcaReleaseScale = 2^+-1 = 0.5x..2.0x detector tau, 1.0 default), STUDIO VCA release is live as a MODULATION of its auto-release law (StudioVcaReleaseScale multiplies the auto rate, 1.0 = unchanged, auto-release stays enabled), OPTO ratio/attack/release are live (see the OPTO re-anchoring claim), sidechain HP is live in all 8 modes (FET modes' internal detector follows their own audio, documented), and knee is live in all 8 modes (softKneeLevelOffsetDb; OPTO uses a soft-onset level pre-warp). The 4-band crossover (per-band compression, shared knobs written identically to all 4 bands) runs only in PARALLEL; all other modes use the single global detector path.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:72be9fa1ada67e869146f0c749c8b18cac0b2975eff95474e68a9459d6d3e3fd"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp",
-          "version": "repo-file-v1:sha256:4396cfb59ac3f8329c7341118048a5943d5888a6b43cfaaae762ef4de8b8e0cc"
-        },
-        {
-          "resource": "repo://test/src/studio_comp_probe_tests.cpp",
-          "version": "repo-file-v1:sha256:ad27d58e08fea3a2070b64f3cb1f65c9f094b27d86378a575dfa6e0972ef9555"
-        }
-      ]
-    },
-    {
-      "id": "claim_789ad980c1574f528116bca41d182e94",
-      "statement": "The wrapper Params struct has 18 fields in fixed order: mode, threshold, ratio, attack, release, makeup, mix, knee, drive, sag, zeroLatency, scHp, eqLowFreq, eqLowGain, eqMidFreq, eqMidGain, eqMidQ, eqHighFreq, eqHighGain (all continuous values 0..1 normalized; sag and zeroLatency are the post-v1 additions). The internal engine mix is hardwired to full-wet (100) including the per-mode BusMix/DigitalMix/MbMix ramps; the block-level Mix is the single dry/wet blend control. The chain field aggregate (ChainBlock.h + the BlockRow in ProcessorChain.cpp — TWO structs that must be kept in sync) mirrors this order.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0a0bdf5aefd9c86fb08759260ed4d0a28c5906473d72338fc68812c8bba66fd2"
-        },
-        {
-          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:e986d70dcede49bf1f327c964ce71ffca9df114e4134e2ebbf496e5f03390350"
-        }
-      ]
-    },
     {
       "id": "claim_fef30fda2f7741e588ffd6b6a63f6ff1",
       "statement": "Sidechain HP (scHp) is a 20-500 Hz log detector-only high-pass (min = Off, true bypass) that reuses the engine's existing sidechainHP atomic, applied before the multiband crossover in MULTIBAND. The 3-band post-EQ (eqLow/eqMid/eqHigh) is a low shelf 30-400 Hz / peaking 200 Hz-5 kHz (Q 0.5-4) / high shelf 2-16 kHz with +/-12 dB gains, built from the DuskFilters biquad designers, with a true noon bypass (biquads skipped when flat) and a click-free smoothed crossfade; it sits on the wet path after the per-mode level trim.",
@@ -77,20 +23,6 @@
         {
           "resource": "repo://test/src/studio_comp_level_tests.cpp",
           "version": "repo-file-v1:sha256:2ff418823904a1832c0713ac294ff5783dc7f305f77ca0a5c4c604a7a5aaa769"
-        }
-      ]
-    },
-    {
-      "id": "claim_6b62e87e73fa44c3a3550480babbde6e",
-      "statement": "The zeroLatency chain param (studioCompressorZeroLatency, 1.0 = pad OFF = zero latency, the default) drives the engine's existing setHostLatencyPadding gate. Pad ON yields the uniform host latency 73/79/91 samples at 44.1/96/192 kHz; pad OFF output is bit-identical to pad ON shifted by the exact applied pad (73 - baseLatency(mode): 0 for OPTO, 6 for anti-aliased modes, 73 for MULTIBAND), verified by the PadOffIsPureShift test. It is an internal measurement tool (settable via setBlockParam for sample-accurate A/B against the reference) with no UI control.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompDSP.hpp",
-          "version": "repo-file-v1:sha256:cebb0a7d5dea227859ed6f63305311f4ab9ce9b3bf0726b5f068833f99d8a46a"
-        },
-        {
-          "resource": "repo://test/src/studio_compressor_tests.cpp",
-          "version": "repo-file-v1:sha256:8cf5724882e6baa4896364cf6b318bf4fdfde2ea7f5170f46a1520b45e948275"
         }
       ]
     },
@@ -125,38 +57,10 @@
           "version": "repo-file-v1:sha256:72be9fa1ada67e869146f0c749c8b18cac0b2975eff95474e68a9459d6d3e3fd"
         }
       ]
-    },
-    {
-      "id": "claim_bb9a60692f0a434694e9ad8b41e1ef97",
-      "statement": "OPTO additive controls are re-anchored so the RIGHT end is the original behaviour: p.ratio=1.0 (default) = 20:1 = full opto leveler (bit-identical to the pre-feature engine output, pinned by OptoRatioRightEndIsOriginal), p.ratio=0.0 = 1:1 = leveler off; the depth law is g = 1 - (1-gain) * (20-ratio)/19 (monotonic, replaces the saturated 1/ratio hyperbolic law). Attack/release are the same shape: 1.0 = original (no smoothing), 0.0 = maximum (500 ms / 5000 ms). Readouts climb clockwise (N:1) in all 8 modes via the mode-aware KnobScale factories (scThreshold/scRatio/scAttack/scRelease(mode) in plugin/ui/core/KnobScale.h), and every UI string is ASCII-only (mojibake guard).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:72be9fa1ada67e869146f0c749c8b18cac0b2975eff95474e68a9459d6d3e3fd"
-        },
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:79bc01ca022259901d0199bee7ee941b5bf3904d7670f470aee472868b46e296"
-        }
-      ]
-    },
-    {
-      "id": "claim_2557dcd0552741318b2569552999d00d",
-      "statement": "The mode selector and per-mode help text (Help.cpp) carry per-mode descriptions verified against setParams, and the per-mode native-unit readouts are the display of record: FET modes show detent names (4:1/8:1/12:1/20:1/All), BUS shows its 3 detents + Auto release, VCA shows 1:1..INF, and release values >= 1000 ms render as seconds.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:e045d6fa7bce8dc7c2b17e2288d43f1ea228558a477abc91ac01d68f1f1309cd"
-        },
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:79bc01ca022259901d0199bee7ee941b5bf3904d7670f470aee472868b46e296"
-        }
-      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T06:33:45.566Z"
+    "at": "2026-11-30T20:50:37.708Z"
   }
 }
