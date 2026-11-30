@@ -416,6 +416,9 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayLevel2] = knobDesktop("Level 2", "Second tap level. 0 mutes the tap.");
   t[Key::rackDelayTap1] = knobDesktop("T1", "Enables or disables tap 1.");
   t[Key::rackDelayTap2] = knobDesktop("T2", "Enables or disables tap 2.");
+  t[Key::rackDelayTime3] = knobDesktop("Time 3", "Third tap delay time.");
+  t[Key::rackDelayLevel3] = knobDesktop("Level 3", "Third tap level. 0 mutes the tap.");
+  t[Key::rackDelayTap3] = knobDesktop("T3", "Enables or disables tap 3.");
   t[Key::rackDelayTime2x] = knobDesktop("2x", "Doubles the delay time (10-1500 ms becomes 20-3000 ms). The time knob keeps showing the base time.");
   t[Key::rackDelayRate48] = knobDesktop("48k", "Runs the internal line at 48 kHz instead of 24 kHz, preserving more high end.");
   t[Key::rackDelayModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the tap delay time (0.01-1.0 Hz).");

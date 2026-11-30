@@ -83,7 +83,7 @@ void WetDelayBuffer::setModulation(double rateHz, double depth) {
 void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
                                   double driveGain, double feedbackGain,
                                   double tap2Gain, double tap1Gain,
-                                  double noise) {
+                                  double noise, double tap3Gain) {
   highPassL_.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
   highPassR_.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
   lowPassL_.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
@@ -97,6 +97,7 @@ void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
   driveGain_ = static_cast<float>(driveGain);
   fbGain_ = static_cast<float>(feedbackGain);
   tap2Gain_ = static_cast<float>(tap2Gain);
+  tap3Gain_ = static_cast<float>(tap3Gain);
   tap1Gain_ = static_cast<float>(tap1Gain);
   noise_ = static_cast<float>(
       std::max(0.0, std::min(1.0, noise)));
@@ -104,7 +105,8 @@ void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
 
 void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
                                    const float* rightIn, float* rightOut,
-                                   int numSamples, int delayMs, int delayMs2) {
+                                   int numSamples, int delayMs, int delayMs2,
+                                   int delayMs3) {
   if (bufferL_.empty() || bufferR_.empty() || numSamples <= 0)
     return;
 
@@ -120,6 +122,8 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
   delaySamples = std::max(1, std::min(delaySamples, maxSamples_ - 1));
   int delaySamples2 = msToSamples(delayMs2);
   delaySamples2 = std::max(1, std::min(delaySamples2, maxSamples_ - 1));
+  int delaySamples3 = msToSamples(delayMs3);
+  delaySamples3 = std::max(1, std::min(delaySamples3, maxSamples_ - 1));
 
   // 1) Anti-alias the input at host rate (drive gain applied to the input first).
   for (int i = 0; i < numSamples; ++i) {
@@ -141,7 +145,7 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
   // 3) Run the internal-rate delay line.
   for (int i = 0; i < internal; ++i)
     processInternalSample(tempDownL_[i], tempDownR_[i], tempDelayedL_[i], tempDelayedR_[i],
-                          delaySamples, delaySamples2);
+                          delaySamples, delaySamples2, delaySamples3);
 
   // 4) Upsample back to host rate.
   upsamplerL_.upsample(tempDelayedL_.data(), internal, leftOut, numSamples,
@@ -158,17 +162,19 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
 
 void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& outputL,
                                            float& outputR, int delaySamples,
-                                           int delaySamples2) {
+                                           int delaySamples2, int delaySamples3) {
   // Triangle-LFO wobble on the read delay (the SDE-style modulation). At
   // depth 0 (modDepthScaled_ == 0) the base delay stays the plain int value,
   // so the read is BIT-IDENTICAL to the pre-modulation path (lround of an
-  // integer-valued float is exact). Both taps share the same LFO phase.
+  // integer-valued float is exact). All three taps share the same LFO phase.
   float base1 = static_cast<float>(delaySamples);
   float base2 = static_cast<float>(delaySamples2);
+  float base3 = static_cast<float>(delaySamples3);
   if (modDepthScaled_ > 0.0f) {
     const float lfo = 1.0f - 4.0f * std::fabs(lfoPhase_ - 0.5f);
     base1 *= (1.0f + modDepthScaled_ * lfo);
     base2 *= (1.0f + modDepthScaled_ * lfo);
+    base3 *= (1.0f + modDepthScaled_ * lfo);
   }
   int readPos = writePos_ - static_cast<int>(std::lround(base1));
   if (readPos < 0)
@@ -178,19 +184,25 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   int readPos2 = writePos_ - static_cast<int>(std::lround(base2));
   if (readPos2 < 0)
     readPos2 += maxSamples_;
+  // Third tap read: same wrap logic (base3 clamped to [1, maxSamples_-1]).
+  int readPos3 = writePos_ - static_cast<int>(std::lround(base3));
+  if (readPos3 < 0)
+    readPos3 += maxSamples_;
 
   bufferL_[writePos_] = inputL + fbGain_ * lastOutL_;
   bufferR_[writePos_] = inputR + fbGain_ * lastOutR_;
 
-  // Two taps share one filter chain: tap1 gain is tap1Gain_ (1.0 by default),
-  // tap2 gain is tap2Gain_. The sum
-  //  tap1Gain_ * r1 + tap2Gain_ * r2  collapses to  r1 + 0.0f  at the
-  // defaults / level2 = 0 (1.0f * r1 == r1 and the +0.0 add are IEEE-754
-  // identities; the -0/+0 sign case is ==-equal), so that path is
-  // bit-identical to the single-tap original. The shared crosstalk/HP/LP/
+  // Three taps share one filter chain: tap1 gain is tap1Gain_ (1.0 by
+  // default), tap2 gain is tap2Gain_, tap3 gain is tap3Gain_. The sum
+  //  tap1Gain_ * r1 + tap2Gain_ * r2 + tap3Gain_ * r3  collapses to
+  //  r1 + 0.0f + 0.0f  at the defaults (1.0f * r1 == r1 and the +0.0 adds
+  // are IEEE-754 identities; the -0/+0 sign case is ==-equal), so that path
+  // is bit-identical to the single-tap original. The shared crosstalk/HP/LP/
   // quant chain runs once on the sum below (no per-tap state).
-  float delayedL = tap1Gain_ * bufferL_[readPos] + tap2Gain_ * bufferL_[readPos2];
-  float delayedR = tap1Gain_ * bufferR_[readPos] + tap2Gain_ * bufferR_[readPos2];
+  float delayedL = tap1Gain_ * bufferL_[readPos] + tap2Gain_ * bufferL_[readPos2]
+                   + tap3Gain_ * bufferL_[readPos3];
+  float delayedR = tap1Gain_ * bufferR_[readPos] + tap2Gain_ * bufferR_[readPos2]
+                   + tap3Gain_ * bufferR_[readPos3];
 
   // 1% analog L<->R bleed (each channel picks up a little of the other).
   // Simultaneous temporaries: both sides read the pre-bleed values, so the R

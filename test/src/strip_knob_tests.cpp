@@ -124,49 +124,50 @@ TEST(StripKnob, DelayEveryKnob) {
   sweepAll("delay", b);
 }
 
-// Rack Delay strip (n = 16: trio + 13 params): every knob sweeps cleanly
-// (covers the new Noise knob + the 4-detent Bits face automatically).
+// Rack Delay strip (n = 18: trio + 15 params): every knob sweeps cleanly
+// (covers the new Noise knob + the 4-detent Bits face + Time3/Level3).
 TEST(StripKnob, RackDelayEveryKnob) {
   auto b = itemFor("rackDelay");
   sweepAll("rackDelay", b);
 }
 
-// The n = 16 Rack Delay grid: pins the explicit cell assignment the NodeView
-// layout uses (the arrays mirror NodeView.cpp's rrow[16]/rcol[16] for the
+// The n = 18 Rack Delay grid: pins the explicit cell assignment the NodeView
+// layout uses (the arrays mirror NodeView.cpp's rrow[18]/rcol[18] for the
 // paramsFor order) so a future re-order can't silently move a knob to the
-// wrong cell. Row 1 reads Mix In Out Time1 Time2 Feedback Drive HP Dark;
-// row 2 reads Bits Width Noise Level1 Level2 ModRate ModDepth.
-TEST(StripGalleryParity, RackDelaySixteenKnobGrid) {
+// wrong cell. Row 1 reads Mix In Out Time1 Time2 Time3 Feedback HP Dark;
+// row 2 reads Bits Width Drive Level1 Level2 Level3 ModRate ModDepth Noise.
+TEST(StripGalleryParity, RackDelayEighteenKnobGrid) {
   auto b = itemFor("rackDelay");
   const auto knobs = stripKnobs(b);
-  ASSERT_EQ(knobs.size(), 16u) << "rackDelay strip must be trio + 13 params";
+  ASSERT_EQ(knobs.size(), 18u) << "rackDelay strip must be trio + 15 params";
   // The paramsFor order the layout derives from (NodeView.cpp).
-  const char* order[16] = {"mix", "inputGain", "outputGain", "rackDelayTime",
+  const char* order[18] = {"mix", "inputGain", "outputGain", "rackDelayTime",
                            "rackDelayFeedback", "rackDelayDrive", "rackDelayHigh",
                            "rackDelayDark", "rackDelayBits", "rackDelayWidth",
-                           "rackDelayNoise", "rackDelayTime2", "rackDelayLevel2",
-                           "rackDelayLevel1", "rackDelayModRate", "rackDelayModDepth"};
-  for (int i = 0; i < 16; ++i)
+                           "rackDelayNoise", "rackDelayTime2", "rackDelayTime3",
+                           "rackDelayLevel2", "rackDelayLevel3", "rackDelayLevel1",
+                           "rackDelayModRate", "rackDelayModDepth"};
+  for (int i = 0; i < 18; ++i)
     EXPECT_EQ(knobs[static_cast<size_t>(i)].param, order[i])
         << "knob " << i << " is " << knobs[static_cast<size_t>(i)].param
            << " -- the paramsFor order the layout derives from changed";
-  // The cell assignment (mirrors NodeView.cpp's rrow[16]/rcol[16]).
-  const int rrow[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1};
-  const int rcol[16] = {0, 1, 2, 3, 5, 6, 7, 8, 0, 1, 2, 4, 4, 3, 5, 6};
+  // The cell assignment (mirrors NodeView.cpp's rrow[18]/rcol[18]).
+  const int rrow[18] = {0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1};
+  const int rcol[18] = {0, 1, 2, 3, 6, 2, 7, 8, 0, 1, 8, 4, 5, 4, 5, 3, 6, 7};
   juce::String grid[2][9];
-  for (int i = 0; i < 16; ++i) {
+  for (int i = 0; i < 18; ++i) {
     ASSERT_LT(rcol[i], 9) << "knob " << i << " col out of range";
     ASSERT_FALSE(grid[rrow[i]][rcol[i]].isNotEmpty())
         << "cell (" << rrow[i] << "," << rcol[i] << ") claimed twice";
     grid[rrow[i]][rcol[i]] = knobs[static_cast<size_t>(i)].label;
   }
-  const char* row1[9] = {"Mix", "In", "Out", "Time 1", "Time 2", "Feedback",
-                         "Drive", "HP", "Dark"};
+  const char* row1[9] = {"Mix", "In", "Out", "Time 1", "Time 2", "Time 3",
+                         "Feedback", "HP", "Dark"};
   for (int c = 0; c < 9; ++c)
     EXPECT_EQ(grid[0][c].toStdString(), row1[c]) << "row 1 col " << c;
-  const char* row2[7] = {"Bits", "Width", "Noise", "Level 1", "Level 2",
-                         "Mod Rate", "Mod Depth"};
-  for (int c = 0; c < 7; ++c)
+  const char* row2[9] = {"Bits", "Width", "Drive", "Level 1", "Level 2",
+                         "Level 3", "Mod Rate", "Mod Depth", "Noise"};
+  for (int c = 0; c < 9; ++c)
     EXPECT_EQ(grid[1][c].toStdString(), row2[c]) << "row 2 col " << c;
 }
 

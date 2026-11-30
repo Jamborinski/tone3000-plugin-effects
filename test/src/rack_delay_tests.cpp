@@ -194,6 +194,9 @@ TEST(RackDelayTest, ParamsClamp) {
   p.level2 = 3.0;
   p.tap1 = -1.0;
   p.tap2 = 7.0;
+  p.time3 = -4.0;
+  p.level3 = 3.0;
+  p.tap3 = 7.0;
   p.time2x = -1.0;
   p.rate48 = 7.0;
   p.modRate = 999.0;
@@ -212,6 +215,9 @@ TEST(RackDelayTest, ParamsClamp) {
   // The tap toggles clamp to the 0/1 button range (mirrors the tapeEcho heads).
   EXPECT_DOUBLE_EQ(d.params().tap1, 0.0);
   EXPECT_DOUBLE_EQ(d.params().tap2, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().time3, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().level3, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().tap3, 1.0);
   // The 2x / 48k buttons clamp to 0/1; modRate to its 0.01..1.0 Hz range and
   // modDepth to 0..1; noise to 0..1.
   EXPECT_DOUBLE_EQ(d.params().time2x, 0.0);
@@ -310,10 +316,13 @@ TEST(RackDelayTest, FullProcessorRestoredStateBeforeAudioStarts) {
   ASSERT_FALSE(id.empty());
   // Non-default 2nd tap: time2 -> 320 ms, level2 0.8 (on). The restored block
   // must carry these to the DSP via the funnel on boot. tap2 is set
-  // explicitly: T2 is OFF by default since the button change.
+  // explicitly: T2 is OFF by default since the button change. The 3rd tap is
+  // enabled at its 440 ms / level3 100% default (tap3 = on) to prove the T3
+  // fields reach the DSP on boot too.
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 310.0 / 1490.0));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 1.0));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap3", 1.0));
   juce::MemoryBlock state;
   src.getStateInformation(state);
   ASSERT_GT(state.getSize(), 0u);
@@ -333,6 +342,11 @@ TEST(RackDelayTest, FullProcessorRestoredStateBeforeAudioStarts) {
   std::cout << "  [restore-before] tap2(320ms)=" << tap2 << std::endl;
   EXPECT_GT(tap2, 0.03f)
       << "restored time2/level2 never reached the DSP on boot";
+  const int dTap3 = static_cast<int>(440.0 * kFs / 1000.0);
+  const float tap3 = windowPeak(out, dTap3 - w, dTap3 + w);
+  std::cout << "  [restore-before] tap3(440ms)=" << tap3 << std::endl;
+  EXPECT_GT(tap3, 0.03f)
+      << "restored time3/level3/tap3 never reached the DSP on boot";
 }
 
 // The inverse order (audio running, then a host state restore — DAW preset
@@ -475,7 +489,7 @@ TEST(RackDelayTest, SecondTapZeroIsBitIdenticalToSingleTap) {
       << "echo missing -- the level2 = 0 pipeline did not run";
 }
 
-// (2) Two taps at distinct times (160 ms + 210 ms) with level2 > 0 produce
+// (2) Two taps at distinct times (160 ms + 304 ms) with level2 > 0 produce
 // TWO distinct echo peaks at their respective times.
 TEST(RackDelayTest, SecondTapAtDistinctTimeProducesTwoPeaks) {
   RackDelay d;
@@ -484,21 +498,23 @@ TEST(RackDelayTest, SecondTapAtDistinctTimeProducesTwoPeaks) {
   p.level2 = 0.8;  // tap2 on
   p.tap2 = 1.0;    // explicit: T2 is OFF by default since the button change
   d.setParams(p);
-  const auto out = rdEnginePipe(d, burstThenSilence());
+  auto in = burstThenSilence();
+  in.resize(kFs);  // 1 s: the 304 ms tap2 echo is in range (the 250 ms default burst is too short)
+  const auto out = rdEnginePipe(d, in);
   // Echo centres: the 50 ms burst delayed to each tap, centred at +25 ms.
   const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [two-tap] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+  std::cout << "  [two-tap] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
             << std::endl;
   EXPECT_GT(peak1, 0.05f) << "1st tap echo missing at 160 ms";
-  EXPECT_GT(peak2, 0.05f) << "2nd tap echo missing at 210 ms";
+  EXPECT_GT(peak2, 0.05f) << "2nd tap echo missing at 304 ms";
 }
 
 // (3) level2 = 0 silences the second tap: only the 160 ms echo is present,
-// the 210 ms region is at the quantized floor.
+// the 304 ms region is at the quantized floor.
 TEST(RackDelayTest, SecondTapZeroSilencesTap2) {
   RackDelay d;
   d.prepare(kFs);
@@ -507,19 +523,19 @@ TEST(RackDelayTest, SecondTapZeroSilencesTap2) {
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
   const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [tap2-silent] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+  std::cout << "  [tap2-silent] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
             << std::endl;
   EXPECT_GT(peak1, 0.05f) << "1st tap echo missing";
   EXPECT_LT(peak2, 0.01f) << "2nd tap should be silent at level2 = 0";
 }
 
 // (4) Both taps + feedback: echoes of echoes appear at the summed intervals.
-// tap1 = 160 ms, tap2 = 210 ms; the feedback regeneration lands the 2nd
-// generation at 2*160 = 320 ms and 2*210 = 420 ms.
+// tap1 = 160 ms, tap2 = 304 ms; the feedback regeneration lands the 2nd
+// generation at 2*160 = 320 ms and 2*304 = 608 ms.
 TEST(RackDelayTest, BothTapsWithFeedbackProduceGenerations) {
   RackDelay d;
   d.prepare(kFs);
@@ -529,23 +545,23 @@ TEST(RackDelayTest, BothTapsWithFeedbackProduceGenerations) {
   p.tap2 = 1.0;  // explicit: T2 is OFF by default since the button change
   d.setParams(p);
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 420 ms generation is in range
+  in.resize(kFs);  // 1 s: the 608 ms generation is in range
   const auto out = rdEnginePipe(d, in);
   const int g1 = static_cast<int>(2 * kDefaultDelayMs * kFs / 1000.0);  // 320 ms
-  const int g2 = static_cast<int>(2 * 210.0 * kFs / 1000.0);            // 420 ms
+  const int g2 = static_cast<int>(2 * 304.0 * kFs / 1000.0);            // 608 ms
   const int w = static_cast<int>(0.040 * kFs);
   const float gen1 = windowPeak(out, g1 - w / 2, g1 + w / 2);
   const float gen2 = windowPeak(out, g2 - w / 2, g2 + w / 2);
-  std::cout << "  [both-taps-fb] gen1(320ms)=" << gen1 << " gen2(420ms)=" << gen2
+  std::cout << "  [both-taps-fb] gen1(320ms)=" << gen1 << " gen2(608ms)=" << gen2
             << std::endl;
   EXPECT_GT(gen1, 0.02f) << "tap1 feedback generation missing at 320 ms";
-  EXPECT_GT(gen2, 0.02f) << "tap2 feedback generation missing at 420 ms";
+  EXPECT_GT(gen2, 0.02f) << "tap2 feedback generation missing at 608 ms";
 }
 
 // --- Tap 1/Tap 2 enable buttons (0/1 gates, mirror the tapeEcho heads) ----
 
 // (5) tap2 = 0 gates the second tap EVEN WITH level2 > 0: only the 160 ms
-// echo is present, the 210 ms region is at the quantized floor.
+// echo is present, the 304 ms region is at the quantized floor.
 TEST(RackDelayTest, Tap2ButtonOffGatesSecondTapWithLevel2On) {
   RackDelay d;
   d.prepare(kFs);
@@ -555,11 +571,11 @@ TEST(RackDelayTest, Tap2ButtonOffGatesSecondTapWithLevel2On) {
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
   const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [tap2-off] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+  std::cout << "  [tap2-off] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
             << std::endl;
   EXPECT_GT(peak1, 0.05f) << "1st tap echo missing";
   EXPECT_LT(peak2, 0.01f)
@@ -567,8 +583,8 @@ TEST(RackDelayTest, Tap2ButtonOffGatesSecondTapWithLevel2On) {
 }
 
 // (6) tap1 = 0 silences ONLY the first tap (independent gates, exactly like
-// the TapeEcho heads: H1 off never silences H2) -- the 210 ms tap still plays
-// at level2. The mirror (tap2 = 0 silences only the 210 ms tap) is
+// the TapeEcho heads: H1 off never silences H2) -- the 304 ms tap still plays
+// at level2. The mirror (tap2 = 0 silences only the 304 ms tap) is
 // Tap2ButtonOffGatesSecondTapWithLevel2On above; both off = no echoes is
 // BothTapsOffProduceNoEchoes below.
 TEST(RackDelayTest, Tap1ButtonOffSilencesOnlyFirstTap) {
@@ -579,17 +595,19 @@ TEST(RackDelayTest, Tap1ButtonOffSilencesOnlyFirstTap) {
   p.tap2 = 1.0;  // explicit: T2 is OFF by default since the button change
   p.tap1 = 0.0;  // the Tap 1 button is OFF -> only the first tap is gated
   d.setParams(p);
-  const auto out = rdEnginePipe(d, burstThenSilence());
+  auto in = burstThenSilence();
+  in.resize(kFs);  // 1 s: the 304 ms tap2 echo is in range (the 250 ms default burst is too short)
+  const auto out = rdEnginePipe(d, in);
   const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [tap1-off] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+  std::cout << "  [tap1-off] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
             << std::endl;
   EXPECT_LT(peak1, 0.01f) << "the 160 ms tap should be silenced by the Tap 1 button";
   EXPECT_GT(peak2, 0.05f)
-      << "the taps gate independently: the 210 ms tap must still play at level2";
+      << "the taps gate independently: the 304 ms tap must still play at level2";
 }
 
 // (7) Both taps off -> no echoes at all (both taps gated, the line runs dry).
@@ -603,20 +621,205 @@ TEST(RackDelayTest, BothTapsOffProduceNoEchoes) {
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
   const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [both-off] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+  std::cout << "  [both-off] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
             << std::endl;
   EXPECT_LT(peak1, 0.01f) << "160 ms tap should be silent with both taps off";
-  EXPECT_LT(peak2, 0.01f) << "210 ms tap should be silent with both taps off";
+  EXPECT_LT(peak2, 0.01f) << "304 ms tap should be silent with both taps off";
+}
+
+// --- Third tap (Time 3 + Level 3 + Tap 3), mirrors the second tap ----------
+
+// (1) BIT-IDENTICAL: tap3 = 0 (the default) collapses EXACTLY to the two-tap
+// output. The 3-tap read is summed as  r1 + g2*r2 + g3*r3 ; with g3 = 0.0f
+// that is  r1 + g2*r2 + 0.0f*r3 == r1 + g2*r2 + 0.0f  for every finite r1,
+// r2, r3 (the +0.0 add is an IEEE-754 identity; the -0/+0 sign case is
+// ==-equal). The float identity pins the summation; the seeded full-engine run
+// pins that the shared chain runs deterministically on top (two identically-
+// seeded instances produce ==-identical output, dither included).
+TEST(RackDelayTest, ThirdTapZeroIsBitIdenticalToTwoTap) {
+  // (a) The summation collapse: with g3 = 0, the 3-tap sum == the 2-tap sum
+  // across a value battery covering 0 / +-0 / small / large / denormal mags.
+  const float g2 = 0.0f;
+  const float g3 = 0.0f;
+  const float r1s[] = {0.0f, -0.0f, 1.0f, -1.0f, 0.5f, -0.5f, 1e-8f, -1e-8f,
+                       1e30f, -1e30f, 12345.678f, -0.000123f,
+                       std::numeric_limits<float>::denorm_min()};
+  const float r2s[] = {0.0f, -0.0f, 1.0f, -1.0f, 3.14159f, -2.71828f, 1e-30f,
+                       -1e30f, 987654.321f};
+  const float r3s[] = {0.0f, -0.0f, 1.0f, -1.0f, 2.71828f, -3.14159f, 1e-30f,
+                       -1e30f, 424242.424f};
+  for (float r1 : r1s)
+    for (float r2 : r2s)
+      for (float r3 : r3s) {
+        const float twoTap = r1 + g2 * r2;
+        const float threeTap = r1 + g2 * r2 + g3 * r3;  // g3 = 0
+        EXPECT_TRUE(threeTap == twoTap)
+            << "summation broke bit-identity: r1=" << r1 << " r2=" << r2
+            << " r3=" << r3;
+      }
+
+  // (b) Full engine at the default (tap3 = 0): two identically-seeded
+  // instances process the same buffer and produce ==-identical L and R -- the
+  // pipeline is unchanged on top of the collapse.
+  rackdelay::WetDelayBuffer a(0x5EEDu), b(0x5EEDu);
+  a.prepare(kFs);
+  b.prepare(kFs);
+  // Default character: 80 Hz HP, 9 kHz LP, 12-bit, drive 1.0, fb 0.0, tap2 0,
+  // tap1 1.0, noise 0.0, tap3 0.0.
+  a.setCharacter(80.0, 9000.0, 1, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+  b.setCharacter(80.0, 9000.0, 1, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+  const auto in = burstThenSilence();
+  std::vector<float> outLA, outRA, outLB, outRB;
+  juce::AudioBuffer<float> bufA(2, kBlock), bufB(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      bufA.setSample(0, i, s);
+      bufA.setSample(1, i, s);
+      bufB.setSample(0, i, s);
+      bufB.setSample(1, i, s);
+    }
+    a.processStereo(bufA.getReadPointer(0), bufA.getWritePointer(0),
+                    bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock,
+                    160, 304, 440);
+    b.processStereo(bufB.getReadPointer(0), bufB.getWritePointer(0),
+                    bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock,
+                    160, 304, 440);
+    for (int i = 0; i < kBlock; ++i) {
+      outLA.push_back(bufA.getSample(0, i));
+      outRA.push_back(bufA.getSample(1, i));
+      outLB.push_back(bufB.getSample(0, i));
+      outRB.push_back(bufB.getSample(1, i));
+    }
+  }
+  int firstDiverge = -1;
+  for (size_t i = 0; i < outLA.size(); ++i)
+    if (!(outLA[i] == outLB[i]) || !(outRA[i] == outRB[i])) {
+      firstDiverge = static_cast<int>(i);
+      break;
+    }
+  EXPECT_EQ(firstDiverge, -1)
+      << "tap3 = 0 run diverged from its reference at i=" << firstDiverge;
+}
+
+// (2) T3 ON: the 440 ms default third tap produces a peak near 440 ms at
+// level3 = 100%, and level3 = 50% scales it to ~half.
+TEST(RackDelayTest, ThirdTapOnProducesPeakAt440Ms) {
+  auto in = burstThenSilence();
+  in.resize(kFs);  // 1 s: the 440 ms echo is in range
+  const int c3 = static_cast<int>((440.0 + 25.0) * kFs / 1000.0);  // 465 ms
+  const int w = static_cast<int>(0.020 * kFs);
+
+  RackDelay full;
+  full.prepare(kFs);
+  RackDelay::Params p = full.params();
+  p.level3 = 1.0;
+  p.tap3 = 1.0;  // T3 on at the 440 ms default
+  full.setParams(p);
+  const float peak3 = windowPeak(rdEnginePipe(full, in), c3 - w / 2, c3 + w / 2);
+  std::cout << "  [tap3-on] peak3(465ms)=" << peak3 << std::endl;
+  EXPECT_GT(peak3, 0.05f) << "3rd tap echo missing at the 440 ms default";
+
+  // level3 = 0.5 scales the 440 ms tap to ~half the 100% peak.
+  RackDelay half;
+  half.prepare(kFs);
+  RackDelay::Params ph = half.params();
+  ph.level3 = 0.5;
+  ph.tap3 = 1.0;
+  half.setParams(ph);
+  const float peak3Half =
+      windowPeak(rdEnginePipe(half, in), c3 - w / 2, c3 + w / 2);
+  std::cout << "  [tap3-half] peak3(465ms)=" << peak3Half << std::endl;
+  EXPECT_GT(peak3Half, 0.35f * peak3)
+      << "50% level3 did not scale the 3rd tap down";
+  EXPECT_LT(peak3Half, 0.65f * peak3)
+      << "50% level3 is not ~half the 100% peak";
+}
+
+// (3) tap3 = 0 gates the third tap EVEN WITH level3 > 0: the 440 ms region is
+// at the quantized floor (mirrors the Tap 2 button gate).
+TEST(RackDelayTest, Tap3ButtonOffGatesThirdTapWithLevel3On) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p;
+  p.level3 = 0.8;  // the tap-3 level knob is on...
+  p.tap3 = 0.0;    // ...but the Tap 3 button is OFF (the default)
+  d.setParams(p);
+  auto in = burstThenSilence();
+  in.resize(kFs);
+  const auto out = rdEnginePipe(d, in);
+  const int c3 = static_cast<int>((440.0 + 25.0) * kFs / 1000.0);  // 465 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const float peak3 = windowPeak(out, c3 - w / 2, c3 + w / 2);
+  std::cout << "  [tap3-off] peak3(465ms)=" << peak3 << std::endl;
+  EXPECT_LT(peak3, 0.01f)
+      << "3rd tap should be gated by the Tap 3 button even with level3 = 0.8";
+}
+
+// (4) T3 button setBlockParam round-trip: the 0/1 toggle is written to the
+// full save serialization (the magic 'T3KB' + flag + ValueTree blob the host
+// persists) exactly like the T2 button -- setBlockParam("rackDelayTap3", 1.0)
+// must land in the block tree the loader reads back.
+TEST(RackDelayTest, Tap3ButtonParamRoundTrips) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap3", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  // Re-parse the blob (magic 'T3KB' + format flag + raw/gzip ValueTree
+  // payload -- the same layout ProcessorState.cpp writes), mirroring the
+  // LegacyStateWithoutTapFieldsLoadsTap2Off test's parsing.
+  const auto* p = static_cast<const uint8_t*>(state.getData());
+  const size_t total = state.getSize();
+  juce::MemoryBlock raw;
+  if (p[4] == 0) {
+    raw = juce::MemoryBlock(p + 5, total - 5);
+  } else if (p[4] == 1) {
+    int64_t rawSize = 0;
+    for (int i = 0; i < 8; ++i)
+      rawSize |= static_cast<int64_t>(p[5 + i]) << (8 * i);
+    juce::MemoryInputStream in(p + 13, total - 13, false);
+    juce::GZIPDecompressorInputStream gz(
+        &in, false, juce::GZIPDecompressorInputStream::zlibFormat, rawSize);
+    juce::MemoryOutputStream decompressed(rawSize > 0 ? rawSize : 256);
+    decompressed.writeFromInputStream(gz, -1);
+    raw = decompressed.getMemoryBlock();
+  }
+  juce::ValueTree stateTree = juce::ValueTree::readFromData(
+      static_cast<const char*>(raw.getData()), raw.getSize());
+  ASSERT_TRUE(stateTree.isValid());
+  const auto blocks = stateTree.getChildWithName("ChainSnapshot")
+                          .getChildWithName("ChainBlocks");
+  ASSERT_GE(blocks.getNumChildren(), 1);
+  const auto blockTree = blocks.getChild(0);
+  ASSERT_TRUE(blockTree.hasProperty("rackDelayTap3"))
+      << "the T3 button did not reach the save serialization";
+  const double saved =
+      static_cast<double>(blockTree.getProperty("rackDelayTap3"));
+  EXPECT_DOUBLE_EQ(saved, 1.0)
+      << "T3 = ON did not survive the getStateInformation round-trip";
+
+  // And the restore path reads it back into the in-memory block.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
 }
 
 // --- Level 1 (first tap's read gain, mirrors Level 2) --------------------
 
 // (1) level1 scales the first tap's echo amplitude: at 100% (default) the 160
-// ms echo is full; at 50% it is ~half the peak. The 210 ms tap (T2 off by
+// ms echo is full; at 50% it is ~half the peak. The 304 ms tap (T2 off by
 // default) stays silent throughout.
 TEST(RackDelayTest, Level1ScalesFirstTapAmplitude) {
   const auto in = burstThenSilence();

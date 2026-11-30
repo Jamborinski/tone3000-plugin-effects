@@ -150,7 +150,8 @@ class WetDelayBuffer {
   // IEEE-754, so the default path stays bit-identical to the pre-gate read.
   void setCharacter(double hpHz, double lpHz, int bitIndex, double driveGain,
                     double feedbackGain, double tap2Gain = 0.0,
-                    double tap1Gain = 1.0, double noise = 0.0);
+                    double tap1Gain = 1.0, double noise = 0.0,
+                    double tap3Gain = 0.0);
 
   // Process a block of stereo samples at the given delay time (ms). The
   // anti-alias scratch is preallocated in prepare(); the defensive grow below
@@ -161,7 +162,7 @@ class WetDelayBuffer {
   // collapses) when tap2Gain_ == 0.
   void processStereo(const float* leftIn, float* leftOut, const float* rightIn,
                      float* rightOut, int numSamples, int delayMs,
-                     int delayMs2 = 210);
+                     int delayMs2 = 304, int delayMs3 = 440);
 
   // Triangle-LFO modulation of the taps' read delay (the SDE-style wobble).
   // rateHz is the LFO frequency; depth is 0..1 (0 = OFF). depth is scaled to
@@ -195,6 +196,7 @@ class WetDelayBuffer {
   float driveGain_ = 1.0f;   // input gain applied before the anti-alias stage
   float fbGain_ = 0.0f;      // feedback gain (0 = single repeat, no feedback)
   float tap2Gain_ = 0.0f;    // second tap level (0 = tap silent / single-tap)
+  float tap3Gain_ = 0.0f;    // third tap level (0 = tap silent; T3 OFF by default)
   float tap1Gain_ = 1.0f;    // first tap enable gate (0 = output silenced)
   int quantLevels_ = 4096;   // 256 / 4096 / 65536 / 16777216 (8/12/16/24-bit)
   // Noise: the TPDF-vs-shaped-dither blend (0 = fully one-pole shaped, the
@@ -263,7 +265,7 @@ class WetDelayBuffer {
   double antiAliasCutoff() const;
   void processInternalSample(float inputL, float inputR, float& outputL,
                              float& outputR, int delaySamples,
-                             int delaySamples2);
+                             int delaySamples2, int delaySamples3);
 };
 
 }  // namespace rackdelay

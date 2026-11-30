@@ -35,6 +35,9 @@ void RackDelay::setParams(const Params& in) {
   p.level2 = juce::jlimit(0.0, 1.0, p.level2);
   p.tap1 = juce::jlimit(0.0, 1.0, p.tap1);
   p.tap2 = juce::jlimit(0.0, 1.0, p.tap2);
+  p.time3 = juce::jlimit(0.0, 1.0, p.time3);
+  p.level3 = juce::jlimit(0.0, 1.0, p.level3);
+  p.tap3 = juce::jlimit(0.0, 1.0, p.tap3);
   p.time2x = juce::jlimit(0.0, 1.0, p.time2x);
   p.rate48 = juce::jlimit(0.0, 1.0, p.rate48);
   p.modRate = juce::jlimit(0.01, 1.0, p.modRate);
@@ -48,8 +51,11 @@ void RackDelay::setParams(const Params& in) {
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time));
   int baseMs2 = static_cast<int>(
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time2));
+  int baseMs3 = static_cast<int>(
+      std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time3));
   delayMs_ = doubled ? baseMs * 2 : baseMs;
   delayMs2_ = doubled ? baseMs2 * 2 : baseMs2;
+  delayMs3_ = doubled ? baseMs3 * 2 : baseMs3;
   // The 48k button switches the internal line rate. On an actual 24k<->48k
   // flip, setInternalRate re-arms the anti-alias filters at the new rate's
   // cutoff AND clears the line (the stored samples are in different time
@@ -76,8 +82,9 @@ void RackDelay::setParams(const Params& in) {
   // T1 off); tap2 rides level2.
   const float tap1Gain = (p.tap1 >= 0.5) ? static_cast<float>(p.level1) : 0.0f;
   const float tap2Gain = (p.tap2 >= 0.5) ? static_cast<float>(p.level2) : 0.0f;
+  const float tap3Gain = (p.tap3 >= 0.5) ? static_cast<float>(p.level3) : 0.0f;
   buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain, tap2Gain,
-                       tap1Gain, p.noise);
+                       tap1Gain, p.noise, tap3Gain);
   // Triangle-LFO wobble (shared across both taps). modDepth = 0 makes the LFO
   // term contribute exactly nothing, keeping the default bit-identical.
   buffer_.setModulation(p.modRate, p.modDepth);
@@ -97,7 +104,7 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
   float* outR = isStereo ? buffer.getWritePointer(1) : outL;
 
   if (isStereo) {
-    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_, delayMs2_);
+    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_, delayMs2_, delayMs3_);
     // Stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's Width):
     // width=1 passes the stereo image through unchanged (the default; the
     // guard keeps it bit-identical to the no-width original), width=0 collapses
@@ -125,10 +132,10 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
       monoScratch_.assign(numSamples, 0.0f);
     static const float kZero = 0.0f;
     if (lane_ > 0) {
-      buffer_.processStereo(&kZero, outL, inL, monoScratch_.data(), numSamples, delayMs_, delayMs2_);
+      buffer_.processStereo(&kZero, outL, inL, monoScratch_.data(), numSamples, delayMs_, delayMs2_, delayMs3_);
       std::copy(monoScratch_.begin(), monoScratch_.begin() + numSamples, outL);
     } else {
-      buffer_.processStereo(inL, outL, &kZero, monoScratch_.data(), numSamples, delayMs_, delayMs2_);
+      buffer_.processStereo(inL, outL, &kZero, monoScratch_.data(), numSamples, delayMs_, delayMs2_, delayMs3_);
       // outL already holds the left output (in-place).
     }
   }

@@ -648,10 +648,13 @@ struct ChainBlock {
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
   double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit)
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
-  double rackDelayTime2 = 200.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 210 ms)
+  double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 is OFF by default so sonically inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
+  double rackDelayTime3 = 430.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 440 ms)
+  double rackDelayLevel3 = 1.0;        // 0..1 -> the THIRD tap's level (default 100%; T3 is OFF by default so sonically inert until enabled)
+  double rackDelayTap3 = 0.0;          // 0/1: Tap 3 enable button (0 = gated, default; 1 = on at level3)
   double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time, 10-1500 -> 20-3000 ms)
   double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz, 0 = 24 kHz)
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
@@ -660,10 +663,12 @@ struct ChainBlock {
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
-    //  level2, tap1, tap2, time2x, rate48, modRate, modDepth, noise}.
+    //  level2, tap1, tap2, time3, level3, tap3, time2x, rate48, modRate,
+    //  modDepth, noise}.
     return {rackDelayTime, rackDelayLevel1, rackDelayFeedback, rackDelayDrive,
             rackDelayHigh, rackDelayDark, rackDelayBits, rackDelayWidth,
             rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2,
+            rackDelayTime3, rackDelayLevel3, rackDelayTap3,
             rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth,
             rackDelayNoise};
   }

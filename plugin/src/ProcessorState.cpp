@@ -366,6 +366,9 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackDelayLevel2", block.rackDelayLevel2, nullptr);
       blockState.setProperty("rackDelayTap1", block.rackDelayTap1, nullptr);
       blockState.setProperty("rackDelayTap2", block.rackDelayTap2, nullptr);
+      blockState.setProperty("rackDelayTime3", block.rackDelayTime3, nullptr);
+      blockState.setProperty("rackDelayLevel3", block.rackDelayLevel3, nullptr);
+      blockState.setProperty("rackDelayTap3", block.rackDelayTap3, nullptr);
       blockState.setProperty("rackDelayTime2x", block.rackDelayTime2x, nullptr);
       blockState.setProperty("rackDelayRate48", block.rackDelayRate48, nullptr);
       blockState.setProperty("rackDelayModRate", block.rackDelayModRate, nullptr);
@@ -774,10 +777,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackDelayBits", 1.0)));
       block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 1.0)));
       // The 2nd-tap fields default when a pre-second-tap save is loaded
-      // (getProperty's default arg covers the missing key): time2 = 210 ms,
+      // (getProperty's default arg covers the missing key): time2 = 304 ms,
       // level2 = 0.5 (50%). T2 is OFF by default, so an old chain is
       // sonically unchanged (the tap is gated even with level2 > 0).
-      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 200.0 / 1490.0)));
+      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 294.0 / 1490.0)));
       block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 1.0)));
       // Back-compat: chains saved before the Tap 1/Tap 2 buttons existed
       // carry no property at all -- tap1 loads ON (1) and tap2 loads OFF
@@ -785,6 +788,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // unchanged.
       block.rackDelayTap1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap1", 1.0)));
       block.rackDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap2", 0.0)));
+      // Back-compat: pre-third-tap saves carry no property -> time3 = 440 ms,
+      // level3 = 1.0, tap3 OFF (0): T3 gated, so an old chain is bit-identical.
+      block.rackDelayTime3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime3", 430.0 / 1490.0)));
+      block.rackDelayLevel3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel3", 1.0)));
+      block.rackDelayTap3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap3", 0.0)));
       // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
       // modRate 0.05 Hz, modDepth 0 (OFF): an old chain is bit-identical.
       block.rackDelayTime2x = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2x", 0.0)));

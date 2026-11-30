@@ -715,6 +715,7 @@ public:
   juce::TextButton& tapB() { return tapB_; }
   juce::TextButton& tapC() { return tapC_; }
   juce::TextButton& tapD() { return tapD_; }
+  juce::TextButton& tapE() { return tapE_; }
   juce::TextButton& tapeSync() { return tapeSync_; }
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
@@ -770,6 +771,7 @@ public:
     tapB_.setVisible(false);
     tapC_.setVisible(false);
     tapD_.setVisible(false);
+    tapE_.setVisible(false);
     tapeSync_.setVisible(false);
     repaint();
   }
@@ -859,7 +861,7 @@ private:
   // The StudioDelay Taps A-D as TOGGLE buttons (user m02334: an on/off control
   // is a button, not a knob). Shown only on the studioDelay face; each is
   // highlighted while its tap is on.
-  juce::TextButton tapA_, tapB_, tapC_, tapD_;
+  juce::TextButton tapA_, tapB_, tapC_, tapD_, tapE_;
   // The TapeEcho Sync toggle (tempo sync) — part of the strip's 5-button
   // header group (H1/H2/H3/Rev on tapA_..tapD_ + this), same 0/1 toggle
   // pattern. (Rec/Hum are pinned to fixed defaults and have no UI; the
@@ -1577,31 +1579,38 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     }
   } else if (k == "rackDelay") {
     // The mode bar shows a TAP SUMMARY of which taps are on, mirroring the
-    // TapeEcho head-summary format ("H1" / "H1+H2" / "No heads") with T1/T2:
-    // "T1" / "T1+T2" / "No taps". It live-updates as the T1/T2 buttons toggle
-    // (refreshModeLine runs on every same-block chain revision).
+    // TapeEcho head-summary format ("H1" / "H1+H2" / "No heads") with T1/T2/T3:
+    // "T1" / "T1+T2" / "T1+T3" / "T1+T2+T3" / "No taps". It live-updates as the
+    // T1/T2/T3 buttons toggle (refreshModeLine runs on every same-block chain
+    // revision).
     juce::String taps;
     if (b.rackDelayTap1 >= 0.5) taps += "T1";
     if (b.rackDelayTap2 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T2"; }
+    if (b.rackDelayTap3 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T3"; }
     if (taps.isEmpty()) taps = "No taps";
     modeLine = taps;
-    // The four 48k/T1/T2/2x toggle buttons sit beside the mode bar --
+    // The five 48k/T1/T2/T3/2x toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
     // TapeEcho H1/H2/H3/Rev/Sync heads above. 48k is leftmost (directly right
-    // of the mode readout), 2x sits far right after T2. T1/T2 are the routing
-    // controls (the bar reflects their state); 2x doubles the time and 48k
-    // switches the internal line rate (each shows its own On/Off state).
-    juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
-    const char* tparams[4] = {"rackDelayRate48", "rackDelayTap1",
-                              "rackDelayTap2", "rackDelayTime2x"};
-    const char* tlabels[4] = {"48k", "T1", "T2", "2x"};
-    const help::Key tkeys[4] = {help::Key::rackDelayRate48,
+    // of the mode readout), 2x sits far right after T3. T1/T2/T3 are the
+    // routing controls (the bar reflects their state); 2x doubles the time
+    // and 48k switches the internal line rate (each shows its own On/Off
+    // state).
+    juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapE()};
+    const char* tparams[5] = {"rackDelayRate48", "rackDelayTap1",
+                              "rackDelayTap2", "rackDelayTap3",
+                              "rackDelayTime2x"};
+    const char* tlabels[5] = {"48k", "T1", "T2", "T3", "2x"};
+    const help::Key tkeys[5] = {help::Key::rackDelayRate48,
                                 help::Key::rackDelayTap1,
                                 help::Key::rackDelayTap2,
+                                help::Key::rackDelayTap3,
                                 help::Key::rackDelayTime2x};
-    const bool ton[4] = {b.rackDelayRate48 >= 0.5, b.rackDelayTap1 >= 0.5,
-                         b.rackDelayTap2 >= 0.5, b.rackDelayTime2x >= 0.5};
-    for (int i = 0; i < 4; ++i) {
+    const bool ton[5] = {b.rackDelayRate48 >= 0.5, b.rackDelayTap1 >= 0.5,
+                         b.rackDelayTap2 >= 0.5, b.rackDelayTap3 >= 0.5,
+                         b.rackDelayTime2x >= 0.5};
+    for (int i = 0; i < 5; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -1877,10 +1886,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // n>=12 / perRow=7 branch in layoutStripKnobs handles the 2x7 layout).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "rackDelay") {
-    // Rack Delay: 3 trio + 13 effect = 16 knobs in a 2-row strip of 9 (the
-    // n==16 explicit-cell branch in layoutStripKnobs lays out the vertically
-    // paired Time/Level knobs; Noise sits beside Width on row 2).
-    kMaxKnobs = 16;
+    // Rack Delay: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the
+    // n==18 explicit-cell branch in layoutStripKnobs lays out the vertically
+    // paired Time/Level knobs; Drive sits on row 2, Noise at its end).
+    kMaxKnobs = 18;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E
     // Pan / R Pan / Dwell / Detune knobs ride the strip; the n>=12 branch in
@@ -2378,9 +2387,9 @@ void NodeView::layoutStripKnobs() {
     const bool taps = blk && blk->isEffect && blk->effectKind == "rackDelay"
                       && !st.presetB().isVisible();
     if (heads || taps) {
-      const int nBtns = heads ? 5 : 4;
+      const int nBtns = 5;  // both the 5 tapeEcho heads and the 5 rackDelay taps
       juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  &st.tapeSync()};
+                                  heads ? &st.tapeSync() : &st.tapE()};
       const int tx = 14 + nameW + 8;
       const int rowW = nBtns * 44 + (nBtns - 1) * 6;
       if (tx + rowW <= st.getWidth() - 44) {
@@ -2566,19 +2575,20 @@ void NodeView::layoutStripKnobs() {
     const int cW = juce::jmin(140, avail / perRow);
     const int gridW = cW * perRow;
     const int sx0 = (st.getWidth() - gridW) / 2;
-    if (rackDelayStrip && n == 16) {
-      // Rack Delay (16 knobs): VERTICALLY-PAIRED tap controls. Time 1 / Time 2
-      // sit side by side on row 1 (cols 3/4) with Level 1 / Level 2 DIRECTLY
-      // beneath them on row 2 (cols 3/4); Noise lands beside Width on row 2
-      // (col 2) and Mod Rate / Mod Depth take the remaining free row-2 cells.
-      // This is explicit cell assignment (not row-major fill). Knob order is
-      // the paramsFor list: 0 Mix, 1 In, 2 Out, 3 Time1, 4 Feedback, 5 Drive,
-      // 6 HP, 7 Dark, 8 Bits, 9 Width, 10 Noise, 11 Time2, 12 Level2,
-      // 13 Level1, 14 ModRate, 15 ModDepth.
-      //   row 1: Mix In Out Time1 Time2 Feedback Drive HP Dark  (cols 0-8)
-      //   row 2: Bits Width Noise Level1 Level2 ModRate ModDepth (cols 0-6)
-      const int rrow[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1};
-      const int rcol[16] = {0, 1, 2, 3, 5, 6, 7, 8, 0, 1, 2, 4, 4, 3, 5, 6};
+    if (rackDelayStrip && n == 18) {
+      // Rack Delay (18 knobs): VERTICALLY-PAIRED tap controls. Time 1 / Time 2 /
+      // Time 3 sit side by side on row 1 (cols 3/4/5) with Level 1 / Level 2 /
+      // Level 3 DIRECTLY beneath them on row 2 (cols 3/4/5); Drive sits on row 2
+      // (col 2) and Noise at the row-2 end (col 8); Mod Rate / Mod Depth take the
+      // remaining free row-2 cells. This is explicit cell assignment (not
+      // row-major fill). Knob order is the paramsFor list: 0 Mix, 1 In, 2 Out,
+      // 3 Time1, 4 Feedback, 5 Drive, 6 HP, 7 Dark, 8 Bits, 9 Width, 10 Noise,
+      // 11 Time2, 12 Time3, 13 Level2, 14 Level3, 15 Level1, 16 ModRate, 17
+      // ModDepth.
+      //   row 1: Mix In Out Time1 Time2 Time3 Feedback HP Dark     (cols 0-8)
+      //   row 2: Bits Width Drive Level1 Level2 Level3 ModRate ModDepth Noise
+      const int rrow[18] = {0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1};
+      const int rcol[18] = {0, 1, 2, 3, 6, 2, 7, 8, 0, 1, 8, 4, 5, 4, 5, 3, 6, 7};
       for (int i = 0; i < n; ++i) {
         const int ry = (rrow[i] == 0) ? row1Y : row2Y;
         st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);

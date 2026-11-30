@@ -66,9 +66,9 @@ class RackDelay {
     // Inert on a single (mono-lane) channel.
     double width = 1.0;
     // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (10..1500 ms) linearly, the
-    // SECOND tap's time. Default 200.0/1490.0 maps to 210 ms. Shares the Time
+    // SECOND tap's time. Default 294.0/1490.0 maps to 304 ms. Shares the Time
     // range.
-    double time2 = 200.0 / 1490.0;
+    double time2 = 294.0 / 1490.0;
     // 0..1 -> the SECOND tap's level (its read gain). Default 1.0 (100%). T2 is
     // OFF by default, so the tap is gated and the output is bit-identical to
     // the single-tap original until the Tap 2 button is turned on.
@@ -80,6 +80,17 @@ class RackDelay {
     // 0/1: Tap 2 enable. 0 (default) = the tap is gated even with level2 > 0;
     // 1 = the second tap is heard at level2.
     double tap2 = 0.0;
+    // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (10..1500 ms) linearly, the
+    // THIRD tap's time. Default 430.0/1490.0 maps to 440 ms. Shares the Time
+    // range.
+    double time3 = 430.0 / 1490.0;
+    // 0..1 -> the THIRD tap's level (its read gain). Default 1.0 (100%). T3 is
+    // OFF by default, so the tap is gated and the output is bit-identical to
+    // the two-tap original until the Tap 3 button is turned on.
+    double level3 = 1.0;
+    // 0/1: Tap 3 enable. 0 (default) = the tap is gated even with level3 > 0;
+    // 1 = the third tap is heard at level3.
+    double tap3 = 0.0;
     // 0/1: the 2x button. 1 = the effective delay time is doubled (10-1500 ms
     // -> 20-3000 ms); the knob still shows the BASE time (like the real SDE's
     // 2x button).
@@ -121,7 +132,8 @@ class RackDelay {
   // --- Control values (mapped from Params in setParams()) ---
   int lane_ = 0;
   int delayMs_ = 20;  // mapped from params_.time in setParams()
-  int delayMs2_ = 210;  // mapped from params_.time2 in setParams()
+  int delayMs2_ = 304;  // mapped from params_.time2 in setParams()
+  int delayMs3_ = 440;  // mapped from params_.time3 in setParams()
 
   // The current internal line rate (24000/48000): tracks params_.rate48 so
   // setParams() only resets the line when the 24k<->48k switch actually flips.

@@ -239,12 +239,17 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayDark = num(v["params"], "rackDelayDark", 0.7);
     item.rackDelayBits = num(v["params"], "rackDelayBits", 1.0);
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
-    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 200.0 / 1490.0);
+    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 294.0 / 1490.0);
     item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 1.0);
     // Back-compat: pre-button saves carry no property -> tap1 ON (1), tap2
     // OFF (0) (level2 defaults to 0, so old chains are sonically unchanged).
     item.rackDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap1", 1.0));
     item.rackDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap2", 0.0));
+    // Back-compat: pre-third-tap saves carry no property -> time3 = 440 ms,
+    // level3 = 1.0, tap3 OFF (0) (T3 gated, so old chains are bit-identical).
+    item.rackDelayTime3 = num(v["params"], "rackDelayTime3", 430.0 / 1490.0);
+    item.rackDelayLevel3 = num(v["params"], "rackDelayLevel3", 1.0);
+    item.rackDelayTap3 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap3", 0.0));
     // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
     // modRate 0.05 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
     item.rackDelayTime2x = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTime2x", 0.0));
