@@ -134,9 +134,13 @@ class WetDelayBuffer {
   // feedback gain (repeats folded back through the filtered/quant line). All
   // per-sample DSP just reads the members this sets; no allocation here.
   // tap2Gain is the second tap's level (0..1, 0 = the tap is silent and the
-  // read collapses to the single-tap original bit-identically).
+  // read collapses to the single-tap original bit-identically). tap1Gain is
+  // the first tap's enable gate (1.0 = on / the default single-tap read, 0.0
+  // = the whole output is silenced); 1.0f * r1 == r1 is exact in IEEE-754, so
+  // the default path stays bit-identical to the pre-gate read.
   void setCharacter(double hpHz, double lpHz, int bitIndex, double driveGain,
-                    double feedbackGain, double tap2Gain = 0.0);
+                    double feedbackGain, double tap2Gain = 0.0,
+                    double tap1Gain = 1.0);
 
   // Process a block of stereo samples at the given delay time (ms). The
   // anti-alias scratch is preallocated in prepare(); the defensive grow below
@@ -165,6 +169,7 @@ class WetDelayBuffer {
   float driveGain_ = 1.0f;   // input gain applied before the anti-alias stage
   float fbGain_ = 0.0f;      // feedback gain (0 = single repeat, no feedback)
   float tap2Gain_ = 0.0f;    // second tap level (0 = tap silent / single-tap)
+  float tap1Gain_ = 1.0f;    // first tap enable gate (0 = output silenced)
   int quantLevels_ = 4096;   // 256 / 4096 / 65536 (8/12/16-bit)
   // Post-HP/LP/post-quant output of the PREVIOUS 24 kHz sample, per channel:
   // the feedback source. Cleared by reset().

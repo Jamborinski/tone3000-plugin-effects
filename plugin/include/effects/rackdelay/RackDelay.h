@@ -62,6 +62,13 @@ class RackDelay {
     // 0..1 -> the SECOND tap's level (its read gain). 0.0 = the tap is silent
     // and the output is bit-identical to the single-tap original.
     double level2 = 0.0;
+    // 0/1: Tap 1 enable (the main delay). 1 (default) = on; 0 = the whole
+    // output is silenced (no echoes). Button, not a knob (mirrors the
+    // TapeEcho head toggles).
+    double tap1 = 1.0;
+    // 0/1: Tap 2 enable. 1 (default) = the second tap is heard at level2;
+    // 0 = the tap is gated even with level2 > 0.
+    double tap2 = 1.0;
   };
 
   void prepare(double sampleRate);

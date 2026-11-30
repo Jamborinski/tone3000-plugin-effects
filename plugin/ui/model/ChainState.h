@@ -221,6 +221,8 @@ struct ChainItem {
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   double rackDelayTime2 = 0.5;         // 0..1 -> 20..400 ms, the SECOND tap's time (default = 210 ms)
   double rackDelayLevel2 = 0.0;        // 0..1 -> the SECOND tap's level (0 = silent / single-tap)
+  double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
+  double rackDelayTap2 = 1.0;          // 0/1: Tap 2 enable button (1 = on at level2; 0 = gated)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

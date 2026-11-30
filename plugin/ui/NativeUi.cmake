@@ -88,6 +88,8 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/springreverb"
         "${T3K_UI_DIR}/../include/effects/oceanreverb"
         "${T3K_UI_DIR}/../include/effects/fetcompressor"
+        "${T3K_UI_DIR}/../include/effects/tapeecho"
+        "${T3K_UI_DIR}/../include/effects/rackdelay"
         "${T3K_UI_DIR}/../include/effects/retroreverb"
         # The RetroReverb 224/XL engine subdirs (circuit_control.hpp etc. live
         # in engine/; the xl graphs include it).

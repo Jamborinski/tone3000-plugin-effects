@@ -191,6 +191,8 @@ TEST(RackDelayTest, ParamsClamp) {
   p.bits = 7.0;
   p.time2 = -4.0;
   p.level2 = 3.0;
+  p.tap1 = -1.0;
+  p.tap2 = 7.0;
   d.setParams(p);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
   EXPECT_DOUBLE_EQ(d.params().feedback, 0.0);
@@ -200,6 +202,9 @@ TEST(RackDelayTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().bits, 2.0);
   EXPECT_DOUBLE_EQ(d.params().time2, 0.0);
   EXPECT_DOUBLE_EQ(d.params().level2, 1.0);
+  // The tap toggles clamp to the 0/1 button range (mirrors the tapeEcho heads).
+  EXPECT_DOUBLE_EQ(d.params().tap1, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().tap2, 1.0);
 }
 
 TEST(RackDelayTest, ZeroLatency) {
@@ -515,6 +520,117 @@ TEST(RackDelayTest, BothTapsWithFeedbackProduceGenerations) {
             << std::endl;
   EXPECT_GT(gen1, 0.02f) << "tap1 feedback generation missing at 320 ms";
   EXPECT_GT(gen2, 0.02f) << "tap2 feedback generation missing at 420 ms";
+}
+
+// --- Tap 1/Tap 2 enable buttons (0/1 gates, mirror the tapeEcho heads) ----
+
+// (5) tap2 = 0 gates the second tap EVEN WITH level2 > 0: only the 160 ms
+// echo is present, the 210 ms region is at the quantized floor.
+TEST(RackDelayTest, Tap2ButtonOffGatesSecondTapWithLevel2On) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p;
+  p.level2 = 0.8;  // the tap-2 level knob is on...
+  p.tap2 = 0.0;    // ...but the Tap 2 button is OFF
+  d.setParams(p);
+  const auto out = rdEnginePipe(d, burstThenSilence());
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
+  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
+  const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
+  std::cout << "  [tap2-off] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+            << std::endl;
+  EXPECT_GT(peak1, 0.05f) << "1st tap echo missing";
+  EXPECT_LT(peak2, 0.01f)
+      << "2nd tap should be gated by the Tap 2 button even with level2 = 0.8";
+}
+
+// (6) tap1 = 0 silences ONLY the first tap (independent gates, exactly like
+// the TapeEcho heads: H1 off never silences H2) -- the 210 ms tap still plays
+// at level2. The mirror (tap2 = 0 silences only the 210 ms tap) is
+// Tap2ButtonOffGatesSecondTapWithLevel2On above; both off = no echoes is
+// BothTapsOffProduceNoEchoes below.
+TEST(RackDelayTest, Tap1ButtonOffSilencesOnlyFirstTap) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p;
+  p.level2 = 0.8;
+  p.tap1 = 0.0;  // the Tap 1 button is OFF -> only the first tap is gated
+  d.setParams(p);
+  const auto out = rdEnginePipe(d, burstThenSilence());
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
+  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
+  const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
+  std::cout << "  [tap1-off] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+            << std::endl;
+  EXPECT_LT(peak1, 0.01f) << "the 160 ms tap should be silenced by the Tap 1 button";
+  EXPECT_GT(peak2, 0.05f)
+      << "the taps gate independently: the 210 ms tap must still play at level2";
+}
+
+// (7) Both taps off -> no echoes at all (both taps gated, the line runs dry).
+TEST(RackDelayTest, BothTapsOffProduceNoEchoes) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p;
+  p.level2 = 0.8;
+  p.tap1 = 0.0;
+  p.tap2 = 0.0;
+  d.setParams(p);
+  const auto out = rdEnginePipe(d, burstThenSilence());
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
+  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int w = static_cast<int>(0.020 * kFs);
+  const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
+  const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
+  std::cout << "  [both-off] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+            << std::endl;
+  EXPECT_LT(peak1, 0.01f) << "160 ms tap should be silent with both taps off";
+  EXPECT_LT(peak2, 0.01f) << "210 ms tap should be silent with both taps off";
+}
+
+// A saved chain with the Tap 2 button OFF (a non-default 0/1 toggle) must
+// carry the gate to the DSP on boot via the funnel: with level2 > 0 the 320
+// ms echo must be ABSENT (gated), while the tap-1 echo is present. This pins
+// both the restore path and the ON-default back-compat (tap1 stays 1 when the
+// property is present as 1).
+TEST(RackDelayTest, FullProcessorRestoredTap2OffGateReachesDspOnBoot) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Non-default 2nd tap: time2 -> 320 ms, level2 0.8, but the Tap 2 button is
+  // OFF (0) -- the gate must survive the save/restore round-trip.
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 300.0 / 380.0));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 0.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  auto in = burstThenSilence();
+  in.resize(kFs);  // 1 s: the 320 ms 2nd-tap echo would be in range
+  const auto out = pipe(proc, in);
+  expectStartupEcho(out, "restore-tap2-off", true);
+  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
+  const int dTap2 = static_cast<int>(320.0 * kFs / 1000.0);            // 320 ms
+  const int w = static_cast<int>(0.015 * kFs);
+  const float tap1 = windowPeak(out, dTap1 - w, dTap1 + w);
+  const float tap2 = windowPeak(out, dTap2 - w, dTap2 + w);
+  std::cout << "  [restore-tap2-off] tap1(160ms)=" << tap1
+            << " tap2(320ms)=" << tap2 << std::endl;
+  EXPECT_GT(tap1, 0.03f) << "tap-1 echo missing -- tap1 default should stay ON";
+  EXPECT_LT(tap2, 0.03f)
+      << "the restored Tap 2 = OFF gate never reached the DSP on boot";
 }
 
 // The boot-param bug: a SAVED chain whose Rack Delay has non-default

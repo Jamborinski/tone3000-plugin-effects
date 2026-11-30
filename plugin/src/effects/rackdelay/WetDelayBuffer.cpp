@@ -52,7 +52,7 @@ void WetDelayBuffer::prepare(double sampleRate, int maxDelayMs) {
 
 void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
                                   double driveGain, double feedbackGain,
-                                  double tap2Gain) {
+                                  double tap2Gain, double tap1Gain) {
   highPassL_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
   highPassR_.setCoefficients(kInternalSampleRate, hpHz, OnePoleFilter::Type::HighPass);
   lowPassL_.setCoefficients(kInternalSampleRate, lpHz, OnePoleFilter::Type::LowPass);
@@ -62,6 +62,7 @@ void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
   driveGain_ = static_cast<float>(driveGain);
   fbGain_ = static_cast<float>(feedbackGain);
   tap2Gain_ = static_cast<float>(tap2Gain);
+  tap1Gain_ = static_cast<float>(tap1Gain);
 }
 
 void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
@@ -132,14 +133,15 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   bufferL_[writePos_] = inputL + fbGain_ * lastOutL_;
   bufferR_[writePos_] = inputR + fbGain_ * lastOutR_;
 
-  // Two taps share one filter chain: tap1 gain is 1.0, tap2 gain is tap2Gain_.
-  // The sum  r1 + tap2Gain_ * r2  collapses to  r1 + 0.0f  when tap2Gain_ == 0,
-  // which equals r1 in IEEE-754 (the +0.0 add is an identity; the -0/+0 sign
-  // case is ==-equal), so the level2 = 0 path is bit-identical to the
-  // single-tap original. The shared crosstalk/HP/LP/quant chain runs once on
-  // the sum below (no per-tap state).
-  float delayedL = bufferL_[readPos] + tap2Gain_ * bufferL_[readPos2];
-  float delayedR = bufferR_[readPos] + tap2Gain_ * bufferR_[readPos2];
+  // Two taps share one filter chain: tap1 gain is tap1Gain_ (1.0 by default),
+  // tap2 gain is tap2Gain_. The sum
+  //  tap1Gain_ * r1 + tap2Gain_ * r2  collapses to  r1 + 0.0f  at the
+  // defaults / level2 = 0 (1.0f * r1 == r1 and the +0.0 add are IEEE-754
+  // identities; the -0/+0 sign case is ==-equal), so that path is
+  // bit-identical to the single-tap original. The shared crosstalk/HP/LP/
+  // quant chain runs once on the sum below (no per-tap state).
+  float delayedL = tap1Gain_ * bufferL_[readPos] + tap2Gain_ * bufferL_[readPos2];
+  float delayedR = tap1Gain_ * bufferR_[readPos] + tap2Gain_ * bufferR_[readPos2];
 
   // 1% analog L<->R bleed (each channel picks up a little of the other).
   // Simultaneous temporaries: both sides read the pre-bleed values, so the R

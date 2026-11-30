@@ -1445,13 +1445,17 @@ void NodeView::resized() {
   // Spring Reverb face: 13 knobs in 2 rows (the n>=12 branch) — budget the
   // extra row's height here (same as rrBand). Ocean Reverb: 13. FET
   // Compressor: 3 trio + 9 effect = 12, the same n>=12 2-row layout. Tape
-  // Echo: 3 trio + 15 effect = 18, the n>=12 2-row layout (2x9).
+  // Echo: 3 trio + 15 effect = 18, the n>=12 2-row layout (2x9). Rack Delay:
+  // 3 trio + 9 params = 12 knobs in the n>=12 2-row layout (2x9) + the
+  // Tap 1/Tap 2 buttons in row-2 cells 3-4 -- the 2nd row needs its height
+  // budgeted here or the strip clips it (the user's single-row screenshot).
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
           || selB->effectKind == "fetCompressor"
           || selB->effectKind == "studioCompressor"
-          || selB->effectKind == "tapeEcho")
+          || selB->effectKind == "tapeEcho"
+          || selB->effectKind == "rackDelay")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
@@ -2017,6 +2021,39 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
       st.addAndMakeVisible(*btn);
     }
   }
+  // RackDelay: the Tap 1/Tap 2 are TOGGLE BUTTONS, not knobs (same 0/1 toggle
+  // pattern as the studioDelay Tap A-D buttons and the TapeEcho H1/H2/H3
+  // heads). They occupy two row-2 grid cells (placed in layoutStripKnobs);
+  // the 9 paramsFor knobs fill the rest of the 2x9 face.
+  if (b.isEffect && b.effectKind == "rackDelay") {
+    const char* tapParams[2] = {"rackDelayTap1", "rackDelayTap2"};
+    const char* tapLabels[2] = {"Tap 1", "Tap 2"};
+    const help::Key tapKeys[2] = {help::Key::rackDelayTap1, help::Key::rackDelayTap2};
+    juce::TextButton* tapBtns[2] = {&st.tapA(), &st.tapB()};
+    const bool tapOn[2] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5};
+    for (int i = 0; i < 2; ++i) {
+      auto* btn = tapBtns[i];
+      btn->setClickingTogglesState(true);
+      btn->setHelpText(help::text(tapKeys[i]));
+      // Label + state ON the button (same as the studioDelay taps):
+      // "Tap 1: On" / "Tap 1: Off".
+      btn->setButtonText(juce::String(tapLabels[i]) + ": "
+                         + (tapOn[i] ? "On" : "Off"));
+      btn->setToggleState(tapOn[i], juce::dontSendNotification);
+      const std::string param = tapParams[i];
+      const std::string label = tapLabels[i];
+      btn->onClick = [this, id, param, label, btn]() {
+        const bool on = btn->getToggleState();
+        // Update the label IMMEDIATELY (m02706: waiting for the param->state->
+        // resync round-trip left a visible lag before the text flipped).
+        btn->setButtonText(juce::String(label) + ": " + (on ? "On" : "Off"));
+        services_.chain.setBlockParam(
+            id.toStdString(), juce::String(param), on ? 1.0 : 0.0);
+      };
+      btn->setVisible(true);
+      st.addAndMakeVisible(*btn);
+    }
+  }
   // NAM Amp face: Load-NAM button + EQ-position toggle + 5 compact
   // graphic-EQ sliders (user m00198). Built after the trio knobs so the
   // layout pass (layoutStripKnobs) can place them in their own row.
@@ -2184,6 +2221,18 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       for (int i = 0; i < 5; ++i) {
         tbs[i]->setToggleState(on[i], juce::dontSendNotification);
         tbs[i]->setButtonText(juce::String(tl[i]) + (on[i] ? ": On" : ": Off"));
+      }
+    }
+    // RackDelay: the two Tap 1/Tap 2 toggles (grid-cell buttons, same 0/1
+    // pattern) resync state + text from the params.
+    if (b.effectKind == "rackDelay") {
+      juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
+      const bool on[2] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5};
+      const char* tl[2] = {"Tap 1", "Tap 2"};
+      for (int i = 0; i < 2; ++i) {
+        tbs[i]->setToggleState(on[i], juce::dontSendNotification);
+        tbs[i]->setButtonText(juce::String(tl[i]) + ": "
+                              + (on[i] ? "On" : "Off"));
       }
     }
     if (b.effectKind == "reverb") {
@@ -2473,7 +2522,16 @@ void NodeView::layoutStripKnobs() {
     const bool tapeEchoStrip =
         kindBlk != nullptr && kindBlk->isEffect &&
         kindBlk->effectKind == "tapeEcho";
-    const int perRow = (tapeEchoStrip && n >= 17) ? 9 : (n > 14 ? 8 : 7);
+    // Rack Delay: 12 knobs (trio + 9 params) in 2 rows of 9, with the Tap
+    // 1/Tap 2 toggle buttons in row-2 cells 3-4 -- the tap-2 controls
+    // (Time 2, Level 2 + both buttons) all sit on row 2 under the tap-1
+    // controls (row 1 = trio + Time/Feedback/Drive/HP/Dark/Bits).
+    const bool rackDelayStrip =
+        kindBlk != nullptr && kindBlk->isEffect &&
+        kindBlk->effectKind == "rackDelay";
+    const int perRow = (tapeEchoStrip && n >= 17) ? 9
+                        : (rackDelayStrip && n >= 12) ? 9
+                        : (n > 14 ? 8 : 7);
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
     const int row3Y = row2Y + kh + 26;  // 3rd row (n > 16: tapeEcho's 18 knobs)
@@ -2486,6 +2544,15 @@ void NodeView::layoutStripKnobs() {
       const int c = i % perRow;
       const int ry = (r == 0) ? row1Y : (r == 1 ? row2Y : row3Y);
       st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
+    }
+    // Rack Delay: the Tap 1/Tap 2 toggle buttons take row-2 cells 3-4
+    // (same compact button style as the studioDelay taps).
+    if (rackDelayStrip) {
+      juce::TextButton* tapBtns[2] = {&st.tapA(), &st.tapB()};
+      const int tapH = 34;
+      const int tapY = row2Y + (kh - tapH) / 2;
+      for (int i = 0; i < 2; ++i)
+        tapBtns[i]->setBounds(sx0 + (3 + i) * cW + 6, tapY, cW - 12, tapH);
     }
   } else {
     for (int i = 0; i < n; ++i)
