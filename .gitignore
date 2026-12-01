@@ -5,6 +5,7 @@ bin/
 build/
 build2/
 build-win/
+dist/
 dist-win/
 build-arm64/
 build-x86_64/

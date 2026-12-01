@@ -21,6 +21,7 @@
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
 #include "effects/rackdelay/RackDelay.h"
+#include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
 #include "SpringReverb.h"
 #include "OceanReverb.h"
@@ -43,7 +44,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, RackDelay };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, RackDelay, RackReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -64,6 +65,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::StudioCompressor) return "studioCompressor";
   if (kind == EffectKind::TapeEcho) return "tapeEcho";
   if (kind == EffectKind::RackDelay) return "rackDelay";
+  if (kind == EffectKind::RackReverb) return "rackreverb";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -86,6 +88,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "studioCompressor") return EffectKind::StudioCompressor;
   if (s == "tapeEcho") return EffectKind::TapeEcho;
   if (s == "rackDelay") return EffectKind::RackDelay;
+  if (s == "rackreverb") return EffectKind::RackReverb;
   return EffectKind::Delay;
 }
 
@@ -660,17 +663,52 @@ struct ChainBlock {
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF, bit-identical)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
+  double rackDelayHifi = 0.0;          // 0/1: the Hifi latch (1 = 48k/24-bit/clean/20 Hz, 0 = 24k/12-bit/80 Hz vintage floor)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
     //  level2, tap1, tap2, time3, level3, tap3, time2x, rate48, modRate,
-    //  modDepth, noise}.
+    //  modDepth, noise, hifi}.
     return {rackDelayTime, rackDelayLevel1, rackDelayFeedback, rackDelayDrive,
             rackDelayHigh, rackDelayDark, rackDelayBits, rackDelayWidth,
             rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2,
             rackDelayTime3, rackDelayLevel3, rackDelayTap3,
             rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth,
-            rackDelayNoise};
+            rackDelayNoise, rackDelayHifi};
+  }
+  // RackReverb (EffectKind::RackReverb): the 80s studio-rack reverb (see
+  // effects/rackreverb/RackReverb.h). The 6-preset mode is a preset LOADER:
+  // switching it re-seeds the seven continuous fields (decay/damp/pre/diffuse/
+  // early/late/size); the character controls (bits/noise/dark/hp/drive/width/
+  // rate48/mod) keep bit-identity defaults. Defaults = the mode-5 (Hall)
+  // preset values.
+  int rackReverbMode = 5;       // 0..5 (RackReverb::kNumModes); default = Hall
+  double rackReverbDecay = 0.8143;      // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
+  double rackReverbDamp = 0.5;   // 0..1 -> hfDampHz 5000..10000 (Hall: 7500)
+  double rackReverbPre = 0.3125;        // 0..1 -> preDelayMs 0..80 (Hall: 25)
+  double rackReverbDiffuse = 0.70;    // 0..1 -> allpassFeedback 0.50..0.90 (Hall: 0.78)
+  double rackReverbEarly = 0.22;             // 0..1 -> earlyLevel (Hall: 0.22)
+  double rackReverbLate = 0.39;              // 0..1 -> lateLevel (Hall: 0.39)
+  double rackReverbSize = 0.3143;        // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 16 ms / 7)
+  double rackReverbBits = 1.0;               // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit stock)
+  double rackReverbNoise = 0.0;              // 0..1 dither floor, 0 = shaped/clean floor (default), 1 = full TPDF
+  double rackReverbDark = 0.16667;         // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
+  double rackReverbHp = 0.15;               // 0..1 -> out HP 20..500 Hz (Hall: 0.15)
+  double rackReverbDrive = 0.0;              // 0..1 -> +0..+12 dB
+  double rackReverbWidth = 1.0;              // 0..1 M/S fold (1 = stock)
+  double rackReverbRate48 = 0.0;             // 0/1 -> 24k/48k internal (0 = stock)
+  double rackReverbModRate = 0.05;           // 0.01..1.0 Hz (real-unit)
+  double rackReverbModDepth = 0.0;           // 0..1, 0 = off (stock)
+  double rackReverbHifi = 0.0;               // 0/1: the Hifi latch (1 = 48k/24-bit/clean/20 Hz, 0 = 24k/12-bit/80 Hz vintage floor)
+  RackReverb::Params rackReverbParams() const {
+    // ORDER MUST MATCH RackReverb::Params exactly (positional):
+    // {mode, decay, damp, pre, diffuse, early, late, size, bits, noise,
+    //  dark, hp, drive, width, rate48, modRate, modDepth, hifi}.
+    return {rackReverbMode, rackReverbDecay, rackReverbDamp, rackReverbPre,
+            rackReverbDiffuse, rackReverbEarly, rackReverbLate, rackReverbSize,
+            rackReverbBits, rackReverbNoise, rackReverbDark, rackReverbHp,
+            rackReverbDrive, rackReverbWidth, rackReverbRate48,
+            rackReverbModRate, rackReverbModDepth, rackReverbHifi};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
@@ -959,6 +997,7 @@ struct ChainBlock {
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
   RackDelay rackDelay;
+  RackReverb rackReverb;
   Chorus chorus;
   Tremolo tremolo;
   Compressor compressor;

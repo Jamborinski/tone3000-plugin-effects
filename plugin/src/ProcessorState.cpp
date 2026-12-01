@@ -374,6 +374,25 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackDelayModRate", block.rackDelayModRate, nullptr);
       blockState.setProperty("rackDelayModDepth", block.rackDelayModDepth, nullptr);
       blockState.setProperty("rackDelayNoise", block.rackDelayNoise, nullptr);
+      blockState.setProperty("rackDelayHifi", block.rackDelayHifi, nullptr);
+      blockState.setProperty("rackReverbMode", block.rackReverbMode, nullptr);
+      blockState.setProperty("rackReverbDecay", block.rackReverbDecay, nullptr);
+      blockState.setProperty("rackReverbDamp", block.rackReverbDamp, nullptr);
+      blockState.setProperty("rackReverbPre", block.rackReverbPre, nullptr);
+      blockState.setProperty("rackReverbDiffuse", block.rackReverbDiffuse, nullptr);
+      blockState.setProperty("rackReverbEarly", block.rackReverbEarly, nullptr);
+      blockState.setProperty("rackReverbLate", block.rackReverbLate, nullptr);
+      blockState.setProperty("rackReverbSize", block.rackReverbSize, nullptr);
+      blockState.setProperty("rackReverbBits", block.rackReverbBits, nullptr);
+      blockState.setProperty("rackReverbNoise", block.rackReverbNoise, nullptr);
+      blockState.setProperty("rackReverbDark", block.rackReverbDark, nullptr);
+      blockState.setProperty("rackReverbHp", block.rackReverbHp, nullptr);
+      blockState.setProperty("rackReverbDrive", block.rackReverbDrive, nullptr);
+      blockState.setProperty("rackReverbWidth", block.rackReverbWidth, nullptr);
+      blockState.setProperty("rackReverbRate48", block.rackReverbRate48, nullptr);
+      blockState.setProperty("rackReverbModRate", block.rackReverbModRate, nullptr);
+      blockState.setProperty("rackReverbModDepth", block.rackReverbModDepth, nullptr);
+      blockState.setProperty("rackReverbHifi", block.rackReverbHifi, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -802,6 +821,34 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // Back-compat: pre-noise saves carry no property -> noise 0 (fully
       // shaped, the clean floor).
       block.rackDelayNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayNoise", 0.0)));
+      // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
+      // vintage), so an old chain is sonically unchanged.
+      block.rackDelayHifi = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHifi", 0.0)));
+      block.rackReverbMode = juce::jlimit(0, RackReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("rackReverbMode", 5)));
+      // RackReverb (EffectKind::RackReverb): the 6-preset mode + the 7
+      // continuous fields (defaults = the mode-5 Hall preset values) + the
+      // character controls (bit-identity defaults). Back-compat: chains saved
+      // before the continuous controls existed carry no property -> the
+      // defaults keep them at stock Hall.
+      block.rackReverbDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDecay", 0.8143)));
+      block.rackReverbDamp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDamp", 0.5)));
+      block.rackReverbPre = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbPre", 0.3125)));
+      block.rackReverbDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDiffuse", 0.70)));
+      block.rackReverbEarly = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbEarly", 0.22)));
+      block.rackReverbLate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbLate", 0.39)));
+      block.rackReverbSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbSize", 0.3143)));
+      block.rackReverbBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackReverbBits", 1.0)));
+      block.rackReverbNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbNoise", 0.0)));
+      block.rackReverbDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDark", 0.16667)));
+      block.rackReverbHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHp", 0.15)));
+      block.rackReverbDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDrive", 0.0)));
+      block.rackReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbWidth", 1.0)));
+      block.rackReverbRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbRate48", 0.0)));
+      block.rackReverbModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackReverbModRate", 0.05)));
+      block.rackReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbModDepth", 0.0)));
+      // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
+      // vintage), so an old chain is sonically unchanged.
+      block.rackReverbHifi = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHifi", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/
@@ -997,6 +1044,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelay.setParams(block.bbdDelayParams());
       block.tapeEcho.setParams(block.tapeEchoParams());
       block.rackDelay.setParams(block.rackDelayParams());
+      block.rackReverb.setParams(block.rackReverbParams());
       if (block.effectKind == EffectKind::StudioReverb)
         // The mod is the voice's built-in: re-seed it from the restored mode
         // (not from the state) so a stale wild value from a pre-voicing save

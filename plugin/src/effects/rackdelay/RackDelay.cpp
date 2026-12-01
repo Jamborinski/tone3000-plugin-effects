@@ -43,6 +43,28 @@ void RackDelay::setParams(const Params& in) {
   p.modRate = juce::jlimit(0.01, 1.0, p.modRate);
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   p.noise = juce::jlimit(0.0, 1.0, p.noise);
+  p.hifi = (p.hifi >= 0.5) ? 1.0 : 0.0;
+  // The Hifi latch: on an actual 0<->1 flip, re-seed the four fidelity params
+  // to the hifi preset (rate48/bits/high/noise). 1 = 48 kHz / 24-bit / clean /
+  // 20 Hz; 0 = 24 kHz / 12-bit / 80 Hz (the chain's stock HP default). After
+  // the latch the knobs stay free: a no-op toggle (hifi unchanged) leaves them
+  // alone, and a later manual knob move (hifi unchanged) is not overridden.
+  // The reseed writes into the local p so params_ and the engine both see the
+  // hifi values (the UI mirrors this on the block fields).
+  if (p.hifi != lastHifi_) {
+    if (p.hifi >= 0.5) {
+      p.rate48 = 1.0;  // 48 kHz internal
+      p.bits = 3.0;    // 24-bit detent
+      p.high = 0.0;    // 20 Hz
+      p.noise = 0.0;   // clean floor
+    } else {
+      p.rate48 = 0.0;  // 24 kHz internal
+      p.bits = 1.0;    // 12-bit detent
+      p.high = 1.0 / 3.0;  // 80 Hz (the chain's stock HP default)
+      p.noise = 0.0;   // clean floor
+    }
+    lastHifi_ = p.hifi;
+  }
   params_ = p;
   // The 2x button doubles the effective delay (base 10-1500 ms -> 20-3000
   // ms); the knob keeps showing the BASE time.

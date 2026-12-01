@@ -25,7 +25,6 @@
 #include "Delay.h"
 #include "Reverb.h"
 #include "StudioDelay.h"
-#include "TapeEcho.h"
 #include "Overdrive.h"
 #include "core/AudioIcon.h"
 #include "core/AddMenuCategories.h"
@@ -175,10 +174,19 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "Mixer Distortion -- a huge, heavy, saturated high-gain wall",
       "Big Fuzz -- a huge, dark, warm, sustained fuzz with a scooped, tilted top",
       "Germanium Boost -- a clean high-shelf treble boost (Drive sets the amount)"};
+  static const char* rr[RackReverb::kNumModes] = {
+      "small dry room -- discrete early reflections (image taps), 4 comb lines, tight tail",
+      "dense metallic plate -- 12 short flat-damped combs, heavy diffusion, no early gap",
+      "medium stone room — 10 comb lines, 2 allpass lines, the classic '80s base algorithm",
+      "huge stone space -- 10 combs + 64-line FDN diffusion, smooth massive tail",
+      "non-linear space wash -- 12 combs, modulated taps + detuning shimmer tail",
+      "concert hall — 10 comb lines, lush wide tail (modulated tank pending)",
+      "80s digital spring -- cross-coupled coil tank, metallic boing, long shimmer tail"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
   if (kind == "overdrive") return od[juce::jlimit(0, Overdrive::kNumModes - 1, m)];
+  if (kind == "rackreverb") return rr[juce::jlimit(0, RackReverb::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -241,6 +249,8 @@ struct CellState {
   int retroReverbMode = 0;  // the 22-mode vintage-verb reverb: the icon is a
                             // fixed reverb face (the mode only changes the DSP).
   int studioReverbMode = 0;  // the 24-voice studio reverb: the icon is a fixed
+                             // reverb face (the mode only changes the DSP).
+  int rackReverbMode = 0;    // the 5-preset 80s rack reverb: the icon is a fixed
                              // reverb face (the mode only changes the DSP).
   // Tone-block classification (NAM/IR + gear) — the cell face is type-based:
   // pedal NAM -> overdrive, other NAM -> amp, IR -> speaker (m02397).
@@ -992,6 +1002,7 @@ void NodeView::fillCellsFrom(const std::vector<ChainItem>& lane) {
       cs.overdriveMode = (int)it.overdriveMode;
       cs.retroReverbMode = (int)it.retroReverbMode;
       cs.studioReverbMode = (int)it.studioReverbMode;
+      cs.rackReverbMode = (int)it.rackReverbMode;
       cs.tone = it.isTone();
       cs.toneIsIr = !it.isEffect && it.tone.format.equalsIgnoreCase("ir");
       cs.toneIsPedal =
@@ -1458,7 +1469,8 @@ void NodeView::resized() {
           || selB->effectKind == "fetCompressor"
           || selB->effectKind == "studioCompressor"
           || selB->effectKind == "tapeEcho"
-          || selB->effectKind == "rackDelay")
+          || selB->effectKind == "rackDelay"
+          || selB->effectKind == "rackreverb")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
   const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
@@ -1524,6 +1536,35 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     }
   } else if (k == "retroreverb") {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
+  } else if (k == "rackreverb") {
+    modeLine = RackReverb::modeName(b.rackReverbMode);
+    // The 48k + Hifi buttons sit beside the mode bar (before the preset bar)
+    // -- same 0/1 toggle pattern, label format and header-row placement as the
+    // rackDelay/TapeEcho buttons. 48k switches the internal line rate
+    // (24 kHz -> 48 kHz); Hifi is the one-shot fidelity latch (see the
+    // setBlockParam re-seed).
+    juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
+    const char* tparams[2] = {"rackReverbRate48", "rackReverbHifi"};
+    const char* tlabels[2] = {"48k", "Hifi"};
+    const help::Key tkeys[2] = {help::Key::rackReverbRate48,
+                                help::Key::rackReverbHifi};
+    const bool ton[2] = {b.rackReverbRate48 >= 0.5, b.rackReverbHifi >= 0.5};
+    for (int i = 0; i < 2; ++i) {
+      tbs[i]->setClickingTogglesState(true);
+      tbs[i]->setButtonText(tlabels[i]);
+      tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
+      tbs[i]->setHelpText(help::text(tkeys[i]));
+      const std::string param = tparams[i];
+      const char* label = tlabels[i];
+      tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+        const bool on = btn->getToggleState();
+        btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
+        services_.chain.setBlockParam(
+            model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+      };
+      tbs[i]->setVisible(true);
+      st.addAndMakeVisible(*tbs[i]);
+    }
   } else if (k == "studioCompressor") {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
   } else if (k == "studioreverb") {
@@ -1589,28 +1630,31 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     if (b.rackDelayTap3 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T3"; }
     if (taps.isEmpty()) taps = "No taps";
     modeLine = taps;
-    // The five 48k/T1/T2/T3/2x toggle buttons sit beside the mode bar --
+    // The six 48k/Hifi/T1/T2/T3/2x toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
     // TapeEcho H1/H2/H3/Rev/Sync heads above. 48k is leftmost (directly right
-    // of the mode readout), 2x sits far right after T3. T1/T2/T3 are the
-    // routing controls (the bar reflects their state); 2x doubles the time
-    // and 48k switches the internal line rate (each shows its own On/Off
-    // state).
-    juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                &st.tapE()};
-    const char* tparams[5] = {"rackDelayRate48", "rackDelayTap1",
+    // of the mode readout), Hifi sits beside it (the one-shot fidelity latch),
+    // 2x sits far right after T3. T1/T2/T3 are the routing controls (the bar
+    // reflects their state); 2x doubles the time and 48k switches the internal
+    // line rate (each shows its own On/Off state).
+    juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapE(), &st.tapeSync()};
+    const char* tparams[6] = {"rackDelayRate48", "rackDelayHifi", "rackDelayTap1",
                               "rackDelayTap2", "rackDelayTap3",
                               "rackDelayTime2x"};
-    const char* tlabels[5] = {"48k", "T1", "T2", "T3", "2x"};
-    const help::Key tkeys[5] = {help::Key::rackDelayRate48,
+    const char* tlabels[6] = {"48k", "Hifi", "T1", "T2", "T3", "2x"};
+    const help::Key tkeys[6] = {help::Key::rackDelayRate48,
+                                help::Key::rackDelayHifi,
                                 help::Key::rackDelayTap1,
                                 help::Key::rackDelayTap2,
                                 help::Key::rackDelayTap3,
                                 help::Key::rackDelayTime2x};
-    const bool ton[5] = {b.rackDelayRate48 >= 0.5, b.rackDelayTap1 >= 0.5,
-                         b.rackDelayTap2 >= 0.5, b.rackDelayTap3 >= 0.5,
+    const bool ton[6] = {b.rackDelayRate48 >= 0.5, b.rackDelayHifi >= 0.5,
+                         b.rackDelayTap1 >= 0.5,
+                         b.rackDelayTap2 >= 0.5,
+                         b.rackDelayTap3 >= 0.5,
                          b.rackDelayTime2x >= 0.5};
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -1707,10 +1751,11 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setHelpText("Click to open the " +
                    juce::String(std::string(Reverb::modeName(b.reverbMode))) + " type menu");
     tb.setVisible(nt > 1);
-  } else if (k == "retroreverb" || k == "studioreverb") {
+  } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one reuses the bar for USER presets (its factory table
-    // is empty -- no built-in presets are shipped with it).
+    // is empty -- no built-in presets are shipped with it); the rackreverb
+    // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -1889,6 +1934,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // Rack Delay: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the
     // n==18 explicit-cell branch in layoutStripKnobs lays out the vertically
     // paired Time/Level knobs; Drive sits on row 2, Noise at its end).
+    kMaxKnobs = 18;
+  } else if (b.isEffect && b.effectKind == "rackreverb") {
+    // RackReverb: 3 trio + 15 effect = 18 knobs, 2 rows of 9 (the
+    // rackReverbStrip perRow branch in layoutStripKnobs handles the 9 + 9
+    // layout, mirroring rackDelayStrip).
     kMaxKnobs = 18;
   } else if (b.isEffect && b.effectKind == "tapeEcho") {
     // Tape Echo: 3 trio + 15 effect = 18 knobs in a 2-row strip of 9 (the E
@@ -2364,6 +2414,14 @@ void NodeView::layoutStripKnobs() {
     // mode button and the preset bar: [mode] [Normal/Lush] [Presets] [Default]
     // [Save] [Delete].
     int px = 14 + nameW + 8;
+    // RackReverb: the 48k + Hifi toggle buttons sit in the header row right of
+    // the mode button and BEFORE the preset bar, so the bar shifts right by
+    // their width (2 x 44-px buttons + 6-px gap).
+    {
+      const auto* blk0 = services_.chain.state().findBlock(model_.selectedId);
+      if (blk0 && blk0->isEffect && blk0->effectKind == "rackreverb")
+        px += 2 * 44 + 6;
+    }
     if (st.spaceB().isVisible()) {
       st.spaceB().setBounds(px, 23, 78, 22);
       px += 78 + 6;
@@ -2386,10 +2444,23 @@ void NodeView::layoutStripKnobs() {
                        && !st.presetB().isVisible();
     const bool taps = blk && blk->isEffect && blk->effectKind == "rackDelay"
                       && !st.presetB().isVisible();
-    if (heads || taps) {
-      const int nBtns = 5;  // both the 5 tapeEcho heads and the 5 rackDelay taps
-      juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  heads ? &st.tapeSync() : &st.tapE()};
+    // RackReverb keeps its preset bar visible, so its 48k + Hifi toggles are
+    // positioned here WITHOUT the !presetB guard (the preset bar is shifted
+    // right to make room; see above).
+    const bool rev = blk && blk->isEffect && blk->effectKind == "rackreverb";
+    if (rev) {
+      juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
+      const int tx = 14 + nameW + 8;
+      for (int i = 0; i < 2; ++i)
+        tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+    } else if (heads || taps) {
+      // The header-row toggle buttons: 6 rackDelay (48k + Hifi + T1/T2/T3 + 2x),
+      // 5 tapeEcho heads.
+      const int nBtns = taps ? 6 : 5;
+      juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapE(), &st.tapeSync()};
+      if (heads)
+        tbs[4] = &st.tapeSync();  // tapeEcho's 5th button is tapeSync, not tapE
       const int tx = 14 + nameW + 8;
       const int rowW = nBtns * 44 + (nBtns - 1) * 6;
       if (tx + rowW <= st.getWidth() - 44) {
@@ -2565,8 +2636,14 @@ void NodeView::layoutStripKnobs() {
     const bool rackDelayStrip =
         kindBlk != nullptr && kindBlk->isEffect &&
         kindBlk->effectKind == "rackDelay";
+    // Rack Reverb: 18 knobs (trio + 15 params) in 2 rows of 9, same generic
+    // row-major fill as the rackDelayStrip perRow branch.
+    const bool rackReverbStrip =
+        kindBlk != nullptr && kindBlk->isEffect &&
+        kindBlk->effectKind == "rackreverb";
     const int perRow = (tapeEchoStrip && n >= 17) ? 9
                         : (rackDelayStrip && n >= 12) ? 9
+                        : (rackReverbStrip && n >= 12) ? 9
                         : (n > 14 ? 8 : 7);
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
@@ -2819,6 +2896,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "retroreverb")
     return ModeTableEntry{RetroReverb::kNumModes, "retroReverbMode",
                           [](int m) { return RetroReverb::modeName(m); }};
+  if (kind == "rackreverb")
+    return ModeTableEntry{RackReverb::kNumModes, "rackReverbMode",
+                          [](int m) { return RackReverb::modeName(m); }};
   if (kind == "studioCompressor")
     return ModeTableEntry{StudioCompressor::kNumModes, "studioCompressorMode",
                           [](int m) { return StudioCompressor::modeName(m); }};
@@ -2847,8 +2927,24 @@ void NodeView::openModeMenu() {
   for (int m = 0; m < entry->numModes; ++m) {
     // Bare label (no checkmark dot) + a per-mode hover description.
     items.push_back({entry->name(m), std::nullopt, help::Key::nodeMode,
-                     [this, id, param, m] {
+                     [this, id, param, m, k] {
                        services_.chain.setBlockParam(id, param, (double)m);
+                       // Rack Reverb: the mode is a preset loader -- push the
+                       // preset's 7 re-seed values so the knob positions
+                       // reflect the loaded preset (the wrapper's modeChanged
+                       // path covers the DSP side).
+                       if (k == "rackreverb") {
+                         const auto p9 = RackReverb::presetForMode(m);
+                         services_.chain.setBlockParam(id, "rackReverbDecay", p9.decay);
+                         services_.chain.setBlockParam(id, "rackReverbDamp", p9.damp);
+                         services_.chain.setBlockParam(id, "rackReverbPre", p9.pre);
+                         services_.chain.setBlockParam(id, "rackReverbDiffuse", p9.diffuse);
+                         services_.chain.setBlockParam(id, "rackReverbEarly", p9.early);
+                         services_.chain.setBlockParam(id, "rackReverbLate", p9.late);
+                         services_.chain.setBlockParam(id, "rackReverbSize", p9.size);
+                         services_.chain.setBlockParam(id, "rackReverbDark", p9.dark);
+                         services_.chain.setBlockParam(id, "rackReverbHp", p9.hp);
+                       }
                      },
                      false,
                      modeBlurb(k, m)});
@@ -2894,6 +2990,26 @@ namespace {
 // a kind = add its branch here + a factory table entry below. The param names
 // mirror the <kind>Mode/<kind><Knob> strings the chain's setBlockParam matches.
 static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) {
+  if (b.effectKind.toStdString() == "rackreverb")
+    return {
+        {"rackReverbMode", (double)b.rackReverbMode},
+        {"rackReverbDecay", b.rackReverbDecay},
+        {"rackReverbDamp", b.rackReverbDamp},
+        {"rackReverbPre", b.rackReverbPre},
+        {"rackReverbDiffuse", b.rackReverbDiffuse},
+        {"rackReverbEarly", b.rackReverbEarly},
+        {"rackReverbLate", b.rackReverbLate},
+        {"rackReverbSize", b.rackReverbSize},
+        {"rackReverbBits", b.rackReverbBits},
+        {"rackReverbNoise", b.rackReverbNoise},
+        {"rackReverbDark", b.rackReverbDark},
+        {"rackReverbHp", b.rackReverbHp},
+        {"rackReverbDrive", b.rackReverbDrive},
+        {"rackReverbWidth", b.rackReverbWidth},
+        {"rackReverbRate48", b.rackReverbRate48},
+        {"rackReverbModRate", b.rackReverbModRate},
+        {"rackReverbModDepth", b.rackReverbModDepth},
+    };
   if (b.effectKind.toStdString() == "studioreverb")
     return {
         {"studioReverbMode", (double)b.studioReverbMode},
@@ -2930,6 +3046,49 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
 // Generic factory-preset table per kind (name + captured param map).
 static std::vector<t3k::presets::Preset> presetFactoryTable(
     const std::string& kind) {
+  if (kind == "rackreverb") {
+    // The 5 factory presets are all Hall (mode 5) at five size scales
+    // (Tight -> Huge). damp/diffuse/early/late stay at Hall's stock values;
+    // the character controls sit at their ChainBlock.h bit-identity defaults.
+    // Key order mirrors presetCapture's rackreverb branch.
+    struct HallPreset {
+      const char* name;
+      double size, decay, pre, dark, hp;
+    };
+    static const HallPreset kHallPresets[] = {
+        {"Tight",  0.10,   0.65,   0.15,   0.08333, 0.10},
+        {"Short",  0.20,   0.75,   0.25,   0.11667, 0.12},
+        {"Medium", 0.3143, 0.8143, 0.3125, 0.16667, 0.15},  // stock Hall
+        {"Long",   0.50,   0.88,   0.45,   0.21667, 0.18},
+        {"Huge",   0.75,   0.93,   0.60,   0.26667, 0.22},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kHallPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"rackReverbMode", 5.0},
+          {"rackReverbDecay", p.decay},
+          {"rackReverbDamp", 0.5},
+          {"rackReverbPre", p.pre},
+          {"rackReverbDiffuse", 0.70},
+          {"rackReverbEarly", 0.22},
+          {"rackReverbLate", 0.39},
+          {"rackReverbSize", p.size},
+          {"rackReverbBits", 1.0},
+          {"rackReverbNoise", 0.0},
+          {"rackReverbDark", p.dark},
+          {"rackReverbHp", p.hp},
+          {"rackReverbDrive", 0.0},
+          {"rackReverbWidth", 1.0},
+          {"rackReverbRate48", 0.0},
+          {"rackReverbModRate", 0.05},
+          {"rackReverbModDepth", 0.0},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
   if (kind != "retroreverb") return {};
   std::vector<t3k::presets::Preset> out;
   for (const auto& p : kRetroPresets) {

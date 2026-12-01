@@ -272,6 +272,43 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "retroReverbWidth", "Width", b.retroReverbWidth,
          help::Key::retroReverbWidth},
     };
+  if (k == "rackreverb")
+    return {
+        // 80s studio-rack reverb (see RackReverb.h): the 5-preset mode (header-
+        // left) is a preset loader; these are the rows of controls it re-seeds
+        // and the character knobs (bits/noise/dark/hp/drive/width/mod) adjust
+        // on top. 100% wet send/parallel, no dry path.
+        {&scales::rackReverbDecay(), "rackReverbDecay", "Decay", b.rackReverbDecay,
+         help::Key::rackReverbDecay},
+        {&scales::rackReverbDamp(), "rackReverbDamp", "Damp", b.rackReverbDamp,
+         help::Key::rackReverbDamp},
+        {&scales::rackReverbPre(), "rackReverbPre", "Pre", b.rackReverbPre,
+         help::Key::rackReverbPre},
+        {&scales::rackReverbDiffuse(), "rackReverbDiffuse", "Diffuse", b.rackReverbDiffuse,
+         help::Key::rackReverbDiffuse},
+        {&scales::fraction01(), "rackReverbEarly", "Early", b.rackReverbEarly,
+         help::Key::rackReverbEarly},
+        {&scales::fraction01(), "rackReverbLate", "Late", b.rackReverbLate,
+         help::Key::rackReverbLate},
+        {&scales::rackReverbSize(), "rackReverbSize", "Size", b.rackReverbSize,
+         help::Key::rackReverbSize},
+        {&scales::rackReverbHp(), "rackReverbHp", "HP", b.rackReverbHp,
+         help::Key::rackReverbHp},
+        {&scales::rackReverbDark(), "rackReverbDark", "Dark", b.rackReverbDark,
+         help::Key::rackReverbDark},
+        {&scales::rackDelayDrive(), "rackReverbDrive", "Drive", b.rackReverbDrive,
+         help::Key::rackReverbDrive},
+        {&scales::rackDelayBits(), "rackReverbBits", "Bits", b.rackReverbBits,
+         help::Key::rackReverbBits},
+        {&scales::convWidth(), "rackReverbNoise", "Noise", b.rackReverbNoise,
+         help::Key::rackReverbNoise},
+        {&scales::convWidth(), "rackReverbWidth", "Width", b.rackReverbWidth,
+         help::Key::rackReverbWidth},
+        {&scales::rackDelayModRate(), "rackReverbModRate", "Mod Rate", b.rackReverbModRate,
+         help::Key::rackReverbModRate},
+        {&scales::fraction01(), "rackReverbModDepth", "Mod Depth", b.rackReverbModDepth,
+         help::Key::rackReverbModDepth},
+    };
   if (k == "studioCompressor")
     return {
         // 8-character studio compressor (see StudioCompressor.h). The mode

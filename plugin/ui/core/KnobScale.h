@@ -1907,6 +1907,121 @@ inline const KnobScale& rackDelayBits() {
   }();
   return s;
 }
+// Rack Reverb Decay face: the comb feedback 0.25..0.95 (tail length), stored
+// 0..1. The readout shows the STORED 0..1 value as a % (0-100%), NOT the
+// mapped feedback -- the wrapper maps stored 0..1 to 0.25..0.95 internally,
+// so the knob reads the normalised value the engine stores (0% = 0.25, 100% = 0.95).
+inline const KnobScale& rackReverbDecay() {
+  static const KnobScale s = [] {
+    auto toFb = [](double n) { return 0.25 + juce::jlimit(0.0, 1.0, n) * 0.70; };
+    KnobScale k = make(toFb,
+                       [](double d) { return (juce::jlimit(0.25, 0.95, d) - 0.25) / 0.70; },
+                       "%", 0);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    // Readout: the stored 0..1 value as a whole-number % (0.267 -> "27%"),
+    // NOT the mapped 0.25-0.95 feedback the wrapper applies internally.
+    auto pct = [](double n) { return juce::String(juce::roundToInt(juce::jlimit(0.0, 1.0, n) * 100.0)); };
+    k.format = [pct](double n) { return pct(n) + "%"; };
+    k.editText = pct;
+    return k;
+  }();
+  return s;
+}
+// Rack Reverb Damp face: the comb high-frequency damping cutoff 5-10 kHz,
+// stored 0..1 (0.5 = 7.5 kHz, the Room preset).
+inline const KnobScale& rackReverbDamp() {
+  static const KnobScale s = [] {
+    auto toFreq = [](double n) { return 5000.0 + juce::jlimit(0.0, 1.0, n) * 5000.0; };
+    KnobScale k;
+    k.toDisplay = toFreq;
+    k.fromDisplay = [](double d) { return (juce::jlimit(5000.0, 10000.0, d) - 5000.0) / 5000.0; };
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toFreq](double n) { return juce::String(toFreq(n) / 1000.0, 1) + " kHz"; };
+    k.editText = [toFreq](double n) { return juce::String(toFreq(n) / 1000.0, 1); };
+    return k;
+  }();
+  return s;
+}
+// Rack Reverb Pre face: the pre-delay 0-80 ms, stored 0..1.
+inline const KnobScale& rackReverbPre() {
+  static const KnobScale s = [] {
+    auto toMs = [](double n) { return 80.0 * juce::jlimit(0.0, 1.0, n); };
+    KnobScale k = make(toMs, [](double d) { return juce::jlimit(0.0, 80.0, d) / 80.0; }, "ms", 0);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toMs](double n) { return juce::String(juce::roundToInt(toMs(n))) + " ms"; };
+    k.editText = [toMs](double n) { return juce::String(juce::roundToInt(toMs(n))); };
+    return k;
+  }();
+  return s;
+}
+// Rack Reverb Diffuse face: the allpass feedback 0.50..0.90 (diffusion
+// density), stored 0..1. The readout shows the raw 0.50-0.90 value.
+inline const KnobScale& rackReverbDiffuse() {
+  static const KnobScale s = [] {
+    auto toFb = [](double n) { return 0.50 + juce::jlimit(0.0, 1.0, n) * 0.40; };
+    KnobScale k = make(toFb,
+                       [](double d) { return (juce::jlimit(0.50, 0.90, d) - 0.50) / 0.40; },
+                       "", 2);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toFb](double n) { return juce::String(toFb(n), 2); };
+    k.editText = [toFb](double n) { return juce::String(toFb(n), 2); };
+    return k;
+  }();
+  return s;
+}
+// Rack Reverb Size face: the comb base delay 5-40 ms (the comb count follows
+// 4..12 from the same 0..1 value in the engine), stored 0..1. The readout
+// says the ms.
+inline const KnobScale& rackReverbSize() {
+  static const KnobScale s = [] {
+    auto toMs = [](double n) { return 5.0 + juce::jlimit(0.0, 1.0, n) * 35.0; };
+    KnobScale k = make(toMs,
+                       [](double d) { return (juce::jlimit(5.0, 40.0, d) - 5.0) / 35.0; },
+                       "ms", 1);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toMs](double n) { return juce::String(toMs(n), 1) + " ms"; };
+    k.editText = [toMs](double n) { return juce::String(toMs(n), 1); };
+    return k;
+  }();
+  return s;
+}
+// Rack Reverb Dark face: the output low-pass 6-12 kHz, stored 0..1 (0.16667 =
+// 7.0 kHz, the Hall default cutoff).
+inline const KnobScale& rackReverbDark() {
+  static const KnobScale s = [] {
+    auto toFreq = [](double n) { return 6000.0 + juce::jlimit(0.0, 1.0, n) * 6000.0; };
+    KnobScale k;
+    k.toDisplay = toFreq;
+    k.fromDisplay = [](double d) { return (juce::jlimit(6000.0, 12000.0, d) - 6000.0) / 6000.0; };
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toFreq](double n) { return juce::String(toFreq(n) / 1000.0, 1) + " kHz"; };
+    k.editText = [toFreq](double n) { return juce::String(toFreq(n) / 1000.0, 1); };
+    return k;
+  }();
+  return s;
+}
+// Rack Reverb HP face: the output high-pass 20-500 Hz, stored 0..1
+// (0.125 = 80 Hz, the stock cutoff).
+inline const KnobScale& rackReverbHp() {
+  static const KnobScale s = [] {
+    auto toFreq = [](double n) { return 20.0 + juce::jlimit(0.0, 1.0, n) * 480.0; };
+    KnobScale k = make(toFreq,
+                       [](double d) { return (juce::jlimit(20.0, 500.0, d) - 20.0) / 480.0; },
+                       "Hz", 0);
+    k.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    k.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    k.format = [toFreq](double n) { return juce::String(juce::roundToInt(toFreq(n))) + " Hz"; };
+    k.editText = [toFreq](double n) { return juce::String(juce::roundToInt(toFreq(n))); };
+    return k;
+  }();
+  return s;
+}
 // Tape delay signature: 4 detents = 1..4 heads (normalised 0, 1/3, 2/3, 1),
 // the same map as Delay::headsFromNormalized -- the knob readout and the DSP
 // must name the same head count.

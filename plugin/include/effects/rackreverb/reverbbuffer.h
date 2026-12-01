@@ -1,0 +1,1179 @@
+//------------------------------------------------------------------------
+// Rack Reverb DSP core: stereo reverb on a 24/48 kHz internal line rate with
+// 12 parallel combs (4..12 active), 2 series allpasses, 5 early-reflection
+// patterns, per-comb hf-damp in feedback and 12-bit TPDF quantization.
+//
+// tone3000 extensions (same modification approach as the WetDelayBuffer):
+// parameterised A/D bit depth (setBitDepth), dither floor blend (setNoise),
+// switchable 24/48 kHz internal rate (setInternalRate), output filter
+// cutoffs (setOutputFilters), input drive (setDrive), comb delay modulation
+// (setCombModulation), in-loop low-end damping, input DC-block, L/R comb
+// delay asymmetry, per-comb-count wet trim and per-mode parameter morphing
+// (one-pole glide of the nine engine-driving values, see processStereo).
+//------------------------------------------------------------------------
+
+#pragma once
+
+#include <vector>
+#include <array>
+#include <cstring>
+#include <cmath>
+#include <cstdint>
+#include <random>
+
+namespace wetverbbuf {
+
+//------------------------------------------------------------------------
+// OnePoleFilter - Simple 1st-order (6 dB/oct) filter
+//------------------------------------------------------------------------
+class OnePoleFilter
+{
+public:
+    enum class Type { LowPass, HighPass };
+    
+    OnePoleFilter() : z1(0.0f), type(Type::LowPass), coefficient(0.0f) {}
+    
+    void setCoefficients(double sampleRate, double cutoffHz, Type filterType)
+    {
+        type = filterType;
+        double omega = 2.0 * 3.14159265358979323846 * cutoffHz / sampleRate;
+        coefficient = static_cast<float>(1.0 - std::exp(-omega));
+    }
+    
+    void setCoefficient(float coef, Type filterType)
+    {
+        coefficient = coef;
+        type = filterType;
+    }
+    
+    float process(float input)
+    {
+        float output;
+        if (type == Type::LowPass)
+        {
+            output = coefficient * input + (1.0f - coefficient) * z1;
+        }
+        else
+        {
+            float lpf = coefficient * input + (1.0f - coefficient) * z1;
+            output = input - lpf;
+        }
+        z1 = output;
+        return output;
+    }
+    
+    void reset() { z1 = 0.0f; }
+    
+private:
+    float z1;
+    Type type;
+    float coefficient;
+};
+
+//------------------------------------------------------------------------
+// LinearResampler - Same as the delay line, proven working
+//------------------------------------------------------------------------
+class LinearResampler
+{
+public:
+    LinearResampler() : phase(0.0), lastSample(0.0f) {}
+    
+    void reset()
+    {
+        phase = 0.0;
+        lastSample = 0.0f;
+    }
+    
+    // Downsample from higher rate to lower rate
+    int downsample(const float* input, int inputSamples,
+                   float* output, int maxOutputSamples,
+                   double inputRate, double outputRate)
+    {
+        double ratio = inputRate / outputRate;
+        int outCount = 0;
+        
+        for (int i = 0; i < inputSamples && outCount < maxOutputSamples; ++i)
+        {
+            float currentSample = input[i];
+            
+            while (phase < 1.0 && outCount < maxOutputSamples)
+            {
+                float t = static_cast<float>(phase);
+                output[outCount++] = lastSample + t * (currentSample - lastSample);
+                phase += ratio;
+            }
+            
+            phase -= 1.0;
+            lastSample = currentSample;
+        }
+        
+        return outCount;
+    }
+    
+    // Upsample from lower rate to higher rate
+    int upsample(const float* input, int inputSamples,
+                 float* output, int outputSamples,
+                 double inputRate, double outputRate)
+    {
+        double ratio = inputRate / outputRate;
+        int inIndex = 0;
+        
+        for (int i = 0; i < outputSamples; ++i)
+        {
+            // Linear interpolation between samples
+            //
+            // FIX 1 (2026-08-26): clamp the interpolation coefficient.
+            // When a block starves, the loop below exits with `phase` still
+            // >= 1, and this line then extrapolates past the input instead of
+            // blending between two samples. Clamped it degrades to a
+            // sample-and-hold, which sits far below the 12-bit noise floor.
+            double p = phase;
+            if (p < 0.0) p = 0.0;
+            else if (p > 1.0) p = 1.0;
+            float t = static_cast<float>(p);
+
+            float currentSample = (inIndex < inputSamples) ? input[inIndex] : lastSample;
+            output[i] = lastSample + t * (currentSample - lastSample);
+
+            phase += ratio;
+            while (phase >= 1.0 && inIndex < inputSamples)
+            {
+                lastSample = input[inIndex++];
+                phase -= 1.0;
+            }
+        }
+
+        if (inIndex > 0 && inIndex <= inputSamples)
+            lastSample = input[inIndex - 1];
+
+        // FIX 2 (2026-08-26): wrap the leftover phase back into [0,1).
+        // Each block asks for slightly more input than the downsampler
+        // produced, and the old code let that shortfall accumulate, so `phase`
+        // grew without bound and the overshoot worsened the longer the plugin
+        // ran - which is why the biggest spikes always landed late in a render.
+        // Every block returns exactly outputSamples regardless, so no rate is
+        // lost by dropping the debt.
+        if (phase >= 1.0 || phase < 0.0)
+            phase -= std::floor(phase);
+
+        return outputSamples;
+    }
+    
+private:
+    double phase;
+    float lastSample;
+};
+
+//------------------------------------------------------------------------
+// DelayLine - Simple circular buffer
+//------------------------------------------------------------------------
+class DelayLine
+{
+public:
+    DelayLine() : writePos(0), delayLength(1) {}
+    
+    void prepare(int maxDelaySamples)
+    {
+        buffer.resize(maxDelaySamples + 1, 0.0f);
+        writePos = 0;
+    }
+    
+    void setDelay(int delaySamples)
+    {
+        delayLength = std::max(1, std::min(delaySamples, static_cast<int>(buffer.size()) - 1));
+    }
+    
+    float read() const
+    {
+        int readPos = writePos - delayLength;
+        if (readPos < 0) readPos += static_cast<int>(buffer.size());
+        return buffer[readPos];
+    }
+    
+    void write(float sample)
+    {
+        buffer[writePos] = sample;
+        writePos++;
+        if (writePos >= static_cast<int>(buffer.size())) writePos = 0;
+    }
+    
+    void reset()
+    {
+        std::fill(buffer.begin(), buffer.end(), 0.0f);
+        writePos = 0;
+    }
+    
+private:
+    std::vector<float> buffer;
+    int writePos;
+    int delayLength;
+};
+
+//------------------------------------------------------------------------
+// CombFilter - Schroeder comb with LPF in feedback
+//------------------------------------------------------------------------
+class CombFilter
+{
+public:
+    CombFilter() : writePos(0), delayLength(1), dampingState(0.0f),
+                   inLoopHpState(0.0f) {}
+    
+    void prepare(int maxDelaySamples)
+    {
+        buffer.resize(maxDelaySamples + 1, 0.0f);
+        writePos = 0;
+        dampingState = 0.0f;
+        inLoopHpState = 0.0f;
+    }
+    
+    void setDelay(int delaySamples)
+    {
+        delayLength = std::max(1, std::min(delaySamples, static_cast<int>(buffer.size()) - 1));
+    }
+    
+    float process(float input, float feedback, float dampingCoef, float hpCoef)
+    {
+        int readPos = writePos - delayLength;
+        if (readPos < 0) readPos += static_cast<int>(buffer.size());
+        float delayed = buffer[readPos];
+
+        // LPF in feedback path
+        dampingState = dampingCoef * delayed + (1.0f - dampingCoef) * dampingState;
+
+        // tone3000: 1-pole high-pass in the feedback path (in-loop low-end
+        // damping). hpCoef carries the ~20 Hz DC floor, so long decays
+        // can't ring up DC/sub-bass mud.
+        inLoopHpState = hpCoef * dampingState + (1.0f - hpCoef) * inLoopHpState;
+        dampingState = dampingState - inLoopHpState;
+
+        // Write to buffer with safety clamp
+        float fbSample = input + dampingState * feedback;
+        if (!(fbSample > -4.0f && fbSample < 4.0f)) fbSample = 0.0f;
+        buffer[writePos] = fbSample;
+        writePos++;
+        if (writePos >= static_cast<int>(buffer.size())) writePos = 0;
+
+        return delayed;
+    }
+    
+    void reset()
+    {
+        std::fill(buffer.begin(), buffer.end(), 0.0f);
+        writePos = 0;
+        dampingState = 0.0f;
+        inLoopHpState = 0.0f;
+    }
+    
+private:
+    std::vector<float> buffer;
+    int writePos;
+    int delayLength;
+    float dampingState;
+    float inLoopHpState;   // tone3000: in-loop low-end damping state
+};
+
+//------------------------------------------------------------------------
+// AllpassFilter - For diffusion
+//------------------------------------------------------------------------
+class AllpassFilter
+{
+public:
+    AllpassFilter() : writePos(0), delayLength(1) {}
+    
+    void prepare(int maxDelaySamples)
+    {
+        buffer.resize(maxDelaySamples + 1, 0.0f);
+        writePos = 0;
+    }
+    
+    void setDelay(int delaySamples)
+    {
+        delayLength = std::max(1, std::min(delaySamples, static_cast<int>(buffer.size()) - 1));
+    }
+    
+    float process(float input, float feedback)
+    {
+        int readPos = writePos - delayLength;
+        if (readPos < 0) readPos += static_cast<int>(buffer.size());
+        float delayed = buffer[readPos];
+        float output = -feedback * input + delayed;
+        buffer[writePos] = input + feedback * output;
+        writePos++;
+        if (writePos >= static_cast<int>(buffer.size())) writePos = 0;
+        return output;
+    }
+    
+    void reset()
+    {
+        std::fill(buffer.begin(), buffer.end(), 0.0f);
+        writePos = 0;
+    }
+    
+private:
+    std::vector<float> buffer;
+    int writePos;
+    int delayLength;
+};
+
+//------------------------------------------------------------------------
+// EarlyReflectionTap - Single tap definition for early reflections
+//------------------------------------------------------------------------
+struct EarlyReflectionTap
+{
+    float delayMs;      // Delay time in milliseconds
+    float gainL;        // Left channel gain
+    float gainR;        // Right channel gain
+};
+
+//------------------------------------------------------------------------
+// EarlyReflectionBuffer - Multitapped delay line for early reflections
+//   (separate from DelayLine since we need multi-tap reads)
+//------------------------------------------------------------------------
+class EarlyReflectionBuffer
+{
+public:
+    static constexpr int MAX_TAPS = 8;
+    
+    EarlyReflectionBuffer() : writePos(0), bufferSize(0), numTaps(0) {}
+    
+    void prepare(int maxDelaySamples)
+    {
+        bufferSize = maxDelaySamples + 1;
+        buffer.resize(bufferSize, 0.0f);
+        writePos = 0;
+        for (int i = 0; i < MAX_TAPS; i++) {
+            tapFilterStateL[i] = 0.0f;
+            tapFilterStateR[i] = 0.0f;
+        }
+    }
+    
+    void setTaps(const EarlyReflectionTap* taps, int count, double sampleRate)
+    {
+        numTaps = std::min(count, MAX_TAPS);
+        for (int i = 0; i < numTaps; ++i)
+        {
+            tapDelaySamples[i] = std::max(1, static_cast<int>(taps[i].delayMs * sampleRate / 1000.0));
+            tapDelaySamples[i] = std::min(tapDelaySamples[i], bufferSize - 1);
+            tapGainL[i] = taps[i].gainL;
+            tapGainR[i] = taps[i].gainR;
+            // Per-tap LPF: first tap nearly transparent, later taps progressively darker
+            // coef=0.95 → ~11kHz, coef=0.55 → ~4kHz at 24kHz sample rate
+            tapFilterCoef[i] = 0.95f - 0.05f * static_cast<float>(i);
+        }
+    }
+    
+    void write(float sample)
+    {
+        buffer[writePos] = sample;
+        writePos++;
+        if (writePos >= bufferSize) writePos = 0;
+    }
+    
+    void processToStereo(float& outL, float& outR)
+    {
+        outL = 0.0f;
+        outR = 0.0f;
+        for (int i = 0; i < numTaps; ++i)
+        {
+            int readPos = writePos - tapDelaySamples[i];
+            if (readPos < 0) readPos += bufferSize;
+            float sample = buffer[readPos];
+            
+            float filteredL = tapFilterCoef[i] * sample + (1.0f - tapFilterCoef[i]) * tapFilterStateL[i];
+            float filteredR = tapFilterCoef[i] * sample + (1.0f - tapFilterCoef[i]) * tapFilterStateR[i];
+            tapFilterStateL[i] = filteredL;
+            tapFilterStateR[i] = filteredR;
+            
+            outL += filteredL * tapGainL[i];
+            outR += filteredR * tapGainR[i];
+        }
+    }
+    
+    void reset()
+    {
+        std::fill(buffer.begin(), buffer.end(), 0.0f);
+        writePos = 0;
+        for (int i = 0; i < MAX_TAPS; i++) {
+            tapFilterStateL[i] = 0.0f;
+            tapFilterStateR[i] = 0.0f;
+        }
+    }
+    
+private:
+    std::vector<float> buffer;
+    int writePos;
+    int bufferSize;
+    int numTaps;
+    int tapDelaySamples[MAX_TAPS];
+    float tapGainL[MAX_TAPS];
+    float tapGainR[MAX_TAPS];
+    float tapFilterCoef[MAX_TAPS];
+    float tapFilterStateL[MAX_TAPS];
+    float tapFilterStateR[MAX_TAPS];
+};
+
+//------------------------------------------------------------------------
+// Early reflection patterns for each reverb program
+//------------------------------------------------------------------------
+enum class ReverbProgram { Room = 0, Plate, Hall, Cathedral, Ambient, Count };
+
+struct EarlyReflectionPattern
+{
+    int numTaps;
+    EarlyReflectionTap taps[EarlyReflectionBuffer::MAX_TAPS];
+};
+
+// Defined in reverbbuffer.cpp
+extern const EarlyReflectionPattern EARLY_REFLECTION_PATTERNS[5];
+
+//------------------------------------------------------------------------
+// tone3000: FdnDiffuser - 64-line Feedback Delay Network (Moorer-style),
+// the Cathedral mode's diffusion stage. Each line is a first-order IIR
+// allpass with a 1-sample delay state,
+//     y[n] = x[n-1] + g[i] * (x[n] - y[n-1])        (|g[i]| < 1),
+// and the lines are cross-connected in a RING: line i's input is the mean
+// of its neighbours' previous outputs (i-1, i+1, wrapping). One LCG-seeded
+// pass fills the 64 g[i] values identically on every prepare(), so renders
+// are deterministic/reproducible. The output is the 64-line mean (1/64).
+// level-0 gate: when the caller's fdnLevel is 0 this stage is neither
+// updated nor read (bit-identity).
+//------------------------------------------------------------------------
+class FdnDiffuser
+{
+public:
+    static constexpr int LINES = 64;
+    
+    FdnDiffuser() { generateGains(g_); }
+    
+    // Deterministic g-table: the fixed-seed LCG (Numerical Recipes
+    // constants) yields 24-bit fractions mapped to [-0.9, 0.9); identical
+    // on every construction/prepare, so renders are reproducible.
+    static void generateGains(std::array<float, LINES>& g)
+    {
+        uint32_t s = 0x9E3779B9u;
+        for (int i = 0; i < LINES; ++i)
+        {
+            s = s * 1664525u + 1013904223u;
+            const float u = static_cast<float>(s >> 9) /
+                            static_cast<float>(1u << 23);
+            g[static_cast<size_t>(i)] = (2.0f * u - 1.0f) * 0.9f;
+        }
+    }
+    
+    // One internal-rate sample through the 64-line ring FDN. The input is
+    // injected into line 0 (the standard FDN convention); the output is the
+    // mean of all 64 line outputs (extra diffusion, 1/64 scale).
+    float process(float in)
+    {
+        float out = 0.0f;
+        for (int i = 0; i < LINES; ++i)
+        {
+            const int im1 = (i + LINES - 1) & (LINES - 1);  // LINES is a power of two
+            const int ip1 = (i + 1) & (LINES - 1);
+            // Ring coupling: line i is fed by neighbours' previous outputs.
+            float x = 0.5f * (yPrev_[static_cast<size_t>(im1)] +
+                              yPrev_[static_cast<size_t>(ip1)]);
+            if (i == 0) x += in;
+            // First-order allpass (1-sample delay states).
+            const float y = xPrev_[static_cast<size_t>(i)] +
+                            g_[static_cast<size_t>(i)] * (x - yPrev_[static_cast<size_t>(i)]);
+            xPrev_[static_cast<size_t>(i)] = x;
+            yPrev_[static_cast<size_t>(i)] = y;
+            out += y;
+        }
+        return out * (1.0f / LINES);
+    }
+    
+    void prepare()
+    {
+        generateGains(g_);
+        reset();
+    }
+    
+    void reset()
+    {
+        std::fill(xPrev_.begin(), xPrev_.end(), 0.0f);
+        std::fill(yPrev_.begin(), yPrev_.end(), 0.0f);
+    }
+    
+private:
+    std::array<float, LINES> g_{};      // per-line allpass coefficients
+    std::array<float, LINES> xPrev_{};  // x[n-1] per line
+    std::array<float, LINES> yPrev_{};  // y[n-1] per line
+};
+
+//------------------------------------------------------------------------
+// tone3000: HallTank - the modulated Dattorro figure-eight tank, the real
+// "Hall" mode (mode 5) diffusion stage. Ported + come from the in-house
+// Dattorro tank to the engine's 24/48 kHz internal rate and float state
+// (self-contained: its own random-walk + multi-sine LFOs and the Catmull-Rom
+// read, no external DSP dependency).
+//
+// Topology kept from the source: two cross-coupled (figure-8) tanks; each is
+// a modulated allpass (ap1) -> delay1 -> a 12-AP density cascade -> a static
+// allpass (ap2) -> delay2. The left tank's output feeds the right tank's
+// input and vice versa (the figure-8). Every main delay's read tap is
+// wandered by an INDEPENDENT random-walk LFO, and the four delay LFOs run at
+// per-line rate offsets in the 0.86-1.15 x spread (the Ocean pattern) so the
+// lines never move as one "single chorus". On top, a very slow, shallow
+// multi-sine "mode-smear" LFO on the tank delays gives the 480L-style tail
+// movement. The output is a 7-tap signed stereo sum read from the interior
+// of both tanks (natural L/R decorrelation).
+//
+// level-0 gate: when the caller's hallTankLevel is 0 this stage is neither
+// updated nor read (bit-identity); its LFOs only advance inside process(),
+// which is only called when hallTankLevel > 0.
+//------------------------------------------------------------------------
+class HallTank
+{
+public:
+    static constexpr int kNumDensityAPs = 12;
+    static constexpr int kNumOutputTaps = 7;
+
+    void prepare(double sampleRate) { rate_ = sampleRate; prepared_ = true; build(); }
+    void reset() { clear(); }
+
+    // One internal-rate sample: mono input, stereo 7-tap output.
+    void process(float monoIn, float& outL, float& outR)
+    {
+        if (!prepared_) { outL = 0.0f; outR = 0.0f; return; }
+        input_ = monoIn;
+
+        // tone3000: save the other tank's cross-feed BEFORE this sample's
+        // tanks overwrite their states (the figure-8 one-sample hand-off).
+        const float rCross = R_.crossState;
+        const float lCross = L_.crossState;
+
+        processTank(L_, rCross, 0);
+        processTank(R_, lCross, 1);
+
+        // 7-tap signed stereo sum read from both tanks' interiors.
+        float outLo = 0.0f;
+        for (int t = 0; t < kNumOutputTaps; ++t)
+            outLo += readTap(kLTap[t]) * kLTap[t].sign;
+        float outRo = 0.0f;
+        for (int t = 0; t < kNumOutputTaps; ++t)
+            outRo += readTap(kRTap[t]) * kRTap[t].sign;
+
+        // Normalize the 7-tap sum (1/7) + the mode's level scale so the tank
+        // mixes into the comb body at a comparable level (Hall = combs + tank).
+        const float scale = (1.0f / kNumOutputTaps) * levelScale_;
+        outL = std::max(-4.0f, std::min(4.0f, outLo * scale));
+        outR = std::max(-4.0f, std::min(4.0f, outRo * scale));
+    }
+
+    // tone3000: mode-internal level scale (the tank is mode-driven, not a
+    // knob); 1.0 = the 1/7 7-tap average. Re-derived at the given rate.
+    void setLevelScale(float s) { levelScale_ = std::max(0.0f, s); }
+
+private:
+    static constexpr double kBaseSampleRate = 44100.0;
+    static constexpr float kSafetyClip = 4.0f;
+
+    // Catmull-Rom (cubic Hermite) fractional read with modulo wrap (matches
+    // this file's size-based circular-buffer convention, not bitmasks).
+    static int wrapIdx(int idx, int size)
+    {
+        int r = idx % size;
+        if (r < 0) r += size;
+        return r;
+    }
+    static float cubic(const float* b, int size, int idx, float f)
+    {
+        const float y0 = b[wrapIdx(idx - 1, size)];
+        const float y1 = b[wrapIdx(idx, size)];
+        const float y2 = b[wrapIdx(idx + 1, size)];
+        const float y3 = b[wrapIdx(idx + 2, size)];
+        const float c0 = y1;
+        const float c1 = 0.5f * (y2 - y0);
+        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * f + c2) * f + c1) * f + c0;
+    }
+    static int nextPow2(int v)
+    {
+        if (v <= 1) return 1;
+        unsigned u = static_cast<unsigned>(v - 1);
+        u |= u >> 1; u |= u >> 2; u |= u >> 4; u |= u >> 8; u |= u >> 16;
+        return static_cast<int>(u + 1);
+    }
+
+    // Smoothed-step random-walk wander (bounded to +/-depth); the ported
+    // Dattorro/DspUtils RandomWalkLFO (xorshift32 + smoothstep).
+    struct RandLfo
+    {
+        void prepare(float sr, std::uint32_t seed) { rate_ = sr; state_ = seed ? seed : 0xC0FFEEu; cur_ = prev_ = tgt_ = 0.0f; ph_ = 0; setRate(1.0f); }
+        void setRate(float hz) { period_ = std::max(1, static_cast<int>(rate_ / std::max(hz, 0.001f))); }
+        void setDepth(float d) { depth_ = std::max(0.0f, d); }
+        float next()
+        {
+            if (ph_ >= period_) { ph_ = 0; prev_ = cur_; tgt_ = rand() * depth_; }
+            const float t = static_cast<float>(ph_) / static_cast<float>(period_);
+            const float s = t * t * (3.0f - 2.0f * t);
+            cur_ = prev_ + (tgt_ - prev_) * s;
+            ++ph_;
+            return cur_;
+        }
+    private:
+        // Numerical-Recipes LCG (the same PRNG this file's FdnDiffuser g-table
+        // uses): 24-bit fraction mapped to [-1, +1). Deterministic, decorrelated.
+        float rand() {
+            state_ = state_ * 1664525u + 1013904223u;
+            const float u = static_cast<float>(state_ % 100000u) / 100000.0f;  // [0,1)
+            return 2.0f * u - 1.0f;  // [-1,1)
+        }
+        float rate_ = 44100.0f, cur_ = 0, prev_ = 0, tgt_ = 0, depth_ = 0;
+        int ph_ = 0, period_ = 1000;
+        std::uint32_t state_ = 0xC0FFEEu;
+    };
+
+    // Two incommensurate summed sines (continuous quasi-periodic); the
+    // ported DspUtils MultiSineLFO. depth 0 -> returns 0 (bit-null).
+    struct SmearLfo
+    {
+        void prepare(float sr, std::uint32_t seed) { rate_ = sr; const float tp = 6.28318530718f; p0_ = static_cast<float>(seed & 0xFFFFu) * (1.0f / 65536.0f) * tp; p1_ = static_cast<float>((seed >> 16) & 0xFFFFu) * (1.0f / 65536.0f) * tp; setRate(1.0f); }
+        void setRate(float hz) { const float tp = 6.28318530718f; const float f = std::max(hz, 0.001f); i0_ = tp * f / rate_; i1_ = tp * f * 1.37f / rate_; }
+        void setDepth(float d) { depth_ = std::max(0.0f, d); }
+        float next() { const float tp = 6.28318530718f; p0_ += i0_; if (p0_ >= tp) p0_ -= tp; p1_ += i1_; if (p1_ >= tp) p1_ -= tp; if (depth_ == 0.0f) return 0.0f; return depth_ * 0.5f * (std::sin(p0_) + std::sin(p1_)); }
+    private:
+        float rate_ = 44100.0f, p0_ = 0, p1_ = 0, i0_ = 0, i1_ = 0, depth_ = 0;
+    };
+
+    // Circular delay line (size-based wrap) with a Catmull-Rom fractional read.
+    struct Delay
+    {
+        std::vector<float> buf;
+        int w = 0, delay = 1;
+        void alloc(int n) { buf.assign(static_cast<size_t>(std::max(2, n)), 0.0f); w = 0; }
+        void setDelay(int d) { delay = std::max(1, d); }
+        void write(float x) { buf[static_cast<size_t>(w)] = x; ++w; if (w >= static_cast<int>(buf.size())) w = 0; }
+        float readInterp(float d) const
+        {
+            const float rp = static_cast<float>(w) - d;
+            const int idx = static_cast<int>(std::floor(rp));
+            return cubic(buf.data(), static_cast<int>(buf.size()), idx, rp - static_cast<float>(idx));
+        }
+        void clear() { std::fill(buf.begin(), buf.end(), 0.0f); w = 0; }
+    };
+
+    // Static (non-modulated) Schroeder allpass: y = x + g*d; buf = x - g*y.
+    struct Ap
+    {
+        std::vector<float> buf;
+        int w = 0, delay = 1;
+        void alloc(int n) { buf.assign(static_cast<size_t>(std::max(2, n)), 0.0f); w = 0; }
+        void setDelay(int d) { delay = std::max(1, d); }
+        float process(float x, float g)
+        {
+            int rp = w - delay;
+            if (rp < 0) rp += static_cast<int>(buf.size());
+            const float vd = buf[static_cast<size_t>(rp)];
+            const float vn = x + g * vd;
+            buf[static_cast<size_t>(w)] = vn;
+            ++w;
+            if (w >= static_cast<int>(buf.size())) w = 0;
+            return vd - g * vn;
+        }
+        void clear() { std::fill(buf.begin(), buf.end(), 0.0f); w = 0; }
+    };
+
+    struct Tank
+    {
+        Delay ap1, d1, d2;
+        Ap density[kNumDensityAPs];
+        Ap ap2;
+        RandLfo ap1Lfo, d1Lfo, d2Lfo;
+        SmearLfo d1Smear, d2Smear;
+        float ap1Delay = 0, d1Delay = 0, d2Delay = 0;
+        float crossState = 0.0f;
+    };
+
+    Tank L_, R_;
+    double rate_ = 24000.0;
+    bool prepared_ = false;
+    float levelScale_ = 1.0f;
+
+    // 7-tap output spec: {bufferIndex, positionFrac, sign}. bufferIndex maps to
+    // 0=L.d1, 1=L.d2, 2=L.ap2, 3=R.d1, 4=R.d2, 5=R.ap2 (the Dattorro tables).
+    struct Tap { int bufferIndex; float positionFrac; float sign; };
+    static constexpr Tap kLTap[kNumOutputTaps] = {
+        {3, 0.120f,  1.0f}, {3, 0.675f,  1.0f}, {5, 0.480f, -1.0f},
+        {0, 0.450f,  1.0f}, {1, 0.540f, -1.0f}, {2, 0.210f, -1.0f},
+        {4, 0.310f, -1.0f},
+    };
+    static constexpr Tap kRTap[kNumOutputTaps] = {
+        {0, 0.140f,  1.0f}, {0, 0.710f,  1.0f}, {2, 0.520f, -1.0f},
+        {3, 0.410f,  1.0f}, {4, 0.580f, -1.0f}, {5, 0.240f, -1.0f},
+        {1, 0.350f, -1.0f},
+    };
+
+    // Hall-scale base delays at 44100 Hz (the Dattorro tank's hall bases).
+    static constexpr int kLAp1 = 709,  kLD1 = 4507, kLAp2 = 1871, kLD2 = 3769;
+    static constexpr int kRAp1 = 953,  kRD1 = 4219, kRAp2 = 2749, kRD2 = 3299;
+    static constexpr int kLDens[kNumDensityAPs] =
+        {307, 421, 577, 661, 743, 827, 907, 991, 1063, 1151, 1229, 1303};
+    static constexpr int kRDens[kNumDensityAPs] =
+        {337, 461, 541, 691, 769, 883, 937, 1009, 1091, 1171, 1249, 1321};
+    static constexpr int kModHeadroom = 64;   // LFO + smear read-excursion slack
+
+    static int toSamples(int base44k, double rate) {
+        return std::max(1, static_cast<int>(std::lround(base44k * rate / kBaseSampleRate)));
+    }
+
+    void build()
+    {
+        const double r = rate_;
+        auto mkTank = [&](Tank& tk, int ap1b, int d1b, int ap2b, int d2b, const int dens[kNumDensityAPs])
+        {
+            tk.ap1.alloc(toSamples(ap1b, r) + kModHeadroom);
+            tk.ap1Delay = toSamples(ap1b, r);
+            tk.d1.alloc(toSamples(d1b, r) + kModHeadroom);
+            tk.d1Delay = toSamples(d1b, r);
+            tk.ap2.alloc(toSamples(ap2b, r) + 8);
+            tk.ap2.setDelay(toSamples(ap2b, r));
+            tk.d2.alloc(toSamples(d2b, r) + kModHeadroom);
+            tk.d2Delay = toSamples(d2b, r);
+            for (int i = 0; i < kNumDensityAPs; ++i)
+            {
+                tk.density[i].alloc(toSamples(dens[i], r) + 8);
+                tk.density[i].setDelay(toSamples(dens[i], r));
+            }
+        };
+        mkTank(L_, kLAp1, kLD1, kLAp2, kLD2, kLDens);
+        mkTank(R_, kRAp1, kRD1, kRAp2, kRD2, kRDens);
+
+        // tone3000: per-line random-walk LFOs on the four main delay read taps
+        // (a) with the Ocean 0.86-1.15 x RATE-SPREAD so the lines never move as
+        // one chorus, and (b) a very slow + shallow multi-sine mode-smear on the
+        // tank delays (the 480L tail-movement character).
+        const float lfoRate = 0.7f;
+        const float lfoDepth = 6.0f;
+        const float smearRate = 0.06f;
+        const float smearDepth = 12.0f;
+        const float lOff[4] = {1.15f, 0.86f, 1.03f, 0.94f};  // 0.86-1.15 x spread
+        const float rOff[4] = {0.97f, 1.15f, 0.88f, 1.09f};
+
+        L_.ap1Lfo.prepare(static_cast<float>(r), 0x12345678u); L_.ap1Lfo.setRate(lfoRate); L_.ap1Lfo.setDepth(lfoDepth);
+        R_.ap1Lfo.prepare(static_cast<float>(r), 0x87654321u); R_.ap1Lfo.setRate(lfoRate); R_.ap1Lfo.setDepth(lfoDepth);
+
+        L_.d1Lfo.prepare(static_cast<float>(r), 0x12345678u ^ 0xA5A5A5A5u); L_.d1Lfo.setRate(lfoRate * lOff[0]); L_.d1Lfo.setDepth(lfoDepth);
+        L_.d2Lfo.prepare(static_cast<float>(r), 0x12345678u ^ 0x5A5A5A5Au); L_.d2Lfo.setRate(lfoRate * lOff[1]); L_.d2Lfo.setDepth(lfoDepth);
+        R_.d1Lfo.prepare(static_cast<float>(r), 0x87654321u ^ 0xA5A5A5A5u); R_.d1Lfo.setRate(lfoRate * rOff[2]); R_.d1Lfo.setDepth(lfoDepth);
+        R_.d2Lfo.prepare(static_cast<float>(r), 0x87654321u ^ 0x5A5A5A5Au); R_.d2Lfo.setRate(lfoRate * rOff[3]); R_.d2Lfo.setDepth(lfoDepth);
+
+        L_.d1Smear.prepare(static_cast<float>(r), 0x12345678u ^ 0xDEADBEEFu); L_.d1Smear.setRate(smearRate); L_.d1Smear.setDepth(smearDepth);
+        L_.d2Smear.prepare(static_cast<float>(r), 0x12345678u ^ 0xBEEFDEADu); L_.d2Smear.setRate(smearRate * 1.11f); L_.d2Smear.setDepth(smearDepth);
+        R_.d1Smear.prepare(static_cast<float>(r), 0x87654321u ^ 0xDEADBEEFu); R_.d1Smear.setRate(smearRate * 0.93f); R_.d1Smear.setDepth(smearDepth);
+        R_.d2Smear.prepare(static_cast<float>(r), 0x87654321u ^ 0xBEEFDEADu); R_.d2Smear.setRate(smearRate * 1.04f); R_.d2Smear.setDepth(smearDepth);
+    }
+
+    void clear()
+    {
+        auto clearTank = [](Tank& tk) {
+            tk.ap1.clear(); tk.d1.clear(); tk.ap2.clear(); tk.d2.clear();
+            for (int i = 0; i < kNumDensityAPs; ++i) tk.density[i].clear();
+            tk.crossState = 0.0f;
+        };
+        clearTank(L_);
+        clearTank(R_);
+    }
+
+    // One tank pass: mono-in + the other tank's cross-feed, out = crossState.
+    void processTank(Tank& tk, float otherCross, int which)
+    {
+        const float tankIn = input_ + otherCross;
+
+        // Modulated allpass (ap1): read tap wandered by the ap1 random-walk LFO.
+        const float ap1Read = std::max(1.0f, tk.ap1Delay + tk.ap1Lfo.next());
+        const float ap1D = tk.ap1.readInterp(ap1Read);
+        const float ap1In = tankIn + 0.70f * ap1D;
+        tk.ap1.write(ap1In);
+        float ap1Out = ap1D - 0.70f * ap1In;
+
+        // Delay1: random-walk mode-break + slow multi-sine mode-smear on the read.
+        const float d1Read = std::max(1.0f, tk.d1Delay + tk.d1Lfo.next() + tk.d1Smear.next());
+        const float d1Out = tk.d1.readInterp(d1Read);
+        tk.d1.write(ap1Out);
+
+        // 12-AP density cascade (echo density x ~8 per pass).
+        float dense = d1Out;
+        for (int i = 0; i < kNumDensityAPs; ++i)
+            dense = tk.density[i].process(dense, 0.55f);
+
+        // Static allpass (ap2) + delay2 (wandered read).
+        const float ap2Out = tk.ap2.process(dense, 0.50f);
+        const float d2Read = std::max(1.0f, tk.d2Delay + tk.d2Lfo.next() + tk.d2Smear.next());
+        const float d2Out = tk.d2.readInterp(d2Read);
+        tk.d2.write(ap2Out);
+
+        // Cross-feed: the tank's end feeds the other tank's input (the figure-8).
+        tk.crossState = std::max(-kSafetyClip, std::min(kSafetyClip, d2Out));
+        (void)which;
+    }
+
+    // Resolve an output tap to a sample read from the tank interiors.
+    float readTap(const Tap& tap) const
+    {
+        const Delay* dl = nullptr;
+        float total = 0.0f;
+        switch (tap.bufferIndex)
+        {
+            case 0: dl = &L_.d1; total = L_.d1Delay; break;
+            case 1: dl = &L_.d2; total = L_.d2Delay; break;
+            case 3: dl = &R_.d1; total = R_.d1Delay; break;
+            case 4: dl = &R_.d2; total = R_.d2Delay; break;
+            case 2:
+            {
+                const Ap& a = L_.ap2;
+                int off = std::max(1, static_cast<int>(tap.positionFrac * a.delay));
+                int rp = a.w - off;
+                if (rp < 0) rp += static_cast<int>(a.buf.size());
+                return a.buf[static_cast<size_t>(rp)];
+            }
+            case 5:
+            {
+                const Ap& a = R_.ap2;
+                int off = std::max(1, static_cast<int>(tap.positionFrac * a.delay));
+                int rp = a.w - off;
+                if (rp < 0) rp += static_cast<int>(a.buf.size());
+                return a.buf[static_cast<size_t>(rp)];
+            }
+            default: return 0.0f;
+        }
+        return dl->readInterp(std::max(1.0f, tap.positionFrac * total));
+    }
+
+    float input_ = 0.0f;   // tone3000: mono input set by the caller each sample
+};
+
+//------------------------------------------------------------------------
+// tone3000: SpringStage - 80s digital-spring reverb (RackReverb mode 6
+// "Spring"). Ported from the in-house SpringReverb
+// (plugin/src/effects/springreverb/SpringReverb.cpp) as a rack-ified
+// skeleton: same topology (cross-coupled coils, density comb, curved AP
+// chain, 1-pole damping, tanh drive, DC-blocked feedback) but running
+// inside the 24k/48k TPDF rack chain with stage-internal coloration
+// (250 Hz HP, 4.5 kHz LP, +4 dB peaking mid @1.7 kHz -- separate from
+// the dark knob's 6 kHz floor which stays for the comb body).
+//
+// Fixed params (the user's reference recipe from the house spring):
+// Size 70%, Resonance 69%, Damp 41%, Couple 32%, Spread 44%, Pitch 40%,
+// Coils 22%, Stages 0%, ModRate 0%, ModDepth 0%.
+//
+// level-0 gate: when the caller's springLevel is 0 this stage is neither
+// updated nor read (bit-identity).
+//------------------------------------------------------------------------
+class SpringStage
+{
+public:
+    static constexpr int kMaxCoils = 7;
+    static constexpr int kMaxStages = 256;
+
+    void prepare(double sampleRate);
+    void reset();
+    void process(float monoIn, float& outL, float& outR);
+
+private:
+    // The house spring's sample rate (its delays are in samples at 44.1 kHz;
+    // the engine converts to its internal rate in prepare).
+    static constexpr double kBaseRate = 44100.0;
+    static constexpr float kDensityCoef = -0.6f;
+    static constexpr float kDriveAmount = 1.2f;
+    static constexpr float kDcBlockCoef = 0.06f;
+    static constexpr float kInputDrive = 0.75f;
+    static constexpr int kDelayCapacity44k = 6000;  // house spring's cap
+    static constexpr int kDensityMax44k = 1000;
+
+    // Simple circular delay line (engine-style, integer delay).
+    struct Delay
+    {
+        std::vector<float> buf;
+        int w = 0, delay = 1;
+        void alloc(int n) { buf.assign(static_cast<size_t>(std::max(2, n)), 0.0f); w = 0; }
+        void setDelay(int d) { delay = std::max(1, std::min(d, static_cast<int>(buf.size()) - 1)); }
+        void write(float x) { buf[static_cast<size_t>(w)] = x; if (++w >= static_cast<int>(buf.size())) w = 0; }
+        float read() const { int r = w - delay; if (r < 0) r += static_cast<int>(buf.size()); return buf[static_cast<size_t>(r)]; }
+        void clear() { std::fill(buf.begin(), buf.end(), 0.0f); w = 0; }
+    };
+
+    // Feedforward allpass (1-sample, 1 float state) -- the house spring's
+    // transposed direct-form-II allpass: H(z) = (z^-1 - a) / (1 - a*z^-1).
+    struct Allpass
+    {
+        float mem = 0.0f;
+        float process(float in, float a)
+        {
+            const float out = mem - a * in;
+            mem = in + a * out;
+            return out;
+        }
+        void clear() { mem = 0.0f; }
+    };
+
+    // One spring coil: delay -> density comb -> AP cascade -> 1-pole LP ->
+    // tanh drive.
+    struct Coil
+    {
+        Delay delay;
+        Delay densityDelay;
+        std::array<Allpass, kMaxStages> allpasses{};
+        std::array<float, kMaxStages> coeffs{};
+        float lfoPhase = 0.0f;
+        float dampingMem = 0.0f;
+        float hpMem = 0.0f;
+        float lastOut = 0.0f;
+        float targetDelay = 0.0f;
+        float targetDepth = 0.0f;
+        float dampingCoeff = 0.0f;
+        int numStages = 1;
+
+        void clear()
+        {
+            delay.clear();
+            densityDelay.clear();
+            for (auto& a : allpasses) a.clear();
+            lfoPhase = dampingMem = hpMem = lastOut = 0.0f;
+        }
+    };
+
+    std::array<Coil, kMaxCoils> coils_{};
+
+    // Stage-internal coloration (separate from the dark knob's 6 kHz floor).
+    OnePoleFilter hp250_;
+    OnePoleFilter lp4500_;
+    // +4 dB peaking mid @ 1.7 kHz (biquad, direct form II transposed).
+    // Coefficients computed in buildColoration() at the current rate.
+    float eqB0_ = 1.0f, eqB1_ = 0.0f, eqB2_ = 0.0f;
+    float eqA1_ = 0.0f, eqA2_ = 0.0f;
+    float eqX1L_ = 0.0f, eqX2L_ = 0.0f, eqY1L_ = 0.0f, eqY2L_ = 0.0f;
+    float eqX1R_ = 0.0f, eqX2R_ = 0.0f, eqY1R_ = 0.0f, eqY2R_ = 0.0f;
+
+    // Derived params (from the user's reference recipe, computed in prepare).
+    int activeCoils_ = 2;
+    int stages_ = 1;
+    float baseDelaySamp_ = 0.0f;
+    float pitchScale_ = 1.0f;
+    float feedback_ = 0.0f;
+    float xCouple_ = 0.0f;
+    float normFactor_ = 1.0f;
+    float lfoRate_ = 0.0f;
+    float lfoDepth_ = 0.0f;
+
+    double rate_ = 24000.0;
+    bool prepared_ = false;
+
+    // tone3000: mode-internal level scale (the spring is mode-driven, not a
+    // knob); 0.15 brings the spring output in line with the comb-body modes
+    // (the spring's 2-coil normalization + lateLevel 1.0 is ~6.4 dB hotter
+    // than the 4..12 comb wet-trimmed body).
+    float levelScale_ = 0.15f;
+
+    // Deterministic LCG (Numerical Recipes, same as FdnDiffuser's g-table).
+    static float lcgNext(uint32_t& s)
+    {
+        s = s * 1664525u + 1013904223u;
+        return static_cast<float>(s >> 9) / static_cast<float>(1u << 23);
+    }
+
+    void buildCoeffs();
+    void buildColoration();
+};
+
+//------------------------------------------------------------------------
+// ReverbBuffer - Stereo reverb using the delay line's proven resampling
+//------------------------------------------------------------------------
+class ReverbBuffer
+{
+public:
+    ReverbBuffer();
+    ~ReverbBuffer();
+    
+    void prepare(double sampleRate, float maxDecaySeconds);
+    
+    // tone3000: inLoopHpCoef = the in-loop low-end damping 1-pole HP
+    // coefficient (the caller applies the ~20 Hz DC floor); wetTrim = the
+    // per-comb-count wet-bus scale (sqrt(8/numCombs) from the wrapper).
+    // Both are targets of the per-sample morph glide, like the other
+    // continuous values.
+    void processStereo(float* leftIn, float* leftOut,
+                       float* rightIn, float* rightOut,
+                       int numSamples,
+                       float preDelayMs,
+                       float hfDampHz,
+                       int numCombs,
+                       float feedback,
+                       float allpassFeedback,
+                       int earlyPattern,
+                       int earlyStyle,
+                       float earlyLevel,
+                       float lateLevel,
+                       float baseDelayMs,
+                       float inLoopHpCoef,
+                       float wetTrim,
+                       float fdnLevel,
+                       float shimmerLevel,
+                       float hallTankLevel,
+                       float springLevel);
+    
+    // --- tone3000 parameters (all bit-identical to the stock engine at the
+    // --- documented defaults; see the file header). 
+    
+    // A/D bit depth: idx 0..3 -> 256/4096/65536/16777216 quantization levels
+    // (1 = 12-bit = the stock LEVELS = 4096 default).
+    void setBitDepth(int idx);
+    
+    // Dither floor blend 0..1: 1 = pure TPDF (the stock path), 0 = fully
+    // one-pole shaped. Mirrors WetDelayBuffer's noise parameter.
+    void setNoise(float n);
+    
+    // Switch the internal line rate (24000.0 or 48000.0). Re-arms the
+    // anti-alias / reconstruction filters at the new rate's cutoff and clears
+    // the comb/allpass/pre-delay state (the stored samples are in the previous
+    // rate's time units). prepare() sizes everything for the 48 kHz worst
+    // case, so the switch never reallocates.
+    void setInternalRate(double rate);
+    
+    // Re-arm the output high-pass / low-pass filters (default: 80 Hz /
+    // 6.1 kHz at the internal rate).
+    void setOutputFilters(double hpHz, double lpHz);
+    
+    // Input drive as a linear gain, applied before the anti-alias stage
+    // (1.0f = the stock unity path).
+    void setDrive(float linGain);
+    
+    // Sine-LFO comb read-tap modulation: rate in Hz, depth 0..1 scaled to a
+    // max +/-8 sample peak at 24 kHz (16 at 48 kHz). Per-comb phase offset
+    // c*2pi/N (N = active comb count) and a pi/2 L/R channel offset. depth 0
+    // = off (bit-identical).
+    void setCombModulation(double rateHz, float depth);
+
+    // tone3000: test seam -- re-seed the dither RNG so two fresh engines
+    // render deterministically identical output (the production path keeps
+    // the random_device-constructed stream; no parameter calls this).
+    void setDitherSeed(unsigned seed) { rng.seed(seed); }
+    
+    void reset();
+    
+private:
+    static constexpr double kDefaultInternalRate = 24000.0;
+    static constexpr double kMaxInternalRate = 48000.0;
+    static constexpr double kAntiAliasFreq24 = 10000.0;
+    static constexpr double kAntiAliasFreq48 = 19000.0;
+    static constexpr int MAX_COMBS = 12;
+    static constexpr int MAX_ALLPASSES = 4;
+    static constexpr float CROSSTALK = 0.01f;
+    
+    CombFilter combsL[MAX_COMBS];
+    CombFilter combsR[MAX_COMBS];
+    AllpassFilter allpassL[MAX_ALLPASSES];
+    AllpassFilter allpassR[MAX_ALLPASSES];
+    DelayLine preDelayL;
+    DelayLine preDelayR;
+    EarlyReflectionBuffer earlyReflections;
+    // tone3000: image-source early taps (earlyStyle = 1, the Room mode):
+    // 5 discrete taps with fixed delays/gains/pan, gated so earlyStyle = 0
+    // never writes or reads this stage (bit-identical legacy path).
+    EarlyReflectionBuffer earlyImageTaps;
+    
+    // tone3000: 64-line FDN diffusion (Cathedral, fdnLevel per mode).
+    // Per-channel so the L/R late feeds decorrelate through independent
+    // rings; gated so fdnLevel == 0 neither updates nor reads them.
+    FdnDiffuser fdnL_;
+    FdnDiffuser fdnR_;
+    
+    // tone3000: modulated Dattorro figure-eight tank (Hall mode, mode 5),
+    // hallTankLevel per mode. Per-channel-agnostic: internally mono in ->
+    // stereo 7-tap out; gated so hallTankLevel == 0 neither updates nor reads
+    // it (its LFOs only advance inside process()).
+    HallTank hallTank_;
+    
+    // tone3000: digital-spring reverb stage (Spring mode, mode 6),
+    // springLevel per mode. Gated so springLevel == 0 neither updates nor
+    // reads it (bit-identity).
+    SpringStage springStage_;
+    
+    // tone3000: "shimmer" long-feedback tail (Ambient, shimmerLevel per
+    // mode): a 6th feedback delay line (~90 ms, fb 0.6) whose delay is
+    // wobbled by a 0.1 Hz LFO (+/-4 samples @24k) so the re-injected tail
+    // detunes. Gated so shimmerLevel == 0 neither writes nor reads the
+    // line; the LFO phase accumulator itself always runs (documented in
+    // processStereo), mirroring the comb-modulation LFO.
+    DelayLine shimmerLine_;
+    float shimmerLfoPhase_ = 0.0f;  // 0..1, 0.1 Hz at the internal rate
+    
+    LinearResampler downsamplerL;
+    LinearResampler downsamplerR;
+    LinearResampler upsamplerL;
+    LinearResampler upsamplerR;
+    
+    OnePoleFilter antiAliasL;
+    OnePoleFilter antiAliasR;
+    OnePoleFilter reconstructL;
+    OnePoleFilter reconstructR;
+    OnePoleFilter lowPassL;
+    OnePoleFilter lowPassR;
+    OnePoleFilter highPassL;
+    OnePoleFilter highPassR;
+    
+    std::vector<float> tempDownL;
+    std::vector<float> tempDownR;
+    std::vector<float> tempInternalL;   // Reverb input (from downsample)
+    std::vector<float> tempInternalR;
+    std::vector<float> tempOutL;        // Reverb output (to upsample)
+    std::vector<float> tempOutR;
+    
+    std::mt19937 rng;
+    std::uniform_real_distribution<float> dist;
+    
+    double hostSampleRate;
+    int maxDelaySamples;
+    
+    // --- tone3000 parameter state (stock defaults) ---
+    double internalRate_ = kDefaultInternalRate;
+    int quantLevels_ = 4096;   // 12-bit = the stock LEVELS
+    float noise_ = 1.0f;       // 1 = pure TPDF = the stock dither
+    float lpL_ = 0.0f;         // shaped-dither one-pole states (per channel)
+    float lpR_ = 0.0f;
+    float driveGain_ = 1.0f;   // unity = the stock input path
+
+    // --- tone3000: input DC-block (per channel, before the pre-delay) ---
+    float dcPrevL_ = 0.0f, dcPrevR_ = 0.0f;   // x[n-1]
+    float dcStateL_ = 0.0f, dcStateR_ = 0.0f;  // y[n-1]
+
+    // --- tone3000: per-mode morph (one-pole glide, per internal sample) ---
+    // The twelve engine-driving values glide from morphCur_ to the per-call
+    // targets in morphTgt_: [0] preDelayMs, [1] dampCoef (the derived form
+    // of hfDampHz), [2] feedback, [3] allpassFb, [4] earlyLevel, [5]
+    // lateLevel, [6] baseDelayMs, [7] in-loop low-end damping coef, [8]
+    // wet trim, [9] fdnLevel (Cathedral FDN mix), [10] shimmerLevel
+    // (Ambient shimmer-tail mix), [11] hallTankLevel (Hall modulated-tank
+    // mix), [12] springLevel (Spring digital-spring mix). Discrete values
+    // (numCombs, earlyPattern) snap immediately.
+    float morphCur_[13] = {0};
+    float morphTgt_[13] = {0};
+    bool morphPrimed_ = false;  // first call after prepare/reset snaps
+    float morphCoef_ = 0.00025f;
+
+    // --- tone3000: comb delay structure (modulation + L/R spread) ---
+    int combOffsetSamp_[MAX_COMBS] = {0};  // per-comb prime-term offset
+    int spreadSamp_ = 1;                   // R-bank lag (~0.25 ms: 6 @24k / 12 @48k)
+    float lfoPhase_ = 0.0f;
+    float lfoRate_ = 0.0f;      // Hz
+    float lfoDepth_ = 0.0f;     // 0..1; 0 = off (bit-identical)
+    float lfoPeakSamples_ = 8.0f;  // 8 @24k / 16 @48k
+
+    double antiAliasCutoff() const {
+        return (internalRate_ > 32000.0) ? kAntiAliasFreq48 : kAntiAliasFreq24;
+    }
+    
+    void setupCombs(int numCombs);
+    void setupAllpasses();
+    void setupEarlyReflections(int pattern);
+    // tone3000: arm the image-source early taps (Room mode).
+    void setupImageTaps();
+    
+    int msToSamples(float ms) const { return static_cast<int>(ms * internalRate_ / 1000.0); }
+};
+
+//------------------------------------------------------------------------
+} // namespace wetverbbuf

@@ -660,6 +660,77 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "rackreverb") {
+    // 80s studio-rack reverb (see RackReverb.h). The mode combo (header-left)
+    // is a PRESET LOADER: picking a preset pushes its 7 re-seed values into
+    // the continuous knobs (decay/damp/pre/diffuse/early/late/size) so the
+    // knob positions reflect the loaded preset; the character knobs (bits/
+    // noise/dark/hp/drive/width/mod) adjust on top. The help text follows the
+    // newly selected mode's blurb.
+    static const char* rrBlurbs[RackReverb::kNumModes] = {
+        "small dry room -- discrete early reflections (image taps), 4 comb lines, tight tail",
+        "dense metallic plate -- 12 short flat-damped combs, heavy diffusion, no early gap",
+        "medium stone room — 10 comb lines, 2 allpass lines, the classic '80s base algorithm",
+        "huge stone space -- 10 combs + 64-line FDN diffusion, smooth massive tail",
+        "non-linear space wash -- 12 combs, modulated taps + detuning shimmer tail",
+        "concert hall — 10 comb lines, lush wide tail (modulated tank pending)",
+        "80s digital spring -- cross-coupled coil tank, metallic boing, long shimmer tail"};
+    auto pushPreset = [this](int m) {
+      const auto p9 = RackReverb::presetForMode(m);
+      this->services().chain.setBlockParam(blockId(), "rackReverbDecay", p9.decay);
+      this->services().chain.setBlockParam(blockId(), "rackReverbDamp", p9.damp);
+      this->services().chain.setBlockParam(blockId(), "rackReverbPre", p9.pre);
+      this->services().chain.setBlockParam(blockId(), "rackReverbDiffuse", p9.diffuse);
+      this->services().chain.setBlockParam(blockId(), "rackReverbEarly", p9.early);
+      this->services().chain.setBlockParam(blockId(), "rackReverbLate", p9.late);
+      this->services().chain.setBlockParam(blockId(), "rackReverbSize", p9.size);
+      this->services().chain.setBlockParam(blockId(), "rackReverbDark", p9.dark);
+      this->services().chain.setBlockParam(blockId(), "rackReverbHp", p9.hp);
+      this->block_.rackReverbDecay = p9.decay;
+      this->block_.rackReverbDamp = p9.damp;
+      this->block_.rackReverbPre = p9.pre;
+      this->block_.rackReverbDiffuse = p9.diffuse;
+      this->block_.rackReverbEarly = p9.early;
+      this->block_.rackReverbLate = p9.late;
+      this->block_.rackReverbSize = p9.size;
+      this->block_.rackReverbDark = p9.dark;
+      this->block_.rackReverbHp = p9.hp;
+    };
+    for (int m = 0; m < RackReverb::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Mode: ") + RackReverb::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, RackReverb::kNumModes - 1, block_.rackReverbMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this, pushPreset] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "rackReverbMode", (double)m);
+        this->block_.rackReverbMode = m;
+        pushPreset(m);
+        modeCombo_.setHelpText(juce::String(RackReverb::modeName(m)) +
+            juce::String(juce::CharPointer_UTF8(" \xe2\x80\x94 ")) + rrBlurbs[m]);
+      }
+    };
+    modeCombo_.setHelpText(help::text(help::Key::rackReverbMode));
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Mode: ") + RackReverb::modeName(juce::jlimit(
+          0, RackReverb::kNumModes - 1, block_.rackReverbMode)));
+      modeCycle_.setHelpText(juce::CharPointer_UTF8("Rack ReVerb mode (Room/Plate/Chamber/Hall/Cathedral/Ambient)"));
+      modeCycle_.onClick = [this, pushPreset] {
+        const int nm = (this->block_.rackReverbMode + 1) % RackReverb::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "rackReverbMode", (double)nm);
+        this->block_.rackReverbMode = nm;
+        pushPreset(nm);
+        modeCycle_.setButtonText(juce::String("Mode: ") + RackReverb::modeName(nm));
+        modeCycle_.setHelpText(juce::String(RackReverb::modeName(nm)) +
+            juce::String(juce::CharPointer_UTF8(" \xe2\x80\x94 ")) + rrBlurbs[nm]);
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "studioCompressor") {
     // 8-character studio compressor (see StudioCompressor.h). The mode combo
     // drives studioCompressorMode; the rows of knobs (Thr/Ratio/Atk/Rel/
@@ -961,6 +1032,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isVol = block_.effectKind == "volume";
   const bool isOverdrive = block_.effectKind == "overdrive";
   const bool isRetroReverb = block_.effectKind == "retroreverb";
+  const bool isRackReverb = block_.effectKind == "rackreverb";
   const bool isStudioCompressor = block_.effectKind == "studioCompressor";
   const bool isStudioReverb = block_.effectKind == "studioreverb";
   const bool isSpringReverb = block_.effectKind == "springReverb";
@@ -974,6 +1046,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isTapeEcho ? "Tape Echo"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
+           : isRackReverb ? "Rack Reverb"
            : isStudioCompressor ? "Studio Compressor"
            : isStudioReverb ? "Studio Reverb"
            : isSpringReverb ? "Spring Reverb"
@@ -985,6 +1058,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isBbdDelay ? help::Key::effectBbdDelay
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
+                  : isRackReverb ? help::Key::effectRackReverb
                   : isStudioCompressor ? help::Key::effectStudioCompressor
                   : isStudioReverb ? help::Key::effectStudioReverb
                   : isFetCompressor ? help::Key::effectFetCompressor
@@ -2340,6 +2414,7 @@ void EffectTile::paint(juce::Graphics& g) {
                         : (block_.effectKind == "bbdDelay" ? "BBD Delay"
                         : (block_.effectKind == "overdrive" ? "Overdrive"
                         : (block_.effectKind == "retroreverb" ? "Retro Reverb"
+                        : (block_.effectKind == "rackreverb" ? "Rack Reverb"
                         : (block_.effectKind == "studioCompressor" ? "Studio Comp"
                         : (block_.effectKind == "springReverb" ? "Spring Reverb"
                         : (block_.effectKind == "oceanReverb" ? "Ocean Reverb"
@@ -2347,7 +2422,7 @@ void EffectTile::paint(juce::Graphics& g) {
                         : (block_.effectKind == "cabinet" ? "Cabinet"
                         : (block_.effectKind == "wave" ? "Wave"
                         : (block_.effectKind == "volume" ? "Volume"
-                                                          : "Chorus"))))))))))))))))));
+                                                          : "Chorus")))))))))))))))))));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

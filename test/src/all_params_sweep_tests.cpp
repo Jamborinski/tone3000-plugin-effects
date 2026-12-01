@@ -122,6 +122,7 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 17, 1, 192000},
       {EffectKind::Overdrive, "overdrive", "Overdrive", true, "overdriveMode", 12, 1},
       {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
+      {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReverbMode", 7, 1},
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
       {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
@@ -140,6 +141,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "studioDelay") b.studioDelayMode = mode;
   else if (std::string(kindString) == "overdrive") b.overdriveMode = mode;
   else if (std::string(kindString) == "retroreverb") b.retroReverbMode = mode;
+  else if (std::string(kindString) == "rackreverb") b.rackReverbMode = mode;
   else if (std::string(kindString) == "bbdDelay") b.bbdDelayMode = mode;
   else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
@@ -202,6 +204,10 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       // StudioDelay Mod Rate: modDepth = k * params_.mod (:427) and mod
       // defaults to 0.0, so the LFO rate multiplies silence.
       {"studioDelayModRate", {{"studioDelayMod", 0.5}}},
+      // RackReverb Mod Rate: the comb-wobble LFO is gated by modDepth
+      // (setCombModulation), which defaults to 0.0, so the rate alone is
+      // inaudible. Sweep it with the depth on.
+      {"rackReverbModRate", {{"rackReverbModDepth", 0.5}}},
   };
   return t;
 }
@@ -227,6 +233,14 @@ const std::map<std::string, std::string>& exemptTable() {
       // Reverb shared mod: wired, but the shared LFO swing over the 1 s probe
       // at default rate measures 7.8e-5 -- real, sub-floor. Window artifact.
       {"Reverb:reverbSharedMod", "shared-LFO swing 7.8e-5 < 1e-4 over 1 s probe (measured)"},
+      // RackReverb Bits: 4-detent scale (8/12/16/24), stored idx = lround(v*3).
+      // The sweep positions 0.2/0.5/0.8 land on detents 1/2/2 -- two renders
+      // share the 16-bit quantizer and differ only by TPDF dither (amp
+      // 0.5/65536): measured maxdiff 1.5e-5 < 1e-4. The 12-bit <-> 16-bit
+      // pair exceeds the floor, so the knob is live; the flagged pair is a
+      // detent-collision grid artifact, not a dead param.
+      {"RackReverb:rackReverbBits",
+       "detent collision: 0.5/0.8 -> same 16-bit detent; dither-only diff 1.5e-5 < 1e-4 (measured)"},
       // OceanReverb spread only widens PAIRED stereo lines (OceanReverb.cpp:209);
       // the probe is mono-mirrored, so width is inaudible by construction.
       {"OceanReverb:oceanSpread", "mono-mirrored probe; spread acts on stereo pairs only"},

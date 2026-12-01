@@ -239,8 +239,9 @@ private:
   mutable NodeCell* dragCell_ = nullptr;
   juce::Point<float> grabOffset_;
   std::string activeId_;  // the in-flight lane item (inserts are lane items too)
-  // Current Retro Reverb preset (UI state): name shown on the strip
-  // rename button + whether it is a user preset (only those rename/delete).
+  // Current per-strip preset (UI state, retroreverb/studioReverb/rackreverb):
+  // name shown on the strip rename button + whether it is a user preset
+  // (only those rename/delete).
   juce::String currentPresetName_ = "Default";
   bool currentPresetIsUser_ = false;
   int dragFromCell_ = -1;

@@ -47,6 +47,7 @@ inline const std::vector<EffectMenuCategory>& effectMenuCategories() {
         {"oceanReverb", help::Key::addEffectOceanReverb},
         {"convolution", help::Key::addEffectConvolution},
         {"retroreverb", help::Key::addEffectRetroReverb},
+        {"rackreverb", help::Key::addEffectRackReverb},
         {"studioreverb", help::Key::addEffectStudioReverb}}},
       {"Modulation", help::Key::addEffectsCatModulation,
        {{"chorus", help::Key::addEffectChorus},

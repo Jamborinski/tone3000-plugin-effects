@@ -1,0 +1,186 @@
+#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include "reverbbuffer.h"
+
+// RackReverb: an 80s studio-rack style reverb built on the in-tree reverb
+// DSP core (wetverbbuf::ReverbBuffer). The engine resamples to a 24 kHz
+// (or 48 kHz in rate48 mode) internal rate and applies 12-bit quantisation
+// with TPDF dither, so the character is warm and grainy rather than
+// clinical. Six modes (Room / Plate / Chamber / Hall / Cathedral / Ambient)
+// select a full parameter preset; the mode acts as a PRESET LOADER --
+// switching it
+// writes the preset's values into the seven continuous fields (decay/damp/
+// pre/diffuse/early/late/size), and the knobs then adjust them (the default
+// mode is Hall; the continuous fields default to the Hall preset values).
+//
+// The DSP output is 100% wet. The block writes the wet signal back over the
+// buffer in place (mirroring RetroReverb); the chain's Mix (mixNormalized)
+// then blends wet against the dry copy, so the per-block mix knob is the only
+// dry/wet control. Width is a wrapper-layer M/S fold on the wet scratch
+// (mirror of RackDelay.cpp).
+//
+// Global scope (no namespace), matching the other built-in effect classes
+// (RetroReverb, RackDelay, ...).
+class RackReverb {
+ public:
+  static constexpr int kMaxChannels = 2;
+  static constexpr int kNumModes = 7;
+
+  // Mode names, one per preset.
+  static const char* modeName(int mode);
+
+  // Mapping ranges (the knob domain -> the DSP unit). The preset re-seed
+  // values below invert these exactly.
+  static constexpr double kMinDecayFb = 0.25, kMaxDecayFb = 0.95;    // feedback
+  static constexpr double kMinDampHz = 5000.0, kMaxDampHz = 10000.0; // hfDampHz
+  static constexpr double kMaxPreMs = 80.0;                          // preDelayMs
+  static constexpr double kMinDiffuseFb = 0.50, kMaxDiffuseFb = 0.90;  // allpassFeedback
+  static constexpr double kMinBaseDelayMs = 5.0, kMaxBaseDelayMs = 40.0;
+  static constexpr int kMinCombs = 4, kMaxCombs = 12;                // size -> numCombs
+  static constexpr double kMinDarkHz = 6000.0, kMaxDarkHz = 12000.0; // out LP (0.16667 = 7.0 kHz Hall default)
+  static constexpr double kMinHpHz = 20.0, kMaxHpHz = 500.0;         // out HP (0.15 = 92 Hz Hall default)
+
+  struct Params {
+    int mode = 5;                 // 0..6 (kNumModes); default = Hall
+    // The nine continuous fields (0..1). Defaults = the mode-5 (Hall) preset
+    // values, so a fresh block is stock Hall.
+    double decay = 0.8143;        // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
+    double damp = 0.5;            // 0..1 -> hfDampHz 5000..10000 (Hall: 7500)
+    double pre = 0.3125;          // 0..1 -> preDelayMs 0..80 (Hall: 25)
+    double diffuse = 0.70;        // 0..1 -> allpassFeedback 0.50..0.90 (Hall: 0.78)
+    double early = 0.22;          // 0..1 -> earlyLevel (Hall: 0.22)
+    double late = 0.39;           // 0..1 -> lateLevel (Hall: 0.39)
+    double size = 0.3143;         // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 16 ms / 7)
+    double dark = 0.16667;      // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
+    double hp = 0.15;             // 0..1 -> out HP + in-loop HP 20..500 Hz (Hall: 0.15)
+    // Character controls (bit-identity defaults in parens).
+    double bits = 1.0;            // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit stock)
+    double noise = 0.0;           // 0..1 dither floor, 0 = shaped/clean floor (default), 1 = full 12-bit TPDF floor
+    double drive = 0.0;           // 0..1 -> +0..+12 dB
+    double width = 1.0;           // 0..1 M/S fold (1 = stock)
+    double rate48 = 0.0;          // 0/1 -> 24k/48k internal (0 = 24 kHz stock)
+    double modRate = 0.05;        // 0.01..1.0 Hz (real-unit, like rackDelayModRate)
+    double modDepth = 0.0;        // 0..1, 0 = off (stock)
+    // The Hifi latch (0/1, default 0 = vintage). On each toggle it re-seeds the
+    // four fidelity params (rate48/bits/noise/hp) to the hifi preset; after the
+    // latch the knobs stay free (see setParams). 1 = 48k/24-bit/clean/20 Hz,
+    // 0 = 24k/12-bit/80 Hz vintage floor.
+    double hifi = 0.0;
+  };
+
+  // The 0..1 re-seed values a mode's preset maps to on the nine continuous
+  // fields (see presetForMode). The UI pushes these on a mode change so the
+  // knob positions reflect the loaded preset; setParams() uses them to keep
+  // the EXACT preset DSP values while the fields sit at their re-seed
+  // positions (modeChanged + the presetActive path). dark/hp are simple
+  // linear maps, so the preset stores them directly (no inverse needed).
+  struct Preset9 {
+    double decay, damp, pre, diffuse, early, late, size, dark, hp;
+  };
+  static Preset9 presetForMode(int mode);
+  // The raw per-mode preset table (public so the IR-dump test can drive the
+  // engine directly at each mode's exact values with a seeded dither; the
+  // lookup itself is stateless, so this is a visibility-only change). The
+  // full `Mode` definition follows below; this forward-declares it so the
+  // reference can appear here.
+  struct Mode;
+  static const Mode& presetTable(int mode);
+  // True when the mode index differs between two param sets.
+  static bool modeChanged(const Params& a, const Params& b);
+
+  struct Mode {
+    float preDelayMs;
+    float hfDampHz;
+    int numCombs;
+    float feedback;
+    float allpassFeedback;
+    int earlyPattern;
+    float earlyLevel;
+    float lateLevel;
+    float baseDelayMs;
+    // tone3000: per-mode base-delay multiplier (internal, NOT a knob):
+    // baseDelayMs = (5 + 35*size) * baseDelayScale, so a mode can express
+    // "12 combs at 6 ms" (Plate: size 1.0, scale 0.15) that the 5..40 ms
+    // knob range alone cannot. 1.0 = every other mode.
+    float baseDelayScale;
+    float dark;  // tone3000: 0..1 dark target (out LP + in-loop curve)
+    float hp;    // tone3000: 0..1 hp target (out HP + in-loop HP)
+    // tone3000: per-mode 64-line FDN diffusion mix (Cathedral: 0.70, all
+    // other modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
+    float fdnLevel;
+    // tone3000: per-mode shimmer-tail mix (Ambient: 0.50, all other modes 0).
+    // Internal (NOT a knob); 0 = stage off (bit-identical).
+    float shimmerLevel;
+    // tone3000: per-mode modulated Dattorro figure-eight tank mix (Hall: 0.70,
+    // all other modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
+    float hallTankLevel;
+    // tone3000: per-mode digital-spring reverb mix (Spring: 1.0, all other
+    // modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
+    float springLevel;
+  };
+
+  void prepare(double sampleRate);
+  void reset();
+  void setParams(const Params& params);
+  void process(juce::AudioBuffer<float>& buffer);
+  int latencySamples() const;
+  const Params& params() const { return params_; }
+  bool ready() const { return prepared_; }
+
+ private:
+  // Map the nine 0..1 fields to the DSP units (used when a knob moves).
+  void remapFromFields(const Params& p);
+  // Load a preset's EXACT values into the mapped DSP state and remember the
+  // preset's 0..1 re-seed values.
+  void loadPreset(int mode);
+  // True when p's nine fields sit at the last loaded preset's re-seed
+  // positions (so the exact preset values stay in force).
+  bool fieldsAtPreset(const Params& p) const;
+
+  wetverbbuf::ReverbBuffer reverb_;
+  juce::AudioBuffer<float> wetScratch_;  // stereo wet output for the DSP call
+
+  // Mapped DSP state (the values processStereo() actually runs with).
+  float preDelayMs_ = 17.0f;
+  float hfDampHz_ = 7500.0f;
+  int numCombs_ = 4;
+  float feedback_ = 0.62f;
+  float allpassFeedback_ = 0.64f;
+  int earlyPattern_ = 0;
+  // tone3000: 0 = legacy earlyPattern burst, 1 = discrete image-source taps
+  // (Room mode). Internal (not a knob); set per mode by loadPreset().
+  int earlyStyle_ = 0;
+  float earlyLevel_ = 0.26f;
+  float lateLevel_ = 0.33f;
+  float baseDelayMs_ = 7.0f;
+  float dark_ = 0.16667f;  // tone3000: effective 0..1 dark (mode re-seedable)
+  float hp_ = 0.05f;     // tone3000: effective 0..1 hp (mode re-seedable)
+  // tone3000: per-mode stage levels (internal, not knobs); set by
+  // loadPreset(). 0 = stage off (bit-identical).
+  float fdnLevel_ = 0.0f;
+  float shimmerLevel_ = 0.0f;
+  // tone3000: Hall modulated-tank mix (mode 5 = 0.70, rest 0); set by
+  // loadPreset(). 0 = stage off (bit-identical).
+  float hallTankLevel_ = 0.0f;
+  // tone3000: Spring digital-spring mix (mode 6 = 1.0, rest 0); set by
+  // loadPreset(). 0 = stage off (bit-identical).
+  float springLevel_ = 0.0f;
+
+  // tone3000: engine morph targets recomputed on every setParams(); the
+  // engine glides toward them per internal sample.
+  float inLoopHpA_ = 0.0f;  // in-loop low-end damping 1-pole HP coefficient
+  float wetTrim_ = 1.0f;    // sqrt(8.0 / numCombs) wet-bus scale
+
+  int lastMode_ = 5;
+  bool presetActive_ = true;  // mapped state holds the exact preset values
+  Preset9 presetFields_{};    // the 0..1 re-seed values of lastMode_
+  double internalRate_ = 24000.0;  // tracks params_.rate48 for the switch
+  // The Hifi latch: tracks params_.hifi so setParams() re-seeds the four
+  // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)
+  // while a no-op toggle leaves them alone. 0 (default) = vintage.
+  double lastHifi_ = 0.0;
+  Params params_;
+  bool prepared_ = false;
+};

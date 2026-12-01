@@ -11,6 +11,7 @@
 #include "TapeEcho.h"
 #include "ChainBlock.h"
 #include "Processor.h"
+#include "model/ChainState.h"
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -202,6 +203,7 @@ TEST(RackDelayTest, ParamsClamp) {
   p.modRate = 999.0;
   p.modDepth = -2.0;
   p.noise = -2.0;
+  p.hifi = 7.0;
   d.setParams(p);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
   EXPECT_DOUBLE_EQ(d.params().level1, 0.0);
@@ -225,11 +227,75 @@ TEST(RackDelayTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().modRate, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 0.0);
   EXPECT_DOUBLE_EQ(d.params().noise, 0.0);
+  // The Hifi latch normalizes to 0/1; 7.0 -> 1 (ON).
+  EXPECT_DOUBLE_EQ(d.params().hifi, 1.0);
 }
 
 TEST(RackDelayTest, ZeroLatency) {
   RackDelay d;
   EXPECT_EQ(d.latencySamples(), 0);
+}
+
+// tone3000 (Hifi latch): the Hifi button is a one-shot fidelity latch. Toggling
+// it re-seeds the four fidelity params (rate48/bits/high/noise) to the hifi
+// preset; after the latch the knobs stay free (a manual move is NOT
+// overridden); toggling again re-seeds again. The re-seed lands in the stored
+// block state (the same fields the UI knobs and the save serialization read).
+TEST(RackDelayTest, HifiLatchReseedsFidelityParams) {
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Read the stored block state the same way the UI does: getChainState's
+  // var parsed into a ChainState, then findBlock. Re-parsed after every
+  // setBlockParam (each returns a fresh snapshot).
+  auto readBlock = [&proc, &id]() -> const t3k::ui::ChainItem* {
+    auto state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    return state.findBlock(id);
+  };
+  const t3k::ui::ChainItem* block = readBlock();
+  ASSERT_NE(block, nullptr);
+
+  // Fresh block: hifi = 0 (vintage), stock defaults (80 Hz HP = 1/3).
+  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
+
+  // hifi 0 -> 1: re-seed to the transparent preset (48k / 24-bit / clean / 20 Hz).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayHifi", 1.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);
+
+  // The latch leaves the knobs free: a manual Bits move is NOT overridden.
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayBits", 2.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 2.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 1.0);  // hifi unchanged
+
+  // hifi 1 -> 0 -> 1: the latch re-seeds the four params again (bits back to 3,
+  // high back to the 80 Hz stock default on the way down, 20 Hz on the way up).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayHifi", 0.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayHifi", 1.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);
 }
 
 // --- Width (M/S fold of the wet, mirrors the conv reverb's Width) ----------

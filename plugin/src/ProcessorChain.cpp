@@ -383,7 +383,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // The overdrive is a replace-in-place drive (you want the pedal's output,
   // not a blend with the dry signal), so it starts fully wet too. The FET
   // Compressor is an inline gain block (like the compressor), so 100% wet.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::BbdDelay || kind == EffectKind::StudioCompressor) ? 1.0f : 0.5f;
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::BbdDelay || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -1569,6 +1569,29 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double retroReverbBass = 0.5, retroReverbModRate = 0.25, retroReverbModDepth = 0.4;
     double retroReverbDirt = 0.0, retroReverbWidth = 0.5;
 
+    // RackReverb (EffectKind::RackReverb) -- 80s studio-rack reverb. The mode
+    // is a preset loader; the continuous fields default to the mode-5 (Hall)
+    // preset values, the character controls to their bit-identity
+    // defaults (see ChainBlock.h).
+    int rackReverbMode = 5;
+    double rackReverbDecay = 0.8143;
+    double rackReverbDamp = 0.5;
+    double rackReverbPre = 0.3125;
+    double rackReverbDiffuse = 0.70;
+    double rackReverbEarly = 0.22;
+    double rackReverbLate = 0.39;
+    double rackReverbSize = 0.3143;
+    double rackReverbBits = 1.0;
+    double rackReverbNoise = 0.0;
+    double rackReverbDark = 0.16667;
+    double rackReverbHp = 0.15;
+    double rackReverbDrive = 0.0;
+    double rackReverbWidth = 1.0;
+    double rackReverbRate48 = 0.0;
+    double rackReverbModRate = 0.05;
+    double rackReverbModDepth = 0.0;
+    double rackReverbHifi = 0.0;
+
     // StudioCompressor (EffectKind::StudioCompressor) -- 8-character studio comp.
     // The block starts in OPTO (mode 0): ratio/attack/release are the additive
     // OPTO controls whose factory default is the RIGHT end (1.0) = the original
@@ -1644,6 +1667,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
     double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
     double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
+    double rackDelayHifi = 0.0;          // 0/1: the Hifi latch
 
     // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
     double springSize = 0.5, springResonance = 0.65, springDamping = 0.4;
@@ -1951,6 +1975,25 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.rackDelayModRate = block->rackDelayModRate;
           row.rackDelayModDepth = block->rackDelayModDepth;
           row.rackDelayNoise = block->rackDelayNoise;
+          row.rackDelayHifi = block->rackDelayHifi;
+          row.rackReverbMode = block->rackReverbMode;
+          row.rackReverbDecay = block->rackReverbDecay;
+          row.rackReverbDamp = block->rackReverbDamp;
+          row.rackReverbPre = block->rackReverbPre;
+          row.rackReverbDiffuse = block->rackReverbDiffuse;
+          row.rackReverbEarly = block->rackReverbEarly;
+          row.rackReverbLate = block->rackReverbLate;
+          row.rackReverbSize = block->rackReverbSize;
+          row.rackReverbBits = block->rackReverbBits;
+          row.rackReverbNoise = block->rackReverbNoise;
+          row.rackReverbDark = block->rackReverbDark;
+          row.rackReverbHp = block->rackReverbHp;
+          row.rackReverbDrive = block->rackReverbDrive;
+          row.rackReverbWidth = block->rackReverbWidth;
+          row.rackReverbRate48 = block->rackReverbRate48;
+          row.rackReverbModRate = block->rackReverbModRate;
+          row.rackReverbModDepth = block->rackReverbModDepth;
+          row.rackReverbHifi = block->rackReverbHifi;
           row.springSize = block->springSize;
           row.springResonance = block->springResonance;
           row.springDamping = block->springDamping;
@@ -2338,6 +2381,25 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("rackDelayModRate", row.rackDelayModRate);
         params->setProperty("rackDelayModDepth", row.rackDelayModDepth);
         params->setProperty("rackDelayNoise", row.rackDelayNoise);
+        params->setProperty("rackDelayHifi", row.rackDelayHifi);
+        params->setProperty("rackReverbMode", row.rackReverbMode);
+        params->setProperty("rackReverbDecay", row.rackReverbDecay);
+        params->setProperty("rackReverbDamp", row.rackReverbDamp);
+        params->setProperty("rackReverbPre", row.rackReverbPre);
+        params->setProperty("rackReverbDiffuse", row.rackReverbDiffuse);
+        params->setProperty("rackReverbEarly", row.rackReverbEarly);
+        params->setProperty("rackReverbLate", row.rackReverbLate);
+        params->setProperty("rackReverbSize", row.rackReverbSize);
+        params->setProperty("rackReverbBits", row.rackReverbBits);
+        params->setProperty("rackReverbNoise", row.rackReverbNoise);
+        params->setProperty("rackReverbDark", row.rackReverbDark);
+        params->setProperty("rackReverbHp", row.rackReverbHp);
+        params->setProperty("rackReverbDrive", row.rackReverbDrive);
+        params->setProperty("rackReverbWidth", row.rackReverbWidth);
+        params->setProperty("rackReverbRate48", row.rackReverbRate48);
+        params->setProperty("rackReverbModRate", row.rackReverbModRate);
+        params->setProperty("rackReverbModDepth", row.rackReverbModDepth);
+        params->setProperty("rackReverbHifi", row.rackReverbHifi);
         params->setProperty("springSize", row.springSize);
         params->setProperty("springResonance", row.springResonance);
         params->setProperty("springDamping", row.springDamping);
@@ -2977,7 +3039,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioCompressorSag" || param == "studioCompressorZeroLatency" || param == "studioCompressorScHp" || param == "studioCompressorEqLowFreq" || param == "studioCompressorEqLowGain" || param == "studioCompressorEqMidFreq" || param == "studioCompressorEqMidGain" || param == "studioCompressorEqMidQ" || param == "studioCompressorEqHighFreq" || param == "studioCompressorEqHighGain" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRate" || param == "tapeEchoIntensity" || param == "tapeEchoInput" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoNoise" || param == "tapeEchoHum" || param == "tapeEchoWow" || param == "tapeEchoBass" || param == "tapeEchoTreble" || param == "tapeEchoEchoLevel" || param == "tapeEchoReverbLevel" || param == "tapeEchoSpring" || param == "tapeEchoSync" || param == "tapeEchoEchoPan" || param == "tapeEchoReverbPan" || param == "tapeEchoDwell" || param == "tapeEchoSpringSize" || param == "tapeEchoSpringDecay" || param == "tapeEchoSpringDark" || param == "tapeEchoSpringDiffuse" || param == "tapeEchoWidth" || param == "tapeEchoDetune" || param == "rackDelayTime" || param == "rackDelayLevel1" || param == "rackDelayFeedback" || param == "rackDelayDrive" || param == "rackDelayHigh" || param == "rackDelayDark" || param == "rackDelayBits" || param == "rackDelayWidth" || param == "rackDelayTime2" || param == "rackDelayLevel2" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTime3" || param == "rackDelayLevel3" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayModRate" || param == "rackDelayModDepth" || param == "rackDelayNoise" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "springReverbMode" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioCompressorSag" || param == "studioCompressorZeroLatency" || param == "studioCompressorScHp" || param == "studioCompressorEqLowFreq" || param == "studioCompressorEqLowGain" || param == "studioCompressorEqMidFreq" || param == "studioCompressorEqMidGain" || param == "studioCompressorEqMidQ" || param == "studioCompressorEqHighFreq" || param == "studioCompressorEqHighGain" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRate" || param == "tapeEchoIntensity" || param == "tapeEchoInput" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoNoise" || param == "tapeEchoHum" || param == "tapeEchoWow" || param == "tapeEchoBass" || param == "tapeEchoTreble" || param == "tapeEchoEchoLevel" || param == "tapeEchoReverbLevel" || param == "tapeEchoSpring" || param == "tapeEchoSync" || param == "tapeEchoEchoPan" || param == "tapeEchoReverbPan" || param == "tapeEchoDwell" || param == "tapeEchoSpringSize" || param == "tapeEchoSpringDecay" || param == "tapeEchoSpringDark" || param == "tapeEchoSpringDiffuse" || param == "tapeEchoWidth" || param == "tapeEchoDetune" || param == "rackDelayTime" || param == "rackDelayLevel1" || param == "rackDelayFeedback" || param == "rackDelayDrive" || param == "rackDelayHigh" || param == "rackDelayDark" || param == "rackDelayBits" || param == "rackDelayWidth" || param == "rackDelayTime2" || param == "rackDelayLevel2" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTime3" || param == "rackDelayLevel3" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayModRate" || param == "rackDelayModDepth" || param == "rackDelayNoise" || param == "rackDelayHifi" || param == "rackReverbMode" || param == "rackReverbDecay" || param == "rackReverbDamp" || param == "rackReverbPre" || param == "rackReverbDiffuse" || param == "rackReverbEarly" || param == "rackReverbLate" || param == "rackReverbSize" || param == "rackReverbBits" || param == "rackReverbNoise" || param == "rackReverbDark" || param == "rackReverbHp" || param == "rackReverbDrive" || param == "rackReverbWidth" || param == "rackReverbRate48" || param == "rackReverbModRate" || param == "rackReverbModDepth" || param == "rackReverbHifi" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "springReverbMode" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -2998,7 +3060,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "springReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "springReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayHifi" || param == "rackReverbMode" || param == "rackReverbHifi" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -3527,6 +3589,93 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "rackDelayNoise") {
     block->rackDelayNoise = juce::jlimit(0.0, 1.0, value);
     block->rackDelay.setParams(block->rackDelayParams());
+  } else if (param == "rackDelayHifi") {
+    block->rackDelayHifi = (value >= 0.5) ? 1.0 : 0.0;
+    // The Hifi latch: re-seed the four fidelity block fields to the hifi preset
+    // so the knob positions (and the serialized state) reflect the loaded
+    // values, mirroring openModeMenu's mode re-seed push. After the latch the
+    // knobs stay free (a later manual knob move is not overridden).
+    if (block->rackDelayHifi >= 0.5) {
+      block->rackDelayRate48 = 1.0;     // 48 kHz internal
+      block->rackDelayBits = 3.0;       // 24-bit detent
+      block->rackDelayHigh = 0.0;       // 20 Hz
+      block->rackDelayNoise = 0.0;      // clean floor
+    } else {
+      block->rackDelayRate48 = 0.0;     // 24 kHz internal
+      block->rackDelayBits = 1.0;       // 12-bit detent
+      block->rackDelayHigh = 1.0 / 3.0; // 80 Hz (the chain's stock HP default)
+      block->rackDelayNoise = 0.0;      // clean floor
+    }
+    block->rackDelay.setParams(block->rackDelayParams());
+  } else if (param == "rackReverbMode") {
+    block->rackReverbMode = juce::jlimit(0, RackReverb::kNumModes - 1, (int)value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbDecay") {
+    block->rackReverbDecay = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbDamp") {
+    block->rackReverbDamp = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbPre") {
+    block->rackReverbPre = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbDiffuse") {
+    block->rackReverbDiffuse = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbEarly") {
+    block->rackReverbEarly = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbLate") {
+    block->rackReverbLate = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbSize") {
+    block->rackReverbSize = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbBits") {
+    block->rackReverbBits = juce::jlimit(0.0, 3.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbNoise") {
+    block->rackReverbNoise = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbDark") {
+    block->rackReverbDark = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbHp") {
+    block->rackReverbHp = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbDrive") {
+    block->rackReverbDrive = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbWidth") {
+    block->rackReverbWidth = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbRate48") {
+    block->rackReverbRate48 = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbModRate") {
+    block->rackReverbModRate = juce::jlimit(0.01, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbModDepth") {
+    block->rackReverbModDepth = juce::jlimit(0.0, 1.0, value);
+    block->rackReverb.setParams(block->rackReverbParams());
+  } else if (param == "rackReverbHifi") {
+    block->rackReverbHifi = (value >= 0.5) ? 1.0 : 0.0;
+    // The Hifi latch: re-seed the four fidelity block fields to the hifi preset
+    // so the knob positions (and the serialized state) reflect the loaded
+    // values, mirroring openModeMenu's mode re-seed push. After the latch the
+    // knobs stay free (a later manual knob move is not overridden).
+    if (block->rackReverbHifi >= 0.5) {
+      block->rackReverbRate48 = 1.0;   // 48 kHz internal
+      block->rackReverbBits = 3.0;     // 24-bit detent
+      block->rackReverbNoise = 0.0;    // clean floor
+      block->rackReverbHp = 0.0;       // 20 Hz
+    } else {
+      block->rackReverbRate48 = 0.0;   // 24 kHz internal
+      block->rackReverbBits = 1.0;     // 12-bit detent
+      block->rackReverbNoise = 0.0;    // clean floor
+      block->rackReverbHp = 0.125;     // 80 Hz vintage floor
+    }
+    block->rackReverb.setParams(block->rackReverbParams());
   } else if (param == "springSize") {
     block->springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, value);
     block->springReverb.setParams(block->springReverbParams());

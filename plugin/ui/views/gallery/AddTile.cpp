@@ -25,6 +25,7 @@ const char* addLeafLabel(const char* kind) {
   if (kind == "oceanReverb") return "Ocean Reverb";
   if (kind == "convolution") return "Convolver";
   if (kind == "retroreverb") return "Retro Reverb";
+  if (kind == "rackreverb") return "Rack Reverb";
   if (kind == "studioreverb") return "Studio Reverb";
   if (kind == "chorus") return "Chorus";
   if (kind == "tremolo") return "Tremolo";

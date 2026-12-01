@@ -223,10 +223,11 @@ inline constexpr const char* kPreamp =
 inline constexpr const char* kPreampTube =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10.5a3 3 0 0 1 6 0V17a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1Z"/><path d="M12 3v3.5"/><path d="M9.5 21v-3M12 21v-3M14.5 21v-3"/></svg>)svg";
 
-// The 80s studio rack delay (Rack Delay block): a wide low rack slab with
-// flange screws, two control knobs, and the repeating-signal dash motif.
 inline constexpr const char* kRackDelay =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="6.4" width="20.8" height="11.2" rx="1.6"/><circle cx="4.2" cy="9.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="4.2" cy="14.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="19.8" cy="9.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="19.8" cy="14.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="8" cy="12" r="1.5" fill="#ffffff" stroke="none"/><circle cx="11.6" cy="12" r="1.5" fill="#ffffff" stroke="none"/><path d="M14 12h2"/><path d="M16.8 12h1.1"/></svg>)svg";
+
+inline constexpr const char* kRackReverb =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="6.4" width="20.8" height="11.2" rx="1.6"/><circle cx="4.4" cy="9.5" r="0.85" fill="#ffffff" stroke="none"/><circle cx="4.4" cy="14.5" r="0.85" fill="#ffffff" stroke="none"/><path d="M8 11.2c1.4-1.1 3.4-1.1 4.8 0"/><path d="M7.2 13.8c2-1.5 4.6-1.5 6.6 0"/><path d="M16 15h1.4"/><path d="M19 13.2v1.5"/><path d="M17.2 15l1.7-1.9"/></svg>)svg";
 
 inline constexpr const char* kReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 20.2 7.55v9.9L12 22.4l-8.2-4.95v-9.9z"/><path d="M12 7.2 16.85 10.05v4.9L12 17.8l-4.85-2.85v-4.9z" stroke-width="1.6"/></svg>)svg";
@@ -255,9 +256,11 @@ inline constexpr const char* kShimmerDelay =
 inline constexpr const char* kSpaces =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 21V4.6L7.2 6.2V21z" fill="#ffffff" stroke="none"/><path d="M21.2 21V4.6L16.8 6.2V21z" fill="#ffffff" stroke="none"/><path d="M9.8 21v-6.5h4.4V21z" fill="#ffffff" stroke="none"/><circle cx="12" cy="9.2" r="1.4" fill="#ffffff" stroke="none"/></svg>)svg";
 
+inline constexpr const char* kSpringReverb =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 12.5c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 17c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/></svg>)svg";
 
 inline constexpr const char* kTapeDelay =
-    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.3" cy="9.5" r="2.2"/><circle cx="15.7" cy="9.5" r="2.2"/><circle cx="8.3" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><circle cx="15.7" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><path d="M8.3 11.7 Q12 13.1 15.7 11.7" stroke-width="1.6"/></svg>)svg";
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.3" cy="9.5" r="2.2"/><circle cx="15.7" cy="9.5" r="2.2"/><circle cx="8.3" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><circle cx="15.7" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><path d="M8.3 11.7 Q12 13.1 15.7 11.7" stroke-width="1.6"/><circle cx="12" cy="17" r="1.5" fill="#ffffff" stroke="none"/></svg>)svg";
 
 inline constexpr const char* kTb_fuzz =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.6" y="1.8" width="10.8" height="20.4" rx="1.6"/><circle cx="9.6" cy="6.4" r="1.2" fill="#ffffff" stroke="none"/><circle cx="14.4" cy="6.4" r="1.2" fill="#ffffff" stroke="none"/><circle cx="12" cy="10.6" r="0.8" fill="#ffffff" stroke="none"/><circle cx="12" cy="17.4" r="1" fill="#ffffff" stroke="none"/></svg>)svg";
@@ -514,6 +517,9 @@ inline constexpr const char* kPreampTubeNode =
 inline constexpr const char* kRackDelayNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="7.4" width="20.8" height="9.2" rx="1.6"/><circle cx="4.2" cy="12" r="0.85" fill="#ffffff" stroke="none"/><circle cx="19.8" cy="12" r="0.85" fill="#ffffff" stroke="none"/><circle cx="7.6" cy="12" r="1.4" fill="#ffffff" stroke="none"/><circle cx="11" cy="12" r="1.4" fill="#ffffff" stroke="none"/><path d="M13.8 12h2"/><path d="M16.9 12h1"/></svg>)svg";
 
+inline constexpr const char* kRackReverbNode =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="7.4" width="20.8" height="9.2" rx="1.6"/><circle cx="4.4" cy="12" r="0.85" fill="#ffffff" stroke="none"/><path d="M8 11.4c1.6-1.2 3.8-1.2 5.4 0"/><path d="M8 13.8c2-1.5 4.6-1.5 6.6 0"/><path d="M17.4 14.6l1.4-1.5"/></svg>)svg";
+
 inline constexpr const char* kReverbNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 20.2 7.55v9.9L12 22.4l-8.2-4.95v-9.9z"/><path d="M12 7.2 16.85 10.05v4.9L12 17.8l-4.85-2.85v-4.9z" stroke-width="1.6"/></svg>)svg";
 
@@ -541,9 +547,11 @@ inline constexpr const char* kShimmerDelayNode =
 inline constexpr const char* kSpacesNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 21V4.6L7.2 6.2V21z" fill="#ffffff" stroke="none"/><path d="M21.2 21V4.6L16.8 6.2V21z" fill="#ffffff" stroke="none"/><path d="M9.8 21v-6.5h4.4V21z" fill="#ffffff" stroke="none"/><circle cx="12" cy="9.2" r="1.4" fill="#ffffff" stroke="none"/></svg>)svg";
 
+inline constexpr const char* kSpringReverbNode =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 12.5c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 17c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/></svg>)svg";
 
 inline constexpr const char* kTapeDelayNode =
-    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.3" cy="9.5" r="2.2"/><circle cx="15.7" cy="9.5" r="2.2"/><circle cx="8.3" cy="9.5" r="0.8" fill="#ffffff" stroke="none"/><circle cx="15.7" cy="9.5" r="0.8" fill="#ffffff" stroke="none"/></svg>)svg";
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.3" cy="9.5" r="2.2"/><circle cx="15.7" cy="9.5" r="2.2"/><circle cx="8.3" cy="9.5" r="0.8" fill="#ffffff" stroke="none"/><circle cx="15.7" cy="9.5" r="0.8" fill="#ffffff" stroke="none"/><circle cx="12" cy="17" r="1.7" fill="#ffffff" stroke="none"/></svg>)svg";
 
 inline constexpr const char* kTb_fuzzNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.6" y="1.8" width="10.8" height="20.4" rx="1.6"/><circle cx="9.6" cy="6.4" r="1.3" fill="#ffffff" stroke="none"/><circle cx="14.4" cy="6.4" r="1.3" fill="#ffffff" stroke="none"/><circle cx="12" cy="17.4" r="1.1" fill="#ffffff" stroke="none"/></svg>)svg";
@@ -658,6 +666,7 @@ inline constexpr Entry kTable[] = {
     {"preamp", kPreamp, kPreampNode},
     {"preamp-tube", kPreampTube, kPreampTubeNode},
     {"rack-delay", kRackDelay, kRackDelayNode},
+    {"rack-reverb", kRackReverb, kRackReverbNode},
     {"reverb", kReverb, kReverbNode},
     {"rl_distortion", kRl_distortion, kRl_distortionNode},
     {"room-reverb", kRoomReverb, kRoomReverbNode},
@@ -667,6 +676,7 @@ inline constexpr Entry kTable[] = {
     {"se-delay", kSeDelay, kSeDelayNode},
     {"shimmer-delay", kShimmerDelay, kShimmerDelayNode},
     {"spaces", kSpaces, kSpacesNode},
+    {"spring-reverb", kSpringReverb, kSpringReverbNode},
     {"tape-delay", kTapeDelay, kTapeDelayNode},
     {"tb_fuzz", kTb_fuzz, kTb_fuzzNode},
     {"tremolo", kTremolo, kTremoloNode},

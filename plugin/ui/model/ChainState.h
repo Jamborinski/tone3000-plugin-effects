@@ -232,6 +232,7 @@ struct ChainItem {
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
+  double rackDelayHifi = 0.0;          // 0/1: the Hifi latch
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1
@@ -250,6 +251,27 @@ struct ChainItem {
   double retroReverbModDepth = 0.4;  // 0..1
   double retroReverbDirt = 0.0;      // 0..1
   double retroReverbWidth = 0.5;   // 0..1 (M/S width)
+  // RackReverb (EffectKind::RackReverb): 80s studio-rack reverb. The mode is
+  // a preset loader; the continuous fields default to the mode-5 (Hall)
+  // preset values, the character controls to bit-identity defaults.
+  int rackReverbMode = 5;           // 0..5 (RackReverb::kNumModes)
+  double rackReverbDecay = 0.8143;   // 0..1
+  double rackReverbDamp = 0.5;            // 0..1
+  double rackReverbPre = 0.3125;     // 0..1
+  double rackReverbDiffuse = 0.70;        // 0..1
+  double rackReverbEarly = 0.22;          // 0..1
+  double rackReverbLate = 0.39;           // 0..1
+  double rackReverbSize = 0.3143;     // 0..1
+  double rackReverbBits = 1.0;            // 0..3 detent
+  double rackReverbNoise = 0.0;           // 0..1 (0 = shaped/clean floor, default)
+  double rackReverbDark = 0.16667;     // 0..1
+  double rackReverbHp = 0.15;            // 0..1
+  double rackReverbDrive = 0.0;           // 0..1
+  double rackReverbWidth = 1.0;           // 0..1
+  double rackReverbRate48 = 0.0;          // 0/1
+  double rackReverbModRate = 0.05;        // 0.01..1.0 Hz (real-unit)
+  double rackReverbModDepth = 0.0;        // 0..1
+  double rackReverbHifi = 0.0;            // 0/1: the Hifi latch
   // StudioCompressor (EffectKind::StudioCompressor): 8-character studio comp.
   int studioCompressorMode = 0;          // 0..7 (StudioCompressor::kNumModes)
   double studioCompressorThreshold = 0.5; // 0..1

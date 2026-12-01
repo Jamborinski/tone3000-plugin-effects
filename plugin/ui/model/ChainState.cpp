@@ -259,6 +259,9 @@ ChainItem parseItem(const juce::var& v) {
     // Back-compat: pre-noise saves carry no property -> noise 0 (fully
     // shaped, the clean floor).
     item.rackDelayNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayNoise", 0.0));
+    // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
+    // vintage), so an old chain is sonically unchanged.
+    item.rackDelayHifi = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayHifi", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));
@@ -279,6 +282,31 @@ ChainItem parseItem(const juce::var& v) {
     item.retroReverbModDepth = num(v["params"], "retroReverbModDepth", 0.4);
     item.retroReverbDirt = num(v["params"], "retroReverbDirt", 0.0);
     item.retroReverbWidth = num(v["params"], "retroReverbWidth", 0.5);
+    // RackReverb block controls: the 6-preset selector (a preset loader) +
+    // the 7 continuous fields (defaults = the mode-5 Hall preset values) +
+    // the character controls (bit-identity defaults).
+    item.rackReverbMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(RackReverb::kNumModes) - 1.0,
+        num(v["params"], "rackReverbMode", 5)));
+    item.rackReverbDecay = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDecay", 0.8143));
+    item.rackReverbDamp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDamp", 0.5));
+    item.rackReverbPre = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbPre", 0.3125));
+    item.rackReverbDiffuse = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDiffuse", 0.70));
+    item.rackReverbEarly = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbEarly", 0.22));
+    item.rackReverbLate = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbLate", 0.39));
+    item.rackReverbSize = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbSize", 0.3143));
+    item.rackReverbBits = juce::jlimit(0.0, 3.0, num(v["params"], "rackReverbBits", 1.0));
+    item.rackReverbNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbNoise", 0.0));
+    item.rackReverbDark = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDark", 0.16667));
+    item.rackReverbHp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHp", 0.15));
+    item.rackReverbDrive = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDrive", 0.0));
+    item.rackReverbWidth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbWidth", 1.0));
+    item.rackReverbRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbRate48", 0.0));
+    item.rackReverbModRate = juce::jlimit(0.01, 1.0, num(v["params"], "rackReverbModRate", 0.05));
+    item.rackReverbModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbModDepth", 0.0));
+    // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
+    // vintage), so an old chain is sonically unchanged.
+    item.rackReverbHifi = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHifi", 0.0));
     // StudioCompressor block controls (params), all 0..1 except mode.
     item.studioCompressorMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(StudioCompressor::kNumModes) - 1.0,

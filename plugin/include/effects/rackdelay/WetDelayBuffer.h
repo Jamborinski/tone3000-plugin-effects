@@ -1,5 +1,3 @@
-// DSP derived from yonie/wetdelay (MIT).
-
 #pragma once
 
 #include <vector>

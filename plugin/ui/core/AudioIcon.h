@@ -84,6 +84,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdrive;  // stompbox pedal-face art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverb;  // vintage-verb digital reverb
+  if (kind == EffectKind::RackReverb) return audio_icons::kRackReverb;  // the dedicated 80s studio-rack reverb art
   if (kind == EffectKind::StudioReverb) return audio_icons::kReverb;  // the plain reverb art (no dedicated studio icon yet)
   if (kind == EffectKind::SpringReverb) return custom_icons::kFxSpringReverb;  // dedicated spring-coil art
   if (kind == EffectKind::OceanReverb) return custom_icons::kFxOceanReverb;  // dedicated ocean-wave art
@@ -142,6 +143,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Volume) return audio_icons::kVolumeNode;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdriveNode;  // stompbox pedal-face node art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverbNode;  // vintage-verb digital reverb
+  if (kind == EffectKind::RackReverb) return audio_icons::kRackReverbNode;  // the dedicated 80s studio-rack reverb node art
   if (kind == EffectKind::StudioReverb) return audio_icons::kReverbNode;  // the plain reverb node art (no dedicated studio icon yet)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbdNode;  // the analog bucket-brigade delay node
   if (kind == EffectKind::RackDelay) return audio_icons::kRackDelayNode;  // the dedicated 80s studio-rack delay node
@@ -171,6 +173,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "bbdDelay") return audio_icons::kBbdNode;
   if (kind == "overdrive") return custom_icons::kFxOverdrive;
   if (kind == "retroreverb") return audio_icons::kReverbNode;
+  if (kind == "rackreverb") return audio_icons::kRackReverbNode;
   if (kind == "studioCompressor") return audio_icons::kCompressorNode;
   if (kind == "studioreverb") return audio_icons::kReverbNode;
   if (kind == "chorus") return custom_icons::kFxChorus;

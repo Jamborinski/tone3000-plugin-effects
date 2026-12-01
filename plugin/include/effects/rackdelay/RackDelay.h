@@ -107,6 +107,11 @@ class RackDelay {
     // noise floor drops ~18 dB), 1 = pure TPDF dither (bit-identical to the
     // pre-noise path, the original 12-bit floor). Default 0 (cleanest).
     double noise = 0.0;
+    // The Hifi latch (0/1, default 0 = vintage). On each toggle it re-seeds the
+    // four fidelity params (rate48/bits/high/noise) to the hifi preset; after
+    // the latch the knobs stay free (see setParams). 1 = 48k/24-bit/clean/20 Hz,
+    // 0 = 24k/12-bit/80 Hz (the chain's stock HP default).
+    double hifi = 0.0;
   };
 
   void prepare(double sampleRate);
@@ -140,5 +145,9 @@ class RackDelay {
   double internalRate_ = 24000.0;
   double sampleRate_ = 48000.0;
   bool prepared_ = false;
+  // The Hifi latch: tracks params_.hifi so setParams() re-seeds the four
+  // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)
+  // while a no-op toggle leaves them alone. 0 (default) = vintage.
+  double lastHifi_ = 0.0;
   Params params_;
 };

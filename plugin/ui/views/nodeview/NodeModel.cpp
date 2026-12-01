@@ -31,6 +31,10 @@ const Kind kKindOverdrive = {juce::Colour(240, 130, 50), nodeKindGlyph("overdriv
 // Retro Reverb: a warm purple-violet node (darker than the main Reverb) with the
 // reverb node art (kReverbNode) — it is a reverb, just a 22-mode vintage-verb engine.
 const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), nodeKindGlyph("retroreverb"), "Retro Rev"};
+// Rack Reverb: the reverb family colour (like the spring/ocean/studio reverbs
+// sharing the reverb colour with their own icons) with the reverb node art --
+// it is a reverb, just a 5-preset 80s rack engine (24 kHz core, 12-bit quant).
+const Kind kKindRackReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("rackreverb"), "Rack Rev"};
 // Studio Compressor: the compressor family colour (cyan = dynamics) with the
 // generic compressor node art -- like the FET comp sharing the family colour
 // with its own icon. It is a compressor, just an 8-character studio engine.
@@ -65,6 +69,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
   if (effectKind == "retroreverb") return kKindRetroReverb;
+  if (effectKind == "rackreverb") return kKindRackReverb;
   if (effectKind == "studioCompressor") return kKindStudioCompressor;
   if (effectKind == "studioreverb") return kKindStudioReverb;
   if (effectKind == "chorus") return kKindChorus;

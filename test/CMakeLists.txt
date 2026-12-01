@@ -54,6 +54,7 @@ target_sources(DspTests PRIVATE
     src/studio_comp_level_tests.cpp
     src/bbd_delay_tests.cpp
     src/rack_delay_tests.cpp
+    src/rack_reverb_tests.cpp
     src/chain_load_param_restore_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
@@ -116,6 +117,8 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/overdrive/Overdrive.cpp
     ../plugin/src/effects/retroreverb/RetroReVerb.cpp
     ../plugin/src/effects/retroreverb/hall.cpp
+    ../plugin/src/effects/rackreverb/RackReverb.cpp
+    ../plugin/src/effects/rackreverb/reverbbuffer.cpp
     ../plugin/src/effects/studiocompressor/StudioCompressor.cpp
     ../plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp
     ../plugin/src/effects/studioreverb/StudioReVerb.cpp
@@ -205,8 +208,9 @@ target_include_directories(DspTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studio_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/overdrive
-    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb
-    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
+${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb
+${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackreverb
+${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studiocompressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studiocompressor/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/studiocompressor/hardware

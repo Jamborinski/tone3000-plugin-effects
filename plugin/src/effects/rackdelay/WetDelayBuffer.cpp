@@ -1,5 +1,3 @@
-// DSP derived from yonie/wetdelay (MIT).
-
 #include "WetDelayBuffer.h"
 
 #include <algorithm>
