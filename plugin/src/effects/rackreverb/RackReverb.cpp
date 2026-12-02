@@ -158,7 +158,18 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      Small Room documents). M7-tuned
     //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-richplate.md.
-    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.55f, 0.0f, 0.45f, 0.30f}
+    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.55f, 0.0f, 0.45f, 0.30f},
+    // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
+    //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
+    //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
+    //      deep tail; long decay (feedback 0.90, T60 ~2.1 s = the 9-bed median);
+    //      the low-mid fill (fillLevel) carries the strong 31.5-500 Hz body and
+    //      dark 0.15 (6.5 kHz output LPF) darkens the top end to match the beds'
+    //      dark 8 kHz. Null-tuned against the user's "0.0 Deep Blue" reference
+    //      beds (9-bed set, 48 kHz, T60 0.12-5.50 s, median 2.12 s). M7-tuned
+    //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/ir_mean_residual.py
+    //      + BATCH-REPORT-oceanhall.md.
+    {25.0f, 8500.0f, 10, 0.90f, 0.82f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.20f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.50f, 0.50f}
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
@@ -213,7 +224,7 @@ static constexpr int kMaxEngineBlock = 8192;
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
-static constexpr float kModeGain[17] = {
+static constexpr float kModeGain[18] = {
     1.185484f,  //  0 Room               +1.4779 dB
     1.791929f,  //  1 Plate              +5.0664 dB (+2.5 nudge)
     1.185484f,  //  2 Chamber            +1.4779 dB
@@ -231,6 +242,7 @@ static constexpr float kModeGain[17] = {
     0.916137f,  // 14 B15 Spring         -0.7608 dB
     0.938687f,  // 15 Small Room         -0.5496 dB
     0.965858f,  // 16 Rich Plate          -0.3017 dB
+    0.737117f,  // 17 Ocean Hall          -2.6493 dB
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
@@ -273,6 +285,8 @@ const char* RackReverb::modeName(int mode) {
       return "Small Room";
     case 16:
       return "Rich Plate";
+    case 17:
+      return "Ocean Hall";
     default:
       return "Room";
   }
