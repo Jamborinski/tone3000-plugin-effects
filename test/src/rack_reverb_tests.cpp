@@ -468,6 +468,115 @@ static std::array<std::vector<float>, 2> renderEngineHfShelf(float gainDb) {
   return out;
 }
 
+// tone3000: direct-engine render for the tank user-LFO A/B. Full tank
+// (hallTankLevel 1.0) so the modulated 7-tap sum is the dominant signal.
+// setTankModulation(rate, depth) is the only thing that varies.
+static std::array<std::vector<float>, 2> renderEngineTankMod(double rate, float depth) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);
+  reverb.setOutputFilters(92.0f, 7500.0f);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+  reverb.setTankModulation(rate, depth);
+  const int n = 24000;  // 0.5 s @48k: past the tank's ~100 ms loop tail
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+  }
+  std::array<std::vector<float>, 2> out;
+  out[0].resize(static_cast<size_t>(n));
+  out[1].resize(static_cast<size_t>(n));
+  reverb.processStereo(in.data(), out[0].data(), in.data(), out[1].data(), n,
+                        25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0, 0.22f,
+                        0.39f, 18.0f, 0.05f, 0.8944f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+  return out;
+}
+
+// tone3000: direct-engine render for the spring user-LFO A/B. Full spring
+// (springLevel 1.0) so the modulated loop is the dominant signal.
+// setSpringModulation(rate, depth) is the only thing that varies.
+static std::array<std::vector<float>, 2> renderEngineSpringMod(double rate, float depth) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);
+  reverb.setOutputFilters(92.0f, 7500.0f);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+  reverb.setSpringModulation(rate, depth);
+  const int n = 48000;  // 1 s @48k: past the spring's ~194 ms loop tail
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+  }
+  std::array<std::vector<float>, 2> out;
+  out[0].resize(static_cast<size_t>(n));
+  out[1].resize(static_cast<size_t>(n));
+  constexpr int kChunk = 4096;
+  for (int off = 0; off < n; off += kChunk) {
+    const int m = std::min(kChunk, n - off);
+    reverb.processStereo(in.data() + off, out[0].data() + off,
+                         in.data() + off, out[1].data() + off, m,
+                         0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0, 0.0f,
+                         1.0f, 5.0f, 0.05f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f);
+  }
+  return out;
+}
+
+// tone3000: the tank user-LFO is a 2nd additive layer on the 6 read taps.
+// depth 0 must be bit-identical to the no-modulation render (x + 0.0f == x),
+// and a non-zero depth must change the output (the LFO is live).
+TEST(RackReVerb, TankModulationBitIdentityAndLive) {
+  auto a = renderEngineTankMod(0.0, 0.0f);   // LFO off
+  auto b = renderEngineTankMod(0.2, 0.0f);   // rate set, depth 0 -> bit-identical
+  auto c = renderEngineTankMod(0.2, 0.5f);   // LFO on -> differs
+  double maxdiffAB = 0.0, maxdiffAC = 0.0;
+  for (int ch = 0; ch < 2; ++ch) {
+    for (size_t i = 0; i < a[ch].size(); ++i) {
+      const double dAB = static_cast<double>(std::abs(a[ch][i] - b[ch][i]));
+      const double dAC = static_cast<double>(std::abs(a[ch][i] - c[ch][i]));
+      maxdiffAB = std::max(maxdiffAB, dAB);
+      maxdiffAC = std::max(maxdiffAC, dAC);
+    }
+  }
+  std::cout << "[rackreverb] tank mod depth=0 maxdiff: " << maxdiffAB
+            << ", depth=0.5 maxdiff: " << maxdiffAC << "\n";
+  EXPECT_EQ(maxdiffAB, 0.0) << "tank user-LFO at depth 0 is not bit-identical";
+  EXPECT_GT(maxdiffAC, 0.0) << "tank user-LFO at depth 0.5 did not change the output";
+}
+
+// tone3000: the spring user-LFO drives the loop delay. depth 0 must be
+// bit-identical to the no-modulation render (lfo * 0 == 0), and a non-zero
+// depth must change the output (the LFO is live).
+TEST(RackReVerb, SpringModulationBitIdentityAndLive) {
+  auto a = renderEngineSpringMod(0.0, 0.0f);   // LFO off
+  auto b = renderEngineSpringMod(0.2, 0.0f);   // rate set, depth 0 -> bit-identical
+  auto c = renderEngineSpringMod(0.2, 0.5f);   // LFO on -> differs
+  double maxdiffAB = 0.0, maxdiffAC = 0.0;
+  for (int ch = 0; ch < 2; ++ch) {
+    for (size_t i = 0; i < a[ch].size(); ++i) {
+      const double dAB = static_cast<double>(std::abs(a[ch][i] - b[ch][i]));
+      const double dAC = static_cast<double>(std::abs(a[ch][i] - c[ch][i]));
+      maxdiffAB = std::max(maxdiffAB, dAB);
+      maxdiffAC = std::max(maxdiffAC, dAC);
+    }
+  }
+  std::cout << "[rackreverb] spring mod depth=0 maxdiff: " << maxdiffAB
+            << ", depth=0.5 maxdiff: " << maxdiffAC << "\n";
+  EXPECT_EQ(maxdiffAB, 0.0) << "spring user-LFO at depth 0 is not bit-identical";
+  EXPECT_GT(maxdiffAC, 0.0) << "spring user-LFO at depth 0.5 did not change the output";
+}
+
 // tone3000 (batch 3c): render a mode's reverb IR (impulse response) through
 // the REAL processor audio path (same creation path as renderModeRms): add
 // the RackReverb block, set ONLY the mode (the block defaults to mix = 1.0 =

@@ -567,6 +567,11 @@ void RackReverb::setParams(const Params& in) {
   // Sine-LFO comb read-tap wobble. modDepth = 0 keeps the engine
   // bit-identical (the modulation term is skipped entirely).
   reverb_.setCombModulation(combModRate_, combModDepth_);
+  // tone3000: the same modRate/modDepth also drive the tank read taps (Lush
+  // Plate / hybrid modes) and the spring loop (Spring / B15 Spring). Both are
+  // bit-identical at modDepth 0 and inert in modes without that stage.
+  reverb_.setTankModulation(combModRate_, combModDepth_);
+  reverb_.setSpringModulation(combModRate_, combModDepth_);
 }
 
 void RackReverb::process(juce::AudioBuffer<float>& buffer) {

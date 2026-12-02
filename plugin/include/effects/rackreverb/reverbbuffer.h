@@ -622,6 +622,19 @@ public:
         if (!prepared_) { outL = 0.0f; outR = 0.0f; return; }
         input_ = monoIn;
 
+        // tone3000: user-driven modulation LFO (a 2nd additive layer on the 6
+        // read taps; the internal random-walk + smear LFOs stay untouched).
+        // Advance the shared phase ONCE per sample here (processTank runs
+        // twice, once per tank, and both read the same value). depth 0 ->
+        // userLfo_ = +0.0f -> x + 0.0f == x (bit-identical).
+        if (userLfoRate_ > 0.0f) {
+            userLfoPhase_ += userLfoRate_ / static_cast<float>(rate_);
+            userLfoPhase_ -= std::floor(userLfoPhase_);
+        }
+        userLfo_ = (userLfoDepth_ > 0.0f)
+            ? std::sin(userLfoPhase_ * 6.283185307179586f) * userLfoDepth_
+            : 0.0f;
+
         // tone3000: save the other tank's cross-feed BEFORE this sample's
         // tanks overwrite their states (the figure-8 one-sample hand-off).
         const float rCross = R_.crossState;
@@ -667,6 +680,18 @@ public:
     {
         delayScale_ = std::max(0.05f, std::min(1.0f, s));
         if (prepared_) applyDelays();
+    }
+
+    // tone3000: user-driven modulation LFO (a 2nd additive layer on the 6
+    // read taps; the internal random-walk + smear LFOs stay on). rate in Hz
+    // (0 = off), depth 0..1 scaled to a max 30-sample peak (the internal
+    // walk+smear already use 4.5 samples; 4.5 + 30 < kModHeadroom 64).
+    // depth 0 -> +0.0f added to the taps (bit-identical).
+    void setModulation(double rateHz, float depth)
+    {
+        userLfoRate_ = static_cast<float>(rateHz > 0.0 ? rateHz : 0.0);
+        userLfoDepth_ = static_cast<float>(
+            std::max(0.0, std::min(1.0, static_cast<double>(depth)))) * 30.0f;
     }
 
     // tone3000 (modal-beep ablation): test-only hooks (header-only, thread-local,
@@ -808,6 +833,15 @@ private:
     float loopGain_ = 1.0f;  // tone3000: per-tank figure-8 loop gain (< 1 = decay)
     float delayScale_ = 1.0f; // tone3000 (modal-plate fix): per-mode tank delay scale (1.0 = stock)
 
+    // tone3000: user-driven modulation LFO (a 2nd additive layer on the 6
+    // read taps; the internal random-walk + smear LFOs are untouched). A
+    // single shared sine LFO (one phase) applied to all taps; the internal
+    // per-tap LFOs already de-correlate. depth 0 -> +0.0f (bit-identical).
+    float userLfoPhase_ = 0.0f;
+    float userLfoRate_ = 0.0f;    // Hz (0 = off)
+    float userLfoDepth_ = 0.0f;   // samples (0 = bypass)
+    float userLfo_ = 0.0f;        // per-sample value, advanced in process()
+
     // 7-tap output spec: {bufferIndex, positionFrac, sign}. bufferIndex maps to
     // 0=L.d1, 1=L.d2, 2=L.ap2, 3=R.d1, 4=R.d2, 5=R.ap2 (the Dattorro tables).
     struct Tap { int bufferIndex; float positionFrac; float sign; };
@@ -935,6 +969,8 @@ private:
         };
         clearTank(L_);
         clearTank(R_);
+        userLfoPhase_ = 0.0f;
+        userLfo_ = 0.0f;
     }
 
     // One tank pass: mono-in + the other tank's cross-feed, out = crossState.
@@ -943,14 +979,14 @@ private:
         const float tankIn = input_ + otherCross;
 
         // Modulated allpass (ap1): read tap wandered by the ap1 random-walk LFO.
-        const float ap1Read = std::max(1.0f, tk.ap1Delay + tk.ap1Lfo.next());
+        const float ap1Read = std::max(1.0f, tk.ap1Delay + tk.ap1Lfo.next() + userLfo_);
         const float ap1D = tk.ap1.readInterp(ap1Read);
         const float ap1In = tankIn + 0.70f * ap1D;
         tk.ap1.write(ap1In);
         float ap1Out = ap1D - 0.70f * ap1In;
 
         // Delay1: random-walk mode-break + slow multi-sine mode-smear on the read.
-        const float d1Read = std::max(1.0f, tk.d1Delay + tk.d1Lfo.next() + tk.d1Smear.next());
+        const float d1Read = std::max(1.0f, tk.d1Delay + tk.d1Lfo.next() + tk.d1Smear.next() + userLfo_);
         const float d1Out = tk.d1.readInterp(d1Read);
         tk.d1.write(ap1Out);
 
@@ -963,7 +999,7 @@ private:
         const float ap2Out = tk.ap2.process(dense, tAp2Gain);
         // tone3000 (modal-beep fix): extra diffusion stage.
         const float ap2bOut = tk.ap2b.process(ap2Out, tAp2bGain);
-        const float d2Read = std::max(1.0f, tk.d2Delay + tk.d2Lfo.next() + tk.d2Smear.next());
+        const float d2Read = std::max(1.0f, tk.d2Delay + tk.d2Lfo.next() + tk.d2Smear.next() + userLfo_);
         const float d2Out = tk.d2.readInterp(d2Read);
         tk.d2.write(ap2bOut);
 
@@ -1039,6 +1075,25 @@ public:
     void prepare(double sampleRate);
     void reset();
     void process(float monoIn, float& outL, float& outR);
+
+    // tone3000: user-driven modulation LFO on the spring loop delay (the
+    // previously always-off kModRate/kModDepth path becomes user-driven).
+    // rate in real Hz (0 = off), depth 0..1 scaled to 5% of the base delay
+    // (additive). Re-derives coil.targetDepth so a runtime depth change takes
+    // effect without a prepare(). depth 0 -> targetDepth 0 -> bit-identical.
+    void setModulation(double rateHz, float depth)
+    {
+        lfoRate_ = static_cast<float>(rateHz > 0.0 ? rateHz : 0.0);
+        lfoDepth_ = static_cast<float>(
+            std::max(0.0, std::min(1.0, static_cast<double>(depth)))) * 0.05f;
+        if (prepared_)
+        {
+            const int safe = std::min(activeCoils_, kMaxCoils);
+            for (int c = 0; c < safe; ++c)
+                coils_[static_cast<size_t>(c)].targetDepth =
+                    baseDelaySamp_ * lfoDepth_ * pitchScale_;
+        }
+    }
 
 private:
     // The house spring's sample rate (its delays are in samples at 44.1 kHz;
@@ -1330,6 +1385,21 @@ public:
     // c*2pi/N (N = active comb count) and a pi/2 L/R channel offset. depth 0
     // = off (bit-identical).
     void setCombModulation(double rateHz, float depth);
+
+    // tone3000: user-driven modulation LFO on the HallTank read taps (a 2nd
+    // additive layer; the internal random-walk + smear LFOs stay on). rate in
+    // Hz (0 = off), depth 0..1 -> max 30-sample peak. depth 0 = bit-identical.
+    void setTankModulation(double rateHz, float depth)
+    {
+        hallTank_.setModulation(rateHz, depth);
+    }
+
+    // tone3000: user-driven modulation LFO on the spring loop delay. rate in
+    // Hz (0 = off), depth 0..1 -> 5% of the base delay. depth 0 = bit-identical.
+    void setSpringModulation(double rateHz, float depth)
+    {
+        springStage_.setModulation(rateHz, depth);
+    }
 
     // tone3000: test seam -- re-seed the dither RNG so two fresh engines
     // render deterministically identical output (the production path keeps
