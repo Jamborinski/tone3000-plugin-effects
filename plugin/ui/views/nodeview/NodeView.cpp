@@ -193,7 +193,8 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "dry dressing room -- image taps + 10 combs, short and tight",
       "rich plate -- dense metallic body, full low-mid warmth, null-tuned",
       "deep dark hall -- 10 combs + 64-line FDN + figure-eight tank, long diffuse tail, warm low-mid",
-      "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid"};
+      "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
+      "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -2987,7 +2988,7 @@ void NodeView::openModeMenu() {
         {"Plate",       {1, 8},               2},
         {"Modal Plate", {7, 11, 16},          3},
         {"Chamber",     {2, 9},               2},
-        {"Hall",        {5, 10, 17, 18},      4},
+        {"Hall",        {5, 10, 17, 18, 19}, 5},
         {"Cathedral",   {3, 12},              2},
         {"Ambience",    {4, 13},              2},
         {"Spring",      {6, 14},              2},

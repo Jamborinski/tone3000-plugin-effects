@@ -181,7 +181,18 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      Null-tuned against the user's "0.1 Large Hall" reference beds
     //      (7-bed set, 48 kHz, T60 0.80-7.43 s, median 2.79 s). M7-tuned tier;
     //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-largehall.md.
-    {25.0f, 8500.0f, 10, 0.91f, 0.82f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.45f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.50f}
+    {25.0f, 8500.0f, 10, 0.91f, 0.82f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.45f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.50f},
+    // 19 -- Medium Hall (tone3000: TUNED TIER -- a mid-size hall; sits between
+    //      Hall (mode 5) and Large Hall (mode 18) in size). The 10-comb hall body
+    //      (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and a
+    //      modulated figure-eight tank (hallTankLevel) for the smooth body; the
+    //      decay is shorter than Large Hall (feedback 0.91 -> 0.88, T60 ~1.8 s =
+    //      the 7-bed median) and the top-end rolloff is gentler (the beds run
+    //      flatter 2k-8k than Large Hall's). Null-tuned against the user's
+    //      "0.2 Medium Hall" reference beds (7-bed set, 48 kHz, T60 0.76-5.80 s,
+    //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
+    //      research/ir-refs/residuals-mediumhall.md.
+    {25.0f, 8500.0f, 10, 0.88f, 0.82f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.40f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.50f}
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
@@ -236,7 +247,7 @@ static constexpr int kMaxEngineBlock = 8192;
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
-static constexpr float kModeGain[19] = {
+static constexpr float kModeGain[20] = {
     1.185484f,  //  0 Room               +1.4779 dB
     1.791929f,  //  1 Plate              +5.0664 dB (+2.5 nudge)
     1.185484f,  //  2 Chamber            +1.4779 dB
@@ -256,6 +267,7 @@ static constexpr float kModeGain[19] = {
     0.925634f,  // 16 Rich Plate          -0.6707 dB
     0.737117f,  // 17 Ocean Hall          -2.6493 dB
     0.684018f,  // 18 Large Hall          -3.2987 dB
+    0.684018f,  // 19 Medium Hall         -3.2987 dB
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
@@ -302,6 +314,8 @@ const char* RackReverb::modeName(int mode) {
       return "Ocean Hall";
     case 18:
       return "Large Hall";
+    case 19:
+      return "Medium Hall";
     default:
       return "Room";
   }

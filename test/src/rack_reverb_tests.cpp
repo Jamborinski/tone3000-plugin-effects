@@ -601,7 +601,7 @@ TEST(RackReverb, ModeRmsWithin2Db) {
     std::cout << (m > 0 ? " " : "") << 20.0 * std::log10(rms[m]);
   std::cout << " dBFS (spread " << spreadDb << " dB)\n";
   // tone3000 (2026-12-01): per-mode level targets. The kModeGain table
-  // probe-flattens all 19 modes to the pre-nudge mean (-34.2566 dBFS); the
+  // probe-flattens all 20 modes to the pre-nudge mean (-34.2566 dBFS); the
   // user perceptual nudge (Plate / Warm Plate read quiet at 100 % mix A/B)
   // adds +2.5 dB on top for mode 1 (Plate) and mode 8 (Warm Plate); mode 10
   // (Concert Hall) carries a +1.89 dB clamp residual (its flatten gain is
@@ -615,7 +615,7 @@ TEST(RackReverb, ModeRmsWithin2Db) {
     // (the user perceptual nudge); +1.89 dB for Concert Hall (10) is the
     // clamp residual -- its flatten gain is clamped at -4.0 dB but its
     // pre-trim deficit was -5.89 dB, so 1.89 dB stays above the mean; 0 for
-    // the other 16.
+    // the other 17.
     double offset = 0.0;
     if (m == 1 || m == 8)
       offset += 2.5;

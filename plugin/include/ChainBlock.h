@@ -682,7 +682,7 @@ struct ChainBlock {
   // early/late/size); the character controls (bits/noise/dark/hp/drive/width/
   // rate48/mod) keep bit-identity defaults. Defaults = the mode-5 (Hall)
   // preset values.
-  int rackReverbMode = 5;       // 0..18 (RackReverb::kNumModes); default = Hall
+  int rackReverbMode = 5;       // 0..19 (RackReverb::kNumModes); default = Hall
   double rackReverbDecay = 0.8143;      // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
   double rackReverbDamp = 0.5;   // 0..1 -> hfDampHz 5000..10000 (Hall: 7500)
   double rackReverbPre = 0.3125;        // 0..1 -> preDelayMs 0..80 (Hall: 25)
