@@ -600,15 +600,33 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   for (int m = 0; m < RackReverb::kNumModes; ++m)
     std::cout << (m > 0 ? " " : "") << 20.0 * std::log10(rms[m]);
   std::cout << " dBFS (spread " << spreadDb << " dB)\n";
-  // tone3000 (2026-12-01 broadband level-normalization pass): the wrapper
-  // applies a STATIC per-mode output trim (RackReverb.cpp's kModeGain table)
-  // derived from a 1.5 s pink-noise burst + 3.5 s tail probe, measuring the
-  // reverb body over 0.2–3.5 s post-burst. The pre-trim spread was ~7.29 dB
-  // (Concert Hall loudest at -28.37, Plate quietest at -36.82 dBFS); the new
-  // table flattens all 16 to the mean (-34.26 dBFS), clamped at +/-4 dB
-  // (mode 10 Concert Hall is clamped). The post-trim residual is float-
-  // rounding only; the 16-mode spread must be <= 2.0 dB.
-  EXPECT_LE(spreadDb, 2.0) << "mode-to-mode RMS spread exceeds ~2.0 dB";
+  // tone3000 (2026-12-01): per-mode level targets. The kModeGain table
+  // probe-flattens all 16 modes to the pre-nudge mean (-34.2566 dBFS); the
+  // user perceptual nudge (Plate / Warm Plate read quiet at 100 % mix A/B)
+  // adds +2.5 dB on top for mode 1 (Plate) and mode 8 (Warm Plate); mode 10
+  // (Concert Hall) carries a +1.89 dB clamp residual (its flatten gain is
+  // clamped at -4.0 dB but its pre-trim deficit was -5.89 dB). Each mode must
+  // land within +/-0.5 dB of its target. The 16-mode spread is printed for
+  // visibility only (it is now ~2.5 dB by construction from the nudge, so it
+  // is no longer asserted at the old <=2.0 dB band).
+  const double preNudgeMeanDb = -34.2566;
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    // Per-mode offset from the mean: +2.5 dB for Plate (1) / Warm Plate (8)
+    // (the user perceptual nudge); +1.89 dB for Concert Hall (10) is the
+    // clamp residual -- its flatten gain is clamped at -4.0 dB but its
+    // pre-trim deficit was -5.89 dB, so 1.89 dB stays above the mean; 0 for
+    // the other 13.
+    double offset = 0.0;
+    if (m == 1 || m == 8)
+      offset += 2.5;
+    if (m == 10)
+      offset += 1.89;
+    const double targetDb = preNudgeMeanDb + offset;
+    const double measuredDb = 20.0 * std::log10(rms[m]);
+    EXPECT_NEAR(measuredDb, targetDb, 0.5)
+        << "mode " << m << " RMS " << measuredDb << " dB not within 0.5 dB of target "
+        << targetDb << " dB";
+  }
 }
 
 // tone3000 (Vint latch): the Vint button is a one-shot fidelity latch. Toggling

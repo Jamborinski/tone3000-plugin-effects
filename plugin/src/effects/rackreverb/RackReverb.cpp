@@ -188,21 +188,24 @@ static constexpr int kMaxEngineBlock = 8192;
 // probe = 1.5 s pink-noise burst + 3.5 s tail, 0.2–3.5 s post-burst window,
 // see RackReverb.ModeRmsWithin2Db); these gains flatten all 16 to the
 // measured mean (-34.26 dBFS). Mode 10 (Concert Hall) is clamped at -4 dB
-// (pre-trim was -5.89 dB below mean). Applied in process() post M/S
+// (pre-trim was -5.89 dB below mean). A user perceptual nudge (2026-12-01)
+// adds +2.5 dB on top for Plate (mode 1) and Warm Plate (mode 8), which read
+// quiet at 100 % mix in the A/B (probe-flatten + perceptual nudge). Applied in
+// process() post M/S
 // width fold, pre return -- the engine is untouched, the gain is constant
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
 static constexpr float kModeGain[16] = {
     1.185484f,  //  0 Room               +1.4779 dB
-    1.343757f,  //  1 Plate              +2.5664 dB
+    1.791929f,  //  1 Plate              +5.0664 dB (+2.5 nudge)
     1.185484f,  //  2 Chamber            +1.4779 dB
     1.126719f,  //  3 Cathedral          +1.0363 dB
     0.997483f,  //  4 Ambient            -0.0219 dB
     1.185484f,  //  5 Hall               +1.4779 dB
     1.147455f,  //  6 Spring             +1.1947 dB
     1.129811f,  //  7 Modal Plate        +1.0601 dB
-    1.056795f,  //  8 Warm Plate         +0.4798 dB
+    1.409259f,  //  8 Warm Plate         +2.9798 dB (+2.5 nudge)
     0.938687f,  //  9 Rich Chamber       -0.5496 dB
     0.630957f,  // 10 Concert Hall       -4.0000 dB (clamped)
     1.088744f,  // 11 140 Plate          +0.7385 dB
