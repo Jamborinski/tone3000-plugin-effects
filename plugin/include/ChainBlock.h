@@ -702,11 +702,11 @@ struct ChainBlock {
   double rackReverbVint = 0.0;               // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, 0 = 48k/24-bit/clean/20 Hz hi-fi)
   RackReverb::Params rackReverbParams() const {
     // ORDER MUST MATCH RackReverb::Params exactly (positional):
-    // {mode, decay, damp, pre, diffuse, early, late, size, bits, noise,
-    //  dark, hp, drive, width, rate48, modRate, modDepth, vint}.
+    // {mode, decay, damp, pre, diffuse, early, late, size, dark, hp, bits,
+    //  noise, drive, width, rate48, modRate, modDepth, vint}.
     return {rackReverbMode, rackReverbDecay, rackReverbDamp, rackReverbPre,
             rackReverbDiffuse, rackReverbEarly, rackReverbLate, rackReverbSize,
-            rackReverbBits, rackReverbNoise, rackReverbDark, rackReverbHp,
+            rackReverbDark, rackReverbHp, rackReverbBits, rackReverbNoise,
             rackReverbDrive, rackReverbWidth, rackReverbRate48,
             rackReverbModRate, rackReverbModDepth, rackReverbVint};
   }

@@ -482,6 +482,76 @@ static std::vector<float> renderDarkSweep(int mode, double darkHz, int bitIdx,
   return outL;
 }
 
+// tone3000 (Vint hiss regression): render `len` samples of SILENCE through the
+// real processor path (addEffectBlock + setBlockParam, the same creation path
+// the plugin uses) with the given RackReverb block params, returning the mono
+// (channel 0) output. The silence input isolates the raw 12-bit dither floor
+// (no reverb tail), so the high-band content is pure quantization noise -- the
+// thing the matched-dither low-pass (armed at the dark cutoff) suppresses. The
+// processor path (not the direct engine) is required: the bug is in the
+// wrapper's setParams ordering, which the direct-engine helpers bypass.
+static std::vector<float> renderSilenceFloor(
+    const std::vector<std::pair<juce::String, double>>& sets, int len) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;  // the input gate must not mask the probe
+  const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
+  if (id.empty())
+    throw std::runtime_error("addEffectBlock rejected: RackReverb");
+  for (const auto& [name, val] : sets)
+    if (!proc.setBlockParam(id, name, val))
+      throw std::runtime_error("setBlockParam rejected: " + name.toStdString());
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  for (int b = 0; b < 2; ++b) {  // prime two blocks (stale params)
+    buf.clear();
+    proc.processBlock(buf, midi);
+  }
+  std::vector<float> out;
+  out.reserve(len);
+  for (int off = 0; off + kBlock <= len; off += kBlock) {
+    buf.clear();  // silence input
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+// tone3000 (Vint hiss regression): 8-12 kHz band-pass (RBJ biquad, centre
+// 10 kHz, Q = 2.5) + mean-square of a silence render: a stable measure of the
+// high-band dither floor. The band-pass averages the periodogram over the
+// whole band, giving a low-variance power estimate (the Goertzel single-bin
+// power was too noisy run-to-run with unseeded dither). Returns power (RMS^2).
+static double bandPowerHighKHz(const std::vector<float>& sig) {
+  const double fs = static_cast<double>(kFs);
+  const double f0 = 10000.0;
+  const double Q = 2.5;
+  const double w0 = 2.0 * kPi * f0 / fs;
+  const double alpha = std::sin(w0) / (2.0 * Q);
+  const double a0 = 1.0 + alpha;
+  const double b0 = alpha / a0;
+  const double b1 = 0.0;
+  const double b2 = -alpha / a0;
+  const double a1 = (-2.0 * std::cos(w0)) / a0;
+  const double a2 = (1.0 - alpha) / a0;
+  double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+  double sumSq = 0.0;
+  int n = 0;
+  for (const float x : sig) {
+    const double x0 = static_cast<double>(x);
+    const double y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x0;
+    y2 = y1; y1 = y0;
+    sumSq += y0 * y0;
+    ++n;
+  }
+  if (n == 0) return 0.0;
+  return sumSq / static_cast<double>(n);  // power (RMS^2)
+}
+
 }  // namespace
 
 TEST(RackReverb, ModeRmsWithin2Db) {
@@ -918,4 +988,48 @@ TEST(RackReVerb, DumpDarkTankSweeps) {
           ++written;
         }
   EXPECT_EQ(written, 40) << "expected 2 modes x 5 dark x 2 bits x 2 signals";
+}
+
+// tone3000 (Vint hiss regression): the matched-dither low-pass (armed at the
+// dark cutoff by setOutputFilters) must STAY armed across unrelated param
+// changes. The user-reported bug: in the Vint/24k/12-bit state with a dark
+// < 9 kHz, the 8-12 kHz noise floor is heavy; a Vint latch toggle clears it;
+// moving any other knob (e.g. decay) brings it back; another latch toggle
+// clears it again. This test renders 2 s of silence (the raw dither floor, no
+// reverb tail) in the Vint/12-bit/dark=6 kHz state, measures the 8-12 kHz
+// band power, then changes ONLY decay and re-measures. Before the fix the
+// floor jumps (the dither LPF loses its dark cutoff); after the fix it stays
+// low and stable. Rendered through the REAL processor path (setBlockParam)
+// so the wrapper's setParams ordering is exercised.
+TEST(RackReVerb, VintHissStaysLowAcrossKnobMove) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int len = 4 * static_cast<int>(kFs);
+
+  const std::vector<std::pair<juce::String, double>> base = {
+      {"rackReverbVint", 1.0},  // reseed: 24k / 12-bit / 80 Hz
+      {"rackReverbDark", 0.0},   // 6 kHz floor (< 9 kHz)
+  };
+  const auto before = renderSilenceFloor(base, len);
+  const double floorBefore = bandPowerHighKHz(before);
+
+  // Move ONLY decay (an unrelated knob) and re-measure.
+  std::vector<std::pair<juce::String, double>> moved = base;
+  moved.push_back(std::make_pair(juce::String("rackReverbDecay"), 0.5));
+  const auto after = renderSilenceFloor(moved, len);
+  const double floorAfter = bandPowerHighKHz(after);
+
+  const double deltaDb =
+      10.0 * std::log10(std::max(floorAfter / floorBefore, 1e-30));
+  std::cout << "[rackreverb] vint hiss floor 8-12k: before " << db(floorBefore)
+            << " dB, after decay move " << db(floorAfter) << " dB (delta "
+            << deltaDb << " dB)\n";
+
+  // The dither floor must stay low across the knob move: the 8-12 kHz band
+  // power must not jump by more than ~2 dB (the matched-dither LPF stays armed
+  // at the 6 kHz dark cutoff). Before the fix this jumped ~3-4 dB.
+  EXPECT_LE(deltaDb, 2.0)
+      << "the 8-12 kHz dither floor jumped after a decay move -- the "
+         "matched-dither low-pass lost its dark cutoff";
+  // Sanity: the 12-bit dither floor is present and non-trivial.
+  EXPECT_GT(floorBefore, 1e-12);
 }
