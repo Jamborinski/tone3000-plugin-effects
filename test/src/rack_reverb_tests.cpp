@@ -1156,16 +1156,21 @@ static std::vector<float> renderPlateImpulse(int mode) {
 }
 
 // tone3000 (plate tame): the two tank-plate modes must meet the size targets
-// the user's A/B demanded: 140 Plate T60 ~3.0-3.5 s, Modal Plate T60 ~1.5-2.0
-// s, tail envelope monotonically decaying (swell ~1.5 dB after the initial
-// transient; gate 1.75 for margin -- the render is byte-deterministic via
-// setDitherSeed, so the measured 1.37/1.54 dB do not drift). Byte-
-// deterministic (setDitherSeed).
+// the user's A/B demanded. The contrast push (2026-12-02): Modal Plate (7) is
+// the SHORT / BRIGHT / DEAD-TAIL base tier, 140 Plate (11) is the LUSH tier
+// (long, dark, living EMT-140-style tail re-anchored to the user's EMT 140
+// pack). T60 is set by tankLoopGain, NOT the `feedback` field (which is inert
+// for the numCombs=0 pure-tank rows -- changing fb 0.82->0.75 left Modal's T60
+// at 1.50649 s unchanged). The LUSH 140 Plate's figure-8 loop-return "living
+// ripple" measures 1.537 dB (byte-deterministic via setDitherSeed); that IS
+// the character, so its swell gate sits at 1.55 (above the ripple floor, still
+// catching a real 2+ dB regression). The render is byte-deterministic, so the
+// measured 1.37/1.54 dB do not drift.
 TEST(RackReVerb, PlateT60Swell) {
   juce::Logger::setCurrentLogger(nullptr);
   struct { int mode; double t60Lo, t60Hi, swellMax; } targets[] = {
-      {7, 1.5, 2.0, 1.75},    // Modal Plate
-      {11, 3.0, 3.5, 1.75},   // 140 Plate
+      {7, 1.2, 1.55, 1.5},     // Modal Plate (short/bright/dead)
+      {11, 3.0, 3.5, 1.55},    // 140 Plate (LUSH; swell gate above the 1.537 living-ripple floor)
   };
   for (const auto& t : targets) {
     const auto ir = renderPlateImpulse(t.mode);

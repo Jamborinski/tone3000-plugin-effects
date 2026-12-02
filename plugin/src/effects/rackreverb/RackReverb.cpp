@@ -45,9 +45,14 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // plate: numCombs=0 turns the comb body off (the same trick Spring uses) so
     // the hall tank (hallTankLevel 0.85) IS the body, fed by the mono input.
     // '80s-thin on purpose: no low-mid fill (fillLevel 0), earlyLevel 0.02,
-    // pre 2 ms, dark 0.25 (7.5 kHz), medium decay. The low-mid thinness is the
-    // modal character, not a bug. See research/ir-refs/residuals-modal-140plate.md.)
-    {2.0f, 7500.0f, 0, 0.82f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.25f, 0.05f, 0.0f, 0.0f, 0.85f, 0.0f, 0.0f, 0.075f},
+    // pre 2 ms, dark 0.25 (7.5 kHz, BRIGHT). The low-mid thinness is the
+    // modal character, not a bug. CONTRAST PUSH (2026-12-02): this is the
+    // SHORT / BRIGHT / DEAD-TAIL pole of the Modal-vs-140 pair -- tankLoopGain
+    // 0.075 keeps the tail dead (T60 1.506 s, swell 1.367 dB). NOTE: `feedback`
+    // is INERT here (numCombs=0 turns the comb body off, so fb drives nothing);
+    // the T60 is set by tankLoopGain only. fb 0.75 is a comb-body placeholder.
+    // See research/ir-refs/residuals-modal-140plate.md + BATCH-REPORT-modal140.md.)
+    {2.0f, 7500.0f, 0, 0.75f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.25f, 0.05f, 0.0f, 0.0f, 0.85f, 0.0f, 0.0f, 0.075f},
     // 8 Warm Plate (tone3000: TUNED-TIER mode -- M7 null-tuned against the
     // 224XL CD Plate B reference beds, beds 3 + 5 primary, bed 2 T60 anchor).
     // Starts from the Plate body (mode 1): 12 short flat-damped combs at the 6
@@ -78,15 +83,20 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     {25.0f, 7500.0f, 10, 0.88f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.38f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.4f, 0.80f},
     // 11 — 140 Plate (tone3000: TUNED TIER -- the classic EMT 140 plate). Same
     //      pure-tank topology as Modal Plate (mode 7): numCombs=0, hall tank is
-    //      the body (hallTankLevel 0.87), but TUNED against the real EMT 140
+    //      the body (hallTankLevel 0.87), TUNED against the real EMT 140
     //      reference beds (research/ir-refs/EMT140/EMT 140 - Plate/): pre 1.5 ms,
-    //      decay fb 0.90 (T60 ~3.0-3.5 s), dark 0.60 (9.6 kHz output LPF lifts the
-    //      8k the tank runs ~5 dB dark), hp 0.50 (260 Hz output HP), fill 0.0 (the
-    //      tank's low-mid is already strong -- a 250 Hz fill would over-fill the
-    //      bed's 250 Hz dip). The tank's sub-bass (31.5-63 Hz) is an inherent
-    //      spectral characteristic the single 1-pole HP cannot reach (documented in
-    //      research/ir-refs/residuals-modal-140plate.md); 125-8k is within ~6 dB.
-    {1.5f, 7500.0f, 0, 0.90f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.60f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.30f},
+    //      hp 0.50 (260 Hz output HP), fill 0.0 (the tank's low-mid is already
+    //      strong -- a 250 Hz fill would over-fill the bed's 250 Hz dip).
+    //      CONTRAST PUSH (2026-12-02): the LUSH pole of the Modal-vs-140 pair --
+    //      long, dark, living EMT tail. dark 0.60->0.50 (9.6k->9.0 kHz output LPF,
+    //      darker top to match the pack's 4-8k rolloff) and tankLoopGain 0.30
+    //      (T60 3.208 s, the living figure-8 loop ripple measures 1.537 dB swell).
+    //      `feedback` 0.93 is INERT here (numCombs=0; the T60 is set by
+    //      tankLoopGain only) -- a comb-body placeholder. The tank's sub-bass
+    //      (31.5-63 Hz) is an inherent spectral characteristic the single 1-pole
+    //      HP cannot reach (research/ir-refs/residuals-modal-140plate.md);
+    //      125-8k is within ~6 dB (research/ir-refs/residuals-140lush.md).
+    {1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.50f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.30f},
     // 12 — Cathedral Space (tone3000: TUNED TIER -- a vast long stone space).
     //      Based on the Cathedral body (mode 3: 10 combs + 64-line FDN at 0.70):
     //      longer decay (fb 0.91->0.93, T60 ~3-5 s to match the 2.5-4 s reference
