@@ -62,8 +62,10 @@ public:
                        int colWidth = kWidth);
   // The family layout: one column per `Column`, each with an optional section
   // header row above its items (side by side). `colWidth` is each column's
-  // width (default kWidth).
-  explicit ContextMenu(std::vector<Column> columns, int colWidth = kWidth);
+  // width (default kWidth); `metrics` is the row metrics (default kContext --
+  // the mode menu passes kContextTight to fit 8 columns in the 7-column width).
+  explicit ContextMenu(std::vector<Column> columns, int colWidth = kWidth,
+                       MenuRow::Metrics metrics = MenuRow::kContext);
   ~ContextMenu() override;
 
   // Open with the top-left just past `point` (in `context` coordinates).
@@ -100,8 +102,8 @@ private:
   struct RowBox { int x = 0; int y = 0; int w = 0; int h = 0; };
   std::vector<RowBox> rowBoxes_;
   // Shared row-building for both constructors (returns the new row's index).
-  int addRow(Item item);
-  int addHeaderRow(const juce::String& header);
+  int addRow(Item item, MenuRow::Metrics metrics);
+  int addHeaderRow(const juce::String& header, MenuRow::Metrics metrics);
   // The row's open submenu (one at a time); kept alive by the parent.
   std::unique_ptr<ContextMenu> submenu_;
   // Hover-intent / close-grace timer state (one timer, two modes).

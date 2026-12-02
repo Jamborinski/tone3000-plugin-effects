@@ -142,23 +142,23 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      springLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-smallroom.md.
     {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f},
-    // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate). The
-    //      dense metallic Plate body (mode 1) with Warm Plate's diffusion
-    //      (0.85), feedback lifted 0.765->0.78 (T60 ~1.5 s, the 5-bed set's
-    //      median), and a figure-eight tank mixed in at 0.55 (loop gain 0.30)
-    //      which carries the 63-125 Hz body the 12-comb body runs dark and lifts
-    //      the 4-8 kHz it runs dark. Null-
-    //      tuned against the user's "0.1 Rich Plate" reference beds (5-bed set,
-    //      48 kHz, T60 0.42-2.84 s): dark 1.0 (12 kHz output LPF ceiling) +
-    //      hfDamp 10000 lift the 2-4 kHz, fillLevel 0.45 (the 250 Hz band the
-    //      beds dip -4.4 dB) closes the low-mid without over-filling, hp 0.03
-    //      keeps the sub in line. 125-8k within ~5.7 dB of the 5-bed mean (8 kHz
-    //      -5.7: the 0.55 tank lifts the 4-8 kHz the comb body runs dark; the
-    //      1-pole LPF + comb body still set the HF floor, the same 8k class
-    //      Small Room documents). M7-tuned
-    //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
-    //      residuals-richplate.md.
-    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.55f, 0.0f, 0.45f, 0.30f},
+    // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate; TANK-SIDE /
+    //      modal). The dense metallic 12-comb Plate body (mode 1) now CARRIES A
+    //      DOMINANT figure-eight tank (hallTankLevel 0.80, loop gain 0.30) -- the
+    //      same tank class as the pure modal plates (Modal Plate 0.85 / 140 Plate
+    //      0.87) but with the comb texture left underneath (numCombs 12, vs the
+    //      pure tanks' numCombs 0). THIS is what separates it from the COMB-ONLY
+    //      Warm Plate (mode 8, tank 0.0): the tank fills the 500 Hz the comb body
+    //      runs dark (the 5 beds peak at 500 Hz) and lifts the 2-8 kHz it runs
+    //      dark, so Rich Plate reads rounder / warmer / more modal while Warm
+    //      Plate stays metallic and comb-driven. feedback 0.765->0.78 (T60 ~1.5 s,
+    //      the 5-bed median). Null-tuned against the user's "0.1 Rich Plate" 5-bed
+    //      set (48 kHz, T60 0.42-2.84 s): dark 1.0 (12 kHz output-LPF ceiling) +
+    //      hfDamp 10000 lift the 2-4 kHz, fillLevel 0.45 (the 250 Hz band the beds
+    //      dip -4.4 dB) closes the low-mid without over-filling, hp 0.03 keeps the
+    //      sub in line. 125-8k within ~6 dB of the 5-bed mean. M7-tuned tier;
+    //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-richplate2.md.
+    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.80f, 0.0f, 0.45f, 0.30f},
     // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
     //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
     //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
@@ -241,7 +241,7 @@ static constexpr float kModeGain[18] = {
     0.786123f,  // 13 Deep Ambience      -2.0902 dB
     0.916137f,  // 14 B15 Spring         -0.7608 dB
     0.938687f,  // 15 Small Room         -0.5496 dB
-    0.965858f,  // 16 Rich Plate          -0.3017 dB
+    0.925634f,  // 16 Rich Plate          -0.6707 dB
     0.737117f,  // 17 Ocean Hall          -2.6493 dB
 };
 

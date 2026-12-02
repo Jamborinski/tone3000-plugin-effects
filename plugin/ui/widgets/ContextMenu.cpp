@@ -9,27 +9,28 @@ ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
   columns_ = columns > 1 ? columns : 1;
   colWidth_ = colWidth > 0 ? colWidth : kWidth;
   for (auto& item : items)
-    addRow(std::move(item));
+    addRow(std::move(item), MenuRow::kContext);
   rowsPerCol_ = (static_cast<int>(rows_.size()) + columns_ - 1) / columns_;
   const int inner = MenuRow::kContext.height * rowsPerCol_;
   const int wide = columns_ * colWidth_ + (columns_ - 1) * kColGap;
   setSize(wide, kBorder * 2 + kPad * 2 + inner);
 }
 
-ContextMenu::ContextMenu(std::vector<Column> columns, int colWidth) {
+ContextMenu::ContextMenu(std::vector<Column> columns, int colWidth,
+                         MenuRow::Metrics metrics) {
   colWidth_ = colWidth > 0 ? colWidth : kWidth;
-  const int rowH = MenuRow::kContext.height;
+  const int rowH = metrics.height;
   int x = 0;
   int maxH = 0;
   for (auto& col : columns) {
     int y = 0;
     if (col.header.isNotEmpty()) {
-      addHeaderRow(col.header);
+      addHeaderRow(col.header, metrics);
       rowBoxes_.push_back({x, 0, colWidth_, rowH});
       y = rowH;
     }
     for (auto& item : col.items) {
-      addRow(std::move(item));
+      addRow(std::move(item), metrics);
       rowBoxes_.push_back({x, y, colWidth_, rowH});
       y += rowH;
     }
@@ -41,10 +42,10 @@ ContextMenu::ContextMenu(std::vector<Column> columns, int colWidth) {
   setSize(wide, kBorder * 2 + kPad * 2 + maxH);
 }
 
-int ContextMenu::addRow(Item item) {
+int ContextMenu::addRow(Item item, MenuRow::Metrics metrics) {
   auto row = item.svg != nullptr
-                 ? std::make_unique<MenuRow>(item.label, item.svg, MenuRow::kContext)
-                 : std::make_unique<MenuRow>(item.label, item.icon, MenuRow::kContext);
+                 ? std::make_unique<MenuRow>(item.label, item.svg, metrics)
+                 : std::make_unique<MenuRow>(item.label, item.icon, metrics);
   row->setHelpText(item.helpText.isNotEmpty() ? item.helpText
                               : help::text(item.help));
   if (item.disabled) {
@@ -91,9 +92,8 @@ int ContextMenu::addRow(Item item) {
   return i;
 }
 
-int ContextMenu::addHeaderRow(const juce::String& header) {
-  auto row = std::make_unique<MenuRow>(header, std::optional<Icon>{},
-                                       MenuRow::kContext);
+int ContextMenu::addHeaderRow(const juce::String& header, MenuRow::Metrics metrics) {
+  auto row = std::make_unique<MenuRow>(header, std::optional<Icon>{}, metrics);
   row->setLabelColour(theme::kMuted);
   row->setDisabledLook(true);
   row->setEnabled(false);

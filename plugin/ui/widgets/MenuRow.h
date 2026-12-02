@@ -25,6 +25,11 @@ public:
   static constexpr Metrics kDropdown{38, 12, 12, 18, 14};
   // Tile / lane context menus: padding 9px 12px, icon 16, font 13 → 34px.
   static constexpr Metrics kContext{34, 12, 12, 16, 13};
+  // Mode-menu family columns: 8 columns compressed to fit the old 7-column
+  // total width (113px column vs 130px). padX 10 (was 12) + font 12 (was 13)
+  // keep the longest label ("Cathedral Space", 89px @ 12px) inside the 93px
+  // text area of a 113px column. Same 34px row height as kContext.
+  static constexpr Metrics kContextTight{34, 10, 12, 16, 12};
   static constexpr int kHeight = kDropdown.height;
 
   MenuRow(const juce::String& label, std::optional<Icon> icon, Metrics metrics = kDropdown);

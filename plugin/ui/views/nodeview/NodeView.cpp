@@ -2876,12 +2876,13 @@ void NodeView::showStripMenu(std::vector<ContextMenu::Item> items,
 }
 
 void NodeView::showStripMenu(std::vector<ContextMenu::Column> columns,
-                             const juce::Point<int>& anchor, int colWidth) {
+                             const juce::Point<int>& anchor, int colWidth,
+                             MenuRow::Metrics metrics) {
   if (auto* old = stripMenu_.release()) {
     old->close();
     juce::MessageManager::callAsync([old] { delete old; });
   }
-  stripMenu_ = std::make_unique<ContextMenu>(std::move(columns), colWidth);
+  stripMenu_ = std::make_unique<ContextMenu>(std::move(columns), colWidth, metrics);
   stripMenu_->openAtPoint(*strip_, anchor);
 }
 
@@ -2973,16 +2974,22 @@ void NodeView::openModeMenu() {
   };
   const auto anchor = strip_->modeB().getLocalBounds().getTopLeft();
   if (k == "rackreverb") {
-    // The 16 modes as a 7-column family menu (uneven heights OK).
+    // The 18 modes as an 8-column family menu (uneven heights OK). Plate is
+    // split into the COMB plates (Plate 1 / Warm Plate 8) and the TANK/modal
+    // plates (Modal Plate 7 / 140 Plate 11 / Rich Plate 16 -- Rich Plate is
+    // tank-side, see the mode table). 8 columns at 113px (was 7 at 130px) keep
+    // the total width at 932px, <= the old 7-column 934px (the hard constraint);
+    // kContextTight (font 12, padX 10) keeps the longest label fitting.
     struct Family { const char* name; int modes[5]; int n; };
-    static const Family families[7] = {
-        {"Room",      {0, 15},              2},
-        {"Plate",     {1, 7, 11, 8, 16},    5},
-        {"Chamber",   {2, 9},               2},
-        {"Hall",      {5, 10, 17},          3},
-        {"Cathedral", {3, 12},              2},
-        {"Ambience",  {4, 13},              2},
-        {"Spring",    {6, 14},              2},
+    static const Family families[8] = {
+        {"Room",        {0, 15},              2},
+        {"Plate",       {1, 8},               2},
+        {"Modal Plate", {7, 11, 16},          3},
+        {"Chamber",     {2, 9},               2},
+        {"Hall",        {5, 10, 17},          3},
+        {"Cathedral",   {3, 12},              2},
+        {"Ambience",    {4, 13},              2},
+        {"Spring",      {6, 14},              2},
     };
     std::vector<ContextMenu::Column> cols;
     for (const auto& fam : families) {
@@ -2992,7 +2999,7 @@ void NodeView::openModeMenu() {
         col.items.push_back(makeItem(fam.modes[i]));
       cols.push_back(std::move(col));
     }
-    showStripMenu(std::move(cols), anchor, 130);
+    showStripMenu(std::move(cols), anchor, 113, MenuRow::kContextTight);
     return;
   }
   std::vector<ContextMenu::Item> items;

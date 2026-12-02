@@ -189,9 +189,12 @@ private:
                      int colWidth = ContextMenu::kWidth);
   // Family (multi-column with section headers) overload: one column per
   // ContextMenu::Column (optional header row above its items), side by side.
+  // `metrics` is the row metrics (default kContext; the mode menu passes
+  // kContextTight to fit 8 columns in the 7-column total width).
   void showStripMenu(std::vector<ContextMenu::Column> columns,
                      const juce::Point<int>& anchor,
-                     int colWidth = ContextMenu::kWidth);
+                     int colWidth = ContextMenu::kWidth,
+                     MenuRow::Metrics metrics = MenuRow::kContext);
   void hideStrip();  // the strip's X (left of power) — the ONLY close path
   void pullConvPreview(NodeStrip&, const ChainItem&);
   // Conv strip: the F In / F Out curve-band openers (right-click / long-press
