@@ -12,35 +12,35 @@
 static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // 0 Room (tone3000: pre 5 ms so the image taps land 6.2-11.3 ms after the
     // dry hit; earlyPattern is ignored -- earlyStyle 1 routes to image taps)
-    {5.0f, 7500.0f, 4, 0.62f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {5.0f, 7500.0f, 4, 0.479f, 0.64f, 0, 0.26f, 0.2f, 7.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 1 Plate (tone3000: dense metallic -- size 1.0 = 12 combs at
     // 40 ms * 0.15 = 6 ms base, flat 9.5 kHz damping, heavy diffusion,
     // no discrete early)
-    {0.0f, 9500.0f, 12, 0.765f, 0.82f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.01667f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 9500.0f, 12, 0.6625f, 0.82f, 1, 0.05f, 0.325f, 6.0f, 0.15f, 0.01667f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 2 Chamber (renamed from Hall: the generic ReVerb effect is being
     // deprecated, releasing the "Hall" name for the new modulated-tank mode)
     // batch 3d: dark 0.16667->0.01667 (7.0k->6.1k, to the 6 kHz hiss floor) --
     // 3c showed the tail bright above ~4 kHz vs all 4 beds (8k up to +13.3 dB,
     // 4k +4..+9 dB); more output-LPF damping closes the upper-mid/treble gap.
-    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 3 Cathedral (tone3000: 64-line FDN diffusion stage at 0.70)
     // batch 3d: dark 0.25->0.16667 (7.5k->7.0k) -- proxy beds read us bright
     // 4-8 kHz (8k +14.1 dB / 4k +5.6 dB vs Old 33); one step of extra damping.
     // (the 250-500 Hz low-mid dip is a comb-structure feature, not LPF-addressable)
-    {36.5f, 7000.0f, 10, 0.91f, 0.75f, 3, 0.15f, 0.66f, 25.0f, 1.0f, 0.16667f, 0.22f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {36.5f, 7000.0f, 10, 0.8649f, 0.75f, 3, 0.15f, 0.33f, 25.0f, 1.0f, 0.16667f, 0.22f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 4 Ambient (tone3000: detuning shimmer tail at 0.50)
     // batch 3d: dark 0.33333->0.25 (8.0k->7.5k) -- 3c's 16 kHz deficit is a
     // 24 kHz-engine artifact (excluded); the real residual is a hot 4-8 kHz
     // shelf (4k +3.3 dB avg), so a little more damping trims the upper-mid.
-    {65.0f, 9500.0f, 12, 0.91f, 0.78f, 4, 0.20f, 0.60f, 32.0f, 1.0f, 0.25f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {65.0f, 9500.0f, 12, 0.84f, 0.78f, 4, 0.20f, 0.30f, 32.0f, 1.0f, 0.25f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 5 Hall (tone3000: the modulated Dattorro figure-eight tank at 0.70,
     // blended with the comb body -- Hall = combs + tank)
-    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.65f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.78f, 0.72f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.55f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 6 Spring (tone3000: 80s digital-spring reverb stage at 1.0; the comb
     // body is off via numCombs=0, no early reflections -- the spring is the
     // entire body. The spring stage takes monoIn and adds its output to the
     // late sum at springLevel, like the Hall tank.)
-    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 5.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 0.5f, 5.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 7 Modal Plate (tone3000: BASE TIER -- a pure Dattorro figure-eight tank
     // plate: numCombs=0 turns the comb body off (the same trick Spring uses) so
     // the hall tank (hallTankLevel 0.85) IS the body, fed by the mono input.
@@ -67,12 +67,12 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // comb-structure outliers, out of the fill's 250 Hz band). Designed to be
     // run at hi-fi (48 kHz / 24-bit, Vint off). See research/ir-refs/
     // residuals-cdplate.md.
-    {0.0f, 9500.0f, 12, 0.765f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.38f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.39f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 9500.0f, 12, 0.71f, 0.85f, 1, 0.05f, 0.325f, 6.0f, 0.15f, 0.38f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.39f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 9 — Rich Chamber: null-tuned vs 224XL Rich Chamber beds (32-bed set,
     //     T60 median 1.12 s). Chamber base (mode 2) + fillLevel 1.0
     //     (LowMidFill closes the 250 Hz dip). M7-tuned tier; 48 kHz/24-bit
     //     at hi-fi (Vint off). See research/ir-refs/residuals-richchamber.md.
-    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.5f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.7369f, 0.72f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.5f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 10 — Concert Hall: M7-tuned vs 224XL Concert Hall beds (28-bed set,
     //      T60 median 1.82 s). Hall base (mode 5) + hallTankLevel 0.70 kept
     //      (the Dattorro figure-eight tank IS the character) + fillLevel 0.4
@@ -80,7 +80,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      to match the beds) + dark 0.16667->0.25 (7.0k->7.5 kHz output LPF).
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-concerthall.md.
-    {25.0f, 7500.0f, 10, 0.88f, 0.72f, 2, 0.30f, 0.39f, 18.0f, 1.0f, 0.38f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.4f, 0.80f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.84f, 0.72f, 2, 0.30f, 0.2f, 18.0f, 1.0f, 0.38f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.4f, 0.70f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
     // 11 — Lush Plate (renamed from "140 Plate" 2026-12-02; the new hybrid
     //      "140 Plate" is mode 20). TUNED TIER -- the classic EMT 140 plate.
     //      Same
@@ -98,7 +98,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      (31.5-63 Hz) is an inherent spectral characteristic the single 1-pole
     //      HP cannot reach (research/ir-refs/residuals-modal-140plate.md);
     //      125-8k is within ~6 dB (research/ir-refs/residuals-140lush.md).
-    {1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.50f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.33f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 6000.0f, 2.0f, 0.10f},
+    {1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0.02f, 0.5f, 5.0f, 1.0f, 0.50f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.182f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 6000.0f, 2.0f, 0.10f},
     // 12 — Cathedral Space (tone3000: TUNED TIER -- a vast long stone space).
     //      Based on the Cathedral body (mode 3: 10 combs + 64-line FDN at 0.70):
     //      longer decay (fb 0.91->0.93, T60 ~3-5 s to match the 2.5-4 s reference
@@ -108,7 +108,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      (7.0k->7.5 kHz output LPF). fdnLevel 0.75 keeps the smooth FDN tail.
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-cathedralspace.md.
-    {42.0f, 7000.0f, 10, 0.93f, 0.75f, 3, 0.15f, 0.66f, 25.0f, 1.0f, 0.38f, 0.05f, 0.75f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {42.0f, 7000.0f, 10, 0.92f, 0.75f, 3, 0.15f, 0.33f, 25.0f, 1.0f, 0.38f, 0.05f, 0.75f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 13 — Deep Ambience (tone3000: TUNED TIER -- a short dark ambient wash).
     //      Based on the Ambient body (mode 4: 12 combs, modulated taps, detuning
     //      shimmer tail at 0.50): decay shortened to T60 ~0.5-1.2 s to match the
@@ -122,7 +122,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      (the detuning tail IS the character). fdnLevel/hallTankLevel/springLevel 0.
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-deepambience.md.
-    {65.0f, 9500.0f, 12, 0.84f, 0.78f, 4, 0.20f, 0.60f, 32.0f, 1.0f, 0.33f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {65.0f, 9500.0f, 12, 0.815f, 0.78f, 4, 0.20f, 0.30f, 32.0f, 1.0f, 0.33f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 14 — B15 Spring (tone3000: TUNED TIER -- a real spring-coil IR). Same
     //      pure-spring topology as the Spring base (mode 6): numCombs=0 turns the
     //      comb body off so the SpringStage (2 cross-coupled coils, 1 AP stage,
@@ -140,7 +140,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      research/ir-refs/residuals-nevospring.md). fdnLevel/shimmerLevel/
     //      hallTankLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-nevospring.md.
-    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 5.0f, 1.0f, 0.33f, 0.30f, 0.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 0.5f, 5.0f, 1.0f, 0.33f, 0.30f, 0.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 15 — Small Room (tone3000: TUNED TIER -- a short, tight "dressing room").
     //      Based on the Room base row (mode 0): the image-tap early field
     //      (earlyStyle 1, the same discrete 5-tap reflections Room runs) plus a
@@ -170,7 +170,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      dip -4.4 dB) closes the low-mid without over-filling, hp 0.03 keeps the
     //      sub in line. 125-8k within ~6 dB of the 5-bed mean. M7-tuned tier;
     //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-richplate2.md.
-    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.80f, 0.0f, 0.45f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f},
+    {0.0f, 10000.0f, 12, 0.71f, 0.85f, 1, 0.05f, 0.325f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.80f, 0.0f, 0.45f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f},
     // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
     //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
     //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
@@ -181,7 +181,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      beds (9-bed set, 48 kHz, T60 0.12-5.50 s, median 2.12 s). M7-tuned
     //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/ir_mean_residual.py
     //      + BATCH-REPORT-oceanhall.md.
-    {25.0f, 8500.0f, 10, 0.90f, 0.82f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.20f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.50f, 0.50f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f},
+    {25.0f, 8500.0f, 10, 0.86f, 0.82f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.20f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.50f, 0.40f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f},
     // 18 -- Large Hall (tone3000: TUNED TIER -- a big, bright-ish, expansive
     //      hall; the "60" in the pack name marks the longest-decay variant).
     //      The 10-comb hall body (mode 5) blended with a 64-line FDN diffusion
@@ -193,7 +193,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      Null-tuned against the user's "0.1 Large Hall" reference beds
     //      (7-bed set, 48 kHz, T60 0.80-7.43 s, median 2.79 s). M7-tuned tier;
     //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-largehall.md.
-    {25.0f, 8500.0f, 10, 0.91f, 0.85f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.45f, 0.08f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.50f, 1.0f, 0.0f, 0.0f, 0.0f, 1.5f},
+    {25.0f, 8500.0f, 10, 0.86f, 0.85f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.45f, 0.08f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.40f, 1.0f, 0.0f, 0.0f, 0.0f, 1.5f},
     // 19 -- Medium Hall (tone3000: TUNED TIER -- a mid-size hall; sits between
     //      Hall (mode 5) and Large Hall (mode 18) in size). The 10-comb hall body
     //      (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and a
@@ -204,7 +204,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      "0.2 Medium Hall" reference beds (7-bed set, 48 kHz, T60 0.76-5.80 s,
     //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-mediumhall.md.
-    {25.0f, 8500.0f, 10, 0.88f, 0.75f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.40f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7},
+    {25.0f, 8500.0f, 10, 0.84f, 0.75f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.40f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7},
     // 20 — 140 Plate (HYBRID; the split-out EMT 140). The old pure-tank "140
     //      Plate" (mode 11) was renamed Lush Plate (DSP unchanged); this row is
     //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
@@ -284,27 +284,27 @@ static constexpr int kMaxEngineBlock = 8192;
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
 static constexpr float kModeGain[21] = {
-    1.185484f,  //  0 Room               +1.4779 dB
-    1.791929f,  //  1 Plate              +5.0664 dB (+2.5 nudge)
-    1.185484f,  //  2 Chamber            +1.4779 dB
-    1.126719f,  //  3 Cathedral          +1.0363 dB
-    0.997483f,  //  4 Ambient            -0.0219 dB
-    1.185484f,  //  5 Hall               +1.4779 dB
-    1.147455f,  //  6 Spring             +1.1947 dB
-    1.1854f,    //  7 Modal Plate        +1.5170 dB (comb body level comp)
-    1.409259f,  //  8 Warm Plate         +2.9798 dB (+2.5 nudge)
-    0.938687f,  //  9 Rich Chamber       -0.5496 dB
-    0.630957f,  // 10 Concert Hall       -4.0000 dB (clamped)
-    0.90305f,   // 11 Lush Plate          -0.8863 dB (re-flattened pass B: HF shelf + drive 0.10)
-    0.827314f,  // 12 Cathedral Space    -1.6466 dB
-    0.786123f,  // 13 Deep Ambience      -2.0902 dB
-    0.916137f,  // 14 B15 Spring         -0.7608 dB
-    0.938687f,  // 15 Small Room         -0.5496 dB
-    1.03133f,   // 16 Rich Plate         +0.2686 dB (re-flattened pass B: post-comb PEQ + taper + drive 0.10)
-    0.754070f,  // 17 Ocean Hall          -2.4518 dB
-    0.698526f,  // 18 Large Hall          -3.1163 dB
-    0.744886f,  // 19 Medium Hall         -2.5582 dB
-    0.878026f, // 20 140 Plate (hybrid)  -1.1298 dB (re-flattened to -34.2566 dBFS after fillLevel 0.75, BATCH-REPORT-140fill.md)
+    1.185482f,  // 0 Room           +1.4779 dB
+    1.791926f,  // 1 Plate          +5.0664 dB (+2.5 nudge)
+    1.185482f,  // 2 Chamber        +1.4779 dB
+    1.126717f,  // 3 Cathedral      +1.0363 dB
+    0.997482f,  // 4 Ambient        -0.0219 dB
+    1.185482f,  // 5 Hall           +1.4779 dB
+    1.147453f,  // 6 Spring         +1.1947 dB
+    1.185482f,  // 7 Modal Plate    +1.4779 dB
+    1.40924f,  // 8 Warm Plate     +2.9797 dB (+2.5 nudge)
+    0.938685f,  // 9 Rich Chamber   -0.5496 dB
+    0.645149f,  // 10 Concert Hall  -3.8068 dB
+    0.956864f,  // 11 Lush Plate    -0.3830 dB
+    0.827313f,  // 12 Cathedral Space -1.6466 dB
+    0.786122f,  // 13 Deep Ambience -2.0902 dB
+    0.916136f,  // 14 B15 Spring    -0.7608 dB
+    0.938685f,  // 15 Small Room    -0.5496 dB
+    1.031454f,  // 16 Rich Plate    +0.2690 dB
+    0.79097f,  // 17 Ocean Hall    -2.0368 dB
+    0.731434f,  // 18 Large Hall    -2.7165 dB
+    0.753694f,  // 19 Medium Hall   -2.4561 dB
+    0.878031f,  // 20 140 Plate     -1.1298 dB
 };
 
 // Global wet scale: brings the engine's wet output level in line with the

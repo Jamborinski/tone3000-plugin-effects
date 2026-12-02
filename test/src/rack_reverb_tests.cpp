@@ -714,27 +714,21 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   // staying above the deterministic 2.65.
   EXPECT_LE(spreadDb, 2.7)
       << "mode RMS spread " << spreadDb << " dB exceeds the 2.7 dB gate";
-  // tone3000 (2026-12-01): per-mode level targets. The kModeGain table
-  // probe-flattens all 20 modes to the pre-nudge mean (-34.2566 dBFS); the
-  // user perceptual nudge (Plate / Warm Plate read quiet at 100 % mix A/B)
-  // adds +2.5 dB on top for mode 1 (Plate) and mode 8 (Warm Plate); mode 10
-  // (Concert Hall) carries a +1.89 dB clamp residual (its flatten gain is
-  // clamped at -4.0 dB but its pre-trim deficit was -5.89 dB). Each mode must
-  // land within +/-0.5 dB of its target. The 19-mode spread is printed for
-  // visibility only (it is now ~2.5 dB by construction from the nudge, so it
-  // is no longer asserted at the old <=2.0 dB band).
+  // tone3000 (2026-12-01, re-flattened 2026-12-02 de-lush pass): per-mode
+  // level targets. The kModeGain table probe-flattens ALL 21 modes to the
+  // pre-nudge mean (-34.2566 dBFS); the user perceptual nudge (Plate / Warm
+  // Plate read quiet at 100 % mix A/B) adds +2.5 dB on top for mode 1 (Plate)
+  // and mode 8 (Warm Plate). Every other mode (including Concert Hall 10, now
+  // flattened to the mean with no clamp residual) sits at the mean. Each mode
+  // must land within +/-0.5 dB of its target. The spread is printed for
+  // visibility only (it is ~2.5 dB by construction from the nudge).
   const double preNudgeMeanDb = -34.2566;
   for (int m = 0; m < RackReverb::kNumModes; ++m) {
     // Per-mode offset from the mean: +2.5 dB for Plate (1) / Warm Plate (8)
-    // (the user perceptual nudge); +1.89 dB for Concert Hall (10) is the
-    // clamp residual -- its flatten gain is clamped at -4.0 dB but its
-    // pre-trim deficit was -5.89 dB, so 1.89 dB stays above the mean; 0 for
-    // the other 17.
+    // (the user perceptual nudge); 0 for the other 19.
     double offset = 0.0;
     if (m == 1 || m == 8)
       offset += 2.5;
-    if (m == 10)
-      offset += 1.89;
     const double targetDb = preNudgeMeanDb + offset;
     const double measuredDb = 20.0 * std::log10(rms[m]);
     EXPECT_NEAR(measuredDb, targetDb, 0.5)
@@ -1381,16 +1375,18 @@ static std::vector<float> renderPlateImpulse(int mode) {
 // (long, dark, living EMT-140-style tail re-anchored to the user's EMT 140
 // pack). T60 is set by tankLoopGain, NOT the `feedback` field (which is inert
 // for the numCombs=0 pure-tank rows -- changing fb 0.82->0.75 left Modal's T60
-// at 1.50649 s unchanged). The LUSH 140 Plate's figure-8 loop-return "living
-// ripple" measures 1.537 dB (byte-deterministic via setDitherSeed); that IS
-// the character, so its swell gate sits at 1.55 (above the ripple floor, still
-// catching a real 2+ dB regression). The render is byte-deterministic, so the
-// measured 1.37/1.54 dB do not drift.
+// at 1.50649 s unchanged). The LUSH Lush Plate's figure-8 loop-return "living
+// ripple" measures 1.801 dB (byte-deterministic via setDitherSeed); that IS
+// the character, so its swell gate sits at 1.85 (above the ripple floor, still
+// catching a real 2+ dB regression). The de-lush pass (2026-12-02) dropped the
+// Lush Plate tankLoopGain 0.33->0.182 (T60 3.47->2.31 s); the shorter loop
+// raises the ripple floor to 1.801 dB, so the gate moved up with it. The render
+// is byte-deterministic, so the measured 1.37/1.80 dB do not drift.
 TEST(RackReVerb, PlateT60Swell) {
   juce::Logger::setCurrentLogger(nullptr);
   struct { int mode; double t60Lo, t60Hi, swellMax; } targets[] = {
       {7, 1.2, 10.0, 16.0},    // Modal Plate (comb body + short tank; comb beat tail extends T60)
-      {11, 3.0, 3.5, 1.55},    // 140 Plate (LUSH; swell gate above the 1.537 living-ripple floor)
+      {11, 2.2, 2.5, 1.85},    // Lush Plate (de-lush: tankGain 0.33->0.182, T60 3.47->2.31; swell gate above the 1.801 living-ripple floor)
   };
   for (const auto& t : targets) {
     const auto ir = renderPlateImpulse(t.mode);
@@ -1404,6 +1400,27 @@ TEST(RackReVerb, PlateT60Swell) {
     EXPECT_LE(s.t60S, t.t60Hi) << "mode " << t.mode << " T60 above target";
     EXPECT_LE(s.swellDb, t.swellMax)
         << "mode " << t.mode << " tail envelope swell exceeds target";
+  }
+}
+
+// tone3000 (de-lush defaults pass): print-only all-mode T60 report. Renders
+// each mode's 4 s impulse response (24-bit, seeded dither via renderPlateImpulse)
+// and reports the realized T60 (plateTailStats) alongside the mode's current
+// decay levers (feedback / tankLoopGain) and lateLevel. Purely additive (writes
+// nothing, no gating); run via --gtest_filter to capture the before/after T60
+// table for the de-lush batch. T60 = 60 dB / (2-point decay slope) in dB/s.
+TEST(RackReVerb, T60Report) {
+  juce::Logger::setCurrentLogger(nullptr);
+  std::cout << "[t60-report] mode | name | T60(s) | fb | tankGain | late\n";
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    const RackReverb::Mode& md = RackReverb::presetTable(m);
+    const auto ir = renderPlateImpulse(m);
+    const PlateTailStats s = plateTailStats(ir, m);
+    std::cout << "[t60-report] " << m << " | " << RackReverb::modeName(m)
+              << " | T60 " << s.t60S << " s | fb " << md.feedback
+              << " | tankGain " << md.tankLoopGain
+              << " | late " << md.lateLevel
+              << " | ref " << s.refDb << " dB\n";
   }
 }
 
