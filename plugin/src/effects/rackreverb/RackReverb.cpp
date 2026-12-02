@@ -225,7 +225,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      NOT read as a discrete >100 ms delay (see TailAutocorrelation).
     //      Null-tuned vs research/ir-refs/EMT140/EMT 140 - Plate/ (see
     //      research/ir-refs/BATCH-REPORT-hybrid140.md).
-    {1.5f, 7500.0f, 12, 0.986f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.50f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 0.0f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 2.0f, 0.6f, 6000.0f, 2.0f, 0.10f},
+    {1.5f, 7500.0f, 12, 0.986f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.50f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 0.75f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 2.0f, 0.6f, 6000.0f, 2.0f, 0.10f},
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
@@ -302,7 +302,7 @@ static constexpr float kModeGain[21] = {
     0.754070f,  // 17 Ocean Hall          -2.4518 dB
     0.698526f,  // 18 Large Hall          -3.1163 dB
     0.744886f,  // 19 Medium Hall         -2.5582 dB
-    1.387946f, // 20 140 Plate (hybrid)  +2.8475 dB (flattened to -34.2566 dBFS, BATCH-REPORT-hybrid140.md)
+    0.878026f, // 20 140 Plate (hybrid)  -1.1298 dB (re-flattened to -34.2566 dBFS after fillLevel 0.75, BATCH-REPORT-140fill.md)
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
