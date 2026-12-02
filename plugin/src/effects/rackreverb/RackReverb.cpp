@@ -47,7 +47,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // '80s-thin on purpose: no low-mid fill (fillLevel 0), earlyLevel 0.02,
     // pre 2 ms, dark 0.25 (7.5 kHz), medium decay. The low-mid thinness is the
     // modal character, not a bug. See research/ir-refs/residuals-modal-140plate.md.)
-    {2.0f, 7500.0f, 0, 0.82f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.25f, 0.05f, 0.0f, 0.0f, 0.85f, 0.0f, 0.0f, 0.55f},
+    {2.0f, 7500.0f, 0, 0.82f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.25f, 0.05f, 0.0f, 0.0f, 0.85f, 0.0f, 0.0f, 0.075f},
     // 8 Warm Plate (tone3000: TUNED-TIER mode -- M7 null-tuned against the
     // 224XL CD Plate B reference beds, beds 3 + 5 primary, bed 2 T60 anchor).
     // Starts from the Plate body (mode 1): 12 short flat-damped combs at the 6
@@ -86,7 +86,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      bed's 250 Hz dip). The tank's sub-bass (31.5-63 Hz) is an inherent
     //      spectral characteristic the single 1-pole HP cannot reach (documented in
     //      research/ir-refs/residuals-modal-140plate.md); 125-8k is within ~6 dB.
-    {1.5f, 7500.0f, 0, 0.90f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.60f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.80f},
+    {1.5f, 7500.0f, 0, 0.90f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.60f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.30f},
     // 12 — Cathedral Space (tone3000: TUNED TIER -- a vast long stone space).
     //      Based on the Cathedral body (mode 3: 10 combs + 64-line FDN at 0.70):
     //      longer decay (fb 0.91->0.93, T60 ~3-5 s to match the 2.5-4 s reference
@@ -180,6 +180,36 @@ bool RackReverb::modeChanged(const Params& a, const Params& b) {
 // that. We must never feed it more than this many frames in one call, so
 // process() chunks the block into pieces of this size.
 static constexpr int kMaxEngineBlock = 8192;
+
+// tone3000 (2026-12-01 level-normalization pass): STATIC per-mode output
+// trim -- a constant gain per mode, NOT a dynamic leveler/gate/AGC. The
+// 16 modes' measured RMS spread was ~4.99 dB at the hi-fi default fidelity
+// state (B15 Spring loudest at -18.85 dBFS, Cathedral quietest at -23.84,
+// probe = 1 kHz sine + 800 Hz pluck train, see RackReverb.ModeRmsWithin2Db);
+// these gains flatten all 16 to the measured mean (-20.85 dBFS). All values
+// fit the +/-4 dB clamp (none were clamped). Applied in process() post M/S
+// width fold, pre return -- the engine is untouched, the gain is constant
+// per mode and deterministic, so the bit-identity A/B renders stay
+// sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
+// (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
+static constexpr float kModeGain[16] = {
+    0.929683f,  // 0  Room            -0.6333 dB
+    0.961203f,  // 1  Plate           -0.3437 dB
+    1.169149f,  // 2  Chamber         +1.3574 dB
+    1.411611f,  // 3  Cathedral       +2.9943 dB
+    1.003737f,  // 4  Ambient         +0.0324 dB
+    1.364866f,  // 5  Hall            +2.7018 dB
+    0.875467f,  // 6  Spring          -1.1552 dB
+    1.023034f,  // 7  Modal Plate     +0.1978 dB
+    0.915440f,  // 8  Warm Plate      -0.7674 dB
+    1.145302f,  // 9  Rich Chamber    +1.1784 dB
+    0.840408f,  // 10 Concert Hall    -1.5102 dB
+    0.973576f,  // 11 140 Plate       -0.2326 dB
+    1.230368f,  // 12 Cathedral Space +1.8007 dB
+    0.898721f,  // 13 Deep Ambience   -0.9275 dB
+    0.794410f,  // 14 B15 Spring      -1.9991 dB
+    0.905149f,  // 15 Small Room      -0.8656 dB
+};
 
 const char* RackReverb::modeName(int mode) {
   switch (mode) {
@@ -437,6 +467,15 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         outL[i] = m + w * s;
         outR[i] = m - w * s;
       }
+    }
+    // tone3000 (2026-12-01): static per-mode output trim (kModeGain) -- a
+    // constant per-mode gain post width fold, pre return (the level-
+    // normalization pass; see the table comment). Deterministic, engine
+    // untouched, applied identically on every render path.
+    const float mg = kModeGain[static_cast<size_t>(lastMode_)];
+    for (int i = 0; i < n; ++i) {
+      outL[i] *= mg;
+      outR[i] *= mg;
     }
     // Wet-replace this chunk in place (mirrors RetroReverb); the chain's Mix
     // handles the dry/wet blend.

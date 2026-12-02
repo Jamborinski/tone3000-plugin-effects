@@ -754,11 +754,16 @@ private:
         // (a) with the Ocean 0.86-1.15 x RATE-SPREAD so the lines never move as
         // one chorus, and (b) a very slow + shallow multi-sine mode-smear on the
         // tank delays (the 480L tail-movement character).
-        const float lfoRate = 0.7f;
-        const float lfoDepth = 4.0f;   // tone3000: 6->4 samples (bounded below the
-        const float smearRate = 0.06f; //   loop-gain headroom below 1, see note)
-        const float smearDepth = 8.0f; // tone3000: 12->8 samples (bounded vs the
-                                       //   loop-gain headroom below 1)
+        const float lfoRate = 12.0f;  // tone3000: 0.7->12.0 Hz (plate-tame
+        const float lfoDepth = 2.5f; //   2026-12-01: the 0.7 Hz pump period
+        const float smearRate = 0.06f; //   (1.43 s) read as a slow "big swell" in
+        const float smearDepth = 5.0f; //   the tail; 4.0 Hz + 2.5-sample wander
+                                       //   breaks up the 12-AP density-cascade
+                                       //   standing waves and the pumping
+                                       //   averages out (depth 2.0 at 0.7 Hz ran
+                                       //   a 131 s resonant T60, 2026-12-01).
+                                       //   Bounded below the loop-gain headroom
+                                       //   below 1 (see note)
         const float lOff[4] = {1.15f, 0.86f, 1.03f, 0.94f};  // 0.86-1.15 x spread
         const float rOff[4] = {0.97f, 1.15f, 0.88f, 1.09f};
 

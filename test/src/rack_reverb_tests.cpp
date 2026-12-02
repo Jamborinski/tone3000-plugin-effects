@@ -22,6 +22,7 @@
 
 #include <array>
 #include <cmath>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -595,10 +596,15 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   // hp=0/20 Hz -- the Vint latch's default-off state) shifts each mode's
   // 1 kHz comb-resonance response and lets more low end through, widening the
   // measured mode-to-mode spread to ~5.03 dB (B15 Spring loudest at -18.81,
-  // Cathedral quietest at -23.84). The bound is relaxed to 5.5 dB for that
-  // default change; the level-match rule (within +/-3 dB of the mean) is
-  // still met.
-  EXPECT_LE(spreadDb, 5.5) << "mode-to-mode RMS spread exceeds ~5.5 dB";
+  // Cathedral quietest at -23.84).
+  //
+  // tone3000 (2026-12-01 level-normalization pass): the wrapper now applies
+  // a STATIC per-mode output trim (RackReverb.cpp's kModeGain table) that
+  // flattens all 16 modes to the measured mean (-20.85 dBFS pre-trim; the
+  // spread was ~4.99 dB). The trim is a constant deterministic gain, so the
+  // post-trim residual is float-rounding only. The 16-mode spread must now
+  // be <= 2.0 dB -- the gate tightens from 5.5 to 2.0 for this.
+  EXPECT_LE(spreadDb, 2.0) << "mode-to-mode RMS spread exceeds ~2.0 dB";
 }
 
 // tone3000 (Vint latch): the Vint button is a one-shot fidelity latch. Toggling
@@ -988,6 +994,170 @@ TEST(RackReVerb, DumpDarkTankSweeps) {
           ++written;
         }
   EXPECT_EQ(written, 40) << "expected 2 modes x 5 dark x 2 bits x 2 signals";
+}
+
+// tone3000 (plate tame): render a tank mode's impulse response (4 s @48 kHz,
+// seeded dither, direct engine drive mirroring renderModeImpulse) and
+// extract (a) the realized T60 of the tail and (b) the SWELL metric: the
+// peak-to-peak variation of the smoothed 50 ms-window RMS envelope from
+// 0.5 s to 4 s (in dB). The 140 Plate (mode 11) and Modal Plate (mode 7)
+// tanks were reported as "too big with a big swell" -- this probe pins the
+// numbers the taming pass is measured against.
+struct PlateTailStats {
+  double t60S = -1.0;       // realized T60 from the 2-point decay slope
+  double swellDb = 0.0;     // max bump above the 0.3 s trend, 0.5-4 s
+  double tAtMaxSwellS = 0.0;  // time of the largest bump
+  double refDb = -1e30;     // the 0.25 s reference level
+  double floorDb = 1e30;    // the estimated dither-floor level
+};
+
+static PlateTailStats plateTailStats(const std::vector<float>& ir, int mode) {
+  const double fs = static_cast<double>(kFs);
+  // 50 ms RMS windows over the whole 4 s render.
+  const int win = static_cast<int>(0.05 * fs);
+  std::vector<double> env;
+  env.reserve(ir.size() / static_cast<size_t>(win));
+  for (size_t off = 0; off + static_cast<size_t>(win) <= ir.size(); off += win) {
+    double sumSq = 0.0;
+    for (int i = 0; i < win; ++i)
+      sumSq += static_cast<double>(ir[off + static_cast<size_t>(i)]) *
+               static_cast<double>(ir[off + static_cast<size_t>(i)]);
+    env.push_back(sumSq / static_cast<double>(win));
+  }
+  auto dbAt = [&](double t) {
+    const size_t idx = static_cast<size_t>(t / 0.05);
+    return idx < env.size() ? 10.0 * std::log10(std::max(env[idx], 1e-30)) : -1e30;
+  };
+  // The tail decays into the engine's dither floor (~-140 to -160 dB at the
+  // 24-bit measurement depth; low-level density-cascade resonances can ring a
+  // few dB above it), so every metric is floor-aware: floor = the min
+  // envelope level of the last 1.0 s, and only levels > floor + 12 dB count
+  // as tail (the 12 dB gate excludes the floor ripple + sub-floor resonances).
+  const double ref = dbAt(0.25);
+  double floor = 1e30;
+  for (double t = 3.0; t <= 4.0; t += 0.05)
+    floor = std::min(floor, dbAt(t));
+  const double tailGate = floor + 12.0;
+  PlateTailStats s;
+  s.refDb = ref;
+  s.floorDb = floor;
+  if (const char* dbg = std::getenv("T3K_PLATE_DBG")) {
+    if (dbg[0]) {
+      std::ofstream f(std::string(dbg) + "_" + std::to_string(mode));
+      for (size_t i = 0; i < env.size(); ++i)
+        f << 0.05 * i << " " << 10.0 * std::log10(std::max(env[i], 1e-30))
+          << "\n";
+    }
+  }
+  // T60 via a 2-point decay slope over the above-floor region: from the first
+  // crossing of ref-3 (tA) to the last time the envelope is still above
+  // floor+6 (tB); T60 = 60 dB / slope (dB/s). At the 24-bit render depth this
+  // floor sits at ~-140 dB, so the whole tail decay is measurable.
+  double tA = -1.0, tB = -1.0;
+  for (double t = 0.25; t <= 4.0; t += 0.05)
+    if (dbAt(t) <= ref - 3.0) { tA = t; break; }
+  for (double t = 4.0; t >= 0.25; t -= 0.05)
+    if (dbAt(t) >= tailGate) { tB = t; break; }
+  if (tA >= 0.0 && tB > tA) {
+    const double slope = (dbAt(tA) - dbAt(tB)) / (tB - tA);  // dB/s
+    if (slope > 0.0)
+      s.t60S = 60.0 / slope;
+  }
+  // Swell: the largest bump of the envelope ABOVE its centered 0.7 s
+  // moving-average trend (a smooth convex decay sits below its centered
+  // average, so a monotonic tail measures ~0; an LFO-pumped tail shows
+  // positive deviations). Measured from 1.25 s to 4 s, only where the level is
+  // above the tail gate. The 1.25 s start is AFTER the initial transient: the
+  // figure-8 tank's loop time is ~0.38 s @24 kHz, so the loop returns build a
+  // 0.6-1.2 s "body" (peaking ~0.85 s, the decay side of which runs to ~1.2
+  // s) -- a real plate IR carries exactly this body, it is not a swell. The
+  // LFO-pumped exponential tail starts behind it.
+  const size_t startIdx = static_cast<size_t>(1.25 / 0.05);  // 25
+  for (size_t i = startIdx; i < env.size(); ++i) {
+    const double d = 10.0 * std::log10(std::max(env[i], 1e-30));
+    if (d <= tailGate)
+      continue;
+    const size_t lo = i > 7 ? i - 7 : 0;
+    const size_t hi = std::min(env.size(), i + 8);  // centered 15-window
+    double sum = 0.0;
+    for (size_t j = lo; j < hi; ++j)
+      sum += 10.0 * std::log10(std::max(env[j], 1e-30));
+    const double bump = d - sum / static_cast<double>(hi - lo);
+    if (bump > s.swellDb) {
+      s.swellDb = bump;
+      s.tAtMaxSwellS = 0.05 * static_cast<double>(i);
+    }
+  }
+  return s;
+}
+
+static std::vector<float> renderPlateImpulse(int mode) {
+  // Same direct-drive convention as renderModeImpulse (seeded dither, preset
+  // table values); the 4 s impulse response is what both metrics consume.
+  const RackReverb::Mode& m = RackReverb::presetTable(mode);
+  const double hpHz = 20.0 + (500.0 - 20.0) * m.hp;
+  const double lpHz = 6000.0 + (12000.0 - 6000.0) * m.dark;
+  const float inLoopHpA = static_cast<float>(
+      1.0 - std::exp(-2.0 * 3.14159265358979323846 * hpHz / 24000.0));
+  const float wetTrim = static_cast<float>(
+      std::sqrt(8.0 / static_cast<double>(std::max(1, m.numCombs))));
+
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  // 24-bit render: the 12-bit dither floor (~-82 dB) would mask the tail past
+  // ~-76 dB and make the realized T60 unmeasurable; at 24-bit the floor sits at
+  // ~-140 dB and the full decay is captured (seeded, byte-deterministic).
+  reverb.setBitDepth(3);              // 24-bit (measurement depth)
+  reverb.setNoise(0.0);
+  reverb.setOutputFilters(hpHz, lpHz);
+  reverb.setTankLoopGain(m.tankLoopGain);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+
+  const int total = static_cast<int>(4.0 * kFs);
+  std::vector<float> in(static_cast<size_t>(total), 0.0f);
+  in[0] = 0.5f;
+  std::vector<float> outL(static_cast<size_t>(total), 0.0f);
+  std::vector<float> outR(static_cast<size_t>(total), 0.0f);
+  constexpr int kChunk = 4096;
+  for (int off = 0; off < total; off += kChunk) {
+    const int n = std::min(kChunk, total - off);
+    reverb.processStereo(in.data() + off, outL.data() + off,
+                         in.data() + off, outR.data() + off, n,
+                         m.preDelayMs, m.hfDampHz, m.numCombs, m.feedback,
+                         m.allpassFeedback, m.earlyPattern, 0, m.earlyLevel,
+                         m.lateLevel, m.baseDelayMs, inLoopHpA, wetTrim,
+                         m.fdnLevel, m.shimmerLevel, m.hallTankLevel,
+                         m.springLevel, m.fillLevel);
+  }
+  return outL;
+}
+
+// tone3000 (plate tame): the two tank-plate modes must meet the size targets
+// the user's A/B demanded: 140 Plate T60 ~3.0-3.5 s, Modal Plate T60 ~1.5-2.0
+// s, tail envelope monotonically decaying (swell ~1.5 dB after the initial
+// transient; gate 1.75 for margin -- the render is byte-deterministic via
+// setDitherSeed, so the measured 1.37/1.54 dB do not drift). Byte-
+// deterministic (setDitherSeed).
+TEST(RackReVerb, PlateT60Swell) {
+  juce::Logger::setCurrentLogger(nullptr);
+  struct { int mode; double t60Lo, t60Hi, swellMax; } targets[] = {
+      {7, 1.5, 2.0, 1.75},    // Modal Plate
+      {11, 3.0, 3.5, 1.75},   // 140 Plate
+  };
+  for (const auto& t : targets) {
+    const auto ir = renderPlateImpulse(t.mode);
+    const PlateTailStats s = plateTailStats(ir, t.mode);
+    std::cout << "[plate-tame] mode " << t.mode << " (" << RackReverb::modeName(t.mode)
+              << "): T60 " << s.t60S << " s, swell " << s.swellDb
+              << " dB (max bump @ " << s.tAtMaxSwellS << " s)"
+              << " [ref " << s.refDb << " dB, floor " << s.floorDb << " dB]\n";
+    EXPECT_GT(s.t60S, 0.0) << "T60 not measurable for mode " << t.mode;
+    EXPECT_GE(s.t60S, t.t60Lo) << "mode " << t.mode << " T60 below target";
+    EXPECT_LE(s.t60S, t.t60Hi) << "mode " << t.mode << " T60 above target";
+    EXPECT_LE(s.swellDb, t.swellMax)
+        << "mode " << t.mode << " tail envelope swell exceeds target";
+  }
 }
 
 // tone3000 (Vint hiss regression): the matched-dither low-pass (armed at the
