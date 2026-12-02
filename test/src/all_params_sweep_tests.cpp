@@ -123,7 +123,7 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 17, 1, 192000},
       {EffectKind::Overdrive, "overdrive", "Overdrive", true, "overdriveMode", 12, 1},
       {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
-      {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReverbMode", 18, 1, kRenderLen, 0.5, false, false, true},
+      {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReverbMode", 19, 1, kRenderLen, 0.5, false, false, true},
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
       {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
