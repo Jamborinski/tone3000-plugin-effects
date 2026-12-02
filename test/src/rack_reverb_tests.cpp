@@ -813,8 +813,21 @@ static std::array<std::vector<float>, 2> renderWrapperMod(int mode,
   auto makeP = [mode, modRate, modDepth](int m) {
     RackReverb::Params p;
     p.mode = m;
-    p.decay = p.damp = p.pre = p.diffuse = p.early = p.late =
-        p.size = p.dark = p.hp = 0.5;
+    // Use the mode's EXACT preset re-seed positions so this exercises the
+    // PURE-PRESET state (fieldsAtPreset == true) -- the state where the mod
+    // knobs were previously dead (the bug under test: mod was only read in
+    // remapFromFields, which the 9-field gate skipped here). With the fix
+    // (mod applied unconditionally in setParams), mod must be live here too.
+    const auto p9 = RackReverb::presetForMode(m);
+    p.decay = p9.decay;
+    p.damp = p9.damp;
+    p.pre = p9.pre;
+    p.diffuse = p9.diffuse;
+    p.early = p9.early;
+    p.late = p9.late;
+    p.size = p9.size;
+    p.dark = p9.dark;
+    p.hp = p9.hp;
     p.bits = 1.0;     // 12-bit
     p.noise = 0.0;
     p.rate48 = 1.0;   // 48 kHz internal

@@ -136,11 +136,12 @@ class RackReverb {
     // echo reads as colouration, not a discrete delay. Modal Plate (7): 0.25.
     float tankDelayScale;
     // tone3000 (Hall family uniqueness pass A): per-mode comb LFO rate (Hz).
-    // 0 = off (bit-identical). Replaces the user's modRate knob value while the
-    // preset is active (the 9-field check keeps the mode's value in force).
+    // LEGACY: the modRate/modDepth knobs are now free character controls
+    // (applied unconditionally in setParams()), so these per-mode values no
+    // longer seed the live LFO. Kept in the table for row compatibility.
     float combModRate;
     // tone3000 (Hall family uniqueness pass A): per-mode comb LFO depth (0..1).
-    // 0 = off (bit-identical). See combModRate.
+    // LEGACY: see combModRate.
     float combModDepth;
     // tone3000 (Hall family uniqueness pass A): per-mode FDN tap-LFO wobble
     // level (0 = off / bit-identical, 1 = full). Gives the FDN tail a slow

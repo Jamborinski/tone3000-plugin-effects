@@ -396,10 +396,10 @@ void RackReverb::remapFromFields(const Params& p) {
       * presetTable(lastMode_).baseDelayScale);
   dark_ = static_cast<float>(p.dark);
   hp_ = static_cast<float>(p.hp);
-  // tone3000 (Hall family uniqueness pass A): user's modRate/modDepth override
-  // the mode's per-mode comb LFO values on a full remap.
-  combModRate_ = static_cast<float>(p.modRate);
-  combModDepth_ = static_cast<float>(p.modDepth);
+  // tone3000: modRate/modDepth are free character controls applied
+  // unconditionally in setParams() (see there) -- NOT remapped here, so the
+  // 9-field tone-preset gate no longer leaves the mod knobs dead in the
+  // pure-preset state.
   numCombs_ = juce::jlimit(kMinCombs, kMaxCombs,
       kMinCombs + static_cast<int>(std::lround((kMaxCombs - kMinCombs) * p.size)));
 }
@@ -429,8 +429,9 @@ void RackReverb::loadPreset(int mode) {
   tankLoopGain_ = m.tankLoopGain;  // tone3000: tank decay (per-mode T60)
   tankDelayScale_ = m.tankDelayScale;  // tone3000 (modal-plate fix): tank delay scale
   // tone3000 (Hall family uniqueness pass A): per-mode temporal/stereo identity.
-  combModRate_ = m.combModRate;
-  combModDepth_ = m.combModDepth;
+  // (The per-mode combModRate/combModDepth are no longer seeded here -- the
+  // mod knobs are free character controls applied unconditionally in
+  // setParams(); see the Mode.combModRate LEGACY note.)
   fdnLfoLevel_ = m.fdnLfoLevel;
   stereoSpread_ = m.stereoSpread;
   // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers.
@@ -564,12 +565,19 @@ void RackReverb::setParams(const Params& in) {
       : 1.0f;
   // Drive: +0..+12 dB (0 dB at 0), applied before the anti-alias stage.
   reverb_.setDrive(static_cast<float>(std::pow(10.0, 0.6 * p.drive)));
-  // Sine-LFO comb read-tap wobble. modDepth = 0 keeps the engine
-  // bit-identical (the modulation term is skipped entirely).
-  reverb_.setCombModulation(combModRate_, combModDepth_);
-  // tone3000: the same modRate/modDepth also drive the tank read taps (Lush
-  // Plate / hybrid modes) and the spring loop (Spring / B15 Spring). Both are
+  // Sine-LFO read-tap wobble, driven DIRECTLY by the user's modRate/modDepth
+  // knobs -- a free character control (like bits/noise/drive/width), applied
+  // unconditionally and NOT gated behind the 9-field tone-preset check. (Fix:
+  // mod was previously read only in remapFromFields(), which the 9-field
+  // fieldsAtPreset() gate skipped in the pure-preset state -- so the mod
+  // knobs were dead until a tone knob moved. Now they're always live.)
+  // modDepth = 0 keeps the engine bit-identical (the modulation term is
+  // skipped entirely). The same pair also drives the tank read taps (Lush
+  // Plate / hybrid modes) and the spring loop (Spring / B15 Spring); both are
   // bit-identical at modDepth 0 and inert in modes without that stage.
+  combModRate_ = static_cast<float>(p.modRate);
+  combModDepth_ = static_cast<float>(p.modDepth);
+  reverb_.setCombModulation(combModRate_, combModDepth_);
   reverb_.setTankModulation(combModRate_, combModDepth_);
   reverb_.setSpringModulation(combModRate_, combModDepth_);
 }
