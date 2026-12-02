@@ -215,6 +215,12 @@ static constexpr float kModeGain[16] = {
     0.938687f,  // 15 Small Room         -0.5496 dB
 };
 
+// Global wet scale: brings the engine's wet output level in line with the
+// other reverb blocks (Studio/Retro/Conv) so the chain's shared mix taper
+// (m = mix^2) produces the same perceived wet/dry balance at the same knob
+// position. Tuned by the ReverbMixParity test (4-engine 4×3 table).
+static constexpr float kWetScale = 1.0f;
+
 const char* RackReverb::modeName(int mode) {
   switch (mode) {
     case 1:
@@ -476,7 +482,7 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
     // constant per-mode gain post width fold, pre return (the level-
     // normalization pass; see the table comment). Deterministic, engine
     // untouched, applied identically on every render path.
-    const float mg = kModeGain[static_cast<size_t>(lastMode_)];
+    const float mg = kModeGain[static_cast<size_t>(lastMode_)] * kWetScale;
     for (int i = 0; i < n; ++i) {
       outL[i] *= mg;
       outR[i] *= mg;

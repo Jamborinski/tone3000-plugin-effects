@@ -55,6 +55,7 @@ target_sources(DspTests PRIVATE
     src/bbd_delay_tests.cpp
     src/rack_delay_tests.cpp
     src/rack_reverb_tests.cpp
+    src/reverb_mix_parity_tests.cpp
     src/chain_load_param_restore_tests.cpp
     src/spring_reverb_effect_tests.cpp
     src/ocean_reverb_effect_tests.cpp
