@@ -214,20 +214,25 @@ def window(x, start_s, length_s, fs):
     return x[s0:s1]
 
 
-def compare(our, bed_L, bed_R, our_start, win_s):
-    # our is already at 96 kHz
+def compare(our, bed_L, bed_R, our_start, win_s, bed_fs):
+    # our is already at 96 kHz; the bed runs at its own rate (96 kHz for the
+    # 224XL packs, 48 kHz for the 0.1 Rich Plate pack) -- the per-band
+    # shapes are level-normalised, so the two rates only enter through each
+    # signal's own window slicing + Goertzel fs.
     our_win = window(our, our_start, win_s, TARGET_FS)
-    bed_L_win = window(bed_L, 0.01, win_s, TARGET_FS)
-    bed_R_win = window(bed_R, 0.01, win_s, TARGET_FS)
-    # keep both windows the same length (guard against a very short bed)
+    bed_L_win = window(bed_L, 0.01, win_s, bed_fs)
+    bed_R_win = window(bed_R, 0.01, win_s, bed_fs)
+    # Each window is already bounded to its own signal length by window()
+    # (s1 = min(len(x), s0 + length)), so a short bed cannot be over-read.
+    # Do NOT cross-truncate to the bed's sample count: for a 48 kHz bed the
+    # 0.5 s bed window is 24000 samples, which would cut our 96 kHz 0.5 s
+    # window (48000) down to 0.25 s -- a rate-mismatch artifact that biases
+    # the treble low. Keep the min only for the display header.
     n = min(len(our_win), len(bed_L_win), len(bed_R_win))
-    our_win = our_win[:n]
-    bed_L_win = bed_L_win[:n]
-    bed_R_win = bed_R_win[:n]
 
     our_e = band_energies(our_win, TARGET_FS)
-    bedL_e = band_energies(bed_L_win, TARGET_FS)
-    bedR_e = band_energies(bed_R_win, TARGET_FS)
+    bedL_e = band_energies(bed_L_win, bed_fs)
+    bedR_e = band_energies(bed_R_win, bed_fs)
     bed_e = [(le + r) * 0.5 for le, r in zip(bedL_e, bedR_e, strict=True)]  # spectral downmix
 
     our_db = db_rel(our_e)
@@ -271,7 +276,7 @@ def main(argv):
             continue
         if bsr != TARGET_FS:
             print(f"WARNING: {bed_path} is {bsr:.0f} Hz, expected 96000", file=sys.stderr)
-        our_db, bed_db, nul, pol, n_win = compare(our96, L, R, args.our_start, args.window)
+        our_db, bed_db, nul, pol, n_win = compare(our96, L, R, args.our_start, args.window, bsr)
         print_table(f"{bed_path}  (bed {len(L) / bsr:.3f} s)", our_db, bed_db, nul, pol, n_win)
     return 0
 

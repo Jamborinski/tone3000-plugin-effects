@@ -683,7 +683,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
         "dark wash -- 12 combs + detuning shimmer, short and deep",
         "measured metal -- real spring coil IR, long boing tail",
-        "dry dressing room -- image taps + 10 combs, short and tight"};
+        "dry dressing room -- image taps + 10 combs, short and tight",
+        "rich warm plate -- 12-comb body + figure-eight tank, full low-mid warmth"};
     auto pushPreset = [this](int m) {
       const auto p9 = RackReverb::presetForMode(m);
       this->services().chain.setBlockParam(blockId(), "rackReverbDecay", p9.decay);

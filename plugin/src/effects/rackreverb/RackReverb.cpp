@@ -141,7 +141,24 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      outside the LPF/fill reach). fdnLevel/shimmerLevel/hallTankLevel/
     //      springLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-smallroom.md.
-    {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f}
+    {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f},
+    // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate). The
+    //      dense metallic Plate body (mode 1) with Warm Plate's diffusion
+    //      (0.85), feedback lifted 0.765->0.78 (T60 ~1.5 s, the 5-bed set's
+    //      median), and a figure-eight tank mixed in at 0.55 (loop gain 0.30)
+    //      which carries the 63-125 Hz body the 12-comb body runs dark and lifts
+    //      the 4-8 kHz it runs dark. Null-
+    //      tuned against the user's "0.1 Rich Plate" reference beds (5-bed set,
+    //      48 kHz, T60 0.42-2.84 s): dark 1.0 (12 kHz output LPF ceiling) +
+    //      hfDamp 10000 lift the 2-4 kHz, fillLevel 0.45 (the 250 Hz band the
+    //      beds dip -4.4 dB) closes the low-mid without over-filling, hp 0.03
+    //      keeps the sub in line. 125-8k within ~5.7 dB of the 5-bed mean (8 kHz
+    //      -5.7: the 0.55 tank lifts the 4-8 kHz the comb body runs dark; the
+    //      1-pole LPF + comb body still set the HF floor, the same 8k class
+    //      Small Room documents). M7-tuned
+    //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
+    //      residuals-richplate.md.
+    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.55f, 0.0f, 0.45f, 0.30f}
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
@@ -183,10 +200,10 @@ static constexpr int kMaxEngineBlock = 8192;
 
 // tone3000 (2026-12-01 level-normalization pass): STATIC per-mode output
 // trim -- a constant gain per mode, NOT a dynamic leveler/gate/AGC. The
-// 16 modes' measured RMS spread was ~7.29 dB at the hi-fi default fidelity
+// 17 modes' measured RMS spread was ~7.29 dB at the hi-fi default fidelity
 // state (Concert Hall loudest at -28.37 dBFS, Plate quietest at -36.82,
 // probe = 1.5 s pink-noise burst + 3.5 s tail, 0.2–3.5 s post-burst window,
-// see RackReverb.ModeRmsWithin2Db); these gains flatten all 16 to the
+// see RackReverb.ModeRmsWithin2Db); these gains flatten all 17 to the
 // measured mean (-34.26 dBFS). Mode 10 (Concert Hall) is clamped at -4 dB
 // (pre-trim was -5.89 dB below mean). A user perceptual nudge (2026-12-01)
 // adds +2.5 dB on top for Plate (mode 1) and Warm Plate (mode 8), which read
@@ -196,7 +213,7 @@ static constexpr int kMaxEngineBlock = 8192;
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
-static constexpr float kModeGain[16] = {
+static constexpr float kModeGain[17] = {
     1.185484f,  //  0 Room               +1.4779 dB
     1.791929f,  //  1 Plate              +5.0664 dB (+2.5 nudge)
     1.185484f,  //  2 Chamber            +1.4779 dB
@@ -213,6 +230,7 @@ static constexpr float kModeGain[16] = {
     0.786123f,  // 13 Deep Ambience      -2.0902 dB
     0.916137f,  // 14 B15 Spring         -0.7608 dB
     0.938687f,  // 15 Small Room         -0.5496 dB
+    0.965858f,  // 16 Rich Plate          -0.3017 dB
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
@@ -253,6 +271,8 @@ const char* RackReverb::modeName(int mode) {
       return "B15 Spring";
     case 15:
       return "Small Room";
+    case 16:
+      return "Rich Plate";
     default:
       return "Room";
   }

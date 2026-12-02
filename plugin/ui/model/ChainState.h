@@ -254,7 +254,7 @@ struct ChainItem {
   // RackReverb (EffectKind::RackReverb): 80s studio-rack reverb. The mode is
   // a preset loader; the continuous fields default to the mode-5 (Hall)
   // preset values, the character controls to bit-identity defaults.
-  int rackReverbMode = 5;           // 0..15 (RackReverb::kNumModes)
+  int rackReverbMode = 5;           // 0..16 (RackReverb::kNumModes)
   double rackReverbDecay = 0.8143;   // 0..1
   double rackReverbDamp = 0.5;            // 0..1
   double rackReverbPre = 0.3125;     // 0..1

@@ -26,7 +26,7 @@
 class RackReverb {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 16;
+  static constexpr int kNumModes = 17;
 
   // Mode names, one per preset.
   static const char* modeName(int mode);
@@ -43,7 +43,7 @@ class RackReverb {
   static constexpr double kMinHpHz = 20.0, kMaxHpHz = 500.0;         // out HP (0.15 = 92 Hz Hall default)
 
   struct Params {
-    int mode = 5;                 // 0..15 (kNumModes); default = Hall
+    int mode = 5;                 // 0..16 (kNumModes); default = Hall
     // The nine continuous fields (0..1). Defaults = the mode-5 (Hall) preset
     // values, so a fresh block is stock Hall.
     double decay = 0.8143;        // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)

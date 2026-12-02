@@ -190,7 +190,8 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
       "dark wash -- 12 combs + detuning shimmer, short and deep",
       "measured metal -- real spring coil IR, long boing tail",
-      "dry dressing room -- image taps + 10 combs, short and tight"};
+      "dry dressing room -- image taps + 10 combs, short and tight",
+      "rich plate -- dense metallic body, full low-mid warmth, null-tuned"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -2972,10 +2973,10 @@ void NodeView::openModeMenu() {
   const auto anchor = strip_->modeB().getLocalBounds().getTopLeft();
   if (k == "rackreverb") {
     // The 16 modes as a 7-column family menu (uneven heights OK).
-    struct Family { const char* name; int modes[4]; int n; };
+    struct Family { const char* name; int modes[5]; int n; };
     static const Family families[7] = {
         {"Room",      {0, 15},              2},
-        {"Plate",     {1, 7, 11, 8},        4},
+        {"Plate",     {1, 7, 11, 8, 16},    5},
         {"Chamber",   {2, 9},               2},
         {"Hall",      {5, 10},              2},
         {"Cathedral", {3, 12},              2},
