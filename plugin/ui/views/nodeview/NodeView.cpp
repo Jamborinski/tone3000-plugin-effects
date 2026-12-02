@@ -186,7 +186,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "warm plate -- 12 short flat-damped combs, null-tuned low-mid fill + 8k lift",
       "dense chamber -- 12 combs, low-mid filled, dark 48k character",
       "lush hall -- modulated figure-eight tank, low-mid filled, dark character",
-      "lush 140 plate -- figure-eight tank tuned to a real 140 plate, long dark living tail",
+      "lush plate -- figure-eight tank tuned to a real EMT 140 plate, long dark living tail",
       "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
       "dark wash -- 12 combs + detuning shimmer, short and deep",
       "measured metal -- real spring coil IR, long boing tail",
@@ -194,7 +194,8 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "rich plate -- dense metallic body, full low-mid warmth, null-tuned",
       "deep dark hall -- 10 combs + 64-line FDN + figure-eight tank, long diffuse tail, warm low-mid",
       "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
-      "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid"};
+      "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid",
+      "140 plate hybrid -- 12-comb EMT body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -2976,17 +2977,18 @@ void NodeView::openModeMenu() {
   };
   const auto anchor = strip_->modeB().getLocalBounds().getTopLeft();
   if (k == "rackreverb") {
-    // The 18 modes as an 8-column family menu (uneven heights OK). Plate is
+    // The 21 modes as an 8-column family menu (uneven heights OK). Plate is
     // split into the COMB plates (Plate 1 / Warm Plate 8) and the TANK/modal
-    // plates (Modal Plate 7 / 140 Plate 11 / Rich Plate 16 -- Rich Plate is
-    // tank-side, see the mode table). 8 columns at 113px (was 7 at 130px) keep
-    // the total width at 932px, <= the old 7-column 934px (the hard constraint);
-    // kContextTight (font 12, padX 10) keeps the longest label fitting.
+    // plates (Modal Plate 7 / Lush Plate 11 / Rich Plate 16 / 140 Plate 20 --
+    // Rich Plate + 140 Plate are tank-side, see the mode table). 8 columns at
+    // 113px (was 7 at 130px) keep the total width at 932px, <= the old
+    // 7-column 934px (the hard constraint); kContextTight (font 12, padX 10)
+    // keeps the longest label fitting.
     struct Family { const char* name; int modes[5]; int n; };
     static const Family families[8] = {
         {"Room",        {0, 15},              2},
         {"Plate",       {1, 8},               2},
-        {"Modal Plate", {7, 11, 16},          3},
+        {"Modal Plate", {7, 11, 16, 20},      4},
         {"Chamber",     {2, 9},               2},
         {"Hall",        {5, 10, 17, 18, 19}, 5},
         {"Cathedral",   {3, 12},              2},

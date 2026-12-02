@@ -1460,7 +1460,7 @@ TEST(RackReVerb, VintHissStaysLowAcrossKnobMove) {
 // the user hears in the tail.
 TEST(RackReVerb, TailAutocorrelation) {
   juce::Logger::setCurrentLogger(nullptr);
-  const int modes[3] = {7, 11, 16};
+  const int modes[4] = {7, 11, 16, 20};
   for (int mode : modes) {
     const auto ir = renderPlateImpulse(mode);  // 4 s @ 48 kHz, 24-bit, seeded
     const double fs = static_cast<double>(kFs);
@@ -1515,11 +1515,15 @@ TEST(RackReVerb, TailAutocorrelation) {
                 << "  freq=" << peaks[static_cast<size_t>(i)].freqHz << " Hz"
                 << "  rel=" << peaks[static_cast<size_t>(i)].relDb << " dB\n";
     }
-    // tone3000 (modal-plate fix): assert no dominant periodic peak > 100 ms
-    // for mode 7 -- the tank's residual echo must NOT read as a discrete
-    // delay. A peak at >100 ms with >-30 dB relative amplitude means the
+    // tone3000 (modal-plate fix): assert no dominant periodic peak in the
+    // 400-600 ms tank-loop band for mode 7 (Modal Plate) and mode 20 (the
+    // hybrid 140 Plate) -- the tank's residual echo must NOT read as a discrete
+    // delay. For mode 20 the 12-comb body (6 ms base) masks the figure-eight
+    // tank colour layer: its strongest tail peaks are comb-beating (155/310 ms,
+    // a smooth AM of the 6 ms echo train), so no isolated return sits in the
+    // 400-600 ms band. A peak there with >-30 dB relative amplitude means a
     // loop period is still audible.
-    if (mode == 7) {
+    if (mode == 7 || mode == 20) {
       // The original tank loop period was 480-518 ms (L: 21185 + R: 22830
       // samples @44.1k). After the tankDelayScale fix (0.08), the loop drops
       // to ~80 ms. Assert no dominant peak remains in the 400-600 ms band
@@ -1529,7 +1533,7 @@ TEST(RackReVerb, TailAutocorrelation) {
       for (int i = 0; i < nShow; ++i) {
         const auto& p = peaks[static_cast<size_t>(i)];
         if (p.periodMs >= 400.0 && p.periodMs <= 600.0 && p.relDb > -30.0) {
-          FAIL() << "mode 7 (Modal Plate) has a periodic peak at "
+          FAIL() << "mode " << mode << " has a periodic peak at "
                    << p.periodMs << " ms (" << p.freqHz << " Hz, "
                    << p.relDb << " dB) in the 400-600 ms tank-loop band -- "
                    << "the tank echo is still audible as a discrete delay";

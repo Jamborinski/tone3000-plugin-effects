@@ -81,7 +81,9 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-concerthall.md.
     {25.0f, 7500.0f, 10, 0.88f, 0.72f, 2, 0.30f, 0.39f, 18.0f, 1.0f, 0.38f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.4f, 0.80f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
-    // 11 — 140 Plate (tone3000: TUNED TIER -- the classic EMT 140 plate). Same
+    // 11 — Lush Plate (renamed from "140 Plate" 2026-12-02; the new hybrid
+    //      "140 Plate" is mode 20). TUNED TIER -- the classic EMT 140 plate.
+    //      Same
     //      pure-tank topology as Modal Plate (mode 7): numCombs=0, hall tank is
     //      the body (hallTankLevel 0.87), TUNED against the real EMT 140
     //      reference beds (research/ir-refs/EMT140/EMT 140 - Plate/): pre 1.5 ms,
@@ -155,7 +157,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate; TANK-SIDE /
     //      modal). The dense metallic 12-comb Plate body (mode 1) now CARRIES A
     //      DOMINANT figure-eight tank (hallTankLevel 0.80, loop gain 0.30) -- the
-    //      same tank class as the pure modal plates (Modal Plate 0.85 / 140 Plate
+    //      same tank class as the pure modal plates (Modal Plate 0.85 / Lush Plate
     //      0.87) but with the comb texture left underneath (numCombs 12, vs the
     //      pure tanks' numCombs 0). THIS is what separates it from the COMB-ONLY
     //      Warm Plate (mode 8, tank 0.0): the tank fills the 500 Hz the comb body
@@ -203,6 +205,27 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-mediumhall.md.
     {25.0f, 8500.0f, 10, 0.88f, 0.75f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.40f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7},
+    // 20 — 140 Plate (HYBRID; the split-out EMT 140). The old pure-tank "140
+    //      Plate" (mode 11) was renamed Lush Plate (DSP unchanged); this row is
+    //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
+    //      the old 140's character: pre 1.5 ms, hfDamp 7500, dark 0.50 (9.0 kHz),
+    //      hp 0.50 (260 Hz), EMT body. A REAL 12-comb bank (baseDelay 6 ms, the
+    //      Plate/Rich Plate base) with feedback 0.986 so the COMB T60 lands
+    //      ~3.0-3.5 s (12 combs need far more feedback than row 16's 0.78 -- the
+    //      comb is now the BODY, not a short texture). The figure-eight tank is
+    //      a COLOR LAYER, not the body: hallTankLevel 0.40 + tankLoopGain 0.30
+    //      (T60 ~3.2 s) add liveness/ripple underneath the comb, not replace it.
+    //      Spectral levers (the row-16 recipe): 3 kHz comb-feedback PEQ +2.0 dB
+    //      (Q 1.0), comb taper 1.0->0.6, drive 0.10, and the EMT HF sparkle
+    //      shelf +2.0 dB @ 6 kHz (the old row 11 carried it). fillLevel 0 (the
+    //      comb body + 260 Hz HP already set the low-mid; the 125-500 Hz dip is
+    //      comb-structure, outside the fill band). Target: a SOLID, LONG,
+    //      metallic-lush EMT hybrid -- comb body up front, tank ripple
+    //      underneath, sparkly top; the 6 ms combs mask the tank loop so it must
+    //      NOT read as a discrete >100 ms delay (see TailAutocorrelation).
+    //      Null-tuned vs research/ir-refs/EMT140/EMT 140 - Plate/ (see
+    //      research/ir-refs/BATCH-REPORT-hybrid140.md).
+    {1.5f, 7500.0f, 12, 0.986f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.50f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 0.0f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 2.0f, 0.6f, 6000.0f, 2.0f, 0.10f},
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
@@ -247,8 +270,9 @@ static constexpr int kMaxEngineBlock = 8192;
 // 17 modes' measured RMS spread was ~7.29 dB at the hi-fi default fidelity
 // state (Concert Hall loudest at -28.37 dBFS, Plate quietest at -36.82,
 // probe = 1.5 s pink-noise burst + 3.5 s tail, 0.2–3.5 s post-burst window,
-// see RackReverb.ModeRmsWithin2Db); these gains flatten all 17 to the
-// measured mean (-34.26 dBFS). Mode 10 (Concert Hall) is clamped at -4 dB
+// see RackReverb.ModeRmsWithin2Db); these gains flatten all 21 to the
+// measured mean (-34.26 dBFS). Mode 20 (140 Plate hybrid) was added 2026-12-02
+// and flattened to the same mean (BATCH-REPORT-hybrid140.md). Mode 10 (Concert Hall) is clamped at -4 dB
 // (pre-trim was -5.89 dB below mean). A user perceptual nudge (2026-12-01)
 // adds +2.5 dB on top for Plate (mode 1) and Warm Plate (mode 8), which read
 // quiet at 100 % mix in the A/B (probe-flatten + perceptual nudge). Applied in
@@ -257,7 +281,7 @@ static constexpr int kMaxEngineBlock = 8192;
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
-static constexpr float kModeGain[20] = {
+static constexpr float kModeGain[21] = {
     1.185484f,  //  0 Room               +1.4779 dB
     1.791929f,  //  1 Plate              +5.0664 dB (+2.5 nudge)
     1.185484f,  //  2 Chamber            +1.4779 dB
@@ -269,7 +293,7 @@ static constexpr float kModeGain[20] = {
     1.409259f,  //  8 Warm Plate         +2.9798 dB (+2.5 nudge)
     0.938687f,  //  9 Rich Chamber       -0.5496 dB
     0.630957f,  // 10 Concert Hall       -4.0000 dB (clamped)
-    0.90305f,   // 11 140 Plate          -0.8863 dB (re-flattened pass B: HF shelf + drive 0.10)
+    0.90305f,   // 11 Lush Plate          -0.8863 dB (re-flattened pass B: HF shelf + drive 0.10)
     0.827314f,  // 12 Cathedral Space    -1.6466 dB
     0.786123f,  // 13 Deep Ambience      -2.0902 dB
     0.916137f,  // 14 B15 Spring         -0.7608 dB
@@ -278,6 +302,7 @@ static constexpr float kModeGain[20] = {
     0.754070f,  // 17 Ocean Hall          -2.4518 dB
     0.698526f,  // 18 Large Hall          -3.1163 dB
     0.744886f,  // 19 Medium Hall         -2.5582 dB
+    1.387946f, // 20 140 Plate (hybrid)  +2.8475 dB (flattened to -34.2566 dBFS, BATCH-REPORT-hybrid140.md)
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
@@ -309,7 +334,7 @@ const char* RackReverb::modeName(int mode) {
     case 10:
       return "Concert Hall";
     case 11:
-      return "140 Plate";
+      return "Lush Plate";
     case 12:
       return "Cathedral Space";
     case 13:
@@ -326,6 +351,8 @@ const char* RackReverb::modeName(int mode) {
       return "Large Hall";
     case 19:
       return "Medium Hall";
+    case 20:
+      return "140 Plate";
     default:
       return "Room";
   }

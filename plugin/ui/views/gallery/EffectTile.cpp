@@ -679,7 +679,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         "Warm plate -- 12 short flat-damped combs, null-tuned low-mid fill + 8k lift",
         "M7-tuned dense chamber — 12 combs, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
         "M7-tuned concert hall — modulated figure-eight tank, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
-        "lush 140 plate -- figure-eight tank tuned to a real 140 plate, long dark living tail",
+        "lush plate -- figure-eight tank tuned to a real EMT 140 plate, long dark living tail",
         "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
         "dark wash -- 12 combs + detuning shimmer, short and deep",
         "measured metal -- real spring coil IR, long boing tail",
@@ -687,7 +687,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         "rich warm plate -- 12-comb body + figure-eight tank, full low-mid warmth",
         "deep dark hall -- 10 combs + 64-line FDN + figure-eight tank, long diffuse tail, warm low-mid",
         "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
-        "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid"};
+        "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid",
+        "140 plate hybrid -- 12-comb EMT body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
     auto pushPreset = [this](int m) {
       const auto p9 = RackReverb::presetForMode(m);
       this->services().chain.setBlockParam(blockId(), "rackReverbDecay", p9.decay);

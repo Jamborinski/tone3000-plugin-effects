@@ -26,7 +26,7 @@
 class RackReverb {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 20;
+  static constexpr int kNumModes = 21;
 
   // Mode names, one per preset.
   static const char* modeName(int mode);
@@ -43,7 +43,7 @@ class RackReverb {
   static constexpr double kMinHpHz = 20.0, kMaxHpHz = 500.0;         // out HP (0.15 = 92 Hz Hall default)
 
   struct Params {
-    int mode = 5;                 // 0..19 (kNumModes); default = Hall
+    int mode = 5;                 // 0..20 (kNumModes); default = Hall
     // The nine continuous fields (0..1). Defaults = the mode-5 (Hall) preset
     // values, so a fresh block is stock Hall.
     double decay = 0.8143;        // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
@@ -120,7 +120,7 @@ class RackReverb {
     // tone3000: per-mode digital-spring reverb mix (Spring: 1.0, all other
     // modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
     float springLevel;
-    // tone3000: per-mode low-mid fill mix (CD Plate mode 8 / 140 Plate mode 11,
+    // tone3000: per-mode low-mid fill mix (CD Plate mode 8 / Lush Plate mode 11,
     // all other modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
     // Closes the systematic 125-500 Hz tail dip (residuals-base.md).
     float fillLevel;
@@ -153,7 +153,7 @@ class RackReverb {
     // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers. NSDMI
     // (C++17+ aggregate) so the 18 untouched rows' brace-init lists need no
     // change -- they take the bit-identical defaults; only the two tuned rows
-    // (Rich Plate 16, 140 Plate 11) append their values.
+    // (Rich Plate 16, Lush Plate 11) append their values.
     float combPeakHz = 0.0f;     // comb-feedback PEQ centre (0 = no PEQ)
     float combPeakQ = 1.0f;      // comb-feedback PEQ Q
     float combPeakDb = 0.0f;     // 0 = bypass (bit-identical)
