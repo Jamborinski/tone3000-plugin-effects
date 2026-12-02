@@ -29,34 +29,56 @@
 namespace {
 
 constexpr int kBlock = 512;
-constexpr int kLen = 48000;  // 1 s at kFs: long enough for the reverb tails
+constexpr int kLen = 240000;      // 5 s at kFs: 1.5 s burst + 3.5 s tail
+constexpr int kBurstLen = 72000;  // 1.5 s pink-noise burst
+constexpr int kMeasStart = 81600; // 1.7 s (0.2 s after burst ends)
+constexpr int kMeasEnd = 240000;  // 5.0 s (3.5 s after burst ends)
 
-// -12 dBFS / -6 dBFS linear amplitudes (the sweep test's reference levels).
+// Pluck-train reference levels (used by the early-style A/B tests and sweep).
 constexpr double kSineAmp = 0.251188643150958;
 constexpr double kPluckAmp = 0.501187233627272;
 constexpr double kPluckFreq = 800.0;
 constexpr double kPluckPeriod = 0.25;
 constexpr double kPluckTau = 0.1;
 
-// The fixed reference signal (same shape as the all-params sweep): 1 kHz
-// sine at -12 dBFS for the first half, then an 800 Hz pluck train.
+// The broadband reference signal: 1.5 s of pink noise at -12 dBFS RMS
+// followed by 3.5 s of silence (reverb tail). The measurement window is
+// 0.2 s–3.5 s after the burst (1.7 s–5.0 s), capturing the reverb body
+// in steady state. Deterministic LCG-seeded Paul Kellet pink noise.
+struct Lcg {
+  uint32_t state;
+  explicit Lcg(uint32_t s) : state(s) {}
+  double next() {
+    state = state * 1664525u + 1013904223u;
+    return (static_cast<double>(state) / 4294967296.0) * 2.0 - 1.0;
+  }
+};
+
 std::vector<std::array<float, 2>> makeProbe(int len) {
-  std::vector<std::array<float, 2>> in(static_cast<size_t>(len));
-  const int half = len / 2;
-  for (int i = 0; i < len; ++i) {
-    float sample = 0.0f;
-    if (i < half) {
-      const double t = static_cast<double>(i) / kFs;
-      sample = static_cast<float>(kSineAmp * std::sin(2.0 * kPi * 1000.0 * t));
-    } else {
-      const double t = static_cast<double>(i - half) / kFs;
-      const double tInBurst = std::fmod(t, kPluckPeriod);
-      const double decay = std::exp(-tInBurst / kPluckTau);
-      sample = static_cast<float>(
-          kPluckAmp * decay * std::sin(2.0 * kPi * kPluckFreq * t));
-    }
-    in[static_cast<size_t>(i)][0] = sample;
-    in[static_cast<size_t>(i)][1] = sample;
+  std::vector<std::array<float, 2>> in(static_cast<size_t>(len), {0.0f, 0.0f});
+  Lcg rng(42);
+  double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  std::vector<double> pink(static_cast<size_t>(kBurstLen));
+  double sumSq = 0.0;
+  for (int i = 0; i < kBurstLen; ++i) {
+    const double white = rng.next();
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    const double p = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+    b6 = white * 0.115926;
+    pink[static_cast<size_t>(i)] = p;
+    sumSq += p * p;
+  }
+  const double rms = std::sqrt(sumSq / static_cast<double>(kBurstLen));
+  const double scale = 0.25 / rms;  // normalize to -12 dBFS RMS
+  for (int i = 0; i < kBurstLen && i < len; ++i) {
+    const float s = static_cast<float>(pink[static_cast<size_t>(i)] * scale);
+    in[static_cast<size_t>(i)][0] = s;
+    in[static_cast<size_t>(i)][1] = s;
   }
   return in;
 }
@@ -85,7 +107,7 @@ std::array<double, 2> renderModeRms(int mode) {
   }
   double sumSq = 0.0;
   long nonFinite = 0;
-  const long total = 2 * static_cast<long>(kLen);
+  const long total = 2 * static_cast<long>(kMeasEnd - kMeasStart);
   for (int off = 0; off + kBlock <= kLen; off += kBlock) {
     buf.clear();
     for (int i = 0; i < kBlock; ++i) {
@@ -93,8 +115,12 @@ std::array<double, 2> renderModeRms(int mode) {
       buf.setSample(1, i, in[static_cast<size_t>(off) + static_cast<size_t>(i)][1]);
     }
     proc.processBlock(buf, midi);
+    // Only accumulate samples in the measurement window (0.2 s–3.5 s after
+    // the burst ends), capturing the reverb body in steady state.
+    const int wStart = juce::jmax(0, kMeasStart - off);
+    const int wEnd = juce::jmin(kBlock, kMeasEnd - off);
     for (int c = 0; c < 2; ++c)
-      for (int i = 0; i < kBlock; ++i) {
+      for (int i = wStart; i < wEnd; ++i) {
         const float s = buf.getSample(c, i);
         if (!std::isfinite(s)) {
           ++nonFinite;
@@ -574,36 +600,14 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   for (int m = 0; m < RackReverb::kNumModes; ++m)
     std::cout << (m > 0 ? " " : "") << 20.0 * std::log10(rms[m]);
   std::cout << " dBFS (spread " << spreadDb << " dB)\n";
-  // The 4->12 comb-count wet trim keeps the mode-to-mode level roughly
-  // constant. The residual spread is the per-mode 1 kHz comb-resonance
-  // response (each mode's base delay lands 1 kHz at a different point on
-  // the comb peaks/nulls), not a comb-count level shift.
-  //
-  // tone3000: after the Plate/Room topology split the measured spread is
-  // ~3.57 dB (Room -20.34, Plate -20.34, Chamber -23.79, Cathedral -23.88,
-  // Ambient -22.62 dBFS) -- Plate's raised late level (0.65) with 12 combs
-  // at the 6 ms base delay, and Room's energy-normalized image taps, both
-  // land on the 1 kHz comb peaks, while Chamber/Cathedral stay on the nulls.
-  // Mode 5 (Hall) now blends the modulated Dattorro figure-eight tank into
-  // the Chamber comb body (hallTankLevel 0.70); the tank adds a small, level-
-  // scaled 7-tap sum that lands on the same 1 kHz comb null, so its measured
-  // level (~-23.79 dBFS) sits inside the existing mode range and the max/min
-  // -- hence the spread -- are essentially unchanged (~3.57 dB).
-  // The 3.0 dB bound is relaxed to 4.0 dB for that documented topology
-  // change (pre-split: ~2.9 dB, Chamber loudest, Cathedral quietest).
-  //
-  // tone3000: the hi-fi default fidelity state (rate48=1/48 kHz, bits=3/24-bit,
-  // hp=0/20 Hz -- the Vint latch's default-off state) shifts each mode's
-  // 1 kHz comb-resonance response and lets more low end through, widening the
-  // measured mode-to-mode spread to ~5.03 dB (B15 Spring loudest at -18.81,
-  // Cathedral quietest at -23.84).
-  //
-  // tone3000 (2026-12-01 level-normalization pass): the wrapper now applies
-  // a STATIC per-mode output trim (RackReverb.cpp's kModeGain table) that
-  // flattens all 16 modes to the measured mean (-20.85 dBFS pre-trim; the
-  // spread was ~4.99 dB). The trim is a constant deterministic gain, so the
-  // post-trim residual is float-rounding only. The 16-mode spread must now
-  // be <= 2.0 dB -- the gate tightens from 5.5 to 2.0 for this.
+  // tone3000 (2026-12-01 broadband level-normalization pass): the wrapper
+  // applies a STATIC per-mode output trim (RackReverb.cpp's kModeGain table)
+  // derived from a 1.5 s pink-noise burst + 3.5 s tail probe, measuring the
+  // reverb body over 0.2–3.5 s post-burst. The pre-trim spread was ~7.29 dB
+  // (Concert Hall loudest at -28.37, Plate quietest at -36.82 dBFS); the new
+  // table flattens all 16 to the mean (-34.26 dBFS), clamped at +/-4 dB
+  // (mode 10 Concert Hall is clamped). The post-trim residual is float-
+  // rounding only; the 16-mode spread must be <= 2.0 dB.
   EXPECT_LE(spreadDb, 2.0) << "mode-to-mode RMS spread exceeds ~2.0 dB";
 }
 

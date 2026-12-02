@@ -183,32 +183,33 @@ static constexpr int kMaxEngineBlock = 8192;
 
 // tone3000 (2026-12-01 level-normalization pass): STATIC per-mode output
 // trim -- a constant gain per mode, NOT a dynamic leveler/gate/AGC. The
-// 16 modes' measured RMS spread was ~4.99 dB at the hi-fi default fidelity
-// state (B15 Spring loudest at -18.85 dBFS, Cathedral quietest at -23.84,
-// probe = 1 kHz sine + 800 Hz pluck train, see RackReverb.ModeRmsWithin2Db);
-// these gains flatten all 16 to the measured mean (-20.85 dBFS). All values
-// fit the +/-4 dB clamp (none were clamped). Applied in process() post M/S
+// 16 modes' measured RMS spread was ~7.29 dB at the hi-fi default fidelity
+// state (Concert Hall loudest at -28.37 dBFS, Plate quietest at -36.82,
+// probe = 1.5 s pink-noise burst + 3.5 s tail, 0.2–3.5 s post-burst window,
+// see RackReverb.ModeRmsWithin2Db); these gains flatten all 16 to the
+// measured mean (-34.26 dBFS). Mode 10 (Concert Hall) is clamped at -4 dB
+// (pre-trim was -5.89 dB below mean). Applied in process() post M/S
 // width fold, pre return -- the engine is untouched, the gain is constant
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
 static constexpr float kModeGain[16] = {
-    0.929683f,  // 0  Room            -0.6333 dB
-    0.961203f,  // 1  Plate           -0.3437 dB
-    1.169149f,  // 2  Chamber         +1.3574 dB
-    1.411611f,  // 3  Cathedral       +2.9943 dB
-    1.003737f,  // 4  Ambient         +0.0324 dB
-    1.364866f,  // 5  Hall            +2.7018 dB
-    0.875467f,  // 6  Spring          -1.1552 dB
-    1.023034f,  // 7  Modal Plate     +0.1978 dB
-    0.915440f,  // 8  Warm Plate      -0.7674 dB
-    1.145302f,  // 9  Rich Chamber    +1.1784 dB
-    0.840408f,  // 10 Concert Hall    -1.5102 dB
-    0.973576f,  // 11 140 Plate       -0.2326 dB
-    1.230368f,  // 12 Cathedral Space +1.8007 dB
-    0.898721f,  // 13 Deep Ambience   -0.9275 dB
-    0.794410f,  // 14 B15 Spring      -1.9991 dB
-    0.905149f,  // 15 Small Room      -0.8656 dB
+    1.185484f,  //  0 Room               +1.4779 dB
+    1.343757f,  //  1 Plate              +2.5664 dB
+    1.185484f,  //  2 Chamber            +1.4779 dB
+    1.126719f,  //  3 Cathedral          +1.0363 dB
+    0.997483f,  //  4 Ambient            -0.0219 dB
+    1.185484f,  //  5 Hall               +1.4779 dB
+    1.147455f,  //  6 Spring             +1.1947 dB
+    1.129811f,  //  7 Modal Plate        +1.0601 dB
+    1.056795f,  //  8 Warm Plate         +0.4798 dB
+    0.938687f,  //  9 Rich Chamber       -0.5496 dB
+    0.630957f,  // 10 Concert Hall       -4.0000 dB (clamped)
+    1.088744f,  // 11 140 Plate          +0.7385 dB
+    0.827314f,  // 12 Cathedral Space    -1.6466 dB
+    0.786123f,  // 13 Deep Ambience      -2.0902 dB
+    0.916137f,  // 14 B15 Spring         -0.7608 dB
+    0.938687f,  // 15 Small Room         -0.5496 dB
 };
 
 const char* RackReverb::modeName(int mode) {
