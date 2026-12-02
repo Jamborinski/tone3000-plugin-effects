@@ -656,6 +656,19 @@ public:
     // full figure-8 loop gain is loopGain_^2 (two tanks); clamped to [0, 1].
     void setLoopGain(float g) { loopGain_ = std::max(0.0f, std::min(1.0f, g)); }
 
+    // tone3000 (modal-plate fix): per-mode delay scale (1.0 = stock / bit-
+    // identical). Scales all the tank's delays (ap1, d1, d2, ap2, ap2b, and
+    // the 12 density APs) by the given factor. < 1 shortens the loop period
+    // so the tank's residual echo reads as reverb colouration rather than a
+    // discrete delay. The buffer sizes were allocated for the unscaled
+    // (larger) delays, so a scale < 1 always fits. Called by the wrapper per
+    // mode from Mode.tankDelayScale.
+    void setDelayScale(float s)
+    {
+        delayScale_ = std::max(0.05f, std::min(1.0f, s));
+        if (prepared_) applyDelays();
+    }
+
     // tone3000 (modal-beep ablation): test-only hooks (header-only, thread-local,
     // default = production values). The ablation test overrides these to isolate
     // the beep source; production code never sets them.
@@ -793,6 +806,7 @@ private:
     bool prepared_ = false;
     float levelScale_ = 1.0f;
     float loopGain_ = 1.0f;  // tone3000: per-tank figure-8 loop gain (< 1 = decay)
+    float delayScale_ = 1.0f; // tone3000 (modal-plate fix): per-mode tank delay scale (1.0 = stock)
 
     // 7-tap output spec: {bufferIndex, positionFrac, sign}. bufferIndex maps to
     // 0=L.d1, 1=L.d2, 2=L.ap2, 3=R.d1, 4=R.d2, 5=R.ap2 (the Dattorro tables).
@@ -884,6 +898,32 @@ private:
         L_.d2Smear.prepare(static_cast<float>(r), 0x12345678u ^ 0xBEEFDEADu); L_.d2Smear.setRate(smearRate * 1.11f); L_.d2Smear.setDepth(smearDepth);
         R_.d1Smear.prepare(static_cast<float>(r), 0x87654321u ^ 0xDEADBEEFu); R_.d1Smear.setRate(smearRate * 0.93f); R_.d1Smear.setDepth(smearDepth);
         R_.d2Smear.prepare(static_cast<float>(r), 0x87654321u ^ 0xBEEFDEADu); R_.d2Smear.setRate(smearRate * 1.04f); R_.d2Smear.setDepth(smearDepth);
+
+        // tone3000 (modal-plate fix): re-apply with the current scale so a
+        // pre-prepare setDelayScale() call is honored.
+        applyDelays();
+    }
+
+    // tone3000 (modal-plate fix): re-derive all delay values from the base
+    // constants with the current scale. Called at the end of build() and by
+    // setDelayScale(). At scale 1.0 the values are identical to the unscaled
+    // build() path (bit-identity).
+    void applyDelays()
+    {
+        const double r = rate_;
+        auto scaleTank = [&](Tank& tk, int ap1b, int d1b, int ap2b, int d2b,
+                             const int dens[kNumDensityAPs])
+        {
+            tk.ap1Delay = std::max(1, static_cast<int>(std::lround(toSamples(ap1b, r) * delayScale_)));
+            tk.d1Delay = std::max(1, static_cast<int>(std::lround(toSamples(d1b, r) * delayScale_)));
+            tk.ap2.setDelay(std::max(1, static_cast<int>(std::lround(toSamples(ap2b, r) * delayScale_))));
+            tk.ap2b.setDelay(std::max(1, static_cast<int>(std::lround(toSamples(150, r) * delayScale_))));
+            tk.d2Delay = std::max(1, static_cast<int>(std::lround(toSamples(d2b, r) * delayScale_)));
+            for (int i = 0; i < kNumDensityAPs; ++i)
+                tk.density[i].setDelay(std::max(1, static_cast<int>(std::lround(toSamples(dens[i], r) * delayScale_))));
+        };
+        scaleTank(L_, kLAp1, kLD1, kLAp2, kLD2, kLDens);
+        scaleTank(R_, kRAp1, kRD1, kRAp2, kRD2, kRDens);
     }
 
     void clear()
@@ -1238,6 +1278,12 @@ public:
     // Mode.tankLoopGain. No-op for the non-tank modes (hallTankLevel = 0 gates
     // the tank off), so it is safe to call unconditionally.
     void setTankLoopGain(float g) { hallTank_.setLoopGain(g); }
+    
+    // tone3000 (modal-plate fix): per-mode HallTank delay scale. 1.0 = stock
+    // (bit-identical). < 1 shortens the tank's loop period so the residual
+    // echo reads as colouration, not a discrete delay. Called by the wrapper
+    // per mode from Mode.tankDelayScale.
+    void setTankDelayScale(float s) { hallTank_.setDelayScale(s); }
     
     // tone3000 (Hall family uniqueness pass A): per-mode L/R comb delay spread
     // scale. Multiplies the base 0.25 ms spread; 1.0 = the stock path

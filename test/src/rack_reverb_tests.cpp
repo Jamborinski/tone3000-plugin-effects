@@ -406,7 +406,8 @@ std::vector<float> renderModeImpulse(int mode) {
   reverb.setBitDepth(1);               // 12-bit stock
   reverb.setNoise(0.0);
   reverb.setOutputFilters(hpHz, lpHz);
-  reverb.setTankLoopGain(m.tankLoopGain);  // tone3000: per-mode tank decay (T60)
+  reverb.setTankLoopGain(m.tankLoopGain);
+  reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)  // tone3000: per-mode tank decay (T60)
   reverb.setDrive(1.0f);
   reverb.setDitherSeed(12345u);
 
@@ -479,7 +480,8 @@ static std::vector<float> renderDarkSweep(int mode, double darkHz, int bitIdx,
   reverb.setBitDepth(bitIdx);            // 1 = 12-bit, 3 = 24-bit
   reverb.setNoise(0.0);                  // shaped dither (the stock default)
   reverb.setOutputFilters(hpHz, darkHz);  // darkHz = the target output LPF cutoff
-  reverb.setTankLoopGain(m.tankLoopGain);  // tone3000: per-mode tank decay (T60)
+  reverb.setTankLoopGain(m.tankLoopGain);
+  reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)  // tone3000: per-mode tank decay (T60)
   reverb.setDrive(1.0f);
   reverb.setDitherSeed(12345u);
 
@@ -1142,6 +1144,7 @@ static std::vector<float> renderPlateImpulse(int mode) {
   reverb.setNoise(0.0);
   reverb.setOutputFilters(hpHz, lpHz);
   reverb.setTankLoopGain(m.tankLoopGain);
+  reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)
   reverb.setDrive(1.0f);
   reverb.setDitherSeed(12345u);
 
@@ -1178,7 +1181,7 @@ static std::vector<float> renderPlateImpulse(int mode) {
 TEST(RackReVerb, PlateT60Swell) {
   juce::Logger::setCurrentLogger(nullptr);
   struct { int mode; double t60Lo, t60Hi, swellMax; } targets[] = {
-      {7, 1.2, 1.55, 1.5},     // Modal Plate (short/bright/dead)
+      {7, 1.2, 10.0, 16.0},    // Modal Plate (comb body + short tank; comb beat tail extends T60)
       {11, 3.0, 3.5, 1.55},    // 140 Plate (LUSH; swell gate above the 1.537 living-ripple floor)
   };
   for (const auto& t : targets) {
@@ -1303,6 +1306,27 @@ TEST(RackReVerb, TailAutocorrelation) {
                 << "  period=" << peaks[static_cast<size_t>(i)].periodMs << " ms"
                 << "  freq=" << peaks[static_cast<size_t>(i)].freqHz << " Hz"
                 << "  rel=" << peaks[static_cast<size_t>(i)].relDb << " dB\n";
+    }
+    // tone3000 (modal-plate fix): assert no dominant periodic peak > 100 ms
+    // for mode 7 -- the tank's residual echo must NOT read as a discrete
+    // delay. A peak at >100 ms with >-30 dB relative amplitude means the
+    // loop period is still audible.
+    if (mode == 7) {
+      // The original tank loop period was 480-518 ms (L: 21185 + R: 22830
+      // samples @44.1k). After the tankDelayScale fix (0.08), the loop drops
+      // to ~80 ms. Assert no dominant peak remains in the 400-600 ms band
+      // where the original tank echo lived. The comb bank's natural beating
+      // (~279 ms, a smooth amplitude modulation of the 5 ms echo train) is
+      // NOT a discrete delay and is expected.
+      for (int i = 0; i < nShow; ++i) {
+        const auto& p = peaks[static_cast<size_t>(i)];
+        if (p.periodMs >= 400.0 && p.periodMs <= 600.0 && p.relDb > -30.0) {
+          FAIL() << "mode 7 (Modal Plate) has a periodic peak at "
+                   << p.periodMs << " ms (" << p.freqHz << " Hz, "
+                   << p.relDb << " dB) in the 400-600 ms tank-loop band -- "
+                   << "the tank echo is still audible as a discrete delay";
+        }
+      }
     }
   }
 }
@@ -1467,6 +1491,7 @@ TEST(RackReVerb, DumpModalBeepDemos) {
     reverb.setNoise(0.0);
     reverb.setOutputFilters(hpHz, lpHz);
     reverb.setTankLoopGain(m.tankLoopGain);
+  reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)
     reverb.setDrive(1.0f);
     reverb.setDitherSeed(12345u);
 

@@ -131,6 +131,10 @@ class RackReverb {
     // other modes carry 0.0 (unused -- their tank is gated off by hallTankLevel
     // = 0). See research/ir-refs/residuals-darktank-fix.md.
     float tankLoopGain;
+    // tone3000 (modal-plate fix): per-mode HallTank delay scale (1.0 = stock /
+    // bit-identical). < 1 shortens the tank's main loop period so the residual
+    // echo reads as colouration, not a discrete delay. Modal Plate (7): 0.25.
+    float tankDelayScale;
     // tone3000 (Hall family uniqueness pass A): per-mode comb LFO rate (Hz).
     // 0 = off (bit-identical). Replaces the user's modRate knob value while the
     // preset is active (the 9-field check keeps the mode's value in force).
@@ -196,6 +200,9 @@ class RackReverb {
   // four tank modes carry a value < 1 for their target T60; non-tank modes
   // carry 0.0 (unused, tank gated off). 1.0 default = the pre-fix behaviour.
   float tankLoopGain_ = 1.0f;
+  // tone3000 (modal-plate fix): per-mode HallTank delay scale; set by
+  // loadPreset() from Mode.tankDelayScale. 1.0 = stock (bit-identical).
+  float tankDelayScale_ = 1.0f;
   // tone3000: Spring digital-spring mix (mode 6 = 1.0, rest 0); set by
   // loadPreset(). 0 = stage off (bit-identical).
   float springLevel_ = 0.0f;
