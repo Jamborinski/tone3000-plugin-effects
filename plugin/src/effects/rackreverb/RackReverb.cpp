@@ -210,11 +210,13 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
     //      the old 140's character: pre 1.5 ms, hfDamp 7500, dark 0.50 (9.0 kHz),
     //      hp 0.50 (260 Hz), EMT body. A REAL 12-comb bank (baseDelay 6 ms, the
-    //      Plate/Rich Plate base) with feedback 0.986 so the COMB T60 lands
-    //      ~3.0-3.5 s (12 combs need far more feedback than row 16's 0.78 -- the
-    //      comb is now the BODY, not a short texture). The figure-eight tank is
+    //      Plate/Rich Plate base) with feedback 0.705 so the COMB T60 lands
+    //      ~2.2-2.8 s (the user's hand-tuned balanced default, 2026-12-02:
+    //      Decay 65 % -> fb 0.705, Diffuse 66 % -> allpassFb 0.764, Late 25 %
+    //      -> lateLevel 0.25 -- matches a ~2.5 s NEVO EMT 140 IR; the prior
+    //      fb 0.986 / ~3.5 s default read lush). The figure-eight tank is
     //      a COLOR LAYER, not the body: hallTankLevel 0.40 + tankLoopGain 0.30
-    //      (T60 ~3.2 s) add liveness/ripple underneath the comb, not replace it.
+    //      add liveness/ripple underneath the comb, not replace it.
     //      Spectral levers (the row-16 recipe): 3 kHz comb-feedback PEQ +2.0 dB
     //      (Q 1.0), comb taper 1.0->0.6, drive 0.10, and the EMT HF sparkle
     //      shelf +2.0 dB @ 6 kHz (the old row 11 carried it). fillLevel 0 (the
@@ -225,7 +227,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      NOT read as a discrete >100 ms delay (see TailAutocorrelation).
     //      Null-tuned vs research/ir-refs/EMT140/EMT 140 - Plate/ (see
     //      research/ir-refs/BATCH-REPORT-hybrid140.md).
-    {1.5f, 7500.0f, 12, 0.986f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.50f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 0.75f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 2.0f, 0.6f, 6000.0f, 2.0f, 0.10f},
+    {1.5f, 7500.0f, 12, 0.705f, 0.764f, 1, 0.05f, 0.25f, 6.0f, 0.15f, 0.50f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f, 0.75f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 2.0f, 0.6f, 6000.0f, 2.0f, 0.10f},
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
