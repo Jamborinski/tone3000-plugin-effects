@@ -442,6 +442,15 @@ class FdnDiffuser
 {
 public:
     static constexpr int LINES = 64;
+    // tone3000 (Hall family uniqueness pass A): per-tap LFO wobble on the
+    // 64 read pointers. 8 multi-sine LFOs (2 incommensurate sines each),
+    // one per 8-line group, rates spread 8-18 Hz. The wobble moves each line's
+    // read position by 2-4 samples @24 kHz (4-8 @48 kHz) around the base
+    // 1-sample tap, giving the tail a slow "swell" character. Gated by
+    // lfoLevel_ (0 = off: read at exactly 1, LFOs never advance, bit-identical
+    // to the pre-LFO FDN).
+    static constexpr int kLfoGroups = 8;
+    static constexpr int kLineDelay = 16;  // per-line delay-line size
     
     FdnDiffuser() { generateGains(g_); }
     
@@ -460,46 +469,120 @@ public:
         }
     }
     
+    // tone3000: set the LFO wobble level (0 = off / bit-identical, 1 = full).
+    // The caller (ReverbBuffer::setFdnLfoLevel) passes the per-mode value.
+    void setLfoLevel(float s) { lfoLevel_ = std::max(0.0f, std::min(1.0f, s)); }
+    
     // One internal-rate sample through the 64-line ring FDN. The input is
     // injected into line 0 (the standard FDN convention); the output is the
     // mean of all 64 line outputs (extra diffusion, 1/64 scale).
     float process(float in)
     {
+        // Precompute per-group LFO wobble (0 when lfoLevel_ == 0).
+        float lfoW[kLfoGroups] = {0};
+        if (lfoLevel_ > 0.0f)
+        {
+            for (int g = 0; g < kLfoGroups; ++g)
+            {
+                lfoP0_[static_cast<size_t>(g)] += lfoI0_[static_cast<size_t>(g)];
+                if (lfoP0_[static_cast<size_t>(g)] >= kTwoPi)
+                    lfoP0_[static_cast<size_t>(g)] -= kTwoPi;
+                lfoP1_[static_cast<size_t>(g)] += lfoI1_[static_cast<size_t>(g)];
+                if (lfoP1_[static_cast<size_t>(g)] >= kTwoPi)
+                    lfoP1_[static_cast<size_t>(g)] -= kTwoPi;
+                const float ms = 0.5f * (std::sin(lfoP0_[static_cast<size_t>(g)])
+                                       + std::sin(lfoP1_[static_cast<size_t>(g)]));
+                lfoW[g] = lfoLevel_ * lfoMaxDepth_ * ms;
+            }
+        }
+        
         float out = 0.0f;
         for (int i = 0; i < LINES; ++i)
         {
             const int im1 = (i + LINES - 1) & (LINES - 1);  // LINES is a power of two
             const int ip1 = (i + 1) & (LINES - 1);
+            const int grp = i >> 3;  // 8 lines per group
+            
+            // Read position: 1 + wobble (wobble = 0 when lfoLevel_ == 0).
+            const int wobbleSamp = static_cast<int>(std::lround(lfoW[grp]));
+            int readPos = 1 + wobbleSamp;
+            if (readPos < 1) readPos = 1;
+            if (readPos > kLineDelay - 1) readPos = kLineDelay - 1;
+            
             // Ring coupling: line i is fed by neighbours' previous outputs.
-            float x = 0.5f * (yPrev_[static_cast<size_t>(im1)] +
-                              yPrev_[static_cast<size_t>(ip1)]);
+            const float yPrevIm1 = yLine_[static_cast<size_t>(im1)].read(readPos);
+            const float yPrevIp1 = yLine_[static_cast<size_t>(ip1)].read(readPos);
+            float x = 0.5f * (yPrevIm1 + yPrevIp1);
             if (i == 0) x += in;
-            // First-order allpass (1-sample delay states).
-            const float y = xPrev_[static_cast<size_t>(i)] +
-                            g_[static_cast<size_t>(i)] * (x - yPrev_[static_cast<size_t>(i)]);
-            xPrev_[static_cast<size_t>(i)] = x;
-            yPrev_[static_cast<size_t>(i)] = y;
+            // First-order allpass (delay-line states, read at the wobbled position).
+            const float xPrevI = xLine_[static_cast<size_t>(i)].read(readPos);
+            const float yPrevI = yLine_[static_cast<size_t>(i)].read(readPos);
+            const float y = xPrevI +
+                            g_[static_cast<size_t>(i)] * (x - yPrevI);
+            xLine_[static_cast<size_t>(i)].write(x);
+            yLine_[static_cast<size_t>(i)].write(y);
             out += y;
         }
         return out * (1.0f / LINES);
     }
     
-    void prepare()
+    void prepare(double sampleRate)
     {
         generateGains(g_);
+        // Build per-group 2-sine LFOs at rates spread 8-18 Hz.
+        const float tp = kTwoPi;
+        const float rateF = static_cast<float>(sampleRate);
+        // Max wobble depth in samples: 4 @24k, 8 @48k.
+        lfoMaxDepth_ = 4.0f * static_cast<float>(sampleRate / 24000.0);
+        for (int g = 0; g < kLfoGroups; ++g)
+        {
+            const float hz = 8.0f + 10.0f * static_cast<float>(g)
+                            / static_cast<float>(kLfoGroups - 1);
+            lfoI0_[static_cast<size_t>(g)] = tp * hz / rateF;
+            lfoI1_[static_cast<size_t>(g)] = tp * hz * 1.37f / rateF;
+            lfoP0_[static_cast<size_t>(g)] = 0.0f;
+            lfoP1_[static_cast<size_t>(g)] = 0.0f;
+        }
         reset();
     }
     
     void reset()
     {
-        std::fill(xPrev_.begin(), xPrev_.end(), 0.0f);
-        std::fill(yPrev_.begin(), yPrev_.end(), 0.0f);
+        for (auto& d : xLine_) d.clear();
+        for (auto& d : yLine_) d.clear();
+        for (int g = 0; g < kLfoGroups; ++g)
+        {
+            lfoP0_[static_cast<size_t>(g)] = 0.0f;
+            lfoP1_[static_cast<size_t>(g)] = 0.0f;
+        }
     }
     
 private:
+    static constexpr float kTwoPi = 6.28318530718f;
+    
+    // Small circular delay line (replaces the 1-sample xPrev_/yPrev_ states).
+    // read(1) returns the value written in the previous sample, matching the
+    // old 1-sample state exactly (bit-identical at lfoLevel_ == 0).
+    struct LineDelay
+    {
+        std::array<float, kLineDelay> buf{};
+        int w = 0;
+        void write(float x) { buf[static_cast<size_t>(w)] = x; ++w; if (w >= kLineDelay) w = 0; }
+        float read(int pos) const { int rp = w - pos; if (rp < 0) rp += kLineDelay; return buf[static_cast<size_t>(rp)]; }
+        void clear() { std::fill(buf.begin(), buf.end(), 0.0f); w = 0; }
+    };
+    
     std::array<float, LINES> g_{};      // per-line allpass coefficients
-    std::array<float, LINES> xPrev_{};  // x[n-1] per line
-    std::array<float, LINES> yPrev_{};  // y[n-1] per line
+    std::array<LineDelay, LINES> xLine_{};  // x state per line (16-sample delay)
+    std::array<LineDelay, LINES> yLine_{};  // y state per line (16-sample delay)
+    
+    // Per-group 2-sine LFOs (8 groups, one per 8-line block).
+    float lfoP0_[kLfoGroups] = {0};
+    float lfoP1_[kLfoGroups] = {0};
+    float lfoI0_[kLfoGroups] = {0};
+    float lfoI1_[kLfoGroups] = {0};
+    float lfoMaxDepth_ = 4.0f;   // max wobble in samples (4 @24k, 8 @48k)
+    float lfoLevel_ = 0.0f;      // 0 = off (bit-identical), 1 = full
 };
 
 //------------------------------------------------------------------------
@@ -1156,6 +1239,15 @@ public:
     // the tank off), so it is safe to call unconditionally.
     void setTankLoopGain(float g) { hallTank_.setLoopGain(g); }
     
+    // tone3000 (Hall family uniqueness pass A): per-mode L/R comb delay spread
+    // scale. Multiplies the base 0.25 ms spread; 1.0 = the stock path
+    // (bit-identical). Applied in setupCombs().
+    void setStereoSpread(float s) { stereoSpread_ = std::max(0.0f, s); }
+    
+    // tone3000 (Hall family uniqueness pass A): FDN tap-LFO wobble level
+    // (0 = off / bit-identical, 1 = full). Passed through to both FDN rings.
+    void setFdnLfoLevel(float s) { fdnL_.setLfoLevel(s); fdnR_.setLfoLevel(s); }
+    
     // Input drive as a linear gain, applied before the anti-alias stage
     // (1.0f = the stock unity path).
     void setDrive(float linGain);
@@ -1296,6 +1388,7 @@ private:
     // --- tone3000: comb delay structure (modulation + L/R spread) ---
     int combOffsetSamp_[MAX_COMBS] = {0};  // per-comb prime-term offset
     int spreadSamp_ = 1;                   // R-bank lag (~0.25 ms: 6 @24k / 12 @48k)
+    float stereoSpread_ = 1.0f;            // tone3000: per-mode L/R spread scale (1.0 = stock)
     float lfoPhase_ = 0.0f;
     float lfoRate_ = 0.0f;      // Hz
     float lfoDepth_ = 0.0f;     // 0..1; 0 = off (bit-identical)

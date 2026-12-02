@@ -401,6 +401,10 @@ void ReverbBuffer::setInternalRate(double rate)
     // rate (the reset() below clears the filter states with the line clear).
     lowMidFillL_.prepare(rate);
     lowMidFillR_.prepare(rate);
+    // tone3000 (Hall family uniqueness pass A): re-arm the FDN LFOs at the
+    // new rate (the LFO phase increments depend on the sample rate).
+    fdnL_.prepare(internalRate_);
+    fdnR_.prepare(internalRate_);
     // The stored samples are in the previous rate's time units: clear the line
     // (a clean reset on the rate switch, like WetDelayBuffer::setInternalRate).
     reset();
@@ -469,8 +473,8 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     
     // tone3000: the 64-line FDN stages carry no delay lines beyond their
     // 1-sample states; the g-tables are (re)generated here deterministically.
-    fdnL_.prepare();
-    fdnR_.prepare();
+    fdnL_.prepare(internalRate_);
+    fdnR_.prepare(internalRate_);
     
     // tone3000: the modulated Dattorro figure-eight tank (Hall mode) sizes its
     // delay/density buffers for the current internal rate.
@@ -531,7 +535,9 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
 // (constant) prime offsets and the spread are cached here.
 void ReverbBuffer::setupCombs(int numCombs)
 {
-    spreadSamp_ = static_cast<int>(std::lround(0.00025 * internalRate_));
+    // tone3000 (Hall family uniqueness pass A): the per-mode stereo spread
+    // scale multiplies the base 0.25 ms L/R comb delay offset. 1.0 = stock.
+    spreadSamp_ = static_cast<int>(std::lround(0.00025 * internalRate_ * stereoSpread_));
     if (spreadSamp_ < 1) spreadSamp_ = 1;
     for (int i = 0; i < numCombs && i < MAX_COMBS; i++)
     {

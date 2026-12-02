@@ -131,6 +131,21 @@ class RackReverb {
     // other modes carry 0.0 (unused -- their tank is gated off by hallTankLevel
     // = 0). See research/ir-refs/residuals-darktank-fix.md.
     float tankLoopGain;
+    // tone3000 (Hall family uniqueness pass A): per-mode comb LFO rate (Hz).
+    // 0 = off (bit-identical). Replaces the user's modRate knob value while the
+    // preset is active (the 9-field check keeps the mode's value in force).
+    float combModRate;
+    // tone3000 (Hall family uniqueness pass A): per-mode comb LFO depth (0..1).
+    // 0 = off (bit-identical). See combModRate.
+    float combModDepth;
+    // tone3000 (Hall family uniqueness pass A): per-mode FDN tap-LFO wobble
+    // level (0 = off / bit-identical, 1 = full). Gives the FDN tail a slow
+    // "swell" character (Ocean Hall: 1.0).
+    float fdnLfoLevel;
+    // tone3000 (Hall family uniqueness pass A): per-mode L/R comb delay spread
+    // scale. 1.0 = the stock 0.25 ms spread (bit-identical). > 1 widens the
+    // stereo image (Large Hall: 1.5), < 1 narrows it (Medium Hall: 0.7).
+    float stereoSpread;
   };
 
   void prepare(double sampleRate);
@@ -187,6 +202,13 @@ class RackReverb {
   // tone3000: CD Plate low-mid fill mix (mode 7 = 1.0, rest 0); set by
   // loadPreset(). 0 = stage off (bit-identical).
   float fillLevel_ = 0.0f;
+  // tone3000 (Hall family uniqueness pass A): per-mode temporal/stereo
+  // identity parameters; set by loadPreset(). Defaults = the stock
+  // (bit-identical) values.
+  float combModRate_ = 0.0f;   // per-mode comb LFO rate (Hz), 0 = off
+  float combModDepth_ = 0.0f;  // per-mode comb LFO depth (0..1), 0 = off
+  float fdnLfoLevel_ = 0.0f;   // per-mode FDN tap-LFO level, 0 = off
+  float stereoSpread_ = 1.0f;  // per-mode L/R spread scale, 1.0 = stock
 
   // tone3000: engine morph targets recomputed on every setParams(); the
   // engine glides toward them per internal sample.

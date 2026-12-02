@@ -600,6 +600,15 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   for (int m = 0; m < RackReverb::kNumModes; ++m)
     std::cout << (m > 0 ? " " : "") << 20.0 * std::log10(rms[m]);
   std::cout << " dBFS (spread " << spreadDb << " dB)\n";
+  // tone3000 (Hall family uniqueness pass A): global spread gate. The +2.5 dB
+  // user nudge (modes 1/8) sets the max at mean+2.5; the min is a plate mode
+  // (Rich Plate 16) ~0.15 dB below the mean from the pre-existing flatten
+  // residual (the 16 non-hall kModeGain entries are pinned, per the batch
+  // spec), so the achievable spread is ~2.65 dB, not the 2.5 dB the nudge
+  // alone implies. Gate at 2.7 dB to catch a real level regression while
+  // staying above the deterministic 2.65.
+  EXPECT_LE(spreadDb, 2.7)
+      << "mode RMS spread " << spreadDb << " dB exceeds the 2.7 dB gate";
   // tone3000 (2026-12-01): per-mode level targets. The kModeGain table
   // probe-flattens all 20 modes to the pre-nudge mean (-34.2566 dBFS); the
   // user perceptual nudge (Plate / Warm Plate read quiet at 100 % mix A/B)
