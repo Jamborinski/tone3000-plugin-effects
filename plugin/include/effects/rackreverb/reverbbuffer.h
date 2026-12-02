@@ -573,6 +573,15 @@ public:
     // full figure-8 loop gain is loopGain_^2 (two tanks); clamped to [0, 1].
     void setLoopGain(float g) { loopGain_ = std::max(0.0f, std::min(1.0f, g)); }
 
+    // tone3000 (modal-beep ablation): test-only hooks (header-only, thread-local,
+    // default = production values). The ablation test overrides these to isolate
+    // the beep source; production code never sets them.
+    inline static thread_local float tLfoDepthScale = 1.0f;
+    inline static thread_local float tAp2Gain = 0.50f;
+    inline static thread_local float tSmearDepthScale = 1.0f;
+    inline static thread_local float tRateSpread = 1.0f;
+    inline static thread_local float tAp2bGain = 0.50f;
+
 private:
     static constexpr double kBaseSampleRate = 44100.0;
     static constexpr float kSafetyClip = 4.0f;
@@ -689,6 +698,7 @@ private:
         Delay ap1, d1, d2;
         Ap density[kNumDensityAPs];
         Ap ap2;
+        Ap ap2b;  // tone3000 (modal-beep fix): 2nd short AP for extra diffusion
         RandLfo ap1Lfo, d1Lfo, d2Lfo;
         SmearLfo d1Smear, d2Smear;
         float ap1Delay = 0, d1Delay = 0, d2Delay = 0;
@@ -739,6 +749,11 @@ private:
             tk.d1Delay = toSamples(d1b, r);
             tk.ap2.alloc(toSamples(ap2b, r) + 8);
             tk.ap2.setDelay(toSamples(ap2b, r));
+            // tone3000 (modal-beep fix): 2nd short AP (~150 samples @44k base)
+            // for extra diffusion between ap2 and d2. Breaks up the 55.6 ms
+            // (18 Hz) compound standing wave in the tail.
+            tk.ap2b.alloc(toSamples(150, r) + 8);
+            tk.ap2b.setDelay(toSamples(150, r));
             tk.d2.alloc(toSamples(d2b, r) + kModHeadroom);
             tk.d2Delay = toSamples(d2b, r);
             for (int i = 0; i < kNumDensityAPs; ++i)
@@ -755,17 +770,24 @@ private:
         // one chorus, and (b) a very slow + shallow multi-sine mode-smear on the
         // tank delays (the 480L tail-movement character).
         const float lfoRate = 12.0f;  // tone3000: 0.7->12.0 Hz (plate-tame
-        const float lfoDepth = 2.5f; //   2026-12-01: the 0.7 Hz pump period
-        const float smearRate = 0.06f; //   (1.43 s) read as a slow "big swell" in
-        const float smearDepth = 5.0f; //   the tail; 4.0 Hz + 2.5-sample wander
-                                       //   breaks up the 12-AP density-cascade
-                                       //   standing waves and the pumping
-                                       //   averages out (depth 2.0 at 0.7 Hz ran
-                                       //   a 131 s resonant T60, 2026-12-01).
-                                       //   Bounded below the loop-gain headroom
-                                       //   below 1 (see note)
-        const float lOff[4] = {1.15f, 0.86f, 1.03f, 0.94f};  // 0.86-1.15 x spread
-        const float rOff[4] = {0.97f, 1.15f, 0.88f, 1.09f};
+        const float lfoDepth = 2.5f * tLfoDepthScale;
+        const float smearRate = 0.06f;
+        // tone3000 (modal-beep fix 2026-12-02): smear depth 5.0->2.0. The 5.0
+        // sample smear at 0.06 Hz pumped the 55.6 ms (18 Hz) compound peak in
+        // the tail autocorrelation; 2.0 keeps the slow tail-movement character
+        // without the discrete periodicity (ablation: smear=0 drops the 55.6 ms
+        // peak 1.0 dB, smear=2.0 is the level-safe compromise).
+        const float smearDepth = 2.0f * tSmearDepthScale;
+        // tone3000 (modal-beep ablation): tRateSpread scales the deviation from
+        // 1.0, so spread=2.0 maps 1.15→1.30, 0.86→0.72 (wider de-correlation).
+        const float lOff[4] = {1.0f + (1.15f - 1.0f) * tRateSpread,
+                               1.0f + (0.86f - 1.0f) * tRateSpread,
+                               1.0f + (1.03f - 1.0f) * tRateSpread,
+                               1.0f + (0.94f - 1.0f) * tRateSpread};
+        const float rOff[4] = {1.0f + (0.97f - 1.0f) * tRateSpread,
+                               1.0f + (1.15f - 1.0f) * tRateSpread,
+                               1.0f + (0.88f - 1.0f) * tRateSpread,
+                               1.0f + (1.09f - 1.0f) * tRateSpread};
 
         L_.ap1Lfo.prepare(static_cast<float>(r), 0x12345678u); L_.ap1Lfo.setRate(lfoRate); L_.ap1Lfo.setDepth(lfoDepth);
         R_.ap1Lfo.prepare(static_cast<float>(r), 0x87654321u); R_.ap1Lfo.setRate(lfoRate); R_.ap1Lfo.setDepth(lfoDepth);
@@ -784,7 +806,7 @@ private:
     void clear()
     {
         auto clearTank = [](Tank& tk) {
-            tk.ap1.clear(); tk.d1.clear(); tk.ap2.clear(); tk.d2.clear();
+            tk.ap1.clear(); tk.d1.clear(); tk.ap2.clear(); tk.ap2b.clear(); tk.d2.clear();
             for (int i = 0; i < kNumDensityAPs; ++i) tk.density[i].clear();
             tk.crossState = 0.0f;
         };
@@ -814,11 +836,13 @@ private:
         for (int i = 0; i < kNumDensityAPs; ++i)
             dense = tk.density[i].process(dense, 0.55f);
 
-        // Static allpass (ap2) + delay2 (wandered read).
-        const float ap2Out = tk.ap2.process(dense, 0.50f);
+        // Static allpass (ap2) + 2nd short AP (ap2b) + delay2 (wandered read).
+        const float ap2Out = tk.ap2.process(dense, tAp2Gain);
+        // tone3000 (modal-beep fix): extra diffusion stage.
+        const float ap2bOut = tk.ap2b.process(ap2Out, tAp2bGain);
         const float d2Read = std::max(1.0f, tk.d2Delay + tk.d2Lfo.next() + tk.d2Smear.next());
         const float d2Out = tk.d2.readInterp(d2Read);
-        tk.d2.write(ap2Out);
+        tk.d2.write(ap2bOut);
 
         // Cross-feed: the tank's end feeds the other tank's input (the figure-8).
         // tone3000: loopGain_ < 1 is the per-tank decay. The figure-8 loop of

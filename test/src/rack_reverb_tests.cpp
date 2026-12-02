@@ -1230,3 +1230,258 @@ TEST(RackReVerb, VintHissStaysLowAcrossKnobMove) {
   // Sanity: the 12-bit dither floor is present and non-trivial.
   EXPECT_GT(floorBefore, 1e-12);
 }
+
+// tone3000 (modal-beep measurement): tail autocorrelation for the three
+// tank-plate modes (Modal Plate 7, 140 Plate 11, Rich Plate 16). Renders a
+// 4 s IR at 24-bit with seeded dither, extracts the 0.3-2.0 s tail, and
+// computes the autocorrelation function. Reports the top-5 periodicity peaks
+// (lag > 1 ms) in ms/Hz and their amplitude relative to the DC component.
+// This identifies which delay line(s)/loop are creating the discrete "beep"
+// the user hears in the tail.
+TEST(RackReVerb, TailAutocorrelation) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int modes[3] = {7, 11, 16};
+  for (int mode : modes) {
+    const auto ir = renderPlateImpulse(mode);  // 4 s @ 48 kHz, 24-bit, seeded
+    const double fs = static_cast<double>(kFs);
+    // Tail region: 0.3 s to 2.0 s post-burst (samples 14400..96000).
+    const int tStart = static_cast<int>(0.3 * fs);
+    const int tEnd = static_cast<int>(2.0 * fs);
+    const int len = tEnd - tStart;
+    // Extract and mean-subtract the tail.
+    std::vector<double> x(static_cast<size_t>(len));
+    double mean = 0.0;
+    for (int i = 0; i < len; ++i)
+      mean += ir[static_cast<size_t>(tStart) + static_cast<size_t>(i)];
+    mean /= len;
+    for (int i = 0; i < len; ++i)
+      x[static_cast<size_t>(i)] = ir[static_cast<size_t>(tStart) + static_cast<size_t>(i)] - mean;
+    // Autocorrelation (only lags 1..len/2, in steps of 1 sample).
+    const int maxLag = len / 2;
+    std::vector<double> acf(static_cast<size_t>(maxLag + 1), 0.0);
+    double acf0 = 0.0;
+    for (int i = 0; i < len; ++i)
+      acf0 += x[static_cast<size_t>(i)] * x[static_cast<size_t>(i)];
+    for (int lag = 1; lag <= maxLag; ++lag) {
+      double s = 0.0;
+      for (int i = 0; i < len - lag; ++i)
+        s += x[static_cast<size_t>(i)] * x[static_cast<size_t>(i + lag)];
+      acf[static_cast<size_t>(lag)] = s;
+    }
+    // Find the top-5 peaks (local maxima with lag > 1 ms = 48 samples).
+    const int minLag = static_cast<int>(0.001 * fs);  // 1 ms
+    struct Peak { int lag; double relDb; double periodMs; double freqHz; };
+    std::vector<Peak> peaks;
+    for (int lag = minLag; lag < maxLag; ++lag) {
+      if (acf[static_cast<size_t>(lag)] > acf[static_cast<size_t>(lag - 1)] &&
+          acf[static_cast<size_t>(lag)] >= acf[static_cast<size_t>(lag + 1)] &&
+          acf[static_cast<size_t>(lag)] > 0.0) {
+        const double relDb = 20.0 * std::log10(
+            std::max(acf[static_cast<size_t>(lag)] / acf0, 1e-30));
+        peaks.push_back({lag, relDb,
+                         1000.0 * static_cast<double>(lag) / fs,
+                         fs / static_cast<double>(lag)});
+      }
+    }
+    // Sort by amplitude (strongest first) and take top 5.
+    std::sort(peaks.begin(), peaks.end(),
+              [](const Peak& a, const Peak& b) { return a.relDb > b.relDb; });
+    const int nShow = std::min(5, static_cast<int>(peaks.size()));
+    std::cout << "[tail-acf] mode " << mode << " (" << RackReverb::modeName(mode)
+              << ") top " << nShow << " periodicity peaks:\n";
+    for (int i = 0; i < nShow; ++i) {
+      std::cout << "  " << (i + 1) << ". lag=" << peaks[static_cast<size_t>(i)].lag
+                << "  period=" << peaks[static_cast<size_t>(i)].periodMs << " ms"
+                << "  freq=" << peaks[static_cast<size_t>(i)].freqHz << " Hz"
+                << "  rel=" << peaks[static_cast<size_t>(i)].relDb << " dB\n";
+    }
+  }
+}
+
+// tone3000 (modal-beep ablation): isolate the beep source by overriding the
+// HallTank test hooks (tLfoDepthScale, tAp2Gain, tSmearDepthScale, tRateSpread)
+// one at a time and measuring the top-3 autocorrelation peak amplitudes for
+// mode 11 (140 Plate, the lush tank with the most prominent beeps). The hook
+// that kills the periodic peaks is the beep source.
+//
+// Helper: render mode 11's IR with the given hook overrides and return the
+// top-3 autocorrelation peak amplitudes (dB relative to DC).
+struct AblationPeaks {
+  double top3Db[3] = {-1e30, -1e30, -1e30};
+  int top3Lag[3] = {0, 0, 0};
+};
+
+static AblationPeaks renderAblation(float lfoScale, float ap2G,
+                                    float smearScale, float rateSpread) {
+  // Save and set the hooks.
+  const float oLfo = wetverbbuf::HallTank::tLfoDepthScale;
+  const float oAp2 = wetverbbuf::HallTank::tAp2Gain;
+  const float oSmear = wetverbbuf::HallTank::tSmearDepthScale;
+  const float oSpread = wetverbbuf::HallTank::tRateSpread;
+  wetverbbuf::HallTank::tLfoDepthScale = lfoScale;
+  wetverbbuf::HallTank::tAp2Gain = ap2G;
+  wetverbbuf::HallTank::tSmearDepthScale = smearScale;
+  wetverbbuf::HallTank::tRateSpread = rateSpread;
+
+  const auto ir = renderPlateImpulse(11);  // 140 Plate, 4 s @ 48 kHz
+
+  // Restore the hooks.
+  wetverbbuf::HallTank::tLfoDepthScale = oLfo;
+  wetverbbuf::HallTank::tAp2Gain = oAp2;
+  wetverbbuf::HallTank::tSmearDepthScale = oSmear;
+  wetverbbuf::HallTank::tRateSpread = oSpread;
+
+  const double fs = static_cast<double>(kFs);
+  const int tStart = static_cast<int>(0.3 * fs);
+  const int tEnd = static_cast<int>(2.0 * fs);
+  const int len = tEnd - tStart;
+  std::vector<double> x(static_cast<size_t>(len));
+  double mean = 0.0;
+  for (int i = 0; i < len; ++i)
+    mean += ir[static_cast<size_t>(tStart) + static_cast<size_t>(i)];
+  mean /= len;
+  for (int i = 0; i < len; ++i)
+    x[static_cast<size_t>(i)] = ir[static_cast<size_t>(tStart) + static_cast<size_t>(i)] - mean;
+  const int maxLag = len / 2;
+  std::vector<double> acf(static_cast<size_t>(maxLag + 1), 0.0);
+  double acf0 = 0.0;
+  for (int i = 0; i < len; ++i)
+    acf0 += x[static_cast<size_t>(i)] * x[static_cast<size_t>(i)];
+  for (int lag = 1; lag <= maxLag; ++lag) {
+    double s = 0.0;
+    for (int i = 0; i < len - lag; ++i)
+      s += x[static_cast<size_t>(i)] * x[static_cast<size_t>(i + lag)];
+    acf[static_cast<size_t>(lag)] = s;
+  }
+  const int minLag = static_cast<int>(0.001 * fs);
+  struct Pk { int lag; double relDb; };
+  std::vector<Pk> peaks;
+  for (int lag = minLag; lag < maxLag; ++lag) {
+    if (acf[static_cast<size_t>(lag)] > acf[static_cast<size_t>(lag - 1)] &&
+        acf[static_cast<size_t>(lag)] >= acf[static_cast<size_t>(lag + 1)] &&
+        acf[static_cast<size_t>(lag)] > 0.0) {
+      peaks.push_back({lag, 20.0 * std::log10(
+          std::max(acf[static_cast<size_t>(lag)] / acf0, 1e-30))});
+    }
+  }
+  std::sort(peaks.begin(), peaks.end(),
+            [](const Pk& a, const Pk& b) { return a.relDb > b.relDb; });
+  AblationPeaks r;
+  for (int i = 0; i < 3 && i < static_cast<int>(peaks.size()); ++i) {
+    r.top3Db[i] = peaks[static_cast<size_t>(i)].relDb;
+    r.top3Lag[i] = peaks[static_cast<size_t>(i)].lag;
+  }
+  return r;
+}
+
+TEST(RackReVerb, ModalBeepAblation) {
+  juce::Logger::setCurrentLogger(nullptr);
+  struct Ablation {
+    const char* name;
+    float lfoScale, ap2G, smearScale, rateSpread;
+  };
+  const Ablation ablations[] = {
+      {"baseline (all default)",     1.0f, 0.50f, 1.0f, 1.0f},
+      {"LFO depth -> 0",             0.0f, 0.50f, 1.0f, 1.0f},
+      {"ap2 gain -> 0.30",           1.0f, 0.30f, 1.0f, 1.0f},
+      {"ap2 gain -> 0.10",           1.0f, 0.10f, 1.0f, 1.0f},
+      {"smear LFO -> 0",             1.0f, 0.50f, 0.0f, 1.0f},
+      {"rate spread -> 2.0x",        1.0f, 0.50f, 1.0f, 2.0f},
+      {"rate spread -> 3.0x",        1.0f, 0.50f, 1.0f, 3.0f},
+      {"LFO=0 + ap2=0.30",           0.0f, 0.30f, 1.0f, 1.0f},
+      {"LFO=0 + smear=0 + ap2=0.30", 0.0f, 0.30f, 0.0f, 1.0f},
+  };
+  for (const auto& a : ablations) {
+    const auto r = renderAblation(a.lfoScale, a.ap2G, a.smearScale, a.rateSpread);
+    std::cout << "[ablation] " << a.name << ":\n";
+    for (int i = 0; i < 3; ++i) {
+      const double ms = 1000.0 * r.top3Lag[i] / kFs;
+      const double hz = kFs / r.top3Lag[i];
+      std::cout << "  " << (i + 1) << ". " << r.top3Db[i] << " dB"
+                << "  (" << ms << " ms / " << hz << " Hz)\n";
+    }
+  }
+}
+
+// tone3000 (modal-beep A/B demo): write 3 s plucked/broadband burst through
+// mode 7 and 11, before (ap2b gain=0, smear=5.0) vs after (production values),
+// as 48 kHz mono 16-bit PCM WAVs to research/ir-refs/demo-modalbeeps/.
+TEST(RackReVerb, DumpModalBeepDemos) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const juce::File outDir(juce::File::getCurrentWorkingDirectory()
+                              .getChildFile("research/ir-refs/demo-modalbeeps"));
+  ASSERT_TRUE(outDir.createDirectory());
+
+  // 3 s plucked/broadband burst: 800 Hz pluck train + pink noise burst.
+  const int total = static_cast<int>(3.0 * kFs);
+  std::vector<float> in(static_cast<size_t>(total), 0.0f);
+  Lcg rng(42);
+  for (int i = 0; i < total; ++i) {
+    const double t = static_cast<double>(i) / kFs;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    const double pluck = kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+                         std::sin(2.0 * kPi * kPluckFreq * t);
+    const double white = rng.next();
+    in[static_cast<size_t>(i)] = static_cast<float>(pluck + white * 0.1);
+  }
+
+  struct Demo {
+    int mode;
+    const char* label;
+    float ap2bGain;
+    float smearScale;
+  };
+  const Demo demos[] = {
+      {7,  "modal_plate_before", 0.0f, 2.5f},  // ap2b off, smear 5.0
+      {7,  "modal_plate_after",  0.50f, 1.0f}, // production
+      {11, "140_plate_before",   0.0f, 2.5f},
+      {11, "140_plate_after",    0.50f, 1.0f},
+  };
+
+  for (const auto& d : demos) {
+    const float oAp2b = wetverbbuf::HallTank::tAp2bGain;
+    const float oSmear = wetverbbuf::HallTank::tSmearDepthScale;
+    wetverbbuf::HallTank::tAp2bGain = d.ap2bGain;
+    wetverbbuf::HallTank::tSmearDepthScale = d.smearScale;
+
+    const RackReverb::Mode& m = RackReverb::presetTable(d.mode);
+    const double hpHz = 20.0 + (500.0 - 20.0) * m.hp;
+    const double lpHz = 6000.0 + (12000.0 - 6000.0) * m.dark;
+    const float inLoopHpA = static_cast<float>(
+        1.0 - std::exp(-2.0 * 3.14159265358979323846 * hpHz / 24000.0));
+    const float wetTrim = static_cast<float>(
+        std::sqrt(8.0 / static_cast<double>(std::max(1, m.numCombs))));
+
+    wetverbbuf::ReverbBuffer reverb;
+    reverb.prepare(48000.0, 10.0f);
+    reverb.setBitDepth(3);
+    reverb.setNoise(0.0);
+    reverb.setOutputFilters(hpHz, lpHz);
+    reverb.setTankLoopGain(m.tankLoopGain);
+    reverb.setDrive(1.0f);
+    reverb.setDitherSeed(12345u);
+
+    std::vector<float> outL(static_cast<size_t>(total), 0.0f);
+    std::vector<float> outR(static_cast<size_t>(total), 0.0f);
+    constexpr int kChunk = 4096;
+    for (int off = 0; off < total; off += kChunk) {
+      const int n = std::min(kChunk, total - off);
+      reverb.processStereo(in.data() + off, outL.data() + off,
+                           in.data() + off, outR.data() + off, n,
+                           m.preDelayMs, m.hfDampHz, m.numCombs, m.feedback,
+                           m.allpassFeedback, m.earlyPattern, 0,
+                           m.earlyLevel, m.lateLevel, m.baseDelayMs,
+                           inLoopHpA, wetTrim, m.fdnLevel, m.shimmerLevel,
+                           m.hallTankLevel, m.springLevel, m.fillLevel);
+    }
+
+    wetverbbuf::HallTank::tAp2bGain = oAp2b;
+    wetverbbuf::HallTank::tSmearDepthScale = oSmear;
+
+    const juce::File wav(outDir.getChildFile(std::string(d.label) + ".wav"));
+    ASSERT_TRUE(writeMonoWav(wav, outL))
+        << "failed to write " << wav.getFullPathName().toStdString();
+    std::cout << "[demo-modalbeeps] " << d.label << " -> "
+              << wav.getFullPathName().toStdString() << "\n";
+  }
+}
