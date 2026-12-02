@@ -566,6 +566,13 @@ public:
     // knob); 1.0 = the 1/7 7-tap average. Re-derived at the given rate.
     void setLevelScale(float s) { levelScale_ = std::max(0.0f, s); }
 
+    // tone3000: per-tank figure-8 loop gain (mode-driven, not a knob). 1.0 is
+    // the stock (unit-magnitude allpass + delay) loop = INFINITE sustain; a
+    // value < 1 gives the mode its T60. The wrapper sets it per mode from
+    // Mode.tankLoopGain (0 for the non-tank modes, whose tank is gated off). The
+    // full figure-8 loop gain is loopGain_^2 (two tanks); clamped to [0, 1].
+    void setLoopGain(float g) { loopGain_ = std::max(0.0f, std::min(1.0f, g)); }
+
 private:
     static constexpr double kBaseSampleRate = 44100.0;
     static constexpr float kSafetyClip = 4.0f;
@@ -692,6 +699,7 @@ private:
     double rate_ = 24000.0;
     bool prepared_ = false;
     float levelScale_ = 1.0f;
+    float loopGain_ = 1.0f;  // tone3000: per-tank figure-8 loop gain (< 1 = decay)
 
     // 7-tap output spec: {bufferIndex, positionFrac, sign}. bufferIndex maps to
     // 0=L.d1, 1=L.d2, 2=L.ap2, 3=R.d1, 4=R.d2, 5=R.ap2 (the Dattorro tables).
@@ -747,9 +755,10 @@ private:
         // one chorus, and (b) a very slow + shallow multi-sine mode-smear on the
         // tank delays (the 480L tail-movement character).
         const float lfoRate = 0.7f;
-        const float lfoDepth = 6.0f;
-        const float smearRate = 0.06f;
-        const float smearDepth = 12.0f;
+        const float lfoDepth = 4.0f;   // tone3000: 6->4 samples (bounded below the
+        const float smearRate = 0.06f; //   loop-gain headroom below 1, see note)
+        const float smearDepth = 8.0f; // tone3000: 12->8 samples (bounded vs the
+                                       //   loop-gain headroom below 1)
         const float lOff[4] = {1.15f, 0.86f, 1.03f, 0.94f};  // 0.86-1.15 x spread
         const float rOff[4] = {0.97f, 1.15f, 0.88f, 1.09f};
 
@@ -807,7 +816,13 @@ private:
         tk.d2.write(ap2Out);
 
         // Cross-feed: the tank's end feeds the other tank's input (the figure-8).
-        tk.crossState = std::max(-kSafetyClip, std::min(kSafetyClip, d2Out));
+        // tone3000: loopGain_ < 1 is the per-tank decay. The figure-8 loop of
+        // unit-magnitude allpasses + delays had gain EXACTLY 1.0 -> infinite
+        // sustain (the "massive sustain" bug); scaling the cross-feed by
+        // loopGain_ (per mode, see the Mode.tankLoopGain field) gives each mode
+        // its target T60. The LFO depths above are bounded so the worst-case
+        // moving-tap constructive interference stays below the headroom below 1.
+        tk.crossState = std::max(-kSafetyClip, std::min(kSafetyClip, d2Out * loopGain_));
         (void)which;
     }
 
@@ -980,6 +995,73 @@ private:
 };
 
 //------------------------------------------------------------------------
+// tone3000: LowMidFill - a single gentle low-mid PEAKING biquad (RBJ form,
+// direct-form-II transposed) centred at 250 Hz, Q 0.7, with gain = 6*level
+// dB (level 0..1 -> 0..+6 dB). This closes the systematic 125-500 Hz tail
+// dip the base-thread IR residuals found in most of the seven base modes
+// (research/ir-refs/residuals-base.md): a Q 0.7 peak at 250 Hz has a -3 dB
+// bandwidth of ~f0/Q ~= 357 Hz, so it lifts the 125-500 Hz region without
+// touching the 1 k-2 k upper-mid. Per-channel so L/R stay decorrelated.
+//
+// Coefficients (RBJ peaking EQ, per the in-tree SpringStage colouration
+// convention), with A = 10^(gainDb/20) = 10^(0.3*level), Q = 0.7:
+//     w0 = 2*pi*250/sampleRate,  alpha = sin(w0)/(2*Q)   (both rate-constant)
+//     b0 = 1+alpha*A  b1 = -2*cos(w0)  b2 = 1-alpha*A
+//     a0 = 1+alpha/A  a1 = -2*cos(w0)  a2 = 1-alpha/A    (normalise by a0)
+// alpha and cos(w0) are cached in prepare() (they depend only on the rate);
+// A and the five coefficients are re-derived per sample from the gliding
+// level, so a mode morph crossfades the fill smoothly.
+//
+// level-0 gate: the CALLER gates on level > 0 (bit-identity). A peaking EQ at
+// 0 dB gain is the identity transfer function, but the recursive biquad
+// arithmetic still rounds per sample, so it is NOT bit-identical to the
+// bypassed path -- hence the caller skips process() entirely at level 0 and
+// the filter states never advance (mirrors every other gated stage).
+//------------------------------------------------------------------------
+class LowMidFill
+{
+public:
+    LowMidFill() { reset(); }
+
+    // Cache the rate-constant alpha and cos(w0) for the current internal rate
+    // and clear the filter state. Called from ReverbBuffer::prepare() and on
+    // a 24k<->48k rate switch.
+    void prepare(double sampleRate)
+    {
+        const double w0 = 2.0 * 3.14159265358979323846 * 250.0 / sampleRate;
+        w0Cos_ = static_cast<float>(std::cos(w0));
+        alpha_ = static_cast<float>(std::sin(w0) / (2.0 * kQ));
+        reset();
+    }
+
+    // One sample through the +6*level dB peaking stage. Caller gates level > 0.
+    float process(float in, float level)
+    {
+        const float A = static_cast<float>(std::pow(10.0, 0.3 * static_cast<double>(level)));
+        const float b0 = 1.0f + alpha_ * A;
+        const float b1 = -2.0f * w0Cos_;
+        const float b2 = 1.0f - alpha_ * A;
+        const float a0 = 1.0f + alpha_ / A;
+        const float a1 = -2.0f * w0Cos_;
+        const float a2 = 1.0f - alpha_ / A;
+        const float B0 = b0 / a0, B1 = b1 / a0, B2 = b2 / a0;
+        const float A1 = a1 / a0, A2 = a2 / a0;
+        const float y = B0 * in + B1 * x1_ + B2 * x2_ - A1 * y1_ - A2 * y2_;
+        x2_ = x1_; x1_ = in;
+        y2_ = y1_; y1_ = y;
+        return y;
+    }
+
+    void reset() { x1_ = x2_ = y1_ = y2_ = 0.0f; }
+
+private:
+    static constexpr float kQ = 0.7f;
+    float alpha_ = 0.0f;    // sin(w0)/(2Q), rate-constant
+    float w0Cos_ = 0.0f;    // cos(w0), rate-constant
+    float x1_ = 0.0f, x2_ = 0.0f, y1_ = 0.0f, y2_ = 0.0f;
+};
+
+//------------------------------------------------------------------------
 // ReverbBuffer - Stereo reverb using the delay line's proven resampling
 //------------------------------------------------------------------------
 class ReverbBuffer
@@ -1013,7 +1095,8 @@ public:
                        float fdnLevel,
                        float shimmerLevel,
                        float hallTankLevel,
-                       float springLevel);
+                       float springLevel,
+                       float fillLevel);
     
     // --- tone3000 parameters (all bit-identical to the stock engine at the
     // --- documented defaults; see the file header). 
@@ -1036,6 +1119,13 @@ public:
     // Re-arm the output high-pass / low-pass filters (default: 80 Hz /
     // 6.1 kHz at the internal rate).
     void setOutputFilters(double hpHz, double lpHz);
+
+    // tone3000: set the HallTank figure-8 per-tank loop gain (the modulated-tank
+    // decay). 1.0 = the stock unit-magnitude loop (infinite sustain); a value <
+    // 1 gives the tank modes their T60. Called by the wrapper per mode from
+    // Mode.tankLoopGain. No-op for the non-tank modes (hallTankLevel = 0 gates
+    // the tank off), so it is safe to call unconditionally.
+    void setTankLoopGain(float g) { hallTank_.setLoopGain(g); }
     
     // Input drive as a linear gain, applied before the anti-alias stage
     // (1.0f = the stock unity path).
@@ -1091,6 +1181,12 @@ private:
     // springLevel per mode. Gated so springLevel == 0 neither updates nor
     // reads it (bit-identity).
     SpringStage springStage_;
+
+    // tone3000: low-mid fill stage (CD Plate tuned mode, mode 7), a gentle
+    // +6*fillLevel dB peaking @ 250 Hz on the wet late sum. fillLevel per
+    // mode. Gated so fillLevel == 0 neither updates nor reads it (bit-identity).
+    LowMidFill lowMidFillL_;
+    LowMidFill lowMidFillR_;
     
     // tone3000: "shimmer" long-feedback tail (Ambient, shimmerLevel per
     // mode): a 6th feedback delay line (~90 ms, fb 0.6) whose delay is
@@ -1114,6 +1210,19 @@ private:
     OnePoleFilter lowPassR;
     OnePoleFilter highPassL;
     OnePoleFilter highPassR;
+    // tone3000: matched-dither low-pass (per channel). The TPDF/shaped dither
+    // is added to the output AFTER the signal low-pass (dark), so the dark knob
+    // has no effect on the floor's spectral shape -- the "noisy below 9 kHz"
+    // bug (the 12-bit floor stays full-spectrum as you darken, so it stands
+    // out against the darkened tail). This 1-pole LPF, armed at the SAME cutoff
+    // as lowPassL/R (setOutputFilters), low-passes the dither itself to track
+    // the dark cutoff, so the floor's high end drops as you darken and tracks
+    // the tail's darkening. At dark = 12 kHz the cutoff = Nyquist (24 kHz
+    // internal) -> no cut, so the vintage character is preserved at high dark.
+    // Deterministic (stateful 1-pole on the seeded dither), so the bit-identity
+    // A/B tests (two same-seed renders) stay sample-identical.
+    OnePoleFilter ditherLpL;
+    OnePoleFilter ditherLpR;
     
     std::vector<float> tempDownL;
     std::vector<float> tempDownR;
@@ -1147,10 +1256,11 @@ private:
     // lateLevel, [6] baseDelayMs, [7] in-loop low-end damping coef, [8]
     // wet trim, [9] fdnLevel (Cathedral FDN mix), [10] shimmerLevel
     // (Ambient shimmer-tail mix), [11] hallTankLevel (Hall modulated-tank
-    // mix), [12] springLevel (Spring digital-spring mix). Discrete values
-    // (numCombs, earlyPattern) snap immediately.
-    float morphCur_[13] = {0};
-    float morphTgt_[13] = {0};
+    // mix), [12] springLevel (Spring digital-spring mix), [13] fillLevel
+    // (CD Plate low-mid fill). Discrete values (numCombs, earlyPattern) snap
+    // immediately.
+    float morphCur_[14] = {0};
+    float morphTgt_[14] = {0};
     bool morphPrimed_ = false;  // first call after prepare/reset snaps
     float morphCoef_ = 0.00025f;
 

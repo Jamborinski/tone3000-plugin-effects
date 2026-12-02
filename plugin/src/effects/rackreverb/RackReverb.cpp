@@ -1,6 +1,5 @@
 #include "RackReverb.h"
 
-#include <algorithm>
 #include <cmath>
 
 // The six fixed mode presets. Values: preDelayMs, hfDampHz, numCombs,
@@ -13,35 +12,136 @@
 static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // 0 Room (tone3000: pre 5 ms so the image taps land 6.2-11.3 ms after the
     // dry hit; earlyPattern is ignored -- earlyStyle 1 routes to image taps)
-    {5.0f, 7500.0f, 4, 0.62f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {5.0f, 7500.0f, 4, 0.62f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     // 1 Plate (tone3000: dense metallic -- size 1.0 = 12 combs at
     // 40 ms * 0.15 = 6 ms base, flat 9.5 kHz damping, heavy diffusion,
     // no discrete early)
-    {0.0f, 9500.0f, 12, 0.765f, 0.82f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.01667f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {0.0f, 9500.0f, 12, 0.765f, 0.82f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.01667f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     // 2 Chamber (renamed from Hall: the generic ReVerb effect is being
     // deprecated, releasing the "Hall" name for the new modulated-tank mode)
     // batch 3d: dark 0.16667->0.01667 (7.0k->6.1k, to the 6 kHz hiss floor) --
     // 3c showed the tail bright above ~4 kHz vs all 4 beds (8k up to +13.3 dB,
     // 4k +4..+9 dB); more output-LPF damping closes the upper-mid/treble gap.
-    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f},
+    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     // 3 Cathedral (tone3000: 64-line FDN diffusion stage at 0.70)
     // batch 3d: dark 0.25->0.16667 (7.5k->7.0k) -- proxy beds read us bright
     // 4-8 kHz (8k +14.1 dB / 4k +5.6 dB vs Old 33); one step of extra damping.
     // (the 250-500 Hz low-mid dip is a comb-structure feature, not LPF-addressable)
-    {36.5f, 7000.0f, 10, 0.91f, 0.75f, 3, 0.15f, 0.66f, 25.0f, 1.0f, 0.16667f, 0.22f, 0.70f, 0.0f, 0.0f, 0.0f},
+    {36.5f, 7000.0f, 10, 0.91f, 0.75f, 3, 0.15f, 0.66f, 25.0f, 1.0f, 0.16667f, 0.22f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
     // 4 Ambient (tone3000: detuning shimmer tail at 0.50)
     // batch 3d: dark 0.33333->0.25 (8.0k->7.5k) -- 3c's 16 kHz deficit is a
     // 24 kHz-engine artifact (excluded); the real residual is a hot 4-8 kHz
     // shelf (4k +3.3 dB avg), so a little more damping trims the upper-mid.
-    {65.0f, 9500.0f, 12, 0.91f, 0.78f, 4, 0.20f, 0.60f, 32.0f, 1.0f, 0.25f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f},
+    {65.0f, 9500.0f, 12, 0.91f, 0.78f, 4, 0.20f, 0.60f, 32.0f, 1.0f, 0.25f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f},
     // 5 Hall (tone3000: the modulated Dattorro figure-eight tank at 0.70,
     // blended with the comb body -- Hall = combs + tank)
-    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f},
+    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.65f},
     // 6 Spring (tone3000: 80s digital-spring reverb stage at 1.0; the comb
     // body is off via numCombs=0, no early reflections -- the spring is the
     // entire body. The spring stage takes monoIn and adds its output to the
     // late sum at springLevel, like the Hall tank.)
-    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 5.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 5.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f},
+    // 7 Modal Plate (tone3000: BASE TIER -- a pure Dattorro figure-eight tank
+    // plate: numCombs=0 turns the comb body off (the same trick Spring uses) so
+    // the hall tank (hallTankLevel 0.85) IS the body, fed by the mono input.
+    // '80s-thin on purpose: no low-mid fill (fillLevel 0), earlyLevel 0.02,
+    // pre 2 ms, dark 0.25 (7.5 kHz), medium decay. The low-mid thinness is the
+    // modal character, not a bug. See research/ir-refs/residuals-modal-140plate.md.)
+    {2.0f, 7500.0f, 0, 0.82f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.25f, 0.05f, 0.0f, 0.0f, 0.85f, 0.0f, 0.0f, 0.55f},
+    // 8 Warm Plate (tone3000: TUNED-TIER mode -- M7 null-tuned against the
+    // 224XL CD Plate B reference beds, beds 3 + 5 primary, bed 2 T60 anchor).
+    // Starts from the Plate body (mode 1): 12 short flat-damped combs at the 6
+    // ms base, dense diffusion. Tuned knobs vs Plate: dark 0.01667->0.38
+    // (output LPF 6100->8280 Hz, lifts the 8k Plate runs -5 to -9 dB dark),
+    // diffuse(allpassFeedback) 0.82->0.85 (engine clamp ceiling, smooths the 2k
+    // comb null), and the new low-mid fill stage (fillLevel 0.39 = +2.3 dB
+    // @250 Hz) which closes the systematic 125-500 Hz tail dip Plate carried vs
+    // the CD Plate B beds (250 notch -3.8 dB -> flat within ~1 dB of 125/500;
+    // 0.39 keeps the mode-RMS spread at 3.999 dB <= 4.0). Result: no band off by
+    // >~6.5 dB vs beds 3/5 on 31.5-8k (63 Hz @bed5 +2k @bed3 are the Plate
+    // comb-structure outliers, out of the fill's 250 Hz band). Designed to be
+    // run at hi-fi (48 kHz / 24-bit, Vint off). See research/ir-refs/
+    // residuals-cdplate.md.
+    {0.0f, 9500.0f, 12, 0.765f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 0.38f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.39f, 0.0f},
+    // 9 — Rich Chamber: null-tuned vs 224XL Rich Chamber beds (32-bed set,
+    //     T60 median 1.12 s). Chamber base (mode 2) + fillLevel 1.0
+    //     (LowMidFill closes the 250 Hz dip). M7-tuned tier; 48 kHz/24-bit
+    //     at hi-fi (Vint off). See research/ir-refs/residuals-richchamber.md.
+    {25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.5f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f},
+    // 10 — Concert Hall: M7-tuned vs 224XL Concert Hall beds (28-bed set,
+    //      T60 median 1.82 s). Hall base (mode 5) + hallTankLevel 0.70 kept
+    //      (the Dattorro figure-eight tank IS the character) + fillLevel 0.4
+    //      (LowMidFill closes the 250 Hz dip) + feedback 0.82->0.88 (T60 ~1.8 s
+    //      to match the beds) + dark 0.16667->0.25 (7.0k->7.5 kHz output LPF).
+    //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
+    //      residuals-concerthall.md.
+    {25.0f, 7500.0f, 10, 0.88f, 0.72f, 2, 0.22f, 0.39f, 18.0f, 1.0f, 0.38f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.4f, 0.80f},
+    // 11 — 140 Plate (tone3000: TUNED TIER -- the classic EMT 140 plate). Same
+    //      pure-tank topology as Modal Plate (mode 7): numCombs=0, hall tank is
+    //      the body (hallTankLevel 0.87), but TUNED against the real EMT 140
+    //      reference beds (research/ir-refs/EMT140/EMT 140 - Plate/): pre 1.5 ms,
+    //      decay fb 0.90 (T60 ~3.0-3.5 s), dark 0.60 (9.6 kHz output LPF lifts the
+    //      8k the tank runs ~5 dB dark), hp 0.50 (260 Hz output HP), fill 0.0 (the
+    //      tank's low-mid is already strong -- a 250 Hz fill would over-fill the
+    //      bed's 250 Hz dip). The tank's sub-bass (31.5-63 Hz) is an inherent
+    //      spectral characteristic the single 1-pole HP cannot reach (documented in
+    //      research/ir-refs/residuals-modal-140plate.md); 125-8k is within ~6 dB.
+    {1.5f, 7500.0f, 0, 0.90f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.60f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.80f},
+    // 12 — Cathedral Space (tone3000: TUNED TIER -- a vast long stone space).
+    //      Based on the Cathedral body (mode 3: 10 combs + 64-line FDN at 0.70):
+    //      longer decay (fb 0.91->0.93, T60 ~3-5 s to match the 2.5-4 s reference
+    //      beds), longer pre (36.5->42 ms), the new low-mid fill stage
+    //      (fillLevel 0.4 = +2.4 dB @250 Hz) closes the 125-500 Hz tail dip the
+    //      comb body carries vs the halls/space beds, and dark lifted 0.16667->0.25
+    //      (7.0k->7.5 kHz output LPF). fdnLevel 0.75 keeps the smooth FDN tail.
+    //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
+    //      residuals-cathedralspace.md.
+    {42.0f, 7000.0f, 10, 0.93f, 0.75f, 3, 0.15f, 0.66f, 25.0f, 1.0f, 0.38f, 0.05f, 0.75f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f},
+    // 13 — Deep Ambience (tone3000: TUNED TIER -- a short dark ambient wash).
+    //      Based on the Ambient body (mode 4: 12 combs, modulated taps, detuning
+    //      shimmer tail at 0.50): decay shortened to T60 ~0.5-1.2 s to match the
+    //      short ambience beds (fb 0.91->0.84), dark lifted 0.25->0.33 (7.5k->8.0
+    //      kHz output LPF) for the dark wash, and the new low-mid fill stage
+    //      (fillLevel 0.4 = +2.4 dB @250 Hz) closes the 125-500 Hz tail dip the
+    //      comb body carries vs the beds (fillLevel 0.5 pushed the mode-RMS
+    //      spread to 4.05 dB > 4.0, so 0.4 is the level-safe value). The 125 Hz
+    //      comb null of the 12-comb/32 ms body is a structural feature the 250 Hz
+    //      fill cannot reach (residuals-deepambience.md). shimmerLevel 0.50 kept
+    //      (the detuning tail IS the character). fdnLevel/hallTankLevel/springLevel 0.
+    //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
+    //      residuals-deepambience.md.
+    {65.0f, 9500.0f, 12, 0.84f, 0.78f, 4, 0.20f, 0.60f, 32.0f, 1.0f, 0.33f, 0.30f, 0.0f, 0.50f, 0.0f, 0.0f, 0.40f, 0.0f},
+    // 14 — B15 Spring (tone3000: TUNED TIER -- a real spring-coil IR). Same
+    //      pure-spring topology as the Spring base (mode 6): numCombs=0 turns the
+    //      comb body off so the SpringStage (2 cross-coupled coils, 1 AP stage,
+    //      250 Hz HP + 4.5 kHz LP + 4 dB peaking @1.7 kHz) IS the body,
+    //      springLevel 1.0. Tuned against the MEASURED NEVO / AKG BX15 spring
+    //      reference beds (research/ir-refs/Springs/NEVO - AKG BX15/, 23 beds,
+    //      T60 median ~4.8 s): dark 0.01667->0.33 (6.1k->8.0 kHz output LPF
+    //      trims the 8 kHz the stage runs bright vs the beds) and the new
+    //      low-mid fill (fillLevel 0.4 = +2.4 dB @250 Hz) closes the 125-500 Hz
+    //      tail dip. The spring's realized T60 is set by its ENGINE-FIXED loop
+    //      (baseDelay * pitch, internal resonance 0.69) -- the mode's `feedback`
+    //      field is the (off) comb body's and does NOT drive the spring, so the
+    //      tail length cannot be stretched to the beds' 4-5 s from the mode
+    //      table; it is the spring's inherent loop time (documented in
+    //      research/ir-refs/residuals-nevospring.md). fdnLevel/shimmerLevel/
+    //      hallTankLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
+    //      research/ir-refs/residuals-nevospring.md.
+    {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 1.0f, 5.0f, 1.0f, 0.33f, 0.30f, 0.0f, 0.0f, 0.0f, 1.0f, 0.4f, 0.0f},
+    // 15 — Small Room (tone3000: TUNED TIER -- a short, tight "dressing room").
+    //      Based on the Room base row (mode 0): the image-tap early field
+    //      (earlyStyle 1, the same discrete 5-tap reflections Room runs) plus a
+    //      10-comb body (up from Room's 4). Null-tuned against the 224XL Room
+    //      beds (T60 ~0.5-0.7 s): feedback dropped well below Room's 0.62 so the
+    //      tail decays fast; hfDamp 7500->10000 + dark 0.83 (11 kHz output LPF)
+    //      lift the 1-8 kHz the comb body runs dark vs the bright beds; the
+    //      low-mid fill (fillLevel 0.4 = +2.4 dB @250 Hz) closes the 125-500 Hz
+    //      dip. The 63 Hz / 8 kHz residuals are 7 ms-comb nulls (structural,
+    //      outside the LPF/fill reach). fdnLevel/shimmerLevel/hallTankLevel/
+    //      springLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
+    //      research/ir-refs/residuals-smallroom.md.
+    {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f}
 };
 
 const RackReverb::Mode& RackReverb::presetTable(int mode) {
@@ -95,6 +195,24 @@ const char* RackReverb::modeName(int mode) {
       return "Hall";
     case 6:
       return "Spring";
+    case 7:
+      return "Modal Plate";
+    case 8:
+      return "Warm Plate";
+    case 9:
+      return "Rich Chamber";
+    case 10:
+      return "Concert Hall";
+    case 11:
+      return "140 Plate";
+    case 12:
+      return "Cathedral Space";
+    case 13:
+      return "Deep Ambience";
+    case 14:
+      return "B15 Spring";
+    case 15:
+      return "Small Room";
     default:
       return "Room";
   }
@@ -150,7 +268,7 @@ void RackReverb::loadPreset(int mode) {
   earlyPattern_ = m.earlyPattern;
   // tone3000: Room runs the discrete image-source taps; every other mode
   // keeps the legacy earlyPattern burst (earlyStyle 0 = bit-identical path).
-  earlyStyle_ = (mode == 0) ? 1 : 0;
+  earlyStyle_ = (mode == 0 || mode == 15) ? 1 : 0;  // Room + Small Room run the image taps
   earlyLevel_ = m.earlyLevel;
   lateLevel_ = m.lateLevel;
   baseDelayMs_ = m.baseDelayMs;
@@ -161,6 +279,8 @@ void RackReverb::loadPreset(int mode) {
   shimmerLevel_ = m.shimmerLevel;
   hallTankLevel_ = m.hallTankLevel;
   springLevel_ = m.springLevel;
+  fillLevel_ = m.fillLevel;
+  tankLoopGain_ = m.tankLoopGain;  // tone3000: tank decay (per-mode T60)
   presetFields_ = presetForMode(mode);
   presetActive_ = true;
 }
@@ -198,28 +318,28 @@ void RackReverb::setParams(const Params& in) {
   p.rate48 = juce::jlimit(0.0, 1.0, p.rate48);
   p.modRate = juce::jlimit(0.01, 1.0, p.modRate);
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
-  p.hifi = (p.hifi >= 0.5) ? 1.0 : 0.0;
-  // The Hifi latch: on an actual 0<->1 flip, re-seed the four fidelity params
-  // to the hifi preset (rate48/bits/noise/hp). 1 = 48 kHz / 24-bit / clean /
-  // 20 Hz; 0 = 24 kHz / 12-bit / 80 Hz vintage floor. After the latch the
-  // knobs stay free: a no-op toggle (hifi unchanged) leaves them alone, and a
-  // later manual knob move (hifi unchanged) is not overridden. The reseed
-  // writes into the local p so params_ and the engine both see the hifi values
+  p.vint = (p.vint >= 0.5) ? 1.0 : 0.0;
+  // The Vint latch: on an actual 0<->1 flip, re-seed the four fidelity params
+  // (rate48/bits/noise/hp). 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 =
+  // 48 kHz / 24-bit / clean / 20 Hz hi-fi. After the latch the knobs stay
+  // free: a no-op toggle (vint unchanged) leaves them alone, and a later
+  // manual knob move (vint unchanged) is not overridden. The reseed writes
+  // into the local p so params_ and the engine both see the latched values
   // (the UI mirrors this on the block fields, mirroring openModeMenu's mode
   // re-seed push).
-  if (p.hifi != lastHifi_) {
-    if (p.hifi >= 0.5) {
-      p.rate48 = 1.0;  // 48 kHz internal
-      p.bits = 3.0;    // 24-bit detent
-      p.noise = 0.0;   // clean floor
-      p.hp = 0.0;      // 20 Hz
-    } else {
+  if (p.vint != lastVint_) {
+    if (p.vint >= 0.5) {
       p.rate48 = 0.0;  // 24 kHz internal
       p.bits = 1.0;    // 12-bit detent
       p.noise = 0.0;   // clean floor
       p.hp = 0.125;    // 80 Hz vintage floor
+    } else {
+      p.rate48 = 1.0;  // 48 kHz internal
+      p.bits = 3.0;    // 24-bit detent
+      p.noise = 0.0;   // clean floor
+      p.hp = 0.0;      // 20 Hz
     }
-    lastHifi_ = p.hifi;
+    lastVint_ = p.vint;
   }
   params_ = p;
   // Mode-as-preset-loader: a mode change re-seeds the nine mapped DSP
@@ -256,6 +376,9 @@ void RackReverb::setParams(const Params& in) {
   const double lpHz = kMinDarkHz + (kMaxDarkHz - kMinDarkHz) * dark_;
   const double hpHz = kMinHpHz + (kMaxHpHz - kMinHpHz) * hp_;
   reverb_.setOutputFilters(hpHz, lpHz);
+  // tone3000: per-mode tank decay (the figure-8 loop gain < 1 gives the tank
+  // modes their T60; 0 for the non-tank modes whose tank is gated off).
+  reverb_.setTankLoopGain(tankLoopGain_);
   inLoopHpA_ = static_cast<float>(
       1.0 - std::exp(-2.0 * 3.14159265358979323846 * hpHz / internalRate_));
   // tone3000: per-comb-count wet trim (8-comb reference level) so the
@@ -301,7 +424,7 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         preDelayMs_, hfDampHz_, numCombs_, feedback_, allpassFeedback_,
         earlyPattern_, earlyStyle_, earlyLevel_, lateLevel_, baseDelayMs_,
         inLoopHpA_, wetTrim_, fdnLevel_, shimmerLevel_, hallTankLevel_,
-        springLevel_);
+        springLevel_, fillLevel_);
     // Stereo WIDTH of the wet (M/S fold, mirrors RackDelay.cpp): width=1
     // passes the stereo image through unchanged (the default; the guard keeps
     // it bit-identical), width=0 collapses to the mono mid on both channels.

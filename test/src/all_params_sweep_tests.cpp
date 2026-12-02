@@ -105,6 +105,7 @@ struct KindSpec {
   double inputGain = 0.5;  // stored chain In; 1.0 = +24 dB
   bool needsConvIr = false;
   bool needsCabIr = false;
+  bool sweepAllModes = false;  // every mode is swept at its own preset, not just pass(0)+pass(secondMode)
 };
 
 const std::vector<KindSpec>& kindTable() {
@@ -122,7 +123,7 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 17, 1, 192000},
       {EffectKind::Overdrive, "overdrive", "Overdrive", true, "overdriveMode", 12, 1},
       {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
-      {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReverbMode", 7, 1},
+      {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReverbMode", 16, 1, kRenderLen, 0.5, false, false, true},
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
       {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
@@ -472,6 +473,11 @@ TEST(AllParamsSweep, EveryEffectParamIsLive) {
     // Pass B: one other mode, for kinds that have one, + the mode sweep.
     if (spec.hasMode) {
       pass(spec.secondMode);
+      // TUNED-TIER kinds (RackReverb): every mode carries its own preset, so
+      // sweep each mode at its own preset, not just pass(0)+pass(secondMode).
+      if (spec.sweepAllModes)
+        for (int m = 1; m < spec.modeCount; ++m)
+          if (m != spec.secondMode) pass(m);
       ChainItem item;
       item.isInsert = false;
       item.isEffect = true;

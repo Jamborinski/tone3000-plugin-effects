@@ -216,9 +216,9 @@ struct ChainItem {
   double rackDelayLevel1 = 1.0;        // 0..1 -> the FIRST tap's level (1 = 100%; 0 = silent / tap 1 off)
   double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
-  double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz
+  double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (20 Hz hi-fi default)
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
-  double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit
+  double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (24-bit hi-fi default)
   double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 OFF by default -> inert until enabled)
@@ -228,11 +228,11 @@ struct ChainItem {
   double rackDelayLevel3 = 1.0;        // 0..1 -> the THIRD tap's level (default 100%; T3 OFF by default -> inert until enabled)
   double rackDelayTap3 = 0.0;          // 0/1: Tap 3 enable button (0 = gated, default; 1 = on at level3)
   double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time)
-  double rackDelayRate48 = 0.0;        // 0/1: the 48k button (1 = internal line at 48 kHz)
+  double rackDelayRate48 = 1.0;        // 0/1: the 24k/48k button (1 = internal line at 48 kHz hi-fi default)
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
   double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
-  double rackDelayHifi = 0.0;          // 0/1: the Hifi latch
+  double rackDelayVint = 0.0;          // 0/1: the Vint latch (0 = hi-fi default)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1
@@ -254,7 +254,7 @@ struct ChainItem {
   // RackReverb (EffectKind::RackReverb): 80s studio-rack reverb. The mode is
   // a preset loader; the continuous fields default to the mode-5 (Hall)
   // preset values, the character controls to bit-identity defaults.
-  int rackReverbMode = 5;           // 0..5 (RackReverb::kNumModes)
+  int rackReverbMode = 5;           // 0..15 (RackReverb::kNumModes)
   double rackReverbDecay = 0.8143;   // 0..1
   double rackReverbDamp = 0.5;            // 0..1
   double rackReverbPre = 0.3125;     // 0..1
@@ -262,16 +262,16 @@ struct ChainItem {
   double rackReverbEarly = 0.22;          // 0..1
   double rackReverbLate = 0.39;           // 0..1
   double rackReverbSize = 0.3143;     // 0..1
-  double rackReverbBits = 1.0;            // 0..3 detent
+  double rackReverbBits = 3.0;            // 0..3 detent (24-bit hi-fi default)
   double rackReverbNoise = 0.0;           // 0..1 (0 = shaped/clean floor, default)
   double rackReverbDark = 0.16667;     // 0..1
-  double rackReverbHp = 0.15;            // 0..1
+  double rackReverbHp = 0.0;            // 0..1 (20 Hz hi-fi default)
   double rackReverbDrive = 0.0;           // 0..1
   double rackReverbWidth = 1.0;           // 0..1
-  double rackReverbRate48 = 0.0;          // 0/1
+  double rackReverbRate48 = 1.0;          // 0/1 (1 = 48 kHz hi-fi default)
   double rackReverbModRate = 0.05;        // 0.01..1.0 Hz (real-unit)
   double rackReverbModDepth = 0.0;        // 0..1
-  double rackReverbHifi = 0.0;            // 0/1: the Hifi latch
+  double rackReverbVint = 0.0;            // 0/1: the Vint latch (0 = hi-fi default)
   // StudioCompressor (EffectKind::StudioCompressor): 8-character studio comp.
   int studioCompressorMode = 0;          // 0..7 (StudioCompressor::kNumModes)
   double studioCompressorThreshold = 0.5; // 0..1

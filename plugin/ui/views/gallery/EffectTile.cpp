@@ -674,7 +674,16 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         "huge stone space -- 10 combs + 64-line FDN diffusion, smooth massive tail",
         "non-linear space wash -- 12 combs, modulated taps + detuning shimmer tail",
         "concert hall — 10 comb lines, lush wide tail (modulated tank pending)",
-        "80s digital spring -- cross-coupled coil tank, metallic boing, long shimmer tail"};
+        "80s digital spring -- cross-coupled coil tank, metallic boing, long shimmer tail",
+        "living plate -- figure-eight tank, modal ripple, '80s thin",
+        "Warm plate -- 12 short flat-damped combs, null-tuned low-mid fill + 8k lift",
+        "M7-tuned dense chamber — 12 combs, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
+        "M7-tuned concert hall — modulated figure-eight tank, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
+        "the classic -- figure-eight tank tuned to a real 140 plate",
+        "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
+        "dark wash -- 12 combs + detuning shimmer, short and deep",
+        "measured metal -- real spring coil IR, long boing tail",
+        "dry dressing room -- image taps + 10 combs, short and tight"};
     auto pushPreset = [this](int m) {
       const auto p9 = RackReverb::presetForMode(m);
       this->services().chain.setBlockParam(blockId(), "rackReverbDecay", p9.decay);

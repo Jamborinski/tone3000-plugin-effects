@@ -374,7 +374,7 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackDelayModRate", block.rackDelayModRate, nullptr);
       blockState.setProperty("rackDelayModDepth", block.rackDelayModDepth, nullptr);
       blockState.setProperty("rackDelayNoise", block.rackDelayNoise, nullptr);
-      blockState.setProperty("rackDelayHifi", block.rackDelayHifi, nullptr);
+      blockState.setProperty("rackDelayVint", block.rackDelayVint, nullptr);
       blockState.setProperty("rackReverbMode", block.rackReverbMode, nullptr);
       blockState.setProperty("rackReverbDecay", block.rackReverbDecay, nullptr);
       blockState.setProperty("rackReverbDamp", block.rackReverbDamp, nullptr);
@@ -392,7 +392,7 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("rackReverbRate48", block.rackReverbRate48, nullptr);
       blockState.setProperty("rackReverbModRate", block.rackReverbModRate, nullptr);
       blockState.setProperty("rackReverbModDepth", block.rackReverbModDepth, nullptr);
-      blockState.setProperty("rackReverbHifi", block.rackReverbHifi, nullptr);
+      blockState.setProperty("rackReverbVint", block.rackReverbVint, nullptr);
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
@@ -791,9 +791,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayLevel1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel1", 1.0)));
       block.rackDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayFeedback", 0.0)));
       block.rackDelayDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDrive", 0.0)));
-      block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 1.0 / 3.0)));
+      block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 0.0)));
       block.rackDelayDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDark", 0.7)));
-      block.rackDelayBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackDelayBits", 1.0)));
+      block.rackDelayBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackDelayBits", 3.0)));
       block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 1.0)));
       // The 2nd-tap fields default when a pre-second-tap save is loaded
       // (getProperty's default arg covers the missing key): time2 = 304 ms,
@@ -812,18 +812,18 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayTime3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime3", 430.0 / 1490.0)));
       block.rackDelayLevel3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel3", 1.0)));
       block.rackDelayTap3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap3", 0.0)));
-      // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
-      // modRate 0.05 Hz, modDepth 0 (OFF): an old chain is bit-identical.
+      // Back-compat: pre-2x/24k-48k/mod saves carry no property -> 2x OFF, 48
+      // kHz, modRate 0.05 Hz, modDepth 0 (OFF): an old chain stays hi-fi.
       block.rackDelayTime2x = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2x", 0.0)));
-      block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 0.0)));
+      block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 1.0)));
       block.rackDelayModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.05)));
       block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.0)));
       // Back-compat: pre-noise saves carry no property -> noise 0 (fully
       // shaped, the clean floor).
       block.rackDelayNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayNoise", 0.0)));
-      // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
-      // vintage), so an old chain is sonically unchanged.
-      block.rackDelayHifi = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHifi", 0.0)));
+      // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
+      // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
+      block.rackDelayVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayVint", 0.0)));
       block.rackReverbMode = juce::jlimit(0, RackReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("rackReverbMode", 5)));
       // RackReverb (EffectKind::RackReverb): the 6-preset mode + the 7
       // continuous fields (defaults = the mode-5 Hall preset values) + the
@@ -837,18 +837,18 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackReverbEarly = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbEarly", 0.22)));
       block.rackReverbLate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbLate", 0.39)));
       block.rackReverbSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbSize", 0.3143)));
-      block.rackReverbBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackReverbBits", 1.0)));
+      block.rackReverbBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackReverbBits", 3.0)));
       block.rackReverbNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbNoise", 0.0)));
       block.rackReverbDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDark", 0.16667)));
-      block.rackReverbHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHp", 0.15)));
+      block.rackReverbHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHp", 0.0)));
       block.rackReverbDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDrive", 0.0)));
       block.rackReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbWidth", 1.0)));
-      block.rackReverbRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbRate48", 0.0)));
+      block.rackReverbRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbRate48", 1.0)));
       block.rackReverbModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackReverbModRate", 0.05)));
       block.rackReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbModDepth", 0.0)));
-      // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
-      // vintage), so an old chain is sonically unchanged.
-      block.rackReverbHifi = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHifi", 0.0)));
+      // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
+      // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
+      block.rackReverbVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbVint", 0.0)));
       // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

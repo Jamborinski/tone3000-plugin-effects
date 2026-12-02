@@ -397,6 +397,10 @@ void ReverbBuffer::setInternalRate(double rate)
     antiAliasR.setCoefficients(hostSampleRate, aaHz, OnePoleFilter::Type::LowPass);
     reconstructL.setCoefficients(hostSampleRate, aaHz, OnePoleFilter::Type::LowPass);
     reconstructR.setCoefficients(hostSampleRate, aaHz, OnePoleFilter::Type::LowPass);
+    // tone3000: re-arm the low-mid fill's rate-constant coefficients at the new
+    // rate (the reset() below clears the filter states with the line clear).
+    lowMidFillL_.prepare(rate);
+    lowMidFillR_.prepare(rate);
     // The stored samples are in the previous rate's time units: clear the line
     // (a clean reset on the rate switch, like WetDelayBuffer::setInternalRate).
     reset();
@@ -408,6 +412,11 @@ void ReverbBuffer::setOutputFilters(double hpHz, double lpHz)
     highPassR.setCoefficients(internalRate_, hpHz, OnePoleFilter::Type::HighPass);
     lowPassL.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
     lowPassR.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
+    // tone3000: arm the matched-dither low-pass at the SAME dark cutoff as the
+    // signal low-pass, so the dither floor's high end tracks the tail's
+    // darkening (the "noisy below 9 kHz" fix). See the ditherLpL/R member note.
+    ditherLpL.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
+    ditherLpR.setCoefficients(internalRate_, lpHz, OnePoleFilter::Type::LowPass);
 }
 
 void ReverbBuffer::setDrive(float linGain)
@@ -471,6 +480,11 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     // for the 48 kHz worst case (same as the combs) and computes its
     // derived params + coloration filters at the current internal rate.
     springStage_.prepare(internalRate_);
+
+    // tone3000: the low-mid fill stage (CD Plate) caches its rate-constant
+    // peaking coefficients at the current internal rate.
+    lowMidFillL_.prepare(internalRate_);
+    lowMidFillR_.prepare(internalRate_);
     
     // tone3000: the shimmer tail is a ~90 ms feedback line (+/-4 samples of
     // LFO depth); 0.1 s @48k + margin covers the worst case without the
@@ -501,6 +515,10 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     // Late output filter (gentle rolloff at ~6kHz for warmth)
     lowPassL.setCoefficients(internalRate_, 6000.0, OnePoleFilter::Type::LowPass);
     lowPassR.setCoefficients(internalRate_, 6000.0, OnePoleFilter::Type::LowPass);
+    // tone3000: matched-dither low-pass defaults (re-armed at the mode's dark
+    // cutoff by the wrapper's setOutputFilters() call after prepare).
+    ditherLpL.setCoefficients(internalRate_, 6000.0, OnePoleFilter::Type::LowPass);
+    ditherLpR.setCoefficients(internalRate_, 6000.0, OnePoleFilter::Type::LowPass);
     
     reset();
 }
@@ -580,7 +598,8 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
                                float fdnLevel,
                                float shimmerLevel,
                                float hallTankLevel,
-                               float springLevel)
+                               float springLevel,
+                               float fillLevel)
 {
     if (tempDownL.empty() || numSamples <= 0) return;
 
@@ -598,6 +617,7 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     shimmerLevel = std::max(0.0f, std::min(1.0f, shimmerLevel));
     hallTankLevel = std::max(0.0f, std::min(1.0f, hallTankLevel));
     springLevel = std::max(0.0f, std::min(1.0f, springLevel));
+    fillLevel = std::max(0.0f, std::min(1.0f, fillLevel));
 
     // tone3000: morph targets for the eleven engine-driving values. The
     // derived dampCoef stands in for hfDampHz (same curve, no per-sample
@@ -617,13 +637,14 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     morphTgt_[10] = shimmerLevel;
     morphTgt_[11] = hallTankLevel;
     morphTgt_[12] = springLevel;
+    morphTgt_[13] = fillLevel;
     morphCoef_ = 0.00025f * static_cast<float>(internalRate_ / 24000.0);
 
     // tone3000: after prepare/reset the current values snap to the targets
     // (a fresh engine starts settled, no fade-in from zero).
     if (!morphPrimed_)
     {
-        for (int m = 0; m < 13; ++m) morphCur_[m] = morphTgt_[m];
+        for (int m = 0; m < 14; ++m) morphCur_[m] = morphTgt_[m];
         morphPrimed_ = true;
     }
 
@@ -687,6 +708,7 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         const float curShim = morphCur_[10];    // tone3000: shimmer-tail mix
         const float curTank = morphCur_[11];    // tone3000: Hall modulated-tank mix
     const float curSpring = morphCur_[12];  // tone3000: Spring digital-spring mix
+    const float curFill = morphCur_[13];    // tone3000: CD Plate low-mid fill
 
         // tone3000: input DC-block (per channel, before the pre-delay):
         // y[n] = x[n] - x[n-1] + r*y[n-1]
@@ -838,6 +860,18 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         lateL = std::max(-4.0f, std::min(4.0f, lateL));
         lateR = std::max(-4.0f, std::min(4.0f, lateR));
 
+        // tone3000: low-mid fill (CD Plate tuned mode): a gentle +6*curFill dB
+        // peaking @ 250 Hz (Q 0.7) on the wet late sum, closing the systematic
+        // 125-500 Hz tail dip. Applied AFTER every comb/tank/spring stage (the
+        // dip is in the reverb body) and just before the late LPF. curFill == 0
+        // -> the stage is neither updated nor read (bit-identical; its biquad
+        // states never advance, like the other gated stages).
+        if (curFill > 0.0f)
+        {
+            lateL = lowMidFillL_.process(lateL, curFill);
+            lateR = lowMidFillR_.process(lateR, curFill);
+        }
+
         // Late LPF
         lateL = lowPassL.process(lateL);
         lateR = lowPassR.process(lateR);
@@ -882,8 +916,15 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         const float clarity = 1.0f - noise_;
         const float ditherL = ((1.0f - clarity) * wL + clarity * shapedL) * ditherAmp;
         const float ditherR = ((1.0f - clarity) * wR + clarity * shapedR) * ditherAmp;
-        finalL = std::floor((finalL + ditherL) * levels) / levels;
-        finalR = std::floor((finalR + ditherR) * levels) / levels;
+        // tone3000: MATCHED DITHER -- low-pass the dither itself to track the
+        // dark cutoff (ditherLpL/R, armed at lpHz in setOutputFilters) so the
+        // floor's high end drops as you darken and tracks the tail's darkening
+        // (the "noisy below 9 kHz" fix). Without this the dither -- added AFTER
+        // the signal low-pass -- stays full-spectrum at every dark setting.
+        const float ditherLm = ditherLpL.process(ditherL);
+        const float ditherRm = ditherLpR.process(ditherR);
+        finalL = std::floor((finalL + ditherLm) * levels) / levels;
+        finalR = std::floor((finalR + ditherRm) * levels) / levels;
 
         // Remove gain-stepping boost
         finalL /= QUANT_GAIN;
@@ -952,6 +993,8 @@ void ReverbBuffer::reset()
     shimmerLfoPhase_ = 0.0f; // tone3000
     hallTank_.reset();       // tone3000
     springStage_.reset();    // tone3000
+    lowMidFillL_.reset();    // tone3000
+    lowMidFillR_.reset();    // tone3000
     
     antiAliasL.reset();
     antiAliasR.reset();
@@ -961,6 +1004,8 @@ void ReverbBuffer::reset()
     highPassR.reset();
     lowPassL.reset();
     lowPassR.reset();
+    ditherLpL.reset();  // tone3000: matched-dither low-pass
+    ditherLpR.reset();  // tone3000: matched-dither low-pass
     
     downsamplerL.reset();
     downsamplerR.reset();
@@ -979,7 +1024,7 @@ void ReverbBuffer::reset()
     lfoPhase_ = 0.0f;
     dcPrevL_ = 0.0f; dcPrevR_ = 0.0f;
     dcStateL_ = 0.0f; dcStateR_ = 0.0f;
-    for (int m = 0; m < 13; ++m) { morphCur_[m] = 0.0f; morphTgt_[m] = 0.0f; }
+    for (int m = 0; m < 14; ++m) { morphCur_[m] = 0.0f; morphTgt_[m] = 0.0f; }
     morphPrimed_ = false;
 }
 

@@ -203,7 +203,11 @@ TEST(RackDelayTest, ParamsClamp) {
   p.modRate = 999.0;
   p.modDepth = -2.0;
   p.noise = -2.0;
-  p.hifi = 7.0;
+  // vint is left at 0 (hi-fi, the default): a vint FLIP re-seeds rate48/bits/
+  // high, which would override the clamp checks below. 0.0 == lastVint_ so the
+  // latch is a no-op and each fidelity clamp is checked in isolation (the
+  // 7.0 -> 1 latch normalization is covered by VintLatchReseedsFidelityParams).
+  p.vint = 0.0;
   d.setParams(p);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
   EXPECT_DOUBLE_EQ(d.params().level1, 0.0);
@@ -227,8 +231,9 @@ TEST(RackDelayTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().modRate, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 0.0);
   EXPECT_DOUBLE_EQ(d.params().noise, 0.0);
-  // The Hifi latch normalizes to 0/1; 7.0 -> 1 (ON).
-  EXPECT_DOUBLE_EQ(d.params().hifi, 1.0);
+  // The Vint latch stays at 0 (hi-fi) so the fidelity clamp checks above are
+  // not overridden by a latch re-seed.
+  EXPECT_DOUBLE_EQ(d.params().vint, 0.0);
 }
 
 TEST(RackDelayTest, ZeroLatency) {
@@ -236,12 +241,12 @@ TEST(RackDelayTest, ZeroLatency) {
   EXPECT_EQ(d.latencySamples(), 0);
 }
 
-// tone3000 (Hifi latch): the Hifi button is a one-shot fidelity latch. Toggling
-// it re-seeds the four fidelity params (rate48/bits/high/noise) to the hifi
+// tone3000 (Vint latch): the Vint button is a one-shot fidelity latch. Toggling
+// it re-seeds the four fidelity params (rate48/bits/high/noise) to the OPPOSITE
 // preset; after the latch the knobs stay free (a manual move is NOT
 // overridden); toggling again re-seeds again. The re-seed lands in the stored
 // block state (the same fields the UI knobs and the save serialization read).
-TEST(RackDelayTest, HifiLatchReseedsFidelityParams) {
+TEST(RackDelayTest, VintLatchReseedsFidelityParams) {
   juce::Logger::setCurrentLogger(nullptr);
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, kFs, kBlock);
@@ -258,44 +263,44 @@ TEST(RackDelayTest, HifiLatchReseedsFidelityParams) {
   const t3k::ui::ChainItem* block = readBlock();
   ASSERT_NE(block, nullptr);
 
-  // Fresh block: hifi = 0 (vintage), stock defaults (80 Hz HP = 1/3).
-  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
-
-  // hifi 0 -> 1: re-seed to the transparent preset (48k / 24-bit / clean / 20 Hz).
-  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayHifi", 1.0));
-  block = readBlock();
-  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 1.0);
+  // Fresh block: vint = 0 (hi-fi), stock hi-fi defaults (20 Hz HP = 0, 48k, 24-bit).
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0);
   EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);
   EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);
+
+  // vint 0 -> 1: re-seed to the vintage preset (24k / 12-bit / 80 Hz floor).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 1.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
 
   // The latch leaves the knobs free: a manual Bits move is NOT overridden.
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayBits", 2.0));
   block = readBlock();
   EXPECT_DOUBLE_EQ(block->rackDelayBits, 2.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 1.0);  // hifi unchanged
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);  // vint unchanged
 
-  // hifi 1 -> 0 -> 1: the latch re-seeds the four params again (bits back to 3,
-  // high back to the 80 Hz stock default on the way down, 20 Hz on the way up).
-  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayHifi", 0.0));
+  // vint 1 -> 0 -> 1: the latch re-seeds the four params again (bits back to 3
+  // on the way down, back to 1 on the way up; high 20 Hz down, 80 Hz up).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 0.0));
   block = readBlock();
-  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
-  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayHifi", 1.0));
-  block = readBlock();
-  EXPECT_DOUBLE_EQ(block->rackDelayHifi, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0);
   EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);
   EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 1.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
 }
 
 // --- Width (M/S fold of the wet, mirrors the conv reverb's Width) ----------
@@ -1886,6 +1891,10 @@ TEST(RackDelayTest, FullProcessorLoadedNoiseAndBits24ReachDspOnBoot) {
   const auto refId = ref.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(refId.empty());
   ASSERT_TRUE(ref.setBlockParam(refId, "rackDelayNoise", 1.0));
+  // Pin the reference to 12-bit: its role is the HIGH TPDF floor the loaded
+  // (24-bit) chain must sit under. bits now defaults to 3.0 (24-bit), so it
+  // must be set explicitly (the old 12-bit default no longer applies).
+  ASSERT_TRUE(ref.setBlockParam(refId, "rackDelayBits", 1.0));
   juce::MemoryBlock refState;
   ref.getStateInformation(refState);
   ASSERT_GT(refState.getSize(), 0u);

@@ -235,9 +235,9 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayLevel1 = num(v["params"], "rackDelayLevel1", 1.0);
     item.rackDelayFeedback = num(v["params"], "rackDelayFeedback", 0.0);
     item.rackDelayDrive = num(v["params"], "rackDelayDrive", 0.0);
-    item.rackDelayHigh = num(v["params"], "rackDelayHigh", 1.0 / 3.0);
+    item.rackDelayHigh = num(v["params"], "rackDelayHigh", 0.0);
     item.rackDelayDark = num(v["params"], "rackDelayDark", 0.7);
-    item.rackDelayBits = num(v["params"], "rackDelayBits", 1.0);
+    item.rackDelayBits = num(v["params"], "rackDelayBits", 3.0);
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
     item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 294.0 / 1490.0);
     item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 1.0);
@@ -253,15 +253,15 @@ ChainItem parseItem(const juce::var& v) {
     // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
     // modRate 0.05 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
     item.rackDelayTime2x = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTime2x", 0.0));
-    item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 0.0));
+    item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 1.0));
     item.rackDelayModRate = juce::jlimit(0.01, 1.0, num(v["params"], "rackDelayModRate", 0.05));
     item.rackDelayModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayModDepth", 0.0));
     // Back-compat: pre-noise saves carry no property -> noise 0 (fully
     // shaped, the clean floor).
     item.rackDelayNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayNoise", 0.0));
-    // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
-    // vintage), so an old chain is sonically unchanged.
-    item.rackDelayHifi = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayHifi", 0.0));
+    // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
+    // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
+    item.rackDelayVint = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayVint", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));
@@ -295,18 +295,18 @@ ChainItem parseItem(const juce::var& v) {
     item.rackReverbEarly = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbEarly", 0.22));
     item.rackReverbLate = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbLate", 0.39));
     item.rackReverbSize = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbSize", 0.3143));
-    item.rackReverbBits = juce::jlimit(0.0, 3.0, num(v["params"], "rackReverbBits", 1.0));
+    item.rackReverbBits = juce::jlimit(0.0, 3.0, num(v["params"], "rackReverbBits", 3.0));
     item.rackReverbNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbNoise", 0.0));
     item.rackReverbDark = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDark", 0.16667));
-    item.rackReverbHp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHp", 0.15));
+    item.rackReverbHp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHp", 0.0));
     item.rackReverbDrive = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDrive", 0.0));
     item.rackReverbWidth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbWidth", 1.0));
-    item.rackReverbRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbRate48", 0.0));
+    item.rackReverbRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbRate48", 1.0));
     item.rackReverbModRate = juce::jlimit(0.01, 1.0, num(v["params"], "rackReverbModRate", 0.05));
     item.rackReverbModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbModDepth", 0.0));
-    // Back-compat: pre-Hifi saves carry no property -> hifi loads OFF (0 =
-    // vintage), so an old chain is sonically unchanged.
-    item.rackReverbHifi = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHifi", 0.0));
+    // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
+    // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
+    item.rackReverbVint = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbVint", 0.0));
     // StudioCompressor block controls (params), all 0..1 except mode.
     item.studioCompressorMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(StudioCompressor::kNumModes) - 1.0,

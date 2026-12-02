@@ -8,58 +8,102 @@ namespace t3k::ui {
 ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
   columns_ = columns > 1 ? columns : 1;
   colWidth_ = colWidth > 0 ? colWidth : kWidth;
-  for (auto& item : items) {
-    auto row = item.svg != nullptr
-                   ? std::make_unique<MenuRow>(item.label, item.svg, MenuRow::kContext)
-                   : std::make_unique<MenuRow>(item.label, item.icon, MenuRow::kContext);
-    row->setHelpText(item.helpText.isNotEmpty() ? item.helpText
-                               : help::text(item.help));
-    if (item.disabled) {
-      row->setLabelColour(theme::kMuted);
-      row->setDisabledLook(true);
-      row->setEnabled(false);
-      row->setMouseCursor(juce::MouseCursor::NormalCursor);
-    }
-    const int i = static_cast<int>(rows_.size());
-    if (!item.submenu.empty()) {
-      row->setHasSubmenu(true);
-      auto* rowPtr = row.get();
-      // A click PINS the row: the pinned row keeps its submenu open and its
-      // persistent selected highlight no matter where the pointer goes, and
-      // hovering other categories no longer opens/replaces it — a click on a
-      // different row is the only way to move the pin. A second click on the
-      // pinned row UNPINS (closes the submenu, clears the highlight) and
-      // drops the armed open intent, so a lingering pointer does not
-      // re-open it. A 400 ms hover on an UNPINNED row opens it too
-      // (timerCallback -> openSubmenu, same entry point) -- the hover path
-      // never closes, it only opens or replaces.
-      row->onClick = [this, rowPtr, i] {
-        if (pinnedRow_ == i) {
-          closeSubmenu();  // unpins (clears the highlight) too
-          rowHovered(i, false);  // drop the armed open intent for this row
-          return;
-        }
-        unpin();  // the old row (if any) is unpinned; its submenu closes
-        pinnedRow_ = i;
-        rowPtr->setSelected(true);
-        openSubmenu(*rowPtr, i);
-      };
-      row->onHover = [this, i](bool inside) { rowHovered(i, inside); };
-      submenus_.push_back(std::move(item.submenu));
-    } else {
-      row->onClick = [this, onSelect = std::move(item.onSelect)] {
-        dismiss();
-        if (onSelect) onSelect();
-      };
-      submenus_.push_back({});
-    }
-    addAndMakeVisible(*row);
-    rows_.push_back(std::move(row));
-  }
+  for (auto& item : items)
+    addRow(std::move(item));
   rowsPerCol_ = (static_cast<int>(rows_.size()) + columns_ - 1) / columns_;
   const int inner = MenuRow::kContext.height * rowsPerCol_;
   const int wide = columns_ * colWidth_ + (columns_ - 1) * kColGap;
   setSize(wide, kBorder * 2 + kPad * 2 + inner);
+}
+
+ContextMenu::ContextMenu(std::vector<Column> columns, int colWidth) {
+  colWidth_ = colWidth > 0 ? colWidth : kWidth;
+  const int rowH = MenuRow::kContext.height;
+  int x = 0;
+  int maxH = 0;
+  for (auto& col : columns) {
+    int y = 0;
+    if (col.header.isNotEmpty()) {
+      addHeaderRow(col.header);
+      rowBoxes_.push_back({x, 0, colWidth_, rowH});
+      y = rowH;
+    }
+    for (auto& item : col.items) {
+      addRow(std::move(item));
+      rowBoxes_.push_back({x, y, colWidth_, rowH});
+      y += rowH;
+    }
+    if (y > maxH) maxH = y;
+    x += colWidth_ + kColGap;
+  }
+  const int n = static_cast<int>(columns.size());
+  const int wide = n > 0 ? n * colWidth_ + (n - 1) * kColGap : 0;
+  setSize(wide, kBorder * 2 + kPad * 2 + maxH);
+}
+
+int ContextMenu::addRow(Item item) {
+  auto row = item.svg != nullptr
+                 ? std::make_unique<MenuRow>(item.label, item.svg, MenuRow::kContext)
+                 : std::make_unique<MenuRow>(item.label, item.icon, MenuRow::kContext);
+  row->setHelpText(item.helpText.isNotEmpty() ? item.helpText
+                              : help::text(item.help));
+  if (item.disabled) {
+    row->setLabelColour(theme::kMuted);
+    row->setDisabledLook(true);
+    row->setEnabled(false);
+    row->setMouseCursor(juce::MouseCursor::NormalCursor);
+  }
+  const int i = static_cast<int>(rows_.size());
+  if (!item.submenu.empty()) {
+    row->setHasSubmenu(true);
+    auto* rowPtr = row.get();
+    // A click PINS the row: the pinned row keeps its submenu open and its
+    // persistent selected highlight no matter where the pointer goes, and
+    // hovering other categories no longer opens/replaces it — a click on a
+    // different row is the only way to move the pin. A second click on the
+    // pinned row UNPINS (closes the submenu, clears the highlight) and
+    // drops the armed open intent, so a lingering pointer does not
+    // re-open it. A 400 ms hover on an UNPINNED row opens it too
+    // (timerCallback -> openSubmenu, same entry point) -- the hover path
+    // never closes, it only opens or replaces.
+    row->onClick = [this, rowPtr, i] {
+      if (pinnedRow_ == i) {
+        closeSubmenu();  // unpins (clears the highlight) too
+        rowHovered(i, false);  // drop the armed open intent for this row
+        return;
+      }
+      unpin();  // the old row (if any) is unpinned; its submenu closes
+      pinnedRow_ = i;
+      rowPtr->setSelected(true);
+      openSubmenu(*rowPtr, i);
+    };
+    row->onHover = [this, i](bool inside) { rowHovered(i, inside); };
+    submenus_.push_back(std::move(item.submenu));
+  } else {
+    row->onClick = [this, onSelect = std::move(item.onSelect)] {
+      dismiss();
+      if (onSelect) onSelect();
+    };
+    submenus_.push_back({});
+  }
+  addAndMakeVisible(*row);
+  rows_.push_back(std::move(row));
+  return i;
+}
+
+int ContextMenu::addHeaderRow(const juce::String& header) {
+  auto row = std::make_unique<MenuRow>(header, std::optional<Icon>{},
+                                       MenuRow::kContext);
+  row->setLabelColour(theme::kMuted);
+  row->setDisabledLook(true);
+  row->setEnabled(false);
+  row->setMouseCursor(juce::MouseCursor::NormalCursor);
+  // No onClick / onHover: a header is a non-interactive section label (no
+  // submenu, so submenus_ stays parallel to rows_ with an empty slot).
+  submenus_.push_back({});
+  addAndMakeVisible(*row);
+  rows_.push_back(std::move(row));
+  return static_cast<int>(rows_.size()) - 1;
 }
 
 ContextMenu::~ContextMenu() = default;
@@ -158,6 +202,14 @@ void ContextMenu::paint(juce::Graphics& g) {
 void ContextMenu::resized() {
   auto area = contentBounds().reduced(kPad);
   const int rowH = MenuRow::kContext.height;
+  if (!rowBoxes_.empty()) {
+    // Family (Column) layout: each row carries its own precomputed box.
+    for (size_t i = 0; i < rows_.size() && i < rowBoxes_.size(); ++i) {
+      const RowBox& b = rowBoxes_[i];
+      rows_[i]->setBounds(area.getX() + b.x, area.getY() + b.y, b.w, b.h);
+    }
+    return;
+  }
   for (int i = 0; i < static_cast<int>(rows_.size()); ++i) {
     const int col = i / rowsPerCol_;
     const int r = i % rowsPerCol_;

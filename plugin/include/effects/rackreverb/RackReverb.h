@@ -26,7 +26,7 @@
 class RackReverb {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 7;
+  static constexpr int kNumModes = 16;
 
   // Mode names, one per preset.
   static const char* modeName(int mode);
@@ -43,7 +43,7 @@ class RackReverb {
   static constexpr double kMinHpHz = 20.0, kMaxHpHz = 500.0;         // out HP (0.15 = 92 Hz Hall default)
 
   struct Params {
-    int mode = 5;                 // 0..6 (kNumModes); default = Hall
+    int mode = 5;                 // 0..15 (kNumModes); default = Hall
     // The nine continuous fields (0..1). Defaults = the mode-5 (Hall) preset
     // values, so a fresh block is stock Hall.
     double decay = 0.8143;        // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
@@ -54,20 +54,21 @@ class RackReverb {
     double late = 0.39;           // 0..1 -> lateLevel (Hall: 0.39)
     double size = 0.3143;         // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 16 ms / 7)
     double dark = 0.16667;      // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
-    double hp = 0.15;             // 0..1 -> out HP + in-loop HP 20..500 Hz (Hall: 0.15)
-    // Character controls (bit-identity defaults in parens).
-    double bits = 1.0;            // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit stock)
+    double hp = 0.0;             // 0..1 -> out HP + in-loop HP 20..500 Hz (hifi default: 20 Hz)
+    // Character controls (the fidelity defaults are the HI-FI set; the Vint
+    // latch reseeds them to the vintage set on a toggle, see setParams).
+    double bits = 3.0;            // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi stock)
     double noise = 0.0;           // 0..1 dither floor, 0 = shaped/clean floor (default), 1 = full 12-bit TPDF floor
     double drive = 0.0;           // 0..1 -> +0..+12 dB
     double width = 1.0;           // 0..1 M/S fold (1 = stock)
-    double rate48 = 0.0;          // 0/1 -> 24k/48k internal (0 = 24 kHz stock)
+    double rate48 = 1.0;          // 0/1 -> 24k/48k internal (1 = 48 kHz hi-fi stock)
     double modRate = 0.05;        // 0.01..1.0 Hz (real-unit, like rackDelayModRate)
     double modDepth = 0.0;        // 0..1, 0 = off (stock)
-    // The Hifi latch (0/1, default 0 = vintage). On each toggle it re-seeds the
-    // four fidelity params (rate48/bits/noise/hp) to the hifi preset; after the
-    // latch the knobs stay free (see setParams). 1 = 48k/24-bit/clean/20 Hz,
-    // 0 = 24k/12-bit/80 Hz vintage floor.
-    double hifi = 0.0;
+    // The Vint latch (0/1, default 0 = hi-fi). On each toggle it re-seeds the
+    // four fidelity params (rate48/bits/noise/hp) to the OPPOSITE preset; after
+    // the latch the knobs stay free (see setParams). 1 = 24k/12-bit/80 Hz
+    // vintage floor, 0 = 48k/24-bit/clean/20 Hz hi-fi.
+    double vint = 0.0;
   };
 
   // The 0..1 re-seed values a mode's preset maps to on the nine continuous
@@ -119,6 +120,17 @@ class RackReverb {
     // tone3000: per-mode digital-spring reverb mix (Spring: 1.0, all other
     // modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
     float springLevel;
+    // tone3000: per-mode low-mid fill mix (CD Plate mode 8 / 140 Plate mode 11,
+    // all other modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
+    // Closes the systematic 125-500 Hz tail dip (residuals-base.md).
+    float fillLevel;
+    // tone3000: per-mode HallTank figure-8 per-tank loop gain (the tank decay).
+    // Internal (NOT a knob). The four tank modes (Hall 5, Modal Plate 7, 140
+    // Plate 11, Concert Hall 10) carry a value < 1 so each decays to its target
+    // T60 (the stock unit-magnitude loop was gain 1.0 = infinite sustain); all
+    // other modes carry 0.0 (unused -- their tank is gated off by hallTankLevel
+    // = 0). See research/ir-refs/residuals-darktank-fix.md.
+    float tankLoopGain;
   };
 
   void prepare(double sampleRate);
@@ -164,9 +176,17 @@ class RackReverb {
   // tone3000: Hall modulated-tank mix (mode 5 = 0.70, rest 0); set by
   // loadPreset(). 0 = stage off (bit-identical).
   float hallTankLevel_ = 0.0f;
+  // tone3000: HallTank figure-8 per-tank loop gain (the tank decay); set by
+  // loadPreset() from Mode.tankLoopGain. 1.0 = stock (infinite sustain); the
+  // four tank modes carry a value < 1 for their target T60; non-tank modes
+  // carry 0.0 (unused, tank gated off). 1.0 default = the pre-fix behaviour.
+  float tankLoopGain_ = 1.0f;
   // tone3000: Spring digital-spring mix (mode 6 = 1.0, rest 0); set by
   // loadPreset(). 0 = stage off (bit-identical).
   float springLevel_ = 0.0f;
+  // tone3000: CD Plate low-mid fill mix (mode 7 = 1.0, rest 0); set by
+  // loadPreset(). 0 = stage off (bit-identical).
+  float fillLevel_ = 0.0f;
 
   // tone3000: engine morph targets recomputed on every setParams(); the
   // engine glides toward them per internal sample.
@@ -177,10 +197,10 @@ class RackReverb {
   bool presetActive_ = true;  // mapped state holds the exact preset values
   Preset9 presetFields_{};    // the 0..1 re-seed values of lastMode_
   double internalRate_ = 24000.0;  // tracks params_.rate48 for the switch
-  // The Hifi latch: tracks params_.hifi so setParams() re-seeds the four
+  // The Vint latch: tracks params_.vint so setParams() re-seeds the four
   // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)
-  // while a no-op toggle leaves them alone. 0 (default) = vintage.
-  double lastHifi_ = 0.0;
+  // while a no-op toggle leaves them alone. 0 (default) = hi-fi.
+  double lastVint_ = 0.0;
   Params params_;
   bool prepared_ = false;
 };

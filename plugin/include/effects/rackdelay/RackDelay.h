@@ -53,14 +53,14 @@ class RackDelay {
     double feedback = 0.0;
     // 0..1 -> +0..+12 dB input gain, applied before the anti-alias stage.
     double drive = 0.0;
-    // 0..1 -> HP cutoff kMinHpHz..kMaxHpHz (20..200 Hz). 1/3 = 80 Hz.
-    double high = 1.0 / 3.0;
+    // 0..1 -> HP cutoff kMinHpHz..kMaxHpHz (20..200 Hz). 0 = 20 Hz hi-fi default.
+    double high = 0.0;
     // 0..1 -> LP cutoff kMinLpHz..kMaxLpHz (2000..12000 Hz). 0.7 = 9 kHz.
     double dark = 0.7;
-    // 0..3 detent -> 8/12/16/24-bit A/D quantization depth. 1 = 12-bit.
-    // 24 = the transparent mode: the engine is float32 (24-bit mantissa), so
-    // the 2^24-step grid adds no audible quantization floor.
-    double bits = 1.0;
+    // 0..3 detent -> 8/12/16/24-bit A/D quantization depth. 3 = 24-bit hi-fi
+    // default: the engine is float32 (24-bit mantissa), so the 2^24-step grid
+    // adds no audible quantization floor.
+    double bits = 3.0;
     // 0..1 stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's
     // Width): 0 = mono mid (L == R), 1 = the native stereo image unchanged.
     // Inert on a single (mono-lane) channel.
@@ -95,9 +95,9 @@ class RackDelay {
     // -> 20-3000 ms); the knob still shows the BASE time (like the real SDE's
     // 2x button).
     double time2x = 0.0;
-    // 0/1: the 48k button. 0 (default) = the internal line runs at 24 kHz;
-    // 1 = it runs at 48 kHz (wider anti-alias band, more high end preserved).
-    double rate48 = 0.0;
+    // 0/1: the 24k/48k button. 1 (default) = the internal line runs at 48 kHz
+    // (wider anti-alias band, more high end preserved); 0 = 24 kHz.
+    double rate48 = 1.0;
     // LFO wobble speed in Hz (0.01..1.0, real-unit store). Default 0.05.
     double modRate = 0.05;
     // LFO wobble depth 0..1 (0 = OFF, the modulation term is skipped so the
@@ -107,11 +107,11 @@ class RackDelay {
     // noise floor drops ~18 dB), 1 = pure TPDF dither (bit-identical to the
     // pre-noise path, the original 12-bit floor). Default 0 (cleanest).
     double noise = 0.0;
-    // The Hifi latch (0/1, default 0 = vintage). On each toggle it re-seeds the
-    // four fidelity params (rate48/bits/high/noise) to the hifi preset; after
-    // the latch the knobs stay free (see setParams). 1 = 48k/24-bit/clean/20 Hz,
-    // 0 = 24k/12-bit/80 Hz (the chain's stock HP default).
-    double hifi = 0.0;
+    // The Vint latch (0/1, default 0 = hi-fi). On each toggle it re-seeds the
+    // four fidelity params (rate48/bits/high/noise) to the OPPOSITE preset;
+    // after the latch the knobs stay free (see setParams). 1 = 24k/12-bit/80 Hz
+    // vintage floor, 0 = 48k/24-bit/clean/20 Hz hi-fi.
+    double vint = 0.0;
   };
 
   void prepare(double sampleRate);
@@ -145,9 +145,9 @@ class RackDelay {
   double internalRate_ = 24000.0;
   double sampleRate_ = 48000.0;
   bool prepared_ = false;
-  // The Hifi latch: tracks params_.hifi so setParams() re-seeds the four
+  // The Vint latch: tracks params_.vint so setParams() re-seeds the four
   // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)
-  // while a no-op toggle leaves them alone. 0 (default) = vintage.
-  double lastHifi_ = 0.0;
+  // while a no-op toggle leaves them alone. 0 (default) = hi-fi.
+  double lastVint_ = 0.0;
   Params params_;
 };

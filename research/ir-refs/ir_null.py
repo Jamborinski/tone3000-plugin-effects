@@ -120,14 +120,32 @@ def read_our_wav(path):
     return x, sr
 
 
+def _pcm_to_float(data, bits):
+    """Interleave a little-endian signed PCM blob into float32 in [-1, 1]."""
+    n = len(data) // (bits // 8)
+    out = [0.0] * n
+    scale = float(1 << (bits - 1))
+    for i in range(n):
+        b = data[i * (bits // 8):(i + 1) * (bits // 8)]
+        v = 0
+        for j, byte in enumerate(b):
+            v |= byte << (8 * j)
+        # two's-complement sign extension
+        if v & (1 << (bits - 1)):
+            v -= 1 << bits
+        out[i] = v / scale
+    return out
+
+
 def read_bed_riff(path):
-    """Read a 96 kHz 32-bit-float RIFF bed manually; return (L, R, sr)."""
+    """Read a 96 kHz reference bed RIFF (32-bit float fmt 3, or 16/24/32-bit
+    signed PCM fmt 1) manually; return (L, R, sr)."""
     with open(path, "rb") as f:
         d = f.read()
     if d[:4] != b"RIFF":
         raise ValueError(f"{path}: not a RIFF file")
     pos = 12
-    nch = sr = None
+    nch = sr = fmt = bits = None
     data = None
     while pos + 8 <= len(d):
         cid = d[pos:pos + 4]
@@ -135,10 +153,12 @@ def read_bed_riff(path):
         body = d[pos + 8:pos + 8 + size]
         if cid == b"fmt ":
             fmt, nch, sr, _br, _ba, bits = struct.unpack("<HHIIHH", body[:16])
-            if fmt != 3:
-                raise ValueError(f"{path}: expected float32 (fmt 3), got fmt {fmt}")
-            if bits != 32:
-                raise ValueError(f"{path}: expected 32-bit, got {bits}-bit")
+            if fmt == 3 and bits != 32:
+                raise ValueError(f"{path}: expected 32-bit float, got {bits}-bit")
+            if fmt == 1 and bits not in (16, 24, 32):
+                raise ValueError(f"{path}: expected 16/24/32-bit PCM, got {bits}-bit")
+            if fmt not in (1, 3):
+                raise ValueError(f"{path}: expected float32/PCM (fmt 1/3), got fmt {fmt}")
         elif cid == b"data":
             data = body
         pos += 8 + size + (size & 1)
@@ -146,9 +166,12 @@ def read_bed_riff(path):
         raise ValueError(f"{path}: no data chunk")
     if nch is None or sr is None:
         raise ValueError(f"{path}: no fmt chunk")
-    total = len(data) // 4
-    vals = struct.unpack(f"<{total}f", data[: total * 4])
-    frames = total // nch
+    if fmt == 3:
+        total = len(data) // 4
+        vals = struct.unpack(f"<{total}f", data[: total * 4])
+    else:  # fmt 1 PCM
+        vals = _pcm_to_float(data, bits)
+    frames = len(vals) // nch
     L = [vals[i * nch] for i in range(frames)]
     R = [vals[i * nch + 1] for i in range(frames)] if nch > 1 else list(L)
     return L, R, sr

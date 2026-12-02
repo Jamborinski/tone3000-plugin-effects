@@ -187,6 +187,11 @@ private:
   void showStripMenu(std::vector<ContextMenu::Item> items,
                      const juce::Point<int>& anchor, int columns = 1,
                      int colWidth = ContextMenu::kWidth);
+  // Family (multi-column with section headers) overload: one column per
+  // ContextMenu::Column (optional header row above its items), side by side.
+  void showStripMenu(std::vector<ContextMenu::Column> columns,
+                     const juce::Point<int>& anchor,
+                     int colWidth = ContextMenu::kWidth);
   void hideStrip();  // the strip's X (left of power) — the ONLY close path
   void pullConvPreview(NodeStrip&, const ChainItem&);
   // Conv strip: the F In / F Out curve-band openers (right-click / long-press

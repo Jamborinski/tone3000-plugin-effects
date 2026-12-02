@@ -38,6 +38,14 @@ public:
     std::vector<Item> submenu;
   };
 
+  // A column in the family (multi-column with headers) layout: an optional
+  // section header row + its items. The header renders as a muted,
+  // non-interactive row above the column's items.
+  struct Column {
+    juce::String header;
+    std::vector<Item> items;
+  };
+
   static constexpr int kWidth = 148;
   static constexpr int kPad = 6;
   // Visual-px nudge past the cursor tip.
@@ -52,6 +60,10 @@ public:
   // next); `colWidth` is each column's width (default kWidth).
   explicit ContextMenu(std::vector<Item> items, int columns = 1,
                        int colWidth = kWidth);
+  // The family layout: one column per `Column`, each with an optional section
+  // header row above its items (side by side). `colWidth` is each column's
+  // width (default kWidth).
+  explicit ContextMenu(std::vector<Column> columns, int colWidth = kWidth);
   ~ContextMenu() override;
 
   // Open with the top-left just past `point` (in `context` coordinates).
@@ -83,6 +95,13 @@ private:
   int columns_ = 1;
   int colWidth_ = kWidth;
   int rowsPerCol_ = 0;
+  // Per-row box for the family (Column) layout; empty = the legacy grid
+  // (resized() computes it from rowsPerCol_). Parallel to rows_.
+  struct RowBox { int x = 0; int y = 0; int w = 0; int h = 0; };
+  std::vector<RowBox> rowBoxes_;
+  // Shared row-building for both constructors (returns the new row's index).
+  int addRow(Item item);
+  int addHeaderRow(const juce::String& header);
   // The row's open submenu (one at a time); kept alive by the parent.
   std::unique_ptr<ContextMenu> submenu_;
   // Hover-intent / close-grace timer state (one timer, two modes).
