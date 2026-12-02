@@ -170,6 +170,11 @@ class RackReverb {
   void reset();
   void setParams(const Params& params);
   void process(juce::AudioBuffer<float>& buffer);
+  // tone3000: test seam -- re-seed the engine's dither RNG so two fresh
+  // wrappers render deterministically identical output (mirrors
+  // wetverbbuf::ReverbBuffer::setDitherSeed). Production never calls this; the
+  // live path keeps the random_device-constructed stream.
+  void setDitherSeed(unsigned seed) { reverb_.setDitherSeed(seed); }
   int latencySamples() const;
   const Params& params() const { return params_; }
   bool ready() const { return prepared_; }

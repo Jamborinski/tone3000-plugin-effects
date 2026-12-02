@@ -793,7 +793,124 @@ static double bandPowerHighKHz(const std::vector<float>& sig) {
   return sumSq / static_cast<double>(n);  // power (RMS^2)
 }
 
+// tone3000 (per-mode modulation live test): render a mode THROUGH THE
+// WRAPPER (RackReverb::prepare + setParams + process) with the user's
+// modRate/modDepth knobs driven, so the A/B reflects what the UI drives --
+// the setParams -> setCombModulation/setTankModulation/setSpringModulation
+// seam. The nine continuous fields are pinned to a fixed OFF-PRESET position
+// (0.5) so remapFromFields() runs: in the pure preset state fieldsAtPreset()
+// is true and the user's modRate/modDepth are ignored (the mode table's
+// combModRate/combModDepth are all 0), so the mod would read as dead. With a
+// seeded dither (setDitherSeed passthrough) the mod-off vs mod-on renders
+// differ only by the modulation itself (same 12-bit TPDF grid on both).
+// 48 kHz, 0.5 s of the 800 Hz pluck train, 12-bit (bits detent 1).
+static std::array<std::vector<float>, 2> renderWrapperMod(int mode,
+                                                          double modRate,
+                                                          float modDepth) {
+  RackReverb rv;
+  rv.prepare(48000.0);
+  rv.setDitherSeed(12345u);  // deterministic dither (test seam)
+  auto makeP = [mode, modRate, modDepth](int m) {
+    RackReverb::Params p;
+    p.mode = m;
+    p.decay = p.damp = p.pre = p.diffuse = p.early = p.late =
+        p.size = p.dark = p.hp = 0.5;
+    p.bits = 1.0;     // 12-bit
+    p.noise = 0.0;
+    p.rate48 = 1.0;   // 48 kHz internal
+    p.vint = 0.0;
+    p.modRate = modRate;
+    p.modDepth = modDepth;
+    return p;
+  };
+  // Prime with a different mode so the target's loadPreset() always runs:
+  // a fresh wrapper starts at lastMode_=5, so target mode 5 (Hall) would
+  // otherwise skip its loadPreset and leave hallTankLevel_ at the 0.0 member
+  // init instead of the mode's 0.70. The prime consumes no dither (the RNG is
+  // only advanced in process), so the A/B stays deterministic.
+  rv.setParams(makeP((mode + 1) % RackReverb::kNumModes));
+  rv.setParams(makeP(mode));
+
+  const int n = 24000;  // 0.5 s @ 48 kHz
+  juce::AudioBuffer<float> buf(2, n);
+  buf.clear();
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    const float s = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+    buf.setSample(0, i, s);
+    buf.setSample(1, i, s);
+  }
+  rv.process(buf);
+  std::array<std::vector<float>, 2> out;
+  out[0].resize(static_cast<size_t>(n));
+  out[1].resize(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i) {
+    out[0][static_cast<size_t>(i)] = buf.getSample(0, i);
+    out[1][static_cast<size_t>(i)] = buf.getSample(1, i);
+  }
+  return out;
+}
+
 }  // namespace
+
+// tone3000 (per-mode modulation live test): prove the modRate/modDepth knobs
+// are LIVE on every one of the 21 Rack ReVerb modes. For each mode, render the
+// wrapper twice -- mod off (modRate 0, modDepth 0, the bit-identical bypass)
+// vs mod driven (modRate 0.5, modDepth 1.0, full) -- with a seeded dither and
+// the same pluck input, then report the max sample diff. A mode whose
+// modulation-capable engine (comb body / Hall tank / spring) is present MUST
+// differ; a 0.0 where a response is expected means a dead seam (the bug under
+// test). modDepth 0 is a guaranteed bit-identical bypass (the LFO term is
+// skipped entirely), so a 0.0 diff is a real "no response", not dither noise.
+TEST(RackReVerb, ModulationLivePerMode) {
+  juce::Logger::setCurrentLogger(nullptr);
+  std::cout << "[rackreverb] per-mode modulation live (mod off vs mod full):\n";
+  std::cout << "  mode  name              combs tank spring  maxdiff\n";
+  int deadComb = 0, deadTank = 0, deadSpring = 0;
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    const RackReverb::Mode& md = RackReverb::presetTable(m);
+    const auto a = renderWrapperMod(m, 0.0, 0.0f);  // bypass
+    const auto b = renderWrapperMod(m, 0.5, 1.0f);  // full
+    double maxdiff = 0.0;
+    long nonFinite = 0;
+    for (int c = 0; c < 2; ++c) {
+      ASSERT_EQ(a[c].size(), b[c].size());
+      for (size_t i = 0; i < a[c].size(); ++i) {
+        if (!std::isfinite(a[c][i]) || !std::isfinite(b[c][i]))
+          ++nonFinite;
+        const double d = std::fabs(static_cast<double>(a[c][i]) -
+                                   static_cast<double>(b[c][i]));
+        maxdiff = std::max(maxdiff, d);
+      }
+    }
+    const int combs = md.numCombs;
+    const int tank = (md.hallTankLevel > 0.0f) ? 1 : 0;
+    const int spring = (md.springLevel > 0.0f) ? 1 : 0;
+    char name[32];
+    std::snprintf(name, sizeof(name), "%-15s", RackReverb::modeName(m));
+    std::cout << "  " << m << "  " << name << "  "
+              << "combs=" << combs << "  tank=" << tank
+              << "  spring=" << spring << "  maxdiff=" << maxdiff << "\n";
+    EXPECT_EQ(nonFinite, 0) << "mode " << m << " produced non-finite samples";
+    // Every mode carries at least one modulation-capable engine: the 18 comb
+    // modes (numCombs > 0), Lush Plate (11) has the Hall tank, and Spring (6)
+    // + B15 Spring (14) have the spring stage. So ALL 21 must respond.
+    if (combs > 0 && maxdiff <= 0.0) ++deadComb;
+    if (tank > 0 && maxdiff <= 0.0) ++deadTank;
+    if (spring > 0 && maxdiff <= 0.0) ++deadSpring;
+    EXPECT_GT(maxdiff, 0.0)
+        << "mode " << m << " (" << RackReverb::modeName(m)
+        << ") is bit-identical mod-off vs mod-full -- a modulation seam is dead";
+  }
+  std::cout << "[rackreverb] dead seams: comb=" << deadComb
+            << " tank=" << deadTank << " spring=" << deadSpring << "\n";
+  EXPECT_EQ(deadComb, 0) << "a comb mode shows no modulation response";
+  EXPECT_EQ(deadTank, 0) << "a tank mode (Lush Plate) shows no modulation response";
+  EXPECT_EQ(deadSpring, 0) << "a spring mode (Spring/B15) shows no modulation response";
+}
 
 TEST(RackReverb, ModeRmsWithin2Db) {
   juce::Logger::setCurrentLogger(nullptr);
