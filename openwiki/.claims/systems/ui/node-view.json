@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:34c47d987fc8863ed2a2d4536a101c6dac2b47c98046fdf5b271ccbe601cb9eb",
+  "pageVersion": "sha256:c518e67275eec7f7022b9798c674390cb003b281b0cf5d03508cf2a87d2c812c",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -104,7 +104,7 @@
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
+          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
         }
       ]
     },
@@ -118,17 +118,45 @@
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
+          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
         },
         {
           "resource": "repo://plugin/ui/widgets/MenuRow.cpp",
           "version": "repo-file-v1:sha256:8bbf2177a2630126790b0d430426bf53159411f78f50e3c4e0fe39f4817c4b8d"
         }
       ]
+    },
+    {
+      "id": "claim_e54d8baf983546e9ac8e866d2109a3fa",
+      "statement": "Rack ReVerb's mode menu is a 7-family column layout: ContextMenu gained a Column struct and RowBox layout (plugin/ui/widgets/ContextMenu.h/.cpp) and NodeView::openModeMenu() renders the 16 modes as 7 side-by-side family columns -- Room {0,15}, Plate {1,7,11,8} (Plate/Modal Plate/140 Plate/Warm Plate), Chamber {2,9}, Hall {5,10}, Cathedral {3,12}, Ambience {4,13}, Spring {6,14} (NodeView.cpp). The menu opens from the mode bar and re-seeds the mode params on pick like the old single 16-entry list; the 48k/24k header button and the mode menu both live in the strip header row.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
+          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.h",
+          "version": "repo-file-v1:sha256:31a5661e98f2b48661f4b20d19540b265828f3999a2ae80e7eac744ac4f590d5"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf28fbc7c4c644c6976a8ef33df80e0f",
+      "statement": "The 18-knob 2x9 strip layout (kMaxKnobs=18 for rackreverb and rackdelay, NodeView.cpp) places 9 knobs per row; the second-row vertical budget comes from the srStrip band condition in NodeView::resized() which must include the effect kind -- 'rackreverb' was added to that condition (the row-2 clipping fix: the knobs were created and positioned at 2x9 but the strip height only budgeted one row, clipping row 2 below the strip bottom).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-02T06:43:24.244Z"
   }
 }

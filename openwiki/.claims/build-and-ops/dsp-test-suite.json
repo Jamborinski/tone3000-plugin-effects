@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:28faf360b342783a9929ed60a7b915b8708d006b238ebd299986fe215648ef98",
+  "pageVersion": "sha256:4bb19f57a0acabb470c30af2f8ec3e5a8421489b2356344d05299ed4869fea8f",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -54,7 +54,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:424cb9e34b9ddf3704be2327388672e70463c34d3bec233f6c884073f266a9a3"
+          "version": "repo-file-v1:sha256:bf35996c5f9fbdf92a2061f01c4c88f175465f6a938d49c12d74b1278e72501e"
         },
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
@@ -148,13 +148,51 @@
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7c6d2a10f26367e79a86a921754a75e5b9112131b5064543d68f6f73b7953110"
+          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
+        }
+      ]
+    },
+    {
+      "id": "claim_b515dcba9d79448ab04e9494b27e1c88",
+      "statement": "test/src/rack_reverb_tests.cpp (1227 lines) is the Rack ReVerb guard suite, 13 tests in two suites. RackReVerb (11): seven bit-identity tests (EarlyStyle/Fdn/Shimmer/HallTank/SpringStage/LowMidFill/ModalPlate — each gate level 0 must be sample-identical to the base engine, maxdiff=0), DumpModeIrs (deterministic: setDitherSeed(12345u); renders 16 mode impulse-response WAVs to research/ir-refs/rendered/), DumpDarkTankSweeps (40 dark/LPF sweep WAVs), PlateT60Swell (plate tank decay gates: mode 7 T60 ~1.5 s, mode 11 ~3.2 s, tail swell peak-to-peak <= 1.5 dB — guards the 2c588b1 tame of the 0.7 Hz loop pump), VintHissStaysLowAcrossKnobMove (the b2886c3 regression guard: at 12-bit/dark 6 kHz the 8-12 kHz tail floor must not swing more than 2 dB when only the decay knob moves — catches the ChainBlock::rackReverbParams positional dark/bits swap). RackReverb (2): ModeRmsWithin2Db (per-mode target levels: 16-mode render spread gated, modes 1/8 at +2.5 dB nudge, mode 10 at +1.89 dB clamp residual), VintLatchReseedsFidelityParams (Vint toggle reseeds rate48/bits/noise/hp; Hifi is the default state).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+        }
+      ]
+    },
+    {
+      "id": "claim_a74560a94d054316be78bbcecaf08ea2",
+      "statement": "test/src/reverb_mix_parity_tests.cpp (219 lines) is ReverbMixParity.FourEngineMixParity: renders a continuous 5 s pink-noise probe (Paul Kellet filter, LCG seed 42, -12 dBFS RMS) through the four reverb blocks (Studio/Retro/Conv/Rack) at mix 0.25/0.5/0.75 and asserts Rack's output level (dB relative to dry) is within +/-0.5 dB of the Retro/Conv mean at each point; Studio is printed but not asserted (its mixScale 0.85 in Normal mode is by design). Measured at 2d0de5b: Rack -0.55/-2.35/-5.55 dB vs reference -0.545/-2.31/-5.30 (max delta 0.25 dB) — all four blocks share the same chain-level square taper m = mix^2 at plugin/src/Processor.cpp:1648, so no per-block taper exists to fix.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:6bf56d42eb00b299773acaa551cac3aec521be506a6ef37b6101b41d97556f33"
+        },
+        {
+          "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
+          "version": "repo-file-v1:sha256:4ad5b927c3c1ec9b6eab882447b513f740940832c42ecd04ee55c78c5f197c52"
+        }
+      ]
+    },
+    {
+      "id": "claim_120dd529824343028d7b14a3a058fcce",
+      "statement": "DspTests suite count lower-bound snapshot: 1024 total tests at 2d0de5b (2026-12-01) — grown from the 511 of the T-DAT-001 era by the Rack ReVerb suite (13), the mix-parity suite (1), and the Rack Delay expansion; a count here is a lower-bound snapshot, never assert a stale total on a red run. The full AllParamsSweep run takes ~10-11 min and is the standing end-of-batch gate (log pattern /tmp/dsp_sweep_*.log).",
+      "evidence": [
+        {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:263ff374d4759069adbf7cbb0d2cd43bc7ad9a41d9b0bbfb66011aeb7f48de4e"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-02T06:43:24.244Z"
   }
 }

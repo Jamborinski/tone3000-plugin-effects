@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:adba00bda77926235f5ff35b4d7e42678526022977f277e8dee64f09e825d06f",
+  "pageVersion": "sha256:6985dbf41d002c83ca8370fb93acbfd2fec3c55ac80c2352dcc4fd6a7a6c3b3b",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -26,7 +26,7 @@
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:60471006d7a28f79434c451ad2797fc1e6c19df9ddaf860ec431e3e17b3cf934"
+          "version": "repo-file-v1:sha256:c43897b88f67edd44857e5236b8f94b0042d612bcb44755ee84a57f20e745f06"
         }
       ]
     },
@@ -50,7 +50,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:424cb9e34b9ddf3704be2327388672e70463c34d3bec233f6c884073f266a9a3"
+          "version": "repo-file-v1:sha256:bf35996c5f9fbdf92a2061f01c4c88f175465f6a938d49c12d74b1278e72501e"
         }
       ]
     },
@@ -130,7 +130,7 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:15002757ebb8654b22c87a161437256ffe1b662ebf0cce47ce9d71f281affd36"
+          "version": "repo-file-v1:sha256:263ff374d4759069adbf7cbb0d2cd43bc7ad9a41d9b0bbfb66011aeb7f48de4e"
         },
         {
           "resource": "repo://test/src/overdrive_tests.cpp",
@@ -170,7 +170,7 @@
         },
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0f933ff62f9b7d6a10218758a107f7f998725f1079114bd6ce87faf4dc84b722"
+          "version": "repo-file-v1:sha256:3e3a453951be119e7b0889ec45ae53accc044e1fe2b86859be4a408672b2efdb"
         },
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
@@ -196,19 +196,19 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:0f933ff62f9b7d6a10218758a107f7f998725f1079114bd6ce87faf4dc84b722"
+          "version": "repo-file-v1:sha256:3e3a453951be119e7b0889ec45ae53accc044e1fe2b86859be4a408672b2efdb"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:bce48d27a3bc9961de3b1bff6ccfc64c627bfcb2e30a80e9e8ed50442468ec0c"
+          "version": "repo-file-v1:sha256:8d9c537771bc402d656dd43c5c57c2772634ca4536111fcd93820631821ec30d"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:482e20130c3837ecef3905d88cdfe70fe5aa7edab694d187c80821c4a7ce8d8a"
+          "version": "repo-file-v1:sha256:2e3382fd595b065b4e185e315b2c7347c78a4e00774aaeda50bcd1627ae00997"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:a5788c4d7b78c741868f157e73f275505b894a5c7ca6be3ff40bacf39617aaa6"
+          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
         }
       ]
     },
@@ -217,22 +217,62 @@
       "statement": "Tape Echo is a distinct effect kind (EffectKind::TapeEcho in plugin/include/ChainBlock.h): the engine lives in plugin/include/effects/tapeecho/TapeEcho.h with a parallel SpringReverb tank, and its params are wired through paramsFor() in plugin/ui/views/gallery/EffectParams.cpp (10-knob face plus node-strip params); the systems page /openwiki/systems/tape-echo.md documents the engine and integration.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L45-L45",
-          "version": "repo-lines-v1:sha256:45f18e8d30213fe64929ed2ffff32ee6e15e010739543744a6c87958970d466a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDVmMThlOGQzMDIxM2ZlNjQ5MjllZDJmZmZmMzJlZTZlMTVlMDEwNzM5NTQzNzQ0YTZjODc5NTg5NzBkNDY2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDVmMThlOGQzMDIxM2ZlNjQ5MjllZDJmZmZmMzJlZTZlMTVlMDEwNzM5NTQzNzQ0YTZjODc5NTg5NzBkNDY2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L47-L47",
+          "version": "repo-lines-v1:sha256:cdf471e31f4b455930be56227b5110fcfd3207a753bc713f1b30d5788ecbc6fc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RmNDcxZTMxZjRiNDU1OTMwYmU1NjIyN2I1MTEwZmNmZDMyMDdhNzUzYmM3MTNmMWIzMGQ1Nzg4ZWNiYzZmYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RmNDcxZTMxZjRiNDU1OTMwYmU1NjIyN2I1MTEwZmNmZDMyMDdhNzUzYmM3MTNmMWIzMGQ1Nzg4ZWNiYzZmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         },
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:12117d2f0a53b0e3422352638b3ae7cfad5fca530e3987459dcb9a87cda185ea"
+          "version": "repo-file-v1:sha256:1730ff4ec3df38b6a648d18dffd5043f8f70b4c234eec2a078edcfefccbae738"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L155-L192",
-          "version": "repo-lines-v1:sha256:3615e4ebcd87a43d2625f35272f7f968d7f01d8cba302152a5dc013edce82c9c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNDZmMWZjODEyMGE5MThhMGE3NTNmYTk4MGFkYzA5ODNhNWQ5M2RkZTAxMWE3NmJkNDVlYWZkMjMxYzFmMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3ZDY3MWJkMTA4M2M1MWU3YzQ3ZmM2MzdjNThlNDU4ODkwMGFjZjZlNDNiM2FhZmE4MWEyZDMwZGZkNmVmODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYzQ3ZDMwNmI2MDkwMmRlZjRhMzRlZGQ3NDk5ODc5NTQ1YzFmZGM0MzRjMDYyZjdlZGRjZWIzM2ZjYTIxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MjA0YzlmZjZhMTVhNDE4ZWM4OWY1MDM3NzMxZmYwMzA5ZjQxYTFiNGE0MDllZTAxMGQ4YzUyNWNhZWYxYjQifQ"
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L155-L233",
+          "version": "repo-lines-v1:sha256:d61e5e1adf795ca2374913fa58716cbe35c8988accade65a8036838f637b1dfc:eyJzZWxlY3RlZExpbmVDb3VudCI6NzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNDZmMWZjODEyMGE5MThhMGE3NTNmYTk4MGFkYzA5ODNhNWQ5M2RkZTAxMWE3NmJkNDVlYWZkMjMxYzFmMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1YTcyYzQ0ZTcwYWUzNWNhYzEwODJmN2QwNGVhMjgwNmIzM2VhZTRhOGZkNzM3MzFkOTQ0MmY2YTdhNDg3NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYzQ3ZDMwNmI2MDkwMmRlZjRhMzRlZGQ3NDk5ODc5NTQ1YzFmZGM0MzRjMDYyZjdlZGRjZWIzM2ZjYTIxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MjA0YzlmZjZhMTVhNDE4ZWM4OWY1MDM3NzMxZmYwMzA5ZjQxYTFiNGE0MDllZTAxMGQ4YzUyNWNhZWYxYjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f573428ffdce4e80a5fffab76e471873",
+      "statement": "Task routing for the Rack ReVerb block: params live in plugin/include/ChainBlock.h (EffectKind::RackReverb, chain string \"rackreverb\", rackReverbParams() funnel), the engine in plugin/src/effects/rackreverb/ (RackReverb.cpp wrapper + reverbbuffer.{h,cpp} vendored/extended WetReverb core), the UI in plugin/ui/views/gallery/EffectTile.cpp (15-knob face + mode combo) and plugin/ui/views/nodeview/NodeView.cpp (18-knob 2x9 strip, 7-family column mode menu, 24k + Vint header buttons), and the tests in test/src/rack_reverb_tests.cpp + test/src/reverb_mix_parity_tests.cpp. The systems page /openwiki/systems/rack-reverb.md documents the engine and integration.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:3e3a453951be119e7b0889ec45ae53accc044e1fe2b86859be4a408672b2efdb"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+        }
+      ]
+    },
+    {
+      "id": "claim_a91f7f5289e54f4ba14aabfdf885b91c",
+      "statement": "The per-effect engine list extended in the 2026-12 Rack ReVerb pass with effects/rackreverb/RackReverb.h + reverbbuffer.h (16-mode algorithmic reverb on a vendored WetReverb 24 kHz/12-bit core, 15-knob 2x9 strip, Vint/24k buttons; see /openwiki/systems/rack-reverb.md); the NativeUi.cmake UI include path carries the effects/rackreverb dir. RackDelay (effects/rackdelay/) now has three taps (T1/T2/T3), an 18-knob 2x9 layout with a 6-button mode line (24k/Vint/T1/T2/T3/2x), Time 2 default 304 ms, and the Vint hi-fi/vintage latch (see /openwiki/systems/rack-delay.md).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
+          "version": "repo-file-v1:sha256:0ec3191aa4a55d172559ffbcc8efe7c4999d9b2838ecdadad112abe19d197e56"
+        },
+        {
+          "resource": "repo://plugin/include/effects/rackreverb/RackReverb.h",
+          "version": "repo-file-v1:sha256:d0391de6e87a3843ba981b295e590e0222190ffc975e5b395983563bc3ba3795"
+        },
+        {
+          "resource": "repo://plugin/ui/NativeUi.cmake",
+          "version": "repo-file-v1:sha256:c43897b88f67edd44857e5236b8f94b0042d612bcb44755ee84a57f20e745f06"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-29T23:01:03.384Z"
+    "at": "2026-12-02T06:43:24.244Z"
   }
 }

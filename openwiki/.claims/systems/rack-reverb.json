@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e3b260ae1f41700a7676ddba45db561c854d968cebdfada74cbb6794f74405ff",
+  "claims": [
+    {
+      "id": "claim_76548d91926a4f16a623991162193cc6",
+      "statement": "Rack ReVerb is a 16-mode algorithmic reverb block (effectKind \"rackreverb\") whose engine is a vendored, extended port of the WetReverb VST3 core (Yonie::ReverbBuffer, MIT, third_party/WetReverb/): a 24 kHz internal-rate line with 12-bit TPDF quantization, parallel comb bank (4-12 slots re-armed per mode) + series allpass, early-reflection stage (patterns 0-4), 100% wet. The wrapper (plugin/src/effects/rackreverb/RackReverb.cpp) chunks process() into <= 8192-sample pieces because the engine clamps processStereo to maxHost=8192 (stateful engine, so chunking is sample-identical). Extension stages added over the original: figure-8 HallTank (Dattorro-style cross-coupled tanks with modulated allpass, per-tank loop gain, bounded LFOs), a 2-loop spring stage, FDN shimmer, LowMidFill (250 Hz peaking stage that closes comb low-mid dips), and per-mode morph gates for each stage.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackreverb/reverbbuffer.h",
+          "version": "repo-file-v1:sha256:bb5d7b98134129e842b9be7d40883e7db3a2c282ed8ef371cfd84a0ce1ea53d0"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
+          "version": "repo-file-v1:sha256:d881607a96011704dbc3e76b9c679dbee710b1de706fcb81ca94f40213e4e2cf"
+        }
+      ]
+    },
+    {
+      "id": "claim_f92584f753d24f86ac370d7936ba794c",
+      "statement": "The 16-mode table (MODES in RackReverb.cpp, 18 fields per row: preDelayMs/hfDampHz/numCombs/feedback/allpassFb/earlyPattern/earlyLevel/lateLevel/baseDelayMs/fillLevel/dark/hp/fdnLevel/shimmerLevel/hallTankLevel/springLevel/sizeLevel/tankLoopGain) is: 0 Room, 1 Plate, 2 Chamber, 3 Cathedral, 4 Ambient, 5 Hall, 6 Spring (7 base) + 7 Modal Plate, 8 Warm Plate (null-matched to the user's CD Plate A/B IR beds), 9 Rich Chamber, 10 Concert Hall, 11 140 Plate, 12 Cathedral Space, 13 Deep Ambience, 14 B15 Spring (null-matched to a NEVO BX15 3.5 s spring), 15 Small Room (7 IR-null-matched tuned modes, beds in research/ir-refs/). Mode is a preset-loader: changing it re-seeds the nine mapped DSP fields; knobs stay free afterward. The UI mode menu is 7 family columns (Room/Plate/Chamber/Hall/Cathedral/Ambience/Spring) via ContextMenu Column/RowBox; the Plate column order is Plate/Modal Plate/140 Plate/Warm Plate (modes 1/7/11/8).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/ContextMenu.h",
+          "version": "repo-file-v1:sha256:31a5661e98f2b48661f4b20d19540b265828f3999a2ae80e7eac744ac4f590d5"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a6b372e0c9b4a43a7c27c299ad24380",
+      "statement": "The Vint latch (param rackReVerbVint, button beside 24k) makes HI-FI the default state: 48 kHz internal / 24-bit / clean floor / 20 Hz HP. Pressing Vint reseeds the vintage set (rate48=0 -> 24 kHz, bits=12, noise=0, HP 80 Hz); pressing again reseeds hi-fi. Reseed happens only on an actual 0<->1 flip (lastVint_ guarded); knobs stay free afterward and manual moves are not overridden. RackDelay has the mirror latch (rackDelayHifi). Guarded by VintLatchReseedsFidelityParams in both test suites.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+        }
+      ]
+    },
+    {
+      "id": "claim_9909e7dc1149412598274912f716d88a",
+      "statement": "Matched dither: the 12-bit TPDF dither is low-passed by a per-channel 1-pole (ditherLpL/R) armed at the same cutoff as the dark LPF, so the dither floor tracks the dark setting instead of staying full-spectrum — this was the P1 fix for the 'noisy when dark below 9 kHz' listening finding. The separate 8-12 kHz hiss that persisted after Vint was NOT a dither problem: ChainBlock::rackReverbParams() built RackReverb::Params in the wrong positional order (emitted {..,size,bits,noise,dark,hp,..} vs struct {..,size,dark,hp,bits,noise,..}), swapping dark<->bits and hp<->noise; a dark<9 kHz value landed in the bits slot selecting 8-bit quantization. Fixed in b2886c3 with regression test VintHissStaysLowAcrossKnobMove.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:3e3a453951be119e7b0889ec45ae53accc044e1fe2b86859be4a408672b2efdb"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
+          "version": "repo-file-v1:sha256:d881607a96011704dbc3e76b9c679dbee710b1de706fcb81ca94f40213e4e2cf"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+        }
+      ]
+    },
+    {
+      "id": "claim_306f88b9baf04c4684a031b9584cd22a",
+      "statement": "Per-mode level normalization: kModeGain[16] in RackReverb::process() (post M/S fold, pre return) probe-flattened all 16 modes to a common baseline (mean -34.2566 dBFS on a 1.5 s pink-noise + 3.5 s tail broadband probe) with a -4.0 dB attenuation clamp (12-bit dither-floor protection; mode 10 Concert Hall lands +1.89 dB above mean as the clamp residual), plus a user perceptual nudge of +2.5 dB on modes 1 (Plate) and 8 (Warm Plate) after A/B listening at 100% mix (3bbee34). Gated by RackReverb.ModeRmsWithin2Db per-mode targets. kWetScale (1.0) is a documented global wet-scale seam; the ReverbMixParity test proves Rack is within 0.25 dB of the Retro/Conv mix reference at mix 0.25/0.5/0.75 (all four blocks share the chain-level m = mix^2 taper at Processor.cpp:1648; Studio's mixScale 0.85 is by design).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+        },
+        {
+          "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
+          "version": "repo-file-v1:sha256:4ad5b927c3c1ec9b6eab882447b513f740940832c42ecd04ee55c78c5f197c52"
+        }
+      ]
+    },
+    {
+      "id": "claim_7d4c8dfb519c42ae8492581eeedf02c7",
+      "statement": "The IR null-matching harness lives in research/ir-refs/ (gitignored): reference IR bed packs (Ambience/Chamber/224XL sets, 96 kHz float32 stereo WAVs), ir_null.py (pure-stdlib: 0.5 s windows, 10 octave bands 31.5 Hz-16 kHz via Goertzel, per-band null depth vs rendered modes), the deterministic DumpModeIrs dumper (setDitherSeed(12345u); 16 rendered mode IRs in research/ir-refs/rendered/), and per-batch residual notes (residuals-*.md, BATCH-REPORT-*.md). The 16 kHz band is excluded from tuning targets (24k->48k transition-band imaging + dither artifact, not LPF-addressable). Guard rails: pure-tank rows bypass the comb low-end rolloff (sub-bass wall, 1-pole HP unreachable), and tank loop gains are per-mode (Hall 0.65, Modal Plate 0.075, Concert Hall 0.80, 140 Plate 0.30 after the 2c588b1 swell tame) with bounded LFOs (12 Hz rate, depth 2.5).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
+          "version": "repo-file-v1:sha256:d881607a96011704dbc3e76b9c679dbee710b1de706fcb81ca94f40213e4e2cf"
+        },
+        {
+          "resource": "repo://research/ir-refs/ir_null.py",
+          "version": "repo-file-v1:sha256:81c668a9042b312d4787fcbc718fe755b7e2585023bf0f5c5e3d9cc0d5a21926"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-02T06:43:24.244Z"
+  }
+}

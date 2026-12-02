@@ -1,38 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:55b3c3bee20d640acfcc69025919c1a9a41dd9e603ecbba661168e76dfe709a7",
+  "pageVersion": "sha256:489ccc1c89aff9ea7c2666ba490c2fa285628824e80d28ba66b8df0278122018",
   "claims": [
-    {
-      "id": "claim_c857fbebc65b45789a9b18e19cd66ff6",
-      "statement": "RackDelay runs its wet line at a 24 kHz internal rate (default) on a 3 s circular buffer (144000 samples/channel) with 10 kHz 1-pole anti-alias and reconstruction, linear resampling, and 1% L-R crosstalk applied with simultaneous temporaries.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:380b1a7343d5c8121ae1c52187b9a931711dbde092ac66ebc467006fed1fcbd4"
-        }
-      ]
-    },
-    {
-      "id": "claim_2ee40e930847486098019e130ec6f399",
-      "statement": "The wet line is 2x-companded and quantized to an N-bit grid with dither; the Bits knob has detents 8/12/16/24 (default 12) and 24-bit is the transparent mode because the engine is float32.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:380b1a7343d5c8121ae1c52187b9a931711dbde092ac66ebc467006fed1fcbd4"
-        }
-      ]
-    },
     {
       "id": "claim_9241ac25b2e44f7e8852076d1653d9c7",
       "statement": "The Noise knob (0-100%, default 0%) blends dither between fully shaped (one-pole high-passed white, kShapeA = 0.1) and full TPDF; the 100% end is IEEE-exact and test-locked bit-identical to the original TPDF path, and the default path is the clean one.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:380b1a7343d5c8121ae1c52187b9a931711dbde092ac66ebc467006fed1fcbd4"
+          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:1c559e683ff3e4ade512d11e5dcb0cddf579a398fba2a4f1d7b68e6ae235f458"
+          "version": "repo-file-v1:sha256:e59e2ac98af55399c41e8ac42a6e4f88944e668aef480204b2744a27c0cefc3e"
         }
       ]
     },
@@ -42,11 +22,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
-          "version": "repo-file-v1:sha256:cb9d42c58121e1c3287a91206df84105f2365e854028a618d7d6d4902bd56451"
+          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:380b1a7343d5c8121ae1c52187b9a931711dbde092ac66ebc467006fed1fcbd4"
+          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
         }
       ]
     },
@@ -56,11 +36,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/WetDelayBuffer.h",
-          "version": "repo-file-v1:sha256:19842585d8d3a0aede617bcb88594fb87744b9a1c138924a40c0906aed9b005c"
+          "version": "repo-file-v1:sha256:71757f945d707571578467b61dbd0209fe29cd4b8c23130e27d494274d798c8c"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
-          "version": "repo-file-v1:sha256:cb9d42c58121e1c3287a91206df84105f2365e854028a618d7d6d4902bd56451"
+          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
         }
       ]
     },
@@ -70,17 +50,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:380b1a7343d5c8121ae1c52187b9a931711dbde092ac66ebc467006fed1fcbd4"
-        }
-      ]
-    },
-    {
-      "id": "claim_66581f0a3d494137b14a6bfcac47dbdb",
-      "statement": "The panel is an 18-knob 2x9 grid with a 5-button mode line (48k/T1/T2/T3/2x) using a new persistent NodeStrip tapE_ button, and the studioDelayFace_ flag is reset at the top of rebuildStripKnobs() so Studio Delay's 10-column reflow cannot leak into other blocks.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:c5df163da6a2cbcf67fe262236e0caf4c9be085a0bf1818694d280a52286342e"
+          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
         }
       ]
     },
@@ -90,13 +60,61 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:63fc0b82e669be1813714f15778a6c9901e2cf32895e5a9e277a8e4ea4c0799a"
+          "version": "repo-file-v1:sha256:def9428da7481a43c9642970648d331279a2f0f14915f4544cedf0b987d5d08d"
+        }
+      ]
+    },
+    {
+      "id": "claim_dd76c5e7a6e0463a8ae8472edd9e6ef1",
+      "statement": "RackDelay's wet line default is now HI-FI: 48 kHz internal rate (anti-alias 19 kHz) at 24-bit, the Vint latch (default off) reseeding the vintage 24 kHz / 12-bit / 80 Hz HP character on press. The line runs on a 3 s circular buffer (144000 samples/channel) with 1-pole anti-alias and reconstruction, linear resampling, and 1% L-R crosstalk applied with simultaneous temporaries.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
+          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
+          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+        }
+      ]
+    },
+    {
+      "id": "claim_17cc04ea9b3e4480874c87d2024b7fef",
+      "statement": "The wet line is 2x-companded and quantized to an N-bit grid with dither; the Bits knob has detents 8/12/16/24 and the default is now 24-bit (the transparent mode, engine is float32) since the Vint latch made hi-fi the default state.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
+          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+        }
+      ]
+    },
+    {
+      "id": "claim_26a10da9a2bd42cebb01d5326db77703",
+      "statement": "The panel is an 18-knob 2x9 grid with a 6-button mode line (24k/Vint/T1/T2/T3/2x) beside the mode bar: 24k switches the internal line rate (lit when in 24 kHz mode), Vint is the hi-fi<->vintage latch, T1-T3 arm taps, 2x doubles tap times. The studioDelayFace_ flag is reset at the top of rebuildStripKnobs() so Studio Delay's 10-column reflow cannot leak into other blocks.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf15267fa3ab4247a8abde4be2ff2e47",
+      "statement": "The Vint latch (param rackDelayHifi) mirrors Rack ReVerb's: Hifi is the default state (rate48=1, 24-bit, noise=0, HP 20 Hz); pressing Vint reseeds the vintage set (rate48=0, 12-bit, noise=0, HP 80 Hz) and pressing again reseeds hi-fi; the latch reseeds on toggle only — knobs stay free afterward. Guarded by RackDelayTest.VintLatchReseedsFidelityParams.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
+          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:e59e2ac98af55399c41e8ac42a6e4f88944e668aef480204b2744a27c0cefc3e"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-02T06:43:24.244Z"
   }
 }
