@@ -405,6 +405,10 @@ void ReverbBuffer::setInternalRate(double rate)
     // new rate (the LFO phase increments depend on the sample rate).
     fdnL_.prepare(internalRate_);
     fdnR_.prepare(internalRate_);
+    // tone3000 (Hall/Plate uniqueness pass B): re-arm the spectral biquads at
+    // the new rate (the PEQ/shelf coefficients depend on the internal rate).
+    rebuildCombPeak();
+    rebuildHfShelf();
     // The stored samples are in the previous rate's time units: clear the line
     // (a clean reset on the rate switch, like WetDelayBuffer::setInternalRate).
     reset();
@@ -523,6 +527,10 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     // cutoff by the wrapper's setOutputFilters() call after prepare).
     ditherLpL.setCoefficients(internalRate_, 6000.0, OnePoleFilter::Type::LowPass);
     ditherLpR.setCoefficients(internalRate_, 6000.0, OnePoleFilter::Type::LowPass);
+    // tone3000 (Hall/Plate uniqueness pass B): arm the spectral biquads at the
+    // current internal rate (the PEQ/shelf coefficients depend on the rate).
+    rebuildCombPeak();
+    rebuildHfShelf();
     
     reset();
 }
@@ -583,6 +591,56 @@ void ReverbBuffer::setupImageTaps()
         taps[i].gainR = IMAGE_TAP_GAIN[i] * (1.0f - IMAGE_TAP_PAN[i]) * IMAGE_TAP_SCALE;
     }
     earlyImageTaps.setTaps(taps, 5, internalRate_);
+}
+
+//------------------------------------------------------------------------
+// tone3000 (Hall/Plate uniqueness pass B): re-derive the comb-feedback PEQ
+// coefficients at the current internal rate for every comb (L and R). The
+// combPeakDb_ == 0 case is handled inside setPeak (peaOn = false, bypass).
+// tone3000 (Hall/Plate uniqueness pass B): re-derive the post-comb PEQ
+// coefficients (RBJ peaking, direct-form-II transposed, shared L/R) at the
+// current internal rate. Applied to the summed comb output (feedforward),
+// not the feedback path. combPeakDb_ == 0 -> peqOn_ = false (bypass).
+void ReverbBuffer::rebuildCombPeak()
+{
+    if (combPeakDb_ == 0.0f) { peqOn_ = false; return; }
+    const double w0 = 2.0 * 3.14159265358979323846 * combPeakHz_ / internalRate_;
+    const float cw = static_cast<float>(std::cos(w0));
+    const float sw = static_cast<float>(std::sin(w0));
+    const float alpha = sw / (2.0f * combPeakQ_);
+    const float A = static_cast<float>(std::pow(10.0, combPeakDb_ / 20.0));
+    const float b0 = 1.0f + alpha * A;
+    const float b1 = -2.0f * cw;
+    const float b2 = 1.0f - alpha * A;
+    const float a0 = 1.0f + alpha / A;
+    const float a1 = -2.0f * cw;
+    const float a2 = 1.0f - alpha / A;
+    peqB0_ = b0 / a0; peqB1_ = b1 / a0; peqB2_ = b2 / a0;
+    peqA1_ = a1 / a0; peqA2_ = a2 / a0;
+    peqOn_ = true;
+}
+
+//------------------------------------------------------------------------
+// tone3000 (Hall/Plate uniqueness pass B): re-derive the post-tank high-shelf
+// coefficients (RBJ high-shelf, direct-form-II transposed) at the current
+// internal rate. hfShelfDb_ == 0 -> shelfOn_ = false (bypass, bit-identical).
+void ReverbBuffer::rebuildHfShelf()
+{
+    if (hfShelfDb_ == 0.0f) { shelfOn_ = false; return; }
+    const double w0 = 2.0 * 3.14159265358979323846 * hfShelfHz_ / internalRate_;
+    const float s = static_cast<float>(std::sin(w0));
+    const float c = static_cast<float>(std::cos(w0));
+    const float A = static_cast<float>(std::pow(10.0, hfShelfDb_ / 40.0));
+    const float alpha = 0.5f * s * std::sqrt(2.0f * (A - 1.0f / A));
+    const float b0 = A * ((A + 1.0f) - (A - 1.0f) * c + 2.0f * A * alpha);
+    const float b1 = 2.0f * A * ((A - 1.0f) - (A + 1.0f) * c);
+    const float b2 = A * ((A + 1.0f) - (A - 1.0f) * c - 2.0f * A * alpha);
+    const float a0 = (A + 1.0f) + (A - 1.0f) * c + 2.0f * std::sqrt(A) * alpha;
+    const float a1 = -2.0f * ((A - 1.0f) + (A + 1.0f) * c);
+    const float a2 = (A + 1.0f) + (A - 1.0f) * c - 2.0f * std::sqrt(A) * alpha;
+    shelfB0_ = b0 / a0; shelfB1_ = b1 / a0; shelfB2_ = b2 / a0;
+    shelfA1_ = a1 / a0; shelfA2_ = a2 / a0;
+    shelfOn_ = true;
 }
 
 //------------------------------------------------------------------------
@@ -765,6 +823,12 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         float combOutL = 0.0f;
         float combOutR = 0.0f;
         const int baseSamp = std::max(10, static_cast<int>(curBaseMs * internalRate_ / 1000.0));
+        // tone3000 (Hall/Plate uniqueness pass B): per-comb gain taper (a linear
+        // output-gain ramp 1.0 -> combTaperEnd across the bank). combTaperEnd ==
+        // 1.0 -> flat (taperStep 0, every comb gains 1.0; x * 1.0f == x ->
+        // bit-identical).
+        const float taperStep = (numCombs > 1)
+            ? (combTaperEnd_ - 1.0f) / static_cast<float>(numCombs - 1) : 0.0f;
         
         for (int c = 0; c < numCombs && c < MAX_COMBS; ++c)
         {
@@ -778,8 +842,9 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             }
             combsL[c].setDelay(dL);
             combsR[c].setDelay(dR);
-            combOutL += combsL[c].process(monoIn, curFb, curDampCoef, curHpA);
-            combOutR += combsR[c].process(monoIn, curFb, curDampCoef, curHpA);
+            const float taperGain = 1.0f + taperStep * static_cast<float>(c);
+            combOutL += combsL[c].process(monoIn, curFb, curDampCoef, curHpA) * taperGain;
+            combOutR += combsR[c].process(monoIn, curFb, curDampCoef, curHpA) * taperGain;
         }
         if (numCombs > 0)
         {
@@ -789,6 +854,25 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             // the output level stays roughly constant across 4..12 combs.
             combOutL *= curTrim;
             combOutR *= curTrim;
+            // tone3000 (Hall/Plate uniqueness pass B): post-comb PEQ (RBJ
+            // peaking, direct-form-II transposed, per-channel state). A
+            // feedforward colouration on the summed comb output -- NOT in the
+            // feedback path (a boost there pushes the loop gain > 1 at fb ~0.78
+            // and destabilises the comb). peqOn_ = false (gainDb 0) -> bypassed
+            // exactly (combOutL/R pass through unchanged, bit-identical).
+            if (peqOn_)
+            {
+                const float yl = peqB0_ * combOutL + peqB1_ * peqLX1_ + peqB2_ * peqLX2_
+                                  - peqA1_ * peqLY1_ - peqA2_ * peqLY2_;
+                peqLX2_ = peqLX1_; peqLX1_ = combOutL;
+                peqLY2_ = peqLY1_; peqLY1_ = yl;
+                combOutL = yl;
+                const float yr = peqB0_ * combOutR + peqB1_ * peqRX1_ + peqB2_ * peqRX2_
+                                  - peqA1_ * peqRY1_ - peqA2_ * peqRY2_;
+                peqRX2_ = peqRX1_; peqRX1_ = combOutR;
+                peqRY2_ = peqRY1_; peqRY1_ = yr;
+                combOutR = yr;
+            }
         }
         
         float lateL = combOutL;
@@ -844,6 +928,25 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         {
             float tankL = 0.0f, tankR = 0.0f;
             hallTank_.process(monoIn, tankL, tankR);
+            // tone3000 (Hall/Plate uniqueness pass B): post-tank HF shelf (on the
+            // tank output only). shelfOn_ = false (gainDb 0) -> bypassed exactly
+            // (tankL/R pass through unchanged, the biquad states never advance ->
+            // bit-identical).
+            if (shelfOn_)
+            {
+                const float yl = shelfB0_ * tankL + shelfB1_ * shelfLX1_ +
+                                 shelfB2_ * shelfLX2_ - shelfA1_ * shelfLY1_ -
+                                 shelfA2_ * shelfLY2_;
+                shelfLX2_ = shelfLX1_; shelfLX1_ = tankL;
+                shelfLY2_ = shelfLY1_; shelfLY1_ = yl;
+                tankL = yl;
+                const float yr = shelfB0_ * tankR + shelfB1_ * shelfRX1_ +
+                                 shelfB2_ * shelfRX2_ - shelfA1_ * shelfRY1_ -
+                                 shelfA2_ * shelfRY2_;
+                shelfRX2_ = shelfRX1_; shelfRX1_ = tankR;
+                shelfRY2_ = shelfRY1_; shelfRY1_ = yr;
+                tankR = yr;
+            }
             lateL += curTank * tankL;
             lateR += curTank * tankR;
         }
@@ -1001,6 +1104,12 @@ void ReverbBuffer::reset()
     springStage_.reset();    // tone3000
     lowMidFillL_.reset();    // tone3000
     lowMidFillR_.reset();    // tone3000
+    // tone3000 (Hall/Plate uniqueness pass B): post-comb PEQ + post-tank HF
+    // shelf biquad states (both are ReverbBuffer member biquads, per-channel).
+    peqLX1_ = peqLX2_ = peqLY1_ = peqLY2_ = 0.0f;
+    peqRX1_ = peqRX2_ = peqRY1_ = peqRY2_ = 0.0f;
+    shelfLX1_ = shelfLX2_ = shelfLY1_ = shelfLY2_ = 0.0f;
+    shelfRX1_ = shelfRX2_ = shelfRY1_ = shelfRY2_ = 0.0f;
     
     antiAliasL.reset();
     antiAliasR.reset();

@@ -150,6 +150,20 @@ class RackReverb {
     // scale. 1.0 = the stock 0.25 ms spread (bit-identical). > 1 widens the
     // stereo image (Large Hall: 1.5), < 1 narrows it (Medium Hall: 0.7).
     float stereoSpread;
+    // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers. NSDMI
+    // (C++17+ aggregate) so the 18 untouched rows' brace-init lists need no
+    // change -- they take the bit-identical defaults; only the two tuned rows
+    // (Rich Plate 16, 140 Plate 11) append their values.
+    float combPeakHz = 0.0f;     // comb-feedback PEQ centre (0 = no PEQ)
+    float combPeakQ = 1.0f;      // comb-feedback PEQ Q
+    float combPeakDb = 0.0f;     // 0 = bypass (bit-identical)
+    float combTaper = 1.0f;      // 1.0 = flat (bit-identical); < 1 = falling sweep
+    float tankHfShelfHz = 0.0f;  // post-tank HF shelf corner (0 = no shelf)
+    float tankHfShelfDb = 0.0f;  // 0 = bypass (bit-identical)
+    // Per-mode drive (0..1 -> +0..+12 dB; 0 = off / bit-identical). The
+    // mode-preset reseed writes this into the user's 0..1 drive field on a mode
+    // change (the latch pattern); the user's Drive knob stays free afterward.
+    float drive = 0.0f;
   };
 
   void prepare(double sampleRate);
@@ -216,6 +230,14 @@ class RackReverb {
   float combModDepth_ = 0.0f;  // per-mode comb LFO depth (0..1), 0 = off
   float fdnLfoLevel_ = 0.0f;   // per-mode FDN tap-LFO level, 0 = off
   float stereoSpread_ = 1.0f;  // per-mode L/R spread scale, 1.0 = stock
+  // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers; set by
+  // loadPreset(). Defaults = the stock (bit-identical) values.
+  float combPeakHz_ = 0.0f;    // comb-feedback PEQ centre (0 = no PEQ)
+  float combPeakQ_ = 1.0f;
+  float combPeakDb_ = 0.0f;    // 0 = bypass (bit-identical)
+  float combTaper_ = 1.0f;     // 1.0 = flat (bit-identical)
+  float tankHfShelfHz_ = 0.0f; // post-tank HF shelf corner (0 = no shelf)
+  float tankHfShelfDb_ = 0.0f; // 0 = bypass (bit-identical)
 
   // tone3000: engine morph targets recomputed on every setParams(); the
   // engine glides toward them per internal sample.

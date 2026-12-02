@@ -1294,6 +1294,33 @@ public:
     // (0 = off / bit-identical, 1 = full). Passed through to both FDN rings.
     void setFdnLfoLevel(float s) { fdnL_.setLfoLevel(s); fdnR_.setLfoLevel(s); }
     
+    // tone3000 (Hall/Plate uniqueness pass B): per-mode comb-feedback PEQ (a
+    // peaking biquad in every comb's feedback path). gainDb == 0 -> bypassed
+    // exactly (bit-identical; the biquad states never advance). hz/q/gainDb are
+    // the same for all 12 combs (L and R); called per mode by the wrapper from
+    // Mode.combPeakHz/Q/Db.
+    void setCombPeak(float hz, float q, float gainDb)
+    {
+        combPeakHz_ = hz; combPeakQ_ = q; combPeakDb_ = gainDb;
+        rebuildCombPeak();
+    }
+    
+    // tone3000 (Hall/Plate uniqueness pass B): per-mode comb gain taper end
+    // (a linear output-gain ramp 1.0 -> end across the comb bank). 1.0 = flat
+    // (every comb gains 1.0; x * 1.0f == x -> bit-identical). Called per mode
+    // by the wrapper from Mode.combTaper.
+    void setCombTaper(float end) { combTaperEnd_ = std::max(0.0f, std::min(1.0f, end)); }
+    
+    // tone3000 (Hall/Plate uniqueness pass B): per-mode post-tank high-shelf
+    // (a high-shelf biquad on the HallTank output only). gainDb == 0 -> bypassed
+    // exactly (bit-identical). Called per mode by the wrapper from
+    // Mode.tankHfShelfHz/Db.
+    void setTankHfShelf(float freqHz, float gainDb)
+    {
+        hfShelfHz_ = freqHz; hfShelfDb_ = gainDb;
+        rebuildHfShelf();
+    }
+    
     // Input drive as a linear gain, applied before the anti-alias stage
     // (1.0f = the stock unity path).
     void setDrive(float linGain);
@@ -1435,6 +1462,29 @@ private:
     int combOffsetSamp_[MAX_COMBS] = {0};  // per-comb prime-term offset
     int spreadSamp_ = 1;                   // R-bank lag (~0.25 ms: 6 @24k / 12 @48k)
     float stereoSpread_ = 1.0f;            // tone3000: per-mode L/R spread scale (1.0 = stock)
+    // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers.
+    float combPeakHz_ = 0.0f;   // post-comb PEQ centre (0 = no PEQ)
+    float combPeakQ_ = 1.0f;
+    float combPeakDb_ = 0.0f;   // 0 = bypass (bit-identical)
+    float combTaperEnd_ = 1.0f; // 1.0 = flat (bit-identical)
+    float hfShelfHz_ = 0.0f;    // post-tank HF shelf corner (0 = no shelf)
+    float hfShelfDb_ = 0.0f;    // 0 = bypass (bit-identical)
+    // Post-comb PEQ biquad (shared coefficients, per-channel state). Applied
+    // to the summed comb output -- a feedforward colouration, NOT in the comb
+    // feedback path (a boost there pushes the loop gain > 1 at fb ~0.78 and
+    // destabilises the comb: the pluck's ~3.2 kHz 4th harmonic excites a
+    // runaway 3 kHz resonance). gainDb == 0 -> peqOn_ = false (bypass).
+    float peqB0_ = 1.0f, peqB1_ = 0.0f, peqB2_ = 0.0f;
+    float peqA1_ = 0.0f, peqA2_ = 0.0f;
+    float peqLX1_ = 0.0f, peqLX2_ = 0.0f, peqLY1_ = 0.0f, peqLY2_ = 0.0f;
+    float peqRX1_ = 0.0f, peqRX2_ = 0.0f, peqRY1_ = 0.0f, peqRY2_ = 0.0f;
+    bool peqOn_ = false;        // false = bypass (bit-identical)
+    // Post-tank HF shelf biquad (shared coefficients, per-channel state).
+    float shelfB0_ = 1.0f, shelfB1_ = 0.0f, shelfB2_ = 0.0f;
+    float shelfA1_ = 0.0f, shelfA2_ = 0.0f;
+    float shelfLX1_ = 0.0f, shelfLX2_ = 0.0f, shelfLY1_ = 0.0f, shelfLY2_ = 0.0f;
+    float shelfRX1_ = 0.0f, shelfRX2_ = 0.0f, shelfRY1_ = 0.0f, shelfRY2_ = 0.0f;
+    bool shelfOn_ = false;      // false = bypass (bit-identical)
     float lfoPhase_ = 0.0f;
     float lfoRate_ = 0.0f;      // Hz
     float lfoDepth_ = 0.0f;     // 0..1; 0 = off (bit-identical)
@@ -1449,6 +1499,11 @@ private:
     void setupEarlyReflections(int pattern);
     // tone3000: arm the image-source early taps (Room mode).
     void setupImageTaps();
+    // tone3000 (Hall/Plate uniqueness pass B): re-derive the per-mode spectral
+    // biquad coefficients at the current internal rate. Called by the setters
+    // and re-armed on a 24k<->48k rate switch (prepare/setInternalRate).
+    void rebuildCombPeak();
+    void rebuildHfShelf();
     
     int msToSamples(float ms) const { return static_cast<int>(ms * internalRate_ / 1000.0); }
 };

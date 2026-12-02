@@ -96,7 +96,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      (31.5-63 Hz) is an inherent spectral characteristic the single 1-pole
     //      HP cannot reach (research/ir-refs/residuals-modal-140plate.md);
     //      125-8k is within ~6 dB (research/ir-refs/residuals-140lush.md).
-    {1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.50f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0.02f, 1.0f, 5.0f, 1.0f, 0.50f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.33f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 6000.0f, 2.0f, 0.10f},
     // 12 — Cathedral Space (tone3000: TUNED TIER -- a vast long stone space).
     //      Based on the Cathedral body (mode 3: 10 combs + 64-line FDN at 0.70):
     //      longer decay (fb 0.91->0.93, T60 ~3-5 s to match the 2.5-4 s reference
@@ -168,7 +168,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      dip -4.4 dB) closes the low-mid without over-filling, hp 0.03 keeps the
     //      sub in line. 125-8k within ~6 dB of the 5-bed mean. M7-tuned tier;
     //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-richplate2.md.
-    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.80f, 0.0f, 0.45f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0.05f, 0.65f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.80f, 0.0f, 0.45f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f},
     // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
     //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
     //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
@@ -269,12 +269,12 @@ static constexpr float kModeGain[20] = {
     1.409259f,  //  8 Warm Plate         +2.9798 dB (+2.5 nudge)
     0.938687f,  //  9 Rich Chamber       -0.5496 dB
     0.630957f,  // 10 Concert Hall       -4.0000 dB (clamped)
-    1.088744f,  // 11 140 Plate          +0.7385 dB
+    0.90305f,   // 11 140 Plate          -0.8863 dB (re-flattened pass B: HF shelf + drive 0.10)
     0.827314f,  // 12 Cathedral Space    -1.6466 dB
     0.786123f,  // 13 Deep Ambience      -2.0902 dB
     0.916137f,  // 14 B15 Spring         -0.7608 dB
     0.938687f,  // 15 Small Room         -0.5496 dB
-    0.925634f,  // 16 Rich Plate          -0.6707 dB
+    1.03133f,   // 16 Rich Plate         +0.2686 dB (re-flattened pass B: post-comb PEQ + taper + drive 0.10)
     0.754070f,  // 17 Ocean Hall          -2.4518 dB
     0.698526f,  // 18 Large Hall          -3.1163 dB
     0.744886f,  // 19 Medium Hall         -2.5582 dB
@@ -404,6 +404,13 @@ void RackReverb::loadPreset(int mode) {
   combModDepth_ = m.combModDepth;
   fdnLfoLevel_ = m.fdnLfoLevel;
   stereoSpread_ = m.stereoSpread;
+  // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers.
+  combPeakHz_ = m.combPeakHz;
+  combPeakQ_ = m.combPeakQ;
+  combPeakDb_ = m.combPeakDb;
+  combTaper_ = m.combTaper;
+  tankHfShelfHz_ = m.tankHfShelfHz;
+  tankHfShelfDb_ = m.tankHfShelfDb;
   presetFields_ = presetForMode(mode);
   presetActive_ = true;
 }
@@ -464,6 +471,13 @@ void RackReverb::setParams(const Params& in) {
     }
     lastVint_ = p.vint;
   }
+  // tone3000 (Hall/Plate uniqueness pass B): mode-preset drive reseed (latch
+  // pattern). On an actual mode change, the mode's preset writes its drive
+  // into the 0..1 drive field; the user's Drive knob stays free afterward (a
+  // later move is not overridden). 0 for the 18 modes without drive.
+  if (p.mode != lastMode_) {
+    p.drive = presetTable(p.mode).drive;
+  }
   params_ = p;
   // Mode-as-preset-loader: a mode change re-seeds the nine mapped DSP
   // values with the EXACT preset table numbers. While the fields sit at the
@@ -506,6 +520,12 @@ void RackReverb::setParams(const Params& in) {
   // tone3000 (Hall family uniqueness pass A): per-mode temporal/stereo identity.
   reverb_.setStereoSpread(stereoSpread_);
   reverb_.setFdnLfoLevel(fdnLfoLevel_);
+  // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers (the
+  // comb PEQ + gain taper and the post-tank HF shelf; all bit-identical at the
+  // stock defaults). Drive is applied below from the latched p.drive.
+  reverb_.setCombPeak(combPeakHz_, combPeakQ_, combPeakDb_);
+  reverb_.setCombTaper(combTaper_);
+  reverb_.setTankHfShelf(tankHfShelfHz_, tankHfShelfDb_);
   inLoopHpA_ = static_cast<float>(
       1.0 - std::exp(-2.0 * 3.14159265358979323846 * hpHz / internalRate_));
   // tone3000: per-comb-count wet trim (8-comb reference level) so the

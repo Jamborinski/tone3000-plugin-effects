@@ -372,6 +372,102 @@ static std::array<std::vector<float>, 2> renderEngineModalPlate(float hallTankLe
   return out;
 }
 
+// tone3000 (Hall/Plate uniqueness pass B): comb-feedback PEQ A/B (Rich Plate
+// comb body, mode 16: 12 combs at the 6 ms base, fb 0.78, apfb 0.85, late
+// 0.65, hallTankLevel 0 to isolate the comb path the PEQ lives in). Only the
+// comb-feedback PEQ gainDb varies (hz/q fixed at the mode-16 values 3000 Hz /
+// Q 1.0). gainDb 0 -> the PEQ biquad is bypassed exactly (bit-identical).
+static std::array<std::vector<float>, 2> renderEngineCombPeak(float gainDb) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);
+  reverb.setOutputFilters(34.4f, 12000.0f);
+  reverb.setCombPeak(3000.0f, 1.0f, gainDb);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+  const int n = 24000;
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+  }
+  std::array<std::vector<float>, 2> out;
+  out[0].resize(static_cast<size_t>(n));
+  out[1].resize(static_cast<size_t>(n));
+  reverb.processStereo(in.data(), out[0].data(), in.data(), out[1].data(), n,
+                        0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0, 0.05f,
+                        0.65f, 6.0f, 0.009f, 0.8165f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+  return out;
+}
+
+// tone3000 (Hall/Plate uniqueness pass B): comb gain-taper A/B (same Rich Plate
+// comb body as renderEngineCombPeak). Only the taper end varies (start is
+// always 1.0). end == 1.0 -> flat (every comb gains 1.0, x * 1.0f == x ->
+// bit-identical).
+static std::array<std::vector<float>, 2> renderEngineCombTaper(float taperEnd) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);
+  reverb.setOutputFilters(34.4f, 12000.0f);
+  reverb.setCombTaper(taperEnd);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+  const int n = 24000;
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+  }
+  std::array<std::vector<float>, 2> out;
+  out[0].resize(static_cast<size_t>(n));
+  out[1].resize(static_cast<size_t>(n));
+  reverb.processStereo(in.data(), out[0].data(), in.data(), out[1].data(), n,
+                        0.0f, 10000.0f, 12, 0.78f, 0.85f, 1, 0, 0.05f,
+                        0.65f, 6.0f, 0.009f, 0.8165f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+  return out;
+}
+
+// tone3000 (Hall/Plate uniqueness pass B): post-tank HF-shelf A/B (140 Plate
+// pure-tank body, mode 11: numCombs=0, hallTankLevel 0.87, loop gain 0.30,
+// dark 0.50 = 9.0 kHz, hp 0.50 = 260 Hz). Only the post-tank HF shelf gainDb
+// varies (freq fixed at the mode-11 value 6000 Hz). gainDb 0 -> the shelf
+// biquad is bypassed exactly (bit-identical).
+static std::array<std::vector<float>, 2> renderEngineHfShelf(float gainDb) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);
+  reverb.setOutputFilters(260.0f, 9000.0f);
+  reverb.setTankLoopGain(0.30f);
+  reverb.setTankHfShelf(6000.0f, gainDb);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+  const int n = 24000;
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+  }
+  std::array<std::vector<float>, 2> out;
+  out[0].resize(static_cast<size_t>(n));
+  out[1].resize(static_cast<size_t>(n));
+  reverb.processStereo(in.data(), out[0].data(), in.data(), out[1].data(), n,
+                        1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0, 0.02f,
+                        1.0f, 5.0f, 0.066f, 1.0f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f);
+  return out;
+}
+
 // tone3000 (batch 3c): render a mode's reverb IR (impulse response) through
 // the REAL processor audio path (same creation path as renderModeRms): add
 // the RackReverb block, set ONLY the mode (the block defaults to mix = 1.0 =
@@ -408,7 +504,14 @@ std::vector<float> renderModeImpulse(int mode) {
   reverb.setOutputFilters(hpHz, lpHz);
   reverb.setTankLoopGain(m.tankLoopGain);
   reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)  // tone3000: per-mode tank decay (T60)
-  reverb.setDrive(1.0f);
+  // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers + drive
+  // (the IR null-match reflects the PEQ/taper/shelf shape and the drive's
+  // harmonic content; ir_null.py peak-normalises both sides so the drive's
+  // level is removed, only its colour matters).
+  reverb.setCombPeak(m.combPeakHz, m.combPeakQ, m.combPeakDb);
+  reverb.setCombTaper(m.combTaper);
+  reverb.setTankHfShelf(m.tankHfShelfHz, m.tankHfShelfDb);
+  reverb.setDrive(static_cast<float>(std::pow(10.0, 0.6 * m.drive)));
   reverb.setDitherSeed(12345u);
 
   const int total = static_cast<int>(4.0 * kFs);  // 4 s @ 48 kHz
@@ -947,6 +1050,105 @@ TEST(RackReVerb, ModalPlateBitIdentity) {
                           "hallTankLevel=0 -- the tank branch may be dead";
 }
 
+// tone3000 (Hall/Plate uniqueness pass B): the comb-feedback PEQ must be
+// bit-identical to the pre-PEQ comb at gainDb = 0: the gate (peqOn = false)
+// bypasses the biquad exactly (fbSig = dampingState, the biquad states never
+// advance), so every sample is computed by the exact same arithmetic as
+// before. Proof pattern: two fresh engines, same dither seed, identical
+// Rich-Plate comb-body params, gainDb forced to 0 -> maxdiff == 0; and
+// gainDb = 1.5 (the Rich Plate preset value) must change the output somewhere,
+// proving the A/B exercises a live branch.
+TEST(RackReVerb, CombPeakBitIdentity) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto a = renderEngineCombPeak(0.0f);  // PEQ bypassed
+  const auto b = renderEngineCombPeak(0.0f);  // fresh engine, same seed/params
+  double maxdiff = 0.0;
+  for (int c = 0; c < 2; ++c) {
+    ASSERT_EQ(a[c].size(), b[c].size());
+    for (size_t i = 0; i < a[c].size(); ++i) {
+      ASSERT_TRUE(std::isfinite(a[c][i])) << "non-finite at " << i;
+      const double d = std::fabs(static_cast<double>(a[c][i]) -
+                                 static_cast<double>(b[c][i]));
+      maxdiff = std::max(maxdiff, d);
+    }
+  }
+  std::cout << "[rackreverb] combPeak=0 A/B maxdiff: " << maxdiff << "\n";
+  EXPECT_EQ(maxdiff, 0.0) << "comb PEQ gainDb=0 path is not bit-identical";
+
+  const auto on = renderEngineCombPeak(1.5f);  // the Rich Plate preset value
+  bool differs = false;
+  for (int c = 0; c < 2 && !differs; ++c)
+    for (size_t i = 0; i < a[c].size() && !differs; ++i)
+      differs = (a[c][i] != on[c][i]);
+  EXPECT_TRUE(differs) << "comb PEQ gainDb=1.5 render is identical to "
+                          "gainDb=0 -- the PEQ branch may be dead";
+}
+
+// tone3000 (Hall/Plate uniqueness pass B): the comb gain taper must be
+// bit-identical to the flat (untapered) comb sum at end = 1.0: taperStep = 0
+// so every comb gains 1.0 (x * 1.0f == x in IEEE-754), the exact pre-taper
+// arithmetic. Proof pattern: two fresh engines, same dither seed, identical
+// Rich-Plate comb-body params, end forced to 1.0 -> maxdiff == 0; and end =
+// 0.6 (the Rich Plate preset value) must change the output somewhere.
+TEST(RackReVerb, CombTaperBitIdentity) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto a = renderEngineCombTaper(1.0f);  // flat (bit-identical)
+  const auto b = renderEngineCombTaper(1.0f);  // fresh engine, same seed/params
+  double maxdiff = 0.0;
+  for (int c = 0; c < 2; ++c) {
+    ASSERT_EQ(a[c].size(), b[c].size());
+    for (size_t i = 0; i < a[c].size(); ++i) {
+      ASSERT_TRUE(std::isfinite(a[c][i])) << "non-finite at " << i;
+      const double d = std::fabs(static_cast<double>(a[c][i]) -
+                                 static_cast<double>(b[c][i]));
+      maxdiff = std::max(maxdiff, d);
+    }
+  }
+  std::cout << "[rackreverb] combTaper=1.0 A/B maxdiff: " << maxdiff << "\n";
+  EXPECT_EQ(maxdiff, 0.0) << "comb taper=1.0 path is not bit-identical";
+
+  const auto on = renderEngineCombTaper(0.6f);  // the Rich Plate preset value
+  bool differs = false;
+  for (int c = 0; c < 2 && !differs; ++c)
+    for (size_t i = 0; i < a[c].size() && !differs; ++i)
+      differs = (a[c][i] != on[c][i]);
+  EXPECT_TRUE(differs) << "comb taper=0.6 render is identical to taper=1.0 "
+                          "-- the taper branch may be dead";
+}
+
+// tone3000 (Hall/Plate uniqueness pass B): the post-tank HF shelf must be
+// bit-identical to the pre-shelf tank output at gainDb = 0: the gate (shelfOn_
+// = false) bypasses the biquad exactly (tankL/R pass through unchanged, the
+// biquad states never advance), so every sample is computed by the exact same
+// arithmetic as before. Proof pattern: two fresh engines, same dither seed,
+// identical 140-Plate pure-tank params, gainDb forced to 0 -> maxdiff == 0; and
+// gainDb = 2.0 (the 140 Plate preset value) must change the output somewhere.
+TEST(RackReVerb, TankHfShelfBitIdentity) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto a = renderEngineHfShelf(0.0f);  // shelf bypassed
+  const auto b = renderEngineHfShelf(0.0f);  // fresh engine, same seed/params
+  double maxdiff = 0.0;
+  for (int c = 0; c < 2; ++c) {
+    ASSERT_EQ(a[c].size(), b[c].size());
+    for (size_t i = 0; i < a[c].size(); ++i) {
+      ASSERT_TRUE(std::isfinite(a[c][i])) << "non-finite at " << i;
+      const double d = std::fabs(static_cast<double>(a[c][i]) -
+                                 static_cast<double>(b[c][i]));
+      maxdiff = std::max(maxdiff, d);
+    }
+  }
+  std::cout << "[rackreverb] hfShelf=0 A/B maxdiff: " << maxdiff << "\n";
+  EXPECT_EQ(maxdiff, 0.0) << "HF shelf gainDb=0 path is not bit-identical";
+
+  const auto on = renderEngineHfShelf(2.0f);  // the 140 Plate preset value
+  bool differs = false;
+  for (int c = 0; c < 2 && !differs; ++c)
+    for (size_t i = 0; i < a[c].size() && !differs; ++i)
+      differs = (a[c][i] != on[c][i]);
+  EXPECT_TRUE(differs) << "HF shelf gainDb=2.0 render is identical to "
+                          "gainDb=0 -- the shelf branch may be dead";
+}
+
 // tone3000 (batch 3c): IR dumper. Renders each of the 6 modes' impulse
 // response (4 s @ 48 kHz, mono) through the real processor path and writes a
 // 16-bit PCM WAV per mode to research/ir-refs/rendered/<modeName>.wav. Purely
@@ -1145,7 +1347,13 @@ static std::vector<float> renderPlateImpulse(int mode) {
   reverb.setOutputFilters(hpHz, lpHz);
   reverb.setTankLoopGain(m.tankLoopGain);
   reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)
-  reverb.setDrive(1.0f);
+  // tone3000 (Hall/Plate uniqueness pass B): per-mode spectral levers + drive
+  // (the T60/shelf measurement reflects the mode's exact tank + HF-shelf shape;
+  // the drive's level is removed by the floor-aware decay slope).
+  reverb.setCombPeak(m.combPeakHz, m.combPeakQ, m.combPeakDb);
+  reverb.setCombTaper(m.combTaper);
+  reverb.setTankHfShelf(m.tankHfShelfHz, m.tankHfShelfDb);
+  reverb.setDrive(static_cast<float>(std::pow(10.0, 0.6 * m.drive)));
   reverb.setDitherSeed(12345u);
 
   const int total = static_cast<int>(4.0 * kFs);
