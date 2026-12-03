@@ -23,6 +23,9 @@ const Kind kKindBbdDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("bbdDelay"
 const Kind kKindTapeEcho = {juce::Colour(62, 207, 142), nodeKindGlyph("tapeEcho"), "Tape Echo"};
 // June Chorus: the modulation family colour (like Chorus) with its own glyph.
 const Kind kKindJuneChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("juneChorus"), "June Chorus"};
+// BBD Chorus: a distinct teal/cyan of its own (not the June Chorus blue, not
+// the delay-family teal) with its own glyph -- the bucket-brigade chorus.
+const Kind kKindBbdChorus = {juce::Colour(46, 196, 182), nodeKindGlyph("bbdChorus"), "BBD Chorus"};
 // Rack Delay: the 80s studio rack delay. The delay family's teal (same as
 // delay/bbdDelay/tapeEcho); the dedicated kRackDelay rack-slab art tells it
 // apart.
@@ -69,6 +72,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "bbdDelay") return kKindBbdDelay;
   if (effectKind == "tapeEcho") return kKindTapeEcho;
   if (effectKind == "juneChorus") return kKindJuneChorus;
+  if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
   if (effectKind == "retroreverb") return kKindRetroReverb;

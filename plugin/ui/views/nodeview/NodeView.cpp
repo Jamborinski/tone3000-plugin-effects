@@ -2011,6 +2011,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // grouping: Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
     // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out).
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "bbdChorus") {
+    // BBD Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (parity
+    // with the 7x2 gallery bbdChorusFull face; no header toggles -- BBD has
+    // no voice enables).
+    kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -2546,9 +2551,14 @@ void NodeView::layoutStripKnobs() {
   const int cw = (n <= 5) ? (st.getWidth() - 24) / n : juce::jmin(140, (st.getWidth() - 24) / n);
   const int gridW = cw * n;
   const int x0 = (st.getWidth() - gridW) / 2;
+  // juneBlk = the selected block; feeds both the June- and BBD-chorus strip checks below.
   const auto* juneBlk = services_.chain.state().findBlock(model_.selectedId);
   const bool juneChorusStrip = juneBlk != nullptr && juneBlk->isEffect
                                && juneBlk->effectKind == "juneChorus";
+  // BBD Chorus strip: same 14-knob 2x7 geometry as June Chorus (the
+  // bbdChorusFull face), no header toggles.
+  const bool bbdChorusStrip = juneBlk != nullptr && juneBlk->isEffect
+                              && juneBlk->effectKind == "bbdChorus";
   // Conv node: the IR waveform plot + Load-IR button sit above the knob
   // row (m01868); the strip's extra height for it is budgeted in resized().
   const bool conv = st.convPlot().isVisible();
@@ -2680,11 +2690,18 @@ void NodeView::layoutStripKnobs() {
       const int c = i % perRow;
       st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
     }
-  } else if (juneChorusStrip && n == 14) {
-    // June Chorus (trio + 11 = 14 knobs): 2 rows of 7 matching the gallery
-    // juneChorusFull face. Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
-    // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out.
-    // Strip knob order is [Mix,In,Out,M1Rate,M2Rate,M1Time,M2Time,M1Tone,M2Tone,M1lvl,M2lvl,Depth,Fb,Width].
+  } else if ((juneChorusStrip || bbdChorusStrip) && n == 14) {
+    // June Chorus / BBD Chorus (trio + 11 = 14 knobs): 2 rows of 7 matching
+    // the gallery juneChorusFull / bbdChorusFull faces.
+    // June Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
+    //        Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out.
+    // BBD  Row1=Mix|Delay|Slow|Fast|Depth|Stages|Wave;
+    //      Row2=In|Regen|Detune|AA|LpfFreq|LpfQ|Out. The slot geometry is
+    // the same 7x2 grid, so the row/col maps below serve both: the strip
+    // knob order is [Mix,In,Out, p0..p10] in the paramsFor order of each
+    // kind (June: M1Rate,M2Rate,M1Time,M2Time,M1Tone,M2Tone,M1lvl,M2lvl,
+    // Depth,Fb,Width; BBD: Delay,Fast,Slow,Depth,Detune,LpfFreq,Regen,AA,
+    // Stages,LpfQ,Wave).
     const int perRow = 7;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;

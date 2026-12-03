@@ -224,6 +224,37 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "juneChorusWidth", "Width", b.juneChorusWidth,
          help::Key::juneChorusWidth},
     };
+  if (k == "bbdChorus")
+    return {
+        // BBD chorus (see BbdChorus.h): all 0..1 fraction knobs; the engine
+        // maps to real units (4-100 ms line, 5 detent stages/wave, 0.01-2 Hz
+        // + 2-10 Hz LFO rates, 5-22 kHz AA, 500 Hz-20 kHz output LPF).
+        // Face order: 7x2 grid, row1 Delay..Regen, row2 AA..Wave. The shared
+        // rail mix_ is the blend, so bbdChorusMix stays state/preset-settable
+        // but is NOT a face knob (June Chorus pattern).
+        {&scales::fraction01(), "bbdChorusDelay", "Delay", b.bbdChorusDelay,
+         help::Key::bbdChorusDelay},
+        {&scales::fraction01(), "bbdChorusFastRate", "Fast", b.bbdChorusFastRate,
+         help::Key::bbdChorusFastRate},
+        {&scales::fraction01(), "bbdChorusSlowRate", "Slow", b.bbdChorusSlowRate,
+         help::Key::bbdChorusSlowRate},
+        {&scales::fraction01(), "bbdChorusDepth", "Depth", b.bbdChorusDepth,
+         help::Key::bbdChorusDepth},
+        {&scales::fraction01(), "bbdChorusDetune", "Detune", b.bbdChorusDetune,
+         help::Key::bbdChorusDetune},
+        {&scales::fraction01(), "bbdChorusLpfFreq", "LPF", b.bbdChorusLpfFreq,
+         help::Key::bbdChorusLpfFreq},
+        {&scales::fraction01(), "bbdChorusRegen", "Regen", b.bbdChorusRegen,
+         help::Key::bbdChorusRegen},
+        {&scales::fraction01(), "bbdChorusAA", "AA", b.bbdChorusAA,
+         help::Key::bbdChorusAA},
+        {&scales::fraction01(), "bbdChorusStages", "Stages", b.bbdChorusStages,
+         help::Key::bbdChorusStages},
+        {&scales::fraction01(), "bbdChorusLpfQ", "LPF Q", b.bbdChorusLpfQ,
+         help::Key::bbdChorusLpfQ},
+        {&scales::fraction01(), "bbdChorusWave", "Wave", b.bbdChorusWave,
+         help::Key::bbdChorusWave},
+    };
   if (k == "rackDelay")
     return {
         // 80s studio rack delay (see RackDelay.h): a single continuous 20-400

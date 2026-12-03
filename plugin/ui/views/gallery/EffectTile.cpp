@@ -216,6 +216,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
                              : (block.effectKind == "juneChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
+                             : (block.effectKind == "bbdChorus")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (Delay/Fast/Slow/Depth/Detune/LpfFreq/Regen/AA/Stages/LpfQ/Wave); Mix is the block mix knob (juneChorus pattern, no toggles)
                              : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
@@ -1094,11 +1096,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
   const bool isJuneChorus = block_.effectKind == "juneChorus";
+  const bool isBbdChorus = block_.effectKind == "bbdChorus";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
            : isTapeEcho ? "Tape Echo"
            : isJuneChorus ? "June Chorus"
+           : isBbdChorus ? "BBD Chorus"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
            : isRackReverb ? "Rack Reverb"
@@ -1112,6 +1116,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isStudioDelay ? help::Key::effectDelay
                   : isBbdDelay ? help::Key::effectBbdDelay
                   : isJuneChorus ? help::Key::effectJuneChorus
+                  : isBbdChorus ? help::Key::effectBbdChorus
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
                   : isRackReverb ? help::Key::effectRackReverb
@@ -2037,6 +2042,7 @@ void EffectTile::resized() {
   const bool studioReverb = block_.effectKind == "studioreverb";
   const bool studioReverbFull = studioReverb && !compact_;
   const bool juneChorusFull = (block_.effectKind == "juneChorus") && !compact_;
+  const bool bbdChorusFull = (block_.effectKind == "bbdChorus") && !compact_;
   if (delay)
     syncToggle_.setBounds(28, 4, compact_ ? 30 : 36, 20);
   if (block_.effectKind == "reverb" && !compact_) {
@@ -2175,7 +2181,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 7 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus is 7-col (7x2)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2298,6 +2304,17 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // M2 Time
     knobG_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
     knobI_.setBounds(x, row1Y, colW, knobH);               // Width
+  } else if (bbdChorusFull) {
+    // 7-col BBD chorus face: row 1 = Mix | Delay(A) | Slow(C) | Fast(B) |
+    // Depth(D) | Stages(G) | Wave(I) (the ps list binds slots in order; no
+    // toggle buttons -- BBD has no voice enables).
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Delay
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Slow
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Fast
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
+    knobG_.setBounds(x, row1Y, colW, knobH); x += colW;    // Stages
+    knobI_.setBounds(x, row1Y, colW, knobH);               // Wave
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2387,6 +2404,15 @@ void EffectTile::resized() {
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // M2 lvl
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // M2 Tone
     knobH_.setBounds(x, row2Y, colW, knobH);               // Fb
+  } else if (bbdChorusFull) {
+    // 7-col BBD chorus face row 2: In | Regen(mod) | Detune(E) | AA(F) |
+    // LpfFreq(sig) | LpfQ(H) | Out (the ps list binds slots in order;
+    // In/Out bracket the row).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Regen
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Detune
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // AA
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // LpfFreq
+    knobH_.setBounds(x, row2Y, colW, knobH);               // LpfQ
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC

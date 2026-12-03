@@ -417,6 +417,22 @@ std::map<Key, String> buildTable() {
   t[Key::juneChorusC2Tone] = knobDesktop("M2 Tone", "Low-pass filtering on the M2 voice output. Higher is brighter.");
   t[Key::juneChorusFeedback] = knobDesktop("Fb", "Amount of the chorus signal fed back into the delay. 0 is off.");
   t[Key::juneChorusWidth] = knobDesktop("Width", "Stereo spread between the two voices. 0 is mono, 1 is full width.");
+  // BBD Chorus (the bucket-brigade DAFX-2010 ensemble chorus)
+  t[Key::addEffectBbdChorus] =
+      U("Add BBD Chorus: insert a bucket-brigade chorus in this slot. It is a 3-line DAFX-2010 ensemble model of a classic BBD analog chorus -- a capacitor-shift delay line clocked by slow and fast LFOs, with line feedback, anti-aliasing, and an output filter.");
+  t[Key::effectBbdChorus] = U("BBD Chorus setting: adjust the value for this bucket-brigade chorus block.");
+  t[Key::bbdChorusMix] = knobDesktop("Mix", "the wet level of the chorus return: the block replaces the input with the BBD return, and this knob is a sqrt-law wet gain (0.5 = 0.707, the reference level). The dry copy is what gets blended out.");
+  t[Key::bbdChorusDelay] = knobDesktop("Delay", "the BBD delay-line length: 4-100 ms. This is the capacitor charge time of the bucket-brigade line -- low is a tight, glassy shimmer, high is a wide, smeared ensemble wash.");
+  t[Key::bbdChorusRegen] = knobDesktop("Regen", "the regeneration (feedback) of the BBD line: 0-0.5 of the line's own output re-injected. 0 = a single pass, higher = self-sustaining resonant ringing that thickens the wash.");
+  t[Key::bbdChorusStages] = knobDesktop("Stages", "the number of capacitor stages in the BBD line: 5 detents of 512/1024/2048/4096/8192 stages. More stages = more genuine BBD distortion and smear (the classic bucket-brigade character); fewer = cleaner.");
+  t[Key::bbdChorusWave] = knobDesktop("Wave", "the clock-LFO waveform for both the slow and fast modulators: 5 detents of Sine/Square/Saw/Ramp/Triangle. Sine is the smooth classic chorus; the others add their own clocking character.");
+  t[Key::bbdChorusSlowRate] = knobDesktop("Slow", "the rate of the slow 'chorus' clock LFO: 0.01-2 Hz. This is the wide, swelly ensemble movement the classic BBD chorus is known for.");
+  t[Key::bbdChorusFastRate] = knobDesktop("Fast", "the rate of the fast 'vibrato' clock LFO: 2-10 Hz. Layered on top of the slow LFO it adds the fine wobble of a fast chorus / vibrato mode.");
+  t[Key::bbdChorusDepth] = knobDesktop("Depth", "how deeply the LFOs modulate the line's clock: scales the modulation range of the delay time. 0 = static (a plain BBD delay), higher = wider pitch movement.");
+  t[Key::bbdChorusDetune] = knobDesktop("Detune", "random per-line detuning of the LFOs, up to 100x the rate: spreads the three delay lines apart so the ensemble widens and de-tunes organically instead of moving in unison.");
+  t[Key::bbdChorusAA] = knobDesktop("AA", "the anti-aliasing filter cutoff ahead of the BBD line: 5-22 kHz. Lower = the line chews the highs more (darker, grittier); 22 kHz = clean.");
+  t[Key::bbdChorusLpfFreq] = knobDesktop("LPF", "the output low-pass filter frequency: 500 Hz-20 kHz. Rounds off the top the way the original BBD circuits did -- the single biggest dial for that warm, dark analog character.");
+  t[Key::bbdChorusLpfQ] = knobDesktop("LPF Q", "the resonance of the output low-pass: 0.05-1.0. Higher Q boosts the frequencies near the cutoff for a boomy, ringing filter tone.");
   // Rack Delay (the 80s studio rack delay)
   t[Key::addEffectRackDelay] =
       U("Add Rack Delay: insert an 80s studio rack delay in this slot. It is a 100% wet single echo with a continuous 20-400 ms time and no feedback -- run it as a send or parallel, not inline.");

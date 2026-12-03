@@ -1819,6 +1819,14 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(ps[3].raw, 7.0);
     expectEquals(ps[7].raw, -3.0);
 
+    beginTest("paramsFor: the bbdChorus face is the 11 control knobs in order (no face Mix)");
+    ChainItem bbd;
+    bbd.effectKind = "bbdChorus";
+    auto bbdPs = paramsFor(bbd, false);
+    expectEquals(bbdPs.size(), (size_t)11);
+    expectEquals(bbdPs[0].param, juce::String("bbdChorusDelay"));
+    expectEquals(bbdPs[10].param, juce::String("bbdChorusWave"));
+
     beginTest("ChainState::parse: params.namAmp flags the block and carries the control chain");
     juce::DynamicObject::Ptr namParams = new juce::DynamicObject();
     namParams->setProperty("namAmp", true);

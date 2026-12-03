@@ -446,6 +446,15 @@ target_sources(${PROJECT_NAME}
         src/effects/tapeecho/TapeEcho.cpp
         include/effects/junechorus/JuneChorus.h
         src/effects/junechorus/JuneChorus.cpp
+        include/effects/bbdchorus/BbdChorus.h
+        include/effects/bbdchorus/bbd.h
+        include/effects/bbdchorus/chorus.h
+        include/effects/bbdchorus/dsp.h
+        include/effects/bbdchorus/lfos.h
+        src/effects/bbdchorus/BbdChorus.cpp
+        src/effects/bbdchorus/bbd.cpp
+        src/effects/bbdchorus/chorus.cpp
+        src/effects/bbdchorus/lfos.cpp
         include/effects/rackdelay/WetDelayBuffer.h
         src/effects/rackdelay/WetDelayBuffer.cpp
         include/effects/rackdelay/RackDelay.h
@@ -563,6 +572,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbd_delay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tapeecho
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbdchorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo

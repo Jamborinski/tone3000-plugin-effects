@@ -21,6 +21,7 @@
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
 #include "effects/junechorus/JuneChorus.h"
+#include "effects/bbdchorus/BbdChorus.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -45,7 +46,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, RackDelay, RackReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -66,6 +67,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::StudioCompressor) return "studioCompressor";
   if (kind == EffectKind::TapeEcho) return "tapeEcho";
   if (kind == EffectKind::JuneChorus) return "juneChorus";
+  if (kind == EffectKind::BbdChorus) return "bbdChorus";
   if (kind == EffectKind::RackDelay) return "rackDelay";
   if (kind == EffectKind::RackReverb) return "rackreverb";
   return "delay";
@@ -90,6 +92,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "studioCompressor") return EffectKind::StudioCompressor;
   if (s == "tapeEcho") return EffectKind::TapeEcho;
   if (s == "juneChorus") return EffectKind::JuneChorus;
+  if (s == "bbdChorus") return EffectKind::BbdChorus;
   if (s == "rackDelay") return EffectKind::RackDelay;
   if (s == "rackreverb") return EffectKind::RackReverb;
   return EffectKind::Delay;
@@ -669,6 +672,33 @@ struct ChainBlock {
             juneChorusDepth, juneChorusC1Time, juneChorusC2Time, juneChorusC1Tone, juneChorusC2Tone,
             juneChorusFeedback, juneChorusWidth, juneChorusC1Level, juneChorusC2Level};
   }
+  // BbdChorus (EffectKind::BbdChorus): the BBD Chorus effect block — a
+  // 3-line port of the jpcima/ensemble-chorus DAFX-2010 bucket-brigade
+  // chorus model (see effects/bbdchorus/BbdChorus.h). All params are
+  // normalised 0..1 and passed straight through; the engine's setParams()
+  // does the real-unit mapping (delay 4-100 ms, regen 0-0.5, stages/wave 5
+  // detents, rates 0.01-2 / 2-10 Hz, AA 5-22 kHz, LPF 0.5-20 kHz, Q 0.05-1).
+  // ORDER MUST MATCH BbdChorus::Params (positional).
+  double bbdChorusMix = 0.5;       // 0..1 -> wet gain sqrt(mix) (0.5 = 0.707)
+  double bbdChorusDelay = 0.25;    // 0..1 -> 4..100 ms delay line length
+  double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5 (line feedback)
+  double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192 capacitor stages
+  double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle LFO wave
+  double bbdChorusSlowRate = 0.35; // 0..1 -> 0.01..2 Hz "chorus" clock LFO rate
+  double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" clock LFO rate
+  double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
+  double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO random detune up to 100x rate
+  double bbdChorusAA = 0.55;       // 0..1 -> AA cutoff 5k..22 kHz
+  double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
+  double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
+  BbdChorus::Params bbdChorusParams() const {
+    // ORDER MUST MATCH BbdChorus::Params exactly (positional):
+    // {mix, delay, regen, stages, wave, slowRate, fastRate, depth, detune,
+    //  aa, lpfFreq, lpfQ}.
+    return {bbdChorusMix, bbdChorusDelay, bbdChorusRegen, bbdChorusStages,
+            bbdChorusWave, bbdChorusSlowRate, bbdChorusFastRate, bbdChorusDepth,
+            bbdChorusDetune, bbdChorusAA, bbdChorusLpfFreq, bbdChorusLpfQ};
+  }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
@@ -1027,6 +1057,7 @@ struct ChainBlock {
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
   JuneChorus juneChorus;
+  BbdChorus bbdChorus;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;
@@ -1068,6 +1099,7 @@ struct ChainBlock {
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);
     juneChorus.setLane(lane);
+    bbdChorus.setLane(lane);
     rackDelay.setLane(lane);
     oceanReverb.setLane(lane);
     springReverb.setLane(lane);

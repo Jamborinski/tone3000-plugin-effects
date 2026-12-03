@@ -145,6 +145,10 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/bbd_delay/BbdDelay.cpp
     ../plugin/src/effects/tapeecho/TapeEcho.cpp
     ../plugin/src/effects/junechorus/JuneChorus.cpp
+    ../plugin/src/effects/bbdchorus/BbdChorus.cpp
+    ../plugin/src/effects/bbdchorus/bbd.cpp
+    ../plugin/src/effects/bbdchorus/chorus.cpp
+    ../plugin/src/effects/bbdchorus/lfos.cpp
     ../plugin/src/effects/rackdelay/RackDelay.cpp
     ../plugin/src/effects/rackdelay/WetDelayBuffer.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
@@ -222,6 +226,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tapeecho
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/junechorus
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbdchorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo

@@ -365,6 +365,20 @@ blockState.setProperty("juneChorusFeedback", block.juneChorusFeedback, nullptr);
 blockState.setProperty("juneChorusWidth", block.juneChorusWidth, nullptr);
 blockState.setProperty("juneChorusC1Level", block.juneChorusC1Level, nullptr);
 blockState.setProperty("juneChorusC2Level", block.juneChorusC2Level, nullptr);
+      // BbdChorus (EffectKind::BbdChorus) -- all 0..1; the engine maps to
+      // real units (see BbdChorus::applyParams).
+blockState.setProperty("bbdChorusMix", block.bbdChorusMix, nullptr);
+blockState.setProperty("bbdChorusDelay", block.bbdChorusDelay, nullptr);
+blockState.setProperty("bbdChorusRegen", block.bbdChorusRegen, nullptr);
+blockState.setProperty("bbdChorusStages", block.bbdChorusStages, nullptr);
+blockState.setProperty("bbdChorusWave", block.bbdChorusWave, nullptr);
+blockState.setProperty("bbdChorusSlowRate", block.bbdChorusSlowRate, nullptr);
+blockState.setProperty("bbdChorusFastRate", block.bbdChorusFastRate, nullptr);
+blockState.setProperty("bbdChorusDepth", block.bbdChorusDepth, nullptr);
+blockState.setProperty("bbdChorusDetune", block.bbdChorusDetune, nullptr);
+blockState.setProperty("bbdChorusAA", block.bbdChorusAA, nullptr);
+blockState.setProperty("bbdChorusLpfFreq", block.bbdChorusLpfFreq, nullptr);
+blockState.setProperty("bbdChorusLpfQ", block.bbdChorusLpfQ, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -810,6 +824,19 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.juneChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusWidth", 1.0)));
       block.juneChorusC1Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Level", 0.5)));
       block.juneChorusC2Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Level", 0.5)));
+      // BbdChorus (all 0..1; the engine maps to real units).
+      block.bbdChorusMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusMix", 0.5)));
+      block.bbdChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDelay", 0.25)));
+      block.bbdChorusRegen = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusRegen", 0.08)));
+      block.bbdChorusStages = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusStages", 0.25)));
+      block.bbdChorusWave = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusWave", 0.0)));
+      block.bbdChorusSlowRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusSlowRate", 0.35)));
+      block.bbdChorusFastRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusFastRate", 0.3)));
+      block.bbdChorusDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDepth", 0.5)));
+      block.bbdChorusDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDetune", 0.0)));
+      block.bbdChorusAA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusAA", 0.55)));
+      block.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfFreq", 0.4)));
+      block.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfQ", 0.65)));
       // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 150.0 / 1490.0)));
@@ -1071,6 +1098,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelay.setParams(block.bbdDelayParams());
       block.tapeEcho.setParams(block.tapeEchoParams());
       block.juneChorus.setParams(block.juneChorusParams());
+      block.bbdChorus.setParams(block.bbdChorusParams());
       block.rackDelay.setParams(block.rackDelayParams());
       block.rackReverb.setParams(block.rackReverbParams());
       if (block.effectKind == EffectKind::StudioReverb)

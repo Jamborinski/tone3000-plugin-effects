@@ -245,6 +245,18 @@ ChainItem parseItem(const juce::var& v) {
     item.juneChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusWidth", 1.0));
     item.juneChorusC1Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Level", 0.5));
     item.juneChorusC2Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Level", 0.5));
+    item.bbdChorusMix = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusMix", 0.5));
+    item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.25));
+    item.bbdChorusRegen = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusRegen", 0.08));
+    item.bbdChorusStages = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusStages", 0.25));
+    item.bbdChorusWave = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusWave", 0.0));
+    item.bbdChorusSlowRate = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusSlowRate", 0.35));
+    item.bbdChorusFastRate = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusFastRate", 0.3));
+    item.bbdChorusDepth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDepth", 0.5));
+    item.bbdChorusDetune = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDetune", 0.0));
+    item.bbdChorusAA = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusAA", 0.55));
+    item.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfFreq", 0.4));
+    item.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfQ", 0.65));
     item.rackDelayTime = num(v["params"], "rackDelayTime", 150.0 / 1490.0);
     // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
     // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.

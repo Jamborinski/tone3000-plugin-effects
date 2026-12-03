@@ -139,6 +139,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   }
   if (kind == EffectKind::Chorus) return audio_icons::kChorusNode;
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
+  if (kind == EffectKind::BbdChorus) return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
   if (kind == EffectKind::Tremolo) return audio_icons::kTremoloNode;
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
@@ -180,6 +181,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "studioreverb") return audio_icons::kReverbNode;
   if (kind == "chorus") return custom_icons::kFxChorus;
   if (kind == "juneChorus") return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
+  if (kind == "bbdChorus") return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
   if (kind == "tremolo") return custom_icons::kFXTremolo;
   if (kind == "compressor") return custom_icons::kFxCompressor;
   if (kind == "fetCompressor") return audio_icons::kFetCompressorNode;

@@ -226,6 +226,21 @@ struct ChainItem {
   double juneChorusWidth = 0.5;        // 0..1 (0 = mono, 0.5 = stock, 1 = extended)
   double juneChorusC1Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   double juneChorusC2Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
+  // BBD Chorus (EffectKind::BbdChorus): bucket-brigade chorus (jpcima
+  // ensemble-chorus port). All params normalised 0..1; the engine maps to
+  // real units (mirrors ChainBlock.h defaults).
+  double bbdChorusMix = 0.5;       // 0..1 -> wet gain sqrt(mix) (0.5 = 0.707)
+  double bbdChorusDelay = 0.25;    // 0..1 -> 4..100 ms delay line length
+  double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5
+  double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192
+  double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle
+  double bbdChorusSlowRate = 0.35; // 0..1 -> 0.01..2 Hz "chorus" LFO rate
+  double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" LFO rate
+  double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
+  double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO random detune up to 100x rate
+  double bbdChorusAA = 0.55;       // 0..1 -> AA cutoff 5k..22 kHz
+  double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
+  double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
   double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)
