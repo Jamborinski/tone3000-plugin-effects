@@ -1579,6 +1579,33 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
     }
+  } else if (k == "juneChorus") {
+    modeLine = "Chorus";
+    juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
+    const char* tparams[2] = {"juneChorusC1Enable", "juneChorusC2Enable"};
+    const char* tlabels[2] = {"M1", "M2"};
+    const help::Key tkeys[2] = {help::Key::juneChorusC1Enable,
+                                help::Key::juneChorusC2Enable};
+    const bool ton[2] = {b.juneChorusC1Enable >= 0.5, b.juneChorusC2Enable >= 0.5};
+    for (int i = 0; i < 2; ++i) {
+      tbs[i]->setClickingTogglesState(true);
+      tbs[i]->setButtonText(tlabels[i]);
+      tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
+      tbs[i]->setHelpText(help::text(tkeys[i]));
+      const std::string param = tparams[i];
+      const char* label = tlabels[i];
+      tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+        const bool on = btn->getToggleState();
+        btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
+        services_.chain.setBlockParam(model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+      };
+      tbs[i]->setVisible(true);
+      st.addAndMakeVisible(*tbs[i]);
+    }
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
   } else if (k == "studioCompressor") {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
   } else if (k == "studioreverb") {
@@ -2463,7 +2490,13 @@ void NodeView::layoutStripKnobs() {
     // positioned here WITHOUT the !presetB guard (the preset bar is shifted
     // right to make room; see above).
     const bool rev = blk && blk->isEffect && blk->effectKind == "rackreverb";
-    if (rev) {
+    const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
+    if (june) {
+      juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
+      const int tx = 14 + nameW + 8;
+      for (int i = 0; i < 2; ++i)
+        tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+    } else if (rev) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
       const int tx = 14 + nameW + 8;
       for (int i = 0; i < 2; ++i)
@@ -2502,6 +2535,9 @@ void NodeView::layoutStripKnobs() {
   const int cw = (n <= 5) ? (st.getWidth() - 24) / n : juce::jmin(140, (st.getWidth() - 24) / n);
   const int gridW = cw * n;
   const int x0 = (st.getWidth() - gridW) / 2;
+  const auto* juneBlk = services_.chain.state().findBlock(model_.selectedId);
+  const bool juneChorusStrip = juneBlk != nullptr && juneBlk->isEffect
+                               && juneBlk->effectKind == "juneChorus";
   // Conv node: the IR waveform plot + Load-IR button sit above the knob
   // row (m01868); the strip's extra height for it is budgeted in resized().
   const bool conv = st.convPlot().isVisible();
@@ -2707,6 +2743,23 @@ void NodeView::layoutStripKnobs() {
         const int ry = (r == 0) ? row1Y : (r == 1 ? row2Y : row3Y);
         st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
       }
+    }
+  } else if (juneChorusStrip && n == 10) {
+    // June Chorus (trio + 7 = 10 knobs): 2 rows of 5 matching the gallery
+    // juneChorusFull face. Row1=Mix|Rate1|Rate2|Depth|Time; Row2=In|Tone|Fb|Width|Out.
+    // Strip knob order is [Mix,In,Out,Rate1,Rate2,Depth,Time,Tone,Fb,Width].
+    const int perRow = 5;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    const int rrow[10] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1};
+    const int rcol[10] = {0, 0, 4, 1, 2, 3, 4, 1, 2, 3};
+    for (int i = 0; i < n; ++i) {
+      const int ry = (rrow[i] == 0) ? row1Y : row2Y;
+      st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
     }
   } else {
     for (int i = 0; i < n; ++i)
