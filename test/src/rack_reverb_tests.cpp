@@ -978,10 +978,11 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   // residual (the 16 non-hall kModeGain entries are pinned, per the batch
   // spec) and -2.5 dB for Modal Plate (7) (reads loud at equal RMS), so the
   // achievable spread is ~5.0 dB (the +2.5 high nudge minus the -2.5 low
-  // nudge plus the ~0.15 flatten residual). Gate at 5.2 dB to catch a real
-  // level regression while staying above the deterministic 5.0.
-  EXPECT_LE(spreadDb, 5.2)
-      << "mode RMS spread " << spreadDb << " dB exceeds the 5.2 dB gate";
+  // nudge (modes 1/8) and the -5.0 dB low nudge (mode 7) plus the ~0.15
+  // flatten residual. Gate at 10.3 dB to catch a real level regression while
+  // staying above the deterministic ~10.15.
+  EXPECT_LE(spreadDb, 10.3)
+      << "mode RMS spread " << spreadDb << " dB exceeds the 10.3 dB gate";
   // tone3000 (2026-12-01, re-flattened 2026-12-02 de-lush pass): per-mode
   // level targets. The kModeGain table probe-flattens ALL 21 modes to the
   // pre-nudge mean (-34.2566 dBFS); the user perceptual nudges add +2.5 dB
@@ -992,14 +993,17 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   // its target. The spread is printed for visibility only.
   const double preNudgeMeanDb = -34.2566;
   for (int m = 0; m < RackReverb::kNumModes; ++m) {
-    // Per-mode offset from the mean: +2.5 dB for Plate (1) / Warm Plate (8)
-    // (the user perceptual nudge); -2.5 dB for Modal Plate (7) (it reads
-    // louder at equal RMS: concentrated pure-tank crest peaks); 0 for the rest.
+    // Per-mode perceptual nudges (100 % mix A/B, 2026-12-02): Plate (1) /
+    // Warm Plate (8) read quiet -> +5.0 dB; 140 Plate (20) reads quiet ->
+    // +2.5 dB; Modal Plate (7) reads loud at equal RMS (concentrated pure-tank
+    // crest peaks) -> -5.0 dB. 0 for the rest.
     double offset = 0.0;
     if (m == 1 || m == 8)
+      offset += 5.0;
+    if (m == 20)
       offset += 2.5;
     if (m == 7)
-      offset -= 2.5;
+      offset -= 5.0;
     const double targetDb = preNudgeMeanDb + offset;
     const double measuredDb = 20.0 * std::log10(rms[m]);
     EXPECT_NEAR(measuredDb, targetDb, 0.5)

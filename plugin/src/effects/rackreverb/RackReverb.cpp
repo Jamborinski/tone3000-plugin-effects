@@ -285,14 +285,14 @@ static constexpr int kMaxEngineBlock = 8192;
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
 static constexpr float kModeGain[21] = {
     1.185482f,  // 0 Room           +1.4779 dB
-    1.791926f,  // 1 Plate          +5.0664 dB (+2.5 nudge)
+    2.389544f, // 1 Plate          +7.5659 dB (+5.0 nudge)
     1.185482f,  // 2 Chamber        +1.4779 dB
     1.126717f,  // 3 Cathedral      +1.0363 dB
     0.997482f,  // 4 Ambient        -0.0219 dB
     1.185482f,  // 5 Hall           +1.4779 dB
     1.147453f,  // 6 Spring         +1.1947 dB
-    0.88998f,  // 7 Modal Plate    -1.0128 dB (-2.5 nudge)
-    1.40924f,  // 8 Warm Plate     +2.9797 dB (+2.5 nudge)
+    0.667385f, // 7 Modal Plate    -3.5127 dB (-5.0 nudge)
+    1.879254f, // 8 Warm Plate     +5.4766 dB (+5.0 nudge)
     0.938685f,  // 9 Rich Chamber   -0.5496 dB
     1.03630f,  // 10 Concert Hall  +0.3103 dB
     0.956864f,  // 11 Lush Plate    -0.3830 dB
@@ -304,7 +304,7 @@ static constexpr float kModeGain[21] = {
     0.81905f,  // 17 Ocean Hall    -1.7317 dB
     0.731434f,  // 18 Large Hall    -2.7165 dB
     0.91269f,  // 19 Medium Hall   -0.7943 dB
-    0.878031f,  // 20 140 Plate     -1.1298 dB
+    1.170885f, // 20 140 Plate     +1.3672 dB (+2.5 nudge)
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
