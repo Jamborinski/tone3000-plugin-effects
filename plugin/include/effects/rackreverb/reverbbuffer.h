@@ -685,13 +685,17 @@ public:
     // tone3000: user-driven modulation LFO (a 2nd additive layer on the 6
     // read taps; the internal random-walk + smear LFOs stay on). rate in Hz
     // (0 = off), depth 0..1 scaled to a max 30-sample peak (the internal
-    // walk+smear already use 4.5 samples; 4.5 + 30 < kModHeadroom 64).
+    // walk+smear already use 4.5 samples; 4.5 + 55 < kModHeadroom 64).
     // depth 0 -> +0.0f added to the taps (bit-identical).
     void setModulation(double rateHz, float depth)
     {
         userLfoRate_ = static_cast<float>(rateHz > 0.0 ? rateHz : 0.0);
+        // tone3000: 55-sample peak (was 30) -- the tank read taps are long
+        // (100-190 ms), so 30 smp was an inaudible wobble; 55 smp ~ 1.15 ms
+        // @48k is clearly present. Capped by kModHeadroom (64) read slack.
+        // depth 0 -> 0 (bit-identical).
         userLfoDepth_ = static_cast<float>(
-            std::max(0.0, std::min(1.0, static_cast<double>(depth)))) * 30.0f;
+            std::max(0.0, std::min(1.0, static_cast<double>(depth)))) * 55.0f;
     }
 
     // tone3000 (modal-beep ablation): test-only hooks (header-only, thread-local,
@@ -1558,7 +1562,6 @@ private:
     float lfoPhase_ = 0.0f;
     float lfoRate_ = 0.0f;      // Hz
     float lfoDepth_ = 0.0f;     // 0..1; 0 = off (bit-identical)
-    float lfoPeakSamples_ = 8.0f;  // 8 @24k / 16 @48k
 
     double antiAliasCutoff() const {
         return (internalRate_ > 32000.0) ? kAntiAliasFreq48 : kAntiAliasFreq24;

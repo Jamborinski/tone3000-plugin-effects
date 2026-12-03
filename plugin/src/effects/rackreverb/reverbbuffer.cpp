@@ -104,14 +104,20 @@ void SpringStage::prepare(double sampleRate)
     const float rateScale = static_cast<float>(rate_ / kBaseRate);
 
     // --- User's reference recipe (0..1 normalized) ---
+    // tone3000 (de-delay pass): the original 2-coil / 1-allpass / 0.71-fb
+    // loop repeated coherently every ~90 ms with a slow decay -- it sounded
+    // like a discrete delay, not a spring. Real springs smear the repeat
+    // across MANY coils + allpass diffusion. So: 4 coils (was 2), a wider
+    // coil fan, ~26 allpass stages of diffusion (was 1), and a shorter decay
+    // (resonance 0.69 -> 0.64).
     constexpr float kSize = 0.70f;
-    constexpr float kResonance = 0.69f;
+    constexpr float kResonance = 0.64f;
     constexpr float kDamping = 0.41f;
     constexpr float kCoupling = 0.32f;
-    constexpr float kSpread = 0.44f;
+    constexpr float kSpread = 0.80f;
     constexpr float kPitch = 0.40f;
-    constexpr float kCoils = 0.22f;
-    constexpr float kStages = 0.0f;
+    constexpr float kCoils = 0.50f;
+    constexpr float kStages = 0.10f;
     constexpr float kModRate = 0.0f;
     constexpr float kModDepth = 0.0f;
 
@@ -722,11 +728,10 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     // tone3000: input DC-block coefficient (60 Hz one-pole per channel)
     const float dcR = static_cast<float>(1.0 - 2.0 * 3.14159265358979323846 * 60.0 / internalRate_);
 
-    // tone3000: comb read-tap modulation depth in samples (8 @24k / 16 @48k
-    // at full depth); lfoDepth_ == 0 skips the term entirely (bit-identical
-    // to off).
+    // tone3000: comb read-tap modulation; lfoDepth_ == 0 skips the term
+    // entirely (bit-identical to off). The wobble AMOUNT (lfoPeak) is a
+    // fraction of the base delay, computed where baseSamp is in scope below.
     const bool lfoOn = lfoDepth_ > 0.0f;
-    const float lfoPeak = lfoPeakSamples_ * lfoDepth_;
     const float lfoStep = (numCombs > 1) ? 2.0f * 3.14159265358979323846f /
                                          static_cast<float>(numCombs) : 0.0f;
     const float lfoPiHalf = 1.5707963267948966f;
@@ -823,6 +828,11 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         float combOutL = 0.0f;
         float combOutR = 0.0f;
         const int baseSamp = std::max(10, static_cast<int>(curBaseMs * internalRate_ / 1000.0));
+        // tone3000: comb mod depth as a FRACTION of the base delay (8% peak at
+        // full depth) instead of a fixed sample count -- so the wobble is
+        // audibly present on long (hall) combs and gently scaled on short
+        // (plate) combs. lfoDepth_ 0 -> lfoPeak 0 (bit-identical).
+        const float lfoPeak = (0.08f * static_cast<float>(baseSamp)) * lfoDepth_;
         // tone3000 (Hall/Plate uniqueness pass B): per-comb gain taper (a linear
         // output-gain ramp 1.0 -> combTaperEnd across the bank). combTaperEnd ==
         // 1.0 -> flat (taperStep 0, every comb gains 1.0; x * 1.0f == x ->
