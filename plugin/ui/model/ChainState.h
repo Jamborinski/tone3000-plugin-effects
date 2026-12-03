@@ -210,6 +210,13 @@ struct ChainItem {
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
   double tapeEchoWidth = 1.0;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-1.5 %)
+  // TL Chorus (EffectKind::TLChorus): dual-voice studio chorus. All params
+  // normalised 0..1; the rates are a straight-Hz face (mirrors ChainBlock.h
+  // defaults).
+  double tlChorusC1Enable = 1.0;       // 0/1: voice 1 on/off
+  double tlChorusC2Enable = 0.0;       // 0/1: voice 2 on/off (off by default)
+  double tlChorusC1Rate = 0.5;         // 0..1 -> LFO Hz (0.5 = 0.5 Hz)
+  double tlChorusC2Rate = 0.83;        // 0..1 -> LFO Hz (0.83 = 0.83 Hz)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
   double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)

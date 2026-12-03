@@ -163,6 +163,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   juce::TextButton tapeTogH1_, tapeTogH2_, tapeTogH3_, tapeTogRev_,
       tapeTogSync_;
 
+  // TLChorus only: the two voice-1/voice-2 enable toggles (same 0/1 toggle
+  // pattern as tapeTogH1_ & co.; the two rate knobs ride the face via
+  // paramsFor).
+  juce::TextButton tlChogC1_, tlChogC2_;
+
   // Compressor only, TIGHT tiles: the character-mode cycle button that
   // replaces the mode combo (compact header has no room for the combo row);
   // clicks step to the next mode with that mode's defaults.

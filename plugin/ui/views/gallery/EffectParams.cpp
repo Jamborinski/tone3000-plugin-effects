@@ -195,6 +195,16 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::convWidth(), "tapeEchoWidth", "Width", b.tapeEchoWidth,
          help::Key::tapeEchoWidth},
     };
+  if (k == "tlChorus")
+    return {
+        // Dual-voice studio chorus (see TLChorus.h): the two voice LFO-rate
+        // knobs (stored 0..1, straight-Hz face; the C1/C2 enable toggles
+        // ride the tile face, not as knobs).
+        {&scales::fraction01(), "tlChorusC1Rate", "Rate 1", b.tlChorusC1Rate,
+         help::Key::tlChorusC1Rate},
+        {&scales::fraction01(), "tlChorusC2Rate", "Rate 2", b.tlChorusC2Rate,
+         help::Key::tlChorusC2Rate},
+    };
   if (k == "rackDelay")
     return {
         // 80s studio rack delay (see RackDelay.h): a single continuous 20-400

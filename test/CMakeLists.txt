@@ -144,6 +144,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp
     ../plugin/src/effects/bbd_delay/BbdDelay.cpp
     ../plugin/src/effects/tapeecho/TapeEcho.cpp
+    ../plugin/src/effects/tlchorus/TLChorus.cpp
     ../plugin/src/effects/rackdelay/RackDelay.cpp
     ../plugin/src/effects/rackdelay/WetDelayBuffer.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
@@ -220,6 +221,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/src/effects/studioreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tapeecho
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tlchorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo

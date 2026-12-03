@@ -9,6 +9,7 @@
 
 #include "RackDelay.h"
 #include "TapeEcho.h"
+#include "TLChorus.h"
 #include "ChainBlock.h"
 #include "Processor.h"
 #include "model/ChainState.h"
@@ -1911,4 +1912,105 @@ TEST(RackDelayTest, FullProcessorLoadedNoiseAndBits24ReachDspOnBoot) {
   EXPECT_GT(dropDb, 3.0)
       << "noise = 0.3 + bits = 24 never reached the DSP on boot (floor drop "
       << dropDb << " dB)";
+}
+
+// ---------------------------------------------------------------------------
+// TL Chorus (EffectKind::TLChorus): the dual-voice studio chorus. Exercises
+// the engine directly: the wet is NON-silent when voice 1 is on, EXACTLY
+// silent when both voices are gated off, and the LFO rate is audible (a
+// different rate shifts the read position -> a measurably different wet).
+// The engine runs at 48 kHz (the house chain domain); a 2-channel buffer is
+// the mono-chain lane (both channels carry the same signal).
+namespace {
+
+// 440 Hz sine at 0.5 amplitude, `ms` milliseconds long.
+std::vector<float> tlSine(int ms) {
+  std::vector<float> v(48000 * ms / 1000, 0.0f);
+  for (size_t i = 0; i < v.size(); ++i)
+    v[static_cast<size_t>(i)] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  return v;
+}
+
+// Push `in` through the engine in 512-sample blocks the way the chain does:
+// a 2-channel buffer is the mono-chain lane, so both channels carry the same
+// signal (the engine averages them and writes the wet to both identically).
+std::vector<float> tlPipe(TLChorus& c, const std::vector<float>& in) {
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
+float tlPeak(const std::vector<float>& v) {
+  float pk = 0.0f;
+  for (size_t i = 0; i < v.size(); ++i)
+    pk = std::max(pk, std::abs(v[static_cast<size_t>(i)]));
+  return pk;
+}
+
+// Voice 1 on/off + its rate; voice 2 stays off (the default).
+TLChorus::Params tlParams(double c1Enable, double c1Rate) {
+  TLChorus::Params p;
+  p.chorus1Enable = c1Enable;
+  p.chorus2Enable = 0.0;
+  p.chorus1Rate = c1Rate;
+  p.chorus2Rate = 0.83;
+  return p;
+}
+
+}  // namespace
+
+// (1) prepare() + process() run without crash and the wet is NON-silent with
+// voice 1 on: the 7 ms delay line fills after ~336 samples, so the steady
+// state of a 0.5-amplitude 440 Hz input is a ~0.7-amplitude modulated wet.
+TEST(TLChorusTest, WetIsNonSilentWhenChorus1On) {
+  TLChorus c;
+  c.prepare(kFs);
+  c.setParams(tlParams(1.0, 0.5));
+  const auto out = tlPipe(c, tlSine(200));
+  ASSERT_EQ(out.size(), 48000u / 5);  // 200 ms
+  for (float x : out)
+    EXPECT_TRUE(std::isfinite(x)) << "wet sample blew up (NaN/Inf)";
+  EXPECT_GT(tlPeak(out), 0.05f) << "chorus1 wet output is silent";
+}
+
+// (2) Both voices gated off -> the side sum is exactly 0 (the DC block is only
+// ticked on enabled voices), so the wet must be (near-)silent.
+TEST(TLChorusTest, WetIsSilentWhenBothVoicesOff) {
+  TLChorus c;
+  c.prepare(kFs);
+  c.setParams(tlParams(0.0, 0.5));  // voice 1 off; voice 2 off by default
+  const auto out = tlPipe(c, tlSine(200));
+  EXPECT_LT(tlPeak(out), 1e-6f) << "wet is not silent with both voices off";
+}
+
+// (3) Changing chorus1Rate moves the LFO step -> the read pointer walks at a
+// different rate -> the wet is measurably different. 0.5 Hz vs 0.83 Hz diverge
+// the read pointer by ~26 samples over 200 ms (a 440 Hz period is ~109
+// samples), so the two runs' outputs are a phase-shifted pair.
+TEST(TLChorusTest, RateChangesTheWet) {
+  const auto in = tlSine(200);
+  TLChorus a, b;
+  a.prepare(kFs);
+  b.prepare(kFs);
+  a.setParams(tlParams(1.0, 0.5));
+  b.setParams(tlParams(1.0, 0.83));
+  const auto oa = tlPipe(a, in);
+  const auto ob = tlPipe(b, in);
+  ASSERT_EQ(oa.size(), ob.size());
+  float diff = 0.0f;
+  for (size_t i = 0; i < oa.size(); ++i)
+    diff = std::max(diff, std::abs(oa[static_cast<size_t>(i)] - ob[static_cast<size_t>(i)]));
+  EXPECT_GT(diff, 1e-3f) << "changing chorus1Rate did not change the wet output";
 }

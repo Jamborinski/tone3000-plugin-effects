@@ -229,6 +229,13 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoSpringDiffuse = num(v["params"], "tapeEchoSpringDiffuse", 0.60);
     item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 1.0);
     item.tapeEchoDetune = num(v["params"], "tapeEchoDetune", 0.5);
+    // TL Chorus block controls: 0..1 fractions (the rates are a straight-Hz
+    // face, mirroring ChainBlock.h) so the displayed knob values survive
+    // UiClock resync.
+    item.tlChorusC1Enable = juce::jlimit(0.0, 1.0, num(v["params"], "tlChorusC1Enable", 1.0));
+    item.tlChorusC2Enable = juce::jlimit(0.0, 1.0, num(v["params"], "tlChorusC2Enable", 0.0));
+    item.tlChorusC1Rate = juce::jlimit(0.0, 1.0, num(v["params"], "tlChorusC1Rate", 0.5));
+    item.tlChorusC2Rate = juce::jlimit(0.0, 1.0, num(v["params"], "tlChorusC2Rate", 0.83));
     item.rackDelayTime = num(v["params"], "rackDelayTime", 150.0 / 1490.0);
     // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
     // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.

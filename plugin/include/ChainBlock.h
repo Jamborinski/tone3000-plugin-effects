@@ -20,6 +20,7 @@
 #include "PresetCalibration.hpp"
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
+#include "effects/tlchorus/TLChorus.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -44,7 +45,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, RackDelay, RackReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, TLChorus, RackDelay, RackReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -64,6 +65,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::StudioReverb) return "studioreverb";
   if (kind == EffectKind::StudioCompressor) return "studioCompressor";
   if (kind == EffectKind::TapeEcho) return "tapeEcho";
+  if (kind == EffectKind::TLChorus) return "tlChorus";
   if (kind == EffectKind::RackDelay) return "rackDelay";
   if (kind == EffectKind::RackReverb) return "rackreverb";
   return "delay";
@@ -87,6 +89,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "studioreverb") return EffectKind::StudioReverb;
   if (s == "studioCompressor") return EffectKind::StudioCompressor;
   if (s == "tapeEcho") return EffectKind::TapeEcho;
+  if (s == "tlChorus") return EffectKind::TLChorus;
   if (s == "rackDelay") return EffectKind::RackDelay;
   if (s == "rackreverb") return EffectKind::RackReverb;
   return EffectKind::Delay;
@@ -639,6 +642,20 @@ struct ChainBlock {
       tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse,
       tapeEchoWidth, tapeEchoDetune};
   }
+  // TLChorus (EffectKind::TLChorus): the dual-voice studio chorus (see
+  // TLChorus.h). All params normalised 0..1; the rates are a straight-Hz
+  // face (stored value = LFO Hz, floored at 0.05) so the defaults 0.5/0.83
+  // sit on the reference 0.5/0.83 Hz voices.
+  // ORDER MUST MATCH TLChorus::Params (positional).
+  double tlChorusC1Enable = 1.0;   // 0/1: voice 1 on/off
+  double tlChorusC2Enable = 0.0;   // 0/1: voice 2 on/off (off by default)
+  double tlChorusC1Rate = 0.5;     // 0..1 -> LFO Hz (0.5 = 0.5 Hz)
+  double tlChorusC2Rate = 0.83;    // 0..1 -> LFO Hz (0.83 = 0.83 Hz)
+  TLChorus::Params tlChorusParams() const {
+    // ORDER MUST MATCH TLChorus::Params exactly (positional):
+    // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate}.
+    return {tlChorusC1Enable, tlChorusC2Enable, tlChorusC1Rate, tlChorusC2Rate};
+  }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
@@ -996,6 +1013,7 @@ struct ChainBlock {
   StudioReverb studioReverb;
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
+  TLChorus tlChorus;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;
@@ -1036,6 +1054,7 @@ struct ChainBlock {
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);
+    tlChorus.setLane(lane);
     rackDelay.setLane(lane);
     oceanReverb.setLane(lane);
     springReverb.setLane(lane);

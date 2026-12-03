@@ -214,7 +214,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                            block.effectKind == "bbdDelay" ||
                            block.effectKind == "tapeEcho")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
-                          : (block.effectKind == "delay" ||
+                          : block.effectKind == "tlChorus" ? 2
+                             : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
                              block.effectKind == "overdrive" ? 5
@@ -614,6 +615,41 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       }
     };
     for (int i = 0; i < 5; ++i) {
+      btns[i]->setButtonText(labels[i]);
+      btns[i]->setClickingTogglesState(true);
+      btns[i]->setToggleState(getVal(i) >= 0.5, juce::dontSendNotification);
+      btns[i]->setHelpText(help::text(keys[i]));
+      const std::string param = params[i];
+      btns[i]->onClick = [this, param, i, btn = btns[i], sv = setVal] {
+        const double v = btn->getToggleState() ? 1.0 : 0.0;
+        sv(i, v);
+        this->services().chain.setBlockParam(blockId(), param, v);
+      };
+      addAndMakeVisible(*btns[i]);
+    }
+  }
+
+  if (block_.effectKind == "tlChorus") {
+    // Dual-voice studio chorus (see TLChorus.h). Two 0/1 toggle buttons:
+    // C1/C2 gate the two triangle-LFO chorus voices (the Rate 1/Rate 2 knobs
+    // ride the face via paramsFor). Same pattern as mbcToggle_/syncToggle_
+    // (setClickingTogglesState + setBlockParam).
+    juce::TextButton* btns[2] = {&tlChogC1_, &tlChogC2_};
+    const char* const labels[2] = {"C1", "C2"};
+    const char* params[2] = {"tlChorusC1Enable", "tlChorusC2Enable"};
+    const help::Key keys[2] = {help::Key::tlChorusC1Enable,
+                               help::Key::tlChorusC2Enable};
+    auto getVal = [this](int i) {
+      return i == 0 ? this->block_.tlChorusC1Enable
+                    : this->block_.tlChorusC2Enable;
+    };
+    auto setVal = [this](int i, double v) {
+      if (i == 0)
+        this->block_.tlChorusC1Enable = v;
+      else
+        this->block_.tlChorusC2Enable = v;
+    };
+    for (int i = 0; i < 2; ++i) {
       btns[i]->setButtonText(labels[i]);
       btns[i]->setClickingTogglesState(true);
       btns[i]->setToggleState(getVal(i) >= 0.5, juce::dontSendNotification);
@@ -1054,10 +1090,12 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
+  const bool isTLChorus = block_.effectKind == "tlChorus";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
            : isTapeEcho ? "Tape Echo"
+           : isTLChorus ? "TL Chorus"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
            : isRackReverb ? "Rack Reverb"
@@ -1070,6 +1108,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
                   : isBbdDelay ? help::Key::effectBbdDelay
+                  : isTLChorus ? help::Key::effectTLChorus
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
                   : isRackReverb ? help::Key::effectRackReverb
@@ -1102,6 +1141,11 @@ void EffectTile::setBlock(const ChainItem& block) {
     tapeTogH3_.setToggleState(block_.tapeEchoHead3 >= 0.5, juce::dontSendNotification);
     tapeTogRev_.setToggleState(block_.tapeEchoRev >= 0.5, juce::dontSendNotification);
     tapeTogSync_.setToggleState(block_.tapeEchoSync >= 0.5, juce::dontSendNotification);
+  }
+  if (block_.effectKind == "tlChorus") {
+    // Resync the two voice-enable toggle buttons from the block.
+    tlChogC1_.setToggleState(block_.tlChorusC1Enable >= 0.5, juce::dontSendNotification);
+    tlChogC2_.setToggleState(block_.tlChorusC2Enable >= 0.5, juce::dontSendNotification);
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -2024,6 +2068,18 @@ void EffectTile::resized() {
     juce::TextButton* togs[5] = {&tapeTogH1_, &tapeTogH2_, &tapeTogH3_,
                                  &tapeTogRev_, &tapeTogSync_};
     for (int i = 0; i < 5; ++i) {
+      if (compact_)
+        togs[i]->setBounds(28 + i * 16, 4, 16, 20);
+      else
+        togs[i]->setBounds(3 + i * 26, 44, 25, 26);
+    }
+  }
+  if (block_.effectKind == "tlChorus") {
+    // Two C1/C2 voice-enable toggles where the mode selector was: the same
+    // slots as the tape-echo row (full: y=44 25-px cells from x=3; compact:
+    // 16-px header cells from x=28).
+    juce::TextButton* togs[2] = {&tlChogC1_, &tlChogC2_};
+    for (int i = 0; i < 2; ++i) {
       if (compact_)
         togs[i]->setBounds(28 + i * 16, 4, 16, 20);
       else

@@ -1,0 +1,113 @@
+#pragma once
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <array>
+#include <vector>
+
+/**
+ * TLChorus: a ChainBlockType::EFFECT block (EffectKind::TLChorus).
+ *
+ * A dual-voice studio chorus: two independent chorus voices, each a
+ * circular delay line
+ * (7 ms base) read at a triangle-LFO-swept position with linear
+ * interpolation + integrated DC block, then a 1-pole low-pass (cutoff^4
+ * rolloff). The engine runs the voice pair per channel side: voice 1 at
+ * 0.5 Hz (L phase 1.0 / R phase 0.0) and voice 2 at 0.83 Hz (L phase 0.0 /
+ * R phase 1.0), each gated by its own enable + DC block, summed into the
+ * wet at the 1.4 wet gain.
+ *
+ * Like the other model-less effects, process() replaces the buffer with the
+ * WET chorus sum (no dry+wet internal mix): the
+ * block's surrounding input-gain / Mix / Out-gain machinery blends wet
+ * against the dry copy it already made. Power/bypass is the block's enabled
+ * flag + wet fade, not a param.
+ *
+ * Lane law (mirrors TapeEcho): a 2-channel buffer is the mono-chain mode —
+ * both channels carry the same signal, so the engine is fed their average
+ * through the LEFT voice pair and the result is written identically to both
+ * channels (the mono lane must never split into a stereo image). A
+ * 1-channel buffer is a stereo-chain lane: setLane(lane) picks the L/R
+ * voice pair (side 0 / side 1), so the two lanes of a stereo chain get the
+ * opposite LFO phases — that phase offset is the stereo width.
+ *
+ * Threading, like TapeEcho/BbdDelay: prepare() from prepareToPlay sizes the
+ * delay lines; setParams() on the message thread under chainMutex
+ * precomputes the LFO step sizes + enable flags; process() on the audio
+ * thread with zero allocation.
+ *
+ * All Params are stored normalised 0..1; the LFO rates are a straight Hz
+ * face (the stored value IS the Hz, floored at 0.05) so the defaults
+ * 0.5 / 0.83 sit exactly on the 0.5 / 0.83 Hz voices.
+ */
+class TLChorus {
+ public:
+  struct Params {
+    double chorus1Enable = 1.0;  // 0/1: voice 1 on/off
+    double chorus2Enable = 0.0;  // 0/1: voice 2 on/off (off by default)
+    double chorus1Rate = 0.5;    // 0..1 -> LFO Hz (straight Hz face; 0.5 = 0.5 Hz)
+    double chorus2Rate = 0.83;   // 0..1 -> LFO Hz (straight Hz face; 0.83 = 0.83 Hz)
+  };
+
+  void prepare(double sampleRate);
+  void reset();
+  void setParams(const Params& params);
+  /** Lane hint (0 = left, 1 = right). In stereo-chain mode each lane is mono
+      and this picks the L/R voice pair (the opposite LFO phases); in
+      mono-chain mode the buffer carries both channels and it is inert. */
+  void setLane(int lane);
+  void process(juce::AudioBuffer<float>& buffer);
+  int latencySamples() const { return 0; }
+
+  const Params& params() const { return params_; }
+
+ private:
+  // One chorus voice. The delay line is a
+  // preallocated circular buffer (allocated in prepare); the triangle LFO
+  // walks +-1 at 4*rate steps per second; the read is linearly interpolated
+  // between the two integer positions around (nextLFO()*0.3+0.4)*delayMs with
+  // the integrated DC term, then the 1-pole LP (cutoff^4 rolloff) on
+  // preallocated memory.
+  struct Voice {
+    std::vector<float> line;  // the circular delay line (zeroed in prepare)
+    int length = 0;           // samples (delayMs * sr * 0.001 * 2)
+    int writePos = 0;         // next write slot (starts at length-1)
+    float delaySamples = 0.0f;  // delayMs * sr * 0.001 (the 7 ms base in samples)
+    float lfoPhase = 0.0f;
+    float lfoStep = 0.0f;     // 4 * rateHz / sampleRate
+    float lfoSign = 1.0f;
+    float z1 = 0.0f;          // the interpolation DC-block memory
+    float lpOut = 0.0f;       // the 1-pole LP memory
+  };
+
+  // One DC blocker on a voice-side's wet sum: the 0.01 cutoff is applied per
+  // enabled voice, sequentially on the running sum.
+  struct DCBlock {
+    float inputs = 0.0f;
+    float outputs = 0.0f;
+  };
+
+  // The 7 ms base delay line (both voices share the base delay).
+  static constexpr double kDelayMs = 7.0;
+  static constexpr float kWetGain = 1.4f;  // the fixed wet gain
+  static constexpr float kLpCutoff = 0.95f;  // the 1-pole LP cutoff
+  static constexpr float kDcCutoff = 0.01f;  // the wet-sum DC-block cutoff
+
+  // voices_[side][voice]: side 0 = the L phases (c1 1.0 / c2 0.0), side 1 =
+  // the R phases (c1 0.0 / c2 1.0); voice 0/1 = chorus 1 / 2.
+  std::array<std::array<Voice, 2>, 2> voices_{};
+  // dcBlocks_[side][voice]: one per enabled voice, applied to the side sum.
+  std::array<std::array<DCBlock, 2>, 2> dcBlocks_{};
+
+  // --- Control values (mapped from Params in setParams()) ---
+  int lane_ = 0;
+  int enable_[2] = {1, 0};  // voice 1 / 2 on/off
+  Params params_;
+  double sampleRate_ = 48000.0;
+  bool prepared_ = false;
+
+  // Triangle LFO: +-1, 4*rate steps per second.
+  static float nextLfo(Voice& v);
+  // Voice read: interp + DC + LP, then write.
+  static float processVoice(Voice& v, float in);
+  static void dcTick(DCBlock& b, float* sample);
+};

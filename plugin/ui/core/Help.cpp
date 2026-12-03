@@ -400,6 +400,14 @@ std::map<Key, String> buildTable() {
   t[Key::tapeEchoSpringDiffuse] = knobDesktop("Diffuse", "Spring diffusion — low is metallic/springy, high is smoother/mellower.");
   t[Key::tapeEchoWidth] = knobDesktop("Width", "stereo width of the wet (the echo + spring returns): 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
   t[Key::tapeEchoDetune] = knobDesktop("Detune", "Tape speed offset for the repeats: center is true speed, left is fast/sharp, right is slow/flat; with Feedback on the detune accumulates over generations like a real machine.");
+  // TL Chorus (the dual-voice studio chorus)
+  t[Key::addEffectTLChorus] =
+      U("Add TL Chorus: insert a dual-voice studio chorus in this slot. Right-click to switch each voice on/off and set its LFO rate.");
+  t[Key::effectTLChorus] = U("TL Chorus setting: adjust the value for this dual-voice chorus block.");
+  t[Key::tlChorusC1Enable] = knobDesktop("C1", "chorus voice 1 (on/off): the 7 ms delay-line voice with the triangle LFO, the 1-pole low-pass and the DC-blocked wet sum at 1.4x gain.");
+  t[Key::tlChorusC2Enable] = knobDesktop("C2", "chorus voice 2 (on/off): the second, faster triangle-LFO voice, summed into the same wet (off by default; turning it on adds the thicker, faster chorus layer).");
+  t[Key::tlChorusC1Rate] = knobDesktop("Rate 1", "the LFO speed of chorus voice 1 in Hz (0.05..1): how fast the 7 ms read position sweeps (the classic 0.5 Hz chorus at the default).");
+  t[Key::tlChorusC2Rate] = knobDesktop("Rate 2", "the LFO speed of chorus voice 2 in Hz (0.05..1): how fast the second voice's read position sweeps (the 0.83 Hz chorus at the default).");
   // Rack Delay (the 80s studio rack delay)
   t[Key::addEffectRackDelay] =
       U("Add Rack Delay: insert an 80s studio rack delay in this slot. It is a 100% wet single echo with a continuous 20-400 ms time and no feedback -- run it as a send or parallel, not inline.");

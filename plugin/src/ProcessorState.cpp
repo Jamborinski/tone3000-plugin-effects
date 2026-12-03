@@ -352,6 +352,10 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
       blockState.setProperty("tapeEchoWidth", block.tapeEchoWidth, nullptr);
 blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
+blockState.setProperty("tlChorusC1Enable", block.tlChorusC1Enable, nullptr);
+blockState.setProperty("tlChorusC2Enable", block.tlChorusC2Enable, nullptr);
+blockState.setProperty("tlChorusC1Rate", block.tlChorusC1Rate, nullptr);
+blockState.setProperty("tlChorusC2Rate", block.tlChorusC2Rate, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -783,6 +787,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoSpringDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDiffuse", 0.60)));
       block.tapeEchoWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWidth", 1.0)));
       block.tapeEchoDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDetune", 0.5)));
+      // TLChorus (all 0..1; the rates are a straight-Hz face).
+      block.tlChorusC1Enable = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tlChorusC1Enable", 1.0)));
+      block.tlChorusC2Enable = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tlChorusC2Enable", 0.0)));
+      block.tlChorusC1Rate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tlChorusC1Rate", 0.5)));
+      block.tlChorusC2Rate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tlChorusC2Rate", 0.83)));
       // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 150.0 / 1490.0)));
@@ -1043,6 +1052,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
       block.tapeEcho.setParams(block.tapeEchoParams());
+      block.tlChorus.setParams(block.tlChorusParams());
       block.rackDelay.setParams(block.rackDelayParams());
       block.rackReverb.setParams(block.rackReverbParams());
       if (block.effectKind == EffectKind::StudioReverb)
