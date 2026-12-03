@@ -976,26 +976,30 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   // user nudge (modes 1/8) sets the max at mean+2.5; the min is a plate mode
   // (Rich Plate 16) ~0.15 dB below the mean from the pre-existing flatten
   // residual (the 16 non-hall kModeGain entries are pinned, per the batch
-  // spec), so the achievable spread is ~2.65 dB, not the 2.5 dB the nudge
-  // alone implies. Gate at 2.7 dB to catch a real level regression while
-  // staying above the deterministic 2.65.
-  EXPECT_LE(spreadDb, 2.7)
-      << "mode RMS spread " << spreadDb << " dB exceeds the 2.7 dB gate";
+  // spec) and -2.5 dB for Modal Plate (7) (reads loud at equal RMS), so the
+  // achievable spread is ~5.0 dB (the +2.5 high nudge minus the -2.5 low
+  // nudge plus the ~0.15 flatten residual). Gate at 5.2 dB to catch a real
+  // level regression while staying above the deterministic 5.0.
+  EXPECT_LE(spreadDb, 5.2)
+      << "mode RMS spread " << spreadDb << " dB exceeds the 5.2 dB gate";
   // tone3000 (2026-12-01, re-flattened 2026-12-02 de-lush pass): per-mode
   // level targets. The kModeGain table probe-flattens ALL 21 modes to the
-  // pre-nudge mean (-34.2566 dBFS); the user perceptual nudge (Plate / Warm
-  // Plate read quiet at 100 % mix A/B) adds +2.5 dB on top for mode 1 (Plate)
-  // and mode 8 (Warm Plate). Every other mode (including Concert Hall 10, now
-  // flattened to the mean with no clamp residual) sits at the mean. Each mode
-  // must land within +/-0.5 dB of its target. The spread is printed for
-  // visibility only (it is ~2.5 dB by construction from the nudge).
+  // pre-nudge mean (-34.2566 dBFS); the user perceptual nudges add +2.5 dB
+  // for mode 1 (Plate) / 8 (Warm Plate) (they read quiet at 100 % mix A/B)
+  // and -2.5 dB for mode 7 (Modal Plate) (it reads loud at equal RMS). Every
+  // other mode (including Concert Hall 10, now flattened to the mean with no
+  // clamp residual) sits at the mean. Each mode must land within +/-0.5 dB of
+  // its target. The spread is printed for visibility only.
   const double preNudgeMeanDb = -34.2566;
   for (int m = 0; m < RackReverb::kNumModes; ++m) {
     // Per-mode offset from the mean: +2.5 dB for Plate (1) / Warm Plate (8)
-    // (the user perceptual nudge); 0 for the other 19.
+    // (the user perceptual nudge); -2.5 dB for Modal Plate (7) (it reads
+    // louder at equal RMS: concentrated pure-tank crest peaks); 0 for the rest.
     double offset = 0.0;
     if (m == 1 || m == 8)
       offset += 2.5;
+    if (m == 7)
+      offset -= 2.5;
     const double targetDb = preNudgeMeanDb + offset;
     const double measuredDb = 20.0 * std::log10(rms[m]);
     EXPECT_NEAR(measuredDb, targetDb, 0.5)

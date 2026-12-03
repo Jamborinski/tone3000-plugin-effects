@@ -291,7 +291,7 @@ static constexpr float kModeGain[21] = {
     0.997482f,  // 4 Ambient        -0.0219 dB
     1.185482f,  // 5 Hall           +1.4779 dB
     1.147453f,  // 6 Spring         +1.1947 dB
-    1.185482f,  // 7 Modal Plate    +1.4779 dB
+    0.88998f,  // 7 Modal Plate    -1.0128 dB (-2.5 nudge)
     1.40924f,  // 8 Warm Plate     +2.9797 dB (+2.5 nudge)
     0.938685f,  // 9 Rich Chamber   -0.5496 dB
     1.03630f,  // 10 Concert Hall  +0.3103 dB
