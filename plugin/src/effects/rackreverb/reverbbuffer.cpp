@@ -111,13 +111,13 @@ void SpringStage::prepare(double sampleRate)
     // coil fan, ~26 allpass stages of diffusion (was 1), and a shorter decay
     // (resonance 0.69 -> 0.64).
     constexpr float kSize = 0.70f;
-    constexpr float kResonance = 0.64f;
-    constexpr float kDamping = 0.41f;
+    constexpr float kResonance = 0.66f;  // slightly longer decay
+    constexpr float kDamping = 0.30f;  // more resonant / metallic (less damped)
     constexpr float kCoupling = 0.32f;
-    constexpr float kSpread = 0.80f;
+    constexpr float kSpread = 0.95f;  // more coil spread = more "boing" wobble
     constexpr float kPitch = 0.40f;
-    constexpr float kCoils = 0.50f;
-    constexpr float kStages = 0.10f;
+    constexpr float kCoils = 0.62f;  // 4->5 coils, more interactions
+    constexpr float kStages = 0.03f;  // 26->~8 allpass stages: less smoothing = more metallic, less rack-like
     constexpr float kModRate = 0.0f;
     constexpr float kModDepth = 0.0f;
 
