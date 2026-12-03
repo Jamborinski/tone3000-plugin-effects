@@ -1487,7 +1487,12 @@ void NodeView::resized() {
           || selB->effectKind == "rackreverb")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + kh + 20;
+  // June Chorus face: 10 knobs in 2 rows of 5 (same 26px row gap as rr/stRr/sr).
+  const bool juneStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "juneChorus"
+      && strip_->isVisible();
+  const int juneBand = juneStrip ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
