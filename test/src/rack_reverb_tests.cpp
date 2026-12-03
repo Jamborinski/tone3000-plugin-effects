@@ -793,6 +793,34 @@ static double bandPowerHighKHz(const std::vector<float>& sig) {
   return sumSq / static_cast<double>(n);  // power (RMS^2)
 }
 
+// tone3000 (hall fingerprint): generalized RBJ peaking band-pass power at an
+// arbitrary centre frequency. Same low-variance band-averaged measure as
+// bandPowerHighKHz, parameterised by f0/Q. Returns power (RMS^2) over the
+// whole signal.
+static double bandPowerAt(const std::vector<float>& sig, double f0, double Q) {
+  const double fs = static_cast<double>(kFs);
+  const double w0 = 2.0 * kPi * f0 / fs;
+  const double alpha = std::sin(w0) / (2.0 * Q);
+  const double a0 = 1.0 + alpha;
+  const double b0 = alpha / a0;
+  const double b2 = -alpha / a0;
+  const double a1 = (-2.0 * std::cos(w0)) / a0;
+  const double a2 = (1.0 - alpha) / a0;
+  double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+  double sumSq = 0.0;
+  int n = 0;
+  for (const float x : sig) {
+    const double x0 = static_cast<double>(x);
+    const double y0 = b0 * x0 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x0;
+    y2 = y1; y1 = y0;
+    sumSq += y0 * y0;
+    ++n;
+  }
+  if (n == 0) return 0.0;
+  return sumSq / static_cast<double>(n);
+}
+
 // tone3000 (per-mode modulation live test): render a mode THROUGH THE
 // WRAPPER (RackReverb::prepare + setParams + process) with the user's
 // modRate/modDepth knobs driven, so the A/B reflects what the UI drives --
@@ -1660,6 +1688,41 @@ TEST(RackReVerb, T60Report) {
               << " | tankGain " << md.tankLoopGain
               << " | late " << md.lateLevel
               << " | ref " << s.refDb << " dB\n";
+  }
+}
+
+// tone3000 (hall differentiation): fingerprint the four alternate halls so the
+// size/character axis can be measured. For each mode prints T60 (realized),
+// BRIGHT = 8k/125 tail-band ratio in dB (brightness), and EARLY = first-80 ms
+// RMS relative to the whole-render RMS in dB (front-vs-wash balance). The goal
+// is for the four to spread WIDELY on T60 + BRIGHT so they stop sounding like
+// the same room. Tail window = 100 ms..2.5 s (post-early-field).
+TEST(RackReVerb, HallFingerprint) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int modes[4] = {10, 17, 18, 19};
+  std::cout << "[hall-fp] mode | name | T60(s) | BRIGHT(8k/125 dB) | EARLY(dB)\n";
+  for (int m : modes) {
+    const auto ir = renderPlateImpulse(m);
+    const PlateTailStats s = plateTailStats(ir, m);
+    const double fs = static_cast<double>(kFs);
+    // Tail window 100 ms..2.5 s for the band ratio.
+    std::vector<float> tail(ir.begin() + static_cast<long>(0.10 * fs),
+                            ir.begin() + static_cast<long>(2.5 * fs));
+    const double lo = bandPowerAt(tail, 125.0, 1.0);
+    const double hi = bandPowerAt(tail, 8000.0, 1.0);
+    const double bright = 10.0 * std::log10(std::max(hi / lo, 1e-30));
+    // Early field: first 80 ms RMS vs whole-render RMS.
+    auto rms = [](const float* p, int n) {
+      double a = 0.0;
+      for (int i = 0; i < n; ++i) a += static_cast<double>(p[i]) * p[i];
+      return n ? std::sqrt(a / n) : 0.0;
+    };
+    const int earlyN = static_cast<int>(0.08 * fs);
+    const double early = rms(ir.data(), earlyN);
+    const double whole = rms(ir.data(), static_cast<int>(ir.size()));
+    const double earlyDb = 20.0 * std::log10(std::max(early / whole, 1e-30));
+    std::cout << "[hall-fp] " << m << " | " << RackReverb::modeName(m)
+              << " | " << s.t60S << " | " << bright << " | " << earlyDb << "\n";
   }
 }
 

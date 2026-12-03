@@ -80,7 +80,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      to match the beds) + dark 0.16667->0.25 (7.0k->7.5 kHz output LPF).
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-concerthall.md.
-    {25.0f, 7500.0f, 10, 0.84f, 0.72f, 2, 0.30f, 0.2f, 18.0f, 1.0f, 0.38f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.4f, 0.70f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
+    {38.0f, 7500.0f, 10, 0.72f, 0.72f, 2, 0.45f, 0.2f, 12.0f, 1.0f, 0.10f, 0.05f, 0.0f, 0.0f, 0.30f, 0.0f, 0.2f, 0.50f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
     // 11 — Lush Plate (renamed from "140 Plate" 2026-12-02; the new hybrid
     //      "140 Plate" is mode 20). TUNED TIER -- the classic EMT 140 plate.
     //      Same
@@ -181,7 +181,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      beds (9-bed set, 48 kHz, T60 0.12-5.50 s, median 2.12 s). M7-tuned
     //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/ir_mean_residual.py
     //      + BATCH-REPORT-oceanhall.md.
-    {25.0f, 8500.0f, 10, 0.86f, 0.82f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.20f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.50f, 0.40f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f},
+    {28.0f, 7500.0f, 10, 0.84f, 0.82f, 2, 0.20f, 0.2f, 14.0f, 1.0f, 0.55f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.45f, 0.40f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f},
     // 18 -- Large Hall (tone3000: TUNED TIER -- a big, bright-ish, expansive
     //      hall; the "60" in the pack name marks the longest-decay variant).
     //      The 10-comb hall body (mode 5) blended with a 64-line FDN diffusion
@@ -193,7 +193,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      Null-tuned against the user's "0.1 Large Hall" reference beds
     //      (7-bed set, 48 kHz, T60 0.80-7.43 s, median 2.79 s). M7-tuned tier;
     //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-largehall.md.
-    {25.0f, 8500.0f, 10, 0.86f, 0.85f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.45f, 0.08f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.40f, 1.0f, 0.0f, 0.0f, 0.0f, 1.5f},
+    {40.0f, 8500.0f, 10, 0.92f, 0.88f, 2, 0.12f, 0.2f, 26.0f, 1.0f, 0.42f, 0.08f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.40f, 1.0f, 0.0f, 0.0f, 0.0f, 1.5f},
     // 19 -- Medium Hall (tone3000: TUNED TIER -- a mid-size hall; sits between
     //      Hall (mode 5) and Large Hall (mode 18) in size). The 10-comb hall body
     //      (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and a
@@ -204,7 +204,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      "0.2 Medium Hall" reference beds (7-bed set, 48 kHz, T60 0.76-5.80 s,
     //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-mediumhall.md.
-    {25.0f, 8500.0f, 10, 0.84f, 0.75f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.40f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7},
+    {22.0f, 8500.0f, 10, 0.80f, 0.72f, 2, 0.30f, 0.2f, 13.0f, 1.0f, 0.15f, 0.08f, 0.55f, 0.0f, 0.45f, 0.0f, 0.40f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7f},
     // 20 — 140 Plate (HYBRID; the split-out EMT 140). The old pure-tank "140
     //      Plate" (mode 11) was renamed Lush Plate (DSP unchanged); this row is
     //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
@@ -294,16 +294,16 @@ static constexpr float kModeGain[21] = {
     1.185482f,  // 7 Modal Plate    +1.4779 dB
     1.40924f,  // 8 Warm Plate     +2.9797 dB (+2.5 nudge)
     0.938685f,  // 9 Rich Chamber   -0.5496 dB
-    0.645149f,  // 10 Concert Hall  -3.8068 dB
+    1.03630f,  // 10 Concert Hall  +0.3103 dB
     0.956864f,  // 11 Lush Plate    -0.3830 dB
     0.827313f,  // 12 Cathedral Space -1.6466 dB
     0.786122f,  // 13 Deep Ambience -2.0902 dB
     0.916136f,  // 14 B15 Spring    -0.7608 dB
     0.938685f,  // 15 Small Room    -0.5496 dB
     1.031454f,  // 16 Rich Plate    +0.2690 dB
-    0.79097f,  // 17 Ocean Hall    -2.0368 dB
+    0.81905f,  // 17 Ocean Hall    -1.7317 dB
     0.731434f,  // 18 Large Hall    -2.7165 dB
-    0.753694f,  // 19 Medium Hall   -2.4561 dB
+    0.91269f,  // 19 Medium Hall   -0.7943 dB
     0.878031f,  // 20 140 Plate     -1.1298 dB
 };
 
