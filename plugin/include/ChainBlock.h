@@ -20,7 +20,7 @@
 #include "PresetCalibration.hpp"
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
-#include "effects/tlchorus/TLChorus.h"
+#include "effects/junechorus/JuneChorus.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -45,7 +45,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, TLChorus, RackDelay, RackReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, RackDelay, RackReverb };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -65,7 +65,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::StudioReverb) return "studioreverb";
   if (kind == EffectKind::StudioCompressor) return "studioCompressor";
   if (kind == EffectKind::TapeEcho) return "tapeEcho";
-  if (kind == EffectKind::TLChorus) return "tlChorus";
+  if (kind == EffectKind::JuneChorus) return "juneChorus";
   if (kind == EffectKind::RackDelay) return "rackDelay";
   if (kind == EffectKind::RackReverb) return "rackreverb";
   return "delay";
@@ -89,7 +89,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "studioreverb") return EffectKind::StudioReverb;
   if (s == "studioCompressor") return EffectKind::StudioCompressor;
   if (s == "tapeEcho") return EffectKind::TapeEcho;
-  if (s == "tlChorus") return EffectKind::TLChorus;
+  if (s == "juneChorus") return EffectKind::JuneChorus;
   if (s == "rackDelay") return EffectKind::RackDelay;
   if (s == "rackreverb") return EffectKind::RackReverb;
   return EffectKind::Delay;
@@ -642,19 +642,28 @@ struct ChainBlock {
       tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse,
       tapeEchoWidth, tapeEchoDetune};
   }
-  // TLChorus (EffectKind::TLChorus): the dual-voice studio chorus (see
-  // TLChorus.h). All params normalised 0..1; the rates are a straight-Hz
+  // JuneChorus (EffectKind::JuneChorus): the dual-voice studio chorus (see
+  // JuneChorus.h). All params normalised 0..1; the rates are a straight-Hz
   // face (stored value = LFO Hz, floored at 0.05) so the defaults 0.5/0.83
-  // sit on the reference 0.5/0.83 Hz voices.
-  // ORDER MUST MATCH TLChorus::Params (positional).
-  double tlChorusC1Enable = 1.0;   // 0/1: voice 1 on/off
-  double tlChorusC2Enable = 0.0;   // 0/1: voice 2 on/off (off by default)
-  double tlChorusC1Rate = 0.5;     // 0..1 -> LFO Hz (0.5 = 0.5 Hz)
-  double tlChorusC2Rate = 0.83;    // 0..1 -> LFO Hz (0.83 = 0.83 Hz)
-  TLChorus::Params tlChorusParams() const {
-    // ORDER MUST MATCH TLChorus::Params exactly (positional):
-    // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate}.
-    return {tlChorusC1Enable, tlChorusC2Enable, tlChorusC1Rate, tlChorusC2Rate};
+  // sit on the reference 0.5/0.83 Hz voices. depth/time/tone/feedback/width
+  // reproduce the original constants at their defaults.
+  // ORDER MUST MATCH JuneChorus::Params (positional).
+  double juneChorusC1Enable = 1.0;   // 0/1: voice 1 on/off
+  double juneChorusC2Enable = 0.0;   // 0/1: voice 2 on/off (off by default)
+  double juneChorusC1Rate = 0.5;     // 0..1 -> LFO Hz (0.5 = 0.5 Hz)
+  double juneChorusC2Rate = 0.83;    // 0..1 -> LFO Hz (0.83 = 0.83 Hz)
+  double juneChorusDepth = 0.5;      // 0..1 modulation depth (0.5 = the original 0.3 amount)
+  double juneChorusTime = 0.35;      // 0..1 base delay (0.35 = 7.0 ms)
+  double juneChorusTone = 0.87;      // 0..1 LP cutoff (0.87 = 0.95)
+  double juneChorusFeedback = 0.0;   // 0..1 (0 = off)
+  double juneChorusWidth = 1.0;      // 0..1 (1 = full stereo, 0 = mono)
+  JuneChorus::Params juneChorusParams() const {
+    // ORDER MUST MATCH JuneChorus::Params exactly (positional):
+    // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate,
+    //  depth, time, tone, feedback, width}.
+    return {juneChorusC1Enable, juneChorusC2Enable, juneChorusC1Rate, juneChorusC2Rate,
+            juneChorusDepth, juneChorusTime, juneChorusTone,
+            juneChorusFeedback, juneChorusWidth};
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
@@ -1013,7 +1022,7 @@ struct ChainBlock {
   StudioReverb studioReverb;
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
-  TLChorus tlChorus;
+  JuneChorus juneChorus;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;
@@ -1054,7 +1063,7 @@ struct ChainBlock {
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);
-    tlChorus.setLane(lane);
+    juneChorus.setLane(lane);
     rackDelay.setLane(lane);
     oceanReverb.setLane(lane);
     springReverb.setLane(lane);

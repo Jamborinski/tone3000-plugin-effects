@@ -9,7 +9,7 @@
 
 #include "RackDelay.h"
 #include "TapeEcho.h"
-#include "TLChorus.h"
+#include "JuneChorus.h"
 #include "ChainBlock.h"
 #include "Processor.h"
 #include "model/ChainState.h"
@@ -1915,7 +1915,7 @@ TEST(RackDelayTest, FullProcessorLoadedNoiseAndBits24ReachDspOnBoot) {
 }
 
 // ---------------------------------------------------------------------------
-// TL Chorus (EffectKind::TLChorus): the dual-voice studio chorus. Exercises
+// June Chorus (EffectKind::JuneChorus): the dual-voice studio chorus. Exercises
 // the engine directly: the wet is NON-silent when voice 1 is on, EXACTLY
 // silent when both voices are gated off, and the LFO rate is audible (a
 // different rate shifts the read position -> a measurably different wet).
@@ -1934,7 +1934,7 @@ std::vector<float> tlSine(int ms) {
 // Push `in` through the engine in 512-sample blocks the way the chain does:
 // a 2-channel buffer is the mono-chain lane, so both channels carry the same
 // signal (the engine averages them and writes the wet to both identically).
-std::vector<float> tlPipe(TLChorus& c, const std::vector<float>& in) {
+std::vector<float> tlPipe(JuneChorus& c, const std::vector<float>& in) {
   std::vector<float> out(in.size(), 0.0f);
   juce::AudioBuffer<float> buf(2, kBlock);
   for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
@@ -1960,8 +1960,8 @@ float tlPeak(const std::vector<float>& v) {
 }
 
 // Voice 1 on/off + its rate; voice 2 stays off (the default).
-TLChorus::Params tlParams(double c1Enable, double c1Rate) {
-  TLChorus::Params p;
+JuneChorus::Params tlParams(double c1Enable, double c1Rate) {
+  JuneChorus::Params p;
   p.chorus1Enable = c1Enable;
   p.chorus2Enable = 0.0;
   p.chorus1Rate = c1Rate;
@@ -1974,8 +1974,8 @@ TLChorus::Params tlParams(double c1Enable, double c1Rate) {
 // (1) prepare() + process() run without crash and the wet is NON-silent with
 // voice 1 on: the 7 ms delay line fills after ~336 samples, so the steady
 // state of a 0.5-amplitude 440 Hz input is a ~0.7-amplitude modulated wet.
-TEST(TLChorusTest, WetIsNonSilentWhenChorus1On) {
-  TLChorus c;
+TEST(JuneChorusTest, WetIsNonSilentWhenChorus1On) {
+  JuneChorus c;
   c.prepare(kFs);
   c.setParams(tlParams(1.0, 0.5));
   const auto out = tlPipe(c, tlSine(200));
@@ -1987,8 +1987,8 @@ TEST(TLChorusTest, WetIsNonSilentWhenChorus1On) {
 
 // (2) Both voices gated off -> the side sum is exactly 0 (the DC block is only
 // ticked on enabled voices), so the wet must be (near-)silent.
-TEST(TLChorusTest, WetIsSilentWhenBothVoicesOff) {
-  TLChorus c;
+TEST(JuneChorusTest, WetIsSilentWhenBothVoicesOff) {
+  JuneChorus c;
   c.prepare(kFs);
   c.setParams(tlParams(0.0, 0.5));  // voice 1 off; voice 2 off by default
   const auto out = tlPipe(c, tlSine(200));
@@ -1999,9 +1999,9 @@ TEST(TLChorusTest, WetIsSilentWhenBothVoicesOff) {
 // different rate -> the wet is measurably different. 0.5 Hz vs 0.83 Hz diverge
 // the read pointer by ~26 samples over 200 ms (a 440 Hz period is ~109
 // samples), so the two runs' outputs are a phase-shifted pair.
-TEST(TLChorusTest, RateChangesTheWet) {
+TEST(JuneChorusTest, RateChangesTheWet) {
   const auto in = tlSine(200);
-  TLChorus a, b;
+  JuneChorus a, b;
   a.prepare(kFs);
   b.prepare(kFs);
   a.setParams(tlParams(1.0, 0.5));

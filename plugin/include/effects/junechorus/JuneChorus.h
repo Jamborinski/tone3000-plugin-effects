@@ -5,7 +5,7 @@
 #include <vector>
 
 /**
- * TLChorus: a ChainBlockType::EFFECT block (EffectKind::TLChorus).
+ * JuneChorus: a ChainBlockType::EFFECT block (EffectKind::JuneChorus).
  *
  * A dual-voice studio chorus: two independent chorus voices, each a
  * circular delay line
@@ -39,13 +39,18 @@
  * face (the stored value IS the Hz, floored at 0.05) so the defaults
  * 0.5 / 0.83 sit exactly on the 0.5 / 0.83 Hz voices.
  */
-class TLChorus {
+class JuneChorus {
  public:
   struct Params {
     double chorus1Enable = 1.0;  // 0/1: voice 1 on/off
     double chorus2Enable = 0.0;  // 0/1: voice 2 on/off (off by default)
     double chorus1Rate = 0.5;    // 0..1 -> LFO Hz (straight Hz face; 0.5 = 0.5 Hz)
     double chorus2Rate = 0.83;   // 0..1 -> LFO Hz (straight Hz face; 0.83 = 0.83 Hz)
+    double depth = 0.5;     // 0..1 modulation depth; 0.5 reproduces the original 0.3 LFO amount
+    double time = 0.35;     // 0..1 base delay; 0.35 gives 7.0 ms (the original)
+    double tone = 0.87;     // 0..1 low-pass cutoff; 0.87 gives 0.95 (the original)
+    double feedback = 0.0;  // 0..1; 0 = off (the original)
+    double width = 1.0;     // 0..1; 1 = full stereo (the original), 0 = mono
   };
 
   void prepare(double sampleRate);
@@ -71,7 +76,8 @@ class TLChorus {
     std::vector<float> line;  // the circular delay line (zeroed in prepare)
     int length = 0;           // samples (delayMs * sr * 0.001 * 2)
     int writePos = 0;         // next write slot (starts at length-1)
-    float delaySamples = 0.0f;  // delayMs * sr * 0.001 (the 7 ms base in samples)
+    float delaySamples = 0.0f;  // timeMs * sr * 0.001 (7 ms at the default)
+    float lastOut = 0.0f;     // the last raw line read (the feedback loop tap)
     float lfoPhase = 0.0f;
     float lfoStep = 0.0f;     // 4 * rateHz / sampleRate
     float lfoSign = 1.0f;
@@ -86,10 +92,11 @@ class TLChorus {
     float outputs = 0.0f;
   };
 
-  // The 7 ms base delay line (both voices share the base delay).
-  static constexpr double kDelayMs = 7.0;
+  // The base delay law: timeMs = 1.0 + time*(120/7) -> 7.0 ms at the 0.35
+  // default; the delay lines are allocated for kMaxDelayMs (20 ms) in
+  // prepare() so the Time knob never reallocates.
+  static constexpr double kMaxDelayMs = 20.0;
   static constexpr float kWetGain = 1.4f;  // the fixed wet gain
-  static constexpr float kLpCutoff = 0.95f;  // the 1-pole LP cutoff
   static constexpr float kDcCutoff = 0.01f;  // the wet-sum DC-block cutoff
 
   // voices_[side][voice]: side 0 = the L phases (c1 1.0 / c2 0.0), side 1 =
@@ -101,13 +108,18 @@ class TLChorus {
   // --- Control values (mapped from Params in setParams()) ---
   int lane_ = 0;
   int enable_[2] = {1, 0};  // voice 1 / 2 on/off
+  float modAmt_ = 0.30f;    // depth*0.6 (0.30 at the 0.5 default = the original)
+  float pairCoef_ = 0.40f;  // 1.0 - 2.0*modAmt_ (0.40 at the default = the original)
+  float lpCutoff_ = 0.95f;  // 0.682 + 0.308*tone (0.95 at the 0.87 default)
+  float fb_ = 0.0f;         // feedback*0.6 (0 at the default = the original)
   Params params_;
   double sampleRate_ = 48000.0;
   bool prepared_ = false;
 
   // Triangle LFO: +-1, 4*rate steps per second.
   static float nextLfo(Voice& v);
-  // Voice read: interp + DC + LP, then write.
-  static float processVoice(Voice& v, float in);
+  // Voice read: interp + DC + LP, then write. Non-static: it uses the
+  // setParams()-mapped modAmt_/pairCoef_/lpCutoff_/fb_ control values.
+  float processVoice(Voice& v, float in);
   static void dcTick(DCBlock& b, float* sample);
 };

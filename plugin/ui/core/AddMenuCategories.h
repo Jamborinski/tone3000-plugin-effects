@@ -52,7 +52,7 @@ inline const std::vector<EffectMenuCategory>& effectMenuCategories() {
       {"Modulation", help::Key::addEffectsCatModulation,
        {{"chorus", help::Key::addEffectChorus},
         {"tremolo", help::Key::addEffectTremolo},
-        {"tlChorus", help::Key::addEffectTLChorus}}},
+        {"juneChorus", help::Key::addEffectJuneChorus}}},
       {"Dynamics", help::Key::addEffectsCatDynamics,
        {{"compressor", help::Key::addEffectCompressor},
         {"fetCompressor", help::Key::addEffectFetCompressor},

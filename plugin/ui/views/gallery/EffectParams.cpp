@@ -195,15 +195,26 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::convWidth(), "tapeEchoWidth", "Width", b.tapeEchoWidth,
          help::Key::tapeEchoWidth},
     };
-  if (k == "tlChorus")
+  if (k == "juneChorus")
     return {
-        // Dual-voice studio chorus (see TLChorus.h): the two voice LFO-rate
-        // knobs (stored 0..1, straight-Hz face; the C1/C2 enable toggles
-        // ride the tile face, not as knobs).
-        {&scales::fraction01(), "tlChorusC1Rate", "Rate 1", b.tlChorusC1Rate,
-         help::Key::tlChorusC1Rate},
-        {&scales::fraction01(), "tlChorusC2Rate", "Rate 2", b.tlChorusC2Rate,
-         help::Key::tlChorusC2Rate},
+        // Dual-voice studio chorus (see JuneChorus.h): the two voice LFO-rate
+        // knobs (stored 0..1, straight-Hz face) + the shared controls
+        // (depth/time/tone/feedback/width, all 0..1). The M1/M2 enable
+        // toggles ride the tile face, not as knobs.
+        {&scales::fraction01(), "juneChorusC1Rate", "Rate 1", b.juneChorusC1Rate,
+         help::Key::juneChorusC1Rate},
+        {&scales::fraction01(), "juneChorusC2Rate", "Rate 2", b.juneChorusC2Rate,
+         help::Key::juneChorusC2Rate},
+        {&scales::fraction01(), "juneChorusDepth", "Depth", b.juneChorusDepth,
+         help::Key::juneChorusDepth},
+        {&scales::fraction01(), "juneChorusTime", "Time", b.juneChorusTime,
+         help::Key::juneChorusTime},
+        {&scales::fraction01(), "juneChorusTone", "Tone", b.juneChorusTone,
+         help::Key::juneChorusTone},
+        {&scales::fraction01(), "juneChorusFeedback", "Fb", b.juneChorusFeedback,
+         help::Key::juneChorusFeedback},
+        {&scales::fraction01(), "juneChorusWidth", "Width", b.juneChorusWidth,
+         help::Key::juneChorusWidth},
     };
   if (k == "rackDelay")
     return {

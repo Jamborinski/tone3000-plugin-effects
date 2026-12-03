@@ -1,12 +1,12 @@
-#include "TLChorus.h"
+#include "JuneChorus.h"
 
 #include <cmath>
 
 //==============================================================================
-// TLChorus — the dual-voice studio chorus
+// JuneChorus — the dual-voice studio chorus
 //==============================================================================
 
-float TLChorus::nextLfo(Voice& v) {
+float JuneChorus::nextLfo(Voice& v) {
   // Triangle LFO: phase walks +-1, 4*rate per second.
   if (v.lfoPhase >= 1.0f) {
     v.lfoSign = -1.0f;
@@ -17,13 +17,17 @@ float TLChorus::nextLfo(Voice& v) {
   return v.lfoPhase;
 }
 
-float TLChorus::processVoice(Voice& v, float in) {
+float JuneChorus::processVoice(Voice& v, float in) {
   if (v.length <= 0)
     return 0.0f;
 
-  // Get delay time (the LFO sweeps +-30 % around +40 % of the base delay).
+  // Get delay time: the LFO sweeps +-modAmt_ around pairCoef_ of the base
+  // delay (at the defaults modAmt_ 0.30 / pairCoef_ 0.40 this is the
+  // original's +-30 % around +40 %). The read offset never exceeds
+  // (pairCoef_ + modAmt_) = 1.0 - modAmt_ <= 1.0 base delays, so the line
+  // (allocated for 2x the 20 ms max) always covers it.
   const float offset =
-      (nextLfo(v) * 0.3f + 0.4f) * v.delaySamples;
+      (nextLfo(v) * modAmt_ + pairCoef_) * v.delaySamples;
 
   // Compute the largest read pointer based on the offset. If the pointer is
   // before the first delay-line location, wrap around the end point.
@@ -35,37 +39,42 @@ float TLChorus::processVoice(Voice& v, float in) {
     prevPos += v.length;
 
   const float frac = offset - std::floor(offset);
-  float out = v.line[static_cast<size_t>(prevPos)] +
-              v.line[static_cast<size_t>(readPos)] * (1.0f - frac) -
-              (1.0f - frac) * v.z1;
+  const float raw = v.line[static_cast<size_t>(prevPos)] +
+                    v.line[static_cast<size_t>(readPos)] * (1.0f - frac);
+  float out = raw - (1.0f - frac) * v.z1;
   v.z1 = out;
 
-  // Low pass (the 1-pole with the cutoff^4 rolloff, cutoff 0.95).
-  const float p = (kLpCutoff * 0.98f) * (kLpCutoff * 0.98f) *
-                  (kLpCutoff * 0.98f) * (kLpCutoff * 0.98f);
+  // Low pass (the 1-pole with the cutoff^4 rolloff; 0.95 at the default).
+  const float c = lpCutoff_ * 0.98f;
+  const float p = c * c * c * c;
   v.lpOut = (1.0f - p) * out + p * v.lpOut;
   out = v.lpOut;
 
-  // Write the input sample to the delay line and advance the write pointer.
-  v.line[static_cast<size_t>(v.writePos)] = in;
+  // Write the input + the feedback loop into the delay line and advance the
+  // write pointer. fb_ 0 (the default) is a no-op: lineInput == in.
+  const float lineInput = in + fb_ * v.lastOut;
+  v.line[static_cast<size_t>(v.writePos)] = lineInput;
   v.writePos = (v.writePos + 1 >= v.length) ? 0 : v.writePos + 1;
+  v.lastOut = raw;  // the feedback tap: the line read this sample
   return out;
 }
 
-void TLChorus::dcTick(DCBlock& b, float* sample) {
+void JuneChorus::dcTick(DCBlock& b, float* sample) {
   // DCBlock (cutoff 0.01 on the wet sum).
   b.outputs = *sample - b.inputs + (0.999f - kDcCutoff * 0.4f) * b.outputs;
   b.inputs = *sample;
   *sample = b.outputs;
 }
 
-void TLChorus::prepare(double sampleRate) {
+void JuneChorus::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
-  // Line length: floor(delayMs * sr * 0.001) * 2 (the extra
-  // point aids the interpolation).
+  // Line length: floor(kMaxDelayMs * sr * 0.001) * 2, allocated for the MAX
+  // Time (20 ms) so the Time knob never reallocates; setParams() sets each
+  // voice's current delaySamples. The extra x2 headroom aids the
+  // interpolation.
   const int length =
-      static_cast<int>(std::floor(kDelayMs * sampleRate_ / 1000.0)) * 2;
+      static_cast<int>(std::floor(kMaxDelayMs * sampleRate_ / 1000.0)) * 2;
   if (length > 0) {
     for (auto& side : voices_)
       for (auto& v : side) {
@@ -74,7 +83,6 @@ void TLChorus::prepare(double sampleRate) {
         // Set the write pointer to the end of the line: it ensures the
         // interpolation works correctly to produce the first non-zero sample.
         v.writePos = length - 1;
-        v.delaySamples = static_cast<float>(kDelayMs * sampleRate_ / 1000.0);
       }
   }
 
@@ -83,7 +91,7 @@ void TLChorus::prepare(double sampleRate) {
   prepared_ = true;
 }
 
-void TLChorus::reset() {
+void JuneChorus::reset() {
   for (int side = 0; side < 2; ++side)
     for (int k = 0; k < 2; ++k) {
       Voice& v = voices_[static_cast<size_t>(side)][static_cast<size_t>(k)];
@@ -93,19 +101,25 @@ void TLChorus::reset() {
       v.lfoSign = 1.0f;
       v.z1 = 0.0f;
       v.lpOut = 0.0f;
+      v.lastOut = 0.0f;  // the feedback loop state
       DCBlock& b = dcBlocks_[static_cast<size_t>(side)][static_cast<size_t>(k)];
       b.inputs = b.outputs = 0.0f;
     }
 }
 
-void TLChorus::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
+void JuneChorus::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
 
-void TLChorus::setParams(const Params& in) {
+void JuneChorus::setParams(const Params& in) {
   Params p = in;
   p.chorus1Enable = p.chorus1Enable >= 0.5 ? 1.0 : 0.0;
   p.chorus2Enable = p.chorus2Enable >= 0.5 ? 1.0 : 0.0;
   p.chorus1Rate = juce::jlimit(0.0, 1.0, p.chorus1Rate);
   p.chorus2Rate = juce::jlimit(0.0, 1.0, p.chorus2Rate);
+  p.depth = juce::jlimit(0.0, 1.0, p.depth);
+  p.time = juce::jlimit(0.0, 1.0, p.time);
+  p.tone = juce::jlimit(0.0, 1.0, p.tone);
+  p.feedback = juce::jlimit(0.0, 1.0, p.feedback);
+  p.width = juce::jlimit(0.0, 1.0, p.width);
   params_ = p;
 
   const double sr = sampleRate_ > 0.0 ? sampleRate_ : 48000.0;
@@ -120,19 +134,45 @@ void TLChorus::setParams(const Params& in) {
   enable_[0] = (p.chorus1Enable >= 0.5) ? 1 : 0;
   enable_[1] = (p.chorus2Enable >= 0.5) ? 1 : 0;
 
+  // Depth: the LFO amount 0.3 at the 0.5 default (modAmount = depth*0.6)
+  // and the read-position pair coefficient 0.4 (1.0 - 2.0*modAmount) --
+  // together they reproduce the original (lfo*0.3 + 0.4) law bit-for-bit at
+  // the defaults. modAmount 0 = a static read at the full base delay.
+  modAmt_ = static_cast<float>(p.depth * 0.6);
+  pairCoef_ = 1.0f - 2.0f * modAmt_;
+
+  // Time: 0..1 -> 1..18.14 ms (1.0 + time*120/7 = 7.0 ms at the 0.35
+  // default); the lines are sized for the 20 ms max in prepare().
+  const double timeMs = 1.0 + p.time * (120.0 / 7.0);
+
+  // Tone: 0..1 -> 0.682..0.99 LP cutoff (0.95 at the 0.87 default).
+  lpCutoff_ = 0.682f + 0.308f * static_cast<float>(p.tone);
+
+  // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off).
+  fb_ = static_cast<float>(p.feedback * 0.6);
+
   // Phase law: voice 1 = L 1.0 / R 0.0, voice 2 = L 0.0 /
-  // R 1.0 (lfoPhase starts at phase*2-1).
+  // R 1.0 (lfoPhase starts at phase*2-1). Width lerps the R-side start
+  // phases toward the L-side phases: 1.0 = the original opposite phases,
+  // 0.0 = the same phases on both sides (mono).
+  const float w = static_cast<float>(p.width);
   voices_[0][0].lfoPhase = 1.0f;
-  voices_[1][0].lfoPhase = -1.0f;
+  voices_[1][0].lfoPhase = 1.0f - 2.0f * w;   // w=1 -> -1 (original), w=0 -> +1 (mono)
   voices_[0][1].lfoPhase = -1.0f;
-  voices_[1][1].lfoPhase = 1.0f;
+  voices_[1][1].lfoPhase = 2.0f * w - 1.0f;   // w=1 -> +1 (original), w=0 -> -1 (mono)
   voices_[0][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
   voices_[1][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
   voices_[0][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
   voices_[1][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
+
+  // The current base delay in samples (7 ms at the default).
+  const float delaySamples = static_cast<float>(timeMs * sr / 1000.0);
+  for (auto& side : voices_)
+    for (auto& v : side)
+      v.delaySamples = delaySamples;
 }
 
-void TLChorus::process(juce::AudioBuffer<float>& buffer) {
+void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
   if (!prepared_ || sampleRate_ <= 0.0)
     return;
 

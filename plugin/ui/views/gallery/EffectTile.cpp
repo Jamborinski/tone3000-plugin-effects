@@ -214,7 +214,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                            block.effectKind == "bbdDelay" ||
                            block.effectKind == "tapeEcho")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
-                          : block.effectKind == "tlChorus" ? 2
+                          : (block.effectKind == "juneChorus")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 7) // 2-row face: 7 knobs (Rate1/Rate2/Depth/Time/Tone/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
                              : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
@@ -629,25 +630,25 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
-  if (block_.effectKind == "tlChorus") {
-    // Dual-voice studio chorus (see TLChorus.h). Two 0/1 toggle buttons:
-    // C1/C2 gate the two triangle-LFO chorus voices (the Rate 1/Rate 2 knobs
+  if (block_.effectKind == "juneChorus") {
+    // Dual-voice studio chorus (see JuneChorus.h). Two 0/1 toggle buttons:
+    // M1/M2 gate the two triangle-LFO chorus voices (the Rate 1/Rate 2 knobs
     // ride the face via paramsFor). Same pattern as mbcToggle_/syncToggle_
     // (setClickingTogglesState + setBlockParam).
-    juce::TextButton* btns[2] = {&tlChogC1_, &tlChogC2_};
-    const char* const labels[2] = {"C1", "C2"};
-    const char* params[2] = {"tlChorusC1Enable", "tlChorusC2Enable"};
-    const help::Key keys[2] = {help::Key::tlChorusC1Enable,
-                               help::Key::tlChorusC2Enable};
+    juce::TextButton* btns[2] = {&juneTogC1_, &juneTogC2_};
+    const char* const labels[2] = {"M1", "M2"};
+    const char* params[2] = {"juneChorusC1Enable", "juneChorusC2Enable"};
+    const help::Key keys[2] = {help::Key::juneChorusC1Enable,
+                               help::Key::juneChorusC2Enable};
     auto getVal = [this](int i) {
-      return i == 0 ? this->block_.tlChorusC1Enable
-                    : this->block_.tlChorusC2Enable;
+      return i == 0 ? this->block_.juneChorusC1Enable
+                    : this->block_.juneChorusC2Enable;
     };
     auto setVal = [this](int i, double v) {
       if (i == 0)
-        this->block_.tlChorusC1Enable = v;
+        this->block_.juneChorusC1Enable = v;
       else
-        this->block_.tlChorusC2Enable = v;
+        this->block_.juneChorusC2Enable = v;
     };
     for (int i = 0; i < 2; ++i) {
       btns[i]->setButtonText(labels[i]);
@@ -1090,12 +1091,12 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
-  const bool isTLChorus = block_.effectKind == "tlChorus";
+  const bool isJuneChorus = block_.effectKind == "juneChorus";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
            : isTapeEcho ? "Tape Echo"
-           : isTLChorus ? "TL Chorus"
+           : isJuneChorus ? "June Chorus"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
            : isRackReverb ? "Rack Reverb"
@@ -1108,7 +1109,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
                   : isBbdDelay ? help::Key::effectBbdDelay
-                  : isTLChorus ? help::Key::effectTLChorus
+                  : isJuneChorus ? help::Key::effectJuneChorus
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
                   : isRackReverb ? help::Key::effectRackReverb
@@ -1142,10 +1143,10 @@ void EffectTile::setBlock(const ChainItem& block) {
     tapeTogRev_.setToggleState(block_.tapeEchoRev >= 0.5, juce::dontSendNotification);
     tapeTogSync_.setToggleState(block_.tapeEchoSync >= 0.5, juce::dontSendNotification);
   }
-  if (block_.effectKind == "tlChorus") {
+  if (block_.effectKind == "juneChorus") {
     // Resync the two voice-enable toggle buttons from the block.
-    tlChogC1_.setToggleState(block_.tlChorusC1Enable >= 0.5, juce::dontSendNotification);
-    tlChogC2_.setToggleState(block_.tlChorusC2Enable >= 0.5, juce::dontSendNotification);
+    juneTogC1_.setToggleState(block_.juneChorusC1Enable >= 0.5, juce::dontSendNotification);
+    juneTogC2_.setToggleState(block_.juneChorusC2Enable >= 0.5, juce::dontSendNotification);
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -2033,6 +2034,7 @@ void EffectTile::resized() {
   const bool studioCompressorFull = studioCompressor && !compact_;
   const bool studioReverb = block_.effectKind == "studioreverb";
   const bool studioReverbFull = studioReverb && !compact_;
+  const bool juneChorusFull = (block_.effectKind == "juneChorus") && !compact_;
   if (delay)
     syncToggle_.setBounds(28, 4, compact_ ? 30 : 36, 20);
   if (block_.effectKind == "reverb" && !compact_) {
@@ -2074,11 +2076,11 @@ void EffectTile::resized() {
         togs[i]->setBounds(3 + i * 26, 44, 25, 26);
     }
   }
-  if (block_.effectKind == "tlChorus") {
-    // Two C1/C2 voice-enable toggles where the mode selector was: the same
+  if (block_.effectKind == "juneChorus") {
+    // Two M1/M2 voice-enable toggles where the mode selector was: the same
     // slots as the tape-echo row (full: y=44 25-px cells from x=3; compact:
     // 16-px header cells from x=28).
-    juce::TextButton* togs[2] = {&tlChogC1_, &tlChogC2_};
+    juce::TextButton* togs[2] = {&juneTogC1_, &juneTogC2_};
     for (int i = 0; i < 2; ++i) {
       if (compact_)
         togs[i]->setBounds(28 + i * 16, 4, 16, 20);
@@ -2171,7 +2173,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 5 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2281,6 +2283,15 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Input
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Bass
     knobE_.setBounds(x, row1Y, colW, knobH);               // Treble
+  } else if (juneChorusFull) {
+    // 5-col june chorus face: row 1 = Mix | Rate 1 | Rate 2 | Depth | Time
+    // (the ps list binds slots in order; the M1/M2 enable toggles sit in the
+    // y=44 header band, the tapeEcho pattern). Row 2 = In | Tone | Fb | Width | Out.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rate 1
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rate 2
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
+    knobD_.setBounds(x, row1Y, colW, knobH);               // Time
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2361,6 +2372,12 @@ void EffectTile::resized() {
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Rev
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Wow
     knobG_.setBounds(x, row2Y, colW, knobH);               // Age
+  } else if (juneChorusFull) {
+    // 5-col june chorus face row 2: In | Tone | Fb | Width | Out (the ps
+    // list binds slots in order; In/Out bracket the row).
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Tone
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Feedback
+    modKnob_.setBounds(x, row2Y, colW, knobH);             // Width
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC
