@@ -1,40 +1,40 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e3b260ae1f41700a7676ddba45db561c854d968cebdfada74cbb6794f74405ff",
+  "pageVersion": "sha256:dc2bf4b4df78ffc208dafe9235a9463f4c107c58d102eb0109782f0b37c2668b",
   "claims": [
     {
       "id": "claim_76548d91926a4f16a623991162193cc6",
-      "statement": "Rack ReVerb is a 16-mode algorithmic reverb block (effectKind \"rackreverb\") whose engine is a vendored, extended port of the WetReverb VST3 core (Yonie::ReverbBuffer, MIT, third_party/WetReverb/): a 24 kHz internal-rate line with 12-bit TPDF quantization, parallel comb bank (4-12 slots re-armed per mode) + series allpass, early-reflection stage (patterns 0-4), 100% wet. The wrapper (plugin/src/effects/rackreverb/RackReverb.cpp) chunks process() into <= 8192-sample pieces because the engine clamps processStereo to maxHost=8192 (stateful engine, so chunking is sample-identical). Extension stages added over the original: figure-8 HallTank (Dattorro-style cross-coupled tanks with modulated allpass, per-tank loop gain, bounded LFOs), a 2-loop spring stage, FDN shimmer, LowMidFill (250 Hz peaking stage that closes comb low-mid dips), and per-mode morph gates for each stage.",
+      "statement": "Rack ReVerb is a 21-mode algorithmic reverb block (effectKind \"rackreverb\", kNumModes = 21, default mode Hall index 5) whose engine is a vendored, extended port of the WetReverb VST3 core (Yonie::ReverbBuffer, MIT, third_party/WetReverb/): a 24 kHz internal-rate line with 12-bit TPDF quantization, parallel comb bank (4-12 slots re-armed per mode) + series allpass, early-reflection stage (patterns 0-4), 100% wet. The wrapper (plugin/src/effects/rackreverb/RackReverb.cpp) chunks process() into <= 8192-sample pieces because the engine clamps processStereo to maxHost=8192 (stateful engine, so chunking is sample-identical). Extension stages added over the original: figure-8 HallTank (Dattorro-style cross-coupled tanks with modulated allpass, per-tank loop gain, bounded LFOs, and an ap2b diffusion stage added to kill pure-tank tail beeping), a coil-like spring stage (de-delayed 2026-12-02: 4-5 coils, ~0.03 allpass smoothing stages, metallic top), FDN shimmer, LowMidFill (250 Hz peaking stage), per-mode spectral levers (comb-feedback PEQ, comb gain taper, post-tank HF shelf, drive), and per-mode morph gates for each stage.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackreverb/reverbbuffer.h",
-          "version": "repo-file-v1:sha256:bb5d7b98134129e842b9be7d40883e7db3a2c282ed8ef371cfd84a0ce1ea53d0"
+          "version": "repo-file-v1:sha256:8ad8c6dd586881f70c99f87fa94dd66b8beca2c046f4618f972685e7c72b50dc"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+          "version": "repo-file-v1:sha256:af6f5160d33b5f937fccf2e598b7cef3968637de77e682afadc0bd8068536b4b"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:d881607a96011704dbc3e76b9c679dbee710b1de706fcb81ca94f40213e4e2cf"
+          "version": "repo-file-v1:sha256:3b8479dd7d49c8cd7d73ae47fdf4e85fde158b76787483f38dcec61e9abc5243"
         }
       ]
     },
     {
       "id": "claim_f92584f753d24f86ac370d7936ba794c",
-      "statement": "The 16-mode table (MODES in RackReverb.cpp, 18 fields per row: preDelayMs/hfDampHz/numCombs/feedback/allpassFb/earlyPattern/earlyLevel/lateLevel/baseDelayMs/fillLevel/dark/hp/fdnLevel/shimmerLevel/hallTankLevel/springLevel/sizeLevel/tankLoopGain) is: 0 Room, 1 Plate, 2 Chamber, 3 Cathedral, 4 Ambient, 5 Hall, 6 Spring (7 base) + 7 Modal Plate, 8 Warm Plate (null-matched to the user's CD Plate A/B IR beds), 9 Rich Chamber, 10 Concert Hall, 11 140 Plate, 12 Cathedral Space, 13 Deep Ambience, 14 B15 Spring (null-matched to a NEVO BX15 3.5 s spring), 15 Small Room (7 IR-null-matched tuned modes, beds in research/ir-refs/). Mode is a preset-loader: changing it re-seeds the nine mapped DSP fields; knobs stay free afterward. The UI mode menu is 7 family columns (Room/Plate/Chamber/Hall/Cathedral/Ambience/Spring) via ContextMenu Column/RowBox; the Plate column order is Plate/Modal Plate/140 Plate/Warm Plate (modes 1/7/11/8).",
+      "statement": "The 21-mode table (MODES in RackReverb.cpp; base rows carry 23 fields preDelayMs/hfDampHz/numCombs/feedback/allpassFb/earlyPattern/earlyLevel/lateLevel/baseDelayMs/baseDelayScale/dark/hp/fdnLevel/shimmerLevel/hallTankLevel/springLevel/fillLevel/tankLoopGain/tankDelayScale/combModRate/combModDepth/fdnLfoLevel/stereoSpread, and the hybrid-plate rows append the spectral levers combPeakHz/Q/Db/combTaper/tankHfShelfHz/Db/drive) is: 0 Room, 1 Plate, 2 Chamber, 3 Cathedral, 4 Ambient, 5 Hall, 6 Spring (7 base) + 7 Modal Plate, 8 Warm Plate, 9 Rich Chamber, 10 Concert Hall, 11 Lush Plate (renamed from 140 Plate), 12 Cathedral Space, 13 Deep Ambience, 14 B15 Spring, 15 Small Room, 16 Rich Plate, 17 Ocean Hall, 18 Large Hall, 19 Medium Hall, 20 140 Plate (hybrid comb+tank EMT). Mode is a preset-loader: changing it re-seeds the mapped DSP fields; knobs stay free afterward. The UI mode menu is an 8-column family layout (ContextMenu Column/RowBox): Room {0,15}, Plate {1,8}, Modal Plate {7,11,16,20}, Chamber {2,9}, Hall {5,10,17,18,19}, Cathedral {3,12}, Ambience {4,13}, Spring {6,14}.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+          "version": "repo-file-v1:sha256:af6f5160d33b5f937fccf2e598b7cef3968637de77e682afadc0bd8068536b4b"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+          "version": "repo-file-v1:sha256:c16454edee0bd46163feb3fff159e7eabc054b81969d2f5957ee0baacccbd99b"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.h",
-          "version": "repo-file-v1:sha256:31a5661e98f2b48661f4b20d19540b265828f3999a2ae80e7eac744ac4f590d5"
+          "version": "repo-file-v1:sha256:715c14fd9a83e109ac898696153fe7d49e2b99664b68754a8daf69d1d98106ea"
         }
       ]
     },
@@ -44,11 +44,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+          "version": "repo-file-v1:sha256:af6f5160d33b5f937fccf2e598b7cef3968637de77e682afadc0bd8068536b4b"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+          "version": "repo-file-v1:sha256:6e06ae77621b47ac05fe8092c9f31bc75b72e86d7bb37e68519654dc12d0ad8d"
         }
       ]
     },
@@ -58,25 +58,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:3e3a453951be119e7b0889ec45ae53accc044e1fe2b86859be4a408672b2efdb"
+          "version": "repo-file-v1:sha256:ab10388ea297324b4905ea4a2dc3ffe6a0dee3493be27438099acb3bba4ad572"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:d881607a96011704dbc3e76b9c679dbee710b1de706fcb81ca94f40213e4e2cf"
+          "version": "repo-file-v1:sha256:3b8479dd7d49c8cd7d73ae47fdf4e85fde158b76787483f38dcec61e9abc5243"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+          "version": "repo-file-v1:sha256:6e06ae77621b47ac05fe8092c9f31bc75b72e86d7bb37e68519654dc12d0ad8d"
         }
       ]
     },
     {
       "id": "claim_306f88b9baf04c4684a031b9584cd22a",
-      "statement": "Per-mode level normalization: kModeGain[16] in RackReverb::process() (post M/S fold, pre return) probe-flattened all 16 modes to a common baseline (mean -34.2566 dBFS on a 1.5 s pink-noise + 3.5 s tail broadband probe) with a -4.0 dB attenuation clamp (12-bit dither-floor protection; mode 10 Concert Hall lands +1.89 dB above mean as the clamp residual), plus a user perceptual nudge of +2.5 dB on modes 1 (Plate) and 8 (Warm Plate) after A/B listening at 100% mix (3bbee34). Gated by RackReverb.ModeRmsWithin2Db per-mode targets. kWetScale (1.0) is a documented global wet-scale seam; the ReverbMixParity test proves Rack is within 0.25 dB of the Retro/Conv mix reference at mix 0.25/0.5/0.75 (all four blocks share the chain-level m = mix^2 taper at Processor.cpp:1648; Studio's mixScale 0.85 is by design).",
+      "statement": "Per-mode level normalization: kModeGain[21] in RackReverb::process() (post M/S fold, pre return) probe-flattened all 21 modes to a common baseline (mean -34.2566 dBFS on a 1.5 s pink-noise + 3.5 s tail broadband probe) with a -4.0 dB attenuation clamp (12-bit dither-floor protection), plus user perceptual nudges after A/B listening at 100% mix: +5.0 dB on modes 1 (Plate) and 8 (Warm Plate), +2.5 dB on mode 20 (140 Plate), and -5.0 dB on mode 7 (Modal Plate) — a concentrated pure-tank tail has higher crest peaks the ear weighs more than an equal-RMS Schroeder tail. Gated by RackReverb.ModeRmsWithin2Db per-mode targets. kWetScale (1.0) is a documented global wet-scale seam; the ReverbMixParity test proves Rack is within 0.25 dB of the Retro/Conv mix reference at mix 0.25/0.5/0.75 (all four blocks share the chain-level m = mix^2 taper at Processor.cpp:1648; Studio's mixScale 0.85 is by design).",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+          "version": "repo-file-v1:sha256:af6f5160d33b5f937fccf2e598b7cef3968637de77e682afadc0bd8068536b4b"
         },
         {
           "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
@@ -86,25 +86,25 @@
     },
     {
       "id": "claim_7d4c8dfb519c42ae8492581eeedf02c7",
-      "statement": "The IR null-matching harness lives in research/ir-refs/ (gitignored): reference IR bed packs (Ambience/Chamber/224XL sets, 96 kHz float32 stereo WAVs), ir_null.py (pure-stdlib: 0.5 s windows, 10 octave bands 31.5 Hz-16 kHz via Goertzel, per-band null depth vs rendered modes), the deterministic DumpModeIrs dumper (setDitherSeed(12345u); 16 rendered mode IRs in research/ir-refs/rendered/), and per-batch residual notes (residuals-*.md, BATCH-REPORT-*.md). The 16 kHz band is excluded from tuning targets (24k->48k transition-band imaging + dither artifact, not LPF-addressable). Guard rails: pure-tank rows bypass the comb low-end rolloff (sub-bass wall, 1-pole HP unreachable), and tank loop gains are per-mode (Hall 0.65, Modal Plate 0.075, Concert Hall 0.80, 140 Plate 0.30 after the 2c588b1 swell tame) with bounded LFOs (12 Hz rate, depth 2.5).",
+      "statement": "The IR null-matching harness lives in research/ir-refs/ (gitignored): reference IR bed packs (48/96 kHz float32 stereo WAVs incl. 224XL Rich Chamber/Concert Hall/Room/Plate, EMT 140, NEVO BX15 spring, and the user's Deep Blue/Large Hall/Medium Hall hall packs), ir_null.py / ir_mean_residual.py (pure-stdlib: 0.5 s windows, 10 octave bands 31.5 Hz-16 kHz via Goertzel, per-band null depth vs rendered modes), the deterministic DumpModeIrs dumper (setDitherSeed(12345u); 21 rendered mode IRs in research/ir-refs/rendered/), and per-batch residual notes (residuals-*.md, BATCH-REPORT-*.md). The 16 kHz band is excluded from tuning targets (24k->48k transition-band imaging + dither artifact, not LPF-addressable). Guard rails: pure-tank rows bypass the comb low-end rolloff (sub-bass wall, 1-pole HP unreachable), tank loop gains are per-mode (e.g. Modal Plate 0.075, Lush Plate 0.182 after the de-lush pass, Concert Hall 0.50, 140 Plate 0.30) with bounded LFOs (12 Hz rate, depth 2.5; smear depth 2.0 after the beep tame). The ir-mode-tuning skill (.pi/skills/ir-mode-tuning/SKILL.md) documents the repeatable pipeline.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:d881607a96011704dbc3e76b9c679dbee710b1de706fcb81ca94f40213e4e2cf"
+          "version": "repo-file-v1:sha256:3b8479dd7d49c8cd7d73ae47fdf4e85fde158b76787483f38dcec61e9abc5243"
         },
         {
           "resource": "repo://research/ir-refs/ir_null.py",
-          "version": "repo-file-v1:sha256:81c668a9042b312d4787fcbc718fe755b7e2585023bf0f5c5e3d9cc0d5a21926"
+          "version": "repo-file-v1:sha256:e3ab725360566329c96fc07ce6fa307eda949ce8e4e0d2de7b219c46e3ecb28f"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+          "version": "repo-file-v1:sha256:6e06ae77621b47ac05fe8092c9f31bc75b72e86d7bb37e68519654dc12d0ad8d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T06:43:24.244Z"
+    "at": "2026-12-03T07:31:42.284Z"
   }
 }

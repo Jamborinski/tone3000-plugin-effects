@@ -20,20 +20,22 @@ sources:
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-645fcec1d0779d4d397d8ec7
     resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h
-  - id: openwiki-source-283997223c45550cf7f00a97
-    resource: repo://plugin/include/effects/overdrive/Overdrive.h
+  - id: openwiki-source-049a1a9d6c7ec69906f355f6
+    resource: repo://plugin/include/effects/rackdelay/RackDelay.h
+  - id: openwiki-source-9ea5485af88b8a22e30ffee3
+    resource: repo://plugin/include/effects/rackreverb/RackReverb.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
     resource: repo://plugin/include/effects/reverb/plate/plate_engine.h
   - id: openwiki-source-59247f1e8aecef9a69f7ccae
     resource: repo://plugin/include/effects/reverb/plate/types/Reverb_DAT.h
   - id: openwiki-source-d4b9a9adb1644505c083378b
     resource: repo://plugin/include/effects/reverb/Reverb.h
-  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
-    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
-  - id: openwiki-source-a39b5bf3f0c2579fe0c85ecb
-    resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
   - id: openwiki-source-b1ce19049c4177b4bbd6b633
     resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
+  - id: openwiki-source-980e39e1eb5a54c56a8a94b2
+    resource: repo://plugin/include/effects/tlchorus/TLChorus.h
+  - id: openwiki-source-5186bd24a441e7b192a3ced3
+    resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-e592877ce1adba0c2539910f
@@ -58,16 +60,14 @@ sources:
     resource: repo://script/win-standalone.sh
   - id: openwiki-source-4b8e7dce368774e92d99ea30
     resource: repo://test/CMakeLists.txt
-  - id: openwiki-source-d5b2a08d709dd6b38d0538dd
-    resource: repo://test/src/overdrive_tests.cpp
-  - id: openwiki-source-f7314a6753252640f3c29f89
-    resource: repo://test/src/studio_delay_tests.cpp
-  - id: openwiki-source-ccb8fb926b1af7486149bed6
-    resource: repo://test/src/studio_reverb_sweep_tests.cpp
-generated: { by: "pi", at: "2026-11-29T23:01:03.384Z" }
+  - id: openwiki-source-135fd5475ae3ef858ee7c33d
+    resource: repo://test/src/rack_delay_tests.cpp
+  - id: openwiki-source-e978ad510517ea8df9f682c9
+    resource: repo://test/src/rack_reverb_tests.cpp
+generated: { by: "pi", at: "2026-12-03T07:31:42.284Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T06:43:24.244Z
+    at: 2026-12-03T07:31:42.284Z
 ---
 
 # TONE3000
@@ -262,7 +262,11 @@ is available on this machine for smoke-testing the staged exe.
   plus a parallel `SpringReverb` tank in Standard/Tape mode; see
   `openwiki/systems/tape-echo.md`), and the single-engine
   `effects/studioreverb/StudioReverb.h` (a 24-voice modelled reverb with
-  Tight/Normal/Lush space voicing; see `openwiki/systems/studio-reverb.md`))
+  Tight/Normal/Lush space voicing; see `openwiki/systems/studio-reverb.md`),
+  and the single-engine `effects/tlchorus/TLChorus.h` (a dual-voice studio
+  chorus — circular delay + triangle-LFO-swept read + 1-pole LP, 0.5/0.83 Hz
+  voice pair with opposite L/R phases for width; see
+  `openwiki/systems/tl-chorus.md`))
   together with
   `docs/agents/dsp-invariants.md` for the CONSIDERED &
   DECLINED contracts.
@@ -277,6 +281,10 @@ is available on this machine for smoke-testing the staged exe.
   modelled reverb (Tight/Normal/Lush space voicing, per-voice mod re-seeding on
   mode change, host 0..1 → DSP mapping via `dspFromHost`) and its chain/UI
   integration.
+- **TL Chorus block** — `openwiki/systems/tl-chorus.md`: the dual-voice studio
+  chorus (circular delay + triangle-LFO-swept read + 1-pole LP, the 0.5/0.83 Hz
+  voice pair with opposite L/R LFO phases for width, the mono-chain vs
+  stereo-lane law) and its chain/UI integration.
 - **Stereo width/spread lanes** — `openwiki/systems/stereo-width-lanes.md`: the
   `setSpreadLane()` per-lane desync that makes the width/spread knobs real in the
   1-ch-per-lane chain (Haas offset vs per-lane flip vs M/S pan).
