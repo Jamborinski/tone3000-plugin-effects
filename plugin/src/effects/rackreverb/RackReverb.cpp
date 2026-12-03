@@ -68,11 +68,15 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // run at hi-fi (48 kHz / 24-bit, Vint off). See research/ir-refs/
     // residuals-cdplate.md.
     {0.0f, 9500.0f, 12, 0.71f, 0.85f, 1, 0.05f, 0.325f, 6.0f, 0.15f, 0.38f, 0.03f, 0.0f, 0.0f, 0.0f, 0.0f, 0.39f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
-    // 9 — Rich Chamber: null-tuned vs 224XL Rich Chamber beds (32-bed set,
-    //     T60 median 1.12 s). Chamber base (mode 2) + fillLevel 1.0
-    //     (LowMidFill closes the 250 Hz dip). M7-tuned tier; 48 kHz/24-bit
-    //     at hi-fi (Vint off). See research/ir-refs/residuals-richchamber.md.
-    {25.0f, 7500.0f, 10, 0.7369f, 0.72f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.5f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    // 9 — Rich Chamber: null-tuned vs 224XL Rich Chamber beds (32-bed set).
+    //     BIGGER / MORE REVERB-Y pass (2026-12-02, user A/B): fb 0.7369->0.88
+    //     (longer decay), apFb 0.72->0.80 (more diffusion), base 18->26 (bigger
+    //     comb body), earlyLevel 0.22->0.30 + lateLevel 0.2->0.35 (stronger
+    //     early/late field), FDN 0->0.70 (smooth reverb-y diffusion tail),
+    //     hallTank 0->0.50 (figure-eight body), fill 0.4->0.5 (rich low-mid),
+    //     fdnLfo 0->0.5 + stereoSpread 1.0->1.2 (movement + width). kModeGain
+    //     re-flattened (-1.01 dB). See research/ir-refs/residuals-richchamber.md.
+    {30.0f, 7500.0f, 10, 0.88f, 0.80f, 2, 0.30f, 0.35f, 26.0f, 1.0f, 0.45f, 0.15f, 0.70f, 0.0f, 0.50f, 0.0f, 0.5f, 0.30f, 1.0f, 0.0f, 0.0f, 0.5f, 1.2f},
     // 10 — Concert Hall: M7-tuned vs 224XL Concert Hall beds (28-bed set,
     //      T60 median 1.82 s). Hall base (mode 5) + hallTankLevel 0.70 kept
     //      (the Dattorro figure-eight tank IS the character) + fillLevel 0.4
@@ -154,23 +158,18 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      springLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-smallroom.md.
     {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
-    // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate; TANK-SIDE /
-    //      modal). The dense metallic 12-comb Plate body (mode 1) now CARRIES A
-    //      DOMINANT figure-eight tank (hallTankLevel 0.80, loop gain 0.30) -- the
-    //      same tank class as the pure modal plates (Modal Plate 0.85 / Lush Plate
-    //      0.87) but with the comb texture left underneath (numCombs 12, vs the
-    //      pure tanks' numCombs 0). THIS is what separates it from the COMB-ONLY
-    //      Warm Plate (mode 8, tank 0.0): the tank fills the 500 Hz the comb body
-    //      runs dark (the 5 beds peak at 500 Hz) and lifts the 2-8 kHz it runs
-    //      dark, so Rich Plate reads rounder / warmer / more modal while Warm
-    //      Plate stays metallic and comb-driven. feedback 0.765->0.78 (T60 ~1.5 s,
-    //      the 5-bed median). Null-tuned against the user's "0.1 Rich Plate" 5-bed
-    //      set (48 kHz, T60 0.42-2.84 s): dark 1.0 (12 kHz output-LPF ceiling) +
-    //      hfDamp 10000 lift the 2-4 kHz, fillLevel 0.45 (the 250 Hz band the beds
-    //      dip -4.4 dB) closes the low-mid without over-filling, hp 0.03 keeps the
-    //      sub in line. 125-8k within ~6 dB of the 5-bed mean. M7-tuned tier;
-    //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-richplate2.md.
-    {0.0f, 10000.0f, 12, 0.71f, 0.85f, 1, 0.05f, 0.325f, 6.0f, 0.15f, 1.0f, 0.03f, 0.0f, 0.0f, 0.80f, 0.0f, 0.45f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f},
+    // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate).
+    //      EARLIER / ROOM-LIKE pass (2026-12-02, user A/B; anchored to the 224XL
+    //      Rich Plate pack's strong early field, EARLY ~9-11 dB): earlyLevel
+    //      0.05->0.40 + earlyPat 1->2 (a real early reflection field, the
+    //      "earlier" ask), fb 0.71->0.62 (shorter room-like decay), apFb 0.85->0.75
+    //      + numCombs 12->10 (less plate-like diffusion), hallTank 0.80->0.40
+    //      (less modal-plate body, more room), FDN 0->0.30 (room diffusion),
+    //      base 6->8, dark 1.0->0.85 (less metallic), hp 0.03->0.08, fill
+    //      0.45->0.55 (rich low-mid kept). PEQ/taper/drive/spectral NSDMI kept.
+    //      kModeGain on target (no change). See research/ir-refs/
+    //      residuals-richplate2.md.
+    {8.0f, 10000.0f, 10, 0.62f, 0.75f, 2, 0.40f, 0.25f, 8.0f, 0.15f, 0.85f, 0.08f, 0.30f, 0.0f, 0.40f, 0.0f, 0.55f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f},
     // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
     //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
     //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
@@ -293,7 +292,7 @@ static constexpr float kModeGain[21] = {
     1.147453f,  // 6 Spring         +1.1947 dB
     0.667385f, // 7 Modal Plate    -3.5127 dB (-5.0 nudge)
     1.879254f, // 8 Warm Plate     +5.4766 dB (+5.0 nudge)
-    0.938685f,  // 9 Rich Chamber   -0.5496 dB
+    0.835303f,  // 9 Rich Chamber   -1.5633 dB
     1.03630f,  // 10 Concert Hall  +0.3103 dB
     0.956864f,  // 11 Lush Plate    -0.3830 dB
     0.827313f,  // 12 Cathedral Space -1.6466 dB
