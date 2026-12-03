@@ -2291,3 +2291,170 @@ TEST(JuneChorusStabilityTest, DoesNotDieAtExtremeDepthAndTime) {
   EXPECT_GT(rms, 0.005f)
       << "output is silent at the final 100k samples -- the block died";
 }
+
+// --- Width (M/S mid-side stage): mono(0) / stock(0.5) / extended(1) ---------
+
+namespace {
+
+// Push a stereo signal through the JuneChorus engine in 512-sample blocks and
+// return BOTH output channels (the width tests compare L and R separation).
+std::pair<std::vector<float>, std::vector<float>>
+tlPipeStereo(JuneChorus& c, const std::vector<float>& inL, const std::vector<float>& inR) {
+  std::vector<float> outL, outR;
+  outL.reserve(inL.size());
+  outR.reserve(inR.size());
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= inL.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      buf.setSample(0, i, inL[off + static_cast<size_t>(i)]);
+      buf.setSample(1, i, inR[off + static_cast<size_t>(i)]);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      outL.push_back(buf.getSample(0, i));
+      outR.push_back(buf.getSample(1, i));
+    }
+  }
+  return {outL, outR};
+}
+
+// Compute the RMS of |L - R| over a sample range (the stereo separation).
+float sideRms(const std::vector<float>& L, const std::vector<float>& R, int start, int end) {
+  double sumSq = 0.0;
+  int n = 0;
+  for (int i = start; i <= end && i < static_cast<int>(L.size()); ++i) {
+    const float d = L[static_cast<size_t>(i)] - R[static_cast<size_t>(i)];
+    sumSq += static_cast<double>(d) * static_cast<double>(d);
+    ++n;
+  }
+  return n > 0 ? static_cast<float>(std::sqrt(sumSq / n)) : 0.0f;
+}
+
+}  // namespace
+
+// width=0: g=0, so Lout=Rout=M for every sample → the output is mono.
+// Assert |L-R| RMS is near zero (correlation ~1.0). The smoothing takes
+// ~100 ms to converge (tau=5 ms, from 0.5 to 0), so we skip 120 ms.
+TEST(JuneChorusWidthTest, MonoAtZero) {
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 1.0;
+  p.width = 0.0;
+  c.setParams(p);
+
+  // 300 ms of 440 Hz stereo; skip 120 ms for the smoothWidth_ convergence.
+  const auto in = tlSine(300);
+  auto [outL, outR] = tlPipeStereo(c, in, in);
+  ASSERT_EQ(outL.size(), outR.size());
+  ASSERT_GT(outL.size(), 4000u);
+
+  // Skip 120 ms (smoothWidth_ has converged to ~0) and measure the steady state.
+  const int start = 12 * kFs / 100;  // 120 ms
+  const int end = static_cast<int>(outL.size()) - 1;
+  const float sep = sideRms(outL, outR, start, end);
+  std::cout << "  [width-mono] |L-R| RMS=" << sep << std::endl;
+  EXPECT_LT(sep, 1e-4f) << "width=0 should produce mono (L==R)";
+}
+
+// width=0.5: g=1, so Lout=L, Rout=R (stock passthrough). The LFO phase
+// difference creates non-trivial stereo separation.
+TEST(JuneChorusWidthTest, StockAtNoon) {
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 1.0;
+  p.width = 0.5;
+  c.setParams(p);
+
+  const auto in = tlSine(300);
+  auto [outL, outR] = tlPipeStereo(c, in, in);
+  ASSERT_EQ(outL.size(), outR.size());
+
+  const int start = 12 * kFs / 100;  // 120 ms (skip warm-up + convergence)
+  const int end = static_cast<int>(outL.size()) - 1;
+  const float sep = sideRms(outL, outR, start, end);
+  std::cout << "  [width-stock] |L-R| RMS=" << sep << std::endl;
+  // Stock must have non-trivial separation (not mono) but not maximal.
+  EXPECT_GT(sep, 1e-4f) << "width=0.5 (stock) should have stereo separation";
+  EXPECT_LT(sep, 1.0f) << "width=0.5 (stock) separation is unreasonably large";
+}
+
+// width=1: g=2, so Lout=2L-R, Rout=2R-L (extended). The |L-R| RMS must be
+// LARGER than at width=0.5 (stock) → extended gives more separation.
+TEST(JuneChorusWidthTest, ExtendedAtOne) {
+  // Stock reference.
+  JuneChorus cStock;
+  cStock.prepare(kFs);
+  JuneChorus::Params pStock;
+  pStock.chorus1Enable = 1.0;
+  pStock.chorus2Enable = 1.0;
+  pStock.width = 0.5;
+  cStock.setParams(pStock);
+
+  // Extended.
+  JuneChorus cExt;
+  cExt.prepare(kFs);
+  JuneChorus::Params pExt;
+  pExt.chorus1Enable = 1.0;
+  pExt.chorus2Enable = 1.0;
+  pExt.width = 1.0;
+  cExt.setParams(pExt);
+
+  const auto in = tlSine(300);
+  auto [stockL, stockR] = tlPipeStereo(cStock, in, in);
+  auto [extL, extR] = tlPipeStereo(cExt, in, in);
+
+  const int start = 12 * kFs / 100;  // 120 ms
+  const int end = static_cast<int>(in.size()) - 1;
+  const float sepStock = sideRms(stockL, stockR, start, end);
+  const float sepExt = sideRms(extL, extR, start, end);
+  std::cout << "  [width-extended] stock=" << sepStock << " extended=" << sepExt << std::endl;
+  EXPECT_GT(sepExt, sepStock)
+      << "width=1 (extended) should have MORE separation than width=0.5 (stock)";
+}
+
+// width=1 (g=2) amplifies the side by 2x. Process a long run and assert the
+// output stays finite and bounded (no runaway/instability).
+TEST(JuneChorusWidthTest, NoInstability) {
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 1.0;
+  p.width = 1.0;
+  c.setParams(p);
+
+  const int totalSamples = 100000;
+  juce::AudioBuffer<float> buf(2, kBlock);
+  float maxAbs = 0.0f;
+  bool allFinite = true;
+
+  for (int off = 0; off + kBlock <= totalSamples; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * (off + i) / kFs));
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      const float l = buf.getSample(0, i);
+      const float r = buf.getSample(1, i);
+      if (!std::isfinite(l) || !std::isfinite(r)) {
+        allFinite = false;
+        break;
+      }
+      maxAbs = std::max(maxAbs, std::max(std::abs(l), std::abs(r)));
+    }
+    if (!allFinite) break;
+  }
+
+  std::cout << "  [width-instability] maxAbs=" << maxAbs << " finite=" << allFinite << std::endl;
+  EXPECT_TRUE(allFinite) << "width=1 (g=2) produced NaN/Inf";
+  EXPECT_LT(maxAbs, 10.0f) << "width=1 (g=2) output is unbounded (runaway)";
+}

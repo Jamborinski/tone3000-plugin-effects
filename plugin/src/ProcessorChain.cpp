@@ -1652,7 +1652,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double juneChorusC1Rate = 0.5, juneChorusC2Rate = 0.83;
     double juneChorusDepth = 0.5, juneChorusTime = 0.35;
     double juneChorusTone = 0.87, juneChorusFeedback = 0.0;
-    double juneChorusWidth = 1.0;
+    double juneChorusWidth = 0.5;
 
     // RackDelay (EffectKind::RackDelay) -- 80s studio rack delay.
     double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)

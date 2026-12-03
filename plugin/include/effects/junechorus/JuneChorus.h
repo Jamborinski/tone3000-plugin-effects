@@ -50,7 +50,7 @@ class JuneChorus {
     double time = 0.35;     // 0..1 base delay; 0.35 gives 7.0 ms (the original)
     double tone = 0.87;     // 0..1 low-pass cutoff; 0.87 gives 0.95 (the original)
     double feedback = 0.0;  // 0..1; 0 = off (the original)
-    double width = 1.0;     // 0..1; 1 = full stereo (the original), 0 = mono
+    double width = 0.5;     // 0..1; 0 = mono, 0.5 = stock, 1 = extended (M/S side gain)
   };
 
   void prepare(double sampleRate);
@@ -123,6 +123,8 @@ class JuneChorus {
   float smoothModAmt_ = 0.30f;         // smoothed depth modulation amount
   float smoothDelaySamples_ = 0.0f;    // smoothed delay in samples
   float smoothFb_ = 0.0f;              // smoothed feedback gain
+  float widthTarget_ = 0.5f;           // target width (set in setParams)
+  float smoothWidth_ = 0.5f;           // smoothed width for the M/S stage
 
   Params params_;
   double sampleRate_ = 48000.0;

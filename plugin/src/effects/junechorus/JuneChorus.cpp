@@ -107,6 +107,7 @@ void JuneChorus::reset() {
   smoothModAmt_ = modAmt_;
   smoothDelaySamples_ = delaySamplesTarget_;
   smoothFb_ = fb_;
+  smoothWidth_ = widthTarget_;
 
   for (int side = 0; side < 2; ++side)
     for (int k = 0; k < 2; ++k) {
@@ -168,19 +169,20 @@ void JuneChorus::setParams(const Params& in) {
   // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off).
   fb_ = static_cast<float>(p.feedback * 0.6);
 
-  // Phase law: voice 1 = L 1.0 / R 0.0, voice 2 = L 0.0 /
-  // R 1.0 (lfoPhase starts at phase*2-1). Width lerps the R-side start
-  // phases toward the L-side phases: 1.0 = the original opposite phases,
-  // 0.0 = the same phases on both sides (mono).
-  const float w = static_cast<float>(p.width);
+  // Phase law: voice 1 = L 1.0 / R -1.0, voice 2 = L -1.0 /
+  // R 1.0 (the stock opposite-phase stereo). The Width knob no longer
+  // modulates the LFO phases; it drives the M/S side-gain stage in process().
   voices_[0][0].lfoPhase = 1.0f;
-  voices_[1][0].lfoPhase = 1.0f - 2.0f * w;   // w=1 -> -1 (original), w=0 -> +1 (mono)
+  voices_[1][0].lfoPhase = -1.0f;   // stock: opposite phase
   voices_[0][1].lfoPhase = -1.0f;
-  voices_[1][1].lfoPhase = 2.0f * w - 1.0f;   // w=1 -> +1 (original), w=0 -> -1 (mono)
+  voices_[1][1].lfoPhase = 1.0f;    // stock: opposite phase
   voices_[0][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
   voices_[1][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
   voices_[0][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
   voices_[1][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
+
+  // Width: the M/S side-gain target (smoothed in process toward this).
+  widthTarget_ = static_cast<float>(p.width);
 
   // The current base delay in samples (7 ms at the default).
   const float delaySamples = static_cast<float>(timeMs * sr / 1000.0);
@@ -225,21 +227,28 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
     smoothModAmt_ += (modAmt_ - smoothModAmt_) * smoothRate_;
     smoothDelaySamples_ += (delaySamplesTarget_ - smoothDelaySamples_) * smoothRate_;
     smoothFb_ += (fb_ - smoothFb_) * smoothRate_;
+    smoothWidth_ += (widthTarget_ - smoothWidth_) * smoothRate_;
 
     if (isStereo) {
-      // Mono-chain mode: both channels carry the same signal. Feed the
-      // average through the LEFT voice pair and write the result to both
-      // channels identically (the mono lane never splits into a stereo
-      // image; the 2-ch buffer is ONE lane, not the L/R pair).
-      const float x = 0.5f * (inL[i] + inR[i]);
-      float wet = 0.0f;
-      sideProc(0, x, wet);
-      wet = std::isfinite(wet) ? juce::jlimit(-10.0f, 10.0f, wet) : 0.0f;
-      outL[i] = wet;
-      outR[i] = wet;
+      // Stereo-chain mode: process L through the LEFT voice pair (side 0) and
+      // R through the RIGHT voice pair (side 1), then apply the mid-side width
+      // stage. g = 2*width: 0=mono, 1=stock (passthrough), 2=extended.
+      float wetL = 0.0f;
+      sideProc(0, inL[i], wetL);
+      wetL = std::isfinite(wetL) ? juce::jlimit(-10.0f, 10.0f, wetL) : 0.0f;
+
+      float wetR = 0.0f;
+      sideProc(1, inR[i], wetR);
+      wetR = std::isfinite(wetR) ? juce::jlimit(-10.0f, 10.0f, wetR) : 0.0f;
+
+      const float M = 0.5f * (wetL + wetR);
+      const float S = 0.5f * (wetL - wetR);
+      const float g = 2.0f * smoothWidth_;
+      outL[i] = M + g * S;
+      outR[i] = M - g * S;
     } else {
-      // Stereo-chain lane: this lane is mono; the lane hint picks the L/R
-      // voice pair (the opposite LFO phases = the stereo width).
+      // Mono-chain lane: this lane is mono; the lane hint picks the L/R
+      // voice pair.
       float wet = 0.0f;
       sideProc(lane_, inL[i], wet);
       wet = std::isfinite(wet) ? juce::jlimit(-10.0f, 10.0f, wet) : 0.0f;

@@ -656,7 +656,7 @@ struct ChainBlock {
   double juneChorusTime = 0.35;      // 0..1 base delay (0.35 = 7.0 ms)
   double juneChorusTone = 0.87;      // 0..1 LP cutoff (0.87 = 0.95)
   double juneChorusFeedback = 0.0;   // 0..1 (0 = off)
-  double juneChorusWidth = 1.0;      // 0..1 (1 = full stereo, 0 = mono)
+  double juneChorusWidth = 0.5;      // 0..1 (0 = mono, 0.5 = stock, 1 = extended)
   JuneChorus::Params juneChorusParams() const {
     // ORDER MUST MATCH JuneChorus::Params exactly (positional):
     // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate,
