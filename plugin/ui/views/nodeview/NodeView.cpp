@@ -2005,6 +2005,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // internal Mix knob is gone (engine mix hardwired to 100%).
     kMaxKnobs = 18;
     st.setStudioCompFace(true);
+  } else if (b.isEffect && b.effectKind == "juneChorus") {
+    // June Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
+    // juneChorusStrip branch in layoutStripKnobs handles the logical
+    // grouping: Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
+    // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out).
+    kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -2674,6 +2680,24 @@ void NodeView::layoutStripKnobs() {
       const int c = i % perRow;
       st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
     }
+  } else if (juneChorusStrip && n == 14) {
+    // June Chorus (trio + 11 = 14 knobs): 2 rows of 7 matching the gallery
+    // juneChorusFull face. Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
+    // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out.
+    // Strip knob order is [Mix,In,Out,M1Rate,M2Rate,M1Time,M2Time,M1Tone,M2Tone,M1lvl,M2lvl,Depth,Fb,Width].
+    const int perRow = 7;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    const int rrow[14] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0};
+    const int rcol[14] = {0, 0, 6, 1, 3, 2, 4, 2, 4, 1, 3, 5, 5, 6};
+    for (int i = 0; i < n; ++i) {
+      const int ry = (rrow[i] == 0) ? row1Y : row2Y;
+      st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
+    }
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
     // Compressor (16): 2 rows of 8. Tape Echo (17): 3 rows — 8 + 8 + 1, the
@@ -2748,24 +2772,6 @@ void NodeView::layoutStripKnobs() {
         const int ry = (r == 0) ? row1Y : (r == 1 ? row2Y : row3Y);
         st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
       }
-    }
-  } else if (juneChorusStrip && n == 14) {
-    // June Chorus (trio + 11 = 14 knobs): 2 rows of 7 matching the gallery
-    // juneChorusFull face. Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
-    // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out.
-    // Strip knob order is [Mix,In,Out,M1Rate,M2Rate,M1Time,M2Time,M1Tone,M2Tone,M1lvl,M2lvl,Depth,Fb,Width].
-    const int perRow = 7;
-    const int row1Y = knobTop;
-    const int row2Y = row1Y + kh + 26;
-    const int avail = st.getWidth() - 28;
-    const int cW = juce::jmin(140, avail / perRow);
-    const int gridW = cW * perRow;
-    const int sx0 = (st.getWidth() - gridW) / 2;
-    const int rrow[14] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0};
-    const int rcol[14] = {0, 0, 6, 1, 3, 2, 4, 2, 4, 1, 3, 5, 5, 6};
-    for (int i = 0; i < n; ++i) {
-      const int ry = (rrow[i] == 0) ? row1Y : row2Y;
-      st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
     }
   } else {
     for (int i = 0; i < n; ++i)
