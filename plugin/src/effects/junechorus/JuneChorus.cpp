@@ -25,17 +25,19 @@ float JuneChorus::processVoice(Voice& v, float in) {
   v.smoothCutoff += (lpCutoff_ - v.smoothCutoff) * smoothRate_;
 
   // Get delay time: the LFO sweeps +-smoothModAmt_ around the derived pair
-  // coefficient of the smoothed base delay. The read offset never exceeds
-  // (pairCoef + smoothModAmt_) = 1.0 - smoothModAmt_ <= 1.0 base delays,
-  // so the line (allocated for 2x the 20 ms max) always covers it.
+  // coefficient of the smoothed base delay. At high depth (> ~0.556) the LFO
+  // can drive the offset NEGATIVE (lfo * modAmt + pairCoef < 0), so the read
+  // index is modular-wrapped to [0, length-1] to handle both the negative
+  // and the positive-overflow cases.
   const float pairCoef = 1.0f - 2.0f * smoothModAmt_;
   const float offset =
       (nextLfo(v) * smoothModAmt_ + pairCoef) * smoothDelaySamples_;
 
-  // Compute the largest read pointer based on the offset. If the pointer is
-  // before the first delay-line location, wrap around the end point.
+  // Compute the read pointer based on the offset. The modular wrap bounds
+  // readPos to [0, length-1] regardless of the sign or magnitude of offset.
   int readPos = v.writePos - static_cast<int>(std::floor(offset));
-  while (readPos < 0)
+  readPos %= v.length;
+  if (readPos < 0)
     readPos += v.length;
   int prevPos = readPos - 1;
   if (prevPos < 0)

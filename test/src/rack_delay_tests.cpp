@@ -2232,3 +2232,62 @@ TEST(JuneChorusSweepTest, Width) {
   EXPECT_GT(r.rms, 0.01f) << "width sweep: wet is silent";
   std::cout << "  [sweep width] maxDelta=" << r.maxDelta << " rms=" << r.rms << " maxAbs=" << r.maxAbs << std::endl;
 }
+
+// --- Stability: the modular-wrap regression ---------------------------------
+
+// At depth=1.0 and time=1.0 the LFO can drive the read offset negative
+// (modAmt = 0.6, pairCoef = -0.2, lfo * 0.6 + (-0.2) < 0 when lfo < 1/3).
+// The old `while (readPos < 0) readPos += v.length;` only bounded the
+// NEGATIVE direction; the POSITIVE overflow (readPos > v.length) was
+// unbounded -> out-of-bounds vector read -> NaN -> permanent state corruption
+// -> silence. This test feeds 300000 samples (enough for writePos to cycle
+// through the full buffer many times) and asserts the output stays finite
+// AND audible (the block is still producing audio, not dead).
+TEST(JuneChorusStabilityTest, DoesNotDieAtExtremeDepthAndTime) {
+  JuneChorus c;
+  c.prepare(kFs);
+
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 0.0;
+  p.depth = 1.0;  // worst case: modAmt = 0.6, pairCoef = -0.2
+  p.time = 1.0;   // worst case: 18.14 ms base delay (max offset magnitude)
+  c.setParams(p);
+
+  const int totalSamples = 300000;
+  const int finalWindow = 100000;
+
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> out;
+  out.reserve(totalSamples);
+
+  int sampleCount = 0;
+  while (sampleCount + kBlock <= totalSamples) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * (sampleCount + i) / kFs));
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+    sampleCount += kBlock;
+  }
+
+  // (a) Every output sample must be finite (no NaN/Inf).
+  for (size_t i = 0; i < out.size(); ++i)
+    EXPECT_TRUE(std::isfinite(out[i]))
+        << "non-finite output at sample " << i;
+
+  // (b) RMS over the final 100k samples must exceed 0.005 (the block is
+  //     still producing audio; it did not go silent / die).
+  double sumSq = 0.0;
+  for (int i = static_cast<int>(out.size()) - finalWindow; i < static_cast<int>(out.size()); ++i)
+    sumSq += static_cast<double>(out[static_cast<size_t>(i)]) *
+             static_cast<double>(out[static_cast<size_t>(i)]);
+  const float rms = static_cast<float>(std::sqrt(sumSq / finalWindow));
+  std::cout << "  [stability extreme] final-100k RMS=" << rms << std::endl;
+  EXPECT_GT(rms, 0.005f)
+      << "output is silent at the final 100k samples -- the block died";
+}
