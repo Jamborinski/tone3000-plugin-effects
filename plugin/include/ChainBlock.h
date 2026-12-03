@@ -657,13 +657,15 @@ struct ChainBlock {
   double juneChorusTone = 0.87;      // 0..1 LP cutoff (0.87 = 0.95)
   double juneChorusFeedback = 0.0;   // 0..1 (0 = off)
   double juneChorusWidth = 0.5;      // 0..1 (0 = mono, 0.5 = stock, 1 = extended)
+  double juneChorusC1Level = 0.5;    // 0..1 per-voice gain (0.5 = 0 dB)
+  double juneChorusC2Level = 0.5;    // 0..1 per-voice gain (0.5 = 0 dB)
   JuneChorus::Params juneChorusParams() const {
     // ORDER MUST MATCH JuneChorus::Params exactly (positional):
     // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate,
-    //  depth, time, tone, feedback, width}.
+    //  depth, time, tone, feedback, width, c1Level, c2Level}.
     return {juneChorusC1Enable, juneChorusC2Enable, juneChorusC1Rate, juneChorusC2Rate,
             juneChorusDepth, juneChorusTime, juneChorusTone,
-            juneChorusFeedback, juneChorusWidth};
+            juneChorusFeedback, juneChorusWidth, juneChorusC1Level, juneChorusC2Level};
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark

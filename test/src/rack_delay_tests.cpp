@@ -2458,3 +2458,91 @@ TEST(JuneChorusWidthTest, NoInstability) {
   EXPECT_TRUE(allFinite) << "width=1 (g=2) produced NaN/Inf";
   EXPECT_LT(maxAbs, 10.0f) << "width=1 (g=2) output is unbounded (runaway)";
 }
+
+// JuneChorusLevelTest: per-voice level controls (c1Level/c2Level).
+// Default 0.5 -> gain 1.0 (0 dB) = no behavior change.
+// 0 -> mute; 1 -> +6 dB (gain 2.0).
+namespace {
+
+JuneChorus::Params tlLevelParams(double c1Level, double c2Level) {
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 1.0;
+  p.chorus1Rate = 0.5;
+  p.chorus2Rate = 0.83;
+  p.c1Level = c1Level;
+  p.c2Level = c2Level;
+  return p;
+}
+
+}  // namespace
+
+TEST(JuneChorusLevelTest, M1Muted) {
+  // c1Level=0, c2Level=0.5, both voices enabled -> M1 contributes nothing.
+  // Assert: c1Level=0 gives a finite non-NaN result, and changing c1Level
+  // 0->1 changes the output (M1 is audible at level 1).
+  JuneChorus a, b;
+  a.prepare(kFs);
+  b.prepare(kFs);
+  a.setParams(tlLevelParams(0.0, 0.5));  // M1 muted
+  b.setParams(tlLevelParams(1.0, 0.5));  // M1 at +6 dB
+  const auto in = tlSine(200);
+  const auto outMuted = tlPipe(a, in);
+  const auto outAudible = tlPipe(b, in);
+  // Finite + non-NaN at c1Level=0
+  for (float x : outMuted)
+    EXPECT_TRUE(std::isfinite(x)) << "c1Level=0 produced NaN/Inf";
+  // Changing c1Level 0->1 must change the output
+  float diff = 0.0f;
+  for (size_t i = 0; i < outMuted.size(); ++i)
+    diff = std::max(diff, std::abs(outMuted[static_cast<size_t>(i)] - outAudible[static_cast<size_t>(i)]));
+  EXPECT_GT(diff, 1e-3f) << "c1Level 0->1 did not change the output (M1 not audible)";
+}
+
+TEST(JuneChorusLevelTest, BothMuted) {
+  // c1Level=0, c2Level=0 -> both voices muted -> output is (near) silent.
+  JuneChorus c;
+  c.prepare(kFs);
+  c.setParams(tlLevelParams(0.0, 0.0));
+  c.reset();  // snap smoothed gains to targets (0) + clear delay lines
+  const auto out = tlPipe(c, tlSine(200));
+  // RMS ~ 0
+  double sumSq = 0.0;
+  for (float x : out) sumSq += static_cast<double>(x) * x;
+  const double rms = std::sqrt(sumSq / static_cast<double>(out.size()));
+  EXPECT_LT(rms, 1e-6) << "both voices muted but output RMS=" << rms;
+}
+
+TEST(JuneChorusLevelTest, NoInstabilityAtMax) {
+  // c1Level=1, c2Level=1 (gain 2.0 each) -> process a long run, assert
+  // output finite + bounded.
+  JuneChorus c;
+  c.prepare(kFs);
+  c.setParams(tlLevelParams(1.0, 1.0));
+  const int totalSamples = 100000;
+  juce::AudioBuffer<float> buf(2, kBlock);
+  float maxAbs = 0.0f;
+  bool allFinite = true;
+  for (int off = 0; off + kBlock <= totalSamples; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * (off + i) / kFs));
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      const float l = buf.getSample(0, i);
+      const float r = buf.getSample(1, i);
+      if (!std::isfinite(l) || !std::isfinite(r)) {
+        allFinite = false;
+        break;
+      }
+      maxAbs = std::max(maxAbs, std::max(std::abs(l), std::abs(r)));
+    }
+    if (!allFinite) break;
+  }
+  std::cout << "  [level-max] maxAbs=" << maxAbs << " finite=" << allFinite << std::endl;
+  EXPECT_TRUE(allFinite) << "level=1 (gain 2.0) produced NaN/Inf";
+  EXPECT_LT(maxAbs, 10.0f) << "level=1 (gain 2.0) output is unbounded (runaway)";
+}

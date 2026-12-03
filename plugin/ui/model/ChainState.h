@@ -222,6 +222,8 @@ struct ChainItem {
   double juneChorusTone = 0.87;        // 0..1 LP cutoff (0.87 = 0.95)
   double juneChorusFeedback = 0.0;     // 0..1 (0 = off)
   double juneChorusWidth = 0.5;        // 0..1 (0 = mono, 0.5 = stock, 1 = extended)
+  double juneChorusC1Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
+  double juneChorusC2Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
   double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)

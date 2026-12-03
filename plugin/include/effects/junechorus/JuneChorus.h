@@ -51,6 +51,8 @@ class JuneChorus {
     double tone = 0.87;     // 0..1 low-pass cutoff; 0.87 gives 0.95 (the original)
     double feedback = 0.0;  // 0..1; 0 = off (the original)
     double width = 0.5;     // 0..1; 0 = mono, 0.5 = stock, 1 = extended (M/S side gain)
+    double c1Level = 0.5;   // 0..1; 0.5 = 0 dB, 0 = mute, 1 = +6 dB (gain = 2*level)
+    double c2Level = 0.5;   // 0..1; 0.5 = 0 dB, 0 = mute, 1 = +6 dB (gain = 2*level)
   };
 
   void prepare(double sampleRate);
@@ -125,6 +127,8 @@ class JuneChorus {
   float smoothFb_ = 0.0f;              // smoothed feedback gain
   float widthTarget_ = 0.5f;           // target width (set in setParams)
   float smoothWidth_ = 0.5f;           // smoothed width for the M/S stage
+  float gain1_ = 1.0f, gain2_ = 1.0f;       // smoothed per-voice gains
+  float gain1Target_ = 1.0f, gain2Target_ = 1.0f;  // target per-voice gains (set in setParams)
 
   Params params_;
   double sampleRate_ = 48000.0;

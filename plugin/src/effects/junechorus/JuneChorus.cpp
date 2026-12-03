@@ -108,6 +108,8 @@ void JuneChorus::reset() {
   smoothDelaySamples_ = delaySamplesTarget_;
   smoothFb_ = fb_;
   smoothWidth_ = widthTarget_;
+  gain1_ = gain1Target_;
+  gain2_ = gain2Target_;
 
   for (int side = 0; side < 2; ++side)
     for (int k = 0; k < 2; ++k) {
@@ -138,6 +140,8 @@ void JuneChorus::setParams(const Params& in) {
   p.tone = juce::jlimit(0.0, 1.0, p.tone);
   p.feedback = juce::jlimit(0.0, 1.0, p.feedback);
   p.width = juce::jlimit(0.0, 1.0, p.width);
+  p.c1Level = juce::jlimit(0.0, 1.0, p.c1Level);
+  p.c2Level = juce::jlimit(0.0, 1.0, p.c2Level);
   params_ = p;
 
   const double sr = sampleRate_ > 0.0 ? sampleRate_ : 48000.0;
@@ -184,6 +188,10 @@ void JuneChorus::setParams(const Params& in) {
   // Width: the M/S side-gain target (smoothed in process toward this).
   widthTarget_ = static_cast<float>(p.width);
 
+  // Per-voice level: 0..1 -> gain 0..2 (0.5 = 1.0 = 0 dB, 0 = mute, 1 = +6 dB).
+  gain1Target_ = 2.0f * static_cast<float>(p.c1Level);
+  gain2Target_ = 2.0f * static_cast<float>(p.c2Level);
+
   // The current base delay in samples (7 ms at the default).
   const float delaySamples = static_cast<float>(timeMs * sr / 1000.0);
   delaySamplesTarget_ = delaySamples;
@@ -211,11 +219,11 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
   auto sideProc = [this](int side, float in, float& wet) {
     float result = 0.0f;
     if (enable_[0] != 0) {
-      result += processVoice(voices_[static_cast<size_t>(side)][0], in);
+      result += processVoice(voices_[static_cast<size_t>(side)][0], in) * gain1_;
       dcTick(dcBlocks_[static_cast<size_t>(side)][0], &result);
     }
     if (enable_[1] != 0) {
-      result += processVoice(voices_[static_cast<size_t>(side)][1], in);
+      result += processVoice(voices_[static_cast<size_t>(side)][1], in) * gain2_;
       dcTick(dcBlocks_[static_cast<size_t>(side)][1], &result);
     }
     wet = result * kWetGain;
@@ -228,6 +236,8 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
     smoothDelaySamples_ += (delaySamplesTarget_ - smoothDelaySamples_) * smoothRate_;
     smoothFb_ += (fb_ - smoothFb_) * smoothRate_;
     smoothWidth_ += (widthTarget_ - smoothWidth_) * smoothRate_;
+    gain1_ += (gain1Target_ - gain1_) * smoothRate_;
+    gain2_ += (gain2Target_ - gain2_) * smoothRate_;
 
     if (isStereo) {
       // Stereo-chain mode: process L through the LEFT voice pair (side 0) and

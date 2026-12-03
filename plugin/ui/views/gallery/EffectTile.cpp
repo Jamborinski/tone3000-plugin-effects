@@ -215,7 +215,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                            block.effectKind == "tapeEcho")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
                           : (block.effectKind == "juneChorus")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 7) // 2-row face: 7 knobs (Rate1/Rate2/Depth/Time/Tone/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
+                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // 2-row face: 9 knobs (M1Rate/M2Rate/Depth/Time/Tone/Fb/Width/M1lvl/M2lvl) + the M1/M2 toggles in the header band (the tapeEcho pattern)
                              : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
@@ -2173,7 +2173,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 5 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2284,14 +2284,15 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Bass
     knobE_.setBounds(x, row1Y, colW, knobH);               // Treble
   } else if (juneChorusFull) {
-    // 5-col june chorus face: row 1 = Mix | Rate 1 | Rate 2 | Depth | Time
+    // 6-col june chorus face: row 1 = Mix | M1 Rate | M2 Rate | Depth | Time | Width
     // (the ps list binds slots in order; the M1/M2 enable toggles sit in the
-    // y=44 header band, the tapeEcho pattern). Row 2 = In | Tone | Fb | Width | Out.
+    // y=44 header band, the tapeEcho pattern). Row 2 = In | M1 lvl | M2 lvl | Tone | Fb | Out.
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
-    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rate 1
-    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rate 2
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // M1 Rate
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // M2 Rate
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
-    knobD_.setBounds(x, row1Y, colW, knobH);               // Time
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Width
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2373,11 +2374,12 @@ void EffectTile::resized() {
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Wow
     knobG_.setBounds(x, row2Y, colW, knobH);               // Age
   } else if (juneChorusFull) {
-    // 5-col june chorus face row 2: In | Tone | Fb | Width | Out (the ps
+    // 6-col june chorus face row 2: In | M1 lvl | M2 lvl | Tone | Fb | Out (the ps
     // list binds slots in order; In/Out bracket the row).
-    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Tone
-    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Feedback
-    modKnob_.setBounds(x, row2Y, colW, knobH);             // Width
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // M1 lvl
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // M2 lvl
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Tone
+    modKnob_.setBounds(x, row2Y, colW, knobH);             // Fb
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC

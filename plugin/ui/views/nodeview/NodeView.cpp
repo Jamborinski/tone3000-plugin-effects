@@ -2749,19 +2749,20 @@ void NodeView::layoutStripKnobs() {
         st.knobs()[i]->setBounds(sx0 + c * cW, ry, cW, kh);
       }
     }
-  } else if (juneChorusStrip && n == 10) {
-    // June Chorus (trio + 7 = 10 knobs): 2 rows of 5 matching the gallery
-    // juneChorusFull face. Row1=Mix|Rate1|Rate2|Depth|Time; Row2=In|Tone|Fb|Width|Out.
-    // Strip knob order is [Mix,In,Out,Rate1,Rate2,Depth,Time,Tone,Fb,Width].
-    const int perRow = 5;
+  } else if (juneChorusStrip && n == 12) {
+    // June Chorus (trio + 9 = 12 knobs): 2 rows of 6 matching the gallery
+    // juneChorusFull face. Row1=Mix|M1Rate|M2Rate|Depth|Time|Width;
+    // Row2=In|M1lvl|M2lvl|Tone|Fb|Out.
+    // Strip knob order is [Mix,In,Out,M1Rate,M2Rate,Depth,Time,Tone,Fb,Width,M1lvl,M2lvl].
+    const int perRow = 6;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
     const int avail = st.getWidth() - 28;
     const int cW = juce::jmin(140, avail / perRow);
     const int gridW = cW * perRow;
     const int sx0 = (st.getWidth() - gridW) / 2;
-    const int rrow[10] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1};
-    const int rcol[10] = {0, 0, 4, 1, 2, 3, 4, 1, 2, 3};
+    const int rrow[12] = {0,1,1, 0,0,0, 0,1,1, 0, 1,1};
+    const int rcol[12] = {0,0,5, 1,2,3, 4,3,4, 5, 1,2};
     for (int i = 0; i < n; ++i) {
       const int ry = (rrow[i] == 0) ? row1Y : row2Y;
       st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);

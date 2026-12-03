@@ -406,8 +406,10 @@ std::map<Key, String> buildTable() {
   t[Key::effectJuneChorus] = U("June Chorus setting: adjust the value for this dual-voice chorus block.");
   t[Key::juneChorusC1Enable] = knobDesktop("M1", "Mode 1 voice on/off.");
   t[Key::juneChorusC2Enable] = knobDesktop("M2", "Mode 2 voice on/off.");
-  t[Key::juneChorusC1Rate] = knobDesktop("Rate 1", "LFO rate for the first chorus voice, in hertz.");
-  t[Key::juneChorusC2Rate] = knobDesktop("Rate 2", "LFO rate for the second chorus voice, in hertz.");
+  t[Key::juneChorusC1Rate] = knobDesktop("M1 Rate", "LFO rate for the first chorus voice, in hertz.");
+  t[Key::juneChorusC2Rate] = knobDesktop("M2 Rate", "LFO rate for the second chorus voice, in hertz.");
+  t[Key::juneChorusC1Level] = knobDesktop("M1 lvl", "Level of the M1 (first) chorus voice.");
+  t[Key::juneChorusC2Level] = knobDesktop("M2 lvl", "Level of the M2 (second) chorus voice.");
   t[Key::juneChorusDepth] = knobDesktop("Depth", "How deeply the LFO modulates the delay time.");
   t[Key::juneChorusTime] = knobDesktop("Time", "Base delay time of the chorus in milliseconds. Higher values sound thicker.");
   t[Key::juneChorusTone] = knobDesktop("Tone", "Low-pass filtering on the chorus output. Higher is brighter.");

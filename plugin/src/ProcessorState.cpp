@@ -361,6 +361,8 @@ blockState.setProperty("juneChorusTime", block.juneChorusTime, nullptr);
 blockState.setProperty("juneChorusTone", block.juneChorusTone, nullptr);
 blockState.setProperty("juneChorusFeedback", block.juneChorusFeedback, nullptr);
 blockState.setProperty("juneChorusWidth", block.juneChorusWidth, nullptr);
+blockState.setProperty("juneChorusC1Level", block.juneChorusC1Level, nullptr);
+blockState.setProperty("juneChorusC2Level", block.juneChorusC2Level, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -802,6 +804,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.juneChorusTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusTone", 0.87)));
       block.juneChorusFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusFeedback", 0.0)));
       block.juneChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusWidth", 1.0)));
+      block.juneChorusC1Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Level", 0.5)));
+      block.juneChorusC2Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Level", 0.5)));
       // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 150.0 / 1490.0)));
