@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a23b1c55669d3b224c7081486f516ae85a25405d2c23e0ec5c8bd6afb5b6a7f1",
+  "pageVersion": "sha256:7545ab41d863d2cccc7b487f67f568cecdad63117f5547fad7df590534834cf3",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -122,7 +122,7 @@
     },
     {
       "id": "claim_31f0ef541ff94a4585e702c670f14435",
-      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter]: configure-if-needed -> cmake --build build --target DspTests -> running build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 521 after the 2026-10-18 node-view closeout, 552 / 80 after the m06828 batch (72f48ea), 584 after the 2026-10-21 mod-click closeout (2b04a71), 604 after the Wave + Volume block pass (6813cb5), 649 after the StudioDelay pass, 664 after the Overdrive pass, then the 2026-11-27 Studio ReVerb pass (studio_reverb_tests.cpp 6 + studio_reverb_sweep_tests.cpp 151 + studio_reverb_voice_mod_tests.cpp 5), and the 2026-12-02 TL Chorus pass adds test/src/rack_delay_tests.cpp TLChorusTest (3 tests: WetIsNonSilentWhenChorus1On, WetIsSilentWhenBothVoicesOff, RateChangesTheWet) plus the many Rack ReVerb mode-tuning tests (ModulationLivePerMode, HallFingerprint, TailAutocorrelation, etc.). Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
+      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter]: configure-if-needed -> cmake --build build --target DspTests -> running build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 521 after the 2026-10-18 node-view closeout, 552 / 80 after the m06828 batch (72f48ea), 584 after the 2026-10-21 mod-click closeout (2b04a71), 604 after the Wave + Volume block pass (6813cb5), 649 after the StudioDelay pass, 664 after the Overdrive pass, then the 2026-11-27 Studio ReVerb pass (studio_reverb_tests.cpp 6 + studio_reverb_sweep_tests.cpp 151 + studio_reverb_voice_mod_tests.cpp 5), the 2026-12-02 Rack ReVerb mode-tuning pass, and the 2026-12-03 June Chorus pass (renamed from TL Chorus) which grows test/src/rack_delay_tests.cpp JuneChorusTest (per-voice level/time/tone, a 300k-sample stability test, the per-knob no-click sweep, and the mono/stock/extended width ratios). Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
@@ -130,11 +130,11 @@
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:4fc30e951c6a16b86a6ec5577c0f346c162831a5761e0d5249b73d22ca62f607"
+          "version": "repo-file-v1:sha256:c9cc735ceaeb4afa50806778b94beb51fa6768d50da7168decfb0782eee59c27"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:340e86204f50f55fcac962595d58f56e189673bbf004ad132a23df2038365486"
+          "version": "repo-file-v1:sha256:4f8516aa7562ec8651ea693870bdf1b2e0338f12021859576beeab46917280fe"
         }
       ]
     },
@@ -154,19 +154,19 @@
     },
     {
       "id": "claim_f06f129c586f4d12aa7c822865d7433b",
-      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant; the NAM engine and the reverb/convolver run inside the chain. After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header that pulls in its per-mode engine bodies via #include at the file end (single-engine effects are just the one header). Single-engine effects include wave/Wave.h (440 Hz tone generator, 5 shapes), volume/Volume.h (+/-24 dB gain), bbd_delay/BbdDelay.h (reference BBD analog delay), studio_delay/StudioDelay.h (17-mode modelled studio delay), overdrive/Overdrive.h (12-pedal drive/fuzz/booster), tlchorus/TLChorus.h (dual-voice studio chorus: circular delay + triangle-LFO-swept read + 1-pole LP, 0.5/0.83 Hz voice pair with opposite L/R phases for width; see openwiki/systems/tl-chorus.md), and studioreverb/StudioReverb.h (24-voice modelled reverb host; engine bodies in plugin/src/effects/studioreverb/engine/). The reverb host at effects/reverb/Reverb.h has one engine header per mode family plus thin type wrappers; the compressor host at effects/compressor/Compressor.h likewise; the convolver at effects/conv/ConvolutionReverb.h soft-clamps the ADDED mod layer only. All these engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset the engine state (the processor restore path runs setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs to its include path so ChainBlock.h's bare engine includes resolve.",
+      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant; the NAM engine and the reverb/convolver run inside the chain. After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header that pulls in its per-mode engine bodies via #include at the file end (single-engine effects are just the one header). Single-engine effects include wave/Wave.h (440 Hz tone generator, 5 shapes), volume/Volume.h (+/-24 dB gain), bbd_delay/BbdDelay.h (reference BBD analog delay), studio_delay/StudioDelay.h (17-mode modelled studio delay), overdrive/Overdrive.h (12-pedal drive/fuzz/booster), junechorus/JuneChorus.h (dual-voice studio chorus modeled on the June-60: per-voice circular delay + triangle-LFO-swept read + 1-pole LP, 13 params, node-strip 7x2 face + M1/M2 toggles, Lucide June-60 icon; see openwiki/systems/june-chorus.md), and studioreverb/StudioReverb.h (24-voice modelled reverb host; engine bodies in plugin/src/effects/studioreverb/engine/). The reverb host at effects/reverb/Reverb.h has one engine header per mode family plus thin type wrappers; the compressor host at effects/compressor/Compressor.h likewise; the convolver at effects/conv/ConvolutionReverb.h soft-clamps the ADDED mod layer only. All these engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset the engine state (the processor restore path runs setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs to its include path so ChainBlock.h's bare engine includes resolve.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:ab10388ea297324b4905ea4a2dc3ffe6a0dee3493be27438099acb3bba4ad572"
+          "version": "repo-file-v1:sha256:72d736bd12c8f4da5b0bdf98ab05181e73aec7c29127b4d739cb3361b72482f7"
         },
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
           "version": "repo-file-v1:sha256:7f8dc1490a591b4074d584ce3ae344b4757d50f7d0921d825438c5a7614a3549"
         },
         {
-          "resource": "repo://plugin/include/effects/tlchorus/TLChorus.h",
-          "version": "repo-file-v1:sha256:9933c5f3c1e2c11b50b61539dac1221b72587c099ad4be01a29be7fcd1091cd0"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
         }
       ]
     },
@@ -176,19 +176,19 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:ab10388ea297324b4905ea4a2dc3ffe6a0dee3493be27438099acb3bba4ad572"
+          "version": "repo-file-v1:sha256:72d736bd12c8f4da5b0bdf98ab05181e73aec7c29127b4d739cb3361b72482f7"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:31f7d6f61eabbc9a6137e3871a329c060be65045f8416b7d2225d455b14dc9ed"
+          "version": "repo-file-v1:sha256:278513eadd64645f977ab491622a5df71e409b8bef081ec49c5260e086f8563b"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:016f4c0ba28d834f4287d4ec03547172e62e0a2429cec10a64176e709cffac70"
+          "version": "repo-file-v1:sha256:13777f645ff9537e3bf34998539e808ca365da252a1dcb077802e44db6ffc987"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:c16454edee0bd46163feb3fff159e7eabc054b81969d2f5957ee0baacccbd99b"
+          "version": "repo-file-v1:sha256:c094fe7c3ac561cf34151a8d2dc96e09202b808aa742e4d1c55fa9ca47fbe6aa"
         }
       ]
     },
@@ -198,15 +198,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h#L48-L48",
-          "version": "repo-lines-v1:sha256:8582283960c781648df1293e5bff4e1e6c5d7a49465c742f6d1916ab0e5d4a68:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODU4MjI4Mzk2MGM3ODE2NDhkZjEyOTNlNWJmZjRlMWU2YzVkN2E0OTQ2NWM3NDJmNmQxOTE2YWIwZTVkNGE2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODU4MjI4Mzk2MGM3ODE2NDhkZjEyOTNlNWJmZjRlMWU2YzVkN2E0OTQ2NWM3NDJmNmQxOTE2YWIwZTVkNGE2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "version": "repo-lines-v1:sha256:13fe5d35a50aaa6295c919ade566fd5c537055f1ede732cff81ecd54ec559335:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTNmZTVkMzVhNTBhYWE2Mjk1YzkxOWFkZTU2NmZkNWM1MzcwNTVmMWVkZTczMmNmZjgxZWNkNTRlYzU1OTMzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTNmZTVkMzVhNTBhYWE2Mjk1YzkxOWFkZTU2NmZkNWM1MzcwNTVmMWVkZTczMmNmZjgxZWNkNTRlYzU1OTMzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         },
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
           "version": "repo-file-v1:sha256:1730ff4ec3df38b6a648d18dffd5043f8f70b4c234eec2a078edcfefccbae738"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L155-L243",
-          "version": "repo-lines-v1:sha256:57b5857875a0e5e36b85adabb97d457d0a256811faffe657ccde137501297057:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNDZmMWZjODEyMGE5MThhMGE3NTNmYTk4MGFkYzA5ODNhNWQ5M2RkZTAxMWE3NmJkNDVlYWZkMjMxYzFmMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1YTcyYzQ0ZTcwYWUzNWNhYzEwODJmN2QwNGVhMjgwNmIzM2VhZTRhOGZkNzM3MzFkOTQ0MmY2YTdhNDg3NjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYzQ3ZDMwNmI2MDkwMmRlZjRhMzRlZGQ3NDk5ODc5NTQ1YzFmZGM0MzRjMDYyZjdlZGRjZWIzM2ZjYTIxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2MjA0YzlmZjZhMTVhNDE4ZWM4OWY1MDM3NzMxZmYwMzA5ZjQxYTFiNGE0MDllZTAxMGQ4YzUyNWNhZWYxYjQifQ"
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L155-L262",
+          "version": "repo-lines-v1:sha256:5bbdb472d689eaa6a9870df2e066d695f89802f3bdbbe5c3bc16fcb91452f5ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjMTQ2ZjFmYzgxMjBhOTE4YTBhNzUzZmE5ODBhZGMwOTgzYTVkOTNkZGUwMTFhNzZiZDQ1ZWFmZDIzMWMxZjE3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhNWE3MmM0NGU3MGFlMzVjYWMxMDgyZjdkMDRlYTI4MDZiMzNlYWU0YThmZDczNzMxZDk0NDJmNmE3YTQ4NzY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzZWM0N2QzMDZiNjA5MDJkZWY0YTM0ZWRkNzQ5OTg3OTU0NWMxZmRjNDM0YzA2MmY3ZWRkY2ViMzNmY2EyMTEyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjNjIwNGM5ZmY2YTE1YTQxOGVjODlmNTAzNzczMWZmMDMwOWY0MWExYjRhNDA5ZWUwMTBkOGM1MjVjYWVmMWI0In0"
         }
       ]
     },
@@ -216,7 +216,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:ab10388ea297324b4905ea4a2dc3ffe6a0dee3493be27438099acb3bba4ad572"
+          "version": "repo-file-v1:sha256:72d736bd12c8f4da5b0bdf98ab05181e73aec7c29127b4d739cb3361b72482f7"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
@@ -224,7 +224,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:c16454edee0bd46163feb3fff159e7eabc054b81969d2f5957ee0baacccbd99b"
+          "version": "repo-file-v1:sha256:c094fe7c3ac561cf34151a8d2dc96e09202b808aa742e4d1c55fa9ca47fbe6aa"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
@@ -234,8 +234,12 @@
     },
     {
       "id": "claim_a91f7f5289e54f4ba14aabfdf885b91c",
-      "statement": "The per-effect engine list was extended in the 2026-12 passes with effects/rackreverb/RackReverb.h + reverbbuffer.h (a 21-mode algorithmic reverb on a vendored WetReverb 24 kHz/12-bit core, 15-knob 2x9 strip, Vint/24k buttons; see /openwiki/systems/rack-reverb.md) and effects/tlchorus/TLChorus.h (a dual-voice studio chorus; see /openwiki/systems/tl-chorus.md); the NativeUi.cmake UI include path carries the effects/rackreverb and effects/tlchorus dirs. RackDelay (effects/rackdelay/) has three taps (T1/T2/T3), an 18-knob 2x9 layout with a 6-button mode line (24k/Vint/T1/T2/T3/2x), Time 2 default 304 ms, and the Vint hi-fi/vintage latch (see /openwiki/systems/rack-delay.md).",
+      "statement": "The per-effect engine list was extended in the 2026-12 passes with effects/rackreverb/RackReverb.h + reverbbuffer.h (a 21-mode algorithmic reverb on a vendored WetReverb 24 kHz/12-bit core, 15-knob 2x9 strip, Vint/24k buttons; see /openwiki/systems/rack-reverb.md) and effects/junechorus/JuneChorus.h (a dual-voice studio chorus modeled on the June-60; see /openwiki/systems/june-chorus.md); the NativeUi.cmake UI include path carries the effects/rackreverb and effects/junechorus dirs. RackDelay (effects/rackdelay/) has three taps (T1/T2/T3), an 18-knob 2x9 layout with a 6-button mode line (24k/Vint/T1/T2/T3/2x), Time 2 default 304 ms, and the Vint hi-fi/vintage latch (see /openwiki/systems/rack-delay.md).",
       "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+        },
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
           "version": "repo-file-v1:sha256:0ec3191aa4a55d172559ffbcc8efe7c4999d9b2838ecdadad112abe19d197e56"
@@ -245,18 +249,40 @@
           "version": "repo-file-v1:sha256:4fdc2af67ff670b94ebe50ef23dfdb12b950ba84cb2ca6454f69e9885b66fddc"
         },
         {
-          "resource": "repo://plugin/include/effects/tlchorus/TLChorus.h",
-          "version": "repo-file-v1:sha256:9933c5f3c1e2c11b50b61539dac1221b72587c099ad4be01a29be7fcd1091cd0"
-        },
-        {
           "resource": "repo://plugin/ui/NativeUi.cmake",
           "version": "repo-file-v1:sha256:c43897b88f67edd44857e5236b8f94b0042d612bcb44755ee84a57f20e745f06"
+        }
+      ]
+    },
+    {
+      "id": "claim_def9856f0aac4a7895132ef7f1660031",
+      "statement": "Task routing for the June Chorus block: params live in plugin/include/ChainBlock.h (EffectKind::JuneChorus, chain string \"juneChorus\", 13 param fields in JuneChorus::Params order), the engine in plugin/src/effects/junechorus/JuneChorus.cpp (host header plugin/include/effects/junechorus/JuneChorus.h), the UI in plugin/ui/views/nodeview/NodeView.cpp (the 7x2 strip + M1/M2 tapA_/tapB_ toggles) and plugin/ui/views/gallery/EffectTile.cpp (gallery tile), the icon in research/icons/juneChorus.svg (AudioIcons.h kJuneChorus/kJuneChorusNode, mapped in AudioIcon.h), and the tests in test/src/rack_delay_tests.cpp (JuneChorusTest, *Chorus* filter). The systems page /openwiki/systems/june-chorus.md documents the engine and integration.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:72d736bd12c8f4da5b0bdf98ab05181e73aec7c29127b4d739cb3361b72482f7"
+        },
+        {
+          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
+          "version": "repo-file-v1:sha256:653c1f622f7d34930a3a9f04132422e36f7e926d5165bb7003647391dc3451dd"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:c094fe7c3ac561cf34151a8d2dc96e09202b808aa742e4d1c55fa9ca47fbe6aa"
+        },
+        {
+          "resource": "repo://research/icons/juneChorus.svg",
+          "version": "repo-file-v1:sha256:7824be771e4a4ab6efabb9c04802e49965bf1169a8d36ee1a078663cc234a784"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4f8516aa7562ec8651ea693870bdf1b2e0338f12021859576beeab46917280fe"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-03T07:31:42.284Z"
+    "at": "2026-12-03T19:42:21.606Z"
   }
 }

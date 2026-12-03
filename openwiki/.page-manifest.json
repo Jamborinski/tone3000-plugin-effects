@@ -23,11 +23,11 @@
       "completedRunId": "bb3e4b56-c91f-432f-bf15-82a42ecb9627"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:a23b1c55669d3b224c7081486f516ae85a25405d2c23e0ec5c8bd6afb5b6a7f1",
+      "pageVersion": "sha256:7545ab41d863d2cccc7b487f67f568cecdad63117f5547fad7df590534834cf3",
       "completedBy": "pi",
-      "completedRunId": "98c7f00b-b95d-41b5-83b6-fe4f213f0f74",
-      "gitHead": "f7276a7c7641062d3c6ed04ee0ca17cdd8efad43",
-      "sourceFingerprint": "sha256:391fc427f847722c25cb0162d914f76c09ae8c005711451671f5631d7f7a4888"
+      "completedRunId": "e77ca879-0496-4684-8b7b-be6a512921d3",
+      "gitHead": "5668894ce9f123afdd5fb86a7f6dec195adc674d",
+      "sourceFingerprint": "sha256:0a9d373630fcd73dc1006cc45d857fd2f328f8cacdb5082a93ef982f16a956f7"
     },
     "/openwiki/systems/bbd-delay.md": {
       "gitHead": "4c3848f12564d372512f949ce44625447bf615f6",
@@ -56,6 +56,13 @@
       "pageVersion": "sha256:5d64e09ba1d0d56b03d8b3b435e27650546ce8563639f80eb7deeb853294a058",
       "completedBy": "pi",
       "completedRunId": "bb3e4b56-c91f-432f-bf15-82a42ecb9627"
+    },
+    "/openwiki/systems/june-chorus.md": {
+      "pageVersion": "sha256:a536d4247ddf9d052000aa5b2d7ca60b307b3d55efc8a7a33f41212f35e0e735",
+      "completedBy": "pi",
+      "completedRunId": "e77ca879-0496-4684-8b7b-be6a512921d3",
+      "gitHead": "5668894ce9f123afdd5fb86a7f6dec195adc674d",
+      "sourceFingerprint": "sha256:0a9d373630fcd73dc1006cc45d857fd2f328f8cacdb5082a93ef982f16a956f7"
     },
     "/openwiki/systems/nam-amp-tone.md": {
       "gitHead": "4c3848f12564d372512f949ce44625447bf615f6",
@@ -93,11 +100,11 @@
       "completedRunId": "a7b57249-a5ff-480a-9539-96b81ba12ffb"
     },
     "/openwiki/systems/rack-reverb.md": {
+      "gitHead": "f7276a7c7641062d3c6ed04ee0ca17cdd8efad43",
+      "sourceFingerprint": "sha256:391fc427f847722c25cb0162d914f76c09ae8c005711451671f5631d7f7a4888",
       "pageVersion": "sha256:dc2bf4b4df78ffc208dafe9235a9463f4c107c58d102eb0109782f0b37c2668b",
       "completedBy": "pi",
-      "completedRunId": "98c7f00b-b95d-41b5-83b6-fe4f213f0f74",
-      "gitHead": "f7276a7c7641062d3c6ed04ee0ca17cdd8efad43",
-      "sourceFingerprint": "sha256:391fc427f847722c25cb0162d914f76c09ae8c005711451671f5631d7f7a4888"
+      "completedRunId": "98c7f00b-b95d-41b5-83b6-fe4f213f0f74"
     },
     "/openwiki/systems/stereo-width-lanes.md": {
       "gitHead": "1cead8b486848bb83cba93fd55030b0023916d83",
@@ -126,13 +133,6 @@
       "pageVersion": "sha256:1c1e6576a0460c6cdacd502fd1bf65595865f8b366a8bdf0d10c3e1a0c4c61bf",
       "completedBy": "pi",
       "completedRunId": "bb3e4b56-c91f-432f-bf15-82a42ecb9627"
-    },
-    "/openwiki/systems/tl-chorus.md": {
-      "pageVersion": "sha256:9d8eb905534eb57664a103f553466914c2f0490c36c791697ef9c05623f31bee",
-      "completedBy": "pi",
-      "completedRunId": "98c7f00b-b95d-41b5-83b6-fe4f213f0f74",
-      "gitHead": "f7276a7c7641062d3c6ed04ee0ca17cdd8efad43",
-      "sourceFingerprint": "sha256:391fc427f847722c25cb0162d914f76c09ae8c005711451671f5631d7f7a4888"
     },
     "/openwiki/systems/ui/node-view.md": {
       "gitHead": "2d0de5bc2a1fefa27ea8e002c9ab6d888bc98898",

@@ -4,6 +4,7 @@
 - [TONE3000 Cloud and session services](cloud-services.md)
 - [Built-in effects: modes, dials, invariants](effects-invariants.md)
 - [IR convolution and `BudgetConvolver`](ir-convolution.md)
+- [June Chorus](june-chorus.md) - The June Chorus dual-voice chorus block — per-voice circular-delay + triangle-LFO + 1-pole-LP DSP, 13 parameters, a node-strip 7x2 layout with M1/M2 voice toggles, and a Lucide June-60 icon.
 - [NAM Amp tone stack](nam-amp-tone.md) - How the NAM Amp block's selectable tone stack realizes per-circuit EQ — the relative-to-noon ratio, the 1 kHz unity anchor, the common-s-factor strip, the dual stability gate, the true-exponential knob tapers, the knob-pop crossfade, the weak-knob deviation boost, and the post tone-stack 5-band graphic EQ with its on/off bypass and LC/HC cut knobs.
 - [NAM engine and model loading](nam-engine.md)
 - [Parameter system and knob-to-DSP wiring](param-chain-wiring.md)
@@ -14,7 +15,6 @@
 - [Studio Compressor](studio-compressor.md)
 - [Studio Reverb (24-voice modelled reverb block)](studio-reverb.md)
 - [Tape Echo effect](tape-echo.md) - The TapeEcho block — a three-head tape delay (1x/1.9x/2.75x read heads, 40-500 ms Time scale, wow & flutter, generation loss, age-driven noise and splice dropouts) with a parallel SpringReverb tank in Standard or Tape mode — and its chain/UI integration.
-- [TL Chorus (dual-voice studio chorus)](tl-chorus.md) - The TLChorus block — a dual-voice studio chorus (circular delay + triangle-LFO-swept read + 1-pole LP), the 0.5/0.83 Hz voice pair with opposite L/R LFO phases for stereo width, the mono-chain vs stereo-lane law, and its chain/UI wiring + tests.
 
 # Directories
 

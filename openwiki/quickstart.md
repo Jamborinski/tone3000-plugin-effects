@@ -20,6 +20,8 @@ sources:
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-645fcec1d0779d4d397d8ec7
     resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h
+  - id: openwiki-source-3298ff36d854c63ed1ba12d5
+    resource: repo://plugin/include/effects/junechorus/JuneChorus.h
   - id: openwiki-source-049a1a9d6c7ec69906f355f6
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
   - id: openwiki-source-9ea5485af88b8a22e30ffee3
@@ -32,8 +34,8 @@ sources:
     resource: repo://plugin/include/effects/reverb/Reverb.h
   - id: openwiki-source-b1ce19049c4177b4bbd6b633
     resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
-  - id: openwiki-source-980e39e1eb5a54c56a8a94b2
-    resource: repo://plugin/include/effects/tlchorus/TLChorus.h
+  - id: openwiki-source-0990ca38da8cea2f8bdadb74
+    resource: repo://plugin/src/effects/junechorus/JuneChorus.cpp
   - id: openwiki-source-5186bd24a441e7b192a3ced3
     resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
@@ -52,6 +54,8 @@ sources:
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
+  - id: openwiki-source-96a66b2bd9f2d129bdd5346c
+    resource: repo://research/icons/juneChorus.svg
   - id: openwiki-source-88584cf10e435bc9ae271488
     resource: repo://script/signing/sign-exe.sh
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
@@ -64,10 +68,10 @@ sources:
     resource: repo://test/src/rack_delay_tests.cpp
   - id: openwiki-source-e978ad510517ea8df9f682c9
     resource: repo://test/src/rack_reverb_tests.cpp
-generated: { by: "pi", at: "2026-12-03T07:31:42.284Z" }
+generated: { by: "pi", at: "2026-12-03T19:42:21.606Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-03T07:31:42.284Z
+    at: 2026-12-03T19:42:21.606Z
 ---
 
 # TONE3000
@@ -263,10 +267,11 @@ is available on this machine for smoke-testing the staged exe.
   `openwiki/systems/tape-echo.md`), and the single-engine
   `effects/studioreverb/StudioReverb.h` (a 24-voice modelled reverb with
   Tight/Normal/Lush space voicing; see `openwiki/systems/studio-reverb.md`),
-  and the single-engine `effects/tlchorus/TLChorus.h` (a dual-voice studio
-  chorus — circular delay + triangle-LFO-swept read + 1-pole LP, 0.5/0.83 Hz
-  voice pair with opposite L/R phases for width; see
-  `openwiki/systems/tl-chorus.md`))
+  and the single-engine `effects/junechorus/JuneChorus.h` (a dual-voice studio
+  chorus modeled on the June-60 — per-voice circular delay + triangle-LFO-swept
+  read + 1-pole LP, 13 params, a node-strip 7x2 face with M1/M2 voice toggles,
+  and a Lucide June-60 icon; see
+  `openwiki/systems/june-chorus.md`))
   together with
   `docs/agents/dsp-invariants.md` for the CONSIDERED &
   DECLINED contracts.
@@ -281,10 +286,11 @@ is available on this machine for smoke-testing the staged exe.
   modelled reverb (Tight/Normal/Lush space voicing, per-voice mod re-seeding on
   mode change, host 0..1 → DSP mapping via `dspFromHost`) and its chain/UI
   integration.
-- **TL Chorus block** — `openwiki/systems/tl-chorus.md`: the dual-voice studio
-  chorus (circular delay + triangle-LFO-swept read + 1-pole LP, the 0.5/0.83 Hz
-  voice pair with opposite L/R LFO phases for width, the mono-chain vs
-  stereo-lane law) and its chain/UI integration.
+- **June Chorus block** — `openwiki/systems/june-chorus.md`: the dual-voice
+  studio chorus modeled on the June-60 (per-voice circular delay +
+  triangle-LFO-swept read + 1-pole LP, 13 params, the node-strip 7x2 face with
+  M1/M2 voice toggles, the mono-chain vs stereo-lane law, the M/S width, and the
+  Lucide June-60 icon) and its chain/UI integration.
 - **Stereo width/spread lanes** — `openwiki/systems/stereo-width-lanes.md`: the
   `setSpreadLane()` per-lane desync that makes the width/spread knobs real in the
   1-ch-per-lane chain (Haas offset vs per-lane flip vs M/S pan).
