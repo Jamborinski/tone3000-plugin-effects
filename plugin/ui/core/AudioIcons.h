@@ -151,6 +151,9 @@ inline constexpr const char* kHarmonicTremolo =
 inline constexpr const char* kIrSpeaker =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.9"/><path d="M9 3.6a9 9 0 0 1 6 0" stroke-width="1.8"/><path d="M9 20.4a9 9 0 0 0 6 0" stroke-width="1.8"/><path d="M3.6 9a9 9 0 0 0 0 6" stroke-width="1.8"/><path d="M20.4 9a9 9 0 0 1 0 6" stroke-width="1.8"/></svg>)svg";
 
+inline constexpr const char* kJuneChorus =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9C6 5 10 5 12 9C14 13 18 13 21 9"/><path d="M3 15C6 19 10 19 12 15C14 11 18 11 21 15"/></svg>)svg";
+
 inline constexpr const char* kK_overdrive =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3.5" width="19.6" height="17" rx="2" fill="#ffffff" stroke="none"/><rect x="3.6" y="4.9" width="16.8" height="14.2" fill="none" stroke="#1c1d22" stroke-width="1.2" stroke-linejoin="miter"/><circle cx="6.8" cy="8.2" r="1.55" fill="#1c1d22" stroke="none"/><circle cx="12" cy="8.2" r="1.55" fill="#1c1d22" stroke="none"/><circle cx="17.2" cy="8.2" r="1.55" fill="#1c1d22" stroke="none"/><circle cx="5.6" cy="12.8" r="0.65" fill="#1c1d22" stroke="none"/><circle cx="12" cy="16.2" r="1.4" fill="#1c1d22" stroke="none"/></svg>)svg";
 
@@ -442,6 +445,9 @@ inline constexpr const char* kHarmonicTremoloNode =
 inline constexpr const char* kIrSpeakerNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.9"/><path d="M9 3.6a9 9 0 0 1 6 0" stroke-width="1.8"/><path d="M9 20.4a9 9 0 0 0 6 0" stroke-width="1.8"/><path d="M3.6 9a9 9 0 0 0 0 6" stroke-width="1.8"/><path d="M20.4 9a9 9 0 0 1 0 6" stroke-width="1.8"/></svg>)svg";
 
+inline constexpr const char* kJuneChorusNode =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9C6 5 10 5 12 9C14 13 18 13 21 9"/><path d="M3 15C6 19 10 19 12 15C14 11 18 11 21 15"/></svg>)svg";
+
 inline constexpr const char* kK_overdriveNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3.5" width="19.6" height="17" rx="2" fill="#ffffff" stroke="none"/><rect x="3.6" y="4.9" width="16.8" height="14.2" fill="none" stroke="#1c1d22" stroke-width="1.2" stroke-linejoin="miter"/><circle cx="6.8" cy="8.2" r="1.55" fill="#1c1d22" stroke="none"/><circle cx="12" cy="8.2" r="1.55" fill="#1c1d22" stroke="none"/><circle cx="17.2" cy="8.2" r="1.55" fill="#1c1d22" stroke="none"/><circle cx="12" cy="16.2" r="1.4" fill="#1c1d22" stroke="none"/></svg>)svg";
 
@@ -641,6 +647,7 @@ inline constexpr Entry kTable[] = {
     {"hall-reverb", kHallReverb, kHallReverbNode},
     {"harmonic-tremolo", kHarmonicTremolo, kHarmonicTremoloNode},
     {"ir-speaker", kIrSpeaker, kIrSpeakerNode},
+    {"juneChorus", kJuneChorus, kJuneChorusNode},
     {"k_overdrive", kK_overdrive, kK_overdriveNode},
     {"lead8-amp", kLead8Amp, kLead8AmpNode},
     {"looper", kLooper, kLooperNode},

@@ -92,7 +92,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::StudioCompressor) return audio_icons::kCompressor;  // the generic compressor art (no dedicated studio icon yet)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbd;  // the analog bucket-brigade delay stomp
   if (kind == EffectKind::TapeEcho) return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
-  if (kind == EffectKind::JuneChorus) return audio_icons::kChorus;  // the dual-voice chorus reuses the chorus art
+  if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorus;  // the two-voice crossing-waves art
   if (kind == EffectKind::RackDelay) return audio_icons::kRackDelay;  // the dedicated 80s studio-rack delay art
   return nullptr;
 }
@@ -138,7 +138,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
     return audio_icons::kPlateReverbNode;
   }
   if (kind == EffectKind::Chorus) return audio_icons::kChorusNode;
-  if (kind == EffectKind::JuneChorus) return audio_icons::kChorusNode;  // the dual-voice chorus reuses the chorus node art
+  if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
   if (kind == EffectKind::Tremolo) return audio_icons::kTremoloNode;
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
@@ -179,7 +179,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "studioCompressor") return audio_icons::kCompressorNode;
   if (kind == "studioreverb") return audio_icons::kReverbNode;
   if (kind == "chorus") return custom_icons::kFxChorus;
-  if (kind == "juneChorus") return custom_icons::kFxChorus;  // the dual-voice chorus reuses the chorus glyph
+  if (kind == "juneChorus") return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
   if (kind == "tremolo") return custom_icons::kFXTremolo;
   if (kind == "compressor") return custom_icons::kFxCompressor;
   if (kind == "fetCompressor") return audio_icons::kFetCompressorNode;
