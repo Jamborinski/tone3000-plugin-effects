@@ -116,8 +116,9 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   Knob mix_, input_, output_;
   Knob knobA_, knobB_, knobC_, knobD_, knobE_;
   // Extra grid slots (the convolver's 9-knob surface needs F/G; the full
-  // reverb's 7-knob surface (R2: +Mod +Dry) needs F/G/H).
-  Knob knobF_, knobG_, knobH_;
+  // reverb's 7-knob surface (R2: +Mod +Dry) needs F/G/H; the June Chorus
+  // 11-param 7x2 face needs F/G/H/I).
+  Knob knobF_, knobG_, knobH_, knobI_;
   // Waveform strip (Phase C): edited-kernel envelope + fade curves.
   // Full tile only.
   KernelPlot convPlot_;

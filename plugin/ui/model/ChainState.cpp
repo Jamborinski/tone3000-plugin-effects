@@ -237,8 +237,10 @@ ChainItem parseItem(const juce::var& v) {
     item.juneChorusC1Rate = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Rate", 0.5));
     item.juneChorusC2Rate = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Rate", 0.83));
     item.juneChorusDepth = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusDepth", 0.5));
-    item.juneChorusTime = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusTime", 0.35));
-    item.juneChorusTone = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusTone", 0.87));
+    item.juneChorusC1Time = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Time", 0.35));
+    item.juneChorusC2Time = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Time", 0.35));
+    item.juneChorusC1Tone = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Tone", 0.87));
+    item.juneChorusC2Tone = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Tone", 0.87));
     item.juneChorusFeedback = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusFeedback", 0.0));
     item.juneChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusWidth", 1.0));
     item.juneChorusC1Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Level", 0.5));

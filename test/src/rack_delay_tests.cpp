@@ -2104,8 +2104,10 @@ SweepResult sweepParam(JuneChorus::Params baseParams,
 #define SWEEP_C1_RATE(p, v) (p).chorus1Rate = (v)
 #define SWEEP_C2_RATE(p, v) (p).chorus2Rate = (v)
 #define SWEEP_DEPTH(p, v) (p).depth = (v)
-#define SWEEP_TIME(p, v) (p).time = (v)
-#define SWEEP_TONE(p, v) (p).tone = (v)
+#define SWEEP_C1_TIME(p, v) (p).c1Time = (v)
+#define SWEEP_C2_TIME(p, v) (p).c2Time = (v)
+#define SWEEP_C1_TONE(p, v) (p).c1Tone = (v)
+#define SWEEP_C2_TONE(p, v) (p).c2Tone = (v)
 #define SWEEP_FEEDBACK(p, v) (p).feedback = (v)
 #define SWEEP_WIDTH(p, v) (p).width = (v)
 
@@ -2186,7 +2188,11 @@ TEST(JuneChorusSweepTest, Time) {
   base.chorus1Enable = 1.0;
   base.chorus2Enable = 0.0;
 
-  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_TIME(p, v); });
+  // The old shared Time knob now drives both per-voice times.
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) {
+    SWEEP_C1_TIME(p, v);
+    SWEEP_C2_TIME(p, v);
+  });
   EXPECT_TRUE(r.allFinite) << "time sweep produced NaN/Inf";
   EXPECT_LE(r.maxAbs, 1.0f) << "time sweep exceeded [-1,1]";
   EXPECT_LT(r.maxDelta, 0.4f) << "time sweep: click detected (maxDelta=" << r.maxDelta << ")";
@@ -2199,7 +2205,11 @@ TEST(JuneChorusSweepTest, Tone) {
   base.chorus1Enable = 1.0;
   base.chorus2Enable = 0.0;
 
-  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_TONE(p, v); });
+  // The old shared Tone knob now drives both per-voice tones.
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) {
+    SWEEP_C1_TONE(p, v);
+    SWEEP_C2_TONE(p, v);
+  });
   EXPECT_TRUE(r.allFinite) << "tone sweep produced NaN/Inf";
   EXPECT_LE(r.maxAbs, 1.0f) << "tone sweep exceeded [-1,1]";
   EXPECT_LT(r.maxDelta, 0.4f) << "tone sweep: click detected (maxDelta=" << r.maxDelta << ")";
@@ -2251,7 +2261,8 @@ TEST(JuneChorusStabilityTest, DoesNotDieAtExtremeDepthAndTime) {
   p.chorus1Enable = 1.0;
   p.chorus2Enable = 0.0;
   p.depth = 1.0;  // worst case: modAmt = 0.6, pairCoef = -0.2
-  p.time = 1.0;   // worst case: 18.14 ms base delay (max offset magnitude)
+  p.c1Time = 1.0; // worst case: 18.14 ms base delay (max offset magnitude)
+  p.c2Time = 1.0;
   c.setParams(p);
 
   const int totalSamples = 300000;
@@ -2545,4 +2556,158 @@ TEST(JuneChorusLevelTest, NoInstabilityAtMax) {
   std::cout << "  [level-max] maxAbs=" << maxAbs << " finite=" << allFinite << std::endl;
   EXPECT_TRUE(allFinite) << "level=1 (gain 2.0) produced NaN/Inf";
   EXPECT_LT(maxAbs, 10.0f) << "level=1 (gain 2.0) output is unbounded (runaway)";
+}
+
+// --- Per-voice Time/Tone: M1 and M2 carry independent delay + cutoff ------
+namespace {
+
+// Both voices on (so the c2 params are live), with explicit per-voice
+// time/tone. Rates at the stock 0.5 / 0.83 Hz.
+JuneChorus::Params tlPerVoiceParams(double c1Time, double c2Time,
+                                    double c1Tone, double c2Tone) {
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 1.0;
+  p.chorus1Rate = 0.5;
+  p.chorus2Rate = 0.83;
+  p.c1Time = c1Time;
+  p.c2Time = c2Time;
+  p.c1Tone = c1Tone;
+  p.c2Tone = c2Tone;
+  return p;
+}
+
+}  // namespace
+
+TEST(JuneChorusPerVoiceTest, IndependentTime) {
+  // Only M1 enabled: the output depends on c1Time alone. Changing c1Time
+  // must change the wet; changing c2Time (the disabled M2's delay) must not.
+  const auto in = tlSine(200);
+  JuneChorus a, b, c2a, c2b;
+  a.prepare(kFs);
+  b.prepare(kFs);
+  c2a.prepare(kFs);
+  c2b.prepare(kFs);
+  JuneChorus::Params pA, pB, pCA, pCB;
+  pA = tlPerVoiceParams(0.1, 0.5, 0.87, 0.87);
+  pB = tlPerVoiceParams(0.9, 0.5, 0.87, 0.87);
+  pCA = pA; pCA.chorus2Enable = 0.0;
+  pCB = pB; pCB.chorus2Enable = 0.0;
+  pCA.c2Time = 0.0;
+  pCB.c2Time = 1.0;
+  a.setParams(pCA);
+  b.setParams(pCB);
+  c2a.setParams(pCA);
+  c2b.setParams(pCB);
+  (void)c2a;
+  (void)c2b;
+  const auto oa = tlPipe(a, in);
+  const auto ob = tlPipe(b, in);
+  float diff = 0.0f;
+  for (size_t i = 0; i < oa.size(); ++i)
+    diff = std::max(diff, std::abs(oa[static_cast<size_t>(i)] - ob[static_cast<size_t>(i)]));
+  EXPECT_GT(diff, 1e-3f) << "changing only c1Time did not change the output";
+
+  // Independence: with M1 on / M2 off, c2Time 0 vs 1 leaves the output
+  // untouched (the M2 voice is gated, so its delay target is inert).
+  JuneChorus m1, m2;
+  m1.prepare(kFs);
+  m2.prepare(kFs);
+  JuneChorus::Params q1, q2;
+  q1 = tlPerVoiceParams(0.35, 0.0, 0.87, 0.87);
+  q2 = tlPerVoiceParams(0.35, 1.0, 0.87, 0.87);
+  q1.chorus2Enable = 0.0;
+  q2.chorus2Enable = 0.0;
+  m1.setParams(q1);
+  m2.setParams(q2);
+  const auto o1 = tlPipe(m1, in);
+  const auto o2 = tlPipe(m2, in);
+  float c2diff = 0.0f;
+  for (size_t i = 0; i < o1.size(); ++i)
+    c2diff = std::max(c2diff, std::abs(o1[static_cast<size_t>(i)] - o2[static_cast<size_t>(i)]));
+  EXPECT_LT(c2diff, 1e-6f) << "changing only c2Time (M2 gated) changed the output";
+}
+
+TEST(JuneChorusPerVoiceTest, IndependentTone) {
+  // Only M1 enabled: the output depends on c1Tone alone. Changing c1Tone
+  // must change the wet; changing c2Tone (the disabled M2's cutoff) must not.
+  const auto in = tlSine(200);
+  JuneChorus a, b;
+  a.prepare(kFs);
+  b.prepare(kFs);
+  JuneChorus::Params pA, pB;
+  pA = tlPerVoiceParams(0.35, 0.35, 0.0, 0.87);
+  pB = tlPerVoiceParams(0.35, 0.35, 1.0, 0.87);
+  pA.chorus2Enable = 0.0;
+  pB.chorus2Enable = 0.0;
+  a.setParams(pA);
+  b.setParams(pB);
+  const auto oa = tlPipe(a, in);
+  const auto ob = tlPipe(b, in);
+  float diff = 0.0f;
+  for (size_t i = 0; i < oa.size(); ++i)
+    diff = std::max(diff, std::abs(oa[static_cast<size_t>(i)] - ob[static_cast<size_t>(i)]));
+  EXPECT_GT(diff, 1e-3f) << "changing only c1Tone did not change the output";
+
+  // Independence: with M1 on / M2 off, c2Tone 0 vs 1 leaves the output
+  // untouched (the M2 voice is gated, so its cutoff target is inert).
+  JuneChorus m1, m2;
+  m1.prepare(kFs);
+  m2.prepare(kFs);
+  JuneChorus::Params q1, q2;
+  q1 = tlPerVoiceParams(0.35, 0.35, 0.87, 0.0);
+  q2 = tlPerVoiceParams(0.35, 0.35, 0.87, 1.0);
+  q1.chorus2Enable = 0.0;
+  q2.chorus2Enable = 0.0;
+  m1.setParams(q1);
+  m2.setParams(q2);
+  const auto o1 = tlPipe(m1, in);
+  const auto o2 = tlPipe(m2, in);
+  float c2diff = 0.0f;
+  for (size_t i = 0; i < o1.size(); ++i)
+    c2diff = std::max(c2diff, std::abs(o1[static_cast<size_t>(i)] - o2[static_cast<size_t>(i)]));
+  EXPECT_LT(c2diff, 1e-6f) << "changing only c2Tone (M2 gated) changed the output";
+}
+
+TEST(JuneChorusPerVoiceTest, NoInstability) {
+  // c1Time = c2Time = 1.0 (max per-voice delay, 18.14 ms) with the tone
+  // knobs at the 0/1 extremes: a long run must stay finite and bounded.
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params p;
+  p.chorus1Enable = 1.0;
+  p.chorus2Enable = 1.0;
+  p.c1Time = 1.0;
+  p.c2Time = 1.0;
+  p.c1Tone = 0.0;
+  p.c2Tone = 1.0;
+  p.depth = 1.0;  // worst-case modulation depth on top
+  c.setParams(p);
+
+  const int totalSamples = 100000;
+  juce::AudioBuffer<float> buf(2, kBlock);
+  float maxAbs = 0.0f;
+  bool allFinite = true;
+  for (int off = 0; off + kBlock <= totalSamples; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * (off + i) / kFs));
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      const float l = buf.getSample(0, i);
+      const float r = buf.getSample(1, i);
+      if (!std::isfinite(l) || !std::isfinite(r)) {
+        allFinite = false;
+        break;
+      }
+      maxAbs = std::max(maxAbs, std::max(std::abs(l), std::abs(r)));
+    }
+    if (!allFinite) break;
+  }
+  std::cout << "  [per-voice-extremes] maxAbs=" << maxAbs << " finite=" << allFinite << std::endl;
+  EXPECT_TRUE(allFinite) << "per-voice time/tone extremes produced NaN/Inf";
+  EXPECT_LT(maxAbs, 10.0f) << "per-voice time/tone extremes output is unbounded (runaway)";
 }

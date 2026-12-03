@@ -411,8 +411,10 @@ std::map<Key, String> buildTable() {
   t[Key::juneChorusC1Level] = knobDesktop("M1 lvl", "Level of the M1 (first) chorus voice.");
   t[Key::juneChorusC2Level] = knobDesktop("M2 lvl", "Level of the M2 (second) chorus voice.");
   t[Key::juneChorusDepth] = knobDesktop("Depth", "How deeply the LFO modulates the delay time.");
-  t[Key::juneChorusTime] = knobDesktop("Time", "Base delay time of the chorus in milliseconds. Higher values sound thicker.");
-  t[Key::juneChorusTone] = knobDesktop("Tone", "Low-pass filtering on the chorus output. Higher is brighter.");
+  t[Key::juneChorusC1Time] = knobDesktop("M1 Time", "Base delay time of the M1 voice in milliseconds.");
+  t[Key::juneChorusC2Time] = knobDesktop("M2 Time", "Base delay time of the M2 voice in milliseconds.");
+  t[Key::juneChorusC1Tone] = knobDesktop("M1 Tone", "Low-pass filtering on the M1 voice output. Higher is brighter.");
+  t[Key::juneChorusC2Tone] = knobDesktop("M2 Tone", "Low-pass filtering on the M2 voice output. Higher is brighter.");
   t[Key::juneChorusFeedback] = knobDesktop("Fb", "Amount of the chorus signal fed back into the delay. 0 is off.");
   t[Key::juneChorusWidth] = knobDesktop("Width", "Stereo spread between the two voices. 0 is mono, 1 is full width.");
   // Rack Delay (the 80s studio rack delay)

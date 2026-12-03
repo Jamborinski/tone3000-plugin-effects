@@ -653,8 +653,10 @@ struct ChainBlock {
   double juneChorusC1Rate = 0.5;     // 0..1 -> LFO Hz (0.5 = 0.5 Hz)
   double juneChorusC2Rate = 0.83;    // 0..1 -> LFO Hz (0.83 = 0.83 Hz)
   double juneChorusDepth = 0.5;      // 0..1 modulation depth (0.5 = the original 0.3 amount)
-  double juneChorusTime = 0.35;      // 0..1 base delay (0.35 = 7.0 ms)
-  double juneChorusTone = 0.87;      // 0..1 LP cutoff (0.87 = 0.95)
+  double juneChorusC1Time = 0.35;    // 0..1 M1 base delay (0.35 = 7.0 ms)
+  double juneChorusC2Time = 0.35;    // 0..1 M2 base delay (0.35 = 7.0 ms)
+  double juneChorusC1Tone = 0.87;    // 0..1 M1 LP cutoff (0.87 = 0.95)
+  double juneChorusC2Tone = 0.87;    // 0..1 M2 LP cutoff (0.87 = 0.95)
   double juneChorusFeedback = 0.0;   // 0..1 (0 = off)
   double juneChorusWidth = 0.5;      // 0..1 (0 = mono, 0.5 = stock, 1 = extended)
   double juneChorusC1Level = 0.5;    // 0..1 per-voice gain (0.5 = 0 dB)
@@ -662,9 +664,9 @@ struct ChainBlock {
   JuneChorus::Params juneChorusParams() const {
     // ORDER MUST MATCH JuneChorus::Params exactly (positional):
     // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate,
-    //  depth, time, tone, feedback, width, c1Level, c2Level}.
+    //  depth, c1Time, c2Time, c1Tone, c2Tone, feedback, width, c1Level, c2Level}.
     return {juneChorusC1Enable, juneChorusC2Enable, juneChorusC1Rate, juneChorusC2Rate,
-            juneChorusDepth, juneChorusTime, juneChorusTone,
+            juneChorusDepth, juneChorusC1Time, juneChorusC2Time, juneChorusC1Tone, juneChorusC2Tone,
             juneChorusFeedback, juneChorusWidth, juneChorusC1Level, juneChorusC2Level};
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see

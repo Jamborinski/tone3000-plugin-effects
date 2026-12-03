@@ -21,17 +21,19 @@ float JuneChorus::processVoice(Voice& v, float in) {
   if (v.length <= 0)
     return 0.0f;
 
-  // Smooth the per-voice LP cutoff (first-order lag toward the target).
-  v.smoothCutoff += (lpCutoff_ - v.smoothCutoff) * smoothRate_;
+  // Smooth the per-voice LP cutoff (first-order lag toward the per-voice
+  // target set in setParams).
+  v.smoothCutoff += (v.cutoffTarget - v.smoothCutoff) * smoothRate_;
 
   // Get delay time: the LFO sweeps +-smoothModAmt_ around the derived pair
-  // coefficient of the smoothed base delay. At high depth (> ~0.556) the LFO
-  // can drive the offset NEGATIVE (lfo * modAmt + pairCoef < 0), so the read
-  // index is modular-wrapped to [0, length-1] to handle both the negative
-  // and the positive-overflow cases.
+  // coefficient of the voice's own smoothed base delay (v.delaySamples,
+  // converged toward the per-voice delayTarget in process()). At high depth
+  // (> ~0.556) the LFO can drive the offset NEGATIVE (lfo * modAmt + pairCoef
+  // < 0), so the read index is modular-wrapped to [0, length-1] to handle
+  // both the negative and the positive-overflow cases.
   const float pairCoef = 1.0f - 2.0f * smoothModAmt_;
   const float offset =
-      (nextLfo(v) * smoothModAmt_ + pairCoef) * smoothDelaySamples_;
+      (nextLfo(v) * smoothModAmt_ + pairCoef) * v.delaySamples;
 
   // Compute the read pointer based on the offset. The modular wrap bounds
   // readPos to [0, length-1] regardless of the sign or magnitude of offset.
@@ -50,7 +52,7 @@ float JuneChorus::processVoice(Voice& v, float in) {
   v.z1 = out;
 
   // Low pass (the 1-pole with the smoothed cutoff^4 rolloff; 0.95 at the
-  // default). At steady state smoothCutoff == lpCutoff_ so the tonal
+  // default). At steady state smoothCutoff == cutoffTarget so the tonal
   // character is bit-identical to the unsmoothed path.
   const float c = v.smoothCutoff * 0.98f;
   const float p = c * c * c * c;
@@ -105,7 +107,6 @@ void JuneChorus::reset() {
   // Seed the block-level smoothed values to their current targets so there
   // is no click on reset/prepare.
   smoothModAmt_ = modAmt_;
-  smoothDelaySamples_ = delaySamplesTarget_;
   smoothFb_ = fb_;
   smoothWidth_ = widthTarget_;
   gain1_ = gain1Target_;
@@ -121,7 +122,8 @@ void JuneChorus::reset() {
       v.z1 = 0.0f;
       v.lpOut = 0.0f;
       v.lastOut = 0.0f;  // the feedback loop state
-      v.smoothCutoff = lpCutoff_;  // seed to the current target
+      v.delaySamples = v.delayTarget;  // seed to the per-voice target
+      v.smoothCutoff = v.cutoffTarget;  // seed to the per-voice target
       DCBlock& b = dcBlocks_[static_cast<size_t>(side)][static_cast<size_t>(k)];
       b.inputs = b.outputs = 0.0f;
     }
@@ -136,8 +138,10 @@ void JuneChorus::setParams(const Params& in) {
   p.chorus1Rate = juce::jlimit(0.0, 1.0, p.chorus1Rate);
   p.chorus2Rate = juce::jlimit(0.0, 1.0, p.chorus2Rate);
   p.depth = juce::jlimit(0.0, 1.0, p.depth);
-  p.time = juce::jlimit(0.0, 1.0, p.time);
-  p.tone = juce::jlimit(0.0, 1.0, p.tone);
+  p.c1Time = juce::jlimit(0.0, 1.0, p.c1Time);
+  p.c2Time = juce::jlimit(0.0, 1.0, p.c2Time);
+  p.c1Tone = juce::jlimit(0.0, 1.0, p.c1Tone);
+  p.c2Tone = juce::jlimit(0.0, 1.0, p.c2Tone);
   p.feedback = juce::jlimit(0.0, 1.0, p.feedback);
   p.width = juce::jlimit(0.0, 1.0, p.width);
   p.c1Level = juce::jlimit(0.0, 1.0, p.c1Level);
@@ -163,12 +167,16 @@ void JuneChorus::setParams(const Params& in) {
   modAmt_ = static_cast<float>(p.depth * 0.6);
   pairCoef_ = 1.0f - 2.0f * modAmt_;
 
-  // Time: 0..1 -> 1..18.14 ms (1.0 + time*120/7 = 7.0 ms at the 0.35
-  // default); the lines are sized for the 20 ms max in prepare().
-  const double timeMs = 1.0 + p.time * (120.0 / 7.0);
+  // Per-voice time: 0..1 -> 1..18.14 ms (1.0 + time*120/7 = 7.0 ms at the
+  // 0.35 default); the lines are sized for the 20 ms max in prepare().
+  const float delay1 =
+      static_cast<float>((1.0 + p.c1Time * (120.0 / 7.0)) * sr / 1000.0);
+  const float delay2 =
+      static_cast<float>((1.0 + p.c2Time * (120.0 / 7.0)) * sr / 1000.0);
 
-  // Tone: 0..1 -> 0.682..0.99 LP cutoff (0.95 at the 0.87 default).
-  lpCutoff_ = 0.682f + 0.308f * static_cast<float>(p.tone);
+  // Per-voice tone: 0..1 -> 0.682..0.99 LP cutoff (0.95 at the 0.87 default).
+  const float cut1 = 0.682f + 0.308f * static_cast<float>(p.c1Tone);
+  const float cut2 = 0.682f + 0.308f * static_cast<float>(p.c2Tone);
 
   // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off).
   fb_ = static_cast<float>(p.feedback * 0.6);
@@ -192,12 +200,14 @@ void JuneChorus::setParams(const Params& in) {
   gain1Target_ = 2.0f * static_cast<float>(p.c1Level);
   gain2Target_ = 2.0f * static_cast<float>(p.c2Level);
 
-  // The current base delay in samples (7 ms at the default).
-  const float delaySamples = static_cast<float>(timeMs * sr / 1000.0);
-  delaySamplesTarget_ = delaySamples;
-  for (auto& side : voices_)
-    for (auto& v : side)
-      v.delaySamples = delaySamples;
+  // The per-voice base delay + cutoff targets (7 ms / 0.95 at the defaults);
+  // process() smooths each voice's delaySamples/smoothCutoff toward them.
+  for (auto& side : voices_) {
+    side[0].delayTarget = delay1;
+    side[1].delayTarget = delay2;
+    side[0].cutoffTarget = cut1;
+    side[1].cutoffTarget = cut2;
+  }
 }
 
 void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
@@ -233,11 +243,14 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
     // Smooth block-level params (first-order lag toward setParams targets).
     // At steady state the smoothed values == the targets (bit-identical).
     smoothModAmt_ += (modAmt_ - smoothModAmt_) * smoothRate_;
-    smoothDelaySamples_ += (delaySamplesTarget_ - smoothDelaySamples_) * smoothRate_;
     smoothFb_ += (fb_ - smoothFb_) * smoothRate_;
     smoothWidth_ += (widthTarget_ - smoothWidth_) * smoothRate_;
     gain1_ += (gain1Target_ - gain1_) * smoothRate_;
     gain2_ += (gain2Target_ - gain2_) * smoothRate_;
+    // Per-voice base delay smoothing (the same 5 ms tau as the block level).
+    for (auto& side : voices_)
+      for (auto& v : side)
+        v.delaySamples += (v.delayTarget - v.delaySamples) * smoothRate_;
 
     if (isStereo) {
       // Stereo-chain mode: process L through the LEFT voice pair (side 0) and

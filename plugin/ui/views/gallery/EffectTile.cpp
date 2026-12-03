@@ -214,8 +214,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                            block.effectKind == "bbdDelay" ||
                            block.effectKind == "tapeEcho")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
-                          : (block.effectKind == "juneChorus")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // 2-row face: 9 knobs (M1Rate/M2Rate/Depth/Time/Tone/Fb/Width/M1lvl/M2lvl) + the M1/M2 toggles in the header band (the tapeEcho pattern)
+                             : (block.effectKind == "juneChorus")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
                              : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
@@ -246,6 +246,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       knobG_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobH_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+      knobI_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       power_(Icon::Power, ChromeIconButton::Tone::power, help::Key::blockPower),
       remove_(Icon::Trash2, ChromeIconButton::Tone::plain, help::Key::removeBlock),
@@ -322,7 +324,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     if (block_.effectKind == "reverb" && !compact_ && i == 6)
       return &knobF_;  // LoCut
     return i < 5 ? ctorKnobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
-                        : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : &knobH_))));
+                        : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : (i == 9 ? &knobH_ : &knobI_)))));
   };
   for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i)
     addAndMakeVisible(*knobAt(i));  // comp row 2: SC + PUNCH ride sigKnob_/modKnob_
@@ -1281,7 +1283,7 @@ void EffectTile::wireEffectKnobs() {
     // node-strip-only: the 224px tile has no third knob row, so the strip's
     // 2x9 grid is their home (supervisor decision, 2026-11-28).
     return i < 5 ? knobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
-                    : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : &knobH_))));
+                    : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : (i == 9 ? &knobH_ : &knobI_)))));
   };
   for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i) {
     Knob* k = knobAt(i);
@@ -1310,10 +1312,10 @@ void EffectTile::syncKnobs() {
   // threshold is a Thresh param knob, synced by the generic loop below.
   input_.setValue((float)block_.params.inputGain);
   output_.setValue((float)block_.params.outputGain);
-  Knob* slots[10] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_,
-                    &sigKnob_, &modKnob_, &knobF_, &knobG_, &knobH_};
+  Knob* slots[11] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_,
+                    &sigKnob_, &modKnob_, &knobF_, &knobG_, &knobH_, &knobI_};
   // Slot order mirrors the constructor's knobAt: param i lives in slot i,
-  // with i>=5 riding sig/mod/F/G/H (the compact conv's Dry/Width land there,
+  // with i>=5 riding sig/mod/F/G/H/I (the compact conv's Dry/Width land there,
   // not in knobD_/E -- keep the two passes agreeing).
   // Re-wire the face knobs (scale pointer, detents, label, help, onChange)
   // on EVERY resync: the studioCompressor's Thr/Ratio/Atk/Rel scales are
@@ -1322,7 +1324,7 @@ void EffectTile::syncKnobs() {
   // the onChange lambda converts writes through the stale scale).
   wireEffectKnobs();
   const std::vector<EffectParams> ps = paramsFor(block_, compact_);
-  for (int i = 0; i < numParams_ && i < (int)ps.size() && i < 10; ++i) {
+  for (int i = 0; i < numParams_ && i < (int)ps.size() && i < 11; ++i) {
     // 2026-10-17 PLT face v2 (full tile): i=5 Mod->knobH_, i=6 LoCut->knobF_
     // (Space off the face); sig slots Air/Early bound separately via reverbSigParam.
     Knob* k = slots[i];
@@ -2173,7 +2175,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 7 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus is 7-col (7x2)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2284,15 +2286,18 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Bass
     knobE_.setBounds(x, row1Y, colW, knobH);               // Treble
   } else if (juneChorusFull) {
-    // 6-col june chorus face: row 1 = Mix | M1 Rate | M2 Rate | Depth | Time | Width
-    // (the ps list binds slots in order; the M1/M2 enable toggles sit in the
-    // y=44 header band, the tapeEcho pattern). Row 2 = In | M1 lvl | M2 lvl | Tone | Fb | Out.
+    // 7-col june chorus face: row 1 = Mix | M1 Rate(A) | M1 Time(C) |
+    // M2 Rate(B) | M2 Time(D) | Depth(G) | Width(I) (the ps list binds slots
+    // in order; the M1/M2 enable toggles sit in the y=44 header band, the
+    // tapeEcho pattern). Row 2 = In | M1 lvl(mod) | M1 Tone(E) | M2 lvl(F) |
+    // M2 Tone(sig) | Fb(H) | Out.
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // M1 Rate
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // M1 Time
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // M2 Rate
-    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
-    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
-    knobE_.setBounds(x, row1Y, colW, knobH);               // Width
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // M2 Time
+    knobG_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
+    knobI_.setBounds(x, row1Y, colW, knobH);               // Width
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2374,12 +2379,14 @@ void EffectTile::resized() {
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Wow
     knobG_.setBounds(x, row2Y, colW, knobH);               // Age
   } else if (juneChorusFull) {
-    // 6-col june chorus face row 2: In | M1 lvl | M2 lvl | Tone | Fb | Out (the ps
-    // list binds slots in order; In/Out bracket the row).
-    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // M1 lvl
-    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // M2 lvl
-    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Tone
-    modKnob_.setBounds(x, row2Y, colW, knobH);             // Fb
+    // 7-col june chorus face row 2: In | M1 lvl(mod) | M1 Tone(E) | M2 lvl(F)
+    // | M2 Tone(sig) | Fb(H) | Out (the ps list binds slots in order;
+    // In/Out bracket the row).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // M1 lvl
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // M1 Tone
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // M2 lvl
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // M2 Tone
+    knobH_.setBounds(x, row2Y, colW, knobH);               // Fb
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC

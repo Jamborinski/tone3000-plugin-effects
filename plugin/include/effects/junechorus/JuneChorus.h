@@ -47,8 +47,10 @@ class JuneChorus {
     double chorus1Rate = 0.5;    // 0..1 -> LFO Hz (straight Hz face; 0.5 = 0.5 Hz)
     double chorus2Rate = 0.83;   // 0..1 -> LFO Hz (straight Hz face; 0.83 = 0.83 Hz)
     double depth = 0.5;     // 0..1 modulation depth; 0.5 reproduces the original 0.3 LFO amount
-    double time = 0.35;     // 0..1 base delay; 0.35 gives 7.0 ms (the original)
-    double tone = 0.87;     // 0..1 low-pass cutoff; 0.87 gives 0.95 (the original)
+    double c1Time = 0.35;   // 0..1 M1 base delay; 0.35 gives 7.0 ms (the original)
+    double c2Time = 0.35;   // 0..1 M2 base delay; 0.35 gives 7.0 ms (the original)
+    double c1Tone = 0.87;   // 0..1 M1 low-pass cutoff; 0.87 gives 0.95 (the original)
+    double c2Tone = 0.87;   // 0..1 M2 low-pass cutoff; 0.87 gives 0.95 (the original)
     double feedback = 0.0;  // 0..1; 0 = off (the original)
     double width = 0.5;     // 0..1; 0 = mono, 0.5 = stock, 1 = extended (M/S side gain)
     double c1Level = 0.5;   // 0..1; 0.5 = 0 dB, 0 = mute, 1 = +6 dB (gain = 2*level)
@@ -78,7 +80,9 @@ class JuneChorus {
     std::vector<float> line;  // the circular delay line (zeroed in prepare)
     int length = 0;           // samples (delayMs * sr * 0.001 * 2)
     int writePos = 0;         // next write slot (starts at length-1)
-    float delaySamples = 0.0f;  // timeMs * sr * 0.001 (7 ms at the default)
+    float delaySamples = 0.0f;  // timeMs * sr * 0.001 (7 ms at the default), smoothed
+                                // per sample toward delayTarget (tau = 5 ms)
+    float delayTarget = 0.0f;   // per-voice base delay in samples (set in setParams)
     float lastOut = 0.0f;     // the last raw line read (the feedback loop tap)
     float lfoPhase = 0.0f;
     float lfoStep = 0.0f;     // 4 * rateHz / sampleRate
@@ -86,6 +90,7 @@ class JuneChorus {
     float z1 = 0.0f;          // the interpolation DC-block memory
     float lpOut = 0.0f;       // the 1-pole LP memory
     float smoothCutoff = 0.95f;  // smoothed LP cutoff (per-voice first-order lag)
+    float cutoffTarget = 0.95f;  // per-voice LP cutoff target (set in setParams)
   };
 
   // One DC blocker on a voice-side's wet sum: the 0.01 cutoff is applied per
@@ -113,9 +118,7 @@ class JuneChorus {
   int enable_[2] = {1, 0};  // voice 1 / 2 on/off
   float modAmt_ = 0.30f;    // depth*0.6 (0.30 at the 0.5 default = the original)
   float pairCoef_ = 0.40f;  // 1.0 - 2.0*modAmt_ (0.40 at the default = the original)
-  float lpCutoff_ = 0.95f;  // 0.682 + 0.308*tone (0.95 at the 0.87 default)
   float fb_ = 0.0f;         // feedback*0.6 (0 at the default = the original)
-  float delaySamplesTarget_ = 0.0f;  // target delay in samples (set in setParams)
 
   // Sample-accurate first-order smoothing: the per-sample lerp rate and the
   // smoothed control values that converge to their setParams() targets.
@@ -123,7 +126,6 @@ class JuneChorus {
   // so the tonal character is bit-identical to the unsmoothed path.
   float smoothRate_ = 0.005f;          // 1 - exp(-1/(tau*sr)), tau = 5 ms
   float smoothModAmt_ = 0.30f;         // smoothed depth modulation amount
-  float smoothDelaySamples_ = 0.0f;    // smoothed delay in samples
   float smoothFb_ = 0.0f;              // smoothed feedback gain
   float widthTarget_ = 0.5f;           // target width (set in setParams)
   float smoothWidth_ = 0.5f;           // smoothed width for the M/S stage
@@ -137,7 +139,9 @@ class JuneChorus {
   // Triangle LFO: +-1, 4*rate steps per second.
   static float nextLfo(Voice& v);
   // Voice read: interp + DC + LP, then write. Non-static: it uses the
-  // setParams()-mapped modAmt_/pairCoef_/lpCutoff_/fb_ control values.
+  // setParams()-mapped modAmt_/pairCoef_/fb_ control values + the voice's
+  // own delaySamples (smoothed toward its per-voice delayTarget) and
+  // smoothCutoff (smoothed toward its per-voice cutoffTarget).
   float processVoice(Voice& v, float in);
   static void dcTick(DCBlock& b, float* sample);
 };
