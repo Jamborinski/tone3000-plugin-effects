@@ -379,6 +379,7 @@ blockState.setProperty("bbdChorusDetune", block.bbdChorusDetune, nullptr);
 blockState.setProperty("bbdChorusAA", block.bbdChorusAA, nullptr);
 blockState.setProperty("bbdChorusLpfFreq", block.bbdChorusLpfFreq, nullptr);
 blockState.setProperty("bbdChorusLpfQ", block.bbdChorusLpfQ, nullptr);
+blockState.setProperty("bbdChorusWidth", block.bbdChorusWidth, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -837,6 +838,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdChorusAA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusAA", 0.55)));
       block.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfFreq", 0.4)));
       block.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfQ", 0.65)));
+      block.bbdChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusWidth", 0.5)));
       // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 150.0 / 1490.0)));

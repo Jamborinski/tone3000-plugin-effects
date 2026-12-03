@@ -433,6 +433,7 @@ std::map<Key, String> buildTable() {
   t[Key::bbdChorusAA] = knobDesktop("AA", "the anti-aliasing filter cutoff ahead of the BBD line: 5-22 kHz. Lower = the line chews the highs more (darker, grittier); 22 kHz = clean.");
   t[Key::bbdChorusLpfFreq] = knobDesktop("LPF", "the output low-pass filter frequency: 500 Hz-20 kHz. Rounds off the top the way the original BBD circuits did -- the single biggest dial for that warm, dark analog character.");
   t[Key::bbdChorusLpfQ] = knobDesktop("LPF Q", "the resonance of the output low-pass: 0.05-1.0. Higher Q boosts the frequencies near the cutoff for a boomy, ringing filter tone.");
+  t[Key::bbdChorusWidth] = knobDesktop("Width", "the stereo width of the chorus return: an M/S side-gain on the wet. 0 is a mono fold (left = right), 0.5 is the stock width, 1 extends the side signal past unity for a wider image. The dry is untouched.");
   // Rack Delay (the 80s studio rack delay)
   t[Key::addEffectRackDelay] =
       U("Add Rack Delay: insert an 80s studio rack delay in this slot. It is a 100% wet single echo with a continuous 20-400 ms time and no feedback -- run it as a send or parallel, not inline.");

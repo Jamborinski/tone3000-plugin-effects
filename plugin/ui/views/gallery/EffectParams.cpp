@@ -254,6 +254,8 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::bbdChorusLpfQ},
         {&scales::fraction01(), "bbdChorusWave", "Wave", b.bbdChorusWave,
          help::Key::bbdChorusWave},
+        {&scales::fraction01(), "bbdChorusWidth", "Width", b.bbdChorusWidth,
+         help::Key::bbdChorusWidth},
     };
   if (k == "rackDelay")
     return {

@@ -1,8 +1,5 @@
-//          Copyright Jean Pierre Cimalando 2018.
-// Distributed under the Boost Software License, Version 1.0.
-//    (See accompanying file LICENSE or copy at
-//          http://www.boost.org/LICENSE_1_0.txt)
-//
+// DSP derived from jpcima/ensemble-chorus (BSL-1.0).
+
 // Ported from jpcima/ensemble-chorus @ 59baeb86b (sources/core/dsp.h + dsp.tcc):
 // merged into a single header-only file; jsl::dynarray/gsl.hpp replaced with
 // std::vector and plain bounds-free code.
@@ -26,7 +23,12 @@ struct coef_t {
     void normalize();
 };
 
-// IIR Direct Form I processor
+// IIR processor, direct form II transposed. (The original used direct form
+// I; the transposed form is the numerically standard realization and is what
+// DspFilters' State<Dsp::DirectFormII> ran. It matters here: the 5th-order
+// anti-aliasing denominator has a near-double root pair at |z| ~ 0.99999,
+// whose double-precision direct-form-I coefficients round to a pole at
+// |z| ~ 1.00003, and the line then diverges ~2x per 512-sample block.)
 template <class R>
 struct iir_t {
     iir_t() = default;
@@ -36,8 +38,7 @@ struct iir_t {
 
 private:
     coef_t<R> c;
-    unsigned i = 0;
-    std::vector<R> x, y;
+    std::vector<R> w;
 };
 
 // Discretize analog filter with bilinear method
@@ -120,35 +121,24 @@ void coef_t<R>::normalize() {
 template <class R>
 iir_t<R>::iir_t(const coef_t<R>& c) {
     coef_t<R>& pc = this->c = c.padded(1);
-    unsigned n = pc.a.size();
-    this->x.assign(n, 0);
-    this->y.assign(n, 0);
+    this->w.assign(pc.a.size(), 0);
 }
 
 template <class R>
 void iir_t<R>::reset() {
-    std::fill(this->x.begin(), this->x.end(), 0);
-    std::fill(this->y.begin(), this->y.end(), 0);
+    std::fill(this->w.begin(), this->w.end(), 0);
 }
 
 template <class R>
 R iir_t<R>::tick(R in) {
     const std::vector<R>& a = this->c.a, &b = this->c.b;
-    std::vector<R>& x = this->x, &y = this->y;
-    unsigned n = a.size();
+    std::vector<R>& w = this->w;
+    const unsigned n = a.size();
+    const R k = R(1) / a[0];
 
-    R r = in * b[0];
-    unsigned i = (this->i + n - 1) % n;
-    x[i] = in;
-
-    for (unsigned j = 1; j < n; ++j) {
-        unsigned jj = (i + j) % n;
-        r += x[jj] * b[j] - y[jj] * a[j];
-    }
-
-    r /= a[0];
-    y[i] = r;
-    this->i = i;
+    R r = b[0] * k * in + w[0];
+    for (unsigned j = 1; j < n; ++j)
+        w[j - 1] = b[j] * k * in - a[j] * k * r + (j + 1 < n ? w[j] : R(0));
     return r;
 }
 

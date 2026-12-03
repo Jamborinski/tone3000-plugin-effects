@@ -241,6 +241,7 @@ struct ChainItem {
   double bbdChorusAA = 0.55;       // 0..1 -> AA cutoff 5k..22 kHz
   double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
+  double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
   double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)

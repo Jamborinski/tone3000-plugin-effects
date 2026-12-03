@@ -691,13 +691,15 @@ struct ChainBlock {
   double bbdChorusAA = 0.55;       // 0..1 -> AA cutoff 5k..22 kHz
   double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
+  double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
   BbdChorus::Params bbdChorusParams() const {
     // ORDER MUST MATCH BbdChorus::Params exactly (positional):
     // {mix, delay, regen, stages, wave, slowRate, fastRate, depth, detune,
-    //  aa, lpfFreq, lpfQ}.
+    //  aa, lpfFreq, lpfQ, width}.
     return {bbdChorusMix, bbdChorusDelay, bbdChorusRegen, bbdChorusStages,
             bbdChorusWave, bbdChorusSlowRate, bbdChorusFastRate, bbdChorusDepth,
-            bbdChorusDetune, bbdChorusAA, bbdChorusLpfFreq, bbdChorusLpfQ};
+            bbdChorusDetune, bbdChorusAA, bbdChorusLpfFreq, bbdChorusLpfQ,
+            bbdChorusWidth};
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark

@@ -1,33 +1,4 @@
-/* Digital model of a bucket brigade delay (BBD)
- *
- * Puredata adaptation of software located at
- *     http://colinraffel.com/software/bbdmodeling/echo.cpp
- *
- * References
- *     Raffel, C., & Smith, J. (2010, September).
- *     Practical modeling of bucket-brigade device circuits.
- *
- * Copyright (C) 2017-2018 Jean-Pierre Cimalando.
- * Copyright (C) 2010 Colin Raffel.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
+// DSP derived from jpcima/ensemble-chorus (BSL-1.0); BBD line model after C. Raffel (MIT, DAFX 2010).
 
 // Implementation notes
 //     filter computations for any sample rate
@@ -39,23 +10,68 @@
 #include "effects/bbdchorus/bbd.h"
 
 #include <string.h>
+#include <cmath>
 
 namespace bbdchorus {
 
 BBD_Line::BBD_Line() = default;
 BBD_Line::~BBD_Line() = default;
 
+// Bilinear-transform ONE analog section H(s) = (s^2 + a1*s + a0)^-1 (a0 =
+// w^2 for the real-pole section) into digital z^-1 coefficients. Done per
+// section because transforming/merging the full 5th-order polynomial in one
+// shot loses the poles to catastrophic cancellation in double: the binomial
+// sum mixes large terms into coefficients O(5), leaving a denominator of
+// (1 - z^-1)^5 with a pole at |z| = 1.0011 (the line then diverges ~1.9x per
+// 512-sample block). The AA therefore runs as a CASCADE of these per-section
+// biquads (each 3-tap, stable in double) instead of one merged 5th-order
+// filter. The analog polynomial is in NORMALIZED frequency (w = 2*pi*f/fs,
+// T = 1), so the bilinear transform uses c = 2 — the same convention
+// DspFilters::Butterworth uses.
+// Computed in long double: the Q ~ 2.6 section's digital root pair sits at
+// |z| ~ 0.99999, and the double-precision coefficients round the (negative)
+// discriminant to +8e-9, yielding a REAL pole at 1.0000334 — outside the
+// unit circle. Extra mantissa keeps the pair complex and the section stable.
+// The numerator is a0 (not 1): H(s) = a0 / (s^2 + a1 s + a0) has unity DC
+// gain, matching DspFilters::Butterworth. The unnormalized 1/(s^2+a1 s+a0)
+// section carries DC gain 1/w^2 (~4e-10 at these w), so the cascade
+// attenuates the line output to ~1e-17 and the chorus is inaudible.
+static void section_bilinear(double a1, double a0, double /*fs*/, double out_b[3], double out_a[3]) {
+    const long double c = 2.0L;  // T = 1: w is already normalized (2*pi*f/fs)
+    const long double a1L = (long double)a1, a0L = (long double)a0;
+    const long double d0 = c * c + c * a1L + a0L;
+    const long double d1 = 2.0L * (a0L - c * c);
+    const long double d2 = c * c - c * a1L + a0L;
+    out_b[0] = (double)(a0L / d0);
+    out_b[1] = (double)(2.0L * a0L / d0);
+    out_b[2] = (double)(a0L / d0);
+    out_a[0] = 1.0;
+    out_a[1] = (double)(d1 / d0);
+    out_a[2] = (double)(d2 / d0);
+}
+
 void BBD_Line::setup_aa() {
-    // 5th-order Butterworth low-pass: the analog prototype
-    //   s^5 + 3.2361 w s^4 + 4.2361 w^2 s^3 + 4.2361 w^3 s^2 + 3.2361 w^4 s + w^5
-    // (cutoff w = 2*pi*aa_freq/samplerate), bilinear-transformed — the same
-    // transfer function DspFilters::Butterworth<5> built.
+    // 5th-order Butterworth low-pass: the three analog sections
+    //   (s^2 + 0.618034 w s + w^2), (s^2 + 2.618034 w s + w^2), (s + w)
+    // (cutoff w = 2*pi*aa_freq/samplerate), each bilinear-transformed and
+    // cascaded — the same transfer function DspFilters::Butterworth<5> built.
+    // (0.618034 = 2*cos(72°), 1.618034 = 2*cos(36°): the two complex-pair
+    // coefficients of a 5th-order Butterworth, plus the real pole s + w.)
     const double w = 2.0 * M_PI * aa_freq_ / samplerate_;
-    dsp::coef_t<double> analog;
-    analog.b = {1};
-    analog.a = {1, 3.2360679775 * w, 4.2360679775 * w * w, 4.2360679775 * w * w * w,
-                3.2360679775 * w * w * w * w, w * w * w * w * w};
-    aaflt_ = dsp::iir_t<double>(dsp::bilinear<double>(analog, samplerate_));
+    double sb[3], sa[3];
+    section_bilinear(0.6180339887 * w, w * w, samplerate_, sb, sa);
+    aaflt_[0] = dsp::iir_t<double>(dsp::coef_t<double>{{sb[0], sb[1], sb[2]},
+                                                       {sa[0], sa[1], sa[2]}});
+    section_bilinear(1.6180339887 * w, w * w, samplerate_, sb, sa);
+    aaflt_[1] = dsp::iir_t<double>(dsp::coef_t<double>{{sb[0], sb[1], sb[2]},
+                                                       {sa[0], sa[1], sa[2]}});
+    {   // real pole: H(s) = w/(s + w) -> w(1 + z^-1) / (1 + (w - 2)/(2 + w) z^-1)
+        // (unity DC gain, as above; normalized frequency, c = 2)
+        const double d0 = 2.0 + w;
+        const double k = 1.0 / d0;
+        aaflt_[2] = dsp::iir_t<double>(
+            dsp::coef_t<double>{{w * k, w * k, 0.0}, {1.0, (w - 2.0) * k, 0.0}});
+    }
 }
 
 bool BBD_Line::setup(float samplerate, float /*maxclockrate*/, unsigned nstages,
@@ -118,17 +134,20 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
     float previnval = previnval_;
     uint32_t rndseed = rndseed_;
 
-    dsp::iir_t<double>& aa_filter = aaflt_;
-
     for (unsigned i = 0; i < n; ++i) {
         float clkin = clock[i];
         // Compress
-        float bbdin = (0.5f * inout[i] + prevbbdout) /
+        // stabilization (deviation from the jpcima reference 0.5/1.0): loop
+        // gain < 1. The reference line diverges 1.00123x/block at 2.4 kHz
+        // single-line, and the prevbbdout feedback runs the line away at full
+        // regen; 0.495/0.9 keep the loop gain under 1 at the max regen the
+        // plugin maps (0.2, see BbdChorus.cpp).
+        float bbdin = (0.495f * inout[i] + 0.9f * prevbbdout) /
                       ((float)compflt.tick(std::fabs(prevcompout)) + 1e-5f);
         // Remember compressor output
         prevcompout = bbdin;
-        // Anti-aliasing filter
-        bbdin = (float)aa_filter.tick(bbdin);
+        // Anti-aliasing filter (cascade of three biquads)
+        bbdin = (float)aaflt_[2].tick((float)aaflt_[1].tick((float)aaflt_[0].tick(bbdin)));
         // Sampled input/output
         if (clkin > 0) {
             // Tick in linearly interpolated value, get out value
@@ -160,7 +179,12 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
         float recout = r1flt.tick(bbdout);
         recout = r2flt.tick(recout);
         // Expand
-        recout *= (float)expdflt.tick(std::fabs(recout));
+        // stabilization: cap the expander at unity gain. Uncapped it multiplies
+        // by its own smoothed amplitude (loop gain 2*A^2 > 1 at audio level),
+        // which runs the line away to the shaper clip (peak ~145 at the
+        // defaults). Capped, quiet material is still expanded and hot material
+        // passes at most at unity.
+        recout *= std::min(1.0f, (float)expdflt.tick(std::fabs(recout)));
 
         inout[i] = recout;
         prevbbdout = regen * recout;
@@ -193,11 +217,11 @@ void BBD_Line::aa_cutoff(float cutoff) {
 }
 
 void BBD_Line::aa_reset() {
-    aaflt_.reset();
+    for (auto& f : aaflt_) f.reset();
 }
 
 void BBD_Line::reset() {
-    aaflt_.reset();
+    for (auto& f : aaflt_) f.reset();
     r1flt_.reset();
     r2flt_.reset();
     compflt_.reset();

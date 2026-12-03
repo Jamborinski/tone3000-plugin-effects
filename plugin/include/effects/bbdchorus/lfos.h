@@ -1,8 +1,5 @@
-//          Copyright Jean Pierre Cimalando 2018.
-// Distributed under the Boost Software License, Version 1.0.
-//    (See accompanying file LICENSE or copy at
-//          http://www.boost.org/LICENSE_1_0.txt)
-//
+// DSP derived from jpcima/ensemble-chorus (BSL-1.0).
+
 // Ported from jpcima/ensemble-chorus @ 59baeb86b (sources/core/lfos.h):
 // pimpl dropped (members are private inline state).
 #pragma once

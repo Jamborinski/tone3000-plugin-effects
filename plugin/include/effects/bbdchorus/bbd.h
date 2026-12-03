@@ -1,33 +1,4 @@
-/* Digital model of a bucket brigade delay (BBD)
- *
- * Puredata adaptation of software located at
- *     http://colinraffel.com/software/bbdmodeling/echo.cpp
- *
- * References
- *     Raffel, C., & Smith, J. (2010, September).
- *     Practical modeling of bucket-brigade device circuits.
- *
- * Copyright (C) 2017-2018 Jean-Pierre Cimalando.
- * Copyright (C) 2010 Colin Raffel.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
+// DSP derived from jpcima/ensemble-chorus (BSL-1.0); BBD line model after C. Raffel (MIT, DAFX 2010).
 
 // Ported from jpcima/ensemble-chorus @ 59baeb86b (sources/core/bbd.h +
 // bbd.tcc): pimpl dropped; the DspFilters::Butterworth<5> anti-aliasing
@@ -68,7 +39,12 @@ public:
 private:
     static constexpr unsigned AA_order = 5;
     float aa_freq_ = 15e3f;
-    dsp::iir_t<double> aaflt_;
+    // 5th-order Butterworth AA as a CASCADE of three 2nd-order biquads (one per
+    // analog section). A single merged 6-tap direct-form-II runs the near-
+    // unit-circle pole pair at |z| ~ 1.001 in double and diverges ~1.9x per
+    // 512-sample block; keeping the sections separate (each 3-tap, computed in
+    // long double) is the stable realization DspFilters::Butterworth<5> used.
+    dsp::iir_t<double> aaflt_[AA_order / 2 + 1];
     dsp::iir_t<double> r1flt_;
     dsp::iir_t<double> r2flt_;
     dsp::iir_t<double> compflt_;

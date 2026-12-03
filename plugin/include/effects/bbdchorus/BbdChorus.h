@@ -1,8 +1,5 @@
-// BbdChorus: the BBD Chorus effect block — a 3-line port of the
-// jpcima/ensemble-chorus DAFX-2010 bucket-brigade chorus model
-// (plugin/src/effects/bbdchorus). House effect interface: wet-only
-// process(), setParams() precomputes on the message thread, process()
-// allocates nothing.
+// DSP derived from jpcima/ensemble-chorus (BSL-1.0).
+
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -31,6 +28,7 @@ public:
         double aa = (15000.0 - 5000.0) / 17000.0;  // 0..1 -> AA cutoff 5k..22 kHz
         double lpfFreq = (8000.0 - 500.0) / 19500.0;  // 0..1 -> output LPF 500..20000 Hz
         double lpfQ = (0.7 - 0.05) / 0.95;           // 0..1 -> LPF Q 0.05..1.0
+        double width = 0.5;          // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended) — the JuneChorus width curve
     };
 
     void prepare(double sampleRate);
