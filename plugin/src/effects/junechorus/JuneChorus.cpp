@@ -21,13 +21,16 @@ float JuneChorus::processVoice(Voice& v, float in) {
   if (v.length <= 0)
     return 0.0f;
 
-  // Get delay time: the LFO sweeps +-modAmt_ around pairCoef_ of the base
-  // delay (at the defaults modAmt_ 0.30 / pairCoef_ 0.40 this is the
-  // original's +-30 % around +40 %). The read offset never exceeds
-  // (pairCoef_ + modAmt_) = 1.0 - modAmt_ <= 1.0 base delays, so the line
-  // (allocated for 2x the 20 ms max) always covers it.
+  // Smooth the per-voice LP cutoff (first-order lag toward the target).
+  v.smoothCutoff += (lpCutoff_ - v.smoothCutoff) * smoothRate_;
+
+  // Get delay time: the LFO sweeps +-smoothModAmt_ around the derived pair
+  // coefficient of the smoothed base delay. The read offset never exceeds
+  // (pairCoef + smoothModAmt_) = 1.0 - smoothModAmt_ <= 1.0 base delays,
+  // so the line (allocated for 2x the 20 ms max) always covers it.
+  const float pairCoef = 1.0f - 2.0f * smoothModAmt_;
   const float offset =
-      (nextLfo(v) * modAmt_ + pairCoef_) * v.delaySamples;
+      (nextLfo(v) * smoothModAmt_ + pairCoef) * smoothDelaySamples_;
 
   // Compute the largest read pointer based on the offset. If the pointer is
   // before the first delay-line location, wrap around the end point.
@@ -44,15 +47,17 @@ float JuneChorus::processVoice(Voice& v, float in) {
   float out = raw - (1.0f - frac) * v.z1;
   v.z1 = out;
 
-  // Low pass (the 1-pole with the cutoff^4 rolloff; 0.95 at the default).
-  const float c = lpCutoff_ * 0.98f;
+  // Low pass (the 1-pole with the smoothed cutoff^4 rolloff; 0.95 at the
+  // default). At steady state smoothCutoff == lpCutoff_ so the tonal
+  // character is bit-identical to the unsmoothed path.
+  const float c = v.smoothCutoff * 0.98f;
   const float p = c * c * c * c;
   v.lpOut = (1.0f - p) * out + p * v.lpOut;
   out = v.lpOut;
 
   // Write the input + the feedback loop into the delay line and advance the
-  // write pointer. fb_ 0 (the default) is a no-op: lineInput == in.
-  const float lineInput = in + fb_ * v.lastOut;
+  // write pointer. smoothFb_ 0 (the default) is a no-op: lineInput == in.
+  const float lineInput = in + smoothFb_ * v.lastOut;
   v.line[static_cast<size_t>(v.writePos)] = lineInput;
   v.writePos = (v.writePos + 1 >= v.length) ? 0 : v.writePos + 1;
   v.lastOut = raw;  // the feedback tap: the line read this sample
@@ -86,12 +91,21 @@ void JuneChorus::prepare(double sampleRate) {
       }
   }
 
+  // Sample-rate-independent smoothing rate: tau = 5 ms.
+  smoothRate_ = 1.0f - std::exp(-1.0f / (0.005f * static_cast<float>(sampleRate_)));
+
   setParams(params_);
   reset();
   prepared_ = true;
 }
 
 void JuneChorus::reset() {
+  // Seed the block-level smoothed values to their current targets so there
+  // is no click on reset/prepare.
+  smoothModAmt_ = modAmt_;
+  smoothDelaySamples_ = delaySamplesTarget_;
+  smoothFb_ = fb_;
+
   for (int side = 0; side < 2; ++side)
     for (int k = 0; k < 2; ++k) {
       Voice& v = voices_[static_cast<size_t>(side)][static_cast<size_t>(k)];
@@ -102,6 +116,7 @@ void JuneChorus::reset() {
       v.z1 = 0.0f;
       v.lpOut = 0.0f;
       v.lastOut = 0.0f;  // the feedback loop state
+      v.smoothCutoff = lpCutoff_;  // seed to the current target
       DCBlock& b = dcBlocks_[static_cast<size_t>(side)][static_cast<size_t>(k)];
       b.inputs = b.outputs = 0.0f;
     }
@@ -167,6 +182,7 @@ void JuneChorus::setParams(const Params& in) {
 
   // The current base delay in samples (7 ms at the default).
   const float delaySamples = static_cast<float>(timeMs * sr / 1000.0);
+  delaySamplesTarget_ = delaySamples;
   for (auto& side : voices_)
     for (auto& v : side)
       v.delaySamples = delaySamples;
@@ -202,6 +218,12 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
   };
 
   for (int i = 0; i < numSamples; ++i) {
+    // Smooth block-level params (first-order lag toward setParams targets).
+    // At steady state the smoothed values == the targets (bit-identical).
+    smoothModAmt_ += (modAmt_ - smoothModAmt_) * smoothRate_;
+    smoothDelaySamples_ += (delaySamplesTarget_ - smoothDelaySamples_) * smoothRate_;
+    smoothFb_ += (fb_ - smoothFb_) * smoothRate_;
+
     if (isStereo) {
       // Mono-chain mode: both channels carry the same signal. Feed the
       // average through the LEFT voice pair and write the result to both

@@ -83,6 +83,7 @@ class JuneChorus {
     float lfoSign = 1.0f;
     float z1 = 0.0f;          // the interpolation DC-block memory
     float lpOut = 0.0f;       // the 1-pole LP memory
+    float smoothCutoff = 0.95f;  // smoothed LP cutoff (per-voice first-order lag)
   };
 
   // One DC blocker on a voice-side's wet sum: the 0.01 cutoff is applied per
@@ -112,6 +113,17 @@ class JuneChorus {
   float pairCoef_ = 0.40f;  // 1.0 - 2.0*modAmt_ (0.40 at the default = the original)
   float lpCutoff_ = 0.95f;  // 0.682 + 0.308*tone (0.95 at the 0.87 default)
   float fb_ = 0.0f;         // feedback*0.6 (0 at the default = the original)
+  float delaySamplesTarget_ = 0.0f;  // target delay in samples (set in setParams)
+
+  // Sample-accurate first-order smoothing: the per-sample lerp rate and the
+  // smoothed control values that converge to their setParams() targets.
+  // At steady state (no param change) the smoothed values == the targets,
+  // so the tonal character is bit-identical to the unsmoothed path.
+  float smoothRate_ = 0.005f;          // 1 - exp(-1/(tau*sr)), tau = 5 ms
+  float smoothModAmt_ = 0.30f;         // smoothed depth modulation amount
+  float smoothDelaySamples_ = 0.0f;    // smoothed delay in samples
+  float smoothFb_ = 0.0f;              // smoothed feedback gain
+
   Params params_;
   double sampleRate_ = 48000.0;
   bool prepared_ = false;

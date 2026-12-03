@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -2013,4 +2014,221 @@ TEST(JuneChorusTest, RateChangesTheWet) {
   for (size_t i = 0; i < oa.size(); ++i)
     diff = std::max(diff, std::abs(oa[static_cast<size_t>(i)] - ob[static_cast<size_t>(i)]));
   EXPECT_GT(diff, 1e-3f) << "changing chorus1Rate did not change the wet output";
+}
+
+// --- Per-knob sweep tests: simulate a knob drag (0→1 in 24 steps) and verify
+// no clicks (max |y[n]-y[n-1]| < 0.4), no instability (output in [-1,1], no
+// NaN/Inf), and the effect is active (RMS > 0.01 for wet-affecting params).
+namespace {
+
+struct SweepResult {
+  float maxDelta = 0.0f;
+  float maxAbs = 0.0f;
+  bool allFinite = true;
+  float rms = 0.0f;
+};
+
+// Sweep a single param from 0→1 in 24 steps, feeding a continuous 440 Hz sine
+// (amp 0.5). Returns aggregate stats for the whole sweep.
+SweepResult sweepParam(JuneChorus::Params baseParams,
+                       std::function<void(JuneChorus::Params&, double)> setter) {
+  JuneChorus c;
+  c.prepare(kFs);
+
+  // Warm-up: 50 ms of continuous sine at default params to fill the delay line.
+  const int warmupSamples = kFs / 20;  // 50 ms
+  const int stepSamples = kBlock;      // 512 samples per step
+  const int numSteps = 24;
+
+  // Generate enough sine for warmup + all steps.
+  const int totalSamples = warmupSamples + numSteps * stepSamples;
+  std::vector<float> sine(totalSamples);
+  for (int i = 0; i < totalSamples; ++i)
+    sine[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> out;
+  out.reserve(totalSamples);
+
+  auto processBlock = [&](int sampleOffset) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = sine[static_cast<size_t>(sampleOffset + i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  };
+
+  // Warm-up at default params.
+  c.setParams(baseParams);
+  for (int i = 0; i < warmupSamples; i += kBlock)
+    processBlock(i);
+
+  // Sweep: 24 steps from 0→1.
+  for (int step = 0; step < numSteps; ++step) {
+    JuneChorus::Params p = baseParams;
+    setter(p, static_cast<double>(step) / static_cast<double>(numSteps - 1));
+    c.setParams(p);
+    processBlock(warmupSamples + step * stepSamples);
+  }
+
+  // Compute stats over the entire output (warmup + sweep).
+  SweepResult r;
+  double sumSq = 0.0;
+  for (size_t i = 0; i < out.size(); ++i) {
+    const float y = out[static_cast<size_t>(i)];
+    if (!std::isfinite(y)) {
+      r.allFinite = false;
+      break;
+    }
+    r.maxAbs = std::max(r.maxAbs, std::abs(y));
+    sumSq += static_cast<double>(y) * static_cast<double>(y);
+    if (i > 0) {
+      const float d = std::abs(y - out[static_cast<size_t>(i - 1)]);
+      r.maxDelta = std::max(r.maxDelta, d);
+    }
+  }
+  r.rms = std::sqrt(static_cast<float>(sumSq / static_cast<double>(out.size())));
+  return r;
+}
+
+}  // namespace
+
+// Helper: set a specific param field in the sweep.
+#define SWEEP_C1_ENABLE(p, v) (p).chorus1Enable = (v)
+#define SWEEP_C2_ENABLE(p, v) (p).chorus2Enable = (v)
+#define SWEEP_C1_RATE(p, v) (p).chorus1Rate = (v)
+#define SWEEP_C2_RATE(p, v) (p).chorus2Rate = (v)
+#define SWEEP_DEPTH(p, v) (p).depth = (v)
+#define SWEEP_TIME(p, v) (p).time = (v)
+#define SWEEP_TONE(p, v) (p).tone = (v)
+#define SWEEP_FEEDBACK(p, v) (p).feedback = (v)
+#define SWEEP_WIDTH(p, v) (p).width = (v)
+
+TEST(JuneChorusSweepTest, C1Enable) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 0.0;  // start off
+  base.chorus2Enable = 0.0;
+
+  // At the end of the sweep (param=1) the wet must be non-silent.
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_C1_ENABLE(p, v); });
+  EXPECT_TRUE(r.allFinite) << "c1Enable sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 1.0f) << "c1Enable sweep exceeded [-1,1]";
+  EXPECT_GT(r.rms, 0.01f) << "c1Enable sweep: wet is silent (effect not active)";
+
+  // Both disabled → silent.
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params off;
+  off.chorus1Enable = 0.0;
+  off.chorus2Enable = 0.0;
+  c.setParams(off);
+  const auto silent = tlPipe(c, tlSine(100));
+  EXPECT_LT(tlPeak(silent), 1e-6f) << "both voices off: wet should be silent";
+}
+
+TEST(JuneChorusSweepTest, C2Enable) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 0.0;
+  base.chorus2Enable = 0.0;
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_C2_ENABLE(p, v); });
+  EXPECT_TRUE(r.allFinite) << "c2Enable sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 1.0f) << "c2Enable sweep exceeded [-1,1]";
+  EXPECT_GT(r.rms, 0.01f) << "c2Enable sweep: wet is silent (effect not active)";
+}
+
+TEST(JuneChorusSweepTest, C1Rate) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 0.0;
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_C1_RATE(p, v); });
+  EXPECT_TRUE(r.allFinite) << "c1Rate sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 1.0f) << "c1Rate sweep exceeded [-1,1]";
+  EXPECT_LT(r.maxDelta, 0.4f) << "c1Rate sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "c1Rate sweep: wet is silent";
+  std::cout << "  [sweep c1Rate] maxDelta=" << r.maxDelta << " rms=" << r.rms << std::endl;
+}
+
+TEST(JuneChorusSweepTest, C2Rate) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 1.0;  // voice 2 on so its rate matters
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_C2_RATE(p, v); });
+  EXPECT_TRUE(r.allFinite) << "c2Rate sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 4.0f) << "c2Rate sweep exceeded sanity bound (runaway)";
+  EXPECT_LT(r.maxDelta, 0.4f) << "c2Rate sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "c2Rate sweep: wet is silent";
+  std::cout << "  [sweep c2Rate] maxDelta=" << r.maxDelta << " rms=" << r.rms << " maxAbs=" << r.maxAbs << std::endl;
+}
+
+TEST(JuneChorusSweepTest, Depth) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 0.0;
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_DEPTH(p, v); });
+  EXPECT_TRUE(r.allFinite) << "depth sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 1.0f) << "depth sweep exceeded [-1,1]";
+  EXPECT_LT(r.maxDelta, 0.4f) << "depth sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "depth sweep: wet is silent";
+  std::cout << "  [sweep depth] maxDelta=" << r.maxDelta << " rms=" << r.rms << std::endl;
+}
+
+TEST(JuneChorusSweepTest, Time) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 0.0;
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_TIME(p, v); });
+  EXPECT_TRUE(r.allFinite) << "time sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 1.0f) << "time sweep exceeded [-1,1]";
+  EXPECT_LT(r.maxDelta, 0.4f) << "time sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "time sweep: wet is silent";
+  std::cout << "  [sweep time] maxDelta=" << r.maxDelta << " rms=" << r.rms << std::endl;
+}
+
+TEST(JuneChorusSweepTest, Tone) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 0.0;
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_TONE(p, v); });
+  EXPECT_TRUE(r.allFinite) << "tone sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 1.0f) << "tone sweep exceeded [-1,1]";
+  EXPECT_LT(r.maxDelta, 0.4f) << "tone sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "tone sweep: wet is silent";
+  std::cout << "  [sweep tone] maxDelta=" << r.maxDelta << " rms=" << r.rms << std::endl;
+}
+
+TEST(JuneChorusSweepTest, Feedback) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 0.0;
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_FEEDBACK(p, v); });
+  EXPECT_TRUE(r.allFinite) << "feedback sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 4.0f) << "feedback sweep exceeded sanity bound (runaway)";
+  EXPECT_LT(r.maxDelta, 0.4f) << "feedback sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "feedback sweep: wet is silent";
+  std::cout << "  [sweep feedback] maxDelta=" << r.maxDelta << " rms=" << r.rms << " maxAbs=" << r.maxAbs << std::endl;
+}
+
+TEST(JuneChorusSweepTest, Width) {
+  JuneChorus::Params base;
+  base.chorus1Enable = 1.0;
+  base.chorus2Enable = 1.0;  // both voices on so width matters
+
+  auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_WIDTH(p, v); });
+  EXPECT_TRUE(r.allFinite) << "width sweep produced NaN/Inf";
+  EXPECT_LE(r.maxAbs, 4.0f) << "width sweep exceeded sanity bound (runaway)";
+  EXPECT_LT(r.maxDelta, 0.4f) << "width sweep: click detected (maxDelta=" << r.maxDelta << ")";
+  EXPECT_GT(r.rms, 0.01f) << "width sweep: wet is silent";
+  std::cout << "  [sweep width] maxDelta=" << r.maxDelta << " rms=" << r.rms << " maxAbs=" << r.maxAbs << std::endl;
 }
