@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:72258a41b151f652047f4659d62096c79e36269ec97086c355364bec87c60105",
+  "claims": [
+    {
+      "id": "claim_3f99bd74402b491fae44c9a0258a8a4b",
+      "statement": "StudioChorus runs 6 genuinely distinct DSP topologies selected by studioChorusMode (0..5): setParams() configures the active topology and process() branches on activeMode_ into per-mode kernels (processStandard/Subtle/Deep/Vintage/Wide/Ensemble) rather than one fixed pipeline with a preset loader.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L229-L313",
+          "version": "repo-lines-v1:sha256:1a8b2d0230ef20ac8d10418038e112aa6eeefa44c72d56455de827cf57940703:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2ViNTc1M2JiNzBjYWZlNDYzMmIxMGM2MzgwYTVlYzM0ZjFjMWFkYTZhZDMwYmVlODdkMTQzMTg2YmRkZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3Y2M1MTAzMzkzMmZhMTRjMWU3YmZjODg5MmVlYjZkNzVhODZhZjMxNmI5ZTljMjhkMjFkYmJhZTllZjkyMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMjAyZTBkNDk3YzlkN2Y3YTA0ZmY1NzliMmQ0NDUyZGZhMTNlZjNkMjhjYzkyYTVlYjVkYmNlODVhN2ZmMTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_90b03725a9ef4b06bddbc33a968012ac",
+      "statement": "StudioChorus is wet-only: process() writes only the wet chorus sum into the buffer (blended against the dry copy by the surrounding block machinery), latencySamples() returns 0, and setLane()/setHostBpm() are no-ops because the effect is neither lane-mapped nor tempo-synced.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L96-L105",
+          "version": "repo-lines-v1:sha256:b8d9cad8b60ad52678503fa3219cbc0cd948bf89fc9c3b29baae27a613b5b03b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ZDlhMjRiZjAxYTgwYzk3NjEzMDVlMzEzYTkyOTFiZWQ4NmRjM2E1M2FkMDViM2M1ZGMxNzkxZTMxYzBhZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4NWUxNWNlNDIyNjIwOGM1YTAyNWM4MTAxZGM4YjE5YzhhODc3NjVhMTZkZjdmMzBhMzNkNGUzNWQ0ZmIyODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NDg0Yzc0ODkzZDZkYWVmYzE1MjY5YjNkYjhkMGE4NDZkMzExZjE5YWU3YTQ3ZDM4NGE5ZmY1MjRmZmVjNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0OTg2MDY2Yzg4OTI3MTgwOTQxM2FmN2IxN2Y1NmI5ZTI1NmY3MTUyYmU4ZTE1YmE3NjhkMTNjOTFmYjRkZjkifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L229-L305",
+          "version": "repo-lines-v1:sha256:e92708e5cb22e3c81b5592ff7de3aa6138b5b0b1db36200714ef45e51d1214ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2ViNTc1M2JiNzBjYWZlNDYzMmIxMGM2MzgwYTVlYzM0ZjFjMWFkYTZhZDMwYmVlODdkMTQzMTg2YmRkZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2ZWFiYWI2MWY4MjRmNDNlOWIzOTI1NGY3YzJiMTFkNTk0ZDg0ODZhMWE0YmI3Y2E0ZjExYmQxMjMwMDQ3NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiZDM2ZjRlYzA0NjRhNzY2ZThmYTU3MDk5YjdmODE1MjQ4MmU3ZmMzNDFjOWY5NGJiMDNkMTE5MWExMTczODUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d2bbb22f0424d0c956985c3bf8cf219",
+      "statement": "The block stores 12 normalised 0..1 parameters positionally (mode, rate, depth, offset, width, color, tone, input, output, pan, delay, hpf) whose field order must match StudioChorus::Params exactly, mirrored across ChainBlock.h, ChainState JSON, ProcessorChain parameter rows and ProcessorState block state.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L651-L672",
+          "version": "repo-lines-v1:sha256:49adf4a978a900cbdc26b630223da1f390ece5fa22b37cce1b64a06bd55a43b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjODExOTIxZWI2NTA0ZDRiZjQwMmE3YjkzN2EyMWIxNGY5NjBkZjkzZGY3OTc4YjA1OGQxZDI1N2YxNWJlOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMGIyMDM5ZGU1NWQ0ZGQ0NTBlOGI0MzMzOWFlNjM0Y2Y3OTJlMjhiYjkwY2Q1YWVhMzQxZWZkMDc2YTkyYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjZGZjYmU5NDFmZmQ3NmRlODBhYjYyNGFjMDY3ZTdmYzNmMzkyZDFiMzUzM2EwZmJlYmVjOWIwNjg2YjJhY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3Nzg3NzhjYmEwY2RmMmQzNTg2MzllNGI5YzBkZDdiYjIyODM3ZDMzNTgxZTY3ODE4MTg0MDFkYzY2NWE2OTgifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L234-L247",
+          "version": "repo-lines-v1:sha256:f5edf2a5798c314d00048cea43e4d1f6396efdb35835503e5b485a66900bc9e3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViYWY4YjQ1NzVlYzMzOWYyOTg4MGE0YWZhNzRlMjkxOWNiYjQ0MWE4MGU0YjM0ODA3MWQ1M2RlZTVjZDJiODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1YTkyN2IyMGUyMjdmNjliYzgxODZlOGI2ZTk3M2QxMWQ0NWM0YWNhZmI5MDJjNWU5NGEwYWQ4ZmE4ZWQwYWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhNTk4NmJkYWQyMjg5NThjOTUwODUxYmJkZGE4ZGNhZjFkYmVjZjIwNjI1YTE4MTZjODRmYThlMDQ3MjdjZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUzMjRjMjE3MGJhY2ViMDE1ZDk3ZGNjYTVkNjgzZTRlOTRjNjFmNmYyMzM5NzUzZjZmMjY5YTk2YTlkMjI0M2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_db87beba1e5a470fb7ce82586953946c",
+      "statement": "The mode combo is a reverb-style preset loader: StudioChorus::presetForMode(m) supplies 11 default knob values per character (Hpf always 0.0 = bypass) and the gallery tile's pushPreset lambda writes them into the knobs via setBlockParam; presetForMode does not select the topology by itself.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L624-L650",
+          "version": "repo-lines-v1:sha256:8235c95a5b186df95de62cc89ef0cf3c9bac843e8ba55a3be06d8c18e3c81b6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMzNiODA4MWJiNGVjN2QyMzM5Y2ExMDAyYWI3ZWUwZDM1ZDdhN2NjNTJhNzNjY2M0YzU0YmQwN2I2OTQ0OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyYzc3ZGRjMzcyNGM2OWFjNTZiNzJkMjQ5NjIxMzc3Y2ExZmIyZWQ1OTgxOWY5OGQxNTcwNmU4ODA5NTkzNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L892-L925",
+          "version": "repo-lines-v1:sha256:6d5e6aaa5226603a185532ebc7f02711918d9fabe017c912dbb5928887cbad02:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3ZGQ3MDFmZDk0Y2RlNTA3MWE5OWViYzc5MmRkNzkxODQwZjdmMWQ0ZWU0NWViNmRlYzE2MWQ0YTZhODgxZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjMDgzOGNkMGVmYTVhYTU0ZGYyYWMzZGM2MjEwNDA0ZTcxNTI4NWM0ZDExODY1NWQwZmE0ZDkwNGEzMjNlNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3ZDg2MzJlNTRlOTI5OGFiYjk1ODcyN2UyZDUxNDA4YWJhZjEzNjYwMzUzNzkxMDE0MGFiZjY1YjMwYWI2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3NDIzYzI2OThiODlhZDE3MmQ0NTEzYTNkN2M1MmY4MmI5OTQxZTUxMjkxYzQ0ZTI3N2U5ZjgzZDJkOWFkM2EifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3080ebd36ca54bf4ab929b3f97297dfc",
+      "statement": "prepare()/reset() pre-allocate a pool of 6 ring buffers of kMaxRingSize=8192 samples (40 ms @ 192 kHz plus the 6-tap Lagrange window), 4 LFO phase accumulators and 1 vibrato phase, and process() performs zero allocations; mode switches crossfade the wet output over ~8 ms against the last-held sample while LFO phases stay continuous (never reset in setParams), making switches click-free.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L58-L66",
+          "version": "repo-lines-v1:sha256:d86b18046f87d488b3f4d5a01e175c5236764789fd92a5b52709923749e0d2dd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFiZjZhYjRlZWMxYmZhMWEwZTRhM2U1ODAxMDE2ZDIyYjI2NmZiOTM4YWMwMzU1MTYzYzMwZmViM2NlYjlkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWUzMjRiMWFlMTQyMDJhZmFjNDA0NmUxZDdkZmMzY2E1N2FmNzMwMTkyNTEzZTQ2Mjg1YzM3ZTExYTMxMzE2MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2E0MTQ2MDhiM2YzNjA2NjIwZjVkYjg0Y2NiYzNiOWZkZWM5ODZmZDQ3OGQ0MzA0NjM5ODNjOWRkNDFhMGUxZSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L262-L281",
+          "version": "repo-lines-v1:sha256:0309cd1a1cfc49ee3d39493214862727fbf4c954f61b62fa4c659d45c0813586:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMDA2ZTliNzk1YzA1ZGVlOGY2ODEzMDMxZTQyNTVjYjc5NjdiNTRiMWRiNTEwYTkxZjVlMzVkZGU1NzIzMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0NDJjNTkxZjhhMzI0MzEzZjc2ZmE3MjNjYjlhMGYxNjc1YjRkYmE1YjI1OThkY2RlOThhMGVhYmY3NmM4OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkMjQwY2I5ODA4ZTNmYWNiYzdiNzVjZjY5NWJiNmU1MmQ5MzkzZGEzMDRmMGFjNzkyNmRjY2Q4ZWZmNzVjNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2MWFhYmU2YWI3Y2U4Y2NjZDhhODM4YTY4YWYwMzc2NmNjYzNhOTI1MmY3NmU5NjAzOGE5NDZkMTMyZTI5MmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_362779acf7ce43f7b0c487131d794de5",
+      "statement": "The studioChorusDelay knob is a log map over 2..35 ms (engine law 2*17.5^u ms, 0.5 lands on ~8 ms) and studioChorusHpf is a log map over 20..500 Hz where 0 = 20 Hz = bypass for every mode; the HPF knob replaces the old Subtle-only hardcoded 120..500 Hz wet high-pass so existing sound is preserved at 0.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L84-L90",
+          "version": "repo-lines-v1:sha256:167d28a37b75f7cfa65376481a429e46bb61277907cf720e4dd1e5b8c5bb9cb2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJhMmNiMjVhMTIyYjQ0MjIxYTYyMzRlYzY2MGE3YjVmYjdmOWJkZTdiM2I5ZTJiM2M1NTlhMGQ5NmZhYzczOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjBiNGY3YTE3MzBhNzZkMjE3MGQ4MzVjYzYyMTE3ZWIzODlkYzQ2MTE4Njg4ZjQxMWM0Mjg4NzkxMGVhMGM5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTdmYjc5ZDRjNmNhMTMyZWZjZWM3Y2ZkYjJkMWUxNmYyZjQwYjkyZTllMjAzOWMyNDE2ZTMxOTZhYzM2ZTEwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTIwZTJlZTU3NWY1YWU0MjNjMDVkNWZiOTAyNTk2MzU5MDFiODdmZWM5ZGVhOTU2ZTcxY2ZjOWI3Mjc1NmQyZiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h#L1848-L1861",
+          "version": "repo-lines-v1:sha256:f5fb2f67435bacb6e392d982e443e15e23c873e7d278b04ee9d31071366425d8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmNDhlMTJhZGJkZWY3YTJkNmQ3ZGJkMTQ3NGZiNGVmNTE5NmJjYWFhYmFmZjljNjk4YTg1YjBkOGEzNmE5ZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1MTQ0MTlhZTQ3ZmMzMzY3NzIxOTU5ZTMxYWYxYzg5OTA3MmM1NTJjOTY5NTIzZWM3YzRlYjExYzE0MTZlY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJhZTQ0YTNlYTU2YzFmZjAxZGJiYTNlNzBiYzEwOGY3YjQzMmRkZGMwYzlmNGIxZmYzMTA5OTI3NzkwNzBkMzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1MjM4M2M2M2I4MGI1NDI0ZGU4NDAzYTc4Nzg4OWQ2YzRmMWE2Y2ZkMTRmZjYxZTVmMTA5MjUzYWVmNzc2MjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_70be377e98fd4e218b5269e104e1acc4",
+      "statement": "The node-view studioChorus strip lays out trio + 11 effect knobs = 14 in a 2-row grid of 7 (row 1: Mix In Out Rate Depth Delay Offset; row 2: Color Tone HPF Input Output Width Pan) with the second row's height budgeted in resized() (scBand) so the strip cannot clip it.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1511-L1518",
+          "version": "repo-lines-v1:sha256:b7748169e57854fccbf1bd301cafb57cac5285980457f7593617f268d2201e8c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY5N2ZmOGY5ZWIyODk2ZjEyNzA5MWVmMmZhYjIxMzZlMjZmZjEzMWVkZWFhZDA5ZGM1MjJhY2Q3MDkyZGFjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzMwZTAxZWRiYmI3NmJjM2Y3YTFjYzdmZDM2NDYyYjU5YTgzYmVkZWVlZTZjYmQ0N2ZjMGYxYmFiZjA4NzE4YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjZlYWUzZDc3OTk2ZTI5Mzc2MzIxNjFkZWRmZjJjYjljNmEyYjYyMzBmYzc1Y2E4NWQwY2VkZjY0MWZjMmI1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmE3YzUzYTNmNjRlNjA4MTgyZjZlNzkyMDFlNzJhZjk0MTg0YTc0YmFhYTg0MjY5NzIxMjkyZWU2M2Q0NmVlZSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2812-L2830",
+          "version": "repo-lines-v1:sha256:e3fa58cf1aed380f1a13348eb3c500ff9370835ac946982683632c6a0436c211:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiYjg0YmUyYTE3ZWU2YmZmMjUzZTlhOTAxZjkyMjBmNTBiY2ZiZDNhYWY0ZDI5OGZjOTU4NjVmMzFiM2FiZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhYWZmNjYyYTE4MmZjYjkzNDhjZTAwOTc1NjFiMzc1MGU5MDllMmY1ODBiNDUwZDY0ODllODg4NzFkMzZlNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YmU3YWE1ZDIzNGFkNDAxYjhlMGJiYjg0Yzc2ZjhlM2QxYjc3NTliMTRkMWVhODQ4ZjU3ODA4YWQ4YWVjNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzMzA5Y2ZlZjc5MmQxZGVjZTYzODBkMWU2ZDI2ZDRjMWI1NGRiZjY1NGU2YTQyNjRlNjQzYTRlMjBjZmQwYzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_744124b4d01d4936a954c624e0ce7024",
+      "statement": "Studio Chorus uses a dedicated ce-chorus icon: AudioIcon.h routes EffectKind::StudioChorus to audio_icons::kCeChorus (gallery) and kCeChorusNode (node), registered in AudioIcons.h as {\"ce-chorus\", kCeChorus, kCeChorusNode}.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/AudioIcon.h#L95-L95",
+          "version": "repo-lines-v1:sha256:a43bc82707aa4d62e2a993c71ad07a57c086ca467c95d52c14606fe68961f468:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQzYmM4MjcwN2FhNGQ2MmUyYTk5M2M3MWFkMDdhNTdjMDg2Y2E0NjdjOTVkNTJjMTQ2MDZmZTY4OTYxZjQ2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQzYmM4MjcwN2FhNGQ2MmUyYTk5M2M3MWFkMDdhNTdjMDg2Y2E0NjdjOTVkNTJjMTQ2MDZmZTY4OTYxZjQ2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDBiMGU1MDlkMzgwY2U2MzE2MTQ2ZTM1ODM2NzJhMGRhYzBmMTJjNmM3NWM0NDI2MzE0MTc4OTVkODA2ODM1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjE0MjUxODI3NTdkMzBjZjM3N2RjNzU4ZjljYjMzOGRkMzVmM2MyMjViNWViM2M2ZTJhODk4YWI5Yzk0YmM4NCJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/AudioIcons.h#L624-L624",
+          "version": "repo-lines-v1:sha256:74ace2f81a91ec1e41beee07a41309e6bae35d557f5cfe099698b814e7e0eb22:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRhY2UyZjgxYTkxZWMxZTQxYmVlZTA3YTQxMzA5ZTZiYWUzNWQ1NTdmNWNmZTA5OTY5OGI4MTRlN2UwZWIyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRhY2UyZjgxYTkxZWMxZTQxYmVlZTA3YTQxMzA5ZTZiYWUzNWQ1NTdmNWNmZTA5OTY5OGI4MTRlN2UwZWIyMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDRiYWU1NzIyODhjOTZkYTkxNWViMTE5NTMyNjBmYjI3MGYzN2JhNTBiOGI5YTAxM2IwMzJiZmE5NWVjMjg1YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzU5Yjc0NDdhZTI3NTY1Zjc2ZTRiZjYyYzc5MGFlNGEyNDM2NTg5YzM1ZGMxNDA4YjYzZDVkZWI1ZjEzMzBhNiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd458ebaa3d649fb9ed15dbcd9b26889",
+      "statement": "This session unified the stereo-width convention (scheme (a): 0 = mono mid, 0.5 = native stereo, 1 = extended 2x side gain, default 0.5) across RackDelay, RackReverb, TapeEcho and ConvolutionReverb, implementing side gain as w = 2*width so the fold guard is skipped exactly at the native default; the gallery face label for Haas-offset width knobs was renamed Width -> Spread without changing internal parameter names.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
+          "version": "repo-file-v1:sha256:0482b5d6b3d38bb5fdcfc5da8fd0679783a07700b557bb1df59e93b9c84ad4f2"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
+          "version": "repo-file-v1:sha256:a789adda6656cad503aeef0195169af41b6992897e3ae3c85a69b3875c82dcf2"
+        },
+        {
+          "resource": "repo://plugin/ui/core/Help.cpp",
+          "version": "repo-file-v1:sha256:b70f31af463d3802eaf1cfdb7d1c210af366e170724f3602dad2e15994b43f27"
+        }
+      ]
+    },
+    {
+      "id": "claim_20acb57fcfa84e64aac03a55252aafd6",
+      "statement": "test/src/studio_chorus_tests.cpp pins the engine with 14 gtest cases including SixModesProduceDistinctOutputs, ModeSwitchIsClickFree, WideSumsToMonoCleanly, DelayMovesTheSoundInAllModes and HpfLowCutsTheWetAndBypassesAtZero; the original five cases pin the Standard-mode reference engine.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/studio_chorus_tests.cpp#L1-L31",
+          "version": "repo-lines-v1:sha256:20e9f57911bd5affce1850a47cca994c0cb18fe40a67d51bd5c7f9bf14bcdc7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZGZhYzJlZWQ2OTMyOThkNjRkNTUxYjU3MTFiYThlMGFiNDYzYzA5NGU5MGFjMjkxNWNhMDJmNjAzZTQ4YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MWYwM2ZjMjAwNGMxY2U3NmE4ODIyMDU2MWJlMWNmMDk0ZGFhN2RlN2JjMDZlZWU0Mzk1YzJhYzQ4ZTBhNmYifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-04T19:10:27.416Z"
+  }
+}

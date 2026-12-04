@@ -23,11 +23,11 @@
       "completedRunId": "bb3e4b56-c91f-432f-bf15-82a42ecb9627"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:7545ab41d863d2cccc7b487f67f568cecdad63117f5547fad7df590534834cf3",
+      "pageVersion": "sha256:fac1e6ed7511de535279b1c46d631ac10d0d0c577692e306f558c3d36afd8234",
       "completedBy": "pi",
-      "completedRunId": "e77ca879-0496-4684-8b7b-be6a512921d3",
-      "gitHead": "5668894ce9f123afdd5fb86a7f6dec195adc674d",
-      "sourceFingerprint": "sha256:0a9d373630fcd73dc1006cc45d857fd2f328f8cacdb5082a93ef982f16a956f7"
+      "completedRunId": "b22da81b-3aea-4e46-858b-7aa2e370a564",
+      "gitHead": "4f173aad5209e0d8d8692ac0521d079477ca7fea",
+      "sourceFingerprint": "sha256:82633996c64c08b31c2e78a83783a06e6abdf5c11b9e625209ae37da3c1b3f66"
     },
     "/openwiki/systems/bbd-delay.md": {
       "gitHead": "4c3848f12564d372512f949ce44625447bf615f6",
@@ -58,11 +58,11 @@
       "completedRunId": "bb3e4b56-c91f-432f-bf15-82a42ecb9627"
     },
     "/openwiki/systems/june-chorus.md": {
+      "gitHead": "5668894ce9f123afdd5fb86a7f6dec195adc674d",
+      "sourceFingerprint": "sha256:0a9d373630fcd73dc1006cc45d857fd2f328f8cacdb5082a93ef982f16a956f7",
       "pageVersion": "sha256:a536d4247ddf9d052000aa5b2d7ca60b307b3d55efc8a7a33f41212f35e0e735",
       "completedBy": "pi",
-      "completedRunId": "e77ca879-0496-4684-8b7b-be6a512921d3",
-      "gitHead": "5668894ce9f123afdd5fb86a7f6dec195adc674d",
-      "sourceFingerprint": "sha256:0a9d373630fcd73dc1006cc45d857fd2f328f8cacdb5082a93ef982f16a956f7"
+      "completedRunId": "e77ca879-0496-4684-8b7b-be6a512921d3"
     },
     "/openwiki/systems/nam-amp-tone.md": {
       "gitHead": "4c3848f12564d372512f949ce44625447bf615f6",
@@ -112,6 +112,13 @@
       "pageVersion": "sha256:16a4e59c4f6a4d8a43d6af7ac73add2667bb723eaad50a5f597ccae7490142e8",
       "completedBy": "pi",
       "completedRunId": "ae6bc7fb-9dda-4a0f-93ed-0e2e49f35b85"
+    },
+    "/openwiki/systems/studio-chorus.md": {
+      "pageVersion": "sha256:72258a41b151f652047f4659d62096c79e36269ec97086c355364bec87c60105",
+      "completedBy": "pi",
+      "completedRunId": "b22da81b-3aea-4e46-858b-7aa2e370a564",
+      "gitHead": "4f173aad5209e0d8d8692ac0521d079477ca7fea",
+      "sourceFingerprint": "sha256:82633996c64c08b31c2e78a83783a06e6abdf5c11b9e625209ae37da3c1b3f66"
     },
     "/openwiki/systems/studio-compressor.md": {
       "gitHead": "4c3848f12564d372512f949ce44625447bf615f6",
