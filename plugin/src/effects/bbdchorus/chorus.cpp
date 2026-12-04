@@ -261,6 +261,21 @@ void Chorus::regen(float r) {
         delay_line_[i].regen(r);
 }
 
+void Chorus::grain(float g) {
+    for (unsigned i = 0; i < 6; ++i)
+        delay_line_[i].grain(g);
+}
+
+void Chorus::shaper(float s) {
+    for (unsigned i = 0; i < 6; ++i)
+        delay_line_[i].shaper(s);
+}
+
+void Chorus::noise(float n) {
+    for (unsigned i = 0; i < 6; ++i)
+        delay_line_[i].noise(n);
+}
+
 void Chorus::reset() {
     for (unsigned i = 0; i < 6; ++i) {
         clock_[i].reset();

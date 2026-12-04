@@ -434,6 +434,8 @@ std::map<Key, String> buildTable() {
   t[Key::bbdChorusLpfFreq] = knobDesktop("LPF", "the output low-pass filter frequency: 500 Hz-20 kHz. Rounds off the top the way the original BBD circuits did -- the single biggest dial for that warm, dark analog character.");
   t[Key::bbdChorusLpfQ] = knobDesktop("LPF Q", "the resonance of the output low-pass: 0.05-1.0. Higher Q boosts the frequencies near the cutoff for a boomy, ringing filter tone.");
   t[Key::bbdChorusWidth] = knobDesktop("Width", "the stereo width of the chorus return: an M/S side-gain on the wet. 0 is a mono fold (left = right), 0.5 is the stock width, 1 extends the side signal past unity for a wider image. The dry is untouched.");
+  t[Key::bbdChorusClarity] = knobDesktop("Clarity", "the grain-cleanup filter on the chorus return: a 24 dB/oct low-pass that closes from 20 kHz (full BBD grain) down to 2 kHz (clean). The BBD's sample-and-hold hiss lives up high, so this tames the static without touching the delay or the modulation. 0 = the raw lo-fi BBD, 1 = smoothed.");
+  t[Key::bbdChorusClean] = knobDesktop("Clean", "a gain-stage toggle for a cleaner BBD: it pulls the level down into the grain stage (the sample-and-hold + the cubic shaper, both level-dependent) so they produce less grit, then makes the gain back up after, so the output level is preserved. The BBD character (the delay, the modulation, the tone) stays; only the grit drops. Off = the full lo-fi BBD, On = cleaner at the same level.");
   // Rack Delay (the 80s studio rack delay)
   t[Key::addEffectRackDelay] =
       U("Add Rack Delay: insert an 80s studio rack delay in this slot. It is a 100% wet single echo with a continuous 20-400 ms time and no feedback -- run it as a send or parallel, not inline.");

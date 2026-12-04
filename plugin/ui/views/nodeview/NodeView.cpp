@@ -1492,7 +1492,15 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "juneChorus"
       && strip_->isVisible();
   const int juneBand = juneStrip ? kh + 26 : 0;
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + kh + 20;
+  // BBD Chorus face: 14 knobs in 2 rows of 7 (the bbdChorusStrip branch) — the
+  // 2nd row (In/Regen/Width/AA/LPF/LPFQ/Out) needs its height budgeted here
+  // or the strip clips it (the user's single-row screenshot). Same 26px row
+  // gap as juneBand/rrBand.
+  const bool bbdStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "bbdChorus"
+      && strip_->isVisible();
+  const int bbdBand = bbdStrip ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1534,6 +1542,34 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   st.savePresetB().setVisible(false);
   st.deletePresetB().setVisible(false);
   st.spaceB().setVisible(false);
+  // Header toggle buttons (tapA_..tapE_ + tapeSync_): hide by default, the
+  // branches that own them show their own set -- guarantees no leak when
+  // switching kinds (e.g. rackReverb's 24k/Vint bleeding into bbdChorus).
+  st.tapA().setVisible(false);
+  st.tapB().setVisible(false);
+  st.tapC().setVisible(false);
+  st.tapD().setVisible(false);
+  st.tapE().setVisible(false);
+  st.tapeSync().setVisible(false);
+  // IR face + NAM face chrome (conv/cabinet waveform previews + name lines,
+  // Load IR / Load NAM, Export, Phase-Align, graphic-EQ toggle): hide by
+  // default, the branches that own them re-show their own set -- guarantees
+  // no leak when switching kinds (a conv kernel envelope or a cabinet IR row
+  // must not bleed onto the next selected effect).
+  st.convPlot().setVisible(false);
+  st.convIr().setVisible(false);
+  st.cabPlotB().setVisible(false);
+  st.cabIrB().setVisible(false);
+  st.loadIr().setVisible(false);
+  st.loadNam().setVisible(false);
+  st.eqPos().setVisible(false);
+  st.settingsExport().setVisible(false);
+  st.eqToggle().setVisible(false);
+  // The 5 NAM graphic-EQ sliders are owned by rebuildStripKnobs; every
+  // non-NAM kind drops them here (the convolution branch used to leak them
+  // from a previous NAM strip). NAM keeps them: refreshModeLine runs on
+  // every same-block refresh, where the sliders must survive.
+  if (!b.isNamAmp) st.clearEqSliders();
   if (k == "delay") {
     modeLine = Delay::modeName(b.delayMode);
   } else if (k == "compressor") {
@@ -1543,6 +1579,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = b.effectKind.toUpperCase();
   } else if (k == "studioDelay") {
     modeLine = StudioDelay::modeName(b.studioDelayMode);
+    // The Tap A-D buttons are built in rebuildStripKnobs, which does NOT run
+    // on the in-place refresh path -- re-show them here so a tap toggle
+    // (chain revision, no rebuild) can't hide them via the default hide above.
+    st.tapA().setVisible(true);
+    st.tapB().setVisible(true);
+    st.tapC().setVisible(true);
+    st.tapD().setVisible(true);
   } else if (k == "overdrive") {
     modeLine = Overdrive::modeName(b.overdriveMode);
     // Germanium Boost (mode 8): grey out the Tone knob (it has no tone control).
@@ -1607,6 +1650,27 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
     }
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
+  } else if (k == "bbdChorus") {
+    // BBD Chorus: same 14-knob bbdChorusFull face as June Chorus + the Clean
+    // gain-stage toggle (tapA slot) -> attenuate into the grain stage + make up after.
+    modeLine = "BBD Chorus";
+    auto* cb = &st.tapA();
+    cb->setClickingTogglesState(true);
+    cb->setButtonText("Clean");
+    cb->setToggleState(b.bbdChorusClean >= 0.5, juce::dontSendNotification);
+    cb->setHelpText(help::text(help::Key::bbdChorusClean));
+    cb->onClick = [this, btn = cb]() {
+      const bool on = btn->getToggleState();
+      btn->setButtonText(on ? "Clean: On" : "Clean: Off");
+      services_.chain.setBlockParam(model_.selectedId, "bbdChorusClean", on ? 1.0 : 0.0);
+    };
+    cb->setVisible(true);
+    st.addAndMakeVisible(*cb);
+    st.tapB().setVisible(false);
     st.tapC().setVisible(false);
     st.tapD().setVisible(false);
     st.tapE().setVisible(false);
@@ -1737,10 +1801,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
                    juce::String(AmpHeadToneStack::numToneStacks()) +
                    " amp circuits)");
     tb.setVisible(false);
-    st.convPlot().setVisible(false);
-    st.convIr().setVisible(false);
-    st.loadIr().setVisible(false);
-    st.settingsExport().setVisible(false);
+    // Load NAM / EQ Pos / EQ toggle: built + shown in rebuildStripKnobs,
+    // which does NOT run on the in-place refresh path -- re-show them here
+    // so a same-block refresh can't hide them via the default hide above
+    // (same rule as the studioDelay tap buttons).
+    st.loadNam().setVisible(true);
+    st.eqPos().setVisible(true);
+    st.eqToggle().setVisible(true);
     // Grey out inactive tone-stack knobs on every selection (not just rebuild).
     if (b.ampToneStackStyle >= 0 &&
         b.ampToneStackStyle < AmpHeadToneStack::numToneStacks()) {

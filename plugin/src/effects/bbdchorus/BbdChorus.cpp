@@ -14,6 +14,15 @@ constexpr unsigned kBufSize = 4096;  // engine scratch buffer; process() chunks 
 // against the block Mix's dry share at the default mix (the reference return
 // runs low after the line's expander stage).
 constexpr float kWetMakeup = 0.5f;
+// Clean toggle (internal, the In/Out knobs are untouched): 12 dB down into the
+// grain stage (the S&H + shaper + compressor + expander are level-dependent, so
+// a quieter signal = less grit) + 8 dB make-up after, so the output is only ~4
+// dB lower than without the toggle (the level is mostly preserved). This is the
+// one grit control that actually works — a full 12 dB make-up re-tunes the
+// compressor/expander and adds the grit back, so the make-up is deliberately 8
+// dB (not 12) to keep the net reduction audible.
+constexpr float kCleanPreGain = 0.25f;   // 10^(-12/20)
+constexpr float kCleanMakeup = 2.512f;   // 10^(8/20) — the sweet spot (14 dB over-amplifies the harmonics back up)
 }  // namespace
 
 void BbdChorus::prepare(double sampleRate) {
@@ -76,6 +85,36 @@ void BbdChorus::applyParams() {
     engine_->aa_cutoff((float)aa);
     const double lpf = 500.0 + juce::jlimit(0.0, 1.0, params_.lpfFreq) * 19500.0;
     engine_->lpf((float)lpf, (float)juce::jlimit(0.0, 1.0, params_.lpfQ));
+    // Clarity + the Clean toggle both reduce the BBD grain. Clarity is a
+    // continuous 0..1 knob (S&H interpolation + noise); the Clean toggle makes
+    // the cubic shaper linear (no odd harmonics) AND fully interpolates the S&H
+    // read. grain 1 = the full lo-fi BBD, 0 = the clean smoothed line (the BBD
+    // character — waveshaper, compressor, delay — stays when only Clarity is up).
+    float grain = 1.0f - (float)juce::jlimit(0.0, 1.0, params_.clarity);
+    if (params_.clean > 0.5)
+        grain = 0.0f;  // the Clean toggle fully interpolates the S&H read (eliminates the static)
+    engine_->grain(grain);
+    // The Clean toggle blends the cubic shaper toward linear (shaper 0 = no
+    // odd-harmonic grit). A gain-stage would re-tune the compressor/expander and
+    // add grit back, so the toggle blends the shaper directly instead.
+    engine_->shaper(params_.clean > 0.5 ? 0.0f : 1.0f);
+    // The Clean toggle also removes the -60 dB BBD white noise (the faint hiss)
+    // independently of the S&H grain scaling.
+    engine_->noise(params_.clean > 0.5 ? 0.0f : 1.0f);
+    // Clarity low-pass (4th order) on the wet: complements the grain scaling so
+    // the knob is audibly effective at any delay. Cutoff 24 kHz (clarity 0, =
+    // Nyquist -> a true no-op that leaves the wet's L-R intact) -> 6 kHz
+    // (clarity 1). The Clean toggle forces Clarity to 100% (6 kHz LPF) so the
+    // high-freq S&H shimmer is low-passed along with the grain scaling.
+    double cl = juce::jlimit(0.0, 1.0, params_.clarity);
+    if (params_.clean > 0.5)
+        cl = 1.0;  // Clean on -> Clarity 100% (the LPF at 6 kHz)
+    const double clCut = 24000.0 * std::pow(6000.0 / 24000.0, cl);
+    const auto clC = juce::IIRCoefficients::makeLowPass(sampleRate_, clCut);
+    for (int c = 0; c < 2; ++c) {
+        clarityLpf_[c][0].setCoefficients(clC);
+        clarityLpf_[c][1].setCoefficients(clC);
+    }
 }
 
 unsigned BbdChorus::stagesFromParam(double v) {
@@ -95,6 +134,18 @@ void BbdChorus::process(juce::AudioBuffer<float>& buffer) {
         inouts[1] = inouts[0];  // mono: both channel pointers on the same data
     const bbdchorus::ec_channel_layout ecc =
         (numCh == 2) ? bbdchorus::ECC_STEREO : bbdchorus::ECC_MONO;
+    const bool cleanOn = params_.clean > 0.5;
+    if (cleanOn) {
+        // 12 dB down into the grain stage: the S&H + shaper + compressor +
+        // expander are level-dependent, so a quieter signal = less grit. The
+        // 8 dB make-up is applied after the engine (see the wet makeup below),
+        // so the net is ~4 dB lower (the level is mostly preserved).
+        for (int c = 0; c < numCh; ++c) {
+            float* d = buffer.getWritePointer(c);
+            for (int i = 0; i < n; ++i)
+                d[i] *= kCleanPreGain;
+        }
+    }
     // Line routing matches the engine's stereo input pattern {L, L|R, R, L,
     // L|R, R} so the three lines feed L, both, and R respectively (L and R come
     // out different, not mono-aliased); each L|R line carries the 0.7071 gain.
@@ -109,11 +160,15 @@ void BbdChorus::process(juce::AudioBuffer<float>& buffer) {
         index += curr;
     }
 
-    // Wet makeup gain (see kWetMakeup).
+    // Wet makeup gain (see kWetMakeup) + the clarity low-pass (per-channel
+    // filter instances -- a shared instance would cross-contaminate L/R state).
     for (int c = 0; c < numCh; ++c) {
         float* d = buffer.getWritePointer(c);
+        const float mk = kWetMakeup * (cleanOn ? kCleanMakeup : 1.0f);
         for (int i = 0; i < n; ++i)
-            d[i] *= kWetMakeup;
+            d[i] *= mk;
+        clarityLpf_[c][0].processSamples(d, n);
+        clarityLpf_[c][1].processSamples(d, n);
     }
 
     // Width: the M/S side-gain on the WET (matches JuneChorus exactly —

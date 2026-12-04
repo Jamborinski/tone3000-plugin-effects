@@ -232,6 +232,13 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // Face order: 7x2 grid, row1 Delay..Regen, row2 AA..Wave. The shared
         // rail mix_ is the blend, so bbdChorusMix stays state/preset-settable
         // but is NOT a face knob (June Chorus pattern).
+        // Order MUST match EffectTile.cpp's knobAt(i)->setBounds position map
+        // (NOT the visual left-to-right order): the knobs bind by param index
+        // to knob components that are placed at fixed positions, so a mismatch
+        // makes a knob's live value diverge from its committed value (it
+        // "resets" on release). Map: 0 Delay,1 Fast,2 Slow,3 Depth,4 Detune,
+        // 5 LPF,6 Regen,7 AA,8 Stages,9 Clarity,10 Wave. Width+LpfQ are
+        // node-strip only (no face slot).
         {&scales::fraction01(), "bbdChorusDelay", "Delay", b.bbdChorusDelay,
          help::Key::bbdChorusDelay},
         {&scales::fraction01(), "bbdChorusFastRate", "Fast", b.bbdChorusFastRate,
@@ -248,14 +255,12 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::bbdChorusRegen},
         {&scales::fraction01(), "bbdChorusAA", "AA", b.bbdChorusAA,
          help::Key::bbdChorusAA},
-        {&scales::fraction01(), "bbdChorusStages", "Stages", b.bbdChorusStages,
+        {&scales::bbdStages(), "bbdChorusStages", "Stages", b.bbdChorusStages,
          help::Key::bbdChorusStages},
-        {&scales::fraction01(), "bbdChorusLpfQ", "LPF Q", b.bbdChorusLpfQ,
-         help::Key::bbdChorusLpfQ},
-        {&scales::fraction01(), "bbdChorusWave", "Wave", b.bbdChorusWave,
+        {&scales::fraction01(), "bbdChorusClarity", "Clarity", b.bbdChorusClarity,
+         help::Key::bbdChorusClarity},
+        {&scales::bbdWave(), "bbdChorusWave", "Wave", b.bbdChorusWave,
          help::Key::bbdChorusWave},
-        {&scales::fraction01(), "bbdChorusWidth", "Width", b.bbdChorusWidth,
-         help::Key::bbdChorusWidth},
     };
   if (k == "rackDelay")
     return {

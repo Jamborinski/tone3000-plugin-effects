@@ -53,6 +53,9 @@ public:
     void aa_cutoff(float cutoff);
 
     void regen(float r);
+    void grain(float g);
+    void shaper(float s);
+    void noise(float n);
     void reset();
 
     float current_slow_modulation(unsigned lfo) const;

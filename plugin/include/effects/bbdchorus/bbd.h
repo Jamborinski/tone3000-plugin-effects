@@ -25,6 +25,9 @@ public:
     void regen(float r);
     void nstages(unsigned n);
     void aa_cutoff(float cutoff);
+    void grain(float g);
+    void shaper(float s);
+    void noise(float n);
     void aa_reset();
     void reset();
 
@@ -50,6 +53,18 @@ private:
     dsp::iir_t<double> compflt_;
     dsp::iir_t<double> expdflt_;
     float regen_ = 0.02f;
+    // Grain amount 0..1 (1 = the full BBD sample-and-hold + noise, 0 = a clean
+    // smoothed line). Driven by 1 - clarity from BbdChorus so the Clarity knob
+    // removes the grain like a dither control while keeping the BBD character.
+    float grain_ = 1.0f;
+    // Shaper blend 0..1 (1 = the full cubic waveshaper, 0 = linear/no shaping).
+    // Driven by the Clean toggle: makes the shaper more linear (less odd-harmonic
+    // grit) without touching the compressor/expander (a gain-stage re-tunes those
+    // and adds grit back, so the Clean toggle blends the shaper instead).
+    float shaper_ = 1.0f;
+    // Noise amount 0..1 (1 = the full -54 dB BBD white noise, 0 = no noise).
+    // Driven by the Clean toggle: scaling it to 0 removes the faint hiss.
+    float noise_ = 1.0f;
     float prevcompout_ = 1;
     float bbdout_ = 0;
     float prevbbdout_ = 0;

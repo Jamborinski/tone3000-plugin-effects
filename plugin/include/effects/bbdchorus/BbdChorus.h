@@ -6,12 +6,8 @@
 
 #include <memory>
 
-#include "chorus.h"  // full bbdchorus::Chorus definition. The std::unique_ptr<Chorus>
-// deleter instantiates ~unique_ptr() -> default_delete::operator() which does
-// sizeof(Chorus), so every TU that includes this header (via ChainBlock.h) needs
-// the COMPLETE type, not just a forward declaration. A forward declaration alone
-// is what broke the mingw cross-compile (NodeView.cpp / the many ChainBlock.h
-// consumers): Linux happened to pull chorus.h in transitively, mingw did not.
+#include "chorus.h"  // full bbdchorus::Chorus definition (complete type needed by
+// std::unique_ptr<Chorus> deleter -> sizeof(Chorus) in every consumer TU).
 
 class BbdChorus {
 public:
@@ -29,6 +25,8 @@ public:
         double lpfFreq = (8000.0 - 500.0) / 19500.0;  // 0..1 -> output LPF 500..20000 Hz
         double lpfQ = (0.7 - 0.05) / 0.95;           // 0..1 -> LPF Q 0.05..1.0
         double width = 0.5;          // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended) — the JuneChorus width curve
+        double clarity = 0.0;        // 0..1 -> BBD grain amount (1 - clarity): 0=full lo-fi grain, 1=clean smoothed line
+        double clean = 1.0;          // 0/1 toggle (default ON) -> gain-stage down into the grain stage + make up after + Clarity 100% + noise 0: cleaner tone
     };
 
     void prepare(double sampleRate);
@@ -48,4 +46,13 @@ private:
     int lane_ = 0;
     bool prepared_ = false;
     std::unique_ptr<bbdchorus::Chorus> engine_;
+    // Clarity low-pass (4th order: two cascaded 2nd-order sections) on the wet.
+    // Complements the engine's grain scaling: at high Clarity the S&H is
+    // interpolated AND the high-frequency shimmer is low-passed, giving a
+    // pronounced, audible "clean" at any delay. Cutoff 18 kHz (clarity 0,
+    // inaudible) -> 6 kHz (clarity 1).
+    // PER-CHANNEL instances: a shared IIRFilter would leak channel 0's
+    // delay-line state into channel 1 (cross-talk) and destroy the L-R
+    // relationship the Width M/S side-gain needs.
+    juce::IIRFilter clarityLpf_[2][2];
 };

@@ -242,6 +242,8 @@ struct ChainItem {
   double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
+  double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 20k..2 kHz (0=full grain, 1=clean)
+  double bbdChorusClean = 0.0;     // 0/1 toggle -> gain-stage down into the grain stage + make up after
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
   double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)

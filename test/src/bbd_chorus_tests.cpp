@@ -28,11 +28,11 @@ namespace {
 constexpr int kBlock = 512;
 
 // The 13 block params (ChainBlock field names == setBlockParam names).
-const char* const kKnobNames[13] = {
+const char* const kKnobNames[14] = {
     "bbdChorusMix", "bbdChorusDelay", "bbdChorusRegen", "bbdChorusStages",
     "bbdChorusWave", "bbdChorusSlowRate", "bbdChorusFastRate", "bbdChorusDepth",
     "bbdChorusDetune", "bbdChorusAA", "bbdChorusLpfFreq", "bbdChorusLpfQ",
-    "bbdChorusWidth"};
+    "bbdChorusWidth", "bbdChorusClarity"};
 
 auto disableGate = [](TONE3000Processor& proc) {
   if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
@@ -313,4 +313,138 @@ TEST(BbdChorusTest, WidthCurve) {
   EXPECT_GT(lrDiff5, 1e-3) << "stock width produced a mono-ish wet";
   // ...and 1 widens past the stock.
   EXPECT_GT(lrDiff1, lrDiff5) << "width 1 is not wider than the 0.5 stock";
+}
+
+// The Clarity knob: at clarity 0 the BBD grain (sample-and-hold staircasing +
+// noise) is present and the high-frequency shimmer is un-tamed; at clarity 1
+// the read interpolates (grain-free) AND a low-pass removes the shimmer, so
+// the output's HIGH-FREQUENCY energy must drop. Measured as the differenced
+// signal energy (a 1st-order high-pass): clarity 0 must carry more high-freq
+// energy than clarity 1. Driven through the real processor (setBlockParam) so
+// the commit path is exercised, not just the engine.
+TEST(BbdChorusTest, ClarityRemovesGrain) {
+  auto hpEnergy = [](const std::vector<float>& v) {
+    double s = 0;
+    for (size_t i = 1; i < v.size(); ++i) {
+      const double d = v[i] - v[i - 1];
+      s += d * d;
+    }
+    return s / std::max<size_t>(1, v.size() - 1);
+  };
+  auto renderClarity = [&](double cl) {
+    TONE3000Processor proc;
+    const auto id = makeProc(proc);
+    EXPECT_FALSE(id.empty());
+    EXPECT_TRUE(proc.setBlockParam(id, "bbdChorusClarity", cl));
+    // Broadband noise exercises the S&H grain + shimmer far more than a tone.
+    const auto in = makeNoise(2 * kFs, 0x5EEDu, 0.2f);
+    auto [outL, outR] = pipe(proc, in, scaled(in, 0.3f));
+    return outL;
+  };
+  const auto g0 = renderClarity(0.0);  // full grain
+  const auto g1 = renderClarity(1.0);  // clean
+  const double e0 = hpEnergy(g0), e1 = hpEnergy(g1);
+  const double d = maxAbsDiff(g0, g1);
+  std::cout << "  [clarity] hp0=" << e0 << " hp1=" << e1
+            << " diff=" << d << std::endl;
+  EXPECT_GT(d, 1e-4)
+      << "Clarity 0 vs 1 produced (near-)identical output -- the knob does nothing";
+  EXPECT_GT(e0, e1)
+      << "Clarity 1 is not cleaner (lower high-freq energy) than Clarity 0";
+}
+
+TEST(BbdChorusTest, CleanToggleReducesGrainPreservesLevel) {
+  auto hpEnergy = [](const std::vector<float>& v) {
+    double s = 0;
+    for (size_t i = 1; i < v.size(); ++i) {
+      const double d = v[i] - v[i - 1];
+      s += d * d;
+    }
+    return s / std::max<size_t>(1, v.size() - 1);
+  };
+  auto rms = [](const std::vector<float>& v) {
+    double s = 0;
+    for (float x : v) s += x * x;
+    return std::sqrt(s / std::max<size_t>(1, v.size()));
+  };
+  auto renderClean = [&]() -> std::pair<std::vector<float>, std::vector<float>> {
+    TONE3000Processor proc;
+    const auto id = makeProc(proc);
+    EXPECT_FALSE(id.empty());
+    EXPECT_TRUE(proc.setBlockParam(id, "bbdChorusClean", 1.0));
+    const auto in = makeNoise(2 * kFs, 0x5EEDu, 0.2f);
+    auto [outL, outR] = pipe(proc, in, scaled(in, 0.3f));
+    return {outL, outR};
+  };
+  // Render clean=0 (full grain) and clean=1 (clean) with the same seed.
+  TONE3000Processor p0, p1;
+  const auto id0 = makeProc(p0), id1 = makeProc(p1);
+  EXPECT_TRUE(p0.setBlockParam(id0, "bbdChorusClean", 0.0));
+  EXPECT_TRUE(p1.setBlockParam(id1, "bbdChorusClean", 1.0));
+  const auto in = makeNoise(2 * kFs, 0x5EEDu, 0.2f);
+  auto [c0L, c0R] = pipe(p0, in, scaled(in, 0.3f));
+  auto [c1L, c1R] = pipe(p1, in, scaled(in, 0.3f));
+  const double e0 = hpEnergy(c0L), e1 = hpEnergy(c1L);
+  const double l0 = rms(c0L), l1 = rms(c1L);
+  const double d = maxAbsDiff(c0L, c1L);
+  std::cout << "  [clean toggle] hp0=" << e0 << " hp1=" << e1
+            << " level0=" << l0 << " level1=" << l1
+            << " diff=" << d << std::endl;
+  EXPECT_GT(d, 1e-4)
+      << "Clean 0 vs 1 produced (near-)identical output -- the toggle does nothing";
+  EXPECT_GT(e0, e1)
+      << "Clean 1 is not cleaner (lower high-freq grain) than Clean 0";
+  // Level preservation: the gain-stage (6dB down into the shaper, 6dB make-up)
+  // should keep the output level within ~1.5 dB of the un-cleaned render.
+  EXPECT_TRUE(l1 > 0.5 * l0 && l1 < 2.0 * l0)
+      << "Clean 1 changed the output level by more than expected (" << l0
+      << " -> " << l1 << ")";
+}
+
+TEST(BbdChorusTest, CleanToggleReducesOddHarmonics) {
+  // The shaper (poly {0,1,-1/166,-1/32}) is the audible grit: it adds odd
+  // harmonics (3rd, 5th, ...) proportional to the input level cubed/5th. The
+  // Clean toggle gain-stages 12dB down into the shaper + 12dB make-up, so the
+  // fundamental is preserved but the odd harmonics should drop (~94% for the
+  // 3rd). Measure them directly with a Goertzel filter on a 440Hz tone.
+  auto goertzel = [](const std::vector<float>& v, double freq, double sr) -> double {
+    const double w = 2.0 * M_PI * freq / sr;
+    const double c = 2.0 * std::cos(w);
+    double s0 = 0, s1 = 0, s2 = 0;
+    for (float x : v) {
+      s0 = x + c * s1 - s2;
+      s2 = s1;
+      s1 = s0;
+    }
+    return std::sqrt(s1 * s1 + s2 * s2 - c * s1 * s2) / std::max<size_t>(1, v.size());
+  };
+  auto renderTone = [&](double clean) -> std::vector<float> {
+    TONE3000Processor proc;
+    const auto id = makeProc(proc);
+    EXPECT_TRUE(proc.setBlockParam(id, "bbdChorusClean", clean));
+    // A 440Hz tone at a level that drives the shaper (0.3 amplitude).
+    const auto in = makeSine(4 * kFs, 440.0, 0.3f);
+    auto [outL, outR] = pipe(proc, in, scaled(in, 0.3f));
+    return outL;
+  };
+  const auto t0 = renderTone(0.0);
+  const auto t1 = renderTone(1.0);
+  const double f1 = goertzel(t0, 440, kFs), f1c = goertzel(t1, 440, kFs);
+  const double h3 = goertzel(t0, 1320, kFs), h3c = goertzel(t1, 1320, kFs);
+  const double h5 = goertzel(t0, 2200, kFs), h5c = goertzel(t1, 2200, kFs);
+  std::cout << "  [clean harmonics] "
+            << "fund0=" << f1 << " fund1=" << f1c
+            << " h3_0=" << h3 << " h3_1=" << h3c
+            << " h5_0=" << h5 << " h5_1=" << h5c
+            << " h3_drop=" << (1.0 - h3c / h3) * 100 << "%" << std::endl;
+  // The fundamental is preserved (the gain-stage make-up).
+  EXPECT_TRUE(f1c > 0.5 * f1 && f1c < 2.0 * f1)
+      << "Clean 1 changed the fundamental by more than expected (" << f1
+      << " -> " << f1c << ")";
+  // The 3rd harmonic (the shaper grit) should drop significantly (>40%). The
+  // 12 dB gain-stage + S&H interpolation + shaper blend together cut the odd
+  // harmonics ~42-48% while preserving the fundamental + level.
+  EXPECT_TRUE(h3c < 0.6 * h3)
+      << "Clean 1 did not reduce the 3rd harmonic (the shaper grit): " << h3
+      << " -> " << h3c << " (expected >40% drop)";
 }

@@ -680,7 +680,11 @@ struct ChainBlock {
   // detents, rates 0.01-2 / 2-10 Hz, AA 5-22 kHz, LPF 0.5-20 kHz, Q 0.05-1).
   // ORDER MUST MATCH BbdChorus::Params (positional).
   double bbdChorusMix = 0.5;       // 0..1 -> wet gain sqrt(mix) (0.5 = 0.707)
-  double bbdChorusDelay = 0.25;    // 0..1 -> 4..100 ms delay line length
+  // 0..1 -> delay line length. Default 0.12 (not 0.25): clock_rate =
+  // stages/(2*delay), so a shorter delay raises the BBD clock rate (~16 kHz
+  // vs ~12 kHz) which cuts the sample-and-hold grain (the "staticy" texture) in
+  // half and tightens the 3-line spread toward a clean chorus rather than a lag.
+  double bbdChorusDelay = 0.12;    // 0..1 -> 4..100 ms delay line length
   double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5 (line feedback)
   double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192 capacitor stages
   double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle LFO wave
@@ -688,18 +692,25 @@ struct ChainBlock {
   double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" clock LFO rate
   double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
   double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO random detune up to 100x rate
-  double bbdChorusAA = 0.55;       // 0..1 -> AA cutoff 5k..22 kHz
-  double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
+  // AA + output LPF defaults lowered (0.55/0.4 -> 0.40/0.30): the BBD's S&H
+  // grain is high-frequency, so a lower AA cutoff (11.8k vs 14.3k) and a lower
+  // output LPF (6.4k vs 8.3k) cut the "staticy" hiss on real music at the cost
+  // of a slightly darker top end. The AA/LPF knobs on the face row 2 let the
+  // user open them back up if they want more air.
+  double bbdChorusAA = 0.4;        // 0..1 -> AA cutoff 5k..22 kHz
+  double bbdChorusLpfFreq = 0.3;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
+  double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 20k..2 kHz (0=full grain, 1=clean)
+  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON) -> gain-stage down into the grain stage + make up after + Clarity 100% + noise 0 + lower AA/LPF (cleaner)
   BbdChorus::Params bbdChorusParams() const {
     // ORDER MUST MATCH BbdChorus::Params exactly (positional):
     // {mix, delay, regen, stages, wave, slowRate, fastRate, depth, detune,
-    //  aa, lpfFreq, lpfQ, width}.
+    //  aa, lpfFreq, lpfQ, width, clarity, clean}.
     return {bbdChorusMix, bbdChorusDelay, bbdChorusRegen, bbdChorusStages,
             bbdChorusWave, bbdChorusSlowRate, bbdChorusFastRate, bbdChorusDepth,
             bbdChorusDetune, bbdChorusAA, bbdChorusLpfFreq, bbdChorusLpfQ,
-            bbdChorusWidth};
+            bbdChorusWidth, bbdChorusClarity, bbdChorusClean};
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark

@@ -169,6 +169,10 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // paramsFor).
   juce::TextButton juneTogC1_, juneTogC2_;
 
+  // BbdChorus only: the Clean gain-stage toggle (same 0/1 pattern) ->
+  // attenuate into the grain stage + make up after (cleaner BBD, same level).
+  juce::TextButton bbdTogClean_;
+
   // Compressor only, TIGHT tiles: the character-mode cycle button that
   // replaces the mode combo (compact header has no room for the combo row);
   // clicks step to the next mode with that mode's defaults.

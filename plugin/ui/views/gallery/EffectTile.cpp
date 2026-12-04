@@ -228,41 +228,41 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                                 : (block.effectKind == "volume" ? 1 : 3)))))))))),
       compact_(size <= gallery::kStereoTileSize),
       mix_(knob("Mix", scales::percent(), 1.0f, help::Key::effectMix,
-                (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       input_(knob("In", scales::gainDb(), 0.5f, help::Key::effectInput,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       output_(knob("Out", scales::gainDb(), 0.5f, help::Key::effectOutput,
-                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobA_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobB_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobC_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobD_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobE_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobF_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobG_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobH_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobI_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       power_(Icon::Power, ChromeIconButton::Tone::power, help::Key::blockPower),
       remove_(Icon::Trash2, ChromeIconButton::Tone::plain, help::Key::removeBlock),
       // Delay only (built here like the P placeholders; the delay branch
       // wires it and syncDelayMode swaps in the current mode's identity):
       sigKnob_(knob("Sig", scales::fraction01(), 0.0f, help::Key::delayPing,
-                    (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                    (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       // Delay only: the SHARED Mod knob (delayMod) -- a modulation on the
       // repeat path in EVERY mode (each mode's own law, Delay::modWobbleHz/Ms).
       // Neutral 0 = a straight tap (bit-identical read); in Mod mode (3) it
       // IS the mode's signature control.
       modKnob_(knob("Mod", scales::fraction01(), 0.0f, help::Key::delayMod,
-                    (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary)) {
+                    (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)) {
   // Conv tile: the shared In knob reads as "Dwell" on this block, on the
   // +-18 dB conv window (stored law stays 0..1, 0.5 = 0 dB, like everywhere).
   if (block_.effectKind == "convolution") {
@@ -667,6 +667,21 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       };
       addAndMakeVisible(*btns[i]);
     }
+  }
+
+  if (block_.effectKind == "bbdChorus") {
+    // BBD Chorus: the Clean gain-stage toggle (same 0/1 pattern as juneTogC1_).
+    // Attenuate into the grain stage (S&H + shaper, level-dependent) + make up after.
+    bbdTogClean_.setButtonText("Clean");
+    bbdTogClean_.setClickingTogglesState(true);
+    bbdTogClean_.setToggleState(block_.bbdChorusClean >= 0.5, juce::dontSendNotification);
+    bbdTogClean_.setHelpText(help::text(help::Key::bbdChorusClean));
+    bbdTogClean_.onClick = [this] {
+      const double v = bbdTogClean_.getToggleState() ? 1.0 : 0.0;
+      this->block_.bbdChorusClean = v;
+      this->services().chain.setBlockParam(blockId(), "bbdChorusClean", v);
+    };
+    addAndMakeVisible(bbdTogClean_);
   }
 
   if (block_.effectKind == "retroreverb") {
@@ -1154,6 +1169,10 @@ void EffectTile::setBlock(const ChainItem& block) {
     // Resync the two voice-enable toggle buttons from the block.
     juneTogC1_.setToggleState(block_.juneChorusC1Enable >= 0.5, juce::dontSendNotification);
     juneTogC2_.setToggleState(block_.juneChorusC2Enable >= 0.5, juce::dontSendNotification);
+  }
+  if (block_.effectKind == "bbdChorus") {
+    // Resync the Clean gain-stage toggle from the block.
+    bbdTogClean_.setToggleState(block_.bbdChorusClean >= 0.5, juce::dontSendNotification);
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -2096,6 +2115,15 @@ void EffectTile::resized() {
         togs[i]->setBounds(3 + i * 26, 44, 25, 26);
     }
   }
+  if (block_.effectKind == "bbdChorus") {
+    // The Clean gain-stage toggle where the mode selector was: the same slot
+    // pattern as the June M1 (full: y=44 25-px cell from x=3; compact: 16-px
+    // header cell from x=28).
+    if (compact_)
+      bbdTogClean_.setBounds(28, 4, 16, 20);
+    else
+      bbdTogClean_.setBounds(3, 44, 25, 26);
+  }
   if (compressor)
     mbcToggle_.setBounds(compact_ ? 65 : 28, 4, compact_ ? 30 : 50, 20);
   if (compressor && compact_) {
@@ -2143,7 +2171,7 @@ void EffectTile::resized() {
   }
 
   const int knobH =
-      Knob::heightFor((compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb") ? kCompactKnobFace : theme::kKnobSizeSecondary);
+      Knob::heightFor((compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary);
   const bool convFullTile = (block_.effectKind == "convolution") && !compact_;
   const bool convCompactTile = (block_.effectKind == "convolution") && compact_;
   const bool cabFullTile = (block_.effectKind == "cabinet") && !compact_;

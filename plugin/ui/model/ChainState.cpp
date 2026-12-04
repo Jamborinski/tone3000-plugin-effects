@@ -258,6 +258,8 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfFreq", 0.4));
     item.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfQ", 0.65));
     item.bbdChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusWidth", 0.5));
+    item.bbdChorusClarity = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusClarity", 0.0));
+    item.bbdChorusClean = (num(v["params"], "bbdChorusClean", 0.0) > 0.5) ? 1.0 : 0.0;
     item.rackDelayTime = num(v["params"], "rackDelayTime", 150.0 / 1490.0);
     // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
     // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.

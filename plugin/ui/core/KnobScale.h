@@ -1720,6 +1720,48 @@ inline const KnobScale& bbdDelayFeedback() {
   }();
   return s;
 }
+// BBD Chorus Stages face: 5 detents (512/1024/2048/4096/8192) stored as the
+// 0..1 normalised fraction (stagesFromParam: 512 << lround(v*4)). The knob
+// clicks between the five + the readout shows the stage count (not a %).
+inline const KnobScale& bbdStages() {
+  static const KnobScale s = [] {
+    const int n = 4;  // 5 detents -> normalised 0, .25, .5, .75, 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    const int stages[5] = {512, 1024, 2048, 4096, 8192};
+    KnobScale c;
+    c.toStored = [idx](double v) { return (double)idx(v) / n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [stages, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? "512" : (i > 4 ? "8192" : std::to_string(stages[i]));
+    };
+    c.editText = c.format;
+    c.steps = 5;  // the knob clicks between the five
+    return c;
+  }();
+  return s;
+}
+// BBD Chorus Wave face: 5 detents (Sine/Square/Saw/Ramp/Triangle) stored as the
+// 0..1 normalised fraction (applyParams: lround(wave*4) -> 0..4 index). The
+// knob clicks between the five + the readout shows the wave name (not a %).
+inline const KnobScale& bbdWave() {
+  static const KnobScale s = [] {
+    const int n = 4;  // 5 detents -> normalised 0, .25, .5, .75, 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    const char* names[5] = {"Sine", "Square", "Saw", "Ramp", "Tri"};
+    KnobScale c;
+    c.toStored = [idx, n](double v) { return (double)idx(v) / n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > 4 ? names[4] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 5;
+    return c;
+  }();
+  return s;
+}
 // Tape Echo Age face: 3 detents (New / Used / Old) stored as the 0/1/2 int
 // the engine reads (the 0..2 scale the other knobs don't have); the knob
 // clicks between the three and the readout says the name.

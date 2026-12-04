@@ -148,32 +148,50 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
         prevcompout = bbdin;
         // Anti-aliasing filter (cascade of three biquads)
         bbdin = (float)aaflt_[2].tick((float)aaflt_[1].tick((float)aaflt_[0].tick(bbdin)));
-        // Sampled input/output
+        // Sampled input/output. The READ is the main BBD grain: the original
+        // only updates bbdout on clock ticks (sample-and-hold), so the output
+        // is held/quantized between ticks. Blend the held read (grain) with a
+        // linearly-interpolated fractional read (clean): grain_ 1 = the original
+        // held read (bit-identical), 0 = fully interpolated (grain-free). The
+        // write is grain_-blended toward the clean input the same way.
+        {
+            const float held = stages[istage];
+            const float interp = (1.f - clkin) * stages[istage] +
+                                 clkin * stages[(istage + 1) % nstages];
+            bbdout = grain_ * held + (1.f - grain_) * interp;
+        }
         if (clkin > 0) {
-            // Tick in linearly interpolated value, get out value
-            float delayin = clkin * bbdin + (1 - clkin) * previnval;
-            bbdout = stages[istage];
-            stages[istage++] = delayin;
-            istage = (istage != nstages) ? istage : 0;
+            float delayin =
+                grain_ * (clkin * bbdin + (1.f - clkin) * previnval) + (1.f - grain_) * bbdin;
+            stages[istage] = delayin;
+            istage = (istage + 1) % nstages;
         }
 
-        // Waveshaping nonlinearity
+        // Waveshaping nonlinearity (blended toward linear by shaper_ for the Clean toggle)
         {
             float x = bbdout;
             constexpr float poly[] = {0.0, 1.0, -1.0 / 166, -1.0 / 32};
             constexpr float deriv[3] = {poly[1], 2 * poly[2], 3 * poly[3]};
+            float shaped;
             if (x < -1) {
                 const float a = dsp::polyval(deriv, -1.0f, 3);
-                bbdout = a * (x + 1) + dsp::polyval(poly, -1.0f, 4);
+                shaped = a * (x + 1) + dsp::polyval(poly, -1.0f, 4);
             } else if (x > 1) {
                 const float a = dsp::polyval(deriv, 1.0f, 3);
-                bbdout = a * (x - 1) + dsp::polyval(poly, 1.0f, 4);
+                shaped = a * (x - 1) + dsp::polyval(poly, 1.0f, 4);
             } else
-                bbdout = dsp::polyval(poly, x, 4);
+                shaped = dsp::polyval(poly, x, 4);
+            // shaper_ 1 = full shaping (the BBD character), 0 = linear (clean, no
+            // odd harmonics). Blending the shaped with the unshaped removes the
+            // odd-harmonic grit directly, without re-tuning the compressor/expander
+            // (a gain-stage does that and adds grit back).
+            bbdout = shaper_ * shaped + (1.f - shaper_) * x;
         }
 
-        // Add in -60 dB noise
-        bbdout += 2e-3f * (dsp::white<float>(&rndseed) - 0.5f);
+        // Add in -60 dB noise (scaled by grain_ so Clarity removes it, AND by
+        // noise_ so the Clean toggle can remove it independently of the S&H
+        // grain). At grain_=0 or noise_=0 the noise is 0.
+        bbdout += grain_ * noise_ * 2e-3f * (dsp::white<float>(&rndseed) - 0.5f);
 
         // Reconstruction filters
         float recout = r1flt.tick(bbdout);
@@ -214,6 +232,18 @@ void BBD_Line::nstages(unsigned n) {
 void BBD_Line::aa_cutoff(float cutoff) {
     aa_freq_ = cutoff;
     setup_aa();
+}
+
+void BBD_Line::grain(float g) {
+    grain_ = std::max(0.0f, std::min(1.0f, g));
+}
+
+void BBD_Line::shaper(float s) {
+    shaper_ = std::max(0.0f, std::min(1.0f, s));
+}
+
+void BBD_Line::noise(float n) {
+    noise_ = std::max(0.0f, std::min(1.0f, n));
 }
 
 void BBD_Line::aa_reset() {
