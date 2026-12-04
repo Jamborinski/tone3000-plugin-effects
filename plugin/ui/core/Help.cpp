@@ -404,7 +404,7 @@ std::map<Key, String> buildTable() {
   t[Key::addEffectStudioChorus] =
       U("Add Studio Chorus: insert a studio chorus in this slot. Right-click to tune rate, depth, offset, width, color, tone, input and output.");
   t[Key::effectStudioChorus] = U("Studio Chorus setting: adjust the value for this studio chorus block.");
-  t[Key::studioChorusMode] = knobDesktop("Mode", "Studio Chorus character preset: Standard, Subtle, Deep, Vintage, Wide, Ensemble. Selecting one sets all the parameters (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF/Pan).");
+  t[Key::studioChorusMode] = knobDesktop("Mode", "Studio Chorus character preset: Standard, Subtle, Deep, Vintage, Wide, Ensemble, Organic, Rotary, Shimmer, Throaty. Selecting one sets all the parameters (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF/Pan).");
   t[Key::studioChorusRate] = knobDesktop("Rate", "the chorus LFO rate on a 0.01-20 Hz log sweep: slow = wide detuning wobble, fast = tight vibrato shimmer.");
   t[Key::studioChorusDepth] = knobDesktop("Depth", "the modulation depth: how hard the LFO wobbles the chorus delay. 0 = fixed 8 ms delay (no wobble), 1 = maximum modulation.");
   t[Key::studioChorusOffset] = knobDesktop("Offset", "the phase rotation between the L and R chorus voices: 0..180 degrees. The wider the rotation, the more the two voices separate -- more stereo chorus spacing.");

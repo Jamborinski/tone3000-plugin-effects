@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <random>
 #include <vector>
 
@@ -258,7 +259,7 @@ TEST(StudioChorusTest, DepthModulatesTheDelay) {
 }
 
 // ---------------------------------------------------------------------------
-// Multi-topology coverage: the 6 modes run genuinely distinct DSP.
+// Multi-topology coverage: the 10 modes run genuinely distinct DSP.
 // ---------------------------------------------------------------------------
 
 namespace {
@@ -296,12 +297,12 @@ std::vector<float> runMode(int mode, int frames, double sr) {
 
 }  // namespace
 
-TEST(StudioChorusTest, SixModesProduceDistinctOutputs) {
+TEST(StudioChorusTest, TenModesProduceDistinctOutputs) {
   // Each mode must produce output that is (a) not bit-identical to Standard and
-  // (b) not identical to every other mode. Feeding a fixed signal, the 6
-  // distinct topologies must yield 6 distinct L outputs.
+  // (b) not identical to every other mode. Feeding a fixed signal, the 10
+  // distinct topologies must yield 10 distinct L outputs.
   const int frames = 6 * kBlock;
-  std::vector<std::vector<float>> out(6);
+  std::vector<std::vector<float>> out(static_cast<std::size_t>(StudioChorus::kNumModes));
   for (int m = 0; m < StudioChorus::kNumModes; ++m)
     out[static_cast<std::size_t>(m)] = runMode(m, frames, kFs);
 
@@ -338,7 +339,7 @@ TEST(StudioChorusTest, SixModesProduceDistinctOutputs) {
 }
 
 TEST(StudioChorusTest, NoNanAcrossSampleRatesAllModes) {
-  // All 6 modes must stay finite and bounded at 44.1k / 48k / 96k / 192k.
+  // All 10 modes must stay finite and bounded at 44.1k / 48k / 96k / 192k.
   const double srs[4] = {44100.0, 48000.0, 96000.0, 192000.0};
   for (double sr : srs) {
     for (int m = 0; m < StudioChorus::kNumModes; ++m) {
@@ -698,7 +699,7 @@ TEST(StudioChorusTest, HpfLowCutsTheWetAndBypassesAtZero) {
 
 TEST(StudioChorusTest, NoNanAtNewKnobExtremesAllRates) {
   // Both new knobs driven to their extremes (Delay 0/1 = 2/35 ms; Hpf 0/1 =
-  // 20/500 Hz) every block, across 44.1/48/96/192 kHz and all 6 modes. Every
+  // 20/500 Hz) every block, across 44.1/48/96/192 kHz and all 10 modes. Every
   // sample must stay finite and bounded (the 35 ms base exercises the enlarged
   // 40 ms ring sizing).
   const double srs[4] = {44100.0, 48000.0, 96000.0, 192000.0};
@@ -739,4 +740,584 @@ TEST(StudioChorusTest, NoNanAtNewKnobExtremesAllRates) {
                          "extremes, " << sr << " Hz";
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// New-mode coverage: Organic (6), Rotary (7), Shimmer (8), Throaty (9).
+// ---------------------------------------------------------------------------
+
+namespace {
+// Run `mode` over a steady `freq` stereo tone with `over` applied on top of
+// the mode preset; return the L output. Deterministic: same inputs => same
+// output. `over` may be null.
+std::vector<float> runTone(int mode, double freq, int frames, double sr,
+                           const std::function<void(StudioChorus::Params&)>& over) {
+  StudioChorus c;
+  c.prepare(sr);
+  StudioChorus::Params p = StudioChorus::presetForMode(mode);
+  p.studioChorusMode = mode;
+  if (over)
+    over(p);
+  c.setParams(p);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> outL(static_cast<std::size_t>(frames), 0.0f);
+  for (size_t off = 0; off < static_cast<size_t>(frames);
+       off += static_cast<size_t>(kBlock)) {
+    for (int i = 0; i < kBlock; ++i) {
+      const double t = static_cast<double>(off + static_cast<size_t>(i));
+      const float v = 0.6f * static_cast<float>(std::sin(2.0 * kPi * freq * t / sr));
+      buf.setSample(0, i, v);
+      buf.setSample(1, i, v);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      outL[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return outL;
+}
+
+// RMS L2 gap between two outputs over their steady-state tails.
+double l2Gap(const std::vector<float>& a, const std::vector<float>& b, int start) {
+  double s = 0.0;
+  for (int i = start; i < static_cast<int>(a.size()); ++i) {
+    const double d = static_cast<double>(a[static_cast<std::size_t>(i)]) -
+                     static_cast<double>(b[static_cast<std::size_t>(i)]);
+    s += d * d;
+  }
+  return std::sqrt(s / static_cast<double>(a.size() - start));
+}
+
+double peakOf(const std::vector<float>& x, int start) {
+  double p = 0.0;
+  for (int i = start; i < static_cast<int>(x.size()); ++i)
+    p = std::max(p, std::abs((double)x[static_cast<std::size_t>(i)]));
+  return p;
+}
+}  // namespace
+
+TEST(StudioChorusTest, OrganicNeverRepeatsAndSignatureParamsMoveIt) {
+  // (a) Non-cyclic: trace the combined random-walk modulator (debugOrganicMod
+  // hook) over ~10 s. NO lag in 0.2..4 s may make the trace repeat: the two
+  // slow walks are golden-ratio-spaced (incommensurate) plus a Color jitter
+  // walk, so their sum never locks into a cycle -- a sustained chord can never
+  // reveal a repeating pattern.
+  auto trace = [](double rate, double color) {
+    StudioChorus c;
+    c.prepare(kFs);
+    StudioChorus::Params p = StudioChorus::presetForMode(6);
+    p.studioChorusMode = 6;
+    p.studioChorusRate = rate;
+    p.studioChorusColor = color;
+    c.setParams(p);
+    const int step = 256;
+    const int nBlocks = static_cast<int>(10.0 * kFs / step);
+    std::vector<float> m;
+    m.reserve(static_cast<std::size_t>(nBlocks));
+    juce::AudioBuffer<float> buf(2, step);
+    for (int b = 0; b < nBlocks; ++b) {
+      for (int i = 0; i < step; ++i) {
+        const float v = 0.5f * static_cast<float>(
+            std::sin(2.0 * kPi * 440.0 * (b * step + i) / kFs));
+        buf.setSample(0, i, v);
+        buf.setSample(1, i, v);
+      }
+      c.process(buf);
+      m.push_back(c.debugOrganicMod(0));
+    }
+    return m;
+  };
+  const auto m = trace(0.5, 0.4);
+  double mean = 0.0;
+  for (float v : m)
+    mean += v;
+  mean /= static_cast<double>(m.size());
+  double mad = 0.0;
+  for (float v : m)
+    mad += std::abs(v - mean);
+  mad /= static_cast<double>(m.size());
+  ASSERT_GT(mad, 1e-4) << "organic modulator trace is static (dead walk?)";
+  // Trace points are 256 samples = 5.33 ms; lags 37..750 points = 0.2..4 s.
+  double worst = 1.0;
+  int worstLag = 0;
+  for (int L = 37; L <= 750; L += 5) {
+    double s = 0.0;
+    int cnt = 0;
+    for (size_t i = 0; i + static_cast<size_t>(L) < m.size(); i += 4) {
+      s += std::abs(static_cast<double>(m[i + static_cast<size_t>(L)]) -
+                    static_cast<double>(m[i]));
+      ++cnt;
+    }
+    const double ratio = (s / cnt) / mad;
+    if (ratio < worst) {
+      worst = ratio;
+      worstLag = L;
+    }
+  }
+  EXPECT_GT(worst, 0.1) << "organic modulator repeats at lag " << worstLag
+                        << " points (ratio " << worst << ") -- a cycle leaked";
+
+  // (b) Rate = wander/slew speed: a faster Rate makes the modulator move
+  // measurably faster (jitter walk scales with Rate at 60x the slow step).
+  auto motion = [&trace](double rate) {
+    const auto t = trace(rate, 0.4);
+    double s = 0.0;
+    for (size_t i = 1; i < t.size(); ++i)
+      s += std::abs(static_cast<double>(t[i]) - static_cast<double>(t[i - 1]));
+    return s / static_cast<double>(t.size() - 1);
+  };
+  const double slowMotion = motion(0.2);
+  const double fastMotion = motion(0.9);
+  EXPECT_GT(fastMotion, 2.0 * slowMotion)
+      << "Rate does not scale the Organic wander speed (" << slowMotion
+      << " vs " << fastMotion << ")";
+
+  // (c) Color = HF tape-flutter jitter (+ bloom): the AUDIO must change
+  // between Color 0 and 1 on a steady tone.
+  const auto audio0 =
+      runTone(6, 440.0, 4 * kBlock, kFs, [](StudioChorus::Params& p) { p.studioChorusColor = 0.0; });
+  const auto audio1 =
+      runTone(6, 440.0, 4 * kBlock, kFs, [](StudioChorus::Params& p) { p.studioChorusColor = 1.0; });
+  for (size_t i = 0; i < audio0.size(); ++i) {
+    ASSERT_TRUE(std::isfinite(audio0[i]));
+    ASSERT_TRUE(std::isfinite(audio1[i]));
+  }
+  EXPECT_GT(peakOf(audio0, 2 * kBlock), 0.01) << "Organic is silent";
+  EXPECT_GT(l2Gap(audio0, audio1, 2 * kBlock), 1e-3)
+      << "Color does not change the Organic output (jitter/bloom dead)";
+}
+
+TEST(StudioChorusTest, RotaryCrossoverShiftsByToneAndRateScalesBands) {
+  // (a) Crossover shift by Tone: a 480 Hz tone sits in the HORN band at Tone
+  // 0.0 (crossover 400 Hz) and flips toward the DRUM band at Tone 0.2
+  // (crossover 528 Hz). The shared input HPF is ~unity at 480 Hz for both
+  // settings (80 / 172 Hz corners), so the output change is the band flip:
+  // the horn path carries the fast rotor Doppler + AM tremolo, the drum path
+  // the slow counter-rotating LFO + tanh warmth.
+  const int frames = 4 * kBlock;
+  const auto hornish =
+      runTone(7, 480.0, frames, kFs, [](StudioChorus::Params& p) { p.studioChorusTone = 0.0; });
+  const auto drumish =
+      runTone(7, 480.0, frames, kFs, [](StudioChorus::Params& p) { p.studioChorusTone = 0.2; });
+  for (size_t i = 0; i < hornish.size(); ++i) {
+    ASSERT_TRUE(std::isfinite(hornish[i])) << "Rotary non-finite @Tone 0.0";
+    ASSERT_TRUE(std::isfinite(drumish[i])) << "Rotary non-finite @Tone 0.2";
+  }
+  EXPECT_GT(peakOf(hornish, 2 * kBlock), 0.01) << "Rotary 480 Hz @Tone 0.0 is silent";
+  EXPECT_GT(peakOf(drumish, 2 * kBlock), 0.01) << "Rotary 480 Hz @Tone 0.2 is silent";
+  EXPECT_GT(l2Gap(hornish, drumish, 2 * kBlock), 1e-3)
+      << "Tone does not shift the Rotary crossover (480 Hz output unchanged)";
+
+  // (b) Rate scales BOTH bands: 120 Hz (drum: below the crossover at any
+  // Tone <= 0.5) and 4 kHz (horn) must both change when Rate moves
+  // 0.15 -> 0.85 (horn rotor 1.1 -> 5.7 Hz; drum counter-rotates at 0.35x).
+  // Tone is pinned at 0.05 so the shared input HPF (110 Hz) passes both tones
+  // identically in both runs -- only the rotor speeds differ.
+  for (const double freq : {120.0, 4000.0}) {
+    const auto slowR =
+        runTone(7, freq, frames, kFs, [](StudioChorus::Params& p) {
+          p.studioChorusTone = 0.05;
+          p.studioChorusRate = 0.15;
+        });
+    const auto fastR =
+        runTone(7, freq, frames, kFs, [](StudioChorus::Params& p) {
+          p.studioChorusTone = 0.05;
+          p.studioChorusRate = 0.85;
+        });
+    for (size_t i = 0; i < slowR.size(); ++i) {
+      ASSERT_TRUE(std::isfinite(slowR[i]));
+      ASSERT_TRUE(std::isfinite(fastR[i]));
+    }
+    EXPECT_GT(peakOf(slowR, 2 * kBlock), 1e-3) << freq << " Hz Rotary run is silent";
+    EXPECT_GT(l2Gap(slowR, fastR, 2 * kBlock), 1e-3)
+        << "Rate does not scale the " << freq << " Hz Rotary band";
+  }
+}
+
+TEST(StudioChorusTest, ShimmerHasOctaveUpEnergyAndStableFeedback) {
+  // (a) Octave-up energy: a 440 Hz tone must produce substantial content in
+  // the 880 Hz octave BAND of Shimmer (the 2x-speed grain readers) that
+  // Standard -- linear delay modulation only, no harmonics -- cannot produce.
+  // Measured as the max Goertzel power over 840..920 Hz rather than the exact
+  // 880 Hz line: the full-ring readers lap the write head once per revolution
+  // and the octave tone lands as a cluster of glitch sidebands around 880 (the
+  // exact-bin value depends on the feedback comb's phase at the test tone).
+  // The threshold was re-calibrated after the LFO-increment fix (phases are in
+  // cycles, so every LFO now runs at the documented rate instead of 2*pi x
+  // faster): at the documented slow rate the fixed-delay feedback comb builds
+  // the 440 Hz component ~3x more coherently than the old (buggy) fast sweep
+  // did, so the octave/fundamental ratio at the exact bin is lower even though
+  // the octave band content is unchanged.
+  const int frames = 6 * kBlock;
+  const auto sh = runTone(8, 440.0, frames, kFs, nullptr);
+  const auto st = runTone(0, 440.0, frames, kFs, nullptr);
+  const double p440sh = goertzelPower(sh, 440.0);
+  const double p440st = goertzelPower(st, 440.0);
+  auto octaveBandMax = [](const std::vector<float>& x) {
+    double m = 0.0;
+    for (double f = 840.0; f <= 920.0; f += 5.0)
+      m = std::max(m, goertzelPower(x, f));
+    return m;
+  };
+  const double p880bandSh = octaveBandMax(sh);
+  const double p880bandSt = octaveBandMax(st);
+  ASSERT_GT(p440sh, 1e-9) << "Shimmer is silent on a 440 Hz tone";
+  ASSERT_GT(p440st, 1e-9) << "Standard is silent on a 440 Hz tone";
+  EXPECT_GT(p880bandSh / p440sh, 0.002)
+      << "no octave-up energy in Shimmer (" << db(p880bandSh / p440sh) << " dB)";
+  EXPECT_GT(p880bandSh / p440sh, 10.0 * std::max(p880bandSt / p440st, 1e-12))
+      << "Standard produces comparable octave-band energy -- octave test vacuous";
+
+  // (b) Feedback stability at max Color: 2 s of steady tone at Color=1.0
+  // (loop gain 0.6, one-pole damped, rides bloom+wetHpf) must stay finite and
+  // bounded -- no NaN, no runaway.
+  StudioChorus c;
+  c.prepare(kFs);
+  StudioChorus::Params p = StudioChorus::presetForMode(8);
+  p.studioChorusMode = 8;
+  p.studioChorusColor = 1.0;  // max feedback
+  c.setParams(p);
+  const int frames2 = 24 * kBlock;
+  juce::AudioBuffer<float> buf(2, kBlock);
+  float peak = 0.0f;
+  bool ok = true;
+  for (int blk = 0; blk < frames2 / kBlock && ok; ++blk) {
+    for (int i = 0; i < kBlock; ++i) {
+      const double t = static_cast<double>(blk * kBlock + i);
+      const float v = 0.7f * static_cast<float>(std::sin(2.0 * kPi * 300.0 * t / kFs));
+      buf.setSample(0, i, v);
+      buf.setSample(1, i, v);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      const float a = buf.getSample(0, i);
+      const float b = buf.getSample(1, i);
+      if (!std::isfinite(a) || !std::isfinite(b)) {
+        ok = false;
+        break;
+      }
+      peak = std::max(peak, std::max(std::abs(a), std::abs(b)));
+    }
+  }
+  EXPECT_TRUE(ok) << "Shimmer at max Color went non-finite (feedback runaway)";
+  EXPECT_LE(peak, 10.0f) << "Shimmer at max Color ran away: peak " << peak;
+}
+
+TEST(StudioChorusTest, ThroatyThroughZeroCombAndBipolarFeedback) {
+  // (a) Through-zero comb at low Delay: centre = (delayMs - 4 ms) is NEGATIVE
+  // at Delay 0.05, so with Depth 1.0 + a fast Rate the signed wet sweep
+  // crosses zero twice per LFO cycle (sign-inverted = jet-flanger comb).
+  // Against the fixed dry compensation the interference phase sweeps many
+  // full cycles, so the output envelope must dip deeply (min < 0.5 x mean)
+  // while staying non-silent. Color 0.5 (zero feedback) isolates the comb.
+  const auto out = runTone(9, 440.0, 24 * kBlock, kFs, [](StudioChorus::Params& p) {
+    p.studioChorusDelay = 0.05;
+    p.studioChorusDepth = 1.0;
+    p.studioChorusRate = 0.8;
+    p.studioChorusColor = 0.5;  // zero feedback: pure feed-forward comb
+    p.studioChorusTone = 0.0;   // 80 Hz input HPF: the 440 Hz tone passes
+  });
+  for (size_t i = 0; i < out.size(); ++i)
+    ASSERT_TRUE(std::isfinite(out[i])) << "Throaty low-Delay comb non-finite";
+  // 2 ms RMS envelope windows over the steady tail (skip the first 0.5 s).
+  const int win = static_cast<int>(0.002 * kFs);
+  const int skip = static_cast<int>(0.5 * kFs);
+  double sum = 0.0;
+  double mn = 1e9;
+  int cnt = 0;
+  for (int i = skip; i + win <= static_cast<int>(out.size()); i += win) {
+    double s = 0.0;
+    for (int j = 0; j < win; ++j)
+      s += static_cast<double>(out[static_cast<size_t>(i + j)]) *
+           static_cast<double>(out[static_cast<size_t>(i + j)]);
+    const double r = std::sqrt(s / win);
+    sum += r;
+    mn = std::min(mn, r);
+    ++cnt;
+  }
+  ASSERT_GT(cnt, 10);
+  const double mean = sum / cnt;
+  EXPECT_GT(mean, 1e-3) << "Throaty low-Delay comb run is silent";
+  EXPECT_LT(mn, 0.5 * mean) << "no deep envelope nulls (min " << mn << " vs mean "
+                            << mean << ") -- through-zero sweep not evident";
+
+  // (b) Bipolar feedback: Color 0.0 (negative, hollow), 0.5 (zero) and 1.0
+  // (positive, resonant) must each produce a DIFFERENT steady state, all
+  // finite and bounded.
+  const auto bipolar = [](double color) {
+    return runTone(9, 440.0, 4 * kBlock, kFs, [color](StudioChorus::Params& p) {
+      p.studioChorusColor = color;
+      p.studioChorusTone = 0.0;
+      p.studioChorusDelay = 0.5;
+    });
+  };
+  const auto c0 = bipolar(0.0);
+  const auto c5 = bipolar(0.5);
+  const auto c1 = bipolar(1.0);
+  for (size_t i = 0; i < c0.size(); ++i) {
+    ASSERT_TRUE(std::isfinite(c0[i]));
+    ASSERT_TRUE(std::isfinite(c5[i]));
+    ASSERT_TRUE(std::isfinite(c1[i]));
+  }
+  EXPECT_GT(l2Gap(c0, c5, 2 * kBlock), 1e-3)
+      << "negative feedback (Color 0) indistinguishable from none (0.5)";
+  EXPECT_GT(l2Gap(c5, c1, 2 * kBlock), 1e-3)
+      << "positive feedback (Color 1) indistinguishable from none (0.5)";
+  EXPECT_GT(l2Gap(c0, c1, 2 * kBlock), 1e-3)
+      << "the two bipolar feedback ends must differ";
+
+  // (c) Color 0.5 = ZERO feedback vs Color 1.0 = resonant sustain: a 50 ms
+  // noise burst at Delay 0.9 (long ~31 ms comb loop). After the ring drains
+  // (~0.09 s), Color 0.5 must fall to ~0 while Color 1.0 sustains a decaying
+  // feedback tail -- pins "bipolar Color at 0.5 reduces feedback".
+  auto tailPeak = [](double color) {
+    StudioChorus c;
+    c.prepare(kFs);
+    StudioChorus::Params p = StudioChorus::presetForMode(9);
+    p.studioChorusMode = 9;
+    p.studioChorusColor = color;
+    p.studioChorusDelay = 0.9;
+    p.studioChorusDepth = 0.5;
+    p.studioChorusTone = 0.0;
+    c.setParams(p);
+    const int total = static_cast<int>(0.5 * kFs);
+    const int burst = static_cast<int>(0.05 * kFs);
+    const int tailStart = static_cast<int>(0.2 * kFs);
+    const auto noise = makeNoise(total, 7, 0.5f);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    double peak = 0.0;
+    for (int off = 0; off < total; off += kBlock) {
+      for (int i = 0; i < kBlock; ++i) {
+        const float v = (off + i < burst) ? noise[static_cast<size_t>(off + i)] : 0.0f;
+        buf.setSample(0, i, v);
+        buf.setSample(1, i, v);
+      }
+      c.process(buf);
+      for (int i = 0; i < kBlock && off + i >= tailStart; ++i)
+        peak = std::max(peak, std::fabs(static_cast<double>(buf.getSample(0, i))));
+    }
+    return peak;
+  };
+  const double tailZero = tailPeak(0.5);
+  const double tailRes = tailPeak(1.0);
+  EXPECT_LT(tailZero, 1e-3)
+      << "Color 0.5 must kill the feedback (tail peak " << tailZero << ")";
+  EXPECT_GT(tailRes, 0.05)
+      << "Color 1.0 must sustain a feedback tail (tail peak " << tailRes << ")";
+}
+
+TEST(StudioChorusTest, FeedbackModesBoundedAtMaxColorMono) {
+  // Throaty (bipolar, |gain| <= 0.7) and Shimmer (gain <= 0.6) at max Color on
+  // a MONO buffer (outR aliases outL): 2 s of tone + noise must stay finite,
+  // bounded, non-silent, and must not grow over time (no runaway feedback).
+  for (const int mode : {8, 9}) {
+    StudioChorus c;
+    c.prepare(kFs);
+    StudioChorus::Params p = StudioChorus::presetForMode(mode);
+    p.studioChorusMode = mode;
+    p.studioChorusColor = 1.0;  // max feedback
+    p.studioChorusInput = 1.0;
+    p.studioChorusOutput = 1.0;
+    c.setParams(p);
+    const int frames = 24 * kBlock;
+    const auto noise = makeNoise(frames, 11, 0.5f);
+    juce::AudioBuffer<float> buf(1, kBlock);
+    bool ok = true;
+    float peak = 0.0f;
+    double firstRms = 0.0;
+    double lastRms = 0.0;
+    for (int blk = 0; blk < frames / kBlock && ok; ++blk) {
+      for (int i = 0; i < kBlock; ++i) {
+        const int g = blk * kBlock + i;
+        const double t = static_cast<double>(g);
+        // First second: 300 Hz tone; second second: noise.
+        const float v = (g < frames / 2)
+                            ? 0.7f * static_cast<float>(std::sin(2.0 * kPi * 300.0 * t / kFs))
+                            : noise[static_cast<std::size_t>(g)];
+        buf.setSample(0, i, v);
+      }
+      c.process(buf);
+      double s = 0.0;
+      for (int i = 0; i < kBlock; ++i) {
+        const float a = buf.getSample(0, i);
+        if (!std::isfinite(a)) {
+          ok = false;
+          break;
+        }
+        peak = std::max(peak, std::abs(a));
+        s += static_cast<double>(a) * a;
+      }
+      const double rms = std::sqrt(s / kBlock);
+      if (blk == 2)
+        firstRms = rms;
+      if (blk == frames / kBlock - 1)
+        lastRms = rms;
+    }
+    ASSERT_TRUE(ok) << "mode " << mode << " max-Color mono run went non-finite";
+    EXPECT_LE(peak, 10.0f) << "mode " << mode << " max-Color mono ran away: " << peak;
+    EXPECT_GT(firstRms, 1e-4) << "mode " << mode << " max-Color mono is silent";
+    EXPECT_LT(lastRms, 3.0 * firstRms + 1e-4)
+        << "mode " << mode << " max-Color mono grows over time (" << firstRms
+        << " -> " << lastRms << ")";
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Audio-quality regression tests for the four defects the user reported after
+// listening to the Windows build (Wide noise, Deep noise, Throaty clicking,
+// Ensemble ring-mod). Rendered at a REALISTIC 512-sample audio block (the Deep
+// feedback defect was block-boundary-dependent) with a fixed 1 kHz / 440 Hz
+// sine so every bound below is deterministic.
+// ---------------------------------------------------------------------------
+
+namespace {
+// Render `seconds` of a `freq` sine (amplitude `amp`) through `mode` with its
+// preset params + `over` overrides, in 512-sample blocks at `sr`. Returns the
+// L output.
+std::vector<float> renderQualityRun(int mode, double sr, double seconds,
+                                    double freq, double amp,
+                                    const std::function<void(StudioChorus::Params&)>& over) {
+  StudioChorus c;
+  c.prepare(sr);
+  StudioChorus::Params p = StudioChorus::presetForMode(mode);
+  p.studioChorusMode = mode;
+  if (over)
+    over(p);
+  c.setParams(p);
+  const int frames = static_cast<int>(seconds * sr);
+  const int blk = 512;
+  juce::AudioBuffer<float> buf(2, blk);
+  std::vector<float> out(static_cast<size_t>(frames), 0.0f);
+  for (int off = 0; off < frames; off += blk) {
+    const int n = std::min(blk, frames - off);
+    for (int i = 0; i < n; ++i) {
+      const double t = static_cast<double>(off + i);
+      const float v = static_cast<float>(amp * std::sin(2.0 * kPi * freq * t / sr));
+      buf.setSample(0, i, v);
+      buf.setSample(1, i, v);
+    }
+    c.process(buf);
+    for (int i = 0; i < n; ++i)
+      out[static_cast<size_t>(off + i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
+double peakFrom(const std::vector<float>& x, int start) {
+  double p = 0.0;
+  for (size_t i = start; i < x.size(); ++i)
+    p = std::max(p, std::abs((double)x[i]));
+  return p;
+}
+
+double maxDeltaFrom(const std::vector<float>& x, int start) {
+  double m = 0.0;
+  for (size_t i = start + 1; i < x.size(); ++i)
+    m = std::max(m, std::abs(static_cast<double>(x[i]) - static_cast<double>(x[i - 1])));
+  return m;
+}
+}  // namespace
+
+TEST(StudioChorusTest, WideAndDeepAreFreeOfNoiseAndDiscontinuities) {
+  // Regression: Wide used to pre-write the whole block before reading, so every
+  // tap anchored to the block END (out replayed a slice near the block end and
+  // jumped n samples at each boundary: max |delta| 3.2, artifact probes -1 dB
+  // rel carrier). Deep cut its feedback at every block boundary (max |delta|
+  // 0.34, 20-47 clicks/s). Both must now be indistinguishable from the clean
+  // reference: max |delta| bounded by the natural sine slope at the output peak
+  // (x1.3 for Doppler + measurement margin), and far-from-carrier probe power
+  // at the numerical floor (< 1e-10; the buggy Wide read ~1e-6).
+  for (const int mode : {4, 2}) {
+    for (const double sr : {44100.0, 192000.0}) {
+      const auto out = renderQualityRun(mode, sr, 3.0, 1000.0, 0.5, nullptr);
+      const int start = static_cast<int>(1.0 * sr);
+      for (size_t i = start; i < out.size(); ++i)
+        ASSERT_TRUE(std::isfinite(out[i])) << "mode " << mode << " non-finite";
+      const double peak = peakFrom(out, start);
+      const double maxD = maxDeltaFrom(out, start);
+      const double naturalSlope = 2.0 * kPi * 1000.0 * peak / sr;
+      EXPECT_GT(peak, 0.05) << "mode " << mode << " silent";
+      EXPECT_LT(maxD, 1.3 * naturalSlope)
+          << "mode " << mode << " discontinuity at " << sr
+          << " Hz: maxD " << maxD << " vs natural slope " << naturalSlope;
+      double worstProbe = 0.0;
+      for (const double f : {1237.0, 2513.0, 3527.0, 5011.0, 7013.0, 9007.0}) {
+        if (f >= sr / 2)
+          continue;
+        worstProbe = std::max(worstProbe, goertzelPower(out, f, sr));
+      }
+      EXPECT_LT(worstProbe, 1e-10)
+          << "mode " << mode << " broadband artifact noise at " << sr
+          << " Hz: probe power " << worstProbe;
+    }
+  }
+}
+
+TEST(StudioChorusTest, ThroatySweepThroughZeroDoesNotClick) {
+  // Regression: the wet delay used to be SIGNED and the kernel flipped the wet
+  // polarity at every zero crossing (a ~2x-signal jump twice per LFO cycle =
+  // the reported clicking: 159-223 jumps/s > 0.25-0.5 at low Delay, max |delta|
+  // 0.62-0.78). The centre now folds in a fixed offset so the read stays >= 4
+  // samples behind the write head; the comb character survives as interference
+  // against the fixed dry compensation. Across a full LFO cycle at low Delay
+  // (the through-zero regime) the output must stay continuous: max |delta|
+  // bounded by the natural slope (x1.6 for the 0.165 samples/sample Doppler
+  // slew at Rate 0.8).
+  for (const double sr : {44100.0, 48000.0}) {
+    // (a) The fast stress config: Delay 0.05 + Depth 1.0 + Rate 0.8 -> 4.37 Hz
+    // (documented law), ~44 LFO cycles over 10 s, sweep repeatedly hitting the
+    // zero-delay floor.
+    const auto fast = renderQualityRun(
+        9, sr, 10.0, 440.0, 0.6, [](StudioChorus::Params& p) {
+          p.studioChorusDelay = 0.05;
+          p.studioChorusDepth = 1.0;
+          p.studioChorusRate = 0.8;
+          p.studioChorusColor = 0.5;  // zero feedback: pure feed-forward comb
+          p.studioChorusTone = 0.0;
+        });
+    // (b) The shipped preset (Delay 0.10): the exact config the user heard.
+    const auto preset = renderQualityRun(9, sr, 10.0, 440.0, 0.6, nullptr);
+    for (const auto* out : {&fast, &preset}) {
+      const int start = static_cast<int>(1.0 * sr);
+      for (size_t i = start; i < out->size(); ++i)
+        ASSERT_TRUE(std::isfinite((*out)[i])) << "Throaty low-Delay comb non-finite";
+      const double peak = peakFrom(*out, start);
+      const double maxD = maxDeltaFrom(*out, start);
+      const double naturalSlope = 2.0 * kPi * 440.0 * peak / sr;
+      EXPECT_GT(peak, 0.05) << "Throaty low-Delay run is silent";
+      EXPECT_LT(maxD, 1.6 * naturalSlope)
+          << "Throaty zero-crossing click at " << sr
+          << " Hz: maxD " << maxD << " vs natural slope " << naturalSlope;
+    }
+  }
+}
+
+TEST(StudioChorusTest, EnsembleVoicesStayIndependentNoRingMod) {
+  // Regression: the 3 voices used to share ONE LFO phase with 120-deg offsets
+  // -- the sum of three sines 120 deg apart is identically zero, so the voices'
+  // first-order modulation cancelled and only 3rd-order products survived
+  // (measured: main-LFO sideband at -57.7 dB rel carrier, comb locked at
+  // 3x(2*pi x rate) = 12.3 Hz spacing with components STRONGER than the
+  // carrier = the reported ring-modulator character). Each voice now runs its
+  // own incommensurate LFO (sqrt-2-spaced rates), so the first-order modulation
+  // must survive: sideband power at f_c +- fL must be a measurable fraction of
+  // the total (> 1e-6 = -60 dB; measured -42 dB after the fix, -80.8 dB
+  // before).
+  const double sr = kFs;
+  const double fL = 0.01 * std::pow(2000.0, 0.55);  // preset 5 Rate = 0.55
+  const auto out = renderQualityRun(5, sr, 4.0, 1000.0, 0.5, nullptr);
+  const int start = static_cast<int>(1.0 * sr);
+  for (size_t i = start; i < out.size(); ++i)
+    ASSERT_TRUE(std::isfinite(out[i])) << "Ensemble non-finite";
+  const double peak = peakFrom(out, start);
+  EXPECT_GT(peak, 0.02) << "Ensemble is silent";
+  double tot = 0.0;
+  for (size_t i = start; i < out.size(); ++i)
+    tot += static_cast<double>(out[i]) * out[i];
+  tot /= static_cast<double>(out.size() - start);
+  const double pSB =
+      std::max(goertzelPower(out, 1000.0 - fL, sr), goertzelPower(out, 1000.0 + fL, sr));
+  EXPECT_GT(pSB / tot, 1e-6)
+      << "Ensemble main-LFO modulation cancelled (shared-LFO ring-mod "
+      << "signature): sideband/total " << db(pSB / tot) << " dB";
 }

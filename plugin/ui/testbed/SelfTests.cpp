@@ -3044,9 +3044,9 @@ struct GalleryViewTests : juce::UnitTest {
       expect(nonZeroKnobs >= 13, "expected >= 13 non-zero-bounds knobs, got " + juce::String(nonZeroKnobs) + " / " + juce::String(totalKnobs) + " total");
     }
     {
-      beginTest("studioChorus full tile mode combo is a 6-mode preset loader");
+      beginTest("studioChorus full tile mode combo is a 10-mode preset loader");
       // The studioChorus full tile now carries a real MODE SELECTOR (like
-      // Studio Reverb's voice / Rack Reverb's preset loader): a 6-mode combo
+      // Studio Reverb's voice / Rack Reverb's preset loader): a 10-mode combo
       // in the top-left y=44 band whose onChange pushes a curated 9-param
       // preset into the block. Assert the combo is present/visible/populated
       // with non-zero bounds, and that selecting Deep (mode 2) raises
@@ -3074,7 +3074,7 @@ struct GalleryViewTests : juce::UnitTest {
       expect(modeCombo != nullptr, "studioChorus mode combo not found among tile children");
       if (modeCombo == nullptr) return;
       expect(modeCombo->isVisible(), "studioChorus mode combo is not visible");
-      expect(modeCombo->getNumItems() == 6, "expected 6 modes, got " + juce::String(modeCombo->getNumItems()));
+      expect(modeCombo->getNumItems() == 10, "expected 10 modes, got " + juce::String(modeCombo->getNumItems()));
       expect(modeCombo->getWidth() > 0 && modeCombo->getHeight() > 0, "studioChorus mode combo has zero bounds");
       const double depthBefore = scTile->block().studioChorusDepth;
       modeCombo->setSelectedId(3);  // id 3 = mode 2 (Deep)

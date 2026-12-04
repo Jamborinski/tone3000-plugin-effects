@@ -1647,7 +1647,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-3 %)
 
     // StudioChorus (EffectKind::StudioChorus) -- studio chorus block. All stored 0..1.
-    int studioChorusMode = 0;       // 0..5 (StudioChorus::kNumModes); preset loader
+    int studioChorusMode = 0;       // 0..9 (StudioChorus::kNumModes); preset loader
     double studioChorusRate = 0.30, studioChorusDepth = 0.5,
         studioChorusOffset = 0.5;
     double studioChorusWidth = 0.70, studioChorusColor = 0.5,

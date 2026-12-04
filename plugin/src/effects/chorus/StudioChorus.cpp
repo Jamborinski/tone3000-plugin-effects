@@ -1,10 +1,10 @@
 // StudioChorus.cpp
-// come from Choroboros (EsotericShadow, GPLv3) modulated-delay chorus core.
 
 #include "StudioChorus.h"
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 
 namespace {
 constexpr double kTwoPi = 6.283185307179586;
@@ -56,6 +56,53 @@ void StudioChorus::prepare(double sampleRate) {
     f.coefficients = vinLpCoeffs_;
     f.prepare(spec);
   }
+  // Rotary crossover pair (LR2, Q=0.5 -> phase-coherent flat sum). Real
+  // coefficients are swapped per Tone in setParams(); prepare() only needs
+  // valid coefficients + filter state.
+  xoverLpCoeffs_ =
+      juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate_, 800.0, 0.5f);
+  xoverHpCoeffs_ = juce::dsp::IIR::Coefficients<float>::makeHighPass(
+      sampleRate_, 800.0, 0.5f);
+  for (auto& f : xoverLp_) {
+    f.coefficients = xoverLpCoeffs_;
+    f.prepare(spec);
+  }
+  for (auto& f : xoverHp_) {
+    f.coefficients = xoverHpCoeffs_;
+    f.prepare(spec);
+  }
+
+  // Organic random-walk table: one deterministic fill (fixed seed -> the
+  // non-cyclic law is reproducible across runs and tests). BAND-LIMITED: the
+  // white-noise fill is low-passed by a circular moving average (64 entries,
+  // wrap-safe because the table is read circularly) and renormalised to peak
+  // 1, so a walk read at any Rate stays inside the documented ~0.05..2 Hz
+  // wander band instead of slamming the slew limiter with broadband noise
+  // (which made the wander speed SATURATE and then fall with Rate).
+  // Never re-filled in process()/reset(); reset() only re-seeds the positions.
+  {
+    std::mt19937 rng(0x5EEDu);
+    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    for (auto& v : organicTable_)
+      v = dist(rng);
+    constexpr int kMaWidth = 64;
+    std::array<float, kOrganicTableSize> smoothed {};
+    float run = 0.0f;
+    for (int i = 0; i < kMaWidth; ++i)
+      run += organicTable_[static_cast<std::size_t>(i)];
+    for (int i = 0; i < kOrganicTableSize; ++i) {
+      smoothed[static_cast<std::size_t>(i)] = run / static_cast<float>(kMaWidth);
+      run += organicTable_[static_cast<std::size_t>((i + kMaWidth) & (kOrganicTableSize - 1))]
+             - organicTable_[static_cast<std::size_t>(i)];
+    }
+    float peak = 0.0f;
+    for (float v : smoothed)
+      peak = std::max(peak, std::abs(v));
+    const float invPeak = peak > 0.0f ? 1.0f / peak : 0.0f;
+    for (int i = 0; i < kOrganicTableSize; ++i)
+      organicTable_[static_cast<std::size_t>(i)] =
+          smoothed[static_cast<std::size_t>(i)] * invPeak;
+  }
 
   for (auto& buf : ring_)
     buf.fill(0.0f);
@@ -89,11 +136,31 @@ void StudioChorus::reset() {
   vinVcaMem_ = 0.0f;
   heldL_ = 0.0f;
   heldR_ = 0.0f;
+  // Organic: re-seed the walk positions (spread across the table so the two
+  // slow walks + the jitter walk start decorrelated); values re-zero.
+  const float kSeeds[6] = {0.0f, 337.0f, 701.0f, 113.0f, 489.0f, 852.0f};
+  for (int w = 0; w < 6; ++w) {
+    organicPos_[static_cast<std::size_t>(w)] = kSeeds[w];
+    organicVal_[static_cast<std::size_t>(w)] = 0.0f;
+  }
+  organicOffShift_ = 0.0f;
+  organicMod_.fill(0.0f);
+  // Rotary / Shimmer / Throaty state.
+  rotBrightLp_.fill(0.0f);
+  psPhO_.fill(0.0f);
+  psPhF_.fill(0.0f);
+  shFbMem_.fill(0.0f);
+ throFbMem_.fill(0.0f);
+  deepFbMem_.fill(0.0f);
   for (auto& f : hpf_)
     f.reset();
   for (auto& f : wetHpf_)
     f.reset();
   for (auto& f : vinLp_)
+    f.reset();
+  for (auto& f : xoverLp_)
+    f.reset();
+  for (auto& f : xoverHp_)
     f.reset();
 }
 
@@ -118,8 +185,13 @@ void StudioChorus::setParams(const Params& in) {
   const double ms = sr / 1000.0;
 
   // --- LFO: rate 0..1 -> 0.01..20 Hz (log); amplitude = depth*0.5; offset 0..180.
+  //     The phase accumulators are in CYCLES (advancePhase wraps at 1.0,
+  //     lfoValue/rotPhase work in cycles), so the per-sample increment is
+  //     rateHz/sr. (The old 2*pi*rateHz/sr ran EVERY mode's LFO 2*pi x too
+  //     fast -- Ensemble's "6 Hz" vibrato actually ran at ~39 Hz, one root
+  //     cause of the reported ring-modulator character.)
   const double rateHz = 0.01 * std::pow(2000.0, p.studioChorusRate);
-  const double incMain = kTwoPi * rateHz / sr;
+  const double incMain = rateHz / sr;
   lfoInc_[0] = static_cast<float>(incMain);  // Standard/Subtle/Vintage/Wide/Ensemble
   lfoInc_[1] = static_cast<float>(incMain);  // Deep stage-2 (decorrelated copy)
   lfoInc_[2] = static_cast<float>(incMain);
@@ -128,9 +200,9 @@ void StudioChorus::setParams(const Params& in) {
   offsetRad_ = static_cast<float>(kPi * p.studioChorusOffset);
   offsetNorm_ = static_cast<float>(0.5 * p.studioChorusOffset);  // 0..0.5 of a cycle
 
-  // Ensemble secondary vibrato: a fast ~5-6 Hz LFO, Rate scales it (4..8 Hz).
+  // Ensemble secondary vibrato: a fast ~4-8 Hz LFO, Rate scales it.
   const double vibHz = 4.0 + 4.0 * p.studioChorusRate;
-  vibInc_ = static_cast<float>(kTwoPi * vibHz / sr);
+  vibInc_ = static_cast<float>(vibHz / sr);
 
   // --- Base/centre delay: studioChorusDelay 0..1 -> 2..35 ms (log). This
   //     REPLACES the old fixed per-mode base (Standard/Vintage 8 ms, etc.); the
@@ -159,6 +231,41 @@ void StudioChorus::setParams(const Params& in) {
   //  Ensemble: tri-chorus (delayMs + 8*depth ms centre, 4..10 ms excursion).
   centreTarget_[5] = static_cast<float>((delayMs + 8.0 * p.studioChorusDepth) * ms);
   excursion_[5] = static_cast<float>((4.0 + 6.0 * p.studioChorusDepth) * ms);
+  // Ensemble (mode 5): the 3 voices run INDEPENDENT LFOs -- sqrt-2-spaced
+  // incommensurate rate multipliers so they never phase-lock (a shared LFO
+  // with 120-deg offsets cancels its own first-order modulation: the sum of
+  // three sines 120 deg apart is identically zero, which left only 3rd-order
+  // products -- the metallic ring-mod character). The shared vibrato is a
+  // small fraction of the main excursion, expressed in samples.
+  ensVoiceInc_[0] = static_cast<float>(incMain);
+  ensVoiceInc_[1] = static_cast<float>(incMain * 1.4142135623730951);  // sqrt 2
+  ensVoiceInc_[2] = static_cast<float>(incMain * 0.7071067811865476);  // 1/sqrt 2
+  vibDepth_ = static_cast<float>(0.06 * lfoAmp_ * excursion_[5]);
+  //  Organic: random-walk wander (delayMs + 6*depth ms centre; the walk itself
+  //  provides the excursion, 4..12 ms scaled by Depth).
+  centreTarget_[6] = static_cast<float>((delayMs + 6.0 * p.studioChorusDepth) * ms);
+  excursion_[6] = static_cast<float>((4.0 + 8.0 * p.studioChorusDepth) * ms);
+  //  Rotary: both rotors share the delayMs base; per-band excursions set below.
+  centreTarget_[7] = static_cast<float>((delayMs + 2.0 * p.studioChorusDepth) * ms);
+  excursion_[7] = static_cast<float>(2.0 * ms);
+  //  Shimmer: chorus tap like Standard; the pitch-shift readers ride their own
+  //  psG_/psDmin_ sweep on the same rings.
+  centreTarget_[8] = static_cast<float>((delayMs + 8.0 * p.studioChorusDepth) * ms);
+  excursion_[8] = 10.0f * ms;  // Depth enters via lfoAmp_ in the kernel
+  //  9. Throaty: through-zero flange WITHOUT the zero-crossing click. The wet
+  //     centre folds in a fixed offset >= |negative centre| + max excursion +
+  //     the 4-sample Lagrange stencil floor, so the read delay stays strictly
+  //     behind the write head at every Delay/Depth and the sweep needs NO sign
+  //     inversion (the kernel used to flip the wet's polarity at every zero
+  //     crossing = a click twice per LFO cycle). The comb character survives:
+  //     the notch still sweeps to ~0 delay against the fixed dry compensation.
+  {
+    const double throOffMs =
+        std::max(0.0, (4.0 - delayMs) + 12.0 * lfoAmp_ + 4.0 / ms);
+    centreTarget_[9] =
+        static_cast<float>((delayMs - 4.0 + throOffMs) * ms);
+  }
+  excursion_[9] = 12.0f * ms;  // Depth enters via lfoAmp_ in the kernel
 
   // ~3 ms one-pole smoothing on the centre delay (kills read-pointer zippers).
   centreAlpha_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.003 * sr)));
@@ -205,6 +312,89 @@ void StudioChorus::setParams(const Params& in) {
   vinVcaLevel_ = static_cast<float>(0.7 + 0.3 * (1.0 - p.studioChorusColor));  // 0.7..1.0
   // ~5 ms slow envelope follower -> analog companding feel.
   vinVcaCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.005 * sr)));
+
+  // --- Organic (mode 6): random-walk laws. Rate = wander/slew speed (walks
+  //     advance 0.5..8 table entries per 10 ms window -> ~0.05..2 Hz corner);
+  //     the two slow walks use incommensurate speeds (golden-ratio spaced) so
+  //     their sum never locks into a cycle. Color = HF tape-flutter jitter
+  //     amplitude. Offset decorrelates L/R: the right channel reads the SAME
+  //     table a smoothed fraction of the table length ahead.
+  {
+    const double kTable = static_cast<double>(kOrganicTableSize);
+    const double wanderHz = 0.05 * std::pow(40.0, p.studioChorusRate);  // 0.05..2 Hz
+    const double perSample = wanderHz * kTable / sr;  // entries/sample (walk A)
+    organicStep_[0] = static_cast<float>(perSample);
+    organicStep_[1] = static_cast<float>(perSample * 0.6180339887);  // walk B (phi)
+    organicStep_[2] = static_cast<float>(perSample * 60.0);          // jitter (fast)
+    organicStep_[3] = organicStep_[0];
+    organicStep_[4] = organicStep_[1];
+    organicStep_[5] = organicStep_[2];
+    // Slew limit: ~3 ms one-pole on the slow walks, ~0.3 ms on the jitter.
+    organicSlewSlow_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.003 * sr)));
+    organicSlewFast_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.0003 * sr)));
+    organicJitAmp_ = static_cast<float>(0.10 * p.studioChorusColor);
+    // Offset -> right-channel table-index lead (0..half the table), smoothed
+    // ~50 ms so a live Offset sweep never steps the read position.
+    organicOffTarget_ = static_cast<float>(0.5 * kTable * p.studioChorusOffset);
+    organicOffAlpha_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.05 * sr)));
+  }
+
+  // --- Rotary (mode 7): crossover Tone 0..1 -> 400..1600 Hz (log), LR2 pair;
+  //     Rate scales BOTH rotor speeds (horn 0.8..8 Hz, drum counter-rotates at
+  //     0.35x); Color drives drum saturation + horn brightness; Depth drives
+  //     both excursions.
+  {
+    const double xoverHz = 400.0 * std::pow(4.0, p.studioChorusTone);  // 400..1600
+    xoverLpCoeffs_ =
+        juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, static_cast<float>(xoverHz), 0.5f);
+    xoverHpCoeffs_ = juce::dsp::IIR::Coefficients<float>::makeHighPass(
+        sr, static_cast<float>(xoverHz), 0.5f);
+    for (auto& f : xoverLp_)
+      f.coefficients = xoverLpCoeffs_;
+    for (auto& f : xoverHp_)
+      f.coefficients = xoverHpCoeffs_;
+    const double hornHz = 0.8 * std::pow(10.0, p.studioChorusRate);   // 0.8..8 Hz
+    rotHornInc_ = static_cast<float>(hornHz / sr);          // cycles/sample
+    rotDrumInc_ = static_cast<float>(-hornHz * 0.35 / sr);  // counter-spin
+    rotTremInc_ = static_cast<float>(hornHz * 0.5 / sr);    // horn AM
+    rotAmDepth_ = static_cast<float>(0.10 + 0.10 * p.studioChorusDepth);
+    rotSatDrive_ = static_cast<float>(1.0 + 2.5 * p.studioChorusColor);
+    rotBrightAmt_ = static_cast<float>(0.35 * p.studioChorusColor);
+    rotBrightCoef_ = static_cast<float>(std::exp(-kTwoPi * 2500.0 / sr));
+    rotExcH_ = static_cast<float>((1.0 + 3.0 * p.studioChorusDepth) * ms);
+    rotExcD_ = static_cast<float>((1.5 + 4.0 * p.studioChorusDepth) * ms);
+  }
+
+  // --- Shimmer (mode 8): the pitch readers traverse the WHOLE ring at 2x
+  //     (octave) / 1.5x (fifth) write speed. The delay falls 1 (resp. 0.5)
+  //     sample per sample across a full psR_ = bufferSize_ sweep, so the sweep
+  //     wrap is exactly ONE revolution: the circular read position is
+  //     continuous (a genuine pitch shift -- a shorter sweep would jump the
+  //     read position backwards by the sweep range and cancel the doubling).
+  //     Color gates the +7 fifth and scales the damped feedback (0.15..0.6,
+  //     always < 1 -> stable); Tone LP (vinLp_) tames the shimmer sparkle.
+  {
+    psDmin_ = std::max(8.0f, static_cast<float>(1.0 * ms));  // Lagrange-5 stencil
+    psR_ = static_cast<float>(bufferSize_);
+    // Octave: one full ring revolution of delay per revolution of samples ->
+    // the read position advances 2 samples per sample (2x read speed, +12).
+    psPhIncO_ = 1.0f / psR_;
+    // Fifth: half that sweep rate -> 1.5x read speed (+7 semitones).
+    psPhIncF_ = 0.5f / psR_;
+    shFbAmt_ = static_cast<float>(0.15 + 0.45 * p.studioChorusColor);
+    shFifthAmt_ = static_cast<float>(p.studioChorusColor > 0.5
+                                         ? 0.30 * (p.studioChorusColor - 0.5) * 2.0
+                                         : 0.0);
+    shFbLpCoef_ = static_cast<float>(std::exp(-kTwoPi * 4000.0 / sr));
+    shLevel_ = 0.5f;
+  }
+
+  // --- Throaty (mode 9): Color 0.5 = zero feedback; < 0.5 negative (hollow),
+  //     > 0.5 positive (jet resonance). |gain| <= 0.7 with ~5 kHz damping in
+  //     the loop -> unconditionally stable.
+  throComp_ = static_cast<float>(2.5 * ms);
+  throFb_ = static_cast<float>((p.studioChorusColor - 0.5) * 1.4);  // -0.7..0.7
+  throLpCoef_ = static_cast<float>(std::exp(-kTwoPi * 5000.0 / sr));
 
   // --- Width: 0..1 -> 0..2.0 side gain. Gains: 0..1 -> 0..2.0 (0.5 = unity).
   sideGain_ = static_cast<float>(2.0 * p.studioChorusWidth);
@@ -254,6 +444,10 @@ void StudioChorus::process(juce::AudioBuffer<float>& buffer) {
     case 3: processVintage(inL, inR, wetLs, wetRs, numSamples); break;
     case 4: processWide(inL, inR, wetLs, wetRs, numSamples); break;
     case 5: processEnsemble(inL, inR, wetLs, wetRs, numSamples); break;
+    case 6: processOrganic(inL, inR, wetLs, wetRs, numSamples); break;
+    case 7: processRotary(inL, inR, wetLs, wetRs, numSamples); break;
+    case 8: processShimmer(inL, inR, wetLs, wetRs, numSamples); break;
+    case 9: processThroaty(inL, inR, wetLs, wetRs, numSamples); break;
     default: processStandard(inL, inR, wetLs, wetRs, numSamples); break;
   }
 
@@ -379,7 +573,11 @@ void StudioChorus::processDeep(const float* inL, const float* inR, float* outL,
 
   // One stage: write HP'd `x` to s1, read r1; feed (r1 + damped loop feedback)
   // to s2, read the output. LFOs: s1 = lfoPhase_[0], s2 = lfoPhase_[1].
-  auto stage = [&](int s1, int s2, int ch, float x, float prevOut, int i) -> float {
+  // The feedback source is deepFbMem_ (the previous sample's output, kept on
+  // the object): a block-local `(i > 0)` gate used to cut the recirculated
+  // signal at every process() boundary, and the step was read back d2 samples
+  // later as a discontinuity -- the reported Deep noise.
+  auto stage = [&](int s1, int s2, int ch, float x) -> float {
     const float sx = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
     ring_[static_cast<std::size_t>(s1)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(s1)])] = sx;
     writePos_[static_cast<std::size_t>(s1)] =
@@ -389,8 +587,8 @@ void StudioChorus::processDeep(const float* inL, const float* inR, float* outL,
     d1 = std::max(0.0f, std::min(maxDelay, d1));
     const float r1 = readLagrange(s1, d1);
 
-    const float fbIn = (i > 0) ? fb * prevOut : 0.0f;
-    ring_[static_cast<std::size_t>(s2)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(s2)])] = r1 + fbIn;
+    ring_[static_cast<std::size_t>(s2)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(s2)])] =
+        r1 + fb * deepFbMem_[static_cast<std::size_t>(ch)];
     writePos_[static_cast<std::size_t>(s2)] =
         (writePos_[static_cast<std::size_t>(s2)] + 1) & bufferMask_;
     const float ph2 = (ch == 0) ? lfoPhase_[1] : rotPhase(lfoPhase_[1]);
@@ -398,6 +596,7 @@ void StudioChorus::processDeep(const float* inL, const float* inR, float* outL,
     d2 = std::max(0.0f, std::min(maxDelay, d2));
     float y = applyBloom(s2, readLagrange(s2, d2));
     y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
+    deepFbMem_[static_cast<std::size_t>(ch)] = y;  // next sample's feedback input
     return y;
   };
 
@@ -405,8 +604,8 @@ void StudioChorus::processDeep(const float* inL, const float* inR, float* outL,
     centreSmooth_[2] += centreAlpha_ * (centreTarget_[2] - centreSmooth_[2]);
     advancePhase(lfoPhase_[0], lfoInc_[0]);
     advancePhase(lfoPhase_[1], lfoInc_[1]);
-    outL[i] = stage(0, 2, 0, inL[i], (i > 0) ? outL[i - 1] : 0.0f, i);
-    outR[i] = stage(1, 3, 1, inR[i], (i > 0) ? outR[i - 1] : 0.0f, i);
+    outL[i] = stage(0, 2, 0, inL[i]);
+    outR[i] = stage(1, 3, 1, inR[i]);
   }
 }
 
@@ -455,26 +654,17 @@ void StudioChorus::processVintage(const float* inL, const float* inR, float* out
 //   mid  = tap0 + tap2  (phases 0/180, complementary -> stable centre)
 //   side = tap1 + tap3  (phases 90/270, complementary -> wide, cancels in mono)
 //   L = mid + side, R = mid - side  =>  L+R = 2*mid (no comb, sums to mono).
+//   Write + read are INTERLEAVED per sample: the shared readLagrange anchors
+//   to the current write position, so pre-writing the block and reading after
+//   it anchored every tap to the block END -- the output replayed a slice near
+//   the block end and jumped n samples at every block boundary (the reported
+//   Wide noise). One HP'd copy per sample feeds all 4 rings: filtering once
+//   per ring advanced the filter state 4x per sample and gave the quadrature
+//   taps four DIFFERENT signals.
 //--------------------------------------------------------------------------
 void StudioChorus::processWide(const float* inL, const float* /*inR*/, float* outL,
                                float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
-
-  // Drive all 4 taps from the LEFT input (identical source -> mono-safe); the
-  // right input is intentionally unused.
-  auto write = [&](int idx, const float* in) {
-    for (int i = 0; i < n; ++i) {
-      float x = hpf_[0].processSample(in[i]);
-      x *= inputGain_;
-      ring_[static_cast<std::size_t>(idx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = x;
-      writePos_[static_cast<std::size_t>(idx)] =
-          (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
-    }
-  };
-  write(0, inL);
-  write(1, inL);
-  write(2, inL);
-  write(3, inL);
 
   auto rd = [&](int idx, float ph) {
     float d = centreSmooth_[4] + excursion_[4] * lfoValue(0, ph);
@@ -482,9 +672,19 @@ void StudioChorus::processWide(const float* inL, const float* /*inR*/, float* ou
     return applyBloom(idx, readLagrange(idx, d));
   };
 
+  // Drive all 4 taps from the LEFT input (identical source -> mono-safe); the
+  // right input is intentionally unused.
   for (int i = 0; i < n; ++i) {
     centreSmooth_[4] += centreAlpha_ * (centreTarget_[4] - centreSmooth_[4]);
     advancePhase(lfoPhase_[0], lfoInc_[0]);
+
+    const float x = hpf_[0].processSample(inL[i]) * inputGain_;
+    for (int idx = 0; idx < 4; ++idx) {
+      ring_[static_cast<std::size_t>(idx)]
+           [static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = x;
+      writePos_[static_cast<std::size_t>(idx)] =
+          (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
+    }
 
     float ph0 = lfoPhase_[0];
     float ph1 = ph0 + 0.25f; ph1 -= std::floor(ph1);
@@ -505,16 +705,16 @@ void StudioChorus::processWide(const float* inL, const float* /*inR*/, float* ou
 
 //--------------------------------------------------------------------------
 // Mode 5: Ensemble -- 3-voice tri-chorus per channel + fast vibrato.
-//   L voices on rings 0/1/2, R voices on rings 3/4/5; 120-degree main LFO
-//   offsets + a shared fast vibrato LFO. Light LP tames the 3-voice sum.
+//   L voices on rings 0/1/2, R voices on rings 3/4/5; each voice rides its OWN
+//   LFO (ensVoiceInc_, sqrt-2-spaced incommensurate rates -> the voices never
+//   phase-lock) plus a shared subtle vibrato. Light LP tames the 3-voice sum.
 //--------------------------------------------------------------------------
 void StudioChorus::processEnsemble(const float* inL, const float* inR, float* outL,
                                    float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
-  const float vibExc = 0.5f * lfoAmp_;  // small vibrato on top of the main LFO
 
-  // One channel: 3 parallel taps at 120-degree (1/3 cycle) main-LFO offsets,
-  // summed, with the shared fast vibrato on every voice.
+  // One channel: 3 parallel taps, each on its own voice LFO (lfoPhase_[v]),
+  // summed with 1/3 normalisation, plus the shared subtle vibrato.
   auto channel = [&](int base, int ch, float x, float vib) -> float {
     const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
     float sum = 0.0f;
@@ -523,26 +723,281 @@ void StudioChorus::processEnsemble(const float* inL, const float* inR, float* ou
       ring_[static_cast<std::size_t>(idx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = s;
       writePos_[static_cast<std::size_t>(idx)] =
           (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
-      float ph = lfoPhase_[0] + (v * 0.3333333f);
+      float ph = lfoPhase_[static_cast<std::size_t>(v)];  // independent per voice
       if (ch != 0)
         ph = rotPhase(ph);
-      ph -= std::floor(ph);
       float d = centreSmooth_[5] + excursion_[5] * lfoValue(0, ph) + vib;
       d = std::max(0.0f, std::min(maxDelay, d));
       sum += readLagrange(idx, d);
     }
-    float y = applyBloom(base, 0.5f * sum);  // 3-voice normalisation + light bloom
+    float y = applyBloom(base, sum / 3.0f);  // 3-voice normalisation + light bloom
     y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
     return y;
   };
 
   for (int i = 0; i < n; ++i) {
     centreSmooth_[5] += centreAlpha_ * (centreTarget_[5] - centreSmooth_[5]);
-    advancePhase(lfoPhase_[0], lfoInc_[0]);
+    advancePhase(lfoPhase_[0], ensVoiceInc_[0]);
+    advancePhase(lfoPhase_[1], ensVoiceInc_[1]);
+    advancePhase(lfoPhase_[2], ensVoiceInc_[2]);
     advancePhase(vibPhase_, vibInc_);
-    const float vib = std::sin(kTwoPi * vibPhase_) * vibExc;
+    const float vib = std::sin(kTwoPi * vibPhase_) * vibDepth_;
     outL[i] = channel(0, 0, inL[i], vib);
     outR[i] = channel(3, 1, inR[i], vib);
+  }
+}
+
+//--------------------------------------------------------------------------
+// Mode 6: Organic -- non-cyclic random-walk chorus.
+//   Per channel: 2 SLOW band-limited random walks over one shared pre-allocated
+//   uniform table at incommensurate (golden-ratio-spaced) speeds + 1 fast jitter
+//   walk scaled by Color (HF tape-flutter micro-jitter). The pair sum never
+//   locks into a cycle, so sustained chords never reveal a repeating pattern.
+//   Rate = wander/slew speed, Depth = excursion, Offset = smoothed right-channel
+//   table-index lead (decorrelates the L/R walks).
+//--------------------------------------------------------------------------
+void StudioChorus::processOrganic(const float* inL, const float* inR, float* outL,
+                                  float* outR, int n) {
+  const float maxDelay = static_cast<float>(maxDelaySamples_);
+  constexpr float kTableF = static_cast<float>(kOrganicTableSize);
+  constexpr int kTableMask = kOrganicTableSize - 1;
+  const float invTable = 1.0f / kTableF;
+
+  // Advance one walk slot by its step, wrap the position, read the table with
+  // linear interpolation at `lead` entries ahead (Offset decorrelation), then
+  // slew-limit with a one-pole. Slots 2 and 5 are the fast jitter walks.
+  auto walk = [&](int slot, float lead) -> float {
+    auto& pos = organicPos_[static_cast<std::size_t>(slot)];
+    auto& val = organicVal_[static_cast<std::size_t>(slot)];
+    pos += organicStep_[static_cast<std::size_t>(slot)];
+    pos -= kTableF * std::floor(pos * invTable);  // wrap to [0, tableSize)
+    float rp = pos + lead;
+    rp -= kTableF * std::floor(rp * invTable);
+    const int i0 = static_cast<int>(rp);
+    const float fr = rp - static_cast<float>(i0);
+    const float v = organicTable_[static_cast<std::size_t>(i0)] * (1.0f - fr) +
+                    organicTable_[static_cast<std::size_t>((i0 + 1) & kTableMask)] * fr;
+    const float alpha = (slot % 3 == 2) ? organicSlewFast_ : organicSlewSlow_;
+    val += alpha * (v - val);
+    return val;
+  };
+
+  auto tap = [&](int idx, int ch, float x, float mod) -> float {
+    const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
+    ring_[static_cast<std::size_t>(idx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = s;
+    writePos_[static_cast<std::size_t>(idx)] =
+        (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
+    float d = centreSmooth_[6] + excursion_[6] * mod;
+    d = std::max(0.0f, std::min(maxDelay, d));
+    float y = applyBloom(idx, readLagrange(idx, d));
+    y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
+    return y;
+  };
+
+  for (int i = 0; i < n; ++i) {
+    centreSmooth_[6] += centreAlpha_ * (centreTarget_[6] - centreSmooth_[6]);
+    organicOffShift_ += organicOffAlpha_ * (organicOffTarget_ - organicOffShift_);
+
+    // L: walks 0/1/2 straight; R: walks 3/4/5 read `organicOffShift_` entries
+    // ahead so the two channels' wander never correlates.
+    const float mA = walk(0, 0.0f);
+    const float mB = walk(1, 0.0f);
+    const float mJ = walk(2, 0.0f);
+    organicMod_[0] = 0.6f * mA + 0.4f * mB + organicJitAmp_ * mJ;
+    const float rA = walk(3, organicOffShift_);
+    const float rB = walk(4, organicOffShift_);
+    const float rJ = walk(5, organicOffShift_);
+    organicMod_[1] = 0.6f * rA + 0.4f * rB + organicJitAmp_ * rJ;
+
+    outL[i] = tap(0, 0, inL[i], organicMod_[0]);
+    outR[i] = tap(1, 1, inR[i], organicMod_[1]);
+  }
+}
+
+//--------------------------------------------------------------------------
+// Mode 7: Rotary -- dual-band Leslie.
+//   LR2-style crossover (Tone shifts it 400..1600 Hz) splits the signal:
+//   HIGH "horn" ring gets a fast quadrature (0/90 deg) Doppler delay mod plus a
+//   subtle AM tremolo and a Color brightness tilt; LOW "drum" ring gets a
+//   slower COUNTER-rotating LFO (negative increment) plus tanh warmth (Color).
+//   Rate scales BOTH rotor speeds. Offset decorrelates the drum L/R phases.
+//--------------------------------------------------------------------------
+void StudioChorus::processRotary(const float* inL, const float* inR, float* outL,
+                                 float* outR, int n) {
+  const float maxDelay = static_cast<float>(maxDelaySamples_);
+  const float satDen = std::tanh(rotSatDrive_);
+
+  for (int i = 0; i < n; ++i) {
+    centreSmooth_[7] += centreAlpha_ * (centreTarget_[7] - centreSmooth_[7]);
+    advancePhase(lfoPhase_[0], rotHornInc_);   // fast horn rotor
+    advancePhase(lfoPhase_[1], rotDrumInc_);   // slow counter-rotating drum
+    advancePhase(lfoPhase_[2], rotTremInc_);   // horn AM tremolo
+    // Subtle AM: gain in [1 - rotAmDepth_, 1].
+    const float trem = 1.0f - rotAmDepth_ * (0.5f - 0.5f * lfoValue(0, lfoPhase_[2]));
+
+    for (int ch = 0; ch < 2; ++ch) {
+      const float x =
+          hpf_[static_cast<std::size_t>(ch)].processSample(ch == 0 ? inL[i] : inR[i]) *
+          inputGain_;
+      const float lo = xoverLp_[static_cast<std::size_t>(ch)].processSample(x);  // drum
+      const float hi = xoverHp_[static_cast<std::size_t>(ch)].processSample(x);  // horn
+
+      // --- HIGH horn: rings 0 (L) / 1 (R), quadrature Doppler + AM + tilt.
+      const int hIdx = ch;
+      ring_[static_cast<std::size_t>(hIdx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(hIdx)])] = hi;
+      writePos_[static_cast<std::size_t>(hIdx)] =
+          (writePos_[static_cast<std::size_t>(hIdx)] + 1) & bufferMask_;
+      float phH = lfoPhase_[0];
+      if (ch == 1) {  // +90 degrees: the two horn rotors read in quadrature
+        phH += 0.25f;
+        phH -= std::floor(phH);
+      }
+      float dH = centreSmooth_[7] + rotExcH_ * lfoValue(0, phH);
+      dH = std::max(0.0f, std::min(maxDelay, dH));
+      float yH = readLagrange(hIdx, dH);
+      // Brightness tilt (Color): add a differentiated HF component.
+      float& tiltMem = rotBrightLp_[static_cast<std::size_t>(ch)];
+      tiltMem = rotBrightCoef_ * tiltMem + (1.0f - rotBrightCoef_) * yH;
+      yH = (yH + rotBrightAmt_ * (yH - tiltMem)) * trem;
+
+      // --- LOW drum: rings 2 (L) / 3 (R), counter-spinning LFO + tanh warmth.
+      const int dIdx = 2 + ch;
+      ring_[static_cast<std::size_t>(dIdx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(dIdx)])] = lo;
+      writePos_[static_cast<std::size_t>(dIdx)] =
+          (writePos_[static_cast<std::size_t>(dIdx)] + 1) & bufferMask_;
+      float phD = lfoPhase_[1];
+      if (ch == 1) {  // Offset decorrelates the drum L/R rotors
+        phD += offsetNorm_;
+        phD -= std::floor(phD);
+      }
+      float dD = centreSmooth_[7] + rotExcD_ * lfoValue(0, phD);
+      dD = std::max(0.0f, std::min(maxDelay, dD));
+      float yD = readLagrange(dIdx, dD);
+      yD = std::tanh(yD * rotSatDrive_) / satDen;  // warmth (Color)
+
+      float y = yH + yD;
+      y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
+      (ch == 0 ? outL : outR)[static_cast<std::size_t>(i)] = y;
+    }
+  }
+}
+
+//--------------------------------------------------------------------------
+// Mode 8: Shimmer -- chorus tap + dual-speed pitch shifter (+12) with a
+//   Color-gated +7 fifth, feeding a DAMPED feedback loop.
+//   Each reader's delay spans one FULL ring revolution (psR_ = bufferSize_),
+//   falling 1 sample per sample (2x read speed -> +12 semitones) or 0.5
+//   (1.5x -> +7): the sweep wrap is exactly one revolution, so the circular
+//   read position never jumps (no zipper, and the doubling is real -- a short
+//   sweep would jump the read position back by its range and cancel it).
+//   Feedback = damped one-pole (4 kHz) of the final wet, gain 0.15..0.6
+//   (< 1) -> unconditionally stable; the loop rides bloom (Color) + wetHpf
+//   (Hpf) per the topology.
+//--------------------------------------------------------------------------
+void StudioChorus::processShimmer(const float* inL, const float* inR, float* outL,
+                                  float* outR, int n) {
+  const float maxDelay = static_cast<float>(maxDelaySamples_);
+
+  // One reader over ring `idx` at phase `ph` in [0,1): the delay spans a FULL
+  // ring revolution (psR_ = bufferSize_), so the wrap is circularly continuous
+  // and no crossfade is needed to mask a jump. psDmin_ keeps the Lagrange-5
+  // stencil behind the write head for every phase.
+  auto psRead = [&](int idx, float ph) -> float {
+    return readLagrange(idx, psDmin_ + (1.0f - ph) * psR_);
+  };
+
+  for (int i = 0; i < n; ++i) {
+    centreSmooth_[8] += centreAlpha_ * (centreTarget_[8] - centreSmooth_[8]);
+    advancePhase(lfoPhase_[0], lfoInc_[0]);
+    advancePhase(psPhO_[0], psPhIncO_);
+    advancePhase(psPhO_[1], psPhIncO_);
+    advancePhase(psPhF_[0], psPhIncF_);
+    advancePhase(psPhF_[1], psPhIncF_);
+
+    for (int ch = 0; ch < 2; ++ch) {
+      const float s =
+          hpf_[static_cast<std::size_t>(ch)].processSample(ch == 0 ? inL[i] : inR[i]) *
+          inputGain_;
+      // Damped shimmer feedback rides into the ring write (gain < 1 -> stable).
+      const float fb = shFbAmt_ * shFbMem_[static_cast<std::size_t>(ch)];
+      ring_[static_cast<std::size_t>(ch)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(ch)])] = s + fb;
+      writePos_[static_cast<std::size_t>(ch)] =
+          (writePos_[static_cast<std::size_t>(ch)] + 1) & bufferMask_;
+
+      // Chorus tap (Standard-like modulated sin read of the same ring).
+      const float phC = (ch == 0) ? lfoPhase_[0] : rotPhase(lfoPhase_[0]);
+      float dC = centreSmooth_[8] + excursion_[8] * lfoValue(0, phC) * lfoAmp_;
+      dC = std::max(0.0f, std::min(maxDelay, dC));
+      const float yC = readLagrange(ch, dC);
+
+      // Pitch-shifted shimmer: octave (+12) + Color-gated fifth (+7); Tone LP
+      // tames the sparkle.
+      const float oct = psRead(ch, psPhO_[static_cast<std::size_t>(ch)]);
+      const float fif = psRead(ch, psPhF_[static_cast<std::size_t>(ch)]);
+      float mix = (1.0f - shFifthAmt_) * oct + shFifthAmt_ * fif;
+      mix = vinLp_[static_cast<std::size_t>(ch)].processSample(mix);
+
+      float y = applyBloom(ch, 0.75f * yC + shLevel_ * mix);
+      y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
+      // Feedback memory: damped copy of the final wet (loop through bloom+HP).
+      auto& fbMem = shFbMem_[static_cast<std::size_t>(ch)];
+      fbMem = shFbLpCoef_ * fbMem + (1.0f - shFbLpCoef_) * y;
+
+      (ch == 0 ? outL : outR)[static_cast<std::size_t>(i)] = y;
+    }
+  }
+}
+
+//--------------------------------------------------------------------------
+// Mode 9: Throaty -- through-zero comb flanger with bipolar resonant feedback.
+//   The wet tap delay sweeps to ~0 (the exponential-sine (cubic-warped) sweep
+//   centre goes below the fixed dry compensation at low Delay) -> jet-flanger
+//   comb. A fixed offset folded into centreTarget_[9] keeps the read delay >=
+//   4 samples behind the write head at EVERY Delay/Depth, so the sweep needs
+//   NO sign inversion -- the old polarity flip at each zero crossing jumped the
+//   wet by 2x the signal twice per LFO cycle (the reported clicking). The comb
+//   character survives: the notch still sweeps through ~0 delay against the
+//   fixed dry compensation. Feedback is BIPOLAR: Color 0.5 = zero, < 0.5
+//   negative (hollow phase cancellation), > 0.5 positive (jet resonance);
+//   |gain| <= 0.7 with ~5 kHz one-pole damping in the loop -> unconditionally
+//   stable.
+//--------------------------------------------------------------------------
+void StudioChorus::processThroaty(const float* inL, const float* inR, float* outL,
+                                  float* outR, int n) {
+  const float maxDelay = static_cast<float>(maxDelaySamples_);
+
+  auto tap = [&](int idx, int ch, float x, float ph) -> float {
+    const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
+    // Bipolar damped feedback into the ring write (|throFb_| <= 0.7 -> stable).
+    const float fb = throFb_ * throFbMem_[static_cast<std::size_t>(ch)];
+    ring_[static_cast<std::size_t>(idx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = s + fb;
+    writePos_[static_cast<std::size_t>(idx)] =
+        (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
+
+    // Modulated wet delay: always positive and >= 4 samples behind the write
+    // head (the Lagrange-5 stencil i0-2..i0+3 then stays clear of unwritten
+    // positions); the folded-in centre offset guarantees the floor is reached
+    // only by the defensive clamp, never by a sign flip.
+    float w = centreSmooth_[9] + excursion_[9] * lfoValue(4, ph) * lfoAmp_;
+    w = std::max(4.0f, std::min(maxDelay, w));
+    const float yWet = readLagrange(idx, w);
+    const float yDry = readLagrange(idx, throComp_);  // fixed dry compensation
+    float y = 0.8f * yDry + yWet;
+
+    // Damped feedback memory from the pre-bloom sum.
+    auto& fbMem = throFbMem_[static_cast<std::size_t>(ch)];
+    fbMem = throLpCoef_ * fbMem + (1.0f - throLpCoef_) * y;
+
+    y = applyBloom(idx, y);
+    y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
+    return y;
+  };
+
+  for (int i = 0; i < n; ++i) {
+    centreSmooth_[9] += centreAlpha_ * (centreTarget_[9] - centreSmooth_[9]);
+    advancePhase(lfoPhase_[0], lfoInc_[0]);
+    outL[i] = tap(0, 0, inL[i], lfoPhase_[0]);
+    outR[i] = tap(1, 1, inR[i], rotPhase(lfoPhase_[0]));
   }
 }
 
@@ -605,6 +1060,11 @@ float StudioChorus::lfoValue(int shape, float phase) {
         t = 1.0f - (phase - 0.7f) / 0.3f;  // 0..1
       return 2.0f * t - 1.0f;  // -> [-1,1]
     }
+    case 4: {  // exponential sine (Throaty): cubic-warp the sine so the sweep
+               // accelerates through the centre (jet-flanger character).
+      const float v = static_cast<float>(std::sin(a));
+      return v * v * v;
+    }
     default:  // 0 = sine
       return static_cast<float>(std::sin(a));
   }
@@ -617,7 +1077,11 @@ const char* StudioChorus::modeName(int m) {
     case 2: return "Deep";
     case 3: return "Vintage";
     case 4: return "Wide";
-    default: return "Ensemble";
+    case 5: return "Ensemble";
+    case 6: return "Organic";
+    case 7: return "Rotary";
+    case 8: return "Shimmer";
+    default: return "Throaty";
   }
 }
 
@@ -625,7 +1089,9 @@ StudioChorus::Params StudioChorus::presetForMode(int m) {
   // [Rate, Depth, Offset, Width, Color, Tone, Input, Output, Pan, Delay, Hpf]
   // Delay maps to the mode's natural base (2*17.5^u ms): Standard/Vintage/
   // Ensemble 8 ms -> 0.5, Subtle 2 ms -> 0.0, Deep 12 ms -> 0.63, Wide 10 ms
-  // -> 0.56. Hpf = 0.0 (20 Hz) = bypass for every mode (no behaviour change).
+  // -> 0.56, Organic/Rotary ~8.2 ms -> 0.48, Shimmer ~7.4 ms -> 0.45, Throaty
+  // ~2.7 ms -> 0.10 (low base = tight through-zero flange). Hpf = 0.0 (20 Hz)
+  // = bypass for every mode (no behaviour change).
   static const double kPresets[kNumModes][11] = {
       {0.30, 0.50, 0.50, 0.70, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.0}, // 0 Standard
       {0.18, 0.22, 0.50, 0.60, 0.55, 0.55, 0.50, 0.50, 0.50, 0.00, 0.0}, // 1 Subtle
@@ -633,6 +1099,10 @@ StudioChorus::Params StudioChorus::presetForMode(int m) {
       {0.35, 0.55, 0.55, 0.65, 0.25, 0.30, 0.50, 0.50, 0.50, 0.50, 0.0}, // 3 Vintage
       {0.30, 0.60, 0.90, 1.00, 0.50, 0.50, 0.50, 0.50, 0.50, 0.56, 0.0}, // 4 Wide
       {0.55, 0.45, 0.50, 0.80, 0.60, 0.55, 0.50, 0.50, 0.50, 0.50, 0.0}, // 5 Ensemble
+      {0.30, 0.50, 0.50, 0.65, 0.40, 0.50, 0.50, 0.50, 0.50, 0.48, 0.0}, // 6 Organic
+      {0.45, 0.40, 0.50, 0.70, 0.55, 0.55, 0.50, 0.50, 0.50, 0.48, 0.0}, // 7 Rotary
+      {0.25, 0.45, 0.50, 0.75, 0.60, 0.35, 0.50, 0.50, 0.50, 0.45, 0.0}, // 8 Shimmer
+      {0.35, 0.70, 0.50, 0.60, 0.50, 0.50, 0.50, 0.50, 0.50, 0.10, 0.0}, // 9 Throaty
   };
   const double* p = kPresets[juce::jlimit(0, kNumModes - 1, m)];
   Params out;

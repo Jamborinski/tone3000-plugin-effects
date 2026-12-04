@@ -212,7 +212,7 @@ struct ChainItem {
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-1.5 %)
   // Studio Chorus (EffectKind::StudioChorus): the studio chorus block. All
   // params normalised 0..1 (mirrors ChainBlock.h defaults).
-  int studioChorusMode = 0;          // 0..5 (StudioChorus::kNumModes); preset loader
+  int studioChorusMode = 0;          // 0..9 (StudioChorus::kNumModes); preset loader
   double studioChorusRate = 0.30;      // 0..1 LFO rate
   double studioChorusDepth = 0.5;      // 0..1 modulation depth
   double studioChorusOffset = 0.5;     // 0..1 base delay offset

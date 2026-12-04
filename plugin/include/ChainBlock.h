@@ -651,7 +651,7 @@ struct ChainBlock {
   // StudioChorus (EffectKind::StudioChorus): the studio chorus block (see
   // effects/chorus/StudioChorus.h). All params normalised 0..1.
   // ORDER MUST MATCH StudioChorus::Params (positional).
-  int studioChorusMode = 0;        // 0..5 (StudioChorus::kNumModes); preset loader
+  int studioChorusMode = 0;        // 0..9 (StudioChorus::kNumModes); preset loader
   double studioChorusRate = 0.30;    // 0..1 LFO rate
   double studioChorusDepth = 0.5;    // 0..1 modulation depth
   double studioChorusOffset = 0.5;   // 0..1 base delay offset

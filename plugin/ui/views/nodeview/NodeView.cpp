@@ -202,7 +202,11 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "heavy, slow modulation: maximum depth at a slow rate with darker colour",
       "classic vintage feel: moderate depth, lighter colouration, trimmed low end",
       "maximum stereo spread: full width with heavy L/R offset",
-      "fast, bright ensemble thicken: high rate, wide, more colour"};
+      "fast, bright ensemble thicken: high rate, wide, more colour",
+      "non-cyclic random modulation, never repeats",
+      "dual-band Leslie: rotating horn + warm drum",
+      "octave-up shimmer feedback chorus",
+      "through-zero flanger/chorus with bipolar comb"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "studioChorus") return sc[juce::jlimit(0, StudioChorus::kNumModes - 1, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
@@ -3175,7 +3179,7 @@ void NodeView::openModeMenu() {
         services_.chain.setBlockParam(id, "rackReverbHp", p9.hp);
       }
       if (k == "studioChorus") {
-        // The 6 modes are a preset LOADER: picking one writes the 11 continuous
+        // The 10 modes are a preset LOADER: picking one writes the 11 continuous
         // params so the knob positions reflect the loaded preset (the wrapper's
         // modeChanged covers the DSP).
         const auto p9 = StudioChorus::presetForMode(m);
@@ -3223,6 +3227,30 @@ void NodeView::openModeMenu() {
       cols.push_back(std::move(col));
     }
     showStripMenu(std::move(cols), anchor, 113, MenuRow::kContextTight);
+    return;
+  }
+  if (k == "studioChorus") {
+    // The 10 modes as a 3-column family menu (same Rack Reverb family
+    // layout): Digital (Standard/Subtle/Deep/Wide/Ensemble), Analog
+    // (Vintage/Rotary), Studio FX (Organic/Shimmer/Throaty). Default row
+    // metrics at the 148px column width -- only three columns, so the
+    // rackreverb kContextTight squeeze (which exists to fit eight) isn't
+    // needed here.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[3] = {
+        {"Digital",   {0, 1, 2, 4, 5}, 5},
+        {"Analog",    {3, 7},          2},
+        {"Studio FX", {6, 8, 9},       3},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
     return;
   }
   std::vector<ContextMenu::Item> items;
@@ -3401,6 +3429,10 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Vintage",  3, 0.35, 0.55, 0.55, 0.65, 0.25, 0.30, 0.50, 0.50, 0.50, 0.50, 0.0},
         {"Wide",     4, 0.30, 0.60, 0.90, 1.00, 0.50, 0.50, 0.50, 0.50, 0.50, 0.56, 0.0},
         {"Ensemble", 5, 0.55, 0.45, 0.50, 0.80, 0.60, 0.55, 0.50, 0.50, 0.50, 0.50, 0.0},
+        {"Organic",  6, 0.30, 0.50, 0.50, 0.65, 0.40, 0.50, 0.50, 0.50, 0.50, 0.48, 0.0},
+        {"Rotary",   7, 0.45, 0.40, 0.50, 0.70, 0.55, 0.55, 0.50, 0.50, 0.50, 0.48, 0.0},
+        {"Shimmer",  8, 0.25, 0.45, 0.50, 0.75, 0.60, 0.35, 0.50, 0.50, 0.50, 0.45, 0.0},
+        {"Throaty",  9, 0.35, 0.70, 0.50, 0.60, 0.50, 0.50, 0.50, 0.50, 0.50, 0.10, 0.0},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kStudioChorusPresets) {
