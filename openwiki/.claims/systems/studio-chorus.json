@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:72258a41b151f652047f4659d62096c79e36269ec97086c355364bec87c60105",
+  "pageVersion": "sha256:2b9c0f4e877cd69aedcb6134dc59d4763db26ff16055789e93c217055aaf80a2",
   "claims": [
     {
       "id": "claim_3f99bd74402b491fae44c9a0258a8a4b",
-      "statement": "StudioChorus runs 6 genuinely distinct DSP topologies selected by studioChorusMode (0..5): setParams() configures the active topology and process() branches on activeMode_ into per-mode kernels (processStandard/Subtle/Deep/Vintage/Wide/Ensemble) rather than one fixed pipeline with a preset loader.",
+      "statement": "StudioChorus runs 10 genuinely distinct DSP topologies selected by studioChorusMode (0..9, kNumModes = 10): setParams() configures the active topology and process() branches on activeMode_ into per-mode kernels (processStandard/Subtle/Deep/Vintage/Wide/Ensemble/Organic/Rotary/Shimmer/Throaty) rather than one fixed pipeline with a preset loader.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L229-L313",
-          "version": "repo-lines-v1:sha256:1a8b2d0230ef20ac8d10418038e112aa6eeefa44c72d56455de827cf57940703:eyJzZWxlY3RlZExpbmVDb3VudCI6ODUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2ViNTc1M2JiNzBjYWZlNDYzMmIxMGM2MzgwYTVlYzM0ZjFjMWFkYTZhZDMwYmVlODdkMTQzMTg2YmRkZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3Y2M1MTAzMzkzMmZhMTRjMWU3YmZjODg5MmVlYjZkNzVhODZhZjMxNmI5ZTljMjhkMjFkYmJhZTllZjkyMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMjAyZTBkNDk3YzlkN2Y3YTA0ZmY1NzliMmQ0NDUyZGZhMTNlZjNkMjhjYzkyYTVlYjVkYmNlODVhN2ZmMTAifQ"
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L441-L451",
+          "version": "repo-lines-v1:sha256:350a81328f8b8bb3fe9e0c9315c5de8e8696f749cecd6a9750fb9ad805d77633:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiMGE4ZDZjMzc1MzBmN2EwZWExY2JkY2IzYTRjMzA4OTIzYzdlZTc5NTE5MzQxOWM5YTFjMjI1Mzk4NzI0ZDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjYmExYWY3M2JkNDhkZDY4ZjhkNjdjNmVjZjU1ZGU2YzZiMTkzM2ZmNjMwOTNjYzE5ZTlhMjVkYmJmYTM0MWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzNDdhNmI5ZWUwNWNkYzA3OGNiZDg2YjNjYThjY2E5NThlMzVmNjc5YzVjMjMyYmIyMGVlMjg0NTM4NzY0NjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiOWE3OWYxODgyNTA3M2I0MzBmMWI4NjA2OGU0MGVmNTc1YmY3YzEwNGViMjhmNmY2Y2I4YzkxY2NkMTU4YTcifQ"
         }
       ]
     },
@@ -17,12 +17,12 @@
       "statement": "StudioChorus is wet-only: process() writes only the wet chorus sum into the buffer (blended against the dry copy by the surrounding block machinery), latencySamples() returns 0, and setLane()/setHostBpm() are no-ops because the effect is neither lane-mapped nor tempo-synced.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L96-L105",
-          "version": "repo-lines-v1:sha256:b8d9cad8b60ad52678503fa3219cbc0cd948bf89fc9c3b29baae27a613b5b03b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4ZDlhMjRiZjAxYTgwYzk3NjEzMDVlMzEzYTkyOTFiZWQ4NmRjM2E1M2FkMDViM2M1ZGMxNzkxZTMxYzBhZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE4NWUxNWNlNDIyNjIwOGM1YTAyNWM4MTAxZGM4YjE5YzhhODc3NjVhMTZkZjdmMzBhMzNkNGUzNWQ0ZmIyODIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5NDg0Yzc0ODkzZDZkYWVmYzE1MjY5YjNkYjhkMGE4NDZkMzExZjE5YWU3YTQ3ZDM4NGE5ZmY1MjRmZmVjNWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc0OTg2MDY2Yzg4OTI3MTgwOTQxM2FmN2IxN2Y1NmI5ZTI1NmY3MTUyYmU4ZTE1YmE3NjhkMTNjOTFmYjRkZjkifQ"
+          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L122-L130",
+          "version": "repo-lines-v1:sha256:be1822c14542b30afb33c0dd9ca296b1c2c0422a9d1eba544d84d1c5c46aa75a:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmE0NWUyOGFiNTcwYzc5NDBjYmRmYjk2ZTUxYmJjYjA4YjdiMmViNzlmZGFlZDUwYzA0MDlkZGM3MWY4NmEyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg1NWRhMWFmOGIwZDVhZjM4NjRjY2IxOTdlNjRmZGI1MGFhMDllYzBmNDY1ZDU5ZDRkOTk5YWI5MzVjYmVkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTI0OGIxZWQ2NjJlYjZkNzA0MjJhOTJjOTFmNTk2ZWQ5ZWIxM2ZhNjQ4ODNiNTg1YjBkMmM5ODdhNDNjNmMyYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjI3MTFjNjEwNWYwYThmNWNlNmI3NmYzNDlkYjIyM2NmZGMzY2Q0ZmRhOTFmMjc0MjRhMmYxOTRiYTcxNTk1NCJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L229-L305",
-          "version": "repo-lines-v1:sha256:e92708e5cb22e3c81b5592ff7de3aa6138b5b0b1db36200714ef45e51d1214ff:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2ViNTc1M2JiNzBjYWZlNDYzMmIxMGM2MzgwYTVlYzM0ZjFjMWFkYTZhZDMwYmVlODdkMTQzMTg2YmRkZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2ZWFiYWI2MWY4MjRmNDNlOWIzOTI1NGY3YzJiMTFkNTk0ZDg0ODZhMWE0YmI3Y2E0ZjExYmQxMjMwMDQ3NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiZDM2ZjRlYzA0NjRhNzY2ZThmYTU3MDk5YjdmODE1MjQ4MmU3ZmMzNDFjOWY5NGJiMDNkMTE5MWExMTczODUifQ"
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L419-L507",
+          "version": "repo-lines-v1:sha256:bed11241eece4e9ec270eacee41a27fedacdf08d494347acd45d5cd6c18057ff:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2ViNTc1M2JiNzBjYWZlNDYzMmIxMGM2MzgwYTVlYzM0ZjFjMWFkYTZhZDMwYmVlODdkMTQzMTg2YmRkZjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3Y2M1MTAzMzkzMmZhMTRjMWU3YmZjODg5MmVlYjZkNzVhODZhZjMxNmI5ZTljMjhkMjFkYmJhZTllZjkyMzQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMjAyZTBkNDk3YzlkN2Y3YTA0ZmY1NzliMmQ0NDUyZGZhMTNlZjNkMjhjYzkyYTVlYjVkYmNlODVhN2ZmMTAifQ"
         }
       ]
     },
@@ -32,7 +32,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h#L651-L672",
-          "version": "repo-lines-v1:sha256:49adf4a978a900cbdc26b630223da1f390ece5fa22b37cce1b64a06bd55a43b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjODExOTIxZWI2NTA0ZDRiZjQwMmE3YjkzN2EyMWIxNGY5NjBkZjkzZGY3OTc4YjA1OGQxZDI1N2YxNWJlOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMGIyMDM5ZGU1NWQ0ZGQ0NTBlOGI0MzMzOWFlNjM0Y2Y3OTJlMjhiYjkwY2Q1YWVhMzQxZWZkMDc2YTkyYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjZGZjYmU5NDFmZmQ3NmRlODBhYjYyNGFjMDY3ZTdmYzNmMzkyZDFiMzUzM2EwZmJlYmVjOWIwNjg2YjJhY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3Nzg3NzhjYmEwY2RmMmQzNTg2MzllNGI5YzBkZDdiYjIyODM3ZDMzNTgxZTY3ODE4MTg0MDFkYzY2NWE2OTgifQ"
+          "version": "repo-lines-v1:sha256:a22a5fc0462806901f691c8f8ef09fbcd2a5311b43e5eaa1f54489be919805a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjODExOTIxZWI2NTA0ZDRiZjQwMmE3YjkzN2EyMWIxNGY5NjBkZjkzZGY3OTc4YjA1OGQxZDI1N2YxNWJlOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMGIyMDM5ZGU1NWQ0ZGQ0NTBlOGI0MzMzOWFlNjM0Y2Y3OTJlMjhiYjkwY2Q1YWVhMzQxZWZkMDc2YTkyYmEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjZGZjYmU5NDFmZmQ3NmRlODBhYjYyNGFjMDY3ZTdmYzNmMzkyZDFiMzUzM2EwZmJlYmVjOWIwNjg2YjJhY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3Nzg3NzhjYmEwY2RmMmQzNTg2MzllNGI5YzBkZDdiYjIyODM3ZDMzNTgxZTY3ODE4MTg0MDFkYzY2NWE2OTgifQ"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.cpp#L234-L247",
@@ -42,29 +42,29 @@
     },
     {
       "id": "claim_db87beba1e5a470fb7ce82586953946c",
-      "statement": "The mode combo is a reverb-style preset loader: StudioChorus::presetForMode(m) supplies 11 default knob values per character (Hpf always 0.0 = bypass) and the gallery tile's pushPreset lambda writes them into the knobs via setBlockParam; presetForMode does not select the topology by itself.",
+      "statement": "The mode combo is a reverb-style preset loader: StudioChorus::presetForMode(m) is a 10-entry table (kPresets[kNumModes][11]) supplying 11 default knob values per character (Hpf always 0.0 = bypass) and both the gallery tile's pushPreset lambda and the node view's mode menu write them into the knobs via setBlockParam; presetForMode does not select the topology by itself.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L624-L650",
-          "version": "repo-lines-v1:sha256:8235c95a5b186df95de62cc89ef0cf3c9bac843e8ba55a3be06d8c18e3c81b6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMzNiODA4MWJiNGVjN2QyMzM5Y2ExMDAyYWI3ZWUwZDM1ZDdhN2NjNTJhNzNjY2M0YzU0YmQwN2I2OTQ0OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyYzc3ZGRjMzcyNGM2OWFjNTZiNzJkMjQ5NjIxMzc3Y2ExZmIyZWQ1OTgxOWY5OGQxNTcwNmU4ODA5NTkzNWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEifQ"
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L1088-L1121",
+          "version": "repo-lines-v1:sha256:6646307dfe2b07d5b5dc074ade6de33cff1b01b1b2fbdd7236df86efa7c0c10b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjMzNiODA4MWJiNGVjN2QyMzM5Y2ExMDAyYWI3ZWUwZDM1ZDdhN2NjNTJhNzNjY2M0YzU0YmQwN2I2OTQ0OTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L892-L925",
-          "version": "repo-lines-v1:sha256:6d5e6aaa5226603a185532ebc7f02711918d9fabe017c912dbb5928887cbad02:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3ZGQ3MDFmZDk0Y2RlNTA3MWE5OWViYzc5MmRkNzkxODQwZjdmMWQ0ZWU0NWViNmRlYzE2MWQ0YTZhODgxZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdjMDgzOGNkMGVmYTVhYTU0ZGYyYWMzZGM2MjEwNDA0ZTcxNTI4NWM0ZDExODY1NWQwZmE0ZDkwNGEzMjNlNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3ZDg2MzJlNTRlOTI5OGFiYjk1ODcyN2UyZDUxNDA4YWJhZjEzNjYwMzUzNzkxMDE0MGFiZjY1YjMwYWI2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3NDIzYzI2OThiODlhZDE3MmQ0NTEzYTNkN2M1MmY4MmI5OTQxZTUxMjkxYzQ0ZTI3N2U5ZjgzZDJkOWFkM2EifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3163-L3198",
+          "version": "repo-lines-v1:sha256:7c5504b63c85aba15466be7fc058f7ac9671c383ca492817f5cfd7551b86b138:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NGM3NzM0OGE0MjAwMzJlZjUwNmMxNjFhNDM3OWNmZmNhNGEzMDZkMDYzYTc2YzEyNzNjMmY2YmQ0YmJjYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljZWQwZGE5NjdlM2I4NjUwZDczMTY1NTFjMTYyMGNjZjY1MmE4Y2MyYzdkMGQxYjJjYjYzN2NmNWE4ZTg0NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJmMGE3ZmE5MzZhZDkzOWFjZWNiZWViMzdiZTAxNTNhMTc1ZmNkYmY5ZjkxNjNmZDVjNDcxZjJhOTk5MzJmOGEifQ"
         }
       ]
     },
     {
       "id": "claim_3080ebd36ca54bf4ab929b3f97297dfc",
-      "statement": "prepare()/reset() pre-allocate a pool of 6 ring buffers of kMaxRingSize=8192 samples (40 ms @ 192 kHz plus the 6-tap Lagrange window), 4 LFO phase accumulators and 1 vibrato phase, and process() performs zero allocations; mode switches crossfade the wet output over ~8 ms against the last-held sample while LFO phases stay continuous (never reset in setParams), making switches click-free.",
+      "statement": "prepare()/reset() pre-allocate a pool of 6 ring buffers of kMaxRingSize=8192 samples (40 ms @ 192 kHz plus the 6-tap Lagrange window), 4 LFO phase accumulators (kNumLfoPhases = 4) and 1 vibrato phase, the Rotary crossover filter pair, the Organic random-walk table (one deterministic seeded fill, never re-filled in process()/reset()), the per-mode feedback memories and pre-sized wet scratch vectors, and process() performs zero allocations; mode switches crossfade the wet output over ~8 ms against the last-held sample while LFO phases stay continuous (never reset in setParams), making switches click-free.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L58-L66",
-          "version": "repo-lines-v1:sha256:d86b18046f87d488b3f4d5a01e175c5236764789fd92a5b52709923749e0d2dd:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmFiZjZhYjRlZWMxYmZhMWEwZTRhM2U1ODAxMDE2ZDIyYjI2NmZiOTM4YWMwMzU1MTYzYzMwZmViM2NlYjlkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWUzMjRiMWFlMTQyMDJhZmFjNDA0NmUxZDdkZmMzY2E1N2FmNzMwMTkyNTEzZTQ2Mjg1YzM3ZTExYTMxMzE2MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2E0MTQ2MDhiM2YzNjA2NjIwZjVkYjg0Y2NiYzNiOWZkZWM5ODZmZDQ3OGQ0MzA0NjM5ODNjOWRkNDFhMGUxZSJ9"
+          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L82-L94",
+          "version": "repo-lines-v1:sha256:bd3cae1a32a0224eeb640fa508693a3c6f4b7d6d182efdd10f453ec6c9b67ea2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlOWViYjg1ZDY2NjhmZDhjY2U0MDU4YTc5NzI1NjE2ODQxZGI5Nzg2MjViYWVlMGUxNjA1ZDQzYjYxOTEyNTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRlNjQwY2VkMWFhZTgyZTE5ZmIxMTJjMmIxMDVmYjkyOWIyODBhY2Q1Mzk4NmE5Yzg1MmRhZTkxOTFmNWE3ZmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmNmI4ZjYxMjc4MjZlYzA2ZDkxNDdhOTk4MzdmY2IwMDU2Y2I2NjFmNDIyNzk5MDQzNGNlNzkxNDRmMzBhOTcifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L262-L281",
-          "version": "repo-lines-v1:sha256:0309cd1a1cfc49ee3d39493214862727fbf4c954f61b62fa4c659d45c0813586:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxMDA2ZTliNzk1YzA1ZGVlOGY2ODEzMDMxZTQyNTVjYjc5NjdiNTRiMWRiNTEwYTkxZjVlMzVkZGU1NzIzMGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0NDJjNTkxZjhhMzI0MzEzZjc2ZmE3MjNjYjlhMGYxNjc1YjRkYmE1YjI1OThkY2RlOThhMGVhYmY3NmM4OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkMjQwY2I5ODA4ZTNmYWNiYzdiNzVjZjY5NWJiNmU1MmQ5MzkzZGEzMDRmMGFjNzkyNmRjY2Q4ZWZmNzVjNDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY2MWFhYmU2YWI3Y2U4Y2NjZDhhODM4YTY4YWYwMzc2NmNjYzNhOTI1MmY3NmU5NjAzOGE5NDZkMTMyZTI5MmEifQ"
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L17-L120",
+          "version": "repo-lines-v1:sha256:4cf9487720d131ea526d9bf4d04e17b78de09fe4b5126728e9713fa08c01ca95:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIxOGIyMDZiYjljNGQ2MTE0ZWMzMWYwODA3YWZjZmZmMjhiYjBjYjRlNmY0YTRiMDNiNjhlZjQ0ODk1ZTFlMjg0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0NzQ1NGRlOWRlMzdlMzUwNGZhNTVkZDMyOWI5YTVjNWI3NTdkODlmZGQxYTAzY2I5OGFjMTQ4ODY3YzIwZDY2IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJhNjE0NzM0ODc3OTY1ZGNkMzQ0NDU5NGY1ZTNmODhiZDhkNWVkNThkNjkyOWU4NzkzNTRmYTU2MmY3ZDUzNTFkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIxZjA1MGI3MWY1NTA1Nzk1NzBlMDFhNmU2MGUzN2FjMmRkYWViMTFhYjBhY2NjMWViZGJiZWYzNzUwMjI2MTMyIn0"
         }
       ]
     },
@@ -73,8 +73,8 @@
       "statement": "The studioChorusDelay knob is a log map over 2..35 ms (engine law 2*17.5^u ms, 0.5 lands on ~8 ms) and studioChorusHpf is a log map over 20..500 Hz where 0 = 20 Hz = bypass for every mode; the HPF knob replaces the old Subtle-only hardcoded 120..500 Hz wet high-pass so existing sound is preserved at 0.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L84-L90",
-          "version": "repo-lines-v1:sha256:167d28a37b75f7cfa65376481a429e46bb61277907cf720e4dd1e5b8c5bb9cb2:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJhMmNiMjVhMTIyYjQ0MjIxYTYyMzRlYzY2MGE3YjVmYjdmOWJkZTdiM2I5ZTJiM2M1NTlhMGQ5NmZhYzczOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjBiNGY3YTE3MzBhNzZkMjE3MGQ4MzVjYzYyMTE3ZWIzODlkYzQ2MTE4Njg4ZjQxMWM0Mjg4NzkxMGVhMGM5MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTdmYjc5ZDRjNmNhMTMyZWZjZWM3Y2ZkYjJkMWUxNmYyZjQwYjkyZTllMjAzOWMyNDE2ZTMxOTZhYzM2ZTEwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTIwZTJlZTU3NWY1YWU0MjNjMDVkNWZiOTAyNTk2MzU5MDFiODdmZWM5ZGVhOTU2ZTcxY2ZjOWI3Mjc1NmQyZiJ9"
+          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h#L104-L112",
+          "version": "repo-lines-v1:sha256:be3fd6fa722c2810a7075266a2a5146303d720387396a8f9b1fe89fa3535cd5b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQzOTYxZTE1YTcyZDM0MDU2YTQwNDdmMDE0MWM0ZDU4MzdjYWEzODlhY2M5NTVlOGExNTkzM2VlYzBhMGE1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJhMmNiMjVhMTIyYjQ0MjIxYTYyMzRlYzY2MGE3YjVmYjdmOWJkZTdiM2I5ZTJiM2M1NTlhMGQ5NmZhYzczOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDZkZTMyZTQ5NjQxZmIyYzA5MjE4NWVjMWJjYzYwMmExNTA4NThjYjgzM2ExOTRmYmJiN2Y5ZWRmOWI5ZjNmYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTgyM2MyYWMzNTA1OTM4ZmMwMWY2ZGI0ZGYwNjUxYThkMmUzNDQ5YTNiODVjMGMzYjEyNWI4Yzk1NWE2YTRjOSJ9"
         },
         {
           "resource": "repo://plugin/ui/core/KnobScale.h#L1848-L1861",
@@ -87,11 +87,11 @@
       "statement": "The node-view studioChorus strip lays out trio + 11 effect knobs = 14 in a 2-row grid of 7 (row 1: Mix In Out Rate Depth Delay Offset; row 2: Color Tone HPF Input Output Width Pan) with the second row's height budgeted in resized() (scBand) so the strip cannot clip it.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1511-L1518",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1515-L1522",
           "version": "repo-lines-v1:sha256:b7748169e57854fccbf1bd301cafb57cac5285980457f7593617f268d2201e8c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY5N2ZmOGY5ZWIyODk2ZjEyNzA5MWVmMmZhYjIxMzZlMjZmZjEzMWVkZWFhZDA5ZGM1MjJhY2Q3MDkyZGFjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzMwZTAxZWRiYmI3NmJjM2Y3YTFjYzdmZDM2NDYyYjU5YTgzYmVkZWVlZTZjYmQ0N2ZjMGYxYmFiZjA4NzE4YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjZlYWUzZDc3OTk2ZTI5Mzc2MzIxNjFkZWRmZjJjYjljNmEyYjYyMzBmYzc1Y2E4NWQwY2VkZjY0MWZjMmI1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmE3YzUzYTNmNjRlNjA4MTgyZjZlNzkyMDFlNzJhZjk0MTg0YTc0YmFhYTg0MjY5NzIxMjkyZWU2M2Q0NmVlZSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2812-L2830",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2816-L2834",
           "version": "repo-lines-v1:sha256:e3fa58cf1aed380f1a13348eb3c500ff9370835ac946982683632c6a0436c211:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiYjg0YmUyYTE3ZWU2YmZmMjUzZTlhOTAxZjkyMjBmNTBiY2ZiZDNhYWY0ZDI5OGZjOTU4NjVmMzFiM2FiZDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhYWZmNjYyYTE4MmZjYjkzNDhjZTAwOTc1NjFiMzc1MGU5MDllMmY1ODBiNDUwZDY0ODllODg4NzFkMzZlNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5YmU3YWE1ZDIzNGFkNDAxYjhlMGJiYjg0Yzc2ZjhlM2QxYjc3NTliMTRkMWVhODQ4ZjU3ODA4YWQ4YWVjNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMzMzA5Y2ZlZjc5MmQxZGVjZTYzODBkMWU2ZDI2ZDRjMWI1NGRiZjY1NGU2YTQyNjRlNjQzYTRlMjBjZmQwYzAifQ"
         }
       ]
@@ -124,23 +124,137 @@
         },
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:b70f31af463d3802eaf1cfdb7d1c210af366e170724f3602dad2e15994b43f27"
+          "version": "repo-file-v1:sha256:0c0a37e5677e29a8f442a02805c82ecd8be4f0e36476ecfe6f179e42da7964f2"
         }
       ]
     },
     {
       "id": "claim_20acb57fcfa84e64aac03a55252aafd6",
-      "statement": "test/src/studio_chorus_tests.cpp pins the engine with 14 gtest cases including SixModesProduceDistinctOutputs, ModeSwitchIsClickFree, WideSumsToMonoCleanly, DelayMovesTheSoundInAllModes and HpfLowCutsTheWetAndBypassesAtZero; the original five cases pin the Standard-mode reference engine.",
+      "statement": "test/src/studio_chorus_tests.cpp pins the engine with 22 gtest cases including SixModesProduceDistinctOutputs, ModeSwitchIsClickFree, WideSumsToMonoCleanly, and three audio-defect regression tests (WideAndDeepAreFreeOfNoiseAndDiscontinuities, ThroatySweepThroughZeroDoesNotClick, EnsembleVoicesStayIndependentNoRingMod) that fail on the pre-fix code by bounding max |delta| against the natural Doppler slope and putting far-from-carrier probe power at the numerical floor.",
       "evidence": [
         {
-          "resource": "repo://test/src/studio_chorus_tests.cpp#L1-L31",
-          "version": "repo-lines-v1:sha256:20e9f57911bd5affce1850a47cca994c0cb18fe40a67d51bd5c7f9bf14bcdc7b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1ZGZhYzJlZWQ2OTMyOThkNjRkNTUxYjU3MTFiYThlMGFiNDYzYzA5NGU5MGFjMjkxNWNhMDJmNjAzZTQ4YjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1MWYwM2ZjMjAwNGMxY2U3NmE4ODIyMDU2MWJlMWNmMDk0ZGFhN2RlN2JjMDZlZWU0Mzk1YzJhYzQ4ZTBhNmYifQ"
+          "resource": "repo://test/src/studio_chorus_tests.cpp",
+          "version": "repo-file-v1:sha256:1dfb413ad29d0bd1c3e146e65ed479ebf67d6d28fd8f9420c979b9fcb7ebe567"
+        }
+      ]
+    },
+    {
+      "id": "claim_3748131c356c477d93669c2f0fc86909",
+      "statement": "The LFO phase accumulators work in cycles and setParams() computes the per-sample increment as rateHz/sr over the documented log sweep 0.01..20 Hz (rateHz = 0.01 * 2000^rate); the previous 2*pi*rateHz/sr increment ran every mode's LFO 2*pi x too fast (Ensemble's ~6 Hz vibrato actually ran near 39 Hz).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L187-L198",
+          "version": "repo-lines-v1:sha256:c832b6524edd5b51eef849cf4d0e5fbfbd54d9a40451092a27b05d82f0e7528a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYmMyYjk0ZDMwYWM4ZjMxMGRhMzFhMjZmNjU2N2ZkZGQzMzgyMTU4NTlkYjFhZjNmZWVmNGE3ZTY2MjI1ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3ZmMwNDg4YTcxYWZhOWMzMGJhNGJkMmQ3NTFlMTM3YjEyZThhNzZiNWI0MzEwODgwMTA0M2U0ZWE1ZjY1OTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMxZTk5ZTk5ZTU3ODY0ZDY1YzUyZmRlZmFmNzFhMjI4NmQxY2NkYjMyYWZlMjhkNzc4YWNjZmY2NGZkNjZiMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRhNzZjMjJmZDNlYzVhOTJlMmI3ZWMwYzJlZTg2YTQwZDA2MWQ1OTY4NDE1NzQ5NWE3NjU0MGRhNGVmODIzODEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_835cd5b31cd44876a704dea8a0608ada",
+      "statement": "Ensemble's 3 voices each run their own incommensurate LFO at sqrt-2-spaced rates (ensVoiceInc_ multipliers 1, sqrt2, 1/sqrt2) so they never phase-lock, preserving first-order modulation and removing the ring-modulator character of the old shared-LFO-with-120-degree-offsets design whose first-order sum cancels identically.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L234-L243",
+          "version": "repo-lines-v1:sha256:3347383ee032012272a26d2a9c44462854a7d18b46e4b8c55dee93854baec553:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkYzQyNGM3MTE0ZjBiMDI0ZDg5NTg4ZTgyZDM0MjdjMGZhN2E4OGNmMWQyZjMyYjE5OWQ1M2ViNGU0MTNkNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1NTQyMmE4ZTNjNWMyODRhMTQ1YzQ1ZWNiZDJhNWVkNjIxZTBjZjdkYjlhMTc1ZjA1ZTUzNDQzN2Q1N2M3NjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdmMjZkNjZjMmFkZDc5NjY5YTE2NzVhZTM4ZDA5YmQwM2E0YmMwMjI4NTE1NTMzYjBkNzA0NWU0M2FmYWM1NTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIzOTFkMjUxODliMDlkY2YzYmEzNjA4ZWY5NzFiZTNiNDBhYjM4N2ZjNjdjNTYzZDczYTc3ZjdhYjFkYzE2OTYifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L712-L757",
+          "version": "repo-lines-v1:sha256:e8684611f446f9df76134be0063d7ec4ba7b12ca45da677383d0ac1cd15e74e3:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiMWE1NDY0OWU5ZDJmMzc4MzU5Y2MzOTFiYTViZTY2ZTI1N2M3ODFlNGYwYWZjYjljODgyNWExYjc2YjQxOTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0MDAwYWVkOWZjMDM0MWQyMTg1ODEzOTliYjVlNjc5NjI0MTJjNDZmN2I0MmU5MmI4MDFlYmMzMGYxM2U2NTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzNDI5M2Q3M2FmYjQ4MzAzMmFjMmVmNjM0NjU4MmU2NzZmYjA3ODI3ODE1YWQ5ZTZjYTVhMTc3NTllNzU0NmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzN2M4YzMwZjhjZGVhY2NkOTFhMzIyZmE5ZTRmMGJhMzg5M2Y5OTZjNGQ4OTdjNjY5MzhmMmExOWYzN2MyNGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2234f414350042d6bdf61dc6552baed8",
+      "statement": "Organic's modulators are non-cyclic band-limited random walks: a 1024-entry table filled once in prepare() with a fixed seed (0x5EED), low-passed by a circular 64-entry moving average and renormalised to peak 1, read by 6 walk slots at golden-ratio-spaced speeds; Offset becomes a smoothed right-channel table-index lead that decorrelates the L/R walks.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L75-L107",
+          "version": "repo-lines-v1:sha256:87de1057b13e821e8d7a2581f038d9aeff4849c1d16645afb9e2f3163d1943ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiNjE2MDdjZWIwZTE3MDFmNGM1N2Q2NGMwMzJiMGU5ZTkzMTk1ZmI5YjlhNzZiNTM4Y2I4ZTk2MDhjN2U4NzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0MmQ2YTFlY2EwNDY3MGUyMTZiMmI4NzM5Mzg2NmNlMjJiN2JjYzMzNDk1ZjQ0MWZkYTViZDRkNjk3Y2U1MmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZlZDY3YTYxYjIyNTc1MjY3MzljM2RmOTc0NGVmYjE4MjQ4NDRiNjcxZjNiMzM2ODczMGVlMjI1MjMyZjkzMmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3YjBkMWJmNjdlZDFhNTA2NTA0NTVjZmQ4Nzg5ZDA3YjBhNGQ4NjU1YmE2MzYyOGExZDYwNGU4YmY0OGM5NTkifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L759-L816",
+          "version": "repo-lines-v1:sha256:e330a8bf57086269885b80fa8e8af538d1efb590cee43beb1ab1685b71f9ad98:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRiYmI4NDI4MjAxOWVmZTVhNGY3NmYyMTVjMGJjMWQwYzZjMDY3OGFlYzMzMjNhZThkMWMzMGI2MTQ5NzhmZjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEyM2ViN2I5YjliMGRmNzNjZDVjZWMzOGU1NzA1MWQ2ZDY0NzAzYjE0NThlNjBmOTFhYmU1NWE5YWU5ODA0YTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyMWYwNGQyYzY3ZTBjZWM3MDNiN2MyYWRiYzdlNTQ4MTVhMDM1MDAxYTY4NzI2YTQ4YzEzM2JhYTUyOTMyN2QifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee777ba9dad749fea18c7265870cb18a",
+      "statement": "Rotary splits the signal through an LR2 crossover (Q = 0.5) whose corner slides 400..1600 Hz with Tone: the horn band gets a fast quadrature (0/90 degree) Doppler delay mod plus AM tremolo and a Color brightness tilt, the drum band a slower counter-rotating LFO plus tanh warmth, and Rate scales both rotor speeds.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L353-L366",
+          "version": "repo-lines-v1:sha256:9962de475361eb471bc6b95b22f8f1fc50a09dcbee54c1b26524af0891b5a17a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViYjhlZmM0ODBmMmNjZTUzMzFiOTBjMjVjMTAwNjkyZWEwYjM1ZDUzZjU3YjMyMWIzZTBjOGY3YWEyNWM5MDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxMjk1ZWFjMDllNjUwYzljMWI1NzI4YWZmYmMzYzE0YTUyODUyNDc0YThkN2ZkZThmMmU5YTcxZmEwYjZlMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2ZWRmNTIxOWNiOWNjZTQxYTAxMjg2OTA4ZDIwODk1NjQ0MjliMGNlNzYzZDcwZTBiOTY1NGQ5ODY2NzUxYWUifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L825-L884",
+          "version": "repo-lines-v1:sha256:4f7da361f7ef96955991d8f4cb49bf6b7ecb3197d160fd41b4a32b2f2ac73015:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1MjU2ZTZhMTRjYmU2ZDBhNWRjN2M0Zjc3ZTM1YzBlOTEzNzhmNzc5ZTM1MWU1YTViNjVkMTU2ZmQ2MTVjMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkM2RiYTczZDIyZjVhZTVkMjU0NzBkMDE2MzM5ZjUwZGYwZjM0ZDQ1ZTk3MGY1YzJiZTVmMTdmYzQ4Zjc1M2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhODcxMzRiN2VhYzUxZWI3ZDg2ZjFkZmU2Y2VjMWVlODgwNjFjYTMzNzRhNDkxNTQwMGRkNjNhY2Q2YmY5ZjgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_81e606c967dc43a49a41028d3d41eeb0",
+      "statement": "Shimmer's pitch-shift readers traverse one full ring revolution (psR_ = bufferSize_) of delay per revolution of samples at 2x (octave +12) and 1.5x (Color-gated fifth +7) read speed, so the sweep wrap is circularly continuous; its damped feedback gain 0.15..0.6 with a 4 kHz one-pole is always < 1, making the loop unconditionally stable.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L368-L390",
+          "version": "repo-lines-v1:sha256:82f1a1f09d5a9a7f5837ca4f31a1201be304484d8a77182ba2a8c1e3b1cc18dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZTYwZjgxZWExZTAwMGY3NGNmN2MzNjQzYTRmOWMzMmI2Mzk0YzQ4OGU4ODIzMDY3OWY5YzY2ZmU1YTg4MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc2YzhhYjU4OWU0MGJkNjk5ZDk0NmM1MGRjMzZiNzRkZWNhZDhmM2VkODA5OTcwM2VjY2QxYWFhNGEzYzdmZGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3YmU5YmUzNGQ2MmZlMzUzZTMzODIxODVhNzQ1MmRhZmEzN2VhNzg3MTQ0NzM5ODk3YTU1YTJjMjY0Y2JhMDQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L897-L950",
+          "version": "repo-lines-v1:sha256:0a2c14ab9fb6ecc2c2e03a47383aaa3519039488075dc6fc0220d86ff9eb74d8:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyNTAxOTIwYTk2YWFiM2IwMzEyZDVhZDA5NDdhMjg4ZDFiZTUyZTdkMGUzYjcyMzQ5NzllYmYxYzFmMTA1NjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjYWY1ZWRkYTJmYjIwNTQ1NWI1MWVlZmIxYWQ4ZmI3OGIxNjY0ZGE3OTNjMDdhMjYzZTQ5YmY0OWI2NTYwNDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI0ZWNhOTMyMjNiYThlYjliYjNmNGFmNzc4MTgzOWQ4ODkyMmU2NDU4OTc5NGNiNjJlNzNjYWVlOTc0MGVlNmIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d4a265b2b46c432c980572241abad173",
+      "statement": "Throaty folds a fixed offset into the wet centre so the read delay stays >= 4 samples behind the write head at every Delay/Depth (no sign inversion, no zero-crossing click) and its feedback is bipolar through Color (throFb_ = (Color - 0.5) * 1.4, |gain| <= 0.7 with ~5 kHz one-pole damping), giving hollow-negative to jet-resonance-positive comb flanging.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L253-L267",
+          "version": "repo-lines-v1:sha256:dcc9688481f216a6454cbd9d4181deeb78040733af3cd753cbaba309f5724a95:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmMGM5ZTE5ZGU1MjJkNTc5ZmViNjFlOTRjNjVmMmEwMzk2ZjE2MjM1YmY0OThkNTBkMGE4MzE3NTVhY2FkYWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5NWY1MjA0ZjFlNDAxYWMxM2QwYjhjZmYyNDhmZWNhMWQ3NTEwNGRhMWFlNzViN2ZhMDc1YWYwYjlmODUyNzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlNzc3NjdiZTQ1MDkyM2QzMGFjMDZlYWM4MzM5MmZhYWJkNTc0ZjgxNWQzYjI2Y2ZmYzM5Nzk3NmFkZGU5Y2IifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L392-L397",
+          "version": "repo-lines-v1:sha256:0ed3494e7582d0fde83b40e4831b587d2c1bab8435f72a41c2c3fc66eba6298d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjY3NzE0ZjFlODExZDg2NGUyMjJmN2E0MTY3OGJmN2FiOWU5NGE3NWNmYWIxMTBmYmZmMGM5OGFhNzk4ZTllMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWI4ZDJlZDJmNTFlNTBkNTlhZTg0NThiYTdlZmE5OGU2MDkxYzRkZWI1OWYzMjA2YjZmYmE0Zjk2YmI0N2RlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTI5NTk5YTY0MTU5MTgzODViNzBhMjJlYTIzYWMzNmUxODA1YzhmNzdmOWRhOTVlM2M5YjVjMTNiMTU2NzRkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjI5MmVkOTgzNGNmMDc2M2VhMGFmZGY0OWUxNTNiZTJjYjc1NmFmZWNjZmNlYTZiNmQzNWEzNzZjOWJmODY3NSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L965-L1030",
+          "version": "repo-lines-v1:sha256:67e2c8edb4c16e9002516418e44c2b31b4f5386b3830cff084f3ad139760b5a0:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3OThmZDlmMWE0MzFmZTBhMjk0NmNlMjlhY2ZhZTk5ZjFjYzFjMzQxY2IyODEzZDQxNTQ5MmZjMzgyMzRlMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzJjM2Y2Yjc5ZjFmN2VjYzE2NzI4M2U5MmYzYjY4NzcyYmI5ZTZmNmUwZjY2MTk2NjljYTk1Y2Y4OTA0NGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1YTQyYTBhYmYzNzRmMzkzNTZhYjdjYzhiMTk1NTYxZDhiNjQwYjNiODUwOTY2NTExZDFiNGMyYzRiNWViZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU0YjFhYTViZWUzMWU3MzI4YWQxZTkzMzA3YjhjY2RjZTI4NTFiNjM5MjY3YWMxMTQ0MzBjOTMxZTc5M2EwYTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf4e0311eac84db7a9001293374a30ac",
+      "statement": "The Wide kernel interleaves write and read per sample and feeds all 4 rings from ONE HP'd copy per sample (instead of pre-writing the whole block and filtering once per ring), eliminating the block-boundary discontinuity noise and keeping the quadrature taps on the same filtered signal.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L653-L705",
+          "version": "repo-lines-v1:sha256:ff2b05aaf52d0a11a67f340e3ebefc38c8b0e8ca96d4f656d508500ce5378bd4:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyMzg3MjQ4ZDE3ZTgxM2QwMmFlZmZmZTAxOGY5ZGJmYmI1ZGM4YzJiNzJiMmNhOTczOWQ0MzhmZmIxMjNiOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1NzA1YjAzNzY5ZmVlNDEyZjEwOGQzNmIyOTY0NTA5OTg5YTQzMjgyZThhMzU0ODZmYmVkMGNhNzA3ZGMwZjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkOWVlZGI2YzU2MjBmZjA2NmU0OWI1NDI0ZDFlMDc2MTAyYTNjY2FjNzRjNmMwMTQ3MjBlNDUwMTU2ZGQwZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8682e2de75d540a0b460239e312c52a7",
+      "statement": "Deep's inter-stage feedback reads deepFbMem_ (the previous sample's output kept on the object across process() calls) instead of a block-local (i > 0) gate that cut the recirculated signal at every block boundary and re-read the step as a discontinuity.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp#L575-L600",
+          "version": "repo-lines-v1:sha256:d5b301a4d0d71b53da4f16c4fdcfdcc0bef976d1eed864cfa59f2db18445f087:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExMzEzOThlOGM4NTI2ZjMxZWQ0YmUzNDVkNzY1ODMwMzk0MGZlZjA3MTY1OTQ1NWJlZDQ4YTc1MTlmZjk2MzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjU2MDVhZWIzMmRlOGQ0OTMwZTFiMDZjYmUxMWJkZmMxYjE2NDljZDQ0NGY5MDNmNTI1YTBmNDc1NGZjM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4NzY3NTIwYzg4OWVjY2ZlNzNlMDg5MWMzYTYxZDc2ZDMzYjBkMGMzNTZjNzcwMDVhMjcxMmE4MDBmYzc2NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3NmFlNGRkNGE0OTAxMWY5YTFiOTUwMzU2MWNkZDViOWE3YTdlZmFiYWY5NGQ4OGI3NjBmMmZkN2M1MmVkMTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_53dddd988084493897593134ac9af16b",
+      "statement": "NodeView::openModeMenu presents the 10 studioChorus modes as a 3-column family menu -- Digital (Standard/Subtle/Deep/Wide/Ensemble), Analog (Vintage/Rotary), Studio FX (Organic/Shimmer/Throaty) -- in the Rack Reverb family-column layout, and each item loads the presetForMode values through setBlockParam.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3231-L3252",
+          "version": "repo-lines-v1:sha256:42f91a494f476498b89c28a8bff293e9c8e9605b968cb83308cff4acfa706758:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBjYWIxYjFkNmRiYjc4ZGE4NDY3ZjRlNDI1ODM2ZGQ3MDQ3YzYyYjYwYzE0MWU3NjA3Y2NmMjMxYzNjMzk4NWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5OTQ0N2E5NTZjZmIxZjZiMjQ3Y2MzYTRjMWVhNTM1YmY2NWQ5ZDIyZjE1MDk1OTY4MDNkNTQ0MjVhOTdiZWIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-04T19:10:27.416Z"
+    "at": "2026-12-04T22:00:05.040Z"
   }
 }

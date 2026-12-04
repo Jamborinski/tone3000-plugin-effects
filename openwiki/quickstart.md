@@ -276,8 +276,8 @@ is available on this machine for smoke-testing the staged exe.
   read + 1-pole LP, 13 params, a node-strip 7x2 face with M1/M2 voice toggles,
   and a Lucide June-60 icon; see
   `openwiki/systems/june-chorus.md`), the single-engine
-  `effects/chorus/StudioChorus.h` (a modulated-delay stereo chorus ported from
-  the Choroboros "Classic" Lagrange-5th engine — 6 genuinely distinct topologies
+  `effects/chorus/StudioChorus.h` (a modulated-delay stereo chorus with a
+  Lagrange 5th-order fractional-delay read — 6 genuinely distinct topologies
   (Standard/Subtle/Deep/Vintage/Wide/Ensemble), 12 stored params including the
   Delay and HPF knobs, a reverb-style preset-loader mode interface, and a
   dedicated ce-chorus icon; see `openwiki/systems/studio-chorus.md`))
@@ -301,7 +301,7 @@ is available on this machine for smoke-testing the staged exe.
   M1/M2 voice toggles, the mono-chain vs stereo-lane law, the M/S width, and the
   Lucide June-60 icon) and its chain/UI integration.
 - **Studio Chorus block** — `openwiki/systems/studio-chorus.md`: the
-  modulated-delay stereo chorus (Choroboros "Classic" Lagrange-5th port) with 6
+  modulated-delay stereo chorus (Lagrange 5th-order fractional-delay read) with 6
   genuinely distinct DSP topologies (Standard/Subtle/Deep/Vintage/Wide/
   Ensemble), 12 stored params (incl. the new Delay 2-35 ms and HPF 20-500 Hz
   knobs), the reverb-style preset-loader mode combo, click-free mode switching,
