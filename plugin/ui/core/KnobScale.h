@@ -1832,6 +1832,32 @@ inline const KnobScale& tapeEchoRateMs() {
   }();
   return s;
 }
+// Studio Chorus Rate face: the chorus LFO rate, a log map over 0.01..20 Hz
+// (the 0..1 stored value the engine reads); the readout says the Hz.
+inline const KnobScale& studioChorusRate() {
+  static const KnobScale s = detail::makeLogScale(0.01, 20.0, "Hz", 2);
+  return s;
+}
+// Studio Chorus Tone face: the chorus input high-pass, a log map over
+// 80..8000 Hz (the 0..1 stored value the engine reads); the readout says the
+// Hz.
+inline const KnobScale& studioChorusTone() {
+  static const KnobScale s = detail::makeLogScale(80.0, 8000.0, "Hz", 0);
+  return s;
+}
+// Studio Chorus Delay face: the base/centre delay, a log map over 2..35 ms
+// (the 0..1 stored value the engine reads: 2*17.5^u ms); the readout says the
+// ms. 0.5 lands on ~8 ms (the natural chorus centre).
+inline const KnobScale& studioChorusDelay() {
+  static const KnobScale s = detail::makeLogScale(2.0, 35.0, "ms", 0);
+  return s;
+}
+// Studio Chorus HPF face: the wet low-cut, a log map over 20..500 Hz (the 0..1
+// stored value the engine reads); 0 = 20 Hz = bypass. The readout says the Hz.
+inline const KnobScale& studioChorusHpf() {
+  static const KnobScale s = detail::makeLogScale(20.0, 500.0, "Hz", 0);
+  return s;
+}
 // Rack Delay Time face: a continuous 20-400 ms delay time stored as the 0..1
 // normalised value the engine reads; the readout says the ms.
 inline const KnobScale& rackDelayTime() {

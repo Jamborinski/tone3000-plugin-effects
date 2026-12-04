@@ -1011,7 +1011,7 @@ TEST(ProcessorTest, ConvIrTypeSeededOnLiveLoad) {
 
   const juce::File stereo = makeFixedIrWav();  // 2 channels
   ASSERT_TRUE(stereo.existsAsFile());
-  loadAndCheck(stereo, 2, 1.0);  // stereo -> width full (convWidthStereo default)
+  loadAndCheck(stereo, 2, 0.5);  // stereo -> width native (convWidthStereo default, scheme (a))
 }
 
 TEST(ProcessorTest, ConvIrLoadResetsTrimWindowAndTime) {

@@ -75,6 +75,8 @@ enum class Key {
   addEffectsCatUtility, addEffectsCatDelays, addEffectsCatReverb,
   addEffectsCatModulation, addEffectsCatDynamics, addEffectsCatDrive,
   addEffectsCatAmp,
+  // Studio Chorus (the 10-knob studio chorus engine)
+  addEffectStudioChorus, effectStudioChorus, studioChorusMode, studioChorusRate, studioChorusDepth, studioChorusOffset, studioChorusWidth, studioChorusColor, studioChorusTone, studioChorusInput, studioChorusOutput, studioChorusDelay, studioChorusHpf, studioChorusPan,
 };
 
 // The (touch-reworded when applicable) copy for a key.

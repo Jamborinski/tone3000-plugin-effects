@@ -127,11 +127,11 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
 
   if (isStereo) {
     buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_, delayMs2_, delayMs3_);
-    // Stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's Width):
-    // width=1 passes the stereo image through unchanged (the default; the
-    // guard keeps it bit-identical to the no-width original), width=0 collapses
-    // to the mono mid on both channels.
-    const float w = static_cast<float>(params_.width);
+    // Stereo WIDTH of the wet (M/S fold, scheme (a): 0 = mono, 0.5 = native,
+    // 1 = extended 2x side). w = 2*width, so the guard (w != 1.0) skips the
+    // fold exactly at width=0.5 (native) -- bit-identical to the no-width
+    // original; width=0 collapses to the mono mid on both channels.
+    const float w = 2.0f * static_cast<float>(params_.width);
     if (w != 1.0f) {
       for (int i = 0; i < numSamples; ++i) {
         const float l = outL[i], r = outR[i];

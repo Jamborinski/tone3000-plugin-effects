@@ -450,7 +450,10 @@ juce::AudioBuffer<float> ConvolutionReverb::exportKernel(double targetRate,
 
   // 3. BAKE the linear live stages into the kernels.
   const int irCh = (rawCh_ >= 2) ? 2 : 1;
-  const float width = static_cast<float>(juce::jlimit(0.0, 1.0, params_.width));
+  // width = 2*param (scheme (a)), the SAME scale as the live process() path,
+  // so a re-imported baked IR reproduces the live fold/spread exactly (the
+  // `width >= 1.0` native skip below lands at param 0.5).
+  const float width = 2.0f * static_cast<float>(juce::jlimit(0.0, 1.0, params_.width));
   const float gain = static_cast<float>(
       std::pow(10.0, static_cast<double>(gainToDb(params_.gain)) / 20.0));
 
@@ -752,15 +755,20 @@ void ConvolutionReverb::process(juce::AudioBuffer<float>& buffer) {
     //    swap-fade weight. Mono buffers (dual-mono / stereo-mode lane) have
     //    no second ear to fold -- gain only (JUCE convolves the L kernel
     //    on the single channel).
-    const float width = static_cast<float>(params_.width);
+    // width = 2*param (scheme (a): 0 = mono, 0.5 = native, 1 = extended 2x
+    // side). Both the M/S fold and the mono-IR Haas spread use this scale, so
+    // the default (param 0.5 -> width 1.0) is bit-identical to the old
+    // width=1.0 native default.
+    const float width = 2.0f * static_cast<float>(params_.width);
     const float fadeW = fading ? fade : 1.0f;
     float* w0 = buffer.getWritePointer(0);
     float* w1 = (ch > 1) ? buffer.getWritePointer(1) : nullptr;
     if (w1 != nullptr && rawCh_ <= 1 && haasCap_ > 0) {
       // Mono IR: the wet is identical both ears, so the M/S fold folds
       // nothing -- instead Width SPREADS the output (Haas pair): a fixed
-      // interaural difference of the wet, depth = Width * kHaasDepth
-      // (0 = mono center, 1 = full spread). The ring persists across blocks.
+      // interaural difference of the wet, depth = width * kHaasDepth
+      // (width = 2*param: 0 = mono center, 1.0 at the 0.5 native default =
+      // full spread). The ring persists across blocks.
       for (int i = 0; i < n; ++i) {
         const float g = gainSmoother_.getNextValue() * fadeW;
         const float v = w0[i];
@@ -886,7 +894,7 @@ void ConvolutionReverb::process(juce::AudioBuffer<float>& buffer) {
     const float weight = 1.0f - fade;
     const float gainD = weight *
         std::pow(10.0f, static_cast<float>(gainToDb(dyingParams_.gain)) / 20.0f);
-    const float widthD = static_cast<float>(dyingParams_.width);
+    const float widthD = 2.0f * static_cast<float>(dyingParams_.width);
     float* d0 = fadeOutBuf_.getWritePointer(0);
     float* o0 = buffer.getWritePointer(0);
     if (ch > 1) {

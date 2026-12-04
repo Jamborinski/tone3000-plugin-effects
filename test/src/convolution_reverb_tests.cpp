@@ -881,7 +881,7 @@ TEST(ConvolutionReverb, ModTapSmoothingLaw) {
     fx->setModTapTauForTest(tapTau);
     ConvolutionReverb::Params p;
     p.gain = 1.0;
-    p.width = 1.0;
+    p.width = 0.5;  // native wet (scheme (a): 0.5 = native; the old width=1.0 native)
     p.mod = modOn ? 1.0 : 0.0;
     fx->setParams(p);
     return fx;
@@ -932,9 +932,9 @@ TEST(ConvolutionReverb, ModTapSmoothingLaw) {
   // bit-identical to the mod-ON pass's wet), then the mod stage is zeroed
   // and the same engine renders with mod ON.
   ConvolutionReverb::Params noMod;
-  noMod.gain = 1.0; noMod.width = 1.0; noMod.mod = 0.0;
+  noMod.gain = 1.0; noMod.width = 0.5; noMod.mod = 0.0;
   ConvolutionReverb::Params onMod;
-  onMod.gain = 1.0; onMod.width = 1.0; onMod.mod = 1.0;
+  onMod.gain = 1.0; onMod.width = 0.5; onMod.mod = 1.0;
   const auto baseRaw = [&] {
     fRaw->setParams(noMod);
     const auto off = run(*fRaw);
@@ -1016,7 +1016,7 @@ TEST(ConvolutionReverb, TwoFreshEnginesSameModLayer) {
                     std::array<std::vector<float>, 2>* out) {
     ConvolutionReverb::Params p;
     p.gain = 1.0;
-    p.width = 1.0;
+    p.width = 0.5;  // native wet (scheme (a): 0.5 = native; the old width=1.0 native)
     p.mod = modOn;
     fx.setParams(p);
     out->at(0).clear();
@@ -1266,10 +1266,11 @@ TEST(ConvolutionReverb, MonoIrWidthFullDepth) {
   ASSERT_TRUE(fx.loadBuffer(ir, 48000.0));
   fx.prepare(48000.0);
   ConvolutionReverb::Params p;
-  p.width = 1.0;
+  p.width = 0.5;  // native full spread (scheme (a): 0.5 = native, the old width=1.0 full spread)
   fx.setParams(p);
   // Steady-state constant input: the wet is then exactly constant, so
-  // L = w(1+depth), R = w(1-depth) -> (L-R)/(L+R) = kHaasDepth.
+  // L = w(1+depth), R = w(1-depth) -> (L-R)/(L+R) = kHaasDepth at the native
+  // full spread (width=0.5 -> internal width 1.0 -> depth = 1.0 * kHaasDepth).
   juce::AudioBuffer<float> b(2, 64);
   for (int k = 0; k < 12; ++k) {
     for (int i = 0; i < 64; ++i) {
@@ -1946,7 +1947,7 @@ TEST(ConvolutionExport, MonoHaasSpreadBaked) {
   for (int i = 0; i < n; ++i) mono.setSample(0, i, std::exp(-0.01f * i));
   ASSERT_TRUE(fx.loadBuffer(mono, 48000.0));
   ConvolutionReverb::Params p;
-  p.width = 1.0;
+  p.width = 0.5;  // native (scheme (a): internal width 1.0 = the old width=1.0 full spread)
   fx.setParams(p);
   PumpSettle(fx);
   const auto ir = fx.exportKernel(48000.0, nullptr);

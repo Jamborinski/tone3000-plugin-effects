@@ -21,6 +21,8 @@ const Kind kKindStudioDelay = {juce::Colour(100, 220, 180), nodeKindGlyph("studi
 const Kind kKindBbdDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("bbdDelay"), "BBD Delay"};
 // Tape Echo: the delay family colour (like BBD Delay) with its own glyph.
 const Kind kKindTapeEcho = {juce::Colour(62, 207, 142), nodeKindGlyph("tapeEcho"), "Tape Echo"};
+// Studio Chorus: the modulation family colour (like Chorus) with its own glyph.
+const Kind kKindStudioChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("studioChorus"), "Studio Chorus"};
 // June Chorus: the modulation family colour (like Chorus) with its own glyph.
 const Kind kKindJuneChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("juneChorus"), "June Chorus"};
 // BBD Chorus: a distinct teal/cyan of its own (not the June Chorus blue, not
@@ -71,6 +73,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "studioDelay") return kKindStudioDelay;
   if (effectKind == "bbdDelay") return kKindBbdDelay;
   if (effectKind == "tapeEcho") return kKindTapeEcho;
+  if (effectKind == "studioChorus") return kKindStudioChorus;
   if (effectKind == "juneChorus") return kKindJuneChorus;
   if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;

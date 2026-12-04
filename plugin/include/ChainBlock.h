@@ -20,6 +20,7 @@
 #include "PresetCalibration.hpp"
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
+#include "effects/chorus/StudioChorus.h"
 #include "effects/junechorus/JuneChorus.h"
 #include "effects/bbdchorus/BbdChorus.h"
 #include "effects/rackdelay/RackDelay.h"
@@ -46,7 +47,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -70,6 +71,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::BbdChorus) return "bbdChorus";
   if (kind == EffectKind::RackDelay) return "rackDelay";
   if (kind == EffectKind::RackReverb) return "rackreverb";
+  if (kind == EffectKind::StudioChorus) return "studioChorus";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -95,6 +97,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "bbdChorus") return EffectKind::BbdChorus;
   if (s == "rackDelay") return EffectKind::RackDelay;
   if (s == "rackreverb") return EffectKind::RackReverb;
+  if (s == "studioChorus") return EffectKind::StudioChorus;
   return EffectKind::Delay;
 }
 
@@ -629,7 +632,7 @@ struct ChainBlock {
   double tapeEchoSpringDecay = 0.8; // 0..1 -> SpringReverb resonance (decay/feedback)
   double tapeEchoSpringDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
-  double tapeEchoWidth = 1.0;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double tapeEchoWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE: 0.5 = 0 %, 0 = -3 % (fast), 1 = +3 % (slow)
   TapeEcho::Params tapeEchoParams() const {
   // ORDER MUST MATCH TapeEcho::Params exactly (positional): {head1, head2,
@@ -644,6 +647,29 @@ struct ChainBlock {
       tapeEchoReverbPan, tapeEchoDwell, tapeEchoSpringSize,
       tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse,
       tapeEchoWidth, tapeEchoDetune};
+  }
+  // StudioChorus (EffectKind::StudioChorus): the studio chorus block (see
+  // effects/chorus/StudioChorus.h). All params normalised 0..1.
+  // ORDER MUST MATCH StudioChorus::Params (positional).
+  int studioChorusMode = 0;        // 0..5 (StudioChorus::kNumModes); preset loader
+  double studioChorusRate = 0.30;    // 0..1 LFO rate
+  double studioChorusDepth = 0.5;    // 0..1 modulation depth
+  double studioChorusOffset = 0.5;   // 0..1 base delay offset
+  double studioChorusWidth = 0.70;   // 0..1 stereo width
+  double studioChorusColor = 0.5;    // 0..1 tone color
+  double studioChorusTone = 0.5;     // 0..1 brightness/tone
+  double studioChorusInput = 0.5;    // 0..1 input gain
+  double studioChorusOutput = 0.5;   // 0..1 output gain
+  double studioChorusPan = 0.5;      // 0..1 pan
+  double studioChorusDelay = 0.50;   // 0..1 -> 2..35 ms (log) base/centre delay
+  double studioChorusHpf = 0.0;      // 0..1 -> 20..500 Hz (log) wet HPF (0 = bypass)
+  StudioChorus::Params studioChorusParams() const {
+    // ORDER MUST MATCH StudioChorus::Params exactly (positional): {mode, rate,
+    //  depth, offset, width, color, tone, input, output, pan, delay, hpf}.
+    return {studioChorusMode, studioChorusRate, studioChorusDepth,
+            studioChorusOffset, studioChorusWidth, studioChorusColor,
+            studioChorusTone, studioChorusInput, studioChorusOutput,
+            studioChorusPan, studioChorusDelay, studioChorusHpf};
   }
   // JuneChorus (EffectKind::JuneChorus): the dual-voice studio chorus (see
   // JuneChorus.h). All params normalised 0..1; the rates are a straight-Hz
@@ -723,7 +749,7 @@ struct ChainBlock {
   double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (=20 Hz hi-fi default)
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
   double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi default)
-  double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double rackDelayWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 is OFF by default so sonically inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
@@ -768,7 +794,7 @@ struct ChainBlock {
   double rackReverbDark = 0.16667;         // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
   double rackReverbHp = 0.0;               // 0..1 -> out HP 20..500 Hz (hi-fi default: 20 Hz)
   double rackReverbDrive = 0.0;              // 0..1 -> +0..+12 dB
-  double rackReverbWidth = 1.0;              // 0..1 M/S fold (1 = stock)
+  double rackReverbWidth = 0.5;              // 0..1 M/S fold (0 = mono, 0.5 = native stereo, 1 = extended)
   double rackReverbRate48 = 1.0;             // 0/1 -> 24k/48k internal (1 = 48 kHz hi-fi default)
   double rackReverbModRate = 0.05;           // 0.01..1.0 Hz (real-unit)
   double rackReverbModDepth = 0.0;           // 0..1, 0 = off (stock)
@@ -964,11 +990,12 @@ struct ChainBlock {
   double convGain = 0.5;    // 0..1 stored; conv WET level, 0.5 = 0 dB (hidden knob post
                             //    dry/wet split; driven only by state migration/presets)
   double convDry = 0.5;     // 0..1 stored; conv DRY-path level, 0.5 = 0 dB (the "Dry" knob)
-  double convWidth = 1.0;   // 0..1 (the ACTIVE stereo width; seeded from
+  double convWidth = 0.5;   // 0..1 (the ACTIVE stereo width; scheme (a): 0 = mono,
+                            //          0.5 = native, 1 = extended; seeded from
                             //          convWidthMono or convWidthStereo
                             //          on IR load based on the IR type)
   double convWidthMono = 0.0;   // stored width for MONO IRs -- "off" by default
-  double convWidthStereo = 1.0; // stored width for STEREO IRs -- full by default
+  double convWidthStereo = 0.5; // stored width for STEREO IRs -- native by default
   // The IR's type (1 = mono, 2 = stereo, folded quad = 2). Seeded on IR
   // load from the engine's rawChannelCount(); the active width is read
   // from the matching stored slot (mono -> convWidthMono,
@@ -987,7 +1014,7 @@ struct ChainBlock {
     else if (convIrChannels == 1)
       convWidth = convWidthMono;
     else
-      convWidth = 1.0; // no IR -> neutral (the engine is silenced anyway)
+      convWidth = 0.5; // no IR -> neutral/native (the engine is silenced anyway)
   }
   /** On user change: save the new width into BOTH the active slot (the UI)
       AND the storage slot matching the current IR type. */
@@ -1069,6 +1096,7 @@ struct ChainBlock {
   StudioReverb studioReverb;
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
+  StudioChorus studioChorus;
   JuneChorus juneChorus;
   BbdChorus bbdChorus;
   RackDelay rackDelay;

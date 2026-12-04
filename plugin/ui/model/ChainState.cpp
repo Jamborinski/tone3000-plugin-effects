@@ -227,8 +227,24 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoSpringDecay = num(v["params"], "tapeEchoSpringDecay", 0.8);
     item.tapeEchoSpringDark = num(v["params"], "tapeEchoSpringDark", 0.65);
     item.tapeEchoSpringDiffuse = num(v["params"], "tapeEchoSpringDiffuse", 0.60);
-    item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 1.0);
+    item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 0.5);
     item.tapeEchoDetune = num(v["params"], "tapeEchoDetune", 0.5);
+    // Studio Chorus block controls: all 0..1 (mirrors ChainBlock.h) so the
+    // displayed knob values survive UiClock resync.
+    item.studioChorusMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(StudioChorus::kNumModes) - 1.0,
+        num(v["params"], "studioChorusMode", 0)));
+    item.studioChorusRate = num(v["params"], "studioChorusRate", 0.30);
+    item.studioChorusDepth = num(v["params"], "studioChorusDepth", 0.5);
+    item.studioChorusOffset = num(v["params"], "studioChorusOffset", 0.5);
+    item.studioChorusWidth = num(v["params"], "studioChorusWidth", 0.70);
+    item.studioChorusColor = num(v["params"], "studioChorusColor", 0.5);
+    item.studioChorusTone = num(v["params"], "studioChorusTone", 0.5);
+    item.studioChorusInput = num(v["params"], "studioChorusInput", 0.5);
+    item.studioChorusOutput = num(v["params"], "studioChorusOutput", 0.5);
+    item.studioChorusPan = num(v["params"], "studioChorusPan", 0.5);
+    item.studioChorusDelay = num(v["params"], "studioChorusDelay", 0.50);
+    item.studioChorusHpf = num(v["params"], "studioChorusHpf", 0.0);
     // June Chorus block controls: 0..1 fractions (the rates are a straight-Hz
     // face, mirroring ChainBlock.h) so the displayed knob values survive
     // UiClock resync.
@@ -269,7 +285,7 @@ ChainItem parseItem(const juce::var& v) {
     item.rackDelayHigh = num(v["params"], "rackDelayHigh", 0.0);
     item.rackDelayDark = num(v["params"], "rackDelayDark", 0.7);
     item.rackDelayBits = num(v["params"], "rackDelayBits", 3.0);
-    item.rackDelayWidth = num(v["params"], "rackDelayWidth", 1.0);
+    item.rackDelayWidth = num(v["params"], "rackDelayWidth", 0.5);
     item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 294.0 / 1490.0);
     item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 1.0);
     // Back-compat: pre-button saves carry no property -> tap1 ON (1), tap2
@@ -331,7 +347,7 @@ ChainItem parseItem(const juce::var& v) {
     item.rackReverbDark = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDark", 0.16667));
     item.rackReverbHp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHp", 0.0));
     item.rackReverbDrive = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDrive", 0.0));
-    item.rackReverbWidth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbWidth", 1.0));
+    item.rackReverbWidth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbWidth", 0.5));
     item.rackReverbRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbRate48", 1.0));
     item.rackReverbModRate = juce::jlimit(0.01, 1.0, num(v["params"], "rackReverbModRate", 0.05));
     item.rackReverbModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbModDepth", 0.0));
@@ -498,9 +514,9 @@ ChainItem parseItem(const juce::var& v) {
     // Convolution block controls (params) + loaded IR name (block top level).
     item.convGain = num(v["params"], "convGain", 0.5);
     item.convDry = num(v["params"], "convDry", 0.5);
-    item.convWidth = num(v["params"], "convWidth", 1.0);
+    item.convWidth = num(v["params"], "convWidth", 0.5);
     item.convWidthMono = num(v["params"], "convWidthMono", 0.0);
-    item.convWidthStereo = num(v["params"], "convWidthStereo", 1.0);
+    item.convWidthStereo = num(v["params"], "convWidthStereo", 0.5);
     item.convIrChannels = (int)num(v["params"], "convIrChannels", 0);
     item.convStartS = num(v["params"], "convStartS", 0.0);
     item.convEndS = num(v["params"], "convEndS", 0.0);

@@ -617,10 +617,12 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         earlyPattern_, earlyStyle_, earlyLevel_, lateLevel_, baseDelayMs_,
         inLoopHpA_, wetTrim_, fdnLevel_, shimmerLevel_, hallTankLevel_,
         springLevel_, fillLevel_);
-    // Stereo WIDTH of the wet (M/S fold, mirrors RackDelay.cpp): width=1
-    // passes the stereo image through unchanged (the default; the guard keeps
-    // it bit-identical), width=0 collapses to the mono mid on both channels.
-    const float w = static_cast<float>(params_.width);
+    // Stereo WIDTH of the wet (M/S fold, mirrors RackDelay.cpp), extended
+    // mono->stereo->extended scheme: width 0..1 maps to side gain 0..2, with
+    // noon (width=0.5) = native stereo (w==1.0 -- the guard skips the fold
+    // there, keeping the default bit-identical), width=0 collapses to the
+    // mono mid on both channels, width=1 extends to 2x side gain.
+    const float w = static_cast<float>(2.0 * params_.width);
     if (w != 1.0f) {
       for (int i = 0; i < n; ++i) {
         const float l = outL[i], r = outR[i];

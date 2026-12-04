@@ -60,7 +60,7 @@ class RackReverb {
     double bits = 3.0;            // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi stock)
     double noise = 0.0;           // 0..1 dither floor, 0 = shaped/clean floor (default), 1 = full 12-bit TPDF floor
     double drive = 0.0;           // 0..1 -> +0..+12 dB
-    double width = 1.0;           // 0..1 M/S fold (1 = stock)
+    double width = 0.5;           // 0..1 M/S fold (0 = mono, 0.5 = native stereo, 1 = extended)
     double rate48 = 1.0;          // 0/1 -> 24k/48k internal (1 = 48 kHz hi-fi stock)
     double modRate = 0.05;        // 0.01..1.0 Hz (real-unit, like rackDelayModRate)
     double modDepth = 0.0;        // 0..1, 0 = off (stock)

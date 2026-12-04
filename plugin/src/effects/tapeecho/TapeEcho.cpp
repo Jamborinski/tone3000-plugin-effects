@@ -339,12 +339,13 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // Safety clamp (the regeneration loop may self-oscillate at the top).
     wetL = std::isfinite(wetL) ? juce::jlimit(-10.0f, 10.0f, wetL) : 0.0f;
     wetR = std::isfinite(wetR) ? juce::jlimit(-10.0f, 10.0f, wetR) : 0.0f;
-    // Stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's Width):
-    // width=1 passes the stereo image through unchanged (the default; the
-    // guard keeps it bit-identical to the no-width original), width=0 collapses
-    // to the mono mid on both channels. Inert on a single (mono-lane) channel.
+    // Stereo WIDTH of the wet (M/S fold, scheme (a): 0 = mono, 0.5 = native,
+    // 1 = extended 2x side). w = 2*width, so the guard (w != 1.0) skips the
+    // fold exactly at width=0.5 (native) -- bit-identical to the no-width
+    // original; width=0 collapses to the mono mid on both channels. Inert on a
+    // single (mono-lane) channel.
     if (isStereo) {
-      const float w = static_cast<float>(params_.width);
+      const float w = 2.0f * static_cast<float>(params_.width);
       if (w != 1.0f) {
         const float m = 0.5f * (wetL + wetR);
         const float s = 0.5f * (wetL - wetR);

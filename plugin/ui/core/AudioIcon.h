@@ -92,6 +92,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::StudioCompressor) return audio_icons::kCompressor;  // the generic compressor art (no dedicated studio icon yet)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbd;  // the analog bucket-brigade delay stomp
   if (kind == EffectKind::TapeEcho) return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
+  if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorus;  // the dedicated ce-chorus art
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorus;  // the two-voice crossing-waves art
   if (kind == EffectKind::RackDelay) return audio_icons::kRackDelay;  // the dedicated 80s studio-rack delay art
   return nullptr;
@@ -140,6 +141,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Chorus) return audio_icons::kChorusNode;
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
   if (kind == EffectKind::BbdChorus) return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
+  if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorusNode;  // the dedicated ce-chorus node art
   if (kind == EffectKind::Tremolo) return audio_icons::kTremoloNode;
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
@@ -171,6 +173,7 @@ inline const char* audioNodeIconFor(const ChainBlock& block) {
 inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "delay") return custom_icons::kFxDelay;
   if (kind == "tapeEcho") return audio_icons::kSeDelayNode;
+  if (kind == "studioChorus") return audio_icons::kCeChorusNode;  // the dedicated ce-chorus node art
   if (kind == "rackDelay") return audio_icons::kRackDelayNode;
   if (kind == "studioDelay") return audio_icons::kDelayNode;
   if (kind == "bbdDelay") return audio_icons::kBbdNode;

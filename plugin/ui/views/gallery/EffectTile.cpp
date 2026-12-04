@@ -214,6 +214,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                            block.effectKind == "bbdDelay" ||
                            block.effectKind == "tapeEcho")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
+                             : (block.effectKind == "studioChorus")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // 10-knob face: Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF; Pan rides the node strip (the tapeEcho pan pattern)
                              : (block.effectKind == "juneChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
                              : (block.effectKind == "bbdChorus")
@@ -887,6 +889,65 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "studioChorus") {
+    // Studio chorus (see StudioChorus.h). The mode combo (header-left) is a
+    // PRESET LOADER: picking a character pushes its 9 param values into the
+    // continuous knobs (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Pan).
+    auto pushPreset = [this](int m) {
+      const auto p9 = StudioChorus::presetForMode(m);
+      this->services().chain.setBlockParam(blockId(), "studioChorusRate", p9.studioChorusRate);
+      this->services().chain.setBlockParam(blockId(), "studioChorusDepth", p9.studioChorusDepth);
+      this->services().chain.setBlockParam(blockId(), "studioChorusOffset", p9.studioChorusOffset);
+      this->services().chain.setBlockParam(blockId(), "studioChorusWidth", p9.studioChorusWidth);
+      this->services().chain.setBlockParam(blockId(), "studioChorusColor", p9.studioChorusColor);
+      this->services().chain.setBlockParam(blockId(), "studioChorusTone", p9.studioChorusTone);
+      this->services().chain.setBlockParam(blockId(), "studioChorusInput", p9.studioChorusInput);
+      this->services().chain.setBlockParam(blockId(), "studioChorusOutput", p9.studioChorusOutput);
+      this->services().chain.setBlockParam(blockId(), "studioChorusDelay", p9.studioChorusDelay);
+      this->services().chain.setBlockParam(blockId(), "studioChorusHpf", p9.studioChorusHpf);
+      this->services().chain.setBlockParam(blockId(), "studioChorusPan", p9.studioChorusPan);
+      this->block_.studioChorusRate = p9.studioChorusRate;
+      this->block_.studioChorusDepth = p9.studioChorusDepth;
+      this->block_.studioChorusOffset = p9.studioChorusOffset;
+      this->block_.studioChorusWidth = p9.studioChorusWidth;
+      this->block_.studioChorusColor = p9.studioChorusColor;
+      this->block_.studioChorusTone = p9.studioChorusTone;
+      this->block_.studioChorusInput = p9.studioChorusInput;
+      this->block_.studioChorusOutput = p9.studioChorusOutput;
+      this->block_.studioChorusDelay = p9.studioChorusDelay;
+      this->block_.studioChorusHpf = p9.studioChorusHpf;
+      this->block_.studioChorusPan = p9.studioChorusPan;
+    };
+    for (int m = 0; m < StudioChorus::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Mode: ") + StudioChorus::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, StudioChorus::kNumModes - 1, block_.studioChorusMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this, pushPreset] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "studioChorusMode", (double)m);
+        this->block_.studioChorusMode = m;
+        pushPreset(m);
+      }
+    };
+    modeCombo_.setHelpText(help::text(help::Key::studioChorusMode));
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Mode: ") + StudioChorus::modeName(juce::jlimit(
+          0, StudioChorus::kNumModes - 1, block_.studioChorusMode)));
+      modeCycle_.onClick = [this, pushPreset] {
+        const int nm = (this->block_.studioChorusMode + 1) % StudioChorus::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "studioChorusMode", (double)nm);
+        this->block_.studioChorusMode = nm;
+        pushPreset(nm);
+        modeCycle_.setButtonText(juce::String("Mode: ") + StudioChorus::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "springReverb") {
     // 2-mode spring reverb (see SpringReverb.h). The mode combo drives
     // springReverbMode; the knobs (Size/Resonance/Damp/Couple/Spread/Pitch/
@@ -1110,12 +1171,14 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
+  const bool isStudioChorus = block_.effectKind == "studioChorus";
   const bool isJuneChorus = block_.effectKind == "juneChorus";
   const bool isBbdChorus = block_.effectKind == "bbdChorus";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
            : isTapeEcho ? "Tape Echo"
+           : isStudioChorus ? "Studio Chorus"
            : isJuneChorus ? "June Chorus"
            : isBbdChorus ? "BBD Chorus"
            : isOverdrive ? "Overdrive"
@@ -1132,6 +1195,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isBbdDelay ? help::Key::effectBbdDelay
                   : isJuneChorus ? help::Key::effectJuneChorus
                   : isBbdChorus ? help::Key::effectBbdChorus
+                  : isStudioChorus ? help::Key::effectStudioChorus
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
                   : isRackReverb ? help::Key::effectRackReverb
@@ -2088,6 +2152,8 @@ void EffectTile::resized() {
     spaceToggle_.setBounds(W - 14 - 120 - 8 - 78, 44, 78, 26);
   } else if (delay && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+  else if ((block_.effectKind == "studioChorus") && !compact_)
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (block_.effectKind == "tapeEcho") {
     // Five H1/H2/H3/REV/Sync toggles where the mode selector was: the y=44
     // band on the full tile, the header icon slot on the compact tile. One
@@ -2191,6 +2257,8 @@ void EffectTile::resized() {
   const bool fetCompressorFull = fetCompressor && !compact_;
   const bool tapeEcho = (block_.effectKind == "tapeEcho");
   const bool tapeEchoFull = tapeEcho && !compact_;
+  const bool studioChorus = (block_.effectKind == "studioChorus");
+  const bool studioChorusFull = studioChorus && !compact_;
   const bool springReverbCompact = springReverb && compact_;
   const bool chorus = block_.effectKind == "chorus";
   const bool five = delay || compressor || reverb || chorus || (block_.effectKind == "tremolo") || (block_.effectKind == "convolution") || fetCompressor;
@@ -2209,7 +2277,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2319,6 +2387,18 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Input
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Bass
     knobE_.setBounds(x, row1Y, colW, knobH);               // Treble
+  } else if (studioChorusFull) {
+    // 7-col studioChorus face: row 1 = Mix | Rate(A) | Depth(B) | Delay(G) |
+    // Offset(C) | Width(D) | Color(E) (the ps list binds slots in order;
+    // In/Out bracket row 2 = In | Tone(sig) | HPF(H) | Input(mod) | Output(F)
+    // | [empty] | Out). Delay sits next to Depth.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rate
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
+    knobG_.setBounds(x, row1Y, colW, knobH); x += colW;    // Delay
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Offset
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Width
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Color
   } else if (juneChorusFull) {
     // 7-col june chorus face: row 1 = Mix | M1 Rate(A) | M1 Time(C) |
     // M2 Rate(B) | M2 Time(D) | Depth(G) | Width(I) (the ps list binds slots
@@ -2423,6 +2503,16 @@ void EffectTile::resized() {
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Rev
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Wow
     knobG_.setBounds(x, row2Y, colW, knobH);               // Age
+  } else if (studioChorusFull) {
+    // 7-col studioChorus face row 2: In | Tone(sig) | HPF(H) | Input(mod) |
+    // Output(F) | [empty] | Out (the ps list binds slots in order; In/Out
+    // bracket the row). The empty slot keeps Out at the 7th column (colW
+    // spacing); HPF sits next to Tone.
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Tone
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // HPF
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Input
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Output
+    x += colW;                                             // empty slot
   } else if (juneChorusFull) {
     // 7-col june chorus face row 2: In | M1 lvl(mod) | M1 Tone(E) | M2 lvl(F)
     // | M2 Tone(sig) | Fb(H) | Out (the ps list binds slots in order;

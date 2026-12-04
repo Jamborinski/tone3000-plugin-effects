@@ -145,7 +145,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::bbdDelayModRate},
         {&scales::fraction01(), "bbdDelayModDepth", "Mod", b.bbdDelayModDepth,
          help::Key::bbdDelayModDepth},
-        {&scales::fraction01(), "bbdDelayWidth", "Width", b.bbdDelayWidth,
+        {&scales::fraction01(), "bbdDelayWidth", "Spread", b.bbdDelayWidth,
          help::Key::bbdDelayWidth},
         {&scales::fraction01(), "bbdDelayGrain", "Grain", b.bbdDelayGrain,
          help::Key::bbdDelayGrain},
@@ -194,6 +194,38 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::tapeEchoReverbPan},
         {&scales::convWidth(), "tapeEchoWidth", "Width", b.tapeEchoWidth,
          help::Key::tapeEchoWidth},
+    };
+  if (k == "studioChorus")
+    return {
+        // 10-knob face (see StudioChorus.h): 0..1 fraction knobs, except
+        // Rate/Tone/Delay/HPF which ride the log scales (studioChorusRate/
+        // Tone/Delay/Hpf). List order: Rate/Depth/Offset/Width/Color/Tone/
+        // Input/Output/Delay/HPF/Pan. Pan is face-off (numParams_ caps the
+        // full tile at 10, so it rides the node strip -- the tapeEcho pan
+        // pattern).
+        {&scales::studioChorusRate(), "studioChorusRate", "Rate", b.studioChorusRate,
+         help::Key::studioChorusRate},
+        {&scales::fraction01(), "studioChorusDepth", "Depth", b.studioChorusDepth,
+         help::Key::studioChorusDepth},
+        {&scales::fraction01(), "studioChorusOffset", "Offset", b.studioChorusOffset,
+         help::Key::studioChorusOffset},
+        {&scales::fraction01(), "studioChorusWidth", "Width", b.studioChorusWidth,
+         help::Key::studioChorusWidth},
+        {&scales::fraction01(), "studioChorusColor", "Color", b.studioChorusColor,
+         help::Key::studioChorusColor},
+        {&scales::studioChorusTone(), "studioChorusTone", "Tone", b.studioChorusTone,
+         help::Key::studioChorusTone},
+        {&scales::fraction01(), "studioChorusInput", "Input", b.studioChorusInput,
+         help::Key::studioChorusInput},
+        {&scales::fraction01(), "studioChorusOutput", "Output", b.studioChorusOutput,
+         help::Key::studioChorusOutput},
+        {&scales::studioChorusDelay(), "studioChorusDelay", "Delay", b.studioChorusDelay,
+         help::Key::studioChorusDelay},
+        {&scales::studioChorusHpf(), "studioChorusHpf", "HPF", b.studioChorusHpf,
+         help::Key::studioChorusHpf},
+        // Pan: face-off (numParams_ caps the tile at 10); it rides the node strip.
+        {&scales::fraction01(), "studioChorusPan", "Pan", b.studioChorusPan,
+         help::Key::studioChorusPan},
     };
   if (k == "juneChorus")
     return {
@@ -442,7 +474,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioReverbHiCut},
         {&scales::fraction01(), "studioReverbTone", "Tone", b.studioReverbTone,
          help::Key::studioReverbTone},
-        {&scales::fraction01(), "studioReverbWidth", "Width", b.studioReverbWidth,
+        {&scales::fraction01(), "studioReverbWidth", "Spread", b.studioReverbWidth,
          help::Key::studioReverbWidth},
         {&scales::fraction01(), "studioReverbModRate", "ModRate", b.studioReverbModRate,
          help::Key::studioReverbModRate},

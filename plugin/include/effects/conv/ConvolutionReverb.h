@@ -235,7 +235,7 @@ class ConvolutionReverb {
     double preMs = 0.0;        // 0..100 wet pre-delay (ms)
     double gain = 0.5;         // 0..1 storage; 0.5 = 0 dB (+-24 dB span)
     double pitch = 0.5;        // 0..1 storage; 0.5 = unity (0.25x..4x length)
-    double width = 1.0;        // 0..1; 0 = mono mid, 1 = full stereo
+    double width = 0.5;        // 0..1; scheme (a): 0 = mono mid, 0.5 = native, 1 = extended (2x side)
     double startS = 0.0;       // trim window start, seconds of the raw IR
     double endS = 0.0;         // trim window end (0 = to the end)
     double fadeIn = 0.0;       // 0..1 fraction of the edited IR ramped in

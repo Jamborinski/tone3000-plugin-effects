@@ -203,6 +203,18 @@ std::vector<Shot> shots() {
          return i;
        },
        noKernel, false},
+      {"studioChorus", gallery::kTileSize, "Studio Chorus defaults (mode 0)",
+       [] { return effectItem("studioChorus"); }, noKernel, false},
+      {"studioChorus-shift", gallery::kTileSize,
+       "Studio Chorus shifted (mode 3, rate/depth up)",
+       [] {
+         auto i = effectItem("studioChorus");
+         i.studioChorusMode = 3;
+         i.studioChorusRate = 0.5;
+         i.studioChorusDepth = 0.7;
+         return i;
+       },
+       noKernel, false},
       {"fetComp-shift", gallery::kTileSize,
        "FET Compressor shifted (20:1, -6 dB re-base, warp 6 ms)",
        [] {

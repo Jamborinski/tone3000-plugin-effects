@@ -66,10 +66,10 @@ class TapeEcho {
     double springDecay = 0.8;// 0..1 -> SpringReverb resonance (decay/feedback)
     double springDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
     double springDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
-    // 0..1 stereo WIDTH of the wet (echo + spring returns; M/S fold, mirrors
-    // the conv reverb's Width): 0 = mono mid (L == R), 1 = the native stereo
-    // image unchanged. Inert on a single (mono-lane) channel.
-    double width = 1.0;
+    // 0..1 stereo WIDTH of the wet (echo + spring returns; M/S fold, scheme
+    // (a)): 0 = mono mid (L == R), 0.5 = the native stereo image unchanged,
+    // 1 = extended (2x side gain). Inert on a single (mono-lane) channel.
+    double width = 0.5;
     // 0..1 tape speed DETUNE: 0.5 = 0 % (true speed, bit-identical to the
     // pre-detune path), 0 = -3 % (fast/sharp), 1 = +3 % (slow/flat).
     // A DC offset on the delay-line read rate; the wobble rides on top of

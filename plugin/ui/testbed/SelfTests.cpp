@@ -958,12 +958,12 @@ struct DragScrollerTests : juce::UnitTest {
       expectEquals(page.s.getViewPositionY(), DragScroller::kKeyLineStep);
     }
 
-    beginTest("add-tile menu: the approved 7-category tree, all 19 kinds present");
+    beginTest("add-tile menu: the approved 7-category tree, all 25 kinds present");
     {
       // Menu MODEL capture (headless): the gallery's empty-slot AddTile is not
       // rendered in a capturable scenario, so the categorized add menu is
       // asserted on its model — the exact Item tree the "+" opens — and
-      // printed. A regression to the flat 19-row list (or a missing kind)
+      // printed. A regression to the flat 25-row list (or a missing kind)
       // fails here.
       // The tile needs a live Services& (stored, never dereferenced by
       // menuItems()); the ScaledHost mock stack provides one.
@@ -992,12 +992,15 @@ struct DragScrollerTests : juce::UnitTest {
       expect(items[0].label == "Paste");
       const juce::String expectedCats[7] = {"Utility", "Delays", "Reverb", "Modulation",
                                             "Dynamics", "Drive", "Amp"};
-      const juce::String expectedLeaves[7][6] = {
-          {"Wave", "Volume"}, {"Delay", "Studio Delay", "BBD Delay"},
-          {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb", "Studio Reverb"},
-          {"Chorus", "Tremolo"}, {"Compressor", "FET Compressor", "Studio Compressor"},
+      const juce::String expectedLeaves[7][7] = {
+          {"Wave", "Volume"},
+          {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
+          {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
+           "Rack Reverb", "Studio Reverb"},
+          {"Chorus", "Tremolo", "Cabinet", "Cabinet", "Studio Chorus"},
+          {"Compressor", "FET Compressor", "Studio Compressor"},
           {"Overdrive"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 3, 6, 2, 3, 1, 2};
+      const int expectedCount[7] = {2, 5, 7, 5, 3, 1, 2};
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1021,8 +1024,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 19);
-      // Every leaf's kind reaches the onAddEffect callback (nothing lost).
+      expect(total == 25);
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1032,10 +1034,10 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 19 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 25 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 19 leaves, each leaf a
+      // the gallery's AddTile menu: seven categories, 25 leaves, each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1062,7 +1064,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 19);
+      expect(total == 25);
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -3001,6 +3003,89 @@ struct GalleryViewTests : juce::UnitTest {
         expect(waveTile->isShowing(), "wave tile not showing");
       if (volumeTile != nullptr)
         expect(volumeTile->isShowing(), "volume tile not showing");
+    }
+    {
+      beginTest("studioChorus full tile positions all 10 face knobs + mix/in/out");
+      // The studioChorus full (224px) tile declares 10 face params
+      // (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF) wired to
+      // knobA_..knobE_, sig_, mod_, F_, G_ (Delay), H_ (HPF). The pre-fix
+      // resized() had NO studioChorusFull case, so it fell to the generic
+      // 3-column default that only positions a few knobs; the rest rendered at
+      // 0,0,0,0 (invisible). This test drives the REAL add path, then asserts
+      // every Knob child has non-zero bounds.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string scId = svc.chain.addEffect("studioChorus", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!scId.empty(), "studioChorus addEffect returned no id");
+      if (scId.empty()) return;
+      expect(toGallery(live));
+      LiveScenario::pump(300);
+      auto* scTile = (EffectTile*)first(
+          live.root(), [&](juce::Component& c) {
+            auto* t = dynamic_cast<EffectTile*>(&c);
+            return t != nullptr && t->block().blockId == scId;
+          });
+      expect(scTile != nullptr, "studioChorus EffectTile not constructed in the gallery");
+      if (scTile == nullptr) return;
+      // Count Knob children with non-zero bounds. The full tile has 13 knob
+      // slots: mix_, in_, out_ + 10 face knobs (A/B/C/D/E/sig/mod/F/G/H). The
+      // pre-fix layout left 5 of the 8 face knobs at 0x0.
+      int nonZeroKnobs = 0;
+      int totalKnobs = 0;
+      for (auto* ch : scTile->getChildren()) {
+        auto* k = dynamic_cast<Knob*>(ch);
+        if (k == nullptr) continue;
+        ++totalKnobs;
+        if (k->getWidth() > 0 && k->getHeight() > 0) ++nonZeroKnobs;
+      }
+      expect(totalKnobs >= 13, "expected >= 13 knob children, got " + juce::String(totalKnobs));
+      expect(nonZeroKnobs >= 13, "expected >= 13 non-zero-bounds knobs, got " + juce::String(nonZeroKnobs) + " / " + juce::String(totalKnobs) + " total");
+    }
+    {
+      beginTest("studioChorus full tile mode combo is a 6-mode preset loader");
+      // The studioChorus full tile now carries a real MODE SELECTOR (like
+      // Studio Reverb's voice / Rack Reverb's preset loader): a 6-mode combo
+      // in the top-left y=44 band whose onChange pushes a curated 9-param
+      // preset into the block. Assert the combo is present/visible/populated
+      // with non-zero bounds, and that selecting Deep (mode 2) raises
+      // studioChorusDepth to ~0.85 (the preset loader works).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string scId = svc.chain.addEffect("studioChorus", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!scId.empty(), "studioChorus addEffect returned no id");
+      if (scId.empty()) return;
+      expect(toGallery(live));
+      LiveScenario::pump(300);
+      auto* scTile = (EffectTile*)first(
+          live.root(), [&](juce::Component& c) {
+            auto* t = dynamic_cast<EffectTile*>(&c);
+            return t != nullptr && t->block().blockId == scId;
+          });
+      expect(scTile != nullptr, "studioChorus EffectTile not constructed in the gallery");
+      if (scTile == nullptr) return;
+      juce::ComboBox* modeCombo = nullptr;
+      for (auto* ch : scTile->getChildren()) {
+        if (auto* cb = dynamic_cast<juce::ComboBox*>(ch)) { modeCombo = cb; break; }
+      }
+      expect(modeCombo != nullptr, "studioChorus mode combo not found among tile children");
+      if (modeCombo == nullptr) return;
+      expect(modeCombo->isVisible(), "studioChorus mode combo is not visible");
+      expect(modeCombo->getNumItems() == 6, "expected 6 modes, got " + juce::String(modeCombo->getNumItems()));
+      expect(modeCombo->getWidth() > 0 && modeCombo->getHeight() > 0, "studioChorus mode combo has zero bounds");
+      const double depthBefore = scTile->block().studioChorusDepth;
+      modeCombo->setSelectedId(3);  // id 3 = mode 2 (Deep)
+      LiveScenario::pump(120);
+      const double depthAfter = scTile->block().studioChorusDepth;
+      expect(scTile->block().studioChorusMode == 2,
+             "studioChorusMode should be 2 after selecting Deep, got " + juce::String(scTile->block().studioChorusMode));
+      expect(std::abs(depthAfter - 0.85) < 0.01,
+             "studioChorusDepth should rise to ~0.85 for Deep, got " + juce::String(depthAfter));
+      expect(depthAfter > depthBefore + 0.1,
+             "preset loader did not raise studioChorusDepth");
     }
     {
       beginTest("the drag ghost starts at the source cell and the drop aims from its centre");

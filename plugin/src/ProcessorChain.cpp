@@ -1586,7 +1586,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double rackReverbDark = 0.16667;
     double rackReverbHp = 0.0;
     double rackReverbDrive = 0.0;
-    double rackReverbWidth = 1.0;
+    double rackReverbWidth = 0.5;
     double rackReverbRate48 = 1.0;
     double rackReverbModRate = 0.05;
     double rackReverbModDepth = 0.0;
@@ -1643,8 +1643,18 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double tapeEchoDwell = 0.7;
     double tapeEchoSpringSize = 0.8, tapeEchoSpringDecay = 0.8;
     double tapeEchoSpringDark = 0.65, tapeEchoSpringDiffuse = 0.60;
-    double tapeEchoWidth = 1.0;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+    double tapeEchoWidth = 0.5;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
     double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-3 %)
+
+    // StudioChorus (EffectKind::StudioChorus) -- studio chorus block. All stored 0..1.
+    int studioChorusMode = 0;       // 0..5 (StudioChorus::kNumModes); preset loader
+    double studioChorusRate = 0.30, studioChorusDepth = 0.5,
+        studioChorusOffset = 0.5;
+    double studioChorusWidth = 0.70, studioChorusColor = 0.5,
+        studioChorusTone = 0.5;
+    double studioChorusInput = 0.5, studioChorusOutput = 0.5,
+        studioChorusPan = 0.5;
+    double studioChorusDelay = 0.50, studioChorusHpf = 0.0;
 
     // JuneChorus (EffectKind::JuneChorus) -- dual-voice studio chorus. All
     // stored 0..1; the rates are a straight-Hz face (value = LFO Hz).
@@ -1673,7 +1683,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (20 Hz hi-fi default)
     double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
     double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (24-bit hi-fi default)
-    double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+    double rackDelayWidth = 0.5;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
     double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
     double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 OFF by default -> inert until enabled)
     double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
@@ -1744,9 +1754,9 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double reverbBuild = 0.0, reverbSpace = 0.0, reverbLoCut = 0.0;
     int reverbType0 = 0, reverbType1 = 0, reverbType2 = 0;
     int reverbType3 = 0, reverbType4 = 0, reverbType5 = 0;
-    double convGain = 0.5, convWidth = 1.0;
+    double convGain = 0.5, convWidth = 0.5;
     double convDry = 0.5;
-    double convWidthMono = 0.0, convWidthStereo = 1.0;
+    double convWidthMono = 0.0, convWidthStereo = 0.5;
     int convIrChannels = 0;  // 0 = none, 1 = mono, 2 = stereo (the IR type)
     double convStartS = 0.0, convEndS = 0.0;
     double convPitch = 0.5;
@@ -1974,6 +1984,18 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.tapeEchoSpringDiffuse = block->tapeEchoSpringDiffuse;
           row.tapeEchoWidth = block->tapeEchoWidth;
           row.tapeEchoDetune = block->tapeEchoDetune;
+          row.studioChorusMode = block->studioChorusMode;
+          row.studioChorusRate = block->studioChorusRate;
+          row.studioChorusDepth = block->studioChorusDepth;
+          row.studioChorusOffset = block->studioChorusOffset;
+          row.studioChorusWidth = block->studioChorusWidth;
+          row.studioChorusColor = block->studioChorusColor;
+          row.studioChorusTone = block->studioChorusTone;
+          row.studioChorusInput = block->studioChorusInput;
+          row.studioChorusOutput = block->studioChorusOutput;
+          row.studioChorusPan = block->studioChorusPan;
+          row.studioChorusDelay = block->studioChorusDelay;
+          row.studioChorusHpf = block->studioChorusHpf;
           row.juneChorusC1Enable = block->juneChorusC1Enable;
           row.juneChorusC2Enable = block->juneChorusC2Enable;
           row.juneChorusC1Rate = block->juneChorusC1Rate;
@@ -2408,6 +2430,18 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         params->setProperty("tapeEchoSpringDiffuse", row.tapeEchoSpringDiffuse);
         params->setProperty("tapeEchoWidth", row.tapeEchoWidth);
         params->setProperty("tapeEchoDetune", row.tapeEchoDetune);
+        params->setProperty("studioChorusMode", row.studioChorusMode);
+params->setProperty("studioChorusRate", row.studioChorusRate);
+        params->setProperty("studioChorusDepth", row.studioChorusDepth);
+        params->setProperty("studioChorusOffset", row.studioChorusOffset);
+        params->setProperty("studioChorusWidth", row.studioChorusWidth);
+        params->setProperty("studioChorusColor", row.studioChorusColor);
+        params->setProperty("studioChorusTone", row.studioChorusTone);
+        params->setProperty("studioChorusInput", row.studioChorusInput);
+        params->setProperty("studioChorusOutput", row.studioChorusOutput);
+        params->setProperty("studioChorusPan", row.studioChorusPan);
+        params->setProperty("studioChorusDelay", row.studioChorusDelay);
+        params->setProperty("studioChorusHpf", row.studioChorusHpf);
         params->setProperty("juneChorusC1Enable", row.juneChorusC1Enable);
         params->setProperty("juneChorusC2Enable", row.juneChorusC2Enable);
         params->setProperty("juneChorusC1Rate", row.juneChorusC1Rate);
@@ -3114,7 +3148,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "chorusDepthMs" || param == "chorusSpread" ||
                              param == "chorusTone" || param == "chorusWave" ||
                              param == "delayBpm" || param == "delaySubdivision" ||
-                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioCompressorSag" || param == "studioCompressorZeroLatency" || param == "studioCompressorScHp" || param == "studioCompressorEqLowFreq" || param == "studioCompressorEqLowGain" || param == "studioCompressorEqMidFreq" || param == "studioCompressorEqMidGain" || param == "studioCompressorEqMidQ" || param == "studioCompressorEqHighFreq" || param == "studioCompressorEqHighGain" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRate" || param == "tapeEchoIntensity" || param == "tapeEchoInput" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoNoise" || param == "tapeEchoHum" || param == "tapeEchoWow" || param == "tapeEchoBass" || param == "tapeEchoTreble" || param == "tapeEchoEchoLevel" || param == "tapeEchoReverbLevel" || param == "tapeEchoSpring" || param == "tapeEchoSync" || param == "tapeEchoEchoPan" || param == "tapeEchoReverbPan" || param == "tapeEchoDwell" || param == "tapeEchoSpringSize" || param == "tapeEchoSpringDecay" || param == "tapeEchoSpringDark" || param == "tapeEchoSpringDiffuse" || param == "tapeEchoWidth" || param == "tapeEchoDetune" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "juneChorusC1Rate" || param == "juneChorusC2Rate" || param == "juneChorusC1Level" || param == "juneChorusC2Level" || param == "juneChorusDepth" || param == "juneChorusC1Time" || param == "juneChorusC2Time" || param == "juneChorusC1Tone" || param == "juneChorusC2Tone" || param == "juneChorusFeedback" || param == "juneChorusWidth" || param == "bbdChorusMix" || param == "bbdChorusDelay" || param == "bbdChorusRegen" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "bbdChorusSlowRate" || param == "bbdChorusFastRate" || param == "bbdChorusDepth" || param == "bbdChorusDetune" || param == "bbdChorusAA" || param == "bbdChorusLpfFreq" || param == "bbdChorusLpfQ" || param == "bbdChorusWidth" || param == "bbdChorusClarity" || param == "bbdChorusClean" || param == "rackDelayTime" || param == "rackDelayLevel1" || param == "rackDelayFeedback" || param == "rackDelayDrive" || param == "rackDelayHigh" || param == "rackDelayDark" || param == "rackDelayBits" || param == "rackDelayWidth" || param == "rackDelayTime2" || param == "rackDelayLevel2" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTime3" || param == "rackDelayLevel3" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayModRate" || param == "rackDelayModDepth" || param == "rackDelayNoise" || param == "rackDelayVint" || param == "rackReverbMode" || param == "rackReverbDecay" || param == "rackReverbDamp" || param == "rackReverbPre" || param == "rackReverbDiffuse" || param == "rackReverbEarly" || param == "rackReverbLate" || param == "rackReverbSize" || param == "rackReverbBits" || param == "rackReverbNoise" || param == "rackReverbDark" || param == "rackReverbHp" || param == "rackReverbDrive" || param == "rackReverbWidth" || param == "rackReverbRate48" || param == "rackReverbModRate" || param == "rackReverbModDepth" || param == "rackReverbVint" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "springReverbMode" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
+                             param == "delaySynced" || param == "delayMode" || param == "delayPing" || param == "delayHeads" || param == "delayChip" || param == "delayMod" || param == "delayMmRateHz" || param == "delayMagRateHz" || param == "delayRateHz" || param == "studioDelayMode" || param == "studioDelayTimeMs" || param == "studioDelayFeedback" || param == "studioDelayTone" || param == "studioDelaySpread" || param == "studioDelayMod" || param == "studioDelayDensity" || param == "studioDelayDucking" || param == "studioDelayModRate" || param == "studioDelayEqLow" || param == "studioDelayDiffSize" || param == "studioDelayColorDrive" || param == "studioDelayColorAge" || param == "studioDelayStyle" || param == "studioDelayTapA" || param == "studioDelayTapB" || param == "studioDelayTapC" || param == "studioDelayTapD" || param == "overdriveMode" || param == "overdriveDrive" || param == "overdriveTone" || param == "overdriveLevel" || param == "retroReverbMode" || param == "retroReverbDecay" || param == "retroReverbPre" || param == "retroReverbDiffusion" || param == "retroReverbCrossover" || param == "retroReverbTreble" || param == "retroReverbMid" || param == "retroReverbBass" || param == "retroReverbModRate" || param == "retroReverbModDepth" || param == "retroReverbDirt" || param == "retroReverbWidth" || param == "studioCompressorMode" || param == "studioCompressorThreshold" || param == "studioCompressorRatio" || param == "studioCompressorAttack" || param == "studioCompressorRelease" || param == "studioCompressorMakeup" || param == "studioCompressorMix" || param == "studioCompressorKnee" || param == "studioCompressorDrive" || param == "studioCompressorSag" || param == "studioCompressorZeroLatency" || param == "studioCompressorScHp" || param == "studioCompressorEqLowFreq" || param == "studioCompressorEqLowGain" || param == "studioCompressorEqMidFreq" || param == "studioCompressorEqMidGain" || param == "studioCompressorEqMidQ" || param == "studioCompressorEqHighFreq" || param == "studioCompressorEqHighGain" || param == "studioReverbMode" || param == "studioReverbDecay" || param == "studioReverbPre" || param == "studioReverbSize" || param == "studioReverbDiffusion" || param == "studioReverbLoCut" || param == "studioReverbHiCut" || param == "studioReverbTone" || param == "studioReverbWidth" || param == "studioReverbModRate" || param == "studioReverbModDepth" || param == "studioReverbDuck" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "bbdDelayTime" || param == "bbdDelayFeedback" || param == "bbdDelayTone" || param == "bbdDelayModRate" || param == "bbdDelayModDepth" || param == "bbdDelayWidth" || param == "bbdDelayGrain" || param == "bbdDelayDirt" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRate" || param == "tapeEchoIntensity" || param == "tapeEchoInput" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoNoise" || param == "tapeEchoHum" || param == "tapeEchoWow" || param == "tapeEchoBass" || param == "tapeEchoTreble" || param == "tapeEchoEchoLevel" || param == "tapeEchoReverbLevel" || param == "tapeEchoSpring" || param == "tapeEchoSync" || param == "tapeEchoEchoPan" || param == "tapeEchoReverbPan" || param == "tapeEchoDwell" || param == "tapeEchoSpringSize" || param == "tapeEchoSpringDecay" || param == "tapeEchoSpringDark" || param == "tapeEchoSpringDiffuse" || param == "tapeEchoWidth" || param == "tapeEchoDetune" || param == "studioChorusMode" || param == "studioChorusRate" || param == "studioChorusDepth" || param == "studioChorusOffset" || param == "studioChorusWidth" || param == "studioChorusColor" || param == "studioChorusTone" || param == "studioChorusInput" || param == "studioChorusOutput" || param == "studioChorusPan" || param == "studioChorusDelay" || param == "studioChorusHpf" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "juneChorusC1Rate" || param == "juneChorusC2Rate" || param == "juneChorusC1Level" || param == "juneChorusC2Level" || param == "juneChorusDepth" || param == "juneChorusC1Time" || param == "juneChorusC2Time" || param == "juneChorusC1Tone" || param == "juneChorusC2Tone" || param == "juneChorusFeedback" || param == "juneChorusWidth" || param == "bbdChorusMix" || param == "bbdChorusDelay" || param == "bbdChorusRegen" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "bbdChorusSlowRate" || param == "bbdChorusFastRate" || param == "bbdChorusDepth" || param == "bbdChorusDetune" || param == "bbdChorusAA" || param == "bbdChorusLpfFreq" || param == "bbdChorusLpfQ" || param == "bbdChorusWidth" || param == "bbdChorusClarity" || param == "bbdChorusClean" || param == "rackDelayTime" || param == "rackDelayLevel1" || param == "rackDelayFeedback" || param == "rackDelayDrive" || param == "rackDelayHigh" || param == "rackDelayDark" || param == "rackDelayBits" || param == "rackDelayWidth" || param == "rackDelayTime2" || param == "rackDelayLevel2" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTime3" || param == "rackDelayLevel3" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayModRate" || param == "rackDelayModDepth" || param == "rackDelayNoise" || param == "rackDelayVint" || param == "rackReverbMode" || param == "rackReverbDecay" || param == "rackReverbDamp" || param == "rackReverbPre" || param == "rackReverbDiffuse" || param == "rackReverbEarly" || param == "rackReverbLate" || param == "rackReverbSize" || param == "rackReverbBits" || param == "rackReverbNoise" || param == "rackReverbDark" || param == "rackReverbHp" || param == "rackReverbDrive" || param == "rackReverbWidth" || param == "rackReverbRate48" || param == "rackReverbModRate" || param == "rackReverbModDepth" || param == "rackReverbVint" || param == "springSize" || param == "springResonance" || param == "springDamping" || param == "springCoupling" || param == "springSpread" || param == "springPitch" || param == "springCoils" || param == "springStages" || param == "springModRate" || param == "springModDepth" || param == "springWidth" || param == "springReverbMode" || param == "oceanSize" || param == "oceanFeedback" || param == "oceanDamping" || param == "oceanLoCut" || param == "oceanPreDiffuse" || param == "oceanTankDiffuse" || param == "oceanModRate" || param == "oceanModDepth" || param == "oceanSpread" || param == "oceanBloom" || param == "fetRatio" || param == "fetThreshold" || param == "fetAttack" || param == "fetRelease" || param == "fetSag" || param == "fetScHp" || param == "fetScLp" || param == "fetBody" || param == "fetMid" || param == "fetPresence" || param == "fetSat" || param == "tremoloRateHz" ||
                              param == "tremoloDepth" || param == "tremoloTone" ||
                              param == "tremoloSpread" || param == "tremoloWave" ||
                              param == "waveLevel" || param == "waveShape" || param == "waveMode" || param == "waveBurstRate" || param == "waveBurstMs" ||
@@ -3135,7 +3169,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "bbdDelayMode" || param == "springReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackReverbMode" || param == "rackReverbVint" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "springReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackReverbMode" || param == "rackReverbVint" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -3604,6 +3638,41 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "tapeEchoDetune") {
     block->tapeEchoDetune = juce::jlimit(0.0, 1.0, value);
     block->tapeEcho.setParams(block->tapeEchoParams());
+  } else if (param == "studioChorusMode") {
+    block->studioChorusMode = juce::jlimit(0, StudioChorus::kNumModes - 1, (int)value);
+  } else if (param == "studioChorusRate") {
+    block->studioChorusRate = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusDepth") {
+    block->studioChorusDepth = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusOffset") {
+    block->studioChorusOffset = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusWidth") {
+    block->studioChorusWidth = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusColor") {
+    block->studioChorusColor = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusTone") {
+    block->studioChorusTone = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusInput") {
+    block->studioChorusInput = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusOutput") {
+    block->studioChorusOutput = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusPan") {
+    block->studioChorusPan = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusDelay") {
+    block->studioChorusDelay = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "studioChorusHpf") {
+    block->studioChorusHpf = juce::jlimit(0.0, 1.0, value);
+    block->studioChorus.setParams(block->studioChorusParams());
   } else if (param == "juneChorusC1Enable") {
     block->juneChorusC1Enable = value >= 0.5 ? 1.0 : 0.0;
     block->juneChorus.setParams(block->juneChorusParams());

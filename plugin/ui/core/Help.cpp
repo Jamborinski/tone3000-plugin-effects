@@ -225,7 +225,7 @@ std::map<Key, String> buildTable() {
   t[Key::effectConvolution] = U("Convolution setting: adjust the value for this block.");
   t[Key::convGain] = knobDesktop("Gain", "convolver output level, -24..+24 dB (0.5 = unity). The IR is energy-normalised on load.");
   t[Key::convDry] = knobDesktop("Dry", "level of the DRY (un-processed) path that blends in under the Mix, -24..+24 dB (0.5 = unity). Does not touch the wet/IR; Mix and Dwell keep their usual roles.");
-  t[Key::convWidth] = knobDesktop("Width", "Stereo width. Stereo IR: 0 = mono (L == R), 1 = full fold. Mono IR: WIDENS the output with a Haas delay difference (0 = centre, 1 = wide).");
+  t[Key::convWidth] = knobDesktop("Width", "stereo width of the reverb: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain). Mono IR: widens with a Haas spread.");
   t[Key::convStartS] = knobDesktop("Start", "trim window start, in seconds of the raw IR (0 = from the top). Rebuilds the kernel.");
   t[Key::convEndS] = knobDesktop("End", "trim window end, in seconds of the raw IR (0 = to the end). Rebuilds the kernel.");
   t[Key::convPitch] = knobDesktop("Time", "time-scale of the IR, 0.25x..4x log (1.0x = the IR's native length). Pitched down = longer, darker tail.");
@@ -346,7 +346,7 @@ std::map<Key, String> buildTable() {
   t[Key::effectOutput] = knobDesktop("Output", "post-effect output level.");
   t[Key::effectDamping] = knobDesktop("Damping", "low-pass on the delay feedback, 0-100%. (parked: not on the face)");
   t[Key::delaySpread] = knobDesktop("Width", "Offset between the left and right echoes: 0% = same time on both (centred), 100% = left half the time, right 1.5x -- a wide stereo delay.");
-  t[Key::effectSpread] = knobDesktop("Width", "stereo width of the chorus, 0-100%.");
+  t[Key::effectSpread] = knobDesktop("Width", "stereo spread of the chorus: shifts the L and R LFO up to 90 degrees out of phase for a wider stereo image. 0 = in-phase (narrow), 1 = maximum phase separation.");
   t[Key::effectTone] = knobDesktop("Tone", "chorus tone, neutral at noon: LEFT warms/darkens the chorus copy (up to ~-18 dB at full left), RIGHT brightens it (up to +18 dB high shelf at full right).");
   t[Key::studioDelayTone] = knobDesktop("EQ High", "the high-cut on the repeats: 0 = airy (the top end is kept), 1 = dark/warm (the highs roll off). Each mode colours it its own way -- the tape and BBD lines get darker as the time lengthens, the biquad lines (HiFi, Ghost, Analog, ChromeTape) darken through their own filter.");
   t[Key::studioDelayMod] = knobDesktop("Mod", "modulation depth on the repeat path: the echoes waver in pitch around the dialed time while the dry note stays put. 0 = the straight tap (no waver), 1 = maximum waver. Each mode wavers its own way -- the tape lines a slow wow/flutter drift, the rest a noise-driven wobble.");
@@ -368,7 +368,7 @@ std::map<Key, String> buildTable() {
   t[Key::bbdDelayTone] = knobDesktop("Tone", "the damping on the repeat path: 0 = bright, 1 = dark, muted paper-tape tone.");
   t[Key::bbdDelayModRate] = knobDesktop("ModRate", "the BBD warble SPEED: how fast the bucket-brigade stage clock wobbles (the slow analog flutter).");
   t[Key::bbdDelayModDepth] = knobDesktop("Mod", "the BBD warble DEPTH: how hard the stage clock wobbles (the thickness of the analog smear).");
-  t[Key::bbdDelayWidth] = knobDesktop("Width", "stereo width of the BBD output: 0 = centre, 1 = wide.");
+  t[Key::bbdDelayWidth] = knobDesktop("Spread", "stereo spread of the delay: a Haas time-offset between L and R. 0 = centre (no offset), 1 = widest.");
   t[Key::bbdDelayGrain] = knobDesktop("Grain", "analog allpass coloration of the BBD stages: 0 = clean (allpass bypassed, digital-timed), 1 = full BBD smear.");
   t[Key::bbdDelayDirt] = knobDesktop("Dirt", "analog saturation on the BBD loop: 0 = clean, 1 = grungy.");
   // Tape Echo (the three-head tape delay + spring reverb)
@@ -398,8 +398,24 @@ std::map<Key, String> buildTable() {
   t[Key::tapeEchoSpringDecay] = knobDesktop("Decay", "Spring decay — how long the reverb return rings.");
   t[Key::tapeEchoSpringDark] = knobDesktop("Dark", "Spring tone — how dark the reverb return is.");
   t[Key::tapeEchoSpringDiffuse] = knobDesktop("Diffuse", "Spring diffusion — low is metallic/springy, high is smoother/mellower.");
-  t[Key::tapeEchoWidth] = knobDesktop("Width", "stereo width of the wet (the echo + spring returns): 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
+  t[Key::tapeEchoWidth] = knobDesktop("Width", "stereo width of the echo: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain).");
   t[Key::tapeEchoDetune] = knobDesktop("Detune", "Tape speed offset for the repeats: center is true speed, left is fast/sharp, right is slow/flat; with Feedback on the detune accumulates over generations like a real machine.");
+  // Studio Chorus (the 10-knob studio chorus engine)
+  t[Key::addEffectStudioChorus] =
+      U("Add Studio Chorus: insert a studio chorus in this slot. Right-click to tune rate, depth, offset, width, color, tone, input and output.");
+  t[Key::effectStudioChorus] = U("Studio Chorus setting: adjust the value for this studio chorus block.");
+  t[Key::studioChorusMode] = knobDesktop("Mode", "Studio Chorus character preset: Standard, Subtle, Deep, Vintage, Wide, Ensemble. Selecting one sets all the parameters (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF/Pan).");
+  t[Key::studioChorusRate] = knobDesktop("Rate", "the chorus LFO rate on a 0.01-20 Hz log sweep: slow = wide detuning wobble, fast = tight vibrato shimmer.");
+  t[Key::studioChorusDepth] = knobDesktop("Depth", "the modulation depth: how hard the LFO wobbles the chorus delay. 0 = fixed 8 ms delay (no wobble), 1 = maximum modulation.");
+  t[Key::studioChorusOffset] = knobDesktop("Offset", "the phase rotation between the L and R chorus voices: 0..180 degrees. The wider the rotation, the more the two voices separate -- more stereo chorus spacing.");
+  t[Key::studioChorusWidth] = knobDesktop("Width", "stereo width of the chorus: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain).");
+  t[Key::studioChorusColor] = knobDesktop("Color", "the dark low-pass coloration on the wet chorus return: 0 = clean (18 kHz), 1 = fully dark (2.6 kHz cutoff).");
+  t[Key::studioChorusTone] = knobDesktop("Tone", "the chorus input high-pass on an 80-8000 Hz log sweep: 0 = full lows (80 Hz), 1 = the most high-passed (8 kHz). Tames low-end buildup as the chorus deepens.");
+  t[Key::studioChorusInput] = knobDesktop("Input", "the chorus input level: how hard the signal is driven into the chorus. 0.5 = unity.");
+  t[Key::studioChorusOutput] = knobDesktop("Output", "the chorus output level: the gain on the chorus output. 0.5 = unity.");
+  t[Key::studioChorusDelay] = knobDesktop("Delay", "base/pre-delay time of the chorus, 2-35 ms. Low = tight flanging, high = lush slapback doubler.");
+  t[Key::studioChorusHpf] = knobDesktop("HPF", "low-cut on the modulated wet: keeps sub-bass dry and phase-locked. 0 = off, up to 500 Hz.");
+  t[Key::studioChorusPan] = knobDesktop("Pan", "the balance of the chorus output: 0 = left, 0.5 = centre, 1 = right.");
   // June Chorus (the dual-voice studio chorus)
   t[Key::addEffectJuneChorus] =
       U("Add June Chorus: insert a dual-voice studio chorus in this slot. Right-click to switch each voice on/off and set its LFO rate.");
@@ -416,7 +432,7 @@ std::map<Key, String> buildTable() {
   t[Key::juneChorusC1Tone] = knobDesktop("M1 Tone", "Low-pass filtering on the M1 voice output. Higher is brighter.");
   t[Key::juneChorusC2Tone] = knobDesktop("M2 Tone", "Low-pass filtering on the M2 voice output. Higher is brighter.");
   t[Key::juneChorusFeedback] = knobDesktop("Fb", "Amount of the chorus signal fed back into the delay. 0 is off.");
-  t[Key::juneChorusWidth] = knobDesktop("Width", "Stereo spread between the two voices. 0 is mono, 1 is full width.");
+  t[Key::juneChorusWidth] = knobDesktop("Width", "stereo width of the chorus: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain).");
   // BBD Chorus (the bucket-brigade DAFX-2010 ensemble chorus)
   t[Key::addEffectBbdChorus] =
       U("Add BBD Chorus: insert a bucket-brigade chorus in this slot. It is a 3-line DAFX-2010 ensemble model of a classic BBD analog chorus -- a capacitor-shift delay line clocked by slow and fast LFOs, with line feedback, anti-aliasing, and an output filter.");
@@ -446,7 +462,7 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayHigh] = knobDesktop("HP", "the hardware high-pass on the rack line: 20-200 Hz. Low (20 Hz) keeps the low end thump in the repeats; high (200 Hz) tins them for a tighter, more distant echo.");
   t[Key::rackDelayDark] = knobDesktop("Dark", "the hardware low-pass on the rack line: 2-12 kHz. High (12 kHz) keeps the repeats bright and crisp; low (2 kHz) rounds and darkens them the way an old transformer does.");
   t[Key::rackDelayBits] = knobDesktop("Bits", "the A/D bit depth of the line: 8, 12, 16, or 24 bit (with TPDF dither). 24 = transparent (the engine is float32), 16 = cleanest, 12 = the authentic the classic rack delay-style floor, 8 = the heaviest, most crushed character.");
-  t[Key::rackDelayWidth] = knobDesktop("Width", "stereo width of the wet: 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
+  t[Key::rackDelayWidth] = knobDesktop("Width", "stereo width of the delay: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain).");
   t[Key::rackDelayTime2] = knobDesktop("Time 2", "Second tap delay time.");
   t[Key::rackDelayLevel1] = knobDesktop("Level 1", "First tap level.");
   t[Key::rackDelayLevel2] = knobDesktop("Level 2", "Second tap level. 0 mutes the tap.");
@@ -485,7 +501,7 @@ std::map<Key, String> buildTable() {
   t[Key::rackReverbDark] = knobDesktop("Dark", "the output low-pass: 6-12 kHz. High (12 kHz) keeps the tail bright and crisp; low (6 kHz) rounds and darkens it the way an old transformer does.");
   t[Key::rackReverbHp] = knobDesktop("HP", "the output high-pass: 20-500 Hz. Low (20 Hz) keeps the low-end bloom in the tail; high (500 Hz) tins it for a smaller, more distant room.");
   t[Key::rackReverbDrive] = knobDesktop("Drive", "+0 to +12 dB of gain pushed into the line before the anti-alias stage: 0 = clean, higher pushes the bit quantization harder for grit. The hotter the input, the more the quantizer chews.");
-  t[Key::rackReverbWidth] = knobDesktop("Width", "stereo width of the wet: 0 = mono (L == R), 1 = the native stereo image unchanged. The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
+  t[Key::rackReverbWidth] = knobDesktop("Width", "stereo width of the reverb: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain). The M/S fold narrows/widens the wet exactly like the convolution reverb's Width.");
   t[Key::rackReverbRate48] = knobDesktop("24k", "Runs the internal line at 24 kHz (the 80s vintage rate) when ON; 48 kHz (transparent) when OFF. ON = vintage, OFF = hi-fi.");
   t[Key::rackReverbModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the comb delays (0.01-1.0 Hz).");
   t[Key::rackReverbModDepth] = knobDesktop("Mod Depth", "LFO wobble depth (0-100%, up to +/-10% of the comb delay). 0 = off.");
@@ -500,7 +516,7 @@ std::map<Key, String> buildTable() {
   t[Key::retroReverbModRate] = knobDesktop("ModRate", "the modulation period: how fast the reverb slowly warms and shifts. 0 = fastest, 1 = slowest.");
   t[Key::retroReverbModDepth] = knobDesktop("ModDepth", "the modulation step depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
   t[Key::retroReverbDirt] = knobDesktop("Dirt", "the converter's analog/digital character: 0 = clean digital boundary, 1 = full analog dirt (gritty).");
-  t[Key::retroReverbWidth] = knobDesktop("Width", "the stereo image width: 0 = mono, 0.5 = native, 1 = extended.");
+  t[Key::retroReverbWidth] = knobDesktop("Width", "stereo width of the reverb: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain).");
   t[Key::addEffectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor: OPTO, FET BLUE, VCA, BUS, FET BLACK, STUDIO VCA, DIGITAL, PARALLEL. Pick a character in the mode menu and shape it with the two rows of controls.");
   t[Key::effectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor. Modes: OPTO (optical leveler), FET BLUE (aggressive, 5 ratio detents), VCA (classic, ratio to INF), BUS (console; Drive sets the headroom), FET BLACK (gentle 2:1, SLO attack), STUDIO VCA (slow; Release modulates the auto-release), DIGITAL (soft knee 0-20 dB), PARALLEL (4-band, shared controls). Pick a character in the mode menu; the knobs show that mode's native units.");
   t[Key::studioCompressorThreshold] = knobDesktop("Thr", "the detector level in the current mode: OPTO = peak reduction 0-100%. FET BLUE/BLACK = -60..0 dB. VCA = -55..0 dB. BUS = -30..+15 dB. STUDIO VCA = -50..+20 dB. DIGITAL/PARALLEL = -60..0 dB (PARALLEL writes it to all 4 bands). Live in every mode.");
@@ -531,7 +547,7 @@ std::map<Key, String> buildTable() {
   t[Key::studioReverbLoCut] = knobDesktop("LoCut", "the low-frequency cut: 0 = full low end, 1 = the lows are rolled off (tightens the tail, frees up headroom). Only takes effect in voices that expose it.");
   t[Key::studioReverbHiCut] = knobDesktop("HiCut", "the high-frequency cut: 1 = full high end, 0 = the highs are rolled off (darkens the tail). Only takes effect in voices that expose it.");
   t[Key::studioReverbTone] = knobDesktop("Tone", "the overall tone / air of the reverb: 0 = dark/warm, 1 = bright/airy.");
-  t[Key::studioReverbWidth] = knobDesktop("Width", "the stereo image width: 0 = mono, 0.5 = native, 1 = extended.");
+  t[Key::studioReverbWidth] = knobDesktop("Spread", "stereo spread of the reverb tail: applies a Haas time-offset (and rotates the FDN tail image). 0 = narrow/centre, 1 = wide.");
   t[Key::studioReverbModRate] = knobDesktop("ModRate", "the modulation period: how fast the reverb slowly warms and shifts. 0 = fastest, 1 = slowest.");
   t[Key::studioReverbModDepth] = knobDesktop("ModDepth", "the modulation depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
   t[Key::studioReverbDuck] = knobDesktop("Duck", "side-chain ducking on the reverb tail: when the dry signal hits, the tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in voices that expose it.");

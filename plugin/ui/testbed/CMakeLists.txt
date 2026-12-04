@@ -68,6 +68,9 @@ target_sources(UiTestbed PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/fetcompressor/FetCompressor.cpp"
     # The BBD Delay engine impl (BbdDelay.cpp) -- same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/bbd_delay/BbdDelay.cpp"
+    # The Studio Chorus engine impl (StudioChorus.cpp) -- the mode combo is a
+    # preset loader that calls StudioChorus::modeName / presetForMode.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/chorus/StudioChorus.cpp"
     # The Studio Reverb engine impl (StudioReVerb.cpp) -- same reason, plus
     # the srverb engine core it wraps (SREngineCore.cpp pulls in the config
     # tables + the section/burst DSP + the legacy engine port).
@@ -166,6 +169,9 @@ target_sources(TileShot PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/fetcompressor/FetCompressor.cpp"
     # ...and the BBD Delay engine impl (BbdDelay.cpp), same reason.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/bbd_delay/BbdDelay.cpp"
+    # ...and the Studio Chorus engine impl (StudioChorus.cpp), same reason
+    # (the mode combo preset loader calls StudioChorus::modeName / presetForMode).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/chorus/StudioChorus.cpp"
     # ...and the Studio Reverb engine impl (StudioReVerb.cpp), same reason,
     # plus the srverb engine core it wraps (config tables + section/burst
     # DSP + the legacy engine port).

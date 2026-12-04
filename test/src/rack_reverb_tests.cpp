@@ -2058,3 +2058,88 @@ TEST(RackReVerb, DumpModalBeepDemos) {
               << wav.getFullPathName().toStdString() << "\n";
   }
 }
+
+// WIDTH (M/S fold): the extended mono->stereo->extended scheme. width 0..1
+// maps to side gain 0..2 with noon (width=0.5) = native stereo: w = 2*0.5 =
+// 1.0f exactly, so process() skips the fold and the default output is
+// bit-identical to the engine's raw stereo image. width=0 collapses to mono
+// (L == R bit-identical); width=1 extends to 2x side gain (the L-R
+// difference doubles relative to native, the mid is preserved). The
+// defaults (Params::width, ChainBlock::rackReverbWidth) are noon = 0.5.
+namespace {
+// Render `len` samples of deterministic L/R white noise through a fresh,
+// dither-seeded RackReverb at the given width; returns {outL, outR}.
+std::array<std::vector<float>, 2> renderAtWidth(double width, int len) {
+  RackReverb reverb;
+  reverb.prepare(kFs);
+  reverb.setDitherSeed(7);
+  RackReverb::Params p;
+  p.width = width;
+  reverb.setParams(p);
+  Lcg rng(42);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> outL(static_cast<size_t>(len)),
+                     outR(static_cast<size_t>(len));
+  size_t wpos = 0;
+  for (int off = 0; off + kBlock <= len; off += kBlock) {
+    for (int i = 0; i < kBlock; ++i) {
+      const float l = static_cast<float>(rng.next()) * 0.5f;
+      const float r = static_cast<float>(rng.next()) * 0.5f;
+      buf.setSample(0, i, l);
+      buf.setSample(1, i, r);
+    }
+    reverb.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      outL[wpos + static_cast<size_t>(i)] = buf.getSample(0, i);
+      outR[wpos + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+    wpos += static_cast<size_t>(kBlock);
+  }
+  return {std::move(outL), std::move(outR)};
+}
+}  // namespace
+
+TEST(RackReVerb, WidthMonoNativeExtended) {
+  // The defaults sit at noon: native stereo (bit-identical to the old
+  // width=1.0 default once the 2x map is applied: w = 2*0.5 = 1.0f skips
+  // the fold).
+  EXPECT_DOUBLE_EQ(RackReverb::Params{}.width, 0.5);
+  EXPECT_DOUBLE_EQ(ChainBlock("test", ChainBlockType::EFFECT).rackReverbWidth,
+                   0.5);
+
+  constexpr int kLen = 8 * kBlock;
+  const auto mono = renderAtWidth(0.0, kLen);
+  const auto nat = renderAtWidth(0.5, kLen);
+  const auto ext = renderAtWidth(1.0, kLen);
+
+  // width=0: the M/S fold collapses to the mono mid on BOTH channels, so
+  // L == R bit-identical.
+  for (int i = 0; i < kLen; ++i)
+    EXPECT_EQ(mono[0][static_cast<size_t>(i)],
+              mono[1][static_cast<size_t>(i)])
+        << "width=0 must be mono (L == R) at sample " << i;
+
+  // width=0.5: native stereo image unchanged (the fold is skipped by the
+  // w==1.0f guard) -- the L-R difference must be non-trivially present.
+  double maxNatDiff = 0.0;
+  for (int i = 0; i < kLen; ++i)
+    maxNatDiff = std::max(maxNatDiff,
+                          static_cast<double>(std::abs(
+                              nat[0][static_cast<size_t>(i)] -
+                              nat[1][static_cast<size_t>(i)])));
+  EXPECT_GT(maxNatDiff, 1e-4)
+      << "width=0.5 must keep the native stereo image (nonzero L-R spread)";
+
+  // width=1: extended = 2x side gain. The L-R difference doubles relative
+  // to native and the mid (L+R) is preserved (tight float tolerance: the
+  // fold's m/s round-trip rounds at ~1 ulp).
+  for (int i = 0; i < kLen; i += 7) {
+    const size_t s = static_cast<size_t>(i);
+    const double natDiff = nat[0][s] - nat[1][s];
+    const double extDiff = ext[0][s] - ext[1][s];
+    EXPECT_NEAR(extDiff, 2.0 * natDiff, 1e-5)
+        << "width=1 must be 2x the native side at sample " << i;
+    EXPECT_NEAR(ext[0][s] + ext[1][s], nat[0][s] + nat[1][s], 1e-5)
+        << "width=1 must preserve the mid at sample " << i;
+  }
+}

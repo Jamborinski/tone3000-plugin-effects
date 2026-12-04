@@ -196,7 +196,15 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
       "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid",
       "140 plate hybrid -- 12-comb EMT body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
+  static const char* sc[StudioChorus::kNumModes] = {
+      "balanced all-round chorus: moderate rate and depth, normal width",
+      "light, gentle detune: low depth and rate for subtle movement",
+      "heavy, slow modulation: maximum depth at a slow rate with darker colour",
+      "classic vintage feel: moderate depth, lighter colouration, trimmed low end",
+      "maximum stereo spread: full width with heavy L/R offset",
+      "fast, bright ensemble thicken: high rate, wide, more colour"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
+  if (kind == "studioChorus") return sc[juce::jlimit(0, StudioChorus::kNumModes - 1, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
   if (kind == "overdrive") return od[juce::jlimit(0, Overdrive::kNumModes - 1, m)];
@@ -1500,7 +1508,14 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "bbdChorus"
       && strip_->isVisible();
   const int bbdBand = bbdStrip ? kh + 26 : 0;
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + kh + 20;
+  // Studio Chorus face: 12 knobs in 2 rows of 7 (the studioChorusStrip branch)
+  // -- the 2nd row (Color/Tone/Input/Output/Pan) needs its height budgeted here
+  // or the strip clips it behind the gate deck. Same 26px row gap as bbdBand.
+  const bool scStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "studioChorus"
+      && strip_->isVisible();
+  const int scBand = scStrip ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + scBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1677,6 +1692,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapeSync().setVisible(false);
   } else if (k == "studioCompressor") {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
+  } else if (k == "studioChorus") {
+    modeLine = StudioChorus::modeName(b.studioChorusMode);
   } else if (k == "studioreverb") {
     modeLine = StudioReverb::modeName(b.studioReverbMode);
     // Space-size selector on the mode line, between the voice name and the
@@ -1865,7 +1882,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setHelpText("Click to open the " +
                    juce::String(std::string(Reverb::modeName(b.reverbMode))) + " type menu");
     tb.setVisible(nt > 1);
-  } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb") {
+  } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
+             || k == "studioChorus") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one reuses the bar for USER presets (its factory table
     // is empty -- no built-in presets are shipped with it); the rackreverb
@@ -2082,6 +2100,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // BBD Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (parity
     // with the 7x2 gallery bbdChorusFull face; no header toggles -- BBD has
     // no voice enables).
+    kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "studioChorus") {
+    // Studio Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
+    // studioChorusStrip branch in layoutStripKnobs handles the 2x7 layout,
+    // with Delay next to Depth and HPF next to Tone).
     kMaxKnobs = 14;
   }
   std::vector<EffectParams> list;
@@ -2626,6 +2649,10 @@ void NodeView::layoutStripKnobs() {
   // bbdChorusFull face), no header toggles.
   const bool bbdChorusStrip = juneBlk != nullptr && juneBlk->isEffect
                               && juneBlk->effectKind == "bbdChorus";
+  // Studio Chorus strip: 12 knobs (trio + 9) in a 2x7 grid (the
+  // studioChorusStrip branch below), no header toggles.
+  const bool studioChorusStrip = juneBlk != nullptr && juneBlk->isEffect
+                                 && juneBlk->effectKind == "studioChorus";
   // Conv node: the IR waveform plot + Load-IR button sit above the knob
   // row (m01868); the strip's extra height for it is budgeted in resized().
   const bool conv = st.convPlot().isVisible();
@@ -2778,6 +2805,29 @@ void NodeView::layoutStripKnobs() {
     const int sx0 = (st.getWidth() - gridW) / 2;
     const int rrow[14] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0};
     const int rcol[14] = {0, 0, 6, 1, 3, 2, 4, 2, 4, 1, 3, 5, 5, 6};
+    for (int i = 0; i < n; ++i) {
+      const int ry = (rrow[i] == 0) ? row1Y : row2Y;
+      st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
+    }
+  } else if (studioChorusStrip && n == 14) {
+    // Studio Chorus (trio + 11 = 14 knobs): 2 rows of 7. Delay sits next to
+    // Depth and HPF next to Tone (logical grouping, matching the gallery 7x2
+    // studioChorusFull face). Knob order is the paramsFor list:
+    // 0 Mix, 1 In, 2 Out, 3 Rate, 4 Depth, 5 Offset, 6 Width, 7 Color, 8 Tone,
+    // 9 Input, 10 Output, 11 Delay, 12 HPF, 13 Pan.
+    //   row 1: Mix In Out Rate Depth Delay Offset   (cols 0-6)
+    //   row 2: Color Tone HPF Input Output Width Pan (cols 0-6)
+    // The 2nd row's height is budgeted in resized() (scBand), so nothing is
+    // clipped behind the gate deck.
+    const int perRow = 7;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    const int rrow[14] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1};
+    const int rcol[14] = {0, 1, 2, 3, 4, 6, 5, 0, 1, 3, 4, 5, 2, 6};
     for (int i = 0; i < n; ++i) {
       const int ry = (rrow[i] == 0) ? row1Y : row2Y;
       st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
@@ -3077,6 +3127,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "studioCompressor")
     return ModeTableEntry{StudioCompressor::kNumModes, "studioCompressorMode",
                           [](int m) { return StudioCompressor::modeName(m); }};
+  if (kind == "studioChorus")
+    return ModeTableEntry{StudioChorus::kNumModes, "studioChorusMode",
+                          [](int m) { return StudioChorus::modeName(m); }};
   if (kind == "studioreverb")
     return ModeTableEntry{StudioReverb::kNumModes, "studioReverbMode",
                           [](int m) { return StudioReverb::modeName(m); }};
@@ -3120,6 +3173,23 @@ void NodeView::openModeMenu() {
         services_.chain.setBlockParam(id, "rackReverbSize", p9.size);
         services_.chain.setBlockParam(id, "rackReverbDark", p9.dark);
         services_.chain.setBlockParam(id, "rackReverbHp", p9.hp);
+      }
+      if (k == "studioChorus") {
+        // The 6 modes are a preset LOADER: picking one writes the 11 continuous
+        // params so the knob positions reflect the loaded preset (the wrapper's
+        // modeChanged covers the DSP).
+        const auto p9 = StudioChorus::presetForMode(m);
+        services_.chain.setBlockParam(id, "studioChorusRate", p9.studioChorusRate);
+        services_.chain.setBlockParam(id, "studioChorusDepth", p9.studioChorusDepth);
+        services_.chain.setBlockParam(id, "studioChorusOffset", p9.studioChorusOffset);
+        services_.chain.setBlockParam(id, "studioChorusWidth", p9.studioChorusWidth);
+        services_.chain.setBlockParam(id, "studioChorusColor", p9.studioChorusColor);
+        services_.chain.setBlockParam(id, "studioChorusTone", p9.studioChorusTone);
+        services_.chain.setBlockParam(id, "studioChorusInput", p9.studioChorusInput);
+        services_.chain.setBlockParam(id, "studioChorusOutput", p9.studioChorusOutput);
+        services_.chain.setBlockParam(id, "studioChorusDelay", p9.studioChorusDelay);
+        services_.chain.setBlockParam(id, "studioChorusHpf", p9.studioChorusHpf);
+        services_.chain.setBlockParam(id, "studioChorusPan", p9.studioChorusPan);
       }
     };
     return it;
@@ -3235,6 +3305,21 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"studioReverbDuck", b.studioReverbDuck},
         {"studioReverbSpace", b.studioReverbSpace},
     };
+  if (b.effectKind.toStdString() == "studioChorus")
+    return {
+        {"studioChorusMode", (double)b.studioChorusMode},
+        {"studioChorusRate", b.studioChorusRate},
+        {"studioChorusDepth", b.studioChorusDepth},
+        {"studioChorusOffset", b.studioChorusOffset},
+        {"studioChorusWidth", b.studioChorusWidth},
+        {"studioChorusColor", b.studioChorusColor},
+        {"studioChorusTone", b.studioChorusTone},
+        {"studioChorusInput", b.studioChorusInput},
+        {"studioChorusOutput", b.studioChorusOutput},
+        {"studioChorusDelay", b.studioChorusDelay},
+        {"studioChorusHpf", b.studioChorusHpf},
+        {"studioChorusPan", b.studioChorusPan},
+    };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
       {"retroReverbMode", (double)b.retroReverbMode},
@@ -3289,10 +3374,51 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"rackReverbDark", p.dark},
           {"rackReverbHp", p.hp},
           {"rackReverbDrive", 0.0},
-          {"rackReverbWidth", 1.0},
+          {"rackReverbWidth", 0.5},
           {"rackReverbRate48", 0.0},
           {"rackReverbModRate", 0.05},
           {"rackReverbModDepth", 0.0},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "studioChorus") {
+    // One factory preset per mode, named by the mode. Each carries the mode
+    // int plus the eleven knobs; the values match StudioChorus::presetForMode
+    // (Delay is the mode's natural base, HPF = 0.0 = bypass for every mode).
+    // Key order mirrors presetCapture's studioChorus branch.
+    struct ChorusPreset {
+      const char* name;
+      int mode;
+      double rate, depth, offset, width, color, tone, input, output, pan;
+      double delay, hpf;
+    };
+    static const ChorusPreset kStudioChorusPresets[] = {
+        {"Standard", 0, 0.30, 0.50, 0.50, 0.70, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.0},
+        {"Subtle",   1, 0.18, 0.22, 0.50, 0.60, 0.55, 0.55, 0.50, 0.50, 0.50, 0.00, 0.0},
+        {"Deep",     2, 0.10, 0.85, 0.50, 0.75, 0.40, 0.45, 0.50, 0.50, 0.50, 0.63, 0.0},
+        {"Vintage",  3, 0.35, 0.55, 0.55, 0.65, 0.25, 0.30, 0.50, 0.50, 0.50, 0.50, 0.0},
+        {"Wide",     4, 0.30, 0.60, 0.90, 1.00, 0.50, 0.50, 0.50, 0.50, 0.50, 0.56, 0.0},
+        {"Ensemble", 5, 0.55, 0.45, 0.50, 0.80, 0.60, 0.55, 0.50, 0.50, 0.50, 0.50, 0.0},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kStudioChorusPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"studioChorusMode", (double)p.mode},
+          {"studioChorusRate", p.rate},
+          {"studioChorusDepth", p.depth},
+          {"studioChorusOffset", p.offset},
+          {"studioChorusWidth", p.width},
+          {"studioChorusColor", p.color},
+          {"studioChorusTone", p.tone},
+          {"studioChorusInput", p.input},
+          {"studioChorusOutput", p.output},
+          {"studioChorusDelay", p.delay},
+          {"studioChorusHpf", p.hpf},
+          {"studioChorusPan", p.pan},
       };
       out.push_back(std::move(pr));
     }

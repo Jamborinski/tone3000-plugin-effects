@@ -36,6 +36,7 @@ target_sources(DspTests PRIVATE
     src/dual_mono_tests.cpp
     src/duplicate_tests.cpp
     src/effect_tests.cpp
+    src/studio_chorus_tests.cpp
     src/spring_full_family.cpp
     src/reverb_ceiling_p0_tests.cpp
     src/reverb_quality_p1_tests.cpp
@@ -114,6 +115,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/conv/BudgetConvolver.cpp
     ../plugin/src/effects/cabinet/IRCabinet.cpp
     ../plugin/src/effects/chorus/Chorus.cpp
+    ../plugin/src/effects/chorus/StudioChorus.cpp
     ../plugin/src/effects/delay/Delay.cpp
     ../plugin/src/effects/studio_delay/StudioDelay.cpp
     ../plugin/src/effects/overdrive/Overdrive.cpp

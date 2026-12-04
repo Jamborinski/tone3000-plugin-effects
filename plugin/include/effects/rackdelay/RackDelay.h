@@ -61,10 +61,10 @@ class RackDelay {
     // default: the engine is float32 (24-bit mantissa), so the 2^24-step grid
     // adds no audible quantization floor.
     double bits = 3.0;
-    // 0..1 stereo WIDTH of the wet (M/S fold, mirrors the conv reverb's
-    // Width): 0 = mono mid (L == R), 1 = the native stereo image unchanged.
-    // Inert on a single (mono-lane) channel.
-    double width = 1.0;
+    // 0..1 stereo WIDTH of the wet (M/S fold, scheme (a)): 0 = mono mid
+    // (L == R), 0.5 = the native stereo image unchanged, 1 = extended (2x
+    // side gain). Inert on a single (mono-lane) channel.
+    double width = 0.5;
     // 0..1 normalised -> kMinTimeMs..kMaxTimeMs (10..1500 ms) linearly, the
     // SECOND tap's time. Default 294.0/1490.0 maps to 304 ms. Shares the Time
     // range.

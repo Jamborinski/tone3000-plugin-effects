@@ -444,6 +444,8 @@ target_sources(${PROJECT_NAME}
         src/effects/bbd_delay/BbdDelay.cpp
         include/effects/tapeecho/TapeEcho.h
         src/effects/tapeecho/TapeEcho.cpp
+        include/effects/chorus/StudioChorus.h
+        src/effects/chorus/StudioChorus.cpp
         include/effects/junechorus/JuneChorus.h
         src/effects/junechorus/JuneChorus.cpp
         include/effects/bbdchorus/BbdChorus.h
@@ -570,8 +572,8 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/studioreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/src/effects/studioreverb/engine
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbd_delay
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tapeecho
-        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
+${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tapeecho
+${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbdchorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus

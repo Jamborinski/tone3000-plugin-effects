@@ -352,6 +352,19 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
       blockState.setProperty("tapeEchoWidth", block.tapeEchoWidth, nullptr);
 blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
+      // StudioChorus (EffectKind::StudioChorus) -- all stored 0..1.
+      blockState.setProperty("studioChorusMode", block.studioChorusMode, nullptr);
+      blockState.setProperty("studioChorusRate", block.studioChorusRate, nullptr);
+      blockState.setProperty("studioChorusDepth", block.studioChorusDepth, nullptr);
+      blockState.setProperty("studioChorusOffset", block.studioChorusOffset, nullptr);
+      blockState.setProperty("studioChorusWidth", block.studioChorusWidth, nullptr);
+      blockState.setProperty("studioChorusColor", block.studioChorusColor, nullptr);
+      blockState.setProperty("studioChorusTone", block.studioChorusTone, nullptr);
+      blockState.setProperty("studioChorusInput", block.studioChorusInput, nullptr);
+      blockState.setProperty("studioChorusOutput", block.studioChorusOutput, nullptr);
+      blockState.setProperty("studioChorusPan", block.studioChorusPan, nullptr);
+      blockState.setProperty("studioChorusDelay", block.studioChorusDelay, nullptr);
+      blockState.setProperty("studioChorusHpf", block.studioChorusHpf, nullptr);
 blockState.setProperty("juneChorusC1Enable", block.juneChorusC1Enable, nullptr);
 blockState.setProperty("juneChorusC2Enable", block.juneChorusC2Enable, nullptr);
 blockState.setProperty("juneChorusC1Rate", block.juneChorusC1Rate, nullptr);
@@ -811,8 +824,21 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoSpringDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDecay", 0.8)));
       block.tapeEchoSpringDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDark", 0.65)));
       block.tapeEchoSpringDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDiffuse", 0.60)));
-      block.tapeEchoWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWidth", 1.0)));
+      block.tapeEchoWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWidth", 0.5)));
       block.tapeEchoDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDetune", 0.5)));
+      // StudioChorus (all 0..1).
+      block.studioChorusMode = juce::jlimit(0, StudioChorus::kNumModes - 1, static_cast<int>(blockState.getProperty("studioChorusMode", 0)));
+      block.studioChorusRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusRate", 0.30)));
+      block.studioChorusDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusDepth", 0.5)));
+      block.studioChorusOffset = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusOffset", 0.5)));
+      block.studioChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusWidth", 0.70)));
+      block.studioChorusColor = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusColor", 0.5)));
+      block.studioChorusTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusTone", 0.5)));
+      block.studioChorusInput = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusInput", 0.5)));
+      block.studioChorusOutput = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusOutput", 0.5)));
+      block.studioChorusPan = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusPan", 0.5)));
+      block.studioChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusDelay", 0.50)));
+      block.studioChorusHpf = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusHpf", 0.0)));
       // JuneChorus (all 0..1; the rates are a straight-Hz face).
       block.juneChorusC1Enable = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Enable", 1.0)));
       block.juneChorusC2Enable = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Enable", 0.0)));
@@ -854,7 +880,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 0.0)));
       block.rackDelayDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDark", 0.7)));
       block.rackDelayBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackDelayBits", 3.0)));
-      block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 1.0)));
+      block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 0.5)));
       // The 2nd-tap fields default when a pre-second-tap save is loaded
       // (getProperty's default arg covers the missing key): time2 = 304 ms,
       // level2 = 0.5 (50%). T2 is OFF by default, so an old chain is
@@ -902,7 +928,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackReverbDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDark", 0.16667)));
       block.rackReverbHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHp", 0.0)));
       block.rackReverbDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDrive", 0.0)));
-      block.rackReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbWidth", 1.0)));
+      block.rackReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbWidth", 0.5)));
       block.rackReverbRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbRate48", 1.0)));
       block.rackReverbModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackReverbModRate", 0.05)));
       block.rackReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbModDepth", 0.0)));
@@ -1041,9 +1067,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
         block.convGain = juce::jlimit(0.0, 1.0, cg);
         block.convDry  = juce::jlimit(0.0, 1.0, cd);
       }
-      block.convWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("convWidth", 1.0)));
+      block.convWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("convWidth", 0.5)));
       block.convWidthMono = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("convWidthMono", 0.0)));
-      block.convWidthStereo = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("convWidthStereo", 1.0)));
+      block.convWidthStereo = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("convWidthStereo", 0.5)));
       block.convIrChannels = (int)static_cast<double>(blockState.getProperty("convIrChannels", 0));
       block.convStartS = juce::jlimit(0.0, ConvolutionReverb::kMaxIrSeconds, static_cast<double>(blockState.getProperty("convStartS", 0.0)));
       block.convEndS = juce::jlimit(0.0, ConvolutionReverb::kMaxIrSeconds, static_cast<double>(blockState.getProperty("convEndS", 0.0)));

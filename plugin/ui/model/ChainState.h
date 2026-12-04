@@ -208,8 +208,22 @@ struct ChainItem {
   double tapeEchoSpringDecay = 0.8;  // 0..1 -> SpringReverb resonance (decay/feedback)
   double tapeEchoSpringDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
-  double tapeEchoWidth = 1.0;          // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double tapeEchoWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-1.5 %)
+  // Studio Chorus (EffectKind::StudioChorus): the studio chorus block. All
+  // params normalised 0..1 (mirrors ChainBlock.h defaults).
+  int studioChorusMode = 0;          // 0..5 (StudioChorus::kNumModes); preset loader
+  double studioChorusRate = 0.30;      // 0..1 LFO rate
+  double studioChorusDepth = 0.5;      // 0..1 modulation depth
+  double studioChorusOffset = 0.5;     // 0..1 base delay offset
+  double studioChorusWidth = 0.70;     // 0..1 stereo width
+  double studioChorusColor = 0.5;      // 0..1 tone color
+  double studioChorusTone = 0.5;       // 0..1 brightness/tone
+  double studioChorusInput = 0.5;      // 0..1 input gain
+  double studioChorusOutput = 0.5;     // 0..1 output gain
+  double studioChorusPan = 0.5;        // 0..1 pan
+  double studioChorusDelay = 0.50;     // 0..1 -> 2..35 ms (log) base/centre delay
+  double studioChorusHpf = 0.0;        // 0..1 -> 20..500 Hz (log) wet HPF (0 = bypass)
   // June Chorus (EffectKind::JuneChorus): dual-voice studio chorus. All params
   // normalised 0..1; the rates are a straight-Hz face (mirrors ChainBlock.h
   // defaults).
@@ -253,7 +267,7 @@ struct ChainItem {
   double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (20 Hz hi-fi default)
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
   double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (24-bit hi-fi default)
-  double rackDelayWidth = 1.0;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 1 = native)
+  double rackDelayWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 OFF by default -> inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
@@ -301,7 +315,7 @@ struct ChainItem {
   double rackReverbDark = 0.16667;     // 0..1
   double rackReverbHp = 0.0;            // 0..1 (20 Hz hi-fi default)
   double rackReverbDrive = 0.0;           // 0..1
-  double rackReverbWidth = 1.0;           // 0..1
+  double rackReverbWidth = 0.5;           // 0..1 (0.5 = native stereo)
   double rackReverbRate48 = 1.0;          // 0/1 (1 = 48 kHz hi-fi default)
   double rackReverbModRate = 0.05;        // 0.01..1.0 Hz (real-unit)
   double rackReverbModDepth = 0.0;        // 0..1
@@ -441,9 +455,9 @@ struct ChainItem {
   // the loaded IR's name (display only; the IR data does not persist).
   double convGain = 0.5;
   double convDry = 0.5;        // dry-path level (the "Dry" knob), 0.5 = 0 dB
-  double convWidth = 1.0;
+  double convWidth = 0.5;
   double convWidthMono = 0.0;   // stored width for mono IRs (off by default)
-  double convWidthStereo = 1.0; // stored width for stereo IRs (full by default)
+  double convWidthStereo = 0.5; // stored width for stereo IRs (native by default)
   int convIrChannels = 0;      // 0 = none, 1 = mono, 2 = stereo
   double convStartS = 0.0;
   double convEndS = 0.0;
