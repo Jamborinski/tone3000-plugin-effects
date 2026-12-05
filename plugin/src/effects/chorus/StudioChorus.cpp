@@ -28,6 +28,9 @@ void StudioChorus::prepare(double sampleRate) {
     size <<= 1;
   bufferSize_ = std::max(2, size);
   bufferMask_ = bufferSize_ - 1;
+  // Vintage BBD clock: ~8 kHz sample-and-hold tick rate (the grain quantises
+  // the read between ticks); clamp to >= 2 samples so 192 kHz still ticks.
+  vinClockDiv_ = juce::jmax(2, static_cast<int>(sampleRate_ / 8000.0));
   // Defensive: keep the Lagrange-5th fractional read (which needs ~2 samples
   // ahead of i0) from wrapping past the ring at very high sample rates.
   // No-op at 192 kHz (5760 < 8192 - 8).
@@ -39,6 +42,8 @@ void StudioChorus::prepare(double sampleRate) {
   wetHpfCoeffs_ =
       juce::dsp::IIR::Coefficients<float>::makeHighPass(sampleRate_, 300.0, 0.7071f);
   vinLpCoeffs_ =
+      juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate_, 4000.0, 0.7071f);
+  vinLpVCoeffs_ =
       juce::dsp::IIR::Coefficients<float>::makeLowPass(sampleRate_, 4000.0, 0.7071f);
   juce::dsp::ProcessSpec spec;
   spec.sampleRate = sampleRate_;
@@ -54,6 +59,10 @@ void StudioChorus::prepare(double sampleRate) {
   }
   for (auto& f : vinLp_) {
     f.coefficients = vinLpCoeffs_;
+    f.prepare(spec);
+  }
+  for (auto& f : vinLpV_) {
+    f.coefficients = vinLpVCoeffs_;
     f.prepare(spec);
   }
   // Rotary crossover pair (LR2, Q=0.5 -> phase-coherent flat sum). Real
@@ -134,6 +143,9 @@ void StudioChorus::reset() {
   for (auto& b : bloomMem_)
     b = 0.0f;
   vinVcaMem_ = 0.0f;
+  vinHoldVal_.fill(0.0f);
+  vinHoldCnt_.fill(vinClockDiv_);
+  vinRnd_ = 0x9E3779B9u;
   heldL_ = 0.0f;
   heldR_ = 0.0f;
   // Organic: re-seed the walk positions (spread across the table so the two
@@ -147,6 +159,12 @@ void StudioChorus::reset() {
   organicMod_.fill(0.0f);
   // Rotary / Shimmer / Throaty state.
   rotBrightLp_.fill(0.0f);
+  // Rotor inertia: snap the running increments to the targets (a reset is a
+  // fresh start; the glide belongs to LIVE Rate moves, not to reset).
+  rotHornIncRun_ = rotHornInc_;
+  rotDrumIncRun_ = rotDrumInc_;
+  rotTremIncRun_ = rotTremInc_;
+  rotHornLevel_.fill(0.0f);
   psPhO_.fill(0.0f);
   psPhF_.fill(0.0f);
   shFbMem_.fill(0.0f);
@@ -157,6 +175,8 @@ void StudioChorus::reset() {
   for (auto& f : wetHpf_)
     f.reset();
   for (auto& f : vinLp_)
+    f.reset();
+  for (auto& f : vinLpV_)
     f.reset();
   for (auto& f : xoverLp_)
     f.reset();
@@ -195,7 +215,10 @@ void StudioChorus::setParams(const Params& in) {
   lfoInc_[0] = static_cast<float>(incMain);  // Standard/Subtle/Vintage/Wide/Ensemble
   lfoInc_[1] = static_cast<float>(incMain);  // Deep stage-2 (decorrelated copy)
   lfoInc_[2] = static_cast<float>(incMain);
-  lfoInc_[3] = static_cast<float>(incMain);
+  // Subtle's incommensurate "slow" second voice: 1/sqrt-2-spaced from the main
+  // rate so the L/R decorrelation pattern never repeats (slot 3 is otherwise
+  // unused; Wide derives its extra phases arithmetically).
+  lfoInc_[3] = static_cast<float>(incMain * 0.7071067811865476);
   lfoAmp_ = static_cast<float>(0.5 * p.studioChorusDepth);
   offsetRad_ = static_cast<float>(kPi * p.studioChorusOffset);
   offsetNorm_ = static_cast<float>(0.5 * p.studioChorusOffset);  // 0..0.5 of a cycle
@@ -213,30 +236,41 @@ void StudioChorus::setParams(const Params& in) {
 
   // --- Per-mode centre delay + max excursion (samples). Every mode's delay
   //     scales with Depth (the 9 controls stay alive in every mode).
-  //  Standard: delayMs + 10*depth ms centre, 20 ms * (0.5*depth) excursion.
+  //  Standard: delayMs + 10*depth ms centre. The raw excursion is capped at
+  //  10 ms (net 5 ms * depth after the kernel's lfoAmp = 0.5*depth term) so
+  //  the top of the Depth knob stays in chorus territory per the house 0-5 ms
+  //  chorus law (the old 20 ms raw = 10 ms net reached flanger range).
   centreTarget_[0] = static_cast<float>((delayMs + 10.0 * p.studioChorusDepth) * ms);
-  excursion_[0] = static_cast<float>(20.0 * ms);
+  excursion_[0] = static_cast<float>(10.0 * ms);
   //  Subtle: transparent micro-detune (delayMs base, 2 ms * depth term).
   centreTarget_[1] = static_cast<float>((delayMs + 2.0 * p.studioChorusDepth) * ms);
   excursion_[1] = static_cast<float>((2.0 + 4.0 * p.studioChorusDepth) * ms);
   //  Deep: deep two-stage (delayMs + 8*depth ms centre per stage, 8..20 ms exc).
   centreTarget_[2] = static_cast<float>((delayMs + 8.0 * p.studioChorusDepth) * ms);
   excursion_[2] = static_cast<float>((8.0 + 12.0 * p.studioChorusDepth) * ms);
-  //  Vintage: BBD (delayMs + 8*depth ms centre, 4..12 ms excursion).
+  //  Vintage: BBD (delayMs + 8*depth ms centre, 5..14 ms excursion; wave scg2
+  //  deepened 4..12 -> 5..14: the preset movement measured too subtle -- net
+  //  +-2.31 ms at a 0.121 Hz LFO, below the middle of the family).
   centreTarget_[3] = static_cast<float>((delayMs + 8.0 * p.studioChorusDepth) * ms);
-  excursion_[3] = static_cast<float>((4.0 + 8.0 * p.studioChorusDepth) * ms);
+  excursion_[3] = static_cast<float>((5.0 + 10.0 * p.studioChorusDepth) * ms);
   //  Wide: quadrature (delayMs + 6*depth ms centre, 6..14 ms excursion).
   centreTarget_[4] = static_cast<float>((delayMs + 6.0 * p.studioChorusDepth) * ms);
   excursion_[4] = static_cast<float>((6.0 + 8.0 * p.studioChorusDepth) * ms);
-  //  Ensemble: tri-chorus (delayMs + 8*depth ms centre, 4..10 ms excursion).
+  //  Ensemble: tri-chorus (delayMs + 8*depth ms centre, 4..10 ms excursion;
+  //  the kernel scales it by lfoAmp_ like Standard, keeping the NET per-voice
+  //  swing inside the house 0-5 ms chorus law -- the old unscaled +-6.7 ms at
+  //  the preset read as per-voice vibrato, the "flangy vibrato" report).
   centreTarget_[5] = static_cast<float>((delayMs + 8.0 * p.studioChorusDepth) * ms);
   excursion_[5] = static_cast<float>((4.0 + 6.0 * p.studioChorusDepth) * ms);
   // Ensemble (mode 5): the 3 voices run INDEPENDENT LFOs -- sqrt-2-spaced
   // incommensurate rate multipliers so they never phase-lock (a shared LFO
   // with 120-deg offsets cancels its own first-order modulation: the sum of
   // three sines 120 deg apart is identically zero, which left only 3rd-order
-  // products -- the metallic ring-mod character). The shared vibrato is a
-  // small fraction of the main excursion, expressed in samples.
+  // products -- the metallic ring-mod character). The secondary vibrato is a
+  // small fraction (6%) of the main per-voice swing, and the kernel gives each
+  // of the 6 voice taps a golden-ratio phase offset: a COHERENT shared
+  // vibrato wobbles every voice together (pitch modulation -- the "vibrato"
+  // half of the flangy-vibrato report); decorrelated taps smear instead.
   ensVoiceInc_[0] = static_cast<float>(incMain);
   ensVoiceInc_[1] = static_cast<float>(incMain * 1.4142135623730951);  // sqrt 2
   ensVoiceInc_[2] = static_cast<float>(incMain * 0.7071067811865476);  // 1/sqrt 2
@@ -290,10 +324,23 @@ void StudioChorus::setParams(const Params& in) {
   for (auto& f : wetHpf_)
     f.coefficients = wetHpfCoeffs_;
 
-  // Vintage post-delay low-pass: the lossy BBD bandwidth (darkens as Tone falls).
-  const double vinLpHz = 1500.0 + 6500.0 * p.studioChorusTone;  // 1.5k..8k Hz
-  vinLpCoeffs_ =
+  // Vintage post-delay low-pass: TWO filters. vinLp_ keeps the plain Tone law
+  // (Shimmer's sparkle LP rides it). vinLpV_ is the Vintage post-LP with the
+  // BBD time<->tone law (fc proportional to 1/T) on top: the Tone knob sets the
+  // reference cutoff (1.5k..8k Hz at the ~8.4 ms reference delay) and the
+  // current delay time scales it -- a long BBD echo cannot stay bright.
+  // Clamped to [0.25, 2.0] so the Tone knob keeps usable range at both ends.
+  const double vinRefMs = 8.4;
+  const double vinToneCouple =
+      juce::jlimit(0.25, 2.0, vinRefMs / std::max(1.0, delayMs));
+  const double vinLpHz = (1500.0 + 6500.0 * p.studioChorusTone) * vinToneCouple;
+  vinLpVCoeffs_ =
       juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, static_cast<float>(vinLpHz), 0.7071f);
+  for (auto& f : vinLpV_)
+    f.coefficients = vinLpVCoeffs_;
+  const double vinLpPlainHz = 1500.0 + 6500.0 * p.studioChorusTone;
+  vinLpCoeffs_ =
+      juce::dsp::IIR::Coefficients<float>::makeLowPass(sr, static_cast<float>(vinLpPlainHz), 0.7071f);
   for (auto& f : vinLp_)
     f.coefficients = vinLpCoeffs_;
 
@@ -307,32 +354,50 @@ void StudioChorus::setParams(const Params& in) {
   // --- Deep: damped feedback in the loop, scaled by Color (always < 1 -> decays).
   deepFeedback_ = static_cast<float>(0.15 + 0.70 * p.studioChorusColor);  // 0.15..0.85
 
-  // --- Vintage: tanh soft-sat (Color) + slow companding VCA in the loop.
+  // --- Vintage: tanh soft-sat (Color) + slow companding VCA in the loop +
+  //     the BBD grain/noise laws. Grain (S&H-held read blend) and the clock
+  //     noise both scale with Color: 0 = clean digital, 1 = full staircasing
+  //     BBD grit with the -54 dB-class clock-noise floor (2e-3 amplitude).
   vinSatDrive_ = static_cast<float>(1.0 + 2.5 * p.studioChorusColor);  // 1..3.5 drive
   vinVcaLevel_ = static_cast<float>(0.7 + 0.3 * (1.0 - p.studioChorusColor));  // 0.7..1.0
   // ~5 ms slow envelope follower -> analog companding feel.
   vinVcaCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.005 * sr)));
+  vinGrain_ = static_cast<float>(p.studioChorusColor);
+  vinNoiseAmt_ = static_cast<float>(2.0e-3 * p.studioChorusColor);
 
   // --- Organic (mode 6): random-walk laws. Rate = wander/slew speed (walks
   //     advance 0.5..8 table entries per 10 ms window -> ~0.05..2 Hz corner);
   //     the two slow walks use incommensurate speeds (golden-ratio spaced) so
   //     their sum never locks into a cycle. Color = HF tape-flutter jitter
-  //     amplitude. Offset decorrelates L/R: the right channel reads the SAME
-  //     table a smoothed fraction of the table length ahead.
+  //     amplitude at a FIXED ~37 Hz flutter rate (Rate-independent; see
+  //     organicStep_[2]). Offset decorrelates L/R: the right channel reads the
+  //     SAME table a smoothed fraction of the table length ahead.
   {
     const double kTable = static_cast<double>(kOrganicTableSize);
     const double wanderHz = 0.05 * std::pow(40.0, p.studioChorusRate);  // 0.05..2 Hz
     const double perSample = wanderHz * kTable / sr;  // entries/sample (walk A)
     organicStep_[0] = static_cast<float>(perSample);
     organicStep_[1] = static_cast<float>(perSample * 0.6180339887);  // walk B (phi)
-    organicStep_[2] = static_cast<float>(perSample * 60.0);          // jitter (fast)
+    // Color jitter = fixed-rate HF tape flutter: reading the MA-64-smoothed
+    // table at 0.05 entries/sample puts the flutter corner at ~37 Hz (48 kHz).
+    // The old law (60x the slow-walk step) cornered at ~146 Hz at the preset
+    // and stretched toward ~1.9 kHz at Rate 1 -- sideband clusters in the
+    // roughness zone with beta ~ 8-20 on kHz content = the reported
+    // "distorted/growly/bit-crushed" splatter (measured: sideband band above
+    // a 4 kHz carrier +12..+16 dB at Color 0.4-1.0). The flutter walk's own
+    // 0.43 s repeat period is inaudible at micro amplitude; the non-repeating
+    // identity lives in the golden-ratio-spaced slow walks.
+    organicStep_[2] = 0.05f;  // jitter (fixed flutter rate, Rate-independent)
     organicStep_[3] = organicStep_[0];
     organicStep_[4] = organicStep_[1];
     organicStep_[5] = organicStep_[2];
     // Slew limit: ~3 ms one-pole on the slow walks, ~0.3 ms on the jitter.
     organicSlewSlow_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.003 * sr)));
     organicSlewFast_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.0003 * sr)));
-    organicJitAmp_ = static_cast<float>(0.10 * p.studioChorusColor);
+    // Micro amplitude (wave scg2): +-0.004 * excursion = +-32 us of delay
+    // jitter at Color 1 (beta ~ 0.8 on a 4 kHz tone) -- tape-flutter "air",
+    // not roughness. The old 0.10 was 25x too hot for an HF modulator.
+    organicJitAmp_ = static_cast<float>(0.004 * p.studioChorusColor);
     // Offset -> right-channel table-index lead (0..half the table), smoothed
     // ~50 ms so a live Offset sweep never steps the read position.
     organicOffTarget_ = static_cast<float>(0.5 * kTable * p.studioChorusOffset);
@@ -357,7 +422,16 @@ void StudioChorus::setParams(const Params& in) {
     rotHornInc_ = static_cast<float>(hornHz / sr);          // cycles/sample
     rotDrumInc_ = static_cast<float>(-hornHz * 0.35 / sr);  // counter-spin
     rotTremInc_ = static_cast<float>(hornHz * 0.5 / sr);    // horn AM
+    // Leslie rotor INERTIA: the phase accumulators run on rot*IncRun_, which
+    // one-poles toward the targets above with tau ~0.7 s (the spin-up/down
+    // glide; phase-continuous by construction -- the phase always advances by
+    // the CURRENT increment, so a rate step never teleports the read position).
+    rotInertiaCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (0.7 * sr)));
     rotAmDepth_ = static_cast<float>(0.10 + 0.10 * p.studioChorusDepth);
+    // Horn AM scales with the smoothed horn-band level (directivity proxy):
+    // a hot band drives the effective depth toward ~0.5, a quiet band stays
+    // near the base. The level follower runs at ~50 ms in the kernel.
+    rotAmLevelCoef_ = 0.40f;
     rotSatDrive_ = static_cast<float>(1.0 + 2.5 * p.studioChorusColor);
     rotBrightAmt_ = static_cast<float>(0.35 * p.studioChorusColor);
     rotBrightCoef_ = static_cast<float>(std::exp(-kTwoPi * 2500.0 / sr));
@@ -386,14 +460,25 @@ void StudioChorus::setParams(const Params& in) {
                                          ? 0.30 * (p.studioChorusColor - 0.5) * 2.0
                                          : 0.0);
     shFbLpCoef_ = static_cast<float>(std::exp(-kTwoPi * 4000.0 / sr));
-    shLevel_ = 0.5f;
+    // Chorus-vs-octave rebalance (wave scg2): 0.45 against the chorus tap's
+    // 0.85 puts the octave mix -0.9 dB and the chorus +1.1 dB (+2.4 dB ratio)
+    // so the chorus layer reads at the preset instead of hiding under the
+    // shimmer feedback. The +12 octave law and fb gain are untouched.
+    shLevel_ = 0.45f;
   }
 
   // --- Throaty (mode 9): Color 0.5 = zero feedback; < 0.5 negative (hollow),
-  //     > 0.5 positive (jet resonance). |gain| <= 0.7 with ~5 kHz damping in
-  //     the loop -> unconditionally stable.
+  //     > 0.5 positive (jet resonance). The recirculation has TWO ring-read
+  //     paths (the kernel's fixed dry-compensation tap 0.8*yDry + the modulated
+  //     wet tap), so the effective loop gain is up to 1.8*|throFb|: (Color-0.5)
+  //     * 0.9 caps |throFb| <= 0.45 -> effective gain <= 0.81 < 1 at every
+  //     Color, and the kernel clamps throFbMem_ to +/-4 so the loop can never
+  //     brick to NaN even on a pathological source. (The old (Color-0.5)*1.4
+  //     law exceeded the 1.8x threshold at |Color-0.5| > ~0.4: measured
+  //     divergence to the +/-10 output clamp at Color 0.9 and a NaN-bricked,
+  //     silently dead mode at Color 0/0.95/1.0.)
   throComp_ = static_cast<float>(2.5 * ms);
-  throFb_ = static_cast<float>((p.studioChorusColor - 0.5) * 1.4);  // -0.7..0.7
+  throFb_ = static_cast<float>((p.studioChorusColor - 0.5) * 0.9);  // -0.45..0.45
   throLpCoef_ = static_cast<float>(std::exp(-kTwoPi * 5000.0 / sr));
 
   // --- Width: 0..1 -> 0..2.0 side gain. Gains: 0..1 -> 0..2.0 (0.5 = unity).
@@ -532,20 +617,24 @@ void StudioChorus::processStandard(const float* inL, const float* inR, float* ou
 
 //--------------------------------------------------------------------------
 // Mode 1: Subtle -- parabolic LFO, low excursion, L/R decorrelated, wet HP.
+//   The second ("slow") LFO rides its OWN phase slot at a 1/sqrt-2-spaced
+//   incommensurate increment, so the L/R decorrelation pattern never repeats
+//   (the old +1/4-cycle copy was the SAME rate, so the pattern repeated every
+//   main cycle -- the "never lock" claim was mechanistically false). At
+//   Offset 0 both channels still read the same phases (rotPhase is the
+//   identity), keeping the L == R mono intent.
 //--------------------------------------------------------------------------
 void StudioChorus::processSubtle(const float* inL, const float* inR, float* outL,
                                  float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
 
-  auto tap = [&](int idx, int ch, float x, float base) -> float {
+  auto tap = [&](int idx, int ch, float x, float base, float slowPh) -> float {
     const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
     ring_[static_cast<std::size_t>(idx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = s;
     writePos_[static_cast<std::size_t>(idx)] =
         (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
-    // Parabolic (1-cos) main LFO + a slower quarter-cycle-shifted copy so L and
-    // R (which already differ via the Offset rotation) never lock.
-    float slowPh = base + 0.25f;
-    slowPh -= std::floor(slowPh);
+    // Parabolic (1-cos) main LFO + the incommensurate slow voice so L and R
+    // (which already differ via the Offset rotation) never lock.
     const float lfo = (lfoValue(1, base) + 0.5f * lfoValue(1, slowPh)) * lfoAmp_;
     float d = centreSmooth_[1] + excursion_[1] * lfo;
     d = std::max(0.0f, std::min(maxDelay, d));
@@ -557,8 +646,10 @@ void StudioChorus::processSubtle(const float* inL, const float* inR, float* outL
   for (int i = 0; i < n; ++i) {
     centreSmooth_[1] += centreAlpha_ * (centreTarget_[1] - centreSmooth_[1]);
     advancePhase(lfoPhase_[0], lfoInc_[0]);
-    outL[i] = tap(0, 0, inL[i], lfoPhase_[0]);
-    outR[i] = tap(1, 1, inR[i], rotPhase(lfoPhase_[0]));
+    advancePhase(lfoPhase_[3], lfoInc_[3]);  // incommensurate slow voice
+    const float slowPh = lfoPhase_[3] + 0.25f;
+    outL[i] = tap(0, 0, inL[i], lfoPhase_[0], slowPh);
+    outR[i] = tap(1, 1, inR[i], rotPhase(lfoPhase_[0]), slowPh);
   }
 }
 
@@ -611,12 +702,17 @@ void StudioChorus::processDeep(const float* inL, const float* inR, float* outL,
 
 //--------------------------------------------------------------------------
 // Mode 3: Vintage -- BBD: asymmetric warble LFO, pre-HP + dark post-LP,
-//          tanh soft-sat + slow companding VCA in the loop.
+//          tanh soft-sat + slow companding VCA in the loop, plus the ported
+//          BBD character laws: S&H grain (the read is sample-and-held between
+//          ~8 kHz clock ticks, blended held<->interpolated by Color), a
+//          -54 dB-class clock-noise floor (Color-scaled), and the fc-propto-
+//          1/T post-LP coupling (applied in setParams).
 //--------------------------------------------------------------------------
 void StudioChorus::processVintage(const float* inL, const float* inR, float* outL,
                                   float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
   const float satDen = std::tanh(vinSatDrive_);
+  const float grain = vinGrain_;
 
   auto tap = [&](int idx, int ch, float x, float base) -> float {
     const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;  // pre-delay HP
@@ -628,9 +724,32 @@ void StudioChorus::processVintage(const float* inL, const float* inR, float* out
     d = std::max(0.0f, std::min(maxDelay, d));
     float y = readLagrange(idx, d);
 
-    // Analog dirt: tanh soft-saturation (Color), then dark post-delay LP (Tone).
+    // S&H grain (the PRIMARY BBD character): the original read only updates on
+    // clock ticks, so between ticks the output is HELD. Latch the read on each
+    // tick and blend held <-> live-interpolated by grain (Color).
+    auto& holdVal = vinHoldVal_[static_cast<std::size_t>(ch)];
+    auto& holdCnt = vinHoldCnt_[static_cast<std::size_t>(ch)];
+    if (--holdCnt <= 0) {
+      holdCnt = vinClockDiv_;
+      holdVal = y;
+    }
+    y = grain * holdVal + (1.0f - grain) * y;
+
+    // Clock/charge noise floor: uniform, ~2e-3 amplitude at Color 1 (-54 dB
+    // class), added before the post-LP so it takes the BBD bandwidth like the
+    // real floor does.
+    if (vinNoiseAmt_ > 0.0f) {
+      vinRnd_ ^= vinRnd_ << 13;
+      vinRnd_ ^= vinRnd_ >> 17;
+      vinRnd_ ^= vinRnd_ << 5;
+      const float u = static_cast<float>(vinRnd_ >> 8) * (1.0f / 16777216.0f);  // 0..1
+      y += vinNoiseAmt_ * (u - 0.5f);
+    }
+
+    // Analog dirt: tanh soft-saturation (Color), then dark post-delay LP (Tone
+    // x fc-1/T coupling, coefficients in setParams).
     y = std::tanh(y * vinSatDrive_) / satDen;
-    y = vinLp_[static_cast<std::size_t>(ch)].processSample(y);
+    y = vinLpV_[static_cast<std::size_t>(ch)].processSample(y);
 
     // Slow companding VCA: an envelope follower ducks the level (BBD pump).
     float& vcaMem = bloomMem_[static_cast<std::size_t>(idx)];
@@ -651,9 +770,17 @@ void StudioChorus::processVintage(const float* inL, const float* inR, float* out
 
 //--------------------------------------------------------------------------
 // Mode 4: Wide -- quadrature 4-tap cross-mix, mono-safe (L-R cancels).
-//   mid  = tap0 + tap2  (phases 0/180, complementary -> stable centre)
-//   side = tap1 + tap3  (phases 90/270, complementary -> wide, cancels in mono)
+//   mid  = (tap0 + tap2)/2  (phases 0/180, complementary -> stable centre)
+//   side = (tap1 + tap3)/2  (90/270, rotated against mid by Offset)
 //   L = mid + side, R = mid - side  =>  L+R = 2*mid (no comb, sums to mono).
+//   The /2 on each pair keeps the tap sums inside the 1.0 wet bound at max
+//   modulation (the un-normalized sums peaked at 1.63).
+//   The rings ride the MID SOURCE 0.5*(L+R) (one HP'd copy per sample feeds
+//   all 4 rings), so a stereo source keeps its right-channel content in the
+//   wet while mono stays mono (the old kernel discarded inR entirely).
+//   The Offset knob rotates the side-tap quadrature pair against the mid pair
+//   (0..180 deg): 0 = the shipped quadrature spread; larger values swing the
+//   side taps' phase -- a live spread control.
 //   Write + read are INTERLEAVED per sample: the shared readLagrange anchors
 //   to the current write position, so pre-writing the block and reading after
 //   it anchored every tap to the block END -- the output replayed a slice near
@@ -662,7 +789,7 @@ void StudioChorus::processVintage(const float* inL, const float* inR, float* out
 //   per ring advanced the filter state 4x per sample and gave the quadrature
 //   taps four DIFFERENT signals.
 //--------------------------------------------------------------------------
-void StudioChorus::processWide(const float* inL, const float* /*inR*/, float* outL,
+void StudioChorus::processWide(const float* inL, const float* inR, float* outL,
                                float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
 
@@ -672,13 +799,16 @@ void StudioChorus::processWide(const float* inL, const float* /*inR*/, float* ou
     return applyBloom(idx, readLagrange(idx, d));
   };
 
-  // Drive all 4 taps from the LEFT input (identical source -> mono-safe); the
-  // right input is intentionally unused.
+  // Drive all 4 taps from the MID source 0.5*(L+R): each channel keeps its own
+  // input HP; one mid copy per sample feeds all 4 rings (mono-safe: identical
+  // L/R gives the same mid as the old left-only kernel).
   for (int i = 0; i < n; ++i) {
     centreSmooth_[4] += centreAlpha_ * (centreTarget_[4] - centreSmooth_[4]);
     advancePhase(lfoPhase_[0], lfoInc_[0]);
 
-    const float x = hpf_[0].processSample(inL[i]) * inputGain_;
+    const float x =
+        0.5f * (hpf_[0].processSample(inL[i]) + hpf_[1].processSample(inR[i])) *
+        inputGain_;
     for (int idx = 0; idx < 4; ++idx) {
       ring_[static_cast<std::size_t>(idx)]
            [static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = x;
@@ -687,35 +817,52 @@ void StudioChorus::processWide(const float* inL, const float* /*inR*/, float* ou
     }
 
     float ph0 = lfoPhase_[0];
-    float ph1 = ph0 + 0.25f; ph1 -= std::floor(ph1);
+    float ph1 = ph0 + 0.25f + offsetNorm_; ph1 -= std::floor(ph1);
     float ph2 = ph0 + 0.50f; ph2 -= std::floor(ph2);
-    float ph3 = ph0 + 0.75f; ph3 -= std::floor(ph3);
+    float ph3 = ph0 + 0.75f + offsetNorm_; ph3 -= std::floor(ph3);
 
     const float a = rd(0, ph0);  // phase 0
     const float b = rd(2, ph2);  // phase 180
-    const float c = rd(1, ph1);  // phase 90
-    const float e = rd(3, ph3);  // phase 270
+    const float c = rd(1, ph1);  // phase 90 + Offset rotation
+    const float e = rd(3, ph3);  // phase 270 + Offset rotation
 
-    const float mid = a + b;    // 0/180 complementary -> stable centre
-    const float side = c + e;   // 90/270 complementary -> wide, cancels in mono
+    const float mid = 0.5f * (a + b);   // complementary -> stable centre
+    const float side = 0.5f * (c + e);  // quadrature -> wide, cancels in mono
     outL[i] = wetHpf_[0].processSample(mid + side);   // low-cut the wet
     outR[i] = wetHpf_[1].processSample(mid - side);   // low-cut the wet
   }
 }
 
 //--------------------------------------------------------------------------
-// Mode 5: Ensemble -- 3-voice tri-chorus per channel + fast vibrato.
+// Mode 5: Ensemble -- 3-voice tri-chorus per channel + decorrelated vibrato.
 //   L voices on rings 0/1/2, R voices on rings 3/4/5; each voice rides its OWN
 //   LFO (ensVoiceInc_, sqrt-2-spaced incommensurate rates -> the voices never
-//   phase-lock) plus a shared subtle vibrato. Light LP tames the 3-voice sum.
+//   phase-lock). Light LP tames the 3-voice sum.
+//   Voice spread (improvement wave P4, re-tuned wave scg2 for the reported
+//   "flangy vibrato"): a FIXED golden-ratio centre stagger s*{-phi,0,+1},
+//   s = 1.2 ms (the old EQUAL +-1.5 ms stagger formed a periodic 667 Hz comb =
+//   flanger colouration), fixed asymmetric weights (0.40/0.35/0.25, sum = 1),
+//   per-voice excursion scaled by lfoAmp_ (house 0-5 ms law; the raw +-6.7 ms
+//   at the preset was per-voice vibrato), and a golden-ratio phase offset per
+//   vibrato tap (a coherent shared vibrato wobbles all voices together = pitch
+//   modulation; decorrelated taps smear). Slight L/R tilt via rotPhase voice
+//   phases. The sqrt-2 voice-rate law is untouched (regression-pinned).
 //--------------------------------------------------------------------------
 void StudioChorus::processEnsemble(const float* inL, const float* inR, float* outL,
                                    float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
+  // Golden-ratio voice stagger: offsets s*{-phi, 0, +1}, s = 1.2 ms ->
+  // {-1.94, 0, +1.2} ms. The pairwise separations (1.2 / 1.94 / 3.14 ms) are
+  // mutually incommensurate, so the 3-tap comb pattern is quasi-aperiodic;
+  // the asymmetric weights lift the notches (equal weights null completely at
+  // the tooth frequencies).
+  const float staggerMs = 0.0012f * static_cast<float>(sampleRate_);
+  constexpr float kStaggerOff[3] = {-1.6180339887f, 0.0f, 1.0f};
+  constexpr float kVoiceW[3] = {0.40f, 0.35f, 0.25f};
 
   // One channel: 3 parallel taps, each on its own voice LFO (lfoPhase_[v]),
-  // summed with 1/3 normalisation, plus the shared subtle vibrato.
-  auto channel = [&](int base, int ch, float x, float vib) -> float {
+  // weighted and summed, plus the per-tap decorrelated vibrato.
+  auto channel = [&](int base, int ch, float x) -> float {
     const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
     float sum = 0.0f;
     for (int v = 0; v < 3; ++v) {
@@ -726,11 +873,20 @@ void StudioChorus::processEnsemble(const float* inL, const float* inR, float* ou
       float ph = lfoPhase_[static_cast<std::size_t>(v)];  // independent per voice
       if (ch != 0)
         ph = rotPhase(ph);
-      float d = centreSmooth_[5] + excursion_[5] * lfoValue(0, ph) + vib;
+      // Per-tap vibrato phase (golden-ratio-offset across the 6 taps): the
+      // vibrato smears instead of wobbling every voice in phase.
+      const float vibV =
+          std::sin(kTwoPi *
+                   (vibPhase_ + static_cast<float>(base + v) * 0.6180339887f)) *
+          vibDepth_;
+      // House chorus law: the per-voice excursion scales with lfoAmp_ (net
+      // 0-5 ms); the old RAW swing was per-voice vibrato (beta ~ 18 at 440 Hz).
+      float d = centreSmooth_[5] + kStaggerOff[v] * staggerMs +
+                excursion_[5] * lfoValue(0, ph) * lfoAmp_ + vibV;
       d = std::max(0.0f, std::min(maxDelay, d));
-      sum += readLagrange(idx, d);
+      sum += kVoiceW[v] * readLagrange(idx, d);
     }
-    float y = applyBloom(base, sum / 3.0f);  // 3-voice normalisation + light bloom
+    float y = applyBloom(base, sum);  // weights sum to 1 + light bloom
     y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
     return y;
   };
@@ -741,9 +897,8 @@ void StudioChorus::processEnsemble(const float* inL, const float* inR, float* ou
     advancePhase(lfoPhase_[1], ensVoiceInc_[1]);
     advancePhase(lfoPhase_[2], ensVoiceInc_[2]);
     advancePhase(vibPhase_, vibInc_);
-    const float vib = std::sin(kTwoPi * vibPhase_) * vibDepth_;
-    outL[i] = channel(0, 0, inL[i], vib);
-    outR[i] = channel(3, 1, inR[i], vib);
+    outL[i] = channel(0, 0, inL[i]);
+    outR[i] = channel(3, 1, inR[i]);
   }
 }
 
@@ -817,23 +972,33 @@ void StudioChorus::processOrganic(const float* inL, const float* inR, float* out
 //--------------------------------------------------------------------------
 // Mode 7: Rotary -- dual-band Leslie.
 //   LR2-style crossover (Tone shifts it 400..1600 Hz) splits the signal:
-//   HIGH "horn" ring gets a fast quadrature (0/90 deg) Doppler delay mod plus a
-//   subtle AM tremolo and a Color brightness tilt; LOW "drum" ring gets a
-//   slower COUNTER-rotating LFO (negative increment) plus tanh warmth (Color).
-//   Rate scales BOTH rotor speeds. Offset decorrelates the drum L/R phases.
+//   HIGH "horn" ring gets a fast quadrature (0/90 deg) Doppler delay mod plus
+//   an AM tremolo that scales with the smoothed horn-band level (Leslie
+//   directivity proxy, up to ~0.5 deep on a hot band) and a Color brightness
+//   tilt; LOW "drum" ring gets a slower COUNTER-rotating LFO (negative
+//   increment) plus tanh warmth (Color).
+//   Rate scales BOTH rotor speeds; the increments run through a ~0.7 s
+//   one-pole INERTIA (rot*IncRun_) so a Rate move glides (spin-up/down) instead
+//   of stepping -- phase-continuous by construction. Offset decorrelates the
+//   drum L/R phases.
 //--------------------------------------------------------------------------
 void StudioChorus::processRotary(const float* inL, const float* inR, float* outL,
                                  float* outR, int n) {
   const float maxDelay = static_cast<float>(maxDelaySamples_);
   const float satDen = std::tanh(rotSatDrive_);
+  // ~50 ms horn-band level follower -> the AM-depth scaling coefficient.
+  const float lvlCoef = 1.0f - std::exp(-1.0 / (0.05f * static_cast<float>(sampleRate_)));
 
   for (int i = 0; i < n; ++i) {
     centreSmooth_[7] += centreAlpha_ * (centreTarget_[7] - centreSmooth_[7]);
-    advancePhase(lfoPhase_[0], rotHornInc_);   // fast horn rotor
-    advancePhase(lfoPhase_[1], rotDrumInc_);   // slow counter-rotating drum
-    advancePhase(lfoPhase_[2], rotTremInc_);   // horn AM tremolo
-    // Subtle AM: gain in [1 - rotAmDepth_, 1].
-    const float trem = 1.0f - rotAmDepth_ * (0.5f - 0.5f * lfoValue(0, lfoPhase_[2]));
+    // Rotor inertia: glide the running increments toward the Rate targets.
+    rotHornIncRun_ += rotInertiaCoef_ * (rotHornInc_ - rotHornIncRun_);
+    rotDrumIncRun_ += rotInertiaCoef_ * (rotDrumInc_ - rotDrumIncRun_);
+    rotTremIncRun_ += rotInertiaCoef_ * (rotTremInc_ - rotTremIncRun_);
+    advancePhase(lfoPhase_[0], rotHornIncRun_);   // fast horn rotor
+    advancePhase(lfoPhase_[1], rotDrumIncRun_);   // slow counter-rotating drum
+    advancePhase(lfoPhase_[2], rotTremIncRun_);   // horn AM tremolo
+    const float tremPh = lfoValue(0, lfoPhase_[2]);
 
     for (int ch = 0; ch < 2; ++ch) {
       const float x =
@@ -858,6 +1023,13 @@ void StudioChorus::processRotary(const float* inL, const float* inR, float* outL
       // Brightness tilt (Color): add a differentiated HF component.
       float& tiltMem = rotBrightLp_[static_cast<std::size_t>(ch)];
       tiltMem = rotBrightCoef_ * tiltMem + (1.0f - rotBrightCoef_) * yH;
+      // AM depth scales with the smoothed horn-band level (directivity proxy):
+      // hot band -> deeper tremolo (up to ~0.5), quiet band -> near the base.
+      auto& lvl = rotHornLevel_[static_cast<std::size_t>(ch)];
+      lvl += lvlCoef * (std::abs(yH) - lvl);
+      const float amDepth =
+          juce::jmin(0.5f, rotAmDepth_ + rotAmLevelCoef_ * lvl);
+      const float trem = 1.0f - amDepth * (0.5f - 0.5f * tremPh);
       yH = (yH + rotBrightAmt_ * (yH - tiltMem)) * trem;
 
       // --- LOW drum: rings 2 (L) / 3 (R), counter-spinning LFO + tanh warmth.
@@ -937,7 +1109,10 @@ void StudioChorus::processShimmer(const float* inL, const float* inR, float* out
       float mix = (1.0f - shFifthAmt_) * oct + shFifthAmt_ * fif;
       mix = vinLp_[static_cast<std::size_t>(ch)].processSample(mix);
 
-      float y = applyBloom(ch, 0.75f * yC + shLevel_ * mix);
+      // Chorus tap rides +1.1 dB over the octave mix (wave scg2 rebalance:
+      // the preset's chorus movement was inaudible under the shimmer -- the
+      // preset Rate now runs the tap at 0.654 Hz instead of 0.067 Hz).
+      float y = applyBloom(ch, 0.85f * yC + shLevel_ * mix);
       y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
       // Feedback memory: damped copy of the final wet (loop through bloom+HP).
       auto& fbMem = shFbMem_[static_cast<std::size_t>(ch)];
@@ -958,9 +1133,11 @@ void StudioChorus::processShimmer(const float* inL, const float* inR, float* out
 //   wet by 2x the signal twice per LFO cycle (the reported clicking). The comb
 //   character survives: the notch still sweeps through ~0 delay against the
 //   fixed dry compensation. Feedback is BIPOLAR: Color 0.5 = zero, < 0.5
-//   negative (hollow phase cancellation), > 0.5 positive (jet resonance);
-//   |gain| <= 0.7 with ~5 kHz one-pole damping in the loop -> unconditionally
-//   stable.
+//   negative (hollow phase cancellation), > 0.5 positive (jet resonance).
+//   STABILITY: the loop recirculates through TWO read paths (0.8*yDry +
+//   yWet), so the effective loop gain is up to 1.8*|throFb|; throFb_ is capped
+//   at |0.45| by the (Color-0.5)*0.9 law (effective gain <= 0.81 < 1) and
+//   throFbMem_ is clamped to +/-4 here, so no Color can diverge or NaN-brick.
 //--------------------------------------------------------------------------
 void StudioChorus::processThroaty(const float* inL, const float* inR, float* outL,
                                   float* outR, int n) {
@@ -968,8 +1145,15 @@ void StudioChorus::processThroaty(const float* inL, const float* inR, float* out
 
   auto tap = [&](int idx, int ch, float x, float ph) -> float {
     const float s = hpf_[static_cast<std::size_t>(ch)].processSample(x) * inputGain_;
-    // Bipolar damped feedback into the ring write (|throFb_| <= 0.7 -> stable).
-    const float fb = throFb_ * throFbMem_[static_cast<std::size_t>(ch)];
+    // Bipolar damped feedback into the ring write. The memory is clamped to
+    // +/-4 PRE-USE (and re-clamped after the update below): with the two
+    // recirculation taps the raw loop can otherwise stack up faster than the
+    // 5 kHz one-pole damps it, and an unclamped throFbMem_ used to reach NaN
+    // (which the output guard turned into a permanently silent mode).
+    auto& fbMem = throFbMem_[static_cast<std::size_t>(ch)];
+    const float fbClamped = std::isfinite(fbMem) ? juce::jlimit(-4.0f, 4.0f, fbMem) : 0.0f;
+    fbMem = fbClamped;
+    const float fb = throFb_ * fbClamped;
     ring_[static_cast<std::size_t>(idx)][static_cast<std::size_t>(writePos_[static_cast<std::size_t>(idx)])] = s + fb;
     writePos_[static_cast<std::size_t>(idx)] =
         (writePos_[static_cast<std::size_t>(idx)] + 1) & bufferMask_;
@@ -984,9 +1168,9 @@ void StudioChorus::processThroaty(const float* inL, const float* inR, float* out
     const float yDry = readLagrange(idx, throComp_);  // fixed dry compensation
     float y = 0.8f * yDry + yWet;
 
-    // Damped feedback memory from the pre-bloom sum.
-    auto& fbMem = throFbMem_[static_cast<std::size_t>(ch)];
+    // Damped feedback memory from the pre-bloom sum, clamped to +/-4.
     fbMem = throLpCoef_ * fbMem + (1.0f - throLpCoef_) * y;
+    fbMem = std::isfinite(fbMem) ? juce::jlimit(-4.0f, 4.0f, fbMem) : 0.0f;
 
     y = applyBloom(idx, y);
     y = wetHpf_[static_cast<std::size_t>(ch)].processSample(y);  // low-cut the wet
@@ -1078,7 +1262,7 @@ const char* StudioChorus::modeName(int m) {
     case 3: return "Vintage";
     case 4: return "Wide";
     case 5: return "Ensemble";
-    case 6: return "Organic";
+    case 6: return "Flutter";
     case 7: return "Rotary";
     case 8: return "Shimmer";
     default: return "Throaty";
@@ -1092,16 +1276,42 @@ StudioChorus::Params StudioChorus::presetForMode(int m) {
   // -> 0.56, Organic/Rotary ~8.2 ms -> 0.48, Shimmer ~7.4 ms -> 0.45, Throaty
   // ~2.7 ms -> 0.10 (low base = tight through-zero flange). Hpf = 0.0 (20 Hz)
   // = bypass for every mode (no behaviour change).
+  // Output rows are LOUDNESS-EQUALISED (improvement wave P6): the 8 ms mode
+  // crossfade hides clicks but not the old 17x preset RMS spread (0.033 ->
+  // 0.271); each row trims toward the family geometric mean (~0.094 on the
+  // 440 Hz stereo probe) so mode switches land within ~3 dB of each other.
   static const double kPresets[kNumModes][11] = {
-      {0.30, 0.50, 0.50, 0.70, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.0}, // 0 Standard
-      {0.18, 0.22, 0.50, 0.60, 0.55, 0.55, 0.50, 0.50, 0.50, 0.00, 0.0}, // 1 Subtle
-      {0.10, 0.85, 0.50, 0.75, 0.40, 0.45, 0.50, 0.50, 0.50, 0.63, 0.0}, // 2 Deep
-      {0.35, 0.55, 0.55, 0.65, 0.25, 0.30, 0.50, 0.50, 0.50, 0.50, 0.0}, // 3 Vintage
-      {0.30, 0.60, 0.90, 1.00, 0.50, 0.50, 0.50, 0.50, 0.50, 0.56, 0.0}, // 4 Wide
-      {0.55, 0.45, 0.50, 0.80, 0.60, 0.55, 0.50, 0.50, 0.50, 0.50, 0.0}, // 5 Ensemble
-      {0.30, 0.50, 0.50, 0.65, 0.40, 0.50, 0.50, 0.50, 0.50, 0.48, 0.0}, // 6 Organic
-      {0.45, 0.40, 0.50, 0.70, 0.55, 0.55, 0.50, 0.50, 0.50, 0.48, 0.0}, // 7 Rotary
-      {0.25, 0.45, 0.50, 0.75, 0.60, 0.35, 0.50, 0.50, 0.50, 0.45, 0.0}, // 8 Shimmer
+      // Standard re-seed (improvement wave P7, ears-gated, flagged): Rate
+      // 0.30 -> 0.57 (~0.098 Hz drift -> ~0.75 Hz, the classic chorus-rate
+      // centering) and Output 0.60 (P6 loudness equalisation).
+      {0.57, 0.50, 0.50, 0.70, 0.50, 0.50, 0.50, 0.60, 0.50, 0.50, 0.0}, // 0 Standard
+      {0.18, 0.22, 0.50, 0.60, 0.55, 0.55, 0.50, 1.00, 0.50, 0.00, 0.0}, // 1 Subtle
+      {0.10, 0.85, 0.50, 0.75, 0.40, 0.45, 0.50, 0.35, 0.50, 0.63, 0.0}, // 2 Deep
+      // Vintage re-seed (improvement wave P1): the S&H grain + clock-noise +
+      // fc-1/T laws now carry the BBD character, so Color 0.25 -> 0.30 (grain
+      // audible but still modest) and Tone 0.30 -> 0.25 (the 1/T coupling
+      // darkens long settings; ease the reference cutoff down a step).
+      // Wave scg2 re-seed (ear report "the chorus shimmer part sounds too
+      // subtle"): Rate 0.35 -> 0.55 -- the preset LFO ran at 0.121 Hz (an 8 s
+      // period, glacial drift, not chorus movement); 0.55 = 0.654 Hz puts the
+      // movement in the classic chorus zone on top of the deepened 5..14 ms
+      // excursion law. IDENTITY CHANGE (movement rate), flagged.
+      {0.55, 0.55, 0.55, 0.65, 0.30, 0.25, 0.50, 0.17, 0.50, 0.50, 0.0}, // 3 Vintage
+      {0.30, 0.60, 0.90, 1.00, 0.50, 0.50, 0.50, 0.48, 0.50, 0.56, 0.0}, // 4 Wide
+      {0.55, 0.45, 0.50, 0.80, 0.60, 0.55, 0.68, 1.00, 0.50, 0.50, 0.0}, // 5 Ensemble
+      {0.30, 0.50, 0.50, 0.65, 0.40, 0.50, 0.50, 0.62, 0.50, 0.48, 0.0}, // 6 Organic
+      // Rotary re-seed (improvement wave P5): Color 0.55 -> 0.42 softens the
+      // drum tanh drive (2.375 -> 2.05; the preset ran h3 at -22 dB, hot for
+      // "warmth"). IDENTITY CHANGE (level + saturation), flagged in the report.
+      {0.45, 0.40, 0.50, 0.70, 0.42, 0.55, 0.50, 0.49, 0.50, 0.48, 0.0}, // 7 Rotary
+      // Wave scg2 re-seed (ear report "doesn't have a strong enough chorus
+      // effect"): Rate 0.25 -> 0.55 -- the chorus tap's LFO ran at 0.067 Hz (a
+      // 15 s period: tuning drift, not chorus); 0.55 = 0.654 Hz makes the
+      // movement audible, and the kernel rebalance (0.85 chorus / 0.45 octave)
+      // lifts the chorus layer under the octave. The +12 octave law, the fb
+      // gain (0.15..0.6) and the P8 roughness ceiling are untouched.
+      // IDENTITY CHANGE (movement rate + tap balance), flagged.
+      {0.55, 0.45, 0.50, 0.75, 0.60, 0.35, 0.50, 0.24, 0.50, 0.45, 0.0}, // 8 Shimmer
       {0.35, 0.70, 0.50, 0.60, 0.50, 0.50, 0.50, 0.50, 0.50, 0.10, 0.0}, // 9 Throaty
   };
   const double* p = kPresets[juce::jlimit(0, kNumModes - 1, m)];

@@ -22,6 +22,10 @@ static constexpr float lfo_fast_freq_min = 2.0;
 static constexpr float lfo_fast_freq_max = 10.0;
 static constexpr float lowpass_q_min = 0.05;
 static constexpr float lowpass_q_max = 1.0;
+// Depth-normalization reference D² (item 5): the default detent's design delay
+// (delay param 0.12 @ 1024 stages = 32.43 ms) squared, so the normalizer is
+// ~1.0 at the default and the default depth lands on today's excursion.
+static constexpr float kDepthNormRefS2 = 1.0519e-3f;
 
 Chorus::Chorus() = default;
 Chorus::~Chorus() = default;
@@ -76,6 +80,7 @@ void Chorus::process(float* inout[2], unsigned nframes, ec_channel_layout ecc,
     float clock_mod_range = clock_mod_range_;
     const float* clock_mod_depth = clock_mod_depth_;
     unsigned nstages = nstages_;
+    const float depth_norm = depth_norm_;
     float* tmp = tmpbuf_.get();
 
     float* tmp_in[2] = {tmp, tmp + bufsize};
@@ -120,7 +125,8 @@ void Chorus::process(float* inout[2], unsigned nframes, ec_channel_layout ecc,
         float* lfo_slow_out = lfo_slow_outs[d];
         float* lfo_fast_out = lfo_fast_outs[d];
 
-        float mod_depth = clock_mod_range * clock_mod_depth[d] * clock_mod_depth_range * nstages;
+        float mod_depth = clock_mod_range * clock_mod_depth[d] * clock_mod_depth_range * nstages *
+                          depth_norm;  // depth_norm: ms-normalized across Stages (item 5)
         for (unsigned i = 0; i < nframes; ++i) {
             float clock_mod = (lfo_slow_out[i] - 0.5f) + (lfo_fast_out[i] - 0.5f);
             float clock_f = clock_freq + clock_mod * mod_depth;
@@ -225,11 +231,15 @@ void Chorus::fast_wave(unsigned w) {
 }
 
 void Chorus::slow_rand(float r) {
-    lfos_slow_.random(100.0f * r);
+    // Ensemble detune (item 6): the amount passes through 0..1; LFOs maps it to
+    // per-LFO frequency offsets in +-2%·r (redrawn 50-200 ms, slewed). The old
+    // x100 scaling fed a PER-SAMPLE random jitter (phase noise, +7.7 dB
+    // mid-band splatter at knob=1); detune is now musical widening.
+    lfos_slow_.random(r);
 }
 
 void Chorus::fast_rand(float r) {
-    lfos_fast_.random(100.0f * r);
+    lfos_fast_.random(r);
 }
 
 void Chorus::modulation_depth(unsigned lfo, float depth) {
@@ -301,6 +311,15 @@ void Chorus::update_clock_freq() {
 
     float clock_hz = BBD_Clock::hz_rate_for_delay(delay, nstages);
     clock_freq_ = clock_hz;
+    // Depth normalization (item 5): the delay excursion of the clock modulation
+    // is E = 2·D²·Δf/nstages (D = design delay), so the raw mod_depth (∝ nstages)
+    // makes E grow with D² — measured ±0.12 ms @512 stages up to ±15.5 ms @8192.
+    // The normalizer divides by D² against the reference D² (32.44 ms — the
+    // default detent's design delay), so peak excursion is a constant
+    // 0.526 ms·depth at EVERY Stages detent and the default lands bit-near
+    // today's sound (norm ≈ 1.000 at the default). Recomputed whenever the
+    // delay or stage count changes (delay()/nstages() both call this).
+    depth_norm_ = kDepthNormRefS2 / (delay * delay);
 }
 
 }  // namespace bbdchorus

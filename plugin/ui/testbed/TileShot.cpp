@@ -215,6 +215,25 @@ std::vector<Shot> shots() {
          return i;
        },
        noKernel, false},
+      {"uniMod", gallery::kTileSize, "Uni-Mod defaults (Chorus)",
+       [] { return effectItem("uniMod"); }, noKernel, false},
+      {"uniMod-fat", gallery::kTileSize,
+       "Uni-Mod Fat on (defaults + uniModBig=1 -- the renamed Big toggle lit)",
+       [] {
+         auto i = effectItem("uniMod");
+         i.uniModBig = 1;
+         return i;
+       }, noKernel, false},
+      {"uniMod-shift", gallery::kTileSize,
+       "Uni-Mod shifted (Vibrato, /2 on, intensity up)",
+       [] {
+         auto i = effectItem("uniMod");
+         i.uniModMode = 1;
+         i.uniModSpeedDiv2 = 1;
+         i.uniModIntensity = 0.8;
+         return i;
+       },
+       noKernel, false},
       {"fetComp-shift", gallery::kTileSize,
        "FET Compressor shifted (20:1, -6 dB re-base, warp 6 ms)",
        [] {
@@ -239,6 +258,20 @@ std::vector<Shot> shots() {
        [] { return effectItem("springReverb"); }, noKernel, false},
       {"bbdDelay", gallery::kTileSize, "BBD delay defaults",
        [] { return effectItem("bbdDelay"); }, noKernel, false},
+      {"studioDelay", gallery::kTileSize, "Studio Delay defaults (Digital, taps off)",
+       [] { return effectItem("studioDelay"); }, noKernel, false},
+      {"studioDelay-shift", gallery::kTileSize,
+       "Studio Delay shifted (BBD mode, time/fb up)",
+       [] {
+         auto i = effectItem("studioDelay");
+         i.studioDelayMode = 2;
+         i.studioDelayTimeMs = 700.0;
+         i.studioDelayFeedback = 0.65;
+         return i;
+       },
+       noKernel, false},
+      {"rackDelay", gallery::kTileSize, "Rack Delay defaults (vintage latch)",
+       [] { return effectItem("rackDelay"); }, noKernel, false},
       {"nam", gallery::kTileSize, "NAM tone, model 40W loaded", [] { return namItem(false); },
        noKernel, true},
       {"nam-shift", gallery::kTileSize, "NAM tone, model 25W downloading (loading-dots state)",
@@ -565,6 +598,11 @@ int runStrip(const juce::StringArray& a) {
   float scale = 2.0f;
   int width = 920;
   int stripMode = -1;
+  // --set param=value (repeatable): seed a block param AFTER the block is
+  // added (e.g. rackDelayVint=0 for the Vint-off strip shot). The mock
+  // backend does not run the engine latch re-seed, so shots that mirror a
+  // post-latch state must seed the whole set (vint + rate48/bits/high).
+  std::vector<std::pair<juce::String, double>> sets;
   for (int i = 2; i < a.size(); ++i) {
     if (a[i] == "--out" && i + 1 < a.size())
       out = cwd.getChildFile(a[++i]);
@@ -574,6 +612,14 @@ int runStrip(const juce::StringArray& a) {
       width = a[++i].getIntValue();
     else if (a[i] == "--mode" && i + 1 < a.size())
       stripMode = a[++i].getIntValue();
+    else if (a[i] == "--set" && i + 1 < a.size()) {
+      const juce::String kv = a[++i];
+      const juce::String p = kv.upToFirstOccurrenceOf("=", false, false);
+      const double v =
+          kv.fromFirstOccurrenceOf("=", false, false).getDoubleValue();
+      if (p.isNotEmpty())
+        sets.emplace_back(p, v);
+    }
   }
   const juce::String kind = a[1];
   if (out == juce::File())
@@ -615,6 +661,8 @@ int runStrip(const juce::StringArray& a) {
     }
     if (stripMode >= 0)
       world.backend.setBlockParam(id, "studioCompressorMode", (double)stripMode);
+    for (const auto& [p, v] : sets)
+      world.backend.setBlockParam(id, p, v);
   }
 
   nodeview::NodeView view(world.get());
@@ -830,6 +878,78 @@ int runStripMenu(const juce::StringArray& a) {
   return 0;
 }
 
+// --strip-cycle: render the NODE VIEW across a SEQUENCE of kinds in one
+// process -- the kind-switch header-toggle leak check. Seeds one block per
+// kind (in order), selects each in turn, and snapshots after every selection
+// (<prefix>-<i>-<kind>.png). refreshModeLine hides tapA..tapE + tapeSync by
+// default and each kind's branch re-shows only its own set, so switching
+// studioDelay -> rackDelay -> studioDelay must leave exactly the T1-T4 taps
+// on the way back -- no foreign header buttons bleeding through.
+// Usage: TileShot --strip-cycle <kind> [<kind>...] [--out-prefix P] [--scale N] [--width W]
+int runStripCycle(const juce::StringArray& a) {
+  const auto cwd = juce::File::getCurrentWorkingDirectory();
+  float scale = 2.0f;
+  int width = 920;
+  juce::String prefix = "strip-cycle";
+  juce::StringArray kinds;
+  for (int i = 1; i < a.size(); ++i) {
+    if (a[i] == "--out-prefix" && i + 1 < a.size())
+      prefix = a[++i];
+    else if (a[i] == "--scale" && i + 1 < a.size())
+      scale = (float)a[++i].getDoubleValue();
+    else if (a[i] == "--width" && i + 1 < a.size())
+      width = a[++i].getIntValue();
+    else if (!a[i].startsWith("--"))
+      kinds.add(a[i]);
+  }
+  if (kinds.size() < 2) {
+    std::cerr << "--strip-cycle needs at least 2 kinds" << std::endl;
+    return 2;
+  }
+
+  juce::DynamicObject empty;
+  const juce::var scenario = VarOfRef(&empty);
+  ShotWorld world(scenario, scenario);
+  juce::StringArray ids;
+  for (int i = 0; i < kinds.size(); ++i) {
+    const auto id = world.backend.addEffectBlock(kinds[i], "left", i);
+    if (id.empty()) {
+      std::cerr << "could not add a " << kinds[i].toStdString() << " block"
+                << std::endl;
+      return 2;
+    }
+    ids.add(id);
+  }
+
+  nodeview::NodeView view(world.get());
+  view.setSize(width, 560);
+  juce::Component host;
+  host.addAndMakeVisible(view);
+  host.setSize(width, 560);
+  view.setNodeView(true);
+  juce::MessageManager::getInstance()->runDispatchLoopUntil(600);  // settle
+
+  int code = 0;
+  for (int i = 0; i < kinds.size(); ++i) {
+    view.selectBlockForShot(ids[i].toStdString());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(300);  // strip rebuild
+    const auto image = host.createComponentSnapshot(juce::Rectangle<int>(0, 0, width, 560), true, scale);
+    auto out = cwd.getChildFile(prefix + "-" + juce::String(i) + "-" + kinds[i] + ".png");
+    out.deleteFile();
+    juce::PNGImageFormat png;
+    juce::FileOutputStream stream(out);
+    if (!stream.openedOk() || !png.writeImageToStream(image, stream)) {
+      std::cerr << "cannot write " << out.getFullPathName() << std::endl;
+      code = 2;
+      break;
+    }
+    std::cout << "strip-cycle[" << i << "] " << kinds[i].toStdString() << " -> "
+              << out.getFullPathName() << " (" << image.getWidth() << "x"
+              << image.getHeight() << ")" << std::endl;
+  }
+  return code;
+}
+
 // --add-menu: render the NODE VIEW with the empty-slot ADD menu open and a
 // category's submenu expanded, at a non-1.0 root scale -- the pixel
 // verification that a nested submenu stays centered on its trigger row at
@@ -941,6 +1061,8 @@ public:
       code = runStripDrag(args);
     else if (args.size() >= 2 && args[0] == "--strip-menu")
       code = runStripMenu(args);
+    else if (args.size() >= 2 && args[0] == "--strip-cycle")
+      code = runStripCycle(args);
     else if (args.size() >= 2 && args[0] == "--add-menu")
       code = runAddMenu(args);
     else if (args.size() == 1 && args[0] == "--list")

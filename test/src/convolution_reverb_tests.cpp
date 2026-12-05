@@ -346,10 +346,14 @@ TEST(ConvolutionReverb, FadeInRampLaw) {
 
   // Retire the swap crossfade (A6) with silent passes so the measurement
   // below sees the new engine alone: the old engine (built without the
-  // ramp) would otherwise bleed in for kInstallFadeMs of real time.
-  juce::AudioBuffer<float> sil(2, 4096);
+  // ramp) would otherwise bleed in for kInstallFadeMs of real time. The
+  // passes MUST be at or below the house block cap (kIrConvolverMaxBlockSize
+  // = 256, the chain's conv feed cap): the crossfade advances only on passes
+  // whose n fits the fadeInBuf_ staging, so a 4096-sample pass never retires
+  // it (and the dying engine would keep contaminating the measurement).
+  juce::AudioBuffer<float> sil(2, 256);
   sil.clear();
-  for (int i = 0; i < 6; ++i)
+  for (int i = 0; i < 40; ++i)  // 40 x 256 = 10240 > kInstallFadeMs (150 ms @ 48k = 7200)
     fx.process(sil);
 
   const int nF = 600;
@@ -365,6 +369,76 @@ TEST(ConvolutionReverb, FadeInRampLaw) {
     prev = got;
   }
   EXPECT_TRUE(monotone);
+}
+
+// Regression pin (the swap-crossfade NaN flake): during an engine-swap
+// crossfade the DYING engine is fed the fadeOutBuf_ staging buffer, which is
+// sized at the house cap (256) while the pass may carry fewer samples. The
+// engine must consume ONLY the pass's n samples -- wrapping the whole staging
+// buffer feeds it 256-n stale samples per call (the previous pass's wet, or
+// never-written heap on the first pass), desyncs its overlap state and
+// diverges the wet (the full-suite NaN flake, heap-content dependent).
+//
+// Pin: drive the crossfade window with the flake-triggering sub-cap feed
+// (n=64). A warm-up pass at the cap first fills the staging buffer's stale
+// region with KNOWN wet (deterministic pre-fix poison, not heap luck). The
+// correct render stays bounded: both engines' wets converge to the unit IR's
+// tap sum (~4.33) under constant input and the blend is convex, so |out|
+// <= ~4.4. Pre-fix the dying engine re-consumes its own wet tail every call
+// at |h|_1 ~= 4.33 > 1 per call and diverges through any envelope within a
+// few calls. The two feeds must also agree within the crossfade's per-call
+// fade sampling granularity (|\u0394fade| <= 192/7200 per sample-pair step).
+TEST(ConvolutionReverb, CrossfadeFeedBlockSizeInvariance) {
+  auto render = [](int blockSize) -> std::vector<float> {
+    ConvolutionReverb fx;
+    if (!fx.loadBuffer(UnitConstantIr(1200), 48000.0))
+      return {};
+    fx.prepare(48000.0);
+    fx.setClipEnabledForTest(false);
+
+    ConvolutionReverb::Params p;
+    p.fadeIn = 0.5;
+    p.fadeInCurve = 0.0;
+    fx.setParams(p);
+    PumpSettle(fx);  // lands the rebuild -> the kInstallFadeMs swap crossfade
+                     // goes live with the pre-ramp engine as the dying one.
+
+    // Warm-up pass AT the cap: n == fadeOutBuf_'s size, so it is fully valid
+    // pre- AND post-fix, and it fills the staging buffer's stale region with
+    // known wet for the sub-cap passes below (deterministic poison).
+    juce::AudioBuffer<float> warm(2, 256);
+    Fill(warm, 1.0f);
+    fx.process(warm);
+
+    // Drive THROUGH the crossfade window (150 ms = 7200 samples) and past it
+    // with constant input at the given block size; the dying engine's wet is
+    // blended in every pass, so a desynced engine shows up immediately.
+    const int total = 8192;  // 32 x 256 == 128 x 64
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(total));
+    for (int off = 0; off < total; off += blockSize) {
+      juce::AudioBuffer<float> buf(2, blockSize);
+      Fill(buf, 1.0f);
+      fx.process(buf);
+      for (int i = 0; i < blockSize; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    return out;
+  };
+
+  const auto atCap = render(256);   // the house-cap feed
+  const auto below = render(64);    // the flake-triggering feed
+  ASSERT_EQ(atCap.size(), 8192u);
+  ASSERT_EQ(below.size(), 8192u);
+  for (size_t i = 0; i < atCap.size(); ++i) {
+    ASSERT_TRUE(std::isfinite(atCap[i]) && std::abs(atCap[i]) <= 8.0f)
+        << "cap feed escaped the envelope at sample " << i << ": " << atCap[i];
+    ASSERT_TRUE(std::isfinite(below[i]) && std::abs(below[i]) <= 8.0f)
+        << "sub-cap feed escaped the envelope at sample " << i << ": " << below[i]
+        << " (the dying engine consumed stale staging samples)";
+    const float d = std::abs(atCap[i] - below[i]);
+    ASSERT_LE(d, 0.5f) << "block-size dependence at sample " << i << ": " << d;
+  }
 }
 
 // Long IR (> 1.0 s) engages the two-stage zero-latency engine, and a pass
@@ -1230,9 +1304,7 @@ TEST(ConvolutionReverb, KernelPreviewEnvelopeTracksFades) {
   EXPECT_GT(pOut->envL[740], 0.9f) << "F Out must not reach past its 25% region";
 }
 
-#include <iomanip>
 #include <iostream>
-#include <chrono>
 #include <algorithm>
 
 #include "test_helpers.h"

@@ -348,7 +348,7 @@ std::map<Key, String> buildTable() {
   t[Key::delaySpread] = knobDesktop("Width", "Offset between the left and right echoes: 0% = same time on both (centred), 100% = left half the time, right 1.5x -- a wide stereo delay.");
   t[Key::effectSpread] = knobDesktop("Width", "stereo spread of the chorus: shifts the L and R LFO up to 90 degrees out of phase for a wider stereo image. 0 = in-phase (narrow), 1 = maximum phase separation.");
   t[Key::effectTone] = knobDesktop("Tone", "chorus tone, neutral at noon: LEFT warms/darkens the chorus copy (up to ~-18 dB at full left), RIGHT brightens it (up to +18 dB high shelf at full right).");
-  t[Key::studioDelayTone] = knobDesktop("EQ High", "the high-cut on the repeats: 0 = airy (the top end is kept), 1 = dark/warm (the highs roll off). Each mode colours it its own way -- the tape and BBD lines get darker as the time lengthens, the biquad lines (HiFi, Ghost, Analog, ChromeTape) darken through their own filter.");
+  t[Key::studioDelayTone] = knobDesktop("EQ High", "the high-cut on the repeats: 0 = airy (the top end is kept), 1 = dark/warm (the highs roll off). Each mode colours it its own way -- the BBD lines get darker as the time lengthens, the biquad lines (HiFi, Ghost, Analog, ChromeTape) darken through their own filter.");
   t[Key::studioDelayMod] = knobDesktop("Mod", "modulation depth on the repeat path: the echoes waver in pitch around the dialed time while the dry note stays put. 0 = the straight tap (no waver), 1 = maximum waver. Each mode wavers its own way -- the tape lines a slow wow/flutter drift, the rest a noise-driven wobble.");
   t[Key::studioDelayModRate] = knobDesktop("ModRate", "wobble SPEED for the Mod knob: how fast the repeats waver in pitch around the dialed time. 0 = a super-slow drift, 1 = fast flutter. The DEPTH of the waver is the Mod knob beside it.");
   t[Key::studioDelayDensity] = knobDesktop("DIFF Amt", "how much allpass diffusion is blended into the tail: 0% = the clean tap, 100% = a smeared, thick, double-wide wash. Higher density also deepens the Mod waver.");
@@ -356,20 +356,20 @@ std::map<Key, String> buildTable() {
   t[Key::studioDelayDiffSize] = knobDesktop("DIFF Size", "the allpass diffusion SIZE: 0 = a short 4-stage smear (tight), 1 = a long 13-stage smear (wide, smeared). The AMOUNT of smear is the DIFF Amt knob beside it; the mode decides the family, this picks short vs long.");
   t[Key::studioDelayColorDrive] = knobDesktop("Col Drive", "a soft-clip drive on the repeats: 0 = clean, 1 = a heavy saturation that thickens and compresses the tail. A general colour stage on top of the per-mode character.");
   t[Key::studioDelayColorAge] = knobDesktop("Col Age", "a delay-dependent darkening: the older (quieter) a repeat gets, the darker it turns. 0 = the tail stays bright, 1 = the repeats lose their top end as they fade -- the tape-worn, age-in effect.");
-  t[Key::studioDelayStyle] = knobDesktop("Style", "the L/R routing: Single = one shared tap (mono, both speakers get the same echo) with a small Spread offset; Dual = independent L/R echoes (double the Spread offset); Ratio = R is 0.618x the L time (golden-ratio pseudo-reverb); PingPong = the echo bounces L to R with a cross feedback; Quad = the multi-head tape (the A-D taps are mixed 2x harder for the widest image).");
-  t[Key::studioDelayTapA] = knobDesktop("Tap A", "the first extra delay tap (on/off): a second echo at half the base time. The 4 taps (A-D) layer extra echoes at related times -- A = 0.5x, B = 0.33x, C = 1.5x, D = 2.0x the base time -- for a denser, multi-tap tail.");
-  t[Key::studioDelayTapB] = knobDesktop("Tap B", "the second extra delay tap (on/off): an echo at a third of the base time. Part of the 4-tap multi-tap (A-D) that layers extra echoes for a denser tail.");
-  t[Key::studioDelayTapC] = knobDesktop("Tap C", "the third extra delay tap (on/off): an echo at 1.5x the base time (a longer, trailing echo). Part of the 4-tap multi-tap (A-D).");
-  t[Key::studioDelayTapD] = knobDesktop("Tap D", "the fourth extra delay tap (on/off): an echo at 2x the base time (the longest trailing echo). Part of the 4-tap multi-tap (A-D).");
+  t[Key::studioDelayStyle] = knobDesktop("Style", "the L/R routing: Single = one shared tap (mono, both speakers get the same echo) with a small Spread offset; Dual = independent L/R echoes (double the Spread offset); Ratio = R is 0.618x the L time (golden-ratio pseudo-reverb); PingPong = the echo bounces L to R with a cross feedback; Quad = the multi-head tape (the T1-T4 taps are mixed 2x harder for the widest image).");
+  t[Key::studioDelayTapA] = knobDesktop("T1", "the first extra delay tap (on/off): a second echo at half the base time. The 4 taps (T1-T4) layer extra echoes at related times -- T1 = 0.5x, T2 = 0.33x, T3 = 1.5x, T4 = 2.0x the base time -- for a denser, multi-tap tail.");
+  t[Key::studioDelayTapB] = knobDesktop("T2", "the second extra delay tap (on/off): an echo at a third of the base time. Part of the 4-tap multi-tap (T1-T4) that layers extra echoes for a denser tail.");
+  t[Key::studioDelayTapC] = knobDesktop("T3", "the third extra delay tap (on/off): an echo at 1.5x the base time (a longer, trailing echo). Part of the 4-tap multi-tap (T1-T4).");
+  t[Key::studioDelayTapD] = knobDesktop("T4", "the fourth extra delay tap (on/off): an echo at 2x the base time (the longest trailing echo). Part of the 4-tap multi-tap (T1-T4).");
   // BBD Delay (the analog bucket-brigade delay)
   t[Key::addEffectBbdDelay] =
       U("Add BBD Delay: insert an analog bucket-brigade delay in this slot. Right-click to tune time, feedback, tone, warble rate/depth, width, grain and dirt.");
   t[Key::effectBbdDelay] = U("BBD Delay setting: adjust the value for this analog bucket-brigade delay block.");
-  t[Key::bbdDelayTone] = knobDesktop("Tone", "the damping on the repeat path: 0 = bright, 1 = dark, muted paper-tape tone.");
-  t[Key::bbdDelayModRate] = knobDesktop("ModRate", "the BBD warble SPEED: how fast the bucket-brigade stage clock wobbles (the slow analog flutter).");
+  t[Key::bbdDelayTone] = knobDesktop("Tone", "the brightness of the repeats: 0 = dark, damped paper-tape tone; 1 = bright, full-bandwidth echoes.");
+  t[Key::bbdDelayModRate] = knobDesktop("ModRate", "the BBD warble SPEED: how fast the bucket-brigade stage clock wobbles (a slow 0.5-8 Hz wow plus fast clock flutter).");
   t[Key::bbdDelayModDepth] = knobDesktop("Mod", "the BBD warble DEPTH: how hard the stage clock wobbles (the thickness of the analog smear).");
   t[Key::bbdDelayWidth] = knobDesktop("Spread", "stereo spread of the delay: a Haas time-offset between L and R. 0 = centre (no offset), 1 = widest.");
-  t[Key::bbdDelayGrain] = knobDesktop("Grain", "analog allpass coloration of the BBD stages: 0 = clean (allpass bypassed, digital-timed), 1 = full BBD smear.");
+  t[Key::bbdDelayGrain] = knobDesktop("Grain", "analog BBD grain: 0 = clean (digital-timed, no stage artifacts), 1 = full bucket-brigade grain (stage smear, sample-and-hold staircasing and accumulating chip noise).");
   t[Key::bbdDelayDirt] = knobDesktop("Dirt", "analog saturation on the BBD loop: 0 = clean, 1 = grungy.");
   // Tape Echo (the three-head tape delay + spring reverb)
   t[Key::addEffectTapeEcho] =
@@ -404,7 +404,7 @@ std::map<Key, String> buildTable() {
   t[Key::addEffectStudioChorus] =
       U("Add Studio Chorus: insert a studio chorus in this slot. Right-click to tune rate, depth, offset, width, color, tone, input and output.");
   t[Key::effectStudioChorus] = U("Studio Chorus setting: adjust the value for this studio chorus block.");
-  t[Key::studioChorusMode] = knobDesktop("Mode", "Studio Chorus character preset: Standard, Subtle, Deep, Vintage, Wide, Ensemble, Organic, Rotary, Shimmer, Throaty. Selecting one sets all the parameters (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF/Pan).");
+  t[Key::studioChorusMode] = knobDesktop("Mode", "Studio Chorus character preset: Standard, Subtle, Deep, Vintage, Wide, Ensemble, Flutter, Rotary, Shimmer, Throaty. Selecting one sets all the parameters (Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF/Pan).");
   t[Key::studioChorusRate] = knobDesktop("Rate", "the chorus LFO rate on a 0.01-20 Hz log sweep: slow = wide detuning wobble, fast = tight vibrato shimmer.");
   t[Key::studioChorusDepth] = knobDesktop("Depth", "the modulation depth: how hard the LFO wobbles the chorus delay. 0 = fixed 8 ms delay (no wobble), 1 = maximum modulation.");
   t[Key::studioChorusOffset] = knobDesktop("Offset", "the phase rotation between the L and R chorus voices: 0..180 degrees. The wider the rotation, the more the two voices separate -- more stereo chorus spacing.");
@@ -416,6 +416,22 @@ std::map<Key, String> buildTable() {
   t[Key::studioChorusDelay] = knobDesktop("Delay", "base/pre-delay time of the chorus, 2-35 ms. Low = tight flanging, high = lush slapback doubler.");
   t[Key::studioChorusHpf] = knobDesktop("HPF", "low-cut on the modulated wet: keeps sub-bass dry and phase-locked. 0 = off, up to 500 Hz.");
   t[Key::studioChorusPan] = knobDesktop("Pan", "the balance of the chorus output: 0 = left, 0.5 = centre, 1 = right.");
+  // Uni-Mod (the optical phase-modulation swirl)
+  t[Key::addEffectUniMod] =
+      U("Add Uni-Mod: insert an optical phase-modulation swirl in this slot. Right-click to switch between Chorus and Vibrato, halve the lamp rate, and tune speed, intensity, swirl, drive, match, tone, feedback, spread and width.");
+  t[Key::effectUniMod] = U("Uni-Mod setting: adjust the value for this opto phase modulation block.");
+  t[Key::uniModMode] = knobDesktop("Mode", "Chorus = wet plus an internal dry leg (the classic throb and notch sweep); Vibrato = wet-only through the fixed attenuator (pure pitch vibrato, no notch).");
+  t[Key::uniModSpeedDiv2] = knobDesktop("Div 2", "halves the lamp LFO rate (sub-octave): the slow, deep optical swell instead of the fast shimmer.");
+  t[Key::uniModBig] = knobDesktop("Fat", "greatly strengthens the effect in both modes: the lamp drive rides much harder toward the cells' bright and dark calibration (deeper notch sweeps and throb in Chorus, deeper pitch vibrato).");
+  t[Key::uniModSpeed] = knobDesktop("Speed", "the lamp LFO rate on a 0.05-7.6 Hz log law (noon = about 1 Hz): slow = wide swelling sweeps, fast = tight vibrato.");
+  t[Key::uniModIntensity] = knobDesktop("Intensity", "how hard the LFO drives the lamp: 0 = the phase stack stands still, 1 = the full sweeping throb. Rises with Speed like the original's Speed x Intensity coupling.");
+  t[Key::uniModSwirl] = knobDesktop("Swirl", "a STATIC bias on the lamp drive (the original's trim pot): pushes the cells toward dark, slowing the sweep and deepening the phase shift.");
+  t[Key::uniModDrive] = knobDesktop("Drive", "the input clipper: 0 = bit-transparent, noon = mild asymmetric soft saturation, 1 = the full fuzzy edge before the phase stack.");
+  t[Key::uniModMatch] = knobDesktop("Match", "trims the internal dry leg against the modulated wet (the notch-depth control): low = deep sweeping notches, 1 = the dry leg at full (static colouring dominates).");
+  t[Key::uniModTone] = knobDesktop("Tone", "the output tone: noon = bit-transparent, left = darker (down to a 1.2 kHz low-pass), right = brighter (up to an 18 dB shelf at 2.5 kHz).");
+  t[Key::uniModFeedback] = knobDesktop("Feedback", "recirculates the phase-stack output back into the stack input: 0 = off, up to a hard-capped resonance that tightens and intensifies the sweep.");
+  t[Key::uniModSpread] = knobDesktop("Spread", "the L/R cell mismatch: 0 = both channels run bit-identical (mono), 1 = unmatched-cell width with a slight thermal detune between the sides.");
+  t[Key::uniModWidth] = knobDesktop("Width", "M/S side gain on the output: 0 = mono, 0.5 = noon (transparent), 1 = extended stereo image.");
   // June Chorus (the dual-voice studio chorus)
   t[Key::addEffectJuneChorus] =
       U("Add June Chorus: insert a dual-voice studio chorus in this slot. Right-click to switch each voice on/off and set its LFO rate.");
@@ -475,9 +491,9 @@ std::map<Key, String> buildTable() {
   t[Key::rackDelayRate48] = knobDesktop("24k", "Runs the internal line at 24 kHz (the 80s vintage rate) when ON; 48 kHz (transparent) when OFF. ON = vintage, OFF = hi-fi.");
   t[Key::rackDelayModRate] = knobDesktop("Mod Rate", "LFO wobble speed of the tap delay time (0.01-1.0 Hz).");
   t[Key::rackDelayModDepth] = knobDesktop("Mod Depth", "LFO wobble depth (0-100%, up to +/-10% of the tap time). 0 = off.");
-  t[Key::rackDelayVint] = knobDesktop("Vint", "a one-shot fidelity latch: it re-seeds the line's character in one tap. On = 24 kHz / 12-bit / 80 Hz high-pass (the vintage rack floor); off = 48 kHz / 24-bit / clean dither / 20 Hz high-pass (transparent). After the latch the knobs stay free -- turn one and it moves independently.");
+  t[Key::rackDelayVint] = knobDesktop("Vint", "a one-shot fidelity latch: ON = 24 kHz / 12-bit / 80 Hz high-pass (the vintage rack floor, the boot default); OFF = 48 kHz / 24-bit / 20 Hz high-pass (transparent hi-fi) -- clicking Vint OFF runs the hi-fi set. After the latch the knobs stay free -- turn one and it moves independently. The dither Noise knob is not part of either mode: it is solely a user control.");
   t[Key::rackDelayNoise] = knobDesktop("Noise", "dither floor: 0% clean (shaped out of band) to 100% full 12-bit TPDF floor.");
-  t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, DuckTape).");
+  t[Key::studioDelayDucking] = knobDesktop("Ducking", "side-chain ducking on the repeats: when the dry note hits, the echo tail dips out of the way and swells back. 0 = off, 1 = full dip. Only active in the Duck modes (PitchDuck, BBDuck, TapeDuck).");
   t[Key::addEffectOverdrive] = knobDesktop("Overdrive", "the 9-pedal overdrive / fuzz / boost multimeter: pick a pedal (Screamer 808, Screamer 9, Nashville Drive, Overseer BD, Overseer DS, Rodent, Mixer Distortion, Big Fuzz, Germanium Boost) and drive it with the three knobs.");
   t[Key::effectOverdrive] = knobDesktop("Overdrive", "a 9-pedal drive multimeter. The mode combo picks the pedal; Drive/Tone/Level shape its overdrive, its tone, and its output level.");
   t[Key::overdriveDrive] = knobDesktop("Drive", "how hard the pedal overdrives: 0 = clean (no drive), 1 = deep into the master clip (heavy). The amount follows the pedal's own drive curve, so the same knob position hits differently on a fuzz than on a transparent drive.");

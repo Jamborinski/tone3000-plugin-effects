@@ -33,6 +33,8 @@
 #include "Processor.h"
 #include "KnobScale.h"
 #include "StudioDelay.h"
+#include "UniMod.h"
+#include "model/ChainState.h"
 
 namespace {
 
@@ -338,6 +340,55 @@ TEST(ChainRoundTrip, StudioDelayStyleAndTapsWrittenViaUiScaleSurviveResync) {
       const double back = paramFromState(proc.getChainState(-1), taps[t]);
       EXPECT_TRUE(near(back, on)) << taps[t] << " on=" << on;
     }
+}
+
+// The T1-T4 header toggle buttons and the mode menu write through
+// setBlockParam; the node strip resyncs from ChainState::parse(getChainState)
+// (parseItem). Pin that exact resync path: each tap write must come back as
+// the bool the button reads (studioDelayTapA..D), untouched taps stay off,
+// and every mode the family menu can pick must come back as the int the mode
+// bar renders via StudioDelay::modeName.
+TEST(ChainRoundTrip, StudioDelayTapsAndModeSurviveChainStateParseResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::StudioDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const char* taps[4] = {"studioDelayTapA", "studioDelayTapB",
+                         "studioDelayTapC", "studioDelayTapD"};
+  for (int t = 0; t < 4; ++t) {
+    // Start from all taps off so only tap t's state is under test.
+    for (const char* p : taps)
+      ASSERT_TRUE(proc.setBlockParam(id, p, 0.0)) << p;
+    for (int on = 0; on <= 1; ++on) {
+      ASSERT_TRUE(proc.setBlockParam(id, taps[t], (double)on)) << taps[t];
+      const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+      const auto* b = st.findBlock(id);
+      ASSERT_NE(b, nullptr);
+      const bool got[4] = {b->studioDelayTapA, b->studioDelayTapB,
+                           b->studioDelayTapC, b->studioDelayTapD};
+      for (int o = 0; o < 4; ++o)
+        EXPECT_EQ(got[o], (o == t) && (on == 1))
+            << taps[o] << " after writing " << taps[t] << "=" << on;
+    }
+  }
+  // Mode menu pick: every mode round-trips as the int the mode bar reads.
+  for (int m = 0; m < StudioDelay::kNumModes; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "studioDelayMode", (double)m)) << m;
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->studioDelayMode, m) << "mode " << m;
+    EXPECT_STREQ(StudioDelay::modeName(b->studioDelayMode),
+                 StudioDelay::modeName(m));
+  }
+  // Display-name pin (2026-12 rename): mode 10 presents as "TapeDuck" (it
+  // moved to the Duck column of the family menu -- display-only; the mode int
+  // is unchanged, so the round-trip above is save-compat). Neighbors pinned
+  // too, to catch any table shift.
+  EXPECT_STREQ(StudioDelay::modeName(9), "LoFi");
+  EXPECT_STREQ(StudioDelay::modeName(10), "TapeDuck");
+  EXPECT_STREQ(StudioDelay::modeName(11), "Clarity");
 }
 
 // The Overdrive knobs (Drive / Tone / Level) are 0..1 fraction01 stores and
@@ -890,4 +941,51 @@ TEST(ChainRoundTrip, RackDelayNoiseLinearIdentityRoundTrips) {
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayNoise", 5.0));
   EXPECT_DOUBLE_EQ(paramFromState(proc.getChainState(-1), "rackDelayNoise"), 1.0)
       << "upper clamp";
+}
+
+// Uni-Mod's nine knobs must round-trip through the UI scale unchanged.
+// (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip sweep.)
+// Speed rides the Hz face over the engine's speed law; the other eight are
+// 0..1 fractions. The pin at the top also guards the KnobScale.h duplication
+// of the engine constants (kSpeedFloorHz/kSpeedCeilHz/kSpeedCurve): the face
+// must equal UniMod::speedToHz everywhere or the readout lies.
+TEST(ChainRoundTrip, UniModKnobsWrittenViaUiScaleSurviveResync) {
+  for (double pos : {0.0, 0.25, 0.5, 0.75, 1.0})
+    EXPECT_TRUE(near(scales::uniModSpeed().toDisplay(pos),
+                     UniMod::speedToHz(pos)))
+        << "speed face != UniMod::speedToHz at " << pos;
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::UniMod, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const struct {
+    const char* key;
+    const t3k::ui::KnobScale& scale;
+  } knobs[] = {
+      {"uniModSpeed", scales::uniModSpeed()},
+      {"uniModIntensity", scales::fraction01()},
+      {"uniModSwirl", scales::fraction01()},
+      {"uniModDrive", scales::fraction01()},
+      {"uniModMatch", scales::fraction01()},
+      {"uniModTone", scales::fraction01()},
+      {"uniModFeedback", scales::fraction01()},
+      {"uniModSpread", scales::fraction01()},
+      {"uniModWidth", scales::fraction01()},
+  };
+  for (const auto& knob : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      // The write path the tile uses: knob position -> stored value.
+      const double stored = knobToStored(knob.scale, pos);
+      // The stored value must stay in the 0..1 clamp range (a display-unit
+      // leak like 3.4 Hz would clamp and corrupt state).
+      EXPECT_TRUE(inside(0.0, 1.0, stored)) << knob.key << " pos=" << pos;
+      ASSERT_TRUE(proc.setBlockParam(id, knob.key, stored)) << knob.key;
+      const double back = paramFromState(proc.getChainState(-1), knob.key);
+      EXPECT_TRUE(near(back, stored)) << knob.key << " pos=" << pos;
+      // And the display side: stored -> knob pos must land back on `pos`.
+      EXPECT_TRUE(near(knobFromStored(knob.scale, back), pos))
+          << knob.key << " pos=" << pos;
+    }
 }

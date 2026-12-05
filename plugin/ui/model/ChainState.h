@@ -170,15 +170,17 @@ struct ChainItem {
        studioDelayTapC = false, studioDelayTapD = false;
   double studioDelayModRate = 0.5;  // 0..1 -> Hz
   // BBD Delay (EffectKind::BbdDelay): the analog bucket-brigade delay.
-  // All params normalised 0..1 except mode (mirrors ChainBlock.h defaults).
+  // All params normalised 0..1 except mode (mirrors ChainBlock.h defaults;
+  // house rule: these parse defaults == ChainBlock == BbdDelay::Params ==
+  // ProcessorState load fallbacks. Time law ms(t) = t*2000 -> 270 ms = 0.135).
   int bbdDelayMode = 0;              // 0..3 (BbdDelay::kNumModes)
-  double bbdDelayTime = 0.5;         // 0..1 -> delay ms
-  double bbdDelayFeedback = 0.4;     // 0..1 -> loop gain
+  double bbdDelayTime = 0.135;       // 0..1 -> delay ms: 270 ms
+  double bbdDelayFeedback = 0.3;     // 0..1 -> loop gain: 30%
   double bbdDelayTone = 0.5;         // 0..1 -> damping
   double bbdDelayModRate = 0.5;      // 0..1 -> BBD warble rate
   double bbdDelayModDepth = 0.5;     // 0..1 -> BBD warble depth
   double bbdDelayWidth = 0.5;        // 0..1 -> stereo width
-  double bbdDelayGrain = 1.0;        // 0..1 -> allpass coloration (0 = bypass)
+  double bbdDelayGrain = 0.0;        // 0..1 -> allpass coloration (0 = clean digital default)
   double bbdDelayDirt = 0.0;         // 0..1 -> saturation
   // Tape Echo (EffectKind::TapeEcho): three-head tape delay + spring reverb.
   // All params normalised 0..1 except age (0..2)
@@ -224,6 +226,20 @@ struct ChainItem {
   double studioChorusPan = 0.5;        // 0..1 pan
   double studioChorusDelay = 0.50;     // 0..1 -> 2..35 ms (log) base/centre delay
   double studioChorusHpf = 0.0;        // 0..1 -> 20..500 Hz (log) wet HPF (0 = bypass)
+  // Uni-Mod (EffectKind::UniMod): Uni-Vibe-style opto phase modulation. All
+  // params normalised 0..1 (mirrors ChainBlock.h defaults).
+  double uniModSpeed = 0.5;         // 0..1 -> 0.05..7.6 Hz LFO rate
+  double uniModIntensity = 0.65;    // 0..1 LFO depth into the lamp drive
+  double uniModSwirl = 0.25;        // 0..1 STATIC lamp drive bias
+  double uniModDrive = 0.5;         // 0..1 clipper amount (0 = transparent)
+  double uniModMatch = 0.5;         // 0..1 internal dry/wet trim (notch depth)
+  double uniModTone = 0.5;          // 0..1 (0.5 = noon = bit-transparent)
+  double uniModFeedback = 0.0;      // 0..1 resonance (loop gain capped < 1)
+  double uniModSpread = 0.5;        // 0..1 L/R LDR mismatch (0 = bit-identical)
+  double uniModWidth = 0.5;         // 0..1 M/S side gain (0.5 = noon)
+  int uniModMode = 0;               // 0 = Chorus, 1 = Vibrato
+  int uniModSpeedDiv2 = 0;          // 0 = /1, 1 = /2 sub-octave
+  int uniModBig = 0;                // 0 = off, 1 = Big (greatly strengthened)
   // June Chorus (EffectKind::JuneChorus): dual-voice studio chorus. All params
   // normalised 0..1; the rates are a straight-Hz face (mirrors ChainBlock.h
   // defaults).
@@ -259,28 +275,30 @@ struct ChainItem {
   double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 20k..2 kHz (0=full grain, 1=clean)
   double bbdChorusClean = 0.0;     // 0/1 toggle -> gain-stage down into the grain stage + make up after
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
-  // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits.
-  double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)
+  // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
+  // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high
+  // fields are the Vint latch's re-seed set, vint = 1 factory default).
+  double rackDelayTime = 260.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 270 ms)
   double rackDelayLevel1 = 1.0;        // 0..1 -> the FIRST tap's level (1 = 100%; 0 = silent / tap 1 off)
-  double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95
+  double rackDelayFeedback = 0.30;     // 0..1 -> feedback gain 0..0.95 (default 0.30)
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
-  double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (20 Hz hi-fi default)
+  double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz (80 Hz vintage floor, Vint latch set)
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
-  double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (24-bit hi-fi default)
+  double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit, Vint latch set)
   double rackDelayWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
-  double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
+  double rackDelayTime2 = 503.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 513 ms)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 OFF by default -> inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
-  double rackDelayTime3 = 430.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 440 ms)
+  double rackDelayTime3 = 733.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 743 ms)
   double rackDelayLevel3 = 1.0;        // 0..1 -> the THIRD tap's level (default 100%; T3 OFF by default -> inert until enabled)
   double rackDelayTap3 = 0.0;          // 0/1: Tap 3 enable button (0 = gated, default; 1 = on at level3)
   double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time)
-  double rackDelayRate48 = 1.0;        // 0/1: the 24k/48k button (1 = internal line at 48 kHz hi-fi default)
+  double rackDelayRate48 = 0.0;        // 0/1: the 24k/48k button (0 = 24 kHz vintage default, Vint latch set)
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
-  double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
+  double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF; default 0.05)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
-  double rackDelayVint = 0.0;          // 0/1: the Vint latch (0 = hi-fi default)
+  double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = vintage factory default)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

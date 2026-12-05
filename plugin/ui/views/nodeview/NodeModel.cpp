@@ -25,6 +25,9 @@ const Kind kKindTapeEcho = {juce::Colour(62, 207, 142), nodeKindGlyph("tapeEcho"
 const Kind kKindStudioChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("studioChorus"), "Studio Chorus"};
 // June Chorus: the modulation family colour (like Chorus) with its own glyph.
 const Kind kKindJuneChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("juneChorus"), "June Chorus"};
+// Uni-Mod: a sibling blue of the modulation family (between the Chorus and
+// Tremolo blues) with the console/pedal-face opto modulator glyph.
+const Kind kKindUniMod = {juce::Colour(102, 152, 240), nodeKindGlyph("uniMod"), "Uni-Mod"};
 // BBD Chorus: a distinct teal/cyan of its own (not the June Chorus blue, not
 // the delay-family teal) with its own glyph -- the bucket-brigade chorus.
 const Kind kKindBbdChorus = {juce::Colour(46, 196, 182), nodeKindGlyph("bbdChorus"), "BBD Chorus"};
@@ -75,6 +78,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "tapeEcho") return kKindTapeEcho;
   if (effectKind == "studioChorus") return kKindStudioChorus;
   if (effectKind == "juneChorus") return kKindJuneChorus;
+  if (effectKind == "uniMod") return kKindUniMod;
   if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;

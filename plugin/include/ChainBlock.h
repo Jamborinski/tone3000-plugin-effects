@@ -21,6 +21,7 @@
 #include "BbdDelay.h"
 #include "effects/tapeecho/TapeEcho.h"
 #include "effects/chorus/StudioChorus.h"
+#include "effects/unimod/UniMod.h"
 #include "effects/junechorus/JuneChorus.h"
 #include "effects/bbdchorus/BbdChorus.h"
 #include "effects/rackdelay/RackDelay.h"
@@ -47,7 +48,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -72,6 +73,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::RackDelay) return "rackDelay";
   if (kind == EffectKind::RackReverb) return "rackreverb";
   if (kind == EffectKind::StudioChorus) return "studioChorus";
+  if (kind == EffectKind::UniMod) return "uniMod";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -98,6 +100,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "rackDelay") return EffectKind::RackDelay;
   if (s == "rackreverb") return EffectKind::RackReverb;
   if (s == "studioChorus") return EffectKind::StudioChorus;
+  if (s == "uniMod") return EffectKind::UniMod;
   return EffectKind::Delay;
 }
 
@@ -588,14 +591,19 @@ struct ChainBlock {
   // BbdDelay (EffectKind::BbdDelay): the analog bucket-brigade delay (see
   // BbdDelay.h). All params normalised 0..1 except mode.
   // ORDER MUST MATCH BbdDelay::Params (positional).
+  // FACTORY DEFAULTS (user-specified wave-3 set) MUST stay equal to the
+  // BbdDelay::Params defaults, the ChainState parse defaults and the
+  // ProcessorState load fallbacks (house rule: engine-defaults ==
+  // chain-defaults). Time law: ms(t) = t*2000 (scales::bbdDelayTimeMs;
+  // engine maxDelay = 2*sampleRate) -> 270 ms is t = 270/2000 = 0.135.
   int bbdDelayMode = 0;              // 0..3 (BbdDelay::kNumModes)
-  double bbdDelayTime = 0.5;         // 0..1 -> delay ms
-  double bbdDelayFeedback = 0.4;     // 0..1 -> loop gain
+  double bbdDelayTime = 0.135;       // 0..1 -> delay ms: 270 ms @ ms(t)=t*2000
+  double bbdDelayFeedback = 0.3;     // 0..1 -> loop gain: 30%
   double bbdDelayTone = 0.5;         // 0..1 -> damping
   double bbdDelayModRate = 0.5;      // 0..1 -> BBD warble rate
   double bbdDelayModDepth = 0.5;     // 0..1 -> BBD warble depth
   double bbdDelayWidth = 0.5;        // 0..1 -> stereo width
-  double bbdDelayGrain = 1.0;        // 0..1 -> allpass coloration (0 = bypass)
+  double bbdDelayGrain = 0.0;        // 0..1 -> allpass coloration (0 = clean digital default)
   double bbdDelayDirt = 0.0;         // 0..1 -> saturation
   BbdDelay::Params bbdDelayParams() const {
     // ORDER MUST MATCH BbdDelay::Params exactly (positional): {mode, time,
@@ -671,6 +679,29 @@ struct ChainBlock {
             studioChorusTone, studioChorusInput, studioChorusOutput,
             studioChorusPan, studioChorusDelay, studioChorusHpf};
   }
+  // UniMod (EffectKind::UniMod): the Uni-Vibe-style opto phase-modulation
+  // block (see effects/unimod/UniMod.h). All params normalised 0..1.
+  // ORDER MUST MATCH UniMod::Params (positional).
+  double uniModSpeed = 0.5;       // 0..1 -> 0.05..7.6 Hz (log-ish, noon ~1 Hz)
+  double uniModIntensity = 0.65;  // 0..1 LFO depth into the lamp drive
+  double uniModSwirl = 0.25;      // 0..1 STATIC lamp drive bias
+  double uniModDrive = 0.5;       // 0..1 clipper amount (0 = transparent)
+  double uniModMatch = 0.5;       // 0..1 internal dry/wet trim (notch depth)
+  double uniModTone = 0.5;        // 0..1 (0.5 = noon = bit-transparent)
+  double uniModFeedback = 0.0;    // 0..1 resonance (loop gain capped < 1)
+  double uniModSpread = 0.5;      // 0..1 L/R LDR mismatch (0 = bit-identical)
+  double uniModWidth = 0.5;       // 0..1 M/S side gain (0.5 = noon = transparent)
+  int uniModMode = 0;             // 0 = Chorus, 1 = Vibrato
+  int uniModSpeedDiv2 = 0;        // 0 = /1, 1 = /2 sub-octave
+  int uniModBig = 0;              // 0 = normal, 1 = Big (greatly strengthened)
+  UniMod::Params uniModParams() const {
+    // ORDER MUST MATCH UniMod::Params exactly (positional): {speed,
+    //  intensity, swirl, drive, match, tone, feedback, spread, width,
+    //  mode, speedDiv2, big}.
+    return {uniModSpeed, uniModIntensity, uniModSwirl, uniModDrive,
+            uniModMatch, uniModTone, uniModFeedback, uniModSpread,
+            uniModWidth, uniModMode, uniModSpeedDiv2, uniModBig};
+  }
   // JuneChorus (EffectKind::JuneChorus): the dual-voice studio chorus (see
   // JuneChorus.h). All params normalised 0..1; the rates are a straight-Hz
   // face (stored value = LFO Hz, floored at 0.05) so the defaults 0.5/0.83
@@ -710,14 +741,23 @@ struct ChainBlock {
   // stages/(2*delay), so a shorter delay raises the BBD clock rate (~16 kHz
   // vs ~12 kHz) which cuts the sample-and-hold grain (the "staticy" texture) in
   // half and tightens the 3-line spread toward a clean chorus rather than a lag.
-  double bbdChorusDelay = 0.12;    // 0..1 -> 4..100 ms delay line length
+  // RANGE LAW (improvement-wave item 4, verified against upstream
+  // jpcima/ensemble-chorus @ 59baeb86b — bbd.tcc hz_rate_for_delay = stages/(2·
+  // delay) and bbd.cc reads a full nstages-tick lap per sample, the SAME /2
+  // convention as this port): the knob maps a DESIGN delay D from
+  // nstages/44100 s up to min(nstages/3000, 100 ms); the audible line delay is
+  // one read-lap ≈ 2×D. Actual ranges per Stages detent: 512: 23-200 ms;
+  // 1024: 46-200; 2048: 93-200; 4096: 186-200 (travel collapses to ~14 ms);
+  // 8192: 372->200 (inverted — both quirks are inherited upstream behavior,
+  // documented not "fixed" per the item-4 evidence).
+  double bbdChorusDelay = 0.12;    // 0..1 -> design delay (actual line delay ≈ 2×, see above)
   double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5 (line feedback)
   double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192 capacitor stages
   double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle LFO wave
   double bbdChorusSlowRate = 0.35; // 0..1 -> 0.01..2 Hz "chorus" clock LFO rate
   double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" clock LFO rate
   double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
-  double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO random detune up to 100x rate
+  double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO ensemble detune ±2%·r (redrawn 50-200 ms, slewed)
   // AA + output LPF defaults lowered (0.55/0.4 -> 0.40/0.30): the BBD's S&H
   // grain is high-frequency, so a lower AA cutoff (11.8k vs 14.3k) and a lower
   // output LPF (6.4k vs 8.3k) cut the "staticy" hiss on real music at the cost
@@ -727,8 +767,8 @@ struct ChainBlock {
   double bbdChorusLpfFreq = 0.3;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
-  double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 20k..2 kHz (0=full grain, 1=clean)
-  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON) -> gain-stage down into the grain stage + make up after + Clarity 100% + noise 0 + lower AA/LPF (cleaner)
+  double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 24k..6 kHz exponential (0=full grain, 1=clean); always live, Clean does not override it
+  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON) -> gain-stage down into the grain stage + make up after + shaper 0 + noise 0 + lower AA/LPF (cleaner); Clarity stays independently live
   BbdChorus::Params bbdChorusParams() const {
     // ORDER MUST MATCH BbdChorus::Params exactly (positional):
     // {mix, delay, regen, stages, wave, slowRate, fastRate, depth, detune,
@@ -742,27 +782,35 @@ struct ChainBlock {
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
   // ORDER MUST MATCH RackDelay::Params (positional).
-  double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)
+  // HOUSE RULE: these defaults MUST stay equal to the RackDelay::Params
+  // defaults (RackDelay.h) -- a fresh block is armed by RackDelay::prepare()
+  // with the ENGINE defaults before any ChainBlock push (UniMod precedent,
+  // ProcessorChain.cpp). The Vint latch's re-seed set (rate48/bits/high --
+  // noise is NOT in the set, 2026-12 user design ruling: solely a user-dialled
+  // control) is part of the default set too: vint = 1 boots the block fully in
+  // the vintage preset, so the engine latch is a no-op at boot and the UI knobs
+  // already show what the DSP runs.
+  double rackDelayTime = 260.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 270 ms)
   double rackDelayLevel1 = 1.0;        // 0..1 -> the FIRST tap's level (1 = 100%; 0 = silent / tap 1 off)
-  double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95 (0 = single repeat)
+  double rackDelayFeedback = 0.30;     // 0..1 -> feedback gain 0..0.95 (0 = single repeat; default 0.30 = gentle tail)
   double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
-  double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (=20 Hz hi-fi default)
+  double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz (=80 Hz vintage floor, the Vint latch set)
   double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz (=9 kHz)
-  double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi default)
+  double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit, the Vint latch set)
   double rackDelayWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
-  double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
+  double rackDelayTime2 = 503.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 513 ms; old 304 ms x the 160->270 ratio 1.6875)
   double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 is OFF by default so sonically inert until enabled)
   double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
   double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
-  double rackDelayTime3 = 430.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 440 ms)
+  double rackDelayTime3 = 733.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 743 ms; old 440 ms x 1.6875 = 742.5, rounded up)
   double rackDelayLevel3 = 1.0;        // 0..1 -> the THIRD tap's level (default 100%; T3 is OFF by default so sonically inert until enabled)
   double rackDelayTap3 = 0.0;          // 0/1: Tap 3 enable button (0 = gated, default; 1 = on at level3)
   double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time, 10-1500 -> 20-3000 ms)
-  double rackDelayRate48 = 1.0;        // 0/1: the 24k/48k button (1 = internal line at 48 kHz hi-fi default, 0 = 24 kHz)
+  double rackDelayRate48 = 0.0;        // 0/1: the 24k/48k button (0 = 24 kHz vintage default, the Vint latch set; 1 = 48 kHz hi-fi)
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
-  double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF, bit-identical)
+  double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF, bit-identical; default 0.05 = a barely-there wobble)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
-  double rackDelayVint = 0.0;          // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, 0 = 48k/24-bit/clean/20 Hz hi-fi)
+  double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, the factory default; 0 = 48k/24-bit/clean/20 Hz hi-fi)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
@@ -1097,6 +1145,7 @@ struct ChainBlock {
   BbdDelay bbdDelay;
   TapeEcho tapeEcho;
   StudioChorus studioChorus;
+  UniMod uniMod;
   JuneChorus juneChorus;
   BbdChorus bbdChorus;
   RackDelay rackDelay;
@@ -1136,6 +1185,7 @@ struct ChainBlock {
   void setSpreadLane(int lane) {
     delay.setLane(lane);
     chorus.setLane(lane);
+    uniMod.setLane(lane);
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);

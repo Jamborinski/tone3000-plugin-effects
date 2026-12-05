@@ -87,8 +87,10 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // Node-view strip order (user m02210: group the related knobs together):
         // core (Time/Fb/Width/Mod/ModRate) + Style/Duck, then the EQ pair
         // (High/Low), the DIFF pair (Amt/Size), the COLOR pair (Drive/Age) and
-        // the Taps A-D (on/off). The Mix/In/Out trio is prepended by the strip,
-        // so row 1 = trio + core + Style/Duck, row 2 = the four pairs.
+        // the T1-T4 taps (on/off). The Mix/In/Out trio is prepended by the
+        // strip; the T1-T4 taps render as header-row toggle buttons (Rack
+        // Delay parity), so the visible grid is trio + core + Style/Duck on
+        // row 1 and the four pairs on row 2.
         {&scales::delayTimeMs(), "studioDelayTimeMs", "Time", b.studioDelayTimeMs,
          help::Key::effectTime},
         {&scales::delayFeedback(), "studioDelayFeedback", "Fb", b.studioDelayFeedback,
@@ -118,14 +120,15 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          b.studioDelayColorDrive, help::Key::studioDelayColorDrive},
         {&scales::fraction01(), "studioDelayColorAge", "Col Age", b.studioDelayColorAge,
          help::Key::studioDelayColorAge},
-        // The Taps A-D: on/off toggles, not a percentage (user m02210).
-        {&scales::onOff(), "studioDelayTapA", "Tap A", b.studioDelayTapA ? 1.0 : 0.0,
+        // The T1-T4 taps: on/off toggles, not a percentage (user m02210;
+        // renamed from "Tap A"-"Tap D" for Rack Delay parity).
+        {&scales::onOff(), "studioDelayTapA", "T1", b.studioDelayTapA ? 1.0 : 0.0,
          help::Key::studioDelayTapA},
-        {&scales::onOff(), "studioDelayTapB", "Tap B", b.studioDelayTapB ? 1.0 : 0.0,
+        {&scales::onOff(), "studioDelayTapB", "T2", b.studioDelayTapB ? 1.0 : 0.0,
          help::Key::studioDelayTapB},
-        {&scales::onOff(), "studioDelayTapC", "Tap C", b.studioDelayTapC ? 1.0 : 0.0,
+        {&scales::onOff(), "studioDelayTapC", "T3", b.studioDelayTapC ? 1.0 : 0.0,
          help::Key::studioDelayTapC},
-        {&scales::onOff(), "studioDelayTapD", "Tap D", b.studioDelayTapD ? 1.0 : 0.0,
+        {&scales::onOff(), "studioDelayTapD", "T4", b.studioDelayTapD ? 1.0 : 0.0,
          help::Key::studioDelayTapD},
     };
   if (k == "bbdDelay")
@@ -226,6 +229,31 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // Pan: face-off (numParams_ caps the tile at 10); it rides the node strip.
         {&scales::fraction01(), "studioChorusPan", "Pan", b.studioChorusPan,
          help::Key::studioChorusPan},
+    };
+  if (k == "uniMod")
+    return {
+        // 9-knob face (see UniMod.h): Speed rides the Hz face over the
+        // engine's speed law; the other eight are 0..1 fractions. Mode and
+        // Div 2 are tile-face toggles, not knobs. List order matches the
+        // Params struct order (positional funnel safety).
+        {&scales::uniModSpeed(), "uniModSpeed", "Speed", b.uniModSpeed,
+         help::Key::uniModSpeed},
+        {&scales::fraction01(), "uniModIntensity", "Intensity", b.uniModIntensity,
+         help::Key::uniModIntensity},
+        {&scales::fraction01(), "uniModSwirl", "Swirl", b.uniModSwirl,
+         help::Key::uniModSwirl},
+        {&scales::fraction01(), "uniModDrive", "Drive", b.uniModDrive,
+         help::Key::uniModDrive},
+        {&scales::fraction01(), "uniModMatch", "Match", b.uniModMatch,
+         help::Key::uniModMatch},
+        {&scales::fraction01(), "uniModTone", "Tone", b.uniModTone,
+         help::Key::uniModTone},
+        {&scales::fraction01(), "uniModFeedback", "Feedback", b.uniModFeedback,
+         help::Key::uniModFeedback},
+        {&scales::fraction01(), "uniModSpread", "Spread", b.uniModSpread,
+         help::Key::uniModSpread},
+        {&scales::fraction01(), "uniModWidth", "Width", b.uniModWidth,
+         help::Key::uniModWidth},
     };
   if (k == "juneChorus")
     return {

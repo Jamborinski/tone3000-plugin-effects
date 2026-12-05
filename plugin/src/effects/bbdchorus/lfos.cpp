@@ -29,6 +29,14 @@ bool LFOs::setup(float samplerate, unsigned bufsize, unsigned max_lfos) {
     phaseoff_.reset(new float[max_lfos]());
     tmpbuf_.reset(new float[bufsize]);
     last_value_.reset(new float[max_lfos]());
+    detuneCur_.reset(new float[max_lfos]());
+    detuneTgt_.reset(new float[max_lfos]());
+    detuneCnt_.reset(new uint32_t[max_lfos]());
+    detuneBuf_.reset(new float[(size_t)max_lfos * bufsize]);
+    std::fill(detuneCur_.get(), detuneCur_.get() + max_lfos, 0.0f);
+    std::fill(detuneTgt_.get(), detuneTgt_.get() + max_lfos, 0.0f);
+    std::fill(detuneCnt_.get(), detuneCnt_.get() + max_lfos, 0u);
+    bufsize_ = bufsize;
     max_lfos_ = max_lfos;
     return true;
 }
@@ -95,26 +103,48 @@ void LFOs::perform(const float* f_hz, float* outs[], unsigned n) noexcept {
     const float* phaseoffs = phaseoff_.get();
     float* last = last_value_.get();
 
-    if (rndamt != 0) {
-        float* tmpbuf = tmpbuf_.get();
-        for (unsigned i = 0; i < n; ++i) {
-            float f = f_hz[i];
-            f *= 1 + rndamt * ((int32_t)dsp::fastrandom(&rndseed) * (1.0f / INT32_MAX));
-            tmpbuf[i] = f;
+    // Ensemble detune (item 6): per-LFO frequency offsets in +-2%·rndamt,
+    // target redrawn every 50-200 ms (randomized per LFO), slewed with a ~20 ms
+    // one-pole so redraws glide instead of stepping. rndamt == 0 leaves f_hz
+    // untouched (bit-identical to knob 0 / the pre-remap engine).
+    const bool detuning = rndamt != 0.0f;
+    if (detuning) {
+        const float maxDet = 0.02f * rndamt;
+        const float slew = ts * 50.0f;  // one-pole coef for tau = 20 ms
+        float* dcur = detuneCur_.get();
+        float* dtgt = detuneTgt_.get();
+        uint32_t* dcnt = detuneCnt_.get();
+        for (unsigned ilfo = 0; ilfo < nlfos; ++ilfo) {
+            float* row = detuneBuf_.get() + (size_t)ilfo * bufsize_;
+            for (unsigned i = 0; i < n; ++i) {
+                if (dcnt[ilfo] == 0) {
+                    const float u = dsp::fastrandom(&rndseed) * (1.0f / INT32_MAX);
+                    dtgt[ilfo] = u * maxDet;
+                    const float v =
+                        dsp::fastrandom(&rndseed) * (1.0f / INT32_MAX);  // [-1,1]
+                    const double periodS = 0.05 + 0.075 * (1.0 + (double)v);
+                    dcnt[ilfo] = (uint32_t)(periodS * fs);
+                }
+                --dcnt[ilfo];
+                dcur[ilfo] += (dtgt[ilfo] - dcur[ilfo]) * slew;
+                row[i] = f_hz[i] * (1.0f + dcur[ilfo]);
+            }
         }
-        f_hz = tmpbuf;
     }
 
     float phase = 0;
     for (unsigned ilfo = 0; ilfo < nlfos; ++ilfo) {
         float* out = outs[ilfo];
         const float phaseoff = phaseoffs[ilfo];
+        // Detuned frequency source for this LFO (f_hz itself when detune is 0).
+        const float* fsrc = detuning ? detuneBuf_.get() + (size_t)ilfo * bufsize_
+                                     : f_hz;
         phase = phase0;
 
         switch (shape) {
         case Shape::Sine:
             for (unsigned i = 0; i < n; ++i) {
-                float f = f_hz[i];
+                float f = fsrc[i];
                 float p = wrap_phase(phase + phaseoff);
                 const float* tab = lfos_sintabptr;
                 float index = p * lfos_sintablen;
@@ -127,7 +157,7 @@ void LFOs::perform(const float* f_hz, float* outs[], unsigned n) noexcept {
 
         case Shape::Square:
             for (unsigned i = 0; i < n; ++i) {
-                float f = f_hz[i];
+                float f = fsrc[i];
                 float p = wrap_phase(phase + phaseoff);
                 out[i] = (p < 0.5f) ? 0 : 1;
                 phase += f * ts;
@@ -136,7 +166,7 @@ void LFOs::perform(const float* f_hz, float* outs[], unsigned n) noexcept {
 
         case Shape::Saw:
             for (unsigned i = 0; i < n; ++i) {
-                float f = f_hz[i];
+                float f = fsrc[i];
                 float p = wrap_phase(phase + phaseoff);
                 out[i] = 1 - p;
                 phase += f * ts;
@@ -145,7 +175,7 @@ void LFOs::perform(const float* f_hz, float* outs[], unsigned n) noexcept {
 
         case Shape::Ramp:
             for (unsigned i = 0; i < n; ++i) {
-                float f = f_hz[i];
+                float f = fsrc[i];
                 float p = wrap_phase(phase + phaseoff);
                 out[i] = p;
                 phase += f * ts;
@@ -154,7 +184,7 @@ void LFOs::perform(const float* f_hz, float* outs[], unsigned n) noexcept {
 
         case Shape::Triangle:
             for (unsigned i = 0; i < n; ++i) {
-                float f = f_hz[i];
+                float f = fsrc[i];
                 float p = wrap_phase(phase + phaseoff);
                 float ramp = 2 * p;
                 out[i] = (p < 0.5f) ? ramp : (2 - ramp);
@@ -173,6 +203,11 @@ void LFOs::perform(const float* f_hz, float* outs[], unsigned n) noexcept {
 void LFOs::reset() noexcept {
     phase_ = 0;
     std::fill(last_value_.get(), last_value_.get() + max_lfos_, 0.0f);
+    if (detuneCur_) {
+        std::fill(detuneCur_.get(), detuneCur_.get() + max_lfos_, 0.0f);
+        std::fill(detuneTgt_.get(), detuneTgt_.get() + max_lfos_, 0.0f);
+        std::fill(detuneCnt_.get(), detuneCnt_.get() + max_lfos_, 0u);
+    }
 }
 
 float LFOs::wrap_phase(float p) {

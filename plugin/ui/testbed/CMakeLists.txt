@@ -71,6 +71,9 @@ target_sources(UiTestbed PRIVATE
     # The Studio Chorus engine impl (StudioChorus.cpp) -- the mode combo is a
     # preset loader that calls StudioChorus::modeName / presetForMode.
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/chorus/StudioChorus.cpp"
+    # The Uni-Mod engine impl (UniMod.cpp) -- the tile/strip mode controls
+    # call UniMod::modeName / kNumModes.
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/unimod/UniMod.cpp"
     # The Studio Reverb engine impl (StudioReVerb.cpp) -- same reason, plus
     # the srverb engine core it wraps (SREngineCore.cpp pulls in the config
     # tables + the section/burst DSP + the legacy engine port).
@@ -172,6 +175,9 @@ target_sources(TileShot PRIVATE
     # ...and the Studio Chorus engine impl (StudioChorus.cpp), same reason
     # (the mode combo preset loader calls StudioChorus::modeName / presetForMode).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/chorus/StudioChorus.cpp"
+    # ...and the Uni-Mod engine impl (UniMod.cpp), same reason (the mode
+    # controls call UniMod::modeName / kNumModes).
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/unimod/UniMod.cpp"
     # ...and the Studio Reverb engine impl (StudioReVerb.cpp), same reason,
     # plus the srverb engine core it wraps (config tables + section/burst
     # DSP + the legacy engine port).

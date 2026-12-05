@@ -14,6 +14,19 @@
 
 namespace bbdchorus {
 
+// Compressor-divider floor (see the process() comment): the minimum value of
+// the compressor's smoothed-amplitude denominator, capping automatic gain at
+// ~40 dB in a silent line instead of the reference's ~94 dB.
+constexpr float kCompressorDividerFloor = 0.01f;
+
+// Clock-feedthrough impulse per write tick, ~-70 dBFS (MN3200-class charge
+// injection; see the process() comment).
+constexpr float kClockFeedthrough = 3.16e-4f;
+
+// Rail soft-clip (item 9): linear below the knee, tanh-saturating to the rails.
+constexpr float kRailKnee = 0.8f;
+constexpr float kRailAsymptote = 1.6f;
+
 BBD_Line::BBD_Line() = default;
 BBD_Line::~BBD_Line() = default;
 
@@ -126,6 +139,15 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
     const unsigned nstages = nstages_;
     float* stages = stages_;
     unsigned istage = istage_;
+    // Per-stage noise scale (item 8, grit-wave revision): quarter-power so the
+    // expander-squared audible floor grows gently with stage count (~+3 dB per
+    // doubling, was +6 with sqrt). The fix wave's sqrt law spread the idle
+    // floor -118.1 -> -93.5 dBFS across the Stages knob (+24.6 dB); the user
+    // heard the top end as too much grit. Quarter-power + the -6 dB base below
+    // keeps the authenticity direction (more delay time = more noise) at half
+    // the spread: measured idle floors -127.8 (512) .. -115.8 dBFS (8192),
+    // every detent below the pre-wave flat -112 dBFS.
+    const float noiseStageScale = std::pow(nstages / 1024.0f, 0.25f);
 
     const float regen = regen_;
     float prevcompout = prevcompout_;
@@ -142,8 +164,19 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
         // single-line, and the prevbbdout feedback runs the line away at full
         // regen; 0.495/0.9 keep the loop gain under 1 at the max regen the
         // plugin maps (0.2, see BbdChorus.cpp).
+        // Divider floor: the reference's +1e-5f leaves ~94 dB of automatic gain
+        // in a quiet line — any onset-from-silence gets a +51..+68 dB burst
+        // ~55-65 ms later (measured). max(avg, floor) caps the compressor's
+        // gain at silence like the physical companding models (Raffel/Huiloinen)
+        // while staying bit-identical to the reference in steady state (avg >>
+        // floor) — the additive avg+floor first tried cost -0.3 dB steady fund
+        // and eroded the Clean-toggle odd-harmonic margin (BbdChorusTest.
+        // CleanToggleReducesOddHarmonics needs >40% drop). The bbdin clamp
+        // (+-4) bounds pathological regen stacks; it is inert below |4|.
+        const float compAvg = (float)compflt.tick(std::fabs(prevcompout));
         float bbdin = (0.495f * inout[i] + 0.9f * prevbbdout) /
-                      ((float)compflt.tick(std::fabs(prevcompout)) + 1e-5f);
+                      std::max(compAvg, kCompressorDividerFloor);
+        bbdin = std::clamp(bbdin, -4.0f, 4.0f);
         // Remember compressor output
         prevcompout = bbdin;
         // Anti-aliasing filter (cascade of three biquads)
@@ -165,6 +198,15 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
                 grain_ * (clkin * bbdin + (1.f - clkin) * previnval) + (1.f - grain_) * bbdin;
             stages[istage] = delayin;
             istage = (istage + 1) % nstages;
+            // Clock feedthrough (charge injection): a real BBD (MN3200-class,
+            // Huovilainen DAFx-05) couples a small charge burst into the output
+            // node on EVERY clock edge — the "plumbing" at f_clk and its
+            // harmonics under the S&H grain. The port had none (silence floor
+            // was pure white, grain1+noise0 bit-silent). Same-polarity impulse
+            // per write tick, ~-70 dBFS, scaled by grain_ so Clarity/Clean
+            // (grain 0) still kills it — the recon filters + shaper give it the
+            // chip's coloration.
+            bbdout += grain_ * kClockFeedthrough;
         }
 
         // Waveshaping nonlinearity (blended toward linear by shaper_ for the Clean toggle)
@@ -187,11 +229,44 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
             // (a gain-stage does that and adds grit back).
             bbdout = shaper_ * shaped + (1.f - shaper_) * x;
         }
+        // Rail/clip character (improvement-wave item 9): the shaper extends
+        // tangent-linear beyond +-1, so hot signals grew without bound until
+        // the host clipped — "infinitely compliant" where a real BBD output
+        // stage slew-limits at its rails. Soft-knee tanh rail: transparent
+        // below kRailKnee (|x| 0.8), saturating to the +-kRailAsymptote rails.
+        // It also caps the regen feedback path, which is what makes max-regen
+        // safe on hot sources (item 11): the line can no longer grow past the
+        // rail no matter the source level.
+        {
+            const float ax = std::fabs(bbdout);
+            if (ax > kRailKnee) {
+                const float over = (ax - kRailKnee) / (kRailAsymptote - kRailKnee);
+                const float y = kRailKnee + (kRailAsymptote - kRailKnee) * std::tanh(over);
+                bbdout = (bbdout < 0.f) ? -y : y;
+            }
+        }
 
-        // Add in -60 dB noise (scaled by grain_ so Clarity removes it, AND by
-        // noise_ so the Clean toggle can remove it independently of the S&H
-        // grain). At grain_=0 or noise_=0 the noise is 0.
-        bbdout += grain_ * noise_ * 2e-3f * (dsp::white<float>(&rndseed) - 0.5f);
+        // Add in the synth noise (scaled by grain_ so Clarity removes it, AND
+        // by noise_ so the Clean toggle can remove it independently of the S&H
+        // grain). At grain_=0 or noise_=0 the noise is 0. Scaled by
+        // noiseStageScale (improvement-wave item 8, grit-wave revision): real
+        // BBD noise grows with the delay time — every stage adds noise. The
+        // AUDIBLE floor grows ~2.2x the pre-expander sigma in dB because the
+        // capped expander squares it at quiet levels (measured: -13 dB per
+        // amplitude halving), so the quarter-power law keeps the floor at ~+3
+        // dB per stage doubling. Base 1e-3 (was 2e-3; the fix wave's sqrt law
+        // spread the idle floor -118.1 -> -93.5 dBFS across the Stages knob
+        // and the user heard the top end as too much grit). Measured idle
+        // floors after: -127.8 (512) / -125.0 (1024 default) / -122.1 (2048) /
+        // -118.9 (4096) / -115.8 dBFS (8192) — every detent >=9.7 dB below the
+        // wave and below the pre-wave flat -112 dBFS, while the under-signal
+        // sound is untouched: the added noise is fully buried under signal
+        // (inter-harmonic band power identical to 0.03 dB with the noise lever
+        // at 1 vs 0.5, and vs noise fully off). The grit lives in the idle /
+        // between-phrases floor only (compressor divider-floor recirculation
+        // amplifies it; measured -102 dBFS 100-400 ms after a phrase stops).
+        // Pinned by BbdChorusTest.SynthNoiseIdleFloorStaysClean.
+        bbdout += grain_ * noise_ * 1e-3f * noiseStageScale * (dsp::white<float>(&rndseed) - 0.5f);
 
         // Reconstruction filters
         float recout = r1flt.tick(bbdout);

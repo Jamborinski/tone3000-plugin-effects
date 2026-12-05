@@ -446,6 +446,8 @@ target_sources(${PROJECT_NAME}
         src/effects/tapeecho/TapeEcho.cpp
         include/effects/chorus/StudioChorus.h
         src/effects/chorus/StudioChorus.cpp
+        include/effects/unimod/UniMod.h
+        src/effects/unimod/UniMod.cpp
         include/effects/junechorus/JuneChorus.h
         src/effects/junechorus/JuneChorus.cpp
         include/effects/bbdchorus/BbdChorus.h
@@ -577,6 +579,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbdchorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/reverb

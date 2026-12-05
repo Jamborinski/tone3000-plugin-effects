@@ -51,7 +51,15 @@ void processStateConvolverInChunks(
     juce::dsp::Convolution& head, BudgetConvolver* tail,
     juce::AudioBuffer<float>& buf, int n, int ch) {
   if (tail == nullptr) {
-    juce::dsp::AudioBlock<float> blk(buf);
+    // WRAP ONLY THE FIRST n SAMPLES: callers may hand a larger staging
+    // buffer (the swap crossfade's fadeOutBuf_ is sized at the house cap,
+    // and only its first n samples are this pass's input). Wrapping the
+    // whole buffer would feed the engine 256-n stale / never-written
+    // samples per call, desyncing its overlap state and diverging the wet
+    // (the swap-crossfade NaN flake).
+    juce::AudioBuffer<float> view(buf.getArrayOfWritePointers(),
+                                  buf.getNumChannels(), n);
+    juce::dsp::AudioBlock<float> blk(view);
     processConvolverInChunks(head, blk);
     return;
   }

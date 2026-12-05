@@ -24,27 +24,31 @@
  *   1  Pitch      the tap rides a polyphase fractional resampler driven by
  *                 noise-LFO voices -> pitch-modulated echo (the echo itself is
  *                 the standard delay line)
- *   2  BBD        the `fc ∝ 1/T` time<->tone law (longer = darker) + per-pass
- *                 loss; 2-state allpass colour
+ *   2  BBD        the `fc ∝ 1/T` time<->tone law (longer = darker; persistent
+ *                 per-channel 1-pole state; the Tone knob darkens the law's
+ *                 reference above noon)
  *   3  PitchDuck  BBD line + 3-band side-chain ducking
- *   4  HiFi       8.24 fixed-point LFO tables drive per-tap delays; allpass-
- *                 smoothed stereo distribution + ramp diffusion (clean, no
- *                 saturation)
- *   5  Tape       4-point LCG wobble (wow/flutter) on the tap + exp-quant
- *                 soft-clip LUT + bias noise floor
- *   6  BBDuck     tape family + ducking
- *   7  RevPitch   allpass diffusion (13-stage x3, 4-state x8) + a level
- *                 follower in the loop + resonant LP tone
+ *   4  HiFi       resonant biquad LP tone (the brightest knee of the clean
+ *                 family) + noise-LFO tap modulation (clean, no saturation)
+ *   5  Tape       4-point wobble (wow/flutter) on the tap + exp-quant soft-
+ *                 clip saturation (unity small-signal slope)
+ *   6  BBDuck     BBD line + tape-family saturation/wobble + ducking
+ *   7  RevPitch   resonant biquad LP tone + density-gated 13+4 allpass
+ *                 diffusion + a level follower in the loop
  *   8  Ghost      resonant biquad LP + noise modulation
- *   9  LoFi       noise-LFO trio + soft-knee level follower + extra damping
- *   10 DuckTape   tape family + gate/duck envelope + extra allpass diffusion
- *   11 Clarity    8-tap delay-ramp diffusion + ring-LP spread + 13-pole LP tone
- *   12 ChromeTape resonant biquad LP (metallic tilt) + noise modulation
- *   13 RichPitch  variable-tap fractional delay (256-entry LUT interp) +
- *                 allpass smoothing
+ *   9  LoFi       noise-LFO trio + soft-knee level follower + the darkest
+ *                 full-range cascade damping
+ *   10 DuckTape   tape family + gate/duck envelope + density-gated diffusion
+ *   11 Clarity    resonant biquad LP tone (brightest of the warm family) +
+ *                 density-gated allpass diffusion
+ *   12 ChromeTape resonant biquad LP tone + a wet-only metallic resonant peak
+ *                 (2.5 kHz; kept out of the feedback loop for stability)
+ *   13 RichPitch  resample-tap fractional modulation + resonant biquad LP
+ *                 tone + density-gated diffusion
  *   14 PhaserDDL  4-section allpass phaser ladder + delay
- *   15 Quartz     sparse noise-LFO trio (crystalline, less smeared)
- *   16 Analog     resonant biquad LP + 2-state allpass (warm, lightest)
+ *   15 Quartz     13-pole cascade tone (half-wave) + sparse noise-LFO trio
+ *                 (crystalline, less smeared)
+ *   16 Analog     resonant biquad LP tone (warmest of the warm family)
  *
  * The DENSITY axis (0..4) is the mode's sub-variant selector: 0 = the main
  * shape, 1-3 = formula-tuned light/medium shapes (a subtle depth/width bump),
@@ -66,7 +70,7 @@ class StudioDelay {
   static const char* modeName(int index) {
     static const char* names[17] = {"Digital", "Pitch", "BBD", "PitchDuck",
                                     "HiFi", "Tape", "BBDuck", "RevPitch",
-                                    "Ghost", "LoFi", "DuckTape", "Clarity",
+                                    "Ghost", "LoFi", "TapeDuck", "Clarity",
                                     "ChromeTape", "RichPitch", "PhaserDDL",
                                     "Quartz", "Analog"};
     return names[juce::jlimit(0, kNumModes - 1, index)];
@@ -107,6 +111,16 @@ class StudioDelay {
   static constexpr double kTapCFrac = 1.50;
   static constexpr double kTapDFrac = 2.00;
   static constexpr float  kTapMix = 0.15f;   // each enabled tap's mix gain
+  // BBD `fc ∝ 1/T` law constants (modes 2/3/6; the delay/Delay.cpp pattern):
+  // the loop tone cutoff tracks 2*pi*fcRef*T, so longer delays get
+  // proportionally darker repeats. kBBDToneDarken: how far the Tone knob
+  // pulls the reference down above noon (half-wave) -- 0.75 keeps 25% of the
+  // reference (about a quarter of the cutoff) at tone=1. The law itself is
+  // the mode's character floor and is always on, like the Delay chip law.
+  // (Ear-check flag: the 0.75 depth is an aesthetic choice.)
+  static constexpr double kBBDToneRefHz = 5000.0;
+  static constexpr double kBBDToneRefMs = 250.0;
+  static constexpr double kBBDToneDarken = 0.75;
 
   struct Params {
     double timeMs = 300.0;    // base echo time
@@ -218,10 +232,18 @@ class StudioDelay {
   // Per-mode tone constants (set in setParams): the 7 biquad modes each get
   // their OWN cutoff + resonance (not one shared filter), and the 3 cascade
   // modes each get their OWN 1-pole alpha, so the personalities separate.
+  // Digital/Quartz cascade laws are HALF-WAVE (darkening only above noon ->
+  // the factory preset is noon-transparent per repeat); LoFi keeps its
+  // full-range law (the damping is the mode's character).
   float biqFreq_ = 1000.0f;    // per-mode biquad LP cutoff (Hz)
   float biqQ_ = 1.0f;          // per-mode biquad LP resonance
   float cascadeAlpha_ = 0.95f; // per-mode cascade 1-pole alpha
   float hpAlpha_ = 0.0f;    // 1-pole HP coeff (100 Hz pole, EQ Low)
+  // BBD law (modes 2/3/6, set in setParams -- the delay/Delay.cpp bbdLawNorm_
+  // pattern): norm = bbdLawNorm_ / tapSamples clamped to [bbdNormMin_, pi];
+  // alpha = norm / (1 + norm). Both are sample-rate aware.
+  double bbdLawNorm_ = 0.0;
+  double bbdNormMin_ = 0.0;
 
   uint32_t lcgState_ = 0x269ec3;     // LCG seed (the measured 15-bit LCG)
   // 3-voice noise-LFO (delay modulation; Digital/LoFi/Quartz/Pitch family):
@@ -242,22 +264,20 @@ class StudioDelay {
   std::vector<float> ap13_;        // 13 * 2
   std::vector<float> biquad_;      // 4 per channel (x1, x2, y1, y2)
   std::vector<float> metal_;       // 4 per channel (ChromeTape peaking-EQ state)
+  std::vector<float> bbdLp_;       // 1 per channel (BBD fc~1/T law 1-pole state)
+  std::vector<float> toneLp_;      // 1 per channel (Tone-knob 1-pole state)
   std::vector<float> hp_;        // 1 per channel (EQ Low high-pass state)
   std::vector<float> ageLp_;     // 1 per channel (COLOR Age low-pass state)
   std::vector<float> wetL_;     // numSamples (STYLE MS/Single recombine)
-  std::vector<float> clipLut_;     // 64-entry exp-quant soft-clip LUT
+  std::vector<float> clipLut_;     // 64-entry soft-clip LUT (unity small-signal slope)
   std::vector<float> levelFol_;    // 2 * 2 (threshold state)
-  float duckLevel_ = 0.0f;         // side-chain duck envelope state
+  float duckLevel_ = 1.0f;         // side-chain duck envelope state (1.0 = no
+                                   // ducking; matches reset() so a fresh and a
+                                   // reset instance start identical)
   float duckSc_[3] = {0, 0, 0};    // 3-band side-chain level states
   // Pitch resampler: a small causal polyphase line (delay + phase).
   std::vector<float> pitchBuf_;    // 2 * 4 (a short per-channel resample line)
   float pitchPhase_[2] = {0, 0};
-  // HiFi 8.24 fixed-point LFO tables (256 rows x 2, L/R) + phase accumulators.
-  std::vector<float> hifiLut_;     // 2 * 512 (256 rows x 2, x2 channel)
-  uint32_t hifiAcc_[2] = {0, 0};
-  int32_t hifiInc_[2] = {0, 0};
-  // RichPitch 256-entry fractional-interp LUT (per channel, stride 2).
-  std::vector<float> richLut_;     // 2 * 512
   // Phaser ladder (PhaserDDL): 4 allpass sections (2 states each) per channel.
   std::vector<float> phaser_;      // 2 * 8
 };

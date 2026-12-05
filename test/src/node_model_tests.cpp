@@ -62,36 +62,43 @@ TEST(NodeModel, kindTableHasAllSixPalettesTone) {
   EXPECT_STREQ(Model::kind("").label, "Tone");
 }
 
-TEST(NodeModel, paletteOffersNineteenBuiltInEffectsInCategoryOrder) {
+TEST(NodeModel, paletteOffersTwentySixBuiltInEffectsInCategoryOrder) {
   // The palette is the shared 7-category add-menu table flattened
-  // (core/AddMenuCategories.h): 19 kinds in category order (Utility,
-  // Delays, Reverb, Modulation, Dynamics, Drive, Amp). It grew past 13 when
-  // springReverb and oceanReverb landed, to 16 when fetCompressor landed,
-  // to 17 when bbdDelay landed, to 18 when studioreverb landed; the
-  // 7-category restructure (2026-11-28) put it in category order and added
-  // studioCompressor — the order IS the menu contract, shared with the
-  // gallery's AddTile menu.
+  // (core/AddMenuCategories.h): 26 kinds in category order (Utility,
+  // Delays, Reverb, Modulation, Dynamics, Drive, Amp). FIX (uniMod wiring):
+  // this assertion was STALE at 19 -- it predated the tapeEcho/rackDelay/
+  // rackreverb/juneChorus/bbdChorus/studioChorus menu rows and never tracked
+  // the table; it is rewritten here against the REAL flattened table order,
+  // and grew to 26 when uniMod landed in Modulation. The order IS the menu
+  // contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 19u);
+  ASSERT_EQ(p.size(), 26u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
   EXPECT_EQ(p[3].toStdString(), "studioDelay");
   EXPECT_EQ(p[4].toStdString(), "bbdDelay");
-  EXPECT_EQ(p[5].toStdString(), "reverb");
-  EXPECT_EQ(p[6].toStdString(), "springReverb");
-  EXPECT_EQ(p[7].toStdString(), "oceanReverb");
-  EXPECT_EQ(p[8].toStdString(), "convolution");
-  EXPECT_EQ(p[9].toStdString(), "retroreverb");
-  EXPECT_EQ(p[10].toStdString(), "studioreverb");
-  EXPECT_EQ(p[11].toStdString(), "chorus");
-  EXPECT_EQ(p[12].toStdString(), "tremolo");
-  EXPECT_EQ(p[13].toStdString(), "compressor");
-  EXPECT_EQ(p[14].toStdString(), "fetCompressor");
-  EXPECT_EQ(p[15].toStdString(), "studioCompressor");
-  EXPECT_EQ(p[16].toStdString(), "overdrive");
-  EXPECT_EQ(p[17].toStdString(), "namamp");
-  EXPECT_EQ(p[18].toStdString(), "cabinet");
+  EXPECT_EQ(p[5].toStdString(), "tapeEcho");
+  EXPECT_EQ(p[6].toStdString(), "rackDelay");
+  EXPECT_EQ(p[7].toStdString(), "reverb");
+  EXPECT_EQ(p[8].toStdString(), "springReverb");
+  EXPECT_EQ(p[9].toStdString(), "oceanReverb");
+  EXPECT_EQ(p[10].toStdString(), "convolution");
+  EXPECT_EQ(p[11].toStdString(), "retroreverb");
+  EXPECT_EQ(p[12].toStdString(), "rackreverb");
+  EXPECT_EQ(p[13].toStdString(), "studioreverb");
+  EXPECT_EQ(p[14].toStdString(), "chorus");
+  EXPECT_EQ(p[15].toStdString(), "tremolo");
+  EXPECT_EQ(p[16].toStdString(), "juneChorus");
+  EXPECT_EQ(p[17].toStdString(), "bbdChorus");
+  EXPECT_EQ(p[18].toStdString(), "studioChorus");
+  EXPECT_EQ(p[19].toStdString(), "uniMod");
+  EXPECT_EQ(p[20].toStdString(), "compressor");
+  EXPECT_EQ(p[21].toStdString(), "fetCompressor");
+  EXPECT_EQ(p[22].toStdString(), "studioCompressor");
+  EXPECT_EQ(p[23].toStdString(), "overdrive");
+  EXPECT_EQ(p[24].toStdString(), "namamp");
+  EXPECT_EQ(p[25].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
@@ -102,6 +109,7 @@ TEST(NodeModel, paletteOffersNineteenBuiltInEffectsInCategoryOrder) {
   EXPECT_STREQ(Model::paletteLabel("studioreverb"), "Studio Reverb");
   EXPECT_STREQ(Model::paletteLabel("bbdDelay"), "BBD Delay");
   EXPECT_STREQ(Model::paletteLabel("studioCompressor"), "Studio Comp");
+  EXPECT_STREQ(Model::paletteLabel("uniMod"), "Uni-Mod");
 }
 
 // ---------------------------------------------------------------- lane access

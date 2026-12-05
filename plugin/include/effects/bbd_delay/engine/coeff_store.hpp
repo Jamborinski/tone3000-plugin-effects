@@ -14,10 +14,12 @@ namespace bbd {
 // Engine constants
 // ---------------------------------------------------------------------------
 
-// Base FIR prototype (256 doubles). Used to build the allpass coefficient
-// sets and the 64-tap fractional-delay FIR. Sign alternates in 64-element
-// blocks: block0 (0-63) negative, block1 (64-127) positive, block2 (128-191)
-// negative, block3 (192-255) positive.
+// Base FIR prototype (256 doubles), measured from the hardware. Used ONLY to
+// derive the write-allpass stage gains (AllpassCoeffs); the 64-tap read FIR
+// is a proper windowed-sinc fractional-delay pair (FirCoeffs), not this lobe.
+// Sign alternates in 64-element blocks: block0 (0-63) negative,
+// block1 (64-127) positive, block2 (128-191) negative, block3 (192-255)
+// positive.
 inline constexpr double kFirPrototype[256] = {
   0.0, -1.5259e-05, -1.5259e-05, -1.5259e-05, -1.5259e-05, -1.5259e-05, -1.5259e-05, -3.0518e-05,
   -3.0518e-05, -3.0518e-05, -3.0518e-05, -4.5776e-05, -4.5776e-05, -6.1035e-05, -6.1035e-05, -7.6294e-05,
@@ -100,12 +102,10 @@ inline constexpr int kDelayLineSize = 2176;     // 0x880
 inline constexpr int kAllpassWindow = 32;       // 32-sample allpass window
 inline constexpr int kAllpassStages = 5;        // 5 allpass stages
 inline constexpr int kFirTaps = 64;             // 64-tap fractional-delay FIR
-inline constexpr int kPostTaps = 16;            // 16-tap post-filter
 inline constexpr int kModLutRows = 27;          // 27 rows
 inline constexpr int kModLutCols = 64;          // 64 columns
 inline constexpr int kBiquadBankSize = 16;      // 16 biquad filters
 inline constexpr int kModLutEntries = 32;       // 32-entry mod LUT (mode 0/1)
-inline constexpr int kWriteCounterMask = 0xF;   // 4-bit write pointer counter
 
 // ---------------------------------------------------------------------------
 // Runtime-built tables (populated by buildAll())
@@ -160,66 +160,76 @@ struct AllpassCoeffs {
   }
 };
 
-// The 64-tap FIR fractional-delay coefficients. Two sets (selected by
-// write-pointer parity), each built from the FIR prototype's interpolation
-// lobe region with the sign-alternation pattern, normalized to unity DC gain.
+// Ideal full-band fractional-delay kernel sample sinc(n - c).
+inline double fdKernelSample(int n, double c) {
+  const double x = static_cast<double>(n) - c;
+  if (std::abs(x) < 1e-12)
+    return 1.0;
+  const double px = M_PI * x;
+  return std::sin(px) / px;
+}
+
+// The 64-tap FIR fractional-delay coefficients (P1): a proper windowed-sinc
+// fractional-delay PAIR replacing the old measured read lobe (which was a steep
+// lowpass: -12.3 dB @1 kHz, -30 dB @8 kHz -- the root cause of the
+// -30 dB/repeat echo darkness).
 //
-// Set 0 uses the lobe taps prototype[192..255] (block 3, sign +1): the
-// monotonic-rise region peaking at 1.144. Set 1 uses prototype[128..191]
-// (block 2, sign -1): the adjacent negative lobe, negated to positive.
-// Both sets are normalized so their tap sum equals 1.0 (unity DC gain).
+// Each set is an ideal full-band delay kernel sinc(n - c) Hann-windowed over
+// the 64-tap support: magnitude ~1 (near-0 dB) with linear phase across the
+// audio band, not a lowpass. Centers: set0 at 31.5, set1 at 30.5 -- one
+// sample apart, so the DelayKernel's (1-frac)·set0 + frac·set1 blend tracks a
+// net read delay of intPart + 0.5 + frac samples (kCenteringOffset absorbs
+// the integer part; the +0.5 residual is causal, no look-ahead). The blend
+// factor's known linear-interpolation droop (cos(w/2) at frac=0.5, i.e.
+// -3 dB worst case at 12 kHz) is inside the P1 targets (first-echo 12 kHz vs
+// 500 Hz tilt >= -10 dB, per-repeat HF-vs-LF differential >= -5 dB).
+// Both sets are normalized to unity DC gain, so the blend is unity-DC too
+// (ReadPathUnityGain).
 struct FirCoeffs {
   float set0[kFirTaps]{};
   float set1[kFirTaps]{};
 
   void build() {
+    constexpr double kCenter0 = 31.5;
+    constexpr double kCenter1 = 30.5;
+    double raw0[kFirTaps], raw1[kFirTaps];
     double sum0 = 0.0, sum1 = 0.0;
     for (int i = 0; i < kFirTaps; ++i) {
-      // Set 0: lobe region prototype[192..255], block 3 sign = +1
-      set0[i] = static_cast<float>(kFirPrototype[192 + i]);
-      sum0 += kFirPrototype[192 + i];
-      // Set 1: adjacent lobe prototype[128..191], block 2 sign = -1
-      set1[i] = -static_cast<float>(kFirPrototype[128 + i]);
-      sum1 += -kFirPrototype[128 + i];
+      const double w = 0.5 - 0.5 * std::cos(2.0 * M_PI * static_cast<double>(i) /
+                                            static_cast<double>(kFirTaps - 1));
+      raw0[i] = fdKernelSample(i, kCenter0) * w;
+      raw1[i] = fdKernelSample(i, kCenter1) * w;
+      sum0 += raw0[i];
+      sum1 += raw1[i];
     }
     // Normalize to unity DC gain (divide by tap sum).
-    if (std::abs(sum0) > 1e-12) {
-      const float inv0 = 1.0f / static_cast<float>(sum0);
-      for (int i = 0; i < kFirTaps; ++i) set0[i] *= inv0;
-    }
-    if (std::abs(sum1) > 1e-12) {
-      const float inv1 = 1.0f / static_cast<float>(sum1);
-      for (int i = 0; i < kFirTaps; ++i) set1[i] *= inv1;
+    const double inv0 = 1.0 / sum0;
+    const double inv1 = 1.0 / sum1;
+    for (int i = 0; i < kFirTaps; ++i) {
+      set0[i] = static_cast<float>(raw0[i] * inv0);
+      set1[i] = static_cast<float>(raw1[i] * inv1);
     }
   }
 };
 
-// The 16-tap post-filter coefficients. Identity (passthrough): the
-// group-delay compensation is handled by the read-index centering offset
-// in DelayKernel, not by a post-filter. c[0]=1, c[1..15]=0.
-struct PostFilterCoeffs {
-  float c[kPostTaps]{};
-
-  void build() {
-    for (int i = 0; i < kPostTaps; ++i)
-      c[i] = (i == 0) ? 1.0f : 0.0f;
-  }
-};
-
-// The 16 RHP-zero biquad damping bank.
+// The 16-entry monotonic lowpass damper bank for the feedback Tone control
+// (P3). Tone = brightness (house semantics, aligned with Help.cpp and the
+// P20 tone test): index 0 (tone 0) = 400 Hz -- dark, damped repeats; index
+// 15 (tone 1) = 12 kHz -- bright. The cutoff sweeps geometrically, so every
+// step is ~0.6 dB and the bank is STRICTLY MONOTONIC -- this replaces the old
+// tan-based RHP-zero bank, which folded w0 >= 90° via w0 = |π - w0| into 7
+// distinct filters behind 16 indices and put every pole at z = -a1 (a +17.7 dB
+// resonance at 23 kHz: fixing the read FIR without fixing this bank unleashed
+// a 2.29x loop gain at Nyquist -> runaway).
 //
-// Design (tan-based RHP-zero shape):
-//   t = tan(w0), scale = 1/(t+1)
-//   b0 = scale*t, b1 = scale, b2 = scale*t*sqrt(2), a1 = scale*sqrt(2), a2 = 0
-// This is a 1st-order RHP-zero filter (a2=0), valid for w0 in (0°, 90°).
-//
-// For i=0..5 (w0 = 0°..75°): the tan-based formula is used directly.
-// For i>5 (w0 >= 90°): tan(w0) is negative or undefined, so the index is
-// mapped to a stable frequency w_stable = |π - w0| in (0°, 180°) and the
-// same tan-based RHP-zero shape is applied.
-//
-// A pole-radius guard (|a1| < 1) clamps any marginal case to ensure all 16
-// filters are stable.
+// Design (RBJ biquad lowpass, Q = 1/sqrt(2) Butterworth -- no passband peak):
+//   fc_i = 400 · (12000/400)^(i/15) Hz
+//   w0 = 2π·fc_i/sampleRate;  α = sin(w0)/(2Q)
+//   b0 = b2 = (1-cos w0)/2,  b1 = 1-cos w0
+//   a0 = 1+α,  a1 = -2·cos w0,  a2 = 1-α   (all normalized by a0)
+// Every entry is unconditionally stable with |H| <= 1 everywhere and an exact
+// null at Nyquist (b0 - b1 + b2 = 0), so the feedback loop cannot resonate at
+// the top of the band at any Tone.
 struct BiquadBankCoeffs {
   struct Biquad {
     float b0 = 0, b1 = 0, b2 = 0;
@@ -227,44 +237,26 @@ struct BiquadBankCoeffs {
   };
   Biquad bank[kBiquadBankSize]{};
 
-  void build() {
-    constexpr double kSqrt2 = 1.4142135623730951;
-    constexpr double kStep = M_PI / 12.0;  // 15°
+  // fc sweep endpoints (Hz) and the Butterworth Q -- the P3 constants.
+  static constexpr double kFcMinHz = 400.0;
+  static constexpr double kFcMaxHz = 12000.0;
+  static constexpr double kQ = 0.7071067811865476;  // 1/sqrt(2)
 
+  void build(double sampleRate = 48000.0) {
     for (int i = 0; i < kBiquadBankSize; ++i) {
-      double w0 = kStep * static_cast<double>(i);
-
-      // For w0 >= 90°, tan is negative/undefined. Map to a stable
-      // frequency in (0°, 180°): w_stable = |π - w0|.
-      if (w0 >= M_PI / 2.0) {
-        w0 = std::abs(M_PI - w0);
-      }
-
-      // Clamp away from singularities (DC and 90°).
-      if (w0 < 1e-4) w0 = 1e-4;
-      if (std::abs(w0 - M_PI / 2.0) < 1e-4) w0 = M_PI / 2.0 - 1e-4;
-
-      // measured tan-based RHP-zero design:
-      const double t = std::tan(w0);
-      const double scale = 1.0 / (t + 1.0);
-
-      float b0 = static_cast<float>(scale * t);
-      float b1 = static_cast<float>(scale);
-      float b2 = static_cast<float>(scale * t * kSqrt2);
-      float a1 = static_cast<float>(scale * kSqrt2);
-      float a2 = 0.0f;
-
-      // Pole-radius guard: with a2=0 the pole is at z = -a1, radius = |a1|.
-      // Clamp to ensure |a1| < 1 for stability.
-      if (std::abs(a1) >= 1.0f) {
-        a1 = 0.99f * (a1 < 0.0f ? -1.0f : 1.0f);
-      }
-
-      bank[i].b0 = b0;
-      bank[i].b1 = b1;
-      bank[i].b2 = b2;
-      bank[i].a1 = a1;
-      bank[i].a2 = a2;
+      const double t = static_cast<double>(i) / static_cast<double>(kBiquadBankSize - 1);
+      const double fc = kFcMinHz * std::pow(kFcMaxHz / kFcMinHz, t);
+      const double w0 = 2.0 * M_PI * fc / sampleRate;
+      const double cw = std::cos(w0);
+      const double sw = std::sin(w0);
+      const double alpha = sw / (2.0 * kQ);
+      const double a0 = 1.0 + alpha;
+      const double b = (1.0 - cw) / 2.0;
+      bank[i].b0 = static_cast<float>(b / a0);
+      bank[i].b1 = static_cast<float>((2.0 * b) / a0);
+      bank[i].b2 = static_cast<float>(b / a0);
+      bank[i].a1 = static_cast<float>((-2.0 * cw) / a0);
+      bank[i].a2 = static_cast<float>((1.0 - alpha) / a0);
     }
   }
 };
@@ -276,15 +268,15 @@ struct CoeffStore {
   ModLut modLut;
   AllpassCoeffs allpass;
   FirCoeffs fir;
-  PostFilterCoeffs post;
   BiquadBankCoeffs biquadBank;
 
-  void buildAll() {
+  // sampleRate only feeds the Tone bank's Hz-to-coefficient mapping; the
+  // default keeps standalone/unit callers source-compatible.
+  void buildAll(double sampleRate = 48000.0) {
     modLut.build();
     allpass.build();
     fir.build();
-    post.build();
-    biquadBank.build();
+    biquadBank.build(sampleRate);
   }
 };
 

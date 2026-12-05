@@ -286,6 +286,9 @@ inline constexpr const char* kTubeCompressor =
 inline constexpr const char* kTuner =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.8v7a4.5 4.5 0 0 0 9 0v-7"/><path d="M12 14.3v5.7"/><path d="M8.8 20h6.4"/></svg>)svg";
 
+inline constexpr const char* kUniMod =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="5.2" width="20.8" height="13.6" rx="1.8"/><circle cx="3.2" cy="6.9" r="0.65" fill="#ffffff" stroke="none"/><circle cx="20.8" cy="6.9" r="0.65" fill="#ffffff" stroke="none"/><circle cx="3.2" cy="17.1" r="0.65" fill="#ffffff" stroke="none"/><circle cx="20.8" cy="17.1" r="0.65" fill="#ffffff" stroke="none"/><circle cx="5.7" cy="9.5" r="1.9"/><path d="M5.7 9.5V8"/><rect x="9.8" y="8.05" width="3.8" height="2.9" rx="1.45"/><circle cx="12.1" cy="9.5" r="0.45" fill="#ffffff" stroke="none"/><circle cx="17.4" cy="9.5" r="1.7"/><path d="M17.4 9.5V8.1"/><circle cx="20.75" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><circle cx="5.4" cy="15.7" r="0.95" fill="#ffffff" stroke="none"/><circle cx="8" cy="15.7" r="0.95" fill="#ffffff" stroke="none"/><circle cx="10.6" cy="15.7" r="0.95" fill="#ffffff" stroke="none"/><circle cx="14.5" cy="15.7" r="1.6"/><circle cx="18.3" cy="15.7" r="0.7" fill="#ffffff" stroke="none"/><circle cx="20.6" cy="15.7" r="0.6" fill="#ffffff" stroke="none"/></svg>)svg";
+
 inline constexpr const char* kUniPhaser =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.8" width="20" height="16.4" rx="2"/><circle cx="5.6" cy="8.4" r="1.7" fill="#ffffff" stroke="none"/><rect x="9.2" y="8.4" width="2.6" height="2.6" fill="#ffffff" stroke="none"/><circle cx="14.3" cy="8.4" r="1.3" fill="#ffffff" stroke="none"/><circle cx="18.3" cy="8.4" r="1" fill="#ffffff" stroke="none"/><circle cx="5.6" cy="15.6" r="1.7" fill="#ffffff" stroke="none"/><rect x="13.1" y="14.2" width="2" height="2.8" fill="#ffffff" stroke="none"/><circle cx="18.3" cy="15.6" r="1" fill="#ffffff" stroke="none"/></svg>)svg";
 
@@ -583,6 +586,9 @@ inline constexpr const char* kTubeCompressorNode =
 inline constexpr const char* kTunerNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.8v7a4.5 4.5 0 0 0 9 0v-7"/><path d="M12 14.3v5.7"/><path d="M8.8 20h6.4"/></svg>)svg";
 
+inline constexpr const char* kUniModNode =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.6" y="5.2" width="20.8" height="13.6" rx="1.8"/><circle cx="6" cy="9.9" r="1.8"/><circle cx="6" cy="9.9" r="0.4" fill="#ffffff" stroke="none"/><path d="M5.61 9.51L5.19 9.09" stroke-width="1.2"/><circle cx="18" cy="9.9" r="1.8"/><circle cx="18" cy="9.9" r="0.4" fill="#ffffff" stroke="none"/><path d="M18.39 9.51L18.81 9.09" stroke-width="1.2"/><path d="M10.4 9.9h3.2"/><circle cx="12" cy="15.6" r="1.8"/></svg>)svg";
+
 inline constexpr const char* kUniPhaserNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.8" width="20" height="16.4" rx="2"/><circle cx="6" cy="10.5" r="1.8" fill="#ffffff" stroke="none"/><circle cx="12" cy="10.5" r="1.8" fill="#ffffff" stroke="none"/><circle cx="18" cy="10.5" r="1.8" fill="#ffffff" stroke="none"/><rect x="10.2" y="14.4" width="3.6" height="2.8" fill="#ffffff" stroke="none"/></svg>)svg";
 
@@ -698,6 +704,7 @@ inline constexpr Entry kTable[] = {
     {"ts_overdrive", kTs_overdrive, kTs_overdriveNode},
     {"tube-compressor", kTubeCompressor, kTubeCompressorNode},
     {"tuner", kTuner, kTunerNode},
+    {"uni-mod", kUniMod, kUniModNode},
     {"uni-phaser", kUniPhaser, kUniPhaserNode},
     {"vari-mu-compressor", kVariMuCompressor, kVariMuCompressorNode},
     {"vca-compressor", kVcaCompressor, kVcaCompressorNode},

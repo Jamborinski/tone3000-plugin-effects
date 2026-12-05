@@ -171,6 +171,56 @@ TEST(StripGalleryParity, RackDelayEighteenKnobGrid) {
     EXPECT_EQ(grid[1][c].toStdString(), row2[c]) << "row 2 col " << c;
 }
 
+// The Studio Delay strip face (n = 20: trio + 17 params) pins the paramsFor
+// order the layout derives from AND the T1-T4 tap treatment: the last 4
+// slots are the tap on/off params labelled T1..T4 (Rack Delay parity). The
+// NodeView hides knobs 16-19 (the tap knobs) and rides the state on the four
+// T1-T4 toggle buttons in the HEADER row beside the mode bar -- so the
+// visible knobs are slots 0-15 and the taps never render as knob cells.
+TEST(StripGalleryParity, StudioDelayTapsRideTheHeaderAsT1T4) {
+  auto b = itemFor("studioDelay");
+  const auto knobs = stripKnobs(b);
+  ASSERT_EQ(knobs.size(), 20u) << "studioDelay strip must be trio + 17 params";
+  const char* order[20] = {
+      "mix", "inputGain", "outputGain", "studioDelayTimeMs",
+      "studioDelayFeedback", "studioDelaySpread", "studioDelayMod",
+      "studioDelayModRate", "studioDelayStyle", "studioDelayDucking",
+      "studioDelayTone", "studioDelayEqLow", "studioDelayDensity",
+      "studioDelayDiffSize", "studioDelayColorDrive", "studioDelayColorAge",
+      "studioDelayTapA", "studioDelayTapB", "studioDelayTapC",
+      "studioDelayTapD"};
+  for (int i = 0; i < 20; ++i)
+    EXPECT_EQ(knobs[static_cast<size_t>(i)].param, order[i])
+        << "knob " << i << " is " << knobs[static_cast<size_t>(i)].param
+        << " -- the paramsFor order the layout derives from changed";
+  // Slots 16-19 are the tap slots the header T1-T4 buttons replace: renamed
+  // to the Rack Delay parity labels (the help-key names studioDelayTapA..D
+  // are unchanged).
+  const char* tapLabels[4] = {"T1", "T2", "T3", "T4"};
+  for (int i = 0; i < 4; ++i)
+    EXPECT_EQ(knobs[static_cast<size_t>(16 + i)].label.toStdString(),
+              tapLabels[i])
+        << "tap slot " << i << " must be labelled " << tapLabels[i];
+  // The 16 visible knob cells (row 1 = 10, row 2 = the first 6 of row 2).
+  const char* row1[10] = {"Mix", "In", "Out", "Time", "Fb", "Width", "Mod",
+                          "ModRate", "Style", "Duck"};
+  for (int c = 0; c < 10; ++c)
+    EXPECT_EQ(knobs[static_cast<size_t>(c)].label.toStdString(), row1[c])
+        << "row 1 col " << c;
+  const char* row2[6] = {"EQ High", "EQ Low", "DIFF Amt", "DIFF Size",
+                         "Col Drive", "Col Age"};
+  for (int c = 0; c < 6; ++c)
+    EXPECT_EQ(knobs[static_cast<size_t>(10 + c)].label.toStdString(), row2[c])
+        << "row 2 col " << c;
+}
+
+// Studio Delay strip readout sweep (the onOff tap knobs ride the face too --
+// hidden on the strip, swept here like every other kind).
+TEST(StripKnob, StudioDelayEveryKnob) {
+  auto b = itemFor("studioDelay");
+  sweepAll("studioDelay", b);
+}
+
 TEST(StripKnob, ChorusEveryKnob) {
   auto b = itemFor("chorus");
   sweepAll("chorus", b);

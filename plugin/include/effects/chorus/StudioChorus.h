@@ -43,30 +43,45 @@
  *                INDEPENDENT LFOs (sqrt-2-spaced incommensurate rates so the
  *                voices never phase-lock -- a shared LFO with 120-deg offsets
  *                cancels its own first-order modulation, which sounded like a
- *                ring modulator), plus a secondary fast ~4-8 Hz vibrato at a
- *                small fraction of the main excursion. Light LP tames the sum.
+ *                ring modulator), golden-ratio centre stagger s*{-phi,0,+1}
+ *                (s = 1.2 ms; equal spacing would form a periodic comb),
+ *                per-voice excursion scaled by lfoAmp_ (house 0-5 ms law) and
+ *                a ~4-8 Hz vibrato at 6% of the main swing whose phase is
+ *                golden-ratio-offset per tap (a coherent shared vibrato reads
+ *                as pitch wobble; decorrelated taps smear). Light LP tames
+ *                the sum.
  *   6 Organic  : non-cyclic random-walk chorus. 2 slow UNCORRELATED
  *                band-limited random walks per channel (linear-interpolated
  *                value noise over a pre-allocated uniform table, slew-limited,
- *                incommensurate speeds) + a fast Color-scaled HF tape-flutter
- *                micro-jitter walk. Sustained chords never reveal a cycle.
+ *                incommensurate speeds) + a fixed-rate (~37 Hz corner) Color-
+ *                scaled MICRO tape-flutter jitter walk. Sustained chords never
+ *                reveal a cycle.
  *   7 Rotary   : dual-band Leslie. Phase-coherent (~6 dB/oct Butterworth
  *                LP+HP, Tone = 400..1600 Hz crossover) split: HIGH "horn" band
  *                gets fast quadrature (0/90 deg) Doppler delay modulation +
- *                subtle AM tremolo; LOW "drum" band gets a slower
- *                COUNTER-rotating LFO + tanh warmth. Rate scales both rotors.
- *   8 Shimmer  : lush chorus tap + dual-speed ring-traversing pitch shifter
- *                (+12 octave, plus a Color-gated +7 fifth) feeding a
- *                DAMPED feedback loop (< 1, one-pole damped -> stable) through
- *                the bloom LP + wet HP; Tone LP tames the shimmer sparkle.
+ *                AM tremolo scaled with the smoothed horn-band level (up to
+ *                ~0.5 on a hot band); LOW "drum" band gets a slower
+ *                COUNTER-rotating LFO + tanh warmth. Rate scales both rotors
+ *                through a ~0.7 s one-pole rotor INERTIA, so a Rate move
+ *                glides (Leslie spin-up/down) instead of stepping.
+ *   8 Shimmer  : lush chorus tap (0.85) riding ABOVE the dual-speed ring-
+ *                traversing pitch shifter mix (0.45: +12 octave, plus a
+ *                Color-gated +7 fifth) feeding a DAMPED feedback loop (< 1,
+ *                one-pole damped -> stable) through the bloom LP + wet HP;
+ *                Tone LP tames the shimmer sparkle.
  *   9 Throaty  : through-zero comb flanger. Fixed short dry compensation delay
  *                + exponential-sine LFO whose centre sweeps NEGATIVE at low
  *                Delay (wet tap sweeps through ~0 delay -> jet-flanger comb)
  *                + BIPOLAR damped feedback (Color 0.5 = none, < 0.5 negative /
- *                hollow, > 0.5 positive jet resonance; |gain| <= 0.7). A fixed
- *                offset folded into the centre keeps the read delay strictly
- *                behind the write head, so the sweep needs NO sign inversion
- *                (the old zero-crossing sign flip clicked twice per LFO cycle).
+ *                hollow, > 0.5 positive jet resonance). The loop recirculates
+ *                through TWO ring-read paths, so the effective gain is up to
+ *                1.8*|throFb|; the (Color-0.5)*0.9 law caps |throFb| <= 0.45
+ *                (effective gain <= 0.81 < 1) and the kernel clamps the
+ *                feedback memory to +/-4, so no Color can diverge or NaN-brick.
+ *                A fixed offset folded into the centre keeps the read delay
+ *                strictly behind the write head, so the sweep needs NO sign
+ *                inversion (the old zero-crossing sign flip clicked twice per
+ *                LFO cycle).
  *
  * Like the other model-less effects, process() writes WET ONLY to the buffer;
  * the block's surrounding input-gain / Mix / Out-gain machinery blends wet
@@ -111,7 +126,7 @@ class StudioChorus {
     double studioChorusHpf = 0.0;
   };
 
-  // 10 character presets (Standard/Subtle/Deep/Vintage/Wide/Ensemble/Organic/
+  // 10 character presets (Standard/Subtle/Deep/Vintage/Wide/Ensemble/Flutter/
   // Rotary/Shimmer/Throaty). The mode combo is a preset LOADER: picking one
   // writes the continuous params. (The mode field itself is written separately
   // by the UI / block.)
@@ -211,7 +226,9 @@ class StudioChorus {
   std::array<float, kNumLfoPhases> lfoInc_ {0};
   float vibPhase_ = 0.0f;   // Ensemble secondary vibrato
   float vibInc_ = 0.0f;     // Ensemble vibrato rate (cycles/sample)
-  float vibDepth_ = 0.0f;   // Ensemble vibrato depth (samples, subtle)
+  float vibDepth_ = 0.0f;   // Ensemble vibrato depth (6% of the main per-voice
+                            // swing; the kernel offsets the phase per tap by
+                            // golden-ratio steps so it decorrelates)
   // Ensemble (mode 5): one independent LFO increment per voice (slot v reads
   // lfoPhase_[v]); sqrt-2-spaced incommensurate multipliers of the main rate
   // so the 3 voices never phase-lock.
@@ -222,12 +239,19 @@ class StudioChorus {
   // 3-5 = R. All state pre-allocated; the table is filled once in prepare().
   static constexpr int kOrganicTableSize = 1024;
   std::array<float, kOrganicTableSize> organicTable_ {};
+  // Walk positions are float: measured (scg2) the slow walks advance ~0.003
+  // table entries per sample, far above the float32 ULP (~6e-5) at position
+  // magnitudes ~700-1000 -- no crawl-then-jump quantisation occurs (the
+  // hypothesis was disproved; the reported Organic growl was the HF jitter
+  // sideband splatter, fixed via the organicStep_[2]/organicJitAmp_ laws).
   std::array<float, 6> organicPos_ {0};    // walk positions (table entries)
   std::array<float, 6> organicVal_ {0};    // slew-limited walk values
   std::array<float, 6> organicStep_ {0};   // table entries advanced per sample
+                                     // (slots 2/5: FIXED 0.05 flutter rate)
   float organicSlewSlow_ = 0.0f;           // one-pole coefficient, slow walks
   float organicSlewFast_ = 0.0f;           // one-pole coefficient, jitter walk
-  float organicJitAmp_ = 0.0f;             // Color-scaled jitter amplitude
+  float organicJitAmp_ = 0.0f;             // Color-scaled MICRO jitter amplitude
+                                           // (0.004*Color: tape-flutter air)
   float organicOffShift_ = 0.0f;           // smoothed R table-index shift
   float organicOffTarget_ = 0.0f;          // Offset-knob target for the above
   float organicOffAlpha_ = 0.0f;           // ~50 ms smoothing coefficient
@@ -238,10 +262,20 @@ class StudioChorus {
   juce::dsp::IIR::Filter<float> xoverHp_[2];
   juce::dsp::IIR::Coefficients<float>::Ptr xoverLpCoeffs_;
   juce::dsp::IIR::Coefficients<float>::Ptr xoverHpCoeffs_;
-  float rotHornInc_ = 0.0f;    // horn LFO increment (fast, quadrature L/R)
-  float rotDrumInc_ = 0.0f;    // drum LFO increment (NEGATIVE = counter-spin)
-  float rotTremInc_ = 0.0f;    // horn AM tremolo increment
-  float rotAmDepth_ = 0.0f;    // subtle AM depth on the horn band
+  float rotHornInc_ = 0.0f;    // horn LFO increment target (fast, quadrature L/R)
+  float rotDrumInc_ = 0.0f;    // drum LFO increment target (NEGATIVE = counter-spin)
+  float rotTremInc_ = 0.0f;    // horn AM tremolo increment target
+  // Leslie rotor INERTIA (improvement wave P5): the increments the phase
+  // accumulators actually run on, one-pole ramped toward the targets above
+  // with tau ~0.7 s -- the spin-up/down glide. Phase-continuous by
+  // construction (the phase always advances by the CURRENT increment).
+  float rotHornIncRun_ = 0.0f;
+  float rotDrumIncRun_ = 0.0f;
+  float rotTremIncRun_ = 0.0f;
+  float rotInertiaCoef_ = 0.0f;  // ~0.7 s one-pole coefficient
+  float rotAmDepth_ = 0.0f;      // base AM depth on the horn band (Depth knob)
+  float rotAmLevelCoef_ = 0.0f;  // horn-band-level -> AM-depth scaling coefficient
+  std::array<float, 2> rotHornLevel_ {0};  // smoothed |horn band| per channel
   float rotSatDrive_ = 1.0f;   // drum tanh drive (Color)
   float rotBrightAmt_ = 0.0f;  // horn brightness tilt (Color)
   float rotBrightCoef_ = 0.0f; // fixed ~2.5 kHz one-pole for the tilt
@@ -264,12 +298,15 @@ class StudioChorus {
   float shFbAmt_ = 0.0f;    // damped loop gain (0.15..0.6, always < 1)
   float shFifthAmt_ = 0.0f; // Color-gated +7 fifth mix (0 below Color 0.5)
   float shFbLpCoef_ = 0.0f; // ~4 kHz one-pole damping in the feedback path
-  float shLevel_ = 0.5f;    // shimmer tap level against the chorus tap
+  float shLevel_ = 0.45f;   // octave-mix level against the chorus tap (0.85)
   std::array<float, 2> shFbMem_ {0};  // damped feedback memory per channel
 
-  // Throaty (mode 9): through-zero comb + bipolar damped feedback.
+  // Throaty (mode 9): through-zero comb + bipolar damped feedback. Two
+  // recirculation taps -> effective loop gain up to 1.8*|throFb_|; the
+  // (Color-0.5)*0.9 law caps |throFb_| <= 0.45 (effective <= 0.81 < 1) and
+  // throFbMem_ is clamped +/-4 in the kernel.
   float throComp_ = 1.0f;   // fixed dry compensation delay (samples, ~2.5 ms)
-  float throFb_ = 0.0f;     // bipolar feedback gain (-0.7..0.7; 0 at Color .5)
+  float throFb_ = 0.0f;     // bipolar feedback gain (-0.45..0.45; 0 at Color .5)
   float throLpCoef_ = 0.0f; // ~5 kHz one-pole damping in the feedback path
   std::array<float, 2> throFbMem_ {0};  // damped feedback memory per channel
 
@@ -281,9 +318,13 @@ class StudioChorus {
   juce::dsp::IIR::Filter<float> hpf_[2];     // input HP (Tone) - all modes
   juce::dsp::IIR::Filter<float> wetHpf_[2];  // Subtle wet high-pass
   juce::dsp::IIR::Filter<float> vinLp_[2];   // Vintage post-delay LP
+  // Vintage-only post-LP: carries the fc-propto-1/T coupling so the shared
+  // vinLp_ law stays untouched for Shimmer's sparkle LP.
+  juce::dsp::IIR::Filter<float> vinLpV_[2];
   juce::dsp::IIR::Coefficients<float>::Ptr hpfCoeffs_;
   juce::dsp::IIR::Coefficients<float>::Ptr wetHpfCoeffs_;
   juce::dsp::IIR::Coefficients<float>::Ptr vinLpCoeffs_;
+  juce::dsp::IIR::Coefficients<float>::Ptr vinLpVCoeffs_;
 
   // Color "bloom" wet low-pass (one-pole), per ring tap.
   float bloomOnePole_ = 0.0f;   // exp(-2*pi*cutoff/sr)
@@ -303,6 +344,21 @@ class StudioChorus {
   float vinVcaLevel_ = 1.0f;   // VCA steady gain
   float vinVcaMem_ = 0.0f;     // slow envelope follower memory
   float vinVcaCoef_ = 0.0f;    // slow one-pole attack/release coefficient
+  // Vintage BBD laws (ported from the in-repo BBD chorus line):
+  //  - S&H grain: the read is sample-and-held between BBD clock ticks; the
+  //    held read (grain) is blended with the live interpolated read by
+  //    vinGrain_ (Color-scaled: 0 = clean, 1 = full staircasing grain).
+  //  - clock noise: a -54 dB-class uniform noise source added before the
+  //    post-LP, scaled by the same grain law (a real BBD's floor rides with
+  //    its grit).
+  //  - fc proportional to 1/T: the post-LP cutoff couples to the delay time
+  //    (a long BBD echo cannot stay bright); see setParams.
+  float vinGrain_ = 0.0f;      // 0..1 held-read blend (Color)
+  float vinNoiseAmt_ = 0.0f;   // clock-noise amplitude (~2e-3 at Color 1)
+  int vinClockDiv_ = 1;        // samples per BBD clock tick (~8 kHz clock)
+  std::array<float, 2> vinHoldVal_ {0};  // last latched (held) read per channel
+  std::array<int, 2> vinHoldCnt_ {1};    // samples until the next clock tick
+  unsigned int vinRnd_ = 0x9E3779B9u;    // clock-noise RNG state (deterministic)
 
   // Width + gains + pan.
   float sideGain_ = 1.0f;   // 0..2.0 M/S side gain

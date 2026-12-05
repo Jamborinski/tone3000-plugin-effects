@@ -189,16 +189,18 @@ ChainItem parseItem(const juce::var& v) {
     item.studioDelayModRate = num(v["params"], "studioDelayModRate", 0.5);
     // BBD Delay block controls: mode int + 0..1 fractions (ChainBlock.h
     // defaults) so the displayed knob values survive UiClock resync.
+    // Parse defaults == the factory set (Time 270 ms = 0.135 @ ms(t)=t*2000,
+    // Fb 30%, Grain 0% clean-digital default, Dirt 0%).
     item.bbdDelayMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(BbdDelay::kNumModes) - 1.0,
         num(v["params"], "bbdDelayMode", 0)));
-    item.bbdDelayTime = num(v["params"], "bbdDelayTime", 0.5);
-    item.bbdDelayFeedback = num(v["params"], "bbdDelayFeedback", 0.4);
+    item.bbdDelayTime = num(v["params"], "bbdDelayTime", 0.135);
+    item.bbdDelayFeedback = num(v["params"], "bbdDelayFeedback", 0.3);
     item.bbdDelayTone = num(v["params"], "bbdDelayTone", 0.5);
     item.bbdDelayModRate = num(v["params"], "bbdDelayModRate", 0.5);
     item.bbdDelayModDepth = num(v["params"], "bbdDelayModDepth", 0.5);
     item.bbdDelayWidth = num(v["params"], "bbdDelayWidth", 0.5);
-    item.bbdDelayGrain = num(v["params"], "bbdDelayGrain", 1.0);
+    item.bbdDelayGrain = num(v["params"], "bbdDelayGrain", 0.0);
     item.bbdDelayDirt = num(v["params"], "bbdDelayDirt", 0.0);
     // Tape Echo block controls: 0..1 fractions (age 0..2) so the
     // displayed knob values survive UiClock resync.
@@ -245,6 +247,22 @@ ChainItem parseItem(const juce::var& v) {
     item.studioChorusPan = num(v["params"], "studioChorusPan", 0.5);
     item.studioChorusDelay = num(v["params"], "studioChorusDelay", 0.50);
     item.studioChorusHpf = num(v["params"], "studioChorusHpf", 0.0);
+    // Uni-Mod block controls: all 0..1 (mirrors ChainBlock.h) so the
+    // displayed knob values survive UiClock resync.
+    item.uniModSpeed = num(v["params"], "uniModSpeed", 0.5);
+    item.uniModIntensity = num(v["params"], "uniModIntensity", 0.65);
+    item.uniModSwirl = num(v["params"], "uniModSwirl", 0.25);
+    item.uniModDrive = num(v["params"], "uniModDrive", 0.5);
+    item.uniModMatch = num(v["params"], "uniModMatch", 0.5);
+    item.uniModTone = num(v["params"], "uniModTone", 0.5);
+    item.uniModFeedback = num(v["params"], "uniModFeedback", 0.0);
+    item.uniModSpread = num(v["params"], "uniModSpread", 0.5);
+    item.uniModWidth = num(v["params"], "uniModWidth", 0.5);
+    item.uniModMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(UniMod::kNumModes) - 1.0,
+        num(v["params"], "uniModMode", 0)));
+    item.uniModSpeedDiv2 = juce::jlimit(0.0, 1.0, num(v["params"], "uniModSpeedDiv2", 0)) >= 0.5 ? 1 : 0;
+    item.uniModBig = juce::jlimit(0.0, 1.0, num(v["params"], "uniModBig", 0)) >= 0.5 ? 1 : 0;
     // June Chorus block controls: 0..1 fractions (the rates are a straight-Hz
     // face, mirroring ChainBlock.h) so the displayed knob values survive
     // UiClock resync.
@@ -276,39 +294,42 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusWidth", 0.5));
     item.bbdChorusClarity = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusClarity", 0.0));
     item.bbdChorusClean = (num(v["params"], "bbdChorusClean", 0.0) > 0.5) ? 1.0 : 0.0;
-    item.rackDelayTime = num(v["params"], "rackDelayTime", 150.0 / 1490.0);
+    // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
+    // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
+    // house rule: every default site matches ChainBlock.h + RackDelay.h.
+    item.rackDelayTime = num(v["params"], "rackDelayTime", 260.0 / 1490.0);
     // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
     // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.
     item.rackDelayLevel1 = num(v["params"], "rackDelayLevel1", 1.0);
-    item.rackDelayFeedback = num(v["params"], "rackDelayFeedback", 0.0);
+    item.rackDelayFeedback = num(v["params"], "rackDelayFeedback", 0.30);
     item.rackDelayDrive = num(v["params"], "rackDelayDrive", 0.0);
-    item.rackDelayHigh = num(v["params"], "rackDelayHigh", 0.0);
+    item.rackDelayHigh = num(v["params"], "rackDelayHigh", 1.0 / 3.0);
     item.rackDelayDark = num(v["params"], "rackDelayDark", 0.7);
-    item.rackDelayBits = num(v["params"], "rackDelayBits", 3.0);
+    item.rackDelayBits = num(v["params"], "rackDelayBits", 1.0);
     item.rackDelayWidth = num(v["params"], "rackDelayWidth", 0.5);
-    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 294.0 / 1490.0);
+    item.rackDelayTime2 = num(v["params"], "rackDelayTime2", 503.0 / 1490.0);
     item.rackDelayLevel2 = num(v["params"], "rackDelayLevel2", 1.0);
     // Back-compat: pre-button saves carry no property -> tap1 ON (1), tap2
     // OFF (0) (level2 defaults to 0, so old chains are sonically unchanged).
     item.rackDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap1", 1.0));
     item.rackDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap2", 0.0));
-    // Back-compat: pre-third-tap saves carry no property -> time3 = 440 ms,
+    // Back-compat: pre-third-tap saves carry no property -> time3 = 743 ms,
     // level3 = 1.0, tap3 OFF (0) (T3 gated, so old chains are bit-identical).
-    item.rackDelayTime3 = num(v["params"], "rackDelayTime3", 430.0 / 1490.0);
+    item.rackDelayTime3 = num(v["params"], "rackDelayTime3", 733.0 / 1490.0);
     item.rackDelayLevel3 = num(v["params"], "rackDelayLevel3", 1.0);
     item.rackDelayTap3 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTap3", 0.0));
-    // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz,
-    // modRate 0.05 Hz, modDepth 0 (OFF) -- sonically unchanged (bit-identical).
+    // Back-compat: pre-2x/48k/mod saves carry no property -> 2x OFF, 24 kHz
+    // (the vint latch set), modRate 0.05 Hz, modDepth 0.05.
     item.rackDelayTime2x = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayTime2x", 0.0));
-    item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 1.0));
+    item.rackDelayRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayRate48", 0.0));
     item.rackDelayModRate = juce::jlimit(0.01, 1.0, num(v["params"], "rackDelayModRate", 0.05));
-    item.rackDelayModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayModDepth", 0.0));
+    item.rackDelayModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayModDepth", 0.05));
     // Back-compat: pre-noise saves carry no property -> noise 0 (fully
     // shaped, the clean floor).
     item.rackDelayNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayNoise", 0.0));
-    // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
-    // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
-    item.rackDelayVint = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayVint", 0.0));
+    // Back-compat: pre-Vint saves carry no property -> vint loads ON (1 = the
+    // factory default) together with its latch set (24k/12-bit/80 Hz above).
+    item.rackDelayVint = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayVint", 1.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

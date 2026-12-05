@@ -1858,6 +1858,31 @@ inline const KnobScale& studioChorusHpf() {
   static const KnobScale s = detail::makeLogScale(20.0, 500.0, "Hz", 0);
   return s;
 }
+// Uni-Mod Speed face: the lamp LFO rate on the engine's speed law
+// (UniMod.h kSpeedFloorHz = 0.05, kSpeedCeilHz = 7.6, kSpeedCurve = 0.746 --
+// rateHz = floor * (ceil/floor)^(n^curve), noon ~1 Hz). The constants are
+// duplicated here because this header stays engine-free; uni_mod_tests pins
+// the two laws together. STORAGE is the 0..1 normalised value (identity):
+// the engine reads the normalised knob, not Hz.
+inline const KnobScale& uniModSpeed() {
+  static const KnobScale s = [] {
+    constexpr double kFloor = 0.05, kCeil = 7.6, kCurve = 0.746;
+    KnobScale c = make(
+        [](double n) {
+          const double u = juce::jlimit(0.0, 1.0, n);
+          return kFloor * std::pow(kCeil / kFloor, std::pow(u, kCurve));
+        },
+        [](double d) {
+          const double hz = juce::jlimit(kFloor, kCeil, d);
+          return std::pow(std::log(hz / kFloor) / std::log(kCeil / kFloor), 1.0 / kCurve);
+        },
+        "Hz", 2);
+    c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    return c;
+  }();
+  return s;
+}
 // Rack Delay Time face: a continuous 20-400 ms delay time stored as the 0..1
 // normalised value the engine reads; the readout says the ms.
 inline const KnobScale& rackDelayTime() {

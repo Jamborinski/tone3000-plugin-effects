@@ -77,6 +77,10 @@ private:
     float delay_ = 0;
     float r_delay_ = 0;
     unsigned nstages_ = 0;
+    // Depth-normalization factor (item 5): scales mod_depth by kDepthNormRefS2/D²
+    // so the delay excursion is stage-count independent. Recomputed in
+    // update_clock_freq() whenever delay or nstages change.
+    float depth_norm_ = 1.0f;
 
     BBD_Clock clock_[6];
     BBD_Line delay_line_[6];

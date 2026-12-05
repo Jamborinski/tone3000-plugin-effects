@@ -1,22 +1,21 @@
 #pragma once
-// 16 RHP-zero biquad damping bank for the BBD delay feedback path.
+// 16-entry monotonic lowpass damper bank for the BBD delay feedback path.
 //
-// The bank provides frequency-selective damping in the feedback loop.
-// Each biquad is a 1st-order resonant filter with a right-half-plane zero,
-// spaced at 15° (π/12) frequency steps.
+// Tone = brightness (house semantics, aligned with Help.cpp and the P20 tone
+// test): tone 0 = dark (the 400 Hz lowpass entry damps the repeats), tone 1 =
+// bright (the 12 kHz entry passes them). The bank is one RBJ Butterworth
+// lowpass (Q = 1/sqrt(2)) per index, cutoff sweeping geometrically
+// 400 Hz -> 12 kHz -- strictly monotonic, |H| <= 1 everywhere, exact null at
+// Nyquist (see BiquadBankCoeffs::build() in coeff_store.hpp for the design
+// and for why the old tan-based RHP-zero bank had to go).
 //
-// The `tone` parameter selects which biquad in the bank is active and how
-// much damping it applies. Higher tone = less damping (brighter feedback).
+// There is NO separate damping scalar (P2): the Feedback knob alone owns the
+// loop decay. Each entry's |H| <= 1 plus the 0.99 feedback cap bound the loop
+// gain below 1 at every Tone.
 //
-// Coefficients are the 1st-order RHP-zero shape built in
-// BiquadBankCoeffs::build() (coeff_store.hpp):
-//   t = tan(w0), scale = 1/(t+1)
-//   b0 = scale*t, b1 = scale, b2 = scale*t*sqrt(2)
-//   a1 = scale*sqrt(2), a2 = 0
-// With a2 = 0 the single pole sits at z = -a1, and a pole-radius guard
-// keeps |a1| < 1 so every entry of the bank is stable. Indices with
-// w0 >= 90° are mapped to w_stable = |pi - w0| before the tan-based
-// shape is applied, since tan is negative/undefined there.
+// W10 (lessons.md:46): switching bank entries resets the newly activated
+// filter's DF2T state, so a live Tone move can never inject a stale-state pop
+// into the feedback loop.
 
 #include "coeff_store.hpp"
 
@@ -60,25 +59,28 @@ class BiquadBank {
   }
 
   void setTone(double tone) {
-    // tone 0..1 maps to a bank index (0..15) and a damping amount.
-    // tone=0 (dark) → low bank index (low-frequency damping),
-    //   strong damping.
-    // tone=1 (bright) → high bank index (high-frequency damping),
-    //   weak damping.
-    bankIndex_ = static_cast<int>(tone * (kBiquadBankSize - 1) + 0.5);
-    if (bankIndex_ < 0) bankIndex_ = 0;
-    if (bankIndex_ >= kBiquadBankSize) bankIndex_ = kBiquadBankSize - 1;
-    // Damping amount: tone=0 → 0.3 (strong), tone=1 → 0.05 (weak).
-    // The damping is multiplied into the feedback signal before the biquad,
-    // ensuring the loop gain stays < 1 for stability.
-    damping_ = static_cast<float>(0.3 - tone * 0.25);
+    // Tone = brightness: tone 0..1 maps monotonically to the bank index
+    // (0 = dark/400 Hz lowpass, 15 = bright/12 kHz). No damping scalar:
+    // the Fb knob owns the decay (P2).
+    int idx = static_cast<int>(tone * (kBiquadBankSize - 1) + 0.5);
+    if (idx < 0) idx = 0;
+    if (idx >= kBiquadBankSize) idx = kBiquadBankSize - 1;
+    if (idx != bankIndex_) {
+      // W10 (lessons.md:46): the newly activated entry's DF2T state is stale
+      // from whenever it last ran -- zero it before it enters the loop so a
+      // live Tone move can never inject a state pop. The entry being reset is
+      // idle (bankIndex_ still points at the old filter), so this is safe
+      // against process().
+      filters_[idx].reset();
+      bankIndex_ = idx;
+    }
   }
 
-  // Process a sample through the active biquad with the current damping.
-  // Includes a safety clamp to prevent feedback runaway.
+  // Process a sample through the active lowpass. Damping ≡ 1.0 (P2): the
+  // feedback scalar was removed from the multiplicative loop. The ±10 clamp
+  // and isfinite guard remain as a last-resort safety net.
   float process(float x) {
-    const float damped = x * damping_;
-    float y = filters_[bankIndex_].process(damped);
+    float y = filters_[bankIndex_].process(x);
     // Safety clamp: prevent the feedback from running away.
     if (y > 10.0f) y = 10.0f;
     if (y < -10.0f) y = -10.0f;
@@ -89,7 +91,6 @@ class BiquadBank {
  private:
   Biquad filters_[kBiquadBankSize]{};
   int bankIndex_ = 0;
-  float damping_ = 0.25f;
 };
 
 }  // namespace bbd

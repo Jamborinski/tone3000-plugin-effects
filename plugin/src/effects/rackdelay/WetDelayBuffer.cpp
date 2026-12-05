@@ -74,8 +74,14 @@ double WetDelayBuffer::antiAliasCutoff() const {
 
 void WetDelayBuffer::setModulation(double rateHz, double depth) {
   modRate_ = static_cast<float>(rateHz > 0.0 ? rateHz : 0.0);
-  modDepthScaled_ = static_cast<float>(
+  modDepthTarget_ = static_cast<float>(
       std::max(0.0, std::min(1.0, depth)) * 0.10);
+  // The glide coefficient for the CURRENT internal rate (30 ms one-pole).
+  // Recomputed here because setInternalRate() may have changed the rate
+  // since the last call (RackDelay::setParams re-arms modulation after any
+  // rate switch).
+  modGlideCoef_ = static_cast<float>(
+      1.0 - std::exp(-1.0 / (kModDepthGlideMs * 1e-3 * internalRate_)));
 }
 
 void WetDelayBuffer::setCharacter(double hpHz, double lpHz, int bitIndex,
@@ -163,29 +169,31 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
                                            int delaySamples2, int delaySamples3) {
   // Triangle-LFO wobble on the read delay (the SDE-style modulation). At
   // depth 0 (modDepthScaled_ == 0) the base delay stays the plain int value,
-  // so the read is BIT-IDENTICAL to the pre-modulation path (lround of an
-  // integer-valued float is exact). All three taps share the same LFO phase.
+  // so the read is BIT-IDENTICAL to the pre-modulation path (readTap's
+  // frac == 0 branch returns the exact sample). All three taps share the
+  // same LFO phase.
   float base1 = static_cast<float>(delaySamples);
   float base2 = static_cast<float>(delaySamples2);
   float base3 = static_cast<float>(delaySamples3);
+  // Depth glide (see setModulation): a depth-drag step becomes a 30 ms ramp
+  // instead of an instantaneous read-offset jump. Steady depth 0 (target 0,
+  // current 0) skips the whole term exactly, keeping the default path
+  // bit-identical.
+  if (modDepthScaled_ != modDepthTarget_)
+    modDepthScaled_ += modGlideCoef_ * (modDepthTarget_ - modDepthScaled_);
   if (modDepthScaled_ > 0.0f) {
     const float lfo = 1.0f - 4.0f * std::fabs(lfoPhase_ - 0.5f);
-    base1 *= (1.0f + modDepthScaled_ * lfo);
-    base2 *= (1.0f + modDepthScaled_ * lfo);
-    base3 *= (1.0f + modDepthScaled_ * lfo);
+    // The wobbled offsets are clamped to the line AFTER the wobble: at the
+    // max time (3000 ms at the 48 kHz line) the +10 % LFO peak pushed the
+    // read offset past the line, and the single += maxSamples_ wrap in the
+    // old int read left a NEGATIVE index -- an out-of-bounds read (garbage
+    // noise). The clamp keeps every offset inside the line; the brief flat
+    // spot at the LFO peak (only near max time) beats the old OOB garbage.
+    const float hi = static_cast<float>(maxSamples_ - 1);
+    base1 = std::min(base1 * (1.0f + modDepthScaled_ * lfo), hi);
+    base2 = std::min(base2 * (1.0f + modDepthScaled_ * lfo), hi);
+    base3 = std::min(base3 * (1.0f + modDepthScaled_ * lfo), hi);
   }
-  int readPos = writePos_ - static_cast<int>(std::lround(base1));
-  if (readPos < 0)
-    readPos += maxSamples_;
-  // Second tap read: same wrap logic as the first (base2 is clamped to
-  // [1, maxSamples_-1] in processStereo, so a single +maxSamples_ wraps it).
-  int readPos2 = writePos_ - static_cast<int>(std::lround(base2));
-  if (readPos2 < 0)
-    readPos2 += maxSamples_;
-  // Third tap read: same wrap logic (base3 clamped to [1, maxSamples_-1]).
-  int readPos3 = writePos_ - static_cast<int>(std::lround(base3));
-  if (readPos3 < 0)
-    readPos3 += maxSamples_;
 
   bufferL_[writePos_] = inputL + fbGain_ * lastOutL_;
   bufferR_[writePos_] = inputR + fbGain_ * lastOutR_;
@@ -197,10 +205,20 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   // are IEEE-754 identities; the -0/+0 sign case is ==-equal), so that path
   // is bit-identical to the single-tap original. The shared crosstalk/HP/LP/
   // quant chain runs once on the sum below (no per-tap state).
-  float delayedL = tap1Gain_ * bufferL_[readPos] + tap2Gain_ * bufferL_[readPos2]
-                   + tap3Gain_ * bufferL_[readPos3];
-  float delayedR = tap1Gain_ * bufferR_[readPos] + tap2Gain_ * bufferR_[readPos2]
-                   + tap3Gain_ * bufferR_[readPos3];
+  // FRACTIONAL tap reads (the StudioDelay::readAt law --
+  // plugin/src/effects/studio_delay/StudioDelay.cpp, TapeEcho's JUCE
+  // linear-delay-law): the old int read quantized the wobbled offset with
+  // lround, so every half-sample crossing of the LFO trajectory jumped the
+  // read point by a full sample -- a click train whose rate scales with
+  // depth (the "noise/click when the mod depth is brought up"). The linear
+  // interpolation removes the jumps; frac == 0 keeps the depth-0 path
+  // bit-identical.
+  float delayedL = tap1Gain_ * readTap(bufferL_, writePos_, base1)
+                 + tap2Gain_ * readTap(bufferL_, writePos_, base2)
+                 + tap3Gain_ * readTap(bufferL_, writePos_, base3);
+  float delayedR = tap1Gain_ * readTap(bufferR_, writePos_, base1)
+                 + tap2Gain_ * readTap(bufferR_, writePos_, base2)
+                 + tap3Gain_ * readTap(bufferR_, writePos_, base3);
 
   // 1% analog L<->R bleed (each channel picks up a little of the other).
   // Simultaneous temporaries: both sides read the pre-bleed values, so the R
@@ -298,6 +316,28 @@ void WetDelayBuffer::reset() {
 
 int WetDelayBuffer::msToSamples(int ms) const {
   return static_cast<int>(ms * internalRate_ / 1000.0);
+}
+
+float WetDelayBuffer::readTap(const std::vector<float>& buf, int writePos,
+                              float delaySamples) const {
+  const float floorDelay = std::floor(delaySamples);
+  const int d = static_cast<int>(floorDelay);
+  const float frac = delaySamples - floorDelay;
+  // True modulo wrap: the caller clamps delaySamples to the line capacity,
+  // so writePos - d lands in (-maxSamples_, maxSamples_) and one wrap
+  // suffices (the old int read's single += was equivalent for integer
+  // offsets; the modulo also survives any future caller that forgets).
+  int a = writePos - d;
+  a %= maxSamples_;
+  if (a < 0)
+    a += maxSamples_;
+  if (frac == 0.0f)
+    return buf[static_cast<size_t>(a)];
+  int b = a - 1;
+  if (b < 0)
+    b = maxSamples_ - 1;
+  return buf[static_cast<size_t>(a)] +
+         frac * (buf[static_cast<size_t>(b)] - buf[static_cast<size_t>(a)]);
 }
 
 }  // namespace rackdelay

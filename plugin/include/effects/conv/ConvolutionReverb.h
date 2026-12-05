@@ -342,6 +342,14 @@ class ConvolutionReverb {
   // shape test). Default: enabled.
   void setClipEnabledForTest(bool on) { clipEnabled_ = on; }
   bool clipEnabledForTest() const { return clipEnabled_; }
+  // Test-only synchronous flush: land any pending coalesced shape rebuild
+  // (the A6 settle timer) NOW instead of waiting out kRebuildSettleMs on
+  // the message thread, so a test render sees the edited kernel
+  // deterministically. No-op when nothing is pending.
+  void flushPendingRebuildForTest() {
+    settleTimer_.stopTimer();
+    onSettleTimedOut();
+  }
   void setModClipScaleForTest(double scale) { modTestClipScale_ = scale; }
   void setModTapTauForTest(double ms) { modTestTapTauMs_ = ms; }
   double modTapTauForTest() const { return modTestTapTauMs_; }

@@ -16,6 +16,7 @@
 #include "effects/rackreverb/RackReverb.h"
 #include "effects/rackreverb/reverbbuffer.h"
 #include "test_helpers.h"
+#include "EffectParams.h"  // t3k::ui::paramsFor (knob coherence)
 
 #include <gtest/gtest.h>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -1072,6 +1073,110 @@ TEST(RackReverb, VintLatchReseedsFidelityParams) {
   EXPECT_DOUBLE_EQ(block->rackReverbBits, 1.0);
   EXPECT_DOUBLE_EQ(block->rackReverbNoise, 0.0);
   EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.125);  // 80 Hz vintage floor
+}
+
+// The RackReverb 24k header button's click contract (the inverse-presentation
+// dead-click class Rack Delay's 24k had before its writeInv fix).
+// Presentation: lit = rackReverbRate48 == 0 (24 kHz = vintage ON) -- the
+// INVERSE entry beside Vint (lit = vint >= 0.5), so the header button's
+// onClick writes the COMPLEMENT of the new toggle state. Writing `on`
+// straight stores the value the param already holds in BOTH directions: a
+// dead button. The negative control below drives the pre-fix rule's writes
+// through the real setBlockParam path and shows each is a no-op; the
+// corrected rule must flip rate48 on every click, leave the Vint latch and
+// the other fidelity fields untouched (only the Vint param re-seeds them),
+// and a following Vint click must still land the full coherent set with knob
+// coherence (paramsFor == the engine fields), mirroring RackDelay's
+// VintOffClickLandsHiFiSetWithKnobCoherence.
+TEST(RackReverb, Header24kClickFlipsRate48WithLitAndLatchCoherence) {
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // findBlock returns a pointer INTO the parsed ChainState's item vector --
+  // the state must outlive every read through the pointer. (paramsFor copies
+  // the item's std::string/juce::String members; a freed-and-reused buffer
+  // would corrupt the heap on their copy/destructors.)
+  auto state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+
+  // Boot defaults: the hi-fi set -- vint = 0, rate48 = 1 (48 kHz), so the
+  // 24k button starts UNLIT (lit = rate48 < 0.5).
+  ASSERT_DOUBLE_EQ(block->rackReverbVint, 0.0);
+  ASSERT_DOUBLE_EQ(block->rackReverbRate48, 1.0);
+
+  // --- Negative control: the PRE-FIX write rule is dead in BOTH directions.
+  // Unlit (rate48 = 1): the click toggles the button ON and the pre-fix
+  // onClick writes `on` = 1.0 -- the value the param already holds, so the
+  // click is a no-op (this is the bug the writeInv fix removes).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbRate48", 1.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackReverbRate48, 1.0);  // never flipped
+  // Lit (rate48 = 0): the click toggles the button OFF and the pre-fix rule
+  // writes `on` = 0.0 -- again already held. (Seed the lit state first with
+  // the corrected rule; the second write is the dead one.)
+  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbRate48", 0.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbRate48", 0.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackReverbRate48, 0.0);  // never flipped
+
+  // --- Corrected rule (writeInv): every click flips the param. From the
+  // lit state (rate48 = 0): toggle OFF -> the complement 1.0.
+  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbRate48", 1.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackReverbRate48, 1.0);  // flipped 0 -> 1
+  // Lit coherence: the re-derived lit state (rate48 < 0.5) matches the
+  // button's post-click toggle (unlit).
+  EXPECT_FALSE(block->rackReverbRate48 < 0.5);
+  // From the unlit state (rate48 = 1): toggle ON -> the complement 0.0.
+  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbRate48", 0.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackReverbRate48, 0.0);  // flipped 1 -> 0
+  EXPECT_TRUE(block->rackReverbRate48 < 0.5);      // lit, coherent
+
+  // The 24k click cross-writes NOTHING: the Vint latch and the other
+  // fidelity fields keep their hi-fi values (only the Vint param re-seeds
+  // them -- see VintLatchReseedsFidelityParams).
+  EXPECT_DOUBLE_EQ(block->rackReverbVint, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackReverbBits, 3.0);
+  EXPECT_DOUBLE_EQ(block->rackReverbNoise, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.0);
+
+  // --- A following Vint click (direct write, lit = vint >= 0.5) still lands
+  // the full vintage set, with the 24k button lit in coherence (the vintage
+  // pair) and the strip knobs showing the latched values (knob coherence).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbVint", 1.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackReverbVint, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackReverbRate48, 0.0);  // the latch's 24 kHz
+  EXPECT_DOUBLE_EQ(block->rackReverbBits, 1.0);    // 12-bit detent
+  EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.125);    // 80 Hz floor
+  EXPECT_TRUE(block->rackReverbRate48 < 0.5);      // 24k lit with Vint
+
+  const auto knobs = t3k::ui::paramsFor(*block, false);
+  auto rawOf = [&knobs](const char* param) -> double {
+    for (const auto& kp : knobs)
+      if (kp.param == param)
+        return kp.raw;
+    ADD_FAILURE() << "paramsFor has no knob for " << param;
+    return -1.0;
+  };
+  EXPECT_DOUBLE_EQ(rawOf("rackReverbBits"), 1.0);
+  EXPECT_DOUBLE_EQ(rawOf("rackReverbHp"), 0.125);
+  EXPECT_DOUBLE_EQ(rawOf("rackReverbNoise"), 0.0);
 }
 
 // tone3000: the earlyStyle=0 (legacy earlyPattern burst) path must be

@@ -383,7 +383,9 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // The overdrive is a replace-in-place drive (you want the pedal's output,
   // not a blend with the dry signal), so it starts fully wet too. The FET
   // Compressor is an inline gain block (like the compressor), so 100% wet.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::BbdDelay || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb) ? 1.0f : 0.5f;
+  // BBD Delay is NOT in the fully-wet list: the user-specified factory Mix is
+  // 50% (dry + echo blend, wave-3 defaults), so it lands on the balanced 0.5.
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -846,6 +848,19 @@ juce::var TONE3000Processor::getConvPreview(const std::string& blockId) {
   obj->setProperty("envL", juce::var(envL));
   obj->setProperty("envR", juce::var(envR));
   return juce::var(obj);
+}
+
+// Test-only: synchronously land a conv block's pending coalesced kernel
+// rebuild (ConvolutionReverb's A6 settle timer, kRebuildSettleMs) so conv
+// renders in tests are deterministic instead of racing the settle window.
+// See the header contract next to loadConvIr.
+void TONE3000Processor::flushConvRebuildForTest(const std::string& blockId) {
+  juce::ScopedLock lock(chainMutex);
+  ChainBlock* block = findBlockById(blockId);
+  if (block == nullptr || block->type != ChainBlockType::EFFECT ||
+      block->effectKind != EffectKind::Convolution)
+    return;
+  block->conv.flushPendingRebuildForTest();
 }
 
 juce::var TONE3000Processor::getCabinetPreview(const std::string& blockId) {
@@ -1656,6 +1671,13 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         studioChorusPan = 0.5;
     double studioChorusDelay = 0.50, studioChorusHpf = 0.0;
 
+    // UniMod (EffectKind::UniMod) -- Uni-Vibe-style opto phase modulation.
+    // All stored 0..1; defaults must match UniMod::Params defaults.
+    double uniModSpeed = 0.5, uniModIntensity = 0.65, uniModSwirl = 0.25;
+    double uniModDrive = 0.5, uniModMatch = 0.5, uniModTone = 0.5;
+    double uniModFeedback = 0.0, uniModSpread = 0.5, uniModWidth = 0.5;
+    int uniModMode = 0, uniModSpeedDiv2 = 0, uniModBig = 0;
+
     // JuneChorus (EffectKind::JuneChorus) -- dual-voice studio chorus. All
     // stored 0..1; the rates are a straight-Hz face (value = LFO Hz).
     double juneChorusC1Enable = 1.0, juneChorusC2Enable = 0.0;
@@ -1675,28 +1697,30 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double bbdChorusDetune = 0.0, bbdChorusAA = 0.55;
     double bbdChorusLpfFreq = 0.4, bbdChorusLpfQ = 0.65, bbdChorusWidth = 0.5, bbdChorusClarity = 0.0, bbdChorusClean = 1.0;
 
-    // RackDelay (EffectKind::RackDelay) -- 80s studio rack delay.
-    double rackDelayTime = 150.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 160 ms)
+    // RackDelay (EffectKind::RackDelay) -- 80s studio rack delay. Defaults
+    // MUST match ChainBlock.h + RackDelay.h (house rule); the vint/rate48/
+    // bits/high fields are the Vint latch's re-seed set (vint = 1 default).
+    double rackDelayTime = 260.0 / 1490.0; // 0..1 -> 10..1500 ms (default = 270 ms)
     double rackDelayLevel1 = 1.0;        // 0..1 -> the FIRST tap's level (1 = 100%; 0 = silent / tap 1 off)
-    double rackDelayFeedback = 0.0;      // 0..1 -> feedback gain 0..0.95
+    double rackDelayFeedback = 0.30;     // 0..1 -> feedback gain 0..0.95 (default 0.30)
     double rackDelayDrive = 0.0;         // 0..1 -> +0..+12 dB input gain
-    double rackDelayHigh = 0.0;             // 0..1 -> HP cutoff 20..200 Hz (20 Hz hi-fi default)
+    double rackDelayHigh = 1.0 / 3.0;    // 0..1 -> HP cutoff 20..200 Hz (80 Hz vintage floor, Vint latch set)
     double rackDelayDark = 0.7;          // 0..1 -> LP cutoff 2000..12000 Hz
-    double rackDelayBits = 3.0;          // 0..3 detent -> 8/12/16/24-bit (24-bit hi-fi default)
+    double rackDelayBits = 1.0;          // 0..3 detent -> 8/12/16/24-bit (1 = 12-bit, Vint latch set)
     double rackDelayWidth = 0.5;         // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
-    double rackDelayTime2 = 294.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 304 ms)
+    double rackDelayTime2 = 503.0 / 1490.0; // 0..1 -> 10..1500 ms, the SECOND tap's time (default = 513 ms)
     double rackDelayLevel2 = 1.0;        // 0..1 -> the SECOND tap's level (default 100%; T2 OFF by default -> inert until enabled)
     double rackDelayTap1 = 1.0;          // 0/1: Tap 1 enable button (1 = on; 0 = output silenced)
     double rackDelayTap2 = 0.0;          // 0/1: Tap 2 enable button (0 = gated, default; 1 = on at level2)
-    double rackDelayTime3 = 430.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 440 ms)
+    double rackDelayTime3 = 733.0 / 1490.0; // 0..1 -> 10..1500 ms, the THIRD tap's time (default = 743 ms)
     double rackDelayLevel3 = 1.0;        // 0..1 -> the THIRD tap's level (default 100%; T3 OFF by default -> inert until enabled)
     double rackDelayTap3 = 0.0;          // 0/1: Tap 3 enable button (0 = gated, default; 1 = on at level3)
     double rackDelayTime2x = 0.0;        // 0/1: the 2x button (1 = double the delay time)
-    double rackDelayRate48 = 1.0;        // 0/1: the 24k/48k button (1 = internal line at 48 kHz hi-fi default)
+    double rackDelayRate48 = 0.0;        // 0/1: the 24k/48k button (0 = 24 kHz vintage default, Vint latch set)
     double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
-    double rackDelayModDepth = 0.0;      // 0..1: LFO wobble depth (0 = OFF)
+    double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF; default 0.05)
     double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
-    double rackDelayVint = 0.0;          // 0/1: the Vint latch (0 = hi-fi default)
+    double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = vintage factory default)
 
     // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
     double springSize = 0.5, springResonance = 0.65, springDamping = 0.4;
@@ -1996,6 +2020,18 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
           row.studioChorusPan = block->studioChorusPan;
           row.studioChorusDelay = block->studioChorusDelay;
           row.studioChorusHpf = block->studioChorusHpf;
+          row.uniModSpeed = block->uniModSpeed;
+          row.uniModIntensity = block->uniModIntensity;
+          row.uniModSwirl = block->uniModSwirl;
+          row.uniModDrive = block->uniModDrive;
+          row.uniModMatch = block->uniModMatch;
+          row.uniModTone = block->uniModTone;
+          row.uniModFeedback = block->uniModFeedback;
+          row.uniModSpread = block->uniModSpread;
+          row.uniModWidth = block->uniModWidth;
+          row.uniModMode = block->uniModMode;
+          row.uniModSpeedDiv2 = block->uniModSpeedDiv2;
+          row.uniModBig = block->uniModBig;
           row.juneChorusC1Enable = block->juneChorusC1Enable;
           row.juneChorusC2Enable = block->juneChorusC2Enable;
           row.juneChorusC1Rate = block->juneChorusC1Rate;
@@ -2442,6 +2478,18 @@ params->setProperty("studioChorusRate", row.studioChorusRate);
         params->setProperty("studioChorusPan", row.studioChorusPan);
         params->setProperty("studioChorusDelay", row.studioChorusDelay);
         params->setProperty("studioChorusHpf", row.studioChorusHpf);
+        params->setProperty("uniModSpeed", row.uniModSpeed);
+        params->setProperty("uniModIntensity", row.uniModIntensity);
+        params->setProperty("uniModSwirl", row.uniModSwirl);
+        params->setProperty("uniModDrive", row.uniModDrive);
+        params->setProperty("uniModMatch", row.uniModMatch);
+        params->setProperty("uniModTone", row.uniModTone);
+        params->setProperty("uniModFeedback", row.uniModFeedback);
+        params->setProperty("uniModSpread", row.uniModSpread);
+        params->setProperty("uniModWidth", row.uniModWidth);
+        params->setProperty("uniModMode", row.uniModMode);
+        params->setProperty("uniModSpeedDiv2", row.uniModSpeedDiv2);
+        params->setProperty("uniModBig", row.uniModBig);
         params->setProperty("juneChorusC1Enable", row.juneChorusC1Enable);
         params->setProperty("juneChorusC2Enable", row.juneChorusC2Enable);
         params->setProperty("juneChorusC1Rate", row.juneChorusC1Rate);
@@ -3155,7 +3203,12 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                              param == "volume" ||
                              param == "compRatio" || param == "compAttackMs" ||
                              param == "compReleaseMs" || param == "compToneDb" ||
-                             param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod" || param == "cabBlend" || param == "cabLevelA" || param == "cabLevelB" || param == "cabPhaseTimeA" || param == "cabPhaseTimeB" || param == "cabAutoAlign" || param == "cabPanA" || param == "cabPanB" || param == "cabSmoothA" || param == "cabSmoothB" || param == "cabLpA" || param == "cabLpB" || param == "cabHpA" || param == "cabHpB" || param == "cabLowA" || param == "cabLowB" || param == "cabMidA" || param == "cabMidB" || param == "cabHighA" || param == "cabHighB" || param == "cabPunchA" || param == "cabPunchB";
+                             param == "compScHpHz" || param == "compThresholdDb" || param == "compMode" || param == "compType" || param == "compMbc" || param == "compClip" || param == "compKnee" || param == "reverbDecayMs" || param == "reverbPreMs" || param == "reverbDry" || param == "reverbTone" || param == "reverbSize" || param == "reverbWidth" || param == "reverbMode" || param == "reverbType0" || param == "reverbType1" || param == "reverbType2" || param == "reverbType3" || param == "reverbType4" || param == "reverbType5" || param == "reverbDensity" || param == "reverbMod" || param == "reverbSharedMod" || param == "reverbWave" || param == "reverbSprings" || param == "reverbSag" || param == "reverbBright" || param == "reverbBloom" || param == "reverbEarly" || param == "reverbAir" || param == "reverbVolley" || param == "reverbBass" || param == "reverbBuild" || param == "reverbSpace" || param == "reverbLoCut" || param == "convGain" || param == "convDry" || param == "convWidth" || param == "convStartS" || param == "convEndS" || param == "convPitch" || param == "convPreMs" || param == "convFadeIn" || param == "convFadeOut" || param == "convInCurve" || param == "convOutCurve" || param == "convMod" || param == "cabBlend" || param == "cabLevelA" || param == "cabLevelB" || param == "cabPhaseTimeA" || param == "cabPhaseTimeB" || param == "cabAutoAlign" || param == "cabPanA" || param == "cabPanB" || param == "cabSmoothA" || param == "cabSmoothB" || param == "cabLpA" || param == "cabLpB" || param == "cabHpA" || param == "cabHpB" || param == "cabLowA" || param == "cabLowB" || param == "cabMidA" || param == "cabMidB" || param == "cabHighA" || param == "cabHighB" || param == "cabPunchA" || param == "cabPunchB" ||
+                             param == "uniModSpeed" || param == "uniModIntensity" || param == "uniModSwirl" ||
+                             param == "uniModDrive" || param == "uniModMatch" || param == "uniModTone" ||
+                             param == "uniModFeedback" || param == "uniModSpread" || param == "uniModWidth" ||
+                             param == "uniModMode" || param == "uniModSpeedDiv2" ||
+                             param == "uniModBig";
   const bool isContinuous = param == "inputGain" || param == "outputGain" || param == "mix" ||
                             isEffectParam ||
                             param == "ampToneStackBass" || param == "ampToneStackMid" ||
@@ -3169,7 +3222,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "springReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackReverbMode" || param == "rackReverbVint" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "springReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackReverbMode" || param == "rackReverbVint" || param == "uniModMode" || param == "uniModSpeedDiv2" || param == "uniModBig" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -3673,6 +3726,42 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "studioChorusHpf") {
     block->studioChorusHpf = juce::jlimit(0.0, 1.0, value);
     block->studioChorus.setParams(block->studioChorusParams());
+  } else if (param == "uniModSpeed") {
+    block->uniModSpeed = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModIntensity") {
+    block->uniModIntensity = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModSwirl") {
+    block->uniModSwirl = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModDrive") {
+    block->uniModDrive = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModMatch") {
+    block->uniModMatch = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModTone") {
+    block->uniModTone = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModFeedback") {
+    block->uniModFeedback = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModSpread") {
+    block->uniModSpread = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModWidth") {
+    block->uniModWidth = juce::jlimit(0.0, 1.0, value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModMode") {
+    block->uniModMode = juce::jlimit(0, UniMod::kNumModes - 1, (int)value);
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModSpeedDiv2") {
+    block->uniModSpeedDiv2 = value >= 0.5 ? 1 : 0;
+    block->uniMod.setParams(block->uniModParams());
+  } else if (param == "uniModBig") {
+    block->uniModBig = value >= 0.5 ? 1 : 0;
+    block->uniMod.setParams(block->uniModParams());
   } else if (param == "juneChorusC1Enable") {
     block->juneChorusC1Enable = value >= 0.5 ? 1.0 : 0.0;
     block->juneChorus.setParams(block->juneChorusParams());
@@ -3819,22 +3908,21 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->rackDelay.setParams(block->rackDelayParams());
   } else if (param == "rackDelayVint") {
     block->rackDelayVint = (value >= 0.5) ? 1.0 : 0.0;
-    // The Vint latch: re-seed the four fidelity block fields to the OPPOSITE
+    // The Vint latch: re-seed the three fidelity block fields to the OPPOSITE
     // preset so the knob positions (and the serialized state) reflect the
     // loaded values, mirroring openModeMenu's mode re-seed push. After the
     // latch the knobs stay free (a later manual knob move is not overridden).
-    // 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 = 48 kHz / 24-bit / clean /
-    // 20 Hz hi-fi.
+    // 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 = 48 kHz / 24-bit / 20 Hz
+    // hi-fi. NOISE IS NOT IN THE SET (2026-12 user design ruling): it is
+    // solely a user-dialled control, neither latch direction touches it.
     if (block->rackDelayVint >= 0.5) {
       block->rackDelayRate48 = 0.0;     // 24 kHz internal
       block->rackDelayBits = 1.0;       // 12-bit detent
       block->rackDelayHigh = 1.0 / 3.0; // 80 Hz vintage floor
-      block->rackDelayNoise = 0.0;      // clean floor
     } else {
       block->rackDelayRate48 = 1.0;     // 48 kHz internal
       block->rackDelayBits = 3.0;       // 24-bit detent
       block->rackDelayHigh = 0.0;       // 20 Hz
-      block->rackDelayNoise = 0.0;      // clean floor
     }
     block->rackDelay.setParams(block->rackDelayParams());
   } else if (param == "rackReverbMode") {

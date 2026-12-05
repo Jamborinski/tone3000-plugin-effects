@@ -353,6 +353,61 @@ TEST(BbdChorusTest, ClarityRemovesGrain) {
       << "Clarity 1 is not cleaner (lower high-freq energy) than Clarity 0";
 }
 
+// The compressor-floor regression (improvement-wave item 2): the reference
+// divider (+1e-5f) left ~94 dB of compressor gain in a silent line, so ANY
+// onset-from-silence produced a +51..+68 dB metallic burst ~55-65 ms later
+// (measured: engine peak 184.5 from a 0.5 impulse, wrapper defaults 1197.6).
+// The max(compAvg, 0.01) floor + bbdin clamp bounds the onset response: the
+// post-impulse peak must stay below the impulse itself (a normal -3 dB-class
+// line response, never a blowup). Input: 1.5 s of silence, one 0.5 impulse,
+// 0.5 s of silence after.
+TEST(BbdChorusTest, OnsetFromSilenceBounded) {
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  ASSERT_FALSE(id.empty());
+  EXPECT_TRUE(proc.setBlockParam(id, "bbdChorusMix", 1.0));
+  std::vector<float> in(2 * kFs + kFs, 0.0f);
+  const size_t hit = kFs + kFs / 2;  // impulse at t = 1.5 s
+  in[hit] = 0.5f;
+  auto [outL, outR] = pipe(proc, in, in);
+
+  double pk = 0.0;
+  for (size_t i = hit; i < outL.size(); ++i)
+    pk = std::max(pk, (double)std::abs(outL[i]));
+  std::cout << "  [onset] impulse 0.5 -> post-impulse peak=" << pk << "\n";
+  for (float s : outL)
+    EXPECT_TRUE(std::isfinite(s)) << "non-finite output sample";
+  // Shipped pre-fix behaviour: peak ~600+ (the +62..+68 dB burst). Bounded now:
+  // the wet return must stay below the impulse amplitude itself.
+  EXPECT_LT(pk, 0.5)
+      << "onset-from-silence burst: the compressor divider floor regressed";
+}
+
+// The max-regen hot-drive regression (items 2/11): at regen 1.0 the shipped
+// line reached internal peak ~8.9 on a hot 0.5 tone (level-dependent
+// stability; no internal ceiling). With the divider floor + the post-shaper
+// soft-clip rail the wet output must stay bounded on the same hot drive.
+TEST(BbdChorusTest, MaxRegenHotDriveBounded) {
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  ASSERT_FALSE(id.empty());
+  EXPECT_TRUE(proc.setBlockParam(id, "bbdChorusRegen", 1.0));
+  EXPECT_TRUE(proc.setBlockParam(id, "bbdChorusMix", 1.0));
+  const auto in = makeSine(2 * kFs, 440.0, 0.5f);
+  auto [outL, outR] = pipe(proc, in, in);
+
+  const float pkL = peak(outL), pkR = peak(outR);
+  std::cout << "  [max-regen] hot 0.5 tone: peakL=" << pkL << " peakR=" << pkR
+            << "\n";
+  for (float s : outL)
+    EXPECT_TRUE(std::isfinite(s)) << "non-finite output sample";
+  // Shipped pre-fix: the wet ran away (internal 8.9 -> output far above 1).
+  EXPECT_LT(pkL, 1.0f) << "max-regen runaway on a hot source (L)";
+  EXPECT_LT(pkR, 1.0f) << "max-regen runaway on a hot source (R)";
+  // ...but the knob must still be audible (not silently killed).
+  EXPECT_GT(rms(outL), 0.005) << "max-regen output collapsed to silence";
+}
+
 TEST(BbdChorusTest, CleanToggleReducesGrainPreservesLevel) {
   auto hpEnergy = [](const std::vector<float>& v) {
     double s = 0;
@@ -447,4 +502,126 @@ TEST(BbdChorusTest, CleanToggleReducesOddHarmonics) {
   EXPECT_TRUE(h3c < 0.6 * h3)
       << "Clean 1 did not reduce the 3rd harmonic (the shaper grit): " << h3
       << " -> " << h3c << " (expected >40% drop)";
+}
+
+// =====================================================================
+// Grit-wave guards (task #13): the added white noise IS the entire idle
+// floor of the clean=0 / Clarity-down world (measured: with the noise lever
+// at 0 the floor drops 42+ dB to the feedthrough-only -148..-160 dBFS, and
+// under signal the noise is fully buried -- inter-harmonic band power
+// identical to 0.03 dB). The fix wave's 2e-3 base x sqrt(nstages/1024) law
+// spread that floor -118 -> -93.5 dBFS across the Stages knob and the user
+// heard the top end as too much grit. The constants are now 1e-3 base x
+// quarter-power law: measured idle floors -127.8 (512) / -125.0 (1024) /
+// -122.1 (2048) / -118.9 (4096) / -115.8 dBFS (8192) -- every detent >=9.7
+// dB below the wave and below the pre-wave flat -112 dBFS, with the
+// under-signal sound untouched. These guards pin the new floors and the
+// hold-image band so neither regression sneaks back.
+// =====================================================================
+#include "chorus.h"
+
+namespace {
+
+// Chain-default engine mapping (mirrors BbdChorus::applyParams with the
+// ChainBlock.h defaults: delay 0.12, regen 0.08*0.2, AA 0.4, lpf 0.3/0.65,
+// depth 0.5, rates 0.35/0.3, detune 0), with the grain/shaper/noise levers
+// set explicitly so each noise source can be isolated. Returns the engine's
+// L wet output (the engine mixes the wet in place over the input).
+std::vector<float> renderEngine(
+    const std::vector<float>& inL, const std::vector<float>& inR,
+    unsigned nstages, float grain, float shaperAmt, float noiseAmt,
+    double depth = 0.5, double delayParam = 0.12) {
+  bbdchorus::Chorus eng;
+  eng.setup((float)kFs, 512);
+  const float phases[3] = {0.0f, 1.0f / 3.0f, 2.0f / 3.0f};
+  const unsigned nums[3] = {0u, 1u, 2u};
+  eng.delays(phases, nums, 3);
+  for (unsigned i = 0; i < 6; ++i) eng.modulation_depth(i, 0.5f);
+  eng.delay((float)delayParam);
+  eng.nstages(nstages);
+  eng.regen(0.016f);
+  eng.slow_wave(0);
+  eng.fast_wave(0);
+  eng.slow_rate(0.35f);
+  eng.fast_rate(0.3f);
+  eng.mod_range((float)depth);
+  eng.slow_rand(0.0f);
+  eng.fast_rand(0.0f);
+  eng.aa_cutoff(11800.0f);
+  eng.lpf(6350.0f, 0.6675f);
+  eng.grain(grain);
+  eng.shaper(shaperAmt);
+  eng.noise(noiseAmt);
+  const unsigned routing[6] = {1u, 3u, 2u, 1u, 3u, 2u};
+  std::vector<float> outL(inL.size(), 0.0f);
+  for (size_t off = 0; off + kBlock <= inL.size(); off += kBlock) {
+    float bL[kBlock], bR[kBlock];
+    for (int i = 0; i < kBlock; ++i) {
+      bL[i] = inL[off + (size_t)i];
+      bR[i] = inR[off + (size_t)i];
+    }
+    float* inout[2] = {bL, bR};
+    eng.process(inout, kBlock, bbdchorus::ECC_STEREO, routing);
+    for (int i = 0; i < kBlock; ++i) outL[off + (size_t)i] = bL[i];
+  }
+  return outL;
+}
+
+double db20(double amp) { return 20.0 * std::log10(std::max(amp, 1e-30)); }
+
+}  // namespace
+
+// The added-noise idle floor (clean=0 world, engine level) must stay at or
+// below the grit-wave ceilings at EVERY Stages detent. Ceilings = measured
+// post-reduction floors + ~4.3 dB margin; the fix wave's 2e-3 x sqrt values
+// (-118.1/-112.0/-105.9/-99.7/-93.5 dBFS) fail every one, as would any
+// re-strengthening of the noise constant or the stage law.
+TEST(BbdChorusTest, SynthNoiseIdleFloorStaysClean) {
+  const size_t n = (size_t)(2 * kFs);
+  std::vector<float> zero(n, 0.0f);
+  const unsigned detents[5] = {512u, 1024u, 2048u, 4096u, 8192u};
+  const double measured[5] = {-127.77, -125.01, -122.06, -118.95, -115.75};
+  const double ceiling[5] = {-123.5, -120.5, -117.5, -114.5, -111.5};
+  for (int d = 0; d < 5; ++d) {
+    const auto x = renderEngine(zero, zero, detents[d], 1, 1, 1);
+    const double floorDb = db20(rms(x));
+    std::cout << "  [grit floor] stages=" << detents[d]
+              << " idle rms=" << floorDb << " dB (ceiling " << ceiling[d]
+              << ", measured " << measured[d] << ")" << std::endl;
+    EXPECT_LT(floorDb, ceiling[d])
+        << "Stages detent " << detents[d]
+        << ": the synth-noise idle floor regressed above the grit-wave ceiling";
+  }
+}
+
+// S&H hold-image band guard (sibling pattern: BbdDelayTest.
+// ShHoldImagesStayOutOfTheHarshBand). The BBD hold clock at the default
+// delay (1024 stages, delay 0.12 -> 32.4 ms -> 15786 Hz) puts the first-order
+// images (clk -+ carrier) at 14786/16786 Hz -- far outside the harsh 3-8 kHz
+// band (measured: clk-1k image -143 dB rel carrier). The worst line in the
+// band is compressor intermod at -46.8 dB rel (inherent character, present
+// with the grain lever anywhere). If a delay-law or clock change drags the
+// hold clock into the band (at delay 1.0 the 5120 Hz clock's 4120 Hz image
+// reaches -14.9 dB rel -- inherent long-delay character, NOT guardable
+// without changing the delay law), this guard fires.
+TEST(BbdChorusTest, HoldImagesStayOutOfTheHarshBand) {
+  const size_t n = (size_t)(2 * kFs);
+  const auto tone = makeSine((int)n, 1000.0, 0.5f);
+  // Clean isolation: grain on (the S&H read), shaper + noise off, static
+  // clock (depth 0) so the image positions are discrete lines.
+  const auto sh = renderEngine(tone, tone, 1024, 1, 0, 0, 0.0);
+  const double carrier = goertzelPower(sh, 1000);
+  double worst = -200, worstF = 0;
+  for (double f = 3000; f <= 8000; f += 250) {
+    const double rel = db(goertzelPower(sh, f) / carrier);
+    if (rel > worst) {
+      worst = rel;
+      worstF = f;
+    }
+  }
+  std::cout << "  [hold images] worst harsh-band(3-8k) line rel carrier="
+            << worst << " dB @" << (int)worstF << " Hz" << std::endl;
+  EXPECT_LT(worst, -25.0)
+      << "an S&H hold image landed in the harsh band (the hold clock dropped "
+         "into 3-8 kHz)";
 }

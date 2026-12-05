@@ -160,13 +160,17 @@ class WetDelayBuffer {
   // collapses) when tap2Gain_ == 0.
   void processStereo(const float* leftIn, float* leftOut, const float* rightIn,
                      float* rightOut, int numSamples, int delayMs,
-                     int delayMs2 = 304, int delayMs3 = 440);
+                     int delayMs2 = 513, int delayMs3 = 743);
 
   // Triangle-LFO modulation of the taps' read delay (the SDE-style wobble).
   // rateHz is the LFO frequency; depth is 0..1 (0 = OFF). depth is scaled to
-  // +/-10% of the tap time (depthScaled = depth * 0.10). At depth = 0 the LFO
-  // term contributes EXACTLY nothing (the delay falls back to the plain int
-  // read), so the default path stays bit-identical.
+  // +/-10% of the tap time (depthScaled = depth * 0.10). The scaled depth
+  // GLIDES to its target on a 30 ms one-pole at the internal rate: a depth
+  // drag moves the target in parameter-stream steps, and an unglided step
+  // shifts the wobbled read offset by (delay x step) samples at once -- a
+  // read-point jump, i.e. a click. At depth = 0 (steady) the LFO term
+  // contributes EXACTLY nothing (the plain int delay read), so the default
+  // path stays bit-identical.
   void setModulation(double rateHz, double depth);
 
   void reset();
@@ -222,12 +226,17 @@ class WetDelayBuffer {
   double internalRate_ = kDefaultInternalRate;
 
   // Triangle-LFO modulation state (see setModulation). lfoPhase_ advances
-  // rateHz/internalRate_ per internal sample; modDepthScaled_ is depth*0.10
-  // (0 = the modulation term is skipped and the plain int delay read is used,
-  // keeping the default bit-identical).
+  // rateHz/internalRate_ per internal sample; modDepthTarget_ is depth*0.10
+  // and modDepthScaled_ glides toward it (30 ms one-pole, kModDepthGlideMs)
+  // so a depth drag never steps the read offset (0 = the modulation term is
+  // skipped and the plain int delay read is used, keeping the default
+  // bit-identical).
+  static constexpr float kModDepthGlideMs = 30.0f;
   float lfoPhase_ = 0.0f;
   float modRate_ = 0.0f;
   float modDepthScaled_ = 0.0f;
+  float modDepthTarget_ = 0.0f;
+  float modGlideCoef_ = 0.0f;
 
   // Down/upsample resamplers (phase-continuous across blocks).
   LinearResampler downsamplerL_;
@@ -261,6 +270,14 @@ class WetDelayBuffer {
 
   int msToSamples(int ms) const;
   double antiAliasCutoff() const;
+  // Fractional ring read for one tap: linear interpolation between the two
+  // bracketing samples (the StudioDelay::readAt law). frac == 0 returns
+  // buf[a] exactly, so the depth-0 (unmodulated) path is bit-identical to
+  // the old integer lround read. delaySamples is in internal-rate samples
+  // and must be clamped to [1, maxSamples_-1] by the caller (processStereo
+  // clamps the base; the wobble clamp in processInternalSample covers the
+  // modulated offsets).
+  float readTap(const std::vector<float>& buf, int writePos, float delaySamples) const;
   void processInternalSample(float inputL, float inputR, float& outputL,
                              float& outputR, int delaySamples,
                              int delaySamples2, int delaySamples3);

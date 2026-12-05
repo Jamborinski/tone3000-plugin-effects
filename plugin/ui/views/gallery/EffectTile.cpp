@@ -216,6 +216,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? (size <= gallery::kStereoTileSize ? 5 : 10)
                              : (block.effectKind == "studioChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 10) // 10-knob face: Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF; Pan rides the node strip (the tapeEcho pan pattern)
+                             : (block.effectKind == "uniMod")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // 9-knob face: Speed/Intensity/Swirl/Drive/Match/Tone/Feedback/Spread/Width; Mode + Div 2 are header toggles
                              : (block.effectKind == "juneChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
                              : (block.effectKind == "bbdChorus")
@@ -948,6 +950,59 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "uniMod") {
+    // Uni-Mod (see UniMod.h). The mode combo (header-right) is a plain
+    // 2-state selector (Chorus/Vibrato): UniMod::presetForMode differs ONLY
+    // in the mode field, so there is no preset push (unlike studioChorus).
+    // Div 2 halves the lamp LFO rate (same 0/1 toggle pattern as juneTogC1_).
+    for (int m = 0; m < UniMod::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Mode: ") + UniMod::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, UniMod::kNumModes - 1, block_.uniModMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "uniModMode", (double)m);
+        this->block_.uniModMode = m;
+      }
+    };
+    modeCombo_.setHelpText(help::text(help::Key::uniModMode));
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Mode: ") + UniMod::modeName(juce::jlimit(
+          0, UniMod::kNumModes - 1, block_.uniModMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.uniModMode + 1) % UniMod::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "uniModMode", (double)nm);
+        this->block_.uniModMode = nm;
+        modeCycle_.setButtonText(juce::String("Mode: ") + UniMod::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+    uniDiv2Tog_.setButtonText("Div 2");
+    uniDiv2Tog_.setClickingTogglesState(true);
+    uniDiv2Tog_.setToggleState(block_.uniModSpeedDiv2 >= 1, juce::dontSendNotification);
+    uniDiv2Tog_.setHelpText(help::text(help::Key::uniModSpeedDiv2));
+    uniDiv2Tog_.onClick = [this] {
+      const double v = uniDiv2Tog_.getToggleState() ? 1.0 : 0.0;
+      this->block_.uniModSpeedDiv2 = v >= 0.5 ? 1 : 0;
+      this->services().chain.setBlockParam(blockId(), "uniModSpeedDiv2", v);
+    };
+    addAndMakeVisible(uniDiv2Tog_);
+    uniBigTog_.setButtonText("Fat");
+    uniBigTog_.setClickingTogglesState(true);
+    uniBigTog_.setToggleState(block_.uniModBig >= 1, juce::dontSendNotification);
+    uniBigTog_.setHelpText(help::text(help::Key::uniModBig));
+    uniBigTog_.onClick = [this] {
+      const double v = uniBigTog_.getToggleState() ? 1.0 : 0.0;
+      this->block_.uniModBig = v >= 0.5 ? 1 : 0;
+      this->services().chain.setBlockParam(blockId(), "uniModBig", v);
+    };
+    addAndMakeVisible(uniBigTog_);
+  }
+
   if (block_.effectKind == "springReverb") {
     // 2-mode spring reverb (see SpringReverb.h). The mode combo drives
     // springReverbMode; the knobs (Size/Resonance/Damp/Couple/Spread/Pitch/
@@ -1163,6 +1218,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isVol = block_.effectKind == "volume";
   const bool isOverdrive = block_.effectKind == "overdrive";
   const bool isRetroReverb = block_.effectKind == "retroreverb";
+  const bool isRackDelay = block_.effectKind == "rackDelay";
   const bool isRackReverb = block_.effectKind == "rackreverb";
   const bool isStudioCompressor = block_.effectKind == "studioCompressor";
   const bool isStudioReverb = block_.effectKind == "studioreverb";
@@ -1174,6 +1230,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isStudioChorus = block_.effectKind == "studioChorus";
   const bool isJuneChorus = block_.effectKind == "juneChorus";
   const bool isBbdChorus = block_.effectKind == "bbdChorus";
+  const bool isUniMod = block_.effectKind == "uniMod";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
@@ -1181,8 +1238,10 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isStudioChorus ? "Studio Chorus"
            : isJuneChorus ? "June Chorus"
            : isBbdChorus ? "BBD Chorus"
+           : isUniMod ? "Uni-Mod"
            : isOverdrive ? "Overdrive"
            : isRetroReverb ? "Retro Reverb"
+           : isRackDelay ? "Rack Delay"
            : isRackReverb ? "Rack Reverb"
            : isStudioCompressor ? "Studio Compressor"
            : isStudioReverb ? "Studio Reverb"
@@ -1196,8 +1255,10 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isJuneChorus ? help::Key::effectJuneChorus
                   : isBbdChorus ? help::Key::effectBbdChorus
                   : isStudioChorus ? help::Key::effectStudioChorus
+                  : isUniMod ? help::Key::effectUniMod
                   : isOverdrive ? help::Key::effectOverdrive
                   : isRetroReverb ? help::Key::effectRetroReverb
+                  : isRackDelay ? help::Key::effectRackDelay
                   : isRackReverb ? help::Key::effectRackReverb
                   : isStudioCompressor ? help::Key::effectStudioCompressor
                   : isStudioReverb ? help::Key::effectStudioReverb
@@ -1237,6 +1298,16 @@ void EffectTile::setBlock(const ChainItem& block) {
   if (block_.effectKind == "bbdChorus") {
     // Resync the Clean gain-stage toggle from the block.
     bbdTogClean_.setToggleState(block_.bbdChorusClean >= 0.5, juce::dontSendNotification);
+  }
+  if (block_.effectKind == "uniMod") {
+    // Resync the mode combo/cycler + the Div 2 toggle from the block.
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, UniMod::kNumModes - 1, block_.uniModMode) + 1,
+        juce::dontSendNotification);
+    modeCycle_.setButtonText(juce::String("Mode: ") + UniMod::modeName(juce::jlimit(
+        0, UniMod::kNumModes - 1, block_.uniModMode)));
+    uniDiv2Tog_.setToggleState(block_.uniModSpeedDiv2 >= 1, juce::dontSendNotification);
+    uniBigTog_.setToggleState(block_.uniModBig >= 1, juce::dontSendNotification);
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -2154,6 +2225,8 @@ void EffectTile::resized() {
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   else if ((block_.effectKind == "studioChorus") && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+  else if ((block_.effectKind == "uniMod") && !compact_)
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (block_.effectKind == "tapeEcho") {
     // Five H1/H2/H3/REV/Sync toggles where the mode selector was: the y=44
     // band on the full tile, the header icon slot on the compact tile. One
@@ -2189,6 +2262,27 @@ void EffectTile::resized() {
       bbdTogClean_.setBounds(28, 4, 16, 20);
     else
       bbdTogClean_.setBounds(3, 44, 25, 26);
+  }
+  if (block_.effectKind == "uniMod") {
+    // The Div 2 toggle where the mode selector was (the june/bbd slot), and
+    // on the compact tile the mode cycler takes the icon slot with Div 2
+    // right of it (the compressor-compact 28/64 pattern).
+    if (compact_) {
+      modeCycle_.setBounds(28, 4, 34, 20);
+      uniDiv2Tog_.setBounds(64, 4, 24, 20);
+      // Fat right of Div 2 (the header's free 88..136 band; remove_ starts at
+      // 136). 40 px rather than the 30-px cell pattern: "Fat" at the house
+      // font ellipsizes to "..." in a 30-px button -- the LAF wraps
+      // multi-word labels ("Div 2" -> two lines) but a single word has
+      // nowhere to wrap, so the cell must carry the whole word.
+      uniBigTog_.setBounds(90, 4, 40, 20);
+    } else {
+      uniDiv2Tog_.setBounds(3, 44, 25, 26);
+      // Fat beside Div 2 in the y=44 band. 40 px (not the 25-px tapeEcho
+      // cell pattern) so "Fat" renders instead of ellipsizing to "..."; the
+      // mode combo starts at W-134 (= 90 on the 224 tile) and clears it.
+      uniBigTog_.setBounds(29, 44, 40, 26);
+    }
   }
   if (compressor)
     mbcToggle_.setBounds(compact_ ? 65 : 28, 4, compact_ ? 30 : 50, 20);
@@ -2259,6 +2353,7 @@ void EffectTile::resized() {
   const bool tapeEchoFull = tapeEcho && !compact_;
   const bool studioChorus = (block_.effectKind == "studioChorus");
   const bool studioChorusFull = studioChorus && !compact_;
+  const bool uniModFull = (block_.effectKind == "uniMod") && !compact_;
   const bool springReverbCompact = springReverb && compact_;
   const bool chorus = block_.effectKind == "chorus";
   const bool five = delay || compressor || reverb || chorus || (block_.effectKind == "tremolo") || (block_.effectKind == "convolution") || fetCompressor;
@@ -2277,7 +2372,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3)))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2423,6 +2518,18 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Depth
     knobG_.setBounds(x, row1Y, colW, knobH); x += colW;    // Stages
     knobI_.setBounds(x, row1Y, colW, knobH);               // Wave
+  } else if (uniModFull) {
+    // 6-col Uni-Mod face: row 1 = Mix | Speed(A) | Intensity(B) | Swirl(C) |
+    // Drive(D) | Match(E) (the ps list binds slots in order; the Mode + Div 2
+    // toggles sit in the y=44 header band, the studioChorus pattern). Row 2 =
+    // In | Tone(sig) | Feedback(mod) | Spread(F) | Width(G) | Out -- the same
+    // 2x6 shape as the node strip's uniModStrip branch.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Speed
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Intensity
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Swirl
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Drive
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Match
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2531,6 +2638,14 @@ void EffectTile::resized() {
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // AA
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // LpfFreq
     knobH_.setBounds(x, row2Y, colW, knobH);               // LpfQ
+  } else if (uniModFull) {
+    // 6-col Uni-Mod face row 2: In | Tone(sig) | Feedback(mod) | Spread(F) |
+    // Width(G) | Out (the ps list binds slots in order; In/Out bracket the
+    // row -- Out is the generic tail after this chain).
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Tone
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Feedback
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Spread
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Width
   } else if (compFull) {
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;   // Thresh
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW; // SC
@@ -2654,6 +2769,7 @@ void EffectTile::paint(juce::Graphics& g) {
                         : (block_.effectKind == "bbdDelay" ? "BBD Delay"
                         : (block_.effectKind == "overdrive" ? "Overdrive"
                         : (block_.effectKind == "retroreverb" ? "Retro Reverb"
+                        : (block_.effectKind == "rackDelay" ? "Rack Delay"
                         : (block_.effectKind == "rackreverb" ? "Rack Reverb"
                         : (block_.effectKind == "studioCompressor" ? "Studio Comp"
                         : (block_.effectKind == "springReverb" ? "Spring Reverb"
@@ -2662,7 +2778,8 @@ void EffectTile::paint(juce::Graphics& g) {
                         : (block_.effectKind == "cabinet" ? "Cabinet"
                         : (block_.effectKind == "wave" ? "Wave"
                         : (block_.effectKind == "volume" ? "Volume"
-                                                          : "Chorus")))))))))))))))))));
+                        : (block_.effectKind == "uniMod" ? "Uni-Mod"
+                                                          : "Chorus")))))))))))))))))))));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

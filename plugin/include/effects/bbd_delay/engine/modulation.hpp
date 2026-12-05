@@ -1,18 +1,28 @@
 #pragma once
-// BBD modulation generator: 16-bit PRNG + 32-entry mod LUT (4-bit indices)
-// producing the per-sample read-position perturbation (wow/flutter).
+// BBD modulation generator: slow wow LFO (dominant) + 16-bit PRNG / 32-entry
+// mod LUT fast jitter (small, slew-limited) producing the per-sample
+// read-position perturbation (wow/flutter).
+//
+// P5 layering: the dominant layer is a continuous slow wow -- a sine at
+// 0.5..8 Hz (modRate maps here) with up to ~2.2 samples of depth -- because a
+// real BBD's dominant warble is slow clock drift, and the old step-held
+// LFSR-only perturbation (updates every 1..200 samples, ±7.1 smp max) made
+// the position teleport at update edges. The measured step-held LFSR law is kept
+// as the small fast-jitter layer (authenticity), scaled down to <= ~1.8 smp.
+// The summed perturbation obeys the house slew law (Chorus kDelaySlew
+// precedent, 0.25 smp/sample): the read position moves continuously and never
+// teleports. Total max perturbation ≈ (2.2 + 1.78)·modDepth ≈ 4 samples.
 //
 // The PRNG is a 16-bit LFSR that yields N-bit values one bit at a time,
 // using all 16 state bits. Each 4-bit value from the 32-entry mod LUT
 // determines the bit depth for the PRNG read (idx+1 bits). The returned
-// value is centered and scaled by the 27×64 mod LUT (from coeff_store.hpp),
-// producing a random-walk-like perturbation of the delay line read position.
+// value is centered and scaled by the 27×64 mod LUT (from coeff_store.hpp).
 //
 // The LFSR tap-walker tables (kLutTables) cycle through mod LUT rows.
 //
 // Mode 0/1: 32-entry LUT with 4-bit indices.
-// The mod depth scales the LUT output amplitude; the mod rate controls how
-// often the LUT is re-seeded (the "density" of the perturbation updates).
+// The mod depth scales both layers' amplitude; the mod rate sets the wow
+// frequency AND how often the jitter LUT is re-seeded.
 
 #include "coeff_store.hpp"
 #include <cstdint>
@@ -72,16 +82,23 @@ struct ModLut32 {
 
 // The modulation generator: produces per-sample read-position perturbation.
 //
-// For each sample:
-//   1. Advance the sample counter; every `updateInterval` samples, fetch a
-//      new 4-bit index from the mod LUT.
-//   2. Use the index to look up a value in the 27×64 mod LUT.
-//   3. Scale by the mod depth and add to the base read position.
-//
-// The result is a slow random-walk perturbation of the delay line read
-// position, creating the BBD "wow and flutter" character.
+// Two layers (P5), summed and slew-limited:
+//   1. Slow wow (DOMINANT): a continuous sine at 0.5..8 Hz (modRate maps
+//      here), depth up to kWowDepthSamples (~2.2) · modDepth.
+//   2. Fast jitter (small, measured law): the step-held LFSR/mod-LUT process,
+//      updated every `updateInterval` samples (also modRate-mapped), scaled
+//      to <= ~1.8 · modDepth samples.
+// The sum is slew-limited to kModSlewSamples (0.25) per sample -- the house
+// Chorus precedent: the read position moves continuously, never teleports.
+// Total max perturbation ≈ 4 · modDepth samples.
 class ModulationGenerator {
  public:
+  // Wow depth (samples at modDepth=1), jitter depth scale, and the house slew
+  // cap (smp/sample) -- the P5 constants.
+  static constexpr float kWowDepthSamples = 2.2f;
+  static constexpr float kModJitterDepth = 1.0f;   // × LUT magnitude (<= ~1.78)
+  static constexpr float kModSlewSamples = 0.25f;  // Chorus kDelaySlew precedent
+
   void prepare(const ModLut& modLut, double sampleRate) {
     modLut_ = &modLut;
     sampleRate_ = sampleRate;
@@ -96,32 +113,48 @@ class ModulationGenerator {
     modIndex_ = 0;
     tapTableIdx_ = 0;
     tapPos_ = 0;
-    // updateInterval_ and depthScale_ are control parameters set by
+    wowPhase_ = 0.0;
+    lastPerturbation_ = 0.0f;
+    // wowPhaseInc_/updateInterval_/modDepth_ are control parameters set by
     // setRate()/setDepth(), not DSP state. Preserved across resets.
   }
 
   void setRate(double modRate) {
-    // modRate 0..1 maps to an update interval.
-    // Low rate = slow warble (long interval), high rate = fast warble.
+    // modRate 0..1 maps to the wow rate 0.5..8 Hz (P5: the dominant layer)
+    // AND to the jitter update interval (the measured law: low rate = sparse
+    // updates, high rate = per-sample updates).
+    const double wowHz = 0.5 + 7.5 * modRate;
+    wowPhaseInc_ = 2.0 * M_PI * wowHz / sampleRate_;
     const float inv = static_cast<float>(1.0 - modRate);
     updateInterval_ = 1 + static_cast<int>(inv * 199.0f);
   }
 
   void setDepth(double modDepth) {
-    // modDepth 0..1 scales the perturbation amplitude.
-    // Max perturbation is ~4 samples of read-position shift.
-    depthScale_ = static_cast<float>(modDepth) * 4.0f;
+    // modDepth 0..1 scales BOTH layers' amplitude. Max total perturbation is
+    // ≈ (kWowDepthSamples + 1.78) · modDepth ≈ 4 samples of read-position
+    // shift (the ~4-sample contract below is now TRUE; the old step-hold-only
+    // law reached ±7.1 smp despite this comment).
+    modDepth_ = static_cast<float>(modDepth);
   }
 
   // Generate the read-position perturbation for the current sample.
-  // Returns a value in [-depthScale_, +depthScale_] samples.
+  // Returns a value in ≈ [-4·modDepth_, +4·modDepth_] samples, slew-limited
+  // to kModSlewSamples per sample.
   //
-  // Per the documented mod-LUT path:
+  // Per the documented mod-LUT path (jitter layer):
   //   1. Cycle through the 32-entry mod LUT (4-bit indices).
   //   2. If index == 0: output 0.
   //   3. Else: read (index+1) bits from PRNG, center to signed range,
   //      scale by the 27×64 mod LUT (row selected by LFSR tap-walker).
   float next() {
+    // --- slow wow layer (dominant, P5): continuous sine, 0.5..8 Hz ---
+    wowPhase_ += wowPhaseInc_;
+    if (wowPhase_ >= 2.0 * M_PI)
+      wowPhase_ -= 2.0 * M_PI;  // inc << 2π, one wrap suffices
+    const float wow = static_cast<float>(std::sin(wowPhase_)) *
+                      kWowDepthSamples * modDepth_;
+
+    // --- fast jitter layer (small, measured step-held LFSR law) ---
     if (++sampleCounter_ >= updateInterval_) {
       sampleCounter_ = 0;
 
@@ -159,7 +192,16 @@ class ModulationGenerator {
         }
       }
     }
-    return currentPerturbation_ * depthScale_;
+    const float jitter = currentPerturbation_ * kModJitterDepth * modDepth_;
+
+    // --- house slew law: the summed perturbation moves continuously ---
+    // The wow's own slope (<= ~0.0023 smp/sample at 8 Hz) is far below the
+    // cap; only the jitter's step edges are limited.
+    float d = (wow + jitter) - lastPerturbation_;
+    if (d > kModSlewSamples) d = kModSlewSamples;
+    if (d < -kModSlewSamples) d = -kModSlewSamples;
+    lastPerturbation_ += d;
+    return lastPerturbation_;
   }
 
  private:
@@ -170,7 +212,10 @@ class ModulationGenerator {
   int sampleCounter_ = 0;
   int updateInterval_ = 1;
   float currentPerturbation_ = 0.0f;
-  float depthScale_ = 0.0f;
+  float modDepth_ = 0.0f;
+  double wowPhase_ = 0.0;
+  double wowPhaseInc_ = 0.0;
+  float lastPerturbation_ = 0.0f;
   int modIndex_ = 0;
   int tapTableIdx_ = 0;
   int tapPos_ = 0;

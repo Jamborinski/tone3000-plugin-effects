@@ -90,6 +90,7 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/fetcompressor"
         "${T3K_UI_DIR}/../include/effects/tapeecho"
         "${T3K_UI_DIR}/../include/effects/chorus"
+        "${T3K_UI_DIR}/../include/effects/unimod"
         "${T3K_UI_DIR}/../include/effects/rackdelay"
         "${T3K_UI_DIR}/../include/effects/rackreverb"
         "${T3K_UI_DIR}/../include/effects/retroreverb"
@@ -105,6 +106,7 @@ function(t3k_add_native_ui target)
         # ("SREngineCore.hpp"); the header lives in src, not include/.
         "${T3K_UI_DIR}/../src/effects/studioreverb/engine"
         "${T3K_UI_DIR}/../include/effects/chorus"
+        "${T3K_UI_DIR}/../include/effects/unimod"
         "${T3K_UI_DIR}/../include/effects/tremolo"
         "${T3K_UI_DIR}/../include/effects/compressor"
         "${T3K_UI_DIR}/../include/effects/reverb"

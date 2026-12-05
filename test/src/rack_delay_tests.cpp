@@ -12,6 +12,7 @@
 #include "JuneChorus.h"
 #include "ChainBlock.h"
 #include "Processor.h"
+#include "EffectParams.h"
 #include "model/ChainState.h"
 #include "test_helpers.h"
 
@@ -22,19 +23,27 @@
 #include <cmath>
 #include <functional>
 #include <limits>
-#include <memory>
 #include <vector>
 
 namespace {
 
 constexpr int kBlock = 512;
 
-// The stored default time (140/380) maps to 160 ms.
-constexpr double kDefaultDelayMs = 160.0;
+// The stored default time (260/1490) maps to 270 ms (factory defaults updated
+// in the 2026-12 wave: Time 1 160 -> 270 ms; Times 2/3 scaled by the same
+// 1.6875 ratio). kDefaultDelay2Ms/3Ms track the ChainBlock.h/RackDelay.h
+// time2/time3 defaults -- engine-level tests that rely on the defaults read
+// these constants, never hardcoded ms.
+constexpr double kDefaultDelayMs = 270.0;
+constexpr double kDefaultDelay2Ms = 513.0;
+constexpr double kDefaultDelay3Ms = 743.0;
 
-// 50 ms of 440 Hz at 0.5 amplitude, then 400 ms of silence.
+// 50 ms of 440 Hz at 0.5 amplitude, then silence to 1 s. (Was 250 ms total --
+// long enough for the old 160 ms default echo, too short for the 270 ms
+// factory default and its 540 ms feedback generation; callers that resize to
+// kFs are unaffected.)
 std::vector<float> burstThenSilence() {
-  std::vector<float> v(48000 / 4 + 1, 0.0f);
+  std::vector<float> v(kFs + 1, 0.0f);
   const int burstLen = 48000 / 20;  // 50 ms
   for (int i = 0; i < burstLen; ++i)
     v[static_cast<size_t>(i)] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
@@ -76,9 +85,10 @@ auto disableGate = [](TONE3000Processor& proc) {
 
 // A stereo burst with a strong L/R imbalance (L = 0.9, R = 0.1 at 440 Hz) so
 // the M/S width fold has real side material, then silence. The pair is static
-// enough that the 160 ms echo reproduces the same L/R image.
+// enough that the 270 ms echo reproduces the same L/R image.
 std::pair<std::vector<float>, std::vector<float>> stereoBurstLR() {
-  std::vector<float> l(48000 / 4 + 1, 0.0f), r(48000 / 4 + 1, 0.0f);
+  // 1 s total: the 270 ms default echo (and its wobbled edge) must fit.
+  std::vector<float> l(kFs + 1, 0.0f), r(kFs + 1, 0.0f);
   const int burstLen = 48000 / 20;  // 50 ms
   for (int i = 0; i < burstLen; ++i)
     l[static_cast<size_t>(i)] =
@@ -121,12 +131,15 @@ void expectStartupEcho(const std::vector<float>& out, const char* what, bool dry
   for (float s : out)
     EXPECT_TRUE(std::isfinite(s)) << what << ": non-finite output";
 
-  const int dStart = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
+  const int dStart = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 270 ms
   const int dEnd = dStart + static_cast<int>(0.050 * kFs);     // + the 50 ms burst
-  const float pre = windowPeak(out, 0, dStart - 16);
+  // The raw-engine (dryPass=false) pre window keeps a 5 ms guard band: the
+  // factory modDepth 0.05 wobble pulls the echo up to 0.5% (1.35 ms) early.
+  const int preEnd = dryPass ? dStart - 16 : dStart - 240;
+  const float pre = windowPeak(out, 0, preEnd);
   const float echo = windowPeak(out, dStart, dEnd);
-  std::cout << "  [" << what << "] pre(0..160ms)=" << pre
-            << " echo(160..210ms)=" << echo << std::endl;
+  std::cout << "  [" << what << "] pre(0..270ms)=" << pre
+            << " echo(270..320ms)=" << echo << std::endl;
 
   if (dryPass) {
     EXPECT_GT(pre, 0.05f) << what << ": dry burst missing";
@@ -136,7 +149,7 @@ void expectStartupEcho(const std::vector<float>& out, const char* what, bool dry
     EXPECT_GT(echo, 0.05f) << what << ": echo below the nominal level for a 0.5 input";
   }
   EXPECT_GT(echo, 1e-3f)
-      << what << ": NO echo at the 160 ms default -- the startup-silence bug";
+      << what << ": NO echo at the 270 ms default -- the startup-silence bug";
 }
 
 // Run the engine on a mono (L == R) buffer and return the L output channel.
@@ -205,11 +218,11 @@ TEST(RackDelayTest, ParamsClamp) {
   p.modRate = 999.0;
   p.modDepth = -2.0;
   p.noise = -2.0;
-  // vint is left at 0 (hi-fi, the default): a vint FLIP re-seeds rate48/bits/
-  // high, which would override the clamp checks below. 0.0 == lastVint_ so the
-  // latch is a no-op and each fidelity clamp is checked in isolation (the
-  // 7.0 -> 1 latch normalization is covered by VintLatchReseedsFidelityParams).
-  p.vint = 0.0;
+  // vint is left at 1 (the factory default == lastVint_): a vint FLIP re-seeds
+  // rate48/bits/high/noise, which would override the clamp checks below. With
+  // no flip the latch is a no-op and each fidelity clamp is checked in
+  // isolation (the flip re-seed is covered by VintLatchReseedsFidelityParams).
+  p.vint = 1.0;
   d.setParams(p);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
   EXPECT_DOUBLE_EQ(d.params().level1, 0.0);
@@ -233,9 +246,9 @@ TEST(RackDelayTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().modRate, 1.0);
   EXPECT_DOUBLE_EQ(d.params().modDepth, 0.0);
   EXPECT_DOUBLE_EQ(d.params().noise, 0.0);
-  // The Vint latch stays at 0 (hi-fi) so the fidelity clamp checks above are
-  // not overridden by a latch re-seed.
-  EXPECT_DOUBLE_EQ(d.params().vint, 0.0);
+  // The Vint latch stays at 1 (the factory default) so the fidelity clamp
+  // checks above are not overridden by a latch re-seed.
+  EXPECT_DOUBLE_EQ(d.params().vint, 1.0);
 }
 
 TEST(RackDelayTest, ZeroLatency) {
@@ -244,10 +257,15 @@ TEST(RackDelayTest, ZeroLatency) {
 }
 
 // tone3000 (Vint latch): the Vint button is a one-shot fidelity latch. Toggling
-// it re-seeds the four fidelity params (rate48/bits/high/noise) to the OPPOSITE
+// it re-seeds the THREE fidelity params (rate48/bits/high) to the OPPOSITE
 // preset; after the latch the knobs stay free (a manual move is NOT
-// overridden); toggling again re-seeds again. The re-seed lands in the stored
+// overridden); toggling again re-seeds again. NOISE IS NOT IN THE SET (2026-12
+// user design ruling): it is solely a user-dialled control and neither latch
+// direction ever touches it (pinned below). The re-seed lands in the stored
 // block state (the same fields the UI knobs and the save serialization read).
+// The UI presents the latch as a "Vint" toggle (Vint ON = vint 1, the boot
+// default; clicking Vint OFF runs the hi-fi set); the serialized key stays
+// rackDelayVint for save-state compatibility.
 TEST(RackDelayTest, VintLatchReseedsFidelityParams) {
   juce::Logger::setCurrentLogger(nullptr);
   TONE3000Processor proc;
@@ -265,30 +283,17 @@ TEST(RackDelayTest, VintLatchReseedsFidelityParams) {
   const t3k::ui::ChainItem* block = readBlock();
   ASSERT_NE(block, nullptr);
 
-  // Fresh block: vint = 0 (hi-fi), stock hi-fi defaults (20 Hz HP = 0, 48k, 24-bit).
-  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);
-
-  // vint 0 -> 1: re-seed to the vintage preset (24k / 12-bit / 80 Hz floor).
-  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 1.0));
-  block = readBlock();
+  // Fresh block: vint = 1 (the factory default) and the fidelity fields are
+  // ALREADY the vintage preset (24k / 12-bit / 80 Hz) -- the engine latch is a
+  // boot no-op and the UI knobs agree with the DSP (house rule: the default
+  // set carries the latch's re-seed values, ChainBlock.h).
   EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
   EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
   EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
 
-  // The latch leaves the knobs free: a manual Bits move is NOT overridden.
-  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayBits", 2.0));
-  block = readBlock();
-  EXPECT_DOUBLE_EQ(block->rackDelayBits, 2.0);
-  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);  // vint unchanged
-
-  // vint 1 -> 0 -> 1: the latch re-seeds the four params again (bits back to 3
-  // on the way down, back to 1 on the way up; high 20 Hz down, 80 Hz up).
+  // vint 1 -> 0: re-seed to the hi-fi preset (48k / 24-bit / 20 Hz).
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 0.0));
   block = readBlock();
   EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);
@@ -296,6 +301,16 @@ TEST(RackDelayTest, VintLatchReseedsFidelityParams) {
   EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);
   EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);
+
+  // The latch leaves the knobs free: a manual Bits move is NOT overridden.
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayBits", 2.0));
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 2.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);  // vint unchanged
+
+  // vint 0 -> 1: the latch re-seeds the three params again (rate48 24k, bits
+  // back to the preset's 1 -- the latch wins over the manual 2 move on an
+  // actual flip, high 80 Hz).
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 1.0));
   block = readBlock();
   EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
@@ -303,6 +318,83 @@ TEST(RackDelayTest, VintLatchReseedsFidelityParams) {
   EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
   EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
   EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
+
+  // Noise is NOT in the latch set (2026-12 user design ruling): a manually
+  // dialed noise value survives BOTH flip directions untouched. (Engine-side
+  // coherence rides the same rule: RackDelay::setParams re-seeds only
+  // rate48/bits/high on an actual flip, and the handler pushes one setParams
+  // carrying both sides.)
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayNoise", 0.7));
+  block = readBlock();
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.7);
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 0.0));  // flip down
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.7);  // untouched
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 1.0));  // flip up
+  block = readBlock();
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.7);  // untouched
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
+}
+
+// The Vint button's click path end-to-end (Vint presentation: lit = vint 1,
+// the boot default; the header button's onClick writes rackDelayVint =
+// on?1:0): clicking Vint OFF must land the FULL hi-fi fidelity set in the
+// stored state -- rate48 = 1 (48 kHz), bits = 3 (the 24-bit detent), high = 0
+// (20 Hz) -- with noise untouched, AND the strip knobs (paramsFor, the
+// readout source the node strip draws) must show exactly those latched
+// values: UI knobs == engine params after the flip (knob coherence).
+TEST(RackDelayTest, VintOffClickLandsHiFiSetWithKnobCoherence) {
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // findBlock returns a pointer INTO the parsed ChainState's item vector --
+  // the state must outlive every read through the pointer. (paramsFor copies
+  // the item's std::string/juce::String members; a freed-and-reused buffer
+  // would corrupt the heap on their copy/destructors.)
+  auto state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+
+  // Click Vint OFF (the button's onClick writes rackDelayVint = 0).
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 0.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+
+  // The stored state carries the full hi-fi set; noise untouched.
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0);  // 48 kHz
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0);    // 24-bit detent
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0);    // 20 Hz
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+
+  // Knob coherence: paramsFor (what the strip knobs render) shows the same
+  // latched values -- Bits at the 24-bit detent, HP at 20 Hz, Noise clean.
+  const auto knobs = t3k::ui::paramsFor(*block, false);
+  auto rawOf = [&knobs](const char* param) -> double {
+    for (const auto& kp : knobs)
+      if (kp.param == param)
+        return kp.raw;
+    ADD_FAILURE() << "paramsFor has no knob for " << param;
+    return -1.0;
+  };
+  EXPECT_DOUBLE_EQ(rawOf("rackDelayBits"), 3.0);
+  EXPECT_DOUBLE_EQ(rawOf("rackDelayHigh"), 0.0);
+  EXPECT_DOUBLE_EQ(rawOf("rackDelayNoise"), 0.0);
+
+  // Click Vint ON again: the latch re-seeds the vintage set coherently.
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 1.0));
+  state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  block = state.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
 }
 
 // --- Width (M/S fold of the wet, mirrors the conv reverb's Width) ----------
@@ -322,7 +414,7 @@ TEST(RackDelayTest, WidthDefaultPreservesStereo) {
     pkR = std::max(pkR, std::abs(outR[static_cast<size_t>(i)]));
   }
   std::cout << "  [width-default] echo L=" << pkL << " R=" << pkR << std::endl;
-  EXPECT_GT(pkL, 0.05f) << "echo L missing at the 160 ms default";
+  EXPECT_GT(pkL, 0.05f) << "echo L missing at the 270 ms default";
   // The 0.9/0.1 pair must stay clearly L-louder (not collapsed to L == R):
   // the width=1 default is a passthrough, so the stereo image is preserved.
   EXPECT_GT(pkL, 2.0f * pkR)
@@ -387,12 +479,15 @@ TEST(RackDelayTest, FullProcessorRestoredStateBeforeAudioStarts) {
   src.prepareToPlay(kFs, kBlock);
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
-  // Non-default 2nd tap: time2 -> 320 ms, level2 0.8 (on). The restored block
+  // Non-default 2nd tap: time2 -> 700 ms, level2 0.8 (on). The restored block
   // must carry these to the DSP via the funnel on boot. tap2 is set
   // explicitly: T2 is OFF by default since the button change. The 3rd tap is
-  // enabled at its 440 ms / level3 100% default (tap3 = on) to prove the T3
-  // fields reach the DSP on boot too.
-  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 310.0 / 1490.0));
+  // enabled at its 743 ms / level3 100% default (tap3 = on) to prove the T3
+  // fields reach the DSP on boot too. time2 sits at 700 ms (not 320): the
+  // tap-1 echo now spans 270-320 ms and its feedback generation 540-590 ms,
+  // so a 320 ms tap-2 window would catch the tap-1 tail; 600 ms keeps the
+  // tap-2 window (585-615) clear of both and of the 743 ms tap-3 window.
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 590.0 / 1490.0));  // -> 600 ms
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 1.0));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap3", 1.0));
@@ -406,18 +501,18 @@ TEST(RackDelayTest, FullProcessorRestoredStateBeforeAudioStarts) {
   proc.prepareToPlay(kFs, kBlock);
   disableGate(proc);
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 320 ms 2nd-tap echo is in range
+  in.resize(kFs);  // 1 s: the 600 ms 2nd-tap echo is in range
   const auto out = pipe(proc, in);
   expectStartupEcho(out, "restore-before-prepareToPlay", true);
-  const int dTap2 = static_cast<int>(320.0 * kFs / 1000.0);
+  const int dTap2 = static_cast<int>(600.0 * kFs / 1000.0);
   const int w = static_cast<int>(0.015 * kFs);
   const float tap2 = windowPeak(out, dTap2 - w, dTap2 + w);
-  std::cout << "  [restore-before] tap2(320ms)=" << tap2 << std::endl;
+  std::cout << "  [restore-before] tap2(600ms)=" << tap2 << std::endl;
   EXPECT_GT(tap2, 0.03f)
       << "restored time2/level2 never reached the DSP on boot";
-  const int dTap3 = static_cast<int>(440.0 * kFs / 1000.0);
+  const int dTap3 = static_cast<int>(kDefaultDelay3Ms * kFs / 1000.0);  // 743 ms
   const float tap3 = windowPeak(out, dTap3 - w, dTap3 + w);
-  std::cout << "  [restore-before] tap3(440ms)=" << tap3 << std::endl;
+  std::cout << "  [restore-before] tap3(743ms)=" << tap3 << std::endl;
   EXPECT_GT(tap3, 0.03f)
       << "restored time3/level3/tap3 never reached the DSP on boot";
 }
@@ -430,9 +525,11 @@ TEST(RackDelayTest, FullProcessorRestoredStateAfterAudioStarted) {
   src.prepareToPlay(kFs, kBlock);
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
-  // Non-default 2nd tap: time2 -> 320 ms, level2 0.8 (on). tap2 is set
-  // explicitly: T2 is OFF by default since the button change.
-  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 310.0 / 1490.0));
+  // Non-default 2nd tap: time2 -> 700 ms, level2 0.8 (on). tap2 is set
+  // explicitly: T2 is OFF by default since the button change. 700 ms keeps the
+  // tap-2 window clear of the tap-1 echo (270-320 ms) and its feedback
+  // generation (540-590 ms) under the new defaults.
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 690.0 / 1490.0));  // -> 700 ms
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 1.0));
   juce::MemoryBlock state;
@@ -445,13 +542,13 @@ TEST(RackDelayTest, FullProcessorRestoredStateAfterAudioStarted) {
   disableGate(proc);
   proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 320 ms 2nd-tap echo is in range
+  in.resize(kFs);  // 1 s: the 700 ms 2nd-tap echo is in range
   const auto out = pipe(proc, in);
   expectStartupEcho(out, "restore-after-prepareToPlay", true);
-  const int dTap2 = static_cast<int>(320.0 * kFs / 1000.0);
+  const int dTap2 = static_cast<int>(700.0 * kFs / 1000.0);
   const int w = static_cast<int>(0.015 * kFs);
   const float tap2 = windowPeak(out, dTap2 - w, dTap2 + w);
-  std::cout << "  [restore-after] tap2(320ms)=" << tap2 << std::endl;
+  std::cout << "  [restore-after] tap2(700ms)=" << tap2 << std::endl;
   EXPECT_GT(tap2, 0.03f)
       << "restored time2/level2 never reached the DSP on boot";
 }
@@ -537,9 +634,9 @@ TEST(RackDelayTest, SecondTapZeroIsBitIdenticalToSingleTap) {
       bufB.setSample(1, i, s);
     }
     a.processStereo(bufA.getReadPointer(0), bufA.getWritePointer(0),
-                    bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock, 160, 210);
+                    bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock, 270, 210);
     b.processStereo(bufB.getReadPointer(0), bufB.getWritePointer(0),
-                    bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock, 160, 210);
+                    bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock, 270, 210);
     for (int i = 0; i < kBlock; ++i) {
       outLA.push_back(bufA.getSample(0, i));
       outRA.push_back(bufA.getSample(1, i));
@@ -555,15 +652,15 @@ TEST(RackDelayTest, SecondTapZeroIsBitIdenticalToSingleTap) {
     }
   EXPECT_EQ(firstDiverge, -1)
       << "level2 = 0 run diverged from its reference at i=" << firstDiverge;
-  // And the single-tap echo actually lands at 160 ms (the pipeline ran).
+  // And the single-tap echo actually lands at 270 ms (the pipeline ran).
   const int dStart = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
   EXPECT_GT(windowPeak(outLA, dStart, dStart + static_cast<int>(0.050 * kFs)),
             0.05f)
       << "echo missing -- the level2 = 0 pipeline did not run";
 }
 
-// (2) Two taps at distinct times (160 ms + 304 ms) with level2 > 0 produce
-// TWO distinct echo peaks at their respective times.
+// (2) Two taps at distinct times (270 ms + 513 ms defaults) with level2 > 0
+// produce TWO distinct echo peaks at their respective times.
 TEST(RackDelayTest, SecondTapAtDistinctTimeProducesTwoPeaks) {
   RackDelay d;
   d.prepare(kFs);
@@ -572,31 +669,34 @@ TEST(RackDelayTest, SecondTapAtDistinctTimeProducesTwoPeaks) {
   p.tap2 = 1.0;    // explicit: T2 is OFF by default since the button change
   d.setParams(p);
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 304 ms tap2 echo is in range (the 250 ms default burst is too short)
+  in.resize(kFs);  // 1 s: the 513 ms tap2 echo is in range
   const auto out = rdEnginePipe(d, in);
   // Echo centres: the 50 ms burst delayed to each tap, centred at +25 ms.
-  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 295 ms
+  const int c2 = static_cast<int>((kDefaultDelay2Ms + 25.0) * kFs / 1000.0); // 538 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [two-tap] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
+  std::cout << "  [two-tap] peak1(295ms)=" << peak1 << " peak2(538ms)=" << peak2
             << std::endl;
-  EXPECT_GT(peak1, 0.05f) << "1st tap echo missing at 160 ms";
-  EXPECT_GT(peak2, 0.05f) << "2nd tap echo missing at 304 ms";
+  EXPECT_GT(peak1, 0.05f) << "1st tap echo missing at 270 ms";
+  EXPECT_GT(peak2, 0.05f) << "2nd tap echo missing at 513 ms";
 }
 
-// (3) level2 = 0 silences the second tap: only the 160 ms echo is present,
-// the 304 ms region is at the quantized floor.
+// (3) level2 = 0 silences the second tap: only the 270 ms echo is present,
+// the 513 ms region is at the quantized floor.
 TEST(RackDelayTest, SecondTapZeroSilencesTap2) {
   RackDelay d;
   d.prepare(kFs);
   RackDelay::Params p;
   p.level2 = 0.0;  // default: tap2 silent
+  // feedback = 0 explicitly: the 0.30 factory default would put tap1's 2nd
+  // generation (2 x 270 = 540 ms) INSIDE the 513 ms tap-2 silence window.
+  p.feedback = 0.0;
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
-  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 295 ms
+  const int c2 = static_cast<int>((kDefaultDelay2Ms + 25.0) * kFs / 1000.0); // 538 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
@@ -607,8 +707,8 @@ TEST(RackDelayTest, SecondTapZeroSilencesTap2) {
 }
 
 // (4) Both taps + feedback: echoes of echoes appear at the summed intervals.
-// tap1 = 160 ms, tap2 = 304 ms; the feedback regeneration lands the 2nd
-// generation at 2*160 = 320 ms and 2*304 = 608 ms.
+// tap1 = 270 ms, tap2 = 513 ms; the feedback regeneration lands the 2nd
+// generation at 2*270 = 540 ms and 2*513 = 1026 ms.
 TEST(RackDelayTest, BothTapsWithFeedbackProduceGenerations) {
   RackDelay d;
   d.prepare(kFs);
@@ -618,37 +718,40 @@ TEST(RackDelayTest, BothTapsWithFeedbackProduceGenerations) {
   p.tap2 = 1.0;  // explicit: T2 is OFF by default since the button change
   d.setParams(p);
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 608 ms generation is in range
+  in.resize(kFs * 6 / 5);  // 1.2 s: the 1026 ms generation is in range
   const auto out = rdEnginePipe(d, in);
-  const int g1 = static_cast<int>(2 * kDefaultDelayMs * kFs / 1000.0);  // 320 ms
-  const int g2 = static_cast<int>(2 * 304.0 * kFs / 1000.0);            // 608 ms
+  const int g1 = static_cast<int>(2 * kDefaultDelayMs * kFs / 1000.0);   // 540 ms
+  const int g2 = static_cast<int>(2 * kDefaultDelay2Ms * kFs / 1000.0);  // 1026 ms
   const int w = static_cast<int>(0.040 * kFs);
   const float gen1 = windowPeak(out, g1 - w / 2, g1 + w / 2);
   const float gen2 = windowPeak(out, g2 - w / 2, g2 + w / 2);
-  std::cout << "  [both-taps-fb] gen1(320ms)=" << gen1 << " gen2(608ms)=" << gen2
+  std::cout << "  [both-taps-fb] gen1(540ms)=" << gen1 << " gen2(1026ms)=" << gen2
             << std::endl;
-  EXPECT_GT(gen1, 0.02f) << "tap1 feedback generation missing at 320 ms";
-  EXPECT_GT(gen2, 0.02f) << "tap2 feedback generation missing at 608 ms";
+  EXPECT_GT(gen1, 0.02f) << "tap1 feedback generation missing at 540 ms";
+  EXPECT_GT(gen2, 0.02f) << "tap2 feedback generation missing at 1026 ms";
 }
 
 // --- Tap 1/Tap 2 enable buttons (0/1 gates, mirror the tapeEcho heads) ----
 
-// (5) tap2 = 0 gates the second tap EVEN WITH level2 > 0: only the 160 ms
-// echo is present, the 304 ms region is at the quantized floor.
+// (5) tap2 = 0 gates the second tap EVEN WITH level2 > 0: only the 270 ms
+// echo is present, the 513 ms region is at the quantized floor.
 TEST(RackDelayTest, Tap2ButtonOffGatesSecondTapWithLevel2On) {
   RackDelay d;
   d.prepare(kFs);
   RackDelay::Params p;
   p.level2 = 0.8;  // the tap-2 level knob is on...
   p.tap2 = 0.0;    // ...but the Tap 2 button is OFF
+  // feedback = 0 explicitly: the 0.30 factory default would put tap1's 2nd
+  // generation (540 ms) INSIDE the 513 ms tap-2 silence window.
+  p.feedback = 0.0;
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
-  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 295 ms
+  const int c2 = static_cast<int>((kDefaultDelay2Ms + 25.0) * kFs / 1000.0); // 538 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [tap2-off] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
+  std::cout << "  [tap2-off] peak1(295ms)=" << peak1 << " peak2(538ms)=" << peak2
             << std::endl;
   EXPECT_GT(peak1, 0.05f) << "1st tap echo missing";
   EXPECT_LT(peak2, 0.01f)
@@ -656,8 +759,8 @@ TEST(RackDelayTest, Tap2ButtonOffGatesSecondTapWithLevel2On) {
 }
 
 // (6) tap1 = 0 silences ONLY the first tap (independent gates, exactly like
-// the TapeEcho heads: H1 off never silences H2) -- the 304 ms tap still plays
-// at level2. The mirror (tap2 = 0 silences only the 304 ms tap) is
+// the TapeEcho heads: H1 off never silences H2) -- the 513 ms tap still plays
+// at level2. The mirror (tap2 = 0 silences only the 513 ms tap) is
 // Tap2ButtonOffGatesSecondTapWithLevel2On above; both off = no echoes is
 // BothTapsOffProduceNoEchoes below.
 TEST(RackDelayTest, Tap1ButtonOffSilencesOnlyFirstTap) {
@@ -669,18 +772,18 @@ TEST(RackDelayTest, Tap1ButtonOffSilencesOnlyFirstTap) {
   p.tap1 = 0.0;  // the Tap 1 button is OFF -> only the first tap is gated
   d.setParams(p);
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 304 ms tap2 echo is in range (the 250 ms default burst is too short)
+  in.resize(kFs);  // 1 s: the 513 ms tap2 echo is in range
   const auto out = rdEnginePipe(d, in);
-  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 295 ms
+  const int c2 = static_cast<int>((kDefaultDelay2Ms + 25.0) * kFs / 1000.0); // 538 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [tap1-off] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
+  std::cout << "  [tap1-off] peak1(295ms)=" << peak1 << " peak2(538ms)=" << peak2
             << std::endl;
-  EXPECT_LT(peak1, 0.01f) << "the 160 ms tap should be silenced by the Tap 1 button";
+  EXPECT_LT(peak1, 0.01f) << "the 270 ms tap should be silenced by the Tap 1 button";
   EXPECT_GT(peak2, 0.05f)
-      << "the taps gate independently: the 304 ms tap must still play at level2";
+      << "the taps gate independently: the 513 ms tap must still play at level2";
 }
 
 // (7) Both taps off -> no echoes at all (both taps gated, the line runs dry).
@@ -693,15 +796,15 @@ TEST(RackDelayTest, BothTapsOffProduceNoEchoes) {
   p.tap2 = 0.0;
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
-  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((304.0 + 25.0) * kFs / 1000.0);            // 329 ms
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 295 ms
+  const int c2 = static_cast<int>((kDefaultDelay2Ms + 25.0) * kFs / 1000.0); // 538 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [both-off] peak1(185ms)=" << peak1 << " peak2(329ms)=" << peak2
+  std::cout << "  [both-off] peak1(295ms)=" << peak1 << " peak2(538ms)=" << peak2
             << std::endl;
-  EXPECT_LT(peak1, 0.01f) << "160 ms tap should be silent with both taps off";
-  EXPECT_LT(peak2, 0.01f) << "304 ms tap should be silent with both taps off";
+  EXPECT_LT(peak1, 0.01f) << "270 ms tap should be silent with both taps off";
+  EXPECT_LT(peak2, 0.01f) << "513 ms tap should be silent with both taps off";
 }
 
 // --- Third tap (Time 3 + Level 3 + Tap 3), mirrors the second tap ----------
@@ -759,10 +862,10 @@ TEST(RackDelayTest, ThirdTapZeroIsBitIdenticalToTwoTap) {
     }
     a.processStereo(bufA.getReadPointer(0), bufA.getWritePointer(0),
                     bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock,
-                    160, 304, 440);
+                    270, 513, 743);
     b.processStereo(bufB.getReadPointer(0), bufB.getWritePointer(0),
                     bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock,
-                    160, 304, 440);
+                    270, 513, 743);
     for (int i = 0; i < kBlock; ++i) {
       outLA.push_back(bufA.getSample(0, i));
       outRA.push_back(bufA.getSample(1, i));
@@ -780,25 +883,25 @@ TEST(RackDelayTest, ThirdTapZeroIsBitIdenticalToTwoTap) {
       << "tap3 = 0 run diverged from its reference at i=" << firstDiverge;
 }
 
-// (2) T3 ON: the 440 ms default third tap produces a peak near 440 ms at
+// (2) T3 ON: the 743 ms default third tap produces a peak near 743 ms at
 // level3 = 100%, and level3 = 50% scales it to ~half.
-TEST(RackDelayTest, ThirdTapOnProducesPeakAt440Ms) {
+TEST(RackDelayTest, ThirdTapOnProducesPeakAt743Ms) {
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 440 ms echo is in range
-  const int c3 = static_cast<int>((440.0 + 25.0) * kFs / 1000.0);  // 465 ms
+  in.resize(kFs);  // 1 s: the 743 ms echo is in range
+  const int c3 = static_cast<int>((kDefaultDelay3Ms + 25.0) * kFs / 1000.0);  // 768 ms
   const int w = static_cast<int>(0.020 * kFs);
 
   RackDelay full;
   full.prepare(kFs);
   RackDelay::Params p = full.params();
   p.level3 = 1.0;
-  p.tap3 = 1.0;  // T3 on at the 440 ms default
+  p.tap3 = 1.0;  // T3 on at the 743 ms default
   full.setParams(p);
   const float peak3 = windowPeak(rdEnginePipe(full, in), c3 - w / 2, c3 + w / 2);
-  std::cout << "  [tap3-on] peak3(465ms)=" << peak3 << std::endl;
-  EXPECT_GT(peak3, 0.05f) << "3rd tap echo missing at the 440 ms default";
+  std::cout << "  [tap3-on] peak3(768ms)=" << peak3 << std::endl;
+  EXPECT_GT(peak3, 0.05f) << "3rd tap echo missing at the 743 ms default";
 
-  // level3 = 0.5 scales the 440 ms tap to ~half the 100% peak.
+  // level3 = 0.5 scales the 743 ms tap to ~half the 100% peak.
   RackDelay half;
   half.prepare(kFs);
   RackDelay::Params ph = half.params();
@@ -807,14 +910,14 @@ TEST(RackDelayTest, ThirdTapOnProducesPeakAt440Ms) {
   half.setParams(ph);
   const float peak3Half =
       windowPeak(rdEnginePipe(half, in), c3 - w / 2, c3 + w / 2);
-  std::cout << "  [tap3-half] peak3(465ms)=" << peak3Half << std::endl;
+  std::cout << "  [tap3-half] peak3(768ms)=" << peak3Half << std::endl;
   EXPECT_GT(peak3Half, 0.35f * peak3)
       << "50% level3 did not scale the 3rd tap down";
   EXPECT_LT(peak3Half, 0.65f * peak3)
       << "50% level3 is not ~half the 100% peak";
 }
 
-// (3) tap3 = 0 gates the third tap EVEN WITH level3 > 0: the 440 ms region is
+// (3) tap3 = 0 gates the third tap EVEN WITH level3 > 0: the 743 ms region is
 // at the quantized floor (mirrors the Tap 2 button gate).
 TEST(RackDelayTest, Tap3ButtonOffGatesThirdTapWithLevel3On) {
   RackDelay d;
@@ -826,10 +929,10 @@ TEST(RackDelayTest, Tap3ButtonOffGatesThirdTapWithLevel3On) {
   auto in = burstThenSilence();
   in.resize(kFs);
   const auto out = rdEnginePipe(d, in);
-  const int c3 = static_cast<int>((440.0 + 25.0) * kFs / 1000.0);  // 465 ms
+  const int c3 = static_cast<int>((kDefaultDelay3Ms + 25.0) * kFs / 1000.0);  // 768 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak3 = windowPeak(out, c3 - w / 2, c3 + w / 2);
-  std::cout << "  [tap3-off] peak3(465ms)=" << peak3 << std::endl;
+  std::cout << "  [tap3-off] peak3(768ms)=" << peak3 << std::endl;
   EXPECT_LT(peak3, 0.01f)
       << "3rd tap should be gated by the Tap 3 button even with level3 = 0.8";
 }
@@ -938,11 +1041,11 @@ TEST(RackDelayTest, Level1ZeroSilencesFirstTap) {
 }
 
 // (8) FRESH-DEFAULT contract: a new block (no setParams push) carries
-// tap1 = 1 / tap2 = 0, so only the 160 ms tap-1 echo is present. level2 is
+// tap1 = 1 / tap2 = 0, so only the 270 ms tap-1 echo is present. level2 is
 // turned to 0.8 WITHOUT touching tap2, proving the gate (not the level)
-// silences the 210 ms tap in the default state.
+// silences the 513 ms tap in the default state.
 TEST(RackDelayTest, DefaultsProduceOnlyTap1Echo) {
-  // The stored defaults: T1 on, T2 off, level1 = 100%, level2 = 50% (inert
+  // The stored defaults: T1 on, T2 off, level1 = 100%, level2 = 100% (inert
   // while T2 is gated off).
   const RackDelay::Params dflt;
   EXPECT_DOUBLE_EQ(dflt.tap1, 1.0);
@@ -954,14 +1057,17 @@ TEST(RackDelayTest, DefaultsProduceOnlyTap1Echo) {
   d.prepare(kFs);  // NO setParams: the startup state must already be tap-1-only
   RackDelay::Params p = d.params();
   p.level2 = 0.8;  // level knob on, T2 button left at its (off) default
+  // feedback = 0 explicitly: the 0.30 factory default would put tap1's 2nd
+  // generation (2 x 270 = 540 ms) INSIDE the 513 ms tap-2 silence window.
+  p.feedback = 0.0;
   d.setParams(p);
   const auto out = rdEnginePipe(d, burstThenSilence());
-  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 185 ms
-  const int c2 = static_cast<int>((210.0 + 25.0) * kFs / 1000.0);            // 235 ms
+  const int c1 = static_cast<int>((kDefaultDelayMs + 25.0) * kFs / 1000.0);  // 295 ms
+  const int c2 = static_cast<int>((kDefaultDelay2Ms + 25.0) * kFs / 1000.0); // 538 ms
   const int w = static_cast<int>(0.020 * kFs);
   const float peak1 = windowPeak(out, c1 - w / 2, c1 + w / 2);
   const float peak2 = windowPeak(out, c2 - w / 2, c2 + w / 2);
-  std::cout << "  [defaults] peak1(185ms)=" << peak1 << " peak2(235ms)=" << peak2
+  std::cout << "  [defaults] peak1(295ms)=" << peak1 << " peak2(538ms)=" << peak2
             << std::endl;
   EXPECT_GT(peak1, 0.05f) << "tap-1 echo missing in the default state";
   EXPECT_LT(peak2, 0.01f)
@@ -980,7 +1086,9 @@ TEST(RackDelayTest, LegacyStateWithoutTapFieldsLoadsTap2Off) {
   src.prepareToPlay(kFs, kBlock);
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
-  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 310.0 / 1490.0));  // -> 320 ms
+  // time2 -> 700 ms: the tap-1 echo (270-320 ms) and its feedback generation
+  // (540-590 ms) must stay clear of the tap-2 gate-check window.
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 690.0 / 1490.0));  // -> 700 ms
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
   juce::MemoryBlock state;
   src.getStateInformation(state);
@@ -1030,15 +1138,15 @@ TEST(RackDelayTest, LegacyStateWithoutTapFieldsLoadsTap2Off) {
   proc.prepareToPlay(kFs, kBlock);
   disableGate(proc);
   auto inSig = burstThenSilence();
-  inSig.resize(kFs);  // 1 s: the 320 ms 2nd-tap echo would be in range
+  inSig.resize(kFs);  // 1 s: the 700 ms 2nd-tap echo would be in range
   const auto outSig = pipe(proc, inSig);
-  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
-  const int dTap2 = static_cast<int>(320.0 * kFs / 1000.0);            // 320 ms
+  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 270 ms
+  const int dTap2 = static_cast<int>(700.0 * kFs / 1000.0);            // 700 ms
   const int w = static_cast<int>(0.015 * kFs);
   const float tap1 = windowPeak(outSig, dTap1 - w, dTap1 + w);
   const float tap2 = windowPeak(outSig, dTap2 - w, dTap2 + w);
-  std::cout << "  [legacy-load] tap1(160ms)=" << tap1
-            << " tap2(320ms)=" << tap2 << std::endl;
+  std::cout << "  [legacy-load] tap1(270ms)=" << tap1
+            << " tap2(700ms)=" << tap2 << std::endl;
   EXPECT_GT(tap1, 0.03f)
       << "tap-1 echo missing -- pre-button saves keep the main tap ON";
   EXPECT_LT(tap2, 0.03f)
@@ -1115,7 +1223,7 @@ TEST(RackDelayTest, LegacyStateWithoutLevel1LoadsFull) {
 }
 
 // A saved chain with the Tap 2 button OFF (a non-default 0/1 toggle) must
-// carry the gate to the DSP on boot via the funnel: with level2 > 0 the 320
+// carry the gate to the DSP on boot via the funnel: with level2 > 0 the 700
 // ms echo must be ABSENT (gated), while the tap-1 echo is present. This pins
 // both the restore path and the ON-default back-compat (tap1 stays 1 when the
 // property is present as 1).
@@ -1125,9 +1233,11 @@ TEST(RackDelayTest, FullProcessorRestoredTap2OffGateReachesDspOnBoot) {
   src.prepareToPlay(kFs, kBlock);
   const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
   ASSERT_FALSE(id.empty());
-  // Non-default 2nd tap: time2 -> 320 ms, level2 0.8, but the Tap 2 button is
-  // OFF (0) -- the gate must survive the save/restore round-trip.
-  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 310.0 / 1490.0));
+  // Non-default 2nd tap: time2 -> 700 ms, level2 0.8, but the Tap 2 button is
+  // OFF (0) -- the gate must survive the save/restore round-trip. 700 ms keeps
+  // the gate-check window clear of the tap-1 echo (270-320 ms) and its
+  // feedback generation (540-590 ms) under the new defaults.
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayTime2", 690.0 / 1490.0));  // -> 700 ms
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayLevel2", 0.8));
   ASSERT_TRUE(src.setBlockParam(id, "rackDelayTap2", 0.0));
   juce::MemoryBlock state;
@@ -1140,16 +1250,16 @@ TEST(RackDelayTest, FullProcessorRestoredTap2OffGateReachesDspOnBoot) {
   proc.prepareToPlay(kFs, kBlock);
   disableGate(proc);
   auto in = burstThenSilence();
-  in.resize(kFs);  // 1 s: the 320 ms 2nd-tap echo would be in range
+  in.resize(kFs);  // 1 s: the 700 ms 2nd-tap echo would be in range
   const auto out = pipe(proc, in);
   expectStartupEcho(out, "restore-tap2-off", true);
-  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 160 ms
-  const int dTap2 = static_cast<int>(320.0 * kFs / 1000.0);            // 320 ms
+  const int dTap1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 270 ms
+  const int dTap2 = static_cast<int>(700.0 * kFs / 1000.0);            // 700 ms
   const int w = static_cast<int>(0.015 * kFs);
   const float tap1 = windowPeak(out, dTap1 - w, dTap1 + w);
   const float tap2 = windowPeak(out, dTap2 - w, dTap2 + w);
-  std::cout << "  [restore-tap2-off] tap1(160ms)=" << tap1
-            << " tap2(320ms)=" << tap2 << std::endl;
+  std::cout << "  [restore-tap2-off] tap1(270ms)=" << tap1
+            << " tap2(700ms)=" << tap2 << std::endl;
   EXPECT_GT(tap1, 0.03f) << "tap-1 echo missing -- tap1 default should stay ON";
   EXPECT_LT(tap2, 0.03f)
       << "the restored Tap 2 = OFF gate never reached the DSP on boot";
@@ -1216,7 +1326,7 @@ namespace {
 // the 24k mode's 10 kHz anti-alias band kills it; the 48k mode's ~19 kHz band
 // preserves most of it).
 std::vector<float> burst12k() {
-  std::vector<float> v(48000 / 4 + 1, 0.0f);
+  std::vector<float> v(kFs + 1, 0.0f);  // 1 s: the echo window sits at 270 ms
   const int burstLen = 48000 / 20;  // 50 ms
   for (int i = 0; i < burstLen; ++i)
     v[static_cast<size_t>(i)] =
@@ -1263,19 +1373,19 @@ TEST(RackDelayTest, TwoXButtonDoublesDelayTime) {
   RackDelay d;
   d.prepare(kFs);
   RackDelay::Params p = d.params();
-  p.time2x = 1.0;  // 160 ms -> 320 ms
+  p.time2x = 1.0;  // 270 ms -> 540 ms
   d.setParams(p);
   auto in = burstThenSilence();
   in.resize(kFs);
   const auto out = rdEnginePipe(d, in);
   const int half = static_cast<int>(0.020 * kFs);
-  const int c320 = static_cast<int>(320.0 * kFs / 1000.0);
-  const int c160 = static_cast<int>(160.0 * kFs / 1000.0);
-  const float pk320 = windowPeak(out, c320 - half, c320 + half);
-  const float pk160 = windowPeak(out, c160 - half, c160 + half);
-  std::cout << "  [2x] pk320=" << pk320 << " pk160=" << pk160 << std::endl;
-  EXPECT_GT(pk320, 0.05f) << "2x echo missing at 320 ms";
-  EXPECT_LT(pk160, 0.02f) << "no echo should remain at the base 160 ms with 2x on";
+  const int c540 = static_cast<int>(540.0 * kFs / 1000.0);
+  const int c270 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
+  const float pk540 = windowPeak(out, c540 - half, c540 + half);
+  const float pk270 = windowPeak(out, c270 - half, c270 + half);
+  std::cout << "  [2x] pk540=" << pk540 << " pk270=" << pk270 << std::endl;
+  EXPECT_GT(pk540, 0.05f) << "2x echo missing at 540 ms";
+  EXPECT_LT(pk270, 0.02f) << "no echo should remain at the base 270 ms with 2x on";
 }
 
 // (2) 48k line-rate mode preserves high end: a 12 kHz tone's delayed peak is
@@ -1298,7 +1408,7 @@ TEST(RackDelayTest, Rate48PreservesHighEnd) {
   };
   const auto out24 = run(false);
   const auto out48 = run(true);
-  const int c = static_cast<int>(160.0 * kFs / 1000.0);
+  const int c = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 270 ms
   const int half = static_cast<int>(0.025 * kFs);
   const float p24 = windowPeak(out24, c - half, c + half);
   const float p48 = windowPeak(out48, c - half, c + half);
@@ -1308,7 +1418,7 @@ TEST(RackDelayTest, Rate48PreservesHighEnd) {
   EXPECT_GT(p48, 0.02f) << "48k 12 kHz echo below the nominal level";
 }
 
-// (3) 48k + 2x together: the echo lands at 2x the base time (320 ms), no
+// (3) 48k + 2x together: the echo lands at 2x the base time (540 ms), no
 // crash and no non-finite output (the buffers are sized for the 48k x 3000 ms
 // worst case, so the combined mode stays in bounds).
 TEST(RackDelayTest, Rate48WithTwoXNoOob) {
@@ -1316,18 +1426,18 @@ TEST(RackDelayTest, Rate48WithTwoXNoOob) {
   d.prepare(kFs);
   RackDelay::Params p = d.params();
   p.rate48 = 1.0;
-  p.time2x = 1.0;  // 160 ms -> 320 ms, at the 48 kHz line rate
+  p.time2x = 1.0;  // 270 ms -> 540 ms, at the 48 kHz line rate
   d.setParams(p);
   auto in = burstThenSilence();
   in.resize(kFs);
   const auto out = rdEnginePipe(d, in);
   for (float s : out)
     EXPECT_TRUE(std::isfinite(s)) << "48k+2x produced a non-finite sample";
-  const int c = static_cast<int>(320.0 * kFs / 1000.0);
+  const int c = static_cast<int>(540.0 * kFs / 1000.0);
   const int half = static_cast<int>(0.025 * kFs);
   const float pk = windowPeak(out, c - half, c + half);
-  std::cout << "  [48k+2x] pk320=" << pk << std::endl;
-  EXPECT_GT(pk, 0.05f) << "48k+2x echo missing at 320 ms";
+  std::cout << "  [48k+2x] pk540=" << pk << std::endl;
+  EXPECT_GT(pk, 0.05f) << "48k+2x echo missing at 540 ms";
 }
 
 // (4) modDepth > 0 makes the echo peak WANDER: the modulated echoes of a
@@ -1341,14 +1451,17 @@ TEST(RackDelayTest, ModDepthWandersPeakPosition) {
     RackDelay::Params p = d.params();
     p.modRate = rate;
     p.modDepth = depth;
+    // feedback = 0: the 0.30 factory default would add decaying echo trains
+    // whose peaks dominate echoPeakSample's window search and fake a spread.
+    p.feedback = 0.0;
     d.setParams(p);
     return rdEnginePipe(d, sig);
   };
-  // 1 Hz LFO (1000 ms period), depth 1.0 = +/-10% of 160 ms = +/-16 ms.
+  // 1 Hz LFO (1000 ms period), depth 1.0 = +/-10% of 270 ms = +/-27 ms.
   const auto outFlat = run(1.0, 0.0);
   const auto outMod = run(1.0, 1.0);
-  const int base = static_cast<int>(160.0 * kFs / 1000.0);
-  const int half = static_cast<int>(0.030 * kFs);
+  const int base = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 270 ms
+  const int half = static_cast<int>(0.040 * kFs);
   auto deviationSpread = [&](const std::vector<float>& out) {
     int mn = 1 << 30, mx = -(1 << 30), n = 0;
     for (int b = 0; b < 8; ++b) {
@@ -1372,6 +1485,200 @@ TEST(RackDelayTest, ModDepthWandersPeakPosition) {
   EXPECT_GT(sMod, static_cast<int>(0.010 * kFs))
       << "depth 1.0 should spread the echo peaks across the LFO period";
   EXPECT_GT(sMod, 3 * sFlat) << "modulated spread should exceed the flat spread";
+}
+
+// --- Mod-depth click regressions (2026-12 wave) -----------------------------
+// The modulated read used to quantize the wobbled offset with lround, so every
+// half-sample crossing of the LFO trajectory stepped the read point by a full
+// sample: a click train whose rate scales with depth (the "noise/click when
+// the mod depth is brought up" report). WetDelayBuffer::readTap now reads the
+// taps FRACTIONALLY (linear interpolation, the StudioDelay::readAt law) and
+// the depth glides on a 30 ms one-pole, so a depth drag no longer steps the
+// read offset either. Measured (4 s continuous 440 Hz sine, 0.5 amplitude;
+// click index = second-difference spikes > 4e-3, which a smooth sine never
+// produces -- its max |d2| is ~3e-5):
+//   pre-fix (48 kHz line, 160 ms default era): 2 spikes at depth 0, then
+//             3062/6133/12269 at depth 0.25/0.5/1.0 (0.5 Hz LFO);
+//             12242/24500 at depth 0.5/1.0 (1 Hz LFO).
+//   pre-fix (24 kHz line, measured 2026-12 wave): 381/740 at the FACTORY
+//             depth 0.05 (0.5/1 Hz), 1905..7632 at 0.25/0.5, 15250 at the
+//             (1 Hz, depth 1.0) corner.
+//   post-fix (48 kHz): 2/2/2/3 spikes at EVERY depth -- the depth-0 baseline.
+//   post-fix (24 kHz, the factory line): 2 spikes at the factory depth 0.05
+//             and at 0.25/0.5; ONE documented residual corner -- (1 Hz, depth
+//             1.0) measures 797 sub-threshold CURVATURE events (worst |d2|
+//             0.0092 ~ 2x the metric threshold; maxD1 stays at the smooth-signal
+//             slope 0.043, i.e. NO sample jumps -- not click-class). The
+//             triangle LFO's slope kinks plus the 24k->48k linear-upsample
+//             interpolation of the moving read point; 19x under the pre-fix
+//             15250 at the same corner.
+// The drag pin (24 depth steps of 512 samples, JuneChorus-sweep style):
+//   pre-fix : worst-step maxD1 = 0.523 (0.05 Hz) / 0.168 (1 Hz) -- the unglided
+//             depth step moved the read offset by (delay x step) samples at once.
+//   post-fix: 0.032 / 0.026 (270 ms factory default) -- the smooth-sine slope.
+namespace {
+
+// Count second-difference step discontinuities in a rendered depth-sweep.
+struct ModClickStats {
+  int d2Spikes = 0;
+  float maxD1 = 0.0f;
+  float worstD2 = 0.0f;  // largest |second difference| (click-magnitude probe)
+  bool allFinite = true;
+};
+
+ModClickStats modClickStats(double modRate, double modDepth, int totalMs,
+                            double rate48) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p = d.params();
+  p.modRate = modRate;
+  p.modDepth = modDepth;
+  p.rate48 = rate48;  // pin both internal line rates explicitly
+  d.setParams(p);
+  const int total = totalMs * 48;
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(total));
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (int off = 0; off < total; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock && off + i < total; ++i) {
+      const float s =
+          0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * (off + i) / kFs));
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  ModClickStats s;
+  for (float v : out) {
+    if (!std::isfinite(v))
+      s.allFinite = false;
+    s.maxD1 = std::max(s.maxD1, std::abs(v));
+  }
+  s.maxD1 = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i) {
+    const float d1 = std::abs(out[i] - out[i - 1]);
+    s.maxD1 = std::max(s.maxD1, d1);
+    if (i >= 2) {
+      const float d2 = std::abs(out[i] - 2.0f * out[i - 1] + out[i - 2]);
+      s.worstD2 = std::max(s.worstD2, d2);
+      if (d2 > 0.004f)
+        ++s.d2Spikes;
+    }
+  }
+  return s;
+}
+
+}  // namespace
+
+TEST(RackDelayTest, ModDepthIsClickFreeAtEveryDepth) {
+  // Steady depth at BOTH internal line rates: the fractional read keeps the
+  // click index at the depth-0 baseline at every depth up to 50%, and bounds
+  // the documented 24 kHz (1 Hz, depth 1.0) curvature residual (see the
+  // section comment: 797 sub-threshold events, worst |d2| 0.0092, no sample
+  // jumps; pre-fix 15250 at the same corner).
+  for (double rate48 : {0.0, 1.0}) {
+    const ModClickStats flat = modClickStats(0.5, 0.0, 4000, rate48);
+    ASSERT_TRUE(flat.allFinite);
+    for (double rate : {0.5, 1.0}) {
+      for (double depth : {0.05, 0.25, 0.5, 1.0}) {
+        const ModClickStats s = modClickStats(rate, depth, 4000, rate48);
+        std::cout << "  [mod-click] rate48=" << (int)rate48 << " rate=" << rate
+                  << " depth=" << depth << " spikes=" << s.d2Spikes
+                  << " worstD2=" << s.worstD2 << " maxD1=" << s.maxD1
+                  << std::endl;
+        EXPECT_TRUE(s.allFinite) << "non-finite output at rate48=" << rate48
+                                 << " rate=" << rate << " depth=" << depth;
+        const bool corner24k = (rate48 == 0.0 && rate == 1.0 && depth == 1.0);
+        if (corner24k) {
+          // The documented residual corner: curvature-scale events only.
+          EXPECT_LT(s.d2Spikes, 1200)
+              << "click train at the 24 kHz corner (" << s.d2Spikes
+              << " spikes; pre-fix 15250) -- the fractional read regressed";
+          EXPECT_LT(s.worstD2, 0.02f)
+              << "click-SIZED discontinuity at the 24 kHz corner (worst |d2|="
+              << s.worstD2 << ") -- expected curvature-scale (< 0.02)";
+        } else {
+          // Pre-fix: 381..24500 spikes (scales with depth and rate). Post-fix:
+          // 2..13 everywhere else.
+          EXPECT_LT(s.d2Spikes, 64)
+              << "click train at rate48=" << rate48 << " rate=" << rate
+              << " depth=" << depth << " (" << s.d2Spikes
+              << " spikes; depth-0 baseline=" << flat.d2Spikes
+              << ") -- the modulated read is stepping again";
+        }
+        EXPECT_LT(s.maxD1, 1.5f * flat.maxD1)
+            << "first-difference spike at rate48=" << rate48 << " rate=" << rate
+            << " depth=" << depth;
+      }
+    }
+  }
+}
+
+TEST(RackDelayTest, ModDepthDragIsClickFree) {
+  // Depth drag (0->1 in 24 x 512-sample steps): the 30 ms depth glide keeps
+  // every step below the smooth-sine slope. Pre-fix the unglided step moved
+  // the read offset by up to (delay x 1/23 x 0.10) samples at once:
+  // worst-step maxD1 measured 0.523 (0.05 Hz) / 0.168 (1 Hz).
+  for (double rate : {0.05, 1.0}) {
+    RackDelay d;
+    d.prepare(kFs);
+    RackDelay::Params base = d.params();
+    base.modRate = rate;
+    d.setParams(base);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    std::vector<float> all;
+    for (int off = 0; off < 2048; off += kBlock) {
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const float s =
+            0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * (off + i) / kFs));
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < kBlock; ++i)
+        all.push_back(buf.getSample(0, i));
+    }
+    float worst = 0.0f;
+    int worstStep = -1;
+    for (int step = 0; step < 24; ++step) {
+      RackDelay::Params p = base;
+      p.modDepth = static_cast<double>(step) / 23.0;
+      d.setParams(p);
+      float maxD1 = 0.0f;
+      float prev = all.empty() ? 0.0f : all.back();
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const int g = 2048 + step * kBlock + i;
+        const float s =
+            0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * g / kFs));
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < kBlock; ++i) {
+        const float v = buf.getSample(0, i);
+        maxD1 = std::max(maxD1, std::abs(v - prev));
+        prev = v;
+        all.push_back(v);
+      }
+      if (maxD1 > worst) {
+        worst = maxD1;
+        worstStep = step;
+      }
+    }
+    std::cout << "  [mod-drag] rate=" << rate << " worst-step maxD1=" << worst
+              << " at step=" << worstStep << std::endl;
+    for (float v : all)
+      ASSERT_TRUE(std::isfinite(v)) << "non-finite output during drag";
+    // Smooth 440 Hz sine slope is 0.029; pre-fix drag steps hit 0.523.
+    EXPECT_LT(worst, 0.06f)
+        << "drag step click at rate=" << rate << " (worst maxD1=" << worst
+        << " at step=" << worstStep << ") -- the depth glide is gone";
+  }
 }
 
 // (5) Max-time sanity: 1500 ms (the max base time) and 3000 ms (2x) delays
@@ -1409,7 +1716,11 @@ TEST(RackDelayTest, MaxTimeSanityNoOob) {
 
 // (6) Boot-param round-trip: a SAVED chain with non-default 2x / 48k / mod
 // values must carry them to the DSP on startup. The 2x button is the concrete
-// probe: with it on, the default 160 ms base time echoes at 320 ms.
+// probe: with it on, the default 270 ms base time echoes around 540 ms. The
+// window is a 500-620 ms BAND, not a 540 ms centre: the modDepth 0.5 wobble
+// (+/-5% of 540 ms = +/-27 ms) shifts the read point LATE during the burst's
+// read-out (the 1 Hz LFO sits at phase 0.54-0.59 then, lfo ~ +0.8 -> the echo
+// lands ~557-565 ms; measured envelope 560-620 ms).
 TEST(RackDelayTest, FullProcessorLoadedNonDefault2x48kModReachesDspOnBoot) {
   TONE3000Processor src;
   src.setPlayConfigDetails(2, 2, kFs, kBlock);
@@ -1430,14 +1741,70 @@ TEST(RackDelayTest, FullProcessorLoadedNonDefault2x48kModReachesDspOnBoot) {
   proc.prepareToPlay(kFs, kBlock);
   disableGate(proc);
   auto in = burstThenSilence();
-  in.resize(static_cast<size_t>(kFs) * 2);  // 2 s: the 320 ms echo is in range
+  in.resize(static_cast<size_t>(kFs) * 2);  // 2 s: the ~540 ms echo is in range
   const auto out = pipe(proc, in);
-  const int c = static_cast<int>(320.0 * kFs / 1000.0);
+  const int a = static_cast<int>(500.0 * kFs / 1000.0);
+  const int b = static_cast<int>(620.0 * kFs / 1000.0);
+  const float pk = windowPeak(out, a, b);
+  // The BASE 270 ms region must stay silent: 2x really doubled the time.
+  const int cBase = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
+  const float pkBase =
+      windowPeak(out, cBase - static_cast<int>(0.020 * kFs),
+                 cBase + static_cast<int>(0.020 * kFs));
+  std::cout << "  [boot-2x48kmod] pk500-620=" << pk
+            << " pkBase270=" << pkBase << std::endl;
+  EXPECT_GT(pk, 0.03f)
+      << "2x/48k/mod never reached the DSP on boot (no ~540 ms echo)";
+  EXPECT_LT(pkBase, 0.01f)
+      << "an echo remains at the base 270 ms -- the 2x button never reached "
+         "the DSP";
+}
+
+// (7) Factory-default round-trip (2026-12 defaults wave): a FRESH block's
+// defaults must survive a full save/load cycle unchanged -- Time 1 270 ms,
+// Time 2 513 ms, Time 3 743 ms, feedback 0.30, mod depth 0.05, and the
+// vint = 1 latch set (24k / 12-bit / 80 Hz), with the UI fields and the DSP
+// agreeing (the engine latch is a boot no-op because the default fidelity
+// fields already ARE the vintage preset -- see ChainBlock.h's house rule).
+TEST(RackDelayTest, FactoryDefaultsSurviveStateRoundTrip) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
+  // The loaded UI fields carry the factory defaults exactly.
+  auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackDelayTime, 260.0 / 1490.0);   // 270 ms
+  EXPECT_DOUBLE_EQ(block->rackDelayTime2, 503.0 / 1490.0);  // 513 ms
+  EXPECT_DOUBLE_EQ(block->rackDelayTime3, 733.0 / 1490.0);  // 743 ms
+  EXPECT_DOUBLE_EQ(block->rackDelayFeedback, 0.30);
+  EXPECT_DOUBLE_EQ(block->rackDelayModDepth, 0.05);
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);  // the latch's 24 kHz
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);    // the latch's 12-bit
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0);  // the latch's 80 Hz
+  EXPECT_DOUBLE_EQ(block->rackDelayNoise, 0.0);
+  // And the DSP agrees: the defaults produce the 270 ms echo on boot.
+  disableGate(proc);
+  auto in = burstThenSilence();
+  in.resize(static_cast<size_t>(kFs));  // 1 s: the 270 ms echo is in range
+  const auto out = pipe(proc, in);
+  const int c = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);
   const int half = static_cast<int>(0.020 * kFs);
   const float pk = windowPeak(out, c - half, c + half);
-  std::cout << "  [boot-2x48kmod] pk320=" << pk << std::endl;
+  std::cout << "  [defaults-roundtrip] pk270=" << pk << std::endl;
   EXPECT_GT(pk, 0.03f)
-      << "2x/48k/mod never reached the DSP on boot (no 320 ms echo)";
+      << "the factory defaults never reached the DSP on boot (no 270 ms echo)";
 }
 
 // --- TapeEcho Detune (DC offset on the delay-line read rate) ----------------
@@ -1704,9 +2071,9 @@ TEST(RackDelayTest, NoiseFullIsBitIdenticalToTpdfPath) {
       bufB.setSample(1, i, s);
     }
     a.processStereo(bufA.getReadPointer(0), bufA.getWritePointer(0),
-                    bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock, 160, 210);
+                    bufA.getReadPointer(1), bufA.getWritePointer(1), kBlock, 270, 210);
     b.processStereo(bufB.getReadPointer(0), bufB.getWritePointer(0),
-                    bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock, 160, 210);
+                    bufB.getReadPointer(1), bufB.getWritePointer(1), kBlock, 270, 210);
     for (int i = 0; i < kBlock; ++i) {
       outLA.push_back(bufA.getSample(0, i));
       outRA.push_back(bufA.getSample(1, i));

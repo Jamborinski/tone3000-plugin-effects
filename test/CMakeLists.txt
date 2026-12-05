@@ -36,6 +36,8 @@ target_sources(DspTests PRIVATE
     src/dual_mono_tests.cpp
     src/duplicate_tests.cpp
     src/effect_tests.cpp
+    src/uni_mod_tests.cpp
+    src/uni_mod_drama_probe.cpp
     src/studio_chorus_tests.cpp
     src/spring_full_family.cpp
     src/reverb_ceiling_p0_tests.cpp
@@ -116,6 +118,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/cabinet/IRCabinet.cpp
     ../plugin/src/effects/chorus/Chorus.cpp
     ../plugin/src/effects/chorus/StudioChorus.cpp
+    ../plugin/src/effects/unimod/UniMod.cpp
     ../plugin/src/effects/delay/Delay.cpp
     ../plugin/src/effects/studio_delay/StudioDelay.cpp
     ../plugin/src/effects/overdrive/Overdrive.cpp
@@ -232,6 +235,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbdchorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/unimod
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/reverb

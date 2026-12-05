@@ -240,6 +240,13 @@ public:
       which the block owns. */
   juce::var loadConvIr(const std::string& blockId, const juce::File& file);
 
+  // Test-only: land a Convolution block's PENDING coalesced kernel rebuild
+  // (the A6 drag-settle timer, kRebuildSettleMs) synchronously, so a test
+  // render sees the edited kernel without pumping the message loop past the
+  // settle window. No-op for non-convolver / unknown blocks or when nothing
+  // is pending. Message thread (same contract as loadConvIr).
+  void flushConvRebuildForTest(const std::string& blockId);
+
   // Cabinet block: load an IR file into one of its two slots (0 = A, 1 = B).
   // Same contract as loadConvIr (message thread, takes chainMutex itself,
   // synchronous build, no history push). Returns { blockId, slot, irName,

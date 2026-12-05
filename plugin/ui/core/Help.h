@@ -77,6 +77,8 @@ enum class Key {
   addEffectsCatAmp,
   // Studio Chorus (the 10-knob studio chorus engine)
   addEffectStudioChorus, effectStudioChorus, studioChorusMode, studioChorusRate, studioChorusDepth, studioChorusOffset, studioChorusWidth, studioChorusColor, studioChorusTone, studioChorusInput, studioChorusOutput, studioChorusDelay, studioChorusHpf, studioChorusPan,
+  // Uni-Mod (the optical phase-modulation swirl)
+  addEffectUniMod, effectUniMod, uniModMode, uniModSpeedDiv2, uniModBig, uniModSpeed, uniModIntensity, uniModSwirl, uniModDrive, uniModMatch, uniModTone, uniModFeedback, uniModSpread, uniModWidth,
 };
 
 // The (touch-reworded when applicable) copy for a key.

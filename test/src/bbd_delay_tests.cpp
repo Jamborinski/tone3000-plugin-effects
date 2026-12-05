@@ -7,6 +7,7 @@
 #include "BbdDelay.h"
 #include "ChainBlock.h"
 #include "Processor.h"
+#include "model/ChainState.h"
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -15,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <memory>
 #include <vector>
 
@@ -97,8 +99,9 @@ float peak(const std::vector<float>& v, int from = 0) {
 }
 
 // P17: REPEAT-PRESENCE GATE (catches the "unit tests pass, no repeats in the
-// real chain" trap). User's dead settings: Mix 100%, Time 50%, Fb 74%,
-// Tone 50%, ModRate/Mod 50%, Dirt 0%. A short impulse must produce a clear
+// real chain" trap). User's dead settings: Time 50%, Fb 74%,
+// Tone 50%, ModRate/Mod 50%, Dirt 0% (engine-direct: the block Mix is not an
+// engine param and plays no part here). A short impulse must produce a clear
 // first-echo peak at t ≈ delay, a decaying SECOND peak at t ≈ 2·delay (the
 // feedback repeat), and a near-silent pre-echo region (a real delay, not a
 // dry passthrough). At Time=0.25 the engine delays 0.25·2·48000 = 24000
@@ -108,11 +111,14 @@ TEST(BbdDelayTest, ImpulseProducesRepeatingEchoes) {
   d.prepare(kFs);
   BbdDelay::Params p;
   p.time = 0.25;     // → 0.25 s = 12000 samples at 48 kHz
-  p.feedback = 0.74; // → loop gain = 0.74·0.95·damping(tone)·biquad
+  p.feedback = 0.74; // → loop gain = 0.74·0.99 cap · LPF damper bank(tone) (P2: Fb owns decay)
   p.tone = 0.5;
   p.modRate = 0.5;
   p.modDepth = 0.5;
   p.width = 0.5;
+  p.grain = 1.0;     // the user's dead settings predate the grain=0 factory
+                     // default; pinned so the measured thresholds below keep
+                     // their grain=1 (write allpass + S&H) read-path character
   p.dirt = 0.0;
   d.setParams(p);
 
@@ -148,8 +154,9 @@ TEST(BbdDelayTest, ImpulseProducesRepeatingEchoes) {
       << "pre-echo region is not near-silent -- dry passthrough, not a delay";
 
   // 2. A clear first-echo peak at t ≈ delay, at a NOMINAL wet level (the wet
-  //    trim sits at ~×1.8, not the old ×8 boost, so the single-pass echo is
-  //    modest; sustained material builds it up via the repeat train).
+  //    trim sits at ×0.85 since the P1 windowed-sinc read landed near 0 dB,
+  //    so the single-pass echo ≈ input level; sustained material builds it up
+  //    via the repeat train).
   const float firstPeak = windowPeak(d1);
   EXPECT_GT(firstPeak, 0.01f)
       << "no first echo at t≈delay -- the repeats are missing";
@@ -178,8 +185,8 @@ TEST(BbdDelayTest, ChainBlockMirrorOrderFeedsEngine) {
   // it overflows the 8 MB default test-thread stack.
   static ChainBlock block("test-bbd", ChainBlockType::EFFECT);
   block.effectKind = EffectKind::BbdDelay;
-  // The user's dead settings (Mix 100% is the block's house mix, not an
-  // engine param).
+  // The user's dead settings (the block Mix is not an engine param and plays
+  // no part in this engine-direct mirror test).
   block.bbdDelayTime = 0.25;
   block.bbdDelayFeedback = 0.74;
   block.bbdDelayTone = 0.5;
@@ -245,8 +252,9 @@ TEST(BbdDelayTest, ChainBlockMirrorOrderFeedsEngine) {
 // live chain, exactly as the user's standalone drives it. The block is added
 // through the exact UI path (addEffectBlock -> setBlockParam for each knob,
 // the user's dead settings: Time 50%, Fb 74%, Tone/ModRate/Mod 50%, Width
-// 50%, Dirt 0%; addEffectBlock already lands BbdDelay at Mix 100%), then an
-// impulse + silence is fed through processBlock() the way the host's audio
+// 50%, Grain 100%, Dirt 0%; the factory Mix default is now 0.5 and Grain 0%,
+// so this wet-only measurement scenario pins mix=1.0 + grain=1.0 explicitly),
+// then an impulse + silence is fed through processBlock() the way the host's audio
 // thread drives the plugin (processBlock IS the audio-thread entry point for
 // this processor -- it runs synchronously on the passed buffer; the only
 // internal thread is the model loadingThreadPool), and the OUTPUT buffer the
@@ -315,14 +323,20 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
   }
 
   // The user's chain: one BBD Delay on the left lane, user's knob values,
-  // through the exact UI path (addEffectBlock -> setBlockParam per knob;
-  // addEffectBlock already lands BbdDelay at Mix 100%).
+  // through the exact UI path (addEffectBlock -> setBlockParam per knob).
+  // Fresh blocks land at the factory Mix 0.5 (user wave-3 default); this
+  // gate measures the WET-only repeat train, so mix is pinned to 1.0 here
+  // (the scenario was measured at the then-house Mix 100%). Grain is pinned
+  // to 1.0 for the same reason: the user's dead settings predate the
+  // grain=0 factory default, and the level band below was measured with the
+  // grain=1 write allpass + S&H smearing.
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, kFs, 512);
   proc.prepareToPlay(kFs, 512);
   disableGate(proc);
   const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
   ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(proc.setBlockParam(id, "mix", 1.0));
   const struct {
     const char* param;
     double value;
@@ -333,6 +347,7 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
       {"bbdDelayModRate", 0.5},
       {"bbdDelayModDepth", 0.5},
       {"bbdDelayWidth", 0.5},
+      {"bbdDelayGrain", 1.0},
       {"bbdDelayDirt", 0.0},
   };
   for (const auto& k : userKnobs)
@@ -360,26 +375,30 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
             << " first/input=" << juce::Decibels::gainToDecibels(first / kImpulse) << " dB"
             << " second/first=" << (first > 0.0f ? second / first : 0.0f) << std::endl;
 
-  // Wet-only block at Mix 100%: the pre-echo region must be near-silent
-  // (NOT a dry passthrough), a clear first echo at t≈delay, and a
+  // Wet-only block (mix pinned to 1.0 above): the pre-echo region must be
+  // near-silent (NOT a dry passthrough), a clear first echo at t≈delay, and a
   // feedback-scaled second echo at t≈2·delay.
   //
-  // LEVEL NOTE (measured 2026-11-26, gate disabled, nominal wet trim ×1.8):
-  // the wet is the echo copy the house Mix blends against the dry signal, so
-  // it sits at a NOMINAL level, not a boost. A single-pass first echo lands at
-  // ≈ −24 dB rel input; a sustained signal builds to ≈ 0.8 peak via the
-  // decaying repeat train (the old ×8 boost drove that to 3.7 and clipped).
-  // second/first ≈ 0.11 matches the engine's Fb-scaled decay.
+  // LEVEL NOTE (measured 2026-12-04, gate disabled, P1/P2/P3 wave, wet trim
+  // ×0.85): the wet is the echo copy the house Mix blends against the dry
+  // signal, so it sits at a NOMINAL level, not a boost. The read path is now
+  // a near-0 dB windowed-sinc pair, so a single-pass TONAL echo lands at
+  // ≈ −1.4 dB rel input; this IMPULSE measurement lands at ≈ −13.9 dB because
+  // the impulse peak smears through the 64-tap read + the grain=1 write
+  // allpass + the S&H hold (peak, not energy). The old ×1.8 trim existed only
+  // to compensate the measured lobe's ≈ −19 dB of darkness (measured −24 dB rel
+  // input back then); the old ×8 boost drove the sustained build to 3.7 and
+  // clipped. second/first ≈ 0.65 matches the Fb-scaled per-pass decay.
   const float firstDb = juce::Decibels::gainToDecibels(first / kImpulse);
   EXPECT_LT(prePeak, 0.02f)
       << "full processor: pre-echo region not near-silent -- wet missing or dry leaking";
   EXPECT_GT(first, 1e-4f * kImpulse)
       << "full processor: NO first echo at t≈500 ms -- the repeats the user cannot hear";
-  // Nominal-wet check: the single-pass first echo sits in the unboosted band
-  // (−32..−16 dB). The old ×8 boost landed it at ≈ −11 dB (too loud); the
-  // pre-boost inaudible level was ≈ −28 dB. We must sit between.
-  EXPECT_GT(firstDb, -32.0f) << "first echo below the nominal floor: " << firstDb << " dB";
-  EXPECT_LT(firstDb, -16.0f) << "first echo boosted above the nominal band: " << firstDb << " dB";
+  // Nominal-wet check: the impulse-measured first echo sits in the unboosted
+  // band (−20..−8 dB; measured −13.9). The band replaced the old (−32,−16)
+  // pin, which was calibrated to the dark measured read lobe at the ×1.8 trim.
+  EXPECT_GT(firstDb, -20.0f) << "first echo below the nominal floor: " << firstDb << " dB";
+  EXPECT_LT(firstDb, -8.0f) << "first echo boosted above the nominal band: " << firstDb << " dB";
   EXPECT_GT(second, 1e-4f * kImpulse)
       << "full processor: no feedback repeat at t≈1000 ms";
   EXPECT_GT(second, 0.01f * first)
@@ -400,15 +419,19 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
 // stereo knobs):
 //   time      -> first-echo position (ms), 0%≈0 ms vs 100%≈2000 ms
 //   feedback  -> tail RMS after the last direct echo has rung out
-//   tone      -> tail RMS after the input stops: the biquad damping bank
-//                sits in the FEEDBACK path (damping 0.3@tone=0 ->
-//                0.05@tone=1), so the loop gain / tail decay is the
-//                knob's measurable effect (a filter on a single tone cannot
-//                add highs; the steady-state level moves only -0.4%)
-//   modRate   -> far-sideband power (1880/2880 Hz bins vs the 440 Hz bin):
-//                the wobble's TOTAL power is rate-independent, so only its
-//                SPECTRAL PLACEMENT sees the rate (step-hold@200 smp has
-//                sinc² nulls every 240 Hz; per-sample updates are broadband)
+//   tone      -> tail RMS after the input stops: the LPF damper bank (Tone =
+//                brightness: 400 Hz@tone=0 -> 12 kHz@tone=1) sits in the
+//                FEEDBACK path, so the loop gain / tail decay is the knob's
+//                measurable effect (a filter on a single tone cannot add
+//                highs). P3 wave: the ratio direction INVERTED vs the old
+//                damping scalar -- bright (12 kHz loop LPF) rings LONGER than
+//                dark (400 Hz damps 440/880/1320 every pass).
+//   modRate   -> wow-sideband power (440±8 Hz bins vs the 440 Hz carrier):
+//                P5 made the slow 0.5..8 Hz wow the DOMINANT warble layer, so
+//                the knob's spectral placement is NEXT TO the carrier, not far
+//                from it (the old far-sideband 1880/2880 metric pinned the
+//                step-held LFSR spectrum -- see the modRate block for the
+//                contract change)
 //   modDepth  -> wobble DEPTH: spread (std) of the 440 Hz-demodulated read
 //                offset (25 ms integer-cycle window; smoothed spread)
 //   width     -> Haas-lane desync in stereo-chain mode: each lane runs its
@@ -461,8 +484,9 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   };
 
   // Fresh processor per render: P19's exact pipe (512-sample blocks through
-  // processBlock), gate disabled, BbdDelay added through the UI path (lands
-  // at Mix 100% = wet-only), all 8 knobs set via setBlockParam.
+  // processBlock), gate disabled, BbdDelay added through the UI path with mix
+  // pinned to 1.0 (wet-only measurement scenario -- the factory Mix default
+  // is now 0.5), all 8 knobs set via setBlockParam.
   auto renderProc = [&](const Knobs& k, const std::vector<float>& inL,
                         const std::vector<float>& inR) {
     TONE3000Processor proc;
@@ -478,6 +502,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
       const char* param;
       double value;
     } table[] = {          // one setBlockParam call per engine knob
+        {"mix", 1.0},  // wet-only measurement scenario (factory default is 0.5)
         {"bbdDelayMode", static_cast<double>(k.mode)},
         {"bbdDelayTime", k.time},
         {"bbdDelayFeedback", k.feedback},
@@ -490,6 +515,18 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
     };
     for (const auto& t : table)
       EXPECT_TRUE(proc.setBlockParam(id, t.param, t.value)) << t.param;
+
+    // The mix write ramps mixSmoother from the 0.5 factory landing to 1.0
+    // over the 0.05 s house smoothing; a silent pre-roll lets it settle so
+    // the wet-only measurement windows below never see the dry ramp.
+    {
+      juce::AudioBuffer<float> pre(2, 512);
+      juce::MidiBuffer noMidi;
+      for (int i = 0; i < 16; ++i) {  // 16 x 512 = 0.17 s > the 0.05 s ramp
+        pre.clear();
+        proc.processBlock(pre, noMidi);
+      }
+    }
 
     std::vector<float> outL(inL.size(), 0.0f), outR(inL.size(), 0.0f);
     juce::AudioBuffer<float> buf(2, 512);
@@ -522,23 +559,22 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
       acc += static_cast<double>(v[i]) * v[i];
     return std::sqrt(acc / std::max(1, b - a));
   };
-  // Far-sideband wobble metric for the modRate sweep: the read-offset
-  // wobble o(t) FM-spreads the 440 Hz tone into sidebands at 440±f weighted
-  // by o(t)'s power spectrum S_o(f). A step-hold process updated every 200
-  // samples (rate=0) has S_o nulls every 240 Hz (sinc² decay: ~1/36 at
-  // 1440 Hz, ~1/103 at 2440 Hz); a per-sample update (rate=100) is
-  // broadband, so the FAR sidebands (1880/2880 Hz = 440+1440/440+2440) are
-  // ~30x stronger. Total wobble power is rate-independent, so a plain
-  // out-of-bin ratio (or the MA-smoothed demod velocity) cannot see the
-  // rate -- only the placement can.
-  auto farSide = [](const std::vector<float>& v, int a, int b) {
+  // Wow-sideband metric for the modRate sweep (P5 CONTRACT CHANGE -- the old
+  // farSide metric is gone; see the modRate block for the full rationale).
+  // The dominant warble is now a slow sine at f_wow = 0.5 + 7.5·modRate Hz,
+  // which FM-places sidebands at 440±f_wow. At modRate=100% f_wow=8 Hz ->
+  // sidebands at 432/448 Hz, exactly ±6 rectangular-window bins from the
+  // carrier over a 36000-sample window (orthogonal: zero carrier leakage into
+  // the sideband bins). At modRate=0% the wow sits at 0.5 Hz (inside the
+  // carrier bin), so 432/448 see only the small slew-limited jitter floor.
+  auto wowSide = [](const std::vector<float>& v, int a, int b) {
     const int n = b - a;
     const float* p = v.data() + a;
     const double ref = goertzelPower(p, static_cast<size_t>(n), 440.0);
     if (ref < 1e-12)
       return 0.0;
-    return (goertzelPower(p, static_cast<size_t>(n), 1880.0) +
-            goertzelPower(p, static_cast<size_t>(n), 2880.0)) / ref;
+    return (goertzelPower(p, static_cast<size_t>(n), 432.0) +
+            goertzelPower(p, static_cast<size_t>(n), 448.0)) / ref;
   };
 
   auto firstAbove = [](const std::vector<float>& v, double thr, int a, int b) {
@@ -618,7 +654,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
     }
     return std::make_pair(std::sqrt(vs / off.size()), std::sqrt(vv / off.size()));
   };
-  std::cout << "--- BbdDelay per-knob liveness (real processor, gate off, Mix 100%) ---" << std::endl;
+  std::cout << "--- BbdDelay per-knob liveness (real processor, gate off, mix pinned 1.0) ---" << std::endl;
 
   // --- time: first-echo position (ms) ---
   {
@@ -658,11 +694,14 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
     EXPECT_GT(t1, 10.0 * std::max(t0, 1e-6)) << "feedback: 100% must out-ring 0% by a wide margin";
   }
 
-  // --- tone: the biquad damping bank sits in the FEEDBACK path (damping
-  //     0.3 at tone=0 -> 0.05 at tone=1), so the loop gain -- and therefore
+  // --- tone: the LPF damper bank sits in the FEEDBACK path (Tone =
+  //     brightness: 400 Hz lowpass at tone=0 -> 12 kHz at tone=1, RBJ
+  //     Butterworth). The loop gain at the tone's harmonics -- and therefore
   //     the TAIL DECAY after the input stops -- is the knob's measurable
-  //     effect (a filter applied to a single tone cannot add highs, and the
-  //     steady-state level barely moves: measured -0.4%). ---
+  //     effect. P3 wave: the old damping scalar (0.3..0.05) is GONE (P2: the
+  //     Fb knob owns the decay), so the direction INVERTS vs the old test --
+  //     bright (tone=1, 12 kHz loop LPF) rings LONGER than dark (tone=0,
+  //     400 Hz damps 440/880/1320 Hz every pass). ---
   {
     Knobs k0, k1;
     k0.tone = 0.0; k1.tone = 1.0;
@@ -673,31 +712,52 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
     const double l1 = rms(b.first, kSettle, kToneLen);
     const double t0 = rms(a.first, 128000, kTotal);
     const double t1 = rms(b.first, 128000, kTotal);
-    const double ratio = t0 / std::max(t1, 1e-9);
-    report("tone", "tail-rms", t0, t1, t1 - t0, fin, ratio > 2.0);
-    std::cout << "    tone tail RMS (feedback damping 0.3@0% -> 0.05@100%): 0% -> " << t0
-              << ", 100% -> " << t1 << "  ratio(0/100)=" << ratio
+    const double ratio = t1 / std::max(t0, 1e-9);
+    report("tone", "tail-rms", t0, t1, t1 - t0, fin, ratio > 1.5);
+    std::cout << "    tone tail RMS (LPF bank 400 Hz@0% -> 12 kHz@100%): 0% -> " << t0
+              << ", 100% -> " << t1 << "  ratio(100/0)=" << ratio
               << "; settled RMS " << l0 << " -> " << l1 << std::endl;
     EXPECT_TRUE(fin);
-    EXPECT_GT(ratio, 2.0)
-        << "tone knob: 0% (strong damping = stronger loop) must ring out meaningfully longer than 100%";
+    // Measured 1.89 (2026-12-04, P3 wave). The ideal per-pass model predicts a
+    // larger ratio (~12x: LPF 0.63/pass dark vs ~1.0 bright over ~5.5 repeats
+    // in the window), but the tail window also carries the dispersed echo
+    // skirts and the tone-stop transient's echoes, which compress the visible
+    // difference. The gate pins a clearly measurable bright-vs-dark tail.
+    EXPECT_GT(ratio, 1.5)
+        << "tone knob: 100% (bright, 12 kHz loop LPF) must ring meaningfully longer than 0% (dark, 400 Hz)";
   }
 
-  // --- modRate: wobble RATE = far-sideband power (see farSide above) ---
+  // --- modRate: wobble RATE (P5 CONTRACT CHANGE, documented loudly) ---
+  // The engine's warble was re-layered (P5): a slow continuous wow (sine,
+  // 0.5..8 Hz mapped from modRate, up to ~2.2 smp) is now the DOMINANT layer,
+  // with the measured step-held LFSR kept only as a small slew-limited fast-jitter
+  // layer. A slow LFO places its FM sidebands NEXT TO the carrier
+  // (440±f_wow), so the OLD far-sideband gate (energy at 1880/2880 Hz vs 440,
+  // ratio > 10) -- which was pinned to the step-hold process's sinc²-null
+  // spectrum and measured FAR spectral placement -- no longer tracks the knob
+  // and has been REPLACED by the wow-sideband ratio (see wowSide above):
+  // sideband power at 440±8 Hz (where f_wow lands at modRate=100%) over the
+  // carrier bin. modRate=0% puts its wow at 0.5 Hz (unresolvable from the
+  // carrier; the ±8 Hz bins see only jitter), so the ratio must be large at
+  // 100% and small at 0%. The absolute floor (1e-4) pins that a real wow is
+  // present, not just a ratio artifact. ---
   {
     Knobs k0, k1;
     k0.modRate = 0.0; k1.modRate = 1.0;
     const auto a = renderProc(k0, pureTone, pureTone);
     const auto b = renderProc(k1, pureTone, pureTone);
     const bool fin = allFinite(a.first, a.second) && allFinite(b.first, b.second);
-    const double f0 = farSide(a.first, kSettle, kToneLen);
-    const double f1 = farSide(b.first, kSettle, kToneLen);
-    report("modRate", "far-sideband", f0, f1, f1 - f0, fin, f1 > 10.0 * std::max(f0, 1e-9));
-    std::cout << "    modRate far sidebands (1880+2880 Hz) / 440 Hz bin: 0% -> " << f0
+    const double f0 = wowSide(a.first, kSettle, kToneLen);
+    const double f1 = wowSide(b.first, kSettle, kToneLen);
+    report("modRate", "wow-sideband(440±8Hz)", f0, f1, f1 - f0, fin,
+           f1 > 10.0 * std::max(f0, 1e-9) && f1 > 1e-4);
+    std::cout << "    modRate wow sidebands (432+448 Hz) / 440 Hz bin: 0% -> " << f0
               << ", 100% -> " << f1 << "  ratio=" << (f0 > 1e-12 ? f1 / f0 : 0.0) << std::endl;
     EXPECT_TRUE(fin);
+    EXPECT_GT(f1, 1e-4)
+        << "modRate=100: the 8 Hz wow must put real sideband energy at 440±8 Hz (absolute wow floor)";
     EXPECT_GT(f1, 10.0 * std::max(f0, 1e-9))
-        << "modRate knob: 100% (per-sample updates) must put meaningfully more wobble power in the far sidebands than 0% (200-sample updates)";
+        << "modRate knob: 100% (8 Hz wow) must put meaningfully more sideband energy near the carrier than 0% (0.5 Hz wow)";
   }
 
   // --- modDepth: wobble DEPTH = spread of the demodulated read offset
@@ -733,7 +793,8 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   //     ~0.5 ms L/R split at 48 kHz), so L and R genuinely differ. ---
   {
     // Stereo-chain pipe: fresh processor, stereo mode on, one BbdDelay per
-    // lane (the UI path; Mix 100%), all 9 knobs via setBlockParam on BOTH
+    // lane (the UI path; mix pinned to 1.0 wet-only -- the factory Mix
+    // default is now 0.5), all 9 knobs via setBlockParam on BOTH
     // lane ids, an identical tone fed to L and R.
     auto renderStereo = [&](const Knobs& k) {
       TONE3000Processor proc;
@@ -751,6 +812,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
         const char* param;
         double value;
       } table[] = {          // one setBlockParam call per engine knob
+          {"mix", 1.0},  // wet-only measurement scenario (factory default is 0.5)
           {"bbdDelayMode", static_cast<double>(k.mode)},
           {"bbdDelayTime", k.time},
           {"bbdDelayFeedback", k.feedback},
@@ -764,6 +826,15 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
       for (const std::string& id : {idL, idR}) {
         for (const auto& t : table)
           EXPECT_TRUE(proc.setBlockParam(id, t.param, t.value)) << t.param;
+      }
+      // Silent pre-roll: let the mix 0.5 -> 1.0 write settle (see renderProc).
+      {
+        juce::AudioBuffer<float> pre(2, 512);
+        juce::MidiBuffer noMidi;
+        for (int i = 0; i < 16; ++i) {
+          pre.clear();
+          proc.processBlock(pre, noMidi);
+        }
       }
       std::vector<float> outL(kTotal, 0.0f), outR(kTotal, 0.0f);
       juce::AudioBuffer<float> buf(2, 512);
@@ -1229,7 +1300,7 @@ TEST(BbdDelayTest, ReadPathUnityGain) {
   coeffs.buildAll();
 
   bbd::DelayKernel kernel;
-  kernel.prepare(coeffs.fir, coeffs.post);
+  kernel.prepare(coeffs.fir);  // P9: the identity 16-tap post-filter is gone
 
   // Fill the delay line with a constant 1.0.
   for (int i = 0; i < bbd::kDelayLineSize; ++i)
@@ -1244,18 +1315,58 @@ TEST(BbdDelayTest, ReadPathUnityGain) {
 }
 
 // P14: biquad bank stability — impulse response must decay for ALL 16 indices.
+// Re-pinned for the P3 wave: the bank is now 16 RBJ Butterworth lowpass
+// entries sweeping geometrically 400 Hz -> 12 kHz (Tone = brightness). On top
+// of the decay gate, the analytic properties the OLD tan-based RHP-zero bank
+// violated are now pinned: (a) a real lowpass corner (-3.01 dB) at each
+// entry's fc, (b) strictly monotonic brightness -- |H(6 kHz)| increases with
+// index (the old bank folded w0 >= 90° via w0 = |π - w0| into 7 distinct
+// filters behind 16 indices), (c) no resonance near Nyquist -- |H(20 kHz)| at
+// least 6 dB below |H(500)| (the old bank's poles sat at z = -a1: +17.7 dB at
+// 23 kHz, a 2.29x Nyquist loop gain once the read FIR was fixed).
 TEST(BbdDelayTest, BiquadBankStabilityAll16) {
   bbd::BiquadBankCoeffs coeffs;
-  coeffs.build();
+  coeffs.build();  // 48 kHz default
 
+  auto mag = [](const bbd::BiquadBankCoeffs::Biquad& q, double f) {
+    const std::complex<double> z = std::exp(std::complex<double>(0.0, -2.0 * M_PI * f / 48000.0));
+    const std::complex<double> zi = 1.0 / z;
+    const std::complex<double> num(static_cast<double>(q.b0) + static_cast<double>(q.b1) * zi +
+                                   static_cast<double>(q.b2) * zi * zi);
+    const std::complex<double> den(1.0 + static_cast<double>(q.a1) * zi +
+                                   static_cast<double>(q.a2) * zi * zi);
+    return std::abs(num / den);
+  };
+
+  double prev6k = -1.0;
   for (int i = 0; i < bbd::kBiquadBankSize; ++i) {
+    // (a) corner gain: an RBJ Butterworth LPF sits at -3.01 dB at fc.
+    const double fc = bbd::BiquadBankCoeffs::kFcMinHz *
+                      std::pow(bbd::BiquadBankCoeffs::kFcMaxHz / bbd::BiquadBankCoeffs::kFcMinHz,
+                               static_cast<double>(i) / (bbd::kBiquadBankSize - 1));
+    const double cornerDb = 20.0 * std::log10(std::max(mag(coeffs.bank[i], fc), 1e-12));
+    EXPECT_GT(cornerDb, -3.5) << "biquad[" << i << "] corner gain " << cornerDb << " dB (fc=" << fc << ")";
+    EXPECT_LT(cornerDb, -0.5) << "biquad[" << i << "] is not a lowpass corner: " << cornerDb << " dB";
+
+    // (b) monotonic brightness.
+    const double m6k = mag(coeffs.bank[i], 6000.0);
+    EXPECT_GT(m6k, prev6k)
+        << "biquad[" << i << "] |H(6 kHz)|=" << m6k << " not monotonic vs previous " << prev6k;
+    prev6k = m6k;
+
+    // (c) no resonance near Nyquist.
+    const double hf = mag(coeffs.bank[i], 20000.0);
+    const double lf = mag(coeffs.bank[i], 500.0);
+    EXPECT_LT(hf, lf * 0.5)
+        << "biquad[" << i << "] HF resonance: |H(20 kHz)|=" << hf << " vs |H(500)|=" << lf;
+
+    // Original decay gate: impulse, then 2000 samples of silence.
     bbd::Biquad biquad;
     biquad.setCoeffs(coeffs.bank[i].b0, coeffs.bank[i].b1,
                      coeffs.bank[i].b2, coeffs.bank[i].a1,
                      coeffs.bank[i].a2);
     biquad.reset();
 
-    // Feed an impulse, then 2000 samples of silence.
     float y = biquad.process(1.0f);
     for (int n = 0; n < 2000; ++n)
       y = biquad.process(0.0f);
@@ -1266,6 +1377,499 @@ TEST(BbdDelayTest, BiquadBankStabilityAll16) {
     EXPECT_TRUE(std::isfinite(y))
         << "biquad[" << i << "] produces non-finite output";
   }
+}
+
+// P25 (P1 pin): the 64-tap read pair is a proper windowed-sinc fractional-
+// delay filter, not a lowpass lobe. Analytic 64-tap DTFT of set0/set1 and the
+// frac blend: |H| within ~1 dB of unity across the audio band at EVERY frac
+// (the old measured read lobe measured -12.3 dB @1 kHz, -24.5 @4 kHz, -30.1 @8 kHz
+// -- the root cause of the -30 dB/repeat echo darkness; fails pre-fix by
+// ~29 dB at 8 kHz).
+TEST(BbdDelayTest, FirReadPairIsFlatFractionalDelay) {
+  bbd::CoeffStore coeffs;
+  coeffs.buildAll();
+  const auto magDb = [](const float* h, double f) {
+    double re = 0.0, im = 0.0;
+    for (int n = 0; n < bbd::kFirTaps; ++n) {
+      const double a = -2.0 * M_PI * f * n / 48000.0;
+      re += h[n] * std::cos(a);
+      im += h[n] * std::sin(a);
+    }
+    return 20.0 * std::log10(std::max(std::sqrt(re * re + im * im), 1e-12));
+  };
+  for (double frac : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+    float blend[bbd::kFirTaps];
+    for (int n = 0; n < bbd::kFirTaps; ++n)
+      blend[n] = static_cast<float>((1.0 - frac) * coeffs.fir.set0[n] +
+                                    frac * coeffs.fir.set1[n]);
+    EXPECT_GT(magDb(coeffs.fir.set0, 500.0), -1.0) << "set0 passband droop (frac=" << frac << ")";
+    EXPECT_GT(magDb(coeffs.fir.set1, 500.0), -1.0) << "set1 passband droop (frac=" << frac << ")";
+    EXPECT_GT(magDb(blend, 500.0), -1.0) << "blend passband droop (frac=" << frac << ")";
+    EXPECT_GT(magDb(blend, 8000.0), -2.5) << "blend 8 kHz droop (frac=" << frac << ")";
+    EXPECT_GT(magDb(blend, 12000.0), -4.5) << "blend 12 kHz droop (frac=" << frac << ")";
+    EXPECT_NEAR(magDb(blend, 0.0), 0.0, 0.05) << "blend DC gain drift (frac=" << frac << ")";
+  }
+}
+
+// P26 (P2 pin): at the USER's feedback (Fb 74%, Tone 50%, Time 25%) the repeat
+// train must carry >= 4 audible repeats (-34 dB rel the first echo's window
+// RMS) inside 5 repeat periods. Pre-fix the damping scalar
+// (0.3 - 0.25·tone = 0.175 at tone 0.5) multiplied into the loop and the
+// -12 dB read lobe killed the train after ~2-3 repeats (measured -18.7 dB per
+// repeat broadband, ~3 audible); post-fix the Fb knob owns the decay
+// (~0.73/pass = -2.8 dB) and ~12 repeats clear the gate.
+TEST(BbdDelayTest, RepeatTrainIsLongAtUserFeedback) {
+  BbdDelay d;
+  d.prepare(kFs);
+  BbdDelay::Params p;
+  p.time = 0.25;      // 24000-sample delay (0.5 s)
+  p.feedback = 0.74;  // the user's Fb
+  p.tone = 0.5;
+  p.modRate = 0.5;
+  p.modDepth = 0.5;
+  p.width = 0.5;
+  p.grain = 0.7;
+  p.dirt = 0.0;
+  d.setParams(p);
+  const auto in = burstThenSilence(0.8f, 2048, 130000);  // carries 5 repeats
+  const auto out = render(d, in);
+  ASSERT_EQ(out.size(), in.size());
+  const int kDly = 24000;
+  auto winRms = [&](int center) {
+    double acc = 0.0;
+    int cnt = 0;
+    for (int i = center - 512; i <= center + 512; ++i)
+      if (i >= 0 && i < static_cast<int>(out.size())) {
+        acc += static_cast<double>(out[i]) * out[i];
+        ++cnt;
+      }
+    return std::sqrt(acc / std::max(1, cnt));
+  };
+  const double first = winRms(kDly);
+  ASSERT_GT(first, 1e-3) << "no first echo -- signal path broken";
+  int audible = 0;
+  for (int n = 1; n <= 5; ++n) {
+    const double r = winRms(n * kDly);
+    std::cout << "  [repeat-train] n=" << n << " rms=" << r << " ("
+              << 20.0 * std::log10(std::max(r / first, 1e-12)) << " dB rel first)" << std::endl;
+    if (r > 0.02 * first)  // -34 dB rel first
+      ++audible;
+  }
+  EXPECT_GE(audible, 4)
+      << "repeat train died early at user feedback -- the Fb knob does not own the decay";
+}
+
+// P27 (P4 pin): silence-in must NOT be digital black -- a real BBD adds a
+// noise floor that accumulates through the feedback loop. With grain > 0 the
+// output RMS must sit in the BBD-texture band (well above the old exact 0 and
+// at/below the sibling BbdChorus measured -54 dBFS ceiling); with grain = 0
+// (clean digital) the output must be EXACTLY silent (the noise is grain-gated,
+// which also keeps FeedbackTopOfKnob's feedback=0 control bit-exact).
+TEST(BbdDelayTest, SilenceFloorIsBbdTextureNotDigitalBlack) {
+  auto renderSilence = [&](double grain) {
+    BbdDelay d;
+    d.prepare(kFs);
+    BbdDelay::Params p;
+    p.time = 0.25;
+    p.feedback = 0.74;
+    p.tone = 0.5;
+    p.grain = grain;
+    d.setParams(p);
+    return render(d, std::vector<float>(96000, 0.0f));
+  };
+  const auto noisy = renderSilence(1.0);
+  double acc = 0.0;
+  float pk = 0.0f;
+  for (float s : noisy) {
+    acc += static_cast<double>(s) * s;
+    pk = std::max(pk, std::abs(s));
+  }
+  const double rms = std::sqrt(acc / static_cast<double>(noisy.size()));
+  std::cout << "  [noise-floor] grain=1 silence rms=" << rms << " ("
+            << 20.0 * std::log10(std::max(rms, 1e-12)) << " dBFS), peak=" << pk << std::endl;
+  EXPECT_GT(rms, 1e-5)
+      << "silence-in is digital black -- no BBD noise texture (pre-fix floor was exactly 0)";
+  EXPECT_LT(rms, 2.0e-3)
+      << "noise floor above the sibling -54 dBFS ceiling: rms=" << rms;
+  EXPECT_LT(pk, 0.02f) << "noise peak too hot";
+  const auto clean = renderSilence(0.0);
+  bool cleanSilent = true;
+  for (float s : clean)
+    if (s != 0.0f) { cleanSilent = false; break; }
+  EXPECT_TRUE(cleanSilent) << "grain=0 must be exact digital silence (noise is grain-gated)";
+}
+
+// P28 (P8 pin, RE-PINNED for the house glide law — user m01003 "sounds
+// completely broken with no actual delay"): a LIVE Time-knob jump must land
+// the echo at the NEW knob time within the house 24 ms glide (Delay.h
+// kTimeSlewMs = 24.0 / StudioDelay slewSamples = sampleRate·0.024).
+// Pre-fix (the wave's 0.25 smp/sample rate cap) this very jump (12000 ->
+// 52800 samples) needed 163200 samples = 3.4 s to converge: an impulse fired
+// 6000 samples after the jump echoed at the OLD delay (+13500 samples) while
+// the knob said 1100 ms -- for seconds the block is "broken, no actual
+// delay". The pre-wave HEAD snapped instantly (and passed the landing gate,
+// failing only the old amplitude-continuity gate); the wave state fails this
+// test on the landing. A COLD engine still snaps (bit-identical at rest;
+// every set-then-render test relies on that).
+TEST(BbdDelayTest, LiveTimeJumpLandsOnGoalWithinHouseGlide) {
+  BbdDelay d;
+  d.prepare(kFs);
+  BbdDelay::Params p;
+  p.time = 0.25;      // 12000 samples
+  p.feedback = 0.0;   // no recirculation: the output IS the delayed read
+  p.tone = 0.5;
+  p.modRate = 0.5;
+  p.modDepth = 0.0;   // no warble: exact echo positions
+  p.width = 0.0;
+  p.grain = 0.0;      // clean digital read: the exact tone
+  p.dirt = 0.0;
+  d.setParams(p);
+
+  const int kJump = 30000;
+  const int kImpulse = kJump + 6000;  // well past the 1152-sample house glide
+  const int kGoal = static_cast<int>(0.55 * 2.0 * kFs);  // 52800 samples
+  const int kOldEcho = kImpulse + 13500;  // where the wave-state crawl lands it
+  const int kTotal = kImpulse + kGoal + 8000;
+  std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+  in[static_cast<size_t>(kImpulse)] = 1.0f;
+
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(kTotal));
+  juce::AudioBuffer<float> buf(2, 512);
+  bool jumped = false;
+  for (int off = 0; off < kTotal; off += 512) {
+    const int n = std::min(512, kTotal - off);
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      buf.setSample(0, i, in[static_cast<size_t>(off + i)]);
+      buf.setSample(1, i, in[static_cast<size_t>(off + i)]);
+    }
+    d.process(buf);
+    if (!jumped && off + n >= kJump) {
+      jumped = true;
+      p.time = 0.55;  // live jump: goal moves 12000 -> 52800 samples
+      d.setParams(p);
+    }
+    for (int i = 0; i < n; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  ASSERT_TRUE(jumped);
+  ASSERT_EQ(static_cast<int>(out.size()), kTotal);
+  for (float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "the live Time glide produced non-finite output";
+
+  auto windowPeak = [&](int center) {
+    float pk = 0.0f;
+    for (int i = center - 80; i <= center + 80; ++i)
+      if (i >= 0 && i < static_cast<int>(out.size()))
+        pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+    return pk;
+  };
+  const float goalPk = windowPeak(kImpulse + kGoal);
+  const float oldPk = windowPeak(kOldEcho);
+  std::cout << "  [time-glide] echo at goal (" << kGoal << " smp): " << goalPk
+            << "   at the old-delay spot (" << 13500 << " smp): " << oldPk << std::endl;
+  EXPECT_GT(goalPk, 0.05f)
+      << "after a live Time jump the echo did not land at the new goal -- "
+         "the delay is still crawling seconds later (user m01003)";
+  EXPECT_LT(oldPk, 0.01f)
+      << "an echo is still landing near the OLD (pre-jump) delay after the "
+         "glide settled";
+}
+
+// Task pin (a): an impulse at FACTORY DEFAULTS (time=0.135 -> 270 ms, fb=0.3,
+// grain=0 clean-digital default, tone/mod at their defaults) must produce an
+// audible echo train at the expected ms in EVERY mode position. The modes
+// render identically by design (P7 documented-dead), but the pin covers each
+// so a future mode wiring cannot silently kill the repeats in one branch.
+// (Wave-3 default change: the old pin expected echo1 @ 1000 ms from the
+// time=0.5 default; the user-specified factory Time is now 270 ms =
+// 0.135 @ ms(t)=t*2000 -> 12960 samples at 48 kHz.)
+TEST(BbdDelayTest, ImpulseRepeatsAtFactoryDefaultsEveryMode) {
+  for (int mode = 0; mode < BbdDelay::kNumModes; ++mode) {
+    BbdDelay d;
+    d.prepare(kFs);
+    BbdDelay::Params p;  // factory defaults
+    p.mode = mode;
+    d.setParams(p);
+    std::vector<float> in(3 * kFs, 0.0f);
+    in[0] = 1.0f;
+    const auto out = render(d, in);
+    ASSERT_EQ(static_cast<int>(out.size()), static_cast<int>(in.size()));
+    for (float s : out)
+      ASSERT_TRUE(std::isfinite(s)) << "mode=" << mode << " non-finite output";
+
+    auto windowPeak = [&](int center) {
+      float pk = 0.0f;
+      for (int i = center - 160; i <= center + 160; ++i)
+        if (i >= 0 && i < static_cast<int>(out.size()))
+          pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+      return pk;
+    };
+    const int d1 = 12960;  // time 0.135 -> 270 ms at maxDelay = 2*sr (ms(t)=t*2000)
+    float prePeak = 0.0f;
+    for (int i = 8; i < d1 - 320; ++i)
+      prePeak = std::max(prePeak, std::abs(out[static_cast<size_t>(i)]));
+    const float first = windowPeak(d1);
+    const float second = windowPeak(2 * d1);
+    std::cout << "  [defaults-repeat] mode=" << mode << " prePeak=" << prePeak
+              << " echo1@270ms=" << first << " echo2@540ms=" << second << std::endl;
+    EXPECT_LT(prePeak, 0.02f)
+        << "mode=" << mode << ": pre-echo region not near-silent -- dry "
+           "passthrough, not a delay";
+    EXPECT_GT(first, 0.05f)
+        << "mode=" << mode << ": no first echo at t=270 ms (factory default "
+           "time=0.135 -> 2*sr*0.135)";
+    EXPECT_GT(second, 0.005f)
+        << "mode=" << mode << ": no feedback repeat at t=540 ms";
+    EXPECT_LT(second, first)
+        << "mode=" << mode << ": repeat louder than the first echo (loop gain?)";
+  }
+}
+
+// User m01721 (HIGH): "The BBD Delay doesn't actually delay until the Time
+// knob gets moved" -- the COLD/default path produced no audible delay. A
+// fresh chain block is prepared by the processor (prepareBlockForChainRate
+// -> BbdDelay::prepare) but NO parameter write ever reaches the engine until
+// the first knob move (setBlockParam -> setParams), so the cold engine must
+// delay at the FACTORY DEFAULT time by itself. Pre-fix, prepare()'s internal
+// setParams() no-oped on the !prepared_ guard, so the goal was never computed
+// and reset() snapped the live delay to the stale 480-sample member default
+// (10 ms at 48 kHz -- inaudible as a delay): the first echo landed at ~10 ms
+// and only a Time-knob write (the first setParams on a prepared engine)
+// fixed it. This pin drives the ChainBlock mirror exactly like
+// prepareChainBlock does -- prepare + setLane, ZERO parameter writes -- and
+// demands the first echo at the chain-block default time.
+TEST(BbdDelayTest, ColdChainBlockDefaultDelaysAtFactoryTime) {
+  // static: ChainBlock embeds every effect engine (~4 MB); stack-allocating
+  // it overflows the 8 MB default test-thread stack.
+  static ChainBlock block("cold-bbd", ChainBlockType::EFFECT);
+  block.effectKind = EffectKind::BbdDelay;
+  block.bbdDelay.setLane(0);
+  block.bbdDelay.prepare(kFs);  // exactly what prepareChainBlock does -- NO setParams
+
+  // House convention: engine Params defaults == ChainBlock defaults, so the
+  // cold engine arms itself at the same time the chain face shows.
+  const BbdDelay::Params engineDefaults;
+  EXPECT_DOUBLE_EQ(engineDefaults.time, block.bbdDelayTime)
+      << "engine Params default time drifted from the ChainBlock default";
+  EXPECT_DOUBLE_EQ(engineDefaults.feedback, block.bbdDelayFeedback)
+      << "engine Params default feedback drifted from the ChainBlock default";
+  EXPECT_DOUBLE_EQ(engineDefaults.grain, block.bbdDelayGrain)
+      << "engine Params default grain drifted from the ChainBlock default";
+  EXPECT_DOUBLE_EQ(engineDefaults.dirt, block.bbdDelayDirt)
+      << "engine Params default dirt drifted from the ChainBlock default";
+
+  std::vector<float> in(3 * kFs, 0.0f);
+  in[0] = 1.0f;
+  const auto out = render(block.bbdDelay, in);
+  ASSERT_EQ(static_cast<int>(out.size()), static_cast<int>(in.size()));
+  for (float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "cold-default render is non-finite";
+
+  auto windowPeak = [&](int center) {
+    float pk = 0.0f;
+    for (int i = center - 160; i <= center + 160; ++i)
+      if (i >= 0 && i < static_cast<int>(out.size()))
+        pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+    return pk;
+  };
+  // The engine's time law (BbdDelay.cpp setParams): delay = t * 2 * sr
+  // samples (maxDelay = 2*sr; ms(t) = t*2000, knob-face law in
+  // scales::bbdDelayTimeMs).
+  const int expected = static_cast<int>(
+      std::lround(block.bbdDelayTime * 2.0 * static_cast<double>(kFs)));
+  float prePeak = 0.0f;
+  for (int i = 8; i < expected - 320; ++i)
+    prePeak = std::max(prePeak, std::abs(out[static_cast<size_t>(i)]));
+  const float first = windowPeak(expected);
+  std::cout << "  [cold-default] chain default time=" << block.bbdDelayTime
+            << " expected echo@" << expected << " smp ("
+            << (1000.0 * expected / kFs) << " ms)  prePeak=" << prePeak
+            << "  echo1=" << first << std::endl;
+  EXPECT_LT(prePeak, 0.02f)
+      << "energy before the factory-default delay -- the cold engine is NOT "
+         "delaying at the default time (user m01721: no delay until the Time "
+         "knob is moved)";
+  EXPECT_GT(first, 0.05f)
+      << "no first echo at the factory-default delay (" << expected
+      << " samples): the cold path never applied the default time";
+}
+
+// User m01721 full-processor reproduction: the REAL addEffectBlock UI path
+// (block lands prepared, knobs never touched -- no setBlockParam writes) must
+// delay at the factory-default time. Same root cause as
+// ColdChainBlockDefaultDelaysAtFactoryTime, judged on the definitive path:
+// processBlock() through the live TONE3000Processor. Note the factory Mix is
+// now 0.5 (dry + echo blend), so the pre-echo region legitimately carries the
+// dry copy -- the pin instead demands the echo at 270 ms and NO echo at the
+// stale 480-sample (10 ms) position the cold bug produced.
+TEST(BbdDelayTest, ColdProcessorDefaultBlockDelaysAtFactoryTime) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, 512);
+  proc.prepareToPlay(kFs, 512);
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;  // the gate reshapes a 1-sample impulse; measure the IR clean
+  const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // NO setBlockParam calls: the knobs are never touched (the user's report).
+
+  const int kTotal = 3 * kFs;
+  std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+  in[0] = 0.5f;
+  juce::AudioBuffer<float> buf(2, 512);
+  juce::MidiBuffer midi;
+  std::vector<float> out(static_cast<size_t>(kTotal), 0.0f);
+  for (int off = 0; off + 512 <= kTotal; off += 512) {
+    buf.clear();
+    for (int i = 0; i < 512; ++i) {
+      const float s = in[static_cast<size_t>(off + i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < 512; ++i)
+      out[static_cast<size_t>(off + i)] = buf.getSample(0, i);
+  }
+
+  // The chain default the UI face shows for a fresh block (ChainBlock.h).
+  const double chainDefaultTime = 0.135;  // 270 ms @ ms(t) = t*2000
+  const int expected = static_cast<int>(std::lround(chainDefaultTime * 2.0 * kFs));
+  auto windowPeak = [&](int center) {
+    float pk = 0.0f;
+    for (int i = center - 160; i <= center + 160; ++i)
+      if (i >= 0 && i < static_cast<int>(out.size()))
+        pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+    return pk;
+  };
+  const float echo1 = windowPeak(expected);
+  // The pre-fix cold engine ran at the stale 480-sample member default: the
+  // echo landed at ~487 samples (10.1 ms, measured). Nothing may echo there.
+  const float atStaleSpot = windowPeak(480);
+  std::cout << "  [cold-processor] expected echo@" << expected << " smp (270 ms)"
+            << "  echo1=" << echo1 << "  echo@480smp(stale)=" << atStaleSpot
+            << std::endl;
+  EXPECT_GT(echo1, 0.02f)
+      << "no first echo at the factory-default 270 ms delay through the real "
+         "addEffectBlock path with the knobs untouched (user m01721: no delay "
+         "until the Time knob is moved)";
+  EXPECT_LT(atStaleSpot, 0.01f)
+      << "an echo is landing at the stale 480-sample (10 ms) cold default -- "
+         "prepare() never mapped the params to the delay goal";
+}
+
+// Factory-defaults round-trip gate (wave-3 defaults set: Time 270 ms,
+// Mix 50%, Fb 30%, Grain 0%, Dirt 0%): a fresh BBD Delay block must report
+// the factory set on BOTH UI read paths --
+//   (1) the processor's getChainState JSON (what save/load and the node
+//       strip consume), re-parsed through t3k::ui::ChainState::parse (the
+//       resync path), and
+//   (2) a chain JSON with no bbdDelay params keys at all (the parse-default
+//       path a save from before the defaults wave would take).
+// Both must equal the ChainBlock.h initializers AND the BbdDelay::Params
+// engine defaults (house rule: engine-defaults == chain-defaults ==
+// parse-defaults == ProcessorState load fallbacks).
+TEST(BbdDelayTest, FactoryDefaultsRoundTripThroughChainState) {
+  static ChainBlock defaults("defaults-bbd", ChainBlockType::EFFECT);
+  const BbdDelay::Params engine{};
+
+  // The factory set itself is the user-specified one (Time law: ms(t) =
+  // t*2000 -> 270 ms is 0.135; Fb 30%; Grain 0% clean-digital; Dirt 0%).
+  EXPECT_DOUBLE_EQ(defaults.bbdDelayTime, 0.135);
+  EXPECT_DOUBLE_EQ(defaults.bbdDelayFeedback, 0.3);
+  EXPECT_DOUBLE_EQ(defaults.bbdDelayGrain, 0.0);
+  EXPECT_DOUBLE_EQ(defaults.bbdDelayDirt, 0.0);
+  // Engine defaults == chain defaults (cold-start arms at the same values).
+  EXPECT_DOUBLE_EQ(engine.time, defaults.bbdDelayTime);
+  EXPECT_DOUBLE_EQ(engine.feedback, defaults.bbdDelayFeedback);
+  EXPECT_DOUBLE_EQ(engine.grain, defaults.bbdDelayGrain);
+  EXPECT_DOUBLE_EQ(engine.dirt, defaults.bbdDelayDirt);
+
+  // (1) fresh block through the real UI path, knobs untouched.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, 512);
+  proc.prepareToPlay(kFs, 512);
+  const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const auto state = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const t3k::ui::ChainItem* item = nullptr;
+  for (const auto& it : state.chain)
+    if (it.isEffect && it.effectKind == "bbdDelay")
+      item = &it;
+  ASSERT_NE(item, nullptr) << "the fresh BbdDelay block is missing from getChainState";
+  EXPECT_DOUBLE_EQ(item->params.mix, 0.5)
+      << "a fresh block must land at the factory Mix 50% (user wave-3 default)";
+  EXPECT_DOUBLE_EQ(item->bbdDelayTime, defaults.bbdDelayTime);
+  EXPECT_DOUBLE_EQ(item->bbdDelayFeedback, defaults.bbdDelayFeedback);
+  EXPECT_DOUBLE_EQ(item->bbdDelayGrain, defaults.bbdDelayGrain);
+  EXPECT_DOUBLE_EQ(item->bbdDelayDirt, defaults.bbdDelayDirt);
+
+  // (2) parse-default path: a chain JSON with no bbdDelay params keys.
+  auto* itemObj = new juce::DynamicObject();
+  itemObj->setProperty("kind", "effect");
+  itemObj->setProperty("effectKind", "bbdDelay");
+  itemObj->setProperty("params", juce::var(new juce::DynamicObject()));
+  auto* chainArr = new juce::Array<juce::var>();
+  chainArr->add(juce::var(itemObj));
+  auto* root = new juce::DynamicObject();
+  root->setProperty("chain", juce::var(*chainArr));
+  const auto parsed = t3k::ui::ChainState::parse(juce::var(root));
+  ASSERT_EQ(parsed.chain.size(), 1);
+  EXPECT_DOUBLE_EQ(parsed.chain[0].bbdDelayTime, 0.135)
+      << "ChainState parse default drifted from the factory Time (270 ms)";
+  EXPECT_DOUBLE_EQ(parsed.chain[0].bbdDelayFeedback, 0.3)
+      << "ChainState parse default drifted from the factory Fb (30%)";
+  EXPECT_DOUBLE_EQ(parsed.chain[0].bbdDelayGrain, 0.0)
+      << "ChainState parse default drifted from the factory Grain (0%)";
+  EXPECT_DOUBLE_EQ(parsed.chain[0].bbdDelayDirt, 0.0)
+      << "ChainState parse default drifted from the factory Dirt (0%)";
+}
+
+// Task pin (b) / user m01008 "its all tinny sounding": with the S&H grain
+// texture ON, the virtual clock must not put images in the harsh 3-8 kHz
+// band. Pre-fix (6 kHz hold, kVirtualClockDiv=8) the first images sat at
+// 5/7 kHz only -13.8/-16.6 dB under the carrier (measured) -- the metallic
+// scrape that reads as tinny. Post-fix (12 kHz hold) they move to 11-13 kHz
+// (<= -20 dB under the carrier); the in-band residual must stay far below
+// the -25 dB gate. Feedback and warble are zeroed to isolate the single-pass
+// read's S&H signature. Grain is pinned to 1.0 explicitly (the factory
+// default is now 0 = clean digital, which bypasses the S&H hold this pin
+// measures; the clock-div law must stay guarded for whenever grain is
+// raised) and time to 0.5 so the echo sits in the measured 1.0 s window.
+TEST(BbdDelayTest, ShHoldImagesStayOutOfTheHarshBand) {
+  BbdDelay d;
+  d.prepare(kFs);
+  BbdDelay::Params p;
+  p.grain = 1.0;      // S&H hold ON -- the texture this pin measures
+  p.time = 0.5;       // 1.0 s echo: the [1.05 s, 1.9 s] measurement window
+  p.feedback = 0.0;    // isolate the single-pass read from the loop
+  p.modDepth = 0.0;    // isolate S&H from the warble sidebands
+  p.dirt = 0.0;
+  d.setParams(p);
+  const int kTotal = 2 * kFs;
+  std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+  for (int i = 0; i < kFs; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * kPi * 1000.0 * i / kFs));
+  const auto out = render(d, in);
+  // Steady echo window: [1.05 s, 1.9 s] (the 1 kHz input delayed 1 s).
+  const int from = (505 * kFs) / 1000, to = (19 * kFs) / 10;
+  const double carrier = goertzelPower(out.data() + from,
+                                       static_cast<size_t>(to - from), 1000.0);
+  ASSERT_GT(carrier, 1e-4) << "carrier missing in the echo window -- measurement invalid";
+  double worstDb = -300.0;
+  double worstF = 0.0;
+  for (double f = 4500.0; f <= 7500.0; f += 250.0) {
+    const double m = goertzelPower(out.data() + from,
+                                   static_cast<size_t>(to - from), f);
+    const double relDb = 10.0 * std::log10(std::max(m / carrier, 1e-30));
+    if (relDb > worstDb) { worstDb = relDb; worstF = f; }
+  }
+  std::cout << "  [snh-images] worst 4.5-7.5 kHz image: " << worstDb
+            << " dB rel carrier (at " << worstF << " Hz)" << std::endl;
+  EXPECT_LT(worstDb, -25.0)
+      << "S&H hold images inside the harsh 3-8 kHz band (tinny, user m01008): "
+      << "virtual clock too slow -- see kVirtualClockDiv";
 }
 
 // P15: L≠R stereo independence — identical L/R inputs must produce
@@ -1749,10 +2353,11 @@ TEST(BbdDelayTest, SpreadLaneEffectsProduceLNeR) {
 
 // P22: NOMINAL-LEVEL GATE (catches the "BBD is 20 dB hotter than the other
 // blocks" regression). Drive the engine at the user's setting (Time 50%,
-// Fb 74%, tone/modRate/modDepth 50%, width 50%, dirt 0) with a sustained
-// 440 Hz tone; the 74% feedback used to accumulate the old ×8 wet boost into
-// a 3.7 peak (clipping). The wet now sits at a nominal level (×1.8), so a
-// sustained drive peaks at ~0.8 -- in the 0.5..1.0 band, NOT clipping.
+// Fb 74%, tone/modRate/modDepth 50%, width 50%, grain 0.7, dirt 0) with a
+// sustained 440 Hz tone; the 74% feedback used to accumulate the old ×8 wet
+// boost into a 3.7 peak (clipping). The wet now sits at a nominal level
+// (×0.85 over the near-0 dB read), so a sustained drive peaks at ~0.8 after
+// the repeat train builds -- in the 0.5..1.0 band, NOT clipping.
 TEST(BbdDelayTest, TypicalSettingOutputLevelIsNormal) {
   BbdDelay d;
   d.prepare(kFs);
@@ -1767,7 +2372,11 @@ TEST(BbdDelayTest, TypicalSettingOutputLevelIsNormal) {
   p.dirt = 0.0;
   d.setParams(p);
 
-  const int kN = 96000;  // 2 s of sustained tone
+  // 4 s of sustained tone: at Time 50% (1 s delay) the 74%-feedback resonance
+  // needs ~3-4 loop passes to build -- a 2 s render catches it mid-buildup
+  // (measured 0.43), 4 s reaches the ~0.80 plateau (P23 Time=50% agrees at
+  // the same settings).
+  const int kN = 192000;
   std::vector<float> in(kN, 0.0f);
   for (int i = 0; i < kN; ++i)
     in[i] = 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
@@ -1782,8 +2391,9 @@ TEST(BbdDelayTest, TypicalSettingOutputLevelIsNormal) {
   }
   std::cout << "  [nominal-level] user-setting sustained 440 Hz peak=" << pk << std::endl;
   EXPECT_TRUE(finite) << "user-setting output is non-finite";
-  // Normal level: above a floor (the wet is present) and below full scale
-  // (no clipping). The old ×8 boost measured 3.73 here.
+  // Normal level: above a floor (the wet is present AND the repeat train has
+  // built) and below full scale (no clipping). The old ×8 boost measured 3.73
+  // here; the ×0.85 trim over the near-0 dB read measures ~0.80.
   EXPECT_GT(pk, 0.5f) << "output too quiet -- the wet path is not delivering the echo";
   EXPECT_LT(pk, 1.0f) << "output clipping -- the wet level is boosted above nominal (was 3.73)";
 }
@@ -1871,7 +2481,13 @@ TEST(BbdDelayTest, TimeKnobIsMonotonicFiniteAndStable) {
     }
     std::cout << "  [time-sweep] Time=" << (int)(t * 100) << "% sustainedPeak=" << pk << std::endl;
     EXPECT_TRUE(finite) << "Time=" << t << " sustained output is non-finite (unstable)";
-    EXPECT_GT(pk, 0.5f) << "Time=" << t << " sustained output is silent";
+    // Floor re-pinned 0.5 -> 0.35 (P1/P2 wave): at Time=100% (2 s delay) the
+    // 4 s render carries only ~2 loop passes, so the resonance cannot build
+    // above the single-echo level (measured 0.43 with the ×0.85 nominal wet;
+    // the old ×1.8 trim made the un-built level clear 0.5). The floor now
+    // proves the echo is present at every step; Time 50-90% still measure
+    // 0.69-0.80 (built). The < 1.2 ceiling is unchanged.
+    EXPECT_GT(pk, 0.35f) << "Time=" << t << " sustained output is silent";
     EXPECT_LT(pk, 1.2f) << "Time=" << t << " sustained output is clipping/unstable";
   }
 }
@@ -1880,19 +2496,20 @@ TEST(BbdDelayTest, TimeKnobIsMonotonicFiniteAndStable) {
 // mapped LINEARLY to loop gain 0..0.99 (scales::bbdDelayFeedback; the 0.99 is
 // a hard safety cap -- a gain-1.0 loop is marginally stable and would ring
 // forever). This test pins the engine's ACTUAL repeat behaviour at the top
-// of the knob (supervisor decision 2026-11-26: the measured BBD's short tail IS
-// the BBD character -- the 16-biquad damping bank in biquad_bank.hpp
-// multiplies damping_ = 0.3 - tone·0.25 into the feedback every pass, so the
-// per-repeat gain is fbGain·damping·|biquad|, NOT fbGain alone):
-//   measured per-pass gain at 440 Hz, fb=1.0 (→0.99), 10 ms burst, 100 ms
-//   delay: tone 0.00: 0.122 | 0.25: 0.241 (max) | 0.50: 0.177 |
-//   0.75: 0.060 | 1.00: 0.041  →  ≈5 audible repeats (−60 dB rel first)
-//   at the best tone. (A bank retune to a near-unity loop would extend this
-//   to 100+ repeats; it is held pending user sign-off.)
-// Asserts: at the top of the knob the 5th repeat is still above the −60 dB
-// floor (rel first) AND above an absolute audible floor; the train is
-// STABLE (non-increasing, no runaway growth); feedback=0 produces no
-// repeats at all (control).
+// of the knob. P2/P3 wave (user-approved): the old damping scalar
+// (damping_ = 0.3 - tone·0.25 multiplied into every pass) is GONE and the
+// Tone bank is a monotonic RBJ Butterworth lowpass (400 Hz..12 kHz), so the
+// per-repeat gain is now fbGain·|LPF(tone)|·|FIR| with the Fb knob owning the
+// decay: at fb=1.0 (→0.99), tone 0.25 (fc≈936 Hz), 440 Hz burst the per-pass
+// gain is ≈0.97 -> the whole 20-repeat measurement window stays above the
+// -60 dB floor (the pre-fix bank measured ≈0.24/pass -> ≈5 audible repeats;
+// the old "short tail IS the character" hold is superseded by the approved
+// wave). Asserts: at the top of the knob the 5th repeat is still above the
+// -60 dB floor (rel first) AND above an absolute audible floor; >= 9 of the
+// 20 measured repeats are audible (windowed-coherent count; see the gate);
+// the train is STABLE (non-increasing, no runaway growth); feedback=0 produces
+// no repeats at all (control -- the grain-gated noise keeps this control
+// bit-exact because the control runs with grain=0).
 TEST(BbdDelayTest, FeedbackTopOfKnobTailIsStableAndRepeats) {
   // time=0.05 -> delaySamples ≈ 0.05·(2·48000−65) ≈ 4797 smp (≈100 ms).
   // 20 repeats ≈ 95940 smp; render 200000 smp (4.17 s) with margin.
@@ -1951,9 +2568,9 @@ TEST(BbdDelayTest, FeedbackTopOfKnobTailIsStableAndRepeats) {
   const float first = pk[1];
   EXPECT_GT(first, 0.3f) << "no first echo at t≈delay -- the repeats are missing";
 
-  // The 5th repeat (≈5× the delay time) is still above the −60 dB floor
+  // The 5th repeat (≈5× the delay time) is still above the -60 dB floor
   // RELATIVE to the first repeat AND above an absolute audible floor.
-  // Measured: first=0.707, r5≈2.4e-3 (per-pass ≈0.241 at tone 0.25).
+  // P2/P3 wave: per-pass ≈0.97 at tone 0.25 -> r5 ≈ 0.88·first.
   const float f5 = pk[5];
   std::cout << "  [fb-tail] repeat#5/first=" << (first > 0.0f ? f5 / first : 0.0f) << std::endl;
   EXPECT_GT(f5, 1e-3f * first)
@@ -1977,8 +2594,16 @@ TEST(BbdDelayTest, FeedbackTopOfKnobTailIsStableAndRepeats) {
   std::cout << "  [fb-tail] top-of-knob (loop gain 0.99, tone 0.25): audible "
                "repeats (−60 dB rel first): "
             << audible60 << std::endl;
-  EXPECT_GE(audible60, 5)
-      << "fewer than 5 audible repeats at the top of the knob";
+  // Re-pinned from the pre-wave 5 to 9 (measured 11, 2026-12-04). The ±80
+  // window captures the COHERENT core of each repeat; the LPF's group-delay
+  // dispersion smears the burst's skirt outward with every pass, so windowed
+  // peaks undercount the audible train (the dispersed energy is still heard --
+  // RepeatTrainIsLongAtUserFeedback measures the long train with a ±512
+  // window at the user's Fb). >= 9 keeps an honest margin below the measured
+  // 11 while pinning "an order of magnitude more repeats than the pre-wave
+  // bank's ~5".
+  EXPECT_GE(audible60, 9)
+      << "fewer than 9 audible repeats at the top of the knob -- the Fb knob does not own the decay";
 
   // --- Control: feedback=0 -> no repeats at all ---
   const auto out0 = run(0.0, 0.25);

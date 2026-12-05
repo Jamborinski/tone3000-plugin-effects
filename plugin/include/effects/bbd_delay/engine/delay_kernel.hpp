@@ -2,15 +2,15 @@
 // Core delay kernel: 64-tap FIR fractional-delay interpolator.
 //
 // The delay line is a circular buffer sized at prepare() (default 2176 samples
-// for standalone unit use; the engine sizes it to ~1 s at the sample rate).
-// The read position
-// is fractional: an integer part selects the start of the 64-tap window, and
-// a fractional part linearly blends the two pre-computed 64-tap coefficient
-// sets: out = (1-frac)*(set0 conv) + frac*(set1 conv).
+// for standalone unit use; the engine sizes it to ~2 s at the sample rate).
+// The read position is fractional: an integer part selects the start of the
+// 64-tap window, and a fractional part linearly blends the two pre-computed
+// 64-tap coefficient sets: out = (1-frac)*(set0 conv) + frac*(set1 conv).
 //
-// The 64-tap FIR provides the fractional interpolation. The FIR's inherent
-// group delay (~(64-1)/2 = 31.5 samples) is compensated by a read-index
-// centering offset, so the net added latency is ≈ 0.
+// Both sets are windowed-sinc fractional-delay kernels (near-0 dB magnitude,
+// linear phase; see FirCoeffs in coeff_store.hpp). Their inherent group delay
+// is compensated by a read-index centering offset, so the net added latency is
+// ≈ 0 (residual +0.5 samples, causal).
 //
 // Both coefficient sets are unity-DC, so the blend is unity-DC as well.
 // The window only touches already-written samples (no look-ahead).
@@ -29,34 +29,26 @@ class DelayKernel {
   static constexpr int kCenteringOffset = (kFirTaps - 1) / 2;
 
   // Size the delay line to `size` samples and prepare the DSP components.
-  // The caller sizes `size` to sampleRate + headroom for a 1 s max delay; the
+  // The caller sizes `size` to sampleRate + headroom for the max delay; the
   // legacy 2176-sample line is the default for standalone/knob-scale unit use.
-  void prepare(size_t size, const FirCoeffs& fir, const PostFilterCoeffs& post) {
+  void prepare(size_t size, const FirCoeffs& fir) {
     fir_ = &fir;
-    post_ = &post;
     lineSize_ = static_cast<int>(size);
     line_.assign(lineSize_, 0.0f);
     reset();
   }
-  void prepare(const FirCoeffs& fir, const PostFilterCoeffs& post) {
-    prepare(kDelayLineSize, fir, post);
-  }
+  void prepare(const FirCoeffs& fir) { prepare(kDelayLineSize, fir); }
 
   void reset() {
     for (int i = 0; i < lineSize_; ++i)
       line_[i] = 0.0f;
     writePos_ = 0;
-    writeCounter_ = 0;
-    // Zero the post-filter state.
-    for (int i = 0; i < kPostTaps; ++i)
-      postState_[i] = 0.0f;
   }
 
   // Write a sample into the delay line.
   void write(float x) {
     line_[writePos_] = x;
     writePos_ = (writePos_ + 1) % lineSize_;
-    writeCounter_ = (writeCounter_ + 1) % 16;
   }
 
   // Read a sample from the delay line at a fractional delay `delay` samples
@@ -79,10 +71,10 @@ class DelayKernel {
     int readStart = (writePos_ - intPart - 1 - kCenteringOffset) % lineSize_;
     if (readStart < 0) readStart += lineSize_;
 
-    // Fractional read: convolve the window with both coefficient sets and
-    // linearly blend by the fractional part. Both sets are unity-DC, so
-    // the blend is unity-DC; the window is causal (already-written
-    // samples only).
+    // Fractional read: convolve the window with both windowed-sinc
+    // fractional-delay sets and linearly blend by the fractional part. Both
+    // sets are unity-DC, so the blend is unity-DC; the window is causal
+    // (already-written samples only).
     float acc0 = 0.0f;
     float acc1 = 0.0f;
     for (int i = 0; i < kFirTaps; ++i) {
@@ -91,31 +83,14 @@ class DelayKernel {
       acc0 += fir_->set0[i] * s;
       acc1 += fir_->set1[i] * s;
     }
-    const float acc = (1.0f - fracPart) * acc0 + fracPart * acc1;
-
-    // 16-tap post-filter (identity passthrough: group-delay compensation
-    // is handled by the read-index centering offset above).
-    for (int i = kPostTaps - 1; i > 0; --i)
-      postState_[i] = postState_[i - 1];
-    postState_[0] = acc;
-
-    float out = 0.0f;
-    for (int i = 0; i < kPostTaps; ++i)
-      out += post_->c[i] * postState_[i];
-
-    return out;
+    return (1.0f - fracPart) * acc0 + fracPart * acc1;
   }
-
-  int writeCounter() const { return writeCounter_; }
 
  private:
   std::vector<float> line_{};
   int lineSize_ = kDelayLineSize;  // delay-line length in samples (set by prepare())
-  float postState_[kPostTaps]{};
   int writePos_ = 0;
-  int writeCounter_ = 0;
   const FirCoeffs* fir_ = nullptr;
-  const PostFilterCoeffs* post_ = nullptr;
 };
 
 }  // namespace bbd

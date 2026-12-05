@@ -105,7 +105,11 @@ void StudioDelay::thirteensAllpass(float& y, float x, float g, float* st) const 
 void StudioDelay::resonantBiquadLp(float& y, float x, float f, float q, float* st) const {
   // Resonant 2-pole low-pass (bilinear RBJ form), causal. f in Hz, q the
   // resonance. st = {x1, x2, y1, y2}.
-  const double w = f * M_PI / sampleRate_;
+  // w0 = 2*pi*f/sr (bilinear). REGRESSION NOTE: this was f*pi/sr -- half w0 --
+  // which sat every biquad mode one octave dark (-3 dB at half the designed
+  // cutoff; -11..-13 dB AT the designed corner). Pinned by
+  // BiquadNoonCutoffSitsAtTheDesignedCorner.
+  const double w = 2.0 * M_PI * f / sampleRate_;
   const double sn = std::sin(w);
   const double cs = std::cos(w);
   const double al = sn / (2.0 * q);
@@ -124,10 +128,12 @@ void StudioDelay::resonantBiquadLp(float& y, float x, float f, float q, float* s
 }
 
 void StudioDelay::metallicPeak(float& y, float x, float f, float q, float* st) const {
-  // Peaking EQ (causal, +6 dB at f): the ChromeTape "metallic" colour -- a
-  // resonant shelf-peak around ~2.5 kHz layered on top of the dark LP. The LP
-  // has already cut 2.5 kHz heavily, so the loop gain stays < 1 (stable).
-  // st = {x1, x2, y1, y2}.
+  // Peaking EQ (causal, resonant peak at f): the ChromeTape "metallic"
+  // colour. The implemented coefficient set measures ~+12.5 dB (4.2x) at
+  // 2.5 kHz / Q=3 -- deeper than the +6 dB this line once claimed. Applied
+  // WET-ONLY (process() keeps it out of the feedback loop): with the re-
+  // centred cutoffs the LP passes 2.5 kHz, so an in-loop peak of this depth
+  // would drive the loop gain to ~4x fb (runaway). st = {x1, x2, y1, y2}.
   const double w0 = 2.0 * M_PI * f / sampleRate_;
   const double sn = std::sin(w0), cs = std::cos(w0);
   const double alpha = sn / (2.0 * q);
@@ -147,8 +153,10 @@ void StudioDelay::metallicPeak(float& y, float x, float f, float q, float* st) c
 }
 
 float StudioDelay::softClipLut(float x) const {
-  // Exp-quant soft-clip (tape saturation): a LUT-based soft clip that
-  // compresses peaks. |x| in [0, 2] maps to [0, 1]; symmetric.
+  // Soft-clip (tape saturation): a LUT-based soft clip that compresses
+  // peaks. |x| in [0, 2] maps to [0, tanh(3)/1.5 ~= 0.663]; symmetric;
+  // UNITY small-signal slope (the feedback path stays authoritative --
+  // see the prepare() LUT build).
   const float ax = std::fabs(x);
   if (ax < 1e-6f) return x;
   const float t = std::min(ax * 0.5f, 1.0f);  // [0, 2] -> [0, 1]
@@ -238,34 +246,19 @@ void StudioDelay::prepare(double sampleRate) {
   levelFol_.assign(2 * kMaxChannels, 0.0f);
   pitchBuf_.assign(4 * kMaxChannels, 0.0f);
   phaser_.assign(8 * kMaxChannels, 0.0f);
-  hifiLut_.assign(512 * kMaxChannels, 0.0f);
-  richLut_.assign(512 * kMaxChannels, 0.0f);
+  bbdLp_.assign(kMaxChannels, 0.0f);
+  toneLp_.assign(kMaxChannels, 0.0f);
 
-  // 64-entry exp-quant soft-clip LUT: input |x| in [0, 2] -> [0, 1].
+  // 64-entry soft-clip LUT: input |x| in [0, 2] -> [0, tanh(3)/1.5 ~= 0.663].
   clipLut_.assign(64, 0.0f);
   for (int i = 0; i < 64; ++i) {
     const float t = static_cast<float>(i) / 63.0f * 2.0f;  // 0..2
-    // tanh-based soft clip, normalised so t=1 is near unity (gentle drive).
-    clipLut_[i] = std::tanh(1.5f * t) / std::tanh(1.5f * 1.0f);
-    if (clipLut_[i] > 1.0f) clipLut_[i] = 1.0f;
+    // tanh-based soft clip with UNITY small-signal slope. The old
+    // /tanh(1.5) normalisation added +4.4 dB of makeup (slope 1.657) to the
+    // tape path, which made Feedback non-authoritative: loop gain >= 1 for
+    // fb > 0.604 -- a self-sustaining buzz instead of a decaying train.
+    clipLut_[i] = std::tanh(1.5f * t) / 1.5f;
   }
-
-  // HiFi 8.24 fixed-point LFO tables: 256 rows of a smooth ramp (the measured
-  // tables drive per-tap delays); we fill them with a unit-ramp + a soft
-  // sine so the 8.24 consumer produces a smooth waver.
-  for (int ch = 0; ch < kMaxChannels; ++ch)
-    for (int r = 0; r < 256; ++r) {
-      const float f = static_cast<float>(r) / 256.0f;
-      hifiLut_[512 * ch + r] = f;
-      hifiLut_[512 * ch + 256 + r] = f * 0.5f + 0.5f * std::sin(f * 6.2831853f);
-    }
-  // RichPitch 256-entry fractional-interp LUT (stride 2): a unit ramp.
-  for (int ch = 0; ch < kMaxChannels; ++ch)
-    for (int r = 0; r < 256; ++r) {
-      const float f = static_cast<float>(r) / 256.0f;
-      richLut_[512 * ch + 2 * r] = f;
-      richLut_[512 * ch + 2 * r + 1] = f;
-    }
 
   primed_ = false;
   currentDelaySamples_ = 0.0;
@@ -290,6 +283,14 @@ void StudioDelay::reset() {
   std::fill(levelFol_.begin(), levelFol_.end(), 0.0f);
   std::fill(pitchBuf_.begin(), pitchBuf_.end(), 0.0f);
   std::fill(phaser_.begin(), phaser_.end(), 0.0f);
+  // P8: EVERY filter state must clear -- a reset instance must render
+  // identically to a fresh one. hp_ (EQ Low) and ageLp_ (COLOR Age) were
+  // missed, so a hot-then-reset render carried stale state into the
+  // post-reset blocks; bbdLp_/toneLp_ guard the wave's new states.
+  std::fill(hp_.begin(), hp_.end(), 0.0f);
+  std::fill(ageLp_.begin(), ageLp_.end(), 0.0f);
+  std::fill(bbdLp_.begin(), bbdLp_.end(), 0.0f);
+  std::fill(toneLp_.begin(), toneLp_.end(), 0.0f);
   duckLevel_ = 1.0f;
   duckSc_[0] = duckSc_[1] = duckSc_[2] = 0.0f;
   primed_ = false;
@@ -343,21 +344,50 @@ void StudioDelay::setParams(const Params& p) {
   // resonance (a single shared 600 Hz LP made them tonally identical), and the
   // 3 cascade modes each get their OWN 1-pole alpha (Quartz brighter, LoFi
   // darker). The tone knob still slides each mode's cutoff within its range.
+  //
+  // P2 re-centre (after the P1 octave fix): every biquad law is the two-point
+  // form fc(tone) = bright + (floor - bright) * tone, so the face labels mean
+  // what they say -- tone=0 lands in the 8-12 kHz "airy" band, tone=1 in the
+  // 0.8-1.2 kHz "warm floor" band, and the noon knees sit at 4.4-6.6 kHz
+  // (reference band: classic tape/analog delay units keep 0..-6 dB per repeat at
+  // 8-10 kHz; a feedback LP under ~2 kHz goes muddy). The warm-family
+  // ordering Clarity > RevPitch > RichPitch > Analog > Ghost holds at EVERY
+  // knob position (linear interpolation of ordered endpoints); HiFi (clean/
+  // bright) and ChromeTape (bright + metallic) sit above the family.
+  //
+  // STABILITY (the one Q change from the pre-wave design): the house law
+  // requires loop gain < 1 at the fb clamp (0.9). A Q=1.0 biquad resonates at
+  // |H| = Q/sqrt(1-1/(4Q^2)) = 1.155 -> loop gain 0.9*1.155 = 1.04 > 1, and
+  // with the re-centred (wide) cutoffs the resonant band captures enough
+  // noise to ring up ~25x at the short-time corner (measured: KnobCorner-
+  // SweepStaysBounded). Q=0.9 caps |H| at 1.082 -> loop gain 0.974 < 1
+  // (unconditionally stable); the character delta is a -0.6 dB resonant bump.
+  // RevPitch keeps Q=1.0: its loop level follower (g = 1/(1+thr) < 1) already
+  // caps the loop. Every constant here is an ear-check flag (see report).
   useMetal_ = (params_.mode == 12);  // ChromeTape: the metallic resonant peak
   switch (params_.mode) {
-    case 4:  biqFreq_ = 1500.0f * (1.0f - 0.50f * static_cast<float>(params_.tone)); biqQ_ = 0.7f; break;  // HiFi: clean/bright (~1125Hz@0.5)
-    case 8:  biqFreq_ =  600.0f * (1.0f - 0.70f * static_cast<float>(params_.tone)); biqQ_ = 0.8f; break;  // Ghost: ethereal/dark (~450Hz@0.5)
-    case 11: biqFreq_ = 1150.0f * (1.0f - 0.70f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // Clarity: mid-bright (~736Hz@0.5)
-    case 12: biqFreq_ = 1300.0f * (1.0f - 0.65f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // ChromeTape: bright + metal (~943Hz@0.5)
-    case 13: biqFreq_ =  850.0f * (1.0f - 0.75f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // RichPitch: mid (~594Hz@0.5)
-    case 16: biqFreq_ =  700.0f * (1.0f - 0.75f * static_cast<float>(params_.tone)); biqQ_ = 0.7f; break;  // Analog: warm (~490Hz@0.5)
-    case 7:  biqFreq_ = 1000.0f * (1.0f - 0.75f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;  // RevPitch: mid (~700Hz@0.5)
+    //            tone=0 Hz   tone=1 Hz   noon Hz (mode character)
+    case 4:  biqFreq_ = 12000.0f + (1200.0f - 12000.0f) * static_cast<float>(params_.tone); biqQ_ = 0.7f; break;  // HiFi: clean/bright, brightest knee (6600)
+    case 12: biqFreq_ = 10500.0f + (1050.0f - 10500.0f) * static_cast<float>(params_.tone); biqQ_ = 0.9f; break;  // ChromeTape: bright + metal (5775)
+    case 11: biqFreq_ =  9500.0f + ( 950.0f -  9500.0f) * static_cast<float>(params_.tone); biqQ_ = 0.9f; break;  // Clarity: brightest of the warm family (5225)
+    case 7:  biqFreq_ =  9000.0f + ( 900.0f -  9000.0f) * static_cast<float>(params_.tone); biqQ_ = 1.0f; break;  // RevPitch: mid-warm (4950)
+    case 13: biqFreq_ =  8500.0f + ( 850.0f -  8500.0f) * static_cast<float>(params_.tone); biqQ_ = 0.9f; break;  // RichPitch: mid-warm (4675)
+    case 16: biqFreq_ =  8200.0f + ( 800.0f -  8200.0f) * static_cast<float>(params_.tone); biqQ_ = 0.7f; break;  // Analog: warmest of the warm family (4500)
+    case 8:  biqFreq_ =  8000.0f + ( 800.0f -  8000.0f) * static_cast<float>(params_.tone); biqQ_ = 0.8f; break;  // Ghost: darkest (4400; ties Analog's floor at tone=1 -- the Q differs)
     default: biqFreq_ = 1000.0f * (1.0f - 0.80f * static_cast<float>(params_.tone)); biqQ_ = 1.0f; break;
   }
+  // P5: the Digital + Quartz cascade laws are HALF-WAVE -- darkening only
+  // above noon (2*tone-1 clamped at 0), so the factory preset (tone=0.5) is
+  // noon-transparent per repeat: echo-1 = alpha^13 = 1.0 instead of the old
+  // 0.95^13 = 0.513 (-5.9 dB of un-requested darkening on the factory
+  // sound). The tone=1 endpoints are unchanged (Digital 0.9^13 = 0.254,
+  // Quartz 0.94^13 = 0.447). LoFi keeps its FULL-RANGE law: the damping is
+  // the mode's character (ear-check flag: half-wave would make factory LoFi
+  // transparent).
   switch (params_.mode) {
-    case 15: cascadeAlpha_ = 1.0f - 0.06f * static_cast<float>(params_.tone); break;  // Quartz: brighter
-    case 9:  cascadeAlpha_ = 1.0f - 0.16f * static_cast<float>(params_.tone); break;  // LoFi: darker
-    default: cascadeAlpha_ = 1.0f - 0.10f * static_cast<float>(params_.tone); break;  // Digital + default
+    case 15: cascadeAlpha_ = 1.0f - 0.06f * juce::jmax(0.0f, 2.0f * static_cast<float>(params_.tone) - 1.0f); break;  // Quartz: brighter (half-wave)
+    case 9:  cascadeAlpha_ = 1.0f - 0.16f * static_cast<float>(params_.tone); break;  // LoFi: darker (full-range by design)
+    default: cascadeAlpha_ = 1.0f - 0.10f * juce::jmax(0.0f, 2.0f * static_cast<float>(params_.tone) - 1.0f); break;  // Digital + default (half-wave)
   }
   // Diffusion depth (0 = light, 4 = wide/double): all modes carry some
   // allpass; the amount scales with the density axis.
@@ -399,10 +429,20 @@ void StudioDelay::setParams(const Params& p) {
     wobbleStep_[1] = static_cast<float>(base * 1.37 / sampleRate_);
     wobbleStep_[2] = static_cast<float>(base * 0.79 / sampleRate_);
     wobbleStep_[3] = static_cast<float>(base * 1.71 / sampleRate_);
-    // HiFi 8.24 fixed-point increments: (delay+spread)·256/sr·2^24, int32.
-    const double d = params_.timeMs * 0.001 * sampleRate_ * (1.0 + 0.5 * params_.spread);
-    hifiInc_[0] = static_cast<int32_t>(d * 256.0 / sampleRate_ * 16777216.0);
-    hifiInc_[1] = hifiInc_[0];
+    // BBD `fc ∝ 1/T` law (modes 2/3/6; the delay/Delay.cpp bbdLawNorm_
+    // pattern): norm = bbdLawNorm_ / tapSamples clamped to [50 Hz norm, pi],
+    // alpha = norm/(1+norm) -- the cutoff falls as the delay lengthens, so
+    // longer repeats get proportionally darker (the BBD character floor; the
+    // law is always on, like the Delay chip law). The Tone knob darkens the
+    // law's REFERENCE above noon (half-wave, the house convention): at
+    // tone <= 0.5 the knob adds nothing (bit-identical to tone=0); at tone=1
+    // the reference keeps (1 - kBBDToneDarken) = 25% of it (~a quarter of
+    // the cutoff). Ear-check flag: the 0.75 depth is an aesthetic choice.
+    const double bbdToneDark = juce::jmax(0.0, 2.0 * params_.tone - 1.0);
+    bbdLawNorm_ = (2.0 * M_PI * kBBDToneRefHz / sampleRate_) *
+                      (kBBDToneRefMs * 0.001 * sampleRate_) *
+                      (1.0 - kBBDToneDarken * bbdToneDark);
+    bbdNormMin_ = 2.0 * M_PI * 50.0 / sampleRate_;  // the 50 Hz floor (unchanged)
   }
 }
 
@@ -417,11 +457,16 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
   const int numChannels = juce::jmin(buffer.getNumChannels(), kMaxChannels);
   const int numSamples = buffer.getNumSamples();
   const float fb = static_cast<float>(params_.feedback);
-  // Base 1-pole high-cut on the feedback (the Tone knob, all modes): 0 =
-  // bright (alpha 1), 1 = dark. Kept GENTLE (alpha 1.0 -> 0.9) because the
-  // 13-pole cascade multiplies alpha^13 on a transient -- an aggressive alpha
-  // (0.475 at tone=0.5) would brick-wall the repeats to near-silence.
-  const float toneAlpha = 1.0f - static_cast<float>(0.1f * params_.tone);
+  // Tone knob high-cut (the shared-branch modes: Pitch/Tape/DuckTape/
+  // PhaserDDL): HALF-WAVE law -- darkening only above noon (2*tone-1 clamped
+  // at 0), so the knob is bit-transparent at tone <= 0.5 (the house noon =
+  // as-source convention, matching the P5 cascade re-centre). Depth 0.1 kept
+  // (alpha 1.0 -> 0.9; pole 0.1 at tone=1 -> ~17.6 kHz -- the documented
+  // GENTLE constant shared with the cascade modes; the old full-range law
+  // was also a stateless no-op, see the shared branch below). Ear-check
+  // flag: steepening to ~0.3 would land the pole near 9.2 kHz.
+  const float toneDark = juce::jmax(0.0f, 2.0f * static_cast<float>(params_.tone) - 1.0f);
+  const float toneAlpha = 1.0f - 0.1f * toneDark;
   // Modulation depth in samples (Mod knob, scaled by density: wide = deeper).
   const float modDepth = static_cast<float>(
       kModWobbleMs * 0.001 * sampleRate_ * params_.mod * (1.0 + 0.25 * params_.density));
@@ -517,17 +562,39 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       if (useCascade_)
         lpCascade13(y, y, cascadeAlpha_, lp13);
       else if (useBiquad_) {
+        // Per-mode resonant LP (the cutoff table in setParams; P1 fixed the
+        // bilinear warping constant -- these modes were an octave dark).
+        // ChromeTape's metallic peak is NOT here: it is wet-only (see the
+        // loop write below) so its ~4x depth can't enter the feedback.
         resonantBiquadLp(y, y, biqFreq_, biqQ_, biq);
-        if (useMetal_)
-          metallicPeak(y, y, 2500.0f, 3.0f, metal);
       }
       else if (useBbd_) {
-        // `fc ∝ 1/T` law: the cutoff falls with the (slewed) tap.
-        double norm = (2.0 * M_PI * 5000.0 / sampleRate_) / std::max(cur, 1.0);
-        norm = juce::jlimit(2.0 * M_PI * 50.0 / sampleRate_, M_PI, norm);
-        y = y + static_cast<float>(norm / (1.0 + norm)) * (delayed - y);
+        // `fc ∝ 1/T` law (the delay/Delay.cpp pattern): the cutoff falls with
+        // the (slewed) tap -- longer delays get proportionally darker repeats.
+        // PERSISTENT per-channel 1-pole state: the old stateless blend
+        // (y += a*(delayed - y) with y == delayed) was a bit identity, which
+        // is why the law never coloured anything (and the Tone knob read
+        // dead). bbdLawNorm_ already carries the Tone knob's half-wave fold
+        // from setParams.
+        double norm = bbdLawNorm_ / (cur < 1.0 ? 1.0 : cur);
+        norm = juce::jlimit(bbdNormMin_, M_PI, norm);
+        const float bAlpha = static_cast<float>(norm / (1.0 + norm));
+        float& bl = bbdLp_[static_cast<size_t>(ch)];
+        bl += bAlpha * (y - bl);
+        y = bl;
       } else {
-        y = y + toneAlpha * (delayed - y);
+        // Tone knob (half-wave law, persistent 1-pole). At or below noon the
+        // knob is bit-transparent: the identity path keeps y exactly as the
+        // earlier stages left it (an arithmetic round-trip through the state
+        // would not be bit-exact), and the state stays warm so re-entering
+        // the filtered region above noon cannot click.
+        float& tl = toneLp_[static_cast<size_t>(ch)];
+        if (toneAlpha >= 1.0f) {
+          tl = y;  // keep the state warm while transparent (exact)
+        } else {
+          tl += toneAlpha * (y - tl);
+          y = tl;
+        }
       }
 
       // Diffusion (allpass), scaled by density (wide = deeper).
@@ -587,7 +654,14 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       if (params_.style == 3 && ch == 1 && i < (int)wetL_.size())
         cross = wetL_[i];
       data[w] = dry + fb * (y + 0.5f * cross);
-      out[i] = y;
+      // ChromeTape's metallic peak is WET-ONLY (out of the loop): with the
+      // re-centred cutoffs the LP passes 2.5 kHz, and the implemented peak
+      // (~4.2x at 2.5 kHz / Q=3) in the loop would drive the loop gain to
+      // ~4x fb -- runaway. The recirculating signal keeps the pre-peak y.
+      if (useMetal_)
+        metallicPeak(out[i], y, 2500.0f, 3.0f, metal);
+      else
+        out[i] = y;
       w = (w + 1) & mask;
     }
     ring.write = w;

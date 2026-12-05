@@ -1519,7 +1519,14 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "studioChorus"
       && strip_->isVisible();
   const int scBand = scStrip ? kh + 26 : 0;
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + scBand + kh + 20;
+  // Uni-Mod face: 12 knobs in 2 rows of 6 (the uniModStrip branch) -- the
+  // 2nd row (Drive/Match/Tone/Feedback/Spread/Width) needs its height
+  // budgeted here or the strip clips it. Same 26px row gap as scBand.
+  const bool umStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "uniMod"
+      && strip_->isVisible();
+  const int umBand = umStrip ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + scBand + umBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -1598,7 +1605,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = b.effectKind.toUpperCase();
   } else if (k == "studioDelay") {
     modeLine = StudioDelay::modeName(b.studioDelayMode);
-    // The Tap A-D buttons are built in rebuildStripKnobs, which does NOT run
+    // The T1-T4 tap buttons are built in rebuildStripKnobs, which does NOT run
     // on the in-place refresh path -- re-show them here so a tap toggle
     // (chain revision, no rebuild) can't hide them via the default hide above.
     st.tapA().setVisible(true);
@@ -1629,7 +1636,14 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     const char* tlabels[2] = {"24k", "Vint"};
     const help::Key tkeys[2] = {help::Key::rackReverbRate48,
                                 help::Key::rackReverbVint};
+    // Lit state per button. 24k is the one INVERSE entry: lit = rate48 == 0
+    // (24 kHz = vintage ON), while Vint lights when its param is 1 -- so 24k's
+    // click writes the complement (writeInv). Writing `on` straight for 24k
+    // would store the value it already holds in BOTH directions: a dead
+    // button (the same no-op class Rack Delay's 24k had before its writeInv
+    // fix).
     const bool ton[2] = {b.rackReverbRate48 < 0.5, b.rackReverbVint >= 0.5};
+    const bool writeInv[2] = {true, false};
     for (int i = 0; i < 2; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
@@ -1637,11 +1651,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setHelpText(help::text(tkeys[i]));
       const std::string param = tparams[i];
       const char* label = tlabels[i];
-      tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+      const bool inv = writeInv[i];
+      tbs[i]->onClick = [this, param, label, inv, btn = tbs[i]]() {
         const bool on = btn->getToggleState();
         btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
-        services_.chain.setBlockParam(
-            model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+        const double v = inv ? (on ? 0.0 : 1.0) : (on ? 1.0 : 0.0);
+        services_.chain.setBlockParam(model_.selectedId,
+                                      juce::String(param), v);
       };
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
@@ -1698,6 +1714,60 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
   } else if (k == "studioChorus") {
     modeLine = StudioChorus::modeName(b.studioChorusMode);
+  } else if (k == "uniMod") {
+    modeLine = juce::String(UniMod::modeName(
+        juce::jlimit(0, UniMod::kNumModes - 1, b.uniModMode)));
+    // The Chorus|Vibrato header toggle PAIR (radio: exactly one is lit; the
+    // mode can't be switched off, so clicking the active side snaps it back
+    // on) + the /2 lamp-rate sub-octave toggle -- the same 0/1 toggle-button
+    // pattern and header-row placement as rackReverb's 24k/Vint buttons.
+    juce::TextButton* mtbs[2] = {&st.tapA(), &st.tapB()};
+    const char* mlabels[2] = {"Chor", "Vib"};
+    for (int i = 0; i < 2; ++i) {
+      mtbs[i]->setClickingTogglesState(true);
+      mtbs[i]->setButtonText(mlabels[i]);
+      mtbs[i]->setToggleState(b.uniModMode == i, juce::dontSendNotification);
+      mtbs[i]->setHelpText(help::text(help::Key::uniModMode));
+      const int mode = i;
+      mtbs[i]->onClick = [this, mode, btn = mtbs[i], other = mtbs[1 - i]]() {
+        btn->setToggleState(true, juce::dontSendNotification);
+        other->setToggleState(false, juce::dontSendNotification);
+        services_.chain.setBlockParam(
+            model_.selectedId, "uniModMode", (double)mode);
+      };
+      mtbs[i]->setVisible(true);
+      st.addAndMakeVisible(*mtbs[i]);
+    }
+    auto* d2 = &st.tapC();
+    d2->setClickingTogglesState(true);
+    d2->setButtonText("/2");
+    d2->setToggleState(b.uniModSpeedDiv2 >= 1, juce::dontSendNotification);
+    d2->setHelpText(help::text(help::Key::uniModSpeedDiv2));
+    d2->onClick = [this, btn = d2]() {
+      const bool on = btn->getToggleState();
+      btn->setButtonText(juce::String("/2") + (on ? ": On" : ": Off"));
+      services_.chain.setBlockParam(
+          model_.selectedId, "uniModSpeedDiv2", on ? 1.0 : 0.0);
+    };
+    d2->setVisible(true);
+    st.addAndMakeVisible(*d2);
+    // The Fat toggle (same 0/1 pattern as the /2 above): greatly strengthens
+    // the effect in both modes (kBigAmpMul drive scale + kBigDryMax dry leg).
+    auto* big = &st.tapD();
+    big->setClickingTogglesState(true);
+    big->setButtonText("Fat");
+    big->setToggleState(b.uniModBig >= 1, juce::dontSendNotification);
+    big->setHelpText(help::text(help::Key::uniModBig));
+    big->onClick = [this, btn = big]() {
+      const bool on = btn->getToggleState();
+      btn->setButtonText(juce::String("Fat") + (on ? ": On" : ": Off"));
+      services_.chain.setBlockParam(
+          model_.selectedId, "uniModBig", on ? 1.0 : 0.0);
+    };
+    big->setVisible(true);
+    st.addAndMakeVisible(*big);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
   } else if (k == "studioreverb") {
     modeLine = StudioReverb::modeName(b.studioReverbMode);
     // Space-size selector on the mode line, between the voice name and the
@@ -1764,11 +1834,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // The six 24k/Vint/T1/T2/T3/2x toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
     // TapeEcho H1/H2/H3/Rev/Sync heads above. 24k is leftmost (directly right
-    // of the mode readout), Vint sits beside it (the one-shot fidelity latch),
-    // 2x sits far right after T3. T1/T2/T3 are the routing controls (the bar
-    // reflects their state); 2x doubles the time and 24k switches the internal
-    // line rate (24 kHz = vintage ON, 48 kHz = hi-fi OFF; each shows its own
-    // On/Off state).
+    // of the mode readout), Vint sits beside it (the one-shot fidelity latch:
+    // ON = the vintage 24k/12-bit/80 Hz floor, the boot default; OFF = the
+    // 48k/24-bit/20 Hz hi-fi set -- the serialized key stays rackDelayVint
+    // for save-state compatibility), 2x sits far right after T3. T1/T2/T3 are
+    // the routing controls (the bar reflects their state); 2x doubles the time
+    // and 24k switches the internal line rate (24 kHz = vintage ON, 48 kHz =
+    // hi-fi OFF; each shows its own On/Off state).
     juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
                                 &st.tapE(), &st.tapeSync()};
     const char* tparams[6] = {"rackDelayRate48", "rackDelayVint", "rackDelayTap1",
@@ -1781,11 +1853,18 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
                                 help::Key::rackDelayTap2,
                                 help::Key::rackDelayTap3,
                                 help::Key::rackDelayTime2x};
+    // Lit state per button. 24k is the one INVERSE entry: lit = rate48 == 0
+    // (24 kHz = vintage ON), while Vint/T1/T2/T3/2x light when their param is
+    // 1 -- so 24k's click writes the complement (writeInv). Writing `on`
+    // straight for 24k would store the value it already holds in BOTH
+    // directions: a dead button (the same no-op class the inverse "Hifi"
+    // presentation had on rackDelayVint).
     const bool ton[6] = {b.rackDelayRate48 < 0.5, b.rackDelayVint >= 0.5,
                          b.rackDelayTap1 >= 0.5,
                          b.rackDelayTap2 >= 0.5,
                          b.rackDelayTap3 >= 0.5,
                          b.rackDelayTime2x >= 0.5};
+    const bool writeInv[6] = {true, false, false, false, false, false};
     for (int i = 0; i < 6; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
@@ -1793,11 +1872,12 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setHelpText(help::text(tkeys[i]));
       const std::string param = tparams[i];
       const char* label = tlabels[i];
-      tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+      const bool inv = writeInv[i];
+      tbs[i]->onClick = [this, param, label, inv, btn = tbs[i]]() {
         const bool on = btn->getToggleState();
         btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
-        services_.chain.setBlockParam(
-            model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+        const double v = inv ? (on ? 0.0 : 1.0) : (on ? 1.0 : 0.0);
+        services_.chain.setBlockParam(model_.selectedId, juce::String(param), v);
       };
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
@@ -2110,6 +2190,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // studioChorusStrip branch in layoutStripKnobs handles the 2x7 layout,
     // with Delay next to Depth and HPF next to Tone).
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "uniMod") {
+    // Uni-Mod: 3 trio + 9 params = 12 knobs in 2 rows of 6 (the uniModStrip
+    // branch in layoutStripKnobs handles the 2x6 layout; the Chor/Vib//2
+    // header toggles ride the header row, not the grid).
+    kMaxKnobs = 12;
   }
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -2250,36 +2335,38 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   // stack as unity internally, so the knob is harmless there). The earlier
   // per-mode grey-out was misfiring in the built binary (greying out every mode),
   // so it's removed.
-  // StudioDelay: the Taps A-D are TOGGLE BUTTONS, not knobs (user m02334: an
-  // on/off control is a button, not a knob). Hide the 4 tap knobs (the last 4
-  // of the 20, row-2 cells 6-9) + put a toggle button in each of their cells.
+  // StudioDelay: the T1-T4 taps are TOGGLE BUTTONS on the HEADER row beside
+  // the mode bar (the Rack Delay pattern), not knobs. Hide the 4 tap knobs
+  // (the last 4 of the 20, row-2 cells 6-9); the header layout places the
+  // buttons next to the mode bar.
   if (b.isEffect && b.effectKind == "studioDelay") {
     const char* tapParams[4] = {"studioDelayTapA", "studioDelayTapB",
                                 "studioDelayTapC", "studioDelayTapD"};
-    const char* tapLabels[4] = {"A", "B", "C", "D"};
+    const char* tapLabels[4] = {"T1", "T2", "T3", "T4"};
+    const help::Key tapKeys[4] = {help::Key::studioDelayTapA,
+                                  help::Key::studioDelayTapB,
+                                  help::Key::studioDelayTapC,
+                                  help::Key::studioDelayTapD};
     juce::TextButton* tapBtns[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
     const bool tapOn[4] = {b.studioDelayTapA, b.studioDelayTapB,
                            b.studioDelayTapC, b.studioDelayTapD};
     for (int i = 0; i < 4; ++i) {
       if (16 + i < (int)st.knobs().size()) {
-        st.knobs()[16 + i]->setVisible(false);  // the button takes its cell
-        st.values()[16 + i] = "";  // no leftover "Off" readout under the button
+        st.knobs()[16 + i]->setVisible(false);  // the header button replaces it
+        st.values()[16 + i] = "";  // no leftover "Off" readout
       }
       auto* btn = tapBtns[i];
       btn->setClickingTogglesState(true);
-      btn->setHelpText(juce::String());  // drop any stale TapeEcho tooltip
-      // Label + state ON the button (user m02541): "Tap A: On" / "Tap A: Off".
-      btn->setButtonText(juce::String("Tap ") + tapLabels[i] + ": "
-                         + (tapOn[i] ? "On" : "Off"));
+      // Plain "T1".."T4" label; the JUCE toggle-state highlight IS the active
+      // state -- the Rack Delay header-button look exactly (user: no "On/Off"
+      // text on the buttons). refreshModeLine does not reset this text, so
+      // nothing may append ": On/Off" to it.
+      btn->setButtonText(tapLabels[i]);
+      btn->setHelpText(help::text(tapKeys[i]));
       btn->setToggleState(tapOn[i], juce::dontSendNotification);
       const std::string param = tapParams[i];
-      const std::string label = tapLabels[i];
-      btn->onClick = [this, id, param, label, btn]() {
+      btn->onClick = [this, id, param, btn]() {
         const bool on = btn->getToggleState();
-        // Update the label IMMEDIATELY (m02706: waiting for the param->state->
-        // resync round-trip left a visible lag before the text flipped).
-        btn->setButtonText(juce::String("Tap ") + juce::String(label) + ": "
-                           + (on ? "On" : "Off"));
         services_.chain.setBlockParam(
             id.toStdString(), juce::String(param), on ? 1.0 : 0.0);
       };
@@ -2424,21 +2511,22 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // knob from snapping to noon on resync (m08349).
     for (auto& p : rest)
       setv((noTrio ? 0 : 3) + i++, p.scale, p.raw, false);
-    // The StudioDelay taps (the last 4, indices 16-19) are toggle BUTTONS,
-    // not knobs (m02334) -- their state is on the button, so no readout below.
+    // The StudioDelay taps (the last 4, indices 16-19) are toggle BUTTONS on
+    // the header row (the Rack Delay pattern), not knobs (m02334) -- their
+    // state is on the button, so no readout below.
     if (b.effectKind == "studioDelay") {
       for (size_t ti = 16; ti < 20 && ti < vals.size(); ++ti)
         vals[ti] = "";
-      // Resync the button TEXT + toggle from the param (m02654: clicking set
-      // the param but the label stayed "Off").
+      // Resync the button toggle + label from the param. Plain "T1".."T4"
+      // label only -- the JUCE toggle-state highlight IS the active state
+      // (the Rack Delay header-button look; no ": On/Off" text).
       juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
       const bool on[4] = {b.studioDelayTapA, b.studioDelayTapB,
                           b.studioDelayTapC, b.studioDelayTapD};
-      const char* tl[4] = {"A", "B", "C", "D"};
+      const char* tl[4] = {"T1", "T2", "T3", "T4"};
       for (int i = 0; i < 4; ++i) {
         tbs[i]->setToggleState(on[i], juce::dontSendNotification);
-        tbs[i]->setButtonText(juce::String("Tap ") + tl[i] + ": "
-                              + (on[i] ? "On" : "Off"));
+        tbs[i]->setButtonText(tl[i]);
       }
     }
     // TapeEcho: the five H1/H2/H3/Rev/Sync toggles (same buttons as the
@@ -2456,19 +2544,11 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
         tbs[i]->setButtonText(juce::String(tl[i]) + (on[i] ? ": On" : ": Off"));
       }
     }
-    // RackDelay: the two T1/T2 tap toggles (header-row buttons beside the
-    // "Tone" mode bar, same 0/1 pattern as the TapeEcho heads) resync state
-    // + text from the params.
-    if (b.effectKind == "rackDelay") {
-      // T1/T2 now live in header slots 2/3 (48k took slot 1, 2x takes 4).
-      juce::TextButton* tbs[2] = {&st.tapB(), &st.tapC()};
-      const bool on[2] = {b.rackDelayTap1 >= 0.5, b.rackDelayTap2 >= 0.5};
-      const char* tl[2] = {"T1", "T2"};
-      for (int i = 0; i < 2; ++i) {
-        tbs[i]->setToggleState(on[i], juce::dontSendNotification);
-        tbs[i]->setButtonText(juce::String(tl[i]) + (on[i] ? ": On" : ": Off"));
-      }
-    }
+    // RackDelay: no resync here -- refreshModeLine owns all six header
+    // buttons (24k/Vint/T1/T2/T3/2x: text + toggle from the params) and runs
+    // right after this call on the in-place refresh path. (A stale two-button
+    // resync here wrote the tap1/tap2 state and ": On/Off" text onto the
+    // Vint/T1 slots after the 6-button layout shift.)
     if (b.effectKind == "reverb") {
       const int mode = juce::jlimit(0, Reverb::kNumModes - 1, b.reverbMode);
       for (int s = 0; s < 2; ++s) {
@@ -2585,8 +2665,10 @@ void NodeView::layoutStripKnobs() {
   }
   // TapeEcho: the five H1/H2/H3/Rev/Sync toggle buttons sit in the header
   // row, right of the mode button (the mode selector is gone -- the buttons
-  // ARE the routing controls). RackDelay: the four 24k/T1/T2/2x toggles take
-  // the same spot beside the tap-summary mode bar. 5 x 44-px buttons
+  // ARE the routing controls). RackDelay: the six 24k/Vint/T1/T2/T3/2x
+  // toggles take the same spot beside the tap-summary mode bar. StudioDelay:
+  // the four T1-T4 tap toggles sit beside the mode bar (the Rack Delay
+  // pattern). 5 x 44-px buttons
   // (5*44 + 4*6 = 248 px) may not always fit next to the (up-to-320-px) mode
   // button, so when the header row overflows the trailing one wraps to a
   // second row above the knob grid.
@@ -2596,11 +2678,15 @@ void NodeView::layoutStripKnobs() {
                        && !st.presetB().isVisible();
     const bool taps = blk && blk->isEffect && blk->effectKind == "rackDelay"
                       && !st.presetB().isVisible();
+    const bool sdtaps =
+        blk && blk->isEffect && blk->effectKind == "studioDelay"
+        && !st.presetB().isVisible();
     // RackReverb keeps its preset bar visible, so its 24k + Vint toggles are
     // positioned here WITHOUT the !presetB guard (the preset bar is shifted
     // right to make room; see above).
     const bool rev = blk && blk->isEffect && blk->effectKind == "rackreverb";
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
+    const bool uni = blk && blk->isEffect && blk->effectKind == "uniMod";
     if (june) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
       const int tx = 14 + nameW + 8;
@@ -2611,10 +2697,28 @@ void NodeView::layoutStripKnobs() {
       const int tx = 14 + nameW + 8;
       for (int i = 0; i < 2; ++i)
         tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
-    } else if (heads || taps) {
+    } else if (uni) {
+      // Uni-Mod: the Chor|Vib mode pair + the /2 sub-octave toggle + the Fat
+      // toggle (4 x 44-px buttons, the june/rev header slot; the mode pair is
+      // a radio -- refreshModeLine keeps exactly one lit). Same overflow wrap
+      // as the heads/taps row below: the 4th button drops to the second row
+      // when the header row is too narrow.
+      juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(),
+                                  &st.tapD()};
+      const int tx = 14 + nameW + 8;
+      const int rowW = 4 * 44 + 3 * 6;
+      if (tx + rowW <= st.getWidth() - 44) {
+        for (int i = 0; i < 4; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+      } else {
+        for (int i = 0; i < 3; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+        tbs[3]->setBounds(14, 45, 44, 18);
+      }
+    } else if (heads || taps || sdtaps) {
       // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 + 2x),
-      // 5 tapeEcho heads.
-      const int nBtns = taps ? 6 : 5;
+      // 5 tapeEcho heads, 4 studioDelay taps (T1-T4).
+      const int nBtns = taps ? 6 : (sdtaps ? 4 : 5);
       juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
                                   &st.tapE(), &st.tapeSync()};
       if (heads)
@@ -2657,6 +2761,10 @@ void NodeView::layoutStripKnobs() {
   // studioChorusStrip branch below), no header toggles.
   const bool studioChorusStrip = juneBlk != nullptr && juneBlk->isEffect
                                  && juneBlk->effectKind == "studioChorus";
+  // Uni-Mod strip: 12 knobs (trio + 9) in 2 rows of 6 (the uniModStrip
+  // branch below); the Chor/Vib//2 header toggles ride the header row.
+  const bool uniModStrip = juneBlk != nullptr && juneBlk->isEffect
+                           && juneBlk->effectKind == "uniMod";
   // Conv node: the IR waveform plot + Load-IR button sit above the knob
   // row (m01868); the strip's extra height for it is budgeted in resized().
   const bool conv = st.convPlot().isVisible();
@@ -2731,8 +2839,11 @@ void NodeView::layoutStripKnobs() {
       st.knobs()[17 + i]->setBounds(bX + i * b5, row2Y, b5, kh);  // B bottom: HP/Low/Mid/High/LP
     st.knobs()[22]->setBounds(cX, row2Y, cW, kh);             // Out
   } else if (st.studioDelayFace() && n >= 13) {
-    // StudioDelay: 20 knobs in 2 rows of 10 (m02102). Row 1: the Mix/In/Out
-    // trio + the core + first colour knobs; row 2: the rest + the taps.
+    // StudioDelay: 20 knob slots in 2 rows of 10 (m02102). Row 1: the
+    // Mix/In/Out trio + the core + first colour knobs; row 2: the rest.
+    // The last 4 slots (the T1-T4 taps) are toggle BUTTONS on the header row
+    // beside the mode bar (the Rack Delay pattern) -- hidden here, so row 2
+    // shows its 6 knobs in columns 0-5.
     const int perRow = 10;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;  // user m02210: more space between the rows
@@ -2744,17 +2855,6 @@ void NodeView::layoutStripKnobs() {
       const int r = i / perRow;
       const int c = i % perRow;
       st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
-    }
-    // The Taps A-D are toggle buttons in row-2 cells 6-9 (the tap knobs are
-    // hidden; the buttons take their cells, user m02334).
-    {
-      // Compact reference-style tap buttons (user m02421): shorter + centred in
-      // the cell, not the full knob height.
-      juce::TextButton* tapBtns[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
-      const int tapH = 34;
-      const int tapY = row2Y + (kh - tapH) / 2;
-      for (int i = 0; i < 4; ++i)
-        tapBtns[i]->setBounds(sx0 + (6 + i) * cW + 6, tapY, cW - 12, tapH);
     }
   } else if (conv && !cab && n == 12) {
     // Conv (user m03096): the IR preview occupies the top-left (columns 0-1
@@ -2835,6 +2935,24 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < n; ++i) {
       const int ry = (rrow[i] == 0) ? row1Y : row2Y;
       st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
+    }
+  } else if (uniModStrip && n == 12) {
+    // Uni-Mod (trio + 9 params = 12 knobs): 2 rows of 6 (the user's 2x6
+    // strip call). Knob order is the paramsFor list: 0 Mix, 1 In, 2 Out,
+    // 3 Speed, 4 Intensity, 5 Swirl, 6 Drive, 7 Match, 8 Tone, 9 Feedback,
+    // 10 Spread, 11 Width -- row-major fill, so the plain perRow loop is the
+    // whole layout. The 2nd row's height is budgeted in resized() (umBand).
+    const int perRow = 6;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;  // 26 = the house row gap
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    for (int i = 0; i < n; ++i) {
+      const int r = i / perRow;
+      const int c = i % perRow;
+      st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
     }
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
@@ -3232,7 +3350,10 @@ void NodeView::openModeMenu() {
   if (k == "studioChorus") {
     // The 10 modes as a 3-column family menu (same Rack Reverb family
     // layout): Digital (Standard/Subtle/Deep/Wide/Ensemble), Analog
-    // (Vintage/Rotary), Studio FX (Organic/Shimmer/Throaty). Default row
+    // (Vintage/Rotary), Studio FX (Shimmer/Throaty/Flutter -- Flutter sits at
+    // the BOTTOM of the column per the user's move request; the mode int is
+    // carried explicitly by makeItem, so the reorder is display-only).
+    // Default row
     // metrics at the 148px column width -- only three columns, so the
     // rackreverb kContextTight squeeze (which exists to fit eight) isn't
     // needed here.
@@ -3240,7 +3361,34 @@ void NodeView::openModeMenu() {
     static const Family families[3] = {
         {"Digital",   {0, 1, 2, 4, 5}, 5},
         {"Analog",    {3, 7},          2},
-        {"Studio FX", {6, 8, 9},       3},
+        {"Studio FX", {8, 9, 6},       3},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
+  if (k == "studioDelay") {
+    // The 17 modes as a 4-column family menu (same Studio Chorus family
+    // layout): Digital (Digital/HiFi/Ghost/Clarity/Quartz), Mod
+    // (Pitch/RevPitch/RichPitch/PhaserDDL), Analog (BBD/Tape/ChromeTape/
+    // Analog), Duck (PitchDuck/BBDuck/LoFi/TapeDuck). The Studio Delay mode
+    // is NOT a preset loader (the handler only sets the mode), so makeItem
+    // needs no extra push branch -- the plain setBlockParam is the whole
+    // action. makeItem carries the explicit mode int, so the family names and
+    // grouping are display-only (the mode ints never move: save compat).
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[4] = {
+        {"Digital",   {0, 4, 8, 11, 15},     5},
+        {"Mod",       {1, 7, 13, 14},        4},
+        {"Analog",    {2, 5, 12, 16},        4},
+        {"Duck",      {3, 6, 9, 10},         4},
     };
     std::vector<ContextMenu::Column> cols;
     for (const auto& fam : families) {
@@ -3429,7 +3577,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Vintage",  3, 0.35, 0.55, 0.55, 0.65, 0.25, 0.30, 0.50, 0.50, 0.50, 0.50, 0.0},
         {"Wide",     4, 0.30, 0.60, 0.90, 1.00, 0.50, 0.50, 0.50, 0.50, 0.50, 0.56, 0.0},
         {"Ensemble", 5, 0.55, 0.45, 0.50, 0.80, 0.60, 0.55, 0.50, 0.50, 0.50, 0.50, 0.0},
-        {"Organic",  6, 0.30, 0.50, 0.50, 0.65, 0.40, 0.50, 0.50, 0.50, 0.50, 0.48, 0.0},
+        {"Flutter",  6, 0.30, 0.50, 0.50, 0.65, 0.40, 0.50, 0.50, 0.50, 0.50, 0.48, 0.0},
         {"Rotary",   7, 0.45, 0.40, 0.50, 0.70, 0.55, 0.55, 0.50, 0.50, 0.50, 0.48, 0.0},
         {"Shimmer",  8, 0.25, 0.45, 0.50, 0.75, 0.60, 0.35, 0.50, 0.50, 0.50, 0.45, 0.0},
         {"Throaty",  9, 0.35, 0.70, 0.50, 0.60, 0.50, 0.50, 0.50, 0.50, 0.50, 0.10, 0.0},
@@ -3455,6 +3603,40 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       out.push_back(std::move(pr));
     }
     return out;
+  }
+  if (kind == "rackDelay") {
+    // One "Factory" preset carrying the full default set (house rule: the
+    // values match ChainBlock.h + RackDelay.h -- Time 1 270 ms, Time 2
+    // 513 ms, Time 3 743 ms, feedback 0.30, mod depth 0.05, and the vint = 1
+    // latch set 24k/12-bit/80 Hz). Key order mirrors the ChainBlock
+    // rackDelayParams() packer order. Applying it drives every value through
+    // setBlockParam, so the Vint latch's re-seed set lands consistently.
+    t3k::presets::Preset pr;
+    pr.name = "Factory";
+    pr.values = {
+        {"rackDelayTime", 260.0 / 1490.0},
+        {"rackDelayLevel1", 1.0},
+        {"rackDelayFeedback", 0.30},
+        {"rackDelayDrive", 0.0},
+        {"rackDelayHigh", 1.0 / 3.0},
+        {"rackDelayDark", 0.7},
+        {"rackDelayBits", 1.0},
+        {"rackDelayWidth", 0.5},
+        {"rackDelayTime2", 503.0 / 1490.0},
+        {"rackDelayLevel2", 1.0},
+        {"rackDelayTap1", 1.0},
+        {"rackDelayTap2", 0.0},
+        {"rackDelayTime3", 733.0 / 1490.0},
+        {"rackDelayLevel3", 1.0},
+        {"rackDelayTap3", 0.0},
+        {"rackDelayTime2x", 0.0},
+        {"rackDelayRate48", 0.0},
+        {"rackDelayModRate", 0.05},
+        {"rackDelayModDepth", 0.05},
+        {"rackDelayNoise", 0.0},
+        {"rackDelayVint", 1.0},
+    };
+    return {std::move(pr)};
   }
   if (kind != "retroreverb") return {};
   std::vector<t3k::presets::Preset> out;

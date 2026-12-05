@@ -44,24 +44,24 @@ void RackDelay::setParams(const Params& in) {
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   p.noise = juce::jlimit(0.0, 1.0, p.noise);
   p.vint = (p.vint >= 0.5) ? 1.0 : 0.0;
-  // The Vint latch: on an actual 0<->1 flip, re-seed the four fidelity params
-  // (rate48/bits/high/noise). 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 =
-  // 48 kHz / 24-bit / clean / 20 Hz hi-fi. After the latch the knobs stay
+  // The Vint latch: on an actual 0<->1 flip, re-seed the three fidelity params
+  // (rate48/bits/high). 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 =
+  // 48 kHz / 24-bit / 20 Hz hi-fi. After the latch the knobs stay
   // free: a no-op toggle (vint unchanged) leaves them alone, and a later
   // manual knob move (vint unchanged) is not overridden. The reseed writes
   // into the local p so params_ and the engine both see the latched values
-  // (the UI mirrors this on the block fields).
+  // (the UI mirrors this on the block fields). NOISE IS NOT IN THE SET (2026-12
+  // user design ruling): it is solely a user-dialled control -- neither latch
+  // direction ever touches it.
   if (p.vint != lastVint_) {
     if (p.vint >= 0.5) {
       p.rate48 = 0.0;  // 24 kHz internal
       p.bits = 1.0;    // 12-bit detent
       p.high = 1.0 / 3.0;  // 80 Hz vintage floor
-      p.noise = 0.0;   // clean floor
     } else {
       p.rate48 = 1.0;  // 48 kHz internal
       p.bits = 3.0;    // 24-bit detent
       p.high = 0.0;    // 20 Hz
-      p.noise = 0.0;   // clean floor
     }
     lastVint_ = p.vint;
   }

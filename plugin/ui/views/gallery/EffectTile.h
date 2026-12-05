@@ -173,6 +173,14 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // attenuate into the grain stage + make up after (cleaner BBD, same level).
   juce::TextButton bbdTogClean_;
 
+  // UniMod only: the lamp-rate sub-octave toggle (0/1, same pattern) ->
+  // halves the Speed knob's LFO rate.
+  juce::TextButton uniDiv2Tog_;
+
+  // UniMod only: the Fat toggle (0/1, same pattern) -> greatly strengthens
+  // the effect in both modes (UniMod kBigAmpMul drive scale + kBigDryMax).
+  juce::TextButton uniBigTog_;
+
   // Compressor only, TIGHT tiles: the character-mode cycle button that
   // replaces the mode combo (compact header has no room for the combo row);
   // clicks step to the next mode with that mode's defaults.

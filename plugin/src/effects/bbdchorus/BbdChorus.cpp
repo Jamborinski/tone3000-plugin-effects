@@ -98,17 +98,23 @@ void BbdChorus::applyParams() {
     // odd-harmonic grit). A gain-stage would re-tune the compressor/expander and
     // add grit back, so the toggle blends the shaper directly instead.
     engine_->shaper(params_.clean > 0.5 ? 0.0f : 1.0f);
-    // The Clean toggle also removes the -60 dB BBD white noise (the faint hiss)
-    // independently of the S&H grain scaling.
+    // The Clean toggle also removes the BBD white noise (the faint hiss;
+    // base 1e-3 x the quarter-power stage law — see the noise comment in
+    // bbd.cpp for the grit-wave before/after floor numbers) independently of
+    // the S&H grain scaling.
     engine_->noise(params_.clean > 0.5 ? 0.0f : 1.0f);
     // Clarity low-pass (4th order) on the wet: complements the grain scaling so
-    // the knob is audibly effective at any delay. Cutoff 24 kHz (clarity 0, =
-    // Nyquist -> a true no-op that leaves the wet's L-R intact) -> 6 kHz
-    // (clarity 1). The Clean toggle forces Clarity to 100% (6 kHz LPF) so the
-    // high-freq S&H shimmer is low-passed along with the grain scaling.
-    double cl = juce::jlimit(0.0, 1.0, params_.clarity);
-    if (params_.clean > 0.5)
-        cl = 1.0;  // Clean on -> Clarity 100% (the LPF at 6 kHz)
+    // the knob is audibly effective at any delay. THE documented Clarity law
+    // (single source of truth, mirrored in BbdChorus.h and ChainBlock.h):
+    // cutoff = 24 kHz * (6 kHz / 24 kHz)^clarity — exponential 24 kHz (clarity
+    // 0, >= Nyquist/2: effectively a no-op on the audible band) -> 6 kHz
+    // (clarity 1). The knob is ALWAYS live: the Clean toggle does NOT override
+    // it (Clean keeps its own grain/shaper/noise/gain levers; overriding Clarity
+    // here made the knob bit-inert whenever Clean was on — the default — which
+    // failed BbdChorusTest.ClarityRemovesGrain and EveryKnobMovesTheSound).
+    // Saved-project identity for clean=1 + clarity<1 is preserved by the
+    // one-time state migration in ProcessorState.cpp (clean=1 stamps clarity=1).
+    const double cl = juce::jlimit(0.0, 1.0, params_.clarity);
     const double clCut = 24000.0 * std::pow(6000.0 / 24000.0, cl);
     const auto clC = juce::IIRCoefficients::makeLowPass(sampleRate_, clCut);
     for (int c = 0; c < 2; ++c) {

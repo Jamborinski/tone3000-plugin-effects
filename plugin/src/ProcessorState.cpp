@@ -365,6 +365,19 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       blockState.setProperty("studioChorusPan", block.studioChorusPan, nullptr);
       blockState.setProperty("studioChorusDelay", block.studioChorusDelay, nullptr);
       blockState.setProperty("studioChorusHpf", block.studioChorusHpf, nullptr);
+      // UniMod (EffectKind::UniMod) -- all stored 0..1.
+      blockState.setProperty("uniModSpeed", block.uniModSpeed, nullptr);
+      blockState.setProperty("uniModIntensity", block.uniModIntensity, nullptr);
+      blockState.setProperty("uniModSwirl", block.uniModSwirl, nullptr);
+      blockState.setProperty("uniModDrive", block.uniModDrive, nullptr);
+      blockState.setProperty("uniModMatch", block.uniModMatch, nullptr);
+      blockState.setProperty("uniModTone", block.uniModTone, nullptr);
+      blockState.setProperty("uniModFeedback", block.uniModFeedback, nullptr);
+      blockState.setProperty("uniModSpread", block.uniModSpread, nullptr);
+      blockState.setProperty("uniModWidth", block.uniModWidth, nullptr);
+      blockState.setProperty("uniModMode", block.uniModMode, nullptr);
+      blockState.setProperty("uniModSpeedDiv2", block.uniModSpeedDiv2, nullptr);
+      blockState.setProperty("uniModBig", block.uniModBig, nullptr);
 blockState.setProperty("juneChorusC1Enable", block.juneChorusC1Enable, nullptr);
 blockState.setProperty("juneChorusC2Enable", block.juneChorusC2Enable, nullptr);
 blockState.setProperty("juneChorusC1Rate", block.juneChorusC1Rate, nullptr);
@@ -395,6 +408,7 @@ blockState.setProperty("bbdChorusLpfQ", block.bbdChorusLpfQ, nullptr);
 blockState.setProperty("bbdChorusWidth", block.bbdChorusWidth, nullptr);
 blockState.setProperty("bbdChorusClarity", block.bbdChorusClarity, nullptr);
 blockState.setProperty("bbdChorusClean", block.bbdChorusClean, nullptr);
+      blockState.setProperty("bbdChorusClarityLiveV1", 1, nullptr);  // Clarity-live marker; makes restore's clean->clarity remap a no-op for this save
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -788,15 +802,18 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressorEqMidQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqMidQ", 0.143)));
       block.studioCompressorEqHighFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighFreq", 0.667)));
       block.studioCompressorEqHighGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighGain", 0.5)));
-      // BbdDelay (all 0..1 except mode).
+      // BbdDelay (all 0..1 except mode). Load fallbacks == the factory
+      // defaults (house rule: engine-defaults == chain-defaults == ChainState
+      // parse defaults): Time 270 ms = 0.135 @ ms(t)=t*2000, Fb 30%,
+      // Grain 0% (clean-digital default), Dirt 0%.
       block.bbdDelayMode = juce::jlimit(0, BbdDelay::kNumModes - 1, static_cast<int>(blockState.getProperty("bbdDelayMode", 0)));
-      block.bbdDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime", 0.5)));
-      block.bbdDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayFeedback", 0.4)));
+      block.bbdDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime", 0.135)));
+      block.bbdDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayFeedback", 0.3)));
       block.bbdDelayTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTone", 0.5)));
       block.bbdDelayModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayModRate", 0.5)));
       block.bbdDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayModDepth", 0.5)));
       block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
-      block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 1.0)));
+      block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 0.0)));
       block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
       // TapeEcho (all 0..1 except age 0..2).
       block.tapeEchoHead1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHead1", 1.0)));
@@ -839,6 +856,19 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioChorusPan = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusPan", 0.5)));
       block.studioChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusDelay", 0.50)));
       block.studioChorusHpf = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusHpf", 0.0)));
+      // UniMod (all 0..1; mode clamped to the engine's mode count).
+      block.uniModSpeed = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModSpeed", 0.5)));
+      block.uniModIntensity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModIntensity", 0.65)));
+      block.uniModSwirl = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModSwirl", 0.25)));
+      block.uniModDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModDrive", 0.5)));
+      block.uniModMatch = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModMatch", 0.5)));
+      block.uniModTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModTone", 0.5)));
+      block.uniModFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModFeedback", 0.0)));
+      block.uniModSpread = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModSpread", 0.5)));
+      block.uniModWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("uniModWidth", 0.5)));
+      block.uniModMode = juce::jlimit(0, UniMod::kNumModes - 1, static_cast<int>(blockState.getProperty("uniModMode", 0)));
+      block.uniModSpeedDiv2 = static_cast<int>(blockState.getProperty("uniModSpeedDiv2", 0)) >= 0.5 ? 1 : 0;
+      block.uniModBig = static_cast<int>(blockState.getProperty("uniModBig", 0)) >= 0.5 ? 1 : 0;
       // JuneChorus (all 0..1; the rates are a straight-Hz face).
       block.juneChorusC1Enable = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Enable", 1.0)));
       block.juneChorusC2Enable = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Enable", 0.0)));
@@ -869,23 +899,38 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusWidth", 0.5)));
       block.bbdChorusClarity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusClarity", 0.0)));
       block.bbdChorusClean = (static_cast<double>(blockState.getProperty("bbdChorusClean", 1.0)) > 0.5) ? 1.0 : 0.0;
-      // RackDelay (EffectKind::RackDelay): the continuous 20..400 ms time (0..1)
-      // plus feedback/drive/HP/Dark/bits.
-      block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 150.0 / 1490.0)));
+      {
+        // Clarity-live migration (2026-12-04): the Clean toggle used to force
+        // Clarity to 100% (a 6 kHz wet LPF) regardless of the knob. BbdChorus
+        // now keeps Clarity live under Clean, so a preset saved before this
+        // change with clean=1 and clarity<1 would suddenly render brighter.
+        // Pre-marker saves with Clean on stamp clarity=1 so they keep the
+        // sound they were saved with; saves carry the bbdChorusClarityLiveV1
+        // marker so the remap runs exactly once (same pattern as the reverb
+        // mode-order migration below).
+        if (!blockState.hasProperty("bbdChorusClarityLiveV1") &&
+            block.bbdChorusClean > 0.5)
+          block.bbdChorusClarity = 1.0;
+      }
+      // RackDelay (EffectKind::RackDelay): the continuous 10..1500 ms time
+      // (0..1) plus feedback/drive/HP/Dark/bits. The load fallbacks carry the
+      // CURRENT factory defaults (house rule: match ChainBlock.h + RackDelay.h;
+      // vint = 1 + its latch set 24k/12-bit/80 Hz).
+      block.rackDelayTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime", 260.0 / 1490.0)));
       // Back-compat: pre-level1 saves carry no property -> level1 loads 1.0
       // (100%), so 1.0f * r1 == r1 keeps an old chain bit-identical.
       block.rackDelayLevel1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel1", 1.0)));
-      block.rackDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayFeedback", 0.0)));
+      block.rackDelayFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayFeedback", 0.30)));
       block.rackDelayDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDrive", 0.0)));
-      block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 0.0)));
+      block.rackDelayHigh = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayHigh", 1.0 / 3.0)));
       block.rackDelayDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayDark", 0.7)));
-      block.rackDelayBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackDelayBits", 3.0)));
+      block.rackDelayBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackDelayBits", 1.0)));
       block.rackDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayWidth", 0.5)));
       // The 2nd-tap fields default when a pre-second-tap save is loaded
-      // (getProperty's default arg covers the missing key): time2 = 304 ms,
-      // level2 = 0.5 (50%). T2 is OFF by default, so an old chain is
-      // sonically unchanged (the tap is gated even with level2 > 0).
-      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 294.0 / 1490.0)));
+      // (getProperty's default arg covers the missing key): time2 = 513 ms
+      // (the current factory default), level2 = 1.0 (100%). T2 is OFF by
+      // default, so an old chain is sonically unchanged (the tap is gated).
+      block.rackDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2", 503.0 / 1490.0)));
       block.rackDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel2", 1.0)));
       // Back-compat: chains saved before the Tap 1/Tap 2 buttons existed
       // carry no property at all -- tap1 loads ON (1) and tap2 loads OFF
@@ -893,23 +938,24 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // unchanged.
       block.rackDelayTap1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap1", 1.0)));
       block.rackDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap2", 0.0)));
-      // Back-compat: pre-third-tap saves carry no property -> time3 = 440 ms,
-      // level3 = 1.0, tap3 OFF (0): T3 gated, so an old chain is bit-identical.
-      block.rackDelayTime3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime3", 430.0 / 1490.0)));
+      // Back-compat: pre-third-tap saves carry no property -> time3 = 743 ms
+      // (the current factory default), level3 = 1.0, tap3 OFF (0): T3 gated,
+      // so an old chain is bit-identical.
+      block.rackDelayTime3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime3", 733.0 / 1490.0)));
       block.rackDelayLevel3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayLevel3", 1.0)));
       block.rackDelayTap3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTap3", 0.0)));
-      // Back-compat: pre-2x/24k-48k/mod saves carry no property -> 2x OFF, 48
-      // kHz, modRate 0.05 Hz, modDepth 0 (OFF): an old chain stays hi-fi.
+      // Back-compat: pre-2x/24k-48k/mod saves carry no property -> 2x OFF,
+      // 24 kHz (the vint latch set), modRate 0.05 Hz, modDepth 0.05.
       block.rackDelayTime2x = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayTime2x", 0.0)));
-      block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 1.0)));
+      block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 0.0)));
       block.rackDelayModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.05)));
-      block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.0)));
+      block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.05)));
       // Back-compat: pre-noise saves carry no property -> noise 0 (fully
       // shaped, the clean floor).
       block.rackDelayNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayNoise", 0.0)));
-      // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
-      // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
-      block.rackDelayVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayVint", 0.0)));
+      // Back-compat: pre-Vint saves carry no property -> vint loads ON (1 =
+      // the factory default) together with its latch set (24k/12-bit/80 Hz).
+      block.rackDelayVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayVint", 1.0)));
       block.rackReverbMode = juce::jlimit(0, RackReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("rackReverbMode", 5)));
       // RackReverb (EffectKind::RackReverb): the 6-preset mode + the 7
       // continuous fields (defaults = the mode-5 Hall preset values) + the
@@ -1129,6 +1175,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
       block.tapeEcho.setParams(block.tapeEchoParams());
+      block.uniMod.setParams(block.uniModParams());
       block.juneChorus.setParams(block.juneChorusParams());
       block.bbdChorus.setParams(block.bbdChorusParams());
       block.rackDelay.setParams(block.rackDelayParams());

@@ -54,3 +54,6 @@ build-win2/
 a.out
 build-debug/
 build-sweep/
+
+# worker build dirs (per-wave isolated cmake trees)
+build-*/

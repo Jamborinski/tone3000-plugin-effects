@@ -106,6 +106,12 @@ struct KindSpec {
   bool needsConvIr = false;
   bool needsCabIr = false;
   bool sweepAllModes = false;  // every mode is swept at its own preset, not just pass(0)+pass(secondMode)
+  // Toggle-style mode axis (Uni-Mod's Chorus|Vibrato): the mode param is a
+  // tile/strip-face toggle, NOT a paramsFor knob, so sweepModes cannot find
+  // it there -- synthesize a fraction01 entry (identity storage -> the stored
+  // values are 0/1) and sweep it, then sweep the named 0/1 toggle param too.
+  bool sweepToggleMode = false;
+  const char* toggleParam = nullptr;
 };
 
 const std::vector<KindSpec>& kindTable() {
@@ -123,6 +129,17 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 17, 1, 192000},
       {EffectKind::Overdrive, "overdrive", "Overdrive", true, "overdriveMode", 12, 1},
       {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
+      // RackDelay: 1 s render -- the block is 100% wet (no dry path) and the
+      // taps default to 270/513/743 ms, so a 0.25 s probe would render pure
+      // silence for every knob. The Vint latch is the kind's one swept 0/1
+      // toggle: the factory default is vint=1, and the latch cross-writes
+      // rate48/bits/high (ProcessorChain.cpp's rackDelayVint branch), so a
+      // rate48-only sweep would be state-dependent -- RackReverb's rate48/Vint
+      // pair stays unswept per that precedent; the re-seed set is pinned by
+      // RackDelayTest.FactoryDefaultsSurviveStateRoundTrip +
+      // VintLatchReseedsFidelityParams.
+      {EffectKind::RackDelay, "rackDelay", "RackDelay", false, nullptr, 0, 0,
+       kDelayRenderLen, 0.5, false, false, false, false, "rackDelayVint"},
       {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReVerbMode", 21, 1, kRenderLen, 0.5, false, false, true},
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
@@ -130,6 +147,10 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::StudioReverb, "studioreverb", "StudioReverb", true, "studioReverbMode", 24, 1},
       {EffectKind::StudioCompressor, "studioCompressor", "StudioCompressor",
        true, "studioCompressorMode", 8, 1, 48000, 1.0},
+      // Uni-Mod: 1 s render (the LFO law spans 0.05..7.6 Hz; 0.25 s covers
+      // < a third of the slowest sweep cycle), toggle-style mode axis.
+      {EffectKind::UniMod, "uniMod", "UniMod", true, "uniModMode", 2, 1,
+       48000, 0.5, false, false, false, true, "uniModSpeedDiv2"},
   };
   return t;
 }
@@ -146,6 +167,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "bbdDelay") b.bbdDelayMode = mode;
   else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
+  else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -209,6 +231,14 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       // (setCombModulation), which defaults to 0.0, so the rate alone is
       // inaudible. Sweep it with the depth on.
       {"rackReverbModRate", {{"rackReverbModDepth", 0.5}}},
+      // RackDelay taps 2/3: the tap enable gates the tap's time+level
+      // (RackDelay.cpp: tap2Gain = (tap2 >= 0.5) ? level2 : 0), and both taps
+      // default OFF, so their time/level knobs are inert at defaults. Sweep
+      // them with their tap enabled.
+      {"rackDelayTime2", {{"rackDelayTap2", 1.0}}},
+      {"rackDelayLevel2", {{"rackDelayTap2", 1.0}}},
+      {"rackDelayTime3", {{"rackDelayTap3", 1.0}}},
+      {"rackDelayLevel3", {{"rackDelayTap3", 1.0}}},
   };
   return t;
 }
@@ -242,6 +272,50 @@ const std::map<std::string, std::string>& exemptTable() {
       // detent-collision grid artifact, not a dead param.
       {"RackReverb:rackReverbBits",
        "detent collision: 0.5/0.8 -> same 16-bit detent; dither-only diff 1.5e-5 < 1e-4 (measured)"},
+      // RackDelay Bits: 4-detent scale (8/12/16/24), stored idx = lround(v*3);
+      // the sweep grid 0.2/0.5/0.8 lands on detents 1/2/2 (12/16/16-bit), so
+      // no rendered pair straddles the audible 8-bit detent. Measured: the
+      // 12<->16-bit quantizer delta at fb=0.30 is 2.1e-5 and the 16<->16
+      // dither-only pair 2e-6 -- both < 1e-4. The knob is live (the seeded
+      // Bits24IsTransparentVsBits8 pin covers the 8<->24-bit character); the
+      // flagged pairs are a detent-collision grid artifact, same shape as
+      // RackReverb:rackReverbBits above.
+      // WHY NO HARNESS METHOD REMOVES THIS (2026-12 audit): determinizing the
+      // per-processor dither (a seeded WetDelayBuffer) merges same-detent
+      // renders, but the surviving 12<->16 pair is the QUANTIZER delta
+      // itself (2.1e-5) -- sub-floor by design at this probe level; any
+      // detent grid keeps two adjacent detents in the render set (16<->24 is
+      // ~1.5e-5), and raising the probe level to cross the floor would be an
+      // unrealistic/clipping signal. Seeded unit pins are the honest cover.
+      {"RackDelay:rackDelayBits",
+       "detent collision: 0.2/0.5/0.8 -> 12/16/16-bit; 12<->16 delta 2.1e-5, dither pair 2e-6 < 1e-4 (measured)"},
+      // RackDelay Width: the M/S fold scales the SIDE signal only (RackDelay.cpp
+      // process(): w != 1 guard, outL = m + w*s with s = (l-r)/2); the probe is
+      // mono-mirrored (makeReference), so s ~ 0 and every width renders the
+      // same mid -- the residual 3.0-3.9e-5 is dither noise. Live per the
+      // seeded WidthDefaultPreservesStereo / WidthZeroCollapsesToMonoMid pins;
+      // same probe-construction shape as OceanReverb:oceanSpread below.
+      // WHY NO HARNESS METHOD REMOVES THIS (2026-12 audit): the side signal is
+      // structurally zero on a mono-mirrored probe -- determinizing the dither
+      // shrinks the residual toward zero, it cannot lift width's effect above
+      // the floor; only a non-mirrored probe would expose it, and makeReference
+      // is shared by every kind (a per-kind stereo probe is out of scope for
+      // this exemption's audit). The seeded unit pins are the honest cover.
+      {"RackDelay:rackDelayWidth",
+       "mono-mirrored probe; the M/S fold acts on the side signal only (3.0-3.9e-5 dither-only, measured)"},
+      // RackDelay Noise: the dither blend (shaped <-> TPDF, WetDelayBuffer.cpp
+      // clarity = 1 - noise) redistributes energy at the quantizer-step scale:
+      // ditherAmp = 0.5/4096 = 1.2e-4 at the 12-bit default detent, so the
+      // blend delta measures 3.1-5.6e-5 -- real, sub-floor at this probe
+      // level (floor shaping is spectral, not a maxdiff), same class as
+      // Reverb:reverbSharedMod above. Live per the seeded
+      // NoiseZeroLowersInBandFloor / NoiseFullIsBitIdenticalToTpdfPath pins.
+      // WHY NO HARNESS METHOD REMOVES THIS (2026-12 audit): the blend delta IS
+      // the effect at this probe level (ditherAmp-scaled); averaging dither
+      // down over seeds cancels the noise and leaves the same sub-floor
+      // deterministic delta. Live per the seeded unit pins.
+      {"RackDelay:rackDelayNoise",
+       "dither-blend delta 3.1-5.6e-5 < 1e-4 at the 12-bit detent (measured); shaping is spectral, not maxdiff"},
       // OceanReverb spread only widens PAIRED stereo lines (OceanReverb.cpp:209);
       // the probe is mono-mirrored, so width is inaudible by construction.
       {"OceanReverb:oceanSpread", "mono-mirrored probe; spread acts on stereo pairs only"},
@@ -305,11 +379,15 @@ std::vector<float> renderKind(
     if (!proc.setBlockParam(id, k, v))
       throw std::runtime_error(std::string("setBlockParam rejected: ") + k);
   // Conv's kernel rebuild (window/pitch/fades) is COALESCED TO THE MESSAGE
-  // THREAD (ConvolutionReverb.cpp:603, juce::Timer). The test drives
-  // processBlock without a running message loop, so pump briefly to let a
-  // parameter-triggered rebuild land before capturing.
+  // THREAD (ConvolutionReverb.cpp:603 juce::Timer, kRebuildSettleMs = 80).
+  // The test drives processBlock without a running message loop; the old
+  // 40 ms pump could NEVER outlast the settle window, so shape-knob renders
+  // (convStartS/convPitch) captured the pre-rebuild engine and dead-appeared
+  // (timing-flaky, not dead knobs). Flush the pending rebuild SYNCHRONOUSLY
+  // instead: deterministic, and it runs the same makeEditedState/
+  // installState path the timer runs in production.
   if (spec.needsConvIr)
-    juce::MessageManager::getInstance()->runDispatchLoopUntil(40);
+    proc.flushConvRebuildForTest(id);
 
   const auto in = makeReference(len);
   std::vector<float> out(static_cast<size_t>(len) * 2, 0.0f);
@@ -437,6 +515,32 @@ void sweepModes(const KindSpec& spec, const EffectParams& modeParam,
             << spec.modeCount << " distinct modes\n";
 }
 
+// A 0/1 toggle param (not a paramsFor knob): sweep the stored values {0,1}
+// with the same cluster + pairwise-audibility law as the knob sweeps.
+void sweepToggleParam(const KindSpec& spec, const char* param,
+                      std::vector<std::string>& failures, int& swept) {
+  const std::string key = std::string(spec.name) + ":" + param;
+  std::vector<std::vector<float>> renders;
+  for (double v : {0.0, 1.0}) {
+    std::vector<std::pair<std::string, double>> ov;
+    ov.emplace_back(param, v);
+    renders.push_back(renderKind(spec, ov));
+  }
+  auto reps = clusterRenders(std::move(renders));
+  if (reps.size() < 2) {
+    failures.push_back(key + "  DEAD: the toggle changes nothing in chain");
+    std::cout << "  [sweep] " << key << "  FLAGGED (dead)\n";
+    return;
+  }
+  const float d = maxDiff(reps[0], reps[1]);
+  if (d <= kMaxDiffFloor)
+    failures.push_back(key + "  inaudible (maxdiff " + std::to_string(d) +
+                       " <= " + std::to_string(kMaxDiffFloor) + ")");
+  ++swept;
+  std::cout << "  [sweep] " << key << "  toggle live (maxdiff "
+            << std::to_string(d) << ")\n";
+}
+
 }  // namespace
 
 TEST(AllParamsSweep, EveryEffectParamIsLive) {
@@ -470,6 +574,11 @@ TEST(AllParamsSweep, EveryEffectParamIsLive) {
     };
     // Pass A: mode 0 (or the kind's single mode).
     pass(0);
+    // A kind-level 0/1 toggle outside a mode axis (RackDelay's Vint latch):
+    // the sweepToggleMode kinds sweep theirs after the mode sweep below;
+    // mode-less kinds reach their toggle only here.
+    if (spec.toggleParam != nullptr && !spec.sweepToggleMode)
+      sweepToggleParam(spec, spec.toggleParam, failures, swept);
     // Pass B: one other mode, for kinds that have one, + the mode sweep.
     if (spec.hasMode) {
       pass(spec.secondMode);
@@ -486,6 +595,16 @@ TEST(AllParamsSweep, EveryEffectParamIsLive) {
       applyModeField(item, spec.kindString, 0);
       for (const auto& p : paramsFor(item, false))
         if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
+      if (spec.sweepToggleMode) {
+        // Toggle-style mode axis: synthesize the fraction01 entry (identity
+        // storage maps m/(count-1) onto the stored 0/1) so sweepModes runs,
+        // then the kind's extra 0/1 toggle param.
+        const EffectParams mp{&t3k::ui::scales::fraction01(), spec.modeParam,
+                              "Mode", 0.0, t3k::ui::help::Key::nodeMode};
+        sweepModes(spec, mp, failures);
+        if (spec.toggleParam != nullptr)
+          sweepToggleParam(spec, spec.toggleParam, failures, swept);
+      }
     }
     table.push_back({spec.name, swept, exempted,
                      static_cast<int>(failures.size() - failedBefore)});
