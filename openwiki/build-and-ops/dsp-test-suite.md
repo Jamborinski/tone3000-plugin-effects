@@ -1,15 +1,13 @@
 ---
 type: build-and-ops
 title: DSP test suite (DspTests)
-description: The GoogleTest suite under test/ that compiles the real plugin sources against shipped fixtures — the canonical ./script/test-dsp.sh loop, the gtest silent-0 comma-filter trap, the a2-amp / cab-ir / reverb-ir fixture set, the standing baseline-failure set with its flake-triage rule, and the GUI-exclusion fact that shapes UI-fix proof standards.
+description: The GoogleTest suite under test/ that compiles the real plugin sources against shipped fixtures — the tiered sharded ./script/test-dsp.sh regimes (default green functional tier, opt-in --bench, now-empty --known-bad), the per-case split convention, the gtest silent-0 comma-filter trap, the fixture set, the flake-triage rule, and the GUI-exclusion fact that shapes UI-fix proof standards.
 tags: [testing, dsp-tests, googletest, fixtures, script]
 sources:
   - id: openwiki-source-6c72f2be6bf89ccc6f2c645f
     resource: repo://docs/tickets/juce-e2e-suite-draft.md
   - id: openwiki-source-c80500302f4c953f647993ed
     resource: repo://docs/tickets/plate-dat-rebuild-draft.md
-  - id: openwiki-source-5186bd24a441e7b192a3ced3
-    resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
   - id: openwiki-source-2967745298cd95aee61b0fdb
     resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
@@ -38,10 +36,10 @@ sources:
     resource: repo://test/CMakeLists.txt
   - id: openwiki-source-c181f978df7f65c97221e13e
     resource: repo://test/src/all_params_sweep_tests.cpp
-  - id: openwiki-source-323fe87bd1df0bede6a732eb
-    resource: repo://test/src/convolution_reverb_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
     resource: repo://test/src/effect_tests.cpp
+  - id: openwiki-source-0368da5a39fa50284e393846
+    resource: repo://test/src/plate_family_tests.cpp
   - id: openwiki-source-a95d9a96cf87c30a610c9c3b
     resource: repo://test/src/processor_tests.cpp
   - id: openwiki-source-e978ad510517ea8df9f682c9
@@ -52,16 +50,18 @@ sources:
     resource: repo://test/src/reverb_mix_parity_tests.cpp
   - id: openwiki-source-cbee6d7a85a49f4ea2d7a315
     resource: repo://test/src/reverb_quality_p1_tests.cpp
+  - id: openwiki-source-57fef3bfb9863fff1d6f6663
+    resource: repo://test/src/spring_conv_compare.cpp
   - id: openwiki-source-7d12488e442d24bacbfd43bf
     resource: repo://test/src/studio_delay_sonic_probe.cpp
   - id: openwiki-source-55bd89f0f26c0e7600b5552b
     resource: repo://test/src/uni_mod_drama_probe.cpp
   - id: openwiki-source-e64abcf08d0a00570997e629
     resource: repo://test/src/uni_mod_tests.cpp
-generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
+generated: { by: "pi", at: "2026-12-06T03:53:03.635Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T03:53:03.635Z
 ---
 
 # DSP test suite (DspTests)
@@ -73,17 +73,78 @@ real-source rule below and `/openwiki/systems/ui/`).
 
 ## Running it
 
-The canonical entry point:
+The canonical entry point — one script, documented tiers, no tribal knowledge:
 
 ```bash
-./script/test-dsp.sh                 # configure-if-needed → build --target DspTests → exec
-./script/test-dsp.sh 'DelayTest.*'   # …with a gtest filter
+./script/test-dsp.sh                       # DEFAULT: full functional suite minus the
+                                           # benchmark + known-bad tiers → expect 0 failures;
+                                           # SHARDED by default (--jobs auto = 6 parallel
+                                           # unit shards, ~90-105 s wall)
+./script/test-dsp.sh --jobs 1              # DEFAULT sequential (one process, the pre-shard
+                                           # behavior); --jobs N caps shard count at N
+./script/test-dsp.sh --quick 'UniModTest.*' # affected suites (free-form gtest patterns);
+                                           # the exit code reflects the named suites.
+                                           # (The old AllParamsSweep report-only special
+                                           # case ended with the fix wave 2026-12-05: the
+                                           # sweep's 21 per-kind
+                                           # SweepKind*EveryParamIsLive tests are
+                                           # default-tier and gate automatically.)
+./script/test-dsp.sh --bench               # opt-in benchmark tier (43 tests): perf budgets,
+                                           # CPU benches, diagnostic/artifact harnesses
+./script/test-dsp.sh --known-bad           # the quarantined legacy tests only (fix-wave
+                                           # tool). The tier is EMPTY as of the fix wave
+                                           # 2026-12-05: the mode reports "tier empty" and
+                                           # exits 0 (nonzero exit was expected only while
+                                           # quarantined tests sat in the list).
+./script/test-dsp.sh --all-extra           # both extra tiers together
+./script/test-dsp.sh 'DelayTest.*'         # free-form gtest filter passthrough (unchanged)
 ```
 
 `script/test-dsp.sh` is the whole recipe: configure the build directory if it
-does not exist, `cmake --build ... --target DspTests`, then exec the
-`DspTests` binary (with the staged-toolchain `LD_LIBRARY_PATH`) passing any
-filter argument through.
+does not exist, `cmake --build ... --target DspTests`, then run the `DspTests`
+binary (with the staged-toolchain `LD_LIBRARY_PATH`) per the mode above. The
+benchmark and known-bad lists live in the script as per-test arrays with a
+reason comment each (fix wave moves each greened test back individually).
+Every mode pre-counts its filter (`--gtest_list_tests`) and parses the run log
+for the silent-0 trap, failing loudly if a filter would run nothing.
+
+**Sharding (2026-12-05 shard wave; test-granular since the split wave).**
+Only the DEFAULT mode shards: N parallel `DspTests` processes, each a positive
+unit-group filter (`SHARD_PLAN` in the script) minus both tier lists. A plan
+unit is EITHER a suite name (packed whole) OR a full `Suite.Test` name; suites
+whose default-tier weight exceeds a ~30 s bin target pack at TEST granularity
+(`SHARD_TEST_GRANULAR_SUITES`: `StudioCompProbeTest` — its mode-param table is
+8 per-mode TESTs — and `AllVoicesBothSpaces/StudioReverbSweep` — 144 per-cell
+TESTs — and `AllParamsSweep` since the fix wave, whose 21 per-kind
+`SweepKind*EveryParamIsLive` tests pack individually). Bins are LPT-packed
+(longest unit into the lightest bin) from the measured per-test weights of a
+sequential run. Current plan (2026-12-05 fix wave): 1193 tests / 825.1 s
+summed / 301 units → bin 1 = 202.5 s (the single indivisible
+`SweepKindRackReverbEveryParamIsLive` unit — the 21-mode full-coverage sweep —
+sets the wall floor) + 5 bins at ~124.5 s. The pre-fix-wave plan was 6 ×
+68.8 s (split wave: 1165 tests / 412.9 s / 276 units, floor `DatGuards` ~29 s);
+the sweep's ~360 s re-entering the default tier is the whole delta. `--jobs
+N|auto` (default `auto` = 6, capped at the detected suite count); `--jobs 1`
+is the old sequential run (fix-wave measured: 825.7 s wall). Sharding was made safe by design when the quarantine wave moved
+the µs-level CPU-guard flake class to the benchmark tier; this wave moved two
+more tests there (`IrBlockSizeTest.IrCpuDoesNotScaleWithPromisedMaxBlockSize` —
+the last 3× relative timing guard in default — and
+`RetroReverbTest.CalibrateReferencePresets`, a 21.5 s `SUCCEED()`-only table
+printer), leaving default = 1165 tests / bench = 43 after the split wave.
+Per shard the silent-0 trap applies (pre-count + "Running 0 tests" log parse), shard exit codes
+aggregate (any failure → nonzero overall), and a per-shard wall-time table
+prints at the end. Staleness is auto-detected at TEST granularity: the plan's
+units are expanded against the binary's default-tier test list; any drift
+(missing, extra, or duplicated coverage) repacks via --auto-pack (alphabetical
+round-robin, granular suites expanded to their individual tests) instead. A suite that flakes under
+parallel load gets pinned via `SHARD_SERIAL_EXTRA` (own sequential process)
+rather than loosened. All other modes (`--quick`/`--bench`/`--known-bad`/
+passthrough) stay sequential — they are targeted runs.
+
+Env: `T3K_TEST_BUILD_DIR` overrides the build directory (default `build`;
+use your own dir when other waves are running); `T3K_TEST_DIAGNOSTICS=1`
+restores the verbose diagnostic tables inside default-run tests (e.g.
+AmpHeadToneReport's per-band sweep) — guards are asserted either way.
 
 You can also run the binary directly:
 
@@ -91,9 +152,10 @@ You can also run the binary directly:
 LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests 'DelayTest.*'
 ```
 
-Full-suite runs take ~14 min under load; per-wave work uses isolated build
-directories and targeted filters, with the full suite as the end-of-batch
-gate.
+Full-suite runs took ~14 min sequentially under load before the 2026-12-05
+shard wave (~90-105 s sharded at the default `--jobs 6`); per-wave work uses
+isolated build directories and targeted filters, with the full suite as the
+end-of-batch gate.
 
 ## What it covers
 
@@ -110,23 +172,35 @@ chain behavior (`branch_tests`, `duplicate_tests`, `dual_mono_tests`,
 (`midi_map_tests`), host-program behavior (`host_program_tests`), and the
 per-effect guard families:
 
-| Effect | Test file(s) | TEST count (2026-12-05) |
+| Effect | Test file(s) | TEST count (2026-12-05, post fix-wave) |
 | --- | --- | --- |
 | Rack Delay | `rack_delay_tests.cpp` | 70 |
 | Studio Chorus | `studio_chorus_tests.cpp` | 40 |
-| UniMod | `uni_mod_tests.cpp` + `uni_mod_drama_probe.cpp` | 28 + 8 |
-| BBD Delay | `bbd_delay_tests.cpp` | 35 |
-| Rack ReVerb | `rack_reverb_tests.cpp` | 26 |
+| BBD Delay | `bbd_delay_tests.cpp` | 43 |
+| UniMod | `uni_mod_tests.cpp` + `uni_mod_drama_probe.cpp` | 30 + 8 |
+| Rack ReVerb | `rack_reverb_tests.cpp` | 27 |
 | Studio Delay | `studio_delay_tests.cpp` | 16 |
-| BBD Chorus | `bbd_chorus_tests.cpp` | 12 |
+| BBD Chorus | `bbd_chorus_tests.cpp` | 25 |
+
+(Counts moved during the 2026-12-05 split + fix waves: UniMod +2 from the
+level-law split, BBD Delay +8 and BBD Chorus +13 from the per-knob splits,
+Rack ReVerb +1 from `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents`.)
 
 `uni_mod_drama_probe.cpp` is the house diagnostic-probe style: sweep tables
 go to `std::cout`, the asserted drama guards pin the tuned character
 (notch depth, sweep ratio, throb depth, feedback-sweep behavior) so it
 cannot regress silently. `all_params_sweep_tests.cpp` carries the
-kind-by-kind liveness sweep (`AllParamsSweep.EveryEffectParamIsLive`),
+kind-by-kind liveness sweep — since the fix wave 2026-12-05 (task #32) one
+TEST per effect kind (`AllParamsSweep.SweepKind<Kind>EveryParamIsLive`, 21
+tests replacing the one 359.5 s aggregate `EveryEffectParamIsLive`),
 including toggle params via a per-kind `toggleParam` spec — the single
 standing gate that catches dead knobs and dead buttons at the param level.
+The aggregate's original catch, the `RackReverb:rackReverbNoise` "dead knob",
+was re-derived as wired-but-sub-floor at the default 24-bit detent (the
+dither-blend delta rides `ditherAmp = 0.5/levels` ≈ 3e-8 there); the sweep now
+companion-sweeps it at the 8-bit detent and the seeded pin
+`RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents` measures the per-detent
+table.
 
 **Real-source rule:** the suite compiles the *real* plugin sources
 (`plugin/src/*.cpp`, `plugin/include` headers) against the fixtures — never
@@ -146,20 +220,48 @@ presentation layer (precedent:
 
 ## Baseline failures and flake triage
 
-A full-suite run is expected to fail **exactly** the standing baseline set —
-7 tests as of commit `3f497ad` (2026-12-05): `AllParamsSweep.EveryEffectParamIsLive`
-(the known dead `RackReverb:rackReverbNoise` knob entry),
-`PlateComb.OtherModesStayBitIdentical`, `PlateFamily.DecayLawAcrossTheFamily`,
-`ReverbQuality.TableBaseline_SixModes`, and the three `SpringCompare.*`
-tests. **Triage rule for any extra failure: re-run it in isolation.**
-Isolated pass = load flake (the parallel CPU-budget guards and
-`WaveChain.StateSaveRestorePreservesWaveFields` flake under full-suite
-load); isolated fail = real regression — stop and fix before shipping.
-Watch item: `ConvolutionReverb.ModTapSmoothingLaw` and
-`ConvolutionReverb.TwoFreshEnginesSameModLayer` have thrown NaN under
-parallel load while passing isolated (build #3, 2026-12-05) — a recurring
-reproduction points at an uninitialized/timing-sensitive path in the conv
-mod layer, not at load.
+The default run (`./script/test-dsp.sh`) expects **ZERO failures** — a green
+baseline, and as of the **fix wave (2026-12-05, task #32) the known-bad tier
+is EMPTY**: all seven quarantined legacy tests were greened and returned to
+the default tier.
+- `AllParamsSweep.EveryEffectParamIsLive` — the dead-knob catch was
+  re-derived (wired, sub-floor at the 24-bit default detent; see the sweep
+  section) and the aggregate was reborn as 21 per-kind
+  `SweepKind*EveryParamIsLive` tests.
+- `PlateComb.OtherModesStayBitIdentical` — fingerprint pins re-measured
+  against the current engine (drift ≤ 1.8e-4 relative since the 2026-07-10
+  bake; law unchanged, 1e-9 tolerance kept).
+- `PlateFamily.DecayLawAcrossTheFamily` — re-pointed at the in-repo EMT 140
+  family captures (`research/ir-refs/EMT140/`); the monotone longer=darker
+  law holds unchanged.
+- `ReverbQuality.TableBaseline_SixModes` — the six reference IRs re-pointed
+  at the identical in-repo `research/ir-refs/` captures (spring row: Nevo
+  BX15 Stereo 2.0s, the closest in-repo spring IR).
+- `SpringCompare.ConvVsAlgo` / `FullFamily` / `NoiseBurst` — re-pointed at
+  the in-repo BX15 spring captures and given measured gross-regression
+  guards (the laws were print-only diagnostics; the algo spring is not a
+  close spectral match to the real captures — measured distances 82.6 dB
+  max-band / 44.7 dB / 29.0 dB RMS, pinned with margin).
+
+Pure CPU/perf-budget tests and diagnostic artifact harnesses live in the
+**benchmark tier** (`--bench`; opt-in diagnostics). With the known-bad tier
+empty, **any failure in the default run is instantly meaningful.**
+
+**Triage rule for any non-quarantined failure: re-run it in isolation.**
+Isolated pass = load flake (e.g.
+`WaveChain.StateSaveRestorePreservesWaveFields` flakes under full-suite load);
+isolated fail = real regression — stop and fix before shipping.
+Watch-item history (CLOSED 2026-12-05): the build-#3 NaN reports on
+`ConvolutionReverb.ModTapSmoothingLaw` and
+`ConvolutionReverb.TwoFreshEnginesSameModLayer` were root-caused to TEST
+DATA, not the engine — `ClickyCombIr` normalized an IR over an
+uninitialized `AudioBuffer` with only ~18 of 4096 samples per channel
+written, so dirty-heap gap bytes rescaled or NaN-poisoned the IR depending
+on allocator state. Fixed with `ir.clear()` plus the heap-independence pin
+`ConvolutionReverb.ClickyCombIrGapsAreSilence` (poison-churn -> finite,
+gaps exactly 0.0f, energy == 0.125^2, FNV-1a hash identical across churn
+patterns); the engine was exonerated by ASAN/UBSAN/MALLOC_CHECK negative
+controls. Full story: `/openwiki/systems/ir-convolution.md`.
 
 ## Fixture set
 
@@ -178,16 +280,52 @@ A comma-separated filter list like
 `--gtest_filter='A*,B*'` can run **0 tests and still exit 0** — a green
 lie. A single-pattern filter (`'A*'`) always works. **After any gtest run,
 confirm the "Running N tests" line is non-zero before trusting the result.**
+`script/test-dsp.sh` now enforces this automatically: every mode pre-counts
+its composed filter and fails loudly on a zero selection (tier-name drift is
+caught before any render).
 
 ## Suite size
 
 The suite grows with features — **1177 tests as of commit `3f497ad`
 (2026-12-05**, the UniMod + multi-family wave closeout; 1176 ran in the
-consolidated build #3 gate**)**. History lower bounds: 1024 at `2d0de5b`
+consolidated build #3 gate**)**; after the 2026-12-05 shard wave's tier moves
+the default run gated 1127 (1122 pass + 5 standing EMT140 skips), and the
+2026-12-05 split wave lifted it to **1165** (1160 pass + the same 5 EMT140
+skips): five aggregate long-runners became per-case TESTs (−5 old names,
++42 new — see the convention below) plus one new convolution guard from the
+IR wave. The **fix wave (2026-12-05, task #32)** emptied the known-bad tier:
+the default run now selects **1193** (1188 pass + the same 5 EMT140 skips) —
+arithmetic: 1166 pre-wave default (1165 split-wave baseline + the conv-wave
+`ClickyCombIrGapsAreSilence` pin; the quarantined aggregate was never in the
+default tier) + 21 per-kind `SweepKind*EveryParamIsLive` (replacing the one
+removed aggregate `EveryEffectParamIsLive`) + the 6 greened legacy laws
+returning (`PlateComb.OtherModesStayBitIdentical`,
+`PlateFamily.DecayLawAcrossTheFamily`,
+`ReverbQuality.TableBaseline_SixModes`, `SpringCompare.ConvVsAlgo`,
+`SpringCompare.FullFamily`, `SpringCompare.NoiseBurst`). `--bench` runs
+**43**. History lower bounds: 1024 at `2d0de5b`
 (2026-12-01), 511 through the T-DAT-001 era and the repo-organization
 reorg, 487 at the R2 final cut (2026-10-15). A count here is a lower-bound
 snapshot — **never assert a stale total on a red run**; check the build RC
 and that the test names you expect actually ran.
+
+**Per-case split convention (2026-12-05 split wave).** Long aggregate tests —
+one TEST looping over modes, knobs, or grid cells — are split into per-case
+TESTs so a failure names the dead case and the shard packer can distribute
+the pieces. The loop body moves into a file-local helper (`runModeParamTable
+(mode)`, `runModeBounded(mode)`, `runKnobMovesTheSound(knob)`,
+`runBbdDelayKnobLiveness(knob)`, `runModeLevelLawForProbe`, …) and each TEST
+is a one-line call with the case in its name (`ModeParamLiveInertTableOpto`,
+`ClarityKnobMovesTheSound`, `TimeKnobIsLiveAndMeaningful`, …). Assertions and
+margins stay IDENTICAL to the pre-split test — only the distribution changes —
+and each piece keeps its boundedness guards plus one table-print line per cell
+(tables to `std::cout`, guards to `EXPECT_*`; failure messages name the case).
+The splits: `StudioCompProbeTest.ModeParamLiveInertTable` → 8 per-mode TESTs
+(the trailing Mix-inert re-render loop was dropped: the main loop's p==6 cell
+already pins it), `StudioCompressorTest.AllModesBoundedFinite` → 8 per-mode,
+`UniModChain.ModeLevelLawWithinThreeDbAtDefaults` → `ModeLevelLawPerProbe` +
+per-mode knob-grid no-clip TESTs, `BbdChorusTest.EveryKnobMovesTheSound` → 14
+per-knob, `BbdDelayTest.AllKnobsAreLiveAndMeaningful` → 9 per-knob.
 
 ## juce-end-to-end supplement (2026-10-18, `f0b06d4`)
 

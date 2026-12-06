@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d598f262fdeceaa99a0c44ab8d66aa109cd95f37fc666b20419b90440d665eaf",
+  "pageVersion": "sha256:fb772844d9e0959361b8eece5c548cd00f27f38ba3f3dfa501a0069684c9c066",
   "claims": [
     {
       "id": "claim_f3088656e84a4d09b79febc551294f7f",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:ab072aebfeb825b7ae59c9d8390ce4e9483e5056fc50fd6fa5a06b9857dad45d"
+          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
         },
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
@@ -22,25 +22,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:ab072aebfeb825b7ae59c9d8390ce4e9483e5056fc50fd6fa5a06b9857dad45d"
+          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
         },
         {
           "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:799e91a8ac781221dc394f425fe173fe8078a47f8a234b8405fccef5ac7cceba"
+          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
         }
       ]
     },
     {
       "id": "claim_047d3cc2d36a4f83b30a6c9b6eca25f9",
-      "statement": "UniMod mode laws: Chorus sums wet + dry with kChorusDryMax = 0.6 (measured optimum: notch -21.6 dB, throb 95%/137% at Feedback 0/1, sweep ratio x16); Vibrato is wet-only through the kVibratoAtten ~0.176 divider with an internal post-divider kVibMakeup = 5.0 so the chain-level Chorus-to-Vibrato loudness delta stays <= ~1 dB; the modeLive_ blend glides (~1 s) and Match is inert in Vibrato; the operator-precedence bug class (modeLive_ += smoothCoef_ * ((mode>0)?1.0:0.0) - modeLive_ collapsing the mode weight to ~0.0026, making the mode sonically inert) is fixed with explicit parentheses and guarded by ModeMixerLevelLaw (RMS gap > 3 dB), MatchIsInertInVibrato (< 1e-6) and ModeGlideConverges; no per-mode trim table is used — the engine's intentional 18.8 dB gap is absorbed by divider+makeup and guarded by UniModChain.ModeLevelLawWithinThreeDbAtDefaults (RackReverb's 21-mode no-table precedent).",
+      "statement": "UniMod mode laws: Chorus sums wet + dry with kChorusDryMax = 0.6 (measured optimum: notch -21.6 dB, throb 95%/137% at Feedback 0/1, sweep ratio x16); Vibrato is wet-only through the kVibratoAtten ~0.176 divider with an internal post-divider kVibMakeup = 5.0 so the chain-level Chorus-to-Vibrato loudness delta stays <= ~1 dB; the modeLive_ blend glides (~1 s) and Match is inert in Vibrato; the operator-precedence bug class (modeLive_ += smoothCoef_ * ((mode>0)?1.0:0.0) - modeLive_ collapsing the mode weight to ~0.0026, making the mode sonically inert) is fixed with explicit parentheses and guarded by ModeMixerLevelLaw (RMS gap > 3 dB), MatchIsInertInVibrato (< 1e-6) and ModeGlideConverges; no per-mode trim table is used — the engine's intentional 18.8 dB gap is absorbed by divider+makeup and guarded by the level-law tests UniModChain.ModeLevelLawPerProbe (±3 dB of the mode mean, per probe) + KnobGridPeakStaysBelowNoClipCeilingChorus/Vibrato (the -1.0 dBFS absolute peak ceiling), split out of the old 17.2 s aggregate ModeLevelLawWithinThreeDbAtDefaults in the 2026-12-05 split wave (RackReverb's 21-mode no-table precedent).",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:799e91a8ac781221dc394f425fe173fe8078a47f8a234b8405fccef5ac7cceba"
+          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
         }
       ]
     },
@@ -50,11 +50,11 @@
       "evidence": [
         {
           "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:b331c780cfecdb4c2285320a2b82726d2abbfe6890a6a15cef175c695ff6ce04"
+          "version": "repo-file-v1:sha256:e02a0f540e858d27137fd3eeef74a86f1ef754dc6b01b126843b801c13353e54"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
         }
       ]
     },
@@ -64,11 +64,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:799e91a8ac781221dc394f425fe173fe8078a47f8a234b8405fccef5ac7cceba"
+          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
         }
       ]
     },
@@ -78,15 +78,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:ab072aebfeb825b7ae59c9d8390ce4e9483e5056fc50fd6fa5a06b9857dad45d"
+          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
         },
         {
           "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:799e91a8ac781221dc394f425fe173fe8078a47f8a234b8405fccef5ac7cceba"
+          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
         }
       ]
     },
@@ -110,25 +110,25 @@
     },
     {
       "id": "claim_d1f203af0f6c49ed91d08ce0b710be83",
-      "statement": "test/src/uni_mod_tests.cpp (28 TESTs: param laws, mode guards, Fat bit-identity, persistence round-trip, top-end pin, SpeedDiv2) plus test/src/uni_mod_drama_probe.cpp (8 TESTs — diagnostic sweep tables to std::cout in house style + asserted drama guards pinning the tuned character so it cannot regress silently) are registered in test/CMakeLists.txt and swept by AllParamsSweep.",
+      "statement": "test/src/uni_mod_tests.cpp (now 30 TESTs: param laws, mode guards, Fat bit-identity, persistence round-trip, top-end pin, SpeedDiv2, plus the split level-law tests ModeLevelLawPerProbe (:1429) and KnobGridPeakStaysBelowNoClipCeiling{Chorus,Vibrato}) and test/src/uni_mod_drama_probe.cpp (8 TESTs — diagnostic sweep tables to std::cout in house style + asserted drama guards pinning the tuned character so it cannot regress silently; five of the eight moved to the opt-in BENCHMARK tier in the 2026-12-05 quarantine wave) are registered in test/CMakeLists.txt. Param liveness is swept by the per-kind SweepKindUniModEveryParamIsLive test (T3K_SWEEP_KIND_TEST macro, all_params_sweep_tests.cpp:666), not the retired aggregate.",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:ee1bf9fa919f05139884df728454de8d5160632a60916545839a11f0f7ab47aa"
+          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
         },
         {
           "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:b331c780cfecdb4c2285320a2b82726d2abbfe6890a6a15cef175c695ff6ce04"
+          "version": "repo-file-v1:sha256:e02a0f540e858d27137fd3eeef74a86f1ef754dc6b01b126843b801c13353e54"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T03:53:03.635Z"
   }
 }

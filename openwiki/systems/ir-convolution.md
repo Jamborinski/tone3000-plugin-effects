@@ -12,7 +12,7 @@ sources:
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T03:53:03.635Z
 ---
 
 
@@ -112,11 +112,16 @@ Its own additions:
   flush seam `flushPendingRebuildForTest` / `Processor::flushConvRebuildForTest`
   (`Processor.h`, `ProcessorChain.cpp`) drains the pending kernel-rebuild
   settle inside the AllParamsSweep's 40 ms message pump so the sweep sees a
-  live engine. **Watch item:** `ConvolutionReverb.ModTapSmoothingLaw` /
-  `TwoFreshEnginesSameModLayer` have thrown NaN under full-suite parallel
-  load while passing isolated (build #3, 2026-12-05) — a recurring
-  reproduction points at an uninitialized/timing-sensitive path in the conv
-  mod layer, not at load.
+  live engine. **NaN watch item — RESOLVED (2026-12-05):** the
+  `ModTapSmoothingLaw` / `TwoFreshEnginesSameModLayer` NaN flake under
+  full-suite parallel load was a TEST-DATA bug, engine exonerated: the
+  `ClickyCombIr` helper normalised an UNINITIALISED `juce::AudioBuffer`
+  (JUCE docs: contents undefined) over its full length while writing only
+  the ~18 comb-tap samples, so dirty-heap gap bytes rescaled — or
+  NaN-poisoned — every engine's IR (fresh-engine drift in isolation, NaN
+  from sample 0 when the gaps held NaN/inf bits). Fixed with `ir.clear()`
+  in the helper + the `ClickyCombIrGapsAreSilence` contract pin (heap-churn
+  determinism test); engine code unchanged.
 - **Explicit Start/End trim window** in **seconds** of the raw IR
   (JUCE's built-in Trim is silence-stripping only — the user can cut to a
   chosen time window). The **UI faces are per-IR**: `scales::convTrimScale(

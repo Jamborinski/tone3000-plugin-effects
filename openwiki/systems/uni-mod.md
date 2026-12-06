@@ -5,7 +5,7 @@ description: The UniMod block — a clean-room grey-box uni-vibe optical-modulat
 tags: [effect, univibe, optical, modulation, vactrol, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T03:53:03.635Z
 sources:
   - id: openwiki-source-e4365ca02a1b8951032d1dbc
     resource: repo://plugin/include/effects/unimod/UniMod.h
@@ -85,8 +85,10 @@ blend `modeLive_` glides (~1 s); **Match** is inert in Vibrato (pinned).
 - **No per-mode trim table:** the engine's intentional 18.8 dB Chorus↔Vib
   gap is absorbed by the divider+makeup; audible-surface spread was 0.03 dB
   (chord) / 2.8 dB (sine), so the guard is
-  `UniModChain.ModeLevelLawWithinThreeDbAtDefaults` (±3 dB of the mode mean +
-  peak cap) — precedent: RackReverb ships 21 modes with no table.
+  `UniModChain.ModeLevelLawPerProbe` (±3 dB of the mode mean +
+  peak cap; split out of the old ModeLevelLawWithinThreeDbAtDefaults in the
+  2026-12-05 per-case wave, assertions identical) — precedent: RackReverb
+  ships 21 modes with no table.
 - **Cold-start-at-target-params probe law:** engine probes must `setParams`
   BEFORE `prepare` so the LFO phase is exactly `frac((t+1)·rate/fs)` and the
   LDR trajectory is the periodic steady state (documented in the drama

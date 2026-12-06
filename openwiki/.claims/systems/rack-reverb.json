@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0397379b86749689788704a6a1bf7ecf8e6d3dc37df1b7d69ddffeef58373fb7",
+  "pageVersion": "sha256:ba595f29ec6d944bf29d0cdd853f33cfc6d939a9d283711e5be3fcd6fd762962",
   "claims": [
     {
       "id": "claim_76548d91926a4f16a623991162193cc6",
@@ -52,7 +52,7 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
         }
       ]
     },
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
         }
       ]
     },
@@ -90,7 +90,7 @@
     },
     {
       "id": "claim_7d4c8dfb519c42ae8492581eeedf02c7",
-      "statement": "The IR null-matching harness lives in research/ir-refs/ (gitignored): reference IR bed packs (48/96 kHz float32 stereo WAVs incl. 224XL packs, EMT 140, NEVO BX15 spring, Deep Blue/Large Hall/Medium Hall), ir_null.py / ir_mean_residual.py (pure-stdlib, 0.5 s windows, 10 octave bands via Goertzel, per-band null depth), the deterministic DumpModeIrs dumper (setDitherSeed(12345u)), and per-batch residual notes. The 16 kHz band is excluded from tuning targets (24k->48k transition-band imaging + dither artifact, not LPF-addressable). Guard rails: pure-tank rows bypass the comb low-end rolloff, tank loop gains are per-mode with bounded LFOs. The ir-mode-tuning skill (.pi/skills/ir-mode-tuning/SKILL.md) documents the repeatable pipeline.",
+      "statement": "The IR null-matching harness lives in research/ir-refs/: reference IR bed packs (48/96 kHz float32 stereo WAVs incl. 224XL packs, EMT 140, NEVO BX15 spring, Deep Blue/Large Hall/Medium Hall), ir_null.py / ir_mean_residual.py (pure-stdlib, 0.5 s windows, 10 octave bands via Goertzel, per-band null depth), the deterministic DumpModeIrs dumper (setDitherSeed(12345u)), and per-batch residual notes. Tracking is mixed: the /research/* ignore rule still TRACKS 29 files (batch reports, Python tools, demo packs) while the IR bed packs themselves are machine-local (untracked). The 16 kHz band is excluded from tuning targets (24k->48k transition-band imaging + dither artifact, not LPF-addressable). Guard rails: pure-tank rows bypass the comb low-end rolloff, tank loop gains are per-mode with bounded LFOs. The 2026-12-05 fix wave made the law tests load captures from this directory at runtime via the T3K_REPO_DIR compile definition (PlateFamily/ReverbQuality/SpringCompare): absent files skip rows gracefully, but PlateFamily's decay law requires >=3 of its 5 EMT140 family files present, so that law fails on machines without the captures. The ir-mode-tuning skill (.pi/skills/ir-mode-tuning/SKILL.md) documents the repeatable pipeline.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
@@ -102,7 +102,7 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
         }
       ]
     },
@@ -116,13 +116,27 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+        }
+      ]
+    },
+    {
+      "id": "claim_2003793f3ba04d8daec6b6a175c59ec4",
+      "statement": "The rackReverbNoise knob is wired end-to-end but sub-floor at the default 24-bit detent BY CONSTRUCTION (the dither-amplitude law ditherAmp = 0.5/levels yields ~3e-8 there) — the per-kind sweep's original 'dead knob' flag was a resolution-floor artifact, not a wiring bug. Proven live at coarse detents by the seeded pin RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (test/src/rack_reverb_tests.cpp:1016; per-detent blend deltas 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit), and the per-kind sweep companion runs the rackReverb kind at the 8-bit detent. Engine untouched (fix wave 2026-12-05, no exe implications).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
+          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T03:53:03.635Z"
   }
 }

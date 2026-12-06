@@ -22,10 +22,10 @@ sources:
     resource: repo://test/src/rack_reverb_tests.cpp
   - id: openwiki-source-b821a1ed01429c1ecf769165
     resource: repo://test/src/reverb_mix_parity_tests.cpp
-generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
+generated: { by: "pi", at: "2026-12-06T03:53:03.635Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T03:53:03.635Z
 ---
 
 # Rack ReVerb
@@ -167,6 +167,15 @@ built `RackReverb::Params` in the wrong positional order (emitted
 dark < 9 kHz value landed in the bits slot and selected 8-bit quantization.
 Fixed in b2886c3; regression test `VintHissStaysLowAcrossKnobMove`.
 
+**The "dead" noise-knob verdict (fix wave, 2026-12-05):** the per-kind sweep
+once flagged `rackReverbNoise` as dead (zero output delta at the default
+detent). Root cause: not a wiring bug — at the default **24-bit detent** the
+blend is sub-floor by construction (the dither-amplitude law
+`ditherAmp = 0.5/levels` ≈ 3e-8). Proven live at coarse detents: the seeded
+pin `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents` measures per-detent
+blend deltas of 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit,
+and the sweep companion runs the kind at the 8-bit detent. Engine untouched.
+
 ## Level normalization and mix parity
 
 `kModeGain[21]` in `RackReverb::process()` (post M/S fold, pre return)
@@ -186,7 +195,9 @@ mode is by design).
 
 ## IR null-matching harness
 
-`research/ir-refs/` (gitignored) holds the tuning evidence: reference IR bed
+`research/ir-refs/` holds the tuning evidence — the `/research/*` ignore rule
+still tracks 29 files (batch reports, the Python tools, demo packs) while the
+IR bed packs themselves are machine-local (untracked): reference IR bed
 packs (48/96 kHz float32 stereo WAVs), `ir_null.py` / `ir_mean_residual.py`
 (pure-stdlib: 0.5 s windows, 10 octave bands 31.5 Hz–16 kHz via Goertzel,
 per-band null depth vs rendered modes), the deterministic `DumpModeIrs` dumper
@@ -198,7 +209,11 @@ LPF-addressable). Known structural limits: pure-tank rows bypass the comb
 low-end rolloff (a sub-bass wall a 1-pole HP cannot reach) and comb low-mid
 dips are only partially LPF-addressable — hence LowMidFill. The
 `ir-mode-tuning` skill (`.pi/skills/ir-mode-tuning/SKILL.md`) documents the
-repeatable tune-a-mode-against-IRs pipeline.
+repeatable tune-a-mode-against-IRs pipeline. The 2026-12-05 fix wave made the
+law tests load captures from this directory at runtime via the `T3K_REPO_DIR`
+compile definition (PlateFamily/ReverbQuality/SpringCompare): absent files
+skip rows gracefully, but PlateFamily's decay law requires ≥3 of its 5 EMT140
+family files present, so that law fails on machines without the captures.
 
 ## Chain / UI integration
 
@@ -213,7 +228,7 @@ gallery tile shows the first four knobs. The panel row-2 band budget in
 
 ## Tests
 
-`test/src/rack_reverb_tests.cpp` (26 TESTs: RackReVerb 23 + RackReverb 3):
+`test/src/rack_reverb_tests.cpp` (27 TESTs: RackReVerb 23 + RackReverb 4):
 bit-identity gates (early style /
 FDN / shimmer / HallTank / spring / LowMidFill / Modal Plate, maxdiff = 0 at
 gate level 0), `DumpModeIrs` + `DumpDarkTankSweeps` deterministic renderers,
@@ -222,5 +237,7 @@ gate level 0), `DumpModeIrs` + `DumpDarkTankSweeps` deterministic renderers,
 early-field per hall), `ModulationLivePerMode`, `VintHissStaysLowAcrossKnobMove`,
 `ModeRmsWithin2Db`, `VintLatchReseedsFidelityParams`, and the 24k contract
 pin `RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence` (negative
-control + corrected-rule flips + lit coherence + no-cross-write audit).
+control + corrected-rule flips + lit coherence + no-cross-write audit), and
+the noise-floor pin `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents`
+(per-detent blend table across 8/12/16/24-bit).
 `test/src/reverb_mix_parity_tests.cpp`: `ReverbMixParity.FourEngineMixParity`.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bee7b76a20732954d2f9e2ef8e0a3f393f08eae12bf4c3d8bea0c010d0ae4566",
+  "pageVersion": "sha256:99bcfaed170671881c81d6fbb6e4f3b0e5a98c7b66044b91446a7dd4d8be5219",
   "claims": [
     {
       "id": "claim_e80b3d0ed6bf4c1cbdc4f3d6ab508326",
@@ -22,13 +22,13 @@
         },
         {
           "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+          "version": "repo-file-v1:sha256:3b59e569fc93f08bdb2918662316bb9b49560c95f68df811605d713c53cc8eb9"
         }
       ]
     },
     {
       "id": "claim_c282f54cbf874271ab9e452188d9824a",
-      "statement": "Watch item (build #3, 2026-12-05): ConvolutionReverb.ModTapSmoothingLaw and TwoFreshEnginesSameModLayer threw NaN in the mod-layer rms under full-suite parallel load while passing in isolated re-runs; a recurring reproduction points at an uninitialized or timing-sensitive path in the convolution mod layer rather than at load.",
+      "statement": "The build-#3 conv mod-layer NaN watch item (2026-12-05: ModTapSmoothingLaw and TwoFreshEnginesSameModLayer throwing NaN under full-suite load while passing isolated) was root-caused the SAME DAY to TEST DATA, not the engine, and CLOSED: ClickyCombIr (test/src/convolution_reverb_tests.cpp:71-99) allocated an uninitialized juce::AudioBuffer and wrote only ~16-18 comb-tap samples per 4096 per channel, then normalized over ALL samples (s2 += getSample^2), so dirty-heap gap bytes rescaled every engine's IR (the fresh-engine drift the test comments misattributed to wall-clock OLA) or NaN/inf gap bits poisoned the whole channel from sample 0. Fixed with ir.clear() (:83) plus the heap-independence contract pin ConvolutionReverb.ClickyCombIrGapsAreSilence (:923: poison-churn with the exact failure pattern — 4x quiet_NaN then 4x 1e30f in the 32824-byte malloc size class — then asserts all-finite, gaps [2,432) exactly 0.0f, per-channel energy == 0.125^2, and an FNV-1a raw-bits hash identical across churn patterns); fails-pre-fix demonstrated (7 assertion failures with clear() disabled), 1000/1000 hammer iterations lawFAIL=0 under MALLOC_PERTURB + contention. Engine exonerated (ASAN+UBSAN, MALLOC_CHECK_=3, MALLOC_PERTURB negative controls clean; loadBuffer hardening declined); a bounded audit found ClickyCombIr the ONLY instance of this class in test/src. This is DISTINCT from the earlier crossfade NaN bug (claim above) — two different root causes.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
@@ -36,13 +36,13 @@
         },
         {
           "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+          "version": "repo-file-v1:sha256:3b59e569fc93f08bdb2918662316bb9b49560c95f68df811605d713c53cc8eb9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T03:53:03.635Z"
   }
 }
