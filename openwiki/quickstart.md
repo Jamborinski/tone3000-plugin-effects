@@ -22,8 +22,6 @@ sources:
     resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h
   - id: openwiki-source-448b86c03d63a1d21ea5a1a9
     resource: repo://plugin/include/effects/chorus/StudioChorus.h
-  - id: openwiki-source-3298ff36d854c63ed1ba12d5
-    resource: repo://plugin/include/effects/junechorus/JuneChorus.h
   - id: openwiki-source-049a1a9d6c7ec69906f355f6
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
@@ -34,12 +32,16 @@ sources:
     resource: repo://plugin/include/effects/reverb/Reverb.h
   - id: openwiki-source-b1ce19049c4177b4bbd6b633
     resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
+  - id: openwiki-source-e4365ca02a1b8951032d1dbc
+    resource: repo://plugin/include/effects/unimod/UniMod.h
   - id: openwiki-source-809e616f122232e2cc2ced5c
     resource: repo://plugin/src/effects/chorus/StudioChorus.cpp
   - id: openwiki-source-0990ca38da8cea2f8bdadb74
     resource: repo://plugin/src/effects/junechorus/JuneChorus.cpp
   - id: openwiki-source-5186bd24a441e7b192a3ced3
     resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
+  - id: openwiki-source-b7df18b6d21a22dab7962371
+    resource: repo://plugin/src/effects/unimod/UniMod.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-e592877ce1adba0c2539910f
@@ -52,12 +54,8 @@ sources:
     resource: repo://plugin/ui/views/gallery/EffectParams.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
-  - id: openwiki-source-89d86f0570b08befb438b56a
-    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
-  - id: openwiki-source-96a66b2bd9f2d129bdd5346c
-    resource: repo://research/icons/juneChorus.svg
   - id: openwiki-source-88584cf10e435bc9ae271488
     resource: repo://script/signing/sign-exe.sh
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
@@ -72,10 +70,12 @@ sources:
     resource: repo://test/src/rack_reverb_tests.cpp
   - id: openwiki-source-f86508f43b660a411b21ae42
     resource: repo://test/src/studio_chorus_tests.cpp
-generated: { by: "pi", at: "2026-12-04T19:10:27.416Z" }
+  - id: openwiki-source-e64abcf08d0a00570997e629
+    resource: repo://test/src/uni_mod_tests.cpp
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-04T19:10:27.416Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 # TONE3000
@@ -277,16 +277,38 @@ is available on this machine for smoke-testing the staged exe.
   and a Lucide June-60 icon; see
   `openwiki/systems/june-chorus.md`), the single-engine
   `effects/chorus/StudioChorus.h` (a modulated-delay stereo chorus with a
-  Lagrange 5th-order fractional-delay read — 6 genuinely distinct topologies
-  (Standard/Subtle/Deep/Vintage/Wide/Ensemble), 12 stored params including the
+  Lagrange 5th-order fractional-delay read — 10 genuinely distinct topologies
+  (Standard/Subtle/Deep/Vintage/Wide/Ensemble/Organic — displayed "Flutter"/Rotary/
+  Shimmer/Throaty), 12 stored params including the
   Delay and HPF knobs, a reverb-style preset-loader mode interface, and a
-  dedicated ce-chorus icon; see `openwiki/systems/studio-chorus.md`))
+  dedicated ce-chorus icon; see `openwiki/systems/studio-chorus.md`), the single-engine
+  `effects/unimod/UniMod.h` (a clean-room grey-box uni-vibe optical-modulation
+  block — staggered photonic cells, vactrol-law LDRs, Chor/Vib modes, Fat
+  toggle; see `openwiki/systems/uni-mod.md`), and the
+  `effects/bbdchorus/` + `effects/studio_delay/` + `effects/rackdelay/` +
+  `effects/rackreverb/` families (see their systems pages below))
   together with
   `docs/agents/dsp-invariants.md` for the CONSIDERED &
   DECLINED contracts.
 - **BBD Delay block** — `openwiki/systems/bbd-delay.md`: the reference
-  BBD analog delay engine (the 8 knobs, the RHP-zero damping bank, the causal
-  64-tap FIR read, the tanh soft-clip) and its chain/UI integration.
+  BBD analog delay engine (the 8 knobs, the monotonic Butterworth damper bank,
+  the causal 64-tap FIR read, the tanh soft-clip, the cold-start glide fix and
+  the 2026-12 defaults) and its chain/UI integration.
+- **BBD Chorus block** — `openwiki/systems/bbd-chorus.md`: the
+  jpcima/ensemble-chorus BBD port (6-line bucket-brigade engine, Clarity/Clean
+  laws, the 2026-12 audio-defect wave: Clarity liveness + `bbdChorusClarityLiveV1`
+  migration, onset blowup fix, ensemble detune, authenticity noise/rails).
+- **Studio Delay block** — `openwiki/systems/studio-delay.md`: the 17-mode
+  modelled studio delay (2π corner fix, noon transparency, Tone revival, BBD
+  fc∝1/T law, unity tape clip, the Q<1 loop-gain stability rule, T1-T4 tap
+  buttons, Digital/Mod/Analog/Duck menu groups).
+- **Rack Delay block** — `openwiki/systems/rack-delay.md`: the 24 kHz companded
+  multi-tap delay (fractional click-free tap reads, 270/513/743 ms defaults,
+  the vintage-first Vint latch, the dead-24k writeInv fix).
+- **Rack ReVerb block** — `openwiki/systems/rack-reverb.md`: the 21-mode
+  algorithmic reverb on the vendored WetReverb core (Vint hi-fi-first latch,
+  the dead-24k contract pin, matched dither, per-mode level normalization,
+  the IR null-matching harness).
 - **Tape Echo block** — `openwiki/systems/tape-echo.md`: the three-head tape
   delay (1x/1.9x/2.75x heads, 40-500 ms Time scale, tempo sync detents) with a
   parallel SpringReverb tank (Standard/Tape modes), and its chain/UI
@@ -301,13 +323,18 @@ is available on this machine for smoke-testing the staged exe.
   M1/M2 voice toggles, the mono-chain vs stereo-lane law, the M/S width, and the
   Lucide June-60 icon) and its chain/UI integration.
 - **Studio Chorus block** — `openwiki/systems/studio-chorus.md`: the
-  modulated-delay stereo chorus (Lagrange 5th-order fractional-delay read) with 6
+  modulated-delay stereo chorus (Lagrange 5th-order fractional-delay read) with 10
   genuinely distinct DSP topologies (Standard/Subtle/Deep/Vintage/Wide/
-  Ensemble), 12 stored params (incl. the new Delay 2-35 ms and HPF 20-500 Hz
-  knobs), the reverb-style preset-loader mode combo, click-free mode switching,
+  Ensemble/Organic — displayed **Flutter**/Rotary/Shimmer/Throaty), 12 stored params
+  (incl. the Delay 2-35 ms and HPF 20-500 Hz knobs), the reverb-style
+  preset-loader mode combo, loudness-equalised presets, click-free mode switching,
   the node-strip 2x7 face, and the ce-chorus icon; also records the session-wide
   stereo-width convention ("scheme (a)": 0 = mono, 0.5 = native, 1 = extended)
   and the Width -> "Spread" face-label rename across effects.
+- **UniMod block** — `openwiki/systems/uni-mod.md`: the clean-room grey-box
+  uni-vibe optical-modulation effect (staggered photonic cells, vactrol-law
+  LDRs, Chor/Vib mixer law, drama-tuned character guards, the Fat toggle and
+  its measured mix² audibility ceiling).
 - **Stereo width/spread lanes** — `openwiki/systems/stereo-width-lanes.md`: the
   `setSpreadLane()` per-lane desync that makes the width/spread knobs real in the
   1-ch-per-lane chain (Haas offset vs per-lane flip vs M/S pan).

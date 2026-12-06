@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5d64e09ba1d0d56b03d8b3b435e27650546ce8563639f80eb7deeb853294a058",
+  "pageVersion": "sha256:bee7b76a20732954d2f9e2ef8e0a3f393f08eae12bf4c3d8bea0c010d0ae4566",
   "claims": [
     {
       "id": "claim_e80b3d0ed6bf4c1cbdc4f3d6ab508326",
@@ -11,10 +11,38 @@
           "version": "repo-file-v1:sha256:a4b3e8dc19affea91054a2dffcdeff28d8edfc7c783981617bb9d095d0b33889"
         }
       ]
+    },
+    {
+      "id": "claim_8d64c5f2e1514d70b182e59fd6af7cdd",
+      "statement": "The convolution crossfade NaN root cause: processStateConvolverInChunks' uniform branch wrapped the whole buffer ignoring n, so a dying engine during a shape-knob-drag crossfade fed stale fadeOutBuf_ staging samples and the overlap desync grew x1.65 per call to NaN (production-visible on every conv shape-knob drag); fixed with an AudioBuffer view of the first n samples, pinned by CrossfadeFeedBlockSizeInvariance (the 1.228 dependence fails pre-fix), verified under ASAN+TSAN, with a test-only flushPendingRebuildForTest / Processor::flushConvRebuildForTest seam draining the kernel-rebuild settle inside the AllParamsSweep message pump.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
+        },
+        {
+          "resource": "repo://test/src/convolution_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+        }
+      ]
+    },
+    {
+      "id": "claim_c282f54cbf874271ab9e452188d9824a",
+      "statement": "Watch item (build #3, 2026-12-05): ConvolutionReverb.ModTapSmoothingLaw and TwoFreshEnginesSameModLayer threw NaN in the mod-layer rms under full-suite parallel load while passing in isolated re-runs; a recurring reproduction points at an uninitialized or timing-sensitive path in the convolution mod layer rather than at load.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
+        },
+        {
+          "resource": "repo://test/src/convolution_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

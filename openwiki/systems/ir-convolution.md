@@ -5,10 +5,14 @@ openwiki_generated: true
 sources:
   - id: openwiki-source-49cc2f4683cd66fe93498aed
     resource: repo://plugin/include/effects/conv/BudgetConvolver.h
-generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
+  - id: openwiki-source-d8041e84a03828e0d221b0ce
+    resource: repo://plugin/src/effects/conv/ConvolutionReverb.cpp
+  - id: openwiki-source-323fe87bd1df0bede6a732eb
+    resource: repo://test/src/convolution_reverb_tests.cpp
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-30T20:50:37.708Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 
@@ -96,6 +100,23 @@ Its own additions:
   rebuild, `ConvolutionReverb.cpp:325-327`; the dedicated message-thread
   `primeSilence` warm-up was removed in the 2026-10-20 optimization-findings
   Stage 5 as a zero-caller).
+- **Crossfade chunking fix (2026-12, NaN root cause):**
+  `processStateConvolverInChunks`' uniform branch used to wrap the WHOLE
+  buffer ignoring `n`, so a dying engine during a shape-knob-drag crossfade
+  fed stale `fadeOutBuf_` staging samples (2×256 staging, never cleared) →
+  overlap desync growing ×1.65 per call → NaN. Production-visible on every
+  conv shape-knob drag (every block shape knob crosses fades on change).
+  Fixed with an `AudioBuffer` view of the first `n` samples; pinned by
+  `CrossfadeFeedBlockSizeInvariance` (the 1.228 dependence fails pre-fix);
+  verified under ASAN + TSAN (instrumentation reverted after). Test-only
+  flush seam `flushPendingRebuildForTest` / `Processor::flushConvRebuildForTest`
+  (`Processor.h`, `ProcessorChain.cpp`) drains the pending kernel-rebuild
+  settle inside the AllParamsSweep's 40 ms message pump so the sweep sees a
+  live engine. **Watch item:** `ConvolutionReverb.ModTapSmoothingLaw` /
+  `TwoFreshEnginesSameModLayer` have thrown NaN under full-suite parallel
+  load while passing isolated (build #3, 2026-12-05) — a recurring
+  reproduction points at an uninitialized/timing-sensitive path in the conv
+  mod layer, not at load.
 - **Explicit Start/End trim window** in **seconds** of the raw IR
   (JUCE's built-in Trim is silence-stripping only — the user can cut to a
   chosen time window). The **UI faces are per-IR**: `scales::convTrimScale(

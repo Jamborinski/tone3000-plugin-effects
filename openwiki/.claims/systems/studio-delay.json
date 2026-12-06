@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:e89bf0a175eb6cd74cf7800f9fac1a702a98fda2397c336d648dc8233b5e34d8",
+  "claims": [
+    {
+      "id": "claim_909caa47a7c3452b99bb284888d9cff1",
+      "statement": "StudioDelay (EffectKind::StudioDelay) is a 17-mode modelled studio delay (kNumModes = 17: 0=Digital, 1=Pitch, 2=BBD, 3=PitchDuck, 4=HiFi, 5=Tape, 6=BBDuck, 7=RevPitch, 8=Ghost, 9=LoFi, 10=TapeDuck, 11=Clarity, 12=ChromeTape, 13=RichPitch, 14=PhaserDDL, 15=Quartz, 16=Analog; seven modes ride biquad filter banks) whose per-mode laws are test-pinned contracts — All17ModesAreBoundedAndFinite sweeps every mode at 48 kHz with mod+density+ducking on asserting |out| < 1e4.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:e20dde53aa391ecd4bcc23c7d1ac37dad60f811c994f45ac8983d5f25c68c185"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:3d5533f4cf778c2ef4b2869cc91dab3e2ac72ea9b34840995a3d0b52fc584217"
+        }
+      ]
+    },
+    {
+      "id": "claim_9bdaeb5e2e354ab4af68b179034ed739",
+      "statement": "The Studio Delay biquad corner fix: corner frequencies use w = 2.0*M_PI*f/sampleRate_ (StudioDelay.cpp:112/137); the former pi*f/sr left all 7 biquad modes one octave dark (-11.6 to -13.2 dB AT the designed corner, e.g. HiFi 8 kHz pass/repeat -35.0 -> -14.7 dB post-fix).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:3d5533f4cf778c2ef4b2869cc91dab3e2ac72ea9b34840995a3d0b52fc584217"
+        }
+      ]
+    },
+    {
+      "id": "claim_384face10a3a44f8a3344f1df0e503ea",
+      "statement": "Studio Delay stability rules: every feedback loop stays below unity INCLUDING biquad modes where the clip slope multiplies Q — modes 11/12/13 (Clarity/ChromeTape/RichPitch) had Q = 1.0 x 1.155 clip slope = 1.04 > 1 (masked by the dark corner pre-fix, rang 24-36x after brightening) and were trimmed to Q = 0.9; feedback is clamped to kMaxFeedback = 0.9 (StudioDelay.h:82); the tone cascade toneAlpha = 1 - 0.1*toneDark must stay gentle (an aggressive alpha ~0.475 hits ~5e-7 peak and turns Tone into a brick wall).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:e20dde53aa391ecd4bcc23c7d1ac37dad60f811c994f45ac8983d5f25c68c185"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f2a24073a4ee4bdab93819b39c7fcf0c",
+      "statement": "The Studio Delay tape clipper is the unity soft clip clipLut_[i] = tanh(1.5*t)/1.5 (StudioDelay.cpp:260) — the former clip added +4.4 dB makeup so fb = 0.9 loops grew (1.32x per repeat); with the unity clip they decay strictly, and ChromeTape's metallic peak is now wet-only (+12.5 dB measured vs +6 dB documented).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a601e12e8eac4746a7567079164861b7",
+      "statement": "The Studio Delay 2026-12 correctness wave: noon transparency for Digital/Quartz via a half-wave alpha law (factory preset echo-1 collapse alpha^13 0.513 -> 1.0); Tone revived in the modes where it was bit-inert (1, 2, 3, 5, 6, 10, 14; Tone = 0 stays bit-transparent); the BBD-family modes 2/3/6 carry the fc proportional-to-1/T darkness law (bbdLawNorm_ pattern ported from Delay.cpp — the analysis report's 'bbdchorus pattern' did not exist); and the P2 cutoff table fc(tone) = bright + (floor - bright)*tone with noons 4400-6600 Hz and floors 800-1200 Hz preserving warm-family ordering at every Tone position.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:3d5533f4cf778c2ef4b2869cc91dab3e2ac72ea9b34840995a3d0b52fc584217"
+        }
+      ]
+    },
+    {
+      "id": "claim_049183ba2b0c407b960f5441724fe8f5",
+      "statement": "StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror must match its field order exactly (mode is an int mid-struct; modRate is 0..1 normalised, NOT Hz) — a mismatched order silently mis-wires every knob; the zero-latency contract holds for all modes (causal delay lines + LCG noise-LFO + wobble + allpass diffusion, no look-ahead).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:e20dde53aa391ecd4bcc23c7d1ac37dad60f811c994f45ac8983d5f25c68c185"
+        }
+      ]
+    },
+    {
+      "id": "claim_688eac26c13945f5870f37f3576e3151",
+      "statement": "The Studio Delay UI: the node strip carries T1-T4 tap buttons (params studioDelayTapA..D) in the highlight-only house style matching RackDelay (plain labels, lit/unlit, no ': On/Off' suffixes), and the mode menu presents four groups — Digital / Mod / Analog / Duck (TapeDuck rides Duck) — display-only grouping and renames that never shift the mode ints.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        }
+      ]
+    },
+    {
+      "id": "claim_b5e6930c99814d44bf4875b81e8022a8",
+      "statement": "test/src/studio_delay_tests.cpp (16 TESTs) pins every Studio Delay wave item with fails-pre-fix demonstrations (8 new cases) plus the bounded/family sweeps and the StudioDelaySonicProbe material harness; standing probe rule from this file's history: juce::AudioBuffer<float> is not zero-initialized, so any test feeding an engine must write or zero every sample the engine will read.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:3d5533f4cf778c2ef4b2869cc91dab3e2ac72ea9b34840995a3d0b52fc584217"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-05T23:52:38.436Z"
+  }
+}

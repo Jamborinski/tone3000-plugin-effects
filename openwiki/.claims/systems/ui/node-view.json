@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c518e67275eec7f7022b9798c674390cb003b281b0cf5d03508cf2a87d2c812c",
+  "pageVersion": "sha256:865197d0dbe1b93f0f4fdf81b28cc3d6838ce0cb59340ffaade638c7d455e3dc",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -96,29 +96,25 @@
     },
     {
       "id": "claim_ca287ba78d4848d18998e22f2ac2e274",
-      "statement": "ContextMenu submenu placement is centered on the category row: openSubmenu computes y = rowBox.getCentreY() - menu->getHeight()/2 (with the x offset beside the parent) and clamps via Popover::placeAt. The 2026-11-28 centering fix (commit 5d7c6e4): the row box must be obtained with overlay->getLocalArea(&row, row.getLocalBounds()) — getLocalArea(source, box) interprets box in the SOURCE component's local space, so passing the menu as source with a row-local box silently drops the row's within-menu offset (submenus anchored on the menu's top-left, every category), and the content scale multiplies the error (measured -7*S px pre-fix). A 16-assert selftest block across 4 DPI/scale configs is the regression guard; pixel-verified 0-1 px at the user's geometry (Dynamics row, FET Comp submenu, root-scale 2.0).",
+      "statement": "ContextMenu submenu placement is centered on the category row: openSubmenu computes y = rowBox.getCentreY() - menu->getHeight()/2 (with the x offset beside the parent) and clamps via Popover::placeAt; the 2026-11-28 centering fix (commit 5d7c6e4) requires the row box via overlay->getLocalArea(&row, row.getLocalBounds()) — getLocalArea(source, box) interprets box in the SOURCE component's local space, so passing the menu as source with a row-local box silently drops the row's within-menu offset and the content scale multiplies the error; a 16-assert selftest block across 4 DPI/scale configs is the regression guard.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:066d4d67457871f8c5bedde37d77bd82f0e770f7bab93712bafbb4b3e4799607"
+          "version": "repo-file-v1:sha256:c499b8f1f02a1d6fba969ba339d54ad62be828193bddd351c7e809b3457a4c7c"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
+          "version": "repo-file-v1:sha256:213ef50283edfaea1985a50d660dd34d15412e0c15a6cc2dbe17521df82c3fa0"
         }
       ]
     },
     {
       "id": "claim_0a95d8b626b441b1ab5def4b31059951",
-      "statement": "MenuRow selection uses an explicit click-to-pin state machine (commit 214f151): clicking a category row pins it (persistent 0.12-alpha selected fill via MenuRow::setSelected), clicking the pinned row again releases, clicking another row MOVES the pin (the old row's fill must clear — the 2026-11-28 fix c7e7f49), hover is a no-op while pinned, and leaf pick / outside press / Esc / submenu onDismiss release the pin. Root cause of the stuck-highlight bug: MenuRow's mouseEnter/mouseExit overrides swallowed the juce::Button base pointer-state resets (juce_Button.cpp:467-468), so buttonState stayed buttonOver after a click and the hover fill painted forever — the fix drives paint ONLY from explicit hovered_/selected_ flags (paintButton: selected_ ? 0.12 : hovered_ ? 0.08 : none). The selftest gate reads pixels in-test (paintEntireComponent into a juce::Image) because drive::click uses triggerClick(), which bypasses the pointer state the old paint path read.",
+      "statement": "MenuRow selection uses an explicit click-to-pin state machine (commit 214f151): clicking a category row pins it (persistent 0.12-alpha selected fill via MenuRow::setSelected), clicking the pinned row again releases, clicking another row MOVES the pin, hover is a no-op while pinned, and leaf pick / outside press / Esc / submenu onDismiss release the pin; the stuck-highlight root cause was MenuRow's mouseEnter/mouseExit overrides swallowing the juce::Button base pointer-state resets, fixed by driving paint ONLY from explicit hovered_/selected_ flags; the selftest gate reads pixels in-test because drive::click uses triggerClick(), which bypasses pointer state.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:066d4d67457871f8c5bedde37d77bd82f0e770f7bab93712bafbb4b3e4799607"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
+          "version": "repo-file-v1:sha256:c499b8f1f02a1d6fba969ba339d54ad62be828193bddd351c7e809b3457a4c7c"
         },
         {
           "resource": "repo://plugin/ui/widgets/MenuRow.cpp",
@@ -128,35 +124,63 @@
     },
     {
       "id": "claim_e54d8baf983546e9ac8e866d2109a3fa",
-      "statement": "Rack ReVerb's mode menu is a 7-family column layout: ContextMenu gained a Column struct and RowBox layout (plugin/ui/widgets/ContextMenu.h/.cpp) and NodeView::openModeMenu() renders the 16 modes as 7 side-by-side family columns -- Room {0,15}, Plate {1,7,11,8} (Plate/Modal Plate/140 Plate/Warm Plate), Chamber {2,9}, Hall {5,10}, Cathedral {3,12}, Ambience {4,13}, Spring {6,14} (NodeView.cpp). The menu opens from the mode bar and re-seeds the mode params on pick like the old single 16-entry list; the 48k/24k header button and the mode menu both live in the strip header row.",
+      "statement": "Rack ReVerb's mode menu is an 8-family column layout: ContextMenu's Column struct + RowBox layout (plugin/ui/widgets/ContextMenu.h/.cpp) and NodeView::openModeMenu() render the 21 modes as side-by-side family columns — Room {0,15}, Plate {1,8}, Modal Plate {7,11,16,20}, Chamber {2,9}, Hall {5,10,17,18,19}, Cathedral {3,12}, Ambience {4,13}, Spring {6,14}; the menu opens from the mode bar and re-seeds the mode params on pick, and the 24k/Vint header buttons and the mode menu live in the strip header row. Studio Chorus uses the same family-column pattern with Digital/Analog/Studio FX columns (Studio FX bottomed by Flutter).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
+          "version": "repo-file-v1:sha256:213ef50283edfaea1985a50d660dd34d15412e0c15a6cc2dbe17521df82c3fa0"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.h",
-          "version": "repo-file-v1:sha256:31a5661e98f2b48661f4b20d19540b265828f3999a2ae80e7eac744ac4f590d5"
+          "version": "repo-file-v1:sha256:715c14fd9a83e109ac898696153fe7d49e2b99664b68754a8daf69d1d98106ea"
         }
       ]
     },
     {
       "id": "claim_cf28fbc7c4c644c6976a8ef33df80e0f",
-      "statement": "The 18-knob 2x9 strip layout (kMaxKnobs=18 for rackreverb and rackdelay, NodeView.cpp) places 9 knobs per row; the second-row vertical budget comes from the srStrip band condition in NodeView::resized() which must include the effect kind -- 'rackreverb' was added to that condition (the row-2 clipping fix: the knobs were created and positioned at 2x9 but the strip height only budgeted one row, clipping row 2 below the strip bottom).",
+      "statement": "The 18-knob 2x9 strip layout (kMaxKnobs=18 for rackreverb and rackdelay, NodeView.cpp) places 9 knobs per row; the second-row vertical budget comes from the srStrip band condition in NodeView::resized() which must include the effect kind — 'rackreverb' was added to that condition (the row-2 clipping fix: knobs were created and positioned at 2x9 but the strip height only budgeted one row).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        }
+      ]
+    },
+    {
+      "id": "claim_e9a04eac585c4dfba08b1c60151490c5",
+      "statement": "Strip tap-button rows (Studio Delay T1-T4 = studioDelayTapA..D, RackDelay's 24k/Vint/T1/T2/T3/2x mode line, UniMod's Chor/Vib/Div-2/Fat) use the highlight-only presentation (plain labels, lit/unlit, no ': On/Off' suffixes — the Studio Delay buttons were converted to the RackDelay house style); layoutStripKnobs must position EVERY tap button — the UniMod branch positioned only tapA..C (TextButton* tbs[3]) so tapD rendered 0x0 (created but invisible), the bug class fixed by the 4-button overflow-wrap layout.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        }
+      ]
+    },
+    {
+      "id": "claim_df24173f2c2047ff98665143793ce304",
+      "statement": "Header latch buttons whose lit state reads a param the engine interprets inversely (Vint vs rate48) must write the complement on click (writeInv pattern) — writing the raw button state writes the already-held value in both directions (dead button; two instances shipped broken: RackDelay 24k and RackReverb 24k, both fixed); presentation differs by house (RackDelay Vint vintage-first = lit at boot, RackReverb Vint hi-fi-first) and the lit condition must always agree with the write direction, locked by the param-contract pins VintOffClickLandsHiFiSetWithKnobCoherence and Header24kClickFlipsRate48WithLitAndLatchCoherence because DspTests excludes GUI sources; display-only renames keep persisted identifiers (UniMod button reads Fat while the param stays uniModBig; Studio Chorus mode 6 displays Flutter with the int unchanged).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T06:43:24.244Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

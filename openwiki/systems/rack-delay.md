@@ -10,16 +10,18 @@ sources:
     resource: repo://plugin/src/effects/rackdelay/RackDelay.cpp
   - id: openwiki-source-616d339e56c3fefe8c1e8815
     resource: repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-135fd5475ae3ef858ee7c33d
     resource: repo://test/src/rack_delay_tests.cpp
-generated: { by: "pi", at: "2026-11-30T20:50:37.708Z" }
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T06:43:24.244Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 # Rack Delay
@@ -66,13 +68,19 @@ knob: detents 8 / 12 / 16 / 24, default 12) with dither:
   floor drop vs the unshaped path), 100 % = the full 12-bit TPDF floor.
   The blend `((1-clarity)*white + clarity*shaped)` is IEEE-exact at both
   endpoints; the 100 % end is test-locked bit-identical to the original
-  TPDF path. The default path is the clean one.
+  TPDF path. The default path is the clean one. Noise is a **pure user
+  parameter**: the Vint latch no longer writes it in either direction
+  (removed 2026-12; an invariance pin holds the noise setting across latch
+  toggles).
 
 ## Taps: T1 / T2 / T3
 
-Three read heads share the one line. Each tap is an integer read
-`readPos = writePos - delaySamples` (no per-tap resampler), gated by its
-toggle button and scaled by its level, and the three are **summed before**
+Three read heads share the one line. Each tap reads the line **fractionally**
+(`WetDelayBuffer::readTap`: linear interpolation between the two bracketing
+samples — the StudioDelay `readAt` law; the old integer `lround` read stepped
+the read point a full sample at every half-sample LFO crossing, a click train
+that scaled with the mod depth), gated by its toggle button and scaled by its
+level, and the three are **summed before**
 crosstalk → HP → Dark → quantization:
 
 ```cpp
@@ -81,8 +89,13 @@ delayedL = tap1Gain_ * bufferL_[readPos]
        +  tap3Gain_ * bufferL_[readPos3];
 ```
 
-Defaults: Time 1 = 160 ms, Time 2 = 304 ms, Time 3 = 440 ms; levels 100 %;
-**T2 and T3 off by default** (T1 on). A disabled tap contributes exactly
+Defaults: Time 1 = 270 ms, Time 2 = 513 ms, Time 3 = 743 ms (Times 2/3 are
+the old 304/440 ms scaled by the Time-1 160→270 ms ratio 1.6875); levels
+100 %; feedback 30 %; mod depth 5 %; **Vint ON** (the 24 kHz / 12-bit / 80 Hz
+vintage floor — the engine defaults and the ChainBlock defaults carry the
+latch's re-seed set, so a fresh block boots vintage with the UI knobs already
+showing it and the latch a no-op at boot); **T2 and T3 off by default** (T1
+on). A disabled tap contributes exactly
 `+0.0f`, so the default path is bit-identical to the pre-T3 (and pre-T2)
 path — each tap is locked by a two-identically-seeded-engine `==` test.
 
@@ -93,13 +106,15 @@ path — each tap is locked by a two-identically-seeded-engine `==` test.
 - **2x** doubles every tap's time (the SDE's long-time mode); both compose
   (48k + 2x is safe — the line was sized for 3 s at 48 kHz).
 - **Modulation:** a shared triangle LFO (rate 0.01–1.0 Hz log scale, default
-  0.05 Hz; depth 0–100 % = ±10 % of each tap's time) wanders all three taps
-  coherently. At 100 % depth and 1 Hz this is ≈ ±100 cent vibrato — the
-  SDE-3000's "subtle to pitch shifting" range.
+  0.05 Hz; depth 0–100 % = ±10 % of each tap's time, default 5 %) wanders all
+  three taps coherently, with a 30 ms one-pole depth glide so a depth drag
+  never steps the read offset. At 100 % depth and 1 Hz this is ≈ ±100 cent
+  vibrato — the SDE-3000's "subtle to pitch shifting" range.
 
 ## Feedback and Width
 
-**Feedback** (0–95 %, default 0 = a single repeat) re-injects the summed
+**Feedback** (0–95 %, default 30 % = a gentle decaying tail; 0 = a single
+repeat) re-injects the summed
 tap output into the line after the quantizer, so repeats accumulate the
 companded character per generation. **Width** is a wet-only M/S fold
 (`m = 0.5(L+R); s = 0.5(L−R); L = m + w·s; R = m − w·s`, guarded by
@@ -115,12 +130,25 @@ convolution reverb's width.
 - Row 2: Bits · Width · Drive · Level 1 · Level 2 · Level 3 · Mod Rate ·
   Mod Depth · Noise
 
-The mode line carries the readout ("T1" … "T1+T2+T3" / "No taps") plus five
-persistent buttons — **48k · T1 · T2 · T3 · 2x** — the fifth being a new
-`NodeStrip::tapE_` TextButton. Note the `studioDelayFace_` /
-`tapeFace_` flags are reset at the top of `rebuildStripKnobs()`; forgetting
-that leaked Studio Delay's 10-column reflow into Rack Delay after a block
-switch.
+The mode line carries the readout ("T1" … "T1+T2+T3" / "No taps") plus six
+persistent buttons — **24k · Vint · T1 · T2 · T3 · 2x**:
+
+- **24k** switches the internal line rate (lit when in 24 kHz mode = the
+  default); its click was a dead no-op (writing the raw button state to the
+  param the lit-state reads inversely) and is fixed with the `writeInv`
+  complement-write pattern — the same class as Rack Reverb's 24k.
+- **Vint** is the fidelity latch, presented VINTAGE-first: lit at boot
+  (vintage = the factory default, `rackDelayVint = 1.0`), clicking it off
+  lands the hi-fi set (48 kHz / 24-bit / 20 Hz HP). An earlier "Hifi"
+  relabel lit inversely to the param and its click wrote the already-held
+  value — the boot-click no-op; reverted 2026-12 and pinned by
+  `RackDelayTest.VintOffClickLandsHiFiSetWithKnobCoherence`.
+- The serialized key stays `rackDelayVint` through the relabel round-trip
+  (display-only rename rule).
+
+Note the `studioDelayFace_` / `tapeFace_` flags are reset at the top of
+`rebuildStripKnobs()`; forgetting that leaked Studio Delay's 10-column
+reflow into Rack Delay after a block switch.
 
 ## Chain and UI wiring
 
@@ -135,8 +163,14 @@ which loaded saved chains with factory defaults (see
 
 ## Tests
 
-`test/src/rack_delay_tests.cpp` (family filter
+`test/src/rack_delay_tests.cpp` (70 TESTs; family filter
 `RackDelay*:Detune*:StripKnob*:StripGalleryParity.*:*Delay*:*TapeEcho*`):
 bit-identity endpoints (taps off, noise endpoints, width 100 %), the
-in-band floor drop, 24-bit transparency, the boot-restore funnel, 48k/2x/mod
-behavior, and the 18-knob grid parity.
+in-band floor drop, 24-bit transparency, the boot-restore funnel,
+48k/2x/mod behavior, the 18-knob grid parity, the click-free tap guards
+(`ModDepthIsClickFreeAtEveryDepth`, `ModDepthDragIsClickFree` — fractional
+readTap + 30 ms depth glide + OOB clamp; the pre-fix integer read stepped a
+full sample at every half-sample LFO crossing, a click train scaling with
+depth, impulse spike 12269 → clean, fails-pre-fix demonstrated), and the
+latch contract (`VintOffClickLandsHiFiSetWithKnobCoherence`,
+`VintLatchReseedsFidelityParams`).

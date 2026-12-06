@@ -3,8 +3,6 @@ type: "Reference"
 title: "Built-in effects: modes, dials, invariants"
 openwiki_generated: true
 sources:
-  - id: openwiki-source-7bffef5a8b4bf505c090b70d
-    resource: repo://docs/agents/dsp-invariants.md
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-91074e18f1fa0619e744b65b
@@ -29,28 +27,44 @@ sources:
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
     resource: repo://plugin/include/effects/wave/Wave.h
+  - id: openwiki-source-d8041e84a03828e0d221b0ce
+    resource: repo://plugin/src/effects/conv/ConvolutionReverb.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-b62c8a3f73019d2f75fad032
     resource: repo://plugin/src/effects/overdrive/Overdrive.cpp
+  - id: openwiki-source-2967745298cd95aee61b0fdb
+    resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
+  - id: openwiki-source-b7df18b6d21a22dab7962371
+    resource: repo://plugin/src/effects/unimod/UniMod.cpp
   - id: openwiki-source-8a517d0ba4e262c409b9866c
     resource: repo://plugin/src/ProcessorModelLoader.cpp
+  - id: openwiki-source-4017e27046de4d17514aba17
+    resource: repo://test/src/budget_convolver_cost_tests.cpp
+  - id: openwiki-source-323fe87bd1df0bede6a732eb
+    resource: repo://test/src/convolution_reverb_tests.cpp
   - id: openwiki-source-4cb316e553c5910540cb01e2
     resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-d5b2a08d709dd6b38d0538dd
     resource: repo://test/src/overdrive_tests.cpp
+  - id: openwiki-source-9ff2ef0f7a4a77aed9113ced
+    resource: repo://test/src/plate_texture_tests.cpp
   - id: openwiki-source-8d04ab42b784a78ade49a34b
     resource: repo://test/src/retro_reverb_tests.cpp
+  - id: openwiki-source-eb6e55b68712208f16dad484
+    resource: repo://test/src/reverb_ceiling_p0_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
+  - id: openwiki-source-e64abcf08d0a00570997e629
+    resource: repo://test/src/uni_mod_tests.cpp
   - id: openwiki-source-00b5c75e01afdd1121a90675
     resource: repo://test/src/volume_tests.cpp
   - id: openwiki-source-01eb32605666555598830605
     resource: repo://test/src/wave_tests.cpp
-generated: { by: "pi", at: "2026-11-26T16:46:33.868Z" }
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-30T20:50:37.708Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 
@@ -448,6 +462,20 @@ JUCE's non-uniform convolution engine (head partition + tail partitions),
 - **Load sequence:** load → prepare (drains JUCE's engine build) → **~150 ms
   install-fade warmup** so JUCE's internal dry crossfade elapses off the live
   path, not at first wet.
+- **Crossfade chunking fix (2026-12):** `processStateConvolverInChunks`' uniform
+  branch used to wrap the WHOLE buffer ignoring `n`, so a dying engine in a
+  shape-knob-drag crossfade fed stale `fadeOutBuf_` staging samples (2×256
+  staging, never cleared) → overlap desync growing ×1.65 per call → NaN.
+  Production-visible on every conv shape-knob drag. Fixed with an
+  `AudioBuffer` view of the first `n` samples; pinned by
+  `CrossfadeFeedBlockSizeInvariance` (1.228 dependence fails pre-fix); ASAN
+  + TSAN clean. Test-only flush seam `flushPendingRebuildForTest` /
+  `Processor::flushConvRebuildForTest` drains the pending kernel-rebuild
+  settle inside the sweep's 40 ms message pump. **Watch item:**
+  `ConvolutionReverb.ModTapSmoothingLaw` / `TwoFreshEnginesSameModLayer` have
+  thrown NaN under full-suite parallel load while passing isolated — a
+  recurring reproduction points at an uninitialized/timing-sensitive path in
+  the conv mod layer, not at load.
 - **Amplitude law: JUCE `Normalise`** — energy-based, 0.125/sqrt of the
   hottest channel energy; the IR's absolute level means nothing.
 - **Wet soft-knee limiter** — a **wet-only, stateless** peak-level
@@ -615,6 +643,43 @@ incl. `HighDecayTailDecays` (the runaway guard: 14 previously-unstable modes
 at decay 0.9/1.0 must decay, not pin full-scale), `XlFilterIsLive`,
 `AllProgramsProduceSignal`, `AllProgramsBoundedFinite`).
 
+## Guard philosophy and CPU budget (2026-12 pass)
+
+**CPU guards are efficiency budgets, not fixed-microsecond contracts** (user
+ruling: "keep the efficiency requirement, be more flexible"). The
+hardware-calibrated caps (commit `a651e48`) were re-based on **measured worst
+case × 2–3 headroom**: `PlateTexture.CpuWithinBaselineClass` 4.95 → **80 µs**,
+`R2_CpuWithSharedModOn` 30 → **130 µs**, `BudgetConvolverCost` avg 75 →
+**2000 µs** / max 1000 → **18000 µs**, `kReverbCeilingUs` 23 → **90 µs**,
+`kSpringCeilingUs` → 2× the reverb ceiling. The guards still fail a genuine
+performance regression; they just no longer fail on load-dependent jitter of
+hardware-calibrated absolute numbers.
+
+**Guard patterns established across the 2026-12 waves** (all in the
+per-effect suites):
+
+- **Bit-identity gating:** a feature that must not perturb the untouched path
+  is selected via constants (`m = (flag>0) ? kBigX : 1.0f`) and proven by
+  render-compare (`cmp`) of the off-state before/after — e.g. UniMod
+  Fat=off, BBD Chorus rndamt=0, Spread=0 laws.
+- **Amplitude-invariance / no-impulse:** interior==full jump RMS within 10%;
+  max|Δ| under impulse < 8× jump-RMS.
+- **Peak ceilings:** absolute peak < −1.0 dBFS across a knob-sweep grid in
+  every mode, plus chain-mode level law (±3 dB of the mode mean) — the
+  UniMod drama retune recalibrated the −3.0 dBFS chain cap to −2.25 dBFS
+  because the old pass value was a destructive-null accident (constructive
+  phase-cancellation-limited steady-state throb legitimately busts it).
+- **Metric non-transferability:** the house click-index (<0.2) and 6σ torture
+  metrics assume layer=modulated−static decomposition; for PHASE effects the
+  modulation IS the signal (index O(1) even when clean), so they were replaced
+  by the guards above; 6σ counts are INFO-only there.
+- **Fails-pre-fix pin discipline:** a regression pin that cannot fail against
+  the pre-fix code proves nothing — every pin lands with a demonstrated
+  flip (old constant/rule → assertion failure → restore → green).
+- **Loop-gain < 1 everywhere:** including biquad modes where clip slope
+  multiplies Q (Studio Delay modes 11/12/13 trimmed Q 1.0 → 0.9 because
+  1.0 × 1.155 = 1.04 > 1 was masked until brightening exposed it).
+
 ## Cross-references
 
 - **New-EffectKind wiring surface** (the pattern `springReverb` + `oceanReverb`
@@ -636,3 +701,7 @@ at decay 0.9/1.0 must decay, not pin full-scale), `XlFilterIsLive`,
 - `plugin/docs/delay-modes.md` — the Delay mode taxonomy design.
 - `/openwiki/systems/param-chain-wiring.md` — how each of these dials is
   plumbed by UI + `Params::type` subtype law.
+- `/openwiki/systems/uni-mod.md` — the newest effect block (UniMod univibe)
+  and its guard-heavy wave history.
+- `/openwiki/build-and-ops/dsp-test-suite.md` — the standing baseline-failure
+  set and flake-triage rule.

@@ -1,108 +1,94 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:24e4f1a514d7819e382d5a409a31152cf224904ec79298b6c725b709a5efdd75",
+  "pageVersion": "sha256:6cc8fb1be05880c292021b1aed0a58f07fee59c3879235e793f7766946b05ce6",
   "claims": [
     {
       "id": "claim_cc08603154a14728bc96d3506612971b",
-      "statement": "BbdDelay is a wet-only effect block: process() writes the delayed echo copy to the buffer and the surrounding per-block Mix blends it against the dry signal.",
+      "statement": "BbdDelay is a wet-only effect block: process() writes the delayed echo copy to the buffer (trimmed by kWetLevel) and the surrounding per-block Mix blends it against the dry signal.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L13-L31",
-          "version": "repo-lines-v1:sha256:c468b389f0ced05986e8e04628ebb65c25f6fa2cadc6890738186b158354c9cd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5MTZmZjMyMzA4YTg3N2JlNWU4MTMxMDg4NWI5M2UzN2I0ZTA5OTU0OTBhOGUzNzQ3NjExNDk2MWUwNzVjMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1YmIyNzU4N2VjMWEyNjEyYjg3NTljYWYwYjA4YmI4OGMwNGU4Y2VhOTVlYWZmMjVkZDBjZGY5OTNiYmZkY2IifQ"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L138-L141",
+          "version": "repo-lines-v1:sha256:d9ee369c05f25e50887686a71ac24a341e91f15561ba109e79ef6254941208cc:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZlOTRhMTg4YzUwZWUwYzMwYTM4MjRhYTI4Njk0MmFjOTE1ZjRmZWIxMGU0MjQzYmNhNTI0MDUzZjc5Mzk2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRmZDM4ZmY0Mjc2OGFjOGQxMjZkYzcxODI2ZTNkOWI5ZWZiZTJkZDE2N2E4NTQ5ZTY4ZWZlY2Y5OGE0M2Y1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZThiYzIwMzhiMzYzNDU5NDg5MWVlY2I1YTJjNDg5OTgzY2ZhNWZjZTE3OGE4YjM5ODZmZGRlNDY3ZDNjMTE2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM2ZDBiMDk2YTViOGE0MzVjZjcyODA3ZTgyNGJkYjhlNzliODM5NjMwYjIzMzkwZDczZjMwNzQ3OTgwNjI1NyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L253-L258",
+          "version": "repo-lines-v1:sha256:2aedaafd11b0c7d258fc391bf87b0ce86d4644f8fac6c636062a187b5282b8b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZThiZWU2ZDhlOGI0ODBlZGJmMTgwOWIyMzI0MDc0YzIzMjllNmMyZjE2NDI3MjZlOWEyZWJkYWI0ZjljNWIyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM2ZDkwMzkwNmNhMjhhNGU2ZmVmMWQ5NmY0MjgzMzM3YzMzMDU1ZmQ3OWJkNjI1OTE3MWU4NmM2YTJkMTBkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjEzNTRkNjY0NDgyYjk2YzBjOWYzYzI4NWVhYzdjYzU3YzQ5YzcxYmVlNzU0MzdiNWFhNTU4YzllNzljNzExYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTBiMzE1ZTAzM2ViNTBlOTQ3YzU0MjJkZWMzMmEwMjFlODc3NWIzZmQzYjIzNzYyMGJmNTk5NGIwZjljMGExYSJ9"
         }
       ]
     },
     {
       "id": "claim_ece3657732b3471fb8c91173021236fc",
-      "statement": "The BBD core signal flow (modes 0/1) per sample is: write allpass -> delay-line read (64-tap FIR fractional + 16-tap post) -> feedback tap -> 16-biquad damping bank -> tanh soft-clip -> write-back -> wet output trimmed by kWetLevel.",
+      "statement": "The BBD core signal flow per sample per lane is: grain-scaled write allpass -> delay-line read through a 64-tap windowed-sinc fractional FIR (two pre-computed coefficient sets linearly blended by the fractional part, read-index centering offset 31) -> S&H grain hold at the virtual clock (kVirtualClockDiv = 4, a 12 kHz hold at 48 kHz) -> feedback tap scaled by the capped feedback gain (the S&H hold stays out of the loop) -> 16-entry monotonic RBJ Butterworth lowpass damper bank (tone = bank index) -> tanh soft-clip on the feedback path (dirt = drive) -> write-back with the grain-gated accumulating BBD noise -> wet output trimmed by kWetLevel (0.85) and clamped.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L22-L30",
-          "version": "repo-lines-v1:sha256:d0fecf7970e31ef2adcbbb27b1477e8d8eef9073bbc7f7a65b4728acfc7c35dc:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmMyOGRjMGIwYjc2OGE3ZTY1MDVlY2FjYjZhZjI3Y2RjMzMxZDMyOWNiYWViZTA0Y2Y3MjliZGQ2YTZkY2Q3YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTAzNzNkMzQyZmM3NmQ1NGRiNTNlMGMyMWIxNmJmZjUxNmFkYjA3NzBkN2RlYjAxMTljMjA0YzAzNDY4OGY0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2ZlZGIyNGM5MjUzMDFmMGY2Y2EyY2QzNjc3MDYzMmZmZWRiZWRiNzViZTllMzg4OTFmZjA0N2U3NDIzOWM3NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQwM2IxYzA2NmMwMDIxMGNjODY3N2RkNzc1YTMyMmM1ZmMzMDA4MGFhZWQyM2UzN2I0ZmYzODc2ZDRlMTQ4MiJ9"
+          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp",
+          "version": "repo-file-v1:sha256:c353c8964c38ea2b1a432a09230038e7d169e1ef6616d1567b9388795324c635"
         },
         {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L110-L152",
-          "version": "repo-lines-v1:sha256:8b1670366f6c2230841dc54284652213ec21bdda8883a0774754011b4b6067fd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3MTYwMGVhNGUwMDY0MzhlMWQ0NDIxNjZhNDIyMzYzNzMyNzdiODg1YmY3NWM2Nzk4YzQ2ODZkMTdlZGY4M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkZGNmYzk1NzM3MzU2Y2I2NDZmYzBlZjIwNzQwZWUxMGYwNmU1NTcwMzRkMDM1NDk2NDg1MzNjODY4NDUyODMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlODhjMjAxOGU5OTdmNjMwOTY4ODUyMzFhNDVhOTNiNjA0YWRmOTViM2VmNGE1MzJhODAwMWJlOWJjZDkyY2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyMjRmY2RhMTAwYTc5NTE4ODcwNmJkNGQyODg0NjhkOThmZjMxMWI0YzVmMmQ5NGEyNzJmNTg2NTgzNDQ0MzcifQ"
+          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp",
+          "version": "repo-file-v1:sha256:6b8343c6b97d1f79f0e0391e4c9f5881d9fd86c7deb6c4749690ff4590a89fa5"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
+          "version": "repo-file-v1:sha256:6d9b7469dd0849f1c1d200fac38b0eebf8536546f65c33fecb94a1421d17dc26"
         }
       ]
     },
     {
       "id": "claim_e327f3b253c04cec9538e8853cd5109c",
-      "statement": "The block exposes 8 user knobs over the mode int: Time (0-2 s), Feedback (loop gain), Tone (damping bank), Grain (allpass gate), ModRate, Mod (warble depth), Width (Haas offset), and Dirt (soft-clip drive).",
+      "statement": "The block exposes 8 user knobs over the mode int in Params: Time (0-2 s), Feedback (loop gain), Tone (damper-bank brightness), ModRate (wow rate + jitter density), Mod (warble depth), Width (Haas lane offset), Grain (allpass + S&H + noise gate), and Dirt (soft-clip drive).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L48-L58",
-          "version": "repo-lines-v1:sha256:e4ee3bdce67f82d5e7407a1c62fb2b9957aa9599f7088e0c60205e40c8e3710a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1YjRkMDFhNDU3MTE4OTU5ZjI4MTM3YTU2MDkwMDcxNWEzZjc3ZTJkMzI1ZjJlMWZiZTU4Nzg4MDg5ODY4YWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhN2MzZWU0MjRlNDdhNTdkODIwNDkxNTJlNzM0ZWMyYzViNTFlODc1MmVkN2ZiMDUxNzYwYzk3YTFjOGU5MTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmZTMwMDc3NjVlZjJlMjFlNzJlZDA2Yjg0NjllMjgzZGMxODE1ZjE5ZTkzYmIwOWUxY2M0NjVhMTY3NTNkNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5MmM3ZjMzYjM4NmI3YjhiYTkzNzhlNjc5MmNmZTUwOWM0Njc5NGU1YmVlYzY3MzAzYzY4YWJkZTE2OTBmM2YifQ"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L56-L105",
-          "version": "repo-lines-v1:sha256:42144ab75cb8b6b29d3634b3ad7a72cbe280569505226a1f29aa3cf151d8bfd2:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliN2ZiZjE4NzIxMmQxM2JiYWFiZWU2OTZhNTNlY2Q1ZGFjMTEzZGUxZTg5OTg5MDUwMGZhNGExOGFkNTE3NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiMTYwZjI1OGI1N2NiOTcxZmRiYTI5ZGY3ODhlNTk4MGQ2ZTAzNDQyNmFiYTU0ZWU2YTEwODRiNDlkZTBkZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjM2QyMjc3YTIwYTY4NDg2MGFmMDU1Zjc0NDU1YTdkM2U4YjI4NjcwODk3NTA0ZWNkMjMwYjgxNDUzYmEzMzIifQ"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L118-L128",
+          "version": "repo-lines-v1:sha256:c0b659e090970f8d9ab00a9eb5557cc676c2773e371862ec5b88047ea0bbe665:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTY3MzVkY2JmNjAyYTEzNWU0ZTAzOWNjNjgwNTdkZWQ0NmQ4NjQ2NWU0OTVmNTAyZThlYTYxZTVjYTM4OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOWNlYmM5MjY5ODE4NTdiNzc2NGUwNmFmZDc5MDNlNWM5NGFjNmQ4Yzc0MDMwMDM3M2Y2YWQ2NzlkNDQzOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkZTU5NGE5NWJhMDNkMjI3MDEwZWIxM2E3MDI3MWNlMTNmMzdhNWJhZWM1MjhhMWM0NjJhZTYwMDQwNDllZGEifQ"
         }
       ]
     },
     {
       "id": "claim_28e7afdc87b240a9b68df9e29d4fd8b4",
-      "statement": "The feedback loop gain is hard-capped at 0.99 (jlimit(0, 0.99, feedback*0.99)); a gain-1.0 loop would be marginally stable and ring forever, so 0.99 keeps the tail strictly decaying while long.",
+      "statement": "The feedback loop gain is hard-capped at 0.99 (the 0-100% knob maps linearly to 0->0.99); combined with every damper-bank entry having |H| <= 1, the loop gain is bounded below 1 at every Tone position — a gain-1.0 loop would be marginally stable and ring forever, so 0.99 keeps the tail strictly decaying while long.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L78-L84",
-          "version": "repo-lines-v1:sha256:5bf363caa9b36db73fab98fc1a89ef1e18ce92f788379fb7429e6994be4ef7c7:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRjOTA5YzQxMTE1MWZjNmQxOGU2ZDI0NDEyNDIzYTU3MjJlOWFiNzQ4NDQwODViYTJlNDNjM2U2NDU0MzE4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzFmZDg1NGUyMTk3M2Y3ZTMzN2EyZGJjN2ZjOWE2MDU0YWRkODA2MmU1OGY0MGQzNTE0Y2EzZWYyMzAwYzUyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzFmZjFhNDVjYmFhMzI5Y2ZkODM3N2EyOTM5ZmQ2Y2E0NWY5Yzk0ODM4MDI4MTc0ZTZhMmVkNDczMzhhZDU3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzhmYjQ0N2RmNjlkYzhjOWI2MjU1OGJiZGExYzU4YTBjZWNiY2I3MWU1NWUyZGY1ZjFjODgxOWYyYmM3MzkyZCJ9"
+          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp#L1-L16",
+          "version": "repo-lines-v1:sha256:8df141c1154aba4301fe64ebd3e6ac6c5a9fd95c73503fe621fa5d341cef633d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmN2NkMmRjZWFmYWFlN2I2NDYzYTg2Yzc2OGU3YjY3NzFiNmM3MzZhZDIzZjE2MGVmZDg3OGU1YmRhM2I5YTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNGRkNTZmMTE3MTFjNTY3NzNkMjdhMzg5ZjE5ZDcwY2UxMGRjNmY2ZDY0MTA5NTcyMTgzZDI2ZGQwN2M1MDMifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L112-L120",
+          "version": "repo-lines-v1:sha256:5db9b1eeda39cbe6f97647ff94a0d19624ce4b88e86da00bb3498b7caf644504:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM5YjRlODkzOTc4NTEyN2E2YjQ2N2Q3YzI0NGEwZTI1MjJlNWY2MTMxNjdlZmJmYzQ5OWJlY2U5ZTIzZDUyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2RhNzJkNjNhMGMxZjM4M2E3NjhiNGEwZTNiYThiNzVlYjRjZmNiN2NmMDI1NWZlMjU4YWQ4ODg5M2ViMTE4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDZlYWEyN2RiYjJjMjdhZTQ5ZDUwZDEyYWZjYjI5MzFkYWZhMTEyZDkyN2Y3MWI1YzAwNDY1ODdjN2EzOTQwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzhmYjQ0N2RmNjlkYzhjOWI2MjU1OGJiZGExYzU4YTBjZWNiY2I3MWU1NWUyZGY1ZjFjODgxOWYyYmM3MzkyZCJ9"
         }
       ]
     },
     {
       "id": "claim_56dfaf1a134b4eaca75170fed6cf0ddf",
-      "statement": "The 64-tap FIR fractional-delay read is causal and unity-DC: the window touches only already-written samples, both coefficient sets are unity-DC, and a centering offset of 31 compensates the FIR's 31.5-sample group delay.",
+      "statement": "The 64-tap FIR fractional-delay read is causal and unity-DC: the window touches only already-written samples, both coefficient sets are unity-DC, and a centering offset of 31 compensates the FIR's inherent 31.5-sample group delay (the floor keeps the read causal with no look-ahead).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp#L1-L20",
-          "version": "repo-lines-v1:sha256:480c4842aa4bf26f4a75b1ae6f4a8f889679e223685fe57b6e157e565e8d23d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYxYTc3Nzc3YzU3YzBiYWJlZWMxMTg1OTRiZTQzMTkyYmM5YjcyYWFjZDc3MDlkNzQ2MDY3ZGM2NTRiYmFiZTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM5NGIwOTU0MGIxZjhjZjFkZTczNDI1NjkwY2IwOTMwZGUwZDhhZGRiYThmM2QyNzU5MjA4ZDMwYmM4NjViMmYifQ"
-        },
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp#L56-L95",
-          "version": "repo-lines-v1:sha256:3eff51c1e5ded9a68d4003e3e921aa3f18cdfbce26ae53b4915dec9aef9cd533:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1MmE0ZDMzZjU2N2U3YTZjZWIyMGM3NjMyMzM0NTIwZjUzNzM4MDdkMzJjYmI1NjIyOTU4NWIxZGRmNWNiYjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyMmYxZTc4YjhkYWYyNjQ0MmU4NWI5NzMxYWQ5ZTU4YmE4YzZmMjU3MjU4YWExMTZmZGQ2MzViMWIxNmU3MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjNjRkZWUyZWFlNTBkZWViMTVkNjUyNDA1OTJiOWYxN2M1MzY3ODYwMjk0ZjIyOTM0YzI0ZTVmNDQxMjc4ODIifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_e415e6ea985f4a89bb3a154f12a95018",
-      "statement": "The damping bank is 16 first-order RHP-zero biquads at 15-degree (pi/12) steps; tone selects the active bank index and a damping amount of (0.3 - tone*0.25), and a pole-radius guard keeps every entry stable (|a1| < 1).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp#L1-L25",
-          "version": "repo-lines-v1:sha256:f82ad8a2a5d9963132a7fa2fc15a6169d2806a6b7bd514160c8101979871b03e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlOTM1YWFhOGJlYmU3MTM1N2JjZjFlZDQwNTdiYTE3OTQ4NDhiZGMzZjI4ODdlZTM4YjllMjZhOTMwZDkzN2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJkOTExNjMzNjk1NjIwZmFkYmNlZmRhOTE1YWRhN2M0Nzc3ZTg0MmY1YTVhZmJkZjBiZTA1ZjJjYjNjMDVhMDIifQ"
-        },
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp#L58-L86",
-          "version": "repo-lines-v1:sha256:75161e1275d60d2468b67c8a67741632762c53e6cb9adb5c04537292d409fdda:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0MzhlNGI0M2Q4MmNiZGE3N2JmMGExZmZmZmZjNTEzNjIxNDgyYmEwYmZiNWFiZjI1MjIyNWRlYjNlMGZkYTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjU2MDVhZWIzMmRlOGQ0OTMwZTFiMDZjYmUxMWJkZmMxYjE2NDljZDQ0NGY5MDNmNTI1YTBmNDc1NGZjM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhmM2I4YmZkZTliMWU5Yzc5NTcwNjI0NWYyNGUzYmUwN2FhMjJhMzhlNzg0OGUyMWQwNzI4MTMxMDM5ZGMwYzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjODczNzI3YmNlNzYxMzk2NjNhYmMzYmNkNjNlNWFlYTA3Mjk0MjhhOWIwYjgzNDBlMGQ4N2NkZWEzMWQyNDkifQ"
+          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp#L1-L33",
+          "version": "repo-lines-v1:sha256:36dd6386638649f4f429a09f8008b0cb4054f374b76d948c196b15115a34468e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZGIxNjBlNTIyMjQ0NmUzNGU3MDQ0MWUzY2I1OTlmMjAyZTViZWE1ODQzNWRjYTVmYmU5ZTg5MTgzNGNhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkMTAzZWZlMjQ0NWFmM2JmNzcwNGJjNTBiNzNlYmQwZWUxYzQ1NzdlMGY2YmJkYWZkMDg3MjMxZjMwYTA4NDMifQ"
         }
       ]
     },
     {
       "id": "claim_773c928c0b4c4a5c96ec7f94a502074e",
-      "statement": "Left and Right use separate delay kernels and separate biquad damping banks (biquadBank_ and biquadBankR_) so the two channels do not cross-corrupt.",
+      "statement": "Left and Right use separate delay kernels and separate biquad damper banks (biquadBank_ and biquadBankR_) so the two channels do not cross-corrupt.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L78-L84",
-          "version": "repo-lines-v1:sha256:b1a335979515a0aa370a5d679ab864597786e8cd64430d0e6c779fbf380c4112:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTI4MjVmYjdjNTE4YWJmNzg1YWJkYmNlZWYzNmQxN2QxYTVkNzM0YzBmNzZmNmRhNzA4MzBhMWIzZGNmNDBiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2QzYTFmZmU3MDYzOTg3ODgzN2RhMmFiMTUyYTYwYTkzOGM5MzBkZjVlNDY5YTE0NzhjMzFlYjU3ZTI4Yjk3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk0ODRjNzQ4OTNkNmRhZWZjMTUyNjliM2RiOGQwYTg0NmQzMTFmMTlhZTdhNDdkMzg0YTlmZjUyNGZmZWM1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjJiY2Y4MGJkNGZhMjkwOGQwZGQ1YTQ2OWVlM2ZlZjk4N2ZiOTYxZmE3NTJiMzZlZjU4OGQ3N2I3NDM4NGViZiJ9"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L135-L141",
-          "version": "repo-lines-v1:sha256:e899acf516f821aba754460e8f346157d858fb2df0dc31416d144e8ab2d51628:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWEwNWRiYTMzZGUyN2FmN2JhNzEyMDQ5ZjhmOWFjYWEyOTJkODVkYWZhZjA0MTRmMGRjYmI5Y2MzYThjNDdiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDkwZWY5OWVlNmI2NTllNmFiOGI3MTBlNTBkODg3ZjAwN2E0YzY2OWU5NzhhYjIzYTBlMjgwMjY2MmZiZGZjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRjYjZhNjc2MjQzYmNiNDk1MzZhZjBkYmYxN2E5ZTUyYzg1YzBjYzY3YWU5MzBkMjI5OGE5OTU3NGVmNTFkYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTE5OTY1NDg1NTBkOGE3MTJlZWM1ZTMzNDg0M2VlYTQ5NWMzY2NmMzZlMjRhYjhkZjRhNmM0MGEyYjE2YzQxYiJ9"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L148-L152",
+          "version": "repo-lines-v1:sha256:00e0012fe5cd942cfbb3c4e1c1326d463ffb9ad15f3a9ff64c301bcd8b14027e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIyNTI0NTdhMDFkYzU4MGJlNTdiMWM2OGE4ZTAwZmUwYjhlNzZkYWJlMTM4MjcyNWFmZjIzY2ZhNDNiMWM5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmNlYjQ3M2UzNWIwNjYwNTI0NWIzOWFjYzY5YjdhM2EyNTA3ZjMyM2JhYTg4OTYxYzU1MjEwZjRiOTJmODAyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTQ0YTg0YmU0MTFiZTc2ODFkMjg5NWUwMDcwY2M3ZWNlYzhjMTY4OWRhNzY5MWUyMTRjOTM5MGNiNDVkNmE0OCJ9"
         }
       ]
     },
     {
       "id": "claim_cf57282c26c64cdfbf38182ef0f7df83",
-      "statement": "Stereo width is a Haas sample offset, not a cross-feed: the L and R lanes read the delay line +/-haasOff samples apart (kMaxHaasSamples*width, ~0.5 ms at width=1), so the 1-channel lanes produce genuinely different L/R wet.",
+      "statement": "Stereo width is a Haas sample offset, not a cross-feed: the L and R lanes read the delay line +/-haasOff samples apart (haasOff_ = kMaxHaasSamples(12)*width, ~0.25-0.5 ms at width=1), so the 1-channel lanes produce genuinely different L/R wet.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L40-L45",
-          "version": "repo-lines-v1:sha256:48af4438b0368c59f09b37b04d4389fcddbe51da07e990b676036b66a40c596d:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2U4MmZmNGFjODRhZmRhODBmYWU3MmE1ZmE5OTU5ZjE3ZGEwY2E1Njc2ZmM0NWFkYTEwOTVmMTIwMGE5YTE5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFjMjAyZWRhNmZkZDc2MWE5NTliYjVjY2U5OGJmZTZiZjdiZjRmZjU1YjI2YTE4YTU4MzVhMzAyYTI1YjIwNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWZhODYxZTMyMGUxOTJiYmRkNjI0YTgxYjI2M2FlYzRhZWI3YWY3ZDI1MTE2ZGE5ZmJlMzc3ZGIxZTI2NjlmZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWMwZjdjMWVlMDczODcwOGZmNzJmYzU0Yzk4Zjc1MmQzYTZiYmQzM2Q1MTUzOTdmOTVkOWIwOGU0NzA3YzFjOCJ9"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L105-L112",
+          "version": "repo-lines-v1:sha256:e3292a79133c053736aff4936cd58e9fe134da40f7e382449edf56b76663f82d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQzOTU4OTU5YzVmZTkzOTk0NDAzZDNkOTA2ZWE0ZTc5YTkwOGZhOWFiNDRkYjJlOTViMDViMjIxM2IyMGUwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y3NzdkNjg4OTZlN2VmOTdmMTE0OWQxY2NjMzVlNmFkNmJlNjdiZWUxNmRiNzU4YzU3ZGRiM2FiMzEyMjNjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjNmM2JlYjZhNDQ2MGUxY2JkNmRlZDgwZGM2ZDE4YzNmOTc3NjI1N2M3OTA4YWZjOTkzYzZiOTg2ZWY1ZjU4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRhZWQ5M2E3OWY3ZTdlYjRjMGRmYjBmNDA3N2JhZDliMmQ1NDdkNWEzZGRiNWI3OGEyOTM4N2M2YTI4YmYwMiJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L118-L125",
-          "version": "repo-lines-v1:sha256:8a83ecba10a0ee095eed9c106e0cf65998477410b9401e5f79c681018a11cf84:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMzZWFhNGM1ZGMzYzlmMDA3OWY3OWNhYjAxOWY5NWViY2VjNGJhMTFiN2MxYjQ5ZWNlZWViZjVkNjc5NmQwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzVkMDRhZTVhODk5OTBjZDdkNmI1YWM2ZjY0NWQ3M2Y2ZjQ5MWEyNDY1OWMwMjBiMTRiZDFjNTdmY2M3ZmJkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTcyNDgwNWZhNDg5MzEzYjBlNGQxNDZiNjNjMmNiYThkMGU5Y2EyMzI4MmFhNTU5YjRiOTI0M2NlMGQ0YTllOSJ9"
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L130-L140",
+          "version": "repo-lines-v1:sha256:621f8846fa9740beac6626394379c6822dbd7ab46cb7ce0c9c142b92ee815f62:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNjVlOGM2MzhiZjk0YzAxMTYyODBiOWE1ZGUzZjVmMDU2MTEyYWFiZGU2N2E5NTA2NzUzMGU1ODdlMmNiNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmYjRiMTE0MzM2Nzg5MDY0ZmZjOWQ5ODcwYjMxZmY0YzE2MmEwMTM2YTA5NmZmOWIxNzI5MzliYTBhY2JlZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MDNmZDVkNWI0NmRiMDg4ZDQ5NGU0MGM3NmIyNzVjYTkwYzdjZDk2MWNlMjMyMGNmZTE5YzQyZWIyODkwYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkNTM4OGM0OGFiNmYwZGY3YmFiNzRmNjRmYzk1ZThkODJmODgwMTdiZjg3MTI3YTAyYTRhYjlhY2E0ZmQxNDQifQ"
         }
       ]
     },
@@ -111,32 +97,74 @@
       "statement": "The block honors a zero-latency contract: latencySamples() returns 0 and the read window is causal (no look-ahead), with the FIR group delay compensated by the read-index centering offset.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L62-L67",
-          "version": "repo-lines-v1:sha256:9d27cb4107e5d52efa24f53dbdd925dd8966812a5bf0982233381efeebd6e592:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE0NTBhNzliMWUxOTgwOTYyOTE1YmZmMDdhZGQyMDE5MmVjMDA1Y2E1NWQ1Yjk0ZTRjMTc4MWRkMjNjOTlmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODkyYzdmMzNiMzg2YjdiOGJhOTM3OGU2NzkyY2ZlNTA5YzQ2Nzk0ZTViZWVjNjczMDNjNjhhYmRlMTY5MGYzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQ1N2FhN2ZkMjU5M2E4NTZkNDBhZmFlNDFiYWYyZjQ0NWYzOTZmYjkzMDZlNDcxYjgxYzUxMzQwM2I3YmY3OCJ9"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L139-L141",
+          "version": "repo-lines-v1:sha256:65d5f9939c07742d0091ba5eb178add665b6791e2cb6977ba956935650a329ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ3NDIzY2Y2OGY2MTRhZmY4OWEzNTJjNDI1MmYzYjljMDJhN2Q2OGY1NGRiMWYxN2Y5NjZmODNlM2E0NmVjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRmZDM4ZmY0Mjc2OGFjOGQxMjZkYzcxODI2ZTNkOWI5ZWZiZTJkZDE2N2E4NTQ5ZTY4ZWZlY2Y5OGE0M2Y1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTNiZDIxMjE0Yzk3ODVjZTAyMTE5MDMzM2JkOGUzZmIyM2QwMjFmZWI3ZGRmNDhhNDYzM2UyNTQxOGIwZmVjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM2ZDBiMDk2YTViOGE0MzVjZjcyODA3ZTgyNGJkYjhlNzliODM5NjMwYjIzMzkwZDczZjMwNzQ3OTgwNjI1NyJ9"
         },
         {
           "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp#L24-L33",
-          "version": "repo-lines-v1:sha256:2bb2e7112893fd94eccee58d43cc09fcc2788b05de23da3b92c0e14746cb51cc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljNzNmZGUzYjA2MTFlZGE1N2U4ODlhMzY4ZjM5ZjJmM2U4ZWRlYjhkZmU4MDRmNjFiMmQzMjNiNjUzZjUxYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZGIxNjBlNTIyMjQ0NmUzNGU3MDQ0MWUzY2I1OTlmMjAyZTViZWE1ODQzNWRjYTVmYmU5ZTg5MTgzNGNhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NGIwOTU0MGIxZjhjZjFkZTczNDI1NjkwY2IwOTMwZGUwZDhhZGRiYThmM2QyNzU5MjA4ZDMwYmM4NjViMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU4ZTcwODJjYmMyNjY1OTdiMDZhNThlNDMyMDhkOGYxZTNlZmY0MDVlZTAzYmI3NGM1ZWY1NjM1MDY4N2FjYjEifQ"
+          "version": "repo-lines-v1:sha256:700a9272ef19af66f8371fae3d267aed059daba93cec68757a0902571a2c19a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljNzNmZGUzYjA2MTFlZGE1N2U4ODlhMzY4ZjM5ZjJmM2U4ZWRlYjhkZmU4MDRmNjFiMmQzMjNiNjUzZjUxYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZGIxNjBlNTIyMjQ0NmUzNGU3MDQ0MWUzY2I1OTlmMjAyZTViZWE1ODQzNWRjYTVmYmU5ZTg5MTgzNGNhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NGIwOTU0MGIxZjhjZjFkZTczNDI1NjkwY2IwOTMwZGUwZDhhZGRiYThmM2QyNzU5MjA4ZDMwYmM4NjViMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkMTAzZWZlMjQ0NWFmM2JmNzcwNGJjNTBiNzNlYmQwZWUxYzQ1NzdlMGY2YmJkYWZkMDg3MjMxZjMwYTA4NDMifQ"
         }
       ]
     },
     {
       "id": "claim_bdd9321a48cf4c15886755fc16efb6ad",
-      "statement": "The soft-clip is a tanh saturation out = tanh(x*4*drive)*0.1 on the feedback path; the dirt knob is the drive and drive <= 0 is a clean bypass.",
+      "statement": "The soft-clip is a tanh saturation out = tanh(x*4*drive)*0.1 on the feedback path; the dirt knob is the drive and dirt <= 0 is a clean bypass.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L88-L95",
-          "version": "repo-lines-v1:sha256:76381ded73ce6ebd02eb2a4bfa36abbddbd31f83d1fd756dd749fbf2ed288873:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDczYTE0NDkwNTAwNDNjYjZlNzE1NTFlMTk1ZDRjODhkMDdlODUxMzE1ZmRiMmU3NzVkNjE4MmYyYmE0M2JmZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTQ0ZmIzZDA3NGI4ZDY0YzdhNzM0NjUyYjYzOWQxNmVhMzQxYjU2NjA2N2U5ODJjODY2ODRjMDYwZTMwODU5ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjJiY2Y4MGJkNGZhMjkwOGQwZGQ1YTQ2OWVlM2ZlZjk4N2ZiOTYxZmE3NTJiMzZlZjU4OGQ3N2I3NDM4NGViZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWM0ZWFmMDYzYzE5NzE0MDVlNjZjMDBmYjFkYjdhMWJiY2Q4OGZhMGQxYmFhNDNlOTNmMmRjNmJhZWQ5ZjhjMyJ9"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L118-L128",
+          "version": "repo-lines-v1:sha256:c0b659e090970f8d9ab00a9eb5557cc676c2773e371862ec5b88047ea0bbe665:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTY3MzVkY2JmNjAyYTEzNWU0ZTAzOWNjNjgwNTdkZWQ0NmQ4NjQ2NWU0OTVmNTAyZThlYTYxZTVjYTM4OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOWNlYmM5MjY5ODE4NTdiNzc2NGUwNmFmZDc5MDNlNWM5NGFjNmQ4Yzc0MDMwMDM3M2Y2YWQ2NzlkNDQzOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkZTU5NGE5NWJhMDNkMjI3MDEwZWIxM2E3MDI3MWNlMTNmMzdhNWJhZWM1MjhhMWM0NjJhZTYwMDQwNDllZGEifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L140-L145",
-          "version": "repo-lines-v1:sha256:0de8c894205c681af3c520f3ea10aefab0a2f7a08f2224167797b4a40fc9d1e1:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDAzOGViMDA5Mzg0MDA5NjU5NGZiMjhjYjkzOWYwMmEzMjk0YjIwOThhOTRjZWU5ZGYwMmE4Y2QzZTNjNDE4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTE0OTgyNWMwOTM1MGM4MWE4MTRhMjM2YTU1MWVjMDY4YjJkMDE5Njg4ZmFhNmYxNzA3NDcyMWU3MTAzMDcwYSJ9"
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L245-L258",
+          "version": "repo-lines-v1:sha256:6b6a1d714a28676aa56a26ddea622ce646df0fc172c7d675136b4220060ad5e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNDFkNTAzMDZlNTQ2YWJhNGZiYjhmY2U2ZTJlYzM5NjY1YjUxNjJkNzNiMGRiOTEwNzA3MWRhZjI1M2FmY2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjNmQ5MDM5MDZjYTI4YTRlNmZlZjFkOTZmNDI4MzMzN2MzMzA1NWZkNzliZDYyNTkxNzFlODZjNmEyZDEwZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1YjcwZmU5MzEzYWUyNWFhZTE5NDgwNmM1ZDQ3OTBhOWE2ZmMzZmFmMmM0ZjYwNjczNWFhMzBlMTIyMmY4NDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYjMxNWUwMzNlYjUwZTk0N2M1NDIyZGVjMzJhMDIxZTg3NzViM2ZkM2IyMzc2MjBiZjU5OTRiMGY5YzBhMWEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_dc3407d2326748b4baf1a2dcc9c51f76",
+      "statement": "BBD Delay cold start: prepare() calls setParams() before prepared_ is set, which made setParams early-return so delayGoalSamples_ was never computed on a cold engine and reset() snapped to a stale 480-sample (10.15 ms) goal — the block appeared to have no delay until the Time knob was moved; fixed so a cold impulse lands at the full Time setting (pre-fix echo at sample 487 vs 48011 post-fix at the 270 ms default), guarded by ImpulseRepeatsAtFactoryDefaultsEveryMode; live knob moves glide over the house 24 ms kTimeSlewMs law while a cold engine snaps.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
+          "version": "repo-file-v1:sha256:6d9b7469dd0849f1c1d200fac38b0eebf8536546f65c33fecb94a1421d17dc26"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:93c05ef561d45feda1dc20704d06a9f1d5515763c24f0411ea8e931b7bf7d2f3"
+        }
+      ]
+    },
+    {
+      "id": "claim_c8c6430046d441be8ae69d6f49501cca",
+      "statement": "The BBD S&H virtual clock divider is kVirtualClockDiv = 4 (a 12 kHz hold at 48 kHz): the former divider put the S&H clock images only -13.8 dB under the carrier inside the 3-8 kHz harsh band (tinny, user-reported), and the 4 divider moves them out of that band, pinned by ShHoldImagesStayOutOfTheHarshBand.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:7ff25c47e84306e4e617c88a4323823935e5343c374190c608bec4041e9b0795"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:93c05ef561d45feda1dc20704d06a9f1d5515763c24f0411ea8e931b7bf7d2f3"
+        }
+      ]
+    },
+    {
+      "id": "claim_3111d6c69750401184af511ec87f76ae",
+      "statement": "BBD Delay factory defaults (2026-12 wave): Time 0.135 (270 ms on the 0-2 s law), Feedback 0.30, Grain 0.0, Dirt 0.0, and Mix 0.5 — the block was removed from the chain's 100 %-wet special case so the Mix knob applies at defaults.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L118-L128",
+          "version": "repo-lines-v1:sha256:c0b659e090970f8d9ab00a9eb5557cc676c2773e371862ec5b88047ea0bbe665:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTY3MzVkY2JmNjAyYTEzNWU0ZTAzOWNjNjgwNTdkZWQ0NmQ4NjQ2NWU0OTVmNTAyZThlYTYxZTVjYTM4OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOWNlYmM5MjY5ODE4NTdiNzc2NGUwNmFmZDc5MDNlNWM5NGFjNmQ4Yzc0MDMwMDM3M2Y2YWQ2NzlkNDQzOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkZTU5NGE5NWJhMDNkMjI3MDEwZWIxM2E3MDI3MWNlMTNmMzdhNWJhZWM1MjhhMWM0NjJhZTYwMDQwNDllZGEifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

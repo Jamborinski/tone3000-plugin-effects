@@ -1,5 +1,6 @@
 # Files
 
+- [BBD Chorus effect system](bbd-chorus.md) - The BBD Chorus block — a port of jpcima/ensemble-chorus (BSL-1.0) with a 6-line bucket-brigade engine — covering its signal chain, parameter laws, the 2026-12 audio-defect wave (Clarity liveness, onset blowup, ensemble detune, authenticity noise/rails), and the inherited upstream delay-geometry conventions.
 - [BBD Delay block](bbd-delay.md) - The BBD Delay effect block — a reference BBD (bucket-brigade) analog delay engine with an 8-knob parameter set, lane-aware 1-channel stereo width, and its integration into the chain and UI.
 - [TONE3000 Cloud and session services](cloud-services.md)
 - [Built-in effects: modes, dials, invariants](effects-invariants.md)
@@ -14,8 +15,10 @@
 - [Stereo width/spread lane system](stereo-width-lanes.md) - How the plugin produces real stereo from its one-channel-per-lane chain — the setSpreadLane() lane-desync pattern, which effects use it, and the Haas-lane vs per-lane-flip vs M/S mechanisms.
 - [Studio Chorus](studio-chorus.md) - The Studio Chorus effect block — a modulated-delay (LFO) stereo chorus with a Lagrange 5th-order fractional-delay read and 10 genuinely distinct DSP topologies (Standard/Subtle/Deep/Vintage/Wide/Ensemble/Organic/Rotary/Shimmer/Throaty), 12 stored parameters including the Delay and HPF knobs, a reverb-style preset-loader mode interface presented as a 3-column family menu, and a dedicated ce-chorus icon.
 - [Studio Compressor](studio-compressor.md)
+- [Studio Delay effect system](studio-delay.md) - The Studio Delay block — a 17-mode modelled studio delay (biquad-filter, BBD, tape, pitch and ducking families) with the 2026-12 correctness wave (2pi corner fix, noon transparency, Tone revival, BBD fc/T law, unity tape clip, Q<1 stability rule) and its T1-T4 tap-button UI.
 - [Studio Reverb (24-voice modelled reverb block)](studio-reverb.md)
 - [Tape Echo effect](tape-echo.md) - The TapeEcho block — a three-head tape delay (1x/1.9x/2.75x read heads, 40-500 ms Time scale, wow & flutter, generation loss, age-driven noise and splice dropouts) with a parallel SpringReverb tank in Standard or Tape mode — and its chain/UI integration.
+- [UniMod univibe effect system](uni-mod.md) - The UniMod block — a clean-room grey-box uni-vibe optical-modulation effect (staggered photonic cells, vactrol-modeled LDRs, Chor/Vib modes, drama-tuned character guards, Fat toggle) with its node-strip UI and registration surface.
 
 # Directories
 

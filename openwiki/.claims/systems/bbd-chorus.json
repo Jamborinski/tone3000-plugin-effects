@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:7bd7dd175405b52b0353dea139af67150b021f37e11b13c2a2bd688f7fd7f69f",
+  "claims": [
+    {
+      "id": "claim_27e4ba68330f4c928be84023e60f891a",
+      "statement": "BBD Chorus is a TONE3000 block ported from jpcima/ensemble-chorus (BSL-1.0, pinned upstream 59baeb86b8851e521bc8162e22e3f15061662cc3): a 6-line bucket-brigade chorus with slow/fast clock LFO pairs, regeneration, wave select, AA + output LPFs; per line a sample-and-hold grain read (held/quantized between clock ticks) blended with a linearly-interpolated fractional read, cubic waveshaper, envelope compressor and expander; Stages maps 0..1 to 5 detents 512/1024/2048/4096/8192 via stagesFromParam; the Clean toggle defaults ON and routes through a gain stage into the grain stage with make-up.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
+          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
+          "version": "repo-file-v1:sha256:5e19535730b6d09f88888d1e8826f7fca798e7143f1b16f1bb4a85a0910e34eb"
+        }
+      ]
+    },
+    {
+      "id": "claim_ba0f76ac078d415aab9234095c5c94cc",
+      "statement": "The engine's Clarity knob was bit-inert at defaults because the code overrode clarity to 1 whenever Clean was on (Clean defaults ON); the override was deleted so Clarity stays live under Clean, and saves now carry a bbdChorusClarityLiveV1 marker (ProcessorState.cpp:411): with the marker the restore-time clean->clarity remap is a no-op, while legacy saves without it are still remapped so they sound as they were saved with.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
+          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:9447b5703d3f4a7120b49bcd6de60cf2301ef2fc6869b6e74f72fc933bd4d28b"
+        }
+      ]
+    },
+    {
+      "id": "claim_6fcd0647ee674c55a8eee1ee0519ba7d",
+      "statement": "The compressor's 1e-5 divider floor caused a silence-to-signal onset blowup (+51.3 dB engine impulse, +67.6 dB at wrapper defaults, ~55-65 ms after onset); fixed with kCompressorDividerFloor = 0.01 (bbd.cpp:20) plus a bbdin clamp to +-4 (bbd.cpp:179), yielding impulse -32.7 dB, wrapper-defaults -25.7 dB, max-regen peak 8.92 -> -0.376, monotonic regen repeats, and bit-identical steady state; a pure additive-average refinement was rejected because the +0.01 offset eroded the h3 character by 35.9%, below the >40% drop the CleanToggleReducesOddHarmonics gate requires.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
+          "version": "repo-file-v1:sha256:5e19535730b6d09f88888d1e8826f7fca798e7143f1b16f1bb4a85a0910e34eb"
+        }
+      ]
+    },
+    {
+      "id": "claim_04132cdd3e054c088532de866897363b",
+      "statement": "BBD Chorus detune models a true ensemble: with rndamt > 0 each LFO's detune target is redrawn every 50-200 ms within +-2% (maxDet = 0.02*rndamt) and slewed through a ~20 ms one-pole (slew = ts*50) so redraws glide instead of stepping; rndamt = 0 leaves the base frequency exact and the render bit-identical.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/bbdchorus/lfos.cpp",
+          "version": "repo-file-v1:sha256:8ffeb27083887aac01ac449f0cd3beffffde93c54b9be8ec4adf1f5433587525"
+        }
+      ]
+    },
+    {
+      "id": "claim_a3fdcb7f4ee045a7a87972abc7f28921",
+      "statement": "BBD Chorus authenticity layers: a clock-feedthrough impulse of ~-70 dBFS per write tick (MN3200-class charge injection, bbd.cpp:22); per-stage noise scaled by quarter-power (nstages/1024)^0.25 (bbd.cpp:150) after the sqrt law still spread idle noise linearly because the expander squares the floor; and a rail soft-clip that is linear below kRailKnee = 0.8 and tanh-saturates to +-kRailAsymptote = 1.6 (bbd.cpp:27-28).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
+          "version": "repo-file-v1:sha256:5e19535730b6d09f88888d1e8826f7fca798e7143f1b16f1bb4a85a0910e34eb"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a6a53bd901d4998a2b8fa444e1f8be5",
+      "statement": "The BBD Chorus delay knob maps to a design delay of nstages/(2*clock) while the ACTUAL line delay is one full lap, approximately 2x the design value; this is an inherited upstream jpcima convention (verified against the pinned upstream), not a defect — documentation-only fix — and the per-detent delay table lives at bbdChorusDelay in ChainBlock.h.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+        },
+        {
+          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
+          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3191ddf941d4965b83cd74fe872f7f8",
+      "statement": "test/src/bbd_chorus_tests.cpp (12 TESTs) guards BBD Chorus with bit-identity/hash pins (rndamt=0 renders unchanged by the ensemble machinery), the CleanToggleReducesOddHarmonics >40% drop gate, onset/regen ceiling guards, and parameter-law tests.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/bbd_chorus_tests.cpp",
+          "version": "repo-file-v1:sha256:1fdf089cf07a0d5943bfd948f7e66bc75b755e2d1d3d32c1f58ca33c933545f1"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-05T23:52:38.436Z"
+  }
+}

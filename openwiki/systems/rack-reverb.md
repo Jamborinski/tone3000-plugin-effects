@@ -22,10 +22,10 @@ sources:
     resource: repo://test/src/rack_reverb_tests.cpp
   - id: openwiki-source-b821a1ed01429c1ecf769165
     resource: repo://test/src/reverb_mix_parity_tests.cpp
-generated: { by: "pi", at: "2026-12-03T07:31:42.284Z" }
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-03T07:31:42.284Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 # Rack ReVerb
@@ -129,15 +129,30 @@ bright/airy vs dark/dense, Cathedral vs Cathedral Space to bright/grand vs
 dark/massive, and Modal Plate (short/bright/dead) vs Lush Plate
 (long/dark/living).
 
-## Vint latch (hi-fi default)
+## Vint latch and the 24k button (hi-fi default)
 
 HI-FI is the default state: **48 kHz internal / 24-bit / clean floor / 20 Hz
-HP**. The **Vint** button (param `rackReVerbVint`, beside the 24k button)
+HP**. The **Vint** button (param `rackReverbVint`, beside the 24k button)
 reseeds the four fidelity params on an actual 0↔1 flip: vintage = rate48 0 /
 12-bit / noise 0 / HP 80 Hz; hi-fi = the default set. The reseed is
 `lastVint_`-guarded (a no-op toggle or a later manual knob move is not
-overridden). RackDelay carries the mirror latch (`rackDelayHifi`). Guarded by
+overridden). RackDelay carries the mirror latch (`rackDelayVint`), presented
+vintage-first there (lit = vintage = its boot default). Guarded by
 `VintLatchReseedsFidelityParams` in both test suites.
+
+**The 24k header button was dead (fixed 2026-12):** its lit state reads
+`rackReverbRate48 < 0.5` (lit = 24 kHz vintage) but its click wrote the raw
+button state straight to the param — from either polarity it wrote the value
+the param already held, a no-op in BOTH directions (the same class as
+RackDelay's pre-fix 24k). Fix: the `writeInv` complement-write pattern
+(exact RackDelay mirror, `NodeView.cpp` rackReverb branch). The Vint latch
+was audited clean in the same pass (lit = `vint >= 0.5`, direct write
+agrees; the latch cross-writes rate48/bits/noise/hp coherently and 24k's
+light re-derives correctly after it). Proof standard: the param-contract pin
+`RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence` drives the
+real `setBlockParam`/ChainState path with a negative control reproducing the
+pre-fix no-op — because DspTests excludes GUI sources, a UI-layer revert is
+not gtest-visible; screenshots cover the presentation layer.
 
 ## Matched dither and the hiss bug
 
@@ -189,7 +204,7 @@ repeatable tune-a-mode-against-IRs pipeline.
 
 Standard effect plumbing: `ChainBlock.h` params + `rackReverbParams()`
 funnel, `ProcessorChain.cpp` `setBlockParam`/serialize keys
-(`rackReverbMode`, `rackReVerbDecay/Damp/Pre/Diffuse/Size/Dark/Hp/Bits/
+(`rackReverbMode`, `rackReverbDecay/Damp/Pre/Diffuse/Size/Dark/Hp/Bits/
 Noise/Drive/Width/Rate48/ModRate/ModDepth/Vint`, …), `ProcessorState.cpp`
 load/restore, `ChainState.h/.cpp` UI state. The strip is an 18-knob 2×9 grid
 (15 effect knobs + Mix/In/Out) with the 24k + Vint header buttons; the
@@ -198,11 +213,14 @@ gallery tile shows the first four knobs. The panel row-2 band budget in
 
 ## Tests
 
-`test/src/rack_reverb_tests.cpp` (13+ tests): bit-identity gates (early style /
+`test/src/rack_reverb_tests.cpp` (26 TESTs: RackReVerb 23 + RackReverb 3):
+bit-identity gates (early style /
 FDN / shimmer / HallTank / spring / LowMidFill / Modal Plate, maxdiff = 0 at
 gate level 0), `DumpModeIrs` + `DumpDarkTankSweeps` deterministic renderers,
 `PlateT60Swell` (T60 + swell gates), `TailAutocorrelation` (no discrete
 >100 ms delay on the pure-tank rows), `HallFingerprint` (T60 / brightness /
 early-field per hall), `ModulationLivePerMode`, `VintHissStaysLowAcrossKnobMove`,
-`ModeRmsWithin2Db`, `VintLatchReseedsFidelityParams`.
+`ModeRmsWithin2Db`, `VintLatchReseedsFidelityParams`, and the 24k contract
+pin `RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence` (negative
+control + corrected-rule flips + lit coherence + no-cross-write audit).
 `test/src/reverb_mix_parity_tests.cpp`: `ReverbMixParity.FourEngineMixParity`.

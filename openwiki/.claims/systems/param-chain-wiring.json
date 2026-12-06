@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:102b05d7b8bda0dcac451db6146dfbe7fc49af843fd66662cf1aedbf340ed6df",
+  "pageVersion": "sha256:8f248ad46a00e3f777cfe3dafafee5b70698475381fd9281cd516ddbbf7050f3",
   "claims": [
     {
       "id": "claim_98609a97ed314b1a9901edeb10b9de3e",
@@ -63,10 +63,56 @@
           "version": "repo-file-v1:sha256:968cc2cdc2a6b1bf5f7d62a917dd4eaef770decb7cd66ff66592dd1f222ae9c5"
         }
       ]
+    },
+    {
+      "id": "claim_2bb7bfc2d44c4c99a0e1132fcb7dbf9f",
+      "statement": "Adding a new effect block touches ~15 registration points (UniMod is the worked example): ChainBlock.h (enum + kind string + positional xxxParams() mirror that must match the engine Params field order + engine member + discrete toggle list), ProcessorChain.cpp (allowlist + discrete list + funnel handler + prepare/dispatch + the 100%-wet special case whose removal for BbdDelay gives it a live Mix), Processor.cpp dispatch, ProcessorState.cpp save/restore with funnel re-seed before prepare, ChainState parseItem reads, EffectParams knob arm, AddMenuCategories, NodeModel palette (+ stale palette-count test resync), AddTile, AudioIcons.h regeneration from research/icons, Help keys, NodeView strip layout (>3 taps needs the overflow-wrap 4-button layout — the tapD 0x0 invisible-button bug class), EffectTile face, three CMake trees, TileShot registry, plus the engine suite + ChainRoundTrip sweep + all_params_sweep KindSpec row with a per-kind toggleParam.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
+        },
+        {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:ee1bf9fa919f05139884df728454de8d5160632a60916545839a11f0f7ab47aa"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a4f0b0d83b54fa7b882e437147cd4ae",
+      "statement": "A header latch button whose lit state reads a param the engine interprets inversely (RackDelay/RackReverb Vint vs rate48) must write the complement on click (writeInv pattern); writing the raw button value is a dead button that writes the already-held value in both directions — two instances shipped broken and are fixed — and the param-contract pin RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence locks the behavior through the real setBlockParam path with a negative control reproducing the pre-fix no-op, because DspTests excludes GUI sources and a UI-layer revert is not gtest-visible.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+        }
+      ]
+    },
+    {
+      "id": "claim_66201834a75d4e56b16367b005f85ffe",
+      "statement": "Display-only renames never migrate saved projects: UniMod Big->Fat keeps the persisted identifier uniModBig, Studio Chorus mode 6 Organic->Flutter keeps the mode int, and the Duck-group display TapeDuck changes no stored value — every persisted identifier (param names, mode ints, help keys) stays while display strings/tooltips change; renaming a persisted identifier instead requires a save marker/migration (the bbdChorusClarityLiveV1 precedent in ProcessorState.cpp); strip tap toggles are highlight-only with plain labels (no ': On/Off' suffixes, T1-T4 follow the RackDelay house style).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:9447b5703d3f4a7120b49bcd6de60cf2301ef2fc6869b6e74f72fc933bd4d28b"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4bb19f57a0acabb470c30af2f8ec3e5a8421489b2356344d05299ed4869fea8f",
+  "pageVersion": "sha256:009443546934f25351ccfba0b424bf348b0926affcfe20c2a0a522e77db226b9",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -18,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://test/src/processor_tests.cpp",
-          "version": "repo-file-v1:sha256:b060b7b2881eaf60caee43390d0f015c62993a9ec70602dcfc1b75abf90cf13c"
+          "version": "repo-file-v1:sha256:d65867b6b5aea50b3cbc48eee4a654c59eadde0801138b894ecfb576b87ad2b4"
         }
       ]
     },
@@ -36,7 +36,7 @@
         },
         {
           "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
-          "version": "repo-file-v1:sha256:93e3f56217e621c343b4c839836fb8dabe664e0aa06f347834d9f9f9581901a5"
+          "version": "repo-file-v1:sha256:dcd90e97830c1030297d40a9f9782aaba96507100549a0e8bc2d8754ce73f6fd"
         },
         {
           "resource": "repo://test/src/reverb_quality_p1_tests.cpp",
@@ -54,21 +54,11 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:bf35996c5f9fbdf92a2061f01c4c88f175465f6a938d49c12d74b1278e72501e"
+          "version": "repo-file-v1:sha256:8b350aac31903abd7297bb981a390b81da46500ca6c28d2939726b43c0af4582"
         },
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
           "version": "repo-file-v1:sha256:abd241b5825e73f0a06c4b48b57c9ecafb03cdccbc10712efdd2a154e9ad37bd"
-        }
-      ]
-    },
-    {
-      "id": "claim_ef6fb07515fb470886259576388caa33",
-      "statement": "The R1 reverb Dry anchor test TEST(ProcessorTest, ReverbDryScalesOnlyTheDryPathAllModes) (test/src/processor_tests.cpp:905) loops all 6 reverb modes; at mix=0 it asserts a -6 dB Dry setting scales the dry term by exactly gain(-6 dB); at mix=1 it asserts the wet (reverb tail) output is invariant under the Dry knob. It runs in ~460 ms and passes. The positional m06828 tests added below sit further down the same file (line numbers shifted).",
-      "evidence": [
-        {
-          "resource": "repo://test/src/processor_tests.cpp",
-          "version": "repo-file-v1:sha256:b060b7b2881eaf60caee43390d0f015c62993a9ec70602dcfc1b75abf90cf13c"
         }
       ]
     },
@@ -106,7 +96,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/TileShot.cpp",
-          "version": "repo-file-v1:sha256:508a8ffa8343fdc9af246857c57a4dfba9cfdb284bb01d613c2ce50d507f25b3"
+          "version": "repo-file-v1:sha256:23f835d0385bb3d8b1274a8e28711ffe7f545c45af8a0c38abffc18d0f0a8734"
         },
         {
           "resource": "repo://script/tileshot-batch.sh",
@@ -120,7 +110,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:c15b4456bf2967dd4e8eec2ae7035db2ea82a2a00194d166fb51c6bc53b8d0ea"
+          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
         },
         {
           "resource": "repo://test/src/studio_delay_sonic_probe.cpp",
@@ -144,25 +134,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:066d4d67457871f8c5bedde37d77bd82f0e770f7bab93712bafbb4b3e4799607"
+          "version": "repo-file-v1:sha256:c499b8f1f02a1d6fba969ba339d54ad62be828193bddd351c7e809b3457a4c7c"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:7326c0b336ad239b388c89c9b972faec5aa47260ef20375961efdd664e7a39cd"
+          "version": "repo-file-v1:sha256:213ef50283edfaea1985a50d660dd34d15412e0c15a6cc2dbe17521df82c3fa0"
         }
       ]
     },
     {
       "id": "claim_b515dcba9d79448ab04e9494b27e1c88",
-      "statement": "test/src/rack_reverb_tests.cpp (1227 lines) is the Rack ReVerb guard suite, 13 tests in two suites. RackReVerb (11): seven bit-identity tests (EarlyStyle/Fdn/Shimmer/HallTank/SpringStage/LowMidFill/ModalPlate — each gate level 0 must be sample-identical to the base engine, maxdiff=0), DumpModeIrs (deterministic: setDitherSeed(12345u); renders 16 mode impulse-response WAVs to research/ir-refs/rendered/), DumpDarkTankSweeps (40 dark/LPF sweep WAVs), PlateT60Swell (plate tank decay gates: mode 7 T60 ~1.5 s, mode 11 ~3.2 s, tail swell peak-to-peak <= 1.5 dB — guards the 2c588b1 tame of the 0.7 Hz loop pump), VintHissStaysLowAcrossKnobMove (the b2886c3 regression guard: at 12-bit/dark 6 kHz the 8-12 kHz tail floor must not swing more than 2 dB when only the decay knob moves — catches the ChainBlock::rackReverbParams positional dark/bits swap). RackReverb (2): ModeRmsWithin2Db (per-mode target levels: 16-mode render spread gated, modes 1/8 at +2.5 dB nudge, mode 10 at +1.89 dB clamp residual), VintLatchReseedsFidelityParams (Vint toggle reseeds rate48/bits/noise/hp; Hifi is the default state).",
+      "statement": "test/src/rack_reverb_tests.cpp is the Rack ReVerb guard suite, now 26 TESTs in two suites (RackReVerb 23, RackReverb 3). It keeps the seven bit-identity gate tests (each level 0 sample-identical to the base engine), DumpModeIrs (setDitherSeed(12345u) determinism), DumpDarkTankSweeps, PlateT60Swell, VintHissStaysLowAcrossKnobMove, ModeRmsWithin2Db, and VintLatchReseedsFidelityParams (Vint toggle reseeds rate48/bits/noise/hp; Hifi is the default state), and adds RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence — the param-level contract pin for the dead-24k-button fix: a negative control drives the pre-fix direct-write rule through the real setBlockParam path and asserts each write is a no-op, then the corrected-rule flips prove rate48 toggles each click with lit-coherence and no cross-write into the Vint latch.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:9733685fcae293c1a0fe173860df29df57a197795feefa2b1a1a34e10fda7dd5"
+          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:af7821f2425e1b09af49f2151aab759ee9426189d6a147ab53b1d9211c6e9ab1"
+          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
         }
       ]
     },
@@ -172,7 +162,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:6bf56d42eb00b299773acaa551cac3aec521be506a6ef37b6101b41d97556f33"
+          "version": "repo-file-v1:sha256:0e715aedf4e342e05d9759d73d7b12cd346185228fd71c1ecfc940e31e0307b9"
         },
         {
           "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
@@ -182,17 +172,77 @@
     },
     {
       "id": "claim_120dd529824343028d7b14a3a058fcce",
-      "statement": "DspTests suite count lower-bound snapshot: 1024 total tests at 2d0de5b (2026-12-01) — grown from the 511 of the T-DAT-001 era by the Rack ReVerb suite (13), the mix-parity suite (1), and the Rack Delay expansion; a count here is a lower-bound snapshot, never assert a stale total on a red run. The full AllParamsSweep run takes ~10-11 min and is the standing end-of-batch gate (log pattern /tmp/dsp_sweep_*.log).",
+      "statement": "DspTests suite count lower-bound snapshot: 1177 tests at commit 3f497ad (2026-12-05, the UniMod + multi-family wave closeout; the consolidated build #3 gate ran 1177 with 1161 passed) — grown from 1024 at 2d0de5b (2026-12-01) by the effect-guard families (Rack Delay 70, Studio Chorus 40, BBD Delay 35, UniMod 28+8, Rack ReVerb 26, Studio Delay 16, BBD Chorus 12) and the per-kind liveness sweep; a count here is a lower-bound snapshot, never assert a stale total on a red run. The full AllParamsSweep-including run takes ~14 min under load and is the standing end-of-batch gate.",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:263ff374d4759069adbf7cbb0d2cd43bc7ad9a41d9b0bbfb66011aeb7f48de4e"
+          "version": "repo-file-v1:sha256:ee1bf9fa919f05139884df728454de8d5160632a60916545839a11f0f7ab47aa"
+        },
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:4146bcc102de60076bca131420cba8a0164b7f6e3ff5d23e6a66289d836fa496"
+        }
+      ]
+    },
+    {
+      "id": "claim_5e6ed15211af41d483b3b8742f92f16d",
+      "statement": "A full DspTests run is expected to fail exactly the 7-test standing baseline as of commit 3f497ad (2026-12-05): AllParamsSweep.EveryEffectParamIsLive (known dead RackReverb:rackReverbNoise knob entry), PlateComb.OtherModesStayBitIdentical, PlateFamily.DecayLawAcrossTheFamily, ReverbQuality.TableBaseline_SixModes, SpringCompare.ConvVsAlgo/FullFamily/NoiseBurst. Triage rule for any extra failure: re-run in isolation — isolated pass = load flake (CPU-budget guards and WaveChain.StateSaveRestorePreservesWaveFields flake under full-suite load), isolated fail = real regression that blocks shipping.",
+      "evidence": [
+        {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:ee1bf9fa919f05139884df728454de8d5160632a60916545839a11f0f7ab47aa"
+        },
+        {
+          "resource": "repo://test/src/convolution_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+        }
+      ]
+    },
+    {
+      "id": "claim_0decf97f3184423eab9f32f95f557524",
+      "statement": "Watch item (build #3, 2026-12-05): ConvolutionReverb.ModTapSmoothingLaw and ConvolutionReverb.TwoFreshEnginesSameModLayer threw NaN in the mod-layer rms under full-suite parallel load while passing in isolated re-runs; a recurring reproduction points at an uninitialized or timing-sensitive path in the convolution mod layer rather than at load.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/convolution_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+        }
+      ]
+    },
+    {
+      "id": "claim_07565b186f1c4e5e849fee9d3af818d8",
+      "statement": "DspTests excludes all GUI sources (test/CMakeLists.txt, HEADLESS=1; only plugin/ui/core/Labels.cpp is pulled in), so a UI-layer revert is not gtest-visible; the established proof standard for UI-only fixes is a param-level contract pin driven through the real setBlockParam/ChainState path plus a negative control reproducing the pre-fix rule, with GUI-target compile checks and screenshots covering the presentation layer.",
+      "evidence": [
+        {
+          "resource": "repo://test/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:ee1bf9fa919f05139884df728454de8d5160632a60916545839a11f0f7ab47aa"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+        }
+      ]
+    },
+    {
+      "id": "claim_8927cc244206486a9d405274dc18aaf2",
+      "statement": "test/src/uni_mod_drama_probe.cpp is the UniMod diagnostic-probe file in house style: cold-start-at-target-params sweeps printed to std::cout (notch trajectory, throb depth, LDR swing vs the S1 table calibration, per-stage contribution) with asserted drama guards pinning the tuned character so it cannot regress silently; AllParamsSweep.EveryEffectParamIsLive sweeps per-kind param liveness including toggle params via a per-kind toggleParam spec (rate48-style toggles are exercised mid-render).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:4146bcc102de60076bca131420cba8a0164b7f6e3ff5d23e6a66289d836fa496"
+        },
+        {
+          "resource": "repo://test/src/uni_mod_drama_probe.cpp",
+          "version": "repo-file-v1:sha256:b331c780cfecdb4c2285320a2b82726d2abbfe6890a6a15cef175c695ff6ce04"
+        },
+        {
+          "resource": "repo://test/src/uni_mod_tests.cpp",
+          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T06:43:24.244Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:35cb19e8cc91283baddd99295bf3acf66a76048d0c0d3e7b2d610d50120ca71d",
+  "pageVersion": "sha256:c48767eddeacfb8da6b42ffdf23217d290fc070ad43737168390b98823bb6ceb",
   "claims": [
     {
       "id": "claim_b182ce18c8da4cb6b9ccb416dea74d99",
@@ -72,19 +72,19 @@
     },
     {
       "id": "claim_33da2636517a4397b1bd605aeed3c8bc",
-      "statement": "StudioDelay (EffectKind::StudioDelay, the 17-mode modelled studio delay; engine plugin/include/effects/studio_delay/StudioDelay.h) per-mode laws are contracts, not suggestions — each mode (0=Digital, 1=Pitch, 2=BBD, 3=PitchDuck, 4=HiFi, 5=Tape, 6=BBDuck, 7=RevPitch, 8=Ghost, 9=LoFi, 10=DuckTape, 11=Clarity, 12=ChromeTape, 13=RichPitch, 14=PhaserDDL, 15=Quartz, 16=Analog) is pinned by test/src/studio_delay_tests.cpp (All17ModesAreBoundedAndFinite sweeps every mode at 48k with mod+density+ducking on, asserting |out|<1e4). Standing rules: (1) the 13-pole tone cascade is dirac-peak alpha^13 — tone must stay GENTLE (toneAlpha=1-0.1*tone, alpha 1.0->0.9; peak 1.0->0.25); an aggressive alpha (0.475) hits ~5e-7 and the tone knob becomes a brick wall (the first ModKnobWaversTheTap failure). (2) The feedback loop gain must stay <1: fb clamped to kMaxFeedback=0.9 AND the Schroeder allpass gains cap at 0.98 (the z=-1 pole), so no runaway. (3) StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror MUST match its field order exactly (mode is 7th and an int; modRate is 6th and 0..1 normalised, NOT Hz); a mismatched order silently mis-wires every knob. (4) The test render() helper must return channel-0 samples in order (not interleaved ch0+ch1) or a single-sample dirac echo reads as 0. Zero-latency: all modes are causal (delay lines + LCG noise-LFO + 4-pt wobble + allpass diffusion), no look-ahead.",
+      "statement": "StudioDelay (EffectKind::StudioDelay, 17-mode modelled studio delay, kNumModes = 17) per-mode laws are contracts, not suggestions — each mode (0=Digital, 1=Pitch, 2=BBD, 3=PitchDuck, 4=HiFi, 5=Tape, 6=BBDuck, 7=RevPitch, 8=Ghost, 9=LoFi, 10=TapeDuck, 11=Clarity, 12=ChromeTape, 13=RichPitch, 14=PhaserDDL, 15=Quartz, 16=Analog) is pinned by test/src/studio_delay_tests.cpp (All17ModesAreBoundedAndFinite sweeps every mode at 48k with mod+density+ducking on, asserting |out|<1e4). Standing rules: (1) biquad corner frequencies use w = 2*pi*f/sr (StudioDelay.cpp:112/137; the former pi*f/sr left all 7 biquad modes one octave dark); (2) every feedback loop stays below unity INCLUDING the biquad modes where the clip slope multiplies Q — modes 11/12/13 trimmed Q from 1.0 to 0.9 because 1.0 x 1.155 = 1.04 > 1 was masked until brightening exposed it — plus fb clamped to kMaxFeedback = 0.9 and the Schroeder allpass gains capped at 0.98; (3) the tone cascade toneAlpha = 1 - 0.1*toneDark must stay GENTLE (an aggressive alpha turns the tone knob into a brick wall); (4) StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror MUST match its field order exactly (mode is an int mid-struct, modRate is 0..1 normalised, NOT Hz); (5) the tape clipper is the UNITY soft clip tanh(1.5t)/1.5 (no makeup gain — the former clip added +4.4 dB and grew loops at fb >= 0.604); (6) the BBD modes carry the fc proportional-to-1/T law (bbdLawNorm_ pattern, shared with Delay.cpp); (7) mode display names are display-only (the Duck group shows TapeDuck; menu regrouping into Digital/Mod/Analog/Duck never shifts the mode ints); (8) the test render() helper must return channel-0 samples in order, not interleaved. Zero-latency: all modes are causal, no look-ahead.",
       "evidence": [
         {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:e20dde53aa391ecd4bcc23c7d1ac37dad60f811c994f45ac8983d5f25c68c185"
         },
         {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:43695656aaaac830766ea276bcb91430c84238d89d518a84a304f774088f507a"
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
         },
         {
           "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:d72aebc6e78d9bb14dfd84b2537b0dc645000af8d4039be3f1f14790e50279ba"
+          "version": "repo-file-v1:sha256:3d5533f4cf778c2ef4b2869cc91dab3e2ac72ea9b34840995a3d0b52fc584217"
         }
       ]
     },
@@ -147,10 +147,56 @@
           "version": "repo-file-v1:sha256:601dd4e6c85c7d17a9a2815b1e46aadfa75554c369afc25c6b9e9be65e156ea3"
         }
       ]
+    },
+    {
+      "id": "claim_e1a585c0f11f4b0b9261f4fcc89dd497",
+      "statement": "The CPU guards are efficiency budgets re-based on measured worst case x 2-3 headroom (2026-12 user ruling: keep the efficiency requirement, be more flexible), superseding the hardware-calibrated absolute caps of commit a651e48: PlateTexture.CpuWithinBaselineClass 80 us, R2_CpuWithSharedModOn 130 us, BudgetConvolverCost avg 2000 / max 18000 us, kReverbCeilingUs 90 us, kSpringCeilingUs 2x the reverb ceiling.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
+          "version": "repo-file-v1:sha256:2dbb0f0dbeca1f72915c90a4a98d0fbfdf896c5a6426fd9e3f19ac1982c5e2b3"
+        },
+        {
+          "resource": "repo://test/src/plate_texture_tests.cpp",
+          "version": "repo-file-v1:sha256:b2a7cd627aaff2295b41f563e45bb117864bc8ea95d83340987a69eee2f5a6c8"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
+          "version": "repo-file-v1:sha256:dcd90e97830c1030297d40a9f9782aaba96507100549a0e8bc2d8754ce73f6fd"
+        }
+      ]
+    },
+    {
+      "id": "claim_eec8270c6e4348e7a80621eaeeeba0f1",
+      "statement": "The convolution crossfade NaN root cause: processStateConvolverInChunks' uniform branch wrapped the whole buffer ignoring n, so a dying engine during a shape-knob-drag crossfade fed stale fadeOutBuf_ staging samples and the overlap desync grew x1.65 per call to NaN — production-visible on every conv shape-knob drag; fixed with an AudioBuffer view of the first n samples, pinned by CrossfadeFeedBlockSizeInvariance, verified under ASAN+TSAN, with a test-only flushPendingRebuildForTest seam draining the kernel-rebuild settle inside the sweep message pump.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
+        },
+        {
+          "resource": "repo://test/src/convolution_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:e44695e0e6724182c6e68486f4a05f97768fb214bef45a4de9676c782ce8819f"
+        }
+      ]
+    },
+    {
+      "id": "claim_77758e21a09342f1942489ef5d0a1c32",
+      "statement": "The 2026-12 guard-pattern catalog for effect waves: bit-identity gating via constant selection proven by render-compare of the off state (UniMod Fat=off, BBD Chorus rndamt=0); amplitude-invariance and no-impulse guards (interior==full jump RMS within 10%, max|delta| under impulse < 8x jump-RMS); absolute peak ceiling < -1.0 dBFS across a knob-sweep grid in every mode plus the chain mode-level law (the UniMod drama retune recalibrated the chain cap to -2.25 dBFS because the old -3.0 dBFS pass value was a destructive-null accident); the house click-index and 6-sigma torture metrics do NOT transfer to phase effects (the modulation IS the signal there) and were replaced by these guards; and every regression pin must be demonstrated to fail against the pre-fix code.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
+          "version": "repo-file-v1:sha256:799e91a8ac781221dc394f425fe173fe8078a47f8a234b8405fccef5ac7cceba"
+        },
+        {
+          "resource": "repo://test/src/uni_mod_tests.cpp",
+          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

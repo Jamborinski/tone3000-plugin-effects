@@ -1,32 +1,36 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:489ccc1c89aff9ea7c2666ba490c2fa285628824e80d28ba66b8df0278122018",
+  "pageVersion": "sha256:99fb04a4d74655a6fc316a85caa5d5c190db489fd3b0d359619c794dfe7e3273",
   "claims": [
     {
       "id": "claim_9241ac25b2e44f7e8852076d1653d9c7",
-      "statement": "The Noise knob (0-100%, default 0%) blends dither between fully shaped (one-pole high-passed white, kShapeA = 0.1) and full TPDF; the 100% end is IEEE-exact and test-locked bit-identical to the original TPDF path, and the default path is the clean one.",
+      "statement": "The Noise knob (0-100%, default 0%) blends dither between fully shaped (one-pole high-passed white, kShapeA = 0.1, ~18 dB in-band floor drop) and full TPDF; the 100% end is IEEE-exact and test-locked bit-identical to the original TPDF path; Noise is a pure user parameter — the Vint latch no longer writes it in either direction (2026-12 removal, invariance pin holds the setting across latch toggles).",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:e59e2ac98af55399c41e8ac42a6e4f88944e668aef480204b2744a27c0cefc3e"
+          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
         }
       ]
     },
     {
       "id": "claim_496707a9158549408b7404e98496714a",
-      "statement": "Three taps read the line at integer delays (defaults 160/304/440 ms) and are summed before crosstalk, HP/Dark shelving, and quantization; T2 and T3 are off by default and a disabled tap contributes exactly +0.0f, keeping the default path bit-identical to the pre-tap path.",
+      "statement": "Three taps share the 24 kHz line and are summed before crosstalk, HP/Dark shelving, and quantization; each tap reads FRACTIONALLY (WetDelayBuffer::readTap linear interpolation between bracketing samples — the old integer lround read stepped a full sample at every half-sample LFO crossing, a click train scaling with mod depth); defaults are Time 1 = 270 ms with T2/T3 the old 304/440 ms scaled by the 160->270 ms ratio 1.6875 (513/743 ms); T2/T3 are off by default and a disabled tap contributes exactly +0.0f, keeping the default path bit-identical to the pre-tap path (two-identically-seeded-engine == tests).",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
-          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
+          "version": "repo-file-v1:sha256:381dcd0dcfece1945c6079a135a92ceb6fc82413d263ed5c00e7aa1320e1b3d7"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
         }
       ]
     },
@@ -36,85 +40,121 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/WetDelayBuffer.h",
-          "version": "repo-file-v1:sha256:71757f945d707571578467b61dbd0209fe29cd4b8c23130e27d494274d798c8c"
+          "version": "repo-file-v1:sha256:3b3b09093791a0dc3be40330dcd161e4e261550f3657c4feb1badaf377dc78da"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
-          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
+          "version": "repo-file-v1:sha256:381dcd0dcfece1945c6079a135a92ceb6fc82413d263ed5c00e7aa1320e1b3d7"
         }
       ]
     },
     {
       "id": "claim_f493ca97888c4a6f82a7e630fd8dcfa0",
-      "statement": "Feedback (0-95%, default 0) re-injects the summed tap output after the quantizer so repeats accumulate the companded character, and Width is a wet-only M/S fold guarded by w != 1.0 so the default is bit-identical.",
+      "statement": "Feedback (0-95%, default 30% = a gentle decaying tail) re-injects the summed tap output after the quantizer so repeats accumulate the companded character, and Width is a wet-only M/S fold guarded by w != 1.0 so the default is bit-identical.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
         }
       ]
     },
     {
       "id": "claim_ffcb4f098a7146b3ad30d45b61fd4610",
-      "statement": "Chain-load param restore for Rack Delay flows through TONE3000Processor::applyBlockSettings (plugin/src/ProcessorState.cpp:~950), the single restore funnel that Rack Delay was originally missing from.",
+      "statement": "Chain-load param restore for Rack Delay flows through TONE3000Processor::applyBlockSettings, the single restore funnel that Rack Delay was originally missing from (saved chains loaded with factory defaults before the fix).",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:def9428da7481a43c9642970648d331279a2f0f14915f4544cedf0b987d5d08d"
+          "version": "repo-file-v1:sha256:9447b5703d3f4a7120b49bcd6de60cf2301ef2fc6869b6e74f72fc933bd4d28b"
         }
       ]
     },
     {
       "id": "claim_dd76c5e7a6e0463a8ae8472edd9e6ef1",
-      "statement": "RackDelay's wet line default is now HI-FI: 48 kHz internal rate (anti-alias 19 kHz) at 24-bit, the Vint latch (default off) reseeding the vintage 24 kHz / 12-bit / 80 Hz HP character on press. The line runs on a 3 s circular buffer (144000 samples/channel) with 1-pole anti-alias and reconstruction, linear resampling, and 1% L-R crosstalk applied with simultaneous temporaries.",
+      "statement": "RackDelay boots VINTAGE as the factory default (rackDelayVint = 1.0): 24 kHz internal rate, 12-bit, 80 Hz HP character — the engine defaults and the ChainBlock defaults carry the latch's re-seed set so a fresh block boots vintage with the UI knobs already showing it. The Vint latch reseeds the hi-fi set (48 kHz / 24-bit / 20 Hz) when clicked off. The line runs on a 3 s circular buffer (144000 samples/channel) with 1-pole anti-alias and reconstruction, linear resampling, and 1% L-R crosstalk applied with simultaneous temporaries.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
-          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
+          "version": "repo-file-v1:sha256:381dcd0dcfece1945c6079a135a92ceb6fc82413d263ed5c00e7aa1320e1b3d7"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
         }
       ]
     },
     {
       "id": "claim_17cc04ea9b3e4480874c87d2024b7fef",
-      "statement": "The wet line is 2x-companded and quantized to an N-bit grid with dither; the Bits knob has detents 8/12/16/24 and the default is now 24-bit (the transparent mode, engine is float32) since the Vint latch made hi-fi the default state.",
+      "statement": "The wet line is 2x-companded and quantized to an N-bit grid with dither; the Bits knob has detents 8/12/16/24 and the default is 12-bit (the vintage boot state); 24-bit is the transparent mode (the engine is float32), and the Vint latch reseeds bits only on toggle.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:97727b559a24813d7086f8da151f231a226adb11a15a17bd5e591b94b231f5d7"
+          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
         }
       ]
     },
     {
       "id": "claim_26a10da9a2bd42cebb01d5326db77703",
-      "statement": "The panel is an 18-knob 2x9 grid with a 6-button mode line (24k/Vint/T1/T2/T3/2x) beside the mode bar: 24k switches the internal line rate (lit when in 24 kHz mode), Vint is the hi-fi<->vintage latch, T1-T3 arm taps, 2x doubles tap times. The studioDelayFace_ flag is reset at the top of rebuildStripKnobs() so Studio Delay's 10-column reflow cannot leak into other blocks.",
+      "statement": "The Rack Delay panel is an 18-knob 2x9 grid with a six-button mode line (24k / Vint / T1 / T2 / T3 / 2x) beside the tap readout: 24k switches the internal line rate (lit when in 24 kHz mode = default; its click was a dead no-op fixed with the writeInv complement-write pattern), Vint is the vintage-first fidelity latch (lit at boot), T1-T3 arm taps, 2x doubles tap times; the studioDelayFace_/tapeFace_ flags are reset at the top of rebuildStripKnobs() so other blocks' reflows cannot leak across block switches.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:336e34680eb230e2c0b15921bbc71e2155b73514dc401419d6329374d4336429"
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
         }
       ]
     },
     {
       "id": "claim_cf15267fa3ab4247a8abde4be2ff2e47",
-      "statement": "The Vint latch (param rackDelayHifi) mirrors Rack ReVerb's: Hifi is the default state (rate48=1, 24-bit, noise=0, HP 20 Hz); pressing Vint reseeds the vintage set (rate48=0, 12-bit, noise=0, HP 80 Hz) and pressing again reseeds hi-fi; the latch reseeds on toggle only — knobs stay free afterward. Guarded by RackDelayTest.VintLatchReseedsFidelityParams.",
+      "statement": "The Vint latch (param rackDelayVint — the serialized key stayed rackDelayVint through the Hifi-relabel revert) mirrors Rack ReVerb's with vintage-first presentation: lit = vintage = the boot default; pressing off reseeds the hi-fi set (rate48 = 1, 24-bit, HP 20 Hz, Noise untouched) and pressing again reseeds vintage; the latch reseeds on toggle only — knobs stay free afterward. Guarded by RackDelayTest.VintOffClickLandsHiFiSetWithKnobCoherence (the pre-revert 'Hifi' presentation lit inversely to the param and its click wrote the already-held value — the boot-click no-op).",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
-          "version": "repo-file-v1:sha256:df27a75e8c631a66cbd1cc93ded52297c3e3da7e8be32731647a4ef4cfd40e16"
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:e59e2ac98af55399c41e8ac42a6e4f88944e668aef480204b2744a27c0cefc3e"
+          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+        }
+      ]
+    },
+    {
+      "id": "claim_c0dd13397a814d74a1aeefe39f1e2c68",
+      "statement": "48k mode doubles the internal rate to 48 kHz (anti-alias 19 kHz), 2x doubles every tap time (both compose — the line was sized for 3 s at 48 kHz), and a shared triangle LFO (rate 0.01-1.0 Hz log, default 0.05 Hz; depth up to +/-10% of tap time) modulates all taps coherently.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/WetDelayBuffer.h",
+          "version": "repo-file-v1:sha256:3b3b09093791a0dc3be40330dcd161e4e261550f3657c4feb1badaf377dc78da"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
+          "version": "repo-file-v1:sha256:381dcd0dcfece1945c6079a135a92ceb6fc82413d263ed5c00e7aa1320e1b3d7"
+        }
+      ]
+    },
+    {
+      "id": "claim_b705c521115c4121a6cac0cde980f5bf",
+      "statement": "The Rack Delay click-free tap wave (2026-12): fractional readTap linear interpolation + a 30 ms one-pole depth glide + an out-of-bounds clamp in WetDelayBuffer removed the LFO click train (impulse spike 12269 -> clean, fails-pre-fix demonstrated), pinned by ModDepthIsClickFreeAtEveryDepth and ModDepthDragIsClickFree.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
+          "version": "repo-file-v1:sha256:381dcd0dcfece1945c6079a135a92ceb6fc82413d263ed5c00e7aa1320e1b3d7"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
+          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-02T06:43:24.244Z"
+    "at": "2026-12-05T23:52:38.436Z"
   }
 }

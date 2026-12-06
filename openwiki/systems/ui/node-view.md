@@ -29,12 +29,18 @@ sources:
     resource: repo://plugin/ui/views/ChainScreen.h
   - id: openwiki-source-6879ab46df7ba08919406407
     resource: repo://plugin/ui/widgets/ContextMenu.cpp
+  - id: openwiki-source-6cba583f516ee2df641b3ff8
+    resource: repo://plugin/ui/widgets/ContextMenu.h
   - id: openwiki-source-14361c634307dc341a75daf8
     resource: repo://plugin/ui/widgets/MenuRow.cpp
-generated: { by: "pi", at: "2026-11-24T22:05:49.195Z" }
+  - id: openwiki-source-135fd5475ae3ef858ee7c33d
+    resource: repo://test/src/rack_delay_tests.cpp
+  - id: openwiki-source-e978ad510517ea8df9f682c9
+    resource: repo://test/src/rack_reverb_tests.cpp
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T06:43:24.244Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 # Node view: the signal-line grid
@@ -345,6 +351,40 @@ open mode menu does not leak over the gallery, gallery wheel scroll alive).
 - **`ChainScreen::setView(bool)`** hides the gallery / shows the node view;
   the node view has no DragScroller (`scroller()` keeps returning the
   gallery's).
+
+## Strip tap buttons and header latches (2026-12)
+
+- **Tap-button rows**: effects carry strip tap toggles — Studio Delay T1–T4
+  (`studioDelayTapA..D`), RackDelay's six-button mode line (24k · Vint ·
+  T1 · T2 · T3 · 2x), UniMod's four (Chor · Vib · Div-2 · Fat). The
+  presentation is **highlight-only** (plain labels, lit/unlit state, no
+  ": On/Off" suffixes) — the Studio Delay buttons were converted to the
+  RackDelay house style.
+- **Overflow-wrap fix (the invisible-button bug class)**: `layoutStripKnobs`
+  positioned only `tapA..C` (a `TextButton* tbs[3]` array) for the UniMod
+  branch, so `tapD` rendered **0×0 — created but invisible**; strips with
+  more than three taps need the 4-button overflow-wrap layout. Any new tap
+  row must position every button or it ships dead.
+- **Header latch buttons and the `writeInv` dead-button pattern**: a header
+  toggle whose lit state reads a param the engine interprets inversely
+  (Vint vs rate48 on RackDelay/RackReverb) must write the **complement** on
+  click; writing the raw button state writes the already-held value in both
+  directions — a dead button. Two instances shipped broken and are fixed
+  with the `writeInv[2] = {true, false}` mirror (RackDelay 24k, RackReverb
+  24k). Presentation differs by house: RackDelay's Vint is **vintage-first**
+  (lit = vintage = boot default), RackReverb's Vint is **hi-fi-first**
+  (lit = hi-fi = boot default) — the lit condition and the write direction
+  must always agree, and the param-contract pins
+  (`RackDelayTest.VintOffClickLandsHiFiSetWithKnobCoherence`,
+  `RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence`) lock them
+  at the param level because DspTests excludes GUI sources.
+- **Display-only renames**: UniMod's strip button reads **Fat** while the
+  persisted param stays `uniModBig` (no save-project migration); Studio
+  Chorus mode 6 displays **Flutter** with the int unchanged.
+- **UniMod strip layout**: 12 knobs in a 2-row grid of 6 (Speed ·
+  Intensity · Swirl · Drive · Match · Tone / Feedback · Spread · Width +
+  mode name) plus the 4-button tap row; the gallery tile shows the 9-knob
+  face with the Fat label widened to 40 px.
 
 ## Conv strip: IR + Export chrome, Dwell face, curve bands (commits 89afb4e → 9a5c3c8)
 

@@ -3,8 +3,14 @@ type: "Reference"
 title: "Parameter system and knob-to-DSP wiring"
 openwiki_generated: true
 sources:
+  - id: openwiki-source-e2fb14576702431774114c7c
+    resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-7162675b87d5c606d8e7cac9
     resource: repo://plugin/include/MidiMapper.h
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-906b35776f47040ec6806bce
+    resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-9c84f7315af438c161067be5
     resource: repo://plugin/ui/services/ParamBinding.cpp
   - id: openwiki-source-5b6ba89ac0a58ff2acd95eed
@@ -13,12 +19,18 @@ sources:
     resource: repo://plugin/ui/services/UiPrefs.h
   - id: openwiki-source-96abacb5521ee5e28cd21153
     resource: repo://plugin/ui/views/ChainScreen.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-78c1e0c44679b66507a1889c
     resource: repo://plugin/ui/views/PluginHeader.cpp
-generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
+  - id: openwiki-source-4b8e7dce368774e92d99ea30
+    resource: repo://test/CMakeLists.txt
+  - id: openwiki-source-e978ad510517ea8df9f682c9
+    resource: repo://test/src/rack_reverb_tests.cpp
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-30T20:50:37.708Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 
@@ -237,6 +249,69 @@ from the pairing — `continuous → absolute`, `toggle/trigger` → fire-per-pr
 The map is serialised with plugin state so it travels with DAW
 sessions. Threading: audio-thread apply under a `SpinLock` try-lock; learn
 and program changes deferred to the message thread via `AsyncUpdater`.
+
+## Adding a new effect block — the registration surface (UniMod worked example, 2026-12)
+
+A new `EffectKind` touches ~15 registration points; missing one yields a
+dead knob, an invisible param, or a block that saves but does not restore:
+
+1. **`ChainBlock.h`** — enum entry + kind string + `xxxParams()` positional
+   mirror struct (field order MUST match the engine `Params` aggregate
+   exactly — a mismatch silently mis-wires every knob) + engine member +
+   discrete-param list entries for toggles.
+2. **`ProcessorChain.cpp`** — effect-param allowlist + discrete list +
+   funnel handler (param string → block field → `setParams`), the
+   prepare/dispatch arms, and the 100 %-wet special case (blocks removed
+   from it get the chain Mix applied — BbdDelay's default Mix 0.5 came from
+   exactly that one-line removal).
+3. **`Processor.cpp`** — prepare + process dispatch.
+4. **`ProcessorState.cpp`** — save/restore properties + defaults; restore
+   re-seeds the engine through the funnel BEFORE `prepare`.
+5. **`ChainState.h/.cpp`** — UI-side `parseItem` reads + property plumbing
+   (the Ocean `parseItem` gotcha above applies to every new param).
+6. **`EffectParams.cpp`** — the tile's knob arm (`paramsFor`).
+7. **`AddMenuCategories.h`** — palette category.
+8. **`NodeModel.cpp`** — palette entry (the node-palette count test goes
+   stale with every addition — resync it).
+9. **`AddTile.cpp`** — gallery tile.
+10. **`AudioIcons.h`** — regenerated from the `research/icons/` Lucide-style
+    SVGs via the generator; `AudioIcon.h` wiring for the new kind.
+11. **`Help.cpp/.h`** — help key + tooltips (brand-free copy rule: no
+    trademarked unit names in shipping strings).
+12. **`NodeView.cpp`** — strip layout: knobs plus tap buttons; strips with
+    more than 3 taps need the overflow-wrap 4-button layout (the UniMod
+    tapD 0×0 invisible-button bug class).
+13. **`EffectTile.cpp/.h`** — tile face knobs + toggle label width.
+14. **CMake** — `plugin/CMakeLists.txt` + `test/CMakeLists.txt` (+
+    `plugin/ui/NativeUi.cmake` / testbed when UI files change).
+15. **`TileShot.cpp`** — shot-scenario registry.
+
+Plus the test surface: the engine suite, a `ChainRoundTrip` knob sweep,
+and the `all_params_sweep` KindSpec row (with a per-kind `toggleParam` so
+button params are proven live mid-render).
+
+## Toggles: presentation patterns and the rename rule
+
+- **Latch buttons write the complement (`writeInv` pattern).** A header
+  button whose lit state reads a param the engine interprets inversely
+  (RackDelay/RackReverb `Vint` vs `rate48`) must write the COMPLEMENT on
+  click; writing the raw `on` value is a **dead button** — it writes the
+  value the param already holds, in both directions. Two instances of this
+  class shipped broken and are fixed (RackDelay 24k, RackReverb 24k); the
+  param-contract pin `RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence`
+  locks the behavior (DspTests excludes GUI sources, so a UI-layer revert is
+  not gtest-visible — the pin drives the real `setBlockParam` path with a
+  negative control reproducing the pre-fix no-op).
+- **Display-only renames never migrate saves.** "Big"→"Fat" (param stays
+  `uniModBig`), Studio Chorus mode 6 Organic→Flutter (mode int unchanged),
+  Duck-group display TapeDuck: display strings and tooltips change while
+  every persisted identifier (param names, mode ints, help keys, internal
+  constants) stays — saved projects survive untouched. The rule: renaming a
+  **persisted identifier** requires a save marker/migration (the
+  `bbdChorusClarityLiveV1` precedent in ProcessorState.cpp); renaming
+  **display text** requires none.
+- **Strip tap toggles are highlight-only** — plain labels, lit/unlit state,
+  no ": On/Off" suffixes (T1–T4 follow the RackDelay house style).
 
 ## Cross-references
 

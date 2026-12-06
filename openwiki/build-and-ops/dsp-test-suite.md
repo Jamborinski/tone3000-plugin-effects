@@ -1,15 +1,19 @@
 ---
 type: build-and-ops
 title: DSP test suite (DspTests)
-description: The GoogleTest suite under test/ that compiles the real plugin sources against shipped fixtures — the canonical ./script/test-dsp.sh loop, the gtest silent-0 comma-filter trap, and the a2-amp / cab-ir / reverb-ir fixture set.
+description: The GoogleTest suite under test/ that compiles the real plugin sources against shipped fixtures — the canonical ./script/test-dsp.sh loop, the gtest silent-0 comma-filter trap, the a2-amp / cab-ir / reverb-ir fixture set, the standing baseline-failure set with its flake-triage rule, and the GUI-exclusion fact that shapes UI-fix proof standards.
 tags: [testing, dsp-tests, googletest, fixtures, script]
 sources:
   - id: openwiki-source-6c72f2be6bf89ccc6f2c645f
     resource: repo://docs/tickets/juce-e2e-suite-draft.md
   - id: openwiki-source-c80500302f4c953f647993ed
     resource: repo://docs/tickets/plate-dat-rebuild-draft.md
+  - id: openwiki-source-5186bd24a441e7b192a3ced3
+    resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
   - id: openwiki-source-2967745298cd95aee61b0fdb
     resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
   - id: openwiki-source-b5b2a6c9978bb54fa1923b60
@@ -30,28 +34,42 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-c449bcbfb9687867fec13167
     resource: repo://script/tileshot-batch.sh
+  - id: openwiki-source-4b8e7dce368774e92d99ea30
+    resource: repo://test/CMakeLists.txt
+  - id: openwiki-source-c181f978df7f65c97221e13e
+    resource: repo://test/src/all_params_sweep_tests.cpp
+  - id: openwiki-source-323fe87bd1df0bede6a732eb
+    resource: repo://test/src/convolution_reverb_tests.cpp
   - id: openwiki-source-9122ffeb8c7fc8e2457955ce
     resource: repo://test/src/effect_tests.cpp
   - id: openwiki-source-a95d9a96cf87c30a610c9c3b
     resource: repo://test/src/processor_tests.cpp
+  - id: openwiki-source-e978ad510517ea8df9f682c9
+    resource: repo://test/src/rack_reverb_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
+  - id: openwiki-source-b821a1ed01429c1ecf769165
+    resource: repo://test/src/reverb_mix_parity_tests.cpp
   - id: openwiki-source-cbee6d7a85a49f4ea2d7a315
     resource: repo://test/src/reverb_quality_p1_tests.cpp
   - id: openwiki-source-7d12488e442d24bacbfd43bf
     resource: repo://test/src/studio_delay_sonic_probe.cpp
-generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
+  - id: openwiki-source-55bd89f0f26c0e7600b5552b
+    resource: repo://test/src/uni_mod_drama_probe.cpp
+  - id: openwiki-source-e64abcf08d0a00570997e629
+    resource: repo://test/src/uni_mod_tests.cpp
+generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-02T06:43:24.244Z
+    at: 2026-12-05T23:52:38.436Z
 ---
 
 # DSP test suite (DspTests)
 
 TONE3000's DSP correctness lives in the GoogleTest suite
 (`test/`), built as the `DspTests` target. It is the fast iteration loop for
-every audio-side change — UI changes are **not** covered here
-(see `/openwiki/systems/ui/`).
+every audio-side change — GUI sources are **not** compiled here (see the
+real-source rule below and `/openwiki/systems/ui/`).
 
 ## Running it
 
@@ -73,48 +91,75 @@ You can also run the binary directly:
 LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests 'DelayTest.*'
 ```
 
+Full-suite runs take ~14 min under load; per-wave work uses isolated build
+directories and targeted filters, with the full suite as the end-of-batch
+gate.
+
 ## What it covers
 
 One file per subsystem, all in `test/src/`: NAM/IR loading and classification
-(`local_load_tests`, `ir_classification_tests`, `padless_wav_tests`), the six
-self-contained effects (`effect_tests`, `convolution_reverb_tests`,
-`plate_comb_tests`, `plate_texture_tests`, `plate_family_tests`,
-`wave_tests`, `volume_tests`) plus the
-2026-10-16 reverb quality probes — the P0 CPU-ceiling guard suite
-(`reverb_ceiling_p0_tests`, suite `ReverbCeiling`, 4 tests pinning
-23 µs/block@128 per mode with Spring ≤ 46), the P1 six-mode vs
-reference-IR baseline table (`reverb_quality_p1_tests`,
-`ReverbQuality.TableBaseline_SixModes`, reference IRs under
-`/mnt/c/Impulse Responses/Convolution Reverb IRs/`), and the per-mode P2
-probe suites (`reverb_probe_tmp.cpp` Plate lift-1.15 ship, `room_probe_tmp.cpp`
-Room wash-norm-1.20, `chamber_probe_tmp.cpp` Chamber washFrac-1.60 + the
-8.0 kHz cap sweep), — IR convolver cost and block-size law
-(`budget_convolver_cost_tests`, `ir_block_size_tests`), the worker pool
-(`multicore_tests`, `worker_pool_tests`), latency/PDC
-(`latency_tests`, `pitch_shift_tests`), chain behavior
-(`branch_tests`, `duplicate_tests`, `dual_mono_tests`, `swap_fade_tests`,
-`chain_test_helpers.h`), presets and state (`preset_tests`,
+(`local_load_tests`, `ir_classification_tests`, `padless_wav_tests`), the
+reverb quality probes (P0 CPU-ceiling guards `reverb_ceiling_p0_tests`,
+P1 reference-IR baseline table `reverb_quality_p1_tests`, per-mode probe
+suites), IR convolver cost and block-size law (`budget_convolver_cost_tests`,
+`ir_block_size_tests`), the worker pool (`multicore_tests`,
+`worker_pool_tests`), latency/PDC (`latency_tests`, `pitch_shift_tests`),
+chain behavior (`branch_tests`, `duplicate_tests`, `dual_mono_tests`,
+`swap_fade_tests`, `wave_chain_tests`), presets and state (`preset_tests`,
 `factory_preset_tests`, `state_cache_tests`, `clipboard_tests`), MIDI
-(`midi_map_tests`), host-program behavior (`host_program_tests`), and more.
+(`midi_map_tests`), host-program behavior (`host_program_tests`), and the
+per-effect guard families:
 
-Reverb guard re-pins from the same pass (user-authorized leeway): the plate
-level-law baseline is **93.95** @2000 ms (`plate_texture_tests`,
-`plate_family_tests`) and the plate comb cap @2.5 s is **21.98**
-(`plate_family_tests`); `plate_comb_tests`' `PlateComb.OtherModesStayBitIdentical`
-carries the mode-3 (Room post-wash) pin **162470.64443779 /
-162470.64443779 / 1109398.14947898**; `effect_tests.cpp`'s
-`ReverbTest.TypeScaffoldIsOnePerModeAndClamped` guards the Digital subtype
-scaffold (6 types on mode 5, `typeLawMode` map {5,1,0,2,3,4}, clamps,
-`defaultDialsForType` landing contract, non-Digital modes stay
-single-type).
+| Effect | Test file(s) | TEST count (2026-12-05) |
+| --- | --- | --- |
+| Rack Delay | `rack_delay_tests.cpp` | 70 |
+| Studio Chorus | `studio_chorus_tests.cpp` | 40 |
+| UniMod | `uni_mod_tests.cpp` + `uni_mod_drama_probe.cpp` | 28 + 8 |
+| BBD Delay | `bbd_delay_tests.cpp` | 35 |
+| Rack ReVerb | `rack_reverb_tests.cpp` | 26 |
+| Studio Delay | `studio_delay_tests.cpp` | 16 |
+| BBD Chorus | `bbd_chorus_tests.cpp` | 12 |
+
+`uni_mod_drama_probe.cpp` is the house diagnostic-probe style: sweep tables
+go to `std::cout`, the asserted drama guards pin the tuned character
+(notch depth, sweep ratio, throb depth, feedback-sweep behavior) so it
+cannot regress silently. `all_params_sweep_tests.cpp` carries the
+kind-by-kind liveness sweep (`AllParamsSweep.EveryEffectParamIsLive`),
+including toggle params via a per-kind `toggleParam` spec — the single
+standing gate that catches dead knobs and dead buttons at the param level.
 
 **Real-source rule:** the suite compiles the *real* plugin sources
 (`plugin/src/*.cpp`, `plugin/include` headers) against the fixtures — never
 copies or mocks of the engines. In `test/CMakeLists.txt` the only UI file
 pulled in is `plugin/ui/core/Labels.cpp` (the `KnobScale` readout formatter
-the scale-contract tests link); all of `plugin/ui`'s GUI sources are excluded,
-so a green `DspTests` run does **not** prove the UI links — verify UI changes
-with a GUI build target.
+the scale-contract tests link); all of `plugin/ui`'s GUI sources are excluded
+(HEADLESS=1), so a green `DspTests` run does **not** prove the UI links or
+that a UI-layer fix is live — verify UI changes with a GUI build target
+(the plugin/TileShot compile) plus screenshots.
+
+Because GUI sources are excluded, a **UI-layer revert is not gtest-visible**:
+the established proof standard for UI-only fixes is a param-level contract
+pin driven through the real `setBlockParam`/ChainState path plus a negative
+control reproducing the pre-fix rule, with screenshots covering the
+presentation layer (precedent:
+`RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence`).
+
+## Baseline failures and flake triage
+
+A full-suite run is expected to fail **exactly** the standing baseline set —
+7 tests as of commit `3f497ad` (2026-12-05): `AllParamsSweep.EveryEffectParamIsLive`
+(the known dead `RackReverb:rackReverbNoise` knob entry),
+`PlateComb.OtherModesStayBitIdentical`, `PlateFamily.DecayLawAcrossTheFamily`,
+`ReverbQuality.TableBaseline_SixModes`, and the three `SpringCompare.*`
+tests. **Triage rule for any extra failure: re-run it in isolation.**
+Isolated pass = load flake (the parallel CPU-budget guards and
+`WaveChain.StateSaveRestorePreservesWaveFields` flake under full-suite
+load); isolated fail = real regression — stop and fix before shipping.
+Watch item: `ConvolutionReverb.ModTapSmoothingLaw` and
+`ConvolutionReverb.TwoFreshEnginesSameModLayer` have thrown NaN under
+parallel load while passing isolated (build #3, 2026-12-05) — a recurring
+reproduction points at an uninitialized/timing-sensitive path in the conv
+mod layer, not at load.
 
 ## Fixture set
 
@@ -136,45 +181,13 @@ confirm the "Running N tests" line is non-zero before trusting the result.**
 
 ## Suite size
 
-The suite grows with features — **604 tests as of the 2026-10-22
-Wave + Volume block pass** (commit `6813cb5`: `test/src/wave_tests.cpp`
-11 tests + `test/src/volume_tests.cpp` 9 tests; the node palette grew to
-8 kinds); **584 was the 2026-10-21 mod-click closeout** (commit `2b04a71`: `ConvolutionReverb.ModTapSmoothing-
-Law` + `ConvolutionReverb.TwoFreshEnginesSameModLayer` shared-baseline law
-tests in `test/src/convolution_reverb_tests.cpp`, alongside the tanh-frame
-`ModLayerClipClickHunt` + `ModClipDisabledIsBitExact`); 581 was the
-2026-10-21 conv strip-face closeout (commit `9a5c3c8`: `ProcessorTest.
-ConvIrLoadResetsTrimWindowAndTime` in `test/src/processor_tests.cpp` — the
-on-IR-load reset law (Start=0 / End=raw length / Time=1.00×) + the
-`convRawSeconds` state field — plus `ConvTrimScaleTest.CapIsRawLength-
-RoundedUp` in `test/src/effect_ui_scale_tests.cpp`; the conv Mod tests are
-now tanh-framed: `ConvolutionReverb.ModLayerClipClickHunt` + `ModClipDisabled-
-IsBitExact`). 575 was the 2026-10-20 conv settings/export tab closeout
-(commit `44a78ea`, the face rework); 560 was the 2026-10-20
-optimization-findings state-size closeout** (commits `728e144` + `9f34a3f`:
-8 `StateSize*` tests in `test/src/state_size_tests.cpp` — the DAW-host state
-footprint baseline, the ModelLibrary dedup shape, the gzip flag layer, and
-the v1-forward-compat restore — plus the shared `test/src/StateSizeBlob.h`
-flag-aware blob parser now used by the state/processor/pitch/gate tests). 552
-was the 2026-10-18 node-view bug-batch closeout (commit `72f48ea`: 4
-`ProcessorTest` positional-grid tests); 548 / 79 was the 2026-10-17 node-view
-bug-batch closeout (commits `0cb035e`–`22bbaf6`: 6 `StripGalleryParity` tests
-in `test/src/strip_knob_tests.cpp` — the strip==gallery exact-knob-set law in
-both directions + the ≤12 knob cap — and 5 `ProcessorTest.ConvIr*`
-preset-persistence tests); 530 / 78 was the 2026-10-16 node-view batch-3
-closeout (commit `5b9bdd9`: 8 `StripKnobPosition` tests in
-`test/src/strip_knob_tests.cpp` — the identity-scale law, position == raw for
-identity-stored Mix/In/Out, + per-kind drive round-trips); 530 / 78 was the 2026-10-16 node-view batch-2 closeout (7 StripKnob per-knob
-readout tests in `test/src/strip_knob_tests.cpp` + 2 AddAtSlot lane-gap tests
-in `test/src/add_at_slot_tests.cpp`); history: 487 after the 2026-10-15 R2 final cut; 493
-after the P2.1 plate density uplift; 503 after the full pass 1 + the
-`TypeScaffold` re-scope; 511 / 75 after the T-DAT-001 wave-3 closeout
-(2026-10-17, plate/probe suites + StandaloneStateAutosave stub); 512 / 75
-after the 2026-10-14 swappable-theme palette test; 521 after the 2026-10-18
-node-view closeout (9 NodeModel tests + `views/gallery/EffectParams.cpp`
-pulled into the compile)). On a failure or count mismatch, **never assert a
-stale total** — check the build RC and that the test names you expect
-actually ran.
+The suite grows with features — **1177 tests as of commit `3f497ad`
+(2026-12-05**, the UniMod + multi-family wave closeout; 1176 ran in the
+consolidated build #3 gate**)**. History lower bounds: 1024 at `2d0de5b`
+(2026-12-01), 511 through the T-DAT-001 era and the repo-organization
+reorg, 487 at the R2 final cut (2026-10-15). A count here is a lower-bound
+snapshot — **never assert a stale total on a red run**; check the build RC
+and that the test names you expect actually ran.
 
 ## juce-end-to-end supplement (2026-10-18, `f0b06d4`)
 
@@ -201,3 +214,9 @@ process race on socket teardown (unregistered message → `Response::fail`,
 TestCentre.cpp:97). The shipped
 plugin binary is untouched — only UiTestbed hosts the e2e port
 (`--e2e-test-port=`).
+
+`script/tileshot-batch.sh` renders all TileShot kinds in parallel (one Xvfb
+on a free high display, 8-way concurrency); TileShot is multi-instance-safe
+which is what makes the fan-out valid. TileShot processes exit with a
+pre-existing double-free **after** writing their PNGs — tolerate the abort
+when a shot run is only used for screenshots.
