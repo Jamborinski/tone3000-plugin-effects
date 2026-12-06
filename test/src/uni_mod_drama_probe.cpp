@@ -1,5 +1,5 @@
 // UniMod drama probe (2026-12 ear-pass: "I can hear the effect but it's more
-// subtle than I would expect"). MEASUREMENT harness for the Uni-Vibe
+// subtle than I would expect"). MEASUREMENT harness for the Uni-Mod
 // character: notch trajectory over the LFO cycle, throb depth, LDR swing vs
 // the S1 Table-1 calibration, per-stage contribution, and the feedback
 // mapping audit. Diagnostic tests print sweep tables (house style: the hunt
@@ -463,7 +463,7 @@ TEST(UniModDramaProbe, FeedbackLoopAudit) {
 // that started this pass -- "I can hear the effect but it's more subtle than
 // I would expect" / "at the default feedback of 0% the effect is barely
 // noticeable" -- must not be able to regress silently: these pin the tuned
-// Uni-Vibe character with thresholds taken from the measurements below.
+// ensemble character with thresholds taken from the measurements below.
 // All numbers are the tuned engine at the defaults (speed noon ~1 Hz,
 // intensity 0.65, swirl 0.25, match 0.5, drive 0 for the linear response
 // probes), measured 2026-12 with kChorusDryMax = 0.6, kLegAlpha = 0.90,
@@ -483,7 +483,7 @@ TEST(UniModDrama, NotchDepthAndSweepAtDefaults) {
             << t.sweepRatio << " notches=" << t.maxCount << std::endl;
   EXPECT_LE(t.deepestDb, -20.0)
       << "deepest notch shallower than -20 dB -- the swept notch no longer "
-         "reaches stock-Uni-Vibe depth (Keen: stock 2nd notch ~12 dB, mods "
+         "reaches stock-unit depth (Keen: stock 2nd notch ~12 dB, mods "
          "-20 dB)";
   EXPECT_GE(t.sweepRatio, 8.0)
       << "notch sweep range under 8:1 -- the LFO no longer walks the notch "

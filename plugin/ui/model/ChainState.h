@@ -226,7 +226,7 @@ struct ChainItem {
   double studioChorusPan = 0.5;        // 0..1 pan
   double studioChorusDelay = 0.50;     // 0..1 -> 2..35 ms (log) base/centre delay
   double studioChorusHpf = 0.0;        // 0..1 -> 20..500 Hz (log) wet HPF (0 = bypass)
-  // Uni-Mod (EffectKind::UniMod): Uni-Vibe-style opto phase modulation. All
+  // Uni-Mod (EffectKind::UniMod): ensemble-style opto phase modulation. All
   // params normalised 0..1 (mirrors ChainBlock.h defaults).
   double uniModSpeed = 0.5;         // 0..1 -> 0.05..7.6 Hz LFO rate
   double uniModIntensity = 0.65;    // 0..1 LFO depth into the lamp drive

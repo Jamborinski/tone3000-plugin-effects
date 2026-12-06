@@ -1,6 +1,6 @@
-// UniMod: the Uni-Vibe-style opto phase-modulation engine (grey-box, from
-// published prior art -- DAFx-19 Uni-Vibe paper, Geofex 'Technology of the
-// Univibe', Parker & D'Angelo vactrol law). Clean-room implementation; these
+// UniMod: the ensemble-style opto phase-modulation engine (grey-box, from
+// published prior art -- DAFx-19 paper 31, a Geofex technology article on the
+// optical ensemble pedal, Parker & D'Angelo vactrol law). Clean-room implementation; these
 // guards pin the mechanical guarantees (the sonic character is an A/B job).
 //
 //   UniModTest  parameter clamping + the mode/preset API, the speed law,
@@ -220,7 +220,7 @@ TEST(UniModTest, ModeNamesPresetsAndModeChanged) {
   EXPECT_TRUE(UniMod::modeChanged(a, b));
 }
 
-TEST(UniModTest, SpeedLawSpansTheUniModRangeWithNoonNearOneHz) {
+TEST(UniModTest, SpeedLawSpansTheOriginalRangeWithNoonNearOneHz) {
   EXPECT_DOUBLE_EQ(UniMod::speedToHz(0.0), UniMod::kSpeedFloorHz);
   EXPECT_DOUBLE_EQ(UniMod::speedToHz(1.0), UniMod::kSpeedCeilHz);
   const double noon = UniMod::speedToHz(0.5);
@@ -369,7 +369,7 @@ TEST(UniModTest, NeutralPresetStaysNearTheDryPath) {
   const double level = std::sqrt(enOut / enIn);
   // The static dark-cell phase stack rotates the low end heavily (measured
   // group delay ~24 ms at the best correlation lag) -- that colouring IS the
-  // Uni-Vibe character, so "near the dry path" is measured at the best lag
+  // ensemble character, so "near the dry path" is measured at the best lag
   // via the house group-delay helper, not at lag 0.
   const int lag = bestCorrelationLag(out.l, in, 9600, 30000, 4000);
   double dotL = 0.0, enOL = 0.0;

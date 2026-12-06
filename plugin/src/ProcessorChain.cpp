@@ -1671,7 +1671,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
         studioChorusPan = 0.5;
     double studioChorusDelay = 0.50, studioChorusHpf = 0.0;
 
-    // UniMod (EffectKind::UniMod) -- Uni-Vibe-style opto phase modulation.
+    // UniMod (EffectKind::UniMod) -- ensemble-style opto phase modulation.
     // All stored 0..1; defaults must match UniMod::Params defaults.
     double uniModSpeed = 0.5, uniModIntensity = 0.65, uniModSwirl = 0.25;
     double uniModDrive = 0.5, uniModMatch = 0.5, uniModTone = 0.5;

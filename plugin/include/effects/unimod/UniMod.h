@@ -5,10 +5,10 @@
 #include <cmath>
 
 /**
- * UniMod: a Uni-Vibe-style opto phase-modulation effect ("Uni-Mod"), a
- * grey-box model built from published prior art (DAFx-19 'Digital Grey Box
- * Model of the Uni-Vibe Effects Pedal', Geofex 'Technology of the Univibe',
- * Parker & D'Angelo DAFx-13 vactrol resistance law). Clean-room: the
+ * UniMod: an ensemble-style opto phase-modulation effect ("Uni-Mod"), a
+ * grey-box model built from published prior art cited by author/year/paper-id
+ * only (DAFx-19 paper 31, a Geofex technology article on the optical ensemble
+ * pedal, Parker & D'Angelo DAFx-13 vactrol resistance law). Clean-room: the
  * constants are tuned here, nothing is copied from any existing repo.
  *
  * Signal chain (per channel, wet only -- the chain does the dry blend):
@@ -64,7 +64,7 @@ class UniMod {
 
   // Speed law: rateHz = kSpeedFloorHz * pow(kSpeedRatio, pow(s, kSpeedCurve)).
   // kSpeedCurve is tuned so noon (s = 0.5) lands at ~1 Hz while the ends hit
-  // the 0.05..7.6 Hz Uni-Vibe range exactly.
+  // the original's 0.05..7.6 Hz range exactly.
   static constexpr double kSpeedFloorHz = 0.05;
   static constexpr double kSpeedCeilHz = 7.6;
   static constexpr double kSpeedCurve = 0.746;

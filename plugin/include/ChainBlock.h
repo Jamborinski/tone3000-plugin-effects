@@ -679,7 +679,7 @@ struct ChainBlock {
             studioChorusTone, studioChorusInput, studioChorusOutput,
             studioChorusPan, studioChorusDelay, studioChorusHpf};
   }
-  // UniMod (EffectKind::UniMod): the Uni-Vibe-style opto phase-modulation
+  // UniMod (EffectKind::UniMod): the ensemble-style opto phase-modulation
   // block (see effects/unimod/UniMod.h). All params normalised 0..1.
   // ORDER MUST MATCH UniMod::Params (positional).
   double uniModSpeed = 0.5;       // 0..1 -> 0.05..7.6 Hz (log-ish, noon ~1 Hz)
