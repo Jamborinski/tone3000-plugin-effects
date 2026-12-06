@@ -5,7 +5,7 @@ description: How the plugin produces real stereo from its one-channel-per-lane c
 tags: [stereo-width, spread, lane-desync, haas, chain]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-27T00:27:56.399Z
+    at: 2026-12-06T06:54:19.032Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h

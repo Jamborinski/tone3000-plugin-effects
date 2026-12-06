@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:99fb04a4d74655a6fc316a85caa5d5c190db489fd3b0d359619c794dfe7e3273",
+  "pageVersion": "sha256:77325d1715131fc4c80fb1782e653bd8fb51de2f58cd2c718abc65a8805b0257",
   "claims": [
     {
       "id": "claim_9241ac25b2e44f7e8852076d1653d9c7",
-      "statement": "The Noise knob (0-100%, default 0%) blends dither between fully shaped (one-pole high-passed white, kShapeA = 0.1, ~18 dB in-band floor drop) and full TPDF; the 100% end is IEEE-exact and test-locked bit-identical to the original TPDF path; Noise is a pure user parameter — the Vint latch no longer writes it in either direction (2026-12 removal, invariance pin holds the setting across latch toggles).",
+      "statement": "The Noise knob (0-100%, default 0%) blends dither between full TPDF (100%) and the original fully-shaped one-pole high-passed white dither (kShapeA = 0.1, ~18 dB in-band floor drop) — but since the 2026-12-05 noise-off user-spec wave, knob = 0 is OFF in truth: WetDelayBuffer gates the whole dither term to exact 0.0f when noise <= 0 (the pre-gate shaped-dither fallback leaked a seed-dependent RNG hiss bed — measured seed-diff up to 1.94e-3 at 8-bit detents, 2.98e-8 at 24-bit — despite comments calling knob=0 the 'clean floor'; there is no matched-dither LP stage in this engine, unlike Rack Reverb's). The noise>0 path is bit-identical to pre-gate (FNV-64 render checksums match on all 16 knob>0 rows) and the 100% end stays IEEE-exact and test-locked to the original TPDF path. Noise is a pure user parameter — the Vint latch no longer writes it in either direction (invariance pin holds the setting across latch toggles). Guaranteed by RackDelayTest.NoiseKnobOffGeneratesNoNoise (rack_delay_tests.cpp:2247): seed-A vs seed-B renders bit-identical at knob=0 across 4 detents × {hi-fi, vintage} plus a knob-alive guard; fails-pre-fix on all 8 rows (drives WetDelayBuffer directly via the seeded constructor — no setDitherSeed hook exists here). Testing lesson from the wave: the first probe rendered a single 24000-sample call, but processStereo clamps per call to the prepared block cap — pins must render through the house kBlock loop or they only observe the pre-echo region. Two dither-era tests (NoiseZeroLowersInBandFloor, DefaultParamsProduceCleanFloor) were upgraded to exact-zero EXPECT_EQ assertions.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+          "version": "repo-file-v1:sha256:b9766209a432bddc30d04fb9cf651aa27717e78acc28e0e66b00c3c21a3c1e3c"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
         }
       ]
     },
@@ -26,11 +26,11 @@
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+          "version": "repo-file-v1:sha256:b9766209a432bddc30d04fb9cf651aa27717e78acc28e0e66b00c3c21a3c1e3c"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
         }
       ]
     },
@@ -40,7 +40,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/WetDelayBuffer.h",
-          "version": "repo-file-v1:sha256:3b3b09093791a0dc3be40330dcd161e4e261550f3657c4feb1badaf377dc78da"
+          "version": "repo-file-v1:sha256:d88ba7b6bca3a1d023f4167109c8c5281c83ca6b0f49c3ed3d4332cccb61786f"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+          "version": "repo-file-v1:sha256:b9766209a432bddc30d04fb9cf651aa27717e78acc28e0e66b00c3c21a3c1e3c"
         }
       ]
     },
@@ -64,7 +64,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:9447b5703d3f4a7120b49bcd6de60cf2301ef2fc6869b6e74f72fc933bd4d28b"
+          "version": "repo-file-v1:sha256:12c2358ab478b751a5a40e16fa3931d87a88be0a287aaa53bd5f5687601856c1"
         }
       ]
     },
@@ -78,7 +78,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+          "version": "repo-file-v1:sha256:b9766209a432bddc30d04fb9cf651aa27717e78acc28e0e66b00c3c21a3c1e3c"
         }
       ]
     },
@@ -88,7 +88,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+          "version": "repo-file-v1:sha256:b9766209a432bddc30d04fb9cf651aa27717e78acc28e0e66b00c3c21a3c1e3c"
         }
       ]
     },
@@ -102,7 +102,7 @@
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
         }
       ]
     },
@@ -112,11 +112,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
+          "version": "repo-file-v1:sha256:bc69a7b8b2faecd4500e2ce7a99520707fdce375b43169abec11930ac2ceb647"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
         }
       ]
     },
@@ -126,7 +126,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/WetDelayBuffer.h",
-          "version": "repo-file-v1:sha256:3b3b09093791a0dc3be40330dcd161e4e261550f3657c4feb1badaf377dc78da"
+          "version": "repo-file-v1:sha256:d88ba7b6bca3a1d023f4167109c8c5281c83ca6b0f49c3ed3d4332cccb61786f"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
@@ -144,17 +144,17 @@
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:a09169db6754760d2222637c726bde5a4bb3d6bf1958b811e7addc490873b5ce"
+          "version": "repo-file-v1:sha256:b9766209a432bddc30d04fb9cf651aa27717e78acc28e0e66b00c3c21a3c1e3c"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

@@ -4,7 +4,7 @@ title: "Audio path: chain domain, lanes, block types"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-30T20:50:37.708Z
+    at: 2026-12-06T06:54:19.032Z
 sources:
   - id: openwiki-source-1b69ab64c1d4a1a653d87502
     resource: repo://plugin/include/ChainDomain.h

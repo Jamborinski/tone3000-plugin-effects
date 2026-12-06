@@ -1,38 +1,42 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:16a4e59c4f6a4d8a43d6af7ac73add2667bb723eaad50a5f597ccae7490142e8",
+  "pageVersion": "sha256:b2ea1c009dd9b33b57584f8a8b96051860431cf3b029e8406a7d995a38c7d68d",
   "claims": [
     {
       "id": "claim_3705af0001744e5d98603553b1452b88",
       "statement": "The chain runs each effect block as two 1-channel instances (one per L/R lane), so real stereo requires a per-lane desync hint rather than a cross-feed gain.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L801-L815",
-          "version": "repo-lines-v1:sha256:9933f6ff97be38cd096594fe0345f02c1d3cd4ae1f67e8a8eb533f85b8321046:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNjU3OTZkZjBjMmYyN2JkMjdlYTk3ZjdiMmZmNzhiNDU2Y2NmZDE2YzNhYTM3YzliMDk2OGY1N2EyZWQyZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ZTgwNzE5NTg5ZGVhNzY2NmNiMTdjNTA1NTU2NDA0ZjEwN2MwMzI1OWQ2NWFkMzA2ZjU3N2RlNzQ1YTRjZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhlNDBmYTY2ZTY4NjgwNGZmY2Q2ZmM0OGJmYzgzN2E0NWVkZDYxMDkxZWJlYjJjMDM5NDQzZjZkNDJhZWIyOGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZjc2YmZiY2VhZDg3OGMwNTA5ODY3MGQ4YTAzNDYyMGYzNDIyMmI2MzE4NjYyNTdiNjA5ZjRhZTI3OWIyZDMifQ"
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L1820-L1830",
-          "version": "repo-lines-v1:sha256:a507bb9525b4a8e3a4cfb5b4412b66c233b221728b6f567c03b3586082090189:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MTU3ZTU2MzI0NzhkMGEyOTM0NWQ5OTE4ZTIxNjExMmNlMTVhN2IxYmEzOGJhYzE3YWY5ZjFjZmNlZjY0OTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2OWRlMTE2YWExOTRlZDE0Y2ZhNzE4OGEwYmYyMGE4ZWU5YjA2OGM0ZmZjOWQ1M2M5MGVhZjU1ZTI5NTM5MDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZjOWU0Yjg1NTQ4Y2VmYzViNDIzOGI1MTliMWJkMTU0NmVlMGI2NmRmYzI1NDFiNGRmMmQxZTY1NjM1ZjU1NmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiZWYwZGI5Njk1NjIyMGQ2NGFlMWI5M2Y3NjU3YWNiOTBlM2ZmOTY1OWNkOGI4YmQ2MjEyYjQ4YTk4MWI1MzIifQ"
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:0e715aedf4e342e05d9759d73d7b12cd346185228fd71c1ecfc940e31e0307b9"
         }
       ]
     },
     {
       "id": "claim_6bf6f72b3dc74b89bc5d679cda073793",
-      "statement": "ChainBlock::setSpreadLane(lane) stamps the lane hint into all 10 spread-family members: delay, chorus, tremolo, bbdDelay, oceanReverb, springReverb, studioDelay, reverb, retroReverb, and conv; each effect's setLane stores lane_ = (lane > 0) ? 1 : 0.",
+      "statement": "ChainBlock::setSpreadLane(lane) (ChainBlock.h:1185-1203) stamps the lane hint into all 18 spread-family members: delay, chorus, uniMod, tremolo, bbdDelay, tapeEcho, juneChorus, bbdChorus, rackDelay, oceanReverb, springReverb, studioDelay, reverb, retroReverb, studioCompressor, studioReverb, and conv; each effect's setLane stores lane_ = (lane > 0) ? 1 : 0. (The member list grew from 10 to 18 as the effect families were ported in 2026-11/12.)",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L805-L816",
-          "version": "repo-lines-v1:sha256:8263137b90c5de84d73856872afba33d66ffb604053e61f2cdb167436353915b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MmNmN2M2MzgzY2E4M2IyYzM1NTNiYWZkZGQ5YjE1OWI2YWQxNDM5YmE0MjQ3MzUzMjRkMDJhNTJjOWY3MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzOGFkMjZmNDA3ODk0MDQ5NDYyM2ZkZTU1YmM1NzIyZjMyM2JiZmI1MDllNDY0ZDI1ZmExODA3ZThlYmNiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjNWNkZjRkMGI4ZTc5NDM3YzQxOGQyMmM1MzFmMjYzM2U3ZjVkNDZlMjIwYmNhMTNlZTZiZDc2NThmYmE5YmQifQ"
+          "resource": "repo://plugin/include/ChainBlock.h#L1185-L1203",
+          "version": "repo-lines-v1:sha256:00ef771c03691d5d7a74072969adc0f29c251074764efcf3e8ff31df43304b8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MmNmN2M2MzgzY2E4M2IyYzM1NTNiYWZkZGQ5YjE1OWI2YWQxNDM5YmE0MjQ3MzUzMjRkMDJhNTJjOWY3MGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYzOGFkMjZmNDA3ODk0MDQ5NDYyM2ZkZTU1YmM1NzIyZjMyM2JiZmI1MDllNDY0ZDI1ZmExODA3ZThlYmNiZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBjNWNkZjRkMGI4ZTc5NDM3YzQxOGQyMmM1MzFmMjYzM2U3ZjVkNDZlMjIwYmNhMTNlZTZiZDc2NThmYmE5YmQifQ"
         }
       ]
     },
     {
       "id": "claim_6c8505820f3741b8a4d649b12bc00a4e",
-      "statement": "BBD produces 1-ch stereo via a Haas sample offset: the L and R lanes read the delay line +/-haasOff samples apart (kMaxHaasSamples*width).",
+      "statement": "BBD produces 1-ch stereo via a Haas sample offset: the L and R lanes read the delay line ±haasOff samples apart (haasOff_ = kMaxHaasSamples·width, ~0.5 ms max L/R split, BbdDelay.cpp:137). Lane 0 (L) reads haasOff samples EARLIER in the line (delay + haasOff) and lane 1 (R) haasOff samples LATER (delay − haasOff); both stay causal because DelayKernel::read clamps the total offset (:192-194).",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L118-L125",
-          "version": "repo-lines-v1:sha256:8a83ecba10a0ee095eed9c106e0cf65998477410b9401e5f79c681018a11cf84:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMzZWFhNGM1ZGMzYzlmMDA3OWY3OWNhYjAxOWY5NWViY2VjNGJhMTFiN2MxYjQ5ZWNlZWViZjVkNjc5NmQwOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzVkMDRhZTVhODk5OTBjZDdkNmI1YWM2ZjY0NWQ3M2Y2ZjQ5MWEyNDY1OWMwMjBiMTRiZDFjNTdmY2M3ZmJkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTcyNDgwNWZhNDg5MzEzYjBlNGQxNDZiNjNjMmNiYThkMGU5Y2EyMzI4MmFhNTU5YjRiOTI0M2NlMGQ0YTllOSJ9"
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L132-L137",
+          "version": "repo-lines-v1:sha256:64e101db0f8f34e16fd7a7147a08c5a5700908641ddb8060b29b782de033f5b9:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQyOWIzYzNhZDQ5MGE1YWVhZmZiOTRhNDNjM2IwYTA0ZjI4YWYxZjM3ZjM2YzNmN2I4NDBkNGE2MWQzNGQwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWIzYTU3MTE0NDExNTU2NTQ3OGUzMDliZjAxYzlhYjA1MzRmZDcyNzYwNjkyNzQ3YjU1ZWZlNDJkZjAxOWRiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2JjMzhhMmE1Y2ViMWFmNWRjOWM4M2E4NDRlNDViMDdjYzJhMDA1NGU4YjRiZTZjYWE2NzZhMGZlNDljYmM1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWZiZGMwZmEwZTBjZGZiYzc2MTVhMTE0ZjM5NTRmMGE1NTgyM2ZmNzQxOGEyZjE2YjgyZTI4NmE0NjU5Y2Q2NCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L192-L194",
+          "version": "repo-lines-v1:sha256:b1541bd658a62b32267c7422bcc733181afe6523a436f123963c0c5883b1b476:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmNkZDIyNTMxYjdhY2IxOWViYWE5OTcxOGMwNGM3ODk1Y2ZjOGEyOWIwYTc5M2Y2NDhmYmE4OGM0YmE4M2RmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjYwNzUwOTE5NjY0MDVmMGExMGZmYjk3OGU3YWE4OGEzNWI1YTM3ODYxZTc0MzRlZDY1MmEwOTNlM2ZhZWM2ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzBjN2IzMzkwZTdjYzMxOGU1OTk0YTNkNjI1M2I3ZGM1OWI5MTUzMmJjYzQ0MzZlNTVhNjZlNThjNDc1NmZlYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjM0ZGY0NjE0NjcxMDE4NDk2N2E5MTEwMmZhZmQ2OTdmY2M1NGJkMTI5ZTcxMzJhM2M5ZjU0ZmE3ZTZlMzYwNSJ9"
         }
       ]
     },
@@ -41,11 +45,11 @@
       "statement": "Conv Reverb uses a per-lane Haas mechanism (a lane_ hint + a small dedicated Haas ring) to offset the two 1-ch lanes.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/conv/ConvolutionReverb.h#L455-L462",
+          "resource": "repo://plugin/include/effects/conv/ConvolutionReverb.h#L463-L470",
           "version": "repo-lines-v1:sha256:95465d181166bb2f9837f37f06474273ee24729c646cc24779e407a428851aac:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjU0MjJiYjJmNDk2ZDY4ZTFkNGNjMDFhMTRhNWJlNWFiNzY1MjQ3M2I1ZTQ1OTdkM2JjYzk2ZjQ4NzQ4ZTU3ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjFhOTVlMWM2OTU0NGVmODUzMzU5Y2U4NDIwNDM5OTJiOGQ0MTAxMjU5Nzc3MzU0MDBlOGE1ZDFiNjEzMWY0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzI0ZTM2MjA1Yzk5ZDMyN2ZhMjBlYjgxZmZmNjIyNDQxZTViYjU1ZWNjYTgzOWY3MjhmMTQwZWExNDUwYzJiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTI5OTY2NWY5ZjQ4M2Y0YWMwMTZkMzRjMWUyODIwZTA2MTZlODBlMmQ3NmI0OTM5MjBkOGRmNWFhOTM1ZDc1MCJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp#L559-L559",
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp#L570-L570",
           "version": "repo-lines-v1:sha256:55de477a6c5ab3795dfdb92be230c1f6b15981a472e67b156e0888428ea64e85:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTVkZTQ3N2E2YzVhYjM3OTVkZmRiOTJiZTIzMGMxZjZiMTU5ODFhNDcyZTY3YjE1NmUwODg4NDI4ZWE2NGU4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTVkZTQ3N2E2YzVhYjM3OTVkZmRiOTJiZTIzMGMxZjZiMTU5ODFhNDcyZTY3YjE1NmUwODg4NDI4ZWE2NGU4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDE4YzE2NTBlNGIxNzNkY2QyNDIyM2U2MjhlNTA3OWRlYTkyZGE4MjUwNmMzNGY5YWZhZTllN2FmN2NkNDYzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGE1NDI5NjIxNzY2Y2RjNmY2ZTA4YjZkNjJlZWViOTEzM2E1MTUwZmIyMDRiMmVhMjg2ZGRiYzdhMzIwYjM4NSJ9"
         }
       ]
@@ -59,7 +63,7 @@
           "version": "repo-lines-v1:sha256:21bceb2e742b8766e7914eda1c7e2e59a27291c7d72233400d886ec15dec8fce:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODc5MjQ3ZGYyMzgyZmEzMmY4NmFlZDdjMDg3OTI0OGJjMDI4YWRjMjIwODg3YjkxNTA5ZjA2MjdhODIyZGFhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDE0MjJjZWQ5NjM1OWZiZmNhZDg5MzBiYTQ4MjQwNTc5OTM4YzE3OTc5YWY2OTY2YzY4MjlkOTc3OTY0MjJmYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDM2ZmNlODY0OGI2NDc1YjQ4YTY2YmZlYzc4YzQ1MWU1ZDFkZGNjOThiYmIyMGFiNWMzNzZiZDdhYWYzMjViMiJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp#L129-L129",
+          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp#L134-L134",
           "version": "repo-lines-v1:sha256:791b9d0a518ebdb3631f5fb011b59aab23978356b7f4c484d46cf5498da28b6e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzkxYjlkMGE1MThlYmRiMzYzMWY1ZmIwMTFiNTlhYWIyMzk3ODM1NmI3ZjRjNDg0ZDQ2Y2Y1NDk4ZGEyOGI2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzkxYjlkMGE1MThlYmRiMzYzMWY1ZmIwMTFiNTlhYWIyMzk3ODM1NmI3ZjRjNDg0ZDQ2Y2Y1NDk4ZGEyOGI2ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTRjODFjNGIwY2ExMGNkZjU5Y2NiZWJhNTMwNDNlZWIyNDg2YzlmZWY4N2Y5ZTc5NTY5NzY5Nzk2OTFlNmI1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmYyZDM1MmNhOTUwNWUwYzcyMGQzMWExOTUxNzc2OWM5YmVlMTI0NDcxYmI5NzYzYjNhYWIzNzk4NGI1YmQzZSJ9"
         }
       ]
@@ -69,7 +73,7 @@
       "statement": "Ocean Reverb's setLane is a 2-channel per-pair pan mechanism, so it is a no-op in 1-ch-per-lane mode and only produces real stereo on a true 2-channel input.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h#L85-L85",
+          "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h#L84-L84",
           "version": "repo-lines-v1:sha256:d6e94a188c50ee0c30a3824aa286942ac915f4feb10e4243bca524053f793964:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZlOTRhMTg4YzUwZWUwYzMwYTM4MjRhYTI4Njk0MmFjOTE1ZjRmZWIxMGU0MjQzYmNhNTI0MDUzZjc5Mzk2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZlOTRhMTg4YzUwZWUwYzMwYTM4MjRhYTI4Njk0MmFjOTE1ZjRmZWIxMGU0MjQzYmNhNTI0MDUzZjc5Mzk2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjQ3YzhhNzM4MGZhZGRkZmEyZDYwYTg0MjU4NjA2Mjg3OWRiMjc1NjJmMmMwNjIyZTU0MzYwZmM1NDJjYjU1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTBkYzQwZGY4YzU4MDhlODllMWY2ODNkNTIzNzI2ODA0NTk4M2VmN2Q0OWI3NzNjNTVjMmI4YmIzZTZkNDQ4MyJ9"
         },
         {
@@ -81,6 +85,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-27T00:27:56.399Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

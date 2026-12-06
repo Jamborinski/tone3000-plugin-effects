@@ -40,7 +40,7 @@ sources:
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T06:54:19.032Z
 ---
 
 # Node view: the signal-line grid

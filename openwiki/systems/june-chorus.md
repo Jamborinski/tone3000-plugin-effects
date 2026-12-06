@@ -5,7 +5,7 @@ description: The June Chorus dual-voice chorus block — per-voice circular-dela
 tags: [june-chorus, chorus, dual-voice, modulatory, node-strip]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-03T19:42:21.606Z
+    at: 2026-12-06T06:54:19.032Z
 sources:
   - id: openwiki-source-3298ff36d854c63ed1ba12d5
     resource: repo://plugin/include/effects/junechorus/JuneChorus.h

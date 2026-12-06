@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a536d4247ddf9d052000aa5b2d7ca60b307b3d55efc8a7a33f41212f35e0e735",
+  "pageVersion": "sha256:1fa7bb381e6e99e32c98e58fe7152dc9e347e51c475732317e72cc07861879d1",
   "claims": [
     {
       "id": "claim_1c8ee81acc714a46bb58c2c26521a2ea",
@@ -84,11 +84,11 @@
     },
     {
       "id": "claim_b0da3361079e414a8402f0bd12abeab6",
-      "statement": "In the node strip, June Chorus is the only 7-column x 2-row face (kMaxKnobs = 14, the juneChorusStrip && n == 14 branch placed before the generic n >= 12 path) with the strip height grown by a juneBand so row 2 fits, and the M1/M2 voice toggles reuse the strip's tapA_/tapB_ buttons wired to chorus1Enable/chorus2Enable.",
+      "statement": "In the node strip, June Chorus keeps a dedicated 7-column x 2-row face (kMaxKnobs = 14) handled by the juneChorusStrip branch in layoutStripKnobs — the `(juneChorusStrip || bbdChorusStrip) && n == 14` case at NodeView.cpp:2891, placed before the generic n >= 12 / perRow=7 path — with the strip height grown by a juneBand so row 2 fits, and the M1/M2 voice toggles reusing the strip's tapA_/tapB_ buttons wired to chorus1Enable/chorus2Enable. It is no longer the ONLY multi-row face: later waves added per-kind strip layouts sharing the same machinery — BBD Chorus (shares the n == 14 branch), Studio Chorus (2x7), Studio Comp (2x9), Rack Reverb and Rack Delay (9 + 9 perRow branches), and Uni-Mod (2x6 with a 4-button toggle row for Chor/Vib, ÷2, Fat).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:c094fe7c3ac561cf34151a8d2dc96e09202b808aa742e4d1c55fa9ca47fbe6aa"
+          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
         }
       ]
     },
@@ -98,7 +98,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:5e2537bfd55ed9d0d965e33a284f86cbbc0a0eeb15f316262b1f5788e7a87ff1"
+          "version": "repo-file-v1:sha256:a058065cb1bd1050d13f417a4ef1684280ee75c6a409833585a48c73d4c7cfb9"
         },
         {
           "resource": "repo://research/icons/juneChorus.svg",
@@ -109,6 +109,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-03T19:42:21.606Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

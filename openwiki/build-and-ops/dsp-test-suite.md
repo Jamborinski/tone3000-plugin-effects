@@ -8,6 +8,8 @@ sources:
     resource: repo://docs/tickets/juce-e2e-suite-draft.md
   - id: openwiki-source-c80500302f4c953f647993ed
     resource: repo://docs/tickets/plate-dat-rebuild-draft.md
+  - id: openwiki-source-3fd56d4ac6cdcd53aebd94bb
+    resource: repo://plugin/src/effects/rackreverb/reverbbuffer.cpp
   - id: openwiki-source-2967745298cd95aee61b0fdb
     resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
@@ -58,10 +60,10 @@ sources:
     resource: repo://test/src/uni_mod_drama_probe.cpp
   - id: openwiki-source-e64abcf08d0a00570997e629
     resource: repo://test/src/uni_mod_tests.cpp
-generated: { by: "pi", at: "2026-12-06T03:53:03.635Z" }
+generated: { by: "pi", at: "2026-12-06T06:54:19.032Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T03:53:03.635Z
+    at: 2026-12-06T06:54:19.032Z
 ---
 
 # DSP test suite (DspTests)
@@ -118,7 +120,9 @@ whose default-tier weight exceeds a ~30 s bin target pack at TEST granularity
 TESTs — and `AllParamsSweep` since the fix wave, whose 21 per-kind
 `SweepKind*EveryParamIsLive` tests pack individually). Bins are LPT-packed
 (longest unit into the lightest bin) from the measured per-test weights of a
-sequential run. Current plan (2026-12-05 fix wave): 1193 tests / 825.1 s
+sequential run. Current plan (2026-12-05 fix wave; the noise-off wave's two
+light seed-invariance pins land in an already-heavy bin, plan weights
+unchanged): 1195 tests / 825.1 s
 summed / 301 units → bin 1 = 202.5 s (the single indivisible
 `SweepKindRackReverbEveryParamIsLive` unit — the 21-mode full-coverage sweep —
 sets the wall floor) + 5 bins at ~124.5 s. The pre-fix-wave plan was 6 ×
@@ -174,17 +178,20 @@ per-effect guard families:
 
 | Effect | Test file(s) | TEST count (2026-12-05, post fix-wave) |
 | --- | --- | --- |
-| Rack Delay | `rack_delay_tests.cpp` | 70 |
+| Rack Delay | `rack_delay_tests.cpp` | 71 |
 | Studio Chorus | `studio_chorus_tests.cpp` | 40 |
 | BBD Delay | `bbd_delay_tests.cpp` | 43 |
 | UniMod | `uni_mod_tests.cpp` + `uni_mod_drama_probe.cpp` | 30 + 8 |
-| Rack ReVerb | `rack_reverb_tests.cpp` | 27 |
+| Rack ReVerb | `rack_reverb_tests.cpp` | 28 |
 | Studio Delay | `studio_delay_tests.cpp` | 16 |
 | BBD Chorus | `bbd_chorus_tests.cpp` | 25 |
 
 (Counts moved during the 2026-12-05 split + fix waves: UniMod +2 from the
 level-law split, BBD Delay +8 and BBD Chorus +13 from the per-knob splits,
-Rack ReVerb +1 from `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents`.)
+Rack ReVerb +1 from `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents`, +1
+from `RackReverb.NoiseKnobOffGeneratesNoNoise` (the noise-off user-spec
+wave), Rack Delay +1 from `RackDelayTest.NoiseKnobOffGeneratesNoNoise`
+(the same spec applied to rackDelayNoise).)
 
 `uni_mod_drama_probe.cpp` is the house diagnostic-probe style: sweep tables
 go to `std::cout`, the asserted drama guards pin the tuned character
@@ -294,7 +301,9 @@ the default run gated 1127 (1122 pass + 5 standing EMT140 skips), and the
 skips): five aggregate long-runners became per-case TESTs (−5 old names,
 +42 new — see the convention below) plus one new convolution guard from the
 IR wave. The **fix wave (2026-12-05, task #32)** emptied the known-bad tier:
-the default run now selects **1193** (1188 pass + the same 5 EMT140 skips) —
+the default run now selects **1193** (1188 pass + the same 5 EMT140 skips),
+and the 2026-12-05 **noise-off wave** lifted it to **1195** (all green: both
+new `NoiseKnobOffGeneratesNoNoise` pins pass) —
 arithmetic: 1166 pre-wave default (1165 split-wave baseline + the conv-wave
 `ClickyCombIrGapsAreSilence` pin; the quarantined aggregate was never in the
 default tier) + 21 per-kind `SweepKind*EveryParamIsLive` (replacing the one

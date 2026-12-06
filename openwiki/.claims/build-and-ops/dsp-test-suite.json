@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:41681f08e1f9ae4b90eebfb989fe1ec3720d5eb19b66456270e02cd2cf3869ed",
+  "pageVersion": "sha256:949de6599debea080eee7c5211c6d6c5c2915c4bade9bb370663dbac4fefb8eb",
   "claims": [
     {
       "id": "claim_4a29e18e4d66480f81119a31014b07b0",
@@ -144,11 +144,15 @@
     },
     {
       "id": "claim_b515dcba9d79448ab04e9494b27e1c88",
-      "statement": "test/src/rack_reverb_tests.cpp is the Rack ReVerb guard suite — now 27 TESTs in two suites (RackReVerb 23, RackReverb 4). It keeps the seven bit-identity gate tests (each level 0 sample-identical to the base engine), DumpModeIrs (setDitherSeed(12345u) determinism), DumpDarkTankSweeps, PlateT60Swell, VintHissStaysLowAcrossKnobMove, ModeRmsWithin2Db, VintLatchReseedsFidelityParams (Vint toggle reseeds rate48/bits/noise/hp; Hifi is the default state), and RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence (the param-level contract pin for the dead-24k-button fix, with a negative control driving the pre-fix write rule through the real setBlockParam path). Added by the 2026-12-05 fix wave: RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (:1016) — the sweep's old 'dead RackReverb:rackReverbNoise knob' verdict was re-derived as wired-but-sub-floor at the default 24-bit detent by construction (ditherAmp = 0.5/levels ≈ 3e-8); the seeded pin measures the per-detent blend table 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit. Engine untouched.",
+      "statement": "test/src/rack_reverb_tests.cpp is the Rack ReVerb guard suite — now 28 TESTs in two suites (RackReVerb 23, RackReverb 5). It keeps the seven bit-identity gate tests (each level 0 sample-identical to the base engine), DumpModeIrs (setDitherSeed(12345u) determinism), DumpDarkTankSweeps, PlateT60Swell, VintHissStaysLowAcrossKnobMove (runs knob-ON by design since the noise-off wave — the hiss assertion needs dither alive), ModeRmsWithin2Db, VintLatchReseedsFidelityParams (Vint toggle reseeds rate48/bits/noise/hp; Hifi/vintage-off is the default state), RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence (the param-level contract pin for the dead-24k-button fix, with a negative control driving the pre-fix write rule through the real setBlockParam path), RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (:1016) — the sweep's old 'dead RackReverb:rackReverbNoise knob' verdict re-derived as wired-but-sub-floor at the default 24-bit detent by construction (ditherAmp = 0.5/levels ≈ 3e-8); the seeded pin measures the per-detent blend table 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit — and RackReverb.NoiseKnobOffGeneratesNoNoise (:1102) added by the 2026-12-05 noise-off user-spec wave: a seed-invariance guarantee that at knob=0 the RNG must not reach the output — seed-A vs seed-B renders bit-identical across 4 detents × {hi-fi, vintage} plus a knob-alive guard; fails-pre-fix on all 8 rows. The engine is NO LONGER untouched by the noise work: per the user spec 'the noise when off must not generate noise', reverbbuffer.cpp now gates the dither term to exact 0.0f when noise <= 0 — the pre-gate shaped-dither fallback (w − lp(w) ≈ 0.055·ditherAmp) leaked a seed-dependent hiss bed of up to 2.3e-3 (8-bit) / 3.7e-8 (24-bit) despite comments calling knob=0 the 'clean floor'; the noise>0 path is bit-identical to pre-gate and the inherent 12-bit TPDF quantizer grid is unchanged.",
       "evidence": [
         {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
+          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
+        },
+        {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
@@ -204,7 +208,7 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
@@ -247,6 +251,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T03:53:03.635Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

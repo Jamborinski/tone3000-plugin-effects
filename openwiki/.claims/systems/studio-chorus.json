@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:914fc301eb7b974b7caebf81b657423f7b01c10495c8defe04b7ed1c84891fc8",
+  "pageVersion": "sha256:f6b28889d8760dec262ce6253a353e63d4320c662b45f56f980fae7ce8162747",
   "claims": [
     {
       "id": "claim_3f99bd74402b491fae44c9a0258a8a4b",
@@ -112,7 +112,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:f705804c858ac5fa0d88a3c4b264a4f6b643e732d6be338de61f9074a90d92a8"
+          "version": "repo-file-v1:sha256:e577b819b516bb8254984f00ce4d7b25c5dbf08cb36c9c21fc72c3bc37a41500"
         },
         {
           "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp",
@@ -120,7 +120,7 @@
         },
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:9b34395a79980e16f392fe6aaa2f07c224b0982a3744763f93f35e844eca3668"
+          "version": "repo-file-v1:sha256:7e5d36430591a35602d9080044d169d11b85589bc1c4a1c1818847fbc051fedf"
         }
       ]
     },
@@ -269,6 +269,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

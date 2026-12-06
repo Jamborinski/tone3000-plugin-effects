@@ -14,8 +14,8 @@ sources:
     resource: repo://docs/agents/ui-snapshots.md
   - id: openwiki-source-bd1c7579d37b2f053f6955d3
     resource: repo://plugin/docs/native-ui.md
-  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
-    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-0490e4977561f96691e5608f
+    resource: repo://plugin/ui/core/AddMenuCategories.h
   - id: openwiki-source-d03af21fb5ca3fcbf4437434
     resource: repo://plugin/ui/core/Design.h
   - id: openwiki-source-e57b45326a18fab8a4fe2253
@@ -38,8 +38,6 @@ sources:
     resource: repo://plugin/ui/testbed/e2e/conv-strip.js
   - id: openwiki-source-face5087f131b3d99de9f7e7
     resource: repo://plugin/ui/testbed/e2e/node-drag.js
-  - id: openwiki-source-f39cb0f76932ca2e889495ab
-    resource: repo://plugin/ui/testbed/e2e/wave-volume-add.js
   - id: openwiki-source-62a3df25294500b45d9419e9
     resource: repo://plugin/ui/testbed/goldens/wave.png
   - id: openwiki-source-b68d5a6792d458694c05da8b
@@ -75,7 +73,7 @@ sources:
 generated: { by: "pi", at: "2026-11-24T22:05:49.195Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-24T22:05:49.195Z
+    at: 2026-12-06T06:54:19.032Z
 ---
 
 

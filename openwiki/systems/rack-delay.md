@@ -1,7 +1,7 @@
 ---
 type: effect-engine
 title: Rack Delay effect
-description: The RackDelay block — a 24 kHz companded multi-tap delay (SDE-3000-inspired) with a 3 s circular line, 8/12/16/24-bit quantization, shaped-dither Noise control, three toggleable taps, 48k mode, 2x time, triangle-LFO modulation, HP/Dark shelving, M/S Width, and Feedback — and its chain/UI integration.
+description: The RackDelay block — a 24 kHz companded multi-tap delay (SDE-3000-inspired) with a 3 s circular line, 8/12/16/24-bit quantization, user-dialled dither Noise (OFF = silent), three toggleable taps, 48k mode, 2x time, triangle-LFO modulation, HP/Dark shelving, M/S Width, and Feedback — and its chain/UI integration.
 tags: [rack-delay, delay, companding, dither, effect, dsp, ui]
 sources:
   - id: openwiki-source-2ed73ffcbf62e8042da9452a
@@ -21,7 +21,7 @@ sources:
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T06:54:19.032Z
 ---
 
 # Rack Delay
@@ -62,16 +62,31 @@ knob: detents 8 / 12 / 16 / 24, default 12) with dither:
 
 - **24-bit** is the transparent mode: the engine is float32 (24-bit mantissa),
   so a 2^24-step grid adds no audible quantization and no floor.
-- **Noise** (0–100 %, default **0 %**) blends the dither: 0 % = fully
-  *shaped* dither (one-pole high-passed white, `kShapeA = 0.1`, corner
-  ≈ 8.8 kHz @ 44.1 kHz — energy pushed out of band, measured ~18 dB in-band
-  floor drop vs the unshaped path), 100 % = the full 12-bit TPDF floor.
-  The blend `((1-clarity)*white + clarity*shaped)` is IEEE-exact at both
-  endpoints; the 100 % end is test-locked bit-identical to the original
-  TPDF path. The default path is the clean one. Noise is a **pure user
-  parameter**: the Vint latch no longer writes it in either direction
-  (removed 2026-12; an invariance pin holds the noise setting across latch
-  toggles).
+- **Noise** (0–100 %, default **0 %**) blends the dither: 0 % = **OFF —
+  generates nothing** (user spec), 100 % = the full TPDF floor. The blend
+  `((1-clarity)*white + clarity*shaped)` is IEEE-exact at both endpoints; the
+  100 % end is test-locked bit-identical to the original TPDF path. Noise is
+  a **pure user parameter**: the Vint latch no longer writes it in either
+  direction (removed 2026-12; an invariance pin holds the noise setting
+  across latch toggles).
+
+  **Noise OFF is now truly silent (user spec, 2026-12-05, the RackReverb
+  task #33 mirror):** investigation confirmed the identical leak — at knob=0
+  the dither blend fell back to *shaped* dither (`w − lp(w)` ≈
+  0.055·`ditherAmp`) of RNG-driven hiss, a noise bed at coarse detents
+  (pre-fix seeddiff at knob=0 up to 1.94e-3 at 8-bit, 2.98e-8 even at
+  24-bit), although code comments called knob=0 the "clean floor". Fix in
+  `WetDelayBuffer.cpp`: the dither term is gated to exact `0.0f` when
+  `noise_ <= 0` (the noise>0 path is bit-identical to the pre-gate code —
+  FNV-64 checksums of knob 0.5/1.0 renders match pre/post on all 8 latch ×
+  detent rows; the inherent quantizer grid is untouched — it belongs to the
+  bits knob). Frozen by pin `RackDelayTest.NoiseKnobOffGeneratesNoNoise`:
+  seed-A vs seed-B renders at knob=0 are **bit-identical** across 4 detents
+  × {hi-fi, vintage} (RNG must not reach the output) plus a knob-alive
+  guard; fails-pre-fix demonstrated (8/8 rows). The two dither-era floor
+  tests (`NoiseZeroLowersInBandFloor`, `DefaultParamsProduceCleanFloor`)
+  now assert the new exact-zero behavior — their "> 10 dB floor drop"
+  guards predate the knob's OFF semantics.
 
 ## Taps: T1 / T2 / T3
 
@@ -163,7 +178,7 @@ which loaded saved chains with factory defaults (see
 
 ## Tests
 
-`test/src/rack_delay_tests.cpp` (70 TESTs; family filter
+`test/src/rack_delay_tests.cpp` (71 TESTs; family filter
 `RackDelay*:Detune*:StripKnob*:StripGalleryParity.*:*Delay*:*TapeEcho*`):
 bit-identity endpoints (taps off, noise endpoints, width 100 %), the
 in-band floor drop, 24-bit transparency, the boot-restore funnel,
@@ -173,4 +188,6 @@ readTap + 30 ms depth glide + OOB clamp; the pre-fix integer read stepped a
 full sample at every half-sample LFO crossing, a click train scaling with
 depth, impulse spike 12269 → clean, fails-pre-fix demonstrated), and the
 latch contract (`VintOffClickLandsHiFiSetWithKnobCoherence`,
-`VintLatchReseedsFidelityParams`).
+`VintLatchReseedsFidelityParams`). The noise-off guarantee pin
+`RackDelayTest.NoiseKnobOffGeneratesNoNoise` (seed-invariance at knob=0
+across detents × latch states) freezes the OFF-is-silent spec.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:e89bf0a175eb6cd74cf7800f9fac1a702a98fda2397c336d648dc8233b5e34d8",
+  "pageVersion": "sha256:d946ec62b75abb7c8d182105bc77f43c26e24e73c7284562dbca04ecb9edd3af",
   "claims": [
     {
       "id": "claim_909caa47a7c3452b99bb284888d9cff1",
@@ -74,7 +74,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
@@ -88,7 +88,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
+          "version": "repo-file-v1:sha256:bc69a7b8b2faecd4500e2ce7a99520707fdce375b43169abec11930ac2ceb647"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
@@ -109,6 +109,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

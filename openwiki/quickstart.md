@@ -38,10 +38,6 @@ sources:
     resource: repo://plugin/src/effects/chorus/StudioChorus.cpp
   - id: openwiki-source-0990ca38da8cea2f8bdadb74
     resource: repo://plugin/src/effects/junechorus/JuneChorus.cpp
-  - id: openwiki-source-5186bd24a441e7b192a3ced3
-    resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
-  - id: openwiki-source-b7df18b6d21a22dab7962371
-    resource: repo://plugin/src/effects/unimod/UniMod.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-e592877ce1adba0c2539910f
@@ -70,12 +66,14 @@ sources:
     resource: repo://test/src/rack_reverb_tests.cpp
   - id: openwiki-source-f86508f43b660a411b21ae42
     resource: repo://test/src/studio_chorus_tests.cpp
+  - id: openwiki-source-55bd89f0f26c0e7600b5552b
+    resource: repo://test/src/uni_mod_drama_probe.cpp
   - id: openwiki-source-e64abcf08d0a00570997e629
     resource: repo://test/src/uni_mod_tests.cpp
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T06:54:19.032Z
 ---
 
 # TONE3000

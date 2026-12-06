@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ba595f29ec6d944bf29d0cdd853f33cfc6d939a9d283711e5be3fcd6fd762962",
+  "pageVersion": "sha256:c65bf4af7515812f65bd22bd992fb1c43d5db4e1a2bebf06f6f3c7cd56d5fd1e",
   "claims": [
     {
       "id": "claim_76548d91926a4f16a623991162193cc6",
@@ -8,15 +8,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackreverb/reverbbuffer.h",
-          "version": "repo-file-v1:sha256:8ad8c6dd586881f70c99f87fa94dd66b8beca2c046f4618f972685e7c72b50dc"
+          "version": "repo-file-v1:sha256:aed4c98854469ca068000aab18065fcdf282920c1f5fd4fc3784995b8eaa9986"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
+          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:3b8479dd7d49c8cd7d73ae47fdf4e85fde158b76787483f38dcec61e9abc5243"
+          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
         }
       ]
     },
@@ -26,7 +26,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
+          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
@@ -44,7 +44,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
+          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
@@ -52,7 +52,7 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
@@ -62,15 +62,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:3b8479dd7d49c8cd7d73ae47fdf4e85fde158b76787483f38dcec61e9abc5243"
+          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
+          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
         },
         {
           "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
@@ -94,7 +94,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:3b8479dd7d49c8cd7d73ae47fdf4e85fde158b76787483f38dcec61e9abc5243"
+          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
         },
         {
           "resource": "repo://research/ir-refs/ir_null.py",
@@ -102,7 +102,7 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
@@ -116,27 +116,31 @@
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
     {
       "id": "claim_2003793f3ba04d8daec6b6a175c59ec4",
-      "statement": "The rackReverbNoise knob is wired end-to-end but sub-floor at the default 24-bit detent BY CONSTRUCTION (the dither-amplitude law ditherAmp = 0.5/levels yields ~3e-8 there) — the per-kind sweep's original 'dead knob' flag was a resolution-floor artifact, not a wiring bug. Proven live at coarse detents by the seeded pin RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (test/src/rack_reverb_tests.cpp:1016; per-detent blend deltas 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit), and the per-kind sweep companion runs the rackReverb kind at the 8-bit detent. Engine untouched (fix wave 2026-12-05, no exe implications).",
+      "statement": "The rackReverbNoise knob is wired end-to-end but sub-floor at the default 24-bit detent BY CONSTRUCTION (the dither-amplitude law ditherAmp = 0.5/levels yields ~3e-8 there) — the per-kind sweep's original 'dead knob' flag was a resolution-floor artifact, not a wiring bug. Proven live at coarse detents by the seeded pin RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (test/src/rack_reverb_tests.cpp:1016; per-detent blend deltas 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit), and the per-kind sweep companion runs the rackReverb kind at the 8-bit detent. UPDATE (2026-12-05 noise-off wave — 'engine untouched' no longer holds): per the user spec that noise OFF must generate nothing, reverbbuffer.cpp now gates the whole dither term to exact 0.0f when noise <= 0 — the pre-gate shaped-dither fallback (w − lp(w) ≈ 0.055·ditherAmp) leaked a seed-dependent RNG hiss bed of up to 2.3e-3 seed-diff at 8-bit (3.7e-8 even at 24-bit) despite comments calling knob=0 the 'clean floor'. The noise>0 path is bit-identical to pre-gate and the inherent 12-bit TPDF quantizer grid is unchanged. Guaranteed by RackReverb.NoiseKnobOffGeneratesNoNoise (rack_reverb_tests.cpp:1102: seed-A vs seed-B renders bit-identical at knob=0 across 4 detents × {hi-fi, vintage} plus a knob-alive guard; fails-pre-fix 8/8 rows); the dither-era tests VintHissStaysLowAcrossKnobMove and renderDarkSweep now run knob-ON by design (their hiss assertions need dither alive). The hosted Windows exe carries this fix.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
+          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
+          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:377e2990f02f56b8aac0d96705b36bf8917ce18b856ce635ccbcce1e963e032f"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T03:53:03.635Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

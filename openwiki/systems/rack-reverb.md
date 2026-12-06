@@ -25,7 +25,7 @@ sources:
 generated: { by: "pi", at: "2026-12-06T03:53:03.635Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T03:53:03.635Z
+    at: 2026-12-06T06:54:19.032Z
 ---
 
 # Rack ReVerb
@@ -176,6 +176,25 @@ pin `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents` measures per-detent
 blend deltas of 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit,
 and the sweep companion runs the kind at the 8-bit detent. Engine untouched.
 
+**Noise OFF is now truly silent (user spec, 2026-12-05, task #33):** the
+"dead" verdict's follow-up investigation found a real leak one level down —
+at knob=0 the dither blend fell back to *shaped* dither (`w − lp(w)` ≈
+0.055·`ditherAmp`) of RNG-driven hiss, audible as a noise bed at coarse
+detents (up to 2.3e-3 at 8-bit) and in the vintage latch, although code
+comments called knob=0 the "clean floor". Fix in `reverbbuffer.cpp`: the
+dither term is gated to exact `0.0f` when `noise_ <= 0` (the noise>0 path is
+bit-identical to the pre-gate code; knob=1 levels unchanged bit-for-bit; the
+inherent 12-bit TPDF dither is untouched — it is vintage character, not the
+knob). Frozen by pin `RackReverb.NoiseKnobOffGeneratesNoNoise`: seed-A vs
+seed-B renders at knob=0 are **bit-identical** across 4 detents × {hi-fi,
+vintage} (RNG must not reach the output) plus a knob-alive guard;
+fails-pre-fix demonstrated (8/8 rows). The two dither-era tests
+(`VintHissStaysLowAcrossKnobMove`, `DumpDarkTankSweeps`' `renderDarkSweep`)
+now run with the knob explicitly ON — their guards were written when the
+dither was always on. `WetDelayBuffer`/`rackDelayNoise` carried the identical leak semantics and
+was fixed + pinned the same way (`RackDelayTest.NoiseKnobOffGeneratesNoNoise`,
+2026-12-05; see systems/rack-delay.md).
+
 ## Level normalization and mix parity
 
 `kModeGain[21]` in `RackReverb::process()` (post M/S fold, pre return)
@@ -228,7 +247,7 @@ gallery tile shows the first four knobs. The panel row-2 band budget in
 
 ## Tests
 
-`test/src/rack_reverb_tests.cpp` (27 TESTs: RackReVerb 23 + RackReverb 4):
+`test/src/rack_reverb_tests.cpp` (28 TESTs: RackReVerb 23 + RackReverb 5):
 bit-identity gates (early style /
 FDN / shimmer / HallTank / spring / LowMidFill / Modal Plate, maxdiff = 0 at
 gate level 0), `DumpModeIrs` + `DumpDarkTankSweeps` deterministic renderers,
@@ -239,5 +258,6 @@ early-field per hall), `ModulationLivePerMode`, `VintHissStaysLowAcrossKnobMove`
 pin `RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence` (negative
 control + corrected-rule flips + lit coherence + no-cross-write audit), and
 the noise-floor pin `RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents`
-(per-detent blend table across 8/12/16/24-bit).
+(per-detent blend table across 8/12/16/24-bit), and the noise-off guarantee
+pin `RackReverb.NoiseKnobOffGeneratesNoNoise` (seed-invariance at knob=0).
 `test/src/reverb_mix_parity_tests.cpp`: `ReverbMixParity.FourEngineMixParity`.

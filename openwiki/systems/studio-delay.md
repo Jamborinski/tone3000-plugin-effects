@@ -5,7 +5,7 @@ description: The Studio Delay block — a 17-mode modelled studio delay (biquad-
 tags: [effect, delay, studio-delay, bbd, tape, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-05T23:52:38.436Z
+    at: 2026-12-06T06:54:19.032Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h

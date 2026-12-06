@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:abef9598ffcc6beac897ca86ccfc3d73b7743322b19a2bc6ac241208e9d0f1b8",
+  "pageVersion": "sha256:0474bdc5a204cb69780f66573145b44a31b6e26392d4fe85d059a2b3355627d3",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -36,7 +36,7 @@
       "evidence": [
         {
           "resource": "repo://CMakeLists.txt",
-          "version": "repo-file-v1:sha256:8b5419ab033815a33f96fdd9513ce2b4bdafb78134667b5c08192cafb01bb4b5"
+          "version": "repo-file-v1:sha256:389c0c358ad3f396fec1703201d3399a5123b3fa09f88208edad655a197bf753"
         }
       ]
     },
@@ -122,19 +122,15 @@
     },
     {
       "id": "claim_31f0ef541ff94a4585e702c670f14435",
-      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter]: configure-if-needed -> cmake --build build --target DspTests -> running build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 1024 at 2d0de5b (2026-12-01) and 1177 at 3f497ad (2026-12-05, the UniMod + multi-family wave closeout — effect-guard families Rack Delay 70, Studio Chorus 40, BBD Delay 35, UniMod 28+8, Rack ReVerb 26, Studio Delay 16, BBD Chorus 12; new files include test/src/uni_mod_tests.cpp, test/src/uni_mod_drama_probe.cpp, test/src/bbd_chorus_tests.cpp). Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
+      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter], which since the 2026-12-05 quarantine/split/fix waves has six modes: default = tiered LPT-sharded run (K=6 bins from measured per-test weights, benchmark/diagnostic tier excluded, silent-0 loud-fail, per-shard peak-RSS wall table), --quick (report-only sweep tier), --bench, --known-bad (empty/graceful since the fix wave), --jobs N|auto, and gtest-filter passthrough; each mode does configure-if-needed -> cmake --build -> runs build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 1024 at 2d0de5b (2026-12-01), 1177 at 3f497ad (2026-12-05 UniMod + multi-family closeout), and 1195 at 317b10b (2026-12-05 noise-off wave: +21 per-kind SweepKind*EveryParamIsLive replacing the one sweep aggregate, +6 greened legacy laws returning, +2 NoiseKnobOff seed-invariance pins). Current effect-guard families: Rack Delay 71, Rack ReVerb 28 (RackReVerb 23 + RackReverb 5), BBD Chorus 25, BBD Delay 35, Studio Chorus 40, UniMod 30 + uni_mod_drama_probe 8, Studio Delay 16; test/src/uni_mod_tests.cpp, test/src/uni_mod_drama_probe.cpp, test/src/bbd_chorus_tests.cpp are the newer files. Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:9687741a4aeff5266793a02cff1b407fb03cd1d9bba6a05aff8798a46366cf9e"
+          "version": "repo-file-v1:sha256:2e3b223c17aa45fa04d6c0abcadbb23015e0d4959d598a904ffb9b0fb12d7414"
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:ee1bf9fa919f05139884df728454de8d5160632a60916545839a11f0f7ab47aa"
-        },
-        {
-          "resource": "repo://test/src/studio_chorus_tests.cpp",
-          "version": "repo-file-v1:sha256:389ba8f1d08a5cf6ff6243bf58fb76a5ef22a8c1681ae09d820c4356091691b0"
+          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
         }
       ]
     },
@@ -158,7 +154,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
@@ -166,7 +162,7 @@
         },
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:ab072aebfeb825b7ae59c9d8390ce4e9483e5056fc50fd6fa5a06b9857dad45d"
+          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
         }
       ]
     },
@@ -176,11 +172,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:a7ca11bea41a1e600136e64c48132ca85cd31802c2eaee0e42aa2a7c81bceb30"
+          "version": "repo-file-v1:sha256:bc69a7b8b2faecd4500e2ce7a99520707fdce375b43169abec11930ac2ceb647"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
@@ -194,7 +190,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
@@ -208,19 +204,11 @@
     },
     {
       "id": "claim_f573428ffdce4e80a5fffab76e471873",
-      "statement": "Task routing for the Rack ReVerb block: params live in plugin/include/ChainBlock.h (EffectKind::RackReverb, chain string \"rackreverb\", rackReverbParams() funnel), the engine in plugin/src/effects/rackreverb/ (RackReverb.cpp wrapper + reverbbuffer.{h,cpp} vendored/extended WetReverb core), the UI in plugin/ui/views/gallery/EffectTile.cpp (15-knob face + mode combo) and plugin/ui/views/nodeview/NodeView.cpp (18-knob 2x9 strip, 8-family column mode menu, 24k + Vint header buttons), and the tests in test/src/rack_reverb_tests.cpp (26 TESTs incl. the Header24kClickFlipsRate48WithLitAndLatchCoherence contract pin) + test/src/reverb_mix_parity_tests.cpp. The systems page /openwiki/systems/rack-reverb.md documents the engine and integration.",
+      "statement": "Task routing for the Rack ReVerb block: params live in plugin/include/ChainBlock.h (EffectKind::RackReverb, chain string \"rackreverb\", rackReverbParams() funnel), the engine in plugin/src/effects/rackreverb/ (RackReverb.cpp wrapper + reverbbuffer.{h,cpp} vendored/extended WetReverb core), the UI in plugin/ui/views/gallery/EffectTile.cpp (15-knob face + mode combo) and plugin/ui/views/nodeview/NodeView.cpp (18-knob 2x9 strip, 8-family column mode menu, 24k + Vint header buttons), and the tests in test/src/rack_reverb_tests.cpp (28 TESTs incl. the Header24kClickFlipsRate48WithLitAndLatchCoherence contract pin, NoiseFloorBlendIsLiveAtCoarseDetents, and the noise-off seed-invariance pin NoiseKnobOffGeneratesNoNoise) + test/src/reverb_mix_parity_tests.cpp. The systems page /openwiki/systems/rack-reverb.md documents the engine and integration.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
-        },
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:67b717a8439131ac95526052e90366279cbe691658fe4b17285ce271c7f9e54b"
-        },
-        {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:2f294f77ff0a1b7838a1a720587394418a97420d76a0866d6d62c3945b68c573"
+          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
         }
       ]
     },
@@ -234,11 +222,11 @@
         },
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:f705804c858ac5fa0d88a3c4b264a4f6b643e732d6be338de61f9074a90d92a8"
+          "version": "repo-file-v1:sha256:e577b819b516bb8254984f00ce4d7b25c5dbf08cb36c9c21fc72c3bc37a41500"
         },
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:ab072aebfeb825b7ae59c9d8390ce4e9483e5056fc50fd6fa5a06b9857dad45d"
+          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
         }
       ]
     },
@@ -248,7 +236,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
@@ -256,7 +244,7 @@
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:dd1a62938bc858ba7fc4d9296ab77dde0c27f6d455c7a7edfe820976e397fc0d"
+          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
         }
       ]
     },
@@ -266,7 +254,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp",
@@ -280,25 +268,21 @@
     },
     {
       "id": "claim_6288242bf8d248dda171f91f00380017",
-      "statement": "Task routing for the UniMod block: params live in plugin/include/ChainBlock.h (EffectKind::UniMod, kind string \"uniMod\", uniMod* param fields incl. the uniModBig toggle displayed \"Fat\"), the engine in plugin/src/effects/unimod/UniMod.cpp (host header plugin/include/effects/unimod/UniMod.h), the UI in plugin/ui/views/nodeview/NodeView.cpp (2x6 knob strip + Chor/Vib/Div-2/Fat tap row) + EffectTile/EffectParams/AddMenuCategories (Modulation), the icons in research/icons/uni-mod.svg + node variant (AudioIcons.h), and the tests in test/src/uni_mod_tests.cpp (28 TESTs) + test/src/uni_mod_drama_probe.cpp (8 TESTs); the systems page /openwiki/systems/uni-mod.md documents the engine and integration.",
+      "statement": "Task routing for the UniMod block: params live in plugin/include/ChainBlock.h (EffectKind::UniMod, kind string \"uniMod\", uniMod* param fields incl. the uniModBig toggle displayed \"Fat\"), the engine in plugin/src/effects/unimod/UniMod.cpp (host header plugin/include/effects/unimod/UniMod.h), the UI in plugin/ui/views/nodeview/NodeView.cpp (2x6 knob strip + Chor/Vib/Div-2/Fat tap row) + EffectTile/EffectParams/AddMenuCategories (Modulation), the icons in research/icons/uni-mod.svg + node variant (AudioIcons.h), and the tests in test/src/uni_mod_tests.cpp (30 TESTs) + test/src/uni_mod_drama_probe.cpp (8 TESTs); the systems page /openwiki/systems/uni-mod.md documents the engine and integration.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:ab072aebfeb825b7ae59c9d8390ce4e9483e5056fc50fd6fa5a06b9857dad45d"
-        },
-        {
-          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:799e91a8ac781221dc394f425fe173fe8078a47f8a234b8405fccef5ac7cceba"
+          "resource": "repo://test/src/uni_mod_drama_probe.cpp",
+          "version": "repo-file-v1:sha256:e02a0f540e858d27137fd3eeef74a86f1ef754dc6b01b126843b801c13353e54"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:8042586cbcb37afb9f976b7ea8f3bc82914c0f3c880a5f415c7205e700a89383"
+          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

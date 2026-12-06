@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fb772844d9e0959361b8eece5c548cd00f27f38ba3f3dfa501a0069684c9c066",
+  "pageVersion": "sha256:6afc97e51556a447f8d7a7bb0acf40884140fa1ea960798a1c5fe1b1cf66200b",
   "claims": [
     {
       "id": "claim_f3088656e84a4d09b79febc551294f7f",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:9b34395a79980e16f392fe6aaa2f07c224b0982a3744763f93f35e844eca3668"
+          "version": "repo-file-v1:sha256:7e5d36430591a35602d9080044d169d11b85589bc1c4a1c1818847fbc051fedf"
         }
       ]
     },
@@ -129,6 +129,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T03:53:03.635Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7bd7dd175405b52b0353dea139af67150b021f37e11b13c2a2bd688f7fd7f69f",
+  "pageVersion": "sha256:70e21b42bc201d529d829a3e6c82b79b1878acfd1d4f2cc26a1b3c7b36e46a3e",
   "claims": [
     {
       "id": "claim_27e4ba68330f4c928be84023e60f891a",
@@ -26,7 +26,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:9447b5703d3f4a7120b49bcd6de60cf2301ef2fc6869b6e74f72fc933bd4d28b"
+          "version": "repo-file-v1:sha256:12c2358ab478b751a5a40e16fa3931d87a88be0a287aaa53bd5f5687601856c1"
         }
       ]
     },
@@ -66,7 +66,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:e617f9d6cd63ee30bc154a3161eccea826d6275adc73add549b9d4bf3395bf74"
+          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
         },
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
@@ -76,17 +76,17 @@
     },
     {
       "id": "claim_d3191ddf941d4965b83cd74fe872f7f8",
-      "statement": "test/src/bbd_chorus_tests.cpp (12 TESTs) guards BBD Chorus with bit-identity/hash pins (rndamt=0 renders unchanged by the ensemble machinery), the CleanToggleReducesOddHarmonics >40% drop gate, onset/regen ceiling guards, and parameter-law tests.",
+      "statement": "test/src/bbd_chorus_tests.cpp (25 TESTs, suite BbdChorusTest) guards BBD Chorus with 15 per-knob liveness TESTs — one per face knob (Mix, Delay, Regen, Stages, Wave, SlowRate, FastRate, Depth, Detune, AA, LpfFreq, LpfQ, Width, Clarity) via the shared runKnobMovesTheSound helper — plus ten guards: SingleLineBounded, StereoNotAliased, WidthCurve, ClarityRemovesGrain, OnsetFromSilenceBounded (the fix-wave onset blow-up pin: engine impulse now −32.7 dB vs +51.3 pre-fix), MaxRegenHotDriveBounded (peak 8.92 → −0.376), CleanToggleReducesGrainPreservesLevel, CleanToggleReducesOddHarmonics (the >40% odd-harmonic drop gate), SynthNoiseIdleFloorStaysClean (grit fix: per-stage noise law sqrt(nstages/1024) → quarter-power, floors −127.8…−115.8 dBFS, under-signal bit-near-identical), and HoldImagesStayOutOfTheHarshBand (virtual-clock images ≤ −20 dB). ClarityKnobMovesTheSound is the pin proving the Clarity override deletion (Clarity stays live under Clean).",
       "evidence": [
         {
           "resource": "repo://test/src/bbd_chorus_tests.cpp",
-          "version": "repo-file-v1:sha256:1fdf089cf07a0d5943bfd948f7e66bc75b755e2d1d3d32c1f58ca33c933545f1"
+          "version": "repo-file-v1:sha256:7d510b1b1b8fe80afb15ce82de2636d6a0f11a32124125339f7dc9d516d532d6"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-05T23:52:38.436Z"
+    "at": "2026-12-06T06:54:19.032Z"
   }
 }
