@@ -691,7 +691,11 @@ static std::vector<float> renderDarkSweep(int mode, double darkHz, int bitIdx,
   wetverbbuf::ReverbBuffer reverb;
   reverb.prepare(48000.0, 10.0f);
   reverb.setBitDepth(bitIdx);            // 1 = 12-bit, 3 = 24-bit
-  reverb.setNoise(0.0);                  // shaped dither (the stock default)
+  // TPDF dither ON: this dark-tank floor sweep was written pre-knob, when the
+  // stock dither was always on; the noise-off-gate (knob 0 generates nothing,
+  // RackReverb.NoiseKnobOffGeneratesNoNoise) would floor the silence renders
+  // at exact zero, so the sweep measures the dither floor at the stock knob=1.
+  reverb.setNoise(1.0);
   reverb.setOutputFilters(hpHz, darkHz);  // darkHz = the target output LPF cutoff
   reverb.setTankLoopGain(m.tankLoopGain);
   reverb.setTankDelayScale(m.tankDelayScale);  // tone3000 (modal-plate fix)  // tone3000: per-mode tank decay (T60)
@@ -963,17 +967,45 @@ namespace {
 // Mode 5 (Hall) with default Params fields (remapFromFields runs: the fields
 // are not the mode's preset re-seed positions), vint 0 (lastVint_ starts at
 // 0, so no latch re-seed), 48 kHz internal, 0.5 s of the pluck train.
+std::vector<float> renderNoiseSeedProbe(int detent, double noise, bool vintage,
+                                        unsigned seed);
 std::vector<float> renderNoiseFloorProbe(int detent, double noise) {
+  return renderNoiseSeedProbe(detent, noise, false, 12345u);
+}
+
+// tone3000 (user spec: "I want the noise when off to not generate noise"):
+// the seed/vint-latch-parameterised generalisation of renderNoiseFloorProbe.
+// With vintage = true the first setParams flips lastVint_ (0 -> 1) and the
+// latch re-seeds the fidelity set (24 kHz / 12-bit / 80 Hz / noise = 0); the
+// second call (vint unchanged, so NO re-latch) moves the bits/noise knobs off
+// the latch values -- the same "knobs stay free after the latch" contract the
+// VintLatchReseedsFidelityParams pin covers. The dither seed is a parameter:
+// the engine's RNG feeds ONLY the dither term (reverbbuffer.cpp wL/wR), so
+// seed-invariance of the render is a direct observable of "the noise path
+// generates nothing".
+std::vector<float> renderNoiseSeedProbe(int detent, double noise, bool vintage,
+                                        unsigned seed) {
   RackReverb rv;
   rv.prepare(48000.0);
-  rv.setDitherSeed(12345u);
+  rv.setDitherSeed(seed);
   RackReverb::Params p;
   p.mode = 5;
   p.bits = static_cast<double>(detent);  // 0/1/2/3 -> 8/12/16/24-bit
   p.noise = noise;
   p.rate48 = 1.0;
   p.vint = 0.0;
-  rv.setParams(p);
+  if (vintage) {
+    p.vint = 1.0;
+    rv.setParams(p);  // latch flip: re-seeds 24k / 12-bit / 80 Hz / noise 0
+    p.vint = 1.0;     // unchanged -> no re-latch; the knobs stay free
+    p.rate48 = 0.0;   // hold the vintage fidelity set ...
+    p.hp = 0.125;
+    p.bits = static_cast<double>(detent);
+    p.noise = noise;
+    rv.setParams(p);
+  } else {
+    rv.setParams(p);
+  }
   const int n = 24000;  // 0.5 s @ 48 kHz
   juce::AudioBuffer<float> buf(2, n);
   buf.clear();
@@ -1016,7 +1048,8 @@ std::vector<float> renderNoiseFloorProbe(int detent, double noise) {
 TEST(RackReverb, NoiseFloorBlendIsLiveAtCoarseDetents) {
   juce::Logger::setCurrentLogger(nullptr);
   static const char* kDetentNames[4] = {"8-bit", "12-bit", "16-bit", "24-bit"};
-  std::cout << "[rackreverb] noise-floor blend (shaped vs TPDF dither, seeded):\n"
+  std::cout << "[rackreverb] noise-floor blend (knob 0 [off-gated] vs knob 1 "
+               "TPF, seeded):\n"
             << "  detent   ditherAmp   maxdiff(noise 0 -> 1)\n";
   double maxdiff[4];
   for (int detent = 0; detent < 4; ++detent) {
@@ -1050,6 +1083,72 @@ TEST(RackReverb, NoiseFloorBlendIsLiveAtCoarseDetents) {
   EXPECT_LT(maxdiff[3], 1e-4)
       << "the Noise knob became audible at the 24-bit detent -- promote the "
          "sweep row (drop the rackReverbNoise companion) and re-pin";
+}
+
+// tone3000 (user spec: "I want the noise when off to not generate noise"):
+// the Noise knob at 0 (OFF -- the factory default, RackReverb.h Params.noise,
+// and the value BOTH Vint-latch seeds write) must GENERATE no noise from its
+// path. The engine's RNG feeds ONLY the dither term (reverbbuffer.cpp wL/wR),
+// so the spec freezes as SEED INVARIANCE: two renders with different dither
+// seeds at knob = 0 must be BIT-IDENTICAL at every detent x latch state --
+// no RNG stream may reach the output. Pre-fix the shaped term (shaped =
+// w - lp(w), ~0.055 RMS * ditherAmp of RNG-driven hiss) leaked into the knob-0
+// render at every detent (seed diff up to one quantizer step -- 5.96e-8 even
+// at 24-bit); the noise_ == 0 gate in reverbbuffer.cpp zeroes the term.
+// The quantizer itself stays: its deterministic rounding grid belongs to the
+// bits knob, not this one. The knob-alive guards (knob = 1 differs across
+// seeds) stop a "delete the whole path" false-pass. If someone later makes
+// noise = 0 generate noise, the seed-invariance EXPECT fails.
+TEST(RackReverb, NoiseKnobOffGeneratesNoNoise) {
+  juce::Logger::setCurrentLogger(nullptr);
+  static const char* kDetentNames[4] = {"8-bit", "12-bit", "16-bit", "24-bit"};
+  auto rms = [](const std::vector<float>& v) {
+    double a = 0.0;
+    for (float s : v) a += static_cast<double>(s) * s;
+    return std::sqrt(a / static_cast<double>(v.size()));
+  };
+  auto maxDiff = [](const std::vector<float>& x,
+                    const std::vector<float>& y) {
+    double d = 0.0;
+    for (size_t i = 0; i < x.size(); ++i)
+      d = std::max(d, std::fabs(static_cast<double>(x[i]) -
+                                static_cast<double>(y[i])));
+    return d;
+  };
+  std::cout << "[rackreverb] noise-knob-OFF spec (seed invariance + levels):\n"
+            << "  latch    detent   rms(knob0)  rms(knob.5)  rms(knob1)  "
+               "hiBand(knob0)  seeddiff(knob0)  seeddiff(knob1)\n";
+  for (int latch = 0; latch < 2; ++latch) {
+    const bool vintage = latch == 1;
+    for (int detent = 0; detent < 4; ++detent) {
+      // knob = 0 under two seeds: the spec guard (bit-identical renders).
+      const auto a0 = renderNoiseSeedProbe(detent, 0.0, vintage, 12345u);
+      const auto b0 = renderNoiseSeedProbe(detent, 0.0, vintage, 54321u);
+      // knob = 0.5 / 1.0: the level table (knob alive, levels rising).
+      const auto a5 = renderNoiseSeedProbe(detent, 0.5, vintage, 12345u);
+      const auto b1 = renderNoiseSeedProbe(detent, 1.0, vintage, 54321u);
+      ASSERT_EQ(a0.size(), b0.size());
+      const double seedDiff0 = maxDiff(a0, b0);
+      const double seedDiff1 = maxDiff(a0, b1);  // knob-off vs knob-full
+      EXPECT_TRUE(std::isfinite(a0.front()) && std::isfinite(b1.back()))
+          << "latch " << (vintage ? "vintage" : "hi-fi") << " detent "
+          << detent << " produced non-finite samples";
+      EXPECT_EQ(seedDiff0, 0.0)
+          << "the Noise knob at 0 GENERATED noise (seed-dependent output, "
+             "maxdiff "
+          << seedDiff0
+          << ") -- user spec: off must not generate noise (reverbbuffer.cpp "
+             "noise_ == 0 dither gate regressed?)";
+      EXPECT_GT(seedDiff1, 0.0)
+          << "the Noise knob is dead (knob 0 vs 1 bit-identical at latch "
+          << (vintage ? "vintage" : "hi-fi") << " detent " << detent
+          << ") -- the dither blend is unwired or mis-scaled";
+      std::cout << "  " << (vintage ? "vintage" : "hi-fi ") << "    "
+                << kDetentNames[detent] << "  " << rms(a0) << "  " << rms(a5)
+                << "  " << rms(b1) << "  " << db(bandPowerHighKHz(a0))
+                << "  " << seedDiff0 << "  " << seedDiff1 << "\n";
+    }
+  }
 }
 
 TEST(RackReverb, ModeRmsWithin2Db) {
@@ -1957,6 +2056,12 @@ TEST(RackReVerb, VintHissStaysLowAcrossKnobMove) {
   const std::vector<std::pair<juce::String, double>> base = {
       {"rackReverbVint", 1.0},  // reseed: 24k / 12-bit / 80 Hz
       {"rackReverbDark", 0.0},   // 6 kHz floor (< 9 kHz)
+      // tone3000 (noise-off-gate spec): the latch's noise = 0 seed now
+      // GENERATES NO DITHER (RackReverb.NoiseKnobOffGeneratesNoNoise), and a
+      // silence render would floor at exact zero -- so this matched-dither
+      // regression (written pre-knob, when the TPDF dither was always on) turns
+      // the knob on to exercise the dither path it was written for.
+      {"rackReverbNoise", 1.0},  // TPDF dither on: exercise the matched-dither LP
   };
   const auto before = renderSilenceFloor(base, len);
   const double floorBefore = bandPowerHighKHz(before);

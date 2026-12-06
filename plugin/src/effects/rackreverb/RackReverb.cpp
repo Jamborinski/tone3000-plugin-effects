@@ -494,12 +494,12 @@ void RackReverb::setParams(const Params& in) {
     if (p.vint >= 0.5) {
       p.rate48 = 0.0;  // 24 kHz internal
       p.bits = 1.0;    // 12-bit detent
-      p.noise = 0.0;   // clean floor
+      p.noise = 0.0;   // dither OFF (noise 0 generates nothing)
       p.hp = 0.125;    // 80 Hz vintage floor
     } else {
       p.rate48 = 1.0;  // 48 kHz internal
       p.bits = 3.0;    // 24-bit detent
-      p.noise = 0.0;   // clean floor
+      p.noise = 0.0;   // dither OFF (noise 0 generates nothing)
       p.hp = 0.0;      // 20 Hz
     }
     lastVint_ = p.vint;

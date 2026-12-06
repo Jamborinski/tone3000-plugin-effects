@@ -139,7 +139,8 @@ class WetDelayBuffer {
   // (internal 24 kHz rate), the quantizer bit depth (bitIndex 0/1/2/3 ->
   // 8/12/16/24), the input drive gain (applied before the anti-alias stage),
   // the feedback gain (repeats folded back through the filtered/quant line),
-  // and the noise blend (0..1, 0 = fully shaped (clean), 1 = pure TPDF dither).
+  // and the noise blend (0..1, 0 = OFF, generates nothing -- the gate in
+  // processInternalSample; 1 = pure TPDF dither).
   // All per-sample DSP just reads the members this sets; no allocation here.
   // tap2Gain is the second tap's level (0..1, 0 = the tap is silent and the
   // read collapses to the single-tap original bit-identically). tap1Gain is
@@ -201,10 +202,11 @@ class WetDelayBuffer {
   float tap3Gain_ = 0.0f;    // third tap level (0 = tap silent; T3 OFF by default)
   float tap1Gain_ = 1.0f;    // first tap enable gate (0 = output silenced)
   int quantLevels_ = 4096;   // 256 / 4096 / 65536 / 16777216 (8/12/16/24-bit)
-  // Noise: the TPDF-vs-shaped-dither blend (0 = fully one-pole shaped, the
-  // clean floor; 1 = pure TPDF dither, bit-identical to the pre-noise path).
-  // The shaped partner is white - lp(white) with the per-channel one-pole
-  // states lpL_ / lpR_ below (reset() clears them).
+  // Noise: the TPDF-vs-shaped-dither blend (0 = OFF, generates NOTHING --
+  // the gate in processInternalSample zeroes the term; 1 = pure TPDF dither,
+  // bit-identical to the pre-noise path). The shaped partner is
+  // white - lp(white) with the per-channel one-pole states lpL_ / lpR_ below
+  // (reset() clears them).
   float noise_ = 0.0f;
   float lpL_ = 0.0f;         // shaped-dither one-pole state, left channel
   float lpR_ = 0.0f;         // shaped-dither one-pole state, right channel

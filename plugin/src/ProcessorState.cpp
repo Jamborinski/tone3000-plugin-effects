@@ -950,8 +950,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackDelayRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayRate48", 0.0)));
       block.rackDelayModRate = juce::jlimit(0.01, 1.0, static_cast<double>(blockState.getProperty("rackDelayModRate", 0.05)));
       block.rackDelayModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayModDepth", 0.05)));
-      // Back-compat: pre-noise saves carry no property -> noise 0 (fully
-      // shaped, the clean floor).
+      // Back-compat: pre-noise saves carry no property -> noise 0 (OFF -- the
+      // dither path generates nothing).
       block.rackDelayNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayNoise", 0.0)));
       // Back-compat: pre-Vint saves carry no property -> vint loads ON (1 =
       // the factory default) together with its latch set (24k/12-bit/80 Hz).

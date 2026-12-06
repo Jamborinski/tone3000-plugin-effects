@@ -1719,7 +1719,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double rackDelayRate48 = 0.0;        // 0/1: the 24k/48k button (0 = 24 kHz vintage default, Vint latch set)
     double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
     double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF; default 0.05)
-    double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
+    double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = OFF, generates nothing; 1 = pure TPDF, bit-identical)
     double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = vintage factory default)
 
     // SpringReverb (EffectKind::SpringReverb) -- all stored 0..1.
@@ -3987,12 +3987,12 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     if (block->rackReverbVint >= 0.5) {
       block->rackReverbRate48 = 0.0;   // 24 kHz internal
       block->rackReverbBits = 1.0;     // 12-bit detent
-      block->rackReverbNoise = 0.0;    // clean floor
+      block->rackReverbNoise = 0.0;    // dither OFF (noise 0 generates nothing)
       block->rackReverbHp = 0.125;     // 80 Hz vintage floor
     } else {
       block->rackReverbRate48 = 1.0;   // 48 kHz internal
       block->rackReverbBits = 3.0;     // 24-bit detent
-      block->rackReverbNoise = 0.0;    // clean floor
+      block->rackReverbNoise = 0.0;    // dither OFF (noise 0 generates nothing)
       block->rackReverbHp = 0.0;       // 20 Hz
     }
     block->rackReverb.setParams(block->rackReverbParams());

@@ -1021,9 +1021,10 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // noise_ blend shapes the dither out of band: shaped = white - lp(white)
         // with the per-channel one-pole lp = a*lp + (1-a)*white, a = 0.1.
         // Blend: dither = (1-clarity)*tpdf + clarity*shaped with clarity =
-        // 1 - noise_; at noise_ = 1 (the stock default) the blend is EXACTLY
-        // the TPDF term (x*1.0f == x, x + (±0) == x in IEEE-754),
-        // bit-identical to the upstream path.
+        // 1 - noise_; at noise_ = 1 the blend is EXACTLY the TPDF term
+        // (x*1.0f == x, x + (±0) == x in IEEE-754), bit-identical to the
+        // upstream path (noise_ = 0, the factory default, is gated to
+        // silence below).
         const float levels = static_cast<float>(quantLevels_);
         const float ditherAmp = 0.5f / levels;
         const float wL = dist(rng) + dist(rng);
@@ -1033,8 +1034,22 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         const float shapedL = wL - lpL_;
         const float shapedR = wR - lpR_;
         const float clarity = 1.0f - noise_;
-        const float ditherL = ((1.0f - clarity) * wL + clarity * shapedL) * ditherAmp;
-        const float ditherR = ((1.0f - clarity) * wR + clarity * shapedR) * ditherAmp;
+        float ditherL = ((1.0f - clarity) * wL + clarity * shapedL) * ditherAmp;
+        float ditherR = ((1.0f - clarity) * wR + clarity * shapedR) * ditherAmp;
+        // tone3000 (user spec: "I want the noise when off to not generate
+        // noise"): the Noise knob at 0 (OFF -- the factory default, and the
+        // value BOTH Vint-latch seeds write) must GENERATE no noise from its
+        // path. The blend above is NOT silent at noise_ = 0: the shaped term
+        // (w - lp(w), ~0.055 RMS * ditherAmp) is RNG-driven hiss, so gate the
+        // whole dither term to exact zero at noise_ = 0 (the pin
+        // RackReverb.NoiseKnobOffGeneratesNoNoise freezes the seed-invariance).
+        // The quantizer itself stays: its deterministic rounding grid belongs
+        // to the bits knob, not this one. At noise_ > 0 the branch is skipped,
+        // keeping the blend bit-identical to the pre-gate path.
+        if (noise_ <= 0.0f) {
+          ditherL = 0.0f;
+          ditherR = 0.0f;
+        }
         // tone3000: MATCHED DITHER -- low-pass the dither itself to track the
         // dark cutoff (ditherLpL/R, armed at lpHz in setOutputFilters) so the
         // floor's high end drops as you darken and tracks the tail's darkening

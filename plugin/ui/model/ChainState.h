@@ -297,7 +297,7 @@ struct ChainItem {
   double rackDelayRate48 = 0.0;        // 0/1: the 24k/48k button (0 = 24 kHz vintage default, Vint latch set)
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
   double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF; default 0.05)
-  double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
+  double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = OFF, generates nothing; 1 = pure TPDF, bit-identical)
   double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = vintage factory default)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
@@ -329,7 +329,7 @@ struct ChainItem {
   double rackReverbLate = 0.39;           // 0..1
   double rackReverbSize = 0.3143;     // 0..1
   double rackReverbBits = 3.0;            // 0..3 detent (24-bit hi-fi default)
-  double rackReverbNoise = 0.0;           // 0..1 (0 = shaped/clean floor, default)
+  double rackReverbNoise = 0.0;           // 0..1 (0 = OFF, generates nothing, default)
   double rackReverbDark = 0.16667;     // 0..1
   double rackReverbHp = 0.0;            // 0..1 (20 Hz hi-fi default)
   double rackReverbDrive = 0.0;           // 0..1

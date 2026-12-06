@@ -2029,6 +2029,74 @@ std::vector<float> silenceFloor(RackDelay& d, double sec, double settleMs) {
   out.erase(out.begin(), out.begin() + std::min(drop, static_cast<int>(out.size())));
   return out;
 }
+
+// Pluck-train constants for the noise-knob seed probe (house probe style, the
+// same shape as the RackReverb.NoiseKnobOffGeneratesNoNoise probe).
+constexpr double kRdPluckAmp = 0.501187233627272;
+constexpr double kRdPluckFreq = 800.0;
+constexpr double kRdPluckPeriod = 0.25;
+constexpr double kRdPluckTau = 0.1;
+
+// tone3000 (user spec: "I want the noise when off to not generate noise"):
+// seed-parameterised pluck render of the engine directly (WetDelayBuffer with
+// an explicit dither seed -- RackDelay has no seed hook, and the engine's RNG
+// feeds ONLY the dither term, WetDelayBuffer.cpp wL/wR, so seed-invariance of
+// the render is a direct observable of "the noise path generates nothing").
+// `vintage` applies the Vint latch's fidelity seed set exactly as
+// RackDelay::setParams does on a latch flip (RackDelay.cpp: rate48/bits/high
+// re-seed -> setInternalRate + setCharacter): vintage = 24 kHz / 80 Hz HP,
+// hi-fi = 48 kHz / 20 Hz HP. The bits value rides the detent KNOB (the latch
+// re-seed is overridden by the knob -- the post-latch "knobs stay free"
+// contract the VintLatchReseedsFidelityParams pin covers); dark/feedback stay
+// at the factory defaults (0.7 -> 9 kHz LP; 0.30 -> 0.285 fb gain).
+std::vector<float> renderNoiseSeedProbe(int detent, double noise, bool vintage,
+                                        unsigned seed) {
+  rackdelay::WetDelayBuffer engine(seed);
+  engine.prepare(kFs);
+  engine.setInternalRate(vintage ? 24000.0 : 48000.0);
+  const double hpHz = 20.0 + 180.0 * (vintage ? 1.0 / 3.0 : 0.0);
+  engine.setCharacter(hpHz, 2000.0 + 10000.0 * 0.7, detent, 1.0,
+                      0.95 * 0.30, 0.0, 1.0, noise, 0.0);
+  const int n = 24000;  // 0.5 s @ 48 kHz
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / kFs;
+    const double tInBurst = std::fmod(t, kRdPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kRdPluckAmp * std::exp(-tInBurst / kRdPluckTau) *
+        std::sin(2.0 * M_PI * kRdPluckFreq * t));
+  }
+  std::vector<float> outL(static_cast<size_t>(n), 0.0f),
+      outR(static_cast<size_t>(n), 0.0f);
+  // Block loop (the house pattern, e.g. NoiseFullIsBitIdenticalToTpdfPath):
+  // processStereo clamps each call to the prepared internal-rate block cap,
+  // so one 24000-sample call would only process the first ~8k host samples --
+  // all pre-echo (the 270 ms echo lands at 12960) and the probe would miss the
+  // delayed+dither region it exists to measure.
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (int off = 0; off + kBlock <= n; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[static_cast<size_t>(off + i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    engine.processStereo(buf.getReadPointer(0), buf.getWritePointer(0),
+                         buf.getReadPointer(1), buf.getWritePointer(1), kBlock,
+                         static_cast<int>(kDefaultDelayMs));
+    for (int i = 0; i < kBlock; ++i) {
+      outL[static_cast<size_t>(off + i)] = buf.getSample(0, i);
+      outR[static_cast<size_t>(off + i)] = buf.getSample(1, i);
+    }
+  }
+  std::vector<float> out;
+  out.reserve(2 * static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i) {
+    out.push_back(outL[static_cast<size_t>(i)]);
+    out.push_back(outR[static_cast<size_t>(i)]);
+  }
+  return out;
+}
 }  // namespace
 
 // (1) Noise = 1 is BIT-IDENTICAL to the original TPDF-only path: with
@@ -2091,11 +2159,15 @@ TEST(RackDelayTest, NoiseFullIsBitIdenticalToTpdfPath) {
       << "noise = 1 run diverged from its reference at i=" << firstDiverge;
 }
 
-// (2) Noise = 0 LOWERS THE FLOOR: silent input through the 100% wet engine
-// at 12-bit; the in-band (20 Hz-20 kHz) RMS of the noise = 0 capture must
-// be at least 10 dB below the noise = 1 capture (the one-pole shaped
-// dither, a = 0.1 / fc ~ 8.8 kHz, pushes the dither energy out of the band;
-// measured ~18 dB). Two second long silence captures, 200 ms settle dropped.
+// (2) Noise = 0 LOWERS THE FLOOR -- now EXACTLY ZERO: silent input through
+// the 100% wet engine at 12-bit; the in-band (20 Hz-20 kHz) RMS of the
+// noise = 0 capture must sit under the noise = 1 capture. Pre-knob this test
+// asserted a > 10 dB drop (the one-pole shaped dither, a = 0.1 / fc ~ 8.8 kHz,
+// pushed the dither energy out of the band; measured ~18 dB). tone3000
+// (noise-off-gate spec: KnobOffGeneratesNoNoise): the knob = 0 render now
+// GENERATES NOTHING -- the WetDelayBuffer.cpp gate floors it at exact zero --
+// so the guard upgrades from "lower" to the new exact-zero assertion.
+// Two second long silence captures, 200 ms settle dropped.
 TEST(RackDelayTest, NoiseZeroLowersInBandFloor) {
   auto run = [](double noise) {
     RackDelay d;
@@ -2113,18 +2185,25 @@ TEST(RackDelayTest, NoiseZeroLowersInBandFloor) {
   const double pHi = inBandPower(hi);
   const double dropDb = 10.0 * std::log10(pLo / std::max(pHi, 1e-30));
   std::cout << "  [noise-floor] tpdf rms=" << std::sqrt(pLo)
-            << " shaped rms=" << std::sqrt(pHi) << " drop=" << dropDb
+            << " knob0 rms=" << std::sqrt(pHi) << " drop=" << dropDb
             << " dB" << std::endl;
   EXPECT_GT(pLo, 1e-10) << "noise = 1 floor is silent -- capture broken";
-  EXPECT_GT(dropDb, 10.0)
-      << "noise = 0 must lower the in-band floor by > 10 dB (measured "
-      << dropDb << " dB)";
+  // tone3000 (noise-off-gate spec): knob = 0 generates NOTHING from its path
+  // (the WetDelayBuffer.cpp gate; RackDelayTest.NoiseKnobOffGeneratesNoNoise
+  // pins the seed-invariance) -- the silence render floors at exact zero,
+  // strictly under the old > 10 dB shaped-floor drop.
+  EXPECT_EQ(pHi, 0.0)
+      << "noise = 0 must generate exact silence (in-band power " << pHi
+      << ") -- the dither gate regressed";
 }
 
 // (2b) The FACTORY DEFAULT IS THE CLEAN PATH: silent input through the
-// engine at the factory defaults (noise = 0) must sit at the shaped (low)
-// floor, measurably under the noise = 1 TPDF floor -- going forward the
-// default path is the noise-free one.
+// engine at the factory defaults (noise = 0) must sit under the noise = 1
+// TPDF floor -- going forward the default path is the noise-free one.
+// tone3000 (noise-off-gate spec): "noise-free" now means EXACT silence --
+// the WetDelayBuffer.cpp gate floors the knob-0 dither at exact zero, so the
+// default render asserts zero in-band power instead of the old > 10 dB
+// shaped-floor drop.
 TEST(RackDelayTest, DefaultParamsProduceCleanFloor) {
   auto run = [](double noise) {
     RackDelay d;
@@ -2145,10 +2224,79 @@ TEST(RackDelayTest, DefaultParamsProduceCleanFloor) {
             << " default rms=" << std::sqrt(pDef) << " drop=" << dropDb
             << " dB" << std::endl;
   EXPECT_GT(pFull, 1e-10) << "noise = 1 floor is silent -- capture broken";
-  EXPECT_GT(dropDb, 10.0)
-      << "factory defaults must sit at the shaped (clean) floor, > 10 dB "
-         "under the TPDF floor (measured "
-      << dropDb << " dB)";
+  // tone3000 (noise-off-gate spec): the default (knob = 0) path generates
+  // NOTHING -- exact zero, not merely a lower floor (see
+  // RackDelayTest.NoiseKnobOffGeneratesNoNoise).
+  EXPECT_EQ(pDef, 0.0)
+      << "factory defaults must generate exact silence (in-band power "
+      << pDef << ") -- the dither gate regressed";
+}
+
+// tone3000 (user spec: "I want the noise when off to not generate noise"):
+// the Noise knob at 0 (OFF -- the factory default, RackDelay.h Params.noise,
+// and a value the Vint latch never touches) must GENERATE no noise from its
+// path. The engine's RNG feeds ONLY the dither term (WetDelayBuffer.cpp
+// wL/wR), so the spec freezes as SEED INVARIANCE: two renders with different
+// dither seeds at knob = 0 must be BIT-IDENTICAL at every detent x latch
+// state -- no RNG stream may reach the output. Pre-fix the shaped term
+// (shaped = w - lp(w), ~0.055 RMS * ditherAmp of RNG-driven hiss) leaked into
+// the knob-0 render at the coarse detents (seed diff up to a quantizer step);
+// the noise_ == 0 gate in WetDelayBuffer.cpp zeroes the term (the same mirror
+// of reverbbuffer.cpp's gate as RackReverb.NoiseKnobOffGeneratesNoNoise).
+// The quantizer itself stays: its deterministic rounding grid belongs to the
+// bits knob, not this one. The knob-alive guards (knob = 1 differs) stop a
+// "delete the whole path" false-pass. If someone later makes noise = 0
+// generate noise, the seed-invariance EXPECT fails.
+TEST(RackDelayTest, NoiseKnobOffGeneratesNoNoise) {
+  juce::Logger::setCurrentLogger(nullptr);
+  static const char* kDetentNames[4] = {"8-bit", "12-bit", "16-bit", "24-bit"};
+  auto rms = [](const std::vector<float>& v) {
+    double a = 0.0;
+    for (float s : v) a += static_cast<double>(s) * s;
+    return std::sqrt(a / static_cast<double>(v.size()));
+  };
+  auto maxDiff = [](const std::vector<float>& x,
+                    const std::vector<float>& y) {
+    double d = 0.0;
+    for (size_t i = 0; i < x.size(); ++i)
+      d = std::max(d, std::fabs(static_cast<double>(x[i]) -
+                                static_cast<double>(y[i])));
+    return d;
+  };
+  std::cout << "[rackdelay] noise-knob-OFF spec (seed invariance + levels):\n"
+            << "  latch    detent   rms(knob0)  rms(knob.5)  rms(knob1)  "
+               "seeddiff(knob0)  seeddiff(knob1)\n";
+  for (int latch = 0; latch < 2; ++latch) {
+    const bool vintage = latch == 1;
+    for (int detent = 0; detent < 4; ++detent) {
+      // knob = 0 under two seeds: the spec guard (bit-identical renders).
+      const auto a0 = renderNoiseSeedProbe(detent, 0.0, vintage, 12345u);
+      const auto b0 = renderNoiseSeedProbe(detent, 0.0, vintage, 54321u);
+      // knob = 0.5 / 1.0: the level table (knob alive, levels rising).
+      const auto a5 = renderNoiseSeedProbe(detent, 0.5, vintage, 12345u);
+      const auto b1 = renderNoiseSeedProbe(detent, 1.0, vintage, 54321u);
+      ASSERT_EQ(a0.size(), b0.size());
+      const double seedDiff0 = maxDiff(a0, b0);
+      const double seedDiff1 = maxDiff(a0, b1);  // knob-off vs knob-full
+      EXPECT_TRUE(std::isfinite(a0.front()) && std::isfinite(b1.back()))
+          << "latch " << (vintage ? "vintage" : "hi-fi") << " detent "
+          << detent << " produced non-finite samples";
+      EXPECT_EQ(seedDiff0, 0.0)
+          << "the Noise knob at 0 GENERATED noise (seed-dependent output, "
+             "maxdiff "
+          << seedDiff0
+          << ") -- user spec: off must not generate noise (WetDelayBuffer.cpp "
+             "noise_ == 0 dither gate regressed?)";
+      EXPECT_GT(seedDiff1, 0.0)
+          << "the Noise knob is dead (knob 0 vs 1 bit-identical at latch "
+          << (vintage ? "vintage" : "hi-fi") << " detent " << detent
+          << ") -- the dither blend is unwired or mis-scaled";
+      std::cout << "  " << (vintage ? "vintage" : "hi-fi ") << "    "
+                << kDetentNames[detent] << "  " << rms(a0) << "  " << rms(a5)
+                << "  " << rms(b1) << "  " << seedDiff0 << "  " << seedDiff1
+                << "\n";
+    }
+  }
 }
 
 // (3) 24-bit is TRANSPARENT: a 440 Hz tone through bits = 24 tracks its

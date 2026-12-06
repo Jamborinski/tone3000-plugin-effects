@@ -111,12 +111,13 @@ class RackDelay {
     // 0.05: a barely-there wobble (the fractional readTap + 30 ms depth glide
     // keep it click-free at any depth).
     double modDepth = 0.05;
-    // Dither noise 0..1: 0 = fully one-pole shaped (clean -- the in-band
-    // noise floor drops ~18 dB), 1 = pure TPDF dither (bit-identical to the
-    // pre-noise path, the original 12-bit floor). Default 0 (cleanest). The
-    // factory default IS the cleanest value, and the Vint latch never touches
-    // noise in either direction (2026-12 user design ruling: solely a
-    // user-dialled control).
+    // Dither noise 0..1: 0 = OFF, generates NOTHING (user spec: the
+    // noise_ == 0 gate in WetDelayBuffer.cpp zeroes the dither term; pinned
+    // by RackDelayTest.NoiseKnobOffGeneratesNoNoise), 1 = pure TPDF dither
+    // (bit-identical to the pre-noise path, the original 12-bit floor).
+    // Default 0 (silent). The factory default IS the silent value, and the
+    // Vint latch never touches noise in either direction (2026-12 user
+    // design ruling: solely a user-dialled control).
     double noise = 0.0;
     // The Vint latch (0/1, factory default 1 = vintage). On each toggle it
     // re-seeds the three fidelity params (rate48/bits/high) to the OPPOSITE

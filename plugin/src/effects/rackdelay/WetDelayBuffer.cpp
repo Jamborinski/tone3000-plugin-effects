@@ -243,11 +243,11 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   // the low/mid band where the 12-bit floor is audible loses most of its
   // dither energy while the high-band stepping character stays).
   // Blend: dither = (1-clarityAmount)*tpdf + clarityAmount*shaped with
-  // clarityAmount = 1 - noise (the inverted control: noise = 0 is fully
-  // shaped/clean, noise = 1 is pure TPDF). At noise = 1 the blend is
-  // EXACTLY the TPDF term: (1.0f-0.0f)*w + 0.0f*shaped == w is exact in
-  // IEEE-754 (x*1.0f == x, x + (±0) == x), bit-identical to the pre-noise
-  // path.
+  // clarityAmount = 1 - noise (the inverted control: noise = 1 is pure
+  // TPDF; the gate below zeroes the whole dither term at noise = 0). At
+  // noise = 1 the blend is EXACTLY the TPDF term: (1.0f-0.0f)*w +
+  // 0.0f*shaped == w is exact in IEEE-754 (x*1.0f == x, x + (±0) == x),
+  // bit-identical to the pre-noise path.
   const float kQuantGain = 2.0f;
   const float levels = static_cast<float>(quantLevels_);
   const float ditherAmp = 0.5f / levels;
@@ -259,10 +259,25 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   const float shapedL = wL - lpL_;
   const float shapedR = wR - lpR_;
   const float clarityAmount = 1.0f - noise_;
-  const float ditherL =
+  float ditherL =
       ((1.0f - clarityAmount) * wL + clarityAmount * shapedL) * ditherAmp;
-  const float ditherR =
+  float ditherR =
       ((1.0f - clarityAmount) * wR + clarityAmount * shapedR) * ditherAmp;
+  // tone3000 (user spec: "I want the noise when off to not generate noise",
+  // the same ruling as RackReverb): the Noise knob at 0 (OFF -- the factory
+  // default, RackDelay.h Params.noise) must GENERATE no noise from its path.
+  // The blend above is NOT silent at noise_ = 0: the shaped term
+  // (w - lp(w), ~0.055 RMS * ditherAmp) is RNG-driven hiss, so gate the whole
+  // dither term to exact zero at noise_ = 0 (the pin
+  // RackDelayTest.NoiseKnobOffGeneratesNoNoise freezes the seed-invariance --
+  // the mirror of reverbbuffer.cpp's gate). The quantizer itself stays: its
+  // deterministic rounding grid belongs to the bits knob, not this one. At
+  // noise_ > 0 the branch is skipped, keeping the blend bit-identical to the
+  // pre-gate path.
+  if (noise_ <= 0.0f) {
+    ditherL = 0.0f;
+    ditherR = 0.0f;
+  }
   delayedL = std::floor((delayedL * kQuantGain + ditherL) * levels + 0.5f) /
              (levels * kQuantGain);
   delayedR = std::floor((delayedR * kQuantGain + ditherR) * levels + 0.5f) /

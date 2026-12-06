@@ -809,7 +809,7 @@ struct ChainBlock {
   double rackDelayRate48 = 0.0;        // 0/1: the 24k/48k button (0 = 24 kHz vintage default, the Vint latch set; 1 = 48 kHz hi-fi)
   double rackDelayModRate = 0.05;      // Hz: LFO wobble speed (0.01..1.0)
   double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF, bit-identical; default 0.05 = a barely-there wobble)
-  double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = shaped, clean floor; 1 = pure TPDF, bit-identical)
+  double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = OFF, generates nothing; 1 = pure TPDF, bit-identical)
   double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, the factory default; 0 = 48k/24-bit/clean/20 Hz hi-fi)
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
@@ -838,7 +838,7 @@ struct ChainBlock {
   double rackReverbLate = 0.39;              // 0..1 -> lateLevel (Hall: 0.39)
   double rackReverbSize = 0.3143;        // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 16 ms / 7)
   double rackReverbBits = 3.0;               // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi default)
-  double rackReverbNoise = 0.0;              // 0..1 dither floor, 0 = shaped/clean floor (default), 1 = full TPDF
+  double rackReverbNoise = 0.0;              // 0..1 dither floor, 0 = OFF, generates nothing (default), 1 = full TPDF
   double rackReverbDark = 0.16667;         // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
   double rackReverbHp = 0.0;               // 0..1 -> out HP 20..500 Hz (hi-fi default: 20 Hz)
   double rackReverbDrive = 0.0;              // 0..1 -> +0..+12 dB

@@ -1316,8 +1316,12 @@ public:
     // (1 = 12-bit = the stock LEVELS = 4096 default).
     void setBitDepth(int idx);
     
-    // Dither floor blend 0..1: 1 = pure TPDF (the stock path), 0 = fully
-    // one-pole shaped. Mirrors WetDelayBuffer's noise parameter.
+    // Dither floor blend 0..1: 1 = pure TPDF (the stock path), 0 = OFF --
+    // generates no dither at all (user spec: "the noise when off must not
+    // generate noise"; gated in the quantizer, pin
+    // RackReverb.NoiseKnobOffGeneratesNoNoise). Between: TPDF<->one-pole
+    // shaped blend. Mirrors WetDelayBuffer's noise parameter (its 0 is also
+    // gated to silence -- the same NoiseKnobOffGeneratesNoNoise ruling).
     void setNoise(float n);
     
     // Switch the internal line rate (24000.0 or 48000.0). Re-arms the

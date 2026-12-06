@@ -58,7 +58,7 @@ class RackReverb {
     // Character controls (the fidelity defaults are the HI-FI set; the Vint
     // latch reseeds them to the vintage set on a toggle, see setParams).
     double bits = 3.0;            // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi stock)
-    double noise = 0.0;           // 0..1 dither floor, 0 = shaped/clean floor (default), 1 = full 12-bit TPDF floor
+    double noise = 0.0;           // 0..1 dither floor; 0 = OFF, generates nothing (default; user spec), 1 = full TPDF floor
     double drive = 0.0;           // 0..1 -> +0..+12 dB
     double width = 0.5;           // 0..1 M/S fold (0 = mono, 0.5 = native stereo, 1 = extended)
     double rate48 = 1.0;          // 0/1 -> 24k/48k internal (1 = 48 kHz hi-fi stock)
