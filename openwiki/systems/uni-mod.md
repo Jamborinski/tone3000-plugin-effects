@@ -5,7 +5,7 @@ description: The UniMod block — a clean-room grey-box uni-vibe optical-modulat
 tags: [effect, univibe, optical, modulation, vactrol, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-06T07:31:14.685Z
 sources:
   - id: openwiki-source-e4365ca02a1b8951032d1dbc
     resource: repo://plugin/include/effects/unimod/UniMod.h

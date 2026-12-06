@@ -58,12 +58,10 @@ sources:
     resource: repo://test/src/studio_delay_sonic_probe.cpp
   - id: openwiki-source-55bd89f0f26c0e7600b5552b
     resource: repo://test/src/uni_mod_drama_probe.cpp
-  - id: openwiki-source-e64abcf08d0a00570997e629
-    resource: repo://test/src/uni_mod_tests.cpp
 generated: { by: "pi", at: "2026-12-06T06:54:19.032Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-06T07:31:14.685Z
 ---
 
 # DSP test suite (DspTests)

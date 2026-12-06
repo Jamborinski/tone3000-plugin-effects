@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0474bdc5a204cb69780f66573145b44a31b6e26392d4fe85d059a2b3355627d3",
+  "pageVersion": "sha256:305369e16161c13f90b1d567ba9982f6ea7d45461a477c97e43cec17869b329e",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -122,15 +122,15 @@
     },
     {
       "id": "claim_31f0ef541ff94a4585e702c670f14435",
-      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter], which since the 2026-12-05 quarantine/split/fix waves has six modes: default = tiered LPT-sharded run (K=6 bins from measured per-test weights, benchmark/diagnostic tier excluded, silent-0 loud-fail, per-shard peak-RSS wall table), --quick (report-only sweep tier), --bench, --known-bad (empty/graceful since the fix wave), --jobs N|auto, and gtest-filter passthrough; each mode does configure-if-needed -> cmake --build -> runs build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 1024 at 2d0de5b (2026-12-01), 1177 at 3f497ad (2026-12-05 UniMod + multi-family closeout), and 1195 at 317b10b (2026-12-05 noise-off wave: +21 per-kind SweepKind*EveryParamIsLive replacing the one sweep aggregate, +6 greened legacy laws returning, +2 NoiseKnobOff seed-invariance pins). Current effect-guard families: Rack Delay 71, Rack ReVerb 28 (RackReVerb 23 + RackReverb 5), BBD Chorus 25, BBD Delay 35, Studio Chorus 40, UniMod 30 + uni_mod_drama_probe 8, Studio Delay 16; test/src/uni_mod_tests.cpp, test/src/uni_mod_drama_probe.cpp, test/src/bbd_chorus_tests.cpp are the newer files. Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
+      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter], which since the 2026-12-05 quarantine/split/fix waves has six modes: default = tiered LPT-sharded run (K=6 bins from measured per-test weights, benchmark/diagnostic tier excluded, silent-0 loud-fail, per-shard peak-RSS wall table), --quick (report-only sweep tier), --bench, --known-bad (empty/graceful since the fix wave), --jobs N|auto, and gtest-filter passthrough; each mode does configure-if-needed -> cmake --build -> runs build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 1024 at 2d0de5b (2026-12-01), 1177 at 3f497ad, 1195 at 317b10b (noise-off wave: +21 per-kind SweepKind*EveryParamIsLive, +6 greened legacy laws, +2 NoiseKnobOff seed-invariance pins), and 1215 at e47a718 (sweep-split wave: RackReverb's 202.5 s sweep aggregate replaced by 21 per-mode TESTs SweepKindRackReverbMode00..20EveryParamIsLive via T3K_SWEEP_KIND_PER_MODE_TEST, binary-verified 1258 − 43 bench; heaviest indivisible unit 30.7 s, sequential-weight packing floor 144.1 s vs the old 202.5 s floor). Current effect-guard families: Rack Delay 71, Rack ReVerb 28 (RackReVerb 23 + RackReverb 5), BBD Chorus 25, BBD Delay 35, Studio Chorus 40, UniMod 30 + uni_mod_drama_probe 8, Studio Delay 16. Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:2e3b223c17aa45fa04d6c0abcadbb23015e0d4959d598a904ffb9b0fb12d7414"
+          "version": "repo-file-v1:sha256:155c869e7473027c67c5cc2b078d30ca556eebf9e516e03faf092403a0b1e7bc"
         },
         {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:31ef084fb1cf80ed125f3436c18090c571d139bf5ee8a705c03a92e74a3c557f"
         }
       ]
     },
@@ -150,19 +150,15 @@
     },
     {
       "id": "claim_f06f129c586f4d12aa7c822865d7433b",
-      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant. After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header pulling in its per-mode engine bodies via #include at the file end. Single-engine effects include wave/Wave.h, volume/Volume.h, bbd_delay/BbdDelay.h (reference BBD analog delay), studio_delay/StudioDelay.h (17-mode modelled studio delay), overdrive/Overdrive.h (12-pedal drive/fuzz/booster), junechorus/JuneChorus.h (dual-voice June-60 chorus), studioreverb/StudioReverb.h (24-voice modelled reverb host), unimod/UniMod.h (clean-room grey-box uni-vibe optical modulation), and the bbdchorus/ + rackdelay/ + rackreverb/ families. All engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset engine state (the processor restore path runs setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs to its include path so ChainBlock.h's bare engine includes resolve.",
+      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant. After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header pulling in its per-mode engine bodies via #include at the file end. Single-engine effects include wave/Wave.h, volume/Volume.h, bbd_delay/BbdDelay.h (reference BBD analog delay), studio_delay/StudioDelay.h (17-mode modelled studio delay), overdrive/Overdrive.h (12-pedal drive/fuzz/booster), junechorus/JuneChorus.h (dual-voice June-60 chorus), studioreverb/StudioReverb.h (24-voice modelled reverb host), unimod/UniMod.h (clean-room grey-box ensemble-style opto phase modulation), and the bbdchorus/ + rackdelay/ + rackreverb/ families. All engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset engine state (the processor restore path runs setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs to its include path so ChainBlock.h's bare engine includes resolve.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
-        },
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:7ff25c47e84306e4e617c88a4323823935e5343c374190c608bec4041e9b0795"
+          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
         },
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
+          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
         }
       ]
     },
@@ -172,11 +168,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
+          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:bc69a7b8b2faecd4500e2ce7a99520707fdce375b43169abec11930ac2ceb647"
+          "version": "repo-file-v1:sha256:cdd92dc4a3d0b2cb1763b9665850608bf0c1f7fb47217c0527230561f7adcef2"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
@@ -190,7 +186,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
+          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
         },
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
@@ -214,19 +210,15 @@
     },
     {
       "id": "claim_a91f7f5289e54f4ba14aabfdf885b91c",
-      "statement": "The per-effect engine list was extended across the 2026-12 passes with effects/rackreverb/RackReverb.h (21-mode algorithmic reverb on a vendored WetReverb 24 kHz/12-bit core), effects/junechorus/JuneChorus.h (dual-voice June-60 chorus), effects/chorus/StudioChorus.h (modulated-delay stereo chorus, now 10 distinct topologies with mode 6 displayed Flutter), effects/unimod/UniMod.h (clean-room grey-box uni-vibe optical modulation with the Fat toggle), and effects/bbdchorus/ (jpcima/ensemble-chorus BBD port); the NativeUi.cmake UI include path carries the per-effect dirs and the DspTests + testbed targets compile the engine sources directly. RackDelay (effects/rackdelay/) has three taps (T1/T2/T3), an 18-knob 2x9 layout with a 6-button mode line (24k/Vint/T1/T2/T3/2x), Time 2 default 513 ms (the 2026-12 defaults wave: base law lround(10+1490*p), T1 270/T2 513/T3 743 ms, Fb 30%, Depth 5%), and the vintage-first Vint latch (see /openwiki/systems/rack-delay.md).",
+      "statement": "The per-effect engine list was extended across the 2026-12 passes with effects/rackreverb/RackReverb.h (21-mode algorithmic reverb on a vendored WetReverb 24 kHz/12-bit core), effects/junechorus/JuneChorus.h (dual-voice June-60 chorus), effects/chorus/StudioChorus.h (modulated-delay stereo chorus, now 10 distinct topologies with mode 6 displayed Flutter), effects/unimod/UniMod.h (clean-room grey-box ensemble-style opto phase modulation with the Fat toggle), and effects/bbdchorus/ (jpcima/ensemble-chorus BBD port); the NativeUi.cmake UI include path carries the per-effect dirs and the DspTests + testbed targets compile the engine sources directly. RackDelay (effects/rackdelay/) has three taps (T1/T2/T3), an 18-knob 2x9 layout with a 6-button mode line (24k/Vint/T1/T2/T3/2x), Time 2 default 513 ms (the 2026-12 defaults wave: base law lround(10+1490*p), T1 270/T2 513/T3 743 ms, Fb 30%, Depth 5%), and the vintage-first Vint latch (see /openwiki/systems/rack-delay.md).",
       "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/chorus/StudioChorus.h",
-          "version": "repo-file-v1:sha256:d9d9e0677612f4fdd2f5c31dea2d79c0c83a28e4e59d42cc4fda42c5f66295e9"
-        },
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
           "version": "repo-file-v1:sha256:e577b819b516bb8254984f00ce4d7b25c5dbf08cb36c9c21fc72c3bc37a41500"
         },
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
+          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
         }
       ]
     },
@@ -236,7 +228,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
+          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
         },
         {
           "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
@@ -254,7 +246,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
+          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
         },
         {
           "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp",
@@ -272,17 +264,17 @@
       "evidence": [
         {
           "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:e02a0f540e858d27137fd3eeef74a86f1ef754dc6b01b126843b801c13353e54"
+          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-06T07:31:14.685Z"
   }
 }

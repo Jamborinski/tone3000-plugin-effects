@@ -1,18 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6afc97e51556a447f8d7a7bb0acf40884140fa1ea960798a1c5fe1b1cf66200b",
+  "pageVersion": "sha256:19b95c6dd5ab65c54a15b9d325b36d24f5f0f803a1c6e2b23da2afec0715b735",
   "claims": [
     {
       "id": "claim_f3088656e84a4d09b79febc551294f7f",
-      "statement": "UniMod (EffectKind::UniMod, kind string \"uniMod\", Modulation category) is a clean-room grey-box uni-vibe optical-modulation block: the concept was researched from public literature (DAFx-19 grey-box univibe paper, Geofex 'Technology of the Univibe', SPIE 2012/2013) and the GPL-3 reference implementation was deliberately not copied; patents are expired, the shipping name avoids the registered Uni-Vibe mark, and shipping strings are brand-free (engine cites literature by author/year only).",
+      "statement": "UniMod (EffectKind::UniMod, kind string \"uniMod\", Modulation category) is a clean-room grey-box optical-modulation block in the style of the late-1960s optical ensemble pedals: the concept was researched from public literature cited by author/year/paper-id only (DAFx-19 paper 31, a Geofex technology article on the optical ensemble pedal, SPIE 2012/2013, Parker & D'Angelo DAFx-13 vactrol resistance law) and the GPL-3 reference implementation was deliberately not copied; patents are expired, the shipping name avoids the registered mark, and the codebase is brand-free END TO END: user-visible Help strings were cleaned by the de-brand wave and the 13 residual comment/test-name sites (UniMod.h header citation + speed-law comment, ChainBlock.h:682, ChainState.h:229, ProcessorChain.cpp:1674, uni_mod_tests.cpp header/:372/TEST renamed to SpeedLawSpansTheOriginalRangeWithNoonNearOneHz, uni_mod_drama_probe.cpp x3) were neutralized in commit 6de3646 — brand-token grep (univibe|uni-vibe|univox|shin-ei|vibra-chorus|dunlop) across plugin/ test/ research/icons = 0 at e47a718.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
+          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
         },
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
           "version": "repo-file-v1:sha256:7e5d36430591a35602d9080044d169d11b85589bc1c4a1c1818847fbc051fedf"
+        },
+        {
+          "resource": "repo://test/src/uni_mod_tests.cpp",
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     },
@@ -22,7 +26,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
+          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
         },
         {
           "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
@@ -40,7 +44,7 @@
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     },
@@ -50,11 +54,11 @@
       "evidence": [
         {
           "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:e02a0f540e858d27137fd3eeef74a86f1ef754dc6b01b126843b801c13353e54"
+          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     },
@@ -68,7 +72,7 @@
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     },
@@ -78,7 +82,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:d9d2ddc4232c05c20bd08c6d050c58fa3aca6634a31bb67704669aa790910704"
+          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
         },
         {
           "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
@@ -86,7 +90,7 @@
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     },
@@ -118,17 +122,17 @@
         },
         {
           "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:e02a0f540e858d27137fd3eeef74a86f1ef754dc6b01b126843b801c13353e54"
+          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-06T07:31:14.685Z"
   }
 }

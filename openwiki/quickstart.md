@@ -18,10 +18,6 @@ sources:
     resource: repo://docs/agents/windows-build.md
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-645fcec1d0779d4d397d8ec7
-    resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h
-  - id: openwiki-source-448b86c03d63a1d21ea5a1a9
-    resource: repo://plugin/include/effects/chorus/StudioChorus.h
   - id: openwiki-source-049a1a9d6c7ec69906f355f6
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
@@ -58,8 +54,8 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
-  - id: openwiki-source-4b8e7dce368774e92d99ea30
-    resource: repo://test/CMakeLists.txt
+  - id: openwiki-source-c181f978df7f65c97221e13e
+    resource: repo://test/src/all_params_sweep_tests.cpp
   - id: openwiki-source-135fd5475ae3ef858ee7c33d
     resource: repo://test/src/rack_delay_tests.cpp
   - id: openwiki-source-e978ad510517ea8df9f682c9
@@ -73,7 +69,7 @@ sources:
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-06T07:31:14.685Z
 ---
 
 # TONE3000
