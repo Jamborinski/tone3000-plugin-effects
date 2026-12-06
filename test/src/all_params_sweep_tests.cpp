@@ -553,6 +553,41 @@ void sweepToggleParam(const KindSpec& spec, const char* param,
             << std::to_string(d) << ")\n";
 }
 
+// ONE mode's full-coverage param pass: every paramsFor knob of the kind at
+// `mode` (companions on, exempt table applied, the mode param itself swept
+// separately). Extracted from runKindSweep's pass lambda so the per-mode
+// TESTs (T3K_SWEEP_KIND_PER_MODE_TEST below) run the SAME body literally --
+// no copy-paste divergence from the aggregate contract.
+void sweepKindMode(const KindSpec& spec, int mode, std::vector<std::string>& failures,
+                   int& swept, int& exempted) {
+  ChainItem item;
+  item.isInsert = false;
+  item.isEffect = true;
+  item.effectKind = spec.kindString;
+  item.params.inputGain = 0.5;
+  item.params.outputGain = 0.5;
+  item.params.mix = 1.0;
+  applyModeField(item, spec.kindString, mode);
+  std::vector<std::pair<std::string, double>> modeOverride;
+  for (const auto& p : paramsFor(item, false)) {
+    if (spec.hasMode && p.param == spec.modeParam) continue;  // swept separately
+    sweepParam(spec, p, spec.hasMode ? mode : -1, modeOverride, failures, swept, exempted);
+  }
+}
+
+// The kind-level mode-axis sweep: every mode value rendered at defaults and
+// clustered pairwise-audible (same body as runKindSweep's mode sweep).
+void sweepKindModeAxis(const KindSpec& spec, std::vector<std::string>& failures) {
+  ChainItem item;
+  item.isInsert = false;
+  item.isEffect = true;
+  item.effectKind = spec.kindString;
+  item.params.mix = 1.0;
+  applyModeField(item, spec.kindString, 0);
+  for (const auto& p : paramsFor(item, false))
+    if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
+}
+
 // The liveness contract for ONE kind: pass(0) sweeps every param at mode 0
 // (companions on, exempt table applied), the kind-level 0/1 toggle (when it
 // sits outside the mode axis), pass(secondMode) + every remaining mode for
@@ -564,19 +599,7 @@ void runKindSweep(const KindSpec& spec) {
   int swept = 0, exempted = 0;
 
   auto pass = [&](int mode) {
-    ChainItem item;
-    item.isInsert = false;
-    item.isEffect = true;
-    item.effectKind = spec.kindString;
-    item.params.inputGain = 0.5;
-    item.params.outputGain = 0.5;
-    item.params.mix = 1.0;
-    applyModeField(item, spec.kindString, mode);
-    std::vector<std::pair<std::string, double>> modeOverride;
-    for (const auto& p : paramsFor(item, false)) {
-      if (spec.hasMode && p.param == spec.modeParam) continue;  // swept separately
-      sweepParam(spec, p, spec.hasMode ? mode : -1, modeOverride, failures, swept, exempted);
-    }
+    sweepKindMode(spec, mode, failures, swept, exempted);
   };
   // Pass A: mode 0 (or the kind's single mode).
   pass(0);
@@ -593,14 +616,7 @@ void runKindSweep(const KindSpec& spec) {
     if (spec.sweepAllModes)
       for (int m = 1; m < spec.modeCount; ++m)
         if (m != spec.secondMode) pass(m);
-    ChainItem item;
-    item.isInsert = false;
-    item.isEffect = true;
-    item.effectKind = spec.kindString;
-    item.params.mix = 1.0;
-    applyModeField(item, spec.kindString, 0);
-    for (const auto& p : paramsFor(item, false))
-      if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
+    sweepKindModeAxis(spec, failures);
     if (spec.sweepToggleMode) {
       // Toggle-style mode axis: synthesize the fraction01 entry (identity
       // storage maps m/(count-1) onto the stored 0/1) so sweepModes runs,
@@ -614,6 +630,22 @@ void runKindSweep(const KindSpec& spec) {
   }
 
   std::cout << "  [sweep] " << spec.name << ": swept=" << swept
+            << " exempt=" << exempted << " flagged=" << failures.size() << "\n";
+  for (const auto& f : failures)
+    ADD_FAILURE() << spec.name << " dead/inaudible knob: " << f;
+}
+
+// ONE per-mode unit of a sweepAllModes kind's contract: the kind's pass(mode)
+// plus, for mode 0 only, the kind-level mode-axis sweep -- together the exact
+// partition of runKindSweep's sweepAllModes body into shardable TESTs (same
+// liveness criterion, probe material, thresholds, and failure messages).
+void runKindPerModeSweep(const KindSpec& spec, int mode) {
+  std::cout << "\n[sweep] === " << spec.name << " mode " << mode << " ===\n";
+  std::vector<std::string> failures;
+  int swept = 0, exempted = 0;
+  sweepKindMode(spec, mode, failures, swept, exempted);
+  if (mode == 0) sweepKindModeAxis(spec, failures);
+  std::cout << "  [sweep] " << spec.name << " mode " << mode << ": swept=" << swept
             << " exempt=" << exempted << " flagged=" << failures.size() << "\n";
   for (const auto& f : failures)
     ADD_FAILURE() << spec.name << " dead/inaudible knob: " << f;
@@ -657,10 +689,44 @@ T3K_SWEEP_KIND_TEST(StudioDelay)
 T3K_SWEEP_KIND_TEST(Overdrive)
 T3K_SWEEP_KIND_TEST(RetroReverb)
 T3K_SWEEP_KIND_TEST(RackDelay)
-T3K_SWEEP_KIND_TEST(RackReverb)
 T3K_SWEEP_KIND_TEST(SpringReverb)
 T3K_SWEEP_KIND_TEST(OceanReverb)
 T3K_SWEEP_KIND_TEST(BbdDelay)
 T3K_SWEEP_KIND_TEST(StudioReverb)
 T3K_SWEEP_KIND_TEST(StudioCompressor)
 T3K_SWEEP_KIND_TEST(UniMod)
+
+// PER-MODE liveness split (sweep-split wave): RackReverb's sweepAllModes full
+// coverage was ONE indivisible ~202.5 s TEST that pinned the default tier's
+// wall floor and could not be shard-balanced. Each mode's pass is now its own
+// TEST (same body via sweepKindMode; the mode-axis sweep rides in Mode00), so
+// the shard packer distributes the 21 modes as individual units. The other 20
+// kinds keep the aggregate per-kind TEST above.
+#define T3K_SWEEP_KIND_PER_MODE_TEST(KindName, ModeName, Mode)              \
+  TEST(AllParamsSweep, SweepKind##KindName##ModeName##EveryParamIsLive) {   \
+    /* the processor chatty log slows renders */                            \
+    juce::Logger::setCurrentLogger(nullptr);                                \
+    runKindPerModeSweep(sweepKindSpec(#KindName), Mode);                    \
+  }
+
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode00, 0)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode01, 1)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode02, 2)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode03, 3)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode04, 4)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode05, 5)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode06, 6)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode07, 7)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode08, 8)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode09, 9)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode10, 10)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode11, 11)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode12, 12)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode13, 13)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode14, 14)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode15, 15)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode16, 16)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode17, 17)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode18, 18)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode19, 19)
+T3K_SWEEP_KIND_PER_MODE_TEST(RackReverb, Mode20, 20)

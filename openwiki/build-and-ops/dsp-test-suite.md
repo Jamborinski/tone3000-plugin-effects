@@ -118,14 +118,24 @@ whose default-tier weight exceeds a ~30 s bin target pack at TEST granularity
 (`SHARD_TEST_GRANULAR_SUITES`: `StudioCompProbeTest` — its mode-param table is
 8 per-mode TESTs — and `AllVoicesBothSpaces/StudioReverbSweep` — 144 per-cell
 TESTs — and `AllParamsSweep` since the fix wave, whose 21 per-kind
-`SweepKind*EveryParamIsLive` tests pack individually). Bins are LPT-packed
+`SweepKind*EveryParamIsLive` tests pack individually — and since the
+2026-12-05 sweep-split wave, RackReverb's kind packs as 21 per-mode TESTs
+(`SweepKindRackReverbMode00..20EveryParamIsLive`, sharing the sweep body via
+`sweepKindMode`/`sweepKindModeAxis` so the other 20 kinds run literally the
+same code). Bins are LPT-packed
 (longest unit into the lightest bin) from the measured per-test weights of a
-sequential run. Current plan (2026-12-05 fix wave; the noise-off wave's two
-light seed-invariance pins land in an already-heavy bin, plan weights
-unchanged): 1195 tests / 825.1 s
+sequential run. Current plan (2026-12-05 sweep-split wave): **1215 tests**. The preceding
+plan (fix wave + noise-off pins) was 1195 tests / 825.1 s
 summed / 301 units → bin 1 = 202.5 s (the single indivisible
 `SweepKindRackReverbEveryParamIsLive` unit — the 21-mode full-coverage sweep —
-sets the wall floor) + 5 bins at ~124.5 s. The pre-fix-wave plan was 6 ×
+sets the wall floor) + 5 bins at ~124.5 s. The sweep-split wave replaced that
+aggregate with the 21 per-mode TESTs: the heaviest indivisible unit dropped
+202.5 s → **30.7 s** and the sequential-weight packing floor 202.5 s →
+**144.1 s** (default tier 1215 = 1258 − 43 bench, binary-verified).
+Absolute-wall A/B is pending a quiet machine: the split wave's gated runs
+measured 232–237 s wall under ~1.55× machine contention versus the old
+quiet-machine ~205 s figure, so the packing floor is the stable comparison
+metric. The pre-fix-wave plan was 6 ×
 68.8 s (split wave: 1165 tests / 412.9 s / 276 units, floor `DatGuards` ~29 s);
 the sweep's ~360 s re-entering the default tier is the whole delta. `--jobs
 N|auto` (default `auto` = 6, capped at the detected suite count); `--jobs 1`
@@ -303,7 +313,9 @@ skips): five aggregate long-runners became per-case TESTs (−5 old names,
 IR wave. The **fix wave (2026-12-05, task #32)** emptied the known-bad tier:
 the default run now selects **1193** (1188 pass + the same 5 EMT140 skips),
 and the 2026-12-05 **noise-off wave** lifted it to **1195** (all green: both
-new `NoiseKnobOffGeneratesNoNoise` pins pass) —
+new `NoiseKnobOffGeneratesNoNoise` pins pass); the same day's
+**sweep-split wave** lifted it to **1215** (the RackReverb sweep aggregate
+replaced by 21 per-mode TESTs, −1 +21) —
 arithmetic: 1166 pre-wave default (1165 split-wave baseline + the conv-wave
 `ClickyCombIrGapsAreSilence` pin; the quarantined aggregate was never in the
 default tier) + 21 per-kind `SweepKind*EveryParamIsLive` (replacing the one
