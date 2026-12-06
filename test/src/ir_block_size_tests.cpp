@@ -130,6 +130,10 @@ TEST(IrBlockSizeTest, ConvolverBlockSizeIsHostBlockCappedAtMax) {
   EXPECT_EQ(irConvolverBlockSizeFor(0), 1) << "never prepare(0)";
 }
 
+// BENCHMARK tier (2026-12-05 shard wave): 3x RELATIVE timing guard — exactly the class that
+// flakes under parallel load; supersedes the quarantine wave's keep-in-default judgment call
+// (profiler data: last timing-flake source in the default run). Opt-in; see script/test-dsp.sh
+// BENCHMARK_TESTS.
 TEST(IrBlockSizeTest, IrCpuDoesNotScaleWithPromisedMaxBlockSize) {
   struct Ir {
     const char* file;

@@ -3686,6 +3686,7 @@ struct ReverbChorusSweep {
   static void setRateScale(Reverb& r, double v){ r.smTestRateScale_ = v; }
 };
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModClickSharpnessSweep) {
   // CLICK-RESIDUE SWEEP (ninth cut, 2026-10-15): the residual "a few
   // clickly transients" at full Mod is measured as the chorus LAYER's fine
@@ -3761,6 +3762,7 @@ TEST(ReverbTest, R2_ModClickSharpnessSweep) {
 }
 
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModTransientHunt) {
   // OBLITERATE-THE-CLICKS measurement (2026-10-15): the ear hears DISCRETE
   // CLICKS -- short amplitude transients in the chorus LAYER. White-noise
@@ -3848,6 +3850,7 @@ TEST(ReverbTest, R2_ModTransientHunt) {
   SUCCEED();
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModWriteTauSonicSweep) {
   // WRITE-TAU SONIC SWEEP (2026-10-15, "does 80 ms sound different from 40?"):
   // same steady-state conditions as R2_ModSonicProbe (Chamber, sharedMod 1.0,
@@ -4026,6 +4029,7 @@ TEST(ReverbTest, R2_ModChordClickHunt) {
   SUCCEED();
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModVoicesSpikeSweep) {
   // VOICE-AVERAGING SWEEP (tenth cut, 2026-10-15): the one anti-click
   // lever that should not cost body -- average the delayed voices 4 vs 8
@@ -4096,6 +4100,7 @@ TEST(ReverbTest, R2_ModVoicesSpikeSweep) {
   SUCCEED();
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModClickSpikeSweep) {
   // CLICK-SPIKE SWEEP (tenth cut, 2026-10-15): the user says the residual
   // "clicks" are REDUCED but NOT GONE after the 4 kHz darkening. Clicks are
@@ -4170,6 +4175,7 @@ TEST(ReverbTest, R2_ModClickSpikeSweep) {
   SUCCEED();
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModTailClickSweep) {
   // TAIL-CLICK SWEEP (tenth cut, 2026-10-15): clicks on a REAL tail.
   // White noise drives the reverb's own transient machinery, so it has been
@@ -4258,6 +4264,7 @@ TEST(ReverbTest, R2_ModTailClickSweep) {
   SUCCEED();
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModSonicSweep) {
   // CONSTANT SWEEP (2026-10-15, measure-before-committing): the probe put the
   // chorus layer at -23.1 dB under the wet -- inaudible. Sweep layer AMOUNT
@@ -4319,6 +4326,7 @@ TEST(ReverbTest, R2_ModSonicSweep) {
 }
 
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep/hunt table (SUCCEED() only; asserted pins stay in the default run) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbTest, R2_ModSonicProbe) {
   // SONIC PROBE (2026-10-15, "are you measuring this?"): render the REAL
   // Plate engine at sharedMod = 0 vs 1 (Chamber settings from the level test,
@@ -5616,6 +5624,7 @@ TEST(TEMPMeasure, AllModes) {
 // TEMP: wet RMS (pure reverb level, 0.5 tone) as the decay knob sweeps up.
 // If a mode's RMS collapses toward 0 as decay -> max, that is the "dies at 3000"
 // bug (over-normalization). The Hall (fixed kHallWashFbRef ref) is the control.
+// BENCHMARK tier (2026-12-05): TEMP measurement table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(TEMPMeasure, DecaySweep) {
   struct M { const char* name; int mode; double sA, sB, tone, size; };
   const M modes[] = {
@@ -5696,6 +5705,7 @@ TEST(TEMPMeasure, DecayInstability) {
 
 // TEMP: crest (max|peak|/RMS) as the decay knob rises (440Hz-tone drive).
 // Crest > 2 = a RINGING comb; 1.0-1.5 = a smooth wash.
+// BENCHMARK tier (2026-12-05): TEMP measurement table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(TEMPMeasure, DecaySweepCrest) {
   struct M { const char* name; int mode; double sA, sB, tone, size; double onset; };
   const M modes[] = {

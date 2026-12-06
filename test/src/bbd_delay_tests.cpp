@@ -452,7 +452,11 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
 //                reported), so the measurable effect is the clip's gain
 //                compression (tanh(4x)·0.1 ≈ 0.4x) cutting the loop gain
 //   mode      -> 0..3: finite output; 0/1 must carry a repeat; 2/3 reported
-TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
+// The 2026-12-05 wave split this gate into per-knob TESTs
+// (*KnobIsLiveAndMeaningful): each TEST runs its knob's cell of
+// runBbdDelayKnobLiveness below, selected by the `knob` argument, so a dead
+// knob names itself in the test name. Assertions per cell are unchanged.
+void runBbdDelayKnobLiveness(const std::string& knob) {
   const int kToneLen = 96000;   // 2 s of tone
   const int kTotal = 144000;    // + 1 s of silence: carries the 0.5 s ref echo train + tails
   const float kAmp = 0.4f;
@@ -657,7 +661,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   std::cout << "--- BbdDelay per-knob liveness (real processor, gate off, mix pinned 1.0) ---" << std::endl;
 
   // --- time: first-echo position (ms) ---
-  {
+  if (knob == "time") {
     Knobs k0, k1;
     k0.time = 0.0; k1.time = 1.0;
     const auto a = renderProc(k0, tone.first, tone.second);
@@ -679,7 +683,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   // --- feedback: tail RMS after the last direct echo has rung out
   //     (t > 2.667 s; the hard tone stop rings the chain filters down for
   //     ~80 ms, so the window starts at 128000, not 120000) ---
-  {
+  if (knob == "feedback") {
     Knobs k0, k1;
     k0.feedback = 0.0; k1.feedback = 1.0;
     const auto a = renderProc(k0, tone.first, tone.second);
@@ -702,7 +706,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   //     Fb knob owns the decay), so the direction INVERTS vs the old test --
   //     bright (tone=1, 12 kHz loop LPF) rings LONGER than dark (tone=0,
   //     400 Hz damps 440/880/1320 Hz every pass). ---
-  {
+  if (knob == "tone") {
     Knobs k0, k1;
     k0.tone = 0.0; k1.tone = 1.0;
     const auto a = renderProc(k0, tone.first, tone.second);
@@ -741,7 +745,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   // carrier; the ±8 Hz bins see only jitter), so the ratio must be large at
   // 100% and small at 0%. The absolute floor (1e-4) pins that a real wow is
   // present, not just a ratio artifact. ---
-  {
+  if (knob == "modRate") {
     Knobs k0, k1;
     k0.modRate = 0.0; k1.modRate = 1.0;
     const auto a = renderProc(k0, pureTone, pureTone);
@@ -763,7 +767,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   // --- modDepth: wobble DEPTH = spread of the demodulated read offset
   //     (25 ms integer-cycle window, so the number is a smoothed spread;
   //     the raw per-sample wobble is deeper, up to ~4 smp per the engine) ---
-  {
+  if (knob == "modDepth") {
     Knobs k0, k1;
     k0.modDepth = 0.0; k1.modDepth = 1.0;
     const auto a = renderProc(k0, pureTone, pureTone);
@@ -791,7 +795,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   //     reads the delay line haasOff samples EARLIER and the R lane haasOff
   //     samples LATER (haasOff = kMaxHaasSamples·width ≈ 12 smp at 100%,
   //     ~0.5 ms L/R split at 48 kHz), so L and R genuinely differ. ---
-  {
+  if (knob == "width") {
     // Stereo-chain pipe: fresh processor, stereo mode on, one BbdDelay per
     // lane (the UI path; mix pinned to 1.0 wet-only -- the factory Mix
     // default is now 0.5), all 9 knobs via setBlockParam on BOTH
@@ -892,7 +896,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   //     clip's gain COMPRESSION: tanh(4x)·0.1 ≈ 0.4x for small x cuts the
   //     loop gain ~2.5x -> the tail decays much faster at dirt=100. (Harmonic
   //     generation only matters once the loop is driven hot.) ---
-  {
+  if (knob == "dirt") {
     Knobs k0, k1;
     k0.dirt = 0.0; k1.dirt = 1.0;
     const auto a = renderProc(k0, tone.first, tone.second);
@@ -928,7 +932,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   //     biquad bank sits in the feedback path), so the window difference
   //     isolates the allpass. The allpass is also unity-gain, so the window
   //     RMS must stay in the same band (color/phase, not level). ---
-  {
+  if (knob == "grain") {
     const int kBurst = 4096;
     const int kBurstAt = 48000;  // 1.0 s
     const int kEcho = 96000;     // 1.5 s: first echo = burst + 0.5 s delay
@@ -985,7 +989,7 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   }
 
   // --- mode: 0..3 finite; 0/1 must carry a repeat; 2/3 reported ---
-  {
+  if (knob == "mode") {
     for (int mode = 0; mode < BbdDelay::kNumModes; ++mode) {
       Knobs k;
       k.mode = mode;
@@ -1011,6 +1015,16 @@ TEST(BbdDelayTest, AllKnobsAreLiveAndMeaningful) {
   }
   std::cout << "--- BbdDelay per-knob liveness done ---" << std::endl;
 }
+
+TEST(BbdDelayTest, TimeKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("time"); }
+TEST(BbdDelayTest, FeedbackKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("feedback"); }
+TEST(BbdDelayTest, ToneKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("tone"); }
+TEST(BbdDelayTest, ModRateKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("modRate"); }
+TEST(BbdDelayTest, ModDepthKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("modDepth"); }
+TEST(BbdDelayTest, WidthKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("width"); }
+TEST(BbdDelayTest, DirtKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("dirt"); }
+TEST(BbdDelayTest, GrainKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("grain"); }
+TEST(BbdDelayTest, ModeKnobIsLiveAndMeaningful) { runBbdDelayKnobLiveness("mode"); }
 
 }  // namespace
 

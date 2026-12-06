@@ -293,23 +293,28 @@ std::pair<std::vector<float>,std::vector<float>> convRunStereo(
 
 }  // namespace
 
+// Fix wave 2026-12-05 (task #32 Phase C): RE-DERIVED against the in-repo
+// reference captures. The /mnt/c IR library is not part of the repo (the
+// quarantine evidence: all six rows skipped, "at least one reference IR must
+// be present" failed). The same Audiosteps captures ship under
+// research/ir-refs/ (Fat Plate 15 / Studio C / Medium Chamber 17 / Medium
+// Hall 32 / Snare Chamber 17 -- identical filenames); the spring row uses the
+// in-repo Nevo BX15 Stereo 2.0s capture, the closest spring IR to the old
+// BX20 row. The table law is unchanged: every mode renders against its
+// reference and the baseline table prints for comparison.
 TEST(ReverbQuality, TableBaseline_SixModes) {
-  const juce::File bBase("/mnt/c/Impulse Responses/Convolution Reverb IRs");
-  const juce::File aud(bBase.getChildFile(
-      "Audiosteps/Bricasti M7 Impulse Responses by Audiosteps/32Bit 96kHz"));
+  const juce::File irs(T3K_REPO_DIR "research/ir-refs");
   struct RowCfg {
     const char* name;
     juce::File ir;
     int mode;
   } rows[] = {
-    {"Plate",   aud.getChildFile("Plates/Fat Plate 15.wav"),          0},
-    {"Spring",  (bBase.getChildFile("Nevo Studios/Nevo Plates & Springs/"
-                    "Nevo Studios - Plates & Springs - WAV/Nevo BX20 - Spring/"
-                    "Stereo/NEVO - BX20 Stereo 2.0s.wav")),            1},
-    {"Room",    aud.getChildFile("Rooms/Studio C.wav"),               2},
-    {"Chamber", aud.getChildFile("Chamber/Medium Chamber 17.wav"),    3},
-    {"Hall",    aud.getChildFile("Halls/Medium Hall 32.wav"),         4},
-    {"Digital", aud.getChildFile("Chamber/Snare Chamber 17.wav"),     5},
+    {"Plate",   irs.getChildFile("Plates/Plates/Fat Plate 15.wav"),          0},
+    {"Spring",  irs.getChildFile("Springs/NEVO - AKG BX15/NEVO - BX15 (Stereo) 2,0s.wav"), 1},
+    {"Room",    irs.getChildFile("Rooms/Rooms/Studio C.wav"),                 2},
+    {"Chamber", irs.getChildFile("Chamber/Medium Chamber 17.wav"),            3},
+    {"Hall",    irs.getChildFile("Halls/Halls/Medium Hall 32.wav"),           4},
+    {"Digital", irs.getChildFile("Chamber/Snare Chamber 17.wav"),             5},
   };
 
   const auto sweep = mkSweep(2.5);

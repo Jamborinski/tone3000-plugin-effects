@@ -322,7 +322,7 @@ void UniMod::process(juce::AudioBuffer<float>& buffer) {
       // separate makeup gain that balances the AUDIBLE surface -- the in-chain
       // render after the Mix blend -- so the modes sit within 1.0 dB at
       // defaults (engine level the modes still sit ~18.8 dB apart). Pinned by
-      // UniModChain.ModeLevelLawWithinThreeDbAtDefaults and
+      // UniModChain.ModeLevelLawPerProbe and
       // UniModVibrato.LoudnessDeltaWithinOneDb.
       const double dryMax = (params_.big > 0) ? kBigDryMax : kChorusDryMax;
       const double chorusOut = stackIn + matchLive_ * dryMax * dcy;

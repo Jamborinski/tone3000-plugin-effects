@@ -231,6 +231,18 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       // (setCombModulation), which defaults to 0.0, so the rate alone is
       // inaudible. Sweep it with the depth on.
       {"rackReverbModRate", {{"rackReverbModDepth", 0.5}}},
+      // RackReverb Noise (fix wave 2026-12-05, the sweep's original catch):
+      // the knob IS wired end-to-end (ProcessorChain.cpp rackReverbNoise ->
+      // ChainBlock.h rackReverbParams() -> RackReverb.cpp reverb_.setNoise ->
+      // reverbbuffer.cpp clarity = 1 - noise_ dither blend), but its output
+      // effect is the dither-blend delta, which rides the quantizer grid:
+      // ditherAmp = 0.5/levels. At the default 24-bit detent ditherAmp =
+      // 3.0e-8 and the blend delta measures < 1e-7 -- below the 1e-4 floor
+      // by construction (the seeded RackReverb.NoiseFloorBlendIsLiveAtCoarse
+      // Detents pin measures the full per-detent table). Sweep it at the
+      // 8-bit detent, where ditherAmp = 2.0e-3 puts the blend delta far
+      // above the floor.
+      {"rackReverbNoise", {{"rackReverbBits", 0.0}}},
       // RackDelay taps 2/3: the tap enable gates the tap's time+level
       // (RackDelay.cpp: tap2Gain = (tap2 >= 0.5) ? level2 : 0), and both taps
       // default OFF, so their time/level knobs are inert at defaults. Sweep
@@ -541,83 +553,114 @@ void sweepToggleParam(const KindSpec& spec, const char* param,
             << std::to_string(d) << ")\n";
 }
 
-}  // namespace
-
-TEST(AllParamsSweep, EveryEffectParamIsLive) {
-  juce::Logger::setCurrentLogger(nullptr);  // the processor chatty log slows renders
+// The liveness contract for ONE kind: pass(0) sweeps every param at mode 0
+// (companions on, exempt table applied), the kind-level 0/1 toggle (when it
+// sits outside the mode axis), pass(secondMode) + every remaining mode for
+// the tuned-tier kinds (sweepAllModes), and the mode-axis sweep itself.
+// Failure messages name kind + param.
+void runKindSweep(const KindSpec& spec) {
+  std::cout << "\n[sweep] === " << spec.name << " ===\n";
   std::vector<std::string> failures;
-  struct Table {
-    const char* kind;
-    int swept, exempted, failed;
-  };
-  std::vector<Table> table;
+  int swept = 0, exempted = 0;
 
-  for (const auto& spec : kindTable()) {
-    std::cout << "\n[sweep] === " << spec.name << " ===\n";
-    int swept = 0, exempted = 0;
-    const size_t failedBefore = failures.size();
-
-    auto pass = [&](int mode) {
-      ChainItem item;
-      item.isInsert = false;
-      item.isEffect = true;
-      item.effectKind = spec.kindString;
-      item.params.inputGain = 0.5;
-      item.params.outputGain = 0.5;
-      item.params.mix = 1.0;
-      applyModeField(item, spec.kindString, mode);
-      std::vector<std::pair<std::string, double>> modeOverride;
-      for (const auto& p : paramsFor(item, false)) {
-        if (spec.hasMode && p.param == spec.modeParam) continue;  // swept separately
-        sweepParam(spec, p, spec.hasMode ? mode : -1, modeOverride, failures, swept, exempted);
-      }
-    };
-    // Pass A: mode 0 (or the kind's single mode).
-    pass(0);
-    // A kind-level 0/1 toggle outside a mode axis (RackDelay's Vint latch):
-    // the sweepToggleMode kinds sweep theirs after the mode sweep below;
-    // mode-less kinds reach their toggle only here.
-    if (spec.toggleParam != nullptr && !spec.sweepToggleMode)
-      sweepToggleParam(spec, spec.toggleParam, failures, swept);
-    // Pass B: one other mode, for kinds that have one, + the mode sweep.
-    if (spec.hasMode) {
-      pass(spec.secondMode);
-      // TUNED-TIER kinds (RackReverb): every mode carries its own preset, so
-      // sweep each mode at its own preset, not just pass(0)+pass(secondMode).
-      if (spec.sweepAllModes)
-        for (int m = 1; m < spec.modeCount; ++m)
-          if (m != spec.secondMode) pass(m);
-      ChainItem item;
-      item.isInsert = false;
-      item.isEffect = true;
-      item.effectKind = spec.kindString;
-      item.params.mix = 1.0;
-      applyModeField(item, spec.kindString, 0);
-      for (const auto& p : paramsFor(item, false))
-        if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
-      if (spec.sweepToggleMode) {
-        // Toggle-style mode axis: synthesize the fraction01 entry (identity
-        // storage maps m/(count-1) onto the stored 0/1) so sweepModes runs,
-        // then the kind's extra 0/1 toggle param.
-        const EffectParams mp{&t3k::ui::scales::fraction01(), spec.modeParam,
-                              "Mode", 0.0, t3k::ui::help::Key::nodeMode};
-        sweepModes(spec, mp, failures);
-        if (spec.toggleParam != nullptr)
-          sweepToggleParam(spec, spec.toggleParam, failures, swept);
-      }
+  auto pass = [&](int mode) {
+    ChainItem item;
+    item.isInsert = false;
+    item.isEffect = true;
+    item.effectKind = spec.kindString;
+    item.params.inputGain = 0.5;
+    item.params.outputGain = 0.5;
+    item.params.mix = 1.0;
+    applyModeField(item, spec.kindString, mode);
+    std::vector<std::pair<std::string, double>> modeOverride;
+    for (const auto& p : paramsFor(item, false)) {
+      if (spec.hasMode && p.param == spec.modeParam) continue;  // swept separately
+      sweepParam(spec, p, spec.hasMode ? mode : -1, modeOverride, failures, swept, exempted);
     }
-    table.push_back({spec.name, swept, exempted,
-                     static_cast<int>(failures.size() - failedBefore)});
+  };
+  // Pass A: mode 0 (or the kind's single mode).
+  pass(0);
+  // A kind-level 0/1 toggle outside a mode axis (RackDelay's Vint latch):
+  // the sweepToggleMode kinds sweep theirs after the mode sweep below;
+  // mode-less kinds reach their toggle only here.
+  if (spec.toggleParam != nullptr && !spec.sweepToggleMode)
+    sweepToggleParam(spec, spec.toggleParam, failures, swept);
+  // Pass B: one other mode, for kinds that have one, + the mode sweep.
+  if (spec.hasMode) {
+    pass(spec.secondMode);
+    // TUNED-TIER kinds (RackReverb): every mode carries its own preset, so
+    // sweep each mode at its own preset, not just pass(0)+pass(secondMode).
+    if (spec.sweepAllModes)
+      for (int m = 1; m < spec.modeCount; ++m)
+        if (m != spec.secondMode) pass(m);
+    ChainItem item;
+    item.isInsert = false;
+    item.isEffect = true;
+    item.effectKind = spec.kindString;
+    item.params.mix = 1.0;
+    applyModeField(item, spec.kindString, 0);
+    for (const auto& p : paramsFor(item, false))
+      if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
+    if (spec.sweepToggleMode) {
+      // Toggle-style mode axis: synthesize the fraction01 entry (identity
+      // storage maps m/(count-1) onto the stored 0/1) so sweepModes runs,
+      // then the kind's extra 0/1 toggle param.
+      const EffectParams mp{&t3k::ui::scales::fraction01(), spec.modeParam,
+                            "Mode", 0.0, t3k::ui::help::Key::nodeMode};
+      sweepModes(spec, mp, failures);
+      if (spec.toggleParam != nullptr)
+        sweepToggleParam(spec, spec.toggleParam, failures, swept);
+    }
   }
 
-  // The final table: effect -> params swept -> all-distinct PASS / flagged.
-  std::cout << "\n=== ALL-PARAMS SWEEP TABLE ===\n"
-            << "effect            swept  exempt  flagged  verdict\n";
-  for (const auto& r : table)
-    std::cout << "  " << std::string(r.kind, 18) << "  " << r.swept << "     "
-              << r.exempted << "     " << r.failed << "     "
-              << (r.failed == 0 ? "PASS" : "FLAGGED") << "\n";
-
+  std::cout << "  [sweep] " << spec.name << ": swept=" << swept
+            << " exempt=" << exempted << " flagged=" << failures.size() << "\n";
   for (const auto& f : failures)
-    ADD_FAILURE() << "dead/inaudible knob: " << f;
+    ADD_FAILURE() << spec.name << " dead/inaudible knob: " << f;
 }
+
+// kindTable lookup by the KindSpec name spelling (the macro below passes the
+// token as a string literal).
+const KindSpec& sweepKindSpec(const char* name) {
+  for (const auto& s : kindTable())
+    if (std::string(s.name) == name) return s;
+  throw std::runtime_error(std::string("kindTable has no kind: ") + name);
+}
+
+}  // namespace
+
+// PER-KIND liveness tests (fix wave 2026-12-05, task #32): the old aggregate
+// AllParamsSweep.EveryEffectParamIsLive looped every kind in ONE 359.5 s
+// test -- one kind's failure masked the others', the test could not be
+// shard-balanced, and it sat in the known-bad tier as a single unshunnable
+// unit. Each kind now has its own TEST (same contract, same internals;
+// failure messages name kind + param), so the shard packer balances them as
+// individual units and a failure names its kind directly.
+#define T3K_SWEEP_KIND_TEST(KindName)                                       \
+  TEST(AllParamsSweep, SweepKind##KindName##EveryParamIsLive) {             \
+    /* the processor chatty log slows renders */                            \
+    juce::Logger::setCurrentLogger(nullptr);                                \
+    runKindSweep(sweepKindSpec(#KindName));                                 \
+  }
+
+T3K_SWEEP_KIND_TEST(Delay)
+T3K_SWEEP_KIND_TEST(Chorus)
+T3K_SWEEP_KIND_TEST(Tremolo)
+T3K_SWEEP_KIND_TEST(Compressor)
+T3K_SWEEP_KIND_TEST(FetCompressor)
+T3K_SWEEP_KIND_TEST(Reverb)
+T3K_SWEEP_KIND_TEST(Convolution)
+T3K_SWEEP_KIND_TEST(Cabinet)
+T3K_SWEEP_KIND_TEST(Wave)
+T3K_SWEEP_KIND_TEST(Volume)
+T3K_SWEEP_KIND_TEST(StudioDelay)
+T3K_SWEEP_KIND_TEST(Overdrive)
+T3K_SWEEP_KIND_TEST(RetroReverb)
+T3K_SWEEP_KIND_TEST(RackDelay)
+T3K_SWEEP_KIND_TEST(RackReverb)
+T3K_SWEEP_KIND_TEST(SpringReverb)
+T3K_SWEEP_KIND_TEST(OceanReverb)
+T3K_SWEEP_KIND_TEST(BbdDelay)
+T3K_SWEEP_KIND_TEST(StudioReverb)
+T3K_SWEEP_KIND_TEST(StudioCompressor)
+T3K_SWEEP_KIND_TEST(UniMod)

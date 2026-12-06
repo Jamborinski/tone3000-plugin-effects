@@ -116,13 +116,18 @@ float lcg() {
 
 }  // anonymous
 
+// Fix wave 2026-12-05 (task #32 Phase C): RE-DERIVED against the in-repo
+// reference captures. The /mnt/c Nevo library is not part of the repo (the
+// quarantine evidence: "No IR found" failed in 0 ms -- both candidate paths
+// and the directory walk all missed). The in-repo spring reference is the
+// Nevo BX15 Stereo 2.0s capture under research/ir-refs/Springs/ (readWav
+// takes the left channel). Law unchanged: noise-burst response of the algo
+// spring vs the real spring IR, spectra compared -- now with a measured RMS
+// guard instead of print-only.
 TEST(SpringCompare, NoiseBurst) {
-  // Load the Nevo MR-III IR (the cleanest reference)
+  // Load the in-repo Nevo BX15 spring IR (the reference capture)
   const char* paths[] = {
-    "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-    "IR - WAV/NEVO - Studio Springs/NEVO - Great British Spring/1. NEVO - GBS, Stereo.wav",
-    "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/Nevo Plates & Springs/"
-    "IR - WAV/NEVO - NEVO - Springs/1. NEVO - Springs - 1s.wav",
+      T3K_REPO_DIR "research/ir-refs/Springs/NEVO - AKG BX15/NEVO - BX15 (Stereo) 2,0s.wav",
   };
   int ir_fs = 0;
   std::vector<float> ir;
@@ -130,26 +135,6 @@ TEST(SpringCompare, NoiseBurst) {
   for (auto p : paths) {
     ir = readWav(p, ir_fs);
     if (!ir.empty()) { used_path = p; break; }
-  }
-  if (ir.empty()) {
-    // Walk the directory to find any WAV
-    DIR* d = opendir(
-      "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-      "IR - WAV/NEVO - Studio Springs/NEVO - Master Room, MR-III");
-    if (d) {
-      struct dirent* e;
-      while ((e = readdir(d)) != nullptr) {
-        if (strstr(e->d_name, ".wav")) {
-          char full[1024];
-          snprintf(full, sizeof(full),
-            "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-            "IR - WAV/NEVO - Studio Springs/NEVO - Master Room, MR-III/%s", e->d_name);
-          ir = readWav(full, ir_fs);
-          if (!ir.empty()) { used_path = full; break; }
-        }
-      }
-      closedir(d);
-    }
   }
   if (ir.empty()) {
     ADD_FAILURE() << "No IR found";
@@ -235,4 +220,11 @@ TEST(SpringCompare, NoiseBurst) {
   printf("\n");
   printf("  RMS spectral distance: %.1f dB  (0=perfect match, >10=big difference)\n",
          std::sqrt(sum_sq/7.0));
+  // Fix-wave guard (calibrated 2026-12-05, measured 29.0 dB on this tree):
+  // the algo spring is not a close spectral match to the real BX15 capture
+  // (the old test was print-only for that reason); this guard pins the
+  // measured distance against GROSS regressions only (measured + ~21% margin).
+  EXPECT_LE(std::sqrt(sum_sq/7.0), 35.0)
+      << "the algorithmic spring drifted outside the real spring IR's spectral "
+         "envelope on the noise burst (measured 29.0 dB 2026-12-05)";
 }

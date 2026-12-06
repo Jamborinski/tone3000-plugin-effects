@@ -150,9 +150,14 @@ TEST(Volume, PrepareDoesNotResetTheGain) {
   Volume fx;
   fx.prepare(kRate);
   fx.setParams({-18.0});  // x0.1259
-  { juce::AudioBuffer<float> tmp(1, 1024); fx.process(tmp); }
+  // Settling traffic must be deterministic SILENCE: an uninitialised
+  // AudioBuffer carries heap garbage into process(), making the one-pole
+  // ramp's start state run-dependent (fix wave 2026-12-05, task #32 Phase
+  // C scope item: same class as the conv ir.clear() fix).
+  { juce::AudioBuffer<float> tmp(1, 1024); tmp.clear(); fx.process(tmp); }
   fx.prepare(kRate);  // re-prepare (what the restore path does)
   juce::AudioBuffer<float> settle(1, 2048);
+  settle.clear();  // deterministic settling traffic (see above)
   fx.process(settle);  // finish the one-pole ramp to the -18 dB target
   juce::AudioBuffer<float> buf(1, 8192);
   for (int i = 0; i < 8192; ++i)

@@ -466,6 +466,11 @@ TEST(PlateFamily, PlateLawsHoldAtEveryInRangeLength) {
   }
 }
 
+// Fix wave 2026-12-05 (task #32 Phase C): RE-DERIVED against the in-repo
+// reference captures. The law's intent (the family's own monotone
+// longer=darker decay curve) is unchanged; only the resource moved: the
+// /mnt/c Nevo library is not part of the repo, while the same EMT 140
+// length set ships under research/ir-refs/EMT140/EMT 140 - Plate/.
 TEST(PlateFamily, DecayLawAcrossTheFamily) {
   // The DIRECTION of the family's own decay law, measured across the whole
   // in-range set (each reference at its own length, the 0.6 s fixed window):
@@ -481,8 +486,9 @@ TEST(PlateFamily, DecayLawAcrossTheFamily) {
   };
   std::cout << "\n=== P1 decay law (6-12k minus 120-300, 0.4-0.6 s window) ===" << std::endl;
   std::vector<L> rows;
+  const juce::File repoFam(T3K_REPO_DIR "research/ir-refs/EMT140/EMT 140 - Plate");
   for (auto& [ms, name] : files) {
-    const juce::File f = irFile("EMT 140 - Plate", name);
+    const juce::File f = repoFam.getChildFile(name);
     if (!f.existsAsFile()) continue;
     const Row r = refRow(f);
     if (!r.ok) continue;
@@ -824,6 +830,7 @@ TEST(PlateCap, StableAtCapDialGrid) {
   std::cout << "  [P6 stability] " << cells << " cap cells, all finite+bounded\n";
 }
 
+// BENCHMARK tier (2026-12-05): bench tables only (SUCCEED()) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(PlateCap, CpuAtDecayPoints) {
   // P6 CPU: the plate at 1000 / 2000 / 2500 ms (48 kHz, blk 64/128/256,
   // avg/p95 of 256 calls after 64 warm-up) -- the cap point must stay in the

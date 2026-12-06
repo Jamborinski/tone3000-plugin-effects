@@ -1328,7 +1328,105 @@ TEST(UniModTest, ModeGlideConvergesToTheSeededMode) {
 
 
 
-TEST(UniModChain, ModeLevelLawWithinThreeDbAtDefaults) {
+// 2026-12-05 split wave: the old monolithic
+// UniModChain.ModeLevelLawWithinThreeDbAtDefaults (17.2 s, the sharded wall
+// floor after the StudioCompProbeTest split) became three TESTs --
+// ModeLevelLawPerProbe (the ±3 dB law, per probe) +
+// KnobGridPeakStaysBelowNoClipCeilingChorus / ...Vibrato (the -1.0 dBFS
+// ceiling grid, per mode). Every assertion below is the SAME check as before,
+// just distributable; failures name the mode.
+namespace {
+
+// {rms, peak} in dBFS of one render (shared by the level-law and ceiling
+// helpers; identical arithmetic to the old inline `stats` lambda).
+std::pair<double, double> modeLevelStats(const std::vector<float>& v) {
+  double acc = 0.0, pk = 0.0;
+  for (float s : v) {
+    acc += static_cast<double>(s) * s;
+    pk = std::max(pk, std::fabs(static_cast<double>(s)));
+  }
+  return std::pair<double, double>(
+      20.0 * std::log10(std::sqrt(acc / static_cast<double>(v.size())) + 1e-12),
+      20.0 * std::log10(pk + 1e-12));
+}
+
+// One probe's row of the mode-level law: BOTH modes rendered in-chain at
+// defaults, the ±3 dB-of-mean RMS law and the -2.25 dBFS peak cap.
+void runModeLevelLawForProbe(const char* probeTag, const std::vector<float>& probeIn) {
+  const auto c = modeLevelStats(renderInChain(probeIn, {{"uniModMode", 0.0}}));
+  const auto v = modeLevelStats(renderInChain(probeIn, {{"uniModMode", 1.0}}));
+  const double mean = 0.5 * (c.first + v.first);
+  std::cout << "  [mode-level] " << probeTag << " chorus " << c.first << " dBFS rms / "
+            << c.second << " peak, vibrato " << v.first << " rms / " << v.second
+            << " peak, mean " << mean << std::endl;
+  EXPECT_LE(std::fabs(c.first - mean), 3.0)
+      << probeTag << ": Chorus RMS sits more than 3 dB from the mode mean";
+  EXPECT_LE(std::fabs(v.first - mean), 3.0)
+      << probeTag << ": Vibrato RMS sits more than 3 dB from the mode mean";
+  EXPECT_LT(c.second, -2.25) << probeTag << ": Chorus peak clips into -2.25 dBFS";
+  EXPECT_LT(v.second, -2.25) << probeTag << ": Vibrato peak clips into -2.25 dBFS";
+}
+
+// One mode's slice of the absolute no-clip ceiling: the 7-knob grid at
+// {0, 0.5, 1} (Big off) plus the Big=on pass at the two decisive ends {0, 1}.
+// Every cell keeps its -1.0 dBFS assertion; the failure message names the
+// mode (test name) AND the knob+value+mode of the offending cell.
+void runKnobGridNoClipForMode(double mode, const char* modeTag,
+                              const std::vector<float>& chord) {
+  const char* sweepKnobs[] = {"uniModSpeed",     "uniModIntensity", "uniModSwirl",
+                              "uniModDrive",     "uniModMatch",     "uniModTone",
+                              "uniModFeedback"};
+  double worstDb = -60.0;
+  std::string worstTag;
+  for (const char* knob : sweepKnobs) {
+    for (double value : {0.0, 0.5, 1.0}) {
+      const auto s =
+          modeLevelStats(renderInChain(chord, {{knob, value}, {"uniModMode", mode}}));
+      if (s.second > worstDb) {
+        worstDb = s.second;
+        worstTag = std::string(knob) + "=" + std::to_string(value) +
+                   " mode=" + std::to_string(static_cast<int>(mode));
+      }
+      EXPECT_LT(s.second, -1.0)
+          << modeTag << " " << knob << "=" << value << " mode="
+          << static_cast<int>(mode)
+          << ": in-chain peak passes the -1.0 dBFS absolute no-clip ceiling";
+    }
+  }
+  std::cout << "  [mode-level] " << modeTag << " knob-grid worst peak " << worstDb
+            << " dBFS (" << worstTag << ") vs -1.0 ceiling" << std::endl;
+
+  // Big=on pass (2026-12 Big wave): Big RAISES the in-chain crest (the taller
+  // Chorus dry leg is the interference partner), so the absolute ceiling gets
+  // a deliberate Big=on pass over the same knob grid at the two decisive ends
+  // {0, 1} (Big is a 0/1 toggle; the 0.5 midpoint is meaningless for it).
+  // Measured worst: -1.64 dBFS (uniModMatch=1.0, Chorus).
+  double worstBigDb = -60.0;
+  std::string worstBigTag;
+  for (const char* knob : sweepKnobs) {
+    for (double value : {0.0, 1.0}) {
+      const auto s =
+          modeLevelStats(renderInChain(chord, {{"uniModBig", 1.0}, {knob, value},
+                                               {"uniModMode", mode}}));
+      if (s.second > worstBigDb) {
+        worstBigDb = s.second;
+        worstBigTag = std::string(knob) + "=" + std::to_string(value) +
+                      " mode=" + std::to_string(static_cast<int>(mode));
+      }
+      EXPECT_LT(s.second, -1.0)
+          << modeTag << " Big=on " << knob << "=" << value << " mode="
+          << static_cast<int>(mode)
+          << ": in-chain peak passes the -1.0 dBFS absolute no-clip ceiling";
+    }
+  }
+  std::cout << "  [mode-level] " << modeTag << " Big=on grid worst peak "
+            << worstBigDb << " dBFS (" << worstBigTag << ") vs -1.0 ceiling"
+            << std::endl;
+}
+
+}  // namespace
+
+TEST(UniModChain, ModeLevelLawPerProbe) {
   juce::Logger::setCurrentLogger(nullptr);
   // AGENTS.md "multi-mode measured effects: level-match modes at defaults" --
   // measured at the AUDIBLE surface: the in-chain render AFTER the Mix
@@ -1363,96 +1461,30 @@ TEST(UniModChain, ModeLevelLawWithinThreeDbAtDefaults) {
   // modes/probes: -2.64 dBFS (chord, Chorus) -> 0.39 dB margin, mirroring
   // the old calibration's 0.41 dB (limit -3.0 vs old max -3.59). The output
   // still sits 1.8 dB BELOW the input chord peak (-0.86 dBFS) -- far from
-  // clipping; the independent -1.0 dBFS hard ceiling on the knob grid below
-  // keeps this number from silently drifting toward 0.
+  // clipping; the independent -1.0 dBFS hard ceiling on the knob grid
+  // (KnobGridPeakStaysBelowNoClipCeiling*) keeps this number from silently
+  // drifting toward 0.
   const int n = (kPrimeBlocks + kMeasBlocks) * kChainBlock;
-  auto stats = [](const std::vector<float>& v) {
-    double acc = 0.0, pk = 0.0;
-    for (float s : v) {
-      acc += static_cast<double>(s) * s;
-      pk = std::max(pk, std::fabs(static_cast<double>(s)));
-    }
-    return std::pair<double, double>(
-        20.0 * std::log10(std::sqrt(acc / static_cast<double>(v.size())) + 1e-12),
-        20.0 * std::log10(pk + 1e-12));
-  };
-  struct Row {
-    const char* tag;
-    std::vector<float> in;
-  };
-  const Row rows[] = {{"chord", makeChord(n)}, {"sine4k", makeTone(n, 4000.0)}};
-  for (const auto& row : rows) {
-    const auto c = stats(renderInChain(row.in, {{"uniModMode", 0.0}}));
-    const auto v = stats(renderInChain(row.in, {{"uniModMode", 1.0}}));
-    const double mean = 0.5 * (c.first + v.first);
-    std::cout << "  [mode-level] " << row.tag << " chorus " << c.first << " dBFS rms / "
-              << c.second << " peak, vibrato " << v.first << " rms / " << v.second
-              << " peak, mean " << mean << std::endl;
-    EXPECT_LE(std::fabs(c.first - mean), 3.0)
-        << row.tag << ": Chorus RMS sits more than 3 dB from the mode mean";
-    EXPECT_LE(std::fabs(v.first - mean), 3.0)
-        << row.tag << ": Vibrato RMS sits more than 3 dB from the mode mean";
-    EXPECT_LT(c.second, -2.25) << row.tag << ": Chorus peak clips into -2.25 dBFS";
-    EXPECT_LT(v.second, -2.25) << row.tag << ": Vibrato peak clips into -2.25 dBFS";
-  }
+  runModeLevelLawForProbe("chord", makeChord(n));
+  runModeLevelLawForProbe("sine4k", makeTone(n, 4000.0));
+}
 
-  // Hard absolute no-clip ceiling, independent of the mode-balance margin:
-  // every knob of the grid at {0, 0.5, 1.0} in BOTH modes must stay below
-  // -1.0 dBFS, so the -2.25 mode-level limit above can never be drifted
-  // toward 0 without tripping this floor. Chord probe (LF-dominated; the
-  // tone shelf corner at 2.5 kHz leaves it nearly untouched).
-  const char* sweepKnobs[] = {"uniModSpeed",     "uniModIntensity", "uniModSwirl",
-                              "uniModDrive",     "uniModMatch",     "uniModTone",
-                              "uniModFeedback"};
-  const auto chord = makeChord(n);
-  double worstDb = -60.0;
-  std::string worstTag;
-  for (const char* knob : sweepKnobs) {
-    for (double value : {0.0, 0.5, 1.0}) {
-      for (double mode : {0.0, 1.0}) {
-        const auto s = stats(
-            renderInChain(chord, {{knob, value}, {"uniModMode", mode}}));
-        if (s.second > worstDb) {
-          worstDb = s.second;
-          worstTag = std::string(knob) + "=" + std::to_string(value) +
-                     " mode=" + std::to_string(static_cast<int>(mode));
-        }
-        EXPECT_LT(s.second, -1.0)
-            << knob << "=" << value << " mode=" << static_cast<int>(mode)
-            << ": in-chain peak passes the -1.0 dBFS absolute no-clip ceiling";
-      }
-    }
-  }
-  std::cout << "  [mode-level] knob-grid worst peak " << worstDb << " dBFS ("
-            << worstTag << ") vs -1.0 ceiling" << std::endl;
+// Hard absolute no-clip ceiling, independent of the mode-balance margin:
+// every knob of the grid at {0, 0.5, 1.0} must stay below -1.0 dBFS, so the
+// -2.25 mode-level limit can never be drifted toward 0 without tripping this
+// floor. Chord probe (LF-dominated; the tone shelf corner at 2.5 kHz leaves
+// it nearly untouched). Per mode so a failure names the mode and the shard
+// packer can balance the weight.
+TEST(UniModChain, KnobGridPeakStaysBelowNoClipCeilingChorus) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int n = (kPrimeBlocks + kMeasBlocks) * kChainBlock;
+  runKnobGridNoClipForMode(0.0, "Chorus", makeChord(n));
+}
 
-  // Big=on pass (2026-12 Big wave): Big RAISES the in-chain crest (the taller
-  // Chorus dry leg is the interference partner), so the absolute ceiling gets
-  // a deliberate Big=on pass over the same knob grid at the two decisive ends
-  // {0, 1} (Big is a 0/1 toggle; the 0.5 midpoint is meaningless for it).
-  // Measured worst: -1.64 dBFS (uniModMatch=1.0, Chorus).
-  double worstBigDb = -60.0;
-  std::string worstBigTag;
-  for (const char* knob : sweepKnobs) {
-    for (double value : {0.0, 1.0}) {
-      for (double mode : {0.0, 1.0}) {
-        const auto s = stats(
-            renderInChain(chord, {{"uniModBig", 1.0}, {knob, value},
-                                  {"uniModMode", mode}}));
-        if (s.second > worstBigDb) {
-          worstBigDb = s.second;
-          worstBigTag = std::string(knob) + "=" + std::to_string(value) +
-                        " mode=" + std::to_string(static_cast<int>(mode));
-        }
-        EXPECT_LT(s.second, -1.0)
-            << "Big=on " << knob << "=" << value << " mode="
-            << static_cast<int>(mode)
-            << ": in-chain peak passes the -1.0 dBFS absolute no-clip ceiling";
-      }
-    }
-  }
-  std::cout << "  [mode-level] Big=on grid worst peak " << worstBigDb
-            << " dBFS (" << worstBigTag << ") vs -1.0 ceiling" << std::endl;
+TEST(UniModChain, KnobGridPeakStaysBelowNoClipCeilingVibrato) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int n = (kPrimeBlocks + kMeasBlocks) * kChainBlock;
+  runKnobGridNoClipForMode(1.0, "Vibrato", makeChord(n));
 }
 
 // spec spc-1796434645975-34888: the AUDIBLE (in-chain, post-Mix-blend) RMS

@@ -954,6 +954,104 @@ TEST(RackReVerb, ModulationLivePerMode) {
   EXPECT_EQ(deadSpring, 0) << "a spring mode (Spring/B15) shows no modulation response";
 }
 
+namespace {
+
+// Fix wave (task #32 Phase A): deterministic noise-floor render for the
+// Noise-knob pin. SEEDED dither (setDitherSeed) so the two renders share one
+// RNG stream and their only difference is the noise blend itself; otherwise
+// the engine's random_device dither would swamp the very effect under test.
+// Mode 5 (Hall) with default Params fields (remapFromFields runs: the fields
+// are not the mode's preset re-seed positions), vint 0 (lastVint_ starts at
+// 0, so no latch re-seed), 48 kHz internal, 0.5 s of the pluck train.
+std::vector<float> renderNoiseFloorProbe(int detent, double noise) {
+  RackReverb rv;
+  rv.prepare(48000.0);
+  rv.setDitherSeed(12345u);
+  RackReverb::Params p;
+  p.mode = 5;
+  p.bits = static_cast<double>(detent);  // 0/1/2/3 -> 8/12/16/24-bit
+  p.noise = noise;
+  p.rate48 = 1.0;
+  p.vint = 0.0;
+  rv.setParams(p);
+  const int n = 24000;  // 0.5 s @ 48 kHz
+  juce::AudioBuffer<float> buf(2, n);
+  buf.clear();
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    const float s = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+    buf.setSample(0, i, s);
+    buf.setSample(1, i, s);
+  }
+  rv.process(buf);
+  std::vector<float> out(static_cast<size_t>(n) * 2);
+  for (int i = 0; i < n; ++i) {
+    out[static_cast<size_t>(2 * i)] = buf.getSample(0, i);
+    out[static_cast<size_t>(2 * i) + 1] = buf.getSample(1, i);
+  }
+  return out;
+}
+
+}  // namespace
+
+// The sweep's original catch (quarantined 2026-12-05, greened by the fix
+// wave): RackReverb:rackReverbNoise was flagged DEAD. VERDICT: not a wiring
+// bug -- the knob is wired end-to-end (ProcessorChain.cpp rackReverbNoise ->
+// ChainBlock.h rackReverbParams() -> RackReverb.cpp reverb_.setNoise ->
+// reverbbuffer.cpp clarity = 1 - noise_ dither blend) -- but its output
+// effect is the dither-blend delta, which rides the quantizer grid:
+// ditherAmp = 0.5/levels. At the default 24-bit detent ditherAmp = 3.0e-8
+// and the blend delta is ~1e-7, below the sweep's 1e-4 audibility floor AND
+// below the engine's own random_device dither noise, so the sweep can never
+// measure it at the default detent. This pin proves the knob LIVE with a
+// seeded dither (deterministic) at every detent and prints the per-detent
+// table: 8-bit must clear the floor (the sweep's companionTable sweeps the
+// knob at bits=0 for exactly this reason), and the 24-bit reading documents
+// the sub-floor default state. If the 24-bit EXPECT ever fails, the knob
+// became audible at the hi-fi detent -- promote the sweep row (drop the
+// companion) and re-derive this pin.
+TEST(RackReverb, NoiseFloorBlendIsLiveAtCoarseDetents) {
+  juce::Logger::setCurrentLogger(nullptr);
+  static const char* kDetentNames[4] = {"8-bit", "12-bit", "16-bit", "24-bit"};
+  std::cout << "[rackreverb] noise-floor blend (shaped vs TPDF dither, seeded):\n"
+            << "  detent   ditherAmp   maxdiff(noise 0 -> 1)\n";
+  double maxdiff[4];
+  for (int detent = 0; detent < 4; ++detent) {
+    const auto a = renderNoiseFloorProbe(detent, 0.0);
+    const auto b = renderNoiseFloorProbe(detent, 1.0);
+    ASSERT_EQ(a.size(), b.size());
+    double d = 0.0;
+    for (size_t i = 0; i < a.size(); ++i) {
+      EXPECT_TRUE(std::isfinite(a[i]) && std::isfinite(b[i]))
+          << "detent " << detent << " produced non-finite samples";
+      d = std::max(d, std::fabs(static_cast<double>(a[i]) -
+                                static_cast<double>(b[i])));
+    }
+    maxdiff[detent] = d;
+    // kLevels in reverbbuffer.cpp setBitDepth: 8/12/16/24-bit (NOT an
+    // arithmetic exponent ladder -- 16->24 jumps by 8).
+    static const int kBits[4] = {8, 12, 16, 24};
+    const double ditherAmp = 0.5 / std::pow(2.0, static_cast<double>(kBits[detent]));
+    std::cout << "  " << kDetentNames[detent] << "  " << ditherAmp
+              << "  " << d << "\n";
+  }
+  // The knob is live wherever the quantizer is coarse enough to carry an
+  // audible dither-blend delta: 8-bit (ditherAmp 2.0e-3) must clear the
+  // sweep's 1e-4 floor by a wide margin.
+  EXPECT_GT(maxdiff[0], 1e-4)
+      << "the Noise knob is dead at the 8-bit detent -- the dither blend is "
+         "unwired or mis-scaled (reverb_.setNoise / reverbbuffer.cpp clarity)";
+  // At the default 24-bit detent the blend delta is sub-floor by
+  // construction (ditherAmp 3.0e-8): this documents the measured state the
+  // sweep's bits=0 companion works around. See the comment above.
+  EXPECT_LT(maxdiff[3], 1e-4)
+      << "the Noise knob became audible at the 24-bit detent -- promote the "
+         "sweep row (drop the rackReverbNoise companion) and re-pin";
+}
+
 TEST(RackReverb, ModeRmsWithin2Db) {
   juce::Logger::setCurrentLogger(nullptr);
   std::vector<double> rms(RackReverb::kNumModes);
@@ -1529,6 +1627,7 @@ TEST(RackReVerb, TankHfShelfBitIdentity) {
 // additive (writes files + asserts they are non-trivial and finite); the
 // residual comparison against the user's reference IR packs is done by the
 // separate Python tool research/ir-refs/ir_null.py. Run via --gtest_filter.
+// BENCHMARK tier (2026-12-05): artifact dumper (deterministic renders + WAV writes; guards ride along) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RackReVerb, DumpModeIrs) {
   juce::Logger::setCurrentLogger(nullptr);
   const juce::File outDir(juce::File::getCurrentWorkingDirectory()
@@ -1564,6 +1663,7 @@ TEST(RackReVerb, DumpModeIrs) {
 // research/ir-refs/darktank-measure/; the per-band floor analysis is done by the
 // separate Python tool research/ir-refs/darktank_measure.py. Purely additive
 // (writes files + asserts finite/non-trivial); run via --gtest_filter.
+// BENCHMARK tier (2026-12-05): artifact dumper — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RackReVerb, DumpDarkTankSweeps) {
   juce::Logger::setCurrentLogger(nullptr);
   const juce::File outDir(juce::File::getCurrentWorkingDirectory()
@@ -2083,6 +2183,7 @@ TEST(RackReVerb, ModalBeepAblation) {
 // tone3000 (modal-beep A/B demo): write 3 s plucked/broadband burst through
 // mode 7 and 11, before (ap2b gain=0, smear=5.0) vs after (production values),
 // as 48 kHz mono 16-bit PCM WAVs to research/ir-refs/demo-modalbeeps/.
+// BENCHMARK tier (2026-12-05): artifact dumper — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RackReVerb, DumpModalBeepDemos) {
   juce::Logger::setCurrentLogger(nullptr);
   const juce::File outDir(juce::File::getCurrentWorkingDirectory()

@@ -450,6 +450,8 @@ TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
   }
 }
 
+// BENCHMARK tier (2026-12-05 shard wave): 21.5 s SUCCEED()-only calibration table printer
+// (zero assertions) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RetroReverbTest, CalibrateReferencePresets) {
   const double kFsT = 48000.0;
   const double kFreqs[] = {50,100,200,500,1000,2000,5000,10000,20000};

@@ -21,7 +21,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <functional>
+#include <limits>
 
 namespace {
 
@@ -71,6 +74,13 @@ juce::AudioBuffer<float> ExpDecayIr(int n, double fs, double tau) {
 juce::AudioBuffer<float> ClickyCombIr(int n, double fs, double tau,
                                       double combMs, double jitter) {
   juce::AudioBuffer<float> ir(2, n);
+  // The buffer's contents are UNINITIALISED (JUCE docs: "initially be
+  // undefined") and the comb loop below writes only the ~18 tap samples;
+  // the normalisation sums ALL n samples, so the gaps MUST be silence —
+  // recycled heap bytes there rescale (or NaN-poison) the whole IR. This
+  // was the build #3 mod-layer NaN watch item; see
+  // ClickyCombIrGapsAreSilence for the contract pin.
+  ir.clear();
   for (int c = 0; c < 2; ++c) {
     double amp = 1.0;
     int next = 0;
@@ -899,6 +909,85 @@ TEST(ConvolutionReverb, ModLoudDriveLaw) {
   }
 }
 
+// ClickyCombIr contract pin (2026-12-05 NaN watch item, build #3): the
+// helper allocates an UNINITIALISED juce::AudioBuffer and writes only the
+// comb taps (~18 of 4096 samples per channel), then normalises over ALL n
+// samples. Pre-fix, dirty-heap gap bytes rescaled — or (NaN/inf bits)
+// NaN-poisoned — every engine's IR: the fresh-engine drift plus the
+// ModTapSmoothingLaw / TwoFreshEnginesSameModLayer NaN flake under load.
+// This test dirties the heap with the poison patterns first, then pins the
+// helper contract: every sample finite, inter-tap gaps exactly silence,
+// per-channel energy == 0.125^2 (the normalisation law over the written
+// taps alone), and bit-identical output across churn patterns
+// (heap-independence).
+TEST(ConvolutionReverb, ClickyCombIrGapsAreSilence) {
+  // AudioBuffer<float>(2, n) mallocs 2*n*4 + (2+1)*8 + 32 = 32824 bytes
+  // (juce_AudioSampleBuffer.h allocateData). A std::vector<float> of
+  // 32824/4 floats lands in the same glibc chunk size class, so filling
+  // and freeing several makes the helper's next allocation recycle
+  // poisoned bytes (exact-size unsorted-bin reuse).
+  const auto churn = [](float pattern) {
+    for (int round = 0; round < 4; ++round) {
+      std::vector<float> poison(32824 / sizeof(float));
+      for (float& f : poison) f = pattern;
+    }  // freed here with the pattern intact
+  };
+  const auto rawBitsHash = [](const juce::AudioBuffer<float>& ir) {
+    uint64_t h = 1469598103934665603ull;  // FNV-1a over the raw bytes
+    for (int c = 0; c < ir.getNumChannels(); ++c) {
+      const float* p = ir.getReadPointer(c);
+      for (int i = 0; i < ir.getNumSamples(); ++i) {
+        uint32_t bits;
+        std::memcpy(&bits, p + i, sizeof(bits));
+        h = (h ^ bits) * 1099511628211ull;
+      }
+    }
+    return h;
+  };
+
+  churn(std::numeric_limits<float>::quiet_NaN());
+  const auto irNaN = ClickyCombIr(4096, 48000.0, 1.8, 11.0, 4.0);
+  churn(1e30f);
+  const auto irBig = ClickyCombIr(4096, 48000.0, 1.8, 11.0, 4.0);
+
+  for (const auto* ir : {&irNaN, &irBig}) {
+    for (int c = 0; c < ir->getNumChannels(); ++c) {
+      const float* p = ir->getReadPointer(c);
+      int firstBadFinite = -1, firstBadGap = -1;
+      for (int i = 0; i < ir->getNumSamples(); ++i)
+        if (!std::isfinite(p[i])) { firstBadFinite = i; break; }
+      EXPECT_EQ(firstBadFinite, -1)
+          << "non-finite sample ch" << c << " at " << firstBadFinite;
+      // The comb loop writes samples {idx, idx+1} per tap and the next tap
+      // is >= (11-2) ms * 48 = 432 samples later, so [2, 432) is silence.
+      for (int i = 2; i < 432; ++i)
+        if (p[i] != 0.0f) { firstBadGap = i; break; }
+      EXPECT_EQ(firstBadGap, -1)
+          << "inter-tap gap sample ch" << c << " at " << firstBadGap
+          << " is not silence (foreign heap bytes leaked into the IR)";
+    }
+  }
+
+  // Normalisation law (PER CHANNEL: each channel gets its own s2/norm):
+  // norm_c = 0.125/sqrt(sum-of-squares over ALL samples of channel c), so
+  // a taps-only sum (gaps = 0) leaves each channel's energy exactly
+  // 0.125^2. Foreign-byte gaps rescale it away, and NaN/inf gaps NaN the
+  // sum.
+  for (int c = 0; c < irBig.getNumChannels(); ++c) {
+    const float* p = irBig.getReadPointer(c);
+    double energy = 0;
+    for (int i = 0; i < irBig.getNumSamples(); ++i) energy += (double) p[i] * p[i];
+    EXPECT_NEAR(energy, 0.125 * 0.125, 0.125 * 0.125 * 1e-4)
+        << "channel " << c << " normalisation must match its written-taps-only energy";
+  }
+
+  // Heap-independence: the same helper call over different churn patterns
+  // must be bit-identical. Pre-fix the NaN churn NaNs the IR and the 1e30
+  // churn rescales the gaps — different bytes, different hashes.
+  EXPECT_EQ(rawBitsHash(irNaN), rawBitsHash(irBig))
+      << "ClickyCombIr output must not depend on recycled heap contents";
+}
+
 // The tap-read lowpass (kModTapTauMs) is the L/R-alternating-click fix
 // (m05609): the wobbled taps re-emit the wet's SHARP transients far from
 // the original, and at width 1.0 that incoherent material alternates ears
@@ -1068,8 +1157,10 @@ TEST(ConvolutionReverb, ModTapSmoothingLaw) {
 // bit-identical across the two passes, so on-off isolates the mod stage.
 // Engines: both the shipped config (kModTapTauMs) — determinism is
 // config-vs-config, never raw-vs-ship (the one-pole legitimately moves the
-// layer ~30%). The JUCE convolver's OLA is wall-clock-sensitive in the
-// full suite (one engine's wet scales ~2x vs the other's); the LAW is
+// layer ~30%). Historical (fixed 2026-12-05): the one-engine-wet-scales-
+// ~2x-in-the-full-suite divergence once attributed to "wall-clock OLA"
+// sensitivity was ClickyCombIr normalising an UNINITIALISED buffer
+// (heap-dependent IR — see ClickyCombIrGapsAreSilence). The LAW is
 // therefore the PEARSON CORRELATION of the two engines' tail layers
 // (> 0.99): scale-invariant, catches a dead layer (corr ~ 0).
 TEST(ConvolutionReverb, TwoFreshEnginesSameModLayer) {
@@ -1156,10 +1247,11 @@ TEST(ConvolutionReverb, TwoFreshEnginesSameModLayer) {
   };
   const unsigned s0 = (unsigned)(1.55 * fs), s1 = (unsigned)(2.0 * fs);
   // Pearson correlation of the two engines' tail layers: scale-invariant
-  // (the JUCE convolver's wall-clock OLA drift scales one engine's wet
-  // ~2x in the full suite, dragging its layer too) but sensitive to
-  // SHAPE/TIMING — a dead layer in one engine gives corr ~0, a healthy
-  // deterministic mod stage gives corr > 0.99.
+  // but sensitive to SHAPE/TIMING — a dead layer in one engine gives corr
+  // ~0, a healthy deterministic mod stage gives corr > 0.99. (The old
+  // "wall-clock OLA drift scales one engine's wet ~2x" story was the
+  // heap-dependent IR normalisation — fixed 2026-12-05, see
+  // ClickyCombIrGapsAreSilence.)
   const auto corr = [](const std::vector<float>& a, const std::vector<float>& b,
                        unsigned s, unsigned e) {
     double sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
@@ -1174,13 +1266,12 @@ TEST(ConvolutionReverb, TwoFreshEnginesSameModLayer) {
     return den < 1e-18 ? 1.0 : num / den;
   };
   // The BURST band (0.2-1.4 s) is input-driven, so the mod layer is loud
-  // there (~5e-2) and the convolver's wall-clock OLA drift is far below it.
-  // JUCE's OLA is NOT bit-deterministic across separately-constructed
-  // instances once the message loop has been pumped (the second engine's
-  // burst layer swings ~2.5x in the full suite, up to a 4.5x energy
-  // factor in the worst measured run), so the law is COMPARABLE ENERGY
-  // (within 10x), not bit-equality: it catches a catastrophically dead
-  // layer (-> ~0, a factor of ~100+) while tolerating the OLA drift.
+  // there (~5e-2). Historical (fixed 2026-12-05): the "+2.5x burst-layer
+  // swing / 4.5x energy factor" once seen across fresh instances was the
+  // heap-dependent IR normalisation (ClickyCombIr over an UNINITIALISED
+  // buffer — see ClickyCombIrGapsAreSilence), NOT JUCE OLA nondeterminism.
+  // The law stays COMPARABLE ENERGY (within 10x) as the dead-layer guard
+  // (catastrophically dead -> ~0, a factor of ~100+).
   // Audibility is asserted on the settled tail of engine A (the
   // bit-stable one).
   const unsigned b0 = (unsigned)(0.2 * fs), b1 = (unsigned)(1.4 * fs);

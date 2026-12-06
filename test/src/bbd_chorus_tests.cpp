@@ -1,9 +1,9 @@
 // BbdChorus (EffectKind::BbdChorus): the jpcima ensemble-chorus BBD chorus.
 // Full-processor chain path (TONE3000Processor, 2ch in/out, 48 kHz, 512-sample
 // blocks): the 2-channel saturation bug (numCh = (ch > 2) ? 2 : 1 aliased a
-// 2ch buffer to mono, doubling gain and clipping), the 13-knob sweep (every
-// bbdChorus* param must move the sound at 0 vs 1, with no clipping at either
-// position), and the stereo guard (a genuine L != R input must come out
+// 2ch buffer to mono, doubling gain and clipping), the per-knob liveness
+// sweep (the *KnobMovesTheSound TESTs: every bbdChorus* param must move the
+// sound at 0 vs 1, with no clipping at either position), and the stereo guard (a genuine L != R input must come out
 // different on both channels, with the effect audible on BOTH). The block is
 // driven in MONO chain mode (setStereoMode(false)) so the single chain feeds
 // it a real 2ch buffer -- the only path where the block's M/S width stage
@@ -26,13 +26,6 @@
 namespace {
 
 constexpr int kBlock = 512;
-
-// The 13 block params (ChainBlock field names == setBlockParam names).
-const char* const kKnobNames[14] = {
-    "bbdChorusMix", "bbdChorusDelay", "bbdChorusRegen", "bbdChorusStages",
-    "bbdChorusWave", "bbdChorusSlowRate", "bbdChorusFastRate", "bbdChorusDepth",
-    "bbdChorusDetune", "bbdChorusAA", "bbdChorusLpfFreq", "bbdChorusLpfQ",
-    "bbdChorusWidth", "bbdChorusClarity"};
 
 auto disableGate = [](TONE3000Processor& proc) {
   if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
@@ -149,6 +142,40 @@ std::vector<float> renderKnobNoise(const char* knob, double value) {
   return outL;
 }
 
+// One cell of the former EveryKnobMovesTheSound sweep (split per knob in the
+// 2026-12-05 wave so a dead knob names itself in the test name). Every param,
+// 0.0 vs 1.0, must change the 2 s 440 Hz output (RMS shift OR a sample-level
+// difference above 1e-4), and must NOT clip at either position. Filter-only
+// knobs (AA / LpfQ) that a 440 Hz tone cannot hear are additionally probed
+// with broadband noise. The table line is printed so the sweep is visible in
+// the test log.
+void runKnobMovesTheSound(const char* knob) {
+  const auto out0 = renderKnob(knob, 0.0);
+  const auto out1 = renderKnob(knob, 1.0);
+  const float pk0 = peak(out0), pk1 = peak(out1);
+  const double r0 = rms(out0), r1 = rms(out1);
+  double diff = std::max(static_cast<double>(maxAbsDiff(out0, out1)),
+                         std::abs(r0 - r1));
+  double noiseDiff = -1.0;
+  if (diff < 1e-4) {
+    const auto n0 = renderKnobNoise(knob, 0.0);
+    const auto n1 = renderKnobNoise(knob, 1.0);
+    noiseDiff = std::max(static_cast<double>(maxAbsDiff(n0, n1)),
+                         std::abs(rms(n0) - rms(n1)));
+  }
+  const bool pass = (diff > 1e-4) || (noiseDiff > 1e-4);
+  std::cout << "  [sweep] " << knob << " rms0=" << r0 << " rms1=" << r1
+            << " peak0=" << pk0 << " peak1=" << pk1
+            << " diff=" << diff;
+  if (noiseDiff >= 0.0)
+    std::cout << " noiseDiff=" << noiseDiff;
+  std::cout << " " << (pass ? "PASS" : "FAIL") << std::endl;
+  EXPECT_LT(pk0, 1.0f) << knob << " clips at 0.0";
+  EXPECT_LT(pk1, 1.0f) << knob << " clips at 1.0";
+  EXPECT_TRUE(pass)
+      << knob << " produces (near-)identical output at 0 vs 1";
+}
+
 }  // namespace
 
 // The 2-channel saturation bug: with the old numCh = (ch > 2) ? 2 : 1 the 2ch
@@ -180,39 +207,23 @@ TEST(BbdChorusTest, NoClippingAtDefaults) {
   EXPECT_LT(corr, 0.999) << "output is the dry input -- chorus not applied";
 }
 
-// The 12-knob sweep: every param, 0.0 vs 1.0, must change the 2 s 440 Hz
-// output (RMS shift OR a sample-level difference above 1e-4), and must NOT
-// clip at either position. Filter-only knobs (AA / LpfQ) that a 440 Hz tone
-// cannot hear are additionally probed with broadband noise. The per-knob
-// table is printed so the sweep is visible in the test log.
-TEST(BbdChorusTest, EveryKnobMovesTheSound) {
-  for (const char* knob : kKnobNames) {
-    const auto out0 = renderKnob(knob, 0.0);
-    const auto out1 = renderKnob(knob, 1.0);
-    const float pk0 = peak(out0), pk1 = peak(out1);
-    const double r0 = rms(out0), r1 = rms(out1);
-    double diff = std::max(static_cast<double>(maxAbsDiff(out0, out1)),
-                           std::abs(r0 - r1));
-    double noiseDiff = -1.0;
-    if (diff < 1e-4) {
-      const auto n0 = renderKnobNoise(knob, 0.0);
-      const auto n1 = renderKnobNoise(knob, 1.0);
-      noiseDiff = std::max(static_cast<double>(maxAbsDiff(n0, n1)),
-                           std::abs(rms(n0) - rms(n1)));
-    }
-    const bool pass = (diff > 1e-4) || (noiseDiff > 1e-4);
-    std::cout << "  [sweep] " << knob << " rms0=" << r0 << " rms1=" << r1
-              << " peak0=" << pk0 << " peak1=" << pk1
-              << " diff=" << diff;
-    if (noiseDiff >= 0.0)
-      std::cout << " noiseDiff=" << noiseDiff;
-    std::cout << " " << (pass ? "PASS" : "FAIL") << std::endl;
-    EXPECT_LT(pk0, 1.0f) << knob << " clips at 0.0";
-    EXPECT_LT(pk1, 1.0f) << knob << " clips at 1.0";
-    EXPECT_TRUE(pass)
-        << knob << " produces (near-)identical output at 0 vs 1";
-  }
-}
+// Per-knob liveness sweep (formerly the single EveryKnobMovesTheSound test,
+// split per knob so a dead knob names itself in the test name): every param
+// at 0.0 vs 1.0 must move the output; see runKnobMovesTheSound for the laws.
+TEST(BbdChorusTest, MixKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusMix"); }
+TEST(BbdChorusTest, DelayKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusDelay"); }
+TEST(BbdChorusTest, RegenKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusRegen"); }
+TEST(BbdChorusTest, StagesKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusStages"); }
+TEST(BbdChorusTest, WaveKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusWave"); }
+TEST(BbdChorusTest, SlowRateKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusSlowRate"); }
+TEST(BbdChorusTest, FastRateKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusFastRate"); }
+TEST(BbdChorusTest, DepthKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusDepth"); }
+TEST(BbdChorusTest, DetuneKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusDetune"); }
+TEST(BbdChorusTest, AAKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusAA"); }
+TEST(BbdChorusTest, LpfFreqKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusLpfFreq"); }
+TEST(BbdChorusTest, LpfQKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusLpfQ"); }
+TEST(BbdChorusTest, WidthKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusWidth"); }
+TEST(BbdChorusTest, ClarityKnobMovesTheSound) { runKnobMovesTheSound("bbdChorusClarity"); }
 
 // Single-line boundedness: at depth 0 and regen 0 the LFO clock modulation
 // and the feedback path are OFF, so only the always-on shaper/compressor/

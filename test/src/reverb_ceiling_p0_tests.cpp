@@ -119,6 +119,7 @@ bool makeConvFromWav(ConvolutionReverb& fx, const juce::File& f, double rate) {
 // P0 measurement: house convolver @ ~6 s stereo IR (THE GATE)
 // ---------------------------------------------------------------------------
 
+// perf-budget gate (convolver RT budget) — opt-in diagnostic; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbCeiling, ConvolverCost_6sFatPlate) {
   const juce::File f("/mnt/c/Impulse Responses/Convolution Reverb IRs/Audiosteps/"
                "Bricasti M7 Impulse Responses by Audiosteps/32Bit 96kHz/"
@@ -156,6 +157,7 @@ TEST(ReverbCeiling, ConvolverCost_6sFatPlate) {
 }
 
 // P0: the ~5 s pair measurement (documentation point, not the gate)
+// perf-budget gate (convolver RT budget) — opt-in diagnostic; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbCeiling, ConvolverCost_5sSmallWooden) {
   juce::File f("/mnt/c/Impulse Responses/Convolution Reverb IRs/Audiosteps/"
                "Bricasti M7 Impulse Responses by Audiosteps/32Bit 96kHz/"
@@ -203,6 +205,7 @@ static Reverb::Params modeParams(int mode) {
   return p;
 }
 
+// BENCHMARK tier (2026-12-05): CPU baseline print, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbCeiling, ModeCpuBaseline_AllSix) {
   static const char* names[] = {"Plate", "Spring", "Room", "Chamber", "Hall",
                                 "Digital"};
@@ -247,6 +250,7 @@ constexpr double kReverbCeilingUs   = 90.0;   // keep-efficient: 3x Debug-loaded
 constexpr double kSpringCeilingUs   = kReverbCeilingUs * 2.0;   // D2: spring = 2x ceiling
 constexpr double kConvSpikeUs       = 410.0;  // measured max of the pin run
 
+// BENCHMARK tier (2026-12-05): CPU ceilings kReverbCeilingUs/kSpringCeilingUs/kConvSpikeUs — hardware-calibrated perf budget; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ReverbCeiling, ModeCpuGuard) {
   static const char* names[] = {"Plate", "Spring", "Room", "Chamber", "Hall",
                                 "Digital"};

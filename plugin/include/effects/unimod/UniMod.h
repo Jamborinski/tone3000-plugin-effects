@@ -206,7 +206,7 @@ class UniMod {
   // interference notches (stack sweeps ~0.09..0.66 through the dry level:
   // deepest -21.6 dB, throb 95%/137% at fb 0/1, sweep x16) with crest
   // headroom under the recalibrated -2.25 dBFS mode-level guard (measured
-  // max -2.64 dBFS). See ModeLevelLawWithinThreeDbAtDefaults for the full
+  // max -2.64 dBFS). See UniModChain.ModeLevelLawPerProbe for the full
   // crest-budget arithmetic.
   static constexpr double kChorusDryMax = 0.6;
   static constexpr double kVibratoAtten = 0.176;

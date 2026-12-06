@@ -499,6 +499,7 @@ TEST(PlateTexture, StableAndBoundedAtCaps) {
 // CPU stays in the plate's existing class (the ticket's ~10x-cheaper-than-
 // the-convolver premise is re-asserted by the existing PlateCombCpu bench;
 // here we only assert the plate did not become expensive per block).
+// BENCHMARK tier (2026-12-05): pure perf budget (80us/block cap) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(PlateTexture, CpuWithinBaselineClass) {
   Reverb r;
   r.prepare(48000.0);
@@ -530,6 +531,7 @@ TEST(PlateTexture, CpuWithinBaselineClass) {
 
 // R2: the shared Mod knob ON (post-mix LFO + per-channel 1-pole LPF per
 // sample) must keep the plate in the same CPU class (ticket's guard).
+// BENCHMARK tier (2026-12-05): pure perf budget (130us/block cap) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(PlateTexture, R2_CpuWithSharedModOn) {
   Reverb r;
   r.prepare(48000.0);

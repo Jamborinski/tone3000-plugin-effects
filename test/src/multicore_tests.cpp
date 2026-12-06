@@ -273,6 +273,7 @@ TEST(MultiCoreTest, MidStreamTogglesStayBitExact) {
 // load-dependent): one heavy NAM lane per side, chain-stage wall time under
 // the serial vs. parallel schedule. Expect the parallel run to approach the
 // cost of one lane.
+// BENCHMARK tier (2026-12-05): informational timing, no timing assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(MultiCoreTest, ReportsParallelSpeedup) {
   auto measure = [](bool multiCore) {
     ChainTestProcessor proc;
@@ -310,6 +311,7 @@ TEST(MultiCoreTest, ReportsParallelSpeedup) {
 // runs 8 phase instances per block, the worst single-thread load in the
 // plugin when serial and near-ideal parallelism when forked (8 independent
 // equal-size jobs). Expect the largest speedup of the suite here.
+// BENCHMARK tier (2026-12-05): informational timing, no timing assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(MultiCoreTest, ReportsOversampledSpeedup) {
   auto measure = [](bool multiCore) {
     ChainTestProcessor proc;

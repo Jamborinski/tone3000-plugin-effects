@@ -40,6 +40,42 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 project(TONE3000 VERSION ${T3K_VERSION} LANGUAGES C CXX)
 add_compile_options(-fsigned-char)
 
+# ccache compiler-launcher hook (default ON, 2026-12-05).
+#
+# A fresh per-wave build dir otherwise recompiles all ~2000 JUCE objects
+# (~15-20 min at -j8) on every wave. Routing every compile through ccache
+# lets those objects hit the shared machine cache (~/.cache/ccache, 10 GB)
+# instead. Set here at the ROOT, BEFORE the CPM/JUCE/googletest
+# add_subdirectory calls below and plugin//test/ subdirectories: CMake reads
+# CMAKE_<LANG>_COMPILER_LAUNCHER when targets are created, so a hook placed
+# after CPMAddPackage(JUCE) would miss every JUCE object. Directory scope
+# propagates the variables into all fetched dependencies and subprojects.
+#
+# - Explicit -DCMAKE_CXX_COMPILER_LAUNCHER=.../-DCMAKE_C_COMPILER_LAUNCHER=...
+#   on the command line wins (DEFINED check: never clobbered).
+# - -DT3K_USE_CCACHE=OFF disables the hook fully.
+# - MinGW cross builds (cmake/mingw-w64-x86_64.cmake) are covered too: the
+#   toolchain file runs before this point but does not set the launcher, and
+#   the host ccache hashes the cross compiler (x86_64-w64-mingw32-g++-posix)
+#   correctly, so cross objects cache separately from native ones.
+# - Only the launcher is hooked; ccache itself is optional (find_program).
+#   Machines without ccache configure exactly as before.
+option(T3K_USE_CCACHE "Use ccache as compiler launcher when available" ON)
+if(T3K_USE_CCACHE)
+    find_program(CCACHE_PROGRAM ccache)
+    if(CCACHE_PROGRAM)
+        if(NOT DEFINED CMAKE_CXX_COMPILER_LAUNCHER)
+            set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+        endif()
+        if(NOT DEFINED CMAKE_C_COMPILER_LAUNCHER)
+            set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+        endif()
+        message(STATUS "ccache launcher enabled: ${CCACHE_PROGRAM} (T3K_USE_CCACHE; -DT3K_USE_CCACHE=OFF to disable)")
+    else()
+        message(STATUS "ccache not found; compiling without a compiler launcher")
+    endif()
+endif()
+
 # MinGW (Windows cross-compile): JUCE's `pointer_sized_uint` is 32-bit on this
 # target, so juce_HashMap.h's (uint64)(pointer_sized_uint)key cast is a
 # precision-losing hard error. -fpermissive downgrades it to a warning (the

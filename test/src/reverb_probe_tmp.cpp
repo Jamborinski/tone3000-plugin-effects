@@ -17,6 +17,7 @@ struct PlateSw { // (unused: fields are public)
 };
 // friend declaration added to Reverb.h
 }
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(PlateProbe, CeilSweep){
   auto base = [&](){
     Reverb::Params p;

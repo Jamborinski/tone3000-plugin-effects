@@ -351,6 +351,7 @@ double combPkDb(const std::vector<float>& v, int t0ms, int t1ms) {
   return 20.0*std::log10(mx / (std::sqrt(e / std::max(1,b-a)) + 1e-12));
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, WashApSweep) {
   // Diffusion axis: full and comb are BOTH shape ratios (scale-invariant) --
   // washRef cannot touch them.  washAp (comb diffusion) can: more diffusion
@@ -371,6 +372,7 @@ TEST(RoomProbe, WashApSweep) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, WindowMap) {
   // Where is the fullness deficit, in time? 300 ms windows of the 2.5 s sweep.
   const juce::File bBase("/mnt/c/Impulse Responses/Convolution Reverb IRs");
@@ -395,6 +397,7 @@ TEST(RoomProbe, WindowMap) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, LiftSweep) {
   // Plate-pattern: decayFb lift (stability-safe below 1, drift-checked).
   // Hypothesis: the fixed-norm wash is level-locked to the 500 ms default (1-fb@500ms).
@@ -414,6 +417,7 @@ TEST(RoomProbe, LiftSweep) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, EarlyFieldSweep) {
   // Early field deficit: mode early(0-80ms)= -56.06 vs ref -51.49 = 4.5 dB under.
   // The 4 taps scale with params_.early (0.4 shipped). Sweep the early dial.
@@ -431,6 +435,7 @@ TEST(RoomProbe, EarlyFieldSweep) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, WashRefFineLaw) {
   // Fine law: which wr hits (a) floor 600-2400ms closest to ref -3.3 dB/peak,
   // (b) early(0-80) closest to ref -51.5, (c) tone440 closest to ref -17.9.
@@ -465,6 +470,7 @@ TEST(RoomProbe, WashRefFineLaw) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, ToneSweepAndCombo) {
   // tone is the ONLY knob that touches the wash LP level (alpha=1-tone) AND
   // tone440 (P1: mode is 0.78 dB darker than ref -- room tone dial is at 0.40).
@@ -497,6 +503,7 @@ TEST(RoomProbe, ToneSweepAndCombo) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, WashRefSweep) {
   // THE lever for a flat 6.7 dB sustained-wash level floor (600-2400 ms:
   // mode -10.0 vs ref -3.3). kRoomWashRef is the fixed wash norm.
@@ -518,6 +525,7 @@ TEST(RoomProbe, WashRefSweep) {
   }
 }
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(RoomProbe, RefAndDecaySweep) {
   const juce::File bBase("/mnt/c/Impulse Responses/Convolution Reverb IRs");
   const juce::File f = bBase.getChildFile(

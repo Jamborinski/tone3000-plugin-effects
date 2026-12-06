@@ -76,6 +76,59 @@ std::vector<float> sinePlusNoise2s() {
   return sine;
 }
 
+// One mode's boundedness sweep (2026-12-05 split wave: the old single
+// 12.9 s AllModesBoundedFinite became 8 per-mode TESTs so the shard packer
+// can distribute the weight; ~1.6 s each, verdicts are the identical
+// assertions, just distributable). Same program, same {0,1}^5 corners +
+// 5-value sweeps, same 60.0 bound.
+void runModeBounded(int mode) {
+  const char* const name = StudioCompressor::modeName(mode);
+  const auto in = sinePlusNoise2s();
+  const double kSweep[] = {0.0, 0.25, 0.5, 0.75, 1.0};
+  int renders = 0;
+  auto run = [&](double t, double r, double a, double rel, double mk) {
+    StudioCompressor d;
+    d.prepare(44100.0);
+    StudioCompressor::Params p;
+    p.mode = mode;
+    p.threshold = t;
+    p.ratio = r;
+    p.attack = a;
+    p.release = rel;
+    p.makeup = mk;
+    d.setParams(p);
+    const auto out = render(d, in);
+    ASSERT_EQ(out.size(), in.size()) << "mode=" << mode;
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s)) << "mode=" << mode;
+    EXPECT_LT(peak(out), 60.0f) << "mode=" << mode << " (" << name << ")"
+                                << " t=" << t << " r=" << r << " a=" << a
+                                << " rel=" << rel << " mk=" << mk;
+    ++renders;
+  };
+  // Full param extremes: {0,1}^5 (32 corner combinations) via five nested
+  // 0/1 loops (equivalent to the bit-enumeration, lint-clean).
+  const double kCorners[2] = {0.0, 1.0};
+  for (int ct = 0; ct < 2; ++ct)
+    for (int cr = 0; cr < 2; ++cr)
+      for (int ca = 0; ca < 2; ++ca)
+        for (int cre = 0; cre < 2; ++cre)
+          for (int cm = 0; cm < 2; ++cm)
+            run(kCorners[ct], kCorners[cr], kCorners[ca],
+                kCorners[cre], kCorners[cm]);
+  // Representative sweep of one parameter at a time (the rest at 0.5).
+  for (double v : kSweep) {
+    run(v, 0.5, 0.5, 0.5, 0.5);   // threshold
+    run(0.5, v, 0.5, 0.5, 0.5);   // ratio
+    run(0.5, 0.5, v, 0.5, 0.5);   // attack
+    run(0.5, 0.5, 0.5, v, 0.5);   // release
+    run(0.5, 0.5, 0.5, 0.5, v);   // makeup
+  }
+  std::cout << "  [bounded] mode=" << mode << " (" << name
+            << ") renders=" << renders << std::endl;
+  EXPECT_EQ(renders, 32 + 5 * 5);
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -154,53 +207,17 @@ TEST(StudioCompressorTest, ParamsEchoAndDefaults) {
 // legitimately reaches ~51 in FET BLACK (whose per-mode output trim is the
 // highest, +23.8 dB = 15.5x, on top of the makeup/drive staging) -- gain
 // staging, not instability. A runaway would blow far past the 60.0 bound.
-TEST(StudioCompressorTest, AllModesBoundedFinite) {
-  const auto in = sinePlusNoise2s();
-  const double kSweep[] = {0.0, 0.25, 0.5, 0.75, 1.0};
-  int renders = 0;
-  for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
-    auto run = [&](double t, double r, double a, double rel, double mk) {
-      StudioCompressor d;
-      d.prepare(44100.0);
-      StudioCompressor::Params p;
-      p.mode = mode;
-      p.threshold = t;
-      p.ratio = r;
-      p.attack = a;
-      p.release = rel;
-      p.makeup = mk;
-      d.setParams(p);
-      const auto out = render(d, in);
-      ASSERT_EQ(out.size(), in.size()) << "mode=" << mode;
-      for (float s : out)
-        EXPECT_TRUE(std::isfinite(s)) << "mode=" << mode;
-      EXPECT_LT(peak(out), 60.0f) << "mode=" << mode
-                                 << " t=" << t << " r=" << r << " a=" << a
-                                 << " rel=" << rel << " mk=" << mk;
-      ++renders;
-    };
-    // Full param extremes: {0,1}^5 (32 corner combinations) via five nested
-    // 0/1 loops (equivalent to the bit-enumeration, lint-clean).
-    const double kCorners[2] = {0.0, 1.0};
-    for (int ct = 0; ct < 2; ++ct)
-      for (int cr = 0; cr < 2; ++cr)
-        for (int ca = 0; ca < 2; ++ca)
-          for (int cre = 0; cre < 2; ++cre)
-            for (int cm = 0; cm < 2; ++cm)
-              run(kCorners[ct], kCorners[cr], kCorners[ca],
-                  kCorners[cre], kCorners[cm]);
-    // Representative sweep of one parameter at a time (the rest at 0.5).
-    for (double v : kSweep) {
-      run(v, 0.5, 0.5, 0.5, 0.5);   // threshold
-      run(0.5, v, 0.5, 0.5, 0.5);   // ratio
-      run(0.5, 0.5, v, 0.5, 0.5);   // attack
-      run(0.5, 0.5, 0.5, v, 0.5);   // release
-      run(0.5, 0.5, 0.5, 0.5, v);   // makeup
-    }
-  }
-  std::cout << "  [bounded] renders=" << renders << std::endl;
-  EXPECT_EQ(renders, StudioCompressor::kNumModes * (32 + 5 * 5));
-}
+// (2026-12-05 split wave: one TEST per mode; the old combined
+// AllModesBoundedFinite counted renders across all 8 modes in one
+// EXPECT_EQ -- that total is now per-mode: 32 + 5*5 renders each.)
+TEST(StudioCompressorTest, AllModesBoundedFiniteOpto) { runModeBounded(0); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteFetBlue) { runModeBounded(1); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteVca) { runModeBounded(2); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteBus) { runModeBounded(3); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteFetBlack) { runModeBounded(4); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteStudioVca) { runModeBounded(5); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteDigital) { runModeBounded(6); }
+TEST(StudioCompressorTest, AllModesBoundedFiniteParallel) { runModeBounded(7); }
 
 // Compression actually happens: DIGITAL (mode 6) with a loud 0 dBFS sine,
 // threshold=0 (most compression), ratio=1 (max), makeup=0: the output RMS is

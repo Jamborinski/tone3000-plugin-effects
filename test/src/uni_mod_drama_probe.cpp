@@ -266,6 +266,7 @@ ThrobMetrics computeThrob(double feedback, int seconds = 8) {
 // STEP 1a -- notch trajectory over the LFO cycle at the defaults.
 // ---------------------------------------------------------------------------
 
+// BENCHMARK tier (2026-12-05): diagnostic table (shipped thresholds live in the asserted UniModDrama guards) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(UniModDramaProbe, NotchTrajectoryAtDefaults) {
   constexpr int kSettle = 3, kMeas = 4, kBins = 32;
   const NotchTraj t = computeNotchTrajectory(dramaParams(), kSettle, kMeas, kBins);
@@ -289,6 +290,7 @@ TEST(UniModDramaProbe, NotchTrajectoryAtDefaults) {
 // STEP 1b -- throb depth (envelope modulation of the wet output).
 // ---------------------------------------------------------------------------
 
+// BENCHMARK tier (2026-12-05): diagnostic table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(UniModDramaProbe, ThrobDepthAtDefaults) {
   for (double fb : {0.0, 1.0}) {
     const ThrobMetrics m = computeThrob(fb);
@@ -305,6 +307,7 @@ TEST(UniModDramaProbe, ThrobDepthAtDefaults) {
 // STEP 1c -- LDR swing + wo bands vs the S1 Table-1 calibration.
 // ---------------------------------------------------------------------------
 
+// BENCHMARK tier (2026-12-05): diagnostic table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(UniModDramaProbe, LdrSwingAndWoBands) {
   UniMod d;
   const UniMod::Params p = dramaParams();
@@ -355,6 +358,7 @@ TEST(UniModDramaProbe, LdrSwingAndWoBands) {
 // disabled (test-only stage mask) and soloed.
 // ---------------------------------------------------------------------------
 
+// BENCHMARK tier (2026-12-05): diagnostic table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(UniModDramaProbe, PerStageContribution) {
   // Coarse notch metric: deepest point over a 1/6-octave grid x 16 phase
   // bins at defaults. Cheap but sensitive to "did this stage matter".
@@ -402,6 +406,7 @@ TEST(UniModDramaProbe, PerStageContribution) {
 // feedback (the "jet-plane-y" -20 dB reference territory).
 // ---------------------------------------------------------------------------
 
+// BENCHMARK tier (2026-12-05): diagnostic table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(UniModDramaProbe, FeedbackLoopAudit) {
   // Static boost: intensity=0 (dark static cells), sine grid, fb 0 vs 1.
   std::cout << "  [fb] static boost (intensity=0): freq  gainFb0  gainFb1  boostDb\n";

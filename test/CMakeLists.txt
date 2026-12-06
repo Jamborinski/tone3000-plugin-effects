@@ -284,6 +284,10 @@ target_compile_definitions(DspTests PRIVATE
     JUCE_MODAL_LOOPS_PERMITTED=1
     # Absolute path to the test assets, so the binary runs from anywhere.
     T3K_TEST_FILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/files"
+    # Absolute path to the repo root (trailing '/'), so default-tier tests
+    # can reach the in-repo reference IR captures under research/ir-refs/
+    # from any working directory (fix wave 2026-12-05, task #32).
+    T3K_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../"
     # Exposes is_a2_shape, which ProcessorModelLoader.cpp uses to gate
     # drop-loaded local NAM files (same as plugin/CMakeLists.txt).
     NAM_ENABLE_A2_FAST

@@ -134,6 +134,7 @@ void rowOut(const char* tag, const Row& m) {
 }
 } // namespace
 
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ChamberProbe, W3_WashFracSweep) {
   std::printf("== P2.4 W3: washFrac (wash body level) — P1 ref full=59538 tone=-24.33 ==\n");
   const auto pr = chParams();
@@ -143,6 +144,7 @@ TEST(ChamberProbe, W3_WashFracSweep) {
   rowOut("wf 1.60", compute(pr, 0,0,0, 1.60));
   rowOut("wf 2.00", compute(pr, 0,0,0, 2.00));
 }
+// BENCHMARK tier (2026-12-05): diagnostic sweep table, no assertions — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(ChamberProbe, W3_ToneLevers) {
   std::printf("== P2.4 W3: tone levers (bassFrac, capFrac, ap) — P1 ref tone=-24.33 comb=17.13 ==\n");
   const auto pr = chParams();

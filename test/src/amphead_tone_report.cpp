@@ -23,6 +23,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -96,10 +97,17 @@ BandResult analyzeBand(AmpHeadToneStack& stack, int band) {
 TEST(AmpHeadToneReport, FullSweepPerFrequency) {
   const auto& stacks = AmpHeadToneStack::allToneStacks();
 
-  std::printf("\n================================================================\n");
-  std::printf(" NAM Amp tone-stack full-sweep analysis\n");
-  std::printf(" freqs: 40 / 250 / 1000 / 4000 / 12000 Hz, knob 0..10, dB vs noon\n");
-  std::printf("================================================================\n");
+  // House style (2026-12-05): the default run keeps the dead/weak-band guard
+  // and the SUMMARY, but the heavy per-stack/per-band sweep tables only print
+  // with T3K_TEST_DIAGNOSTICS=1 (or under --bench-style diagnostics runs).
+  const bool diag = std::getenv("T3K_TEST_DIAGNOSTICS") != nullptr;
+
+  if (diag) {
+    std::printf("\n================================================================\n");
+    std::printf(" NAM Amp tone-stack full-sweep analysis\n");
+    std::printf(" freqs: 40 / 250 / 1000 / 4000 / 12000 Hz, knob 0..10, dB vs noon\n");
+    std::printf("================================================================\n");
+  }
 
   struct DeadKnob {
     std::string stack;
@@ -117,22 +125,30 @@ TEST(AmpHeadToneReport, FullSweepPerFrequency) {
       stack.setBandGain(b, 5.0f);  // noon
 
     const int mask = AmpHeadToneStack::activeBands(idx);
-    std::printf("\n[%2d] %-8s \"%s\"  mask=%d%d%d\n", idx, stacks[idx].id,
-                stacks[idx].name, (mask & 1) ? 1 : 0, (mask & 2) ? 1 : 0,
-                (mask & 4) ? 1 : 0);
+    if (diag) {
+      int maskDigits = 0;
+      for (int b = 0; b < 3; ++b)
+        maskDigits = maskDigits * 10 + ((mask & (1 << b)) ? 1 : 0);
+      std::printf("\n[%2d] %-8s \"%s\"  mask=%d\n", idx, stacks[idx].id,
+                  stacks[idx].name, maskDigits);
+    }
 
     const char* bandName[3] = {"bass", "mid", "treb"};
     for (int b = 0; b < 3; ++b) {
       if ((mask & (1 << b)) == 0) {
-        std::printf("  %-4s  -- inactive (not in mask) --\n", bandName[b]);
+        if (diag) {
+          std::printf("  %-4s  -- inactive (not in mask) --\n", bandName[b]);
+        }
         continue;
       }
       const BandResult r = analyzeBand(stack, b);
-      std::printf("  %-4s  ", bandName[b]);
-      for (int f = 0; f < 5; ++f)
-        std::printf("%6.1f", r.freqMaxDb[f]);
-      std::printf("   max %.1f dB @ %d Hz\n", r.maxMoveDb,
-                  (int)kFreqs[r.maxMoveFreqIdx]);
+      if (diag) {
+        std::printf("  %-4s  ", bandName[b]);
+        for (int f = 0; f < 5; ++f)
+          std::printf("%6.1f", r.freqMaxDb[f]);
+        std::printf("   max %.1f dB @ %d Hz\n", r.maxMoveDb,
+                    (int)kFreqs[r.maxMoveFreqIdx]);
+      }
 
       if (r.maxMoveDb < 0.05) {
         dead.push_back({std::string(stacks[idx].id), b, r.maxMoveDb});

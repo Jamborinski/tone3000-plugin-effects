@@ -107,35 +107,28 @@ void decay(const float* sig, long N, int fs, const char* label) {
     float s = 0;
     for (int i = w*win; i < (w+1)*win && i < N; ++i) s += sig[i]*sig[i];
     float r = std::sqrt(s/win);
-    printf(" %.1fms:%+.0fdB", w*100, 20*std::log10(r+1e-15));
+    printf(" %.1fms:%+.0fdB", static_cast<double>(w) * 100, 20*std::log10(r+1e-15));
   }
   printf("\n");
 }
 
 }  // anonymous
 
+// Fix wave 2026-12-05 (task #32 Phase C): RE-DERIVED against the in-repo
+// reference captures. The /mnt/c Nevo "Studio Springs" library is not part
+// of the repo (the quarantine evidence: all three fallback paths missed,
+// "No IR loaded" failed in 0 ms). The in-repo spring reference is the Nevo
+// BX15 set under research/ir-refs/Springs/ (readWav takes the left channel
+// of the stereo WAVs). Law unchanged: convolve the probe with the real
+// spring IR vs run it through the algorithmic spring engine, compare spectra
+// -- now with a measured band-delta guard instead of print-only.
 TEST(SpringCompare, ConvVsAlgo) {
-  // Test IR: MR-III (the cleanest, most typical Nevo spring)
+  // Test IR: BX15 Stereo 2.0s (the in-repo Nevo spring capture)
   const char* ir_path =
-    "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-    "IR - WAV/NEVO - Studio Springs/NEVO - Master Room, MR-III/1. NEVO - MR-III, Flat.wav";
+      T3K_REPO_DIR "research/ir-refs/Springs/NEVO - AKG BX15/NEVO - BX15 (Stereo) 2,0s.wav";
 
   int ir_fs = 0;
   auto ir = readWav(ir_path, ir_fs);
-  if (ir.empty()) {
-    // Try the XL-515 if MR-III not found
-    ir_path =
-      "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-      "IR - WAV/NEVO - Studio Springs/NEVO - Master Room, XL-515/1. NEVO - XL-515, Stereo.wav";
-    ir = readWav(ir_path, ir_fs);
-  }
-  if (ir.empty()) {
-    // Try the GBS
-    ir_path =
-      "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-      "IR - WAV/NEVO - Studio Springs/NEVO - Great British Spring/1. NEVO - GBS, Stereo.wav";
-    ir = readWav(ir_path, ir_fs);
-  }
   if (ir.empty()) {
     ADD_FAILURE() << "No IR loaded — check path";
     return;
@@ -209,8 +202,22 @@ TEST(SpringCompare, ConvVsAlgo) {
   // Normalise each to its own peak
   double rp=1e-15,cp=1e-15;
   for(int i=0;i<7;++i){rp=std::max(rp,ref_b[i]);cp=std::max(cp,cand_b[i]);}
+  double maxBandDelta = 0.0;
   for (int i = 0; i < 7; ++i) {
+    const double d = (cand_b[i]-cp)-(ref_b[i]-rp);
+    maxBandDelta = std::max(maxBandDelta, std::fabs(d));
     printf("  %s: IR:%+5.1f  Ours:%+5.1f  delta=%+5.1f dB\n",
-           lbls[i], ref_b[i]-rp, cand_b[i]-cp, (cand_b[i]-cp)-(ref_b[i]-rp));
+           lbls[i], ref_b[i]-rp, cand_b[i]-cp, d);
   }
+  // Fix-wave guard (calibrated 2026-12-05, measured 82.6 dB on this tree):
+  // HONEST WEAKNESS -- this band metric at the NON-EXCITED frequencies sits
+  // at the DFT numerical floor (the IR-ref bands print -188..-206 dB for a
+  // 440 Hz tone probe), so the delta is a shape artifact, not an audible
+  // mismatch. The old test was print-only; this guard pins the current
+  // engine's envelope against GROSS regressions only (measured + ~9% margin).
+  // The printed tables above remain the diagnostic.
+  EXPECT_LE(maxBandDelta, 90.0)
+      << "the algorithmic spring drifted outside the real spring IR's spectral "
+         "envelope (max band delta " << maxBandDelta << " dB; measured 82.6 "
+         "2026-12-05 vs the in-repo BX15 capture)";
 }

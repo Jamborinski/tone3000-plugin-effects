@@ -156,6 +156,7 @@ double l2(const std::vector<double>& a, const std::vector<double>& b) {
 
 } // namespace
 
+// BENCHMARK tier (2026-12-05): sonic-probe artifact harness (trivial sanity EXPECTs only) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(StudioDelaySonicProbe, AnalyzeModes) {
   std::vector<ModeSonic> sonic(StudioDelay::kNumModes);
   for (int m = 0; m < StudioDelay::kNumModes; ++m) sonic[m] = measureMode(m);

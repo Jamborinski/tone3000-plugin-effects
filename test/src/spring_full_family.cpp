@@ -81,17 +81,23 @@ BandResult avgBand(const std::vector<std::vector<float>>& outputs, long M, int f
 
 }  // anonymous
 
+// Fix wave 2026-12-05 (task #32 Phase C): RE-DERIVED against the in-repo
+// reference captures. The /mnt/c Nevo "Studio Springs" library is not part
+// of the repo (the quarantine evidence: all four unit paths skipped, "Need
+// at least 2 IRs" failed in 0 ms). The in-repo spring family is the Nevo
+// BX15 Stereo set under research/ir-refs/Springs/ (five length captures).
+// Law unchanged: the algo spring's 9-band spectrum must stay close to the
+// FAMILY AVERAGE of the real spring captures -- now with a measured RMS
+// guard instead of print-only.
 TEST(SpringCompare, FullFamily) {
-  // All 5 Nevo units (one WAV each, the first in each folder)
-  const char* base =
-    "/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/NEVO - Studio Springs/"
-    "IR - WAV/NEVO - Studio Springs/";
+  // The 5 in-repo BX15 Stereo length captures
+  const char* base = T3K_REPO_DIR "research/ir-refs/Springs/NEVO - AKG BX15/";
   const char* units[] = {
-    "NEVO - Great British Spring/1. NEVO - GBS, Stereo.wav",
-    "NEVO - Master Room, MR-III/1. NEVO - MR-III, Flat.wav",
-    "NEVO - Master Room, MR-IV/1. NEVO - MR-IV, Flat.wav",
-    "NEVO - Master Room, XL-515/1. NEVO - XL-515, Hall - Short.wav",
-    
+    "NEVO - BX15 (Stereo) 1,5s.wav",
+    "NEVO - BX15 (Stereo) 2,0s.wav",
+    "NEVO - BX15 (Stereo) 2,5s.wav",
+    "NEVO - BX15 (Stereo) 3,0s.wav",
+    "NEVO - BX15 (Stereo) 3,5s.wav",
   };
 
   // Input: 30 ms noise burst, padded to 5 s
@@ -179,6 +185,15 @@ TEST(SpringCompare, FullFamily) {
   printf("\n");
   printf("  RMS spectral distance: %.1f dB  (0=perfect, <5 dB=close, >10 dB=big mismatch)\n",
          std::sqrt(sum_sq/9.0));
+  // Fix-wave guard (calibrated 2026-12-05, measured 44.7 dB on this tree):
+  // the algo spring is NOT a close spectral match to the real BX15 family
+  // (the printed scale's own "big mismatch" line is 10 dB) -- the old test
+  // was print-only for that reason. This guard pins the measured distance
+  // against GROSS regressions only (measured + ~12% margin); the printed
+  // tables above remain the diagnostic.
+  EXPECT_LE(std::sqrt(sum_sq/9.0), 50.0)
+      << "the algorithmic spring drifted outside the BX15 family's spectral "
+         "average (measured 44.7 dB 2026-12-05)";
 
   // Decay comparison (average across all IRs)
   printf("\n=== DECAY (average of %d springs, vs ours) ===\n", good_n);

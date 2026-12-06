@@ -120,6 +120,7 @@ CostStats measurePerCallCost(BudgetConvolver& tail, int nBlocks, int blockLen) {
 // ---------------------------------------------------------------------------
 // Gate 1: flat per-block cost on a worst-case-length kernel.
 // ---------------------------------------------------------------------------
+// BENCHMARK tier (2026-12-05): pure perf budget (avg/max us caps) — opt-in; see script/test-dsp.sh BENCHMARK_TESTS.
 TEST(BudgetConvolverCost, FlatPerBlockCostLongKernel) {
   // ~39 s stretched kernel @ 48 kHz => 1.87M taps, tail M_ = ~228 segments,
   // K_ = ceil(M/32) old-products per call.

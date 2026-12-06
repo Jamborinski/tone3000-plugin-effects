@@ -288,40 +288,49 @@ bool expectedLive(int mode, int p) {
 
 }  // namespace
 
-TEST(StudioCompProbeTest, ModeParamLiveInertTable) {
+// One mode's 18-cell live/inert table (2026-12-05 split wave: the old single
+// 65 s ModeParamLiveInertTable became 8 per-mode TESTs so the shard packer
+// can distribute the weight; verdicts are the identical assertions, one
+// mode per process shard unit, ~8 s each).
+//
+// The old trailing "Mix is inert in every mode" re-render loop is GONE: the
+// p == 6 cell of this loop already renders studioCompressorMix at 0.0/1.0
+// and pins expectedLive(mode, 6) == false (maxdiff <= kLiveEps), so the extra
+// 16 renders were a profiler-verified pure duplicate (~5 % of the test).
+void runModeParamTable(int mode) {
   const auto in = makeProgram();
-  std::cout << "\n[studio-comp-probe] mode x param (one line per cell; live = maxdiff > 1e-4):" << std::endl;
-  for (int mode = 0; mode < 8; ++mode) {
-    for (int p = 0; p < 18; ++p) {
-      const char* param = kParams[p];
-      const auto out0 = renderWith(mode, in, param, 0.0);
-      const auto out1 = renderWith(mode, in, param, 1.0);
-      const Cell c{tailRms(out0), tailRms(out1), maxAbsDiff(out0, out1)};
-      const bool want = expectedLive(mode, p);
-      EXPECT_EQ(c.live(), want)
-          << "mode " << mode << " (" << kModeNames[mode] << ") param "
-          << kParamNames[p] << " is " << (c.live() ? "live" : "inert")
-          << " (maxdiff " << c.diff << "), expected " << (want ? "live" : "inert");
-      // Boundedness: the output guard must keep every render finite.
-      for (const auto& s : out1)
-        EXPECT_TRUE(std::isfinite(s[0]) && std::isfinite(s[1]));
-      // One self-contained line per cell (the processor's embedded DEBUG
-      // prints share stdout and would shred a column layout).
-      std::cout << "  cell mode=" << kModeNames[mode] << " param="
-                << kParamNames[p] << " rms0=" << c.rms0
-                << " rms1=" << c.rms1 << " maxdiff=" << c.diff << " "
-                << (c.live() ? "LIVE" : "INERT") << std::endl;
-    }
-  }
-  // The internal Mix is inert in every mode: the wrapper hardwires the
-  // engine mix to 100% (redundant with the block-level Mix), so a
-  // mix=0..1 sweep must NOT change the output.
-  for (int mode = 0; mode < 8; ++mode) {
-    const auto a = renderWith(mode, in, "studioCompressorMix", 0.0);
-    const auto b = renderWith(mode, in, "studioCompressorMix", 1.0);
-    EXPECT_LE(maxAbsDiff(a, b), kLiveEps) << "Mix must be inert in mode " << mode;
+  std::cout << "\n[studio-comp-probe] " << kModeNames[mode]
+            << " mode x param (one line per cell; live = maxdiff > 1e-4):" << std::endl;
+  for (int p = 0; p < 18; ++p) {
+    const char* param = kParams[p];
+    const auto out0 = renderWith(mode, in, param, 0.0);
+    const auto out1 = renderWith(mode, in, param, 1.0);
+    const Cell c{tailRms(out0), tailRms(out1), maxAbsDiff(out0, out1)};
+    const bool want = expectedLive(mode, p);
+    EXPECT_EQ(c.live(), want)
+        << "mode " << mode << " (" << kModeNames[mode] << ") param "
+        << kParamNames[p] << " is " << (c.live() ? "live" : "inert")
+        << " (maxdiff " << c.diff << "), expected " << (want ? "live" : "inert");
+    // Boundedness: the output guard must keep every render finite.
+    for (const auto& s : out1)
+      EXPECT_TRUE(std::isfinite(s[0]) && std::isfinite(s[1]));
+    // One self-contained line per cell (the processor's embedded DEBUG
+    // prints share stdout and would shred a column layout).
+    std::cout << "  cell mode=" << kModeNames[mode] << " param="
+              << kParamNames[p] << " rms0=" << c.rms0
+              << " rms1=" << c.rms1 << " maxdiff=" << c.diff << " "
+              << (c.live() ? "LIVE" : "INERT") << std::endl;
   }
 }
+
+TEST(StudioCompProbeTest, ModeParamLiveInertTableOpto) { runModeParamTable(0); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableFetBlue) { runModeParamTable(1); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableVca) { runModeParamTable(2); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableBus) { runModeParamTable(3); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableFetBlack) { runModeParamTable(4); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableStudioVca) { runModeParamTable(5); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableDigital) { runModeParamTable(6); }
+TEST(StudioCompProbeTest, ModeParamLiveInertTableParallel) { runModeParamTable(7); }
 
 TEST(StudioCompProbeTest, AllModesDifferPairwise) {
   const auto in = makeProgram();
