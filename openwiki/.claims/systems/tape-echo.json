@@ -1,34 +1,38 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1c1e6576a0460c6cdacd502fd1bf65595865f8b366a8bdf0d10c3e1a0c4c61bf",
+  "pageVersion": "sha256:48f3bf3833425b344407c4e7831e966d49d7b24067bc27b6915ac1fbcf53b89e",
   "claims": [
     {
-      "id": "claim_9950e654261c436390a7d72b6c8a4092",
-      "statement": "Tape mode of SpringReverb (mode >= 1) is a small, dark, fast tank: base delay clamped to 400-800 samples, feedback pinned 0.70-0.88, coils limited to 2-3, dispersion remapped from the Standard 1..256 scale to 0-24 stages, and the per-coil delay LFO forced off (lfoRate_ = lfoDepth_ = 0).",
+      "id": "claim_0203392068fa4c32ac41a7fc4f61ddde",
+      "statement": "EffectKind::TapeEcho: engine plugin/include/effects/tapeecho/TapeEcho.h runs the house tape stack (tapeCoreStep saturation, 3-LFO wow model, hiss bed, soft-clip LUT — cited by Studio Delay's Tape-family modes and BbdDelay's variants) with a parallel SpringReverb tank for the metallic character; 10-knob face with node-strip params via paramsFor().",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp#L170-L192",
-          "version": "repo-lines-v1:sha256:3f0d54b1863db44ae74ca8ea1587638a873ae00ab300bd7135c50433bec5fe89:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljZTk1M2FkZGY5MzQzODU5ZTY3MWJlNjM4OWI0NzFhZjUyZGIzZGRmMjRiOWRkZGFhMTA0YjczMGZkOTliYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmMWFiNTk0ODEzZWYzODY3MTg1MWVhMWEwYTRlMWNkYTc5NWMzNDhhMTIzNjUxOWQzNzY5MzQ0NzE0N2UyODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjExZDk0ZmJkOWQ4ZmFiMjNiNzFmODE1ZjcxOGE4ZDdiN2MxYjc2MWRhNTJlNjc2MTBlOGY0ZDBiMDUzZWVhOTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhOTkwYzA0MDk3ZTFiZWFiNTc0Y2IxMDE2NGU3M2Y3NDFiZWZjYjc2MWU2NDYyMjUxYmRhOThiOGE2NzJiZjIifQ"
+          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
+          "version": "repo-file-v1:sha256:575508526cb7d7bf0702dacc3c92a78ac7a6f769298d54d36e24c47a3ee1c895"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
+          "version": "repo-file-v1:sha256:813227fe0bc7d2bc08c81bf7ea25ff8d4b1a4da35837d04bbac60266537c699c"
         }
       ]
     },
     {
-      "id": "claim_590dfc2710d54ddebd26154a2e2d5323",
-      "statement": "Each SpringReverb line is a modulated delay, a fixed 223/307-sample density comb (alternating per coil), a randomized per-coil allpass dispersion chain (up to kMaxStages = 256 stages, seedable via reseedSprings for deterministic test runs), a one-pole damping LPF, and a tanh soft-clip, with up to 7 cross-coupled coils.",
+      "id": "claim_8a97627ab7a94c22b467846139e4edab",
+      "statement": "UI: TapeEcho's node strip uses the 6-column variant (resized() — the compact layout family shared with BbdDelay's tape echo strip). Lane law: the law stated canonically in JuneChorus's header is mirrored by TapeEcho (2ch buffer = mono-chain mode, 1ch = stereo lane via setLane).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
-          "version": "repo-file-v1:sha256:063e9cfe6e9e584873bbfb62b1b9545fe75985592c33331cc2356984c834d03f"
+          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
+          "version": "repo-file-v1:sha256:575508526cb7d7bf0702dacc3c92a78ac7a6f769298d54d36e24c47a3ee1c895"
         },
         {
-          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp",
-          "version": "repo-file-v1:sha256:0e73d29fdab2cba74b507e322f9ffb65d051a94236932011d3bbbdb97c01701a"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

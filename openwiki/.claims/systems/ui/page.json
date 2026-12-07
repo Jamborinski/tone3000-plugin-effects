@@ -1,376 +1,48 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bef164b133944e0bf62236a234fe2c726012a10f9c433fa803de55a1ecacce2c",
+  "pageVersion": "sha256:a13e47a964328a983e83e869621757d03fc0439e85de4b95e888b76553a846a2",
   "claims": [
     {
-      "id": "claim_bb603fefb13e4102bedfb66fd9ef0569",
-      "statement": "The native UI (t3k::ui) laid out every screen in the fixed design space of core/Design.h: kWidth = 1024, kHeight = 578 (content only; Figma's 600 includes a 22px mock titlebar), plus chrome strips that grow the window instead of squishing the core: kBannerHeight=44, kHintHeight=36, kHeaderHeight=45, kPlateHeight=108; kMaxScale = 2.0 (editor corner-drag scale ceiling). NativeEditor applies a single AffineTransform so no child component ever sees window size — this is a port of useUiScale.ts (1 design px = 1 JUCE logical unit).",
+      "id": "claim_42d93b61869e4b5890fddded947603ae",
+      "statement": "Knob faces in EffectParams.cpp: log-scale faces (Rate/Tone/Delay/HPF over stored normalised params — the Studio Chorus law), gain scales via scales::gainDb, and fraction01 faces for fraction-valued params (e.g. Studio Delay's repeat filters are fractions, not Hz — the honest face).",
       "evidence": [
         {
-          "resource": "repo://plugin/docs/native-ui.md",
-          "version": "repo-file-v1:sha256:95e1d5ec48b3cc1908b9ccb4843160b4f4e8d5bebfbd7c6731e80b749b0b75bd"
-        },
-        {
-          "resource": "repo://plugin/ui/core/Design.h",
-          "version": "repo-file-v1:sha256:44ca616e6a1ad3bbabcd7ae5ea995736559bd6c2b18bb461489c307aeafe67a3"
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
+          "version": "repo-file-v1:sha256:813227fe0bc7d2bc08c81bf7ea25ff8d4b1a4da35837d04bbac60266537c699c"
         }
       ]
     },
     {
-      "id": "claim_9bdac8b523d645068f19a20465844fc0",
-      "statement": "Services (services/Services.h) is the per-editor bundle of stores: UiClock (one 30 Hz tick every poller shares), ChainStore (revision-poll + optimistic edits), MeterStore, PresetStore, AudioDeviceStore (standalone only), MidiMapStore, UiPrefs, HintBus, Toast, Banners, ParamBinding, AutoMeasure, SpectrumFeed, TunerFeed, ModelLoads, LocalFiles, ImageLoader, ConnectionGate, UpdateCheck, ToneLoadFlow, Zoom, Pointer, and the TONE3000 cloud stack (HttpClient, OAuth, LoopbackServer, Tone3000Client, Tone3000Session). Ownership: NativeEditor → Services → PluginRoot → views; views hold references to the services they use and register as listeners in the constructor / unregister in the destructor. No singletons: two editors in one process never see each other's state.",
+      "id": "claim_002344e2fdab49ab950aa6e32f6de199",
+      "statement": "EffectTile renders per-effect faces from the engine's display data: mode names dynamic via modeName() (renames need no tile edits — display-only rename law), mode combos per effect, 3-state space cycle (StudioReverb), faces 15-knob (RackReverb) / 10-knob (TapeEcho) / 2-row strips; tile greying (syncStudioDelayDuck-class) must track the engine's grey-out truth and was removed when Duck went global.",
       "evidence": [
         {
-          "resource": "repo://plugin/docs/native-ui.md",
-          "version": "repo-file-v1:sha256:95e1d5ec48b3cc1908b9ccb4843160b4f4e8d5bebfbd7c6731e80b749b0b75bd"
-        },
-        {
-          "resource": "repo://plugin/ui/README.md",
-          "version": "repo-file-v1:sha256:d742ee56b96c581fac8edd239cdd2e9aaf6342bb2dbe45b59bc0cb268384f1f9"
-        },
-        {
-          "resource": "repo://plugin/ui/services/Services.h",
-          "version": "repo-file-v1:sha256:2e2156350946a41100f5233b5a3deb5eb9aeb116d87a59852ce624ad58423df1"
-        }
-      ]
-    },
-    {
-      "id": "claim_639f93398b85403c801526a7d10d1195",
-      "statement": "The testbed (plugin/ui/testbed) is a standalone JUCE app (UiTestbed) that renders PluginRoot against a fixture-driven MockBackend + MockSession: --scenario for live windows, --capture [refDir] for 2x PNG screenshots + diff tables, --compare before/after for single pairs, --selftest for unit tests (pure logic + focus policy in a real window), --bench [--seconds N] [--json] for CPU / memory under realistic phase loads. Its own project keeps UI iteration from rebuilding the DSP tree; -DT3K_BUILD_UI_TESTBED=ON on the plugin build registers --selftest with ctest (CI runs it next to the DSP suite).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/README.md",
-          "version": "repo-file-v1:sha256:d742ee56b96c581fac8edd239cdd2e9aaf6342bb2dbe45b59bc0cb268384f1f9"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:8b350aac31903abd7297bb981a390b81da46500ca6c28d2939726b43c0af4582"
-        }
-      ]
-    },
-    {
-      "id": "claim_73de1c43a8e24f6ead2645e36181aa0f",
-      "statement": "The view tree from NativeEditor (owns UiPrefs, HttpClient, Tone3000Session, Services, PluginRoot; scales the 1024-wide design space) is: PluginRoot → PluginHeader (PresetBar / AccountMenu / StereoModeToggle) + AppBanner + middle (MainScreen chain + faceplate | BlockCard for a single-block detail view | TunerView; ToneBrowser takes over middle + Faceplate while open; SignInScreen takes that slot while signing in) + Faceplate + HintBar + OverlayLayer (Settings, modals, popovers, Toast). BlockCard (views/block/BlockCard.h) is the per-block card (Tone + Mix + power) that syncHeader() re-selects its tone without recreating the in-flight handler's closure, per the data flow rule.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/NativeEditor.h",
-          "version": "repo-file-v1:sha256:8ba7885ff605da6098955fa220ac98e96cdf41a000e6fab1202a091a6098e98f"
-        },
-        {
-          "resource": "repo://plugin/ui/views/PluginRoot.h",
-          "version": "repo-file-v1:sha256:f0279da01e14deecda280f8ee9da99ded9f47127b939886129487e92690b90e7"
-        },
-        {
-          "resource": "repo://plugin/ui/views/block/BlockCard.h",
-          "version": "repo-file-v1:sha256:b269b6da467e1cc3e5bb2e1418c0d5a653887fff2104eae118ee2cd60fcb157e"
-        }
-      ]
-    },
-    {
-      "id": "claim_82abd5a8c472415b94d24c18a3759cb4",
-      "statement": "The reverb tile's Dry knob uses scales::reverbDry(), a standalone scale that mirrors scales::convGain() exactly (toDisplay linear-maps 0..1 to -24..+24 dB, toStored/fromStored are the identity, format renders signed dB). It is a separate scale so reverb-tile and conv-tile each name their own dry face independently; the conv tile's convDry knob keeps using scales::convGain().",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:97b22ae5f91a7d844e4047ac1ddc443cbc5b3133ccf6680e80e81e2c8e7fc8c4"
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
+          "version": "repo-file-v1:sha256:09bf551c80d72399d412365c11c72ca9772a0f60f4de07fc1d3a6b920a92cc49"
         }
       ]
     },
     {
-      "id": "claim_4fa428d83ca54c59bc26c2aa939d0f36",
-      "statement": "Knob FACE SIZE (R3 UI addendum, 2026-10-16): the compact knob face (kCompactKnobFace = 32 px, defined at plugin/ui/views/gallery/EffectTile.cpp:21) now applies to compact tiles AND the convolution AND the reverb full tile — the R3 scope addendum (user request: reverb full-tile knobs should look like the convolver tile). Implementation: 14 ternary sites in EffectTile.cpp now read `(compact_ || block_.effectKind == \"convolution\" || block_.effectKind == \"reverb\") ? kCompactKnobFace : theme::kKnobSizeSecondary` (the knob() helpers at ~:311-:343, Knob::heightFor at ~:343, and the SigA/SigB rows); the labelSize couples to the face size — inside knob() (`if (faceSize != theme::kKnobSizeSecondary) o.labelSize = 12.0f;` at ~:36), i.e. the 32-px face carries a 12.0-px label (at 14 px the 'Shape'/'Width' labels touched inside 38-px columns; at 12 px both clear). The effectKind == \"reverb\" param-stream gates at :365/:367 (Mod+Dry on the compact surface) and the 6+6 layout are unchanged by this addendum.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        }
-      ]
-    },
-    {
-      "id": "claim_2b7d102584ec40b98a298f0f00d0c4f6",
-      "statement": "FINAL reverb full-tile layout after T-DAT-001 face waves 2+3 (2026-10-17; supersedes the pre-wave face and the 8-entry Space-included layout): the compact face applies kCompactKnobFace = 32 px to compact + convolution + reverb-full tiles (12.0 px labels). The 6x2 grid is: ROW 1 = Mix (chain-level, first slot, squared at read path in Processor.cpp) | Decay | LoCut (reverbLoCut, fraction 0..0.85, linear loCutTaper toStored = 0.85*pow(n,0.7)) | Tone | Air (reverbAir, sigKnob_ slot 0) | Mod (reverbSharedMod, wave 3 rebind from the old reverbMod binding). ROW 2 = Dwell (reverbInput, row-2 slot 0, visible on the reverb face via `input_.setVisible(reverb && compact)`-style gate) | Pre | Early (reverbEarly, modKnob_ slot 1) | Size | Width | Out (chain-level, last slot). Space (reverbSpace) is OFF the face: user pinned space=0.73f in code; the param still exists in ChainBlock/Params but has no visible knob on the PLT reverb face. The two SIG slots (Air row 1, Early row 2) are re-voiced per mode by reverbSigParam/Label/ScaleForMode. numParams_ for the reverb face = 8 engine params + Mix + Out chain-level entries. TileShot goldens plugin/ui/testbed/goldens/reverb.png + reverb-shift.png were re-shot after user review and the goldens re-approved at 0 px diff (docs/agents/ui-snapshots.md flow: human approve -> --regen). The 2026-10-17 node-view ticket also added the gallery|node toggle to PluginHeader (left of the preset bar, UiPrefs kNodeView, wired to ChainScreen::setView — see the node-view page); the 2026-10-17 closeout DspTests count is 512 (advanced from 511 by same-day theme/OCR/label work).",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/ui-snapshots.md",
-          "version": "repo-file-v1:sha256:50e82fead5d34a3076d08d5d1f2d7d54d5e251c6f2b613383ef670b5f83f0558"
-        },
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:97b22ae5f91a7d844e4047ac1ddc443cbc5b3133ccf6680e80e81e2c8e7fc8c4"
-        },
-        {
-          "resource": "repo://plugin/ui/views/PluginHeader.cpp",
-          "version": "repo-file-v1:sha256:259a9371f64b3052c337684e953b15f41319019ebf061d3cd639738df5dc0fd0"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        }
-      ]
-    },
-    {
-      "id": "claim_7a35e225e4e540e09fe5d4300dc7a546",
-      "statement": "COMPRESSOR TYPE CYCLER (commit 3ffb35b; label order fixed 2026-10-14, commit 5f93ab9): the full compressor tile carries a per-mode TYPE cycler button (typeCycle_, a juce::TextButton) that mirrors the reverb tile's type cycler. Bounds (resized(), full view): typeCycle_ at (W - 14 - 44, 44, 44, 26) — right of the mode selector, which slides left to modeCombo_ (W - 14 - 44 - 8 - 120, 44, 120, 26); both share the y=44 band. It is HIDDEN in the compact tile (typeCycle_.setVisible(!compact_)) because the compact header's free slot (65..95) belongs to the PUNCH toggle and 28..62 to the mode cycler, and with one self-type per mode the cycler is a one-entry no-op until a mode gains a second type. Button text = compactCompTypeName(block_.compMode, compType): the self-type labels in ENGINE-index order {VCA, TUB, OPT, FET, VMU} (0=VCA 1=Tube 2=Opto 3=FET 4=Vari-Mu; the 5f93ab9 fix reordered the array from the old display order {… VMU, FET} so the chip text matches the loaded engine — FET is the 1176, Vari-Mu the 670). Help text = help::text(help::Key::compType) (a Key in Help.h, desktop blurb in Help.cpp) + a per-mode compTypeBlurb (\"general-purpose VCA -- smooth RMS soft-knee compression\" / \"Tube-STA -- warm tube detector, the output-stage saturation\" / \"Opto-2A -- two-stage optical cells, ratio-dependent slow attack\" / \"FET -- four-amp sum, fast transient grab + stage coloration\" / \"Vari-Mu 670 -- release-position ladder, feedback detection, odd-only crunch\"); the compMode help text in Help.cpp distinguishes FET (the 1176 four-amp feedback detector) from Vari-Mu (the Fairchild 670 release-position ladder). onClick opens a PopupMenu listing i in [0, Compressor::numTypes(m)) as \"<label> — <blurb>\" (current checked) and calls enterCompType(choice-1). syncCompTypeButton(m) re-syncs button + help text (called from enterMode); enterCompType(type) is a no-op if type == compTypeOf(block_), else sets block_.compType VERBATIM (the engine clamps via setParams/numTypes) and calls services().chain.setBlockParam(blockId(), \"compType\", (double)type), then syncCompTypeButton.",
+      "id": "claim_6ab125d1245140a89736da043b2caf52",
+      "statement": "Help system: de-novo help strings in Help.cpp/Help.h — brand-free by law (de-branding passes rewrote them, provenance kept only where academic); per-knob help keys (e.g. studioDelayStereoOffset got its own key when the width knob was added).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:7e5d36430591a35602d9080044d169d11b85589bc1c4a1c1818847fbc051fedf"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        }
-      ]
-    },
-    {
-      "id": "claim_764c0fb08a294c53a3c47dc2f820e910",
-      "statement": "The 2026-10-14 swappable-theme change converted the Theme.h colour tokens from compile-time constants to mutable `inline juce::Colour` globals, added `struct ThemePalette` (a snapshot of every token), and `applyPalette(const ThemePalette&)` / `resetPalette()` which restore the defaults. The live (NativeEditor/Processor) UI always uses the defaults; palette swapping is a testbed-only feature (TileShot/UiTestbed), so the shipped plugin looks unchanged.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/Theme.h",
-          "version": "repo-file-v1:sha256:ff803ecd8c2bd7adf8279db09e31eeb4aac2d222d0636a0f1d57139243c555fc"
-        }
-      ]
-    },
-    {
-      "id": "claim_a498c18c9ce14736a3eacc8ad1291e78",
-      "statement": "The 2026-10-14 OCR capture mode adds `--ocr` to TileShot (and UiTestbed capture): it calls `theme::applyPalette(theme::ocrPalette())` before building the component (and `resetPalette()` after) to render a black-on-white high-contrast variant where the 12px type-chip labels become machine-readable. `theme::ocrPalette()` (a function-local static in Theme.h) maps brandBlue/Yellow/Red and linkBlue to black and all dark-surface tokens to white. `script/tile-ocr.sh` shoots a tile with `--ocr`, crops a button region by design coordinates, up-scales + binarizes, and reads it with Tesseract (psm 7/13/10, char whitelist A-Z) — the measured pass bar is the comp-shift type chip reading its model letter.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/Main.cpp",
-          "version": "repo-file-v1:sha256:a6b813d22ae45479c2b6ad5b55ade444dfaa5bba6d65b535a325d66d00accfee"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/TileShot.cpp",
-          "version": "repo-file-v1:sha256:23f835d0385bb3d8b1274a8e28711ffe7f545c45af8a0c38abffc18d0f0a8734"
-        },
-        {
-          "resource": "repo://script/tile-ocr.sh",
-          "version": "repo-file-v1:sha256:9ec4c236cbb588707f38e4b0ff24444da1c8b785676633a4357bfce32d84b5fd"
-        }
-      ]
-    },
-    {
-      "id": "claim_6b1738fffe4447ce8a5afd626e77404e",
-      "statement": "The swappable-theme ticket added test/src/theme_palette_tests.cpp to DspTests, which compiles the real plugin/ui/core/Theme.h and guards the palette contract: the default palette round-trips through applyPalette/resetPalette, and ocrPalette() inverts the brand colours to black while keeping white text on white surfaces.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/theme_palette_tests.cpp",
-          "version": "repo-file-v1:sha256:a4b2c7e546782ded3ed6111eaa5ec87899a54c3e64e765a738637710d46f18c8"
-        }
-      ]
-    },
-    {
-      "id": "claim_b81b4da3a9a44233a190c5e9a6b07a45",
-      "statement": "DspTests compiles the real plugin DSP sources plus exactly FOUR plugin/ui files: plugin/ui/core/Labels.cpp (:184, the KnobScale readout formatter the scale-contract tests link), plugin/ui/views/nodeview/NodeModel.cpp (:205) + plugin/ui/model/ChainState.cpp (:206) (the node grid's read-side model and its data source), and plugin/ui/views/gallery/EffectParams.cpp (:207, added 6813cb5 so the wave/volume paramsFor branches are compile-checked by the real test link) — everything else in plugin/ui (views, services, paint, NodeView, EffectTile) is excluded; a green DspTests does NOT prove the UI links (verify UI changes with the Standalone/VST3 build or the UiTestbed testbed). (The 'exactly FIVE' wording of an earlier revision was wrong — the current target lists four.)",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt#L184-L207",
-          "version": "repo-lines-v1:sha256:b0fb50a4188fc649fdc7dd8ef48cf0c11fcb9ac09f667b0bc5ee7511f947a005:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzZDM1MWJlMmU4MWVmOTFhODJjYjkzNWYyNTg1NzU5ODg5MTE0MzBhYjU5YzQwYjQyMWQ1M2E4NzhjZmNmNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliOTBjM2MxYzI3NzkxNDMxMzVkNmJkMGJlN2Q5NjQwNmU3MjI0MzU5ZGExNTIzMTJkZjA5Mjk4ZWM3NTBjMzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmNjQ1NmYwMjkxYTI2NGU1YTY0ZDIyNzFmZWQ1MzU3MWMzMjgxMDI5N2RkZmY5ZmRlYWFjOTQ0Y2M1MzA3YWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhNDcwMDNhNTI5MjgwZDVlMTA2MzFjMjMxMzk2ZWEzYjAxMDdlMDI1Mzg2MGViYzIxYjEzZmEyNWQ2YjE5NjQifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_41ee22d2a6b44431a8e89a4b74919a13",
-      "statement": "Conv Start/End faces use scales::convTrimScale(b.convRawSeconds) (KnobScale.h:675): a per-IR linear 0..cap-second scale (2 dp, 's') whose cap is the raw IR length rounded UP to whole seconds (jlimit 1..999 — a sub-second IR gets a 1 s face, not 0), cached in a static unordered_map<int, KnobScale> keyed by the whole-second cap. The stored domain is seconds in every case (no toStored split, mirroring the delay/chorus time knobs). Reason (m04334 item 5, spec spc-1792564638419-71605): the old fixed convStart()/convEnd() 0..10 s faces let the user trim PAST the tail of a short IR, and an empty/past-tail trim window silently kept serving the old kernel; the face cap must track the loaded IR. This is also where the on-load defaults depend on the face knowing the IR length (Start=0 / End=IR-length set in ProcessorChain::loadConvIr, plus the strip's IR-length-change rebuild — see the node-view page). Wired at EffectParams.cpp:155-158 as the Start/End scales of the conv full param table (tile and strip share paramsFor).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:97b22ae5f91a7d844e4047ac1ddc443cbc5b3133ccf6680e80e81e2c8e7fc8c4"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:3a371f2378f78042996f9b0d64e44f819177195716532a95ed35f95ae69fff6d"
-        }
-      ]
-    },
-    {
-      "id": "claim_54bcb630f40b492d92750cd3b394e2ac",
-      "statement": "CONV FULL-TILE FACE (commit 44a78ea face rework; Start/End per-IR caps + shared curve band + _exported_ name as of 9a5c3c8/9c203cb): the convolution full tile's face is a 7-col grid — ROW 1 = Mix (chain-level) | Dwell | Dry | Time | Pre | Start | End; ROW 2 = Width | Mod | F In | F Out | Out (chain-level). The 'In' input_ knob is relabelled Dwell and re-scaled to scales::convDwell() (KnobScale.h:634 — a +-18..+18 dB DISPLAY window over the SAME inputGainNormalized store, identity toStored/fromStored, signed-dB format; the engine law (s-0.5)*48 dB at Processor.cpp means knob 0.25..0.75 = -12..+12 dB, the window is clamped so the face is a readable sub-range). Start/End on the face use the per-IR scales::convTrimScale(b.convRawSeconds) (see that claim) — the old fixed convStart()/convEnd() 0..10 s scales are gone, and the old separate Settings view is gone. InCrv/OutCrv are OFF the face: right-clicking (or touch long-press) F In opens the curveInBand_ band popover with an InCrv knob (scales::convFade()), F Out opens curveOutBand_ with OutCrv; the anchor knob is 'armed' (label theme::kBrandYellow while open) via Knob::Options.labelArmed + Knob::setArmed(bool) (Knob.cpp:418 colour gate); EffectTile implements SecondaryPressTarget (mouseDown + secondaryPress -> openConvCurveBand, EffectTile.cpp:1174+, ctor wiring :597-621) and the bands are the SHARED widget plugin/ui/widgets/ConvCurveBand.h (hoisted out of EffectTile.h at 44a78ea so the node strip can open the same band without a gallery dependency; band knob Thumb::secondary, kWidth=130 kHeight=76). Tile header: convIrButton_ 'Load IR'/'Change IR' at (76,4,68,20) + convExportButton_ 'Export' at (148,4,52,20) (EffectTile.cpp:1336-1337; paint titleX0 at :1510); Export -> save-mode FileChooser defaulting to <irName>_exported_48k24 (EffectTile.cpp:1244, mirroring the strip) -> chain.exportConvIr(blockId, dest, 24, 48000). Compact conv face: 4x2 sel[5]={1,2,6,0,5} (Time/Pre/Mod over Dwell/Width), FACE-ONLY (no curve bands/settings chrome — the compact branch squeezes the header, golden-verified). TileShot goldens conv-full.png + conv-compact.png (+ -empty/-long/-missing/-mono) re-shot and re-approved at 0 px; DspTests 582/582 at 9c203cb.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:97b22ae5f91a7d844e4047ac1ddc443cbc5b3133ccf6680e80e81e2c8e7fc8c4"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:3a371f2378f78042996f9b0d64e44f819177195716532a95ed35f95ae69fff6d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.h",
-          "version": "repo-file-v1:sha256:56cf0ae741242abd9be8016b0e4739408122e00d9c1b6dd46c4612141fad610e"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ConvCurveBand.h",
-          "version": "repo-file-v1:sha256:bda623ef029f0ecd063f9dff885076560af142a408cab0f228115077bce8674e"
-        }
-      ]
-    },
-    {
-      "id": "claim_b82615a1863243dea68012f3dafa878e",
-      "statement": "Knob FACE SIZE (R3 UI addendum, 2026-10-16; conv bands are the SHARED widget as of 44a78ea): the compact knob face (kCompactKnobFace = 32 px, plugin/ui/views/gallery/EffectTile.cpp:21) applies to compact tiles AND the convolution AND the reverb full tile (12.0-px labels via `if (faceSize != theme::kKnobSizeSecondary) o.labelSize = 12.0f;` inside knob() at :37). The conv full tile's former 2026-10-20 Settings view (commit 89afb4e, the 7 settings knobs Start/End/Pre/F In/F Out/InCrv/OutCrv) was DELETED at 44a78ea; in its place the curve knobs (InCrv/OutCrv) live in ConvCurveBand popovers that open on right-click (or touch long-press) of the F In / F Out face knobs — and the band is the SHARED widget plugin/ui/widgets/ConvCurveBand.h (a Popover subclass hoisted OUT of EffectTile.h at 44a78ea so the node-view strip, the primary UI surface, opens the same band from its F In / F Out knobs without a gallery dependency; single Knob at .size=32 / labelOnTop / scales::convFade() / Thumb::secondary). EffectTile.h now only #includes it and owns the two band instances. The reverb compact param-stream gates and the 6+6 layout are unchanged.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.h",
-          "version": "repo-file-v1:sha256:56cf0ae741242abd9be8016b0e4739408122e00d9c1b6dd46c4612141fad610e"
-        }
-      ]
-    },
-    {
-      "id": "claim_642e1c758897488baa5f21a58489622f",
-      "statement": "juce-end-to-end supplement (2026-10-18 commit f0b06d4; drag-UX closeout 6df21a2; m06828 batch 72f48ea; conv-strip layer b80bca7; face rework 44a78ea; Dwell/bands/inline-buttons layer 9a5c3c8-9c203cb): UiTestbed links the in-tree focusrite-e2e C++ transport (libs/focusrite-e2e, node_modules/ gitignored) and is inert unless launched with --e2e-test-port=N; NodeViewE2E.cpp registers a focusrite::e2e::CommandHandler driven from PluginRoot with real-pointer drag commands (node-drag-press stamps NodeView::setE2eReleaseButton around a synthetic release — JUCE 9 has no mouseWasClicked(int)) plus node-cells/node-geometry/node-tree/node-screenshot/node-conv-strip probes. TWO JS regression scripts: plugin/ui/testbed/e2e/node-drag.js (35 check() asserts; `xvfb-run -a node plugin/ui/testbed/e2e/node-drag.js`, T3K_E2E_APP env override) guards the opaque full-size ghost + drag-UX laws; plugin/ui/testbed/e2e/conv-strip.js is now an 11-check standalone script (own process — two AppConnections in one process race on socket teardown: the framework answers unregistered message types with Response::fail, TestCentre.cpp:97, and the second connection's teardown drops an in-flight response) driving the node-conv-strip handler ops {select, export-click, curve-in, curve-out} and pinning: face chrome visible, 'Dwell' not bare 'In' in the labels section, Load IR/Export inline with the CONVOLUTION bar (x-section), no-IR export guard toast, F In -> InCrv band / F Out -> OutCrv with mutual dismissal (band section), chrome stable. This is a SUPPLEMENT to the testbed gates, not a replacement (spec spc-1792273651114-39383).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:8b350aac31903abd7297bb981a390b81da46500ca6c28d2939726b43c0af4582"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/NodeViewE2E.cpp",
-          "version": "repo-file-v1:sha256:4df1c02a1f47f13c0068ca244ab96a801a2bf7a5085bf5194fd9be2f42b86df9"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/e2e/conv-strip.js",
-          "version": "repo-file-v1:sha256:48d3d9203f9acbbfab46680fa33764afb7b818351123d099a2e53956682a2ddb"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
-          "version": "repo-file-v1:sha256:abd241b5825e73f0a06c4b48b57c9ecafb03cdccbc10712efdd2a154e9ad37bd"
-        }
-      ]
-    },
-    {
-      "id": "claim_4811c77cabd541af82e49e65eb24d370",
-      "statement": "Wave/Volume EXACT-FACE law (m08349, commit 6d99a30; supersedes the 6813cb5 trio-bearing wave/volume sections): both kinds spawn at 100% mix and their faces carry NO Mix/In/Out trio — the wave tile face is just the Output (waveLevel, waveLevel() 0..100%) and Shape (waveShape() 5 detents sine/triangle/saw-up/saw-down/square) row, and the volume tile a single Volume knob (scales::gainDb()). The tile title paints the kind name 'Wave'/'Volume' — this was broken at 6813cb5/d0045a7: the header's kind switch and the paint title's kind check only listed the original 6 kinds, so wave/volume fell into the `default`/empty branches and the title read \"Chorus\" (goldens wave*.png showed the Chorus title) — fixed by adding wave/volume cases to both switches (EffectTile.cpp:289 paint switch, :676/:679 header switch). waveShape() was moved to the LAST param of the wave tile row (EffectParams.cpp wave branch :1176-1186). The 4 goldens wave.png/wave-shift.png/volume.png/volume-shift.png were re-shot and re-approved (--regen) at 0 px after human review.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/goldens/wave.png",
-          "version": "repo-file-v1:sha256:4ddd990acd08d393a7e4387b84e272ce2335d88ff9750dab3055b6dcda6015b5"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:3a371f2378f78042996f9b0d64e44f819177195716532a95ed35f95ae69fff6d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        }
-      ]
-    },
-    {
-      "id": "claim_09c39f3e316c4a90a1cd01251ab140a6",
-      "statement": "Wave/Volume e2e coverage (6d99a30): plugin/ui/testbed/e2e/wave-volume-add.js is a STANDALONE 8-check script (own process, same two-AppConnection teardown rule as conv-strip.js) that drives the REAL strip add path: node-add 'wave' 3 then node-add 'volume' 4, asserting per-kind face labels — wave: {Mix, In, Out, Level, Shape} → now {Output, Shape} (no trio), volume: a single Volume knob — plus app-alive and lane-carrying-both. The strip face for these kinds is the no-trio exact face (NodeView.cpp rebuildStripKnobs noTrio guard, now at :2217-2218 after this session's strip reflows — re-verified 2026-12-05; the paramsFor knobs start at strip knob 0).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2217-L2218",
-          "version": "repo-lines-v1:sha256:623e34f824fd80f3997ed8330409b9e246aed24fd233264a7852419cd51bff5e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjdmYjhmNDAyYzE1NDkwOGY3ZmY1MjIwOTI2N2I3YzY4YzgyZjUxZDJjYjRiNjNmYThmN2UxMDVjOWU3OGJjOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjIyOGQ1YWY5NmM5ZDcxOTkxZDFjNTcxNjYwNGY4NzM0ZDY1MTc4ZTE5MzYzMjRlOTUxZDY2MmNhMGZiOTVjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmZlYTkyMGRiNTY4MDEzOTM5M2NmMTU0YWY0ZjE4OTFjNWQ5NmU0YTNhYTM2Yzc3NTlmZjY3MDEyNWYyMjk1YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODgxY2Q5MzNkYWIyNWI0MzY2OWE5ODQ3MzM4YzZhNWJmZWMwMGZhMWNhYjNiNWQ0NmVhMDc0Zjk3MTNjOTJhMCJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_2ec1043fc5364003a3d13f1eb86ad02e",
-      "statement": "EffectTile header artwork (ticket ui-svg-icon-library-draft, commit efe995d; icon set regenerated 2026-12-05 with the UniMod wave to 99 icons): the 20x20 slot at (28,4) draws the hand-authored pedal artwork TWO-TONE — audioIconFor(block_.effectKind, block_.delayMode, block_.compMode, block_.reverbMode) resolves the MODE-aware subtype face (delay 1->kAnalogDelay tape, 2->kBbd, 3->kModDelay, 4/5->kMagEcho, else kDigitalDelay; comp 1->Tube, 2->Opto, 3->Fet, 4->VariMu, else Vca; reverb 1->Spring, 2->Room, 3->Chamber, 4->Hall, 5->Digital, else Plate; uniMod -> kUniMod / kUniModNode console art, AudioIcon.h:97/:146/:189) and Icons::drawTinted(g, svg, (28,4,20,20), theme::kWhite, enabled_ ? theme::kSurfaceRaised : theme::kSurface) tints white strokes to the foreground and the #1c1d22 cut-outs to the local surface. GATES: delay tiles draw NO icon (!delay), compact reverb tiles none, convolution tiles none, and compressor tiles draw the face only when PUNCH is OFF (block_.compMbc false) — with PUNCH on the mbcToggle_ occupies the slot. The Spring Reverb block is SHIPPED with a dedicated face (isSpringReverb, full/compact split).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:a058065cb1bd1050d13f417a4ef1684280ee75c6a409833585a48c73d4c7cfb9"
-        },
-        {
-          "resource": "repo://plugin/ui/core/AudioIcons.h",
-          "version": "repo-file-v1:sha256:3ab2874147723dca22c1c72fefc4207fa391ef89bd9a6280a538cee133c4bd8a"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        }
-      ]
-    },
-    {
-      "id": "claim_0435427d01f948acb8bcb595d9d2c5d2",
-      "statement": "Add-effect menu artwork: ContextMenu::Item gained a trailing `const char* svg = nullptr;` member and MenuRow a (label, svg, Metrics) ctor; ContextMenu.cpp routes item.svg != nullptr ? MenuRow(label, item.svg, kContext) : MenuRow(label, item.icon, kContext). The row set has since grown far past the original eight: all 26 effect kinds now live in the shared 7-category table core/AddMenuCategories.h (Utility: wave/volume; Delays: delay/studioDelay/bbdDelay/tapeEcho/rackDelay; Reverb: reverb/springReverb/oceanReverb/convolution/retroreverb/rackreverb/studioreverb; Modulation: chorus/tremolo/juneChorus/bbdChorus/studioChorus/uniMod; Dynamics: compressor/fetCompressor/studioCompressor; Drive: overdrive; Amp: namamp/cabinet) and every effect row carries a FAMILY face svg (e.g. the Uni-Mod row, AddTile.cpp:33 display 'Uni-Mod', .help = help::Key::addEffectUniMod); the Wave row keeps its Icon::Circle and the Paste row its clipboard glyph.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
-          "version": "repo-file-v1:sha256:1ce14f40f2128ec5ce072824eba9cfa752c381b58545bc0e0f45836d6ab3f89e"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/AddTile.cpp",
-          "version": "repo-file-v1:sha256:1bd99eae7661ac09d19938e2d6ad8c88b9e705e82526f40de92a3ba4214d4e06"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.h",
-          "version": "repo-file-v1:sha256:715c14fd9a83e109ac898696153fe7d49e2b99664b68754a8daf69d1d98106ea"
-        }
-      ]
-    },
-    {
-      "id": "claim_c63b1534deb3401ab7c0986b24056e92",
-      "statement": "The StudioDelay gallery tile face (EffectTile.cpp) is CAPPED at the 10-widget knob max (the 8 param slots + sigKnob_ + modKnob_; numParams_ studioDelay = size<=kStereoTileSize ? 5 : 9) — the rest of the 17 knobs in paramsFor('studioDelay') (EffectParams.cpp: Time/Fb/Width/Mod/ModRate/Style/Duck core + EQ High/EQ Low/DIFF Amt/DIFF Size/Col Drive/Col Age + Tap A-D) stay state-only, driven via setBlockParam; the 17-mode combo mirrors delay-block behavior and the tile title paints 'Studio Delay'. Header artwork + node icon use audio_icons::kDelayNode. THE NODE VIEW IS THE MAIN INTERFACE (user m02072): the full 20-knob 2-row face + 5-style knob + tap toggles live in the node-view strip (NodeView.cpp) — the tap buttons are the highlight-only house style with plain T1-T4 labels (studioDelayTapA..D, 2026-12 UI wave). The block is pickable from the gallery AddTile.cpp add-menu AND the node-view NodeModel.cpp kind table; paletteKinds() is no longer a hardcoded list — it delegates to t3k::ui::allEffectKinds() (AddMenuCategories.h:74), the shared 7-category table's flat form: 26 kinds in category order, one list so the node model and both add menus can never drift apart.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/AddMenuCategories.h",
-          "version": "repo-file-v1:sha256:1ce14f40f2128ec5ce072824eba9cfa752c381b58545bc0e0f45836d6ab3f89e"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:3a371f2378f78042996f9b0d64e44f819177195716532a95ed35f95ae69fff6d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp",
-          "version": "repo-file-v1:sha256:a200ca0e9344ddf085d31d823ae892110a1ca94adf3e30590ad820b0972a867d"
-        }
-      ]
-    },
-    {
-      "id": "claim_ba06fe3eb5714dbcae61431dd9136cc1",
-      "statement": "Help table growth (2026-11-24 alignment, commit db2375d): Help.h/Help.cpp gained 19 keys — 10 spring reverb (springSize/Resonance/Damping/Coupling/Spread/Pitch/Coils/Stages/ModRate/ModDepth), 7 NAM amp (ampLC/ampHC/ampDepth/ampPres/ampToneBass/ampToneMid/ampToneTreb), 2 add-menu (addEffectSpringReverb 'multi-coil mechanical spring reverb' / addEffectOceanReverb 'FDN wash reverb') — plus reworded entries: reverbDecay (50-5000 ms + per-mode caps Room 2 s / Plate-Spring 2.5 / Digital 2.75 / Chamber 3 / Hall 3.5), reverbDwell (wet input +/-24 dB, +/-18 conv), studioDelayStyle (5 real styles Single/Dual/Ratio/PingPong/Quad), delayRate (Mod ~2 Hz, MemGuy ~4 Hz landing), retroReverb* (28 programs), addEffectConvolution (typo fix), oceanBloom (panWidth = Spread x Bloom), reverbBuild (10-150 ms cluster energy), reverbSpace (L/R lateral split). Wiring: EffectParams.cpp rebinds the 10 spring knobs + NAM Bass/Mid/Treb; NodeView.cpp addHelpFor returns the 2 dedicated add-menu keys and the NAM strip rebinds LC/HC/Depth/Bass/Mid/Treb/Pres.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:7e5d36430591a35602d9080044d169d11b85589bc1c4a1c1818847fbc051fedf"
+          "version": "repo-file-v1:sha256:f8859f65a4d769395dccba41e6113ca58c231ceaf3082939889220aabb2f0f0a"
         },
         {
           "resource": "repo://plugin/ui/core/Help.h",
-          "version": "repo-file-v1:sha256:95d2eef77f8ec4b456fef41e5ba3031fd42c17ca948afc736928af5a3b7dff07"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:3a371f2378f78042996f9b0d64e44f819177195716532a95ed35f95ae69fff6d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
-        }
-      ]
-    },
-    {
-      "id": "claim_8f58e29ed94249aa9f2cd6a86382e5ee",
-      "statement": "Mode-combo copy (2026-11-24): EffectTile.cpp now reads 'Overdrive pedal (9 overdrive / fuzz / boosters)' (kNumModes is 9) at :573 and 'Retro Reverb program (28 modelled programs)' (6 base + 22 extended) at :707 — line numbers re-verified 2026-12-05 after this session's tile reflows (were :552/:584).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L573-L573",
-          "version": "repo-lines-v1:sha256:3c94c6936de552a66adeb5d53469bf5b1cbb6106deee16a646272c39dcfa91d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M5NGM2OTM2ZGU1NTJhNjZhZGViNWQ1MzQ2OWJmNWIxY2JiNjEwNmRlZWUxNmE2NDYyNzJjMzlkY2ZhOTFkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M5NGM2OTM2ZGU1NTJhNjZhZGViNWQ1MzQ2OWJmNWIxY2JiNjEwNmRlZWUxNmE2NDYyNzJjMzlkY2ZhOTFkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQ0MzE5NmQ2NTcwZDdhMDZkOWEyMzFkZGRiZTFlNTJjOTE3MTliNjE5NDk2Yzk2MTQ2ZjIwNTA0Y2VlMDlkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmY1Y2YwYzExNTVhNjdhMzY4MGRkNzdhMTg3ODVlYjNjNjdlN2QyMmVhM2MxYTg0NzlkOTQyNzM2YWJhOGJjYiJ9"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L707-L707",
-          "version": "repo-lines-v1:sha256:5e31a4f7b0fa6daa9ba4981ea6f0ed71fc4c74e27c1c711603d22c49c94cb60c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWUzMWE0ZjdiMGZhNmRhYTliYTQ5ODFlYTZmMGVkNzFmYzRjNzRlMjdjMWM3MTE2MDNkMjJjNDljOTRjYjYwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWUzMWE0ZjdiMGZhNmRhYTliYTQ5ODFlYTZmMGVkNzFmYzRjNzRlMjdjMWM3MTE2MDNkMjJjNDljOTRjYjYwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWI5OTdlNTk2MjYyZGQyMmRkNjhkMzRlMTA2ZjRlZDQ4YjZkMzIxOWM2OTJlZDliODVlZTJjNjgzZTI4YzM3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmY1Y2YwYzExNTVhNjdhMzY4MGRkNzdhMTg3ODVlYjNjNjdlN2QyMmVhM2MxYTg0NzlkOTQyNzM2YWJhOGJjYiJ9"
+          "version": "repo-file-v1:sha256:065af2661d384570aa8b5f52a3d7f53a52c2a11e5de094c618355fd782146ce4"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

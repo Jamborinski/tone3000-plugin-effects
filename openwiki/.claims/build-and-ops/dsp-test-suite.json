@@ -1,158 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b3a65932d61e7fb22f3953598bb44ef85aa650eaa46c2a499b46c0308614c8fa",
+  "pageVersion": "sha256:c077657c82eb2f2f85b349445e821e841fb7a92041d1bb29ed77cfa50a66a0ef",
   "claims": [
     {
-      "id": "claim_49ddcff1eeae4a768036ec3c85952a43",
-      "statement": "The R1 reverb Dry anchor test TEST(ProcessorTest, ReverbDryScalesOnlyTheDryPathAllModes) (test/src/processor_tests.cpp) loops all 6 reverb modes; at mix=0 it asserts a -6 dB Dry setting scales the dry term by exactly gain(-6 dB); at mix=1 it asserts the wet (reverb tail) output is invariant under the Dry knob. It runs in ~460 ms and passes. The positional m06828 tests added below sit further down the same file (line numbers shifted).",
-      "evidence": [
-        {
-          "resource": "repo://test/src/processor_tests.cpp",
-          "version": "repo-file-v1:sha256:d65867b6b5aea50b3cbc48eee4a654c59eadde0801138b894ecfb576b87ad2b4"
-        }
-      ]
-    },
-    {
-      "id": "claim_131e772ff8c84ead9ae510f38d212ff0",
-      "statement": "The DspTests suite grows with features (a count here is a lower-bound snapshot, never assert a stale total on a red run): 487 after the R2 thirteenth/final cut (2026-10-15, commit 1aa620e), 493 after the P2.1 plate density uplift (2026-10-16), 503 after the reverb-budget-quality-uplift pass (P0 ceiling pin test/src/reverb_ceiling_p0_tests.cpp suite ReverbCeiling; P1 per-mode table test/src/reverb_quality_p1_tests.cpp; probe suites test/src/reverb_probe_tmp.cpp, room_probe_tmp.cpp, chamber_probe_tmp.cpp), and 511 after the T-DAT-001 plate-DAT wave-3 closeout (2026-10-17, commit 1d069c9) — still 511 across the repo-organization reorg (commits bc19343..1bcaf32, pure file moves: DspTests 511/511 on every gate). The R2 measurement infrastructure is standing in test/src/effect_tests.cpp; the full legacy-plate law guard suite remains anchored at the Digital/PLT entry (mode 5, type[5]==2).",
-      "evidence": [
-        {
-          "resource": "repo://docs/tickets/plate-dat-rebuild-draft.md",
-          "version": "repo-file-v1:sha256:9479fd30c8c3f8af09794e7fb546be4b65ae555c749b4663b30c841d356a940b"
-        },
-        {
-          "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:5d411f4b46690fdbe9e4025ea99c5ba0a66b56bd0be9d88f5455153432ce21ba"
-        },
-        {
-          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
-          "version": "repo-file-v1:sha256:600145bf3b790f1926b4ac2ac9df550bbfca7f1576174b482c99fe67352b3d8c"
-        },
-        {
-          "resource": "repo://test/src/reverb_quality_p1_tests.cpp",
-          "version": "repo-file-v1:sha256:225a89148e75f28ddbafb4ba77ea9428c7e8c356d8c2706421ce7bd4b01e4062"
-        }
-      ]
-    },
-    {
-      "id": "claim_866f7c29830442b38f34d7cc14f2785e",
-      "statement": "A juce-end-to-end layer is a SUPPLEMENT (2026-10-18, commit f0b06d4; spec spc-1792273651114-39383: supplement only, never a replacement): plugin/ui/testbed/CMakeLists.txt does add_subdirectory(libs/focusrite-e2e) and links focusrite-e2e::focusrite-e2e into UiTestbed; the JS client lives in plugin/ui/testbed/e2e/ (npm package.json, node_modules/ gitignored). node-drag.js carries 35 check() asserts (opaque-ghost / follows-pointer / no-origin-box / post-drag-idle / symmetric 1-tile swap / drop-glow / off-chain cancel / right-press-SURVIVES-drag / positional far-slot drop laws) and runs under `xvfb-run -a node plugin/ui/testbed/e2e/node-drag.js`; e2e.js APP honors a T3K_E2E_APP env override (commit 72f48ea) so the rig can point at an alternate UiTestbed build tree without editing the file. DspTests, the testbed selftest, and TileShot goldens remain the primary gates.",
-      "evidence": [
-        {
-          "resource": "repo://docs/tickets/juce-e2e-suite-draft.md",
-          "version": "repo-file-v1:sha256:4b70d4e0be146604a5c7b6f884f4ab180517deb79d54c97548bb2f9c019e36b0"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:1a33bfca329021c5a74db49197aed914e0eda0176da3e5c9f8d4f18df1f6e143"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
-          "version": "repo-file-v1:sha256:abd241b5825e73f0a06c4b48b57c9ecafb03cdccbc10712efdd2a154e9ad37bd"
-        }
-      ]
-    },
-    {
-      "id": "claim_434bd4dbe2ae4c5ba55425c0d04c62bc",
-      "statement": "conv-strip.js (commit 9a5c3c8) is a STANDALONE 11-check script for the node-view conv strip: the probe asserts the 6-section `convStripStateForE2E()` string (load-vis:export-vis|toast|convIr|labels|loadX,exportX), the Dwell label appears in the <labels> field, the buttons sit beside the CONVOLUTION mode bar (coordinates in the final section), export with no IR fires the guard toast `No IR loaded in this block`, and F In / F Out right-clicks open the curve bands (band=in / band=out via `convCurveBandStateForE2E()`). It is driven by the `node-conv-strip` handler in NodeViewE2E.cpp (ops select / export-click / curve-in / curve-out) and is its own script — not a node-drag.js section — because two AppConnections in one process race on socket teardown (TestCentre.cpp:97 returns a failure for unregistered message types).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/NodeViewE2E.cpp",
-          "version": "repo-file-v1:sha256:4df1c02a1f47f13c0068ca244ab96a801a2bf7a5085bf5194fd9be2f42b86df9"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/e2e/conv-strip.js",
-          "version": "repo-file-v1:sha256:48d3d9203f9acbbfab46680fa33764afb7b818351123d099a2e53956682a2ddb"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
-          "version": "repo-file-v1:sha256:abd241b5825e73f0a06c4b48b57c9ecafb03cdccbc10712efdd2a154e9ad37bd"
-        }
-      ]
-    },
-    {
-      "id": "claim_7102728403b24b4db4e932b25e6d3863",
-      "statement": "script/build-testbed.sh is the fast testbed build entry point (2026-11-24): it exports a userland ccache 4.14.3 (~/bin/ccache, static musl binary — the box has no passwordless sudo, so no apt) onto PATH, reconfigures the standalone testbed project once with -DCMAKE_CXX_COMPILER_LAUNCHER=$HOME/bin/ccache (cmake -S plugin/ui/testbed -B build-ui) if CMakeCache.txt lacks the launcher, then builds with --parallel 32 (T3K_BUILD_JOBS overrides). Measured: full rebuild of both targets (433 objects) 40.6 s (was ~20 min), no-op incremental 1.6 s, single-file touch + rebuild 2.1 s; ccache hit rate 78.7% after warm-up.",
-      "evidence": [
-        {
-          "resource": "repo://script/build-testbed.sh",
-          "version": "repo-file-v1:sha256:25146d1af3f3340c6bf92e37635be404e92da168d8c6bcd9d080cb540ca63352"
-        }
-      ]
-    },
-    {
-      "id": "claim_7c862d7fb27e4e8fa2fdca841b3dad23",
-      "statement": "script/tileshot-batch.sh renders all TileShot kinds in parallel: it starts ONE Xvfb on a free high display (:97–:101, lock-file checked, trap-killed on exit), runs TileShot per kind with DISPLAY set at 8-way concurrency (wait -n pacing), and writes <out>/<kind>.png (default /tmp/tileshots, --scale default 2, --kinds subset, --jobs override). Verified: all 21 kinds in ~1.4 s wall (serial was ~9.5 s); safe to re-run (overwrites outputs); exits 1 with the failed names on any failure. TileShot is multi-instance-safe (moreThanOneInstanceAllowed = true) which is what makes the fan-out valid.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/TileShot.cpp",
-          "version": "repo-file-v1:sha256:4a1369c74cb156974a2f4aeeef7266bf9647a6feaa148d7e7e846df439e64594"
-        },
-        {
-          "resource": "repo://script/tileshot-batch.sh",
-          "version": "repo-file-v1:sha256:0994ef52958ec28f97746a5054e95b047ec49afe08dcbc672f68759d31fa1137"
-        }
-      ]
-    },
-    {
-      "id": "claim_7bac99ab533b431c8940cf73bda01c0a",
-      "statement": "JUCE AudioBuffer<float> is NOT zero-initialized: test/src/studio_delay_sonic_probe.cpp's measureMode used to allocate buf(2, 65536), write only 4096 samples per loop iteration, and call eng.process(buf) which processed all 65536 — the 61440 unwritten samples were heap garbage whose NaN bit-patterns depended on prior tests' allocations. The engine faithfully propagated the host NaN until the Tape-mode (mode 5) soft-clip LUT index (int)NaN exploded as a std::vector operator[] assert in a later, seemingly-unrelated test. Fixed by processing in 4096-sample blocks (buf sized to the block). Lesson: any test that feeds an engine must write every sample the engine will read, or zero the buffer first.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_sonic_probe.cpp",
-          "version": "repo-file-v1:sha256:11e0de638275e2ec1e2d2ecfb4ad85e699062b6f199ce3f871ad78b8fd92c831"
-        }
-      ]
-    },
-    {
-      "id": "claim_bf6f449277094b9882ae52021c23c6be",
-      "statement": "The UiTestbed --selftest mode carries the context-menu regression gate (~60 assertions across 4 DPI/scale configs): 400 ms hover-intent open, persistent submenus (no close-on-exit), click-to-pin selection (pin release on re-click / other-row / pick / outside / Esc), and centered-on-row submenu placement — the 16-assert centering block is the regression guard for the getLocalArea(source, box) coordinate-space fix (submenus anchored on the menu top-left when the row-local box was passed with the menu as source). The pin/highlight gate does in-test pixel reads (paintEntireComponent into a juce::Image) because hook-based drive::click uses triggerClick(), which bypasses the juce::Button pointer-state the hover fill depends on.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:9fc678bfff45f4d6b165112f2ff13ae4baadfea2a4b76d5bf7a659c03ce13d3d"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:213ef50283edfaea1985a50d660dd34d15412e0c15a6cc2dbe17521df82c3fa0"
-        }
-      ]
-    },
-    {
-      "id": "claim_b515dcba9d79448ab04e9494b27e1c88",
-      "statement": "test/src/rack_reverb_tests.cpp is the Rack ReVerb guard suite — now 28 TESTs in two suites (RackReVerb 23, RackReverb 5). It keeps the seven bit-identity gate tests (each level 0 sample-identical to the base engine), DumpModeIrs (setDitherSeed(12345u) determinism), DumpDarkTankSweeps, PlateT60Swell, VintHissStaysLowAcrossKnobMove (runs knob-ON by design since the noise-off wave — the hiss assertion needs dither alive), ModeRmsWithin2Db, VintLatchReseedsFidelityParams (Vint toggle reseeds rate48/bits/noise/hp; Hifi/vintage-off is the default state), RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence (the param-level contract pin for the dead-24k-button fix, with a negative control driving the pre-fix write rule through the real setBlockParam path), RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (:1016) — the sweep's old 'dead RackReverb:rackReverbNoise knob' verdict re-derived as wired-but-sub-floor at the default 24-bit detent by construction (ditherAmp = 0.5/levels ≈ 3e-8); the seeded pin measures the per-detent blend table 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit — and RackReverb.NoiseKnobOffGeneratesNoNoise (:1102) added by the 2026-12-05 noise-off user-spec wave: a seed-invariance guarantee that at knob=0 the RNG must not reach the output — seed-A vs seed-B renders bit-identical across 4 detents × {hi-fi, vintage} plus a knob-alive guard; fails-pre-fix on all 8 rows. The engine is NO LONGER untouched by the noise work: per the user spec 'the noise when off must not generate noise', reverbbuffer.cpp now gates the dither term to exact 0.0f when noise <= 0 — the pre-gate shaped-dither fallback (w − lp(w) ≈ 0.055·ditherAmp) leaked a seed-dependent hiss bed of up to 2.3e-3 (8-bit) / 3.7e-8 (24-bit) despite comments calling knob=0 the 'clean floor'; the noise>0 path is bit-identical to pre-gate and the inherent 12-bit TPDF quantizer grid is unchanged.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:5f4fcb1db3905aac323779381c30657db86a0c21b7540a844b27b6d1aef1fe2b"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
-        }
-      ]
-    },
-    {
-      "id": "claim_a74560a94d054316be78bbcecaf08ea2",
-      "statement": "test/src/reverb_mix_parity_tests.cpp (219 lines) is ReverbMixParity.FourEngineMixParity: renders a continuous 5 s pink-noise probe (Paul Kellet filter, LCG seed 42, -12 dBFS RMS) through the four reverb blocks (Studio/Retro/Conv/Rack) at mix 0.25/0.5/0.75 and asserts Rack's output level (dB relative to dry) is within +/-0.5 dB of the Retro/Conv mean at each point; Studio is printed but not asserted (its mixScale 0.85 in Normal mode is by design). Measured at 2d0de5b: Rack -0.55/-2.35/-5.55 dB vs reference -0.545/-2.31/-5.30 (max delta 0.25 dB) — all four blocks share the same chain-level square taper m = mix^2 at plugin/src/Processor.cpp:1648, so no per-block taper exists to fix.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:0e715aedf4e342e05d9759d73d7b12cd346185228fd71c1ecfc940e31e0307b9"
-        },
-        {
-          "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
-          "version": "repo-file-v1:sha256:4ad5b927c3c1ec9b6eab882447b513f740940832c42ecd04ee55c78c5f197c52"
-        }
-      ]
-    },
-    {
-      "id": "claim_5e6ed15211af41d483b3b8742f92f16d",
-      "statement": "The default run expects ZERO failures as of the fix wave (2026-12-05): the known-bad tier is EMPTY (script/test-dsp.sh:91, KNOWN_BAD_TESTS=()) — all seven quarantined legacy tests were greened and returned to the default tier (the sweep aggregate reborn as 21 per-kind SweepKind*EveryParamIsLive tests; PlateComb fingerprint re-measured with the 1e-9 tolerance kept; PlateFamily/ReverbQuality/SpringCompare×3 re-pointed at in-repo research/ir-refs captures). Triage rule for any failure: re-run in isolation — isolated pass = load flake (known class: WaveChain.StateSaveRestorePreservesWaveFields under full-suite load; the µs-level CPU-guard flake class now lives in the benchmark tier and cannot flake the default run), isolated fail = real regression that blocks shipping.",
+      "id": "claim_3552cec948db4f9fa0726fa4865b4db8",
+      "statement": "Runner modes: default = tiered run with correctness+audio tiers split across 6 shards by LPT (longest-processing-time) parallelism then bench; --quick fast subset; --bench bench tier only; --known-bad empty/graceful mode; --jobs N shard-count override; filter passthrough after -- goes to the test binary as a name filter.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
@@ -165,22 +17,8 @@
       ]
     },
     {
-      "id": "claim_07565b186f1c4e5e849fee9d3af818d8",
-      "statement": "DspTests excludes all GUI sources (test/CMakeLists.txt, HEADLESS=1; only plugin/ui/core/Labels.cpp is pulled in), so a UI-layer revert is not gtest-visible; the established proof standard for UI-only fixes is a param-level contract pin driven through the real setBlockParam/ChainState path plus a negative control reproducing the pre-fix rule, with GUI-target compile checks and screenshots covering the presentation layer.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
-        }
-      ]
-    },
-    {
-      "id": "claim_e43bc74bdf204de887ee86bdeb9a7a57",
-      "statement": "script/test-dsp.sh is the canonical DSP test entry point: a tiered/sharded runner with modes DEFAULT (full functional suite minus BENCHMARK and KNOWN-BAD tier lists, sharded by default at --jobs auto=6 via the LPT SHARD_PLAN), --jobs N|1, --quick <patterns>, --bench (opt-in tier list at :102, now including the StudioDelayAuditProbe gallery/matrix tests), --known-bad (tier EMPTY — KNOWN_BAD_TESTS=() at :91 — reports and exits 0), --all-extra, and filter passthrough. It configures/builds DspTests when needed (T3K_TEST_BUILD_DIR override), pre-counts each mode's filter and loud-fails the silent-0 trap, aggregates shard exit codes, and prints a per-shard wall + peak-RSS table. Run the suite under taskset -c 0-11 on the 32-core dev box (memory-cap discipline).",
+      "id": "claim_a1e1cd14c3c84cfdaf8c49adebe9af37",
+      "statement": "The silent-0 trap: a run that silently executes zero tests can still exit 0 — always confirm the 'Running N tests' line rather than trusting the exit code alone.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
@@ -189,42 +27,8 @@
       ]
     },
     {
-      "id": "claim_1884e0fb1402407899cebaf8918377ac",
-      "statement": "The script locates the binary with `find \"${BUILD_DIR}/test\" -type f \\( -name DspTests -o -name DspTests.exe \\) | head -1` (script/test-dsp.sh:372) — the stale-artifact hazard class persists in principle; mitigations: T3K_TEST_BUILD_DIR-isolated build dirs, and the 2026-12-06 closeout moved the stale Dec-3 Debug binary aside (DspTests.stale-20261203) leaving only the current Release build. For a provably deterministic run, execute build/test/DspTests_artefacts/Release/DspTests directly with --gtest_filter.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
-        }
-      ]
-    },
-    {
-      "id": "claim_fae74df1dd194e739c7a6c1977956af3",
-      "statement": "DspTests default-tier count arc through the Studio Delay audit program (2026-12-06): 1215 (sweep-split wave, commit e47a718) → 1220 (wave 0 knob fixes, +5 pins) → 1236 (wave 1 per-mode signature DSP, +16) → 1239 (UI rename/Stereo-Offset wave, +3) → 1242 (wave 3 Tremolo/Opto/Trance-Gate modes) → 1246 (knob-binding fix pins) → 1256 (wave 4 global Duck/chrome/texture) → 1260 (wave 5) → 1261 (wave 6 FET/Opto/Opto-Tape) → 1262 (compressor-strength pass) → 1263 (wave 7 engagement-memory makeup pin CompressorMakeupLiftsHotWithoutTouchingQuiet). Current: 1263/1263 default tier; the binary lists 1316 tests total (default + bench). A count here is a lower-bound snapshot — never assert a stale total on a red run.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
-        }
-      ]
-    },
-    {
-      "id": "claim_afe89f2c69604535afc3c7efeaefebea",
-      "statement": "Post-rewrite verification (2026-12-06, after the authorized git history rewrite): rebuild + `taskset -c 0-11 ./script/test-dsp.sh` → all 6 shards rc=0, 1263/1263 green (logs /tmp/t3k-shard-n726no; per-shard walls 235-253 s, peak RSS up to ~10 GB on shard 6). The rewritten tree is byte-identical to the pre-rewrite tip (HEAD^{tree} == pre-rewrite tree).",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
-        }
-      ]
-    },
-    {
-      "id": "claim_67f49875dc50405aa9e1ae2e3d7a7ac4",
-      "statement": "test/src/studio_delay_audit_probe.cpp is the Studio Delay audit-probe harness registered in the BENCHMARK tier: mode-distinctness matrices (190-pair musical nrmsd, floors ≥0.05 defaults / family ≥0.15), knob-liveness matrix, dirt ladder (strict ×1.05 monotonicity), loop-stability checks, and gallery-WAV renderers (EarGalleryWavs, Wave6GalleryWavs, CompressorStrengthGalleryWavs, Wave7CompressorTuningGalleryWavs). Gallery renders land in dist-win/earcheck/* and are served to the user's Windows machine via the LAN port-8799 static server (python http.server, pid file dist-win/.http8799.pid) — the listener is never killed or restarted; new dirs are served automatically.",
+      "id": "claim_6de3b165ecd345f982ada94f7c0944c8",
+      "statement": "The bench tier includes StudioDelayAuditProbe (test/src/studio_delay_audit_probe.cpp): mode-distinctness matrices (musical-signal and sustained-tone), the dirt ladder (measured realised dB, monotonicity), stability checks, and gallery WAV renderers producing the A/B listening files under dist-win/earcheck/; bench registration lives in script/test-dsp.sh and test/CMakeLists.txt.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
@@ -237,54 +41,42 @@
       ]
     },
     {
-      "id": "claim_e30b9e3be1704258849f7ad681921503",
-      "statement": "research/ tracking split (verified 2026-12-06): .gitignore ignores /research/* (line 42) with exception !research/icons/ (line 46, preview/ re-ignored). Tracked legacy that predates/excepts the rule: research/icons SVG library (part of 231 tracked files under research/) and research/ir-refs BATCH-REPORT-*.md docs (29 files). NOT tracked (machine-local): the IR capture directories themselves (e.g. research/ir-refs/EMT140/ — zero tracked files) and the three provenance docs moved there by the origin scrub (delay-modes.md, physical-stages-spec.md, studio-reverb-engine-investigation.md). Consequence: tests that load local captures (PlateFamily via T3K_REPO_DIR \"research/ir-refs/EMT140/EMT 140 - Plate\" at plate_family_tests.cpp:489) and docs referencing research/ paths have a known fresh-clone gap — accepted, flagged for user ruling (un-ignore vs restore vs leave).",
-      "evidence": [
-        {
-          "resource": "repo://.gitignore",
-          "version": "repo-file-v1:sha256:997c4729d3caa00683c7d8693075b22fa22d92ef80984f72770bc4a5421500da"
-        },
-        {
-          "resource": "repo://test/src/plate_family_tests.cpp",
-          "version": "repo-file-v1:sha256:31d5a7de40f902013b62d8d7a33797f10346ab8ee432c1e585706edca66a15f4"
-        }
-      ]
-    },
-    {
-      "id": "claim_faeeb8bc7afe4fd991fd700c2abd98fa",
-      "statement": "The fix-wave re-derivation of the six legacy reverb laws stands (PlateFamily/ReverbQuality/SpringCompare×3 load reference IRs from research/ir-refs via T3K_REPO_DIR compile definition, test/CMakeLists.txt:290; PlateComb fingerprint pins re-measured with 1e-9 tolerance kept; SpringCompare print-only diagnostics carry measured gross-regression guards) — with the corrected tracking note: only the BATCH-REPORT docs under research/ir-refs are tracked; the EMT140 capture directory itself is gitignored local material, so those tests depend on machine-local captures.",
+      "id": "claim_82668fe8b7ac40b9a08fa670e3b15f88",
+      "statement": "The suite compiles the REAL plugin sources against fixtures in test/files/ and pulls UI core sources into the test build, so a green DspTests run does NOT prove the full UI links or renders — GUI behavior is verified separately via the GUI targets (UiTestbed, TileShot, manual/gallery runs).",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
           "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
-        },
-        {
-          "resource": "repo://test/src/plate_family_tests.cpp",
-          "version": "repo-file-v1:sha256:31d5a7de40f902013b62d8d7a33797f10346ab8ee432c1e585706edca66a15f4"
-        },
-        {
-          "resource": "repo://test/src/spring_conv_compare.cpp",
-          "version": "repo-file-v1:sha256:b5f8852fa38c2fe0bbb02dcd5bd5bbcd65a5409d4221452250e9542662d4f049"
         }
       ]
     },
     {
-      "id": "claim_60e41b5267364ba6891efb0f0810a001",
-      "statement": "The 2026-12-05 sweep-split structure is unchanged: T3K_SWEEP_KIND_PER_MODE_TEST macro (test/src/all_params_sweep_tests.cpp:705) emits SweepKindRackReverbMode00..20EveryParamIsLive with the body shared verbatim via sweepKindMode/sweepKindModeAxis; heaviest indivisible unit 30.7 s, sequential-packing floor 144.1 s. UniMod diagnostic probes (test/src/uni_mod_drama_probe.cpp) remain in the BENCHMARK tier. Default-tier total is now 1263 (see count-arc claim), superseding the 1215 snapshot.",
+      "id": "claim_01309aa46b994f75ae006fa43bf1f7ad",
+      "statement": "Machine rule: run under taskset -c 0-11 (the -j12 cap rule) — bare -j32 on parallel builds has OOM-killed the machine cgroup before; reference IR captures under research/ir-refs/ are gitignored local material (BATCH-REPORT documents describing them are tracked) and tests that load those fixtures skip gracefully when absent.",
       "evidence": [
+        {
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
+        },
         {
           "resource": "repo://script/test-dsp.sh",
           "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
-        },
+        }
+      ]
+    },
+    {
+      "id": "claim_bd560bfc792548c080abcfdf4cf83943",
+      "statement": "Default tier was 1263 tests as of 2026-12-06; the binary lists 1316 tests total across tiers (bench excluded from default); the count is a lower-bound snapshot that grows as pins are added, never a target to pad.",
+      "evidence": [
         {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:53c0c24f21ff2f3a3ea001ed8e730015335689844b23d4adf27d52a8f887076f"
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

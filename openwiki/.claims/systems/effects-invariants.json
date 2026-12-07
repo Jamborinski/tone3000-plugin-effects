@@ -1,218 +1,100 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2b7ebac7b2dee5673025d1affff45b9b24fa84ad28d9a23ad10d0058b554591e",
+  "pageVersion": "sha256:ede621d2691f5d71e29f5e191a8199f8e171caae2392e87647f25b9feb79e89b",
   "claims": [
     {
-      "id": "claim_45704267803a4e92b6d8ebf62109e5f2",
-      "statement": "Wave (EffectKind::Wave) is a 440 Hz test-tone GENERATOR, not a mixer: process() OVERWRITES the input with the tone on every channel (identical sample to all channels). 5 shapes -- 0=sine (default), 1=triangle, 2=saw-up, 3=saw-down, 4=square -- selected by a 0..4 detent param; a shape switch crossfades over 8 ms (shapeMix_ smoothstep blends shape(prevShape_) to shape(shape_), so the switch is click-free and settles in <~1 ms). Level is 0..1 (linear gain on the tone; the default is 0.25 = -12 dB). The Wave now has a Burst mode (waveMode=1, the new default): a ~5 ms smoothed on/off gate driven by a free-running phase, with the Rate (waveBurstRate, 0.5-10 Hz) and Len (waveBurstMs, 50-1000 ms) knobs controlling the burst period and duration. In Burst mode the tone is gated on/off periodically (guitar-like hits); in Constant mode (waveMode=0) it is a continuous tone. prepare(sampleRate) is idempotent and must NOT reset shape_/phase_/level_/mode_/phaseBurst_/gate_ -- the processor restore funnel runs setParams THEN prepareBlockForChainRate->prepare(), so a prepare that resets state silently returns a restored shape/mode back to sine/constant (law: WaveChain.StateSaveRestorePreservesWaveFields / Wave.CrossfadeSettles / WaveChain.BurstModeProducesPeriodicHits / WaveChain.ConstantModeIsContinuous / WaveChain.BurstRateControlsTheHitFrequency). The Spring Reverb effect kind is removed entirely (it is no longer an effect kind).",
+      "id": "claim_a38590f035e74b73aed08acc85548c77",
+      "statement": "Guard-pattern catalog: bit-identity gating via constant selection (off-states render bit-identical to the bypassed chain, proven by render-compare not code-reading — e.g. rndamt == 0 skips every detune path, grain = 0 → pure interpolated read); amplitude-invariance + no-impulse guards; peak ceilings (sustained feedback trains stay under the house 1.0 peak ceiling); every regression pin must be demonstrated to fail against pre-fix code.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/wave/Wave.h",
-          "version": "repo-file-v1:sha256:ccc5862b090d4504dcfa04a97a4efc8631d2dc15c1bddf0ffd90037ffeb14c7d"
-        },
-        {
-          "resource": "repo://test/src/wave_tests.cpp",
-          "version": "repo-file-v1:sha256:bc43a24ae8c72778179577eab5c9f96442ac449f24608fb65004b00fadeee9e4"
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
         }
       ]
     },
     {
-      "id": "claim_7d46517ab64147619209a07c87893c1e",
-      "statement": "Volume (EffectKind::Volume) is a single-knob output gain of ±24 dB, stored normalised 0..1 with 0.5 = 0 dB (the UI reuses &scales::gainDb()); the engine maps stored→dB=−24+stored·48 and applies pow(10, db/20) to EVERY channel. Gain steps are smoothed with a ~5 ms one-pole (click-free: Volume.GainStepIsSmoothedNotInstant) and prepare() must not reset the settled gain (the restore-funnel law, mirroring Wave). Chain-law note (6d99a30, m08349): wave AND volume blocks now spawn at **100% mix**, so with the PLT v2 m² wet law (m = mix²) m = 1.0 and the volume block's end-to-end law is the **wet-only** out = wet·gain (e.g. dry 0.1768 → −24 dB = 0.1768·0.0631 = 0.01116, −12 dB = 0.1768·0.5 = 0.0884); the volume tests pin these explicitly, and the volume face is a single Volume knob with no Mix/In/Out trio.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/volume/Volume.h",
-          "version": "repo-file-v1:sha256:45a812b8668c4d43d3a6c276399cf6ff5b2e22455e603538ca93cd7a9261d56e"
-        },
-        {
-          "resource": "repo://test/src/volume_tests.cpp",
-          "version": "repo-file-v1:sha256:a4dd391b5c6613f7e8df826c8825c033e92186964a5665ffc45ae041d4e2095b"
-        }
-      ]
-    },
-    {
-      "id": "claim_6fb4fa78df1a4f03b3c48453b2735318",
-      "statement": "The Ocean Reverb FDN line delay is written every sample as fdnLines[i].baseDelay = base[i]*curSize (base[i] the per-line nominal delay, curSize the live size scale). If baseDelay is left at its 0 init, every line collapses to a ~1-sample delay and the Size knob stops doing anything — the SizeChangesResponse guard in test/src/ocean_reverb_effect_tests.cpp pins exactly this.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
-          "version": "repo-file-v1:sha256:d095571a62e1aaff906aea192922282b5f5f4594285138f7d7b143ca7e41b717"
-        },
-        {
-          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:8c9b7fc4809ad29e947b28eebce7cb04bc9ae09e0c713d312516813cf0051dc7"
-        }
-      ]
-    },
-    {
-      "id": "claim_16e89aa065cc4cdf9c7ab4148967fe6e",
-      "statement": "ProcessorModelLoader re-derives the loaded model's inputChannels_ from the actual IR file's channel count instead of trusting the .meta sidecar (2026-11-24 fix): the sidecar can disagree with the IR it accompanies, and a stereo IR declared mono made the model process one channel, breaking the ReverbQuality.TableBaseline_SixModes baseline. The IR is the ground truth for channel count; the sidecar is metadata only.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
-          "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
-        }
-      ]
-    },
-    {
-      "id": "claim_a658ed49540e45c584b4518b71d28e4f",
-      "statement": "The Retro Reverb XL (retroreverb/xl, EffectKind retroReverb modes 6+) uses two INDEPENDENT per-program level mechanisms, set in concert48.hpp set_native_controls: (1) a loop-gain STABILITY trim applied INSIDE the feedback loop (concert.hpp node() via loop_cap_): dark_hall 0.98, rich_plate 0.88, all others 1.0 — a constant multiplicative trim on the feedback return that pulls the over-unity loop gain below 1 so high-decay tails decay instead of pinning full-scale (the decay-dependent variant was rejected: it exposed a low-decay runaway + a non-monotonic decay cliff); it necessarily costs level (level falls super-linearly as loop gain falls). (2) a WET OUTPUT gain applied AFTER the engine on the wet output (concert48.hpp process via wet_gain_): a loudness normalization that does NOT touch the loop gain. The 22 programs' natural mid-knob output spans a wide range (median 0.122; Resonant Chords 0.98 at the -0.15 dBFS clip edge; quiet band 0.09-0.15); the per-program wet gains normalize them to a tight band: resonant_chords 0.25 (ducked off the clip edge), multiband_delay 1.37 / chamber 1.29 / small_room 1.18 (lifted to the median), rich_plate 2.0 (recovers the level the 0.88 stability trim eats), all others 1.0. Because the wet gain is post-engine it can make a program louder without reintroducing the instability the trim holds down.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/retroreverb/xl/concert.hpp",
-          "version": "repo-file-v1:sha256:84c0e88605dc33c790f2f6e707791314021bd41de5e61b1a35d61a67bd64e4cb"
-        },
-        {
-          "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp",
-          "version": "repo-file-v1:sha256:b8317cf7067e82ae0cbd2fa6cb7026778de739eecc9ada8ba98825ad3b209ba5"
-        },
-        {
-          "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:985d933b427f5cc7e48c95ee33cd42ea4d92a5d378f3ea668b195117450ff3d1"
-        }
-      ]
-    },
-    {
-      "id": "claim_e1a585c0f11f4b0b9261f4fcc89dd497",
-      "statement": "The CPU guards are efficiency budgets re-based on measured worst case x 2-3 headroom (2026-12 user ruling: keep the efficiency requirement, be more flexible), superseding the hardware-calibrated absolute caps of commit a651e48: PlateTexture.CpuWithinBaselineClass 80 us, R2_CpuWithSharedModOn 130 us, BudgetConvolverCost avg 2000 / max 18000 us, kReverbCeilingUs 90 us, kSpringCeilingUs 2x the reverb ceiling.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
-          "version": "repo-file-v1:sha256:d853d43cdbaee936eb43935cab178410bffe0ef7a4585d5f24a7f4eb51afcbb1"
-        },
-        {
-          "resource": "repo://test/src/plate_texture_tests.cpp",
-          "version": "repo-file-v1:sha256:aa889ceb45dd6881e8566c3309521b2e2a0d06e7c1ce236ea2cc12d5f06d374d"
-        },
-        {
-          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
-          "version": "repo-file-v1:sha256:600145bf3b790f1926b4ac2ac9df550bbfca7f1576174b482c99fe67352b3d8c"
-        }
-      ]
-    },
-    {
-      "id": "claim_eec8270c6e4348e7a80621eaeeeba0f1",
-      "statement": "The convolution crossfade NaN root cause: processStateConvolverInChunks' uniform branch wrapped the whole buffer ignoring n, so a dying engine during a shape-knob-drag crossfade fed stale fadeOutBuf_ staging samples and the overlap desync grew x1.65 per call to NaN — production-visible on every conv shape-knob drag; fixed with an AudioBuffer view of the first n samples, pinned by CrossfadeFeedBlockSizeInvariance, verified under ASAN+TSAN, with a test-only flushPendingRebuildForTest seam draining the kernel-rebuild settle inside the sweep message pump.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
-        },
-        {
-          "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:a22ee6ddc560482bf2bca7f56ac0bca4ae47ede04f0400b35aaeeec67989435f"
-        }
-      ]
-    },
-    {
-      "id": "claim_77758e21a09342f1942489ef5d0a1c32",
-      "statement": "The 2026-12 guard-pattern catalog for effect waves: bit-identity gating via constant selection proven by render-compare of the off state (UniMod Fat=off, BBD Chorus rndamt=0); amplitude-invariance and no-impulse guards (interior==full jump RMS within 10%, max|delta| under impulse < 8x jump-RMS); absolute peak ceiling < -1.0 dBFS across a knob-sweep grid in every mode plus the chain mode-level law (the UniMod drama retune recalibrated the chain cap to -2.25 dBFS because the old -3.0 dBFS pass value was a destructive-null accident); the house click-index and 6-sigma torture metrics do NOT transfer to phase effects (the modulation IS the signal there) and were replaced by these guards; and every regression pin must be demonstrated to fail against the pre-fix code.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:adf85be5c646d2452d30e99837dd0a351c13a3040ae3865b9cf9be11507c4f52"
-        }
-      ]
-    },
-    {
-      "id": "claim_daa8f5f8a3f847ae88aaa9033329ad68",
-      "statement": "COMPRESSION host class (plugin/include/effects/compressor/Compressor.h): kNumModes=5, CURRENT mode labels \"VCA\"/\"Tube\"/\"Opto\"/\"FET\"/\"Vari-Mu\" (:105-109 — genericized in the origin scrub from the former vendor-flavored names; the single remaining vendor mention is a published-paper citation at :518, kept per the academic-citation ruling). Structure unchanged: defaultTimingForMode/defaultLevelsForMode per-mode contracts, colorizeForMode, shared range constants, the 11-field Params aggregate (mode, ratio, attackMs, releaseMs, toneDb, scHpHz, thresholdDb, mbc, clip, kneeDb, type), setParams (clamps type_ by numTypes), process dispatching detector<Mode>/output<Mode>, recalc, flux integrator, and the per-mode law functions; detector/output bodies live out-of-class in compressor/{vca,tube,opto,fet,varimu}/Compressor_<X>.h included at the end of Compressor.h. The TYPE axis is unchanged: numTypes(mode)=1 for every mode, one self-type per mode; compressor/<mode>/types/ headers are thin identity wrappers and the landing point for future types. Per-mode laws (facts unchanged, de-branded wording): FET = fast-peak pair + slow-RMS pair sum with true hard-knee law (clip=1.0 at noon is the bit-identical keeper anchor); VCA = clean RMS soft-knee multiplier + PUNCH 50/50 parallel blend; Opto = two-stage optical cell (control voltage → LED current → photoresistive divider → GR → output saturation; identifiers optoSoftClip/tauVariMu/pVariMu), 3rd-harmonic-dominant color, optical attack ~40 ms / cell recovery 600 ms, cell INSIDE the feedback loop; Tube = tube detector + output stage, 3rd-dominant warmth, A 50 ms / R 1000 ms; Vari-Mu = flux-core feedback detection with ODD-ONLY GR-driven saturation (identifier compReleaseVariMu), 0.2 ms catch. Mode INTs are the save-compat contract and never move; only labels move.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
-          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
-        },
-        {
-          "resource": "repo://plugin/include/effects/compressor/fet/types/Compressor_Fet.h",
-          "version": "repo-file-v1:sha256:36e0b85369c6a0b74f2beca52007e32043fb8b6844d1bd5dfebdeaa5b56a6095"
-        }
-      ]
-    },
-    {
-      "id": "claim_e6b8a826749c44bcb116074b4f45354c",
-      "statement": "STUDIO DELAY is now 20 modes (kNumModes=20, StudioDelay.h:142) in four families: Digital {0 Digital, 4 FET, 7 Bloom, 11 Opto, 15 Crystal}, Motion {1 Pitch, 8 Drifter, 13 Lush, 14 Phase, 17 Tremolo}, Analog {2 BBD, 5 Tape, 12 Shiny Tape, 16 Analog, 18 Opto Tape}, Texture {3 Grain Waver, 6 BBD Squash, 9 LoFi, 10 Worn Tape, 19 Trance Gate}. Mode INTs are the save-compat contract (StudioDelay.h:144) and never move — menu regrouping and renames are display-only. AllModesAreBoundedAndFinite (studio_delay_tests.cpp:153) sweeps every mode at 48k with mod+density+ducking on, asserting |out|<1e4. Standing rules that SURVIVE the audit program: (1) biquad corner w = 2πf/sr; (2) every feedback loop stays below unity INCLUDING clip-slope-multiplied-Q modes — fb clamped to kMaxFeedback=0.9, Schroeder allpass gains ≤0.98; (3) tone cascade alpha = 1−0.1·toneDark stays gentle; (4) StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror MUST match field order exactly (mode is an int mid-struct, modRate is 0..1 normalized, NOT Hz); (5) unity tape soft-clip law for the tape modes, with mode 12 Shiny Tape carrying its own asymmetric chrome knee (+1.0/−0.8) from the wave-4 chrome pass; (6) BBD modes carry the fc∝1/T law (bbdLawNorm_ pattern, shared with Delay.cpp); (8) the test render() helper returns channel-0 samples in order, not interleaved. Zero-latency: all modes causal, no look-ahead. REPLACED (audit waves 0-7): resampler modes are now {1 Pitch, 3 Grain Waver, 13 Lush}; modes 16/17 stay resampler-free; Duck is GLOBAL (live in all modes except Trance Gate 19 where Duck = gate depth); delay-line reads are continuous/interpolated (integer-quantised taps caused clickiness — fixed); DC blocker is a real one-pole; every mode has always-on signature DSP.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
-        }
-      ]
-    },
-    {
-      "id": "claim_b82ab27b947d4765b5380204d76e8d69",
-      "statement": "STUDIO DELAY compressor-voice invariants (waves 6-7): mode 4 FET runs a generic FET compressor law in-loop (parabolic JFET knee 1-(1-t)², fast-peak + slow-power dual envelope, program-dependent slow-leg swell; kSigFetThreshold=0.06, kSigFetRatio=12, kSigFetReleaseMs=120, downward-only). Modes 11 and 18 share the generic optical cell in-loop (x²→LED→attack/release cell→√-law GR; kSigOptoDepth=0.5, kSigOptoReleaseMs=800); mode 18 Opto Tape adds a WET-SIDE-ONLY tape stack at Tape strengths (3-LFO wow {0.05,0.7,4.3} Hz with distinct phase offsets, tape core at its own knee kSigOptoTapeCoreGain=1.7 vs Tape's 1.25, hiss bed 1.5e-4) placed after the loop write so the loop gain stays ≤1. Output makeup: engagement-memory wet*(1+k·env) keyed on a fast-follow/slow-release copy of detector engagement (kSigFetMakeupK=0.6, kSigFetMakeupRelMs=2000, same constants for Opto — matching is mandatory: asymmetric makeup collapsed the FET↔Opto distinctness floor). Quiet signals pass EXACTLY unity (detector gate n≤1→gr=1; env==0 at rest). Fences: in-loop stability pins at fb 0.9 (rep5/rep1 < 0.8); dirt ladder (mean squared deviation from dry) strictly monotonic Digital < Opto Tape < Crystal < Opto < FET < Bloom < Analog < BBD Squash < Tape with ×1.05 margins; inter-mode distinctness: 190-pair musical nrmsd matrix ≥ 0.05, family min ≥ 0.15, sustained-extreme ≥ 0.05; makeup pin CompressorMakeupLiftsHotWithoutTouchingQuiet (hot floors 0.24/0.36/0.34, quiet band [0.98,1.02]).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
-        }
-      ]
-    },
-    {
-      "id": "claim_0efbb2dce27a4c828c882e2f7e6d1266",
-      "statement": "Overdrive (EffectKind::Overdrive, 9 modes: 0=Screamer 808, 1=Screamer 9, 2=Nashville Drive, 3=Overseer BD, 4=Overseer DS, 5=Rodent, 6=Mixer Distortion, 7=Big Fuzz, 8=Germanium Boost) — mode names are defaults-table KEYS (Overdrive.cpp:32+) kept by user ruling and must stay in sync with the mode enum; brand-provenance comments were genericized in the origin scrub. Mode 2 (Nashville Drive) uses a separate 4558-opamp core (tanh soft-clip + hard clamp + resonant LP) + SPECTRUM treble-boost (3-peak chain: 300 Hz Q0.6 +5.3 dB, 2500 Hz Q0.7 +6 dB, 9000 Hz Q1.0 +21 dB, scaled by spec 0..1). Mode 8 (Germanium Boost) is a clean high-shelf boost (500 Hz, Drive→0..+18 dB), no drive stage. Mode 3 (Overseer BD) is tuned as a classic blue-category drive: clipT=4.5, preGain=0.85, driveMax=6, softK=0.7. Shared pipeline (modes 0,1,3,4,5,6,7): the legacy cubic S-curve drivePoly (Overdrive.cpp:12, symmetric inverse at :27) + per-pedal PedalDef constants + soft-clip tanh + hard-clip ceiling + delta-IIR post; driveGain = 1 + drivePoly(drive)·(driveMax − 1) (:120-123). Tone: 3-biquad stack (JUCE makeLowShelf/makeHighShelf/makePeakFilter, unity guard |gain*s|<0.01) for modes 0,1,3,4,6,7; resonant LP (500 Hz·10^t) for mode 5; none for mode 8. Crest pins (drive=0.7, tone=0.5, level=0.5, 196 Hz, 48 kHz): {1.1325, 1.1036, 1.4175, 1.1496, 1.1231, 1.8253, 1.0250, 1.4675, 1.4205}. Zero-latency: all causal, latencySamples()=0.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
-          "version": "repo-file-v1:sha256:f0c946f6c7f4c576ca315cb09fcd6fb8cc4a98173b722d04ee838ad8f6ea30c7"
-        },
-        {
-          "resource": "repo://plugin/src/effects/overdrive/Overdrive.cpp",
-          "version": "repo-file-v1:sha256:2878479c65fda026eaa8e1df56a6bb69e7480383bd826694530c1451853b0f78"
-        },
-        {
-          "resource": "repo://test/src/overdrive_tests.cpp",
-          "version": "repo-file-v1:sha256:56385949eb66c00bd31be7a607b94cfbad148491a0947ed000864bb2237bf7b1"
-        }
-      ]
-    },
-    {
-      "id": "claim_01771ddb50744e009d9e3dfcee95d95d",
-      "statement": "StudioDelay biquad peakCoefficients realised dB is (f,Q)-DEPENDENT — measured ×0.22 (Q=0.9) to ×2.46 (Q=2.2) of nominal, and a low-frequency/low-Q \"boost\" can INVERT to a cut. Rule: always measure realised filter gain (render-compare) when writing pins or tuning tone stages; never trust nominal coefficients (lesson from the 2026-12-06 audit waves).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        }
-      ]
-    },
-    {
-      "id": "claim_f45b553190cb43b2a4ee9b1a09f88c21",
-      "statement": "Origin-scrub identifier state (2026-12-06): studiocompressor DSP headers are SC*.hpp spelling (SCFilters, SCCrossover, SCFastMath, SCOversampler, SCDenormals, SCSmoothed; macro prefix SC_HAS_SSE); compressor-law identifiers genericized (optoSoftClip, tauVariMu, pVariMu, compReleaseVariMu, isVariMu); amphead circuits source is AmpHeadAmpCircuitsGen1.cpp (generator tools/gen_amp_circuits.py regenerates byte-identical); Studio Delay's FET release knob is fetSag with dual-key persisted-state fallback (ProcessorState.cpp). Scrub-target vendor/RE-tool tokens are zero in tree and history; KEEP list: academic citations (Moore/DAFX), SRVERB2 (own shorthand), Overdrive nicknames (table keys), chip part numbers, published-model tone data.",
+      "id": "claim_596fe0876e3b4c6c83c3490f570edb4c",
+      "statement": "Loop stability: every feedback loop must stay below unity at small signal in every mode of every effect — kMaxFeedback 0.9, allpass coefficients ≤ 0.98, in-loop compressors must measure rep5/rep1 < 0.8 at fb 0.9; unity soft-clip laws apply (no makeup gain inside a loop clip).",
       "evidence": [
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
           "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
         },
         {
-          "resource": "repo://plugin/include/effects/studiocompressor/dsp/SCFilters.hpp",
-          "version": "repo-file-v1:sha256:472060e35b57226c8465ac8e7db42343483966893e75aac8572b30f5cdcee90b"
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        }
+      ]
+    },
+    {
+      "id": "claim_a48ca8b176de4e4a8c0813d51b1973a6",
+      "statement": "Port-license two-lane rule: VERBATIM lane for MIT/PD-licensed code (portable structure AND constants, attribution at the port site) vs MEASURE-DON'T-COPY lane for other references (oracle-only fit, plain tolerances naming no reference in shipping code, origin documented in gitignored research/ with tracked BATCH-REPORT docs).",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
+        },
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
+        }
+      ]
+    },
+    {
+      "id": "claim_f163f778ed77485ca3ea201db86e924d",
+      "statement": "Post-scrub identifier state: shipping identifiers are generic — SC* headers (SCCrossover, SCFilters…), optoSoftClip/tauVariMu/pVariMu/compReleaseVariMu/isVariMu, AmpHeadAmpCircuitsGen1.cpp, fetSag; KEPT by ruling: academic citations (Moore, DAFX papers), SRVERB2 (our own Studio ReVerb 2 shorthand), Overdrive mode nicknames (defaults-table keys), chip part numbers in measurement contexts.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/dsp/SCCrossover.hpp",
+          "version": "repo-file-v1:sha256:86a4fbb19e4962fe96d572895c5cfd0f69185871e933d8dcad8399eba6b8f708"
+        }
+      ]
+    },
+    {
+      "id": "claim_9df3a32e37ca4be286cee329aea49d03",
+      "statement": "The standing MEASURE rule: probe/sweep measurements in the real engine plus user A/B before shipping; CONSIDERED & DECLINED entries in the invariants doc are user-eared contracts — never silently simplify a declined idea back in.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
+        }
+      ]
+    },
+    {
+      "id": "claim_dbb98e189e054275b36844406b9501b6",
+      "statement": "Studio Delay fences (the strictest case): dirt ladder strict ×1.05 monotonicity across modes on measured realised dB; 190-pair musical distinctness ≥ 0.05 with family floors ≥ 0.15; makeup gain exactly unity at rest; peakCoefficients realised dB is (f,Q)-dependent ×0.22..×2.46 of nominal with low-f/low-Q boosts able to INVERT to cuts — always measure realised, never trust nominal.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
+        }
+      ]
+    },
+    {
+      "id": "claim_3755ac976fa641e18236e72bcdaa8c96",
+      "statement": "Standing audio-path laws: zero latency (PDC) for all effects and ports regardless of license; the restore-funnel law (prepare() idempotent, never resets engine state because restore runs setParams THEN prepare); the wet-path one-pole smoothing tau is banned from feedback-loop feeds.",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
+        },
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

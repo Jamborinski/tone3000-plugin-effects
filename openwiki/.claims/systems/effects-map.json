@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:9ab2d09c8e831a4066c68a772d2149d63aaa0eb3be8f6d1305983f5cf5e0e665",
+  "claims": [
+    {
+      "id": "claim_4d008a3fc3c64f95ba54e8ec7a5ebd1c",
+      "statement": "The 25-EffectKind enum order is the persistence contract and never reorders (ChainBlock.h:51: Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod); effectKindToString/effectKindFromString map kinds to names for stored state, and every kind has an engine directory under plugin/include/effects/.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        }
+      ]
+    },
+    {
+      "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
+      "statement": "Delay family: Delay = model-less house feedback delay (effects/delay/, sharing the directory with RackDelay.h and WetDelayBuffer.h, documented with the rack-delay page); StudioDelay (studio_delay/), RackDelay (rackdelay/), TapeEcho (tapeecho/), BbdDelay (bbd_delay/) each map to their systems pages.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/delay/Delay.h",
+          "version": "repo-file-v1:sha256:01ae332a544d7e0d3ad400bf7e5cfab514707d4e2f42eba7b8973361da28848b"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        }
+      ]
+    },
+    {
+      "id": "claim_824a92b1485f496196a5e34d204553b9",
+      "statement": "Chorus & modulation family: Chorus (effects/chorus/) and StudioChorus (chorus/ core) map to the studio-chorus page; JuneChorus (junechorus/), BbdChorus (bbdchorus/), and UniMod (unimod/) map to their own pages; Tremolo (effects/tremolo/) is documented via the map + source.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        },
+        {
+          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
+          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+        }
+      ]
+    },
+    {
+      "id": "claim_1a611f277b86420cab7a0d6f2fa6d2d6",
+      "statement": "Compression family: Compressor (effects/compressor/, the five-law generic host) and FetCompressor (fetcompressor/, standalone) map to the compressor page; StudioCompressor (studiocompressor/, the eight-character multi-comp engine) maps to the studio-compressor page.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
+          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+        }
+      ]
+    },
+    {
+      "id": "claim_4447e13a3533438bb42e074ef0217bf2",
+      "statement": "Reverb family: StudioReverb (studioreverb/) and RackReverb (rackreverb/) map to their own pages; Reverb, RetroReverb, SpringReverb, and OceanReverb (reverb/, retroreverb/, springreverb/, oceanreverb/) map to the reverb-families page; Convolution (conv/) maps to ir-convolution.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
+          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+        }
+      ]
+    },
+    {
+      "id": "claim_6f0e30e505694a55ac7305a5fe2bc91c",
+      "statement": "Tone & utility: Cabinet (cabinet/) and Wave (wave/) map to the nam-amp-tone page in tone-chain context; Volume (volume/) and Overdrive (overdrive/) are documented via the map + source, with Overdrive's mode nicknames being defaults-table keys kept by the de-brand ruling.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
+          "version": "repo-file-v1:sha256:f0c946f6c7f4c576ca315cb09fcd6fb8cc4a98173b722d04ee838ad8f6ea30c7"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T04:14:01.544Z"
+  }
+}

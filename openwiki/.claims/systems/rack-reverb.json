@@ -1,146 +1,52 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c65bf4af7515812f65bd22bd992fb1c43d5db4e1a2bebf06f6f3c7cd56d5fd1e",
+  "pageVersion": "sha256:86084a58c42c85825e7bdc0dbde118207d4cd6ea9b4c35043f6cf7240b6d2a5c",
   "claims": [
     {
-      "id": "claim_76548d91926a4f16a623991162193cc6",
-      "statement": "Rack ReVerb is a 21-mode algorithmic reverb block (effectKind \"rackreverb\", kNumModes = 21, default mode Hall index 5) whose engine is a vendored, extended port of the WetReverb VST3 core (Yonie::ReverbBuffer, MIT, third_party/WetReverb/): a 24 kHz internal-rate line with 12-bit TPDF quantization, parallel comb bank (4-12 slots re-armed per mode) + series allpass, early-reflection stage (patterns 0-4), 100% wet. The wrapper chunks process() into <= 8192-sample pieces because the engine clamps processStereo to maxHost=8192 (stateful engine, so chunking is sample-identical). Extension stages added over the original: figure-8 HallTank (Dattorro-style cross-coupled tanks with modulated allpass, per-tank loop gain, bounded LFOs, and an ap2b diffusion stage added to kill pure-tank tail beeping), a coil-like spring stage (de-delayed 2026-12-02: 4-5 coils, ~0.03 allpass smoothing stages, metallic top), FDN shimmer, LowMidFill (250 Hz peaking stage), per-mode spectral levers (comb-feedback PEQ, comb gain taper, post-tank HF shelf, drive), and per-mode morph gates for each stage.",
+      "id": "claim_ef57bc9d4c644437b2294b8d614280ee",
+      "statement": "EffectKind::RackReverb is a 21-mode algorithmic rack reverb on a 24 kHz/12-bit vendored wet-reverb core (reverbbuffer, extended in-tree); its origin attribution ships in THIRD-PARTY-NOTICES.md as a kept verbatim MIT block (Ronald Klarenbeek), and the \"Yonie\" string may appear in the codebase ONLY as that MIT attribution name — everywhere else it was genericized (the buffer namespace is now wetverbbuf).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/rackreverb/reverbbuffer.h",
-          "version": "repo-file-v1:sha256:aed4c98854469ca068000aab18065fcdf282920c1f5fd4fc3784995b8eaa9986"
+          "resource": "repo://THIRD-PARTY-NOTICES.md",
+          "version": "repo-file-v1:sha256:66901d03bee599e8fae84f3e52d8aa8b1af71c1340048a87d9cfc812c07d0ed2"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
+          "version": "repo-file-v1:sha256:0997562b08ea07342385a1b278fbf24e3af17b4363494b90add264b3487bef3e"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
+          "version": "repo-file-v1:sha256:5f4fcb1db3905aac323779381c30657db86a0c21b7540a844b27b6d1aef1fe2b"
         }
       ]
     },
     {
-      "id": "claim_f92584f753d24f86ac370d7936ba794c",
-      "statement": "The 21-mode table (MODES in RackReverb.cpp; base rows carry 23 fields, hybrid-plate rows append the spectral levers combPeakHz/Q/Db/combTaper/tankHfShelfHz/Db/drive) is: 0 Room, 1 Plate, 2 Chamber, 3 Cathedral, 4 Ambient, 5 Hall, 6 Spring (7 base) + 7 Modal Plate, 8 Warm Plate, 9 Rich Chamber, 10 Concert Hall, 11 Lush Plate, 12 Cathedral Space, 13 Deep Ambience, 14 B15 Spring, 15 Small Room, 16 Rich Plate, 17 Ocean Hall, 18 Large Hall, 19 Medium Hall, 20 140 Plate (hybrid comb+tank EMT). Mode is a preset-loader: changing it re-seeds the mapped DSP fields; knobs stay free afterward. The UI mode menu is an 8-column family layout: Room {0,15}, Plate {1,8}, Modal Plate {7,11,16,20}, Chamber {2,9}, Hall {5,10,17,18,19}, Cathedral {3,12}, Ambience {4,13}, Spring {6,14}.",
+      "id": "claim_e9d4362de127417bbace029a960d8e7a",
+      "statement": "Tests: 28 TESTs in test/src/rack_reverb_tests.cpp including NoiseKnobOffGeneratesNoNoise (seed-invariance pin — with the noise knob off output must not vary with RNG seed) and Header24kClickFlipsRate48WithLitAndLatchCoherence.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:cc3b79890009fa2d0dd584f5712c12a4954787c6ceb47670deb2c7e39b92e716"
+        }
+      ]
+    },
+    {
+      "id": "claim_b4baf175c2954ae3a13da55013af4b8f",
+      "statement": "UI: 15-knob face + mode combo; node strip is an 18-knob 2×9 (the srStrip band condition in NodeView.cpp includes 'rackreverb'); mode menu is an 8-family column (Room/Plate/Modal Plate/Chamber/Hall/Cathedral/Ambience/Spring); 24k + Vint header buttons follow the house latch patterns (writeInv complement; Vint hi-fi-first — vintage character is the lit/default state). The 140-plate de-branding pass dropped the vendor name from RackReverb.cpp comments (7 sites) while keeping measurement provenance.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
+          "version": "repo-file-v1:sha256:0997562b08ea07342385a1b278fbf24e3af17b4363494b90add264b3487bef3e"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.h",
-          "version": "repo-file-v1:sha256:715c14fd9a83e109ac898696153fe7d49e2b99664b68754a8daf69d1d98106ea"
-        }
-      ]
-    },
-    {
-      "id": "claim_3a6b372e0c9b4a43a7c27c299ad24380",
-      "statement": "The Vint latch (param rackReverbVint, button beside 24k) makes HI-FI the default state: 48 kHz internal / 24-bit / clean floor / 20 Hz HP; pressing Vint reseeds the vintage set (rate48=0 -> 24 kHz, bits=12, noise=0, HP 80 Hz) and pressing again reseeds hi-fi; reseed happens only on an actual 0<->1 flip (lastVint_ guarded) and knobs stay free afterward. The 24k button beside it was a dead no-op (lit state reads rate48 < 0.5 while onClick wrote the raw button state — the already-held value in both directions) and is fixed with the writeInv complement-write pattern, the same class as RackDelay's pre-fix 24k; the Vint latch was audited clean in the same pass. RackDelay carries the mirror latch (rackDelayVint), presented vintage-first. Guarded by VintLatchReseedsFidelityParams and RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
-        }
-      ]
-    },
-    {
-      "id": "claim_9909e7dc1149412598274912f716d88a",
-      "statement": "Matched dither: the 12-bit TPDF dither is low-passed by a per-channel 1-pole (ditherLpL/R) armed at the same cutoff as the dark LPF, so the dither floor tracks the dark setting (the P1 fix for 'noisy when dark below 9 kHz'). The separate 8-12 kHz hiss was NOT a dither problem: ChainBlock::rackReverbParams() built RackReverb::Params in the wrong positional order (dark<->bits, hp<->noise swaps), so a dark<9 kHz value landed in the bits slot selecting 8-bit quantization; fixed in b2886c3 with regression test VintHissStaysLowAcrossKnobMove.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
-        },
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
-        }
-      ]
-    },
-    {
-      "id": "claim_306f88b9baf04c4684a031b9584cd22a",
-      "statement": "Per-mode level normalization: kModeGain[21] in RackReverb::process() (post M/S fold, pre return) probe-flattened all 21 modes to a common baseline (mean -34.2566 dBFS on a 1.5 s pink-noise + 3.5 s tail broadband probe) with a -4.0 dB attenuation clamp, plus user perceptual nudges after A/B listening at 100% mix (+5.0 dB modes 1/8, +2.5 dB mode 20, -5.0 dB mode 7), gated by RackReverb.ModeRmsWithin2Db. kWetScale (1.0) is a documented global wet-scale seam; ReverbMixParity proves Rack within 0.25 dB of the Retro/Conv mix reference at mix 0.25/0.5/0.75 — all four blocks share the chain-level m = mix^2 taper at a single audio-read site in plugin/src/Processor.cpp (Studio's mixScale 0.85 is by design).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
-        },
-        {
-          "resource": "repo://test/src/reverb_mix_parity_tests.cpp",
-          "version": "repo-file-v1:sha256:4ad5b927c3c1ec9b6eab882447b513f740940832c42ecd04ee55c78c5f197c52"
-        }
-      ]
-    },
-    {
-      "id": "claim_7d4c8dfb519c42ae8492581eeedf02c7",
-      "statement": "The IR null-matching harness lives in research/ir-refs/: reference IR bed packs (48/96 kHz float32 stereo WAVs incl. 224XL packs, EMT 140, NEVO BX15 spring, Deep Blue/Large Hall/Medium Hall), ir_null.py / ir_mean_residual.py (pure-stdlib, 0.5 s windows, 10 octave bands via Goertzel, per-band null depth), the deterministic DumpModeIrs dumper (setDitherSeed(12345u)), and per-batch residual notes. Tracking is mixed: the /research/* ignore rule still TRACKS 29 files (batch reports, Python tools, demo packs) while the IR bed packs themselves are machine-local (untracked). The 16 kHz band is excluded from tuning targets (24k->48k transition-band imaging + dither artifact, not LPF-addressable). Guard rails: pure-tank rows bypass the comb low-end rolloff, tank loop gains are per-mode with bounded LFOs. The 2026-12-05 fix wave made the law tests load captures from this directory at runtime via the T3K_REPO_DIR compile definition (PlateFamily/ReverbQuality/SpringCompare): absent files skip rows gracefully, but PlateFamily's decay law requires >=3 of its 5 EMT140 family files present, so that law fails on machines without the captures. The ir-mode-tuning skill (.pi/skills/ir-mode-tuning/SKILL.md) documents the repeatable pipeline.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
-        },
-        {
-          "resource": "repo://research/ir-refs/ir_null.py",
-          "version": "repo-file-v1:sha256:e3ab725360566329c96fc07ce6fa307eda949ce8e4e0d2de7b219c46e3ecb28f"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
-        }
-      ]
-    },
-    {
-      "id": "claim_083fbd3dbc7a4babb87ef3d86b96ea68",
-      "statement": "RackReverb.Header24kClickFlipsRate48WithLitAndLatchCoherence is the param-level contract pin for the dead-24k fix: a negative control drives the pre-fix direct-write rule through the real setBlockParam/ChainState path and asserts each write is a no-op, then corrected-rule flips prove rate48 toggles each click with lit-coherence, no cross-write into the Vint latch, and knob coherence; the adapted fails-pre-fix proof (flip the pin's writes to the direct rule -> 4 assertion failures -> restore -> green) plus the documented limitation that a UI-layer revert is not gtest-visible because DspTests excludes GUI sources.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
-        }
-      ]
-    },
-    {
-      "id": "claim_2003793f3ba04d8daec6b6a175c59ec4",
-      "statement": "The rackReverbNoise knob is wired end-to-end but sub-floor at the default 24-bit detent BY CONSTRUCTION (the dither-amplitude law ditherAmp = 0.5/levels yields ~3e-8 there) — the per-kind sweep's original 'dead knob' flag was a resolution-floor artifact, not a wiring bug. Proven live at coarse detents by the seeded pin RackReverb.NoiseFloorBlendIsLiveAtCoarseDetents (test/src/rack_reverb_tests.cpp:1016; per-detent blend deltas 2.32e-3 / 1.45e-4 / 9.1e-6 / 5.96e-8 across 8/12/16/24-bit), and the per-kind sweep companion runs the rackReverb kind at the 8-bit detent. UPDATE (2026-12-05 noise-off wave — 'engine untouched' no longer holds): per the user spec that noise OFF must generate nothing, reverbbuffer.cpp now gates the whole dither term to exact 0.0f when noise <= 0 — the pre-gate shaped-dither fallback (w − lp(w) ≈ 0.055·ditherAmp) leaked a seed-dependent RNG hiss bed of up to 2.3e-3 seed-diff at 8-bit (3.7e-8 even at 24-bit) despite comments calling knob=0 the 'clean floor'. The noise>0 path is bit-identical to pre-gate and the inherent 12-bit TPDF quantizer grid is unchanged. Guaranteed by RackReverb.NoiseKnobOffGeneratesNoNoise (rack_reverb_tests.cpp:1102: seed-A vs seed-B renders bit-identical at knob=0 across 4 detents × {hi-fi, vintage} plus a knob-alive guard; fails-pre-fix 8/8 rows); the dither-era tests VintHissStaysLowAcrossKnobMove and renderDarkSweep now run knob-ON by design (their hiss assertions need dither alive). The hosted Windows exe carries this fix.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:a99126eb9d44950899a8f9b071087d6b20cfd378bf36c5a8f4e33dbeee3d0cf3"
-        },
-        {
-          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

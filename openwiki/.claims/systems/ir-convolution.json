@@ -1,20 +1,34 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:99bcfaed170671881c81d6fbb6e4f3b0e5a98c7b66044b91446a7dd4d8be5219",
+  "pageVersion": "sha256:9fe80b5385f089cec094e11451a651c1db0e9a1d35123c85483e374957af7e1b",
   "claims": [
     {
-      "id": "claim_e80b3d0ed6bf4c1cbdc4f3d6ab508326",
-      "statement": "BudgetConvolver (plugin/include/effects/conv/BudgetConvolver.h; formerly flat plugin/include/BudgetConvolver.h before the per-effect subdirectory move) is a bounded per-call OLA long-tail convolver: it does the same per-pair math as JUCE's non-uniform engine (real-only FFT 16384, verbatim JUCE packed-domain product: prepareForConvolution / convolutionProcessingAndAccumulate / updateSymmetricFrequencyDomainData) — the difference is schedule. JUCE (processSamplesWithAddedLatency) pays FWD FFT + all N outstanding (frame×seg) products + IFFT in ONE boundary call once per 8192 input samples — worse the longer the IR; BudgetConvolver pays one 16384-point real transform + one new (frame×seg0) product in one call, defers the IFFT to the NEXT call, and bounds steady-state calls to K old products (K = ceil(M / callsMax), M = tailSamples/8192 + 1). Heaviest call ≈ one 16384-pt real transform (~0.35 ms 2-ch), well under 1.0 ms.",
+      "id": "claim_b8406c94345047a6b7e5c6c18fc5967c",
+      "statement": "BudgetConvolverCost gates (BENCHMARK tier, opt-in 2026-12-05 via script/test-dsp.sh BENCHMARK_TESTS, cap registration at :112): FlatPerBlockCostLongKernel measures a ~39 s stretched kernel @ 48 kHz (1.87M taps, M≈228 segments, K=ceil(M/32)) at block sizes 64/128/256 against caps max < 18000 µs / avg ≤ 2000 µs (policy 2026-12-05: Debug-calibrated worst ×2 — original 1.0 ms/75 µs caps were hardware-calibrated at a651e48 Release-only and flaked in Debug where max ~8.6 ms/avg ~836 µs; Release still measures max ~691 µs/avg ~48 µs so order-of-magnitude regressions are caught in both configs).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/conv/BudgetConvolver.h",
-          "version": "repo-file-v1:sha256:a4b3e8dc19affea91054a2dffcdeff28d8edfc7c783981617bb9d095d0b33889"
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        },
+        {
+          "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
+          "version": "repo-file-v1:sha256:d853d43cdbaee936eb43935cab178410bffe0ef7a4585d5f24a7f4eb51afcbb1"
         }
       ]
     },
     {
-      "id": "claim_8d64c5f2e1514d70b182e59fd6af7cdd",
-      "statement": "The convolution crossfade NaN root cause: processStateConvolverInChunks' uniform branch wrapped the whole buffer ignoring n, so a dying engine during a shape-knob-drag crossfade fed stale fadeOutBuf_ staging samples and the overlap desync grew x1.65 per call to NaN (production-visible on every conv shape-knob drag); fixed with an AudioBuffer view of the first n samples, pinned by CrossfadeFeedBlockSizeInvariance (the 1.228 dependence fails pre-fix), verified under ASAN+TSAN, with a test-only flushPendingRebuildForTest / Processor::flushConvRebuildForTest seam draining the kernel-rebuild settle inside the AllParamsSweep message pump.",
+      "id": "claim_ae5301a97aa945a69391d1092bd33f20",
+      "statement": "BitCompatLongTail: the spread-OLA engine stays numerically JUCE-non-uniform bit-identical at ~30 s kernel lengths — the spreading is a pure re-schedule, not a re-derivation.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
+          "version": "repo-file-v1:sha256:d853d43cdbaee936eb43935cab178410bffe0ef7a4585d5f24a7f4eb51afcbb1"
+        }
+      ]
+    },
+    {
+      "id": "claim_f0f36cdf2f48449b8175d996e2de3df8",
+      "statement": "Crossfade NaN incident: a uniform branch wrapped the whole buffer ignoring the actual sample count n, leaving stale fadeOutBuf_ staging that grew ×1.65 per call until overflow; fixed by operating on an AudioBuffer view of the first n samples; pinned by ConvolutionReverb.CrossfadeFeedBlockSizeInvariance (convolution_reverb_tests.cpp:401), ASAN+TSAN verified, tests drive deterministic rebuilds via the flushPendingRebuildForTest seam.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
@@ -22,27 +36,37 @@
         },
         {
           "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:3b59e569fc93f08bdb2918662316bb9b49560c95f68df811605d713c53cc8eb9"
+          "version": "repo-file-v1:sha256:a22ee6ddc560482bf2bca7f56ac0bca4ae47ede04f0400b35aaeeec67989435f"
         }
       ]
     },
     {
-      "id": "claim_c282f54cbf874271ab9e452188d9824a",
-      "statement": "The build-#3 conv mod-layer NaN watch item (2026-12-05: ModTapSmoothingLaw and TwoFreshEnginesSameModLayer throwing NaN under full-suite load while passing isolated) was root-caused the SAME DAY to TEST DATA, not the engine, and CLOSED: ClickyCombIr (test/src/convolution_reverb_tests.cpp:71-99) allocated an uninitialized juce::AudioBuffer and wrote only ~16-18 comb-tap samples per 4096 per channel, then normalized over ALL samples (s2 += getSample^2), so dirty-heap gap bytes rescaled every engine's IR (the fresh-engine drift the test comments misattributed to wall-clock OLA) or NaN/inf gap bits poisoned the whole channel from sample 0. Fixed with ir.clear() (:83) plus the heap-independence contract pin ConvolutionReverb.ClickyCombIrGapsAreSilence (:923: poison-churn with the exact failure pattern — 4x quiet_NaN then 4x 1e30f in the 32824-byte malloc size class — then asserts all-finite, gaps [2,432) exactly 0.0f, per-channel energy == 0.125^2, and an FNV-1a raw-bits hash identical across churn patterns); fails-pre-fix demonstrated (7 assertion failures with clear() disabled), 1000/1000 hammer iterations lawFAIL=0 under MALLOC_PERTURB + contention. Engine exonerated (ASAN+UBSAN, MALLOC_CHECK_=3, MALLOC_PERTURB negative controls clean; loadBuffer hardening declined); a bounded audit found ClickyCombIr the ONLY instance of this class in test/src. This is DISTINCT from the earlier crossfade NaN bug (claim above) — two different root causes.",
+      "id": "claim_10be114328ac4f408cdd32e5e7732fd2",
+      "statement": "IR-is-ground-truth: ProcessorModelLoader derives the input channel count from the ACTUAL IR file as loaded (reader->numChannels, ProcessorModelLoader.cpp:326-332) — the .meta sidecar is metadata only (2026-11-24 fix); NAM model JSON is read for shape detection (is_a2_shape, :104-106) and metadata.gear_type for the UI glyph (:153-161) but never overrides what the audio file contains.",
       "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
+          "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
+        }
+      ]
+    },
+    {
+      "id": "claim_b93161856a7747a69c72500eda3e3fdc",
+      "statement": "The conv shape-knob drag is production-visible, so the guard-pattern catalog applies as everywhere else (off-states bit-identical, peak ceilings, pins demonstrated to fail against pre-fix code); EffectKind::Convolution's engine lives in plugin/src/effects/conv/.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
+        },
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
           "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
-        },
-        {
-          "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:3b59e569fc93f08bdb2918662316bb9b49560c95f68df811605d713c53cc8eb9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T03:53:03.635Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

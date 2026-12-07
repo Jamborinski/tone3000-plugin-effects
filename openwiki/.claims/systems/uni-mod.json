@@ -1,138 +1,48 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:19b95c6dd5ab65c54a15b9d325b36d24f5f0f803a1c6e2b23da2afec0715b735",
+  "pageVersion": "sha256:9843790b489d84bff9cd63ce51780a9873d6c189377e1246c28dbd3e1d22dbfe",
   "claims": [
     {
-      "id": "claim_f3088656e84a4d09b79febc551294f7f",
-      "statement": "UniMod (EffectKind::UniMod, kind string \"uniMod\", Modulation category) is a clean-room grey-box optical-modulation block in the style of the late-1960s optical ensemble pedals: the concept was researched from public literature cited by author/year/paper-id only (DAFx-19 paper 31, a Geofex technology article on the optical ensemble pedal, SPIE 2012/2013, Parker & D'Angelo DAFx-13 vactrol resistance law) and the GPL-3 reference implementation was deliberately not copied; patents are expired, the shipping name avoids the registered mark, and the codebase is brand-free END TO END: user-visible Help strings were cleaned by the de-brand wave and the 13 residual comment/test-name sites (UniMod.h header citation + speed-law comment, ChainBlock.h:682, ChainState.h:229, ProcessorChain.cpp:1674, uni_mod_tests.cpp header/:372/TEST renamed to SpeedLawSpansTheOriginalRangeWithNoonNearOneHz, uni_mod_drama_probe.cpp x3) were neutralized in commit 6de3646 — brand-token grep (univibe|uni-vibe|univox|shin-ei|vibra-chorus|dunlop) across plugin/ test/ research/icons = 0 at e47a718.",
+      "id": "claim_8f3d89c136cf44e793152efc55e2c8ab",
+      "statement": "EffectKind::UniMod is a clean-room grey-box ensemble-style opto phase modulation (no vendor references in prose); 30 TESTs in test/src/uni_mod_tests.cpp + 8 TESTs in the drama probe test/src/uni_mod_drama_probe.cpp; the uniModBig toggle displays \"Fat\" while the persisted identifier stays uniModBig (display-only rename precedent).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
           "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
         },
-        {
-          "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:7e5d36430591a35602d9080044d169d11b85589bc1c4a1c1818847fbc051fedf"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
-        }
-      ]
-    },
-    {
-      "id": "claim_74c5e115babc47d086c22f870284b4f8",
-      "statement": "The UniMod engine is four cascaded photonic cells with staggered capacitor sets (Cp {0.015u, 0.22u, 470p, 0.0047u}) each loaded by a finite CDC (10xCp) — the finite control impedance produces the sweeping shelf/throb character; LDRs are real-time pre-warped bilinear at the control rate (period 64 samples, control tau 8 ms) driven by the S6 vactrol law R = A/If^1.4 + B with asymmetric 12 ms fall / 250 ms rise (scaled by 1.25 - 0.5*lightness), thermal lag tau = 60 ms with kLfoBleed = 0.65, and the S1 Table-1 calibration swinging the CdS cells 6-12 kOhm to 2.6-4.2 MOhm; key constants: loop gain g = -kappa_e(alpha+beta) = -1.8909, R6 = 22k, speed law 0.05*152^(s^0.746) Hz (noon ~0.998 Hz, range 0-7.6 Hz), lfoAmp = 0.3 + 0.7*rate/7.6, lamp bias gain 0.35, and the sqrt-family clipper y = x/sqrt(1+(s*w*x)^2) with s = 2*drive (drive = 0 bit-transparent, chosen over tanh for the transparent endpoint).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
-        },
-        {
-          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
-        }
-      ]
-    },
-    {
-      "id": "claim_047d3cc2d36a4f83b30a6c9b6eca25f9",
-      "statement": "UniMod mode laws: Chorus sums wet + dry with kChorusDryMax = 0.6 (measured optimum: notch -21.6 dB, throb 95%/137% at Feedback 0/1, sweep ratio x16); Vibrato is wet-only through the kVibratoAtten ~0.176 divider with an internal post-divider kVibMakeup = 5.0 so the chain-level Chorus-to-Vibrato loudness delta stays <= ~1 dB; the modeLive_ blend glides (~1 s) and Match is inert in Vibrato; the operator-precedence bug class (modeLive_ += smoothCoef_ * ((mode>0)?1.0:0.0) - modeLive_ collapsing the mode weight to ~0.0026, making the mode sonically inert) is fixed with explicit parentheses and guarded by ModeMixerLevelLaw (RMS gap > 3 dB), MatchIsInertInVibrato (< 1e-6) and ModeGlideConverges; no per-mode trim table is used — the engine's intentional 18.8 dB gap is absorbed by divider+makeup and guarded by the level-law tests UniModChain.ModeLevelLawPerProbe (±3 dB of the mode mean, per probe) + KnobGridPeakStaysBelowNoClipCeilingChorus/Vibrato (the -1.0 dBFS absolute peak ceiling), split out of the old 17.2 s aggregate ModeLevelLawWithinThreeDbAtDefaults in the 2026-12-05 split wave (RackReverb's 21-mode no-table precedent).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
-        }
-      ]
-    },
-    {
-      "id": "claim_94b58e554ee84a2a80d2cecfe95e4db8",
-      "statement": "UniMod character tuning replaced the generic click-index and 6-sigma torture metrics (they do not transfer to phase effects — the modulation IS the signal) with amplitude-invariance, no-impulse (max|delta| < 8x jump-RMS), interior==full jump-RMS within 10%, drama guards (notch <= -18 dB, sweep >= 8:1, throb >= 60%/100%, >= 2 notches), an absolute peak ceiling < -1.0 dBFS across a knob-sweep grid in both modes, and the chain-mode level law with the cap at -2.25 dBFS (the old -3.0 dBFS pass value was a destructive-null accident — the constructive phase-cancellation-limited steady-state throb legitimately busts it, with measured justification in the test comment); engine probes must setParams BEFORE prepare so the LFO phase is exactly frac((t+1)*rate/fs) (cold-start-at-target-params law).",
-      "evidence": [
         {
           "resource": "repo://test/src/uni_mod_drama_probe.cpp",
           "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
+          "version": "repo-file-v1:sha256:adf85be5c646d2452d30e99837dd0a351c13a3040ae3865b9cf9be11507c4f52"
         }
       ]
     },
     {
-      "id": "claim_99fb6c7028064774ae710c94e1c2a7fc",
-      "statement": "UniMod top-end rework (P3): high-Intensity drive used to fold the phase trajectory and choke travel; fixed with dynamic bias compensation lift = kTopEndBiasGain(1.0)*pow(iDrive, kTopEndBiasCurve=20.0)*max(0, swing-bias) added to the lamp DC bias (UniMod.cpp:134-145) — curve 20 was measured (6/12 break SpeedDiv2HalvesTheModulationRate via fold harmonics) and the gate is ~0 at the default Intensity 0.65 so defaults stay bit-near-identical; result: travel ratios x9.7-12.1 -> x22.3-30.3, woMax 8582 -> 11185 Hz, woMin extended down, Vib phase-dev 181 -> 236.8 degrees, pinned by TopEndCornerTravelExtendsAtMaxIntensity (ratio >= x18, woMax >= 10 kHz, woMin <= 600 Hz).",
+      "id": "claim_daa70843b6d74c1a82c753ebeb009211",
+      "statement": "Drama retune history: chain peak ceiling −2.25 dBFS (the old −3.0 was a destructive-null accident, not a real ceiling); write-tau 80 ms mod-click decision; phase effects don't transfer the house click-index/6-sigma metrics — guarded instead by amplitude-invariance + no-impulse guards; bit-identity gating via constant selection (Fat=off renders compare bit-identical).",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
+          "resource": "repo://test/src/uni_mod_drama_probe.cpp",
+          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
         }
       ]
     },
     {
-      "id": "claim_d936cf10ae0f4fbf85958c98fa7ded54",
-      "statement": "UniMod Fat toggle (param uniModBig, display 'Fat', internal identifiers unchanged per the display-only rename rule): constant-select gating m = (big>0) ? kBigX : 1.0f makes Fat=off bit-identical (render-compare proven, 12 cases); kBigAmpMul = 1.6 (1.8-2.2 rejected — measured throb collapse 8.0/6.6 vs 10.0 dB pp because lamp saturation shrinks the relative swing), kBigDryMax = 0.8 kept (higher kills throb and risks the ceiling; lower makes Chorus quieter), kBigVibMakeup = 6.5 added because Fat-on Vibrato measured QUIETER (-0.65 to -1.15 dB) and is now +0.50 to +1.52 dB engine / +0.62 to +1.40 dB full-wet; default-boost constants kLfoAmpFloor = 1.04 and kSharedIntensityCurve = 0.83; honest measured ceiling: the chain m = mix^2 blend gives the engine only 0.25x weight at default Mix = 0.5, so the Fat surface delta is ~+0.31 dB RMS (physics, not tuning) and the documented lever for more presence is the Mix knob.",
+      "id": "claim_3eaebf4d72984c8db772732be287ae1b",
+      "statement": "UI: node strip 2×6 + Chor/Vib/Div-2/Fat tap row (the 4-button overflow-wrap case behind the layoutStripKnobs position-EVERY-tap-button lesson); Modulation category in AddMenu; icons research/icons/uni-mod.svg + node variant.",
       "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
-        },
-        {
-          "resource": "repo://plugin/src/effects/unimod/UniMod.cpp",
-          "version": "repo-file-v1:sha256:09715ad7ac3b28e19511bc51bd8ca345fc2e1c6f563125464e8f6aa4d8f34416"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
-        }
-      ]
-    },
-    {
-      "id": "claim_1752671107a344ddb7bd95eb8a827bdf",
-      "statement": "The UniMod UI: node strip = 12 knobs in a 2-row grid of 6 (Speed, Intensity, Swirl, Drive, Match, Tone / Feedback, Spread, Width) plus the 4-button tap row Chor | Vib | /2 | Fat (the strip required the overflow-wrap 4-button layout — the tapD 0x0 invisible-button bug class); SpeedDiv2 halves the modulation rate (pinned); the gallery tile shows a 9-knob face with the Fat label widened to 40 px; the icon is a Lucide-style stroke console SVG (research/icons/uni-mod.svg + node variant) regenerated into AudioIcons.h by the generator.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
-        },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
-        },
-        {
-          "resource": "repo://research/icons/uni-mod.svg",
-          "version": "repo-file-v1:sha256:23e6e6072dcd524c4acc0dce333370b9a7c2bf72bc3eb94db0c70980c94d219a"
-        }
-      ]
-    },
-    {
-      "id": "claim_d1f203af0f6c49ed91d08ce0b710be83",
-      "statement": "test/src/uni_mod_tests.cpp (now 30 TESTs: param laws, mode guards, Fat bit-identity, persistence round-trip, top-end pin, SpeedDiv2, plus the split level-law tests ModeLevelLawPerProbe (:1429) and KnobGridPeakStaysBelowNoClipCeiling{Chorus,Vibrato}) and test/src/uni_mod_drama_probe.cpp (8 TESTs — diagnostic sweep tables to std::cout in house style + asserted drama guards pinning the tuned character so it cannot regress silently; five of the eight moved to the opt-in BENCHMARK tier in the 2026-12-05 quarantine wave) are registered in test/CMakeLists.txt. Param liveness is swept by the per-kind SweepKindUniModEveryParamIsLive test (T3K_SWEEP_KIND_TEST macro, all_params_sweep_tests.cpp:666), not the retired aggregate.",
-      "evidence": [
-        {
-          "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T07:31:14.685Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

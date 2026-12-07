@@ -1,49 +1,29 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:70e21b42bc201d529d829a3e6c82b79b1878acfd1d4f2cc26a1b3c7b36e46a3e",
+  "pageVersion": "sha256:20472a51f15ca72f269aab7b9faccd379d7b25034854980bf377101e69d9518c",
   "claims": [
     {
-      "id": "claim_27e4ba68330f4c928be84023e60f891a",
-      "statement": "BBD Chorus is a TONE3000 block ported from jpcima/ensemble-chorus (BSL-1.0, pinned upstream 59baeb86b8851e521bc8162e22e3f15061662cc3): a 6-line bucket-brigade chorus with slow/fast clock LFO pairs, regeneration, wave select, AA + output LPFs; per line a sample-and-hold grain read (held/quantized between clock ticks) blended with a linearly-interpolated fractional read, cubic waveshaper, envelope compressor and expander; Stages maps 0..1 to 5 detents 512/1024/2048/4096/8192 via stagesFromParam; the Clean toggle defaults ON and routes through a gain stage into the grain stage with make-up.",
+      "id": "claim_b75c9068edcb48bead634b9a9ca9ef0c",
+      "statement": "EffectKind::BbdChorus is an ensemble-chorus BBD chorus port: DSP derived from an open-source ensemble-chorus work under BSL-1.0, with the BBD line model after C. Raffel (MIT, DAFX 2010); attribution lives in the source-file headers (BbdChorus.h, bbd.h, bbd.cpp) — THIRD-PARTY-NOTICES.md currently covers only the wet-delay/reverb MIT components, leaving the BSL-1.0 entry a tracked gap.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
           "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
         },
         {
-          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
-          "version": "repo-file-v1:sha256:5e19535730b6d09f88888d1e8826f7fca798e7143f1b16f1bb4a85a0910e34eb"
+          "resource": "repo://plugin/include/effects/bbdchorus/bbd.h",
+          "version": "repo-file-v1:sha256:452f22ba4dd0930f08ebf8dcf349726c57c0c42a29fa1a83f3bf1a406b155aca"
         }
       ]
     },
     {
-      "id": "claim_ba0f76ac078d415aab9234095c5c94cc",
-      "statement": "The engine's Clarity knob was bit-inert at defaults because the code overrode clarity to 1 whenever Clean was on (Clean defaults ON); the override was deleted so Clarity stays live under Clean, and saves now carry a bbdChorusClarityLiveV1 marker (ProcessorState.cpp:411): with the marker the restore-time clean->clarity remap is a no-op, while legacy saves without it are still remapped so they sound as they were saved with.",
+      "id": "claim_636f4f5c727f4e71bb70dbd6343e2d97",
+      "statement": "Bit-identity gating via constant selection: rndamt == 0 skips every detune path in lfos (off-state render-compare is bit-identical to a bypassed chain); ensemble detune applies ±2%·rndamt per LFO, redrawn every 50–200 ms and slewed — the repo's guard-pattern catalog discipline of proving off-states by rendering.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
-          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+          "resource": "repo://plugin/include/effects/bbdchorus/lfos.h",
+          "version": "repo-file-v1:sha256:83b7cd520618430c8ac2e63a1a35f8411d74cbf946615338612918b773f99881"
         },
-        {
-          "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:12c2358ab478b751a5a40e16fa3931d87a88be0a287aaa53bd5f5687601856c1"
-        }
-      ]
-    },
-    {
-      "id": "claim_6fcd0647ee674c55a8eee1ee0519ba7d",
-      "statement": "The compressor's 1e-5 divider floor caused a silence-to-signal onset blowup (+51.3 dB engine impulse, +67.6 dB at wrapper defaults, ~55-65 ms after onset); fixed with kCompressorDividerFloor = 0.01 (bbd.cpp:20) plus a bbdin clamp to +-4 (bbd.cpp:179), yielding impulse -32.7 dB, wrapper-defaults -25.7 dB, max-regen peak 8.92 -> -0.376, monotonic regen repeats, and bit-identical steady state; a pure additive-average refinement was rejected because the +0.01 offset eroded the h3 character by 35.9%, below the >40% drop the CleanToggleReducesOddHarmonics gate requires.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
-          "version": "repo-file-v1:sha256:5e19535730b6d09f88888d1e8826f7fca798e7143f1b16f1bb4a85a0910e34eb"
-        }
-      ]
-    },
-    {
-      "id": "claim_04132cdd3e054c088532de866897363b",
-      "statement": "BBD Chorus detune models a true ensemble: with rndamt > 0 each LFO's detune target is redrawn every 50-200 ms within +-2% (maxDet = 0.02*rndamt) and slewed through a ~20 ms one-pole (slew = ts*50) so redraws glide instead of stepping; rndamt = 0 leaves the base frequency exact and the render bit-identical.",
-      "evidence": [
         {
           "resource": "repo://plugin/src/effects/bbdchorus/lfos.cpp",
           "version": "repo-file-v1:sha256:8ffeb27083887aac01ac449f0cd3beffffde93c54b9be8ec4adf1f5433587525"
@@ -51,23 +31,9 @@
       ]
     },
     {
-      "id": "claim_a3fdcb7f4ee045a7a87972abc7f28921",
-      "statement": "BBD Chorus authenticity layers: a clock-feedthrough impulse of ~-70 dBFS per write tick (MN3200-class charge injection, bbd.cpp:22); per-stage noise scaled by quarter-power (nstages/1024)^0.25 (bbd.cpp:150) after the sqrt law still spread idle noise linearly because the expander squares the floor; and a rail soft-clip that is linear below kRailKnee = 0.8 and tanh-saturates to +-kRailAsymptote = 1.6 (bbd.cpp:27-28).",
+      "id": "claim_c47187902196467b800c4733ebd55fa5",
+      "statement": "Param maps: stages = 5 detents 512/1024/2048/4096/8192; wave = 5 detents Sine/Square/Saw/Ramp/Triangle; delay's design value is nstages/(2·clock) but the ACTUAL line delay is one full lap ≈ 2× the design value (upstream convention) with the per-detent table in ChainBlock.h bbdChorusDelay; mix wet gain is sqrt(mix) (0.5 → 0.707) with the dry copy as the block Mix; regen is BBD line regen 0..0.5.",
       "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
-          "version": "repo-file-v1:sha256:5e19535730b6d09f88888d1e8826f7fca798e7143f1b16f1bb4a85a0910e34eb"
-        }
-      ]
-    },
-    {
-      "id": "claim_3a6a53bd901d4998a2b8fa444e1f8be5",
-      "statement": "The BBD Chorus delay knob maps to a design delay of nstages/(2*clock) while the ACTUAL line delay is one full lap, approximately 2x the design value; this is an inherited upstream jpcima convention (verified against the pinned upstream), not a defect — documentation-only fix — and the per-detent delay table lives at bbdChorusDelay in ChainBlock.h.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:361fcc660d3988159647da4060a6ab0418ad69df5a05dc881c5de3ee2da2802e"
-        },
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
           "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
@@ -75,8 +41,22 @@
       ]
     },
     {
-      "id": "claim_d3191ddf941d4965b83cd74fe872f7f8",
-      "statement": "test/src/bbd_chorus_tests.cpp (25 TESTs, suite BbdChorusTest) guards BBD Chorus with 15 per-knob liveness TESTs — one per face knob (Mix, Delay, Regen, Stages, Wave, SlowRate, FastRate, Depth, Detune, AA, LpfFreq, LpfQ, Width, Clarity) via the shared runKnobMovesTheSound helper — plus ten guards: SingleLineBounded, StereoNotAliased, WidthCurve, ClarityRemovesGrain, OnsetFromSilenceBounded (the fix-wave onset blow-up pin: engine impulse now −32.7 dB vs +51.3 pre-fix), MaxRegenHotDriveBounded (peak 8.92 → −0.376), CleanToggleReducesGrainPreservesLevel, CleanToggleReducesOddHarmonics (the >40% odd-harmonic drop gate), SynthNoiseIdleFloorStaysClean (grit fix: per-stage noise law sqrt(nstages/1024) → quarter-power, floors −127.8…−115.8 dBFS, under-signal bit-near-identical), and HoldImagesStayOutOfTheHarshBand (virtual-clock images ≤ −20 dB). ClarityKnobMovesTheSound is the pin proving the Clarity override deletion (Clarity stays live under Clean).",
+      "id": "claim_6b074628b8614bc3b98eb8eb5eba5051",
+      "statement": "Shared laws with sibling effects: width follows the JuneChorus M/S curve (0 = mono, 0.5 = stock/unity, 1 = extended, side gain on the WET only); clarity is the one documented Clarity law — grain amount (1 − clarity) plus a wet LPF swept 24 kHz → 6 kHz exponentially (BbdChorus.cpp applyParams), 0 = full lo-fi grain, 1 = clean smoothed line; clean (default ON) steps down into the grain stage with make-up and shaper/noise off while Clarity stays live and un-overridden.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
+          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbdchorus/BbdChorus.cpp",
+          "version": "repo-file-v1:sha256:971848a8447d46a551155c88532e0e60d69461ba389e59081b858178295a3471"
+        }
+      ]
+    },
+    {
+      "id": "claim_83c11760a3c44aa1a842983ea4b54a38",
+      "statement": "25 TESTs in test/src/bbd_chorus_tests.cpp (family BbdChorusTest): no-clipping-at-defaults, every-knob-moves-the-sound coverage, and off-state render-compare guards.",
       "evidence": [
         {
           "resource": "repo://test/src/bbd_chorus_tests.cpp",
@@ -87,6 +67,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

@@ -1,88 +1,24 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:77a1d14fda49ee2b706eaa1fcf60564190fb7ea60c8facc79e1c01fe66d02eed",
+  "pageVersion": "sha256:725fb4e4771cf9c88026dd4f4afcace69b7847ba02b8770110cb8c16da633a97",
   "claims": [
     {
-      "id": "claim_3e44a53eef8142a1855b5a15642aca39",
-      "statement": "The root CMakeLists.txt carries two idempotent MinGW configure-time patches that ASIO and DirectWrite need under MinGW and must be kept: T3K_MINGW_ASIO_SEH (rewrites the ASIO SDK's C-style __try/__except SEH to if/else in juce_audio_devices/asio/WINASIO.cpp) and T3K_MINGW_DWRITE_CRP (routes IDWriteFactory::CreateCustomRenderingParams through the base COM interface in juce_graphics/fonts/juce_DirectWriteTypeface.cpp, whose MinGW header hides it behind the vtable). ASIO is a hard user requirement, ON by default via JUCE's bundled ASIO SDK. Historical math quirk: MinGW's libstdc++ historically lacked std::tanhf/std::floorf, so the house style uses std::tanh/std::floor with float args — but studiocompressor's MultiCompBusLaw.hpp:17 and MultiCompParams.hpp:37 now use std::tanhf and the current MinGW-w64 cross-build still succeeds (verified by the 2026-12-05 noise-fix Windows build), so the quirk is no longer a hard blocker; keep std::tanh/std::floor as the safe style. The root CMakeLists.txt additionally carries the ccache compiler-launcher hook (option T3K_USE_CCACHE, default ON) from the 2026-12-05 ccache wave, which coexists with both patches.",
+      "id": "claim_daf784a9604a492d8814dda0990de0df",
+      "statement": "The Windows standalone exe is cross-built by script/win-standalone.sh with MinGW via the root CMakeLists; the MinGW patches T3K_MINGW_ASIO_SEH (ASLR/SEH) and T3K_MINGW_DWRITE_CRP (DirectWrite CRP) plus the ccache hook T3K_USE_CCACHE (default ON) are load-bearing.",
       "evidence": [
         {
           "resource": "repo://CMakeLists.txt",
           "version": "repo-file-v1:sha256:389c0c358ad3f396fec1703201d3399a5123b3fa09f88208edad655a197bf753"
         },
         {
-          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompBusLaw.hpp",
-          "version": "repo-file-v1:sha256:ffe51047487530c0429b4a0d48007547662a846850c1b53f5eb198fad2a69bc5"
-        },
-        {
-          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompParams.hpp",
-          "version": "repo-file-v1:sha256:8bc5d40093dfb333ea42281bb404ccb6bb6a844c3030e1111e765a39eb58bf25"
-        }
-      ]
-    },
-    {
-      "id": "claim_ca986d5b8f8445b68fb74c42bcc01be9",
-      "statement": "Wine smoke test on WSLg: WINEPREFIX=/home/jambo/wine-test WINEDEBUG=-all DISPLAY=:0 wineboot -u, then timeout --signal=KILL 30 wine64 TONE3000.exe; exit 124 (had to SIGKILL a live app) means success, and an ALSA /dev/snd/seq 'No such file' line is expected with no audio device. Wine has no real ASIO driver, so this proves launch but not the ASIO dropdown; static proof the ASIO type compiled in is strings TONE3000.exe | grep -i ASIOAudioIODevice.",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/windows-build.md",
-          "version": "repo-file-v1:sha256:eee6b940a1c2b1486ca5378503813954d2e4e31a03c32fcb9257886dfb92fcbb"
-        }
-      ]
-    },
-    {
-      "id": "claim_aa8c9ce8627f4818ab90ef81d9277d2b",
-      "statement": "script/win-standalone.sh (folded into script/ by the repo-organization reorg) is env-driven: it loads the gitignored .env (documented in .env.example) and stages the built TONE3000.exe to ${T3K_STAGE_DIR}/TONE3000-win-YYYYMMDD-HHMMSS (run-timestamp only, never descriptive suffixes), with -2/-3 dir dedup, md5sums, and the git branch + HEAD commit printed for provenance. T3K_STAGE_DIR gotcha: unset, the default `ls -d /mnt/c/Users/*/Downloads | head -1` glob picks the FIRST alphabetical user dir, which on this box is a broken/empty stub `/mnt/c/Users/Default User/Downloads` — NOT jambo — so staging silently lands in the wrong user folder; .env.example sets T3K_STAGE_DIR=/mnt/c/Users/jambo/Downloads to fix it. A plain build does not pick up a changed .env (publishable key) or new sources — it needs a reconfigure (GLOB re-runs) ~2 min per docs/agents/windows-build.md.",
-      "evidence": [
-        {
-          "resource": "repo://docs/agents/windows-build.md",
-          "version": "repo-file-v1:sha256:eee6b940a1c2b1486ca5378503813954d2e4e31a03c32fcb9257886dfb92fcbb"
-        },
-        {
           "resource": "repo://script/win-standalone.sh",
           "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
     },
     {
-      "id": "claim_4477915d33c94ad0a6e42433b9712f36",
-      "statement": "Optional Authenticode signing (commit 3969401): with T3K_SIGN=1 in .env, win-standalone.sh signs the STAGED copy after cp (never the build-tree exe) via ${T3K_SIGNING_DIR:-$HOME/signing}/sign-exe.sh, keyed by T3K_SIGN_CERT (p12 basename), T3K_SIGN_PASS, T3K_SIGN_TS (RFC3161 URL, default http://timestamp.sectigo.com) and T3K_SIGN_VERIFY (post-sign chain check, default 1); a signing failure leaves the staged exe unsigned and fails the script. Certs/keys live outside the repo (default $HOME/signing; *.p12/*.cer gitignored, never committed); the repo ships env-driven, machine-path-free helpers script/signing/{sign-exe,build-minica,make-demo-cert,add-cert}.sh. osslsigncode 2.13 gotchas (verified live): password flag is -pass (-p means proxy), -in/-out, -out refuses existing files (sign to temp + mv), self-signed roots need verify -CAfile. build-minica.sh builds a local trust chain (25 y root + 10 y codeSigning leaf, no-password p12 + .pem/root.pem) and add-cert.sh folds a commercial CA intermediate into <cert>-full.p12 for real publisher trust.",
-      "evidence": [
-        {
-          "resource": "repo://.env.example",
-          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
-        },
-        {
-          "resource": "repo://docs/agents/windows-build.md",
-          "version": "repo-file-v1:sha256:eee6b940a1c2b1486ca5378503813954d2e4e31a03c32fcb9257886dfb92fcbb"
-        },
-        {
-          "resource": "repo://script/signing/sign-exe.sh",
-          "version": "repo-file-v1:sha256:68d2dfd483a2453c385b5db7c4b2c935f87facf000227150769f49ee67c3b46d"
-        },
-        {
-          "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
-        }
-      ]
-    },
-    {
-      "id": "claim_a9dc45d96320434c9cb1e97ccca0024a",
-      "statement": "Windows builds stage into dist-win/TONE3000-win-<timestamp>/ and are served to the user's Windows machine by a detached python http.server on port 8799 rooted at dist-win (pid file dist-win/.http8799.pid). HARD RULE: never kill or restart the listener — new build dirs are served automatically. The user downloads via http://kubuntu-desk.local:8799/<tag>/TONE3000.exe (or IP 192.168.50.114 fallback) — never a localhost URL (user is on Windows over the LAN). Only if the listener is genuinely dead, follow the generate-windows-build skill's server-start path.",
-      "evidence": [
-        {
-          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
-          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
-        },
-        {
-          "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
-        }
-      ]
-    },
-    {
-      "id": "claim_a95da078783b4c9dafe5ae5b39de15a2",
-      "statement": "script/win-standalone.sh:27 hardcodes `cmake --build build-win --target TONE3000_Standalone --parallel \"$(nproc)\"` — on the 32-core dev box this violates the -j12 OOM cap (32× cc1plus peaks ~48 GB and can OOM-kill the whole service cgroup). Proven workaround used for every build this session: `T3K_STAGE_DIR=dist-win taskset -c 0-11 timeout 5400 bash script/win-standalone.sh` (build log at /tmp/win-build-*.log; incremental rebuilds touching a few TUs finish in ~18 s). Recorded as a lesson in .pi/lessons.md and ~/.pi/agents.md.",
+      "id": "claim_ee6437af598f48d5a38a5a4f6775d994",
+      "statement": "win-standalone.sh hardcodes --parallel $(nproc), which on a 32-core box violates the machine's -j12 cap — run it under taskset -c 0-11 wrapped in timeout; incremental rebuilds for small TU changes land at ~18 s; the exe ships unsigned (T3K_SIGN off) so SmartScreen warns (expected), with signing vars T3K_SIGN* in .env.example using machine-local keys.",
       "evidence": [
         {
           "resource": "repo://script/win-standalone.sh",
@@ -91,32 +27,38 @@
       ]
     },
     {
-      "id": "claim_d3baae90a45f415fa62eaa0479cc667e",
-      "statement": "The standalone exe is unsigned (T3K_SIGN off) — Windows SmartScreen prompts on first run; expected, not a defect. Latest delivered build of the Studio Delay audit program: TONE3000-win-20261206-181930 (43,488,396 B, md5 31c05ac68f8226abeaa10d866a02ac96, PE32+ x86-64 GUI). Multiple builds were delivered across the audit program, each into its own dist-win/<tag>/ dir, with the listener never restarted between them.",
+      "id": "claim_ce05e98008cd41ddb133f4cd80eef4b5",
+      "statement": "Build output stages into dist-win/TONE3000-win-<timestamp>/; dist-win/earcheck/ (gallery WAVs/PNGs) MUST be preserved during build work (back up and restore if the script cleans dist-win/).",
       "evidence": [
         {
-          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
-          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
+          "resource": "repo://dist-win/.http8799.pid",
+          "version": "repo-file-v1:sha256:75a4389cf83a1253a64fa49cd896e17520dd0163f7b982507ca32678baabecef"
         }
       ]
     },
     {
-      "id": "claim_fd72e09542514d81a7615cd528b99acf",
-      "statement": "dist-win/earcheck/ holds the user-facing listening galleries (wave4-modes/, wave6-modes/, compressor-strength/, compressor-strength-v2/ — per-mode WAVs + ctx sustained-440 context variants, rendered by the StudioDelayAuditProbe bench tests) served at http://kubuntu-desk.local:8799/earcheck/. Build work must PRESERVE these galleries (back up and restore if any step threatens dist-win/earcheck/) — the user A/Bs against them. The earcheck content is untracked session material, not a build artifact.",
+      "id": "claim_40f73fa172704ad1b63a8fd14de5cd68",
+      "statement": "LAN delivery: a detached python http.server on port 8799 serves dist-win/ with pid file dist-win/.http8799.pid — the listener must NEVER be killed or restarted (new build dirs are served automatically); the user downloads from Windows over the LAN via http://kubuntu-desk.local:8799/<tag>/TONE3000.exe (or 192.168.50.114), never localhost.",
       "evidence": [
         {
-          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
-          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
-        },
+          "resource": "repo://dist-win/.http8799.pid",
+          "version": "repo-file-v1:sha256:75a4389cf83a1253a64fa49cd896e17520dd0163f7b982507ca32678baabecef"
+        }
+      ]
+    },
+    {
+      "id": "claim_01423ae591364dccb30b4f3213dcb5ee",
+      "statement": "Post-build verification: file the exe (PE32+ x86-64), md5sum the artifact, curl the hosted URL for a 200, and confirm the pid in dist-win/.http8799.pid still matches the running listener; the delivery report is build tag + exe URL + md5 + size + curl 200 proof.",
+      "evidence": [
         {
-          "resource": "repo://test/src/studio_delay_audit_probe.cpp",
-          "version": "repo-file-v1:sha256:6356226660b5fc5b29aa5c387030217954f1e4b856d6f83bd5c7711feae99ffd"
+          "resource": "repo://script/win-standalone.sh",
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

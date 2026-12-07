@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:65c595d7d15fb2ddae936d88d56a37cbac4a8486d134aff9a85b0ceb4a44213e",
+  "claims": [
+    {
+      "id": "claim_6c32abf4a51141a38c7cacf0e4fc4ad5",
+      "statement": "The generic compressor host (EffectKind::Compressor) has kNumModes = 5 with modeName labels by stored int — 0 VCA, 1 Tube, 2 Opto, 3 FET, 4 Vari-Mu (Compressor.h:103-112) — an 11-field positional Params aggregate, per-mode laws in compressor/{vca,tube,opto,fet,varimu}/ included at the file end, and numTypes = 1 (the mode axis is an identity-wrapper type axis, not separate block types).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        }
+      ]
+    },
+    {
+      "id": "claim_4536f0dd5180458ca568c61dcf7195cf",
+      "statement": "The five laws: VCA = clean RMS detection, soft knee, PUNCH 50/50 blend; Tube = third-dominant warmth (attack 50 ms / release 1000 ms feel); Opto = two-stage optical cell (optoSoftClip, tauVariMu, pVariMu) operating inside the feedback loop under the downward-only stability contract; FET = fast-peak + slow-RMS detection with hard knee (JFET parabolic transfer shape); Vari-Mu = flux-core style odd-only saturation (compReleaseVariMu).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        },
+        {
+          "resource": "repo://plugin/include/effects/compressor/opto/Compressor_Opto.h",
+          "version": "repo-file-v1:sha256:2192be4bc4f8b064525b20ea0b82d1a18d16075de9ffab0259a8e9bb1389dd60"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9cefe2024074b5a9a724d8f537000c7",
+      "statement": "FetCompressor is a standalone FET compressor effect (plugin/src/effects/fetcompressor/FetCompressor.cpp) whose fetSag param was renamed from fetTimeWarp (2026-12-06, naming-only) with dual-key persistence: save writes fetSag (ProcessorState.cpp:536), load reads getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) (ProcessorState.cpp:1037-1040) so legacy projects load unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+        },
+        {
+          "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
+          "version": "repo-file-v1:sha256:dac867a87ebb91b409cef5b40800741425e904790aa7bb9403c2c38b4a2bdf21"
+        }
+      ]
+    },
+    {
+      "id": "claim_7ab72a225a7c492eb228e2c902974456",
+      "statement": "Studio Delay's in-loop compressor voices are re-implementations of the generic laws, cited by law files not external products: mode 4 (FET) uses the fast/slow dual-envelope + JFET-knee shape from compressor/fet/Compressor_Fet.h (detectorFet), in-loop downward-only with exact unity for small signals; modes 11 (Opto) and 18 (Opto Tape) share the optical cell from compressor/opto/Compressor_Opto.h verbatim, with mode 18 adding a wet-side-only tape transport on top so loop gain stays ≤ 1.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/fet/Compressor_Fet.h",
+          "version": "repo-file-v1:sha256:cb8705322785370be8db9e6ae8c75e94fce6e32ac094b2389851ffe0b97ea2fb"
+        },
+        {
+          "resource": "repo://plugin/include/effects/compressor/opto/Compressor_Opto.h",
+          "version": "repo-file-v1:sha256:2192be4bc4f8b064525b20ea0b82d1a18d16075de9ffab0259a8e9bb1389dd60"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        }
+      ]
+    },
+    {
+      "id": "claim_d176f91bedcd4313b18d02e65c28d8be",
+      "statement": "18 TESTs in test/src/fet_compressor_effect_tests.cpp cover the standalone FetCompressor; the generic five laws are covered by the CompressorTest family in test/src/effect_tests.cpp.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/effect_tests.cpp",
+          "version": "repo-file-v1:sha256:5d411f4b46690fdbe9e4025ea99c5ba0a66b56bd0be9d88f5455153432ce21ba"
+        },
+        {
+          "resource": "repo://test/src/fet_compressor_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:b79b16136c9a9fb19286dd6406c660e88cd22138e10a8aac7cf6dd2fb2619c13"
+        }
+      ]
+    },
+    {
+      "id": "claim_793f30d902014a60b97394aed92a22d5",
+      "statement": "Academic citations are kept by ruling in the compressor code: the optical-cell coloration is \"tuned to REAL-UNIT MEASUREMENTS (Moore, AAM…)\" at Compressor.h:61 and :517 — published-paper references rather than product names.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T04:14:01.544Z"
+  }
+}

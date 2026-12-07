@@ -1,56 +1,58 @@
 ---
-type: system
-title: Stereo width/spread lane system
-description: How the plugin produces real stereo from its one-channel-per-lane chain — the setSpreadLane() lane-desync pattern, which effects use it, and the Haas-lane vs per-lane-flip vs M/S mechanisms.
-tags: [stereo-width, spread, lane-desync, haas, chain]
+type: "Reference"
+title: "Stereo width & lanes"
+openwiki_generated: true
+generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-07T04:14:01.544Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-98413be46f92c72f6215e812
-    resource: repo://plugin/include/effects/conv/ConvolutionReverb.h
-  - id: openwiki-source-a96c3e6a6062309e86c426ba
-    resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
-  - id: openwiki-source-329a4a1c047ef8ee5e5ee079
-    resource: repo://plugin/src/effects/bbd_delay/BbdDelay.cpp
-  - id: openwiki-source-ea828d00b4f74274b7938b3b
-    resource: repo://plugin/src/effects/chorus/Chorus.cpp
-  - id: openwiki-source-d8041e84a03828e0d221b0ce
-    resource: repo://plugin/src/effects/conv/ConvolutionReverb.cpp
-  - id: openwiki-source-0863da961afe27f7704110e8
-    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
-  - id: openwiki-source-a301af578b480472c83fab60
-    resource: repo://plugin/src/effects/springreverb/SpringReverb.cpp
-  - id: openwiki-source-188eb58cae406426dba902dc
-    resource: repo://plugin/src/Processor.cpp
-generated: { by: "pi", at: "2026-11-27T00:27:56.399Z" }
+  - id: openwiki-source-3298ff36d854c63ed1ba12d5
+    resource: repo://plugin/include/effects/junechorus/JuneChorus.h
+  - id: openwiki-source-049a1a9d6c7ec69906f355f6
+    resource: repo://plugin/include/effects/rackdelay/RackDelay.h
+  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
+    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
 ---
 
-# Stereo width/spread lane system
+# Stereo width & lanes
 
-The TONE3000 chain runs each effect block as **two 1-channel instances** — one per lane (L and R) — so a naive "width" knob that only scales a cross-feed does nothing: the two lanes are mono and read the same position. Real stereo comes from a **per-lane desync hint**: `ChainBlock::setSpreadLane(lane)` stamps a 0/1 lane into each spread-family effect, and each effect's engine uses that hint to make its L and R lanes produce genuinely different output.
+How stereo imagery is produced across the chain: the lane processing
+model, and the house width/offset laws that every effect shares.
 
-## The setSpreadLane() wiring
+## The lane model
 
-`setSpreadLane(int lane)` (ChainBlock.h) stamps the lane hint into all 10 spread-family members:
+A block sees a **2-channel buffer as the mono-chain mode** and a
+**1-channel buffer as one lane of a stereo chain** (the lane law is
+stated canonically in JuneChorus's header and mirrored by TapeEcho):
 
-```
-delay, chorus, tremolo, bbdDelay, oceanReverb, springReverb,
-studioDelay, reverb, retroReverb, conv
-```
+- **Mono chain (2ch)**: the engine is fed the channels' average through
+  the left processing path and the result is written **identically to
+  both channels** — a mono lane must never split into a stereo image.
+- **Stereo chain (1ch lanes)**: `setLane(lane)` picks the per-lane
+  processing (L/R voice pair), so the two lanes of a stereo chain get
+  complementary modulation — **that phase offset IS the stereo width**.
 
-Each effect's `setLane(int lane)` stores `lane_ = (lane > 0) ? 1 : 0`. The chain calls `setSpreadLane(0)` on the left instance and `setSpreadLane(1)` on the right, so the two lanes carry opposite hints.
+## The house width law (shared, de-branded)
 
-## The per-effect lane mechanisms
+Width/offset knobs are **face conversions of stored params** — describe
+the house law, never reference units (de-branding law):
 
-Effects make the lane hint audible in one of three ways:
+- **`w = 2·width`**: 0 = mono, 0.5 = unity (bit-identical to the
+  pre-knob behavior), 1 = extended. This exact curve is shared by
+  **Rack Delay's Stereo Offset** and **Studio Delay's Stereo Offset**
+  (the latter added in the Wave-2 renames round; 0.5 is documented
+  bit-identical, pinned).
+- **BbdChorus's `width`** cites the JuneChorus M/S law — same three
+  landmarks (0 = mono, 0.5 = stock/unity, 1 = extended).
 
-- **Haas sample-offset** — the lane reads its signal shifted by a few samples, so L and R differ by a sub-millisecond time offset (inside the Haas precedence window). Used by **BBD** (`±haasOff` read shift), **Conv** (a dedicated small Haas ring), **Retro Reverb** (an offset on the 1-ch output), and the generic **Reverb** (a 1-ch-only last-stage Haas).
-- **Per-lane tap/coupling/phase flip** — the lane selects a different delay tap, flips a coupling sign, or inverts phase, so the two lanes carry a correlated-but-different signal. Used by **Delay**, **Chorus**, **Tremolo**, **Spring Reverb**, and **Studio Delay** (pre-existing spread machinery).
-- **2-channel M/S pan** — the lane flips a per-pair pan gain. This is a **no-op in 1-ch mode** (the L gains always sum to 1.0), so it only produces real stereo on a true 2-channel input. Used by **Ocean Reverb**.
+## Cross-lane leakage (where it exists, deliberately)
 
-## Why the hint matters
-
-In 1-ch-per-lane mode the only thing that distinguishes the two instances is the lane hint; without it, L and R are bit-identical and "width" is dead. The hint is what makes the width/spread knobs real in stereo-chain mode. The Haas mechanisms add genuinely new L/R content in 1-ch (a time offset), while the flip mechanisms reshape an already-correlated pair.
+Rack delay carries a **1 % channel crosstalk** fact in its 24 kHz line
+model (with 8/12/16/24-bit `kLevels` quantisation + TPDF dither) —
+leakage there is a character feature, not a bug. Everywhere else, lane
+separation is respected: Studio Delay's global Stereo Offset at 0 is
+true mono (pinned), and the mono-lane write law above prevents image
+splitting.

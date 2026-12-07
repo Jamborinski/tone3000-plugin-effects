@@ -1,190 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:97015c137fab2091eb20b9f1ea2f7df557fd1d1249ae6ee19ed15661517ee47d",
+  "pageVersion": "sha256:884033a571ad0f2cc34ab3007f4b4ce1971461b2fa76dc38750eb023d463e763",
   "claims": [
     {
-      "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
-      "statement": "NodeViewToggle is a StereoModeToggle-style 80x36 two-segment gallery|node control (kViewTiles / kViewNodes icons, help key nodeViewToggle, setNodeView + onToggle callbacks) inserted LEFT of the preset bar in PluginHeader; the header seeds it from services_.prefs.getBool(UiPrefs::kNodeView, false) at construction.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/PluginHeader.cpp",
-          "version": "repo-file-v1:sha256:259a9371f64b3052c337684e953b15f41319019ebf061d3cd639738df5dc0fd0"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeViewToggle.cpp",
-          "version": "repo-file-v1:sha256:e9217796a708b862cfa85a0ad8dd33fb01012650234cccbd2f5c6088a67a8977"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeViewToggle.h",
-          "version": "repo-file-v1:sha256:d1328c53c443508efd6e1a0394210860c11df8d86ae3cd00d14534dd80425a40"
-        }
-      ]
-    },
-    {
-      "id": "claim_2fd7696532bb4a5ea751c70d0c356882",
-      "statement": "The view choice persists as a plain UiPrefs key UiPrefs::kNodeView = \"t3k.nodeView\" (UiPrefs.h:68; stored as \"true\"/\"false\" strings, default false = gallery): PluginRoot::onNodeViewToggle writes prefs.setBool(kNodeView, nodeView) and calls main_.chainScreen().setView(nodeView).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/services/UiPrefs.h",
-          "version": "repo-file-v1:sha256:8224dac6832cd9ad3951db18763994db78666713c8c95b8db998459810825d7d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/PluginRoot.cpp",
-          "version": "repo-file-v1:sha256:5a374dae7ff516b6aa84a8512a717c651e0de5d3a53eea2a5ea765a46d0ef3ab"
-        }
-      ]
-    },
-    {
-      "id": "claim_46d9d8ae086e4bbbbf84a5f53d5bb848",
-      "statement": "ChainScreen grows a third view branch: setView(bool) hides the gallery and shows the node view (and back); the node view has NO DragScroller — ChainScreen::scroller() keeps returning gallery_.scroller() even while the node view is visible; closeDetail() restores whichever view nodeView_ says the user was in.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/ChainScreen.cpp",
-          "version": "repo-file-v1:sha256:968cc2cdc2a6b1bf5f7d62a917dd4eaef770decb7cd66ff66592dd1f222ae9c5"
-        },
-        {
-          "resource": "repo://plugin/ui/views/ChainScreen.h",
-          "version": "repo-file-v1:sha256:90f1fbc95ba466ae9ca2a0b634aae20da7953dca2844db23147142fea3556be8"
-        }
-      ]
-    },
-    {
-      "id": "claim_31e700addfee4efe97bf51aae659a9bf",
-      "statement": "The node view is a second, TOGGLEABLE views layer over the same ChainState the gallery draws (ticket ui-block-interface-draft.md): no new DSP — a slot's contents ARE the existing ChainBlocks re-arranged in ChainState lane order, and every mutation goes back through ChainStore so gallery and node view can never disagree. The old 4x3 snake grid (kColumns=4/kRows=3, 84x60 cells, Grid::slotNearest drops) was replaced 2026-10-15 by the signal-line grid.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeModel.h",
-          "version": "repo-file-v1:sha256:bd04fe648a37dcbf47b59d447d9ddb00d956501c2c705cc881fd30e0e106976e"
-        }
-      ]
-    },
-    {
-      "id": "claim_b9014912ba4946828c040eabf7b879f5",
-      "statement": "Persistence: UiPrefs::kNodeView = \"t3k.nodeView\" (UiPrefs.h:68) is a plain STRING pref \"true\"/\"false\" — UiPrefs::getBool accepts only those two spellings, anything else (including JUCE var::toString()'s \"1\") falls back to the default false. ChainScreen's ctor reads it and calls setView(true) when set; PluginRoot::onNodeViewToggle (fired by the PluginHeader NodeViewToggle, an 80x36 two-segment gallery|node control, help key nodeViewToggle) writes the pref and forwards to chainScreen().setView(nodeView). ChainScreen::setView hides the gallery / shows the node view; the node view has no DragScroller.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/services/UiPrefs.cpp",
-          "version": "repo-file-v1:sha256:5740953aab29cc3bce89ae4112fa301fa830619d07f8693794068deca9484c1c"
-        },
-        {
-          "resource": "repo://plugin/ui/services/UiPrefs.h",
-          "version": "repo-file-v1:sha256:8224dac6832cd9ad3951db18763994db78666713c8c95b8db998459810825d7d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/ChainScreen.cpp",
-          "version": "repo-file-v1:sha256:968cc2cdc2a6b1bf5f7d62a917dd4eaef770decb7cd66ff66592dd1f222ae9c5"
-        },
-        {
-          "resource": "repo://plugin/ui/views/PluginRoot.cpp",
-          "version": "repo-file-v1:sha256:5a374dae7ff516b6aa84a8512a717c651e0de5d3a53eea2a5ea765a46d0ef3ab"
-        }
-      ]
-    },
-    {
-      "id": "claim_a79ce04c3870479f8812b1855e69d653",
-      "statement": "Testbed scenarios for the node view (scenarios.json, as of the 2026-10-17 bug-batch closeout, commits 0cb035e–22bbaf6): node-main (3-block left lane — compressor selected, chorus, insert — seeds \"localStorage\": {\"t3k.nodeView\": \"true\"}), node-toggle-live (batch 2, click-imitated gallery→node toggle + strip-knob survival), FIVE batch-3 driven scenarios — node-add-gap (add lands in the mid-lane gap, line stays continuous), node-remove, node-knob-change (knob turn + mode menu), node-drag-drop (cell drag & drop), node-switch-view (gallery↔node switching) — and TWO bug-batch scenarios: node-drag-multi (4-effect lane, four drags including a mid-drag dragStateForShot() \"active ghost=true\" state assert and an END-lane→cell-9 drop that Model::orderWith clamps to the lane tail) and node-add-far-slot (adding to an empty node far past the lane end; addIntoCell clamps at=jlimit(0,lane.size(),index) so the new block lands at the tail) — all click-imitated, all jassert-pass. Two landmines: (1) the seed value MUST be the string \"true\" — Host::seedPrefs does prefs.set(name, value.toString()) and a JSON bool becomes \"1\", which UiPrefs::getBool rejects (the signal line stayed invisible for the whole 2026-10-15 capture hunt until fixed); (2) UiTestbed --capture <outDir> <scenario> writes PNGs (--selftest does not), --capture auto-iterates all scenarios. The drives needed real plumbing: Knob::driveEmit (setValue is face-only; drives need the drag-path emit that fires onChange), Drive::dragTo (multi-point press/travel/release) for the cell drag, and MockBackend add/remove/setParam now mutate the chain so end-state asserts are real.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/Host.cpp",
-          "version": "repo-file-v1:sha256:1d0ed08c347a40949b0fdef7613a98d182d74fc3e9bad062c5bdc77f607e591f"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/fixtures/scenarios.json",
-          "version": "repo-file-v1:sha256:1e3309c05ebfcf25424c2b1fa6d1b1dbffcbfe2976878cb92c6208d7494c9947"
-        }
-      ]
-    },
-    {
-      "id": "claim_ca287ba78d4848d18998e22f2ac2e274",
-      "statement": "ContextMenu submenu placement is centered on the category row: openSubmenu computes y = rowBox.getCentreY() - menu->getHeight()/2 (with the x offset beside the parent) and clamps via Popover::placeAt; the 2026-11-28 centering fix (commit 5d7c6e4) requires the row box via overlay->getLocalArea(&row, row.getLocalBounds()) — getLocalArea(source, box) interprets box in the SOURCE component's local space, so passing the menu as source with a row-local box silently drops the row's within-menu offset and the content scale multiplies the error; a 16-assert selftest block across 4 DPI/scale configs is the regression guard.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:9fc678bfff45f4d6b165112f2ff13ae4baadfea2a4b76d5bf7a659c03ce13d3d"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:213ef50283edfaea1985a50d660dd34d15412e0c15a6cc2dbe17521df82c3fa0"
-        }
-      ]
-    },
-    {
-      "id": "claim_0a95d8b626b441b1ab5def4b31059951",
-      "statement": "MenuRow selection uses an explicit click-to-pin state machine (commit 214f151): clicking a category row pins it (persistent 0.12-alpha selected fill via MenuRow::setSelected), clicking the pinned row again releases, clicking another row MOVES the pin, hover is a no-op while pinned, and leaf pick / outside press / Esc / submenu onDismiss release the pin; the stuck-highlight root cause was MenuRow's mouseEnter/mouseExit overrides swallowing the juce::Button base pointer-state resets, fixed by driving paint ONLY from explicit hovered_/selected_ flags; the selftest gate reads pixels in-test because drive::click uses triggerClick(), which bypasses pointer state.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:9fc678bfff45f4d6b165112f2ff13ae4baadfea2a4b76d5bf7a659c03ce13d3d"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/MenuRow.cpp",
-          "version": "repo-file-v1:sha256:8bbf2177a2630126790b0d430426bf53159411f78f50e3c4e0fe39f4817c4b8d"
-        }
-      ]
-    },
-    {
-      "id": "claim_e54d8baf983546e9ac8e866d2109a3fa",
-      "statement": "Rack ReVerb's mode menu is an 8-family column layout: ContextMenu's Column struct + RowBox layout (plugin/ui/widgets/ContextMenu.h/.cpp) and NodeView::openModeMenu() render the 21 modes as side-by-side family columns — Room {0,15}, Plate {1,8}, Modal Plate {7,11,16,20}, Chamber {2,9}, Hall {5,10,17,18,19}, Cathedral {3,12}, Ambience {4,13}, Spring {6,14}; the menu opens from the mode bar and re-seeds the mode params on pick, and the 24k/Vint header buttons and the mode menu live in the strip header row. Studio Chorus uses the same family-column pattern with Digital/Analog/Studio FX columns (Studio FX bottomed by Flutter).",
+      "id": "claim_56aef98fbc984e76933e30a94ee2149c",
+      "statement": "Single-source strip spec law: each strip's knob specs, visual order, and tap-slot constants live in ONE spec header consumed by build/value-resync/grey-out/tap-hide (StudioDelayKnobSpecs.h: studioDelayStripSpecs(), studioDelayStripVisualOrder(), kStudioDelayTapSlot0); the bottom-row reset bug lesson: a resync path walking the RAW paramsFor order without the strip's re-seat made bottom-row knobs read/snap wrong values — resync must re-seat through the spec; the Duck-slot constant was removed when Duck went global (specs track live controls only).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
-          "version": "repo-file-v1:sha256:213ef50283edfaea1985a50d660dd34d15412e0c15a6cc2dbe17521df82c3fa0"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/ContextMenu.h",
-          "version": "repo-file-v1:sha256:715c14fd9a83e109ac898696153fe7d49e2b99664b68754a8daf69d1d98106ea"
-        }
-      ]
-    },
-    {
-      "id": "claim_cf28fbc7c4c644c6976a8ef33df80e0f",
-      "statement": "The 18-knob 2x9 strip layout (kMaxKnobs=18 for rackreverb and rackdelay, NodeView.cpp) places 9 knobs per row; the second-row vertical budget comes from the srStrip band condition in NodeView::resized() which must include the effect kind — 'rackreverb' was added to that condition (the row-2 clipping fix: knobs were created and positioned at 2x9 but the strip height only budgeted one row).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
-        }
-      ]
-    },
-    {
-      "id": "claim_e9a04eac585c4dfba08b1c60151490c5",
-      "statement": "Strip tap-button rows (Studio Delay T1-T4 = studioDelayTapA..D, RackDelay's 24k/Vint/T1/T2/T3/2x mode line, UniMod's Chor/Vib/Div-2/Fat) use the highlight-only presentation (plain labels, lit/unlit, no ': On/Off' suffixes — the Studio Delay buttons were converted to the RackDelay house style); layoutStripKnobs must position EVERY tap button — the UniMod branch positioned only tapA..C (TextButton* tbs[3]) so tapD rendered 0x0 (created but invisible), the bug class fixed by the 4-button overflow-wrap layout.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
-        }
-      ]
-    },
-    {
-      "id": "claim_df24173f2c2047ff98665143793ce304",
-      "statement": "Header latch buttons whose lit state reads a param the engine interprets inversely (Vint vs rate48) must write the complement on click (writeInv pattern) — writing the raw button state writes the already-held value in both directions (dead button; two instances shipped broken: RackDelay 24k and RackReverb 24k, both fixed); presentation differs by house (RackDelay Vint vintage-first = lit at boot, RackReverb Vint hi-fi-first) and the lit condition must always agree with the write direction, locked by the param-contract pins VintOffClickLandsHiFiSetWithKnobCoherence and Header24kClickFlipsRate48WithLitAndLatchCoherence because DspTests excludes GUI sources; display-only renames keep persisted identifiers (UniMod button reads Fat while the param stays uniModBig; Studio Chorus mode 6 displays Flutter with the int unchanged).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
-        },
-        {
-          "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
-        },
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
-        }
-      ]
-    },
-    {
-      "id": "claim_faa65a077e564e0aa013941f1882a369",
-      "statement": "StudioDelayKnobSpecs.h is the single source of truth for the Studio Delay node strip: studioDelayStripSpecs() (paramsFor entries permuted by studioDelayStripVisualOrder()) and kStudioDelayTapSlot0 (=18); consumed by the build path, the updateStripKnobValues resync, and the tap-hide/grey-out logic. The wave-4 global Duck REMOVED the kStudioDelayDuckSlot grey-out constant (Duck is live in all modes except Trance Gate). The bottom-row reset bug (values/readouts off by 1-2 slots + drag snap-back) was rooted in updateStripKnobValues walking the raw paramsFor order without the studioDelay re-seat (the build path was correct); the fix unified build/resync/grey-out/tap-hide on this one header. The gallery face was verified clean during the investigation (the stray knob sat past the paramsFor idx-10 slice at numParams_==10) and is pinned.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
@@ -193,40 +17,42 @@
       ]
     },
     {
-      "id": "claim_ff10201c8bf64d309133745597add530",
-      "statement": "Studio Delay strip layout: 21 slots, perRow 11 (two rows at default width); resized() supports full/mid/compact node layouts (captured via TileShot --dump --size); bbdDelay (tapeEcho) has a 6-col variant and compact mode is 4-col. Known PARKED items (flagged, deliberately not fixed): modeCombo_/modeCycle_ bounds checks missing; a pre-existing phantom-column quirk in the shared row-1 chain (fixing it would invalidate approved goldens); TileShot --strip teardown double-free (pre-existing, cosmetic); gallery tile faces lack resized() (overlap defect, parked).",
+      "id": "claim_5b502e662f0f4f51b5d63b5055a9f4e1",
+      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 (srStrip band condition must include the effect kind); Studio Chorus 2×7; June Chorus 7×2 (M1/M2 tap toggles); BbdDelay/TapeEcho 6-col; compact 4-col; all via resized() variants; snapshot harness TileShot --dump --size.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
-          "version": "repo-file-v1:sha256:68e9fbbd3ef2e1921ff2770b33a354fa451510cb88965614bd37741d0560ea66"
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         }
       ]
     },
     {
-      "id": "claim_5c3a27c67f104c1092ff87a53b0cb9cc",
-      "statement": "Studio Delay mode menu: four family headings — Digital / Motion / Analog / Texture (renamed from Mod/Duck in the texture-family wave; membership Digital {0,4,7,11,15}, Motion {1,8,13,14,17}, Analog {2,5,12,16,18}, Texture {3,6,9,10,19}) — display-only; the mode ints never shift (save-compat contract). Mode display names render from the effect's modeName(); the gallery tile faces (EffectTile) read it dynamically too, so the program's renames (Ghost→Drifter, Reverse Pitch→Bloom, Glossy Pitch→Lush, PhaserDDL→Phase, Quartz→Crystal, ChromeTape→Shiny Tape, PitchDuck→Grain Waver, BBDuck→BBD Squash, TapeDuck→Worn Tape, Sheen→Opto, HiFi→FET, Opto→Opto Tape) required no tile edits. Duck is live in ALL modes except Trance Gate (19, where Duck = gate depth): the grey-out was removed from NodeView (refreshModeLine/rebuildStripKnobs) and EffectTile (syncStudioDelayDuck). Knob name set (renamed): Feedback, Stereo Offset (formerly Width; own help key), Mod Depth, Mod Rate, Rep LPF, Rep HPF, Diffusion, Smear, Comp, Soft.",
+      "id": "claim_1e8315f684f548b288407c1488ac6eb5",
+      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson).",
       "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:26163138cdeee05af8e1666e5f7ac6d1bcbbaaa0efea30c3822df80fea55445a"
+          "version": "repo-file-v1:sha256:09bf551c80d72399d412365c11c72ca9772a0f60f4de07fc1d3a6b920a92cc49"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+        }
+      ]
+    },
+    {
+      "id": "claim_d30a6b6977cb4a2186265395e0a6247c",
+      "statement": "Parked known UI issues (deliberate): modeCombo_/modeCycle_ bounds missing; phantom-column quirk in the shared row-1 chain (fixing it invalidates approved goldens); gallery tile faces lack resized().",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

@@ -1,98 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c1f7d46f67315042b5626df82182b948812949146bfe6296ef3f22235db497e1",
+  "pageVersion": "sha256:c941f2a3e224606867c8fb9b7eef3174115b342b4914bf8089f161909fec4f3b",
   "claims": [
     {
-      "id": "claim_049183ba2b0c407b960f5441724fe8f5",
-      "statement": "StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror must match its field order exactly (mode is an int mid-struct; modRate is 0..1 normalised, NOT Hz) — a mismatched order silently mis-wires every knob; the zero-latency contract holds for all modes (causal delay lines + LCG noise-LFO + wobble + allpass diffusion, no look-ahead).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
-        },
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        }
-      ]
-    },
-    {
-      "id": "claim_f3c0f4da1b8146aabc00347128b5d287",
-      "statement": "StudioDelay (EffectKind::StudioDelay) is a 20-mode modelled studio delay (kNumModes=20, StudioDelay.h:142) in four families: Digital {0 Digital, 4 FET, 7 Bloom, 11 Opto, 15 Crystal}, Motion {1 Pitch, 8 Drifter, 13 Lush, 14 Phase, 17 Tremolo}, Analog {2 BBD, 5 Tape, 12 Shiny Tape, 16 Analog, 18 Opto Tape}, Texture {3 Grain Waver, 6 BBD Squash, 9 LoFi, 10 Worn Tape, 19 Trance Gate}. Mode display names are display-only — the mode INTs are the save-compat contract and never move (renames and menu regrouping never shift them). Per-mode laws are test-pinned contracts: AllModesAreBoundedAndFinite (studio_delay_tests.cpp:153) sweeps all 20 modes at 48 kHz with mod+density+ducking on asserting |out|<1e4; 60 TESTs in studio_delay_tests.cpp plus the StudioDelayAuditProbe bench harness pin the waves 0-7 program; inter-mode distinctness is MEASURED, not assumed (190-pair musical nrmsd matrix ≥ 0.05, family min ≥ 0.15, sustained-extreme ≥ 0.05).",
+      "id": "claim_ccd20b20e3ee4954893995819d7b9efd",
+      "statement": "Studio Delay: kNumModes = 20 (StudioDelay.h:142) with families Digital {0 Digital, 4 FET, 7 Bloom, 11 Opto, 15 Crystal}, Motion {1 Pitch, 8 Drifter, 13 Lush, 14 Phase, 17 Tremolo}, Analog {2 BBD, 5 Tape, 12 Shiny Tape, 16 Analog, 18 Opto Tape}, Texture {3 Grain Waver, 6 BBD Squash, 9 LoFi, 10 Worn Tape, 19 Trance Gate}; mode INTs are the save-compat contract (display renames never touch them); knob set Feedback, Stereo Offset (0=mono/0.5=unity/1=extended, w=2·width law shared with RackDelay), Mod Depth, Mod Rate, Rep LPF, Rep HPF, Diffusion, Smear, Comp, Soft.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
           "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_audit_probe.cpp",
-          "version": "repo-file-v1:sha256:6356226660b5fc5b29aa5c387030217954f1e4b856d6f83bd5c7711feae99ffd"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
-        }
-      ]
-    },
-    {
-      "id": "claim_de618009e0cc40f2870cc7102b484e2b",
-      "statement": "Biquad corner law (surviving): corner frequencies use w = 2.0*M_PI*f/sampleRate — the former pi*f/sr left all biquad modes one octave dark (-11.6 to -13.2 dB AT the designed corner; e.g. an 8 kHz peak measured -35.0 dB pre-fix). Companion rule (wave 5 lesson): peakCoefficients realised dB is (f,Q)-DEPENDENT — ×0.22..×2.46 vs nominal across Q=0.9..2.2, and a low-frequency/low-Q \"boost\" can INVERT to a cut; always measure realised filter gain (render-compare), never trust nominal coefficients when writing pins or tuning tone stages.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        }
-      ]
-    },
-    {
-      "id": "claim_09b4f634ae0c4086ab823e32c4ca9315",
-      "statement": "Stability rules (surviving, extended to compressor voices): every feedback loop stays below unity — feedback clamped to kMaxFeedback=0.9 (StudioDelay.h:162; clamped in setParams at StudioDelay.cpp:627), Schroeder allpass gains ≤ 0.98 (StudioDelay.cpp:109), tone cascade alpha = 1 - 0.1*toneDark stays gentle (an aggressive alpha ~0.475 hits ~5e-7 peak and turns Tone into a brick wall). Historical note superseded: the old Q-trim on modes 11/12/13 (clip slope Q=1.0×1.155=1.04>1 trimmed to 0.9) no longer applies — mode 11 is now an in-loop optical compressor voice; in-loop compressor stability is pinned by the rep5/rep1 < 0.8 rule at fb 0.9 (OptoTapeLoopStaysStableAtMaxFb, CompressorVoicesStayStableAtMaxFb).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        }
-      ]
-    },
-    {
-      "id": "claim_b7459c3a5da94694b4e1833de6c6668d",
-      "statement": "The tape clipper is the unity soft clip clipLut_[i] = tanh(1.5*t)/1.5 (built in prepare, StudioDelay.cpp:512; interpolated read at :400) — the former /tanh(1.5) normalisation added +4.4 dB of makeup (slope 1.657, history documented in the :509 comment) so fb=0.9 loops grew 1.32x per repeat; with the unity clip they decay strictly. Mode 12 Shiny Tape carries its own asymmetric chrome knee (+1.0/-0.8) from the wave-4 chrome pass — gloss shelf, bias-oscillator-leak ring-modulation scaled by (0.5+colorDrive), and rail soft-clip — all wet-side colouration (dry path untouched).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        }
-      ]
-    },
-    {
-      "id": "claim_29b1af077ec44f6789e9e56563ce4d8f",
-      "statement": "2026-12 correctness-wave facts that SURVIVE: noon transparency for Digital and Crystal (mode 15) via the half-wave alpha law (factory-preset echo-1 collapse alpha^13 0.513 -> 1.0); Tone revived in the modes where it was bit-inert (Tone=0 stays bit-transparent); BBD-family modes 2/3/6 carry the fc-proportional-to-1/T darkness law (bbdLawNorm_ pattern ported from Delay.cpp); P2 cutoff table fc(tone) = bright + (floor - bright)*tone (noons 4400-6600 Hz, floors 800-1200 Hz) preserving warm-family ordering. Audit-wave supersessions: always-on per-mode signature DSP (wave 1); continuous interpolated delay-line reads — integer-quantised taps caused periodic clickiness (wave-2 fix, conv-tanh amplitude precedent kept out of the timing path); real one-pole DC blocker replacing the former fake scalar (wave 0); resampler modes are {1 Pitch, 3 Grain Waver, 13 Lush} honoring Mod Rate while modes 16/17 stay resampler-free (wave 0).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
-        }
-      ]
-    },
-    {
-      "id": "claim_e688550be64d4cf68b03a13848d93386",
-      "statement": "Studio Delay UI (post-audit): the node strip carries T1-T4 tap buttons (params studioDelayTapA..D, highlight-only house style matching RackDelay) at 21 slots perRow 11 (two rows at default width); StudioDelayKnobSpecs.h is the SINGLE SOURCE OF TRUTH for the strip (studioDelayStripSpecs(), studioDelayStripVisualOrder(), kStudioDelayDuckSlot, kStudioDelayTapSlot0) consumed by the build path, the updateStripKnobValues resync, grey-out, and tap-hide — the bottom-row reset bug (values/readouts off-by-one + drag snap-back) was the resync walking the raw paramsFor order without the re-seat. Knob names (renamed set): Feedback, Stereo Offset (formerly Width; 0=mono, 0.5=unity, 1=extended, w=2*width law shared with RackDelay), Mod Depth, Mod Rate, Rep LPF (formerly EQ High — a non-constant per-mode repeat-LPF amount with fraction face), Rep HPF, Diffusion (formerly DIFF Amt), Smear (formerly DIFF Size), Comp (formerly Col Drive), Soft (formerly Col Age), plus Time/Density/Tone/Duck. Mode menu = four groups with renamed headings Digital / Motion / Analog / Texture (formerly Mod/Duck); display-only grouping never shifts the mode ints. Duck is LIVE in ALL modes except Trance Gate (19, where Duck = gate depth) — the grey-out was removed from the UI and tiles.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
@@ -101,8 +17,22 @@
       ]
     },
     {
-      "id": "claim_3f74a23cdbcf49a29b3da0ee8fe761b3",
-      "statement": "test/src/studio_delay_tests.cpp (60 TESTs, re-verified 2026-12-06) pins every wave 0-7 item with fails-pre-fix demonstrations: knob binding/liveness (StudioDelayKnobSpecs single source), per-mode signature-DSP distinctness, compressor-voice program-dependence + loop stability + wet-side-only tape stack, makeup transparency (CompressorMakeupLiftsHotWithoutTouchingQuiet: hot floors 0.24/0.36/0.34, quiet band [0.98,1.02]), global-Duck transparency at depth 0, display-name pins, bounded/family sweeps, and the StudioDelaySonicProbe material harness. Companion bench harness test/src/studio_delay_audit_probe.cpp: distinctness matrices, dirt ladder (strict x1.05 monotonicity), stability checks, and gallery-WAV renderers (dist-win/earcheck/*). Standing probe rule from this file's history: juce::AudioBuffer<float> is NOT zero-initialized — any test feeding an engine must write or zero every sample the engine will read.",
+      "id": "claim_460346063e7945eab3f3c0591a6cfd0e",
+      "statement": "Compressor voices: mode 4 FET generic FET law in-loop (parabolic JFET knee, downward-only, kSigFetThreshold=0.06, kSigFetRatio=12 squeeze ceiling ≈16.5 dB, kSigFetReleaseMs=120 — StudioDelay.h:286-290); modes 11+18 share the generic optical cell (kSigOptoDepth=0.5, kSigOptoReleaseMs=800 cell recovery — :623-625); mode 18 adds a wet-side-only tape stack at Tape strengths (own-knee core 1.7 vs Tape's 1.25, 3-LFO wow, bed 1.5e-4) after the loop write so loop gain ≤ 1 (stability pinned); makeup = engagement-memory wet·(1+k·env) k=0.6 matched across siblings (kSigFetMakeupK/kSigOptoMakeupK, :347/:640); quiet signals EXACTLY unity (detector gate n≤1→gr=1).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+        }
+      ]
+    },
+    {
+      "id": "claim_43eec1c038a94b588fbb5c6a33c89a80",
+      "statement": "Audit infrastructure: studio_delay_audit_probe.cpp renders the matrices, dirt ladder, stability checks, and gallery WAVs; 60 TESTs in studio_delay_tests.cpp incl. AllModesAreBoundedAndFinite (:153); fences = dirt ladder strict ×1.05 monotonic, 190-pair musical nrmsd ≥0.05 (family floors ≥0.15), and peakCoefficients realised dB is (f,Q)-dependent ×0.22…×2.46 so realised values must always be measured, never nominal; global Duck across all modes except Trance Gate 19 where Duck = gate depth.",
       "evidence": [
         {
           "resource": "repo://test/src/studio_delay_audit_probe.cpp",
@@ -113,10 +43,24 @@
           "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
         }
       ]
+    },
+    {
+      "id": "claim_174d52d0db304fb4ae044adafb72bda2",
+      "statement": "Standing rules the mode obeys: biquad corner w=2πf/sr; loops < unity (kMaxFeedback=0.9, allpass ≤0.98, gentle tone cascade); Params positional aggregate + ChainBlock mirror; unity tape soft-clip tanh(1.5t)/1.5 with mode 12's own asymmetric chrome knee +1.0/−0.8; BBD fc∝1/T; resampler modes {1,3,13}; continuous interpolated delay reads (integer-quantised taps caused the Wave-2 clickiness); real one-pole DC blocker; zero-latency contract.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

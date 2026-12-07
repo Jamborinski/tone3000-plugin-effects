@@ -2,110 +2,106 @@
 type: "Reference"
 title: "Audio path: chain domain, lanes, block types"
 openwiki_generated: true
+generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-07T04:14:01.544Z
 sources:
+  - id: openwiki-source-8037e2358a2c4f9b2c722a11
+    resource: repo://AGENTS.md
+  - id: openwiki-source-7bffef5a8b4bf505c090b70d
+    resource: repo://docs/agents/dsp-invariants.md
+  - id: openwiki-source-e2fb14576702431774114c7c
+    resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-1b69ab64c1d4a1a653d87502
     resource: repo://plugin/include/ChainDomain.h
+  - id: openwiki-source-bf96acd1df7b85a128b0bb8a
+    resource: repo://plugin/include/effects/compressor/Compressor.h
+  - id: openwiki-source-5723f435df85327cb6794590
+    resource: repo://plugin/include/effects/wave/Wave.h
   - id: openwiki-source-732fd101392931455320572e
     resource: repo://plugin/include/Processor.h
-  - id: openwiki-source-f34a3221e7d4d261ce33d341
-    resource: repo://plugin/include/RtWorkerPool.h
-  - id: openwiki-source-00b5c75e01afdd1121a90675
-    resource: repo://test/src/volume_tests.cpp
-  - id: openwiki-source-01eb32605666555598830605
-    resource: repo://test/src/wave_tests.cpp
-generated: { by: "pi", at: "2026-10-10T18:58:45.842Z" }
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-906b35776f47040ec6806bce
+    resource: repo://plugin/src/ProcessorState.cpp
+  - id: openwiki-source-e592877ce1adba0c2539910f
+    resource: repo://plugin/ui/NativeUi.cmake
 ---
-
 
 # Audio path: chain domain, lanes, block types
 
 TONE3000 processes a user-built chain of blocks (NAM models, impulse
-responses, inserts, and self-contained effects) inside a **48 kHz chain
-domain** that is decoupled from the host's sample rate, on **left/right
-lanes** that a realtime **worker pool** forks and joins. The whole design is
-built around one contract: the plugin is **zero-latency** (or at worst the
-host-measurable latency it declares), with no hidden buffering.
+responses, inserts, and effects) in two parallel lanes — left and right —
+at a fixed internal chain rate. Everything below the host boundary runs in
+the chain domain; the host's own sample rate only matters at the edges.
 
-## The chain-domain boundary
+## Chain domain and resampling
 
-- `plugin/include/ChainDomain.h` fixes the base rate:
-  `kChainBaseSampleRate = 48000.0`. The effective chain rate is that times
-  the current oversampling factor
-  (`TONE3000Processor::chainSampleRate`).
-- The boundary resampler is a **stereo Lanczos (filter size 12)**
-  `dsp::ResamplingContainer<float, 2, 12>` — "only instantiated when the
-  host rate differs from 48 kHz". At 48 kHz hosts the boundary is a
-  passthrough, so the chain sees exactly the host stream.
-- The boundary + oversampler latency is reported to the host explicitly
-  (`Processor.h:~1042`, "Reports boundary + pitch shift latency to the
-  host, message thread"), and the powered-off plugin "stays bit-exact and
-  zero-latency".
-- The boundary is a fixed 2-channel container; a mono host buffer gets a
-  second silent channel handed to it (`Processor.h:1046–1047`).
+The chain runs at a fixed **48 kHz base rate**: `kChainBaseSampleRate =
+48000.0` in `plugin/include/ChainDomain.h`. The processor's effective chain
+rate is that base times the current oversampling factor
+(`TONE3000Processor::chainSampleRate`), and the host sample rate is
+re-sampled at the chain boundary with a Lanczos-12 resampler. All per-mode
+effect DSP therefore sees 48 kHz (or the oversampled rate) regardless of
+what the host runs at.
 
-## Oversampling
+The oversampler is min-phase with factor-1 passthrough: changing the factor
+never silently shifts phase beyond what the declared PDC covers.
 
-`ChainOversampler.h` sits between the boundary and the chain stage. Its
-factor atomic makes the oversampling factor switchable per callback, with
-**factor 1 = transparent passthrough**. The oversampler is min-phase and
-contributes **no PDC change** — the PDC guarantee holds for every
-supported rate.
+## Lanes and block types
 
-## Chain blocks and lanes
+Each lane is a sequence of `ChainBlock`s of four kinds — **Nam** (neural amp
+model), **IR** (impulse response), **Insert**, and **Effect** — each tagged
+with its `ChainSide`. `plugin/src/ProcessorChain.cpp` builds and processes
+the lanes; `plugin/include/ChainBlock.h` defines the block types and the
+per-effect param funnels.
 
-`plugin/include/ChainBlock.h` defines the block universe:
+## Zero latency is a hard invariant
 
-- `enum class ChainBlockType { NAM, IR, INSERT, EFFECT }`
-- `enum class EffectKind { Delay, Chorus, Tremolo, Compressor, Reverb,
-  Convolution, Wave, Volume }` (Wave = 440 Hz tone generator, Volume = ±24 dB output gain, commit 6813cb5)
-- `enum class ChainSide { Left, Right }` — each lane is a parallel,
-  independent chain (A/B) sharing the same block layout.
-- `kMinLaneSlots = 5`: an empty lane displays 5 empty slots and
-  `insertCount == max(kMinLaneSlots - toneCount, 1)` is an enforced
-  invariant.
-- `kWetFadeSeconds = 0.025` — block swaps, model downloads and preset
-  splices are crossfaded with a 25 ms wet fade; `ProcessorChain.cpp`
-  performs "mute-splice over the wet fade" where no single block can fade
-  (e.g. removing a whole running chain).
+Zero-latency (PDC) applies to **all effects and all ports regardless of
+license** — no look-ahead anywhere in the audio path, and no oversampling
+introduced as a side effect of a port. Wet fades are 25 ms and are an
+*audibility* mechanism (splices), not a *latency* mechanism: no block ever
+buffers ahead of the host frame.
 
-### IR chunking law
+## Engine layout: host headers + include-at-end bodies
 
-`kIrConvolverMaxBlockSize = 256` caps the convolution block size: hosts
-above that get their stream split by `processConvolverInChunks()`
-(`ChainBlock.h:107–116`) into ≤256-frame chunks feeding the convolver, so
-the per-call cost of the JUCE convolver's non-uniform OLA tail is bounded.
-Hosts at or below the cap get exactly the raw block.
+Effect engines live per-effect under `plugin/include/effects/`. Each is a
+HOST class header that pulls in its per-mode engine bodies via `#include` at
+the file end — for example `effects/compressor/Compressor.h` includes the
+`compressor/{vca,tube,opto,fet,varimu}/` law bodies, and
+`effects/studioreverb/StudioReverb.h` pulls in `engine/SREngineCore` plus
+the config tables. `plugin/ui/NativeUi.cmake` adds ALL per-effect dirs to
+the include path so `ChainBlock.h`'s bare engine includes resolve in the UI
+build too.
 
-## Scheduling: RtWorkerPool
+## The restore-funnel law
 
-`plugin/include/RtWorkerPool.h` is the realtime fork/join pool:
+`prepare(sampleRate)` is idempotent and must NOT reset engine state. The
+processor restore path runs `setParams` THEN
+`prepareBlockForChainRate->prepare()` — so a `prepare()` that resets
+shape/phase/level/gate state would silently return restored state to
+defaults. Every engine follows this (documented per engine, e.g. Wave's
+`prepare` must not reset `shape_`/`phase_`/`level_`/`mode_`/`gate_`), and
+state-save-restore tests pin it.
 
-- The audio thread **forks** helper workers for (a) lane pairs and (b) NAM
-  phase groups; a lane job may fork its NAM block's phases, so the pool
-  supports **nesting depth 1**.
-- **Deadlock-free by construction**: "a joiner never parks, it claims and
-  runs its jobs inline" — if every worker is descheduled, the joiner steals
-  jobs back and the callback still finishes on time. The worker/joiner
-  race ("whoever wins runs the job") is the documented safety valve.
-- Workers run at **realtime priority** (or fall back to normal
-  highest-priority threads where RT start is refused), and, when the host
-  provides one, they **join the audio thread's workgroup context** —
-  re-joined from each worker loop whenever the host changes it (tokens are
-  thread-affine), keeping them off efficiency cores.
-- The state machine per worker: Free → Building → Armed → Claimed → Done,
-  with CAS transitions; wakeups are precise (workers advertise themselves
-  in a parked list), not broadcast.
+## House DSP rules that shape the path
 
-## Zero-latency / PDC invariants (contract)
+- The wet-path one-pole smoothing tau is **banned from feedback-loop
+  feeds** (loop-gain drift protection).
+- Every feedback loop must stay **below unity at small signal** in every
+  mode of every effect.
+- Regression pins must be demonstrated to fail against pre-fix code — a pin
+  that never saw red is not evidence.
 
-- The boundary engages **per host rate**, irrespective of chain contents —
-  a chain's presence never alters PDC.
-- A powered-off plugin is bit-exact and zero-latency
-  (`Processor.h:1125`).
-- The oversampler is min-phase with factor-1 passthrough: changing the
-  factor never silently shifts phase beyond what the declared PDC covers.
-- Wet fades are 25 ms and are an *audibility* mechanism (splices), not a
-  *latency* mechanism — no block ever buffers ahead of the host frame.
+## Params flow
+
+Params are positional engine aggregates mirrored in `ChainBlock`
+(`ChainBlock::<effect>Params()` funnels must match each engine's `Params`
+field order exactly — a mismatched order silently mis-wires every knob).
+UI faces read and write through `paramsFor()` against the same aggregates.
+The full wiring pipeline, face conversions, and persisted-state
+compatibility rules are documented on the
+<!-- openwiki: broken internal link [/openwiki/architecture/param-chain-wiring.md] link "/openwiki/architecture/param-chain-wiring.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+[param & chain wiring](/openwiki/architecture/param-chain-wiring.md) page.

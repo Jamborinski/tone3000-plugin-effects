@@ -1,70 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3398baa1439777d4b5478492d0a1aebdf8410983cbafa18cfb704ab705f02798",
+  "pageVersion": "sha256:daa06cf9b77dc3788802d6a546fb4216eda10d1f4d12c66296afa6bab5966a20",
   "claims": [
     {
-      "id": "claim_1dd06c20665f44a39e3b9c4a88b09a2c",
-      "statement": "Sidechain HP (scHp) is a 20-500 Hz log detector-only high-pass (min = Off, true bypass) that reuses the engine's existing sidechainHP atomic, applied before the multiband crossover in MULTIBAND. The 3-band post-EQ (eqLow/eqMid/eqHigh) is a low shelf 30-400 Hz / peaking 200 Hz-5 kHz (Q 0.5-4) / high shelf 2-16 kHz with ±12 dB gains, built from the SCFilters biquad designers (plugin/include/effects/studiocompressor/dsp/SCFilters.hpp, reached via StudioCompressor.h and the engine headers — the former vendor-prefixed spelling was genericized in the origin scrub, zero residual tokens in the effect tree), with a true noon bypass (biquads skipped when flat) and a click-free smoothed crossfade; it sits on the wet path after the per-mode level trim. Behavior unchanged by the rename (zero pins touched in scrub phases 1-2).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:dd91e1a2268bc3e0647d7b38624dd0f9d69249696c6d0447d1810f78c314ebf5"
-        }
-      ]
-    },
-    {
-      "id": "claim_03ef12b34b2944dbaafbdd4b61659c32",
-      "statement": "kModeTrimDb is an always-on per-mode output level normalization in the wrapper (applied at StudioCompressor.cpp:84/:96 with trimGain_.snap, smoothed on mode switch, snapped in prepare/reset): {OPTO -11.80, FET BLACK +23.80, VCA +6.64, BUS -5.16, FET BLUE +11.69, STUDIO VCA +3.05, DIGITAL +9.75, MULTIBAND +6.38} dB, measured from a 2 s reference at defaults where the raw engine spread was 35.6 dB (OPTO peak-clipping at +2.65 dBFS, FET BLACK -23.8 dB under). The gain is applied post-engine, pre-postEq; the engine DSP itself is untouched by the wrapper trim and by the scrub (naming-only). Post-trim default spread is < 0.2 dB across all 8 modes (pinned by StudioCompLevelTest).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:dd91e1a2268bc3e0647d7b38624dd0f9d69249696c6d0447d1810f78c314ebf5"
-        },
-        {
-          "resource": "repo://test/src/studio_comp_level_tests.cpp",
-          "version": "repo-file-v1:sha256:2ff418823904a1832c0713ac294ff5783dc7f305f77ca0a5c4c604a7a5aaa769"
-        }
-      ]
-    },
-    {
-      "id": "claim_9d74dcbb774441f481955a23a901afc8",
-      "statement": "Three test files cover the effect with 45 TESTs total (counts re-verified 2026-12-06): test/src/studio_compressor_tests.cpp (StudioCompressorTest, 33 TESTs: defaults bit-transparent, SC HP detector-only + parallel, EQ bands act / noon bit-bypass / no-click sweep / sample-rate change, zero-latency + pad-off tests, sag FET-law tests, OPTO OptoRatioRightEndIsOriginal bit-identity), test/src/studio_comp_probe_tests.cpp (StudioCompProbeTest, 11 TESTs: the 18-param live/inert matrix — 8 per-mode TESTs from the 2026-12-05 split wave), and test/src/studio_comp_level_tests.cpp (StudioCompLevelTest, 1 TEST: per-mode RMS/peak table, post-trim within ±3 dB of the mean). Knob-liveness coverage is the per-kind SweepKind*EveryParamIsLive tests from the T3K_SWEEP_KIND_TEST macro (all_params_sweep_tests.cpp), including SweepKindStudioCompressorEveryParamIsLive — see the dsp-test-suite page. Test-name strings referencing the engine's former vendor name were genericized in the scrub; no test counts changed.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/studio_comp_level_tests.cpp",
-          "version": "repo-file-v1:sha256:2ff418823904a1832c0713ac294ff5783dc7f305f77ca0a5c4c604a7a5aaa769"
-        },
-        {
-          "resource": "repo://test/src/studio_comp_probe_tests.cpp",
-          "version": "repo-file-v1:sha256:ff6c721076a193f64bd3979f9002dbcac66a7f56e00dfc2401344751b5f38b20"
-        },
-        {
-          "resource": "repo://test/src/studio_compressor_tests.cpp",
-          "version": "repo-file-v1:sha256:818a6984325ed2e6ccc8dbf130acbc92df251bca6f8a22ee5aaa47fac1ddbddb"
-        }
-      ]
-    },
-    {
-      "id": "claim_7510faf675b34e23ab9de147a49aa692",
-      "statement": "Sag (Params.sag, 0..1, default 0 = exact skip = bit-identical) is a gain-reduction-dependent gain droop applied post-trim pre-postEq in all 8 modes (droop at StudioCompressor.cpp:327-335: maxDroopDb = kSagMaxDb * sagAmount_, droopDb = maxDroopDb * clamp(grDb / kSagOnsetGrDb, 0, 1)), implementing the FET Compressor's program-dependent swell law: kSagMaxDb=3.0, kSagOnsetGrDb=12.0; grDb is the instantaneous engine gain reduction measured from in/out level followers (inLevel captured BEFORE engine_.processBlock because the buffer is processed in place). Follower attack/release time constants come from the FET Comp ladders kAttackMs = {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0} and kReleaseMs = {10, 25, 50, 100, 200, 400, 800}, indexed by atkRelIndexFromNorm. The Sag knob replaces Drive in the strip/tile UI (drive chain param retained at default); at sag>0 the droop is small in leveler-style modes (OPTO at default threshold has <1 dB GR). Distinct from the generic Compressor effect's fetSag param (renamed from fetTimeWarp in the scrub, with the dual-key persistence fallback — see presets-persistence).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
-          "version": "repo-file-v1:sha256:dac867a87ebb91b409cef5b40800741425e904790aa7bb9403c2c38b4a2bdf21"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:dd91e1a2268bc3e0647d7b38624dd0f9d69249696c6d0447d1810f78c314ebf5"
-        }
-      ]
-    },
-    {
-      "id": "claim_64841d2c1c8d463c8adf9555dda6dc80",
-      "statement": "Origin-scrub naming state for this effect (2026-12-06): the engine is described as a multi-character compressor DSP core — \"an eight-character studio compressor\" (StudioCompressor.h:13); \"MC\" in engine identifiers means multi-character, not a vendor product. DSP headers are SC*.hpp (SCFilters, SCCrossover, SCFastMath, SCOversampler, SCDenormals, SCSmoothed; macro prefix SC_HAS_SSE; constants kSCTwoPi/kSCPi). Zero residual vendor tokens in plugin/{src,include}/effects/studiocompressor/ and fetcompressor/. All renames were naming-only — zero behavior changes, zero pins touched, suite identical across phases 1-2.",
+      "id": "claim_eab7c763316f4c038ee7364375d1974e",
+      "statement": "EffectKind::StudioCompressor: \"MC\" = multi-character (eight-character studio compressor core, StudioCompressor.h:13), not a vendor product; engine headers are genericized SC*.hpp (SCFilters, SCCrossover, SCFastMath, SCOversampler, SCDenormals, SCSmoothed) with SC_HAS_SSE, kSCTwoPi/kSCPi; core in engine/MultiCompDSP.hpp; zero residual vendor tokens after the de-branding pass.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
@@ -75,10 +15,34 @@
           "version": "repo-file-v1:sha256:472060e35b57226c8465ac8e7db42343483966893e75aac8572b30f5cdcee90b"
         }
       ]
+    },
+    {
+      "id": "claim_557894f714bd4dd59ef77271d8f31388",
+      "statement": "Sag law: droopDb = kSagMaxDb(3.0)·sag·clamp(grDb/kSagOnsetGrDb(12.0),0,1), applied post-trim pre-postEq, GR from in/out followers with inLevel captured BEFORE the in-place processBlock; Sag replaces Drive in the UI; sidechain is HP 20-500 Hz detector-only; 3-band post-EQ (shelf 30-400 / peak 200Hz-5kHz Q0.5-4 / shelf 2-16k, ±12 dB) with noon bypass; 45 TESTs (33+11+1).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
+          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+        },
+        {
+          "resource": "repo://test/src/studio_compressor_tests.cpp",
+          "version": "repo-file-v1:sha256:818a6984325ed2e6ccc8dbf130acbc92df251bca6f8a22ee5aaa47fac1ddbddb"
+        }
+      ]
+    },
+    {
+      "id": "claim_ee056ff09813424283542348f324700d",
+      "statement": "kModeTrimDb per-mode output normalization {OPTO −11.80, FET BLACK +23.80, VCA +6.64, BUS −5.16, FET BLUE +11.69, STUDIO VCA +3.05, DIGITAL +9.75, MULTIBAND +6.38} — post-engine pre-postEq, smoothed; post-trim spread across modes < 0.2 dB.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
+          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

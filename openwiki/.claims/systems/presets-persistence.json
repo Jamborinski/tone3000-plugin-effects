@@ -1,42 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:024295b8c05afceddb1126b8db70f1acaa764ee90e96c4a1d238fed8736b4b60",
+  "pageVersion": "sha256:21a524c7f95772ca62df9eb904943bf33cb45abdc133751097d7b707432612f6",
   "claims": [
     {
-      "id": "claim_2e79f0d644c648b78ca40190d3145e2a",
-      "statement": "The .t3kpreset on-disk format (plugin/include/PresetFile.h, shared by PresetManager and tools/preset_tool.cpp — depends only on juce_core + juce_data_structures so the latter needs neither the processor nor NAM) has two framings read, one written: v2 = \"T3KH\" | int32 LE headerBytes | header ValueTree | body ValueTree; v1 (legacy) = \"T3KB\" | body ValueTree. The header is a tiny ValueTree (\"T3KPresetHeader\": id, name) so listing a preset folder reads a few hundred bytes per file instead of deserializing the megabytes of model bytes each body embeds; the body repeats id and name so a reader that only knows the body still has everything. Legacy files fall back to a full parse for their header fields; PresetManager rewrites them as v2 on their next save/rename. PresetFile::write() writes then renames, so a failure never clobbers the target.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/PresetFile.h",
-          "version": "repo-file-v1:sha256:6feaf3bff4bc4ade033e5bd8c735a3ce33636e7e60e314b27f1a913a9aaef334"
-        },
-        {
-          "resource": "repo://plugin/src/PresetFile.cpp",
-          "version": "repo-file-v1:sha256:6b34bb74739d529b3f8a1bb9300463b2cd067def7eca7c082bc0ee19f6ca716c"
-        }
-      ]
-    },
-    {
-      "id": "claim_980f1b48bc2c4aebaba9fb77c2e20ecd",
-      "statement": "UiPrefs gained the t3k.nodeView key (UiPrefs::kNodeView, UiPrefs.h:68) for the gallery|node view toggle in the 2026-10-17 node-view ticket. It is stored as a plain string round-tripped by UiPrefs::getBool (UiPrefs.cpp:33-37: \"true\" → true, \"false\" → false, anything else → the fallback), with PluginHeader seeding the toggle from prefs.getBool(UiPrefs::kNodeView, false) and the testbed seeding it via the fixture's \"localStorage\" block. Like all UiPrefs keys it lives in the shared prefs file, NOT in .t3kpreset bodies.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/services/UiPrefs.cpp",
-          "version": "repo-file-v1:sha256:5740953aab29cc3bce89ae4112fa301fa830619d07f8693794068deca9484c1c"
-        },
-        {
-          "resource": "repo://plugin/ui/services/UiPrefs.h",
-          "version": "repo-file-v1:sha256:8224dac6832cd9ad3951db18763994db78666713c8c95b8db998459810825d7d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/PluginHeader.cpp",
-          "version": "repo-file-v1:sha256:259a9371f64b3052c337684e953b15f41319019ebf061d3cd639738df5dc0fd0"
-        }
-      ]
-    },
-    {
-      "id": "claim_e3dd686033e0470f95c57a4ecc3f4ff5",
-      "statement": "Six factory presets were renamed in the origin scrub (2026-12-06) — display name AND filename, with preset IDS preserved so existing references keep loading: Bass Drive, Fullstack, Jazz Spread, Blues Drive, Boutique Crunch, Pitch Shift. FactoryPresetTest.ShippedPresetsAreSlimAndLoadOffline verifies the renamed set (green after the rename, zero pin changes). KNOWN STATE (not a defect): the embedded toneJson model metadata inside presets still contains brand strings (amp/model references) — deliberately parked pending a user ruling because scrubbing it risks breaking tone fetch/display.",
+      "id": "claim_378df33e39884564bfff7be53f163b62",
+      "statement": "Six factory presets renamed display+filename with ids preserved during the de-branding pass: current names Bass Drive, Fullstack, Jazz Spread, Blues Drive, Boutique Crunch, Pitch Shift (former vendor names not restated — brand-free wiki law); gated by FactoryPresetTest.ShippedPresetsAreSlimAndLoadOffline (must stay slim and load fully offline).",
       "evidence": [
         {
           "resource": "repo://plugin/include/PresetStore.h",
@@ -49,8 +17,8 @@
       ]
     },
     {
-      "id": "claim_a132e0fd9ba54329a9724e0bd7389d3a",
-      "statement": "Persisted block state uses a DUAL-KEY FALLBACK precedent for renamed params (ProcessorState.cpp:1037-1041): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) followed by juce::jlimit(FetCompressor::kMinParam, kMaxParam, ...) — so legacy host projects and preset snapshots written before the fetTimeWarp→fetSag rename (2026-12-06, naming-only) still load, and new writes use the new key. This is the standing pattern for any future param rename: write new key, read new-then-old, keep the value range identical. Related save-compat rule: StudioDelay mode INTs are the contract and never move (renames are display-only).",
+      "id": "claim_bad6044c077a4147a0c6c48c61857828",
+      "statement": "Dual-key persistence fallback law for param renames (ProcessorState.cpp:1037-1041): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) — write the new key, read new-then-old with the same range so old preset files still load; the lfoWave rename followed the same pattern.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
@@ -59,26 +27,26 @@
       ]
     },
     {
-      "id": "claim_55708438bfb44014addcf678ea38acb4",
-      "statement": "Test fixtures renamed in the origin scrub (2026-12-06), tracked in test/files/: syn20-amp-c1/c2.nam → testamp-c1.nam/testamp-c2.nam (neutral NAM amp captures) and em240-gold-plate-5s.wav → goldfoil-plate-5s.wav (neutral plate IR). Inbound refs updated in lockstep: state_size_tests.cpp (:276-277,369,377-378), convolution_reverb_tests.cpp (:1475,1481-1486 — LoadEm240RefIr→LoadGoldFoilRefIr; the helper was dead at HEAD), budget_convolver_cost_tests.cpp (:29). NOTE: research/ir-refs/ BATCH-REPORT docs are tracked but the IR capture directories themselves (e.g. EMT140/) are gitignored local material — the fresh-clone gap is known and flagged for user ruling.",
+      "id": "claim_2d61ee3ce8724c529c549fbbac6df4d1",
+      "statement": "KNOWN STATE (parked user decision): factory presets' embedded toneJson model metadata still contains brand strings — scrubbing risks tone fetch/display; the a2-* test fixtures' amp-metadata is the same class. State size is guarded by test/src/state_size_tests.cpp; presets are plain files named after the preset (README.md:25) stored via plugin/include/PresetStore.h.",
       "evidence": [
         {
-          "resource": "repo://test/files/goldfoil-plate-5s.wav",
-          "version": "repo-file-v1:sha256:2d6d02ad974b22dc0377e3e55aeb2c119f646249ffb19be67b58d5226d771b12"
+          "resource": "repo://README.md",
+          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
         },
         {
-          "resource": "repo://test/files/testamp-c1.nam",
-          "version": "repo-file-v1:sha256:c1545a69c1464695f1f783082a833e9e63497f2852cd5a699a05ef074eedef32"
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
         },
         {
-          "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:a22ee6ddc560482bf2bca7f56ac0bca4ae47ede04f0400b35aaeeec67989435f"
+          "resource": "repo://test/src/state_size_tests.cpp",
+          "version": "repo-file-v1:sha256:71fb94fa87d8427b2fd75e04f8b162aded63a9edcdb3f1569f567bcac4297ee8"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

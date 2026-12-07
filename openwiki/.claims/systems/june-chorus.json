@@ -1,81 +1,15 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1fa7bb381e6e99e32c98e58fe7152dc9e347e51c475732317e72cc07861879d1",
+  "pageVersion": "sha256:50480e21a5295d50278f4de2ef32ebe3b3734086bc6e8bcc642c38792f8698e0",
   "claims": [
     {
-      "id": "claim_1c8ee81acc714a46bb58c2c26521a2ea",
-      "statement": "June Chorus is a wet-only effect: process() replaces the buffer with the wet chorus sum and relies on the block's surrounding Mix/In/Out machinery to blend it against the dry copy (no internal dry+wet mix).",
+      "id": "claim_560f42e3150542839f9f56ca8d180e4b",
+      "statement": "EffectKind::JuneChorus is a dual-voice studio chorus (\"June-60\" internal designation): two independent voices, each a 7 ms base circular delay line read at a triangle-LFO-swept position with linear interpolation + integrated DC block then a 1-pole low-pass (cutoff⁴ rolloff); voice 1 at 0.5 Hz (L phase 1.0 / R 0.0), voice 2 at 0.83 Hz (L 0.0 / R 1.0), each gated by its own enable + DC block, summed into the wet at the 1.4 wet gain; process() replaces the buffer with the WET sum (no internal dry+wet mix) per the model-less wet-only contract.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L7-L38",
-          "version": "repo-lines-v1:sha256:700b04bf5fe4018ca7221fabe3f81701ffe4de8ab1fd6557efced2ccd2e2bff0:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmNmQ5ZWUwN2I2YTEzNWEzZTlmZjIzZWE0ODNjZGNiOGY4Y2MwMWIxNDkyNDdmZDRmZDcyNTIzNzRjNDI3MzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlZjM0OWIwMWRhOGIzMGM1NGNiZjE5ZGI5Y2MyOGYyOGZmMTc5YTA2ZjA0Y2QwNzI0MTE3OWNmYTEyOGE0NDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjNTMyYzhiYWU5YzExNzJkMjNiYmYyM2E4YzUzZWU2ZTA5ZmJhZmEwNzQyNDNlYzY4OTljY2M0Mzk3YzA4YWQifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_fa6d8ab610864664b9295ed0570678b1",
-      "statement": "Each chorus voice is an independent circular delay line read at a triangle-LFO-swept position with linear interpolation + integrated DC term, then a 1-pole low-pass with cutoff^4 rolloff, with a per-voice feedback tap and a per-voice DC block on the wet sum.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L78-L96",
-          "version": "repo-lines-v1:sha256:a2c931bfd340ae5ecc508e1225ad09a2ccb7d5d98a6f34f25f20ee7ab07db06c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzZDQ4ZGMzYWNiMjc4OGI5OGEwMTk0NTE5NDQwMTliYzkzNmE0ZTdkYTBlY2FkZDllOGRiMjBhMmViNTlmNWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlY2UwZmJmODdiMTliZWZkODU5NmQ5YmM3YmQ1Yzg2YTRlOWJlYTUzN2E5ODg0YWZkNTA2ZjdkYzY4NzVkY2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3MTQ2YWMyNzNkMzBiYzBiZjJlN2YzNmQ0NGU4ODQ4Y2U2M2I3MTg0ZDEwMDVhNGU0ZjYxNDQ1NTJjNWY0MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1ZGZjMzJhOTk2ZmMzMDhmYjczNWQ4Nzc3NWYwMzE1NmRlNDQ0M2U4MmIyMmZhOTE1MWVlOGM1MjBmNzhkOTcifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_b9c62e1045054aa3a0984b3bd3c3a56f",
-      "statement": "The engine runs the voice pair per channel side (voices_[side][voice]): side 0 = the L LFO phases (c1 1.0 / c2 0.0) and side 1 = the R phases (c1 0.0 / c2 1.0); the opposite LFO phases between the two stereo-chain lanes are the stereo width.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L110-L118",
-          "version": "repo-lines-v1:sha256:635f0bc2db1f5b1a9ccb1591c91336ebc854c45d89f7dc19965b8e7e399c0db8:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGMyNjMzMDNlYWRlOGNiNzQ5MTA1NDRiNDUzYTRhZWIxMzVhODk3MWFhOWZmN2IwOWZiYmJkMjZjYjdmM2E0MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY1ZGYzMmQzNWI0NjJjMTYzMWMzNTRjNTg3MzAyYjE0YWJlNWUzOGU2MTQyNGZmNGNmZmIyYjk0NzRjMTlkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDhmYmI5ZmU3YzhhNTliMWEzZDg2ZjU3ZDExZWJiMGEwZWVmNjUwNTI5YTVmNGQ5OTliNGM4YzIxMDU5NDNmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDhlZGU1M2M3OWI0YjY4N2E0YzJkNmJhOTNjMmFlNjc3ZDRkNjE1YjY5NTM3MmQ5MjFmMjVjYzYyMGU2ZGIxMCJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_b9ea62ea349843599ab51890e62a846f",
-      "statement": "JuneChorus::Params holds 13 normalised 0..1 fields: two voice enables (chorus1Enable/chorus2Enable, the M1/M2 toggles) plus 11 knob params (c1Rate, c2Rate, c1Time, c2Time, c1Tone, c2Tone, c1Level, c2Level, depth, feedback, width).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L41-L55",
-          "version": "repo-lines-v1:sha256:b634a445dc0c7ceca3024c4070f2e6fd8c6d169e1eee7ec219039fd297a4402d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3MmE0MjkzODJiMmUxNDcxOGUwZTM3YjA1NzBhOGExNzAyOTkxZmNkODQ5OGNkODQwNjBhOGJmNGYwNTAxN2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxZTRhZjczODQyNzhjMjk1ZWNlYTUyNDUzMWRmMThjZjI5ZWM3YzIzNThhOGI2OTU3NWQ1Y2FmNWY2NjZiOTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0N2VlZWNkZDI2ZmIwYmE1MjFiY2ViZTY1NDIzYmZjMjRkMTY3ZTYwNGIxNDA3NTg5OWVjMDAxZmI4ZGQxOGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlMjAyNzM2NmQwZDNiYTM0MDA2MDYwMmM2NjkzMThmYzhmMGEyMDliZDUxZDg1N2Y5MDFhYTlmMzc0ZTFlMzEifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_6d69b8d76712458686a9ef640ef5639c",
-      "statement": "The per-voice Time law is timeMs = 1.0 + time*(120/7) giving 7.0 ms at the 0.35 default, and the delay lines are preallocated for kMaxDelayMs = 20 ms in prepare() so the Time knob never reallocates.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L96-L102",
-          "version": "repo-lines-v1:sha256:255cf3dbedbaa6fc760e80c642f638a6a1a3bcd966f510bbb0d448948af44d5b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGVjZTBmYmY4N2IxOWJlZmQ4NTk2ZDliYzdiZDVjODZhNGU5YmVhNTM3YTk4ODRhZmQ1MDZmN2RjNjg3NWRjYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2MyMGJhMDAzNThjNzNjYzZkZjk4ODBkMDc5ZGVlOWUzMDZmYWRjNGU3ZmI0NTM4YTczOTBlMDdlMTFlMTEwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmJhZDBkMDE0MjljYzU4M2Y0YzBiYzE4YjY4YzNiYWQyNzE3ZjczNTc3Y2U4NDVmNTYxMzNmYWE1ZTJiMmE2MyJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_7e1f0317e77d46f3ae4f834505dbf7bc",
-      "statement": "setParams() writes only targets and process() converges the smoothed control values per sample with a 5 ms first-order lag (smoothRate_ = 1 - exp(-1/(tau*sr))); at steady state the smoothed values equal the targets so the tonal character is bit-identical to the unsmoothed path, which removes the Tone-drag click.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L124-L138",
-          "version": "repo-lines-v1:sha256:0f86cefc1ccf3c2ffd72d78c9c834b3fd0e86d882f434d0367947a6b89589baa:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2YjUwOGVlZmY5ZDUyMmNlODBhZWNiNGM2NWFmMzA3YjlmMjYyMjIzNTcwOGZlOGUzYzBiYThhMzEyNGI3NGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM4ZmViNzMxZmNiZDQ5ZWNhMTBjODMwY2M4Nzg2ZmFkZjVjYmE5MmMzNTcwMmJiYWI2MzFmMWY4YTBmYmIzZGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg1Y2JiMTlhOTAxNTNiOTJkMjgyYjc3Y2ZkYWI0MmM2YjgxY2Q2MjI5ZmNkYjNiNzEyZmY4NGI3NDMwZmFlZjIifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_be6b67ce63c940d0b54f330f01387cea",
-      "statement": "The delay read index is modular-wrapped (readPos %= length; if (readPos < 0) readPos += length) so high Depth, which makes the LFO offset negative, can no longer read out of bounds and NaN-poison the block into silence.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp#L35-L45",
-          "version": "repo-lines-v1:sha256:ef3b62b0d6f34865a3885e7ee888c0bae06a95fce01fc485792b7a52eb57276b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyMjUyZmE4ZGY5MTA3NjcxN2Y2MDczNjdmMDJjMzRkMGUyYTgyYjJlZjMzZWMxYjU2YjE2OGNmZTcyMTVhZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiNTljMzI0ZTE2NmQyYmMzMDE5NTBjMmQ4ZGNkZWMxZDI2OTRlYzJkY2ZlMzIwNTM1MDgxZDI3NTczYWE5YjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmYjQ3MjFmZjc4Y2EyMDRkOWE0MTk4NjFiNmU2YzI2ZGFhYWUzMDZlNzg3MGQ1YWUyOWQxMmYzOTA4NTk4YTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlZGQ4MGEyNjg0NWMzMDFlN2Q2OWM2Mjk2Mjk0NDMyNDgwYzk1ZDUzNjE2ODQ1Y2NkYzdiZjY5ZmM0ZTQwMmMifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_9b8e3ba476e94d5eb433fff6f555d2d3",
-      "statement": "Width is a mid-side side gain g = 2*width applied after the chorus: g = 0 (width 0) is mono, g = 1 (width 0.5) is the stock chorus, and g = 2 (width 1) is an extended spread.",
-      "evidence": [
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+        },
         {
           "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
           "version": "repo-file-v1:sha256:653c1f622f7d34930a3a9f04132422e36f7e926d5165bb7003647391dc3451dd"
@@ -83,32 +17,42 @@
       ]
     },
     {
-      "id": "claim_b0da3361079e414a8402f0bd12abeab6",
-      "statement": "In the node strip, June Chorus keeps a dedicated 7-column x 2-row face (kMaxKnobs = 14) handled by the juneChorusStrip branch in layoutStripKnobs — the `(juneChorusStrip || bbdChorusStrip) && n == 14` case at NodeView.cpp:2891, placed before the generic n >= 12 / perRow=7 path — with the strip height grown by a juneBand so row 2 fits, and the M1/M2 voice toggles reusing the strip's tapA_/tapB_ buttons wired to chorus1Enable/chorus2Enable. It is no longer the ONLY multi-row face: later waves added per-kind strip layouts sharing the same machinery — BBD Chorus (shares the n == 14 branch), Studio Chorus (2x7), Studio Comp (2x9), Rack Reverb and Rack Delay (9 + 9 perRow branches), and Uni-Mod (2x6 with a 4-button toggle row for Chor/Vib, ÷2, Fat).",
+      "id": "claim_72d196ff6a0b4283af259b66157bb87b",
+      "statement": "Lane law (mirrors TapeEcho): a 2-channel buffer is the mono-chain mode — the engine is fed the channels' average through the LEFT voice pair and the result is written identically to both channels (mono never splits); a 1-channel buffer is a stereo-chain lane where setLane(lane) picks the L/R voice pair (side 0/1) so the two lanes get opposite LFO phases — that phase offset IS the stereo width; BbdChorus's width knob cites this JuneChorus M/S law (0 = mono, 0.5 = unity, 1 = extended).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
         }
       ]
     },
     {
-      "id": "claim_dc63403d529a4cd4ae4d4dc46d5bf499",
-      "statement": "June Chorus uses a dedicated Lucide June-60 icon (research/icons/juneChorus.svg + node/juneChorus.svg, generated into AudioIcons.h as kJuneChorus/kJuneChorusNode and mapped in AudioIcon.h) distinct from the generic chorus art.",
+      "id": "claim_a64c0f4c7f164f12af62cac2728b2e29",
+      "statement": "Params: 13 fields all stored normalised 0..1, except the LFO rates which are a straight Hz face (stored value IS the Hz, floored at 0.05) so defaults 0.5/0.83 sit exactly on the voice rates; voice 1 enable is chorus1Enable (0/1); threading: prepare() sizes delay lines, setParams() on the message thread under chainMutex precomputes LFO steps + enables, process() on the audio thread with zero allocation.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/core/AudioIcon.h",
-          "version": "repo-file-v1:sha256:a058065cb1bd1050d13f417a4ef1684280ee75c6a409833585a48c73d4c7cfb9"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+        }
+      ]
+    },
+    {
+      "id": "claim_58fbb5876921466091b442ae02f5dc21",
+      "statement": "UI: node strip 7×2 with M1/M2 toggles (tapA_/tapB_); icon research/icons/juneChorus.svg registered as kJuneChorus/kJuneChorusNode in AudioIcons.h; the JuneChorus tests live in test/src/rack_delay_tests.cpp (family JuneChorusTest, 3 TESTs, *Chorus* filter) — a historical home quirk.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/NativeUi.cmake",
+          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
         },
         {
-          "resource": "repo://research/icons/juneChorus.svg",
-          "version": "repo-file-v1:sha256:7824be771e4a4ab6efabb9c04802e49965bf1169a8d36ee1a078663cc234a784"
+          "resource": "repo://test/src/rack_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

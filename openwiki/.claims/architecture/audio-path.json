@@ -1,74 +1,108 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:49ae1e245204e8ece0f0c5c190cb27d9084191fbfa78f8054846372099370df7",
+  "pageVersion": "sha256:97ad13712ec30fb5825ad2f053da7b26f26a990b718d5de66328ae313ca95c93",
   "claims": [
     {
-      "id": "claim_85d7c01917814cdd8ed3b245b004829d",
-      "statement": "The block chains run in a 48 kHz chain domain: kChainBaseSampleRate = 48000.0 in ChainDomain.h, and the effective chain rate is that times the current oversampling factor (TONE3000Processor::chainSampleRate).",
+      "id": "claim_180d5e60bce344faa542719097888dfa",
+      "statement": "The chain runs in a 48 kHz chain domain: kChainBaseSampleRate = 48000.0 in ChainDomain.h; the effective chain rate is that times the current oversampling factor (TONE3000Processor::chainSampleRate); the host sample rate is re-sampled at the chain boundary with Lanczos-12. The chain is a left/right lane of ChainBlocks of four kinds — Nam, IR, Insert, Effect — each with a ChainSide.",
       "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        },
         {
           "resource": "repo://plugin/include/ChainDomain.h",
           "version": "repo-file-v1:sha256:47cc5bba96453593701e7eef7697e54a37ff0ebf2fab6bcfeb7921d3514b2808"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
         }
       ]
     },
     {
-      "id": "claim_910b1d604b3746ab89dcc14253b20691",
-      "statement": "The host-rate to chain-rate boundary is a stereo Lanczos resampler (filter size 12, dsp::ResamplingContainer<float,2,12>) that is only instantiated when the host rate differs from 48 kHz, so 48 kHz hosts see a passthrough.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainDomain.h",
-          "version": "repo-file-v1:sha256:47cc5bba96453593701e7eef7697e54a37ff0ebf2fab6bcfeb7921d3514b2808"
-        }
-      ]
-    },
-    {
-      "id": "claim_08d024a4de9d4b79a877c77af043ea52",
-      "statement": "Boundary plus oversampler/pitch-shift latency is reported to the host on the message thread; a powered-off plugin stays bit-exact and zero-latency; a mono host buffer gets a second silent channel since the boundary is a fixed 2-channel container.",
+      "id": "claim_f6db7b6e71ed408e912cab2348a8ae6f",
+      "statement": "The oversampler is min-phase with factor-1 passthrough: changing the factor never silently shifts phase beyond what the declared PDC covers. Wet fades are 25 ms and are an audibility mechanism (splices), not a latency mechanism — no block ever buffers ahead of the host frame.",
       "evidence": [
         {
           "resource": "repo://plugin/include/Processor.h",
-          "version": "repo-file-v1:sha256:314aa4f0cf5556e04d40c1710b8ffcfba1db28f8d3f2b1eaadfc70ab5eba66ec"
+          "version": "repo-file-v1:sha256:a0824ec2694331d2a9faf1eb4d3233e12e1cce2be825119da209a91ceb8e943f"
         }
       ]
     },
     {
-      "id": "claim_a75e2667417e4b0d839c1ea062ab59b6",
-      "statement": "RtWorkerPool is a realtime fork/join pool with nesting depth 1 (a lane job can fork its NAM block's phases); it is deadlock-free by construction because a joiner never parks — it claims and runs its jobs inline, stealing work back if every worker is descheduled or busy.",
+      "id": "claim_af9040005947489ea5f76a6f52fd74d0",
+      "statement": "Zero-latency (PDC) is a hard invariant for ALL effects and ALL ports regardless of port license — effects are causal with no look-ahead, and no oversampling is introduced as a port side effect.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/RtWorkerPool.h",
-          "version": "repo-file-v1:sha256:f59ec93376551f87ebfc10e0450f5db631d7303de36a6e6bfe9f8a79ee4f0eec"
-        }
-      ]
-    },
-    {
-      "id": "claim_2c3712e278af45d9b8ed0e16afcdc9fc",
-      "statement": "RtWorkerPool workers run at realtime priority (falling back to normal highest-priority threads if RT start is refused) and, when the host provides one, join the audio thread's workgroup context, re-joining whenever it changes (tokens are thread-affine) to stay off efficiency cores; wakeups are precise (parked workers advertise themselves), not broadcast.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/RtWorkerPool.h",
-          "version": "repo-file-v1:sha256:f59ec93376551f87ebfc10e0450f5db631d7303de36a6e6bfe9f8a79ee4f0eec"
-        }
-      ]
-    },
-    {
-      "id": "claim_9729e685aa3d47c99ba128ff68653643",
-      "statement": "Wave and Volume blocks spawn at 100% mix: the chain laws in wave_tests (wave tone 0.7071 RMS = level*shape*1.0 mix; the AllFiveShapesProduceToneAtFullLevel test pins waveMode=0 for the RMS check since the Burst default lowers the RMS) and volume_tests (-24/-12 dB = wet-only m^2) are stated for mix 1.0, and the faces carry no Mix/In/Out trio.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/volume_tests.cpp",
-          "version": "repo-file-v1:sha256:a4dd391b5c6613f7e8df826c8825c033e92186964a5665ffc45ae041d4e2095b"
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
         },
         {
-          "resource": "repo://test/src/wave_tests.cpp",
-          "version": "repo-file-v1:sha256:bc43a24ae8c72778179577eab5c9f96442ac449f24608fb65004b00fadeee9e4"
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
+        }
+      ]
+    },
+    {
+      "id": "claim_8782a8171f4e4788a590fade23e90581",
+      "statement": "Effect engines live per-effect under plugin/include/effects/, each a HOST class header pulling in its per-mode engine bodies via #include at the file end (e.g. effects/compressor/Compressor.h includes compressor/{vca,tube,opto,fet,varimu}/ law bodies; effects/studioreverb/StudioReverb.h pulls engine/SREngineCore + config tables); NativeUi.cmake adds ALL per-effect dirs to the include path so ChainBlock.h's bare engine includes resolve in the UI build.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        },
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        },
+        {
+          "resource": "repo://plugin/ui/NativeUi.cmake",
+          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
+        }
+      ]
+    },
+    {
+      "id": "claim_08f807c1d3d14a75a64e2719a4898b10",
+      "statement": "Restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset engine state — the processor restore path runs setParams THEN prepareBlockForChainRate->prepare(), so a prepare() that resets shape/phase/level/gate state would silently return restored state to defaults (documented per engine, e.g. Wave; pinned by state-save-restore tests).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/wave/Wave.h",
+          "version": "repo-file-v1:sha256:ccc5862b090d4504dcfa04a97a4efc8631d2dc15c1bddf0ffd90037ffeb14c7d"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+        }
+      ]
+    },
+    {
+      "id": "claim_75a42c92894545e5838f67089b215bd1",
+      "statement": "House DSP rules: the wet-path one-pole smoothing tau is banned from feedback-loop feeds; every feedback loop must stay below unity at small signal in every mode of every effect; regression pins must be demonstrated to fail against pre-fix code.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
+        }
+      ]
+    },
+    {
+      "id": "claim_c69484f462f643c78bcdfd1a82140e47",
+      "statement": "Params are positional engine aggregates mirrored in ChainBlock (ChainBlock::<effect>Params() funnels must match each engine's Params field order exactly — a mismatched order silently mis-wires every knob); UI faces read/write through paramsFor() against the same aggregates.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

@@ -1,86 +1,52 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:522881f5895677431a24ae3f6d1dee43058fd8a1bede9efa20ea4196c498d1d1",
+  "pageVersion": "sha256:5036f670383e1fd32a17bd6f501b192f2b7f94cc2d60dfed82e44f8271767bd4",
   "claims": [
     {
-      "id": "claim_4cc5497463c0422b9e600acc05fd53c5",
-      "statement": "Skewed knobs (decay, predelay) map host 0..1 values straight into dspFromHost without a rangeFrom01 pre-conversion; an earlier double conversion clamped the sweep to the range max across most of the knob. Measured 50% pins are Tight 1.932s/10.61ms, Normal 2.286s/14.14ms, Lush 5.468s/44.19ms, with endpoints 0.2s/0ms to 30s/250ms (Lush) and 10s/60ms (Tight).",
+      "id": "claim_fbafc6ae7d564f50b7d0504a19634ce4",
+      "statement": "Studio ReVerb is a 24-voice modelled reverb host split from its engine: SREngineCore/EngineConfigTables/ParamTables plus dsp/ and legacy/ subtrees; Params is a 13-parameter positional aggregate mirrored in ChainBlock (order = save-compat contract); SRVERB2 is the repo's own internal shorthand (\"Studio ReVerb 2\", SREngineCore.cpp) — kept, not a vendor token.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/studioreverb/StudioReVerb.cpp",
-          "version": "repo-file-v1:sha256:e1695423eb8fb3321fd727594d6c31d2144e50ee7597fa5abfbc70b72e96bf20"
+          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
+          "version": "repo-file-v1:sha256:3399ac6c2eb38cde669fb214dfc9fa6da068513a1984bb1e098bc31d9b5acb41"
         },
         {
-          "resource": "repo://plugin/src/effects/studioreverb/engine/ParamTables.hpp",
-          "version": "repo-file-v1:sha256:35a5df9c910ccd1fc0a1d041dccf1f1562a1656648ec9ae090be11530e594474"
+          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
+          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+        }
+      ]
+    },
+    {
+      "id": "claim_8cfb6772a6294fc1bd9e004b3458f726",
+      "statement": "Plate family runs the Dattorro plate algorithm (Dattorro 1997 — academic citation kept per the de-branding rulings), modified and restructured; PLT/DAT processDat + datApf live in plate/plate_engine.h behind the thin wrapper plate/types/Reverb_DAT.h with DatGuards pinned in test/src/dat_probe_tests.cpp; plate wave treatments carry the de-branded \"140 plate\" family naming (measurement provenance kept).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/reverb/plate/plate_engine.h",
+          "version": "repo-file-v1:sha256:b71bc466e8d788ce1ff8d206e4279e9043fdfec5d8da79b197df0a733ad57069"
         },
         {
-          "resource": "repo://test/src/studio_reverb_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:132f96143ebcf69853faf1504fe13bdf4387f56676ee8f6acf0abc73f5cd2cdc"
+          "resource": "repo://test/src/dat_probe_tests.cpp",
+          "version": "repo-file-v1:sha256:d25de9e0ad214a7757b0064448c64558324eabeb1deae1b2a6e09c0695222ef4"
         }
       ]
     },
     {
-      "id": "claim_f90689e8ad4645f787f54d7f58558d37",
-      "statement": "The engine (SREngineCore) is zero host latency: getLatencySamples()==0 and in-place process; processBlock clips input to 8192-sample blocks, which test renders must respect (mod-knob liveness needs 0.75s settle renders, kModRenderLen=36000).",
+      "id": "claim_dc15abc38a82438a8170c503026123d0",
+      "statement": "Fix-wave legacy-law re-derivation: PlateFamily/ReverbQuality/SpringCompare load local reference captures via T3K_REPO_DIR from research/ir-refs/ (gitignored local material — tests degrade gracefully when absent); PlateComb fingerprint pins at 1e-9; SpringCompare is a gross-regression guard, not a fingerprint.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/studioreverb/engine/SREngineCore.hpp",
-          "version": "repo-file-v1:sha256:c8d3998f50bcbe7947566da15a0bd07dab8d93937783a5b77e5b09193ddda3e9"
-        }
-      ]
-    },
-    {
-      "id": "claim_6d234a575f084698a15a719a1aa07450",
-      "statement": "The exhaustive sweep suite test/src/studio_reverb_sweep_tests.cpp renders all 24 voices x 3 space modes x 11 knobs and asserts KnobsAreLiveAndBounded (0/0.25/0.5/0.75/1 sweeps with a 1e-5 rel-L2 liveness margin and |x|<1.5 finiteness) plus TailDecaysAfterBurst, and all 151 tests pass.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/studio_reverb_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:132f96143ebcf69853faf1504fe13bdf4387f56676ee8f6acf0abc73f5cd2cdc"
-        }
-      ]
-    },
-    {
-      "id": "claim_1eb2092662c147d9b03c15502e3f377f",
-      "statement": "Mode smear is a per-voice delay-read wander applied by DattorroTank::setModeSmear (depth clamped 0..512 samples, rate 0.001..5 Hz, active only when depth > 1e-3), configured from kModeSmearByName in EngineConfigTables.cpp; it is engine calibration independent of the ModRate/ModDepth knobs, an unlisted name or depth 0 is bit-null (off), and SRVERB_MODESMEAR=\"depthSamp,rateHz\" overrides it for rebuild-free sweeps.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
-          "version": "repo-file-v1:sha256:822f28e87ac53f53fb57171954fbaeeb18b7b18f3ec7dfe366ecc1b00658cb9d"
+          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
+          "version": "repo-file-v1:sha256:3399ac6c2eb38cde669fb214dfc9fa6da068513a1984bb1e098bc31d9b5acb41"
         },
         {
-          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/DattorroTank.cpp",
-          "version": "repo-file-v1:sha256:406be25ce6dffc1ffd629359d63f350b0b028ed10d14c86f7baa4978c338a15a"
-        }
-      ]
-    },
-    {
-      "id": "claim_929b49aefb1d413f99d963c0998d8635",
-      "statement": "Voice 11 (Small Room) mode smear is intentionally disabled: kModeSmearByName {\"Small Drum Room\", {0.0f, 0.0f}} (was {300.0f, 2.5f}) — a user-approved calm-room product decision. The 300-sample @ 2.5 Hz wander read as 'wild' on bright tones (a 440 Hz cycle is ~109 samples, so ±300 samples is ±17 rad of phase modulation); measured spectral sidebands at 440 ± 2.5 Hz were 2.49x the carrier with smear on and 0.70x (unmodulated baseline) with it off. All other listed voices keep their anti-boing rows (Ambience {80, 2.5}, Vintage Gold Plate {40, 2.5}, Deep Blue Day {100, 2.0}).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/studioreverb/engine/EngineConfigTables.cpp",
-          "version": "repo-file-v1:sha256:822f28e87ac53f53fb57171954fbaeeb18b7b18f3ec7dfe366ecc1b00658cb9d"
-        },
-        {
-          "resource": "repo://test/src/studio_reverb_small_room_wild_tests.cpp",
-          "version": "repo-file-v1:sha256:19726928854165f8e1c39edc1687e0a1b95983265ff5dfeac9f4014776fd6f51"
-        }
-      ]
-    },
-    {
-      "id": "claim_51d76b3983944bb7855a396c1c79d017",
-      "statement": "The StudioReverbSmallRoomWild suite (test/src/studio_reverb_small_room_wild_tests.cpp, 4 tests) pins the diagnosis: AppPathLfoSwingMatchesDirectBlock (real app path processor → setBlockParam → render, LFO swing ~2e-9, calm), RestorePathLfoSwingIsCalm (~2.6e-9), NonModTailWobbleAtModZero (asserts spectral sideband/carrier ratio < 1.0 at 440 ± 2.5 Hz — the wobble is gone), and EngineParamVectorVoice11 (engine param vector matches the factory row + overrides).",
-      "evidence": [
-        {
-          "resource": "repo://test/src/studio_reverb_small_room_wild_tests.cpp",
-          "version": "repo-file-v1:sha256:19726928854165f8e1c39edc1687e0a1b95983265ff5dfeac9f4014776fd6f51"
+          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
+          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

@@ -1,144 +1,63 @@
 ---
 type: "Reference"
-title: "Windows release pipeline"
+title: "Windows release build"
 openwiki_generated: true
-sources:
-  - id: openwiki-source-bc80a91a0a263d4e447ce23f
-    resource: repo://.agents/skills/generate-windows-build/SKILL.md
-  - id: openwiki-source-5f5b95b3d6a215fa02ceb945
-    resource: repo://.env.example
-  - id: openwiki-source-d44494ef3e497fea81240ef8
-    resource: repo://CMakeLists.txt
-  - id: openwiki-source-54aa3f4134fa6c214762f246
-    resource: repo://docs/agents/windows-build.md
-  - id: openwiki-source-2fd41bd6f4a339a3426f657d
-    resource: repo://plugin/include/effects/studiocompressor/engine/MultiCompBusLaw.hpp
-  - id: openwiki-source-fdb566c6afde59f98ce65e03
-    resource: repo://plugin/include/effects/studiocompressor/engine/MultiCompParams.hpp
-  - id: openwiki-source-88584cf10e435bc9ae271488
-    resource: repo://script/signing/sign-exe.sh
-  - id: openwiki-source-2e86156505dd09c0183e033d
-    resource: repo://script/win-standalone.sh
-  - id: openwiki-source-772b9af726ffc9290c13d3d6
-    resource: repo://test/src/studio_delay_audit_probe.cpp
-generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
+generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:03:07.360Z
+    at: 2026-12-07T04:14:01.544Z
+sources:
+  - id: openwiki-source-d44494ef3e497fea81240ef8
+    resource: repo://CMakeLists.txt
+  - id: openwiki-source-68a91a86c1b2c90f34fc15a2
+    resource: repo://dist-win/.http8799.pid
+  - id: openwiki-source-2e86156505dd09c0183e033d
+    resource: repo://script/win-standalone.sh
 ---
 
-# Windows release pipeline
+# Windows release build
 
-TONE3000 ships a standalone Windows `.exe` cross-compiled with MinGW (the
-shipped Windows build; native MSVC on Windows is a separate, untested path). On
-this box the cross-compile runs on a **standalone Linux machine (NOT WSL)**: the
-system MinGW is `/usr/bin/x86_64-w64-mingw32-g++`. The single source of truth for
-the full **build → stage → verify → host** flow is the repo skill
-`.agents/skills/generate-windows-build/SKILL.md` — read it before building.
-`docs/agents/windows-build.md` carries the deeper detail.
+MinGW cross-build of the standalone Windows exe, staged and delivered over
+the LAN. The whole flow is codified in the
+`generate-windows-build-and-host-via-lan` skill
+(`.agents/skills/generate-windows-build/SKILL.md`); the build itself is
+`script/win-standalone.sh`.
 
-## The build tree
+## The build
 
-`build-win/` is a pre-configured CMake build tree: `CMAKE_SYSTEM_NAME=Windows`,
-the **system** `x86_64-w64-mingw32-g++` (from `/usr/bin/`), Unix Makefiles,
-Release. A plain build just works:
+- Cross-compiles with MinGW via the root CMakeLists. Two MinGW patches and
+  the ccache hook there are **load-bearing**: `T3K_MINGW_ASIO_SEH` (ASLR/SEH
+  fix), `T3K_MINGW_DWRITE_CRP` (DirectWrite CRP fix), and `T3K_USE_CCACHE`
+  (default ON; ccache as compiler launcher).
+- The script hardcodes `--parallel $(nproc)` — on a 32-core box that
+  violates the machine's `-j12` cap. Run it under `taskset -c 0-11` and
+  wrap with `timeout`. Incremental rebuilds for small TU changes land at
+  ~18 s; full builds are much longer.
+- The exe ships **unsigned** (`T3K_SIGN` off) — Windows SmartScreen will
+  warn; that is expected. Signing variables (`T3K_SIGN*`) live in
+  `.env.example` with machine-local keys.
 
-```bash
-cmake --build build-win --target TONE3000_Standalone   # also TONE3000_VST3
-# artifact: build-win/plugin/TONE3000_artefacts/Release/Standalone/TONE3000.exe
-```
+## Staging
 
-### Reconfigure if sources changed (the gotcha)
+Output stages into `dist-win/TONE3000-win-<timestamp>/`. **Preserve
+`dist-win/earcheck/`** (the gallery WAVs/PNGs) during any build work — the
+script may clean `dist-win/`, so back it up and restore if needed.
 
-A plain build does **NOT** pick up a new/removed `.cpp`/`.h` — the source list in
-`plugin/CMakeLists.txt` is evaluated at **configure** time. After adding or
-removing an effect, reconfigure first (fast, reuses the cached toolchain — no
-re-download):
+## LAN delivery
 
-```bash
-cmake -S . -B build-win
-```
+A detached `python http.server` on **port 8799** serves `dist-win/`; the pid
+file is `dist-win/.http8799.pid`. Hard rules:
 
-Skip this only when you changed the *contents* of existing files. When in doubt,
-run it — it's cheap.
+- **NEVER kill or restart the listener** — new build dirs are served
+  automatically the moment they appear.
+- The user downloads from a Windows machine over the LAN, so the URL is
+  `http://kubuntu-desk.local:8799/<tag>/TONE3000.exe` (or the IP
+  `192.168.50.114`) — **never** `localhost`.
+- Delivery report = build tag + exe URL + md5 + size + a `curl` 200 proof,
+  with listener and gallery status confirmed untouched.
 
-## The exe is self-contained (static MinGW runtime)
+## Verify after building
 
-Verify: `file` → `PE32+ executable … x86-64`; `objdump -x | grep 'DLL Name'` →
-only Windows API DLLs (kernel32, d3d11, dwmapi, …), **no** `libstdc++*`,
-`libgcc*`, or `libwinpthread*`.
-
-## Two configure-time patches — keep, never delete
-
-ROOT `CMakeLists.txt` carries two idempotent workarounds for MinGW:
-
-- **`T3K_MINGW_ASIO_SEH`** — the ASIO SDK's C-style SEH (`__try/__except`) is not
-  accepted in C++ under MinGW; it is patched to `if/else`
-  (`juce_audio_devices/asio/WINASIO.cpp`). ASIO cannot load without it.
-- **`T3K_MINGW_DWRITE_CRP`** — the MinGW DirectWrite header hides the 6-arg
-  `IDWriteFactory::CreateCustomRenderingParams` behind the interface's COM vtable;
-  the call is routed through the base interface (patched in
-  `juce_graphics/fonts/juce_DirectWriteTypeface.cpp`).
-
-Related MinGW constraint: its libstdc++ has **no** `std::tanhf`/`std::floorf` —
-the codebase uses `std::tanh(x)`/`std::floor(x)` with `float` args instead. A
-Windows-only build error `no matching function for 'tanhf'` is this.
-
-## ASIO is a hard requirement
-
-**ASIO is a HARD user requirement — never ship it off.** It is ON by default via
-JUCE's bundled ASIO SDK (no external SDK to install). If a build lost it, fix the
-build. Static proof it is compiled in:
-`strings TONE3000.exe | grep -i ASIOAudioIODevice`.
-
-## Build + stage (the helper script)
-
-```bash
-bash script/win-standalone.sh
-```
-
-It loads `.env`, builds `TONE3000_Standalone`, confirms the artifact + computes
-an md5, prints the git branch + HEAD for provenance, and stages the exe to
-`~/Downloads/TONE3000-win-<YYYYMMDD-HHMMSS>/TONE3000.exe` (**run-timestamp only**
-— never descriptive suffixes). On this standalone box there is no `/mnt/c`, so the
-script's Windows-Downloads glob finds nothing and it falls back to
-`$HOME/Downloads` — correct here (the WSL `T3K_STAGE_DIR` pin in
-`docs/agents/windows-build.md` does **not** apply). Signing is off by default
-(set `T3K_SIGN=1` only when asked). This is a full cross-compile (several minutes)
-— run it in the background.
-
-## Host via LAN
-
-This box is a standalone machine the user reaches over the LAN, so the download
-URL is `http://kubuntu-desk.local:<port>/TONE3000.exe` (LAN IP `192.168.50.114`)
-— **never** `localhost`. Serve the specific staging dir, **bounded** so it
-self-terminates (don't leave an unbounded server):
-
-```bash
-timeout 3600 python3 -m http.server 8765 --bind 0.0.0.0 --directory ~/Downloads/TONE3000-win-<TS>
-```
-
-- `--bind 0.0.0.0` is required for LAN reachability; run it in the background.
-- Reap stale `http.server`s first (prior runs leave 1h-bounded servers behind);
-  bracket the `.` in the pkill pattern so the kill's own command line doesn't
-  self-match.
-- Confirm reachability server-side: `curl -sI http://127.0.0.1:8765/TONE3000.exe`
-  → `200 OK` + a `Content-Length` (~38 MB).
-- **Display convention:** hand the user the LAN URL inside a fenced markdown code
-  block so the pi-web UI renders a copy button; keep the md5 / staged-path notes
-  as normal text outside the box.
-
-## Wine smoke test (launch-only)
-
-Launches the exe on the headless display with `wine64` under `Xvfb`/`xvfb-run`
-(this box has no GUI to leak onto — it's standalone):
-
-```bash
-WINEPREFIX=/tmp/wine-test WINEDEBUG=-all xvfb-run -a wine64 \
-  build-win/plugin/TONE3000_artefacts/Release/Standalone/TONE3000.exe
-```
-
-**exit 124 = success** (the app kept running and had to be SIGKILLed). An
-`ALSA … /dev/snd/seq … No such file` line is expected (no audio device) and
-graceful. Caveat: Wine has **no real ASIO driver** — this proves launch, not the
-ASIO dropdown entry; only real Windows verifies the combo.
+`file` the exe (PE32+ x86-64), md5sum the artifact, curl the hosted URL for
+a 200, and confirm the pid in `dist-win/.http8799.pid` still matches the
+running listener.

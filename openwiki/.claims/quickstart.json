@@ -1,272 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:37d35f4990797757200509c93dcf0eddac0caa8cb954f91c81d1c01f1e6bc1fc",
+  "pageVersion": "sha256:65a6d1d2a1a1dfab448a9002562fc6828515830d641c63b77fdd04224d52d6e4",
   "claims": [
     {
-      "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
-      "statement": "TONE3000 is a JUCE 9.0.3 audio plugin (VST3 / AU / CLAP / LV2 / Standalone) that loads Neural Amp Modeler (NAM) captures and impulse responses (IRs) plus a built-in effects suite (Delay/Chorus/Tremolo/Compressor/Reverb/Convolution/Spring Reverb — the measured-IR Spring Reverb block was re-added as a standalone EffectKind by the spring-reverb-block pass, 2026-11-21, after an earlier algorithmic spring-tank version was removed in 5caf8ab). The UI is native JUCE (plugin/ui, namespace t3k::ui) — no browser engine; the React/webview build was retired (plugin/docs/native-ui.md). NAM (NeuralAmpModelerCore) and its DSP dependency AudioDSPTools are in-tree under plugin/, hand-populated — Dependencies/ trees are load-bearing.",
-      "evidence": [
-        {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
-        },
-        {
-          "resource": "repo://plugin/ui/README.md",
-          "version": "repo-file-v1:sha256:d742ee56b96c581fac8edd239cdd2e9aaf6342bb2dbe45b59bc0cb268384f1f9"
-        }
-      ]
-    },
-    {
-      "id": "claim_dd80c8d99b8e4632add2c838c294ac2f",
-      "statement": "Build configuration is read at CMake configure time from the repo-root .env (and .env.local override, with the configure environment overriding both). The CMake-side cloud vars are baked into the generated T3kConfig.h (plugin/ui/NativeUi.cmake, starting from core/T3kConfig.h.in): T3K_PUBLISHABLE_KEY (required, = t3k_pub_..., the OAuth client_id for sign-in); T3K_API_DOMAIN (default https://www.tone3000.com) and T3K_UPDATE_NOTICE (default off). A .env change requires a reconfigure. Since the win-standalone staging pass (2026-10-14) .env.example also documents the Windows staging/signing vars read by script/win-standalone.sh and script/signing/*.sh: T3K_TOOLCHAIN, T3K_STAGE_DIR (auto-detected /mnt/c/Users/*/Downloads when unset), T3K_SIGNING_DIR, T3K_SIGN (0/1), T3K_SIGN_CERT, T3K_SIGN_PASS, T3K_SIGN_TS (default http://timestamp.sectigo.com), T3K_SIGN_VERIFY; signing keys themselves stay machine-local (gitignored, outside the repo).",
-      "evidence": [
-        {
-          "resource": "repo://.env.example",
-          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
-        },
-        {
-          "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
-        }
-      ]
-    },
-    {
-      "id": "claim_e8638358e6ed41aabde6eb48df3ca3ad",
-      "statement": "Root CMakeLists.txt declares the JUCE 9.0.3 project (C++20), adds the in-tree deps (JUCE via FetchContent, NeuralAmpModelerCore, AudioDSPTools, the googletest test dir), and — for MinGW Windows builds — carries TWO keep-protected patches: T3K_MINGW_DWRITE_CRP (DirectWrite CreateRectFontPalace workaround patch in JUCE) and T3K_MINGW_ASIO_SEH (ASIO SEH exception) — documented in docs/agents/windows-build.md; do not remove these lines.",
-      "evidence": [
-        {
-          "resource": "repo://CMakeLists.txt",
-          "version": "repo-file-v1:sha256:389c0c358ad3f396fec1703201d3399a5123b3fa09f88208edad655a197bf753"
-        }
-      ]
-    },
-    {
-      "id": "claim_f7a52aded7e04ee393277843e3791bcd",
-      "statement": "UI iteration uses the standalone testbed app (plugin/ui/testbed, target UiTestbed) rendering PluginRoot on a fixture-driven MockBackend + MockSession; modes include --scenario (live window), --selftest (unit tests + focus policy in a real window), --capture (2x PNG per scenario), --compare (before/after diff), --bench (CPU/memory phases). It is the acceptance path for UI changes: a green DspTests run does not prove the UI links; verify UI changes in the testbed or a GUI plugin build. -DT3K_BUILD_UI_TESTBED=ON wires --selftest into ctest.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/ui/README.md",
-          "version": "repo-file-v1:sha256:d742ee56b96c581fac8edd239cdd2e9aaf6342bb2dbe45b59bc0cb268384f1f9"
-        },
-        {
-          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:1a33bfca329021c5a74db49197aed914e0eda0176da3e5c9f8d4f18df1f6e143"
-        }
-      ]
-    },
-    {
-      "id": "claim_623f56b75c304049a70268e28d9df3cd",
-      "statement": "Per-repo rules for AI agents live in the repo-root AGENTS.md, an INDEX whose task-specific rules are in docs/agents/*.md: dsp-invariants.md (DSP engines), ui-wiring.md (params/knobs/chains), ir-reverb-training.md (reverb-vs-IR-reference protocol), audio-testing.md (the sonic MEASUREMENT protocol: click-index/jump metrics, comb & dropout laws, per-effect probe matrix, the hunt->measure->guard loop), windows-build.md (MinGW cross-build), linux-build-deep.md, merge-upstream.md, ui-snapshots.md (testbed/goldens). Per-mode DSP laws and every CONSIDERED & DECLINED item in dsp-invariants.md are user-eared contracts to preserve — never silently simplify a law back to a naive form. STANDING RULE (AGENTS.md hard-rules, added 2026-10-15 by user request): always MEASURE DSP changes sonically (probe/sweep tests in the real engine) before shipping — a metric ladder plus a user A/B beats an algebraic guess; the R2 Mod 'killed-the-clicks' decision (write-tau 80 ms) landed exactly this way. 2026-10-16 reverb-budget-quality-uplift pass (docs/tickets/reverb-budget-quality-uplift.md, now in docs/tickets/complete/): P0 pinned the per-mode CPU ceiling at 23 us/block@128 (Spring <= 46) in AGENTS.md + docs/agents/dsp-invariants.md; P1 built the six-mode baseline table vs reference IRs; P2 shipped Plate (1.15 lift / 0.965 ceiling), Room (kRoomWashRef 1.20), and Chamber (kChamberWashFrac 1.60) density uplifts, and DECLINED Spring/Hall/Digital in-family (P1 rows already inside/above their references); UI type chips renamed 140/RV1/DIG -> PLT/SPR/DAT.",
-      "evidence": [
-        {
-          "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
-        },
-        {
-          "resource": "repo://docs/agents/audio-testing.md",
-          "version": "repo-file-v1:sha256:835cf19370870ff97666c846ea4f795433941efbc2b3e9dc25513cbb75b173fd"
-        },
-        {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
-        }
-      ]
-    },
-    {
-      "id": "claim_e3513c1f05e44468a9f3c03288dc8d12",
-      "statement": "Windows deliverables are cross-built with MinGW in WSL and staged into TONE3000-win-YYYYMMDD-HHMMSS (run-timestamp folder only, no descriptive suffix, -2/-3 dedup) under a stage dir auto-detected from /mnt/c/Users/*/Downloads or set via T3K_STAGE_DIR in .env, by script/win-standalone.sh (the former scripts/win-standalone.sh, folded into script/ by the repo-organization reorg); ASIO is a hard dependency; the result is a self-contained PE32+ with no mingw shared-library dependencies (no libstdc++/libgcc/libwinpthread in the DLL import table), verified per docs/agents/windows-build.md. Optional Authenticode signing: with T3K_SIGN=1 in .env the staged exe is signed via osslsigncode from machine-local certs in T3K_SIGNING_DIR (keys never committed) and re-verified; the reusable scripts live in script/signing/.",
-      "evidence": [
-        {
-          "resource": "repo://.env.example",
-          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
-        },
-        {
-          "resource": "repo://docs/agents/windows-build.md",
-          "version": "repo-file-v1:sha256:eee6b940a1c2b1486ca5378503813954d2e4e31a03c32fcb9257886dfb92fcbb"
-        },
-        {
-          "resource": "repo://script/signing/sign-exe.sh",
-          "version": "repo-file-v1:sha256:68d2dfd483a2453c385b5db7c4b2c935f87facf000227150769f49ee67c3b46d"
-        },
-        {
-          "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
-        }
-      ]
-    },
-    {
-      "id": "claim_19705f55e7664ffc9c35ff7a5f86ac09",
-      "statement": "Porting-license rule (reworded 2026-10-20, commit 89afb4e, into the two-lane form): the VERBATIM lane — MIT-licensed or public-domain reference code IS portable, structure AND constants, with an attribution + license comment at the port site, order/arrangement restructured to repo style (no verbatim transcription); the MEASURE-DON'T-COPY lane — analyzed binaries, copyleft (GPL/LGPL/AGPL), and unlicensed references stay oracle-only: over the full domain, fit a cheap per-sample family of OURS, pin named constants (3–4 sig figs), and assert with a PLAIN tolerance (e.g. 'within 0.3 dB') that names no reference; the origin lives only in research/. The detailed rule text now lives in the GLOBAL machine AGENTS.md (~/.pi/agent/AGENTS.md, uncommitted) and is no longer duplicated in the repo AGENTS.md, whose hard rules keep the ZERO-latency decision (all ports, no oversampling), the model/subtype permissive rule, the standing sonic-MEASURE rule, and the 2026-10-20 JUCE 9.0.3 API-trap list. Zero-latency applies to ALL ports regardless of license.",
-      "evidence": [
-        {
-          "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
-        },
-        {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
-        }
-      ]
-    },
-    {
-      "id": "claim_aacff66ed2ef4db38407cb657337a0b8",
-      "statement": "Task routing for the Studio ReVerb block: params live in plugin/include/ChainBlock.h (EffectKind::StudioReverb, chain string \"studioreverb\", 13 param fields in StudioReverb::Params order), the engine in plugin/src/effects/studioreverb/ (StudioReVerb.cpp + engine/ SREngineCore/EngineConfigTables/ParamTables + dsp/ + legacy/), the UI in plugin/ui/views/gallery/EffectTile.cpp (2-row knob strip + mode combo + 3-state space cycle) and plugin/ui/views/nodeview/NodeView.cpp (strip), and the tests in test/src/studio_reverb*_tests.cpp.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
-        },
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:26163138cdeee05af8e1666e5f7ac6d1bcbbaaa0efea30c3822df80fea55445a"
-        }
-      ]
-    },
-    {
-      "id": "claim_bdd8ee37a2ea4e7ab732e483d1493d16",
-      "statement": "Tape Echo is a distinct effect kind (EffectKind::TapeEcho in plugin/include/ChainBlock.h): the engine lives in plugin/include/effects/tapeecho/TapeEcho.h with a parallel SpringReverb tank, and its params are wired through paramsFor() in plugin/ui/views/gallery/EffectParams.cpp (10-knob face plus node-strip params); the systems page /openwiki/systems/tape-echo.md documents the engine and integration.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
-        },
-        {
-          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:575508526cb7d7bf0702dacc3c92a78ac7a6f769298d54d36e24c47a3ee1c895"
-        },
-        {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:813227fe0bc7d2bc08c81bf7ea25ff8d4b1a4da35837d04bbac60266537c699c"
-        }
-      ]
-    },
-    {
-      "id": "claim_f573428ffdce4e80a5fffab76e471873",
-      "statement": "Task routing for the Rack ReVerb block: params live in plugin/include/ChainBlock.h (EffectKind::RackReverb, chain string \"rackreverb\", rackReverbParams() funnel), the engine in plugin/src/effects/rackreverb/ (RackReverb.cpp wrapper + reverbbuffer.{h,cpp} vendored/extended WetReverb core), the UI in plugin/ui/views/gallery/EffectTile.cpp (15-knob face + mode combo) and plugin/ui/views/nodeview/NodeView.cpp (18-knob 2x9 strip, 8-family column mode menu, 24k + Vint header buttons), and the tests in test/src/rack_reverb_tests.cpp (28 TESTs incl. the Header24kClickFlipsRate48WithLitAndLatchCoherence contract pin, NoiseFloorBlendIsLiveAtCoarseDetents, and the noise-off seed-invariance pin NoiseKnobOffGeneratesNoNoise) + test/src/reverb_mix_parity_tests.cpp. The systems page /openwiki/systems/rack-reverb.md documents the engine and integration.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
-        }
-      ]
-    },
-    {
-      "id": "claim_a91f7f5289e54f4ba14aabfdf885b91c",
-      "statement": "The per-effect engine list was extended across the 2026-12 passes with effects/rackreverb/RackReverb.h (21-mode algorithmic reverb on a vendored WetReverb 24 kHz/12-bit core), effects/junechorus/JuneChorus.h (dual-voice June-60 chorus), effects/chorus/StudioChorus.h (modulated-delay stereo chorus, now 10 distinct topologies with mode 6 displayed Flutter), effects/unimod/UniMod.h (clean-room grey-box ensemble-style opto phase modulation with the Fat toggle), and effects/bbdchorus/ (jpcima/ensemble-chorus BBD port); the NativeUi.cmake UI include path carries the per-effect dirs and the DspTests + testbed targets compile the engine sources directly. RackDelay (effects/rackdelay/) has three taps (T1/T2/T3), an 18-knob 2x9 layout with a 6-button mode line (24k/Vint/T1/T2/T3/2x), Time 2 default 513 ms (the 2026-12 defaults wave: base law lround(10+1490*p), T1 270/T2 513/T3 743 ms, Fb 30%, Depth 5%), and the vintage-first Vint latch (see /openwiki/systems/rack-delay.md).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:e6c2819f8926930c6861ef7dc0d7b8fa5c32331bda4cbc65508ddb4247d9ec91"
-        },
-        {
-          "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
-        }
-      ]
-    },
-    {
-      "id": "claim_def9856f0aac4a7895132ef7f1660031",
-      "statement": "Task routing for the June Chorus block: params live in plugin/include/ChainBlock.h (EffectKind::JuneChorus, chain string \"juneChorus\", 13 param fields in JuneChorus::Params order), the engine in plugin/src/effects/junechorus/JuneChorus.cpp (host header plugin/include/effects/junechorus/JuneChorus.h), the UI in plugin/ui/views/nodeview/NodeView.cpp (the 7x2 strip + M1/M2 tapA_/tapB_ toggles) and plugin/ui/views/gallery/EffectTile.cpp (gallery tile), the icon in research/icons/juneChorus.svg (AudioIcons.h kJuneChorus/kJuneChorusNode, mapped in AudioIcon.h), and the tests in test/src/rack_delay_tests.cpp (JuneChorusTest, *Chorus* filter). The systems page /openwiki/systems/june-chorus.md documents the engine and integration.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
-        },
-        {
-          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
-          "version": "repo-file-v1:sha256:653c1f622f7d34930a3a9f04132422e36f7e926d5165bb7003647391dc3451dd"
-        },
-        {
-          "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
-        }
-      ]
-    },
-    {
-      "id": "claim_fb4e73cda5ce4a67be9941601f1be878",
-      "statement": "Task routing for the Studio Chorus block: params live in plugin/include/ChainBlock.h (EffectKind::StudioChorus, chain string \"studioChorus\", 12 param fields in StudioChorus::Params order), the engine in plugin/src/effects/chorus/StudioChorus.cpp (host header plugin/include/effects/chorus/StudioChorus.h), the UI in plugin/ui/views/gallery/EffectTile.cpp (preset-loader mode combo) + EffectParams.cpp (log-scale faces for Rate/Tone/Delay/HPF) + plugin/ui/views/nodeview/NodeView.cpp (2x7 studioChorusStrip + the 3-column family mode menu with Flutter at the Studio FX bottom), the icon in AudioIcons.h (kCeChorus/kCeChorusNode, \"ce-chorus\"), and the tests in test/src/studio_chorus_tests.cpp (40 TESTs); the systems page /openwiki/systems/studio-chorus.md documents the engine and integration.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
-        },
-        {
-          "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp",
-          "version": "repo-file-v1:sha256:2f65dee763d78b92564f74040171e8009577a03934f106879aa7f7f96660c8cb"
-        },
-        {
-          "resource": "repo://test/src/studio_chorus_tests.cpp",
-          "version": "repo-file-v1:sha256:389ba8f1d08a5cf6ff6243bf58fb76a5ef22a8c1681ae09d820c4356091691b0"
-        }
-      ]
-    },
-    {
-      "id": "claim_6288242bf8d248dda171f91f00380017",
-      "statement": "Task routing for the UniMod block: params live in plugin/include/ChainBlock.h (EffectKind::UniMod, kind string \"uniMod\", uniMod* param fields incl. the uniModBig toggle displayed \"Fat\"), the engine in plugin/src/effects/unimod/UniMod.cpp (host header plugin/include/effects/unimod/UniMod.h), the UI in plugin/ui/views/nodeview/NodeView.cpp (2x6 knob strip + Chor/Vib/Div-2/Fat tap row) + EffectTile/EffectParams/AddMenuCategories (Modulation), the icons in research/icons/uni-mod.svg + node variant (AudioIcons.h), and the tests in test/src/uni_mod_tests.cpp (30 TESTs) + test/src/uni_mod_drama_probe.cpp (8 TESTs); the systems page /openwiki/systems/uni-mod.md documents the engine and integration.",
-      "evidence": [
-        {
-          "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:adf85be5c646d2452d30e99837dd0a351c13a3040ae3865b9cf9be11507c4f52"
-        }
-      ]
-    },
-    {
-      "id": "claim_66bba361cef14fcb91025132aa02bbb2",
-      "statement": "T-DAT-001 PLT engine (the Dattorro plate): plugin/include/effects/reverb/Reverb.h declares the class; the processDat body + datApf live in effects/reverb/plate/plate_engine.h, pulled in by the thin wrapper effects/reverb/plate/types/Reverb_DAT.h (engine/wrapper split after the per-mode split); suite DatGuards in test/src/dat_probe_tests.cpp. It follows the Dattorro plate algorithm (Dattorro 1997 — academic citation kept by user ruling), modified and restructured to repo style. The port-license rules themselves live in the two-lane form claim (VERBATIM vs MEASURE-DON'T-COPY lanes); zero-latency applies to all ports regardless of license.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:4a46c10b0dfcd74478037c453d2184c5d18afbc8007304d2481e373c923ac5bc"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/plate/plate_engine.h",
-          "version": "repo-file-v1:sha256:b71bc466e8d788ce1ff8d206e4279e9043fdfec5d8da79b197df0a733ad57069"
-        }
-      ]
-    },
-    {
-      "id": "claim_346fadff75d546b881cd00d721adb40e",
-      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter] with six modes: default = tiered LPT-sharded run (6 bins from measured per-test weights, benchmark/diagnostic tier excluded, silent-0 loud-fail, per-shard peak-RSS wall table), --quick, --bench, --known-bad (empty/graceful), --jobs N|auto, gtest-filter passthrough; each mode does configure-if-needed → cmake --build → runs build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources against test/files/ fixtures and pulls in plugin/ui core/Labels.cpp, NodeModel.cpp + ChainState.cpp, EffectParams.cpp — so a green DspTests does NOT prove the UI links (verify with the GUI target/testbed). Counts are LOWER-BOUND snapshots: 1024 (2d0de5b) → 1177 (3f497ad) → 1195 (317b10b) → 1215 (e47a718 sweep-split) → 1263 current (2026-12-06: audit program waves 0-7 + origin scrub; the binary lists 1316 across default+bench). Current effect-guard families: Rack Delay 71, Rack ReVerb 28, BBD Chorus 25, BBD Delay 35, Studio Chorus 40, UniMod 30 + drama probe 8, Studio Delay 60. The gtest silent-0 trap persists: a ',' filter list can run 0 tests with exit 0 — always confirm the 'Running N tests' line. Run under taskset -c 0-11 on the 32-core dev box.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
-        }
-      ]
-    },
-    {
-      "id": "claim_7c88c4c9a89d44eeb2614ae40b13f114",
-      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide) processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with host-rate re-sampling at the chain boundary (Lanczos-12); 25 EffectKinds (Delay…UniMod incl. SpringReverb, OceanReverb, FetCompressor, TapeEcho, RetroReverb). Zero-latency (PDC) is a hard invariant. Engines live per-effect under plugin/include/effects/, each a HOST class header pulling in per-mode engine bodies via #include at file end. Single-engine effects include wave/Wave.h, volume/Volume.h, bbd_delay/BbdDelay.h (modelled BBD analog delay), studio_delay/StudioDelay.h (20-mode modelled studio delay with in-loop compressor voices + engagement-memory makeup), overdrive/Overdrive.h (9-pedal drive/fuzz/booster, kNumModes=9), junechorus/JuneChorus.h, studioreverb/StudioReverb.h, unimod/UniMod.h, and the bbdchorus/ + rackdelay/ + rackreverb/ + tapeecho/ families. All engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset engine state (setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds. NativeUi.cmake adds ALL per-effect dirs to the include path so ChainBlock.h's bare engine includes resolve.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
-        },
-        {
-          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
-          "version": "repo-file-v1:sha256:f0c946f6c7f4c576ca315cb09fcd6fb8cc4a98173b722d04ee838ad8f6ea30c7"
-        },
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
-        }
-      ]
-    },
-    {
-      "id": "claim_0670c85cde714346ab177337b2ff86af",
-      "statement": "Top-level state at the 2026-12-06 closeout: DspTests default tier = 1263 tests; Studio Delay has 20 modes in four families (Digital/Motion/Analog/Texture) with in-loop compressor voices (mode 4 FET, modes 11+18 optical) and a global Duck; THIRD-PARTY-NOTICES.md exists at repo root (third-party attributions incl. a kept MIT block). research/ is GITIGNORED local material: the origin scrub moved provenance docs there (delay-modes.md, physical-stages-spec.md, studio-reverb-engine-investigation.md) and they are NOT in a fresh clone, while inbound refs (AGENTS.md, dsp-invariants.md, ChainBlock.h, EffectTile, tests) point at those paths — known gap flagged for user ruling (un-ignore vs restore vs leave). Git history was rewritten 2026-12-06 (filter-repo, authorized): origin-scrub tokens are zero across tree AND all history; branch refactor/repo-organization force-pushed to the gitea remote with ls-remote proof; the GitHub origin remote is configured but unreachable from this machine (push deferred). The 8799 LAN static server (dist-win) and its galleries remain up for user ear-checks.",
+      "id": "claim_3d2a7d4963474704966dbe9c53b815a3",
+      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 25 EffectKinds with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free (own identifiers like SRVERB2 and effect kind names are fine).",
       "evidence": [
         {
           "resource": "repo://README.md",
@@ -277,14 +15,46 @@
           "version": "repo-file-v1:sha256:66901d03bee599e8fae84f3e52d8aa8b1af71c1340048a87d9cfc812c07d0ed2"
         },
         {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        }
+      ]
+    },
+    {
+      "id": "claim_c5e82eebb9954396aecfc8a7f7fda379",
+      "statement": "Build/test/ship entry points with machine constraints: cmake --build with -j12 cap (never bare -j — 32× cc1plus OOM-kills the cgroup; win-standalone.sh hardcodes --parallel $(nproc) so run it under taskset -c 0-11); ./script/test-dsp.sh default tier 1263 TESTs across 6 shards, BENCHMARK tier opt-in via BENCHMARK_TESTS; Windows standalone ships via the generate-windows-build-and-host-via-lan flow (dist-win/TONE3000-win-<ts>/, fixed port 8799 detached http.server with pid file, never kill an existing listener, curl-verified direct exe link).",
+      "evidence": [
+        {
+          "resource": "repo://CMakeLists.txt",
+          "version": "repo-file-v1:sha256:389c0c358ad3f396fec1703201d3399a5123b3fa09f88208edad655a197bf753"
+        },
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        },
+        {
+          "resource": "repo://script/win-standalone.sh",
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+        }
+      ]
+    },
+    {
+      "id": "claim_d7fcbe481d8b4e1b93d1ed55c391db71",
+      "statement": "Environment: .env.example carries the cloud/staging vars — T3K_PUBLISHABLE_KEY (required OAuth client_id community key), T3K_API_DOMAIN (default https://www.tone3000.com), T3K_UPDATE_NOTICE (off; fetches /api/v1/plugin/version once at startup), Windows staging T3K_TOOLCHAIN/$HOME/buildkit, T3K_STAGE_DIR, T3K_SIGN* off.",
+      "evidence": [
+        {
+          "resource": "repo://.env.example",
+          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
+        },
+        {
+          "resource": "repo://README.md",
+          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:03:07.360Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

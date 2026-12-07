@@ -1,170 +1,88 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cf406538bcef3705f6cc5f2277dcded9188d1ef6cba2a45eec31a007b499062f",
+  "pageVersion": "sha256:9e311912ec812376e7743d97a1c65a2bc42aaa9a65d732a8898a0be97c256420",
   "claims": [
     {
-      "id": "claim_cc08603154a14728bc96d3506612971b",
-      "statement": "BbdDelay is a wet-only effect block: process() writes the delayed echo copy to the buffer (trimmed by kWetLevel) and the surrounding per-block Mix blends it against the dry signal.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L138-L141",
-          "version": "repo-lines-v1:sha256:d9ee369c05f25e50887686a71ac24a341e91f15561ba109e79ef6254941208cc:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZlOTRhMTg4YzUwZWUwYzMwYTM4MjRhYTI4Njk0MmFjOTE1ZjRmZWIxMGU0MjQzYmNhNTI0MDUzZjc5Mzk2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRmZDM4ZmY0Mjc2OGFjOGQxMjZkYzcxODI2ZTNkOWI5ZWZiZTJkZDE2N2E4NTQ5ZTY4ZWZlY2Y5OGE0M2Y1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZThiYzIwMzhiMzYzNDU5NDg5MWVlY2I1YTJjNDg5OTgzY2ZhNWZjZTE3OGE4YjM5ODZmZGRlNDY3ZDNjMTE2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM2ZDBiMDk2YTViOGE0MzVjZjcyODA3ZTgyNGJkYjhlNzliODM5NjMwYjIzMzkwZDczZjMwNzQ3OTgwNjI1NyJ9"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L253-L258",
-          "version": "repo-lines-v1:sha256:2aedaafd11b0c7d258fc391bf87b0ce86d4644f8fac6c636062a187b5282b8b4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZThiZWU2ZDhlOGI0ODBlZGJmMTgwOWIyMzI0MDc0YzIzMjllNmMyZjE2NDI3MjZlOWEyZWJkYWI0ZjljNWIyMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM2ZDkwMzkwNmNhMjhhNGU2ZmVmMWQ5NmY0MjgzMzM3YzMzMDU1ZmQ3OWJkNjI1OTE3MWU4NmM2YTJkMTBkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjEzNTRkNjY0NDgyYjk2YzBjOWYzYzI4NWVhYzdjYzU3YzQ5YzcxYmVlNzU0MzdiNWFhNTU4YzllNzljNzExYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTBiMzE1ZTAzM2ViNTBlOTQ3YzU0MjJkZWMzMmEwMjFlODc3NWIzZmQzYjIzNzYyMGJmNTk5NGIwZjljMGExYSJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_ece3657732b3471fb8c91173021236fc",
-      "statement": "The BBD core signal flow per sample per lane is: grain-scaled write allpass -> delay-line read through a 64-tap windowed-sinc fractional FIR (two pre-computed coefficient sets linearly blended by the fractional part, read-index centering offset 31) -> S&H grain hold at the virtual clock (kVirtualClockDiv = 4, a 12 kHz hold at 48 kHz) -> feedback tap scaled by the capped feedback gain (the S&H hold stays out of the loop) -> 16-entry monotonic RBJ Butterworth lowpass damper bank (tone = bank index) -> tanh soft-clip on the feedback path (dirt = drive) -> write-back with the grain-gated accumulating BBD noise -> wet output trimmed by kWetLevel (0.85) and clamped.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp",
-          "version": "repo-file-v1:sha256:c353c8964c38ea2b1a432a09230038e7d169e1ef6616d1567b9388795324c635"
-        },
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp",
-          "version": "repo-file-v1:sha256:6b8343c6b97d1f79f0e0391e4c9f5881d9fd86c7deb6c4749690ff4590a89fa5"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
-          "version": "repo-file-v1:sha256:6d9b7469dd0849f1c1d200fac38b0eebf8536546f65c33fecb94a1421d17dc26"
-        }
-      ]
-    },
-    {
-      "id": "claim_e327f3b253c04cec9538e8853cd5109c",
-      "statement": "The block exposes 8 user knobs over the mode int in Params: Time (0-2 s), Feedback (loop gain), Tone (damper-bank brightness), ModRate (wow rate + jitter density), Mod (warble depth), Width (Haas lane offset), Grain (allpass + S&H + noise gate), and Dirt (soft-clip drive).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L118-L128",
-          "version": "repo-lines-v1:sha256:c0b659e090970f8d9ab00a9eb5557cc676c2773e371862ec5b88047ea0bbe665:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTY3MzVkY2JmNjAyYTEzNWU0ZTAzOWNjNjgwNTdkZWQ0NmQ4NjQ2NWU0OTVmNTAyZThlYTYxZTVjYTM4OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOWNlYmM5MjY5ODE4NTdiNzc2NGUwNmFmZDc5MDNlNWM5NGFjNmQ4Yzc0MDMwMDM3M2Y2YWQ2NzlkNDQzOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkZTU5NGE5NWJhMDNkMjI3MDEwZWIxM2E3MDI3MWNlMTNmMzdhNWJhZWM1MjhhMWM0NjJhZTYwMDQwNDllZGEifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_28e7afdc87b240a9b68df9e29d4fd8b4",
-      "statement": "The feedback loop gain is hard-capped at 0.99 (the 0-100% knob maps linearly to 0->0.99); combined with every damper-bank entry having |H| <= 1, the loop gain is bounded below 1 at every Tone position — a gain-1.0 loop would be marginally stable and ring forever, so 0.99 keeps the tail strictly decaying while long.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp#L1-L16",
-          "version": "repo-lines-v1:sha256:8df141c1154aba4301fe64ebd3e6ac6c5a9fd95c73503fe621fa5d341cef633d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmN2NkMmRjZWFmYWFlN2I2NDYzYTg2Yzc2OGU3YjY3NzFiNmM3MzZhZDIzZjE2MGVmZDg3OGU1YmRhM2I5YTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNGRkNTZmMTE3MTFjNTY3NzNkMjdhMzg5ZjE5ZDcwY2UxMGRjNmY2ZDY0MTA5NTcyMTgzZDI2ZGQwN2M1MDMifQ"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L112-L120",
-          "version": "repo-lines-v1:sha256:5db9b1eeda39cbe6f97647ff94a0d19624ce4b88e86da00bb3498b7caf644504:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjM5YjRlODkzOTc4NTEyN2E2YjQ2N2Q3YzI0NGEwZTI1MjJlNWY2MTMxNjdlZmJmYzQ5OWJlY2U5ZTIzZDUyZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2RhNzJkNjNhMGMxZjM4M2E3NjhiNGEwZTNiYThiNzVlYjRjZmNiN2NmMDI1NWZlMjU4YWQ4ODg5M2ViMTE4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDZlYWEyN2RiYjJjMjdhZTQ5ZDUwZDEyYWZjYjI5MzFkYWZhMTEyZDkyN2Y3MWI1YzAwNDY1ODdjN2EzOTQwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzhmYjQ0N2RmNjlkYzhjOWI2MjU1OGJiZGExYzU4YTBjZWNiY2I3MWU1NWUyZGY1ZjFjODgxOWYyYmM3MzkyZCJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_56dfaf1a134b4eaca75170fed6cf0ddf",
-      "statement": "The 64-tap FIR fractional-delay read is causal and unity-DC: the window touches only already-written samples, both coefficient sets are unity-DC, and a centering offset of 31 compensates the FIR's inherent 31.5-sample group delay (the floor keeps the read causal with no look-ahead).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp#L1-L33",
-          "version": "repo-lines-v1:sha256:36dd6386638649f4f429a09f8008b0cb4054f374b76d948c196b15115a34468e:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZGIxNjBlNTIyMjQ0NmUzNGU3MDQ0MWUzY2I1OTlmMjAyZTViZWE1ODQzNWRjYTVmYmU5ZTg5MTgzNGNhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkMTAzZWZlMjQ0NWFmM2JmNzcwNGJjNTBiNzNlYmQwZWUxYzQ1NzdlMGY2YmJkYWZkMDg3MjMxZjMwYTA4NDMifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_773c928c0b4c4a5c96ec7f94a502074e",
-      "statement": "Left and Right use separate delay kernels and separate biquad damper banks (biquadBank_ and biquadBankR_) so the two channels do not cross-corrupt.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L148-L152",
-          "version": "repo-lines-v1:sha256:00e0012fe5cd942cfbb3c4e1c1326d463ffb9ad15f3a9ff64c301bcd8b14027e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIyNTI0NTdhMDFkYzU4MGJlNTdiMWM2OGE4ZTAwZmUwYjhlNzZkYWJlMTM4MjcyNWFmZjIzY2ZhNDNiMWM5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmNlYjQ3M2UzNWIwNjYwNTI0NWIzOWFjYzY5YjdhM2EyNTA3ZjMyM2JhYTg4OTYxYzU1MjEwZjRiOTJmODAyYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTQ0YTg0YmU0MTFiZTc2ODFkMjg5NWUwMDcwY2M3ZWNlYzhjMTY4OWRhNzY5MWUyMTRjOTM5MGNiNDVkNmE0OCJ9"
-        }
-      ]
-    },
-    {
-      "id": "claim_cf57282c26c64cdfbf38182ef0f7df83",
-      "statement": "Stereo width is a Haas sample offset, not a cross-feed: the L and R lanes read the delay line +/-haasOff samples apart (haasOff_ = kMaxHaasSamples(12)*width, ~0.25-0.5 ms at width=1), so the 1-channel lanes produce genuinely different L/R wet.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L105-L112",
-          "version": "repo-lines-v1:sha256:e3292a79133c053736aff4936cd58e9fe134da40f7e382449edf56b76663f82d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzQzOTU4OTU5YzVmZTkzOTk0NDAzZDNkOTA2ZWE0ZTc5YTkwOGZhOWFiNDRkYjJlOTViMDViMjIxM2IyMGUwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y3NzdkNjg4OTZlN2VmOTdmMTE0OWQxY2NjMzVlNmFkNmJlNjdiZWUxNmRiNzU4YzU3ZGRiM2FiMzEyMjNjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjNmM2JlYjZhNDQ2MGUxY2JkNmRlZDgwZGM2ZDE4YzNmOTc3NjI1N2M3OTA4YWZjOTkzYzZiOTg2ZWY1ZjU4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWRhZWQ5M2E3OWY3ZTdlYjRjMGRmYjBmNDA3N2JhZDliMmQ1NDdkNWEzZGRiNWI3OGEyOTM4N2M2YTI4YmYwMiJ9"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L130-L140",
-          "version": "repo-lines-v1:sha256:621f8846fa9740beac6626394379c6822dbd7ab46cb7ce0c9c142b92ee815f62:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNkNjVlOGM2MzhiZjk0YzAxMTYyODBiOWE1ZGUzZjVmMDU2MTEyYWFiZGU2N2E5NTA2NzUzMGU1ODdlMmNiNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmYjRiMTE0MzM2Nzg5MDY0ZmZjOWQ5ODcwYjMxZmY0YzE2MmEwMTM2YTA5NmZmOWIxNzI5MzliYTBhY2JlZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc0MDNmZDVkNWI0NmRiMDg4ZDQ5NGU0MGM3NmIyNzVjYTkwYzdjZDk2MWNlMjMyMGNmZTE5YzQyZWIyODkwYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkNTM4OGM0OGFiNmYwZGY3YmFiNzRmNjRmYzk1ZThkODJmODgwMTdiZjg3MTI3YTAyYTRhYjlhY2E0ZmQxNDQifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_042a6a538f374154910c561d20cddb82",
-      "statement": "The block honors a zero-latency contract: latencySamples() returns 0 and the read window is causal (no look-ahead), with the FIR group delay compensated by the read-index centering offset.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L139-L141",
-          "version": "repo-lines-v1:sha256:65d5f9939c07742d0091ba5eb178add665b6791e2cb6977ba956935650a329ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ3NDIzY2Y2OGY2MTRhZmY4OWEzNTJjNDI1MmYzYjljMDJhN2Q2OGY1NGRiMWYxN2Y5NjZmODNlM2E0NmVjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRmZDM4ZmY0Mjc2OGFjOGQxMjZkYzcxODI2ZTNkOWI5ZWZiZTJkZDE2N2E4NTQ5ZTY4ZWZlY2Y5OGE0M2Y1YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTNiZDIxMjE0Yzk3ODVjZTAyMTE5MDMzM2JkOGUzZmIyM2QwMjFmZWI3ZGRmNDhhNDYzM2UyNTQxOGIwZmVjYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM2ZDBiMDk2YTViOGE0MzVjZjcyODA3ZTgyNGJkYjhlNzliODM5NjMwYjIzMzkwZDczZjMwNzQ3OTgwNjI1NyJ9"
-        },
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/engine/delay_kernel.hpp#L24-L33",
-          "version": "repo-lines-v1:sha256:700a9272ef19af66f8371fae3d267aed059daba93cec68757a0902571a2c19a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljNzNmZGUzYjA2MTFlZGE1N2U4ODlhMzY4ZjM5ZjJmM2U4ZWRlYjhkZmU4MDRmNjFiMmQzMjNiNjUzZjUxYzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkZGIxNjBlNTIyMjQ0NmUzNGU3MDQ0MWUzY2I1OTlmMjAyZTViZWE1ODQzNWRjYTVmYmU5ZTg5MTgzNGNhZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NGIwOTU0MGIxZjhjZjFkZTczNDI1NjkwY2IwOTMwZGUwZDhhZGRiYThmM2QyNzU5MjA4ZDMwYmM4NjViMmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkMTAzZWZlMjQ0NWFmM2JmNzcwNGJjNTBiNzNlYmQwZWUxYzQ1NzdlMGY2YmJkYWZkMDg3MjMxZjMwYTA4NDMifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_bdd9321a48cf4c15886755fc16efb6ad",
-      "statement": "The soft-clip is a tanh saturation out = tanh(x*4*drive)*0.1 on the feedback path; the dirt knob is the drive and dirt <= 0 is a clean bypass.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L118-L128",
-          "version": "repo-lines-v1:sha256:c0b659e090970f8d9ab00a9eb5557cc676c2773e371862ec5b88047ea0bbe665:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTY3MzVkY2JmNjAyYTEzNWU0ZTAzOWNjNjgwNTdkZWQ0NmQ4NjQ2NWU0OTVmNTAyZThlYTYxZTVjYTM4OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOWNlYmM5MjY5ODE4NTdiNzc2NGUwNmFmZDc5MDNlNWM5NGFjNmQ4Yzc0MDMwMDM3M2Y2YWQ2NzlkNDQzOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkZTU5NGE5NWJhMDNkMjI3MDEwZWIxM2E3MDI3MWNlMTNmMzdhNWJhZWM1MjhhMWM0NjJhZTYwMDQwNDllZGEifQ"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp#L245-L258",
-          "version": "repo-lines-v1:sha256:6b6a1d714a28676aa56a26ddea622ce646df0fc172c7d675136b4220060ad5e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkNDFkNTAzMDZlNTQ2YWJhNGZiYjhmY2U2ZTJlYzM5NjY1YjUxNjJkNzNiMGRiOTEwNzA3MWRhZjI1M2FmY2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjNmQ5MDM5MDZjYTI4YTRlNmZlZjFkOTZmNDI4MzMzN2MzMzA1NWZkNzliZDYyNTkxNzFlODZjNmEyZDEwZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1YjcwZmU5MzEzYWUyNWFhZTE5NDgwNmM1ZDQ3OTBhOWE2ZmMzZmFmMmM0ZjYwNjczNWFhMzBlMTIyMmY4NDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwYjMxNWUwMzNlYjUwZTk0N2M1NDIyZGVjMzJhMDIxZTg3NzViM2ZkM2IyMzc2MjBiZjU5OTRiMGY5YzBhMWEifQ"
-        }
-      ]
-    },
-    {
-      "id": "claim_dc3407d2326748b4baf1a2dcc9c51f76",
-      "statement": "BBD Delay cold start: prepare() calls setParams() before prepared_ is set, which made setParams early-return so delayGoalSamples_ was never computed on a cold engine and reset() snapped to a stale 480-sample (10.15 ms) goal — the block appeared to have no delay until the Time knob was moved; fixed so a cold impulse lands at the full Time setting (pre-fix echo at sample 487 vs 48011 post-fix at the 270 ms default), guarded by ImpulseRepeatsAtFactoryDefaultsEveryMode; live knob moves glide over the house 24 ms kTimeSlewMs law while a cold engine snaps.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
-          "version": "repo-file-v1:sha256:6d9b7469dd0849f1c1d200fac38b0eebf8536546f65c33fecb94a1421d17dc26"
-        },
-        {
-          "resource": "repo://test/src/bbd_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:8acb12bbfdad9a0285c081c79c16ce5715f0edc19d85817db7541208aa4f9c0a"
-        }
-      ]
-    },
-    {
-      "id": "claim_c8c6430046d441be8ae69d6f49501cca",
-      "statement": "The BBD S&H virtual clock divider is kVirtualClockDiv = 4 (a 12 kHz hold at 48 kHz): the former divider put the S&H clock images only -13.8 dB under the carrier inside the 3-8 kHz harsh band (tinny, user-reported), and the 4 divider moves them out of that band, pinned by ShHoldImagesStayOutOfTheHarshBand.",
+      "id": "claim_c5de6473e8b7416ab6a8045aebdc2b35",
+      "statement": "EffectKind::BbdDelay is a modelled BBD analog delay with the wet-only output contract (wet = delayed echo path only, house Mix blends dry): write allpass (coloration, grain-gated) → delay-line write (+ accumulating BBD noise, grain-gated) → mod generator (slow wow LFO + slew-limited fast jitter) → 64-tap windowed-sinc fractional read → S&H grain hold (virtual clock) → feedback tap → lowpass damper bank (tone = brightness, 0 = dark/400 Hz, applied to the feedback) → soft-clip (dirt) → stereo width (Haas lane offset) → wet out; prepare() sizes the line and arms modulation, setParams() runs on the message thread under chainMutex, process() on the audio thread with zero allocation, building on shared engine cores (coeff_store/allpass/modulation/delay_kernel/biquad_bank).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:7ff25c47e84306e4e617c88a4323823935e5343c374190c608bec4041e9b0795"
+          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
         },
         {
-          "resource": "repo://test/src/bbd_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:8acb12bbfdad9a0285c081c79c16ce5715f0edc19d85817db7541208aa4f9c0a"
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
+          "version": "repo-file-v1:sha256:6d9b7469dd0849f1c1d200fac38b0eebf8536546f65c33fecb94a1421d17dc26"
         }
       ]
     },
     {
-      "id": "claim_3111d6c69750401184af511ec87f76ae",
-      "statement": "BBD Delay factory defaults (2026-12 wave): Time 0.135 (270 ms on the 0-2 s law), Feedback 0.30, Grain 0.0, Dirt 0.0, and Mix 0.5 — the block was removed from the chain's 100 %-wet special case so the Mix knob applies at defaults.",
+      "id": "claim_ca3e78af4faa441fb6fde059927b0191",
+      "statement": "kNumModes = 4 but modes 0..3 are DOCUMENTED-DEAD (P7): the signal path does not consume `mode` so all four render bit-identically; kept for state/preset compatibility pending a product decision — do NOT delete or wire without one, and the AllParamsSweep mode-distinctness check flags this honestly.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h#L118-L128",
-          "version": "repo-lines-v1:sha256:c0b659e090970f8d9ab00a9eb5557cc676c2773e371862ec5b88047ea0bbe665:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTY3MzVkY2JmNjAyYTEzNWU0ZTAzOWNjNjgwNTdkZWQ0NmQ4NjQ2NWU0OTVmNTAyZThlYTYxZTVjYTM4OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwOWNlYmM5MjY5ODE4NTdiNzc2NGUwNmFmZDc5MDNlNWM5NGFjNmQ4Yzc0MDMwMDM3M2Y2YWQ2NzlkNDQzOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkZTU5NGE5NWJhMDNkMjI3MDEwZWIxM2E3MDI3MWNlMTNmMzdhNWJhZWM1MjhhMWM0NjJhZTYwMDQwNDllZGEifQ"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+        }
+      ]
+    },
+    {
+      "id": "claim_c7a2372d79954155b28572a021a0dec3",
+      "statement": "The Time-knob law (P8): a live move glides the delay target over a FIXED house glide kTimeSlewMs = 24.0, matching the rack Delay (Delay.h kTimeSlewMs = 24.0) and Studio Delay (sampleRate * 0.024) laws exactly — linear ramp, click-free, never teleporting; a COLD engine (no samples processed since prepare/reset) still snaps so set-then-render flows are exact and renders at rest stay bit-identical; the original P8's 0.25 samples/sample RATE cap took 7.2 s to settle a 2000→200 ms move (regression note preserved in the header).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+        }
+      ]
+    },
+    {
+      "id": "claim_6efff384141e4b3faa8fa2d20dc0d10f",
+      "statement": "Virtual clock (P4c): the fractional read is held every kVirtualClockDiv = 4 samples (12 kHz hold at 48 kHz) with the held↔interpolated blend gated by the Grain knob (no gain stages, lessons.md:8); grain = 0 → pure interpolated read, a bit-identical bypass of the S&H; the 6 kHz hold put first images at −13.8 dB under the carrier in the 5–7 kHz harsh band (\"tinny\") while 12 kHz moves images to 11–13 kHz at ≤ −20 dB, pinned by ShHoldImagesStayOutOfTheHarshBand.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+        }
+      ]
+    },
+    {
+      "id": "claim_83e9cc94f37d4ffb84633d378f4cb3c1",
+      "statement": "BBD noise (P4a): one deterministic draw per sample added at the WRITE so it recirculates and tails get progressively noisier like a real chip, scaled by grain and sqrt(1−g²) so the accumulated steady-state floor stays at kBbdNoiseAmp/√3·kWet ≈ −57 dBFS at every feedback setting (at or below the sibling BbdChorus's −54 dBFS ceiling), with grain = 0 → clean digital silence.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+        }
+      ]
+    },
+    {
+      "id": "claim_36f03ee27c1d41db8a5f9fd0f53823ba",
+      "statement": "Levels/headroom/width: kWetLevel = 0.85 keeps sustained 74%-feedback repeat-train buildup below the house 1.0 peak ceiling (the old 1.8 compensated the read lobe's ≈ −19 dB darkness and clipped at 3.73); kDelayLineHeadroom = 256 samples covers the 64-tap FIR ±31 window + ±4-sample mod perturbation + write margin so the read never wraps into the current write; Haas width kMaxHaasSamples = 12 (≈0.5 ms L/R split inside the Haas precedence window, width=0 → same position).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+        }
+      ]
+    },
+    {
+      "id": "claim_062e238588b246e0bf27b10b8156ba22",
+      "statement": "43 TESTs in test/src/bbd_delay_tests.cpp cover the laws above (S&H images, cold-snap vs live-glide, noise floor, wet level, mode bit-identity); the node strip uses the 6-column tapeEcho variant — 18 knobs over three rows (NodeView.cpp \"3rd row (n > 16: tapeEcho's 18 knobs)\") with the strip band reserved in the node-stack layout (bbdBand).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:bc69a7b8b2faecd4500e2ce7a99520707fdce375b43169abec11930ac2ceb647"
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:e9a0992decbb960099e8e2624f4679a70721c76a2cd04bcc5192b4ebfde3c98c"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:14:01.544Z"
   }
 }

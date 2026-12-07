@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:21ee7875fae52282fafee0afc845aaf99176e82396b938213c6cd3fb1fc64b1c",
+  "claims": [
+    {
+      "id": "claim_0587bd8271eb474b9076242d183539e7",
+      "statement": "OceanReverb FDN law: line delays are written EVERY sample (fdnLines[i].baseDelay = base[i]*curSize) — leaving baseDelay at 0 collapses the lines to ~1 sample and kills the Size knob; pinned by the SizeChangesResponse guard.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
+          "version": "repo-file-v1:sha256:d095571a62e1aaff906aea192922282b5f5f4594285138f7d7b143ca7e41b717"
+        }
+      ]
+    },
+    {
+      "id": "claim_829945d585c547d683fd5ee4e72297e5",
+      "statement": "RetroReverb XL: 22 programs (XL::Programs + set_native_controls in concert48.hpp); level mechanics = levelFol loop-stability trim INSIDE the loop (dark_hall 0.98, rich_plate 0.88 caps) + post-engine wet_gain output trim (rich_plate 2.0, resonant_chords 0.25, multiband_delay 1.37, chamber 1.29, small_room 1.18); the wet gain never touches loop gain; retune rule: re-verify chain peak ceiling + budget pins. Program names are internal designations (dark_hall, rich_plate, …) — fine to keep; vendor references are not.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp",
+          "version": "repo-file-v1:sha256:b8317cf7067e82ae0cbd2fa6cb7026778de739eecc9ada8ba98825ad3b209ba5"
+        }
+      ]
+    },
+    {
+      "id": "claim_11766ea48837448abdbe4b2b55979314",
+      "statement": "SpringReverb is a standalone EffectKind — a measurement-IR spring block re-added 2026-11-21 after the earlier algorithmic tank was removed; spring ceiling is 2× the reverb ceiling budget (registration in ProcessorChain).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T04:14:01.544Z"
+  }
+}
