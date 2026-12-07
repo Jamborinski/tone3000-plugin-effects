@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:305369e16161c13f90b1d567ba9982f6ea7d45461a477c97e43cec17869b329e",
+  "pageVersion": "sha256:37d35f4990797757200509c93dcf0eddac0caa8cb954f91c81d1c01f1e6bc1fc",
   "claims": [
     {
       "id": "claim_d057a6cf428e4273bdbbc420889d32a3",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:82451628f1d98e256cb75252421ff0d2c05e7e6ff62f8ca32fbde3c1fd1e9271"
+          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
         },
         {
           "resource": "repo://plugin/ui/README.md",
@@ -26,7 +26,7 @@
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:dcd798e40ea0bbd5a8f76f6f982dbe5aa6ba8ba095ceb2faae3c93d3d046d682"
+          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
         }
       ]
     },
@@ -50,7 +50,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:8b350aac31903abd7297bb981a390b81da46500ca6c28d2939726b43c0af4582"
+          "version": "repo-file-v1:sha256:1a33bfca329021c5a74db49197aed914e0eda0176da3e5c9f8d4f18df1f6e143"
         }
       ]
     },
@@ -60,7 +60,7 @@
       "evidence": [
         {
           "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:51196ac605c6240ef6e532323df658ca7823654458eef4eadd1d2ac87fdd284e"
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
         },
         {
           "resource": "repo://docs/agents/audio-testing.md",
@@ -68,7 +68,7 @@
         },
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
         }
       ]
     },
@@ -95,70 +95,16 @@
       ]
     },
     {
-      "id": "claim_c5e04c6057004c60a1387a3e6ac28e9a",
-      "statement": "AGENTS.md hard rules also carry the 2026-10-16 MIT-port license rule (added during reverb tuning, generalized in the T-DAT-001 pass): MIT-licensed or public-domain reference code IS portable - structure AND constants, with an attribution + license comment at the port site; order/arrangement is restructured to repo style (no verbatim transcription). GPL/copyleft references (e.g. GPL reverb nodes) stay spec/measurement REFERENCE only - NEVER copy code, constants, curves, or tuned numbers into the MIT codebase. Zero-latency applies to ALL ports regardless of license. The T-DAT-001 PLT engine (the DAT Dattorro tank: plugin/include/effects/reverb/Reverb.h declares the class; the processDat body + datApf live in effects/reverb/plate/plate_engine.h, pulled in by the thin wrapper effects/reverb/plate/types/Reverb_DAT.h — engine/wrapper split after the per-mode split; suite DatGuards in test/src/dat_probe_tests.cpp) follows the Dattorro plate algorithm (Dattorro 1997), modified and restructured to repo style.",
-      "evidence": [
-        {
-          "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:51196ac605c6240ef6e532323df658ca7823654458eef4eadd1d2ac87fdd284e"
-        },
-        {
-          "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:4a46c10b0dfcd74478037c453d2184c5d18afbc8007304d2481e373c923ac5bc"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/plate/plate_engine.h",
-          "version": "repo-file-v1:sha256:b71bc466e8d788ce1ff8d206e4279e9043fdfec5d8da79b197df0a733ad57069"
-        },
-        {
-          "resource": "repo://plugin/include/effects/reverb/plate/types/Reverb_DAT.h",
-          "version": "repo-file-v1:sha256:e1241ca2696587d4815cb219dfc8bd9f8e56b2d1765cc0e2c15b20b6b67794cd"
-        }
-      ]
-    },
-    {
-      "id": "claim_31f0ef541ff94a4585e702c670f14435",
-      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter], which since the 2026-12-05 quarantine/split/fix waves has six modes: default = tiered LPT-sharded run (K=6 bins from measured per-test weights, benchmark/diagnostic tier excluded, silent-0 loud-fail, per-shard peak-RSS wall table), --quick (report-only sweep tier), --bench, --known-bad (empty/graceful since the fix wave), --jobs N|auto, and gtest-filter passthrough; each mode does configure-if-needed -> cmake --build -> runs build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources (not copies) against the fixtures in test/files/; from plugin/ui it pulls in core/Labels.cpp, views/nodeview/NodeModel.cpp + model/ChainState.cpp, and views/gallery/EffectParams.cpp, so a green DspTests does NOT prove the UI links (verify with the GUI target). The suite grows with features — a count is a LOWER-BOUND snapshot, never assert a stale total on a red run: 1024 at 2d0de5b (2026-12-01), 1177 at 3f497ad, 1195 at 317b10b (noise-off wave: +21 per-kind SweepKind*EveryParamIsLive, +6 greened legacy laws, +2 NoiseKnobOff seed-invariance pins), and 1215 at e47a718 (sweep-split wave: RackReverb's 202.5 s sweep aggregate replaced by 21 per-mode TESTs SweepKindRackReverbMode00..20EveryParamIsLive via T3K_SWEEP_KIND_PER_MODE_TEST, binary-verified 1258 − 43 bench; heaviest indivisible unit 30.7 s, sequential-weight packing floor 144.1 s vs the old 202.5 s floor). Current effect-guard families: Rack Delay 71, Rack ReVerb 28 (RackReVerb 23 + RackReverb 5), BBD Chorus 25, BBD Delay 35, Studio Chorus 40, UniMod 30 + uni_mod_drama_probe 8, Studio Delay 16. Also: the gtest silent-0 trap — a ',' filter list can run 0 tests with exit 0; always confirm the 'Running N tests' line.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:155c869e7473027c67c5cc2b078d30ca556eebf9e516e03faf092403a0b1e7bc"
-        },
-        {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:31ef084fb1cf80ed125f3436c18090c571d139bf5ee8a705c03a92e74a3c557f"
-        }
-      ]
-    },
-    {
       "id": "claim_19705f55e7664ffc9c35ff7a5f86ac09",
       "statement": "Porting-license rule (reworded 2026-10-20, commit 89afb4e, into the two-lane form): the VERBATIM lane — MIT-licensed or public-domain reference code IS portable, structure AND constants, with an attribution + license comment at the port site, order/arrangement restructured to repo style (no verbatim transcription); the MEASURE-DON'T-COPY lane — analyzed binaries, copyleft (GPL/LGPL/AGPL), and unlicensed references stay oracle-only: over the full domain, fit a cheap per-sample family of OURS, pin named constants (3–4 sig figs), and assert with a PLAIN tolerance (e.g. 'within 0.3 dB') that names no reference; the origin lives only in research/. The detailed rule text now lives in the GLOBAL machine AGENTS.md (~/.pi/agent/AGENTS.md, uncommitted) and is no longer duplicated in the repo AGENTS.md, whose hard rules keep the ZERO-latency decision (all ports, no oversampling), the model/subtype permissive rule, the standing sonic-MEASURE rule, and the 2026-10-20 JUCE 9.0.3 API-trap list. Zero-latency applies to ALL ports regardless of license.",
       "evidence": [
         {
           "resource": "repo://AGENTS.md",
-          "version": "repo-file-v1:sha256:51196ac605c6240ef6e532323df658ca7823654458eef4eadd1d2ac87fdd284e"
+          "version": "repo-file-v1:sha256:f1ebdf37a148b07c8b898b2ddc1c7b50fad0afaee3a37e4da7c078a4ab066a6e"
         },
         {
           "resource": "repo://docs/agents/dsp-invariants.md",
-          "version": "repo-file-v1:sha256:2c0e4a36c5aba864336cdb6d03da73e5efb65590542f982240d4dff2990c4c82"
-        }
-      ]
-    },
-    {
-      "id": "claim_f06f129c586f4d12aa7c822865d7433b",
-      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide), processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with the host rate re-sampled at the chain's boundary (Lanczos-12). Zero-latency (PDC) is a hard invariant. After the repo-organization reorg the effect engines live per-effect under plugin/include/effects/, each a HOST class header pulling in its per-mode engine bodies via #include at the file end. Single-engine effects include wave/Wave.h, volume/Volume.h, bbd_delay/BbdDelay.h (reference BBD analog delay), studio_delay/StudioDelay.h (17-mode modelled studio delay), overdrive/Overdrive.h (12-pedal drive/fuzz/booster), junechorus/JuneChorus.h (dual-voice June-60 chorus), studioreverb/StudioReverb.h (24-voice modelled reverb host), unimod/UniMod.h (clean-room grey-box ensemble-style opto phase modulation), and the bbdchorus/ + rackdelay/ + rackreverb/ families. All engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset engine state (the processor restore path runs setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds (AGENTS.md hard rule). The UI build (NativeUi.cmake) adds ALL per-effect dirs to its include path so ChainBlock.h's bare engine includes resolve.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
-        },
-        {
-          "resource": "repo://plugin/include/effects/unimod/UniMod.h",
-          "version": "repo-file-v1:sha256:9d5a004594ec2fa5d748ca1946e582d2b3a85a81c43e02dd8a63b7614a765577"
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
         }
       ]
     },
@@ -168,15 +114,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:cdd92dc4a3d0b2cb1763b9665850608bf0c1f7fb47217c0527230561f7adcef2"
+          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:e883420af2db67e3181b02bd772028ff9f649ca300ca1424a7d0804023c8b914"
+          "version": "repo-file-v1:sha256:26163138cdeee05af8e1666e5f7ac6d1bcbbaaa0efea30c3822df80fea55445a"
         }
       ]
     },
@@ -186,7 +132,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
         },
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
@@ -194,7 +140,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:3a371f2378f78042996f9b0d64e44f819177195716532a95ed35f95ae69fff6d"
+          "version": "repo-file-v1:sha256:813227fe0bc7d2bc08c81bf7ea25ff8d4b1a4da35837d04bbac60266537c699c"
         }
       ]
     },
@@ -204,7 +150,7 @@
       "evidence": [
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
+          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
         }
       ]
     },
@@ -214,7 +160,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:e577b819b516bb8254984f00ce4d7b25c5dbf08cb36c9c21fc72c3bc37a41500"
+          "version": "repo-file-v1:sha256:e6c2819f8926930c6861ef7dc0d7b8fa5c32331bda4cbc65508ddb4247d9ec91"
         },
         {
           "resource": "repo://plugin/include/effects/unimod/UniMod.h",
@@ -228,7 +174,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
         },
         {
           "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
@@ -236,7 +182,7 @@
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
+          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
         }
       ]
     },
@@ -246,7 +192,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:baf82193dbf4ce2bee85a3dc4275aae669806395e6fd7d99485deb0c6d1d4550"
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
         },
         {
           "resource": "repo://plugin/src/effects/chorus/StudioChorus.cpp",
@@ -268,13 +214,77 @@
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:ac880d35ec80541e76b00e217e616200563d79e9dca617becb30170c26fb60e1"
+          "version": "repo-file-v1:sha256:adf85be5c646d2452d30e99837dd0a351c13a3040ae3865b9cf9be11507c4f52"
+        }
+      ]
+    },
+    {
+      "id": "claim_66bba361cef14fcb91025132aa02bbb2",
+      "statement": "T-DAT-001 PLT engine (the Dattorro plate): plugin/include/effects/reverb/Reverb.h declares the class; the processDat body + datApf live in effects/reverb/plate/plate_engine.h, pulled in by the thin wrapper effects/reverb/plate/types/Reverb_DAT.h (engine/wrapper split after the per-mode split); suite DatGuards in test/src/dat_probe_tests.cpp. It follows the Dattorro plate algorithm (Dattorro 1997 — academic citation kept by user ruling), modified and restructured to repo style. The port-license rules themselves live in the two-lane form claim (VERBATIM vs MEASURE-DON'T-COPY lanes); zero-latency applies to all ports regardless of license.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
+          "version": "repo-file-v1:sha256:4a46c10b0dfcd74478037c453d2184c5d18afbc8007304d2481e373c923ac5bc"
+        },
+        {
+          "resource": "repo://plugin/include/effects/reverb/plate/plate_engine.h",
+          "version": "repo-file-v1:sha256:b71bc466e8d788ce1ff8d206e4279e9043fdfec5d8da79b197df0a733ad57069"
+        }
+      ]
+    },
+    {
+      "id": "claim_346fadff75d546b881cd00d721adb40e",
+      "statement": "The DSP test loop is ./script/test-dsp.sh [gtest-filter] with six modes: default = tiered LPT-sharded run (6 bins from measured per-test weights, benchmark/diagnostic tier excluded, silent-0 loud-fail, per-shard peak-RSS wall table), --quick, --bench, --known-bad (empty/graceful), --jobs N|auto, gtest-filter passthrough; each mode does configure-if-needed → cmake --build → runs build/test/DspTests_artefacts/.../DspTests. The suite compiles the REAL plugin sources against test/files/ fixtures and pulls in plugin/ui core/Labels.cpp, NodeModel.cpp + ChainState.cpp, EffectParams.cpp — so a green DspTests does NOT prove the UI links (verify with the GUI target/testbed). Counts are LOWER-BOUND snapshots: 1024 (2d0de5b) → 1177 (3f497ad) → 1195 (317b10b) → 1215 (e47a718 sweep-split) → 1263 current (2026-12-06: audit program waves 0-7 + origin scrub; the binary lists 1316 across default+bench). Current effect-guard families: Rack Delay 71, Rack ReVerb 28, BBD Chorus 25, BBD Delay 35, Studio Chorus 40, UniMod 30 + drama probe 8, Studio Delay 60. The gtest silent-0 trap persists: a ',' filter list can run 0 tests with exit 0 — always confirm the 'Running N tests' line. Run under taskset -c 0-11 on the 32-core dev box.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
+        }
+      ]
+    },
+    {
+      "id": "claim_7c88c4c9a89d44eeb2614ae40b13f114",
+      "statement": "The chain is a left/right lane of blocks (ChainBlock: Nam, IR, Insert, Effect, each with a ChainSide) processed at a fixed 48 kHz base rate (plugin/include/ChainDomain.h, kChainBaseSampleRate = 48000.0) with host-rate re-sampling at the chain boundary (Lanczos-12); 25 EffectKinds (Delay…UniMod incl. SpringReverb, OceanReverb, FetCompressor, TapeEcho, RetroReverb). Zero-latency (PDC) is a hard invariant. Engines live per-effect under plugin/include/effects/, each a HOST class header pulling in per-mode engine bodies via #include at file end. Single-engine effects include wave/Wave.h, volume/Volume.h, bbd_delay/BbdDelay.h (modelled BBD analog delay), studio_delay/StudioDelay.h (20-mode modelled studio delay with in-loop compressor voices + engagement-memory makeup), overdrive/Overdrive.h (9-pedal drive/fuzz/booster, kNumModes=9), junechorus/JuneChorus.h, studioreverb/StudioReverb.h, unimod/UniMod.h, and the bbdchorus/ + rackdelay/ + rackreverb/ + tapeecho/ families. All engines follow the restore-funnel law: prepare(sampleRate) is idempotent and must NOT reset engine state (setParams THEN prepareBlockForChainRate->prepare()). The wet-path one-pole tau remains banned from feedback-loop feeds. NativeUi.cmake adds ALL per-effect dirs to the include path so ChainBlock.h's bare engine includes resolve.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+        },
+        {
+          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
+          "version": "repo-file-v1:sha256:f0c946f6c7f4c576ca315cb09fcd6fb8cc4a98173b722d04ee838ad8f6ea30c7"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        }
+      ]
+    },
+    {
+      "id": "claim_0670c85cde714346ab177337b2ff86af",
+      "statement": "Top-level state at the 2026-12-06 closeout: DspTests default tier = 1263 tests; Studio Delay has 20 modes in four families (Digital/Motion/Analog/Texture) with in-loop compressor voices (mode 4 FET, modes 11+18 optical) and a global Duck; THIRD-PARTY-NOTICES.md exists at repo root (third-party attributions incl. a kept MIT block). research/ is GITIGNORED local material: the origin scrub moved provenance docs there (delay-modes.md, physical-stages-spec.md, studio-reverb-engine-investigation.md) and they are NOT in a fresh clone, while inbound refs (AGENTS.md, dsp-invariants.md, ChainBlock.h, EffectTile, tests) point at those paths — known gap flagged for user ruling (un-ignore vs restore vs leave). Git history was rewritten 2026-12-06 (filter-repo, authorized): origin-scrub tokens are zero across tree AND all history; branch refactor/repo-organization force-pushed to the gitea remote with ls-remote proof; the GitHub origin remote is configured but unreachable from this machine (push deferred). The 8799 LAN static server (dist-win) and its galleries remain up for user ear-checks.",
+      "evidence": [
+        {
+          "resource": "repo://README.md",
+          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
+        },
+        {
+          "resource": "repo://THIRD-PARTY-NOTICES.md",
+          "version": "repo-file-v1:sha256:66901d03bee599e8fae84f3e52d8aa8b1af71c1340048a87d9cfc812c07d0ed2"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T07:31:14.685Z"
+    "at": "2026-12-07T04:03:07.360Z"
   }
 }

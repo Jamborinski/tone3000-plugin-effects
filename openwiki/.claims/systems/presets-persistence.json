@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2bc3a9c7168c2a584dfe6b25befe4bbbcdf0e509e08dfa9c470a50fc7e63cd9b",
+  "pageVersion": "sha256:024295b8c05afceddb1126b8db70f1acaa764ee90e96c4a1d238fed8736b4b60",
   "claims": [
     {
       "id": "claim_2e79f0d644c648b78ca40190d3145e2a",
@@ -33,10 +33,52 @@
           "version": "repo-file-v1:sha256:259a9371f64b3052c337684e953b15f41319019ebf061d3cd639738df5dc0fd0"
         }
       ]
+    },
+    {
+      "id": "claim_e3dd686033e0470f95c57a4ecc3f4ff5",
+      "statement": "Six factory presets were renamed in the origin scrub (2026-12-06) — display name AND filename, with preset IDS preserved so existing references keep loading: Bass Drive, Fullstack, Jazz Spread, Blues Drive, Boutique Crunch, Pitch Shift. FactoryPresetTest.ShippedPresetsAreSlimAndLoadOffline verifies the renamed set (green after the rename, zero pin changes). KNOWN STATE (not a defect): the embedded toneJson model metadata inside presets still contains brand strings (amp/model references) — deliberately parked pending a user ruling because scrubbing it risks breaking tone fetch/display.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/PresetStore.h",
+          "version": "repo-file-v1:sha256:ebad12ad18e917c65957f5c57187a169225be04aad3d85b7ab78bb04fb1fda6b"
+        },
+        {
+          "resource": "repo://test/src/preset_tests.cpp",
+          "version": "repo-file-v1:sha256:f9a8bf2a3434713a1d9550ca3c893113ef74ee2e01e4474f44a7b9db28065ead"
+        }
+      ]
+    },
+    {
+      "id": "claim_a132e0fd9ba54329a9724e0bd7389d3a",
+      "statement": "Persisted block state uses a DUAL-KEY FALLBACK precedent for renamed params (ProcessorState.cpp:1037-1041): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) followed by juce::jlimit(FetCompressor::kMinParam, kMaxParam, ...) — so legacy host projects and preset snapshots written before the fetTimeWarp→fetSag rename (2026-12-06, naming-only) still load, and new writes use the new key. This is the standing pattern for any future param rename: write new key, read new-then-old, keep the value range identical. Related save-compat rule: StudioDelay mode INTs are the contract and never move (renames are display-only).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+        }
+      ]
+    },
+    {
+      "id": "claim_55708438bfb44014addcf678ea38acb4",
+      "statement": "Test fixtures renamed in the origin scrub (2026-12-06), tracked in test/files/: syn20-amp-c1/c2.nam → testamp-c1.nam/testamp-c2.nam (neutral NAM amp captures) and em240-gold-plate-5s.wav → goldfoil-plate-5s.wav (neutral plate IR). Inbound refs updated in lockstep: state_size_tests.cpp (:276-277,369,377-378), convolution_reverb_tests.cpp (:1475,1481-1486 — LoadEm240RefIr→LoadGoldFoilRefIr; the helper was dead at HEAD), budget_convolver_cost_tests.cpp (:29). NOTE: research/ir-refs/ BATCH-REPORT docs are tracked but the IR capture directories themselves (e.g. EMT140/) are gitignored local material — the fresh-clone gap is known and flagged for user ruling.",
+      "evidence": [
+        {
+          "resource": "repo://test/files/goldfoil-plate-5s.wav",
+          "version": "repo-file-v1:sha256:2d6d02ad974b22dc0377e3e55aeb2c119f646249ffb19be67b58d5226d771b12"
+        },
+        {
+          "resource": "repo://test/files/testamp-c1.nam",
+          "version": "repo-file-v1:sha256:c1545a69c1464695f1f783082a833e9e63497f2852cd5a699a05ef074eedef32"
+        },
+        {
+          "resource": "repo://test/src/convolution_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:a22ee6ddc560482bf2bca7f56ac0bca4ae47ede04f0400b35aaeeec67989435f"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-11-30T20:50:37.708Z"
+    "at": "2026-12-07T04:03:07.360Z"
   }
 }

@@ -6,18 +6,30 @@ tags: [presets, persistence, t3kpreset, presetmanager, undo, prefs, autosave]
 sources:
   - id: openwiki-source-922de02f4a2b8188788f50e7
     resource: repo://plugin/include/PresetFile.h
+  - id: openwiki-source-bd253121a6a1c6a2e64a23d4
+    resource: repo://plugin/include/PresetStore.h
   - id: openwiki-source-9b427132a1d345ae7e7734ef
     resource: repo://plugin/src/PresetFile.cpp
+  - id: openwiki-source-906b35776f47040ec6806bce
+    resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-e7bf1d2f34f6dff9ef218ca0
     resource: repo://plugin/ui/services/UiPrefs.cpp
   - id: openwiki-source-1ab80eacb9347c8b1c174e6c
     resource: repo://plugin/ui/services/UiPrefs.h
   - id: openwiki-source-78c1e0c44679b66507a1889c
     resource: repo://plugin/ui/views/PluginHeader.cpp
+  - id: openwiki-source-a8c5902038705f37b00a3ae9
+    resource: repo://test/files/goldfoil-plate-5s.wav
+  - id: openwiki-source-e66bd5793d4ef634d4a6836a
+    resource: repo://test/files/testamp-c1.nam
+  - id: openwiki-source-323fe87bd1df0bede6a732eb
+    resource: repo://test/src/convolution_reverb_tests.cpp
+  - id: openwiki-source-4a7a99331f3defbdecda67d2
+    resource: repo://test/src/preset_tests.cpp
 generated: { by: "pi", at: "2026-10-21T08:40:03.735Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-11-30T20:50:37.708Z
+    at: 2026-12-07T04:03:07.360Z
 ---
 
 # Presets and runtime persistence

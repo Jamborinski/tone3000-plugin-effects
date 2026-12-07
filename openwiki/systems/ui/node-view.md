@@ -23,10 +23,16 @@ sources:
   - resource: repo://plugin/ui/testbed/fixtures/scenarios.json
   - resource: repo://plugin/ui/testbed/Host.cpp
   - resource: repo://docs/tickets/handoff/HANDOFF-nodeview.md
+  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
+    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-91b4ff9757dfba3f149ba6d5
     resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-5ce285990005ab7ecadd0e65
     resource: repo://plugin/ui/views/ChainScreen.h
+  - id: openwiki-source-7fb62e48416333f990bd3d93
+    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-fd75a3058aa51eb11f055ab2
+    resource: repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h
   - id: openwiki-source-6879ab46df7ba08919406407
     resource: repo://plugin/ui/widgets/ContextMenu.cpp
   - id: openwiki-source-6cba583f516ee2df641b3ff8
@@ -40,7 +46,7 @@ sources:
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-07T04:03:07.360Z
 ---
 
 # Node view: the signal-line grid

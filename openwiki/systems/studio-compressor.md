@@ -4,14 +4,16 @@ title: "Studio Compressor"
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-07T04:03:07.360Z
 sources:
+  - id: openwiki-source-936cc4fa637d2380d48fbca3
+    resource: repo://plugin/include/effects/studiocompressor/dsp/SCFilters.hpp
+  - id: openwiki-source-d7453f8d409b0c39705afc9a
+    resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
   - id: openwiki-source-a85441fdc4db6201f83d500c
     resource: repo://plugin/src/effects/fetcompressor/FetCompressor.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
-  - id: openwiki-source-c181f978df7f65c97221e13e
-    resource: repo://test/src/all_params_sweep_tests.cpp
   - id: openwiki-source-a3e4d9d062f1758c81a9f4dc
     resource: repo://test/src/studio_comp_level_tests.cpp
   - id: openwiki-source-f2e6d828e262908a4f973421

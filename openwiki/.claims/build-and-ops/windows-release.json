@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:7cdafd33759e81eda649b84dc41bd58b84830a77999e8354f2e92fa97e415d47",
+  "pageVersion": "sha256:77a1d14fda49ee2b706eaa1fcf60564190fb7ea60c8facc79e1c01fe66d02eed",
   "claims": [
     {
       "id": "claim_3e44a53eef8142a1855b5a15642aca39",
@@ -12,11 +12,11 @@
         },
         {
           "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompBusLaw.hpp",
-          "version": "repo-file-v1:sha256:bab2fa014413c53cad66b717aef94bac124f51550f1cf4ca2ecc25cb129a7b7c"
+          "version": "repo-file-v1:sha256:ffe51047487530c0429b4a0d48007547662a846850c1b53f5eb198fad2a69bc5"
         },
         {
           "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompParams.hpp",
-          "version": "repo-file-v1:sha256:54d7737da1128acf0cf14036d661b93202e0a31595448c3a53fe516be3d9a04e"
+          "version": "repo-file-v1:sha256:8bc5d40093dfb333ea42281bb404ccb6bb6a844c3030e1111e765a39eb58bf25"
         }
       ]
     },
@@ -65,10 +65,58 @@
           "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
         }
       ]
+    },
+    {
+      "id": "claim_a9dc45d96320434c9cb1e97ccca0024a",
+      "statement": "Windows builds stage into dist-win/TONE3000-win-<timestamp>/ and are served to the user's Windows machine by a detached python http.server on port 8799 rooted at dist-win (pid file dist-win/.http8799.pid). HARD RULE: never kill or restart the listener — new build dirs are served automatically. The user downloads via http://kubuntu-desk.local:8799/<tag>/TONE3000.exe (or IP 192.168.50.114 fallback) — never a localhost URL (user is on Windows over the LAN). Only if the listener is genuinely dead, follow the generate-windows-build skill's server-start path.",
+      "evidence": [
+        {
+          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
+          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
+        },
+        {
+          "resource": "repo://script/win-standalone.sh",
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+        }
+      ]
+    },
+    {
+      "id": "claim_a95da078783b4c9dafe5ae5b39de15a2",
+      "statement": "script/win-standalone.sh:27 hardcodes `cmake --build build-win --target TONE3000_Standalone --parallel \"$(nproc)\"` — on the 32-core dev box this violates the -j12 OOM cap (32× cc1plus peaks ~48 GB and can OOM-kill the whole service cgroup). Proven workaround used for every build this session: `T3K_STAGE_DIR=dist-win taskset -c 0-11 timeout 5400 bash script/win-standalone.sh` (build log at /tmp/win-build-*.log; incremental rebuilds touching a few TUs finish in ~18 s). Recorded as a lesson in .pi/lessons.md and ~/.pi/agents.md.",
+      "evidence": [
+        {
+          "resource": "repo://script/win-standalone.sh",
+          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3baae90a45f415fa62eaa0479cc667e",
+      "statement": "The standalone exe is unsigned (T3K_SIGN off) — Windows SmartScreen prompts on first run; expected, not a defect. Latest delivered build of the Studio Delay audit program: TONE3000-win-20261206-181930 (43,488,396 B, md5 31c05ac68f8226abeaa10d866a02ac96, PE32+ x86-64 GUI). Multiple builds were delivered across the audit program, each into its own dist-win/<tag>/ dir, with the listener never restarted between them.",
+      "evidence": [
+        {
+          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
+          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd72e09542514d81a7615cd528b99acf",
+      "statement": "dist-win/earcheck/ holds the user-facing listening galleries (wave4-modes/, wave6-modes/, compressor-strength/, compressor-strength-v2/ — per-mode WAVs + ctx sustained-440 context variants, rendered by the StudioDelayAuditProbe bench tests) served at http://kubuntu-desk.local:8799/earcheck/. Build work must PRESERVE these galleries (back up and restore if any step threatens dist-win/earcheck/) — the user A/Bs against them. The earcheck content is untracked session material, not a build artifact.",
+      "evidence": [
+        {
+          "resource": "repo://.agents/skills/generate-windows-build/SKILL.md",
+          "version": "repo-file-v1:sha256:a213401a345eeaf28aa784c0f0057213e9f28e9dd0469dbd0330a12eb5b4e065"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_audit_probe.cpp",
+          "version": "repo-file-v1:sha256:6356226660b5fc5b29aa5c387030217954f1e4b856d6f83bd5c7711feae99ffd"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:03:07.360Z"
   }
 }

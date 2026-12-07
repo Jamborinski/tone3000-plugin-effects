@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:511cd8166d73a47c985be1db37967be9bc80a75ad004e553111c17c8d1596acd",
+  "pageVersion": "sha256:97015c137fab2091eb20b9f1ea2f7df557fd1d1249ae6ee19ed15661517ee47d",
   "claims": [
     {
       "id": "claim_4e8284a0f0bc4fe0b4e5fa2bda920264",
@@ -90,7 +90,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/fixtures/scenarios.json",
-          "version": "repo-file-v1:sha256:fc2548d908f55a6faec34d11416f6de9ad1c6fcfb7f4a5f6d1d6fa56267ef7cb"
+          "version": "repo-file-v1:sha256:1e3309c05ebfcf25424c2b1fa6d1b1dbffcbfe2976878cb92c6208d7494c9947"
         }
       ]
     },
@@ -100,7 +100,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:c499b8f1f02a1d6fba969ba339d54ad62be828193bddd351c7e809b3457a4c7c"
+          "version": "repo-file-v1:sha256:9fc678bfff45f4d6b165112f2ff13ae4baadfea2a4b76d5bf7a659c03ce13d3d"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
@@ -114,7 +114,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:c499b8f1f02a1d6fba969ba339d54ad62be828193bddd351c7e809b3457a4c7c"
+          "version": "repo-file-v1:sha256:9fc678bfff45f4d6b165112f2ff13ae4baadfea2a4b76d5bf7a659c03ce13d3d"
         },
         {
           "resource": "repo://plugin/ui/widgets/MenuRow.cpp",
@@ -128,7 +128,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
@@ -146,7 +146,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
         }
       ]
     },
@@ -156,7 +156,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
         }
       ]
     },
@@ -166,21 +166,67 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:21722c6ca7cde37d6f06de7122f43d9cc3a1db21adeac7f354ad49e0d29ccc7d"
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:f0e9a56e1404dc54b35536b13c8ba837bc45da038bc771563c3e6329ad6ec5a3"
+          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
+          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
+        }
+      ]
+    },
+    {
+      "id": "claim_faa65a077e564e0aa013941f1882a369",
+      "statement": "StudioDelayKnobSpecs.h is the single source of truth for the Studio Delay node strip: studioDelayStripSpecs() (paramsFor entries permuted by studioDelayStripVisualOrder()) and kStudioDelayTapSlot0 (=18); consumed by the build path, the updateStripKnobValues resync, and the tap-hide/grey-out logic. The wave-4 global Duck REMOVED the kStudioDelayDuckSlot grey-out constant (Duck is live in all modes except Trance Gate). The bottom-row reset bug (values/readouts off by 1-2 slots + drag snap-back) was rooted in updateStripKnobValues walking the raw paramsFor order without the studioDelay re-seat (the build path was correct); the fix unified build/resync/grey-out/tap-hide on this one header. The gallery face was verified clean during the investigation (the stray knob sat past the paramsFor idx-10 slice at numParams_==10) and is pinned.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
+          "version": "repo-file-v1:sha256:68e9fbbd3ef2e1921ff2770b33a354fa451510cb88965614bd37741d0560ea66"
+        }
+      ]
+    },
+    {
+      "id": "claim_ff10201c8bf64d309133745597add530",
+      "statement": "Studio Delay strip layout: 21 slots, perRow 11 (two rows at default width); resized() supports full/mid/compact node layouts (captured via TileShot --dump --size); bbdDelay (tapeEcho) has a 6-col variant and compact mode is 4-col. Known PARKED items (flagged, deliberately not fixed): modeCombo_/modeCycle_ bounds checks missing; a pre-existing phantom-column quirk in the shared row-1 chain (fixing it would invalidate approved goldens); TileShot --strip teardown double-free (pre-existing, cosmetic); gallery tile faces lack resized() (overlap defect, parked).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
+          "version": "repo-file-v1:sha256:68e9fbbd3ef2e1921ff2770b33a354fa451510cb88965614bd37741d0560ea66"
+        }
+      ]
+    },
+    {
+      "id": "claim_5c3a27c67f104c1092ff87a53b0cb9cc",
+      "statement": "Studio Delay mode menu: four family headings — Digital / Motion / Analog / Texture (renamed from Mod/Duck in the texture-family wave; membership Digital {0,4,7,11,15}, Motion {1,8,13,14,17}, Analog {2,5,12,16,18}, Texture {3,6,9,10,19}) — display-only; the mode ints never shift (save-compat contract). Mode display names render from the effect's modeName(); the gallery tile faces (EffectTile) read it dynamically too, so the program's renames (Ghost→Drifter, Reverse Pitch→Bloom, Glossy Pitch→Lush, PhaserDDL→Phase, Quartz→Crystal, ChromeTape→Shiny Tape, PitchDuck→Grain Waver, BBDuck→BBD Squash, TapeDuck→Worn Tape, Sheen→Opto, HiFi→FET, Opto→Opto Tape) required no tile edits. Duck is live in ALL modes except Trance Gate (19, where Duck = gate depth): the grey-out was removed from NodeView (refreshModeLine/rebuildStripKnobs) and EffectTile (syncStudioDelayDuck). Knob name set (renamed): Feedback, Stereo Offset (formerly Width; own help key), Mod Depth, Mod Rate, Rep LPF, Rep HPF, Diffusion, Smear, Comp, Soft.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:26163138cdeee05af8e1666e5f7ac6d1bcbbaaa0efea30c3822df80fea55445a"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:199b936bd15a7f7dd582470c464a956a3af48c056584d5e875f198cf83d7262d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:03:07.360Z"
   }
 }

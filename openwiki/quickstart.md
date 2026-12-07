@@ -18,14 +18,16 @@ sources:
     resource: repo://docs/agents/windows-build.md
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-283997223c45550cf7f00a97
+    resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-049a1a9d6c7ec69906f355f6
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
   - id: openwiki-source-5fba7bd6fbd3028bb9aa2a86
     resource: repo://plugin/include/effects/reverb/plate/plate_engine.h
-  - id: openwiki-source-59247f1e8aecef9a69f7ccae
-    resource: repo://plugin/include/effects/reverb/plate/types/Reverb_DAT.h
   - id: openwiki-source-d4b9a9adb1644505c083378b
     resource: repo://plugin/include/effects/reverb/Reverb.h
+  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
+    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-b1ce19049c4177b4bbd6b633
     resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
   - id: openwiki-source-e4365ca02a1b8951032d1dbc
@@ -54,22 +56,24 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
-  - id: openwiki-source-c181f978df7f65c97221e13e
-    resource: repo://test/src/all_params_sweep_tests.cpp
   - id: openwiki-source-135fd5475ae3ef858ee7c33d
     resource: repo://test/src/rack_delay_tests.cpp
   - id: openwiki-source-e978ad510517ea8df9f682c9
     resource: repo://test/src/rack_reverb_tests.cpp
   - id: openwiki-source-f86508f43b660a411b21ae42
     resource: repo://test/src/studio_chorus_tests.cpp
+  - id: openwiki-source-f7314a6753252640f3c29f89
+    resource: repo://test/src/studio_delay_tests.cpp
   - id: openwiki-source-55bd89f0f26c0e7600b5552b
     resource: repo://test/src/uni_mod_drama_probe.cpp
   - id: openwiki-source-e64abcf08d0a00570997e629
     resource: repo://test/src/uni_mod_tests.cpp
+  - id: openwiki-source-d4bd04f9a0c0694509e3ef11
+    resource: repo://THIRD-PARTY-NOTICES.md
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T07:31:14.685Z
+    at: 2026-12-07T04:03:07.360Z
 ---
 
 # TONE3000

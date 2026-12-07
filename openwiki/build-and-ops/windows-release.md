@@ -3,6 +3,8 @@ type: "Reference"
 title: "Windows release pipeline"
 openwiki_generated: true
 sources:
+  - id: openwiki-source-bc80a91a0a263d4e447ce23f
+    resource: repo://.agents/skills/generate-windows-build/SKILL.md
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
   - id: openwiki-source-d44494ef3e497fea81240ef8
@@ -17,10 +19,12 @@ sources:
     resource: repo://script/signing/sign-exe.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
+  - id: openwiki-source-772b9af726ffc9290c13d3d6
+    resource: repo://test/src/studio_delay_audit_probe.cpp
 generated: { by: "pi", at: "2026-11-24T21:29:17.574Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-07T04:03:07.360Z
 ---
 
 # Windows release pipeline

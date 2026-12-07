@@ -3,18 +3,12 @@ type: "Reference"
 title: "Built-in effects: modes, dials, invariants"
 openwiki_generated: true
 sources:
+  - id: openwiki-source-7bffef5a8b4bf505c090b70d
+    resource: repo://docs/agents/dsp-invariants.md
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-91074e18f1fa0619e744b65b
     resource: repo://plugin/include/effects/compressor/fet/types/Compressor_Fet.h
-  - id: openwiki-source-22acd7a4a3a9fb7bf2af6703
-    resource: repo://plugin/include/effects/compressor/opto/types/Compressor_Opto.h
-  - id: openwiki-source-962e62ae51f8899785945824
-    resource: repo://plugin/include/effects/compressor/tube/types/Compressor_Tube.h
-  - id: openwiki-source-798e5f71ade62241b4735853
-    resource: repo://plugin/include/effects/compressor/varimu/types/Compressor_VariMu.h
-  - id: openwiki-source-84a81621176cc9450e0ac15f
-    resource: repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-6c23a4b94ae8d6251039f6f5
@@ -23,6 +17,8 @@ sources:
     resource: repo://plugin/include/effects/retroreverb/xl/concert48.hpp
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-936cc4fa637d2380d48fbca3
+    resource: repo://plugin/include/effects/studiocompressor/dsp/SCFilters.hpp
   - id: openwiki-source-4eabee4987084673f651ae76
     resource: repo://plugin/include/effects/volume/Volume.h
   - id: openwiki-source-5723f435df85327cb6794590
@@ -64,7 +60,7 @@ sources:
 generated: { by: "pi", at: "2026-12-05T23:52:38.436Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T06:54:19.032Z
+    at: 2026-12-07T04:03:07.360Z
 ---
 
 

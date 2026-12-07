@@ -1,47 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:395786bab978954054858797829566cb157b13a78ea0621028fc3aa6664f7843",
+  "pageVersion": "sha256:2b7ebac7b2dee5673025d1affff45b9b24fa84ad28d9a23ad10d0058b554591e",
   "claims": [
-    {
-      "id": "claim_b182ce18c8da4cb6b9ccb416dea74d99",
-      "statement": "COMPRESSION (5 modes; engine/wrapper reorg, commit 3ffb35b, mirroring the reverb engine reorg 9bf4469): plugin/include/effects/compressor/Compressor.h is now the HOST class — kNumModes=5, mode names (0=VCA,1=Tube-STA,2=Opto-2A,3=FET,4=Vari-Mu), defaultTimingForMode/defaultThresholdForMode/defaultClipForMode/defaultKneeForMode, colorizeForMode, the shared range constants, the 11-field Params aggregate (mode, ratio, attackMs, releaseMs, toneDb, scHpHz, thresholdDb, mbc, clip, kneeDb, type), setParams (clamps type_ by numTypes), process dispatching detector<Mode>/output<Mode>, recalc, the flux integrator, and the per-mode law functions. The per-mode detector/output bodies live out-of-class in compressor/{vca,tube,opto,fet,varimu}/Compressor_<X>.h, pulled in by #include at the end of Compressor.h (vca→tube→opto→fet→varimu).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
-          "version": "repo-file-v1:sha256:5ffe74a1aceac4d3bb9095480ceb3d21ad7e2fc752d2ca2d9e0a458cfb0d5c5d"
-        }
-      ]
-    },
-    {
-      "id": "claim_a150d0dec35d4cb7a48cc9ccc9a21f38",
-      "statement": "The per-mode TYPE axis is mirrored from the reverb's Params::type[mode]: Compressor::numTypes(mode) is the single source of truth and returns 1 for every mode today, so each mode carries exactly ONE self-type (type 0 = the mode's own engine, named VCA/TUB/OPT/VMU/FET in the UI). compressor/<mode>/types/Compressor_<X>.h are thin IDENTITY WRAPPERS (each just #includes the mode's engine header plus a provenance comment) and are the landing point for future differently-built types; a future type bumps numTypes and lands its engine under that types/ dir. The compressor modes keep the per-mode laws pinned by tests: FET = the 1176 four-amp sum (fast peak pair + slow RMS pair) with the true hard-knee law, FET clip=1.0 at noon is the bit-identical keeper anchor; VCA = clean RMS soft-knee multiplier (no added harmonics) + PUNCH 50/50 parallel blend; Opto-2A = two-stage optical cell, 3rd-harmonic-dominant color, optical attack ~40 ms / cell recovery 600 ms; Tube-STA = tube detector + output stage, 3rd-dominant warmth, A 50 ms / R 1000 ms; Vari-Mu (670) = flux-core feedback detection with ODD-ONLY GR-driven saturation, 0.2 ms catch.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
-          "version": "repo-file-v1:sha256:5ffe74a1aceac4d3bb9095480ceb3d21ad7e2fc752d2ca2d9e0a458cfb0d5c5d"
-        },
-        {
-          "resource": "repo://plugin/include/effects/compressor/fet/types/Compressor_Fet.h",
-          "version": "repo-file-v1:sha256:477b44bf65a6d31b92b0242727b3021d79e5b1c5571d798f8fa9a5b92c0fa778"
-        },
-        {
-          "resource": "repo://plugin/include/effects/compressor/opto/types/Compressor_Opto.h",
-          "version": "repo-file-v1:sha256:1b58c36aafefc0d73f99d5ef8928cd90e36503b5f65d9d65b4f7f329711c17ed"
-        },
-        {
-          "resource": "repo://plugin/include/effects/compressor/tube/types/Compressor_Tube.h",
-          "version": "repo-file-v1:sha256:d5aebab4104c9be2e6173386fc91a6b9133483287527d4e199df2e7322d35c34"
-        },
-        {
-          "resource": "repo://plugin/include/effects/compressor/varimu/types/Compressor_VariMu.h",
-          "version": "repo-file-v1:sha256:22d582d22411c9a3e4897270cf753d5ac386bc95e5b69ccfd09cd671d2ff95cd"
-        },
-        {
-          "resource": "repo://plugin/include/effects/compressor/vca/types/Compressor_Vca.h",
-          "version": "repo-file-v1:sha256:adb875e1daa1f772f776b1556f097798678d11e4480c74f0ebf490f3a0322bee"
-        }
-      ]
-    },
     {
       "id": "claim_45704267803a4e92b6d8ebf62109e5f2",
       "statement": "Wave (EffectKind::Wave) is a 440 Hz test-tone GENERATOR, not a mixer: process() OVERWRITES the input with the tone on every channel (identical sample to all channels). 5 shapes -- 0=sine (default), 1=triangle, 2=saw-up, 3=saw-down, 4=square -- selected by a 0..4 detent param; a shape switch crossfades over 8 ms (shapeMix_ smoothstep blends shape(prevShape_) to shape(shape_), so the switch is click-free and settles in <~1 ms). Level is 0..1 (linear gain on the tone; the default is 0.25 = -12 dB). The Wave now has a Burst mode (waveMode=1, the new default): a ~5 ms smoothed on/off gate driven by a free-running phase, with the Rate (waveBurstRate, 0.5-10 Hz) and Len (waveBurstMs, 50-1000 ms) knobs controlling the burst period and duration. In Burst mode the tone is gated on/off periodically (guitar-like hits); in Constant mode (waveMode=0) it is a continuous tone. prepare(sampleRate) is idempotent and must NOT reset shape_/phase_/level_/mode_/phaseBurst_/gate_ -- the processor restore funnel runs setParams THEN prepareBlockForChainRate->prepare(), so a prepare that resets state silently returns a restored shape/mode back to sine/constant (law: WaveChain.StateSaveRestorePreservesWaveFields / Wave.CrossfadeSettles / WaveChain.BurstModeProducesPeriodicHits / WaveChain.ConstantModeIsContinuous / WaveChain.BurstRateControlsTheHitFrequency). The Spring Reverb effect kind is removed entirely (it is no longer an effect kind).",
@@ -67,42 +27,6 @@
         {
           "resource": "repo://test/src/volume_tests.cpp",
           "version": "repo-file-v1:sha256:a4dd391b5c6613f7e8df826c8825c033e92186964a5665ffc45ae041d4e2095b"
-        }
-      ]
-    },
-    {
-      "id": "claim_33da2636517a4397b1bd605aeed3c8bc",
-      "statement": "StudioDelay (EffectKind::StudioDelay, 17-mode modelled studio delay, kNumModes = 17) per-mode laws are contracts, not suggestions — each mode (0=Digital, 1=Pitch, 2=BBD, 3=PitchDuck, 4=HiFi, 5=Tape, 6=BBDuck, 7=RevPitch, 8=Ghost, 9=LoFi, 10=TapeDuck, 11=Clarity, 12=ChromeTape, 13=RichPitch, 14=PhaserDDL, 15=Quartz, 16=Analog) is pinned by test/src/studio_delay_tests.cpp (All17ModesAreBoundedAndFinite sweeps every mode at 48k with mod+density+ducking on, asserting |out|<1e4). Standing rules: (1) biquad corner frequencies use w = 2*pi*f/sr (StudioDelay.cpp:112/137; the former pi*f/sr left all 7 biquad modes one octave dark); (2) every feedback loop stays below unity INCLUDING the biquad modes where the clip slope multiplies Q — modes 11/12/13 trimmed Q from 1.0 to 0.9 because 1.0 x 1.155 = 1.04 > 1 was masked until brightening exposed it — plus fb clamped to kMaxFeedback = 0.9 and the Schroeder allpass gains capped at 0.98; (3) the tone cascade toneAlpha = 1 - 0.1*toneDark must stay GENTLE (an aggressive alpha turns the tone knob into a brick wall); (4) StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror MUST match its field order exactly (mode is an int mid-struct, modRate is 0..1 normalised, NOT Hz); (5) the tape clipper is the UNITY soft clip tanh(1.5t)/1.5 (no makeup gain — the former clip added +4.4 dB and grew loops at fb >= 0.604); (6) the BBD modes carry the fc proportional-to-1/T law (bbdLawNorm_ pattern, shared with Delay.cpp); (7) mode display names are display-only (the Duck group shows TapeDuck; menu regrouping into Digital/Mod/Analog/Duck never shifts the mode ints); (8) the test render() helper must return channel-0 samples in order, not interleaved. Zero-latency: all modes are causal, no look-ahead.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:e20dde53aa391ecd4bcc23c7d1ac37dad60f811c994f45ac8983d5f25c68c185"
-        },
-        {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
-        },
-        {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:3d5533f4cf778c2ef4b2869cc91dab3e2ac72ea9b34840995a3d0b52fc584217"
-        }
-      ]
-    },
-    {
-      "id": "claim_e909cb79e04648879734206633a44f1e",
-      "statement": "Overdrive (EffectKind::Overdrive) is a 9-mode multimeter (0=Screamer 808, 1=Screamer 9, 2=Nashville Drive, 3=Overseer BD, 4=Overseer DS, 5=Rodent, 6=Mixer Distortion, 7=Big Fuzz, 8=Germanium Boost). Mode 2 (Nashville Drive, kOdr1Mode) uses a SEPARATE 4558-opamp core (tanh soft-clip + hard clamp + resonant LP) + SPECTRUM treble-boost (3-peak chain: 300 Hz Q0.6 +5.3 dB, 2500 Hz Q0.7 +6 dB, 9000 Hz Q1.0 +21 dB, scaled by spec 0..1). Mode 8 (Germanium Boost) is a clean high-shelf boost (500 Hz, Drive→0..+18 dB) with no drive stage. Mode 3 (Overseer BD) is tuned as a Boss Blues Driver: clipT=4.5, preGain=0.85, driveMax=6, softK=0.7. The shared pipeline (modes 0,1,3,4,5,6,7) uses the analyzed drive S-curve drivePoly + per-pedal PedalDef constants + soft-clip tanh + hard-clip ceiling + delta-IIR post. Tone: modes 0,1,3,4,6,7 use a 3-biquad tone stack (JUCE makeLowShelf/makeHighShelf/makePeakFilter, gain in dB, unity guard at |gain*s|<0.01); mode 5 (Rodent) uses a resonant LP (500 Hz * 10^t); mode 8 has no tone. Crest pins (drive=0.7, tone=0.5, level=0.5, 196 Hz, 48 kHz): {1.1325, 1.1036, 1.4175, 1.1496, 1.1231, 1.8253, 1.0250, 1.4675, 1.4205}. Zero-latency: all causal, latencySamples()=0.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
-          "version": "repo-file-v1:sha256:851e18b52bf4f04a64141797c2c131a0c6837d250b8efa3da29d83704975e602"
-        },
-        {
-          "resource": "repo://plugin/src/effects/overdrive/Overdrive.cpp",
-          "version": "repo-file-v1:sha256:843e8e399abf963b80dc05b9d932a14a4e792b05d2791a5e7e80e4dc54da1e1b"
-        },
-        {
-          "resource": "repo://test/src/overdrive_tests.cpp",
-          "version": "repo-file-v1:sha256:9c2caeba2d9bf756840c326abe0be40b993528d78254b78591b274fbad7528aa"
         }
       ]
     },
@@ -144,7 +68,7 @@
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:f09e42eabbe9b56d8d40313541648faffb7613d959072743bf4df9853cb2a6c4"
+          "version": "repo-file-v1:sha256:985d933b427f5cc7e48c95ee33cd42ea4d92a5d378f3ea668b195117450ff3d1"
         }
       ]
     },
@@ -154,7 +78,7 @@
       "evidence": [
         {
           "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
-          "version": "repo-file-v1:sha256:9b12fba8ef527fdc365284afeabf1bbfdcd346a5675b36a8b3ed5a0f2906ea25"
+          "version": "repo-file-v1:sha256:d853d43cdbaee936eb43935cab178410bffe0ef7a4585d5f24a7f4eb51afcbb1"
         },
         {
           "resource": "repo://test/src/plate_texture_tests.cpp",
@@ -176,7 +100,7 @@
         },
         {
           "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:3b59e569fc93f08bdb2918662316bb9b49560c95f68df811605d713c53cc8eb9"
+          "version": "repo-file-v1:sha256:a22ee6ddc560482bf2bca7f56ac0bca4ae47ede04f0400b35aaeeec67989435f"
         }
       ]
     },
@@ -190,13 +114,105 @@
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp",
-          "version": "repo-file-v1:sha256:5a2145f716dc5d4e5e7eef3716097a09f8bcc850cbefa26784a20163279c144b"
+          "version": "repo-file-v1:sha256:adf85be5c646d2452d30e99837dd0a351c13a3040ae3865b9cf9be11507c4f52"
+        }
+      ]
+    },
+    {
+      "id": "claim_daa8f5f8a3f847ae88aaa9033329ad68",
+      "statement": "COMPRESSION host class (plugin/include/effects/compressor/Compressor.h): kNumModes=5, CURRENT mode labels \"VCA\"/\"Tube\"/\"Opto\"/\"FET\"/\"Vari-Mu\" (:105-109 — genericized in the origin scrub from the former vendor-flavored names; the single remaining vendor mention is a published-paper citation at :518, kept per the academic-citation ruling). Structure unchanged: defaultTimingForMode/defaultLevelsForMode per-mode contracts, colorizeForMode, shared range constants, the 11-field Params aggregate (mode, ratio, attackMs, releaseMs, toneDb, scHpHz, thresholdDb, mbc, clip, kneeDb, type), setParams (clamps type_ by numTypes), process dispatching detector<Mode>/output<Mode>, recalc, flux integrator, and the per-mode law functions; detector/output bodies live out-of-class in compressor/{vca,tube,opto,fet,varimu}/Compressor_<X>.h included at the end of Compressor.h. The TYPE axis is unchanged: numTypes(mode)=1 for every mode, one self-type per mode; compressor/<mode>/types/ headers are thin identity wrappers and the landing point for future types. Per-mode laws (facts unchanged, de-branded wording): FET = fast-peak pair + slow-RMS pair sum with true hard-knee law (clip=1.0 at noon is the bit-identical keeper anchor); VCA = clean RMS soft-knee multiplier + PUNCH 50/50 parallel blend; Opto = two-stage optical cell (control voltage → LED current → photoresistive divider → GR → output saturation; identifiers optoSoftClip/tauVariMu/pVariMu), 3rd-harmonic-dominant color, optical attack ~40 ms / cell recovery 600 ms, cell INSIDE the feedback loop; Tube = tube detector + output stage, 3rd-dominant warmth, A 50 ms / R 1000 ms; Vari-Mu = flux-core feedback detection with ODD-ONLY GR-driven saturation (identifier compReleaseVariMu), 0.2 ms catch. Mode INTs are the save-compat contract and never move; only labels move.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/compressor/Compressor.h",
+          "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
+        },
+        {
+          "resource": "repo://plugin/include/effects/compressor/fet/types/Compressor_Fet.h",
+          "version": "repo-file-v1:sha256:36e0b85369c6a0b74f2beca52007e32043fb8b6844d1bd5dfebdeaa5b56a6095"
+        }
+      ]
+    },
+    {
+      "id": "claim_e6b8a826749c44bcb116074b4f45354c",
+      "statement": "STUDIO DELAY is now 20 modes (kNumModes=20, StudioDelay.h:142) in four families: Digital {0 Digital, 4 FET, 7 Bloom, 11 Opto, 15 Crystal}, Motion {1 Pitch, 8 Drifter, 13 Lush, 14 Phase, 17 Tremolo}, Analog {2 BBD, 5 Tape, 12 Shiny Tape, 16 Analog, 18 Opto Tape}, Texture {3 Grain Waver, 6 BBD Squash, 9 LoFi, 10 Worn Tape, 19 Trance Gate}. Mode INTs are the save-compat contract (StudioDelay.h:144) and never move — menu regrouping and renames are display-only. AllModesAreBoundedAndFinite (studio_delay_tests.cpp:153) sweeps every mode at 48k with mod+density+ducking on, asserting |out|<1e4. Standing rules that SURVIVE the audit program: (1) biquad corner w = 2πf/sr; (2) every feedback loop stays below unity INCLUDING clip-slope-multiplied-Q modes — fb clamped to kMaxFeedback=0.9, Schroeder allpass gains ≤0.98; (3) tone cascade alpha = 1−0.1·toneDark stays gentle; (4) StudioDelay::Params is a POSITIONAL aggregate — the ChainBlock::studioDelayParams() mirror MUST match field order exactly (mode is an int mid-struct, modRate is 0..1 normalized, NOT Hz); (5) unity tape soft-clip law for the tape modes, with mode 12 Shiny Tape carrying its own asymmetric chrome knee (+1.0/−0.8) from the wave-4 chrome pass; (6) BBD modes carry the fc∝1/T law (bbdLawNorm_ pattern, shared with Delay.cpp); (8) the test render() helper returns channel-0 samples in order, not interleaved. Zero-latency: all modes causal, no look-ahead. REPLACED (audit waves 0-7): resampler modes are now {1 Pitch, 3 Grain Waver, 13 Lush}; modes 16/17 stay resampler-free; Duck is GLOBAL (live in all modes except Trance Gate 19 where Duck = gate depth); delay-line reads are continuous/interpolated (integer-quantised taps caused clickiness — fixed); DC blocker is a real one-pole; every mode has always-on signature DSP.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
+        }
+      ]
+    },
+    {
+      "id": "claim_b82ab27b947d4765b5380204d76e8d69",
+      "statement": "STUDIO DELAY compressor-voice invariants (waves 6-7): mode 4 FET runs a generic FET compressor law in-loop (parabolic JFET knee 1-(1-t)², fast-peak + slow-power dual envelope, program-dependent slow-leg swell; kSigFetThreshold=0.06, kSigFetRatio=12, kSigFetReleaseMs=120, downward-only). Modes 11 and 18 share the generic optical cell in-loop (x²→LED→attack/release cell→√-law GR; kSigOptoDepth=0.5, kSigOptoReleaseMs=800); mode 18 Opto Tape adds a WET-SIDE-ONLY tape stack at Tape strengths (3-LFO wow {0.05,0.7,4.3} Hz with distinct phase offsets, tape core at its own knee kSigOptoTapeCoreGain=1.7 vs Tape's 1.25, hiss bed 1.5e-4) placed after the loop write so the loop gain stays ≤1. Output makeup: engagement-memory wet*(1+k·env) keyed on a fast-follow/slow-release copy of detector engagement (kSigFetMakeupK=0.6, kSigFetMakeupRelMs=2000, same constants for Opto — matching is mandatory: asymmetric makeup collapsed the FET↔Opto distinctness floor). Quiet signals pass EXACTLY unity (detector gate n≤1→gr=1; env==0 at rest). Fences: in-loop stability pins at fb 0.9 (rep5/rep1 < 0.8); dirt ladder (mean squared deviation from dry) strictly monotonic Digital < Opto Tape < Crystal < Opto < FET < Bloom < Analog < BBD Squash < Tape with ×1.05 margins; inter-mode distinctness: 190-pair musical nrmsd matrix ≥ 0.05, family min ≥ 0.15, sustained-extreme ≥ 0.05; makeup pin CompressorMakeupLiftsHotWithoutTouchingQuiet (hot floors 0.24/0.36/0.34, quiet band [0.98,1.02]).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
+          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
+        }
+      ]
+    },
+    {
+      "id": "claim_0efbb2dce27a4c828c882e2f7e6d1266",
+      "statement": "Overdrive (EffectKind::Overdrive, 9 modes: 0=Screamer 808, 1=Screamer 9, 2=Nashville Drive, 3=Overseer BD, 4=Overseer DS, 5=Rodent, 6=Mixer Distortion, 7=Big Fuzz, 8=Germanium Boost) — mode names are defaults-table KEYS (Overdrive.cpp:32+) kept by user ruling and must stay in sync with the mode enum; brand-provenance comments were genericized in the origin scrub. Mode 2 (Nashville Drive) uses a separate 4558-opamp core (tanh soft-clip + hard clamp + resonant LP) + SPECTRUM treble-boost (3-peak chain: 300 Hz Q0.6 +5.3 dB, 2500 Hz Q0.7 +6 dB, 9000 Hz Q1.0 +21 dB, scaled by spec 0..1). Mode 8 (Germanium Boost) is a clean high-shelf boost (500 Hz, Drive→0..+18 dB), no drive stage. Mode 3 (Overseer BD) is tuned as a classic blue-category drive: clipT=4.5, preGain=0.85, driveMax=6, softK=0.7. Shared pipeline (modes 0,1,3,4,5,6,7): the legacy cubic S-curve drivePoly (Overdrive.cpp:12, symmetric inverse at :27) + per-pedal PedalDef constants + soft-clip tanh + hard-clip ceiling + delta-IIR post; driveGain = 1 + drivePoly(drive)·(driveMax − 1) (:120-123). Tone: 3-biquad stack (JUCE makeLowShelf/makeHighShelf/makePeakFilter, unity guard |gain*s|<0.01) for modes 0,1,3,4,6,7; resonant LP (500 Hz·10^t) for mode 5; none for mode 8. Crest pins (drive=0.7, tone=0.5, level=0.5, 196 Hz, 48 kHz): {1.1325, 1.1036, 1.4175, 1.1496, 1.1231, 1.8253, 1.0250, 1.4675, 1.4205}. Zero-latency: all causal, latencySamples()=0.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/overdrive/Overdrive.h",
+          "version": "repo-file-v1:sha256:f0c946f6c7f4c576ca315cb09fcd6fb8cc4a98173b722d04ee838ad8f6ea30c7"
+        },
+        {
+          "resource": "repo://plugin/src/effects/overdrive/Overdrive.cpp",
+          "version": "repo-file-v1:sha256:2878479c65fda026eaa8e1df56a6bb69e7480383bd826694530c1451853b0f78"
+        },
+        {
+          "resource": "repo://test/src/overdrive_tests.cpp",
+          "version": "repo-file-v1:sha256:56385949eb66c00bd31be7a607b94cfbad148491a0947ed000864bb2237bf7b1"
+        }
+      ]
+    },
+    {
+      "id": "claim_01771ddb50744e009d9e3dfcee95d95d",
+      "statement": "StudioDelay biquad peakCoefficients realised dB is (f,Q)-DEPENDENT — measured ×0.22 (Q=0.9) to ×2.46 (Q=2.2) of nominal, and a low-frequency/low-Q \"boost\" can INVERT to a cut. Rule: always measure realised filter gain (render-compare) when writing pins or tuning tone stages; never trust nominal coefficients (lesson from the 2026-12-06 audit waves).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+        }
+      ]
+    },
+    {
+      "id": "claim_f45b553190cb43b2a4ee9b1a09f88c21",
+      "statement": "Origin-scrub identifier state (2026-12-06): studiocompressor DSP headers are SC*.hpp spelling (SCFilters, SCCrossover, SCFastMath, SCOversampler, SCDenormals, SCSmoothed; macro prefix SC_HAS_SSE); compressor-law identifiers genericized (optoSoftClip, tauVariMu, pVariMu, compReleaseVariMu, isVariMu); amphead circuits source is AmpHeadAmpCircuitsGen1.cpp (generator tools/gen_amp_circuits.py regenerates byte-identical); Studio Delay's FET release knob is fetSag with dual-key persisted-state fallback (ProcessorState.cpp). Scrub-target vendor/RE-tool tokens are zero in tree and history; KEEP list: academic citations (Moore/DAFX), SRVERB2 (own shorthand), Overdrive nicknames (table keys), chip part numbers, published-model tone data.",
+      "evidence": [
+        {
+          "resource": "repo://docs/agents/dsp-invariants.md",
+          "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/dsp/SCFilters.hpp",
+          "version": "repo-file-v1:sha256:472060e35b57226c8465ac8e7db42343483966893e75aac8572b30f5cdcee90b"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T06:54:19.032Z"
+    "at": "2026-12-07T04:03:07.360Z"
   }
 }

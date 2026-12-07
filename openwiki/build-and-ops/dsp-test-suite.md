@@ -4,6 +4,8 @@ title: DSP test suite (DspTests)
 description: The GoogleTest suite under test/ that compiles the real plugin sources against shipped fixtures — the tiered sharded ./script/test-dsp.sh regimes (default green functional tier, opt-in --bench, now-empty --known-bad), the per-case split convention, the gtest silent-0 comma-filter trap, the fixture set, the flake-triage rule, and the GUI-exclusion fact that shapes UI-fix proof standards.
 tags: [testing, dsp-tests, googletest, fixtures, script]
 sources:
+  - id: openwiki-source-ea70eb6c045047448e446296
+    resource: repo://.gitignore
   - id: openwiki-source-6c72f2be6bf89ccc6f2c645f
     resource: repo://docs/tickets/juce-e2e-suite-draft.md
   - id: openwiki-source-c80500302f4c953f647993ed
@@ -54,14 +56,16 @@ sources:
     resource: repo://test/src/reverb_quality_p1_tests.cpp
   - id: openwiki-source-57fef3bfb9863fff1d6f6663
     resource: repo://test/src/spring_conv_compare.cpp
+  - id: openwiki-source-772b9af726ffc9290c13d3d6
+    resource: repo://test/src/studio_delay_audit_probe.cpp
   - id: openwiki-source-7d12488e442d24bacbfd43bf
     resource: repo://test/src/studio_delay_sonic_probe.cpp
-  - id: openwiki-source-55bd89f0f26c0e7600b5552b
-    resource: repo://test/src/uni_mod_drama_probe.cpp
+  - id: openwiki-source-f7314a6753252640f3c29f89
+    resource: repo://test/src/studio_delay_tests.cpp
 generated: { by: "pi", at: "2026-12-06T06:54:19.032Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-06T07:31:14.685Z
+    at: 2026-12-07T04:03:07.360Z
 ---
 
 # DSP test suite (DspTests)

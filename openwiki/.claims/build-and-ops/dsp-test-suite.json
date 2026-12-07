@@ -1,17 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:748557e0757eccc31fd37cfb89faf95f9809b647ecef69f4da33a1701d7f2a4c",
+  "pageVersion": "sha256:b3a65932d61e7fb22f3953598bb44ef85aa650eaa46c2a499b46c0308614c8fa",
   "claims": [
-    {
-      "id": "claim_4a29e18e4d66480f81119a31014b07b0",
-      "statement": "script/test-dsp.sh is the canonical DSP test entry point, rewritten 2026-12-05 into a tiered/sharded runner with documented modes: DEFAULT (full functional suite minus the benchmark + known-bad tier lists, sharded by default at --jobs auto=6 via the LPT test-granular SHARD_PLAN), --jobs N|1 (sequential fallback), --quick <patterns> (affected suites gate on their own status; the old sweep report-only special case ended with the fix wave), --bench (43 opt-in), --known-bad (tier now EMPTY — reports and exits 0), --all-extra, and free-form filter passthrough. It configures/builds DspTests when needed (T3K_TEST_BUILD_DIR overrides the build dir), every mode pre-counts its filter and loud-fails the silent-0 trap, shard exit codes aggregate, a per-shard wall + peak-RSS table prints at the end, and T3K_TEST_DIAGNOSTICS=1 restores gated diagnostic tables. The binary can still be run directly by explicit artifact path.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:155c869e7473027c67c5cc2b078d30ca556eebf9e516e03faf092403a0b1e7bc"
-        }
-      ]
-    },
     {
       "id": "claim_49ddcff1eeae4a768036ec3c85952a43",
       "statement": "The R1 reverb Dry anchor test TEST(ProcessorTest, ReverbDryScalesOnlyTheDryPathAllModes) (test/src/processor_tests.cpp) loops all 6 reverb modes; at mix=0 it asserts a -6 dB Dry setting scales the dry term by exactly gain(-6 dB); at mix=1 it asserts the wet (reverb tail) output is invariant under the Dry knob. It runs in ~460 ms and passes. The positional m06828 tests added below sit further down the same file (line numbers shifted).",
@@ -32,7 +22,7 @@
         },
         {
           "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:e51b8315a9e4aac5662aeef2ba63c4bcfa37e8f47db57acb643cde8d232dcdf8"
+          "version": "repo-file-v1:sha256:5d411f4b46690fdbe9e4025ea99c5ba0a66b56bd0be9d88f5455153432ce21ba"
         },
         {
           "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
@@ -54,7 +44,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:8b350aac31903abd7297bb981a390b81da46500ca6c28d2939726b43c0af4582"
+          "version": "repo-file-v1:sha256:1a33bfca329021c5a74db49197aed914e0eda0176da3e5c9f8d4f18df1f6e143"
         },
         {
           "resource": "repo://plugin/ui/testbed/e2e/node-drag.js",
@@ -96,7 +86,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/TileShot.cpp",
-          "version": "repo-file-v1:sha256:23f835d0385bb3d8b1274a8e28711ffe7f545c45af8a0c38abffc18d0f0a8734"
+          "version": "repo-file-v1:sha256:4a1369c74cb156974a2f4aeeef7266bf9647a6feaa148d7e7e846df439e64594"
         },
         {
           "resource": "repo://script/tileshot-batch.sh",
@@ -110,21 +100,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:c8b08c069882a4842700f2ca75bb4ebda29564ba4f16d71ecf48b7e1652763b9"
+          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
         },
         {
           "resource": "repo://test/src/studio_delay_sonic_probe.cpp",
-          "version": "repo-file-v1:sha256:944c97aa72a93ad03fbd5669635dde4e3008d9958a6e8c6e555f04e69d79959b"
-        }
-      ]
-    },
-    {
-      "id": "claim_2093e18c6df64bbb854599163b4b097b",
-      "statement": "The script still locates the binary with `find \"${BUILD_DIR}/test\" -name DspTests* | head -1` (script/test-dsp.sh:334) — the non-deterministic/stale-artifact hazard class (observed 2026-12: a stale Release binary with 0 FET symbols while the fresh build produced the Debug one) is mitigated but not eliminated: BUILD_DIR is now overridable via T3K_TEST_BUILD_DIR (per-wave isolated dirs shrink the window), but for a provably deterministic run execute the specific artifact path build/test/DspTests_artefacts/<Config>/DspTests directly with --gtest_filter.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:155c869e7473027c67c5cc2b078d30ca556eebf9e516e03faf092403a0b1e7bc"
+          "version": "repo-file-v1:sha256:11e0de638275e2ec1e2d2ecfb4ad85e699062b6f199ce3f871ad78b8fd92c831"
         }
       ]
     },
@@ -134,7 +114,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:c499b8f1f02a1d6fba969ba339d54ad62be828193bddd351c7e809b3457a4c7c"
+          "version": "repo-file-v1:sha256:9fc678bfff45f4d6b165112f2ff13ae4baadfea2a4b76d5bf7a659c03ce13d3d"
         },
         {
           "resource": "repo://plugin/ui/widgets/ContextMenu.cpp",
@@ -148,11 +128,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:dfe774da4dbc9d117f1afe3d0a2baff3a603f7c5b44c60b03c22f03efa6b69fa"
+          "version": "repo-file-v1:sha256:5f4fcb1db3905aac323779381c30657db86a0c21b7540a844b27b6d1aef1fe2b"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
+          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
         }
       ]
     },
@@ -171,30 +151,16 @@
       ]
     },
     {
-      "id": "claim_120dd529824343028d7b14a3a058fcce",
-      "statement": "DspTests default-tier count snapshot: 1215 tests at the sweep-split wave (2026-12-05, commit e47a718) — the arc: 1024 @ 2d0de5b (2026-12-01) → 1177 @ 3f497ad → 1127 after the quarantine/shard tier moves → 1165 after the split wave → 1193 after the fix wave → 1195 after the noise-off wave (+2 seed-invariance pins) → 1215 after the sweep-split wave (RackReverb's sweep aggregate replaced by 21 per-mode TESTs, −1 +21; binary-verified 1258 total − 43 bench). The old wall floor — bin1 = the indivisible 202.5 s SweepKindRackReverbEveryParamIsLive — is GONE: the T3K_SWEEP_KIND_PER_MODE_TEST macro (all_params_sweep_tests.cpp:705) emits SweepKindRackReverbMode00..20EveryParamIsLive with the sweep body extracted verbatim into sweepKindMode/sweepKindModeAxis (the other 20 per-kind tests run literally the same code); the heaviest indivisible unit dropped 202.5 s → 30.7 s and the sequential-weight packing floor 202.5 s → 144.1 s. Full sequential (--jobs 1) measured ~825.7 s pre-split; absolute-wall A/B for the split awaits a quiet machine (gated walls 232–237 s under ~1.55× contention vs the old quiet-machine ~205 s), so the packing floor is the stable metric. A count here is a lower-bound snapshot — never assert a stale total on a red run.",
-      "evidence": [
-        {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:155c869e7473027c67c5cc2b078d30ca556eebf9e516e03faf092403a0b1e7bc"
-        },
-        {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:31ef084fb1cf80ed125f3436c18090c571d139bf5ee8a705c03a92e74a3c557f"
-        }
-      ]
-    },
-    {
       "id": "claim_5e6ed15211af41d483b3b8742f92f16d",
       "statement": "The default run expects ZERO failures as of the fix wave (2026-12-05): the known-bad tier is EMPTY (script/test-dsp.sh:91, KNOWN_BAD_TESTS=()) — all seven quarantined legacy tests were greened and returned to the default tier (the sweep aggregate reborn as 21 per-kind SweepKind*EveryParamIsLive tests; PlateComb fingerprint re-measured with the 1e-9 tolerance kept; PlateFamily/ReverbQuality/SpringCompare×3 re-pointed at in-repo research/ir-refs captures). Triage rule for any failure: re-run in isolation — isolated pass = load flake (known class: WaveChain.StateSaveRestorePreservesWaveFields under full-suite load; the µs-level CPU-guard flake class now lives in the benchmark tier and cannot flake the default run), isolated fail = real regression that blocks shipping.",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:155c869e7473027c67c5cc2b078d30ca556eebf9e516e03faf092403a0b1e7bc"
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
+          "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
         }
       ]
     },
@@ -204,35 +170,93 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
+          "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
         },
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:20b4ca45056e6fad918a6b191227f9947360e5a4460b82776258f743ea47a9b4"
+          "version": "repo-file-v1:sha256:1328b314372590a5508da860096c1a36e382ddda9e2945e483b83678978c123e"
         }
       ]
     },
     {
-      "id": "claim_8927cc244206486a9d405274dc18aaf2",
-      "statement": "test/src/uni_mod_drama_probe.cpp is the UniMod diagnostic-probe file in house style (sweep tables to std::cout, asserted drama guards pinning the tuned character so it cannot regress silently); its five tests moved to the BENCHMARK tier in the 2026-12-05 quarantine wave (opt-in diagnostics — guards still assert when run). Param-liveness coverage lives in test/src/all_params_sweep_tests.cpp: since the fix wave the 359.5 s aggregate EveryEffectParamIsLive is replaced by per-kind tests — 20 kinds via the T3K_SWEEP_KIND_TEST macro (:639) and RackReverb via 21 per-mode tests from the 2026-12-05 sweep-split wave's T3K_SWEEP_KIND_PER_MODE_TEST macro (:705; SweepKindRackReverbMode00..20EveryParamIsLive — the old 202.5 s aggregate was the last indivisible LPT floor unit, now 30.7 s heaviest / 144.1 s packing floor; the sweep body is shared verbatim via sweepKindMode/sweepKindModeAxis so no copy-paste divergence) — each kind sweeping its params including toggles via a per-kind toggleParam spec exercised mid-render; failures name kind + param. Default tier total: 1215 (binary-verified).",
+      "id": "claim_e43bc74bdf204de887ee86bdeb9a7a57",
+      "statement": "script/test-dsp.sh is the canonical DSP test entry point: a tiered/sharded runner with modes DEFAULT (full functional suite minus BENCHMARK and KNOWN-BAD tier lists, sharded by default at --jobs auto=6 via the LPT SHARD_PLAN), --jobs N|1, --quick <patterns>, --bench (opt-in tier list at :102, now including the StudioDelayAuditProbe gallery/matrix tests), --known-bad (tier EMPTY — KNOWN_BAD_TESTS=() at :91 — reports and exits 0), --all-extra, and filter passthrough. It configures/builds DspTests when needed (T3K_TEST_BUILD_DIR override), pre-counts each mode's filter and loud-fails the silent-0 trap, aggregates shard exit codes, and prints a per-shard wall + peak-RSS table. Run the suite under taskset -c 0-11 on the 32-core dev box (memory-cap discipline).",
       "evidence": [
         {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:31ef084fb1cf80ed125f3436c18090c571d139bf5ee8a705c03a92e74a3c557f"
-        },
-        {
-          "resource": "repo://test/src/uni_mod_drama_probe.cpp",
-          "version": "repo-file-v1:sha256:b0fc416b072ef769bb6419712032faddce07b5b675bc5bfa72bb738a3d1bbe11"
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
         }
       ]
     },
     {
-      "id": "claim_7b5974f381224775ae243c0b74194c08",
-      "statement": "The fix wave re-derived the six legacy reverb laws against the CURRENT engines instead of deleting coverage: PlateFamily/ReverbQuality/SpringCompare×3 tests now load their reference IRs from the in-repo research/ir-refs/ captures via the T3K_REPO_DIR compile definition (test/CMakeLists.txt:290; e.g. plate_family_tests.cpp:489 loads research/ir-refs/EMT140), replacing machine-local paths; PlateComb's fingerprint pins were re-measured against the current engine (drift ≤ 1.8e-4 relative since the 2026-07-10 bake; law unchanged, 1e-9 tolerance kept); SpringCompare's print-only diagnostics gained measured gross-regression guards (algo-vs-capture spectral distances 82.6 dB max-band / 44.7 dB / 29.0 dB RMS, pinned with margin) because the algo spring is not a close spectral match to the real captures.",
+      "id": "claim_1884e0fb1402407899cebaf8918377ac",
+      "statement": "The script locates the binary with `find \"${BUILD_DIR}/test\" -type f \\( -name DspTests -o -name DspTests.exe \\) | head -1` (script/test-dsp.sh:372) — the stale-artifact hazard class persists in principle; mitigations: T3K_TEST_BUILD_DIR-isolated build dirs, and the 2026-12-06 closeout moved the stale Dec-3 Debug binary aside (DspTests.stale-20261203) leaving only the current Release build. For a provably deterministic run, execute build/test/DspTests_artefacts/Release/DspTests directly with --gtest_filter.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        }
+      ]
+    },
+    {
+      "id": "claim_fae74df1dd194e739c7a6c1977956af3",
+      "statement": "DspTests default-tier count arc through the Studio Delay audit program (2026-12-06): 1215 (sweep-split wave, commit e47a718) → 1220 (wave 0 knob fixes, +5 pins) → 1236 (wave 1 per-mode signature DSP, +16) → 1239 (UI rename/Stereo-Offset wave, +3) → 1242 (wave 3 Tremolo/Opto/Trance-Gate modes) → 1246 (knob-binding fix pins) → 1256 (wave 4 global Duck/chrome/texture) → 1260 (wave 5) → 1261 (wave 6 FET/Opto/Opto-Tape) → 1262 (compressor-strength pass) → 1263 (wave 7 engagement-memory makeup pin CompressorMakeupLiftsHotWithoutTouchingQuiet). Current: 1263/1263 default tier; the binary lists 1316 tests total (default + bench). A count here is a lower-bound snapshot — never assert a stale total on a red run.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
+        }
+      ]
+    },
+    {
+      "id": "claim_afe89f2c69604535afc3c7efeaefebea",
+      "statement": "Post-rewrite verification (2026-12-06, after the authorized git history rewrite): rebuild + `taskset -c 0-11 ./script/test-dsp.sh` → all 6 shards rc=0, 1263/1263 green (logs /tmp/t3k-shard-n726no; per-shard walls 235-253 s, peak RSS up to ~10 GB on shard 6). The rewritten tree is byte-identical to the pre-rewrite tip (HEAD^{tree} == pre-rewrite tree).",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        }
+      ]
+    },
+    {
+      "id": "claim_67f49875dc50405aa9e1ae2e3d7a7ac4",
+      "statement": "test/src/studio_delay_audit_probe.cpp is the Studio Delay audit-probe harness registered in the BENCHMARK tier: mode-distinctness matrices (190-pair musical nrmsd, floors ≥0.05 defaults / family ≥0.15), knob-liveness matrix, dirt ladder (strict ×1.05 monotonicity), loop-stability checks, and gallery-WAV renderers (EarGalleryWavs, Wave6GalleryWavs, CompressorStrengthGalleryWavs, Wave7CompressorTuningGalleryWavs). Gallery renders land in dist-win/earcheck/* and are served to the user's Windows machine via the LAN port-8799 static server (python http.server, pid file dist-win/.http8799.pid) — the listener is never killed or restarted; new dirs are served automatically.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_audit_probe.cpp",
+          "version": "repo-file-v1:sha256:6356226660b5fc5b29aa5c387030217954f1e4b856d6f83bd5c7711feae99ffd"
+        }
+      ]
+    },
+    {
+      "id": "claim_e30b9e3be1704258849f7ad681921503",
+      "statement": "research/ tracking split (verified 2026-12-06): .gitignore ignores /research/* (line 42) with exception !research/icons/ (line 46, preview/ re-ignored). Tracked legacy that predates/excepts the rule: research/icons SVG library (part of 231 tracked files under research/) and research/ir-refs BATCH-REPORT-*.md docs (29 files). NOT tracked (machine-local): the IR capture directories themselves (e.g. research/ir-refs/EMT140/ — zero tracked files) and the three provenance docs moved there by the origin scrub (delay-modes.md, physical-stages-spec.md, studio-reverb-engine-investigation.md). Consequence: tests that load local captures (PlateFamily via T3K_REPO_DIR \"research/ir-refs/EMT140/EMT 140 - Plate\" at plate_family_tests.cpp:489) and docs referencing research/ paths have a known fresh-clone gap — accepted, flagged for user ruling (un-ignore vs restore vs leave).",
+      "evidence": [
+        {
+          "resource": "repo://.gitignore",
+          "version": "repo-file-v1:sha256:997c4729d3caa00683c7d8693075b22fa22d92ef80984f72770bc4a5421500da"
+        },
+        {
+          "resource": "repo://test/src/plate_family_tests.cpp",
+          "version": "repo-file-v1:sha256:31d5a7de40f902013b62d8d7a33797f10346ab8ee432c1e585706edca66a15f4"
+        }
+      ]
+    },
+    {
+      "id": "claim_faeeb8bc7afe4fd991fd700c2abd98fa",
+      "statement": "The fix-wave re-derivation of the six legacy reverb laws stands (PlateFamily/ReverbQuality/SpringCompare×3 load reference IRs from research/ir-refs via T3K_REPO_DIR compile definition, test/CMakeLists.txt:290; PlateComb fingerprint pins re-measured with 1e-9 tolerance kept; SpringCompare print-only diagnostics carry measured gross-regression guards) — with the corrected tracking note: only the BATCH-REPORT docs under research/ir-refs are tracked; the EMT140 capture directory itself is gitignored local material, so those tests depend on machine-local captures.",
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:3eee337d0487e3b2a3f192d670953d79c2c65491b008e4e6a1ec7493887c261e"
+          "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
         },
         {
           "resource": "repo://test/src/plate_family_tests.cpp",
@@ -243,10 +267,24 @@
           "version": "repo-file-v1:sha256:b5f8852fa38c2fe0bbb02dcd5bd5bbcd65a5409d4221452250e9542662d4f049"
         }
       ]
+    },
+    {
+      "id": "claim_60e41b5267364ba6891efb0f0810a001",
+      "statement": "The 2026-12-05 sweep-split structure is unchanged: T3K_SWEEP_KIND_PER_MODE_TEST macro (test/src/all_params_sweep_tests.cpp:705) emits SweepKindRackReverbMode00..20EveryParamIsLive with the body shared verbatim via sweepKindMode/sweepKindModeAxis; heaviest indivisible unit 30.7 s, sequential-packing floor 144.1 s. UniMod diagnostic probes (test/src/uni_mod_drama_probe.cpp) remain in the BENCHMARK tier. Default-tier total is now 1263 (see count-arc claim), superseding the 1215 snapshot.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+        },
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:53c0c24f21ff2f3a3ea001ed8e730015335689844b23d4adf27d52a8f887076f"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-06T07:31:14.685Z"
+    "at": "2026-12-07T04:03:07.360Z"
   }
 }
