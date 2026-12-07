@@ -2,15 +2,19 @@
 type: "Reference"
 title: "Param & chain wiring"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-07T21:43:29.279Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
+    resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-d806f0d9a2546c7efd4d27ac
@@ -68,6 +72,24 @@ logic in `plugin/ui/views/nodeview/NodeView.cpp`. The earlier bug class —
 values/readouts drifting when a resync walked raw `paramsFor()` order
 without the strip's re-seat — was fixed by making every consumer read the
 same spec instead of re-deriving it.
+
+## Discrete cycle params: the supply-rail example
+
+A multi-stop cycle param (a `CycleToggle` strip) is wired like any other
+param, with three extras. Timotheos `supply` (0..2 = 9V/12V/18V) is the
+reference: `ChainBlock.h` carries a `timotheosSupply` slot plus a
+`timotheosParams()` funnel; `plugin/src/ProcessorChain.cpp` adds the row,
+the copy path, the `setProperty` mapping, the whitelist entry, and the
+discrete clamp (values snap to 0/1/2); `plugin/src/ProcessorState.cpp`
+saves and loads it, and a project saved before the param existed loads the
+first stop (9V) because a missing property falls to the default rather than
+the dual-key path; `plugin/ui/model/ChainState.{h,cpp}` binds the UI strip.
+On the engine side the stop scales the saturation rail window
+(`plugin/src/effects/timotheos/Timotheos.cpp`: `rail = railSat * (1 + slope * 3 * supply)`) —
+the factor is exactly 1 at the first stop, so a default project renders
+bit-identically before and after the param was introduced. New cycle params
+follow the same five-point plumbing (slot, row/copy/set/whitelist/clamp,
+state save/load with a first-stop default, UI binding, engine scale).
 
 ## Normalized faces
 

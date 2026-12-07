@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:efe2ac57aba79ab8b988283ed1f04934ab36a99df71863f790bd561ef65c541b",
+  "claims": [
+    {
+      "id": "claim_c3b7e95e0c3a4876aa0388c221d7a786",
+      "statement": "UiTestbed renders the real PluginRoot on a fixture-driven MockBackend/MockSession with modes --scenario (load a seeded scenario), --selftest (headless assertions, ctest-integrated via T3K_BUILD_UI_TESTBED=ON), --capture (2x PNGs), --compare (diff two captures), --bench (frame time); green DspTests does NOT prove the UI links or renders — the testbed is the GUI acceptance path.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
+          "version": "repo-file-v1:sha256:1a33bfca329021c5a74db49197aed914e0eda0176da3e5c9f8d4f18df1f6e143"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+        }
+      ]
+    },
+    {
+      "id": "claim_81f79c94530848108e05c7263981449a",
+      "statement": "Drive assertions through the real plumbing: Knob::driveEmit (setValue is face-only — moves the handle and readout without emitting), Drive::dragTo for end-to-end drags, and MockBackend mutations with real end-state asserts rather than widget-side state.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+        }
+      ]
+    },
+    {
+      "id": "claim_78f26b2e980a451fbd5a39bc45450294",
+      "statement": "Scenario seed landmine: localStorage seed values in fixtures/scenarios.json must be STRINGS (\"true\" not bool) because Host::seedPrefs stringifies everything — a bool seed silently mismatches and loads the scenario in an unintended state; the file is machine-round-tripped with indent=1 formatting.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/fixtures/scenarios.json",
+          "version": "repo-file-v1:sha256:1e3309c05ebfcf25424c2b1fa6d1b1dbffcbfe2976878cb92c6208d7494c9947"
+        }
+      ]
+    },
+    {
+      "id": "claim_3ec75a0158a840bc8ce8c4c164953615",
+      "statement": "TileShot captures node-strip/gallery snapshots for visual review (--dump --size produces strip captures, used for the Studio Delay resize wave's before/after PNGs); the nam.png/nam-shift.png goldens are stale/parked needing human re-approval (CI does not check them); TileShot --strip teardown double-frees — pre-existing cosmetic exit-code noise, not a test failure.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/TileShot.cpp",
+          "version": "repo-file-v1:sha256:c7213d26542a967d615b2cf6d093196f5582f539a335d2a668dd67c7ba9c982c"
+        }
+      ]
+    },
+    {
+      "id": "claim_a19e6643d3c64680b8407155e2e22a80",
+      "statement": "CycleToggle strip e2e tests assert a five-link chain per click — real mouse click + pump, stored value (with wrap), mode-line text, offscreen yellow-paint pixel probe, and cross-view tile resync — and every strip child walk filters by isVisible() because strips ride as hidden children on the node strip.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-07T21:43:29.279Z"
+  }
+}

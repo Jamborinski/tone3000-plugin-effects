@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:a13e47a964328a983e83e869621757d03fc0439e85de4b95e888b76553a846a2",
+  "pageVersion": "sha256:c6cc91fc54efb778c7c28a334391f5f5a8fdef41eaa374c31d87c1a240e19627",
   "claims": [
     {
       "id": "claim_42d93b61869e4b5890fddded947603ae",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:813227fe0bc7d2bc08c81bf7ea25ff8d4b1a4da35837d04bbac60266537c699c"
+          "version": "repo-file-v1:sha256:8e7c818121c7674a3d5c8641522ba426b35c44c76c532d263be623b6412939df"
         }
       ]
     },
@@ -22,7 +22,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:09bf551c80d72399d412365c11c72ca9772a0f60f4de07fc1d3a6b920a92cc49"
+          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
         }
       ]
     },
@@ -32,17 +32,49 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:f8859f65a4d769395dccba41e6113ca58c231ceaf3082939889220aabb2f0f0a"
+          "version": "repo-file-v1:sha256:b2cec5a7ed1d41c54b8f38e66624c988e09d485d0792b65e3c54edb2cf20c7d4"
         },
         {
           "resource": "repo://plugin/ui/core/Help.h",
-          "version": "repo-file-v1:sha256:065af2661d384570aa8b5f52a3d7f53a52c2a11e5de094c618355fd782146ce4"
+          "version": "repo-file-v1:sha256:d7b0f2293bb60590c5a7cc54ac487b42e932ec5b8a2888f22d4f2010519e3136"
+        }
+      ]
+    },
+    {
+      "id": "claim_3e92c64a289e423e8ce8a041eeba0f8e",
+      "statement": "Gallery titles come from one function, t3k::ui::tileTitleForKind() in EffectTile.h/.cpp; an inline title ternary with a fallback is banned, and a SelfTests pin asserts every registered kind names itself (non-empty, not the old 'Chorus' fallback).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
+          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.h",
+          "version": "repo-file-v1:sha256:fbbe033c1646167f5fac491985752bca71ba240ef9d58145a6eec3e864fb705d"
+        }
+      ]
+    },
+    {
+      "id": "claim_3a5f9d37437b4eec928e0daa733c075d",
+      "statement": "Cycle strips sit in the tile y=44 band (clip 3x26 + gap 4 + supply 3x20 + x0 3 = 145px within the 218px band); drive-face pot-knob labels use the house 12px tight-label notch via the existing knob() mechanism; the compact tile's 'Presence' 2.3px edge clip is a documented cosmetic edge case (house norm, uncovered by previews/goldens).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h",
+          "version": "repo-file-v1:sha256:d9d8a4d2db8ce7913567ce0d3b4b3342462042d3da0f4318cab70abd36034bb8"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-07T21:43:29.279Z"
   }
 }

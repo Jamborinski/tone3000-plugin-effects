@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Node View"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-07T21:43:29.279Z
 sources:
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
@@ -13,6 +13,8 @@ sources:
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-fd75a3058aa51eb11f055ab2
     resource: repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h
+  - id: openwiki-source-19dc573516a3d0a6143b2e26
+    resource: repo://plugin/ui/widgets/CycleToggle.h
 ---
 
 # Node View
@@ -54,6 +56,28 @@ the dead code — specs track live controls only.
 
 All via `resized()` variants; snapshot harness: **`TileShot --dump
 --size`**.
+
+## CycleToggle strips on the node header
+
+Cycle controls (Clip / Supply / Link style) ride the **node header as
+hidden children**: placed in the header row right of the mode bar at
+`y=23 h=22`, with the supply strip wrapping to `y=45 h=18` only on narrow
+widths. Lifecycle is **hidden-by-default** with an explicit show/hide on
+selection change — the EchoBoost wiring is the no-leak precedent (a strip
+must never stay visible on a node that does not own it).
+
+**Swap-table invariant:** the clip-cell mapping lives in ONE mirrored pair
+of tables (`EffectTile.cpp kTimotheosClipStored` / the `NodeView.cpp`
+mirror), and the **mode line routes through the same tables** — the header
+mode line reads `"Clip · Supply"` (e.g. `"Hard · 9V"`) with the lit cell on
+the *display* position, so tile, strip, and mode line can never disagree
+for a permuted storage order (Timotheos: display Open/Soft/Hard = stored
+1/2/0).
+
+**Visibility-filter law:** selftest child walks over strip containers must
+filter by `isVisible()` — strips ride as hidden children on the node
+strip, so unfiltered counts abort fixtures early (this silently skipped
+two tests behind an early-return guard before the filter landed).
 
 ## Mode menus
 

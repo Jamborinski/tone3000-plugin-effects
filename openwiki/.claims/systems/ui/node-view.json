@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:884033a571ad0f2cc34ab3007f4b4ce1971461b2fa76dc38750eb023d463e763",
+  "pageVersion": "sha256:11694c2ecd24d53fbf1699088b9344631f8c34d67fc490c863d74be9b0e12f7e",
   "claims": [
     {
       "id": "claim_56aef98fbc984e76933e30a94ee2149c",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
         }
       ]
     },
@@ -32,11 +32,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:09bf551c80d72399d412365c11c72ca9772a0f60f4de07fc1d3a6b920a92cc49"
+          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
         }
       ]
     },
@@ -46,13 +46,27 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+        }
+      ]
+    },
+    {
+      "id": "claim_eb0f86d9da4544c0b64ee397b5c72d8a",
+      "statement": "CycleToggle strips ride the node header as hidden children (header row right of the mode bar, y=23 h=22, supply wraps to y=45 h=18 on narrow widths) with hidden-by-default lifecycle per the EchoBoost no-leak precedent; the node mode line reads 'Clip · Supply' routed through the same mirrored swap tables as the gallery tile, and selftest child walks filter by isVisible().",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/CycleToggle.h",
+          "version": "repo-file-v1:sha256:41711aae75ff3492e7e5c87b4c8530c8298b995d91f34af99ab3264bcfe45e95"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-07T21:43:29.279Z"
   }
 }

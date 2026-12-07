@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-07T04:28:49.499Z",
-  "command": "init",
+  "updatedAt": "2026-12-07T21:45:08.748Z",
+  "command": "update",
   "model": "host-agent/pi",
   "status": "interrupted",
   "language": "en"

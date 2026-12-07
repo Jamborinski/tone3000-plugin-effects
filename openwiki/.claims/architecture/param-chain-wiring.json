@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:385fae29554154cf2dd090c1847c307f18e3ea1edf4bd0ce67ab573ca6c236c1",
+  "pageVersion": "sha256:afdcf068b3381dfe1e8a11cbf8335e7cff7f85a2f335bd119abc845efb9bdfb1",
   "claims": [
     {
       "id": "claim_ff211cb2416d46319a4a3cefe09b3ab4",
@@ -8,11 +8,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+          "version": "repo-file-v1:sha256:f0c4a7ffd1118e693defd6c2007ba941134d1330e6a504ff798806f4e1485cbd"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:813227fe0bc7d2bc08c81bf7ea25ff8d4b1a4da35837d04bbac60266537c699c"
+          "version": "repo-file-v1:sha256:8e7c818121c7674a3d5c8641522ba426b35c44c76c532d263be623b6412939df"
         }
       ]
     },
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+          "version": "repo-file-v1:sha256:67f877423acf5f63af6c42b60945b81db42f263bcaa297e5b19c49e024205a35"
         }
       ]
     },
@@ -42,7 +42,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
@@ -59,10 +59,28 @@
           "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
         }
       ]
+    },
+    {
+      "id": "claim_d45ea89768b5403b9e500d0af6d40723",
+      "statement": "Discrete cycle params get five-point plumbing — ChainBlock slot + funnel, ProcessorChain row/copy/setProperty/whitelist/discrete clamp, ProcessorState save/load with first-stop default for projects saved before the param existed, ChainState UI binding, and an engine-side scale that is factor-exactly-1 at the first stop so default renders stay bit-identical (reference: Timotheos supply 9V/12V/18V, Timotheos.cpp rail scaling).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:4adee130bdc2cf01b8af69b555e2df8c800050f8c3edf05598ad8abe3477ce68"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:67f877423acf5f63af6c42b60945b81db42f263bcaa297e5b19c49e024205a35"
+        },
+        {
+          "resource": "repo://plugin/src/effects/timotheos/Timotheos.cpp",
+          "version": "repo-file-v1:sha256:9e7aa79215bcee63de44825d7c9c9b070db66430389830d2b970f37a6b5931e8"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-07T21:43:29.279Z"
   }
 }
