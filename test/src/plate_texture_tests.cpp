@@ -1,6 +1,6 @@
 // plate_texture_tests.cpp — plate-texture.md (+ plate-decay-param-law.md)
 // acceptance harness: the plate's TEXTURE at its default (onset density,
-// low-mid body, band balance) measured against the EMT 140 IR reference
+// low-mid body, band balance) measured against the 140 plate IR reference
 // (convolved through the house BudgetConvolver tail, both sides
 // peak-normalised), the decay->darkness DIAL LAW (shorter decay must be
 // darker, with NO comb cost), the level law (<= +/-1 dB at default), and a
@@ -9,7 +9,7 @@
 // Method per docs/agents/ir-reverb-training.md: reference convolved through
 // the house engine (not a foreign FFT), BOTH sides peak-normalised before
 // any shape metric, and the guards are written to PASS FOR THE REFERENCE
-// ITSELF (the EMT 140 is the target, so a guard that the reference would
+// ITSELF (the 140 plate is the target, so a guard that the reference would
 // fail would reject a truly plate-like mode). The one guard the reference
 // cannot satisfy is the decay->darkness DIRECTION (the 2.0 s file is a single
 // fixed decay, it has no decay knob); that guard is directional and true of
@@ -168,7 +168,7 @@ double combDepth(const std::vector<float>& x, double t0, double t1) {
 // to the dial's decay ([0.35, 0.75] x the dial's seconds). A FIXED 1.2-1.8 s
 // window is an apples-to-oranges probe: at a short dial it samples only the
 // bright early edge of a short tail, at a long dial its mid-body — read that
-// way EVERY engine looks "inverted", EMT included (a fixed fraction of its
+// way EVERY engine looks "inverted", the 140 included (a fixed fraction of its
 // own 2.0 s tail is darker earlier than later is trivially false). At equal
 // age-fractions the decay->darkness law (shorter dial = darker tail) is
 // genuinely testable. Both sides peak-normalised.
@@ -315,7 +315,7 @@ std::vector<float> sweep25() {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// The acceptance TABLE vs the EMT 140 (skips when the file is absent).
+// The acceptance TABLE vs the 140 plate (skips when the file is absent).
 // ---------------------------------------------------------------------------
 
 TEST(PlateTexture, TextureTableVsEmt140) {
@@ -346,7 +346,7 @@ TEST(PlateTexture, TextureTableVsEmt140) {
 
 // ---------------------------------------------------------------------------
 // Guards (plate-only, run everywhere; reference-companion bounds are
-// captured from the EMT 140 numbers and are satisfied BY THE REFERENCE).
+// captured from the 140 numbers and are satisfied BY THE REFERENCE).
 // ---------------------------------------------------------------------------
 
 TEST(PlateTexture, OnsetDensityMeetsReference) {
@@ -360,11 +360,11 @@ TEST(PlateTexture, OnsetDensityMeetsReference) {
             << " dB (guard: floor 33.0 dB + within 12 dB of the reference;"
                " structural residual, see the comment above)" << std::endl;
   // Plate/"140" model state (2026-10-13, 50% neutral dials + the air law,
-  // width 1.0 per the tuning-state rule): plate 37.15 / EMT 46.60 -> -9.45 dB.
+  // width 1.0 per the tuning-state rule): plate 37.15 / ref 46.60 -> -9.45 dB.
   // The residual is STRUCTURAL (documented): the air law (the ticket's own
   // decay->brightness dial law) darkens the diffuse onset by ~4 dB, and the
   // plate's onset is a SYNTHETIC whip burst + onset pings + the early comb
-  // taps while the EMT 140 is a physical cavity with dense real early
+  // taps while the 140 plate is a physical cavity with dense real early
   // reflections - the two cannot be equal without chorus-ifying the taps
   // (adding onset taps was MEASURED to thin the ping further: 42.7 -> 29.5,
   // REJECTED, plate-combing-closeout.md). Guard: model-state floor of 33.0 dB
@@ -373,7 +373,7 @@ TEST(PlateTexture, OnsetDensityMeetsReference) {
   EXPECT_GE(plate, 33.0)
       << "the plate onset must not thin out below the captured model state";
   EXPECT_LE(std::abs(plate - emt), 12.0)
-      << "the plate onset density must sit within 12 dB of the EMT 140 "
+      << "the plate onset density must sit within 12 dB of the 140 plate "
          "reference (structural residual, see comment above; the reference "
          "satisfies this by construction)";
 }
@@ -399,21 +399,21 @@ TEST(PlateTexture, BodySurvivesAndBalancesLikeReference) {
   // the in-band live windows -- a 6-12k window only 'lives' around
   // t=2.07-2.28s, so that row IS the plate's high-band transfer balance
   // against the reference's dark one).
-  // Baseline (2026-10-13, as-shipped): body plate 23.9 / EMT 33.2 (the
-  // ticket's '9-13 dB short'); 6-12k plate -16.4 / EMT -44.4 (the plate is
+  // Baseline (2026-10-13, as-shipped): body plate 23.9 / ref 33.2 (the
+  // ticket's '9-13 dB short'); 6-12k plate -16.4 / ref -44.4 (the plate is
   // +28 dB warmer; 'metallic, tail carries too much 2-8 kHz'). The retune
   // must close both without regressing onset/comb/level.
   EXPECT_GE(bodyP, bodyE - 10.0)
       << "the plate low-mid body (120-300 Hz) must not fall more than "
-         "10 dB behind the EMT 140 at the same drive";
+         "10 dB behind the 140 plate at the same drive";
   EXPECT_LE(balP, balE + 20.0)
       << "the plate's sustained 6-12 kHz band must not run more than "
-         "20 dB warmer than the EMT 140 (band balance law)";
+         "20 dB warmer than the 140 plate (band balance law)";
 }
 
 TEST(PlateTexture, DecayTracksTheReferenceFamilyLaw) {
   // DIAL LAW (plate-decay-param-law.md merged in), direction taken from the
-  // REFERENCE FAMILY ITSELF (measured this session, EMT 140 0.5-3.0 s files,
+  // REFERENCE FAMILY ITSELF (measured this session, 140 0.5-3.0 s files,
   // click-tail 0.3-0.6 s window: 6-12k vs 150-300 = 0.5s len -62.5, 2.0s len
   // -73.0 -> the LONGER the plate, the DARKER the top end; equivalently a
   // shorter decay keeps the BRIGHTER top end). Our as-shipped plate already
@@ -435,10 +435,10 @@ TEST(PlateTexture, DecayTracksTheReferenceFamilyLaw) {
             << " dB (shorter decay = brighter top end)" << std::endl;
   EXPECT_GT(r600, r2400)
       << "the shorter decay must read BRIGHTER (6-12k vs 150-300 Hz) in "
-         "equal-age tail windows - the EMT 140 REFERENCE FAMILY's own law "
+         "equal-age tail windows - the 140 REFERENCE FAMILY's own law "
          "(0.5s len bal -62.5 vs 2.0s len -73.0, click-tail probe)";
   // NO COMB COST: the retune must not re-grow the click comb past the
-  // captured baseline (+1 dB tolerance; the EMT 140 itself is 14.7).
+  // captured baseline (+1 dB tolerance; the 140 itself is 14.7).
   const double comb = combDepth(peakNorm(plateRun(plateDefaults(), clk)), 1.15, 1.80);
   std::cout << "  [comb] click 1.15-1.8s = " << comb << " dB (model baseline "
             << "19.39 (final pass 2026-10-13; pre-final 20.31), pre-model 16.7, EMT 14.7; "
@@ -449,7 +449,7 @@ TEST(PlateTexture, DecayTracksTheReferenceFamilyLaw) {
   // pre-final pass was 20.31). The air law concentrates the click's energy
   // into the dark low-mid comb band, so the PEAKINESS-RATIO metric rose
   // above the pre-model 16.7 even though the tap-peak AMPLITUDES do not
-  // grow. The EMT 140's 14.7 is physical-cavity comb (distributed
+  // grow. The 140's 14.7 is physical-cavity comb (distributed
   // reflections, not N discrete lines) -- different construction, not the
   // target (the ticket's "re-pin to measured, document the law, no forced
   // match"). Guard: no growth past the model baseline + 1 dB.

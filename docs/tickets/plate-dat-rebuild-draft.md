@@ -69,7 +69,7 @@ User A/B on the shipped exe drove a second face wave (this commit):
 - New PLT engine (Dattorro-tank class, 8-delay FDN), idea-level from
   `research/plate-dat.md`; constants re-derived/tuned per
   `docs/agents/ir-reverb-training.md` (peak-normalised reference, measure
-  the reference's own numbers first) — the 2026-10-16 measured Bricasti/EMT
+  the reference's own numbers first) — the 2026-10-16 measured Bricasti/140
   plate sets below are the tuning ground truth (family-not-IR law per the
   user's reverb directive: same family, not a tight match to any one IR).
 - **DAT becomes the PLT mode's DEFAULT engine and REPLACES the current
@@ -144,12 +144,12 @@ every row labeled MONO/STEREO — all 19 are TRUE stereo, 96 kHz/32f, 1.5-3.1 s)
   BRIGHTENS = the "modern" bright-plate signature); dark plates
   (CD Plate B 26, London 23, Small 16, Dense 23) darken progressively
   (late slope −16 to −23) — the 140 family's LONGER=dARKER rule is
-  CONFIRMED as a general plate-class law (not EMT-140-specific);
-  **EXCEPTION, honestly logged: the Nevo EMT-240 set goes the other way**
+  CONFIRMED as a general plate-class law (not 140-specific);
+  **EXCEPTION, honestly logged: the Nevo 240 set goes the other way**
   (see below) — class-level direction, not universal per device
-- **Late-tail tonal beating** (7 files with tail ≥ 25 % of file, EMT140
-  3.0 s method): flatness −0.61 to −2.35 dB vs EMT140 ref −1.3 dB —
-  Bricasti M7 plates BEAT as tonally as the EMT 140, or slightly less so;
+- **Late-tail tonal beating** (7 files with tail ≥ 25 % of file, 140
+  3.0 s method): flatness −0.61 to −2.35 dB vs the 140 ref −1.3 dB —
+  Bricasti M7 plates BEAT as tonally as the 140 plate, or slightly less so;
   top-6 beat frequencies mostly 3-15 Hz (harmonic ladder: 15/13/10.8/8.7/6.5/4.3)
 - **Guard-set for the DAT rebuild:** the uniform wide stereo image is a
   guard (the DAT/Dattorro-tank plate should default to wide, not narrow);
@@ -157,9 +157,9 @@ every row labeled MONO/STEREO — all 19 are TRUE stereo, 96 kHz/32f, 1.5-3.1 s)
   spread to span; the tonal beating is what a swirl/mod LFO should
   reproduce if/when it is applied, at ~3-15 Hz.
 
-## Measured reference — Nevo EMT 140 / EMT 240 plate IR sets (user, measured 2026-10-14)
+## Measured reference — Nevo 140 / 240 plate IR sets (user, measured 2026-10-14)
 `research/probe_nevo_emt_plates.py` → `research/nevo-emt-plate-data.txt`
-(10 × EMT 140 0.5-4.5 s + 7 × EMT 240 0.5-5.0 s, every row labeled —
+(10 × 140 0.5-4.5 s + 7 × 240 0.5-5.0 s, every row labeled —
 all 17 TRUE stereo, 48 kHz/32f; ER lattice ≈6 ms in all).
 - **Length axis (the point of this set):** mid-window dBrel 0.5→4.5 s
   140: −37.2 → −21.2 (decay slower with plate size, expected); 240:
@@ -168,17 +168,17 @@ all 17 TRUE stereo, 48 kHz/32f; ER lattice ≈6 ms in all).
   not the free-decay T60; keep in mind when pinning our own decay knob
   against these references.
 - **Slope-vs-length, split between the two families (honest nuance to the
-  class-level law):** EMT 240 (gold-foil, denser plate) darkens clearly
+  class-level law):** 240 (gold-foil, denser plate) darkens clearly
   with length: late slope −6.3 (0.5 s) → **−31.0 (2.0 s)** (saturates at
-  −26 to −31 through 5 s = LONGER=dARKER strongly); EMT 140 (Nevo capture)
+  −26 to −31 through 5 s = LONGER=dARKER strongly); 140 (Nevo capture)
   goes the OTHER way: early slope −3.17 (0.5 s) → **+1.86 (4.5 s)** with
   late slope mild (−2 to −7) — 140-keep-brightness-with-length = closer
   to the Bricasti bright-plate signature; class-level direction =
   longer-plate = darker; per-device direction = family-dependent; when
   pinning the 140 type's Tone/Length law use the 140 set's direction,
-  when pinning the 240/gold family use the EMT-240 set.
-- **Tonal beating cross-validation:** EMT 140 3.0 s file beat flatness
-  = **−1.3 dB — identical to the house EMT 140 3.0 s (em140-swirl-data.txt)**
+  when pinning the 240/gold family use the 240 set.
+- **Tonal beating cross-validation:** 140 3.0 s file beat flatness
+  = **−1.3 dB — identical to the house 140 3.0 s (em140-swirl-data.txt)**
   → method cross-validated by 3 independent 140-family captures;
   flatness range across all sets: −0.61 to −4.17 dB (short files flatter =
   less tonal, longer files more tonal).
@@ -187,7 +187,7 @@ all 17 TRUE stereo, 48 kHz/32f; ER lattice ≈6 ms in all).
   top-6 = **0.27/0.54/1.35/2.16/2.97 Hz** (a "slow swell" at the very
   long lengths) → if/when the swirl/mod knob is modeled as beat frequency,
   expect longer plates to want SLOWER swirl; ~10-15 Hz at 2-3 s,
-  ~1-3 Hz at 4.5-5 s is the measured spread across both EMT families.
+  ~1-3 Hz at 4.5-5 s is the measured spread across both plate families.
 - **Onset grows with length** (140: 1.77 ms @0.5 s → 7.15 ms @4.5 s;
   240: 0.75-14.7 ms) — the physical strike→response latency lengthens
   with tank size, a small but measurable effect on early-reflection timing;

@@ -7,8 +7,8 @@ technically isnt" — the same principle the tape ticket already applies to
 RE-201/tape echo), the tape echo **ships as a reserved typed slot on the
 tape/delay block** — currently `type 2` in
 `docs/tickets/tape-delay-draft.md`. This ticket is its research/spec
-home (same shape as `magnetic-delay-echorec-draft.md` and the EMT-140
-plate-type relationship): blueprint + material + measurement pass live
+home (same shape as `magnetic-delay-echorec-draft.md` and the 140 plate
+type relationship): blueprint + material + measurement pass live
 here, implementation is the tape ticket's tape echo slot.
 
 ## Character (the thing to preserve, per the heard record)

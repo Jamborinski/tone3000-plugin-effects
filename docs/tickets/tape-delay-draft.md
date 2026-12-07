@@ -5,7 +5,7 @@ Status: **DRAFT — scope decision made** (user, 2026-10-14):
 spring) — we can use the RE201 as the main inspiration but we can later add
 a tuned tape subtype for the RE 201 and tape echo."**
 
-⇒ The block ships as a **generic tape delay** (type 0), RE-201 as the primary inspiration. A **`type` axis** is the intended end-state (same mechanism as our reverb block's type axis: `Params::type[mode]`, `numTypes()`, `defaultDialsForType()`), with slots reserved for tuned later subtypes — **RE-201** (3-head matrix + spring-tank-after) and **tape echo** (2-head, ~0.45 s class, spring + 13-step feedback selector, per public material) — implemented later per-tuned-subtype (measure-first, same lane as the EMT-140 "140" plate type). **INITIAL TICKET = generic type 0 ONLY** (user, 2026-10-14: "for the initial tape ticket we are just doing the generic type based on our research") — the type axis is documented as the end-state, not wired in this ticket. The generic default is shaped with the end-state in mind (delay range, dry-wet, tone chosen to stay reusable when the tuned types land). This is the same pattern the plate track uses ("140" = a plate type, generic plate = default) and the pattern AGENTS.md's mode/subtype rule explicitly endorses ("a mode + model may carry its own neutral defaults + reference law — it must keep the generic/shared mechanism").
+⇒ The block ships as a **generic tape delay** (type 0), RE-201 as the primary inspiration. A **`type` axis** is the intended end-state (same mechanism as our reverb block's type axis: `Params::type[mode]`, `numTypes()`, `defaultDialsForType()`), with slots reserved for tuned later subtypes — **RE-201** (3-head matrix + spring-tank-after) and **tape echo** (2-head, ~0.45 s class, spring + 13-step feedback selector, per public material) — implemented later per-tuned-subtype (measure-first, same lane as the 140 plate type). **INITIAL TICKET = generic type 0 ONLY** (user, 2026-10-14: "for the initial tape ticket we are just doing the generic type based on our research") — the type axis is documented as the end-state, not wired in this ticket. The generic default is shaped with the end-state in mind (delay range, dry-wet, tone chosen to stay reusable when the tuned types land). This is the same pattern the plate track uses ("140" = a plate type, generic plate = default) and the pattern AGENTS.md's mode/subtype rule explicitly endorses ("a mode + model may carry its own neutral defaults + reference law — it must keep the generic/shared mechanism").
 
 ## Staged research (idea-level, clean-room)
 - **Tape-position delay, not fixed line + tap:** moving read head with
@@ -286,7 +286,7 @@ tunable types later)
   end-state so the generic default can be shaped with it in mind
   (e.g. delay range, dry-wet knob, tone knob chosen to be reusable when
   the tuned types land with their own reference-IR material + measurement
-  passes, same lane as the EMT-140 plate type did).
+  passes, same lane as the 140 plate type did).
 - **NOT in this ticket (follow-up / own lanes)**:
   - RE-201 and tape echo tuned subtypes (their own tickets, own
     measurement passes — user confirmed they come later, after the generic

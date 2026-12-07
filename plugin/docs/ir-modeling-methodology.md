@@ -260,7 +260,7 @@ see G9 for the plate instance of exactly this.
 | wet lift | `kSpringWetLift` | 1.414 (+3.01 dB) | "WET part of the mix a bit louder" — sustained wash only (G3) |
 | tail length | fb × 1.04 | mode-scoped | "a bit longer", cap-safe |
 
-### Plate (2026-10-08, vs EMT 140 2.0 s convolved IR, 407/407 green).
+### Plate (2026-10-08, vs 140 plate 2.0 s convolved IR, 407/407 green).
 
 | Percept | Constant | Value | Why |
 |---|---|---|---|

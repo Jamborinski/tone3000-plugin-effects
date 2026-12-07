@@ -1951,7 +1951,7 @@ static std::vector<float> renderPlateImpulse(int mode) {
 // tone3000 (plate tame): the two tank-plate modes must meet the size targets
 // the user's A/B demanded. The contrast push (2026-12-02): Modal Plate (7) is
 // the SHORT / BRIGHT / DEAD-TAIL base tier, 140 Plate (11) is the LUSH tier
-// (long, dark, living EMT-140-style tail re-anchored to the user's EMT 140
+// (long, dark, living 140-plate-style tail re-anchored to the user's 140
 // pack). T60 is set by tankLoopGain, NOT the `feedback` field (which is inert
 // for the numCombs=0 pure-tank rows -- changing fb 0.82->0.75 left Modal's T60
 // at 1.50649 s unchanged). The LUSH Lush Plate's figure-8 loop-return "living

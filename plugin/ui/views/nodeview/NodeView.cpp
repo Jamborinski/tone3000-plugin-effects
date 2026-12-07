@@ -190,7 +190,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "warm plate -- 12 short flat-damped combs, null-tuned low-mid fill + 8k lift",
       "dense chamber -- 12 combs, low-mid filled, dark 48k character",
       "lush hall -- modulated figure-eight tank, low-mid filled, dark character",
-      "lush plate -- figure-eight tank tuned to a real EMT 140 plate, long dark living tail",
+      "lush plate -- figure-eight tank tuned to a real 140 plate, long dark living tail",
       "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
       "dark wash -- 12 combs + detuning shimmer, short and deep",
       "measured metal -- real spring coil IR, long boing tail",
@@ -199,7 +199,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "deep dark hall -- 10 combs + 64-line FDN + figure-eight tank, long diffuse tail, warm low-mid",
       "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
       "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid",
-      "140 plate hybrid -- 12-comb EMT body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
+      "140 plate hybrid -- 12-comb plate body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
   static const char* sc[StudioChorus::kNumModes] = {
       "balanced all-round chorus: moderate rate and depth, normal width",
       "light, gentle detune: low depth and rate for subtle movement",

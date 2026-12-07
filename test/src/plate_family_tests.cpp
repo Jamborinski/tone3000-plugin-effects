@@ -1,11 +1,11 @@
 // plate_family_tests.cpp — plate-140-final-training-pass.md harness.
 //
-// P1  whole-family sweep: the EMT 140 family (0.5, 1.0, 1.5, 2.0, 2.5 s in
+// P1  whole-family sweep: the 140 plate family (0.5, 1.0, 1.5, 2.0, 2.5 s in
 //     range; the > 2.5 s files are law/shape comparisons only), each file
 //     convolved through the house BudgetConvolver (600-block warm, both
 //     sides peak-normalised, identical drive) and the plate at 50 % dials
 //     with decay = the file's own length.
-// P2  cross-model validation: EMT 240 Gold Plate + Stocktronics RX4000 A --
+// P2  cross-model validation: 240 Gold Plate + Stocktronics RX4000 A --
 //     DIRECTION agreement (body survives vs each family; HF decays faster
 //     than LF; longer = darker; onset in the dense-plate region), NOT value
 //     match (different plates).
@@ -381,7 +381,7 @@ void printRow(const char* who, const Row& r) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// P1 — the EMT 140 family table + per-length guards (0.5 / 1.0 / 1.5 / 2.0 /
+// P1 — the 140 family table + per-length guards (0.5 / 1.0 / 1.5 / 2.0 /
 // 2.5 s in range; 3.0-4.5 s law/shape comparisons only).
 // ---------------------------------------------------------------------------
 
@@ -469,7 +469,7 @@ TEST(PlateFamily, PlateLawsHoldAtEveryInRangeLength) {
 // Fix wave 2026-12-05 (task #32 Phase C): RE-DERIVED against the in-repo
 // reference captures. The law's intent (the family's own monotone
 // longer=darker decay curve) is unchanged; only the resource moved: the
-// /mnt/c Nevo library is not part of the repo, while the same EMT 140
+// /mnt/c Nevo library is not part of the repo, while the same 140
 // length set ships under research/ir-refs/EMT140/EMT 140 - Plate/.
 TEST(PlateFamily, DecayLawAcrossTheFamily) {
   // The DIRECTION of the family's own decay law, measured across the whole

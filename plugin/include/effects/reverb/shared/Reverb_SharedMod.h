@@ -9,7 +9,7 @@
   // docs/tickets/reverb-dry-mod-width-swing.md. The shared Mod is a CHORUS on
   // the wet reverb: the tail is re-voiced through a pair of modulated delay
   // lines and mixed back level-preservingly, so the resonances smear and the
-  // tail wobbles -- the classic "chorused reverb" (EMT/spring-verb chorus-pedal
+  // tail wobbles -- the classic "chorused reverb" (140-plate/spring-verb chorus-pedal
   // territory) the user asked for (2026-10-15: "I was thinking of more of a
   // chorused reverb effect as Mod goes up"). Called from process()'s tail ONLY
   // when `sharedOn_` is true (i.e. `sharedMod` > 0) -- so at the default (0)

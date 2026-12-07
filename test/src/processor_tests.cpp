@@ -530,7 +530,7 @@ TEST(ProcessorTest, NewReverbBlockLandsOnPlateNeutralDefaults) {
   // A freshly added reverb block must land on the default mode's (Plate,
   // mode 0) neutral dials — the same table the UI's enterMode applies on a
   // mode switch (2026-10-13 model/subtype ruling: 50% dials, decay at the
-  // 2.0 s EMT 140 reference). Regression: addEffectBlock left the generic
+  // 2.0 s 140 plate reference). Regression: addEffectBlock left the generic
   // ChainBlock defaults in place (decay 1200 ms, tone 0.4, size 0.6,
   // width 1.0), so a new Plate read the 1200 ms decay until the user
   // touched the mode selector.

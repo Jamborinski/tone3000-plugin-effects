@@ -181,7 +181,7 @@ class Reverb {
       // 2026-10-13 note: kept AT 1.189 through the model retune - the level law
       // (within 1 dB of the 83.5977 rawAbs baseline) must hold for the final
       // tune; the body boost that briefly needed presence compensation was
-      // removed (50% rebalance already reproduces the EMT-140 body, -16.6 vs
+      // removed (50% rebalance already reproduces the 140-plate body, -16.6 vs
       // -17.4; see ir-reverb-training.md).
   // --- shared wash diffusion (1st-order all-pass, Schroeder/Moorer). --- The comb
   // wash's long-decay resonances turn into standing-waves / whistles / the metallic
@@ -190,10 +190,10 @@ class Reverb {
   // 0.4..1.0, more at long decay where the modes break):
   static constexpr double kSpringWashAp     = 0.30;    // Spring wash diffusion (back to the pre-round-12 value while we are isolating the true source of the Spring distortion)
   static constexpr double kPlateWashAp      = 0.62;    // Plate wash diffusion (more: kills the tiny residual hiss at high dwell)
-  // PLATE COMB RETUNE -- CONSIDERED & DECLINED (measured 2026-10-10 vs the EMT 140
+  // PLATE COMB RETUNE -- CONSIDERED & DECLINED (measured 2026-10-10 vs the 140 plate
   // IR reference; do NOT re-try without reading the numbers):
   //   lever 1 (decay-tracked loop LPF):  fixes the inverted decay->darkness track
-  //     but measurably WORSENS click comb 16.7 -> 21.4 dB (EMT 14.7); rejected.
+  //     but measurably WORSENS click comb 16.7 -> 21.4 dB (ref 14.7); rejected.
   //   lever 2/3 (>=4 in-series / Hadamard-mixed APF diffusion): in-series unit-
   //     gain chain 22.4 dB; Hadamard-8 bank smeared the onset (ping 42.7 -> 25.1,
   //     chorus-side) and mis-levelled +13.9 dB unless Parseval-scaled; rejected.
@@ -207,14 +207,14 @@ class Reverb {
   // PLATE TEXTURE (plate-texture.md, 2026-10-13) -- CONSIDERED & DECLINED:
   //   L1: denser early-ping bank (5 -> 9 incommensurate taps spread over
   //     10-142 ms, sum-of-amps 1.17 preserved for level-matching): the onset
-  //     ping ratio DROPPED 42.7 -> 29.5 dB (EMT 46.6) - spreading taps raises
+  //     ping ratio DROPPED 42.7 -> 29.5 dB (ref 46.6) - spreading taps raises
   //     the incoherent band FLOOR under the peaks, same onset-smearing failure
   //     as the Hadamard bank (42.7 -> 25.1). The reference's high peak/mean
   //     comes from a SPARSE, SPEAKING comb (a few strong reflections over a
   //     quiet floor), not tap density - "more taps = denser" REJECTED.
   //   P-body (in-loop, shipped 2026-10-12): per-round-trip band-selective
-  //     boost in the feedback loop (500-800 Hz survival deficit vs the EMT
-  //     140, which keeps the fundamental alive at 1-2 s); capped fb*A <= 1
+  //     boost in the feedback loop (500-800 Hz survival deficit vs the 140
+  //     plate, which keeps the fundamental alive at 1-2 s); capped fb*A <= 1
   //     for stability at every decay dial (wash-norm lesson); constants are
   //     the tuning knobs (fine-tune against the ears).
   //   REJECTED in-loop darkening (feedback LPF / peaking, 200 and 220 Hz
@@ -231,7 +231,7 @@ class Reverb {
   //     1st-order stages (y += a*(x-y), a = 1-exp(-2*pi*fc/fs)) are provably
   //     stable and DC-exact at fc << fs -- the SHIPPED air law is exactly that
   //     (2 stages, -6 dB/oct each, 4900 Hz at short decay -> 3600 Hz at long:
-  //     LONGER = DARKER, the direction the EMT 140 reference family itself
+  //     LONGER = DARKER, the direction the 140 plate reference family itself
   //     shows: 0.5 s len bal -62.5 vs 2.0 s len -73.0 (6-12k minus 150-300,
   //     click-tail 0.3-0.6 s) -- the ticket's "shorter = darker" phrasing is
   //     INVERTED relative to the family measurement; the guard pins the
@@ -242,7 +242,7 @@ class Reverb {
   //   CONSIDED then REMOVED: 1st-order body ADD (y += G*(LPF_300(x)-LPF_120(x))
   //     in the output path): stable + correct shape (+4 dB on the 120-300 band,
   //     zero DC, zero HF) -- but the 50 % NUTRAL rebalance (user decision,
-  //     2026-10-13) already reproduces the EMT 140 body (plate -16.6 vs
+  //     2026-10-13) already reproduces the 140-plate body (plate -16.6 vs
   //     reference -17.4 dB at the default), so the boost only cost comb
   //     (16.7 -> 19.4 dB) + level. The original "body dead" complaint was an
   //     artifact of the old asymmetric 60 % dials (tone 0.35 brighter, size
@@ -254,19 +254,19 @@ class Reverb {
   //     5 taps {12.7,19.3,27.8,43.1,58.4 ms} / amps {0.32,0.27,0.23,0.19,0.16}
   //     (sum 1.17) to 3 taps {14.2,26.9,51.3 ms} / {0.42,0.30,0.16} (sum 0.88)
   //     with kPlateBrightOnset lowered 0.026 -> 0.015 (the whip FLOOR under the
-  //     pings). Result vs EMT 140 2.0 s (house convolver, 600-block warm,
+  //     pings). Result vs the 140 plate 2.0 s (house convolver, 600-block warm,
   //     both sides peak-normalised): onset ping 37.15 -> 45.66 dB at 2.0 s
-  //     (EMT 46.60 -- the pre-pass structural ~9 dB gap is now within 0.9 dB,
+  //     (ref 46.60 -- the pre-pass structural ~9 dB gap is now within 0.9 dB,
   //     and at the 2.5 s cap the plate reads 46.85; the 42.7 dB decline bar
   //     of the L1 attempt is beaten at both lengths; the
   //     OnsetDensityMeetsReference guard, floor 33.0 + within 12 dB of the
   //     reference, holds both-sided); body 9.63 -> 7.50 dB
-  //     (EMT 9.31, within the -10 dB guard); comb 20.31 -> 19.39 (EMT 14.71,
+  //     (ref 9.31, within the -10 dB guard); comb 20.31 -> 19.39 (ref 14.71,
   //     within the model-baseline + 1 dB guard); level 84.10 -> 78.23
   //     (the level baseline RE-PINNED to the C state, within the
   //     +/- 1 dB guard -- the lower
   //     incoherent floor is the cost: the pings stand out against a quieter
-  //     floor, which is the physical-cavity signature of the EMT family
+  //     floor, which is the physical-cavity signature of the 140 plate family
   //     itself).
   //     The A/B that settled it (all on 48 kHz, 50 % dials, 2.0 s unless
   //     noted):
@@ -309,7 +309,7 @@ class Reverb {
   //          unconditionally stable; the in-loop version is fb-capped at ~+1
   //          dB and costs comb, the biquad peaking here went unstable at this
   //          fc/Q (pole 1.13 -> NaN): a first-order band-pass add is the exact,
-  //          provable form. Closes EMT-140's warmer body (ref: 150-300 =
+  //          provable form. Closes the 140-plate's warmer body (ref: 150-300 =
   //          +12 dB over ours at 1-2.5 s, measured 2026-10-13).
   //  AIR   = a decay-tracked first-order LPF CASCADE (-6 dB/oct per stage) on
   //          the diffuse field before the onset attack terms (the onset stays
@@ -355,7 +355,7 @@ class Reverb {
   // but lose the sharp HF "hi-hat" fizz. Shared by Spring drip + Plate whip.
   static constexpr double kSplashSoftA      = 0.08;   // slower LP (more HF cut on the drip onset)    // softening 1-pole coeff (back to the pre-round-12 value; moot while drip/boing are off)
   // P-ons (percept: onset density, 2026-10-06): the plate fires as a dense
-  // whole -- the EMT 140 ref onset is a discrete early whip (~12 resolvable
+  // whole -- the 140 plate ref onset is a discrete early whip (~12 resolvable
   // pings in the first 120 ms) on top of the wash, ours had only the 33-204 ms
   // comb echoes (8 dark pings + one soft 600 Hz body burst). A small
   // incommensurate early-tap bank (membrane pings) is added on the wet path:
@@ -591,7 +591,7 @@ class Reverb {
   static void defaultDialsForMode(int mode, double& decayMs, double& preMs,
                                   double& tone, double& size, double& width) {
     switch (juce::jlimit(0, kNumModes - 1, mode)) {
-      case 0: decayMs = 2000.0; preMs = 0.5; tone = 0.50; size = 0.50; width = 0.50; break;  // Plate: NEUTRAL 50% dials incl. width; decay at the 2.0 s EMT 140 reference (the tuning target, 2026-10-13). Tuning-state rule (stereo reference IR => width 1.0 during tuning) lives in docs/agents/ir-reverb-training.md
+      case 0: decayMs = 2000.0; preMs = 0.5; tone = 0.50; size = 0.50; width = 0.50; break;  // Plate: NEUTRAL 50% dials incl. width; decay at the 2.0 s 140 plate reference (the tuning target, 2026-10-13). Tuning-state rule (stereo reference IR => width 1.0 during tuning) lives in docs/agents/ir-reverb-training.md
       case 1: decayMs = 2000.0; preMs = 0.0; tone = 0.60; size = 0.60; width = 0.90; break;  // Spring (size 60%: the user's ears; tone 60% at the user's request)
       case 2: decayMs = 500.0;  preMs = 0.0; tone = 0.40; size = 0.30; width = 0.70; break;  // Room (the ears: tone 40%)
       case 3: decayMs = 1800.0; preMs = 1.0; tone = 0.50; size = 0.45; width = 0.85; break;  // Chamber
@@ -1341,7 +1341,7 @@ class Reverb {
 
   static constexpr int kNumWaves = 5;  // same 5-detent law as Chorus/Tremolo
 
-  // The shared Mod is a MULTI-VOICE CHORUS on the wet reverb sum (EMT-140 /
+  // The shared Mod is a MULTI-VOICE CHORUS on the wet reverb sum (140-plate /
   // spring-verb chorus-pedal class, the user's explicit 2026-10-15 ask): the
   // tail is re-voiced through kModVoices delay lines of differing depth / rate
   // / phase and mixed back level-preservingly (0.30*undelayed + 0.175*each
@@ -1387,9 +1387,9 @@ class Reverb {
   // P1 (percept: tail length, 2026-10-06): Plate gets its own curve on top of the
   // shared decayFb -- the SAME scope-lift pattern the Spring already uses
   // (decayFb(d)*1.04, spring-scoped only), so every other mode stays bit-identical.
-  // WHY: burst-probe (M2/M4, vs the Nevo EMT 140 convolved reference, both
+  // WHY: burst-probe (M2/M4, vs the Nevo 140 plate convolved reference, both
   // peak-normalised): at our 2000 ms default the shared curve rings ~40 % short
-  // (our T30 0.89 s; the EMT 140 2.0s file measures T30 1.38 s). The +10.4 % fb
+  // (our T30 0.89 s; the 140 plate 2.0 s file measures T30 1.38 s). The +10.4 % fb
   // lift brings 2000 ms to T30 ~1.35 s / T60 ~2.7 s (the reference tail) and,
   // with the dial kept honest, gives the 2500 ms ceiling real reach (T60 ~5.6 s
   // instead of ~3.7 s -- the "does the cap go long enough" question).
@@ -1398,7 +1398,7 @@ class Reverb {
   static constexpr double kPlateDecayLift = 1.15;
   static constexpr double kPlateFbCeiling = 0.940;   // legacy name; plateFb() now caps at kPlateFbCeilingUp
   // P2.1 (reverb-budget-quality-uplift, 2026-10-16): the PLATE DENSITY UPLIFT
-  // (family-target pass against the Bricasti M7 plate family; the EMT 140
+  // (family-target pass against the Bricasti M7 plate family; the 140 plate
   // family's DIRECTION anchor -- longer = darker -- stays the law). Sweep
   // numbers (probe, 2000 ms dial, click, peak-normalised; reference Fat Plate
   // 15 at 48 kHz: t1000 rel -55 dB / t2000 rel -70 dB):

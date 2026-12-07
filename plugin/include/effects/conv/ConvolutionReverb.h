@@ -134,7 +134,7 @@ class ConvolutionReverb {
   // Cap on the EDITED (trim + stretch) length. Kept separate from the raw
   // cap: the stretch legitimately outgrows it. Set at raw x4 (30 * 4 = 120)
   // so EVERY loadable IR builds at every Length position (DoD A5; the
-  // 3.476 s EMT-140 plate at 400 % is 13.9 s). Memory cost is on the user
+  // 3.476 s 140 plate at 400 % is 13.9 s). Memory cost is on the user
   // who chooses both: a 120 s 2-ch engine measured ~700 MB per lane.
   static constexpr double kMaxEditedSeconds = 120.0;
 

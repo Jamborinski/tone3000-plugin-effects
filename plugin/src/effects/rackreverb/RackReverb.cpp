@@ -90,15 +90,15 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      residuals-concerthall.md.
     {38.0f, 7500.0f, 10, 0.72f, 0.72f, 2, 0.45f, 0.2f, 12.0f, 1.0f, 0.10f, 0.05f, 0.0f, 0.0f, 0.30f, 0.0f, 0.2f, 0.50f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
     // 11 — Lush Plate (renamed from "140 Plate" 2026-12-02; the new hybrid
-    //      "140 Plate" is mode 20). TUNED TIER -- the classic EMT 140 plate.
+    //      "140 Plate" is mode 20). TUNED TIER -- the classic 140 plate.
     //      Same
     //      pure-tank topology as Modal Plate (mode 7): numCombs=0, hall tank is
-    //      the body (hallTankLevel 0.87), TUNED against the real EMT 140
+    //      the body (hallTankLevel 0.87), TUNED against the real 140 plate
     //      reference beds (research/ir-refs/EMT140/EMT 140 - Plate/): pre 1.5 ms,
     //      hp 0.50 (260 Hz output HP), fill 0.0 (the tank's low-mid is already
     //      strong -- a 250 Hz fill would over-fill the bed's 250 Hz dip).
     //      CONTRAST PUSH (2026-12-02): the LUSH pole of the Modal-vs-140 pair --
-    //      long, dark, living EMT tail. dark 0.60->0.50 (9.6k->9.0 kHz output LPF,
+    //      long, dark, living 140-plate tail. dark 0.60->0.50 (9.6k->9.0 kHz output LPF,
     //      darker top to match the pack's 4-8k rolloff) and tankLoopGain 0.30
     //      (T60 3.208 s, the living figure-8 loop ripple measures 1.537 dB swell).
     //      `feedback` 0.93 is INERT here (numCombs=0; the T60 is set by
@@ -208,24 +208,24 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-mediumhall.md.
     {22.0f, 8500.0f, 10, 0.80f, 0.72f, 2, 0.30f, 0.2f, 13.0f, 1.0f, 0.15f, 0.08f, 0.55f, 0.0f, 0.45f, 0.0f, 0.40f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7f},
-    // 20 — 140 Plate (HYBRID; the split-out EMT 140). The old pure-tank "140
+    // 20 — 140 Plate (HYBRID; the split-out 140 plate). The old pure-tank "140
     //      Plate" (mode 11) was renamed Lush Plate (DSP unchanged); this row is
     //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
     //      the old 140's character: pre 1.5 ms, hfDamp 7500, dark 0.50 (9.0 kHz),
-    //      hp 0.50 (260 Hz), EMT body. A REAL 12-comb bank (baseDelay 6 ms, the
+    //      hp 0.50 (260 Hz), 140-plate body. A REAL 12-comb bank (baseDelay 6 ms, the
     //      Plate/Rich Plate base) with feedback 0.705 so the COMB T60 lands
     //      ~2.2-2.8 s (the user's hand-tuned balanced default, 2026-12-02:
     //      Decay 65 % -> fb 0.705, Diffuse 66 % -> allpassFb 0.764, Late 25 %
-    //      -> lateLevel 0.25 -- matches a ~2.5 s NEVO EMT 140 IR; the prior
+    //      -> lateLevel 0.25 -- matches a ~2.5 s NEVO 140 plate IR; the prior
     //      fb 0.986 / ~3.5 s default read lush). The figure-eight tank is
     //      a COLOR LAYER, not the body: hallTankLevel 0.40 + tankLoopGain 0.30
     //      add liveness/ripple underneath the comb, not replace it.
     //      Spectral levers (the row-16 recipe): 3 kHz comb-feedback PEQ +2.0 dB
-    //      (Q 1.0), comb taper 1.0->0.6, drive 0.10, and the EMT HF sparkle
+    //      (Q 1.0), comb taper 1.0->0.6, drive 0.10, and the 140 HF sparkle
     //      shelf +2.0 dB @ 6 kHz (the old row 11 carried it). fillLevel 0 (the
     //      comb body + 260 Hz HP already set the low-mid; the 125-500 Hz dip is
     //      comb-structure, outside the fill band). Target: a SOLID, LONG,
-    //      metallic-lush EMT hybrid -- comb body up front, tank ripple
+    //      metallic-lush 140-plate hybrid -- comb body up front, tank ripple
     //      underneath, sparkly top; the 6 ms combs mask the tank loop so it must
     //      NOT read as a discrete >100 ms delay (see TailAutocorrelation).
     //      Null-tuned vs research/ir-refs/EMT140/EMT 140 - Plate/ (see

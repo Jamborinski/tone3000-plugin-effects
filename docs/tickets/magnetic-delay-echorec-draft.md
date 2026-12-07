@@ -18,7 +18,7 @@ Status: **DRAFT — scope decision made** (user, 2026-10-14):
 This ticket is the Echorec lane's **research/spec home**: its blueprint,
 material, and measurement pass live here; when it goes live it is
 implemented as the reserved type slot in the tape ticket. That is the
-same shape as the EMT-140 plate type (its own research home, shipped
+same shape as the 140 plate type (its own research home, shipped
 as a type, not a block).
 
 ## Scope (2026-10-14, user-confirmed) — lands as a TYPE of the delay block

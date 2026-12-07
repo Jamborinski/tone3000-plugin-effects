@@ -1,5 +1,5 @@
 // plate_comb_tests.cpp — plate-combing.md harness: plate combing vs the
-// EMT 140 convolution reference (convolved through the house BudgetConvolver
+// 140 plate convolution reference (convolved through the house BudgetConvolver
 // tail engine via ConvolutionReverb), the scope guard (the other five
 // reverb modes stay bit-identical while the plate retunes) and the CPU bench.
 //
@@ -46,7 +46,7 @@ constexpr int kAnOrder = 11;         // 2^11 == kAnN
 constexpr size_t kInTailSec = 6;     // steady-state drive length (noise)
 constexpr int kClickLen = 30;
 
-// The EMT 140 2.0 s plate IR (ticket reference; the Windows C: drive seen
+// The 140 2.0 s plate IR (ticket reference; the Windows C: drive seen
 // from WSL). Absent -> GTEST_SKIP the reference tests.
 juce::File emt140RefIr() {
   return juce::File(
@@ -255,7 +255,7 @@ void printMetrics(const char* who, const std::vector<float>& raw,
   const auto x = peakNorm(raw);
   double rawAbs = 0.0;
   for (float v : raw) rawAbs += std::fabs(v);   // the LEVEL pin (retune must stay within +/-1 dB vs baseline)
-  const double ping = peakRatio(x, 0.02, 0.15);  // the discrete-echo region (8 comb pings vs EMT's dense whip)
+  const double ping = peakRatio(x, 0.02, 0.15);  // the discrete-echo region (8 comb pings vs the 140's dense whip)
   const double lfSl = fitSlopeDbPerSec(bandSeries(x, 0.05, 1.25, 120, 300));
   const double hfSl = fitSlopeDbPerSec(bandSeries(x, 0.05, 1.25, 6000, 12000));
   const double d01 = combDepth(x, 0.15, 0.65);
@@ -311,7 +311,7 @@ TEST(PlateComb, HFDecaysFasterAndDecayTracks) {
   //  this engine measures tail HF/LF 3.6e-5 (600 ms) > 4.8e-6 (2400 ms),
   //  i.e. shorter decay is BRIGHTER - measured below, not asserted; the
   //  ticket's lever-1 LPF was CONSIDERED & DECLINED because on THIS engine it
-  //  measurably worsened the click comb (16.7 -> 21.4 dB vs EMT 14.7). See
+  //  measurably worsened the click comb (16.7 -> 21.4 dB vs ref 14.7). See
   //  docs/tickets/complete/plate-combing-closeout.md.)
   auto tailBandRatio = [n](double decayMs) {
     const auto out = peakNorm(plateRun(plateDefWithDecay(decayMs), click(n)));
@@ -375,7 +375,7 @@ TEST(PlateComb, NoGrowingCombOverTheTail) {
   // DoD: "comb-depth-regression (assert depth metric below captured current
   // baseline)". Captured PRE-retune baseline growth ratio (max(mid,late)/early
   // over these exact windows, 2026-10-10): 6.174 (+15.8 dB) - a plate's modes
-  // keep beating (the EMT 140 reference itself drifts +4.85 dB over its own
+  // keep beating (the 140 reference itself drifts +4.85 dB over its own
   // 0.8->2.4 s window), so zero growth is unachievable and would reject the
   // reference itself. Guard: growth must not exceed the captured baseline by
   // more than +1 dB (any future change that re-grows the comb fails this).
@@ -478,7 +478,7 @@ TEST(PlateComb, OtherModesStayBitIdentical) {
 }
 
 // ---------------------------------------------------------------------------
-// EMT 140 comparison (skips when the file is absent).
+// 140 plate comparison (skips when the file is absent).
 // ---------------------------------------------------------------------------
 
 TEST(PlateCombRef, ComparisonTableVsEmt140) {

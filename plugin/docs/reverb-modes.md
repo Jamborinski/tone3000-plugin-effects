@@ -14,7 +14,7 @@ shared dials underneath — the delay/compressor precedent. Shared with all:
 
 | # | Mode    | Sig A *(row 1, right of Pre)* | Sig B *(row 2, right of Width)* | One-line character |
 |---|---------|-------------------------------|--------------------------------|--------------------|
-| 0 | Plate   | **Bright** (0..1)             | **Bloom** (0..1)               | 2D dense mode wash, fast onset; discrete mode ring (Bright) + dispersive bright→bloom (Bloom); `PLT` type chip (EMT 140 family reference-tuned) |
+| 0 | Plate   | **Bright** (0..1)             | **Bloom** (0..1)               | 2D dense mode wash, fast onset; discrete mode ring (Bright) + dispersive bright→bloom (Bloom); `PLT` type chip (140 plate family reference-tuned) |
 | 1 | Spring  | **Springs** (stepped 1..6)    | **Sag** (0..1)                 | 1D metallic: blend of N spring lines (Springs) + transducer-attack drip + low-tone lag (Sag); `SPR` type chip |
 | 2 | Room    | **Early** (0..1)              | **Air** (0..1)                 | short sharp early-reflection set + per-tap air-absorption darkening, short tail |
 | 3 | Chamber | **Volley** (0..1)             | **Bass** (0..1)                | short diffuse early cluster + **extended LF tail**, HF-limited, high density, no metallic |
@@ -50,8 +50,8 @@ Selecting a mode resets that mode's dials + signatures to the starting row
 (the delay/compressor `enterMode` contract), then the user dials from there.
 
 **Plate model ("140")** (FINAL PASS 2026-10-13): the plate's starting row is
-NEUTRAL 50 % (tone/size/width 0.50, decay 2000 ms = the EMT 140 reference's
-own length) - model/subtype tuning the user decided against the EMT 140
+NEUTRAL 50 % (tone/size/width 0.50, decay 2000 ms = the 140 plate reference's
+own length) - model/subtype tuning the user decided against the 140 plate
 capture (its other knobs, Bright/Bloom, were already neutral; **Dwell** is
 the shared "In"/input-gain knob relabelled for the reverb block, a
 product-copy choice - it is drive, not a tone knob). The old 0.80/0.35/0.80
@@ -62,7 +62,8 @@ The final pass (2026-10-13) landed two changes on the plate path only:
 
 1. **Onset re-attack (P3)**: the 5-tap onset bank (sum 1.17) + whip 0.026 was
 replaced by 3 taps {14.2, 26.9, 51.3 ms} sum 0.88 + whip 0.015 -- the
-"sparse pings over a quieter incoherent floor" law the EMT family itself
+"sparse pings over a quieter incoherent floor" law the 140 plate family
+itself
 shows (dense onset banks were MEASURED to thin the ping further, not
 thicken it). Result: onset ping 37.15 -> 45.66 dB at the 2.0 s dial (46.85
 at the 2.5 s cap) - within 0.9 dB of the reference's 46.60 at 2.0 s, closing
