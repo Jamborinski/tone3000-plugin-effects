@@ -386,12 +386,12 @@ TEST(EchoBoostTests, DetentScalesLandOnIntegerStops) {
     }
   }
   // format() takes the NORMALISED 0..1 position (same domain as toDisplay).
-  // The Tone face reads Dark|Mid|Bright (the strip order, UI-side swap over
+  // The Tone face reads Dark|Mid|Brt (the strip order, UI-side swap over
   // the engine's Bright=0/Mid=1/Dark=2 storage); Style reads Vint|Mod|Hifi
   // (the relabelled 68k/1M/none output loads, stored directly).
   EXPECT_EQ(scales::echoBoostMode().format(0.0).toStdString(), "Dark");
   EXPECT_EQ(scales::echoBoostMode().format(0.5).toStdString(), "Mid");
-  EXPECT_EQ(scales::echoBoostMode().format(1.0).toStdString(), "Bright");
+  EXPECT_EQ(scales::echoBoostMode().format(1.0).toStdString(), "Brt");
   EXPECT_EQ(scales::echoBoostOutputLoad().format(0.0).toStdString(), "Vint");
   EXPECT_EQ(scales::echoBoostOutputLoad().format(0.5).toStdString(), "Mod");
   EXPECT_EQ(scales::echoBoostOutputLoad().format(1.0).toStdString(), "Hifi");

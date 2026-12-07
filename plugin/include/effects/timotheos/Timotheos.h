@@ -41,7 +41,8 @@
  * fully wet, like the other replace-in-place drives). Power/bypass is the
  * block's enabled flag + wet fade, not a param.
  *
- * All Params are stored 0..1 (the clip select as a small int). Bass and Tone
+ * All Params are stored 0..1 (the clip and supply selects as small ints). Bass
+ * and Tone
  * are CUT controls (up = more cut), which is the topology's character; the
  * Level param stores the knob POSITION and the engine applies the audio-taper
  * law internally (unity around 1 o'clock), so storage stays identity.
@@ -50,6 +51,7 @@ class Timotheos {
  public:
   static constexpr int kMaxChannels = 2;
   static constexpr int kNumClipModes = 3;  // 0 = Hard (mismatched), 1 = Open, 2 = Soft
+  static constexpr int kNumSupplies = 3;   // 0 = 9 V, 1 = 12 V, 2 = 18 V
 
   /**
    * Circuit constants. baselineCircuit() holds the first-pass derivations;
@@ -93,7 +95,8 @@ class Timotheos {
     double hardVc = 0.452;   // Hard clamp reference: near Soft (0.452/1.29 = 0.35); perturbed -0.7 % from first pass (0.455)
     double hardKnee = 1.29;  // Hard knee sharpness; perturbed -0.8 % from first pass (1.30)
     double hardAsym = 2.45;  // Hard knee mismatch: large (one-sided); perturbed -2.0 % from first pass (2.50)
-    // --- Output-stage rails (fixed 9 V-class supply, asymmetric swing).
+    // --- Output-stage rails (9 V-class at supply = 0; the window scales
+    // ratiometrically with the Supply select -- see supplyRailSlope).
     // Re-derived: the POSITIVE rail is the LOWER one (the real bias sits above
     // mid-supply, so the positive side clips first -- the old asymmetry had
     // this sign inverted). railKneeW is the dead-linear margin / knee
@@ -103,6 +106,11 @@ class Timotheos {
     double railSat = 2.84;     // normalized swing headroom (mean of the two rails); perturbed -2.1 % from first pass (2.90)
     double railAsym = 0.114;   // swing asymmetry: railP = sat*(1-asym) < railN = sat*(1+asym); perturbed -1.7 % from first pass (0.116)
     double railKneeW = 0.29;   // rail-knee half-width (dead-linear margin); perturbed -3.3 % from first pass (0.30)
+    // own derivation: fractional rail growth per volt above 9 V, applied as
+    // slope * 3 * supply (supply steps are +3 V / +6 V); the asym RATIO is
+    // fixed so the bias moves with the rail. Perturbed -2.6 % from first pass
+    // (0.152).
+    double supplyRailSlope = 0.148;
     // --- Passive treble cut (rheostat + RC low-pass). The endpoints hold;
     // the corner BETWEEN them is composed from the rheostat pot law (wiper
     // jumpered to the far end: series R follows 50k*x/(x+1)), which loads most
@@ -152,6 +160,7 @@ class Timotheos {
     c.railSat = 2.90;
     c.railAsym = 0.116;
     c.railKneeW = 0.30;
+    c.supplyRailSlope = 0.152;
     c.toneCornerHi = 15800.0;
     c.toneCornerLo = 640.0;
     c.drivePoleHiHz = 455000.0;
@@ -170,6 +179,7 @@ class Timotheos {
     double tone = 0.45;   // 0..1: treble CUT (up = darker)
     double level = 0.65;  // 0..1 knob position; engine applies the audio-taper law
     double clip = 1;      // 0..2: 0 = Hard (mismatched pair), 1 = Open (default), 2 = Soft
+    double supply = 0;    // 0..2: 9 V / 12 V / 18 V output-rail supply select
   };
 
   void prepare(double sampleRate);

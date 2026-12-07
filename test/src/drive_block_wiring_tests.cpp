@@ -270,12 +270,14 @@ TEST(DriveKnobScaleFaces, StableReferencesAcrossCalls) {
   // faces have run, which reuses the stale stack slot).
   scales::imperatorVolume();
   scales::timotheosClip();
+  scales::timotheosSupply();
   EXPECT_EQ(&scales::imperatorVolume(), &scales::imperatorVolume());
   EXPECT_EQ(&scales::imperatorPot(), &scales::imperatorPot());
   EXPECT_EQ(&scales::imperatorClipMode(), &scales::imperatorClipMode());
   EXPECT_EQ(&scales::imperatorSupply(), &scales::imperatorSupply());
   EXPECT_EQ(&scales::timotheosPot(), &scales::timotheosPot());
   EXPECT_EQ(&scales::timotheosClip(), &scales::timotheosClip());
+  EXPECT_EQ(&scales::timotheosSupply(), &scales::timotheosSupply());
   EXPECT_EQ(&scales::echoBoostVolume(), &scales::echoBoostVolume());
   EXPECT_EQ(&scales::echoBoostTrim(), &scales::echoBoostTrim());
   EXPECT_EQ(&scales::echoBoostMode(), &scales::echoBoostMode());
@@ -293,24 +295,24 @@ TEST(DriveKnobScaleFaces, EchoBoostVolumeStoresKnobPosition) {
     EXPECT_LE(stored, 1.0 + 1e-9) << "knob=" << knob;
     EXPECT_NEAR(knobFromStored(sc, stored), knob, 1e-9) << "knob=" << knob;
   }
-  // The 3-pos tone strip reads Dark|Mid|Bright (cells at display positions
+  // The 3-pos tone strip reads Dark|Mid|Brt (cells at display positions
   // 0.0/0.5/1.0) while the engine stores Bright=0/Mid=1/Dark=2 -- the face
   // swaps UI-side, so the STORED values (and saved projects) are unchanged:
-  // Dark cell -> stored 2, Mid cell -> 1, Bright cell -> 0.
+  // Dark cell -> stored 2, Mid cell -> 1, Brt cell -> 0.
   const auto& mode = scales::echoBoostMode();
-  EXPECT_EQ(knobToStored(mode, 0.0), 2.0);  // Dark   -> stored Dark
-  EXPECT_EQ(knobToStored(mode, 0.5), 1.0);  // Mid    -> stored Mid
-  EXPECT_EQ(knobToStored(mode, 1.0), 0.0);  // Bright -> stored Bright
+  EXPECT_EQ(knobToStored(mode, 0.0), 2.0);  // Dark -> stored Dark
+  EXPECT_EQ(knobToStored(mode, 0.5), 1.0);  // Mid  -> stored Mid
+  EXPECT_EQ(knobToStored(mode, 1.0), 0.0);  // Brt  -> stored Bright
   EXPECT_NEAR(knobFromStored(mode, 2.0), 0.0, 1e-9);  // the swap inverts
   EXPECT_NEAR(knobFromStored(mode, 1.0), 0.5, 1e-9);
   EXPECT_NEAR(knobFromStored(mode, 0.0), 1.0, 1e-9);
   EXPECT_EQ(mode.format(0.0).toStdString(), "Dark");
-  EXPECT_EQ(mode.format(1.0).toStdString(), "Bright");
+  EXPECT_EQ(mode.format(1.0).toStdString(), "Brt");
   // The Style face maps Vint/Mod/Hifi onto the stored 68k/1M/none selects
   // DIRECTLY (no swap): the cell order == the stored order.
   const auto& load = scales::echoBoostOutputLoad();
   EXPECT_EQ(knobToStored(load, 0.0), 0.0);  // Vint -> 68k
-  EXPECT_EQ(knobToStored(load, 0.5), 1.0);  // Mod  -> 1M
+  EXPECT_EQ(knobToStored(load, 0.5), 1.0);  // Mod -> 1M
   EXPECT_EQ(knobToStored(load, 1.0), 2.0);  // Hifi -> none
   EXPECT_EQ(load.format(0.0).toStdString(), "Vint");
   EXPECT_EQ(load.format(1.0).toStdString(), "Hifi");
@@ -390,6 +392,7 @@ TEST(DriveChainWiring, ImperatorAndTimotheosWritesAcceptedAndStored) {
   EXPECT_TRUE(proc.setBlockParam(tim, "timotheosTone", 0.8));
   EXPECT_TRUE(proc.setBlockParam(tim, "timotheosLevel", 0.55));
   EXPECT_TRUE(proc.setBlockParam(tim, "timotheosClip", 2.0));
+  EXPECT_TRUE(proc.setBlockParam(tim, "timotheosSupply", 1.0));
 
   const auto state = proc.getChainState(-1);
   EXPECT_NEAR(storedParamOf(state, "imperator", "imperatorDrive"), 0.7, 1e-6);
@@ -403,6 +406,7 @@ TEST(DriveChainWiring, ImperatorAndTimotheosWritesAcceptedAndStored) {
   EXPECT_NEAR(storedParamOf(state, "timotheos", "timotheosTone"), 0.8, 1e-6);
   EXPECT_NEAR(storedParamOf(state, "timotheos", "timotheosLevel"), 0.55, 1e-6);
   EXPECT_NEAR(storedParamOf(state, "timotheos", "timotheosClip"), 2.0, 1e-6);
+  EXPECT_NEAR(storedParamOf(state, "timotheos", "timotheosSupply"), 1.0, 1e-6);
   renderBlocks(proc, 4);
 
   // The engine-side clamps bite on out-of-range writes.
@@ -415,6 +419,9 @@ TEST(DriveChainWiring, ImperatorAndTimotheosWritesAcceptedAndStored) {
   EXPECT_TRUE(proc.setBlockParam(tim, "timotheosClip", 9.0));
   EXPECT_NEAR(storedParamOf(proc.getChainState(-1), "timotheos", "timotheosClip"),
               2.0, 1e-6);
+  EXPECT_TRUE(proc.setBlockParam(tim, "timotheosSupply", -3.0));
+  EXPECT_NEAR(storedParamOf(proc.getChainState(-1), "timotheos", "timotheosSupply"),
+              0.0, 1e-6);
   renderBlocks(proc, 2);
 }
 
@@ -434,6 +441,7 @@ TEST(DriveChainRoundTrip, AllThreeBlocksSurviveStateRoundTrip) {
   EXPECT_TRUE(src.setBlockParam(imp, "imperatorClipMode", 2.0));
   EXPECT_TRUE(src.setBlockParam(tim, "timotheosBass", 0.35));
   EXPECT_TRUE(src.setBlockParam(tim, "timotheosClip", 0.0));
+  EXPECT_TRUE(src.setBlockParam(tim, "timotheosSupply", 2.0));
   EXPECT_TRUE(src.setBlockParam(ech, "echoBoostVolume", 0.62));
   EXPECT_TRUE(src.setBlockParam(ech, "echoBoostMode", 0.0));
   EXPECT_TRUE(src.setBlockParam(ech, "echoBoostTrimLink", 1.0));
@@ -478,6 +486,7 @@ TEST(DriveChainRoundTrip, AllThreeBlocksSurviveStateRoundTrip) {
   EXPECT_NEAR(val(impRow, "imperatorClipMode"), 2.0, 1e-6);
   EXPECT_NEAR(val(timRow, "timotheosBass"), 0.35, 1e-6);
   EXPECT_NEAR(val(timRow, "timotheosClip"), 0.0, 1e-6);
+  EXPECT_NEAR(val(timRow, "timotheosSupply"), 2.0, 1e-6);
   EXPECT_NEAR(val(echRow, "echoBoostVolume"), 0.62, 1e-6);
   EXPECT_NEAR(val(echRow, "echoBoostMode"), 0.0, 1e-6);
   EXPECT_NEAR(val(echRow, "echoBoostTrimLink"), 1.0, 1e-6);
@@ -510,7 +519,7 @@ TEST(DriveChainPriming, FreshAddMatchesHandlerPrimedDefaults) {
         "imperatorVolume", "imperatorClipMode", "imperatorSupply"}},
       {EffectKind::Timotheos, "timotheos",
        {"timotheosDrive", "timotheosBass", "timotheosTone", "timotheosLevel",
-        "timotheosClip"}},
+        "timotheosClip", "timotheosSupply"}},
       {EffectKind::EchoBoost, "echoBoost",
        {"echoBoostVolume", "echoBoostMode", "echoBoostInputTrim",
         "echoBoostOutputTrim", "echoBoostTrimLink", "echoBoostOutputLoad"}},

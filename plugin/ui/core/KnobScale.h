@@ -1708,7 +1708,7 @@ inline const KnobScale& imperatorPot() {
   }();
   return s;
 }
-// Imperator clip-mode select: 3 detents, stored 0..2.
+// Imperator clip-mode select: 3 detents (Open/Soft/Hard), stored 0..2.
 inline const KnobScale& imperatorClipMode() {
   static const KnobScale s = [] {
     const int n = 2;
@@ -1716,7 +1716,7 @@ inline const KnobScale& imperatorClipMode() {
       int i = (int)std::lround(v * n);
       return i < 0 ? 0 : (i > n ? n : i);
     };
-    const char* names[3] = {"Clean", "Overdrive", "Dist"};
+    const char* names[3] = {"Open", "Soft", "Hard"};
     KnobScale c;
     c.toDisplay = [n](double v) { return std::lround(v * n); };
     c.fromDisplay = [n](double d) { return d / n; };
@@ -1740,7 +1740,7 @@ inline const KnobScale& imperatorSupply() {
       int i = (int)std::lround(v * n);
       return i < 0 ? 0 : (i > n ? n : i);
     };
-    const char* names[3] = {"9 V", "12 V", "18 V"};
+    const char* names[3] = {"9V", "12V", "18V"};
     KnobScale c;
     c.toDisplay = [n](double v) { return std::lround(v * n); };
     c.fromDisplay = [n](double d) { return d / n; };
@@ -1768,7 +1768,9 @@ inline const KnobScale& timotheosPot() {
   }();
   return s;
 }
-// Timotheos clip select: 3 detents (Hard/Open/Soft), stored 0..2.
+// Timotheos clip select: 3 detents (Hard/Open/Soft), stored 0..2. The names
+// are STORAGE-indexed (format(0) = "Hard"); the UI display order Open/Soft/
+// Hard lives in the strip labels + the kTimotheosClipStored swap tables.
 inline const KnobScale& timotheosClip() {
   static const KnobScale s = [] {
     const int n = 2;
@@ -1777,6 +1779,31 @@ inline const KnobScale& timotheosClip() {
       return i < 0 ? 0 : (i > n ? n : i);
     };
     const char* names[3] = {"Hard", "Open", "Soft"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Timotheos supply-voltage select: 3 detents (9/12/18 V), stored 0..2.
+// Identity storage, same shape as the imperator supply face.
+inline const KnobScale& timotheosSupply() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"9V", "12V", "18V"};
     KnobScale c;
     c.toDisplay = [n](double v) { return std::lround(v * n); };
     c.fromDisplay = [n](double d) { return d / n; };
@@ -1828,11 +1855,11 @@ inline const KnobScale& echoBoostTrim() {
   return s;
 }
 // Echo Boost tone-mode select: 3 detents read left-to-right Dark / Mid /
-// Bright. The ENGINE stores 0 = Bright, 1 = Mid, 2 = Dark (EchoBoost.h
-// kNumToneModes); the gallery's Tone control is a Dark|Mid|Bright cycle strip
+// Brt. The ENGINE stores 0 = Bright, 1 = Mid, 2 = Dark (EchoBoost.h
+// kNumToneModes); the gallery's Tone control is a Dark|Mid|Brt cycle strip
 // (EffectTile.cpp). This face carries the UI-side swap so the strip and any
 // knob share one order: display detent 0 (Dark) -> stored 2, detent 1 (Mid) ->
-// stored 1, detent 2 (Bright) -> stored 0. The STORED values are unchanged, so
+// stored 1, detent 2 (Brt) -> stored 0. The STORED values are unchanged, so
 // saved projects keep sounding identical (no DSP change).
 inline const KnobScale& echoBoostMode() {
   static const KnobScale s = [] {
@@ -1841,11 +1868,11 @@ inline const KnobScale& echoBoostMode() {
       int i = (int)std::lround(v * n);
       return i < 0 ? 0 : (i > n ? n : i);
     };
-    const char* names[3] = {"Dark", "Mid", "Bright"};
+    const char* names[3] = {"Dark", "Mid", "Brt"};
     KnobScale c;
     c.toDisplay = [n](double v) { return std::lround(v * n); };
     c.fromDisplay = [n](double d) { return d / n; };
-    // UI-side swap: display detent (Dark=0 .. Bright=2) -> engine stored
+    // UI-side swap: display detent (Dark=0 .. Brt=2) -> engine stored
     // (Bright=0 .. Dark=2). Storage itself is untouched.
     c.toStored = [idx](double v) { return (double)(2 - idx(v)); };
     c.fromStored = [n](double d) {

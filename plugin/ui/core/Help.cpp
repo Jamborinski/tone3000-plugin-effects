@@ -504,29 +504,30 @@ std::map<Key, String> buildTable() {
   t[Key::overdriveLevel] = knobDesktop("Level", "the pedal's output level: 0 = silent, 0.5 = unity, 1 = +6 dB. Germanium Boost's gain rides on this knob alone.");
   // Imperator (the single-channel dual-stage overdrive)
   t[Key::addEffectImperator] =
-      U("Add Imperator: insert one overdrive channel in this slot. Right-click to tune drive, tone, presence, volume, the clipper mode and the supply voltage. Chain two of them for a dual-channel stack.");
+      U("Add Imperator: insert one overdrive channel in this slot. Right-click to tune drive, tone, presence and volume; the Clip (Open|Soft|Hard) and Supply (9V|12V|18V) cycle strips ride the tile's header. Chain two of them for a dual-channel stack.");
   t[Key::effectImperator] = U("Imperator setting: adjust the value for this single-channel overdrive block.");
   t[Key::imperatorDrive] = knobDesktop("Drive", "how hard the first gain stage is driven: 0 = clean, 1 = deep into the asymmetric soft-rail saturation (with extra makeup gain past the middle). More drive = more compression and more harmonics.");
   t[Key::imperatorTone] = knobDesktop("Tone", "the passive tone network: 0 = dark (heavy treble cut), 1 = full treble. It works as a cut, so brighter settings only come down from the top.");
   t[Key::imperatorPresence] = knobDesktop("Presence", "a treble hi-cut release after the tone stack: 0 (CCW, the default) = the dark stock voicing with the cut cap fully in circuit, 1 = the cut isolated for maximum air. It only removes cut -- it never boosts.");
   t[Key::imperatorVolume] = knobDesktop("Volume", "the output level, on an audio taper: 0 = silent, 5 = around -18 dB (a typical make-up position), 10 = full stored gain. Use it to set the block's output against the rest of the chain.");
-  t[Key::imperatorClipMode] = knobDesktop("Clip", "the second stage's feedback clipper: Clean (the clipper is off and only the output rails limit, a transparent boost), Overdrive (soft diode-style knee, the default) or Dist (hard shunt clip, tighter and more aggressive).");
-  t[Key::imperatorSupply] = knobDesktop("Supply", "the supply voltage for the rail saturation: 9 V, 12 V or 18 V. Higher voltage = more headroom before the output stage saturates, so the same drive stays cleaner and louder.");
+  t[Key::imperatorClipMode] = knobDesktop("Clip", "the second stage's feedback clipper: click the strip to cycle Open (the clipper is off and only the output rails limit, a transparent boost), Soft (soft diode-style knee, the default) or Hard (hard shunt clip, tighter and more aggressive).");
+  t[Key::imperatorSupply] = knobDesktop("Supply", "the supply voltage for the rail saturation: 9V, 12V or 18V on the strip. Higher voltage = more headroom before the output stage saturates, so the same drive stays cleaner and louder.");
   // Timotheos (the transparent overdrive with the coupled bass/gain network)
   t[Key::addEffectTimotheos] =
-      U("Add Timotheos: insert one transparent overdrive in this slot. Right-click to tune drive, bass, tone, level and the clip character. Drive and bass share one gain network, so they interact the way a real coupled circuit does.");
+      U("Add Timotheos: insert one transparent overdrive in this slot. Right-click to tune drive, bass, tone and level; the Clip (Open|Soft|Hard) and Supply (9V|12V|18V) cycle strips ride the tile's header. Drive and bass share one gain network, so they interact the way a real coupled circuit does.");
   t[Key::effectTimotheos] = U("Timotheos setting: adjust the value for this transparent overdrive block.");
   t[Key::timotheosDrive] = knobDesktop("Drive", "how hard the gain stage is driven: 0 = clean, 1 = deep into the diode clipper. Because the bass control shares the same gain network, the same drive setting gains differently at different bass positions.");
   t[Key::timotheosBass] = knobDesktop("Bass", "a bass CUT control: 0 = full band, 1 = maximum low/mid cut. It is not a boost -- turning it up trims the lows and, through the shared gain network, also trims overall gain.");
   t[Key::timotheosTone] = knobDesktop("Tone", "a treble CUT control: 0 = full treble, 1 = dark. Like the bass knob it only ever takes away, so the brightest setting is the fully-CCW one.");
   t[Key::timotheosLevel] = knobDesktop("Level", "the output level on an audio taper: around 1 o'clock sits at unity, clockwise boosts, counter-clockwise trims. Use it to set the block's output against the rest of the chain.");
-  t[Key::timotheosClip] = knobDesktop("Clip", "the diode clipper character: Hard (mismatched pair, asymmetric clipping with even-harmonic bite), Open (higher threshold, the default) or Soft (gentle, near-symmetric knee).");
+  t[Key::timotheosClip] = knobDesktop("Clip", "the diode clipper character: click the strip to cycle Open (higher threshold, the default), Soft (gentle, near-symmetric knee) or Hard (mismatched pair, asymmetric clipping with even-harmonic bite).");
+  t[Key::timotheosSupply] = knobDesktop("Supply", "the supply voltage for the output rails: 9V, 12V or 18V on the strip. Higher voltage = more headroom before the output stage clips, so the same drive stays cleaner and louder.");
   // Echo Boost (the single-JFET clean boost)
   t[Key::addEffectEchoBoost] =
-      U("Add Echo Boost: insert one high-headroom clean boost in this slot. Right-click to tune the volume and the input/output trims; the Tone (Dark|Mid|Bright) and Style (Vint|Mod|Hifi) cycle strips and the trim Link toggle ride the tile's header. Pairs well ahead of a tape-echo block: this is what you feed into the record path.");
+      U("Add Echo Boost: insert one high-headroom clean boost in this slot. Right-click to tune the volume and the input/output trims; the Tone (Dark|Mid|Brt) and Style (Vint|Mod|Hifi) cycle strips and the trim Link toggle ride the tile's header. Pairs well ahead of a tape-echo block: this is what you feed into the record path.");
   t[Key::effectEchoBoost] = U("Echo Boost setting: adjust the value for this clean boost block.");
   t[Key::echoBoostVolume] = knobDesktop("Volume", "the output level on a bridged vintage wiring: silence at full CCW, peak around 2 o'clock, then a few dB of fallback toward CW -- deliberately non-monotonic, just like the original. Set it by ear, not by the dial.");
-  t[Key::echoBoostMode] = knobDesktop("Tone", "the 3-pos source-degeneration switch: click the strip to cycle Dark > Mid > Bright. Dark leaves the stage unbypassed -- flat and low-gain with no lift; Mid starts the HF lift later; Bright starts it early (same HF plateau, different onset).");
+  t[Key::echoBoostMode] = knobDesktop("Tone", "the 3-pos source-degeneration switch: click the strip to cycle Dark > Mid > Brt. Dark leaves the stage unbypassed -- flat and low-gain with no lift; Mid starts the HF lift later; Bright starts it early (same HF plateau, different onset).");
   t[Key::echoBoostInputTrim] = knobDesktop("In Trim", "the input trim: -12..+12 dB around unity. Push it to taste the single-device transfer curve -- more level means more of its gentle sub-square-law character.");
   t[Key::echoBoostOutputTrim] = knobDesktop("Out Trim", "the output trim: -12..+12 dB around unity. When the trim link is on, this knob mirrors the input trim instead (one at -x while the other goes +x).");
   t[Key::echoBoostTrimLink] = knobDesktop("Link", "the trim link: Off lets the two trims move independently; Link mirrors the output trim around the input trim, so the pair always sums to unity.");

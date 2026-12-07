@@ -298,9 +298,70 @@ TEST(TimotheosTests, PotScaleRoundTripsAndClipDetentsLand) {
     EXPECT_LE(stored, 2.0);
   }
   // format() takes the NORMALISED 0..1 position (same domain as toDisplay).
+  // The face names are STORAGE-indexed (Hard=0/Open=1/Soft=2); the UI display
+  // order Open|Soft|Hard lives in the strip labels + the kTimotheosClipStored
+  // swap tables (EffectTile.cpp / NodeView.cpp), which agree with these names
+  // by construction.
   EXPECT_EQ(scales::timotheosClip().format(0.0).toStdString(), "Hard");
   EXPECT_EQ(scales::timotheosClip().format(0.5).toStdString(), "Open");
   EXPECT_EQ(scales::timotheosClip().format(1.0).toStdString(), "Soft");
+  // The supply face: the same identity shape (9V|12V|18V on stops 0..2).
+  const auto& supply = scales::timotheosSupply();
+  EXPECT_EQ(supply.steps, 3);
+  for (double v : {0.0, 0.2, 0.4, 0.5, 0.6, 0.8, 1.0}) {
+    const double stored = knobToStored(supply, v);
+    EXPECT_DOUBLE_EQ(stored, std::lround(stored));
+    EXPECT_GE(stored, 0.0);
+    EXPECT_LE(stored, 2.0);
+  }
+  EXPECT_EQ(supply.format(0.0).toStdString(), "9V");
+  EXPECT_EQ(supply.format(0.5).toStdString(), "12V");
+  EXPECT_EQ(supply.format(1.0).toStdString(), "18V");
+}
+
+// The supply select clamps like the clip select: wild writes land on the
+// 0..2 stops (the engine-side jlimit in setParams).
+TEST(TimotheosTests, SupplyClampsToThreeStops) {
+  Timotheos eff;
+  Timotheos::Params p;
+  p.supply = 7.0;
+  eff.setParams(p);
+  EXPECT_EQ(eff.params().supply, 2.0);
+  p.supply = -4.0;
+  eff.setParams(p);
+  EXPECT_EQ(eff.params().supply, 0.0);
+  // The default is the 9 V stop: fresh blocks and old projects load as 9 V.
+  EXPECT_EQ(Timotheos::Params{}.supply, 0.0);
+}
+
+// Ratiometric supply: the rail WINDOW scales with the select while the
+// asym RATIO stays fixed (the bias moves with the rail), so at a fixed hot
+// input the peak output grows 9V < 12V < 18V -- wider rails clip less. At
+// supply = 0 the scaling factor is exactly 1, so the default reproduces the
+// fixed-rail numbers bit-identically (the existing absolute pins -- the 5 %
+// deviation test, ClipModeOrderingLowAndHot, PerModeH2Targets -- all run at
+// the default and stay green untouched).
+// A wider supply must let the output stage swing further before the rails
+// clamp: at a hot input the 9 V window clips inside its knee, the 12 V window
+// clips less, and the 18 V window stays linear -- so the rendered peak rises
+// monotonically with the Supply stop. (amp 4.0 sits on the plateau: the same
+// peaks hold at 4, 5, 6 and 8, so the pin is not perched on a knee edge.)
+TEST(TimotheosTests, SupplyStopsWidenTheRailWindowMonotonically) {
+  Timotheos eff;
+  const auto peakAt = [&](int supply) {
+    std::vector<float> o;
+    auto p = makeParams(0.5, 0.55, 0.45, 1);
+    p.supply = supply;
+    render(eff, o, 4.0, p, 16384);
+    float peak = 0.0f;
+    for (const float s : o)
+      if (std::fabs(s) > peak)
+        peak = std::fabs(s);
+    return static_cast<double>(peak);
+  };
+  const double p9 = peakAt(0), p12 = peakAt(1), p18 = peakAt(2);
+  EXPECT_LT(p9, p12) << "peak 9V " << p9 << " vs 12V " << p12;
+  EXPECT_LT(p12, p18) << "peak 12V " << p12 << " vs 18V " << p18;
 }
 
 // ---- ABSOLUTE BEHAVIORAL TARGETS (fidelity fixes, R1-R8) ----

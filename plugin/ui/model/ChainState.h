@@ -224,18 +224,20 @@ struct ChainItem {
   double imperatorClipMode = 1;        // 0..2: clipper off / soft / hard
   double imperatorSupply = 0;          // 0..2: 9 V / 12 V / 18 V
   // Timotheos (EffectKind::Timotheos): transparent overdrive block.
-  // Mirrors ChainBlock.h defaults; clip is a 0..2 select and level stores
-  // the knob position (the engine applies the audio-taper law internally).
+  // Mirrors ChainBlock.h defaults; clip/supply are 0..2 selects and level
+  // stores the knob position (the engine applies the audio-taper law
+  // internally).
   double timotheosDrive = 0.40;
   double timotheosBass = 0.55;   // bass CUT (up = more cut)
   double timotheosTone = 0.45;   // treble CUT (up = darker)
   double timotheosLevel = 0.65;  // knob position (engine owns the taper)
   double timotheosClip = 1;      // 0..2: Hard / Open / Soft
+  double timotheosSupply = 0;    // 0..2: 9 V / 12 V / 18 V
   // Echo Boost (EffectKind::EchoBoost): single-JFET clean boost block.
   // Mirrors ChainBlock.h defaults; mode/trimLink/outputLoad are small-int
   // selects and volume stores the knob position (engine owns the law).
   double echoBoostVolume = 0.5;
-  double echoBoostMode = 2;        // 0..2 stored: 0 Bright / 1 Mid / 2 Dark (the tile's Tone strip reads Dark|Mid|Bright -- UI-side swap, EffectTile.cpp)
+  double echoBoostMode = 2;        // 0..2 stored: 0 Bright / 1 Mid / 2 Dark (the tile's Tone strip reads Dark|Mid|Brt -- UI-side swap, EffectTile.cpp)
   double echoBoostInputTrim = 0.5; // -12..+12 dB
   double echoBoostOutputTrim = 0.5;
   double echoBoostTrimLink = 0;    // 0/1 (the tile's Link toggle button)

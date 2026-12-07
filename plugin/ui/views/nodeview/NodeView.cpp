@@ -683,11 +683,19 @@ public:
       : v_(v),
         // Echo Boost header strip: the Tone + Style CycleToggle cycle strips
         // (the gallery tile's widgets, same 10-px mono / 1-px pad metrics --
-        // EffectTile.cpp); the Link toggle rides tapA_ (the bbdChorus Clean
-        // pattern). Hidden by default; the echoBoost branch of refreshModeLine
-        // owns them.
-        ebTone_({"Dark", "Mid", "Bright"}, 10.0f, 1),
-        ebStyle_({"Vint", "Mod", "Hifi"}, 10.0f, 1) {
+        // EffectTile.cpp); the Link toggle would ride tapA_ (the bbdChorus
+        // Clean pattern) but is hidden for now (kEchoBoostShowLink false).
+        // Hidden by default; the echoBoost branch of refreshModeLine owns them.
+        ebTone_({"Dark", "Mid", "Brt"}, 10.0f, 1),
+        ebStyle_({"Vint", "Mod", "Hifi"}, 10.0f, 1),
+        // Imperator + Timotheos header strips: the Clip (Open|Soft|Hard) +
+        // Supply (9V|12V|18V) CycleToggle cycle strips (the gallery tile's
+        // widgets, same metrics -- EffectTile.cpp). The two blocks share the
+        // members (identical labels; refreshModeLine re-wires per kind).
+        // Hidden by default; the imperator/timotheos branch of
+        // refreshModeLine owns them.
+        clipToggle_({"Open", "Soft", "Hard"}, 10.0f, 1),
+        supplyToggle_({"9V", "12V", "18V"}, 10.0f, 1) {
     addAndMakeVisible(name_);
     modeB_.onClick = [this] { v_.openModeMenu(); };
     addAndMakeVisible(modeB_);
@@ -715,6 +723,10 @@ public:
     ebTone_.setVisible(false);
     addAndMakeVisible(ebStyle_);
     ebStyle_.setVisible(false);
+    addAndMakeVisible(clipToggle_);
+    clipToggle_.setVisible(false);
+    addAndMakeVisible(supplyToggle_);
+    supplyToggle_.setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -762,6 +774,8 @@ public:
   juce::TextButton& spaceB() { return spaceB_; }
   CycleToggle& ebTone() { return ebTone_; }
   CycleToggle& ebStyle() { return ebStyle_; }
+  CycleToggle& clipToggle() { return clipToggle_; }
+  CycleToggle& supplyToggle() { return supplyToggle_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -830,6 +844,8 @@ public:
     tapeSync_.setVisible(false);
     ebTone_.setVisible(false);
     ebStyle_.setVisible(false);
+    clipToggle_.setVisible(false);
+    supplyToggle_.setVisible(false);
     repaint();
   }
 
@@ -925,8 +941,13 @@ private:
   // spring tank is pinned to Tape and has no UI.)
   juce::TextButton tapeSync_;
   // Echo Boost header strip: the Tone + Style CycleToggle cycle strips (the
-  // gallery tile's widgets, EffectTile.cpp) -- Link rides tapA_.
+  // gallery tile's widgets, EffectTile.cpp) -- the Link toggle would ride
+  // tapA_ but is hidden for now (kEchoBoostShowLink false).
   CycleToggle ebTone_, ebStyle_;
+  // Imperator + Timotheos header strips: the Clip + Supply CycleToggle cycle
+  // strips (the gallery tile's widgets, EffectTile.cpp); shared by both
+  // kinds -- identical labels, and refreshModeLine re-wires them per kind.
+  CycleToggle clipToggle_, supplyToggle_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -1586,16 +1607,35 @@ static juce::String studioReverbSpaceTooltip(double v) {
 // kEchoBoostToneStored / kEchoBoostToneCellOfStored (duplicated here the way
 // studioReverbSpaceName is: the strip and the gallery tile MUST agree or the
 // node view would write a different engine mode than the gallery for the same
-// highlight). The Tone strip reads Dark|Mid|Bright left-to-right while the
+// highlight). The Tone strip reads Dark|Mid|Brt left-to-right while the
 // engine stores Bright=0/Mid=1/Dark=2 (EchoBoost.h kNumToneModes); Style is a
 // pure relabel (Vint|Mod|Hifi = the 68k/1M/none output loads, stored 0/1/2).
 constexpr int kEchoBoostToneStored[3] = {2, 1, 0};        // strip cell -> stored
 constexpr int kEchoBoostToneCellOfStored[3] = {2, 1, 0};  // stored -> strip cell
+// The Link trim-link toggle is HIDDEN for now (spec spc-1796674140746-79150):
+// echoBoostTrimLink stays registered in the model/engine and defaults OFF,
+// but neither the node view nor the gallery tile renders the control. Keep in
+// step with EffectTile.cpp's kEchoBoostShowLink.
+constexpr bool kEchoBoostShowLink = false;
 inline int echoBoostToneCell(double stored) {
   return kEchoBoostToneCellOfStored[juce::jlimit(0, 2, (int)std::lround(stored))];
 }
 inline int echoBoostStyleCell(double stored) {
   return juce::jlimit(0, 2, (int)std::lround(stored));
+}
+
+// Imperator + Timotheos UI-side stored mappings -- mirrors EffectTile.cpp's
+// kTimotheosClipStored / kTimotheosClipCellOfStored (duplicated here the same
+// way: the strip and the gallery tile MUST agree or the node view would write
+// a different engine mode than the gallery for the same highlight). The
+// Timotheos Clip strip reads Open|Soft|Hard left-to-right while the engine
+// stores Hard=0/Open=1(default)/Soft=2 (Timotheos.h kNumClipModes); the
+// imperator Clip (0/1/2 = Open/Soft/Hard) and both Supply strips (9V/12V/18V)
+// are identity (cell == stored).
+constexpr int kTimotheosClipStored[3] = {1, 2, 0};        // strip cell -> stored
+constexpr int kTimotheosClipCellOfStored[3] = {2, 0, 1};  // stored -> strip cell
+inline int timotheosClipCell(double stored) {
+  return kTimotheosClipCellOfStored[juce::jlimit(0, 2, (int)std::lround(stored))];
 }
 
 void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
@@ -1613,6 +1653,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   // echoBoost branch shows them -- same no-leak rule as the header toggles.
   st.ebTone().setVisible(false);
   st.ebStyle().setVisible(false);
+  // Imperator + Timotheos cycle strips (clipToggle_/supplyToggle_): hide by
+  // default, their branch shows them -- same no-leak rule.
+  st.clipToggle().setVisible(false);
+  st.supplyToggle().setVisible(false);
   // Header toggle buttons (tapA_..tapE_ + tapeSync_): hide by default, the
   // branches that own them show their own set -- guarantees no leak when
   // switching kinds (e.g. rackReverb's 24k/Vint bleeding into bbdChorus).
@@ -1929,12 +1973,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     }
   } else if (k == "echoBoost") {
     // Compact summary of the two cycle selects -- "Mid · Mod" (Tone · Style),
-    // the tapeEcho head-summary format. Tone/Style/Link were unreachable in
+    // the tapeEcho head-summary format (the same short labels the strips use). Tone/Style/Link were unreachable in
     // the node view (paramsFor deliberately keeps them off the knob face --
     // EffectParams.cpp): they ride the strip header here as the gallery's
-    // CycleToggle strips + a 0/1 Link toggle (the bbdChorus Clean pattern).
-    static const char* toneNames[3] = {"Bright", "Mid", "Dark"};  // stored order
-    static const char* styleNames[3] = {"Vint", "Mod", "Hifi"};   // stored order
+    // CycleToggle strips; the 0/1 Link toggle (the bbdChorus Clean pattern)
+    // stays wired but is HIDDEN while kEchoBoostShowLink is false.
+    static const char* toneNames[3] = {"Brt", "Mid", "Dark"};  // stored order
+    static const char* styleNames[3] = {"Vint", "Mod", "Hifi"};  // stored order
     const int tone = juce::jlimit(0, 2, (int)std::lround(b.echoBoostMode));
     const int style = juce::jlimit(0, 2, (int)std::lround(b.echoBoostOutputLoad));
     modeLine = juce::String(toneNames[tone]) +
@@ -1968,38 +2013,85 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.ebStyle().setVisible(true);
     st.addAndMakeVisible(st.ebStyle());
     // Link: the trim-link 0/1 toggle (tapA slot, the bbdChorus Clean pattern).
-    auto* lb = &st.tapA();
-    lb->setClickingTogglesState(true);
-    lb->setButtonText("Link");
-    lb->setToggleState(b.echoBoostTrimLink >= 0.5, juce::dontSendNotification);
-    lb->setHelpText(help::text(help::Key::echoBoostTrimLink));
-    lb->onClick = [this, btn = lb]() {
-      const bool on = btn->getToggleState();
-      btn->setButtonText(on ? "Link: On" : "Link: Off");
-      services_.chain.setBlockParam(model_.selectedId, "echoBoostTrimLink",
-                                    on ? 1.0 : 0.0);
-    };
-    lb->setVisible(true);
-    st.addAndMakeVisible(*lb);
+    // Hidden for now (kEchoBoostShowLink false) -- tapA_ keeps the
+    // refreshModeLine default setVisible(false), so no control is attached.
+    if (kEchoBoostShowLink) {
+      auto* lb = &st.tapA();
+      lb->setClickingTogglesState(true);
+      lb->setButtonText("Link");
+      lb->setToggleState(b.echoBoostTrimLink >= 0.5, juce::dontSendNotification);
+      lb->setHelpText(help::text(help::Key::echoBoostTrimLink));
+      lb->onClick = [this, btn = lb]() {
+        const bool on = btn->getToggleState();
+        btn->setButtonText(on ? "Link: On" : "Link: Off");
+        services_.chain.setBlockParam(model_.selectedId, "echoBoostTrimLink",
+                                      on ? 1.0 : 0.0);
+      };
+      lb->setVisible(true);
+      st.addAndMakeVisible(*lb);
+    }
     st.tapB().setVisible(false);
     st.tapC().setVisible(false);
     st.tapD().setVisible(false);
     st.tapE().setVisible(false);
     st.tapeSync().setVisible(false);
   } else if (k == "imperator" || k == "timotheos") {
-    // Live summaries of the detent selects (the tapeEcho head-summary
-    // pattern): Imperator "Overdrive · 9 V" (clip mode + supply), Timotheos
-    // "Open" (clip select). The names come from the SAME KnobScale detent
-    // tables the face knobs read (KnobScale.h) so the line can't drift from
-    // the knob readouts; stored 0..2 -> normalised /2 for format().
+    // Live summaries of the two detent selects (the tapeEcho head-summary
+    // pattern): Imperator "Soft · 9V" (clip + supply), Timotheos "Open · 9V".
+    // The imperator names come from the KnobScale detent faces (identity
+    // storage -- format() keeps working); the Timotheos Clip name routes
+    // through the kTimotheosClipCellOfStored swap into the strip's OWN labels
+    // (display Open|Soft|Hard over the engine's Hard=0/Open=1/Soft=2 storage),
+    // so summary and highlight cannot drift. Clip + Supply were unreachable
+    // on the knob face (paramsFor deliberately keeps them off --
+    // EffectParams.cpp): they ride the strip header here as the gallery's
+    // CycleToggle strips. refreshModeLine OWNS the resync (the echoBoost
+    // rule): setSelected / onCycle come from the params on every refresh, so
+    // a chain revision or a state restore can't leave a stale highlight. The
+    // screen-reader name rides the (invisible) button text -- "Clip: Open" --
+    // the same a11y contract as the gallery tile's updateClipSupplyA11y.
     const juce::String dot = juce::String(juce::CharPointer_UTF8(" \u00b7 "));
-    if (k == "imperator") {
-      modeLine = scales::imperatorClipMode().format(b.imperatorClipMode / 2.0)
-               + dot
-               + scales::imperatorSupply().format(b.imperatorSupply / 2.0);
-    } else {
-      modeLine = scales::timotheosClip().format(b.timotheosClip / 2.0);
-    }
+    const bool timo = (k == "timotheos");
+    const int clipCell =
+        timo ? timotheosClipCell(b.timotheosClip)
+             : juce::jlimit(0, 2, (int)std::lround(b.imperatorClipMode));
+    const int supplyCell =
+        juce::jlimit(0, 2, (int)std::lround(timo ? b.timotheosSupply
+                                                 : b.imperatorSupply));
+    modeLine =
+        (timo ? juce::String(st.clipToggle().labels()[(size_t)clipCell])
+              : scales::imperatorClipMode().format(b.imperatorClipMode / 2.0))
+        + dot
+        + (timo ? scales::timotheosSupply().format(b.timotheosSupply / 2.0)
+                : scales::imperatorSupply().format(b.imperatorSupply / 2.0));
+    st.clipToggle().setSelected(clipCell);
+    st.clipToggle().setHelpText(help::text(
+        timo ? help::Key::timotheosClip : help::Key::imperatorClipMode));
+    st.clipToggle().setButtonText(
+        juce::String("Clip: ") +
+        st.clipToggle().labels()[static_cast<size_t>(clipCell)]);
+    st.clipToggle().onCycle = [this, timo](int cell) {
+      services_.chain.setBlockParam(
+          model_.selectedId,
+          timo ? juce::String("timotheosClip") : juce::String("imperatorClipMode"),
+          timo ? (double)kTimotheosClipStored[cell] : (double)cell);
+    };
+    st.clipToggle().setVisible(true);
+    st.addAndMakeVisible(st.clipToggle());
+    st.supplyToggle().setSelected(supplyCell);
+    st.supplyToggle().setHelpText(help::text(
+        timo ? help::Key::timotheosSupply : help::Key::imperatorSupply));
+    st.supplyToggle().setButtonText(
+        juce::String("Supply: ") +
+        st.supplyToggle().labels()[static_cast<size_t>(supplyCell)]);
+    st.supplyToggle().onCycle = [this, timo](int cell) {
+      services_.chain.setBlockParam(
+          model_.selectedId,
+          timo ? juce::String("timotheosSupply") : juce::String("imperatorSupply"),
+          (double)cell);
+    };
+    st.supplyToggle().setVisible(true);
+    st.addAndMakeVisible(st.supplyToggle());
   } else {
     modeLine = "Tone";
   }
@@ -2830,6 +2922,9 @@ void NodeView::layoutStripKnobs() {
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
     const bool uni = blk && blk->isEffect && blk->effectKind == "uniMod";
     const bool eb = blk && blk->isEffect && blk->effectKind == "echoBoost";
+    const bool drive =
+        blk && blk->isEffect &&
+        (blk->effectKind == "imperator" || blk->effectKind == "timotheos");
     if (june) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
       const int tx = 14 + nameW + 8;
@@ -2859,23 +2954,44 @@ void NodeView::layoutStripKnobs() {
         tbs[3]->setBounds(14, 45, 44, 18);
       }
     } else if (eb) {
-      // Echo Boost: [Tone strip][Style strip][Link] right of the mode bar
-      // (the june/rev header slot). The two CycleToggles are content-sized
-      // (preferredWidth(), the gallery tile's 10-px mono metrics); Link is a
-      // 44-px toggle. Same overflow wrap as the uni row: the trailing Link
-      // drops to the second row when the header row is too narrow.
+      // Echo Boost: [Tone strip][Style strip] right of the mode bar (the
+      // june/rev header slot). The two CycleToggles are content-sized
+      // (preferredWidth(), the gallery tile's 10-px mono metrics). The
+      // trailing 44-px Link toggle is HIDDEN for now (kEchoBoostShowLink
+      // false); when it returns, the same overflow wrap applies: the trailing
+      // Link drops to the second row when the header row is too narrow.
       const int tx = 14 + nameW + 8;
       const int tw = st.ebTone().preferredWidth();
       const int sw = st.ebStyle().preferredWidth();
-      const int rowW = tw + 6 + sw + 6 + 44;
+      const int rowW = tw + 6 + sw + (kEchoBoostShowLink ? 6 + 44 : 0);
       if (tx + rowW <= st.getWidth() - 44) {
         st.ebTone().setBounds(tx, 23, tw, 22);
         st.ebStyle().setBounds(tx + tw + 6, 23, sw, 22);
-        st.tapA().setBounds(tx + tw + 6 + sw + 6, 23, 44, 22);
+        if (kEchoBoostShowLink)
+          st.tapA().setBounds(tx + tw + 6 + sw + 6, 23, 44, 22);
       } else {
         st.ebTone().setBounds(tx, 23, tw, 22);
         st.ebStyle().setBounds(tx + tw + 6, 23, sw, 22);
-        st.tapA().setBounds(14, 45, 44, 18);
+        if (kEchoBoostShowLink)
+          st.tapA().setBounds(14, 45, 44, 18);
+      }
+    } else if (drive) {
+      // Imperator / Timotheos: [Clip strip][Supply strip] right of the mode
+      // bar (the echoBoost header slot). Both CycleToggles are content-sized
+      // (preferredWidth(), the gallery tile's 10-px mono metrics: Clip
+      // 3 x 26 px = 78, Supply 3 x 20 px = 60). When the header row is too
+      // narrow the Supply strip wraps to the second row (the uniMod overflow
+      // convention) -- both strips are required controls, so neither hides.
+      const int tx = 14 + nameW + 8;
+      const int cw = st.clipToggle().preferredWidth();
+      const int sw = st.supplyToggle().preferredWidth();
+      const int rowW = cw + 6 + sw;
+      if (tx + rowW <= st.getWidth() - 44) {
+        st.clipToggle().setBounds(tx, 23, cw, 22);
+        st.supplyToggle().setBounds(tx + cw + 6, 23, sw, 22);
+      } else {
+        st.clipToggle().setBounds(tx, 23, cw, 22);
+        st.supplyToggle().setBounds(14, 45, sw, 18);
       }
     } else if (heads || taps || sdtaps) {
       // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 + 2x),

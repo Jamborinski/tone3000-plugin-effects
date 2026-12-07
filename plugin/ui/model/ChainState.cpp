@@ -240,12 +240,13 @@ ChainItem parseItem(const juce::var& v) {
     item.imperatorVolume = num(v["params"], "imperatorVolume", 0.126);
     item.imperatorClipMode = num(v["params"], "imperatorClipMode", 1);
     item.imperatorSupply = num(v["params"], "imperatorSupply", 0);
-    // Timotheos (all 0..1; clip 0..2; level = knob position).
+    // Timotheos (all 0..1; clip/supply 0..2; level = knob position).
     item.timotheosDrive = num(v["params"], "timotheosDrive", 0.40);
     item.timotheosBass = num(v["params"], "timotheosBass", 0.55);
     item.timotheosTone = num(v["params"], "timotheosTone", 0.45);
     item.timotheosLevel = num(v["params"], "timotheosLevel", 0.65);
     item.timotheosClip = num(v["params"], "timotheosClip", 1);
+    item.timotheosSupply = num(v["params"], "timotheosSupply", 0);
     // Echo Boost (all 0..1; mode/outputLoad 0..2 selects; volume = knob
     // position).
     item.echoBoostVolume = num(v["params"], "echoBoostVolume", 0.5);

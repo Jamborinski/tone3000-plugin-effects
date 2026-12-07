@@ -349,6 +349,32 @@ std::vector<Shot> shots() {
          return i;
        },
        noKernel, false},
+      {"imperator", gallery::kTileSize, "Imperator defaults (Clip Soft, Supply 9V)",
+       [] { return effectItem("imperator"); }, noKernel, false},
+      {"imperator-shift", gallery::kTileSize, "Clip Hard + Supply 18V (non-default selects)",
+       [] {
+         auto i = effectItem("imperator");
+         i.imperatorClipMode = 2;
+         i.imperatorSupply = 2;
+         return i;
+       },
+       noKernel, false},
+      {"timotheos", gallery::kTileSize, "Timotheos defaults (Clip Open = stored 1, Supply 9V)",
+       [] { return effectItem("timotheos"); }, noKernel, false},
+      {"timotheos-hard", gallery::kTileSize, "Clip stored 0 (Hard, the LAST display cell)",
+       [] {
+         auto i = effectItem("timotheos");
+         i.timotheosClip = 0;
+         return i;
+       },
+       noKernel, false},
+      {"timotheos-supply-18v", gallery::kTileSize, "Supply 18V selected (stored 2)",
+       [] {
+         auto i = effectItem("timotheos");
+         i.timotheosSupply = 2;
+         return i;
+       },
+       noKernel, false},
   };
 }
 

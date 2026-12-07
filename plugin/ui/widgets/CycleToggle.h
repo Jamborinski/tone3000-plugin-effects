@@ -1,7 +1,8 @@
 // A touch-friendly CYCLE strip (the Echo Boost Tone / Style selects): N labels
-// stay visible on one shared segmented track, the selected label painted white
-// and the rest MUTED (the SegmentedText::selection() language), and the WHOLE
-// strip is a SINGLE hit target -- a tap anywhere advances the selection to the
+// stay visible on one shared segmented track, the selected label rides a
+// brand-yellow highlight fill with the dark toggle foreground (the toggle
+// on-state chrome) and the rest stay MUTED (the SegmentedText::selection()
+// language), and the WHOLE strip is a SINGLE hit target -- a tap anywhere advances the selection to the
 // next label (cycle semantics), so there are no tiny per-cell targets. The
 // owner lays it out with preferredWidth(); a click is the only thing that
 // moves the highlight, and every external resync goes through setSelected().
@@ -37,19 +38,22 @@ class CycleToggle : public Clickable {
   // Fired after a click advances the selection; carries the NEW cell index.
   std::function<void(int index)> onCycle;
 
-  // Content width for the owner's layout (track + N content-sized cells).
+  // Content width for the owner's layout (track + N uniform-width cells).
   int preferredWidth() const;
+
+  // The uniform cell width every cell renders at (the WIDEST label's
+  // rendered mono width + both side paddings): the highlight box is the
+  // same size on every detent, so cycling never makes the track jump.
+  float cellWidth() const { return cellW_; }
 
   void paintButton(juce::Graphics& g, bool shouldDrawAsHighlighted,
                    bool shouldDrawAsDown) override;
 
  private:
-  // One cell's width: the label's rendered mono width + both side paddings.
-  float cellWidth(int i) const;
-
   std::vector<juce::String> labels_;
   const float fontPx_;
   const int cellPadX_;
+  const float cellW_;  // uniform: widest label + 2 * cellPadX_
   int selected_ = 0;
 };
 

@@ -259,10 +259,14 @@ TEST(ImperatorTests, DetentScalesLandOnIntegerStops) {
     }
   }
   // format() takes the NORMALISED 0..1 position (same domain as toDisplay).
-  EXPECT_EQ(scales::imperatorClipMode().format(0.0).toStdString(), "Clean");
-  EXPECT_EQ(scales::imperatorClipMode().format(0.5).toStdString(), "Overdrive");
-  EXPECT_EQ(scales::imperatorClipMode().format(1.0).toStdString(), "Dist");
-  EXPECT_EQ(scales::imperatorSupply().format(0.5).toStdString(), "12 V");
+  // The strip display order is Open|Soft|Hard over the identity storage
+  // (0 = clipper off, 1 = soft knee, 2 = hard shunt).
+  EXPECT_EQ(scales::imperatorClipMode().format(0.0).toStdString(), "Open");
+  EXPECT_EQ(scales::imperatorClipMode().format(0.5).toStdString(), "Soft");
+  EXPECT_EQ(scales::imperatorClipMode().format(1.0).toStdString(), "Hard");
+  EXPECT_EQ(scales::imperatorSupply().format(0.0).toStdString(), "9V");
+  EXPECT_EQ(scales::imperatorSupply().format(0.5).toStdString(), "12V");
+  EXPECT_EQ(scales::imperatorSupply().format(1.0).toStdString(), "18V");
 }
 
 // THE 5 % DEVIATION PIN: shipped perturbed constants vs the unperturbed

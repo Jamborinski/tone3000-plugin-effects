@@ -40,13 +40,18 @@ juce::String studioReverbSpaceTooltip(double v) {
 }
 
 // Echo Boost header row (the y=44 band): the Tone strip reads Dark | Mid |
-// Bright left-to-right while the engine stores Bright=0 / Mid=1 / Dark=2
+// Brt left-to-right while the engine stores Bright=0 / Mid=1 / Dark=2
 // (EchoBoost.h kNumToneModes) -- the tile translates UI-SIDE so the stored
 // values (and saved projects) are untouched. Style reads Vint | Mod | Hifi =
 // the 68k / 1M / none output loads (EchoBoost.h kNumLoads), stored 0/1/2
 // directly (a pure relabel).
 constexpr int kEchoBoostToneStored[3] = {2, 1, 0};   // strip cell -> stored
 constexpr int kEchoBoostStyleStored[3] = {0, 1, 2};  // strip cell -> stored
+// The Link trim-link toggle is HIDDEN for now (spec spc-1796674140746-79150):
+// echoBoostTrimLink stays registered in the model/engine and defaults OFF,
+// but neither the gallery tile nor the node view renders the control. Flip to
+// true (and match NodeView.cpp's flag) to restore the Link toggle in both.
+constexpr bool kEchoBoostShowLink = false;
 // stored -> strip cell (the Tone table is its own inverse: {2,1,0}).
 constexpr int kEchoBoostToneCellOfStored[3] = {2, 1, 0};
 inline int echoBoostToneCell(double stored) {
@@ -56,8 +61,29 @@ inline int echoBoostStyleCell(double stored) {
   return juce::jlimit(0, 2, (int)std::lround(stored));
 }
 
+// Timotheos header row (same y=44 band): the Clip strip reads Open | Soft |
+// Hard left-to-right while the engine stores Hard=0 / Open=1 (default) /
+// Soft=2 (Timotheos.h kNumClipModes) -- the tile translates UI-SIDE through
+// these tables so the stored values (and saved projects) are untouched.
+// The Supply strip reads 9V | 12V | 18V = the output-rail supply select,
+// stored 0/1/2 directly (identity, like the imperator Supply strip).
+constexpr int kTimotheosClipStored[3] = {1, 2, 0};        // strip cell -> stored
+constexpr int kTimotheosClipCellOfStored[3] = {2, 0, 1};  // stored -> strip cell
+inline int timotheosClipCell(double stored) {
+  return kTimotheosClipCellOfStored[juce::jlimit(0, 2, (int)std::lround(stored))];
+}
+
+// The imperator/timotheos face notches its label type on BOTH tile sizes (see
+// knob()'s tightLabels): its 4-col row is the tightest label row on the
+// gallery faces, and the notch covers the whole face (the Mix/In/Out trio as
+// well as the four pots) so one face never mixes type sizes.
+constexpr bool driveTightLabels(const juce::String& kind) {
+  return kind == "imperator" || kind == "timotheos";
+}
+
 Knob::Options knob(const juce::String& label, const KnobScale& scale, float defaultValue,
-                   help::Key help, int faceSize = theme::kKnobSizeSecondary) {
+                   help::Key help, int faceSize = theme::kKnobSizeSecondary,
+                   bool tightLabels = false) {
   Knob::Options o;
   o.label = label;
   o.size = faceSize;
@@ -68,8 +94,11 @@ Knob::Options knob(const juce::String& label, const KnobScale& scale, float defa
   o.labelOnTop = true;
   // One notch smaller type on the tight tile: at 14-px "Shape"/"Width" touch
   // in 38-px columns (verified in build 095503); at 12-px both clear. Mono
-  // tiles (36-px face) keep the 14-px default.
-  if (faceSize != theme::kKnobSizeSecondary) o.labelSize = 12.0f;
+  // tiles (36-px face) keep the 14-px default. tightLabels forces the same
+  // notch on a 36-px face: the driveFace 4-col row's 8-char "Presence" (59 px
+  // at 14) reaches 1.4 px from the 224-px tile's right edge at the col-3
+  // centre 193; at 12-px (51 px) it clears by 5.7 px.
+  if (faceSize != theme::kKnobSizeSecondary || tightLabels) o.labelSize = 12.0f;
   return o;
 }
 
@@ -240,9 +269,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "bbdChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (Delay/Fast/Slow/Depth/Detune/LpfFreq/Regen/AA/Stages/LpfQ/Wave); Mix is the block mix knob (juneChorus pattern, no toggles)
                              : (block.effectKind == "imperator")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 6) // 6-knob face: Drive/Tone/Presence/Volume + the Clip/Supply selects
+                          ? 4 // 4-knob face: Drive/Tone/Presence/Volume. Clip + Supply ride the header as CycleToggle strips (echoBoost pattern); excluded from paramsFor.
                              : (block.effectKind == "timotheos")
-                          ? 5 // 5-knob face: Drive/Bass/Tone/Level + the Clip select (same compact and full)
+                          ? 4 // 4-knob face: Drive/Bass/Tone/Level. Clip + Supply ride the header as CycleToggle strips (echoBoost pattern); excluded from paramsFor.
                              : (block.effectKind == "echoBoost")
                           ? 3 // Face: Volume / In Trim / Out Trim. Tone + Style ride the header as CycleToggle strips and Link as a 0/1 toggle button (the wiring below, the tapeTog* pattern); all three are excluded from paramsFor and live on the FULL tile only.
                              : (block.effectKind == "delay" ||
@@ -255,25 +284,40 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                                 : (block.effectKind == "volume" ? 1 : 3)))))))))),
       compact_(size <= gallery::kStereoTileSize),
       // Echo Boost header strips: 10-px mono / 1-px pad so the [Tone][Style]
-      // [Link] row fits the 224-px tile's y=44 band (see resized()). The cell
+      // ([Link] when kEchoBoostShowLink) row fits the 224-px tile's y=44 band
+      // (see resized()). The cell
       // labels are the single source of truth -- the a11y names read them back
       // through CycleToggle::labels().
-      toneToggle_({"Dark", "Mid", "Bright"}, 10.0f, 1),
+      toneToggle_({"Dark", "Mid", "Brt"}, 10.0f, 1),
       styleToggle_({"Vint", "Mod", "Hifi"}, 10.0f, 1),
+      // Imperator + Timotheos header strips: same 10-px mono / 1-px pad
+      // metrics. The labels are the single source of truth -- the a11y names
+      // read them back through CycleToggle::labels(). The Timotheos Clip
+      // strip's display order swaps over the engine's Hard=0/Open=1/Soft=2
+      // storage UI-side (kTimotheosClipStored); everything else is identity.
+      clipToggle_({"Open", "Soft", "Hard"}, 10.0f, 1),
+      supplyToggle_({"9V", "12V", "18V"}, 10.0f, 1),
       mix_(knob("Mix", scales::percent(), 1.0f, help::Key::effectMix,
-                (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                driveTightLabels(block_.effectKind))),
       input_(knob("In", scales::gainDb(), 0.5f, help::Key::effectInput,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                  driveTightLabels(block_.effectKind))),
       output_(knob("Out", scales::gainDb(), 0.5f, help::Key::effectOutput,
-                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                   driveTightLabels(block_.effectKind))),
       knobA_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                  driveTightLabels(block_.effectKind))),
       knobB_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                  driveTightLabels(block_.effectKind))),
       knobC_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                  driveTightLabels(block_.effectKind))),
       knobD_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
-                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary,
+                  driveTightLabels(block_.effectKind))),
       knobE_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobF_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
@@ -720,10 +764,11 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   if (block_.effectKind == "echoBoost") {
     // The three header controls: Tone and Style are CycleToggle cycle strips
     // (a tap ANYWHERE on the strip advances to the next mode, the selected
-    // label rides white on the shared track) and Link is a 0/1 toggle button
-    // (the bbdTogClean_ pattern). They ride the y=44 band on the FULL tile
+    // label rides white on the shared track). The Link 0/1 toggle (the
+    // bbdTogClean_ pattern) stays wired here but is HIDDEN while
+    // kEchoBoostShowLink is false. They ride the y=44 band on the FULL tile
     // only; the compact face keeps just the Volume / In Trim / Out Trim knobs
-    // (the paramsFor exclusion). The Tone strip's Dark|Mid|Bright order swaps
+    // (the paramsFor exclusion). The Tone strip's Dark|Mid|Brt order swaps
     // the engine's Bright=0/Mid=1/Dark=2 storage UI-side (kEchoBoostToneStored),
     // so saved projects keep sounding identical; Style maps Vint/Mod/Hifi ->
     // 68k/1M/none directly (kEchoBoostStyleStored).
@@ -756,9 +801,58 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       this->block_.echoBoostTrimLink = v;
       this->services().chain.setBlockParam(blockId(), "echoBoostTrimLink", v);
     };
-    addAndMakeVisible(linkTog_);
-    linkTog_.setVisible(!compact_);
+    if (kEchoBoostShowLink) {
+      addAndMakeVisible(linkTog_);
+      linkTog_.setVisible(!compact_);
+    }
     updateEchoBoostA11y();
+  }
+
+  if (block_.effectKind == "imperator" || block_.effectKind == "timotheos") {
+    // The two header selects: Clip and Supply are CycleToggle cycle strips
+    // (a tap ANYWHERE on the strip advances to the next cell, the selected
+    // label rides brand-yellow on the shared track). They ride the y=44 band
+    // on the FULL tile only; the compact face keeps just the four pot knobs
+    // (the paramsFor exclusion). The Timotheos Clip strip's Open|Soft|Hard
+    // order swaps the engine's Hard=0/Open=1/Soft=2 storage UI-side
+    // (kTimotheosClipStored), so saved projects keep sounding identical; the
+    // imperator Clip (0/1/2 = Open/Soft/Hard) and both Supply strips are
+    // identity (cell == stored).
+    const bool timo = block_.effectKind == "timotheos";
+    clipToggle_.setHelpText(
+        help::text(timo ? help::Key::timotheosClip : help::Key::imperatorClipMode));
+    clipToggle_.onCycle = [this, timo](int cell) {
+      if (timo) {
+        this->block_.timotheosClip = (double)kTimotheosClipStored[cell];
+        this->services().chain.setBlockParam(blockId(), "timotheosClip",
+                                             this->block_.timotheosClip);
+      } else {
+        this->block_.imperatorClipMode = (double)cell;
+        this->services().chain.setBlockParam(blockId(), "imperatorClipMode",
+                                             this->block_.imperatorClipMode);
+      }
+      this->updateClipSupplyA11y();
+    };
+    addAndMakeVisible(clipToggle_);
+    clipToggle_.setVisible(!compact_);
+
+    supplyToggle_.setHelpText(
+        help::text(timo ? help::Key::timotheosSupply : help::Key::imperatorSupply));
+    supplyToggle_.onCycle = [this, timo](int cell) {
+      if (timo) {
+        this->block_.timotheosSupply = (double)cell;
+        this->services().chain.setBlockParam(blockId(), "timotheosSupply",
+                                             this->block_.timotheosSupply);
+      } else {
+        this->block_.imperatorSupply = (double)cell;
+        this->services().chain.setBlockParam(blockId(), "imperatorSupply",
+                                             this->block_.imperatorSupply);
+      }
+      this->updateClipSupplyA11y();
+    };
+    addAndMakeVisible(supplyToggle_);
+    supplyToggle_.setVisible(!compact_);
+    updateClipSupplyA11y();
   }
 
   if (block_.effectKind == "retroreverb") {
@@ -1388,6 +1482,22 @@ void EffectTile::setBlock(const ChainItem& block) {
     linkTog_.setToggleState(block_.echoBoostTrimLink >= 0.5, juce::dontSendNotification);
     updateEchoBoostA11y();
   }
+  if (block_.effectKind == "imperator" || block_.effectKind == "timotheos") {
+    // Resync the two cycle strips from the block. The Timotheos Clip cell
+    // comes through the swap table (stored Hard=0/Open=1/Soft=2 -> display
+    // Open/Soft/Hard); everything else is identity.
+    if (block_.effectKind == "timotheos") {
+      clipToggle_.setSelected(timotheosClipCell(block_.timotheosClip));
+      supplyToggle_.setSelected(
+          juce::jlimit(0, 2, (int)std::lround(block_.timotheosSupply)));
+    } else {
+      clipToggle_.setSelected(
+          juce::jlimit(0, 2, (int)std::lround(block_.imperatorClipMode)));
+      supplyToggle_.setSelected(
+          juce::jlimit(0, 2, (int)std::lround(block_.imperatorSupply)));
+    }
+    updateClipSupplyA11y();
+  }
   if (block_.effectKind == "uniMod") {
     // Resync the mode combo/cycler + the Div 2 toggle from the block.
     modeCombo_.setSelectedId(
@@ -1445,6 +1555,25 @@ void EffectTile::updateEchoBoostA11y() {
   styleToggle_.setButtonText(
       juce::String("Style: ") +
       styleToggle_.labels()[static_cast<size_t>(styleCell)]);
+}
+
+// Imperator + Timotheos header strips: same screen-reader pattern as
+// updateEchoBoostA11y -- "Clip: Open", "Supply: 9V" from the stored values
+// (the Timotheos Clip cell through the kTimotheosClipCellOfStored swap).
+void EffectTile::updateClipSupplyA11y() {
+  const bool timo = block_.effectKind == "timotheos";
+  const int clipCell =
+      timo ? timotheosClipCell(block_.timotheosClip)
+           : juce::jlimit(0, 2, (int)std::lround(block_.imperatorClipMode));
+  const int supplyCell = timo
+                             ? juce::jlimit(0, 2, (int)std::lround(block_.timotheosSupply))
+                             : juce::jlimit(0, 2, (int)std::lround(block_.imperatorSupply));
+  clipToggle_.setButtonText(
+      juce::String("Clip: ") +
+      clipToggle_.labels()[static_cast<size_t>(clipCell)]);
+  supplyToggle_.setButtonText(
+      juce::String("Supply: ") +
+      supplyToggle_.labels()[static_cast<size_t>(supplyCell)]);
 }
 
 void EffectTile::pullConvPreview() {
@@ -2371,19 +2500,37 @@ void EffectTile::resized() {
       bbdTogClean_.setBounds(3, 44, 25, 26);
   }
   if (block_.effectKind == "echoBoost" && !compact_) {
-    // The Tone | Style cycle strips + the Link toggle where the mode selector
-    // was (the tapeEcho/juneChorus y=44 band), left to right: the strips are
-    // content-sized (preferredWidth at 10-px mono / 1-px pad: Tone 84 px,
-    // Style 72 px), 4 px apart, then the 46-px Link toggle (single words need
-    // their whole word at the LAF default font -- the uniBigTog_ "Fat" note).
-    // ~210 px from x=3, inside the 218-px band. The compact tile hides all
-    // three (the ctor's setVisible(!compact_)) and keeps the 3-knob face.
+    // The Tone | Style cycle strips where the mode selector was (the
+    // tapeEcho/juneChorus y=44 band), left to right: the strips are
+    // uniform-cell width (preferredWidth at 10-px mono / 1-px pad: 3 x 26 px
+    // each -- the widest label sets every cell), 4 px apart. Left-aligned at
+    // x=3 per the band's existing convention: the 2 strips end at 163 px,
+    // inside the 218-px band. With kEchoBoostShowLink false (hidden for now)
+    // the 46-px Link toggle gets no bounds; when the flag returns, it resumes
+    // at tx after the Style strip (213 px total, still inside the band). The
+    // compact tile hides both strips (the ctor's setVisible(!compact_)) and
+    // keeps the 3-knob face.
     int tx = 3;
     toneToggle_.setBounds(tx, 44, toneToggle_.preferredWidth(), 26);
     tx += toneToggle_.preferredWidth() + 4;
     styleToggle_.setBounds(tx, 44, styleToggle_.preferredWidth(), 26);
     tx += styleToggle_.preferredWidth() + 4;
-    linkTog_.setBounds(tx, 44, 46, 26);
+    if (kEchoBoostShowLink)
+      linkTog_.setBounds(tx, 44, 46, 26);
+  }
+  if ((block_.effectKind == "imperator" || block_.effectKind == "timotheos") && !compact_) {
+    // The Clip | Supply cycle strips where the mode selector was (the
+    // echoBoost y=44 band), left to right at x=3: uniform-cell width
+    // (preferredWidth at 10-px mono / 1-px pad). The Clip cells carry the
+    // widest labels (Open/Soft/Hard -> 3 x 26 px = 78); the Supply cells
+    // carry 9V/12V/18V -> 3 x 20 px = 60 (12V/18V set the cell). 3 + 78 + 4
+    // + 60 = 145 px, inside the 218-px band. The compact tile hides both
+    // strips (the ctor's setVisible(!compact_)); the node-view strip carries
+    // the selects there.
+    int tx = 3;
+    clipToggle_.setBounds(tx, 44, clipToggle_.preferredWidth(), 26);
+    tx += clipToggle_.preferredWidth() + 4;
+    supplyToggle_.setBounds(tx, 44, supplyToggle_.preferredWidth(), 26);
   }
   if (block_.effectKind == "uniMod") {
     // The Div 2 toggle where the mode selector was (the june/bbd slot), and
@@ -2500,6 +2647,16 @@ void EffectTile::resized() {
   const bool bbdDelayFull = (block_.effectKind == "bbdDelay") && !compact_;
   const bool sdBbdCompact =
       (block_.effectKind == "studioDelay" || block_.effectKind == "bbdDelay") && compact_;
+  // Imperator / Timotheos face: the 4 pot knobs (Drive/Tone/Presence/Volume
+  // or Drive/Bass/Tone/Level) + the Mix/In/Out trio; the Clip and Supply
+  // selects ride the y=44 header band as CycleToggle strips (full tiles
+  // only). 4-col grid on BOTH tile sizes: row 1 = Mix | p0 | p1 | p2, row 2
+  // = In | p3 | [empty] | Out (the empty slot keeps Out on the grid's last
+  // column -- the bbdDelayFull pattern). Without this branch the wired slots
+  // kept the ctor's default 36-px size at 0,0 (the studioDelay gap's
+  // overlapping-stack bug) and knobD_ was never placed at all.
+  const bool driveFace =
+      (block_.effectKind == "imperator" || block_.effectKind == "timotheos");
   const bool reverbFull = reverb && !compact_;
   const bool reverbCompact = reverb && compact_;
   const bool conv = (block_.effectKind == "convolution");
@@ -2507,7 +2664,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (five ? 4 : 3)))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : 3))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2691,17 +2848,19 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Tone
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // ModRate
     knobE_.setBounds(x, row1Y, colW, knobH);               // Mod
-  } else if (sdBbdCompact) {
-    // 4-col compact Studio Delay / BBD Delay face: row 1 = Mix | p0 | p1 |
-    // p2, ALIGNED on the 4-col grid -- deliberately NOT the default else
-    // below, whose `if (convFull) input_...; x += colW;` line advances x
+  } else if (sdBbdCompact || driveFace) {
+    // 4-col face row 1 = Mix | p0 | p1 | p2, ALIGNED on the 4-col grid --
+    // deliberately NOT the default else below, whose
+    // `if (convFull) input_...; x += colW;` line advances x
     // unconditionally (the phantom column baked into the approved delay /
     // chorus goldens): on a 160-px tile it pushes the last wired column
-    // (Offset / Tone) past the right edge.
+    // (Offset / Tone) past the right edge. (studioDelay/bbdDelay compact:
+    // Time/Fb/Offset or Time/Fb/Tone; imperator/timotheos both sizes:
+    // Drive/Tone-or-Bass/... p0..p2.)
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
-    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
-    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Feedback / Fb
-    knobC_.setBounds(x, row1Y, colW, knobH);               // Offset / Tone
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time / Drive
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Feedback, Fb / Tone, Bass
+    knobC_.setBounds(x, row1Y, colW, knobH);               // Offset, Tone / p2
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2887,6 +3046,12 @@ void EffectTile::resized() {
     // Compact 4-col: row 1 = Mix/Size/Resonance/Damp (default else); row 2 =
     // In | Couple | Out. The remaining 6 params ride the node strip.
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;    // Couple
+  } else if (driveFace) {
+    // 4-col row 2 = In | p3 | [empty] | Out -- p3 is the wired slot 3
+    // (imperator Volume; timotheos Level); the empty slot keeps Out on the
+    // 4th column (the bbdDelayFull pattern).
+    knobD_.setBounds(x, row2Y, colW, knobH); x += colW;
+    x += colW;  // empty slot
   } else if (five || sdBbdCompact) {
     // 4-col compact face (delay/comp/... and the studioDelay/bbdDelay
     // 5-slot faces): row 2 = In | p3 | p4 | Out -- p3/p4 are the wired
@@ -2914,11 +3079,44 @@ void EffectTile::resized() {
   }
 }
 
+// The gallery tile's header title per effect kind. "Chorus" closes the chain
+// as the fallback (the original gallery face): a kind missing from this map
+// renders as "Chorus" -- the gap the tile-title pin in SelfTests guards.
+juce::String tileTitleForKind(const juce::String& effectKind) {
+  return effectKind == "delay" ? "Delay"
+      : effectKind == "tremolo" ? "Tremolo"
+      : effectKind == "compressor" ? "Compressor"
+      : effectKind == "reverb" ? "Reverb"
+      : effectKind == "convolution" ? "Convolver"
+      : effectKind == "studioDelay" ? "Studio Delay"
+      : effectKind == "bbdDelay" ? "BBD Delay"
+      : effectKind == "tapeEcho" ? "Tape Echo"
+      : effectKind == "overdrive" ? "Overdrive"
+      : effectKind == "retroreverb" ? "Retro Reverb"
+      : effectKind == "rackDelay" ? "Rack Delay"
+      : effectKind == "rackreverb" ? "Rack Reverb"
+      : effectKind == "studioreverb" ? "Studio Reverb"
+      : effectKind == "studioCompressor" ? "Studio Comp"
+      : effectKind == "springReverb" ? "Spring Reverb"
+      : effectKind == "oceanReverb" ? "Ocean Reverb"
+      : effectKind == "fetCompressor" ? "FET Compressor"
+      : effectKind == "cabinet" ? "Cabinet"
+      : effectKind == "wave" ? "Wave"
+      : effectKind == "volume" ? "Volume"
+      : effectKind == "uniMod" ? "Uni-Mod"
+      : effectKind == "studioChorus" ? "Studio Chorus"
+      : effectKind == "juneChorus" ? "June Chorus"
+      : effectKind == "bbdChorus" ? "BBD Chorus"
+      : effectKind == "echoBoost" ? "Echo Boost"
+      : effectKind == "imperator" ? "Imperator"
+      : effectKind == "timotheos" ? "Timotheos"
+      : "Chorus";
+}
+
 void EffectTile::paint(juce::Graphics& g) {
   const int W = getWidth();
   const int H = getHeight();
   const bool delay = block_.effectKind == "delay";
-  const bool tremolo = block_.effectKind == "tremolo";
   const bool compressor = block_.effectKind == "compressor";
   const bool reverb = block_.effectKind == "reverb";
   const bool convolution = block_.effectKind == "convolution";
@@ -2958,30 +3156,14 @@ void EffectTile::paint(juce::Graphics& g) {
                                                                        : 50)))))
                 : (convolution ? 30 : (28 + 36 + 6));
   juce::Font font(compact_ ? 13.0f : 16.0f, juce::Font::bold);
+  // The full-face title map lives in tileTitleForKind() (EffectTile.h); only
+  // the compact overrides stay here -- the 160-px face names its titles.
   const juce::String title =
       compact_ && block_.effectKind == "studioDelay"
           ? "SDelay"
           : compact_ && compressor ? "Comp" : (compact_ && reverb ? "Rev"
                              : (compact_ && convolution ? "Conv"
-                               : (delay ? "Delay" : (tremolo ? "Tremolo"
-                               : (compressor ? "Compressor" : (reverb ? "Reverb"
-                               : (convolution ? "Convolver"
-                                  : (block_.effectKind == "studioDelay" ? "Studio Delay"
-                        : (block_.effectKind == "bbdDelay" ? "BBD Delay"
-                        : (block_.effectKind == "overdrive" ? "Overdrive"
-                        : (block_.effectKind == "retroreverb" ? "Retro Reverb"
-                        : (block_.effectKind == "rackDelay" ? "Rack Delay"
-                        : (block_.effectKind == "rackreverb" ? "Rack Reverb"
-                        : (block_.effectKind == "studioCompressor" ? "Studio Comp"
-                        : (block_.effectKind == "springReverb" ? "Spring Reverb"
-                        : (block_.effectKind == "oceanReverb" ? "Ocean Reverb"
-                        : (block_.effectKind == "fetCompressor" ? "FET Compressor"
-                        : (block_.effectKind == "cabinet" ? "Cabinet"
-                        : (block_.effectKind == "wave" ? "Wave"
-                        : (block_.effectKind == "volume" ? "Volume"
-                        : (block_.effectKind == "uniMod" ? "Uni-Mod"
-                        : (block_.effectKind == "echoBoost" ? "Echo Boost"
-                                                          : "Chorus"))))))))))))))))))))));
+                                : tileTitleForKind(block_.effectKind)));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

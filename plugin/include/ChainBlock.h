@@ -736,20 +736,21 @@ struct ChainBlock {
   }
   // Timotheos (EffectKind::Timotheos): transparent overdrive with a coupled
   // Drive/Bass feedback network and a 3-pos diode clipper (see
-  // effects/timotheos/Timotheos.h). All params normalised 0..1; the clip
-  // select is a 0..2 int and level stores the knob POSITION (the engine
-  // applies the audio-taper law internally).
+  // effects/timotheos/Timotheos.h). All params normalised 0..1; the clip and
+  // supply selects are 0..2 ints and level stores the knob POSITION (the
+  // engine applies the audio-taper law internally).
   // ORDER MUST MATCH Timotheos::Params (positional).
   double timotheosDrive = 0.40;  // 0..1 feedback-leg drive
   double timotheosBass = 0.55;   // 0..1 bass CUT (up = more cut)
   double timotheosTone = 0.45;   // 0..1 treble CUT (up = darker)
   double timotheosLevel = 0.65;  // 0..1 knob position (engine owns the taper)
   double timotheosClip = 1;      // 0..2: Hard / Open / Soft
+  double timotheosSupply = 0;    // 0..2: 9 V / 12 V / 18 V
   Timotheos::Params timotheosParams() const {
     // ORDER MUST MATCH Timotheos::Params exactly (positional): {drive,
-    //  bass, tone, level, clip}.
+    //  bass, tone, level, clip, supply}.
     return {timotheosDrive, timotheosBass, timotheosTone, timotheosLevel,
-            timotheosClip};
+            timotheosClip, timotheosSupply};
   }
   // Echo Boost (EffectKind::EchoBoost): high-headroom single-JFET clean boost
   // with a 3-pos source-degeneration tone switch, a non-monotonic bridged

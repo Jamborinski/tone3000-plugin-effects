@@ -107,6 +107,9 @@ void Timotheos::setParams(const Params& pIn) {
   p.clip = juce::jlimit(0.0,
                         static_cast<double>(kNumClipModes - 1),
                         static_cast<double>(std::lround(p.clip)));
+  p.supply = juce::jlimit(0.0,
+                          static_cast<double>(kNumSupplies - 1),
+                          static_cast<double>(std::lround(p.supply)));
   params_ = p;
 
   const Circuit& c = circuit_;
@@ -158,10 +161,14 @@ void Timotheos::setParams(const Params& pIn) {
   knee_ = static_cast<float>(knee);
   kneeQ_ = static_cast<float>(kneeQ);
 
-  // --- Output-stage rails: asymmetric about the fixed 9 V-class supply (no
-  // supply select on this block), POSITIVE side lower so it clips first.
-  railP_ = static_cast<float>(c.railSat * (1.0 - c.railAsym));
-  railN_ = static_cast<float>(c.railSat * (1.0 + c.railAsym));
+  // --- Output-stage rails: ratiometric with the Supply select -- the window
+  // scales with the rail voltage while the asym RATIO stays fixed (the bias
+  // moves with the rail), POSITIVE side lower so it clips first. At
+  // supply = 0 (9 V) the factor is exactly 1, so the default reproduces the
+  // fixed-rail numbers.
+  const double rail = c.railSat * (1.0 + c.supplyRailSlope * 3.0 * p.supply);
+  railP_ = static_cast<float>(rail * (1.0 - c.railAsym));
+  railN_ = static_cast<float>(rail * (1.0 + c.railAsym));
   railW_ = static_cast<float>(c.railKneeW);
 
   // --- Passive treble cut: one-pole low-pass whose corner is composed from

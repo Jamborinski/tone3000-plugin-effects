@@ -48,6 +48,7 @@
 #include "views/PresetBar.h"
 #include "views/block/BlockCard.h"
 #include "views/block/BlockDetail.h"
+#include "views/gallery/EffectTile.h"
 #include "views/browser/FilterChip.h"
 #include "views/browser/Paginator.h"
 #include "views/browser/ToneCard.h"
@@ -1830,6 +1831,53 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(bbdPs[0].param, juce::String("bbdChorusDelay"));
     expectEquals(bbdPs[10].param, juce::String("bbdChorusWave"));
 
+    beginTest("paramsFor: the imperator/timotheos faces carry the 4 pot knobs -- the selects ride the strips");
+    // The Clip (Open|Soft|Hard) + Supply (9V|12V|18V) selects ride the tile
+    // header as CycleToggle strips (the echoBoost exclusion contract): they
+    // must NOT be face knobs -- no dual control.
+    ChainItem imp;
+    imp.effectKind = "imperator";
+    auto impPs = paramsFor(imp, false);
+    expectEquals(impPs.size(), (size_t)4);
+    expectEquals(impPs[0].param, juce::String("imperatorDrive"));
+    expectEquals(impPs[1].param, juce::String("imperatorTone"));
+    expectEquals(impPs[2].param, juce::String("imperatorPresence"));
+    expectEquals(impPs[3].param, juce::String("imperatorVolume"));
+    for (const auto& p : impPs) {
+      expect(p.param != juce::String("imperatorClipMode"), "the Clip select must stay off the imperator face");
+      expect(p.param != juce::String("imperatorSupply"), "the Supply select must stay off the imperator face");
+    }
+    ChainItem tim;
+    tim.effectKind = "timotheos";
+    auto timPs = paramsFor(tim, false);
+    expectEquals(timPs.size(), (size_t)4);
+    expectEquals(timPs[0].param, juce::String("timotheosDrive"));
+    expectEquals(timPs[1].param, juce::String("timotheosBass"));
+    expectEquals(timPs[2].param, juce::String("timotheosTone"));
+    expectEquals(timPs[3].param, juce::String("timotheosLevel"));
+    for (const auto& p : timPs) {
+      expect(p.param != juce::String("timotheosClip"), "the Clip select must stay off the timotheos face");
+      expect(p.param != juce::String("timotheosSupply"), "the Supply select must stay off the timotheos face");
+    }
+
+    beginTest("tile titles: every registered kind names itself; Chorus is chorus's alone");
+    // The gallery header title falls back to "Chorus" (the original face) for
+    // any kind the title map lacks -- the imperator/timotheos gap that made
+    // both tiles read "Chorus" in previews. Loop the add-menu palette (the
+    // registered kind list) and hold that line. namamp is the palette's one
+    // non-effect entry (NAM Amp blocks carry no gallery tile title).
+    for (const auto& kind : t3k::ui::allEffectKinds()) {
+      if (kind == "namamp") continue;
+      const juce::String t = t3k::ui::tileTitleForKind(kind);
+      expect(!t.isEmpty(), kind + " has no tile title");
+      if (kind == "chorus")
+        expectEquals(t, juce::String("Chorus"));
+      else
+        expect(t != "Chorus", kind + " falls through to the Chorus fallback");
+    }
+    expectEquals(t3k::ui::tileTitleForKind("imperator"), juce::String("Imperator"));
+    expectEquals(t3k::ui::tileTitleForKind("timotheos"), juce::String("Timotheos"));
+
     beginTest("ChainState::parse: params.namAmp flags the block and carries the control chain");
     juce::DynamicObject::Ptr namParams = new juce::DynamicObject();
     namParams->setProperty("namAmp", true);
@@ -2971,14 +3019,17 @@ struct GalleryViewTests : juce::UnitTest {
       expect(label.contains("Stereo"), "the mono/stereo type must render: " + label);
     }
     {
-      beginTest("the echoBoost strip exposes the Tone/Style cycle strips + Link with gallery-identical writes");
+      beginTest("the echoBoost strip exposes the Tone/Style cycle strips (Link hidden) with gallery-identical writes");
       // The node view used to fall through to the wrong "Tone" mode-line
-      // fallback and expose NONE of EchoBoost's three header controls (they
+      // fallback and expose NONE of EchoBoost's header controls (they
       // rode the gallery FULL tile only). Pin the strip face: the mode line
       // is the live "Tone · Style" summary, the two CycleToggles carry the
-      // gallery's Dark|Mid|Bright / Vint|Mod|Hifi labels, and a click on
+      // gallery's Dark|Mid|Brt / Vint|Mod|Hifi labels, and a click on
       // each writes the SAME stored value the gallery tile writes (the tone
-      // strip's UI-side Dark->stored-2 swap included).
+      // strip's UI-side Dark->stored-2 swap included). The Link toggle is
+      // HIDDEN for now (spec spc-1796674140746-79150, kEchoBoostShowLink
+      // false): the hidden contract is pinned here -- no Link control on the
+      // strip and the parameter left at its OFF default.
       LiveScenario live(*this, "node-main");
       if (!live.ok) return;
       auto& svc = live.root().services();
@@ -3004,7 +3055,11 @@ struct GalleryViewTests : juce::UnitTest {
       std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
         for (auto* ch : c.getChildren()) {
           if (ch == nullptr) continue;
-          if (auto* ct = dynamic_cast<CycleToggle*>(ch)) cycles.push_back(ct);
+          // Only the SELECTED kind's strips count: every kind's CycleToggles
+          // ride the strip as children, hidden until refreshModeLine shows
+          // the selected kind's pair (the ebTone_/ebStyle_ no-leak rule).
+          if (auto* ct = dynamic_cast<CycleToggle*>(ch))
+            if (ct->isVisible()) cycles.push_back(ct);
           if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
             if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
             if (tb->getHelpText() == help::text(help::Key::echoBoostTrimLink)) linkB = tb;
@@ -3017,15 +3072,16 @@ struct GalleryViewTests : juce::UnitTest {
              "expected the two echoBoost CycleToggles on the strip, got " +
                  juce::String((int)cycles.size()));
       expect(modeB != nullptr, "the mode line is missing on the echoBoost strip");
-      expect(linkB != nullptr, "the Link toggle is missing on the echoBoost strip");
-      if (cycles.size() != 2 || modeB == nullptr || linkB == nullptr) return;
+      expect(linkB == nullptr,
+             "the Link toggle must be HIDDEN from the echoBoost strip while kEchoBoostShowLink is false");
+      if (cycles.size() != 2 || modeB == nullptr) return;
       CycleToggle* tone = nullptr;
       CycleToggle* style = nullptr;
       for (auto* ct : cycles) {
         if (ct->labels().size() == 3 && ct->labels()[0] == "Dark") tone = ct;
         if (ct->labels().size() == 3 && ct->labels()[0] == "Vint") style = ct;
       }
-      expect(tone != nullptr && style != nullptr, "the Dark|Mid|Bright / Vint|Mod|Hifi strips are missing");
+      expect(tone != nullptr && style != nullptr, "the Dark|Mid|Brt / Vint|Mod|Hifi strips are missing");
       if (tone == nullptr || style == nullptr) return;
       // Defaults: stored mode 2 (Dark) / load 0 (Vint) -> the line reads
       // "Dark · Vint" and each strip highlights its first cell.
@@ -3048,13 +3104,294 @@ struct GalleryViewTests : juce::UnitTest {
       expect(blk2 != nullptr && blk2->echoBoostOutputLoad == 1.0,
              "the style strip click must store Mod=1, got " +
                  (blk2 == nullptr ? juce::String("no block") : juce::String(blk2->echoBoostOutputLoad)));
-      // Link click: Off -> On stores 1.0 (the gallery-identical mapping).
-      drive::click(live.root(), *linkB);
-      LiveScenario::pump(300);
+      // Link hidden contract: no Link control exists on the strip, and the
+      // still-registered echoBoostTrimLink parameter stays at its OFF default
+      // (0.0 = unlinked trims, the pre-Link behavior).
       const auto* blk3 = svc.chain.state().findBlock(ebId);
-      expect(blk3 != nullptr && blk3->echoBoostTrimLink == 1.0,
-             "the Link toggle must store 1.0 when on, got " +
+      expect(blk3 != nullptr && blk3->echoBoostTrimLink == 0.0,
+             "echoBoostTrimLink must default OFF (0.0) with the Link control hidden, got " +
                  (blk3 == nullptr ? juce::String("no block") : juce::String(blk3->echoBoostTrimLink)));
+    }
+    {
+      beginTest("the imperator strip exposes the Clip/Supply cycle strips (identity writes) with a gallery-identical face");
+      // The node view used to show only the plain mode-line summary and the
+      // face knobs carried the selects. Pin the new contract: the mode line
+      // is the live "Clip · Supply" summary, the two CycleToggles carry the
+      // gallery's Open|Soft|Hard / 9V|12V|18V labels, and a click on each
+      // writes the SAME stored value the gallery tile writes (identity:
+      // cell == stored). The gallery FULL tile keeps the 4 pot knobs + the
+      // two strips, resynced from the stored values, with every wired knob
+      // placed (the pre-fix layout left the wired slots at the 0,0 stack).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string impId = svc.chain.addEffect("imperator", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!impId.empty(), "imperator addEffect returned no id");
+      if (impId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* impCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Imperator")) impCell = ch;
+      expect(impCell != nullptr, "no Imperator cell in the node grid");
+      if (impCell == nullptr) return;
+      drive::click(live.root(), *impCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      std::vector<CycleToggle*> cycles;
+      juce::TextButton* modeB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          // visible-only: the other kinds' strips ride along hidden
+          if (auto* ct = dynamic_cast<CycleToggle*>(ch))
+            if (ct->isVisible()) cycles.push_back(ct);
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch))
+            if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(cycles.size() == 2,
+             "expected the two imperator CycleToggles on the strip, got " +
+                 juce::String((int)cycles.size()));
+      expect(modeB != nullptr, "the mode line is missing on the imperator strip");
+      if (cycles.size() != 2 || modeB == nullptr) return;
+      CycleToggle* clip = nullptr;
+      CycleToggle* supply = nullptr;
+      for (auto* ct : cycles) {
+        if (ct->labels().size() == 3 && ct->labels()[0] == "Open") clip = ct;
+        if (ct->labels().size() == 3 && ct->labels()[0] == "9V") supply = ct;
+      }
+      expect(clip != nullptr && supply != nullptr, "the Open|Soft|Hard / 9V|12V|18V strips are missing");
+      if (clip == nullptr || supply == nullptr) return;
+      const juce::String dot = juce::String(juce::CharPointer_UTF8(" \u00b7 "));
+      // Defaults: clipMode 1 (Soft) / supply 0 (9V) -> the line reads
+      // "Soft · 9V"; the clip strip highlights its MIDDLE cell, the supply
+      // its first.
+      expect(modeB->getButtonText() == juce::String("Soft") + dot + juce::String("9V"),
+             "the mode line must be the live Clip · Supply summary, got: " + modeB->getButtonText());
+      expect(clip->selected() == 1 && supply->selected() == 0,
+             "the strips must start on Soft (stored 1) / 9V (stored 0)");
+      // Clip click: Soft (cell 1) -> Hard (cell 2) -> stored 2 (identity).
+      drive::click(live.root(), *clip);
+      LiveScenario::pump(300);
+      const auto* blk = svc.chain.state().findBlock(impId);
+      expect(blk != nullptr && blk->imperatorClipMode == 2.0,
+             "the clip strip click must store Hard=2, got " +
+                 (blk == nullptr ? juce::String("no block") : juce::String(blk->imperatorClipMode)));
+      expect(modeB->getButtonText() == juce::String("Hard") + dot + juce::String("9V"),
+             "the mode line must follow the clip strip, got: " + modeB->getButtonText());
+      // Wrap: Hard (cell 2) -> Open (cell 0) -> stored 0.
+      drive::click(live.root(), *clip);
+      LiveScenario::pump(300);
+      const auto* blkWrap = svc.chain.state().findBlock(impId);
+      expect(blkWrap != nullptr && blkWrap->imperatorClipMode == 0.0,
+             "the clip strip must wrap to Open=0, got " +
+                 (blkWrap == nullptr ? juce::String("no block") : juce::String(blkWrap->imperatorClipMode)));
+      // Supply click: 9V (cell 0) -> 12V (cell 1) -> stored 1 (identity).
+      drive::click(live.root(), *supply);
+      LiveScenario::pump(300);
+      const auto* blk2 = svc.chain.state().findBlock(impId);
+      expect(blk2 != nullptr && blk2->imperatorSupply == 1.0,
+             "the supply strip click must store 12V=1, got " +
+                 (blk2 == nullptr ? juce::String("no block") : juce::String(blk2->imperatorSupply)));
+      expect(modeB->getButtonText() == juce::String("Open") + dot + juce::String("12V"),
+             "the mode line must follow both strips, got: " + modeB->getButtonText());
+      // The selected cell carries the brand-yellow highlight (the widget's
+      // paint law, probed on the live strip): clip cell 0 (Open) yellow,
+      // cell 1 (Soft) on the bare track.
+      {
+        const auto yellowAt = [](CycleToggle& ct, int cell) {
+          juce::Image image(juce::Image::ARGB, ct.getWidth(), ct.getHeight(), true);
+          image.clear(image.getBounds(), theme::kSurface);
+          juce::Graphics g(image);
+          ct.paintEntireComponent(g, false);
+          const auto px = image.getPixelAt(juce::roundToInt(cell * ct.cellWidth()) + 2,
+                                           ct.getHeight() - 3);
+          return px.getRed() > 0.95f && px.getGreen() > 0.95f && px.getBlue() < 0.05f;
+        };
+        expect(yellowAt(*clip, 0), "the selected clip cell must carry the brand-yellow fill");
+        expect(!yellowAt(*clip, 1), "an unselected clip cell stays on the bare track");
+        expect(yellowAt(*supply, 1), "the selected supply cell must carry the brand-yellow fill");
+      }
+      // The gallery FULL tile: the two strips ride the y=44 band resynced
+      // from the stored values, and the face is the 4 pot knobs + trio --
+      // every wired knob placed, no 0,0 stack.
+      expect(toGallery(live));
+      LiveScenario::pump(300);
+      auto* tile = (EffectTile*)first(
+          live.root(), [&](juce::Component& c) {
+            auto* t = dynamic_cast<EffectTile*>(&c);
+            return t != nullptr && t->block().blockId == impId;
+          });
+      expect(tile != nullptr, "imperator EffectTile not constructed in the gallery");
+      if (tile == nullptr) return;
+      CycleToggle* tileClip = nullptr;
+      CycleToggle* tileSupply = nullptr;
+      int nonZeroKnobs = 0;
+      for (auto* ch : tile->getChildren()) {
+        if (ch == nullptr) continue;
+        if (auto* ct = dynamic_cast<CycleToggle*>(ch)) {
+          if (ct->labels().size() == 3 && ct->labels()[0] == "Open") tileClip = ct;
+          if (ct->labels().size() == 3 && ct->labels()[0] == "9V") tileSupply = ct;
+        }
+        if (auto* k = dynamic_cast<Knob*>(ch))
+          if (k->getWidth() > 0 && k->getHeight() > 0) ++nonZeroKnobs;
+      }
+      expect(tileClip != nullptr && tileSupply != nullptr,
+             "the gallery tile must carry the Clip + Supply strips");
+      expect(nonZeroKnobs >= 7,
+             "expected >= 7 placed knobs (mix/in/out + the 4 pot knobs), got " +
+                 juce::String(nonZeroKnobs));
+      if (tileClip != nullptr && tileSupply != nullptr) {
+        expect(tileClip->selected() == 0 && tileSupply->selected() == 1,
+               "the tile strips must resync from the stored values (Open / 12V)");
+        expect(tileClip->isVisible() && tileSupply->isVisible(),
+               "the tile strips ride the full tile's y=44 band");
+      }
+    }
+    {
+      beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");
+      // The permutation contract: the strip displays Open|Soft|Hard while the
+      // engine stores Hard=0 / Open=1 (default) / Soft=2 -- display cell 0
+      // (Open) writes stored 1, cell 1 (Soft) writes stored 2, cell 2 (Hard)
+      // writes stored 0 (the kTimotheosClipStored table, mirrored in
+      // EffectTile.cpp + NodeView.cpp). The Supply strip is identity
+      // (9V|12V|18V = stored 0/1/2). The mode line routes the clip name
+      // through the SAME swap, so summary and highlight cannot disagree.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string timId = svc.chain.addEffect("timotheos", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!timId.empty(), "timotheos addEffect returned no id");
+      if (timId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* timCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Timotheos")) timCell = ch;
+      expect(timCell != nullptr, "no Timotheos cell in the node grid");
+      if (timCell == nullptr) return;
+      drive::click(live.root(), *timCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      std::vector<CycleToggle*> cycles;
+      juce::TextButton* modeB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          // visible-only: the other kinds' strips ride along hidden
+          if (auto* ct = dynamic_cast<CycleToggle*>(ch))
+            if (ct->isVisible()) cycles.push_back(ct);
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch))
+            if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(cycles.size() == 2,
+             "expected the two timotheos CycleToggles on the strip, got " +
+                 juce::String((int)cycles.size()));
+      expect(modeB != nullptr, "the mode line is missing on the timotheos strip");
+      if (cycles.size() != 2 || modeB == nullptr) return;
+      CycleToggle* clip = nullptr;
+      CycleToggle* supply = nullptr;
+      for (auto* ct : cycles) {
+        if (ct->labels().size() == 3 && ct->labels()[0] == "Open") clip = ct;
+        if (ct->labels().size() == 3 && ct->labels()[0] == "9V") supply = ct;
+      }
+      expect(clip != nullptr && supply != nullptr, "the Open|Soft|Hard / 9V|12V|18V strips are missing");
+      if (clip == nullptr || supply == nullptr) return;
+      const juce::String dot = juce::String(juce::CharPointer_UTF8(" \u00b7 "));
+      // Defaults: clip stored 1 (Open) -> display cell 0; supply 0 (9V).
+      expect(modeB->getButtonText() == juce::String("Open") + dot + juce::String("9V"),
+             "the mode line must be the live Clip · Supply summary, got: " + modeB->getButtonText());
+      expect(clip->selected() == 0 && supply->selected() == 0,
+             "the strips must start on Open (stored 1) / 9V (stored 0)");
+      // Clip click 1: Open (cell 0) -> Soft (cell 1) -> stored 2 (PERMUTED).
+      drive::click(live.root(), *clip);
+      LiveScenario::pump(300);
+      const auto* blk = svc.chain.state().findBlock(timId);
+      expect(blk != nullptr && blk->timotheosClip == 2.0,
+             "display cell 1 (Soft) must write stored 2, got " +
+                 (blk == nullptr ? juce::String("no block") : juce::String(blk->timotheosClip)));
+      expect(modeB->getButtonText() == juce::String("Soft") + dot + juce::String("9V"),
+             "the mode line must follow the clip strip, got: " + modeB->getButtonText());
+      // Clip click 2: Soft (cell 1) -> Hard (cell 2, LAST) -> stored 0.
+      drive::click(live.root(), *clip);
+      LiveScenario::pump(300);
+      const auto* blk2 = svc.chain.state().findBlock(timId);
+      expect(blk2 != nullptr && blk2->timotheosClip == 0.0,
+             "display cell 2 (Hard) must write stored 0, got " +
+                 (blk2 == nullptr ? juce::String("no block") : juce::String(blk2->timotheosClip)));
+      expect(modeB->getButtonText() == juce::String("Hard") + dot + juce::String("9V"),
+             "the mode line must show Hard when stored 0, got: " + modeB->getButtonText());
+      // Yellow highlight on the LAST cell (the permutation's Hard position).
+      {
+        const auto yellowAt = [](CycleToggle& ct, int cell) {
+          juce::Image image(juce::Image::ARGB, ct.getWidth(), ct.getHeight(), true);
+          image.clear(image.getBounds(), theme::kSurface);
+          juce::Graphics g(image);
+          ct.paintEntireComponent(g, false);
+          const auto px = image.getPixelAt(juce::roundToInt(cell * ct.cellWidth()) + 2,
+                                           ct.getHeight() - 3);
+          return px.getRed() > 0.95f && px.getGreen() > 0.95f && px.getBlue() < 0.05f;
+        };
+        expect(yellowAt(*clip, 2), "the selected Hard cell (LAST) must carry the brand-yellow fill");
+        expect(!yellowAt(*clip, 0), "the unselected Open cell stays on the bare track");
+      }
+      // Clip click 3: Hard (cell 2) -> Open (cell 0) -> stored 1 (the default).
+      drive::click(live.root(), *clip);
+      LiveScenario::pump(300);
+      const auto* blk3 = svc.chain.state().findBlock(timId);
+      expect(blk3 != nullptr && blk3->timotheosClip == 1.0,
+             "display cell 0 (Open) must write stored 1, got " +
+                 (blk3 == nullptr ? juce::String("no block") : juce::String(blk3->timotheosClip)));
+      // Supply click: 9V (cell 0) -> 12V (cell 1) -> stored 1 (identity).
+      drive::click(live.root(), *supply);
+      LiveScenario::pump(300);
+      const auto* blk4 = svc.chain.state().findBlock(timId);
+      expect(blk4 != nullptr && blk4->timotheosSupply == 1.0,
+             "the supply strip click must store 12V=1, got " +
+                 (blk4 == nullptr ? juce::String("no block") : juce::String(blk4->timotheosSupply)));
+      expect(modeB->getButtonText() == juce::String("Open") + dot + juce::String("12V"),
+             "the mode line must follow both strips, got: " + modeB->getButtonText());
+      // The gallery FULL tile resyncs both strips from the stored values.
+      expect(toGallery(live));
+      LiveScenario::pump(300);
+      auto* tile = (EffectTile*)first(
+          live.root(), [&](juce::Component& c) {
+            auto* t = dynamic_cast<EffectTile*>(&c);
+            return t != nullptr && t->block().blockId == timId;
+          });
+      expect(tile != nullptr, "timotheos EffectTile not constructed in the gallery");
+      if (tile == nullptr) return;
+      CycleToggle* tileClip = nullptr;
+      CycleToggle* tileSupply = nullptr;
+      int nonZeroKnobs = 0;
+      for (auto* ch : tile->getChildren()) {
+        if (ch == nullptr) continue;
+        if (auto* ct = dynamic_cast<CycleToggle*>(ch)) {
+          if (ct->labels().size() == 3 && ct->labels()[0] == "Open") tileClip = ct;
+          if (ct->labels().size() == 3 && ct->labels()[0] == "9V") tileSupply = ct;
+        }
+        if (auto* k = dynamic_cast<Knob*>(ch))
+          if (k->getWidth() > 0 && k->getHeight() > 0) ++nonZeroKnobs;
+      }
+      expect(tileClip != nullptr && tileSupply != nullptr,
+             "the gallery tile must carry the Clip + Supply strips");
+      expect(nonZeroKnobs >= 7,
+             "expected >= 7 placed knobs (mix/in/out + the 4 pot knobs), got " +
+                 juce::String(nonZeroKnobs));
+      if (tileClip != nullptr && tileSupply != nullptr) {
+        expect(tileClip->selected() == 0 && tileSupply->selected() == 1,
+               "the tile strips must resync from the stored values (Open / 12V)");
+        expect(tileClip->isVisible() && tileSupply->isVisible(),
+               "the tile strips ride the full tile's y=44 band");
+      }
     }
     {
       beginTest("1-2 param gallery tiles construct (wave/volume OOB crash)");
@@ -3495,6 +3832,69 @@ struct GlowCornerTests : juce::UnitTest {
     // Past the arc's reach the corner square is untouched: (14, 14) is
     // ~13.9 px inside the arc, beyond the 8 px blur.
     expectEquals(red(rounded, 14, 14), 0);
+  }
+};
+
+// The CycleToggle selected-cell highlight (spec spc-1796670375151-72365):
+// the selected label rides the toggle on-state chrome -- a brand-yellow fill
+// (theme::kBrandYellow, the yellow ChromeTextButton/SegmentedText armed paint
+// uses) with the dark theme::kBlack foreground -- while unselected cells keep
+// their MUTED text on the bare track. Every cell renders at the SAME
+// uniform width (the widest label + padding, spec
+// spc-1796672335546-18002), so the highlight box never changes size as the
+// selection cycles.
+struct CycleTogglePaintTests : juce::UnitTest {
+  CycleTogglePaintTests() : juce::UnitTest("CycleToggle paint", "ui") {}
+
+  void runTest() override {
+    beginTest("every cell in the strip renders at the same uniform width");
+    // "Dark" is the widest label, so every cell (Mid / Brt included) must
+    // match its box width: preferredWidth() == n * cellWidth() and the
+    // per-cell width equals the widest label's mono width + both paddings.
+    CycleToggle uniform({"Dark", "Mid", "Brt"}, 12, 4);
+    const auto ufont = Fonts::mono(12);
+    const float uWidest = static_cast<float>(juce::roundToInt(Fonts::width(ufont, "Dark"))) + 2 * 4;
+    expectEquals(uniform.cellWidth(), uWidest, "cellWidth() must be the widest label + 2 * cellPadX");
+    expectEquals(uniform.preferredWidth(), juce::roundToInt(3 * uWidest),
+                 "preferredWidth() must be n uniform cells wide");
+
+    beginTest("the selected cell paints the toggle yellow with dark text, the rest stay muted");
+    CycleToggle cycle({"Dark", "Mid", "Brt"}, 12, 4);
+    cycle.setSelected(1);
+    juce::Image image(juce::Image::ARGB, cycle.getWidth(), cycle.getHeight(), true);
+    image.clear(image.getBounds(), theme::kSurface);
+    juce::Graphics g(image);
+    cycle.paintEntireComponent(g, false);
+
+    // Cell x-offsets: every cell sits at the UNIFORM width -- the
+    // cellWidth()/preferredWidth() contract -- so "Dark"'s box is the same
+    // size as "Mid"'s and "Brt"'s.
+    const float cellW = cycle.cellWidth();
+    const float xDark = 0.0f;
+    const float xMid = cellW;
+    const float xBright = 2 * cellW;
+
+    // Probe points inside each cell but clear of the centred 12 px glyphs:
+    // 2 px past the cell's left edge (inside the 4 px padding, outside the
+    // rounded corner) near the bottom of the 26 px strip.
+    const auto probe = [&](float cellX) {
+      return image.getPixelAt(juce::roundToInt(cellX) + 2, cycle.getHeight() - 3);
+    };
+    const auto isYellow = [](const juce::Colour& c) {
+      return c.getRed() > 0.95f && c.getGreen() > 0.95f && c.getBlue() < 0.05f;
+    };
+
+    expect(isYellow(probe(xMid)), "the selected cell must carry the toggle's brand-yellow fill, got " + probe(xMid).toString());
+    expect(!isYellow(probe(xDark)), "an unselected cell stays on the bare track (no yellow fill)");
+    expect(!isYellow(probe(xBright)), "the third cell is unselected too");
+
+    // The selected label paints in the dark toggle foreground: scan its cell
+    // for exact-black glyph pixels (the MUTED labels are translucent white).
+    int blackPx = 0;
+    for (int y = cycle.getHeight() / 2 - 5; y <= cycle.getHeight() / 2 + 5; ++y)
+      for (int x = juce::roundToInt(xMid) + 1; x < juce::roundToInt(xMid + cellW) - 1; ++x)
+        if (image.getPixelAt(x, y) == theme::kBlack) ++blackPx;
+    expect(blackPx > 0, "the selected label must paint in the dark toggle foreground");
   }
 };
 
@@ -4861,6 +5261,7 @@ ConvIrPresetTests convIrPresetTests;
 PointerTests pointerTests;
 GalleryViewTests galleryViewTests;
 GlowCornerTests glowCornerTests;
+CycleTogglePaintTests cycleTogglePaintTests;
 PresetReorderTests presetReorderTests;
 ChainCrossLaneDragTests chainCrossLaneDragTests;
 BlockSizeToggleTests blockSizeToggleTests;
