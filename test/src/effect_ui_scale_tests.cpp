@@ -382,13 +382,43 @@ TEST(ChainRoundTrip, StudioDelayTapsAndModeSurviveChainStateParseResync) {
     EXPECT_STREQ(StudioDelay::modeName(b->studioDelayMode),
                  StudioDelay::modeName(m));
   }
-  // Display-name pin (2026-12 rename): mode 10 presents as "TapeDuck" (it
-  // moved to the Duck column of the family menu -- display-only; the mode int
-  // is unchanged, so the round-trip above is save-compat). Neighbors pinned
-  // too, to catch any table shift.
+  // Display-name pin (2026-12 renames): mode 10 presents as "Worn Tape" (Wave
+  // 4: "Tape Duck" -> "Worn Tape") and mode 11 as "Opto" (Wave 6: "Sheen" ->
+  // "Opto" -- the in-loop optical compressor character is the voice now;
+  // display-only; the mode ints are unchanged, so the round-trip above is
+  // save-compat. 2026-10: mode 11 was renamed "Crisp" -> "Sheen" -- Wave 6
+  // retired the 13-bit-quantise + dither + crosstalk signatures that name
+  // described). Neighbors pinned too, to catch any table shift.
   EXPECT_STREQ(StudioDelay::modeName(9), "LoFi");
-  EXPECT_STREQ(StudioDelay::modeName(10), "TapeDuck");
-  EXPECT_STREQ(StudioDelay::modeName(11), "Clarity");
+  EXPECT_STREQ(StudioDelay::modeName(10), "Worn Tape");
+  EXPECT_STREQ(StudioDelay::modeName(11), "Opto");
+  // 2026-12 renames (display-only; the mode ints are the save-compat
+  // contract and never move): 7 "Reverse Pitch" -> "Bloom", 8 "Modulated"
+  // -> "Drifter", 13 "Glossy Pitch" -> "Lush", 14 "Phased" -> "Phase".
+  EXPECT_STREQ(StudioDelay::modeName(7), "Bloom");
+  EXPECT_STREQ(StudioDelay::modeName(8), "Drifter");
+  EXPECT_STREQ(StudioDelay::modeName(13), "Lush");
+  EXPECT_STREQ(StudioDelay::modeName(14), "Phase");
+  // Wave-3 additions (modes 17-19): the new names must present exactly --
+  // the family menu, the mode combo and the cycle button all read this table.
+  // Wave-6 renames (display-only; the mode ints are the save-compat contract
+  // and never move): 4 "HiFi" -> "FET" (the in-loop generic FET compressor
+  // voice replaced the static Haas widening) and 18 "Opto" -> "Opto Tape"
+  // (the wet-side tape character joined the optical detector core).
+  EXPECT_STREQ(StudioDelay::modeName(4), "FET");
+  EXPECT_STREQ(StudioDelay::modeName(16), "Analog");
+  EXPECT_STREQ(StudioDelay::modeName(17), "Tremolo");
+  EXPECT_STREQ(StudioDelay::modeName(18), "Opto Tape");
+  EXPECT_STREQ(StudioDelay::modeName(19), "Trance Gate");
+  // Wave-4 renames (display-only; the mode ints are the save-compat contract
+  // and never move; the family menu's "Duck" heading became "Texture"):
+  // 3 "Pitch Duck" -> "Grain Waver" (the always-on resampler glide is the
+  // character; the side-chain duck went global), 6 "BBD Duck" -> "BBD Squash"
+  // (the NE570-style compander pump), 10 "Tape Duck" -> "Worn Tape" (the
+  // deeper-wow transport with dropouts).
+  EXPECT_STREQ(StudioDelay::modeName(3), "Grain Waver");
+  EXPECT_STREQ(StudioDelay::modeName(6), "BBD Squash");
+  EXPECT_STREQ(StudioDelay::modeName(10), "Worn Tape");
 }
 
 // The Overdrive knobs (Drive / Tone / Level) are 0..1 fraction01 stores and
@@ -586,12 +616,13 @@ TEST(ChainRoundTrip, StudioDelayColourKnobsWrittenViaUiScaleSurviveResync) {
   const auto id = proc.addEffectBlock(EffectKind::StudioDelay, "left", 0);
   ASSERT_FALSE(id.empty());
   const struct { const char* name; double pos; bool density; } cases[] = {
-      {"studioDelayTone", 0.4, false},        // EQ High
-      {"studioDelayEqLow", 0.3, false},
-      {"studioDelayDensity", 0.6, true},      // DIFF Amt (0..4 store)
-      {"studioDelayDiffSize", 0.5, false},
-      {"studioDelayColorDrive", 0.7, false},
-      {"studioDelayColorAge", 0.2, false},
+      {"studioDelayTone", 0.4, false},        // LP EQ
+      {"studioDelayEqLow", 0.3, false},       // HP EQ
+      {"studioDelayWidth", 0.7, false},       // Width (M/S fold, 0..1)
+      {"studioDelayDensity", 0.6, true},      // Diffusion (0..4 store)
+      {"studioDelayDiffSize", 0.5, false},    // Smear
+      {"studioDelayColorDrive", 0.7, false},  // Comp
+      {"studioDelayColorAge", 0.2, false},    // Soft
   };
   for (const auto& c : cases) {
     const auto& s = c.density ? scales::studioDelayDensity() : scales::fraction01();

@@ -1,5 +1,5 @@
-// FetCompressor (EffectKind::FetCompressor): a FET-class FET feedback
-// compressor cloned from the Comp FET compressor RE analysis (see FetCompressor.h).
+// FetCompressor (EffectKind::FetCompressor): a FET feedback
+// compressor (see FetCompressor.h).
 // The detector reads the ALREADY-COMPRESSED signal (feedback law), the
 // threshold is tied to the ratio button (no threshold control), the Attack /
 // Release are 7 detents each, Sag delays the detector only (zero host
@@ -154,12 +154,12 @@ TEST(FetCompressorTest, ZeroLatency) {
   EXPECT_EQ(d.latencySamples(), 0);
 }
 
-// The ratio-tied GR law: the FET compressor has NO threshold control -- the
+// The ratio-tied GR law: this circuit has NO threshold control -- the
 // threshold is tied to the ratio button and RISES with it (-24 / -18 /
 // -12 / -6 dB for 4:1 / 8:1 / 12:1 / 20:1). So at a fixed signal level the
 // LOW ratio compresses hardest (its knee is deepest below the level) and the
 // output RMS RISES as the ratio button rises -- the opposite of a
-// standard FET with an independent threshold knob.
+// compressor with an independent threshold knob.
 TEST(FetCompressorTest, RatioOrdersCompressionDepth) {
   const double ratios[4] = {0.2, 0.4, 0.6, 0.8};  // detents 1..4 (4/8/12/20; 1:1 bypass is 0.0)
   float prev = 0.0f;
@@ -257,28 +257,28 @@ TEST(FetCompressorTest, AllModeIsFlatPlusDrive) {
 }
 
 // Sag law: the detector's reading is one-pole delayed by the dialed ms,
-// so a hard transient sees LESS instantaneous gain reduction at max warp than
+// so a hard transient sees LESS instantaneous gain reduction at max sag than
 // at zero (the reading has not caught up). The output stays in range either
 // way (zero host latency).
 TEST(FetCompressorTest, SagLetsTransientsEscape) {
-  auto burstRms = [](double warp) {
+  auto burstRms = [](double sag) {
     FetCompressor d;
     d.prepare(kFs);
     FetCompressor::Params p;
     p.ratio = 0.75;  // 20:1 (the deepest GR)
-    p.sag = warp;
+    p.sag = sag;
     d.setParams(p);
     const std::vector<float> out = render(d, burstThenSilence(0.9f, 512, 4096));
     // The first sample sees GR = 1 in both cases (the env has not developed),
     // so the whole-buffer peak is identical; the escape is in the burst body
     // (samples ~10-300), where the direct detector has caught up and the
-    // warped one has not.
+    // sagged one has not.
     return rms(out, 0, 512);
   };
   const float direct = burstRms(0.0);
-  const float warped = burstRms(1.0);
-  EXPECT_GT(warped, direct) << "max Sag must let the transient body through";
-  EXPECT_LT(warped, 1.2f) << "the FET gain must stay bounded";
+  const float sagged = burstRms(1.0);
+  EXPECT_GT(sagged, direct) << "max Sag must let the transient body through";
+  EXPECT_LT(sagged, 1.2f) << "the FET gain must stay bounded";
 }
 
 // Detection modes: Side on a MONO signal (L == R) sees zero difference -> no

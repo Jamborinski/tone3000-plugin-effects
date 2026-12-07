@@ -110,7 +110,7 @@ class LinearResampler {
 
 // Stereo circular delay with an 80s rack character: 24 kHz internal line with a
 // 10 kHz anti-alias/reconstruction resample, an 80 Hz HPF + 9 kHz LPF, a 1%
-// L<->R crosstalk bleed, and 12-bit quantization with TPDF dither (the classic rack delay-
+// L<->R crosstalk bleed, and 12-bit quantization with TPDF dither (classic rack
 // style 2x companding). Optional feedback loop: fbGain 0..0.95 folds the
 // post-filter/post-quant repeats back into the line (0 = single repeat).
 class WetDelayBuffer {

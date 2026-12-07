@@ -19,7 +19,7 @@ inline void Compressor::detectorTube(ChState& c, const float mag, const float de
 
   //     detection runs on the feedback tap (mag * applied GR), exactly
 
-  //     like FET/670. Peak ballistics = the dialed A/R (manual: 25 ms
+  //     like FET/vari-mu. Peak ballistics = the dialed A/R (manual: 25 ms
 
   //     DOUBLE / 75 ms SINGLE attack).
 
@@ -47,7 +47,7 @@ inline void Compressor::detectorTube(ChState& c, const float mag, const float de
 
   //     loud broadcast program without pumping. SAME two-stage
 
-  //     mechanism as the 670's vmHold, always on here.
+  //     mechanism as the vari-mu's vmHold, always on here.
 
   if (c.env > thresholdGain_)
 
@@ -113,15 +113,15 @@ inline float Compressor::outputTube(ChState& c, const float x, const float det,
 
   // WORK: idle passes clean, working carries the smooth
 
-  // tube/transformer body. Work blend w = 1 - gr, like the 670; the
+  // tube/transformer body. Work blend w = 1 - gr, like the vari-mu; the
 
   // push-pull cancels most evens and the output transformer puts the
 
   // warm body back, so the clip is only MILDLY asymmetric (a small
 
-  // 2nd over the odd). Lighter than the 670's odd crunch, distinct
+  // 2nd over the odd). Lighter than the vari-mu's odd crunch, distinct
 
-  // from the 2A's third-dominant stage.
+  // from the optical cell's third-dominant stage.
 
   const float w = juce::jlimit(0.0f, 1.0f, 1.0f - gr);
 

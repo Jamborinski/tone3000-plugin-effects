@@ -79,7 +79,7 @@ static const char* compTypeBlurb(int m, int t) {
       "Tube-STA -- warm tube detector, the output-stage saturation",
       "Opto -- two-stage optical cells, ratio-dependent slow attack",
       "FET -- four-amp sum, fast transient grab + stage coloration",
-      "Vari-Mu 670 -- release-position ladder, feedback detection, odd-only crunch"};
+      "Vari-Mu -- release-position ladder, feedback detection, odd-only crunch"};
   return b[juce::jlimit(0, Compressor::kNumModes - 1, m)];
 }
 // The block's remembered type for the compressor (a single per-block field,
@@ -439,7 +439,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
 
     if (compact_) {
       // Character mode as a cycle button: click steps to the next mode (and
-      // its default timing/threshold), left to right: VCA -> STA -> 2A -> VM
+      // its default timing/threshold), left to right: VCA -> STA -> Opto -> VM
       // -> FET -> VCA.
       modeCycle_.setButtonText(compactModeName(block_.compMode));
       modeCycle_.setHelpText(
@@ -462,7 +462,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     addAndMakeVisible(syncToggle_);
     updateSyncLabel();
     // Five-character mode set (the Compressor pattern; design in
-    // plugin/docs/delay-modes.md): the mode combo + the mode's ONE
+    // research/delay-modes.md): the mode combo + the mode's ONE
     // signature control live in the free y=44 row of the full tile.
     for (int m = 0; m < Delay::kNumModes; ++m)
       modeCombo_.addItem(Delay::modeName(m), m + 1);
@@ -512,7 +512,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     if (compact_) {
       // Header cycle button (the compressor precedent). The signature
       // control lives on the full tile's slot; the compact affordance
-      // is a documented open item (plugin/docs/delay-modes.md).
+      // is a documented open item (research/delay-modes.md).
       modeCycle_.setButtonText(compactDelayModeName(block_.delayMode));
       modeCycle_.setHelpText(help::text(help::Key::delayMode) +
                              " -- click to switch to the next mode");
@@ -524,7 +524,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "studioDelay") {
-    // 17 modelled delay characters (the reference-style mode set). The mode
+    // 20 modelled delay characters (the reference-style mode set). The mode
     // combo drives studioDelayMode; density/ducking/modRate persist in state
     // (round-trip) and are not on this face yet.
     for (int m = 0; m < StudioDelay::kNumModes; ++m)
@@ -539,7 +539,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.studioDelayMode = m;
       }
     };
-    modeCombo_.setHelpText("Studio Delay mode (17 modelled delay characters)");
+    modeCombo_.setHelpText("Studio Delay mode (20 modelled delay characters)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {
@@ -1462,6 +1462,8 @@ void EffectTile::wireEffectKnobs() {
         this->block_.delaySubdivision = (int)real;
     };
   }
+  // (Wave 4: the syncStudioDelayDuck() grey-out call is GONE -- Duck is a
+  // global knob now; StudioDelay.cpp useDuck_ excludes only Trance Gate 19.)
 }
 
 void EffectTile::syncKnobs() {
@@ -1498,7 +1500,7 @@ void EffectTile::syncKnobs() {
                              juce::dontSendNotification);
     if (compact_)
       modeCycle_.setButtonText(compactModeName(block_.compMode));
-    // Vari-Mu (670): the release dial travels the 670's real release ladder
+    // Vari-Mu: the release dial travels the vari-mu release ladder
     // (0.04 -> 25 s, see Compressor::recalc) -- speak the readout in true
     // seconds and say so in the label. Other modes keep the literal ms scale.
     const bool isVariMu = (block_.compMode == 4);
@@ -1508,10 +1510,10 @@ void EffectTile::syncKnobs() {
   if (block_.effectKind == "delay")
     syncDelayMode();
   if (block_.effectKind == "overdrive") {
-    // No-tone models (OD-1, MXR Distortion, Fuzz Face, T-Boost): grey out the
+    // No-tone models (OD-1, the heavy distort, the fuzz, T-Boost): grey out the
     // Tone knob (knobB_), the same setEnabled + setAlpha pattern the Delay sync
     // uses for its non-applicable knobs. The engine already runs them as unity.
-    // Fuzz Face is now mode 10; the Big Fuzz (mode 9) keeps its tone. The
+    // The fuzz is now mode 10; the big-fuzz mode (mode 9) keeps its tone. The
     // Treble Boost (mode 11) Drive knob sets the boost amount (not greyed out).
     const int m = juce::jlimit(0, Overdrive::kNumModes - 1, block_.overdriveMode);
     const bool noTone = (m == 3 || m == 7 || m == 10 || m == 11);
@@ -2225,6 +2227,8 @@ void EffectTile::resized() {
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   else if ((block_.effectKind == "studioChorus") && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+  else if ((block_.effectKind == "studioDelay") && !compact_)
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);  // 20-char selector, the studioChorus y=44 band (the face's grid borrows its 7-col law; row 1 starts at y=92)
   else if ((block_.effectKind == "uniMod") && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
   if (block_.effectKind == "tapeEcho") {
@@ -2293,6 +2297,8 @@ void EffectTile::resized() {
   }
   if (delay && compact_)
     modeCycle_.setBounds(62, 4, 34, 20);  // right of the Sync toggle
+  if (block_.effectKind == "studioDelay" && compact_)
+    modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (studioDelay has no icon art in audioIconFor): the uniMod/compressor-compact cycler pattern
   if (block_.effectKind == "reverb" && compact_) {
     modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (reverb has no Sync): the mode cycler (34px, the comp/delay width so the title clears)
     typeCycle_.setBounds(66, 4, 34, 20); // the per-mode TYPE cycler (3-char id), right of it
@@ -2365,6 +2371,17 @@ void EffectTile::resized() {
   // In/Fb/[unique]/Out -- Width and the non-sig Mod are hidden there.
   const bool delayFull = delay && !compact_;
   const bool compFull = compressor && !compact_;
+  // Studio Delay / BBD Delay gallery faces (the gap this branch fixes had no
+  // entry here, so the wired slots kept the ctor's default 36-px size at
+  // 0,0 -- the overlapping top-left stack). Full faces: studioDelay is the
+  // 7-col studioChorus pattern (10 wired slots = row 1's 6 + row 2's 4),
+  // bbdDelay the 6-col tapeEcho pattern (8 wired slots = 5 + 3 + an empty
+  // col so Out stays on the grid's last column). Compact faces ride the
+  // 4-col five pattern (5 wired slots: row 1 A/B/C, row 2 D/E).
+  const bool studioDelayFull = (block_.effectKind == "studioDelay") && !compact_;
+  const bool bbdDelayFull = (block_.effectKind == "bbdDelay") && !compact_;
+  const bool sdBbdCompact =
+      (block_.effectKind == "studioDelay" || block_.effectKind == "bbdDelay") && compact_;
   const bool reverbFull = reverb && !compact_;
   const bool reverbCompact = reverb && compact_;
   const bool conv = (block_.effectKind == "convolution");
@@ -2372,7 +2389,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (five ? 4 : 3))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (five ? 4 : 3)))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -2530,6 +2547,43 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Swirl
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Drive
     knobE_.setBounds(x, row1Y, colW, knobH);               // Match
+  } else if (studioDelayFull) {
+    // 7-col Studio Delay face (the studioChorus 2x7 law): row 1 = Mix | Time
+    // | Feedback | Offset | Width | Mod Depth | Mod Rate (the ps list
+    // binds slots in order: Time..Mod Rate = A,B,C,D,E,sig). Row 2 = In |
+    // Style(mod) | Duck(F) | LP EQ(G) | HP EQ(H) | [empty] | Out -- the
+    // empty slot keeps Out on the 7th column (studioChorus pattern). The
+    // remaining 8 params (Diffusion..T4) are node-strip-only; the mode
+    // selector rides the y=44 header band.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Feedback
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Offset
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Width
+    knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Mod Depth
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Mod Rate
+  } else if (bbdDelayFull) {
+    // 6-col BBD Delay face (the tapeEcho 2x6 law): row 1 = Mix | Time | Fb |
+    // Tone | ModRate | Mod (the ps list binds slots in order). Row 2 = In |
+    // Spread(sig) | Grain(mod) | Dirt(F) | [empty] | Out -- the empty slot
+    // keeps Out on the 6th column. 8 wired slots fill the 9 effect cells.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Fb
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Tone
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // ModRate
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Mod
+  } else if (sdBbdCompact) {
+    // 4-col compact Studio Delay / BBD Delay face: row 1 = Mix | p0 | p1 |
+    // p2, ALIGNED on the 4-col grid -- deliberately NOT the default else
+    // below, whose `if (convFull) input_...; x += colW;` line advances x
+    // unconditionally (the phantom column baked into the approved delay /
+    // chorus goldens): on a 160-px tile it pushes the last wired column
+    // (Offset / Tone) past the right edge.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Feedback / Fb
+    knobC_.setBounds(x, row1Y, colW, knobH);               // Offset / Tone
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -2610,6 +2664,24 @@ void EffectTile::resized() {
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Rev
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Wow
     knobG_.setBounds(x, row2Y, colW, knobH);               // Age
+  } else if (studioDelayFull) {
+    // 7-col Studio Delay face row 2: In | Style | Duck | LP EQ | HP EQ |
+    // [empty] | Out (the ps list binds slots in order: Style(mod), Duck(F),
+    // LP EQ(G), HP EQ(H); In/Out bracket the row; the empty slot keeps
+    // Out on the 7th column).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Style
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Duck
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // LP EQ
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // HP EQ
+    x += colW;                                             // empty slot
+  } else if (bbdDelayFull) {
+    // 6-col BBD Delay face row 2: In | Spread | Grain | Dirt | [empty] | Out
+    // (the ps list binds slots in order: Spread(sig), Grain(mod), Dirt(F);
+    // In/Out bracket the row; the empty slot keeps Out on the 6th column).
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Spread
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Grain
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Dirt
+    x += colW;                                             // empty slot
   } else if (studioChorusFull) {
     // 7-col studioChorus face row 2: In | Tone(sig) | HPF(H) | Input(mod) |
     // Output(F) | [empty] | Out (the ps list binds slots in order; In/Out
@@ -2697,7 +2769,10 @@ void EffectTile::resized() {
     // Compact 4-col: row 1 = Mix/Size/Resonance/Damp (default else); row 2 =
     // In | Couple | Out. The remaining 6 params ride the node strip.
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;    // Couple
-  } else if (five) {
+  } else if (five || sdBbdCompact) {
+    // 4-col compact face (delay/comp/... and the studioDelay/bbdDelay
+    // 5-slot faces): row 2 = In | p3 | p4 | Out -- p3/p4 are the wired
+    // slots 3/4 (studioDelay: Width + Mod Depth; bbdDelay: ModRate + Mod).
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;
   } else if (cabFullTile) {
@@ -2752,17 +2827,25 @@ void EffectTile::paint(juce::Graphics& g) {
 
   // Effect name: top-centred, between the power (left) and remove (right) icons.
   // Tight tiles: smaller font, starts after the header buttons (mode/PCH), and
-  // the compressor is abbreviated to fit.
+  // the compressor is abbreviated to fit. The studioDelay compact's mode
+  // cycler takes the icon slot (28..62), so its title starts right of it
+  // (66 = the cycler's end + the delay-compact 4px gap).
   const int chrome = theme::kIconBoxSize;
   const int titleX0 =
       compact_ ? (compressor ? 100 : (delay ? 100 : (reverb ? 106
-                                                    : (convolution ? 102 : 50))))
+                                                    : (convolution ? 102
+                                                                : (block_.effectKind ==
+                                                                            "studioDelay"
+                                                                       ? 66
+                                                                       : 50)))))
                 : (convolution ? 30 : (28 + 36 + 6));
   juce::Font font(compact_ ? 13.0f : 16.0f, juce::Font::bold);
   const juce::String title =
-      compact_ && compressor ? "Comp" : (compact_ && reverb ? "Rev"
+      compact_ && block_.effectKind == "studioDelay"
+          ? "SDelay"
+          : compact_ && compressor ? "Comp" : (compact_ && reverb ? "Rev"
                              : (compact_ && convolution ? "Conv"
-                             : (delay ? "Delay" : (tremolo ? "Tremolo"
+                               : (delay ? "Delay" : (tremolo ? "Tremolo"
                                : (compressor ? "Compressor" : (reverb ? "Reverb"
                                : (convolution ? "Convolver"
                                   : (block_.effectKind == "studioDelay" ? "Studio Delay"

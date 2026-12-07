@@ -141,7 +141,7 @@ TEST(AmpHeadToneStackTest, ActiveBandKnobsAffectOutput) {
       const double relChange =
           std::max(std::abs(up - ref), std::abs(down - ref)) / ref;
       // A dead filter (iirOrder == 0) is a dry passthrough: bit-identical for
-      // every knob position, i.e. EXACTLY 0% change. The measured models have
+      // every knob position, i.e. EXACTLY 0% change. The models have
       // genuinely-weak treble pots that move only low frequencies (dmbj ~0.19%,
       // hwtt ~0.37%, 5e3b/5e3n ~0.7% total RMS) — real but subtle. 0.1% cleanly
       // separates dead (0%) from weak-but-real (>=0.19%) with margin.

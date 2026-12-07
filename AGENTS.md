@@ -117,8 +117,8 @@ LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests
 | **Merge / sync `upstream`**, or push branches/tags | `docs/agents/merge-upstream.md` | `upstream`=tone-3000, `origin`=fork; resolve per-function; DspTests + Win link BEFORE committing; commit only conflicted files; push only when told |
 | Fresh-configure, **GUI** link, ALSA/X11/freetype errors, VST3 helper, add/remove sources | `docs/agents/linux-build-deep.md` | ALSA `-lasound` resolves via pkg-config (the shim — don't revert); `--sysroot` on the helper; never hand-edit `build.ninja` |
 | Touch any **param / knob / scale / tile / chain state** | `docs/agents/ui-wiring.md` | A block field needs all FOUR state places; 0..1-stored human-unit knobs MUST declare `toStored`; new 5-knob kinds need `numParams_` |
-| Change any **DSP engine** (Delay/Chorus/Tremolo/Compressor/Reverb) | `docs/agents/dsp-invariants.md` | Per-mode laws + CONSIDERED & DECLINED items are contracts; shared Mod = **wet-unity + added chorus layer, never a crossfade law**; **τ (one-pole smoothing) belongs on an ADDED wet path only — never in a feedback-loop feed** (2026-10-17: the in-loop τ killed the wet in the user's A/B); stage CPU ceiling (reverb, pinned 2026-10-16): **23 us/block@128** per mode (house convolver @ 5–6 s stereo IR, avg 22.94 us measured); spring **46 us** (2x); measured max-spike cap ~410 us — zero-latency unchanged; **waived for the DAT plate (user m00552)**; delay design at `plugin/docs/delay-modes.md` |
-| **Train a reverb mode against a convolved IR reference** (Plate now; Spring/Digital/Chamber next) — retune `Reverb.h`, add a reference-IR test, comb/decay metric, plate-vs-conv A/B or CPU bench | `docs/agents/ir-reverb-training.md` | Convolve the reference with the **house** `BudgetConvolver`; **peak-normalise both sides**; **measure the reference's own numbers first** — the guard must pass for the reference (EMT 140 itself drifts +4.85 dB) |
+| Change any **DSP engine** (Delay/Chorus/Tremolo/Compressor/Reverb) | `docs/agents/dsp-invariants.md` | Per-mode laws + CONSIDERED & DECLINED items are contracts; shared Mod = **wet-unity + added chorus layer, never a crossfade law**; **τ (one-pole smoothing) belongs on an ADDED wet path only — never in a feedback-loop feed** (2026-10-17: the in-loop τ killed the wet in the user's A/B); stage CPU ceiling (reverb, pinned 2026-10-16): **23 us/block@128** per mode (house convolver @ 5–6 s stereo IR, avg 22.94 us measured); spring **46 us** (2x); measured max-spike cap ~410 us — zero-latency unchanged; **waived for the DAT plate (user m00552)**; delay design at `research/delay-modes.md` |
+| **Train a reverb mode against a convolved IR reference** (Plate now; Spring/Digital/Chamber next) — retune `Reverb.h`, add a reference-IR test, comb/decay metric, plate-vs-conv A/B or CPU bench | `docs/agents/ir-reverb-training.md` | Convolve the reference with the **house** `BudgetConvolver`; **peak-normalise both sides**; **measure the reference's own numbers first** — the guard must pass for the reference (the plate reference itself drifts +4.85 dB) |
 
 ## Hard rules (always apply, no file needed)
 - **The NODE VIEW (strip view) is the PRIMARY UI. The gallery is SECONDARY**
@@ -135,9 +135,9 @@ LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests
   tickets) unless explicitly asked.
 - **Zero-latency decision (2026-10-06, keep):** **ZERO latency** (causal flux
   integrator OK; the NAB pair are exact inverses; NO oversampling) applies
-  to ALL ports and DSP work; WingComp "optical" (Desktop) is unusable — never
-  pull from it.
-- **Model/subtype (type) tuning is permissive (CAN, not MUST) — 2026-10-13:** a mode + model (e.g. the legacy reverb comb-plate — the former Plate/"140" law, **now the Digital PLT arm, mode 5 / type[5]==2, since T-DAT-001 moved Plate to the DAT engine** — `Params::type[mode]` axis, `numTypes()`/`defaultDialsForType()`) may carry its own neutral defaults (50 % dials; decay 2.0 s = reference length) + reference-IR law (LONGER = DARKER, the direction the EMT 140 family itself measures) — it must keep the generic/shared mechanism and the other modes separate (other modes stay bit-identical). The rule is GENERAL (any effect mode/subtype); full text + the plate/"140" instance + the biquad landmine: `docs/agents/ir-reverb-training.md`; one-liners: `dsp-invariants.md` § Reverb + `ui-wiring.md`.
+  to ALL ports and DSP work; the desktop build's optical-compressor port is
+  unusable — never pull from it.
+- **Model/subtype (type) tuning is permissive (CAN, not MUST) — 2026-10-13:** a mode + model (e.g. the legacy reverb comb-plate — the former Plate/"140" law, **now the Digital PLT arm, mode 5 / type[5]==2, since T-DAT-001 moved Plate to the DAT engine** — `Params::type[mode]` axis, `numTypes()`/`defaultDialsForType()`) may carry its own neutral defaults (50 % dials; decay 2.0 s = reference length) + reference-IR law (LONGER = DARKER, the direction the plate reference family itself measures) — it must keep the generic/shared mechanism and the other modes separate (other modes stay bit-identical). The rule is GENERAL (any effect mode/subtype); full text + the plate/"140" instance + the biquad landmine: `docs/agents/ir-reverb-training.md`; one-liners: `dsp-invariants.md` § Reverb + `ui-wiring.md`.
 - **Always MEASURE DSP changes sonically, not just algebraically — STANDING
   RULE for every effect (DSP engine, modulation, any audio-stage work)**
   (lesson 2026-10-15: the Reverb Mod took 13 ear-cuts because every prior gate
@@ -168,7 +168,7 @@ LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests
     (serialize to state → restore into a fresh processor → mode/params
     match and the render matches that mode). Default block restores to
     mode 0.
-- **Multi-mode measured effects: level-match the modes at defaults** (learned
+- **Multi-mode effects: level-match the modes at defaults** (learned
   2026-11-28, Studio Compressor — raw spread was 35.6 dB: OPTO clipping at
   +2.65 dBFS, FET BLACK −23.8 dB under). Before shipping, render one fixed
   reference (sine + pluck train) through every mode at default params,
@@ -211,7 +211,7 @@ LD_LIBRARY_PATH=<stage lib dir> ./build/test/DspTests_artefacts/Release/DspTests
   (NOT generated); idea-level external references carry a provenance table.
   No license/clean-room tracking — reference material is simply a
   spec/measurement reference, never copied verbatim (the measure-don't-copy
-  rule above covers measured constants).
+  rule above covers reference-derived constants).
 - **Never commit credentials.** Local-machine rules + session lessons
   (long-job patterns, GPU, build env): the global pi AGENTS.md at
   `C:\\Users\\jambo\\.pi\\agent\\AGENTS.md` (WSL path

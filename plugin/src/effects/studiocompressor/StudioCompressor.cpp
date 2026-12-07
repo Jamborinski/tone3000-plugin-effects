@@ -138,7 +138,7 @@ void StudioCompressor::setParams(const Params& p)
 
   switch (mode) {
     case 0: // OPTO: a leveler; threshold steers the peak reduction, makeup the
-            // Gain. ratio/attack/release are ADDITIVE (the measured path has none):
+            // Gain. ratio/attack/release are ADDITIVE (the base opto path has none):
             // a strict no-op at the OPTO factory defaults (defaultsForMode(0)).
             // The face is INVERTED relative to the law (2026-11-28 re-anchor):
             // p.ratio=1.0 (right) = original depth; p.ratio=0.0 (left) = off.

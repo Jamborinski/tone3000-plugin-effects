@@ -8,11 +8,11 @@ self-contained module (`plugin/include/effects/studio_delay/StudioDelay.h` +
 In / EQ / Mix / Out machinery does the rest.
 
 **Provenance / math source:** the reference 17-mode delay engine
-writeup in the reference analysis corpus
-(`(purged) — JUCE-
-implementable pseudocode: LCG noise-LFO delay modulation, 4-pt wobble driver,
-BBD `fc ∝ 1/T` law, 13-pole LP cascade, Schroeder allpass diffusion, exp-quant
-soft-clip LUT, 3-band ducking, 8.24 fixed-point LFO, polyphase pitch resampler).
+analysis in the reference analysis corpus (the reference delay unit's engine
+writeup — JUCE-implementable pseudocode: LCG noise-LFO delay modulation,
+4-pt wobble driver, BBD `fc ∝ 1/T` law, 13-pole LP cascade, Schroeder allpass
+diffusion, exp-quant soft-clip LUT, 3-band ducking, 8.24 fixed-point LFO,
+polyphase pitch resampler).
 Per the repo's analyzed-code rule, the engine uses that math directly (our own
 naming/comments, no source attribution).
 

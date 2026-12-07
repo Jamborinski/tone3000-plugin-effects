@@ -16,7 +16,7 @@
 //
 // It prints a full per-band fingerprint (which frequencies move, by how much)
 // and a dead/weak summary. The gtest assertion only hard-fails on a truly
-// dead ACTIVE band; weak bands are reported, not failed (some measured pots are
+// dead ACTIVE band; weak bands are reported, not failed (some pots are
 // genuinely subtle).
 
 #include <gtest/gtest.h>

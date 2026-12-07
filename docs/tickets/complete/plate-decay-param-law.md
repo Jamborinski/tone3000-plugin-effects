@@ -1,7 +1,7 @@
 # Ticket — Plate decay parameter: fix the decay→darkness law (parameter response)
 
 Status: **DONE** (2026-10-13) — closed together with `plate-texture.md`.
-Finding: the EMT 140 reference FAMILY itself (0.5 s / 2.0 s / 3.0 s lengths,
+Finding: the plate reference FAMILY itself (0.5 s / 2.0 s / 3.0 s lengths,
 click-tail 0.3-0.6 s band balance) shows LONGER = DARKER
 (0.5 s len -62.5 vs 2.0 s len -73.0 in 6-12 k minus 150-300; the 3.0 s file
 is in between) -- i.e. the plate's ticket-side phrasing "shorter = darker"
@@ -49,7 +49,7 @@ comb visibility*, not *darkness*.
 ## The DECLINED fix and its cost (what this ticket must BEAT)
 The first correct attempt was a **decay-tracked in-loop LPF** (lever 1 in
 `docs/tickets/complete/plate-combing.md`). It **fixed the direction** but paid
-**+4.7 dB comb** (click comb 16.7 → 21.4; EMT 14.7 reference) — measured
+**+4.7 dB comb** (click comb 16.7 → 21.4; reference 14.7) — measured
 *before* the 6-APF chain level fix, with onset/body intact. Recorded
 `CONSIDERED & DECLINED` beside `kPlateWashAp` in `plugin/include/Reverb.h`.
 The open problem of this ticket is exactly that trade: take back the correct

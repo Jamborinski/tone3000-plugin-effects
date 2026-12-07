@@ -2,7 +2,7 @@
 // Compressor VMU type wrapper (mode 4 -- the Vari-Mu voice).
 //
 // VMU is the engine (compressor/varimu/Compressor_VariMu.h): the tube
-// 670 flux-core model with feedback detection and odd-only saturation. This
+// vari-mu flux-core model with feedback detection and odd-only saturation. This
 // file is the identity layer: it names the voice and is the include point for
 // any Vari-Mu-specific tweaks that don't belong in the shared engine.
 //

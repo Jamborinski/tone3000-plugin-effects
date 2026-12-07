@@ -24,6 +24,7 @@
 #include "KnobScale.h"
 #include "EffectParams.h"
 #include "CabinetKnobSpecs.h"
+#include "StudioDelayKnobSpecs.h"
 
 namespace {
 
@@ -171,46 +172,54 @@ TEST(StripGalleryParity, RackDelayEighteenKnobGrid) {
     EXPECT_EQ(grid[1][c].toStdString(), row2[c]) << "row 2 col " << c;
 }
 
-// The Studio Delay strip face (n = 20: trio + 17 params) pins the paramsFor
-// order the layout derives from AND the T1-T4 tap treatment: the last 4
-// slots are the tap on/off params labelled T1..T4 (Rack Delay parity). The
-// NodeView hides knobs 16-19 (the tap knobs) and rides the state on the four
-// T1-T4 toggle buttons in the HEADER row beside the mode bar -- so the
-// visible knobs are slots 0-15 and the taps never render as knob cells.
+// The Studio Delay strip face (n = 22: trio + 19 params, Wave 2B added
+// Width, Task 5 added Air) pins the paramsFor order the layout derives from
+// AND the T1-T4 tap treatment: the last 4 slots are the tap on/off params
+// labelled T1..T4 (Rack Delay parity). The NodeView hides knobs 18-21 (the
+// tap knobs) and rides the state on the four T1-T4 toggle buttons in the
+// HEADER row beside the mode bar -- so the visible knobs are slots 0-17 and
+// the taps never render as knob cells. The bottom row is re-seated in
+// NodeView rebuildStripKnobs (the studioCompressor EQ re-seat pattern): the
+// row-2 pin below lists the paramsFor slots in VISUAL order.
 TEST(StripGalleryParity, StudioDelayTapsRideTheHeaderAsT1T4) {
   auto b = itemFor("studioDelay");
   const auto knobs = stripKnobs(b);
-  ASSERT_EQ(knobs.size(), 20u) << "studioDelay strip must be trio + 17 params";
-  const char* order[20] = {
+  ASSERT_EQ(knobs.size(), 22u) << "studioDelay strip must be trio + 19 params";
+  const char* order[22] = {
       "mix", "inputGain", "outputGain", "studioDelayTimeMs",
-      "studioDelayFeedback", "studioDelaySpread", "studioDelayMod",
-      "studioDelayModRate", "studioDelayStyle", "studioDelayDucking",
-      "studioDelayTone", "studioDelayEqLow", "studioDelayDensity",
-      "studioDelayDiffSize", "studioDelayColorDrive", "studioDelayColorAge",
-      "studioDelayTapA", "studioDelayTapB", "studioDelayTapC",
-      "studioDelayTapD"};
-  for (int i = 0; i < 20; ++i)
+      "studioDelayFeedback", "studioDelaySpread", "studioDelayWidth",
+      "studioDelayMod", "studioDelayModRate", "studioDelayStyle",
+      "studioDelayDucking", "studioDelayTone", "studioDelayEqLow",
+      "studioDelayAir", "studioDelayDensity", "studioDelayDiffSize",
+      "studioDelayColorDrive", "studioDelayColorAge", "studioDelayTapA",
+      "studioDelayTapB", "studioDelayTapC", "studioDelayTapD"};
+  for (int i = 0; i < 22; ++i)
     EXPECT_EQ(knobs[static_cast<size_t>(i)].param, order[i])
         << "knob " << i << " is " << knobs[static_cast<size_t>(i)].param
         << " -- the paramsFor order the layout derives from changed";
-  // Slots 16-19 are the tap slots the header T1-T4 buttons replace: renamed
+  // Slots 18-21 are the tap slots the header T1-T4 buttons replace: renamed
   // to the Rack Delay parity labels (the help-key names studioDelayTapA..D
   // are unchanged).
   const char* tapLabels[4] = {"T1", "T2", "T3", "T4"};
   for (int i = 0; i < 4; ++i)
-    EXPECT_EQ(knobs[static_cast<size_t>(16 + i)].label.toStdString(),
+    EXPECT_EQ(knobs[static_cast<size_t>(18 + i)].label.toStdString(),
               tapLabels[i])
         << "tap slot " << i << " must be labelled " << tapLabels[i];
-  // The 16 visible knob cells (row 1 = 10, row 2 = the first 6 of row 2).
-  const char* row1[10] = {"Mix", "In", "Out", "Time", "Fb", "Width", "Mod",
-                          "ModRate", "Style", "Duck"};
-  for (int c = 0; c < 10; ++c)
+  // The 18 visible knob cells (row 1 = 9, row 2 = 9).
+  const char* row1[9] = {"Mix", "In", "Out", "Time", "Feedback",
+                         "Offset", "Width", "Mod Depth", "Mod Rate"};
+  for (int c = 0; c < 9; ++c)
     EXPECT_EQ(knobs[static_cast<size_t>(c)].label.toStdString(), row1[c])
         << "row 1 col " << c;
-  const char* row2[6] = {"EQ High", "EQ Low", "DIFF Amt", "DIFF Size",
-                         "Col Drive", "Col Age"};
-  for (int c = 0; c < 6; ++c)
-    EXPECT_EQ(knobs[static_cast<size_t>(10 + c)].label.toStdString(), row2[c])
+  // Row 2 in VISUAL order after the NodeView bottom-row re-seat: LP EQ |
+  // HP EQ | Air | Diffusion | Smear | Comp | Soft | Style | Duck -- Style/Duck
+  // (slots 9/10) move to the END of the row, Duck the last visible cell.
+  const int row2Slot[9] = {11, 12, 13, 14, 15, 16, 17, 9, 10};
+  const char* row2[9] = {"LP EQ", "HP EQ", "Air", "Diffusion",
+                         "Smear", "Comp", "Soft", "Style", "Duck"};
+  for (int c = 0; c < 9; ++c)
+    EXPECT_EQ(knobs[static_cast<size_t>(row2Slot[c])].label.toStdString(),
+              row2[c])
         << "row 2 col " << c;
 }
 
@@ -609,4 +618,212 @@ TEST(StripKnob, CabinetEveryKnobSpec) {
          e.param == "outputGain");
     checkPosition("cabinet", e, trio);
   }
+}
+
+// ---------------------------------------------------------------------------
+// m0-20261206 — the Studio Delay strip's 22-slot binding table is the single
+// source of truth (studioDelayStripSpecs, the cabinet m03636 pattern) for the
+// build (rebuildStripKnobs), the resync (updateStripKnobValues), the labels
+// and the readouts. The bug these pins guard: the build walked the re-seated
+// visual order (LP EQ | HP EQ | Air | ... | Style | Duck) while the resync
+// walked the raw paramsFor order (Style, Duck, LP EQ, ...), so every param
+// write landed its value + readout in a NEIGHBOUR's slot — "LP EQ" showed
+// Style's enum name ("PingPong"), "Style" showed Comp's percent, Air showed
+// LP EQ's 50%, and every drag snapped back when the resync rewrote the knob
+// from the wrong param.
+
+namespace {
+
+// The 22 visual slots in order: the label each knob renders AND the param it
+// writes — pinned as ONE table so label and binding can never drift apart.
+struct SdSlotPin {
+  const char* label;
+  const char* param;
+};
+const SdSlotPin kSdSlotPins[22] = {
+    {"Mix", "mix"},           {"In", "inputGain"},      {"Out", "outputGain"},
+    {"Time", "studioDelayTimeMs"},
+    {"Feedback", "studioDelayFeedback"},
+    {"Offset", "studioDelaySpread"},
+    {"Width", "studioDelayWidth"},
+    {"Mod Depth", "studioDelayMod"},
+    {"Mod Rate", "studioDelayModRate"},
+    {"LP EQ", "studioDelayTone"},
+    {"HP EQ", "studioDelayEqLow"},
+    {"Air", "studioDelayAir"},
+    {"Diffusion", "studioDelayDensity"},
+    {"Smear", "studioDelayDiffSize"},
+    {"Comp", "studioDelayColorDrive"},
+    {"Soft", "studioDelayColorAge"},
+    {"Style", "studioDelayStyle"},
+    {"Duck", "studioDelayDucking"},
+    {"T1", "studioDelayTapA"},
+    {"T2", "studioDelayTapB"},
+    {"T3", "studioDelayTapC"},
+    {"T4", "studioDelayTapD"}};
+
+// The UI-side mirror of ChainStore::setBlockParam for the studioDelay strip's
+// params: write a stored value into the ChainItem field the param names (the
+// drag-simulation write leg) — one spelling per param, same as the strip's
+// onChange lambdas capture.
+void writeSdParam(ChainItem& b, const std::string& param, double stored) {
+  if (param == "mix") b.params.mix = stored;
+  else if (param == "inputGain") b.params.inputGain = stored;
+  else if (param == "outputGain") b.params.outputGain = stored;
+  else if (param == "studioDelayTimeMs") b.studioDelayTimeMs = stored;
+  else if (param == "studioDelayFeedback") b.studioDelayFeedback = stored;
+  else if (param == "studioDelaySpread") b.studioDelaySpread = stored;
+  else if (param == "studioDelayWidth") b.studioDelayWidth = stored;
+  else if (param == "studioDelayMod") b.studioDelayMod = stored;
+  else if (param == "studioDelayModRate") b.studioDelayModRate = stored;
+  else if (param == "studioDelayTone") b.studioDelayTone = stored;
+  else if (param == "studioDelayEqLow") b.studioDelayEqLow = stored;
+  else if (param == "studioDelayAir") b.studioDelayAir = stored;
+  else if (param == "studioDelayDensity") b.studioDelayDensity = stored;
+  else if (param == "studioDelayDiffSize") b.studioDelayDiffSize = stored;
+  else if (param == "studioDelayColorDrive") b.studioDelayColorDrive = stored;
+  else if (param == "studioDelayColorAge") b.studioDelayColorAge = stored;
+  else if (param == "studioDelayStyle") b.studioDelayStyle = (int)stored;
+  else if (param == "studioDelayDucking") b.studioDelayDucking = stored;
+  else FAIL() << "writeSdParam: unknown studioDelay param '" << param << "'";
+}
+
+}  // namespace
+
+// (a) Binding-table pin: every one of the 22 slots binds the param its label
+// names, in the approved visual order (row 1: Mix..Mod Rate; row 2: LP EQ..
+// Duck; hidden taps T1-T4), every param unique, and every slot's position
+// math round-trips through the strip's own write path.
+TEST(StripKnob, StudioDelayStripSpecBindsLabelToParam) {
+  auto b = itemFor("studioDelay");
+  const auto specs = t3k::ui::studioDelayStripSpecs(b);
+  ASSERT_EQ(specs.size(), 22u) << "studioDelay strip spec must be 22 slots";
+  for (int i = 0; i < 22; ++i) {
+    EXPECT_EQ(specs[i].label.toStdString(), kSdSlotPins[i].label)
+        << "slot " << i << " label drift";
+    EXPECT_EQ(specs[i].param.toStdString(), kSdSlotPins[i].param)
+        << "slot " << i << " (" << kSdSlotPins[i].label
+        << ") binds the wrong param: '" << specs[i].param << "'";
+  }
+  for (int i = 0; i < 22; ++i)
+    for (int j = i + 1; j < 22; ++j)
+      EXPECT_NE(specs[i].param, specs[j].param)
+          << "slots " << i << " + " << j << " both bind '" << specs[i].param
+          << "' — resync would clobber one with the other";
+  for (const auto& e : specs)
+    checkPosition("studioDelay", e,
+                  e.param == "mix" || e.param == "inputGain" ||
+                      e.param == "outputGain");
+}
+
+// (b) Readout-kind pin: each slot's scale renders the RIGHT kind of readout —
+// the user-visible half of the bug ("LP EQ" showing an enum name, "Style"
+// showing a percent). Style is the only enum face (a detent NAME); Time shows
+// ms, In/Out show dB, every other visible knob shows %.
+TEST(StripKnob, StudioDelayStripSpecReadoutKinds) {
+  auto b = itemFor("studioDelay");
+  const auto specs = t3k::ui::studioDelayStripSpecs(b);
+  ASSERT_EQ(specs.size(), 22u);
+  for (int i = 0; i < 22; ++i) {
+    const float pos = stripPosition(*specs[i].scale, specs[i].raw);
+    const std::string t = specs[i].scale->format(pos).toStdString();
+    const std::string param = kSdSlotPins[i].param;
+    SCOPED_TRACE("slot " + std::to_string(i) + " (" + kSdSlotPins[i].label +
+                 " / " + param + ") reads '" + t + "'");
+    if (param == "studioDelayStyle") {
+      // The enum face: a detent NAME, never a number ("PingPong", "Single").
+      EXPECT_TRUE(t.find_first_of("0123456789") == std::string::npos)
+          << "Style must read an enum NAME, got '" << t << "'";
+    } else if (param == "studioDelayTimeMs") {
+      EXPECT_NE(t.find("ms"), std::string::npos);
+    } else if (param == "inputGain" || param == "outputGain") {
+      EXPECT_NE(t.find("dB"), std::string::npos);
+    } else if (i < 18) {
+      // Mix + the other 14 visible knobs: percent readouts.
+      EXPECT_NE(t.find('%'), std::string::npos);
+    } else {
+      // The hidden taps: On/Off, not a percent.
+      EXPECT_TRUE(t == "On" || t == "Off");
+    }
+  }
+  // The exact user symptom: with the Style enum at PingPong (the shipped
+  // chain's value) and LP EQ at 50%, the slot labelled "LP EQ" must NOT read
+  // Style's enum name.
+  b.studioDelayStyle = 3;  // PingPong
+  b.studioDelayTone = 0.5;
+  const auto specs2 = t3k::ui::studioDelayStripSpecs(b);
+  const int lpSlot = 9;  // visual slot 9 = LP EQ (studioDelayStripVisualOrder)
+  EXPECT_EQ(specs2[lpSlot].param.toStdString(), "studioDelayTone");
+  EXPECT_NE(t3k::ui::scales::studioDelayStyle()
+                .format(knobFromStored(t3k::ui::scales::studioDelayStyle(), 3.0))
+                .toStdString(),
+            specs2[lpSlot].scale->format(
+                stripPosition(*specs2[lpSlot].scale, specs2[lpSlot].raw))
+                .toStdString());
+}
+
+// (c) Drag-simulation pin — the exact user bug class: turn EVERY visible knob
+// to a new position (the knob's own onChange write path: identity ? pos :
+// knobToStored -> the param its slot names), then run the resync (the SAME
+// studioDelayStripSpecs table the real updateStripKnobValues walks) and assert
+// (1) the dragged knob's readout FOLLOWS the turn (no snap-back), and (2) no
+// other knob moved (no neighbour clobber).
+TEST(StripKnobPosition, StudioDelayDragResyncKeepsEveryKnob) {
+  auto base = itemFor("studioDelay");
+  const auto specs0 = t3k::ui::studioDelayStripSpecs(base);
+  ASSERT_EQ(specs0.size(), 22u);
+  std::vector<float> before;
+  for (const auto& e : specs0)
+    before.push_back(stripPosition(*e.scale, e.raw));
+  for (int i = 0; i < 18; ++i) {  // slots 18-21 are the hidden tap knobs
+    auto b = base;
+    const float p = 0.73f;
+    const auto specs = t3k::ui::studioDelayStripSpecs(b);
+    const bool identity =
+        (specs[i].scale == &t3k::ui::scales::percent() ||
+         specs[i].scale == &t3k::ui::scales::gainDb());
+    // The knob's onChange write leg: position -> stored -> the param the
+    // slot's LABEL names (kSdSlotPins[i].param == specs[i].param, pinned in
+    // the binding-table test above).
+    writeSdParam(b, specs[i].param.toStdString(),
+                 identity ? (double)p : knobToStored(*specs[i].scale, (double)p));
+    // The resync leg: every knob re-derived from the SAME table.
+    const auto after = t3k::ui::studioDelayStripSpecs(b);
+    for (int j = 0; j < 18; ++j) {
+      const float pos = stripPosition(*after[j].scale, after[j].raw);
+      if (j == i)
+        EXPECT_NEAR(pos, p, 0.02f)
+            << "slot " << j << " (" << kSdSlotPins[j].label
+            << ") snapped back after its own drag: " << pos << " != " << p;
+      else
+        EXPECT_FLOAT_EQ(pos, before[j])
+            << "slot " << j << " (" << kSdSlotPins[j].label
+            << ") moved when slot " << i << " (" << kSdSlotPins[i].label
+            << ") was dragged";
+    }
+  }
+}
+
+// (d) Gallery-face pin for the Air insertion: the 224px studioDelay tile
+// wires the FIRST TEN paramsFor entries by index (EffectTile numParams_ ==
+// 10 for the full face; 5 for compact). Air was INSERTED at paramsFor index
+// 10 — past the face's slice — so the face's bindings (Time..Mod Rate, Style,
+// Duck, LP EQ, HP EQ) are unshifted. If Air (or any future knob) ever lands
+// inside the first ten, this fails and the face's index-derived wiring must
+// be revisited.
+TEST(StripGalleryParity, StudioDelayGalleryFaceSliceUnshiftedByAir) {
+  auto b = itemFor("studioDelay");
+  const auto ps = paramsFor(b, false);
+  ASSERT_EQ(ps.size(), 19u) << "studioDelay paramsFor must carry 19 entries";
+  const char* face[10] = {"studioDelayTimeMs", "studioDelayFeedback",
+                          "studioDelaySpread", "studioDelayWidth",
+                          "studioDelayMod", "studioDelayModRate",
+                          "studioDelayStyle", "studioDelayDucking",
+                          "studioDelayTone", "studioDelayEqLow"};
+  for (int i = 0; i < 10; ++i)
+    EXPECT_EQ(ps[i].param.toStdString(), face[i])
+        << "gallery-face slice drift at index " << i << " (the 224px tile"
+        << " wires indices 0..9 by position)";
+  EXPECT_EQ(ps[10].param.toStdString(), "studioDelayAir")
+      << "Air must sit at index 10, past the gallery face's 10-param slice";
 }

@@ -6,10 +6,10 @@
 
 /**
  * Five-band graphic EQ for the "NAM Amp" block, always on the post-amp wet
- * path. Maps to the amp "5 band slider EQ post amp" control. Five fixed-center
- * peaking biquads (±10 dB each) plus an optional low cut and high cut, mirroring
- * the measured amp GraphicEQ7 (a 7-band ladder with 10-800 Hz low / 2-20 kHz high
- * cuts); here the ladder is reduced to 5 centers for the requested 5-slider UI.
+ * path. The block's post-amp "5 band slider EQ" control. Five fixed-center peaking biquads (±10 dB each) plus an optional
+ * low cut and high cut, mirroring a 7-band ladder with 10-800 Hz low /
+ * 2-20 kHz high cuts; here the ladder is reduced to 5 centers for the
+ * requested 5-slider UI.
  *
  * Centers: 100 / 300 / 1k / 3k / 10k Hz, Q ≈ 0.707 (one octave spacing on the
  * lower bands, matching a classic graphic-EQ feel). A band at 0 dB is inert

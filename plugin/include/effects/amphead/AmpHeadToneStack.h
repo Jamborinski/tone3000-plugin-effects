@@ -18,7 +18,7 @@
  *  with neutral fixed frequencies. A knob at 5 is flat; 10 is full boost.
  *
  *  Amp circuits (indices 1..29): the actual amp-head transfer-function
- *  topologies (Fender, Marshall, Vox, Hiwatt, Dumble, ...). Each is an LTI
+ *  topologies (the classic amp-head families). Each is an LTI
  *  filter H(s) whose coefficients depend on the three pot positions; the
  *  block bilinear-transforms the s-domain coefficients into a direct-form-II
  *  transposed IIR for real-time processing (zero latency, zero allocation).
@@ -123,7 +123,7 @@ private:
   double wd[2][kMaxOrder]{};  // one delay line per channel
   int iirOrder{0};
 
-  // Weak-knob boost: some measured pots move the response by only ~0.06-0.33 dB
+  // Weak-knob boost: some pots move the response by only ~0.06-0.33 dB
   // across the full sweep (near-dead to the ear). For each such pot we run its
   // individual deviation-from-noon as a separate (stable, low-gain) IIR and add
   // it back scaled by (K-1), amplifying ONLY that knob's contribution from 1x

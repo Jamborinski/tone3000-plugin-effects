@@ -187,6 +187,8 @@ ChainItem parseItem(const juce::var& v) {
     item.studioDelayTapC = num(v["params"], "studioDelayTapC", 0.0) >= 0.5;
     item.studioDelayTapD = num(v["params"], "studioDelayTapD", 0.0) >= 0.5;
     item.studioDelayModRate = num(v["params"], "studioDelayModRate", 0.5);
+    item.studioDelayWidth = num(v["params"], "studioDelayWidth", 0.5);
+    item.studioDelayAir = num(v["params"], "studioDelayAir", 0.0);
     // BBD Delay block controls: mode int + 0..1 fractions (ChainBlock.h
     // defaults) so the displayed knob values survive UiClock resync.
     // Parse defaults == the factory set (Time 270 ms = 0.135 @ ms(t)=t*2000,

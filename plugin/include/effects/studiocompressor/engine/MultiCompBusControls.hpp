@@ -10,7 +10,7 @@ namespace studiocomp::busLaw
 // measured changes in speed at binade boundaries on long fades; converting
 // this accumulator to double changes the audible timing. This is an empirical
 // control model, not a claim about the reference's circuit implementation.
-// Evidence and independent holdouts: docs/multi-comp-bus-fade-2026-09-08.md.
+// Evidence and independent holdouts are recorded in the tuning notes.
 inline constexpr float fadeControlMaximum = 1.25f;
 
 inline float fadeStep(double seconds, double sampleRate) noexcept

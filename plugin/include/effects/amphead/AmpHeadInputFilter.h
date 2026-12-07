@@ -6,7 +6,7 @@
 
 /**
  * Input voicing filter for the "NAM Amp" block: a two-shelf (low + high)
- * pre-filter with three presets. Maps to the amp "filter" control
+ * pre-filter with three presets. The block's "filter" control
  * (Neutral / Warm / Bright). Runs on the signal before the amp model's input
  * gain, shaping what drives the neural head.
  *

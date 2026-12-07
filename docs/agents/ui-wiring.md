@@ -91,7 +91,7 @@ The layout's `five`/`cols` flag is a SEPARATE gate — update both.
 - Mode-specific dial defaults are per-mode (`Params::defaultDialsForMode`, plus
   the `Params::type[mode]` type axis: `numTypes()`, `defaultDialsForType()`, the
   "140" chip = `compactReverbTypeName`). The plate/"140" model start was
-  rebalanced to 50 % NUTRAL (tone/size/width 0.50, decay 2000 ms = the EMT 140
+  rebalanced to 50 % NUTRAL (tone/size/width 0.50, decay 2000 ms = the plate
   reference length) on 2026-10-13 (user decision, reference-IR tuned): that is
   MODEL/SUBTYPE tuning -- permissive (any effect mode/subtype MAY carry its own
   defaults/law, keep them SEPARATE from the generic path and other modes; see

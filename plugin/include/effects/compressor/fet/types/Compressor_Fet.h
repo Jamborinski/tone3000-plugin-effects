@@ -1,7 +1,7 @@
 #pragma once
-// Compressor FET type wrapper (mode 3 -- the FET FET voice).
+// Compressor FET type wrapper (mode 3 -- the FET voice).
 //
-// FET *is* the engine (compressor/fet/Compressor_Fet.h): the faithful FET
+// FET *is* the engine (compressor/fet/Compressor_Fet.h): the faithful classic
 // four-amp sum (fast peak pair + slow RMS pair) with the true hard-knee law.
 // This file is the identity layer: it names the voice and is the include
 // point for any FET-specific tweaks that don't belong in the shared engine.

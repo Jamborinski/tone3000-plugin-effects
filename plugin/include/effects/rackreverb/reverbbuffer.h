@@ -71,7 +71,8 @@ private:
 };
 
 //------------------------------------------------------------------------
-// LinearResampler - Same as the delay line, proven working
+// LinearResampler - the proven working resampler (shared with the rack-
+// delay line), proven in production
 //------------------------------------------------------------------------
 class LinearResampler
 {
@@ -587,7 +588,7 @@ private:
 
 //------------------------------------------------------------------------
 // tone3000: HallTank - the modulated Dattorro figure-eight tank, the real
-// "Hall" mode (mode 5) diffusion stage. Ported + come from the in-house
+// "Hall" mode (mode 5) diffusion stage. Ported from the in-house
 // Dattorro tank to the engine's 24/48 kHz internal rate and float state
 // (self-contained: its own random-walk + multi-sine LFOs and the Catmull-Rom
 // read, no external DSP dependency).
@@ -1273,7 +1274,7 @@ private:
 };
 
 //------------------------------------------------------------------------
-// ReverbBuffer - Stereo reverb using the delay line's proven resampling
+// ReverbBuffer - Stereo reverb using the proven resampling
 //------------------------------------------------------------------------
 class ReverbBuffer
 {

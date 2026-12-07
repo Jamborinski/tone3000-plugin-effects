@@ -1428,7 +1428,7 @@ void runKnobGridNoClipForMode(double mode, const char* modeTag,
 
 TEST(UniModChain, ModeLevelLawPerProbe) {
   juce::Logger::setCurrentLogger(nullptr);
-  // AGENTS.md "multi-mode measured effects: level-match modes at defaults" --
+  // AGENTS.md "multi-mode effects: level-match modes at defaults" --
   // measured at the AUDIBLE surface: the in-chain render AFTER the Mix
   // blend, i.e. what the user hears. The engine-level 18.8 dB Chorus/
   // Vibrato gap is the intentional 47k/220k (~-15 dB) Vibrato divider

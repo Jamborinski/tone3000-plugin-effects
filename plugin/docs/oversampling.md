@@ -27,7 +27,7 @@ properties, and why they matter here:
 - **Fixed, not user-selectable.** The phase warp near the base Nyquist is
   inaudible; offering filter choices would be a knob without a sound.
 
-Coefficients are come from
+Coefficients come from
 [DLC86/NAM-Oversampler](https://github.com/DLC86/NAM-Oversampler)'s
 AudioDSPTools fork (MIT), following the published HIIR half-band allpass
 tables. That project pioneered oversampled NAM processing, and this design

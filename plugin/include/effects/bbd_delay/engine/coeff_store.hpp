@@ -14,7 +14,8 @@ namespace bbd {
 // Engine constants
 // ---------------------------------------------------------------------------
 
-// Base FIR prototype (256 doubles), measured from the hardware. Used ONLY to
+// Base FIR prototype (256 doubles), derived from the BBD cell behaviour.
+// Used ONLY to
 // derive the write-allpass stage gains (AllpassCoeffs); the 64-tap read FIR
 // is a proper windowed-sinc fractional-delay pair (FirCoeffs), not this lobe.
 // Sign alternates in 64-element blocks: block0 (0-63) negative,
@@ -170,7 +171,7 @@ inline double fdKernelSample(int n, double c) {
 }
 
 // The 64-tap FIR fractional-delay coefficients (P1): a proper windowed-sinc
-// fractional-delay PAIR replacing the old measured read lobe (which was a steep
+// fractional-delay PAIR replacing the old read lobe (which was a steep
 // lowpass: -12.3 dB @1 kHz, -30 dB @8 kHz -- the root cause of the
 // -30 dB/repeat echo darkness).
 //

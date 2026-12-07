@@ -24,17 +24,17 @@ path still grabs peaks — the classic parallel-compression "punch."
 - **Tube-STA:** the Retro "TRIPLE" treatment — the light leg clamps the fast
   transients while the main leg evens the body.
 
-### FET / FET (mode 3)
-Faithful FET model: always-parallel 4-amp channels (fast pair = the transient
+### FET (mode 3)
+Faithful FET-compressor model: always-parallel 4-amp channels (fast pair = the transient
 clamp, slow pair = body), odd-harmonic saturation that stays clean when quiet,
 feedback detection, and a program-dependent slow-pair ratio (up to +3 dB deeper
 on loud material). The ratio knob is **depth** (higher = deeper reduction),
 anchored on the 4:1 keeper setting.
 
-### Tube-STA / STA-level (mode 1) — replaces the old Opto
-The old generic Opto slot is now the 1956 STA-level, per the factory
-M5167 manual: a real tube (6386) gain stage whose rectifier taps the *output*
-(feedback detection, like the FET and 670). The signature is its
+### Tube-STA (mode 1) — replaces the old Opto
+The old generic Opto slot is now the 1956 STA-level tube design, per the
+factory manual: a real tube (6386) gain stage whose rectifier taps the *output*
+(feedback detection, like the FET and vari-mu). The signature is its
 **program-controlled release** — brief peaks recover on the dialed release,
 but sustained highs charge a hold that drains ~2.5× slower, so it evens a loud
 program without pumping. Ratio = depth (detent 4:1 the keeper), soft-kneed at
@@ -44,16 +44,16 @@ grows with the work (spec THD ≤1% even at 30 dB GR — "still sounds like an
 acoustic"), and it passes quiet signals clean. Defaults 50 ms / 1 s, from the
 manual's measured bands.
 
-### Opto / optical (mode 2)
+### Opto (mode 2)
 Now a gain **stage**, not an attenuator — gain reduction happens *inside* a
-saturating hot stage (the real 2A wiring), with work-driven even-harmonic
+saturating hot stage (the real optical-cell wiring), with work-driven even-harmonic
 cream, tuned to the real-unit AAM measurements, and −3 dB output trim so it
 mixes at musical level. Default attack 40 ms.
 
-### Vari-Mu / tube vari-mu (mode 4)
-A bold 670 character: feedback detection, ratio = depth rolling to a level
+### Vari-Mu (mode 4)
+A bold vari-mu character: feedback detection, ratio = depth rolling to a level
 ceiling, and odd coloration that *grows* with gain reduction (even-cancel
-stage). The release dial is the 670's time-switch range (0.04–25 s, with a
+stage). The release dial is the vari-mu time-switch range (0.04–25 s, with a
 true-seconds readout) and a program-dependent hold above the halfway.
 
 ### VCA (mode 0) — new
@@ -66,9 +66,9 @@ bus-compressor you'd expect from a true VCA.
 
 ## Under the hood
 
-- **Detector accuracy:** the 2A cell and FET slow pair now meter **power (x²)**,
+- **Detector accuracy:** the optical cell and FET slow pair now meter **power (x²)**,
   recovered to level — circuit-faithful (a photocell is driven by light ∝ power;
-  FET slow channels are rectifier + RC averages). Sustained material now sits
+  the FET slow channels are rectifier + RC averages). Sustained material now sits
   ~2–2.5 dB gentler at the same settings, and transients punch through more.
 - **Ratio direction fixed** on the soft-law modes (higher = deeper reduction).
 - Portable `std::log10` (MSVC-safe), upstream-merge playbook documented, and a

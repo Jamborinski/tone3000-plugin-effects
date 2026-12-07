@@ -10,12 +10,12 @@
  * 20-400 ms time and an optional feedback loop (fbGain 0..0.95, 0 = single
  * repeat) and no dry path. The wet is built by
  * a 24 kHz / 12-bit-dithered delay line with an 80 Hz high-pass, a 9 kHz
- * low-pass and a 1% L<->R crosstalk bleed (see WetDelayBuffer.h, vendored from
- * the MIT-licensed the upstream project). It is a send/parallel block: process()
- * REPLACES the dry in the buffer with the wet, exactly like the original, and
- * the surrounding input-gain / Mix / Out-gain machinery blends it against the
- * dry copy the chain already made. Power/bypass is the block's enabled flag +
- * wet fade, not a param.
+ * low-pass and a 1% L<->R crosstalk bleed (see WetDelayBuffer.h; MIT-licensed
+ * third-party derivations are attributed in THIRD-PARTY-NOTICES.md). It is a
+ * send/parallel block: process() REPLACES the dry in the buffer with the wet,
+ * exactly like the original, and the surrounding input-gain / Mix / Out-gain
+ * machinery blends it against the dry copy the chain already made.
+ * Power/bypass is the block's enabled flag + wet fade, not a param.
  *
  * Threading, like TapeEcho: prepare() from prepareToPlay sizes the buffer;
  * setParams() on the message thread under chainMutex maps the stored 0..1
@@ -26,7 +26,7 @@ class RackDelay {
  public:
   // The continuous rack delay time range (ms). The stored param is a 0..1
   // normalised value; setParams() maps it linearly to the ms the engine runs at.
-  // 10-1500 ms (the the classic rack delay range); the 2x button doubles the effective
+  // 10-1500 ms (the classic rack-delay range); the 2x button doubles the effective
   // time to 20-3000 ms in the DSP.
   static constexpr double kMinTimeMs = 10.0;
   static constexpr double kMaxTimeMs = 1500.0;

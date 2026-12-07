@@ -1472,13 +1472,13 @@ TEST(ConvolutionReverb, StereoIrFoldLawUnchanged) {
 
 // --- long-tail-conv-cost.md: reference long-IR fixtures + cost probes ----------
 //
-// Reference IR (vendored test/files/goldfoil-plate-5s.wav): NEVO "EMT 240
-// Gold Foil Plate 5.0s" — 9.983 s actual @ 48 kHz, 2 ch, 32-bit float
-// (the filename seconds are nominal; the ticket's "5.0 s EMT 240 = really
-// 9.98 s" is this file). At Length x4 the engine length is ~39.9 s: the
+// Reference IR (test/files/goldfoil-plate-5s.wav): a gold-foil plate
+// reference, nominal 5.0 s — 9.983 s actual @ 48 kHz, 2 ch, 32-bit float
+// (the filename seconds are nominal; the ticket records "5.0 s nominal =
+// really 9.98 s" for this file). At Length x4 the engine length is ~39.9 s: the
 // reference long-kernel config of the ticket's Definition of done.
 
-// Load the vendored reference plate into a stereo buffer (message thread).
+// Load the reference plate IR into a stereo buffer (message thread).
 juce::AudioBuffer<float> LoadGoldFoilRefIr(juce::AudioFormatReader** readerOut) {
   juce::AudioFormatManager fm;
   fm.registerBasicFormats();

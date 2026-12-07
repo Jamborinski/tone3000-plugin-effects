@@ -38,6 +38,7 @@
 #include "views/gallery/EffectParams.h"
 #include "views/gallery/KernelPlot.h"
 #include "views/nodeview/CabinetKnobSpecs.h"
+#include "views/nodeview/StudioDelayKnobSpecs.h"
 #include "widgets/ContextMenu.h"
 #include "widgets/IconButton.h"
 #include "widgets/Knob.h"
@@ -150,20 +151,23 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "clean digital comb -- flat, precise, tight repeats",
       "pitch-modulated echo -- the repeat detunes as the LFO voice wavers",
       "bucket brigade -- slow smear, tone falls as the time lengthens",
-      "BBD line + side-chain ducking on the input",
-      "fixed-point LFO + allpass smoothing -- clean, wide",
+      "crushed BBD grain + the always-on pitch glide -- the waver lives at Mod=0",
+      "four-amp FET sum in the loop -- fast clamp, pumped body, quiet passes clean",
       "4-pt wobble + exp-quant soft-clip + a bias noise floor",
-      "tape family + ducking",
+      "tape family + a deep NE570-style compander pump -- the breathing squash",
       "allpass diffusion + level follower + resonant LP",
       "resonant LP + noise-mod -- dark, smeary",
       "noise-LFO trio + soft-knee follower + extra damping",
-      "tape + gate/duck + extra allpass diffusion",
-      "ramp diffusion + ring-LP spread + mantissa sideband",
-      "resonant biquad LP -- metallic tilt",
+      "worn tape transport -- deeper wow, splice dropouts, louder hiss bed",
+      "optical cell in the loop -- slow, deep, program-dependent squeeze",
+      "chrome tape -- metallic peak + HF gloss + bias leak + asymmetric saturation",
       "variable-tap fractional delay + allpass smoothing",
       "4-section allpass phaser ladder + delay",
       "sparse noise-LFO trio -- crystalline",
-      "biquad LP + 2-state AP -- warm, tight"};
+      "biquad LP + 2-state AP -- warm, tight",
+      "triangle-LFO amplitude gate -- the repeats pulse at the Mod Rate",
+      "optical squeeze over a tape transport -- wow + core saturation + hiss bed",
+      "rate-locked 8-step gate x side-chain -- the dub/trance chop"};
   static const char* od[Overdrive::kNumModes] = {
       "Screamer 808 -- a hard, biting overdrive with a bright, lifted top",
       "Screamer 9 -- a hotter, more open screamer with mid growl",
@@ -1456,8 +1460,9 @@ void NodeView::resized() {
   // The cabinet carries a 2nd per-IR knob row (2 rows of 5 under each
   // preview, user m03184) — budget the extra row's height here.
   const int cabBand = cabStrip ? kh + 12 : 0;
-  // The StudioDelay face carries a 2nd knob row (20 knobs in 2 rows of 10,
-  // user m02102) — budget the extra row's height here (same as cabBand).
+  // The StudioDelay face carries a 2nd knob row (22 knobs in 2 rows of 9+13 —
+  // row 2 holds 9 visible knobs + the 4 hidden T1-T4 taps, user m02102) —
+  // budget the extra row's height here (same as cabBand).
   const bool sdStrip =
       selB != nullptr && selB->isEffect && selB->effectKind == "studioDelay"
       && strip_->isVisible();
@@ -2128,9 +2133,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   // cap is raised below.
   int kMaxKnobs = 12;
   if (b.isEffect && b.effectKind == "studioDelay") {
-    // StudioDelay: the full 17-knob face + the Mix/In/Out trio = 20 knobs in
-    // a 2-row strip (user m02102: "add a second row", not one long strip).
-    kMaxKnobs = 20;
+    // StudioDelay: the full 19-knob face (Wave 2B added Width; Task 5 added
+    // Air) + the Mix/In/Out trio = 22 knobs in a 2-row strip (user m02102:
+    // "add a second row", not one long strip).
+    kMaxKnobs = 22;
     st.setStudioDelayFace(true);
   } else if (b.isEffect && b.effectKind == "retroreverb") {
     // RetroReverb: 3 trio + 11 effect = 14 knobs in a 2-row strip (user
@@ -2209,6 +2215,15 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // knob (it's the header's Phase-Align button).
     kMaxKnobs = 24;
     list = cabinetKnobSpecs(b);
+  } else if (b.isEffect && b.effectKind == "studioDelay") {
+    // StudioDelay face (22 knobs, user m02102/m02210): the 2-row visual
+    // layout lives in studioDelayStripSpecs() (the cabinet m03636 pattern) —
+    // the resync path (updateStripKnobValues) iterates the SAME table, so
+    // build + resync + labels + readouts can't drift (2026-12-06: the
+    // resync walked the raw paramsFor order while this build walked the
+    // re-seated order, so "LP EQ" showed Style's enum name and every drag
+    // snapped back on the resync).
+    list = studioDelayStripSpecs(b);
   } else if (b.isEffect) {
     // Parity law (m01128): strip face == full gallery face. The trio is
     // NOT part of paramsFor — the baseline inline loop added it first.
@@ -2337,8 +2352,9 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   // so it's removed.
   // StudioDelay: the T1-T4 taps are TOGGLE BUTTONS on the HEADER row beside
   // the mode bar (the Rack Delay pattern), not knobs. Hide the 4 tap knobs
-  // (the last 4 of the 20, row-2 cells 6-9); the header layout places the
-  // buttons next to the mode bar.
+  // (the last 4 of the 22 -- in the 9-per-row grid all four wrap onto row-2
+  // columns 0-3, hidden); the header layout places the buttons next to the
+  // mode bar.
   if (b.isEffect && b.effectKind == "studioDelay") {
     const char* tapParams[4] = {"studioDelayTapA", "studioDelayTapB",
                                 "studioDelayTapC", "studioDelayTapD"};
@@ -2351,9 +2367,9 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     const bool tapOn[4] = {b.studioDelayTapA, b.studioDelayTapB,
                            b.studioDelayTapC, b.studioDelayTapD};
     for (int i = 0; i < 4; ++i) {
-      if (16 + i < (int)st.knobs().size()) {
-        st.knobs()[16 + i]->setVisible(false);  // the header button replaces it
-        st.values()[16 + i] = "";  // no leftover "Off" readout
+      if (kStudioDelayTapSlot0 + i < (int)st.knobs().size()) {
+        st.knobs()[kStudioDelayTapSlot0 + i]->setVisible(false);  // the header button replaces it
+        st.values()[kStudioDelayTapSlot0 + i] = "";  // no leftover "Off" readout
       }
       auto* btn = tapBtns[i];
       btn->setClickingTogglesState(true);
@@ -2478,6 +2494,37 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
            specs[i].scale == &scales::gainDb());
       setv(i, specs[i].scale, specs[i].raw, identity);
     }
+  } else if (b.isEffect && b.effectKind == "studioDelay") {
+    // StudioDelay face: resync EVERY knob from the SAME studioDelayStripSpecs
+    // table the build (rebuildStripKnobs) uses (the cabinet m03636 pattern).
+    // The 2026-12-06 bug: this path walked the raw paramsFor order while the
+    // build walked the re-seated visual order, so each param write landed its
+    // value + readout in a NEIGHBOUR's slot ("LP EQ" showed Style's enum
+    // name, "Style" showed a percent) and every drag snapped back when the
+    // resync rewrote the knob from the wrong param.
+    const auto specs = studioDelayStripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+    }
+    // The T1-T4 taps (slots kStudioDelayTapSlot0..21) are toggle BUTTONS on
+    // the header row (the Rack Delay pattern), not knobs (m02334) -- blank
+    // their readouts and resync the button state + label from the params.
+    // Plain "T1".."T4" label only -- the JUCE toggle-state highlight IS the
+    // active state (no ": On/Off" text).
+    for (size_t ti = kStudioDelayTapSlot0;
+         ti < (size_t)kStudioDelayStripKnobs && ti < vals.size(); ++ti)
+      vals[ti] = "";
+    juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
+    const bool on[4] = {b.studioDelayTapA, b.studioDelayTapB,
+                        b.studioDelayTapC, b.studioDelayTapD};
+    const char* tl[4] = {"T1", "T2", "T3", "T4"};
+    for (int i = 0; i < 4; ++i) {
+      tbs[i]->setToggleState(on[i], juce::dontSendNotification);
+      tbs[i]->setButtonText(tl[i]);
+    }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
     if (!noTrio) {
@@ -2511,24 +2558,6 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // knob from snapping to noon on resync (m08349).
     for (auto& p : rest)
       setv((noTrio ? 0 : 3) + i++, p.scale, p.raw, false);
-    // The StudioDelay taps (the last 4, indices 16-19) are toggle BUTTONS on
-    // the header row (the Rack Delay pattern), not knobs (m02334) -- their
-    // state is on the button, so no readout below.
-    if (b.effectKind == "studioDelay") {
-      for (size_t ti = 16; ti < 20 && ti < vals.size(); ++ti)
-        vals[ti] = "";
-      // Resync the button toggle + label from the param. Plain "T1".."T4"
-      // label only -- the JUCE toggle-state highlight IS the active state
-      // (the Rack Delay header-button look; no ": On/Off" text).
-      juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD()};
-      const bool on[4] = {b.studioDelayTapA, b.studioDelayTapB,
-                          b.studioDelayTapC, b.studioDelayTapD};
-      const char* tl[4] = {"T1", "T2", "T3", "T4"};
-      for (int i = 0; i < 4; ++i) {
-        tbs[i]->setToggleState(on[i], juce::dontSendNotification);
-        tbs[i]->setButtonText(tl[i]);
-      }
-    }
     // TapeEcho: the five H1/H2/H3/Rev/Sync toggles (same buttons as the
     // studioDelay taps + the Sync tape-specific member) resync their
     // state + text from the params.
@@ -2839,12 +2868,15 @@ void NodeView::layoutStripKnobs() {
       st.knobs()[17 + i]->setBounds(bX + i * b5, row2Y, b5, kh);  // B bottom: HP/Low/Mid/High/LP
     st.knobs()[22]->setBounds(cX, row2Y, cW, kh);             // Out
   } else if (st.studioDelayFace() && n >= 13) {
-    // StudioDelay: 20 knob slots in 2 rows of 10 (m02102). Row 1: the
-    // Mix/In/Out trio + the core + first colour knobs; row 2: the rest.
-    // The last 4 slots (the T1-T4 taps) are toggle BUTTONS on the header row
+    // StudioDelay: 22 knob slots in 2 rows of 9 + 13 (m02102; the Wave 2B
+    // Width knob and the Task-5 Air knob made it 22). Row 1: the Mix/In/Out
+    // trio + the core knobs through Mod Rate (9 slots); row 2: the re-seated
+    // EQ pair + Air + diffusion/colour pairs + Style/Duck (9 visible). The
+    // last 4 slots (the T1-T4 taps) are toggle BUTTONS on the header row
     // beside the mode bar (the Rack Delay pattern) -- hidden here, so row 2
-    // shows its 6 knobs in columns 0-5.
-    const int perRow = 10;
+    // shows its 9 knobs in columns 0-8 (the taps wrap onto row-2 columns 0-3
+    // but stay hidden, so nothing renders there).
+    const int perRow = 9;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;  // user m02210: more space between the rows
     const int avail = st.getWidth() - 28;
@@ -3375,20 +3407,22 @@ void NodeView::openModeMenu() {
     return;
   }
   if (k == "studioDelay") {
-    // The 17 modes as a 4-column family menu (same Studio Chorus family
-    // layout): Digital (Digital/HiFi/Ghost/Clarity/Quartz), Mod
-    // (Pitch/RevPitch/RichPitch/PhaserDDL), Analog (BBD/Tape/ChromeTape/
-    // Analog), Duck (PitchDuck/BBDuck/LoFi/TapeDuck). The Studio Delay mode
+    // The 20 modes as a 4-column family menu (same Studio Chorus family
+    // layout): Digital (Digital/FET/Bloom/Opto/Crystal), Motion
+    // (Pitch/Drifter/Lush/Phase/Tremolo), Analog (BBD/Tape/
+    // Shiny Tape/Analog/Opto Tape), Texture (Grain Waver/BBD Squash/LoFi/
+    // Worn Tape/Trance Gate -- the character modes, Wave 4 renamed from
+    // "Duck"). The Studio Delay mode
     // is NOT a preset loader (the handler only sets the mode), so makeItem
     // needs no extra push branch -- the plain setBlockParam is the whole
     // action. makeItem carries the explicit mode int, so the family names and
     // grouping are display-only (the mode ints never move: save compat).
     struct Family { const char* name; int modes[5]; int n; };
     static const Family families[4] = {
-        {"Digital",   {0, 4, 8, 11, 15},     5},
-        {"Mod",       {1, 7, 13, 14},        4},
-        {"Analog",    {2, 5, 12, 16},        4},
-        {"Duck",      {3, 6, 9, 10},         4},
+        {"Digital",   {0, 4, 7, 11, 15},     5},
+        {"Motion",    {1, 8, 13, 14, 17},    5},
+        {"Analog",    {2, 5, 12, 16, 18},    5},
+        {"Texture",   {3, 6, 9, 10, 19},     5},
     };
     std::vector<ContextMenu::Column> cols;
     for (const auto& fam : families) {
@@ -3424,8 +3458,8 @@ struct RetroPreset {
 };
 // The ten built-in presets: a Default (the factory knob positions) plus the
 // nine curated starters. Each is mode/program dependent — it sets the program
-// and all eleven control values. The nine starters are come from the
-// reference character list to this block's control set (the reference's
+// and all eleven control values. The nine starters are taken from the
+// reference character list and cast onto this block's control set (the reference's
 // seconds/Hz/ms units are mapped onto the 0..1 knob ranges).
 static const RetroPreset kRetroPresets[] = {
     {"Default",                0, 0.50, 0.20, 0.15, 0.50, 0.50, 0.50, 0.50, 0.25, 0.40, 0.00, 0.50},

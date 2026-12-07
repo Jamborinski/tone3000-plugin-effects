@@ -1,6 +1,6 @@
 //
 // Measured control laws of the VCA mode's reference unit (reference VCA compressor plugin,
-// campaign: the VCA reference-comparison harness in the tooling harness).
+// campaign: the VCA reference-comparison harness).
 // Parity is judged at matched knob positions, so the host parameters carry the
 // knob positions and these functions carry the device's laws. Framework-free;
 // shared by the DSP, the UI, and the tests.
@@ -258,8 +258,8 @@ inline float detectorCorrectionDb(float inputPeakDb) noexcept
 // the next three cycles). One rule reproduces all of it: the power
 // integrator's state rises by at most kDetectorRiseDbPerMs, from
 // kDetectorFloorDb, and energy beyond the limit is discarded. Fitted
-// 2026-09-11 to 28 stepped probes (the tooling harness
-// plugins/MultiComp/tests/programme_parity/vca: fit_onset_state.py): first
+// 2026-09-11 to 28 stepped probes (the VCA programme-parity
+// harness, fit_onset_state.py): first
 // cycle within 0.9 dB, the next three within 0.2 dB (previously up to 13 dB
 // and 3.8 dB), confirmed unchanged in time at 96 kHz. Steady state, release
 // and steps from a -40 dBFS pedestal are unaffected: the limit binds only
@@ -366,7 +366,7 @@ private:
 // SC FILTER: the reference's sidechain filter is an on/off switch whose
 // engaged response is a half-order tilt, roughly |H(f)| = sqrt(f / 290 Hz),
 // that levels off above ~20 kHz. Remeasured 2026-09-11 at 44.1, 48 and 96 kHz
-// (the tooling harness plugins/MultiComp/tests/programme_parity/vca: tilt_all.py,
+// (the VCA programme-parity harness: tilt_all.py,
 // tilt_rate.py): each probe tone's gain reduction on a -60 dBFS pilot is mapped
 // back to a detector level through the same unit's own SC-Off level sweep, at
 // two tone levels 12 dB apart (identical results, so the tilt is linear). The

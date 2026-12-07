@@ -119,7 +119,7 @@ inline const KnobScale& onOff() {
 // says the name (user m02421: snap to the 3 styles + show the name, not a %).
 inline const KnobScale& studioDelayStyle() {
   static const KnobScale s = [] {
-    // The FIVE real the reference delay styles (user m02502: not just Single/Stereo):
+    // The FIVE reference delay styles (user m02502: not just Single/Stereo):
     // Single (same L/R + Spread), Dual (separate DELAY L/R), Ratio (R = L *
     // ratio), PingPong (L->R->L cross feedback), Quad (multi-head tape, Taps).
     const int n = 4;  // 5 detents -> normalised 0, .25, .5, .75, 1
@@ -592,13 +592,13 @@ inline const KnobScale& compRelease() {
                                   [](double d) { return std::log(d / 20.0) / std::log(100.0); }, "ms", 0);
   return s;
 }
-// Vari-Mu (670) release: the SAME knob geometry and chain value as compRelease
-// (the 20-2000 ms "position"), but the readout/text-entry speak the 670 release
+// Vari-Mu release: the SAME knob geometry and chain value as compRelease
+// (the 20-2000 ms "position"), but the readout/text-entry speak the vari-mu release
 // ladder that Compressor::recalc() applies in Vari-Mu mode -- full travel maps
 // to 0.04 -> 25 s (tau = 0.04*(25/0.04)^p, p = (ms/1000 - 0.02)/1.98, the
 // knob halfway maps to exactly 1.0 s). The second
 // half of the knob additionally engages the slow, program-dependent hold (the
-// 670's "multiple-peak" / "sustained" positions). Display-only: the chain still
+// ladder's "multiple-peak" / "sustained" positions). Display-only: the chain still
 // stores the 20-2000 position.
 inline const KnobScale& compReleaseVariMu() {
   static const KnobScale s = [ ] {
@@ -967,7 +967,7 @@ inline const KnobScale& scRelease(int mode) {
 }
 
 // ── FET Compressor (see FetCompressor.h) ─────────────────────────────────
-// The FET compressor is an FET-class FET feedback compressor: the RATIO button
+// A FET feedback compressor: the RATIO button
 // (4:1/8:1/12:1/20:1/All) ties the threshold, the Attack/Release are 7
 // detents each, and Sag delays the DETECTOR only (zero host latency).
 // Every knob is stored 0..1 (identity storage — the engine quantises the
@@ -1013,7 +1013,7 @@ inline const KnobScale& fetThreshold() {
   return s;
 }
 
-// Attack: 7 detents (positions 1..7; the FET face has no ms readout — the
+// Attack: 7 detents (positions 1..7; the classic FET face has no ms readout — the
 // number IS the knob position). Storage 0..1 identity.
 inline const KnobScale& fetAttack() {
   static const KnobScale s = [] {
@@ -1050,7 +1050,7 @@ inline const KnobScale& fetRelease() {
   return s;
 }
 
-// Sag: 0..+10 ms detector delay (the measured −5 ms lookahead half is
+// Sag: 0..+10 ms detector delay (the lookahead half is
 // dropped — zero host latency; 0 = direct, no smoothing).
 inline const KnobScale& fetSag() {
   static const KnobScale s = [] {
@@ -2141,9 +2141,9 @@ inline const KnobScale& delayHeads() {
   return s;
 }
 
-// ---- NAM Amp (amp control chain, see effects/amphead/) -----------------
+// ---- NAM Amp (amp control chain, see effects/amphead/) --------------------
 // Graphic-EQ band gain: +-10 dB, 0 = flat (same shape as the 6-band EQ face
-// but the amp graph's narrower +-10 window).
+// but the narrower +-10 dB window).
 inline const KnobScale& ampEqDb() {
   static const KnobScale s = linear(-10.0, 10.0, "dB", 1);
   return s;

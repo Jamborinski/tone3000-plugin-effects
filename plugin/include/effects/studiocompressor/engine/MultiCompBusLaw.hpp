@@ -33,7 +33,7 @@ inline Drive nodeCorrection(const float (&x)[N], const float (&y)[N], float over
 }
 
 // The 2:1 knee has curvature that a single softplus/quadratic cannot follow.
-// Nodes to over 22 are the knee fit (docs/multi-comp-bus-knee-2026-09-09.md);
+// Nodes to over 22 are the knee fit;
 // 24..40 are refitted on near-zero-leak (0.1 ms / 0.1 s) native sweeps to
 // +90 dBFS at thresholds -15 and 0 (bus recalibration pass 2, 2026-09-10).
 inline Drive twoToOneKneeCorrection(float over) noexcept

@@ -169,6 +169,8 @@ struct ChainItem {
   bool studioDelayTapA = false, studioDelayTapB = false,
        studioDelayTapC = false, studioDelayTapD = false;
   double studioDelayModRate = 0.5;  // 0..1 -> Hz
+  double studioDelayWidth = 0.5;    // 0..1 M/S width fold (scheme (a))
+  double studioDelayAir = 0.0;      // 0..1 wet-side high-shelf sparkle (Air)
   // BBD Delay (EffectKind::BbdDelay): the analog bucket-brigade delay.
   // All params normalised 0..1 except mode (mirrors ChainBlock.h defaults;
   // house rule: these parse defaults == ChainBlock == BbdDelay::Params ==

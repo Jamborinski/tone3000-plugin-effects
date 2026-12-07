@@ -279,6 +279,8 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioDelayTapD", block.studioDelayTapD, nullptr);
       blockState.setProperty("studioDelayModRate", block.studioDelayModRate, nullptr);
       blockState.setProperty("studioDelayDcBlock", block.studioDelayDcBlock, nullptr);
+      blockState.setProperty("studioDelayWidth", block.studioDelayWidth, nullptr);
+      blockState.setProperty("studioDelayAir", block.studioDelayAir, nullptr);
       blockState.setProperty("overdriveMode", block.overdriveMode, nullptr);
       blockState.setProperty("overdriveDrive", block.overdriveDrive, nullptr);
       blockState.setProperty("overdriveTone", block.overdriveTone, nullptr);
@@ -766,6 +768,13 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioDelayModRate = juce::jlimit(0.0, 1.0,
                                               static_cast<double>(blockState.getProperty("studioDelayModRate", 0.5)));
       block.studioDelayDcBlock = static_cast<bool>(blockState.getProperty("studioDelayDcBlock", 1));
+      // Width: 0.5 (native) for saves made before the knob existed.
+      block.studioDelayWidth = juce::jlimit(0.0, 1.0,
+                                            static_cast<double>(blockState.getProperty("studioDelayWidth", 0.5)));
+      // Air: old saves carry no studioDelayAir -- the 0.0 default is the
+      // bit-identical no-shelf state (the engine's air == 0 guard).
+      block.studioDelayAir = juce::jlimit(0.0, 1.0,
+                                          static_cast<double>(blockState.getProperty("studioDelayAir", 0.0)));
       block.overdriveMode = juce::jlimit(0, Overdrive::kNumModes - 1, static_cast<int>(blockState.getProperty("overdriveMode", 0)));
       block.overdriveDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveDrive", 0.5)));
       block.overdriveTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("overdriveTone", 0.5)));
@@ -1025,7 +1034,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.fetThreshold = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetThreshold", 4.0 / 9.0)));
       block.fetAttack = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetAttack", 4.0 / 6.0)));
       block.fetRelease = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetRelease", 3.0 / 6.0)));
-      block.fetSag = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetSag", 0.0)));
+      { // dual-key: 2026-12-06 fetTimeWarp -> fetSag rename (naming-only;
+        // legacy key: pre-rename host projects / preset ChainSnapshots).
+        const double sagStored = static_cast<double>(
+            blockState.getProperty("fetSag", blockState.getProperty("fetTimeWarp", 0.0)));
+        block.fetSag = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, sagStored);
+      }
       block.fetScHp = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScHp", 0.393)));
       block.fetScLp = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetScLp", 1.0)));
       block.fetBody = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetBody", 0.5)));

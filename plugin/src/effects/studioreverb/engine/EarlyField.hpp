@@ -101,7 +101,7 @@ struct EarlyFieldConfig
     float shelfHz = 250.0f;
     // Every direct tap and reflection negative on the left and positive on the right, where a
     // direct tap otherwise draws its sign and a reflection is positive. A reference that sets its
-    // early cluster up so (reference Medium Live Room: thirteen taps a side inside 15 ms, the left
+    // early cluster up so (a medium live-room program: thirteen taps a side inside 15 ms, the left
     // ones negative, the right ones positive) has its lows in opposite phase for as long as the
     // cluster lasts and louder than taps of mixed sign would make them, with its highs as
     // uncorrelated as ever: same-sign taps add up below the frequency their spread allows.

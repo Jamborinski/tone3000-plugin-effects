@@ -230,14 +230,14 @@ TEST(OverdriveTest, LevelScalesOutput) {
 // to a pedal's constants (driveMax / outGain / tone) that shifts its character
 // is caught. Measured 2026-11-22 at drive=0.7, tone=0.5, level=0.5, 196 Hz
 // sine, 48 kHz — the per-pedal peaks are distinct (the two near-twin pairs,
-// TS-808/TS-9 and Fuzz Face/Big Fuzz, are differentiated by outGain + toneLo).
+// the screamer pair and the fuzz pair, are differentiated by outGain + toneLo).
 TEST(OverdriveTest, SonicProbeBaseline) {
   const auto in = sine(0.5f, 196.0f, 8192);
   // Pinned crest factors (peak/RMS) at drive=0.7, tone=0.5, level=0.5, 196 Hz,
   // 48 kHz (with the +12 dBu internal feed). LOWER crest = more driven/squashed.
   // The per-mode TONE STACK (the measured tone-control curve) now dominates the
   // crest for the tone-active modes: the HF-boosting pedals (808/9/SD-1) and the
-  // LF-cut/HF-boost tilts (DS-1, Big Fuzz) get a higher crest, while the no-tone
+  // LF-cut/HF-boost tilts (the steep drive, the big fuzz) get a higher crest, while the no-tone
   // modes (MXR Distortion, Fuzz Face, Treble Boost) are unchanged.
   const double crest[Overdrive::kNumModes] = {
       1.1325,  // Screamer 808 (tone stack: high shelf 800 Hz)

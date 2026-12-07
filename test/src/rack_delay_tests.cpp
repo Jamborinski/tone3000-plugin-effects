@@ -1317,7 +1317,7 @@ TEST(RackDelayTest, FullProcessorLoadedNonDefaultFeedbackRepeatsOnBoot) {
   EXPECT_LT(gen2, gen1) << "feedback generation should be attenuated";
 }
 
-// --- the classic rack delay parity: 2x button, 48k line rate, triangle modulation ----------
+// --- rack lo-fi parity: 2x button, 48k line rate, triangle modulation -------
 
 namespace {
 

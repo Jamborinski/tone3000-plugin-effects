@@ -1,5 +1,5 @@
 # Ticket — Reverb: larger-budget engine/modes (quality uplift, pass 1)
-# (pass 2 = Dattorro plate / Lexicon FIB algorithms; this ticket = the current engine's ceiling)
+# (pass 2 = Dattorro plate / classic FIB algorithms; this ticket = the current engine's ceiling)
 
 Status: **IN PROGRESS** (2026-10-16) — P0 done (ceiling pinned + guard + docs re-pinned); P1 next.
 Pass 1 of the reverb quality work. The user-set budget law (below) is the
@@ -71,12 +71,12 @@ measurably large quality gain. The acceptance criterion is **the quality
 table** (P4), not a vibes pass.
 
 ## What is NOT in scope for this pass
-- **Dattorro plate / Lexicon-style FIB** algorithms. Pass 2. The current
+- **Dattorro plate / classic FIB** algorithms. Pass 2. The current
   modes stay as-is in *architecture* (combs + allpass); their parameters,
   tap structures, depth, and spread may change.
 - **New modes** (e.g. a "Digital FIB" or "Plate FIB"). Pass 2.
 - **The "Digital" reverb mode's type-cycle** — the user's plan is to move
-  the old FIB modes into "Digital" as cyclable types and add new FIB/Lexicon
+  the old FIB modes into "Digital" as cyclable types and add new FIB-variant
   modes. That is pass 2.
 - **Delay modes** — the budget law also governs them (the user's sentence
   covers "reverb/delay"), but this ticket is reverb-only. A companion delay
@@ -95,57 +95,46 @@ ir-reverb-training.md`). Every reference listed here should be *used* to A/B
 the mode (the convolved IR is the "what good sounds like" model; the mode's
 output is measured against it and against the prior guard numbers).
 
-**Bricasti M7 (32-bit 96 kHz, Audiosteps release)** — the quality targets for
+**The reference chamber/plate IR set (32-bit 96 kHz)** — the quality targets for
 each mode:
-- **Plate:** `/mnt/c/Impulse Responses/Convolution Reverb IRs/Audiosteps/
-  Bricasti M7 Impulse Responses by Audiosteps/32Bit 96kHz/Plates/*`
-- **Room:** `/mnt/c/Impulse Responses/Convolution Reverb IRs/Audiosteps/
-  Bricasti M7 Impulse Responses by Audiosteps/32Bit 96kHz/Rooms/*`
+- **Plate:** the reference set's `32Bit 96kHz/Plates/*` directory
+- **Room:** the reference set's `32Bit 96kHz/Rooms/*` directory
 - **Chamber:** `.../Chamber/*` (single "Chamber" directory)
 - **Hall:** `.../Halls/*`
-- The Bricasti set is the **plate/room/chamber/hall reference** for this
-  pass. The existing EMT 140 family (Nevo, 0.5–4.5 s, 2.0 s as the
+- The reference set is the **plate/room/chamber/hall reference** for this
+  pass. The existing plate-reference family (0.5–4.5 s, 2.0 s as the
   "140" chip law pin) stays the **plate family pin** (it is what
   `kMaxDecayMsByMode[2] = 2500` was tuned against and what P5 stereo pin
-  was re-pinned to in the last closeout). The Bricasti plates are the
-  quality target — we do not *move the "140" pin* to Bricasti; we add a
-  separate Bricasti pin as a cross-model check (same role P2 had in the
-  plate pass: "the model is plate-general, not EMT-140-specific").
+  was re-pinned to in the last closeout). The reference plates are the
+  quality target — we do not *move the "140" pin* to the reference set; we
+  add a separate reference-set pin as a cross-model check (same role P2 had
+  in the plate pass: "the model is plate-general, not single-plate-specific").
 
 **Spring:** the user gave four spring reference sets:
-- Nevo Studios **BX20** (a spring): `/mnt/c/Impulse Responses/Convolution
-  Reverb IRs/Nevo Studios/Nevo Plates & Springs/Nevo Studios - Plates &
-  Springs - WAV/Nevo BX20 - Spring/*`
-- **Nevo AKG BX15** (a spring): `.../Nevo AKG BX15/IR - WAV/NEVO - AKG BX15/*`
-- **Cupwise Spring Reverbs** (only the **demeter RV1 HPoff** files, 96 kHz):
-  `/mnt/c/Impulse Responses/Convolution Reverb IRs/Cupwise/Spring Reverbs/
-  96khz/*` (filter to RV1 HPoff)
-- **PastToFuture Fender 1964 Super Reverb** (the **non-tape** ones — the user
+- **BX20** (a spring): the reference collection's BX20 spring directory
+- **BX15** (a spring): the reference collection's BX15 spring directory
+- **RV1 HPoff** springs (96 kHz): the reference collection's RV1 spring
+  directory (filter to the HPoff files)
+- **1964 silverface spring** (the **non-tape** ones — the user
   explicitly excluded the tape ones; we want the spring itself, not the
-  tape delay): `/mnt/c/Impulse Responses/Convolution Reverb IRs/Past to
-  Future Reverbs/PastToFutureReverbs Fender 1964 Super Reverb Spring!
-  Impulse Responses (IRs) WAV/*`
+  tape delay): the reference collection's silverface spring directory
   (filter out files with "Tape" in the name)
 
 **Digital** (for cross-check): the Digital mode is currently a
 FIB/sine-based structure. There is no external "digital" IR reference in the
-user's list; we use the Bricatti chambers + a Nevo plate as a generic
+user's list; we use the reference chambers + a reference plate as a generic
 "diffused, non-specific" comparison (and accept the Digital pin remains
 mode-specific, as today).
 
-**Digital-reverb design lexicon (gold standard) — Valhalla DSP "Getting
-Started With Reverb Design"** (user-identified, 2026-10-16): closed-source
-Valhalla units (Room/Abyss/Shimmer) define the *quality target* for the
-pass-2 FIB/plate structures exactly as the Bricasti IRs define the acoustic
+**Digital-reverb design lexicon (gold standard) — the reference vendor's
+"Getting Started With Reverb Design" series** (user-identified, 2026-10-16):
+closed-source reference units define the *quality target* for the pass-2
+FIB/plate structures exactly as the reference IRs define the acoustic
 target; the series also carries the canonical paper list (Schroeder '62,
 Gerzon '71/'72, Moorer '79, Stautner & Puckette '82, Jot & Chaigne '91,
-Gardner '92, Dattorro '97) that the pass-2 Plate FIB / Lexicon FIB carve-out
-builds on:
-- Part 1 — Dev Environments: https://valhalladsp.com/2021/09/20/getting-started-with-reverb-design-part-1-dev-environments/
-- Part 2 — The Best Papers: https://valhalladsp.com/2021/09/22/getting-started-with-reverb-design-part-2-the-foundations/
-- Part 3 — Online Resources: https://valhalladsp.com/2021/09/23/getting-started-with-reverb-design-part-3-online-resources/
-- ValhallaRoom: Early Reflections vs Early Energy: https://valhalladsp.com/2011/05/04/valhallaroom-early-reflections-versus-early-energy/
-- ValhallaRoom: The Late controls: https://valhalladsp.com/2011/05/18/valhallaroom-the-late-controls/
+Gardner '92, Dattorro '97) that the pass-2 Plate FIB / classic FIB carve-out
+builds on. (The series' URL list was dropped in the 2026-12 origin scrub —
+the paper list above is the durable content.)
 
 Open-source **rack-style reference implementations** (idea-level only per the
 clean-room rule; Dattrello's 1997 allpass-loop is the pass-2 anchor):
@@ -164,7 +153,7 @@ split as the two cheapest structural upgrades.
    **The nominal ceiling = the ~6 s measurement** (user, 2026-10-16: "really
    it's 6s"). **Spring's ceiling = 2× that** (user's "twice as much" — see
    the budget law above). A suitable 6 s (±10 %) stereo IR must be pulled
-   from the reference list below or the Nevo/Bricatti families if none is in
+   from the reference list below or the reference families if none is in
    range (a 5 s + 6 s pair is still measured; only the 6 s one becomes the
    per-mode gate).
 2. Measure each current reverb mode's CPU (plate, spring, room, chamber, hall,
@@ -186,8 +175,8 @@ split as the two cheapest structural upgrades.
 ### P1 — Per-mode quality table (baseline)
 For each of the six modes, at 50 % dials, width 1.0, decay = the mode's own
 cap (plate/spring 2500 ms, room/chamber/hall 3000 ms default, digital the
-mode's default), **measure against both the EMT 140 family (existing pin) and
-the Bricatti set for the mode** (or the spring set for spring). Metrics per
+mode's default), **measure against both the plate reference family (existing pin) and
+the reference set for the mode** (or the spring set for spring). Metrics per
 `docs/agents/ir-reverb-training.md` Step 3/4 (the existing protocol), plus:
 - **Density** (the "fullness" metric — RMS of the tail region vs a short
   window; the user's "large performance increase" language implies we are
@@ -203,7 +192,7 @@ Record the table in the ticket. This is the "before" state for A/B.
 ### P2 — Per-mode structural upgrades (within the ceiling)
 For each mode in turn (the order the user listed — plate first, then spring,
 room/chamber/hall, digital last):
-1. **Plate** (the "140" law is the anchor; the Bricatti plates are the
+1. **Plate** (the "140" law is the anchor; the reference plates are the
    quality target). The mode's current structure is a comb + allpass with
    a 2500 ms decay cap. With the new budget, we can:
    - Widen the tap spread (the existing `kMaxWidthSpread = 0.05` → more).
@@ -211,10 +200,10 @@ room/chamber/hall, digital last):
    - Extend the delay-tail depths (the existing depths → deeper).
    - Add more modulated taps (the current 4 taps in the shared Mod chorus
      layer are the R2 contract; the mode's own comb taps may be more numerous).
-   - The "140" law (longer = darker; the direction the EMT 140 family itself
-     measures) stays as a **law**: the new plate must still measure that
-     direction. The Bricatti plates are the **shape target** — we do not
-     *change* the "140" law; we *get closer to* it and *cross-check* the Bricatti.
+   - The "140" law (longer = darker; the direction the plate reference family
+     itself measures) stays as a **law**: the new plate must still measure that
+     direction. The reference plates are the **shape target** — we do not
+     *change* the "140" law; we *get closer to* it and *cross-check* the reference set.
    Each change is A/B'd against the P1 table AND against the existing guard
    suite (DspTests), and the change lands only if the mode's CPU is ≤ the
    new ceiling **and** the quality table improves (or holds) **and** the
@@ -223,11 +212,11 @@ room/chamber/hall, digital last):
 2. **Spring** (the spring set is the reference): same pattern. The spring's
    "metallic build-up" law (the onset cap, the existing pin) stays as a
    law; the spring reference set is the shape target.
-3. **Room / Chamber / Hall** (the Bricatti set is the reference): same
+3. **Room / Chamber / Hall** (the reference set is THE reference): same
    pattern. The existing room/chamber/hall structure (no width read today,
-   the existing pin) is the anchor; the Bricatti reference is the shape
+   the existing pin) is the anchor; the reference set is the shape
    target.
-4. **Digital** (FIB-based, the existing pin is the law): the Bricatti chamber
+4. **Digital** (FIB-based, the existing pin is the law): the reference chamber
    is a generic "diffused" comparison. The Digital-specific FIB law stays as
    a law.
 
@@ -294,10 +283,10 @@ in pass 1.
   may cost, not lowering what the convolver may cost (see the budget law
   above).
 - **The "140" law, the spring onset cap, and the other per-mode laws in
-  `docs/agents/dsp-invariants.md`** stay as laws. The Bricatti / spring set
+  `docs/agents/dsp-invariants.md`** stay as laws. The reference / spring set
   is the *shape target*; the law is the *direction* we must still measure.
 - **Clean-room.** No third-party code, constants, or tuned numbers from a
-  non-clean-room source. The Bricatti / Nevo spring IRs are **reference
+  non-clean-room source. The reference / spring IRs are **reference
   data** (we convolve them through our own convolver, we do not copy them
   into the mode's structure). The mode's *structure* (tap counts, depths,
   spreads) is OURS, tuned to the reference's *shape*, not derived from the
@@ -310,7 +299,7 @@ in pass 1.
   `ReverbCeiling`, 4 tests green). Environment: AMD Ryzen 9 9950X3D, GCC-16
   O3 Release, 48 kHz, mono drive, 128 blk, convolver 600-block OLA warm,
   256 timed `process()` calls after 64-block engine warm.
-  - convolver @ **Fat Plate 15.wav (5.95 s, Bricasti 32-bit 96 kHz stereo)**:
+  - convolver @ **Fat Plate 15.wav (5.95 s, reference 32-bit 96 kHz stereo)**:
     **avg 22.94 us/block**, p95 18.35 us, max 388.3 us, 0 over 1 ms
   - convolver @ Small Wooden 12.wav (4.80 s): avg 22.93 us/block — the engine
     pads to a segment power-of-two, so both lengths pad to the same shape →
@@ -330,9 +319,9 @@ in pass 1.
   `kMaxDecayMsByMode[6] = {2500 (plate), 2500 (spring), 2000 (room),
   3000 (chamber), 3500 (hall), 2750 (digital)}` (`plugin/include/Reverb.h`).
   P1/P2 run at the REAL per-mode caps.
-- **Spring reference note:** "Nevo AKG BX15" at the stated path does not
-  exist on disk (verified 2026-10-16); spring set = BX20 (Nevo) + RV1 HPoff
-  (Cupwise) + Fender 1964 Super Reverb non-tape (PastToFuture).
+- **Spring reference note:** the "BX15" set at the stated path does not
+  exist on disk (verified 2026-10-16); spring set = BX20 + RV1 HPoff
+  + the 1964 silverface non-tape spring.
 - **P1 — six-mode baseline table** (`test/src/reverb_quality_p1_tests.cpp`,
   `ReverbQuality.TableBaseline_SixModes`, green). Convention: mode side peak-
   normalised click render, metrics per the ticket table (fullness = sum-abs,
@@ -359,7 +348,7 @@ in pass 1.
   (click, peak-normalised; reference Fat Plate 15: t1000 −55 / t2000 −70 dB
   rel): fullness 27.2 → 32.5 (+19 %), comb(0.3–0.8 s) 35.8 → 34.8,
   comb(1.15–1.8 s) 18.7 → 17.6, t1000 −52.6 → −50.0, t2000 −66.5 → −60.9 —
-  inside the Bricasti plate family (the 2000 ms dial now lands at the
+  inside the reference plate family (the 2000 ms dial now lands at the
   ref's OWN 1.0 s level; lift 1.20 measured at t2000 −52.8 = overshoot,
   DECLINED; lift ≥1.25 saturates/unstable, DECLINED). CPU 3.42 us ✓ (cap
   23). Guards re-pinned (user-authorized, m00341/m00376/m00381 leeway):
@@ -393,7 +382,7 @@ in pass 1.
   **zero added CPU**). Probe: `test/src/room_probe_tmp.cpp` (suite
   `RoomProbe` — WashRefSweep, WashRefFineLaw, LiftSweep, EarlyFieldSweep,
   ToneSweepAndCombo, DecaySweepShippedNorm, RefAndDecaySweep). Hunt:
-  the fullness deficit vs Studio C (Bricasti M7 ref, the P1 row) is a FLAT
+  the fullness deficit vs Studio C (the reference set, the P1 row) is a FLAT
   **6.7 dB sustained-wash level floor** (600–2400 ms: mode −10.0 vs ref
   −3.3 dB/peak), with the early field 4.6 dB under (−56.1 vs −51.5), late-click
   within 3 dB (−88.1 vs −85.0) and tone440 2–6 dB darker than ref (−23.7 vs
@@ -449,8 +438,8 @@ in pass 1.
 - `docs/tickets/tape-delay-draft.md` — the companion DELAY pass (the budget
   law also governs delay).
 - `docs/tickets/plate-140-final-training-pass.md` — the existing plate pass
-  (the "140" law + EMT 140 family pin; this ticket is **not** a re-do of that
-  pass, it is the **budget-quality** pass that uses the Bricatti set as the
+  (the "140" law + plate reference family pin; this ticket is **not** a re-do of that
+  pass, it is the **budget-quality** pass that uses the reference set as the
   shape target and the new ceiling as the budget).
 - `docs/tickets/complete/reverb-dry-mod-width-swing.md` — R1 Dry, R2 Mod,
   R3 Width (all shipped 2026-10-13–16; this ticket is **not** a re-do of
@@ -467,9 +456,9 @@ in pass 1.
   (the user: "a higher budget, lets say twice as much" — the Spring tier is
   "convolver @ ~12 s" or equivalently 2× the per-mode µs number). Spring
   remains zero-latency.
-- **D3 (Digital shape target):** confirmed — the **Bricatti Chamber** IR set
-  is the Digital mode's generic "diffused" comparison (the user: "the
-  bricasti works").
+- **D3 (Digital shape target):** confirmed — the **reference Chamber** IR set
+  is the Digital mode's generic "diffused" comparison (the user endorsed
+  the reference chamber set).
 - **D4 (delay companion):** the delay ticket is written **after this one
   ships** (the user: "write the delay ticket after this next one as I'm sure
   we will learn some things along the way") — the reverb pass's P0 table,
@@ -513,7 +502,7 @@ in pass 1.
   no true digital IR in the user's list): full 56593 vs 57600, tone440
   -24.1 vs -14.7, combPk 64.4 vs 17.7 -- the Digital/FIB structure is
   explicitly pass-2 territory (ticket "What is NOT in scope": the old FIB
-  modes moving into Digital as cyclable types + new FIB/Lexicon modes;
+  modes moving into Digital as cyclable types + new FIB-variant modes;
   `DAT` is the m00398 type placeholder that "will sound like PLT" later).
   No change this pass.
 - **P3 — CPU + guard table (post-hunt).** All four shipped/declined modes

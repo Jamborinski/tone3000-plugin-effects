@@ -295,7 +295,7 @@ TEST(DelayTest, LaneHintRunsTheStereoSideFormula) {
 
 // ---------------------------------------------------------------------------
 // Delay scaffold (the five-mode set; design + provenance in
-// plugin/docs/delay-modes.md): the variable-tap identity path (an integer tap
+// research/delay-modes.md): the variable-tap identity path (an integer tap
 // reads exactly what the pre-scaffold comb read) and the neutral-mode bit
 // identity -- the guardrail keeping every mode engine from silently shifting
 // the Digital body.
@@ -852,7 +852,7 @@ TEST(DelayTest, TapeClusterStartsEarlier) {
 // BBD (Chip 0, the law's floor) is still coloured -- never the Digital body.
 // Chip then adds vintage on top: it darkens the whole law, soft-clips the
 // loop (drive), and adds per-pass loss ("time buys loss"). Design +
-// provenance: plugin/docs/delay-modes.md ticket 4.
+// provenance: research/delay-modes.md ticket 4.
 // ---------------------------------------------------------------------------
 
 // Steady-state wet amplitude of a `freqHz` tone at `timeMs` / fb / chip.
@@ -2580,8 +2580,8 @@ TEST(CompressorTest, VcaTracksEnergyNotSpikes) {
 }
 
 TEST(CompressorTest, OpticalCellTracksEnergyNotSpikes) {
-  // The 2A cell is a POWER meter (light intensity ∝ signal power, x²) -- this
-  // is what makes the real optical forgiving of transients and solid on the
+  // The optical cell is a POWER meter (light intensity ∝ signal power, x²) -- this
+  // is what makes a real optical compressor forgiving of transients and solid on the
   // body: the SAME peak delivered as sparse bursts (10% duty) carries a tenth
   // of the energy, so the cell must charge far less and the burst must pass
   // clearly hotter than the identical-level continuous tone. A peak-follower
@@ -2621,7 +2621,7 @@ TEST(CompressorTest, OpticalCellTracksEnergyNotSpikes) {
   };
   const double cont = avgPassRatio(true);
   const double burst = avgPassRatio(false);
-  // The 2A's STAGE model (+6 dB makeup then a soft-clip shoulder) damps the
+  // The cell's STAGE model (+6 dB makeup then a soft-clip shoulder) damps the
   // net level contrast, so assert the SIGN and a robust floor here, not a big
   // margin. Measured: cont ~0.62, burst ~0.70 (burst/cont ~1.14). A pure
   // peak-follower cell would read the burst at nearly the same level as the
@@ -2630,7 +2630,7 @@ TEST(CompressorTest, OpticalCellTracksEnergyNotSpikes) {
   EXPECT_LT(cont, 0.9) << "a continuous tone this hot must be clearly reduced";
   EXPECT_GT(burst, 1.05 * cont)
       << "same peaks, a tenth of the energy, must be attenuated less -- "
-         "the 2A cell is a power (x²) meter; it tracks energy, not sample spikes";
+         "the optical cell is a power (x²) meter; it tracks energy, not sample spikes";
 }
 
 TEST(CompressorTest, VcaThresholdSitsAtSineEngagement) {
@@ -2756,7 +2756,7 @@ TEST(CompressorTest, ToneAddsOrCutsTreble) {
 
 
 TEST(CompressorTest, FiveModesWithNamesAndDefaults) {
-  // The bold-tier expansion added Opto as the 3rd mode; confirm the count,
+  // The bold-tier expansion added the Opto mode as the 3rd mode; confirm the count,
   // the names, and that every mode carries a sensible characteristic A/R.
   ASSERT_EQ(Compressor::kNumModes, 5);
   EXPECT_EQ(Compressor::modeName(0).toStdString(), "VCA");
@@ -2898,9 +2898,9 @@ TEST(CompressorTest, FetSlowDialClampsTransientsOnlyPartially) {
   // full-settled GR.
   EXPECT_LT(attPulse, 0.95) << "attPulse=" << attPulse
       << " -- a slow single-leg would let the ~0.7 ms pulse through (>0.98)";
-  // Transient-vs-body contrast. NOTE: the FET is a FEEDBACK detector (see
+  // Transient-vs-body contrast. NOTE: this FET design is a FEEDBACK detector (see
   // (a) below) -- feedback lifts GR the deeper it is, so a feedback 2-pair FET
-  // has LESS single-hit punch contrast than a feed-forward one. The real FET's
+  // has LESS single-hit punch contrast than a feed-forward one. The real circuit's
   // punch comes from fast time constants + fast release (pumping) + high ratio,
   // none of which feedback changes. So we require clear (not feed-forward-max)
   // contrast: transient still plainly above the settled body.
@@ -3002,7 +3002,7 @@ TEST(CompressorTest, FetPunchOpensTheSlowPair) {
 
 
 TEST(CompressorTest, OpticalCellColorationMatchesMeasurements) {
-  // Opto is a GAIN STAGE wired like the real 2A (GR inside the stage drive) and its
+  // Opto is a GAIN STAGE wired like the real optical cell (GR inside the stage drive) and its
   // coloration is tuned to REAL-UNIT MEASUREMENTS (Moore, AAM: 6 LA-2As measured during
   // gain reduction): THD ~0.8-4.2%; the THIRD harmonic dominates everywhere, 10-37 dB
   // above the 2nd; the 2nd is low; droop on the fundamental is mild. Quiet material
@@ -3031,7 +3031,7 @@ TEST(CompressorTest, OpticalCellColorationMatchesMeasurements) {
     return { harm(o, n0, WN, 200.0), harm(o, n0, WN, 400.0), harm(o, n0, WN, 600.0) };
   };
   // a) QUIET: a quiet signal stays below the stage knee -> clean passthrough
-  //    (quiet-in / clean-out is the 2A property -- a LOUD signal always drives
+  //    (quiet-in / clean-out is the optical-cell property -- a LOUD signal always drives
   //    the hot stage and always carries coloration, compressed or not)
   { Compressor c; c.prepare(kFs);
     Compressor::Params p; p.mode = 2; p.thresholdDb = 6.0;   // no GR at all
@@ -3067,12 +3067,12 @@ TEST(CompressorTest, OpticalCellColorationMatchesMeasurements) {
     EXPECT_LT(std::fabs(hot), 3.0f) << "Opto must soften peaks, not pass them through";
   }
   // e) the defaults carry each unit's MEASURED timing. Opto (mode 2): the
-  //    real-2A optical attack (measured 33-81 ms on real units, mean ~53) and
+  //    real optical-cell attack (measured 33-81 ms on real units, mean ~53) and
   //    release in the measured 0.45-1.7 s cell recovery. Tube-STA (mode 1): the
   //    STA-level's 25-75 ms attack band and its short-peak recovery window
   //    (the sustained tail is the program hold, always on). Each unit is pinned
   //    to its OWN band; cross-mode ordering no longer has an anchor since mode 1
-  //    is no longer a fast 'sibling' of the 2A.
+  //    is no longer a fast 'sibling' of the optical cell.
   { double a2 = 0.0, r2 = 0.0, a1 = 0.0, r1 = 0.0;
     EXPECT_TRUE(Compressor::defaultTimingForMode(1, a1, r1));
     EXPECT_GE(a1, 25.0) << "Tube-STA default attack in the manual's 25-75 ms band";
@@ -4794,8 +4794,8 @@ TEST(RoomTest, IsLiveAndBounded) {
 
 // TEMP probe 2: threshold response of the stage model.
 
-// --- FET FET fidelity (Moore "All Buttons In" study) --------------------
-// Two additions over the 4-amp sum: (a) the FET is a FEEDBACK detector
+// --- FET fidelity (Moore "All Buttons In" study) -------------------------
+// Two additions over the 4-amp sum: (a) the classic is a FEEDBACK detector
 // (taps the already-compressed audio) and (b) its ratio is program-dependent
 // -- "the ratio will always increase a bit after the transient" for held
 // body (transients stay at the selected ratio).
@@ -4870,7 +4870,7 @@ TEST(CompressorTest, FetProgramDependentRatioIsDeeperOnHeldBody) {
 //       short-peak recovery 0.75-1.65 s vs sustained 2.35-3.75 s, ~2.5-3x) --
 //       "evens a loud program without pumping";
 //   (c) a MILD warmth that grows with the work, distinctly lighter than the
-//       670/FET odd crunch (spec THD <=1% at 0-30 dB GR; "still sounds
+//       vari-mu/FET odd crunch (spec THD <=1% at 0-30 dB GR; "still sounds
 //       like an acoustic").
 
 // (a) the rectifier taps the already-compressed output, not the input.
@@ -4999,15 +4999,15 @@ TEST(CompressorTest, TubeStaColorIsMildAndEvenLeaning) {
 // paper (Raffensperger et al., DAFX-12, "A Fairchild 670 Audio Limiter for
 // Live-Sound").  NOT a tube/vacuum-circuit simulation — the recognisable
 // behaviour:
-//   * peak detector with the 670's documented detector bass-roll (shared
+//   * peak detector with the paper's documented detector bass-roll (shared
 //     side-chain HPF); continuous soft transfer, NO hard knee;
 //   * RATIO = DEPTH: transparent at 1:1, plateaus at a CEILING once working
 //     hard (a limiter, not an over-compressor);
-//   * feedback detection (the 670's side chain rides on the OUTPUT);
+//   * feedback detection (the unit's side chain rides on the OUTPUT);
 //   * fast attack (0.2 ms default) catches transients: a burst punches through,
 //     a held body is pushed deep (program-dependent behaviour);
 //   * long, program-dependent release (0.04 -> 25 s ladder with a slow hold term,
-//     like the 670's slow multiple-peak / sustained positions);
+//     like the classic slow multiple-peak / sustained positions);
 //   * work-driven push-pull (ODD-only) colouration: the THIRD harmonic grows
 //     with the gain reduction — the signature 670 crunch, 2nd near silence;
 //   * PUNCH: parallel half-depth light leg, same colour, 50/50 blend.
@@ -5043,7 +5043,7 @@ auto make670 = [](double thrDb, double ratio, bool punch) {
 };
 
 TEST(CompressorTest, VariMu670DefaultSitsBelowProgramHalf) {
-  // The release slider is the 670's time switch: exact Compressor::recalc ladder
+  // The release slider is the vari-mu time switch: exact Compressor::recalc ladder
   // (0.04 -> 25 s; the knob halfway maps to 1.0 s), program-dependent hold only
   // above that halfway position. The factory start-point must live in the plain
   // time-constant region -- a fast limiter, NOT the slow program tails -- so
@@ -5103,7 +5103,7 @@ TEST(CompressorTest, VariMu670OddColorTransientAndPunch) {
     EXPECT_GT(h20[2], h20[1]) << "deep-working 670 still third-dominant";
     const double d3p4 = 100.0 * h4[2] / h4[0], d3p20 = 100.0 * h20[2] / h20[0];
     EXPECT_GT(d3p4, 1.0) << "the crunch is PRESENT when working (paper: D3 -21..-14 dB)";
-    EXPECT_GE(d3p20, d3p4) << "the 3rd harmonic must GROW with the gain reduction (the 670's signature)"; }
+    EXPECT_GE(d3p20, d3p4) << "the 3rd harmonic must GROW with the gain reduction (the vari-mu signature)"; }
   // FAST ATTACK: a transient bursts through; a held body is pushed deep
   { Compressor c = make670(-18.0, 8.0, false);
     juce::AudioBuffer<float> burst = tone670(1.0, 1500);   // 31 ms: release can't bite yet
@@ -5135,7 +5135,7 @@ TEST(CompressorTest, ClipLawIsExactAtNoonCleanAtZeroMonotonic) {
 }
 
 TEST(CompressorTest, ClipDepthIsAffineInTheKnobInEveryBoldMode) {
-  // Behavior pin, every colorizing mode (STA/2A/670/FET): the depth law
+  // Behavior pin, every colorizing mode (STA/Opto/VM/FET): the depth law
   //   out(amt) = clean + amt * (normal - clean)
   // is EXACTLY affine in CLIP, and the rest of the chain (makeup, tone, SC)
   // is LTI and clip-independent, so after settling the steady windows obey,
@@ -5247,7 +5247,7 @@ TEST(CompressorTest, ClipKneeSelectionDefaultsAreNoon) {
 }
 
 // =================== PHYSICAL STAGES -- flux + JFET-law acceptance ===================
-// (spec: plugin/docs/physical-stages-spec.md, acceptance pins 1/2/3/6)
+// (spec: research/physical-stages-spec.md, acceptance pins 1/2/3/6)
 
 TEST(CompressorTest, FetJfetLawIsSmoothAndSoftCeiling) {
   const float r = 4.0f, kneeDb = 6.0f;
@@ -5338,7 +5338,7 @@ TEST(CompressorTest, FluxBodyIsLowEndFirstAndOrdered) {
   // harmonics bloom (D3/D1 climbs); at 5 kHz the core lags and the pass
   // stays LINEAR (D3 ~ 0, D1 ~ amp -- the flux is a low-pass by design).
   // Body rank (knee ordering): FET mildest (flat at this drive) <
-  //   2A (1.6%) < 670 (3.9%) < STA (4.8%)  [D3/D1 @ 60 Hz, amp 1.2]
+  //   optical (1.6%) < vari-mu (3.9%) < STA (4.8%)  [D3/D1 @ 60 Hz, amp 1.2]
   const double amp = 1.2;
   double d160[5] = {0}, d360[5] = {0}, d35k[5] = {0};
   for (int m = 1; m <= 4; ++m) {
@@ -5361,15 +5361,15 @@ TEST(CompressorTest, FluxBodyIsLowEndFirstAndOrdered) {
     EXPECT_LT(d160[m], amp - 2e-3) << "mode " << m << ": low-end fundamental must round (D1(60)=" << d160[m] << ")";
     EXPECT_GT(d360[m] / d160[m], d35k[m] / h1) << "mode " << m << ": low end must bend more than the high";
   }
-  // Bloom rank (D3/D1 @ 60 Hz), empirical: STA 4.8% > 670 3.9% > 2A 1.6% > FET ~0.
+  // Bloom rank (D3/D1 @ 60 Hz), empirical: STA 4.8% > vari-mu 3.9% > optical 1.6% > FET ~0.
   const double b1 = d360[1] / d160[1], b2 = d360[2] / d160[2], b3 = d360[3] / d160[3], b4 = d360[4] / d160[4];
   EXPECT_GT(b1, 0.020) << "STA low-end bloom " << b1;
-  EXPECT_GT(b4, 0.020) << "670 low-end bloom " << b4;
-  EXPECT_GT(b2, 0.005) << "2A  low-end bloom " << b2;
-  EXPECT_LT(b2, b1) << "rank 2A (" << b2 << ") < STA (" << b1 << ")";
-  EXPECT_GT(b4, b2 * 1.5) << "rank 670 (" << b4 << ") > 2A (" << b2 << ")";
+  EXPECT_GT(b4, 0.020) << "vari-mu low-end bloom " << b4;
+  EXPECT_GT(b2, 0.005) << "optical low-end bloom " << b2;
+  EXPECT_LT(b2, b1) << "rank optical (" << b2 << ") < STA (" << b1 << ")";
+  EXPECT_GT(b4, b2 * 1.5) << "rank vari-mu (" << b4 << ") > optical (" << b2 << ")";
   EXPECT_GT(b1, b3 * 2.0) << "rank STA (" << b1 << ") >> FET (" << b3 << ")";
-  EXPECT_GT(b4, b3 * 2.0) << "rank 670 (" << b4 << ") >> FET (" << b3 << ")";
+  EXPECT_GT(b4, b3 * 2.0) << "rank vari-mu (" << b4 << ") >> FET (" << b3 << ")";
   // VCA: flux inert -- both tones identical, unity gain, zero bloom.
   double v1, v3, w1, w3;
   stageDout(0, 60.0, amp, &v1, &v3);

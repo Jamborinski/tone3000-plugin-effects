@@ -7,7 +7,7 @@
 // 0.5..8 Hz (modRate maps here) with up to ~2.2 samples of depth -- because a
 // real BBD's dominant warble is slow clock drift, and the old step-held
 // LFSR-only perturbation (updates every 1..200 samples, ±7.1 smp max) made
-// the position teleport at update edges. The measured step-held LFSR law is kept
+// the position teleport at update edges. The step-held LFSR law is kept
 // as the small fast-jitter layer (authenticity), scaled down to <= ~1.8 smp.
 // The summed perturbation obeys the house slew law (Chorus kDelaySlew
 // precedent, 0.25 smp/sample): the read position moves continuously and never
@@ -85,7 +85,7 @@ struct ModLut32 {
 // Two layers (P5), summed and slew-limited:
 //   1. Slow wow (DOMINANT): a continuous sine at 0.5..8 Hz (modRate maps
 //      here), depth up to kWowDepthSamples (~2.2) · modDepth.
-//   2. Fast jitter (small, measured law): the step-held LFSR/mod-LUT process,
+//   2. Fast jitter (small, step-held law): the step-held LFSR/mod-LUT process,
 //      updated every `updateInterval` samples (also modRate-mapped), scaled
 //      to <= ~1.8 · modDepth samples.
 // The sum is slew-limited to kModSlewSamples (0.25) per sample -- the house
@@ -121,7 +121,7 @@ class ModulationGenerator {
 
   void setRate(double modRate) {
     // modRate 0..1 maps to the wow rate 0.5..8 Hz (P5: the dominant layer)
-    // AND to the jitter update interval (the measured law: low rate = sparse
+    // AND to the jitter update interval (the step-held law: low rate = sparse
     // updates, high rate = per-sample updates).
     const double wowHz = 0.5 + 7.5 * modRate;
     wowPhaseInc_ = 2.0 * M_PI * wowHz / sampleRate_;
@@ -154,7 +154,7 @@ class ModulationGenerator {
     const float wow = static_cast<float>(std::sin(wowPhase_)) *
                       kWowDepthSamples * modDepth_;
 
-    // --- fast jitter layer (small, measured step-held LFSR law) ---
+    // --- fast jitter layer (small, step-held LFSR law) ---
     if (++sampleCounter_ >= updateInterval_) {
       sampleCounter_ = 0;
 

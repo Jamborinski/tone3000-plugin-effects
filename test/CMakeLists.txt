@@ -49,6 +49,7 @@ target_sources(DspTests PRIVATE
     src/state_size_tests.cpp
     src/studio_delay_tests.cpp
     src/studio_delay_sonic_probe.cpp
+    src/studio_delay_audit_probe.cpp
     src/overdrive_tests.cpp
     src/retro_reverb_tests.cpp
     src/studio_compressor_tests.cpp

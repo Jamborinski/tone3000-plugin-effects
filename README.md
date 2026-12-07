@@ -480,15 +480,14 @@ source). The CLAP build uses **clap-juce-extensions** and the **CLAP** SDK
   [iPlug2](https://github.com/iPlug2/iPlug2).
 - [NAM-Oversampler](https://github.com/DLC86/NAM-Oversampler) by DLC86:
   oversampled NAM processing; the chain oversampler's half-band
-  allpass coefficients are come from its AudioDSPTools fork (MIT). See
+  allpass coefficients come from its AudioDSPTools fork (MIT). See
   [`plugin/docs/oversampling.md`](plugin/docs/oversampling.md).
 - Pitch Shift started from a contribution by Vivek Radhakrishna
   ([#133](https://github.com/tone-3000/tone3000-plugin/pull/133)) built on
   [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch);
   the shipped engine is the correlation-spliced delay line documented in
-  [`plugin/docs/pitch-shift.md`](plugin/docs/pitch-shift.md) (the classic de-glitch design
-  de-glitch lineage; Juillerat et al.'s low-latency shifting papers and the
-  Signalsmith write-up
+  [`plugin/docs/pitch-shift.md`](plugin/docs/pitch-shift.md) (Juillerat et al.'s
+  low-latency shifting papers and the Signalsmith write-up
   [Four Ways To Write A Pitch-Shifter](https://signalsmith-audio.co.uk/writing/2023/stretch-design/)
   were the references).
 - [JUCE](https://juce.com): plugin framework, DSP building blocks, and the
@@ -520,4 +519,4 @@ source). The CLAP build uses **clap-juce-extensions** and the **CLAP** SDK
   `/tags`, `/makes` and `/users`).
 - [TONE3000 API examples](https://github.com/tone-3000/api): reference
   integrations, including the `tone3000-client.ts` this plugin's client is
-  come from.
+  based on.

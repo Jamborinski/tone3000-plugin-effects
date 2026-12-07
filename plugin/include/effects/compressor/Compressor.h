@@ -37,25 +37,25 @@
 //              "soft-knee compressor");  (d) a CLEAN MULTIPLIER -- no
 //              harmonic coloration (the true-VCA trait: the transparent,
 //              accurate, musical bus-compressor sound in our lineup).
-//   Tube-STA : the STA-level (1956 M5167, per the factory manual + factory-manual
-//              "turns 60" + Retro spec): a TUBE (6386 variable-mu) gain stage
+//   Tube-STA : the STA-level (1956 M5167, per the factory manual + reference
+//              articles): a TUBE (6386 variable-mu) gain stage
 //              with a detector BEHIND THE GAIN (the rectifier samples the
 //              output, so detection runs on the feedback tap mag*GR like
-//              FET/670); the signature PROGRAM-CONTROLLED release (brief
+//              FET/vari-mu); the signature PROGRAM-CONTROLLED release (brief
 //              peaks recover on the dialed release, sustained highs charge a
 //              hold that drains on ~2.5x -- the manual's measured 0.75-1.65 s
 //              vs 2.35-3.75 s bands -- so it evens a program without pumping);
 //              the law saturating the factory 3.3:1 bias curve to the ~40 dB
 //              GR ceiling; and a MILD work-driven warmth (the unit is <=1%
 //              THD even at 30 dB GR; an even-leaning touch, lighter than the
-//              670's odd crunch). PUNCH = the Retro TRIPLE mode (a parallel
+//              vari-mu's odd crunch). PUNCH = the Retro TRIPLE mode (a parallel
 //              light leg clamps fast transients while the main leg evens the
-//              body). (M5167 manual, the reference
-//              sta-level-turns-60, reference articles.com/stalevel)
-//   Opto  : a BOLD, proper optical with the REAL-2A WIRING: optical-lag
+//              body). (the factory M5167 manual + the reference STA-level
+//              articles)
+//   Opto     : a BOLD, proper optical compressor with the REAL optical-lag
 //              dynamics (fast LED feeds a slow photocell: transients punch
 //              through, the cell catches) and a GAIN STAGE, not an attenuator --
-//              the GR acts inside the stage drive (as the 2A's photocell
+//              the GR acts inside the stage drive (as the cell's photocell
 //              lowers the driver gain in front of the hot tube stage) and the
 // the stage's bounded shoulder IS the ceiling, and its coloration
 // matches real-unit measurements (Moore, AAM: THD ~0.8-4.2% when
@@ -63,27 +63,27 @@
 // photocell's time-varying resistance) while quiet passes clean
 // below the knee. PUNCH adds a PARALLEL LIGHT STAGE (lighter GR =
 // hotter drive = a louder, more colored body).
-//   FET      : a BOLD FET -- the real four-amp parallel sum: a FAST pair at
+//   FET      : a BOLD FET-style -- the real four-amp parallel sum: a FAST pair at
 //              fixed short internal times plus a SLOW pair at the dialed A/R
-//              (the FET's knobs set the slow channels), all at the dialed
+//              (the design's knobs set the slow channels), all at the dialed
 //              ratio, pairs blended 50/50. Transients trip the fast pair only
 //              (the punch, on by default, even with slow dialed timings).
-//              The FET's GR device is the 2N5457 JFET pair: a QUADRATIC
+//              The GR device is the 2N5457 JFET pair: a QUADRATIC
 //              (i_D = I_DSS*(1-Vgs/Voff)^2) soft rolloff -- fast, deep,
 //              never a hard clip; the proper FET odd-harmonic stage. PUNCH opens the slow pair
 //              fully (1:1): peak clamp stays on the fast pair, body runs clean --
 //              the classic one-clamping-leg / one-open-leg recipe.
 //   Vari-Mu  : a BOLD tube vari-mu character (not a circuit simulation): a
-//              single fast follower (default 0.2 ms -- the 670 is a peak
-//              limiter) whose RELEASE SLIDER spans the 670's six-position
+//              single fast follower (default 0.2 ms -- the classic is a peak
+//              limiter) whose RELEASE SLIDER spans the design's six-position
 //              time-switch range (0.04 s at the bottom up to ~25 s at the top,
 //              on a continuous sweep); above the
 //              knob's halfway the position is PROGRAM-DEPENDENT (sustained
 //              highs charge a hold that then drains on the long tail -- the
-//              670's 10-25 s program tails). Detection is FEEDBACK (the 670
+//              vari-mu's 10-25 s program tails). Detection is FEEDBACK (its
 //              sidechain meters the OUTPUT, the same tap the FET uses). The GR
 //              law is a continuous bend (no hard knee), ratio = compression
-//              DEPTH, rolling to a LEVEL CEILING like the 670's limiter
+//              DEPTH, rolling to a LEVEL CEILING like the classic limiter
 //              plateau. Coloration: the balanced 6386 stage cancels evens,
 //              so the crunch is ODD-ONLY and GROWS WITH GAIN REDUCTION
 //              (the paper's GR-dependent distortion) -- a work-blended odd
@@ -103,7 +103,7 @@ class Compressor {
   static juce::String modeName(int m) {
     switch (m) {
       case 1: return "Tube";  // label (provenance: STA-level, below)
-      case 2: return "Opto";  // label (provenance: optical optical cell, below)
+      case 2: return "Opto";  // label (optical-cell compressor, below)
       case 3: return "FET";
       case 4: return "Vari-Mu";
       default: return "VCA";
@@ -111,7 +111,7 @@ class Compressor {
   }
 
   // Each mode has a characteristic attack/release starting point (the "type"
-  // feel): FET fast & punchy, Vari-Mu slow & smooth, Opto/Opto in between,
+  // feel): FET fast & punchy, Vari-Mu slow & smooth, Opto in between,
   // and VCA a neutral clean reference. Selecting a mode applies these (ms) as
   // its default A/R; the user can then dial them from there. Unknown -> false.
   static bool defaultTimingForMode(int mode, double& attackMs, double& releaseMs) {
@@ -121,15 +121,15 @@ class Compressor {
       //                  (attack: 25 ms DOUBLE / 75 ms SINGLE -- 50 ms is mid-band; the 1 s release is
       //                  the short-peak recovery band, and the program hold stretches sustained release
       //                  to ~2.5x -- recalc(); the manual's 0.75-1.65 s vs 2.35-3.75 s bands)
-      case 2:  attackMs = 40.0;  releaseMs = 600.0; return true;  // Opto : the optical signature -- optical
+      case 2:  attackMs = 40.0;  releaseMs = 600.0; return true;  // Opto    : the optical signature -- optical
       //                  attack (measured on real units: 33-81 ms, mean ~53; the LED lights in
       //                  ~ms but the cell charge IS the measured 'attack') + slow cell recovery
       //                  (measured 0.45-1.7 s full release)
 
       case 3:  attackMs = 0.5;   releaseMs = 100.0; return true;  // FET     : fast & punchy
-      case 4:  attackMs = 0.2;   releaseMs = 800.0; return true;  // Vari-Mu (670): 0.2 ms catch
+      case 4:  attackMs = 0.2;   releaseMs = 800.0; return true;  // Vari-Mu: 0.2 ms catch
       //                   (the fast-attack spec -- a limiter, not a pump);
-      //                   release slider = the 670 time switch (0.04 -> 25 s ladder),
+      //                   release slider = the vari-mu time switch (0.04 -> 25 s ladder),
       //                   default ~= position 2 (~0.5 s), below the program-dependent half
       default: return false;
     }
@@ -153,7 +153,7 @@ class Compressor {
   static float colorizeForMode(int mode, float x) {
     switch (mode) {
       case 1:  return staClip(x);                      // Tube-STA: mild tube/transformer warmth (work-blended in the output path)
-      case 2:  return optoSoftClip(x);              // Opto: measured optical cell coloration (3rd-dominant)
+      case 2:  return optoSoftClip(x);              // Opto: measured optical-cell coloration (3rd-dominant)
       case 3:  return fetClip(x);                   // FET    : proper FET odd-harmonic punch
       case 4:  return fcClip(x);                    // Vari-Mu (tube vari-mu): odd-only, GR-driven crunch
       default: return x;                            // VCA    : clean multiplier (true VCA: no added harmonics)
@@ -263,7 +263,7 @@ class Compressor {
         else if (mode_ == 4)  detectorVariMu(c, mag, det, gr, grLight);
         else if (mode_ == 1)  detectorTube(c, mag, det, gr, grLight);
         else                  detectorVca(c, mag, det, gr, grLight);
-        // Per-mode output (the FET four-amp sum, the 2A stage model, the 670 /
+        // Per-mode output (the FET four-amp sum, the optical stage model, the vari-mu /
         // Tube-STA stage colorize, the clean VCA path) -- bodies in the
         // per-mode impl headers. The FET comment block's design rationale
         // lives in compressor/fet/Compressor_Fet.h.
@@ -306,8 +306,8 @@ class Compressor {
     float mLight = 0.0f;   // PUNCH light path: VCA/Tube-STA/Vari-Mu single-stage
     float optLedL = 0.0f;  // PUNCH light path: Opto fast LED stage
     float optCellL = 0.0f; // PUNCH light path: Opto slow photocell stage
-    float grPrev = 1.0f;  // FET/670 feedback tap: last applied GR (1-sample delayed)
-    float vmHold = 0.0f;  // Vari-Mu (670) program-dependent release hold (positions 5/6)
+    float grPrev = 1.0f;  // FET/vari-mu feedback tap: last applied GR (1-sample delayed)
+    float vmHold = 0.0f;  // Vari-Mu program-dependent release hold (positions 5/6)
     float staHold = 0.0f; // Tube-STA program-controlled release reservoir (the DOUBLE position)
     float fluxM = 0.0f;   // TRANSFORMER FLUX integrator (modes 1-4), main leg
     float fluxL = 0.0f;   // TRANSFORMER FLUX integrator (modes 1-4), PUNCH-light leg
@@ -367,12 +367,12 @@ class Compressor {
     // FET parallel "light" path: 3x the dialed release, so it holds the body
     // under the fast "hard" path's transient grab.
     fetRelLCoef_ = 1.0f - std::exp(-1.0f / ((rel * 3.0f) * rate_));
-    // Vari-Mu (670): the release SLIDER is the six-position time-constant
-    // switch. The 20..2000 ms slider range maps (log) to the 670's 0.04 s
+    // Vari-Mu: the release SLIDER is the six-position time-constant
+    // switch. The 20..2000 ms slider range maps (log) to the classic's 0.04 s
     // (position 1) .. ~25 s (position 6) release ladder. Above the slider's
-    // halfway the positions are PROGRAM-DEPENDENT (670 positions 5/6):
+    // halfway the positions are PROGRAM-DEPENDENT (positions 5/6):
     // sustained highs charge vmHold, which then drains on a LONGER tail
-    // (the 670's long tails on sustained material). TUNING: tauHold's
+    // (the classic's long tails on sustained material). TUNING: tauHold's
     // 1.5x extension and the 0.5 s charge are the documented knobs.
     const float pVariMu = juce::jlimit(0.0f, 1.0f, (releaseSec_ - 0.02f) / 1.98f);
     const float tauVariMu = 0.04f * std::pow(25.0f / 0.04f, pVariMu);
@@ -388,7 +388,7 @@ class Compressor {
     // band is ~3x; 2.5x keeps the knob in control at its max 2 s).
     staHoldChgCoef_ = 1.0f - std::exp(-1.0f / (0.5f * rate_));
     staHoldDecCoef_ = 1.0f - std::exp(-1.0f / ((releaseSec_ * 2.5f) * rate_ + 1e-9f));
-    // FET four-amp sum, fast pair: the FET's fast channels run at fixed
+    // FET four-amp sum, fast pair: the design's fast channels run at fixed
     // short internal times (attack < 1 ms; a quick release), independent of
     // the dialed A/R (which sets the SLOW channels). Emulation constants.
     fetFastAtkCoef_ = 1.0f - std::exp(-1.0f / (0.0005f * rate_));
@@ -412,8 +412,8 @@ class Compressor {
     }
   }
 
-  // The FET's gain-reduction law -- the 2N5457 JFET PAIR as a voltage
-  // divider (the GR device; the FET is all solid-state, no tubes). The JFET
+  // The FET gain-reduction law -- the 2N5457 JFET PAIR as a voltage
+  // divider (the GR device; this topology is all solid-state, no tubes). The JFET
   // drain law i_D = I_DSS*(1 - Vgs/Voff)^2 is a parabolic, C1 rolloff with
   // ZERO slope at its ceiling: a soft saturation the control slides into,
   // never a hard clip -- the real-unit "fast grab that is never harsh"
@@ -463,9 +463,9 @@ public:
     if (k <= 0.0f) return x;
     return ((1.0f + k) * x) / (1.0f + k * std::fabs(x));
   }
-  // Proper FET (FET) saturation: a real FET amp stage is LINEAR/clean at low
+  // Proper FET saturation: a real FET amp stage is LINEAR/clean at low
   // drive and hardens only when driven past its knee (odd-symmetric -> the
-  // rising 3rd/5th odd series that reads as the "FET fizz / punch"). Unity
+  // rising 3rd/5th odd series that reads as the classic FET fizz / punch). Unity
   // below the knee (no low-level gain/attenuation, unlike tanh(kx)/tanh(k)
   // which is a normalizer that boosts quiet material), and a soft 1/(1+x/k)
   // shoulder past it. Measured: ~5.7% D3 / ~1% D5 at ~1.2x drive, rising to
@@ -499,10 +499,10 @@ private:
     const float y = (1.0f - std::exp(-k * a)) / (1.0f - std::exp(-k));
     return std::copysign(y, x);
   }
-  // tube vari-mu amp stage: the balanced 6386 push-pull cancels ALL even
+  // Tube vari-mu amp stage: the balanced 6386 push-pull cancels ALL even
   // harmonics, so the coloration is pure odd (3rd/5th). A knee far below the
   // working drive, soft 1/(1+x/k) shoulder -- unity below the knee (quiet
-  // stays clean), bounded above. The 670's signature is that this crunch
+  // stays clean), bounded above. The vari-mu signature is that this crunch
   // GROWS WITH GAIN REDUCTION (more limiting = hotter stage = more D3/D5),
   // which the work blend below supplies (w = 1 - gr): idle passes clean,
   // working carries the odd crunch. TUNING (measure-don't-guess): knee sets
@@ -514,7 +514,7 @@ private:
     const float y = (a <= knee) ? a : knee + (a - knee) / (1.0f + (a - knee) / k);
     return std::copysign(y, x);
   }
-  // optical stage coloration, tuned to REAL-UNIT MEASUREMENTS (Moore, "Objective
+  // Optical-cell stage coloration, tuned to REAL-UNIT MEASUREMENTS (Moore, "Objective
   // Analysis and Perceptual Evaluation of LA-2A Compressors and Vocal
   // Recordings": 6 units, measured DURING gain reduction -- THD ~0.8-4.2%; the
   // THIRD harmonic dominates everywhere, 10-37 dB above the 2nd; the 2nd is low;
@@ -539,8 +539,8 @@ private:
   // unit is <=1% THD even at 0-30 dB GR: quiet passes clean and is never
   // lifted -- the anti-boost rule), a soft 1/(1+x/k) shoulder past it, like
   // the other stage curves. The output path work-blends it (w = 1 - gr, like
-  // the 670) so the warmth GROWS with the compression. Milder than the 670's
-  // odd crunch; distinct from the 2A's third-dominant stage.
+  // the vari-mu) so the warmth GROWS with the compression. Milder than the
+  // vari-mu's odd crunch; distinct from the optical stage's third-dominant curve.
   static float staClip(float x) {
     const float a = std::fabs(x);
     const float knee = (x >= 0.0f) ? 0.8f : 0.65f;  // asymmetry: mild 2nd (transformer body)
@@ -561,14 +561,14 @@ private:
   // no differentiator -> zero added latency. sat is a soft knee (unity below
   // `knee`, bounded above) -> controlled alias, no harsh clip. Per-unit body
   // = corner Hz (lower = wider low/high gap) + knee (lower = deeper limiting),
-  // ordered by the spec ranking: FET (mildest) < 2A < 670 ~= STA (richest).
+  // ordered by the spec ranking: FET (mildest) < optical < vari-mu ~= STA (richest).
   struct FluxCfg { float cornerHz; float knee; float k; };
   static FluxCfg fluxFor(int m) {
     switch (m) {
       case 1: return {  900.0f, 0.75f, 0.9f };  // Tube-STA: RICHEST body
-      case 4: return {  800.0f, 0.80f, 0.9f };  // Vari-Mu (670): hot body
+      case 4: return {  800.0f, 0.80f, 0.9f };  // Vari-Mu: hot body
       case 2: return { 1500.0f, 0.95f, 0.9f };  // Opto: moderate body
-      case 3: return { 2600.0f, 1.25f, 0.9f };  // FET/FET: mildest (flatter)
+      case 3: return { 2600.0f, 1.25f, 0.9f };  // FET: mildest (flatter)
       default:return {    0.0f, 1.0f, 1.0f };   // VCA: none (pinned clean)
     }
   }
@@ -623,13 +623,13 @@ public:
   FluxCfg fluxCfg_{ 0.0f, 1.0f, 1.0f };  // current mode's flux body (recalc)
   float fluxCoef_ = 0.0f;             // flux leaky-integrator coef (recalc); 0 = VCA
   float ledCoef_ = 0.05f;           // Opto: fast optical LED stage
-  float vmRelCoef_ = 0.05f;         // Vari-Mu (670): base release, 0.04 -> 25 s ladder
-  float vmRelLCoef_ = 0.02f;        // Vari-Mu (670): PUNCH light release (3x base)
-  float vmHoldChgCoef_ = 0.01f;     // Vari-Mu (670): program hold charge (~0.5 s)
-  float vmHoldDecCoef_ = 0.001f;    // Vari-Mu (670): program hold long tail
+  float vmRelCoef_ = 0.05f;         // Vari-Mu: base release, 0.04 -> 25 s ladder
+  float vmRelLCoef_ = 0.02f;        // Vari-Mu: PUNCH light release (3x base)
+  float vmHoldChgCoef_ = 0.01f;     // Vari-Mu: program hold charge (~0.5 s)
+  float vmHoldDecCoef_ = 0.001f;    // Vari-Mu: program hold long tail
   float staHoldChgCoef_ = 0.01f;    // Tube-STA: program hold charge (~0.5 s)
   float staHoldDecCoef_ = 0.003f;   // Tube-STA: program hold drain (2.5x the dialed release)
-  float vmProg_ = 0.0f;             // Vari-Mu (670): program-dependence amount (0..1, top half of slider)
+  float vmProg_ = 0.0f;             // Vari-Mu: program-dependence amount (0..1, top half of slider)
   float fetRelLCoef_ = 0.02f;       // PUNCH slow release (3x release) shared by other modes
   float fetFastAtkCoef_ = 0.5f;     // FET 4-amp sum: fast pair attack (~0.5 ms)
   float fetFastRelCoef_ = 0.5f;     // FET 4-amp sum: fast pair release (~10% of dialed)

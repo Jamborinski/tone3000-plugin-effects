@@ -3,10 +3,9 @@
 Ticket: `plate-140-final-training-pass.md`. All protocol steps (P1–P7) executed.
 Method: house `BudgetConvolver`, 600-block OLA warm, BOTH sides peak-normalised,
 reference measured FIRST (guards must pass for the reference).
-Reference dir: `"/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/
-Nevo Plates & Springs/Nevo Studios - Plates & Springs - WAV/"`.
+Reference dir: the plate/spring WAV directory of the local IR collection.
 
-## P1 — EMT 140 family table
+## P1 — plate reference family table
 
 Columns: ping (peakRatio 0.02–0.15 s) / body (120–300 Hz, 1.0–2.5 s tail) /
 bal (6–12k minus 120–300) / comb (combDepth 1.15–1.80 s) / lvl (sumAbs) /
@@ -28,7 +27,7 @@ hflf is state-independent — the tone/darkness laws are pre-existing and the
 closeout table's hflf column is cited from the pristine measurement, which is
 what the guards pin.)
 
-Reference EMT 140 rows (the guards' citation targets, house convolver,
+Reference plate rows (the guards' citation targets, house convolver,
 peak-normalised): 0.5 s ping 42.09 body 4.89 bal −83.66 comb 7.25 lvl 105.6
 hflf −16.27 | 1.0 s 44.76 / −2.66 / −75.49 / 11.42 / 193.0 / −27.94 | 1.5 s
 45.45 / 2.50 / −78.83 / 13.68 / 247.5 / −31.67 | 2.0 s **46.60 / 9.31 /
@@ -50,49 +49,48 @@ Laws the family itself shows (guards pin these, NOT a value-match):
 
 | family | length | ping | body | bal | comb | lvl | hflf |
 |---|---|---|---|---|---|---|---|
-| EMT 240 Gold | 1.0 s | 42.69 | 2.41 | −78.24 | 11.98 | 167.6 | −42.16 |
-| EMT 240 Gold | 2.0 s | 45.86 | 6.85 | −55.66 | 14.01 | 207.3 | −45.52 |
+| gold foil plate | 1.0 s | 42.69 | 2.41 | −78.24 | 11.98 | 167.6 | −42.16 |
+| gold foil plate | 2.0 s | 45.86 | 6.85 | −55.66 | 14.01 | 207.3 | −45.52 |
 | RX 4000 A | 2.5 s | 29.67 | 4.40 | −71.22 | 10.41 | 97.2 | −10.67 |
 | **plate C (final)** | 2.0 s | **45.66** | **7.50** | **−89.70** | **19.39** | **78.23** | **−46.74** |
 
 (The plate 2.0 s row above is the shipped C state; the pristine pre-pass plate
 row in P1 — ping 37.15 — is the ticket's original reading.)
 
-- EMT 240: dense-plate ping (42.7/45.9), body survives, longer = darker —
+- gold foil plate: dense-plate ping (42.7/45.9), body survives, longer = darker —
   directions agree with the 140 row.
 - RX 4000: sparse-plate body survival, ping below the 33.0 dB floor —
   directions agree; the plate sits BETWEEN the two references — a mid-plate.
   PASSES (P2 is direction, not values).
-- Bricasti M7 family (19 plates, user IR set 2026-10-14, measured — see
-  `docs/tickets/plate-dat-rebuild-draft.md` § Measured reference +
-  `research/briplate-data.txt`): the bright- vs dark-plate spread
+- the reference plate family (19 plates, user IR set 2026-10-14, measured — see
+  `docs/tickets/plate-dat-rebuild-draft.md` § Measured reference): the bright- vs dark-plate spread
   (spectral slope late-window −23 to +14 dB/dec; late slope positive on the
   bright plates) CONFIRMS the longer=brighter-vs-darker spread as a
   general plate-class law, and late-tail tonal beating at −0.61 to
-  −2.35 dB (flatness) vs this family's −1.3 dB EMT 140 measurement =
-  the swirl is a shared plate-class property, not an EMT 140 artifact. The
+  −2.35 dB (flatness) vs this family's −1.3 dB plate reference measurement =
+  the swirl is a shared plate-class property, not a single-reference artifact. The
   140's LONGER=dARKER rule (P4's decay/Tone knob law) is re-confirmed
-  directionally by 17/19 independent Bricasti plates.
-- Nevo EMT 240 Gold Foil family (7 plates, user IR set, measured —
-  `research/probe_nevo_emt_plates.py` → `research/nevo-emt-plate-data.txt`):
+  directionally by 17/19 independent reference plates.
+- the gold foil plate family (7 plates, user IR set, measured —
+  probe script + data file no longer in tree):
   the STRONGEST cross-model confirmation of P4 — late spectral slope
   darkens −6.3 (0.5 s) → **−31.0 (2.0 s, saturates)** across length,
-  exactly the LONGER=dARKER direction (the EMT 240 is the dense gold-foil
-  plate — its dark tail is the gold-foil signature in the 240 Gold P1
-  rows). **Honest nuance to log:** the Nevo EMT-140 set of the same
+  exactly the LONGER=dARKER direction (the gold foil plate is the dense
+  plate — its dark tail is the gold-foil signature in the gold-foil P1
+  rows). **Honest nuance to log:** the plate-reference set of the same
   vendor goes the other way (+1.86 late slope at 4.5 s) — class-level
   direction holds, per-device sign is family-dependent; pin each plate
   type's Length/Tone law against its OWN family's set.
-- Swirl cross-validation: the Nevo EMT-140 3.0 s file measures a beat
-  flatness of **−1.3 dB — identical to the house EMT 140 3.0 s** used in
-  P4/P5 (em140-swirl-data.txt) → the swirl measurement is reproducible
-  across 3 independent 140-family captures, so guarding the plate's
+- Swirl cross-validation: the plate-reference 3.0 s file measures a beat
+  flatness of **−1.3 dB — identical to the house plate reference 3.0 s** used in
+  P4/P5 (swirl data file no longer in tree) → the swirl measurement is reproducible
+  across 3 independent plate-family captures, so guarding the plate's
   swirl character in the DAT rebuild against −1.3 dB / 4-14 Hz tonal
   beating (slower at long lengths, ~1-3 Hz at 4.5-5 s: the "slow swell")
-  is a defensible, measured guard. All three plate IR sets (Bricasti /
-  Nevo-140 / Nevo-240) are uniformly WIDE stereo (L/R corr ≈ ±0.07) —
+  is a defensible, measured guard. All three plate IR sets (19-plate reference /
+  plate reference / gold foil) are uniformly WIDE stereo (L/R corr ≈ ±0.07) —
   wide-by-default is the plate-class default. All 17/19 files show a
-  ~6 ms ER lattice (capture comb common to the Nevo/Bricasti capture
+  ~6 ms ER lattice (capture comb common to the vendor capture
   chain, not a device property).
 
 ## P3 — onset re-attack: the C experiment (SHIPPED)
@@ -110,7 +108,7 @@ ping also read at 2.5 s where the tail window captures the full bank):
 | **C (SHIPPED)** | 3 taps **{14.2, 26.9, 51.3}** s 0.88, whip **0.015** | **45.66** | **46.85** | 7.50 | 78.23 | 19.39 |
 | C3 (declined) | 5 uneven taps s 1.14, whip 0.026 KEPT | 39.70 (+2.5 dB only) | — | 7.15 | 83.52 | — |
 
-At 2.0 s C reaches within **0.9 dB** of the EMT 140 reference (46.60); at
+At 2.0 s C reaches within **0.9 dB** of the plate reference (46.60); at
 2.5 s it reaches 46.85 — the pre-pass structural ~9 dB gap is closed (the
 `OnsetDensityMeetsReference` guard: floor 33.0 + within 12 dB of the
 reference — passes both-sided). The ticket's 42.7 decline bar is cleared at

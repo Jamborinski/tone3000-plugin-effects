@@ -8,8 +8,8 @@ model (mode 2, type 0 — the "140" chip, `Params::type[mode]` axis). The two
 prior passes (`complete/plate-texture.md` / `complete/plate-decay-param-law.md`,
 closed 2026-10-13) trained against the **2.0 s reference only** (plus a two-point 0.5/2.0 s
 click-tail law probe). This pass runs what "full" means per the protocol:
-the **entire EMT 140 family**, **cross-model validation** (the model must be
-*plate-general*, not EMT-140-specific), the **single structural residual
+the **entire plate reference family**, **cross-model validation** (the model must be
+*plate-general*, not single-reference-specific), the **single structural residual
 (onset)** re-attacked on the one axis never tried, and a **per-knob law audit**
 against the reference.
 
@@ -34,7 +34,7 @@ Numbers at 50 % neutral dials, width 1.0 (tuning state — the reference is
 stereo), decay 2000 ms, through the house `BudgetConvolver` (untouched,
 bit-exact), peak-normalised both sides:
 
-| metric (window/drive) | Plate "140" | EMT 140 2.0 s | guard today |
+| metric (window/drive) | Plate "140" | reference 2.0 s | guard today |
 |---|---|---|---|
 | onset ping (2–150 ms, click) | 35.4–37.2 | **46.6** | floor 33.0 + Δ ≤ 12 (documented STRUCTURAL) |
 | body 120–300 (live-in-band) | **+9.6** | +9.3 | Δ ≤ 14 (plate beats the reference) |
@@ -49,8 +49,7 @@ bit-exact), peak-normalised both sides:
 ### P1 — whole-family sweep (the "full IR" core)
 Family on disk (confirm existence + channel count at start; absent file →
 `GTEST_SKIP()` the reference test, never a hard fail):
-`/mnt/c/Impulse Responses/Convolution Reverb IRs/Nevo Studios/Nevo Plates &
-Springs/Nevo Studios - Plates & Springs - WAV/EMT 140 - Plate/` —
+the plate-reference directory of the local IR collection —
 **0.5, 0.7, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5 s** (10 files).
 - **In range: 0.5 … 2.5 s** — the plate's max decay is the user-confirmed
   sheen cap (**2500 ms**, `kMaxDecayMsByMode[2]`); references longer than
@@ -76,8 +75,8 @@ Springs/Nevo Studios - Plates & Springs - WAV/EMT 140 - Plate/` —
 
 ### P2 — cross-model validation (anti-overfit)
 The same plate/"140" state, unchanged, vs two other plate families on disk:
-- `EMT 240 - Gold Plate/` — 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0 s (7 files)
-- `Stocktronics RX 4000 - Plate/` — RX4000 A, 1.5 … 4.7 s (8 files)
+- the gold foil plate directory — 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0 s (7 files)
+- the RX4000 plate directory — RX4000 A, 1.5 … 4.7 s (8 files)
 Measure the same metric families at 1–2 in-range lengths each. Acceptance is
 **DIRECTION agreement, not value match** (these are different plates): body
 survives, HF decays faster than LF, longer = darker, level in class, no
@@ -91,7 +90,7 @@ out of scope here** (follow-up ticket).
 ### P3 — onset: the ONE axis never rejected (sparse resonant comb)
 The residual (35.4–37.2 vs 46.6) is documented structural after the *denser*
 rejections (L1 bank: 42.7 → 29.5; Hadamard: 42.7 → 25.1 — denser uniform
-banks thin the ping). The untried hypothesis: the EMT's high peak/mean is a
+banks thin the ping). The untried hypothesis: the reference's high peak/mean is a
 **sparse resonant comb — a few STRONG, uneven early reflections over a quieter
 diffuse floor** — not tap density. Attack:
 - retune `kPlateOnsetTaps` (5 equal-ish at 0.16–0.32 amplitude → **2–4 strong
@@ -189,7 +188,7 @@ one side of the reference never touched:
   dial states, level ± 1 dB, CPU within the committed class.
 
 ## Not in scope
-- Training NEW plate types (EMT 240 "240" / Stocktronics RX4000) — follow-up
+- Training NEW plate types (gold foil plate "240" / RX4000) — follow-up
   ticket using this pass's cross-model data (model/subtype rule keeps them on
   their own `type[mode]` lane).
 - Spring / Digital / Chamber / Room / Hall training (their own tickets, same

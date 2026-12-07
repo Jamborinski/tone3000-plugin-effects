@@ -129,10 +129,10 @@ struct FontTests : juce::UnitTest {
     }
 
     beginTest("a text flow lays its glyphs out at finite positions");
-    const TextFlow flow(Fonts::sans(14, true), 18.2f, "'02 Vox AC30/6 Top Boost", 240);
+    const TextFlow flow(Fonts::sans(14, true), 18.2f, "'02 Chime Combo Brilliant", 240);
     expect(flow.lineCount() >= 1);
     juce::GlyphArrangement glyphs;
-    glyphs.addLineOfText(Fonts::sans(14, true), "Top Boost", 140, Fonts::cssBaseline(Fonts::sans(14, true), 18.2f));
+    glyphs.addLineOfText(Fonts::sans(14, true), "Brilliant", 140, Fonts::cssBaseline(Fonts::sans(14, true), 18.2f));
     expect(glyphs.getNumGlyphs() > 0);
     for (int i = 0; i < glyphs.getNumGlyphs(); ++i) {
       const auto& g = glyphs.getGlyph(i);
@@ -1868,9 +1868,9 @@ struct ToneQueryTests : juce::UnitTest {
     expect(!q.hasAdvancedFilters());
 
     beginTest("text defaults the sort to best match; an explicit sort wins and counts as a filter");
-    q.text = " fender twin ";
+    q.text = " dark ambience ";
     expect(q.effectiveSort() == ToneSort::bestMatch);
-    expect(q.requestPath(2, 12, 2).contains("query=fender%20twin&"));
+    expect(q.requestPath(2, 12, 2).contains("query=dark%20ambience&"));
     expect(!q.requestPath(2, 12, 2).contains("sort="));
     q.sort = ToneSort::popular;
     expect(q.effectiveSort() == ToneSort::popular);
@@ -1882,7 +1882,7 @@ struct ToneQueryTests : juce::UnitTest {
     q.setSort(ToneSort::trending);
     expect(!q.sort.has_value());
     expect(!q.sortIsExplicit() && !q.hasAdvancedFilters());
-    q.text = "vox";
+    q.text = "chime";
     q.setSort(ToneSort::trending);  // now explicit: best match is the default
     expect(q.sort.has_value() && q.sortIsExplicit());
     q.text.clear();
@@ -1893,14 +1893,14 @@ struct ToneQueryTests : juce::UnitTest {
     q = {};
     q.gear = "amp-cab";
     q.tags = {"metal", "high gain"};
-    q.makes = {"Fender Twin Reverb", "1965 Vox AC30"};
+    q.makes = {"Silver Chime", "1965 Slate"};
     q.creators = {"tone3000", "amalgam_audio"};
     q.calibrated = true;
     q.verified = true;
     const auto path = q.requestPath(1, 12, 2);
     expect(path.contains("&gears=amp-cab&"));
     expect(path.contains("&tags=metal_high%20gain&"));
-    expect(path.contains("&makes=Fender%20Twin%20Reverb_1965%20Vox%20AC30&"));
+    expect(path.contains("&makes=Silver%20Chime_1965%20Slate&"));
     expect(path.contains("&creators=tone3000,amalgam_audio&"));
     expect(path.contains("&calibrated=true&verified=true&architecture=2"));
 
@@ -4880,13 +4880,13 @@ struct NamAmpDspTests : juce::UnitTest {
         if (juce::String(AmpHeadToneStack::toneStack(i).id) == id) return i;
       return -1;
     };
-    const int ukStack = idxOf("mars");  // Marshall / "Brit 800"
-    const int tmb = idxOf("ftmb");  // Fender TMB
+    const int ukStack = idxOf("mars");  // "Brit 800" style
+    const int tmbStack = idxOf("ftmb");  // TMB style
 
     {
       beginTest("tone stack: noon ~flat, knobs deviate, styles differ");
-      // A real circuit (Marshall) at noon (all gains 5) is ~flat after the
-      // relative-to-noon normalization. ukStack/tmb are id lookups (above).
+      // A real circuit (UK stack) at noon (all gains 5) is ~flat after the
+      // relative-to-noon normalization. ukStack/tmbStack are id lookups (above).
       for (const double hz : {87.0, 523.0, 1201.0, 3109.0}) {
         const double g = stackGain(ukStack, 5, 5, 5, hz);
         expect(g > 0.7 && g < 1.4, "noon ~flat at " + juce::String(hz) + "Hz (gain " + juce::String(g, 3) + ")");
@@ -4896,14 +4896,14 @@ struct NamAmpDspTests : juce::UnitTest {
       expect(bassUp > bassDn + 0.2, "bass up > bass down at 87Hz (up=" + juce::String(bassUp, 3) + " dn=" + juce::String(bassDn, 3) + ")");
       const double trebUp = stackGain(ukStack, 5, 5, 10, 7919.0);
       const double trebDn = stackGain(ukStack, 5, 5, 0, 7919.0);
-      // The Marshall FMV treble control's net swing at 7.9 kHz (above its ~5 kHz
+      // The UK stack FMV treble control's net swing at 7.9 kHz (above its ~5 kHz
       // peak) is modest (~0.25 dB); the bar just needs to separate a live knob
       // (real swing) from a dead one (0).
       expect(trebUp > trebDn + 0.01, "treb up > treb down at 7.9k (up=" + juce::String(trebUp, 3) + " dn=" + juce::String(trebDn, 3) + ")");
       // Different circuits deviate differently from noon (bass up, at 87Hz).
       const double g13 = stackGain(ukStack, 10, 5, 5, 87.0);
-      const double g1 = stackGain(tmb, 10, 5, 5, 87.0);
-      expect(std::abs(g13 - g1) > 0.02, "Marshall vs TMB differ at 87Hz (" + juce::String(g13, 3) + " vs " + juce::String(g1, 3) + ")");
+      const double g1 = stackGain(tmbStack, 10, 5, 5, 87.0);
+      expect(std::abs(g13 - g1) > 0.02, "UK stack vs TMB differ at 87Hz (" + juce::String(g13, 3) + " vs " + juce::String(g1, 3) + ")");
     }
     {
       beginTest("graphic EQ: boosting a band raises that band");
@@ -4929,7 +4929,7 @@ struct NamAmpDspTests : juce::UnitTest {
       // a click would exceed 0.25.
       AmpHeadToneStack ts;
       ts.prepare(sr);
-      ts.setStyle(ukStack);  // Marshall (Brit 800)
+      ts.setStyle(ukStack);  // UK stack (Brit 800)
       ts.setBandGain(0, 8.0f);  // bass up (off-noon) so the gain change is real
       const int n1 = 4096;
       auto tone = [](int i) {
@@ -4939,8 +4939,8 @@ struct NamAmpDspTests : juce::UnitTest {
       juce::AudioBuffer<float> inA(1, n1), outA(1, n1);
       for (int i = 0; i < n1; ++i) inA.setSample(0, i, tone(i));
       outA = inA;
-      ts.process(outA);  // settle (Marshall)
-      ts.setStyle(tmb);  // switch to TMB -> the crossfade starts here
+      ts.process(outA);  // settle (UK stack)
+      ts.setStyle(tmbStack);  // switch to TMB -> the crossfade starts here
       juce::AudioBuffer<float> inB(1, 4096), outB(1, 4096);
       for (int i = 0; i < 4096; ++i) inB.setSample(0, i, tone(n1 + i));
       outB = inB;

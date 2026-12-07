@@ -95,8 +95,8 @@ std::string ProcessorBackend::pasteChainBlock(const juce::String& side, int inde
 }
 std::string ProcessorBackend::addEffectBlock(const juce::String& kind, const juce::String& side,
                                              int index) {
-  // The NAM Amp is a ChainBlockType::NAM_AMP (a NAM-tone variant with the amp
-  // control chain), not a built-in EffectKind - route it to its own creator.
+  // The NAM Amp is a ChainBlockType::NAM_AMP (a NAM-tone variant with the
+  // amp control chain), not a built-in EffectKind - route it to its own creator.
   if (kind == "namamp")
     return processor_.addNamAmpBlock(side, index);
   return processor_.addEffectBlock(effectKindFromString(kind), side, index);

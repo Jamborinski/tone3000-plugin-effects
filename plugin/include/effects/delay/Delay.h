@@ -26,19 +26,19 @@
  * of jumping it - a jump would yank the feedback tail and click.
  *
  * Five-character mode set (the Compressor pattern; design + provenance in
- * plugin/docs/delay-modes.md; materials in the host's ~/.research/):
+ * research/delay-modes.md; materials in the host's ~/.research/):
  *   0  Digital   clean reference comb (this engine as-is) + Ping: the echo
  *                train morphs from parallel (both ears same tap) to chained
  *                L<->R alternation (stereo routing signature - inert on
  *                single-channel engines). Provenance: JUCE delay-line
  *                tutorial, DSPRelated feedback-comb analysis, PASP
  *                time-varying delay, Tonalux comb notes (the host's
- *                .research/digital/; ticket 2 in plugin/docs/delay-modes.md).
+ *                .research/digital/; ticket 2 in research/delay-modes.md).
  *   1  Tape      idealized tape delay, Space-Echo character: organic
  *                wow/flutter on a fractional tap, multi-head even-interval
  *                reads, per-pass thinning + soft saturation (music-dsp 2002,
- *                hiSE faust thread, Boss space-echo article, space-echo owner's
- *                manual, an open-source tape-delay reference).
+ *                hiSE faust thread, the space-echo service literature, an
+ *                open-source tape-delay reference).
  *   2  BBD       bucket-brigade: a LAW mode (unlike the amount modes, its
  *                cleanest setting is still coloured, not the Digital body).
  *                The time<->tone law is the floor -- the loop's low-pass
@@ -48,7 +48,7 @@
  *                loop (drive) and adds per-pass loss (time buys loss).
  *                Provenance: Strymon dBucket whitepaper, DAFX'25 BLEP paper,
  *                Raffel & Smith DAFx'10, Holters & Parker DAFx'18, Chowdhury
- *                BBDDelay (ticket 4 in plugin/docs/delay-modes.md).
+ *                BBDDelay (ticket 4 in research/delay-modes.md).
  *   3  Mod       vibrato / duo delay: the tap wavers on the mode's RATE
  *                (the mode's UNIQUE real-Hz knob, 0.5-30) with the shared
  *                Mod knob as DEPTH, L + / R - opposite phase ("two heads
@@ -107,7 +107,7 @@ class Delay {
   static constexpr double kTimeSlewMs = 24.0;
 
   // --- Five-character mode set (see the class comment; plugin/docs/
-  //     delay-modes.md). Selecting a mode applies the mode's characteristic
+  //     research/delay-modes.md). Selecting a mode applies the mode's characteristic
   //     defaults as a starting point; an unknown/legacy value clamps to the
   //     range on the way in (the Compressor precedent). ---
   static constexpr int kNumModes = 6;  // 0=Digital,1=Tape,2=BBD,3=Mod,4=Magnetic,5=MemGuy
@@ -123,12 +123,12 @@ class Delay {
   static constexpr int kMinHeads = 1;
   static constexpr int kMaxHeads = 4;
   // Tape wow/flutter + softness (ticket 3; provenance: hiSE faust thread,
-  // Boss space-echo article, space-echo owner's manual, an open-source tape-delay reference, the
-  // music-dsp 2002 space-echo thread - the host's .research/tape/).
+  // the space-echo service literature, an open-source tape-delay reference,
+  // the music-dsp 2002 space-echo thread - the host's .research/tape/).
   static constexpr double kTapeWowHz = 1.2;   // flutter rate (organic wobble)
   static constexpr double kTapeWowMs = 1.5;   // flutter depth in ms
   // Tape HEAD+CORE law (2026-10-06 physical stages; space-echo reference,
-  // clean-room; plugin/docs/physical-stages-spec.md). The loop runs:
+  // clean-room; research/physical-stages-spec.md). The loop runs:
   // NAB emphasis E -> tanh core -> exact de-emphasis D = 1/E. The NAB pair
   // (zero 750 Hz, pole 3180 Hz, boost 3180/750 ~ +6.5 dB) makes the HIGH
   // S reach the core LOUDER, so they saturate FIRST (the replayable
@@ -152,7 +152,7 @@ class Delay {
   // the tanh) + per-pass loop loss (Strymon per-stage loss, Huovilainen
   // BBDCompander, Chowdhury BBDDelay; host .research/bbd/). The cutoff is
   // converted to a 1-pole alpha with its -3 dB at ~fc in setParams/process
-  // (see the class comment + ticket 4 in delay-modes.md).
+  // (see the class comment + ticket 4 in research/delay-modes.md).
   static constexpr double kBBDToneRefHz = 5000.0;   // cutoff at the reference tap
   static constexpr double kBBDToneRefMs = 250.0;    // the reference tap (fc = refHz here)
   static constexpr double kBBDChipTone = 0.6;       // chip darkens the law: fc *= (1 - this*chip)
@@ -286,7 +286,7 @@ class Delay {
     double feedback = 0.35;   // echo decay per pass
     double damping = 0.0;     // low-pass on the feedback (0 = bright, 1 = dark); UI PARKED (2026-10-06)
     double spread = 0.0;      // 0 = L/R same time; 1 = L 0.5x, R 1.5x the base time (stereo width)
-    // --- Mode set (class comment; plugin/docs/delay-modes.md) ---
+    // --- Mode set (class comment; research/delay-modes.md) ---
     int mode = 0;             // 0=Digital,1=Tape,2=BBD,3=Mod,4=Magnetic,5=MemGuy
     double sigPing = 0.0;     // Digital: depth 0..1, parallel -> chained L<->R
     double sigHeads = 0.0;    // Tape: multi-head count (1..4, see headsFromNormalized)
@@ -403,8 +403,8 @@ class Delay {
   float modDepthSamples_ = 0.0f;  // full-mod wobble depth (|tap| wobble, samples)
   double modInc_ = 0.0;           // per-sample LFO phase advance = 2*pi*rate/sr
   double modPhase_ = 0.0;         // cross-block LFO phase (modulate with the audio)
-  // Tape (1) + Magnetic (4) HEAD+CORE law (2026-10-06 physical stages; space-echo
-  // NAB emphasis E, the ~15 kHz ceiling on the shared lp line, the tanh core,
+  // Tape (1) + Magnetic (4) HEAD+CORE law (2026-10-06 physical stages;
+  // space-echo NAB emphasis E, the ~15 kHz ceiling on the shared lp line, the tanh core,
   // and the exact de-emphasis D = 1/E (two 1st-order sections -> two floats
   // each: x[n-1], y[n-1]). Causal, zero sample delay (bilinear 1st-order).
   // tape* b0/b1/a1 are computed in setParams; tapeCores_ is per-channel state

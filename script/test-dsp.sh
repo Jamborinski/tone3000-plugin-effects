@@ -152,6 +152,40 @@ BENCHMARK_TESTS=(
   "PlateProbe.CeilSweep"
   # Sonic-probe material renders (trivial sanity EXPECTs only).
   "StudioDelaySonicProbe.AnalyzeModes"
+  # Empirical audit probe: 20-mode distinctness matrix + knob-liveness
+  # matrix (table printers; sanity EXPECTs only) + the per-mode CPU timing
+  # probe (machine-dependent numbers).
+  "StudioDelayAuditProbe.ModeDistinctness"
+  "StudioDelayAuditProbe.KnobLivenessMatrix"
+  "StudioDelayAuditProbe.PerModeRenderCpu"
+  # Wave-4 verification wave (spec spc-1796586735194-79967): the bright-
+  # stimulus defaults matrix + the extreme sustained layer (table printers +
+  # the 0.05 gates) + the ear-gallery WAV dumper (writes
+  # dist-win/earcheck/wave4-modes/ for the LAN listen -- artifact dumper,
+  # the RackReVerb.Dump* precedent; never touches the 8799 listener).
+  "StudioDelayAuditProbe.BrightStimulusModeMatrix"
+  "StudioDelayAuditProbe.ExtremeSustainedMatrix"
+  "StudioDelayAuditProbe.EarGalleryWavs"
+  # Wave-6 (compressor-character voices 4 FET / 11 Opto / 18 Opto Tape): the
+  # musical-chords 190-pair matrix (the Wave-5 generator protocol; program
+  # floor 0.05 + Digital-family floor 0.15 + focus-chain printer) + the wave6
+  # gallery dumper (writes dist-win/earcheck/wave6-modes/ for the LAN listen
+  # -- artifact dumper; never touches the 8799 listener).
+  "StudioDelayAuditProbe.Wave6MusicalMatrix"
+  "StudioDelayAuditProbe.Wave6GalleryWavs"
+  # Strength pass (the ear-check: the FET/optical voices "could be stronger"):
+  # the same six gallery files re-rendered on the strengthened engines into
+  # dist-win/earcheck/compressor-strength/ -- a NEW dir; wave6-modes/ is the
+  # user's A/B baseline and is never overwritten (artifact dumper; never
+  # touches the 8799 listener).
+  "StudioDelayAuditProbe.CompressorStrengthGalleryWavs"
+  # Wave-7 tuning pass (the ear-check on the strength build -- FET repeat
+  # compensation + Opto deepening + the repeat bumps): the same six gallery
+  # files re-rendered on the tuned engines into
+  # dist-win/earcheck/compressor-strength-v2/ -- a NEW dir;
+  # compressor-strength/ is the strength-pass snapshot and is never
+  # overwritten (artifact dumper; never touches the 8799 listener).
+  "StudioDelayAuditProbe.Wave7CompressorTuningGalleryWavs"
   # RackReVerb artifact dumpers (deterministic renders + WAV writes; guards
   # ride along on demand — other research harnesses consume these artifacts).
   "RackReVerb.DumpModeIrs"

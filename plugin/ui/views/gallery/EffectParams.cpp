@@ -84,42 +84,56 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "studioDelay")
     return {
-        // Node-view strip order (user m02210: group the related knobs together):
-        // core (Time/Fb/Width/Mod/ModRate) + Style/Duck, then the EQ pair
-        // (High/Low), the DIFF pair (Amt/Size), the COLOR pair (Drive/Age) and
-        // the T1-T4 taps (on/off). The Mix/In/Out trio is prepended by the
-        // strip; the T1-T4 taps render as header-row toggle buttons (Rack
-        // Delay parity), so the visible grid is trio + core + Style/Duck on
-        // row 1 and the four pairs on row 2.
+        // Node-view strip order (user m02210: group the related knobs together;
+        // Wave 2B renames + the new Width knob): core (Time/Feedback/Offset/
+        // Width/Mod Depth/Mod Rate), then Style/Duck, the EQ pair (LP EQ/
+        // HP EQ), Air, the diffusion pair (Diffusion/Smear), the colour pair
+        // (Comp/Soft) and the T1-T4 taps (on/off). The Mix/In/Out trio is
+        // prepended by the strip; the T1-T4 taps render as header-row toggle
+        // buttons (Rack Delay parity). This list keeps the GALLERY FACE's
+        // order (the 224px face wires the first ten: Time..Mod Rate + Style,
+        // Duck, LP EQ, HP EQ -- Air and the pairs stay strip-only); the strip
+        // re-seats its bottom row in NodeView rebuildStripKnobs (the
+        // studioCompressor EQ re-seat pattern): LP EQ | HP EQ | Air |
+        // Diffusion | Smear | Comp | Soft | Style | Duck (9 visible).
         {&scales::delayTimeMs(), "studioDelayTimeMs", "Time", b.studioDelayTimeMs,
          help::Key::effectTime},
-        {&scales::delayFeedback(), "studioDelayFeedback", "Fb", b.studioDelayFeedback,
-         help::Key::effectFeedback},
-        {&scales::fraction01(), "studioDelaySpread", "Width", b.studioDelaySpread,
-         help::Key::delaySpread},
-        {&scales::fraction01(), "studioDelayMod", "Mod", b.studioDelayMod,
+        {&scales::delayFeedback(), "studioDelayFeedback", "Feedback",
+         b.studioDelayFeedback, help::Key::effectFeedback},
+        {&scales::fraction01(), "studioDelaySpread", "Offset",
+         b.studioDelaySpread, help::Key::studioDelaySpread},
+        // The M/S width fold (scheme (a): 0 = mono, 0.5 = native, 1 =
+        // extended) -- the house Width knob, linear % face like Rack Delay's.
+        {&scales::convWidth(), "studioDelayWidth", "Width", b.studioDelayWidth,
+         help::Key::studioDelayWidth},
+        {&scales::fraction01(), "studioDelayMod", "Mod Depth", b.studioDelayMod,
          help::Key::studioDelayMod},
-        {&scales::fraction01(), "studioDelayModRate", "ModRate", b.studioDelayModRate,
-         help::Key::studioDelayModRate},
+        {&scales::fraction01(), "studioDelayModRate", "Mod Rate",
+         b.studioDelayModRate, help::Key::studioDelayModRate},
         {&scales::studioDelayStyle(), "studioDelayStyle", "Style",
          (double)b.studioDelayStyle, help::Key::studioDelayStyle},
         {&scales::fraction01(), "studioDelayDucking", "Duck", b.studioDelayDucking,
          help::Key::studioDelayDucking},
-        // The EQ pair.
-        {&scales::fraction01(), "studioDelayTone", "EQ High", b.studioDelayTone,
+        // The EQ pair (rep-path filters: low-pass + 100 Hz high-pass blends).
+        {&scales::fraction01(), "studioDelayTone", "LP EQ", b.studioDelayTone,
          help::Key::studioDelayTone},
-        {&scales::fraction01(), "studioDelayEqLow", "EQ Low", b.studioDelayEqLow,
+        {&scales::fraction01(), "studioDelayEqLow", "HP EQ", b.studioDelayEqLow,
          help::Key::studioDelayEqLow},
-        // The DIFF pair.
-        {&scales::studioDelayDensity(), "studioDelayDensity", "DIFF Amt",
+        // Air: the wet-side high-shelf sparkle on the repeats (strip-only,
+        // like the pairs below -- the gallery face has no wired slot for it;
+        // it sits past the face's ten-param slice).
+        {&scales::fraction01(), "studioDelayAir", "Air", b.studioDelayAir,
+         help::Key::studioDelayAir},
+        // The diffusion pair.
+        {&scales::studioDelayDensity(), "studioDelayDensity", "Diffusion",
          b.studioDelayDensity, help::Key::studioDelayDensity},
-        {&scales::fraction01(), "studioDelayDiffSize", "DIFF Size",
+        {&scales::fraction01(), "studioDelayDiffSize", "Smear",
          b.studioDelayDiffSize, help::Key::studioDelayDiffSize},
-        // The COLOR pair.
-        {&scales::fraction01(), "studioDelayColorDrive", "Col Drive",
+        // The colour pair.
+        {&scales::fraction01(), "studioDelayColorDrive", "Comp",
          b.studioDelayColorDrive, help::Key::studioDelayColorDrive},
-        {&scales::fraction01(), "studioDelayColorAge", "Col Age", b.studioDelayColorAge,
-         help::Key::studioDelayColorAge},
+        {&scales::fraction01(), "studioDelayColorAge", "Soft",
+         b.studioDelayColorAge, help::Key::studioDelayColorAge},
         // The T1-T4 taps: on/off toggles, not a percentage (user m02210;
         // renamed from "Tap A"-"Tap D" for Rack Delay parity).
         {&scales::onOff(), "studioDelayTapA", "T1", b.studioDelayTapA ? 1.0 : 0.0,
@@ -569,11 +583,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "fetCompressor")
     return {
-        // FET-style FET feedback compressor (see FetCompressor.h). All
+        // FET feedback compressor (see FetCompressor.h). All
         // fourteen knobs are stored 0..1; the engine quantises the detents
         // (ratio / attack / release) and derives real units internally.
         // Order maps to tile slots A,B,C,D,E,sig,mod,F,G,H (7-col face):
-        //   row 1: Mix Ratio Thr Atk Rel Warp Body
+        //   row 1: Mix Ratio Thr Atk Rel Sag Body
         //   row 2: In  Mid  Pres HP  LP  Out
         // Sat rides the node strip only (14 knobs, the springReverb pattern:
         // the face has 10 knob slots). A ratio change re-bases B (Threshold)

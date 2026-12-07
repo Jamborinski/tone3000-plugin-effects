@@ -14,7 +14,7 @@ single load-bearing rule:
   driving the existing algorithmic engine to match — then iterating against
   the user's ears.
 - NOT: copying DSP code or constants from reference implementations
-  (reference, zita-rev1, KPlateA, felitronics, papers that ship code —
+  (zita-rev1, KPlateA, felitronics, papers that ship code —
   AGPL/reference-only). Papers are background reading only.
 - NOT: a one-shot "measure and done." This is a loop: measure → edit →
   build → A/B on ears → next edit. Each ears-pass is a "round"; expect

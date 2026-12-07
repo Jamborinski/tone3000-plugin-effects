@@ -366,7 +366,7 @@ TEST(StateSize, LcgRigGzipsAndRoundTripsThroughTheFlagLayer) {
 }
 
 // The real-capture side of the same rule: A2 models are base64-in-JSON and
-// compress well. A dual rig with two real the test amp captures (2 blocks each) must
+// compress well. A dual rig with two real amp captures (2 blocks each) must
 // come back with flag 1 (gzip) and a blob strictly smaller than the raw path
 // would be — the ticket's actual motivation (a 32 MB tree shouldn't cost a
 // 32 MB project file). We assert the flag and the round trip, not a ratio

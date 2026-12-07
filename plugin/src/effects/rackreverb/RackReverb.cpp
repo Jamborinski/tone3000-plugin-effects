@@ -264,7 +264,7 @@ bool RackReverb::modeChanged(const Params& a, const Params& b) {
   return a.mode != b.mode;
 }
 
-// The vendored ReverbBuffer sizes its host-rate temp buffers to a fixed
+// The ReverbBuffer core sizes its host-rate temp buffers to a fixed
 // maxHost = 8192 (reverbbuffer.cpp) and clamps every processStereo() call to
 // that. We must never feed it more than this many frames in one call, so
 // process() chunks the block into pieces of this size.
@@ -591,14 +591,14 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
   if (!prepared_ || numSamples <= 0)
     return;
 
-  // The vendored engine clamps each processStereo() call to its maxHost = 8192
+  // The engine clamps each processStereo() call to its maxHost = 8192
   // (reverbbuffer.cpp sizes tempDownL/R to 8192 and std::min's numSamples
   // against it), so a single call on a longer buffer would leave the tail
   // unwet (silence). The chain can hand us blocks up to 65536 frames (base
   // 8192 x oversample 8), so we chunk into <= kMaxEngineBlock-frame pieces and
   // process each one. The engine is stateful (delay lines / combs persist
   // across calls), so chunking is sample-identical to one long call and keeps
-  // the vendored files untouched.
+  // the core engine files untouched.
   if (wetScratch_.getNumChannels() < 2 || wetScratch_.getNumSamples() < kMaxEngineBlock)
     wetScratch_.setSize(2, kMaxEngineBlock, false, false, true);
 

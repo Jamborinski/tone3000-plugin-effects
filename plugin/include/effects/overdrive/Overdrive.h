@@ -34,17 +34,17 @@
  * universal to every pedal.
  *
  * The 12 modes (the pedal axis, EffectKind::Overdrive `mode`) — each modelled on
- * a well-known pedal (its measured tone-control curve drives the TONE stack; the
- * core drive is a shared per-mode seed):
- *   0  Screamer 808   scream/distortion, mid-heavy
- *   1  Screamer 9     scream/distortion (9-series, brighter)
- *   2  Boss BD-2       clean drive/boost (mild)
- *   3  Boss SD-1       overdrive
- *   4  Boss DS-1       steepest drive curve (cubic powers)
- *   5  Rodent       resonant tone (the resonator)
- *   6  MXR Distortion  heaviest drive, no tone control
- *   7  Big Fuzz        fuzz + attenuated tail
- *   8  Fuzz Face       fuzz (soft-clip transfer), no tone control
+ * a well-known drive circuit (its measured tone-control curve drives the TONE
+ * stack; the core drive is a shared per-mode seed):
+ *   0  scream/distortion, mid-heavy
+ *   1  scream/distortion (brighter variant)
+ *   2  clean drive/boost (mild)
+ *   3  overdrive
+ *   4  steepest drive curve (cubic powers)
+ *   5  resonant tone (the resonator)
+ *   6  heaviest drive, no tone control
+ *   7  fuzz + attenuated tail
+ *   8  fuzz (soft-clip transfer), no tone control
  *   9  Treble Boost    a clean high-shelf treble boost (500 Hz up); Drive sets
  *                      the boost amount (0 = flat, 1 = +18 dB), no tone, no clip
  *   10 Nashville Drive ODR-1 "Natural Overdrive" -- a DIFFERENT engine (its own

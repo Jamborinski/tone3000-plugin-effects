@@ -126,7 +126,7 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::Cabinet, "cabinet", "Cabinet", false, nullptr, 0, 0, kRenderLen, 0.5, false, true},
       {EffectKind::Wave, "wave", "Wave"},
       {EffectKind::Volume, "volume", "Volume"},
-      {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 17, 1, 192000},
+      {EffectKind::StudioDelay, "studioDelay", "StudioDelay", true, "studioDelayMode", 20, 1, 192000},
       {EffectKind::Overdrive, "overdrive", "Overdrive", true, "overdriveMode", 12, 1},
       {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
       // RackDelay: 1 s render -- the block is 100% wet (no dry path) and the
@@ -203,24 +203,23 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       {"bbdDelayWidth", {{"bbdDelayTime", 0.1}}},
       {"bbdDelayGrain", {{"bbdDelayTime", 0.1}}},
       {"bbdDelayDirt", {{"bbdDelayTime", 0.1}}},
-      // StudioDelay Mod: the wobble LFO runs at 5% of the mod rate
-      // (StudioDelay.cpp: lfoRate = modRateHz * 0.05 / sampleRate), so at the
-      // default rate a 1-4 s probe covers < a quarter cycle and depth
-      // differences stay sub-sample. Sweep depth at max rate.
-      {"studioDelayMod", {{"studioDelayModRate", 1.0}}},
-      // StudioDelay Ducking: only the duck modes run the side-chain stage
-      // (StudioDelay.cpp:344 useDuck_ = mode 3/6/10; applied at :576-577).
-      // The sweep's modes 0/1 never call duckEnvelope(); run it in mode 3.
+      // StudioDelay Mod: LIVE at the default ModRate since the Wave-0 fix
+      // (the LFO advances at modRateHz directly with a continuous
+      // interpolated walk -- the old *0.05 law was bit-dead at the default
+      // rate), so the sweep enforces Mod liveness with NO companion.
+      // StudioDelay Ducking: Wave 4 made the side-chain stage GLOBAL
+      // (useDuck_ excludes only Trance Gate 19, where the SAME 3-band detector
+      // runs through its gate law and the knob is the gate DEPTH). The sweep
+      // keeps mode 3 (Grain Waver) as its companion -- any mode would drive
+      // the detector now.
       {"studioDelayDucking", {{"studioDelayMode", 3.0}}},
       // StudioDelay Density: diffusionOn_ = (density > 0) is the same at all
-      // three sweep positions (StudioDelay.cpp:364), and the numeric value
-      // only scales modDepth by (1+0.25*density) (:427) -- zero effect while
-      // mod is at its 0.0 default. Sweep with mod on at MAX RATE: the wobble
-      // LFO runs at 5% of rate, so at the default rate a 4 s probe covers < a
-      // cycle and the 1.05x-vs-1.2x depth difference stays sub-sample
-      // (measured bit-identical); at max rate the same sweep measures
-      // 0.20/0.27 maxdiff.
-      {"studioDelayDensity", {{"studioDelayMod", 0.5}, {"studioDelayModRate", 1.0}}},
+      // three sweep positions, and the numeric value only scales modDepth by
+      // (1+0.25*density) -- zero effect while mod is at its 0.0 default.
+      // Sweep with mod on (the Wave-0 LFO law makes the default rate's depth
+      // differences clearly measurable over the 4 s probe; the old
+      // 5%-of-rate law needed max rate).
+      {"studioDelayDensity", {{"studioDelayMod", 0.5}}},
       // StudioDelay DIFF Size: the 4-vs-13-stage allpass only runs when
       // diffusionOn_ (:534), which needs density > 0 (default 0.0).
       {"studioDelayDiffSize", {{"studioDelayDensity", 1.0}}},

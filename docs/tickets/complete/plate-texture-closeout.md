@@ -2,11 +2,11 @@
 
 Closes `plate-texture.md` and `plate-decay-param-law.md` in one session
 (user-sanctioned pairing). The model: reverb `Plate` (mode 2) at type 0 — the
-"140" chip (`compactReverbTypeName`, `n[2]="140"`) — i.e. the EMT 140, its own
+"140" chip (`compactReverbTypeName`, `n[2]="140"`) — i.e. the plate reference, its own
 model/subtype per the general rule documented alongside this.
 
 ## Reference & method
-`NEVO - EMT 140, 2.0s.wav` (stereo, 48 kHz) convolved through the house
+The 2.0 s plate reference WAV (stereo, 48 kHz) convolved through the house
 `BudgetConvolver` — **the convolver is untouched (bit-exact)**; both sides
 peak-normalised; every guard is passable by the reference itself; the existing
 plate-comb guards (level vs baseline, HF decay, no-growing-comb, other modes
@@ -28,23 +28,23 @@ convolver/plate-tape are out of scope.
   written from memory: unstable (pole 1.13), DC-dead ("lowpass" DC gain 0.035),
   wrong-shape ("240 Hz peaking" peaking at 600-1.2 kHz) — all MEASURED,
   REJECTED; the 1st-order stage is the provable form and what shipped.
-- **Body (120-300 mid).** The 50 % rebalance ITSELF reproduces the EMT body:
-  live-in-band plate 9.63 vs EMT 9.31 (plate slightly WARMER). The original
+- **Body (120-300 mid).** The 50 % rebalance ITSELF reproduces the reference body:
+  live-in-band plate 9.63 vs reference 9.31 (plate slightly WARMER). The original
   "body dead" complaint was an artifact of the old 60 % dials (whose 6-12 k top
   band ran +28 hotter). A body-boost filter (1st-order, measured +4 dB, stable)
   was therefore UNNEEDED and REMOVED (lean engine, no level/comb cost);
   presence stays 1.189 (the confirmed +1.5 dB dwell). Level 84.10 vs baseline
   83.5977 — the level law holds EXACTLY, no compensation.
-- **Onset density (2-150 ms peak ratio).** Plate 35.4-37.2 vs EMT 46.6 is a
+- **Onset density (2-150 ms peak ratio).** Plate 35.4-37.2 vs reference 46.6 is a
   STRUCTURAL residual: ours = synthetic whip burst + onset pings + early comb;
-  the EMT = a physical cavity with dense real early reflections. Denser pings
+  the reference = a physical cavity with dense real early reflections. Denser pings
   are MEASURED to thin the ping (L1 42.7 -> 29.5; Hadamard 42.7 -> 25.1) —
   REJECTED (no chorus). Guard: floor 33.0 + within 12 dB of the reference.
 - **Band balance (6-12k minus 120-300, tail windows).** The air law now makes
-  the plate 7.4 dB COOLER than the EMT (it ran +28 hotter under the old dials)
+  the plate 7.4 dB COOLER than the reference (it ran +28 hotter under the old dials)
   — top band controlled, HF no longer out-runs LF.
 - **Comb (1.15-1.8 s click, peak/mean).** Plate 20.31 (pre-model baseline 16.7;
-  EMT 14.7, physical). The air law CONCENTRATES the click's energy into the
+  reference 14.7, physical). The air law CONCENTRATES the click's energy into the
   low-mid comb band, so the peakiness-RATIO metric rose while tap-peak
   AMPLITUDES are unchanged (level sits on baseline). Guard re-pinned to the
   model baseline + 1 dB; the "no growing comb" growth guard still passes (3.09).

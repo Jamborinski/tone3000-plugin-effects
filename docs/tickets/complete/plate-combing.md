@@ -13,9 +13,8 @@ The built-in Plate algorithm (`plugin/include/Reverb.h`, Plate type among the
 `reverbType*` modes; chain params `reverb*`) has most of the target character
 (similar response + sheen) but audible **comb-like artifacts**.
 
-**Reference to close the gap against**: the 2.0 s IR in
-`C:\Impulse Responses\Convolution Reverb IRs\Nevo Studios\Nevo Plates & Springs\
-Nevo Studios - Plates & Springs - WAV\EMT 140 - Plate\` (Windows-side;
+**Reference to close the gap against**: the 2.0 s plate reference IR in the
+local IR collection's plate directory (Windows-side;
 `\\wsl.localhost` / `/mnt/c/...` from WSL).
 
 ## Method (per user 2026-10-08)

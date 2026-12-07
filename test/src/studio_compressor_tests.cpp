@@ -1,5 +1,5 @@
 // StudioCompressor (EffectKind::StudioCompressor): the 8-character studio
-// compressor wrapping the multi-character compressor (multi-comp) DSP core (8 modes: OPTO, FET
+// compressor wrapping the multi-character compressor DSP core (8 modes: OPTO, FET
 // BLACK, VCA, BUS, FET BLUE, STUDIO VCA, DIGITAL, MULTIBAND).
 //
 // Mirrors the pattern of retro_reverb_tests.cpp: drive the wrapper directly

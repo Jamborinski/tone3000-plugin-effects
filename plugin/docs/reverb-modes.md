@@ -193,10 +193,10 @@ high-decay ringing / metallic build-up (e.g. slow-LFO smear of the wash APs,
 per the Spin Semi Spring-thread "spread the eigentones" trick) we can raise
 these constants and each mode will stay clean past its old onset.
 
-**Provenance discipline:** reference / zita-rev1 / FDN-Toolbox / KPlateA /
+**Provenance discipline:** zita-rev1 / FDN-Toolbox / KPlateA /
 Ducceschi / mhamilt FDTD / all academic+AGPL material is **reference only** —
 we implement the *laws/numbers we set ourselves*, never copied code or
-constants (same rule as `delay-modes.md`).
+constants (same rule as `research/delay-modes.md`).
 
 ## State fields (unique per mode — the delay precedent)
 

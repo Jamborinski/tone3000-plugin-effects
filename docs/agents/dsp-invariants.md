@@ -4,7 +4,7 @@
 > these laws are user-eared and pinned by tests; do NOT silently "simplify".
 > **The one line that matters:** the per-mode ratio/detent/colouration law +
 > every **CONSIDERED & DECLINED** item below is a contract, not a suggestion.
-> Delay design/provenance lives deeper at `plugin/docs/delay-modes.md`.
+> Delay design/provenance lives deeper at `research/delay-modes.md`.
 > **OpenWiki mirror (descriptive):** [`openwiki/systems/effects-invariants.md`](../../openwiki/systems/effects-invariants.md) — the per-mode laws + the
 > CONSIDERED & DECLINED ledger as a coherent page of evidence-linked claims; this
 > file stays the authoritative RULE set.
@@ -19,8 +19,8 @@
   bit-identical keeper anchor.** Do NOT "simplify" the law back to `(n-1)/R`
   (that one treated R as softness = INVERTED). 1:1 fully open, 20 leans
   limiting; 20:1 never brick-wall.
-- **FET (FET, "good as shipped" 2026-10-05):** always-parallel 4-amp
-  (`kMix=50`); SLOW pair = **POWER/RMS** meter (a real FET's slow channels
+- **FET ("good as shipped" 2026-10-05):** always-parallel 4-amp
+  (`kMix=50`); SLOW pair = **POWER/RMS** meter (a real FET circuit's slow channels
   are rectifier+RC averages), FAST pair = **PEAK** clamp; law = true hard-knee
   ratio; detector is **feedback** (input stage always in the loop); the slow
   pair gets ≤ +3 dB program-dependent extra GR — the fast pair stays at the
@@ -28,13 +28,13 @@
   — feedback flattens the feed-forward spread and that is correct).
   **CONSIDERED & DECLINED: ratio↔attack/release detent coupling — A/R are
   absolute time constants; do not implement this without an explicit ask.**
-- **Vari-Mu (670):** feedback detection; ratio = depth rolling into a level
+- **Vari-Mu:** feedback detection; ratio = depth rolling into a level
   CEILING (not a hard-knee R law); odd-antisymmetric `fcClip` (colouration
-  GROWS with GR); release = the 670 time-switch range **0.04 → 25 s as a
+  GROWS with GR); release = the vari-mu time-switch range **0.04 → 25 s as a
   continuous sweep** (chain stores the position; UI speaks true seconds via
   `compReleaseVariMu`; halfway = 1.0 s); above halfway: program-dependent hold
   (tau ≤ 1.5×); below: constant tau. Default: 0.2 ms attack, position ~2.
-- **Opto (optical):** GR inside a saturating hot stage (`optoSoftClip`,
+- **Opto:** GR inside a saturating hot stage (`optoSoftClip`,
   3rd-dominant colour tuned, monotonic, quiet-clean); −3 dB trim; LED→cell
   detector = **POWER (x²) meter**; attack default **40 ms** (user pick);
   release 600 ms single-pole (two-stage release REMOVED — unsupported);
@@ -51,7 +51,7 @@
   tap — gain is always in the loop, STA behaviour); **program-controlled
   release** (brief peaks recover on the dialed release, sustained highs drain
   at 2.5×); ratio = depth in the same soft law (4:1 keeper); mild even-leaning
-  warmth (distinct from 670 odd crunch / 2A 3rd); PUNCH = Retro TRIPLE mode
+  warmth (distinct from vari-mu odd crunch / optical 3rd); PUNCH = Retro TRIPLE mode
   (parallel light leg, half depth, 3× release).
 - **Signature knobs (the per-mode unique slot):** VCA → **KNEE** (1–11 dB face,
   stored RAW dB, 6 dB = classic bit-exact); FET / Opto / Tube-STA / Vari-Mu
@@ -87,7 +87,7 @@
   REAL dB, the chain publishes `0.5 + dB/36`. `Tremolo::Params` order:
   `{rateHz, depth, spread, tone, wave}` (tone 0..1, spread 0..1).
 
-## Delay (six modes — see `plugin/docs/delay-modes.md` for full design)
+## Delay (six modes — see `research/delay-modes.md` for full design)
 - Each mode is a DISTINCT DSP engine, not a preset. Scaffold contract:
   **law-free modes (Digital, Mod) must remain bit-identical to the Digital
   engine at neutral**; **tone/law modes (Tape, BBD, Magnetic, MemGuy) CARRY
@@ -194,7 +194,7 @@
   directed it ("the other reverb engine may have a modulation engine you can
   (mostly) copy"): the layer's parameters and law travel with the layer.
 - **LEGACY comb-plate** (the mode-0 engine before T-DAT-001, 2026-10-13; now
-the Digital PLT arm only) is tuned against the EMT 140 2.0 s IR reference
+the Digital PLT arm only) is tuned against the 2.0 s plate IR reference
 (house convolver, peak-normalised): 50 % NEUTRAL start dials
 tone/size/width 0.50, decay 2000 ms = the reference's own length); air law
 = 2x 1st-order OUT-stage LPF stages, 4900 Hz at short decay -> 3600 Hz at
@@ -206,7 +206,7 @@ rawAbs @2000 ms / comb cap 21.98 @2500 ms on the `plateLegacyP()` arm.
   +10 dB, fb-capped gain, one unstable); 2nd-order biquad out-stages at low fc
   (unstable pole 1.13 / DC-dead "lowpass" gain 0.035 / wrong-shape 240 Hz
   peaking) -- 1st-order stages only; body ADD out-stage (worked, +4 dB, but the
-  50 % rebalance already reproduces the EMT body, so it only cost comb + level --
+  50 % rebalance already reproduces the plate body, so it only cost comb + level --
   REMOVED); denser onset pings (L1 42.7 -> 29.5; Hadamard 42.7 -> 25.1 -- they
   thin the ping).
 - **CONSIDERED & DECLINED (2026-10-14/15, the shared Mod knob / R2):** driving the
@@ -381,12 +381,12 @@ harness, not a short-render peak cap.
   nothing) — 2× faster than
   commenting stages in and out of a 400-line function.
 
-## StudioDelay (17-mode modelled delay) — invariants
-- **Per-mode laws are contracts.** Each of the 17 modes (`StudioDelay::modeName`) has a
+## StudioDelay (20-mode modelled delay) — invariants
+- **Per-mode laws are contracts.** Each of the 20 modes (`StudioDelay::modeName`) has a
   signature stage set (LCG noise-LFO trio / 4-pt wobble / BBD `fc ∝ 1/T` / 13-pole LP
   cascade / Schroeder allpass diffusion / exp-quant soft-clip LUT / 3-band ducking /
-  8.24 fixed-point LFO / polyphase resampler / phaser ladder). `DspTests
-  StudioDelayTest.All17ModesAreBoundedAndFinite` sweeps every mode with full
+  8.24 fixed-point LFO / polyphase resampler / phaser ladder / triangle AM gate / opto detector / rate-locked side-chain gate). `DspTests
+  StudioDelayTest.AllModesAreBoundedAndFinite` sweeps every mode with full
   mod+density+ducking and asserts the output stays bounded + finite — extend it if a
   mode's loop gain or delay base changes.
 - **The 13-pole tone cascade multiplies `alpha^13` on a transient.** A dirac's peak

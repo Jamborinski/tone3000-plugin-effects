@@ -54,13 +54,15 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // onChange) from paramsFor(block_). Called at construction AND on every
   // syncKnobs resync: the studioCompressor's Thr/Ratio/Atk/Rel scales are
   // mode-aware, so a mode change must re-point them (stale-scale readout /
-  // stale-write-conversion bug) the same way the comp's 670 release swap does.
+  // stale-write-conversion bug) the same way the comp's Vari-Mu release swap does.
   void wireEffectKnobs();
+  // (Wave 4: syncStudioDelayDuck() is GONE -- Duck is a global knob now;
+  // StudioDelay.cpp useDuck_ excludes only Trance Gate 19.)
   void togglePower();
   void applySync();
   void updateSyncLabel();
   // Delay: switch to mode m (combo / compact cycle) and land on
-  // that mode's signature starting point (plugin/docs/delay-modes.md).
+  // that mode's signature starting point (research/delay-modes.md).
   void enterDelayMode(int m);
   // Delay: refresh the mode combo + signature knob (scale/label/steps/value)
   // + help from block_.

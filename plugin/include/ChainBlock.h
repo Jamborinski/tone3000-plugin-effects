@@ -385,7 +385,7 @@ struct ChainBlock {
   // skipped entirely (single branch per audio block).
   BlockEq eq;
 
-  // NAM Amp (type == NAM_AMP) control chain — the amp-style wrappers around
+  // NAM Amp (type == NAM_AMP) control chain — the wrappers around
   // the shared namEngine. The block's input gain / mix / out gain are reused;
   // these four modules add the input filter, the style-selectable pre/post
   // tone stack, the post-amp 5-band graphic EQ, and the enhancer. See
@@ -408,7 +408,7 @@ struct ChainBlock {
   double delayFeedback = 0.35;  // 0..0.9 (echo decay per pass)
   double delayDamping = 0.0;    // 0..1 (low-pass on the feedback path)
   // Delay five-character mode set (see Delay.h class comment + plugin/docs/
-  // delay-modes.md): the mode + one signature control per mode, stored
+  // research/delay-modes.md): the mode + one signature control per mode, stored
   // normalised, inert except when their mode is active.
   int delayMode = 0;            // 0=Digital,1=Tape,2=BBD,3=Mod,4=MemGuy (Delay::kNumModes)
   double delayPing = 0.0;       // Digital signature: parallel->chained L<R morph (0..1)
@@ -451,17 +451,23 @@ struct ChainBlock {
   bool studioDelayTapC = false;
   bool studioDelayTapD = false;
   bool studioDelayDcBlock = true;     // DC blocker on the loop (armed)
+  double studioDelayWidth = 0.5;      // 0..1 stereo width of the wet (M/S fold,
+                                      // scheme (a)): 0 = mono mid, 0.5 = native,
+                                      // 1 = extended (2x side gain)
+  double studioDelayAir = 0.0;        // 0..1 wet-side high-shelf sparkle on the
+                                      // repeats (Air): 0 = off, 1 = +6 dB shelf
   StudioDelay::Params studioDelayParams() const {
     // ORDER MUST MATCH StudioDelay::Params exactly (positional):
     // {timeMs, feedback, tone, spread, mod, modRate, mode, density, ducking,
-    //  eqLow, diffSize, colorDrive, colorAge, style, tapA-D, dcBlock}.
+    //  eqLow, diffSize, colorDrive, colorAge, style, tapA-D, dcBlock, width,
+    //  air}.
     return {studioDelayTimeMs, studioDelayFeedback, studioDelayTone,
             studioDelaySpread, studioDelayMod, studioDelayModRate,
             studioDelayMode, studioDelayDensity, studioDelayDucking,
             studioDelayEqLow, studioDelayDiffSize, studioDelayColorDrive,
             studioDelayColorAge, studioDelayStyle, studioDelayTapA,
             studioDelayTapB, studioDelayTapC, studioDelayTapD,
-            studioDelayDcBlock};
+            studioDelayDcBlock, studioDelayWidth, studioDelayAir};
   }
   // Overdrive (EffectKind::Overdrive): 12-pedal overdrive/fuzz/booster
   // multimeter (see Overdrive.h). All params normalised 0..1 except mode.
@@ -888,18 +894,18 @@ struct ChainBlock {
   double compToneDb = 0.0;      // -12..+12 (treble shelf dB, 0 = flat)
   double compScHpHz = 100.0;    // 20..8000 Hz (side-chain high-pass)
   double compThresholdDb = -18.0; // -48..+6 dBFS (where GR starts; default = all modes)
-  int compMode = 0;             // 0=VCA,1=Opto,2=Opto,3=FET,4=Vari-Mu
+  int compMode = 0;             // 0=VCA,1=Tube-STA,2=Opto,3=FET,4=Vari-Mu
   int compType = 0;             // per-mode TYPE (sub-model within the mode; 0 =
                                 // the mode's own engine today -- see Compressor
                                 // ::numTypes; engine clamps)
   bool compMbc = false;        // PUNCH: 50/50 parallel-blend (default off)
   double compClip = 1.0;       // CLIP [0..2]: 1 (noon) = that mode's normal breakup (modes 1-4)
   double compKnee = 6.0;       // KNEE [1..11] dB: VCA soft-knee width; 6 = the classic
-  // FET Compressor (EffectKind::FetCompressor): the FET-style FET feedback
-  // compressor cloned from the Comp FET compressor RE analysis (see FetCompressor.h).
+  // FET Compressor (EffectKind::FetCompressor): a FET feedback
+  // compressor (see FetCompressor.h).
   // All params stored 0..1 (detent scales quantise internally); the engine
   // derives the real units (ratio, ms, Hz, dB) itself. In/Out/Mix are the
-  // block-level gains (the FET compressor's Input / MakeUp stage); the block is
+  // block-level gains (the circuit's Input / MakeUp stage); the block is
   // inline (Mix starts at 100% wet). Zero host latency.
   double fetRatio = 0.2;           // 0..1, 6 detents: 1:1, 4:1, 8:1, 12:1, 20:1, All (default 4:1)
   double fetThreshold = 4.0/9.0;   // 0..1 -> -48..+6 dB (default 4:1 baseline -24)

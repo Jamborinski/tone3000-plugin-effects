@@ -15,13 +15,13 @@ inline void Compressor::detectorOpto(ChState& c, const float mag, const float de
 
   // release). Transients punch through the cell and it catches smoothly --
 
-  // the optical's signature. Saturating GR from the cell.
+  // the optical compressor's signature. Saturating GR from the cell.
 
   // POWER (x²) METRIC: a real photocell is driven by light ∝ signal
 
   // POWER (x²), not peak. Feed the cell cascade x² and recover
 
-  // level = sqrt(power) before the law, so the 2A reads ENERGY --
+  // level = sqrt(power) before the law, so the cell reads ENERGY --
 
   // forgiving of transients, solid on sustained body -- like the real
 
@@ -33,7 +33,7 @@ inline void Compressor::detectorOpto(ChState& c, const float mag, const float de
 
   // sustained sine now reads ~3 dB lower than the old peak meter -- the
 
-  // 2A runs a touch gentler / higher, as on the real thing).
+  // the cell runs a touch gentler / higher, as on the real thing).
 
   const float pow = mag * mag;
 
@@ -51,7 +51,7 @@ inline void Compressor::detectorOpto(ChState& c, const float mag, const float de
 
       (std::sqrt((double)std::max(c.optCell, 1e-12f)) + 1e-6f) / thresholdGain_;
 
-  // Ratio as COMPRESSION DEPTH (the real 2A knob sense): higher ratio =
+  // Ratio as COMPRESSION DEPTH (the real optical-cell knob sense): higher ratio =
 
   // deeper GR = lower output. Same soft continuous cell-curve family,
 
@@ -107,25 +107,25 @@ inline float Compressor::outputOpto(ChState& c, const float x, const float det,
                                       float& gr, const float& grLight) {
   float y;
   (void)det;
-  // Opto STAGE MODEL (the REAL-2A wiring): a gain stage, not an
+  // Opto STAGE MODEL (the REAL optical-cell wiring): a gain stage, not an
 
-  // attenuator. The GR acts INSIDE the stage drive -- like the 2A's
+  // attenuator. The GR acts INSIDE the stage drive -- like the cell's
 
   // photocell, which lowers the driver gain in FRONT of the hot tube
 
   // stage -- and the bounded optoSoftClip shoulder IS the stage ceiling.
 
-  // Consequences (all the 2A's actual behavior):
+  // Consequences (all the cell's actual behavior):
 
   //  - saturation grows with drive (kStage makes up; loud = more clip:
 
-  //    the "2A drive"), 3rd-dominant and bounded (measured band);
+  //    the "cell drive"), 3rd-dominant and bounded (measured band);
 
   //  - quiet passes below the knee: clean, no low-level harmonics;
 
   //  - output has a ceiling, so drive stops translating to level as
 
-  //    the knee is reached (the 2A "heavier, not much louder").
+  //    the knee is reached (the cell "heavier, not much louder").
 
   // PUNCH adds a PARALLEL LIGHT STAGE (lighter GR = hotter drive =
 
@@ -135,7 +135,7 @@ inline float Compressor::outputOpto(ChState& c, const float x, const float det,
 
   // multiplier in every configuration.
 
-  const float kStage = 2.0f;  // +6 dB fixed forward makeup (the 2A's hot stage)
+  const float kStage = 2.0f;  // +6 dB fixed forward makeup (the cell's hot stage)
 
   const float linM = x * gr * kStage;  // CLIP 0: compressed, uncolored drive
 
@@ -151,7 +151,7 @@ inline float Compressor::outputOpto(ChState& c, const float x, const float det,
 
   }
 
-  // Output normalization: the real 2A stage runs hot; bring it back
+  // Output normalization: the real optical-cell stage runs hot; bring it back
 
   // down ~3 dB so it mixes at musical level (pure output trim -- the
 

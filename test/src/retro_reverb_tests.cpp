@@ -332,7 +332,7 @@ TEST(RetroReverbTest, XlDecayIsLive) {
   EXPECT_GT(diffRms, 0.05 * baseRms) << "XL decay=0.9 must measurably change the response";
 }
 
-// ModRate/ModDepth: the extended programs' modulation (the reference wobble) is
+// ModRate/ModDepth: the extended programs' modulation (the engine wobble) is
 // enabled + driven by these two knobs. modDepth scales the modulator step,
 // modRate scales its rate. Both must be live (measurably change the response)
 // and stay bounded/finite (the modulator misbehaves past the safe 0.5x..2x band).

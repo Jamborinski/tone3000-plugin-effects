@@ -10,7 +10,7 @@
 /**
  * FetCompressor: a ChainBlockType::EFFECT block (EffectKind::FetCompressor).
  *
- * A FET-style FET FEEDBACK compressor. The FET compressor has NO
+ * A FET-style FEEDBACK compressor. This circuit has NO
  * threshold knob: the transfer curve is picked by the ratio buttons and the
  * amount of gain reduction falls out of the input level, which is the
  * behaviour this engine reproduces:
@@ -18,28 +18,27 @@
  *   1. Side-chain EQ (detection path only): 2-pole HPF 20 Hz..1.2 kHz,
  *      2-pole LPF 3..20 kHz (-12 dB/oct), peaking band 30 Hz..16 kHz with
  *      -12..+12 dB whose bandwidth NARROWS as the gain rises (Q 1..3).
- *   2. Detection mix (five modes, from the measured 3-point DFT constants
+ *   2. Detection mix (five modes, from the 3-point DFT constants
  *      0.5 / sqrt(3)/2 = 0.8660254): Linked = L+R (a 6 dB hotter sum than
  *      Mid), Mid = 0.5(L+R), Side = 0.8660254(L-R), Dual = per-channel,
  *      Reversed = per-channel with the detectors cross-driven.
  *   3. Feedback detection: the detector reads the ALREADY-COMPRESSED signal
  *      (x * previous-sample GR), so a held level reads lower in the detector
  *      and the settled GR is softer than a feed-forward law gives (the
- *      "sweets and warms, but not as accurate" feedback-design character).
+ *      feedback-design character: sweet and warm, slightly less accurate).
  *   4. One-pole envelope follower with 7-position attack / release ladders
- *      (coef = 1 - exp(-1/(t*sr)), the measured one-pole detector form).
+ *      (coef = 1 - exp(-1/(t*sr)), the one-pole detector form).
  *   5. Ratio law: hard-knee post-knee slope with a RATIO-TIED threshold
- *      (higher ratio => higher threshold, per the manual): 4:1 -> -24 dB,
+ *      (higher ratio => higher threshold, by design): 4:1 -> -24 dB,
  *      8:1 -> -18 dB, 12:1 -> -12 dB, 20:1 -> -6 dB.
  *   6. Program-dependent swell: the deeper the detector, the more EXTRA GR,
- *      up to +3 dB on the held body (the FET "the ratio increases a bit
- *      after the transient" material behaviour).
+ *      up to +3 dB on the held body (the classic FET-circuit "the ratio
+ *      increases a bit after the transient" material behaviour).
  *   7. "All" ratio button: all four ratios at once => FLAT response (no
- *      ratio GR) + ADDED distortion -- the measured 0.75/0.25 soft-clip
- *      saturator form (the source function in the reference notes sec.7b) as an
- *      odd-symmetric waveshaper.
+ *      ratio GR) + ADDED distortion -- the 0.75/0.25 soft-clip
+ *      saturator form as an odd-symmetric waveshaper.
  *
- * Zero latency (the reference notes sec.11, the house zero-latency law): Sag is
+ * Zero latency (the house zero-latency law): Sag is
  * clamped to the 0..+10 ms "Loose" half (no look-ahead buffer, nothing
  * reported to the host). Positive Sag only delays the DETECTOR's
  * internal reading (a one-pole on the detection path), so fast transients
@@ -49,7 +48,7 @@
  *
  * In/Out/Mix: the FET Compressor is an INLINE block (its Mix starts at 100%
  * wet, like the Compressor); In/Out are the block-level input/output gains
- * (the FET compressor's Input / MakeUp stage). process() replaces the buffer in
+ * (the circuit's Input / MakeUp stage). process() replaces the buffer in
  * place; latencySamples() == 0.
  *
  * Threading: prepare() sizes the biquads; setParams() on the message thread
@@ -78,8 +77,8 @@ class FetCompressor {
 
   // The four classic ratios (index 0..3); "All" is index 4.
   static constexpr double kRatios[4] = {4.0, 8.0, 12.0, 20.0};
-  // Ratio-tied hard-knee thresholds (higher ratio => higher threshold, per
-  // the FET compressor manual: there is no threshold control). The user-facing
+  // Ratio-tied hard-knee thresholds (higher ratio => higher threshold;
+  // there is no threshold control by design). The user-facing
   // threshold param fine-tunes on top: a ratio change re-bases it to the
   // button's value (ProcessorChain's "fetRatio" branch), then the user's
   // adjustments persist until the next ratio change.
@@ -138,7 +137,7 @@ class FetCompressor {
   // noon is a transparent pass (with a gentle ceiling above ~0.85).
   static constexpr float kSatMake = 0.85f / 0.75f;
 
-  // The measured 3-point DFT constants (the reference notes sec.2 k3): cos 60 deg and
+  // The 3-point DFT constants: cos 60 deg and
   // sqrt(3)/2. Mid detection uses 0.5(L+R); Side detection uses
   // 0.8660254(L-R).
   static constexpr float kMidScale = 0.5f;
@@ -246,23 +245,23 @@ class FetCompressor {
     }
   };
 
-  // --- One detector chain: SC EQ -> time-warp one-pole -> rectify ->
+  // --- One detector chain: SC EQ -> sag one-pole -> rectify ->
   //     one-pole envelope -> GR law. `detect()` returns the gain to apply to
   //     the CURRENT sample (the feedback tap uses the previous sample's GR). ---
   struct Detector {
     Biquad hp, lp, band;
-    float twPrev = 0.0f;  // time-warp one-pole state
+    float sagPrev = 0.0f;  // sag one-pole state
     float env = 0.0f;     // rectified one-pole level (linear)
     float grPrev = 1.0f;  // the applied GR of the previous sample (feedback)
 
     void reset() noexcept {
       hp.reset(); lp.reset(); band.reset();
-      twPrev = env = 0.0f;
+      sagPrev = env = 0.0f;
       grPrev = 1.0f;
     }
   };
 
-  // The measured 0.75/0.25 soft-clip (the reference notes sec.7b the source function) as an
+  // The 0.75/0.25 soft-clip as an
   // odd-symmetric waveshaper: core gain 0.75/c, then the 0.25/(1-c) gentle
   // slope into a +/-1 clamp. c = 0.85: the core is ~-1 dB (a mild darkening)
   // and the peaks fold at 0.85. Used only in "All" mode, where the response

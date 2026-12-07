@@ -9,7 +9,7 @@
 > house `BudgetConvolver`** (not an external FFT conv), **both sides are
 > peak-normalised before any shape metric**, and the **reference's OWN numbers
 > are measured first** — those become the guard's guardrail, because the
-> reference will violate whatever ideal you assume (the EMT 140 itself drifts
+> reference will violate whatever ideal you assume (the plate reference itself drifts
 > +4.85 dB and carries 4.3 dB of steady comb).
 > **OpenWiki mirrors (descriptive):** [`openwiki/systems/effects-invariants.md`](../../openwiki/systems/effects-invariants.md)
 > (the plate/"140" law + CONSIDERED & DECLINED ledger) and
@@ -30,8 +30,8 @@ reference itself satisfies, plus a **CPU table**. Not a vibes pass.
 ## Step 1 — Pick + ground the reference (never trust a path from memory)
 - The reference IR lives on the Windows `C:` drive, seen from WSL as
   `/mnt/c/...`. A representative plate:
-  `C:\Impulse Responses\Convolution Reverb IRs\Nevo Studios\Nevo Plates & Springs\
-   Nevo Studios - Plates & Springs - WAV\EMT 140 - Plate\NEVO - EMT 140, 2.0s.wav`
+  the plate library's 2.0 s plate capture (the exact library path is recorded
+  in the mode's ticket, not here).
   (pick the mode's own reference; keep the exact file + duration noted in the
   ticket so the numbers are reproducible).
 - **Confirm it exists before building the test** (`juce::File(...).existsAsFile()`);
@@ -82,7 +82,7 @@ Before touching the engine, print the reference's own numbers on every metric.
 your guard tests must be written to *pass for the reference*, otherwise you will
 "fix" the mode away from the target or write an assertion no real plate can
 satisfy. (Plate session: "no growing comb" and "flattest comb wins" both failed
-the EMT 140 — so the guards became `growth ≤ captured baseline + 1 dB` rather
+the plate reference — so the guards became `growth ≤ captured baseline + 1 dB` rather
 than "zero growth".)
 
 ## Step 5 — Metric families (several; each catches a different bug)
@@ -227,7 +227,7 @@ compared against, so "CPU headroom is fine" is almost never the limiter.
 ## MODEL/SUBTYPE (type) tuning rule -- GENERAL (any effect mode or subtype)
 - A mode (effect) and its model/subtype (type: the `Params::type[mode]` letters,
   `numTypes()`, `defaultDialsForType()`, and the UI type chip (e.g. the reverb
-  "140" plate chip = the EMT 140 model)) MAY carry their own knob defaults and
+  "140" plate chip = the plate model)) MAY carry their own knob defaults and
   their own tone law, tuned against that model's reference -- permissive (CAN,
   not MUST: a type may perfectly well share the generic mechanism). When a model
   HAS been tuned to a reference, its rules are kept SEPARATE:
@@ -244,14 +244,14 @@ compared against, so "CPU headroom is fine" is almost never the limiter.
     IR family or published spec) provided the generic path stays separate.
 - **Tuning-state rule (reverb vs an IR reference):** tune at 50 % NEUTRAL dials
   (tone/size/width = 0.50; the old asymmetric 60 % starting row was an unsymmetric
-  guess, not data), decay = the reference's own LENGTH (EMT 140 2.0 s = 2000 ms),
+  guess, not data), decay = the reference's own LENGTH (plate reference 2.0 s = 2000 ms),
   and width per the reference's channel count at MEASUREMENT time (mono IR ->
-  0.0, stereo IR -> 1.0; the EMT 140 reference is stereo, so the guards run at
+  0.0, stereo IR -> 1.0; the plate reference is stereo, so the guards run at
   width 1.0 while the SHIPPING default stays 0.50). Scope = the reverb EFFECT
   path only -- the convolver / plate-tape stay bit-exact (user rule).
-- **Plate/"140" model STATE (FINAL PASS 2026-10-13, vs EMT 140 2.0 s through the
-  house BudgetConvolver, peak-normalised; the full family 0.5-4.5 s + EMT 240
-  Gold + RX4000 cross-model tables live in the close-out ticket + the
+- **Plate/"140" model STATE (FINAL PASS 2026-10-13, vs the 2.0 s plate reference through the
+  house BudgetConvolver, peak-normalised; the full family 0.5-4.5 s + the
+  gold-foil-plate and digital cross-model tables live in the close-out ticket + the
   CONSIDERED & DECLINED block in plugin/include/effects/reverb/Reverb.h):**
   onset ping 45.66 vs reference 46.60 at the 2.0 s dial (the pre-pass
   STRUCTURAL ~9 dB residual is now CLOSED to within 0.9 dB; at the 2.5 s
@@ -264,15 +264,15 @@ compared against, so "CPU headroom is fine" is almost never the limiter.
   floor-contrast reading; the L1 9-tap dense bank, 42.7 -> 29.5, is the same
   law from the other side: more in-band energy = higher floor = thinner
   peaks); body 120-300 = 7.50 vs 9.31 (the 50 % NUTRAL rebalance reproduces
-  the EMT body; a body BOOST is unneeded; residual within the -10 dB guard);
+  the plate body; a body BOOST is unneeded; residual within the -10 dB guard);
   band balance (6-12k minus 120-300) plate 89.71 vs reference 85.60 (within
   the +20 dB guard; the air law darkens the top band -- the plate is COOLER
   than the reference, the same direction the reference family's own longer
-  rows measure: hflf 16.27 -> 34.90 dB across the EMT 140 lengths, so the
+  rows measure: hflf 16.27 -> 34.90 dB across the plate lengths, so the
   guard pins monotone-darkening 1.0 -> 2.5 s, the 0.5 s point being a window
   artifact inside the click); decay law: 600 ms tail brighter than 2400 ms
-  tail (MEASURED direction, guard updated); click comb PEAKINESS 19.39 (EMT
-  140's 14.7 is a physical-cavity comb of a different construction; guard:
+  tail (MEASURED direction, guard updated); click comb PEAKINESS 19.39 (the
+  reference's 14.7 is a physical-cavity comb of a different construction; guard:
   model baseline + 1 dB, and the 2500 ms cap: no growth past the 2.0 s
   baseline); level 78.23 (the C-state baseline re-pin; the lower whip FLOOR
   is the level cost of sparse-over-quiet onset; within the +/- 1 dB guard

@@ -9,7 +9,7 @@
 
 inline void Compressor::detectorFet(ChState& c, const float mag, const float det,
                                        float& gr, float& grLight) {
-  // FET: faithful FET four-amp sum. The hardware runs four parallel
+  // FET: faithful four-amp FET sum. The hardware runs four parallel
 
   // channels: a FAST pair and a SLOW pair (each pair's two amps are
 
@@ -17,7 +17,7 @@ inline void Compressor::detectorFet(ChState& c, const float mag, const float det
 
   // exact four-amp sum, with the blend fixed -- the hardware has no
 
-  // blend control). As in the FET, the knobs set the SLOW channels;
+  // blend control). As in the classic, the knobs set the SLOW channels;
 
   // the fast channels run at fixed short internal times, so they still
 
@@ -31,9 +31,9 @@ inline void Compressor::detectorFet(ChState& c, const float mag, const float det
 
   //
 
-  // Two more fidelity points (per the FET study, Moore):
+  // Two more fidelity points (per the study, Moore):
 
-  //  (a) FEEDBACK DETECTION -- like the real FET, the detector is
+  //  (a) FEEDBACK DETECTION -- like the real circuit, the detector is
 
   //      tapped from the already-compressed audio (behind the FETs):
 
@@ -47,9 +47,9 @@ inline void Compressor::detectorFet(ChState& c, const float mag, const float det
 
   //      would give -- the "sweets and warms, but not as accurate"
 
-  //      behavior the FET literature assigns to feedback designs.
+  //      behavior the classic literature assigns to feedback designs.
 
-  //  (b) PROGRAM-DEPENDENT RATIO -- the FET "will faithfully
+  //  (b) PROGRAM-DEPENDENT RATIO -- the classic "will faithfully
 
   //      compress or limit at the selected ratio for transients, but
 
@@ -77,7 +77,7 @@ inline void Compressor::detectorFet(ChState& c, const float mag, const float det
 
   gr = fetLaw(nF, ratio_);
 
-  // SLOW pair = the FET's rectifier+RC AVERAGE (RMS-ish) meter: feed
+  // SLOW pair = the classic's rectifier+RC AVERAGE (RMS-ish) meter: feed
 
   // it power (magF²) and recover by sqrt, so the held body reads
 
@@ -119,7 +119,7 @@ inline void Compressor::detectorFet(ChState& c, const float mag, const float det
 
   // (fast pair, gr) stays at the selected ratio; only the held body is
 
-  // pushed a little deeper -- matching the FET's "ratio increases a bit
+  // pushed a little deeper -- matching the classic's "ratio increases a bit
 
   // after the transient". A manual PUNCH (mbc_) fully opens the slow pair
 
@@ -152,7 +152,7 @@ inline float Compressor::outputFet(ChState& c, const float x, const float det,
 
   const float colL = (1.0f - wL) * x + wL * xF;   // stage coloration (slow pair)
 
-  // TRANSFORMER FLUX body (mildest on the FET) on both legs:
+  // TRANSFORMER FLUX body (mildest in this class) on both legs:
 
   const float satF = clipDepth(x, fluxStep(c.fluxM, colF), clip_);
 

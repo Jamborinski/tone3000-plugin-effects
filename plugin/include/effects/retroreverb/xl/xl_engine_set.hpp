@@ -160,7 +160,7 @@ struct XLEngineSet {
     // (the shape). Previously used prog.diffusion_index (factory), which
     // silently dropped the user's Diffuse control on the extended programs.
     e.set_diffusion(prog.diffusion, uint8_t(1 + p.diffusion * 62.0f));
-    // modRate/ModDepth -> the program's modulation rate + step (the reference
+    // modRate/ModDepth -> the program's modulation rate + step (the engine
     // wobble). The XL modulation is off by default; enable it when the program
     // has a real modulation (flags&15 > 0) so the knobs do something. modRate
     // scales rate_tenths, ModDepth scales step, both 0.5x..2x the factory

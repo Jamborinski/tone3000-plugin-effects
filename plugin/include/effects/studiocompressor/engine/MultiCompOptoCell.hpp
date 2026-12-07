@@ -122,7 +122,7 @@ inline float optoElementStrength(float prNormalised) noexcept
 
 // ---- BEGIN GENERATED DEFAULTS (Q) ----
 // Indices 0..61: production TFU1, landed from the frozen lab fit on 2026-09-28, except lfLitFloor (index 29).
-// HAND-MAINTAINED since R14 (2026-10-03, the design notes): lfLitFloor 0 -> 0.8 (LF shelf mostly
+// HAND-MAINTAINED since R14 (2026-10-03): lfLitFloor 0 -> 0.8 (LF shelf mostly
 // on when dark) and the transient LF cut (indices 62..70), fitted on the 60 Hz / 1 kHz onset probes and selected on
 // FIT music cells. Refitted 2026-10-05 on the same 84 probe rows after the side-chain drive limit landed (tools
 // opto/greybox/gb_r14_fit.py, bounded, no music in the fit): lfLitFloor 0.8 -> 0.980904 and the cut 14 dB / 300 Hz /

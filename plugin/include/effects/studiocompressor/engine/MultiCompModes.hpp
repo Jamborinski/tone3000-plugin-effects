@@ -50,12 +50,12 @@ namespace studiocomp
 // R10's tone-only harmonic synthesis (cell ripple scale and cell-distortion
 // injection, both armed by tone detection) does not ship: owner decision
 // 2026-09-30.  Off from R11a so every measurement shows the physical model
-// alone; deleted in R13 (the design notes).
+// alone; deleted in R13.
 inline constexpr bool kOptoToneSynthesisEnabled = false;
 
 // Every correction gated by input classification (tone/sine-likeness,
 // frequency or event detection, stationarity, knob windows): terms T1-T15 of
-// the design notes, i.e. the whole
+// the classifier audit, i.e. the whole
 // meterCorrectionDb sum and the small LF settled correction.  Off by default
 // (owner, 2026-09-30): the default build is the physical base.  With it off
 // the classifiers C1-C7 still run but drive nothing; they are removed when
@@ -1519,7 +1519,7 @@ public:
     }
 
     // ADDITIVE ratio/attack/release control on the OPTO gain reduction. The
-    // measured opto path has no such controls, so at the factory defaults every
+    // The base opto path has no such controls, so at the factory defaults every
     // stage is an exact no-op and a default render is bit-identical:
     //   - ratio (1..20) scales the reduction depth linearly in the ratio
     //     parameter: g = 1 - (1 - gain) * (20 - ratio) / 19.
@@ -2582,12 +2582,12 @@ private:
 
     static float fetFeedbackK3(float gainReductionDb) noexcept
     {
-        // C6 arm only (2026-10-16). The FET's harmonics are a static part, a
+        // C6 arm only (2026-10-16). The FET reference's harmonics are a static part, a
         // function of the reduction alone, plus the side chain's ripple, which
         // the C6 loop produces itself (proportional to the release rate). This
         // is the static part: per capture point of fresh FET grids (1 kHz and
         // 100 Hz, Inputs .2 / .4 / .8, six Release positions; no test row) the
-        // coefficient that closes the FET's Release-independent part against
+        // coefficient that closes the FET reference's Release-independent part against
         // the cell's own, in the call site's -gainToDecibels(envelope + 0.001f)
         // coordinate; the three Inputs agree on one law. The older tables beside
         // it were fitted to ripple-inclusive surfaces of the earlier smooth cell
@@ -2599,7 +2599,7 @@ private:
     static float fetFeedbackK2(float gainReductionDb) noexcept
     {
         // C6 arm only: the even static part, as fetFeedbackK3 (negative below
-        // ~9 dB GR: the FET's sub-knee second harmonic sits at 180 degrees).
+        // ~9 dB GR: the FET reference's sub-knee second harmonic sits at 180 degrees).
         return fetFeedbackColourAt(kFetFeedbackK2Coefficients, fetFeedbackColourRow(gainReductionDb));
     }
 
@@ -4266,7 +4266,7 @@ private:
         // Cell ripple on the audio branch.  The cell's gain carries the
         // light's ripple at twice the tone frequency; its odd harmonics fall
         // at 6 dB/octave because the cell's fast response integrates that
-        // ripple.  multi-comp's fast loop is ~1.5x slower than the reference (AM
+        // ripple.  the core's fast loop is ~1.5x slower than the reference (AM
         // test, tau_eq 14 -> 2.5 ms against 22 -> 10 ms), so its ripple is
         // ~3.5 dB too shallow at every frequency (kOptoCellRippleScale).
         // Scale the ripple part of the gain on the audio path only: the
@@ -5357,7 +5357,7 @@ private:
         k.releasePosition = fetReleasePositionOf(p);
         // fbStaticK3KnobShare rho3 (0 = off): the FET's static cubic grows with
         // the Release pot's rate k (k = 1 at Release 0.85-1, 0.217 at the
-        // nominal position). Measured on the FET (2026-10-15 grids, the
+        // nominal position). Measured on the FET reference (2026-10-15 grids, the
         // Release-axis split at 0 dB GR, 1 kHz and 100 Hz, Inputs .2 / .4 / .8):
         // below the knee its third harmonic is S (1 + 0.30 k), the
         // Release-proportional part in phase with the static one (-10.2 to
@@ -5778,8 +5778,8 @@ private:
         const float lagStep = terms.lagStep;
         // fbChargeRiseOnly s (0 = off): a diode-fed capacitor charges while the
         // rectified drive rises; this share of the falling flank's charge is
-        // withheld. Measured on the FET's ripple (2026-10-16): it turns the
-        // ripple's phase forward as the FET's sits, without changing a settled
+        // withheld. Measured on the FET reference's ripple (2026-10-16): it turns the
+        // ripple's phase forward as the reference's sits, without changing a settled
         // sine's level (the tip balance below is told) or the first-cycle peak.
         const float riseOnly = std::clamp(fetDynamics.fbChargeRiseOnly, 0.0f, 1.0f);
         const M driveFalling = magnitude < s.riseOnlyPreviousMagnitude;
@@ -5792,11 +5792,11 @@ private:
         // is the onset remap below, the fast capacitor lets go more slowly
         // near the knee: its leak time x (1 + a (1 / k)^beta exp(-G / g0)), G the
         // reduction the depth law reads, k the pot's release rate over its fast
-        // end. Read from the FET's knee probes (100 Hz and 1 kHz, 1 dB steps
+        // end. Read from the FET reference's knee probes (100 Hz and 1 kHz, 1 dB steps
         // across the knee, Release 0 / .5 / .666 / 1, 2026-10-15/16): its
         // Release-proportional ripple there is 2.1x / 1.8x / 1.5x smaller than the
         // plain cell's at 0.27 / 0.78 / 1.39 dB GR, and more so at slow Release
-        // positions (about k^0.4 on top of k). The same slowing is the FET's
+        // positions (about k^0.4 on top of k). The same slowing is the reference's
         // last 10 % of a release step (rel90). 20:1 already matches without it.
         // Past terms.kneeDeepDb the knee term is under 2^-25 and the float factor is exactly 1: lanes there skip
         // the exponential (its anchor then refreshes later, from wherever the reduction returns to).

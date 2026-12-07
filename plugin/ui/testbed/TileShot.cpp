@@ -119,7 +119,7 @@ ChainItem namItem(bool downloading) {
   item.isInsert = false;
   item.isEffect = false;  // isTone()
   item.tone.id = 1101;
-  item.tone.title = "Mesa/Boogie Mark V";
+  item.tone.title = "'02 Chime Combo Brilliant";
   item.tone.format = "nam";
   item.tone.models.push_back({21, "40W", juce::String()});
   item.tone.models.push_back({22, "25W", juce::String()});
@@ -235,7 +235,7 @@ std::vector<Shot> shots() {
        },
        noKernel, false},
       {"fetComp-shift", gallery::kTileSize,
-       "FET Compressor shifted (20:1, -6 dB re-base, warp 6 ms)",
+       "FET Compressor shifted (20:1, -6 dB re-base, sag 6 ms)",
        [] {
          auto i = effectItem("fetCompressor");
          i.fetRatio = 0.75;      // 20:1
@@ -468,15 +468,23 @@ static juce::var shotFixtures(juce::var& rootOut) {
 }
 int runDump(const juce::StringArray& a) {
   if (a.size() < 2) {
-    std::cout << "usage: TileShot --dump <tile>\n";
+    std::cout << "usage: TileShot --dump <tile> [--size N]\n";
     return 2;
   }
+  // --size overrides the fixture's native size (the gallery only ships 224 /
+  // 160, but resized() must hold at any width the lane can hand it).
+  int size = 0;
+  for (int i = 2; i < a.size(); ++i)
+    if (a[i] == "--size" && i + 1 < a.size())
+      size = a[++i].getIntValue();
   const auto all = shots();
   const auto* spec = findShot(all, a[1]);
   if (spec == nullptr) {
     std::cerr << "unknown tile '" << a[1] << "' (TileShot --list)" << std::endl;
     return 2;
   }
+  if (size <= 0)
+    size = spec->size;
   juce::var root;
   const auto scenario = shotFixtures(root);
   ShotWorld world(scenario, root);
@@ -485,12 +493,12 @@ int runDump(const juce::StringArray& a) {
   juce::Component host;
   std::unique_ptr<GalleryTile> tile;
   if (spec->tone)
-    tile = std::make_unique<ToneTile>(world.get(), item, spec->size);
+    tile = std::make_unique<ToneTile>(world.get(), item, size);
   else
-    tile = std::make_unique<EffectTile>(world.get(), item, spec->size);
-  tile->setBounds(0, 0, spec->size, spec->size);
+    tile = std::make_unique<EffectTile>(world.get(), item, size);
+  tile->setBounds(0, 0, size, size);
   host.addAndMakeVisible(*tile);
-  host.setSize(spec->size, spec->size);
+  host.setSize(size, size);
   juce::MessageManager::getInstance()->runDispatchLoopUntil(400);
 
   juce::String rep;

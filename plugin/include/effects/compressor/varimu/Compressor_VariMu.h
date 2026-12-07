@@ -9,9 +9,9 @@
 
 inline void Compressor::detectorVariMu(ChState& c, const float mag, const float det,
                                        float& gr, float& grLight) {
-  // tube vari-mu (see the file header for the design notes).
+  // Tube vari-mu (see the file header for the design notes).
 
-  // (a) FEEDBACK DETECTION: the 670 sidechain meters the OUTPUT --
+  // (a) FEEDBACK DETECTION: the vari-mu sidechain meters the OUTPUT --
 
   //     detect the audio after the last sample's gain (one-sample
 
@@ -19,7 +19,7 @@ inline void Compressor::detectorVariMu(ChState& c, const float mag, const float 
 
   const float magF = mag * std::min(1.0f, c.grPrev);
 
-  // (b) 670 TIMINGS: attack as dialed (default 0.2 ms = the 670 is a
+  // (b) CLASSIC TIMINGS: attack as dialed (default 0.2 ms = the design is a
 
   //     limiter, not a pump); release = the six-position switch,
 
@@ -47,13 +47,13 @@ inline void Compressor::detectorVariMu(ChState& c, const float mag, const float 
 
   const float n = (std::max(c.env, c.vmHold * vmProg_) + 1e-6f) / thresholdGain_;
 
-  // (c) GR LAW: continuous bend (no hard knee -- the 670's datasheet
+  // (c) GR LAW: continuous bend (no hard knee -- the classic's datasheet
 
   //     curve is one smooth rolloff), ratio = DEPTH (higher = deeper),
 
   //     clean below threshold. In the deep region the output rolls to
 
-  //     a LEVEL CEILING (x*gr -> thresholdGain_/c): the 670's limiter
+  //     a LEVEL CEILING (x*gr -> thresholdGain_/c): the classic's limiter
 
   //     plateau; higher ratio = lower ceiling = harder limiting.
 
@@ -97,13 +97,13 @@ inline float Compressor::outputVariMu(ChState& c, const float x, const float det
                                       float& gr, const float& grLight) {
   float y;
   (void)det;
-  // 670 saturation: ODD-ONLY (the balanced stage cancels evens) and
+  // Vari-mu saturation: ODD-ONLY (the balanced stage cancels evens) and
 
   // GROWS WITH GAIN REDUCTION (the paper: D3 climbs from ~21 dB
 
   // below fundamental at light GR to ~14 dB at heavy). Work blend:
 
-  // w = 1 - gr, so idle passes clean (w = 0) and the deeper the 670
+  // w = 1 - gr, so idle passes clean (w = 0) and the deeper the stage
 
   // works the harder the balanced stage is driven.
 

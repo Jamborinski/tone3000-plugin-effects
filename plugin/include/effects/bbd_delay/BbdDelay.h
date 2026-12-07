@@ -49,7 +49,7 @@ class BbdDelay {
   // and only a gentle trim is needed: 0.85 keeps the sustained 74%-feedback
   // repeat-train buildup (resonance sum of the decaying echoes) below the
   // house 1.0 peak ceiling -- the old 1.8 existed solely to compensate the
-  // measured read lobe's ≈ -19 dB of darkness (it clipped at 3.73 with the old
+  // read lobe's ≈ -19 dB of darkness (it clipped at 3.73 with the old
   // 8× boost). The soft-clip SHAPE is unchanged; this only sets the wet's
   // base level before the block Mix.
   static constexpr float kWetLevel = 0.85f;
@@ -175,7 +175,7 @@ class BbdDelay {
   uint32_t noiseState_ = 0x1234ABCDu;
 
   // Soft-clip state (tanh saturation).
-  // measured law: out = tanh(x * 4.0 * drive) * 0.1
+  // Clip law: out = tanh(x * 4.0 * drive) * 0.1
   static float softClip(float x, float drive) {
     if (drive <= 0.0f) return x;
     const float scaled = x * 4.0f * drive;

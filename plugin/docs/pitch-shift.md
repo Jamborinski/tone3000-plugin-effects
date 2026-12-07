@@ -51,9 +51,9 @@ size satisfies both constraints.
   designed to survive very small FFT sizes by moving bins with per-bin phase
   correction rather than phase-vocoder accumulation. Ported and benchmarked
   (see below); eliminated.
-- the classic de-glitch design "de-glitch" (1977): the origin of the idea used here. A
-  pitch shifter is a delay line read at a different rate than it is written,
-  so the read tap drifts and must periodically jump back. The the classic de-glitch design's
+- The classic 1977 "de-glitch" design: the origin of the idea used here.
+  A pitch shifter is a delay line read at a different rate than it is written,
+  so the read tap drifts and must periodically jump back. Its
   contribution was picking *where* to jump by waveform correlation so the
   splice lands on a matching phase of the signal. The same lineage runs
   through the Digitech Whammy / Drop family.

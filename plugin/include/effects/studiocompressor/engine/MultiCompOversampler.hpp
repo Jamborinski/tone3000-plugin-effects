@@ -1,4 +1,4 @@
-// Polyphase form of SCOversampler's halfband 2x / 4x oversampler for multi-character compressor.
+// Polyphase form of the halfband 2x / 4x oversampler (SCOversampler) used by the multiband lanes.
 //
 // Same tap sets, latency and history semantics as OversamplerT (the 2x stage is
 // the 127-tap wide set or the 47-tap classic set, the 4x inner stage the 15-tap

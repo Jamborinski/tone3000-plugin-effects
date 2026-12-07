@@ -206,8 +206,8 @@ struct MultiCompParameterState
 
     std::atomic<float> optoPeakReduction{0.0f}, optoGain{kOptoGainUnityKnob};
     std::atomic<bool> optoLimit{false};
-    // ADDITIVE ratio/attack/release for the OPTO leveler (the measured opto path
-    // has no such controls). Defaults are the exact no-op: optoRatio 1.0 =
+    // ADDITIVE ratio/attack/release for the OPTO leveler (the base opto
+    // path has no such controls). Defaults are the exact no-op: optoRatio 1.0 =
     // full curve depth (the reference), optoAttack 0.01 ms / optoRelease 1.0 ms
     // = the domain minima (exact bypass, the cell's own dynamics). A default
     // OPTO render is therefore bit-identical to the un-controlled path.

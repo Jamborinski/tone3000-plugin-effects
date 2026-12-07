@@ -164,7 +164,7 @@ void Overdrive::setParams(const Params& p) {
 
   // ---- ODR-1 "Nashville Drive" (mode 10) coefficient chain ----
   // Drive knob -> the 4558 core-drive feedback coeff d, mapped linearly over a
-  // STABLE range (|d|<1 keeps the 2-pole state-feedback loop stable). The measured
+  // STABLE range (|d|<1 keeps the 2-pole state-feedback loop stable). The
   // tolerance law d = (0.36t-0.48)/0.35 spans [-1.371, -0.343], so the low end
   // is clamped to -0.85 for stability (pole at -d stays inside the unit circle).
   odrd_ = -0.85f + 0.55f * static_cast<float>(params_.drive);      // [-0.85, -0.30]
@@ -368,7 +368,7 @@ void Overdrive::process(juce::AudioBuffer<float>& buffer) {
 }
 
 // ---------------------------------------------------------------------------
-// ODR-1 "Nashville Drive" (mode 12) — the measured engine pipeline
+// ODR-1 "Nashville Drive" (mode 12) — the ODR-1 engine pipeline
 // ---------------------------------------------------------------------------
 
 // Copy a JUCE IIRCoefficients (a0-normalised {b0,b1,b2,a1,a2}) into the compact
@@ -420,7 +420,7 @@ void Overdrive::processOdr1(juce::AudioBuffer<float>& buffer) {
   if (sampleRate_ <= 0.0) return;
   const int numChannels = juce::jmin(buffer.getNumChannels(), kMaxChannels);
   const int numSamples = buffer.getNumSamples();
-  // The fixed headroom make-up chain (voltageSwitch=0, bass-cut off): the measured
+  // The fixed headroom make-up chain (voltageSwitch=0, bass-cut off): the
   // constants 0.65543 · 0.07 · 10 · 1.15543 · 7.12, scaled by u = v/9.
   const float makeUp = 0.65543f * 0.07f * 10.0f * 1.15543f * 7.12f * odrU_;
   const bool doVoltageClip = odrU_ > 0.5f;
@@ -451,7 +451,7 @@ void Overdrive::processOdr1(juce::AudioBuffer<float>& buffer) {
       // Core drive (the 4558-opamp 2-pole state-feedback + atan soft-clip):
       //   s2 = in;  w = in - A;  y = atan(2w);
       //   A  = 0.5*d*y + d*s3 + d*s2 + d*s4;
-      //   out = w/(6.5d+1)   (d<0 -> compressor mode; the measured law).
+      //   out = w/(6.5d+1)   (d<0 -> compressor mode; the core law).
       cS2 = x;
       const float w = x - cA;
       const float y = std::atan(2.0f * w);

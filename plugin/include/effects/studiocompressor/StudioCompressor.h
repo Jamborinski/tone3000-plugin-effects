@@ -10,26 +10,25 @@
 
 /**
  * StudioCompressor: a ChainBlockType::EFFECT block (Stage 2) wrapping the
- * multi-character compressor (multi-comp) DSP core — an eight-character studio compressor.
+ * multi-character compressor DSP core — an eight-character studio compressor.
  *
  * The engine (studiocomp::MultiCompDSP) is a full per-sample model:
  * per-mode detector/compressor laws (OPTO cells, FET cells, VCA laws,
  * console-bus emulation, Digital, and a 4-band Multiband) with hardware
  * emulation (transformers, tube/convolution coloration), oversampled
  * anti-aliasing, per-mode latency and a switched-duck on mode changes. It is
- * driven here only through its parameter API; the JUCE AudioProcessor, editor
- * and preset layers of the original were NOT ported.
+ * driven here only through its parameter API.
  *
  * The eight modes (the mode axis, `mode`): display names are the 2026-11-28
  * FET swap + PARALLEL rename (mode indices/behaviours are unchanged):
  *   0  OPTO        optical leveler (Gain knob + peak reduction; no
  *                  threshold/ratio/attack/release in this character)
- *   1  FET BLUE    FET-blue character (11-position ratio, shares the FET
+ *   1  FET BLUE    blue-FET character (11-position ratio, shares the FET
  *                  timing and threshold controls)
  *   2  VCA         classic VCA compressor (measured compress-law positions)
  *   3  BUS         console-bus compressor (3 ratio / 6 attack / 5 release
  *                  detents)
- *   4  FET BLACK   FET-style FET (5-position ratio detent)
+ *   4  FET BLACK   FET-style (5-position ratio detent)
  *   5  STUDIO VCA  slow studio VCA (float ratio, ms attack/release)
  *   6  DIGITAL     true-peak-capable digital compressor (the only mode with
  *                  a knee)

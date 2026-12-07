@@ -1011,7 +1011,7 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         finalR = std::max(-2.0f, std::min(2.0f, finalR));
         
         // Gain-stepping: boost before quantization for lower noise floor
-        // (same technique as the classic unit's DAC80 gain-ranging)
+        // (the classic DAC gain-ranging technique)
         constexpr float QUANT_GAIN = 2.0f;
         finalL *= QUANT_GAIN;
         finalR *= QUANT_GAIN;

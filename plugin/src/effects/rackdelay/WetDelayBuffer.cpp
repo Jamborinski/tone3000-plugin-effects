@@ -235,7 +235,7 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   delayedR = lowPassR_.process(delayedR);
 
   // 2x companding boost around the A/D bit-depth quantize (lower noise floor,
-  // the the classic rack delay trick), with TPDF dither. quantLevels_ selects 8/12/16/24-bit.
+  // the classic rack trick), with TPDF dither. quantLevels_ selects 8/12/16/24-bit.
   // Noise controls how much of the dither floor is shaped out of band:
   // shaped = white - lp(white) with the per-channel one-pole
   // lp = a*lp + (1-a)*white, a = 0.1 (fc ≈ 8.8 kHz on the 24 kHz line:

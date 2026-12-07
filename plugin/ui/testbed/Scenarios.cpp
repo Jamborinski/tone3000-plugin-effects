@@ -791,7 +791,7 @@ const std::map<juce::String, Drive>& drives() {
        }},
       {"chrome-tile-menu",
        [](PluginRoot& root, MockBackend&) {
-         clickByHelp(root, "'02 Vox AC30/6 Top Boost.", /*right=*/true);
+         clickByHelp(root, "'02 Chime Combo Brilliant.", /*right=*/true);
          wait(200);
        }},
       // The detail card opens from the seeded t3k.detailBlockId; the suite's
@@ -922,7 +922,7 @@ const std::map<juce::String, Drive>& drives() {
       // buttons named by their label.
       {"browser-picking",
        [](PluginRoot& root, MockBackend&) {
-         if (auto* card = buttonNamed(root, "'02 Vox AC30/6 Top Boost")) click(root, *card);
+         if (auto* card = buttonNamed(root, "'02 Chime Combo Brilliant")) click(root, *card);
          wait(600);
          unhover(root);
        }},
@@ -939,7 +939,7 @@ const std::map<juce::String, Drive>& drives() {
        }},
       {"browser-search-typed",
        [](PluginRoot& root, MockBackend&) {
-         submit(root, juce::String::fromUTF8("Search\xe2\x80\xa6"), "vox");
+         submit(root, juce::String::fromUTF8("Search\xe2\x80\xa6"), "chime");
          wait(400);
          unhover(root);
        }},
@@ -987,7 +987,7 @@ const std::map<juce::String, Drive>& drives() {
        }},
       {"browser-signed-out-card",
        [](PluginRoot& root, MockBackend&) {
-         if (auto* card = buttonNamed(root, "'02 Vox AC30/6 Top Boost")) click(root, *card);
+         if (auto* card = buttonNamed(root, "'02 Chime Combo Brilliant")) click(root, *card);
          wait(400);
          unhover(root);
        }},
@@ -995,7 +995,7 @@ const std::map<juce::String, Drive>& drives() {
       // sign-in screen takes over the browser (← returns to it).
       {"browser-signed-out-signing-in",
        [](PluginRoot& root, MockBackend&) {
-         if (auto* card = buttonNamed(root, "'02 Vox AC30/6 Top Boost")) click(root, *card);
+         if (auto* card = buttonNamed(root, "'02 Chime Combo Brilliant")) click(root, *card);
          wait(300);
          if (auto* cta = buttonNamed(root, "Sign in or create free account")) click(root, *cta);
          wait(300);
@@ -1020,7 +1020,7 @@ const std::map<juce::String, Drive>& drives() {
          wait(200);
          if (auto* row = buttonNamed(root, "Recently used")) click(root, *row);
          wait(300);
-         submit(root, juce::String::fromUTF8("Search\xe2\x80\xa6"), "vox");
+         submit(root, juce::String::fromUTF8("Search\xe2\x80\xa6"), "chime");
          wait(400);
          unhover(root);
        }},
@@ -1116,7 +1116,7 @@ const std::map<juce::String, Drive>& drives() {
        }},
       {"browser-scrolled",
        [](PluginRoot& root, MockBackend&) {
-         if (auto* card = buttonNamed(root, "AMS Neve 88R LB")) {
+         if (auto* card = buttonNamed(root, "Console 88 LB")) {
            scrollIntoView(*card);
            hover(root, *card);
          }

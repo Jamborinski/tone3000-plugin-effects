@@ -7,9 +7,9 @@
 #include "AmpHeadBiquad.h"
 
 /**
- * Post-amp "enhancer" for the "NAM Amp" block. Maps to the amp "etc"
- * controls (Dry/Wet, Thickness, Body, Brilliance). The measured amp Enhancer is
- * a NAM model + a 1024-sample pitched delay tail; here it is reimplemented as
+ * Post-amp "enhancer" for the "NAM Amp" block: the block's post-EQ
+ * "etc" controls (Dry/Wet, Thickness, Body, Brilliance) — a NAM
+ * model + a 1024-sample pitched delay tail. Implemented as
  * a cheap zero-latency chain from the extracted code-side law:
  *
  *   Body       : low  shelf @ 200 Hz,  0-1 → 0..+8 dB

@@ -1,7 +1,7 @@
 // StudioDelay sonic-difference probe.
 //
 // Renders the REAL engine (plugin/include/effects/studio_delay/StudioDelay.h,
-// compiled straight from the plugin tree) for each of the 17 modes with one
+// compiled straight from the plugin tree) for each of the 20 modes with one
 // fixed "typical" config, and measures HOW the modes differ sonically:
 //
 //   (1) Steady-state SPECTRUM -- deterministic white noise through the wet
@@ -14,9 +14,9 @@
 //       is sharp, an allpass-diffused echo is a broad blob) and the total
 //       train energy (how long the echo ring lasts).
 //
-// Then it builds a per-mode signature vector and a 17x17 L2 distance matrix,
+// Then it builds a per-mode signature vector and a 20x20 L2 distance matrix,
 // and reports the most-similar and most-distinct mode pairs. This is the
-// "do these 17 actually sound different?" answer the dsp-invariants doc
+// "do these 20 actually sound different?" answer the dsp-invariants doc
 // requires to be MEASURED, not asserted.
 
 #include "StudioDelay.h"
@@ -166,7 +166,7 @@ TEST(StudioDelaySonicProbe, AnalyzeModes) {
   double maxSharp = 0, maxTrain = 0;
   for (auto& s : sonic) { maxSharp = std::max(maxSharp, s.sharpness); maxTrain = std::max(maxTrain, s.trainRms); }
 
-  std::printf("\n=== StudioDelay 17-mode sonic probe (time=300ms fb=0.5 tone=0.5 mod=0.5 density=1) ===\n");
+  std::printf("\n=== StudioDelay 20-mode sonic probe (time=300ms fb=0.5 tone=0.5 mod=0.5 density=1) ===\n");
   std::printf("%-11s | %6s %6s %6s %6s %6s %6s | %7s %8s %7s\n",
               "mode", "100", "250", "600", "1.5k", "4k", "10k", "sharp", "train", "echoPk");
   std::printf("%s\n", std::string(84, '-').c_str());
@@ -185,7 +185,7 @@ TEST(StudioDelaySonicProbe, AnalyzeModes) {
     sig[m].push_back(sonic[m].trainRms / (maxTrain + 1e-12));
   }
 
-  // 17x17 L2 distance matrix.
+  // 20x20 L2 distance matrix.
   std::vector<std::vector<double>> dist(StudioDelay::kNumModes, std::vector<double>(StudioDelay::kNumModes, 0.0));
   for (int a = 0; a < StudioDelay::kNumModes; ++a)
     for (int b = 0; b < StudioDelay::kNumModes; ++b)

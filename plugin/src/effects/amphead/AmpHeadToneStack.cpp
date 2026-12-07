@@ -243,7 +243,7 @@ static double unityAnchorScale(const double* b, const double* a, int n, double s
   return (std::isfinite(g) && g > 1e-12) ? 1.0 / g : 1.0;
 }
 
-// Weak-knob boost table: the measured pots that move the response by only
+// Weak-knob boost table: the pots that move the response by only
 // ~0.06-0.33 dB across the full 0..10 sweep (near-dead to the ear). K is the
 // target amplification of that knob's contribution (1x -> Kx). K was chosen so
 // the knob's max move reaches a "noticeable" level comparable to the healthy
@@ -370,16 +370,16 @@ const std::vector<AmpHeadToneStack::ToneStack>&
 AmpHeadToneStack::allToneStacks() {
   static const std::vector<ToneStack> list{{
       {"generic", "Generic"},
-      // Fender - Blackface
+      // Blackface-era TMB circuits
       {"ftmb", "BF TMB"},
       {"ftb", "BF TB"},
       {"prn", "BF PRN"},
-      // Fender - Modern
+      // Modern-era circuits
       {"fpjr", "Pro J"},
-      // Fender - singletons
+      // Standalone single-channel circuits
       {"6g7", "Blond"},
       {"brwn", "Brownface"},
-      // Fender - Tweed
+      // Tweed-era circuits
       {"5f6a", "TWD BMAN"},
       {"5e3b", "TWD DLX (Bright)"},
       {"5e3n", "TWD DLX (Normal)"},
@@ -387,25 +387,25 @@ AmpHeadToneStack::allToneStacks() {
       {"5f2a", "TWD PRN2"},
       {"eser", "TWD Era"},
       {"5d8", "TWD WP"},
-      // Dumble
+      // Custom high-gain stacks
       {"dmbj", "D Jazz"},
       {"dmbr", "D Rock"},
-      // Marshall
+      // British high-gain
       {"b45", "Brit 45"},
       {"bpex", "Brit Plexi"},
       {"mars", "Brit 800"},
-      // Bogner
+      // German high-gain
       {"bgn", "Bogged OD"},
-      // RUS / Matchless-bass
+      // Boutique bass circuits
       {"mig60", "RUS-60"},
       {"mig100h", "RUS-100H"},
-      // Vox-style (Vox + Matchless DC30)
+      // Chime-style circuits
       {"vox", "VX Chime"},
       {"dc30", "Peerless 30"},
-      // Hiwatt
+      // High-headroom transistor
       {"hwtt", "HW DR"},
       {"hwcp", "HW CP"},
-      // Orange
+      // Vintage English transistor
       {"ad15", "Tangy 15"},
       // High-gain
       {"slo", "Super Hi-Gain"},

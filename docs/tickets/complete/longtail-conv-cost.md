@@ -12,7 +12,7 @@ The long-IR engine (JUCE `dsp::Convolution`, non-uniform head 8192 samples,
 tail at 8192-sample grid cells) does a heavy multi-segment accumulation once
 per grid cell — **once every 8192 input samples (≈170 ms, 5.9 Hz at 48 k)**.
 Offline measurement (DspTests probes `CostPeriodProbe` / `CostSpikeCadence`,
-5.0 s EMT 240 Gold Plate = really 9.98 s, Length 400 % → 39.93 s engine,
+5.0 s gold foil plate reference = really 9.98 s, Length 400 % → 39.93 s engine,
 220 Hz tone, blockSize 64, 48 kHz):
 
 | setting | avg/block | p95 | max | max/avg | spike cadence |
@@ -92,5 +92,5 @@ no note.
 
 `DspTests --gtest_filter=*CostSpikeCadence*` / `*CostPeriodProbe*` (currently
 TEMP diagnostics in `test/src/convolution_reverb_tests.cpp`; the reference
-IR is converted to `/tmp/t3kprobe/EMT240_50_raw`. Promote + vendor a small
+IR is converted to `/tmp/t3kprobe/goldfoil50_raw`. Promote + vendor a small
 reference IR fixture with the tests when the ticket starts.)

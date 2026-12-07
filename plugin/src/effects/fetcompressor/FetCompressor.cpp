@@ -3,11 +3,11 @@
 namespace {
 constexpr double kTwoPi = 6.283185307179586;
 
-// 0..1 -> 20 Hz..1.2 kHz (log) -- the FET compressor side-chain HPF face.
+// 0..1 -> 20 Hz..1.2 kHz (log) -- the side-chain HPF face.
 double scHpHzFromNorm(double n) {
   return 20.0 * std::pow(1200.0 / 20.0, juce::jlimit(0.0, 1.0, n));
 }
-// 0..1 -> 3 kHz..20 kHz (log) -- the FET compressor side-chain LPF face (-12 dB/oct).
+// 0..1 -> 3 kHz..20 kHz (log) -- the side-chain LPF face (-12 dB/oct).
 double scLpHzFromNorm(double n) {
   return 3000.0 * std::pow(20000.0 / 3000.0, juce::jlimit(0.0, 1.0, n));
 }
@@ -132,7 +132,7 @@ void FetCompressor::reset() {
 }
 
 void FetCompressor::updateBiquads(Detector& d) const {
-  // Bandwidth narrows as the band gain rises (FET compressor manual sec.4.3.2):
+  // Bandwidth narrows as the band gain rises:
   // Q = 1 + 2 * (gainDb + 12) / 24  ->  Q 1 (at -12/+0..-12) .. 3 (at +12).
   const double q = 1.0 + 2.0 * (scBandGainDb_ + 12.0) / 24.0;
   d.hp.setHighPass(sampleRate_, scHpHz_);
@@ -186,7 +186,7 @@ void FetCompressor::setParams(const Params& p) {
     return;  // not prepared yet; process() is a no-op until prepare().
 
   const double invSr = 1.0 / sampleRate_;
-  // The measured one-pole detector form: coef = 1 - exp(-1/(t*sr)).
+  // The one-pole detector form: coef = 1 - exp(-1/(t*sr)).
   atkCoef_ = static_cast<float>(1.0 - std::exp(-invSr / (kAttackMs[static_cast<size_t>(atkIdx_)] * 0.001)));
   relCoef_ = static_cast<float>(1.0 - std::exp(-invSr / (kReleaseMs[static_cast<size_t>(relIdx_)] * 0.001)));
   // Sag 0 = direct (no smoothing); above 0 the detector's reading is
@@ -220,8 +220,8 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
 
   // Sag (Loose): one-pole delay of the detector's internal reading.
   if (sagCoef_ > 0.0f) {
-    d.twPrev += sagCoef_ * (x - d.twPrev);
-    x = d.twPrev;
+    d.sagPrev += sagCoef_ * (x - d.sagPrev);
+    x = d.sagPrev;
   }
 
   // Side-chain EQ (detection path only -- the main path never sees it).
@@ -290,7 +290,7 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
 
     float oL = L * grL;
     float oR = R * grR;
-    // Sat: drive the non-compression stage. All mode keeps the measured
+    // Sat: drive the non-compression stage. All mode keeps the
     // 0.75/0.85 clip law (noon = the current behaviour); the other modes get
     // the same shaper with the core gain made up, so noon is a transparent
     // pass with a gentle ceiling above ~0.85.

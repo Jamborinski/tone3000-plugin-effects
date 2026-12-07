@@ -1,10 +1,10 @@
-# Ticket — Plate texture: close the STRUCTURAL gap to the EMT 140
+# Ticket — Plate texture: close the STRUCTURAL gap to the plate reference
 #
 ## (onset density + sustained balance / colour)
 
 Status: **DONE** (2026-10-13) — closed with `plate-decay-param-law.md`.
 The structural gap was attacked by lever order (law, body, onset, balance)
-against the EMT 140 2.0 s reference (house BudgetConvolver, peak-normalised,
+against the 2.0 s plate reference (house BudgetConvolver, peak-normalised,
 reference-measured guards). Final state (Plate/"140" model): body -16.6 dB
 vs reference -17.4 (reproduced by the 50 % NUTRAL rebalance the user decided,
 not by a boost -- the "body dead" complaint was an artifact of the old
@@ -28,7 +28,7 @@ losing: **texture** = (i) onset density and (ii) sustained spectral balance
 Priority: plate character, mode 2 only.
 
 ## Problem
-The plate's *comb/flatness* is already at or better than the EMT 140 reference
+The plate's *comb/flatness* is already at or better than the plate reference
 (click comb 16.7 vs 14.7; steady noise 2.66 better than 4.3), and every
 comb/diffusion/damping lever (`plate-combing.md`) measured **worse** than
 as-shipped. But the plate still reads as "comb-like / not plate-like" because
@@ -37,7 +37,7 @@ of three **structural** (not comb-layer) gaps, measured against the reference
 **sustained balance** (the steady-state spectral shape — the reference packs
 energy in the low-mid with a hard top roll-off; ours is the inverse):
 
-| texture axis | as-shipped plate | EMT 140 ref | gap |
+| texture axis | as-shipped plate | reference | gap |
 |---|---|---|---|
 | **onset ping ratio (2–150 ms)** *(transient density)* | 42.7 | **46.6** | ≈ −3.9 (a *whip/dense* onset vs a few discrete taps) |
 | **150–300 Hz body** *(sustained balance)* | 23.9 | **33.2** | ≈ −9.3 (the fundamental sustain dies early) |
@@ -59,9 +59,8 @@ Ours is a bright-but-hollow top (the sustained +22/+28 dB) over a low body
 sparse where the ear checks.
 
 ## Acceptance basis (the table — already in the repo, re-runnable)
-- Reference IR: `C:\Impulse Responses\Convolution Reverb IRs\Nevo Studios\Nevo
-  Plates & Springs\Nevo Studios - Plates & Springs - WAV\EMT 140 - Plate\
-  NEVO - EMT 140, 2.0s.wav`.
+- Reference IR: the 2.0 s plate reference WAV in the local IR collection's
+  plate directory (Windows-side).
 - Harness: `test/src/plate_comb_tests.cpp` (`PlateCombRef.*` = the A/B table,
   `PlateComb.*` = guards, `PlateCombCpu.*` = CPU) — run with
   `./script/test-dsp.sh` and read the `=== plate vs EMT140 ===` block.

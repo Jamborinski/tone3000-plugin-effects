@@ -386,7 +386,7 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
   // ≈ −1.4 dB rel input; this IMPULSE measurement lands at ≈ −13.9 dB because
   // the impulse peak smears through the 64-tap read + the grain=1 write
   // allpass + the S&H hold (peak, not energy). The old ×1.8 trim existed only
-  // to compensate the measured lobe's ≈ −19 dB of darkness (measured −24 dB rel
+  // to compensate the old lobe's ≈ −19 dB of darkness (measured −24 dB rel
   // input back then); the old ×8 boost drove the sustained build to 3.7 and
   // clipped. second/first ≈ 0.65 matches the Fb-scaled per-pass decay.
   const float firstDb = juce::Decibels::gainToDecibels(first / kImpulse);
@@ -396,7 +396,7 @@ TEST(BbdDelayTest, FullProcessorAudioPipeProducesRepeats) {
       << "full processor: NO first echo at t≈500 ms -- the repeats the user cannot hear";
   // Nominal-wet check: the impulse-measured first echo sits in the unboosted
   // band (−20..−8 dB; measured −13.9). The band replaced the old (−32,−16)
-  // pin, which was calibrated to the dark measured read lobe at the ×1.8 trim.
+  // pin, which was calibrated to the dark old read lobe at the ×1.8 trim.
   EXPECT_GT(firstDb, -20.0f) << "first echo below the nominal floor: " << firstDb << " dB";
   EXPECT_LT(firstDb, -8.0f) << "first echo boosted above the nominal band: " << firstDb << " dB";
   EXPECT_GT(second, 1e-4f * kImpulse)
@@ -734,7 +734,7 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
   // --- modRate: wobble RATE (P5 CONTRACT CHANGE, documented loudly) ---
   // The engine's warble was re-layered (P5): a slow continuous wow (sine,
   // 0.5..8 Hz mapped from modRate, up to ~2.2 smp) is now the DOMINANT layer,
-  // with the measured step-held LFSR kept only as a small slew-limited fast-jitter
+  // with the step-held LFSR kept only as a small slew-limited fast-jitter
   // layer. A slow LFO places its FM sidebands NEXT TO the carrier
   // (440±f_wow), so the OLD far-sideband gate (energy at 1880/2880 Hz vs 440,
   // ratio > 10) -- which was pinned to the step-hold process's sinc²-null
@@ -1396,7 +1396,7 @@ TEST(BbdDelayTest, BiquadBankStabilityAll16) {
 // P25 (P1 pin): the 64-tap read pair is a proper windowed-sinc fractional-
 // delay filter, not a lowpass lobe. Analytic 64-tap DTFT of set0/set1 and the
 // frac blend: |H| within ~1 dB of unity across the audio band at EVERY frac
-// (the old measured read lobe measured -12.3 dB @1 kHz, -24.5 @4 kHz, -30.1 @8 kHz
+// (the old read lobe measured -12.3 dB @1 kHz, -24.5 @4 kHz, -30.1 @8 kHz
 // -- the root cause of the -30 dB/repeat echo darkness; fails pre-fix by
 // ~29 dB at 8 kHz).
 TEST(BbdDelayTest, FirReadPairIsFlatFractionalDelay) {

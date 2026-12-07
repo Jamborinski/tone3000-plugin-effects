@@ -1,5 +1,5 @@
 # Ticket — Reverb: Dry knob (all modes), Mod knob (all modes),
-# better Width, and the "swirly / swelled" EMT-140 character gap
+# better Width, and the "swirly / swelled" classic-plate character gap
 # (with a clean-room research track)
 
 Status: **COMPLETED — TICKET CLOSED 2026-10-16** (moved to `complete/`). **R1 + R2 + R3
@@ -379,7 +379,7 @@ more of a chorused reverb effect as mod goes up, not whatever this is."
   dipping the whole tail (including its fresh early part) down and back reads
   as onsets disappearing / a delay. Amplitude modulation of a feedback tail
   can never sound like chorus.
-- **Design (the user's explicit ask)**: Mod = CHORUS ON THE WET (EMT-140 /
+- **Design (the user's explicit ask)**: Mod = CHORUS ON THE WET (classic-plate /
   spring-verb chorus-pedal class): a *modulated-delay second voice* under the
   reverb, not a gain dip. All invariants retained: gated at `sharedMod==0`
   (bit-exact anchor by construction), LFO phase advanced PER SAMPLE (the
@@ -638,7 +638,7 @@ modulation is more gradual."
 ## Origin (user, 2026-10-13)
 > dont fix this, lets just draft a follow up ticket for now — there is this
 > weird kind of pingy echoy resonance in the algorithm that is more apparent
-> when the dwell is up; the convolved IR EMT plate sounds much richer and more
+> when the dwell is up; the convolved IR plate reference sounds much richer and more
 > "swirly", almost like it has some built-in modulation.
 >
 > Like in the convolver image (and this applies for EVERY reverb type):
@@ -653,7 +653,7 @@ modulation is more gradual."
 >    algorithm + modulation + width improvements; store resources in a
 >    **gitignored `research/`** directory, selecting for quality.
 >
-> (addendum, same session): the rich SWIRLY character of the EMT-140-style
+> (addendum, same session): the rich SWIRLY character of the classic
 > plate is a PLATE CHARACTERISTIC — it must NOT be what sits behind the Mod
 > knob. Mod is an optional user-facing waver; the swirl belongs to the mode's
 > signature, always present (same status as the size/air layers).
@@ -663,13 +663,13 @@ The algorithmic plate reads as **pingy / echoey / discrete-tap** — most
 audible with **Dwell** up (Dwell = the reverb block's input-gain "In" knob,
 surfaced by the tile at `plugin/ui/views/gallery/EffectTile.cpp` and the
 plate "presence" layer `kPlatePresence` in `plugin/include/Reverb.h`).
-The EMT 140 impulse response convolved through the
+The plate reference impulse response convolved through the
 `BudgetConvolver`/`ConvolutionReverb` path sounds **richer and more
 "swirly" — as if it had built-in modulation**. Working hypothesis (verify by
 ear + measurement first): a real plate is a densely beating modal field;
 ours is a small fixed set of incommensurate delay lines whose **read taps are
 time-static**, so their beat frequencies repeat predictably and stay audible
-as pings. The EMT 140's tail contains slow, continuously shifting micro-
+as pings. The reference's tail contains slow, continuously shifting micro-
 modulation in its IR itself that convolution reproduces for free and a static
 all-pass/comb field cannot.
 
@@ -732,7 +732,7 @@ all-pass/comb field cannot.
   the user can gate to zero — satisfying the "swirl always on, Mod is the
   optional extra waver" split.
 - **NOT a knob for the swirl (user addendum 2026-10-13):** the rich,
-  EMT-140-style "swirly" plate character is a PLATE CHARACTERISTIC — it must
+  classic "swirly" plate character is a PLATE CHARACTERISTIC — it must
   belong to the mode's signature and always be present, NOT gated behind
   this knob (0 = off would kill the very thing the user loves about the
   convolved reference). The swirl is a separate always-on lever to design
@@ -856,9 +856,9 @@ all-pass/comb field cannot.
      Spin Semi's public DSP notes — idea-level only), modal-synth references
      (S. Höltke / D. Giannoulis modal reverb papers, M. Puckette's old FDN
      tutorials).
-  2. **Modulation/decay-interaction laws**: how EMT-140-class plates'
+  2. **Modulation/decay-interaction laws**: how classic plates'
      "swirl" manifests in the IR (slow beating of plate modes at incommensa-
-     rate frequencies; measure OUR EMT 140 wav with the existing ping/comb
+     rate frequencies; measure OUR plate reference wav with the existing ping/comb
      harness to characterise the target BEFORE designing the mechanism).
   3. **Width/depth laws from the literature** (Haas effect, decorrelation
      vs pan, stereo-width in FDN: J. Chown / Spin Semi public material).
@@ -876,7 +876,7 @@ all-pass/comb field cannot.
   - **CLEAN-ROOM RULE (hard, from AGENTS.md hard rules):** never copy code,
     constants, curves, or tuned numbers from any source (felitronics-core
     AGPL precedent + this rule generalises it). What the research track
-    PRODUCES is **measurements of our own EMT 140 reference + our own
+    PRODUCES is **measurements of our own plate reference + our own
     constants tuned against them** (exactly the ir-reverb-training.md
     method), plus idea-level prose notes in `research/` with source URLs.
   - `research/` layout (first cut):
@@ -884,7 +884,7 @@ all-pass/comb field cannot.
     research/
       README.md          <- WHAT is in here, provenance, quality vet
       digital-reverb.md  <- FDN/modal/all-pass landscape + sources vetted
-      modulation.md      <- EMT-140 swirl hypothesis + IR measurements
+      modulation.md      <- plate swirl hypothesis + IR measurements
       width.md           <- stereo-width laws + S-M/pan literature
       refs/              <- (optional) key PDFs / saved pages for offline
     ```
@@ -1137,7 +1137,7 @@ green-lit)
   question for the implementation ticket to measure.
 - R2 Mod knob (non-Digital): **layout + state + anchor + guards**; the
   "which LFO mechanism per mode" decision is FOR the implementation ticket
-  to A/B against the EMT 140 reference (per the ir-reverb-training.md
+  to A/B against the plate reference (per the ir-reverb-training.md
   method — measure the reference FIRST).
 - R3 Width: **investigate first** (measure the plate/convolver S-M/pan
   against a target), design second.
@@ -1147,14 +1147,14 @@ green-lit)
 
 ## Suggested first PR, in order
 1. **R4** — the `research/` skeleton + `.gitignore` line + the first
-   landscape read (digital-reverb.md + a 1-page EMT-140 ping/comb/swirl
+   landscape read (digital-reverb.md + a 1-page plate ping/comb/swirl
    characterisation, using the existing `plate_texture_tests.cpp` harness
-   pointed at the EMT 140 wav). **No code.**
+   pointed at the plate reference wav). **No code.**
 2. **R1** — Dry on all reverb modes (smallest of the code items; clean
    anchor).
 3. **R2** — Mod knob (non-Digital) + move Digital to Density+Mod+Shape
    (largest of the code items; needs rate A/B per mode).
-4. **R3** — Width realism (needs the EMT-140 S-M characterisation to set
+4. **R3** — Width realism (needs the plate reference S-M characterisation to set
    a target; measure first, design second).
 
 Ninth-cut staging run: `C:\Users\jambo\Downloads\TONE3000-win-20261011-164722\TONE3000.exe` (md5 d7120c5357398d720558d135c21d22ee, 29 MB, from 3e59618).

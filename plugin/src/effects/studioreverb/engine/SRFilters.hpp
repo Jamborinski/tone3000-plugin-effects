@@ -2,7 +2,7 @@
 // SRFilters.hpp — framework-free filter primitives.
 //
 // OnePoleLP/HP + DCBlocker are lifted verbatim from
-// the tape-echo core Biquad generalizes tape-echo's
+// the tape-echo core. Biquad generalizes tape-echo's
 // ShelfFilter into a transposed-direct-form-II biquad with a full set of
 // coefficient designers matching juce::dsp::IIR bit-for-bit:
 //   - firstOrderHighPass / firstOrderAllPass  (order-1, b2=a2=0)

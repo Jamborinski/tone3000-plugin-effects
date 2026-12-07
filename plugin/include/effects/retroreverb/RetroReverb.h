@@ -33,7 +33,7 @@
  *   4  Percussion Plate A (network 1)
  *   5  Small Hall A       (network 3)
  *
- * Per-program controls (the 224 faders, all 0..1 in this wrapper):
+ * Per-program controls (the program faders, all 0..1 in this wrapper):
  *   decay     -> depth table 0..71 (tail length)
  *   pre       -> pre-delay, per-program range (min..min+span ms)
  *   diffusion -> diffusion table 1..63

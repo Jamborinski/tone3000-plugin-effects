@@ -26,7 +26,7 @@
 
 namespace {
 
-// Deterministic long-IR generator (exponential decay) — same shape as the Goldfoil
+// Deterministic long-IR generator (exponential decay) — same shape as the gold-foil plate
 // reference but needs no fixture load, so the worst case (~39 s stretched) is
 // cheap and fully reproducible.
 void makeDampedIr(int len, double decayRate, float* L, float* R) {
