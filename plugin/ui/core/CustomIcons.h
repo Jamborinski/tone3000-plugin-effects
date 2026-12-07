@@ -90,6 +90,24 @@ inline constexpr const char* kFxWave =
 // overdrive symbol. (Was the compressor grille, which read as a generic box.)
 inline constexpr const char* kFxOverdrive =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12L5 6h4l3 6 3 6h4l3-6"/></svg>)svg";
+// Imperator: boutique purple dual-knob overdrive pedal face -- three same-
+// size knobs (two across the top, one centre-bottom) with a plain-dot mode
+// toggle up-right of the middle knob at (15, 12) -- nudged one unit down from
+// (15, 11) per user request -- footswitch bottom
+// (AudioIcons.h kOverdrive face language).
+inline constexpr const char* kFxImperatorPedal =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.6" width="14" height="18.8" rx="2.4"/><circle cx="9" cy="8" r="1.8" fill="#ffffff" stroke="none"/><circle cx="15" cy="8" r="1.8" fill="#ffffff" stroke="none"/><circle cx="12" cy="11.6" r="1.8" fill="#ffffff" stroke="none"/><circle cx="15" cy="12" r="0.6" fill="#ffffff" stroke="none"/><circle cx="12" cy="18.4" r="1.9" fill="#ffffff" stroke="none"/></svg>)svg";
+// Timotheos: blue 4-knob transparent overdrive pedal face -- 2x2 knob grid
+// (Bass/Gain over Volume/Treble) with a tiny centre jack dot, footswitch
+// bottom (AudioIcons.h kOverdrive face language).
+inline constexpr const char* kFXTimotheosPedal =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.6" width="14" height="18.8" rx="2.4"/><circle cx="9" cy="8.2" r="1.4" fill="#ffffff" stroke="none"/><circle cx="15" cy="8.2" r="1.4" fill="#ffffff" stroke="none"/><circle cx="9" cy="13.4" r="1.4" fill="#ffffff" stroke="none"/><circle cx="15" cy="13.4" r="1.4" fill="#ffffff" stroke="none"/><circle cx="12" cy="10.8" r="0.6" fill="#ffffff" stroke="none"/><circle cx="12" cy="18.4" r="1.9" fill="#ffffff" stroke="none"/></svg>)svg";
+// Echo Boost: gray 1970s preamp booster pedal face -- one large volume knob
+// top-left with a dark knockout needle (kDark #1c1d22, reads as a cut-out on
+// the white knob), plain-dot mode toggle top-right, LED
+// mid-centre, footswitch bottom (AudioIcons.h kOverdrive face language).
+inline constexpr const char* kFxEchoBoostPedal =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.6" width="14" height="18.8" rx="2.4"/><circle cx="9.5" cy="8" r="2.1" fill="#ffffff" stroke="none"/><path d="M9.5 8V6.65" stroke="#1c1d22" stroke-width="1.5"/><circle cx="15.8" cy="8" r="0.9" fill="#ffffff" stroke="none"/><circle cx="12" cy="12.6" r="0.9" fill="#ffffff" stroke="none"/><circle cx="12" cy="18.4" r="1.9" fill="#ffffff" stroke="none"/></svg>)svg";
 inline constexpr const char* kFxVolume =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>)svg";
 inline constexpr const char* kFxTone =

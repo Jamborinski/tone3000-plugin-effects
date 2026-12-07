@@ -21,6 +21,11 @@ The node-view strips, mode menus, and layout system —
 `plugin/ui/views/nodeview/NodeView.cpp` +
 `plugin/ui/views/nodeview/StudioDelayKnobSpecs.h`.
 
+**Primary interface (law):** the node view is the **primary/main
+interface** for block controls; the gallery tile is a **legacy view,
+still supported**. Verify control work in the node strip, per
+`.pi/agents.md`.
+
 ## The single-source strip spec pattern (law)
 
 Each strip's **knob specs, visual order, and tap-slot constants live in

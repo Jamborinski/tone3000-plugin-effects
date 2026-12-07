@@ -214,6 +214,32 @@ struct ChainItem {
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
   double tapeEchoWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-1.5 %)
+  // Imperator (EffectKind::Imperator): single-channel overdrive block.
+  // Mirrors ChainBlock.h defaults; volume stores the audio-taper gain,
+  // clipMode/supply are 0..2 selects.
+  double imperatorDrive = 0.5;
+  double imperatorTone = 0.5;
+  double imperatorPresence = 0.0;
+  double imperatorVolume = 0.126;      // audio-taper stored gain (~-18 dB noon)
+  double imperatorClipMode = 1;        // 0..2: clipper off / soft / hard
+  double imperatorSupply = 0;          // 0..2: 9 V / 12 V / 18 V
+  // Timotheos (EffectKind::Timotheos): transparent overdrive block.
+  // Mirrors ChainBlock.h defaults; clip is a 0..2 select and level stores
+  // the knob position (the engine applies the audio-taper law internally).
+  double timotheosDrive = 0.40;
+  double timotheosBass = 0.55;   // bass CUT (up = more cut)
+  double timotheosTone = 0.45;   // treble CUT (up = darker)
+  double timotheosLevel = 0.65;  // knob position (engine owns the taper)
+  double timotheosClip = 1;      // 0..2: Hard / Open / Soft
+  // Echo Boost (EffectKind::EchoBoost): single-JFET clean boost block.
+  // Mirrors ChainBlock.h defaults; mode/trimLink/outputLoad are small-int
+  // selects and volume stores the knob position (engine owns the law).
+  double echoBoostVolume = 0.5;
+  double echoBoostMode = 2;        // 0..2 stored: 0 Bright / 1 Mid / 2 Dark (the tile's Tone strip reads Dark|Mid|Bright -- UI-side swap, EffectTile.cpp)
+  double echoBoostInputTrim = 0.5; // -12..+12 dB
+  double echoBoostOutputTrim = 0.5;
+  double echoBoostTrimLink = 0;    // 0/1 (the tile's Link toggle button)
+  double echoBoostOutputLoad = 0;  // 0..2 stored: 68 k (Vint) / 1 M (Mod) / none (Hifi)
   // Studio Chorus (EffectKind::StudioChorus): the studio chorus block. All
   // params normalised 0..1 (mirrors ChainBlock.h defaults).
   int studioChorusMode = 0;          // 0..9 (StudioChorus::kNumModes); preset loader

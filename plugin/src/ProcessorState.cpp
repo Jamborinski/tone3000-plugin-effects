@@ -354,6 +354,30 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
       blockState.setProperty("tapeEchoWidth", block.tapeEchoWidth, nullptr);
 blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
+      // Imperator (EffectKind::Imperator): single-channel overdrive. volume
+      // stores the audio-taper gain; clipMode/supply are 0..2 selects.
+      blockState.setProperty("imperatorDrive", block.imperatorDrive, nullptr);
+      blockState.setProperty("imperatorTone", block.imperatorTone, nullptr);
+      blockState.setProperty("imperatorPresence", block.imperatorPresence, nullptr);
+      blockState.setProperty("imperatorVolume", block.imperatorVolume, nullptr);
+      blockState.setProperty("imperatorClipMode", block.imperatorClipMode, nullptr);
+      blockState.setProperty("imperatorSupply", block.imperatorSupply, nullptr);
+      // Timotheos (EffectKind::Timotheos): transparent overdrive. clip is a
+      // 0..2 select; level stores the knob position (engine owns the taper).
+      blockState.setProperty("timotheosDrive", block.timotheosDrive, nullptr);
+      blockState.setProperty("timotheosBass", block.timotheosBass, nullptr);
+      blockState.setProperty("timotheosTone", block.timotheosTone, nullptr);
+      blockState.setProperty("timotheosLevel", block.timotheosLevel, nullptr);
+      blockState.setProperty("timotheosClip", block.timotheosClip, nullptr);
+      // Echo Boost (EffectKind::EchoBoost): single-JFET clean boost. All
+      // params 0..1; mode/trimLink/outputLoad are small-int selects; volume
+      // stores the knob position (engine owns the bridged law).
+      blockState.setProperty("echoBoostVolume", block.echoBoostVolume, nullptr);
+      blockState.setProperty("echoBoostMode", block.echoBoostMode, nullptr);
+      blockState.setProperty("echoBoostInputTrim", block.echoBoostInputTrim, nullptr);
+      blockState.setProperty("echoBoostOutputTrim", block.echoBoostOutputTrim, nullptr);
+      blockState.setProperty("echoBoostTrimLink", block.echoBoostTrimLink, nullptr);
+      blockState.setProperty("echoBoostOutputLoad", block.echoBoostOutputLoad, nullptr);
       // StudioChorus (EffectKind::StudioChorus) -- all stored 0..1.
       blockState.setProperty("studioChorusMode", block.studioChorusMode, nullptr);
       blockState.setProperty("studioChorusRate", block.studioChorusRate, nullptr);
@@ -852,6 +876,28 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoSpringDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDiffuse", 0.60)));
       block.tapeEchoWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWidth", 0.5)));
       block.tapeEchoDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDetune", 0.5)));
+      // Imperator (all 0..1; clipMode/supply 0..2 selects; volume is the
+      // stored audio-taper gain, NOT a knob position).
+      block.imperatorDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("imperatorDrive", 0.5)));
+      block.imperatorTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("imperatorTone", 0.5)));
+      block.imperatorPresence = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("imperatorPresence", 0.0)));
+      block.imperatorVolume = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("imperatorVolume", 0.126)));
+      block.imperatorClipMode = juce::jlimit(0, Imperator::kNumClipModes - 1, static_cast<int>(blockState.getProperty("imperatorClipMode", 1)));
+      block.imperatorSupply = juce::jlimit(0, Imperator::kNumSupplies - 1, static_cast<int>(blockState.getProperty("imperatorSupply", 0)));
+      // Timotheos (all 0..1; clip 0..2 select; level is the knob position).
+      block.timotheosDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("timotheosDrive", 0.40)));
+      block.timotheosBass = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("timotheosBass", 0.55)));
+      block.timotheosTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("timotheosTone", 0.45)));
+      block.timotheosLevel = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("timotheosLevel", 0.65)));
+      block.timotheosClip = juce::jlimit(0, Timotheos::kNumClipModes - 1, static_cast<int>(blockState.getProperty("timotheosClip", 1)));
+      // Echo Boost (all 0..1; mode/outputLoad 0..2 selects; volume is the
+      // knob position, NOT a taper gain).
+      block.echoBoostVolume = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("echoBoostVolume", 0.5)));
+      block.echoBoostMode = juce::jlimit(0, EchoBoost::kNumToneModes - 1, static_cast<int>(blockState.getProperty("echoBoostMode", 2)));
+      block.echoBoostInputTrim = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("echoBoostInputTrim", 0.5)));
+      block.echoBoostOutputTrim = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("echoBoostOutputTrim", 0.5)));
+      block.echoBoostTrimLink = static_cast<double>(blockState.getProperty("echoBoostTrimLink", 0)) >= 0.5 ? 1.0 : 0.0;
+      block.echoBoostOutputLoad = juce::jlimit(0, EchoBoost::kNumLoads - 1, static_cast<int>(blockState.getProperty("echoBoostOutputLoad", 0)));
       // StudioChorus (all 0..1).
       block.studioChorusMode = juce::jlimit(0, StudioChorus::kNumModes - 1, static_cast<int>(blockState.getProperty("studioChorusMode", 0)));
       block.studioChorusRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioChorusRate", 0.30)));
@@ -1189,6 +1235,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
       block.tapeEcho.setParams(block.tapeEchoParams());
+      block.imperator.setParams(block.imperatorParams());
+      block.timotheos.setParams(block.timotheosParams());
+      block.echoBoost.setParams(block.echoBoostParams());
       block.uniMod.setParams(block.uniModParams());
       block.juneChorus.setParams(block.juneChorusParams());
       block.bbdChorus.setParams(block.bbdChorusParams());

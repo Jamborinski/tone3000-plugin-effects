@@ -448,6 +448,12 @@ target_sources(${PROJECT_NAME}
         src/effects/chorus/StudioChorus.cpp
         include/effects/unimod/UniMod.h
         src/effects/unimod/UniMod.cpp
+        include/effects/imperator/Imperator.h
+        src/effects/imperator/Imperator.cpp
+        include/effects/timotheos/Timotheos.h
+        src/effects/timotheos/Timotheos.cpp
+        include/effects/echoboost/EchoBoost.h
+        src/effects/echoboost/EchoBoost.cpp
         include/effects/junechorus/JuneChorus.h
         src/effects/junechorus/JuneChorus.cpp
         include/effects/bbdchorus/BbdChorus.h
@@ -580,6 +586,9 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/imperator
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/timotheos
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/echoboost
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/reverb

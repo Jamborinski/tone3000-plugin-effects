@@ -62,17 +62,20 @@ TEST(NodeModel, kindTableHasAllSixPalettesTone) {
   EXPECT_STREQ(Model::kind("").label, "Tone");
 }
 
-TEST(NodeModel, paletteOffersTwentySixBuiltInEffectsInCategoryOrder) {
+TEST(NodeModel, paletteOffersTwentyNineBuiltInEffectsInCategoryOrder) {
   // The palette is the shared 7-category add-menu table flattened
   // (core/AddMenuCategories.h): 26 kinds in category order (Utility,
   // Delays, Reverb, Modulation, Dynamics, Drive, Amp). FIX (uniMod wiring):
   // this assertion was STALE at 19 -- it predated the tapeEcho/rackDelay/
   // rackreverb/juneChorus/bbdChorus/studioChorus menu rows and never tracked
   // the table; it is rewritten here against the REAL flattened table order,
-  // and grew to 26 when uniMod landed in Modulation. The order IS the menu
+  // and grew to 26 when uniMod landed in Modulation, then to 27 when
+  // imperator landed in Drive (right after overdrive), then to 28 when
+  // timotheos landed in Drive (right after imperator), then to 29 when
+  // echoBoost landed in Drive (right after timotheos). The order IS the menu
   // contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 26u);
+  ASSERT_EQ(p.size(), 29u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
@@ -97,8 +100,11 @@ TEST(NodeModel, paletteOffersTwentySixBuiltInEffectsInCategoryOrder) {
   EXPECT_EQ(p[21].toStdString(), "fetCompressor");
   EXPECT_EQ(p[22].toStdString(), "studioCompressor");
   EXPECT_EQ(p[23].toStdString(), "overdrive");
-  EXPECT_EQ(p[24].toStdString(), "namamp");
-  EXPECT_EQ(p[25].toStdString(), "cabinet");
+  EXPECT_EQ(p[24].toStdString(), "imperator");
+  EXPECT_EQ(p[25].toStdString(), "timotheos");
+  EXPECT_EQ(p[26].toStdString(), "echoBoost");
+  EXPECT_EQ(p[27].toStdString(), "namamp");
+  EXPECT_EQ(p[28].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
@@ -110,6 +116,8 @@ TEST(NodeModel, paletteOffersTwentySixBuiltInEffectsInCategoryOrder) {
   EXPECT_STREQ(Model::paletteLabel("bbdDelay"), "BBD Delay");
   EXPECT_STREQ(Model::paletteLabel("studioCompressor"), "Studio Comp");
   EXPECT_STREQ(Model::paletteLabel("uniMod"), "Uni-Mod");
+  EXPECT_STREQ(Model::paletteLabel("imperator"), "Imperator");
+  EXPECT_STREQ(Model::paletteLabel("timotheos"), "Timotheos");
 }
 
 // ---------------------------------------------------------------- lane access

@@ -68,6 +68,7 @@
 #include "widgets/BackLink.h"
 #include "widgets/ChromeTextButton.h"
 #include "widgets/Clickable.h"
+#include "widgets/CycleToggle.h"
 #include "widgets/DbMeter.h"
 #include "widgets/DimGroup.h"
 #include "widgets/DragScroller.h"
@@ -958,7 +959,7 @@ struct DragScrollerTests : juce::UnitTest {
       expectEquals(page.s.getViewPositionY(), DragScroller::kKeyLineStep);
     }
 
-    beginTest("add-tile menu: the approved 7-category tree, all 25 kinds present");
+    beginTest("add-tile menu: the approved 7-category tree, all 29 kinds present");
     {
       // Menu MODEL capture (headless): the gallery's empty-slot AddTile is not
       // rendered in a capturable scenario, so the categorized add menu is
@@ -997,10 +998,10 @@ struct DragScrollerTests : juce::UnitTest {
           {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
           {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
            "Rack Reverb", "Studio Reverb"},
-          {"Chorus", "Tremolo", "Cabinet", "Cabinet", "Studio Chorus"},
+          {"Chorus", "Tremolo", "Cabinet", "Cabinet", "Studio Chorus", "Uni-Mod"},
           {"Compressor", "FET Compressor", "Studio Compressor"},
-          {"Overdrive"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 5, 3, 1, 2};
+          {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
+      const int expectedCount[7] = {2, 5, 7, 6, 3, 4, 2};
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1024,7 +1025,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 25);
+      expect(total == 29);
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1034,10 +1035,10 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 25 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 29 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 25 leaves, each leaf a
+      // the gallery's AddTile menu: seven categories, 29 leaves, each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1064,7 +1065,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 25);
+      expect(total == 29);
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -2968,6 +2969,92 @@ struct GalleryViewTests : juce::UnitTest {
       expect(label.contains("t3k-ir-fixture.wav"), "the loaded kernel's name must render: " + label);
       expect(label.contains("1.80 s"), "the engine seconds must render: " + label);
       expect(label.contains("Stereo"), "the mono/stereo type must render: " + label);
+    }
+    {
+      beginTest("the echoBoost strip exposes the Tone/Style cycle strips + Link with gallery-identical writes");
+      // The node view used to fall through to the wrong "Tone" mode-line
+      // fallback and expose NONE of EchoBoost's three header controls (they
+      // rode the gallery FULL tile only). Pin the strip face: the mode line
+      // is the live "Tone · Style" summary, the two CycleToggles carry the
+      // gallery's Dark|Mid|Bright / Vint|Mod|Hifi labels, and a click on
+      // each writes the SAME stored value the gallery tile writes (the tone
+      // strip's UI-side Dark->stored-2 swap included).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string ebId = svc.chain.addEffect("echoBoost", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!ebId.empty(), "echoBoost addEffect returned no id");
+      if (ebId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* ebCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Echo Boost")) ebCell = ch;
+      expect(ebCell != nullptr, "no Echo Boost cell in the node grid");
+      if (ebCell == nullptr) return;
+      drive::click(live.root(), *ebCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      // Collect the strip's header controls (the gallery is a SIBLING of the
+      // NodeView, so its tile's CycleToggles are not in this walk).
+      std::vector<CycleToggle*> cycles;
+      juce::TextButton* modeB = nullptr;
+      juce::TextButton* linkB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          if (auto* ct = dynamic_cast<CycleToggle*>(ch)) cycles.push_back(ct);
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
+            if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
+            if (tb->getHelpText() == help::text(help::Key::echoBoostTrimLink)) linkB = tb;
+          }
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(cycles.size() == 2,
+             "expected the two echoBoost CycleToggles on the strip, got " +
+                 juce::String((int)cycles.size()));
+      expect(modeB != nullptr, "the mode line is missing on the echoBoost strip");
+      expect(linkB != nullptr, "the Link toggle is missing on the echoBoost strip");
+      if (cycles.size() != 2 || modeB == nullptr || linkB == nullptr) return;
+      CycleToggle* tone = nullptr;
+      CycleToggle* style = nullptr;
+      for (auto* ct : cycles) {
+        if (ct->labels().size() == 3 && ct->labels()[0] == "Dark") tone = ct;
+        if (ct->labels().size() == 3 && ct->labels()[0] == "Vint") style = ct;
+      }
+      expect(tone != nullptr && style != nullptr, "the Dark|Mid|Bright / Vint|Mod|Hifi strips are missing");
+      if (tone == nullptr || style == nullptr) return;
+      // Defaults: stored mode 2 (Dark) / load 0 (Vint) -> the line reads
+      // "Dark · Vint" and each strip highlights its first cell.
+      const juce::String dot = juce::String(juce::CharPointer_UTF8(" \u00b7 "));
+      expect(modeB->getButtonText() == juce::String("Dark") + dot + juce::String("Vint"),
+             "the mode line must be the live Tone · Style summary, got: " + modeB->getButtonText());
+      expect(tone->selected() == 0 && style->selected() == 0, "the strips must start on Dark / Vint");
+      // Tone click: Dark (cell 0) -> Mid (cell 1) -> stored 1 (Bright=0 /
+      // Mid=1 / Dark=2, the gallery's kEchoBoostToneStored swap).
+      drive::click(live.root(), *tone);
+      LiveScenario::pump(300);
+      const auto* blk = svc.chain.state().findBlock(ebId);
+      expect(blk != nullptr && blk->echoBoostMode == 1.0,
+             "the tone strip click must store Mid=1, got " +
+                 (blk == nullptr ? juce::String("no block") : juce::String(blk->echoBoostMode)));
+      // Style click: Vint (cell 0) -> Mod (cell 1) -> stored 1 (pure relabel).
+      drive::click(live.root(), *style);
+      LiveScenario::pump(300);
+      const auto* blk2 = svc.chain.state().findBlock(ebId);
+      expect(blk2 != nullptr && blk2->echoBoostOutputLoad == 1.0,
+             "the style strip click must store Mod=1, got " +
+                 (blk2 == nullptr ? juce::String("no block") : juce::String(blk2->echoBoostOutputLoad)));
+      // Link click: Off -> On stores 1.0 (the gallery-identical mapping).
+      drive::click(live.root(), *linkB);
+      LiveScenario::pump(300);
+      const auto* blk3 = svc.chain.state().findBlock(ebId);
+      expect(blk3 != nullptr && blk3->echoBoostTrimLink == 1.0,
+             "the Link toggle must store 1.0 when on, got " +
+                 (blk3 == nullptr ? juce::String("no block") : juce::String(blk3->echoBoostTrimLink)));
     }
     {
       beginTest("1-2 param gallery tiles construct (wave/volume OOB crash)");

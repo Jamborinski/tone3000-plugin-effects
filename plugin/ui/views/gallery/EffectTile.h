@@ -18,6 +18,7 @@
 #include "model/ChainState.h"
 #include "widgets/ChromeIconButton.h"
 #include "widgets/ConvCurveBand.h"
+#include "widgets/CycleToggle.h"
 #include "widgets/Knob.h"
 #include "widgets/Popover.h"
 #include "widgets/SecondaryPress.h"
@@ -61,6 +62,9 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   void togglePower();
   void applySync();
   void updateSyncLabel();
+  // Echo Boost header strips: refresh the screen-reader names ("Tone: Dark",
+  // "Style: Vint") from the stored block values.
+  void updateEchoBoostA11y();
   // Delay: switch to mode m (combo / compact cycle) and land on
   // that mode's signature starting point (research/delay-modes.md).
   void enterDelayMode(int m);
@@ -174,6 +178,17 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // BbdChorus only: the Clean gain-stage toggle (same 0/1 pattern) ->
   // attenuate into the grain stage + make up after (cleaner BBD, same level).
   juce::TextButton bbdTogClean_;
+
+  // Echo Boost only: the three header controls that ride the tile's y=44 band
+  // instead of the knob face (tapeTog*/spaceToggle_ pattern). toneToggle_ and
+  // styleToggle_ are CycleToggle 3-way cycle strips (one hit target; a tap
+  // advances to the next mode, the selected label is highlighted white) --
+  // Tone = Dark|Mid|Bright (source degeneration; UI-side swap over the engine's
+  // Bright=0/Mid=1/Dark=2 storage), Style = Vint|Mod|Hifi (output load; direct
+  // 0/1/2). linkTog_ is a 0/1 TextButton toggle (Off/Link trim link). Stored
+  // values are unchanged, so saved projects sound identical.
+  CycleToggle toneToggle_, styleToggle_;
+  juce::TextButton linkTog_;
 
   // UniMod only: the lamp-rate sub-octave toggle (0/1, same pattern) ->
   // halves the Speed knob's LFO rate.

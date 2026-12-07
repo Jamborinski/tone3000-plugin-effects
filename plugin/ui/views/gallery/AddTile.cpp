@@ -35,6 +35,9 @@ const char* addLeafLabel(const char* kind) {
   if (kind == "fetCompressor") return "FET Compressor";
   if (kind == "studioCompressor") return "Studio Compressor";
   if (kind == "overdrive") return "Overdrive";
+  if (kind == "imperator") return "Imperator";
+  if (kind == "timotheos") return "Timotheos";
+  if (kind == "echoBoost") return "Echo Boost";
   if (kind == "namamp") return "NAM Amp";
   return "Cabinet";
 }

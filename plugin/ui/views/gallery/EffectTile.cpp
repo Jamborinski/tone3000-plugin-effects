@@ -39,6 +39,23 @@ juce::String studioReverbSpaceTooltip(double v) {
   return "Normal: the guitar-sized space - decay to 12 s, pre-delay to 80 ms, mix capped at 85%.";
 }
 
+// Echo Boost header row (the y=44 band): the Tone strip reads Dark | Mid |
+// Bright left-to-right while the engine stores Bright=0 / Mid=1 / Dark=2
+// (EchoBoost.h kNumToneModes) -- the tile translates UI-SIDE so the stored
+// values (and saved projects) are untouched. Style reads Vint | Mod | Hifi =
+// the 68k / 1M / none output loads (EchoBoost.h kNumLoads), stored 0/1/2
+// directly (a pure relabel).
+constexpr int kEchoBoostToneStored[3] = {2, 1, 0};   // strip cell -> stored
+constexpr int kEchoBoostStyleStored[3] = {0, 1, 2};  // strip cell -> stored
+// stored -> strip cell (the Tone table is its own inverse: {2,1,0}).
+constexpr int kEchoBoostToneCellOfStored[3] = {2, 1, 0};
+inline int echoBoostToneCell(double stored) {
+  return kEchoBoostToneCellOfStored[juce::jlimit(0, 2, (int)std::lround(stored))];
+}
+inline int echoBoostStyleCell(double stored) {
+  return juce::jlimit(0, 2, (int)std::lround(stored));
+}
+
 Knob::Options knob(const juce::String& label, const KnobScale& scale, float defaultValue,
                    help::Key help, int faceSize = theme::kKnobSizeSecondary) {
   Knob::Options o;
@@ -222,6 +239,12 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
                              : (block.effectKind == "bbdChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (Delay/Fast/Slow/Depth/Detune/LpfFreq/Regen/AA/Stages/LpfQ/Wave); Mix is the block mix knob (juneChorus pattern, no toggles)
+                             : (block.effectKind == "imperator")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 6) // 6-knob face: Drive/Tone/Presence/Volume + the Clip/Supply selects
+                             : (block.effectKind == "timotheos")
+                          ? 5 // 5-knob face: Drive/Bass/Tone/Level + the Clip select (same compact and full)
+                             : (block.effectKind == "echoBoost")
+                          ? 3 // Face: Volume / In Trim / Out Trim. Tone + Style ride the header as CycleToggle strips and Link as a 0/1 toggle button (the wiring below, the tapeTog* pattern); all three are excluded from paramsFor and live on the FULL tile only.
                              : (block.effectKind == "delay" ||
                              block.effectKind == "chorus" ||
                              block.effectKind == "tremolo" ||
@@ -231,6 +254,12 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "wave" ? 5
                                 : (block.effectKind == "volume" ? 1 : 3)))))))))),
       compact_(size <= gallery::kStereoTileSize),
+      // Echo Boost header strips: 10-px mono / 1-px pad so the [Tone][Style]
+      // [Link] row fits the 224-px tile's y=44 band (see resized()). The cell
+      // labels are the single source of truth -- the a11y names read them back
+      // through CycleToggle::labels().
+      toneToggle_({"Dark", "Mid", "Bright"}, 10.0f, 1),
+      styleToggle_({"Vint", "Mod", "Hifi"}, 10.0f, 1),
       mix_(knob("Mix", scales::percent(), 1.0f, help::Key::effectMix,
                 (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       input_(knob("In", scales::gainDb(), 0.5f, help::Key::effectInput,
@@ -686,6 +715,50 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       this->services().chain.setBlockParam(blockId(), "bbdChorusClean", v);
     };
     addAndMakeVisible(bbdTogClean_);
+  }
+
+  if (block_.effectKind == "echoBoost") {
+    // The three header controls: Tone and Style are CycleToggle cycle strips
+    // (a tap ANYWHERE on the strip advances to the next mode, the selected
+    // label rides white on the shared track) and Link is a 0/1 toggle button
+    // (the bbdTogClean_ pattern). They ride the y=44 band on the FULL tile
+    // only; the compact face keeps just the Volume / In Trim / Out Trim knobs
+    // (the paramsFor exclusion). The Tone strip's Dark|Mid|Bright order swaps
+    // the engine's Bright=0/Mid=1/Dark=2 storage UI-side (kEchoBoostToneStored),
+    // so saved projects keep sounding identical; Style maps Vint/Mod/Hifi ->
+    // 68k/1M/none directly (kEchoBoostStyleStored).
+    toneToggle_.setHelpText(help::text(help::Key::echoBoostMode));
+    toneToggle_.onCycle = [this](int cell) {
+      this->block_.echoBoostMode = (double)kEchoBoostToneStored[cell];
+      this->services().chain.setBlockParam(blockId(), "echoBoostMode",
+                                           this->block_.echoBoostMode);
+      this->updateEchoBoostA11y();
+    };
+    addAndMakeVisible(toneToggle_);
+    toneToggle_.setVisible(!compact_);
+
+    styleToggle_.setHelpText(help::text(help::Key::echoBoostOutputLoad));
+    styleToggle_.onCycle = [this](int cell) {
+      this->block_.echoBoostOutputLoad = (double)kEchoBoostStyleStored[cell];
+      this->services().chain.setBlockParam(blockId(), "echoBoostOutputLoad",
+                                           this->block_.echoBoostOutputLoad);
+      this->updateEchoBoostA11y();
+    };
+    addAndMakeVisible(styleToggle_);
+    styleToggle_.setVisible(!compact_);
+
+    linkTog_.setButtonText("Link");
+    linkTog_.setClickingTogglesState(true);
+    linkTog_.setToggleState(block_.echoBoostTrimLink >= 0.5, juce::dontSendNotification);
+    linkTog_.setHelpText(help::text(help::Key::echoBoostTrimLink));
+    linkTog_.onClick = [this] {
+      const double v = linkTog_.getToggleState() ? 1.0 : 0.0;
+      this->block_.echoBoostTrimLink = v;
+      this->services().chain.setBlockParam(blockId(), "echoBoostTrimLink", v);
+    };
+    addAndMakeVisible(linkTog_);
+    linkTog_.setVisible(!compact_);
+    updateEchoBoostA11y();
   }
 
   if (block_.effectKind == "retroreverb") {
@@ -1217,6 +1290,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isWave = block_.effectKind == "wave";
   const bool isVol = block_.effectKind == "volume";
   const bool isOverdrive = block_.effectKind == "overdrive";
+  const bool isImperator = block_.effectKind == "imperator";
+  const bool isTimotheos = block_.effectKind == "timotheos";
+  const bool isEchoBoost = block_.effectKind == "echoBoost";
   const bool isRetroReverb = block_.effectKind == "retroreverb";
   const bool isRackDelay = block_.effectKind == "rackDelay";
   const bool isRackReverb = block_.effectKind == "rackreverb";
@@ -1240,6 +1316,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isBbdChorus ? "BBD Chorus"
            : isUniMod ? "Uni-Mod"
            : isOverdrive ? "Overdrive"
+           : isImperator ? "Imperator"
+           : isTimotheos ? "Timotheos"
+           : isEchoBoost ? "Echo Boost"
            : isRetroReverb ? "Retro Reverb"
            : isRackDelay ? "Rack Delay"
            : isRackReverb ? "Rack Reverb"
@@ -1257,6 +1336,9 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isStudioChorus ? help::Key::effectStudioChorus
                   : isUniMod ? help::Key::effectUniMod
                   : isOverdrive ? help::Key::effectOverdrive
+                  : isImperator ? help::Key::effectImperator
+                  : isTimotheos ? help::Key::effectTimotheos
+                  : isEchoBoost ? help::Key::effectEchoBoost
                   : isRetroReverb ? help::Key::effectRetroReverb
                   : isRackDelay ? help::Key::effectRackDelay
                   : isRackReverb ? help::Key::effectRackReverb
@@ -1298,6 +1380,13 @@ void EffectTile::setBlock(const ChainItem& block) {
   if (block_.effectKind == "bbdChorus") {
     // Resync the Clean gain-stage toggle from the block.
     bbdTogClean_.setToggleState(block_.bbdChorusClean >= 0.5, juce::dontSendNotification);
+  }
+  if (block_.effectKind == "echoBoost") {
+    // Resync the two cycle strips + the Link toggle from the block.
+    toneToggle_.setSelected(echoBoostToneCell(block_.echoBoostMode));
+    styleToggle_.setSelected(echoBoostStyleCell(block_.echoBoostOutputLoad));
+    linkTog_.setToggleState(block_.echoBoostTrimLink >= 0.5, juce::dontSendNotification);
+    updateEchoBoostA11y();
   }
   if (block_.effectKind == "uniMod") {
     // Resync the mode combo/cycler + the Div 2 toggle from the block.
@@ -1342,6 +1431,20 @@ void EffectTile::setBlock(const ChainItem& block) {
   applySync();
   updateSyncLabel();
   repaint();
+}
+
+// Echo Boost header strips: the screen-reader name rides the (invisible) button
+// text -- "Tone: Dark", "Style: Vint" -- refreshed whenever the stored value or
+// the highlight moves (Clickable::accessibleName falls back to getButtonText()).
+void EffectTile::updateEchoBoostA11y() {
+  const int toneCell = echoBoostToneCell(block_.echoBoostMode);
+  const int styleCell = echoBoostStyleCell(block_.echoBoostOutputLoad);
+  toneToggle_.setButtonText(
+      juce::String("Tone: ") +
+      toneToggle_.labels()[static_cast<size_t>(toneCell)]);
+  styleToggle_.setButtonText(
+      juce::String("Style: ") +
+      styleToggle_.labels()[static_cast<size_t>(styleCell)]);
 }
 
 void EffectTile::pullConvPreview() {
@@ -2267,6 +2370,21 @@ void EffectTile::resized() {
     else
       bbdTogClean_.setBounds(3, 44, 25, 26);
   }
+  if (block_.effectKind == "echoBoost" && !compact_) {
+    // The Tone | Style cycle strips + the Link toggle where the mode selector
+    // was (the tapeEcho/juneChorus y=44 band), left to right: the strips are
+    // content-sized (preferredWidth at 10-px mono / 1-px pad: Tone 84 px,
+    // Style 72 px), 4 px apart, then the 46-px Link toggle (single words need
+    // their whole word at the LAF default font -- the uniBigTog_ "Fat" note).
+    // ~210 px from x=3, inside the 218-px band. The compact tile hides all
+    // three (the ctor's setVisible(!compact_)) and keeps the 3-knob face.
+    int tx = 3;
+    toneToggle_.setBounds(tx, 44, toneToggle_.preferredWidth(), 26);
+    tx += toneToggle_.preferredWidth() + 4;
+    styleToggle_.setBounds(tx, 44, styleToggle_.preferredWidth(), 26);
+    tx += styleToggle_.preferredWidth() + 4;
+    linkTog_.setBounds(tx, 44, 46, 26);
+  }
   if (block_.effectKind == "uniMod") {
     // The Div 2 toggle where the mode selector was (the june/bbd slot), and
     // on the compact tile the mode cycler takes the icon slot with Div 2
@@ -2862,7 +2980,8 @@ void EffectTile::paint(juce::Graphics& g) {
                         : (block_.effectKind == "wave" ? "Wave"
                         : (block_.effectKind == "volume" ? "Volume"
                         : (block_.effectKind == "uniMod" ? "Uni-Mod"
-                                                          : "Chorus")))))))))))))))))))));
+                        : (block_.effectKind == "echoBoost" ? "Echo Boost"
+                                                          : "Chorus"))))))))))))))))))))));
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);

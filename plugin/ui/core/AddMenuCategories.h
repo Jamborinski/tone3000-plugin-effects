@@ -61,7 +61,7 @@ inline const std::vector<EffectMenuCategory>& effectMenuCategories() {
         {"fetCompressor", help::Key::addEffectFetCompressor},
         {"studioCompressor", help::Key::addEffectStudioCompressor}}},
       {"Drive", help::Key::addEffectsCatDrive,
-       {{"overdrive", help::Key::addEffectOverdrive}}},
+       {{"overdrive", help::Key::addEffectOverdrive}, {"imperator", help::Key::addEffectImperator}, {"timotheos", help::Key::addEffectTimotheos}, {"echoBoost", help::Key::addEffectEchoBoost}}},
       {"Amp", help::Key::addEffectsCatAmp,
        {{"namamp", help::Key::addEffectNamAmp},
         {"cabinet", help::Key::addEffectCabinet}}},

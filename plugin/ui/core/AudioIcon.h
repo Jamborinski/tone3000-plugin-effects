@@ -83,6 +83,9 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinet;  // dedicated cabinet (speaker-cone) art
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdrive;  // stompbox pedal-face art
+  if (kind == EffectKind::Imperator) return custom_icons::kFxImperatorPedal;  // dedicated Imperator pedal-face art
+  if (kind == EffectKind::Timotheos) return custom_icons::kFXTimotheosPedal;  // dedicated Timotheos pedal-face art
+  if (kind == EffectKind::EchoBoost) return custom_icons::kFxEchoBoostPedal;  // dedicated Echo Boost pedal-face art
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverb;  // vintage-verb digital reverb
   if (kind == EffectKind::RackReverb) return audio_icons::kRackReverb;  // the dedicated 80s studio-rack reverb art
   if (kind == EffectKind::StudioReverb) return audio_icons::kReverb;  // the plain reverb art (no dedicated studio icon yet)
@@ -149,6 +152,9 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
   if (kind == EffectKind::Volume) return audio_icons::kVolumeNode;
   if (kind == EffectKind::Overdrive) return audio_icons::kOverdriveNode;  // stompbox pedal-face node art
+  if (kind == EffectKind::Imperator) return custom_icons::kFxImperatorPedal;  // dedicated Imperator pedal art (same face as the tile/gallery, like springReverb/oceanReverb)
+  if (kind == EffectKind::Timotheos) return custom_icons::kFXTimotheosPedal;  // dedicated Timotheos pedal art (same face as the tile/gallery)
+  if (kind == EffectKind::EchoBoost) return custom_icons::kFxEchoBoostPedal;  // dedicated Echo Boost pedal art (boost/color block, same face as the tile/gallery)
   if (kind == EffectKind::RetroReverb) return audio_icons::kDigitalReverbNode;  // vintage-verb digital reverb
   if (kind == EffectKind::RackReverb) return audio_icons::kRackReverbNode;  // the dedicated 80s studio-rack reverb node art
   if (kind == EffectKind::StudioReverb) return audio_icons::kReverbNode;  // the plain reverb node art (no dedicated studio icon yet)
@@ -180,6 +186,9 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "studioDelay") return audio_icons::kDelayNode;
   if (kind == "bbdDelay") return audio_icons::kBbdNode;
   if (kind == "overdrive") return custom_icons::kFxOverdrive;
+  if (kind == "imperator") return custom_icons::kFxImperatorPedal;  // dedicated Imperator pedal-face glyph
+  if (kind == "timotheos") return custom_icons::kFXTimotheosPedal;  // dedicated Timotheos pedal-face glyph
+  if (kind == "echoBoost") return custom_icons::kFxEchoBoostPedal;  // dedicated Echo Boost pedal-face glyph
   if (kind == "retroreverb") return audio_icons::kReverbNode;
   if (kind == "rackreverb") return audio_icons::kRackReverbNode;
   if (kind == "studioCompressor") return audio_icons::kCompressorNode;

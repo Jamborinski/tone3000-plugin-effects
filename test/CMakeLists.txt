@@ -68,6 +68,10 @@ target_sources(DspTests PRIVATE
     src/spring_conv_compare.cpp
     src/spring_ir_test.cpp
     src/effect_ui_scale_tests.cpp
+    src/imperator_tests.cpp
+    src/timotheos_tests.cpp
+    src/echoboost_tests.cpp
+    src/drive_block_wiring_tests.cpp
     src/studio_reverb_tests.cpp
     src/studio_reverb_sweep_tests.cpp
     src/studio_reverb_voice_mod_tests.cpp
@@ -151,6 +155,9 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp
     ../plugin/src/effects/bbd_delay/BbdDelay.cpp
     ../plugin/src/effects/tapeecho/TapeEcho.cpp
+    ../plugin/src/effects/imperator/Imperator.cpp
+    ../plugin/src/effects/timotheos/Timotheos.cpp
+    ../plugin/src/effects/echoboost/EchoBoost.cpp
     ../plugin/src/effects/junechorus/JuneChorus.cpp
     ../plugin/src/effects/bbdchorus/BbdChorus.cpp
     ../plugin/src/effects/bbdchorus/bbd.cpp
@@ -232,6 +239,9 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/src/effects/studioreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbd_delay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tapeecho
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/imperator
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/timotheos
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/echoboost
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/junechorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/bbdchorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay

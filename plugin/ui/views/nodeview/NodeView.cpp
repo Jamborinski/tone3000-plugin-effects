@@ -40,6 +40,7 @@
 #include "views/nodeview/CabinetKnobSpecs.h"
 #include "views/nodeview/StudioDelayKnobSpecs.h"
 #include "widgets/ContextMenu.h"
+#include "widgets/CycleToggle.h"
 #include "widgets/IconButton.h"
 #include "widgets/Knob.h"
 
@@ -678,7 +679,15 @@ private:
 
 class NodeView::NodeStrip : public juce::Component {
 public:
-  explicit NodeStrip(NodeView& v) : v_(v) {
+  explicit NodeStrip(NodeView& v)
+      : v_(v),
+        // Echo Boost header strip: the Tone + Style CycleToggle cycle strips
+        // (the gallery tile's widgets, same 10-px mono / 1-px pad metrics --
+        // EffectTile.cpp); the Link toggle rides tapA_ (the bbdChorus Clean
+        // pattern). Hidden by default; the echoBoost branch of refreshModeLine
+        // owns them.
+        ebTone_({"Dark", "Mid", "Bright"}, 10.0f, 1),
+        ebStyle_({"Vint", "Mod", "Hifi"}, 10.0f, 1) {
     addAndMakeVisible(name_);
     modeB_.onClick = [this] { v_.openModeMenu(); };
     addAndMakeVisible(modeB_);
@@ -702,6 +711,10 @@ public:
     spaceB_.onClick = [this] { v_.stripSpaceToggle(); };
     addAndMakeVisible(spaceB_);
     spaceB_.setVisible(false);
+    addAndMakeVisible(ebTone_);
+    ebTone_.setVisible(false);
+    addAndMakeVisible(ebStyle_);
+    ebStyle_.setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -747,6 +760,8 @@ public:
   juce::TextButton& savePresetB() { return savePresetB_; }
   juce::TextButton& deletePresetB() { return deletePresetB_; }
   juce::TextButton& spaceB() { return spaceB_; }
+  CycleToggle& ebTone() { return ebTone_; }
+  CycleToggle& ebStyle() { return ebStyle_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -813,6 +828,8 @@ public:
     tapD_.setVisible(false);
     tapE_.setVisible(false);
     tapeSync_.setVisible(false);
+    ebTone_.setVisible(false);
+    ebStyle_.setVisible(false);
     repaint();
   }
 
@@ -907,6 +924,9 @@ private:
   // pattern. (Rec/Hum are pinned to fixed defaults and have no UI; the
   // spring tank is pinned to Tape and has no UI.)
   juce::TextButton tapeSync_;
+  // Echo Boost header strip: the Tone + Style CycleToggle cycle strips (the
+  // gallery tile's widgets, EffectTile.cpp) -- Link rides tapA_.
+  CycleToggle ebTone_, ebStyle_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -1562,6 +1582,22 @@ static juce::String studioReverbSpaceTooltip(double v) {
   return "Normal: the guitar-sized space - decay to 12 s, pre-delay to 80 ms, mix capped at 85%.";
 }
 
+// Echo Boost's UI-side stored mappings -- mirrors EffectTile.cpp's
+// kEchoBoostToneStored / kEchoBoostToneCellOfStored (duplicated here the way
+// studioReverbSpaceName is: the strip and the gallery tile MUST agree or the
+// node view would write a different engine mode than the gallery for the same
+// highlight). The Tone strip reads Dark|Mid|Bright left-to-right while the
+// engine stores Bright=0/Mid=1/Dark=2 (EchoBoost.h kNumToneModes); Style is a
+// pure relabel (Vint|Mod|Hifi = the 68k/1M/none output loads, stored 0/1/2).
+constexpr int kEchoBoostToneStored[3] = {2, 1, 0};        // strip cell -> stored
+constexpr int kEchoBoostToneCellOfStored[3] = {2, 1, 0};  // stored -> strip cell
+inline int echoBoostToneCell(double stored) {
+  return kEchoBoostToneCellOfStored[juce::jlimit(0, 2, (int)std::lround(stored))];
+}
+inline int echoBoostStyleCell(double stored) {
+  return juce::jlimit(0, 2, (int)std::lround(stored));
+}
+
 void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   const std::string k = b.effectKind.toStdString();
   juce::String modeLine;
@@ -1573,6 +1609,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   st.savePresetB().setVisible(false);
   st.deletePresetB().setVisible(false);
   st.spaceB().setVisible(false);
+  // Echo Boost cycle strips (ebTone_/ebStyle_): hide by default, the
+  // echoBoost branch shows them -- same no-leak rule as the header toggles.
+  st.ebTone().setVisible(false);
+  st.ebStyle().setVisible(false);
   // Header toggle buttons (tapA_..tapE_ + tapeSync_): hide by default, the
   // branches that own them show their own set -- guarantees no leak when
   // switching kinds (e.g. rackReverb's 24k/Vint bleeding into bbdChorus).
@@ -1886,6 +1926,79 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       };
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
+    }
+  } else if (k == "echoBoost") {
+    // Compact summary of the two cycle selects -- "Mid · Mod" (Tone · Style),
+    // the tapeEcho head-summary format. Tone/Style/Link were unreachable in
+    // the node view (paramsFor deliberately keeps them off the knob face --
+    // EffectParams.cpp): they ride the strip header here as the gallery's
+    // CycleToggle strips + a 0/1 Link toggle (the bbdChorus Clean pattern).
+    static const char* toneNames[3] = {"Bright", "Mid", "Dark"};  // stored order
+    static const char* styleNames[3] = {"Vint", "Mod", "Hifi"};   // stored order
+    const int tone = juce::jlimit(0, 2, (int)std::lround(b.echoBoostMode));
+    const int style = juce::jlimit(0, 2, (int)std::lround(b.echoBoostOutputLoad));
+    modeLine = juce::String(toneNames[tone]) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) +
+               juce::String(styleNames[style]);
+    // refreshModeLine OWNS the resync (the rackDelay rule): setSelected /
+    // toggle state come from the params on every refresh, so a chain revision
+    // or a state restore can't leave a stale highlight. The screen-reader
+    // name rides the (invisible) button text -- "Tone: Dark" -- the same
+    // a11y contract as the gallery tile's updateEchoBoostA11y.
+    const int toneCell = echoBoostToneCell(b.echoBoostMode);
+    const int styleCell = echoBoostStyleCell(b.echoBoostOutputLoad);
+    st.ebTone().setSelected(toneCell);
+    st.ebTone().setHelpText(help::text(help::Key::echoBoostMode));
+    st.ebTone().setButtonText(
+        juce::String("Tone: ") + st.ebTone().labels()[static_cast<size_t>(toneCell)]);
+    st.ebTone().onCycle = [this](int cell) {
+      services_.chain.setBlockParam(model_.selectedId, "echoBoostMode",
+                                    (double)kEchoBoostToneStored[cell]);
+    };
+    st.ebTone().setVisible(true);
+    st.addAndMakeVisible(st.ebTone());
+    st.ebStyle().setSelected(styleCell);
+    st.ebStyle().setHelpText(help::text(help::Key::echoBoostOutputLoad));
+    st.ebStyle().setButtonText(
+        juce::String("Style: ") + st.ebStyle().labels()[static_cast<size_t>(styleCell)]);
+    st.ebStyle().onCycle = [this](int cell) {
+      services_.chain.setBlockParam(model_.selectedId, "echoBoostOutputLoad",
+                                    (double)cell);
+    };
+    st.ebStyle().setVisible(true);
+    st.addAndMakeVisible(st.ebStyle());
+    // Link: the trim-link 0/1 toggle (tapA slot, the bbdChorus Clean pattern).
+    auto* lb = &st.tapA();
+    lb->setClickingTogglesState(true);
+    lb->setButtonText("Link");
+    lb->setToggleState(b.echoBoostTrimLink >= 0.5, juce::dontSendNotification);
+    lb->setHelpText(help::text(help::Key::echoBoostTrimLink));
+    lb->onClick = [this, btn = lb]() {
+      const bool on = btn->getToggleState();
+      btn->setButtonText(on ? "Link: On" : "Link: Off");
+      services_.chain.setBlockParam(model_.selectedId, "echoBoostTrimLink",
+                                    on ? 1.0 : 0.0);
+    };
+    lb->setVisible(true);
+    st.addAndMakeVisible(*lb);
+    st.tapB().setVisible(false);
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
+  } else if (k == "imperator" || k == "timotheos") {
+    // Live summaries of the detent selects (the tapeEcho head-summary
+    // pattern): Imperator "Overdrive · 9 V" (clip mode + supply), Timotheos
+    // "Open" (clip select). The names come from the SAME KnobScale detent
+    // tables the face knobs read (KnobScale.h) so the line can't drift from
+    // the knob readouts; stored 0..2 -> normalised /2 for format().
+    const juce::String dot = juce::String(juce::CharPointer_UTF8(" \u00b7 "));
+    if (k == "imperator") {
+      modeLine = scales::imperatorClipMode().format(b.imperatorClipMode / 2.0)
+               + dot
+               + scales::imperatorSupply().format(b.imperatorSupply / 2.0);
+    } else {
+      modeLine = scales::timotheosClip().format(b.timotheosClip / 2.0);
     }
   } else {
     modeLine = "Tone";
@@ -2716,6 +2829,7 @@ void NodeView::layoutStripKnobs() {
     const bool rev = blk && blk->isEffect && blk->effectKind == "rackreverb";
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
     const bool uni = blk && blk->isEffect && blk->effectKind == "uniMod";
+    const bool eb = blk && blk->isEffect && blk->effectKind == "echoBoost";
     if (june) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
       const int tx = 14 + nameW + 8;
@@ -2743,6 +2857,25 @@ void NodeView::layoutStripKnobs() {
         for (int i = 0; i < 3; ++i)
           tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
         tbs[3]->setBounds(14, 45, 44, 18);
+      }
+    } else if (eb) {
+      // Echo Boost: [Tone strip][Style strip][Link] right of the mode bar
+      // (the june/rev header slot). The two CycleToggles are content-sized
+      // (preferredWidth(), the gallery tile's 10-px mono metrics); Link is a
+      // 44-px toggle. Same overflow wrap as the uni row: the trailing Link
+      // drops to the second row when the header row is too narrow.
+      const int tx = 14 + nameW + 8;
+      const int tw = st.ebTone().preferredWidth();
+      const int sw = st.ebStyle().preferredWidth();
+      const int rowW = tw + 6 + sw + 6 + 44;
+      if (tx + rowW <= st.getWidth() - 44) {
+        st.ebTone().setBounds(tx, 23, tw, 22);
+        st.ebStyle().setBounds(tx + tw + 6, 23, sw, 22);
+        st.tapA().setBounds(tx + tw + 6 + sw + 6, 23, 44, 22);
+      } else {
+        st.ebTone().setBounds(tx, 23, tw, 22);
+        st.ebStyle().setBounds(tx + tw + 6, 23, sw, 22);
+        st.tapA().setBounds(14, 45, 44, 18);
       }
     } else if (heads || taps || sdtaps) {
       // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 + 2x),

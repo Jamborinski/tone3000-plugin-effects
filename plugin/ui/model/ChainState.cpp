@@ -233,6 +233,27 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoSpringDiffuse = num(v["params"], "tapeEchoSpringDiffuse", 0.60);
     item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 0.5);
     item.tapeEchoDetune = num(v["params"], "tapeEchoDetune", 0.5);
+    // Imperator (all 0..1; clipMode/supply 0..2; volume = stored taper gain).
+    item.imperatorDrive = num(v["params"], "imperatorDrive", 0.5);
+    item.imperatorTone = num(v["params"], "imperatorTone", 0.5);
+    item.imperatorPresence = num(v["params"], "imperatorPresence", 0.0);
+    item.imperatorVolume = num(v["params"], "imperatorVolume", 0.126);
+    item.imperatorClipMode = num(v["params"], "imperatorClipMode", 1);
+    item.imperatorSupply = num(v["params"], "imperatorSupply", 0);
+    // Timotheos (all 0..1; clip 0..2; level = knob position).
+    item.timotheosDrive = num(v["params"], "timotheosDrive", 0.40);
+    item.timotheosBass = num(v["params"], "timotheosBass", 0.55);
+    item.timotheosTone = num(v["params"], "timotheosTone", 0.45);
+    item.timotheosLevel = num(v["params"], "timotheosLevel", 0.65);
+    item.timotheosClip = num(v["params"], "timotheosClip", 1);
+    // Echo Boost (all 0..1; mode/outputLoad 0..2 selects; volume = knob
+    // position).
+    item.echoBoostVolume = num(v["params"], "echoBoostVolume", 0.5);
+    item.echoBoostMode = num(v["params"], "echoBoostMode", 2);
+    item.echoBoostInputTrim = num(v["params"], "echoBoostInputTrim", 0.5);
+    item.echoBoostOutputTrim = num(v["params"], "echoBoostOutputTrim", 0.5);
+    item.echoBoostTrimLink = num(v["params"], "echoBoostTrimLink", 0);
+    item.echoBoostOutputLoad = num(v["params"], "echoBoostOutputLoad", 0);
     // Studio Chorus block controls: all 0..1 (mirrors ChainBlock.h) so the
     // displayed knob values survive UiClock resync.
     item.studioChorusMode = static_cast<int>(juce::jlimit(

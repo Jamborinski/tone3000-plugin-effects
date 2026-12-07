@@ -298,6 +298,57 @@ std::vector<Shot> shots() {
          return i;
        },
        noKernel, false},
+      // Echo Boost (the CycleToggle header row): the default shot shows the
+      // block defaults (stored mode 2 = Tone Dark, load 0 = Style Vint, Link
+      // off); the shifted shots walk each strip and the Link toggle. Stored
+      // values only -- the tile owns the UI-side swap.
+      {"echoBoost", gallery::kTileSize, "Echo Boost defaults (Tone Dark, Style Vint, Link off)",
+       [] { return effectItem("echoBoost"); }, noKernel, false},
+      {"echoBoost-tone-mid", gallery::kTileSize, "Tone strip on Mid (stored mode 1)",
+       [] {
+         auto i = effectItem("echoBoost");
+         i.echoBoostMode = 1;
+         return i;
+       },
+       noKernel, false},
+      {"echoBoost-tone-bright", gallery::kTileSize, "Tone strip on Bright (stored mode 0)",
+       [] {
+         auto i = effectItem("echoBoost");
+         i.echoBoostMode = 0;
+         return i;
+       },
+       noKernel, false},
+      {"echoBoost-style-vint", gallery::kTileSize, "Style strip on Vint (Tone held on Mid)",
+       [] {
+         auto i = effectItem("echoBoost");
+         i.echoBoostMode = 1;
+         i.echoBoostOutputLoad = 0;
+         return i;
+       },
+       noKernel, false},
+      {"echoBoost-style-mod", gallery::kTileSize, "Style strip on Mod (stored load 1)",
+       [] {
+         auto i = effectItem("echoBoost");
+         i.echoBoostMode = 1;
+         i.echoBoostOutputLoad = 1;
+         return i;
+       },
+       noKernel, false},
+      {"echoBoost-style-hifi", gallery::kTileSize, "Style strip on Hifi (stored load 2)",
+       [] {
+         auto i = effectItem("echoBoost");
+         i.echoBoostMode = 1;
+         i.echoBoostOutputLoad = 2;
+         return i;
+       },
+       noKernel, false},
+      {"echoBoost-link", gallery::kTileSize, "Link toggle on (trims mirrored)",
+       [] {
+         auto i = effectItem("echoBoost");
+         i.echoBoostTrimLink = 1;
+         return i;
+       },
+       noKernel, false},
   };
 }
 
@@ -420,6 +471,10 @@ int runTile(const juce::StringArray& a) {
     tile = std::make_unique<ToneTile>(world.get(), item, size);
   else
     tile = std::make_unique<EffectTile>(world.get(), item, size);
+  // Mirror GalleryLane's resync (setBlock after construction): without it the
+  // tile keeps its constructor defaults and shots whose spec shifts a stored
+  // value (the echoBoost strip walks) render the wrong state.
+  if (auto* effect = dynamic_cast<EffectTile*>(tile.get())) effect->setBlock(item);
   tile->setBounds(0, 0, size, size);
   host.addAndMakeVisible(*tile);
   host.setSize(size, size);

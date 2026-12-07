@@ -1672,6 +1672,246 @@ inline const KnobScale& loCutTaper() {
 // there -- percent() would write x100 (knob at 50% -> 50 -> clamped to 1.0),
 // i.e. the "Width changes sound then resets" snap-back (2026-10-06: the
 // tremolo/delay Width knobs were on percent() until fixed).
+// Imperator (single-channel overdrive) faces. The block stores the AUDIO
+// TAPER gain for volume, not the knob position: toStored maps the 0..1
+// position through pow(10, 1.8 * (pos - 1)) (noon ~= -18 dB, ends ~= -36 dB
+// / unity), and fromStored is its exact inverse, so an existing stored gain
+// snaps back to its position bit-for-bit.
+inline const KnobScale& imperatorVolume() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double v) { return juce::jlimit(0.0, 1.0, v) * 10.0; };
+    c.fromDisplay = [](double d) { return juce::jlimit(0.0, 10.0, d) / 10.0; };
+    c.toStored = [](double v) {
+      const double pos = juce::jlimit(0.0, 1.0, v);
+      return std::pow(10.0, 1.8 * (pos - 1.0));  // audio-taper gain, 0..1
+    };
+    c.fromStored = [](double g) {
+      return 1.0 + std::log10(juce::jlimit(1.0e-4, 1.0, g)) / 1.8;
+    };
+    c.format = [](double v) {
+      return juce::String(juce::roundToInt(juce::jlimit(0.0, 1.0, v) * 10.0));
+    };
+    c.editText = c.format;
+    return c;
+  }();
+  return s;
+}
+// Imperator Drive/Tone/Presence: 0..10 dial face over the stored 0..1
+// position (identity storage; the readout just scales by 10).
+inline const KnobScale& imperatorPot() {
+  static const KnobScale s = [] {
+    KnobScale c = linear(0, 10, {}, 1);
+    c.toStored = [](double n) { return n; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+// Imperator clip-mode select: 3 detents, stored 0..2.
+inline const KnobScale& imperatorClipMode() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"Clean", "Overdrive", "Dist"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Imperator supply-voltage select: 3 detents (9/12/18 V), stored 0..2.
+inline const KnobScale& imperatorSupply() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"9 V", "12 V", "18 V"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Timotheos (transparent overdrive) faces. Drive/Bass/Tone/Level are a 0..10
+// dial face over the stored 0..1 position (identity storage; the engine owns
+// the taper/cut laws internally, so no toStored conversion is needed).
+inline const KnobScale& timotheosPot() {
+  static const KnobScale s = [] {
+    KnobScale c = linear(0, 10, {}, 1);
+    c.toStored = [](double n) { return n; };    // identity storage (0..1)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+// Timotheos clip select: 3 detents (Hard/Open/Soft), stored 0..2.
+inline const KnobScale& timotheosClip() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"Hard", "Open", "Soft"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Echo Boost (single-JFET clean boost) faces. The block stores the KNOB
+// POSITION for volume (the engine owns the non-monotonic bridged-pot law
+// internally), so the volume/trim faces are identity-storage dials; only the
+// trim face shows human units (+/- dB), which is why it declares an explicit
+// identity toStored/fromStored pair per the display!=storage law.
+inline const KnobScale& echoBoostVolume() {
+  // STATIC like every other face: returning a reference to a local dangles
+  // the moment the tile binds the pointer into its knobs (the standalone
+  // "enable Echo Boost" crash).
+  static const KnobScale s = [] {
+    KnobScale c = linear(0, 10, {}, 1);
+    c.toStored = [](double n) { return n; };  // identity storage (knob position)
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+// Echo Boost trim faces: +/-12 dB over the stored 0..1 position (0.5 = 0 dB).
+inline const KnobScale& echoBoostTrim() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double v) { return (juce::jlimit(0.0, 1.0, v) - 0.5) * 24.0; };
+    c.fromDisplay = [](double d) { return 0.5 + juce::jlimit(-12.0, 12.0, d) / 24.0; };
+    c.toStored = [](double n) { return n; };  // identity storage (0..1 position)
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double v) {
+      const double db = (juce::jlimit(0.0, 1.0, v) - 0.5) * 24.0;
+      if (std::fabs(db) < 0.05) return juce::String("0 dB");
+      return juce::String(db > 0 ? "+" : "") + juce::String(db, 1) + " dB";
+    };
+    c.editText = c.format;
+    return c;
+  }();
+  return s;
+}
+// Echo Boost tone-mode select: 3 detents read left-to-right Dark / Mid /
+// Bright. The ENGINE stores 0 = Bright, 1 = Mid, 2 = Dark (EchoBoost.h
+// kNumToneModes); the gallery's Tone control is a Dark|Mid|Bright cycle strip
+// (EffectTile.cpp). This face carries the UI-side swap so the strip and any
+// knob share one order: display detent 0 (Dark) -> stored 2, detent 1 (Mid) ->
+// stored 1, detent 2 (Bright) -> stored 0. The STORED values are unchanged, so
+// saved projects keep sounding identical (no DSP change).
+inline const KnobScale& echoBoostMode() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"Dark", "Mid", "Bright"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    // UI-side swap: display detent (Dark=0 .. Bright=2) -> engine stored
+    // (Bright=0 .. Dark=2). Storage itself is untouched.
+    c.toStored = [idx](double v) { return (double)(2 - idx(v)); };
+    c.fromStored = [n](double d) {
+      int st = (int)std::lround(d);
+      if (st < 0) st = 0;
+      if (st > 2) st = 2;
+      return (2 - st) / (double)n;
+    };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Echo Boost output-load Style select: 3 detents Vint / Mod / Hifi, stored
+// 0..2. The engine stores 0 = 68k (the pedal's own loading, "Vint"), 1 = 1M
+// ("Mod"), 2 = none / open ("Hifi") -- EchoBoost.h kNumLoads. DIRECT mapping
+// (no swap): display detent == stored value. A pure relabel of the old
+// 68k/1M/None selector; the DSP is unchanged.
+inline const KnobScale& echoBoostOutputLoad() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"Vint", "Mod", "Hifi"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+// Echo Boost trim-link: 2 stops (Off/Link), stored 0/1. The gallery control
+// is now a 0/1 toggle BUTTON in the tile header (the tapeTog* pattern,
+// EffectTile.cpp), not a detent knob; this face stays as the stored-semantics
+// reference (Off=0, Link=1) and the readout label source.
+inline const KnobScale& echoBoostTrimLink() {
+  static const KnobScale s = [] {
+    const char* names[2] = {"Off", "Link"};
+    KnobScale c;
+    c.toDisplay = [](double v) { return std::lround(juce::jlimit(0.0, 1.0, v)); };
+    c.fromDisplay = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    c.toStored = [](double v) { return v >= 0.5 ? 1.0 : 0.0; };
+    c.fromStored = [](double d) { return d >= 0.5 ? 1.0 : 0.0; };
+    c.format = [names](double v) { return juce::String(v >= 0.5 ? names[1] : names[0]); };
+    c.editText = c.format;
+    c.steps = 2;
+    return c;
+  }();
+  return s;
+}
+
 inline const KnobScale& fraction01() {
   static const KnobScale s = [] {
     KnobScale c;

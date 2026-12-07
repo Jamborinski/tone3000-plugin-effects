@@ -384,6 +384,59 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "overdriveTone", "Tone", b.overdriveTone,
          help::Key::overdriveTone},
     };
+  if (k == "imperator")
+    return {
+        // Single-channel dual-stage overdrive (see Imperator.h): Drive into
+        // the asymmetric soft rails, passive Tone/Presence network, audio-taper
+        // Volume (stores the taper gain), plus the 3-pos Clip and Supply
+        // selects. Mix is the base block's Mix knob (block defaults fully wet).
+        {&scales::fraction01(), "imperatorDrive", "Drive", b.imperatorDrive,
+         help::Key::imperatorDrive},
+        {&scales::imperatorPot(), "imperatorTone", "Tone", b.imperatorTone,
+         help::Key::imperatorTone},
+        {&scales::imperatorPot(), "imperatorPresence", "Presence", b.imperatorPresence,
+         help::Key::imperatorPresence},
+        {&scales::imperatorVolume(), "imperatorVolume", "Volume", b.imperatorVolume,
+         help::Key::imperatorVolume},
+        {&scales::imperatorClipMode(), "imperatorClipMode", "Clip", b.imperatorClipMode,
+         help::Key::imperatorClipMode},
+        {&scales::imperatorSupply(), "imperatorSupply", "Supply", b.imperatorSupply,
+         help::Key::imperatorSupply},
+    };
+  if (k == "timotheos")
+    return {
+        // Transparent overdrive (see Timotheos.h): Drive/Bass/Tone/Level on
+        // the 0..10 pot face (identity storage; the engine owns the taper and
+        // the cut laws) plus the 3-pos Clip select. Bass and Tone are CUT
+        // controls by design. Mix is the base block's Mix knob (block defaults
+        // fully wet).
+        {&scales::timotheosPot(), "timotheosDrive", "Drive", b.timotheosDrive,
+         help::Key::timotheosDrive},
+        {&scales::timotheosPot(), "timotheosBass", "Bass", b.timotheosBass,
+         help::Key::timotheosBass},
+        {&scales::timotheosPot(), "timotheosTone", "Tone", b.timotheosTone,
+         help::Key::timotheosTone},
+        {&scales::timotheosPot(), "timotheosLevel", "Level", b.timotheosLevel,
+         help::Key::timotheosLevel},
+        {&scales::timotheosClip(), "timotheosClip", "Clip", b.timotheosClip,
+         help::Key::timotheosClip},
+    };
+  if (k == "echoBoost")
+    return {
+        // Single-JFET clean boost (see EchoBoost.h): Volume on the identity
+        // dial (the engine owns the non-monotonic bridged law) + the +/-12 dB
+        // In/Out trims. Mix is the base block's Mix knob (block defaults fully
+        // wet). Tone (Dark|Mid|Bright) and Style (Vint|Mod|Hifi) ride the tile
+        // header as CycleToggle cycle strips and Link as a 0/1 toggle button
+        // (EffectTile.cpp wiring, the tapeTog* exclusion pattern) -- they are
+        // NOT face knobs, so they stay off this list.
+        {&scales::echoBoostVolume(), "echoBoostVolume", "Volume", b.echoBoostVolume,
+         help::Key::echoBoostVolume},
+        {&scales::echoBoostTrim(), "echoBoostInputTrim", "In Trim", b.echoBoostInputTrim,
+         help::Key::echoBoostInputTrim},
+        {&scales::echoBoostTrim(), "echoBoostOutputTrim", "Out Trim", b.echoBoostOutputTrim,
+         help::Key::echoBoostOutputTrim},
+    };
   if (k == "retroreverb")
     return {
         // 6-program modelled retro reverb (see RetroReverb.h). The mode

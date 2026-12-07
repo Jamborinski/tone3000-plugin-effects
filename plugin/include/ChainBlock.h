@@ -22,6 +22,9 @@
 #include "effects/tapeecho/TapeEcho.h"
 #include "effects/chorus/StudioChorus.h"
 #include "effects/unimod/UniMod.h"
+#include "effects/imperator/Imperator.h"
+#include "effects/timotheos/Timotheos.h"
+#include "effects/echoboost/EchoBoost.h"
 #include "effects/junechorus/JuneChorus.h"
 #include "effects/bbdchorus/BbdChorus.h"
 #include "effects/rackdelay/RackDelay.h"
@@ -48,7 +51,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -74,6 +77,9 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::RackReverb) return "rackreverb";
   if (kind == EffectKind::StudioChorus) return "studioChorus";
   if (kind == EffectKind::UniMod) return "uniMod";
+  if (kind == EffectKind::Imperator) return "imperator";
+  if (kind == EffectKind::Timotheos) return "timotheos";
+  if (kind == EffectKind::EchoBoost) return "echoBoost";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -101,6 +107,9 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "rackreverb") return EffectKind::RackReverb;
   if (s == "studioChorus") return EffectKind::StudioChorus;
   if (s == "uniMod") return EffectKind::UniMod;
+  if (s == "imperator") return EffectKind::Imperator;
+  if (s == "timotheos") return EffectKind::Timotheos;
+  if (s == "echoBoost") return EffectKind::EchoBoost;
   return EffectKind::Delay;
 }
 
@@ -708,6 +717,58 @@ struct ChainBlock {
             uniModMatch, uniModTone, uniModFeedback, uniModSpread,
             uniModWidth, uniModMode, uniModSpeedDiv2, uniModBig};
   }
+  // Imperator (EffectKind::Imperator): single-channel dual-stage overdrive
+  // (see effects/imperator/Imperator.h). All params normalised 0..1 except
+  // the two 3-pos selects; volume stores the AUDIO-TAPER gain (not the knob
+  // position -- the UI scale owns the taper conversion).
+  // ORDER MUST MATCH Imperator::Params (positional).
+  double imperatorDrive = 0.5;     // 0..1 stage-1 feedback drive
+  double imperatorTone = 0.5;      // 0..1 passive tone stack (1 = full treble)
+  double imperatorPresence = 0.0;  // 0..1 hi-cut RELEASE (0 CCW = darkest stock voicing)
+  double imperatorVolume = 0.126;  // audio-taper stored gain (~-18 dB at noon)
+  double imperatorClipMode = 1;    // 0..2: clipper off / soft / hard
+  double imperatorSupply = 0;      // 0..2: 9 V / 12 V / 18 V
+  Imperator::Params imperatorParams() const {
+    // ORDER MUST MATCH Imperator::Params exactly (positional): {drive,
+    //  tone, presence, volume, clipMode, supply}.
+    return {imperatorDrive, imperatorTone, imperatorPresence, imperatorVolume,
+            imperatorClipMode, imperatorSupply};
+  }
+  // Timotheos (EffectKind::Timotheos): transparent overdrive with a coupled
+  // Drive/Bass feedback network and a 3-pos diode clipper (see
+  // effects/timotheos/Timotheos.h). All params normalised 0..1; the clip
+  // select is a 0..2 int and level stores the knob POSITION (the engine
+  // applies the audio-taper law internally).
+  // ORDER MUST MATCH Timotheos::Params (positional).
+  double timotheosDrive = 0.40;  // 0..1 feedback-leg drive
+  double timotheosBass = 0.55;   // 0..1 bass CUT (up = more cut)
+  double timotheosTone = 0.45;   // 0..1 treble CUT (up = darker)
+  double timotheosLevel = 0.65;  // 0..1 knob position (engine owns the taper)
+  double timotheosClip = 1;      // 0..2: Hard / Open / Soft
+  Timotheos::Params timotheosParams() const {
+    // ORDER MUST MATCH Timotheos::Params exactly (positional): {drive,
+    //  bass, tone, level, clip}.
+    return {timotheosDrive, timotheosBass, timotheosTone, timotheosLevel,
+            timotheosClip};
+  }
+  // Echo Boost (EffectKind::EchoBoost): high-headroom single-JFET clean boost
+  // with a 3-pos source-degeneration tone switch, a non-monotonic bridged
+  // volume law and an output-load selector (see effects/echoboost/EchoBoost.h).
+  // All params normalised 0..1; volume stores the KNOB POSITION (the engine
+  // owns the bridged-pot law); mode/trimLink/outputLoad are small-int selects.
+  // ORDER MUST MATCH EchoBoost::Params (positional).
+  double echoBoostVolume = 0.5;     // 0..1 knob position (engine owns the law)
+  double echoBoostMode = 2;         // 0..2: Bright / Mid / Dark
+  double echoBoostInputTrim = 0.5;  // 0..1: -12..+12 dB
+  double echoBoostOutputTrim = 0.5; // 0..1: -12..+12 dB (mirrored when linked)
+  double echoBoostTrimLink = 0;     // 0/1: output trim mirrors input trim
+  double echoBoostOutputLoad = 0;   // 0..2: 68 k / 1 M / none
+  EchoBoost::Params echoBoostParams() const {
+    // ORDER MUST MATCH EchoBoost::Params exactly (positional): {volume,
+    // mode, inputTrim, outputTrim, trimLink, outputLoad}.
+    return {echoBoostVolume, echoBoostMode, echoBoostInputTrim,
+            echoBoostOutputTrim, echoBoostTrimLink, echoBoostOutputLoad};
+  }
   // JuneChorus (EffectKind::JuneChorus): the dual-voice studio chorus (see
   // JuneChorus.h). All params normalised 0..1; the rates are a straight-Hz
   // face (stored value = LFO Hz, floored at 0.05) so the defaults 0.5/0.83
@@ -1152,6 +1213,9 @@ struct ChainBlock {
   TapeEcho tapeEcho;
   StudioChorus studioChorus;
   UniMod uniMod;
+  Imperator imperator;
+  Timotheos timotheos;
+  EchoBoost echoBoost;
   JuneChorus juneChorus;
   BbdChorus bbdChorus;
   RackDelay rackDelay;

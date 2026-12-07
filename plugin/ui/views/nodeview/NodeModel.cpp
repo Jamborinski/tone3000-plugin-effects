@@ -38,6 +38,14 @@ const Kind kKindRackDelay = {juce::Colour(62, 207, 142), nodeKindGlyph("rackDela
 // Overdrive: an orange drive node (same border as the NAM pedal captures) with
 // the stompbox pedal-face art (kOverdrive/kOverdriveNode via audioNodeIconFor).
 const Kind kKindOverdrive = {juce::Colour(240, 130, 50), nodeKindGlyph("overdrive"), "Overdrive"};
+const Kind kKindImperator = {juce::Colour(250, 140, 40), nodeKindGlyph("imperator"), "Imperator"};
+// Timotheos: a transparent overdrive node (amber drive family, distinct from
+// the Overdrive/Imperator oranges) with the same pedal-face art.
+const Kind kKindTimotheos = {juce::Colour(228, 165, 60), nodeKindGlyph("timotheos"), "Timotheos"};
+// Echo Boost: a clean-boost node (warm gold, distinct from the orange drive
+// family) with the same pedal-face art -- it is a boost/color block, not a
+// second delay.
+const Kind kKindEchoBoost = {juce::Colour(235, 196, 80), nodeKindGlyph("echoBoost"), "Echo Boost"};
 // Retro Reverb: a warm purple-violet node (darker than the main Reverb) with the
 // reverb node art (kReverbNode) — it is a reverb, just a 22-mode vintage-verb engine.
 const Kind kKindRetroReverb = {juce::Colour(150, 70, 180), nodeKindGlyph("retroreverb"), "Retro Rev"};
@@ -82,6 +90,9 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
+  if (effectKind == "imperator") return kKindImperator;
+  if (effectKind == "timotheos") return kKindTimotheos;
+  if (effectKind == "echoBoost") return kKindEchoBoost;
   if (effectKind == "retroreverb") return kKindRetroReverb;
   if (effectKind == "rackreverb") return kKindRackReverb;
   if (effectKind == "studioCompressor") return kKindStudioCompressor;
