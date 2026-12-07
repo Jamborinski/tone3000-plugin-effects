@@ -676,7 +676,9 @@ if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "GNU" AND TARGET ${PROJECT_NAME}_Sta
     # binary with no libgcc_s_seh-1.dll / libstdc++-6.dll / libwinpthread-1.dll
     # to place next to it. MinGW/Windows only - the .dll3 plugin and any MSVC
     # build are unaffected.
-    target_link_options(${PROJECT_NAME}_Standalone PRIVATE -static)
+    # -s strips the linker's default STABS debug overlay (~10.8 MB) from the
+    # shipped exe; MSVC/Apple link paths are untouched.
+    target_link_options(${PROJECT_NAME}_Standalone PRIVATE -static -s)
 endif()
 
 # [MINW-CROSS] The VST3 plugin (.dll3) links the same SharedCode (juce_audio_devices

@@ -7,17 +7,22 @@
 
 namespace {
 // The prepared bank is loaded once and shared by every block instance.
+// Heap-allocated on purpose: the Bank structs carry non-zero default member
+// initializers (magic strings, cell defaults), so a function-local static
+// would be file-backed into .data (~5.95 MB of >99.99% zero bytes on disk).
+// A leaked heap object keeps them out of the image; process-lifetime is the
+// intended lifetime (thread-safe static init, C++11+).
 // read_bank() validates magic, size, checksum and every per-program table
 // before the pointer is handed to the engine.
 const retroreverb::ProgramBank* loadSharedBank() {
-  static retroreverb::ProgramBank bank{};
+  static retroreverb::ProgramBank* const bank = new retroreverb::ProgramBank{};
   static const bool loaded = retroreverb::read_bank(retroreverb::kBankData,
-                                                   retroreverb::kBankSize, bank);
-  return loaded ? &bank : nullptr;
+                                                   retroreverb::kBankSize, *bank);
+  return loaded ? bank : nullptr;
 }
 
 const retroreverb::xl::Bank* loadSharedXlBank() {
-  static retroreverb::xl::Bank bank{};
+  static retroreverb::xl::Bank* const bank = new retroreverb::xl::Bank{};
   static const bool loaded = [] {
     // The prepared bank ships zlib-compressed; expand it once into a
     // transient buffer, parse it into the small Bank struct, release it.
@@ -34,9 +39,9 @@ const retroreverb::xl::Bank* loadSharedXlBank() {
     inflateEnd(&stream);
     if (rc != Z_STREAM_END || produced != retroreverb::xl::kBankDataRawBytes)
       return false;
-    return retroreverb::xl::read_bank(buf.get(), produced, bank);
+    return retroreverb::xl::read_bank(buf.get(), produced, *bank);
   }();
-  return loaded ? &bank : nullptr;
+  return loaded ? bank : nullptr;
 }
 }  // namespace
 

@@ -1649,6 +1649,13 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         (block->effectKind == EffectKind::StudioReverb) ? block->studioReverb.mixScale() : 1.0f;
     block->mixSmoother.setTargetValue(juce::jlimit(0.0f, 1.0f, block->mixNormalized * studioMixCap));
 
+    // Hoisted out of the per-sample loop: the block buffer and scratch
+    // pointers are fixed for the whole block.
+    float* const outL = buffer.getWritePointer(0);
+    float* const outR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    const float* const dryL = dryScratch.getReadPointer(0);
+    const float* const dryR = numChannels > 1 ? dryScratch.getReadPointer(1) : nullptr;
+
     float blockOutputPeakL = 0.0f, blockOutputPeakR = 0.0f;
     for (int i = 0; i < numSamples; ++i) {
       // wetFadeGain rides the mix (bypass-bound glides crossfade toward
@@ -1666,17 +1673,17 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
       // 0/1 endpoints are bit-identical (m^2 = m at 0 and 1); only the
       // mid-travel feels change: mix 25% -> 6% wet (nearly dry), mix 50% ->
       // 25%, mix 75% -> 56%. Dry-down stays proportional to (1 - m^2).
-      const float m = (float)std::pow(block->mixSmoother.getNextValue() * fade, 2.0);
+      // x*x is bit-identical to std::pow(x, 2.0) and far cheaper per sample.
+      const float mixVal = block->mixSmoother.getNextValue() * fade;
+      const float m = mixVal * mixVal;
       const float postGain = 1.0f + (outGain - 1.0f) * fade;
-      float wetL = buffer.getWritePointer(0)[i] * wetGain;
-      float dryL = dryScratch.getReadPointer(0)[i];
-      buffer.getWritePointer(0)[i] = (dryL * (1.0f - m) + wetL * m) * postGain;
-      blockOutputPeakL = std::max(blockOutputPeakL, std::abs(buffer.getWritePointer(0)[i]));
+      float wetL = outL[i] * wetGain;
+      outL[i] = (dryL[i] * (1.0f - m) + wetL * m) * postGain;
+      blockOutputPeakL = std::max(blockOutputPeakL, std::abs(outL[i]));
       if (numChannels > 1) {
-        float wetR = buffer.getWritePointer(1)[i] * wetGain;
-        float dryR = dryScratch.getReadPointer(1)[i];
-        buffer.getWritePointer(1)[i] = (dryR * (1.0f - m) + wetR * m) * postGain;
-        blockOutputPeakR = std::max(blockOutputPeakR, std::abs(buffer.getWritePointer(1)[i]));
+        float wetR = outR[i] * wetGain;
+        outR[i] = (dryR[i] * (1.0f - m) + wetR * m) * postGain;
+        blockOutputPeakR = std::max(blockOutputPeakR, std::abs(outR[i]));
       }
     }
 
@@ -2261,17 +2268,6 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     juce::dsp::AudioBlock<float> block(buffer);
     juce::dsp::ProcessContextReplacing<float> context(block);
     dcBlocker.process(context);
-    // DEBUG: log buffer peak after DC blocker
-    {
-      static int dbgDC = 0;
-      if (++dbgDC % 100 == 1) {
-        float pk = 0.0f;
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-          for (int i = 0; i < numSamples; ++i)
-            pk = std::max(pk, std::abs(buffer.getWritePointer(ch)[i]));
-        std::cout << "[PostDC blk=" << dbgDC << "] pk=" << pk << std::endl;
-      }
-    }
   }
 
   // ##########
@@ -2295,15 +2291,6 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
   {
     const bool editPending = chainEditFadePending.load();
     chainEditFadeGain.setTargetValue(editPending ? 0.0f : 1.0f);
-    // DEBUG: log fade state
-    {
-      static int dbgFade = 0;
-      if (++dbgFade % 100 == 1) {
-        std::cout << "[Fade blk=" << dbgFade << "] pending=" << editPending
-                  << " gain=" << chainEditFadeGain.getCurrentValue()
-                  << " smoothing=" << chainEditFadeGain.isSmoothing() << std::endl;
-      }
-    }
     if (chainEditFadeGain.isSmoothing()) {
       for (int i = 0; i < numSamples; ++i) {
         const float g = chainEditFadeGain.getNextValue();
