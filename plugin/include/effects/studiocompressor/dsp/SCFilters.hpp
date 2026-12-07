@@ -1,10 +1,7 @@
-// Third-party components in the built plugins (ISC-licensed components; Dear ImGui — MIT; and
-// others) are attributed in plugins/shared-components/THIRD_PARTY_LICENSES.md.
-//
 // SCFilters.hpp — framework-free filter primitives.
 //
 // OnePoleLP/HP + DCBlocker are lifted verbatim from
-// the tape-echo core Biquad generalizes tape-echo's
+// the tape-echo core. Biquad generalizes tape-echo's
 // ShelfFilter into a transposed-direct-form-II biquad with a full set of
 // coefficient designers matching juce::dsp::IIR bit-for-bit:
 //   - firstOrderHighPass / firstOrderAllPass  (order-1, b2=a2=0)
@@ -59,7 +56,7 @@ inline float gainToDecibels(float gain) noexcept { return 20.0f * std::log10(std
 // clean NaN sweep as evidence that a designer is sound.
 //
 // Clamping HERE rather than at each call site is deliberate: this header is
-// compiled into every DAF plugin, and a guard that a call site can forget is a
+// compiled into every plugin in this family, and a guard that a call site can forget is a
 // guard that will be forgotten. A few call sites still clamp on their own and are
 // commented where they do, because they are NOT redundant with this one: they
 // either feed a downstream derivation (TapeMachine's hfCutoff) or deliberately cap
@@ -69,15 +66,14 @@ inline float gainToDecibels(float gain) noexcept { return 20.0f * std::log10(std
 // The four NAMED clamp helpers in the tree now all delegate to
 // nyquistSafeDesignHzD below at their own ceiling, rather than re-implementing
 // the comparison: TapeMachine 2's nyquistSafeHz, TapeEcho's
-// safeBiquadFrequency, the JUCE TapeMachine v1's nyquistSafeHz, and the reference engine's
-// DspUtils::nyquistSafeHz are thin aliases. Do not add another implementation;
-// alias this one.
+// safeBiquadFrequency, and the JUCE TapeMachine v1's nyquistSafeHz are thin
+// aliases. Do not add another implementation; alias this one.
 //
-// The eleven the reference engine one-pole/TPT sites targeted by its clamp migration use
-// that 0.45 alias. Two keep an explicit 20 Hz floor ahead of the shared guard
-// because that floor is part of their existing filter contract. This is not a
-// claim that every the reference engine float cap was migrated: its fixed 17 kHz FDN
-// anti-alias cap and its tighter 0.49 design caps are outside that migration.
+// The one-pole/TPT sites targeted by the clamp migration use that 0.45 alias.
+// Two keep an explicit 20 Hz floor ahead of the shared guard because that floor
+// is part of their existing filter contract. This is not a claim that every
+// float cap in the tree was migrated: the fixed 17 kHz FDN anti-alias cap and
+// the tighter 0.49 design caps are outside that migration.
 //
 // WHAT THE CEILING BUYS, AND WHAT IT DOES NOT. It trades divergence for a corner
 // parked just under Nyquist. At the ceiling the poles sit at |z| ~ 0.999, which

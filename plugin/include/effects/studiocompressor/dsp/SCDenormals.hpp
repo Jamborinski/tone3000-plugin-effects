@@ -1,12 +1,9 @@
-// Third-party components in the built plugins (ISC-licensed components; Dear ImGui — MIT; and
-// others) are attributed in plugins/shared-components/THIRD_PARTY_LICENSES.md.
-//
 // SCDenormals.hpp — RAII flush-to-zero / denormals-are-zero guard.
 //
 // Framework-free replacement for juce::ScopedNoDenormals. Handles both SSE
 // (x86) and ARM64 (Apple Silicon and others, via FPCR). Construct one at the
 // top of every processBlock; it restores the previous FPU control state on
-// destruction. Lifted verbatim from the tape-echo core
+// destruction. Lifted verbatim from the tape-echo core.
 
 #pragma once
 

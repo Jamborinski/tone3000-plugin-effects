@@ -1,12 +1,9 @@
-// Third-party components in the built plugins (ISC-licensed components; Dear ImGui — MIT; and
-// others) are attributed in plugins/shared-components/THIRD_PARTY_LICENSES.md.
-//
 // SCOversampler.hpp — streaming 2x / 4x polyphase-halfband oversampler.
 //
 // Framework-free replacement for juce::dsp::Oversampling, for running a
 // stateful per-sample processing chain (e.g. an IIR EQ + saturation) at an
 // elevated rate. The halfband FIR and its scipy-remez tap sets are lifted
-// verbatim from the tape-echo core{hpp,cpp}; this generalizes
+// verbatim from the tape-echo core; this generalizes
 // tape-echo's fixed 4x preamp path into a functor-driven up/down wrapper.
 //
 // Usage (in-order over a block keeps filter state continuous):
@@ -275,7 +272,7 @@ using OversamplerWide = OversamplerT<hbtaps::StageAwide>;   // 127-tap, 63-sampl
 //     y = stage.process(x, [](float s){ return myShaper(s); });
 // Stage-B taps: passband edge ~0.12*fs (far above audio at any musical rate);
 // stopband -75 dB. ~4 taps up + 4 down + 2 nonlinearity evals per sample.
-// Unlike ADAA (ADAA.hpp) it needs no antiderivative and does not interact
+// Unlike an ADAA (all-poles-with-antiderivative) stage it needs no antiderivative and does not interact
 // with a surrounding nested-halfband oversampler's group delay.
 //==============================================================================
 class Local2xStage
@@ -311,7 +308,7 @@ private:
 // with the tone itself: at a 96 kHz surrounding rate a 19 kHz tone has its image at
 // 77 kHz, and 77 - 4*19 = 1 kHz lands in the audio band. Through tanh(2x) that product
 // measures -88 dB re the tone with kA (image at -69 dB) and -148 dB with the deep set
-// (SCOversamplerTest holds it below -120 dB).
+// (the measured sweep holds it below -120 dB).
 //
 // What this stage does NOT remove is an image that is already in its input. A surrounding
 // oversampler with a shallower interpolator leaves its own image of the same tone (at
@@ -331,7 +328,7 @@ public:
     // The stage's measured delay is 0.75 lower (37.75): a decimator reads right after its
     // second push, so each up/down pair delays one fast-rate sample less than twice its
     // centre tap (0.5 here for the outer pair, 0.25 for the inner). OversamplerT::latency()
-    // follows the same convention. SCOversamplerTest pins the 0.75.
+    // follows the same convention. The measured round trip pins the 0.75.
     static constexpr float latency() noexcept
     {
         return static_cast<float> (Outer::L / 2) + 3.5f;

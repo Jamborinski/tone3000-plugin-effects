@@ -1,10 +1,7 @@
-// Third-party components in the built plugins (ISC-licensed components; Dear ImGui — MIT; and
-// others) are attributed in plugins/shared-components/THIRD_PARTY_LICENSES.md.
-//
 // SCSmoothed.hpp — one-pole exponential parameter smoother.
 //
 // Framework-free replacement for juce::LinearSmoothedValue (this one is
-// exponential, not linear). Lifted from the tape-echo core
+// exponential, not linear). Lifted from the tape-echo core.
 
 #pragma once
 
