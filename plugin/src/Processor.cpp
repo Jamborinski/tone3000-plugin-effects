@@ -1328,10 +1328,22 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
                               ? block->convDrySmoother
                               : block->reverbDrySmoother;
       drySmoother.setTargetValue(juce::Decibels::decibelsToGain(dryDb));
-      for (int ch = 0; ch < numChannels; ++ch) {
-        auto* d = dryScratch.getWritePointer(ch);
-        for (int i = 0; i < numSamples; ++i)
-          d[i] *= drySmoother.getNextValue();
+      // Quiescent-smoother gate (JUCE's own SmoothedValueBase::applyGain law):
+      // while no ramp moves, getNextValue() is a pure read of the target, so
+      // the settled case takes the vectorized constant-gain path instead of a
+      // smoother call per sample. While smoothing, the per-sample law is kept
+      // bit-for-bit.
+      if (drySmoother.isSmoothing()) {
+        for (int ch = 0; ch < numChannels; ++ch) {
+          auto* d = dryScratch.getWritePointer(ch);
+          for (int i = 0; i < numSamples; ++i)
+            d[i] *= drySmoother.getNextValue();
+        }
+      } else {
+        const float g = drySmoother.getTargetValue();
+        dryScratch.applyGain(0, 0, numSamples, g);
+        if (numChannels > 1)
+          dryScratch.applyGain(1, 0, numSamples, g);
       }
     }
 
@@ -1350,16 +1362,36 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
       const float inputGainDbBlock = (block->inputGainNormalized - 0.5f) * 48.0f;
       block->inputGainSmoother.setTargetValue(juce::Decibels::decibelsToGain(inputGainDbBlock));
 
+      // The meter peak gets re-measured downstream whenever the signal still
+      // changes after this gain (the NAM Amp input chain, or the PRE EQ below)
+      // — then the rescan is the only truth and the peak tracking here is
+      // skipped instead of computed and thrown away.
+      const bool peakRescannedLater =
+          (block->type == ChainBlockType::NAM_AMP && block->loaded) ||
+          (block->eq.isPre() && block->eq.isActive());
       float blockInputPeak = 0.0f;
-      auto* left = buffer.getWritePointer(0);
-      auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
-      for (int i = 0; i < numSamples; ++i) {
-        const float g = block->inputGainSmoother.getNextValue();
-        left[i] *= g;
-        blockInputPeak = std::max(blockInputPeak, std::abs(left[i]));
-        if (right) {
-          right[i] *= g;
-          blockInputPeak = std::max(blockInputPeak, std::abs(right[i]));
+      if (!block->inputGainSmoother.isSmoothing()) {
+        // Quiescent smoother (see the dry-gain gate above): constant gain for
+        // the whole block — vectorized gain, then one read-only peak scan.
+        const float g = block->inputGainSmoother.getTargetValue();
+        buffer.applyGain(0, 0, numSamples, g);
+        if (numChannels > 1)
+          buffer.applyGain(1, 0, numSamples, g);
+        if (!peakRescannedLater)
+          blockInputPeak = bufferPeak(buffer, numChannels, numSamples);
+      } else {
+        auto* left = buffer.getWritePointer(0);
+        auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+        for (int i = 0; i < numSamples; ++i) {
+          const float g = block->inputGainSmoother.getNextValue();
+          left[i] *= g;
+          if (right)
+            right[i] *= g;
+          if (!peakRescannedLater) {
+            blockInputPeak = std::max(blockInputPeak, std::abs(left[i]));
+            if (right)
+              blockInputPeak = std::max(blockInputPeak, std::abs(right[i]));
+          }
         }
       }
 
@@ -1472,13 +1504,21 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         block->namNormalizationSmoother.setTargetValue(blockGain);
 
         // Apply per-block normalization / hand-off gain to the buffer
+        // (quiescent-smoother gate: settled = vectorized constant gain).
         auto* left = buffer.getWritePointer(0);
         auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
 
-        for (int i = 0; i < numSamples; ++i) {
-          const float g = block->namNormalizationSmoother.getNextValue();
-          left[i] *= g;
-          if (right) right[i] *= g;
+        if (!block->namNormalizationSmoother.isSmoothing()) {
+          const float g = block->namNormalizationSmoother.getTargetValue();
+          buffer.applyGain(0, 0, numSamples, g);
+          if (right)
+            buffer.applyGain(1, 0, numSamples, g);
+        } else {
+          for (int i = 0; i < numSamples; ++i) {
+            const float g = block->namNormalizationSmoother.getNextValue();
+            left[i] *= g;
+            if (right) right[i] *= g;
+          }
         }
 
         // NAM Amp post-model control chain: post tone stack (when not in the
@@ -1543,10 +1583,19 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
         // target moves on the RT path.
         block->irNormalizationSmoother.setTargetValue(
             juce::jlimit(0.0f, 1.0f, block->irNormalizationGainLinear));
-        for (int i = 0; i < numSamples; ++i) {
-          const float g = block->irNormalizationSmoother.getNextValue();
-          for (int ch = 0; ch < numChannels; ++ch) {
-            buffer.getWritePointer(ch)[i] *= g;
+        // Quiescent-smoother gate: settled = vectorized constant gain; the
+        // moving path keeps the per-sample law (write pointers hoisted).
+        if (!block->irNormalizationSmoother.isSmoothing()) {
+          const float g = block->irNormalizationSmoother.getTargetValue();
+          for (int ch = 0; ch < numChannels; ++ch)
+            buffer.applyGain(ch, 0, numSamples, g);
+        } else {
+          float* const chans[2] = {buffer.getWritePointer(0),
+                                   numChannels > 1 ? buffer.getWritePointer(1) : nullptr};
+          for (int i = 0; i < numSamples; ++i) {
+            const float g = block->irNormalizationSmoother.getNextValue();
+            for (int ch = 0; ch < numChannels; ++ch)
+              chans[ch][i] *= g;
           }
         }
       } catch (const std::exception& e) {
@@ -1656,6 +1705,25 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
     const float* const dryL = dryScratch.getReadPointer(0);
     const float* const dryR = numChannels > 1 ? dryScratch.getReadPointer(1) : nullptr;
 
+    // Quiescent-smoother gate: when no ramp moves, each getNextValue() is a
+    // pure read of its target (JUCE law), so all four gains are hoisted once
+    // per block; while any ramp moves, the per-sample law is kept bit-for-bit
+    // (a mid-block ramp start can only come from the setTargetValue calls
+    // above, so isSmoothing() here already reflects this block's targets).
+    const bool gainsMoving =
+        block->swapWetMuteGain.isSmoothing() || block->outputGainSmoother.isSmoothing() ||
+        block->wetFadeGain.isSmoothing() || block->mixSmoother.isSmoothing();
+    float wetGainC = 0.0f, outGainC = 0.0f, fadeC = 0.0f, mixValC = 0.0f, mC = 0.0f,
+          postGainC = 0.0f;
+    if (!gainsMoving) {
+      wetGainC = block->swapWetMuteGain.getNextValue() * cabPadGain;
+      outGainC = block->outputGainSmoother.getNextValue();
+      fadeC = block->wetFadeGain.getNextValue();
+      mixValC = block->mixSmoother.getNextValue() * fadeC;
+      mC = mixValC * mixValC;
+      postGainC = 1.0f + (outGainC - 1.0f) * fadeC;
+    }
+
     float blockOutputPeakL = 0.0f, blockOutputPeakR = 0.0f;
     for (int i = 0; i < numSamples; ++i) {
       // wetFadeGain rides the mix (bypass-bound glides crossfade toward
@@ -1664,19 +1732,29 @@ void TONE3000Processor::processChainOnBuffer(std::vector<std::unique_ptr<ChainBl
       // swapWetMuteGain and the cab pad ride the wet term only, pre-mix
       // (engine swaps dip the wet path to silence without exposing the dry
       // input); see ChainBlock.h.
-      const float wetGain = block->swapWetMuteGain.getNextValue() * cabPadGain;
-      const float outGain = block->outputGainSmoother.getNextValue();
-      const float fade = block->wetFadeGain.getNextValue();
-      // 2026-10-17 PLT face v2 (T-DAT-001, user: "wet dominates even at low
-      // mix"): shape the wet FACTION as m^2 at this single audio-read site —
-      // all write/persist paths still store the raw 0..1 knob value and the
-      // 0/1 endpoints are bit-identical (m^2 = m at 0 and 1); only the
-      // mid-travel feels change: mix 25% -> 6% wet (nearly dry), mix 50% ->
-      // 25%, mix 75% -> 56%. Dry-down stays proportional to (1 - m^2).
-      // x*x is bit-identical to std::pow(x, 2.0) and far cheaper per sample.
-      const float mixVal = block->mixSmoother.getNextValue() * fade;
-      const float m = mixVal * mixVal;
-      const float postGain = 1.0f + (outGain - 1.0f) * fade;
+      float wetGain, outGain, fade, mixVal, m, postGain;
+      if (gainsMoving) {
+        wetGain = block->swapWetMuteGain.getNextValue() * cabPadGain;
+        outGain = block->outputGainSmoother.getNextValue();
+        fade = block->wetFadeGain.getNextValue();
+        // 2026-10-17 PLT face v2 (T-DAT-001, user: "wet dominates even at low
+        // mix"): shape the wet FACTION as m^2 at this single audio-read site —
+        // all write/persist paths still store the raw 0..1 knob value and the
+        // 0/1 endpoints are bit-identical (m^2 = m at 0 and 1); only the
+        // mid-travel feels change: mix 25% -> 6% wet (nearly dry), mix 50% ->
+        // 25%, mix 75% -> 56%. Dry-down stays proportional to (1 - m^2).
+        // x*x is bit-identical to std::pow(x, 2.0) and far cheaper per sample.
+        mixVal = block->mixSmoother.getNextValue() * fade;
+        m = mixVal * mixVal;
+        postGain = 1.0f + (outGain - 1.0f) * fade;
+      } else {
+        wetGain = wetGainC;
+        outGain = outGainC;
+        fade = fadeC;
+        mixVal = mixValC;
+        m = mC;
+        postGain = postGainC;
+      }
       float wetL = outL[i] * wetGain;
       outL[i] = (dryL[i] * (1.0f - m) + wetL * m) * postGain;
       blockOutputPeakL = std::max(blockOutputPeakL, std::abs(outL[i]));
@@ -1992,12 +2070,25 @@ void TONE3000Processor::processImageStage(float* chL, float* chR, int numFrames,
     const bool identity = std::abs(g.lToL - 1.0f) < 1.0e-4f &&
                           std::abs(g.rToR - 1.0f) < 1.0e-4f && std::abs(g.lToR) < 1.0e-4f &&
                           std::abs(g.rToL) < 1.0e-4f;
-    if (smoothing || !identity) {
+    if (smoothing) {
       for (int i = 0; i < numFrames; ++i) {
         const float ll = imageGainLtoL.getNextValue();
         const float lr = imageGainLtoR.getNextValue();
         const float rl = imageGainRtoL.getNextValue();
         const float rr = imageGainRtoR.getNextValue();
+        const float chainL = chL[i];
+        const float chainR = chR[i];
+        chL[i] = chainL * ll + chainR * rl;
+        chR[i] = chainL * lr + chainR * rr;
+      }
+    } else if (!identity) {
+      // Quiescent smoother: the four getNextValue() calls are pure reads of
+      // the targets, so hoist them once for the whole frame.
+      const float ll = imageGainLtoL.getNextValue();
+      const float lr = imageGainLtoR.getNextValue();
+      const float rl = imageGainRtoL.getNextValue();
+      const float rr = imageGainRtoR.getNextValue();
+      for (int i = 0; i < numFrames; ++i) {
         const float chainL = chL[i];
         const float chainR = chR[i];
         chL[i] = chainL * ll + chainR * rl;
@@ -2327,11 +2418,16 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     // The tuner mute rides the same glide: only honoured while the tuner is open.
     outputGainSmoother.setTargetValue(tunerMuteActive() ? 0.0f : mainStageGain(cacheOutputLevel));
 
+    // Quiescent-smoother gate: settled = hoist the constant once (a pure read
+    // at rest); moving = the per-sample law, unchanged. Peak tracking stays
+    // fused into the single pass in both shapes.
+    const bool gainMoving = outputGainSmoother.isSmoothing();
+    const float staticGain = gainMoving ? 0.0f : outputGainSmoother.getTargetValue();
     float peakL = 0.0f, peakR = 0.0f;
     auto* l = buffer.getWritePointer(0);
     auto* r = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
     for (int i = 0; i < numSamples; ++i) {
-      const float g = outputGainSmoother.getNextValue();
+      const float g = gainMoving ? outputGainSmoother.getNextValue() : staticGain;
       l[i] *= g;
       peakL = std::max(peakL, std::abs(l[i]));
       if (r) {

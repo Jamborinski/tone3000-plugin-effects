@@ -2627,7 +2627,7 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             const float bandsR[3] = { psBandLp1R_, psBandLp2R_ - psBandLp1R_, wetR - psBandLp2R_ };
             float sumL = 0.0f, sumR = 0.0f;
             const float wander = psWanderActive_ && psWanderStarted_
-                ? std::sin (psWanderPhase_) * psWanderEnv_
+                ? t3k::fastmath::fastSin (psWanderPhase_) * psWanderEnv_
                 : 0.0f;
             for (int band = 0; band < 3; ++band)
             {
@@ -2661,8 +2661,8 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             {
                 const float hardPan = std::clamp ((absBalance - 0.999f) / 0.0009f, 0.0f, 1.0f);
                 const float angle = std::copysign (psPanRotationRadians_ * hardPan, steerBalance);
-                const float c = std::cos (angle);
-                const float s = std::sin (angle);
+                const float c = t3k::fastmath::fastCos (angle);
+                const float s = t3k::fastmath::fastSin (angle);
                 const float rotatedL = c * wetL - s * wetR;
                 wetR = s * wetL + c * wetR;
                 wetL = rotatedL;

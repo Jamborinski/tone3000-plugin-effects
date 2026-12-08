@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DspUtils.h"
+#include "ReverbFastMath.h"  // RampPowerLut (bloom swell law)
 #include "TwoBandDamping.h"
 #include "SustainBandLimiter.h"
 
@@ -580,6 +581,10 @@ private:
     float bloomRampPos_     = 1.0f;   // 0..1 ramp progress (1 = done/held)
     float bloomRampInc_     = 1.0f;   // per-sample ramp increment (1/peakSamples)
     float bloomExp_         = 2.5f;   // power-curve exponent (>1 → suppress early)
+    // Tier-B CPU pass: ramp^exponent via a rebuilt-on-change LUT instead of a
+    // per-sample std::pow (see ReverbFastMath.h::RampPowerLut).
+    t3k::fastmath::RampPowerLut bloomLut_ {};
+    float bloomLutExponent_ = 0.0f;   // sentinel: differs from any clamped bloomExp_
     int   bloomQuietSamples_   = 0;   // consecutive near-silent input samples
     int   bloomRearmSamples_   = 6615; // input-silence length that re-arms a swell
 

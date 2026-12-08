@@ -407,7 +407,7 @@ private:
     struct SineLFO { float ph=0,inc=0,sr=44100;
         void prepare(float s,float hz,std::uint32_t seed){ sr=s; setRate(hz); ph=(seed%1000)/1000.0f*6.2831853f; }
         void setRate(float hz){ inc=6.2831853f*hz/sr; }
-        float next(){ ph+=inc; if(ph>6.2831853f)ph-=6.2831853f; return std::sin(ph); } };
+        float next(){ ph+=inc; if(ph>6.2831853f)ph-=6.2831853f; return t3k::fastmath::fastSin(ph); } };
 
     // Modulated Schroeder allpass: fractional read at (len - exc*mod).
     struct ModAP {

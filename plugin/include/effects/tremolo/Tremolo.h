@@ -14,6 +14,7 @@
 // tremolo is a no-op multiply.
 #include <cmath>
 #include "juce_audio_processors/juce_audio_processors.h"
+#include "FastWaveTables.h"
 
 class Tremolo {
  public:
@@ -91,8 +92,11 @@ class Tremolo {
         return 1.0f - 2.0f * phase;
       case 4:  // Square: -1 on the first half, +1 on the second.
         return (phase < 0.5f) ? -1.0f : 1.0f;
-      default:  // Sine.
-        return std::sin(twoPi * phase);
+      default:  // Sine. Wavetable lookup (FastWaveTables.h: max abs error
+                // 1.2e-6 vs std::sin over phase [0,1)); `twoPi` is no longer
+                // used by any shape branch -- the parameter stays for
+                // public-API stability.
+        return t3k::fastwave::sinPhase(phase);
     }
   }
 

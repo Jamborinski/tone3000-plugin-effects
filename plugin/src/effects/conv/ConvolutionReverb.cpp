@@ -13,6 +13,7 @@
 
 #include "ConvolutionReverb.h"
 #include "ChainBlock.h" // kIrConvolverMaxBlockSize, processConvolverInChunks
+#include "ReverbFastMath.h"  // per-sample fast sin/tanh for the mod layer
 
 #include <algorithm>
 #include <memory>
@@ -844,7 +845,9 @@ void ConvolutionReverb::process(juce::AudioBuffer<float>& buffer) {
           const double invN = 1.0 / (kModVoices - 1);
           for (int v = 1; v < kModVoices; ++v) {
             const double sweep =
-                0.5 + 0.5 * std::sin(base * kModVoiceR[v] + kModVoiceO[v]);
+                0.5 + 0.5 * static_cast<double>(t3k::fastmath::fastSin(
+                                static_cast<float>(base * kModVoiceR[v] +
+                                                   kModVoiceO[v])));
             const double D =
                 (kModVoiceFloor + (1.0 - kModVoiceFloor) * sweep) *
                 maxDepth * kModVoiceD[v];
@@ -865,7 +868,7 @@ void ConvolutionReverb::process(juce::AudioBuffer<float>& buffer) {
             const double lay = amt * modSumSm_[c];
             const double cl = clipScale;
             wet[i] += static_cast<float>(
-                (cl > 0.0) ? cl * std::tanh(lay / cl) : lay);
+                (cl > 0.0) ? cl * t3k::fastmath::fastTanh(lay / cl) : lay);
           }
           base += inc;
           if (base >= 2.0 * M_PI)

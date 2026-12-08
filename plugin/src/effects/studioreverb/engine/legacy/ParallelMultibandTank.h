@@ -398,7 +398,7 @@ public:
         for (int s = 0; s < n; ++s)
         {
             lfoPh_ += lfoInc_; if (lfoPh_ > 6.2831853f) lfoPh_ -= 6.2831853f;
-            const float wob = std::sin (lfoPh_);
+            const float wob = t3k::fastmath::fastSin (lfoPh_);
 
             // Sustain-band limiter input-presence key (one per instance/sample).
             bool susPresent = false;

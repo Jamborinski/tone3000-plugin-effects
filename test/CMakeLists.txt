@@ -93,6 +93,10 @@ target_sources(DspTests PRIVATE
     src/local_load_tests.cpp
     src/midi_map_tests.cpp
     src/multicore_tests.cpp
+    src/tierb_lane1_harness.cpp
+    src/fast_wave_tables_tests.cpp
+    src/tierb_lane2_harness.cpp
+    src/reverb_fast_math_tests.cpp
     src/nam_normalize_tests.cpp
     src/outgain_tests.cpp
     src/padless_wav_tests.cpp

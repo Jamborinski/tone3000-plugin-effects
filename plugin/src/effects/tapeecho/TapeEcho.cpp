@@ -1,7 +1,11 @@
 #include "TapeEcho.h"
 
+#include "FastWaveTables.h"
+
 #include <algorithm>
 #include <cmath>
+
+namespace fw = t3k::fastwave;
 
 namespace {
 constexpr double kTwoPi = 6.283185307179586;
@@ -202,6 +206,12 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
       : 0u;
   const int headMaxMs = static_cast<int>(std::lround(kHead1MaxMs));
 
+  // Spring scratch buffer: wraps springBuf_ (member, stable address). Built
+  // once per block instead of once per sample -- bit-identical, the per-sample
+  // AudioBuffer construction was pure overhead (see the spring feed below).
+  float* springChannels[2] = {springBuf_.data(), springBuf_.data() + 1};
+  juce::AudioBuffer<float> springTmp(springChannels, 2, 1);
+
   for (int i = 0; i < numSamples; ++i) {
     // Mono input for the per-lane engine (2ch buffers are the mono-chain
     // mode: the engine is fed the average and writes both channels).
@@ -231,9 +241,11 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
       lfoPhase_[static_cast<size_t>(k)] -=
           static_cast<float>(std::floor(lfoPhase_[static_cast<size_t>(k)]));
     }
-    w = (0.5714f * std::sin(lfoPhase_[0] * kTwoPi) +
-         0.2857f * std::sin(lfoPhase_[1] * kTwoPi) +
-         0.1429f * std::sin(lfoPhase_[2] * kTwoPi)) *
+    // sinPhase takes cycles in [0,1) -- the floor wrap above guarantees it.
+    // (Wavetable sine, FastWaveTables.h: max abs error 1.2e-6 vs std::sin.)
+    w = (0.5714f * fw::sinPhase(lfoPhase_[0]) +
+         0.2857f * fw::sinPhase(lfoPhase_[1]) +
+         0.1429f * fw::sinPhase(lfoPhase_[2])) *
         wobbleDepth_;
 
     // --- Tape write (push) BEFORE the head reads: the delay lines take the
@@ -268,15 +280,12 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     if (headMask_ & 0x4) playback += r2;
 
     // --- Spring: fed from the PRE-saturation signal ALWAYS (it stays live
-    //     when record is off), 1 sample at a time through the scratch buffer;
-    //     the feed level is the dwell-driven springDrive_ (0 = no spring).
+    //     when record is off), 1 sample at a time through the scratch buffer
+    //     (hoisted above the loop); the feed level is the dwell-driven
+    //     springDrive_ (0 = no spring).
     springBuf_[0] = x * springDrive_;
     springBuf_[1] = x * springDrive_;
-    {
-      float* channels[2] = {springBuf_.data(), springBuf_.data() + 1};
-      juce::AudioBuffer<float> springTmp(channels, 2, 1);
-      spring_.process(springTmp);
-    }
+    spring_.process(springTmp);
     // The spring INPUT feed above stays always-on; only the RETURN is gated
     // (rev toggle) through a click-free 1-pole ramp.
     revGate_ += revGateCoef_ * (revGateTarget_ - revGate_);
@@ -287,13 +296,13 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     //     feedback into the tape write side. ---
     float fb = playback;
     colorMem_ += colorLpfCoef_ * (fb - colorMem_);
-    fb = std::tanh(colorMem_ * 1.5f) * 0.9f * fbGain_;
+    fb = fw::tanhSat(colorMem_ * 1.5f) * 0.9f * fbGain_;
 
     // --- Record path: input drive -> tanh soft-clip -> record gate. This is
     //     the write pushed into the delay lines on the NEXT sample (the push-
     //     then-pop order above), so it is stored, not written, here. ---
     recGate_ += recGateCoef_ * (recGateTarget_ - recGate_);
-    tapeWrite_ = std::tanh(x * driveGain_) * recGate_ + fb;
+    tapeWrite_ = fw::tanhSat(x * driveGain_) * recGate_ + fb;
 
     // --- Echo return: level -> bass HPF -> treble LPF -> splice dropouts ---
     float echo = playback * echoLevelGain_;
@@ -326,7 +335,7 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
         static_cast<float>(lcg_ >> 8) / 8388607.5f - 1.0f;  // -1..1
     rumbleMem_ += rumbleCoef_ * (white - rumbleMem_);
     hissMem_ += hissCoef_ * (white - hissMem_);
-    const float bed = (std::sin(humPhase_ * kTwoPi) * 0.5f + rumbleMem_ * 0.5f +
+    const float bed = (fw::sinPhase(humPhase_) * 0.5f + rumbleMem_ * 0.5f +
                        hissMem_ * 0.5f) *
                       noiseGain_;
 

@@ -721,7 +721,9 @@ void ShimmerEngine::process (const float* inL, const float* inR,
         // and doesn't emit odd-harmonic (3k/5k) grit on sustained tones.
         const float gL = oL * kWetOutputGain, gR = oR * kWetOutputGain;
         const float h = outputHeadroom_;
-        outL[n] = (h == 1.0f) ? std::tanh (gL) : h * std::tanh (gL / h);
-        outR[n] = (h == 1.0f) ? std::tanh (gR) : h * std::tanh (gR / h);
+        outL[n] = (h == 1.0f) ? static_cast<float> (t3k::fastmath::fastTanh (gL))
+                              : h * static_cast<float> (t3k::fastmath::fastTanh (gL / h));
+        outR[n] = (h == 1.0f) ? static_cast<float> (t3k::fastmath::fastTanh (gR))
+                              : h * static_cast<float> (t3k::fastmath::fastTanh (gR / h));
     }
 }

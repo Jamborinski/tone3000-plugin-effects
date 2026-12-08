@@ -564,7 +564,7 @@ void FDNReverbT<WithOctaveGEQ, N>::processLoop (const float* inputL, const float
             masterDampingLfoPhase_ += masterDampingLfoIncr_;
             if (masterDampingLfoPhase_ >= 6.283185307179586f)
                 masterDampingLfoPhase_ -= 6.283185307179586f;
-            dampingModT = 0.5f + 0.5f * std::sin (masterDampingLfoPhase_);
+            dampingModT = 0.5f + 0.5f * t3k::fastmath::fastSin (masterDampingLfoPhase_);
         }
 
         // Phase θ: Tail Spin/Wander — control-rate gain compute + per-sample

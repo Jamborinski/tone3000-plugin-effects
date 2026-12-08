@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../SRFilters.hpp"
+#include "ReverbFastMath.h"  // per-sample fast sin (Tier-B CPU pass)
 
 #include <algorithm>
 #include <cmath>
@@ -236,7 +237,8 @@ struct MultiSineLFO
         advance();
         if (depth_ == 0.0f) return 0.0f;
         // 0.5·(sin+sin) ∈ [-1,1]; ×depth = peak excursion in samples.
-        return depth_ * 0.5f * (std::sin (ph0_) + std::sin (ph1_));
+        return depth_ * 0.5f * (t3k::fastmath::fastSin (ph0_) +
+                                t3k::fastmath::fastSin (ph1_));
     }
 private:
     float sampleRate_ = 44100.0f;
@@ -292,7 +294,7 @@ struct CoherentSineLFO
     // gives each line its own decorrelated trail.
     float read (float pairOffset) const
     {
-        return std::sin (phase_ + pairOffset);
+        return t3k::fastmath::fastSin (phase_ + pairOffset);
     }
 
     float phase() const { return phase_; }

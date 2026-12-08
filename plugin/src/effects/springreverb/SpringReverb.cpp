@@ -1,10 +1,12 @@
 #include "SpringReverb.h"
 
+#include "FastWaveTables.h"
+
 #include <cmath>
 
-namespace {
-constexpr double kTwoPi = 6.283185307179586;
+namespace fw = t3k::fastwave;
 
+namespace {
 // size 0..1 -> base delay length in samples (linear; the tail comes from the
 // feedback, so a modest base length gives a long spring).
 double sizeToSamples(double n) {
@@ -67,7 +69,9 @@ float SpringReverb::SpringLine::process(float in, float feedback, float lfoRate,
   const float lfoIncrement = lfoRate / static_cast<float>(sr);
   lfoPhase += lfoIncrement;
   lfoPhase -= static_cast<float>(std::floor(lfoPhase));
-  const float lfo = std::sin(lfoPhase * kTwoPi);
+  // sinPhase takes cycles in [0,1) -- the floor wrap above guarantees it.
+  // (Wavetable sine, FastWaveTables.h: max abs error 1.2e-6 vs std::sin.)
+  const float lfo = fw::sinPhase(lfoPhase);
 
   // --- Modulated delay tap (clamped to a safe range) ---
   const float modDelay =
@@ -98,7 +102,9 @@ float SpringReverb::SpringLine::process(float in, float feedback, float lfoRate,
   out = dampingMem;
 
   // --- Soft saturation (the spring's metallic drive) ---
-  out = std::tanh(out * 1.2f);
+  // (tanhSat: FastWaveTables.h table tanh, max abs error 1.5e-6 vs std::tanh
+  // over [-8,8], clamped tails.)
+  out = fw::tanhSat(out * 1.2f);
 
   lastOut = out;
   return out;
@@ -302,7 +308,7 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   for (int i = 0; i < numSamples; ++i) {
     const float inL = outL[i];
     const float inR = outR ? outR[i] : inL;
-    const float driveIn = std::tanh((inL + inR) * kInputDrive);
+    const float driveIn = fw::tanhSat((inL + inR) * kInputDrive);
 
     float sumL = 0.0f;
     float sumR = 0.0f;
