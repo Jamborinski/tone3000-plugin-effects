@@ -37,11 +37,18 @@
       "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "c94b961cba38f932ad368b3675d2a142a1b2a1d2",
-      "sourceFingerprint": "sha256:0bd1cd3a8b9f1f3ca17c50d79895d80bbc3baa82cd626624357595b4ba3ce5f0",
-      "pageVersion": "sha256:65a6d1d2a1a1dfab448a9002562fc6828515830d641c63b77fdd04224d52d6e4",
+      "pageVersion": "sha256:5d332736468d478095d83780ea921df3a900ae712623b58c265e76aa71548b9e",
       "completedBy": "pi",
-      "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
+      "completedRunId": "ebef71ad-d53f-41c6-a27f-08f0a4a33b67",
+      "gitHead": "44cca5b3d426eef92c01ff86ded33b1b97c26d5b",
+      "sourceFingerprint": "sha256:72720e8aea10b3d42d7cdb4ff97965eee2347649f3a35dc63f036ce447047ab4"
+    },
+    "/openwiki/systems/amphead-tonestack.md": {
+      "pageVersion": "sha256:4a1c4db3f5345cfd05e1931fde7c6d53b6d6c66ad14deafd7caff97d4759db7b",
+      "completedBy": "pi",
+      "completedRunId": "ebef71ad-d53f-41c6-a27f-08f0a4a33b67",
+      "gitHead": "44cca5b3d426eef92c01ff86ded33b1b97c26d5b",
+      "sourceFingerprint": "sha256:72720e8aea10b3d42d7cdb4ff97965eee2347649f3a35dc63f036ce447047ab4"
     },
     "/openwiki/systems/bbd-chorus.md": {
       "gitHead": "c94b961cba38f932ad368b3675d2a142a1b2a1d2",
@@ -58,11 +65,11 @@
       "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
     },
     "/openwiki/systems/cabinet.md": {
+      "gitHead": "79f707166247d571a595a49cbd8d4ab5afdcbf36",
+      "sourceFingerprint": "sha256:f3719907590a0c5e726caaab953b49a179afffa51b01e489ddce6b5286d6f9dd",
       "pageVersion": "sha256:0863144d785a0aefc5a8af4468e0323d5a9877834040935b9e471def36817971",
       "completedBy": "pi",
-      "completedRunId": "b034999a-a4c5-42b4-b178-1ab9bcb7fac8",
-      "gitHead": "79f707166247d571a595a49cbd8d4ab5afdcbf36",
-      "sourceFingerprint": "sha256:f3719907590a0c5e726caaab953b49a179afffa51b01e489ddce6b5286d6f9dd"
+      "completedRunId": "b034999a-a4c5-42b4-b178-1ab9bcb7fac8"
     },
     "/openwiki/systems/cloud-services.md": {
       "gitHead": "c94b961cba38f932ad368b3675d2a142a1b2a1d2",
@@ -107,11 +114,11 @@
       "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
     },
     "/openwiki/systems/nam-amp-tone.md": {
-      "gitHead": "c94b961cba38f932ad368b3675d2a142a1b2a1d2",
-      "sourceFingerprint": "sha256:0bd1cd3a8b9f1f3ca17c50d79895d80bbc3baa82cd626624357595b4ba3ce5f0",
-      "pageVersion": "sha256:71cb269e7a700ef75695dc3ec3ffff2fd91a0942761ecbe3d8eaaf587dc70923",
+      "pageVersion": "sha256:2dc991e6ad5bea9ee7e2a1e739f2418d6350c44fcdbb8631741770aa7d975433",
       "completedBy": "pi",
-      "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
+      "completedRunId": "ebef71ad-d53f-41c6-a27f-08f0a4a33b67",
+      "gitHead": "44cca5b3d426eef92c01ff86ded33b1b97c26d5b",
+      "sourceFingerprint": "sha256:72720e8aea10b3d42d7cdb4ff97965eee2347649f3a35dc63f036ce447047ab4"
     },
     "/openwiki/systems/presets-persistence.md": {
       "gitHead": "c94b961cba38f932ad368b3675d2a142a1b2a1d2",

@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4a1c4db3f5345cfd05e1931fde7c6d53b6d6c66ad14deafd7caff97d4759db7b",
+  "claims": [
+    {
+      "id": "claim_35acb9ec1c8843f88cb40a11b3b1a1e2",
+      "statement": "AmpHeadToneStack is a ChainBlock member providing pot-driven tonal shaping for the NAM amp block across 36 styles (kNumStyles = kNumCircuits + 1 = Generic + 35 closed-form modelled circuits), with bass/mid/treble parameters defaulting to noon (5.0).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L691-L691",
+          "version": "repo-lines-v1:sha256:71ea9fdd60934558904fe998556dcd2624a9d22d94c958552110862398e92251:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzFlYTlmZGQ2MDkzNDU1ODkwNGZlOTk4NTU2ZGNkMjYyNGE5ZDIyZDk0Yzk1ODU1MjExMDg2MjM5OGU5MjI1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzFlYTlmZGQ2MDkzNDU1ODkwNGZlOTk4NTU2ZGNkMjYyNGE5ZDIyZDk0Yzk1ODU1MjExMDg2MjM5OGU5MjI1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjE0ZWE2YTI1MzFmMmVhZDM1ZWY0MDJlY2ViNzE2ZmIzODg2NzRhMWQzYWRmNGVlNTg4YzU5MTJhYTdjN2RhMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNiOTFjMTE4YjMyMzA0MmRjZDU3Zjk4MjZiNDBjYmU4YjRkMzYzZDU1NDBkNTE0NDNmZTAxNjhmN2FmMzM5NyJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadToneStack.h#L41-L43",
+          "version": "repo-lines-v1:sha256:bb6004cd5140cb74fa3a6ee5fc91468d813423280c5c3fb7325fc16b13368fd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2Y2N2E1ZTAxZmY4MjE4ZjYzMjY0OGY0MmIxYTY4Y2MyMDM0MDQ5NTE2MTY3NDE1NjA4NjEzM2QxOWVlZGZjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk0NWU2OTU0MjgwMDgzYTg3YzY3ZjY5Y2NlMDdkNWFmYWRmNDI2ZWIwMGFhNjE1MmQ4NjQ4N2Y0NTBjNzllOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTY1M2M0MzY0NDVjZDE1OGE3NjMxMDA0MGY0MTU3MWFhN2YyMmJhZGJkOGU1YjE5NzMzMTZmNGI3MzdmM2E5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWY0N2JmNjk5NTQzYzYyZDNlZGU2ZTQ0Y2Q1OTE5NzVkYzYxNzJhYjA5NTU3NmEzMzZhYWNmYmU2MWNiZTNjMSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L2056-L2058",
+          "version": "repo-lines-v1:sha256:a75d783ae659598d5f12fae26be9c41a947d036e3387aca1ef939bc29514fa18:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTI3OTEwN2JmZGVlZGNhZmRhYTk1YTgxNWEwYzgxMDc0MzQyMWNkYTUyZjA5NzI0YTM2MjE4OWMxYzYyNjVjYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2QxMTJmNzI5NTAxODk0MjZlMmQzOTQ5YmNlMGVmNzVjOThhNzAxYzlkN2ViZmQyNGY4YjcwYzA4YzJkMDZjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWQ1N2Q3YTZiNTZmMWQ4YzM3ZDZkMGY3ZGQwZDZlMTY3YjllMzU5ODVjNWU5NmViMGZlY2Y3MDA0YTg5MWY4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmViZmFlYjQ2NzIyYzNmOWI5ZGEyMTkzN2MzN2I0NGFjMTNiYzg3ZWQ0MDVjZWRkNDk2MDc5MmIzNWQ3ODU4MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_01cfc9d680304bddae837d760b8b5be4",
+      "statement": "updateCircuit() expresses every pot position as a noon-relative ratio E(s) = H_cur/H_noon = [N_cur·D_noon]/[D_cur·N_noon] computed from closed-form circuit polynomials (computeCircuit), max-abs normalized first (models span ~1e-5 to ~1e12); at noon E == 1 (flat), and a 1 kHz unity anchor re-pins level movement by design.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadAmpCircuits.h#L71-L71",
+          "version": "repo-lines-v1:sha256:0dffc018a26b200c2a02fbbdf27412e1c5ea5a9799109adfa6ef05edea944f4b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRmZmMwMThhMjZiMjAwYzJhMDJmYmJkZjI3NDEyZTFjNWVhNWE5Nzk5MTA5YWRmYTZlZjA1ZWRlYTk0NGY0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRmZmMwMThhMjZiMjAwYzJhMDJmYmJkZjI3NDEyZTFjNWVhNWE5Nzk5MTA5YWRmYTZlZjA1ZWRlYTk0NGY0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDAzOTk3MGM2YmU1NjJiOTcyZmJjOThlMTI1YjYyODYwZDUwYjgxMTgzOThiYjlmYmQxMzMzZTJkM2EwMGRkYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdmNWUyYWUwMzEwNjI0ZjY2OTc0NjgwZmUwMTYyZGRhNDZkNjBhNzcwMzQ4NzM2N2ZiODg2MmQ5MTI0ZTUwMyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L706-L760",
+          "version": "repo-lines-v1:sha256:03cfb12909c00876fa345df8ab60467b135b63e1e3bd3200b04a88be8dda966c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlYjA4YzBkZWIzMTEyMTM1NDU3ZDkyMjRiZTdmMDg3N2ExY2U3YzFmMWVjNjExZjI4OWFmODZkOTliMDM0NjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliZWRkMTM4ZDU3Y2Q5MDNmYmJjNzRjNDBhMDM3NmE2N2Q4Y2U1NjFjYThlNTFhZTM0NGFlNmJlOTRhYjQzNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0ZmM4NTc2YzFiNjMyODA1YjFjMjc5YjcyODM2ZDM4ODYxZjI5NDRlNGE0ZGI2ODBlNGRhM2IxYWRmZmM3MjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY4OTdlZTU0OTFkZGI0NjdhNGRjZDFhYTkyZjVlODE5ZTAyYTE4ZjI2M2RmOGRlNDZhOTEwM2NkNzdjMzRjMGYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c22b9b9dfc7942e3a691ba7e26a2b12d",
+      "statement": "stripCommonSpowerS removes shared s^k and s=∞ factors from the ratio using a bitwise ==0.0 exact test only; relative-epsilon stripping is a proven defect class — with coefficient spans of ~1e16–1e28 a 1e-9-relative strip deleted genuine top-order terms that still dominated |E(jω)| after bilinear warp (root cause of the measured LF-dominance of treble pots in 34/35 circuits, fixed in bf3d8991).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L109-L160",
+          "version": "repo-lines-v1:sha256:b94a13174997ff3f0676b0880042e29af4c54c92e2550ae93da651b867f8d918:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2OThlOTRkNDgxNTQyNzM5OTQ3MjM0NzU3Y2JlYzE2Y2NjMTA5YWMzM2RhYTFkNWU1M2ViYmFjZDMyOGEwZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhOTU4YzAxNTU5OTBiNWQxMzAzZjU4MTU3NzAxY2ZlN2FkNmZjODM5YjRjNzBmOTk5ZDI3MjJhMWY3ZjY0NjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3ZGViZDNjNWRkMTcyM2FkNmQ3OWUwNzk3YjNlNTNjMjg4ZTc4YjMyMDhiMTA0YmJmNjc2MDAzMTUxOGY5MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNhZGNhNzI2YWQ0ODM4YzY5ZDI1YThmYTY5ODQzZjAzYjQ1Zjc4ZDI1YzdjNTM5NWVjNzljYzIyZjgzNjMzZDAifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L744-L752",
+          "version": "repo-lines-v1:sha256:26c82b300f62ad50b231c235029656acc872a34be5b1e3f32c928cdbfc6b946d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTJhY2ZjYTM5ZDQ1MmY4MzgxNTYzZTJhZDYxODJkMjViODFiZDRjNWJiNmMzMDYwMGEzZDI2OGNiZGU4NTQyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjIyZTAxNjEwN2I3N2M4YzM4MWVlMjJjYjM5ODIyOWJkMzJlYjMzMjIyYjU2ZGEzYTcwNzU1OGQ0M2U2YmVlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI4MDBiY2JmMzY0NTQ2NzFhMTIyNTBiZTRhMWYyMmI5NjgyZjZiZTZhODk5ZjU3NTRhMTg4MzYxMTczNTljZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWU5NjE5ZjgwZTc2Njc1N2ZlOTkyZmVjOWM0Y2MxOWY3YzE0ZTkyZDI1M2MwYWVkOTg3NDIwODhiNDE5OWY4NiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e4090104040a4591bacb6105fdc1c8a1",
+      "statement": "Every ratio IIR (main and deviation paths) must pass three stability gates — longImpulseStable (definitive 20000-sample impulse; algebraic pre-tests must not veto it), schurCohnStableZ (corroborating), and sustainedStable (1 kHz sine, N=16384, reject if tail > 1.03·|H(1 kHz)|, catching slow divergence the residue-weighted impulse gate misses) — and rejection routes that knob position to the raw fallback; four circuits (5e3b, 5e3n, eser, dmbj) diverge at every position and are permanently raw.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L161-L260",
+          "version": "repo-lines-v1:sha256:acb0d7ce4cfc4b1971eca4fbd88cc1a12da97e88ad0868ad3680f0888308ff11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkMWYzMWFiMGM0MjhmYTE4YTFjNDY2YjI2MGEzMzI0NWIzZGEwYzVhZmYxY2JmNTIzMDdmYWUxMWNmZWI1MmMwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0ZTY0Y2NiMmIwY2M1MGM1NjgzYmRhNTYyZGFlZTYyMjhiMjJjNWY0NDVkZmZiYWUxZGU0YzNhMGI5OGFmMTY1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1MGRmY2RjN2QwZDE5YTcyZDk4ZWQ2MTU0YjE0NGYwMDhlMzM0ZmMzZmEwNzc0ZDIyNzljMGMwYzczYjMyOTY1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0YTA3Y2Q2YTZiZDIwMWI3MGY2ZDU4ODQ5N2ExY2E4YTY4M2UwNDlmNjE5ZGVkMzAzNjhjNjhiODBkNTExODA1In0"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L760-L795",
+          "version": "repo-lines-v1:sha256:3f4cdeaee6f413a8171610a4d0a42f0751afb5d6d44284ab6e2e89f12609feb6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliZWRkMTM4ZDU3Y2Q5MDNmYmJjNzRjNDBhMDM3NmE2N2Q4Y2U1NjFjYThlNTFhZTM0NGFlNmJlOTRhYjQzNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExOTYzYzQwMTViYjI2ZTRjYzM4ZTljNmJkMmYwN2IzNzA2ZGE1NDEwNmNjNzRlN2MyMWJmMzYxYzgwNzVjNmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJlNDhiNzA1N2RlYzkyMGUwZjkxNTUzZDJhYjllNTY0ODU5MTk1ZmRiYzI5YTRiOWEwNjY1Nzc0MzJjZTJiOTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwNDhkNjQxMGJlZDhlMDAyYzhhMjM3NzhmZWNmMjRiMGMyZGZlNTVjY2NhMDM3YWU3ZjE5ODBkOGFjOGE1NjQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0a05aa2aded44945b376ca37edfbe47c",
+      "statement": "RAW-fallback circuits bypass to bit-exact dry passthrough (iirOrder = 0) when all three pots quantize into the shared kWeakKnobGateQuant noon bin — enforcing the user-ratified noon-flatness rule (measured noon coloration 1.088/1.091/1.149/2.525 → 0.0, commit 44cca5b3); circuit styles always crossfade so engage/disengage is pop-safe, and non-noon raw-fallback behavior is unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L601-L630",
+          "version": "repo-lines-v1:sha256:1c16bc851a64972c1bbf9f5639c9f0c7010dc49af0052fcc6679303ad3236cb9:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiODQ4MWVkYjZhZWZiM2RiZWYzMDI0Njg4ODZiNTVmMTcxMjI2OGI3M2MwZGQ4YzMzNGY4OTA2OTE2NjQ1MmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlZWZmYWJlZGE0OTJjZjExZWRlM2M3NWMwZmM3YTFlZTQ1YmEzZDBjYjQ3ZDQwNTNlYTM1NzMyZjA5ZDM4MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1YTE1Mzg5ODk1Y2RkMjFhYzk2ZDRhMDgwZjc2OGM4N2FjZDc1MWYzOGVhYjQ0YjFiMGFmYzE4Nzk3ZGNkNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5ZWIzZTY4Zjg2YTE2ZmY5N2Q4MWE5ZjE3MDI3ZGY2ZjI4MmFhNWZhZWM5ODEyY2EwY2JjZjkzMmE5NzVmMDUifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L799-L827",
+          "version": "repo-lines-v1:sha256:26405510f41da33572ae259896400d1fa40f78e414cec601a08877bbe686b167:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MzA1NmVkODQ1ZDU4MjBkMzBhMmIwNjA3NzkwMzQ5MDQ0MGExYWRiNDEyYWQ2NGMwZjgxYTFkYTMzNzg1ZTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYmIyMzIyOGY3NmE2OTUwNTNiOTMxNjAyZmM0ZjkxYjQ2M2IzZGMzMTlhYjk4YTc0ZDQ5MjZjNTM3ZTU5NjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwNDhkNjQxMGJlZDhlMDAyYzhhMjM3NzhmZWNmMjRiMGMyZGZlNTVjY2NhMDM3YWU3ZjE5ODBkOGFjOGE1NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIzN2EyYWExMjNlZTFjMjU1NGNmNWRlNDNiMjViMWIyMWNmZmY1ZTU5YjM1NjhmMTM0YzIzYTlkNjcxMzcwMjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_06c2662d926d47efaa76b802f800389f",
+      "statement": "The kWeakKnobBoosts table scales a band's weak-knob deviation filter by K = target/measured-max-move (targets ~2.5 dB treble / ~4 dB mid); after the fidelity-restoration strip fix made true moves 1.92–23 dB, the table was recalibrated from 19 entries to one (dc30 treble, K = 2.5/1.92) because the stale entries over-amplified 2–7× past target (dc30 composite +20.6 dB @ 12 kHz vs ~2.5 dB intent) and their gains multiplied deviation-filter zero-state charging into pop bursts of 1.64–2.32×.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L338-L358",
+          "version": "repo-lines-v1:sha256:e592497eebf200ffbb85168dfb434a113af6d72c3fba05f607148b07157b6416:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1ZGIwM2QxZDQyYmJjOTA4OTk2YmE1NTAyNzE0ZjkwNGQ1NjhhYmRmYTE4YjE4NTEyNmM5MGVhMWViOTZjOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5NzQ2ZGY5NTAyYzNkZDlkOThlNTNjNjgwMDdlY2I2ZjJhZTc4MmUyZDVkMWQwMTVhMWUxNmE1MTdhNDYzYTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkYzhlMjBiMmQyZTI4YzM0MTcyN2EwZWZmYjU3ZDZlYTgzNTNmMGU2MjM3YTUyNTBjNjVjMjllNDNmZWRmNDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_80d3260d0b0c4776a154777c881c7dcd",
+      "statement": "The weak-knob deviation filter D_k = E_k − 1 = (b_Ek − a_Ek)/a_Ek is computed in the Z-domain from E_k's IIR coefficients so it shares E_k's denominator — stable exactly where E_k is stable — and passes the same three-gate stability trio as the main ratio.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L360-L425",
+          "version": "repo-lines-v1:sha256:f080e0bde97e1b0d00554286a7312c53ae159b24df38058855784362e29fb206:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRiZWQ2NTcxNGY4Y2QyMTc3NTU0ZmFiMGE2OTY2OWU2ZGY3ZDAzNTE3NzkxZTNjYTk0N2JiZjI1Mjk0ZTJkZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5YmY2YWNkZDUyYmEyYWExMzg0NzRmMjcwNGVhOWVjNjFlNDg0ODVhNDAzN2FhYTViOTliODAzY2RlOWQ4NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcxZDA4YjVmOGRhZjhjNDcxNmQ1ZTI3Yzg4ZTBiMWY4ZjliY2YyMDA1MWRkZDVlMTdjZTUyODNjZDhjMWUxNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2YzgxMmYxMWFhZDE3YjZhZTJjNjdhMzU5NjEzMTFhZGE5ZDBhMzRjNDM1NzNkOTI5NDAyNGQ5YzI0Yzc4YWUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_60c0de5e783d4f2baf480f7b843b1f0f",
+      "statement": "Weak-knob stability-gate verdicts are cached per kWeakKnobBoosts row and re-made only when the band's quantized position changes (kWeakKnobGateQuant = 64), because the gates (20000-sample impulse plus O(n²) Schur-Cohn deflation) would otherwise run on every knob tick (commit 3b102a76).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadToneStack.h#L145-L154",
+          "version": "repo-lines-v1:sha256:e41d04fa383928e195943066fe927439763d5e23afaf126fdfad3667319ec8c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlN2E2OTE1OTgxOWE0MTUyNTcyOTYxMDk3YzNiMTUzNDg3ZmQzN2UzOGJhNmFmNzBhYjBjNWUyOTc0ZDA5OGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0YTRjNWU3ZDVjOTQyOTEzYjFkNjdjZjNhZmQzNmU2MjI5YmJhMGFjNTA3M2QwODNmNDNjMDYwNzY2ZDJhNzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1ZTM4OGIzMDI3MGE1MmM2MGY5YTZkMzRmODIwOTY4ZGU1M2Y4YTdkM2E3ZjZkYWEyOWMyMzY0YTNlYWQ2ZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4MTc1ODMwZmE5MDUwZjFlOWMwNGVlZTBmM2IzZGM1NDJkMDM0Y2ZmYTQ2Mzc5ZDQ3YWI2MTQ4OTNjNjBkMTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e114aebb821f474abe88cf6d8718179a",
+      "statement": "test/src/amphead_tone_direction_tests.cpp enforces the user-ratified voicing law across all 36 stacks — tiltHL = move(12 kHz) − move(40 Hz) ≥ +1.0 dB at knob 10 and ≤ −1.0 dB at knob 0 for treble (bass mirrored, 0.25 dB deadband), minimum effect ≥ 0.5 dB, direction flips asserted at both extremes without mirrored magnitudes — and NoonIsTransparent hard-asserts max|y−x| < 1e-3 for clean stacks while bounded classified exception tiers print NOON-TRANSPARENCY-EXCEPTION lines every run (never silent).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/amphead_tone_direction_tests.cpp#L225-L267",
+          "version": "repo-lines-v1:sha256:5976d5d7c44ab3f9b0697bd977b5ad0b1a01af77ddda223798baed51cccd67fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3NjlhMmYyZjA4YzVlYTFjODA0ZGU5N2QxMDllMDY3YTA4YjU4NGUwMGY0OGE0ODBjYTg5NWEyNmIyNGExNTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYwZGNiYmQ2MjY3NWE4YWMwYzgyNWU0YTA4NTE2OGQ2NzczZWFhMDIwZGViMjJlNzg3NTY0NDY2ZmI5ZDhlYTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkZmYzN2NmMjA2ZDRjMzU4ZTY1MTYzZWY2NWY5MjFlZDZhNTQ0Yzc4YTM1YjkzOGE3NjQ5NWVmOTYxZmQ3MWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmYTI0MWE2Nzc4OGM1Y2E5YjNmOTYwNTJlNjljYzAwOGFhMWFkMWRkZjYyNWY5NmNlZmVhZTM1NWM4MGQ2NGMifQ"
+        },
+        {
+          "resource": "repo://test/src/amphead_tone_direction_tests.cpp#L23-L25",
+          "version": "repo-lines-v1:sha256:e934d65777c38bb93128cd3de49c595c80006afdbcf2062c12a0cbe4375efcef:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzJmYmFkNzdlNmRiMGU5MDVkZDNhMjYwNzdjMzRiZTNiNGVlZjZlZmU5NDU5M2RmNGMwMzc3NzlhM2YxZWIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODI0MTc0ZDAxODFiNjI3ZjYyY2VjNzRlZDc2ZjgxM2ZhNjg0MmRjMTAwZWQzYmI2YjAyMjA3Zjg2ZWJiMDUyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWY4ZjllM2RjODg4MmQ3YWNjNzI5NjIwNTVhOGVkNjllODk4YzNhZTRjMjQ0YWU5MzFjOTBlNDM0YjZlYWEzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTllMjRmYTY2MmJmYmJhNWUwZDk4M2Q5NzA5Zjk5YmQxZGVhNDlkMmEyNzE5MTc0NGViOGIyNjc0OGM2NmQzYSJ9"
+        },
+        {
+          "resource": "repo://test/src/amphead_tone_direction_tests.cpp#L288-L330",
+          "version": "repo-lines-v1:sha256:b97e8f035906728f440a564bc4614b434fe46618b95eecce2d0b23fa7f7dcb8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjMjk4MGZiZjIwOTNkNjQ1NjZlMTljODUyMzIwOTcxODEwMzYwZDJlZGFhNGFjYmFlNWU1NTEyZDllMGYxYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyYjE3ZjJhNjI0MGE0OTc5ODU2YmNkYjFiMGZhYzI2YzE3NzZmNDE5NDhkMGRmOTU3NDMxMGMxYzBhOTU4MzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZmZTk0NjBiN2Y5ODNhN2NlNDZmZmEyNGY5ZWVkNWM5ZmU1MTVmMWIxMzE0NjMzMzFkMDVmMGI2M2U4MDFmM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc1NGI4ZDQ3ZGI4OGNmZmQ0Yzc0ZTUzNGNkYjc5MDgwZTA3ODQ4NTBiZWM4MzA1NTFjYWE0NDgyODA4YWI1NDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e896f1c3c3bf47369041de1e43b5125f",
+      "statement": "Pop safety: a raw coefficient swap under a loaded DF-II line pumps the slow pole into an audible burst (measured ~10× broadband), so circuit-style parameter changes always crossfade old→new over ~20 ms with a smoothstep while capturing the old filter's live delay-line state, the Generic stack lerps coefficients per-sample (~5 ms constant) via the shared amphead::lerpCoefs helper with an exact-snap threshold, and test/src/amphead_knob_pop_tests.cpp caps worst bursts at 1.5×.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amphead/AmpHeadBiquad.h#L113-L131",
+          "version": "repo-lines-v1:sha256:977d7ba4e406a1d5f59dd24c63dd3908a92208154ff6f9059f2a52b77461c701:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4YzQyYTBkYjAzYWIyMGIyNzkyYTdlNzI3NTdlNzg5MDcyMWViMThmZGY4MDFkZWNkYjkyNTJkYTczZWI2NGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyZjM5YjVhZWIwNmE0MzYwZGU3NGEyY2IyNTc2MDJiMTNmYTVhZmMxMmVhM2QwMzY2ODUyODY2ZjVkNGFkY2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJmM2MzMDIyZmI5MDkzZWU2NjVhODkyMmFiMGU4ODA0MGIxMmUxMjRkNDI5MzA5ZjgxNjY1OWY3OGMyY2IwZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVjZmExNjQ1NTQwMjIwNmEwYWM1ZTNjNjRiMDQ4YTViNTdiYmYzNGRkZWYxYzgyNDRhNjY5YzY4ZjExNmZhMTAifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp#L557-L630",
+          "version": "repo-lines-v1:sha256:16f0fb095ab06acf225e0674f37ad0af2c38ce69d0c69325ff448f56308142ca:eyJzZWxlY3RlZExpbmVDb3VudCI6NzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1ZmEyODdmMjYwZmM2MTE4YzlkYzk1NThmYmE5ZWU0OWUyNGJlZGU0ZDA2ZjZlYWYxMDExNzEyNDAyODM4OGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlZWZmYWJlZGE0OTJjZjExZWRlM2M3NWMwZmM3YTFlZTQ1YmEzZDBjYjQ3ZDQwNTNlYTM1NzMyZjA5ZDM4MmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhMjBkNDA3ODY0NWNmNzY2MWJjNzQ4MzE0NjVmNjc2ZDU0YjE0NGI2YjcyNTZjN2ZmOTBlODEwMzIzZmNhOTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE5ZWIzZTY4Zjg2YTE2ZmY5N2Q4MWE5ZjE3MDI3ZGY2ZjI4MmFhNWZhZWM5ODEyY2EwY2JjZjkzMmE5NzVmMDUifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-08T22:52:05.850Z"
+  }
+}

@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-08T22:52:05.850Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-08T22:52:05.850Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -31,8 +31,8 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**25 EffectKinds**,
-`plugin/include/ChainBlock.h`) with a native JUCE UI. Attributions for
+alongside a built-in effects suite (**28 EffectKinds**,
+`plugin/include/ChainBlock.h:57`) with a native JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
 ## Navigate
@@ -43,7 +43,12 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   windows-release (+ index).
 - **`/openwiki/systems/`** — every effect kind, the UI pages, and the
   cross-cutting law pages (effects-map, effects-invariants,
-  stereo-width-lanes, presets-persistence, cloud-services).
+  stereo-width-lanes, presets-persistence, cloud-services). The NAM/amp
+  block has two dedicated pages: **nam-amp-tone** (capture loading,
+  baked-latency & polarity compensation, load robustness, power-tone law)
+  and **amphead-tonestack** (closed-form circuit models, noon-relative
+  ratio fitting, exact-factor stripping, stability gates, raw fallback,
+  noon transparency, direction guard).
 
 ## Build
 
@@ -52,17 +57,22 @@ cmake -B build && cmake --build build --parallel 12
 ```
 
 **Machine law: never bare `-j`/`-j32`** — 32× cc1plus on JUCE-class code
-OOM-kills the cgroup. `script/win-standalone.sh` hardcodes
-`--parallel $(nproc)`, so run it under `taskset -c 0-11` (the
-nproc-shim workaround) to keep the −j12 cap.
+OOM-kills the cgroup. `script/win-standalone.sh` caps itself at `-j12` by
+default (override with `T3K_BUILD_PARALLEL`, e.g. a bigger CI box) — the
+old `taskset -c 0-11` nproc-shim workaround is retired.
 
 ## Test
 
 ```bash
-./script/test-dsp.sh              # default tier — 1263 TESTs, 6 shards
-BENCHMARK_TESTS=1 ./script/test-dsp.sh   # opt-in benchmark tier
+./script/test-dsp.sh                   # DEFAULT: full functional suite minus
+                                       # BENCHMARK/KNOWN-BAD tiers — expect
+                                       # EXACTLY 0 failures (green baseline);
+                                       # sharded (auto = 6, --jobs N)
+BENCHMARK_TESTS=1 ./script/test-dsp.sh # opt-in benchmark tier
 ```
 
+Filtered targeted runs stay sequential; wrap long runs in `timeout` and keep
+filters tight (never the unfiltered suite during active development).
 UI testbed: `xvfb-run` + `UiTestbed --selftest` / `TileShot --dump
 --size` (goldens need human re-approval).
 

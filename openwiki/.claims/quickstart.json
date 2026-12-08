@@ -1,40 +1,40 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:65a6d1d2a1a1dfab448a9002562fc6828515830d641c63b77fdd04224d52d6e4",
+  "pageVersion": "sha256:5d332736468d478095d83780ea921df3a900ae712623b58c265e76aa71548b9e",
   "claims": [
     {
       "id": "claim_3d2a7d4963474704966dbe9c53b815a3",
-      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 25 EffectKinds with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free (own identifiers like SRVERB2 and effect kind names are fine).",
+      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 28 EffectKinds (ChainBlock.h:57 — grown from 25 with Imperator, Timotheos, and EchoBoost) with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free (own identifiers like SRVERB2 and effect kind names are fine).",
       "evidence": [
         {
           "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
+          "version": "repo-file-v1:sha256:c27fd372e6606d38809232e95d5697423d7dafed9091bd10f4d8b850ac1a0754"
         },
         {
           "resource": "repo://THIRD-PARTY-NOTICES.md",
           "version": "repo-file-v1:sha256:66901d03bee599e8fae84f3e52d8aa8b1af71c1340048a87d9cfc812c07d0ed2"
         },
         {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+          "resource": "repo://plugin/include/ChainBlock.h#L57-L57",
+          "version": "repo-lines-v1:sha256:05c89a8c63f956928a57a58312dc30cb10a7055bef4791ae85e4219bade272de:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDVjODlhOGM2M2Y5NTY5MjhhNTdhNTgzMTJkYzMwY2IxMGE3MDU1YmVmNDc5MWFlODVlNDIxOWJhZGUyNzJkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDVjODlhOGM2M2Y5NTY5MjhhNTdhNTgzMTJkYzMwY2IxMGE3MDU1YmVmNDc5MWFlODVlNDIxOWJhZGUyNzJkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         }
       ]
     },
     {
       "id": "claim_c5e82eebb9954396aecfc8a7f7fda379",
-      "statement": "Build/test/ship entry points with machine constraints: cmake --build with -j12 cap (never bare -j — 32× cc1plus OOM-kills the cgroup; win-standalone.sh hardcodes --parallel $(nproc) so run it under taskset -c 0-11); ./script/test-dsp.sh default tier 1263 TESTs across 6 shards, BENCHMARK tier opt-in via BENCHMARK_TESTS; Windows standalone ships via the generate-windows-build-and-host-via-lan flow (dist-win/TONE3000-win-<ts>/, fixed port 8799 detached http.server with pid file, never kill an existing listener, curl-verified direct exe link).",
+      "statement": "Build/test/ship entry points with machine constraints: cmake --build with -j12 cap (never bare -j — 32× cc1plus OOM-kills the cgroup); script/win-standalone.sh caps itself at -j12 by default (override with T3K_BUILD_PARALLEL — the old taskset -c 0-11 nproc-shim workaround is retired); ./script/test-dsp.sh default tier runs the full functional suite minus BENCHMARK/KNOWN-BAD lists expecting EXACTLY 0 failures, sharded by default (auto = 6, --jobs N), BENCHMARK tier opt-in via BENCHMARK_TESTS; Windows standalone ships via the generate-windows-build-and-host-via-lan flow (dist-win/TONE3000-win-<ts>/, fixed port 8799 detached http.server with pid file, never kill an existing listener, curl-verified direct exe link).",
       "evidence": [
         {
           "resource": "repo://CMakeLists.txt",
-          "version": "repo-file-v1:sha256:389c0c358ad3f396fec1703201d3399a5123b3fa09f88208edad655a197bf753"
+          "version": "repo-file-v1:sha256:a61657cbd1f007f3289b1280b075a965813b35e783427316a0ed9b73de10c654"
         },
         {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+          "resource": "repo://script/test-dsp.sh#L5-L20",
+          "version": "repo-lines-v1:sha256:4c3b249c6bd50f748e1bd48dafd3773f222ccdc6434773aefef767b8896b1679:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYzQ4NThlMjJjYzJjOTY3YjQyMTUwZmE1NTA1NjJhMmM4MzljMmNlYmNhYWI5MWNhYmRmNmY0ZGEwMjAwMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1MmEyZmRlNTAzYzVhYzcwMmJhODFlY2RjMWVjYTcwNTU3MjRhNDBhZTBhZmQyZjZmNzhjYTlmMWRhNTU5MTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4ZmZiYmFmZjgwZThlM2JhNjE2NDYzZGE3ZGY1YTg2ZjFmYjJhYjAzNDNhNzgwNDg2YWNkNGYyODYzNjZkOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2NGVhMGFiMTJkMjBiMzViMWM5MGRhOGQ4MzEzZGY0ZTY5ZTE5YWZkMTAyYWQzZGUxYjRjZDE2NGM4ZTc0YTkifQ"
         },
         {
-          "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+          "resource": "repo://script/win-standalone.sh#L25-L32",
+          "version": "repo-lines-v1:sha256:2f78d2bf301b78b4267a0a09341c6e459571cbfa781fb8f284c339f6dd1ed1b9:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmVjMjE4YTJlMWM0YmNlOTgwNWNkNDgzZWUxZDJmMzMyOGMxNWM3ODg4ZjkxM2RjMDRmMDBlNTU5ODM1NDY3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VhNTViMDdlZWJlNDY4MzEyZWY4ZTk4Y2M5MGViZDk2MWI2NWI5YWEzMjE5ZGVkN2Y1ZWE0NDVkMGI0NDkxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2QxNzY1YmM0OWNiYjk4MDU5NzFiNDZiMGU4YmVmY2UzOTFmODFkZGI3YWU0NGQwNTQyMGM2YTQ5OTc5MzNhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzhkNGUwYTc4NWU3MmRjNTA5ZjZhMDkyZjU4YjQxZTE5ZDk4NzAwYTM1ZWVjNWJlN2ExOWU3MTQ5Y2RkMDNkNCJ9"
         }
       ]
     },
@@ -48,13 +48,13 @@
         },
         {
           "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
+          "version": "repo-file-v1:sha256:c27fd372e6606d38809232e95d5697423d7dafed9091bd10f4d8b850ac1a0754"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-08T22:52:05.850Z"
   }
 }

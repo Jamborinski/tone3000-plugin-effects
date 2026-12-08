@@ -1,38 +1,62 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:71cb269e7a700ef75695dc3ec3ffff2fd91a0942761ecbe3d8eaaf587dc70923",
+  "pageVersion": "sha256:2dc991e6ad5bea9ee7e2a1e739f2418d6350c44fcdbb8631741770aa7d975433",
   "claims": [
     {
       "id": "claim_6f4267be508c4b748c21091d82af69a1",
-      "statement": "The product loads Neural Amp Modeler (NAM) captures (A2 architecture .nam files) and impulse responses from the catalog or local files; multiple NAM and IR blocks form the signal chain in lanes with per-block EQ (README.md:4,13,19,23).",
+      "statement": "The product loads Neural Amp Modeler (NAM) captures (A2 architecture .nam files) and impulse responses from the catalog (filters, verified creators, OAuth 2.0 + PKCE) or local files (drag-and-drop, no account); multiple NAM and IR blocks form the signal chain in lanes with per-block EQ and gain/mix, dual chains in stereo mode, undo/redo and presets (README.md:4,13,20-21,23).",
       "evidence": [
         {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
+          "resource": "repo://README.md#L13-L21",
+          "version": "repo-lines-v1:sha256:b4399cf2330b5d13684aa3f262934509913023515d6a673ced600ecceb5481d4:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWFmMGI0OWZhYmZlMzgwMDJkZTA3MTM0NDgyMzljOGQ2NGUyYWRkMWY0ZjAzNjczOWNlY2FjM2MzNzU0ZjFlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc3YTBhY2EzNjY3ZWExYjcyMzM1OTc0NGZhMTNjMGRmYTcyYTBjMDk3NDE3ZDZhZGNjOTdlNjZjNTZjZDkwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA0YjE3MThmNmFlOGUyM2U4ZWRkZjA5ZGVkMWY3MjYwNTYwNmFhNTNiMjE4YTc0NDU2NDQ2ZjEzN2IzOTA4OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE2MmFkNTNjZTg2YThiYjJlNWJjOTRmMDc1ZjdmNDUyMTNkOTAxMDQzYjQ1NWQ0MDM2YzNmZmNiOTMyYTg5ZSJ9"
+        },
+        {
+          "resource": "repo://README.md#L23-L23",
+          "version": "repo-lines-v1:sha256:6633465f60a5bb94ad4ff2cf83f7d220878b2e5c5babf394c5847296d7e1c30c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjYzMzQ2NWY2MGE1YmI5NGFkNGZmMmNmODNmN2QyMjA4NzhiMmU1YzViYWJmMzk0YzU4NDcyOTZkN2UxYzMwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjYzMzQ2NWY2MGE1YmI5NGFkNGZmMmNmODNmN2QyMjA4NzhiMmU1YzViYWJmMzk0YzU4NDcyOTZkN2UxYzMwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGVjNTY2MzJjMjFlYjkzZDQyN2U4YTQwMDliZDk1MTZjNDdlNjdkYzM1NDJmMTg5YWI4ZGY5OTE2OTI3NzgwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTRlNTNmNmIwYjViMmQwNGMwODk0NGFkZWU2ZGJlYWY3OGFlOGZjOTI0MzY4MjliODJkMmNmNmRiYWY4NTRmOCJ9"
+        },
+        {
+          "resource": "repo://README.md#L4-L4",
+          "version": "repo-lines-v1:sha256:8a3709ef8cbb199d0fde2a35c194ae6ca0223f7e06ea27316f3e60bf86c60e98:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGEzNzA5ZWY4Y2JiMTk5ZDBmZGUyYTM1YzE5NGFlNmNhMDIyM2Y3ZTA2ZWEyNzMxNmYzZTYwYmY4NmM2MGU5OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGEzNzA5ZWY4Y2JiMTk5ZDBmZGUyYTM1YzE5NGFlNmNhMDIyM2Y3ZTA2ZWEyNzMxNmYzZTYwYmY4NmM2MGU5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzI1Yzk3MGQxYmZkN2JlZjMwYmRjZTBkMDgzZjJkZjM4YzRlMDRkMzkyMTRkZDc5ODE1NTc5ZmExMDFhYTA1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTQ0MmZjMmQ0YjU1ZDM1NzI3NzU5NzczYTY4ODdjNWMyNmIyYzFiMmJjNTBmMDZmYzg2MTYwMWQ1ZjMzYzVhZCJ9"
         }
       ]
     },
     {
       "id": "claim_08296d646dc2451db5a041a731f40903",
-      "statement": "NAM processing comes from NeuralAmpModelerCore with resampling from AudioDSPTools — both vendored in-tree under plugin/ and hand-populated (plugin/CMakeLists.txt:84,94,112,130 — add_subdirectory(NeuralAmpModelerCore) + NAM_SRC wiring); the in-tree dependency trees are load-bearing (nothing repopulates them in CI).",
+      "statement": "NAM processing comes from NeuralAmpModelerCore with resampling from AudioDSPTools — both vendored in-tree under plugin/ and hand-populated; the NAM core's own CMake project is deliberately not added as a subdirectory, the build wires its sources directly (NAM_SRC, plugin/CMakeLists.txt:109, include dirs :130-132; AudioDSPTools include dirs :619-620); the in-tree dependency trees are load-bearing (nothing repopulates them in CI).",
       "evidence": [
         {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
+          "resource": "repo://plugin/CMakeLists.txt#L109-L109",
+          "version": "repo-lines-v1:sha256:ee91f18c9711eacf7ec05c63ac8c8b4c9022c7f12611791ebd5212b46858df8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU5MWYxOGM5NzExZWFjZjdlYzA1YzYzYWM4YzhiNGM5MDIyYzdmMTI2MTE3OTFlYmQ1MjEyYjQ2ODU4ZGY4YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU5MWYxOGM5NzExZWFjZjdlYzA1YzYzYWM4YzhiNGM5MDIyYzdmMTI2MTE3OTFlYmQ1MjEyYjQ2ODU4ZGY4YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA5MmYzOGI5NjhkMmMyNTg3NzI2MTVkYTU5NTFiZGZjNzM4NDRmNmY1N2ZlZGVhYTRhMzFkYTgxMGExNzEzNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWJmNzQzOTY5NGY3MGViZWZjYzY0ZTQxOWRiYzYxN2I4OGI1ZTAzNDg2YmRhNTNlOTgyODdmYjAyZGMxMDY0YSJ9"
         },
         {
-          "resource": "repo://plugin/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:c481ebf8be1fc9af7725629369f22e82ed2dd568219b38afc284b59c524168ed"
+          "resource": "repo://plugin/CMakeLists.txt#L130-L132",
+          "version": "repo-lines-v1:sha256:4f80e30ebd5c4d35facf0d366f7a70b27b83af9d8963d7cf247f7d1e8dff20cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI5YzgwNjU3MjZmM2FmMzIzZjU3YTMzZTRiMzU1NTliMzM0MjllMmUxOGIyYTE3ZDdhOTYzNTViMmQ1MzE0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzUyZjE1MDA3NGRmZTBhOTNhMjUzNzc3ZTlhYmJhMjRlYzUxODc3MjlkNzY3OTU5NjkzM2U4MWFiNjNmMGZmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWFiYzQ5YmI2ZjZmMGNjYmVkMGFkNzNjNzc3NGRiMmVhYTM0MTc0NjcwNjhiYjBiZjhlYTlhYjgzNzU1Yjg2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU2ZTY2NTBmYjZjMjBlZTRkNGEyYjM2NDYxN2JlZjg1YmY0OTQyYmQyMTFhOWU1ZDEyMWUwNGM2NzY5YTNiNSJ9"
+        },
+        {
+          "resource": "repo://plugin/CMakeLists.txt#L619-L620",
+          "version": "repo-lines-v1:sha256:ade00f47322de5ddcb587dd938d06db2f81c0c304c330d94a4a0773be4836cf4:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDE1MTYxMjFlNTQ2NDQwYzE0ZGY3Y2FkYjNjMTYxZTZlODRjNmE4NjY3NTY0MTU1YmIwMWU1MTYyZjY5MTE1ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M2Zjg1MmYzM2Y1MzhmMzEyOGUwM2ViYmVlZGY5YTQ3YmYxODEyN2I5YmIwZjE4ODZiYzYwMmJjYjZiNjdhYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDIxNzc2ZWEzMDc0YTEzODFmNDJiNzdiODU4NTIxOGM5NDQyNzMyMmZjZmQyNzBkOTFkN2MzNDk3MjI1MzU1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTAzMDQ3YTMxMWEyNDk0MTU4OTc4YmY1MWUwM2MzOWRhNDE0N2QyZjcxNzExODk0OGI5NTIxYTI3YTU3NTY2NiJ9"
+        },
+        {
+          "resource": "repo://plugin/CMakeLists.txt#L84-L84",
+          "version": "repo-lines-v1:sha256:798f6f4768575ecd7d752c40ee1230837b512390701886f8b469d2766992beb5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk4ZjZmNDc2ODU3NWVjZDdkNzUyYzQwZWUxMjMwODM3YjUxMjM5MDcwMTg4NmY4YjQ2OWQyNzY2OTkyYmViNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzk4ZjZmNDc2ODU3NWVjZDdkNzUyYzQwZWUxMjMwODM3YjUxMjM5MDcwMTg4NmY4YjQ2OWQyNzY2OTkyYmViNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjNkNGRhNjE4OGQ4NDA2NGEzNWNiYzQ2NjdjYmM3ZTIwOWM3M2E0MjhmMzUwM2Y2MjVlNmZkYjE1YTI2MTExNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzc4YTNhYTEyNDNkMDVjYjMxY2UxOTVlOTEwNGE3MGY3OTJmNjBhNGJlYzJjNTU0YjI0ZTdkYmMzZDRhNGQ3YSJ9"
         }
       ]
     },
     {
       "id": "claim_d67eaf8a89554210aa9d93bb75049765",
-      "statement": "Loading ground truth: ProcessorModelLoader derives input channel count from the ACTUAL IR/model file as loaded (reader->numChannels, ProcessorModelLoader.cpp:326-332; .meta sidecar metadata-only, 2026-11-24 fix); NAM model JSON read for shape detection (is_a2_shape(modelJson[\"config\"], &channels), :104-106) and metadata.gear_type for the UI glyph (:153-161), never overriding the audio file contents.",
+      "statement": "Loading ground truth: ProcessorModelLoader derives input channel count from the ACTUAL IR/model file as loaded (reader->numChannels, ProcessorModelLoader.cpp:361-367; .meta sidecar metadata-only, 2026-11-24 fix); NAM model JSON read for shape detection (nam::wavenet::a2_fast::is_a2_shape(modelJson[\"config\"], &channels), :141) and metadata.gear_type for the UI glyph (:188-195), never overriding the audio file contents.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
-          "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp#L141-L141",
+          "version": "repo-lines-v1:sha256:52904fb30be27e916d73da4761c9acada353d77c4cdb8908f5120cfe09d66fea:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTI5MDRmYjMwYmUyN2U5MTZkNzNkYTQ3NjFjOWFjYWRhMzUzZDc3YzRjZGI4OTA4ZjUxMjBjZmUwOWQ2NmZlYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTI5MDRmYjMwYmUyN2U5MTZkNzNkYTQ3NjFjOWFjYWRhMzUzZDc3YzRjZGI4OTA4ZjUxMjBjZmUwOWQ2NmZlYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2JmNTE2MTZlNjBiNmE4N2IxMTU0NTc4OTkyYjk1NzJkMjhhYTQzZTgxMzFiOTM4YjQ4NmYyMGMzNDlmNTQxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2I0MDM5MjViMmIxZDVjMzVkMDU3MWQ4YThkMDFmMGRhNzYwNmJjNzU5N2EyMDJhYjVkZmI1M2VhYzVjYjBhNCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp#L188-L195",
+          "version": "repo-lines-v1:sha256:cbe2233de1c8e3d193fd111331348542025c1422ff18a0ec6016147798a7bbf8:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBjZGE0Y2RlZTg1NTk4Yzk1ZmE5ODY0Yjc1NTJhMzIxOTNhMjk5NmJiMTBkZDk3YmNjNTk1ZGExN2M3ZDNlMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VlMzM5OTJlMjFkMDBhNTFkNTU5YWM0Y2Y3M2VlY2FkYjRhYWQ0MDM5MDUwMDM5NGQwYmQ0MDNhM2ZjZWUzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmE2YmZmMDRlNGFkZWVkZjQxYTM4MWJjZmMzODRkMzc0YTIxZTRiODZjNzQ3M2IwNzQ5MjJmNzU2NzQ3MGIzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzUyOTNhNDA0OGRkNzIxOTNhZGJjNTI3ZjM4YzRlNjliZTdjYTI0MTZiM2VjMjIxZTlmZGQwMmE3ZDhhMDVlMCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp#L361-L367",
+          "version": "repo-lines-v1:sha256:66d7e984cce4e7351f94708debf9a5141e9e2bb1cb950cf59d7b30707bdbf436:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTcxYzc2ZjFlY2QxMzA5ODU1NWI0ODEzYzI1N2UxMjQ3NTIyMmFhMDkzMmIyNTUyNmJhOTMxMTM1OTJmMDQyYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTVjNzRjMTMzNjNiOTIzOWI3MGI5N2IxZjI1NGUzZGE3Njc1MzBhY2U3YTlkNzg2Y2E2NWNiZjdkZWYwZTI5MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGE5Y2FlMWQ2NmYyOGVmM2ZhZTc3YmFkY2Y0NTVhOTMzM2RlNTZmMzk1MGM2YTAzZDhjYjRlYTU4YTU5ODA5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODhlNTdkYmJhMGE3ZmUzYWQwYTA0NDUxNjc0OTNlYmY1NmU3YmE1NmQyNGEwNTdjODdhYzZmNjA1NzM4YThkOSJ9"
         }
       ]
     },
@@ -53,10 +77,106 @@
           "version": "repo-file-v1:sha256:c13591131524e03b247239e9afe8eeb58bcaee6662275022c96509e6946fa575"
         }
       ]
+    },
+    {
+      "id": "claim_bb5aba31896e4061a1d7b0b2e5a8c667",
+      "statement": "At load, after the output-sanity gate, the NAM branch runs the model-latency doc's linear-sweep probe through the engine's own process() path at the chain rate (NamEngine::runLatencyProbe, loader-thread only, engine left reset), and applies the measurement only when measured && peakRatio >= 2.0 && !ambiguous (ambiguous ≡ lobeRatio < 1.1; NamEngine::latencyProbePassesGate) — gated-out measurements apply nothing (latencySamples == 0, no polarity flip).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/NamEngine.h#L125-L138",
+          "version": "repo-lines-v1:sha256:c5630c8464e213d2db6ed2e13625aa261188241acae5b5558692cbeb291f7687:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5ZTY1YjIzYTAyMTQwMzVmYmIxZTlkOWFmODFhZmZmNzQzOWFjN2ZkMjNmODhkNTAwY2RiN2M4N2JiMTUzZjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyODY1YWY5MTZmM2ViNDkwZWVmMjMwOGNkZDIxMmI3MDJiNmY1MDcyOTM3YTFmMjYwYWU5Y2RiNjY5YzIwNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4MTU4YjRiZGE5Y2UxZjM5NGEyZWFiMjY1ZjM4Y2VkM2RmNWU5Y2ZjZTVkYWRkZWYxNTRjZTI0ZjlkN2M0ZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmMTA4OGJjMDM1MWU5NTNhNDQ4NzM2NzIxYzBhZjg2MWE1NjkyMTEyZWQ0MzFiNDE5ZDhjNGEwYzU0N2FiNjAifQ"
+        },
+        {
+          "resource": "repo://plugin/src/NamEngine.cpp#L140-L183",
+          "version": "repo-lines-v1:sha256:42deb1e22d10f2c9190e9560a648a817ac04f09217bc3938ce6b556888a529b6:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyMzdmMDQ4MTcxODE3MTJlNDQ5YTMxZGQxMGMyMmJhNTUxN2E2OThhMzZhNmMwMzkyZDc2NjViYzIxNGUwMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyNTliYzk2NWY2NGU0MTBiMjY3YWMzMTE0MDhhMzllNGRiOTUzY2RjMzdlZjM5OTAwZjYzYWVlODM5MTEwNWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJjNDZjMzA2OTc2MDYyMGJjNmMzMDM3NDUyYmI5MjY2NTQ2ZjBhMTEyZjcxNjkxNzU4Yjk5Y2U0MDExMjRiMmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MTE0NjMzMGE5NmQ3YjNjNTZjZDZjNDFlMjU4MzJkN2U5MDM5NmIxNWRkNGIwMTc0ZWM0ODNiYzE4ZGZiZjQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp#L999-L1023",
+          "version": "repo-lines-v1:sha256:5be57b74b4c36b6cefab96f19440105ca8b657f4029b0882df5786243313ffa5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4ZjIyMDgyZGIxOWUyMmIzZjVjNjA0OTUwZWI0YzgwN2I5OWM5OTc0NGQwOWQzZDQ5MDA1YmVjOTUyYzEyNzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlYmNmMGViYmIwYWQ2NWU0MjRjNjVmMWVjNjRiMTA3ZGYzNzhlMDJhOWIxZDE3ZGRkNzIwOTQ0NmIxY2Y2MzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiZGJlY2ZlMDU1YTMxODAzNzA4OGEzNDg1OTZjZjdkNmMzMjY4ZWJkNjUwN2JkZWVmNDNlMjM2MzdkNzZkYjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkYzM0YjM4MDU3ZTgwYjczMmNkZmI4NWM0NWE1NGRmOTU3ZjU0NTI3MDhiMDI2NmM2Y2YzMDAwYzNkMTcxNDIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b3ae871680644fa4a31c317e02227dd9",
+      "statement": "The applied measurement is runtime-only ChainBlock state: latencySamples compensates the dry path through a ring delay line gliding at ≤1 frame/frame (reprepareDryDelayLine, reprepared per block size), polarityInverted negates the wet term exactly when inverted && !ambiguous; these fields are never serialized (state blob untouched) and restore re-derives the measurement by re-running the probe (RestoreReDerivesMeasurement test); zero-latency renders are bit-identical to uncompensated.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L373-L399",
+          "version": "repo-lines-v1:sha256:017f53b04ddf797799539339dade87a2efd3d678e0f85611c9cff322090a62a9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmZjYyNDA2MmVhMjllYWQ2YzY1ODYxNjEwMjI2ODkzNjM5ODZkZDFjM2U5ZDA5YzE2ZjZmZmIxZjViNTRjY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiOWU4ZTY3NjhlNzRhODJjNjNjNmNhNDM1ZTA1ZTc5NmJmMDAzZmJmMTVjNDE4NDg3MzA1NzFkNjcxNzVhM2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE0N2NhOGUzNTRmYmNiZGRlYWIwODI5MzBjZGEwMmNkMzdiOGI3YjA0NzgwMzlhYzI5MThlMWZiODM0MTgzYzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZiMjM2NDBhZmVlNGQwZjdiMTRmNWY5N2RlMzVmMDU2NmFjMGNmMDRjMjIzNWU5ODg4ZDljNGMxODdkOWYzOTcifQ"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L741-L741",
+          "version": "repo-lines-v1:sha256:98bbc98fa71f344a156ac47cac67f06e92457ec176ea757393772197f7d232a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOThiYmM5OGZhNzFmMzQ0YTE1NmFjNDdjYWM2N2YwNmU5MjQ1N2VjMTc2ZWE3NTczOTM3NzIxOTdmN2QyMzJhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOThiYmM5OGZhNzFmMzQ0YTE1NmFjNDdjYWM2N2YwNmU5MjQ1N2VjMTc2ZWE3NTczOTM3NzIxOTdmN2QyMzJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2U4ZTZiMjJmZDM2MTc5YzcwM2I1YjI4N2YxMmIyZGZlZDMyY2RkZDMzNGMwYWI5ZmYzMmI5ZGY2YjYzMzZkNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDY1ZmViYzA5YjIxZjVmOTE0NWQxNzRiM2VjMGRkMTU2YjcyMzgwZjE0Yjg0OTk3ZjliNzUyZTY0NzUzZjQ1MCJ9"
+        },
+        {
+          "resource": "repo://test/src/nam_baked_latency_tests.cpp#L277-L365",
+          "version": "repo-lines-v1:sha256:745fd9fa35307bf77f46db8315f533c80c55a0d9be98ff3b09d487031dea2a8e:eyJzZWxlY3RlZExpbmVDb3VudCI6ODksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhMzk0ZjYwMjk4N2MwYmE1YTY2YmM0ZDNmNjlkODUwZmNmNTFmY2VjNGRkMTA1ZDdiOWFmYWI0NjdjZDFkZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBmNzYzZjI5NGFkMjI1ZGZmYzI3MmQyMDY0ZTk0NDM1ZGVlOGEzYmNkNDU3N2E5NjYxYmNhMGM2NjQ0YjVkZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkYzI4ZjRkZWU5Nzk2ZWJjN2UwMzljNDZjYmVhYzJiNWQ1Yzk3YWVhN2YwZDJjZTI2NDhhYzVlY2I4ZGQ5OTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_de83fb1336ff4681bce7abdda8da8fcb",
+      "statement": "updateLatency() adds the baked-latency chain term to the host-reported latency with a chain→host sample-rate conversion (namBakedLatencyChainSamples, filtering on block enabled), woken by triggerAsyncUpdate() on every apply path including block power toggles, so the PDC report never goes stale on enable/disable (previously under-reported by up to one block's baked latency, ≤480 chain samples @48k, until the next load/prepare).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L452-L491",
+          "version": "repo-lines-v1:sha256:6b442da1730367ea4adb187478e773d216fe4cbab194334fb52f33220ae666d0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzMDBmOGI1NTQwZDUwNzAxNjI2MTgyYTc5YmU3NWM4OWMyNDRlNmE0Yjc4N2UwMGZlMDdiZDFkZDkyOWVjYTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMjZhMWU5YzIyNTNmNjdkMjQxMGZiYzg4ZjU4YzhhNjE3ZGJlNDkwMjAwN2I1YzQ4YjYyMDc4OWMyNWQ0ZTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxZWIzYjQxNTQ3ZDdjYzU3N2M5OGMxNDYxZmIwYmJlODJiNjg0ZTFkYjg1MzQ3ODBhZjY0MDBmZjZlYzc0MjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1OTcyYTY1MGRkMDkzZGUwYzA4ZWNkNGM2YWMxMDFhMDQ4ZDgyOTRmMTk0NGZmYTAxMmU2YzgyOTgyZTEyNTMifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L3520-L3528",
+          "version": "repo-lines-v1:sha256:c0066b3022f7fc2385eb2f20813c340b16438efd4a39564e92901ac39a843da2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQ4MzcyMWQyOTllOWI4YjBjODMzYmZhOWZhNWIzOTI5YmUyMmNiMDQ0ZWFmZTdiMWVlYTUyZTRhYjc0MTRhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZkZTkyYWY5NjYxYTVmYjk2OWFiOTE3NGY1NjM3YmIwNzBjMDY3OTJmOGI0MTc1ZWYyYTYzZmNhNDMxZmE2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGFjZGRlNmQ4ZWY2MzU4ZDg0NzAwZTJkNTliZjVlYTU0MGU2M2M4ZDZkNjNjZDEwMDRhYzFiZWFmNDgwZGEzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzVlZTI5N2U5ZDFkNDhmODQ3OWNlYmIzYzlmZmUyYzMwNDc5YTg1YzU3NjcwZTJhM2I1ZTc1MzFkOWZhM2VhMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_10dcbbd02ee0488ebd59340d8ad0c413",
+      "statement": "Two load/path robustness mechanisms: a short post-load output-sanity burst rejects NaN/empty models before adoption (runOutputSanityCheck), and process() uses a single-phase walk early-out when there is exactly 1 voice and 1 phase (singlePhaseWalk), with a test seam forcing the generic per-sample phase walk for bit-identity verification.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/NamEngine.cpp#L279-L289",
+          "version": "repo-lines-v1:sha256:b10ab9219e5269ebba2357cf6aeb6f542fd0c2e551da95f1ce67a0f8352a5e5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkY2E0Mzg0OGE0Y2RhODY0OWQxZWY2ODcyYmU3NjQ1MjU1NWE2YzM0YTU5ODc3MGYzNTI3MmMxMWM3MDhjOGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4YTAwZDdlMmZmZDZiOTVhOTY2NTQ1MzgwMWU4NzljNDBjMjNkZWYzNzIxYTczZDk1OTRmMTIwNTRmYjdjNjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhNzRiOTUwODMyOGYyOTAyM2UyZjU5YTkzODM1ZDQ5NGVmMDY5YThlMWQzMjNmNzYyZGQ0Yjc1ZGJjN2ExMjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzNjhlMDU2ZWQyOWE2NDA4MDU5M2Y3MDcyMjhkNzBlNmM0ZTZhM2IzMWZlYWY4OTYxMjhjOGUwNzA3OWVmYTYifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorModelLoader.cpp#L999-L999",
+          "version": "repo-lines-v1:sha256:c8f22082db19e22b3f5c604950eb4c807b99c99744d09d3d49005bec952c1273:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhmMjIwODJkYjE5ZTIyYjNmNWM2MDQ5NTBlYjRjODA3Yjk5Yzk5NzQ0ZDA5ZDNkNDkwMDViZWM5NTJjMTI3MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhmMjIwODJkYjE5ZTIyYjNmNWM2MDQ5NTBlYjRjODA3Yjk5Yzk5NzQ0ZDA5ZDNkNDkwMDViZWM5NTJjMTI3MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGJkYmVjZmUwNTVhMzE4MDM3MDg4YTM0ODU5NmNmN2Q2YzMyNjhlYmQ2NTA3YmRlZWY0M2UyMzYzN2Q3NmRiMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTBiMzg2NzkwODcyMjQ4Y2Q2NWRkYjNiMmE4ZmUwOTU2NTMzMDA1YjkwODFkMThmOGMxYTVlNzYwZjJiMjc1YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5b120d408acd4c58aa035cd961aefa8f",
+      "statement": "Model-loader robustness: markBlockLoadFailed carries a revision bump so a stale failed fetch can never stomp a newer loaded model, RT-processing failures drain to a retryable state with the loading-dots UI affordance instead of a permanent spinner, and hostSampleRate/maxBlockSize are std::atomic for loader-thread writes vs RT reads.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L932-L933",
+          "version": "repo-lines-v1:sha256:1e43ddb323c6382169d014c486e107d9e42d244ff29da23da17c057893774638:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTcwMDZhOTJjZWU3ZDNmY2Q4ZDJlNjIxOGU5Njg4MzIzNDU0ODY5M2M3YTVkOTZkYWE2N2ZjYWIxODhiMWQ3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2UyMGI5NGVkNTE1ZDY0MmE1M2FhOGVmZTY1ZGRlYmU5ZDNmNjZiYzViZDkxYmQ2MzgwYTQ4ZTNiMTEwYjYyMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWEwNzM3OGFkOGM3ZDAwMjcyNGRjNzAzN2IxMTE4ZjdiYTZkN2IxMjUyYTk3ZWQ3YzE3MzdhZTFiNGM1MGI2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDMxZjg4OTYwNjA4MzRmYmE0ZjlmYTJmZjUyZTgyN2Y2YTU3ZDZhNDMzOTk4MWI4MDlhOTE1OGNmZWQ5MmFkMSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L1478-L1515",
+          "version": "repo-lines-v1:sha256:cc76ea139f34305eaa97417b0e1ee2eabfdc4c1dfca9cd4ddab103507e0b6a7f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyN2NhM2Y3MjQ2YzA2YTEwNDU5ZGI0ZTBiODg1NmZjMWUwNjI3ZGJjNmQxODViNjk0OWQ5OGY2MTI5NmI0MmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIxNjQ1YjIxYTE4NWVhNTY1M2Y3ZGM2MTVjZmUyZmM5ZGRhM2E4ODkwYjMyNWJlODdhYzI4ZDIwNDk3OGQ1NjUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY0Njc0MTJmMDViZmFiZjBmNzcxMWUyMWVkMmUzYTgzNzIwNDBmOWJjMTRjNDYyNGU1OWZiZTFhYzVmYjAwZDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjViZTI4NTYxOThkM2E0OGI5NDkyZDQxZTA1ZjZhODQ2MGU3YzQ1OTMyYjgzYjYwNzRiNGI3YzIzMzMxMmNmZDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a9d29373a7b941d889ed58ecc1b2cf8f",
+      "statement": "Power-tone knobs follow a bipolar law around noon (knob 5 = flat neutral, spec spc-1796756051529-13710): below 5 cuts, above 5 boosts up to the archetype's ~6-8.5 dB range; Density is the low-frequency mirror of Presence and the fixed 45 Hz Q0.707 sub-bass roll-off is engaged by Density alone; guarded by tests for noon flat identity passthrough, left-half attenuation, right-half boost, Density-only boost-side roll-off, Presence shelf boosting highs not lows, and re-prepare state clearing.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadPowerTone.cpp#L141-L141",
+          "version": "repo-lines-v1:sha256:5fefb96566c0bb27a96a99408217974519f1a8e61e715d8330e78cb671eced75:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWZlZmI5NjU2NmMwYmIyN2E5NmE5OTQwODIxNzk3NDUxOWYxYThlNjFlNzE1ZDgzMzBlNzhjYjY3MWVjZWQ3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWZlZmI5NjU2NmMwYmIyN2E5NmE5OTQwODIxNzk3NDUxOWYxYThlNjFlNzE1ZDgzMzBlNzhjYjY3MWVjZWQ3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDA1NzU3ZmRkZTFhNDk4ODFlMzU4ZmViZmRjM2EwNzYwMDM1ZDg1NDFkNmQwYjUwNDdiMjU2YzRiZmRhZTZjZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJiNTJhMmRiNWI5ZTAzMDVlNmM4YTc4MjMyOTAwZTZiNmFkMThlYzdkNTY0NDUxMTE1ZDk1NTY3ZTk0MDU4ZSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/amphead/AmpHeadPowerTone.cpp#L89-L99",
+          "version": "repo-lines-v1:sha256:258a3e42dbc9838ba700dea147ee06ad3faf16de7a0551afaeecb4f1f2795475:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE5MThjMDAyZGE1MmQ4ODY1MzhhNGM2MWYxYjE1MjA3OWMxYjg1YjIxMTIzMjY1NmJiYTRlYWQzZTUyMjU2MzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyYTdjYmRkMWZhMmQ3OWZiMjI3NTE2YmIzOGJiNzk2MjVhNDdhNDk1NzIzMDY3OGUwODIwYmVmZWZlNWU5NWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU2MjYxMWQ5ZmE4NjMxOWRkMWM0NDUyMjZhOTM1MzgyYzM4M2Y4MTM0OTdkYThlNDVhNTAzYmNmODZiZTVjODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA1NTU5OTQ5NGRhZmExNWFkMzIwNzJiMWJhYmJmZWIxYTk3ODRjMWQ0NjIyNzI4MGEzZjZhNWNkY2Q4ZTNmYjYifQ"
+        },
+        {
+          "resource": "repo://test/src/amphead_power_tone_tests.cpp#L99-L280",
+          "version": "repo-lines-v1:sha256:1fc7d348b1b6659505b2aff47fec5fb4a6fcb6dd3cc651a30d3bc31ddf2c34e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI3YmIzMjkzZTBmYmRkMzE0ZGYyOTU1ZDZmYzgwOTVhNDhkNTBlYTEzOWM0NjVhNTVhMTdlM2UyNDNkYTEwMGQ3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmMTM5MWM3OTM5OGEyYWJiNmFjNGZiMDliYTE2MjIzMmVmODAyZTA5MGFhMmI5NTZmMTM5M2NlY2NjYmNlN2YxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzZWUxZDczODE2NTkyN2Y1MWIwYWE5ODlhNTRjY2U2OWZkOWNhODZkZGViZjIxZmRhNzRmMmJiYzAyNjJkNDgzIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyMTZjYzkxZDlhNzhhZDI4MzQwZmY1Mzc3ZjhiNzc3ZDFjMWZlMjdjOTQ1MDMyYWE1MzFkZmY1MTQzM2NlZTdlIn0"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-08T22:52:05.850Z"
   }
 }

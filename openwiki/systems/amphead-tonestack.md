@@ -1,0 +1,210 @@
+---
+type: system
+title: AmpHead Tone Stack Fidelity Pipeline
+description: How the amphead block's 36 tonestack styles model real amp tone stacks — closed-form circuit polynomials, the noon-relative ratio fit with exact-only factor stripping, the three stability gates with raw fallback, RAW dry-at-noon transparency, weak-knob boost calibration, pop-safe crossfades, and the guard test that enforces the user-ratified voicing law.
+tags: [amphead, tonestack, dsp, fitting, stability-gates, guards, nam]
+verified:
+  - by: openwiki/0.9.0
+    at: 2026-12-08T22:52:05.850Z
+sources:
+  - id: openwiki-source-e2fb14576702431774114c7c
+    resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-fee178d153a5a005066f5b57
+    resource: repo://plugin/include/effects/amphead/AmpHeadAmpCircuits.h
+  - id: openwiki-source-00c6e65d7b69dba7bda52dbd
+    resource: repo://plugin/include/effects/amphead/AmpHeadBiquad.h
+  - id: openwiki-source-4b7299086fd19b533f664b9d
+    resource: repo://plugin/include/effects/amphead/AmpHeadToneStack.h
+  - id: openwiki-source-7a3c11cd64bc8d6de4397623
+    resource: repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-742bed51beb8d239119f3645
+    resource: repo://test/src/amphead_tone_direction_tests.cpp
+generated: { by: "pi", at: "2026-12-08T22:52:05.850Z" }
+---
+
+# AmpHead Tone Stack Fidelity Pipeline
+
+## Role and ownership
+
+`AmpHeadToneStack` is a `ChainBlock` member (plugin/include/ChainBlock.h:691) that
+provides pot-driven tonal shaping for the NAM amp block. It offers 36 styles —
+`kNumStyles = kNumCircuits + 1` = Generic + 35 closed-form modelled real tonestacks
+(plugin/include/effects/amphead/AmpHeadToneStack.h:41-43). The bass/mid/treble pot
+parameters default to noon (5.0) and the style/pre/enabled flags live on the chain
+row (plugin/src/ProcessorChain.cpp:2056-2058). Two update paths: `updateGeneric()`
+(a neutral 3-band EQ — LowShelf 100 Hz Q0.8 ±9 dB, Bell 1 kHz Q1 ±10 dB, HighShelf
+3.5 kHz Q0.8 ±10 dB, per-sample lerp with a ~5 ms constant, band active at
+|gain| ≥ 0.05 dB) and `updateCircuit()` (the closed-form fidelity pipeline below).
+
+## Circuit model and noon-relative ratio fitting
+
+Circuit responses come from closed-form component polynomials evaluated by
+`computeCircuit(id, bass, mid, treb, …)` (plugin/include/effects/amphead/AmpHeadAmpCircuits.h:71).
+The tables were modelled from the Tone Stack Lab preset library
+(slightlytechnical.rs — nodal-analysis solves of real stacks, 39 presets traced from
+factory schematics) as the user's documented starting point, with deliberate
+adjustments for models that did not work or needed more/less emphasis.
+
+`updateCircuit()` expresses every pot position as a **noon-relative ratio**
+(plugin/src/effects/amphead/AmpHeadToneStack.cpp:706-760):
+
+- `E(s) = H_cur(s)/H_noon(s) = [N_cur·D_noon]/[D_cur·N_noon]` — at noon `E == 1`
+  (flat, no EQ); moving a knob applies the deviation from the amp's noon voice.
+- The s-domain polynomials are max-abs normalized first: the closed-form models span
+  ~1e-5 to ~1e12 and would break the root-finder unnormalized.
+- A 1 kHz unity anchor re-pins level movement ("knobs move tone, not volume").
+  Consequence, by design: a pot's absolute level rise can be redistributed into
+  apparent movement in other bands (anchor-redistribution — classified informational
+  in the guard, not a defect).
+
+## The numerical contract: exact-only factor stripping
+
+`stripCommonSpowerS` (AmpHeadToneStack.cpp:109-160) removes shared `s^k` and `s=∞`
+factors from the ratio using a **bitwise `== 0.0` exact test only** (call site and
+contract comment at :744-752). This is a proven-defect-class boundary: a
+relative-epsilon strip (1e-9·max) was the root cause of the measured LF-dominance of
+treble pots across 34/35 circuits — with coefficient spans of ~1e16–1e28, "relatively
+small" stripped terms still dominated |E(jω)| after bilinear warp (a 4.9e-12-relative
+s⁴ term contributed ~7674 vs the kept s¹ term's ~6283 at 1 kHz), and the strip even
+deleted a genuine HF roll-off pole (ftmb bass-min). Fixed in bf3d8991; the exact
+strip preserves E(s) exactly.
+
+Why the strips exist at all: a shared `s^k` factor (DC pole/zero pair) leaves a
+near-cancelling pair at z≈+1 whose residual pole can land slightly outside the unit
+circle — invisible to the impulse gate but pumped to 1.5e5× within a second under a
+real signal (Dumble rock, mid=0); a shared `s=∞` factor leaves one at z=−1 and flips
+Schur-Cohn by ulps (5d8/dmbr raw fallback) (AmpHeadToneStack.cpp:75-103).
+
+## Stability gates and raw fallback
+
+Every ratio IIR — main and deviation paths — must pass three gates
+(AmpHeadToneStack.cpp:161-260, applied at :760-795 and :401-422):
+
+1. `longImpulseStable` — the definitive test: a 20000-sample impulse that detects
+   divergence and bounds the peak. Algebraic pre-tests must NOT veto it (the JUCE
+   `juryStable` input-reversal false-negatives on bilinearToIir's descending powers).
+2. `schurCohnStableZ` — algebraic pole check, corroborating only.
+3. `sustainedStable` — a 1 kHz sine run (N=16384): reject if the tail exceeds
+   1.03·|H(1 kHz)|. The impulse gate is residue-weighted and blind to slow
+   divergence; the sustained vote catches it (dmbr at (1,1,1): impulse tail 0.0149
+   passes, but sustained grows +6.7% by 8k samples to 4.2e9× by 490k). Added in
+   bf3d8991 after the exact strip exposed two slow-divergence positions the impulse
+   gate missed; grid-wide it routes 573 fast-divergence positions (already caught by
+   the impulse gate) plus exactly the 2 slow ones to fallback.
+
+A rejected ratio routes that knob position to the **raw fallback** (stable per
+Routh-Hurwitz construction). Four circuits — 5e3b, 5e3n, eser, dmbj — diverge at
+EVERY position and are permanently raw.
+
+## The noon rule and RAW dry-at-noon
+
+User-ratified hard spec: **at noon the tonestack controls are flat and must not
+affect the NAM model at all**; only positions beyond/under noon may affect the
+response. The four permanently-raw circuits violated this audibly (anchored H_noon
+≠ identity: measured noon coloration 1.088/1.091/1.149/2.525 worst-|y−x|).
+
+Fix (44cca5b3, user-delegated decision ① of the 8-item tonestack list): in the raw
+branch of `updateCircuit()`, when all three pots quantize into the noon bin using
+the SAME `kWeakKnobGateQuant` binning the weak-knob gate uses (no second noon
+definition), `iirOrder = 0` → `process()` passes the buffer through untouched →
+output == input **bit-exactly** (AmpHeadToneStack.cpp:799-827). Measured after:
+0.0 for all four circuits; worst clean stack unchanged (2.05e-5, neve). Engage/
+disengage is pop-safe: circuit styles ALWAYS crossfade (see below), so leaving the
+dry state crossfades passthrough → new filter (:601-630). Non-noon raw-fallback
+behavior is unchanged.
+
+## Weak-knob boost and the deviation filter
+
+The weak-knob deviation filter is `D_k = E_k − 1 = (b_Ek − a_Ek)/a_Ek`, computed in
+the Z-DOMAIN from E_k's IIR coefficients so it shares E_k's denominator — stable
+exactly where E_k is stable (AmpHeadToneStack.cpp:360-425, `computeDeviationIir`;
+same gate trio at :421-422).
+
+`kWeakKnobBoosts` (:338-358) scales a band's deviation by `K = target /
+measured-max-move` (targets ~2.5 dB treble / ~4 dB mid — "comparable to healthy
+pots"). History matters: the table was calibrated against the squashed
+(pre-strip-fix) responses; once the fidelity restoration made the true moves
+1.92–23 dB, 18 of 19 entries over-amplified 2–7× past target (dc30 composite
+reached +20.6 dB @ 12 kHz vs ~2.5 dB intent) and their stale gains multiplied the
+deviation filter's zero-state charging transient into pop bursts of 1.64–2.32×.
+Recalibration in bf3d8991 reduced the table to ONE entry — `{"dc30", 2, 2.5/1.92}` —
+with bursts back to main-filter-only (0.85–1.18×, under the 1.5× cap).
+
+Stability verdicts are cached per `kWeakKnobBoosts` row and re-made only when the
+band's quantized position changes (`kWeakKnobGateQuant = 64`,
+AmpHeadToneStack.h:145-154) — the gates (20000-sample impulse + O(n²) Schur-Cohn
+deflation) would otherwise run on every knob tick (3b102a76).
+
+## Pop safety
+
+A raw coefficient swap under a loaded DF-II line pumps the slow pole into an audible
+burst (measured ~10× broadband / ~2× at 1 kHz on the worst circuits). Therefore:
+
+- Circuit-style parameter changes ALWAYS crossfade old→new over ~20 ms with a
+  smoothstep, capturing the old filter + its live delay-line state
+  (`startCircuitCrossfade`, AmpHeadToneStack.cpp:557-630) — including transitions
+  out of the dry RAW-at-noon state. The whole system (main + deviations) crossfades
+  as a unit.
+- `prepare()`/`restore()` call `updateCircuit()` directly and `resetState()`
+  afterwards (instant, no crossfade).
+- The Generic stack lerps coefficients per-sample (~5 ms, sample-rate independent)
+  via the shared `amphead::lerpCoefs` helper with an exact-snap threshold
+  (plugin/include/effects/amphead/AmpHeadBiquad.h:113-131; ff03c6df).
+- `test/src/amphead_knob_pop_tests.cpp` caps worst bursts at 1.5× (the aria
+  +26 dB anchor-charging transient went 5.33× → 1.32× with the smoothstep shape,
+  bf3d8991 — no cap retune).
+
+## Guard test and the voicing law
+
+`test/src/amphead_tone_direction_tests.cpp` (bd670436) is the enforcement point for
+the user-ratified product specs. The law: **right of noon the high frequencies
+dominate; left of noon the reverse** — per pot, the characteristic band dominates,
+the signed direction flips at BOTH extremes (not mirrored magnitudes; real tapers
+are asymmetric), secondary character is preserved (a treble pot that also lifts mids
+or trims lows is correct — Vox-type circuits included), and no pot is dead at an
+extreme (minimum effect ≥ 0.5 dB).
+
+Hard assertions across all 36 stacks × active pots (knobs 0/10, probes 40/250/1k/4k/
+12 kHz):
+
+- `tiltHL = move(12 kHz) − move(40 Hz)` ≥ +1.0 dB at knob 10 and ≤ −1.0 dB at knob 0
+  for treble; bass mirrored (0.25 dB flip deadband). Tightest passes: dc30
+  −1.50/+1.83, brwn/mig60 bass −1.77/−1.75.
+- Bass absolute dominance ≥ +1.0 dB at both extremes.
+- `NoonIsTransparent` (:225): clean stacks hard-assert max|y−x| < 1e-3 over 8192
+  noise samples; the remaining bounded tiers (5d8/dmbr ≤ 0.1 near-cancellation;
+  brwn/hwtt/bone/bnch ≤ 1e-3 inaudible) print classified
+  `NOON-TRANSPARENCY-EXCEPTION` lines EVERY run plus
+  `NOON-TRANSPARENCY-FIXED-CANDIDATE` hints when a cap is now over-tight (:257-267)
+  — violations are never silent.
+- `AbsoluteDominanceClassificationReport` (:416) is informational: treble/mid
+  absolute dominance cannot be hard-asserted while a single 1 kHz unity anchor
+  exists (26/34 treble pots would fail for normalization reasons alone).
+- Discrimination proven twice: reverting the strip fix fails the guard across 15+
+  circuits and all four rule types; disabling the dry-at-noon bypass fails the
+  tightened noon assertion at exactly the pre-fix values.
+
+Source-character findings documented in-test (validated against Tone Stack Lab
+ground truth, node-for-node): the tilt pot's INVERTED law (knob 10 = dark;
+`tilt-active-classic`, ~2e-5 dB match), bnch.mid's effectively-off bottom (raw
+network moves 0.13 dB; engages 7.5→10), plus bone.mid seesaw, hwtt.mid rheostat
+level, dmbj.mid RAW cut-depth, svt.treb 4k presence peak, eser.bass RAW at knob 0.
+
+## Known limits and pending follow-ups
+
+- Static ratio deviations are a **linear EQ over the finished NAM capture**: they
+  reproduce the tonestack's filter character, not the in-loop gain-stage/clipping
+  interaction. No ratio-based approach can; that is the practicality boundary of the
+  design.
+- Classification state post-bf3d8991: fitting artifacts = **zero remaining**;
+  26 (module) / 28 (sweep) margins are anchor-redistribution (by design); the rest
+  are documented source character.
+- **SOS (biquad-cascade) realization** is the deferred architectural follow-up: the
+  direct-form high-order DF-II from ~1e28-span polynomials is the shared root of the
+  raw-fallback class and the near-cancellation noon pumping (5d8/dmbr at −22 dB).
+  An SOS cascade would let those circuits realize their ratio path; the sustained
+  gate is a conditioning guard, not a cure.
+- The anchor itself (pivot-aware reworking vs keep-1 kHz) remains an open product
+  question; keeping 1 kHz + the tilt-as-voicing-law is the current decision.
