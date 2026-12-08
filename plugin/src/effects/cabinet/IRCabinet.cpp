@@ -646,9 +646,12 @@ juce::String IRCabinet::exportBlendedIr(const juce::File& file,
   // Nyquist on upsampling, aliases on downsampling, and droops toward the top
   // of the band; the export is the block's delivered IR, so it gets the good
   // bandlimited resampler. Message-thread offline only — the RT path
-  // never touches this. The kernel is sample-aligned (output Q lands on input
-  // Q*inRate/outRate and reproduces input samples exactly at integer
-  // positions), so the IR's timing is preserved.
+  // never touches this. Timing note (verified empirically): the vendored
+  // kernel carries a fixed one-sample lag, so a resampled tap lands ~1 sample
+  // later than the ideal input position Q*inRate/outRate (~21 us at 48k; the
+  // main lobe peaks at 0.91875*110-1 = 100.06 for a 100-sample tap). Same
+  // instantiation as ChainBoundaryResampler, so the export's timing matches
+  // what the block actually delivers.
   auto resample = [](const juce::AudioBuffer<float>& in, double inRate,
                     double outRate) -> juce::AudioBuffer<float> {
     if (in.getNumSamples() <= 0) return {};
