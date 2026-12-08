@@ -70,80 +70,6 @@ std::shared_ptr<const IrKernelPreview> makeIrKernelPreview(
 
 namespace {
 
-// Run one slot engine (head + optional tail) over `in`, writing the wet to
-// `out` (same channel count, 1 or 2). Chunked at kIrConvolverMaxBlockSize
-// so the host block promise can't inflate per-callback cost (house CPU
-// law). Mono input: JUCE's head runs the L kernel; a stereo tail is fed the
-// lane duplicated into both engine channels (the tail's house contract —
-// it reads in[c] for every engine channel) and channel 0 is taken back.
-void processSlotInChunks(juce::dsp::Convolution& head, BudgetConvolver* tail,
-                         const juce::AudioBuffer<float>& in,
-                         juce::AudioBuffer<float>& out, int n, int ch,
-                         int engineCh) {
-  if (tail == nullptr) {
-    out.clear();
-    // Feed the engine at least its own channel count: a stereo JUCE engine
-    // cannot process a 1-channel block (it would drop the R OLA state and
-    // emit ~0), so a mono input is duplicated to 2 channels first. A mono
-    // engine given a 2-channel block applies its kernel to each channel
-    // (ConvolutionReverb's MonoIrBothChannels law). Mirrors conv feeding the
-    // full multi-channel buffer in-process.
-    const int ech = std::min(2, engineCh);  // 1 or 2
-    const int feedCh = std::max(ch, ech);
-    juce::AudioBuffer<float> tmp(feedCh, n);
-    for (int fc = 0; fc < feedCh; ++fc)
-      tmp.copyFrom(fc, 0, in.getReadPointer(std::min(fc, ch - 1)), n);
-    juce::dsp::AudioBlock<float> blk(tmp);
-    processConvolverInChunks(head, blk);
-    for (int c = 0; c < ch; ++c)
-      out.copyFrom(c, 0, tmp.getReadPointer(c), n);
-    return;
-  }
-  constexpr int kChunk = kIrConvolverMaxBlockSize;
-  for (int start = 0; start < n; start += kChunk) {
-    const int c = std::min(kChunk, n - start);
-    if (ch >= 2) {
-      juce::AudioBuffer<float> d(2, c);
-      d.copyFrom(0, 0, in.getReadPointer(0) + start, c);
-      d.copyFrom(1, 0, in.getReadPointer(1) + start, c);
-      juce::AudioBuffer<float> h(2, c);
-      h.copyFrom(0, 0, d.getReadPointer(0), c);
-      h.copyFrom(1, 0, d.getReadPointer(1), c);
-      juce::dsp::AudioBlock<float> hblk(h);
-      head.process(juce::dsp::ProcessContextReplacing<float>(hblk));
-      juce::AudioBuffer<float> t(2, c);
-      t.copyFrom(0, 0, d.getReadPointer(0), c);
-      t.copyFrom(1, 0, d.getReadPointer(1), c);
-      tail->process(t);
-      float* w0 = out.getWritePointer(0) + start;
-      float* w1 = out.getWritePointer(1) + start;
-      const float* hl = h.getReadPointer(0);
-      const float* hr = h.getReadPointer(1);
-      const float* tl = t.getReadPointer(0);
-      const float* tr = t.getReadPointer(1);
-      for (int i = 0; i < c; ++i) {
-        w0[i] = hl[i] + tl[i];
-        w1[i] = hr[i] + tr[i];
-      }
-    } else {
-      const float* dL = in.getReadPointer(0) + start;
-      juce::AudioBuffer<float> h(1, c);
-      h.copyFrom(0, 0, dL, c);
-      juce::dsp::AudioBlock<float> hblk(h);
-      head.process(juce::dsp::ProcessContextReplacing<float>(hblk));
-      const int tch = std::max(1, tail->channels());
-      juce::AudioBuffer<float> t(tch, c);
-      for (int tc = 0; tc < tch; ++tc) t.copyFrom(tc, 0, dL, c);
-      tail->process(t);
-      const float* tl = t.getReadPointer(0);
-      float* w0 = out.getWritePointer(0) + start;
-      const float* hl = h.getReadPointer(0);
-      for (int i = 0; i < c; ++i)
-        w0[i] = hl[i] + tl[i];
-    }
-  }
-}
-
 // Subtract the window mean so a DC offset can't inflate the correlation at
 // every lag (realign()'s mean correlation — a raw sum of two offset windows
 // correlates at every lag). Message thread only.
@@ -925,6 +851,12 @@ void IRCabinet::prepare(double rate) {
   // size the scratch at the cap, 2 channels).
   wetScratch_[0] = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
   wetScratch_[1] = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
+  // processSlotInChunks chunk scratch (audio-thread exclusive — sized once
+  // here at the chunk cap, reused across chunks and blocks; see the member
+  // decl in IRCabinet.h).
+  chunkFeed_ = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
+  chunkHead_ = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
+  chunkTail_ = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
 
   // Phase delay line (the 0-3 ms "Phase Time", user-approved latency
   // exception m04652): size the circular buffer at the current rate + the
@@ -970,6 +902,94 @@ void IRCabinet::prepare(double rate) {
   }
   punchState_ = makePunchState(rate);
   punchScratch_ = juce::AudioBuffer<float>(2, kIrConvolverMaxBlockSize);
+}
+
+// audio thread: run one slot engine (head + optional tail) over `in`, writing
+// the wet to `out` (same channel count, 1 or 2). Chunked at
+// kIrConvolverMaxBlockSize so the host block promise can't inflate
+// per-callback cost (house CPU law). Mono input: JUCE's head runs the L
+// kernel; a stereo tail is fed the lane duplicated into both engine channels
+// (the tail's house contract — it reads in[c] for every engine channel) and
+// channel 0 is taken back. The chunk scratch (chunkFeed_/chunkHead_/
+// chunkTail_) is sized once in prepare() and reused across chunks and blocks
+// through non-owning views — no per-chunk heap allocation on the audio thread.
+void IRCabinet::processSlotInChunks(juce::dsp::Convolution& head,
+                                    BudgetConvolver* tail,
+                                    const juce::AudioBuffer<float>& in,
+                                    juce::AudioBuffer<float>& out, int n,
+                                    int ch, int engineCh) {
+  if (tail == nullptr) {
+    out.clear();
+    // Feed the engine at least its own channel count: a stereo JUCE engine
+    // cannot process a 1-channel block (it would drop the R OLA state and
+    // emit ~0), so a mono input is duplicated to 2 channels first. A mono
+    // engine given a 2-channel block applies its kernel to each channel
+    // (ConvolutionReverb's MonoIrBothChannels law). Mirrors conv feeding the
+    // full multi-channel buffer in-process.
+    const int ech = std::min(2, engineCh);  // 1 or 2
+    const int feedCh = std::max(ch, ech);
+    // Chunked at the cap so the feed stays in the prepare-sized chunkFeed_
+    // (2 x kIrConvolverMaxBlockSize) instead of a per-call n-sized buffer.
+    // processConvolverInChunks over a <= cap block is a single engine call,
+    // so the head sees exactly the same feed sequence (same sizes, data and
+    // order) as the old whole-block tmp + internal chunking.
+    for (int start = 0; start < n; start += kIrConvolverMaxBlockSize) {
+      const int c = std::min(kIrConvolverMaxBlockSize, n - start);
+      juce::AudioBuffer<float> feed(chunkFeed_.getArrayOfWritePointers(),
+                                    feedCh, c);
+      for (int fc = 0; fc < feedCh; ++fc)
+        feed.copyFrom(fc, 0, in.getReadPointer(std::min(fc, ch - 1)) + start, c);
+      juce::dsp::AudioBlock<float> blk(feed);
+      processConvolverInChunks(head, blk);
+      for (int cc = 0; cc < ch; ++cc)
+        out.copyFrom(cc, start, feed.getReadPointer(cc), c);
+    }
+    return;
+  }
+  constexpr int kChunk = kIrConvolverMaxBlockSize;
+  for (int start = 0; start < n; start += kChunk) {
+    const int c = std::min(kChunk, n - start);
+    if (ch >= 2) {
+      // chunkFeed_ = the preserved dry; chunkHead_/chunkTail_ are viewed over
+      // their first c samples (non-owning) so each engine sees exactly c.
+      chunkFeed_.copyFrom(0, 0, in.getReadPointer(0) + start, c);
+      chunkFeed_.copyFrom(1, 0, in.getReadPointer(1) + start, c);
+      juce::AudioBuffer<float> h(chunkHead_.getArrayOfWritePointers(), 2, c);
+      h.copyFrom(0, 0, chunkFeed_.getReadPointer(0), c);
+      h.copyFrom(1, 0, chunkFeed_.getReadPointer(1), c);
+      juce::dsp::AudioBlock<float> hblk(h);
+      head.process(juce::dsp::ProcessContextReplacing<float>(hblk));
+      juce::AudioBuffer<float> t(chunkTail_.getArrayOfWritePointers(), 2, c);
+      t.copyFrom(0, 0, chunkFeed_.getReadPointer(0), c);
+      t.copyFrom(1, 0, chunkFeed_.getReadPointer(1), c);
+      tail->process(t);
+      float* w0 = out.getWritePointer(0) + start;
+      float* w1 = out.getWritePointer(1) + start;
+      const float* hl = h.getReadPointer(0);
+      const float* hr = h.getReadPointer(1);
+      const float* tl = t.getReadPointer(0);
+      const float* tr = t.getReadPointer(1);
+      for (int i = 0; i < c; ++i) {
+        w0[i] = hl[i] + tl[i];
+        w1[i] = hr[i] + tr[i];
+      }
+    } else {
+      const float* dL = in.getReadPointer(0) + start;
+      juce::AudioBuffer<float> h(chunkHead_.getArrayOfWritePointers(), 1, c);
+      h.copyFrom(0, 0, dL, c);
+      juce::dsp::AudioBlock<float> hblk(h);
+      head.process(juce::dsp::ProcessContextReplacing<float>(hblk));
+      const int tch = std::max(1, tail->channels());
+      juce::AudioBuffer<float> t(chunkTail_.getArrayOfWritePointers(), tch, c);
+      for (int tc = 0; tc < tch; ++tc) t.copyFrom(tc, 0, dL, c);
+      tail->process(t);
+      const float* tl = t.getReadPointer(0);
+      float* w0 = out.getWritePointer(0) + start;
+      const float* hl = h.getReadPointer(0);
+      for (int i = 0; i < c; ++i)
+        w0[i] = hl[i] + tl[i];
+    }
+  }
 }
 
 void IRCabinet::process(juce::AudioBuffer<float>& buffer) {

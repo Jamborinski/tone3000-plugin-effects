@@ -35,9 +35,12 @@
 // House threading contract (same as ConvolutionReverb.h): loadBuffer /
 // setBlend / setSlotGain on the message thread under chainMutex; process()
 // on the audio thread reusing the prepare-sized scratch — the chunked
-// convolver feed allocates small per-chunk temporaries (the
-// ConvolutionReverb chunk-loop pattern), so this is NOT a zero-allocation
-// guarantee. A load builds the
+// convolver feed runs out of prepare-sized chunk members (chunkFeed_/
+// chunkHead_/chunkTail_), so it does NO per-chunk heap allocation (the
+// ConvolutionReverb chunk loop still allocates its own per-chunk h/t — a
+// known sibling, not ported here). The only audio-thread allocation left in
+// process() is the one-time defensive re-size when a host block exceeds the
+// scratch cap. A load builds the
 // NEXT slot engine completely on the message thread and swaps one
 // shared_ptr<State> under a critsection; the audio thread copies the
 // pointer then runs unlocked, so the replaced engine outlives the
@@ -420,6 +423,16 @@ class IRCabinet {
   // the slot's lastError (the previous engine keeps serving).
   std::shared_ptr<State> makeSlotState(SlotState& s) const;
 
+  // audio thread: run one slot engine (head + optional tail) over `in`,
+  // writing the wet to `out` (same channel count, 1 or 2), chunked at
+  // kIrConvolverMaxBlockSize. Reuses the prepare-sized chunkFeed_/
+  // chunkHead_/chunkTail_ scratch via non-owning views — no per-chunk heap
+  // allocation. See the .cpp for the feed law.
+  void processSlotInChunks(juce::dsp::Convolution& head, BudgetConvolver* tail,
+                           const juce::AudioBuffer<float>& in,
+                           juce::AudioBuffer<float>& out, int n, int ch,
+                           int engineCh);
+
   mutable juce::CriticalSection stateLock_;  // const getters may lock it
   SlotState slots_[kNumSlots];
 
@@ -444,6 +457,15 @@ class IRCabinet {
   // see process()). 2 channels so a stereo buffer's both sides are covered;
   // a mono buffer reads channel 0 only.
   juce::AudioBuffer<float> wetScratch_[kNumSlots];
+  // processSlotInChunks chunk scratch — AUDIO-THREAD EXCLUSIVE: only
+  // process() (the RT audio thread) reads/writes these; prepare() sizes them
+  // once at the chunk cap (2 x kIrConvolverMaxBlockSize) and they are reused
+  // across chunks and blocks through non-owning views, so the chunked
+  // convolver feed does no per-chunk heap allocation. chunkFeed_ is the
+  // input-chunk copy (the no-tail path's in-place feed; the stereo-tail
+  // path's preserved dry); chunkHead_/chunkTail_ are the two engines'
+  // in-place wet scratch (out = chunkHead_ + chunkTail_).
+  juce::AudioBuffer<float> chunkFeed_, chunkHead_, chunkTail_;
   // Per-slot phase delay line (the 0-3 ms "Phase Time", user-approved latency
   // exception m04652). The filtered wet is fed in, the delayed wet is read
   // out to phaseScratch_ in the blend loop.
