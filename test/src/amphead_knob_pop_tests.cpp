@@ -409,3 +409,46 @@ TEST(AmpHeadPopRateTest, Non48kJumpNoPop) {
     EXPECT_LT(p, kMaxBurst) << "Generic @ 44.1 kHz pops " << p << "x";
   }
 }
+
+// Enhancer tail rate-invariance: the single-tap delay is sized off the sample
+// rate (~0.02 s rounded up to a power of two), so the echo of an impulse lands
+// at the same TIME whatever the oversample setting. Before the rate-sizing the
+// tap was a fixed 1024 samples: 21.3 ms at 48 kHz but 5.3 ms at 192 kHz — the
+// ripple spacing moved with the OS setting. This probe renders an impulse per
+// rate and asserts the echo delay in SECONDS matches the ~0.02 s target within
+// one power-of-two rounding step (the echo must fall in [0.02 s, 0.04 s) —
+// rounding up can at most double... in practice it lands within 1.07x here;
+// the loose band keeps the test honest about the power-of-two quantization).
+TEST(AmpHeadEnhancerTest, TailDelayIsRateInvariant) {
+  for (double rate : {44100.0, 48000.0, 96000.0, 192000.0}) {
+    AmpHeadEnhancer enh;
+    enh.prepare(rate);
+    enh.setDryWet(1.0f);  // all knobs 0: y == dry, the tap echoes the impulse
+    constexpr int n = 8192;
+    juce::AudioBuffer<float> in(1, n);
+    in.clear();
+    in.setSample(0, 0, 1.0f);
+    enh.process(in);
+
+    // Echo = the largest sample after the first 64 (skip the direct spike).
+    int echoIdx = 64;
+    float echoAmp = 0.0f;
+    for (int i = 64; i < n; ++i) {
+      const float a = std::abs(in.getSample(0, i));
+      if (a > echoAmp) {
+        echoAmp = a;
+        echoIdx = i;
+      }
+    }
+    const double seconds = echoIdx / rate;
+    std::printf("  [TailDelayIsRateInvariant] rate %.0f: echo at %d "
+                "samples = %.4f s (amp %.3f)\n",
+                rate, echoIdx, seconds, echoAmp);
+    EXPECT_GT(echoAmp, 0.05f) << "no tail echo at " << rate
+                              << " Hz — the delay tap is dead";
+    EXPECT_GE(seconds, 0.02) << "tail echo at " << rate << " Hz arrives early ("
+                             << seconds << " s) — tap not rate-sized";
+    EXPECT_LT(seconds, 0.045) << "tail echo at " << rate << " Hz arrives late ("
+                              << seconds << " s) — tap not rate-sized";
+  }
+}

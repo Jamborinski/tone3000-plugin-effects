@@ -1,7 +1,31 @@
 #include "AmpHeadEnhancer.h"
 
+namespace {
+
+// Tail tap length in samples: ~0.02 s rounded UP to the next power of two
+// (so the ring-buffer index stays a cheap mask), clamped to a sane range that
+// the fixed kTailMaxSamples buffer always covers. Rounding up keeps the tap
+// at or above the 0.02 s target; the depth is fixed at kTailAmount, so a
+// slightly longer tap only shifts the ripple spacing — and rate-invariance is
+// the point: the ripple spectrum lands at the same frequencies whatever the
+// oversample setting is.
+int tailSamplesForRate(double sampleRate) noexcept {
+  constexpr int kMinTail = 256;
+  int n = static_cast<int>(0.02 * sampleRate);
+  if (n < kMinTail) n = kMinTail;
+  if (n > AmpHeadEnhancer::kTailMaxSamples) n = AmpHeadEnhancer::kTailMaxSamples;
+  // Next power of two >= n (n already >= 1).
+  int p = 1;
+  while (p < n) p <<= 1;
+  return juce::jmin(p, AmpHeadEnhancer::kTailMaxSamples);
+}
+
+}  // namespace
+
 void AmpHeadEnhancer::prepare(double newSampleRate) {
   sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+  const int tailSamples = tailSamplesForRate(sampleRate);
+  tailMask = tailSamples - 1;
   update();
   bodyShelf.resetState();
   thickBell.resetState();
@@ -41,7 +65,7 @@ void AmpHeadEnhancer::process(juce::AudioBuffer<float>& buffer) {
   const int numChannels = juce::jmin(buffer.getNumChannels(), 2);
   const float wet = dryWet;
   const float invWet = 1.0f - wet;
-  const int kTailMask = kTailSamples - 1;
+  const int mask = tailMask;
 
   for (int ch = 0; ch < numChannels; ++ch) {
     auto* data = buffer.getWritePointer(ch);
@@ -60,7 +84,7 @@ void AmpHeadEnhancer::process(juce::AudioBuffer<float>& buffer) {
         y = brillShelf.processSample(y, ch);
       const float t = tail[head];
       tail[head] = y;
-      head = (head + 1) & kTailMask;
+      head = (head + 1) & mask;
       y = y + kTailAmount * t;
       data[i] = dry * invWet + y * wet;
     }
