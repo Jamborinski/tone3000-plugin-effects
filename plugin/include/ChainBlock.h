@@ -3,6 +3,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
@@ -363,6 +364,238 @@ struct ChainBlock {
   // NAM-specific processing (runs at the chain rate; see ChainDomain.h)
   std::unique_ptr<NamEngine> namEngine;
   juce::LinearSmoothedValue<float> namNormalizationSmoother;
+
+  // ---- NAM baked latency / polarity (Q-F1; plugin/docs/model-latency.md
+  // follow-up #1) ----
+  // Measured once per load by the loader-thread sweep probe
+  // (NamEngine::runLatencyProbe, called from prepareBlockModelOffThread)
+  // and gated per the doc (NamEngine::latencyProbePassesGate: peakRatio
+  // >= 2 and lobeRatio >= 1.1). latencySamples is the GATED value the
+  // audio path consumes: zero (== nothing applied, the dry path renders
+  // bit-identically to an uncompensated chain) when the probe failed or
+  // the gate rejected it. polarityInverted flips the wet term's sign
+  // (exact negation) right after the model. The ratios ride along raw,
+  // for the load log and tests. Runtime-only, never serialized: the
+  // state blob is size-pinned (state_size_tests), and every load or
+  // restore re-derives these — a restore rebuilds the engine from the
+  // block's model cache, so the probe runs again there.
+  int latencySamples{0};
+  bool polarityInverted{false};
+  double latencyPeakRatio{0.0};
+  double latencyLobeRatio{0.0};
+  bool latencyAmbiguous{false};
+
+  // The dry delay line behind latencySamples: a ring of this block's dry
+  // input history that the Mix's dry term reads from, so dry and the
+  // model's baked-in delay stay aligned at any mix (below 100% Mix the
+  // unaligned dry combs against the late wet — the doc's follow-up #1).
+  // Layout: one row of `dryDelayRingCapacity` frames per channel,
+  // row 0 at [0, capacity), row 1 at [capacity, 2*capacity).
+  // Sized and (re)armed on the message/loader thread — the apply path and
+  // prepareChain — never on the audio path, which only reads and writes
+  // it: capacity spans the largest delay plus one chain-domain callback's
+  // feed span (plus 8), so a callback's feed can never clobber history
+  // its own reads need. dryDelayCurrent glides toward latencySamples at
+  // dryDelayGlideStep frames per frame (<= 1) so a mid-session measurement
+  // change (model swap) time-stretches the dry path across
+  // ~kSwitchFadeSeconds instead of stepping it (a step is a click); the
+  // glide is armed where the swap-fade handshake arms everything else,
+  // so a mid-session change always rides it. dryDelayFill counts frames
+  // fed since the line was primed and reads never reach past it: a fresh
+  // or re-primed line starts undelayed and slides up, continuous with the
+  // bypassed pass-through. dryDelayNeedsReprime is raised by
+  // processLane's skip branch (a skipped block's history goes stale) and
+  // by a channel-count change; the first processed callback re-primes.
+  std::vector<float> dryDelayRing;
+  size_t dryDelayRingCapacity{0};   // frames per channel row
+  size_t dryDelayWritePos{0};       // next write slot (mod capacity)
+  int dryDelayFill{0};              // frames fed since the last prime
+  float dryDelayCurrent{0.0f};      // gliding read delay (chain frames)
+  float dryDelayGlideStep{0.0f};    // delay change per frame toward the target
+  float dryDelayGlideSamples{0.0f}; // frames a glide spans (armed with the rate)
+  int dryDelayFedChannels{0};       // channel count the ring was fed with
+  bool dryDelayNeedsReprime{true};
+
+  /** Signed per-frame delay change that spans (latencySamples -
+      dryDelayCurrent) over the armed glide window, clamped to <= 1 frame
+      per frame so the read delay never runs ahead of the frames fed
+      (dryDelayFill). Message/loader thread and the re-prime path only. */
+  float armDryDelayGlideStep() const {
+    const float delta = static_cast<float>(latencySamples) - dryDelayCurrent;
+    if (delta == 0.0f || dryDelayGlideSamples <= 0.0f)
+      return 0.0f;
+    return juce::jlimit(-1.0f, 1.0f, delta / dryDelayGlideSamples);
+  }
+
+  /** (Re)arm the dry delay line for a (re)applied measurement. Called on
+      the message/loader thread under chainMutex — the ring is heap and the
+      audio path must never allocate. `carryHistory` keeps the warm ring
+      when the block was already processing this measurement's predecessor
+      (a model swap): the glide then starts from the outgoing delay and
+      the preserved history instead of re-priming from zero. `laneBlockFrames`
+      is the chain-domain block size the ring must span one callback of.
+      A gated-out or absent measurement (latency == 0) with nothing to
+      carry retires the line's duty: latencySamples reads 0 and the RT
+      stage's gate stays false once the glide-down finishes. */
+  void reprepareDryDelayLine(int latency, bool carryHistory, int laneBlockFrames,
+                             double chainRate) {
+    latencySamples = latency;
+    dryDelayGlideSamples = static_cast<float>(kSwitchFadeSeconds * chainRate);
+    const int carryDelay = carryHistory ? static_cast<int>(std::ceil(dryDelayCurrent)) : 0;
+    const size_t needed = static_cast<size_t>(juce::jmax(latency, carryDelay)) +
+                          static_cast<size_t>(juce::jmax(1, laneBlockFrames)) + 8;
+    if (dryDelayRingCapacity < needed) {
+      std::vector<float> next(needed * 2, 0.0f);
+      if (carryHistory && !dryDelayRing.empty()) {
+        // Preserve the most recent history (the glide's starting point and
+        // the reads around it) into the new ring's tail; the next write
+        // slot becomes 0.
+        const size_t h = juce::jmin(dryDelayRingCapacity, needed);
+        const size_t wOld = dryDelayWritePos;
+        for (size_t j = 0; j < h; ++j) {
+          const size_t src =
+              (wOld + dryDelayRingCapacity - h + j) % dryDelayRingCapacity;
+          const size_t dst = needed - h + j; // position within a row
+          next[dst] = dryDelayRing[src];
+          next[needed + dst] = dryDelayRing[dryDelayRingCapacity + src];
+        }
+        dryDelayFill = juce::jmin(dryDelayFill, static_cast<int>(h));
+      } else {
+        dryDelayCurrent = 0.0f;
+        dryDelayFill = 0;
+        dryDelayFedChannels = 0;
+      }
+      dryDelayRing = std::move(next);
+      dryDelayRingCapacity = needed;
+      dryDelayWritePos = 0;
+    } else if (!carryHistory) {
+      // Fresh prime on an already-large-enough ring: zero it and restart
+      // from undelayed (the reads stay inside dryDelayFill until it slides
+      // up, so the zeroed region is never heard).
+      std::fill(dryDelayRing.begin(), dryDelayRing.end(), 0.0f);
+      dryDelayCurrent = 0.0f;
+      dryDelayFill = 0;
+      dryDelayWritePos = 0;
+      dryDelayFedChannels = 0;
+    }
+    // carryHistory on a large-enough ring keeps everything as it is.
+    dryDelayGlideStep = armDryDelayGlideStep();
+  }
+
+  /** Retire the line (a NAM measurement no longer applies: a type swap
+      away from NAM, or the compensation seam off): frees the ring, and
+      the RT stage's gate then costs one false branch. */
+  void retireDryDelayLine() {
+    latencySamples = 0;
+    polarityInverted = false;
+    latencyPeakRatio = 0.0;
+    latencyLobeRatio = 0.0;
+    latencyAmbiguous = false;
+    dryDelayRing.clear();
+    dryDelayRing.shrink_to_fit();
+    dryDelayRingCapacity = 0;
+    dryDelayWritePos = 0;
+    dryDelayFill = 0;
+    dryDelayCurrent = 0.0f;
+    dryDelayGlideStep = 0.0f;
+    dryDelayFedChannels = 0;
+    dryDelayNeedsReprime = true;
+  }
+
+  /** Audio thread: replace `dry` (this block's dry copy in processLane) in
+      place with the version delayed by the measured baked latency, so the
+      Mix below blends dry against the late wet in phase instead of into a
+      comb. Feed-then-read: the callback's frames go into the ring first,
+      so a read at delay d takes both this callback's frames (i >= d) and
+      history (i < d) from one place; the capacity invariant (>= d + n)
+      keeps the feed from clobbering the history its own reads need, and
+      d <= dryDelayFill keeps reads out of the never-fed region. With the
+      glide settled (the common case) this is one gather per sample per
+      channel; during a glide it is a two-tap linear interpolation that
+      lands exactly on integer taps whenever the fraction is zero. */
+  void processDryLatency(juce::AudioBuffer<float>& dry, int numChannels, int numSamples) {
+    if (dryDelayNeedsReprime || numChannels != dryDelayFedChannels) {
+      // History from before a skip gap (or fed with another channel count)
+      // is stale: restart undelayed and glide back up — continuous with
+      // the pass-through the block just came from.
+      dryDelayNeedsReprime = false;
+      dryDelayFill = 0;
+      dryDelayCurrent = 0.0f;
+      dryDelayGlideStep = armDryDelayGlideStep();
+    }
+    const size_t capacity = dryDelayRingCapacity;
+    if (capacity == 0 || numSamples <= 0)
+      return; // defensive: no line armed
+
+    // Feed (two-segment copies span the wrap).
+    const size_t w = dryDelayWritePos;
+    const size_t first = juce::jmin<size_t>(static_cast<size_t>(numSamples), capacity - w);
+    for (int ch = 0; ch < numChannels; ++ch) {
+      const float* src = dry.getReadPointer(ch);
+      float* row = dryDelayRing.data() + static_cast<size_t>(ch) * capacity;
+      std::copy(src, src + first, row + w);
+      if (numSamples > first)
+        std::copy(src + first, src + numSamples, row);
+    }
+    dryDelayWritePos = (w + static_cast<size_t>(numSamples)) % capacity;
+    dryDelayFill = juce::jmin(dryDelayFill + numSamples, static_cast<int>(capacity));
+    dryDelayFedChannels = numChannels;
+
+    // Read back, delayed.
+    const float latencyF = static_cast<float>(latencySamples);
+    const float capacityF = static_cast<float>(capacity);
+    const float wF = static_cast<float>(w);
+    float d = dryDelayCurrent;
+    const float step = dryDelayGlideStep;
+    float* outL = dry.getWritePointer(0);
+    float* outR = numChannels > 1 ? dry.getWritePointer(1) : nullptr;
+    const float* row0 = dryDelayRing.data();
+    const float* row1 = numChannels > 1 ? row0 + capacity : nullptr;
+
+    if (step == 0.0f && d == latencyF) {
+      // Settled: integer delay, one gather per sample.
+      for (int i = 0; i < numSamples; ++i) {
+        long pos = static_cast<long>(w) + i - latencySamples;
+        if (pos < 0)
+          pos += static_cast<long>(capacity);
+        else if (pos >= static_cast<long>(capacity))
+          pos -= static_cast<long>(capacity);
+        const size_t p = static_cast<size_t>(pos);
+        outL[i] = row0[p];
+        if (outR != nullptr)
+          outR[i] = row1[p];
+      }
+    } else {
+      // Gliding: fractional read delay, two-tap interpolation. Clamping on
+      // arrival zeroes the step so the next callback takes the settled
+      // path; d stays <= dryDelayFill throughout (both start together and
+      // the step is clamped to <= 1 frame per fed frame).
+      for (int i = 0; i < numSamples; ++i) {
+        d += step;
+        if ((step > 0.0f && d >= latencyF) || (step < 0.0f && d <= latencyF)) {
+          d = latencyF;
+          dryDelayGlideStep = 0.0f;
+        }
+        float pos = wF + static_cast<float>(i) - d;
+        if (pos < 0.0f)
+          pos += capacityF;
+        else if (pos >= capacityF)
+          pos -= capacityF;
+        const int i0 = static_cast<int>(pos);
+        const float frac = pos - static_cast<float>(i0);
+        int i1 = i0 + 1;
+        if (i1 == static_cast<int>(capacity))
+          i1 = 0;
+        const float a0 = row0[i0];
+        outL[i] = a0 + (row0[i1] - a0) * frac;
+        if (outR != nullptr) {
+          const float b0 = row1[i0];
+          outR[i] = b0 + (row1[i1] - b0) * frac;
+        }
+      }
+    }
+    dryDelayCurrent = d;
+  }
 
   // IR-specific processing.
   // convolverMono: IR channel 0 loaded with Stereo::no; applies the same (left) kernel to

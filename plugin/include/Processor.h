@@ -615,6 +615,33 @@ public:
   // the getChainState drain's retryable-state contract can be pinned.
   void flagBlockRtProcessingFailedForTesting(const std::string& blockId);
 
+  // Q-F1 test seams (nam_baked_latency_tests.cpp). The probe override
+  // replaces the baked-latency measurement of every NAM load prepared
+  // while it is set (std::nullopt clears it; the real probe runs again).
+  // Message thread only, set BEFORE the loads are queued: the loader
+  // thread reads it once per prepare, and the load queue's mutex carries
+  // the happens-before. The compensation flag gates what the apply path
+  // stores from the probe; false reproduces the pre-Q-F1 audio path
+  // (nothing applied), which the bit-identity tests compare against.
+  void setNamLatencyProbeOverrideForTesting(std::optional<NamEngine::LatencyProbe> probe) {
+    namLatencyProbeOverrideForTesting = std::move(probe);
+  }
+  void setNamLatencyCompensationForTesting(bool enabled) {
+    namLatencyCompensationForTesting.store(enabled);
+  }
+
+  /** What a block's load derived from the baked-latency probe: the gated
+      values the audio path consumes (latencySamples, polarityInverted)
+      plus the raw gate diagnostics. Test-only read under chainMutex. */
+  struct NamBlockLatencyInfo {
+    int latencySamples = 0;
+    bool polarityInverted = false;
+    double peakRatio = 0.0;
+    double lobeRatio = 0.0;
+    bool ambiguous = false;
+  };
+  NamBlockLatencyInfo getNamBlockLatencyInfoForTesting(const std::string& blockId);
+
   // Tuner: enabled by the UI while the tuner screen is visible. Reads the raw
   // (pre-gain, pre-gate) input so gating never starves the pitch detector.
   // Closing the tuner also clears the mute, so the output can't stay silenced
@@ -734,6 +761,12 @@ private:
     int preparedIrBlockSize = 0;
 
     std::unique_ptr<NamEngine> namEngine;
+
+    // Q-F1 baked-latency probe result (NAM loads only; see
+    // prepareBlockModelOffThread and plugin/docs/model-latency.md follow-up
+    // #1). Raw measurement; the apply path gates it
+    // (NamEngine::latencyProbePassesGate) before anything reaches the block.
+    NamEngine::LatencyProbe latencyProbe;
 
     std::unique_ptr<juce::dsp::Convolution> convolverMono;
     std::unique_ptr<juce::dsp::Convolution> convolverStereo;
@@ -1356,10 +1389,24 @@ private:
   // Boundary latency in host samples (0 at a 48k host). Constant per host
   // rate; chain edits never change reported latency.
   int chainBoundaryLatency = 0;
-  // Reports boundary + pitch shift latency to the host. Message thread:
-  // prepareToPlay, and the pitch power / window parameter changes (the
-  // only runtime latency edges).
+  // Q-F1: the NAM baked-latency probe override for tests (see the public
+  // seam above); nullopt runs the real probe on every NAM load.
+  std::optional<NamEngine::LatencyProbe> namLatencyProbeOverrideForTesting;
+  // Q-F1: when false, the apply path stores nothing from the probe
+  // (latencySamples stays 0, no polarity flip) — the pre-Q-F1 audio path.
+  std::atomic<bool> namLatencyCompensationForTesting{true};
+  // Reports boundary + pitch shift + NAM baked latency to the host.
+  // Message thread: prepareToPlay, pitch power / window parameter changes,
+  // and every model apply (the block term moves only when a load lands or
+  // the chain re-prepares — the measurement is taken once per load).
   void updateLatency();
+  // Sum of the loaded, enabled NAM blocks' baked latencies (chain-domain
+  // samples) along the longest signal path: Head -> one side -> Tail (the
+  // stereo sides run in parallel, so the slower side decides; a mono chain
+  // reads only the Left lane). Over-reports only for an unbranched stereo
+  // Head, whose blocks don't process. Takes chainMutex itself; callers
+  // must not hold it.
+  int namBakedLatencyChainSamples();
   // Second channel handed to the boundary when the host buffer is mono (the
   // boundary is a fixed 2-channel container). Silent in mono chain mode;
   // with stereo chains it becomes the Right lane's working channel: fed a

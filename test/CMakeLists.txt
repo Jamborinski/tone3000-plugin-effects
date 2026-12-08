@@ -104,6 +104,7 @@ target_sources(DspTests PRIVATE
     src/tierb_lane2_harness.cpp
     src/reverb_fast_math_tests.cpp
     src/nam_block_size_tests.cpp
+    src/nam_baked_latency_tests.cpp
     src/nam_normalize_tests.cpp
     src/nam_planar_tests.cpp
     src/outgain_tests.cpp

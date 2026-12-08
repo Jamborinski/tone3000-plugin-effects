@@ -445,9 +445,10 @@ void TONE3000Processor::handleAsyncUpdate() {
   // took over: engine teardown is too heavy to run under the lock.
 }
 
-// Message thread. Boundary plus a powered pitch shifter's window; read from
-// the parameters, not the audio thread's engine, so a change is reported
-// exactly once and the report doesn't depend on a callback having run.
+// Message thread. Boundary, a powered pitch shifter's window, and the NAM
+// baked latency (Q-F1); read from the parameters and block state, not the
+// audio thread's engine, so a change is reported exactly once and the
+// report doesn't depend on a callback having run.
 void TONE3000Processor::updateLatency() {
   int latency = chainBoundaryLatency;
   if (paramRefs.pitchEnabled->load() >= 0.5f) {
@@ -456,7 +457,41 @@ void TONE3000Processor::updateLatency() {
     latency += PitchShift::latencySamples(
         window, hostSampleRate.load(std::memory_order_relaxed));
   }
+  // Q-F1: each loaded NAM block delays its dry share to the model's
+  // baked-in latency (ChainBlock::latencySamples), so the block's output
+  // as a whole is that late at any mix. The measurement is taken once per
+  // load on the loader thread, so the term is stable per block config —
+  // it moves only when a load lands or the chain re-prepares (the apply
+  // path wakes us through triggerAsyncUpdate). Chain-domain frames ->
+  // host samples at the live rates.
+  latency += std::lround(namBakedLatencyChainSamples() *
+                         hostSampleRate.load(std::memory_order_relaxed) /
+                         chainSampleRate());
   setLatencySamples(latency);  // no-op (no host notification) when unchanged
+}
+
+// Message thread; takes chainMutex itself (callers never hold it: see
+// updateLatency's call sites). The longest signal path through the rig:
+// Head -> one side -> Tail. The stereo sides process in parallel, so the
+// slower side decides; a mono chain reads only the Left lane. Over-reports
+// only for an unbranched stereo Head, whose blocks don't process — the
+// benign direction (the host delays everything else against us, never the
+// other way round).
+int TONE3000Processor::namBakedLatencyChainSamples() {
+  int laneSum[kNumLanes] = {0, 0, 0, 0};
+  {
+    juce::ScopedLock lock(chainMutex);
+    for (int s = 0; s < kNumLanes; ++s)
+      for (const auto& block : lanes[s])
+        if (block != nullptr && block->loaded && block->enabled &&
+            isNamLikeBlock(block->type))
+          laneSum[s] += block->latencySamples;
+  }
+  const int sides = stereoEnabled.load(std::memory_order_relaxed)
+                        ? std::max(laneSum[laneIndex(ChainSide::Left)],
+                                   laneSum[laneIndex(ChainSide::Right)])
+                        : laneSum[laneIndex(ChainSide::Left)];
+  return laneSum[laneIndex(ChainSide::Head)] + sides + laneSum[laneIndex(ChainSide::Tail)];
 }
 
 // Message thread. Re-rates the whole chain domain after an osEnabled/osFactor
@@ -690,6 +725,14 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
   block.wetFadeGain.setCurrentAndTargetValue(block.enabled ? 1.0f : 0.0f);
   block.swapWetMuteGain.reset(chainRate, kSwitchFadeSeconds);
   block.swapWetMuteGain.setCurrentAndTargetValue(1.0f);
+
+  // Q-F1: keep an armed dry delay line's capacity in step with the
+  // chain-domain block size (the ring must span the glide delay plus one
+  // callback's feed span). No-op for blocks without a live measurement;
+  // warm history is preserved and the glide re-armed at the new rate.
+  if (isNamLikeBlock(block.type) && block.loaded &&
+      (block.latencySamples > 0 || block.dryDelayCurrent > 0.0f))
+    block.reprepareDryDelayLine(block.latencySamples, true, domainBlockSize, chainRate);
 
   // Per-block rate-dependent engines (EQ, spectrum analyzer, built-in
   // effects) funnel through the shared chain-rate helper so the block-
@@ -1300,6 +1343,10 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->spectrum.pushSamples(buffer.getReadPointer(0),
                                     numChannels > 1 ? buffer.getReadPointer(1) : nullptr,
                                     numSamples, rtDualMono);
+      // Q-F1: the dry delay line's history predates this gap; the first
+      // processed callback re-primes (glide up from undelayed — continuous
+      // with the pass-through the block just came from).
+      block->dryDelayNeedsReprime = true;
       continue;
     }
 
@@ -1459,6 +1506,18 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         // nests: it only runs in mono chain mode, which has no lane fork).
         // Null = instances run serially on this thread.
         block->namEngine->process(buffer, rtPhasePool, rtDualMono);
+
+        // Q-F1 baked polarity (plugin/docs/model-latency.md): about half
+        // the catalog reads polarity-inverted at the correlation peak;
+        // when the gated probe says so, flip the wet term's sign right
+        // here — an exact negation ahead of the normalization and the post
+        // chain, so everything downstream sees the corrected polarity.
+        // With the flag false this is one not-taken branch: bit-identical.
+        if (block->polarityInverted) {
+          buffer.applyGain(0, 0, numSamples, -1.0f);
+          if (numChannels > 1)
+            buffer.applyGain(1, 0, numSamples, -1.0f);
+        }
 
         // Post-model gain: calibrated hand-off OR loudness normalization,
         // never both; they have contradictory goals (reproduce the capture
@@ -1678,6 +1737,18 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
     if (block->type != ChainBlockType::NAM_AMP && !block->eq.isPre() && block->eq.isActive()) {
       block->eq.process(buffer);
     }
+
+    // Q-F1: delay this block's dry share by the model's baked-in latency,
+    // so the output stage below blends dry against the late wet in phase
+    // instead of into a comb (plugin/docs/model-latency.md follow-up #1).
+    // Placed after every processing branch: a NAM engine throw restores
+    // `buffer` from the still-undelayed dryScratch. For blocks without a
+    // live measurement the gate is one false branch; a settled line costs
+    // one gather per sample per channel.
+    if (isNamLikeBlock(block->type) &&
+        (block->latencySamples > 0 || block->dryDelayCurrent != 0.0f ||
+         block->dryDelayGlideStep != 0.0f))
+      block->processDryLatency(dryScratch, numChannels, numSamples);
 
     // Per-block output stage: blend the wet signal with dry, then apply Out
     // Gain (centered at 0.5 == unity, ±24 dB) to the combined result. The

@@ -1533,6 +1533,24 @@ void TONE3000Processor::flagBlockRtProcessingFailedForTesting(const std::string&
   }
 }
 
+// Test seam (see the declaration): what a block's load derived from the
+// baked-latency probe — the gated values the audio path consumes plus the
+// raw gate diagnostics. findBlockById takes no lock of its own, so the
+// ScopedLock here is the only one (no recursion).
+TONE3000Processor::NamBlockLatencyInfo TONE3000Processor::getNamBlockLatencyInfoForTesting(
+    const std::string& blockId) {
+  NamBlockLatencyInfo info;
+  juce::ScopedLock lock(chainMutex);
+  if (ChainBlock* block = findBlockById(blockId)) {
+    info.latencySamples = block->latencySamples;
+    info.polarityInverted = block->polarityInverted;
+    info.peakRatio = block->latencyPeakRatio;
+    info.lobeRatio = block->latencyLobeRatio;
+    info.ambiguous = block->latencyAmbiguous;
+  }
+  return info;
+}
+
 void TONE3000Processor::loadToneInBackground(const std::string& blockId, int firstModelId,
                                              const juce::String& modelUrl,
                                              const juce::String& modelName, ChainBlockType type) {

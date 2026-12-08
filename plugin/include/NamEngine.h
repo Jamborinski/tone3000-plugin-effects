@@ -114,6 +114,41 @@ public:
       process(). */
   bool runOutputSanityCheck();
 
+  /** Result of the baked-latency probe (Q-F1; see
+      plugin/docs/model-latency.md follow-up #1). Every lag value is in
+      CHAIN-domain samples at the rate the probe ran at — the unit the dry
+      delay line that consumes the measurement works in. */
+  struct LatencyProbe {
+    bool measured = false;     // probe ran and the correlation is usable
+    int latencySamples = 0;    // integer lag at the correlation peak
+    bool inverted = false;     // output polarity is flipped vs. the input
+    double peakRatio = 0.0;    // |peak| / largest |peak| more than 1 ms away
+    double lobeRatio = 0.0;    // |peak| / largest lobe within 1 ms
+    bool ambiguous = false;    // lobeRatio < lobeTolerance (1.1 per the doc)
+  };
+
+  /** The doc's application gate: a measurement is applied only when it is
+      unambiguous and sharp. plugin/docs/model-latency.md: the plugin
+      rejects peakRatio < 2 ("flat" signals: no usable peak), and the
+      lobe tolerance of 1.1 (≈ 0.8 dB) rejects peaks whose near neighbor
+      could be the true one. A gated-out probe applies NOTHING — no dry
+      delay, no polarity flip — which is the safe direction: an unmeasured
+      model renders exactly as it did before Q-F1. */
+  static bool latencyProbePassesGate(const LatencyProbe& probe) {
+    return probe.measured && probe.peakRatio >= 2.0 && !probe.ambiguous;
+  }
+
+  /** Load-time baked-latency probe (Q-F1; plugin/docs/model-latency.md).
+      Feeds the doc's linear-sweep capture through this engine's own
+      process() path — chain rate, phase interleaving and all — and
+      reports the lag and polarity at the correlation peak, so the
+      measurement lands in chain-domain samples, the unit the dry delay
+      line consumes. Leaves every instance reset and prewarmed exactly as
+      prepare() left it (the capture dirties them like the sanity burst
+      does). Loader thread only; not RT-safe (the capture allocates).
+      Costs ~5,300 inference samples plus the correlation, once per load. */
+  LatencyProbe runLatencyProbe(double chainSampleRate);
+
   /** Test-only seam: process() takes a single-phase early-out (see the
       method's comment); this flag forces the generic phase-walk path even
       on a one-phase engine so a test can pin the early-out bit-identical to

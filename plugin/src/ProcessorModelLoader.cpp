@@ -1003,6 +1003,29 @@ TONE3000Processor::PreparedBlockModel TONE3000Processor::prepareBlockModelOffThr
         return out;
       }
 
+      // Q-F1 (plugin/docs/model-latency.md follow-up #1): measure the
+      // model's baked-in latency and polarity once per load, on this thread.
+      // The sweep costs ~5,300 inference samples plus the correlation — a
+      // small fraction of a second of audio against a load that already
+      // downloads, builds and prewarms the model — and the probe leaves the
+      // engine reset exactly as the sanity check did. The result rides along
+      // raw on `out`; the apply path gates it (peakRatio >= 2, lobeRatio >=
+      // 1.1) and only then lets anything reach the block, so a failed or
+      // gated-out probe changes nothing audible.
+      NamEngine::LatencyProbe latencyProbe;
+      if (namLatencyProbeOverrideForTesting.has_value())
+        latencyProbe = *namLatencyProbeOverrideForTesting;
+      else
+        latencyProbe = engine->runLatencyProbe(chainSampleRate());
+      out.latencyProbe = latencyProbe;
+      if (NamEngine::latencyProbePassesGate(latencyProbe) && latencyProbe.latencySamples > 0)
+        juce::Logger::writeToLog("[ModelLoader] NAM baked latency: " +
+                                 juce::String(latencyProbe.latencySamples) +
+                                 " chain-domain samples" +
+                                 (latencyProbe.inverted ? ", polarity inverted" : "") +
+                                 " (peakRatio " + juce::String(latencyProbe.peakRatio, 1) +
+                                 ", lobeRatio " + juce::String(latencyProbe.lobeRatio, 2) + ")");
+
       out.namEngine = std::move(engine);
       juce::Logger::writeToLog(
           "[ModelLoader] NAM model prepared, model sample rate: " +
@@ -1363,12 +1386,24 @@ void TONE3000Processor::applyPreparedModelToChainBlock(ChainBlock& block, ChainB
   // Loaded state is part of what getChainState reports, so any outcome here
   // must wake up the UI's revision-gated poll.
   bumpChainRevision();
+  // ... and so must the host-PDC report: every outcome can move a NAM
+  // block's baked-latency term (updateLatency takes chainMutex itself, so
+  // it reads the state this apply settles on; handleAsyncUpdate is
+  // idempotent, so the extra wake-up costs nothing).
+  triggerAsyncUpdate();
 
   // Whatever the outcome, this load attempt is over. Clearing the fade flag
   // lets the audio thread ramp the wet mix back up when there is something
   // to hear. Remember the fade's shape first; it decides how the new
   // engine fades in below.
   const bool muteWetSwap = block.swapFadePending.load() && block.swapMuteWet.load();
+  // Q-F1: capture the outgoing dry-delay state before this apply
+  // overwrites it. A block that was already processing a measured latency
+  // keeps its warm ring and glides from the outgoing delay (the swap-fade
+  // handshake has the wet path silent by the time we run; the glide rides
+  // kSwitchFadeSeconds either way). Anything else re-primes from zero.
+  const bool carryDryDelay =
+      block.loaded && isNamLikeBlock(block.type) && block.latencySamples > 0;
   block.modelLoading = false;
   block.swapFadePending.store(false);
   block.swapFadeDone.store(false);
@@ -1464,6 +1499,23 @@ void TONE3000Processor::applyPreparedModelToChainBlock(ChainBlock& block, ChainB
 
     block.namNormalizationSmoother.reset(chainSampleRate(), 0.05f);
     block.namNormalizationSmoother.setCurrentAndTargetValue(1.0f);
+
+    // Q-F1: adopt this load's baked-latency measurement (plugin/docs/
+    // model-latency.md follow-up #1). The doc's gate decides what the
+    // audio path sees: a gated-out or failed probe stores latencySamples 0
+    // and no polarity flip — the dry path then renders bit-identically to
+    // an uncompensated chain. The dry delay line is sized and its glide
+    // armed here, on the loader thread under chainMutex; the audio path
+    // only ever reads and writes the ring, never allocates it.
+    const bool namLatencyGate = namLatencyCompensationForTesting.load() &&
+                                NamEngine::latencyProbePassesGate(prepared.latencyProbe);
+    block.latencyPeakRatio = prepared.latencyProbe.peakRatio;
+    block.latencyLobeRatio = prepared.latencyProbe.lobeRatio;
+    block.latencyAmbiguous = prepared.latencyProbe.ambiguous;
+    block.polarityInverted = namLatencyGate && prepared.latencyProbe.inverted;
+    block.reprepareDryDelayLine(namLatencyGate ? prepared.latencyProbe.latencySamples : 0,
+                                carryDryDelay, chainDomainBlockSize(), chainSampleRate());
+
     block.loaded = true;
     block.loadFailed = false;
 
@@ -1506,6 +1558,11 @@ void TONE3000Processor::applyPreparedModelToChainBlock(ChainBlock& block, ChainB
     block.irNormalizationGainLinear = prepared.irNormalizationGainLinear;
     block.irNormalizationSmoother.reset(chainSampleRate(), 0.05f);
     block.irNormalizationSmoother.setCurrentAndTargetValue(block.irNormalizationGainLinear);
+
+    // Q-F1: the block left the NAM family — retire any dry delay line a
+    // previous NAM load armed (frees the ring; the RT stage's gate then
+    // costs one false branch).
+    block.retireDryDelayLine();
 
     block.loaded = true;
     block.loadFailed = false;

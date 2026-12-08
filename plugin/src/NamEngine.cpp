@@ -1,4 +1,8 @@
 #include "NamEngine.h"
+// The vendored baked-latency measurement (plugin/docs/model-latency.md).
+// Header-only, namespace namlat; the loader-thread probe below is its only
+// in-tree consumer.
+#include "../docs/model-latency/nam_latency.h"
 #include "NAM/slimmable.h"
 #include "RtWorkerPool.h"
 #include "StageProfiler.h"
@@ -131,6 +135,53 @@ bool NamEngine::runOutputSanityCheck() {
   // from the same clean prewarmed state an ungated load would.
   resetInstancesToPreparedState();
   return allFinite;
+}
+
+NamEngine::LatencyProbe NamEngine::runLatencyProbe(double chainRate) {
+  if (!isPrepared)
+    throw std::runtime_error("NamEngine::runLatencyProbe called before prepare()");
+
+  // The doc's linear-sweep recipe (plugin/docs/model-latency.md): 100 ms of
+  // -20 dBFS sweep through the engine's own process() path, cross-correlated
+  // against the excitation. cfg.sampleRate is the CHAIN rate, so the lag the
+  // probe reports is in chain-domain samples — the unit the dry delay line
+  // consumes — at any oversampling factor. Everything else stays at the
+  // header's catalog-validated defaults (blockSize 256, +-10 ms window,
+  // lobeTolerance 1.1); warmupSeconds stays 0 because prepare()'s prewarm
+  // already ran the instances, same as for the sanity burst.
+  namlat::Config cfg;
+  cfg.sampleRate = chainRate;
+
+  // The header's own recommendation when only one analyzer is wanted: the
+  // time-domain cross-correlation of the sweep (99.8% catalog agreement vs.
+  // 97.9% for GCC-PHAT; the sweep is white, so the correlation IS the
+  // model's small-signal impulse response).
+  juce::AudioBuffer<float> capture(1, cfg.blockSize);
+  const namlat::Result result = namlat::measureTimeDomain(
+      [&](const double* in, double* out, int n) {
+        float* dst = capture.getWritePointer(0);
+        for (int i = 0; i < n; ++i)
+          dst[i] = static_cast<float>(in[i]);
+        // Mono, no pool: voice 0 only (every voice is the same model, and
+        // the probe runs on the loader thread where forking is pointless).
+        process(capture, nullptr, false);
+        for (int i = 0; i < n; ++i)
+          out[i] = static_cast<double>(dst[i]);
+      },
+      cfg);
+
+  // The capture dirtied every instance's history; hand them back exactly as
+  // prepare() left them (win or lose), like runOutputSanityCheck.
+  resetInstancesToPreparedState();
+
+  LatencyProbe probe;
+  probe.measured = result.ok;
+  probe.latencySamples = result.latencySamples;
+  probe.inverted = result.inverted;
+  probe.peakRatio = result.peakRatio;
+  probe.lobeRatio = result.lobeRatio;
+  probe.ambiguous = result.ambiguous;
+  return probe;
 }
 
 void NamEngine::setSlimmableSize(double val) {
