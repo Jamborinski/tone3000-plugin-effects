@@ -987,6 +987,22 @@ TONE3000Processor::PreparedBlockModel TONE3000Processor::prepareBlockModelOffThr
       engine->setSlimmableSize(namSlimSize);
       engine->prepare(domainBlockSize);
 
+      // Post-load output sanity gate: the guards above catch models that
+      // fail to build, but a parseable-yet-corrupt one (truncated base64,
+      // wrong-length weight stream that nam::get_dsp tolerates) prepares
+      // and prewarms fine and then renders non-finite samples on the audio
+      // thread, where nothing checks — the NaN would propagate invisibly.
+      // Run the deterministic burst through every (voice, phase) instance
+      // here, on the loader thread; a non-finite output fails the load into
+      // the same retryable state as a corrupt file (success stays false →
+      // the apply path arms loadFailed + retry).
+      if (!engine->runOutputSanityCheck()) {
+        juce::Logger::writeToLog(
+            "[ModelLoader] Failed to load NAM model: non-finite engine output on the "
+            "post-load sanity burst");
+        return out;
+      }
+
       out.namEngine = std::move(engine);
       juce::Logger::writeToLog(
           "[ModelLoader] NAM model prepared, model sample rate: " +

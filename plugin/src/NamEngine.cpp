@@ -3,6 +3,7 @@
 #include "RtWorkerPool.h"
 #include "StageProfiler.h"
 #include <atomic>
+#include <cmath>
 #include <stdexcept>
 
 NamEngine::NamEngine(std::vector<std::unique_ptr<nam::DSP>> modelInstances, int factor,
@@ -60,6 +61,18 @@ void NamEngine::prepare(int newMaxBlockSize) {
   phaseFrames.assign(static_cast<size_t>(phases), 0);
   phaseOffset = 0;
 
+  resetInstancesToPreparedState();
+
+  isPrepared = true;
+}
+
+// The exact per-instance state prepare() leaves behind: a fresh reset +
+// prewarm at the prepared size, then the slimmable tier re-applied. Shared
+// by prepare() and runOutputSanityCheck() (which dirties the instances with
+// its burst and must hand them back clean).
+void NamEngine::resetInstancesToPreparedState() {
+  const size_t perPhaseCapacity =
+      static_cast<size_t>(maxBlockSize) / static_cast<size_t>(phases) + 1;
   for (auto& instance : instances) {
     instance->ResetAndPrewarm(
         instanceSampleRate(), juce::jmin(static_cast<int>(perPhaseCapacity), kMaxInstanceBlockSize));
@@ -71,8 +84,53 @@ void NamEngine::prepare(int newMaxBlockSize) {
     if (auto* slimmable = dynamic_cast<nam::SlimmableModel*>(instance.get()))
       slimmable->SetSlimmableSize(requestedSlimmableSize);
   }
+}
 
-  isPrepared = true;
+bool NamEngine::runOutputSanityCheck() {
+  if (!isPrepared || maxBlockSize < 1) {
+    throw std::runtime_error("NamEngine must be prepared before processing");
+  }
+
+  // Deterministic burst: 128 samples of silence, then 128 held at +0.5 DC.
+  // A step rather than more silence: a truncated/wrong-length weight stream
+  // can render finite garbage on a steady input and only blow up on a
+  // transition, and the gate's verdict is finiteness either way. 256 samples
+  // is one instance block; it is fed in slices no larger than the size the
+  // instances were prepared for (the same discipline process() follows), so
+  // this never exercises a model's oversized-call resize path.
+  constexpr int kBurstSamples = 256;
+  const size_t perPhaseCapacity =
+      static_cast<size_t>(maxBlockSize) / static_cast<size_t>(phases) + 1;
+  const int preparedSize = juce::jmin(static_cast<int>(perPhaseCapacity), kMaxInstanceBlockSize);
+
+  std::vector<NAM_SAMPLE> input(kBurstSamples, 0.0);
+  for (int i = kBurstSamples / 2; i < kBurstSamples; ++i)
+    input[static_cast<size_t>(i)] = 0.5;
+  std::vector<NAM_SAMPLE> output(kBurstSamples, 0.0);
+
+  bool allFinite = true;
+  for (auto& instance : instances) {
+    for (int offset = 0; offset < kBurstSamples; offset += preparedSize) {
+      const int frames = juce::jmin(preparedSize, kBurstSamples - offset);
+      NAM_SAMPLE* inputPtrs[] = {input.data() + offset};
+      NAM_SAMPLE* outputPtrs[] = {output.data() + offset};
+      instance->process(inputPtrs, outputPtrs, frames);
+    }
+    for (NAM_SAMPLE sample : output) {
+      if (!std::isfinite(sample)) {
+        allFinite = false;
+        break;
+      }
+    }
+    if (!allFinite)
+      break;
+  }
+
+  // The burst dirtied every instance's history; hand them back exactly as
+  // prepare() left them (win or lose) so a passing engine starts live audio
+  // from the same clean prewarmed state an ungated load would.
+  resetInstancesToPreparedState();
+  return allFinite;
 }
 
 void NamEngine::setSlimmableSize(double val) {
@@ -82,6 +140,58 @@ void NamEngine::setSlimmableSize(double val) {
   for (auto& instance : instances) {
     if (auto* slimmable = dynamic_cast<nam::SlimmableModel*>(instance.get()))
       slimmable->SetSlimmableSize(requestedSlimmableSize);
+  }
+}
+
+// Fork the (voice, phase) jobs across the pool, or run them serially. Both
+// process() paths funnel through here so the fork geometry has one copy (see
+// the header comment): each job touches only its own instance and buffers, so
+// any schedule produces the same bits as the serial loop below. Exceptions
+// can't cross threads, so a job traps its own and the joiner rethrows once
+// all jobs are done; the caller's RT failure handling (disable the block,
+// log off-thread) works exactly as for a serial throw.
+void NamEngine::runSlotJobs(int jobCount, const int* framesByJob, RtWorkerPool* pool) {
+  if (pool != nullptr && jobCount > 1) {
+    struct SlotJob {
+      nam::DSP* model;
+      NAM_SAMPLE* input;
+      NAM_SAMPLE* output;
+      int frames;
+      std::atomic<bool>* failed;
+    };
+    std::atomic<bool> jobFailed{false};
+    jassert(jobCount <= RtWorkerPool::kMaxJobs);  // enforced by the constructor
+    SlotJob jobs[RtWorkerPool::kMaxJobs];
+    void* ctxs[RtWorkerPool::kMaxJobs];
+    for (int job = 0; job < jobCount; ++job) {
+      const auto slot = static_cast<size_t>(job);
+      jobs[job] = {instances[slot].get(), slotInputs[slot].data(), slotOutputs[slot].data(),
+                   framesByJob[job], &jobFailed};
+      ctxs[job] = &jobs[job];
+    }
+    pool->forkJoin(
+        [](void* ctx) {
+          auto& j = *static_cast<SlotJob*>(ctx);
+          if (j.frames <= 0)
+            return;
+          T3K_PROFILE_STAGE("NamPhase");
+          try {
+            processInSlices(*j.model, j.input, j.output, j.frames);
+          } catch (...) {
+            j.failed->store(true, std::memory_order_release);
+          }
+        },
+        ctxs, jobCount);
+    if (jobFailed.load(std::memory_order_acquire))
+      throw std::runtime_error("NAM phase processing failed");
+  } else {
+    for (int job = 0; job < jobCount; ++job) {
+      const int frames = framesByJob[job];
+      if (frames <= 0)
+        continue;
+      const auto slot = static_cast<size_t>(job);
+      processInSlices(*instances[slot], slotInputs[slot].data(), slotOutputs[slot].data(), frames);
+    }
   }
 }
 
@@ -102,6 +212,21 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
   const int activeVoices = (dualMono && voices > 1 && numChannels > 1) ? 2 : 1;
   const int jobCount = activeVoices * phases;
 
+  // Single-phase early-out: the default rig (oversampling off, mono chain)
+  // is the hottest path in the plugin, and with one phase the generic
+  // per-sample bookkeeping cannot change a single output bit — the phase
+  // walk degenerates (phaseOffset is pinned to 0 because (0 + chunk) % 1 ==
+  // 0, slotIndex(v, 0) == v, every frame lands in the voice's one slot in
+  // order), so the deinterleave/reinterleave reduce to straight slot fills
+  // and the phaseFrames/frames/phase-wrap work is skipped entirely. Same
+  // static_cast<double>/<float> conversions, same slot order, same
+  // processInSlices calls as the generic path: bit-identical by
+  // construction, pinned against it by
+  // NamEngineTest.SinglePhaseEarlyOutMatchesGenericWalk (the test-only
+  // setter forces the generic branch on a one-phase engine). One load and
+  // branch per process() call, nothing per sample.
+  const bool singlePhaseWalk = (phases == 1) && !forceGenericPhaseWalkForTesting;
+
   // NAM models are mono: each active voice processes its own channel.
   // Buffers larger than the prepared size are run in prepared-size slices
   // (models stream statefully, so slicing is exact); throwing here would
@@ -109,6 +234,36 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
   // actual block size.
   for (int offset = 0; offset < numSamples; offset += maxBlockSize) {
     const int chunk = juce::jmin(maxBlockSize, numSamples - offset);
+
+    if (singlePhaseWalk) {
+      // Deinterleave == straight float → double slot fills (the
+      // compiler-vectorizable form of the generic path's phase walk).
+      for (int v = 0; v < activeVoices; ++v) {
+        const float* channel = buffer.getReadPointer(v) + offset;
+        double* slot = slotInputs[static_cast<size_t>(v)].data();
+        for (int i = 0; i < chunk; ++i)
+          slot[static_cast<size_t>(i)] = static_cast<double>(channel[i]);
+      }
+
+      // Every active job carries the whole chunk; phaseFrames would hold
+      // exactly these counts.
+      int framesByJob[RtWorkerPool::kMaxJobs];
+      for (int job = 0; job < jobCount; ++job)
+        framesByJob[job] = chunk;
+      runSlotJobs(jobCount, framesByJob, pool);
+
+      // Reinterleave == straight double → float slot copies.
+      for (int v = 0; v < activeVoices; ++v) {
+        float* channel = buffer.getWritePointer(v) + offset;
+        const double* slot = slotOutputs[static_cast<size_t>(v)].data();
+        for (int i = 0; i < chunk; ++i)
+          channel[static_cast<size_t>(i)] = static_cast<float>(slot[static_cast<size_t>(i)]);
+      }
+
+      // phaseOffset needs no update: (0 + chunk) % 1 == 0 is exactly what
+      // the generic walk's bookkeeping would leave behind.
+      continue;
+    }
 
     // Deinterleave each active channel into its voice's per-phase streams
     // (single phase = one stream = a straight copy). This doubles as the
@@ -130,61 +285,11 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
           phaseFrames[static_cast<size_t>(p)] = frames[p];
     }
 
-    if (pool != nullptr && jobCount > 1) {
-      // Fork every (voice, phase) job across the pool (see the header
-      // comment): each job touches only its own instance and buffers, so
-      // any schedule produces the same bits as the serial loop below.
-      // Exceptions can't cross threads, so a job traps its own and the
-      // joiner rethrows once all jobs are done; the caller's RT failure
-      // handling (disable the block, log off-thread) works exactly as for
-      // a serial throw.
-      struct SlotJob {
-        nam::DSP* model;
-        NAM_SAMPLE* input;
-        NAM_SAMPLE* output;
-        int frames;
-        std::atomic<bool>* failed;
-      };
-      std::atomic<bool> jobFailed{false};
-      jassert(jobCount <= RtWorkerPool::kMaxJobs);  // enforced by the constructor
-      SlotJob jobs[RtWorkerPool::kMaxJobs];
-      void* ctxs[RtWorkerPool::kMaxJobs];
-      for (int v = 0; v < activeVoices; ++v) {
-        for (int p = 0; p < phases; ++p) {
-          const int job = slotIndex(v, p);
-          const auto slot = static_cast<size_t>(job);
-          jobs[job] = {instances[slot].get(), slotInputs[slot].data(), slotOutputs[slot].data(),
-                       phaseFrames[static_cast<size_t>(p)], &jobFailed};
-          ctxs[job] = &jobs[job];
-        }
-      }
-      pool->forkJoin(
-          [](void* ctx) {
-            auto& j = *static_cast<SlotJob*>(ctx);
-            if (j.frames <= 0)
-              return;
-            T3K_PROFILE_STAGE("NamPhase");
-            try {
-              processInSlices(*j.model, j.input, j.output, j.frames);
-            } catch (...) {
-              j.failed->store(true, std::memory_order_release);
-            }
-          },
-          ctxs, jobCount);
-      if (jobFailed.load(std::memory_order_acquire))
-        throw std::runtime_error("NAM phase processing failed");
-    } else {
-      for (int v = 0; v < activeVoices; ++v) {
-        for (int p = 0; p < phases; ++p) {
-          const int frames = phaseFrames[static_cast<size_t>(p)];
-          if (frames <= 0)
-            continue;
-          const auto slot = static_cast<size_t>(slotIndex(v, p));
-          processInSlices(*instances[slot], slotInputs[slot].data(), slotOutputs[slot].data(),
-                          frames);
-        }
-      }
-    }
+    int framesByJob[RtWorkerPool::kMaxJobs];
+    for (int v = 0; v < activeVoices; ++v)
+      for (int p = 0; p < phases; ++p)
+        framesByJob[static_cast<size_t>(slotIndex(v, p))] = phaseFrames[static_cast<size_t>(p)];
+    runSlotJobs(jobCount, framesByJob, pool);
 
     // Reinterleave each voice back onto its channel (and convert to float).
     for (int v = 0; v < activeVoices; ++v) {

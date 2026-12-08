@@ -98,6 +98,30 @@ public:
       largest per-call frame count (the chain-domain block size). */
   void prepare(int maxBlockSize);
 
+  /** Post-load output sanity gate. Pushes a short deterministic burst
+      (256 samples: silence, then a held DC step) through EVERY (voice,
+      phase) instance and returns false if any output sample is non-finite.
+      The malformed-shape and null-DSP guards in the loader catch models
+      that fail to build, but a parseable-yet-corrupt one (truncated base64,
+      wrong-length weight stream that nam::get_dsp tolerates) builds and
+      prewarms fine and then renders NaN/Inf on the audio thread, where
+      nothing checks — the NaN would propagate invisibly. Call this on the
+      loader thread right after prepare(), before the engine is handed to a
+      block; a false result must route into the load-failure path. Leaves
+      every instance reset and prewarmed exactly as prepare() left it, win
+      or lose, so a passing engine starts live audio from a clean state.
+      Not RT-safe (the burst and the reset allocate); never call it from
+      process(). */
+  bool runOutputSanityCheck();
+
+  /** Test-only seam: process() takes a single-phase early-out (see the
+      method's comment); this flag forces the generic phase-walk path even
+      on a one-phase engine so a test can pin the early-out bit-identical to
+      it (NamEngineTest.SinglePhaseEarlyOutMatchesGenericWalk). Production
+      never sets it; the check is one load-and-branch per process() call,
+      not per sample. */
+  void setForceGenericPhaseWalkForTesting(bool force) { forceGenericPhaseWalkForTesting = force; }
+
   /** Process a chain-domain buffer in place. Default: channel 0 through
       voice 0, fanned out to channel 1 if present. With `dualMono` set on a
       two-voice engine and a stereo buffer, channel 1 goes through voice 1
@@ -163,6 +187,18 @@ private:
     return kChainBaseSampleRate * oversampleFactor / static_cast<double>(phases);
   }
 
+  /** Reset every instance to the exact state prepare() leaves it in (fresh
+      ResetAndPrewarm at the prepared size + slimmable tier re-applied).
+      Shared by prepare() and runOutputSanityCheck(), which dirties the
+      instances with its burst and must hand them back clean. */
+  void resetInstancesToPreparedState();
+
+  /** Fork the (voice, phase) jobs across `pool`, or run them serially.
+      `framesByJob[job]` is the frame count for slot `job` (slot order ==
+      job order == slotIndex). Both process() paths funnel through here so
+      the fork geometry has one copy. */
+  void runSlotJobs(int jobCount, const int* framesByJob, RtWorkerPool* pool);
+
   std::vector<std::unique_ptr<nam::DSP>> instances;
   int oversampleFactor = 1;
   int voices = 1;
@@ -188,4 +224,8 @@ private:
   int maxBlockSize = 0;
 
   double requestedSlimmableSize{1.0};
+
+  // Test-only (see setForceGenericPhaseWalkForTesting); always false in
+  // production builds that never call the setter.
+  bool forceGenericPhaseWalkForTesting = false;
 };

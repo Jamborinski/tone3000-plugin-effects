@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -600,7 +601,163 @@ TEST(NamEngineAliasingTest, OversamplingReducesRealAmpAliasing) {
   std::printf("  real amp: folded harmonics vs fundamental at factor 1: %+.1f dB, factor 8: "
               "%+.1f dB (%.1f dB reduction)\n",
               alias1, alias8, alias1 - alias8);
-  EXPECT_LT(alias8, alias1 - 10.0) << "8x oversampling should cut real-amp aliasing by >10 dB";
+    EXPECT_LT(alias8, alias1 - 10.0) << "8x oversampling should cut real-amp aliasing by >10 dB";
+}
+
+// Single-phase early-out (see NamEngine::process): with one phase per voice
+// the phase walk degenerates — phaseOffset stays 0, slotIndex(v, 0) == v, and
+// every frame lands in the voice's one slot in order — so the engine takes a
+// straight-fill fast path. It must be BIT-identical to the generic walk (same
+// conversions, same slot order, same processInSlices calls), not merely
+// close: any drift in the straight fills shows up as a sample mismatch.
+// The test-only setter forces the generic branch on the same one-phase
+// geometry so the comparison is early-out vs. the real production code.
+TEST_P(NamEngineTest, SinglePhaseEarlyOutMatchesGenericWalk) {
+  // The default rig's shape: oversampling off → one phase, the hottest path
+  // in the plugin. Ugly geometry on purpose: chunk 313 (not divisible by the
+  // prepared 256, so the internal defensive slicing runs) over 8 chunks.
+  const int chunk = 313, chunks = 8, total = chunk * chunks;
+  const auto in = makeNoise(total, 77001, 0.5f);
+
+  auto render = [&](bool forceGeneric) {
+    auto engine = makeNamEngine(testFile(GetParam().file), /*oversampleFactor=*/1,
+                                /*instanceCount=*/1);
+    engine->prepare(256);
+    engine->setForceGenericPhaseWalkForTesting(forceGeneric);
+    std::vector<float> out(in.begin(), in.end());
+    for (int off = 0; off < total; off += chunk) {
+      float* ptr = out.data() + off;
+      juce::AudioBuffer<float> view(&ptr, 1, chunk);
+      engine->process(view);
+    }
+    return out;
+  };
+
+  const auto earlyOut = render(false);
+  const auto generic = render(true);
+  for (int i = 0; i < total; ++i)
+    ASSERT_EQ(earlyOut[static_cast<size_t>(i)], generic[static_cast<size_t>(i)]) << "at " << i;
+}
+
+// Same bit-identity pin for the two-voice single-phase shape: both channels
+// through the early-out (serial and pool-forked, jobCount == 2) vs. the
+// forced generic walk.
+TEST_P(NamEngineTest, SinglePhaseDualMonoEarlyOutMatchesGenericWalk) {
+  RtWorkerPool pool;
+  pool.start(kFs, 512);
+
+  const int chunk = 313, chunks = 8, total = chunk * chunks;
+  const auto inL = makeNoise(total, 77101, 0.5f);
+  const auto inR = makeNoise(total, 77102, 0.5f);
+
+  auto render = [&](bool forceGeneric, RtWorkerPool* forkPool) {
+    auto engine = makeNamEngine(testFile(GetParam().file), /*oversampleFactor=*/1,
+                                /*instanceCount=*/1, /*voices=*/2);
+    engine->prepare(256);
+    engine->setForceGenericPhaseWalkForTesting(forceGeneric);
+    std::vector<float> l(inL.begin(), inL.end()), r(inR.begin(), inR.end());
+    for (int off = 0; off < total; off += chunk) {
+      float* ptrs[2] = {l.data() + off, r.data() + off};
+      juce::AudioBuffer<float> view(ptrs, 2, chunk);
+      engine->process(view, forkPool, /*dualMono=*/true);
+    }
+    return std::make_pair(std::move(l), std::move(r));
+  };
+
+  const auto fastSerial = render(false, nullptr);
+  const auto genericSerial = render(true, nullptr);
+  const auto fastForked = render(false, &pool);
+  const auto genericForked = render(true, &pool);
+  for (int i = 0; i < total; ++i) {
+    const auto iCast = static_cast<size_t>(i);
+    ASSERT_EQ(fastSerial.first[iCast], genericSerial.first[iCast]) << "left serial at " << i;
+    ASSERT_EQ(fastSerial.second[iCast], genericSerial.second[iCast]) << "right serial at " << i;
+    ASSERT_EQ(fastForked.first[iCast], genericForked.first[iCast]) << "left forked at " << i;
+    ASSERT_EQ(fastForked.second[iCast], genericForked.second[iCast]) << "right forked at " << i;
+  }
+}
+
+// Post-load output sanity gate (see NamEngine::runOutputSanityCheck): the
+// loader's shape guards catch models that fail to build, but a
+// parseable-yet-corrupt one (truncated base64, a wrong-length weight stream
+// nam::get_dsp tolerates) builds and prewarms fine and then renders
+// non-finite samples on the audio thread, where nothing checks. NaNOutputDsp
+// stands in for that corruption; a healthy instance is the base nam::DSP,
+// whose default process copies input to output (always finite).
+class NaNOutputDsp : public nam::DSP {
+public:
+  NaNOutputDsp() : nam::DSP(1, 1, 48000.0) {}
+  void process(NAM_SAMPLE** /*input*/, NAM_SAMPLE** output, const int numFrames) override {
+    for (int i = 0; i < numFrames; ++i)
+      output[0][i] = std::numeric_limits<NAM_SAMPLE>::quiet_NaN();
+  }
+};
+
+TEST(NamEngineSanityGateTest, RejectsNonFiniteOutput) {
+  {
+    SCOPED_TRACE("single corrupt instance");
+    std::vector<std::unique_ptr<nam::DSP>> instances;
+    instances.push_back(std::make_unique<NaNOutputDsp>());
+    NamEngine engine(std::move(instances), /*oversampleFactor=*/1, /*voices=*/1);
+    engine.prepare(512);
+    EXPECT_FALSE(engine.runOutputSanityCheck());
+  }
+  {
+    SCOPED_TRACE("corrupt instance behind a healthy one");
+    std::vector<std::unique_ptr<nam::DSP>> instances;
+    instances.push_back(std::make_unique<nam::DSP>(1, 1, 48000.0));
+    instances.push_back(std::make_unique<NaNOutputDsp>());
+    NamEngine engine(std::move(instances), /*oversampleFactor=*/2, /*voices=*/1);
+    engine.prepare(512);
+    EXPECT_FALSE(engine.runOutputSanityCheck()) << "one bad slot poisons the load";
+  }
+  {
+    SCOPED_TRACE("all-finite engine passes");
+    std::vector<std::unique_ptr<nam::DSP>> instances;
+    instances.push_back(std::make_unique<nam::DSP>(1, 1, 48000.0));
+    instances.push_back(std::make_unique<nam::DSP>(1, 1, 48000.0));
+    NamEngine engine(std::move(instances), /*oversampleFactor=*/2, /*voices=*/1);
+    engine.prepare(512);
+    EXPECT_TRUE(engine.runOutputSanityCheck());
+  }
+}
+
+// The gate must hand the instances back exactly as prepare() left them:
+// a passing engine's first live render is bit-identical to an engine that
+// never saw the burst — otherwise the gate would silently change the sound
+// of every model that passes it.
+TEST_P(NamEngineTest, OutputSanityCheckPassesAndLeavesEnginePristine) {
+  const char* file = GetParam().file;
+  const int total = 2048;
+  const auto in = makeNoise(total, 78001, 0.5f);
+
+  auto render = [&](int factor, int instanceCount, bool runGate) {
+    auto engine = makeNamEngine(testFile(file), factor, instanceCount);
+    engine->prepare(512);
+    if (runGate)
+      EXPECT_TRUE(engine->runOutputSanityCheck()) << "a real capture must pass the gate";
+    juce::AudioBuffer<float> buffer(1, total);
+    buffer.copyFrom(0, 0, in.data(), total);
+    engine->process(buffer);
+    return std::vector<float>(buffer.getReadPointer(0), buffer.getReadPointer(0) + total);
+  };
+
+  {
+    SCOPED_TRACE("one instance, one burst slice");
+    const auto plain = render(1, 1, false);
+    const auto gated = render(1, 1, true);
+    for (int i = 0; i < total; ++i)
+      ASSERT_EQ(plain[static_cast<size_t>(i)], gated[static_cast<size_t>(i)]) << "at " << i;
+  }
+  {
+    // Four phase instances prepared for 129 frames: the 256-sample burst
+    // feeds in 129+127 slices and every instance must come back prewarmed.
+    SCOPED_TRACE("four phase instances, sliced burst");
+    const auto plain = render(4, 4, false);
+    const auto gated = render(4, 4, true);
+    for (int i = 0; i < total; ++i)
+      ASSERT_EQ(plain[static_cast<size_t>(i)], gated[static_cast<size_t>(i)]) << "at " << i;
+  }
 }
 
 // IR convolution (real IR files)
