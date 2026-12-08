@@ -46,7 +46,7 @@ jobs:
           # macOS universal: build arm64 + x86_64 separately (sccache-friendly),
           # then lipo into one artefact tree before packaging.
           - name: macOS Universal
-            runs-on: macos-14
+            runs-on: macos-15
             os: macos
             arch: universal
           - name: Windows x64
@@ -212,14 +212,15 @@ jobs:
       # sccache key; cold cache pays ~2× compile once, warm cache hits both.
       - name: Build plugin (macOS arm64)
         if: matrix.os == 'macos'
-        run: cmake --build build-arm64 --config ${{ env.BUILD_TYPE }} --parallel
+        run: cmake --build build-arm64 --config ${{ env.BUILD_TYPE }} --parallel $(sysctl -n hw.ncpu)
 
       - name: Build plugin (macOS x86_64)
         if: matrix.os == 'macos'
-        run: cmake --build build-x86_64 --config ${{ env.BUILD_TYPE }} --parallel
+        run: cmake --build build-x86_64 --config ${{ env.BUILD_TYPE }} --parallel $(sysctl -n hw.ncpu)
 
       # The default build already compiles DspTests (registered with ctest),
-      # so running the suite costs seconds. macOS runs the native arm64 build.
+      # so running the suite costs seconds. macOS runs both slices: arm64
+      # natively, and x86_64 under Rosetta since it has its own NAM kernels.
       - name: Run DSP tests (Linux / Windows)
         if: matrix.os != 'macos'
         run: ctest --test-dir build/test --output-on-failure
@@ -227,6 +228,12 @@ jobs:
       - name: Run DSP tests (macOS)
         if: matrix.os == 'macos'
         run: ctest --test-dir build-arm64/test --output-on-failure
+
+      - name: Run DSP tests (macOS x86_64)
+        if: matrix.os == 'macos'
+        run: |
+          arch -x86_64 /usr/bin/true 2>/dev/null || softwareupdate --install-rosetta --agree-to-license
+          ctest --test-dir build-x86_64/test --output-on-failure
 
       # The native UI's pure-logic unit tests (plugin/ui/testbed/SelfTests.cpp:
       # parsers, wrapping, OAuth/PKCE, token refresh, the connection gate).
@@ -538,7 +545,7 @@ jobs:
   # launchers, so this job builds cold.
   ios-simulator:
     name: iOS Simulator
-    runs-on: macos-14
+    runs-on: macos-15
     environment: builds
     env:
       T3K_PUBLISHABLE_KEY: ${{ secrets.T3K_PUBLISHABLE_KEY }}

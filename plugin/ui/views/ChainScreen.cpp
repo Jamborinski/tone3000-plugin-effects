@@ -58,10 +58,7 @@ void ChainScreen::openDetail(const std::string& blockId) {
   };
   detail_->onSwap = [this](const std::string& id) {
     // The swap keeps the block id; the detail id stays saved for the return.
-    const auto& state = services_.chain.state();
-    const bool right = state.chainRight && std::any_of(state.chainRight->begin(), state.chainRight->end(),
-                                                       [&](const ChainItem& b) { return b.blockId == id; });
-    if (onSelectTone) onSelectTone(right ? ChainSide::right : ChainSide::left, id);
+    if (onSelectTone) onSelectTone(services_.chain.state().sideOf(id).value_or(ChainSide::left), id);
   };
   addAndMakeVisible(*detail_);
   // The takeover hides BOTH views; closeDetail restores the one the user
@@ -71,9 +68,18 @@ void ChainScreen::openDetail(const std::string& blockId) {
   resized();
 }
 
+bool ChainScreen::back() {
+  if (!detail_) return false;
+  detail_->onBack();
+  return true;
+}
+
 void ChainScreen::closeDetail() {
   services_.prefs.session.erase(UiPrefs::kDetailBlockId);
   if (!detail_) return;
+  // The keyboard was in the card: back to the tile it was opened from.
+  const bool focusInside = detail_->hasKeyboardFocus(true);
+  const auto blockId = detail_->blockId();
   detail_.reset();
   // The container (not just its children) must be visible for the view the
   // user was in — a visible empty container would swallow gallery clicks and
@@ -101,6 +107,7 @@ void ChainScreen::setView(bool nodeView) {
   }
   node_.setNodeView(nodeView);
   resized();
+  if (focusInside) gallery_.focusTile(blockId);
 }
 
 void ChainScreen::returnToGallery() {

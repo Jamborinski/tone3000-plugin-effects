@@ -1,5 +1,5 @@
 // Dropdown row: optional icon + 14px label, rounded hover fill (AccountMenu.tsx
-// and TileMenu.tsx share this look).
+// and TileMenu.tsx share this look), or a lone glyph (the routing menu).
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -38,6 +38,9 @@ public:
   MenuRow(const juce::String& label, const char* svg, Metrics metrics = kDropdown);
 
   void setLabelColour(juce::Colour colour);
+  // Show this glyph (a CustomIcons.h constant) alone, centred, in place of
+  // the icon and label. The label stays the row's accessible name.
+  void setGlyph(const char* svg);
   void setDisabledLook(bool disabled);
   // A submenu marker (a ">" chevron at the row's right edge) for rows that
   // open a nested menu instead of acting (the add-tile's category headers).
@@ -71,7 +74,7 @@ protected:
 private:
   juce::String label_;
   std::optional<Icon> icon_;
-  const char* svg_ = nullptr;
+  const char* glyph_ = nullptr;
   Metrics metrics_;
   juce::Colour labelColour_;
   bool disabledLook_ = false;

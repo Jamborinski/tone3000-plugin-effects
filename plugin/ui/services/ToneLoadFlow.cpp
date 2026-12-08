@@ -1,11 +1,13 @@
 #include "ToneLoadFlow.h"
 
 #include <utility>
+#include "core/Help.h"
 
 namespace t3k::ui {
 
-ToneLoadFlow::ToneLoadFlow(ChainStore& chain, ConnectionGate& connection, ToneSession& session)
-    : chain_(chain), connection_(connection), session_(session) {
+ToneLoadFlow::ToneLoadFlow(ChainStore& chain, ConnectionGate& connection, ToneSession& session,
+                           ToneAudition& audition)
+    : chain_(chain), connection_(connection), session_(session), audition_(audition) {
   session_.onToneSelected = [this](const Tone& tone) { toneSelected(tone); };
 }
 
@@ -17,14 +19,14 @@ void ToneLoadFlow::select(ChainSide side, const std::string& targetId) {
   else addModel(side, targetId);
 }
 
-// Add: remember the clicked insert slot, then open the browser. The active
-// side goes to native state as the fallback for when the slot id goes stale,
+// Add: remember the clicked insert slot, then open the browser. The slot's
+// lane goes to native state as the fallback for when the slot id goes stale,
 // e.g. undone away mid-flow.
 void ToneLoadFlow::addModel(ChainSide side, const std::string& insertBlockId) {
   connection_.requireConnection([this, side, insertBlockId] {
     pendingSwapId_.clear();
     pendingInsertId_ = insertBlockId;
-    if (chain_.state().stereoEnabled) chain_.setActiveSide(side);
+    if (chain_.state().severalLanes()) chain_.setActiveSide(side);
     if (onShowBrowser) onShowBrowser(true);
   });
 }
@@ -43,9 +45,13 @@ void ToneLoadFlow::swapBlock(const std::string& blockId) {
 // at the remembered insert slot.
 void ToneLoadFlow::toneSelected(const Tone& tone) {
   if (tone.models.empty()) {
+    help::announce("Could not load " + tone.title + ": no compatible models.");
     DBG("Tone has no models");
     return;
   }
+  // Another tone was auditioning: the chain goes back first, so the pick
+  // lands on the target as it was.
+  audition_.stop();
   // Consume the pending targets up front so they can never leak into a
   // later selection. (Each flow clears the other's before starting.)
   const auto swapId = std::exchange(pendingSwapId_, {});
@@ -57,12 +63,27 @@ void ToneLoadFlow::toneSelected(const Tone& tone) {
     if (chain_.swapTone(swapId, toneJson)) return;
     DBG("Swap target no longer exists; adding tone as a new block");
   }
-  if (chain_.loadTone(toneJson, insertId).empty()) DBG("Failed to load tone");
+  if (chain_.loadTone(toneJson, insertId).empty())
+    help::announce("Could not add " + tone.title + " to the signal chain.");
 }
 
 void ToneLoadFlow::clearPendingTargets() {
+  audition_.stop();
   pendingSwapId_.clear();
   pendingInsertId_.clear();
+}
+
+void ToneLoadFlow::toggleAudition(const Tone& tone) {
+  if (audition_.status(tone.id) != ToneAudition::Status::off) audition_.stop();
+  else audition_.start(tone, pendingSwapId_.empty() ? pendingInsertId_ : pendingSwapId_);
+}
+
+bool ToneLoadFlow::pickAuditioned(const Tone& tone) {
+  if (!audition_.keep(tone.id)) return false;
+  pendingSwapId_.clear();
+  pendingInsertId_.clear();
+  if (onShowBrowser) onShowBrowser(false);
+  return true;
 }
 
 }  // namespace t3k::ui

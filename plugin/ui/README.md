@@ -32,6 +32,30 @@ $UI --selftest                               # unit tests: pure logic + the focu
 $UI --bench [--seconds 10] [--json out.json] [phase…]   # CPU / memory under load (--list for the phases)
 ```
 
+### Accessibility tests
+
+Accessibility checks live with the other UI tests in
+[`testbed/SelfTests.cpp`](testbed/SelfTests.cpp). The suites cover control
+names, roles and keyboard actions, focus policy, presets, dialogs, chain
+controls, audio settings and settings navigation. They run through
+`UiTestbed --selftest` and the `UiSelfTests` CTest entry.
+
+To run just the accessibility suites in a Windows Release build:
+
+```powershell
+$env:T3K_UI_TEST_FILTER = 'accessibility'
+& ./build/plugin/ui/testbed/UiTestbed_artefacts/Release/UiTestbed.exe --selftest
+Remove-Item Env:T3K_UI_TEST_FILTER
+```
+
+Use `Dialog accessibility` for just the dialog regressions, or `Focus policy`
+and `Settings keyboard` for the related keyboard suites. GUI tests need an
+unlocked desktop and may bring test windows to the foreground.
+
+Actual screen-reader speech and host focus handoff also need manual testing.
+See [`testbed/accessibility.md`](testbed/accessibility.md) for the retained
+NVDA, REAPER and standalone dialog procedure and its opt-in launcher.
+
 ### Measuring load
 
 `--bench` runs the UI under a realistic load, one phase at a time. Each phase
@@ -194,6 +218,13 @@ from (`port of KnobControl.tsx`); that is lineage, recorded in
   rest (Tab from nothing, Escape / press elsewhere blur). Decorative
   components call `setAccessible(false)`; status that only paints elsewhere
   goes through `help::announce()`. See native-ui.md §5.8a.
+- **Wheel.** A knob takes the wheel over its face (not the label). A forward
+  turn raises the value; one click moves what one arrow key moves, and Shift
+  divides by 8. A wheel burst belongs to whatever was under the pointer when
+  it began, so a pan that slides a knob under a stationary pointer does not
+  edit it; a control that takes the wheel claims the burst
+  (`DragScroller::claimWheelBurst`) and passes up what is not its own. Rules
+  in native-ui.md §5.13.
 - **Pixels.** New or changed visuals get a scenario (an entry in
   `testbed/fixtures/scenarios.json`) and a matching drive in `Scenarios.cpp`
   if it needs one. The before/after capture diff is the acceptance test;
@@ -297,6 +328,23 @@ their 1x height and widen to fill two columns, and go three-up once three
 fit at the default width (`browser-zoom-wide`, `browser-zoom-three-up`,
 `browser-zoom-menu`; a scenario's `zoom` sizes the testbed window).
 
+- Auditioning: a card's play button (`PlayButton`) plays the tone's first
+  model in the chain, at the slot or block the browser was opened for, so
+  it is heard through the rest of the rig before it is chosen. The button
+  sits in the corner of the artwork, spins while the tone loads and turns
+  to stop while it plays, and the card's edge carries the gallery tiles' live
+  energy glow off the auditioning block's output meter. Stopping it, starting another, picking a
+  different card or leaving the browser puts the chain back; picking the
+  card that is playing keeps the tone as it plays. `ToneAudition`
+  (`services/`) is the flow and the one place the views ask what is
+  auditioning; `ToneLoadFlow` holds the target and ties it to the pick
+  (`toggleAudition`, `pickAuditioned`). The processor does the work
+  (`beginAudition` / `commitAudition` / `cancelAudition`): the auditioning
+  tone is an ordinary block in its lane, named by the chain state's
+  `auditionBlockId`, but every chain snapshot (DAW state, presets, undo)
+  keeps storing what it stands in for, so an audition is never saved and
+  becomes one undo step only when it is kept. DSP-tested in
+  `test/src/audition_tests.cpp`.
 - `BrowserState` (`services/`, one per editor) is what the screen keeps
   between visits: the `ToneQuery`, whether the filter row is unfolded, the
   page and the page's results (flagged when they are the signed-out
@@ -318,7 +366,8 @@ fit at the default width (`browser-zoom-wide`, `browser-zoom-three-up`,
   divider, then verified, the profile chip (the user's avatar alone until a
   profile is picked) and the gear chips. A chip holding a value shows it
   with an × that clears it (Sort: back to the default); the filters button
-  carries a dot while any of the unfolded ones are set. A profile filter
+  is lit (white) while the row is unfolded, and folded it stays lit with a
+  dot while any of the unfolded ones are set. A profile filter
   parks the catalog-only controls (dimmed, hint says why) without losing
   their values; the search box stays live, matching titles within the
   stream; IR gear (cabinet, space) or the IR

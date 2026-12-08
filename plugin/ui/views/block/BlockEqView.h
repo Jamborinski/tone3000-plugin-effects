@@ -7,7 +7,7 @@
 //   to tune the selected band's Q. Touch: spread/pinch two fingers on the
 //   graph to widen/narrow the selected band. Type selector and Freq/Gain/Q
 //   chips for the selected band.
-// - Sliders: a classic graphic EQ mirroring the same bands. Gain only.
+// - Sliders: a Mesa-style graphic EQ mirroring the same bands. Gain only.
 //
 // Interaction conventions (mirroring the knobs): Shift = 8x finer, Alt-click
 // (touch: double tap) resets a band's effect without touching its

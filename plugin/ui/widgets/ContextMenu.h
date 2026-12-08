@@ -21,32 +21,18 @@ class ContextMenu : public Popover, private juce::Timer {
 public:
   struct Item {
     juce::String label;
-    std::optional<Icon> icon;
+    std::optional<Icon> icon;  // none: a text-only row
     help::Key help;
     std::function<void()> onSelect;
     bool disabled = false;
-    // Per-row hover text override; empty = the shared help::text(help).
-    // Trailing with an empty default so aggregate call sites keep compiling.
-    juce::String helpText;
-    // Raw single-tone SVG (AudioIcons.h) in place of a Lucide icon; when set,
-    // `icon` is ignored. Trailing so positional aggregate call sites keep
-    // compiling -- set it via designated initialiser.
-    const char* svg = nullptr;
-    // Non-empty = a SUBMENU: clicking the row opens a nested ContextMenu of
-    // these items instead of running `onSelect` (the add-tile's category
-    // headers: Utility / Delays / Reverb / Modulation / Dynamics / Drive / Amp).
-    std::vector<Item> submenu;
-  };
-
-  // A column in the family (multi-column with headers) layout: an optional
-  // section header row + its items. The header renders as a muted,
-  // non-interactive row above the column's items.
-  struct Column {
-    juce::String header;
-    std::vector<Item> items;
+    // A CustomIcons.h glyph shown alone: the row has no visible words (its
+    // hint carries them) and `label` is only its accessible name. A menu
+    // whose rows all have one is as narrow as the glyphs.
+    const char* glyph = nullptr;
   };
 
   static constexpr int kWidth = 148;
+  static constexpr int kGlyphRowWidth = 44;
   static constexpr int kPad = 6;
   // Visual-px nudge past the cursor tip.
   static constexpr int kCursorOffset = 6;

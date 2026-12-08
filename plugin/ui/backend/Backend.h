@@ -50,6 +50,12 @@ public:
   virtual juce::var loadLocalToneUrls(const juce::Array<juce::URL>& sources,
                                       const std::string& targetInsertId) = 0;
   virtual bool swapTone(const std::string& blockId, const juce::String& toneJson) = 0;
+  // Audition (see ToneAudition): play a tone at `targetId` (an insert slot
+  // or a tone block) without making it part of the chain, then keep it or
+  // put the chain back. Each says whether it applied.
+  virtual bool beginAudition(const juce::String& toneJson, const std::string& targetId) = 0;
+  virtual bool commitAudition() = 0;
+  virtual bool cancelAudition() = 0;
   virtual bool refreshToneMetadata(const juce::String& toneJson) = 0;
   virtual bool switchModel(const std::string& blockId, int modelId, const juce::var& model) = 0;
   virtual bool retryModelLoad(const std::string& blockId) = 0;
@@ -67,6 +73,8 @@ public:
   virtual bool swapChains() = 0;
   virtual bool setChainBranch(const juce::String& side, const std::string& afterBlockId) = 0;
   virtual bool clearChainBranch() = 0;
+  virtual bool setChainMerge(const juce::String& side, const std::string& afterBlockId) = 0;
+  virtual bool clearChainMerge() = 0;
   virtual void setStereoMode(bool enabled) = 0;
   virtual void setInputMode(const juce::String& mode) = 0;
   virtual void setActiveEditChain(const juce::String& side) = 0;
@@ -116,6 +124,16 @@ public:
   virtual bool renamePreset(const juce::String& presetId, const juce::String& newName) = 0;
   virtual bool deletePreset(const juce::String& presetId) = 0;
   virtual bool movePreset(const juce::String& presetId, int delta) = 0;
+
+  // Completion runs on the message thread. File work runs in the background.
+  using PresetTransferDone = std::function<void(juce::Result)>;
+  virtual void exportPresetBackup(const juce::File&, PresetTransferDone done) {
+    done(juce::Result::fail("Preset backup is unavailable in this preview."));
+  }
+  // Backup ZIPs and preset files; their presets are added.
+  virtual void importPresets(const juce::Array<juce::URL>&, PresetTransferDone done) {
+    done(juce::Result::fail("Preset backup is unavailable in this preview."));
+  }
 
   // Audio device settings (standalone only; void var elsewhere)
   virtual juce::var getAudioDeviceState() = 0;

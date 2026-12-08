@@ -5,29 +5,18 @@
 
 namespace t3k::ui {
 
-ContextMenu::ContextMenu(std::vector<Item> items, int columns, int colWidth) {
-  columns_ = columns > 1 ? columns : 1;
-  colWidth_ = colWidth > 0 ? colWidth : kWidth;
-  for (auto& item : items)
-    addRow(std::move(item), MenuRow::kContext);
-  rowsPerCol_ = (static_cast<int>(rows_.size()) + columns_ - 1) / columns_;
-  const int inner = MenuRow::kContext.height * rowsPerCol_;
-  const int wide = columns_ * colWidth_ + (columns_ - 1) * kColGap;
-  setSize(wide, kBorder * 2 + kPad * 2 + inner);
-}
-
-ContextMenu::ContextMenu(std::vector<Column> columns, int colWidth,
-                         MenuRow::Metrics metrics) {
-  colWidth_ = colWidth > 0 ? colWidth : kWidth;
-  const int rowH = metrics.height;
-  int x = 0;
-  int maxH = 0;
-  for (auto& col : columns) {
-    int y = 0;
-    if (col.header.isNotEmpty()) {
-      addHeaderRow(col.header, metrics);
-      rowBoxes_.push_back({x, 0, colWidth_, rowH});
-      y = rowH;
+ContextMenu::ContextMenu(std::vector<Item> items) {
+  bool glyphsOnly = !items.empty();
+  for (auto& item : items) {
+    auto row = std::make_unique<MenuRow>(item.label, item.icon, MenuRow::kContext);
+    if (item.glyph != nullptr) row->setGlyph(item.glyph);
+    else glyphsOnly = false;
+    row->setHelpText(help::text(item.help));
+    if (item.disabled) {
+      row->setLabelColour(theme::kMuted);
+      row->setDisabledLook(true);
+      row->setEnabled(false);
+      row->setMouseCursor(juce::MouseCursor::NormalCursor);
     }
     for (auto& item : col.items) {
       addRow(std::move(item), metrics);
@@ -87,23 +76,8 @@ int ContextMenu::addRow(Item item, MenuRow::Metrics metrics) {
     };
     submenus_.push_back({});
   }
-  addAndMakeVisible(*row);
-  rows_.push_back(std::move(row));
-  return i;
-}
-
-int ContextMenu::addHeaderRow(const juce::String& header, MenuRow::Metrics metrics) {
-  auto row = std::make_unique<MenuRow>(header, std::optional<Icon>{}, metrics);
-  row->setLabelColour(theme::kMuted);
-  row->setDisabledLook(true);
-  row->setEnabled(false);
-  row->setMouseCursor(juce::MouseCursor::NormalCursor);
-  // No onClick / onHover: a header is a non-interactive section label (no
-  // submenu, so submenus_ stays parallel to rows_ with an empty slot).
-  submenus_.push_back({});
-  addAndMakeVisible(*row);
-  rows_.push_back(std::move(row));
-  return static_cast<int>(rows_.size()) - 1;
+  const int inner = MenuRow::kContext.height * static_cast<int>(rows_.size());
+  setSize(glyphsOnly ? kBorder * 2 + kPad * 2 + kGlyphRowWidth : kWidth, kBorder * 2 + kPad * 2 + inner);
 }
 
 ContextMenu::~ContextMenu() = default;

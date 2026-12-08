@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <thread>
 
 namespace {
 
@@ -67,6 +68,19 @@ std::vector<float> renderLeft(TONE3000Processor& proc, const std::vector<float>&
     proc.processBlock(view, midi);
     std::copy(view.getReadPointer(0), view.getReadPointer(0) + frames,
               out.begin() + off);
+  }
+  return out;
+}
+
+std::vector<float> renderLeft(juce::dsp::Convolution& convolver, const std::vector<float>& in) {
+  std::vector<float> out(in.size());
+  juce::AudioBuffer<float> buffer(2, kRealBlock);
+  for (size_t off = 0; off < in.size(); off += kRealBlock) {
+    buffer.copyFrom(0, 0, in.data() + off, kRealBlock);
+    buffer.copyFrom(1, 0, in.data() + off, kRealBlock);
+    juce::dsp::AudioBlock<float> block(buffer);
+    convolver.process(juce::dsp::ProcessContextReplacing<float>(block));
+    std::copy(buffer.getReadPointer(0), buffer.getReadPointer(0) + kRealBlock, out.begin() + off);
   }
   return out;
 }
@@ -202,4 +216,100 @@ TEST(IrBlockSizeTest, IrSoundIsIndependentOfPromisedAndDeliveredBlockSize) {
           << ", peak " << peak << ")";
     }
   }
+}
+
+TEST(IrBlockSizeTest, ReverbIrTailDoesNotSpikeOneCallback) {
+  // With the tail on the audio thread its FFTs land in single callbacks: ~40
+  // a second take over 10x the median, the worst ~65x (#246). On its own
+  // thread a handful at most do. Counted, in the quietest of five passes,
+  // because a shared CI runner stalls the odd callback whatever the code does:
+  // the worst one there has come out 47x and 78x the median with nothing wrong.
+  constexpr int kBlock = 64;
+  auto proc = makeIrProcessor("reverb-ir-mono-test.wav", "space", kBlock);
+  const auto noise = makeNoise(kBlock, 7, 0.25f);
+  juce::AudioBuffer<float> buffer(2, kBlock);
+  juce::MidiBuffer midi;
+  std::vector<double> took(static_cast<size_t>(kFs) / kBlock);  // 1 s per pass
+  auto spikes = std::ssize(took);
+  std::vector<float> in, out;
+  auto due = std::chrono::steady_clock::now();  // a host's pace: faster runs the tail inline
+  for (int pass = 0; pass < 5; ++pass) {
+    for (auto& t : took) {
+      std::this_thread::sleep_until(due += std::chrono::microseconds(1333));
+      buffer.copyFrom(0, 0, noise.data(), kBlock);
+      buffer.copyFrom(1, 0, noise.data(), kBlock);
+      const auto start = std::chrono::steady_clock::now();
+      proc->processBlock(buffer, midi);
+      t = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+      in.insert(in.end(), noise.begin(), noise.end());
+      out.insert(out.end(), buffer.getReadPointer(0), buffer.getReadPointer(0) + kBlock);
+    }
+    std::nth_element(took.begin(), took.begin() + took.size() / 2, took.end());
+    const double slow = 10.0 * took[took.size() / 2];
+    spikes = std::min(spikes, std::count_if(took.begin(), took.end(),
+                                            [slow](double t) { return t > slow; }));
+  }
+  EXPECT_LT(spikes, 15) << "of " << took.size() << " 64-frame callbacks, " << spikes
+                        << " took over 10x the median";
+  auto offline = makeIrProcessor("reverb-ir-mono-test.wav", "space", kBlock);
+  offline->setNonRealtime(true);
+  EXPECT_EQ(renderLeft(*offline, in, kBlock), out) << "the tail thread lost or moved samples";
+}
+
+TEST(IrBlockSizeTest, ReverbRenderEqualsOneJuceConvolution) {
+  constexpr const char* kIr = "reverb-ir-stereo-test.wav";
+  auto in = makeNoise(2 * static_cast<int>(kFs), 2027, 0.25f);
+  in.insert(in.begin(), static_cast<size_t>(kFs), 0.0f);
+  auto proc = makeIrProcessor(kIr, "space", kRealBlock);
+  proc->parameters.getParameter("gateEnabled")->setValueNotifyingHost(0.0f);
+  proc->setNonRealtime(true);
+  const auto actual = renderLeft(*proc, in, kRealBlock);
+
+  juce::dsp::Convolution convolver;
+  convolver.loadImpulseResponse(testFile(kIr), juce::dsp::Convolution::Stereo::yes,
+                                juce::dsp::Convolution::Trim::yes, 0,
+                                juce::dsp::Convolution::Normalise::no);
+  convolver.prepare({kFs, static_cast<juce::uint32>(kRealBlock), 2});
+  auto expected = renderLeft(convolver, in);
+  juce::dsp::IIR::Filter<float> dcBlocker(  // the processor's output stage
+      juce::dsp::IIR::Coefficients<float>::makeFirstOrderHighPass(kFs, 5.0f));
+  for (auto& sample : expected)
+    sample = dcBlocker.processSample(sample);
+
+  const size_t settled = static_cast<size_t>(kFs);
+  double cross = 0.0, energy = 0.0;
+  for (size_t i = settled; i < in.size(); ++i) {
+    cross += double(actual[i]) * expected[i];
+    energy += double(expected[i]) * expected[i];
+  }
+  const auto gain = static_cast<float>(cross / energy);
+  float peak = 0.0f, maxDiff = 0.0f;
+  for (size_t i = settled; i < in.size(); ++i) {
+    peak = std::max(peak, std::abs(actual[i]));
+    maxDiff = std::max(maxDiff, std::abs(actual[i] - gain * expected[i]));
+  }
+  ASSERT_GT(peak, 1e-3f);
+  EXPECT_LT(maxDiff, peak * 1e-4f) << "the split IR renders differently from one convolution";
+}
+
+TEST(IrBlockSizeTest, ReverbTailSurvivesASplitDeviceBuffer) {
+  // Hosts hand a device buffer over in pieces (#218): 1024 frames as 2 x 512, back to back.
+  constexpr int kDevice = 1024, kPiece = 512;
+  const auto in = makeNoise(2 * static_cast<int>(kFs) / kDevice * kDevice, 7, 0.25f);
+  auto proc = makeIrProcessor("reverb-ir-mono-test.wav", "space", kDevice);
+  std::vector<float> out;
+  juce::AudioBuffer<float> buffer(2, kPiece);
+  juce::MidiBuffer midi;
+  auto due = std::chrono::steady_clock::now();
+  for (size_t off = 0; off < in.size(); off += kPiece) {
+    if (off % kDevice == 0)
+      std::this_thread::sleep_until(due += std::chrono::microseconds(21333));
+    buffer.copyFrom(0, 0, in.data() + off, kPiece);
+    buffer.copyFrom(1, 0, in.data() + off, kPiece);
+    proc->processBlock(buffer, midi);
+    out.insert(out.end(), buffer.getReadPointer(0), buffer.getReadPointer(0) + kPiece);
+  }
+  auto offline = makeIrProcessor("reverb-ir-mono-test.wav", "space", kDevice);
+  offline->setNonRealtime(true);
+  EXPECT_TRUE(renderLeft(*offline, in, kPiece) == out) << "the tail thread lost or moved samples";
 }

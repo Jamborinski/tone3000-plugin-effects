@@ -11,7 +11,7 @@
  * job of a Digitech Drop. Continuous, it sweeps like a whammy pedal, which
  * is what a MIDI expression pedal on the knob gets.
  *
- * Engine: a correlation-spliced delay line, the classic "de-glitch"
+ * Engine: a correlation-spliced delay line, the Eventide H949 "de-glitch"
  * idea (plugin/docs/pitch-shift.md records the research that chose it over
  * the phase vocoder it replaced). One read tap runs through a ring buffer
  * at the pitch ratio, so its delay behind the write head drifts between a
