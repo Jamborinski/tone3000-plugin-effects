@@ -94,6 +94,9 @@ ChainView::ChainView(Services& services)
     l.onSwap = [this, side](const std::string& id) { if (onSelectTone) onSelectTone(side, id); };
     l.onAdd = [this, side](const std::string& id) { if (onSelectTone) onSelectTone(side, id); };
     l.onPaste = [this, side](int index) { services_.chain.pasteBlock(side, index); };
+    l.onAddEffect = [this, side](ChainSide s, int index, const juce::String& kind) {
+      services_.chain.addEffect(kind, s, index);
+    };
     l.onSetBranch = [this, side](const std::string& after) {
       const bool keyboard = routingFocused();
       if (services_.chain.setBranch(side, after) && keyboard) focusRouting(branchPoint_, {});

@@ -1389,7 +1389,7 @@ bool TONE3000Processor::reorderChainBlocks(const std::vector<std::string>& newOr
 
   std::vector<std::unique_ptr<ChainBlock>>* target = nullptr;
   for (auto& l : lanes)
-    if (findTargetLane(&l, newOrder)) {
+    if (isPermutationOf(l, newOrder)) {
       target = &l;
       break;
     }
@@ -1412,14 +1412,7 @@ bool TONE3000Processor::reorderChainBlocks(const std::vector<std::string>& newOr
         [&blockId](const std::unique_ptr<ChainBlock>& block) {
           return block && block->id == blockId;
         });
-    if (it != originalBlocks.end()) {
-      reorderedBlocks.push_back(std::move(*it));
-    } else {
-      // New insert id (lazy pad, m06828 item 4): materialise a fresh
-      // INSERT block so the grid shows an empty slot.
-      reorderedBlocks.push_back(
-          std::make_unique<ChainBlock>(blockId, ChainBlockType::INSERT));
-    }
+    reorderedBlocks.push_back(std::move(*it));
   }
 
   chain = std::move(reorderedBlocks);

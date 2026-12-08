@@ -333,6 +333,12 @@ void TONE3000Processor::applyPreset(const juce::String& presetId, const juce::Va
     stagedEngines = staged != nullptr ? &staged->engines : nullptr;
     retired = restoreChainSnapshot(preset.getChildWithName("ChainSnapshot"));
     stagedEngines = nullptr;
+    // E-2: re-hydrate convolution engines from their persisted IR paths
+    // (the snapshot carries the reference, not the kernel bytes) — same
+    // call the project/state restore runs; without it a preset's convolver
+    // came back empty. (Upstream's gapless splice point is the only restore
+    // site here, staged or not.)
+    restoreConvIrsLocked();
     activePresetId = presetId;
     activePresetName = preset.getProperty("name").toString();
     pendingPresetId.clear();

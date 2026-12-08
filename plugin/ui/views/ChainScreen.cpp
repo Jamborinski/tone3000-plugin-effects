@@ -87,6 +87,7 @@ void ChainScreen::closeDetail() {
   gallery_.setVisible(!nodeView_);
   node_.setNodeView(nodeView_);
   resized();
+  if (focusInside) gallery_.focusTile(blockId);
 }
 
 void ChainScreen::setView(bool nodeView) {
@@ -107,7 +108,6 @@ void ChainScreen::setView(bool nodeView) {
   }
   node_.setNodeView(nodeView);
   resized();
-  if (focusInside) gallery_.focusTile(blockId);
 }
 
 void ChainScreen::returnToGallery() {

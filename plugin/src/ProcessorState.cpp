@@ -1306,28 +1306,11 @@ void TONE3000Processor::serializeChainToTree(
         juce::ValueTree cachedModel("CachedModel");
         cachedModel.setProperty("modelId", modelId, nullptr);
 
-        if (includeModelData && library.isValid()) {
-          // Write the payload into the library once; every block entry is a
-          // ref. The save used to embed one copy per block (clone/clipboard
-          // rigs duplicate modelCache wholesale) — a 4-block dual-mono rig
-          // of a ~8 MB model wrote ~32 MB of identical bytes.
-          juce::ValueTree payload =
-              library.getChildWithProperty("modelId", modelId);
-          if (!payload.isValid()) {
-            payload = juce::ValueTree("ModelPayload");
-            payload.setProperty("modelId", modelId, nullptr);
-            payload.setProperty(
-                "data", juce::var(juce::MemoryBlock(modelData.data(), modelData.size())),
-                nullptr);
-            library.appendChild(payload, nullptr);
-          }
-          cachedModel.setProperty("ref", modelId, nullptr);
-        } else {
-          // No library node (settings-only tree): keep the legacy embedded
-          // form so any reader of this tree shape gets the bytes.
-          cachedModel.setProperty(
-              "data", juce::var(juce::MemoryBlock(modelData.data(), modelData.size())), nullptr);
-        }
+        // Raw bytes in a binary var. The ValueTree binary stream writes these
+        // verbatim, which matters because this can run with chainMutex held
+        // (~8 MB per heavy rig).
+        cachedModel.setProperty(
+            "data", juce::var(juce::MemoryBlock(modelData.data(), modelData.size())), nullptr);
 
         cacheState.appendChild(cachedModel, nullptr);
       }

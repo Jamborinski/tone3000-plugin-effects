@@ -56,6 +56,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   void mouseDown(const juce::MouseEvent&) override;
   void secondaryPress(const juce::MouseEvent&) override;
   void secondaryPressImpl(const juce::MouseEvent&);
+  // EffectTile reaches a11y::ContextMenuTarget twice (GalleryTile's path and
+  // the SecondaryPressTarget path upstream hangs it from), so the inherited
+  // GalleryTile override leaves one pure copy: forward both to the tile's
+  // action sheet (Shift+F10 behaves like every other tile's).
+  void keyboardContextMenu() override { GalleryTile::keyboardContextMenu(); }
   // Pull the currently-serving kernel's strip data (empty before any load).
   void pullConvPreview();
   void pullCabinetPreview();

@@ -27,8 +27,30 @@ public:
     bool disabled = false;
     // A CustomIcons.h glyph shown alone: the row has no visible words (its
     // hint carries them) and `label` is only its accessible name. A menu
-    // whose rows all have one is as narrow as the glyphs.
+    // whose rows all have one is as narrow as the glyphs. POSITIONAL order
+    // matters: GalleryLane's routing rows initialise
+    // {label, icon, help, onSelect, disabled, glyph} positionally — keep
+    // glyph sixth.
     const char* glyph = nullptr;
+    // Per-row hover text override; empty = the shared help::text(help).
+    // Trailing with an empty default so aggregate call sites keep compiling.
+    juce::String helpText;
+    // Raw single-tone SVG (AudioIcons.h) in place of a Lucide icon; when set,
+    // `icon` is ignored. Trailing so positional aggregate call sites keep
+    // compiling -- set it via designated initialiser.
+    const char* svg = nullptr;
+    // Non-empty = a SUBMENU: clicking the row opens a nested ContextMenu of
+    // these items instead of running `onSelect` (the add-tile's category
+    // headers: Utility / Delays / Reverb / Modulation / Dynamics / Drive / Amp).
+    std::vector<Item> submenu;
+  };
+
+  // A column in the family (multi-column with headers) layout: an optional
+  // section header row + its items. The header renders as a muted,
+  // non-interactive row above the column's items.
+  struct Column {
+    juce::String header;
+    std::vector<Item> items;
   };
 
   static constexpr int kWidth = 148;

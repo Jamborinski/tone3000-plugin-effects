@@ -74,6 +74,7 @@ protected:
 private:
   juce::String label_;
   std::optional<Icon> icon_;
+  const char* svg_ = nullptr;
   const char* glyph_ = nullptr;
   Metrics metrics_;
   juce::Colour labelColour_;

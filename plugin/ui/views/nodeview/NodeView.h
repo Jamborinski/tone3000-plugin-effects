@@ -135,6 +135,12 @@ public:
   juce::String gridForE2E() const;  // e2e debug only
   void mouseDown(const juce::MouseEvent& e) override;
   void secondaryPress(const juce::MouseEvent& e) override;
+  // a11y::ContextMenuTarget's keyboard twin (upstream's a11y interface, merged
+  // in): NodeView has no keyboard-reachable context menu — the strip's only
+  // secondary-press action (the conv F In/F Out curve popover) is bound to
+  // the mouse's target knob — so Shift+F10 on the strip is inert, as it was
+  // before the interface existed.
+  void keyboardContextMenu() override {}
   void paint(juce::Graphics& g) override;
   void resized() override;
 

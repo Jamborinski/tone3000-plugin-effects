@@ -635,59 +635,32 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
   const int domainBlockSize = chainDomainBlockSize();
   const double chainRate = chainSampleRate();
 
-  for (auto& block : blocks) {
-    if (block->type == ChainBlockType::NAM) {
-      if (block->namEngine != nullptr) {
-        block->namEngine->prepare(domainBlockSize);
-        DBG("NAM engine prepared for block: " << block->id);
-      } else {
-        DBG("Warning: NAM block " << block->id << " has no engine to prepare");
-      }
-    } else if (block->type == ChainBlockType::IR && block->convolverMono != nullptr) {
-      // Convolvers always run at the base rate behind the block's island
-      // (see ChainBlock::irBaseRateIsland), so their spec only tracks the
-      // base block size (capped, see irConvolverBlockSizeFor), never the
-      // oversampling factor.
-      juce::dsp::ProcessSpec spec{kChainBaseSampleRate,
-                                  static_cast<juce::uint32>(irConvolverBlockSize()), 2};
-      block->convolverMono->prepare(spec);
-      if (block->convolverStereo != nullptr)
-        block->convolverStereo->prepare(spec);
-      block->resetIr();
+  if (isNamLikeBlock(block.type)) {
+    if (block.namEngine != nullptr) {
+      block.namEngine->prepare(domainBlockSize);
+      DBG("NAM engine prepared for block: " << block.id);
+    } else {
+      DBG("Warning: NAM block " << block.id << " has no engine to prepare");
+    }
+  } else if (block.type == ChainBlockType::IR && block.convolverMono != nullptr) {
+    // Convolvers always run at the base rate behind the block's island
+    // (see ChainBlock::irBaseRateIsland), so their spec only tracks the
+    // base block size (capped, see irConvolverBlockSizeFor), never the
+    // oversampling factor.
+    juce::dsp::ProcessSpec spec{kChainBaseSampleRate,
+                                static_cast<juce::uint32>(irConvolverBlockSize()), 2};
+    block.convolverMono->prepare(spec);
+    if (block.convolverStereo != nullptr)
+      block.convolverStereo->prepare(spec);
+    block.resetIr();
 
-      // Reset normalization smoother to current gain to prevent jumps on re-prepare
-      if (block->loaded) {
-        block->irNormalizationSmoother.reset(chainRate, 0.05f);
-        block->irNormalizationSmoother.setCurrentAndTargetValue(block->irNormalizationGainLinear);
-      }
-
-      DBG("IR convolvers re-prepared for block: " << block->id);
+    // Reset normalization smoother to current gain to prevent jumps on re-prepare
+    if (block.loaded) {
+      block.irNormalizationSmoother.reset(chainRate, 0.05f);
+      block.irNormalizationSmoother.setCurrentAndTargetValue(block.irNormalizationGainLinear);
     }
 
-    // Every IR block keeps its base-rate island in step with the live factor
-    // (bypass at ×1). Prepared even while unloaded; a later engine apply
-    // re-prepares anyway, this just keeps the invariant simple.
-    if (block->type == ChainBlockType::IR)
-      block->irBaseRateIsland.prepare(chainOversampleFactor.load(),
-                                      juce::jmax(1, chainBaseBlockSize()));
-
-    // Initialize per-block smoothers (input gain, output gain, mix, NAM
-    // normalization). The RT path only ever calls setTargetValue on these;
-    // reset() belongs here and in the model-apply path, never per block.
-    block->inputGainSmoother.reset(chainRate, 0.05f);
-    block->outputGainSmoother.reset(chainRate, 0.05f);
-    block->mixSmoother.reset(chainRate, 0.05f);
-    block->namNormalizationSmoother.reset(chainRate, 0.05f);
-    block->inputGainSmoother.setCurrentAndTargetValue(1.0f);   // updated on first process
-    block->outputGainSmoother.setCurrentAndTargetValue(1.0f);  // updated on first process
-    block->mixSmoother.setCurrentAndTargetValue(block->mixNormalized);
-    block->namNormalizationSmoother.setCurrentAndTargetValue(1.0f);
-    block->wetFadeGain.reset(chainRate, kWetFadeSeconds);
-    block->wetFadeGain.setCurrentAndTargetValue(block->enabled ? 1.0f : 0.0f);
-    block->swapWetMuteGain.reset(chainRate, kSwitchFadeSeconds);
-    block->swapWetMuteGain.setCurrentAndTargetValue(1.0f);
-
-    prepareBlockForChainRate(*block);
+    DBG("IR convolvers re-prepared for block: " << block.id);
   }
 
   // Every IR block keeps its base-rate island in step with the live factor
@@ -714,7 +687,7 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
   block.namNormalizationSmoother.setCurrentAndTargetValue(1.0f);
   block.wetFadeGain.reset(chainRate, kWetFadeSeconds);
   block.wetFadeGain.setCurrentAndTargetValue(block.enabled ? 1.0f : 0.0f);
-  block.swapWetMuteGain.reset(chainRate, kWetFadeSeconds);
+  block.swapWetMuteGain.reset(chainRate, kSwitchFadeSeconds);
   block.swapWetMuteGain.setCurrentAndTargetValue(1.0f);
 
   // Per-block rate-dependent engines (EQ, spectrum analyzer, built-in
@@ -1130,7 +1103,12 @@ bool TONE3000Processor::isBusesLayoutSupported(const BusesLayout& layouts) const
 // sweep (bass ±20 dB, mid ±15 dB, treble ±10 dB), and the mid bell widens
 // when boosting (Q 0.7 vs 1.5) so pushed mids don't turn honky.
 void TONE3000Processor::updateEqCoefficients() {
-  const double rate = getSampleRate();
+  // hostSampleRate, not getSampleRate(): JUCE's currentSampleRate is only set
+  // by a host wrapper via setRateAndBufferSizeDetails, so direct callers
+  // (tests driving prepareToPlay/processBlock) would see rate 0 -> NaN
+  // coefficients. hostSampleRate is set from the prepareToPlay argument and
+  // equals the host rate in every real wrapper.
+  const double rate = hostSampleRate;
   const float bassDb = 4.0f * (cacheBassTone - 5.0f);
   const float midDb = 3.0f * (cacheMidTone - 5.0f);
   const float trebleDb = 2.0f * (cacheTrebleTone - 5.0f);
@@ -1247,12 +1225,31 @@ void TONE3000Processor::updateCachedParameters() {
 // ##########################
 // RT PROCESS A SINGLE CHAIN
 // ##########################
+// Spread-family lane hint stamp (see the lastSpreadLane member): fires only
+// when the side's lane value changes.
+void TONE3000Processor::stampSpreadLane(ChainSide side, int lane) {
+  const int sideIdx = laneIndex(side);
+  if (lastSpreadLane[static_cast<size_t>(sideIdx)] == lane)
+    return;  // unchanged: the block's stamp already matches
+  lastSpreadLane[static_cast<size_t>(sideIdx)] = lane;
+  // Qualified: the `lane` parameter shadows the lane(ChainSide) accessor.
+  for (auto& bb : TONE3000Processor::lane(side))
+    if (bb)
+      bb->setSpreadLane(lane);
+}
+
 // Runs the per-block chain loop on `buffer`. The buffer may be mono (a single side in stereo
 // mode) or 1-2 channels (mono mode). All per-channel work is keyed on buffer.getNumChannels().
 // Must be called while holding chainMutex.
 void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& buffer) {
   T3K_PROFILE_STAGE("Chain", side == ChainSide::Right ? 1 : 0);
   Lane& blocks = lane(side);
+  // Spread-family lane hint: the Right lane's 1-ch instances read/write their
+  // delay lines on the opposite Haas side from Left (BbdDelay::setLane and
+  // the other spread engines), so a stereo rig's two lanes genuinely differ.
+  // Head/Tail — and the whole mono path — stamp 0, the pre-merge Left-lane
+  // value (the stamp survived the 4-side routing merge; its caller did not).
+  stampSpreadLane(side, side == ChainSide::Right ? 1 : 0);
   juce::AudioBuffer<float>& dryScratch = laneDryScratch[static_cast<size_t>(laneIndex(side))];
   const int numSamples = buffer.getNumSamples();
   const int numChannels = buffer.getNumChannels();

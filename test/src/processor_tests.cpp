@@ -1291,11 +1291,12 @@ TEST(ProcessorTest, ConvIrMissingFileRestoresGracefully) {
       << "the missing-file identity must persist for the IR-missing UI state";
 }
 
-// ---------------------------------------------------------------- position-
-// aware lane ops (m06828 item 4, node view's 20-slot grid): the grid is
-// POSITIONAL, not compact. A far-slot add/drag lands AT the slot, lazy
-// padding with insert placeholders, and a delete leaves an insert gap —
-// no left-shift, gallery state stays backwards compatible.
+// ---------------------------------------------------------------- lane ops
+// (upstream lane model, merge 2026-12): a far-slot add clamps to the lane
+// tail, a reorder must be an exact permutation of the lane's current ids,
+// and a remove compacts (neighbours close over the hole). normalizeLane-
+// Inserts TRIMS surplus back to the kMinLaneSlots floor — the old floor-only
+// / lazy-pad semantics (m06828 item 4) were superseded by the merge.
 
 namespace {
 std::vector<juce::var> laneItems(TONE3000Processor& proc) {
@@ -1315,31 +1316,36 @@ std::vector<std::string> laneIds(TONE3000Processor& proc) {
 }
 }  // namespace
 
-TEST(ProcessorTest, FarSlotAddLandsAtTheSlotWithLazyPadding) {
-  // addEffectBlock(kind, "left", 14) on an empty lane: the block lands AT
-  // slot 14, preceded by 14 insert placeholders (lazy pad — landToneBlock
-  // grew the lane; floor-only normalizeLaneInserts kept it there).
+TEST(ProcessorTest, FarSlotAddClampsToTailAndLaneTrimsToFloor) {
+  // addEffectBlock(kind, "left", 14) on an empty lane: landToneBlock clamps
+  // the index to the lane tail and normalizeLaneInserts trims the lane back
+  // to the kMinLaneSlots floor (upstream lane model).
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);
   proc.prepareToPlay(48000, 512);
   const auto id = proc.addEffectBlock(EffectKind::Delay, "left", 14);
   ASSERT_FALSE(id.empty());
   const auto lane = laneIds(proc);
-  ASSERT_EQ(lane.size(), 15u) << "14 pads + the new effect";
-  EXPECT_EQ(lane[14], id) << "the effect must land AT slot 14";
-  for (int i = 0; i < 14; ++i)
+  ASSERT_EQ(lane.size(), 5u) << "clamped to the tail, trimmed to the floor";
+  EXPECT_EQ(lane[4], id) << "the effect lands at the clamped tail slot";
+  for (int i = 0; i < 4; ++i)
     EXPECT_EQ(laneItems(proc)[static_cast<size_t>(i)]["kind"].toString(), "insert")
         << "slot " << i << " must be an insert placeholder";
-  // The floor invariant still holds: a subsequent structural change (a
-  // compact add) must NOT trim the lane back to kMinLaneSlots.
-  (void)proc.addEffectBlock(EffectKind::Chorus, "left", 0);
-  EXPECT_GE(laneIds(proc).size(), 15u) << "surplus empty slots survive";
+  // A compact add replaces the insert slot it lands on — the tail block
+  // does not move and the lane stays at the floor.
+  const auto id2 = proc.addEffectBlock(EffectKind::Chorus, "left", 0);
+  ASSERT_FALSE(id2.empty());
+  const auto after = laneIds(proc);
+  ASSERT_EQ(after.size(), 5u) << "surplus slots do not survive the trim";
+  EXPECT_EQ(after[0], id2);
+  EXPECT_EQ(after[4], id) << "the delay stays at the tail slot";
 }
 
-TEST(ProcessorTest, ReorderWithPadMaterialisesInserts) {
-  // reorderChainBlocks(new ids ⊃ lane ids) materialises the NEW insert ids
-  // (the node view's far-slot drag commit): the dragged block lands at its
-  // exact final slot, nothing lost.
+TEST(ProcessorTest, ReorderRequiresExactPermutation) {
+  // reorderChainBlocks accepts exactly the lane's current ids in a new order
+  // (upstream isPermutationOf gate: size + id multiset must match). A
+  // super-set with fresh insert ids is rejected — the lazy-pad
+  // materialisation branch is gone with the 20-slot grid.
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);
   proc.prepareToPlay(48000, 512);
@@ -1349,36 +1355,31 @@ TEST(ProcessorTest, ReorderWithPadMaterialisesInserts) {
   ASSERT_FALSE(d.empty());
   ASSERT_FALSE(c.empty());
   ASSERT_FALSE(t.empty());
-  // The lane carries TWO trailing inserts (kMinLaneSlots floor); both must
-  // be in the super-set order or findTargetLane rejects it.
+  // Each add replaced the insert slot it landed on: [d, c, t, I, I].
   const auto lane = laneIds(proc);
   ASSERT_EQ(lane.size(), 5u);
   const std::string ins3 = lane[3];
   const std::string ins4 = lane[4];
-  // Drag the delay (slot 0) to slot 12: the two old inserts stay, 8 fresh
-  // pads fill slots 4..11, d lands at 12.
-  std::vector<std::string> order;
-  order.push_back(t);
-  order.push_back(c);
-  order.push_back(ins3);
-  order.push_back(ins4);
-  for (int i = 0; i < 8; ++i)  // slots 4..11 = fresh insert ids
-    order.push_back(juce::Uuid().toString().toStdString());
-  order.push_back(d);
+  std::vector<std::string> order{c, t, d, ins3, ins4};
   ASSERT_TRUE(proc.reorderChainBlocks(order));
   const auto after = laneIds(proc);
-  ASSERT_EQ(after.size(), 13u) << "3 originals + 2 old inserts + 8 new pads";
-  EXPECT_EQ(after[12], d) << "the dragged block lands AT slot 12";
-  EXPECT_EQ(after[0], t);
-  EXPECT_EQ(after[1], c);
-  for (int i = 2; i < 12; ++i)
-    EXPECT_EQ(laneItems(proc)[static_cast<size_t>(i)]["kind"].toString(), "insert");
+  ASSERT_EQ(after.size(), 5u);
+  EXPECT_EQ(after[0], c);
+  EXPECT_EQ(after[1], t);
+  EXPECT_EQ(after[2], d);
+  EXPECT_EQ(after[3], ins3);
+  EXPECT_EQ(after[4], ins4);
+  // A super-set order (one fresh insert id) is not a permutation: rejected,
+  // the lane is untouched.
+  order.push_back(juce::Uuid().toString().toStdString());
+  EXPECT_FALSE(proc.reorderChainBlocks(order));
+  EXPECT_EQ(laneIds(proc), after);
 }
 
-TEST(ProcessorTest, RemoveLeavesInsertGapWithoutLeftShift) {
-  // removeChainBlock is in-place (m02657): the block's slot becomes an
-  // insert; the neighbours do NOT shift (the node view renders the gap as
-  // an empty square, so the 20-slot layout stays put).
+TEST(ProcessorTest, RemoveCompactsAndRefloorsLane) {
+  // removeChainBlock erases the block and alignLaneLengths refloors the lane
+  // (upstream law): the neighbours close over the hole and the lane is
+  // padded back to kMinLaneSlots — no in-place gap (m02657 was superseded).
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);
   proc.prepareToPlay(48000, 512);
@@ -1390,11 +1391,11 @@ TEST(ProcessorTest, RemoveLeavesInsertGapWithoutLeftShift) {
   ASSERT_FALSE(c.empty());
   ASSERT_TRUE(proc.removeChainBlock(b));
   const auto after = laneIds(proc);
-  ASSERT_EQ(after.size(), 5u) << "size unchanged — a gap, not a shift";
-  EXPECT_EQ(after[0], a) << "left neighbours stay put";
-  EXPECT_EQ(after[2], c) << "right neighbours stay put";
-  EXPECT_EQ(laneItems(proc)[1]["kind"].toString(), "insert")
-      << "the removed slot must be an insert placeholder";
+  ASSERT_EQ(after.size(), 5u) << "erased then refloored to kMinLaneSlots";
+  EXPECT_EQ(after[0], a);
+  EXPECT_EQ(after[1], c) << "the right neighbour closes over the hole";
+  for (int i = 2; i < 5; ++i)
+    EXPECT_EQ(laneItems(proc)[static_cast<size_t>(i)]["kind"].toString(), "insert");
 }
 
 TEST(ProcessorTest, RemoveRejectsInsertBlocks) {

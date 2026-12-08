@@ -4269,7 +4269,7 @@ void NodeView::openTypeMenu() {
                          services_.chain.setBlockParam(id, "ampToneStackStyle",
                                                        (double)t);
                        },
-                       false, juce::String(ts.name)});
+                       false, nullptr, juce::String(ts.name)});
     }
     showStripMenu(std::move(items),
                  strip_->modeB().getLocalBounds().getBottomLeft(), 3, 156);
@@ -4288,6 +4288,7 @@ void NodeView::openTypeMenu() {
                            id, "reverbType" + juce::String(m), (double)t);
                      },
                      false,
+                     nullptr,
                      reverbTypeBlurb(m, t)});
   showStripMenu(std::move(items), strip_->typeB().getLocalBounds().getTopLeft());
 }

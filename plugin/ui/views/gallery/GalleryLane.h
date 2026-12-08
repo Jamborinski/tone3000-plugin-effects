@@ -72,6 +72,8 @@ public:
 
   std::function<void(const std::string& blockId)> onOpen, onSwap, onAdd;
   std::function<void(int index)> onPaste;
+  // Built-in effect (Delay / Chorus); kind is "delay" or "chorus".
+  std::function<void(ChainSide side, int index, const juce::String& kind)> onAddEffect;
   std::function<void(const std::string& afterBlockId)> onSetBranch, onSetMerge;
 
   void paint(juce::Graphics& g) override;

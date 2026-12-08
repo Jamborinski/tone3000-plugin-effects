@@ -1,5 +1,7 @@
 #include "GalleryLane.h"
 
+#include "EffectTile.h"
+
 #include <algorithm>
 
 #include "GalleryGeometry.h"

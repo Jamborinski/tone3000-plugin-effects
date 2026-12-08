@@ -46,7 +46,7 @@ bool laneHasBlock(const var& state, const juce::String& blockId) {
 
 }  // namespace
 
-TEST(AddAtSlot, MidLaneGapIsFilledInPlace) {
+TEST(AddAtSlot, InsertSlotFillsAndLaneTrimsToFloor) {
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);
   proc.prepareToPlay(48000, 512);
@@ -57,37 +57,38 @@ TEST(AddAtSlot, MidLaneGapIsFilledInPlace) {
   ASSERT_FALSE(idChorus.empty());
   ASSERT_FALSE(idTremolo.empty());
   ASSERT_FALSE(idDelay.empty());
-  // Delay prepends: the lane is [delay, chorus, tremolo, INSERT, INSERT,
-  // INSERT] — 6 items. normalizeLaneInserts is FLOOR-ONLY (m06828 item 4):
-  // 3 effects keep all 3 inserts, it no longer trims to the 5-slot floor.
+  // Chorus@0 and tremolo@1 each REPLACED the insert slot they landed on;
+  // delay@0 hit a tone slot, so it spliced in front and the lane grew to 6 —
+  // then normalizeLaneInserts trimmed the surplus insert back to the
+  // kMinLaneSlots floor (upstream lane model): [delay, chorus, tremolo,
+  // INSERT, INSERT].
   {
     const var state = proc.getChainState(-1);
-    EXPECT_EQ(laneSize(state), 6);
+    EXPECT_EQ(laneSize(state), 5);
     EXPECT_EQ(kindAt(state, 0), "delay");
     EXPECT_EQ(kindAt(state, 1), "chorus");
     EXPECT_EQ(kindAt(state, 2), "tremolo");
   }
 
-  // Remove the MIDDLE block (chorus, index 1): item 8 keeps its slot as a
-  // gap, so the gap persists at index 1 — lane
-  // [delay, INSERT, tremolo, INSERT, INSERT, INSERT].
+  // Remove the MIDDLE block (chorus, index 1): removeChainBlock erases and
+  // alignLaneLengths refloors — the neighbours close over the hole, lane
+  // [delay, tremolo, INSERT, INSERT, INSERT].
   ASSERT_TRUE(proc.removeChainBlock(idChorus));
   {
     const var state = proc.getChainState(-1);
-    EXPECT_EQ(laneSize(state), 6);
+    EXPECT_EQ(laneSize(state), 5);
     EXPECT_EQ(kindAt(state, 0), "delay");
-    EXPECT_EQ(kindAt(state, 1), "insert");  // the gap persisted in place
-    EXPECT_EQ(kindAt(state, 2), "tremolo");
+    EXPECT_EQ(kindAt(state, 1), "tremolo") << "the gap closes, no in-place hole";
     EXPECT_FALSE(laneHasBlock(state, juce::String(idChorus)));
   }
 
-  // Add a Delay AT the gap (index 1): it must REPLACE the placeholder —
-  // lane stays the same size and the new block sits between the two
+  // Add a Delay at index 1 (now an insert slot): it REPLACES the placeholder
+  // — the lane stays at the floor and the new block sits between the two
   // neighbours, not at the front of the chain.
   const auto idNew = proc.addEffectBlock(EffectKind::Delay, "left", 1);
   ASSERT_FALSE(idNew.empty());
   const var state = proc.getChainState(-1);
-  EXPECT_EQ(laneSize(state), 6);  // in-place replace: size unchanged
+  EXPECT_EQ(laneSize(state), 5);  // in-place replace at the floor
   EXPECT_EQ(kindAt(state, 0), "delay");
   EXPECT_EQ(kindAt(state, 1), "delay");  // landed in the clicked slot
   EXPECT_EQ(kindAt(state, 2), "tremolo");

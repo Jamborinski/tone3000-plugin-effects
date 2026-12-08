@@ -1376,6 +1376,12 @@ private:
   // chains active, and both sides of the parallel section actually carry
   // work. Resolved once per processBlock under chainMutex.
   bool rtParallelLanes = false;
+  // Spread-family lane stamp (ChainBlock::setSpreadLane): the hint each side's
+  // blocks were last stamped with; the sweep fires only when the value
+  // changes. -1 = unstamped. Audio-thread only — one slot per chain side, and
+  // the stereo lane-fork workers each touch only their own side's slot.
+  int lastSpreadLane[kNumLanes] = {-1, -1, -1, -1};
+  void stampSpreadLane(ChainSide side, int lane);
   // Per-callback pool handle for NAM phase forks (see NamEngine::process):
   // &rtWorkerPool when multi-core is enabled and workers are up, nullptr
   // otherwise (phases run serially). Unlike the lane fork this doesn't need

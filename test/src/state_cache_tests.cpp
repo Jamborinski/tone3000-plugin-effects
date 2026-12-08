@@ -234,7 +234,7 @@ TEST(StateCacheTest, CachedBytesThatFailToLoadAreDroppedSoRetryRefetches) {
   // The bad bytes don't re-save...
   juce::MemoryBlock saved;
   proc.getStateInformation(saved);
-  EXPECT_TRUE(cachedModelIds(parseStateBlob(saved), "blk-d").empty());
+  EXPECT_TRUE(cachedModelIds(parseFlagAwareStateBlob(saved), "blk-d").empty());
 
   // ...and Retry fetches instead of loading them again.
   ASSERT_TRUE(proc.retryModelLoad("blk-d"));
