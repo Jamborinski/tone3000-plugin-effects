@@ -79,7 +79,16 @@ void polyMul(const double* A, int nA, const double* B, int nB, double* out) {
 //
 // Only the EXACT common factors of s are stripped here: common leading zeros
 // (a shared factor of s, i.e. a pole/zero pair at s=0) and common trailing
-// zeros (a shared factor at s=∞, i.e. a pole/zero pair at s=∞). Approximate
+// zeros (a shared factor at s=∞, i.e. a pole/zero pair at s=∞). "Exact" means
+// bitwise == 0.0, NOT "small relative to the largest coefficient": these
+// polynomials' coefficients span ~16 orders of magnitude (exact closed-form
+// R·C scaling), so a coefficient that is 1e-12 of the max still dominates
+// |E(jω)| at audio frequencies once the bilinear warp is applied. Measured
+// with a relative (1e-9·max) test: it stripped the top s⁴/s⁵ terms of the
+// ftmb treble ratio product and flattened its +9 dB HF rise, and at ftmb
+// bass-min positions it stripped den's genuine HF roll-off pole (num top
+// exactly 0, den top 2.8e-4 — not a common factor). Only == 0.0 separates a
+// true common factor from a genuinely small coefficient. Approximate
 // root-matching (Durand-Kerner + tolerance) was tried and rejected: on these
 // ill-conditioned order-11..13 products it mis-fires and over-cancels factors
 // that are not actually common, killing the ftmb/ftb mid and treble filters.
@@ -106,7 +115,7 @@ static int stripCommonSpowerS(double* num, double* den, int n) {
       sd = std::max(sd, std::abs(den[i]));
     }
     if (sn <= 0.0 || sd <= 0.0) break;
-    if (std::abs(num[0]) < 1e-9 * sn && std::abs(den[0]) < 1e-9 * sd) {
+    if (num[0] == 0.0 && den[0] == 0.0) {
       for (int i = 0; i + 1 < n; ++i) {
         num[i] = num[i + 1];
         den[i] = den[i + 1];
@@ -117,9 +126,10 @@ static int stripCommonSpowerS(double* num, double* den, int n) {
     }
   }
   // Trailing: shared factor at s=∞ (pole/zero pair at s=∞ → z=-1). Both top
-  // coefficients ~0 means the true degree is lower; dropping n is enough
-  // (bilinearToIir reads indices 0..n-1 only). Only the COMMON case is
-  // trimmed — a lone trailing zero in den would be a genuine marginal pole.
+  // coefficients EXACTLY 0 means the true degree is lower; dropping n is
+  // enough (bilinearToIir reads indices 0..n-1 only). Only the COMMON case is
+  // trimmed — a lone trailing zero in den (or num) is a genuine HF roll-off
+  // pole/zero and must survive; a relative test would strip it (see above).
   for (;;) {
     double sn = 0.0, sd = 0.0;
     for (int i = 0; i < n; ++i) {
@@ -127,7 +137,7 @@ static int stripCommonSpowerS(double* num, double* den, int n) {
       sd = std::max(sd, std::abs(den[i]));
     }
     if (sn <= 0.0 || sd <= 0.0) break;
-    if (std::abs(num[n - 1]) < 1e-9 * sn && std::abs(den[n - 1]) < 1e-9 * sd) {
+    if (num[n - 1] == 0.0 && den[n - 1] == 0.0) {
       --n;
     } else {
       break;
@@ -215,6 +225,68 @@ static bool longImpulseStable(const double* b, const double* a, int n) {
   return tail < 0.5 * peak;
 }
 
+// Sustained-excitation stability check. longImpulseStable is residue-weighted
+// and blind to the rounding-error pumping of a near-cancelling pole/zero
+// pair: the cancellation happens at the OUTPUT, not in the state, so the
+// internal DF-II state carries the huge uncancelled mode, amplifies each
+// sample's rounding error, and the error feeds back through the
+// ill-conditioned recursion. Measured: dmbr at all-max (1,1,1) — impulse
+// tail/peak 0.0149 (gate passes) — sustained 1 kHz diverges +6.7% at 8k
+// samples (exactly the OneKLevelConstantAcrossKnobs failure value), +16% at
+// 32k, unbounded (4e9x by 490k); bht5 (0,0.5,0.25): +1.1% at 8k -> +13% at
+// 32k. The old 1e-9-relative strip masked this class by truncating the
+// ill-conditioned top terms (and destroying genuine HF response — see
+// stripCommonSpowerS); with the exact strip the hazard is real and must be
+// gated. This check runs a 1 kHz sine through the realized filter (the same
+// double DF-II recursion process() uses) and rejects when the settled level
+// exceeds the frequency-response prediction by >3%. Grid-validated over 4875
+// circuit x pot positions (39 circuits x 5^3 at 48 kHz): rejects exactly the
+// 2 divergent positions above (x1.073, x1.034); every healthy gate-passing
+// filter peaks at <= x1.011. 16384 samples — the same message-thread budget
+// class as the 20000-sample impulse gate; the deviation path re-runs it only
+// when the cached quantized verdict goes stale.
+static bool sustainedStable(const double* b, const double* a, int n,
+                            double sampleRate) {
+  const int order = n - 1;
+  if (order <= 0)
+    return true;  // no state: cannot diverge
+  const double w0 = 2.0 * M_PI * 1000.0 / sampleRate;
+  // |H(1 kHz)| prediction — the same coefficient evaluation unityAnchorScale uses.
+  double reN = 0.0, imN = 0.0, reD = 0.0, imD = 0.0;
+  for (int k = 0; k < n; ++k) {
+    const double c = std::cos(w0 * k);
+    const double s = std::sin(w0 * k);
+    reN += b[k] * c;
+    imN -= b[k] * s;
+    reD += a[k] * c;
+    imD -= a[k] * s;
+  }
+  const double pred = std::hypot(reN, imN) / std::hypot(reD, imD);
+  if (!std::isfinite(pred) || pred <= 1e-12)
+    return true;  // degenerate prediction (e.g. a 1 kHz notch): nothing to compare
+  double d[16] = {};  // kMaxOrder-sized delay line (order <= kMaxOrder - 1)
+  double peak = 0.0;
+  const int N = 16384;
+  const int tailStart = N - 1024;
+  for (int i = 0; i < N; ++i) {
+    const double x = std::sin(w0 * i);
+    double w = x;
+    for (int k = 1; k <= order; ++k)
+      w -= a[k] * d[k - 1];
+    double y = b[0] * w;
+    for (int k = 1; k <= order; ++k)
+      y += b[k] * d[k - 1];
+    for (int k = order - 1; k >= 1; --k)
+      d[k] = d[k - 1];
+    d[0] = w;
+    if (!std::isfinite(y) || std::abs(y) > 1e17)
+      return false;  // diverged
+    if (i >= tailStart)
+      peak = std::max(peak, std::abs(y));
+  }
+  return peak <= 1.03 * pred;
+}
+
 // Unity-gain anchor: the scale factor that pins |H(1 kHz)| = 1 for an IIR
 // with coefficients b/a (n of each, a[0] == 1). The pot positions of the
 // amp-head models carry a large ABSOLUTE level swing on top of their tone
@@ -249,33 +321,35 @@ static double unityAnchorScale(const double* b, const double* a, int n, double s
 // the knob's max move reaches a "noticeable" level comparable to the healthy
 // pots (treble ~2.5 dB, mid ~4 dB): K = target / measured-max-move. See the
 // FullSweepPerFrequency analysis (test/src/amphead_tone_report.cpp).
+//
+// RECALIBRATED after the exact-strip fix. The old measurements (0.06-2.4 dB)
+// were taken against the SQUASHED ratio responses — the relative-strip defect
+// truncated the top terms of every circuit's ratio product and flattened the
+// HF movement (see stripCommonSpowerS). With the true responses restored the
+// "near-dead" premise is false for every former entry. Post-fix main-filter
+// moves (sweep 0..10 step 0.25, max |E| dB vs noon over 40/250/1k/4k/12k,
+// module-faithful path incl. the sustained gate):
+//   dc30 treb 1.92 dB — still below the 2.5 dB target: KEEP, K = 2.5/1.92.
+//   Already >= target, boost unnecessary, entries dropped: hwtt treb 9.64,
+//   dmbr mid 5.97, fpjr 19.00, 5d8 23.04, b45 7.83, bpex 4.84, mars 5.56,
+//   bgn 5.03, vox 11.91, ad15 treb 9.39 / mid 6.43, bone 20.02, neve 16.70,
+//   bnch 10.53. The knobs now apply their restored true response.
+//   Dormant, entries dropped: dmbj treb/mid and 5e3b/5e3n treb — their ratio
+//   diverges at EVERY position (impulse gate fails -> raw fallback), so the
+//   deviation gate can never pass and the K values were dead code.
+// Why the stale entries had to go: they over-amplified 2-7x past target
+// (dc30 treb composite reached +20.6 dB @ 12k vs the documented ~2.5 dB
+// intent), and the knob-pop bursts tracked the stale gains — dc30/hwtt/neve
+// popped 1.64-2.32x as the deviation filter's zero-state charging transient
+// was multiplied by (K-1) = 40.7/19.8/2.0. With the recalibrated table those
+// bursts are main-filter-only (0.85-1.18x, under the 1.5x cap).
 struct WeakKnobBoost {
   const char* id;
   int band;  // 0 bass, 1 mid, 2 treble
   double k;
 };
 static const WeakKnobBoost kWeakKnobBoosts[] = {
-    {"dc30", 2, 2.5 / 0.06},  // treble  ~0.06 dB -> ~2.5 dB
-    {"dmbj", 2, 2.5 / 0.08},  // treble  ~0.08 dB -> ~2.5 dB
-    {"hwtt", 2, 2.5 / 0.12},  // treble  ~0.12 dB -> ~2.5 dB
-    {"dmbj", 1, 4.0 / 0.25},  // mid     ~0.25 dB -> ~4 dB
-    {"5e3b", 2, 2.5 / 0.29},  // treble  ~0.29 dB -> ~2.5 dB
-    {"5e3n", 2, 2.5 / 0.29},  // treble  ~0.29 dB -> ~2.5 dB
-    {"dmbr", 1, 4.0 / 0.33},  // mid     ~0.33 dB -> ~4 dB
-    // Milder cluster: functional but subtle (0.8-1.7 dB). Bumped "a bit more
-    // noticeable" to ~3 dB treble / ~4 dB mid. ad15 uses both slots (treb+mid).
-    {"fpjr", 2, 3.0 / 1.6},  // treble  ~1.6 dB -> ~3 dB
-    {"5d8", 2, 3.0 / 1.3},   // treble  ~1.3 dB -> ~3 dB
-    {"b45", 2, 3.0 / 1.3},   // treble  ~1.3 dB -> ~3 dB
-    {"bpex", 2, 3.0 / 1.3},  // treble  ~1.3 dB -> ~3 dB
-    {"mars", 2, 3.0 / 1.3},  // treble  ~1.3 dB -> ~3 dB
-    {"bgn", 2, 3.0 / 1.3},   // treble  ~1.3 dB -> ~3 dB
-    {"vox", 2, 3.0 / 1.7},   // treble  ~1.7 dB -> ~3 dB
-    {"ad15", 2, 3.0 / 0.8},  // treble  ~0.8 dB -> ~3 dB
-    {"ad15", 1, 4.0 / 1.0},  // mid     ~1.0 dB -> ~4 dB
-    {"bone", 2, 3.0 / 0.8},  // treble  ~0.8 dB -> ~3 dB
-    {"neve", 2, 3.0 / 1.0},  // treble  ~1.0 dB -> ~3 dB
-    {"bnch", 2, 3.0 / 2.4},  // treble  ~2.4 dB -> ~3 dB
+    {"dc30", 2, 2.5 / 1.92},  // treble  1.92 dB -> ~2.5 dB (post-fix measure)
 };
 static_assert(sizeof(kWeakKnobBoosts) / sizeof(kWeakKnobBoosts[0]) <=
                   AmpHeadToneStack::kWeakKnobGateCacheRows,
@@ -339,9 +413,13 @@ static bool computeDeviationIir(const char* id, int band, double pos,
   // E_k must be stable (the deviation inherits its poles). Skipped when the
   // caller holds a fresh-enough cached verdict (see setupWeakKnobDeviations):
   // the caller's gate on the final D_k coefficients covers the same
-  // stability question at the exact position.
+  // stability question at the exact position. The sustained-excitation vote
+  // belongs on E_k, not on D_k: D_k carries a 1 kHz notch that forces
+  // D_k(1 kHz) == 0 exactly, so a 1 kHz sustained probe of D_k is vacuous,
+  // while E_k is anchored to |E_k(1 kHz)| == 1 and the probe is meaningful.
   if (gateStability &&
-      (!longImpulseStable(bE, aE, nE) || !schurCohnStableZ(aE, nE - 1)))
+      (!longImpulseStable(bE, aE, nE) || !schurCohnStableZ(aE, nE - 1) ||
+       !sustainedStable(bE, aE, nE, sampleRate)))
     return false;
   // D_k = (bE - aE)/aE.
   double bD[MO]{};
@@ -697,7 +775,12 @@ void AmpHeadToneStack::updateCircuit() {
   // never to a dead passthrough.
   const bool impR = longImpulseStable(bCoeffs, aCoeffs, nE);
   const bool scR = schurCohnStableZ(aCoeffs, nE - 1);
-  if (impR && scR) {
+  // Sustained-excitation vote (see sustainedStable): the impulse gate cannot
+  // see the rounding-error pumping of near-cancelling pairs; a failed vote
+  // routes the knob to the raw fallback below like an unstable ratio.
+  const bool susR =
+      impR && scR && sustainedStable(bCoeffs, aCoeffs, nE, sampleRate);
+  if (susR) {
     // Pin the 1 kHz level to unity so the knobs move tone, not overall
     // level (see unityAnchorScale).
     const double anchor = unityAnchorScale(bCoeffs, aCoeffs, nE, sampleRate);
@@ -845,7 +928,17 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
     return y;
   };
   for (int i = 0; i < numSamples; ++i) {
-    const double t = doFade ? fadePos : 1.0;
+    // Shaped crossfade: smoothstep instead of a linear ramp (zero slope at
+    // both ends; endpoints map to endpoints, so the non-fade path and the
+    // settled steady state are unchanged). Measured reason: aria bass-max
+    // applies a +26 dB anchor filter (its model carries a genuine -26 dB
+    // notch at 1 kHz that the unity anchor re-pins); the zero-state charging
+    // transient peaks 5.33x inside the first 5 ms and a linear blend at
+    // t=0.243 exposed 1.78x of steady state (pop cap 1.5x). Smoothstep
+    // halves the early blend (t=0.151 at that sample) -> 1.32x, at the same
+    // 20 ms duration — no added latency, output stays continuous.
+    const double tLin = doFade ? fadePos : 1.0;
+    const double t = tLin * tLin * (3.0 - 2.0 * tLin);
     for (int ch = 0; ch < numChannels; ++ch) {
       auto* data = buffer.getWritePointer(ch);
       const double x = data[i];
