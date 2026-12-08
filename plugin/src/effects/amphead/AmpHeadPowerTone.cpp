@@ -103,9 +103,15 @@ void AmpHeadPowerTone::update() {
     const float shelfGainDb = (densMaxGainDb * kDensShelfScale) * d;
     amphead::makeRbj(amphead::RbjType::LowShelf, shoulder, shelfGainDb, 0.5f, sampleRate, densShelf);
 
-    // Gentle roll-off below ~45 Hz, only as deep as the depth calls for.
-    const float rollGainDb = -6.0f * d;  // -6 dB at full depth
-    amphead::makeRbj(amphead::RbjType::LowCut, kLowRollOffHz, rollGainDb, 0.707f, sampleRate, lowRoll);
+    // Gentle fixed 45 Hz Q0.707 sub-bass roll-off, engaged by DENSITY ALONE:
+    // presence-only settings must not drag a high-pass into the low path. The
+    // RBJ LowCut branch takes no gain term, so an old depth-scaled rollGainDb
+    // was silently dropped and the HPF ran at a fixed slope regardless; the
+    // fixed filter is the documented intent, so only the gate was wrong.
+    if (d > 0.001f)
+      amphead::makeRbj(amphead::RbjType::LowCut, kLowRollOffHz, 0.0, 0.707f, sampleRate, lowRoll);
+    else
+      lowRoll = amphead::Biquad{};  // identity: no roll-off without density
   }
 }
 

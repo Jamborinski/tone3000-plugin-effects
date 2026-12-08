@@ -354,6 +354,16 @@ static bool computeDeviationIir(const char* id, int band, double pos,
   polyMul(bD, nE, bN, 3, bNotch);
   polyMul(aD, nE, aN, 3, aNotch);
   const int nN = nE + 2;
+  // The notch cascade must fit the caller's kMaxOrder-sized b/a buffers; an
+  // order-17 output would overflow them. Today the widest circuit (dmbj,
+  // nE = 14) lands exactly at kMaxOrder, but the guard keeps any future
+  // higher-order circuit from corrupting memory: a false return makes
+  // setupWeakKnobDeviations() skip this deviation filter (graceful
+  // degradation to the non-deviation path), never a partial write.
+  if (nN > MO) {
+    jassert(nN <= MO);
+    return false;
+  }
   for (int i = 0; i < nN; ++i) {
     b[i] = bNotch[i];
     a[i] = aNotch[i];

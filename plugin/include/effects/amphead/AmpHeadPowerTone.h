@@ -19,8 +19,9 @@
  * Density / Resonance (0-10): a wide low-shelf + resonant bell combo (a
  * reduced damping factor into a reactive speaker load). At 0 it is flat; as
  * the control rises to 10 a bell around ~85-100 Hz (Q ~1) boosts 0 -> +7 dB
- * while the shelf's upper shoulder sweeps from ~110 Hz to ~220 Hz, with a
- * gentle roll-off kept below ~45 Hz.
+ * while the shelf's upper shoulder sweeps from ~110 Hz to ~220 Hz. Density
+ * also engages a gentle fixed 45 Hz Q0.707 sub-bass roll-off — the roll-off
+ * belongs to Density ALONE; Presence never puts a high-pass in the low path.
  *
  * The exact corner / gain / Q numbers are per-circuit: real heads differ in
  * how their NFB presence behaves, so each tone-stack circuit maps to an
@@ -64,10 +65,10 @@ private:
   float densCenter{92.0f}, densQ{1.0f}, densMaxGainDb{7.0f};
   float densShoulderLo{110.0f}, densShoulderHi{220.0f};
   static constexpr float kDensShelfScale = 0.5f;  // shelf gain = bell gain * this
-  static constexpr float kLowRollOffHz = 45.0f;   // gentle sub-bass roll-off
+  static constexpr float kLowRollOffHz = 45.0f;   // Density-only sub-bass roll-off
 
   amphead::Biquad presShelf;      // Presence high-shelf
   amphead::Biquad densBell;       // Density resonant bell
   amphead::Biquad densShelf;      // Density wide low-shelf
-  amphead::Biquad lowRoll;        // Density gentle low roll-off
+  amphead::Biquad lowRoll;        // Density-only gentle low roll-off (identity when density == 0)
 };
