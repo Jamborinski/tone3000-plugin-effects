@@ -81,10 +81,13 @@ class BudgetConvolver {
                   int tailSamples);
   ~BudgetConvolver();
 
-  // Audio thread: ADDS the wet (tail convolution) into `wet` (1 or
-  // `channels` channels, wet.getNumSamples() <= kFrame per call — see the
-  // kMaxCall note for the full feed contract). The head's output stays
-  // underneath: the caller adds this on top.
+  // Audio thread, in-place: the buffer arrives holding the dry input (the
+  // callers seed it — IRCabinet copies the dry into the tail buffer) and this
+  // REPLACES that content with the tail wet (1 or `channels` channels,
+  // wet.getNumSamples() <= kFrame per call — see the kMaxCall note for the
+  // full feed contract); the first frame is emitted silent, exactly as JUCE's
+  // zero-filled in-place wet-only bufferOutput. The head's output is not
+  // touched here: the caller sums head + tail on top (IRCabinet / ConvolutionReverb).
   void process(juce::AudioBuffer<float>& wet);
 
   // Test/DoD hooks (longtail-conv-cost.md).
@@ -132,7 +135,9 @@ class BudgetConvolver {
   int M_ = 0;              // kernel segments = tailSamples/kFrame + 1 (JUCE)
   int callsMax_ = 1;       // kFrame / kMaxCall (fewest calls per frame)
   int K_ = 1;              // per-call old-product budget = ceil(M / callsMax)
-                           // NOTE: must be declared after callsMax_ (init order =
+                           // NOTE: must be declared after callsMax_ (init order
+                           // = declaration order, and the ctor initializer for
+                           // K_ reads callsMax_).
 
   // Per-channel, flat: index (cell) * kPacked + bin. Two arrays because we
   // support at most 2 channels; slot 1 is unused when mono.

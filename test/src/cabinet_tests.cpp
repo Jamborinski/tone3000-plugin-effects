@@ -363,12 +363,26 @@ TEST(IrCabinet, ExportBlendedIrWritesWav) {
   tmp.deleteFile();
 }
 
-// F-F mixed-rate export smoke: slot A at 44.1 kHz, slot B at 48 kHz, exported
-// at the auto rate (48 kHz, the higher). This is the path that exercises the
+// F-F mixed-rate export: slot A at 44.1 kHz, slot B at 48 kHz, exported at
+// the auto rate (48 kHz, the higher). This is the path that exercises the
 // Lanczos export resampler (the same-rate ExportBlendedIrWritesWav test
 // returns the IR untouched). Resampled A is lround(1000*48000/44100) = 1088
 // samples; B passes through at 1000; the export length is the max (1088).
-// Every sample must be finite and the resampled tap must survive (peak > 0).
+//
+// Beyond the finite/survived pins this DISCRIMINATES Lanczos from the old
+// linear interpolation. Slot A's 0.125 tap at input sample 100 maps to output
+// time 100*48000/44100 = 108.84; the vendored dsp::LanczosResampler evaluates
+// its kernel one sample behind that mapping (verified: a tap at input 0 peaks
+// at output 1, and the windowed sinc's zeros at integer offsets keep the lag
+// exact — no smearing), so the blended main lobe peaks at 110 at
+// ~0.5*0.125*0.99 = 0.062 (0.5 = the blend; measured 0.0621). The old linear
+// path's in-window peak sits at 109 with only 0.5*0.125*0.86 = 0.054, so the
+// pinned band [0.057, 0.066] fails it by ~6%. Position is pinned +/-1 sample
+// around the measured 110 (no exact equality: the kernel's sub-sample phase
+// is an implementation detail); a rate-ratio inversion would peak near 93 and
+// any gross timing error leaves the window. The window excludes slot B's
+// un-resampled 0.125 tap at exactly 100, whose blended 0.0625 peak would
+// otherwise dominate the argmax.
 TEST(IrCabinet, ExportBlendedIrMixedRateResamples) {
   IRCabinet cab;
   ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIrWithTail(1000, 100), 44100.0, false));
@@ -409,6 +423,24 @@ TEST(IrCabinet, ExportBlendedIrMixedRateResamples) {
       }
     EXPECT_TRUE(allFinite);
     EXPECT_GT(peak, 0.0f);  // the resampled tap survived
+
+    // Lanczos-vs-linear discriminator (see the comment above): the resampled
+    // slot-A tap must peak near 110 at band-limited amplitude. Windowed away
+    // from sample 100 so slot B's pass-through delta can't dominate.
+    int winPeakIdx = -1;
+    float winPeak = 0.0f;
+    for (int i = 106; i <= 112; ++i)
+      for (int c = 0; c < back.getNumChannels(); ++c) {
+        const float a = std::abs(back.getSample(c, i));
+        if (a > winPeak) {
+          winPeak = a;
+          winPeakIdx = i;
+        }
+      }
+    EXPECT_GE(winPeakIdx, 109);  // measured 110 (108.84 + the kernel's 1-sample lag), +/-1
+    EXPECT_LE(winPeakIdx, 111);
+    EXPECT_GT(winPeak, 0.057f);  // linear would leave only ~0.054 here
+    EXPECT_LT(winPeak, 0.066f);  // ~6% above the measured 0.0621 Lanczos peak
   }
   ASSERT_TRUE(readOk);
   tmp.deleteFile();
