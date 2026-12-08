@@ -180,15 +180,17 @@ class IRCabinet {
   // Per-IR post-processing (the reference's per-mic editing, user m02628
   // reverted from m03705): after the convolve, each slot's wet runs Level
   // (setSlotLevel) -> Smooth (anti-alias LP) -> HP -> Low/Mid/High (3-band
-  // EQ) -> LP -> Pan (constant-power), all zero-latency 2-pole IIR, + a live
-  // 0-3 ms Phase delay line (the reference's "Phase Time", user-approved
-  // latency exception m04652). Params are 0..1 knob positions; the .cpp maps
-  // them to the physical law:
+  // EQ) -> LP -> Pan (linear, unity at centre), all zero-latency 2-pole IIR,
+  // + a live 0-3 ms Phase delay line (the reference's "Phase Time", user-
+  // approved latency exception m04652). Params are 0..1 knob positions; the
+  // .cpp maps them to the physical law:
   //   Smooth: 0..1 -> 5 kHz..24 kHz (log) anti-alias LP (1 = full-open).
   //   HP: 0..1 -> 20 Hz..5 kHz (log) high-pass (0 = full-open).
   //   LP: 0..1 -> 200 Hz..20 kHz (log) low-pass (1 = full-open).
   //   Low/Mid/High: 0..1 -> -12..+12 dB shelf/peak (0.5 = 0 dB = flat).
-  //   Pan: 0..1 -> hard-left..hard-right constant-power (0.5 = centre).
+  //   Pan: 0..1 -> hard-left..hard-right LINEAR (unity at 0.5 centre; the
+  //     far side fades linearly to zero at the hard edge — NOT constant-power:
+  //     gL = pan <= 0.5 ? 1 : 2(1-pan), gR = pan >= 0.5 ? 1 : 2*pan).
   //   Phase: 0..1 -> 0..3 ms delay (0 = no delay = true bypass). The delay
   //     is a user-approved latency exception (m04652) — it adds up to 3 ms
   //     (144 samples at 48k) to the slot's wet. At 0 ms the line is a true
@@ -432,8 +434,9 @@ class IRCabinet {
   // message-thread target + per-sample audio-thread advance at ~5 ms.
   juce::SmoothedValue<float> blendSmoother_;
   juce::SmoothedValue<float> gainSmoother_[kNumSlots];
-  // Constant-power pan (per slot, L/R) — the per-IR Pan control (user m02628,
-  // reverted from m03705). Centre = 0 dB, hard edge = +3 dB.
+  // Linear pan (per slot, L/R) — the per-IR Pan control (user m02628,
+  // reverted from m03705). Unity at centre (0 dB on both sides); the far side
+  // fades linearly to zero at the hard edge (gL = pan <= 0.5 ? 1 : 2(1-pan)).
   juce::SmoothedValue<float> panSmoother_[kNumSlots][2];
 
   // RT scratch for the per-slot wets (sized in prepare and reused; a host

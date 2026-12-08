@@ -155,6 +155,23 @@ void meanSubtract(std::vector<float>& v) {
   for (float& x : v) x -= f;
 }
 
+// `w`-tap boxcar low-pass (moving average, out-of-place: an in-place run
+// would consume inputs its own overwrites already destroyed). Anti-aliases a
+// signal BEFORE a 1/w stride decimation, so content above the decimated
+// Nyquist cannot fold back into the coarse window (realign()'s coarse pass;
+// the NoiseBurst comment in cabinet_tests.cpp documents the hazard). Edge
+// taps average only the samples that exist. Message thread only.
+void boxcarLowpass(const std::vector<float>& in, std::vector<float>& out,
+                   int w) {
+  out.assign(in.size(), 0.0f);
+  for (size_t i = 0; i < in.size(); ++i) {
+    const size_t lo = (i >= (size_t)w) ? i - (size_t)w + 1 : 0;
+    float s = 0.0f;
+    for (size_t j = lo; j <= i; ++j) s += in[j];
+    out[i] = s / static_cast<float>(i - lo + 1);
+  }
+}
+
 }  // namespace
 
 bool IRCabinet::loadBuffer(int i, const juce::AudioBuffer<float>& src,
@@ -477,15 +494,32 @@ void IRCabinet::realign() {
     return;
   }
 
-  // Mono mid (signed — the sign carries the polarity) of each, downsampled.
+  // Mono mid (signed — the sign carries the polarity) of each, anti-aliased
+  // before the 1/ds stride: a plain stride decimation aliases everything
+  // above the decimated Nyquist (rate/16) back into the coarse window, which
+  // can move the coarse peak beyond the fine pass's +/-ds recovery. An 8-tap
+  // boxcar (length ds — matched to the decimation factor) is the cheap LP;
+  // message thread only, so the simple O(8n) accumulation is fine.
+  const int winFull = std::min(winRaw, std::min(lenA, lenB));
+  std::vector<float> fa(winFull), fb(winFull);
+  for (int i = 0; i < winFull; ++i) {
+    fa[i] = 0.5f * (a->origL_[i] + a->origR_[i]);
+    fb[i] = 0.5f * (b->origL_[i] + b->origR_[i]);
+  }
+  std::vector<float> faa(winFull), fbb(winFull);
+  boxcarLowpass(fa, faa, ds);
+  boxcarLowpass(fb, fbb, ds);
   std::vector<float> da(winLen), db(winLen);
   for (int i = 0; i < winLen; ++i) {
     const int ri = i * ds;
-    da[i] = 0.5f * (a->origL_[ri] + a->origR_[ri]);
-    db[i] = 0.5f * (b->origL_[ri] + b->origR_[ri]);
+    da[i] = faa[ri];
+    db[i] = fbb[ri];
   }
   // Mean-subtract both windows: a DC offset would otherwise inflate every
-  // lag's raw sum (the correlation below is a mean correlation).
+  // lag's raw sum (the correlation below is a mean correlation). Order vs the
+  // boxcar does not matter: the boxcar is linear and DC-preserving, so
+  // boxcar(x - mean) and boxcar(x) differ only by that DC constant the mean
+  // subtraction removes either way.
   meanSubtract(da);
   meanSubtract(db);
 
@@ -524,12 +558,6 @@ void IRCabinet::realign() {
   // (the same mean-correlation metric): the applied offset gets 1-sample
   // (integer) resolution.
   const int coarseLag = bestLag * ds;
-  const int winFull = std::min(winRaw, std::min(lenA, lenB));
-  std::vector<float> fa(winFull), fb(winFull);
-  for (int i = 0; i < winFull; ++i) {
-    fa[i] = 0.5f * (a->origL_[i] + a->origR_[i]);
-    fb[i] = 0.5f * (b->origL_[i] + b->origR_[i]);
-  }
   meanSubtract(fa);
   meanSubtract(fb);
   const int lo = std::max(-maxOff, coarseLag - ds);
@@ -990,9 +1018,10 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
     processSlotInChunks(*cur[i]->conv, cur[i]->tail.get(), buffer, scratch, n,
                         ch, cur[i]->irCh);
     // Per-IR post-chain (the reference's per-mic editing, user m02628, reverted
-    // from m03705): wet -> 6 IIR bands (Smooth/HP/Low/Mid/High/LP) + constant-
-    // power Pan. Each band is independently bypassed at its OWN no-effect
-    // default (m03447: the filters must stay flat at their open position even
+    // from m03705): wet -> 6 IIR bands (Smooth/HP/Low/Mid/High/LP) + linear
+    // Pan (unity at centre, linear fade to the far edge). Each band is
+    // independently bypassed at its OWN no-effect default (m03447: the
+    // filters must stay flat at their open position even
     // when the others are moved), so a 0-gain filter never colors the signal.
     // The Level is the per-IR gain applied in the blend below, and the Phase is
     // a sign flip applied there too.
@@ -1021,8 +1050,8 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
         float x = w[i2];
         for (int b = 0; b < 6; ++b)
           if (filt && !skip[b]) x = f[b].processSample(x);
-        // Constant-power pan (centre = 0 dB; the SmoothedValue is 1.0 at
-        // centre, so applying it unconditionally is a no-op there).
+        // Linear pan (unity at centre; the SmoothedValue targets 1.0 on both
+        // sides at centre, so applying it unconditionally is a no-op there).
         w[i2] = x * panSmoother_[i][c].getNextValue();
       }
     }
