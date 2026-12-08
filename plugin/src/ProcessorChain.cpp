@@ -3519,6 +3519,12 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
 
   if (param == "enabled") {
     block->enabled = value > 0.5;
+    // Q-F1: updateLatency's NAM baked-latency sum filters on `enabled`, so
+    // a power toggle moves the host-PDC report. Wake the message thread to
+    // re-run it (idempotent; handleAsyncUpdate re-reads state under
+    // chainMutex). MIDI stomps route through here too, so this one wake
+    // covers both toggle paths.
+    triggerAsyncUpdate();
   } else if (param == "normalize") {
     block->normalizeEnabled = value > 0.5;
   } else if (param == "inputGain") {

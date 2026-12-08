@@ -460,12 +460,15 @@ self-contained one, and the time-domain alternative added.
 
 ## Follow-ups
 
-- **Per-block latency compensation.** Measure each block's model at load
-  (the loader thread already runs the engine for prewarm) and cache the
-  result with the block, like `namEngine->getLoudness()`. Then the Mix
-  control's dry path can be delayed to match (a blend below 100% is exactly
-  the comb-filter case), and auto-align in stereo mode has a prior from the
-  two blocks' numbers before it sweeps.
+- **Per-block latency compensation — done (bc74d218).** Each block's model
+  is now measured at load and the gated result cached with the block;
+  the Mix control's dry path is delayed to match, the polarity flip is
+  applied, and the term feeds the host-PDC report via `updateLatency`.
+  Implementation: `NamEngine::runLatencyProbe` / `NamEngine::latencyProbePassesGate`
+  (probe + gate in `prepareBlockModelOffThread`), the `ChainBlock` dry-delay
+  (`reprepareDryDelayLine`), and the `namBakedLatencyChainSamples` term in
+  `updateLatency`. The original note's auto-align prior (two blocks' numbers
+  before the stereo sweep) was not part of that commit and remains open.
 - **Linear sweep in `AutoOffset`.** Harmless for the PHAT path and makes
   the capture reusable for an impulse-response display or a time-domain
   fallback.

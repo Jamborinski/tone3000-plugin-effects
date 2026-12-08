@@ -483,6 +483,12 @@ int TONE3000Processor::namBakedLatencyChainSamples() {
     juce::ScopedLock lock(chainMutex);
     for (int s = 0; s < kNumLanes; ++s)
       for (const auto& block : lanes[s])
+        // `enabled` gates the term, so power toggles must re-wake this sum:
+        // setBlockParam("enabled") triggers an async update for exactly
+        // that reason (without it an enable could under-report by up to one
+        // block's baked latency — maxLagMs 10 ms, i.e. <= 480 chain
+        // samples at 48k — until the next load/prepare/pitch/oversampling
+        // change re-ran updateLatency).
         if (block != nullptr && block->loaded && block->enabled &&
             isNamLikeBlock(block->type))
           laneSum[s] += block->latencySamples;
