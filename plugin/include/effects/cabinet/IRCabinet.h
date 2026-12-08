@@ -311,6 +311,18 @@ class IRCabinet {
   std::shared_ptr<const IrKernelPreview> kernelPreview(int i) const;
 
  private:
+  // The six 2-pole IIR bands' coefficient handles, snapshotted per rebuild.
+  // Built on the message thread (rebuildFilters) and swapped into SlotState
+  // under stateLock_; process() copies the shared_ptr per block and
+  // publishes the handles onto the audio-thread-private Filter members once
+  // per block. IIR::Coefficients::Ptr is a non-atomic refcounted pointer:
+  // assigning it on the message thread while process() dereferences it per
+  // sample was a data race + use-after-free hazard, so the handles only ever
+  // cross threads inside this immutable snapshot.
+  struct BandCoeffs {
+    juce::dsp::IIR::Coefficients<float>::Ptr b[6];
+  };
+
   // One slot's engine: the convolver (+ long-IR tail) built from the slot's
   // raw IR. Immutable once built; swapped whole under stateLock_.
   struct State {
@@ -353,9 +365,20 @@ class IRCabinet {
     // (user m02628, reverted from the m03705 single-Filter simplification):
     // [0]=Smooth (anti-alias LP) [1]=HP [2]=Low shelf [3]=Mid peak [4]=High
     // shelf [5]=LP. A mono buffer uses channel 0 (the L pair); stereo uses
-    // both. Coefficients are re-set on prepare (rate change) + setSlotParams.
+    // both. Coefficients are re-set on prepare (rate change) + setSlotParams
+    // via bandsSnap: rebuildFilters builds a BandCoeffs snapshot on the
+    // message thread and swaps it under stateLock_; process() copies the
+    // shared_ptr per block and publishes the handles onto these Filter
+    // members once per block. The Filter members themselves are audio-thread
+    // private — the message thread never assigns IIR::Coefficients::Ptr
+    // (a non-atomic refcounted pointer) on them directly.
     juce::dsp::IIR::Filter<float> bandL[6];
     juce::dsp::IIR::Filter<float> bandR[6];
+    // The latest coefficient snapshot for this slot (see the bandL comment).
+    // Written by rebuildFilters under stateLock_, copied by process() under
+    // the same lock. Null until the first rebuildFilters (prepare);
+    // process() skips the band chain while it is null.
+    std::shared_ptr<const BandCoeffs> bandsSnap;
     // Per-IR param targets (0..1 knob positions), the message-thread state
     // rebuildFilters reads when it re-sets the coefficients. Defaults are the
     // NO-EFFECT positions (Pan centre, Smooth/LP full-open, HP full-open,

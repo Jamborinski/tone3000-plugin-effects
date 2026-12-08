@@ -478,6 +478,52 @@ TEST(IrCabinet, KnobChangeNoTransient) {
   }
 }
 
+// The rebuildFilters coefficient-snapshot race smoke: message-thread param
+// moves (each swaps the BandCoeffs snapshot under stateLock_) interleaved
+// with audio-thread process() blocks (each publishes the snapshot onto the
+// Filters once per block). Single-threaded here, so it is a best-effort
+// crash/finite-output smoke of the swap-then-publish path, not a TSan race
+// detector: a stale/dangling Coefficients Ptr published mid-stream (the old
+// direct-assign race) or a null-snapshot deref would crash or emit NaN.
+TEST(IrCabinet, FilterParamHammerNoCrash) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  unsigned seed = 1;
+  auto rnd = [&]() {
+    seed = seed * 1103515245u + 12345u;
+    return (double)((seed >> 16) & 0x7fff) / 32767.0;
+  };
+  for (int k = 0; k < 200; ++k) {
+    // Interleave the per-IR message-thread setters (all of which route
+    // through rebuildFilters' snapshot swap) with process() blocks.
+    cab.setSlotSmooth(0, rnd());
+    cab.setSlotHighpass(0, rnd());
+    cab.setSlotLowpass(0, rnd());
+    cab.setSlotEqLow(0, rnd());
+    cab.setSlotEqMid(0, rnd());
+    cab.setSlotEqHigh(0, rnd());
+    cab.setSlotPan(0, rnd());
+    cab.setSlotPunch(0, rnd());
+    juce::AudioBuffer<float> b = MakeSine(2, 256, 48000.0, 1000.0);
+    cab.process(b);
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < b.getNumSamples(); ++i)
+        ASSERT_TRUE(std::isfinite(b.getSample(c, i)))
+            << "non-finite output at k=" << k << " c=" << c << " i=" << i;
+  }
+  // The knobs moved off their defaults: the wet must still track the input
+  // (no stuck filter state / dead chain after the hammer run).
+  cab.setSlotParams(0, 0.5, 1.0, 1.0, 0.0, 0.5, 0.5, 0.5, 0.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  auto settle = MakeSine(2, 4800, 48000.0, 1000.0);
+  cab.process(settle);
+  EXPECT_GT(Rms(settle, 0), 1e-4);
+}
+
 // m03705/m03447: the per-IR Filter + Smooth must be a true bypass at their
 // no-effect defaults (Filter 0.5 = open, Smooth 1.0 = no smoothing) even when
 // the other per-IR knobs are moved. Moving one off-default changes the output;

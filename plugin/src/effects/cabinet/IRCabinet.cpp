@@ -275,7 +275,11 @@ void IRCabinet::setSlotLevel(int i, double g) {
 
 // ---------------------------------------------------------------- per-IR post-chain (user m03705/m03712)
 // Re-sets a slot's 6-band filter coefficients from its current 0..1 param
-// targets + the engine rate. Message-thread only; O(1) per band.
+// targets + the engine rate. Message-thread only; O(1) per band. The new
+// handles are packed into an immutable BandCoeffs snapshot and swapped under
+// stateLock_ — the Filter members are published on the audio thread in
+// process() (IIR::Coefficients::Ptr is non-atomic; the message thread must
+// never assign it on a Filter directly while audio may be mid-sample).
 void IRCabinet::rebuildFilters(int i) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
@@ -304,10 +308,8 @@ void IRCabinet::rebuildFilters(int i) {
       static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * mid01)));
   const float highGain =
       static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * high01)));
-  // Assign the new coefficients WITHOUT reset(): the filter's delay-line
-  // state is a separate member, so it carries across the swap and a knob
-  // move is a smooth transition (the old reset() zeroed that state on every
-  // move — the click the user heard, m03413).
+  // Assign the new coefficients WITHOUT reset(): the snapshot swap above
+  // preserves the Filters' delay-line state (see the block comment).
   const auto coSmooth =
       juce::dsp::IIR::Coefficients<float>::makeLowPass(rate, static_cast<float>(smoothFreq), 0.7071f);
   const auto coHp =
@@ -322,10 +324,18 @@ void IRCabinet::rebuildFilters(int i) {
       juce::dsp::IIR::Coefficients<float>::makeLowPass(rate, static_cast<float>(lpFreq), 0.7071f);
   const juce::dsp::IIR::Coefficients<float>::Ptr bands[6] =
       {coSmooth, coHp, coLow, coMid, coHigh, coLp};
-  for (int c = 0; c < 2; ++c) {
-    auto* f = (c == 0) ? s->bandL : s->bandR;
-    for (int b = 0; b < 6; ++b)
-      f[b].coefficients = bands[b];  // no reset(): preserve state, no click (m03413)
+  // Build the snapshot LOCALLY, then swap it under stateLock_: process()
+  // copies the shared_ptr under the same lock and publishes the handles onto
+  // the audio-thread-private Filters once per block. No reset() anywhere —
+  // the filter's delay-line state is a separate member, so it carries across
+  // the swap and a knob move is a smooth transition (the old reset() zeroed
+  // that state on every move — the click the user heard, m03413).
+  auto snap = std::make_shared<BandCoeffs>();
+  for (int b = 0; b < 6; ++b)
+    snap->b[b] = bands[b];
+  {
+    const juce::ScopedLock lock(stateLock_);
+    s->bandsSnap = std::move(snap);
   }
 }
 
@@ -939,10 +949,13 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
   const int ch = std::min(buffer.getNumChannels(), 2);
 
   std::shared_ptr<State> cur[kNumSlots];
+  std::shared_ptr<const BandCoeffs> bandsSnap[kNumSlots];
   {
     const juce::ScopedLock lock(stateLock_);
-    for (int i = 0; i < kNumSlots; ++i)
+    for (int i = 0; i < kNumSlots; ++i) {
       cur[i] = slots_[i].state;
+      bandsSnap[i] = slots_[i].bandsSnap;
+    }
   }
   // The live param mirrors are std::atomic (message-thread setters write;
   // this runs on the audio thread). Copy them once per block into plain
@@ -994,10 +1007,20 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
     for (int c = 0; c < ch; ++c) {
       float* w = scratch.getWritePointer(c);
       auto* f = (c == 0) ? slots_[i].bandL : slots_[i].bandR;
+      // Publish this block's coefficient snapshot onto the audio-thread-
+      // private Filters ONCE per block, before the sample loop. No reset():
+      // the delay-line state carries across the swap (the m03413 no-click
+      // law, pinned by IrCabinet.KnobChangeNoTransient). A null snapshot
+      // (process before any prepare/rebuild — the old code would deref a
+      // null Coefficients Ptr here) bypasses the bands instead.
+      const bool filt = bandsSnap[i] != nullptr;
+      if (filt)
+        for (int b = 0; b < 6; ++b)
+          f[b].coefficients = bandsSnap[i]->b[b];
       for (int i2 = 0; i2 < n; ++i2) {
         float x = w[i2];
         for (int b = 0; b < 6; ++b)
-          if (!skip[b]) x = f[b].processSample(x);
+          if (filt && !skip[b]) x = f[b].processSample(x);
         // Constant-power pan (centre = 0 dB; the SmoothedValue is 1.0 at
         // centre, so applying it unconditionally is a no-op there).
         w[i2] = x * panSmoother_[i][c].getNextValue();
