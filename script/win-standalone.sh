@@ -23,8 +23,13 @@ if [ -d "$TK/stage/usr/bin" ]; then
 fi
 
 echo "== building TONE3000_Standalone =="
+# Box OOM rule: 32-way cc1plus peaks ~48 GB and kills the whole cgroup, so cap
+# at -j12 by default; override with T3K_BUILD_PARALLEL (e.g. bigger CI box).
+PAR="${T3K_BUILD_PARALLEL:-$(nproc)}"
+[ "$PAR" -gt 12 ] && PAR=12
+echo "== parallel $PAR =="
 BUILD_LOG=$(mktemp)
-cmake --build build-win --target TONE3000_Standalone --parallel "$(nproc)" 2>&1 | tee "$BUILD_LOG" | tail -6
+cmake --build build-win --target TONE3000_Standalone --parallel "$PAR" 2>&1 | tee "$BUILD_LOG" | tail -6
 rc=${PIPESTATUS[0]}
 if [ "$rc" -ne 0 ]; then
   echo "BUILD FAILED rc=$rc -- first error (full log: $BUILD_LOG):"
