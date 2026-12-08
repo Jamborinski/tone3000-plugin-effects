@@ -5,7 +5,7 @@ description: The dual-IR cabinet effect block — slot state, convolution engine
 tags: [cabinet, ir, convolution, dsp, autophase, threading, juce]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T16:54:49.118Z
+    at: 2026-12-08T17:58:47.920Z
 sources:
   - id: openwiki-source-1694127fb2225bc2d6c458b9
     resource: repo://plugin/include/effects/cabinet/IRCabinet.h
@@ -17,15 +17,15 @@ sources:
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-20f55f362c8e987c0afa0304
     resource: repo://test/src/cabinet_tests.cpp
-generated: { by: "pi", at: "2026-12-08T16:54:49.118Z" }
+generated: { by: "pi", at: "2026-12-08T17:58:47.920Z" }
 ---
 
 # Cabinet IR Block (IRCabinet)
 
 The `Cabinet` block blends two guitar/bass cabinet IRs (slots A and B, `kNumSlots = 2`)
 through convolution, then a per-slot tone post-chain, and sums them with an A/B blend.
-Sources: `plugin/include/effects/cabinet/IRCabinet.h` (~460 lines),
-`plugin/src/effects/cabinet/IRCabinet.cpp` (~1120 lines),
+Sources: `plugin/include/effects/cabinet/IRCabinet.h` (~500 lines),
+`plugin/src/effects/cabinet/IRCabinet.cpp` (~1200 lines),
 `test/src/cabinet_tests.cpp`. Parameter wiring lives in
 `plugin/src/ProcessorChain.cpp` (`cab*` params) and `plugin/src/ProcessorState.cpp`
 (persistence). The shared convolution-engine patterns (head + budget tail, engine
@@ -53,11 +53,15 @@ reference convolver (`cabPunchA/B`) blends an extra reference signal per slot.
 
 `loadBuffer` folds multichannel IRs to stereo once at load time:
 L = (c0 + c2)/√2, R = (c1 + c3)/√2 — the same law as the convolution reverb.
-The folded stereo data is kept in two forms per slot:
-
-- **pristine copies** (`origL_`/`origR_`) — never trimmed, never flipped;
-- **working copies** (`rawL_`/`rawR_`) — what realign() may trim and what the engines
-  are built from, with `phaseInverted == baseInverted_ != alignFlip_`.
+Each slot then stores **pristine data only** (`origL_`/`origR_`, never trimmed,
+never flipped) plus the alignment decision (`alignTrim_`, `alignFlip_`,
+`baseInverted_`); the effective polarity is derived as
+`baseInverted_ != alignFlip_`. `deriveWorkingIr()` is the single derivation point —
+drops the leading trim (clamped so ≥1 sample remains) and applies the sign once —
+used by `makeSlotState`, `kernelPreview()`, `irSeconds()`, `exportBlendedIr()`, and
+the realign rebuilds, so no working copy is ever stored (commit `79f70716` halved
+per-slot IR memory: ~11.5 MB worst case at the 30 s cap → ~5.7 MB, ~95 KB for a
+typical 500 ms cab IR).
 
 ### Engines
 
@@ -69,7 +73,7 @@ old engine alive via its `shared_ptr` copy.
 
 ## Threading law for cross-thread state
 
-Every piece of message-thread→audio-thread state follows one of three idioms:
+Every piece of message-thread→audio-thread state follows one of the idioms below:
 
 1. **Owned DSP objects** (convolver engines): `shared_ptr<State>` swapped under
    `stateLock_`, snapshotted once per block in `process()`.
@@ -87,6 +91,11 @@ Every piece of message-thread→audio-thread state follows one of three idioms:
    `bandL`/`bandR` members once per block before the sample loop. A null snapshot
    bypasses the bands (defensive; `prepare()` always builds one). This closed the
    former data-race/use-after-free hazard on coefficient swaps (see below).
+5. **Chunked-convolver feed scratch** (`chunkFeed_`/`chunkHead_`/`chunkTail_`, sized
+   2 × `kIrConvolverMaxBlockSize` once in `prepare()`): audio-thread-exclusive,
+   reached through non-owning `AudioBuffer` views — the RT chunk loop does no
+   per-chunk heap allocation (commit `db231853`; the ConvolutionReverb sibling
+   still allocates per chunk, noted as a known pattern difference).
 
 `prepare()` re-seeds the per-slot gain smoothers from the stored `level01_` mirror
 (pan does the same from its mirror), so a sample-rate change or preset re-prepare
@@ -125,11 +134,12 @@ Mechanism:
    ±4 samples of comb-prone residual misalignment).
 4. **Decision:** the peak's magnitude picks the offset and its sign picks the polarity
    flip; the decision is stored per slot as `(alignTrim_, alignFlip_)`.
-5. **Apply:** working copies are rebuilt from the **pristine** data plus the decision
-   (trim the later slot's head for positive lag, flip polarity when the sign is
-   negative, on top of `baseInverted_` — never toggling a stored flag). Engines are
-   rebuilt only after the correlation succeeds, and `lastAlignOffset_` commits only
-   when every engine rebuild committed (`allCommitted`).
+5. **Apply:** the decision is stored and the engines are rebuilt from the **pristine**
+   data via `deriveWorkingIr` (trim the later slot's head for positive lag, flip
+   polarity when the sign is negative, on top of `baseInverted_` — never toggling a
+   stored flag). Engines are rebuilt only after the correlation succeeds, and
+   `lastAlignOffset_` commits only when every engine rebuild committed
+   (`allCommitted`).
 
 **Idempotence invariant:** because trims/flips are always re-derived from pristine
 copies and a stored decision that matches is skipped, reloading the same IRs (or
@@ -138,8 +148,8 @@ same on every load.
 
 ## Commit-after-build law
 
-`loadBuffer` and `realign` both build the candidate `State` **before** committing the
-raw/pristine/decision fields. If the engine build fails (≈ OOM only), the previous
+`loadBuffer` and `realign` both build the candidate `State`
+**before** committing the pristine/decision fields. If the engine build fails (≈ OOM only), the previous
 engine and fields stay intact and `lastError` is reported, so `kernelPreview()`,
 `irSeconds()`, and `exportBlendedIr()` can never describe an IR that is not playing.
 
@@ -162,9 +172,13 @@ null-snapshot bypass path is defensive-only, unexercised by tests.
 ## Export
 
 `exportBlendedIr()` writes the block's **true effective impulse response**: each slot's
-*working* IR data (which already carries the autophase trim and polarity flip, with
-`phaseInverted` applied as a sign flip), normalised by the same `0.125/√(max channel
-energy)` factor the engine paths apply, resampled to the export rate, and summed with
+IR derived from pristine data through the same `deriveWorkingIr` path the engines use
+(so the autophase trim and polarity flip are already carried), normalised by the same
+`0.125/√(max channel energy)` factor the engine paths apply, resampled to the export
+rate via `dsp::LanczosResampler<float, 2, 12>` — the same A=12 instantiation as the
+chain boundary resampler — for mixed-rate pairs (the RT path is untouched; commit
+`3685ef51` replaced a linear interpolator that imaged above the old Nyquist and
+drooped ~3.5 dB at band top), and summed with
 the **current** blend and Level targets (`(1−b)·A·gA + b·B·gB`). So autophase decisions
 **are** baked into exports. The per-slot post-chain (bands, pan, Phase Time) is *not*
 part of the export — it is the IR-level blend only. If one slot is empty, that slot
@@ -188,6 +202,9 @@ audit-era regression tests:
   mean-normalised correlation);
 - `FilterParamHammerNoCrash` — race smoke: all seven per-IR setters interleaved with
   `process()` blocks, 200 iterations, finite output throughout;
+- `ExportBlendedIrMixedRateResamples` — a 44.1 kHz slot exported at 48 kHz pins the
+  exact resampled length (`lround(1000·48000/44100)`), finite samples, positive peak
+  (exercises the Lanczos mixed-rate path);
 - `CabinetAlignToggle.EnableRerunsRealignOnLoadedIrs` — chain-level: toggling Align ON
   re-runs realign on already-loaded IRs and the trim is observable in saved state.
 
