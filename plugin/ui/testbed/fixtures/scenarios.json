@@ -34975,8 +34975,6 @@
        "inputGain": 0.5,
        "outputGain": 0.5,
        "cabBlend": 0.5,
-       "cabGainA": 0.5,
-       "cabGainB": 0.5,
        "cabAutoAlign": true
       },
       "cabIrNameA": "cabinet-ir-a.wav",

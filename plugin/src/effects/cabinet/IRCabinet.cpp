@@ -485,8 +485,9 @@ void IRCabinet::realign() {
   // negative peak would otherwise lose to the zero uncorrelated lags), and the
   // sign carries the relative polarity. Each lag's sum is divided by its
   // overlap count (lags with less overlap are no longer systematically
-  // favoured), and exact ties break toward lag 0 (the scan order alone would
-  // hand them to the most negative lag).
+  // favoured), and a tie prefers the strictly smaller |lag|; an exact +/-k
+  // tie keeps the earlier-scanned (negative) lag — deterministic, and the
+  // same answer the plain scan order alone would give.
   const int maxOffDs = std::min(maxOff / ds, winLen - 1);
   double bestMag = -1.0;
   double bestSign = 1.0;
@@ -554,7 +555,6 @@ void IRCabinet::realign() {
   // the flip is applied ON TOP of the slot's load-time invert (baseInverted_)
   // — re-derived every run, never toggled (idempotent).
   const bool flip = fineSign < 0.0;
-  lastAlignOffset_ = Lraw;
 
   // Apply per slot. Each slot's working fields are rebuilt from the PRISTINE
   // data + the decision (so a previous run's trim / flip can never compound),
@@ -565,6 +565,7 @@ void IRCabinet::realign() {
   // irSeconds()/exportBlendedIr() from what plays). Below the engine rate
   // there is no engine to keep in step, so the data commits and a later
   // prepare() builds from it.
+  bool allCommitted = true;
   for (int i = 0; i < kNumSlots; ++i) {
     SlotState& s = slots_[i];
     const bool isTarget = (i == target);
@@ -587,6 +588,7 @@ void IRCabinet::realign() {
       auto next = makeSlotState(cand);
       if (next == nullptr) {
         s.lastError = cand.lastError;  // keep the previous fields + engine
+        allCommitted = false;
         continue;
       }
       s.rawL_ = std::move(cand.rawL_);
@@ -606,6 +608,12 @@ void IRCabinet::realign() {
       s.alignFlip_ = flipNow;
     }
   }
+  // Commit the reported offset only once the decision has actually committed
+  // (the commit-after-build law loadBuffer follows): a failed engine rebuild
+  // leaves lastAlignOffset_ at its previous value, so the reported offset
+  // never runs ahead of the serving engines.
+  if (allCommitted)
+    lastAlignOffset_ = Lraw;
 }
 
 juce::String IRCabinet::exportBlendedIr(const juce::File& file,

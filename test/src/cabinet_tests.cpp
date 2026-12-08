@@ -16,10 +16,14 @@
 
 #include <gtest/gtest.h>
 #include "IRCabinet.h"
+#include "Processor.h"
+#include "StateSizeBlob.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cmath>
+#include <memory>
+#include <vector>
 
 namespace {
 
@@ -46,6 +50,40 @@ juce::AudioBuffer<float> UnitDeltaIrWithTail(int len, int tapAt) {
   ir.setSample(0, tapAt, 0.125f);
   ir.setSample(1, tapAt, 0.125f);
   return ir;
+}
+
+// Deterministic band-limited noise burst (LCG white noise through a 9-tap
+// boxcar, decaying envelope). The smoothing matters: a real IR is
+// band-limited, so adjacent samples correlate and the 1/8-decimated coarse
+// pass still sees a shift that is NOT a multiple of 8; white noise would
+// decorrelate under decimation and the coarse peak would be random.
+std::vector<float> NoiseBurst(int len, unsigned seed, float dc, float amp) {
+  std::vector<float> raw(len), v(len);
+  unsigned x = seed;
+  for (int i = 0; i < len; ++i) {
+    x = x * 1103515245u + 12345u;
+    raw[i] = ((float)((x >> 9) & 0xffff) / 32768.0f) - 1.0f;
+  }
+  const int w = 9;
+  for (int i = 0; i < len; ++i) {
+    float s = 0.0f;
+    for (int k = -(w / 2); k <= w / 2; ++k) {
+      const int j = i + k;
+      if (j >= 0 && j < len)
+        s += raw[j];
+    }
+    v[i] = dc + amp * (s / (float)w) * std::exp(-i / 600.0f);
+  }
+  return v;
+}
+
+juce::AudioBuffer<float> StereoFromMono(const std::vector<float>& m) {
+  juce::AudioBuffer<float> buf(2, static_cast<int>(m.size()));
+  juce::FloatVectorOperations::copy(buf.getWritePointer(0), m.data(),
+                                    static_cast<int>(m.size()));
+  juce::FloatVectorOperations::copy(buf.getWritePointer(1), m.data(),
+                                    static_cast<int>(m.size()));
+  return buf;
 }
 
 }  // namespace
@@ -620,4 +658,131 @@ TEST(IrCabinet, PhaseTimeChangeNoStepDiscontinuity) {
         << " steady=" << steady;
     prevLast = work.getSample(0, n - 1);
   }
+}
+
+// realign()'s coarse pass is decimated 1/8, so its peak alone could only ever
+// land on a multiple of 8. A true offset that is NOT a multiple of ds (100
+// here — the coarse pass can only answer 96 or 104) must still be found
+// exactly: only the full-rate fine pass can produce it.
+TEST(IrCabinet, RealignFindsOffsetNotMultipleOfDownsample) {
+  const int len = 2048, shift = 100;
+  const auto a = NoiseBurst(len, 7u, 0.0f, 0.6f);
+  // B = the same burst delayed `shift` samples behind leading silence.
+  std::vector<float> b(len, 0.0f);
+  for (int i = shift; i < len; ++i)
+    b[i] = a[i - shift];
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, StereoFromMono(a), 48000.0, false));
+  ASSERT_TRUE(cab.loadBuffer(1, StereoFromMono(b), 48000.0, false));
+  EXPECT_EQ(cab.lastAlignOffset(), shift)
+      << "coarse-only 8x quantisation cannot express a non-multiple-of-8 offset";
+  // The trim committed on the later slot (B): 100 leading samples dropped.
+  EXPECT_DOUBLE_EQ(cab.irSeconds(1), (double)(len - shift) / 48000.0);
+  EXPECT_FALSE(cab.phaseInverted(1));  // same-sign IRs: no polarity flip
+}
+
+// F6 (mean-subtracted correlation): a DC offset inflates every lag's raw
+// sum, and the DC x noise cross terms (dc x each window's sample mean) then
+// swamp the small true-shift peak — the argmax lands wherever those
+// residuals fall. Both IRs here are a DC-biased stationary noise bed (the
+// recording's bias); slot B is the same bed shifted 96 samples, rolled so
+// both windows stay stationary (a zero-padded onset would add an edge step
+// that dominates the mean-subtracted correlation instead). Only the
+// mean-subtracted correlation resolves the shift: un-normalised, this pair
+// aligns at a bogus lag (the test's premise — verified against the raw
+// metric, which lands far from 96).
+TEST(IrCabinet, RealignMeanSubtractionIgnoresDcOffset) {
+  const int len = 2048, shift = 96;
+  std::vector<float> a(len), b(len);
+  unsigned x = 1u;
+  for (int i = 0; i < len; ++i) {
+    x = x * 1103515245u + 12345u;
+    const float n = ((float)((x >> 9) & 0xffff) / 32768.0f) - 1.0f;
+    a[i] = 0.9f + 0.05f * n;  // DC-dominated bed
+  }
+  for (int i = 0; i < len; ++i)
+    b[i] = a[((i - shift) % len + len) % len];
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, StereoFromMono(a), 48000.0, false));
+  ASSERT_TRUE(cab.loadBuffer(1, StereoFromMono(b), 48000.0, false));
+  EXPECT_EQ(cab.lastAlignOffset(), shift)
+      << "DC offset swamped the correlation (F6 mean subtraction regressed?)";
+  EXPECT_DOUBLE_EQ(cab.irSeconds(1), (double)(len - shift) / 48000.0);
+  EXPECT_FALSE(cab.phaseInverted(1));  // same-sign IRs: no polarity flip
+}
+
+// Chain level: toggling cabAutoAlign back ON re-runs realign() for the IRs
+// already loaded (ProcessorChain.cpp setBlockParam "cabAutoAlign"), so the
+// stored decision (the trimmed slot length in the state) applies even though
+// both IRs were loaded while Align was OFF.
+TEST(CabinetAlignToggle, EnableRerunsRealignOnLoadedIrs) {
+  const int len = 2048, shift = 100;
+  const auto a = NoiseBurst(len, 7u, 0.0f, 0.6f);
+  std::vector<float> b(len, 0.0f);
+  for (int i = shift; i < len; ++i)
+    b[i] = a[i - shift];
+  // Fixture WAVs: the chain loads IRs from files, so the bursts ride a temp
+  // WAV each (mono 24-bit, the house writer pattern).
+  auto writeWav = [](const char* name, const std::vector<float>& m) {
+    const juce::File wav(juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile(name));
+    wav.deleteFile();
+    juce::WavAudioFormat fmt;
+    auto stream = wav.createOutputStream();
+    if (stream == nullptr)
+      return juce::File();
+    // This JUCE build's writer takes OWNERSHIP of the stream.
+    auto base = std::unique_ptr<juce::OutputStream>(stream.release());
+    juce::AudioFormatWriterOptions opts;
+    opts = opts.withSampleRate(48000.0).withNumChannels(1).withBitsPerSample(24);
+    if (auto writer = fmt.createWriterFor(base, opts); writer != nullptr) {
+      juce::AudioBuffer<float> buf(1, static_cast<int>(m.size()));
+      juce::FloatVectorOperations::copy(buf.getWritePointer(0), m.data(),
+                                        static_cast<int>(m.size()));
+      writer->writeFromAudioSampleBuffer(buf, 0, static_cast<int>(m.size()));
+      return wav;
+    }
+    return juce::File();
+  };
+  const juce::File fileA = writeWav("t3k-cab-align-toggle-a.wav", a);
+  const juce::File fileB = writeWav("t3k-cab-align-toggle-b.wav", b);
+  ASSERT_TRUE(fileA.existsAsFile());
+  ASSERT_TRUE(fileB.existsAsFile());
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000.0, 512);
+  proc.prepareToPlay(48000.0, 512);
+  const auto id = proc.addEffectBlock(EffectKind::Cabinet, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Align OFF while loading: neither load may run realign().
+  ASSERT_TRUE(proc.setBlockParam(id, "cabAutoAlign", 0.0));
+  const auto loadA = proc.loadCabinetIr(id, 0, fileA);
+  ASSERT_TRUE(loadA["error"].isVoid()) << loadA["error"].toString();
+  const auto loadB = proc.loadCabinetIr(id, 1, fileB);
+  ASSERT_TRUE(loadB["error"].isVoid()) << loadB["error"].toString();
+
+  auto cabSecondsB = [&]() -> double {
+    juce::MemoryBlock blob;
+    proc.getStateInformation(blob);
+    const juce::ValueTree tree = parseFlagAwareStateBlob(blob);
+    if (!tree.isValid()) {
+      ADD_FAILURE() << "state blob did not parse";
+      return -1.0;
+    }
+    const juce::ValueTree row = tree
+                                      .getChildWithName("ChainSnapshot")
+                                      .getChildWithName("ChainBlocks")
+                                      .getChildWithProperty("id", juce::String(id));
+    if (!row.isValid()) {
+      ADD_FAILURE() << "cabinet block row missing from ChainSnapshot/ChainBlocks";
+      return -1.0;
+    }
+    return static_cast<double>(row.getProperty("cabSecondsB"));
+  };
+  // Untouched: slot B still carries its full length (no align ran).
+  EXPECT_DOUBLE_EQ(cabSecondsB(), (double)len / 48000.0);
+  // Toggle ON: the re-run trims slot B's 100 leading pre-onset samples.
+  ASSERT_TRUE(proc.setBlockParam(id, "cabAutoAlign", 1.0));
+  EXPECT_DOUBLE_EQ(cabSecondsB(), (double)(len - shift) / 48000.0)
+      << "toggling cabAutoAlign ON did not re-run realign()";
 }
