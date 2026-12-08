@@ -1436,7 +1436,10 @@ private:
   // Staged preset builds (see "Gapless preset switching" above).
   juce::ThreadPool presetStagePool;
 
-  int maxBlockSize = 0;
+  // Atomic: written by prepareToPlay (host thread; can re-fire on block-size
+  // changes while audio runs), read unlocked by the loader threads in
+  // chainBaseBlockSize and by the audio thread.
+  std::atomic<int> maxBlockSize{0};
   bool eqParamsDirty = true;
   // Tracks the tone stack's power switch across blocks so re-enabling can
   // reset the filters (stale biquad state would otherwise ring).
@@ -1602,7 +1605,9 @@ private:
   // disjoint scratch and can process concurrently; each stays 2-channel
   // because mono mode runs a (possibly stereo) buffer through lane 0 alone.
   std::array<juce::AudioBuffer<float>, kNumLanes> laneDryScratch;
-  double hostSampleRate = 48000.0;  // Default, updated dynamically in prepareToPlay
+  // Default, updated dynamically in prepareToPlay. Atomic for the same reason
+  // as maxBlockSize: the loader threads read it unlocked in chainBaseBlockSize.
+  std::atomic<double> hostSampleRate{48000.0};
 
   // Default NAM A2 size for new blocks (see setNamSlimSizeDefault). Atomic:
   // written on the message thread, read wherever loadTone stamps a block.

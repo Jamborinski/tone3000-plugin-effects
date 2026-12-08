@@ -872,9 +872,13 @@ int TONE3000Processor::chainBaseBlockSize() const noexcept {
   // loads race it at launch), assume a conservatively large host block so
   // engines prepared early can absorb whatever the device settles on.
   // prepareChain / applyPreparedModelToChainBlock re-prepare on drift.
-  const int knownHostBlock = juce::jmax(maxBlockSize, getBlockSize());
+  // Both members are atomic (relaxed loads suffice: any recent value is a
+  // valid conservative estimate — drift is re-prepared on the next call).
+  const int knownHostBlock =
+      juce::jmax(maxBlockSize.load(std::memory_order_relaxed), getBlockSize());
   const int hostBlockSize = knownHostBlock > 0 ? knownHostBlock : 4096;
-  const double sr = hostSampleRate > 0.0 ? hostSampleRate : kChainBaseSampleRate;
+  const double hostSr = hostSampleRate.load(std::memory_order_relaxed);
+  const double sr = hostSr > 0.0 ? hostSr : kChainBaseSampleRate;
   // Upsampling hosts below 48k (e.g. 44.1k) yield MORE frames per boundary
   // callback than the host block size; never go below the host size either,
   // since the direct path (48k host) hands host-sized blocks straight through.

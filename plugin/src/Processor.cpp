@@ -453,7 +453,8 @@ void TONE3000Processor::updateLatency() {
   if (paramRefs.pitchEnabled->load() >= 0.5f) {
     const auto window =
         PitchShift::windowFromIndex(static_cast<int>(std::lround(paramRefs.pitchWindow->load())));
-    latency += PitchShift::latencySamples(window, hostSampleRate);
+    latency += PitchShift::latencySamples(
+        window, hostSampleRate.load(std::memory_order_relaxed));
   }
   setLatencySamples(latency);  // no-op (no host notification) when unchanged
 }
@@ -879,8 +880,8 @@ static float clampBelowNyquist(double sampleRate, float frequency) {
 // PREPARATIONS BEFORE RT THREAD
 // #############################
 void TONE3000Processor::prepareToPlay(double sampleRate, int samplesPerBlock) {
-  hostSampleRate = sampleRate;
-  maxBlockSize = samplesPerBlock;
+  hostSampleRate.store(sampleRate, std::memory_order_relaxed);
+  maxBlockSize.store(samplesPerBlock, std::memory_order_relaxed);
 
   tuner.prepare(sampleRate);
 
@@ -1108,7 +1109,7 @@ void TONE3000Processor::updateEqCoefficients() {
   // (tests driving prepareToPlay/processBlock) would see rate 0 -> NaN
   // coefficients. hostSampleRate is set from the prepareToPlay argument and
   // equals the host rate in every real wrapper.
-  const double rate = hostSampleRate;
+  const double rate = hostSampleRate.load(std::memory_order_relaxed);
   const float bassDb = 4.0f * (cacheBassTone - 5.0f);
   const float midDb = 3.0f * (cacheMidTone - 5.0f);
   const float trebleDb = 2.0f * (cacheTrebleTone - 5.0f);
@@ -2065,7 +2066,8 @@ void TONE3000Processor::processImageStage(float* chL, float* chR, int numFrames,
   // A merged rig is tapped at the merge point instead (processChainStage).
   if (!merged && autoBalanceState.load(std::memory_order_acquire) ==
                      static_cast<int>(AutoBalanceState::Listening))
-    runAutoBalanceStage(chL, chR, numFrames, hostSampleRate);
+    runAutoBalanceStage(chL, chR, numFrames,
+                        hostSampleRate.load(std::memory_order_relaxed));
 
   // The matrix has work only when two real output channels exist, or when
   // folding stereo chains onto a mono rig (mono chain mode there needs no
@@ -2130,7 +2132,8 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
   juce::ScopedNoDenormals noDenormals;
   // Times this whole callback against its real-time budget (the CPU readout).
   juce::AudioProcessLoadMeasurer::ScopedTimer loadTimer(loadMeasurer, buffer.getNumSamples());
-  T3K_PROFILE_BLOCK(buffer.getNumSamples(), hostSampleRate);
+  T3K_PROFILE_BLOCK(buffer.getNumSamples(),
+                    hostSampleRate.load(std::memory_order_relaxed));
 
   // Mapped MIDI first, so parameter moves (bypass stomps, expression sweeps)
   // land before this block's cached-parameter refresh below.
@@ -2328,7 +2331,7 @@ void TONE3000Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::Mid
     // Feed the chain stage in prepared-size slices so the boundary's internal
     // buffers (and the chain-domain scratch) can never overflow; a single
     // pass in the normal case.
-    const int maxSlice = juce::jmax(1, maxBlockSize);
+    const int maxSlice = juce::jmax(1, maxBlockSize.load(std::memory_order_relaxed));
     for (int offset = 0; offset < numSamples; offset += maxSlice) {
       const int sliceLen = juce::jmin(maxSlice, numSamples - offset);
 
