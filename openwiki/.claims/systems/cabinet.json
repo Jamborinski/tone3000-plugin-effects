@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8ab7dcf85c0598a5712433ef7066e144c2a26c08f66276c8881081361a028e65",
+  "pageVersion": "sha256:c49839c78db04e5a97835470e45c9b7785171f4c67e02ec54cc7027d60571312",
   "claims": [
     {
       "id": "claim_3660c42b317e4f2a96c4c7633157da1d",
       "statement": "IRCabinet is a two-slot (kNumSlots=2) dual-IR cabinet: each slot's convolver engine is an immutable State (JUCE dsp::Convolution head plus a BudgetConvolver spread-OLA tail for IRs over 1 s) built by makeSlotState, swapped as a shared_ptr under stateLock_, and snapshotted once per block in process() so an in-flight audio pass keeps the old engine alive via its shared_ptr copy.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L316-L358",
-          "version": "repo-lines-v1:sha256:f262467bfa7322429dcff0ddd4c986dd9453e91228c24a0f64e3c922a5eb6ce0:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwNjg0MDg4ZmQzNjAxOGJjZTYxZWEyMmQ3Y2RiNjBhN2FhY2M4ZjllOGI3Yjg3NTdjNmM5YjU0MTVkZWQ3MTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2MWUwZjg5ZmNiYWU0Y2FlMGE2OTJjYTBiZDY5YjA2N2FmMDVkYzRiY2Y0MTIwZWE1NTBhZjBlZDNlZmE2NmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhNThiMzU5M2VjODA1YmE4NjNmZTcwZDU4YzUwNTA0YjVkYWFlNWNjYjI3N2ZiZWE0ZTQ3NDJjYjFlMTNkOTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlNDdkMWYzZjM1MTU0MjcwNTRjMjRmODI4YTQ4YTc1MzI2ODliZDkxZTc2MTgyMjlmODYyNjAxOTcwNjI0YTQifQ"
+          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L330-L365",
+          "version": "repo-lines-v1:sha256:ed0aa688d84293829a9e4244e7b51f4fb549debe4eab85f675774c8a2c4aff2f:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwNjg0MDg4ZmQzNjAxOGJjZTYxZWEyMmQ3Y2RiNjBhN2FhY2M4ZjllOGI3Yjg3NTdjNmM5YjU0MTVkZWQ3MTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjN2IyOTFhNTk3OGYyN2QxNWEzNmEwOTAxMTQyY2M4YzQzN2ZmZGNlNjFjMTI3NzA3M2E2ZGQ2ZWM4OTkyMzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY4MzUyNDhiOWEyYzU2N2Y1M2EwOTM2ZTFjZjQxNzUyNTEwOGUyNWJlNTg5Y2ZjZWFkZmJhMDMwYzYzNjJjODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM1MjAwYTQ4ZGYxZGYxZjIwM2RjZmU3ZGYwYTY4MTQ2NzI3YzQ4ODFjNTc2NTE4ZjUzMWNmZjQwZDE3OGFmM2MifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L937-L960",
-          "version": "repo-lines-v1:sha256:c6af5e60e519ce6244df66fb55fa3abcc0231335b47684efb08e211426f133eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NmY4ZTcwOTgyNzUwYzk3ZDA2ZWY0YjA1YTQxMDhlMjMxYWNiMjQyNDE0NzA4NjA5ZjYyNTdiNzM0ZGY1ZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2ZjA1MGE2MmZjYjc2MzA2NTYwZmI5OWRlYTE4M2I2ZThjYzc0M2Y5MTJkYjM0MWQ1ZDYwNjc1Y2MxY2UzMGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0ZDYwYjZhMmRhOWZjZDgyODQ4YzFmM2E2YTkxZmM1Y2JjYzk5OWQxYTJmMDdjMjhkODY0MzIyNWY5YTFhODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlZTBmODk1YzA3NGI2ZDU0YzFiNmQ2NmJlZDU0ODk3YjMzZTM1MWFmOTViOTM5ODBhMTBmN2E5MWIxY2M2NDYifQ"
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L975-L990",
+          "version": "repo-lines-v1:sha256:b5530390135f62cc7c3bcfbf24a0c87f69455158fd4e10037ec6934f84572c3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1NmY4ZTcwOTgyNzUwYzk3ZDA2ZWY0YjA1YTQxMDhlMjMxYWNiMjQyNDE0NzA4NjA5ZjYyNTdiNzM0ZGY1ZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlODA2ODI1ODljY2UwNzRlMTZmNDUwYzYyMWMyNDA1MGJhOGNlYjgzNmY0MjQ3NmU1NzMzNTM1ZjlkYzc2MDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0ZDYwYjZhMmRhOWZjZDgyODQ4YzFmM2E2YTkxZmM1Y2JjYzk5OWQxYTJmMDdjMjhkODY0MzIyNWY5YTFhODEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY2YmE2ZDIzZTY1ZGM1NjVlOTI5ZmM3YWZjOTYyMDczZWY1ZjgwY2YwOTI5MWVkZDYxMzZjZjMxOWYwYThiOWQifQ"
         }
       ]
     },
@@ -21,11 +21,11 @@
       "statement": "loadBuffer folds multichannel IRs to stereo once at load with the quad law L=(c0+c2)/sqrt(2), R=(c1+c3)/sqrt(2), and keeps each slot's IR in two forms: pristine copies (origL_/origR_, never trimmed or flipped) and working copies (rawL_/rawR_) from which engines are built and which realign may trim, with polarity held as phaseInverted == baseInverted_ != alignFlip_.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L323-L341",
+          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L337-L355",
           "version": "repo-lines-v1:sha256:85c62947ad70a44c55eebb8af599ec5c23dbfee4396def56c3ea931d9a7e57c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3ZGNmMWIzNGYzMDM3MjhkZWMxYzQyMDdhMmM0NWYxMDQwNzBhMGI2MjliNDVkZjI1ZGQ3Njg4MjNlMmMwNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkOWJlODAwMTc3NzIzM2FmOTk4MWFkOTk0YmViN2ExZmNhYWY3NjI4YTZiNzNlYjQwZmMzYjI3MWEzOTcxZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNjMGE4NmQ3NjRiYmVjZjc4ZmEzZTAwYzQ2NTZlMzlkNmVhZGY3MjdkNWNiMTcyY2E3YmNiYWY2ZjNhMzNmMTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhZmI2YjIxYTc5ZjNmZDcyMTEwNmMwYmQ4Nzc3NzFmN2JhODYwY2Q5NzhkYjI4YjgzYWFkMmVjYjgxNmU4ZjAifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L160-L247",
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L177-L264",
           "version": "repo-lines-v1:sha256:37c89cfb74e94955500a278ac04614b929d8650618a36dd5b2256333d651c78c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0Zjc3MzA5YTNkOGZlODVmMGMyODg5OTg0N2Y2MWZjOGFlOWRjYjQyNzc2Yjg3YWFkOThlYjQzYmZhNmVjYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlY2ZiY2Y5MTdkNTI5YjJlYWJhNzExNTU4MjA5ZGIxY2IyYjI5ZjQ5YTU3ZGRmMzA0NjkxMDJiMDY3NWM0NjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllMzc1YTNjYjNhMmNiZTJmOWRlZDljODI5NmE2YWI2Njg0OGNjODI2ZmQ3MWY5MTkyNDZhY2IxN2UwYmQ0NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMWE0OGE4ODcwNTRlNTlhY2YzZDI5ZjRlODlhMTIxZjJkMjQ4ZDhiNDc2NTkzZDE3MThiYjMwMDRlYTM4NGMifQ"
         }
       ]
@@ -35,7 +35,7 @@
       "statement": "Per-slot Level persists across prepare(): each slot stores a level01_ mirror (0.5 = 0 dB, +/-24 dB window), prepare() re-seeds the gain smoothers from that mirror instead of unity, and the preset-load path pushes the persisted cabLevelA/cabLevelB through setSlotLevel after prepareBlockForChainRate re-prepares the block.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L373-L377",
+          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L398-L402",
           "version": "repo-lines-v1:sha256:b524406bf3db2bb53b18543b73f5791b11684c73fffc7ef07e3cdd3eaf4a5277:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWJkYzM1YjkzYmI3YWExYTc5M2I3OTNmNGY3OTA1Y2YyMDM4NTUyZGI1ZDBkM2FiMWNmZTFmNGQ3NGRmMmNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGJhY2QzYmJjYmExNzQyYzEzZGNiOGVjMDNjYjljYmE2N2M4NDFmMmE1YTI0MjFlM2ZmZGUwYTgyMzI3ZDc5OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQ2MjJiM2IzNzg0YjE2NWJiM2UyMGQyZTllNTQ2NzQ4ODc3M2M2ZjkwNjJjOGM3NDFlNTAxOTU1MzYyMTk4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTA4ZTEzNzY1NGNkMzAzYWIwMWIxODEwNmE0Mzg5NTNhYmQwY2I5OTg4MmZkOTBiOWE4Y2RmZDQ4MDczODFlZiJ9"
         },
         {
@@ -43,11 +43,11 @@
           "version": "repo-lines-v1:sha256:06afa2e178d5ab9e6064f36f7f8dcc781f886e6ae9271fe7086aeee8cba374e6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWNiMTBiNjMwOWMxZmM3OGI2NzAwMDczYjYxZmI5ZGFkOTliZDBmNGJkYmNmZDgzOWJkYzc4ZDE5NTkyZmQxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdlNTc4OGQ1ZDlkNzNkMjRhODFkYmMwYTVhNzRiZmE4MmM5YzNiM2FmOTllNTJhZjc5NmU5MGI0NjhhOGEzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjRkMWNhZWQ0ZTRhNzIxMzg3N2FjNzg2YmJhYWNhM2M3ZGE3OTUzZjljNDllMjJmYTJiNDBmMDk3YzViYzA0ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODMyZWY5NjdjMGQzZWE3ZjhiZjFkNDU0MzljNjgxZTVhNzk4MTg3OGZlZjg3Zjk0ZTQxOTI0NzE2MjE2ZGI4NiJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L264-L274",
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L281-L291",
           "version": "repo-lines-v1:sha256:9a17c879ad3ff8f42e08feaf8a44ab5ee1f1ca0de468a86d5bd3f89cb21eda46:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlNTA1Yjk1NjNmOGIwMzI1ZjQ5ODUxZDA2NzUxZmZmYzYxMmEwNTc1Yzc5ZDlmMTNmNTEyYjYzOTNjODJmYjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1ODA1MzZmOTJjYzBhMTNhM2ZjMWYyZDhiNGE0ZTg1MGZiMDlmYjA4MzM2ZmU5NGY4YjE2YTY4NzYyODA4YzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhMzkwOThlZjczMjA0NzAwZWUxMWIyYzAyYzc1YzI2MmNhOWU3NDM1NjY2YWI3YThhZTAyNjVhMjQ5NzkzMWUifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L864-L880",
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L902-L918",
           "version": "repo-lines-v1:sha256:1f36041995f786a6a1ac311a9f70960a32efca0a90e5705bba016956c7ae438e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmMTM4ZDkzN2JiMTA5Y2RiOGRmODk5YTdmYWNkNTdkMWMyNDNjYjdmNzhhMjAzYmYzMDFhMGM4ZTU2NTViZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0NzVhYmI5ZjIwZDgwMTUyM2IwZTA4NjcxYjJjN2MxZGZmNmJlZmJiNjQwMWQyNjM3YmZlNDI3NDA4NmUyZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjNWQ0MDUzMjNhMTJhNGZlYjY2MmM1ZGE3NjdlNjM3ODRlNzhlNGIwZDFjMjk5Mjk2MTgxMWNkZWMwMTlkZjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJlNWY4NmRiZDE5ZmQwMjk2Mjc1Nzg2NmJjZTMyM2JhODg4ODc3NjVkMGJkZGQ5M2Q5NDA1NjcxYTc2ZTI1ZDYifQ"
         }
       ]
@@ -57,12 +57,12 @@
       "statement": "All scalar knob-position state read on the audio thread (phaseTimeMs_, the six band targets smooth01_/hp01_/low01_/mid01_/high01_/lp01_, and rate_) is stored in std::atomic<double> mirrors written relaxed by the message thread, and process() copies them once per block into a LiveSnap struct, reading only the snapshot; pan01_/punch01_ stay plain because the audio thread reads only their SmoothedValues.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L348-L370",
-          "version": "repo-lines-v1:sha256:2a279a3249278a6185c741f9409f55f61c8d0244cc28818c81ac768c37c76974:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiOTkyOWRjZDIxZDkwMDhhY2UwZjllZWU0MWEwMzQ0ZWVmNTM4ZDFhNTIzMTFjNmM0MjE2ZjUyZmQwMjJlOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxMmNmNWU0M2Y3MjM2OGNiMDYyYmUxZTMyNjkxZjRhOTdjZWQzYjZlYWRjYjQyOTg0MTA0MDZkODIzODlhMzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MTRmNmIwNDA4ZDY4MTUyZWU4NzdlMTk3ZDViNDJlMDdjYTQyOGZhYjFkOTdhOWYzNDZlYTc2N2I0MzJhYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiYzVmNjcyYzFkZGU1YzFlZDNhNGVhMTM0YTJmYTliODU2ZTdhNWJlYzkwYTFjMjBkY2MxMGQxYWJhY2ZkYTgifQ"
+          "resource": "repo://plugin/include/effects/cabinet/IRCabinet.h#L362-L428",
+          "version": "repo-lines-v1:sha256:bf6e18b77588cdca9fe16248545b0b9e81535a345329e8b0a4f39f1c9b6b0aad:eyJzZWxlY3RlZExpbmVDb3VudCI6NjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJiOTkyOWRjZDIxZDkwMDhhY2UwZjllZWU0MWEwMzQ0ZWVmNTM4ZDFhNTIzMTFjNmM0MjE2ZjUyZmQwMjJlOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMTBjMjI3OThhZDY4YzM0MTdiMWU2ZDQyYTIxYTdmMTQ0N2QwOWFmMjg0ZDE0ZmI3MjIxZWQ4OWU3OWY1NWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5MTRmNmIwNDA4ZDY4MTUyZWU4NzdlMTk3ZDViNDJlMDdjYTQyOGZhYjFkOTdhOWYzNDZlYTc2N2I0MzJhYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYzMzNlYjE1NmFkNjg1YmE3MzAwY2I3NWIxYWUwNDJhYmJlMzk4MTU0NzU1ZDIxNmUzM2MxNDcyODcxZWY2ZjUifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L952-L955",
-          "version": "repo-lines-v1:sha256:ae84aefd123a35618de1d9dac9095f6571e849dfde24104b67a2cf19fc3e79a7:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWZlZTM4MjMwMzNlMGUzMmE1MjRiMWEzODdmNDMzMTVjMTYzZjMyY2JmOTUyMGY5NWU5MTVmOTM2ZWZhZDk1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjA4NWU0ZWQ4OWQzOWQ4YTQ1ZmM1OWI2NWNiOWU2OWNkODc3YjE4YWIwYmExNmM4MjkwNTg2MDkwNDRmN2UxNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODE1YTViNjg1NjYzZmIyMjgwODg0ODFmOTM1NjU5OTY5NGRhMzNiNTc4MjEwZTJlNWUzY2ZlZjIwOGFlMjllYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmI2MzZjN2ZkNDVjY2U2M2E0ZTFkZTE4MDg2NTM0ZDhjMWQ4MzQyMzZiOTQxMDNhOWU5Y2FmNWQ3NzAwZWE5MiJ9"
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L993-L1000",
+          "version": "repo-lines-v1:sha256:732f3e9c9e19405a908036e32abd91db2b290ebdceffa569339f2e2897925a90:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWZlZTM4MjMwMzNlMGUzMmE1MjRiMWEzODdmNDMzMTVjMTYzZjMyY2JmOTUyMGY5NWU5MTVmOTM2ZWZhZDk1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMzMWUxYzUxNWE1MTM0MWM0MjU2ZjU5NmIwOWQ3MWY2N2ZiMGNkMTdhNDc4M2U3MWJmOGE2ZTgwNTY1YTFjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODE1YTViNjg1NjYzZmIyMjgwODg0ODFmOTM1NjU5OTY5NGRhMzNiNTc4MjEwZTJlNWUzY2ZlZjIwOGFlMjllYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTEzODkxOGFmZmZiN2UyNzU5NmE3Y2Q2NGU1YzNjZDU4MDcxMDJiNTEzY2I4MDBjYmQ0NTcyMjdmM2FkZmY4YSJ9"
         }
       ]
     },
@@ -78,15 +78,15 @@
     },
     {
       "id": "claim_648c9198a6a441278ae6429862396370",
-      "statement": "Autophase is IRCabinet::realign(), a cross-correlation auto-align (not an LFO): guarded by both-slots-loaded and rate match within 1 Hz, it runs a mean-subtracted, overlap-count-normalised coarse correlation over the first 100 ms of each slot's mono mid decimated 8x over lags +/-3 ms, refines the peak at full rate over a +/-ds window for 1-sample resolution, stores the decision as (alignTrim_, alignFlip_), and rebuilds working copies from pristine data plus the decision, making realign idempotent across reloads and toggles.",
+      "statement": "Autophase is IRCabinet::realign(), a cross-correlation auto-align (not an LFO): guarded by both-slots-loaded and rate match within 1 Hz, it runs a coarse correlation over the first 100 ms of each slot's mono mid — anti-aliased with an 8-tap boxcar (boxcarLowpass) before the 8x stride decimation, mean-subtracted, overlap-count-normalised, over lags +/-3 ms — refines the peak at full rate over a +/-ds window for 1-sample resolution, stores the decision as (alignTrim_, alignFlip_), and rebuilds working copies from pristine data plus the decision, making realign idempotent across reloads and toggles.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L150-L158",
-          "version": "repo-lines-v1:sha256:41588c54b995ec2c07114b9d4aeee0a77a97d545b2a5c804b50615a5a7a62213:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWIzNTg4ZmQyNWQ5YzczY2U1NWZjMTRmYTI4MDY3YTg0MzQyMTE1ODBkYzU2MDk0NzkwNjYzMDA1YjFlYjI1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzdiZmUyZjNkZTEzM2Q3OGEyYmM4YmIxYzRhMDg0NTA1NjM5ODZlZTgyNTRmYWNlZTY5OGUxZGNjNTdlODE2MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzU2MzY0OWZkNzg5ZjI1YTExNWY3MGU3NWViMDNjN2Y0YTY0YjE0MzBhZTc5NGIzOGI5NDA3ZTgxMGQwZTViNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjlhMWRkNDdlMDBhYjIxMmY2ZjM0ZjIzOThmNGNjYjY0N2M4M2QyZmNlZWY2OWZhYmFhZGJmOGY0YjljMmJmOSJ9"
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L164-L173",
+          "version": "repo-lines-v1:sha256:8bf5d4d4d919aea0d342129e87bf40653054a53f1d5d9c8996c1db74e4e93846:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlNGRlOWZjMjBhOWMwNmE2ZDM2NjY3NDExMzc5NjUzYjI3ZTIyOTBmMDE0NDgyMmZmZWY3YjI5MGY4NmM4NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkMDhiZGQxYmZjMTI0MGIwOTg0M2FmYzY0MWQwMmY3OTUzYzFkMjhlODZjNWQ4ZGExNzc2MjZhMjhhZTNhZDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllMzc1YTNjYjNhMmNiZTJmOWRlZDljODI5NmE2YWI2Njg0OGNjODI2ZmQ3MWY5MTkyNDZhY2IxN2UwYmQ0NTUifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L438-L620",
-          "version": "repo-lines-v1:sha256:613ad31ddd13f433d57ebc8ad35ce85cc63cf87871b2a5507389f4032299ae5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzMDgxZWYwYTYzYmYwNDczZTliZWRiMzhiNzI3M2U5NDU1YjhlZWUzY2U2YzI4NTMwMGZkMzdjYWNkOGU4MjZjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIxOGVjYTg2ODJkMWU0MzVlMTU2ZDM3ZTJmNzliMGUzNWY1ODNlNzA5OGU4Mzk0YWZiMjYxNDFmYjkxNTYzMDI1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0YzVkNDA1MzIzYTEyYTRmZWI2NjJjNWRhNzY3ZTYzNzg0ZTc4ZTRiMGQxYzI5OTI5NjE4MTFjZGVjMDE5ZGY3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJkZWM3YWRhMTBlNzE2MzMzMjY1MjU2NjA1ZDc0YWU4MmFiMDIwMjFhMzg0NWFiY2IxYjgyZmNlZDIxZWYxMWVmIn0"
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L465-L655",
+          "version": "repo-lines-v1:sha256:fab808ff247055e53c63e487314fca8fc3243b4ca0830b91be4e13d84c590b76:eyJzZWxlY3RlZExpbmVDb3VudCI6MTkxLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzMDgxZWYwYTYzYmYwNDczZTliZWRiMzhiNzI3M2U5NDU1YjhlZWUzY2U2YzI4NTMwMGZkMzdjYWNkOGU4MjZjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI0YzVkNDA1MzIzYTEyYTRmZWI2NjJjNWRhNzY3ZTYzNzg0ZTc4ZTRiMGQxYzI5OTI5NjE4MTFjZGVjMDE5ZGY3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3ODEzZjJmZGM0NTc1YTQ5MTA4ZjAxOWY1ZTZkYTAwZWY5MzZmZmMzNzIyMGQ5N2YyN2E1ZjA4ZWRkNGY2NGJhIn0"
         }
       ]
     },
@@ -105,11 +105,11 @@
       "statement": "loadBuffer and realign follow a commit-after-build law: the candidate State is built by makeSlotState before the raw/pristine/decision fields are committed, so a build failure keeps the previous engine and fields intact with lastError reported, and lastAlignOffset_ commits only when every engine rebuild in the apply loop succeeded (allCommitted), preventing kernelPreview()/irSeconds()/exportBlendedIr() from describing an IR that is not playing.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L160-L247",
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L177-L264",
           "version": "repo-lines-v1:sha256:37c89cfb74e94955500a278ac04614b929d8650618a36dd5b2256333d651c78c:eyJzZWxlY3RlZExpbmVDb3VudCI6ODgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0Zjc3MzA5YTNkOGZlODVmMGMyODg5OTg0N2Y2MWZjOGFlOWRjYjQyNzc2Yjg3YWFkOThlYjQzYmZhNmVjYjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlY2ZiY2Y5MTdkNTI5YjJlYWJhNzExNTU4MjA5ZGIxY2IyYjI5ZjQ5YTU3ZGRmMzA0NjkxMDJiMDY3NWM0NjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjllMzc1YTNjYjNhMmNiZTJmOWRlZDljODI5NmE2YWI2Njg0OGNjODI2ZmQ3MWY5MTkyNDZhY2IxN2UwYmQ0NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMWE0OGE4ODcwNTRlNTlhY2YzZDI5ZjRlODlhMTIxZjJkMjQ4ZDhiNDc2NTkzZDE3MThiYjMwMDRlYTM4NGMifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L564-L608",
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L602-L646",
           "version": "repo-lines-v1:sha256:fb2157ac1dd86a6175fd0373d4c5cd1655eae2e5d2e72b218b2b84219dc5275c:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNjNkNWZhMDM1YzFiNDZjMjBlZDMzODdiN2JmOTlmYjg3MDY3Y2Q1ZWJkM2Q5NzQxMzU1ZmYwNzQ1ODQ3NmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM0MDMxOTdiMDQzMmNlNWQxNWY0NzI3YTk1MWQ1NDU4NWEyMzgzNTA0MjMyMzVkYjZiZTkxYzUwYTUzOTcxZjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljOWFiNWM0YjE0MDg1Y2M1MDA5MjQ2NThkZGFjM2UxZjk0ZDk4NDJhYmFmODA1YjcwOThjNjAxZDc1ODlkMTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxOGQ3YzRkNTA0YjI0YTgwMDM3ZjgxOWU4ZjM5ODJhMmRkN2M1NzgxNWE4YWU2MTczMWIxYzgyNDA4NmQ1NDcifQ"
         }
       ]
@@ -119,22 +119,26 @@
       "statement": "exportBlendedIr() writes the block's true effective impulse response from each slot's working IR data (already carrying the autophase trim and polarity flip, with phaseInverted applied as a sign flip), normalised by 0.125/sqrt(max channel energy) as the engine paths do, resampled to the export rate (higher slot rate when they differ), and blended with the current blend and Level targets; the per-slot post-chain (bands, pan, Phase Time) is excluded.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L619-L757",
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L657-L795",
           "version": "repo-lines-v1:sha256:ffc8df07138d9766824f4f2a70a50a8a9683968b8abbdd69f727cedba7ebfec9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZmJlNDNiNGUxOGJkYWMyMzIzNWU4ZDFhYWQxNDVmYzgwM2FjYzM1MGI1NmUxZTY2OGZjNzEwYjk4MzEyZDFjIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3ZGRhMDI4YWZmMzQxNDQ4MWNlMWVjY2UwNGFjNTZlMzQ4NTc1Zjk0OTk1MTQ4MjgxMzBkODE0ZjYyZDBlMDM3IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2YTM0ZjNkOGY0ZTE5YTU0ZTBlYjFiNmFiNGE1MzY0NzE4ZjQ5MGU2OTg4OGVjZDkyMGU1Y2FhMDM2NGFhYWE5In0"
         }
       ]
     },
     {
       "id": "claim_92ffbfb39b5f43839e1ae5ce60301683",
-      "statement": "Known open item (MAJOR, unfixed): rebuildFilters assigns the six IIR bands' coefficients handles (JUCE non-atomic ReferenceCountedObjectPtr) on the message thread while process() dereferences them per sample on the audio thread — a data race and use-after-free-class hazard that fires on every filter-knob move; the intended fix is a per-block shared_ptr<const BandCoeffs> snapshot swapped under stateLock_, while the no-reset() coefficient carry-over that keeps knob changes click-free must be preserved.",
+      "statement": "The former MAJOR coefficient-pointer race is closed (commit 767f867a): rebuildFilters no longer writes Filter::coefficients on the message thread — it builds an immutable BandCoeffs snapshot and swaps shared_ptr<const BandCoeffs> under stateLock_; process() grabs the snapshot in its per-block lock section and publishes it onto the audio-thread-private bandL/bandR members once per block before the sample loop, with a null-snapshot bypass guard; no reset() anywhere, so the no-click state carry-over is preserved, and IrCabinet.FilterParamHammerNoCrash smoke-tests the swap under interleaved setter/process load (TSan still not run).",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L279-L333",
-          "version": "repo-lines-v1:sha256:55a8e125667bfe5c9c302a7f911fddc4da9682be497f370bbcb6e72135331c79:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxNzUzZjI4ZjM0NGUxNTc1MmY5MThiNDI3MTJjNTE0ZTQxYTk3NzhiZTRiNDFjYTRkNjg3NGY4ODk3NmQ4NzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMjNmMGUzZGI3ZTgwZDBjMzk2NGVhOWYyYmZjYjRkMzU3NjdhMmNmYTQ2YmEwNzFiZGZjZTEyNjlkZDNiOWQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEwMzdhYTY0OTU3NmNkMzczMDE5ZDkzN2Y3NTNmZGIwYzk0NzdlOTIyOTY3MWZiZjJjZmJkYzM0ZTFjYjFmNTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYTdkOWRkZGIzYTFlYTNhZDVlNTliNmQwMGZlZmFiNjI2OGE2NWExY2ZiNzZjMjY4ZTQyNmJmNzAzZjMwMTYifQ"
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L1045-L1052",
+          "version": "repo-lines-v1:sha256:d8b80070545c4933bdf7d04caf7acb430ac7f8275a35b400b3a0fcd6f84c43a1:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRlYWM3YWE2MzBiZmJhY2Y3NDU5NTEwYzAzNTJkNWQ5ZGM0NDhhOGZhNzg4YmE2MTc2NjBkOWRmMmU0Zjc1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODE0ZWJmYzM4MzVjODc0YTVlMjZlZTk1ZDAzYWM5Yjc2YTE4ZmJhYjAxNzE4MTNkNTAyYzQ0ZmEwMGFmZTYxMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2ZiMWM3YjNlMTVhZDdmMjNmMTJjMTI5YTMyOTRiODk4NTIxMzQ2Y2Q4YjhhNGIyMDk5NjlmZmVlNzdhMWU1NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY0MzFjMzI5MzMwMGY3Nzk1ZDZkZWRhODAzZDc3ZDI3YWRjNTA0MTFiNjFhMGM5MjQwYmFiMGNiZWE4ZjJkZSJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L988-L1004",
-          "version": "repo-lines-v1:sha256:15964cfa766dafe3c4fa1f8b8e5c2f8f0f29de2f45b7244f564a71d6b7d38151:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1ZjEzYzEwYTA2YzRmOTQ1OGJjZDU4ZmViYjc1N2MxMTZmNTI4OGQzYzEyZjU0M2RjZGQyZDc0MWI3MGJhZjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRlZGI0ZDM5MWU4ZTVkNjEyYjk4NjA5MGZmN2U4NGVkOTA3N2JlY2NkYzI3YTViOTI5Yjg2NTNjNDg1MzU3YTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2MTE3MTM3YzE3MTU1ZDM0OWM1NDY5ZDNiZmMzMDVkZTJjOWEyNGE3MmU2ZTdiNWQ2OGFlZjkzNDljNTg4OWEifQ"
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp#L300-L356",
+          "version": "repo-lines-v1:sha256:5246334a90ba1b99ffdbd67bd667fc296e74f363888f8457e5d8687b078e0de9:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQxNzUzZjI4ZjM0NGUxNTc1MmY5MThiNDI3MTJjNTE0ZTQxYTk3NzhiZTRiNDFjYTRkNjg3NGY4ODk3NmQ4NzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNGZiZmI1NjRhODg1OGRkMTUzMTFkOGZkOWRkMjdlNDAyNjgwNzhiNTJhNjMyNTQwOTZhZDU1M2JiMjBjODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVmMTJhOThjOTU5N2YxZGI4Zjg5OTE2MjQ4YWUwZTIwNTY4YWUwYWQwMTRkY2I0YTg0NmU1YzVkNGY1ZmUwOTgifQ"
+        },
+        {
+          "resource": "repo://test/src/cabinet_tests.cpp#L488-L530",
+          "version": "repo-lines-v1:sha256:1125e3d2c00af52e9549f0c7c104b939cb67296c069760e3a7756812ecfff97a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3ZDRiMGI2M2IzNDVhN2Y5MTlkYjkzMGI5YzdlNGU4MDkzMjA3ZTA4MTBiYzBiMjY0YmUyYjZkNTMyZTZmMDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwMzAzZGExZjc2YjVjYjY0Mjg2OWIzNDgzNGFlZTRkZTQ5MzEwNTIwOTQyNmYzZDMwM2NhMTU5NzZiYmUwMjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM2YjdiNzY3MDRlNjBiYzlkMjViZTlhYmUzY2Y1MzFlYWI4ZjM0MDAwMTE5ZjY4OTY5MzcwNjkzM2Y5ZjIwYjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5OTg4YzJlMTM4MGVmMGYwMDk2MTdkODY2NWIwMWJhNWM3OGExMjgwNGYyYzEzOGVmMWNjMmUwOTc0YjAxMjMifQ"
         }
       ]
     },
@@ -143,7 +147,7 @@
       "statement": "The IrCabinet gtest fixture plus the CabinetAlignToggle fixture pin these laws, including the audit-era regression tests SlotLevelSurvivesPrepare (level survives re-prepare at +/-24 dB), RealignIdempotent (identical offsets/flags/lengths across reloads and re-runs), PhaseTimeChangeNoStepDiscontinuity (no waveform step when Phase Time changes mid-stream), RealignFindsOffsetNotMultipleOfDownsample (100-sample non-multiple-of-8 shift found exactly), RealignMeanSubtractionIgnoresDcOffset (DC-biased IRs still align), and EnableRerunsRealignOnLoadedIrs (chain-level toggle re-run observable in saved state).",
       "evidence": [
         {
-          "resource": "repo://test/src/cabinet_tests.cpp#L546-L740",
+          "resource": "repo://test/src/cabinet_tests.cpp#L592-L786",
           "version": "repo-lines-v1:sha256:4122540a7e36f0e50b35e43a47561fc8dc1dcc2235b6f103859afaabcf7066fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTk1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI2MjY0NTVjNjc1MDNhNDNlYWIwMzJhYzA1MGE2ODlkNzI3ZDA4OTczZTNlNmQ4ODdjNTZiNzJkMzA2MjQ3ZDA4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlYjExODNjYjQ0OTUyMDA1ZWE2MDc4Yjg3Njg2NDIyZGQzMGZhZmQwMzM3OTNhOTczZGFhOWRkY2QyM2M3NzkzIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIwYzMzYjczZWRjZGVhODEzMGRhNGVlZmZhNjgwZTc5MDQ0MGUxYmMyN2M4ZGZkMmJkMWE2NzVjODBkZjkzNjNjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0MmJmY2FjYjUxODMyMDAzMzI2ZjM4Njg4YTI5YmEwMzRkMTQ4MjBlNjMyY2M2YjU3ZDliZGQ1MDVjMjg2NWM2In0"
         }
       ]
@@ -151,6 +155,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-08T16:40:32.658Z"
+    "at": "2026-12-08T16:54:49.118Z"
   }
 }

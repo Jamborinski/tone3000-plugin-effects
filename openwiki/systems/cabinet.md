@@ -5,7 +5,7 @@ description: The dual-IR cabinet effect block — slot state, convolution engine
 tags: [cabinet, ir, convolution, dsp, autophase, threading, juce]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T16:40:32.658Z
+    at: 2026-12-08T16:54:49.118Z
 sources:
   - id: openwiki-source-1694127fb2225bc2d6c458b9
     resource: repo://plugin/include/effects/cabinet/IRCabinet.h
@@ -17,15 +17,15 @@ sources:
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-20f55f362c8e987c0afa0304
     resource: repo://test/src/cabinet_tests.cpp
-generated: { by: "pi", at: "2026-12-08T16:40:32.658Z" }
+generated: { by: "pi", at: "2026-12-08T16:54:49.118Z" }
 ---
 
 # Cabinet IR Block (IRCabinet)
 
 The `Cabinet` block blends two guitar/bass cabinet IRs (slots A and B, `kNumSlots = 2`)
 through convolution, then a per-slot tone post-chain, and sums them with an A/B blend.
-Sources: `plugin/include/effects/cabinet/IRCabinet.h` (~430 lines),
-`plugin/src/effects/cabinet/IRCabinet.cpp` (~1070 lines),
+Sources: `plugin/include/effects/cabinet/IRCabinet.h` (~460 lines),
+`plugin/src/effects/cabinet/IRCabinet.cpp` (~1120 lines),
 `test/src/cabinet_tests.cpp`. Parameter wiring lives in
 `plugin/src/ProcessorChain.cpp` (`cab*` params) and `plugin/src/ProcessorState.cpp`
 (persistence). The shared convolution-engine patterns (head + budget tail, engine
@@ -36,7 +36,9 @@ cabinet tests run is covered by the [DSP test suite](../build-and-ops/dsp-test-s
 
 Per slot, after the convolver: **Smooth (anti-alias LP) → HP → Low shelf → Mid peak →
 High shelf → LP** (six two-pole IIR bands, `bandL[6]`/`bandR[6]` per slot) →
-constant-power pan (`cabPanA/B`) → `IrPhaseDelay` ("Phase Time", 0–3 ms, `cabPhaseTimeA/B`)
+**linear** pan (`cabPanA/B`: unity at centre, far side fades linearly to zero at the
+hard edge — `gL = pan<=0.5 ? 1 : 2(1−pan)`, `gR = pan>=0.5 ? 1 : 2·pan`) →
+`IrPhaseDelay` ("Phase Time", 0–3 ms, `cabPhaseTimeA/B`)
 → the block output:
 
 ```text
@@ -77,6 +79,14 @@ Every piece of message-thread→audio-thread state follows one of three idioms:
    only the snapshot. `pan01_`/`punch01_` stay plain because the audio thread reads
    only their `SmoothedValue`s, never the raw mirrors.
 3. **Continuous controls** (gain/blend/pan/punch mixes): JUCE `SmoothedValue` targets.
+4. **Filter coefficient handles** (`IIR::Coefficients<float>::Ptr`, JUCE's non-atomic
+   ref-counted pointer): never written onto the `Filter` members from the message
+   thread. `rebuildFilters` builds an immutable `BandCoeffs` snapshot and swaps it in
+   as `shared_ptr<const BandCoeffs>` under `stateLock_`; `process()` grabs it in the
+   same per-block lock section and publishes it onto the audio-thread-private
+   `bandL`/`bandR` members once per block before the sample loop. A null snapshot
+   bypasses the bands (defensive; `prepare()` always builds one). This closed the
+   former data-race/use-after-free hazard on coefficient swaps (see below).
 
 `prepare()` re-seeds the per-slot gain smoothers from the stored `level01_` mirror
 (pan does the same from its mirror), so a sample-rate change or preset re-prepare
@@ -104,9 +114,12 @@ Mechanism:
 
 1. **Guards:** both slots non-empty, positive rates, and sample-rate match within
    1 Hz (a rate difference is a resample, not an offset — realign bails).
-2. **Coarse pass:** mono mid of the first 100 ms of each IR, mean-subtracted,
-   decimated 8× (`ds = 8`), bounded cross-correlation over lags ±3 ms; each lag's
-   magnitude is divided by its overlap count so longer overlaps are not favoured.
+2. **Coarse pass:** mono mid of the first 100 ms of each IR, anti-aliased with an
+   8-tap boxcar (`boxcarLowpass`, length `ds`) before the 8× stride decimation —
+   without it, aliasing can shift the coarse peak beyond the ±`ds` fine window's
+   recovery — then mean-subtracted and bounded cross-correlated over lags ±3 ms;
+   each lag's magnitude is divided by its overlap count so longer overlaps are not
+   favoured.
 3. **Fine pass:** the coarse peak is re-correlated at full rate over a ±`ds` window,
    giving **1-sample integer resolution** (the old 8-sample quantisation left up to
    ±4 samples of comb-prone residual misalignment).
@@ -130,22 +143,21 @@ raw/pristine/decision fields. If the engine build fails (≈ OOM only), the prev
 engine and fields stay intact and `lastError` is reported, so `kernelPreview()`,
 `irSeconds()`, and `exportBlendedIr()` can never describe an IR that is not playing.
 
-## Known limitation / open item
+## Coefficient race — closed (residuals noted)
 
-`rebuildFilters` assigns the six IIR bands' `coefficients` handles
-(JUCE `ReferenceCountedObjectPtr`, non-atomic) on the **message thread** while
-`process()` dereferences them **per sample** on the audio thread. This is a formal
-data race and a use-after-free-class hazard: the message-thread assignment can drop
-the old `Coefficients` refcount to zero and delete it while the audio thread is mid
-`processSample`. It fires on every filter-knob move / automation tick. Audited as
-**MAJOR** (fix sketched, not yet implemented): snapshot the coefficient handles in a
-per-slot `shared_ptr<const BandCoeffs>` swapped under `stateLock_`, grabbed in the
-existing per-block lock section of `process()`, and published onto the
-audio-thread-private `Filter` members once per block — closing the UAF while
-preserving the no-`reset()` state carry-over that keeps knob changes click-free
-(locked in by `IrCabinet.KnobChangeNoTransient`). The scalar-param half of this bug
-class was already closed by the atomic mirrors + `LiveSnap` above; the
-coefficient-pointer half is the remainder. TSan coverage has not been run.
+The former MAJOR open item — `rebuildFilters` assigning the six IIR bands'
+coefficients handles (JUCE non-atomic `ReferenceCountedObjectPtr`) on the message
+thread while `process()` dereferenced them per sample on the audio thread, a data
+race and use-after-free-class hazard that fired on every filter-knob move — is
+closed (commit `767f867a`) by the per-block `BandCoeffs` snapshot idiom described
+in the threading law: the message thread never touches `Filter::coefficients`
+again, the old `Coefficients` stays alive as long as any block snapshot holds it,
+and the no-`reset()` carry-over that keeps knob changes click-free is preserved
+(pinned by `IrCabinet.KnobChangeNoTransient`). Residuals: TSan coverage has not
+been run (the new `IrCabinet.FilterParamHammerNoCrash` smoke test is
+single-threaded: 200 iterations interleaving all seven per-IR message-thread
+setters with `process()` blocks, asserting finite output and live wet), and the
+null-snapshot bypass path is defensive-only, unexercised by tests.
 
 ## Export
 
@@ -174,6 +186,8 @@ audit-era regression tests:
   on a band-limited fixture is found exactly (discriminates the fine pass);
 - `RealignMeanSubtractionIgnoresDcOffset` — DC-biased IRs still align (discriminates
   mean-normalised correlation);
+- `FilterParamHammerNoCrash` — race smoke: all seven per-IR setters interleaved with
+  `process()` blocks, 200 iterations, finite output throughout;
 - `CabinetAlignToggle.EnableRerunsRealignOnLoadedIrs` — chain-level: toggling Align ON
   re-runs realign on already-loaded IRs and the trim is observable in saved state.
 

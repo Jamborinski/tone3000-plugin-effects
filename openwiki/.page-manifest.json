@@ -58,11 +58,11 @@
       "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
     },
     "/openwiki/systems/cabinet.md": {
-      "pageVersion": "sha256:8ab7dcf85c0598a5712433ef7066e144c2a26c08f66276c8881081361a028e65",
+      "pageVersion": "sha256:c49839c78db04e5a97835470e45c9b7785171f4c67e02ec54cc7027d60571312",
       "completedBy": "pi",
-      "completedRunId": "caf93c61-f8cb-4bb4-9593-a13090265b65",
-      "gitHead": "872dcdff6dc4e64a5f0d42461915f5aa8bf748c0",
-      "sourceFingerprint": "sha256:43fc867abc4c0507b572189c5080961be6c6d11d087f2268a1a9fe1b2500dc56"
+      "completedRunId": "8c589780-dad4-4a4d-beb2-1487d5b0335e",
+      "gitHead": "376438c10d4b05abc3361c2ccce0774b219808dd",
+      "sourceFingerprint": "sha256:13d74da335519a38040e02689ea309280a78eb63680368c8a5b70337e7793966"
     },
     "/openwiki/systems/cloud-services.md": {
       "gitHead": "c94b961cba38f932ad368b3675d2a142a1b2a1d2",
