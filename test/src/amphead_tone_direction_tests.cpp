@@ -164,34 +164,44 @@ bool flipped(double a, double b) {
 // transparency (the PowerTone noon-identity test is a different module), so
 // this is new coverage, not a duplicate.
 //
-// TWO-TIER STRUCTURE (supervisor decision 2026-12-08, Option A interim):
-// Tier 1 (hard): the 30 clean stacks must measure < 1e-3 (float rounding only).
+// TWO-TIER STRUCTURE (supervisor decision 2026-12-08, Option A interim;
+// RAW class RESOLVED same day by user-delegated decision ①):
+// Tier 1 (hard): every stack that is transparent by construction must
+// measure < 1e-3 (float rounding only) — the 30 clean stacks PLUS the
+// 4 former RAW-fallback circuits (5e3b, 5e3n, eser, dmbj), which now go
+// DRY at all-noon (AmpHeadToneStack::updateCircuit RAW dry-at-noon path):
+// output == input exactly, so they measure 0 and sit in the clean tier.
 // Tier 2 (documented bounded exceptions): caps are the 2026-12-08 measured
 // worst + <=10%, printed EVERY run with the greppable prefix
 // NOON-TRANSPARENCY-EXCEPTION so nothing is ever silent.
 //
-// Classification (plain statement per supervisor condition 3): Pre-existing
-// RAW-fallback / near-cancellation design characteristic — the user's noon
-// rule (spec spc-1796764095628-60081: at noon controls must NOT affect the
-// NAM model) is NOT met for these circuits; product decision pending:
-// accept+document / RAW dry-at-noon fix / state-space redesign (5d8, dmbr).
-// A fix is a separate work item AFTER this batch; when it lands, the caps
-// tighten to the clean 1e-3 hard assert and this list empties.
+// Classification (plain statement per supervisor condition 3): the RAW-
+// fallback class VIOLATED the user's noon rule (spec
+// spc-1796764095628-60081: at noon controls must NOT affect the NAM model)
+// and is now FIXED — decision ① of the 8-item tonestack list (2026-12-08):
+// RAW dry-at-noon. The remaining near-cancellation class does NOT violate
+// the rule in spirit (the controls are flat at noon; the residual is float
+// rounding pumped by a huge internal state) but is bounded-accepted pending
+// the state-space (SOS) redesign follow-up; its caps stay as measured.
 //
 // Pre-existence evidence (scratch gate-chain replication + module run,
 // 2026-12-08):
-//   - RAW-fallback class (5e3b, 5e3n, eser, dmbj): their noon ratio is
-//     mathematically the identity (numE == denE, identical polynomials under
-//     BOTH the old relative-magnitude strip and the new exact-zero strip),
-//     but denE = D*N carries the network's right-half-plane zeros mapped
-//     outside the unit circle, so the DF-II implementation is internally
-//     unstable and the PRE-EXISTING gates reject it: 5e3b/5e3n/dmbj fail
-//     impulse AND schurCohn AND sustained (all zero); eser fails schurCohn.
-//     NO circuit passes impulse+schurCohn but fails sustained, so the
-//     sustained-excitation gate (bf3d8991) adds ZERO noon rejections — this
-//     is not introduced by the fix chain. The RAW fallback then processes
-//     noon as the 1 kHz-anchored raw network response H_noon, which is not
-//     the identity: measured coloration 1.09-2.53x.
+//   - RAW-fallback class (5e3b, 5e3n, eser, dmbj) — FIXED by decision ①:
+//     their noon ratio is mathematically the identity (numE == denE,
+//     identical polynomials under BOTH the old relative-magnitude strip and
+//     the new exact-zero strip), but denE = D*N carries the network's
+//     right-half-plane zeros mapped outside the unit circle, so the DF-II
+//     implementation is internally unstable and the PRE-EXISTING gates
+//     reject it: 5e3b/5e3n/dmbj fail impulse AND schurCohn AND sustained
+//     (all zero); eser fails schurCohn. NO circuit passes impulse+
+//     schurCohn but fails sustained, so the sustained-excitation gate
+//     (bf3d8991) adds ZERO noon rejections — this was never introduced by
+//     the fix chain. The RAW fallback then processed noon as the 1 kHz-
+//     anchored raw network response H_noon, which is not the identity:
+//     measured coloration 1.09-2.53x. The dry-at-noon path replaces that
+//     with output == input whenever every pot sits in the noon
+//     quantization bin (the same kWeakKnobGateQuant binning the weak-knob
+//     stability gate uses); engage/disengage crossfades pop-safely.
 //   - near-cancellation class (5d8, dmbr at 0.078; brwn, hwtt, bone, bnch at
 //     <= 6.1e-4): b == a with near-cancelling pole/zero pairs (the documented
 //     s=inf pairs) leaves a huge internal DF-II state under broadband
@@ -204,10 +214,6 @@ struct NoonException {
   const char* cls;
 };
 static const NoonException kNoonExceptions[] = {
-    {"5e3b", 1.2, "RAW-fallback"},   // measured 1.088
-    {"5e3n", 1.2, "RAW-fallback"},   // measured 1.091
-    {"eser", 1.3, "RAW-fallback"},   // measured 1.149
-    {"dmbj", 2.8, "RAW-fallback"},   // measured 2.525
     {"5d8", 0.1, "near-cancellation"},   // measured 0.0783
     {"dmbr", 0.1, "near-cancellation"},  // measured 0.0786
     {"brwn", 1e-3, "near-cancellation"},  // measured 3.49e-4

@@ -598,8 +598,12 @@ bool AmpHeadToneStack::setBandGain(int band, float value0to10) {
   // ~2x at 1 kHz on the worst circuits). Crossfade old->new instead (the
   // state-carry is preserved inside the old filter, the new one ramps up).
   // Generic biquad path: low-order, the swap transient is negligible, so a
-  // plain update() is fine.
-  if (!isGeneric(styleIndex) && iirOrder > 0)
+  // plain update() is fine. Circuit styles ALWAYS crossfade — including
+  // moves OUT of the RAW dry-at-noon state (iirOrder == 0): the new
+  // filter's zero-state charging transient is blended in by process()'s
+  // smoothstep (the aria lesson, bf3d8991) instead of stepping out of the
+  // dry passthrough.
+  if (!isGeneric(styleIndex))
     startCircuitCrossfade();
   else
     update();
@@ -616,7 +620,10 @@ void AmpHeadToneStack::setStyle(int styleIndexIn) {
   int idx = styleIndexIn < 0 ? 0 : (styleIndexIn >= kNumStyles ? kNumStyles - 1 : styleIndexIn);
   if (idx == styleIndex)
     return;
-  const bool wasCircuit = !isGeneric(styleIndex) && iirOrder > 0;
+  // A dry RAW-at-noon circuit (iirOrder == 0) counts as a circuit here too:
+  // switching out of it crossfades passthrough -> new filter instead of
+  // hard-resetting under a zero-state charging transient.
+  const bool wasCircuit = !isGeneric(styleIndex);
   styleIndex = idx;
   const bool nowCircuit = !isGeneric(styleIndex);
   if (wasCircuit && nowCircuit) {
@@ -789,6 +796,37 @@ void AmpHeadToneStack::updateCircuit() {
     iirOrder = nE - 1;  // nE coeffs = (nE-1)-order; process() reads a[1..iirOrder]
     return;
   }
+  // RAW dry-at-noon (user-delegated decision ① of the 8-item tonestack
+  // list, 2026-12-08; noon rule spec spc-1796764095628-60081): when the
+  // ratio is rejected AND every pot sits in the noon quantization bin —
+  // the SAME kWeakKnobGateQuant binning the weak-knob stability gate uses,
+  // not a second noon definition — the raw fallback below would process
+  // noon through the 1 kHz-anchored H_noon. That response is NOT the
+  // identity (measured noon coloration 1.09-2.53x on 5e3b/5e3n/eser/dmbj),
+  // violating the rule that at noon the controls must not affect the model
+  // at all. Go dry instead: iirOrder = 0 → process() passes the buffer
+  // through untouched, output == input exactly — the same transparency
+  // class as the ratio path's identity at noon on the clean stacks.
+  // Engage/disengage when a pot crosses the noon boundary is pop-safe:
+  // setBandGain/setStyle crossfade out of the dry state (oldOrder == 0 →
+  // the old side of the blend is the passthrough), and process() runs the
+  // smoothstep old->new blend in both directions. Off-noon positions are
+  // UNAFFECTED: the raw fallback still applies there exactly as before.
+  const int noonQuant =
+      juce::roundToInt(0.5f * static_cast<float>(kWeakKnobGateQuant));
+  bool allNoon = true;
+  for (int b = 0; b < kNumBands; ++b) {
+    const double potPos = gains[static_cast<size_t>(b)] / 10.0;
+    if (juce::roundToInt(static_cast<float>(potPos * kWeakKnobGateQuant)) !=
+        noonQuant) {
+      allNoon = false;
+      break;
+    }
+  }
+  if (allNoon) {
+    iirOrder = 0;  // dry passthrough: output == input, noon stays flat
+    return;
+  }
   // Ratio unstable: fall back to the raw circuit response (stable per
   // Routh-Hurwitz). The noon response will have the amp's natural voice
   // instead of flat, but the knobs work.
@@ -907,11 +945,17 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
   // state) and the new system run in parallel and the outputs are blended
   // old->new; the fade advances once per sample.
   const int order = iirOrder;
-  if (order <= 0)
+  // Dry passthrough with no crossfade in progress (RAW dry-at-noon, or a
+  // dead filter): the buffer goes out untouched — output == input exactly.
+  if (order <= 0 && !fading)
     return;
   const double* b = bCoeffs;
   const double* a = aCoeffs;
-  const bool doFade = fading && oldOrder > 0;
+  // A fade's old side may itself be dry (oldOrder == 0 — a knob move out of
+  // RAW dry-at-noon): its output is then the passthrough x, and the
+  // smoothstep blend runs x -> new-filter (engage) or old-filter -> x
+  // (disengage into dry, where order == 0 and the new side is passthrough).
+  const bool doFade = fading;
   // Run one DF-II filter on x, updating its delay line d in place, and return
   // the output sample.
   auto runIir = [](double* d, int ord, const double* bb, const double* aa,
@@ -942,21 +986,30 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
     for (int ch = 0; ch < numChannels; ++ch) {
       auto* data = buffer.getWritePointer(ch);
       const double x = data[i];
-      // New system: main ratio + weak-knob deviation filters.
-      double yNew =
-          runIir(wd[static_cast<size_t>(ch)], order, b, a, x);
-      for (int k = 0; k < numDev; ++k)
-        yNew += devGain[k] *
-                runIir(devWd[static_cast<size_t>(ch)][k], devOrder[k], devB[k],
-                       devA[k], x);
+      // New system: main ratio + weak-knob deviation filters, or the
+      // passthrough when the new side is dry (order == 0 — disengage into
+      // RAW dry-at-noon).
+      double yNew = x;
+      if (order > 0) {
+        yNew = runIir(wd[static_cast<size_t>(ch)], order, b, a, x);
+        for (int k = 0; k < numDev; ++k)
+          yNew += devGain[k] *
+                  runIir(devWd[static_cast<size_t>(ch)][k], devOrder[k], devB[k],
+                         devA[k], x);
+      }
       if (doFade) {
-        // Old system, with its own live state (main + deviations).
-        double yOld = runIir(oldWd[static_cast<size_t>(ch)], oldOrder, oldB,
-                             oldA, x);
-        for (int k = 0; k < oldNumDev; ++k)
-          yOld += oldDevGain[k] *
-                  runIir(oldDevWd[static_cast<size_t>(ch)][k], oldDevOrder[k],
-                         oldDevB[k], oldDevA[k], x);
+        // Old system, with its own live state (main + deviations), or the
+        // passthrough when the old side was dry (oldOrder == 0 — engage out
+        // of RAW dry-at-noon).
+        double yOld = x;
+        if (oldOrder > 0) {
+          yOld = runIir(oldWd[static_cast<size_t>(ch)], oldOrder, oldB, oldA,
+                        x);
+          for (int k = 0; k < oldNumDev; ++k)
+            yOld += oldDevGain[k] *
+                    runIir(oldDevWd[static_cast<size_t>(ch)][k], oldDevOrder[k],
+                           oldDevB[k], oldDevA[k], x);
+        }
         data[i] = static_cast<float>(yOld * (1.0 - t) + yNew * t);
       } else {
         data[i] = static_cast<float>(yNew);
