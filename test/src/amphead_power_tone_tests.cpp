@@ -31,13 +31,23 @@ namespace {
 
 constexpr int kSampleRate = 48000;
 constexpr int kNumSamples = 16384;  // ~340 ms: settles the 45 Hz HPF / 85 Hz bell
-constexpr int kWindow = 4096;       // trailing analysis window (>= 2.5 cycles @ 30 Hz)
+
+// Trailing analysis window: the LARGEST whole number of probe cycles that
+// fits in 4096 samples. An integer-cycle window makes the mean-square of a
+// pure sine exactly 0.5 regardless of the filter's phase shift — without it,
+// the sub-cycle remainder adds a phase-dependent ripple of up to ~±0.3 dB
+// that swamps the tight dB tolerances below.
+int cycleWindow(double freqHz) {
+  const double period = kSampleRate / freqHz;
+  const int whole = static_cast<int>(4096.0 / period);
+  return juce::jmax(whole, 1) * static_cast<int>(period);
+}
 
 // Feed a steady sine at freqHz and return the output RMS over a trailing
-// window. When the tone is fully inactive (isActive() == false, the contract
-// process() is not called) the raw sine is measured instead — with force
-// process, the module is rendered anyway (noon-flatness check: the identity
-// biquads must pass the signal through untouched).
+// integer-cycle window. When the tone is fully inactive (isActive() == false,
+// the contract process() is not called) the raw sine is measured instead —
+// with force process, the module is rendered anyway (noon-flatness check: the
+// identity biquads must pass the signal through untouched).
 double toneRms(AmpHeadPowerTone& tone, double freqHz, bool force = false) {
   juce::AudioBuffer<float> buffer(1, kNumSamples);
   auto* data = buffer.getWritePointer(0);
@@ -46,10 +56,11 @@ double toneRms(AmpHeadPowerTone& tone, double freqHz, bool force = false) {
         0.25 * std::sin(2.0 * M_PI * freqHz * static_cast<double>(i) / kSampleRate));
   if (force || tone.isActive())
     tone.process(buffer);
+  const int win = cycleWindow(freqHz);
   double sum = 0.0;
-  for (int i = kNumSamples - kWindow; i < kNumSamples; ++i)
+  for (int i = kNumSamples - win; i < kNumSamples; ++i)
     sum += static_cast<double>(data[i]) * data[i];
-  return std::sqrt(sum / kWindow);
+  return std::sqrt(sum / win);
 }
 
 // Broadband RMS over a five-tone mix (40 / 250 / 1k / 4k / 12k Hz), same
@@ -65,6 +76,10 @@ double broadbandRms(AmpHeadPowerTone& tone, bool force) {
   }
   if (force || tone.isActive())
     tone.process(buffer);
+  // 4800 samples = a whole number of cycles for ALL five probes (40 Hz:
+  // x4, 250: x25, 1k: x100, 4k: x400, 12k: x1200), so the mixed mean-square
+  // is phase-invariant per component.
+  constexpr int kWindow = 4800;
   double sum = 0.0;
   for (int i = kNumSamples - kWindow; i < kNumSamples; ++i)
     sum += static_cast<double>(data[i]) * data[i];

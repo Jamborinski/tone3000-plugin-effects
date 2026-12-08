@@ -97,4 +97,38 @@ inline void makeRbj(RbjType type, double freqHz, double gainDb, double q,
   out.a2 = static_cast<float>(a2 * norm);
 }
 
+// Per-sample coefficient smoothing toward a target (anti-pop lerp), with an
+// EXACT snap when the live coefficients come within snapEps of the target.
+// The snap is load-bearing, not cosmetic: filters whose response depends on
+// near-exact coefficient cancellation (every RBJ shelf/HighCut/LowCut has a
+// double zero at DC, b0+b1+b2 == 0 exactly) are hypersensitive to it — a
+// float32 per-sample lerp stalls a few ulps short of the target (the
+// increment lerp*(tgt-live) rounds to zero once it drops under half an ulp),
+// and those ulps break the DC null: measured, a 45 Hz LowCut probed at 30 Hz
+// read -41 dB instead of -7.8 dB with live coefficients stalled ~1e-5 off
+// target. snapEps must exceed the float32 stall distance (~ulp/(2*lerp),
+// <= ~3e-5 even at 192 kHz) while staying acoustically invisible (a 1e-4
+// coefficient step is ~-80 dB). Coefficients only — the TDF2 state is NOT
+// touched, so the snap can never reset the delay line.
+inline void lerpCoefs(Biquad& live, const Biquad& tgt, float lerp,
+                      float snapEps) noexcept {
+  live.b0 += lerp * (tgt.b0 - live.b0);
+  live.b1 += lerp * (tgt.b1 - live.b1);
+  live.b2 += lerp * (tgt.b2 - live.b2);
+  live.a1 += lerp * (tgt.a1 - live.a1);
+  live.a2 += lerp * (tgt.a2 - live.a2);
+  if (std::abs(tgt.b0 - live.b0) < snapEps && std::abs(tgt.b1 - live.b1) < snapEps &&
+      std::abs(tgt.b2 - live.b2) < snapEps && std::abs(tgt.a1 - live.a1) < snapEps &&
+      std::abs(tgt.a2 - live.a2) < snapEps) {
+    live.b0 = tgt.b0;
+    live.b1 = tgt.b1;
+    live.b2 = tgt.b2;
+    live.a1 = tgt.a1;
+    live.a2 = tgt.a2;
+  }
+}
+
+// Shared snap threshold for lerpCoefs (see the comment there).
+constexpr float kCoefSnapEps = 1e-4f;
+
 }  // namespace amphead

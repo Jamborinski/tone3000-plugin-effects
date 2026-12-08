@@ -49,7 +49,16 @@ const PowerToneCurve& curveFor(const char* id) {
 
 void AmpHeadPowerTone::prepare(double sampleRateIn) {
   sampleRate = sampleRateIn > 0.0 ? sampleRateIn : 48000.0;
+  // Per-sample lerp factor for a ~5 ms coefficient-smoothing time constant
+  // (anti-pop; see the *Tgt members). Sample-rate independent.
+  coefLerp = 1.0f - static_cast<float>(std::exp(-1.0 / (0.005 * sampleRate)));
   update();
+  // Snap the live coefficients to their targets (no ramp from a stale state on
+  // (re)prepare — the smoothing is only for live parameter moves).
+  presShelf = presShelfTgt;
+  densBell = densBellTgt;
+  densShelf = densShelfTgt;
+  lowRoll = lowRollTgt;
 }
 
 void AmpHeadPowerTone::setCircuit(const char* id) {
@@ -94,32 +103,32 @@ void AmpHeadPowerTone::update() {
   // the travel ends; corner sweeps presCornerHi -> presCornerLo as the
   // control rises.
   if (!presOn) {
-    presShelf = amphead::Biquad{};  // identity: flat at noon
+    presShelfTgt = amphead::Biquad{};  // identity: flat at noon
   } else {
     const float freq =
         presCornerHi + (presCornerLo - presCornerHi) * (presence / 10.0f);
     const float gainDb = presMaxGainDb * ps;
     amphead::makeRbj(amphead::RbjType::HighShelf, freq, gainDb, kShelfQ,
-                     sampleRate, presShelf);
+                     sampleRate, presShelfTgt);
   }
 
   // --- Density: wide low-shelf + resonant bell (the low-frequency mirror of
   // Presence) + gentle low roll-off on the boost side only.
   if (!densOn) {
-    densBell = amphead::Biquad{};   // identity: flat at noon
-    densShelf = amphead::Biquad{};
+    densBellTgt = amphead::Biquad{};   // identity: flat at noon
+    densShelfTgt = amphead::Biquad{};
   } else {
     // Resonant bell around the circuit's center frequency.
     const float bellGainDb = densMaxGainDb * ds;
     amphead::makeRbj(amphead::RbjType::Bell, densCenter, bellGainDb, densQ,
-                     sampleRate, densBell);
+                     sampleRate, densBellTgt);
 
     // Wide low-shelf: upper shoulder sweeps densShoulderLo -> densShoulderHi.
     const float shoulder =
         densShoulderLo + (densShoulderHi - densShoulderLo) * (density / 10.0f);
     const float shelfGainDb = (densMaxGainDb * kDensShelfScale) * ds;
     amphead::makeRbj(amphead::RbjType::LowShelf, shoulder, shelfGainDb, 0.5f,
-                     sampleRate, densShelf);
+                     sampleRate, densShelfTgt);
   }
 
   // Gentle fixed 45 Hz Q0.707 sub-bass roll-off, engaged by DENSITY ALONE and
@@ -129,9 +138,9 @@ void AmpHeadPowerTone::update() {
   // LowCut branch takes no gain term, so the roll-off is a fixed-slope filter.
   if (ds > 0.001f)
     amphead::makeRbj(amphead::RbjType::LowCut, kLowRollOffHz, 0.0, 0.707f,
-                     sampleRate, lowRoll);
+                     sampleRate, lowRollTgt);
   else
-    lowRoll = amphead::Biquad{};  // identity: no roll-off at/below noon or on cuts
+    lowRollTgt = amphead::Biquad{};  // identity: no roll-off at/below noon or on cuts
 }
 
 void AmpHeadPowerTone::process(juce::AudioBuffer<float>& buffer) {
@@ -140,6 +149,13 @@ void AmpHeadPowerTone::process(juce::AudioBuffer<float>& buffer) {
   for (int ch = 0; ch < channels; ++ch) {
     float* data = buffer.getWritePointer(ch);
     for (int i = 0; i < n; ++i) {
+      // Smooth every stage's coefficients toward their targets (anti-pop;
+      // ~5 ms lerp with an exact snap, same law as the tone-stack generic
+      // path — see amphead::lerpCoefs for why the snap is load-bearing).
+      amphead::lerpCoefs(presShelf, presShelfTgt, coefLerp, amphead::kCoefSnapEps);
+      amphead::lerpCoefs(densBell, densBellTgt, coefLerp, amphead::kCoefSnapEps);
+      amphead::lerpCoefs(densShelf, densShelfTgt, coefLerp, amphead::kCoefSnapEps);
+      amphead::lerpCoefs(lowRoll, lowRollTgt, coefLerp, amphead::kCoefSnapEps);
       float x = data[i];
       x = presShelf.processSample(x, ch);
       x = densBell.processSample(x, ch);
@@ -168,4 +184,10 @@ void AmpHeadPowerTone::restoreFromValueTree(const juce::ValueTree& tree) {
     density = static_cast<float>(tree.getProperty("density", 5.0));
   }
   update();
+  // Preset load snaps the live coefficients to their targets (the smoothing
+  // is only for live knob moves).
+  presShelf = presShelfTgt;
+  densBell = densBellTgt;
+  densShelf = densShelfTgt;
+  lowRoll = lowRollTgt;
 }

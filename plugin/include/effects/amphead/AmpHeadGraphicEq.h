@@ -58,6 +58,12 @@ private:
   bool anyActive{false};
   bool enabled{true};
   amphead::Biquad bands[kNumBands];
+  // Anti-pop for the band biquads: same pattern as the tone-stack generic
+  // path — update() computes the TARGET coefficients (bandTarget), process()
+  // lerps the live coefficients toward them per-sample (~5 ms). A hard
+  // coefficient swap under a loaded TDF2 state pumps a transient; the lerp
+  // keeps the coefficients continuous.
+  amphead::Biquad bandTarget[kNumBands];
   amphead::Biquad lowCut, highCut;
   // Cut-filter coefficient smoothing (click-free engage/bypass, user m01989).
   // Each cut's TARGET coefficients (real filter when on, passthrough when off)
@@ -65,5 +71,6 @@ private:
   // toward them every sample so a knob move or an on/off engage never clicks.
   struct CutTarget { float b0{1.0f}, b1{0.0f}, b2{0.0f}, a1{0.0f}, a2{0.0f}; };
   CutTarget lowCutTgt, highCutTgt;
-  float cutLerp{0.0f};  // per-sample lerp factor (set in prepare)
+  float cutLerp{0.0f};   // per-sample lerp factor (set in prepare); shared by
+                         // the cut filters and the band biquads (~5 ms)
 };

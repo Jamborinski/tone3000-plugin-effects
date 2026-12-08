@@ -15,6 +15,10 @@ void AmpHeadGraphicEq::prepare(double newSampleRate) {
     f.resetState();
   lowCut.resetState();
   highCut.resetState();
+  // Snap the live band coeffs to their targets (no ramp from a stale state on
+  // (re)prepare — the smoothing is only for live parameter moves).
+  for (int i = 0; i < kNumBands; ++i)
+    bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
 }
 
 bool AmpHeadGraphicEq::setBandGain(int band, float gainDb) {
@@ -46,9 +50,11 @@ void AmpHeadGraphicEq::update() {
   anyActive = false;
   for (int i = 0; i < kNumBands; ++i) {
     const float g = gains[static_cast<size_t>(i)];
+    // Compute the TARGET coefficients; process() smooths bands[] toward these
+    // per-sample (anti-pop, see bandTarget).
     amphead::makeRbj(amphead::RbjType::Bell, static_cast<double>(kBandFreqs[i]),
                      static_cast<double>(g), kBandQ, sampleRate,
-                     bands[static_cast<size_t>(i)]);
+                     bandTarget[static_cast<size_t>(i)]);
     const bool active = std::abs(g) >= 0.05f;
     bandActive[static_cast<size_t>(i)] = active;
     anyActive = anyActive || active;
@@ -94,6 +100,11 @@ void AmpHeadGraphicEq::process(juce::AudioBuffer<float>& buffer) {
       for (int b = 0; b < kNumBands; ++b) {
         if (!bandActive[static_cast<size_t>(b)])
           continue;
+        // Smooth the band coefficients toward their targets (anti-pop; same
+        // ~5 ms law as the cut filters, with the exact snap — see lerpCoefs).
+        amphead::lerpCoefs(bands[static_cast<size_t>(b)],
+                           bandTarget[static_cast<size_t>(b)], cutLerp,
+                           amphead::kCoefSnapEps);
         x = bands[static_cast<size_t>(b)].processSample(x, ch);
       }
       highCut.b0 += cutLerp * (highCutTgt.b0 - highCut.b0);
@@ -135,4 +146,9 @@ void AmpHeadGraphicEq::restoreFromValueTree(const juce::ValueTree& tree) {
     f.resetState();
   lowCut.resetState();
   highCut.resetState();
+  // Preset load snaps the live coefficients to their targets (the smoothing
+  // is only for live knob moves); without this the restored state would ramp
+  // in from the previous preset's coefficients.
+  for (int i = 0; i < kNumBands; ++i)
+    bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
 }

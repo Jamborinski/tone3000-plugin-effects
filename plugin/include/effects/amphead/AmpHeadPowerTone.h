@@ -74,4 +74,10 @@ private:
   amphead::Biquad densBell;       // Density resonant bell
   amphead::Biquad densShelf;      // Density wide low-shelf
   amphead::Biquad lowRoll;        // Density boost-side-only gentle low roll-off (identity at/below noon)
+  // Anti-pop coefficient smoothing (same ~5 ms pattern as the tone-stack
+  // generic path and the graphic EQ): update() computes the TARGET
+  // coefficients, process() lerps the live ones toward them per-sample. A
+  // hard coefficient swap under a loaded TDF2 state pumps a transient.
+  amphead::Biquad presShelfTgt, densBellTgt, densShelfTgt, lowRollTgt;
+  float coefLerp{0.0f};  // per-sample lerp factor (set in prepare)
 };

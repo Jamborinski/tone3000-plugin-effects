@@ -18,6 +18,9 @@
 #include <cmath>
 #include <string>
 
+#include "AmpHeadEnhancer.h"
+#include "AmpHeadGraphicEq.h"
+#include "AmpHeadPowerTone.h"
 #include "AmpHeadToneStack.h"
 
 namespace {
@@ -106,4 +109,303 @@ TEST(AmpHeadToneStackTest, KnobSweepNoPop) {
   }
   std::printf("  [KnobSweepNoPop] worst burst %.2fx (%s)\n", worst,
               worstWho.c_str());
+}
+
+// --- Generic-style jump law for the biquad modules -------------------------
+//
+// Same burst-over-first-5ms ratio as KnobSweepNoPop, with one adjustment:
+// the denominator is max(pre-jump steady peak, post-jump steady peak).
+// The tone-stack circuits anchor |E(1 kHz)| = 1, so the pre-jump level is a
+// valid reference there; the GEQ/PowerTone/Enhancer knobs move the overall
+// level by up to ~10 dB by design, so a clean monotonic move from a quiet
+// level to a loud one would otherwise false-fail against the quiet baseline.
+// A genuine pop (coefficient swap under loaded state) spikes ABOVE both
+// steady levels and fails either way.
+
+constexpr int kPopWindow = (int)(0.005 * kSampleRate);  // 5 ms
+
+double steadyPeak(const juce::AudioBuffer<float>& out) {
+  double peak = 0.0;
+  for (int i = kNumSamples - 1024; i < kNumSamples; ++i)
+    peak = std::max(peak, std::abs((double)out.getSample(0, i)));
+  return peak;
+}
+
+// Generic hard-jump measurement: `setParam` moves one knob to its end value,
+// `render` processes one input buffer. Returns burst(5 ms post-jump) /
+// max(pre, post steady peak).
+template <typename SetParam, typename Render>
+double genericJumpPop(SetParam&& setParam, Render&& render,
+                      const juce::AudioBuffer<float>& in) {
+  juce::AudioBuffer<float> out(1, kNumSamples);
+  // Settle at the start position, then measure the pre-jump steady level.
+  out.copyFrom(0, 0, in, 0, 0, kNumSamples);
+  render(out);
+  out.copyFrom(0, 0, in, 0, 0, kNumSamples);
+  render(out);
+  const double pre = steadyPeak(out);
+
+  setParam();
+  out.copyFrom(0, 0, in, 0, 0, kNumSamples);
+  render(out);
+  double burst = 0.0;
+  for (int i = 0; i < kPopWindow; ++i)
+    burst = std::max(burst, std::abs((double)out.getSample(0, i)));
+
+  // Post-jump steady level (settle again at the end position).
+  out.copyFrom(0, 0, in, 0, 0, kNumSamples);
+  render(out);
+  out.copyFrom(0, 0, in, 0, 0, kNumSamples);
+  render(out);
+  const double post = steadyPeak(out);
+
+  const double ref = std::max(pre, post);
+  return ref > 1e-9 ? burst / ref : 0.0;
+}
+
+// GEQ band jumps: every band, both extremes (flat 0 dB -> +/-10 dB).
+TEST(AmpHeadGraphicEqTest, BandJumpNoPop) {
+  double worst = 0.0;
+  int worstBand = -1;
+  float worstGain = 0.0f;
+  for (int band = 0; band < AmpHeadGraphicEq::kNumBands; ++band) {
+    for (float end : {-10.0f, 10.0f}) {
+      AmpHeadGraphicEq eq;
+      eq.prepare(kSampleRate);
+      juce::AudioBuffer<float> in(1, kNumSamples);
+      fillInput(in, false);
+      const double p = genericJumpPop(
+          [&eq, band, end] { eq.setBandGain(band, end); },
+          [&eq](juce::AudioBuffer<float>& b) { eq.process(b); }, in);
+      if (p > worst) {
+        worst = p;
+        worstBand = band;
+        worstGain = end;
+      }
+      EXPECT_LT(p, kMaxBurst)
+          << "GEQ band " << band << " jump to " << end
+          << " dB pops " << p << "x steady state (limit " << kMaxBurst
+          << ") — the band coefficient swap is not being smoothed";
+    }
+  }
+  std::printf("  [BandJumpNoPop] worst burst %.2fx (band %d @ %+.0f dB)\n",
+              worst, worstBand, (double)worstGain);
+}
+
+// PowerTone presence/density jumps: hard moves across the whole travel
+// (including the noon flat point and the 45 Hz HPF engage/disengage at the
+// density noon gate — the largest coefficient discontinuity in the module).
+TEST(AmpHeadPowerToneTest, KnobJumpNoPop) {
+  double worst = 0.0;
+  std::string worstWho;
+  struct Case {
+    const char* name;
+    float start;
+    float end;
+    bool density;
+  };
+  const Case cases[] = {
+      {"presence 5->0", 5.0f, 0.0f, false}, {"presence 5->10", 5.0f, 10.0f, false},
+      {"presence 0->10", 0.0f, 10.0f, false},
+      {"density 5->0", 5.0f, 0.0f, true},   {"density 5->10", 5.0f, 10.0f, true},
+      {"density 0->10", 0.0f, 10.0f, true},
+  };
+  for (const auto& c : cases) {
+    for (bool oneK : {true, false}) {
+      AmpHeadPowerTone tone;
+      tone.prepare(kSampleRate);
+      tone.setCircuit("dmbj");
+      juce::AudioBuffer<float> in(1, kNumSamples);
+      fillInput(in, oneK);
+      auto set = [&](float v) {
+        if (c.density)
+          tone.setDensity(v);
+        else
+          tone.setPresence(v);
+      };
+      set(c.start);
+      const double p = genericJumpPop(
+          [&set, c] { set(c.end); },
+          [&tone](juce::AudioBuffer<float>& b) { tone.process(b); }, in);
+      if (p > worst) {
+        worst = p;
+        worstWho = std::string(c.name) + (oneK ? " 1kHz" : " broadband");
+      }
+      EXPECT_LT(p, kMaxBurst)
+          << "PowerTone " << c.name << (oneK ? " 1kHz" : " broadband")
+          << " pops " << p << "x steady state (limit " << kMaxBurst
+          << ") — the coefficient swap is not being smoothed";
+    }
+  }
+  std::printf("  [PowerToneKnobJumpNoPop] worst burst %.2fx (%s)\n", worst,
+              worstWho.c_str());
+}
+
+// Enhancer parameter jumps: each of body/thickness/brilliance hard 0 -> 1
+// (dry/wet pinned at 1 so the enhanced path is live).
+TEST(AmpHeadEnhancerTest, ParamJumpNoPop) {
+  double worst = 0.0;
+  std::string worstWho;
+  for (int param = 0; param < 3; ++param) {
+    for (bool oneK : {true, false}) {
+      AmpHeadEnhancer enh;
+      enh.prepare(kSampleRate);
+      enh.setDryWet(1.0f);
+      juce::AudioBuffer<float> in(1, kNumSamples);
+      fillInput(in, oneK);
+      auto setP = [&](float v) {
+        if (param == 0)
+          enh.setBody(v);
+        else if (param == 1)
+          enh.setThickness(v);
+        else
+          enh.setBrilliance(v);
+      };
+      setP(0.0f);
+      const double p = genericJumpPop(
+          [setP] { setP(1.0f); },
+          [&enh](juce::AudioBuffer<float>& b) { enh.process(b); }, in);
+      const char* names[3] = {"body", "thickness", "brilliance"};
+      if (p > worst) {
+        worst = p;
+        worstWho = std::string(names[param]) + (oneK ? " 1kHz" : " broadband");
+      }
+      EXPECT_LT(p, kMaxBurst)
+          << "Enhancer " << names[param] << (oneK ? " 1kHz" : " broadband")
+          << " pops " << p << "x steady state (limit " << kMaxBurst << ")";
+    }
+  }
+  std::printf("  [EnhancerParamJumpNoPop] worst burst %.2fx (%s)\n", worst,
+              worstWho.c_str());
+}
+
+// Tone-stack GENERIC path jumps: the biquad path previously escaped the pop
+// guard (KnobSweepNoPop skips Generic). Hard 5 -> 0 and 5 -> 10 on every
+// band, same measurement law.
+TEST(AmpHeadToneStackTest, GenericBandJumpNoPop) {
+  double worst = 0.0;
+  int worstBand = -1;
+  for (int band = 0; band < AmpHeadToneStack::kNumBands; ++band) {
+    for (float end : {0.0f, 10.0f}) {
+      AmpHeadToneStack stack;
+      stack.prepare(kSampleRate);
+      stack.setStyle(AmpHeadToneStack::kGenericIndex);
+      juce::AudioBuffer<float> in(1, kNumSamples);
+      fillInput(in, false);
+      const double p = genericJumpPop(
+          [&stack, band, end] { stack.setBandGain(band, end); },
+          [&stack](juce::AudioBuffer<float>& b) { stack.process(b); }, in);
+      if (p > worst) {
+        worst = p;
+        worstBand = band;
+      }
+      EXPECT_LT(p, kMaxBurst)
+          << "Generic band " << band << " jump to " << end
+          << " pops " << p << "x steady state (limit " << kMaxBurst << ")";
+    }
+  }
+  std::printf("  [GenericBandJumpNoPop] worst burst %.2fx (band %d)\n", worst,
+              worstBand);
+}
+
+// Rapid consecutive sweep: a knob wiggled at ~19 Hz (every 512 samples ~
+// 10.7 ms, well inside the 20 ms crossfade / 5 ms lerp settle) must not
+// accumulate pops. The whole-render peak is compared against the LOUDEST
+// steady level either extreme produces (a wiggle that only interpolates
+// between them cannot legitimately exceed it by more than the burst limit).
+TEST(AmpHeadToneStackTest, RapidConsecutiveSweepNoPop) {
+  // Pick the first real circuit whose BASS band is active — sweeping an
+  // inactive band would move no coefficients and the test would be vacuous.
+  int styleIdx = -1;
+  const auto& stacks = AmpHeadToneStack::allToneStacks();
+  for (int idx = 1; idx < (int)stacks.size(); ++idx) {
+    if ((AmpHeadToneStack::activeBands(idx) & 1) != 0) {
+      styleIdx = idx;
+      break;
+    }
+  }
+  ASSERT_GT(styleIdx, 0);
+  AmpHeadToneStack stack;
+  stack.prepare(kSampleRate);
+  stack.setStyle(styleIdx);
+  constexpr int kRapidSamples = kNumSamples;
+  constexpr int kStep = 512;
+  juce::AudioBuffer<float> in(1, kRapidSamples);
+  fillInput(in, false);
+  // Loudness envelope of the whole wiggle render.
+  juce::AudioBuffer<float> out(1, kRapidSamples);
+  for (int s = 0; s * kStep < kRapidSamples; ++s) {
+    stack.setBandGain(0, (s % 2 == 0) ? 0.0f : 10.0f);
+    const int a = s * kStep;
+    const int b = juce::jmin(a + kStep, kRapidSamples);
+    // Render the slice through the live stack (state carries across slices).
+    juce::AudioBuffer<float> slice(1, b - a);
+    slice.copyFrom(0, 0, in, 0, a, b - a);
+    stack.process(slice);
+    out.copyFrom(0, a, slice, 0, 0, b - a);
+  }
+  double renderPeak = 0.0;
+  for (int i = 0; i < kRapidSamples; ++i)
+    renderPeak = std::max(renderPeak, std::abs((double)out.getSample(0, i)));
+
+  // Reference: the louder of the two steady extremes (fully settled).
+  auto steadyExtreme = [&](float v) {
+    stack.setBandGain(0, v);
+    for (int r = 0; r < 3; ++r) {
+      out.copyFrom(0, 0, in, 0, 0, kRapidSamples);
+      stack.process(out);
+    }
+    return steadyPeak(out);
+  };
+  const double ref = std::max(steadyExtreme(0.0f), steadyExtreme(10.0f));
+  const double ratio = ref > 1e-9 ? renderPeak / ref : 0.0;
+  EXPECT_LT(ratio, kMaxBurst)
+      << "rapid 0<->10 sweep at " << (kSampleRate / kStep)
+      << " Hz pops " << ratio << "x the loudest steady level (limit "
+      << kMaxBurst << ")";
+  std::printf("  [RapidConsecutiveSweepNoPop] render peak %.2fx loudest steady\n",
+              ratio);
+}
+
+// Non-48k rate case: the lerp factors are derived from sampleRate in
+// prepare(), so a 44.1 kHz chain must smooth identically. One hard jump per
+// module at the native rate.
+TEST(AmpHeadPopRateTest, Non48kJumpNoPop) {
+  constexpr int kRate = 44100;
+  // GEQ band jump.
+  {
+    AmpHeadGraphicEq eq;
+    eq.prepare(kRate);
+    juce::AudioBuffer<float> in(1, kNumSamples);
+    fillInput(in, false);
+    const double p = genericJumpPop(
+        [&eq] { eq.setBandGain(2, 10.0f); },
+        [&eq](juce::AudioBuffer<float>& b) { eq.process(b); }, in);
+    EXPECT_LT(p, kMaxBurst) << "GEQ @ 44.1 kHz pops " << p << "x";
+  }
+  // PowerTone density jump across the noon HPF gate.
+  {
+    AmpHeadPowerTone tone;
+    tone.prepare(kRate);
+    tone.setCircuit("dmbj");
+    juce::AudioBuffer<float> in(1, kNumSamples);
+    fillInput(in, false);
+    tone.setDensity(0.0f);
+    const double p = genericJumpPop(
+        [&tone] { tone.setDensity(10.0f); },
+        [&tone](juce::AudioBuffer<float>& b) { tone.process(b); }, in);
+    EXPECT_LT(p, kMaxBurst) << "PowerTone @ 44.1 kHz pops " << p << "x";
+  }
+  // Generic tone-stack band jump.
+  {
+    AmpHeadToneStack stack;
+    stack.prepare(kRate);
+    stack.setStyle(AmpHeadToneStack::kGenericIndex);
+    juce::AudioBuffer<float> in(1, kNumSamples);
+    fillInput(in, false);
+    const double p = genericJumpPop(
+        [&stack] { stack.setBandGain(1, 10.0f); },
+        [&stack](juce::AudioBuffer<float>& b) { stack.process(b); }, in);
+    EXPECT_LT(p, kMaxBurst) << "Generic @ 44.1 kHz pops " << p << "x";
+  }
 }
