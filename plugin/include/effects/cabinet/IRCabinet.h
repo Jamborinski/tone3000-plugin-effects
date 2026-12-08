@@ -21,10 +21,10 @@
 //
 // Per-slot controls (the cabinet's per-mic editing, kept to the laws that
 // are meaningful on a file-loaded IR):
-//   - Phase invert: sign flip baked into the IR at load (offline; the
-//     cabinet's Phase-Time delay is NOT ported — it adds sample latency,
-//     which the house zero-latency law forbids; polarity alignment is the
-//     zero-latency equivalent);
+//   - Phase invert: sign flip applied when the working IR is derived from
+//     the pristine copy at load (offline; the cabinet's Phase-Time delay is
+//     NOT ported — it adds sample latency, which the house zero-latency law
+//     forbids; polarity alignment is the zero-latency equivalent);
 //   - Gain: smoothed 0.5 = 0 dB over a +-24 dB span on the slot's wet.
 //
 // Blend: out = (1-b)*A*gA + b*B*gB, b smoothed. An empty slot contributes
@@ -167,7 +167,9 @@ class IRCabinet {
 
   // message thread: install IR data into one slot (1/2/4 ch, any rate).
   // 4 ch is folded to the documented quad->stereo law before JUCE sees it.
-  // phaseInvert bakes the sign flip into the stored raw IR, so a later
+  // phaseInvert is stored as the load-time polarity decision
+  // (baseInverted_); the working IR's sign is derived
+  // (baseInverted_ != alignFlip_) on every engine build, so a later
   // prepare / rate-change rebuild inverts identically. `name` is the
   // file/label the IR came from — surfaced on the tile readout, never
   // written to state (the IR data itself is session-only; the path is the
@@ -268,7 +270,7 @@ class IRCabinet {
   void process(juce::AudioBuffer<float>& buffer);
 
   // --- introspection (UI + tests) -----------------------------------------
-  bool hasIr(int i) const { const auto* s = slot(i); return s ? s->rawLen_ > 0 : false; }
+  bool hasIr(int i) const { const auto* s = slot(i); return s ? s->workingLength() > 0 : false; }
   juce::String irName(int i) const {
     const auto* s = slot(i);
     return s ? s->name : juce::String();
@@ -279,19 +281,22 @@ class IRCabinet {
   }
   double irSeconds(int i) const {
     const auto* s = slot(i);
-    return (s && s->rawLen_ > 0 && s->rawRate_ > 0.0)
-               ? static_cast<double>(s->rawLen_) / s->rawRate_
+    return (s && s->workingLength() > 0 && s->rawRate_ > 0.0)
+               ? static_cast<double>(s->workingLength()) / s->rawRate_
                : 0.0;
   }
   // The slot's IR's own sample rate (0 if empty). The export picks the higher
   // of the two loaded IRs' rates so the better IR isn't downsampled.
   double irRate(int i) const {
     const auto* s = slot(i);
-    return (s && s->rawLen_ > 0) ? s->rawRate_ : 0.0;
+    return (s && s->workingLength() > 0) ? s->rawRate_ : 0.0;
   }
+  // The EFFECTIVE polarity of the slot's working IR, derived from the two
+  // stored decisions (load-time invert XOR auto-align flip) — never stored
+  // as its own field (F-C: the working IR is derived, not duplicated).
   bool phaseInverted(int i) const {
     const auto* s = slot(i);
-    return s ? s->phaseInverted : false;
+    return s ? (s->baseInverted_ != s->alignFlip_) : false;
   }
   // The LIVE 0-3 ms phase delay (the reference's "Phase Time", user-approved
   // latency exception m04652): applied in the audio path (not baked at load),
@@ -338,17 +343,15 @@ class IRCabinet {
   };
 
   struct SlotState {
-    std::vector<float> rawL_, rawR_;  // the WORKING copies the engine builds
-    // from (realign() may trim their leading samples).
-    // The PRISTINE copy of the loaded (quad-folded) IR + the load-time
-    // polarity, set by loadBuffer and never trimmed / flipped: realign()
-    // re-derives its trim + flip decision from these on every run, so
-    // re-running it (a reload, the Align toggle re-run) is idempotent.
+    // The PRISTINE copy of the loaded (quad-folded) IR — the ONLY stored
+    // waveform (F-C: the old rawL_/rawR_ working duplicates are gone; the
+    // working IR is derived from these on demand). loadBuffer sets these and
+    // never trims / flips them: realign() re-derives its trim + flip
+    // decision from these on every run, so re-running it (a reload, the
+    // Align toggle re-run) is idempotent.
     std::vector<float> origL_, origR_;
-    int rawLen_ = 0;
     int rawCh_ = 0;          // original file channel count (1/2/4)
     double rawRate_ = 0.0;
-    bool phaseInverted = false;
     bool baseInverted_ = false;  // the phaseInvert loadBuffer was called with
     // The auto-align decision currently applied, relative to the pristine
     // copies: leading samples realign() trimmed + the auto-polarity flip
@@ -356,6 +359,13 @@ class IRCabinet {
     // whose stored decision already matches the re-derived one.
     int alignTrim_ = 0;
     bool alignFlip_ = false;
+
+    // The WORKING length: pristine length minus the applied align trim.
+    // alignTrim_ <= pristine.length()-1 always (loadBuffer resets it to 0;
+    // realign clamps it), so this is >= 1 whenever an IR is loaded.
+    int workingLength() const {
+      return static_cast<int>(origL_.size()) - alignTrim_;
+    }
     // The LIVE 0-3 ms phase delay (the reference's "Phase Time", user-approved
     // latency exception m04652), applied in process() (not baked at load) so
     // turning it takes effect immediately. 0 ms = true bypass (zero added
@@ -418,10 +428,17 @@ class IRCabinet {
   // close-mic miking profile) at the engine rate. See the .cpp for the shape.
   std::shared_ptr<State> makePunchState(double rate) const;
 
-  // message thread: build the whole next engine for one slot from its raw
-  // IR (engine choice + normalise law in the .cpp). On failure: nullptr +
-  // the slot's lastError (the previous engine keeps serving).
-  std::shared_ptr<State> makeSlotState(SlotState& s) const;
+  // message thread: build the whole next engine for one slot from its
+  // PRISTINE IR + the working derivation (engine choice + normalise law in
+  // the .cpp): drop the first `trim` leading samples (the applied auto-align
+  // trim) and apply the `invert` polarity sign (baseInverted_ != alignFlip_
+  // at the call site). On failure: nullptr + *error (the caller's previous
+  // engine + fields keep serving — commit-after-build).
+  std::shared_ptr<State> makeSlotState(const std::vector<float>& origL,
+                                       const std::vector<float>& origR,
+                                       int trim, bool invert, int rawCh,
+                                       double fileRateIn,
+                                       juce::String* error) const;
 
   // audio thread: run one slot engine (head + optional tail) over `in`,
   // writing the wet to `out` (same channel count, 1 or 2), chunked at

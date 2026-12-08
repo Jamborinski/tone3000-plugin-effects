@@ -77,6 +77,21 @@ std::shared_ptr<const IrKernelPreview> makeIrKernelPreview(
 
 namespace {
 
+// Derive a slot's WORKING IR from its PRISTINE copy + the applied decision
+// (F-C: the working data is no longer stored alongside the pristine copy —
+// this is the single derivation point). Drop the first `trim` leading
+// samples (the applied auto-align trim; clamped so at least one sample
+// remains) and apply the `invert` polarity sign (baseInverted_ != alignFlip_
+// at the call site). Message thread only (engine build / export / preview).
+void deriveWorkingIr(const std::vector<float>& orig, int trim, bool invert,
+                     std::vector<float>& out) {
+  const int n = static_cast<int>(orig.size());
+  const int t = std::min(std::max(trim, 0), n > 0 ? n - 1 : 0);
+  out.assign(orig.begin() + t, orig.end());
+  if (invert)
+    for (float& v : out) v = -v;
+}
+
 // Subtract the window mean so a DC offset can't inflate the correlation at
 // every lag (realign()'s mean correlation — a raw sum of two offset windows
 // correlates at every lag). Message thread only.
@@ -151,19 +166,20 @@ bool IRCabinet::loadBuffer(int i, const juce::AudioBuffer<float>& src,
       }
     }
     SlotState cand;
-    cand.rawL_ = std::move(cL);
-    cand.rawR_ = std::move(cR);
-    cand.rawLen_ = n;
+    cand.origL_ = std::move(cL);
+    cand.origR_ = std::move(cR);
     cand.rawCh_ = ch;
     cand.rawRate_ = srcRate;
-    cand.phaseInverted = phaseInvert;
+    cand.baseInverted_ = phaseInvert;
     cand.name = name;
     std::shared_ptr<State> next;
     if (rate_.load() > 0.0) {
       // Prepared already -> take it live. A failed build must not silence
       // an engine that was serving: keep the previous state AND the previous
-      // raw fields (the commit below never runs).
-      next = makeSlotState(cand);
+      // fields (the commit below never runs).
+      next = makeSlotState(cand.origL_, cand.origR_, /*trim=*/0,
+                           /*invert=*/cand.baseInverted_, cand.rawCh_,
+                           cand.rawRate_, &cand.lastError);
       if (next == nullptr) {
         s->lastError = cand.lastError;  // makeSlotState set it on the candidate
         if (error)
@@ -171,18 +187,15 @@ bool IRCabinet::loadBuffer(int i, const juce::AudioBuffer<float>& src,
         return false;
       }
     }
-    // Commit: the working copies the engine builds from + the pristine
-    // copies realign() re-derives its decision from (never trimmed / flipped
-    // again), + the load-time invert + a reset auto-align decision.
-    s->rawL_ = std::move(cand.rawL_);
-    s->rawR_ = std::move(cand.rawR_);
-    s->origL_ = s->rawL_;
-    s->origR_ = s->rawR_;
-    s->rawLen_ = n;
+    // Commit: the pristine copies (the ONLY stored waveform — realign()
+    // re-derives its decision from these on every run) + the load-time
+    // invert + a reset auto-align decision. The working IR is derived from
+    // these on demand (deriveWorkingIr), never stored.
+    s->origL_ = std::move(cand.origL_);
+    s->origR_ = std::move(cand.origR_);
     s->rawCh_ = ch;
     s->rawRate_ = srcRate;
     s->baseInverted_ = phaseInvert;
-    s->phaseInverted = phaseInvert;
     s->alignTrim_ = 0;
     s->alignFlip_ = false;
     s->name = name;
@@ -202,7 +215,7 @@ bool IRCabinet::loadBuffer(int i, const juce::AudioBuffer<float>& src,
 
   if (error)
     *error = s->lastError;
-  return s->lastError.isEmpty() && s->rawLen_ > 0;
+  return s->lastError.isEmpty() && s->workingLength() > 0;
 }
 
 void IRCabinet::setBlend(double b) {
@@ -399,7 +412,7 @@ void IRCabinet::realign() {
   const auto* a = slot(0);
   const auto* b = slot(1);
   if (a == nullptr || b == nullptr) return;
-  if (a->rawLen_ <= 0 || b->rawLen_ <= 0) return;
+  if (a->workingLength() <= 0 || b->workingLength() <= 0) return;
   if (a->rawRate_ <= 0.0 || b->rawRate_ <= 0.0) return;
   // The offset is in samples; a rate mismatch is a resample, not an offset.
   if (std::abs(a->rawRate_ - b->rawRate_) > 1.0) {
@@ -527,15 +540,15 @@ void IRCabinet::realign() {
   // — re-derived every run, never toggled (idempotent).
   const bool flip = fineSign < 0.0;
 
-  // Apply per slot. Each slot's working fields are rebuilt from the PRISTINE
-  // data + the decision (so a previous run's trim / flip can never compound),
-  // and a slot whose stored decision already matches is skipped. The engine is
-  // rebuilt from the candidate FIRST — the raw fields + the stored decision
-  // commit only when the build succeeds (a failed build keeps the previous
-  // fields + engine pair intact instead of desyncing kernelPreview()/
-  // irSeconds()/exportBlendedIr() from what plays). Below the engine rate
-  // there is no engine to keep in step, so the data commits and a later
-  // prepare() builds from it.
+  // Apply per slot. The decision (trim + flip) is stored per slot and the
+  // working IR is derived from the PRISTINE data + the decision on every
+  // build (deriveWorkingIr) — a previous run can never compound, and a slot
+  // whose stored decision already matches is skipped. The engine is rebuilt
+  // FIRST — the stored decision commits only when the build succeeds (a
+  // failed build keeps the previous decision + engine pair intact instead of
+  // desyncing kernelPreview()/irSeconds()/exportBlendedIr() from what
+  // plays). Below the engine rate there is no engine to keep in step, so the
+  // decision commits and a later prepare() builds from it.
   bool allCommitted = true;
   for (int i = 0; i < kNumSlots; ++i) {
     SlotState& s = slots_[i];
@@ -544,37 +557,21 @@ void IRCabinet::realign() {
     const bool flipNow = isTarget && flip;
     if (s.alignTrim_ == trimNow && s.alignFlip_ == flipNow)
       continue;  // this slot already serves the decision — nothing to rebuild
-    const int t = std::min(trimNow, (int)s.origL_.size() - 1);
-    std::vector<float> cL(s.origL_.begin() + t, s.origL_.end());
-    std::vector<float> cR(s.origR_.begin() + t, s.origR_.end());
     const bool cInv = (s.baseInverted_ != flipNow);
     if (rate_.load() > 0.0) {
-      SlotState cand;
-      cand.rawL_ = std::move(cL);
-      cand.rawR_ = std::move(cR);
-      cand.rawLen_ = (int)cand.rawL_.size();
-      cand.rawCh_ = s.rawCh_;
-      cand.rawRate_ = s.rawRate_;
-      cand.phaseInverted = cInv;
-      auto next = makeSlotState(cand);
+      juce::String buildErr;
+      auto next = makeSlotState(s.origL_, s.origR_, trimNow, cInv, s.rawCh_,
+                                s.rawRate_, &buildErr);
       if (next == nullptr) {
-        s.lastError = cand.lastError;  // keep the previous fields + engine
+        s.lastError = buildErr;  // keep the previous decision + engine
         allCommitted = false;
         continue;
       }
-      s.rawL_ = std::move(cand.rawL_);
-      s.rawR_ = std::move(cand.rawR_);
-      s.rawLen_ = cand.rawLen_;
-      s.phaseInverted = cInv;
       s.alignTrim_ = trimNow;
       s.alignFlip_ = flipNow;
       const juce::ScopedLock lock(stateLock_);
       s.state = std::move(next);
     } else {
-      s.rawL_ = std::move(cL);
-      s.rawR_ = std::move(cR);
-      s.rawLen_ = (int)s.rawL_.size();
-      s.phaseInverted = cInv;
       s.alignTrim_ = trimNow;
       s.alignFlip_ = flipNow;
     }
@@ -590,34 +587,34 @@ void IRCabinet::realign() {
 juce::String IRCabinet::exportBlendedIr(const juce::File& file,
                                         double sampleRate, int bits,
                                         juce::String* error) {
-  // The normalised IR a slot's convolver uses: raw (polarity-applied) *
-  // 0.125/sqrt(max ch sum2) — the exact factor both engine paths apply, so
-  // the export is the block's true effective impulse response.
+  // The normalised IR a slot's convolver uses: the DERIVED working IR
+  // (pristine + align trim + polarity, the same derivation the engine build
+  // runs) * 0.125/sqrt(max ch sum2) — the exact factor both engine paths
+  // apply, so the export is the block's true effective impulse response.
   auto normIr = [this](int i) -> juce::AudioBuffer<float> {
     const auto* s = slot(i);
-    if (s == nullptr || s->rawLen_ <= 0) return {};
-    std::vector<float> eL = s->rawL_, eR = s->rawR_;
-    if (s->phaseInverted) {
-      for (int k = 0; k < s->rawLen_; ++k) {
-        eL[k] = -eL[k];
-        eR[k] = -eR[k];
-      }
-    }
+    if (s == nullptr || s->workingLength() <= 0) return {};
+    std::vector<float> eL, eR;
+    deriveWorkingIr(s->origL_, s->alignTrim_,
+                    s->baseInverted_ != s->alignFlip_, eL);
+    deriveWorkingIr(s->origR_, s->alignTrim_,
+                    s->baseInverted_ != s->alignFlip_, eR);
+    const int len = static_cast<int>(eL.size());
     double sL = 0.0, sR = 0.0;
-    for (int k = 0; k < s->rawLen_; ++k) {
+    for (int k = 0; k < len; ++k) {
       sL += (double)eL[k] * eL[k];
       sR += (double)eR[k] * eR[k];
     }
     const float f =
         (std::max(sL, sR) < 1e-8) ? 1.0f
                                   : static_cast<float>(0.125 / std::sqrt(std::max(sL, sR)));
-    for (int k = 0; k < s->rawLen_; ++k) {
+    for (int k = 0; k < len; ++k) {
       eL[k] *= f;
       eR[k] *= f;
     }
-    juce::AudioBuffer<float> ir(2, s->rawLen_);
-    ir.copyFrom(0, 0, eL.data(), s->rawLen_);
-    ir.copyFrom(1, 0, eR.data(), s->rawLen_);
+    juce::AudioBuffer<float> ir(2, len);
+    ir.copyFrom(0, 0, eL.data(), len);
+    ir.copyFrom(1, 0, eR.data(), len);
     return ir;
   };
   auto na = normIr(0);
@@ -761,33 +758,35 @@ juce::String IRCabinet::exportBlendedIr(const juce::File& file,
 }
 
 std::shared_ptr<IRCabinet::State> IRCabinet::makeSlotState(
-    SlotState& s) const {
-  if (s.rawLen_ <= 0) {
-    s.lastError = "No IR loaded";
+    const std::vector<float>& origL, const std::vector<float>& origR, int trim,
+    bool invert, int rawCh, double fileRateIn, juce::String* error) const {
+  const int pristineLen = static_cast<int>(origL.size());
+  const int trimClamped = std::min(std::max(trim, 0),
+                                   pristineLen > 0 ? pristineLen - 1 : 0);
+  if (pristineLen <= 0 || pristineLen - trimClamped <= 0) {
+    if (error)
+      *error = "No IR loaded";
     return nullptr;
   }
   const double rate = rate_.load();
   if (rate <= 0.0) {
-    s.lastError = "Not prepared (call prepare with the sample rate first)";
+    if (error)
+      *error = "Not prepared (call prepare with the sample rate first)";
     return nullptr;
   }
 
-  const double fileRate = s.rawRate_ > 0.0 ? s.rawRate_ : rate;
-  const int outLen = s.rawLen_;
+  const double fileRate = fileRateIn > 0.0 ? fileRateIn : rate;
+  const int outLen = pristineLen - trimClamped;
 
-  // Phase invert bakes into the IR now (offline sign flip; the zero-latency
-  // equivalent of the cabinet's phase alignment, which its delay form is not
-  // allowed to add latency for).
-  std::vector<float> eL = s.rawL_;
-  std::vector<float> eR = s.rawR_;
-  if (s.phaseInverted) {
-    for (int i = 0; i < outLen; ++i) {
-      eL[i] = -eL[i];
-      eR[i] = -eR[i];
-    }
-  }
+  // Derive the WORKING IR from the pristine copy (F-C: no stored working
+  // duplicate): drop the applied align trim, then apply the polarity sign
+  // (offline sign flip; the zero-latency equivalent of the cabinet's phase
+  // alignment, which its delay form is not allowed to add latency for).
+  std::vector<float> eL, eR;
+  deriveWorkingIr(origL, trimClamped, invert, eL);
+  deriveWorkingIr(origR, trimClamped, invert, eR);
 
-  const int irCh = (s.rawCh_ >= 2) ? 2 : 1;  // quad folded to stereo at load
+  const int irCh = (rawCh >= 2) ? 2 : 1;  // quad folded to stereo at load
   const int blockSize = kIrConvolverMaxBlockSize;
   const bool useTail =
       static_cast<double>(outLen) / fileRate > kShortIrMaxSeconds &&
@@ -913,8 +912,16 @@ void IRCabinet::prepare(double rate) {
   // loadBuffer-then-prepare sequence (the test + UI order) never built the
   // engine, because loadBuffer only builds when a rate is already set.
   for (int i = 0; i < kNumSlots; ++i) {
-    if (slots_[i].rawLen_ > 0 && (rateChanged || slots_[i].state == nullptr)) {
-      auto next = makeSlotState(slots_[i]);
+    if (slots_[i].workingLength() > 0 &&
+        (rateChanged || slots_[i].state == nullptr)) {
+      juce::String buildErr;
+      auto next = makeSlotState(slots_[i].origL_, slots_[i].origR_,
+                                slots_[i].alignTrim_,
+                                slots_[i].baseInverted_ != slots_[i].alignFlip_,
+                                slots_[i].rawCh_, slots_[i].rawRate_,
+                                &buildErr);
+      if (next == nullptr)
+        slots_[i].lastError = buildErr;
       if (next != nullptr) {
         const juce::ScopedLock lock(stateLock_);
         slots_[i].state = std::move(next);
@@ -1174,7 +1181,16 @@ juce::String IRCabinet::lastError(int i) const {
 
 std::shared_ptr<const IrKernelPreview> IRCabinet::kernelPreview(int i) const {
   const SlotState* s = slot(i);
-  if (s == nullptr || s->rawLen_ <= 0) return nullptr;
-  const int ch = (s->rawR_.size() >= (size_t)s->rawLen_) ? 2 : 1;
-  return makeIrKernelPreview(s->rawL_, s->rawR_, ch, (int)s->rawRate_, s->rawLen_);
+  if (s == nullptr || s->workingLength() <= 0) return nullptr;
+  // Derive the working IR the tile draws (pristine + align trim + polarity —
+  // the same derivation the engine build runs), so the strip always matches
+  // what plays.
+  std::vector<float> eL, eR;
+  deriveWorkingIr(s->origL_, s->alignTrim_,
+                  s->baseInverted_ != s->alignFlip_, eL);
+  deriveWorkingIr(s->origR_, s->alignTrim_,
+                  s->baseInverted_ != s->alignFlip_, eR);
+  const int ch = (eR.size() >= eL.size()) ? 2 : 1;
+  return makeIrKernelPreview(eL, eR, ch, (int)s->rawRate_,
+                             static_cast<int>(eL.size()));
 }
