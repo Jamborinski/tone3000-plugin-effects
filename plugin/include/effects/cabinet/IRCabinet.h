@@ -34,7 +34,10 @@
 //
 // House threading contract (same as ConvolutionReverb.h): loadBuffer /
 // setBlend / setSlotGain on the message thread under chainMutex; process()
-// on the audio thread, zero allocation in steady state. A load builds the
+// on the audio thread reusing the prepare-sized scratch — the chunked
+// convolver feed allocates small per-chunk temporaries (the
+// ConvolutionReverb chunk-loop pattern), so this is NOT a zero-allocation
+// guarantee. A load builds the
 // NEXT slot engine completely on the message thread and swaps one
 // shared_ptr<State> under a critsection; the audio thread copies the
 // pointer then runs unlocked, so the replaced engine outlives the
@@ -51,6 +54,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -80,15 +84,22 @@ struct IrKernelPreview {
 // is computed from the engine rate at prepare time. At 0 ms the line is a
 // true bypass (reads the sample just written). Feeds the filtered wet,
 // outputs the delayed wet to a scratch buffer.
+// The effective delay RAMPS toward the per-block target one sample at a time
+// (house SmoothedValue idiom, ~5 ms) — a Phase Time knob step must not jump
+// the read pointer (0 -> 3 ms is 144 samples at 48 kHz, a click). A settled
+// 0 ms target keeps dInt = 0, so the true bypass is preserved.
 struct IrPhaseDelay {
   juce::AudioBuffer<float> buf;  // 2 channels
   int write_ = 0;
   int size_ = 0;
+  juce::SmoothedValue<float> delaySmoother_;
   void prepare(int rate, int numCh) {
     size_ = juce::jmin(1024, (int)(3.0 * rate / 1000.0) + 2);
     buf.setSize(numCh, size_);
     buf.clear();
     write_ = 0;
+    delaySmoother_.reset((double)rate, 0.005);  // house 5 ms ramp length
+    delaySmoother_.setCurrentAndTargetValue(0.0f);
   }
   void process(const juce::AudioBuffer<float>& in, juce::AudioBuffer<float>& out,
                int n, float delaySamples) {
@@ -102,13 +113,16 @@ struct IrPhaseDelay {
       return;
     }
     const int ch = juce::jmin(in.getNumChannels(), out.getNumChannels());
-    const float d = juce::jlimit(0.0f, (float)(size_ - 2), delaySamples);
-    const int dInt = (int)d;
-    const float dFrac = d - dInt;
+    const float maxD = (float)(size_ - 2);
+    delaySmoother_.setTargetValue(juce::jlimit(0.0f, maxD, delaySamples));
     for (int i = 0; i < n; ++i) {
       // Write FIRST, then read: at dInt=0 the read hits the just-written
       // sample (true bypass, no 1-sample minimum delay); at dInt=k the read
       // hits the value written k samples ago (a k-sample delay).
+      const float d =
+          juce::jlimit(0.0f, maxD, delaySmoother_.getNextValue());
+      const int dInt = (int)d;
+      const float dFrac = d - dInt;
       for (int c = 0; c < ch; ++c)
         buf.getWritePointer(c)[write_] = in.getReadPointer(c)[i];
       const int r0 = (write_ - dInt + size_) % size_;
@@ -195,7 +209,8 @@ class IRCabinet {
   // rebuild. 0 ms = true bypass (zero added latency).
   void setSlotPhaseTime(int slot, double ms) {
     if (slot >= 0 && slot < kNumSlots)
-      slots_[slot].phaseTimeMs_ = juce::jlimit(0.0, kMaxPhaseMs, ms);
+      slots_[slot].phaseTimeMs_.store(
+          juce::jlimit(0.0, kMaxPhaseMs, ms), std::memory_order_relaxed);
   }
   // Convenience: set all per-IR params at once (ChainBlock's apply path).
   void setSlotParams(int slot, double pan01, double smooth01, double lp01,
@@ -205,17 +220,23 @@ class IRCabinet {
   // message thread: auto phase-align toggle (default on). When on, loading
   // (or re-loading) either slot re-runs realign(): a bounded cross-
   // correlation over the two IRs' transients picks the sample offset that
-  // aligns them, the LATER IR's pre-onset samples are trimmed to the earlier
+  // aligns them — a 1/8-decimated coarse search re-correlated at FULL rate
+  // over +/-8 samples, so the applied offset has 1-sample (integer)
+  // resolution — the LATER IR's pre-onset samples are trimmed to the earlier
   // onset (zero latency — no delay is added, only leading pre-transient
   // samples are discarded), and if the best correlation is negative the
-  // later slot's polarity is flipped (auto-polarity). The manual Inv A/B
-  // toggle remains an override on top. Mirrors the reference's
+  // later slot's polarity is flipped (auto-polarity). The decision is
+  // re-derived from the PRISTINE IR copies on every run, so re-running
+  // realign() (a reload, the Align toggle turning back on) is idempotent —
+  // it never compounds a previous run's trim or flip. Mirrors the reference's
   // ParallelIRAlignment "Auto Phase Align (offset alignment of parallel
   // IRs)" which runs when loading/unloading IRs.
+  // (There is no manual per-IR invert control: the chain's load path always
+  // passes phaseInvert=false, and polarity comes from this auto flip alone.)
   void setAutoAlign(bool on) { autoAlign_ = on; }
   bool autoAlign() const { return autoAlign_; }
-  // The last computed offset (samples, + = B later than A). 0 if never
-  // aligned or the IRs were already aligned.
+  // The last computed offset (samples, + = B later than A; integer-sample
+  // resolution). 0 if never aligned or the IRs were already aligned.
   int lastAlignOffset() const { return lastAlignOffset_; }
   // message thread: run the auto phase-align now (also auto-called from
   // loadBuffer when both slots hold IRs and autoAlign() is on).
@@ -273,7 +294,7 @@ class IRCabinet {
   // latency). Distinct from the auto-align flip (phaseInverted).
   double phaseTimeMs(int i) const {
     const auto* s = slot(i);
-    return s ? s->phaseTimeMs_ : 0.0;
+    return s ? s->phaseTimeMs_.load(std::memory_order_relaxed) : 0.0;
   }
   // Zero latency by construction for the convolve + filters; the phase delay
   // line adds up to kMaxPhaseMs (user-approved exception m04652).
@@ -300,17 +321,31 @@ class IRCabinet {
   };
 
   struct SlotState {
-    std::vector<float> rawL_, rawR_;
+    std::vector<float> rawL_, rawR_;  // the WORKING copies the engine builds
+    // from (realign() may trim their leading samples).
+    // The PRISTINE copy of the loaded (quad-folded) IR + the load-time
+    // polarity, set by loadBuffer and never trimmed / flipped: realign()
+    // re-derives its trim + flip decision from these on every run, so
+    // re-running it (a reload, the Align toggle re-run) is idempotent.
+    std::vector<float> origL_, origR_;
     int rawLen_ = 0;
     int rawCh_ = 0;          // original file channel count (1/2/4)
     double rawRate_ = 0.0;
     bool phaseInverted = false;
+    bool baseInverted_ = false;  // the phaseInvert loadBuffer was called with
+    // The auto-align decision currently applied, relative to the pristine
+    // copies: leading samples realign() trimmed + the auto-polarity flip
+    // (phaseInverted == baseInverted_ != alignFlip_). realign() skips a slot
+    // whose stored decision already matches the re-derived one.
+    int alignTrim_ = 0;
+    bool alignFlip_ = false;
     // The LIVE 0-3 ms phase delay (the reference's "Phase Time", user-approved
     // latency exception m04652), applied in process() (not baked at load) so
     // turning it takes effect immediately. 0 ms = true bypass (zero added
-    // latency). Distinct from `phaseInverted` (the auto-align flip, baked at
-    // load by realign).
-    double phaseTimeMs_ = 0.0;
+    // latency). Distinct from `phaseInverted` (the auto-align flip).
+    // std::atomic: the message-thread setters below write it while process()
+    // (audio thread) loads it once per block (house snapshot idiom).
+    std::atomic<double> phaseTimeMs_{0.0};
     juce::String name;
     juce::String lastError;
     std::shared_ptr<State> state;
@@ -326,10 +361,20 @@ class IRCabinet {
     // NO-EFFECT positions (Pan centre, Smooth/LP full-open, HP full-open,
     // Low/Mid/High 0 dB, Punch off, Phase 0) so the post-chain bypasses and
     // the block's DSP is unchanged until a control moves.
-    double pan01_ = 0.5, smooth01_ = 1.0;
-    double lp01_ = 1.0, hp01_ = 0.0;
-    double low01_ = 0.5, mid01_ = 0.5, high01_ = 0.5;
+    // The six band targets are std::atomic<double>: the message-thread setters
+    // store them while process() (audio thread) loads each once per block
+    // into a local snapshot; plain doubles were a data race. pan01_ / punch01_
+    // stay plain: process() only reads their SmoothedValues (the house
+    // cross-thread idiom), never the mirrors.
+    std::atomic<double> smooth01_{1.0}, lp01_{1.0}, hp01_{0.0};
+    std::atomic<double> low01_{0.5}, mid01_{0.5}, high01_{0.5};
+    double pan01_ = 0.5;
     double punch01_ = 0.0;  // 0..1; blend of the reference miking IR
+    // The Level mirror (0..1, 0.5 = 0 dB) — prepare() re-seeds each slot's
+    // gain smoother from this (the pan-mirror pattern), so a rate change /
+    // preset re-prepare keeps the user's per-slot level instead of snapping
+    // to unity. Message-thread only (the audio thread runs the SmoothedValue).
+    double level01_ = 0.5;
   };
 
   const SlotState* slot(int i) const {
@@ -340,12 +385,6 @@ class IRCabinet {
   // current param targets + the engine rate (called from prepare on a rate
   // change and from setSlotParams on a param change). No-op below 30 kHz.
   void rebuildFilters(int slot);
-
-  // True when the slot's per-IR post-chain is at its no-effect default (pan
-  // centre, Smooth/LP full-open, HP full-open, EQ 0 dB) — process() skips the
-  // IIR chain then, so the default is a true bypass (keeps the block's DSP +
-  // the unit-impulse tests exact; a 24 kHz LP would otherwise smear a delta).
-  bool postBypass(int i) const;
 
   // message thread: build the Punch reference-IR convolver (the synthesized
   // close-mic miking profile) at the engine rate. See the .cpp for the shape.
@@ -359,7 +398,9 @@ class IRCabinet {
   mutable juce::CriticalSection stateLock_;  // const getters may lock it
   SlotState slots_[kNumSlots];
 
-  double rate_ = 0.0;
+  // std::atomic: prepare() (message thread) writes it; process() (audio
+  // thread) loads it once per block for the phase-delay sample count.
+  std::atomic<double> rate_{0.0};
   double blend_ = 0.0;
   bool autoAlign_ = true;
   int lastAlignOffset_ = 0;
@@ -372,8 +413,9 @@ class IRCabinet {
   // reverted from m03705). Centre = 0 dB, hard edge = +3 dB.
   juce::SmoothedValue<float> panSmoother_[kNumSlots][2];
 
-  // RT scratch for the per-slot wets (sized in prepare; zero allocation in
-  // steady state). 2 channels so a stereo buffer's both sides are covered;
+  // RT scratch for the per-slot wets (sized in prepare and reused; a host
+  // block larger than kIrConvolverMaxBlockSize forces a one-time re-size —
+  // see process()). 2 channels so a stereo buffer's both sides are covered;
   // a mono buffer reads channel 0 only.
   juce::AudioBuffer<float> wetScratch_[kNumSlots];
   // Per-slot phase delay line (the 0-3 ms "Phase Time", user-approved latency

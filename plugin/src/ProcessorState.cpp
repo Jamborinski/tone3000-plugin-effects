@@ -594,8 +594,8 @@ blockState.setProperty("bbdChorusClean", block.bbdChorusClean, nullptr);
           "convRawSeconds", block.conv.hasIr() ? block.conv.rawSeconds() : 0.0,
           nullptr);
       // Cabinet (EffectKind::Cabinet): same E-2 law — kernels referenced by
-      // path, plus the blend/gain/phase params the block's cabApplyParams()
-      // pushes to the engine on restore.
+      // path, plus the blend/level/per-IR params applyBlockSettings pushes
+      // to the engine on restore.
       blockState.setProperty("cabBlend", block.cabBlend, nullptr);
       blockState.setProperty("cabAutoAlign", block.cabAutoAlign, nullptr);
       blockState.setProperty("cabLevelA", block.cabLevelA, nullptr);
@@ -1275,6 +1275,13 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
     // Size the rate-dependent engines (EQ/spectrum + built-in effects) for the
     // live chain rate: none of these restore funnels has seen prepareChain.
     prepareBlockForChainRate(block);
+    // Push the persisted per-slot Levels through the engine AFTER the
+    // re-prepare above: cab.prepare() re-seeds the gain smoothers from the
+    // engine's Level mirrors, and the mirrors were seeded from these same
+    // block fields on the live path — so a preset load keeps the user's
+    // per-slot levels instead of snapping to unity.
+    block.cab.setSlotLevel(0, block.cabLevelA);
+    block.cab.setSlotLevel(1, block.cabLevelB);
   }
 }
 

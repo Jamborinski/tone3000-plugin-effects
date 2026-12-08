@@ -643,10 +643,10 @@ juce::var TONE3000Processor::loadCabinetIr(const std::string& blockId, int slot,
   if (!reader->read(&buf, 0, buf.getNumSamples(), 0, true, true))
     return err("Could not read " + file.getFileName());
 
-  // The manual "Phase" flip is LIVE now (applied in process(), m03442), so it
-  // is NOT baked into the loaded IR here. The auto-align flip (realign) is the
-  // only thing that bakes polarity into the raw IR. The stored bool is the
-  // persisted identity; the engine's copy mirrors it live.
+  // There is no manual per-IR polarity control: the chain's load path always
+  // passes phaseInvert=false, and the engine's polarity comes only from the
+  // auto-align flip (realign re-derives it from the pristine copies on every
+  // run; it is applied offline at engine build, not in process()).
   juce::String loadError;
   if (!block->cab.loadBuffer(i, buf, reader->sampleRate, false, &loadError,
                              file.getFileName()))
@@ -4671,9 +4671,9 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->convMod = juce::jlimit(0.0, 1.0, value);
     block->conv.setParams(block->convParams());
   }
-  // Cabinet (EffectKind::Cabinet): the continuous params (blend, per-IR gain)
-  // map straight onto the engine; the two "Phase" toggles are LIVE now
-  // (m03442 — setSlotManualInvert applies in process(), no reload needed).
+  // Cabinet (EffectKind::Cabinet): the continuous params (blend, per-IR
+  // level, Phase Time) map straight onto the engine. (There is no manual
+  // per-IR invert control — polarity comes from the auto-align flip only.)
   else if (param == "cabBlend") {
     block->cabBlend = juce::jlimit(0.0, 1.0, value);
     block->cab.setBlend(block->cabBlend);
@@ -4692,6 +4692,11 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   } else if (param == "cabAutoAlign") {
     block->cabAutoAlign = (value > 0.5);
     block->cab.setAutoAlign(block->cabAutoAlign);
+    // Turning auto-align back ON re-runs it for the IRs already loaded
+    // (realign() re-derives its decision from the pristine copies, so the
+    // re-run is idempotent — a no-op when the same decision is applied).
+    if (block->cabAutoAlign)
+      block->cab.realign();
   } else if (param == "cabPanA") { block->cabPanA = juce::jlimit(0.0,1.0,value); block->cab.setSlotPan(0, block->cabPanA); }
   else if (param == "cabPanB") { block->cabPanB = juce::jlimit(0.0,1.0,value); block->cab.setSlotPan(1, block->cabPanB); }
   else if (param == "cabSmoothA") { block->cabSmoothA = juce::jlimit(0.0,1.0,value); block->cab.setSlotSmooth(0, block->cabSmoothA); }

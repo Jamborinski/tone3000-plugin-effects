@@ -144,6 +144,17 @@ void processSlotInChunks(juce::dsp::Convolution& head, BudgetConvolver* tail,
   }
 }
 
+// Subtract the window mean so a DC offset can't inflate the correlation at
+// every lag (realign()'s mean correlation — a raw sum of two offset windows
+// correlates at every lag). Message thread only.
+void meanSubtract(std::vector<float>& v) {
+  if (v.empty()) return;
+  double m = 0.0;
+  for (float x : v) m += x;
+  const float f = static_cast<float>(m / static_cast<double>(v.size()));
+  for (float& x : v) x -= f;
+}
+
 }  // namespace
 
 bool IRCabinet::loadBuffer(int i, const juce::AudioBuffer<float>& src,
@@ -163,45 +174,72 @@ bool IRCabinet::loadBuffer(int i, const juce::AudioBuffer<float>& src,
                    " s exceeds the " +
                    juce::String(static_cast<int>(kMaxIrSeconds)) + " s IR cap";
   else {
+    // Fold into the CANDIDATE data first: the slot's raw fields commit only
+    // once the engine build succeeds, so a failed build cannot leave
+    // kernelPreview()/irSeconds()/exportBlendedIr() reporting an IR the
+    // serving engine isn't playing.
     const int ch = std::min(src.getNumChannels(), 4);
-    s->rawL_.assign(n, 0.0f);
-    s->rawR_.assign(n, 0.0f);
+    std::vector<float> cL, cR;
+    cL.assign(n, 0.0f);
+    cR.assign(n, 0.0f);
     const float* p0 = src.getReadPointer(0);
     const float* p1 = (ch >= 2) ? src.getReadPointer(1) : nullptr;
     const float* p2 = (ch >= 3) ? src.getReadPointer(2) : nullptr;
     const float* p3 = (ch >= 4) ? src.getReadPointer(3) : nullptr;
     if (ch == 1) {
-      for (int i = 0; i < n; ++i)
-        s->rawL_[i] = s->rawR_[i] = p0[i];
+      for (int i2 = 0; i2 < n; ++i2)
+        cL[i2] = cR[i2] = p0[i2];
     } else {
       const float inv = 1.0f / std::sqrt(2.0f);
-      for (int i = 0; i < n; ++i) {
+      for (int i2 = 0; i2 < n; ++i2) {
         // Quad law (JUCE would read c0/c1 and drop the rear pair):
         //   L = (c0 + c2)/sqrt(2),  R = (c1 + c3)/sqrt(2)
-        s->rawL_[i] = (p2 != nullptr) ? (p0[i] + p2[i]) * inv : p0[i];
-        s->rawR_[i] = (p1 != nullptr)
-                          ? ((p3 != nullptr) ? (p1[i] + p3[i]) * inv : p1[i])
-                          : p0[i];
+        cL[i2] = (p2 != nullptr) ? (p0[i2] + p2[i2]) * inv : p0[i2];
+        cR[i2] = (p1 != nullptr)
+                          ? ((p3 != nullptr) ? (p1[i2] + p3[i2]) * inv : p1[i2])
+                          : p0[i2];
       }
     }
+    SlotState cand;
+    cand.rawL_ = std::move(cL);
+    cand.rawR_ = std::move(cR);
+    cand.rawLen_ = n;
+    cand.rawCh_ = ch;
+    cand.rawRate_ = srcRate;
+    cand.phaseInverted = phaseInvert;
+    cand.name = name;
+    std::shared_ptr<State> next;
+    if (rate_.load() > 0.0) {
+      // Prepared already -> take it live. A failed build must not silence
+      // an engine that was serving: keep the previous state AND the previous
+      // raw fields (the commit below never runs).
+      next = makeSlotState(cand);
+      if (next == nullptr) {
+        s->lastError = cand.lastError;  // makeSlotState set it on the candidate
+        if (error)
+          *error = s->lastError;
+        return false;
+      }
+    }
+    // Commit: the working copies the engine builds from + the pristine
+    // copies realign() re-derives its decision from (never trimmed / flipped
+    // again), + the load-time invert + a reset auto-align decision.
+    s->rawL_ = std::move(cand.rawL_);
+    s->rawR_ = std::move(cand.rawR_);
+    s->origL_ = s->rawL_;
+    s->origR_ = s->rawR_;
     s->rawLen_ = n;
     s->rawCh_ = ch;
     s->rawRate_ = srcRate;
+    s->baseInverted_ = phaseInvert;
     s->phaseInverted = phaseInvert;
+    s->alignTrim_ = 0;
+    s->alignFlip_ = false;
     s->name = name;
     s->lastError.clear();
-
-    if (rate_ > 0.0) {
-      // Prepared already -> take it live. A failed build must not silence
-      // an engine that was serving: keep the previous.
-      auto next = makeSlotState(*s);
-      if (next != nullptr) {
-        const juce::ScopedLock lock(stateLock_);
-        s->state = std::move(next);
-      } else {
-        // makeSlotState set s->lastError; restore the serving engine's name
-        // (lastError is the slot's, so it survived) and keep the old state.
-      }
+    if (next != nullptr) {
+      const juce::ScopedLock lock(stateLock_);
+      s->state = std::move(next);
     }
 
     // Auto phase-align (reference ParallelIRAlignment): when both slots now
@@ -224,11 +262,15 @@ void IRCabinet::setBlend(double b) {
 }
 
 void IRCabinet::setSlotLevel(int i, double g) {
-  if (slot(i) == nullptr)
+  SlotState* s = const_cast<SlotState*>(slot(i));
+  if (s == nullptr)
     return;
+  // Store the Level mirror: prepare() re-seeds the gain smoother from it, so
+  // the level survives a rate change / preset re-prepare.
+  s->level01_ = juce::jlimit(0.0, 1.0, g);
   gainSmoother_[i].setTargetValue(
       juce::Decibels::decibelsToGain(
-          static_cast<float>(gainToDb(juce::jlimit(0.0, 1.0, g)))));
+          static_cast<float>(gainToDb(s->level01_))));
 }
 
 // ---------------------------------------------------------------- per-IR post-chain (user m03705/m03712)
@@ -237,21 +279,31 @@ void IRCabinet::setSlotLevel(int i, double g) {
 void IRCabinet::rebuildFilters(int i) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  const double rate = rate_ > 0.0 ? rate_ : 48000.0;
+  const double curRate = rate_.load();
+  const double rate = curRate > 0.0 ? curRate : 48000.0;
+  // The param mirrors are std::atomic (message-thread writes, audio-thread
+  // block snapshot); load them into plain locals once — std::pow can't take
+  // an atomic<double> argument.
+  const double smooth01 = s->smooth01_.load();
+  const double hp01 = s->hp01_.load();
+  const double lp01 = s->lp01_.load();
+  const double low01 = s->low01_.load();
+  const double mid01 = s->mid01_.load();
+  const double high01 = s->high01_.load();
   // Band corners (0..1 knob -> physical). Smooth/LP full-open at 1.0 (none);
   // HP full-open at 0.0; Low/Mid/High 0 dB at 0.5 (the 3-band EQ).
-  const double smoothFreq = 5000.0 * std::pow(24000.0 / 5000.0, s->smooth01_);
-  const double hpFreq = 20.0 * std::pow(5000.0 / 20.0, s->hp01_);
-  const double lpFreq = 200.0 * std::pow(20000.0 / 200.0, s->lp01_);
+  const double smoothFreq = 5000.0 * std::pow(24000.0 / 5000.0, smooth01);
+  const double hpFreq = 20.0 * std::pow(5000.0 / 20.0, hp01);
+  const double lpFreq = 200.0 * std::pow(20000.0 / 200.0, lp01);
   // The JUCE IIR Coefficients::make{Low,High}Shelf/makePeakFilter take a
   // LINEAR gainFactor (1.0 = 0 dB), NOT dB (m03413-era bug): 0.5 knob -> 0 dB
   // -> gain 1.0 = flat.
   const float lowGain =
-      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * s->low01_)));
+      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * low01)));
   const float midGain =
-      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * s->mid01_)));
+      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * mid01)));
   const float highGain =
-      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * s->high01_)));
+      static_cast<float>(juce::Decibels::decibelsToGain(static_cast<float>(-12.0 + 24.0 * high01)));
   // Assign the new coefficients WITHOUT reset(): the filter's delay-line
   // state is a separate member, so it carries across the swap and a knob
   // move is a smooth transition (the old reset() zeroed that state on every
@@ -277,13 +329,6 @@ void IRCabinet::rebuildFilters(int i) {
   }
 }
 
-bool IRCabinet::postBypass(int i) const {
-  const auto* s = slot(i);
-  if (s == nullptr) return true;
-  return s->smooth01_ == 1.0 && s->hp01_ == 0.0 && s->low01_ == 0.5 &&
-         s->mid01_ == 0.5 && s->high01_ == 0.5 && s->lp01_ == 1.0;
-}
-
 void IRCabinet::setSlotPan(int i, double p) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
@@ -299,32 +344,38 @@ void IRCabinet::setSlotPan(int i, double p) {
 void IRCabinet::setSlotSmooth(int i, double f) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  s->smooth01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+  s->smooth01_.store(juce::jlimit(0.0, 1.0, f), std::memory_order_relaxed);
+  rebuildFilters(i);
 }
 void IRCabinet::setSlotLowpass(int i, double f) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  s->lp01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+  s->lp01_.store(juce::jlimit(0.0, 1.0, f), std::memory_order_relaxed);
+  rebuildFilters(i);
 }
 void IRCabinet::setSlotHighpass(int i, double f) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  s->hp01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+  s->hp01_.store(juce::jlimit(0.0, 1.0, f), std::memory_order_relaxed);
+  rebuildFilters(i);
 }
 void IRCabinet::setSlotEqLow(int i, double f) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  s->low01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+  s->low01_.store(juce::jlimit(0.0, 1.0, f), std::memory_order_relaxed);
+  rebuildFilters(i);
 }
 void IRCabinet::setSlotEqMid(int i, double f) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  s->mid01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+  s->mid01_.store(juce::jlimit(0.0, 1.0, f), std::memory_order_relaxed);
+  rebuildFilters(i);
 }
 void IRCabinet::setSlotEqHigh(int i, double f) {
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
-  s->high01_ = juce::jlimit(0.0, 1.0, f); rebuildFilters(i);
+  s->high01_.store(juce::jlimit(0.0, 1.0, f), std::memory_order_relaxed);
+  rebuildFilters(i);
 }
 void IRCabinet::setSlotPunch(int i, double p) {
   SlotState* s = const_cast<SlotState*>(slot(i));
@@ -338,12 +389,12 @@ void IRCabinet::setSlotParams(int i, double pan01, double smooth01, double lp01,
   SlotState* s = const_cast<SlotState*>(slot(i));
   if (s == nullptr) return;
   s->pan01_ = juce::jlimit(0.0, 1.0, pan01);
-  s->smooth01_ = juce::jlimit(0.0, 1.0, smooth01);
-  s->lp01_ = juce::jlimit(0.0, 1.0, lp01);
-  s->hp01_ = juce::jlimit(0.0, 1.0, hp01);
-  s->low01_ = juce::jlimit(0.0, 1.0, low01);
-  s->mid01_ = juce::jlimit(0.0, 1.0, mid01);
-  s->high01_ = juce::jlimit(0.0, 1.0, high01);
+  s->smooth01_.store(juce::jlimit(0.0, 1.0, smooth01), std::memory_order_relaxed);
+  s->lp01_.store(juce::jlimit(0.0, 1.0, lp01), std::memory_order_relaxed);
+  s->hp01_.store(juce::jlimit(0.0, 1.0, hp01), std::memory_order_relaxed);
+  s->low01_.store(juce::jlimit(0.0, 1.0, low01), std::memory_order_relaxed);
+  s->mid01_.store(juce::jlimit(0.0, 1.0, mid01), std::memory_order_relaxed);
+  s->high01_.store(juce::jlimit(0.0, 1.0, high01), std::memory_order_relaxed);
   s->punch01_ = juce::jlimit(0.0, 1.0, punch01);
   const float pan = static_cast<float>(s->pan01_);
   const float gL = (pan <= 0.5f) ? 1.0f : 2.0f * (1.0f - pan);
@@ -399,11 +450,18 @@ void IRCabinet::realign() {
   const int maxOff = (int)std::lround(0.003 * rate);  // 3 ms cap (Phase Time max)
   if (maxOff < 1) return;
 
+  // The decision is a pure function of the PRISTINE copies (origL_/origR_,
+  // set at load, never trimmed / flipped): re-running realign() — a reload,
+  // the Align toggle re-run — re-derives the same offset + flip instead of
+  // acting on data a previous run already trimmed / flipped.
+
   // Transient window: the first ~100 ms (the cone thump drives the align; the
-  // resonant tail doesn't), downsampled 1/8 for speed.
+  // resonant tail doesn't), downsampled 1/8 for the coarse search.
   const int ds = 8;
   const int winRaw = (int)std::lround(0.1 * rate);
-  const int winLen = std::min(winRaw, std::min(a->rawLen_, b->rawLen_)) / ds;
+  const int lenA = (int)a->origL_.size();
+  const int lenB = (int)b->origL_.size();
+  const int winLen = std::min(winRaw, std::min(lenA, lenB)) / ds;
   if (winLen < ds) {
     lastAlignOffset_ = 0;
     return;
@@ -413,15 +471,22 @@ void IRCabinet::realign() {
   std::vector<float> da(winLen), db(winLen);
   for (int i = 0; i < winLen; ++i) {
     const int ri = i * ds;
-    da[i] = 0.5f * (a->rawL_[ri] + a->rawR_[ri]);
-    db[i] = 0.5f * (b->rawL_[ri] + b->rawR_[ri]);
+    da[i] = 0.5f * (a->origL_[ri] + a->origR_[ri]);
+    db[i] = 0.5f * (b->origL_[ri] + b->origR_[ri]);
   }
+  // Mean-subtract both windows: a DC offset would otherwise inflate every
+  // lag's raw sum (the correlation below is a mean correlation).
+  meanSubtract(da);
+  meanSubtract(db);
 
   // Bounded cross-correlation: lag L means B's features are L*ds raw samples
   // after A's. Track the max |acc| (magnitude) and the sign of that peak --
   // the magnitude finds the offset even when the two IRs are inverted (a
   // negative peak would otherwise lose to the zero uncorrelated lags), and the
-  // sign carries the relative polarity.
+  // sign carries the relative polarity. Each lag's sum is divided by its
+  // overlap count (lags with less overlap are no longer systematically
+  // favoured), and exact ties break toward lag 0 (the scan order alone would
+  // hand them to the most negative lag).
   const int maxOffDs = std::min(maxOff / ds, winLen - 1);
   double bestMag = -1.0;
   double bestSign = 1.0;
@@ -434,49 +499,111 @@ void IRCabinet::realign() {
     double acc = 0.0;
     for (int i = 0; i < count; ++i)
       acc += (double)da[startA + i] * db[startB + i];
-    const double mag = std::abs(acc);
-    if (mag > bestMag) {
+    const double mag = std::abs(acc) / count;
+    if (mag > bestMag
+        || (mag == bestMag && std::abs(lag) < std::abs(bestLag))) {
       bestMag = mag;
       bestSign = (acc < 0.0) ? -1.0 : 1.0;
       bestLag = lag;
     }
   }
-  const int Lraw = bestLag * ds;  // B relative to A, raw samples
 
-  // Already aligned (no offset, in-polarity) -> nothing to do.
-  if (Lraw == 0 && bestSign >= 0.0) {
-    lastAlignOffset_ = 0;
-    return;
+  // The coarse pass is decimated 1/ds, so its peak is quantised to ds raw
+  // samples. Re-correlate at FULL rate over +/-ds around the coarse peak
+  // (the same mean-correlation metric): the applied offset gets 1-sample
+  // (integer) resolution.
+  const int coarseLag = bestLag * ds;
+  const int winFull = std::min(winRaw, std::min(lenA, lenB));
+  std::vector<float> fa(winFull), fb(winFull);
+  for (int i = 0; i < winFull; ++i) {
+    fa[i] = 0.5f * (a->origL_[i] + a->origR_[i]);
+    fb[i] = 0.5f * (b->origL_[i] + b->origR_[i]);
   }
+  meanSubtract(fa);
+  meanSubtract(fb);
+  const int lo = std::max(-maxOff, coarseLag - ds);
+  const int hi = std::min(maxOff, coarseLag + ds);
+  double fineMag = -1.0;
+  double fineSign = bestSign;
+  int fineLag = coarseLag;
+  for (int lag = lo; lag <= hi; ++lag) {
+    const int startA = (lag < 0) ? -lag : 0;
+    const int startB = (lag > 0) ? lag : 0;
+    const int count = winFull - std::max(startA, startB);
+    if (count <= 0) continue;
+    double acc = 0.0;
+    for (int i = 0; i < count; ++i)
+      acc += (double)fa[startA + i] * fb[startB + i];
+    const double mag = std::abs(acc) / count;
+    if (mag > fineMag
+        || (mag == fineMag && std::abs(lag) < std::abs(fineLag))) {
+      fineMag = mag;
+      fineSign = (acc < 0.0) ? -1.0 : 1.0;
+      fineLag = lag;
+    }
+  }
+  const int Lraw = fineLag;  // B relative to A, raw samples
 
   // Target slot: the LATER one for an offset (its pre-onset samples are the
   // ones to trim); for a pure polarity flip (no offset) flip A so B stays the
   // reference. Trim drops only leading pre-transient samples -> zero latency.
-  auto* target = (Lraw != 0)
-                    ? (Lraw > 0 ? const_cast<SlotState*>(b) : const_cast<SlotState*>(a))
-                    : const_cast<SlotState*>(a);
-  const int trim = std::min(std::abs(Lraw), target->rawLen_ - 1);
-  // Auto-polarity: a negative peak means the two IRs are inverted; flip the
-  // target slot so the blend is in-polarity (the manual Inv toggle remains an
-  // override on top, set after this at load).
-  if (bestSign < 0.0)
-    target->phaseInverted = !target->phaseInverted;
-  if (trim > 0) {
-    target->rawL_.erase(target->rawL_.begin(), target->rawL_.begin() + trim);
-    target->rawR_.erase(target->rawR_.begin(), target->rawR_.begin() + trim);
-    target->rawLen_ -= trim;
-  }
+  const int target = (Lraw != 0) ? (Lraw > 0 ? 1 : 0) : 0;
+  const int targetLen = (target == 0) ? lenA : lenB;
+  const int trim = std::min(std::abs(Lraw), targetLen - 1);
+  // Auto-polarity: a negative peak means the two (pristine) IRs are inverted;
+  // the flip is applied ON TOP of the slot's load-time invert (baseInverted_)
+  // — re-derived every run, never toggled (idempotent).
+  const bool flip = fineSign < 0.0;
   lastAlignOffset_ = Lraw;
 
-  // Rebuild both engines so the aligned IRs take effect (one-time, offline,
-  // message thread — no RT impact).
-  if (rate_ > 0.0) {
-    for (int i = 0; i < kNumSlots; ++i) {
-      auto next = makeSlotState(slots_[i]);
-      if (next != nullptr) {
-        const juce::ScopedLock lock(stateLock_);
-        slots_[i].state = std::move(next);
+  // Apply per slot. Each slot's working fields are rebuilt from the PRISTINE
+  // data + the decision (so a previous run's trim / flip can never compound),
+  // and a slot whose stored decision already matches is skipped. The engine is
+  // rebuilt from the candidate FIRST — the raw fields + the stored decision
+  // commit only when the build succeeds (a failed build keeps the previous
+  // fields + engine pair intact instead of desyncing kernelPreview()/
+  // irSeconds()/exportBlendedIr() from what plays). Below the engine rate
+  // there is no engine to keep in step, so the data commits and a later
+  // prepare() builds from it.
+  for (int i = 0; i < kNumSlots; ++i) {
+    SlotState& s = slots_[i];
+    const bool isTarget = (i == target);
+    const int trimNow = isTarget ? trim : 0;
+    const bool flipNow = isTarget && flip;
+    if (s.alignTrim_ == trimNow && s.alignFlip_ == flipNow)
+      continue;  // this slot already serves the decision — nothing to rebuild
+    const int t = std::min(trimNow, (int)s.origL_.size() - 1);
+    std::vector<float> cL(s.origL_.begin() + t, s.origL_.end());
+    std::vector<float> cR(s.origR_.begin() + t, s.origR_.end());
+    const bool cInv = (s.baseInverted_ != flipNow);
+    if (rate_.load() > 0.0) {
+      SlotState cand;
+      cand.rawL_ = std::move(cL);
+      cand.rawR_ = std::move(cR);
+      cand.rawLen_ = (int)cand.rawL_.size();
+      cand.rawCh_ = s.rawCh_;
+      cand.rawRate_ = s.rawRate_;
+      cand.phaseInverted = cInv;
+      auto next = makeSlotState(cand);
+      if (next == nullptr) {
+        s.lastError = cand.lastError;  // keep the previous fields + engine
+        continue;
       }
+      s.rawL_ = std::move(cand.rawL_);
+      s.rawR_ = std::move(cand.rawR_);
+      s.rawLen_ = cand.rawLen_;
+      s.phaseInverted = cInv;
+      s.alignTrim_ = trimNow;
+      s.alignFlip_ = flipNow;
+      const juce::ScopedLock lock(stateLock_);
+      s.state = std::move(next);
+    } else {
+      s.rawL_ = std::move(cL);
+      s.rawR_ = std::move(cR);
+      s.rawLen_ = (int)s.rawL_.size();
+      s.phaseInverted = cInv;
+      s.alignTrim_ = trimNow;
+      s.alignFlip_ = flipNow;
     }
   }
 }
@@ -627,12 +754,13 @@ std::shared_ptr<IRCabinet::State> IRCabinet::makeSlotState(
     s.lastError = "No IR loaded";
     return nullptr;
   }
-  if (rate_ <= 0.0) {
+  const double rate = rate_.load();
+  if (rate <= 0.0) {
     s.lastError = "Not prepared (call prepare with the sample rate first)";
     return nullptr;
   }
 
-  const double fileRate = s.rawRate_ > 0.0 ? s.rawRate_ : rate_;
+  const double fileRate = s.rawRate_ > 0.0 ? s.rawRate_ : rate;
   const int outLen = s.rawLen_;
 
   // Phase invert bakes into the IR now (offline sign flip; the zero-latency
@@ -697,7 +825,7 @@ std::shared_ptr<IRCabinet::State> IRCabinet::makeSlotState(
     juce::AudioBuffer<float> cold(irCh, kNonUniformHeadSamples);
     cold.clear();
     tail->process(cold);
-    conv->prepare(juce::dsp::ProcessSpec{rate_,
+    conv->prepare(juce::dsp::ProcessSpec{rate,
                                          static_cast<juce::uint32>(blockSize),
                                          static_cast<juce::uint32>(2)});
   } else {
@@ -712,7 +840,7 @@ std::shared_ptr<IRCabinet::State> IRCabinet::makeSlotState(
         irCh >= 2 ? juce::dsp::Convolution::Stereo::yes
                   : juce::dsp::Convolution::Stereo::no,
         juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::yes);
-    conv->prepare(juce::dsp::ProcessSpec{rate_,
+    conv->prepare(juce::dsp::ProcessSpec{rate,
                                          static_cast<juce::uint32>(blockSize),
                                          static_cast<juce::uint32>(2)});
   }
@@ -728,18 +856,22 @@ std::shared_ptr<IRCabinet::State> IRCabinet::makeSlotState(
 void IRCabinet::prepare(double rate) {
   if (rate <= 0.0)
     return;
-  const bool rateChanged = (rate_ > 0.0 && rate != rate_);
-  rate_ = rate;
+  const bool rateChanged = (rate_.load() > 0.0 && rate != rate_.load());
+  rate_.store(rate, std::memory_order_relaxed);
 
-  // House gain-smooth reset: a sample-rate-anchored ramp length, unity
-  // (0 dB) until the first setSlotGain moves the target; blend at 0 (slot A)
-  // until the first setBlend.
+  // House gain-smooth reset: a sample-rate-anchored ramp length, seeded from
+  // each slot's stored Level mirror (0.5 = unity = 0 dB) — NOT a hardcoded
+  // unity, so a preset load / rate change re-preparing the block keeps the
+  // user's per-slot level; blend at 0 (slot A) until the first setBlend.
   blendSmoother_.reset(rate, 5.0e-3);
   blendSmoother_.setCurrentAndTargetValue(
       static_cast<float>(juce::jlimit(0.0, 1.0, blend_)));
   for (int i = 0; i < kNumSlots; ++i) {
     gainSmoother_[i].reset(rate, 5.0e-3);
-    gainSmoother_[i].setCurrentAndTargetValue(1.0f);
+    gainSmoother_[i].setCurrentAndTargetValue(
+        static_cast<float>(juce::Decibels::decibelsToGain(
+            static_cast<float>(gainToDb(
+                juce::jlimit(0.0, 1.0, slots_[i].level01_))))));
   }
 
   // RT scratch (the chain feeds at most kIrConvolverMaxBlockSize frames per
@@ -804,6 +936,21 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
     for (int i = 0; i < kNumSlots; ++i)
       cur[i] = slots_[i].state;
   }
+  // The live param mirrors are std::atomic (message-thread setters write;
+  // this runs on the audio thread). Copy them once per block into plain
+  // locals — the same copy-once idiom as the shared_ptr<State> snapshot
+  // above — so the whole pass sees one consistent set of values.
+  const double rate = rate_.load();
+  struct LiveSnap {
+    double smooth01, hp01, low01, mid01, high01, lp01, phaseTimeMs;
+  };
+  LiveSnap snap[kNumSlots];
+  for (int i = 0; i < kNumSlots; ++i) {
+    const SlotState& s = slots_[i];
+    snap[i] = {s.smooth01_.load(), s.hp01_.load(), s.low01_.load(),
+               s.mid01_.load(), s.high01_.load(), s.lp01_.load(),
+               s.phaseTimeMs_.load()};
+  }
 
   const bool anyA = (cur[0] != nullptr);
   const bool anyB = (cur[1] != nullptr);
@@ -829,12 +976,12 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
     // The Level is the per-IR gain applied in the blend below, and the Phase is
     // a sign flip applied there too.
     const bool skip[6] = {
-        slots_[i].smooth01_ == 1.0,  // [0] Smooth (full open = none)
-        slots_[i].hp01_ == 0.0,      // [1] HP (full open = none)
-        slots_[i].low01_ == 0.5,     // [2] Low shelf (0 dB = flat)
-        slots_[i].mid01_ == 0.5,     // [3] Mid peak (0 dB = flat)
-        slots_[i].high01_ == 0.5,    // [4] High shelf (0 dB = flat)
-        slots_[i].lp01_ == 1.0,      // [5] LP (full open = none)
+        snap[i].smooth01 == 1.0,  // [0] Smooth (full open = none)
+        snap[i].hp01 == 0.0,      // [1] HP (full open = none)
+        snap[i].low01 == 0.5,     // [2] Low shelf (0 dB = flat)
+        snap[i].mid01 == 0.5,     // [3] Mid peak (0 dB = flat)
+        snap[i].high01 == 0.5,    // [4] High shelf (0 dB = flat)
+        snap[i].lp01 == 1.0,      // [5] LP (full open = none)
     };
     for (int c = 0; c < ch; ++c) {
       float* w = scratch.getWritePointer(c);
@@ -855,7 +1002,7 @@ void IRCabinet::process(juce::AudioBuffer<float>& buffer) {
     if (phaseScratch_[i].getNumSamples() < n)
       phaseScratch_[i] = juce::AudioBuffer<float>(2, n);
     const float delaySamples =
-        (float)(slots_[i].phaseTimeMs_ * rate_ / 1000.0);
+        (float)(snap[i].phaseTimeMs * rate / 1000.0);
     phaseDelay_[i].process(scratch, phaseScratch_[i], n, delaySamples);
   }
 

@@ -452,13 +452,13 @@ TEST(IrCabinet, FilterAndSmoothBypassAtDefaults) {
   cab.setSlotLevel(0, 0.5);
   cab.setBlend(0.0);
   // A 10 kHz sine: the narrow LP (0.0 → 200 Hz LP) kills it, the open
-  // LP (1.0, the no-effect default → postBypass) passes it.
+  // LP (1.0, the no-effect default → the band bypasses itself) passes it.
   auto block = [&]() { return MakeSine(2, 4800, 48000.0, 10000.0); };
   // Moved off-default: the 200 Hz LP attenuates the 10 kHz sine.
   cab.setSlotLowpass(0, 0.0);
   auto bMoved = block(); cab.process(bMoved);
   const double moved = Rms(bMoved, 0);
-  // Back to the no-effect default: postBypass → the 10 kHz sine passes.
+  // Back to the no-effect default: the band bypass → the 10 kHz sine passes.
   cab.setSlotLowpass(0, 1.0);
   auto bBack = block(); cab.process(bBack);
   const double back = Rms(bBack, 0);
@@ -498,4 +498,126 @@ TEST(IrCabinet, PhaseTimeDelaysWet) {
   auto b2 = block(); cab.process(b2);
   for (int i = 0; i < n; ++i)
     EXPECT_NEAR(b2.getReadPointer(0)[i], b0.getReadPointer(0)[i], 1e-3);
+}
+
+// --- Audit regressions -----------------------------------------------------
+
+// The per-slot Level survives prepare(): the preset-load / rate-change path
+// re-prepares the engine, and prepare() must re-seed each gain smoother from
+// the slot's stored Level mirror instead of snapping to unity (0 dB).
+TEST(IrCabinet, SlotLevelSurvivesPrepare) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 1.0);  // +24 dB — off the unity default
+  cab.prepare(48000.0);      // the re-prepare that used to wipe it
+  cab.setBlend(0.0);
+  const int n = 4800;
+  juce::AudioBuffer<float> buf(2, n);
+  Fill(buf, 1.0f);
+  cab.process(buf);
+  // +24 dB survived: 0.125 * 10^(24/20). A unity re-seed would give 0.125.
+  const float expected = 0.125f * juce::Decibels::decibelsToGain(24.0f);
+  EXPECT_NEAR(buf.getSample(0, n - 1), expected, 1e-3f)
+      << "per-slot Level lost across prepare()";
+  // And the mirror tracks the knob both ways: back to -24 dB, re-prepare.
+  cab.setSlotLevel(0, 0.0);
+  cab.prepare(48000.0);
+  Fill(buf, 1.0f);  // process() replaced the buffer with the wet above
+  cab.process(buf);
+  const float expectedLow = 0.125f * juce::Decibels::decibelsToGain(-24.0f);
+  EXPECT_NEAR(buf.getSample(0, n - 1), expectedLow, 1e-3f);
+}
+
+// realign() is idempotent: the decision is re-derived from the PRISTINE
+// copies, so re-loading the same IRs (or re-running realign() — what the
+// Align toggle does) reaches the SAME offset + polarity flags instead of
+// acting on data a previous run already trimmed / flipped.
+TEST(IrCabinet, RealignIdempotent) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIrWithTail(1000, 0), 48000.0, false));
+  auto negB = UnitDeltaIrWithTail(1096, 96);
+  for (int c = 0; c < 2; ++c) {
+    float* p = negB.getWritePointer(c);
+    for (int i = 0; i < 1096; ++i)
+      p[i] = -p[i];
+  }
+  ASSERT_TRUE(cab.loadBuffer(1, negB, 48000.0, false));
+  ASSERT_EQ(cab.lastAlignOffset(), 96);
+  ASSERT_TRUE(cab.phaseInverted(1));
+  ASSERT_FALSE(cab.phaseInverted(0));
+  const double secB = cab.irSeconds(1);  // (1096-96)/48000 after the trim
+  // Re-load the same IRs (the restore / re-load path): realign must reach
+  // the SAME decision, not re-derive against the mutated working data.
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIrWithTail(1000, 0), 48000.0, false));
+  ASSERT_TRUE(cab.loadBuffer(1, negB, 48000.0, false));
+  EXPECT_EQ(cab.lastAlignOffset(), 96);
+  EXPECT_TRUE(cab.phaseInverted(1));
+  EXPECT_FALSE(cab.phaseInverted(0));
+  EXPECT_DOUBLE_EQ(cab.irSeconds(1), secB);
+  // And an explicit re-run (what the Align toggle does) is a no-op: the
+  // stored decision matches, nothing is re-trimmed or re-flipped.
+  cab.realign();
+  cab.realign();
+  EXPECT_EQ(cab.lastAlignOffset(), 96);
+  EXPECT_TRUE(cab.phaseInverted(1));
+  EXPECT_FALSE(cab.phaseInverted(0));
+  EXPECT_DOUBLE_EQ(cab.irSeconds(1), secB);
+}
+
+// A Phase Time change while processing must not step the delay line — the
+// read pointer jumping 0 -> 1 ms (48 samples at 48 kHz) is a click. The
+// delay now RAMPS per sample toward the target, so the output's max
+// first-difference (the KnobChangeNoTransient pattern, measured on the
+// delayed signal) stays near the steady slew across the move. The input is
+// ONE continuous sine sliced into blocks — MakeSine restarts the phase per
+// block, whose own seam would mask a delay-line step. 1532 Hz puts the
+// 48-sample step at ~1.53 periods (mid-cycle, a visible jump); 1000/1100 Hz
+// would land near a whole period and hide it.
+TEST(IrCabinet, PhaseTimeChangeNoStepDiscontinuity) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIr(), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setBlend(0.0);
+  const int n = 512, blocks = 12;
+  juce::AudioBuffer<float> src(2, n * blocks);
+  for (int c = 0; c < 2; ++c)
+    for (int i = 0; i < n * blocks; ++i)
+      src.setSample(c, i,
+                   (float)std::sin(2.0 * juce::MathConstants<double>::pi *
+                                   1532.0 * i / 48000.0));
+  // Max first-difference of the output, including the seam against the
+  // previous block's last sample.
+  auto maxFirstDiff = [](const juce::AudioBuffer<float>& b, double prevLast) {
+    double m = std::abs((double)b.getSample(0, 0) - prevLast);
+    const float* p = b.getReadPointer(0);
+    for (int i = 1; i < b.getNumSamples(); ++i)
+      m = std::max(m, (double)std::abs(p[i] - p[i - 1]));
+    return m;
+  };
+  juce::AudioBuffer<float> work(2, n);
+  double prevLast = 0.0, steady = 0.0;
+  for (int k = 0; k < 8; ++k) {
+    work.copyFrom(0, 0, src.getReadPointer(0) + k * n, n);
+    work.copyFrom(1, 0, src.getReadPointer(1) + k * n, n);
+    cab.process(work);
+    steady = std::max(steady, maxFirstDiff(work, prevLast));
+    prevLast = work.getSample(0, n - 1);
+  }
+  ASSERT_GT(steady, 1e-4);
+  // The move: 0 -> 1 ms (48 samples at 48k). The ramped delay keeps the
+  // output continuous: no first-difference above ~3x the steady slew (an
+  // un-smoothed step would jump ~8x it at this frequency).
+  cab.setSlotPhaseTime(0, 1.0);
+  for (int k = 8; k < blocks; ++k) {
+    work.copyFrom(0, 0, src.getReadPointer(0) + k * n, n);
+    work.copyFrom(1, 0, src.getReadPointer(1) + k * n, n);
+    cab.process(work);
+    const double after = maxFirstDiff(work, prevLast);
+    EXPECT_LT(after, 3.0 * (steady + 1e-9))
+        << "block " << k << ": phase-time step discontinuity after=" << after
+        << " steady=" << steady;
+    prevLast = work.getSample(0, n - 1);
+  }
 }
