@@ -196,8 +196,9 @@ void BudgetConvolver::materialiseBlock() {
 }
 
 //==============================================================================
-// Per-call schedule (n <= kMaxCall samples). The caller ADs the wet into the
-// SAME buffer that held the dry input, so we read (FILL) before we write
+// Per-call schedule (one feed slice, n <= kFrame; the RT feed slices at
+// <= kMaxCall). The caller ADs the wet into the SAME buffer that held the
+// dry input, so we read (FILL) before we write
 // (EMIT). One call does at most: one IFFT (if a block is pending), one frame
 // FWD + one new product (if this call completes a frame), and <= K_ old
 // products. The FWD and IFFT never share a call (they are at different
@@ -279,7 +280,11 @@ void BudgetConvolver::process(juce::AudioBuffer<float>& wet) {
     in[c] = wet.getReadPointer(c);
     out[c] = wet.getWritePointer(c);
   }
-  // n <= kMaxCall is the caller's contract (block cap). Feed it whole.
+  // Feed contract (see kMaxCall in the header): any n <= kFrame per call is
+  // state-correct as long as it doesn't straddle the 8192-sample frame grid.
+  // The RT feed stays <= kMaxCall per call; the cold-start feed passes one
+  // whole frame (n == kFrame from a fresh pos_ == 0) — identical in state
+  // and wet to kFrame/kMaxCall chunked calls. Feed it whole.
   stepOne(in, out, n);
 }
 

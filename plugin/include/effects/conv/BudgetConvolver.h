@@ -58,10 +58,17 @@ class BudgetConvolver {
   static constexpr int kFrame = 8192;        // input frame / kernel segment
   static constexpr int kFFT = 16384;         // product (real-only FFT) size
   static constexpr int kPacked = kFFT + 1;   // packed product-domain length
-  // The house RT feed is at most kIrConvolverMaxBlockSize samples per call
-  // (ChainBlock.h); kept here so the engine stays self-contained. n may be
-  // any value <= kFrame (at most one input frame completes per call, so at
-  // most one boundary per call).
+  // The house RT feed slices at most kIrConvolverMaxBlockSize samples per
+  // call (ChainBlock.h); kept here so the engine stays self-contained.
+  // kMaxCall is that RT slice size (the per-call cost budget: K_ old
+  // products, one transform per call) — NOT a hard engine limit. process()
+  // takes any n <= kFrame per call (at most one frame boundary completing
+  // per call), provided the call doesn't straddle the 8192-sample frame
+  // grid (anchored at the first sample fed; FILL is unclamped, the boundary
+  // fires on pos_ == kFrame exactly). The cold-start feed (IRCabinet /
+  // ConvolutionReverb makeSlotState) relies on the whole-frame case: one
+  // silence call of n == kFrame from a fresh engine, state-identical to
+  // feeding the same frame in kFrame/kMaxCall chunked calls.
   static constexpr int kMaxCall = 256;
 
   // `tailL`/`tailR`: the kernel TAIL (full-kernel samples headLen..end,
@@ -75,8 +82,9 @@ class BudgetConvolver {
   ~BudgetConvolver();
 
   // Audio thread: ADDS the wet (tail convolution) into `wet` (1 or
-  // `channels` channels, wet.getNumSamples() <= kMaxCall samples). The
-  // head's output stays underneath: the caller adds this on top.
+  // `channels` channels, wet.getNumSamples() <= kFrame per call — see the
+  // kMaxCall note for the full feed contract). The head's output stays
+  // underneath: the caller adds this on top.
   void process(juce::AudioBuffer<float>& wet);
 
   // Test/DoD hooks (longtail-conv-cost.md).
@@ -116,7 +124,8 @@ class BudgetConvolver {
   // tail), ready to be emitted starting at the call after this one.
   void materialiseBlock();
 
-  // Per-call schedule, called for each (n <= kMaxCall) slice.
+  // Per-call schedule, called for each feed slice (n <= kFrame; the RT
+  // feed slices at <= kMaxCall).
   void stepOne(const float* const* in, float* const* wet, int n);
 
   int channels_ = 0;
