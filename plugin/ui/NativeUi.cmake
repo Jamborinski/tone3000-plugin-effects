@@ -75,6 +75,29 @@ file(GLOB_RECURSE T3K_UI_SOURCES CONFIGURE_DEPENDS
 
 function(t3k_add_native_ui target)
     target_sources(${target} PRIVATE ${T3K_UI_SOURCES})
+    # MinGW exe-size lever (T3K_MINGW_UI_OS): compile the UI TUs at -Os.
+    # Source-file COMPILE_OPTIONS are appended after the directory flags,
+    # so -Os overrides the Release -O3 for these files only. The audio-thread
+    # DSP stays -O3: the amphead impl files the glob pulls in from
+    # src/effects/amphead are excluded (they are the NAM Amp block's
+    # processors), as is the testbed-only MockBackend surface. The JUCE
+    # module targets keep their own flags (a per-module split would need
+    # JUCE-internal targets; out of scope for this lever).
+    if (T3K_MINGW_UI_OS AND WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        set(_t3k_ui_os_sources ${T3K_UI_SOURCES})
+        list(FILTER _t3k_ui_os_sources EXCLUDE REGEX "amphead")
+        set(_t3k_ui_os_options "-Os")
+        if (T3K_MINGW_LTO)
+            # Keep the -Os UI TUs OUT of the LTO pipeline: GCC 16's LTRANS
+            # ICEs on -Os-optimized UI IL (binds_to_current_def_p,
+            # symtab.cc:2611, first seen on SpectrumFeed.cpp). Plain -Os
+            # objects link fine alongside the LTO'd rest of the program.
+            list(APPEND _t3k_ui_os_options -fno-lto)
+        endif()
+        set_source_files_properties(${_t3k_ui_os_sources} PROPERTIES
+            COMPILE_OPTIONS "${_t3k_ui_os_options}")
+    endif()
+
     target_include_directories(${target} PRIVATE
         "${T3K_UI_DIR}"
         "${T3K_UI_DIR}/../include"

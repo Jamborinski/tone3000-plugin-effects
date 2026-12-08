@@ -37,6 +37,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   JUCE_DECLARE_WEAK_REFERENCEABLE(EffectTile)
  public:
   EffectTile(Services& services, const ChainItem& block, int size);
+  // Out-of-line dtor (key function): under -flto the implicit inline dtor +
+  // multiple-inheritance thunks were emitted as strong symbols in every using
+  // TU and ld.bfd's LTO plugin failed to comdat-dedup them (multiple-definition
+  // on the dtor thunks). Defining it out-of-line emits the vtable/thunks once.
+  ~EffectTile() override;
 
   // A fresh snapshot of the same block (resync).
   void setBlock(const ChainItem& block);

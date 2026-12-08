@@ -40,6 +40,48 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 project(TONE3000 VERSION ${T3K_VERSION} LANGUAGES C CXX)
 add_compile_options(-fsigned-char)
 
+# ---------------------------------------------------------------------------
+# MinGW standalone exe-size levers (exe-size audit items). Default ON only
+# for Windows + GNU (the MinGW standalone recipe), overridable; the Linux
+# and MSVC paths stay OFF/untouched.
+# Audit item 3 (--gc-sections) was measured and REVERTED: the compile-side
+# -ffunction/-fdata-sections flags grew the exe (+299 KB) -- per-section
+# overhead outweighed the dead code reclaimed. Items 1 (LTO) and 2 (UI -Os)
+# survive; the -Os link shim is below and the standalone link flags are in
+# plugin/CMakeLists.txt.
+# ---------------------------------------------------------------------------
+# Defaults: ON for the MinGW standalone recipe (WIN32 + GNU) -- both levers
+# measured a net size win on the cross build (LTO -23.6%, UI -Os -3.5%,
+# combined -25.3%) and are overridable with -DT3K_MINGW_LTO=OFF etc.
+if (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set(T3K_MINGW_SIZE_DEFAULT ON)
+else()
+    set(T3K_MINGW_SIZE_DEFAULT OFF)
+endif()
+option(T3K_MINGW_LTO "Compile+link MinGW Windows builds with -flto (LTO)" ${T3K_MINGW_SIZE_DEFAULT})
+option(T3K_MINGW_UI_OS "MinGW Windows builds: -Os on the plugin UI translation units (DSP stays -O3)" ${T3K_MINGW_SIZE_DEFAULT})
+if (WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+if (T3K_MINGW_LTO)
+    # Whole-program LTO across every target (JUCE modules, NAM, plugin)
+    # via the directory COMPILE/LINK options; the link flag runs the LTO
+    # plugin over the whole-archive'd NAM lib so its self-registering
+    # static initializers (.init_array) survive. Single-partition -flto
+    # (NOT -flto=auto). EffectTile's dtor is out-of-line (EffectTile.cpp)
+    # so the -flto multiple-inheritance thunks dedup cleanly without
+    # --allow-multiple-definition.
+    add_compile_options(-flto)
+    add_link_options(-flto)
+endif()
+if (T3K_MINGW_UI_OS)
+    # GCC 16 MinGW -Os codegen references a phantom C4-mangled
+    # std::string move-ctor (basic_string&&) that no libstdc++ exports
+    # (only C1/C2 exist); -O3 inlines it so the baseline never hits this.
+    # Alias C4 -> C1 so the -Os UI TUs link. C4 demangles identically to
+    # C1 and the move behaves the same (wine smoke test passed).
+    add_link_options("-Wl,--defsym=_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC4EOS4_=_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC1EOS4_")
+endif()
+endif()
+
 # ccache compiler-launcher hook (default ON, 2026-12-05).
 #
 # A fresh per-wave build dir otherwise recompiles all ~2000 JUCE objects

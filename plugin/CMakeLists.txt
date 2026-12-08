@@ -498,6 +498,19 @@ if (NOT HEADLESS)
             ui/NativeEditor.h
             ui/NativeEditor.cpp
     )
+    # MinGW exe-size lever (T3K_MINGW_UI_OS): the two processor-backed UI
+    # pieces live here rather than in the T3K_UI_SOURCES glob; same -Os.
+    if (T3K_MINGW_UI_OS AND WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        set(_t3k_glue_os_options "-Os")
+        if (T3K_MINGW_LTO)
+            # See NativeUi.cmake: -Os IL ICEs GCC 16 LTRANS; stay a plain object.
+            list(APPEND _t3k_glue_os_options -fno-lto)
+        endif()
+        set_source_files_properties(
+            ui/backend/ProcessorBackend.cpp
+            ui/NativeEditor.cpp
+            PROPERTIES COMPILE_OPTIONS "${_t3k_glue_os_options}")
+    endif()
     if (T3K_BUILD_UI_TESTBED AND NOT T3K_IOS)
         add_subdirectory(ui/testbed)
     endif()

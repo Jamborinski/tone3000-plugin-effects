@@ -241,6 +241,8 @@ static int reverbTypeOf(const ChainItem& b, int m) {
 
 }  // namespace
 
+EffectTile::~EffectTile() = default;
+
 EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     : GalleryTile(services, block.blockId, size),
       block_(block),
