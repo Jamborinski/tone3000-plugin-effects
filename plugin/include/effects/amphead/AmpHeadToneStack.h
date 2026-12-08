@@ -17,7 +17,7 @@
  *  loads — low shelf / bell / high shelf (RBJ cookbook via amphead::Biquad)
  *  with neutral fixed frequencies. A knob at 5 is flat; 10 is full boost.
  *
- *  Amp circuits (indices 1..29): the actual amp-head transfer-function
+ *  Amp circuits (indices 1..35): the actual amp-head transfer-function
  *  topologies (the classic amp-head families). Each is an LTI
  *  filter H(s) whose coefficients depend on the three pot positions; the
  *  block bilinear-transforms the s-domain coefficients into a direct-form-II
@@ -101,7 +101,7 @@ private:
   // updateCircuit().
   void setupWeakKnobDeviations();
 
-  int styleIndex{0};  // 0 = Generic, 1..29 = circuits
+  int styleIndex{0};  // 0 = Generic, 1..35 = circuits
   float gains[kNumBands]{5.0f, 5.0f, 5.0f};
   bool pre{false};
   bool enabled{true};

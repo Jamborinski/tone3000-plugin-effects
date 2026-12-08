@@ -13,15 +13,17 @@
  * Presence (0-10): a 1st-order high-shelf (6 dB/octave), BIPOLAR around knob
  * 5: 5 = flat (0 dB, exact passthrough), below 5 = less presence (negative
  * shelf gain), above 5 = more presence (positive gain up to the archetype's
- * ~6-8.5 dB range) while the shelf corner sweeps DOWN from ~5 kHz to ~1.6 kHz
- * with the control (the classic NFB presence behaviour: more presence = the
- * boost reaches further into the mids).
+ * +7..+8.5 dB at 10) while the shelf corner sweeps DOWN from the archetype's
+ * high corner (~3.6-5 kHz at 0) to its low corner (~1.6-2.5 kHz at 10) with
+ * the control (the classic NFB presence behaviour: more presence = the boost
+ * reaches further into the mids).
  *
  * Density / Resonance (0-10): the low-frequency MIRROR of Presence — a wide
  * low-shelf + resonant bell combo (a reduced damping factor into a reactive
  * speaker load), bipolar around 5: 5 = flat, below 5 = less low end, above 5
- * = a bell around ~75-105 Hz (Q ~1) boosting up to +8.5 dB while the shelf's
- * upper shoulder sweeps from ~95 Hz to ~220 Hz. Density above noon also
+ * = a bell around ~75-105 Hz (Q ~0.75-1.25) boosting up to +6..+8.5 dB while
+ * the shelf's upper shoulder sweeps from ~93-123 Hz (at 0) to ~160-220 Hz
+ * (at 10). Density above noon also
  * engages a gentle fixed 45 Hz Q0.707 sub-bass roll-off — the roll-off
  * belongs to Density ALONE and ONLY on its boost side; Presence never puts a
  * high-pass in the low path, and density cuts get no roll-off.

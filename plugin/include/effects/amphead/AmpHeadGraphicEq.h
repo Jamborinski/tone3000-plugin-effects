@@ -11,10 +11,11 @@
  * 2-20 kHz high cuts; here the ladder is reduced to 5 centers for the
  * requested 5-slider UI.
  *
- * Centers: 100 / 300 / 1k / 3k / 10k Hz, Q ≈ 0.707 (one octave spacing on the
- * lower bands, matching a classic graphic-EQ feel). A band at 0 dB is inert
- * (flat-skip). The module is skipped entirely when every band is 0 dB and both
- * cuts are off.
+ * Centers: 100 / 300 / 1k / 3k / 10k Hz, Q ≈ 0.707 — NOT one-octave spaced:
+ * the centers sit ~1.6 octaves apart, and at Q 0.707 the wide bells
+ * deliberately overlap so adjacent bands blend with a classic graphic-EQ feel
+ * instead of carving discrete octaves. A band at 0 dB is inert (flat-skip).
+ * The module is skipped entirely when every band is 0 dB and both cuts are off.
  */
 class AmpHeadGraphicEq {
 public:

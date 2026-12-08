@@ -570,7 +570,7 @@ struct ChainItem {
   // NAM Amp block (ChainBlockType::NAM_AMP): the amp control chain around a
   // NAM model. The 6-band BlockEq is unused here; these replace it.
   int ampFilterMode = 0;            // 0=Neutral,1=Warm,2=Bright
-  int ampToneStackStyle = 0;        // 0..7 (AmpHeadToneStack::kNumStyles)
+  int ampToneStackStyle = 0;        // 0..35 (AmpHeadToneStack::kNumStyles)
   bool ampToneStackPre = false;     // true = pre-amp, false = post-amp
   bool ampToneStackEnabled = true;
   double ampToneStackBass = 5.0;    // 0..10 (5 = flat)
