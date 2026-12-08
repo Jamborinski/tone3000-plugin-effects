@@ -17,6 +17,13 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+// F-F export resampling: dsp::LanczosResampler from AudioDSPTools — the same
+// engine ChainDomain.h's ChainBoundaryResampler (dsp::ResamplingContainer<
+// float,2,12>) instantiates. ChainBlock.h (above) already pulls it in via
+// NamEngine.h -> ChainDomain.h, which defines the iplug::PI the kernel needs
+// and includes <iostream> for the resampler's rate warning; this include
+// makes the direct dependency visible (it resolves to that same header).
+#include "dsp/ResamplingContainer/Dependencies/LanczosResampler.h"
 
 namespace {
 
@@ -635,25 +642,58 @@ juce::String IRCabinet::exportBlendedIr(const juce::File& file,
     return {};
   }
 
-  // Linear resample each to the export rate (adequate for an IR export).
+  // Lanczos resample each to the export rate (A=12 — the house filter size,
+  // the same dsp::LanczosResampler<float,2,12> instantiation
+  // ChainDomain.h's ChainBoundaryResampler uses). Linear interpolation is a
+  // poor resampling filter — it leaves interpolation images above the old
+  // Nyquist on upsampling, aliases on downsampling, and droops toward the top
+  // of the band; the export is the block's delivered IR, so it gets the good
+  // bandlimited resampler. Message-thread offline only — the RT path
+  // never touches this. The kernel is sample-aligned (output Q lands on input
+  // Q*inRate/outRate and reproduces input samples exactly at integer
+  // positions), so the IR's timing is preserved.
   auto resample = [](const juce::AudioBuffer<float>& in, double inRate,
                     double outRate) -> juce::AudioBuffer<float> {
     if (in.getNumSamples() <= 0) return {};
     if (std::abs(inRate - outRate) < 1.0) return in;
     const int outLen = (int)std::lround((double)in.getNumSamples() * outRate / inRate);
     if (outLen <= 0) return {};
-    juce::AudioBuffer<float> out(in.getNumChannels(), outLen);
-    const double step = inRate / outRate;
-    for (int c = 0; c < in.getNumChannels(); ++c) {
-      const float* src = in.getReadPointer(c);
-      float* dst = out.getWritePointer(c);
-      for (int i = 0; i < outLen; ++i) {
-        const double pos = i * step;
-        const int i0 = (int)pos;
-        const int i1 = std::min(i0 + 1, in.getNumSamples() - 1);
-        const float frac = (float)(pos - i0);
-        dst[i] = src[i0] * (1.0f - frac) + src[i1] * frac;
+    // normIr always yields a 2-channel buffer, matching NCHANS=2. The
+    // resampler holds a 131072*2*2-float (~2 MB) input buffer — heap, not
+    // stack. It is a streaming polyphase engine: push input / pop output
+    // interleaved so the circular buffer never laps unread data (any IR
+    // length), and drain with silence once the IR is exhausted so the
+    // filter's last ~A+1 taps still emit the tail.
+    juce::AudioBuffer<float> out(2, outLen);
+    out.clear();
+    auto rs = std::make_unique<dsp::LanczosResampler<float, 2, 12>>(
+        (float)inRate, (float)outRate);
+    constexpr size_t kPush = 4096;  // << the 131072-sample circular buffer
+    std::vector<float> zeros(kPush, 0.0f);
+    const size_t inLen = (size_t)in.getNumSamples();
+    const size_t want = (size_t)outLen;
+    size_t inPos = 0, outPos = 0;
+    while (outPos < want) {
+      const float* src[2];
+      size_t nPush;
+      const bool real = (inPos < inLen);
+      if (real) {
+        nPush = std::min(kPush, inLen - inPos);
+        src[0] = in.getReadPointer(0) + inPos;
+        src[1] = in.getReadPointer(1) + inPos;
+      } else {
+        nPush = kPush;  // drain: flush the filter with silence
+        src[0] = zeros.data();
+        src[1] = zeros.data();
       }
+      // PushBlock reads its inputs only; the normalized IR is const.
+      float* srcMut[2] = {const_cast<float*>(src[0]), const_cast<float*>(src[1])};
+      rs->PushBlock(srcMut, nPush);
+      if (real)
+        inPos += nPush;
+      float* dst[2] = {out.getWritePointer(0) + outPos,
+                       out.getWritePointer(1) + outPos};
+      outPos += rs->PopBlock(dst, want - outPos);
     }
     return out;
   };

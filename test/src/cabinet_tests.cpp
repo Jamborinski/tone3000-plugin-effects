@@ -363,6 +363,57 @@ TEST(IrCabinet, ExportBlendedIrWritesWav) {
   tmp.deleteFile();
 }
 
+// F-F mixed-rate export smoke: slot A at 44.1 kHz, slot B at 48 kHz, exported
+// at the auto rate (48 kHz, the higher). This is the path that exercises the
+// Lanczos export resampler (the same-rate ExportBlendedIrWritesWav test
+// returns the IR untouched). Resampled A is lround(1000*48000/44100) = 1088
+// samples; B passes through at 1000; the export length is the max (1088).
+// Every sample must be finite and the resampled tap must survive (peak > 0).
+TEST(IrCabinet, ExportBlendedIrMixedRateResamples) {
+  IRCabinet cab;
+  ASSERT_TRUE(cab.loadBuffer(0, UnitDeltaIrWithTail(1000, 100), 44100.0, false));
+  ASSERT_TRUE(cab.loadBuffer(1, UnitDeltaIrWithTail(1000, 100), 48000.0, false));
+  cab.prepare(48000.0);
+  cab.setSlotLevel(0, 0.5);
+  cab.setSlotLevel(1, 0.5);
+  cab.setBlend(0.5);
+  const juce::File tmp =
+      juce::File::getSpecialLocation(juce::File::tempDirectory)
+          .getChildFile("t3k_cab_export_mixedrate.wav");
+  tmp.deleteFile();
+  juce::String err;
+  const juce::String out = cab.exportBlendedIr(tmp, 0.0, 24, &err);
+  ASSERT_FALSE(out.isEmpty()) << err.toRawUTF8();
+  ASSERT_TRUE(tmp.existsAsFile());
+  juce::AudioFormatManager mgr;
+  mgr.registerBasicFormats();
+  juce::AudioBuffer<float> back;
+  bool readOk = false;
+  {
+    std::unique_ptr<juce::AudioFormatReader> r(mgr.createReaderFor(tmp));
+    ASSERT_NE(r, nullptr);
+    EXPECT_NEAR(r->sampleRate, 48000.0, 1.0);  // auto rate = the higher IR's
+    EXPECT_EQ((int)r->lengthInSamples, 1088);  // lround(1000 * 48000 / 44100)
+    const int ch = juce::jlimit(1, 4, (int)r->numChannels);
+    EXPECT_EQ(ch, 2);
+    back = juce::AudioBuffer<float>(ch, (int)r->lengthInSamples);
+    readOk = r->read(&back, 0, back.getNumSamples(), 0, true, true);
+    bool allFinite = true;
+    float peak = 0.0f;
+    for (int c = 0; c < back.getNumChannels(); ++c)
+      for (int i = 0; i < back.getNumSamples(); ++i) {
+        const float v = back.getSample(c, i);
+        allFinite = allFinite && std::isfinite(v);
+        const float a = std::abs(v);
+        if (a > peak) peak = a;
+      }
+    EXPECT_TRUE(allFinite);
+    EXPECT_GT(peak, 0.0f);  // the resampled tap survived
+  }
+  ASSERT_TRUE(readOk);
+  tmp.deleteFile();
+}
+
 // --- Per-IR post-chain (user m02588/m02628): pan / HP / Punch. A mid-range
 // SINE is used (not a delta) because the full-open 24 kHz smooth-LP + 20 Hz HP
 // smear a delta; a 100 Hz–1 kHz sine sits in the passband so only the param
