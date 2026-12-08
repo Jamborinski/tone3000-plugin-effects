@@ -153,6 +153,10 @@ void PluginHeader::resized() {
   x = place(undo_, x) - kGroupGap;
   x = place(tuner_, x) - kGroupGap;
   x = place(stereo_, x) - kGroupGap;
+  // Re-added: merge 5e4cbab5 dropped this placement line (kept the constructor
+  // wiring), so the toggle rendered at (0,0) over the logo. Node-view design
+  // (ab30f93e): toggle sits left of the preset bar.
+  x = place(viewToggle_, x) - kGroupGap;
   tools_.fitToChildren();
   place(presetBar_, x);
 }
