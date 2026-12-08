@@ -2,6 +2,7 @@
 
 - [BBD Chorus](bbd-chorus.md)
 - [BBD Delay](bbd-delay.md)
+- [Cabinet IR Block (IRCabinet)](cabinet.md) - The dual-IR cabinet effect block — slot state, convolution engine threading law, per-slot band/pan/Phase-Time post-chain, A/B blend, Level persistence, and the idempotent autophase auto-align (realign), plus its known open threading item.
 - [Cloud services & config](cloud-services.md)
 - [Compressor (generic laws) & FetCompressor](compressor.md)
 - [Effects DSP invariants](effects-invariants.md)
