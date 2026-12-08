@@ -59,6 +59,13 @@ void AmpHeadPowerTone::prepare(double sampleRateIn) {
   densBell = densBellTgt;
   densShelf = densShelfTgt;
   lowRoll = lowRollTgt;
+  // Reset the TDF2 delay lines: stale z-state from a previous chain position
+  // (different circuit/knobs) would otherwise leak into the freshly prepared
+  // module's first samples (same contract as AmpHeadInputFilter/ToneStack).
+  presShelf.resetState();
+  densBell.resetState();
+  densShelf.resetState();
+  lowRoll.resetState();
 }
 
 void AmpHeadPowerTone::setCircuit(const char* id) {
@@ -185,9 +192,14 @@ void AmpHeadPowerTone::restoreFromValueTree(const juce::ValueTree& tree) {
   }
   update();
   // Preset load snaps the live coefficients to their targets (the smoothing
-  // is only for live knob moves).
+  // is only for live knob moves) and zeroes the delay lines, so a restored
+  // block renders identically to a freshly prepared one.
   presShelf = presShelfTgt;
   densBell = densBellTgt;
   densShelf = densShelfTgt;
   lowRoll = lowRollTgt;
+  presShelf.resetState();
+  densBell.resetState();
+  densShelf.resetState();
+  lowRoll.resetState();
 }

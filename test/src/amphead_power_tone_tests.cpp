@@ -263,3 +263,99 @@ TEST(AmpHeadPowerToneTest, PresenceShelfBoostsHighsNotLows) {
       << "10 kHz is not above 90 Hz at full Presence — the shelf polarity is "
          "inverted (makeRbj HighShelf b1/a1 signs)";
 }
+
+// State-reset guard: prepare() and restoreFromValueTree() must zero the TDF2
+// delay lines, so stale z-state from a previous chain position (different
+// circuit/knobs) must not leak into a (re)prepared module's render.
+//
+// The reference is a CLEAN module that took the SAME final code path (same
+// knob settings before the reset, same live-coefficient snap, zeroed z at
+// render start), not a plain fresh module: a plain fresh module ramps its
+// live coefficients up from the flat prepare-time snap during the render, so
+// its z-history differs by construction even with a perfect reset. Comparing
+// against the same-path clean module makes the check exact: identical inputs,
+// identical coefficients from sample 0, identical (zero) start state — the
+// renders must be bit-for-bit equal. Without the resetState() calls the dirty
+// module's stale z leaks in and this fails loudly.
+TEST(AmpHeadPowerToneTest, RePrepareClearsDelayLineStates) {
+  juce::AudioBuffer<float> input(1, kNumSamples);
+  auto* inData = input.getWritePointer(0);
+  for (int i = 0; i < kNumSamples; ++i)
+    inData[i] = static_cast<float>(
+        0.5 * std::sin(2.0 * M_PI * 85.0 * static_cast<double>(i) / kSampleRate) +
+        0.3 * std::sin(2.0 * M_PI * 3000.0 * static_cast<double>(i) / kSampleRate));
+
+  auto render = [&input](AmpHeadPowerTone& tone) {
+    juce::AudioBuffer<float> out(input);
+    tone.process(out);
+    return out;
+  };
+
+  // Dirty module: live at DIFFERENT settings (loud, other circuit) to soak up
+  // z-state, then moved to the target settings and re-prepared.
+  AmpHeadPowerTone dirty;
+  dirty.prepare(kSampleRate);
+  dirty.setCircuit("dmbj");
+  dirty.setPresence(10.0f);
+  dirty.setDensity(10.0f);
+  render(dirty);  // accumulate z-state at the old settings
+  dirty.setCircuit("kBritCrunch");
+  dirty.setPresence(8.0f);
+  dirty.setDensity(2.0f);
+  dirty.prepare(kSampleRate);  // snaps live coefs to the target, must zero z
+  const auto dirtyOut = render(dirty);
+
+  // Clean module: same target settings, same re-prepare path, never rendered
+  // before — the exactness reference.
+  AmpHeadPowerTone clean;
+  clean.prepare(kSampleRate);
+  clean.setCircuit("kBritCrunch");
+  clean.setPresence(8.0f);
+  clean.setDensity(2.0f);
+  clean.prepare(kSampleRate);
+  const auto cleanOut = render(clean);
+
+  double maxAbsDiff = 0.0;
+  for (int i = 0; i < kNumSamples; ++i)
+    maxAbsDiff = std::max(
+        maxAbsDiff, static_cast<double>(std::abs(cleanOut.getSample(0, i) -
+                                                 dirtyOut.getSample(0, i))));
+  EXPECT_LT(maxAbsDiff, 1e-7)
+      << "re-prepare leaked stale delay-line state into the dirty module "
+         "(max sample diff "
+      << maxAbsDiff << ") — prepare() must resetState() the biquads";
+
+  // Same guard through restoreFromValueTree (preset load path): the restore
+  // snaps the live coefficients and must zero the delay lines, so the
+  // restored module renders identically to a clean module restored the same
+  // way.
+  juce::ValueTree tree("AmpHeadPowerTone");
+  tree.setProperty("presence", 8.0, nullptr);
+  tree.setProperty("density", 2.0, nullptr);
+
+  AmpHeadPowerTone dirtyRestore;
+  dirtyRestore.prepare(kSampleRate);
+  dirtyRestore.setCircuit("dmbj");
+  dirtyRestore.setPresence(10.0f);
+  dirtyRestore.setDensity(10.0f);
+  render(dirtyRestore);  // soak up z-state at the old settings
+  dirtyRestore.setCircuit("kBritCrunch");
+  dirtyRestore.restoreFromValueTree(tree);
+  const auto dirtyRestoreOut = render(dirtyRestore);
+
+  AmpHeadPowerTone cleanRestore;
+  cleanRestore.prepare(kSampleRate);
+  cleanRestore.setCircuit("kBritCrunch");
+  cleanRestore.restoreFromValueTree(tree);
+  const auto cleanRestoreOut = render(cleanRestore);
+
+  double maxAbsDiff2 = 0.0;
+  for (int i = 0; i < kNumSamples; ++i)
+    maxAbsDiff2 =
+        std::max(maxAbsDiff2,
+                 static_cast<double>(std::abs(dirtyRestoreOut.getSample(0, i) -
+                                              cleanRestoreOut.getSample(0, i))));
+  EXPECT_LT(maxAbsDiff2, 1e-7)
+      << "restoreFromValueTree leaked stale delay-line state (max sample diff "
+      << maxAbsDiff2 << ") — restore must resetState() the biquads";
+}
