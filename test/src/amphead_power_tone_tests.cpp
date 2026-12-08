@@ -1,21 +1,25 @@
 // Regression guards for the NAM Amp power-tone (Presence/Density) block.
 //
-// 1. Phantom 45 Hz high-pass: update() used to build the fixed 45 Hz Q0.707
-//    LowCut whenever ANY control was active (anyActive = p || d), so a
-//    Presence-only setting dragged a sub-bass HPF into the path — a 40 Hz
-//    probe came out ~4 dB low with Density at 0. The RBJ LowCut branch takes
-//    no gain term, so the old depth-scaled rollGainDb was silently dropped;
-//    the roll-off is now engaged by DENSITY ALONE (the documented intent) and
-//    is an identity passthrough at zero density.
+// 1. Bipolar law around noon (spec spc-1796756051529-13710): both knobs at 5
+//    are FLAT — the shelf/bell sections must be identity biquads (exact
+//    passthrough). Below 5 cuts, above 5 boosts. Pre-re-centering the law was
+//    unipolar (0 = off, 10 = full move), so knob 5 was a half-strength boost
+//    on both controls; the noon-flat guard below fails against that old law
+//    (10 kHz sits ~3 dB high with both knobs at 5).
 //
-// 2. Shelf polarity: makeRbj's HighShelf must match the RBJ cookbook /
+// 2. Phantom 45 Hz high-pass gating: the fixed 45 Hz Q0.707 LowCut engages on
+//    DENSITY ALONE and ONLY above noon (the boost side). Presence never drags
+//    a high-pass into the low path, and density CUTS get no roll-off (the
+//    shelf cut already trims the lows — an HPF on top double-counts).
+//
+// 3. Shelf polarity: makeRbj's HighShelf must match the RBJ cookbook /
 //    BlockEq / JUCE makeHighShelf (flat below the corner, boosted above). A
 //    sign slip in b1/a1 would invert the shelf into a low-shelf-with-offset
-//    (boosting the lows while "adding presence"), so pin the direction:
-//    Presence at max boosts 10 kHz over both 100 Hz and the inactive path.
+//    (boosting the lows while "adding presence"), so pin the direction.
 //
 // Render-compare style: steady sine probes through the real module, trailing
-// RMS window past all settling; dB ratios against the fully-inactive path.
+// RMS window past all settling; dB ratios against the fully-inactive path
+// (both knobs at noon — under the bipolar law that IS the flat reference).
 
 #include <gtest/gtest.h>
 
@@ -31,15 +35,35 @@ constexpr int kWindow = 4096;       // trailing analysis window (>= 2.5 cycles @
 
 // Feed a steady sine at freqHz and return the output RMS over a trailing
 // window. When the tone is fully inactive (isActive() == false, the contract
-// process() is not called), the raw sine is measured instead — that IS the
-// audited "power tone fully inactive" reference.
-double toneRms(AmpHeadPowerTone& tone, double freqHz) {
+// process() is not called) the raw sine is measured instead — with force
+// process, the module is rendered anyway (noon-flatness check: the identity
+// biquads must pass the signal through untouched).
+double toneRms(AmpHeadPowerTone& tone, double freqHz, bool force = false) {
   juce::AudioBuffer<float> buffer(1, kNumSamples);
   auto* data = buffer.getWritePointer(0);
   for (int i = 0; i < kNumSamples; ++i)
     data[i] = static_cast<float>(
         0.25 * std::sin(2.0 * M_PI * freqHz * static_cast<double>(i) / kSampleRate));
-  if (tone.isActive())
+  if (force || tone.isActive())
+    tone.process(buffer);
+  double sum = 0.0;
+  for (int i = kNumSamples - kWindow; i < kNumSamples; ++i)
+    sum += static_cast<double>(data[i]) * data[i];
+  return std::sqrt(sum / kWindow);
+}
+
+// Broadband RMS over a five-tone mix (40 / 250 / 1k / 4k / 12k Hz), same
+// force-process contract as toneRms.
+double broadbandRms(AmpHeadPowerTone& tone, bool force) {
+  juce::AudioBuffer<float> buffer(1, kNumSamples);
+  auto* data = buffer.getWritePointer(0);
+  for (int i = 0; i < kNumSamples; ++i) {
+    double s = 0.0;
+    for (double f : {40.0, 250.0, 1000.0, 4000.0, 12000.0})
+      s += 0.2 * std::sin(2.0 * M_PI * f * static_cast<double>(i) / kSampleRate);
+    data[i] = static_cast<float>(s);
+  }
+  if (force || tone.isActive())
     tone.process(buffer);
   double sum = 0.0;
   for (int i = kNumSamples - kWindow; i < kNumSamples; ++i)
@@ -51,45 +75,147 @@ double dbDiff(double a, double b) { return 20.0 * std::log10(a / b); }
 
 }  // namespace
 
-// DISCRIMINATING gate test: with Density = 0 and Presence = 10, a 40 Hz probe
-// must pass at the same level as the fully-inactive tone (the presence shelf
-// is flat down there and no HPF may be in the path). Pre-fix this fails by
-// ~4 dB (the phantom 45 Hz Q0.707 HPF); post-fix it sits at ~0 dB. With
-// Density > 0 the same region MUST be attenuated — the roll-off belongs to
-// Density, so the gate test also guards against over-fixing (density losing
-// its HPF entirely). 30 Hz is deep in the roll-off region where the density
-// bell/shelf boost cannot mask it (modelled ~-3.4 dB net at full density).
-TEST(AmpHeadPowerToneTest, LowRollOffEngagedByDensityOnly) {
+// Noon-flatness guard (the product decision): with BOTH knobs at 5 the module
+// must be an exact passthrough — broadband AND per-band within 0.1 dB of the
+// inactive reference, rendered THROUGH process() (identity biquads, not a
+// skipped call). Against the old unipolar law this fails: knob 5 was a
+// half-travel boost, so the 10 kHz band sat ~+3 dB high and the 90 Hz density
+// bell ~+1.5 dB high.
+TEST(AmpHeadPowerToneTest, NoonIsFlatIdentityPassthrough) {
+  AmpHeadPowerTone tone;
+  tone.prepare(kSampleRate);
+  tone.setCircuit("dmbj");
+
+  // Inactive reference: no processing at all (raw signal).
+  tone.setPresence(5.0f);
+  tone.setDensity(5.0f);
+  EXPECT_FALSE(tone.isActive())
+      << "both knobs at noon must be inactive (identity passthrough contract)";
+
+  // Rendered THROUGH the module at noon: identity biquads must be transparent.
+  EXPECT_NEAR(dbDiff(broadbandRms(tone, true), broadbandRms(tone, false)), 0.0,
+              0.1)
+      << "noon (5/5) is not broadband-flat — the bipolar re-centering regressed "
+         "to the old unipolar law (knob 5 = half boost)";
+  for (double f : {40.0, 90.0, 1000.0, 4000.0, 10000.0}) {
+    EXPECT_NEAR(dbDiff(toneRms(tone, f, true), toneRms(tone, f, false)), 0.0,
+                0.1)
+        << "noon (5/5) moved the " << static_cast<int>(f)
+        << " Hz band — a shelf/bell section is not an identity biquad at noon";
+  }
+}
+
+// Left-attenuates guard: below noon each knob CUTS its region.
+// Presence=0 (full cut) attenuates 10 kHz; Density=0 (full cut) attenuates
+// the ~90 Hz bell region. Against the old unipolar law the Density=0 case
+// fails outright: 0 meant OFF (passthrough), not a cut.
+TEST(AmpHeadPowerToneTest, LeftHalfAttenuates) {
   AmpHeadPowerTone tone;
   tone.prepare(kSampleRate);
   tone.setCircuit("dmbj");  // boutique archetype: 85 Hz bell, 4.4k->2.1k presence
 
-  tone.setPresence(0.0f);
-  tone.setDensity(0.0f);
+  tone.setPresence(5.0f);
+  tone.setDensity(5.0f);
+  const double ref10k = toneRms(tone, 10000.0);
+  const double ref90 = toneRms(tone, 90.0);
+  ASSERT_GT(ref10k, 1e-4);
+  ASSERT_GT(ref90, 1e-4);
+
+  tone.setPresence(0.0f);  // full presence cut
+  tone.setDensity(5.0f);
+  EXPECT_LT(dbDiff(toneRms(tone, 10000.0), ref10k), -2.0)
+      << "Presence=0 did not cut the highs — the left half is not attenuating "
+         "(unipolar law: 0 = off instead of full cut)";
+
+  tone.setPresence(5.0f);
+  tone.setDensity(0.0f);  // full density cut
+  EXPECT_LT(dbDiff(toneRms(tone, 90.0), ref90), -2.0)
+      << "Density=0 did not cut the ~90 Hz bell region — the left half is not "
+         "attenuating (unipolar law: 0 = off instead of full cut)";
+}
+
+// Right-boosts guard: above noon each knob BOOSTS its region.
+TEST(AmpHeadPowerToneTest, RightHalfBoosts) {
+  AmpHeadPowerTone tone;
+  tone.prepare(kSampleRate);
+  tone.setCircuit("dmbj");
+
+  tone.setPresence(5.0f);
+  tone.setDensity(5.0f);
+  const double ref10k = toneRms(tone, 10000.0);
+  const double ref90 = toneRms(tone, 90.0);
+
+  tone.setPresence(10.0f);
+  tone.setDensity(5.0f);
+  EXPECT_GT(dbDiff(toneRms(tone, 10000.0), ref10k), 3.0)
+      << "Presence=10 did not boost the highs — the right half is not boosting";
+
+  tone.setPresence(5.0f);
+  tone.setDensity(10.0f);
+  EXPECT_GT(dbDiff(toneRms(tone, 90.0), ref90), 2.0)
+      << "Density=10 did not boost the low-mid bell region — the right half is "
+         "not boosting";
+}
+
+// HPF gating under the bipolar law: the 45 Hz Q0.707 roll-off engages on
+// DENSITY ALONE and ONLY ABOVE NOON. Probe points:
+//  - 40 Hz at Presence=10 / Density=5: untouched (presence never HPFs the low
+//    path; the shelf is flat down there),
+//  - 30 Hz just BELOW noon (Density=4.9): untouched — cuts get no roll-off,
+//    and the tiny cut at 4.9 is inaudible at this tolerance,
+//  - 30 Hz just ABOVE noon (Density=5.1): attenuated — the HPF gate step
+//    proves engagement begins exactly at noon,
+//  - 30 Hz at Density=10: attenuated relative to BOTH the noon reference and
+//    the presence-only path (guards against over-fixing: density losing its
+//    HPF entirely). 30 Hz is deep in the roll-off region where the density
+//    bell/shelf boost cannot mask it (modelled ~-3.4 dB net at full density).
+TEST(AmpHeadPowerToneTest, LowRollOffEngagedByDensityBoostSideOnly) {
+  AmpHeadPowerTone tone;
+  tone.prepare(kSampleRate);
+  tone.setCircuit("dmbj");  // boutique archetype: 85 Hz bell, 4.4k->2.1k presence
+
+  tone.setPresence(5.0f);
+  tone.setDensity(5.0f);
   const double ref40 = toneRms(tone, 40.0);
   const double ref30 = toneRms(tone, 30.0);
   ASSERT_GT(ref40, 1e-4);
   ASSERT_GT(ref30, 1e-4);
 
-  // Presence-only: 40 Hz must pass unchanged (±0.5 dB) — no HPF in the path.
+  // Presence-only at noon density: 40 Hz must pass unchanged (±0.5 dB) — no
+  // HPF in the path.
   tone.setPresence(10.0f);
-  tone.setDensity(0.0f);
+  tone.setDensity(5.0f);
   ASSERT_TRUE(tone.isActive());
   const double presOnly40 = toneRms(tone, 40.0);
   EXPECT_NEAR(dbDiff(presOnly40, ref40), 0.0, 0.5)
       << "Presence alone moved the 40 Hz level — the Density-only 45 Hz "
          "roll-off is leaking a high-pass into presence-only settings";
+  const double presOnly30 = toneRms(tone, 30.0);
+
+  // Just BELOW noon: no roll-off (the cut is negligible at 4.9, and the HPF
+  // must NOT engage). Against a gate of `d > 0` (old law) or |d - 5| this
+  // fails: 30 Hz drops by the HPF step.
+  tone.setPresence(5.0f);
+  tone.setDensity(4.9f);
+  const double below30 = toneRms(tone, 30.0);
+  EXPECT_NEAR(dbDiff(below30, ref30), 0.0, 0.5)
+      << "the 45 Hz roll-off engaged BELOW noon — cuts must get no roll-off";
+
+  // Just ABOVE noon: the roll-off MUST engage (gate step exactly at noon).
+  tone.setDensity(5.1f);
+  const double above30 = toneRms(tone, 30.0);
+  EXPECT_LT(dbDiff(above30, ref30), -1.0)
+      << "the 45 Hz roll-off did not engage above noon — density lost its HPF";
 
   // Density-only at 30 Hz: the roll-off region must be attenuated relative
   // to BOTH the inactive reference and the presence-only path.
-  const double presOnly30 = toneRms(tone, 30.0);
   tone.setPresence(0.0f);
   tone.setDensity(10.0f);
   ASSERT_TRUE(tone.isActive());
   const double densOnly30 = toneRms(tone, 30.0);
   EXPECT_GT(dbDiff(ref30, densOnly30), 2.0)
       << "Density = 10 no longer attenuates the 30 Hz roll-off region — the "
-         "roll-off was lost instead of gated to Density";
+         "roll-off was lost instead of gated to the density boost side";
   EXPECT_GT(dbDiff(presOnly30, densOnly30), 2.0)
       << "Density and Presence produce the same 30 Hz level — the roll-off "
          "gate is not discriminating";
@@ -97,28 +223,28 @@ TEST(AmpHeadPowerToneTest, LowRollOffEngagedByDensityOnly) {
 
 // Polarity guard: Presence at max must BOOST highs (JUCE-consistent shelf).
 // At 10 kHz the dmbj presence shelf sits well above its corner (~2.1 kHz at
-// full presence, ~+6 dB modelled) and must beat both the 100 Hz region (flat
-// below the corner) and the inactive path. An inverted shelf (b1/a1 sign
-// slip in makeRbj HighShelf) fails both assertions by ~4 dB.
+// full presence, ~+7 dB modelled) and must beat both the 90 Hz region (flat
+// below the corner) and the noon reference. An inverted shelf (b1/a1 sign
+// slip in makeRbj HighShelf) fails both assertions.
 TEST(AmpHeadPowerToneTest, PresenceShelfBoostsHighsNotLows) {
   AmpHeadPowerTone tone;
   tone.prepare(kSampleRate);
   tone.setCircuit("dmbj");
 
-  tone.setPresence(0.0f);
-  tone.setDensity(0.0f);
+  tone.setPresence(5.0f);
+  tone.setDensity(5.0f);
   const double ref10k = toneRms(tone, 10000.0);
-  const double ref100 = toneRms(tone, 100.0);
+  const double ref90 = toneRms(tone, 90.0);
 
   tone.setPresence(10.0f);
-  tone.setDensity(0.0f);
+  tone.setDensity(5.0f);
   const double pres10k = toneRms(tone, 10000.0);
-  const double pres100 = toneRms(tone, 100.0);
+  const double pres90 = toneRms(tone, 90.0);
 
   EXPECT_GT(dbDiff(pres10k, ref10k), 3.0)
       << "Presence at max did not boost 10 kHz — the high shelf is dead or "
          "inverted";
-  EXPECT_GT(dbDiff(pres10k, pres100), 3.0)
-      << "10 kHz is not above 100 Hz at full Presence — the shelf polarity is "
+  EXPECT_GT(dbDiff(pres10k, pres90), 3.0)
+      << "10 kHz is not above 90 Hz at full Presence — the shelf polarity is "
          "inverted (makeRbj HighShelf b1/a1 signs)";
 }

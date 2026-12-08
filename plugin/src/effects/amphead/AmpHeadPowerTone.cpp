@@ -76,43 +76,62 @@ void AmpHeadPowerTone::setDensity(float v0to10) {
 }
 
 void AmpHeadPowerTone::update() {
-  const float p = presence / 10.0f;   // 0..1
-  const float d = density / 10.0f;    // 0..1
+  // BIPOLAR law around noon (knob 5, spec spc-1796756051529-13710):
+  //   5 = flat (identity biquads, exact passthrough)
+  //   <5 = cut (negative shelf/bell gains, scaled by (5-p)/5)
+  //   >5 = boost (positive gains, scaled by (p-5)/5 up to the archetype's
+  //         ~6-8.5 dB range). Density is the low-frequency mirror of Presence.
+  // The corner/shoulder sweeps keep their old full-travel character; only the
+  // gain law changed from unipolar (0 = off) to bipolar (5 = flat).
+  const float ps = (presence - 5.0f) / 5.0f;  // -1 (full cut) .. +1 (full boost)
+  const float ds = (density - 5.0f) / 5.0f;
 
-  anyActive = p > 0.001f || d > 0.001f;
+  const bool presOn = std::abs(ps) > 0.001f;
+  const bool densOn = std::abs(ds) > 0.001f;
+  anyActive = presOn || densOn;
 
-  if (!anyActive)
-    return;
-
-  // --- Presence: 1st-order high-shelf, gain 0 -> presMaxGainDb, corner
-  // sweeps presCornerHi -> presCornerLo as the control rises.
-  {
-    const float freq = presCornerHi + (presCornerLo - presCornerHi) * p;
-    const float gainDb = presMaxGainDb * p;
-    amphead::makeRbj(amphead::RbjType::HighShelf, freq, gainDb, kShelfQ, sampleRate, presShelf);
+  // --- Presence: 1st-order high-shelf, gain 0 at noon, +/- presMaxGainDb at
+  // the travel ends; corner sweeps presCornerHi -> presCornerLo as the
+  // control rises.
+  if (!presOn) {
+    presShelf = amphead::Biquad{};  // identity: flat at noon
+  } else {
+    const float freq =
+        presCornerHi + (presCornerLo - presCornerHi) * (presence / 10.0f);
+    const float gainDb = presMaxGainDb * ps;
+    amphead::makeRbj(amphead::RbjType::HighShelf, freq, gainDb, kShelfQ,
+                     sampleRate, presShelf);
   }
 
-  // --- Depth: wide low-shelf + resonant bell + gentle low roll-off.
-  {
+  // --- Density: wide low-shelf + resonant bell (the low-frequency mirror of
+  // Presence) + gentle low roll-off on the boost side only.
+  if (!densOn) {
+    densBell = amphead::Biquad{};   // identity: flat at noon
+    densShelf = amphead::Biquad{};
+  } else {
     // Resonant bell around the circuit's center frequency.
-    const float bellGainDb = densMaxGainDb * d;
-    amphead::makeRbj(amphead::RbjType::Bell, densCenter, bellGainDb, densQ, sampleRate, densBell);
+    const float bellGainDb = densMaxGainDb * ds;
+    amphead::makeRbj(amphead::RbjType::Bell, densCenter, bellGainDb, densQ,
+                     sampleRate, densBell);
 
     // Wide low-shelf: upper shoulder sweeps densShoulderLo -> densShoulderHi.
-    const float shoulder = densShoulderLo + (densShoulderHi - densShoulderLo) * d;
-    const float shelfGainDb = (densMaxGainDb * kDensShelfScale) * d;
-    amphead::makeRbj(amphead::RbjType::LowShelf, shoulder, shelfGainDb, 0.5f, sampleRate, densShelf);
-
-    // Gentle fixed 45 Hz Q0.707 sub-bass roll-off, engaged by DENSITY ALONE:
-    // presence-only settings must not drag a high-pass into the low path. The
-    // RBJ LowCut branch takes no gain term, so an old depth-scaled rollGainDb
-    // was silently dropped and the HPF ran at a fixed slope regardless; the
-    // fixed filter is the documented intent, so only the gate was wrong.
-    if (d > 0.001f)
-      amphead::makeRbj(amphead::RbjType::LowCut, kLowRollOffHz, 0.0, 0.707f, sampleRate, lowRoll);
-    else
-      lowRoll = amphead::Biquad{};  // identity: no roll-off without density
+    const float shoulder =
+        densShoulderLo + (densShoulderHi - densShoulderLo) * (density / 10.0f);
+    const float shelfGainDb = (densMaxGainDb * kDensShelfScale) * ds;
+    amphead::makeRbj(amphead::RbjType::LowShelf, shoulder, shelfGainDb, 0.5f,
+                     sampleRate, densShelf);
   }
+
+  // Gentle fixed 45 Hz Q0.707 sub-bass roll-off, engaged by DENSITY ALONE and
+  // ONLY on the BOOST side (density above noon): presence never drags a
+  // high-pass into the low path, and density CUTS get no roll-off (a cut is
+  // already less low end; adding an HPF on top would double-count). The RBJ
+  // LowCut branch takes no gain term, so the roll-off is a fixed-slope filter.
+  if (ds > 0.001f)
+    amphead::makeRbj(amphead::RbjType::LowCut, kLowRollOffHz, 0.0, 0.707f,
+                     sampleRate, lowRoll);
+  else
+    lowRoll = amphead::Biquad{};  // identity: no roll-off at/below noon or on cuts
 }
 
 void AmpHeadPowerTone::process(juce::AudioBuffer<float>& buffer) {
@@ -139,9 +158,14 @@ juce::ValueTree AmpHeadPowerTone::toValueTree() const {
 }
 
 void AmpHeadPowerTone::restoreFromValueTree(const juce::ValueTree& tree) {
+  // Defaults are noon (5.0): under the bipolar law a missing property must
+  // mean FLAT, not a full cut (legacy presets written before the re-centering
+  // carry no presence/density properties).
+  presence = 5.0f;
+  density = 5.0f;
   if (tree.isValid()) {
-    presence = static_cast<float>(tree.getProperty("presence", 0.0));
-    density = static_cast<float>(tree.getProperty("density", 0.0));
+    presence = static_cast<float>(tree.getProperty("presence", 5.0));
+    density = static_cast<float>(tree.getProperty("density", 5.0));
   }
   update();
 }

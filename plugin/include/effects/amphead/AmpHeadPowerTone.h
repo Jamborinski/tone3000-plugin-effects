@@ -10,18 +10,21 @@
  * pre/post position): they sit after the model and emulate the NFB-loop
  * power-amp tone of a real head, modeled on a Negative Feedback loop.
  *
- * Presence (0-10): a 1st-order high-shelf boost (6 dB/octave). At 0 it is
- * flat (0 dB); as the control rises to 10 the gain scales 0 -> +8 dB while
- * the shelf corner sweeps DOWN from ~4.5 kHz to ~1.8 kHz (the classic NFB
- * presence behaviour: more presence = the boost reaches further into the
- * mids).
+ * Presence (0-10): a 1st-order high-shelf (6 dB/octave), BIPOLAR around knob
+ * 5: 5 = flat (0 dB, exact passthrough), below 5 = less presence (negative
+ * shelf gain), above 5 = more presence (positive gain up to the archetype's
+ * ~6-8.5 dB range) while the shelf corner sweeps DOWN from ~5 kHz to ~1.6 kHz
+ * with the control (the classic NFB presence behaviour: more presence = the
+ * boost reaches further into the mids).
  *
- * Density / Resonance (0-10): a wide low-shelf + resonant bell combo (a
- * reduced damping factor into a reactive speaker load). At 0 it is flat; as
- * the control rises to 10 a bell around ~85-100 Hz (Q ~1) boosts 0 -> +7 dB
- * while the shelf's upper shoulder sweeps from ~110 Hz to ~220 Hz. Density
- * also engages a gentle fixed 45 Hz Q0.707 sub-bass roll-off — the roll-off
- * belongs to Density ALONE; Presence never puts a high-pass in the low path.
+ * Density / Resonance (0-10): the low-frequency MIRROR of Presence — a wide
+ * low-shelf + resonant bell combo (a reduced damping factor into a reactive
+ * speaker load), bipolar around 5: 5 = flat, below 5 = less low end, above 5
+ * = a bell around ~75-105 Hz (Q ~1) boosting up to +8.5 dB while the shelf's
+ * upper shoulder sweeps from ~95 Hz to ~220 Hz. Density above noon also
+ * engages a gentle fixed 45 Hz Q0.707 sub-bass roll-off — the roll-off
+ * belongs to Density ALONE and ONLY on its boost side; Presence never puts a
+ * high-pass in the low path, and density cuts get no roll-off.
  *
  * The exact corner / gain / Q numbers are per-circuit: real heads differ in
  * how their NFB presence behaves, so each tone-stack circuit maps to an
@@ -38,7 +41,7 @@ public:
   void prepare(double sampleRate);
   /** Pick the circuit's presence/density archetype by tone-stack id. */
   void setCircuit(const char* id);
-  /** presence / density in [0,10]. Message thread. */
+  /** presence / density in [0,10]; 5 = flat (noon). Message thread. */
   void setPresence(float v0to10);
   void setDensity(float v0to10);
   float getPresence() const { return presence; }
@@ -55,8 +58,8 @@ public:
 private:
   void update();
 
-  float presence{0.0f};   // 0..10
-  float density{0.0f};    // 0..10
+  float presence{5.0f};   // 0..10, 5 = flat (noon)
+  float density{5.0f};    // 0..10, 5 = flat (noon)
   double sampleRate{48000.0};
   bool anyActive{false};
 
@@ -70,5 +73,5 @@ private:
   amphead::Biquad presShelf;      // Presence high-shelf
   amphead::Biquad densBell;       // Density resonant bell
   amphead::Biquad densShelf;      // Density wide low-shelf
-  amphead::Biquad lowRoll;        // Density-only gentle low roll-off (identity when density == 0)
+  amphead::Biquad lowRoll;        // Density boost-side-only gentle low roll-off (identity at/below noon)
 };
