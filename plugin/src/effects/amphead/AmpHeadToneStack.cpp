@@ -277,6 +277,10 @@ static const WeakKnobBoost kWeakKnobBoosts[] = {
     {"neve", 2, 3.0 / 1.0},  // treble  ~1.0 dB -> ~3 dB
     {"bnch", 2, 3.0 / 2.4},  // treble  ~2.4 dB -> ~3 dB
 };
+static_assert(sizeof(kWeakKnobBoosts) / sizeof(kWeakKnobBoosts[0]) <=
+                  AmpHeadToneStack::kWeakKnobGateCacheRows,
+              "weak-knob gate cache must have one row per kWeakKnobBoosts "
+              "entry");
 
 // Compute the weak-knob DEVIATION filter D_k = E_k - 1, where E_k is the
 // relative-to-noon ratio with only `band` at `pos` (others at 0.5). The
@@ -287,11 +291,14 @@ static const WeakKnobBoost kWeakKnobBoosts[] = {
 // (D_k·N_noon) — introduces common factors of s (E(0)=E(∞)=1) that
 // stripCommonSpowerS removes from the denominator, changing the pole set to an
 // unstable one for some circuits, e.g. 5e3b/5e3n treble.)
-// Returns false if computeCircuit fails or E_k is unstable; on success writes
-// b/a (n coeffs, a[0] == 1) and sets nOut.
+// Returns false if computeCircuit fails or (when gateStability) E_k is
+// unstable; on success writes b/a (n coeffs, a[0] == 1) and sets nOut.
+// gateStability == false skips the E_k impulse/Schur-Cohn gate — the caller
+// then reuses a cached verdict for a nearby (quantized) knob position; the
+// deviation coefficients themselves are still computed at the EXACT position.
 static bool computeDeviationIir(const char* id, int band, double pos,
                                 double sampleRate, double* b, double* a,
-                                int& nOut) {
+                                int& nOut, bool gateStability = true) {
   const int MO = AmpHeadToneStack::kMaxOrder;
   CircCoeffs hk, noon;
   double p[3] = {0.5, 0.5, 0.5};
@@ -329,8 +336,12 @@ static bool computeDeviationIir(const char* id, int band, double pos,
   const double anchor = unityAnchorScale(bE, aE, nE, sampleRate);
   for (int i = 0; i < nE; ++i)
     bE[i] *= anchor;
-  // E_k must be stable (the deviation inherits its poles).
-  if (!longImpulseStable(bE, aE, nE) || !schurCohnStableZ(aE, nE - 1))
+  // E_k must be stable (the deviation inherits its poles). Skipped when the
+  // caller holds a fresh-enough cached verdict (see setupWeakKnobDeviations):
+  // the caller's gate on the final D_k coefficients covers the same
+  // stability question at the exact position.
+  if (gateStability &&
+      (!longImpulseStable(bE, aE, nE) || !schurCohnStableZ(aE, nE - 1)))
     return false;
   // D_k = (bE - aE)/aE.
   double bD[MO]{};
@@ -453,6 +464,10 @@ int AmpHeadToneStack::activeBands(int index) {
 
 void AmpHeadToneStack::prepare(double newSampleRate) {
   sampleRate = newSampleRate > 0.0 ? newSampleRate : 48000.0;
+  // Stability verdicts are sample-rate dependent (bilinear-transformed poles):
+  // drop the weak-knob gate cache so every verdict is remade at the new rate.
+  for (auto& v : weakKnobGateVerdicts)
+    v = WeakKnobGateVerdict{};
   update();
   // Snap the generic biquad coefficients to their targets (no 5 ms ramp-from-
   // flat on startup); subsequent knob moves smooth per-sample in process().
@@ -725,20 +740,45 @@ void AmpHeadToneStack::setupWeakKnobDeviations() {
   if (iirOrder <= 0)
     return;  // dead main filter: no response to amplify
   const ToneStack& ts = toneStack(styleIndex);
+  // Tick-cost guard: setBandGain fires on EVERY knob tick and the stability
+  // gates (a 20000-sample impulse + Schur-Cohn deflation, per deviation)
+  // dominate it. The stability verdict varies smoothly with pot position, so
+  // it is cached per table row and re-made only when the band's quantized
+  // position (1/64 of travel) changes. The coefficients are ALWAYS computed
+  // at the exact position, so the released knob equals the exact position —
+  // no audible stepping; only the safety-net verdict can be one bin stale,
+  // and a stale verdict can at most mis-gate a filter whose poles moved by
+  // less than 1/64 of the pot travel since the verdict was made.
+  int row = 0;
   for (const auto& wk : kWeakKnobBoosts) {
+    const int thisRow = row++;
     if (std::strcmp(ts.id, wk.id) != 0)
       continue;
     if (numDev >= kMaxWeakKnobs)
       break;
     const double pos = gains[static_cast<size_t>(wk.band)] / 10.0;
+    const int quantPos =
+        juce::roundToInt(static_cast<float>(pos * kWeakKnobGateQuant));
+    auto& verdict = weakKnobGateVerdicts[static_cast<size_t>(thisRow)];
+    const bool verdictFresh = verdict.quantPos == quantPos;
     double b[kMaxOrder]{};
     double a[kMaxOrder]{};
     int n = 0;
-    if (!computeDeviationIir(ts.id, wk.band, pos, sampleRate, b, a, n))
+    if (!computeDeviationIir(ts.id, wk.band, pos, sampleRate, b, a, n,
+                             /*gateStability=*/!verdictFresh))
       continue;
     // Gate the deviation filter (it shares E_k's poles, so it is stable where
-    // E_k is; the gate is a safety net).
-    if (!longImpulseStable(b, a, n) || !schurCohnStableZ(a, n - 1))
+    // E_k is; the gate is a safety net). Re-run only when the quantized
+    // position changed; otherwise reuse the cached verdict for this row.
+    bool stable;
+    if (verdictFresh) {
+      stable = verdict.stable;
+    } else {
+      stable = longImpulseStable(b, a, n) && schurCohnStableZ(a, n - 1);
+      verdict.quantPos = quantPos;
+      verdict.stable = stable;
+    }
+    if (!stable)
       continue;
     std::copy(b, b + kMaxOrder, devB[numDev]);
     std::copy(a, a + kMaxOrder, devA[numDev]);

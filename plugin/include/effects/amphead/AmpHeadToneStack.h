@@ -35,6 +35,9 @@
 class AmpHeadToneStack {
 public:
   static constexpr int kNumBands = 3;  // 0 bass, 1 mid, 2 treble
+  // Weak-knob stability-gate cache capacity: must be >= the kWeakKnobBoosts
+  // row count (static_assert in the .cpp). Public so that assert can see it.
+  static constexpr int kWeakKnobGateCacheRows = 24;
   static constexpr int kNumCircuits = 35;
   static constexpr int kGenericIndex = 0;
   static constexpr int kNumStyles = kNumCircuits + 1;  // Generic + 35 circuits
@@ -137,6 +140,23 @@ private:
   int devOrder[kMaxWeakKnobs]{};
   double devGain[kMaxWeakKnobs]{};  // (K-1)
   int numDev{0};
+
+  // Weak-knob stability-gate cache (tick-cost guard): setBandGain fires on
+  // EVERY knob tick and the deviation path's stability gates (longImpulseStable
+  // is a 20000-sample impulse; schurCohnStableZ an O(n^2) deflation) dominate
+  // that tick. The verdict varies smoothly with pot position, so it is cached
+  // per kWeakKnobBoosts row and the gates re-run only when the band's
+  // QUANTIZED position (1/64 of travel) changes. The deviation coefficients
+  // themselves are ALWAYS computed at the exact position, so knob-release
+  // behavior equals the exact position (no audible stepping); only the
+  // safety-net verdict can be one bin stale. Verdicts are sample-rate
+  // dependent and are cleared in prepare().
+  static constexpr int kWeakKnobGateQuant = 64;
+  struct WeakKnobGateVerdict {
+    int quantPos{-1};  // quantized band position the verdict was made at
+    bool stable{false};
+  };
+  WeakKnobGateVerdict weakKnobGateVerdicts[kWeakKnobGateCacheRows];
 
   // Crossfade (old side) for the weak-knob deviation filters, mirroring the
   // main filter's oldB/oldA/oldWd so a knob move blends the whole system.
