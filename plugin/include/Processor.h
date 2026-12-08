@@ -609,6 +609,12 @@ public:
     hostProgramInfoCache.clear();
   }
 
+  // Test seam: plants a block's audio-thread RT failure flag exactly the way
+  // processBlock's engine-throw catch path does (loaded=false, flag set,
+  // revision bumped). A unit test can't make an engine throw on demand, but
+  // the getChainState drain's retryable-state contract can be pinned.
+  void flagBlockRtProcessingFailedForTesting(const std::string& blockId);
+
   // Tuner: enabled by the UI while the tuner screen is visible. Reads the raw
   // (pre-gain, pre-gate) input so gating never starves the pitch detector.
   // Closing the tuner also clears the mute, so the output can't stay silenced
@@ -768,8 +774,13 @@ private:
       would blast the un-processed signal, e.g. a raw amp head with no cab).
       Returns immediately when the block isn't audibly processing or no
       audio callbacks are running (the change is inaudible then anyway).
-      Must be called WITHOUT holding chainMutex. */
-  void requestSwapFadeAndWait(const std::string& blockId, bool muteWetOnly = false);
+      Must be called WITHOUT holding chainMutex. `expectedModelId` (>= 0) is
+      the calling job's model id: when the block's active model has moved
+      past it the job was superseded mid-load, and arming a fade would dip
+      the engine a newer job is applying — so no fade is armed. Returns
+      whether a fade was armed; only the job that armed one may clear it. */
+  bool requestSwapFadeAndWait(const std::string& blockId, bool muteWetOnly = false,
+                              int expectedModelId = -1);
 
   /** Same idea for structural edits that can't be expressed as one block's
       wet fade (reorder, cross-lane move): glide the whole chain output to
@@ -1318,8 +1329,10 @@ private:
 
   // Flip a block's loadFailed flag (with a revision bump) after a background
   // download/prepare failure, so the UI can offer a retry instead of showing
-  // loading dots forever. No-op if the block is gone.
-  void markBlockLoadFailed(const std::string& blockId);
+  // loading dots forever. No-op if the block is gone — or if `modelId` is no
+  // longer the block's active model: a superseded job's failure must never
+  // stomp the newer load that owns the block now.
+  void markBlockLoadFailed(const std::string& blockId, int modelId);
 
   // Chain-domain resampling boundary (see ChainDomain.h).
   // Engaged (non-null) only when the host rate differs from the chain base

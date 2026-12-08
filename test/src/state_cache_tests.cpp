@@ -241,6 +241,95 @@ TEST(StateCacheTest, CachedBytesThatFailToLoadAreDroppedSoRetryRefetches) {
   EXPECT_TRUE(waitForChainLoaded(proc));
 }
 
+// Regression (P1-1): a background load whose fetch failed must never stomp a
+// newer model that loaded successfully in the meantime. markBlockLoadFailed
+// now carries the job's model id and bails when the block has moved on;
+// without the guard the stale failure drops the applied model out of
+// processing (a silent bypass-to-dry) and parks the block on a bogus retry.
+//
+// The ordering is pinned with the swap-fade handshake: one callback makes
+// audio "active" right before the doomed switch, so its failure path arms a
+// bypass fade and parks in requestSwapFadeAndWait's bounded wait (the 250 ms
+// backstop). Inside that window the test switches to a cached model — past
+// the 150 ms audio window, so that load applies without a fade wait of its
+// own — and lets it settle; the stale job's terminal path then runs for
+// sure and must leave the newer model's row untouched.
+TEST(StateCacheTest, StaleFailedFetchDoesNotStompNewerLoadedModel) {
+  ChainTestProcessor proc;
+  proc.prepareToPlay(48000, 512);
+
+  // Local tone: all three models stay seeded from state (200 active, 202
+  // cached for the winning switch); 201 has no bytes and a dead URL, so its
+  // load fails deterministically, no network.
+  auto block = makeIrBlockTree("blk-stale", 5, 200);
+  block.setProperty(
+      "toneJson",
+      "{\"id\":5,\"title\":\"Stale Rig\",\"format\":\"ir\",\"local\":true,"
+      "\"models\":[{\"id\":200,\"name\":\"m200\",\"model_url\":\"https://test.invalid/m200.wav\"},"
+      "{\"id\":201,\"name\":\"m201\",\"model_url\":\"https://test.invalid/m201.wav\"},"
+      "{\"id\":202,\"name\":\"m202\",\"model_url\":\"https://test.invalid/m202.wav\"}]}",
+      nullptr);
+  appendCachedModel(block, 202, "cab-ir-test.wav");
+  proc.restoreFromTree(monoSnapshot(block));
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  // One callback: isAudioActive() now holds for 150 ms, which is what parks
+  // the doomed job's failure path in the fade wait (the test orders below).
+  processStereo(proc, std::vector<float>(512, 0.0f));
+
+  // Doomed job: uncached model with a dead file:// URL → fetch fails →
+  // markBlockLoadFailed(201).
+  ASSERT_TRUE(
+      proc.switchModel("blk-stale", 201, makeModelVar(201, "dead", deadLocalUrl(".wav"))));
+
+  // Past the 150 ms audio window but inside the 250 ms fade-wait backstop:
+  // the cached switch applies without a fade wait of its own.
+  juce::Thread::sleep(200);
+  ASSERT_TRUE(proc.switchModel("blk-stale", 202,
+                               makeModelVar(202, "m202", "https://test.invalid/m202.wav")));
+  ASSERT_TRUE(waitForBlock(proc, "blk-stale", [](const juce::var& b) {
+    return static_cast<int>(b["activeModelId"]) == 202 && static_cast<bool>(b["loaded"]) &&
+           !static_cast<bool>(b["modelLoading"]) && !static_cast<bool>(b["loadFailed"]);
+  }));
+
+  // The stale job's terminal path has run for sure by now (its wait ended at
+  // the deadline, well inside this sleep). It must not have touched the row.
+  juce::Thread::sleep(500);
+  const juce::var row = chainStateBlock(proc, "blk-stale");
+  ASSERT_TRUE(row.isObject());
+  EXPECT_EQ(static_cast<int>(row["activeModelId"]), 202);
+  EXPECT_TRUE(static_cast<bool>(row["loaded"])) << "stale failure stomped the newer model";
+  EXPECT_FALSE(static_cast<bool>(row["loadFailed"])) << "stale failure armed a bogus retry";
+}
+
+// Regression (P2-2): an audio-thread processing failure must surface as the
+// retryable state, not a permanent spinner. The RT path drops the block
+// (loaded=false) and flags rtProcessingFailed; the getChainState drain now
+// turns that flag into loadFailed — which is what the UI's busy test
+// (modelLoading || !loaded && !loadFailed, BlockCard.h) and retryModelLoad
+// (requires loadFailed) both key off. Before the drain set the flag, the
+// card spun forever and Retry never unlocked.
+TEST(StateCacheTest, RtProcessingFailureDrainsToRetryableState) {
+  ChainTestProcessor proc;
+  auto block = makeIrBlockTree("blk-rt", 6, 300);
+  proc.restoreFromTree(monoSnapshot(block));
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  // Plant the RT failure flag the way processBlock's engine-throw catch
+  // path does (no engine throws on demand in a unit test; see the seam).
+  proc.flagBlockRtProcessingFailedForTesting("blk-rt");
+
+  EXPECT_TRUE(waitForBlock(proc, "blk-rt", [](const juce::var& b) {
+    return static_cast<bool>(b["loadFailed"]) && !static_cast<bool>(b["modelLoading"]) &&
+           !static_cast<bool>(b["loaded"]);
+  })) << "RT failure must drain into loadFailed (retryable), not busy-forever";
+
+  // The state it unlocks: Retry re-queues the load and it settles
+  // (cache-first, no network).
+  ASSERT_TRUE(proc.retryModelLoad("blk-rt"));
+  EXPECT_TRUE(waitForChainLoaded(proc));
+}
+
 }  // namespace
 
 

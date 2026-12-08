@@ -1158,24 +1158,33 @@ TONE3000Processor::PreparedBlockModel TONE3000Processor::prepareBlockModelOffThr
   return out;
 }
 
-void TONE3000Processor::requestSwapFadeAndWait(const std::string& blockId, bool muteWetOnly) {
+bool TONE3000Processor::requestSwapFadeAndWait(const std::string& blockId, bool muteWetOnly,
+                                               int expectedModelId) {
   // No callbacks running → nothing audible; the change can apply directly
   // (and a click gesture on the message thread shouldn't stall on the
   // timeout below).
   if (!isAudioActive())
-    return;
+    return false;
 
   {
     juce::ScopedLock lock(chainMutex);
     ChainBlock* block = findBlockById(blockId);
     if (block == nullptr)
-      return;
+      return false;
+    // A job superseded while it loaded must not arm a fade over the newer
+    // job's block state: the mute would dip the engine the user just
+    // applied. The newer job owns the fade handshake now.
+    if (expectedModelId >= 0 && block->activeModelId != expectedModelId) {
+      DBG("requestSwapFadeAndWait: block " << blockId << " superseded mid-load (active "
+          << block->activeModelId << " != " << expectedModelId << "); no fade armed");
+      return false;
+    }
     // Nothing audible to fade: fresh block, failed/unloaded block, powered
     // off, or no engine yet. The change can splice in directly.
     const bool audible = block->loaded && block->enabled &&
                          (block->namEngine != nullptr || block->convolverMono != nullptr);
     if (!audible)
-      return;
+      return false;
     block->swapMuteWet.store(muteWetOnly);
     block->swapFadeDone.store(false);
     block->swapFadePending.store(true);
@@ -1191,8 +1200,9 @@ void TONE3000Processor::requestSwapFadeAndWait(const std::string& blockId, bool 
     juce::ScopedLock lock(chainMutex);
     ChainBlock* block = findBlockById(blockId);
     if (block == nullptr || block->swapFadeDone.load())
-      return;
+      return true;
   }
+  return true;
 }
 
 void TONE3000Processor::requestChainEditFadeAndWait() {
