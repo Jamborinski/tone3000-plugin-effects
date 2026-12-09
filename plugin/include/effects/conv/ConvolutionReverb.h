@@ -398,11 +398,12 @@ class ConvolutionReverb {
     // Present only when the IR was split into (conv uniform head) + (tail).
     bool longIr = false;
     std::unique_ptr<BudgetConvolver> tail;
-    // The ACTUAL edited kernel length (outLen) in samples. For the short
-    // path == conv->getCurrentIRSize(); for the long path == head (8192) +
-    // the raw tailLen (NOT the ceiling-padded segments*kFrame). The UI
-    // length readout uses this so long IRs show their true length (7.4 s)
-    // instead of just the head (0.17 s).
+    // The ACTUAL edited kernel length in samples, at the ENGINE rate (post
+    // JUCE resample — the honest basis editedSeconds() divides by rate_).
+    // Short path == conv->getCurrentIRSize(); long path == the resampled
+    // kernel length (head 8192 + tail; NOT the ceiling-padded
+    // segments*kFrame). The UI length readout uses this so long IRs show
+    // their true length (7.4 s) instead of just the head (0.17 s).
     int fullLengthSamples = 0;
   };
 

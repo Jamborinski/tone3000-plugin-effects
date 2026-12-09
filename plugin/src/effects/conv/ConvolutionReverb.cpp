@@ -121,6 +121,42 @@ void processStateConvolverInChunks(
   }
 }
 
+//==============================================================================
+// S1 (long-IR tail resample): resample one channel of the edited kernel from
+// the FILE rate to the ENGINE rate, using EXACTLY the recipe JUCE's
+// Convolution applies internally (juce_Convolution.cpp resampleImpulseResponse:
+// MemoryAudioSource + ResamplingAudioSource over it,
+// finalSize = round(n / (srcRate / destRate))). Resampling the WHOLE kernel
+// with the same filter before the head/tail split keeps the head's character
+// identical to JUCE-resampling it (the head path is unchanged) and makes
+// head and tail continuous — the tail then honours BudgetConvolver's
+// "already re-sampled to the engine rate" contract instead of playing at
+// the wrong speed/pitch whenever fileRate != rate_.
+void resampleKernelChannel(std::vector<float>& ch, double srcRate,
+                           double destRate) {
+  if (ch.empty() || juce::approximatelyEqual(srcRate, destRate))
+    return;
+  const int n = static_cast<int>(ch.size());
+  juce::AudioBuffer<float> original(1, n);
+  original.copyFrom(0, 0, ch.data(), n);
+
+  juce::MemoryAudioSource memorySource(original, false);
+  juce::ResamplingAudioSource resamplingSource(&memorySource, false, 1);
+  const double factorReading = srcRate / destRate;
+  const int finalSize =
+      juce::roundToInt(juce::jmax(1.0, n / factorReading));
+  resamplingSource.setResamplingRatio(factorReading);
+  resamplingSource.prepareToPlay(finalSize, srcRate);
+
+  juce::AudioBuffer<float> result(1, finalSize);
+  resamplingSource.getNextAudioBlock(
+      juce::AudioSourceChannelInfo(&result, 0, finalSize));
+
+  ch.resize(static_cast<size_t>(finalSize));
+  std::copy(result.getReadPointer(0), result.getReadPointer(0) + finalSize,
+            ch.begin());
+}
+
 } // namespace
 
 void RebuildSettleTimer::timerCallback() {
@@ -285,50 +321,79 @@ std::shared_ptr<ConvolutionReverb::State> ConvolutionReverb::makeEditedState() {
   // modes, so a swap between the short and the long engine never changes it.
   auto preview =
       makeKernelPreview(eL, eR, irCh >= 2 ? 2 : 1, rate_, outLen);
-  const bool useTail =
+  const bool longCandidate =
       static_cast<double>(outLen) / fileRate > kShortIrMaxSeconds &&
       outLen > kNonUniformHeadSamples;
+
+  // S1: the split engine consumes the kernel in two pieces. JUCE resamples
+  // the HEAD internally (loadImpulseResponse gets the file rate), but
+  // BudgetConvolver's contract is that the TAIL is "already re-sampled to
+  // the engine rate" — a raw file-rate tail played at the wrong speed/pitch
+  // for any fileRate != rate_ and stepped against the resampled head. So
+  // resample the WHOLE edited kernel to rate_ BEFORE the split (JUCE's own
+  // resampleImpulseResponse recipe): both halves are then engine-rate and
+  // continuous, and normalisation happens once, POST-resample — the JUCE
+  // Normalise::yes order (resample, then calculateNormalisationFactor over
+  // the resampled samples).
+  std::vector<float> rL, rR; // engine-rate kernel copies (S1)
+  const bool resampled =
+      longCandidate && !juce::approximatelyEqual(fileRate, rate_);
+  if (resampled) {
+    rL = eL;
+    rR = eR;
+    resampleKernelChannel(rL, fileRate, rate_);
+    resampleKernelChannel(rR, fileRate, rate_);
+  }
+  const int engLen = resampled ? static_cast<int>(rL.size()) : outLen;
+  // Degenerate guard: a resampled kernel that collapsed to <= headN (only
+  // reachable through rounding at the 1.0 s boundary) falls back to the
+  // short branch, which hands the file-rate kernel to JUCE wholesale (JUCE
+  // resamples + normalises it correctly there).
+  const bool useTail = longCandidate && engLen > kNonUniformHeadSamples;
 
   std::unique_ptr<juce::dsp::Convolution> conv;
   std::unique_ptr<BudgetConvolver> tail;
   if (useTail) {
-    // 4a. Long IR -> the longtail-conv-cost.md schedule: a plain uniform
-    //     engine holds the first kNonUniformHeadSamples taps (no delay,
-    //     same as JUCE's NonUniform head), and a spread-OLA tail engine
-    //     holds the rest (its boundary spike, one old product per call,
-    //     flat per-block cost). JUCE's NonUniform normalises the WHOLE IR
-    //     with 0.125/sqrt(max ch sum2); we apply that exact factor before
-    //     splitting, then load both engines Normalise::no so the sum of the
-    //     two engines is audibly bit-compatible with the old NonUniform.
+    // The engine-rate kernel (S1): the resampled copies when the rates
+    // differed, else the file-rate edited kernel itself.
+    std::vector<float>& engL = resampled ? rL : eL;
+    std::vector<float>& engR = resampled ? rR : eR;
+
     const int headN = kNonUniformHeadSamples;
+    // Normalise the WHOLE engine-rate kernel with the JUCE NonUniform law
+    // 0.125/sqrt(max ch sum2), POST-resample (S1): the peak that sets the
+    // factor is the resampled peak, matching JUCE's Normalise::yes order.
     double sL = 0.0, sR = 0.0;
-    for (int i = 0; i < outLen; ++i) {
-      sL += static_cast<double>(eL[i]) * eL[i];
+    for (int i = 0; i < engLen; ++i) {
+      sL += static_cast<double>(engL[i]) * engL[i];
       if (irCh >= 2)
-        sR += static_cast<double>(eR[i]) * eR[i];
+        sR += static_cast<double>(engR[i]) * engR[i];
     }
     const double maxS = (irCh >= 2) ? std::max(sL, sR) : sL;
     const float f = (maxS < 1e-8) ? 1.0f
                                  : static_cast<float>(0.125 / std::sqrt(maxS));
-    for (int i = 0; i < outLen; ++i) {
-      eL[i] *= f;
+    for (int i = 0; i < engLen; ++i) {
+      engL[i] *= f;
       if (irCh >= 2)
-        eR[i] *= f;
+        engR[i] *= f;
     }
 
     juce::AudioBuffer<float> hBuf(irCh, headN);
-    hBuf.copyFrom(0, 0, eL.data(), headN);
+    hBuf.copyFrom(0, 0, engL.data(), headN);
     if (irCh >= 2)
-      hBuf.copyFrom(1, 0, eR.data(), headN);
+      hBuf.copyFrom(1, 0, engR.data(), headN);
     conv = std::make_unique<juce::dsp::Convolution>();
+    // The head is ALREADY engine-rate (S1): pass rate_ so JUCE neither
+    // resamples nor applies a rate-mismatch gain — for matched rates this
+    // is the same call as before (JUCE's approximatelyEqual short-circuit).
     conv->loadImpulseResponse(
-        std::move(hBuf), fileRate,
+        std::move(hBuf), rate_,
         irCh >= 2 ? juce::dsp::Convolution::Stereo::yes
                   : juce::dsp::Convolution::Stereo::no,
         juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
-    const int tailLen = outLen - headN;
-    const float* tL = eL.data() + headN;
-    const float* tR = (irCh >= 2) ? eR.data() + headN : tL;
+    const int tailLen = engLen - headN;
+    const float* tL = engL.data() + headN;
+    const float* tR = (irCh >= 2) ? engR.data() + headN : tL;
     tail = std::make_unique<BudgetConvolver>(tL, tR, irCh, tailLen);
     // The tail carries the same +1-frame OLA latency as an old NonUniform:
     // elapse it with one silence frame. The head stays fresh — a fresh
@@ -364,7 +429,12 @@ std::shared_ptr<ConvolutionReverb::State> ConvolutionReverb::makeEditedState() {
   st->tail = std::move(tail);
   st->blockSize = blockSize;
   st->preview = std::move(preview);
-  st->fullLengthSamples = outLen;
+  // S3: the engine-rate count — the long path is the (post-resample) kernel
+  // length; the short path is what the JUCE engine reports after ITS
+  // internal resample (== outLen when the rates match). editedSeconds()
+  // divides this by rate_, so both readouts are right for mismatched IRs.
+  st->fullLengthSamples =
+      st->longIr ? engLen : st->conv->getCurrentIRSize();
   return st;
 }
 
