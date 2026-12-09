@@ -370,6 +370,23 @@ double taperRevLog(double p, double x) {
   return 1.0 - taperLog(p, 1.0 - x);
 }
 
+// Degenerate-corner guard (see computeCircuit below). In the all-pots-min
+// corner the log tapers collapse the wiper-to-rail pot sections to exactly
+// zero, which makes the ENTIRE numerator polynomial identically zero in some
+// model topologies (a mapping artifact of the model equations: every
+// numerator monomial carries a wiper section; sibling circuits stay finite
+// but attenuated there, -14..-38 dB). computeCircuit detects the all-zero
+// numerator and re-evaluates once with each near-zero pot position floored at
+// kDegeneratePotFloor. The guard fires ONLY at the enumerated degenerate
+// sets (5^3 census x 39 ids), so off-corner results are byte-identical to
+// the raw closed forms.
+
+// Floor for the degenerate-corner guard. A numerics choice, NOT a voicing
+// choice: the anchored corner shape is epsilon-invariant over [1e-6, 0.05]
+// (it converges to the dark-limit shape), and 1e-3 keeps the re-evaluated
+// coefficients well-conditioned.
+constexpr double kDegeneratePotFloor = 1e-3;
+
 '''
 
 
@@ -402,10 +419,41 @@ def main():
         dispatch.append(f'  if (!std::strcmp(id, "{mid}")) {{ out = compute{cname}(bass, mid, treb); return true; }}')
     # Main file: tapers + dispatcher only.
     main_parts = [HEADER]
-    main_parts.append("bool computeCircuit(const char* id, double bass, double mid,\n"
-                      "                    double treb, CircCoeffs& out) {\n")
+    main_parts.append("namespace {\n\n"
+                      "bool dispatchCircuit(const char* id, double bass, double mid,\n"
+                      "                     double treb, CircCoeffs& out) {\n")
     main_parts.extend(dispatch)
-    main_parts.append("  return false;\n}\n")
+    main_parts.append("  return false;\n}\n\n"
+                      "}  // namespace\n\n")
+    main_parts.append(
+        "bool computeCircuit(const char* id, double bass, double mid,\n"
+        "                    double treb, CircCoeffs& out) {\n"
+        "  if (!dispatchCircuit(id, bass, mid, treb, out))\n"
+        "    return false;\n"
+        "  // Degenerate-corner guard (rationale in the header comment above):\n"
+        "  // if the numerator collapsed to all-exactly-zero, floor every pot\n"
+        "  // position below the floor and re-evaluate ONCE. The `< floor` form\n"
+        "  // (not `== 0`) also covers a nonzero-but-tiny pot whose taper still\n"
+        "  // collapses to exactly 0 in floating point. If the re-evaluation is\n"
+        "  // still all-zero (census-proven: no current circuit does), leave it.\n"
+        "  bool numAllZero = true;\n"
+        "  for (int i = 0; i < out.n; ++i) {\n"
+        "    if (out.num[i] != 0.0) {\n"
+        "      numAllZero = false;\n"
+        "      break;\n"
+        "    }\n"
+        "  }\n"
+        "  if (!numAllZero)\n"
+        "    return true;\n"
+        "  if (bass < kDegeneratePotFloor)\n"
+        "    bass = kDegeneratePotFloor;\n"
+        "  if (mid < kDegeneratePotFloor)\n"
+        "    mid = kDegeneratePotFloor;\n"
+        "  if (treb < kDegeneratePotFloor)\n"
+        "    treb = kDegeneratePotFloor;\n"
+        "  dispatchCircuit(id, bass, mid, treb, out);\n"
+        "  return true;\n"
+        "}\n")
     with open(prefix + "AmpHeadAmpCircuits.cpp", "w") as f:
         f.write("\n".join(main_parts))
     print("wrote", prefix + "AmpHeadAmpCircuits.cpp")

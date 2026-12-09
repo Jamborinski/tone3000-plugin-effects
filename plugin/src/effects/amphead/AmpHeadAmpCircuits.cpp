@@ -22,9 +22,28 @@ double taperRevLog(double p, double x) {
   return 1.0 - taperLog(p, 1.0 - x);
 }
 
+// Degenerate-corner guard (see computeCircuit below). In the all-pots-min
+// corner the log tapers collapse the wiper-to-rail pot sections to exactly
+// zero, which makes the ENTIRE numerator polynomial identically zero in some
+// model topologies (a mapping artifact of the model equations: every
+// numerator monomial carries a wiper section; sibling circuits stay finite
+// but attenuated there, -14..-38 dB). computeCircuit detects the all-zero
+// numerator and re-evaluates once with each near-zero pot position floored at
+// kDegeneratePotFloor. The guard fires ONLY at the enumerated degenerate
+// sets (5^3 census x 39 ids), so off-corner results are byte-identical to
+// the raw closed forms.
 
-bool computeCircuit(const char* id, double bass, double mid,
-                    double treb, CircCoeffs& out) {
+// Floor for the degenerate-corner guard. A numerics choice, NOT a voicing
+// choice: the anchored corner shape is epsilon-invariant over [1e-6, 0.05]
+// (it converges to the dark-limit shape), and 1e-3 keeps the re-evaluated
+// coefficients well-conditioned.
+constexpr double kDegeneratePotFloor = 1e-3;
+
+
+namespace {
+
+bool dispatchCircuit(const char* id, double bass, double mid,
+                     double treb, CircCoeffs& out) {
 
   if (!std::strcmp(id, "ftmb")) { out = computeFtmb(bass, mid, treb); return true; }
   if (!std::strcmp(id, "ftb")) { out = computeFtb(bass, mid, treb); return true; }
@@ -66,4 +85,36 @@ bool computeCircuit(const char* id, double bass, double mid,
   if (!std::strcmp(id, "tilt")) { out = computeTilt(bass, mid, treb); return true; }
   if (!std::strcmp(id, "neve")) { out = computeConsole73(bass, mid, treb); return true; }
   return false;
+}
+
+}  // namespace
+
+
+bool computeCircuit(const char* id, double bass, double mid,
+                    double treb, CircCoeffs& out) {
+  if (!dispatchCircuit(id, bass, mid, treb, out))
+    return false;
+  // Degenerate-corner guard (rationale in the header comment above):
+  // if the numerator collapsed to all-exactly-zero, floor every pot
+  // position below the floor and re-evaluate ONCE. The `< floor` form
+  // (not `== 0`) also covers a nonzero-but-tiny pot whose taper still
+  // collapses to exactly 0 in floating point. If the re-evaluation is
+  // still all-zero (census-proven: no current circuit does), leave it.
+  bool numAllZero = true;
+  for (int i = 0; i < out.n; ++i) {
+    if (out.num[i] != 0.0) {
+      numAllZero = false;
+      break;
+    }
+  }
+  if (!numAllZero)
+    return true;
+  if (bass < kDegeneratePotFloor)
+    bass = kDegeneratePotFloor;
+  if (mid < kDegeneratePotFloor)
+    mid = kDegeneratePotFloor;
+  if (treb < kDegeneratePotFloor)
+    treb = kDegeneratePotFloor;
+  dispatchCircuit(id, bass, mid, treb, out);
+  return true;
 }
