@@ -650,6 +650,7 @@ ChainItem parseItem(const juce::var& v) {
   item.ampToneStackStyle = static_cast<int>(num(v["params"], "ampToneStackStyle", 0));
   item.ampToneStackPre = boolean(v["params"], "ampToneStackPre", false);
   item.ampToneStackEnabled = boolean(v["params"], "ampToneStackEnabled", true);
+  item.ampToneStackStatic = boolean(v["params"], "ampToneStackStatic", false);
   item.ampToneStackBass = num(v["params"], "ampToneStackBass", 5.0);
   item.ampToneStackMid = num(v["params"], "ampToneStackMid", 5.0);
   item.ampToneStackTreb = num(v["params"], "ampToneStackTreb", 5.0);

@@ -573,6 +573,7 @@ struct ChainItem {
   int ampToneStackStyle = 0;        // 0..35 (AmpHeadToneStack::kNumStyles)
   bool ampToneStackPre = false;     // true = pre-amp, false = post-amp
   bool ampToneStackEnabled = true;
+  bool ampToneStackStatic = false;  // Fitted/Static voicing mode (circuit styles only)
   double ampToneStackBass = 5.0;    // 0..10 (5 = flat)
   double ampToneStackMid = 5.0;
   double ampToneStackTreb = 5.0;

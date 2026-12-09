@@ -75,6 +75,16 @@ public:
   bool isPre() const { return pre; }
   void setEnabled(bool shouldBeEnabled);
   bool isEnabled() const { return enabled; }
+  // Voicing mode for the circuit styles: Fitted (the default — the exact
+  // noon-relative ratio pipeline above) or Static (the three reduced RBJ
+  // bands from AmpHeadStaticCircuits.h, an intentional approximation of the
+  // Fitted character; see openwiki/systems/amphead-tonestack.md). Generic
+  // (index 0) has no static voicing — the flag is stored but the generic
+  // path ignores it (the UI toggle is hidden there). Mode switches run a
+  // ~20 ms crossfade so they are pop-free. Absent state = Fitted, so every
+  // existing preset keeps its behaviour.
+  void setStaticVoicing(bool shouldBeStatic);
+  bool isStaticVoicing() const { return staticVoicing; }
 
   bool isActive() const { return enabled && (isGeneric(styleIndex) ? anyBandActive : true); }
 
@@ -88,6 +98,9 @@ private:
   void update();
   void updateGeneric();
   void updateCircuit();
+  // Retarget the static voicing bands for the current circuit style + knob
+  // positions (pot law gainDb = (v-5)/5 * maxGainDb). No-op for Generic.
+  void updateStatic();
   void resetState();
   // Capture the currently-running circuit filter (coeffs + live delay-line
   // state) as the crossfade's "old" side, recompute the coefficients for the
@@ -106,6 +119,26 @@ private:
   bool pre{false};
   bool enabled{true};
   double sampleRate{48000.0};
+
+  // Static voicing engine (per-circuit simplified approximation; the table is
+  // generated offline by tools/gen_static_circuits.cpp from each circuit's
+  // closed-form model). Realized like the generic path: per-sample
+  // coefficient lerp toward the targets (anti-pop, amphead::lerpCoefs) +
+  // series TDF2 biquads; unconditionally stable by construction.
+  bool staticVoicing{false};  // absent state = Fitted (preset migration)
+  amphead::Biquad staticLive[kNumBands];
+  amphead::Biquad staticTarget[kNumBands];
+  bool staticBandActive[kNumBands]{false, false, false};
+
+  // Fitted<->Static mode crossfade: the entering engine runs from zeroed
+  // state while the exiting engine keeps its live state; the outputs blend
+  // over ~20 ms with the same smoothstep shape as the circuit crossfade.
+  // Its own progress variables — a knob-move circuit crossfade (`fading` /
+  // fadePos) may be in flight at the same time and the two blends compose.
+  bool modeFading{false};
+  bool modeFadeToStatic{false};  // true = blending circuit -> static
+  double modeFadePos{1.0};
+  double modeFadeRate{0.0};
 
   // Generic 3-band biquad path.
   bool bandActive[kNumBands]{false, false, false};

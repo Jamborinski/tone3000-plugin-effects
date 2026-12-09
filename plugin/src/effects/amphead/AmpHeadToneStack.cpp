@@ -1,7 +1,9 @@
 #include "AmpHeadToneStack.h"
 #include <cmath>
+#include <cstring>
 #include "AmpHeadAmpCircuits.h"
 #include "AmpHeadCircuitMasks.h"
+#include "AmpHeadStaticCircuits.h"
 
 namespace {
 // Bilinear-transform an s-domain transfer function (ascending powers of s)
@@ -547,10 +549,14 @@ void AmpHeadToneStack::prepare(double newSampleRate) {
   for (auto& v : weakKnobGateVerdicts)
     v = WeakKnobGateVerdict{};
   update();
+  updateStatic();
   // Snap the generic biquad coefficients to their targets (no 5 ms ramp-from-
   // flat on startup); subsequent knob moves smooth per-sample in process().
   for (int i = 0; i < kNumBands; ++i)
     bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
+  // Same snap for the static cascade (no ramp-from-stale on startup).
+  for (int i = 0; i < kNumBands; ++i)
+    staticLive[static_cast<size_t>(i)] = staticTarget[static_cast<size_t>(i)];
   resetState();
 }
 
@@ -597,16 +603,18 @@ bool AmpHeadToneStack::setBandGain(int band, float value0to10) {
   // line pumps the slow pole into an audible pop (measured ~10x broadband /
   // ~2x at 1 kHz on the worst circuits). Crossfade old->new instead (the
   // state-carry is preserved inside the old filter, the new one ramps up).
-  // Generic biquad path: low-order, the swap transient is negligible, so a
-  // plain update() is fine. Circuit styles ALWAYS crossfade — including
-  // moves OUT of the RAW dry-at-noon state (iirOrder == 0): the new
-  // filter's zero-state charging transient is blended in by process()'s
-  // smoothstep (the aria lesson, bf3d8991) instead of stepping out of the
-  // dry passthrough.
-  if (!isGeneric(styleIndex))
-    startCircuitCrossfade();
-  else
+  // Static voicing: the reduced bands are low-order biquads — retarget them
+  // and let process()'s per-sample coefficient lerp smooth the move (the
+  // same anti-pop mechanism the generic path uses; a hard swap is never
+  // needed). Generic biquad path: a plain update() is fine.
+  if (!isGeneric(styleIndex)) {
+    if (staticVoicing)
+      updateStatic();
+    else
+      startCircuitCrossfade();
+  } else {
     update();
+  }
   return true;
 }
 
@@ -627,12 +635,27 @@ void AmpHeadToneStack::setStyle(int styleIndexIn) {
   styleIndex = idx;
   const bool nowCircuit = !isGeneric(styleIndex);
   if (wasCircuit && nowCircuit) {
-    startCircuitCrossfade();
+    if (staticVoicing) {
+      // Static voicing: retarget the reduced bands for the new circuit; the
+      // per-sample coefficient lerp in process() smooths the switch (the
+      // same mechanism as knob moves). The DF-II coefficients go stale but
+      // are not running — the next Static->Fitted switch recomputes them.
+      updateStatic();
+    } else {
+      startCircuitCrossfade();
+    }
   } else {
     // Generic <-> circuit: the two paths have different structures (biquad vs
     // IIR), so a simple reset (a small, brief click) is the honest option.
     update();
     resetState();
+    if (staticVoicing && nowCircuit) {
+      // Fresh entry into static voicing: snap the cascade to its targets
+      // (no ramp-from-stale) with zeroed state, like prepare()/restore().
+      updateStatic();
+      for (int i = 0; i < kNumBands; ++i)
+        staticLive[static_cast<size_t>(i)] = staticTarget[static_cast<size_t>(i)];
+    }
   }
 }
 
@@ -648,6 +671,42 @@ void AmpHeadToneStack::setEnabled(bool shouldBeEnabled) {
   enabled = shouldBeEnabled;
 }
 
+void AmpHeadToneStack::setStaticVoicing(bool shouldBeStatic) {
+  if (staticVoicing == shouldBeStatic)
+    return;
+  staticVoicing = shouldBeStatic;
+  if (isGeneric(styleIndex))
+    return;  // Generic ignores the voicing mode (the toggle is hidden there);
+             // the flag rides along for when a circuit style is selected.
+  if (shouldBeStatic) {
+    // Fitted -> Static: the static cascade enters from zeroed state with the
+    // current knobs' targets; the DF-II keeps its live state as the exiting
+    // side of the mode crossfade.
+    updateStatic();
+    for (int i = 0; i < kNumBands; ++i) {
+      staticLive[static_cast<size_t>(i)] = staticTarget[static_cast<size_t>(i)];
+      staticLive[static_cast<size_t>(i)].resetState();
+    }
+  } else {
+    // Static -> Fitted: the DF-II enters from a zeroed line with freshly
+    // recomputed coefficients; the static cascade keeps its live state. Any
+    // knob crossfade in flight is subsumed (the entering DF-II starts clean).
+    update();
+    std::fill(std::begin(wd[0]), std::end(wd[1]), 0.0);
+    for (int k = 0; k < kMaxWeakKnobs; ++k) {
+      std::fill(devWd[0][k], devWd[0][k] + kMaxOrder, 0.0);
+      std::fill(devWd[1][k], devWd[1][k] + kMaxOrder, 0.0);
+    }
+    fading = false;
+    fadePos = 1.0;
+  }
+  modeFadeToStatic = shouldBeStatic;
+  modeFadePos = 0.0;
+  modeFading = true;
+  const double fadeSamples = 0.020 * sampleRate;  // ~20 ms, same as the circuit crossfade
+  modeFadeRate = fadeSamples > 0.0 ? 1.0 / fadeSamples : 1.0;
+}
+
 void AmpHeadToneStack::resetState() {
   for (auto& f : bands)
     f.resetState();
@@ -661,6 +720,12 @@ void AmpHeadToneStack::resetState() {
   }
   fading = false;
   fadePos = 1.0;
+  // Static voicing: zero the cascade state and cancel any mode crossfade
+  // (prepare/restore/enable paths start every engine clean).
+  for (auto& f : staticLive)
+    f.resetState();
+  modeFading = false;
+  modeFadePos = 1.0;
 }
 
 void AmpHeadToneStack::update() {
@@ -695,6 +760,55 @@ void AmpHeadToneStack::updateGeneric() {
     const bool active = std::abs(static_cast<float>(gainDb)) >= 0.05f;
     bandActive[static_cast<size_t>(i)] = active;
     anyBandActive = anyBandActive || active;
+  }
+}
+
+namespace {
+// Map a static-table type code (0 LowShelf, 1 Bell, 2 HighShelf — see
+// AmpHeadStaticCircuits.h) to the runtime RBJ enum.
+amphead::RbjType staticRbjType(uint8_t t) {
+  switch (t) {
+    case 0:
+      return amphead::RbjType::LowShelf;
+    case 2:
+      return amphead::RbjType::HighShelf;
+    default:
+      return amphead::RbjType::Bell;
+  }
+}
+
+// The static band row for a circuit id, or nullptr when the id has no static
+// voicing. The AmpHeadStaticTableTest rollout guards catch table/dropdown
+// drift at build time.
+const t3k::amphead::StaticBandRow* findStaticRow(const char* id) {
+  for (const auto& row : t3k::amphead::kStaticBands)
+    if (std::strcmp(row.id, id) == 0)
+      return &row;
+  return nullptr;
+}
+}  // namespace
+
+void AmpHeadToneStack::updateStatic() {
+  if (isGeneric(styleIndex))
+    return;  // Generic is already the neutral generalized engine.
+  const auto* row = findStaticRow(toneStack(styleIndex).id);
+  if (row == nullptr)
+    return;
+  // Same ~5 ms coefficient-smoothing time constant as the generic path
+  // (anti-pop; the static branch lerps toward these targets per-sample).
+  coefLerp =
+      1.0f - static_cast<float>(std::exp(-1.0 / (0.005 * sampleRate)));
+  for (int i = 0; i < kNumBands; ++i) {
+    const float v = gains[static_cast<size_t>(i)];
+    // Simplified pot law: linear in the knob position, noon = identity.
+    const double gainDb = (v - 5.0f) / 5.0f * row->maxGainDb[i];
+    amphead::makeRbj(staticRbjType(row->type[i]), row->freqHz[i], gainDb,
+                     row->q[i], sampleRate,
+                     staticTarget[static_cast<size_t>(i)]);
+    // Same activity threshold as the generic path (a <0.05 dB band is
+    // inaudible; skipping it keeps the all-noon position an exact passthrough).
+    staticBandActive[static_cast<size_t>(i)] =
+        std::abs(static_cast<float>(gainDb)) >= 0.05f;
   }
 }
 
@@ -945,17 +1059,8 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
   // state) and the new system run in parallel and the outputs are blended
   // old->new; the fade advances once per sample.
   const int order = iirOrder;
-  // Dry passthrough with no crossfade in progress (RAW dry-at-noon, or a
-  // dead filter): the buffer goes out untouched — output == input exactly.
-  if (order <= 0 && !fading)
-    return;
   const double* b = bCoeffs;
   const double* a = aCoeffs;
-  // A fade's old side may itself be dry (oldOrder == 0 — a knob move out of
-  // RAW dry-at-noon): its output is then the passthrough x, and the
-  // smoothstep blend runs x -> new-filter (engage) or old-filter -> x
-  // (disengage into dry, where order == 0 and the new side is passthrough).
-  const bool doFade = fading;
   // Run one DF-II filter on x, updating its delay line d in place, and return
   // the output sample.
   auto runIir = [](double* d, int ord, const double* bb, const double* aa,
@@ -971,56 +1076,133 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
     d[0] = w;
     return y;
   };
+  // One sample of the FITTED system: main ratio + weak-knob deviation
+  // filters, or the passthrough when the new side is dry (order == 0 —
+  // disengage into RAW dry-at-noon). When a knob crossfade is in flight, the
+  // old system (own live state; itself possibly dry — oldOrder == 0, output
+  // then the passthrough x) runs in parallel and the outputs blend old->new
+  // with tBlend. Shared by the circuit branch and the Fitted<->Static mode
+  // crossfade, where the DF-II is one of the two engines.
+  auto runFitted = [&](double x, int ch, double tBlend) -> double {
+    double yNew = x;
+    if (order > 0) {
+      yNew = runIir(wd[static_cast<size_t>(ch)], order, b, a, x);
+      for (int k = 0; k < numDev; ++k)
+        yNew += devGain[k] *
+                runIir(devWd[static_cast<size_t>(ch)][k], devOrder[k], devB[k],
+                       devA[k], x);
+    }
+    if (!fading)
+      return yNew;
+    double yOld = x;
+    if (oldOrder > 0) {
+      yOld = runIir(oldWd[static_cast<size_t>(ch)], oldOrder, oldB, oldA, x);
+      for (int k = 0; k < oldNumDev; ++k)
+        yOld += oldDevGain[k] *
+                runIir(oldDevWd[static_cast<size_t>(ch)][k], oldDevOrder[k],
+                       oldDevB[k], oldDevA[k], x);
+    }
+    return yOld * (1.0 - tBlend) + yNew * tBlend;
+  };
+  // One sample of the STATIC system: the reduced band cascade (per-channel
+  // state lives inside the Biquads); inactive bands are skipped, so the
+  // all-noon position is exact passthrough.
+  auto runStatic = [&](double x, int ch) -> double {
+    double y = x;
+    for (int band = 0; band < kNumBands; ++band)
+      if (staticBandActive[static_cast<size_t>(band)])
+        y = staticLive[static_cast<size_t>(band)].processSample(
+            static_cast<float>(y), ch);
+    return y;
+  };
+  // Anti-pop coefficient smoothing for the static cascade: once per sample
+  // (both channels share the coefficients), same ~5 ms time constant and
+  // exact-snap lerp as the mechanism the generic path uses.
+  auto lerpStaticCoefs = [&]() {
+    for (int band = 0; band < kNumBands; ++band)
+      amphead::lerpCoefs(staticLive[static_cast<size_t>(band)],
+                         staticTarget[static_cast<size_t>(band)], coefLerp,
+                         amphead::kCoefSnapEps);
+  };
+
+  if (!staticVoicing) {
+    // Fitted circuit path.
+    // Dry passthrough with no crossfade in progress (RAW dry-at-noon, or a
+    // dead filter): the buffer goes out untouched — output == input exactly.
+    if (order <= 0 && !fading)
+      return;
+    const bool doFade = fading;
+    for (int i = 0; i < numSamples; ++i) {
+      // Shaped crossfade: smoothstep instead of a linear ramp (zero slope at
+      // both ends; endpoints map to endpoints, so the non-fade path and the
+      // settled steady state are unchanged). Measured reason: aria bass-max
+      // applies a +26 dB anchor filter (its model carries a genuine -26 dB
+      // notch at 1 kHz that the unity anchor re-pins); the zero-state charging
+      // transient peaks 5.33x inside the first 5 ms and a linear blend at
+      // t=0.243 exposed 1.78x of steady state (pop cap 1.5x). Smoothstep
+      // halves the early blend (t=0.151 at that sample) -> 1.32x, at the same
+      // 20 ms duration — no added latency, output stays continuous.
+      const double tLin = doFade ? fadePos : 1.0;
+      const double t = tLin * tLin * (3.0 - 2.0 * tLin);
+      for (int ch = 0; ch < numChannels; ++ch) {
+        auto* data = buffer.getWritePointer(ch);
+        data[i] = static_cast<float>(runFitted(data[i], ch, t));
+      }
+      if (doFade) {
+        fadePos += fadeRate;
+        if (fadePos >= 1.0) {
+          fadePos = 1.0;
+          fading = false;
+        }
+      }
+    }
+    return;
+  }
+
+  if (!modeFading) {
+    // Static voicing: per-sample coefficient smoothing + the series cascade.
+    for (int i = 0; i < numSamples; ++i) {
+      lerpStaticCoefs();
+      for (int ch = 0; ch < numChannels; ++ch) {
+        auto* data = buffer.getWritePointer(ch);
+        data[i] = static_cast<float>(runStatic(data[i], ch));
+      }
+    }
+    return;
+  }
+
+  // Fitted<->Static mode crossfade: both engines run — the entering one
+  // started from zeroed state in setStaticVoicing (it ramps up from
+  // silence), the exiting one keeps its live state — and the outputs blend
+  // with the same smoothstep shape (t weights the ENTERING side). A knob-move
+  // circuit crossfade may be in flight at the same time; the two blends
+  // compose (runFitted handles the inner one).
+  const bool toStatic = modeFadeToStatic;
   for (int i = 0; i < numSamples; ++i) {
-    // Shaped crossfade: smoothstep instead of a linear ramp (zero slope at
-    // both ends; endpoints map to endpoints, so the non-fade path and the
-    // settled steady state are unchanged). Measured reason: aria bass-max
-    // applies a +26 dB anchor filter (its model carries a genuine -26 dB
-    // notch at 1 kHz that the unity anchor re-pins); the zero-state charging
-    // transient peaks 5.33x inside the first 5 ms and a linear blend at
-    // t=0.243 exposed 1.78x of steady state (pop cap 1.5x). Smoothstep
-    // halves the early blend (t=0.151 at that sample) -> 1.32x, at the same
-    // 20 ms duration — no added latency, output stays continuous.
-    const double tLin = doFade ? fadePos : 1.0;
+    const double tLin = modeFadePos;
     const double t = tLin * tLin * (3.0 - 2.0 * tLin);
+    lerpStaticCoefs();
+    const double knobLin = fading ? fadePos : 1.0;
+    const double tKnob = knobLin * knobLin * (3.0 - 2.0 * knobLin);
     for (int ch = 0; ch < numChannels; ++ch) {
       auto* data = buffer.getWritePointer(ch);
       const double x = data[i];
-      // New system: main ratio + weak-knob deviation filters, or the
-      // passthrough when the new side is dry (order == 0 — disengage into
-      // RAW dry-at-noon).
-      double yNew = x;
-      if (order > 0) {
-        yNew = runIir(wd[static_cast<size_t>(ch)], order, b, a, x);
-        for (int k = 0; k < numDev; ++k)
-          yNew += devGain[k] *
-                  runIir(devWd[static_cast<size_t>(ch)][k], devOrder[k], devB[k],
-                         devA[k], x);
-      }
-      if (doFade) {
-        // Old system, with its own live state (main + deviations), or the
-        // passthrough when the old side was dry (oldOrder == 0 — engage out
-        // of RAW dry-at-noon).
-        double yOld = x;
-        if (oldOrder > 0) {
-          yOld = runIir(oldWd[static_cast<size_t>(ch)], oldOrder, oldB, oldA,
-                        x);
-          for (int k = 0; k < oldNumDev; ++k)
-            yOld += oldDevGain[k] *
-                    runIir(oldDevWd[static_cast<size_t>(ch)][k], oldDevOrder[k],
-                           oldDevB[k], oldDevA[k], x);
-        }
-        data[i] = static_cast<float>(yOld * (1.0 - t) + yNew * t);
-      } else {
-        data[i] = static_cast<float>(yNew);
-      }
+      const double yFit = runFitted(x, ch, tKnob);
+      const double ySt = runStatic(x, ch);
+      data[i] = static_cast<float>(toStatic ? yFit * (1.0 - t) + ySt * t
+                                            : ySt * (1.0 - t) + yFit * t);
     }
-    if (doFade) {
+    if (fading) {
       fadePos += fadeRate;
       if (fadePos >= 1.0) {
         fadePos = 1.0;
         fading = false;
       }
+    }
+    modeFadePos += modeFadeRate;
+    if (modeFadePos >= 1.0) {
+      modeFadePos = 1.0;
+      modeFading = false;
     }
   }
 }
@@ -1030,6 +1212,7 @@ juce::ValueTree AmpHeadToneStack::toValueTree() const {
   tree.setProperty("style", styleIndex, nullptr);
   tree.setProperty("pre", pre, nullptr);
   tree.setProperty("enabled", enabled, nullptr);
+  tree.setProperty("static", staticVoicing, nullptr);
   for (int i = 0; i < kNumBands; ++i)
     tree.setProperty("gain" + juce::String(i), static_cast<double>(gains[static_cast<size_t>(i)]), nullptr);
   return tree;
@@ -1039,20 +1222,26 @@ void AmpHeadToneStack::restoreFromValueTree(const juce::ValueTree& tree) {
   styleIndex = 0;
   pre = false;
   enabled = true;
+  staticVoicing = false;  // absent state = Fitted (preset migration)
   for (int i = 0; i < kNumBands; ++i)
     gains[static_cast<size_t>(i)] = 5.0f;
   if (tree.isValid()) {
     styleIndex = static_cast<int>(tree.getProperty("style", 0));
     pre = static_cast<bool>(tree.getProperty("pre", false));
     enabled = static_cast<bool>(tree.getProperty("enabled", true));
+    staticVoicing = static_cast<bool>(tree.getProperty("static", false));
     for (int i = 0; i < kNumBands; ++i)
       gains[static_cast<size_t>(i)] =
           static_cast<float>(tree.getProperty("gain" + juce::String(i), 5.0));
   }
   update();
+  updateStatic();
   // Snap the generic biquad coefficients to their targets (preset load); knob
   // moves afterwards smooth per-sample in process().
   for (int i = 0; i < kNumBands; ++i)
     bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
+  // Same snap for the static cascade.
+  for (int i = 0; i < kNumBands; ++i)
+    staticLive[static_cast<size_t>(i)] = staticTarget[static_cast<size_t>(i)];
   resetState();
 }
