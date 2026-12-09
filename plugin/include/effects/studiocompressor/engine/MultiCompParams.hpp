@@ -12,8 +12,12 @@
 namespace studiocomp
 {
 
-// FET is FET BLACK and FetBlue FET BLUE (until 2026-10-27 mode 4 was a generic Studio FET); the host labels are in
-// daf-plugin/MultiCompParams.hpp kModes.
+// FET IDENTIFIERS ARE SWAPPED vs the product display names (user-confirmed intent): mode 1 (MultiCompMode::FET,
+// engine voice kFetBlackVoice) displays as "FET BLUE" -- the DIRTIER voice with the 5-position ratio detent; mode 4
+// (MultiCompMode::FetBlue, engine voice kFetBlueVoice) displays as "FET BLACK" -- the CLEANER voice with the
+// 11-position ratio detents. The display names live in StudioCompressor.cpp modeName() (until 2026-10-27 mode 4 was
+// a generic Studio FET). Only the identifiers lag the product naming; renaming them risks wide churn, so the engine
+// keeps its (historical) names and this comment is the mapping of record.
 enum class MultiCompMode : int { Opto = 0, FET, VCA, Bus, FetBlue, StudioVCA, Digital, Multiband };
 enum class DistortionType : int { Off = 0, Soft, Hard, Clip };
 
