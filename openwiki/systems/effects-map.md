@@ -5,7 +5,7 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T21:43:29.279Z
+    at: 2026-12-09T22:11:11.926Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -27,6 +27,8 @@ sources:
     resource: repo://plugin/include/effects/studioreverb/StudioReverb.h
   - id: openwiki-source-ab65d210c0da726dfeee04cc
     resource: repo://plugin/include/effects/timotheos/Timotheos.h
+  - id: openwiki-source-a8540157acb6ebd19a0b793f
+    resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
     resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93

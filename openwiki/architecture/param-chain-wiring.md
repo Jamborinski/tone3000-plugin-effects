@@ -5,12 +5,18 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T21:43:29.279Z
+    at: 2026-12-09T22:11:11.926Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-1525051f7e2a0d83c4f05eaa
+    resource: repo://plugin/include/effects/studiocompressor/ScModeRanges.h
+  - id: openwiki-source-d7453f8d409b0c39705afc9a
+    resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
+  - id: openwiki-source-a8540157acb6ebd19a0b793f
+    resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
     resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
@@ -21,8 +27,14 @@ sources:
     resource: repo://plugin/ui/views/gallery/EffectParams.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-e98c442748e0eb2d6b06ec02
+    resource: repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h
   - id: openwiki-source-fd75a3058aa51eb11f055ab2
     resource: repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h
+  - id: openwiki-source-a9b10161f0531edad6c09d8e
+    resource: repo://test/src/strip_knob_tests.cpp
+  - id: openwiki-source-8989d36d5c041a51b5fe50d9
+    resource: repo://test/src/studio_compressor_tests.cpp
 ---
 
 # Param & chain wiring

@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:11694c2ecd24d53fbf1699088b9344631f8c34d67fc490c863d74be9b0e12f7e",
+  "pageVersion": "sha256:67fb5ce4286ce0922b96a73007a9decf680b5b663a8fb157f945f72270cfa014",
   "claims": [
     {
       "id": "claim_56aef98fbc984e76933e30a94ee2149c",
-      "statement": "Single-source strip spec law: each strip's knob specs, visual order, and tap-slot constants live in ONE spec header consumed by build/value-resync/grey-out/tap-hide (StudioDelayKnobSpecs.h: studioDelayStripSpecs(), studioDelayStripVisualOrder(), kStudioDelayTapSlot0); the bottom-row reset bug lesson: a resync path walking the RAW paramsFor order without the strip's re-seat made bottom-row knobs read/snap wrong values — resync must re-seat through the spec; the Duck-slot constant was removed when Duck went global (specs track live controls only).",
+      "statement": "Single-source strip spec law: each strip's knob specs, visual order, and tap-slot constants live in ONE spec header consumed by build/value-resync/grey-out/tap-hide (StudioDelayKnobSpecs.h: studioDelayStripSpecs(), studioDelayStripVisualOrder(), kStudioDelayTapSlot0); the bottom-row reset bug lesson: a resync path walking the RAW paramsFor order without the strip's re-seat made bottom-row knobs read/snap wrong values — resync must re-seat through the spec; the Duck-slot constant was removed when Duck went global (specs track live controls only). The 2026-12-09 Studio Compressor strip is the second consumer of this law (StudioCompKnobSpecs.h: kStudioCompStripKnobs=18, studioCompStripVisualOrder(), studioCompStripSpecs()), re-seating keyed off the EQ-entry span rather than a positional 'last N' window, with StripGalleryParity as the regression gate.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
+          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
@@ -18,25 +22,37 @@
     },
     {
       "id": "claim_5b502e662f0f4f51b5d63b5055a9f4e1",
-      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 (srStrip band condition must include the effect kind); Studio Chorus 2×7; June Chorus 7×2 (M1/M2 tap toggles); BbdDelay/TapeEcho 6-col; compact 4-col; all via resized() variants; snapshot harness TileShot --dump --size.",
+      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 (srStrip band condition must include the effect kind); Studio Chorus 2×7; June Chorus 7×2 (M1/M2 tap toggles); BbdDelay/TapeEcho 6-col; compact 4-col; Studio Compressor 18-knob 2×9 via StudioCompKnobSpecs with the header mode line carrying the None/Stan/HQ CycleToggle and, when visible, the right-aligned GR meter bar (GR bar starts right of the cycle control; no overlap at 920 px); all via resized() variants; snapshot harness TileShot --dump --size (plus --strip/--gr).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
+          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/GrMeter.h",
+          "version": "repo-file-v1:sha256:d1bb12b18be647fd6d7b3f6f68ff22bc8a303d3692fdecd36c04d99b76ec3492"
         }
       ]
     },
     {
       "id": "claim_1e8315f684f548b288407c1488ac6eb5",
-      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson).",
+      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson). The 2026-12-09 Studio Compressor mode selection additionally pushes the mode's preset voicing (presetForMode bank index 0, after defaultsForMode re-seeds) following the RackReverb/StudioChorus sibling pattern.",
       "evidence": [
         {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
+        },
+        {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
+          "version": "repo-file-v1:sha256:c2c235127bdb7ca2ae7e9429f31d2e37c92857ed9fc447a7e2b68ac0975c12f4"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
         }
       ]
     },
@@ -46,17 +62,21 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
         }
       ]
     },
     {
       "id": "claim_eb0f86d9da4544c0b64ee397b5c72d8a",
-      "statement": "CycleToggle strips ride the node header as hidden children (header row right of the mode bar, y=23 h=22, supply wraps to y=45 h=18 on narrow widths) with hidden-by-default lifecycle per the EchoBoost no-leak precedent; the node mode line reads 'Clip · Supply' routed through the same mirrored swap tables as the gallery tile, and selftest child walks filter by isVisible().",
+      "statement": "CycleToggle strips ride the node header as hidden children (header row right of the mode bar, y=23 h=22, supply wraps to y=45 h=18 on narrow widths) with hidden-by-default lifecycle per the EchoBoost no-leak precedent; the node mode line reads 'Clip · Supply' routed through the same mirrored swap tables as the gallery tile, and selftest child walks filter by isVisible(). The 2026-12-09 Studio Compressor None/Stan/HQ cycle occupies the same header band via its refreshModeLine branch (uniform cells, Stan default, identity writes to studioCompressorLatencyMode), with the GR meter bar right-aligned in the same band and tapA bounds kept inside the header band so the two never overlap.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
+          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
         },
         {
           "resource": "repo://plugin/ui/widgets/CycleToggle.h",
@@ -67,6 +87,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T21:43:29.279Z"
+    "at": "2026-12-09T22:11:11.926Z"
   }
 }

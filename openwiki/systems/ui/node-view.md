@@ -5,16 +5,22 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T21:43:29.279Z
+    at: 2026-12-09T22:11:11.926Z
 sources:
+  - id: openwiki-source-a8540157acb6ebd19a0b793f
+    resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-e98c442748e0eb2d6b06ec02
+    resource: repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h
   - id: openwiki-source-fd75a3058aa51eb11f055ab2
     resource: repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h
   - id: openwiki-source-19dc573516a3d0a6143b2e26
     resource: repo://plugin/ui/widgets/CycleToggle.h
+  - id: openwiki-source-1243cc9274cb003e5c53134c
+    resource: repo://plugin/ui/widgets/GrMeter.h
 ---
 
 # Node View

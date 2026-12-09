@@ -5,12 +5,14 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-09T22:11:11.926Z
 sources:
   - id: openwiki-source-936cc4fa637d2380d48fbca3
     resource: repo://plugin/include/effects/studiocompressor/dsp/SCFilters.hpp
   - id: openwiki-source-d7453f8d409b0c39705afc9a
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
+  - id: openwiki-source-a8540157acb6ebd19a0b793f
+    resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-8989d36d5c041a51b5fe50d9
     resource: repo://test/src/studio_compressor_tests.cpp
 ---

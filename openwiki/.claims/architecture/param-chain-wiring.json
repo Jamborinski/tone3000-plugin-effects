@@ -1,18 +1,26 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:afdcf068b3381dfe1e8a11cbf8335e7cff7f85a2f335bd119abc845efb9bdfb1",
+  "pageVersion": "sha256:c876eb929f6eb9f2348072dac31b42e85a08c40f20dac80a8379d6acfa5f8472",
   "claims": [
     {
       "id": "claim_ff211cb2416d46319a4a3cefe09b3ab4",
-      "statement": "Engine Params are POSITIONAL aggregates: ChainBlock::<effect>Params() funnels in ChainBlock.h must match each engine's Params field order exactly — the mapping is by position, not name, so a mismatched order silently mis-wires every knob; UI faces (EffectParams.cpp gallery tiles and node views) read/write through paramsFor() against the same aggregates.",
+      "statement": "Engine Params are POSITIONAL aggregates: ChainBlock::<effect>Params() funnels in ChainBlock.h must match each engine's Params field order exactly — the mapping is by position, not name, so a mismatched order silently mis-wires every knob. New fields must be APPENDED AT THE END: the 2026-12-09 studioCompressorHighQuality (later retired to a legacy no-op) and studioCompressorLatencyMode were appended as the last two positions and verified consistent across all seven seams (StudioCompressor::Params, ChainBlock aggregate init, ProcessorChain row/copy/emit, ProcessorState save/load, ChainState parse, Help, strip specs). UI faces (EffectParams.cpp gallery tiles and node views) read/write through paramsFor() against the same aggregates.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f0c4a7ffd1118e693defd6c2007ba941134d1330e6a504ff798806f4e1485cbd"
+          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
+          "version": "repo-file-v1:sha256:444261d8811ee9594e161ad1595595d5116cb54a238bdfa8caab0a46b134eb2c"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:3f8e4a28d0cc7d331d2fb69ee502f8596f9fe2c002c11091374a8b319ef7a59d"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:8e7c818121c7674a3d5c8641522ba426b35c44c76c532d263be623b6412939df"
+          "version": "repo-file-v1:sha256:b7e2a74e59809ac9193df832a59b91b1d894b52bd1cb21d001f807c6116225c4"
         }
       ]
     },
@@ -22,7 +30,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:67f877423acf5f63af6c42b60945b81db42f263bcaa297e5b19c49e024205a35"
+          "version": "repo-file-v1:sha256:180b89a995b87cf48eed028da2e8a360ed99203d3aa752d656908cc5d8085078"
         }
       ]
     },
@@ -38,39 +46,59 @@
     },
     {
       "id": "claim_63e6525c881441ac95c936aa56605914",
-      "statement": "StudioDelayKnobSpecs.h is the single-source-of-truth pattern for a node strip: one header holds the strip spec, visual order, and slot constants, consumed by the build path, value-resync path, grey-out logic, and tap-hide logic in NodeView.cpp — fixing the bug class where resync walked raw paramsFor() order without the strip's re-seat and drifted values/readouts.",
+      "statement": "StudioDelayKnobSpecs.h established the single-source-of-truth pattern for a node strip: one header holds the strip spec, visual order, and slot constants, consumed by the build path, value-resync path, grey-out logic, and tap-hide logic in NodeView.cpp — fixing the bug class where resync walked raw paramsFor() order without the strip's re-seat and drifted values/readouts. The 2026-12-09 Studio Compressor strip reuses the pattern in StudioCompKnobSpecs.h (18-knob visual slot order), and a strip-parity test (StripGalleryParity in strip_knob_tests.cpp) now fails the suite if any paramsFor() entry is missing from the strip — closing the variant where a 16th paramsFor entry was silently truncated by kMaxKnobs.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
+          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
           "version": "repo-file-v1:sha256:68e9fbbd3ef2e1921ff2770b33a354fa451510cb88965614bd37741d0560ea66"
+        },
+        {
+          "resource": "repo://test/src/strip_knob_tests.cpp",
+          "version": "repo-file-v1:sha256:3d80b8423e34acbce429eb07085bfc9daf265a33b4c8a9924be68ac0c6c6fc8d"
         }
       ]
     },
     {
       "id": "claim_e8cd7b6b2c674b48862450fb4310acf8",
-      "statement": "Knob values in the Params aggregate are normalized 0..1, not physical units; faces convert — e.g. Studio Delay's modRate is 0..1 normalized and mapped through a log law (modRateHz(), 0.05..20 Hz); depth knobs are plain fractions.",
+      "statement": "Knob values in the Params aggregate are normalized 0..1, not physical units; faces convert — e.g. Studio Delay's modRate is 0..1 normalized and mapped through a log law (modRateHz(), 0.05..20 Hz); depth knobs are plain fractions. As of 2026-12-09 the Studio Compressor's per-mode face-to-unit conversion is centralized in ScModeRanges.h (kScModeRanges[8]: Percent/Linear/Log/Detent rows per mode), consumed by BOTH the wrapper setParams and the UI readouts, with an anti-drift test (PresetForModeRangesTableMatchesLegacyMappings) pinning table == legacy mappings float-exact.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
           "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/ScModeRanges.h",
+          "version": "repo-file-v1:sha256:6db98bc13491beeb4b759215089af22e63105ae8bcc6aa9794ea01df9c1cefd0"
+        },
+        {
+          "resource": "repo://test/src/studio_compressor_tests.cpp",
+          "version": "repo-file-v1:sha256:307d782bfabeaccbe17d2c8b520e7158dc3207acebe2d5d12b7cfe6c67268f21"
         }
       ]
     },
     {
       "id": "claim_d45ea89768b5403b9e500d0af6d40723",
-      "statement": "Discrete cycle params get five-point plumbing — ChainBlock slot + funnel, ProcessorChain row/copy/setProperty/whitelist/discrete clamp, ProcessorState save/load with first-stop default for projects saved before the param existed, ChainState UI binding, and an engine-side scale that is factor-exactly-1 at the first stop so default renders stay bit-identical (reference: Timotheos supply 9V/12V/18V, Timotheos.cpp rail scaling).",
+      "statement": "Discrete cycle params get five-point plumbing — ChainBlock slot + funnel, ProcessorChain row/copy/setProperty/whitelist/discrete clamp, ProcessorState save/load, ChainState UI binding, and engine-side semantics that keep default renders stable. Reference variants: Timotheos supply 9V/12V/18V uses a first-stop default (factor-exactly-1 at stop 0 so pre-param projects load bit-identically); the 2026-12-09 studioCompressorLatencyMode (three-state None/Stan/HQ cycle, default Stan) uses the same plumbing but appends the field LAST with a tolerant load (missing or out-of-range ⇒ Stan) because the param is new and had never shipped.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:4adee130bdc2cf01b8af69b555e2df8c800050f8c3edf05598ad8abe3477ce68"
+          "version": "repo-file-v1:sha256:3f8e4a28d0cc7d331d2fb69ee502f8596f9fe2c002c11091374a8b319ef7a59d"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:67f877423acf5f63af6c42b60945b81db42f263bcaa297e5b19c49e024205a35"
+          "version": "repo-file-v1:sha256:180b89a995b87cf48eed028da2e8a360ed99203d3aa752d656908cc5d8085078"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
         },
         {
           "resource": "repo://plugin/src/effects/timotheos/Timotheos.cpp",
@@ -81,6 +109,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T21:43:29.279Z"
+    "at": "2026-12-09T22:11:11.926Z"
   }
 }

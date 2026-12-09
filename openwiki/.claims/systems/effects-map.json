@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:418eb2f3fecc215f7ce9fc9b3720e3b3203101e6c27f115f33989926f3a65483",
+  "pageVersion": "sha256:82546285545b9509720984a6bf795dcfee5e565ef177c84cffd064c7c6212254",
   "claims": [
     {
       "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f0c4a7ffd1118e693defd6c2007ba941134d1330e6a504ff798806f4e1485cbd"
+          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
         },
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
@@ -32,7 +32,7 @@
     },
     {
       "id": "claim_1a611f277b86420cab7a0d6f2fa6d2d6",
-      "statement": "Compression family: Compressor (effects/compressor/, the five-law generic host) and FetCompressor (fetcompressor/, standalone) map to the compressor page; StudioCompressor (studiocompressor/, the eight-character multi-comp engine) maps to the studio-compressor page.",
+      "statement": "Compression family: Compressor (effects/compressor/, the five-law generic host) and FetCompressor (fetcompressor/, standalone) map to the compressor page; StudioCompressor (studiocompressor/, the eight-character multi-comp engine) maps to the studio-compressor page. As of 2026-12-09 the Studio Compressor entry additionally carries the None/Stan/HQ latency cycle (Stan default), tile + node-strip GR metering, and the guitar-named per-mode preset bank.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/compressor/Compressor.h",
@@ -40,7 +40,11 @@
         },
         {
           "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+          "version": "repo-file-v1:sha256:444261d8811ee9594e161ad1595595d5116cb54a238bdfa8caab0a46b134eb2c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
         }
       ]
     },
@@ -50,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f0c4a7ffd1118e693defd6c2007ba941134d1330e6a504ff798806f4e1485cbd"
+          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
         },
         {
           "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
@@ -68,7 +72,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
         }
       ]
     },
@@ -78,7 +82,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:f0c4a7ffd1118e693defd6c2007ba941134d1330e6a504ff798806f4e1485cbd"
+          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
         },
         {
           "resource": "repo://plugin/include/effects/imperator/Imperator.h",
@@ -96,11 +100,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
+          "version": "repo-file-v1:sha256:c2c235127bdb7ca2ae7e9429f31d2e37c92857ed9fc447a7e2b68ac0975c12f4"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:85ecd753a8fc7b5be96890d455038821954b3c789f63a1cd4f40fc012f55eb94"
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
         }
       ]
     },
@@ -121,6 +125,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T21:43:29.279Z"
+    "at": "2026-12-09T22:11:11.926Z"
   }
 }

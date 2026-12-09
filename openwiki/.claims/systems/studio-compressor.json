@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:daa06cf9b77dc3788802d6a546fb4216eda10d1f4d12c66296afa6bab5966a20",
+  "pageVersion": "sha256:13e186eef8b7015c31994ec273dbe47b93130e7c85d346b64d3c215a5c30c672",
   "claims": [
     {
       "id": "claim_eab7c763316f4c038ee7364375d1974e",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+          "version": "repo-file-v1:sha256:444261d8811ee9594e161ad1595595d5116cb54a238bdfa8caab0a46b134eb2c"
         },
         {
           "resource": "repo://plugin/include/effects/studiocompressor/dsp/SCFilters.hpp",
@@ -18,31 +18,39 @@
     },
     {
       "id": "claim_557894f714bd4dd59ef77271d8f31388",
-      "statement": "Sag law: droopDb = kSagMaxDb(3.0)·sag·clamp(grDb/kSagOnsetGrDb(12.0),0,1), applied post-trim pre-postEq, GR from in/out followers with inLevel captured BEFORE the in-place processBlock; Sag replaces Drive in the UI; sidechain is HP 20-500 Hz detector-only; 3-band post-EQ (shelf 30-400 / peak 200Hz-5kHz Q0.5-4 / shelf 2-16k, ±12 dB) with noon bypass; 45 TESTs (33+11+1).",
+      "statement": "Sag law: droopDb = kSagMaxDb(3.0)·sag·clamp(grDb/kSagOnsetGrDb(12.0),0,1), applied post-trim pre-postEq, GR from in/out followers with inLevel captured BEFORE the in-place processBlock; the per-sample pow()/log10f evaluation was replaced 2026-12-09 by a 1024-point dB→linear lookup table (law and clamps unchanged). Sag replaces Drive in the UI; sidechain is HP 20-500 Hz detector-only; 3-band post-EQ (shelf 30-400 / peak 200Hz-5kHz Q0.5-4 / shelf 2-16k, ±12 dB) with noon bypass. The compressor test roster has grown past the old 45: studio_compressor_tests.cpp now carries GainReductionMeterExposure, the preset-bank gates, OptoAttackReleaseTimeConstants, HighQualityLatencyReported, HighQualityPathMatchesPreRedesignRefs, NonePathMatchesPreStanRefs and LatencyModeCycleReportedLatency on top of the original suites (probe 11 + level 1), plus StripGalleryParity gates in strip_knob_tests.cpp.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+          "version": "repo-file-v1:sha256:444261d8811ee9594e161ad1595595d5116cb54a238bdfa8caab0a46b134eb2c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
         },
         {
           "resource": "repo://test/src/studio_compressor_tests.cpp",
-          "version": "repo-file-v1:sha256:818a6984325ed2e6ccc8dbf130acbc92df251bca6f8a22ee5aaa47fac1ddbddb"
+          "version": "repo-file-v1:sha256:307d782bfabeaccbe17d2c8b520e7158dc3207acebe2d5d12b7cfe6c67268f21"
         }
       ]
     },
     {
       "id": "claim_ee056ff09813424283542348f324700d",
-      "statement": "kModeTrimDb per-mode output normalization {OPTO −11.80, FET BLACK +23.80, VCA +6.64, BUS −5.16, FET BLUE +11.69, STUDIO VCA +3.05, DIGITAL +9.75, MULTIBAND +6.38} — post-engine pre-postEq, smoothed; post-trim spread across modes < 0.2 dB.",
+      "statement": "kModeTrimDb per-mode output normalization, keyed by mode index with DISPLAY names per modeName(): {0 OPTO −11.80, 1 FET BLUE +23.80, 2 VCA +6.64, 3 BUS −5.16, 4 FET BLACK +11.69, 5 STUDIO VCA +3.05, 6 DIGITAL +9.75, 7 PARALLEL +6.38} — post-engine pre-postEq, smoothed 50 ms; post-trim spread across modes < 0.2 dB. (A prior wiki revision had the index-1/index-4 names swapped; the 2026-12-09 naming reconciliation records the mapping of record: engine identifier FET = mode 1 displays FET BLUE = the DIRTIER 5-detent voice, engine FetBlue = mode 4 displays FET BLACK = the CLEANER 11-detent voice.)",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/studiocompressor/StudioCompressor.h",
-          "version": "repo-file-v1:sha256:7721412032f63b8a6570ffb16f149f8766afaf587c1117c1592786930280ddb4"
+          "version": "repo-file-v1:sha256:444261d8811ee9594e161ad1595595d5116cb54a238bdfa8caab0a46b134eb2c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
+          "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-09T22:11:11.926Z"
   }
 }

@@ -109,4 +109,10 @@
 - **`git log -S 'name'` finds commits that changed a string's OCCURRENCE COUNT** (e.g. a test's introduction), not body edits — to find the commit that changed a test/function body use `git log -G 'regex'` or `git log --oneline -- <file>`.
 - **Cross-verify across parallel lanes:** have a second lane execute/review the first lane's code before acceptance — lanes that run each other's code catch bugs the author misses (2026-12-08: the Static pot-law worker running the combined tree caught the corner-fix worker's failing test — a `const char*` pointer-equality comparison in findStyle that must be `std::strcmp`).
 
-See .pi/lessons.md for 138 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+## Session lessons (2026-12-09 studio-compressor latency wave)
+- **Fence concurrent workers by file ownership + per-wave build dirs:** parallel workers sharing this repo each get an exclusive set of files to edit AND their own `build-<wave>/` dir (`build-*/` is gitignored) — overlapping write ownership clobbers uncommitted work that commit pathspecs never catch.
+- **Pin behavior changes with frozen references from git history** (None-pin / HQ-freeze): capture golden renders/tiles at the pre-change commit and diff the new code against them — never trust code-path reasoning about which latency modes a change touches.
+- **Budget-conditional features stop-and-report:** when the latency/CPU budget cannot be met (e.g. Stan's AA wraps), stop and report — never silently degrade quality or silently overrun the budget.
+- **Verify documented artifact expectations against the real artifact:** a stale size/count (the 41-43 MB exe range vs the real ~19-20 MB) turns correct builds into false failures — re-measure and fix the doc before using it as a verification target.
+
+See .pi/lessons.md for 153 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.

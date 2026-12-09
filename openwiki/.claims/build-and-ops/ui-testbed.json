@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:efe2ac57aba79ab8b988283ed1f04934ab36a99df71863f790bd561ef65c541b",
+  "pageVersion": "sha256:4235c62bfe089eb70a25adeed32dad4a1c242d52cb9ed103edf3ecf32b0e4338",
   "claims": [
     {
       "id": "claim_c3b7e95e0c3a4876aa0388c221d7a786",
-      "statement": "UiTestbed renders the real PluginRoot on a fixture-driven MockBackend/MockSession with modes --scenario (load a seeded scenario), --selftest (headless assertions, ctest-integrated via T3K_BUILD_UI_TESTBED=ON), --capture (2x PNGs), --compare (diff two captures), --bench (frame time); green DspTests does NOT prove the UI links or renders — the testbed is the GUI acceptance path.",
+      "statement": "UiTestbed renders the real PluginRoot on a fixture-driven MockBackend/MockSession with modes --scenario (load a seeded scenario), --selftest (headless assertions, ctest-integrated via T3K_BUILD_UI_TESTBED=ON), --capture (2x PNGs), --compare (diff two captures), --bench (frame time); TileShot additionally exposes --tile/--strip gallery and node-strip captures plus --gr <dB> to freeze the Studio Compressor meter state (0 = rest) for deterministic meter shots. Green DspTests does NOT prove the UI links or renders — the testbed is the GUI acceptance path.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/CMakeLists.txt",
@@ -12,7 +12,11 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+          "version": "repo-file-v1:sha256:eb11fd6404a10a4b8df8871cff4030443a2b2d064bda8bdbd20d910f93b7b599"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/TileShot.cpp",
+          "version": "repo-file-v1:sha256:ad419a75cf6ec9b72f247fcee4d8eb05c024a42f73b9640e064fb0c27650ed94"
         }
       ]
     },
@@ -22,7 +26,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+          "version": "repo-file-v1:sha256:eb11fd6404a10a4b8df8871cff4030443a2b2d064bda8bdbd20d910f93b7b599"
         }
       ]
     },
@@ -32,33 +36,49 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/fixtures/scenarios.json",
-          "version": "repo-file-v1:sha256:1e3309c05ebfcf25424c2b1fa6d1b1dbffcbfe2976878cb92c6208d7494c9947"
+          "version": "repo-file-v1:sha256:0db6791e243b00690594537fefd09abd1c9ceb30cd2fd10801a3017f8b1a691f"
         }
       ]
     },
     {
       "id": "claim_3ec75a0158a840bc8ce8c4c164953615",
-      "statement": "TileShot captures node-strip/gallery snapshots for visual review (--dump --size produces strip captures, used for the Studio Delay resize wave's before/after PNGs); the nam.png/nam-shift.png goldens are stale/parked needing human re-approval (CI does not check them); TileShot --strip teardown double-frees — pre-existing cosmetic exit-code noise, not a test failure.",
+      "statement": "TileShot captures node-strip/gallery snapshots for visual review (--dump --size produces strip captures, used for before/after PNGs); the nam.png/nam-shift.png goldens are stale/parked needing human re-approval (CI does not check them); TileShot --strip teardown double-frees — pre-existing cosmetic exit-code noise, not a test failure (re-confirmed 2026-12-09 on an unmodified echoBoost strip). As of 2026-12-09 the studioComp/studioComp-shift goldens EXIST as first approved baselines (448x448 @2x, GR meter + adaptive knob-label fit included); crowded-tile label intersection is fixed by the adaptive per-row label step-down in EffectTile (golden-neutral: 19/20 other tiles byte-identical with vs without the fix).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/TileShot.cpp",
-          "version": "repo-file-v1:sha256:c7213d26542a967d615b2cf6d093196f5582f539a335d2a668dd67c7ba9c982c"
+          "version": "repo-file-v1:sha256:ad419a75cf6ec9b72f247fcee4d8eb05c024a42f73b9640e064fb0c27650ed94"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/goldens/studioComp-shift.png",
+          "version": "repo-file-v1:sha256:597334daf997c4fddca4a5b68415b045e060501ea7ccd31f669c07ffe49f2106"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/goldens/studioComp.png",
+          "version": "repo-file-v1:sha256:69710ead21e4070bcf3396fc007cedd714c4132511f7ef84537a0a17862cb228"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
+          "version": "repo-file-v1:sha256:c2c235127bdb7ca2ae7e9429f31d2e37c92857ed9fc447a7e2b68ac0975c12f4"
         }
       ]
     },
     {
       "id": "claim_a19e6643d3c64680b8407155e2e22a80",
-      "statement": "CycleToggle strip e2e tests assert a five-link chain per click — real mouse click + pump, stored value (with wrap), mode-line text, offscreen yellow-paint pixel probe, and cross-view tile resync — and every strip child walk filters by isVisible() because strips ride as hidden children on the node strip.",
+      "statement": "CycleToggle strip e2e tests assert a five-link chain per click — real mouse click + pump, stored value (with wrap), mode-line text, offscreen yellow-paint pixel probe, and cross-view tile resync — and every strip child walk filters by isVisible() because strips ride as hidden children on the node strip. The 2026-12-09 Studio Compressor None/Stan/HQ cycle selftest follows the same contract (three uniform cells, Stan default, identity writes to studioCompressorLatencyMode, click-cycle Stan→HQ→None→Stan with persistence, 14/14).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+          "version": "repo-file-v1:sha256:eb11fd6404a10a4b8df8871cff4030443a2b2d064bda8bdbd20d910f93b7b599"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T21:43:29.279Z"
+    "at": "2026-12-09T22:11:11.926Z"
   }
 }

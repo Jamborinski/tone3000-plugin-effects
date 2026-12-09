@@ -5,16 +5,24 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T21:43:29.279Z
+    at: 2026-12-09T22:11:11.926Z
 sources:
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
   - id: openwiki-source-ee975be577fa0d6be4b166f3
     resource: repo://plugin/ui/testbed/fixtures/scenarios.json
+  - id: openwiki-source-ec9e6d18acf30a6dc6637975
+    resource: repo://plugin/ui/testbed/goldens/studioComp-shift.png
+  - id: openwiki-source-f4467a9830efee42b67c6ff9
+    resource: repo://plugin/ui/testbed/goldens/studioComp.png
   - id: openwiki-source-91b4ff9757dfba3f149ba6d5
     resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-ddbfab857e6d7cadc2cf06f7
     resource: repo://plugin/ui/testbed/TileShot.cpp
+  - id: openwiki-source-7fb62e48416333f990bd3d93
+    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
 ---
 
 # UI testbed & snapshot tooling
