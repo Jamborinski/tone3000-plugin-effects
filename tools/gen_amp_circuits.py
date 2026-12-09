@@ -215,7 +215,7 @@ def gen_brownface(mid, path, cname):
     name_counts = Counter(n for n, _, _ in ctrls if n != "RV")
     has_dupes = any(c > 1 for c in name_counts.values())
     tone_idx = 0
-    for (name, taper, reverse) in ctrls:
+    for (name, taper, _) in ctrls:
         if name == "RV":
             continue
         if has_dupes:
@@ -235,11 +235,11 @@ def gen_brownface(mid, path, cname):
             continue
         if s.startswith("//"):
             continue
-        if s.startswith("let {") or s.startswith("const {"):
+        if s.startswith(("let {", "const {")):
             continue  # component destructure (already emitted)
         if "getControlTaperedValues" in s:
             continue
-        if s.startswith("return") or s.startswith("[") or s == "];":
+        if s.startswith(("return", "[")) or s == "];":
             continue
         if s.startswith("let "):
             names = s[4:].rstrip(";").split(",")
@@ -253,7 +253,7 @@ def gen_brownface(mid, path, cname):
             else:
                 out.append(f"  const double {m.group(1)} = {m.group(2)};")
             continue
-        if s.startswith("if (") or s.startswith("} else {") or s == "else {":
+        if s.startswith(("if (", "} else {")) or s == "else {":
             out.append("  " + s)
             continue
         if s == "}":
@@ -290,8 +290,6 @@ def gen_model(mid, path, parent, cname):
     ctrl_names = {n for n, _, _ in ctrls}
     # Destructured pair assignments: NAME: [A, B] -> A = N*t, B = N - A.
     pairs = {nm: (a, b) for nm, a, b in dnames if a is not None}
-    # Single-slot pairs take only the first (proportion) value.
-    single = {nm for nm, a, b in dnames if a is not None and b is None}
 
     out = []
     out.append(f"CircCoeffs compute{cname}(double bass, double mid, double treb) {{")
@@ -392,7 +390,6 @@ constexpr double kDegeneratePotFloor = 1e-3;
 
 def main():
     outdir = sys.argv[1].rsplit("/", 1)
-    base = outdir[1]
     prefix = outdir[0] + "/"
     fams = {
         "AmpHeadAmpCircuitsGen1.cpp":
