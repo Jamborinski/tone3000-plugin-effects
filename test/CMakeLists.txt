@@ -24,6 +24,7 @@ target_sources(DspTests PRIVATE
     src/amphead_knob_tests.cpp
     src/amphead_knob_pop_tests.cpp
     src/amphead_power_tone_tests.cpp
+    src/amphead_static_table_tests.cpp
     src/amphead_tone_direction_tests.cpp
     src/amphead_tone_report.cpp
     src/amp_persist_tests.cpp
@@ -276,6 +277,9 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     # The NAM Amp tone-stack headers (bare-include style, like the other
     # per-effect dirs above).
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/amphead
+    # Generated STATIC-voicing table + circuit masks live in the src tree
+    # (AmpHeadStaticCircuits.h is included bare by the rollout-integrity test).
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/src/effects/amphead
     # KnobScale.h (the UI scale contract tests) needs the ui/core headers.
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/ui/core
     # NodeModel.h includes "model/ChainState.h" from the ui tree root.
