@@ -1088,6 +1088,62 @@ TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   }
 }
 
+// HIGH-QUALITY (classic oversampled, highQuality = 1) path freeze: the
+// per-mode factory-default renders with the oversampler ENABLED must equal
+// the PRE-REDESIGN frozen references bit-for-bit. The refs below are the
+// 8f9a4735-era DefaultVoicingsAreBitIdentical table verbatim (captured
+// before the 2026-12-09 zero-latency redesign, when the oversampled path
+// WAS the default). The redesign re-anchored DefaultVoicingsAreBitIdentical
+// to the new zero-latency (highQuality = 0) defaults; this test pins the
+// other side: the classic path must not drift while the default does
+// (reviewer INFO-3). Mode 7 (PARALLEL/Multiband) is included: its
+// native-rate path never ran an oversampler, so it must render identically
+// with either highQuality setting.
+TEST(StudioCompressorTest, HighQualityPathMatchesPreRedesignRefs) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  const int n = static_cast<int>(in.size());
+  const int idx[8] = {44000, 55000, 66000, 77000, 80000, 84000, 86000, n - 1};
+  struct Ref {
+    double sumAbs;
+    float samples[8];
+  };
+  // Pre-redesign references, verbatim from 8f9a4735's
+  // DefaultVoicingsAreBitIdentical (Debug build, 44.1 kHz, sinePlusNoise2s).
+  const Ref refs[8] = {
+      {8235.1725677697359, {0.138781413f, -0.0402708836f, -0.15722461f, 0.0219832547f,
+                            0.0263510998f, 0.0594115257f, 0.160736948f, 0.0923573449f}},
+      {7274.6685508762221, {0.15763171f, 0.00854460243f, -0.153484136f, -0.102213293f,
+                            -0.067595683f, 0.0728531554f, 0.123925276f, 0.0733392313f}},
+      {8976.7098752467027, {0.197171852f, 0.00668868655f, -0.19645761f, -0.130359828f,
+                            -0.0863707215f, 0.0939202011f, 0.159685686f, 0.0942116231f}},
+      {9040.6566519845655, {0.197484076f, 0.00698170532f, -0.195323408f, -0.128998116f,
+                            -0.0847309828f, 0.0946012884f, 0.161040634f, 0.0945817083f}},
+      {8094.3274101130919, {0.174570546f, 0.00839278568f, -0.174095199f, -0.115401968f,
+                            -0.0762416795f, 0.0839578658f, 0.142900944f, 0.0849954709f}},
+      {15989.907959464754, {0.362627327f, 0.0189456288f, -0.356980056f, -0.237435386f,
+                            -0.147372574f, 0.178545401f, 0.296472579f, 0.16954051f}},
+      {7829.3874882702321, {0.172271535f, 0.00567209953f, -0.173712283f, -0.113204382f,
+                            -0.0719548464f, 0.0822109729f, 0.142220616f, 0.083284989f}},
+      {11399.980760072269, {0.139006838f, -0.225970671f, -0.101921737f, 0.238819703f,
+                            0.410733819f, 0.272536069f, 0.104672983f, -0.0200979616f}},
+  };
+  for (int mode = 0; mode < 8; ++mode) {
+    SCOPED_TRACE("mode " + std::to_string(mode));
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(mode);
+    p.highQuality = 1.0;  // the classic oversampled path
+    d.setParams(p);
+    const auto out = render(d, in);
+    double sumAbs = 0.0;
+    for (float s : out) sumAbs += std::abs(s);
+    EXPECT_DOUBLE_EQ(refs[mode].sumAbs, sumAbs);
+    for (int k = 0; k < 8; ++k)
+      EXPECT_FLOAT_EQ(refs[mode].samples[k], out[static_cast<size_t>(idx[k])]);
+  }
+}
+
 // OPTO ratio (ADDITIVE, 2026-11-28 re-anchored): p.ratio=1.0 (right) is the
 // original opto depth (bit-identical); p.ratio=0.0 (left) is the leveler off.
 // The full 1..20 range must be audible and monotonic: each step adds a
