@@ -38,9 +38,11 @@
 #include "views/gallery/EffectParams.h"
 #include "views/gallery/KernelPlot.h"
 #include "views/nodeview/CabinetKnobSpecs.h"
+#include "views/nodeview/StudioCompKnobSpecs.h"
 #include "views/nodeview/StudioDelayKnobSpecs.h"
 #include "widgets/ContextMenu.h"
 #include "widgets/CycleToggle.h"
+#include "widgets/GrMeter.h"
 #include "widgets/IconButton.h"
 #include "widgets/Knob.h"
 
@@ -734,6 +736,14 @@ public:
     supplyToggle_.setVisible(false);
     addAndMakeVisible(tsModeToggle_);
     tsModeToggle_.setVisible(false);
+    // Studio Compressor face: the GR bar (the gallery tile's GrMeter widget)
+    // rides the header's mode-line free right side; only that kind reveals
+    // it (refreshModeLine's default hide + the studioCompressor branch).
+    // One widget for every selection: setId repoints it at the selected
+    // block's store id.
+    grMeter_ = std::make_unique<GrMeter>(v_.services_.meters, juce::String());
+    addAndMakeVisible(*grMeter_);
+    grMeter_->setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -784,6 +794,7 @@ public:
   CycleToggle& clipToggle() { return clipToggle_; }
   CycleToggle& supplyToggle() { return supplyToggle_; }
   CycleToggle& tsModeToggle() { return tsModeToggle_; }
+  GrMeter& grMeter() { return *grMeter_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -855,6 +866,7 @@ public:
     clipToggle_.setVisible(false);
     supplyToggle_.setVisible(false);
     tsModeToggle_.setVisible(false);
+    grMeter_->setVisible(false);
     repaint();
   }
 
@@ -960,6 +972,10 @@ private:
   // NAM Amp header strip: the Fitted/Static voicing CycleToggle (the
   // tone-stack selector's mode axis; hidden for the Generic style).
   CycleToggle tsModeToggle_;
+  // Studio Compressor face only: the gain-reduction bar (the tile's widget,
+  // fed by MeterStore::blockGrId). Built once, hidden by default; the
+  // refreshModeLine studioCompressor branch repoints + reveals it.
+  std::unique_ptr<GrMeter> grMeter_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -1692,6 +1708,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   st.eqPos().setVisible(false);
   st.settingsExport().setVisible(false);
   st.eqToggle().setVisible(false);
+  // Studio Compressor GR bar: hide by default, the studioCompressor branch
+  // reveals it -- same no-leak rule as the header chrome above.
+  st.grMeter().setVisible(false);
   // The 5 NAM graphic-EQ sliders are owned by rebuildStripKnobs; every
   // non-NAM kind drops them here (the convolution branch used to leak them
   // from a previous NAM strip). NAM keeps them: refreshModeLine runs on
@@ -1813,6 +1832,33 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapeSync().setVisible(false);
   } else if (k == "studioCompressor") {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
+    // The GR bar joins the mode line (the gallery tile's GrMeter widget):
+    // repoint it at THIS block's store id and reveal it -- the only kind
+    // that shows it (the default hide above keeps it off every other face).
+    st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
+    st.grMeter().setVisible(true);
+    // The HQ toggle rides the header row beside the mode bar (the
+    // rackReverb 24k/Vint pattern) -- its UI home (review MAJOR-1): HQ is
+    // paramsFor entry 16, but the strip's 2x9 grid is full at 18 knobs
+    // (kMaxKnobs) and the studioCompFace layout maps rows into two Y-bands
+    // only, so a 19th knob would overlap. The strip's knob table
+    // (studioCompStripSpecs) deliberately excludes it; this button is the
+    // control. Plain "HQ" label + the JUCE toggle-state highlight (the
+    // studioDelay T1-T4 look). This branch runs on the fresh pick AND the
+    // in-place refresh, so the lit state resyncs from the param.
+    juce::TextButton* hq = &st.tapA();
+    hq->setClickingTogglesState(true);
+    hq->setButtonText("HQ");
+    hq->setToggleState(b.studioCompressorHighQuality >= 0.5,
+                       juce::dontSendNotification);
+    hq->setHelpText(help::text(help::Key::studioCompressorHighQuality));
+    hq->onClick = [this, hq]() {
+      services_.chain.setBlockParam(
+          model_.selectedId, juce::String(kStudioCompHeaderToggleParam),
+          hq->getToggleState() ? 1.0 : 0.0);
+    };
+    hq->setVisible(true);
+    st.addAndMakeVisible(*hq);
   } else if (k == "studioChorus") {
     modeLine = StudioChorus::modeName(b.studioChorusMode);
   } else if (k == "uniMod") {
@@ -2416,11 +2462,16 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // branch in layoutStripKnobs handles the 2-row layout.
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "studioCompressor") {
-    // StudioCompressor: 3 trio + 15 effect = 18 knobs in a 2-row strip
-    // (row 1: Mix/In/Out/Thr/Ratio/Atk/Rel/Makeup/Knee, row 2:
-    // Sag/SC HP/LoGain/MidGain/HiGain/LoFreq/MidFreq/MidQ/HiFreq) — the
-    // studioCompFace branch in layoutStripKnobs handles the 2x9 layout. The
-    // internal Mix knob is gone (engine mix hardwired to 100%).
+    // StudioCompressor: 3 trio + 15 effect knobs = 18 in a 2-row strip
+    // (row 1: Mix/In/Out/Thr/Ratio/Atk/Makeup/Rel/Knee, row 2:
+    // Sag/SC HP/Low EQ/Med EQ/Hi EQ/Lo Freq/Mid Freq/Mid Q/Hi Freq —
+    // studioCompStripSpecs() is the single source of that order) — the
+    // studioCompFace branch in layoutStripKnobs handles the 2x9 layout. HQ
+    // (paramsFor entry 16) is NOT a strip knob: it rides the header row as
+    // a toggle button (refreshModeLine, the rackReverb 24k/Vint pattern) —
+    // the 2x9 face has two Y-bands only, so a 19th knob would overlap
+    // (review MAJOR-1). The internal Mix knob is gone (engine mix
+    // hardwired to 100%).
     kMaxKnobs = 18;
     st.setStudioCompFace(true);
   } else if (b.isEffect && b.effectKind == "juneChorus") {
@@ -2467,6 +2518,14 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // re-seated order, so "LP EQ" showed Style's enum name and every drag
     // snapped back on the resync).
     list = studioDelayStripSpecs(b);
+  } else if (b.isEffect && b.effectKind == "studioCompressor") {
+    // StudioCompressor face (review MAJOR-1): the 18-slot visual order lives
+    // in studioCompStripSpecs() (the studioDelay m0-20261206 pattern) — the
+    // resync path (updateStripKnobValues) iterates the SAME table, so build
+    // + resync + the strip-parity pin cannot drift. HQ (paramsFor entry 16)
+    // is excluded here: it rides the header row as a toggle button
+    // (refreshModeLine), keeping the strip at trio + 15 = 18 = kMaxKnobs.
+    list = studioCompStripSpecs(b);
   } else if (b.isEffect) {
     // Parity law (m01128): strip face == full gallery face. The trio is
     // NOT part of paramsFor — the baseline inline loop added it first.
@@ -2490,25 +2549,6 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     }
     auto rest = paramsFor(b, false);
     for (auto& p : rest) list.push_back(p);
-    if (b.effectKind == "studioCompressor") {
-      // EQ row re-seat (2026-11-28, strip ONLY — the gallery tile keeps the
-      // paramsFor order): row 2 reads Sag | SC HP | Low EQ | Med EQ |
-      // Hi EQ | Lo Freq | Mid Freq | Mid Q | Hi Freq (gains grouped, then
-      // the tuning knobs). The last 8 list entries are the EQ knobs.
-      const size_t n = list.size();
-      if (n >= 11) {
-        std::vector<EffectParams> eq(list.begin() + static_cast<long>(n - 8),
-                                     list.end());
-        list[n - 8] = std::move(eq[2]);  // SC HP
-        list[n - 7] = std::move(eq[0]);  // Low EQ
-        list[n - 6] = std::move(eq[5]);  // Med EQ
-        list[n - 5] = std::move(eq[1]);  // Hi EQ
-        list[n - 4] = std::move(eq[3]);  // Lo Freq
-        list[n - 3] = std::move(eq[4]);  // Mid Freq
-        list[n - 2] = std::move(eq[6]);  // Mid Q
-        list[n - 1] = std::move(eq[7]);  // Hi Freq
-      }
-    }
   } else {
     add(&scales::gainDb(), "inputGain", b.isNamAmp ? "Gain" : "In",
         b.params.inputGain, help::Key::effectInput);
@@ -2768,6 +2808,27 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setToggleState(on[i], juce::dontSendNotification);
       tbs[i]->setButtonText(tl[i]);
     }
+  } else if (b.isEffect && b.effectKind == "studioCompressor") {
+    // StudioCompressor face: resync EVERY knob from the SAME spec table the
+    // build (rebuildStripKnobs) uses (studioCompStripSpecs — the review
+    // MAJOR-1 fix replaced the positional "last 8" EQ re-seat, which slid by
+    // one when HQ joined paramsFor). HQ is not a knob here: the header
+    // toggle resyncs its own state in refreshModeLine, which runs right
+    // after this call on the in-place refresh path.
+    const auto specs = studioCompStripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+    }
+    // The mode-aware Thr/Ratio/Atk/Rel scales (and their onChange
+    // write-conversion) must re-bind on a mode change — the same
+    // full-rebuild flag as the comp's signature-slot watch.
+    if (g_stripStudioCompMode != b.studioCompressorMode) {
+      g_stripStudioCompMode = b.studioCompressorMode;
+      g_stripDirty = true;
+    }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
     if (!noTrio) {
@@ -2779,22 +2840,6 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       setv(2, &scales::gainDb(), out, true);
     }
     auto rest = paramsFor(b, false);
-    if (b.effectKind == "studioCompressor" && rest.size() >= 8) {
-      // Same EQ-row re-seat as rebuildStripKnobs (the strip face groups the
-      // gains, then the tuning knobs) -- the in-place refresh must walk the
-      // SAME order or every turn scrambles the last 8 readouts.
-      const size_t n = rest.size();
-      std::vector<EffectParams> eq(rest.begin() + static_cast<long>(n - 8),
-                                   rest.end());
-      rest[n - 8] = std::move(eq[2]);  // SC HP
-      rest[n - 7] = std::move(eq[0]);  // Low EQ
-      rest[n - 6] = std::move(eq[5]);  // Med EQ
-      rest[n - 5] = std::move(eq[1]);  // Hi EQ
-      rest[n - 4] = std::move(eq[3]);  // Lo Freq
-      rest[n - 3] = std::move(eq[4]);  // Mid Freq
-      rest[n - 2] = std::move(eq[6]);  // Mid Q
-      rest[n - 1] = std::move(eq[7]);  // Hi Freq
-    }
     size_t i = 0;
     // noTrio faces start at knob 0 (wave/volume carry only the paramsFor
     // knobs); the gainDb storage contract (KnobScale.h) keeps the Volume
@@ -2834,14 +2879,6 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // full knob rebuild; syncStrip runs it right after this call.
     if (b.effectKind == "compressor" && g_stripCompMode != b.compMode) {
       g_stripCompMode = b.compMode;
-      g_stripDirty = true;
-    }
-    // studioCompressor: the mode-aware Thr/Ratio/Atk/Rel scales (and their
-    // onChange write-conversion) must re-bind on a mode change — the same
-    // full-rebuild flag as the comp's signature-slot watch above.
-    if (b.effectKind == "studioCompressor"
-        && g_stripStudioCompMode != b.studioCompressorMode) {
-      g_stripStudioCompMode = b.studioCompressorMode;
       g_stripDirty = true;
     }
   } else {
@@ -2963,6 +3000,11 @@ void NodeView::layoutStripKnobs() {
     const bool drive =
         blk && blk->isEffect &&
         (blk->effectKind == "imperator" || blk->effectKind == "timotheos");
+    // StudioCompressor (NOT studioChorus — resized()'s scStrip/scBand is the
+    // CHORUS band): the HQ toggle rides this header slot (the rackReverb
+    // 24k/Vint pattern); the GR bar takes the row's remaining right side.
+    const bool scComp =
+        blk && blk->isEffect && blk->effectKind == "studioCompressor";
     if (june) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
       const int tx = 14 + nameW + 8;
@@ -3031,6 +3073,11 @@ void NodeView::layoutStripKnobs() {
         st.clipToggle().setBounds(tx, 23, cw, 22);
         st.supplyToggle().setBounds(14, 45, sw, 18);
       }
+    } else if (scComp) {
+      // One button (HQ) in the june/rev header slot; no overflow wrap — a
+      // single 44-px button fits beside any mode bar this face renders (the
+      // mode bar is the widest element and nameW caps it at 320).
+      st.tapA().setBounds(14 + nameW + 8, 23, 44, 22);
     } else if (heads || taps || sdtaps) {
       // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 + 2x),
       // 5 tapeEcho heads, 4 studioDelay taps (T1-T4).
@@ -3056,6 +3103,23 @@ void NodeView::layoutStripKnobs() {
     }
   }
   st.typeB().setBounds(14, 46, nameW, 14);
+
+  // Studio Compressor face: the GR bar takes the mode line's free right
+  // side, right-aligned before the hide/power cluster. The HQ toggle (the
+  // scComp header slot above) sits beside the mode button, so the bar starts
+  // right of it. Too-tight rows park it at zero size; a later layout pass
+  // (window widen) restores it.
+  if (st.grMeter().isVisible()) {
+    const int grRight = st.hide().getX() - 8;
+    const int grLeft = st.tapA().isVisible() ? st.tapA().getRight() + 6
+                                             : 14 + nameW + 8;
+    const int grAvail = grRight - grLeft;
+    if (grAvail >= 96)
+      st.grMeter().setBounds(grRight - juce::jmin(160, grAvail), 23,
+                             juce::jmin(160, grAvail), 22);
+    else
+      st.grMeter().setBounds(0, 0, 0, 0);
+  }
 
   // Knobs: a single row across the whole strip. Each cell holds one knob
   // (value readout painted above the face, name label below it).
@@ -3192,9 +3256,10 @@ void NodeView::layoutStripKnobs() {
     for (int i = 0; i < 7; ++i)  // row 2: knobs 5-11 in columns 0-6
       st.knobs()[5 + i]->setBounds(sx0 + i * cW, row2Y, cW, kh);
   } else if (st.studioCompFace() && n >= 10) {
-    // StudioCompressor (18 knobs): 2 rows of 9 — row 1 is the trio + the
-    // core comp knobs, row 2 the drive + the SC HP / 3-band EQ set. Same
-    // grid math as the n>=12 branch below.
+    // StudioCompressor (18 knobs): 2 rows of 9 — row 1 the trio + Thr..Knee,
+    // row 2 the re-seated EQ set (Sag | SC HP | the 3-band EQ gains | the
+    // tuning knobs; studioCompStripSpecs is the single source of that order).
+    // Same grid math as the n>=12 branch below.
     const int perRow = 9;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
@@ -3643,6 +3708,20 @@ void NodeView::openModeMenu() {
         services_.chain.setBlockParam(id, "studioChorusDelay", p9.studioChorusDelay);
         services_.chain.setBlockParam(id, "studioChorusHpf", p9.studioChorusHpf);
         services_.chain.setBlockParam(id, "studioChorusPan", p9.studioChorusPan);
+      }
+      if (k == "studioCompressor") {
+        // Mode picks are preset LOADERS (the sibling pattern): push the
+        // mode's factory voicing so the mode-aware Thr/Ratio/Atk/Rel faces
+        // reflect the loaded preset (ProcessorChain's mode handler re-seeds
+        // the engine defaults; the wrapper covers the DSP).
+        const auto p = StudioCompressor::presetForMode(m);
+        services_.chain.setBlockParam(id, "studioCompressorThreshold", p.threshold);
+        services_.chain.setBlockParam(id, "studioCompressorRatio", p.ratio);
+        services_.chain.setBlockParam(id, "studioCompressorAttack", p.attack);
+        services_.chain.setBlockParam(id, "studioCompressorRelease", p.release);
+        services_.chain.setBlockParam(id, "studioCompressorMakeup", p.makeup);
+        services_.chain.setBlockParam(id, "studioCompressorKnee", p.knee);
+        services_.chain.setBlockParam(id, "studioCompressorDrive", p.drive);
       }
     };
     return it;

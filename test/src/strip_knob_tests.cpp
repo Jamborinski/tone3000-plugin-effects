@@ -25,6 +25,7 @@
 #include "EffectParams.h"
 #include "CabinetKnobSpecs.h"
 #include "StudioDelayKnobSpecs.h"
+#include "StudioCompKnobSpecs.h"
 
 namespace {
 
@@ -826,4 +827,92 @@ TEST(StripGalleryParity, StudioDelayGalleryFaceSliceUnshiftedByAir) {
         << " wires indices 0..9 by position)";
   EXPECT_EQ(ps[10].param.toStdString(), "studioDelayAir")
       << "Air must sit at index 10, past the gallery face's 10-param slice";
+}
+
+// (MAJOR-1 drift pin) The Studio Compressor strip is a fixed 18-knob grid and
+// HQ rides the header row as a toggle. Two failure classes are pinned here:
+//   (a) every paramsFor entry is reachable in the product UI — the 15 knob
+//       entries appear EXACTLY ONCE on the strip and HQ appears ZERO times
+//       (the header toggle is its only claimed home; NodeView's kMaxKnobs=18
+//       silently truncates slot 18+, so a spec table that forgets an entry
+//       drops it from the product with no error);
+//   (b) the row-2 EQ re-seat window keys off the EQ-entry span in
+//       studioCompStripVisualOrder(), not a positional "last 8" — with 16
+//       paramsFor entries the old "last 8" window slid by one (row 2 read
+//       Sag | Low EQ | Lo Freq | Hi EQ | Mid Q | SC HP | ... instead of the
+//       documented layout below).
+TEST(StripGalleryParity, StudioCompressorHQOnHeader18KnobGrid) {
+  auto b = itemFor("studioCompressor");
+  const auto ps = paramsFor(b, false);
+  ASSERT_EQ(ps.size(), 16u)
+      << "studioCompressor paramsFor must carry 16 entries (15 knobs + HQ)";
+  EXPECT_EQ(ps[15].param.toStdString(), "studioCompressorHighQuality")
+      << "HQ must remain the last paramsFor entry (index 15)";
+
+  const auto specs = t3k::ui::studioCompStripSpecs(b);
+  ASSERT_EQ(specs.size(), (size_t)t3k::ui::kStudioCompStripKnobs)
+      << "the SC strip is an 18-knob grid (NodeView kMaxKnobs=18)";
+
+  // (a) Reachability: each paramsFor knob entry exactly once on the strip;
+  // HQ exactly zero times (header toggle — studioCompFace has two Y-bands
+  // only, so a 19th knob would overlap row 2).
+  int onStrip[16] = {};
+  for (const auto& e : specs)
+    for (size_t i = 0; i < ps.size(); ++i)
+      if (e.param == ps[i].param) {
+        ++onStrip[i];
+        break;
+      }
+  for (size_t i = 0; i < ps.size(); ++i) {
+    const bool isHQ =
+        ps[i].param.toStdString() == t3k::ui::kStudioCompHeaderToggleParam;
+    if (isHQ)
+      EXPECT_EQ(onStrip[i], 0)
+          << "HQ must not become a strip knob (it rides the header row)";
+    else
+      EXPECT_EQ(onStrip[i], 1)
+          << "paramsFor entry '" << ps[i].param.toStdString()
+          << "' must appear exactly once on the SC strip (the MAJOR-1 "
+             "silent-drop class: kMaxKnobs=18 truncates anything the spec "
+             "table forgets)";
+  }
+
+  // (b) The documented visual slot order: row 1 = trio + Thr..Knee; row 2 =
+  // the EQ re-seat (Sag | SC HP | the 3-band gains | the tuning knobs).
+  struct ScSlotPin {
+    const char* label;
+    const char* param;
+  };
+  const ScSlotPin kScPins[18] = {
+      {"Mix", "mix"},
+      {"In", "inputGain"},
+      {"Out", "outputGain"},
+      {"Thr", "studioCompressorThreshold"},
+      {"Ratio", "studioCompressorRatio"},
+      {"Atk", "studioCompressorAttack"},
+      {"Makeup", "studioCompressorMakeup"},
+      {"Rel", "studioCompressorRelease"},
+      {"Knee", "studioCompressorKnee"},
+      {"Sag", "studioCompressorSag"},
+      {"SC HP", "studioCompressorScHp"},
+      {"Low EQ", "studioCompressorEqLowGain"},
+      {"Med EQ", "studioCompressorEqMidGain"},
+      {"Hi EQ", "studioCompressorEqHighGain"},
+      {"Lo Freq", "studioCompressorEqLowFreq"},
+      {"Mid Freq", "studioCompressorEqMidFreq"},
+      {"Mid Q", "studioCompressorEqMidQ"},
+      {"Hi Freq", "studioCompressorEqHighFreq"},
+  };
+  for (int i = 0; i < 18; ++i) {
+    EXPECT_EQ(specs[i].label.toStdString(), kScPins[i].label)
+        << "SC strip slot " << i << " label (" << kScPins[i].label << ")";
+    EXPECT_EQ(specs[i].param.toStdString(), kScPins[i].param)
+        << "SC strip slot " << i << " param (" << kScPins[i].param
+        << ") — the re-seat window drifted";
+  }
+
+  // Position math: every slot round-trips through the strip's own write path
+  // (the trio is raw-stored, the m04302 identity law).
+  for (size_t i = 0; i < specs.size(); ++i)
+    checkPosition("studioCompressor", specs[i], i < 3);
 }

@@ -529,9 +529,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioCompressorSag},
         // SC HP + 3-band post-EQ (see StudioCompressor.h). Order = the face
         // slot order: the first 9 entries bind to the gallery tile's 9 knob
-        // cells (A-G + sig/mod); the last 6 (SC HP, Lo Freq, Mid Freq, Mid
-        // Med EQ, Mid Q, Hi Freq) are node-strip-only -- the 224px tile has no
-        // third row, so the strip (2x9) is their home.
+        // cells (A-G + sig/mod); the next 6 (SC HP, Lo Freq, Mid Freq, Med
+        // EQ, Mid Q, Hi Freq) are node-strip-only -- the 224px tile has no
+        // third row, so the strip (2x9) is their home (the strip's row-2
+        // visual order is the studioCompStripSpecs permutation, not this
+        // order; review MAJOR-1).
         {&scales::eqGainDb(), "studioCompressorEqLowGain", "Low EQ", b.studioCompressorEqLowGain,
          help::Key::studioCompressorEqLowGain},
         {&scales::eqGainDb(), "studioCompressorEqHighGain", "Hi EQ", b.studioCompressorEqHighGain,
@@ -548,6 +550,15 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioCompressorEqMidQ},
         {&scales::eqHighFreqHz(), "studioCompressorEqHighFreq", "Hi Freq", b.studioCompressorEqHighFreq,
          help::Key::studioCompressorEqHighFreq},
+        // HQ rides the node strip's HEADER row as a toggle button (entry 16,
+        // the rackReverb 24k/Vint pattern) -- NOT a strip knob: the 2x9
+        // studioCompFace has two Y-bands only (review MAJOR-1), so the
+        // strip's knob table (studioCompStripSpecs) deliberately excludes
+        // this entry. 0/1 on/off like the Studio Delay taps -- 0 = the
+        // zero-latency mode (default), 1 = the classic oversampled path
+        // whose true latency the host PDC is told about.
+        {&scales::onOff(), "studioCompressorHighQuality", "HQ", b.studioCompressorHighQuality,
+         help::Key::studioCompressorHighQuality},
     };
   if (k == "studioreverb")
     return {
