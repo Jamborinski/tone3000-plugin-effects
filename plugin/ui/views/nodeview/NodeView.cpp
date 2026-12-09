@@ -695,7 +695,12 @@ public:
         // Hidden by default; the imperator/timotheos branch of
         // refreshModeLine owns them.
         clipToggle_({"Open", "Soft", "Hard"}, 10.0f, 1),
-        supplyToggle_({"9V", "12V", "18V"}, 10.0f, 1) {
+        supplyToggle_({"9V", "12V", "18V"}, 10.0f, 1),
+        // NAM Amp header strip: the Fitted/Static voicing CycleToggle (the
+        // tone-stack selector's mode axis; Generic hides it -- the NAM branch
+        // of refreshModeLine owns visibility). Same gallery-tile metrics as
+        // the strips above.
+        tsModeToggle_({"Fitted", "Static"}, 10.0f, 1) {
     addAndMakeVisible(name_);
     modeB_.onClick = [this] { v_.openModeMenu(); };
     addAndMakeVisible(modeB_);
@@ -727,6 +732,8 @@ public:
     clipToggle_.setVisible(false);
     addAndMakeVisible(supplyToggle_);
     supplyToggle_.setVisible(false);
+    addAndMakeVisible(tsModeToggle_);
+    tsModeToggle_.setVisible(false);
     typeB_.onClick = [this] { v_.openTypeMenu(); };
     addAndMakeVisible(typeB_);
     addAndMakeVisible(power_);
@@ -776,6 +783,7 @@ public:
   CycleToggle& ebStyle() { return ebStyle_; }
   CycleToggle& clipToggle() { return clipToggle_; }
   CycleToggle& supplyToggle() { return supplyToggle_; }
+  CycleToggle& tsModeToggle() { return tsModeToggle_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
   IconButton& remove() { return remove_; }
@@ -846,6 +854,7 @@ public:
     ebStyle_.setVisible(false);
     clipToggle_.setVisible(false);
     supplyToggle_.setVisible(false);
+    tsModeToggle_.setVisible(false);
     repaint();
   }
 
@@ -948,6 +957,9 @@ private:
   // strips (the gallery tile's widgets, EffectTile.cpp); shared by both
   // kinds -- identical labels, and refreshModeLine re-wires them per kind.
   CycleToggle clipToggle_, supplyToggle_;
+  // NAM Amp header strip: the Fitted/Static voicing CycleToggle (the
+  // tone-stack selector's mode axis; hidden for the Generic style).
+  CycleToggle tsModeToggle_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
   // Loaded IR's identity line above the waveform (name + real seconds +
@@ -2133,6 +2145,32 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
             st.knobs()[ki]->setValue(0.5f);
         }
       }
+    }
+    // Fitted/Static voicing toggle: the mode axis next to the tone-stack
+    // selector. Circuit styles switch between the exact modelled circuit
+    // (Fitted, the default) and the simplified three-band Static voicing;
+    // Generic has no Static mode (it IS the neutral generalized engine), so
+    // the toggle hides there (style 0).
+    if (b.ampToneStackStyle > 0 &&
+        b.ampToneStackStyle < AmpHeadToneStack::numToneStacks()) {
+      const int voicingCell = b.ampToneStackStatic ? 1 : 0;
+      st.tsModeToggle().setSelected(voicingCell);
+      st.tsModeToggle().setHelpText(
+          "Voicing: Fitted = the exact modelled circuit; "
+          "Static = a simplified three-band voicing of its character");
+      // The screen-reader name rides the (invisible) button text -- the same
+      // a11y contract as the echoBoost strips.
+      st.tsModeToggle().setButtonText(
+          juce::String("Voicing: ") +
+          st.tsModeToggle().labels()[static_cast<size_t>(voicingCell)]);
+      st.tsModeToggle().onCycle = [this](int cell) {
+        services_.chain.setBlockParam(model_.selectedId, "ampToneStackStatic",
+                                      (double)cell);
+      };
+      st.tsModeToggle().setVisible(true);
+      st.addAndMakeVisible(st.tsModeToggle());
+    } else {
+      st.tsModeToggle().setVisible(false);
     }
   } else if (k == "convolution") {
     // The convolver has no mode axis: the line shows the kind, and the
@@ -3327,6 +3365,18 @@ void NodeView::layoutStripKnobs() {
     const int hbX = 14 + 175 + 8;
     st.loadNam().setBounds(hbX, 23, 92, 24);
     st.eqPos().setBounds(hbX + 92 + 8, 23, 96, 24);
+    // Fitted/Static voicing toggle: right of EQ Pos on the header row (it is
+    // the tone-stack selector's mode axis); wraps under the mode bar on
+    // narrow strips (the uniMod overflow convention -- the wrap slot at
+    // y=47 starts where the 24-px mode bar ends and the knob rows begin at
+    // knobTop >= 64). Hidden for Generic in refreshModeLine; bounds on a
+    // hidden component are harmless.
+    const int tw = st.tsModeToggle().preferredWidth();
+    const int txv = hbX + 92 + 8 + 96 + 8;
+    if (txv + tw <= st.getWidth() - 44)
+      st.tsModeToggle().setBounds(txv, 23, tw, 22);
+    else
+      st.tsModeToggle().setBounds(14, 47, tw, 16);
 
     // NAM Amp face (user m00971 / m01989): 2 rows of 5 knobs on the LEFT +
     // 5 tall graphic-EQ sliders on the RIGHT.
