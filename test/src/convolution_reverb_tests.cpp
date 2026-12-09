@@ -2011,7 +2011,9 @@ TEST(ConvolutionExport, WholeIrIdentityLengthAndLevel) {
   fx.prepare(48000.0);
   const int n = 2000;
   ASSERT_TRUE(fx.loadBuffer(ExportAsymIr(n), 48000.0));
-  fx.setParams({0.0, 0.5, 0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.0});
+  // Native width (param 0.5 -> w = 1.0, the fold's exact identity point;
+  // S6: the export now folds at EVERY other width, matching the live law).
+  fx.setParams({0.0, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 0.0});
   PumpSettle(fx);
   juce::String err;
   const auto ir = fx.exportKernel(48000.0, &err);
@@ -2026,7 +2028,8 @@ TEST(ConvolutionExport, WholeIrIdentityLengthAndLevel) {
   const double expectNorm = 0.125 / std::sqrt(sum2L);
   EXPECT_NEAR(ir.getSample(0, 0), expectNorm, 0.02 * expectNorm)
       << "sample 0 must sit at the JUCE normalise level of the raw L channel";
-  // width 1 keeps both channels; R was 0.3x L raw, so the peaks ratio is 1/0.3.
+  // Native width keeps both channels unfolded; R was 0.3x L raw, so the
+  // peaks ratio is 1/0.3.
   EXPECT_NEAR(ir.getSample(0, 0) / ir.getSample(1, 0), 1.0 / 0.3, 0.15f);
 }
 
