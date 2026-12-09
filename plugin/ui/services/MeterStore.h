@@ -37,6 +37,10 @@ public:
   static juce::String mainId(bool input, Channel channel = Channel::both);
   static juce::String blockInId(const std::string& blockId);
   static juce::String blockOutId(const std::string& blockId, Channel channel = Channel::both);
+  // Studio Compressor gain reduction (reduction amount, dB 0..60, 0 = idle).
+  // Not a level: its 0 is silence, never clipping — see MeterStore::update's
+  // latchesClip flag.
+  static juce::String blockGrId(const std::string& blockId);
 
   MeterStore(Backend& backend, UiClock& clock);
   ~MeterStore() override;
@@ -56,7 +60,7 @@ public:
 private:
   void tick() override;
   void apply(const MeterLevels& levels);
-  void update(const juce::String& id, float raw);
+  void update(const juce::String& id, float raw, bool latchesClip = true);
   void applyCpu(float raw);
   void applyCorrelation(float raw);
 

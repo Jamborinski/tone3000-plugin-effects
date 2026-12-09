@@ -26,6 +26,9 @@ public:
   // Live: meters, spectrum, tuner and input levels follow a moving signal
   // (MockSignal) instead of the scenario's frozen values.
   void setLive(bool live) { signal_ = live ? std::make_unique<MockSignal>() : nullptr; }
+  // The frozen Studio Compressor GR the deterministic meter shots show
+  // (getMeterLevels' studioCompressor payload; 14 dB by default, 0 = rest).
+  void setShotGrDb(double db) { shotGrDb_ = db; }
   // As a MIDI control mapped to the tuner firing.
   void fireTunerToggle() {
     listeners.call([](Listener& l) { l.tunerToggleRequested(); });
@@ -186,6 +189,7 @@ private:
   std::vector<juce::String> machineDefaults_;
   std::map<juce::String, juce::var> presetChains_;
   juce::var meters_;
+  double shotGrDb_ = 14.0;  // the frozen shot GR (setShotGrDb / getMeterLevels)
   juce::var tuner_;
   bool tunerMuted_ = false;
   juce::var autoMeasure_;

@@ -644,9 +644,19 @@ juce::var MockBackend::getMeterLevels() {
   auto* blocks = new juce::DynamicObject();
   for (const char* lane : kLaneKeys)
     if (const auto* items = chain_[lane].getArray())
-      for (const auto& item : *items)
-        if (item["kind"].toString() == "tone")
+      for (const auto& item : *items) {
+        if (item["kind"].toString() == "tone") {
           blocks->setProperty(item["blockId"].toString(), obj({{"in", -22}, {"out", -16}}));
+        } else if (item["kind"].toString() == "effect"
+                   && item["effectKind"].toString() == "studioCompressor") {
+          // Frozen mid-compression state for the deterministic shots (the
+          // live path is MockSignal): shotGrDb_ dB of reduction (14 by
+          // default, like the real backend's "gr" field; TileShot --gr
+          // overrides it for the rest state).
+          blocks->setProperty(item["blockId"].toString(),
+                              obj({{"gr", shotGrDb_}}));
+        }
+      }
   return obj({{"input", juce::Array<juce::var>{-18, -21}},
               {"output", juce::Array<juce::var>{-12, -14}},
               {"blocks", juce::var(blocks)},

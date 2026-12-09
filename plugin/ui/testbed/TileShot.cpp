@@ -484,6 +484,22 @@ int runTile(const juce::StringArray& a) {
   world.setKernel(spec->kernel());
   const auto item = spec->item();
 
+  // Put the tile's own block into the mock chain so the meter poll knows
+  // it: meters keyed on the block id (the Studio Comp tile's GR meter,
+  // MeterStore::blockGrId) then show the backend's frozen value in the
+  // shot instead of the store's idle default. getChainState hands out live
+  // references into the backend's chain (the runStrip pattern).
+  if (item.isEffect) {
+    const auto state = world.backend.getChainState(0);
+    if (auto* blocks = state.getProperty("chain", juce::var()).getArray()) {
+      juce::DynamicObject* o = new juce::DynamicObject();
+      o->setProperty("blockId", juce::String(item.blockId));
+      o->setProperty("kind", juce::String("effect"));
+      o->setProperty("effectKind", juce::String(item.effectKind));
+      blocks->add(VarOfRef(o));
+    }
+  }
+
   // --ocr: testbed-only high-contrast palette (pure black on pure white,
   // no alpha) for machine reading (Tesseract). Applied before the snapshot;
   // reset immediately after (see post-snapshot resetPalette) so nothing
@@ -687,6 +703,10 @@ int runStrip(const juce::StringArray& a) {
   float scale = 2.0f;
   int width = 920;
   int stripMode = -1;
+  // --gr <dB>: the frozen Studio Compressor gain reduction the strip's GR
+  // bar shows (the mock backend's default 14 dB mid-compression state;
+  // --gr 0 = the rest state).
+  double shotGrDb = 14.0;
   // --set param=value (repeatable): seed a block param AFTER the block is
   // added (e.g. rackDelayVint=0 for the Vint-off strip shot). The mock
   // backend does not run the engine latch re-seed, so shots that mirror a
@@ -701,6 +721,8 @@ int runStrip(const juce::StringArray& a) {
       width = a[++i].getIntValue();
     else if (a[i] == "--mode" && i + 1 < a.size())
       stripMode = a[++i].getIntValue();
+    else if (a[i] == "--gr" && i + 1 < a.size())
+      shotGrDb = a[++i].getDoubleValue();
     else if (a[i] == "--set" && i + 1 < a.size()) {
       const juce::String kv = a[++i];
       const juce::String p = kv.upToFirstOccurrenceOf("=", false, false);
@@ -728,6 +750,7 @@ int runStrip(const juce::StringArray& a) {
     root = scenario;
 
   ShotWorld world(scenario, root);
+  world.backend.setShotGrDb(shotGrDb);
   // Seed a left lane with exactly one block of the requested kind, then
   // select it so the strip builds its knobs.
   auto putProp = [](juce::DynamicObject& o, const char* k, juce::var v) { o.setProperty(k, v); };

@@ -41,6 +41,9 @@ juce::String MeterStore::blockInId(const std::string& blockId) {
 juce::String MeterStore::blockOutId(const std::string& blockId, Channel channel) {
   return withChannel("block:" + juce::String(blockId) + ":out", channel);
 }
+juce::String MeterStore::blockGrId(const std::string& blockId) {
+  return "block:" + juce::String(blockId) + ":gr";
+}
 
 MeterStore::MeterStore(Backend& backend, UiClock& clock) : backend_(backend), clock_(clock) {}
 MeterStore::~MeterStore() { clock_.removeListener(this); }
@@ -87,16 +90,22 @@ void MeterStore::apply(const MeterLevels& m) {
     update(blockOutId(b.id), b.out);
     update(blockOutId(b.id, Channel::left), b.outLR[0]);
     update(blockOutId(b.id, Channel::right), b.outLR[1]);
+    // Gain reduction (Studio Compressor blocks only): the amount is positive
+    // by construction, so the 0-dB clip latch must not fire on it.
+    if (b.gr >= 0.0f)
+      update(blockGrId(b.id), b.gr, false);
   }
   applyCpu(m.cpu);
   applyCorrelation(m.correlation);
 }
 
-void MeterStore::update(const juce::String& id, float raw) {
+void MeterStore::update(const juce::String& id, float raw, bool latchesClip) {
   const bool finite = std::isfinite(raw);
   // Latch clips on the raw value so a one-frame overshoot can't slip past
-  // the quantized short-circuit below.
-  const bool clipped = finite && raw >= kClipDb && clips_.insert(id).second;
+  // the quantized short-circuit below. Non-level ids (gain reduction) pass
+  // latchesClip = false: their scale's top is not clipping.
+  const bool clipped =
+      latchesClip && finite && raw >= kClipDb && clips_.insert(id).second;
   const float value = finite ? std::round(std::max(kFloorDb, raw) * kQuantize) / kQuantize : kFloorDb;
   auto it = levels_.find(id);
   if (it != levels_.end() && juce::exactlyEqual(it->second, value) && !clipped) return;

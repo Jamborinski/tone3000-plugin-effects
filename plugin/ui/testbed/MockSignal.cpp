@@ -84,6 +84,17 @@ juce::var MockSignal::meters(const juce::var& chain) {
     float level = shared ? std::max(outL, outR) : name == "chain" ? outL : outR;
     size_t k = 0;
     for (const auto& item : *items) {
+      if (item["kind"].toString() == "effect"
+          && item["effectKind"].toString() == "studioCompressor") {
+        // Gain reduction riding the same poll as the levels (the real
+        // backend ships "gr" for Studio Compressor blocks): the player's
+        // level above a -20 dBFS "threshold" drives ~1.5 dB of reduction
+        // per dB over, so the tile's GR meter moves with the notes.
+        const float gr = juce::jmin(60.0f,
+            juce::jmax(0.0f, (level + 20.0f) * 1.5f + jitter(0.3f)));
+        blocks->setProperty(item["blockId"].toString(), obj({{"gr", gr}}));
+        continue;
+      }
       if (item["kind"].toString() != "tone") continue;
       const float in = level;
       float out = in + kBlockGainDb[k++ % std::size(kBlockGainDb)] + jitter(0.4f);
