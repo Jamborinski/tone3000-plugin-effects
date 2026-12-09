@@ -21,6 +21,7 @@ add_test(NAME EqPinchTests COMMAND EqPinchTests)
 juce_add_console_app(DspTests PRODUCT_NAME "DspTests")
 
 target_sources(DspTests PRIVATE
+    src/amphead_degenerate_corner_tests.cpp
     src/amphead_knob_tests.cpp
     src/amphead_knob_pop_tests.cpp
     src/amphead_power_tone_tests.cpp
