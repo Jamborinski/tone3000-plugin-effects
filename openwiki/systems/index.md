@@ -1,6 +1,6 @@
 # Files
 
-- [AmpHead Tone Stack Fidelity Pipeline](amphead-tonestack.md) - How the amphead block's 36 tonestack styles model real amp tone stacks — closed-form circuit polynomials, the noon-relative ratio fit with exact-only factor stripping, the three stability gates with raw fallback, RAW dry-at-noon transparency, weak-knob boost calibration, pop-safe crossfades, and the guard test that enforces the user-ratified voicing law.
+- [AmpHead Tone Stack Fidelity Pipeline](amphead-tonestack.md) - How the amphead block's 36 tonestack styles model real amp tone stacks — closed-form circuit polynomials with the degenerate-corner dispatcher guard, the noon-relative ratio fit with exact-only factor stripping, the three stability gates with raw fallback, RAW dry-at-noon transparency, weak-knob boost calibration, pop-safe crossfades, the per-circuit Fitted/Static voicing modes with the asymmetric pot law, and the guard tests that enforce the user-ratified voicing law.
 - [BBD Chorus](bbd-chorus.md)
 - [BBD Delay](bbd-delay.md)
 - [Cabinet IR Block (IRCabinet)](cabinet.md) - The dual-IR cabinet effect block — slot state, convolution engine threading law, per-slot band/pan/Phase-Time post-chain, A/B blend, Level persistence, and the idempotent autophase auto-align (realign), plus its known open threading item.

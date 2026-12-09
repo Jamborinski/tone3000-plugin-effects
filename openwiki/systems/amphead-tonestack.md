@@ -1,11 +1,11 @@
 ---
 type: system
 title: AmpHead Tone Stack Fidelity Pipeline
-description: How the amphead block's 36 tonestack styles model real amp tone stacks — closed-form circuit polynomials, the noon-relative ratio fit with exact-only factor stripping, the three stability gates with raw fallback, RAW dry-at-noon transparency, weak-knob boost calibration, pop-safe crossfades, the per-circuit Fitted/Static voicing modes, and the guard tests that enforce the user-ratified voicing law.
+description: How the amphead block's 36 tonestack styles model real amp tone stacks — closed-form circuit polynomials with the degenerate-corner dispatcher guard, the noon-relative ratio fit with exact-only factor stripping, the three stability gates with raw fallback, RAW dry-at-noon transparency, weak-knob boost calibration, pop-safe crossfades, the per-circuit Fitted/Static voicing modes with the asymmetric pot law, and the guard tests that enforce the user-ratified voicing law.
 tags: [amphead, tonestack, dsp, fitting, stability-gates, guards, nam]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T22:52:05.850Z
+    at: 2026-12-09T01:07:48.161Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -15,13 +15,21 @@ sources:
     resource: repo://plugin/include/effects/amphead/AmpHeadBiquad.h
   - id: openwiki-source-4b7299086fd19b533f664b9d
     resource: repo://plugin/include/effects/amphead/AmpHeadToneStack.h
+  - id: openwiki-source-d77aa0012a71e655f23ec3c6
+    resource: repo://plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp
+  - id: openwiki-source-38a1506844d163e02031eb52
+    resource: repo://plugin/src/effects/amphead/AmpHeadStaticCircuits.h
   - id: openwiki-source-7a3c11cd64bc8d6de4397623
     resource: repo://plugin/src/effects/amphead/AmpHeadToneStack.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-49b2b4ed65b6d66ac0ec98e5
+    resource: repo://test/src/amphead_degenerate_corner_tests.cpp
   - id: openwiki-source-742bed51beb8d239119f3645
     resource: repo://test/src/amphead_tone_direction_tests.cpp
-generated: { by: "pi", at: "2026-12-08T22:52:05.850Z" }
+  - id: openwiki-source-b1a2aa9d4ad4f507b6120a5c
+    resource: repo://tools/gen_static_circuits.cpp
+generated: { by: "pi", at: "2026-12-09T01:07:48.161Z" }
 ---
 
 # AmpHead Tone Stack Fidelity Pipeline
@@ -32,8 +40,8 @@ generated: { by: "pi", at: "2026-12-08T22:52:05.850Z" }
 provides pot-driven tonal shaping for the NAM amp block. It offers 36 styles —
 `kNumStyles = kNumCircuits + 1` = Generic + 35 closed-form modelled real tonestacks
 (plugin/include/effects/amphead/AmpHeadToneStack.h:41-43). The bass/mid/treble pot
-parameters default to noon (5.0) and the style/pre/enabled flags live on the chain
-row (plugin/src/ProcessorChain.cpp:2056-2058). Two update paths: `updateGeneric()`
+parameters default to noon (5.0) and the style/pre/enabled/static flags live on the
+chain row (plugin/src/ProcessorChain.cpp:2056-2059). Two update paths: `updateGeneric()`
 (a neutral 3-band EQ — LowShelf 100 Hz Q0.8 ±9 dB, Bell 1 kHz Q1 ±10 dB, HighShelf
 3.5 kHz Q0.8 ±10 dB, per-sample lerp with a ~5 ms constant, band active at
 |gain| ≥ 0.05 dB) and `updateCircuit()` (the closed-form fidelity pipeline below).
@@ -41,14 +49,24 @@ row (plugin/src/ProcessorChain.cpp:2056-2058). Two update paths: `updateGeneric(
 ## Circuit model and noon-relative ratio fitting
 
 Circuit responses come from closed-form component polynomials evaluated by
-`computeCircuit(id, bass, mid, treb, …)` (plugin/include/effects/amphead/AmpHeadAmpCircuits.h:71).
+`computeCircuit(id, bass, mid, treb, …)` (plugin/include/effects/amphead/AmpHeadAmpCircuits.h:71;
+implementation plugin/src/effects/amphead/AmpHeadAmpCircuits.cpp:93-120).
+`computeCircuit` carries the **degenerate-corner guard**: it evaluates once via a
+static dispatch helper and, if the numerator polynomial is all-exactly-zero, floors
+every pot position below `kDegeneratePotFloor` (1e-3, AmpHeadAmpCircuits.cpp:36-40 —
+a numerics choice, not a voicing choice: the anchored corner shape is
+epsilon-invariant over [1e-6, 0.05]) and re-evaluates ONCE. This cures the exact
+silence the log tapers produced at the all-min (0,0,0) corner in 9 dropdown
+circuits (plus latent crte on its bass=0/treb=0 face); the guard fires only at the
+enumerated degenerate sets, so off-corner coefficients stay byte-identical
+(27b697ee; pinned by test/src/amphead_degenerate_corner_tests.cpp).
 The tables were modelled from the Tone Stack Lab preset library
 (slightlytechnical.rs — nodal-analysis solves of real stacks, 39 presets traced from
 factory schematics) as the user's documented starting point, with deliberate
 adjustments for models that did not work or needed more/less emphasis.
 
 `updateCircuit()` expresses every pot position as a **noon-relative ratio**
-(plugin/src/effects/amphead/AmpHeadToneStack.cpp:706-760):
+(plugin/src/effects/amphead/AmpHeadToneStack.cpp:822-919):
 
 - `E(s) = H_cur(s)/H_noon(s) = [N_cur·D_noon]/[D_cur·N_noon]` — at noon `E == 1`
   (flat, no EQ); moving a knob applies the deviation from the amp's noon voice.
@@ -61,9 +79,9 @@ adjustments for models that did not work or needed more/less emphasis.
 
 ## The numerical contract: exact-only factor stripping
 
-`stripCommonSpowerS` (AmpHeadToneStack.cpp:109-160) removes shared `s^k` and `s=∞`
+`stripCommonSpowerS` (AmpHeadToneStack.cpp:111-149) removes shared `s^k` and `s=∞`
 factors from the ratio using a **bitwise `== 0.0` exact test only** (call site and
-contract comment at :744-752). This is a proven-defect-class boundary: a
+contract comment at :866-873). This is a proven-defect-class boundary: a
 relative-epsilon strip (1e-9·max) was the root cause of the measured LF-dominance of
 treble pots across 34/35 circuits — with coefficient spans of ~1e16–1e28, "relatively
 small" stripped terms still dominated |E(jω)| after bilinear warp (a 4.9e-12-relative
@@ -75,12 +93,12 @@ Why the strips exist at all: a shared `s^k` factor (DC pole/zero pair) leaves a
 near-cancelling pair at z≈+1 whose residual pole can land slightly outside the unit
 circle — invisible to the impulse gate but pumped to 1.5e5× within a second under a
 real signal (Dumble rock, mid=0); a shared `s=∞` factor leaves one at z=−1 and flips
-Schur-Cohn by ulps (5d8/dmbr raw fallback) (AmpHeadToneStack.cpp:75-103).
+Schur-Cohn by ulps (5d8/dmbr raw fallback) (AmpHeadToneStack.cpp:69-109).
 
 ## Stability gates and raw fallback
 
 Every ratio IIR — main and deviation paths — must pass three gates
-(AmpHeadToneStack.cpp:161-260, applied at :760-795 and :401-422):
+(AmpHeadToneStack.cpp:163-290, applied at :904-910 and :422-424):
 
 1. `longImpulseStable` — the definitive test: a 20000-sample impulse that detects
    divergence and bounds the peak. Algebraic pre-tests must NOT veto it (the JUCE
@@ -109,20 +127,20 @@ Fix (44cca5b3, user-delegated decision ① of the 8-item tonestack list): in the
 branch of `updateCircuit()`, when all three pots quantize into the noon bin using
 the SAME `kWeakKnobGateQuant` binning the weak-knob gate uses (no second noon
 definition), `iirOrder = 0` → `process()` passes the buffer through untouched →
-output == input **bit-exactly** (AmpHeadToneStack.cpp:799-827). Measured after:
+output == input **bit-exactly** (AmpHeadToneStack.cpp:920-950). Measured after:
 0.0 for all four circuits; worst clean stack unchanged (2.05e-5, neve). Engage/
 disengage is pop-safe: circuit styles ALWAYS crossfade (see below), so leaving the
-dry state crossfades passthrough → new filter (:601-630). Non-noon raw-fallback
+dry state crossfades passthrough → new filter (:631-646). Non-noon raw-fallback
 behavior is unchanged.
 
 ## Weak-knob boost and the deviation filter
 
 The weak-knob deviation filter is `D_k = E_k − 1 = (b_Ek − a_Ek)/a_Ek`, computed in
 the Z-DOMAIN from E_k's IIR coefficients so it shares E_k's denominator — stable
-exactly where E_k is stable (AmpHeadToneStack.cpp:360-425, `computeDeviationIir`;
-same gate trio at :421-422).
+exactly where E_k is stable (AmpHeadToneStack.cpp:375-464, `computeDeviationIir`;
+same gate trio at :422-424).
 
-`kWeakKnobBoosts` (:338-358) scales a band's deviation by `K = target /
+`kWeakKnobBoosts` (:353-359) scales a band's deviation by `K = target /
 measured-max-move` (targets ~2.5 dB treble / ~4 dB mid — "comparable to healthy
 pots"). History matters: the table was calibrated against the squashed
 (pre-strip-fix) responses; once the fidelity restoration made the true moves
@@ -134,7 +152,7 @@ with bursts back to main-filter-only (0.85–1.18×, under the 1.5× cap).
 
 Stability verdicts are cached per `kWeakKnobBoosts` row and re-made only when the
 band's quantized position changes (`kWeakKnobGateQuant = 64`,
-AmpHeadToneStack.h:145-154) — the gates (20000-sample impulse + O(n²) Schur-Cohn
+AmpHeadToneStack.h:178-188) — the gates (20000-sample impulse + O(n²) Schur-Cohn
 deflation) would otherwise run on every knob tick (3b102a76).
 
 ## Pop safety
@@ -144,7 +162,7 @@ burst (measured ~10× broadband / ~2× at 1 kHz on the worst circuits). Therefor
 
 - Circuit-style parameter changes ALWAYS crossfade old→new over ~20 ms with a
   smoothstep, capturing the old filter + its live delay-line state
-  (`startCircuitCrossfade`, AmpHeadToneStack.cpp:557-630) — including transitions
+  (`startCircuitCrossfade`, AmpHeadToneStack.cpp:563-596) — including transitions
   out of the dry RAW-at-noon state. The whole system (main + deviations) crossfades
   as a unit.
 - `prepare()`/`restore()` call `updateCircuit()` directly and `resetState()`

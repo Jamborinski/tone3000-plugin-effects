@@ -14,6 +14,8 @@
   `timeout 1800 nohup python3 -m http.server 8765 --bind 0.0.0.0 --directory ~/Downloads/TONE3000-win-<ts> > /tmp/lan_exe_server.txt 2>&1 &`
   Then hand the user `http://kubuntu-desk.local:8765/TONE3000.exe`. Port 8765 is the convention (check `ss -tlnp | grep 8765` first). `timeout` SIGTERMs the server at the deadline — no `pkill` sweep needed; do NOT leave an unbounded `http.server` running.
 - `python3 -m http.server` reports the exe as `application/x-msdos-program` (Content-type) — confirm the serve with `curl -sI` showing a `Content-Length` that MATCHES the on-disk exe byte size before handing the URL (a bare 200 can come from a stale/dead server with the wrong size; 0 bytes = the server is dead).
+- **Never kill or replace an existing listener on the serve port** (e.g. a long-lived `:8799` dist-win server) — check `ss -tlnp` first and pick another port; if one must be replaced, that is an explicit user decision, never a cleanup reflex. Serve detached (`setsid nohup`) with a **pidfile** so the server can be found and stopped deliberately.
+- Before reporting a build URL, `curl`-verify **200 for BOTH the directory listing AND the exact exe file** — and hand the user a **clickable markdown hyperlink** (`[TONE3000.exe](http://kubuntu-desk.local:8799/...)`), never a bare localhost URL (the user is on Windows over the LAN).
 
 ## New EffectKind wiring (the easy-to-miss places beyond the 4 chain-state ones)
 - **NEW PARAM on an existing kind:** grep an EXISTING param name (e.g. `time2`, `modDepth`) to get the authoritative site list — a new param touches ~16-22 sites: RackDelay.h/cpp, ChainBlock.h (member + `params()` + the `isEffectParam` allowlist), ChainState.h/.cpp, ProcessorState.cpp (save/load), ProcessorChain.cpp (field copy/forward/setProperty/allowlist/setBlockParam), EffectParams.cpp, Help.h/.cpp, KnobScale.h, NodeView.cpp, tests. Grep is the ground truth — do not hand-remember the list.
@@ -56,6 +58,21 @@
 - **Adding/removing a circuit** = edit the model files in
   `tools/tonestack-models/` + the MODELS list in the generator + re-run the
   generator. No manual table edits in the C++.
+- **Provenance anchor:** Slightly-technical.rs tone-stack-lab is the user's
+  modeling provenance ("a starting point, not the end goal") — anchor tonestack
+  voicing claims to its nodal-analysis solves; every deviation is a deliberate,
+  documented adjustment.
+- **Degenerate-corner cure pattern (27b697ee):** guard at the generated
+  dispatcher chokepoint — `computeCircuit` floors any pot argument below
+  `kDegeneratePotFloor` (1e-3) and re-evaluates ONCE when the numerator is
+  all-exactly-zero — rather than per-circuit. One guard protects every consumer
+  (ratio path, RAW fallback, deviation filter, tests) and stays byte-identical
+  off-corner; pin it with a census test + golden byte-identity
+  (`test/src/amphead_degenerate_corner_tests.cpp`).
+- **Asymmetric pot law (Static voicing):** a symmetric ±G pot law is
+  minimax-limited against anchored movements that differ below/above noon; use
+  per-side (down/up) least-squares fits + a bounded corner-stack safety valve —
+  tracks the real circuit far better while keeping noon bit-exact.
 
 ## Which interface is the "real" one (2026-11-21, user)
 - **The NODE VIEW is the main interface, NOT the gallery tile.** When a feature is about a block's controls, verify it in the NODE VIEW strip (the node interface), not the gallery tile. The gallery tile has a PHYSICAL knob-widget limit (10 param slots: knobA_-knobH_ + sigKnob_ + modKnob_), so a >10-knob face can't render there without adding widgets + a special layout. The node view strip is a DYNAMIC `std::vector<Knob*>` (NodeView.cpp) driven by a per-kind spec (the cabinet's 23 knobs come from `cabinetKnobSpecs(b)` in plugin/ui/views/nodeview/CabinetKnobSpecs.h, iterated by BOTH `rebuildStripKnobs` + `updateStripKnobValues`), so it can show any number of knobs. **Verify new block faces in the node view strip, and use a shared spec function for >8-knob faces (see the cabinet pattern + test/src/strip_knob_tests.cpp CabinetEveryKnobSpec).**
@@ -63,6 +80,7 @@
 
 ## Build parallelism (2026-11-29)
 - **Always build with `-j12`, never bare `-j`/`-j32`.** The box has 60 GiB RAM; a 32-way build peaks at ~48 GB and OOM-kills the compilers plus every sibling in the pi-web.service cgroup (subagent runners, servers). `-j12` uses ~9-24 GB. See .pi/lessons.md 2026-11-29.
+- **Before ANY heavy C++ build, check what is already compiling** (`ps aux | grep cc1plus`) and keep the TOTAL at ≤12 jobs — a stacked 32-way peak OOMs the cgroup even when each build alone would fit.
 - **ccache is on by default (2026-12-05):** the root CMakeLists hooks `ccache` as `CMAKE_C/CXX_COMPILER_LAUNCHER` (option `T3K_USE_CCACHE`, default ON) before JUCE/CPM targets are created, so fresh wave build dirs hit the shared machine cache (~/.cache/ccache, 10 GB) for the ~2000 JUCE objects instead of recompiling; disable with `-DT3K_USE_CCACHE=OFF`.
 
 ## Test authoring & efficiency rules (2026-12-05, post sharding/split waves)
@@ -77,4 +95,10 @@
 ## Attribution grep at commit time
 - **Run the brand-token attribution grep against the FINAL staged content at commit time** (`git diff --cached` added lines, case-insensitive, over the banned-token list), never against an earlier audit — comments added after the audit re-introduce banned tokens (2026-12: EchoPre3/Monarch provenance comments slipped in post-audit). Zero hits required; if hits, de-brand comment-only and re-grep.
 
-See .pi/lessons.md for 90+ timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+## Parallel worker lanes (multi-agent git hygiene)
+- **Every parallel-worker commit uses an explicit pathspec** (`git commit -m '...' -- <paths>`) — never bare `git commit` on a shared index: a bare commit sweeps a concurrent worker's uncommitted files into the wrong commit.
+- **A lane's completion notification is not proof of an artifact** — exploration-only lanes can return reports with zero tree edits; verify the deliverable exists (`git log`/`git status`/grep the symbols) before marking a task done.
+- **ALWAYS set `options.timeoutMs` when dispatching subagents** — workers/reviewers otherwise die at the 30-min default mid-build.
+- **Cross-verify across parallel lanes:** have a second lane execute/review the first lane's code before acceptance — lanes that run each other's code catch bugs the author misses (2026-12-08: the Static pot-law worker running the combined tree caught the corner-fix worker's failing test — a `const char*` pointer-equality comparison in findStyle that must be `std::strcmp`).
+
+See .pi/lessons.md for 138 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
