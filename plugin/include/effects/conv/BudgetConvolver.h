@@ -62,21 +62,23 @@ class BudgetConvolver {
   // call (ChainBlock.h); kept here so the engine stays self-contained.
   // kMaxCall is that RT slice size (the per-call cost budget: K_ old
   // products, one transform per call) — NOT a hard engine limit. process()
-  // takes any n <= kFrame per call (at most one frame boundary completing
-  // per call), provided the call doesn't straddle the 8192-sample frame
-  // grid (anchored at the first sample fed; FILL is unclamped, the boundary
-  // fires on pos_ == kFrame exactly). The cold-start feed (IRCabinet /
-  // ConvolutionReverb makeSlotState) relies on the whole-frame case: one
-  // silence call of n == kFrame from a fresh engine, state-identical to
-  // feeding the same frame in kFrame/kMaxCall chunked calls.
+  // takes any n <= kFrame per call from ANY grid position — the engine
+  // clamps FILL to the frame and carries the remainder into the next call
+  // (S2), so a call that straddles the 8192-sample frame grid (anchored at
+  // the first sample fed) is state-correct: it is split into sub-slices
+  // internally, and the boundary call may transiently share a FWD and an
+  // IFFT. The cold-start feed (IRCabinet / ConvolutionReverb makeSlotState)
+  // relies on the whole-frame case: one silence call of n == kFrame from a
+  // fresh engine, state-identical to feeding the same frame in
+  // kFrame/kMaxCall chunked calls.
   static constexpr int kMaxCall = 256;
 
   // `tailL`/`tailR`: the kernel TAIL (full-kernel samples headLen..end,
   // already re-sampled to the engine rate and energy-normalised with the
-  // JUCE law — ConvolutionReverb does both before splitting), `channels`
-  // 1 or 2, `tailSamples` per channel (> 0). All per-segment spectra are
-  // pre-computed here; the audio path only re-uses its small fixed buffers
-  // (no per-call allocations after construction).
+  // JUCE law — ConvolutionReverb / IRCabinet do both before splitting),
+  // `channels` 1 or 2, `tailSamples` per channel (> 0). All per-segment
+  // spectra are pre-computed here; the audio path only re-uses its small
+  // fixed buffers (no per-call allocations after construction).
   BudgetConvolver(const float* tailL, const float* tailR, int channels,
                   int tailSamples);
   ~BudgetConvolver();

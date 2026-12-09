@@ -201,8 +201,20 @@ void BudgetConvolver::materialiseBlock() {
 // dry input, so we read (FILL) before we write
 // (EMIT). One call does at most: one IFFT (if a block is pending), one frame
 // FWD + one new product (if this call completes a frame), and <= K_ old
-// products. The FWD and IFFT never share a call (they are at different
-// boundaries), so the max per-call cost stays at one 16384-point transform.
+// products per sub-slice. The FWD and IFFT normally never share a call (they
+// are at different boundaries), so the max per-call cost stays at one
+// 16384-point transform.
+//
+// GRID-STRADDLE (S2): the feed is processed in sub-slices that never cross the
+// 8192-sample frame grid — FILL is clamped to the frame remainder and the
+// boundary fires on pos_ >= kFrame (with carry), NOT on pos_ == kFrame. A call
+// whose samples straddle a boundary is therefore split internally: the first
+// sub-slice completes the frame (FWD + new product), the just-completed block
+// is materialised MID-CALL, and the remainder emits it. Such a straddling call
+// transiently shares a FWD and an IFFT (~0.7 ms for two 16384-point transforms,
+// still under the 1.0 ms budget) and is rare — once per frame per grid drift.
+// Grid-aligned feeds (the house RT feed: 8192 % kMaxCall == 0) never straddle,
+// run a single sub-slice, and stay BIT-IDENTICAL to the pre-S2 schedule.
 //==============================================================================
 void BudgetConvolver::stepOne(const float* const* in, float* const* wet, int n) {
   // (1) A product-complete block (built over the previous frame, finished at
@@ -217,53 +229,78 @@ void BudgetConvolver::stepOne(const float* const* in, float* const* wet, int n) 
     oldDone_ = 0;
   }
 
-  // (2) FILL (read the dry before we write): the current frame at pos_.
-  for (int c = 0; c < channels_; ++c) {
-    float* f = inFrame_[c].data() + pos_;
-    const float* s = in[c];
-    for (int i = 0; i < n; ++i) f[i] = s[i];
-  }
+  int done = 0;
+  while (done < n) {
+    // Sub-slice: never crosses the frame grid (S2 clamp).
+    const int take  = std::min(n - done, kFrame - pos_);
 
-  // (3) EMIT the ready block (accBlock_-1) at pos_ into the wet (REPLACE:
-  //     the buffer held the dry input for the FILL and is now written with the
-  //     wet — matching JUCE's in-place wet-only semantics for the non-uniform
-  //     tail. The FILL in (2) already consumed the dry at pos_ before we reach
-  //     here, so replacing is safe. When no block is pending (the spurious
-  //     first frame in the non-uniform latency) we write zeros, exactly as
-  //     JUCE's zero-filled bufferOutput does.
-  if (emitReady_) {
-    const int emit = std::min(n, kFrame - pos_);
+    // (2) FILL (read the dry before we write): the current frame at pos_.
+    //     take <= kFrame - pos_, so this stays inside inFrame_ (no overflow).
     for (int c = 0; c < channels_; ++c) {
-      const float* e = timeOut_[c].data() + pos_;
-      float* w = wet[c];
-      for (int i = 0; i < emit; ++i) w[i] = e[i];
+      float* f = inFrame_[c].data() + pos_;
+      const float* s = in[c] + done;
+      for (int i = 0; i < take; ++i) f[i] = s[i];
     }
-  } else {
-    for (int c = 0; c < channels_; ++c)
-      for (int i = 0; i < n; ++i) wet[c][i] = 0.0f;
-  }
 
-  // (4) Accumulate the old products of the block being built (accBlock_),
-  //     <= K_ per call. Old are (accBlock_-1-j, j+1) for j < min(accBlock_, M-1).
-  const int maxOld = std::min(accBlock_, M_ - 1);
-  for (int j = 0; j < K_ && oldDone_ < maxOld; ++j) {
-    addPair(accBlock_ - 1 - oldDone_, oldDone_ + 1);
-    ++oldDone_;
-  }
+    // (3) EMIT the ready block (accBlock_-1) at pos_ into the wet (REPLACE:
+    //     the buffer held the dry input for the FILL and is now written with the
+    //     wet — matching JUCE's in-place wet-only semantics for the non-uniform
+    //     tail. The FILL in (2) already consumed the dry at pos_ before we reach
+    //     here, so replacing is safe. When no block is ready (the spurious
+    //     first frame in the non-uniform latency) we write zeros, exactly as
+    //     JUCE's zero-filled bufferOutput does.
+    if (emitReady_) {
+      for (int c = 0; c < channels_; ++c) {
+        const float* e = timeOut_[c].data() + pos_;
+        float* w = wet[c] + done;
+        for (int i = 0; i < take; ++i) w[i] = e[i];
+      }
+    } else {
+      for (int c = 0; c < channels_; ++c) {
+        float* w = wet[c] + done;
+        for (int i = 0; i < take; ++i) w[i] = 0.0f;
+      }
+    }
 
-  // Advance the shared FILL/EMIT position (both (2) and (3) used pos_ above).
-  pos_ += n;
+    // (4) Accumulate the old products of the block being built (accBlock_),
+    //     <= K_ per sub-slice. Old are (accBlock_-1-j, j+1) for j < min(accBlock_, M-1).
+    //     Runs BEFORE the boundary check so a boundary call's products still
+    //     target the pre-increment accBlock_ (the block being completed).
+    const int maxOld = std::min(accBlock_, M_ - 1);
+    for (int j = 0; j < K_ && oldDone_ < maxOld; ++j) {
+      addPair(accBlock_ - 1 - oldDone_, oldDone_ + 1);
+      ++oldDone_;
+    }
 
-  // (5) BOUNDARY (frame just filled): FWD it, add its new product, advance.
-  if (pos_ == kFrame) {
-    pushFrame(accBlock_);
-    addNewPair(accBlock_);
-    pendingReady_ = true;
-    ringHead_ = accBlock_;         // last frame pushed to the ring
-    ++accBlock_;                   // next frame/block index
-    pos_ = 0;
-    for (int c = 0; c < channels_; ++c)
-      std::memset(inFrame_[c].data(), 0, static_cast<size_t>(kFrame) * kFloats);
+    // Advance the shared FILL/EMIT position (both (2) and (3) used pos_ above).
+    pos_  += take;
+    done += take;
+
+    // (5) BOUNDARY (frame just filled): FWD it, add its new product, advance.
+    //     pos_ >= kFrame (with carry) is robust to any feed size; the take
+    //     clamp above keeps pos_ <= kFrame, so the carry is defensive.
+    if (pos_ >= kFrame) {
+      pushFrame(accBlock_);
+      addNewPair(accBlock_);
+      pendingReady_ = true;
+      ringHead_ = accBlock_;         // last frame pushed to the ring
+      ++accBlock_;                   // next frame/block index
+      pos_ -= kFrame;                // carry (0 for an exact boundary)
+      for (int c = 0; c < channels_; ++c)
+        std::memset(inFrame_[c].data(), 0, static_cast<size_t>(kFrame) * kFloats);
+
+      // Straddle remainder: more feed samples follow in THIS call, and they
+      // belong to the block that just completed. Materialise it now (its IFFT)
+      // so the remainder emits it — the rare call that shares a FWD and an IFFT.
+      if (done < n) {
+        materialiseBlock();
+        pendingReady_ = false;
+        emitReady_    = true;
+        for (int c = 0; c < channels_; ++c)
+          std::memset(acc_[c].data(), 0, static_cast<size_t>(kPacked) * kFloats);
+        oldDone_ = 0;
+      }
+    }
   }
 
   nEmitted_ += n;
@@ -281,10 +318,12 @@ void BudgetConvolver::process(juce::AudioBuffer<float>& wet) {
     out[c] = wet.getWritePointer(c);
   }
   // Feed contract (see kMaxCall in the header): any n <= kFrame per call is
-  // state-correct as long as it doesn't straddle the 8192-sample frame grid.
-  // The RT feed stays <= kMaxCall per call; the cold-start feed passes one
-  // whole frame (n == kFrame from a fresh pos_ == 0) — identical in state
-  // and wet to kFrame/kMaxCall chunked calls. Feed it whole.
+  // state-correct — the engine clamps FILL to the frame grid and carries the
+  // remainder internally (S2), so a feed that STRADDLES the 8192-sample grid
+  // is safe (it is split into sub-slices; the boundary call may transiently
+  // share a FWD and an IFFT). The RT feed stays <= kMaxCall per call; the
+  // cold-start feed passes one whole frame (n == kFrame from a fresh
+  // pos_ == 0) — identical in state and wet to kFrame/kMaxCall chunked calls.
   stepOne(in, out, n);
 }
 
