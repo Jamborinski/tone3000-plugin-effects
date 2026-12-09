@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9fe80b5385f089cec094e11451a651c1db0e9a1d35123c85483e374957af7e1b",
+  "pageVersion": "sha256:bbd41ef1b0e0121bd3755ae3ebebb366a70d464e7952ed2c603ccf9a9dc38414",
   "claims": [
     {
       "id": "claim_b8406c94345047a6b7e5c6c18fc5967c",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
-          "version": "repo-file-v1:sha256:d853d43cdbaee936eb43935cab178410bffe0ef7a4585d5f24a7f4eb51afcbb1"
+          "version": "repo-file-v1:sha256:e73e45de66b55f72e561838dbcf62692a24bcba0909d641635907c649659cbc7"
         }
       ]
     },
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
-          "version": "repo-file-v1:sha256:d853d43cdbaee936eb43935cab178410bffe0ef7a4585d5f24a7f4eb51afcbb1"
+          "version": "repo-file-v1:sha256:e73e45de66b55f72e561838dbcf62692a24bcba0909d641635907c649659cbc7"
         }
       ]
     },
@@ -32,11 +32,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
+          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
         },
         {
           "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:a22ee6ddc560482bf2bca7f56ac0bca4ae47ede04f0400b35aaeeec67989435f"
+          "version": "repo-file-v1:sha256:d0a30adf3aaa3a5bc6269e07393ef7567bb3846f5f2f7f392177024e565cf1d3"
         }
       ]
     },
@@ -46,7 +46,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
-          "version": "repo-file-v1:sha256:1e81ae58903aaa9a19f4702ef9124b305a5119fb9cdf927554d6b07a71ca9a8f"
+          "version": "repo-file-v1:sha256:f3a4f55a6fdcd322f0fd77d2b88c0cb424f711816a67292f890718b3559a08c2"
         }
       ]
     },
@@ -60,13 +60,61 @@
         },
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:000ea69fa4d5e0d0813b6326fe3ada82cf3c14841dc8d8ca5cde5b7cd1e8ca13"
+          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+        }
+      ]
+    },
+    {
+      "id": "claim_fde863ad0ed94c1e91bccee51553170f",
+      "statement": "BudgetConvolver enforces the grid-straddle contract IN-ENGINE (commit 7a23d9fa, 2026-12-08): stepOne processes each feed in sub-slices (take = min(n-done, kFrame-pos_)) so FILL can never cross the 8192-sample frame grid, and the frame boundary fires on pos_ >= kFrame with carry (not exact ==). This makes ANY host feed block size safe — previously a host block that was not a 256-multiple produced a remainder chunk straddling the grid, writing past inFrame_ (ASAN-proven heap-buffer-overflow WRITE) and permanently desyncing the boundary. Grid-aligned feeds run a single sub-slice and are bit-identical to the pre-fix schedule. BudgetConvolver is the SHARED engine behind both ConvolutionReverb and IRCabinet, so this contract protects both IR paths.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/conv/BudgetConvolver.h",
+          "version": "repo-file-v1:sha256:5d733abea7de381f27579122a2f4bf896aafe8cf3d14ba5261a894a4b26c3094"
+        },
+        {
+          "resource": "repo://plugin/src/effects/conv/BudgetConvolver.cpp",
+          "version": "repo-file-v1:sha256:0abde4ab2d966396bb638e14913c274bbe114a35fa7988bd5257b4058f853d21"
+        }
+      ]
+    },
+    {
+      "id": "claim_d648cdb5f90e42c1b8617d89f553c050",
+      "statement": "Both IR consumers — ConvolutionReverb (commit 455b6451) and IRCabinet (commit a907bc2d) — resample the WHOLE edited IR kernel from fileRate to the engine rate BEFORE the head/tail split, applying normalisation POST-resample (0.125/sqrt(max-channel-sum2) over the resampled samples, matching JUCE Normalise::yes order). Previously the long-IR path fed BudgetConvolver the raw file-rate tail while the head was JUCE-resampled to engine rate, so for any IR >1 s whose file sample rate differed from the project rate the tail played at the wrong speed/pitch with a head/tail level+timing step (8.8% timing error for a 44.1 kHz IR in a 48 kHz project), violating BudgetConvolver's documented contract that the caller already resampled the whole IR. Matched rates short-circuit, keeping the pre-fix path bit-identical. This also corrects editedSeconds() (S3), which now reports engine-rate length because fullLengthSamples becomes engine-rate.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/cabinet/IRCabinet.cpp",
+          "version": "repo-file-v1:sha256:fc4c4484b14cde64f3d9cc1a3366891e13ef90cc1a6c4f92fad8a45aaa64d37d"
+        },
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+        }
+      ]
+    },
+    {
+      "id": "claim_9bef586b8d7f46b2b1323dccc45237ac",
+      "statement": "ConvolutionReverb.exportKernel bakes the M/S fold at EVERY width (commit 950490a4); the identity skip is gated to |width-1.0| < 1e-6. The fold B0=(m+width*sd)*g, B1=(m-width*sd)*g is the identity only at width==1.0 (param 0.5, the native point), so the previous skip for all width>=1.0 made the export diverge from the live process() fold law at param 0.75 (width 1.5) and 1.0 (width 2.0) — baking the unfolded kernel where the live path folds. The export now matches the live law at every width.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+        }
+      ]
+    },
+    {
+      "id": "claim_f5c5ca5d394c448eaa1c778f812219b0",
+      "statement": "The mono-IR Haas spread in ConvolutionReverb's swap-crossfade dying-engine branch walks the delay ring (advances the Haas cursor per sample) instead of reading haasBuf_[haasPos_] frozen for the whole block (commit 2f6bdd03). Previously the serving stage — which owns the ring writes and the haasPos_ advance — had already moved haasPos_ past the block, so the dying tail's side signal was a single stuck ring value across the block (a frozen, non-delay-like side under the fade). The dying branch now advances its own cursor for a proper moving Haas delay through the crossfade.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-09T05:32:35.172Z"
   }
 }

@@ -5,10 +5,16 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-09T05:32:35.172Z
 sources:
   - id: openwiki-source-7bffef5a8b4bf505c090b70d
     resource: repo://docs/agents/dsp-invariants.md
+  - id: openwiki-source-49cc2f4683cd66fe93498aed
+    resource: repo://plugin/include/effects/conv/BudgetConvolver.h
+  - id: openwiki-source-da9f31bb956db4b346ca69c7
+    resource: repo://plugin/src/effects/cabinet/IRCabinet.cpp
+  - id: openwiki-source-eb685ad24b7abfd67178e533
+    resource: repo://plugin/src/effects/conv/BudgetConvolver.cpp
   - id: openwiki-source-d8041e84a03828e0d221b0ce
     resource: repo://plugin/src/effects/conv/ConvolutionReverb.cpp
   - id: openwiki-source-8a517d0ba4e262c409b9866c
