@@ -91,6 +91,12 @@
 - **The efficiency metric is the sequential-weight PACKING FLOOR** (LPT over measured per-test weights), not absolute wall time — absolute walls swing ~1.5× with machine load; re-measure on a quiet machine for A/B claims. Current reference: 1215 default tests, heaviest indivisible unit 30.7 s, packing floor 144.1 s.
 - **Gates run as a SINGLE heavy chain** (the 2026-12-05 OOM rule), `-j12` max, ccache on, and never edit sources while a gate run is in flight (corrupts attribution).
 - **Regression pins must be demonstrated to fail pre-fix**; off-state/"generates nothing" claims are proven by seed-invariance (two RNG seeds → bit-identical renders), and probes render through the house kBlock loop (processStereo clamps per call).
+- **Run the BROAD gate filter before declaring green** — a narrow filter can miss a regression (2026-12-08: a ConvolutionExport test failed only under the broad `*Reverb*` filter, invisible to the family-narrow one).
+- **When a fix changes behaviour a test asserted, correct the test's INPUT to the right regime — never weaken or delete the assertion** (2026-12-08: WholeIrIdentityLengthAndLevel moved to the native width, kept its length/level checks, and the corrected behaviour got its own new test).
+
+## Engine-contract rules (2026-12-08 conv/budget audit)
+- **Enforce a contract at the ENGINE level (clamp/sub-slice internally) rather than assuming caller alignment** — it protects every caller at once (S2 BudgetConvolver grid-straddle: sub-slice FILL + `pos_ >= kFrame` carry protects both the conv and cabinet consumers).
+- **An IR kernel must be FULLY resampled to engine rate BEFORE any head/tail split, with normalisation applied POST-resample** (JUCE `Normalise::yes` order); a split consumer expects both halves at engine rate (S1 fix in ConvolutionReverb.cpp AND IRCabinet.cpp).
 
 ## Attribution grep at commit time
 - **Run the brand-token attribution grep against the FINAL staged content at commit time** (`git diff --cached` added lines, case-insensitive, over the banned-token list), never against an earlier audit — comments added after the audit re-introduce banned tokens (2026-12: EchoPre3/Monarch provenance comments slipped in post-audit). Zero hits required; if hits, de-brand comment-only and re-grep.
@@ -99,6 +105,8 @@
 - **Every parallel-worker commit uses an explicit pathspec** (`git commit -m '...' -- <paths>`) — never bare `git commit` on a shared index: a bare commit sweeps a concurrent worker's uncommitted files into the wrong commit.
 - **A lane's completion notification is not proof of an artifact** — exploration-only lanes can return reports with zero tree edits; verify the deliverable exists (`git log`/`git status`/grep the symbols) before marking a task done.
 - **ALWAYS set `options.timeoutMs` when dispatching subagents** — workers/reviewers otherwise die at the 30-min default mid-build.
+- **Set a subagent/task lease (`leaseSeconds`) covering the expected worker duration, or heartbeat it** — a default 30-min lease expired under a ~56-min worker and blocked its completion (2026-12-08).
+- **`git log -S 'name'` finds commits that changed a string's OCCURRENCE COUNT** (e.g. a test's introduction), not body edits — to find the commit that changed a test/function body use `git log -G 'regex'` or `git log --oneline -- <file>`.
 - **Cross-verify across parallel lanes:** have a second lane execute/review the first lane's code before acceptance — lanes that run each other's code catch bugs the author misses (2026-12-08: the Static pot-law worker running the combined tree caught the corner-fix worker's failing test — a `const char*` pointer-equality comparison in findStyle that must be `std::strcmp`).
 
 See .pi/lessons.md for 138 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
