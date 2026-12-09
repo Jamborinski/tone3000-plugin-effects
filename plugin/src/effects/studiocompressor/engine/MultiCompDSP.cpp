@@ -205,7 +205,10 @@ void MultiCompDSP::prepare(double sr, int blockSize)
     busCompressionMeter.prepare(sampleRate);
     busMeterReading.store(0.0f, std::memory_order_relaxed);
     maxBlock = std::max(1, blockSize);
-    const int settingOversampling = oversamplingFactorForSetting(params.oversampling.load(std::memory_order_relaxed));
+    // Only the HQ latency mode oversamples; None and Stan keep the 0 setting
+    // (Stan's anti-alias is the Opto stage's local AA and the Local2x distortion stages).
+    const int settingOversampling = oversamplingFactorForSetting(
+        latencyModeForParams() == static_cast<int>(LatencyMode::HQ) ? 1 : 0);
     const int initialOversampling = audioFactorForMode(
         static_cast<MultiCompMode>(std::clamp(params.mode.load(std::memory_order_relaxed), 0, 7)),
         settingOversampling, sampleRate);
@@ -338,6 +341,9 @@ void MultiCompDSP::prepare(double sr, int blockSize)
     resetSwitchDuck();
     bypassSettled = bypassed; lastBypass = bypassed; lastExternalSidechain = false;
     lastAutoMakeup = false; firstBlock = true; lastMode = -1; autoGainHoldSamples = 0;
+    lastLatencyMode = 0; lastDistortionAA = false;
+    distortionAAStageChannels = -1; distortionAAOn = false;
+    for (auto& s : distortionAAStages) s.reset();
     lastVcaSidechainTilt = false;
     noiseState = 0x6d2b79f5u;
     multibandEnvelopes.fill(1.0f);
@@ -425,6 +431,9 @@ void MultiCompDSP::reset()
     lastAutoMakeup = false;
     firstBlock = true;
     lastMode = -1;
+    lastLatencyMode = 0; lastDistortionAA = false;
+    distortionAAStageChannels = -1; distortionAAOn = false;
+    for (auto& s : distortionAAStages) s.reset();
     resetSwitchDuck();
     lastVcaSidechainTilt = false;
     autoGainHoldSamples = 0;
@@ -457,7 +466,6 @@ void MultiCompDSP::setParameter(Parameter parameter, float value) noexcept
         case Parameter::AutoMakeup: params.autoMakeup.store(b, std::memory_order_relaxed); break;
         case Parameter::Distortion: params.distortion.store(std::clamp(static_cast<int>(value), 0, 3), std::memory_order_relaxed); break;
         case Parameter::DistortionAmount: params.distortionAmount.store(std::clamp(value, 0.0f, 100.0f), std::memory_order_relaxed); break;
-        case Parameter::Oversampling: params.oversampling.store(std::clamp(static_cast<int>(value), 0, 2), std::memory_order_relaxed); break;
         case Parameter::GlobalLookahead: params.globalLookahead.store(std::clamp(value, 0.0f, 10.0f), std::memory_order_relaxed); break;
         case Parameter::OptoPeakReduction: params.optoPeakReduction.store(value, std::memory_order_relaxed); break;
         case Parameter::OptoGain: params.optoGain.store(value, std::memory_order_relaxed); break;
@@ -610,7 +618,11 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     // into reads it again (processPart).
     SwitchConfig requested;
     requested.mode = std::clamp(params.mode.load(std::memory_order_relaxed), 0, 7);
-    requested.oversampling = std::clamp(params.oversampling.load(std::memory_order_relaxed), 0, 2);
+    requested.latencyMode = latencyModeForParams();
+    // Only HQ sets the oversampling setting; None and Stan keep the 0 setting and
+    // Stan's anti-alias is local (see distortionAA / MultiCompModes::setOptoStageLocalAA).
+    requested.oversampling = requested.latencyMode == static_cast<int>(LatencyMode::HQ) ? 1 : 0;
+    requested.distortionAA = distortionAAForParams();
     requested.fetRatio = params.fetRatio.load(std::memory_order_relaxed);   // read as fetRatioIndex() reads it
     requested.globalLookahead = params.globalLookahead.load(std::memory_order_relaxed);
     requested.digitalLookahead = params.digitalLookahead.load(std::memory_order_relaxed);
@@ -626,8 +638,8 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     }
     else if (!firstBlock && lastMode >= 0)
     {
-        const SwitchConfig last{lastMode, lastOversamplingSetting, lastFetRatio, lastGlobalLookahead,
-                                lastDigitalLookahead};
+        const SwitchConfig last{lastMode, lastOversamplingSetting, lastLatencyMode, lastDistortionAA,
+                                lastFetRatio, lastGlobalLookahead, lastDigitalLookahead};
         if (switchChangesAudioPath(last, requested))
         {
             armSwitchDuckDryPaths(last, requested, externalKey);
@@ -679,6 +691,8 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     const SwitchConfig running = switchDuckHeld.mode >= 0 ? switchDuckHeld : requested;
     const MultiCompMode mode = static_cast<MultiCompMode>(running.mode);
     const int oversamplingSetting = running.oversampling;
+    const int latencyMode = running.latencyMode;
+    const bool distortionAA = running.distortionAA;
     blockFetRatio = running.fetRatio;
     // Observe other modes even through settled bypass and Multiband's early
     // return, so the next VCA block cannot reuse stale output-filter history.
@@ -749,28 +763,52 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     const int settingOversampling = oversamplingFactorForSetting(oversamplingSetting);
     const int actualOversampling = audioFactorForMode(mode, settingOversampling, sampleRate);
     modes.setOptoSettingFactor(settingOversampling);
-    // The zero-latency mode's stage switches (Oversampling setting 0): the
-    // anti-alias stage adds no constant-latency pad, and Opto's output stage
-    // adds no delay. The compensation delay and the output stage's pad are
-    // alignment only, so retiring them moves the wet path earlier without
-    // touching its content; the external sidechain feed's anti-alias stage is
-    // switched with the mains so the two stay aligned in every setting.
+    // The latency modes' stage switches: None and Stan share the 0 oversampling
+    // setting, so the anti-alias stage's compensation pad is retired in both
+    // (and in Stan's Opto the output stage runs local-AA instead); HQ runs the
+    // oversampled path with the compensation pad on. The compensation delay and
+    // the output stage's pad are alignment only, so retiring them moves the wet
+    // path earlier without touching its content; the external sidechain feed's
+    // anti-alias stage is switched with the mains so the two stay aligned in
+    // every setting.
     const bool aaCompensation = oversamplingSetting > 0;
     for (auto& os : oversamplers)
         os.setCompensationEnabled(aaCompensation);
     for (auto& os : busExternalOversamplers)
         os.setCompensationEnabled(aaCompensation);
     modes.setZeroLatencyMode(!aaCompensation);
+    // Stan keeps Opto's output stage ACTIVE with zero pad: the curve runs at 2x
+    // the mode rate (local anti-alias of the output stage) for kFilterDelay
+    // mode-rate samples of stage delay, reported through delaySamples().
+    modes.setOptoStageLocalAA(latencyMode == static_cast<int>(LatencyMode::Stan));
+    // Stan's distortion anti-alias: one Local2xStage pair per channel, shared by
+    // every distortion site (a block part runs at most one of them). Seed when the
+    // gate comes up or the channel count moves, so the stages restart from rest;
+    // the switch duck's mute covers the restart transient. Gate off: the stages
+    // stay idle and the marker resets so the next rise re-seeds.
+    distortionAAOn = distortionAA;
+    if (distortionAA)
+    {
+        if (distortionAAStageChannels != nCh)
+        {
+            for (auto& s : distortionAAStages) s.reset();
+            distortionAAStageChannels = nCh;
+        }
+    }
+    else
+    {
+        distortionAAStageChannels = -1;
+    }
     const float globalLookaheadMs = globalLookaheadForMode(mode, running.globalLookahead);
     const float digitalLookaheadMs = std::clamp(running.digitalLookahead, 0.0f, 10.0f);
     const int blockLatency = latencySamplesForMode(mode, globalLookaheadMs, digitalLookaheadMs,
-                                                   oversamplingSetting);
+                                                   oversamplingSetting, latencyMode, distortionAA);
     // With host latency padding the dry, bypass and listen paths are delayed
     // straight to the host latency (blockLatency + this), which every mode
     // shares, so a mode switch never moves them; the wet path gets the same
     // padding on its own, before Mix (padWetPath).
     const int hostPadding = hostLatencyPadding
-        ? paddingForMode(static_cast<int>(mode), oversamplingSetting) : 0;
+        ? paddingForMode(static_cast<int>(mode), oversamplingSetting, latencyMode, distortionAA) : 0;
     const bool requestedBypass = params.bypass.load(std::memory_order_relaxed);
     const bool requestedSidechainListen = params.globalSidechainListen.load(std::memory_order_relaxed);
     sidechainListenRamp.setTarget(requestedSidechainListen ? 1.0f : 0.0f);
@@ -920,15 +958,20 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     const int globalLookaheadDelay = lookaheadSamples(globalLookaheadMs);
     prepareLookahead(in, processingIn, nCh, nSamples, globalLookaheadDelay);
     const int digitalDryDelay = mode == MultiCompMode::Digital ? lookaheadSamples(digitalLookaheadMs) : 0;
-    // Opto's output stage runs 2x oversampled with a constant extra latency
-    // (none in the zero-latency mode); Multiband and the zero-latency mode
-    // retire the anti-alias stage's constant-latency pad (the zero-latency
-    // mode also retires the Opto output stage's).
+    // Opto's output stage runs with a constant extra latency: none in the None
+    // mode, the local-AA pair's own kFilterDelay in Stan (active with zero pad),
+    // the full pad in HQ. Multiband and None retire the anti-alias stage's
+    // constant-latency pad (None also retires the Opto output stage's). Stan's
+    // distortion AA delays the wet path by the Local2xStage pair; the non-Multiband
+    // dry aligns to it here, Multiband's split dry to it at the pad below.
     const int optoStageDelay = mode == MultiCompMode::Opto && oversamplingSetting > 0
-        ? optoStageLatencyHost(sampleRate) : 0;
+        ? optoStageLatencyHost(sampleRate)
+        : mode == MultiCompMode::Opto && latencyMode == static_cast<int>(LatencyMode::Stan)
+            ? OptoStageOversampler::kFilterDelay : 0;
     const int antiAliasDelay = mode == MultiCompMode::Multiband || oversamplingSetting == 0 ? 0 : antiAliasLatency;
+    const int distortionAADelay = distortionAA ? Local2xStage::latency() : 0;
     const int dryDelay = (mode == MultiCompMode::Multiband ? 0
-        : antiAliasDelay + digitalDryDelay + optoStageDelay) + hostPadding;
+        : antiAliasDelay + digitalDryDelay + optoStageDelay + distortionAADelay) + hostPadding;
     for (int ch = 0; ch < nCh; ++ch)
     {
         auto& line = dryPathDelay[static_cast<size_t>(ch)];
@@ -1009,6 +1052,8 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
         modes.clearModeState(mode);
     }
     lastOversamplingSetting = oversamplingSetting;
+    lastLatencyMode = latencyMode;
+    lastDistortionAA = distortionAA;
     lastFetRatio = blockFetRatio;
     lastGlobalLookahead = running.globalLookahead;
     lastDigitalLookahead = running.digitalLookahead;
@@ -1053,11 +1098,14 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
             }
         }
     }
-    if (hostLatencyPadding && isMulti)
+    if (isMulti && (hostLatencyPadding || distortionAA))
     {
         // Decoded first: the pad's history stays in the L/R domain it is fed in.
+        // Stan's distortion AA delays the wet split-band path by the Local2xStage
+        // pair even without host latency padding, so the split dry aligns to it.
         float* dryChannels[kMaxChannels] = {dry.data(), dry.data() + maxBlock};
-        multibandDryPad.process(dryChannels, nCh, nSamples, hostPadding);
+        multibandDryPad.process(dryChannels, nCh, nSamples,
+                                hostPadding + (distortionAA ? Local2xStage::latency() : 0));
     }
     if (mode == MultiCompMode::FET)
     {
@@ -1458,7 +1506,7 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
         return;
     }
     updateMeters(blockInputPeak, out, nCh, nSamples);
-    publishCarriedLatency(mode, blockLatency, oversamplingSetting);
+    publishCarriedLatency(mode, blockLatency, running);
     firstBlock = false;
 }
 
@@ -1472,7 +1520,8 @@ void MultiCompDSP::padWetPath(float* const* out, int nCh, int nSamples) noexcept
     if (paddingHoldSamples > 0)
     {
         done = std::min(nSamples, paddingHoldSamples);
-        latencyPad.process(out, nCh, done, paddingForMode(paddingHoldMode, lastOversamplingSetting));
+        latencyPad.process(out, nCh, done, paddingForMode(paddingHoldMode, lastOversamplingSetting,
+                                                           lastLatencyMode, lastDistortionAA));
         paddingHoldSamples -= done;
     }
     if (done == nSamples) return;
@@ -1491,10 +1540,29 @@ void MultiCompDSP::holdPaddingThroughSwitch(int previousMode) noexcept
     paddingHoldSamples = getMaximumLatencyPaddingSamples();
 }
 
-int MultiCompDSP::paddingForMode(int mode, int oversamplingSetting) const noexcept
+int MultiCompDSP::paddingForMode(int mode, int oversamplingSetting, int latencyMode,
+                                 bool distortionAA) const noexcept
 {
-    return baseLatencyForMode(MultiCompMode::Opto, oversamplingSetting)
-        - baseLatencyForMode(static_cast<MultiCompMode>(std::clamp(mode, 0, 7)), oversamplingSetting);
+    return baseLatencyForMode(MultiCompMode::Opto, oversamplingSetting, latencyMode, distortionAA)
+        - baseLatencyForMode(static_cast<MultiCompMode>(std::clamp(mode, 0, 7)), oversamplingSetting,
+                             latencyMode, distortionAA);
+}
+
+float MultiCompDSP::distortCore(float sample, int ch, DistortionType type, float amount) noexcept
+{
+    if (!distortionAAOn)
+        return applyCoreDistortion(sample, type, amount);
+    return distortionAAStages[static_cast<size_t>(std::clamp(ch, 0, kMaxChannels - 1))].process(
+        sample, [type, amount](float x) noexcept { return applyCoreDistortion(x, type, amount); });
+}
+
+bool MultiCompDSP::distortionAAForParams() const noexcept
+{
+    // Stan with a live distortion: the product never sets Distortion/DistortionAmount
+    // (Off/0), but the engine parameters carry them, so the gate reads them.
+    return latencyModeForParams() == static_cast<int>(LatencyMode::Stan)
+        && params.distortion.load(std::memory_order_relaxed) != 0
+        && params.distortionAmount.load(std::memory_order_relaxed) > 0.0f;
 }
 
 void MultiCompDSP::processLatencyHistory(const float* const* in, int nCh,
@@ -1551,16 +1619,23 @@ MultiCompMode MultiCompDSP::currentMode() const noexcept
 // - in FET BLACK, the Ratio into or out of All, which swaps the loop for the feed-forward arm;
 // - an Oversampling change where it changes this mode's audio factor or Opto's output stage: the anti-alias
 //   path's compensation ring would replay or skip the difference in latency. Studio VCA runs at the host rate
-//   and Multiband runs no oversampler, so the setting changes nothing there. A move across the zero-latency
-//   mode (setting 0) is such a change even where the factor is unchanged: the compensation pad and Opto's
-//   output stage retire on one side and come back on the other, and the wet path's latency moves by the full
-//   base (Studio VCA's factor is always 1, Opto's fixed-rate factor can too).
+//   and Multiband runs no oversampler, so the setting changes nothing there. A move across the None/Stan
+//   setting boundary (setting 0) is such a change even where the factor is unchanged: the compensation pad
+//   and Opto's output stage retire on one side and come back on the other, and the wet path's latency moves
+//   by the full base (Studio VCA's factor is always 1, Opto's fixed-rate factor can too).
+// - a latency-mode change (None <-> Stan <-> HQ): None and Stan share the 0 setting, so the modes differ
+//   only in what they keep -- Stan's Opto output stage runs local-AA and the distortion runs through its
+//   Local2xStage -- and a toggle of the distortion AA inside Stan moves the path the same way.
 bool MultiCompDSP::switchChangesAudioPath(const SwitchConfig& from, const SwitchConfig& to) const noexcept
 {
     if (from.mode != to.mode) return true;
     const auto mode = static_cast<MultiCompMode>(std::clamp(from.mode, 0, 7));
     if (mode == MultiCompMode::FET && isFetBlackAllButtons(from.fetRatio) != isFetBlackAllButtons(to.fetRatio))
         return true;
+    // Before the setting/Multiband early-outs: both hold for None and Stan alike
+    // (setting 0 in both), and the distortion AA changes the path in every mode.
+    if (from.latencyMode != to.latencyMode) return true;
+    if (from.distortionAA != to.distortionAA) return true;
     if (from.oversampling == to.oversampling || mode == MultiCompMode::Multiband) return false;
     if ((from.oversampling == 0) != (to.oversampling == 0)) return true;
     const int fromFactor = oversamplingFactorForSetting(from.oversampling);
@@ -1635,9 +1710,10 @@ int MultiCompDSP::reportedLatencyFor(const SwitchConfig& config) const noexcept
 {
     const auto m = static_cast<MultiCompMode>(std::clamp(config.mode, 0, 7));
     const int latency = latencySamplesForMode(m, config.globalLookahead, config.digitalLookahead,
-                                              config.oversampling);
+                                              config.oversampling, config.latencyMode, config.distortionAA);
     return hostLatencyPadding
-        ? latency + paddingForMode(config.mode, config.oversampling) : latency;
+        ? latency + paddingForMode(config.mode, config.oversampling, config.latencyMode,
+                                   config.distortionAA) : latency;
 }
 
 // The silence a switch keeps once it is made: long enough for the entered configuration's own delays to pass what
@@ -1674,10 +1750,11 @@ void MultiCompDSP::resetSwitchDuck() noexcept
 
 // The latencies the output carries once a block part has run in `mode` at its core `latency` (blockLatency): from
 // here the reports are that configuration's until a block runs another, whatever the parameters ask for meanwhile.
-void MultiCompDSP::publishCarriedLatency(MultiCompMode mode, int latency, int oversamplingSetting) noexcept
+void MultiCompDSP::publishCarriedLatency(MultiCompMode mode, int latency, const SwitchConfig& running) noexcept
 {
     carriedLatency.store(latency, std::memory_order_relaxed);
-    carriedHostLatency.store(latency + paddingForMode(static_cast<int>(mode), oversamplingSetting),
+    carriedHostLatency.store(latency + paddingForMode(static_cast<int>(mode), running.oversampling,
+                                                      running.latencyMode, running.distortionAA),
                              std::memory_order_relaxed);
 }
 
@@ -2024,8 +2101,8 @@ void MultiCompDSP::processRange(const float* const* in, const float* const* side
                 const auto pair = modes.processOptoLightPair(
                     {{inputLeftPhases[p], inputRightPhases[p]}}, {{sc0, sc1}},
                     modeParams, external, {{leftDetector, rightDetector}});
-                outputLeftPhases[p] = applyCoreDistortion(pair[0], distortionType, distortionAmount);
-                outputRightPhases[p] = applyCoreDistortion(pair[1], distortionType, distortionAmount);
+                outputLeftPhases[p] = distortCore(pair[0], 0, distortionType, distortionAmount);
+                outputRightPhases[p] = distortCore(pair[1], 1, distortionType, distortionAmount);
             }
             out[0][i] = oversamplers[0].downsampleSample(outputLeftPhases.data());
             out[1][i] = oversamplers[1].downsampleSample(outputRightPhases.data());
@@ -2079,11 +2156,11 @@ void MultiCompDSP::processRange(const float* const* in, const float* const* side
                     const float optoOwnDetector = external ? ownSc : optoOwnPhases[channelIndex][0];
                     const float optoDetector = optoOwnDetector
                         + (optoLinkedPhases[0] - optoOwnDetector) * optoBlendWeight;
-                    return applyCoreDistortion(modes.process(
+                    return distortCore(modes.process(
                                                    mode, sample, ch, sc, modeParams,
                                                    localMix, external, optoDetector,
                                                    useOptoDetector),
-                                               distortionType, distortionAmount);
+                                               channelIndex, distortionType, distortionAmount);
                 });
             }
             else
@@ -2102,11 +2179,11 @@ void MultiCompDSP::processRange(const float* const* in, const float* const* side
                     const float optoDetector = optoOwnDetector
                         + (optoLinkedPhases[static_cast<size_t>(phase)]
                            - optoOwnDetector) * optoBlendWeight;
-                    return applyCoreDistortion(modes.process(
+                    return distortCore(modes.process(
                                                    mode, sample, ch, osSc, modeParams,
                                                    localMix, external, optoDetector,
                                                    useOptoDetector),
-                                               distortionType, distortionAmount);
+                                               channelIndex, distortionType, distortionAmount);
                 });
             }
             previousOversampledSidechain[channelIndex] = sc;
@@ -2200,8 +2277,8 @@ void MultiCompDSP::processVcaRange(const float* const* in, const float* const* s
         const float* outputGains = vcaOutputGains.data();
         oversamplers[static_cast<size_t>(ch)].processBlock(in[ch], out[ch], nSamples, vcaPhases.data(),
             [&](int i, int phase, float sample) noexcept {
-                return applyCoreDistortion(sample * envelopes[i * factor + phase] * outputGains[i],
-                                           distortionType, distortionAmount);
+                return distortCore(sample * envelopes[i * factor + phase] * outputGains[i],
+                                   ch, distortionType, distortionAmount);
             });
     }
 }
@@ -2324,7 +2401,7 @@ void MultiCompDSP::processStudioVcaRange(const float* const* in, const float* co
         const float* gains = studioVcaGainCurves[static_cast<size_t>(std::min(ch, computed - 1))].data();
         oversamplers[static_cast<size_t>(ch)].processBlock(in[ch], out[ch], nSamples, audioPhaseBlock[0].data(),
             [&](int i, int /*phase*/, float sample) noexcept {
-                return applyCoreDistortion(sample * inputGain * gains[i] * makeup[i], distortionType, distortionAmount);
+                return distortCore(sample * inputGain * gains[i] * makeup[i], ch, distortionType, distortionAmount);
             });
     }
 }
@@ -2372,8 +2449,8 @@ void MultiCompDSP::processBusRange(const float* const* in, const float* const* s
             const int k = i * factor + phase;
             modes.processBusPair(inputLeft[k], inputRight[k], scLeft[k], scRight[k], modeParams, mix[i],
                                  external, linkAmount, outputLeft[k], outputRight[k]);
-            outputLeft[k] = applyCoreDistortion(outputLeft[k], distortionType, distortionAmount);
-            outputRight[k] = applyCoreDistortion(outputRight[k], distortionType, distortionAmount);
+            outputLeft[k] = distortCore(outputLeft[k], 0, distortionType, distortionAmount);
+            outputRight[k] = distortCore(outputRight[k], 1, distortionType, distortionAmount);
         }
         busCompressionMeter.process(bypassSettled ? 0.0f
             : -std::min(modes.gainReduction(MultiCompMode::Bus, 0), modes.gainReduction(MultiCompMode::Bus, 1)));
@@ -2423,8 +2500,8 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
     const float* aligned0 = vcaFeedScratch[0].data();
     const float* aligned1 = vcaFeedScratch[1].data();
     const float lastOwnSc[kMaxChannels] = {sc0[nSamples - 1], sc1[nSamples - 1]};
-    const auto distort = [distortionType, distortionAmount](float sample) noexcept {
-        return applyCoreDistortion(sample, distortionType, distortionAmount);
+    const auto distort = [this, distortionType, distortionAmount](float sample, int ch) noexcept {
+        return distortCore(sample, ch, distortionType, distortionAmount);
     };
 
     if (modes.fetFeedbackActive(modeParams))
@@ -2499,7 +2576,7 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
         modeParams.fetOutput.store(outputDb[nSamples - 1], std::memory_order_relaxed);
         for (int ch = 0; ch < nCh; ++ch)
         {
-            for (int k = 0; k < phases; ++k) results[ch][k] = distort(results[ch][k]);
+            for (int k = 0; k < phases; ++k) results[ch][k] = distort(results[ch][k], ch);
             oversamplers[static_cast<size_t>(ch)].downsampleBlock(results[ch], nSamples, out[ch]);
         }
         return;
@@ -2531,7 +2608,7 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
                     const float osSc = factor == 1 ? sc[i]
                         : interpolateOversampledSidechain(i == 0 ? carriedSc : sc[i - 1], sc[i], phase, factor);
                     return distort(modes.processFetSample(sample, ch, osSc, modeParams,
-                                                    external, false));
+                                                    external, false), ch);
                 });
             previousOversampledSidechain[c] = sc[nSamples - 1];
             previousOversampledSidechainValid[c] = true;
@@ -2594,9 +2671,9 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
             const float rightSidechain = detectorSc1
                 + (fetLinkDetectorGain * signedMaximum - detectorSc1) * linkAmount;
             outputLeft[k] = distort(modes.processFetSample(inputLeft[k], 0, leftSidechain, modeParams,
-                                                     external, nativeLeftUsesLinkedDetector));
+                                                     external, nativeLeftUsesLinkedDetector), 0);
             outputRight[k] = distort(modes.processFetSample(inputRight[k], 1, rightSidechain, modeParams,
-                                                      external, nativeRightUsesLinkedDetector));
+                                                      external, nativeRightUsesLinkedDetector), 1);
         }
         previousOversampledSidechain = {{sc0[i], sc1[i]}};
         previousOptoOwnSidechain = {{sc0[i], sc1[i]}};
@@ -2778,7 +2855,7 @@ void MultiCompDSP::processOptoRange(const float* const* in, const float* const* 
         if (nCh != 2)
             modes.optoStageBlock(ch, optoStageFeeds[c].data(), nSamples * factor, phases);
         for (int k = 0; k < nSamples * factor; ++k)
-            phases[k] = applyCoreDistortion(phases[k], distortionType, distortionAmount);
+            phases[k] = distortCore(phases[k], ch, distortionType, distortionAmount);
         oversamplers[c].downsampleBlock(phases, nSamples, out[ch]);
     }
 }
@@ -3021,8 +3098,8 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
             float limited = sum;
             if (std::abs(limited) > 1.5f)
                 limited = std::copysign(1.5f + 0.5f * std::tanh((std::abs(limited) - 1.5f) * 2.0f), limited);
-            output[ch][i] = applyCoreDistortion(limited,
-                                                distortionType, distortionAmount);
+            output[ch][i] = distortCore(limited,
+                                                ch, distortionType, distortionAmount);
         }
     }
     for (int band = 0; band < kMultiCompBands; ++band) bandGR[static_cast<size_t>(band)].store(maxGr[static_cast<size_t>(band)], std::memory_order_relaxed);
@@ -3171,16 +3248,18 @@ int MultiCompDSP::getLatencySamples() const noexcept
     const float globalLookaheadMs = params.globalLookahead.load(std::memory_order_relaxed);
     const float digitalLookaheadMs = params.digitalLookahead.load(std::memory_order_relaxed);
     return latencySamplesForMode(mode, globalLookaheadMs, digitalLookaheadMs,
-                                 params.oversampling.load(std::memory_order_relaxed));
+                                 latencyModeForParams() == static_cast<int>(LatencyMode::HQ) ? 1 : 0,
+                                 latencyModeForParams(), distortionAAForParams());
 }
 
 int MultiCompDSP::latencySamplesForMode(MultiCompMode mode, float globalLookaheadMs,
-                                        float digitalLookaheadMs, int oversamplingSetting) const noexcept
+                                        float digitalLookaheadMs, int oversamplingSetting, int latencyMode,
+                                        bool distortionAA) const noexcept
 {
     const int lookahead = lookaheadSamples(globalLookaheadForMode(mode, globalLookaheadMs));
     const int digital = mode == MultiCompMode::Digital
         ? lookaheadSamples(std::clamp(digitalLookaheadMs, 0.0f, 10.0f)) : 0;
-    return baseLatencyForMode(mode, oversamplingSetting) + lookahead + digital;
+    return baseLatencyForMode(mode, oversamplingSetting, latencyMode, distortionAA) + lookahead + digital;
 }
 
 int MultiCompDSP::lookaheadSamples(float milliseconds) const noexcept
@@ -3188,46 +3267,63 @@ int MultiCompDSP::lookaheadSamples(float milliseconds) const noexcept
     return lookaheadHostSamples(milliseconds, sampleRate);
 }
 
-int MultiCompDSP::baseLatencyForMode(MultiCompMode mode, int oversamplingSetting) const noexcept
+int MultiCompDSP::baseLatencyForMode(MultiCompMode mode, int oversamplingSetting, int latencyMode,
+                                     bool distortionAA) const noexcept
 {
     // JUCE keeps PDC constant at the maximum anti-alias group delay.  The
     // multiband path is native-rate, so it contributes only lookahead here.
-    // The zero-latency mode (setting 0) retires the compensation pad.
+    // None and Stan (setting 0) retire the compensation pad.
     const int antiAlias = mode == MultiCompMode::Multiband || oversamplingSetting == 0
         ? 0 : antiAliasLatency;
-    // Opto's output stage is oversampled locally (MultiCompOptoStageOversampler.hpp);
-    // the zero-latency mode retires its delay too (setZeroLatencyMode).
+    // Opto's output stage is oversampled locally (MultiCompOptoStageOversampler.hpp):
+    // the full pad in HQ (setting > 0), None retires its delay too
+    // (setZeroLatencyMode), and Stan runs it active with zero pad for the pair's
+    // own kFilterDelay mode-rate samples -- host samples at the factor 1 the
+    // 0 setting leaves (audioFactorForMode is the fixed-rate factor for Opto).
     const int optoStage = mode == MultiCompMode::Opto && oversamplingSetting > 0
-        ? optoStageLatencyHost(sampleRate) : 0;
-    return antiAlias + optoStage;
+        ? optoStageLatencyHost(sampleRate)
+        : mode == MultiCompMode::Opto && latencyMode == static_cast<int>(LatencyMode::Stan)
+            ? OptoStageOversampler::kFilterDelay : 0;
+    // Stan's distortion anti-alias: the Local2xStage pair delays the wet path
+    // wherever the core distortion runs (every mode, Multiband included).
+    const int distortion = distortionAA ? Local2xStage::latency() : 0;
+    return antiAlias + optoStage + distortion;
 }
 
 int MultiCompDSP::getMaximumLatencyPaddingSamples() const noexcept
 {
-    // The deepest base any setting can put a mode at, and the delay lines'
-    // capacity (prepare sizes them once, from this). With the zero-latency
-    // mode every base is 0 and every pad with it, so the capacity never
-    // outlives its need.
-    return baseLatencyForMode(MultiCompMode::Opto, 1);
+    // The deepest base any configuration can put a mode at, and the delay lines'
+    // capacity (prepare sizes them once, from this): HQ's Opto, the anti-alias
+    // pad plus the output stage's full pad. None retires every base, Stan's
+    // deepest is Opto with the distortion AA (kFilterDelay + Local2xStage), both
+    // above, so the capacity never outlives its need.
+    return baseLatencyForMode(MultiCompMode::Opto, 1, static_cast<int>(LatencyMode::HQ), false);
 }
 
 int MultiCompDSP::getHostLatencySamples() const noexcept
 {
     const int carried = carriedHostLatency.load(std::memory_order_relaxed);
     if (carried >= 0) return carried;   // what the last block ran
-    const int setting = params.oversampling.load(std::memory_order_relaxed);
+    const int latencyMode = latencyModeForParams();
+    const int setting = latencyMode == static_cast<int>(LatencyMode::HQ) ? 1 : 0;
+    const bool distortionAA = distortionAAForParams();
     const auto mode = static_cast<MultiCompMode>(std::clamp(params.mode.load(std::memory_order_relaxed), 0, 7));
     return latencySamplesForMode(mode, params.globalLookahead.load(std::memory_order_relaxed),
-                                 params.digitalLookahead.load(std::memory_order_relaxed), setting)
-        + paddingForMode(static_cast<int>(mode), setting);
+                                 params.digitalLookahead.load(std::memory_order_relaxed), setting,
+                                 latencyMode, distortionAA)
+        + paddingForMode(static_cast<int>(mode), setting, latencyMode, distortionAA);
 }
 
 int MultiCompDSP::getLatencyPaddingSamples() const noexcept
 {
-    // The mode and setting the last block ran in, which is what the caller is padding.
+    // The mode, setting and latency mode the last block ran in, which is what
+    // the caller is padding; before the first block the parameters are.
+    const int latencyMode = lastMode >= 0 ? lastLatencyMode : latencyModeForParams();
+    const int setting = lastMode >= 0 ? lastOversamplingSetting
+        : (latencyMode == static_cast<int>(LatencyMode::HQ) ? 1 : 0);
     return paddingForMode(lastMode >= 0 ? lastMode : params.mode.load(std::memory_order_relaxed),
-                          lastMode >= 0 ? lastOversamplingSetting
-                                        : params.oversampling.load(std::memory_order_relaxed));
+                          setting, latencyMode,
+                          lastMode >= 0 ? lastDistortionAA : distortionAAForParams());
 }
 
 } // namespace studiocomp

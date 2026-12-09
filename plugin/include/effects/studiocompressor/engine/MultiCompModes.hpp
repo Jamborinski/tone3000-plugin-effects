@@ -1415,6 +1415,18 @@ public:
         optoZeroLatency = enabled;
         configureOptoStage();
     }
+    // Stan's local anti-alias of the output stage: the stage's configure() keeps
+    // the curve at 2x the MODE rate (active) with zero pad, so the halfband pair
+    // runs and retires its own alignment delay -- latency cost kFilterDelay mode-rate
+    // samples (host samples at the mode factor the zero-latency setting leaves).
+    // Independent of setZeroLatencyMode: Stan sets both, None neither, HQ neither
+    // (HQ's setting-driven configure already activates the stage).
+    void setOptoStageLocalAA(bool enabled) noexcept
+    {
+        if (optoLocalAA == enabled) return;
+        optoLocalAA = enabled;
+        configureOptoStage();
+    }
     // The Oversampling setting's factor (1, 2 or 4). At a fast host it exceeds Opto's mode factor
     // (fixedRateModeFactor()); the output stage oversamples when the setting asks for it. Until it is set the stage
     // follows the mode factor.
@@ -1777,10 +1789,11 @@ private:
     void configureOptoStage() noexcept
     {
         const bool oversampled = (optoSettingFactor > 0 ? optoSettingFactor : osFactor) >= 2;
-        // Zero latency mode: latencyHost 0 retires the stage's delay.
+        // Zero latency mode: latencyHost 0 retires the stage's delay. Stan keeps
+        // that but asks the stage to stay active anyway (setOptoStageLocalAA).
         const int latencyHost = optoZeroLatency ? 0 : optoStageLatencyHost(fs);
         for (auto& d : opto)
-            d.stage.configure(osFactor, latencyHost, oversampled);
+            d.stage.configure(osFactor, latencyHost, oversampled, optoLocalAA);
     }
 
     // The output stage's own state. The detector, estimator and cell state
@@ -2020,6 +2033,7 @@ private:
     int osFactor = 1;
     int optoSettingFactor = 0;   // setOptoSettingFactor(); 0: not set
     bool optoZeroLatency = false;   // setZeroLatencyMode(): the output stage adds no delay
+    bool optoLocalAA = false;       // setOptoStageLocalAA(): Stan -- the stage stays active with zero pad
     bool prepared = false;
     std::array<OptoState, 2> opto{};
     OptoCell optoCell;

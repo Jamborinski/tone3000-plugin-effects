@@ -267,8 +267,8 @@ class StudioCompressor {
     // Zero-latency toggle: 1.0 = the engine's mode-equalising latency pad is
     // OFF (default), 0.0 = pad ON -- the additive mode-equalising pad (the
     // deepest mode's base latency minus this mode's) on top of latencySamples().
-    // Legacy control; with the zero-latency mode (highQuality = 0) every base
-    // latency is 0, so the pad has nothing to equalise and stays 0.
+    // Legacy control; in the None latency mode every base latency is 0, so the
+    // pad there has nothing to equalise and stays 0.
     double zeroLatency = 1.0;  // 1.0 = pad OFF (default), 0.0 = pad ON
     // Post-EQ + sidechain HP (defaults = transparent: 0 dB gains, SC HP off).
     double scHp = 0.0;        // 0 -> Off; (0,1] -> 20..500 Hz log (detector only)
@@ -279,15 +279,21 @@ class StudioCompressor {
     double eqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear (0.143 ~= 1.0)
     double eqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (0.667 ~= 8 kHz)
     double eqHighGain = 0.5;  // 0..1 -> -12..+12 dB
-    // High-quality mode: 0.0 = the zero-latency mode (default; the engine's
-    // anti-alias compensation and Opto output-stage delay are retired, the
-    // output adds no samples -- at the cost of running the gain-modulation
-    // stages at the host rate), 1.0 = the classic oversampled path (setting
-    // 2x = the previous default), whose true latency latencySamples()
-    // reports to the host's PDC (73 @44.1/48 kHz Opto, 67 elsewhere,
-    // 79/91 at the doubled rates). Appended LAST: the field order mirrors
-    // ChainBlock::studioCompressorParams()'s positional brace-init.
+    // High-quality mode: LEGACY NO-OP (kept for save compatibility; superseded
+    // by latencyMode below -- the old 0/1 toggle never shipped as a released
+    // control on this branch). It is persisted and echoed but never read.
     double highQuality = 0.0;
+    // The latency mode, three-way cycle (LatencyMode): 0 = None (the engine's
+    // zero-latency path -- no compensation pad, no Opto output-stage delay, no
+    // distortion local AA, latencySamples() reports 0), 1 = Stan (DEFAULT --
+    // near-zero AA: the Opto output stage runs its curve at 2x the mode rate
+    // with zero pad, and the distortion runs through its Local2xStage; per-mode
+    // latency 0/11/18 host samples @44.1/48 kHz with the distortion off/on),
+    // 2 = HQ (the classic oversampled path, whose true latency
+    // latencySamples() reports to the host's PDC -- 73 @44.1/48 kHz Opto, 67
+    // elsewhere, 79/91 at the doubled rates). Appended LAST: the field order
+    // mirrors ChainBlock::studioCompressorParams()'s positional brace-init.
+    double latencyMode = 1.0;
   };
 
   // Per-mode factory defaults (the "reset to this mode" voicing). Every mode

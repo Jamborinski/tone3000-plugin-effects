@@ -268,11 +268,13 @@ void StudioCompressor::setParams(const Params& p)
   // trim (process() applies it as a multiply before the post-EQ). Ramps over
   // kTrimTau on a mode change; prepare()/reset() snap it in place.
   trimGain_.setTarget(dbToLinear(kModeTrimDb[mode]));
-  // Zero-latency mode: highQuality drives the engine's Oversampling setting
-  // (0 = the zero-latency mode -- no compensation pad, no Opto output-stage
-  // delay, latencySamples() reports 0; 1 = the classic 2x path whose true
-  // latency latencySamples() reports to the host's PDC).
-  e.setOversampling(p.highQuality >= 0.5 ? 1 : 0);
+  // The latency mode (0 None / 1 Stan / 2 HQ): None is the zero-latency path
+  // (no compensation pad, no Opto output-stage delay, no distortion local AA --
+  // latencySamples() reports 0); Stan is the near-zero-AA default (the Opto
+  // output stage runs its curve at 2x the mode rate with zero pad, the
+  // distortion runs through its Local2xStage); HQ is the classic oversampled
+  // path whose true latency latencySamples() reports to the host's PDC.
+  e.setLatencyMode(std::clamp(static_cast<int>(p.latencyMode), 0, 2));
   // Legacy zero-latency toggle: the engine's host-latency pad (its
   // setHostLatencyPadding control) delays every mode's output by the
   // mode-equalising pad on top of its own latency, so the report is
@@ -568,12 +570,13 @@ void StudioCompressor::process(juce::AudioBuffer<float>& buffer)
 int StudioCompressor::latencySamples() const
 {
   if (!prepared_) return 0;
-  // The engine's true output latency in the current Oversampling setting: 0
-  // in the zero-latency mode (the default), the classic path's real latency
-  // with highQuality on (73 @44.1/48 kHz Opto, 67 elsewhere, 79/91 at the
-  // doubled rates). The legacy zeroLatency pad param adds the engine's
-  // mode-equalising pad on top (read from the engine, not hardcoded); in the
-  // zero-latency mode every base is 0, so the pad there is 0 too.
+  // The engine's true output latency in the current latency mode: 0 in None
+  // (the pre-Stan zero-latency path), Stan's near-zero per-mode table (11 host
+  // samples on Opto, 18 with the distortion AA on, 0 elsewhere at 44.1/48 kHz),
+  // and the classic path's real latency in HQ (73 @44.1/48 kHz Opto, 67
+  // elsewhere, 79/91 at the doubled rates). The legacy zeroLatency pad param
+  // adds the engine's mode-equalising pad on top (read from the engine, not
+  // hardcoded); in None every base is 0, so the pad there is 0 too.
   int latency = engine_.getLatencySamples();
   if (params_.zeroLatency <= 0.5)
     latency += engine_.getLatencyPaddingSamples();

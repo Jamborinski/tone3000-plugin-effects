@@ -399,7 +399,8 @@ struct ChainItem {
   double studioCompressorEqMidQ = 0.143;    // 0..1 (0.5..4.0 linear)
   double studioCompressorEqHighFreq = 0.667;// 0..1 (2000..16000 Hz log)
   double studioCompressorEqHighGain = 0.5;  // 0..1 (-12..+12 dB)
-  double studioCompressorHighQuality = 0.0; // 0.0 = zero-latency mode (default), 1.0 = classic path
+  double studioCompressorHighQuality = 0.0; // LEGACY NO-OP (superseded by studioCompressorLatencyMode)
+  double studioCompressorLatencyMode = 1.0; // 0 = None, 1 = Stan (default), 2 = HQ
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb.
   int studioReverbMode = 0;            // 0..23 (StudioReverb::kNumModes)
   double studioReverbDecay = 0.5;     // 0..1 (tail length / depth)

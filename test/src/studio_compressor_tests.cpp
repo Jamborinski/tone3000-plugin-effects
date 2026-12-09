@@ -180,7 +180,8 @@ TEST(StudioCompressorTest, ParamsEchoAndDefaults) {
   EXPECT_DOUBLE_EQ(p.eqHighFreq, 0.667);
   EXPECT_DOUBLE_EQ(p.eqHighGain, 0.5);
   EXPECT_DOUBLE_EQ(p.zeroLatency, 1.0);
-  EXPECT_DOUBLE_EQ(p.highQuality, 0.0);  // the zero-latency mode is the default
+  EXPECT_DOUBLE_EQ(p.highQuality, 0.0);  // LEGACY no-op field keeps its default
+  EXPECT_DOUBLE_EQ(p.latencyMode, 1.0);  // Stan is the default latency mode
 
   StudioCompressor::Params q;
   q.mode = 6;
@@ -329,17 +330,19 @@ TEST(StudioCompressorTest, ResetAndReprepareClean) {
     std::cout << "  [reset] maxDiff(settle " << settle << ")=" << maxDiff << std::endl;
     EXPECT_LT(maxDiff, 1e-4f) << "reset()+prepare() must not change the response";
   }
-  // Latency: the pad is OFF by default, so the wrapper reports 0 (true zero
-  // latency) at every rate; the report stays deterministic.
+  // Latency: the default latency mode is Stan -- Opto's local-AA output
+  // stage -- so the wrapper reports its true per-mode latency (11 samples,
+  // every rate) rather than the old zero-latency 0; the report stays
+  // deterministic.
   StudioCompressor d;
   EXPECT_GE(d.latencySamples(), 0);
   d.prepare(44100.0);
   const int lat44 = d.latencySamples();
-  EXPECT_EQ(lat44, 0);
+  EXPECT_EQ(lat44, 11);  // Stan: Opto's kFilterDelay local-AA pair
   EXPECT_EQ(lat44, d.latencySamples());  // deterministic
   d.prepare(48000.0);
   const int lat48 = d.latencySamples();
-  EXPECT_EQ(lat48, 0);
+  EXPECT_EQ(lat48, 11);
   EXPECT_EQ(lat48, d.latencySamples());
   std::cout << "  [latency] 44.1k=" << lat44 << " 48k=" << lat48 << std::endl;
 }
@@ -443,33 +446,43 @@ float alignedMaxDiff(const std::vector<float>& delayed, const std::vector<float>
 // Zero-latency toggle (the engine's mode-equalising latency pad)
 // ---------------------------------------------------------------------------
 
-// latencySamples() semantics (2026-12-09 latency redesign): the DEFAULT
-// (highQuality = 0) is the zero-latency mode -- the engine's anti-alias
-// compensation and Opto output-stage delay are retired, so the report is
-// exactly 0 at every rate. With highQuality = 1 the classic oversampled
-// path's true latency is reported: 73 @ 44.1/48 kHz, 79 @ 88.2/96, 91 @
-// 176.4/192 (default mode OPTO). The legacy zeroLatency pad param adds the
-// engine's mode-equalising pad on top; in the zero-latency mode every base
+// latencySamples() semantics (2026-12-09 latency cycle): the DEFAULT latency
+// mode is Stan -- the near-zero-AA path -- whose Opto base is the output
+// stage's local-AA pair: 11 host samples at EVERY host rate (the 0 setting
+// leaves the mode factor 1, so the pair's kFilterDelay mode-rate samples are
+// host samples). None retires every base: exactly 0 at every rate. HQ
+// reports the classic oversampled path's true latency: 73 @ 44.1/48 kHz,
+// 79 @ 88.2/96, 91 @ 176.4/192 (default mode OPTO). The legacy zeroLatency
+// pad param adds the engine's mode-equalising pad on top; in None every base
 // is 0, so the pad there has nothing to equalise and stays 0.
 TEST(StudioCompressorTest, ZeroLatencyDefaultLatencyReport) {
   StudioCompressor d;
+  // The default mode is Stan (latencyMode = 1): Opto's local-AA output
+  // stage, 11 samples at every rate (default mode OPTO).
   d.prepare(44100.0);
-  EXPECT_EQ(d.latencySamples(), 0) << "zero-latency mode by default";
+  EXPECT_EQ(d.latencySamples(), 11) << "Stan default: Opto local-AA pair";
   d.prepare(48000.0);  // re-prepare re-seeds the engine with the last params
-  EXPECT_EQ(d.latencySamples(), 0);
+  EXPECT_EQ(d.latencySamples(), 11);
   d.prepare(88200.0);
-  EXPECT_EQ(d.latencySamples(), 0);
+  EXPECT_EQ(d.latencySamples(), 11);
   d.prepare(176400.0);
-  EXPECT_EQ(d.latencySamples(), 0);
-  // The legacy pad toggle in the zero-latency mode: still exactly 0 (no base
-  // latency for the pad to equalise).
+  EXPECT_EQ(d.latencySamples(), 11);
+  // None: every base retired, the report is exactly 0 at every rate.
   StudioCompressor::Params p;
+  p.latencyMode = 0.0;  // None
+  d.setParams(p);
+  for (double rate : {44100.0, 48000.0, 88200.0, 176400.0}) {
+    d.prepare(rate);
+    EXPECT_EQ(d.latencySamples(), 0) << "None at " << rate << " Hz";
+  }
+  // The legacy pad toggle in None: still exactly 0 (no base latency for the
+  // pad to equalise).
   p.zeroLatency = 0.0;  // pad ON
   d.setParams(p);
   EXPECT_EQ(d.latencySamples(), 0);
-  // High Quality ON: the classic path's true latency (default mode OPTO).
+  // HQ: the classic path's true latency (default mode OPTO).
   p.zeroLatency = 1.0;
-  p.highQuality = 1.0;
+  p.latencyMode = 2.0;
   d.setParams(p);
   d.prepare(44100.0);
   EXPECT_EQ(d.latencySamples(), 73) << "44.1 kHz";
@@ -479,21 +492,20 @@ TEST(StudioCompressorTest, ZeroLatencyDefaultLatencyReport) {
   EXPECT_EQ(d.latencySamples(), 79) << "88.2 kHz";
   d.prepare(176400.0);
   EXPECT_EQ(d.latencySamples(), 91) << "176.4 kHz";
-  // Back to the zero-latency mode: the report drops to exactly 0 again.
-  p.highQuality = 0.0;
+  // Back to None: the report drops to exactly 0 again.
+  p.latencyMode = 0.0;
   d.setParams(p);
   EXPECT_EQ(d.latencySamples(), 0);
 }
 
-// High Quality ON (2026-12-09 latency redesign): latencySamples() reports the
-// engine's true latency of the classic oversampled path per mode @ 44.1 kHz:
-// OPTO's base is the deepest (67 anti-alias + 6 opto stage = 73), the
-// anti-alias-only modes carry 67, PARALLEL (Multiband) runs native-rate and
-// carries 0 at any setting. Flipping the toggle back retires every base: the
-// report drops to exactly 0 (the zero-latency mode) and flips back to the
-// table -- the report follows the toggle on the SAME instance (setOversampling
-// invalidates the carried report, so the next read falls back to the params
-// without waiting for a block to run).
+// HQ (latencyMode = 2): latencySamples() reports the engine's true latency
+// of the classic oversampled path per mode @ 44.1 kHz: OPTO's base is the
+// deepest (67 anti-alias + 6 opto stage = 73), the anti-alias-only modes
+// carry 67, PARALLEL (Multiband) runs native-rate and carries 0 at any
+// setting. Flipping to None retires every base: the report drops to exactly
+// 0 and flips back to the table -- the report follows the mode on the SAME
+// instance (setLatencyMode invalidates the carried report, so the next read
+// falls back to the parameters without waiting for a block to run).
 TEST(StudioCompressorTest, HighQualityLatencyReported) {
   const int expected[8] = {73, 67, 67, 67, 67, 67, 67, 0};
   for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
@@ -502,17 +514,63 @@ TEST(StudioCompressorTest, HighQualityLatencyReported) {
     d.prepare(44100.0);
     StudioCompressor::Params p;
     p.mode = mode;
-    p.highQuality = 1.0;
+    p.latencyMode = 2.0;
     d.setParams(p);
     if (mode != 7)  // PARALLEL is native-rate: 0 at any setting
-      EXPECT_GT(d.latencySamples(), 0) << "HQ on must report real latency";
+      EXPECT_GT(d.latencySamples(), 0) << "HQ must report real latency";
     EXPECT_EQ(d.latencySamples(), expected[mode]);
-    p.highQuality = 0.0;
+    p.latencyMode = 0.0;
     d.setParams(p);
-    EXPECT_EQ(d.latencySamples(), 0) << "HQ off is exactly zero";
-    p.highQuality = 1.0;
+    EXPECT_EQ(d.latencySamples(), 0) << "None is exactly zero";
+    p.latencyMode = 2.0;
     d.setParams(p);
     EXPECT_EQ(d.latencySamples(), expected[mode]) << "HQ back on";
+  }
+}
+
+// The full latency-cycle table (2026-12-09 latency cycle): all three states x
+// all 8 modes. None is exactly 0 everywhere. Stan is per-mode: the Opto
+// output stage runs its local-AA pair ACTIVE with zero pad -- kFilterDelay (11)
+// mode-rate samples, host samples at the 0 setting's mode factor 1, so 11 at
+// every host rate -- and every other mode adds nothing (the distortion AA's
+// +7 is not reachable here: the wrapper never sets the engine's distortion,
+// so the gate stays off). HQ is the classic table (73/67, 79/91 at the
+// doubled rates), unchanged by the cycle.
+TEST(StudioCompressorTest, LatencyModeCycleReportedLatency) {
+  struct Table {
+    double rate;
+    int none[8];
+    int stan[8];
+    int hq[8];
+  };
+  const Table tables[] = {
+      {44100.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+       {73, 67, 67, 67, 67, 67, 67, 0}},
+      {48000.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+       {73, 67, 67, 67, 67, 67, 67, 0}},
+      {88200.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+       {79, 67, 67, 67, 67, 67, 67, 0}},
+      {176400.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+       {91, 67, 67, 67, 67, 67, 67, 0}},
+  };
+  for (const auto& t : tables) {
+    SCOPED_TRACE(std::to_string(static_cast<int>(t.rate)) + " Hz");
+    for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
+      SCOPED_TRACE("mode " + std::to_string(mode));
+      StudioCompressor d;
+      d.prepare(t.rate);
+      StudioCompressor::Params p;
+      p.mode = mode;
+      p.latencyMode = 0.0;
+      d.setParams(p);
+      EXPECT_EQ(d.latencySamples(), t.none[mode]) << "None";
+      p.latencyMode = 1.0;
+      d.setParams(p);
+      EXPECT_EQ(d.latencySamples(), t.stan[mode]) << "Stan";
+      p.latencyMode = 2.0;
+      d.setParams(p);
+      EXPECT_EQ(d.latencySamples(), t.hq[mode]) << "HQ";
+    }
   }
 }
 
@@ -521,9 +579,8 @@ TEST(StudioCompressorTest, HighQualityLatencyReported) {
 // 73 - baseLatency(mode) (MultiCompDSP.cpp paddingForMode): 0 for OPTO (the
 // deepest, 67 anti-alias + 6 opto stage), 6 for the anti-alias-only modes
 // (base 67), and the full 73 for native-rate MULTIBAND (base 0). The pad
-// only exists where a base does: these tests render with highQuality = 1
-// (the classic path); in the zero-latency mode every base -- and with it the
-// pad -- is 0.
+// only exists where a base does: these tests render with latencyMode = 2
+// (the classic path); in None every base -- and with it the pad -- is 0.
 int appliedPadForMode(int mode) {
   if (mode == 0) return 0;            // OPTO: already at the deepest base
   if (mode == 7) return 73;           // MULTIBAND: native-rate, takes all of it
@@ -546,7 +603,7 @@ TEST(StudioCompressorTest, PadOffIsPureShift) {
       p.mode = mode;
       p.threshold = 0.0;  // lowest threshold: compresses hard in every mode
       p.ratio = 1.0;      // max ratio
-      p.highQuality = 1.0;  // the pad only exists on the classic path
+      p.latencyMode = 2.0;  // the pad only exists on the classic path
       p.zeroLatency = zeroLatency;
       d.setParams(p);
       return render(d, in);
@@ -581,7 +638,7 @@ TEST(StudioCompressorTest, PadOffDefaultTransparent) {
       d.prepare(fs);
       StudioCompressor::Params p;
       p.mode = mode;
-      p.highQuality = 1.0;  // the pad only exists on the classic path
+      p.latencyMode = 2.0;  // the pad only exists on the classic path
       p.zeroLatency = zeroLatency;
       d.setParams(p);
       return render(d, in);
@@ -912,10 +969,10 @@ TEST(StudioCompressorTest, EqSampleRateChange) {
 
 // The zero-latency toggle must survive a getStateInformation ->
 // setStateInformation round trip (the standalone app's exit/reload): a block
-// set to zeroLatency = 0.0 (pad ON) + mode 5 + highQuality = 1.0 (the pad
-// only exists on the classic path) restores to 0.0/1.0 with the engine padded
+// set to zeroLatency = 0.0 (pad ON) + mode 5 + latencyMode = 2 (HQ: the pad
+// only exists on the classic path) restores to 0.0/2 with the engine padded
 // again (its render lags a pad-OFF sibling by exactly the 48k pad); a
-// never-touched block restores to the 1.0/0.0 defaults (zero latency).
+// never-touched block restores to the 1.0/Stan defaults.
 TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
   const double sr = 48000.0;  // the house chain rate
   const int blockSize = 4096;
@@ -924,7 +981,7 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
   TONE3000Processor proc;
   const std::string id = proc.addEffectBlock(EffectKind::StudioCompressor, "left", 0);
   ASSERT_FALSE(id.empty());
-  ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorHighQuality", 1.0));  // classic path
+  ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorLatencyMode", 2.0));  // HQ
   ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorZeroLatency", 0.0));  // pad ON
   ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorMode", 5.0));         // STUDIO VCA
   proc.prepareToPlay(sr, blockSize);
@@ -949,14 +1006,15 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
     TONE3000Processor restored;
     restored.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
     const double v = rowParam(restored, juce::String(id), "studioCompressorZeroLatency");
-    const double hq = rowParam(restored, juce::String(id), "studioCompressorHighQuality");
+    const double lm = rowParam(restored, juce::String(id), "studioCompressorLatencyMode");
     std::cout << "  [round-trip] restored zeroLatency=" << v
-              << " highQuality=" << hq << std::endl;
+              << " latencyMode=" << lm << std::endl;
     EXPECT_DOUBLE_EQ(v, 0.0) << "the pad-ON setting must survive the round trip";
-    EXPECT_DOUBLE_EQ(hq, 1.0) << "the classic-path setting must survive the round trip";
+    EXPECT_DOUBLE_EQ(lm, 2.0) << "the HQ setting must survive the round trip";
   }
 
-  // Never-touched block: the default 1.0 (pad OFF) survives the round trip.
+  // Never-touched block: the default 1.0 (pad OFF) survives the round trip,
+  // and so does the Stan default latency mode (and the legacy field's 0.0).
   {
     TONE3000Processor fresh;
     const std::string id2 =
@@ -967,11 +1025,13 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
     TONE3000Processor restored2;
     restored2.setStateInformation(blob2.getData(), static_cast<int>(blob2.getSize()));
     const double v = rowParam(restored2, juce::String(id2), "studioCompressorZeroLatency");
+    const double lm2 = rowParam(restored2, juce::String(id2), "studioCompressorLatencyMode");
     const double hq2 = rowParam(restored2, juce::String(id2), "studioCompressorHighQuality");
     std::cout << "  [round-trip] never-touched zeroLatency=" << v
-              << " highQuality=" << hq2 << std::endl;
+              << " latencyMode=" << lm2 << " highQuality=" << hq2 << std::endl;
     EXPECT_DOUBLE_EQ(v, 1.0) << "an untouched block must keep the pad-OFF default";
-    EXPECT_DOUBLE_EQ(hq2, 0.0) << "an untouched block must keep the zero-latency default";
+    EXPECT_DOUBLE_EQ(lm2, 1.0) << "an untouched block must keep the Stan default";
+    EXPECT_DOUBLE_EQ(hq2, 0.0) << "the legacy field round-trips its default";
   }
 
   // The restored block's ENGINE is padded again: its render lags a pad-OFF
@@ -1047,6 +1107,18 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
 // in spirit but is no longer what the factory defaults render. Mode 7
 // (PARALLEL/Multiband) is UNCHANGED: its native-rate path never ran an
 // oversampler, so its row survived the redesign untouched.
+// 2026-12-09 re-anchor (latency cycle): the DEFAULT latency mode became
+// Stan (latencyMode = 1) -- the near-zero-AA path -- so the refs below were
+// REGENERATED on the Stan default renders. The change is confined to mode 0
+// (OPTO): Stan keeps the output stage's local-AA pair ACTIVE (zero pad), so
+// the Opto curve runs at 2x the mode rate -- a deliberate audio change (the
+// verified investigation's d1) -- and every other mode's Stan path is
+// bit-identical to the zero-latency renders above it (no distortion is ever
+// set by the wrapper, so Stan's d2 local 2x never engages here). The pre-Stan
+// zero-latency renders are pinned verbatim by NonePathMatchesPreStanRefs and
+// the classic path by HighQualityPathMatchesPreRedesignRefs. Mode 7
+// (PARALLEL/Multiband) is UNCHANGED: its native-rate path never ran an
+// oversampler, so its row survived the cycle untouched.
 TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -1057,8 +1129,8 @@ TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
     float samples[8];
   };
   const Ref refs[8] = {
-      {8243.924782592365, {-0.018120356f, -0.20540252f, 0.03718473f, 0.20602f,
-                           0.16314825f, 0.14460427f, 0.057587791f, 0.027070452f}},
+      {8182.6692444075206, {-0.022680452f, -0.12311466f, 0.03837252f, 0.16981377f,
+                            0.10518692f, -0.013652215f, -0.022604682f, -0.1159855f}},
       {7358.920870152708, {-0.017501947f, -0.18183067f, 0.027525626f, 0.18039355f,
                            0.1471069f, 0.13146f, 0.056589823f, 0.025230953f}},
       {8983.410473593007, {-0.02207939f, -0.22669207f, 0.0415732f, 0.22843526f,
@@ -1088,17 +1160,18 @@ TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   }
 }
 
-// HIGH-QUALITY (classic oversampled, highQuality = 1) path freeze: the
+// HIGH-QUALITY (classic oversampled, latencyMode = 2) path freeze: the
 // per-mode factory-default renders with the oversampler ENABLED must equal
 // the PRE-REDESIGN frozen references bit-for-bit. The refs below are the
 // 8f9a4735-era DefaultVoicingsAreBitIdentical table verbatim (captured
-// before the 2026-12-09 zero-latency redesign, when the oversampled path
-// WAS the default). The redesign re-anchored DefaultVoicingsAreBitIdentical
-// to the new zero-latency (highQuality = 0) defaults; this test pins the
-// other side: the classic path must not drift while the default does
-// (reviewer INFO-3). Mode 7 (PARALLEL/Multiband) is included: its
-// native-rate path never ran an oversampler, so it must render identically
-// with either highQuality setting.
+// before the 2026-12-09 latency redesign, when the oversampled path
+// WAS the default). The latency cycle re-anchored
+// DefaultVoicingsAreBitIdentical to the Stan (latencyMode = 1, the default)
+// renders and moved the pre-Stan zero-latency renders to
+// NonePathMatchesPreStanRefs below; this test pins the other side: the
+// classic path must not drift while the default does (reviewer INFO-3).
+// Mode 7 (PARALLEL/Multiband) is included: its native-rate path never ran
+// an oversampler, so it must render identically with any latency mode.
 TEST(StudioCompressorTest, HighQualityPathMatchesPreRedesignRefs) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -1133,7 +1206,61 @@ TEST(StudioCompressorTest, HighQualityPathMatchesPreRedesignRefs) {
     StudioCompressor d;
     d.prepare(fs);
     StudioCompressor::Params p = StudioCompressor::defaultsForMode(mode);
-    p.highQuality = 1.0;  // the classic oversampled path
+    p.latencyMode = 2.0;  // the classic oversampled path
+    d.setParams(p);
+    const auto out = render(d, in);
+    double sumAbs = 0.0;
+    for (float s : out) sumAbs += std::abs(s);
+    EXPECT_DOUBLE_EQ(refs[mode].sumAbs, sumAbs);
+    for (int k = 0; k < 8; ++k)
+      EXPECT_FLOAT_EQ(refs[mode].samples[k], out[static_cast<size_t>(idx[k])]);
+  }
+}
+
+// NONE (latencyMode = 0) path pin: the per-mode factory-default renders on
+// the zero-latency path must equal the PRE-CYCLE frozen references
+// bit-for-bit. The refs below are this file's HEAD-era
+// DefaultVoicingsAreBitIdentical table verbatim (the 2026-12-09 latency
+// redesign's zero-latency default renders, captured before the None/Stan/HQ
+// cycle made Stan the default). The cycle re-anchored
+// DefaultVoicingsAreBitIdentical to the Stan renders; this test pins the
+// side Stan moved away from: None must not drift. Mode 7 (PARALLEL/
+// Multiband) is included: its native-rate path is identical in every mode.
+TEST(StudioCompressorTest, NonePathMatchesPreStanRefs) {
+  const double fs = 44100.0;
+  const auto in = sinePlusNoise2s();
+  const int n = static_cast<int>(in.size());
+  const int idx[8] = {44000, 55000, 66000, 77000, 80000, 84000, 86000, n - 1};
+  struct Ref {
+    double sumAbs;
+    float samples[8];
+  };
+  // Pre-Stan references, verbatim from HEAD's
+  // DefaultVoicingsAreBitIdentical (44.1 kHz, sinePlusNoise2s).
+  const Ref refs[8] = {
+      {8243.924782592365, {-0.018120356f, -0.20540252f, 0.03718473f, 0.20602f,
+                           0.16314825f, 0.14460427f, 0.057587791f, 0.027070452f}},
+      {7358.920870152708, {-0.017501947f, -0.18183067f, 0.027525626f, 0.18039355f,
+                           0.1471069f, 0.13146f, 0.056589823f, 0.025230953f}},
+      {8983.410473593007, {-0.02207939f, -0.22669207f, 0.0415732f, 0.22843526f,
+                           0.1840232f, 0.16087003f, 0.068683498f, 0.028396701f}},
+      {9051.682631843561, {-0.021339005f, -0.2270795f, 0.041089624f, 0.22815746f,
+                           0.18362005f, 0.16122183f, 0.067628726f, 0.027629141f}},
+      {8164.76005057699, {-0.018781323f, -0.20366906f, 0.035569157f, 0.20176981f,
+                          0.16462244f, 0.14594238f, 0.06364201f, 0.027732862f}},
+      {15991.906842379805, {-0.040077485f, -0.40434116f, 0.076243877f, 0.40548611f,
+                            0.32694668f, 0.2870549f, 0.11674984f, 0.045215659f}},
+      {7798.340767884561, {-0.019483672f, -0.19814357f, 0.036798231f, 0.19687216f,
+                           0.15794688f, 0.13821587f, 0.057175528f, 0.022054292f}},
+      {11399.980760072269, {0.139006838f, -0.225970671f, -0.101921737f, 0.238819703f,
+                            0.410733819f, 0.272536069f, 0.104672983f, -0.0200979616f}},
+  };
+  for (int mode = 0; mode < 8; ++mode) {
+    SCOPED_TRACE("mode " + std::to_string(mode));
+    StudioCompressor d;
+    d.prepare(fs);
+    StudioCompressor::Params p = StudioCompressor::defaultsForMode(mode);
+    p.latencyMode = 0.0;  // None: the pre-Stan zero-latency path
     d.setParams(p);
     const auto out = render(d, in);
     double sumAbs = 0.0;

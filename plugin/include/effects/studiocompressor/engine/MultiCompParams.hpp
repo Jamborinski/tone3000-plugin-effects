@@ -21,6 +21,14 @@ namespace studiocomp
 enum class MultiCompMode : int { Opto = 0, FET, VCA, Bus, FetBlue, StudioVCA, Digital, Multiband };
 enum class DistortionType : int { Off = 0, Soft, Hard, Clip };
 
+// The latency mode (the product's None / Stan / HQ cycle). None: the zero-latency path -- no anti-alias
+// oversampling, no Opto output-stage oversampling, no local distortion AA; the wet path adds no samples.
+// Stan (the default): near-zero AA -- the Opto output stage runs its curve at twice the mode rate with zero
+// alignment pad (its half-band pair's own 11 mode-rate samples are the only delay), and the core distortion
+// runs through a Local2xStage (7 host samples); every other mode adds nothing. HQ: the full path -- the
+// audio anti-alias oversampler at 2x with its compensation delay, as before the cycle existed.
+enum class LatencyMode : int { None = 0, Stan = 1, HQ = 2 };
+
 constexpr int kMultiCompModes = 8;
 constexpr int kMultiCompBands = 4;
 
@@ -205,7 +213,9 @@ struct MultiCompParameterState
     std::atomic<bool> autoMakeup{false};
     std::atomic<int> distortion{0};
     std::atomic<float> distortionAmount{50.0f};
-    std::atomic<int> oversampling{1}; // 0=off, 1=2x, 2=4x
+    // The latency mode (LatencyMode: 0 None, 1 Stan, 2 HQ); Stan is the default. The internal anti-alias
+    // oversampling setting it derives: HQ runs the 2x setting, None and Stan run the 0 (off) setting.
+    std::atomic<int> latencyMode{static_cast<int>(LatencyMode::Stan)};
     std::atomic<float> globalLookahead{0.0f};
 
     std::atomic<float> optoPeakReduction{0.0f}, optoGain{kOptoGainUnityKnob};

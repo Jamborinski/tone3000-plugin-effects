@@ -290,6 +290,11 @@ public:
         return down.out (hbtaps::kB);
     }
 
+    // Round-trip group delay in SURROUNDING-rate samples, this file's convention of
+    // counting every halfband by its centre tap: up(15)+down(15) = (7+7)=14 fast
+    // samples at 2x-local = 7 surrounding-rate samples.
+    static constexpr int latency() noexcept { return 7; }
+
 private:
     HalfbandFIR<15, 4> up, down;
 };

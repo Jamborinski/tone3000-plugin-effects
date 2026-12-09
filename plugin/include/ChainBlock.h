@@ -840,14 +840,19 @@ struct ChainBlock {
   double studioCompressorEqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear (~1.0)
   double studioCompressorEqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (~8 kHz)
   double studioCompressorEqHighGain = 0.5;  // 0..1 -> -12..+12 dB
-  // High-quality mode: 0.0 = the zero-latency mode (default), 1.0 = the
-  // classic oversampled path (latencySamples() reports its true latency).
+  // High-quality mode: LEGACY NO-OP (kept for saved-state compatibility;
+  // superseded by studioCompressorLatencyMode below -- never read).
   double studioCompressorHighQuality = 0.0;
+  // The latency mode, three-way cycle: 0 = None (zero-latency path), 1 = Stan
+  // (DEFAULT: near-zero AA -- Opto output-stage local AA + distortion
+  // Local2xStage), 2 = HQ (the classic oversampled path). Appended LAST:
+  // the positional aggregate order mirrors StudioCompressor::Params.
+  double studioCompressorLatencyMode = 1.0;
   StudioCompressor::Params studioCompressorParams() const {
     // ORDER MUST MATCH StudioCompressor::Params exactly (positional):
     // {mode, threshold, ratio, attack, release, makeup, mix, knee, drive, sag,
     //  zeroLatency, scHp, eqLowFreq, eqLowGain, eqMidFreq, eqMidGain, eqMidQ,
-    //  eqHighFreq, eqHighGain, highQuality}.
+    //  eqHighFreq, eqHighGain, highQuality, latencyMode}.
     return {studioCompressorMode, studioCompressorThreshold, studioCompressorRatio,
             studioCompressorAttack, studioCompressorRelease, studioCompressorMakeup,
             studioCompressorMix, studioCompressorKnee, studioCompressorDrive,
@@ -855,7 +860,7 @@ struct ChainBlock {
             studioCompressorZeroLatency, studioCompressorScHp, studioCompressorEqLowFreq,
             studioCompressorEqLowGain, studioCompressorEqMidFreq, studioCompressorEqMidGain,
             studioCompressorEqMidQ, studioCompressorEqHighFreq, studioCompressorEqHighGain,
-            studioCompressorHighQuality};
+            studioCompressorHighQuality, studioCompressorLatencyMode};
   }
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb
   // (see effects/studioreverb/StudioReverb.h). All params normalised 0..1

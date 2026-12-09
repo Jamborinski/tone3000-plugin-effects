@@ -68,12 +68,16 @@ public:
 
     // modeFactor: the mode rate over the host rate; latencyHost: the stage's latency in host samples
     // (optoStageLatencyHost()); oversampled: the Oversampling setting asks for oversampling, so the curve runs
-    // at twice the mode rate.
-    void configure(int modeFactor, int latencyHost, bool oversampled) noexcept
+    // at twice the mode rate; localAA: the latency mode asks for it regardless (Stan), which retires the
+    // target/pad arithmetic -- the pair's own kFilterDelay mode-rate samples ARE the stage's latency, and
+    // delaySamples() reports exactly that.
+    void configure(int modeFactor, int latencyHost, bool oversampled, bool localAA = false) noexcept
     {
         target = std::clamp(latencyHost * std::clamp(modeFactor, 1, kMaxFactor), 0, kMaxDelay);
-        active = oversampled && target >= kFilterDelay;
-        pad = target - (active ? kFilterDelay : 0);
+        active = localAA || (oversampled && target >= kFilterDelay);
+        // The alignment pad only ever adds on top of the pair's own delay; it never goes below zero (Stan
+        // configures with latencyHost 0, where the old arithmetic would have gone negative).
+        pad = active ? std::max(0, target - kFilterDelay) : target;
     }
 
     void reset() noexcept
@@ -201,8 +205,11 @@ public:
     }
 
     // Delays a value computed at the mode rate by the stage's latency, so
-    // gains and corrections applied after the stage stay aligned with it.
-    int delaySamples() const noexcept { return target; }
+    // gains and corrections applied after the stage stay aligned with it: the
+    // pair's own kFilterDelay when the curve runs oversampled, plus the pad.
+    // Identical to the old `target` wherever the stage was configured by the
+    // Oversampling setting alone (active implies target >= kFilterDelay).
+    int delaySamples() const noexcept { return (active ? kFilterDelay : 0) + pad; }
 
 private:
     static constexpr int kHistory = 16;

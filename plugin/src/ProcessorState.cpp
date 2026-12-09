@@ -1,6 +1,7 @@
 #include "Processor.h"
 
 #include <atomic>
+#include <cmath>
 #include <cstring>
 
 #include "AppData.h"
@@ -317,6 +318,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioCompressorEqHighFreq", block.studioCompressorEqHighFreq, nullptr);
       blockState.setProperty("studioCompressorEqHighGain", block.studioCompressorEqHighGain, nullptr);
       blockState.setProperty("studioCompressorHighQuality", block.studioCompressorHighQuality, nullptr);
+      blockState.setProperty("studioCompressorLatencyMode", block.studioCompressorLatencyMode, nullptr);
       // BbdDelay (EffectKind::BbdDelay) -- all stored 0..1 except mode.
       blockState.setProperty("bbdDelayMode", block.bbdDelayMode, nullptr);
       blockState.setProperty("bbdDelayTime", block.bbdDelayTime, nullptr);
@@ -842,11 +844,20 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressorEqMidQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqMidQ", 0.143)));
       block.studioCompressorEqHighFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighFreq", 0.667)));
       block.studioCompressorEqHighGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighGain", 0.5)));
-      // 0/1 toggle (0.0 = the zero-latency mode, the default; 1.0 = the classic
-      // oversampled path). Older states carry no property: the fallback is the
-      // factory default, so they load into the zero-latency mode.
+      // LEGACY 0/1 toggle: superseded by studioCompressorLatencyMode; still
+      // saved and loaded so old states round-trip, never read (no-op).
       block.studioCompressorHighQuality =
           static_cast<double>(blockState.getProperty("studioCompressorHighQuality", 0.0)) > 0.5 ? 1.0 : 0.0;
+      // Three-way latency mode (0 = None, 1 = Stan (default), 2 = HQ). Older
+      // states carry no property, and any value outside the three states is
+      // unknown: both fall back to Stan (the tolerant parse the cycle's
+      // local-only param wants).
+      {
+        const double latencyMode =
+            static_cast<double>(blockState.getProperty("studioCompressorLatencyMode", 1.0));
+        block.studioCompressorLatencyMode =
+            std::isfinite(latencyMode) && latencyMode >= 0.0 && latencyMode <= 2.0 ? latencyMode : 1.0;
+      }
       // BbdDelay (all 0..1 except mode). Load fallbacks == the factory
       // defaults (house rule: engine-defaults == chain-defaults == ChainState
       // parse defaults): Time 270 ms = 0.135 @ ms(t)=t*2000, Fb 30%,

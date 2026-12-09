@@ -34,7 +34,7 @@ public:
     enum class Parameter
     {
         Mode, Bypass, StereoLink, Mix, SidechainHP, TruePeakEnable, TruePeakQuality, ExternalSidechain, AutoMakeup, Distortion, DistortionAmount,
-        Oversampling, GlobalLookahead, OptoPeakReduction, OptoGain, OptoLimit, OptoRatio, OptoAttack, OptoRelease,
+        GlobalLookahead, OptoPeakReduction, OptoGain, OptoLimit, OptoRatio, OptoAttack, OptoRelease,
         FetInput, FetOutput, FetAttack, FetRelease, FetRatio, FetCurve, FetTransient, FetThreshold,
         VcaThreshold, VcaRatio, VcaAttack, VcaRelease, VcaOutput, VcaOverEasy, VcaClassicDetector,
         BusThreshold, BusRatio, BusAttack, BusRelease, BusMakeup, BusMix,
@@ -65,15 +65,15 @@ public:
     void setMix(float value) noexcept { setParameter(Parameter::Mix, value); }
     void setStereoLink(float value) noexcept { setParameter(Parameter::StereoLink, value); }
     void setExternalSidechain(bool value) noexcept { params.externalSidechain.store(value, std::memory_order_relaxed); }
-    // The zero-latency mode: Oversampling setting 0 retires every anti-alias
-    // compensation and Opto's output-stage delay, so the wet path adds no
-    // samples. The setting move also invalidates the carried latency reports:
-    // until the next block runs they fall back to the parameters, so a report
-    // taken between the write and the block never carries the old path's
-    // number.
-    void setOversampling(int value) noexcept
+    // The latency mode (LatencyMode: 0 None, 1 Stan, 2 HQ). None retires every anti-alias compensation,
+    // Opto's output-stage delay and the local distortion AA, so the wet path adds no samples; Stan runs the
+    // Opto curve oversampled and the distortion through its Local2xStage at near-zero latency; HQ is the
+    // full oversampled path. The mode move also invalidates the carried latency reports: until the next
+    // block runs they fall back to the parameters, so a report taken between the write and the block never
+    // carries the old path's number.
+    void setLatencyMode(int value) noexcept
     {
-        params.oversampling.store(value, std::memory_order_relaxed);
+        params.latencyMode.store(std::clamp(value, 0, 2), std::memory_order_relaxed);
         carriedLatency.store(-1, std::memory_order_relaxed);
         carriedHostLatency.store(-1, std::memory_order_relaxed);
     }
@@ -100,8 +100,9 @@ public:
 
     // The JUCE product reports the maximum oversampling latency so PDC remains
     // constant while the quality selector changes. Multiband is native-rate.
-    // In the zero-latency mode (Oversampling setting 0) every base latency is
-    // retired, so the report is the lookaheads alone -- 0 at the defaults.
+    // In the None latency mode every base latency is retired, so the report is
+    // the lookaheads alone -- 0 at the defaults; Stan adds only the Opto output
+    // stage's own delay and, with the distortion on, the Local2xStage's.
     int getLatencySamples() const noexcept;
 
     // The latency still differs between modes (Opto's output stage adds a
@@ -177,6 +178,13 @@ private:
                          DistortionType distortionType, float distortionAmount) noexcept;
     void idleHostRateFeeds(const float* sc0, const float* sc1, int nSamples, int hostSidechainDelay,
                            bool midSideDetector, bool idleBusFeed = true) noexcept;
+    // The core distortion at one audio-path sample: the plain call when the block does not run the
+    // distortion AA, otherwise through channel `ch`'s Local2xStage (Stan). Bit-identical to
+    // applyCoreDistortion whenever the gate is off, distortion Off or amount 0 included.
+    float distortCore(float sample, int ch, DistortionType type, float amount) noexcept;
+    // Whether the parameters ask for the distortion AA this block: Stan with a live distortion.
+    bool distortionAAForParams() const noexcept;
+    int latencyModeForParams() const noexcept { return std::clamp(params.latencyMode.load(std::memory_order_relaxed), 0, 2); }
     void syncModeParameters(MultiCompMode mode, float digitalLookaheadMs) noexcept;
     void prepareLookahead(const float* const* in, const float* (&processingIn)[kMaxChannels],
                           int nCh, int nSamples, int delay);
@@ -205,6 +213,11 @@ private:
     {
         int mode = -1;
         int oversampling = 0;
+        // The latency mode (LatencyMode) and whether the block's core distortion runs through its
+        // Local2xStage: both move the audio path on their own (None and Stan share the 0 setting, and a
+        // distortion toggle inside Stan brings the AA stage in or out), so a switch ducks on either.
+        int latencyMode = 0;
+        bool distortionAA = false;
         int fetRatio = 0;
         // The lookaheads (ms, as their parameters hold them), held with the rest while a switch fades out: a preset
         // or INIT that writes Mode and Lookahead together moves every delay line at the switch, in silence, not at
@@ -224,21 +237,24 @@ private:
     int switchMuteSamples(const SwitchConfig& to) const noexcept;
     void resetSwitchDuck() noexcept;
     bool advanceSwitchDuck(int nSamples, int& shaped) noexcept;
-    void publishCarriedLatency(MultiCompMode mode, int latency, int oversamplingSetting) noexcept;
+    void publishCarriedLatency(MultiCompMode mode, int latency, const SwitchConfig& running) noexcept;
     void padWetPath(float* const* out, int nCh, int nSamples) noexcept;
     void holdPaddingThroughSwitch(int previousMode) noexcept;
-    // The mode-equalising pad's length in one Oversampling setting (0 = the
-    // zero-latency mode: every base is 0, so no mode needs padding).
-    int paddingForMode(int mode, int oversamplingSetting) const noexcept;
+    // The mode-equalising pad's length in one latency mode's configuration (0 = the
+    // zero-latency path: every base is equal, so no mode needs padding).
+    int paddingForMode(int mode, int oversamplingSetting, int latencyMode, bool distortionAA) const noexcept;
     static float advanceFetStartupBlend(int& activeSamples,
                                         int fullCorrectionSamples,
                                         int correctionEndSamples) noexcept;
     int latencySamplesForMode(MultiCompMode mode, float globalLookaheadMs,
-                              float digitalLookaheadMs, int oversamplingSetting) const noexcept;
-    // The part of a mode's latency its controls cannot change, in one
-    // Oversampling setting (0 retires the anti-alias compensation and Opto's
-    // output-stage delay).
-    int baseLatencyForMode(MultiCompMode mode, int oversamplingSetting) const noexcept;
+                              float digitalLookaheadMs, int oversamplingSetting, int latencyMode,
+                              bool distortionAA) const noexcept;
+    // The part of a mode's latency its controls cannot change, in one latency
+    // mode's configuration (None retires the anti-alias compensation, Opto's
+    // output-stage delay and the distortion AA; Stan keeps the Opto pair's own
+    // delay and the Local2xStage's).
+    int baseLatencyForMode(MultiCompMode mode, int oversamplingSetting, int latencyMode,
+                           bool distortionAA) const noexcept;
     // A lookahead in host samples (lookaheadHostSamples, which Digital's mode-rate delay rounds with too). The
     // latency, the delays and the delay lines' sizes all round it here.
     int lookaheadSamples(float milliseconds) const noexcept;
@@ -373,6 +389,9 @@ private:
     bool firstBlock = true;
     int lastMode = -1;
     int lastOversamplingSetting = 0;   // the Oversampling setting the last block ran with
+    int lastLatencyMode = 0;           // the latency mode the last block ran with
+    bool lastDistortionAA = false;     // whether the last block ran the distortion through its Local2xStage
+    int distortionAAStageChannels = -1;   // the channel count the distortion AA stages were last seeded for
     int lastFetRatio = 0;              // FET BLACK's Ratio position the last block ran with
     float lastGlobalLookahead = 0.0f;  // the lookaheads the last block ran with (ms)
     float lastDigitalLookahead = 0.0f;
@@ -418,6 +437,13 @@ private:
     // sum, built after the dry delay line, so it takes the same padding in a
     // pad of its own, which the other modes keep fed with their dry input.
     bool hostLatencyPadding = false;
+    // Stan's distortion AA: the core distortion through a Local2xStage per channel (its harmonics fold in
+    // band at the mode rate otherwise). One stage pair, indexed by channel: a block runs at most one of the
+    // distortion sites (the mode's range path, the generic loop, or Multiband), so the same two instances
+    // serve every site; they restart from rest whenever the gate comes back on or the channel count moves
+    // (the switch duck's mute covers the restart's transient).
+    std::array<Local2xStage, kMaxChannels> distortionAAStages;
+    bool distortionAAOn = false;   // this block part runs the distortion AA (set in processPart)
     LatencyPad latencyPad;
     LatencyPad multibandDryPad;
     int paddingHoldMode = -1;      // the mode whose padding a ducked switch keeps (holdPaddingThroughSwitch)

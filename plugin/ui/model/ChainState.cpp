@@ -4,6 +4,7 @@
 #include "VarReader.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace t3k::ui {
@@ -448,6 +449,13 @@ ChainItem parseItem(const juce::var& v) {
     item.studioCompressorEqHighFreq = num(v["params"], "studioCompressorEqHighFreq", 0.667);
     item.studioCompressorEqHighGain = num(v["params"], "studioCompressorEqHighGain", 0.5);
     item.studioCompressorHighQuality = num(v["params"], "studioCompressorHighQuality", 0.0);
+    // Three-way latency mode (0 = None, 1 = Stan (default), 2 = HQ). Missing or
+    // any value outside the three states is unknown: both fall back to Stan.
+    {
+      const double latencyMode = num(v["params"], "studioCompressorLatencyMode", 1.0);
+      item.studioCompressorLatencyMode =
+          std::isfinite(latencyMode) && latencyMode >= 0.0 && latencyMode <= 2.0 ? latencyMode : 1.0;
+    }
     // StudioReverb block controls (params), all 0..1 except mode (same law
     // as the retroreverb block above: without these every resync would snap
     // the knobs back to the struct defaults).
