@@ -987,14 +987,22 @@ void ConvolutionReverb::process(juce::AudioBuffer<float>& buffer) {
       float* d1 = fadeOutBuf_.getWritePointer(1);
       float* o1 = buffer.getWritePointer(1);
       if (rawCh_ <= 1 && haasCap_ > 0) {
-        // mono-IR dying tail: same Haas spread at the frozen width (the
-        // serving ring carries ~the same wet history during the fade).
+        // mono-IR dying tail: same Haas spread at the frozen width. The
+        // ring is READ-ONLY here (the serving stage owns the writes and the
+        // haasPos_ advance — two writers would corrupt the delay line): a
+        // local cursor walks it in lockstep with this block, continuing
+        // from where serving left haasPos_, so the delayed side is a
+        // continuous delay-line tap (S5: the old code read
+        // haasBuf_[haasPos_] FROZEN — every sample of the block got the
+        // same delayed value, a stuck side signal under the fade).
+        size_t dPos = haasPos_;
         for (int i = 0; i < n; ++i) {
           const float v = d0[i];
-          const float delayed = haasBuf_[haasPos_];
+          const float delayed = haasBuf_[dPos];
           const float side = static_cast<float>(widthD * kHaasDepth) * delayed;
           o0[i] += (v + side) * gainD;
           o1[i] += (v - side) * gainD;
+          dPos = (dPos + 1) % (size_t) haasCap_;
         }
       } else {
         for (int i = 0; i < n; ++i) {
