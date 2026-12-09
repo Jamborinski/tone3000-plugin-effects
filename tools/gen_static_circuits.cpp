@@ -389,9 +389,11 @@ double staticDb(const CircuitStatic& cs, const double* v, double fd) {
 // clipping territory). When a corner stack overshoots the cap, scale the
 // extreme-side gains of ALL bands at that corner by the factor landing the
 // stack at fitted ± cap. Single pass; s clamped to [0.05, 2]; fires only on
-// a meaningful stack (|statDev| > 1 dB) with a finite fitted deviation (9/35
-// circuits are degenerate at all-min — their corner deviation is NaN and is
-// skipped). Circuits inside the cap are untouched.
+// a meaningful stack (|statDev| > 1 dB) with a finite fitted deviation. The
+// isfinite guard is a safety net: the generated dispatcher floors the
+// degenerate all-min corner (27b697ee), so no dropdown circuit currently
+// yields a non-finite corner deviation. Circuits inside the cap are
+// untouched.
 void trimCornerStack(CircuitStatic& cs) {
   constexpr double kCornerCapDb = 25.0;
   const int mask = maskOf(cs.id);
