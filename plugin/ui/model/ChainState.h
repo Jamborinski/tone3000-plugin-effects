@@ -386,7 +386,7 @@ struct ChainItem {
   double studioCompressorAttack = 0.5;    // 0..1
   double studioCompressorRelease = 0.5;   // 0..1
   double studioCompressorMakeup = 0.5;    // 0..1
-  double studioCompressorMix = 1.0;       // 0..1 (engine dry/wet mix)
+  double studioCompressorMix = 1.0;       // 0..1 (LEGACY NO-OP: persisted only; the block-level Mix is authoritative)
   double studioCompressorKnee = 0.0;      // 0..1 (soft knee 0..20 dB; 0 = hard)
   double studioCompressorDrive = 0.0;     // 0..1 (FET/Studio VCA)
   double studioCompressorSag = 0.0;       // 0..1 (0..3 dB gain-reduction droop; 0 = off)
@@ -399,6 +399,7 @@ struct ChainItem {
   double studioCompressorEqMidQ = 0.143;    // 0..1 (0.5..4.0 linear)
   double studioCompressorEqHighFreq = 0.667;// 0..1 (2000..16000 Hz log)
   double studioCompressorEqHighGain = 0.5;  // 0..1 (-12..+12 dB)
+  double studioCompressorHighQuality = 0.0; // 0.0 = zero-latency mode (default), 1.0 = classic path
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb.
   int studioReverbMode = 0;            // 0..23 (StudioReverb::kNumModes)
   double studioReverbDecay = 0.5;     // 0..1 (tail length / depth)
@@ -681,6 +682,9 @@ struct MeterLevels {
     std::string id;
     float in = -60, out = -60;
     float outLR[2] = {-60, -60};  // `out` per channel
+    // Gain-reduction amount in dB (0 = idle, up to 60), Studio Compressor
+    // blocks only; < 0 = the payload carried none.
+    float gr = -1.0f;
   };
   std::vector<Block> blocks;
   float cpu = 0;

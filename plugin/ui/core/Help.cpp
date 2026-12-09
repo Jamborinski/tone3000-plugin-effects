@@ -588,6 +588,7 @@ std::map<Key, String> buildTable() {
   t[Key::studioCompressorEqMidQ] = knobDesktop("Mid Q", "the peaking-band width of the post-EQ: Q 0.5-4.0. Lower = broad, higher = surgical. (Node strip only.)");
   t[Key::studioCompressorEqHighFreq] = knobDesktop("Hi Freq", "the high-shelf centre frequency of the post-EQ: 2-16 kHz log. Noon = 8 kHz. (Node strip only.)");
   t[Key::studioCompressorEqHighGain] = knobDesktop("Hi EQ", "the high-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
+  t[Key::studioCompressorHighQuality] = knobDesktop("HQ", "High quality: off (default) = zero-latency mode -- the output adds no samples; on = the classic oversampled path, whose true latency (~1.5 ms at 48 kHz) is reported to the host for plug-in delay compensation. Switching re-runs the engine's oversampling stage; rides the block switch duck.");
   t[Key::addEffectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb: pick a voice in the mode combo and shape it with the two rows of controls (decay, pre-delay, size, diffusion, the low/high cut, tone, width, modulation, ducking).");
   t[Key::effectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb. The mode combo (header-left, like the other effects) picks the voice; the two rows of knobs shape the decay, tone, and modulation.");
   t[Key::studioReverbMode] = knobDesktop("Mode", "the reverb voice: one of 24 modelled studio characters. Each voice carries its own network and control response.");

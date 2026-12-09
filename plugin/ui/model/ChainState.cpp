@@ -426,9 +426,13 @@ ChainItem parseItem(const juce::var& v) {
         0.0, static_cast<double>(StudioCompressor::kNumModes) - 1.0,
         num(v["params"], "studioCompressorMode", 0)));
     item.studioCompressorThreshold = num(v["params"], "studioCompressorThreshold", 0.5);
-    item.studioCompressorRatio = num(v["params"], "studioCompressorRatio", 0.5);
-    item.studioCompressorAttack = num(v["params"], "studioCompressorAttack", 0.5);
-    item.studioCompressorRelease = num(v["params"], "studioCompressorRelease", 0.5);
+    // Ratio/Attack/Release parse fallbacks == the chain defaults (ChainBlock.h:
+    // RIGHT end 1.0 = the original behaviour, re-seeded on mode change) --
+    // house rule: engine-defaults == chain-defaults == ChainState parse
+    // defaults (ProcessorState.cpp).
+    item.studioCompressorRatio = num(v["params"], "studioCompressorRatio", 1.0);
+    item.studioCompressorAttack = num(v["params"], "studioCompressorAttack", 1.0);
+    item.studioCompressorRelease = num(v["params"], "studioCompressorRelease", 1.0);
     item.studioCompressorMakeup = num(v["params"], "studioCompressorMakeup", 0.5);
     item.studioCompressorMix = num(v["params"], "studioCompressorMix", 1.0);
     item.studioCompressorKnee = num(v["params"], "studioCompressorKnee", 0.0);
@@ -443,6 +447,7 @@ ChainItem parseItem(const juce::var& v) {
     item.studioCompressorEqMidQ = num(v["params"], "studioCompressorEqMidQ", 0.143);
     item.studioCompressorEqHighFreq = num(v["params"], "studioCompressorEqHighFreq", 0.667);
     item.studioCompressorEqHighGain = num(v["params"], "studioCompressorEqHighGain", 0.5);
+    item.studioCompressorHighQuality = num(v["params"], "studioCompressorHighQuality", 0.0);
     // StudioReverb block controls (params), all 0..1 except mode (same law
     // as the retroreverb block above: without these every resync would snap
     // the knobs back to the struct defaults).
@@ -793,6 +798,7 @@ MeterLevels MeterLevels::parse(const juce::var& v) {
               static_cast<float>(num(prop.value, "out", -60))};
       b.outLR[0] = b.outLR[1] = b.out;  // a payload without the pair
       pair(prop.value, "outLR", b.outLR);
+      b.gr = static_cast<float>(num(prop.value, "gr", -1));
       m.blocks.push_back(std::move(b));
     }
   }

@@ -15,8 +15,11 @@
 // engine output and guards non-finite samples.
 
 #include "StudioCompressor.h"
+#include "ScModeRanges.h"     // the shared per-mode mapping table (anti-drift gate)
+#include "KnobScale.h"        // the UI's mode-aware readouts (anti-drift gate, UI side)
 #include "Processor.h"
 #include "ChainBlock.h"
+#include "MultiCompModes.hpp"   // OptoAttackReleaseTimeConstants probes the smoothing stage directly
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -24,6 +27,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace {
 
@@ -175,6 +179,8 @@ TEST(StudioCompressorTest, ParamsEchoAndDefaults) {
   EXPECT_DOUBLE_EQ(p.eqMidQ, 0.143);
   EXPECT_DOUBLE_EQ(p.eqHighFreq, 0.667);
   EXPECT_DOUBLE_EQ(p.eqHighGain, 0.5);
+  EXPECT_DOUBLE_EQ(p.zeroLatency, 1.0);
+  EXPECT_DOUBLE_EQ(p.highQuality, 0.0);  // the zero-latency mode is the default
 
   StudioCompressor::Params q;
   q.mode = 6;
@@ -437,35 +443,87 @@ float alignedMaxDiff(const std::vector<float>& delayed, const std::vector<float>
 // Zero-latency toggle (the engine's mode-equalising latency pad)
 // ---------------------------------------------------------------------------
 
-// latencySamples() reports ONLY the pad's contribution: 0 by default (pad
-// OFF, true zero latency) at every rate; with zeroLatency = 0.0 (pad ON) the
-// SR-dependent pad length read from the engine: 73 @ 44.1/48 kHz, 79 @
-// 88.2/96, 91 @ 176.4/192.
+// latencySamples() semantics (2026-12-09 latency redesign): the DEFAULT
+// (highQuality = 0) is the zero-latency mode -- the engine's anti-alias
+// compensation and Opto output-stage delay are retired, so the report is
+// exactly 0 at every rate. With highQuality = 1 the classic oversampled
+// path's true latency is reported: 73 @ 44.1/48 kHz, 79 @ 88.2/96, 91 @
+// 176.4/192 (default mode OPTO). The legacy zeroLatency pad param adds the
+// engine's mode-equalising pad on top; in the zero-latency mode every base
+// is 0, so the pad there has nothing to equalise and stays 0.
 TEST(StudioCompressorTest, ZeroLatencyDefaultLatencyReport) {
   StudioCompressor d;
   d.prepare(44100.0);
-  EXPECT_EQ(d.latencySamples(), 0) << "pad OFF by default";
+  EXPECT_EQ(d.latencySamples(), 0) << "zero-latency mode by default";
+  d.prepare(48000.0);  // re-prepare re-seeds the engine with the last params
+  EXPECT_EQ(d.latencySamples(), 0);
+  d.prepare(88200.0);
+  EXPECT_EQ(d.latencySamples(), 0);
+  d.prepare(176400.0);
+  EXPECT_EQ(d.latencySamples(), 0);
+  // The legacy pad toggle in the zero-latency mode: still exactly 0 (no base
+  // latency for the pad to equalise).
   StudioCompressor::Params p;
   p.zeroLatency = 0.0;  // pad ON
   d.setParams(p);
-  EXPECT_EQ(d.latencySamples(), 73) << "44.1 kHz pad";
-  d.prepare(48000.0);  // re-prepare re-seeds the engine with the last params
-  EXPECT_EQ(d.latencySamples(), 73) << "48 kHz pad";
-  d.prepare(88200.0);
-  EXPECT_EQ(d.latencySamples(), 79) << "88.2 kHz pad";
-  d.prepare(176400.0);
-  EXPECT_EQ(d.latencySamples(), 91) << "176.4 kHz pad";
-  // Back to zero-latency: the report drops to 0 again.
+  EXPECT_EQ(d.latencySamples(), 0);
+  // High Quality ON: the classic path's true latency (default mode OPTO).
   p.zeroLatency = 1.0;
+  p.highQuality = 1.0;
+  d.setParams(p);
+  d.prepare(44100.0);
+  EXPECT_EQ(d.latencySamples(), 73) << "44.1 kHz";
+  d.prepare(48000.0);
+  EXPECT_EQ(d.latencySamples(), 73) << "48 kHz";
+  d.prepare(88200.0);
+  EXPECT_EQ(d.latencySamples(), 79) << "88.2 kHz";
+  d.prepare(176400.0);
+  EXPECT_EQ(d.latencySamples(), 91) << "176.4 kHz";
+  // Back to the zero-latency mode: the report drops to exactly 0 again.
+  p.highQuality = 0.0;
   d.setParams(p);
   EXPECT_EQ(d.latencySamples(), 0);
+}
+
+// High Quality ON (2026-12-09 latency redesign): latencySamples() reports the
+// engine's true latency of the classic oversampled path per mode @ 44.1 kHz:
+// OPTO's base is the deepest (67 anti-alias + 6 opto stage = 73), the
+// anti-alias-only modes carry 67, PARALLEL (Multiband) runs native-rate and
+// carries 0 at any setting. Flipping the toggle back retires every base: the
+// report drops to exactly 0 (the zero-latency mode) and flips back to the
+// table -- the report follows the toggle on the SAME instance (setOversampling
+// invalidates the carried report, so the next read falls back to the params
+// without waiting for a block to run).
+TEST(StudioCompressorTest, HighQualityLatencyReported) {
+  const int expected[8] = {73, 67, 67, 67, 67, 67, 67, 0};
+  for (int mode = 0; mode < StudioCompressor::kNumModes; ++mode) {
+    SCOPED_TRACE("mode " + std::to_string(mode));
+    StudioCompressor d;
+    d.prepare(44100.0);
+    StudioCompressor::Params p;
+    p.mode = mode;
+    p.highQuality = 1.0;
+    d.setParams(p);
+    if (mode != 7)  // PARALLEL is native-rate: 0 at any setting
+      EXPECT_GT(d.latencySamples(), 0) << "HQ on must report real latency";
+    EXPECT_EQ(d.latencySamples(), expected[mode]);
+    p.highQuality = 0.0;
+    d.setParams(p);
+    EXPECT_EQ(d.latencySamples(), 0) << "HQ off is exactly zero";
+    p.highQuality = 1.0;
+    d.setParams(p);
+    EXPECT_EQ(d.latencySamples(), expected[mode]) << "HQ back on";
+  }
 }
 
 // The pad's APPLIED length for a mode: the engine pads every mode's output
 // up to the deepest mode's base latency (73 @ 44.1/48k), so the shift is
 // 73 - baseLatency(mode) (MultiCompDSP.cpp paddingForMode): 0 for OPTO (the
 // deepest, 67 anti-alias + 6 opto stage), 6 for the anti-alias-only modes
-// (base 67), and the full 73 for native-rate MULTIBAND (base 0).
+// (base 67), and the full 73 for native-rate MULTIBAND (base 0). The pad
+// only exists where a base does: these tests render with highQuality = 1
+// (the classic path); in the zero-latency mode every base -- and with it the
+// pad -- is 0.
 int appliedPadForMode(int mode) {
   if (mode == 0) return 0;            // OPTO: already at the deepest base
   if (mode == 7) return 73;           // MULTIBAND: native-rate, takes all of it
@@ -488,6 +546,7 @@ TEST(StudioCompressorTest, PadOffIsPureShift) {
       p.mode = mode;
       p.threshold = 0.0;  // lowest threshold: compresses hard in every mode
       p.ratio = 1.0;      // max ratio
+      p.highQuality = 1.0;  // the pad only exists on the classic path
       p.zeroLatency = zeroLatency;
       d.setParams(p);
       return render(d, in);
@@ -522,6 +581,7 @@ TEST(StudioCompressorTest, PadOffDefaultTransparent) {
       d.prepare(fs);
       StudioCompressor::Params p;
       p.mode = mode;
+      p.highQuality = 1.0;  // the pad only exists on the classic path
       p.zeroLatency = zeroLatency;
       d.setParams(p);
       return render(d, in);
@@ -852,9 +912,10 @@ TEST(StudioCompressorTest, EqSampleRateChange) {
 
 // The zero-latency toggle must survive a getStateInformation ->
 // setStateInformation round trip (the standalone app's exit/reload): a block
-// set to zeroLatency = 0.0 (pad ON) + mode 5 restores to 0.0 with the engine
-// padded again (its render lags a pad-OFF sibling by exactly the 48k pad);
-// a never-touched block restores to the 1.0 default.
+// set to zeroLatency = 0.0 (pad ON) + mode 5 + highQuality = 1.0 (the pad
+// only exists on the classic path) restores to 0.0/1.0 with the engine padded
+// again (its render lags a pad-OFF sibling by exactly the 48k pad); a
+// never-touched block restores to the 1.0/0.0 defaults (zero latency).
 TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
   const double sr = 48000.0;  // the house chain rate
   const int blockSize = 4096;
@@ -863,6 +924,7 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
   TONE3000Processor proc;
   const std::string id = proc.addEffectBlock(EffectKind::StudioCompressor, "left", 0);
   ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorHighQuality", 1.0));  // classic path
   ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorZeroLatency", 0.0));  // pad ON
   ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorMode", 5.0));         // STUDIO VCA
   proc.prepareToPlay(sr, blockSize);
@@ -871,23 +933,27 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
   proc.getStateInformation(blob);
   ASSERT_GT(blob.getSize(), 0);
 
-  // One row of the chain-state payload by id.
-  auto rowParam = [&](TONE3000Processor& p, const juce::String& blockId) {
+  // One row of the chain-state payload by id, one param property.
+  auto rowParam = [&](TONE3000Processor& p, const juce::String& blockId,
+                      const char* property) {
     const juce::var state = p.getChainState(-1);
     for (const auto* laneKey : {"chain", "chainRight"})
       if (const auto* lane = state[laneKey].getArray())
         for (const auto& item : *lane)
           if (item["blockId"].toString() == blockId)
-            return static_cast<double>(item["params"]["studioCompressorZeroLatency"]);
+            return static_cast<double>(item["params"][property]);
     return -1.0;
   };
 
   {
     TONE3000Processor restored;
     restored.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
-    const double v = rowParam(restored, juce::String(id));
-    std::cout << "  [round-trip] restored zeroLatency=" << v << std::endl;
+    const double v = rowParam(restored, juce::String(id), "studioCompressorZeroLatency");
+    const double hq = rowParam(restored, juce::String(id), "studioCompressorHighQuality");
+    std::cout << "  [round-trip] restored zeroLatency=" << v
+              << " highQuality=" << hq << std::endl;
     EXPECT_DOUBLE_EQ(v, 0.0) << "the pad-ON setting must survive the round trip";
+    EXPECT_DOUBLE_EQ(hq, 1.0) << "the classic-path setting must survive the round trip";
   }
 
   // Never-touched block: the default 1.0 (pad OFF) survives the round trip.
@@ -900,9 +966,12 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
     fresh.getStateInformation(blob2);
     TONE3000Processor restored2;
     restored2.setStateInformation(blob2.getData(), static_cast<int>(blob2.getSize()));
-    const double v = rowParam(restored2, juce::String(id2));
-    std::cout << "  [round-trip] never-touched zeroLatency=" << v << std::endl;
+    const double v = rowParam(restored2, juce::String(id2), "studioCompressorZeroLatency");
+    const double hq2 = rowParam(restored2, juce::String(id2), "studioCompressorHighQuality");
+    std::cout << "  [round-trip] never-touched zeroLatency=" << v
+              << " highQuality=" << hq2 << std::endl;
     EXPECT_DOUBLE_EQ(v, 1.0) << "an untouched block must keep the pad-OFF default";
+    EXPECT_DOUBLE_EQ(hq2, 0.0) << "an untouched block must keep the zero-latency default";
   }
 
   // The restored block's ENGINE is padded again: its render lags a pad-OFF
@@ -968,6 +1037,16 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
 // no-op values (ratio 1.0, attack 0.01 ms, release 1.0 ms) as the old 0.0
 // defaults did, so the OPTO checksums are UNCHANGED (deliberately regenerated
 // to confirm: identical to pre-re-anchor values).
+// 2026-12-09 re-anchor (latency redesign): the DEFAULT path changed --
+// highQuality = 0 (the zero-latency mode) is now the default, and it runs the
+// gain-modulation stages at the host rate with the anti-alias compensation and
+// Opto output-stage delay retired. That is a deliberate audio change (the
+// documented zero-latency trade: no oversampling on the default path), so the
+// refs below were REGENERATED on the zero-latency default renders; the
+// classic oversampled path (highQuality = 1) keeps the pre-redesign numbers
+// in spirit but is no longer what the factory defaults render. Mode 7
+// (PARALLEL/Multiband) is UNCHANGED: its native-rate path never ran an
+// oversampler, so its row survived the redesign untouched.
 TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -978,20 +1057,20 @@ TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
     float samples[8];
   };
   const Ref refs[8] = {
-      {8235.1725677697359, {0.138781413f, -0.0402708836f, -0.15722461f, 0.0219832547f,
-                            0.0263510998f, 0.0594115257f, 0.160736948f, 0.0923573449f}},
-      {7274.6685508762221, {0.15763171f, 0.00854460243f, -0.153484136f, -0.102213293f,
-                            -0.067595683f, 0.0728531554f, 0.123925276f, 0.0733392313f}},
-      {8976.7098752467027, {0.197171852f, 0.00668868655f, -0.19645761f, -0.130359828f,
-                            -0.0863707215f, 0.0939202011f, 0.159685686f, 0.0942116231f}},
-      {9040.6566519845655, {0.197484076f, 0.00698170532f, -0.195323408f, -0.128998116f,
-                            -0.0847309828f, 0.0946012884f, 0.161040634f, 0.0945817083f}},
-      {8094.3274101130919, {0.174570546f, 0.00839278568f, -0.174095199f, -0.115401968f,
-                            -0.0762416795f, 0.0839578658f, 0.142900944f, 0.0849954709f}},
-      {15989.907959464754, {0.362627327f, 0.0189456288f, -0.356980056f, -0.237435386f,
-                            -0.147372574f, 0.178545401f, 0.296472579f, 0.16954051f}},
-      {7829.3874882702321, {0.172271535f, 0.00567209953f, -0.173712283f, -0.113204382f,
-                            -0.0719548464f, 0.0822109729f, 0.142220616f, 0.083284989f}},
+      {8243.924782592365, {-0.018120356f, -0.20540252f, 0.03718473f, 0.20602f,
+                           0.16314825f, 0.14460427f, 0.057587791f, 0.027070452f}},
+      {7358.920870152708, {-0.017501947f, -0.18183067f, 0.027525626f, 0.18039355f,
+                           0.1471069f, 0.13146f, 0.056589823f, 0.025230953f}},
+      {8983.410473593007, {-0.02207939f, -0.22669207f, 0.0415732f, 0.22843526f,
+                           0.1840232f, 0.16087003f, 0.068683498f, 0.028396701f}},
+      {9051.682631843561, {-0.021339005f, -0.2270795f, 0.041089624f, 0.22815746f,
+                           0.18362005f, 0.16122183f, 0.067628726f, 0.027629141f}},
+      {8164.76005057699, {-0.018781323f, -0.20366906f, 0.035569157f, 0.20176981f,
+                          0.16462244f, 0.14594238f, 0.06364201f, 0.027732862f}},
+      {15991.906842379805, {-0.040077485f, -0.40434116f, 0.076243877f, 0.40548611f,
+                            0.32694668f, 0.2870549f, 0.11674984f, 0.045215659f}},
+      {7798.340767884561, {-0.019483672f, -0.19814357f, 0.036798231f, 0.19687216f,
+                           0.15794688f, 0.13821587f, 0.057175528f, 0.022054292f}},
       {11399.980760072269, {0.139006838f, -0.225970671f, -0.101921737f, 0.238819703f,
                             0.410733819f, 0.272536069f, 0.104672983f, -0.0200979616f}},
   };
@@ -1079,6 +1158,94 @@ TEST(StudioCompressorTest, OptoAttackReleaseChangeResponse) {
   EXPECT_GT(d_mid_slow, 1e-3f) << "attack/release 0.5 vs 0.0 must differ";
   EXPECT_GT(d_fast_slow, d_fast_mid) << "full range must exceed each step";
   EXPECT_GT(d_fast_slow, d_mid_slow);
+}
+
+// OPTO attack/release smoothing time constants are ABSOLUTE milliseconds (the
+// 1000x unit fix in MultiCompModes::optoControlledGain: dt is seconds, the
+// knob constants are ms). This probes the smoothing STAGE directly, not the
+// wrapper output: at the wrapper the opto cell's own dynamics stack on the
+// one-pole (measured composite 2.4x-4x the one-pole tau at every knob and
+// threshold -- 2026-12-09 probe sweep), so a wrapper-level envelope fit can
+// never isolate the time constant within +/-25%. Do NOT "fix" this back to
+// wrapper level; the wrapper behaviour stays guarded by
+// OptoAttackReleaseChangeResponse below/above. Expected ms values come from
+// the documented wrapper knob mapping (StudioCompressor.cpp setParams case 0:
+// attack logMap(1-t, 0.01..500), release logMap(1-t, 1..5000)); the stage
+// then sees exactly those ms constants. 63% settling must land within +/-25%
+// of the expected tau (measured error < 1%). Before the unit fix the time
+// constants ran 1000x slow and nothing settled. The factory OPTO defaults
+// (attack 0.01 ms / release 1.0 ms) still hit the exact no-op gates, so the
+// reference-voicing tests stay bit-identical (asserted here too).
+TEST(StudioCompressorTest, OptoAttackReleaseTimeConstants) {
+  const double fs = 44100.0;
+  studiocomp::MultiCompModes modes;
+  modes.prepare(fs, 512, 1);   // osFactor 1: dt = 1/fs
+
+  // The wrapper's knob mapping (logMap(1-t, lo, hi)), duplicated here so the
+  // expected constants are derived from the documented knob faces.
+  const auto logMap = [](double t, float lo, float hi) {
+    return lo * std::pow(hi / lo, std::clamp(t, 0.0, 1.0));
+  };
+  const double attackKnob = 0.125, releaseKnob = 0.25;
+  const double expectedAttackMs = logMap(1.0 - attackKnob, 0.01f, 500.0f);
+  const double expectedReleaseMs = logMap(1.0 - releaseKnob, 1.0f, 5000.0f);
+
+  studiocomp::MultiCompParameterState p;
+  p.optoRatio.store(1.0f);   // scaled == gain (ratio at the no-scaling end)
+
+  // No-op gates first: the factory defaults (0.01 ms / 1.0 ms) must pass the
+  // gain through bit-exactly (the reference-voicing anchor).
+  p.optoAttack.store(0.01f);
+  p.optoRelease.store(1.0f);
+  EXPECT_EQ(modes.optoControlledGain(0, 0.37281f, p), 0.37281f);
+
+  // ATTACK: release at its no-op gate (instant recovery), attack smoothed.
+  // Settle at gain 1.0, step to 0.5, measure the 63% descent.
+  p.optoAttack.store(static_cast<float>(expectedAttackMs));
+  p.optoRelease.store(1.0f);
+  float g = 1.0f;
+  for (int i = 0; i < static_cast<int>(fs * 0.2); ++i)
+    g = modes.optoControlledGain(0, 1.0f, p);
+  ASSERT_NEAR(g, 1.0f, 1e-4f);
+  const float attackThreshold = 1.0f - 0.632f * 0.5f;   // 63.2% of 1.0 -> 0.5
+  int attackSamples = -1;
+  for (int i = 0; i < static_cast<int>(fs * 3.0); ++i) {
+    g = modes.optoControlledGain(0, 0.5f, p);
+    if (attackSamples < 0 && g <= attackThreshold) {
+      attackSamples = i + 1;
+      break;
+    }
+  }
+  ASSERT_GT(attackSamples, 0) << "attack never settled";
+  const double measuredAttackMs = attackSamples / fs * 1000.0;
+  std::cout << "  [opto-tau attack] expected=" << expectedAttackMs
+            << " ms measured=" << measuredAttackMs << " ms" << std::endl;
+  EXPECT_NEAR(measuredAttackMs, expectedAttackMs, 0.25 * expectedAttackMs)
+      << "attack time constant must be the absolute ms-domain value";
+
+  // RELEASE: attack at its no-op gate (instant onset), release smoothed.
+  // Settle at gain 0.5, step to 1.0, measure the 63% rise.
+  p.optoAttack.store(0.01f);
+  p.optoRelease.store(static_cast<float>(expectedReleaseMs));
+  g = 0.5f;
+  for (int i = 0; i < static_cast<int>(fs * 0.2); ++i)
+    g = modes.optoControlledGain(0, 0.5f, p);
+  ASSERT_NEAR(g, 0.5f, 1e-4f);
+  const float releaseThreshold = 0.5f + 0.632f * 0.5f;   // 63.2% of 0.5 -> 1.0
+  int releaseSamples = -1;
+  for (int i = 0; i < static_cast<int>(fs * 4.0); ++i) {
+    g = modes.optoControlledGain(0, 1.0f, p);
+    if (g >= releaseThreshold) {
+      releaseSamples = i + 1;
+      break;
+    }
+  }
+  ASSERT_GT(releaseSamples, 0) << "release never settled";
+  const double measuredReleaseMs = releaseSamples / fs * 1000.0;
+  std::cout << "  [opto-tau release] expected=" << expectedReleaseMs
+            << " ms measured=" << measuredReleaseMs << " ms" << std::endl;
+  EXPECT_NEAR(measuredReleaseMs, expectedReleaseMs, 0.25 * expectedReleaseMs)
+      << "release time constant must be the absolute ms-domain value";
 }
 
 // OPTO ratio=1.0 (the new default, right end) must be BIT-IDENTICAL to the
@@ -1229,4 +1396,346 @@ TEST(StudioCompressorTest, OptoKneeLive) {
   EXPECT_GT(d, 1e-3f) << "full knee must measurably soften the OPTO onset";
   for (const float s : b)
     EXPECT_TRUE(std::isfinite(s)) << "knee output must stay finite";
+}
+
+// The wrapper's meter getters expose the engine's UI-safe atomics
+// (gainReductionDb / inputLevelDb / outputLevelDb / bandGainReductionDb):
+// silence reads idle (GR exactly 0, levels at the -60 floor), a loud signal
+// through the threshold reads real reduction inside the published -60..0
+// domain, and the input level rises with the signal. This is the exposure
+// the UI's GR meter rides on (ChainBlock::studioCompGrMeterDb ->
+// getMeterLevels "gr" -> MeterStore::blockGrId).
+TEST(StudioCompressorTest, GainReductionMeterExposure) {
+  const double fs = 44100.0;
+  StudioCompressor d;
+  d.prepare(fs);
+  StudioCompressor::Params p = StudioCompressor::defaultsForMode(6);  // DIGITAL
+  p.threshold = 0.0;  // deep: any program compresses hard
+  p.ratio = 1.0;      // max ratio
+  d.setParams(p);
+
+  // Fresh engine, silence: the meters sit at their idle seeds.
+  EXPECT_EQ(d.gainReductionDb(), 0.0f);
+  EXPECT_EQ(d.inputLevelDb(), -60.0f);
+  EXPECT_EQ(d.outputLevelDb(), -60.0f);
+  EXPECT_EQ(d.bandGainReductionDb(-1), 0.0f);   // out-of-range band reads 0
+  EXPECT_EQ(d.bandGainReductionDb(99), 0.0f);
+
+  // Silence pushed through process(): GR stays 0, levels stay at the floor.
+  const auto silence = render(d, std::vector<float>(static_cast<size_t>(fs), 0.0f));
+  ASSERT_EQ(silence.size(), static_cast<size_t>(fs));
+  EXPECT_EQ(d.gainReductionDb(), 0.0f) << "silence must not report reduction";
+  EXPECT_LE(d.inputLevelDb(), -55.0f) << "silent input reads the floor";
+
+  // A 0 dBFS sine through the threshold: real reduction, published domain,
+  // and the input level rises to the signal.
+  const auto loud = makeSine(static_cast<int>(fs * 2.0), 440.0, 1.0f, fs);
+  render(d, loud);
+  const float gr = d.gainReductionDb();
+  std::cout << "  [gr-meter] gr=" << gr << " dB in=" << d.inputLevelDb()
+            << " dB out=" << d.outputLevelDb() << " dB" << std::endl;
+  EXPECT_GE(gr, -60.0f) << "GR must stay inside the published domain";
+  EXPECT_LT(gr, -3.0f) << "a 0 dBFS sine at thr=0 must compress measurably";
+  EXPECT_GT(d.inputLevelDb(), -3.0f) << "input level must rise to the signal (~0 dBFS)";
+  EXPECT_GT(d.outputLevelDb(), -60.0f) << "output level tracks the wet signal";
+  for (int band = 0; band < 4; ++band) {
+    const float bgr = d.bandGainReductionDb(band);
+    EXPECT_GE(bgr, -60.0f);
+    EXPECT_LE(bgr, 0.0f);
+  }
+
+  // Release back to silence: the reduction decays back to idle.
+  render(d, std::vector<float>(static_cast<size_t>(fs * 2.0), 0.0f));
+  std::cout << "  [gr-meter] released gr=" << d.gainReductionDb() << " dB" << std::endl;
+  EXPECT_GT(d.gainReductionDb(), -1.0f) << "GR must release back to idle";
+}
+
+// ---------------------------------------------------------------------------
+// Per-mode factory presets (presetForMode) + the shared mode-ranges table
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Test-local mirror of the wrapper's scMap() (StudioCompressor.cpp) and of
+// its pre-table clamp01/logMap/detent helpers: the anti-drift gate compares
+// these against the shared scmode::kScModeRanges table, so a change to
+// EITHER side fails here.
+float clamp01f(double v) {
+  return v < 0.0 ? 0.0f : (v > 1.0 ? 1.0f : static_cast<float>(v));
+}
+float logMapf(double t, float lo, float hi) {
+  return lo * std::pow(hi / lo, clamp01f(t));
+}
+float detentf(double t, int positions) {
+  return static_cast<float>(std::lround(clamp01f(t) * positions));
+}
+float tableMap(const scmode::ScParamRange& r, double face) {
+  using K = scmode::ScMapKind;
+  switch (r.kind) {
+    case K::Percent: return clamp01f(face) * 100.0f;
+    case K::Linear: return r.lo + (r.hi - r.lo) * static_cast<float>(face);
+    case K::Log: return logMapf(r.faceInverted ? 1.0 - face : face, r.lo, r.hi);
+    case K::Detent: return detentf(r.faceInverted ? 1.0 - face : face, r.detents);
+  }
+  return r.lo;
+}
+
+// The pre-table setParams mappings, verbatim per mode (param order:
+// 0 threshold, 1 ratio, 2 attack, 3 release, 4 makeup). These literals are
+// the drift baseline: the shared table must reproduce them at every sampled
+// knob position (the engine side of the anti-drift gate).
+float legacyMap(int mode, int param, double t) {
+  switch (mode) {
+    case 0:  // OPTO: % faces; the additive trio on the INVERTED face
+      switch (param) {
+        case 0: return clamp01f(t) * 100.0f;
+        case 1: return logMapf(1.0 - t, 1.0f, 20.0f);
+        case 2: return logMapf(1.0 - t, 0.01f, 500.0f);
+        case 3: return logMapf(1.0 - t, 1.0f, 5000.0f);
+        default: return clamp01f(t) * 100.0f;
+      }
+    case 1:  // FET BLUE (5-position ratio detent; legacy 50..1100 release)
+      switch (param) {
+        case 0: return -60.0f + 60.0f * static_cast<float>(t);
+        case 1: return detentf(t, 4);
+        case 2: return logMapf(t, 0.02f, 80.0f);
+        case 3: return 50.0f + 1050.0f * static_cast<float>(t);
+        default: return -20.0f + 40.0f * static_cast<float>(t);
+      }
+    case 2:  // VCA (ratio = measured law position 0..100)
+      switch (param) {
+        case 0: return -55.0f + 55.0f * static_cast<float>(t);
+        case 1: return clamp01f(t) * 100.0f;
+        case 2: return logMapf(t, 0.1f, 50.0f);
+        case 3: return logMapf(t, 10.0f, 5000.0f);
+        default: return -20.0f + 40.0f * static_cast<float>(t);
+      }
+    case 3:  // BUS: console detents (3 ratio / 6 attack / 5 release)
+      switch (param) {
+        case 0: return -30.0f + 45.0f * static_cast<float>(t);
+        case 1: return detentf(t, 2);
+        case 2: return detentf(t, 5);
+        case 3: return detentf(t, 4);
+        default: return 20.0f * static_cast<float>(t);
+      }
+    case 4:  // FET BLACK (FET rows; 11-position ratio detent)
+      switch (param) {
+        case 0: return -60.0f + 60.0f * static_cast<float>(t);
+        case 1: return detentf(t, 10);
+        case 2: return logMapf(t, 0.02f, 80.0f);
+        case 3: return 50.0f + 1050.0f * static_cast<float>(t);
+        default: return -20.0f + 40.0f * static_cast<float>(t);
+      }
+    case 5:  // STUDIO VCA (float log ratio/timing; +/-18 dB input drive)
+      switch (param) {
+        case 0: return -50.0f + 70.0f * static_cast<float>(t);
+        case 1: return logMapf(t, 1.0f, 50.0f);
+        case 2: return logMapf(t, 0.1805f, 75.0f);
+        case 3: return logMapf(t, 100.0f, 4000.0f);
+        default: return -20.0f + 60.0f * static_cast<float>(t);
+      }
+    case 6:  // DIGITAL (the knee mode)
+      switch (param) {
+        case 0: return -60.0f + 60.0f * static_cast<float>(t);
+        case 1: return logMapf(t, 1.0f, 100.0f);
+        case 2: return logMapf(t, 0.01f, 500.0f);
+        case 3: return logMapf(t, 1.0f, 5000.0f);
+        default: return -24.0f + 48.0f * static_cast<float>(t);
+      }
+    default:  // 7 PARALLEL (all four bands hardwired identical)
+      switch (param) {
+        case 0: return -60.0f + 60.0f * static_cast<float>(t);
+        case 1: return logMapf(t, 1.0f, 20.0f);
+        case 2: return logMapf(t, 0.1f, 100.0f);
+        case 3: return logMapf(t, 10.0f, 1000.0f);
+        default: return -12.0f + 24.0f * static_cast<float>(t);
+      }
+  }
+}
+
+// Display-vs-engine agreement tolerance: the readout computes in double, the
+// table maps in float; 0.2 % of the magnitude absorbs that without letting an
+// endpoint-level drift (the class of bug this gate exists for) through.
+bool nearMapped(double display, float mapped) {
+  const double m = static_cast<double>(mapped);
+  return std::fabs(display - m) <= 0.002 * std::max(1.0, std::fabs(m));
+}
+
+}  // namespace
+
+// The bank's shape: 1..3 named voicings per mode, every face a finite 0..1
+// fraction; presetForMode(m) is bank index 0 as a full Params (mode set, the
+// transparent fields at their defaults); out-of-range requests clamp.
+TEST(StudioCompressorTest, PresetForModeBankShapeAndClamp) {
+  for (int m = 0; m < StudioCompressor::kNumModes; ++m) {
+    const int n = StudioCompressor::presetCountForMode(m);
+    ASSERT_GE(n, 1) << "mode=" << m;
+    ASSERT_LE(n, 3) << "mode=" << m;
+    for (int i = 0; i < n; ++i) {
+      const auto& pr = StudioCompressor::presetAt(m, i);
+      ASSERT_NE(pr.name, nullptr) << "mode=" << m << " preset=" << i;
+      EXPECT_GT(std::strlen(pr.name), 0u) << "mode=" << m << " preset=" << i;
+      const double faces[7] = {pr.threshold, pr.ratio, pr.attack, pr.release,
+                               pr.makeup, pr.knee, pr.drive};
+      for (double f : faces) {
+        EXPECT_TRUE(std::isfinite(f)) << "mode=" << m << " preset=" << i;
+        EXPECT_GE(f, 0.0) << "mode=" << m << " preset=" << i;
+        EXPECT_LE(f, 1.0) << "mode=" << m << " preset=" << i;
+      }
+    }
+    // presetForMode == bank index 0 as a full Params.
+    const auto p = StudioCompressor::presetForMode(m);
+    const auto& pr0 = StudioCompressor::presetAt(m, 0);
+    EXPECT_EQ(p.mode, m);
+    EXPECT_DOUBLE_EQ(p.threshold, pr0.threshold);
+    EXPECT_DOUBLE_EQ(p.ratio, pr0.ratio);
+    EXPECT_DOUBLE_EQ(p.attack, pr0.attack);
+    EXPECT_DOUBLE_EQ(p.release, pr0.release);
+    EXPECT_DOUBLE_EQ(p.makeup, pr0.makeup);
+    EXPECT_DOUBLE_EQ(p.knee, pr0.knee);
+    EXPECT_DOUBLE_EQ(p.drive, pr0.drive);
+    // A preset is a voicing, not a routing change.
+    EXPECT_DOUBLE_EQ(p.mix, 1.0);
+    EXPECT_DOUBLE_EQ(p.sag, 0.0);
+    EXPECT_DOUBLE_EQ(p.zeroLatency, 1.0);
+    EXPECT_DOUBLE_EQ(p.scHp, 0.0);
+    EXPECT_DOUBLE_EQ(p.highQuality, 0.0);
+  }
+  // Out-of-range requests clamp; never a bad reference.
+  EXPECT_EQ(StudioCompressor::presetCountForMode(-1),
+            StudioCompressor::presetCountForMode(0));
+  EXPECT_EQ(StudioCompressor::presetCountForMode(999),
+            StudioCompressor::presetCountForMode(StudioCompressor::kNumModes - 1));
+  EXPECT_STREQ(StudioCompressor::presetAt(-5, -3).name,
+               StudioCompressor::presetAt(0, 0).name);
+  EXPECT_STREQ(StudioCompressor::presetAt(999, 99).name,
+               StudioCompressor::presetAt(StudioCompressor::kNumModes - 1,
+                                          StudioCompressor::presetCountForMode(
+                                              StudioCompressor::kNumModes - 1) - 1)
+                   .name);
+}
+
+// Every mode's every preset renders the bounded/finite program within the
+// suite's 60.0 peak bound (the same verdicts as the AllModesBoundedFinite
+// sweep, applied to the curated voicings the mode selector actually loads).
+TEST(StudioCompressorTest, PresetForModeRendersBoundedFinite) {
+  const auto in = sinePlusNoise2s();
+  int renders = 0;
+  for (int m = 0; m < StudioCompressor::kNumModes; ++m) {
+    const int n = StudioCompressor::presetCountForMode(m);
+    for (int i = 0; i < n; ++i) {
+      const auto& pr = StudioCompressor::presetAt(m, i);
+      StudioCompressor::Params p = StudioCompressor::presetForMode(m);
+      if (i > 0) {  // bank entries past index 0: same faces, from presetAt
+        p.threshold = pr.threshold;
+        p.ratio = pr.ratio;
+        p.attack = pr.attack;
+        p.release = pr.release;
+        p.makeup = pr.makeup;
+        p.knee = pr.knee;
+        p.drive = pr.drive;
+      }
+      StudioCompressor d;
+      d.prepare(44100.0);
+      d.setParams(p);
+      const auto out = render(d, in);
+      ASSERT_EQ(out.size(), in.size()) << "mode=" << m << " preset=" << i;
+      for (float s : out)
+        EXPECT_TRUE(std::isfinite(s)) << "mode=" << m << " preset=" << i;
+      EXPECT_LT(peak(out), 60.0f)
+          << "mode=" << m << " (" << StudioCompressor::modeName(m)
+          << ") preset=\"" << pr.name << "\"";
+      ++renders;
+    }
+  }
+  std::cout << "  [presets] renders=" << renders << std::endl;
+  EXPECT_EQ(renders, 16);
+}
+
+// The presets round-trip through the wrapper's param echo: setParams stores
+// the struct verbatim, params() reads it back field-for-field.
+TEST(StudioCompressorTest, PresetForModeParamEchoRoundTrip) {
+  for (int m = 0; m < StudioCompressor::kNumModes; ++m) {
+    StudioCompressor d;
+    d.prepare(44100.0);
+    const auto p = StudioCompressor::presetForMode(m);
+    d.setParams(p);
+    const auto& e = d.params();
+    const char* const mn = StudioCompressor::modeName(m);
+    EXPECT_EQ(e.mode, m) << mn;
+    EXPECT_DOUBLE_EQ(e.threshold, p.threshold) << mn;
+    EXPECT_DOUBLE_EQ(e.ratio, p.ratio) << mn;
+    EXPECT_DOUBLE_EQ(e.attack, p.attack) << mn;
+    EXPECT_DOUBLE_EQ(e.release, p.release) << mn;
+    EXPECT_DOUBLE_EQ(e.makeup, p.makeup) << mn;
+    EXPECT_DOUBLE_EQ(e.knee, p.knee) << mn;
+    EXPECT_DOUBLE_EQ(e.drive, p.drive) << mn;
+    // The transparent fields survive the round trip at their defaults.
+    EXPECT_DOUBLE_EQ(e.mix, 1.0) << mn;
+    EXPECT_DOUBLE_EQ(e.sag, 0.0) << mn;
+    EXPECT_DOUBLE_EQ(e.zeroLatency, 1.0) << mn;
+    EXPECT_DOUBLE_EQ(e.scHp, 0.0) << mn;
+    EXPECT_DOUBLE_EQ(e.highQuality, 0.0) << mn;
+    EXPECT_DOUBLE_EQ(e.eqLowFreq, 0.465) << mn;
+    EXPECT_DOUBLE_EQ(e.eqMidFreq, 0.5) << mn;
+    EXPECT_DOUBLE_EQ(e.eqHighFreq, 0.667) << mn;
+  }
+}
+
+// THE ANTI-DRIFT GATE. Phase 1 (engine side): the shared scmode::kScModeRanges
+// table reproduces the pre-table hard-coded setParams mappings at sampled knob
+// positions. Phase 2 (UI side): the mode-aware readouts read the SAME table --
+// for every non-detent row the knob's display value at a face equals the
+// engine's mapped value, and the detent rows' step counts match the table. The
+// OPTO rows pin the inversion fix (pre-table the readouts showed logMap(t)
+// where the engine read logMap(1 - t)).
+TEST(StudioCompressorTest, PresetForModeRangesTableMatchesLegacyMappings) {
+  const double kFaces[] = {0.0, 0.13, 0.37, 0.5, 0.62, 0.78, 1.0};
+  for (int m = 0; m < scmode::kScNumModes; ++m) {
+    const scmode::ScModeRanges& r = scmode::kScModeRanges[m];
+    const char* const mn = StudioCompressor::modeName(m);
+    const scmode::ScParamRange* const rows[5] = {&r.threshold, &r.ratio,
+                                                 &r.attack, &r.release, &r.makeup};
+    const char* const names[5] = {"threshold", "ratio", "attack", "release", "makeup"};
+    // Phase 1: table == legacy hard-coded mappings (float-exact; both sides
+    // run the same arithmetic, so any drift here is a real regression).
+    for (int p = 0; p < 5; ++p)
+      for (double f : kFaces)
+        EXPECT_FLOAT_EQ(tableMap(*rows[p], f), legacyMap(m, p, f))
+            << "mode=" << m << " (" << mn << ") " << names[p] << " face=" << f;
+    // Phase 2a: the threshold readout shows the engine's domain in every mode.
+    for (double f : kFaces)
+      EXPECT_TRUE(nearMapped(t3k::ui::scales::scThreshold(m).toDisplay(f),
+                             tableMap(r.threshold, f)))
+          << "mode=" << mn << " threshold face=" << f;
+    // Phase 2b: ratio/attack/release -- Log/Linear/Percent rows display the
+    // engine value; Detent rows display the detent index (count pinned via
+    // steps instead of a value).
+    struct Chk {
+      const scmode::ScParamRange* row;
+      const t3k::ui::KnobScale& (*scale)(int);
+      const char* what;
+    };
+    const Chk chk[3] = {{&r.ratio, t3k::ui::scales::scRatio, "ratio"},
+                        {&r.attack, t3k::ui::scales::scAttack, "attack"},
+                        {&r.release, t3k::ui::scales::scRelease, "release"}};
+    for (const auto& c : chk) {
+      if (c.row->kind == scmode::ScMapKind::Detent) {
+        ASSERT_TRUE(c.scale(m).steps.has_value()) << mn << " " << c.what;
+        EXPECT_EQ(*c.scale(m).steps, c.row->detents + 1) << mn << " " << c.what;
+        continue;
+      }
+      for (double f : kFaces)
+        EXPECT_TRUE(nearMapped(c.scale(m).toDisplay(f), tableMap(*c.row, f)))
+            << "mode=" << mn << " " << c.what << " face=" << f;
+    }
+  }
+  // The OPTO inversion pin, spelled out: the face is inverted -- the LEFT
+  // end (stored 0.0) is leveler OFF / maximum smoothing and its readout
+  // shows the law's extremes (ratio 20:1, 500 ms, 5000 ms); the RIGHT end
+  // (1.0, readout ratio 1:1) is the ORIGINAL bit-identical behaviour.
+  EXPECT_NEAR(t3k::ui::scales::scRatio(0).toDisplay(0.0), 20.0, 0.05);
+  EXPECT_NEAR(t3k::ui::scales::scAttack(0).toDisplay(0.0), 500.0, 1.0);
+  EXPECT_NEAR(t3k::ui::scales::scRelease(0).toDisplay(0.0), 5000.0, 10.0);
+  EXPECT_NEAR(t3k::ui::scales::scRatio(0).toDisplay(1.0), 1.0, 0.05);
 }

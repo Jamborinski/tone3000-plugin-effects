@@ -506,13 +506,16 @@ struct FetDynamicsParams
     }
 };
 
-// FET BLUE's dynamics constants (mode 4; kFetDynamicsDefaults is FET BLACK's). The same feedback loop, refitted
+// kFetBlueVoice's dynamics constants (kFetBlueDynamicsDefaults; engine mode
+// MultiCompMode::FetBlue = 4, display: FET BLACK — kFetDynamicsDefaults is
+// kFetBlackVoice's, engine MultiCompMode::FET = mode 1, display: FET BLUE).
+// The same feedback loop, refitted
 // 2026-10-26 to a second reference FET compressor on its own probes (tools fet_ae/dyn_fit.py, variant A; report
 // handoff/reports/fet-ae-step1-2026-10-26.md), music never fitted: the 30-clip corpus at 4:1 and 20:1, light to
 // heavy drive, then reads 0 of 180 cells over 1 dB; the release and tail constants refitted on 2026-10-27 with the
 // tail limit, the tip balance referred to the nominal Release, and on 2026-10-29 the creep element with the release,
-// tail and slow-population constants refitted around it (the last three items). Thirty-two slots differ from FET
-// BLACK's:
+// tail and slow-population constants refitted around it (the last three items). Thirty-two slots
+// differ from kFetDynamicsDefaults' (kFetBlackVoice's):
 // - [45] fbSlowShare (0 until the creep element, the last item): without that element the fit built its slow
 //   attack creep from the population, which also charges over a long passage (its staircase statics sat 0.6 dB
 //   deeper than its own 1 s bursts at the same level, where the reference's agree to 0.06 dB).
@@ -525,7 +528,7 @@ struct FetDynamicsParams
 //   DC step at a burst's end (Ratio None, 0 dBFS, Input .375), which rings out through the resonant one alone
 //   (residual 0.9e-3 of a 7.0e-3 transient; through the Butterworth 3.4e-3, through both 6.7e-3): it is C4, behind
 //   the gain element and the amplifier, and the Butterworth sits ahead.
-// - [78] fbStaticK3KnobShare 0: FET BLACK's measured static cubic belongs to its colour stage (FetVoice).
+// - [78] fbStaticK3KnobShare 0: kFetBlackVoice's measured static cubic belongs to its colour stage (FetVoice).
 // - [81] fbSloAttackScale 3.988, [82] fbSloLoadDb 1.789 (retired, now kFetBlueVoice's 4:1 SLO entries): the Attack
 //   knob's SLO detent (its counter-clockwise stop), a slower attack and a raised threshold, fitted to the reference's
 //   Attack-0 bursts alone (4:1, Input .5; tools fet_ae/slo_fit.py): attack / hold / release 0.54 / 0.13 / 0.45 dB rms
@@ -534,9 +537,9 @@ struct FetDynamicsParams
 // - [83] fbTailInputLimit on, [84] 0.254 s (0.036 s as fitted here; refitted with the creep element, the last item):
 //   the reference never deepens its reduction after a burst ends (171 ms of
 //   1 kHz at 0.8 peak, Input .5, every single button, Release 0 / '5' / 1; tools fet_ae/release0.py), where the tail
-//   still filling from the fast charge deepened FET BLUE's by up to 1.2 dB at Release 0; nor does it hold its
+//   still filling from the fast charge deepened kFetBlueVoice's by up to 1.2 dB at Release 0; nor does it hold its
 //   reduction up after a short burst (300 ms after 30 / 100 / 300 ms bursts at Release '5' it reads within 0.5 dB
-//   of one level, where FET BLUE read 2.6 dB deeper after the shortest). With
+//   of one level, where kFetBlueVoice read 2.6 dB deeper after the shortest). With
 //   the limit, [42], [49], [50], [53], [63], [65], [66], [70] and [73] (and FetVoice's release scales) refitted on
 //   those probes, the bursts above and the corpus's FIT clips at 2:1 / 4:1 / 20:1, light to heavy (blue_fit.py,
 //   attack constants held): probe cells with a frame 1 dB off 25 -> 21 of 80, release 0.95 -> 0.30 dB rms; corpus
@@ -544,8 +547,8 @@ struct FetDynamicsParams
 //   the 4:1 knee release mostly off ([73] 15.2 -> 0.34) and made the depth law's ratio exponent [50] 1.09.
 // - [85] fbTipReferenceShare 1: the reference settles shallower at fast Release and deeper at slow within 20 ms of an
 //   onset (171 ms 1 kHz bursts at 0.8 peak, Input .5, Attack .126: Release 1 sits 1.83 / 1.89 / 1.42 / 1.14 dB
-//   shallower than Release 0 20 ms in at 2:1 / 4:1 / 8:1 / 20:1, where FET BLUE's tip balance held -0.04 to +0.23);
-//   on programme at Release 1 FET BLUE read deeper on every clip, about 1 dB at 2:1 and 4:1. On, nothing refitted
+//   shallower than Release 0 20 ms in at 2:1 / 4:1 / 8:1 / 20:1, where kFetBlueVoice's tip balance held -0.04 to +0.23);
+//   on programme at Release 1 kFetBlueVoice read deeper on every clip, about 1 dB at 2:1 and 4:1. On, nothing refitted
 //   (tools fet_ae/tipref.py, music_release.py; captures never fitted): the corpus at Release 1, 2:1 to 20:1, light to
 //   heavy, 139 -> 13 of 360 cells over 1 dB; at Release 0 2 -> 4 of 360 (two cells at 1.01 / 1.03, pooled 0.40 ->
 //   0.38); probe cells with a frame 1 dB off 11 -> 8 of 65; at Release .666 every render is unchanged bit for bit.
@@ -564,10 +567,10 @@ struct FetDynamicsParams
 //   (attack 0.262 -> 0.225, release 0.224 -> 0.204 dB rms; statics 0.072 -> 0.075), and the music, never fitted, at
 //   Release 0 4 -> 0 and at Release 1 1 -> 1 of 360 cells over 1 dB (z_mysong01 1.09 dB, at 20:1 now, 4:1 before);
 //   nominal, Attack 0 and Attack 1 stay at 0, and every grid's pooled error falls. A trade the owner accepted on
-//   2026-10-29 against a bar of 2 probe cells and 0 music cells. What is left is FET BLUE's own short-event release
+//   2026-10-29 against a bar of 2 probe cells and 0 music cells. What is left is kFetBlueVoice's own short-event release
 //   at fast Release, as before the refit: 50 ms after a 20 ms hit at Release 1 it reads 1.1-2.45 dB deeper than the
 //   reference, which has let go by then. Open.
-// FET BLACK's [43], [44] (unused while the Release pot law, [60], is on) and [54], [55] (no lag) are kept: the
+// kFetDynamicsDefaults' [43], [44] (unused while the Release pot law, [60], is on) and [54], [55] (no lag) are kept: the
 // fitted values there rendered byte-identically.
 inline constexpr std::array<float, 90> kFetBlueDynamicsDefaults{{
     0.03f, 0.002f, 5.0f, 0.42f, 0.46f, 0.65f,
@@ -1074,6 +1077,20 @@ public:
         return input;
     }
 
+    // The dispatch hoist for MultiCompDSP::processFetRange: one sample of the
+    // active FET voice (selectFetVoice) on channel `ch`. Both voices run candidate C6 (see
+    // fetFeedbackActive), so process()'s FET/FetBlue arms differ only in the voice
+    // they select; processFetRange selects the voice once per block, and its
+    // per-sample loops call this instead of routing through process()'s
+    // per-sample switch. Same call process() makes: processFET(input, ch, sc, p,
+    // external, useOptoDetector).
+    float processFetSample(float input, int ch, float sidechain,
+                           const MultiCompParameterState& p,
+                           bool external, bool useOptoDetector) noexcept
+    {
+        return processFET(input, ch, sidechain, p, external, useOptoDetector);
+    }
+
     // The VCA on one channel for a block: the cell gain of every oversampled
     // phase (envelopes[i * osFactor + phase]), the values processVCA reaches
     // phase by phase, in three passes: the detector, each phase's aligned
@@ -1379,9 +1396,24 @@ public:
     }
 
     // Opto's output-stage oversampling adds a constant latency (host samples).
+    // Zero latency mode (setZeroLatencyMode) retires it: the stage's delay is
+    // alignment only, so retiring it moves the wet path earlier without
+    // touching its content.
     int optoStageLatencySamples() const noexcept
     {
-        return optoStageLatencyHost(fs);
+        return optoZeroLatency ? 0 : optoStageLatencyHost(fs);
+    }
+    // The zero-latency mode's output stage: with the flag set the stage's
+    // configure() target is 0 (the curve still runs, at the mode rate; the
+    // delay was pure alignment), so the Opto wet path adds no samples. Set
+    // once per block from the running Oversampling setting
+    // (MultiCompDSP::processPart); a change rides the switch duck's mute like
+    // every other latency move.
+    void setZeroLatencyMode(bool enabled) noexcept
+    {
+        if (optoZeroLatency == enabled) return;
+        optoZeroLatency = enabled;
+        configureOptoStage();
     }
     // The Oversampling setting's factor (1, 2 or 4). At a fast host it exceeds Opto's mode factor
     // (fixedRateModeFactor()); the output stage oversamples when the setting asks for it. Until it is set the stage
@@ -1549,9 +1581,12 @@ public:
             d.grSmooth = scaled;
             return scaled;
         }
+        // dt is SECONDS while attackMs/releaseMs are MILLISECONDS: the 1000x
+        // brings the ms constants into the dt domain (without it the time
+        // constants ran 1000x slow and the smoothing never settled).
         const float dt = 1.0f / static_cast<float>(fs * static_cast<double>(std::max(1, oversamplingFactor())));
-        const float attack = attackMs <= 0.01f ? 1.0f : 1.0f - std::exp(-dt / attackMs);
-        const float release = releaseMs <= 1.0f ? 1.0f : 1.0f - std::exp(-dt / releaseMs);
+        const float attack = attackMs <= 0.01f ? 1.0f : 1.0f - std::exp(-1000.0f * dt / attackMs);
+        const float release = releaseMs <= 1.0f ? 1.0f : 1.0f - std::exp(-1000.0f * dt / releaseMs);
         const float c = scaled >= d.grSmooth ? release : attack;
         const float g = d.grSmooth + c * (scaled - d.grSmooth);
         d.grSmooth = g;
@@ -1742,8 +1777,10 @@ private:
     void configureOptoStage() noexcept
     {
         const bool oversampled = (optoSettingFactor > 0 ? optoSettingFactor : osFactor) >= 2;
+        // Zero latency mode: latencyHost 0 retires the stage's delay.
+        const int latencyHost = optoZeroLatency ? 0 : optoStageLatencyHost(fs);
         for (auto& d : opto)
-            d.stage.configure(osFactor, optoStageLatencyHost(fs), oversampled);
+            d.stage.configure(osFactor, latencyHost, oversampled);
     }
 
     // The output stage's own state. The detector, estimator and cell state
@@ -1982,6 +2019,7 @@ private:
     double fs = 48000.0;
     int osFactor = 1;
     int optoSettingFactor = 0;   // setOptoSettingFactor(); 0: not set
+    bool optoZeroLatency = false;   // setZeroLatencyMode(): the output stage adds no delay
     bool prepared = false;
     std::array<OptoState, 2> opto{};
     OptoCell optoCell;
@@ -7497,7 +7535,6 @@ private:
             sr /= static_cast<float>(osFactor);
         }
         const float reduction = busFeedbackDrive(level, p);
-        const float releases[5] = {100.0f, 300.0f, 600.0f, 1200.0f, -1.0f};
         // Measured control RC constants; the feedback loop sets the audible
         // attack, and its discharge branch remains active while charging.
         // Reference traces and independent levels/phase holdouts are recorded
@@ -7511,14 +7548,19 @@ private:
         const float twoToOneAttacks[] = {0.000541862973f, 0.00146395736f, 0.00314006675f, 0.0125738038f, 0.0364539362f, 0.117983066f};
         const float attack = (p.busRatio.load(std::memory_order_relaxed) == 0
                 ? twoToOneAttacks[attackIndex] : internalAttacks[attackIndex]);
-        float release = releases[std::clamp(
-            p.busRelease.load(std::memory_order_relaxed), 0, 4)] * 0.001f;
-        if (release > 0.0f)
+        // The release detents 0..3 take their calibrated RC constants below;
+        // detent 4 (Auto) leaves `release` unused (its branch returns before
+        // the fixed-release path reads it). The former releases[5] table that
+        // fed the 0..3 values was overwritten unconditionally by measured[]
+        // and is removed.
+        const int releaseIndex = std::clamp(p.busRelease.load(std::memory_order_relaxed), 0, 4);
+        float release = 0.0f;
+        if (releaseIndex < 4)
         {
             const float measured[] = {0.08022117f, 0.11729294f, 0.22496914f, 0.41338287f};
-            release = measured[std::clamp(p.busRelease.load(std::memory_order_relaxed), 0, 3)];
+            release = measured[releaseIndex];
         }
-        if (p.busRelease.load(std::memory_order_relaxed) == 4)
+        if (releaseIndex == 4)
         {
             // Both reservoirs stay coupled through attack and recovery. Switching
             // the slow reservoir between charge and decay distorts early release.

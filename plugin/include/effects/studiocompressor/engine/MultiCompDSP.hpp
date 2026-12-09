@@ -65,7 +65,18 @@ public:
     void setMix(float value) noexcept { setParameter(Parameter::Mix, value); }
     void setStereoLink(float value) noexcept { setParameter(Parameter::StereoLink, value); }
     void setExternalSidechain(bool value) noexcept { params.externalSidechain.store(value, std::memory_order_relaxed); }
-    void setOversampling(int value) noexcept { params.oversampling.store(value, std::memory_order_relaxed); }
+    // The zero-latency mode: Oversampling setting 0 retires every anti-alias
+    // compensation and Opto's output-stage delay, so the wet path adds no
+    // samples. The setting move also invalidates the carried latency reports:
+    // until the next block runs they fall back to the parameters, so a report
+    // taken between the write and the block never carries the old path's
+    // number.
+    void setOversampling(int value) noexcept
+    {
+        params.oversampling.store(value, std::memory_order_relaxed);
+        carriedLatency.store(-1, std::memory_order_relaxed);
+        carriedHostLatency.store(-1, std::memory_order_relaxed);
+    }
 
     MultiCompParameterState& parameterState() noexcept { return params; }
     const MultiCompParameterState& parameterState() const noexcept { return params; }
@@ -89,6 +100,8 @@ public:
 
     // The JUCE product reports the maximum oversampling latency so PDC remains
     // constant while the quality selector changes. Multiband is native-rate.
+    // In the zero-latency mode (Oversampling setting 0) every base latency is
+    // retired, so the report is the lookaheads alone -- 0 at the defaults.
     int getLatencySamples() const noexcept;
 
     // The latency still differs between modes (Opto's output stage adds a
@@ -211,17 +224,21 @@ private:
     int switchMuteSamples(const SwitchConfig& to) const noexcept;
     void resetSwitchDuck() noexcept;
     bool advanceSwitchDuck(int nSamples, int& shaped) noexcept;
-    void publishCarriedLatency(MultiCompMode mode, int latency) noexcept;
+    void publishCarriedLatency(MultiCompMode mode, int latency, int oversamplingSetting) noexcept;
     void padWetPath(float* const* out, int nCh, int nSamples) noexcept;
     void holdPaddingThroughSwitch(int previousMode) noexcept;
-    int paddingForMode(int mode) const noexcept;
+    // The mode-equalising pad's length in one Oversampling setting (0 = the
+    // zero-latency mode: every base is 0, so no mode needs padding).
+    int paddingForMode(int mode, int oversamplingSetting) const noexcept;
     static float advanceFetStartupBlend(int& activeSamples,
                                         int fullCorrectionSamples,
                                         int correctionEndSamples) noexcept;
     int latencySamplesForMode(MultiCompMode mode, float globalLookaheadMs,
-                              float digitalLookaheadMs) const noexcept;
-    // The part of a mode's latency its controls cannot change.
-    int baseLatencyForMode(MultiCompMode mode) const noexcept;
+                              float digitalLookaheadMs, int oversamplingSetting) const noexcept;
+    // The part of a mode's latency its controls cannot change, in one
+    // Oversampling setting (0 retires the anti-alias compensation and Opto's
+    // output-stage delay).
+    int baseLatencyForMode(MultiCompMode mode, int oversamplingSetting) const noexcept;
     // A lookahead in host samples (lookaheadHostSamples, which Digital's mode-rate delay rounds with too). The
     // latency, the delays and the delay lines' sizes all round it here.
     int lookaheadSamples(float milliseconds) const noexcept;

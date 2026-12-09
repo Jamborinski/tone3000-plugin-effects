@@ -1407,6 +1407,15 @@ private:
   // Head, whose blocks don't process. Takes chainMutex itself; callers
   // must not hold it.
   int namBakedLatencyChainSamples();
+  // Sum of the loaded, enabled Studio Compressor blocks' engine latency
+  // (chain-domain samples) along the same Head -> one side -> Tail path.
+  // The engine reports 0 in the zero-latency mode (the default) and its true
+  // latency with High Quality on, so the term rides the toggle; the wrapper
+  // reads the engine's last published block state, so a report taken between
+  // the message-thread write and the next audio block can be one block stale
+  // (the toggle's async update re-runs this after the audio thread lands).
+  // Takes chainMutex itself; callers must not hold it.
+  int studioCompressorLatencyChainSamples();
   // Second channel handed to the boundary when the host buffer is mono (the
   // boundary is a fixed 2-channel container). Silent in mono chain mode;
   // with stereo chains it becomes the Right lane's working channel: fed a

@@ -44,8 +44,8 @@ int audioFactorForMode(MultiCompMode mode, int settingFactor, double hostRate) n
         ? fixedRateModeFactor(settingFactor, hostRate) : settingFactor;
 }
 
-// Whether FET BLACK's Ratio position is its All buttons, which run the feed-forward arm instead of the loop (read
-// as MultiCompModes::fetRatioIndex() reads it).
+// Whether kFetBlackVoice's (display: FET BLUE) Ratio position is its All buttons, which run the
+// feed-forward arm instead of the loop (read as MultiCompModes::fetRatioIndex() reads it).
 bool isFetBlackAllButtons(int ratio) noexcept
 {
     return std::clamp(ratio, 0, kFetBlackVoice.ratioCount - 1) == kFetBlackVoice.allButtons;
@@ -749,14 +749,28 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     const int settingOversampling = oversamplingFactorForSetting(oversamplingSetting);
     const int actualOversampling = audioFactorForMode(mode, settingOversampling, sampleRate);
     modes.setOptoSettingFactor(settingOversampling);
+    // The zero-latency mode's stage switches (Oversampling setting 0): the
+    // anti-alias stage adds no constant-latency pad, and Opto's output stage
+    // adds no delay. The compensation delay and the output stage's pad are
+    // alignment only, so retiring them moves the wet path earlier without
+    // touching its content; the external sidechain feed's anti-alias stage is
+    // switched with the mains so the two stay aligned in every setting.
+    const bool aaCompensation = oversamplingSetting > 0;
+    for (auto& os : oversamplers)
+        os.setCompensationEnabled(aaCompensation);
+    for (auto& os : busExternalOversamplers)
+        os.setCompensationEnabled(aaCompensation);
+    modes.setZeroLatencyMode(!aaCompensation);
     const float globalLookaheadMs = globalLookaheadForMode(mode, running.globalLookahead);
     const float digitalLookaheadMs = std::clamp(running.digitalLookahead, 0.0f, 10.0f);
-    const int blockLatency = latencySamplesForMode(mode, globalLookaheadMs, digitalLookaheadMs);
+    const int blockLatency = latencySamplesForMode(mode, globalLookaheadMs, digitalLookaheadMs,
+                                                   oversamplingSetting);
     // With host latency padding the dry, bypass and listen paths are delayed
     // straight to the host latency (blockLatency + this), which every mode
     // shares, so a mode switch never moves them; the wet path gets the same
     // padding on its own, before Mix (padWetPath).
-    const int hostPadding = hostLatencyPadding ? paddingForMode(static_cast<int>(mode)) : 0;
+    const int hostPadding = hostLatencyPadding
+        ? paddingForMode(static_cast<int>(mode), oversamplingSetting) : 0;
     const bool requestedBypass = params.bypass.load(std::memory_order_relaxed);
     const bool requestedSidechainListen = params.globalSidechainListen.load(std::memory_order_relaxed);
     sidechainListenRamp.setTarget(requestedSidechainListen ? 1.0f : 0.0f);
@@ -906,10 +920,15 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     const int globalLookaheadDelay = lookaheadSamples(globalLookaheadMs);
     prepareLookahead(in, processingIn, nCh, nSamples, globalLookaheadDelay);
     const int digitalDryDelay = mode == MultiCompMode::Digital ? lookaheadSamples(digitalLookaheadMs) : 0;
-    // Opto's output stage runs 2x oversampled with a constant extra latency.
-    const int optoStageDelay = mode == MultiCompMode::Opto ? optoStageLatencyHost(sampleRate) : 0;
+    // Opto's output stage runs 2x oversampled with a constant extra latency
+    // (none in the zero-latency mode); Multiband and the zero-latency mode
+    // retire the anti-alias stage's constant-latency pad (the zero-latency
+    // mode also retires the Opto output stage's).
+    const int optoStageDelay = mode == MultiCompMode::Opto && oversamplingSetting > 0
+        ? optoStageLatencyHost(sampleRate) : 0;
+    const int antiAliasDelay = mode == MultiCompMode::Multiband || oversamplingSetting == 0 ? 0 : antiAliasLatency;
     const int dryDelay = (mode == MultiCompMode::Multiband ? 0
-        : antiAliasLatency + digitalDryDelay + optoStageDelay) + hostPadding;
+        : antiAliasDelay + digitalDryDelay + optoStageDelay) + hostPadding;
     for (int ch = 0; ch < nCh; ++ch)
     {
         auto& line = dryPathDelay[static_cast<size_t>(ch)];
@@ -1062,9 +1081,12 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
         const float activeThreshold = decibelsToGain(-60.0f);
         const int silenceResetSamples = std::max(
             1, static_cast<int>(std::lround(0.002 * sampleRate)));
-        const int fullCorrectionSamples = antiAliasLatency
+        // The window rides the anti-alias stage's delay: the zero-latency
+        // mode retires it, so the raw input then leads the output by nothing.
+        const int antiAliasAlign = oversamplingSetting == 0 ? 0 : antiAliasLatency;
+        const int fullCorrectionSamples = antiAliasAlign
             + std::max(1, static_cast<int>(std::lround(0.00025 * sampleRate)));
-        const int correctionEndSamples = antiAliasLatency
+        const int correctionEndSamples = antiAliasAlign
             + std::max(2, static_cast<int>(std::lround(0.00050 * sampleRate)));
         const float peakRelease = std::exp(
             -1.0f / static_cast<float>(0.010 * sampleRate));
@@ -1436,7 +1458,7 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
         return;
     }
     updateMeters(blockInputPeak, out, nCh, nSamples);
-    publishCarriedLatency(mode, blockLatency);
+    publishCarriedLatency(mode, blockLatency, oversamplingSetting);
     firstBlock = false;
 }
 
@@ -1450,7 +1472,7 @@ void MultiCompDSP::padWetPath(float* const* out, int nCh, int nSamples) noexcept
     if (paddingHoldSamples > 0)
     {
         done = std::min(nSamples, paddingHoldSamples);
-        latencyPad.process(out, nCh, done, paddingForMode(paddingHoldMode));
+        latencyPad.process(out, nCh, done, paddingForMode(paddingHoldMode, lastOversamplingSetting));
         paddingHoldSamples -= done;
     }
     if (done == nSamples) return;
@@ -1469,9 +1491,10 @@ void MultiCompDSP::holdPaddingThroughSwitch(int previousMode) noexcept
     paddingHoldSamples = getMaximumLatencyPaddingSamples();
 }
 
-int MultiCompDSP::paddingForMode(int mode) const noexcept
+int MultiCompDSP::paddingForMode(int mode, int oversamplingSetting) const noexcept
 {
-    return getMaximumLatencyPaddingSamples() - baseLatencyForMode(static_cast<MultiCompMode>(std::clamp(mode, 0, 7)));
+    return baseLatencyForMode(MultiCompMode::Opto, oversamplingSetting)
+        - baseLatencyForMode(static_cast<MultiCompMode>(std::clamp(mode, 0, 7)), oversamplingSetting);
 }
 
 void MultiCompDSP::processLatencyHistory(const float* const* in, int nCh,
@@ -1528,7 +1551,10 @@ MultiCompMode MultiCompDSP::currentMode() const noexcept
 // - in FET BLACK, the Ratio into or out of All, which swaps the loop for the feed-forward arm;
 // - an Oversampling change where it changes this mode's audio factor or Opto's output stage: the anti-alias
 //   path's compensation ring would replay or skip the difference in latency. Studio VCA runs at the host rate
-//   and Multiband runs no oversampler, so the setting changes nothing there.
+//   and Multiband runs no oversampler, so the setting changes nothing there. A move across the zero-latency
+//   mode (setting 0) is such a change even where the factor is unchanged: the compensation pad and Opto's
+//   output stage retire on one side and come back on the other, and the wet path's latency moves by the full
+//   base (Studio VCA's factor is always 1, Opto's fixed-rate factor can too).
 bool MultiCompDSP::switchChangesAudioPath(const SwitchConfig& from, const SwitchConfig& to) const noexcept
 {
     if (from.mode != to.mode) return true;
@@ -1536,6 +1562,7 @@ bool MultiCompDSP::switchChangesAudioPath(const SwitchConfig& from, const Switch
     if (mode == MultiCompMode::FET && isFetBlackAllButtons(from.fetRatio) != isFetBlackAllButtons(to.fetRatio))
         return true;
     if (from.oversampling == to.oversampling || mode == MultiCompMode::Multiband) return false;
+    if ((from.oversampling == 0) != (to.oversampling == 0)) return true;
     const int fromFactor = oversamplingFactorForSetting(from.oversampling);
     const int toFactor = oversamplingFactorForSetting(to.oversampling);
     if (audioFactorForMode(mode, fromFactor, sampleRate) != audioFactorForMode(mode, toFactor, sampleRate))
@@ -1607,8 +1634,10 @@ int MultiCompDSP::switchDuckSilentAt() const noexcept
 int MultiCompDSP::reportedLatencyFor(const SwitchConfig& config) const noexcept
 {
     const auto m = static_cast<MultiCompMode>(std::clamp(config.mode, 0, 7));
-    const int latency = latencySamplesForMode(m, config.globalLookahead, config.digitalLookahead);
-    return hostLatencyPadding ? latency + getMaximumLatencyPaddingSamples() - baseLatencyForMode(m) : latency;
+    const int latency = latencySamplesForMode(m, config.globalLookahead, config.digitalLookahead,
+                                              config.oversampling);
+    return hostLatencyPadding
+        ? latency + paddingForMode(config.mode, config.oversampling) : latency;
 }
 
 // The silence a switch keeps once it is made: long enough for the entered configuration's own delays to pass what
@@ -1645,10 +1674,10 @@ void MultiCompDSP::resetSwitchDuck() noexcept
 
 // The latencies the output carries once a block part has run in `mode` at its core `latency` (blockLatency): from
 // here the reports are that configuration's until a block runs another, whatever the parameters ask for meanwhile.
-void MultiCompDSP::publishCarriedLatency(MultiCompMode mode, int latency) noexcept
+void MultiCompDSP::publishCarriedLatency(MultiCompMode mode, int latency, int oversamplingSetting) noexcept
 {
     carriedLatency.store(latency, std::memory_order_relaxed);
-    carriedHostLatency.store(latency + getMaximumLatencyPaddingSamples() - baseLatencyForMode(mode),
+    carriedHostLatency.store(latency + paddingForMode(static_cast<int>(mode), oversamplingSetting),
                              std::memory_order_relaxed);
 }
 
@@ -2007,6 +2036,13 @@ void MultiCompDSP::processRange(const float* const* in, const float* const* side
             previousOptoOwnSidechain = {{sc0, sc1}};
             continue;
         }
+        // Digital and unlinked/mono Bus run here (every other mode has a block-range
+        // fast path above). The per-sample modes.process() dispatch stays: the mode is
+        // fixed for the whole block, so the switch is a well-predicted jump table, and
+        // measured hoists of it (per-block std::function capture; a direct per-voice call
+        // for FET) came in below this benchmark's noise floor — under 1% of the per-sample
+        // detector cost — so the simpler per-sample call is kept (correctness over a
+        // micro-optimization that does not measure).
         for (int ch = 0; ch < nCh; ++ch)
         {
             const float input = in[ch][i];
@@ -2366,12 +2402,17 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
                                    float distortionAmount) noexcept
 {
     if (nSamples <= 0) return;
-    // FET (FET BLACK) and FetBlue run one engine with two voices (MultiCompModes::selectFetVoice).
+    // MultiCompMode::FET (display: FET BLUE) and MultiCompMode::FetBlue (display: FET BLACK) run one
+    // engine with two voices (MultiCompModes::selectFetVoice).
     modes.selectFetVoice(mode == MultiCompMode::FetBlue ? 1 : 0);
     const bool link = linkMode == 0 && linkAmount > 0.0001f && nCh > 1;
     const bool midSideDetector = linkMode == 1 && nCh > 1;
     // The OPTO cell links only in OPTO mode.
     modes.setOptoLinkWeight(0.0f);
+    // No per-sample dispatch here: the voice was chosen per block above
+    // (a mode change ducks to silence first), so the loops below call
+    // processFET directly instead of routing through modes.process()'s
+    // per-sample switch and selectFetVoice.
     // processBlock has already applied the HP and shelf EQ to the sidechain.
     const float* sc0 = sidechain != nullptr ? sidechain[0] : in[0];
     const float* sc1 = nCh > 1 ? (sidechain != nullptr ? sidechain[1] : in[1]) : sc0;
@@ -2489,8 +2530,8 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
                         modeParams.fetOutput.store(outputDb[i], std::memory_order_relaxed);
                     const float osSc = factor == 1 ? sc[i]
                         : interpolateOversampledSidechain(i == 0 ? carriedSc : sc[i - 1], sc[i], phase, factor);
-                    return distort(modes.process(mode, sample, ch, osSc, modeParams,
-                                                 1.0f, external, 0.0f, false));
+                    return distort(modes.processFetSample(sample, ch, osSc, modeParams,
+                                                    external, false));
                 });
             previousOversampledSidechain[c] = sc[nSamples - 1];
             previousOversampledSidechainValid[c] = true;
@@ -2552,10 +2593,10 @@ void MultiCompDSP::processFetRange(MultiCompMode mode, const float* const* in, c
                 + (fetLinkDetectorGain * signedMaximum - detectorSc0) * linkAmount;
             const float rightSidechain = detectorSc1
                 + (fetLinkDetectorGain * signedMaximum - detectorSc1) * linkAmount;
-            outputLeft[k] = distort(modes.process(mode, inputLeft[k], 0, leftSidechain, modeParams,
-                                                  1.0f, external, 0.0f, nativeLeftUsesLinkedDetector));
-            outputRight[k] = distort(modes.process(mode, inputRight[k], 1, rightSidechain, modeParams,
-                                                   1.0f, external, 0.0f, nativeRightUsesLinkedDetector));
+            outputLeft[k] = distort(modes.processFetSample(inputLeft[k], 0, leftSidechain, modeParams,
+                                                     external, nativeLeftUsesLinkedDetector));
+            outputRight[k] = distort(modes.processFetSample(inputRight[k], 1, rightSidechain, modeParams,
+                                                      external, nativeRightUsesLinkedDetector));
         }
         previousOversampledSidechain = {{sc0[i], sc1[i]}};
         previousOptoOwnSidechain = {{sc0[i], sc1[i]}};
@@ -3129,16 +3170,17 @@ int MultiCompDSP::getLatencySamples() const noexcept
     const auto mode = static_cast<MultiCompMode>(std::clamp(params.mode.load(std::memory_order_relaxed), 0, 7));
     const float globalLookaheadMs = params.globalLookahead.load(std::memory_order_relaxed);
     const float digitalLookaheadMs = params.digitalLookahead.load(std::memory_order_relaxed);
-    return latencySamplesForMode(mode, globalLookaheadMs, digitalLookaheadMs);
+    return latencySamplesForMode(mode, globalLookaheadMs, digitalLookaheadMs,
+                                 params.oversampling.load(std::memory_order_relaxed));
 }
 
 int MultiCompDSP::latencySamplesForMode(MultiCompMode mode, float globalLookaheadMs,
-                                        float digitalLookaheadMs) const noexcept
+                                        float digitalLookaheadMs, int oversamplingSetting) const noexcept
 {
     const int lookahead = lookaheadSamples(globalLookaheadForMode(mode, globalLookaheadMs));
     const int digital = mode == MultiCompMode::Digital
         ? lookaheadSamples(std::clamp(digitalLookaheadMs, 0.0f, 10.0f)) : 0;
-    return baseLatencyForMode(mode) + lookahead + digital;
+    return baseLatencyForMode(mode, oversamplingSetting) + lookahead + digital;
 }
 
 int MultiCompDSP::lookaheadSamples(float milliseconds) const noexcept
@@ -3146,36 +3188,46 @@ int MultiCompDSP::lookaheadSamples(float milliseconds) const noexcept
     return lookaheadHostSamples(milliseconds, sampleRate);
 }
 
-int MultiCompDSP::baseLatencyForMode(MultiCompMode mode) const noexcept
+int MultiCompDSP::baseLatencyForMode(MultiCompMode mode, int oversamplingSetting) const noexcept
 {
     // JUCE keeps PDC constant at the maximum anti-alias group delay.  The
     // multiband path is native-rate, so it contributes only lookahead here.
-    const int antiAlias = mode == MultiCompMode::Multiband ? 0 : antiAliasLatency;
-    // Opto's output stage is oversampled locally (MultiCompOptoStageOversampler.hpp).
-    const int optoStage = mode == MultiCompMode::Opto ? optoStageLatencyHost(sampleRate) : 0;
+    // The zero-latency mode (setting 0) retires the compensation pad.
+    const int antiAlias = mode == MultiCompMode::Multiband || oversamplingSetting == 0
+        ? 0 : antiAliasLatency;
+    // Opto's output stage is oversampled locally (MultiCompOptoStageOversampler.hpp);
+    // the zero-latency mode retires its delay too (setZeroLatencyMode).
+    const int optoStage = mode == MultiCompMode::Opto && oversamplingSetting > 0
+        ? optoStageLatencyHost(sampleRate) : 0;
     return antiAlias + optoStage;
 }
 
 int MultiCompDSP::getMaximumLatencyPaddingSamples() const noexcept
 {
-    // The deepest base is Opto's; Multiband, with none, takes all of it.
-    return baseLatencyForMode(MultiCompMode::Opto);
+    // The deepest base any setting can put a mode at, and the delay lines'
+    // capacity (prepare sizes them once, from this). With the zero-latency
+    // mode every base is 0 and every pad with it, so the capacity never
+    // outlives its need.
+    return baseLatencyForMode(MultiCompMode::Opto, 1);
 }
 
 int MultiCompDSP::getHostLatencySamples() const noexcept
 {
     const int carried = carriedHostLatency.load(std::memory_order_relaxed);
     if (carried >= 0) return carried;   // what the last block ran
+    const int setting = params.oversampling.load(std::memory_order_relaxed);
     const auto mode = static_cast<MultiCompMode>(std::clamp(params.mode.load(std::memory_order_relaxed), 0, 7));
     return latencySamplesForMode(mode, params.globalLookahead.load(std::memory_order_relaxed),
-                                 params.digitalLookahead.load(std::memory_order_relaxed))
-        + getMaximumLatencyPaddingSamples() - baseLatencyForMode(mode);
+                                 params.digitalLookahead.load(std::memory_order_relaxed), setting)
+        + paddingForMode(static_cast<int>(mode), setting);
 }
 
 int MultiCompDSP::getLatencyPaddingSamples() const noexcept
 {
-    // The mode the last block ran in, which is what the caller is padding.
-    return paddingForMode(lastMode >= 0 ? lastMode : params.mode.load(std::memory_order_relaxed));
+    // The mode and setting the last block ran in, which is what the caller is padding.
+    return paddingForMode(lastMode >= 0 ? lastMode : params.mode.load(std::memory_order_relaxed),
+                          lastMode >= 0 ? lastOversamplingSetting
+                                        : params.oversampling.load(std::memory_order_relaxed));
 }
 
 } // namespace studiocomp

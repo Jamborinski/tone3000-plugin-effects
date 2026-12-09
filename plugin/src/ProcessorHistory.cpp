@@ -290,6 +290,11 @@ TONE3000Processor::Lane TONE3000Processor::restoreChainSnapshot(const juce::Valu
   refreshIrTailLength();
 
   bumpChainRevision();
+  // A restored chain can carry Studio Compressor blocks in either latency
+  // mode (High Quality is persisted state): re-report the host PDC latency
+  // now. Undo/redo/preset restores all run through here on the message
+  // thread, and handleAsyncUpdate's updateLatency reads the restored blocks.
+  triggerAsyncUpdate();
   return retired;
 }
 

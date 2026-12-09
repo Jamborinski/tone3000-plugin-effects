@@ -316,6 +316,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("studioCompressorEqMidQ", block.studioCompressorEqMidQ, nullptr);
       blockState.setProperty("studioCompressorEqHighFreq", block.studioCompressorEqHighFreq, nullptr);
       blockState.setProperty("studioCompressorEqHighGain", block.studioCompressorEqHighGain, nullptr);
+      blockState.setProperty("studioCompressorHighQuality", block.studioCompressorHighQuality, nullptr);
       // BbdDelay (EffectKind::BbdDelay) -- all stored 0..1 except mode.
       blockState.setProperty("bbdDelayMode", block.bbdDelayMode, nullptr);
       blockState.setProperty("bbdDelayTime", block.bbdDelayTime, nullptr);
@@ -819,9 +820,13 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // StudioCompressor (all 0..1 except mode).
       block.studioCompressorMode = juce::jlimit(0, StudioCompressor::kNumModes - 1, static_cast<int>(blockState.getProperty("studioCompressorMode", 0)));
       block.studioCompressorThreshold = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorThreshold", 0.5)));
-      block.studioCompressorRatio = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRatio", 0.5)));
-      block.studioCompressorAttack = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorAttack", 0.5)));
-      block.studioCompressorRelease = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRelease", 0.5)));
+      // House rule: parse defaults == chain defaults == engine defaults
+      // (ChainBlock.h, ProcessorChain.cpp). The OPTO factory default for
+      // ratio/attack/release is the RIGHT end (1.0) = original opto behaviour;
+      // threshold stays 0.5.
+      block.studioCompressorRatio = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRatio", 1.0)));
+      block.studioCompressorAttack = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorAttack", 1.0)));
+      block.studioCompressorRelease = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorRelease", 1.0)));
       block.studioCompressorMakeup = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMakeup", 0.5)));
       block.studioCompressorMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorMix", 1.0)));
       block.studioCompressorKnee = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorKnee", 0.0)));
@@ -837,6 +842,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioCompressorEqMidQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqMidQ", 0.143)));
       block.studioCompressorEqHighFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighFreq", 0.667)));
       block.studioCompressorEqHighGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorEqHighGain", 0.5)));
+      // 0/1 toggle (0.0 = the zero-latency mode, the default; 1.0 = the classic
+      // oversampled path). Older states carry no property: the fallback is the
+      // factory default, so they load into the zero-latency mode.
+      block.studioCompressorHighQuality =
+          static_cast<double>(blockState.getProperty("studioCompressorHighQuality", 0.0)) > 0.5 ? 1.0 : 0.0;
       // BbdDelay (all 0..1 except mode). Load fallbacks == the factory
       // defaults (house rule: engine-defaults == chain-defaults == ChainState
       // parse defaults): Time 270 ms = 0.135 @ ms(t)=t*2000, Fb 30%,

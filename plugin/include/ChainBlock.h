@@ -675,6 +675,13 @@ struct ChainBlock {
   std::atomic<float> inputMeterDb{-60.0f};
   std::atomic<float> outputMeterDbL{-60.0f};
   std::atomic<float> outputMeterDbR{-60.0f};
+  // Studio Compressor gain reduction, shipped as REDUCTION AMOUNT in dB
+  // (0 = idle, up to 60) — the negated engine GR (which is -60..0). Amount
+  // domain keeps the UI meter store's 0-dB clip latch from firing on a
+  // perfectly ordinary reduction reading. Written by the audio thread right
+  // after StudioCompressor::process(), read by the UI via getMeterLevels()
+  // (the "gr" field of a block's payload). Inert for every other kind.
+  std::atomic<float> studioCompGrMeterDb{0.0f};
 
   // Per-block 6-band EQ: on the wet signal after the model by default
   // (before Out Gain and the mix), or between the input gain and the model
@@ -815,12 +822,16 @@ struct ChainBlock {
   double studioCompressorAttack = 1.0;     // 0..1 -> the mode's attack range
   double studioCompressorRelease = 1.0;    // 0..1 -> the mode's release range
   double studioCompressorMakeup = 0.5;     // 0..1 -> the mode's makeup gain range
-  double studioCompressorMix = 1.0;        // 0..1 -> the engine's dry/wet mix
+  double studioCompressorMix = 1.0;       // 0..1 -> LEGACY NO-OP (persisted for
+                                           // saved-state compatibility; the engine Mix
+                                           // is hardwired 100 % and this block's
+                                           // mixNormalized is the authoritative
+                                           // wet/dry control)
   double studioCompressorKnee = 0.0;       // 0..1 -> 0..20 dB soft knee (0 = hard;
                                            // DIGITAL's factory default is 0.5 via defaultsForMode)
   double studioCompressorDrive = 0.0;      // 0..1 -> mode input gain (FET/Studio VCA)
   double studioCompressorSag = 0.0;        // 0..1 -> 0..3 dB gain-reduction-dependent droop (0 = off)
-  double studioCompressorZeroLatency = 1.0; // 1.0 = latency pad OFF (default), 0.0 = ON
+  double studioCompressorZeroLatency = 1.0; // 1.0 = legacy additive pad OFF (default), 0.0 = ON
   double studioCompressorScHp = 0.0;        // 0 = Off, (0..1] -> 20..500 Hz log (detector only)
   double studioCompressorEqLowFreq = 0.465; // 0..1 -> 30..400 Hz log (~100 Hz)
   double studioCompressorEqLowGain = 0.5;   // 0..1 -> -12..+12 dB
@@ -829,18 +840,22 @@ struct ChainBlock {
   double studioCompressorEqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear (~1.0)
   double studioCompressorEqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (~8 kHz)
   double studioCompressorEqHighGain = 0.5;  // 0..1 -> -12..+12 dB
+  // High-quality mode: 0.0 = the zero-latency mode (default), 1.0 = the
+  // classic oversampled path (latencySamples() reports its true latency).
+  double studioCompressorHighQuality = 0.0;
   StudioCompressor::Params studioCompressorParams() const {
     // ORDER MUST MATCH StudioCompressor::Params exactly (positional):
     // {mode, threshold, ratio, attack, release, makeup, mix, knee, drive, sag,
     //  zeroLatency, scHp, eqLowFreq, eqLowGain, eqMidFreq, eqMidGain, eqMidQ,
-    //  eqHighFreq, eqHighGain}.
+    //  eqHighFreq, eqHighGain, highQuality}.
     return {studioCompressorMode, studioCompressorThreshold, studioCompressorRatio,
             studioCompressorAttack, studioCompressorRelease, studioCompressorMakeup,
             studioCompressorMix, studioCompressorKnee, studioCompressorDrive,
             studioCompressorSag,
             studioCompressorZeroLatency, studioCompressorScHp, studioCompressorEqLowFreq,
             studioCompressorEqLowGain, studioCompressorEqMidFreq, studioCompressorEqMidGain,
-            studioCompressorEqMidQ, studioCompressorEqHighFreq, studioCompressorEqHighGain};
+            studioCompressorEqMidQ, studioCompressorEqHighFreq, studioCompressorEqHighGain,
+            studioCompressorHighQuality};
   }
   // StudioReverb (EffectKind::StudioReverb): the modelled studio reverb
   // (see effects/studioreverb/StudioReverb.h). All params normalised 0..1

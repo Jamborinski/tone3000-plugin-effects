@@ -487,8 +487,19 @@ public:
             phaseDelay.fill(0.0f);
             phaseWritePosition = 0;
         }
-        compensationDelay = std::clamp(maxLatency - (oversamplingOff ? 0
-            : static_cast<int>(std::lround(oversampler.latency()))), 0, maxLatency);
+        updateCompensationDelay();
+    }
+    // The zero-latency mode's switch: with compensation DISABLED the stage
+    // adds no constant-latency pad, so the wet path leaves carrying only the
+    // resampler's own latency (none at factor 1, where the stage is a pure
+    // pass-through). The compensation delay is alignment only -- a ring read
+    // offset -- so toggling it never changes the audio CONTENT, only when it
+    // arrives; MultiCompDSP rides the change on its switch duck.
+    void setCompensationEnabled(bool enabled) noexcept
+    {
+        if (compensationEnabled == enabled) return;
+        compensationEnabled = enabled;
+        updateCompensationDelay();
     }
     void reset() noexcept
     {
@@ -593,6 +604,13 @@ public:
         return oversamplingOff ? 0 : kHostSidechainAlignmentSamples;
     }
 private:
+    void updateCompensationDelay() noexcept
+    {
+        compensationDelay = !compensationEnabled
+            ? 0
+            : std::clamp(maxLatency - (oversamplingOff ? 0
+                : static_cast<int>(std::lround(oversampler.latency()))), 0, maxLatency);
+    }
     float compensateBaseRate(float wet) noexcept
     {
         if (compensation.empty() || maxLatency <= 0) return wet;
@@ -615,6 +633,7 @@ private:
     }
     MultiCompOversamplerWide oversampler;   // 127-tap stage A: flat to 20 kHz at 44.1 kHz
     bool oversamplingOff = false, use4x = false;
+    bool compensationEnabled = true;   // setCompensationEnabled(): the zero-latency mode's switch
     std::vector<float> compensation;
     int maxLatency = 0, writePosition = 0, factor = 2;
     int compensationDelay = 0;   // maxLatency minus the current factor's FIR latency (setFactor)
@@ -644,6 +663,9 @@ class LazyUpsampler
 public:
     void prepare(int maxBlock) noexcept { upsampler.prepare(maxBlock); clearRecord(); }
     void reset() noexcept { upsampler.reset(); clearRecord(); }
+    // Pass-through for the wrapped stage's compensation switch (only
+    // MultiCompAntiAliasing has one; the template instantiates it per use).
+    void setCompensationEnabled(bool enabled) noexcept { upsampler.setCompensationEnabled(enabled); }
     void setFactor(int factor) noexcept
     {
         if (normalised(factor) != upsampler.getFactor()) catchUp();
@@ -732,7 +754,10 @@ public:
                     measuredReduction = points[p][1] + t * (points[p + 1][1] - points[p][1]);
                     break;
                 }
-            measured[static_cast<size_t>(i)] = over > 30.0f ? 29.5f : measuredReduction;
+            // `over` is bounded by 30.0f above (its last grid point), so the
+            // former `over > 30.0f ? 29.5f : ...` guard was unreachable; at
+            // over == 30.0f the segment interpolation already yields 29.5f.
+            measured[static_cast<size_t>(i)] = measuredReduction;
         }
     }
 

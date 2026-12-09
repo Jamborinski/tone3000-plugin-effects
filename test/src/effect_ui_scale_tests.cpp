@@ -342,6 +342,22 @@ TEST(ChainRoundTrip, StudioDelayStyleAndTapsWrittenViaUiScaleSurviveResync) {
     }
 }
 
+// The Studio Compressor HQ toggle is a 0/1 on/off store (the zero-latency
+// mode's switch): it must round-trip through the same write -> serialize ->
+// parse path as the Studio Delay taps. (ui-wiring NEW-KNOB GATE.)
+TEST(ChainRoundTrip, StudioCompressorHighQualityWrittenViaUiScaleSurvivesResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::StudioCompressor, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (int on = 0; on <= 1; ++on) {
+    ASSERT_TRUE(proc.setBlockParam(id, "studioCompressorHighQuality", (double)on)) << on;
+    const double back = paramFromState(proc.getChainState(-1), "studioCompressorHighQuality");
+    EXPECT_TRUE(near(back, on)) << "hq on=" << on;
+  }
+}
+
 // The T1-T4 header toggle buttons and the mode menu write through
 // setBlockParam; the node strip resyncs from ChainState::parse(getChainState)
 // (parseItem). Pin that exact resync path: each tap write must come back as

@@ -10,9 +10,7 @@
 #include <atomic>
 #include <mutex>
 #include <optional>
-#include <random>
 #include <cstring>
-#include <tuple>
 
 // StandalonePluginHolder: used to inspect the audio device's active channels
 // so we can detect a mono input or output (see standaloneMonoInput /
@@ -467,6 +465,15 @@ void TONE3000Processor::updateLatency() {
   latency += std::lround(namBakedLatencyChainSamples() *
                          hostSampleRate.load(std::memory_order_relaxed) /
                          chainSampleRate());
+  // Studio Compressor: the engine's true output latency per block (0 in the
+  // zero-latency mode, the classic path's real latency with High Quality on)
+  // reaches the host PDC here. Chain-domain samples -> host samples like the
+  // NAM term above; the High Quality toggle's setBlockParam branch wakes us
+  // (triggerAsyncUpdate) so the report lands on the toggle, not the next
+  // unrelated change.
+  latency += std::lround(studioCompressorLatencyChainSamples() *
+                         hostSampleRate.load(std::memory_order_relaxed) /
+                         chainSampleRate());
   setLatencySamples(latency);  // no-op (no host notification) when unchanged
 }
 
@@ -482,7 +489,7 @@ int TONE3000Processor::namBakedLatencyChainSamples() {
   {
     juce::ScopedLock lock(chainMutex);
     for (int s = 0; s < kNumLanes; ++s)
-      for (const auto& block : lanes[s])
+      for (const auto& block : lanes[static_cast<std::size_t>(s)])
         // `enabled` gates the term, so power toggles must re-wake this sum:
         // setBlockParam("enabled") triggers an async update for exactly
         // that reason (without it an enable could under-report by up to one
@@ -492,6 +499,31 @@ int TONE3000Processor::namBakedLatencyChainSamples() {
         if (block != nullptr && block->loaded && block->enabled &&
             isNamLikeBlock(block->type))
           laneSum[s] += block->latencySamples;
+  }
+  const int sides = stereoEnabled.load(std::memory_order_relaxed)
+                        ? std::max(laneSum[laneIndex(ChainSide::Left)],
+                                   laneSum[laneIndex(ChainSide::Right)])
+                        : laneSum[laneIndex(ChainSide::Left)];
+  return laneSum[laneIndex(ChainSide::Head)] + sides + laneSum[laneIndex(ChainSide::Tail)];
+}
+
+// Message thread; takes chainMutex itself (callers never hold it). Same
+// Head -> one side -> Tail topology and gating as namBakedLatencyChainSamples:
+// `enabled` toggles re-wake this sum through setBlockParam("enabled")'s async
+// update. Each loaded Studio Compressor reports its engine's latency: 0 in
+// the zero-latency mode (the default), the classic oversampled path's true
+// latency with High Quality on (setParams feeds the engine's Oversampling
+// setting; latencySamples() reads the engine, not a hardcoded table).
+int TONE3000Processor::studioCompressorLatencyChainSamples() {
+  int laneSum[kNumLanes] = {0, 0, 0, 0};
+  {
+    juce::ScopedLock lock(chainMutex);
+    for (int s = 0; s < kNumLanes; ++s)
+      for (const auto& block : lanes[static_cast<std::size_t>(s)])
+        if (block != nullptr && block->loaded && block->enabled &&
+            block->type == ChainBlockType::EFFECT &&
+            block->effectKind == EffectKind::StudioCompressor)
+          laneSum[s] += block->studioCompressor.latencySamples();
   }
   const int sides = stereoEnabled.load(std::memory_order_relaxed)
                         ? std::max(laneSum[laneIndex(ChainSide::Left)],
@@ -1345,6 +1377,7 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       block->inputMeterDb.store(-60.0f);
       block->outputMeterDbL.store(-60.0f);
       block->outputMeterDbR.store(-60.0f);
+      block->studioCompGrMeterDb.store(0.0f);  // GR idle: no reduction while parked
       if (block->spectrum.isEnabled())
         block->spectrum.pushSamples(buffer.getReadPointer(0),
                                     numChannels > 1 ? buffer.getReadPointer(1) : nullptr,
@@ -1700,8 +1733,15 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->overdrive.process(buffer);
       else if (block->effectKind == EffectKind::RetroReverb)
         block->retroReverb.process(buffer);
-      else if (block->effectKind == EffectKind::StudioCompressor)
+      else if (block->effectKind == EffectKind::StudioCompressor) {
         block->studioCompressor.process(buffer);
+        // Meter exposure: the engine's GR is -60..0 dB (0 = idle); ship the
+        // negated REDUCTION AMOUNT (0..60) on the block's meter atomic so
+        // the UI store's 0-dB clip latch never fires on it (getMeterLevels
+        // reads it as the block payload's "gr").
+        block->studioCompGrMeterDb.store(
+            juce::jmax(0.0f, -block->studioCompressor.gainReductionDb()));
+      }
       else if (block->effectKind == EffectKind::StudioReverb)
         block->studioReverb.process(buffer);
       else if (block->effectKind == EffectKind::BbdDelay)
