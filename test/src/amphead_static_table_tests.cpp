@@ -73,10 +73,13 @@ TEST(AmpHeadStaticTableTest, EveryActivePotGotABand) {
 TEST(AmpHeadStaticTableTest, BandsInsideRuntimeRbjEnvelope) {
   for (const auto& row : t3k::amphead::kStaticBands) {
     for (int pot = 0; pot < 3; ++pot) {
-      if (std::abs(row.maxGainDb[pot]) < 1e-9f)
-        continue;  // identity band: never realized
+      // The type code is legal even on identity bands (the generator writes
+      // the default row shape there); everything else only matters when the
+      // band is actually realized (|gain| > 0).
       EXPECT_GE(row.type[pot], 0u) << row.id;
       EXPECT_LE(row.type[pot], 2u) << row.id;  // 0 LowShelf, 1 Bell, 2 HighShelf
+      if (std::abs(row.maxGainDb[pot]) < 1e-9f)
+        continue;  // identity band: never realized
       EXPECT_GE(row.freqHz[pot], 20.0f) << row.id << " pot " << pot;
       EXPECT_LE(row.freqHz[pot], 20000.0f) << row.id << " pot " << pot;
       EXPECT_GE(row.q[pot], 0.1f) << row.id << " pot " << pot;
