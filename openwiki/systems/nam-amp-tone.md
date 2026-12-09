@@ -156,6 +156,11 @@ brand-free wiki law keeps the directory names out of this page). The
 fidelity pipeline that consumes closed-form circuit models (ratio fitting,
 exact-factor stripping, stability gates, raw fallback, noon transparency,
 the direction guard) is documented on the
+[amphead-tonestack](amphead-tonestack.md) page. The block also offers a
+per-circuit **Fitted/Static voicing mode** (spec spc-1796771454993-89799):
+Fitted (the default — absent state migrates to it) is that exact pipeline;
+Static is a simplified three-band generalized voicing derived from the same
+circuit models, with its own guards — details on the
 [amphead-tonestack](amphead-tonestack.md) page.
 
 ## Test fixtures
