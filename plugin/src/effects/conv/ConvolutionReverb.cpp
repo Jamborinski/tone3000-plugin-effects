@@ -531,7 +531,10 @@ juce::AudioBuffer<float> ConvolutionReverb::exportKernel(double targetRate,
   const int irCh = (rawCh_ >= 2) ? 2 : 1;
   // width = 2*param (scheme (a)), the SAME scale as the live process() path,
   // so a re-imported baked IR reproduces the live fold/spread exactly (the
-  // `width >= 1.0` native skip below lands at param 0.5).
+  // identity skip below is gated on width == 1.0, i.e. param 0.5 — the fold
+  // is identity exactly there, matching the live path which folds at EVERY
+  // width; S6: the skip used to fire for all width >= 1.0, baking the
+  // identity for param 0.75/1.0 where the live path folds).
   const float width = 2.0f * static_cast<float>(juce::jlimit(0.0, 1.0, params_.width));
   const float gain = static_cast<float>(
       std::pow(10.0, static_cast<double>(gainToDb(params_.gain)) / 20.0));
@@ -564,8 +567,10 @@ juce::AudioBuffer<float> ConvolutionReverb::exportKernel(double targetRate,
   out.clear();
   const int off = preN;
 
-  if (width >= 1.0f - 1e-6f) {
-    // Full stereo: the M/S fold is identity — just offset + gain.
+  if (std::abs(width - 1.0f) < 1e-6f) {
+    // Native width (param 0.5): the M/S fold is exactly identity here —
+    // just offset + gain. Every other width folds below (S6), matching the
+    // live path which always folds.
     for (int i = 0; i < outLen; ++i) {
       out.setSample(0, off + i, xL[i] * gain);
       out.setSample(1, off + i, xR[i] * gain);
