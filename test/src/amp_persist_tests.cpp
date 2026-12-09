@@ -26,6 +26,7 @@ juce::var blockRow(TONE3000Processor& proc, const juce::String& blockId) {
 
 double rowStyle(const juce::var& row) { return static_cast<double>(row["params"]["ampToneStackStyle"]); }
 bool rowPre(const juce::var& row) { return static_cast<bool>(row["params"]["ampToneStackPre"]); }
+bool rowStatic(const juce::var& row) { return static_cast<bool>(row["params"]["ampToneStackStatic"]); }
 
 TEST(AmpPersistTest, ToneStackTypeAndEqPosSurviveStateRoundTrip) {
   TONE3000Processor proc;
@@ -55,6 +56,34 @@ TEST(AmpPersistTest, ToneStackTypeAndEqPosSurviveStateRoundTrip) {
   ASSERT_TRUE(row2.isObject()) << "restored block row missing";
   EXPECT_DOUBLE_EQ(7.0, rowStyle(row2)) << "style lost across state round-trip";
   EXPECT_TRUE(rowPre(row2)) << "pre lost across state round-trip";
+}
+
+TEST(AmpPersistTest, StaticVoicingSurvivesStateRoundTrip) {
+  TONE3000Processor proc;
+  const std::string idStr = proc.addNamAmpBlock("left", 0);
+  const juce::String id(idStr);
+
+  // A real circuit and Static voicing, so a reset-to-default is detectable.
+  ASSERT_TRUE(proc.setBlockParam(idStr, "ampToneStackStyle", 7.0));
+  ASSERT_TRUE(proc.setBlockParam(idStr, "ampToneStackStatic", 1.0));
+
+  // Live chain state reports it.
+  {
+    const juce::var row = blockRow(proc, id);
+    ASSERT_TRUE(row.isObject());
+    EXPECT_TRUE(rowStatic(row)) << "live static voicing";
+  }
+
+  // Save + restore into a fresh processor (the standalone app's exit/reload).
+  juce::MemoryBlock blob;
+  proc.getStateInformation(blob);
+
+  ChainTestProcessor proc2;
+  proc2.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+
+  const juce::var row2 = blockRow(proc2, id);
+  ASSERT_TRUE(row2.isObject()) << "restored block row missing";
+  EXPECT_TRUE(rowStatic(row2)) << "static voicing lost across state round-trip";
 }
 
 }  // namespace

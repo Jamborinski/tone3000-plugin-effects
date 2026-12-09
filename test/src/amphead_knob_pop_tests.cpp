@@ -452,3 +452,97 @@ TEST(AmpHeadEnhancerTest, TailDelayIsRateInvariant) {
                               << seconds << " s) — tap not rate-sized";
   }
 }
+
+// --- STATIC voicing pop guards (spec spc-1796771454993-89799) ---------------
+//
+// The Fitted<->Static mode switch runs both engines in parallel under a
+// 20 ms smoothstep crossfade (the entering side starts from zeroed state),
+// and knob moves inside Static ride the same per-sample coefficient lerp
+// the generic path uses. Same measurement law as the guards above: burst
+// over the first 5 ms vs max(pre, post steady peak), cap 1.5x.
+
+TEST(AmpHeadToneStackTest, StaticModeSwitchNoPop) {
+  const auto& stacks = AmpHeadToneStack::allToneStacks();
+  double worst = 0.0;
+  std::string worstWho;
+  struct KnobSet {
+    const char* name;
+    float b, m, t;
+  };
+  const KnobSet sets[] = {
+      {"noon", 5.0f, 5.0f, 5.0f},
+      {"bass min", 0.0f, 5.0f, 5.0f},
+      {"treb max", 5.0f, 5.0f, 10.0f},
+  };
+  for (int idx = 1; idx < (int)stacks.size(); ++idx) {  // skip Generic
+    for (const auto& ks : sets) {
+      for (bool toStatic : {true, false}) {
+        AmpHeadToneStack stack;
+        stack.prepare(kSampleRate);
+        stack.setStyle(idx);
+        if (!toStatic)
+          stack.setStaticVoicing(true);  // start in Static, switch back
+        stack.setBandGain(0, ks.b);
+        stack.setBandGain(1, ks.m);
+        stack.setBandGain(2, ks.t);
+        juce::AudioBuffer<float> in(1, kNumSamples);
+        fillInput(in, false);
+        const double p = genericJumpPop(
+            [&stack, toStatic] { stack.setStaticVoicing(toStatic); },
+            [&stack](juce::AudioBuffer<float>& b) { stack.process(b); }, in);
+        if (p > worst) {
+          worst = p;
+          worstWho = std::string(stacks[idx].id) + " " + ks.name +
+                     (toStatic ? " ->Static" : " ->Fitted");
+        }
+        EXPECT_LT(p, kMaxBurst)
+            << "circuit " << idx << " (" << stacks[idx].id << ") " << ks.name
+            << (toStatic ? " Fitted->Static" : " Static->Fitted") << " pops "
+            << p << "x steady state (limit " << kMaxBurst
+            << ") — the mode crossfade is not holding the swap";
+      }
+    }
+  }
+  std::printf("  [StaticModeSwitchNoPop] worst burst %.2fx (%s)\n", worst,
+              worstWho.c_str());
+}
+
+TEST(AmpHeadToneStackTest, StaticKnobJumpNoPop) {
+  // KnobSweepNoPop's law with the block in Static voicing: the jump moves
+  // the reduced-band targets and the per-sample lerp (5 ms) carries them.
+  const auto& stacks = AmpHeadToneStack::allToneStacks();
+  double worst = 0.0;
+  std::string worstWho;
+  for (int idx = 1; idx < (int)stacks.size(); ++idx) {
+    for (int band = 0; band < 3; ++band) {
+      if ((AmpHeadToneStack::activeBands(idx) & (1 << band)) == 0)
+        continue;  // inactive pot: no band movement to guard
+      for (float end : {0.0f, 10.0f}) {
+        for (bool oneK : {true, false}) {
+          AmpHeadToneStack stack;
+          stack.prepare(kSampleRate);
+          stack.setStyle(idx);
+          stack.setStaticVoicing(true);
+          juce::AudioBuffer<float> in(1, kNumSamples);
+          fillInput(in, oneK);
+          const double p = genericJumpPop(
+              [&stack, band, end] { stack.setBandGain(band, end); },
+              [&stack](juce::AudioBuffer<float>& b) { stack.process(b); }, in);
+          if (p > worst) {
+            worst = p;
+            worstWho = std::string(stacks[idx].id) + " band " +
+                       std::to_string(band) +
+                       (oneK ? " 1kHz" : " broadband");
+          }
+          EXPECT_LT(p, kMaxBurst)
+              << "circuit " << idx << " (" << stacks[idx].id << ") band "
+              << band << " " << (oneK ? "1kHz" : "broadband") << " knob jump to "
+              << end << " pops " << p << "x steady state (limit " << kMaxBurst
+              << ") — the static coefficient lerp is not holding the move";
+        }
+      }
+    }
+  }
+  std::printf("  [StaticKnobJumpNoPop] worst burst %.2fx (%s)\n", worst,
+              worstWho.c_str());
+}
