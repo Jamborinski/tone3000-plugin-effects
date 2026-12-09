@@ -19,6 +19,7 @@
 #include "dsp/SCFastMath.hpp"
 #include "dsp/SCCrossover.hpp"
 #include "dsp/SCFilters.hpp"
+#include "dsp/SCOversampler.hpp"
 #include "MultiCompHardware.hpp"
 
 #include <algorithm>
@@ -969,6 +970,8 @@ public:
         {
             inputTransformerBus[ch].reset();
             outputTransformerBus[ch].reset();
+            inputTransformerBusTap[ch].reset();
+            busTailAAStages[ch].reset();
         }
         busConvolution.reset();
     }
@@ -1426,6 +1429,28 @@ public:
         if (optoLocalAA == enabled) return;
         optoLocalAA = enabled;
         configureOptoStage();
+    }
+    // Stan's BUS tail anti-alias: the render tail's nonlinear cluster (input
+    // transformer, output transformer, output ceiling) runs through ONE
+    // combined Local2xStage per channel, subsuming the per-site core
+    // distortion wrap (MultiCompDSP::distortCore) in this mode -- BUS Stan
+    // reports one stage's delay (Local2xStage::latency() host samples) in
+    // either distortion state, never the two stacked. The detector feedback
+    // tap (inputTransformerBusTap) stays unwrapped at the host rate, so the
+    // detector dynamics stay bit-identical. On any flip the stages and both
+    // input-transformer copies restart from rest; the switch duck's mute
+    // covers the restart transient.
+    void setBusTailLocalAA(bool enabled) noexcept
+    {
+        if (busTailLocalAA == enabled) return;
+        busTailLocalAA = enabled;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            busTailAAStages[ch].reset();
+            inputTransformerBus[ch].reset();
+            inputTransformerBusTap[ch].reset();
+            outputTransformerBus[ch].reset();
+        }
     }
     // The Oversampling setting's factor (1, 2 or 4). At a fast host it exceeds Opto's mode factor
     // (fixedRateModeFactor()); the output stage oversamples when the setting asks for it. Until it is set the stage
@@ -2110,6 +2135,20 @@ private:
     // it first, so it starts from rest rather than from a stale history.
     std::array<bool, 2> fetInputTransformerResting{};
     std::array<HardwareEmulation::TransformerEmulation, 2> inputTransformerBus, outputTransformerBus;
+    // Stan's BUS tail-wrap detector tap: the host-rate input transformer copy
+    // that feeds ONLY the feedback tap (renderBusOutput), never wrapped, so
+    // the detector dynamics stay bit-identical in every latency mode. The
+    // wrapped audio path runs its own 2x-rate input transformer inside
+    // busTailAAStages while the flag is up.
+    std::array<HardwareEmulation::TransformerEmulation, 2> inputTransformerBusTap;
+    // One Local2xStage per channel wraps the BUS render tail's nonlinear
+    // cluster (input transformer, envelope, output transformer, output
+    // ceiling) at 2x the local rate -- Stan only (setBusTailLocalAA).
+    // busConvolution stays outside: its Console_Bus IR is the unit impulse,
+    // so host-rate evaluation after the stage is exactly equal to any
+    // placement around the ceiling.
+    std::array<Local2xStage, 2> busTailAAStages;
+    bool busTailLocalAA = false;   // setBusTailLocalAA(): Stan -- the tail runs inside the combined stage
     HardwareEmulation::StereoConvolution fetConvolution, busConvolution;
     MultiCompTransientShaper transientShaper;
     MultiCompLookupTables lookupTables;
@@ -2175,6 +2214,10 @@ private:
         {
             preparePair(inputTransformerFet[ch], outputTransformerFet[ch], fp, true);
             preparePair(inputTransformerBus[ch], outputTransformerBus[ch], bp, true);
+            // Stan's tail-wrap detector tap: same profile, same rate.
+            inputTransformerBusTap[ch].prepare(rate, 2);
+            inputTransformerBusTap[ch].setProfile(bp.inputTransformer);
+            inputTransformerBusTap[ch].setEnabled(true);
         }
         fetConvolution.prepare(rate); fetConvolution.loadTransformerIR(HardwareEmulation::ShortConvolution::TransformerType::FET);
         fetConvolutionUnity = fetConvolution.isUnity();
@@ -2321,6 +2364,9 @@ private:
         };
         updatePairs(inputTransformerFet, outputTransformerFet);
         updatePairs(inputTransformerBus, outputTransformerBus);
+        // Stan's tail-wrap detector tap rides the same rate refresh.
+        for (int ch = 0; ch < 2; ++ch)
+            inputTransformerBusTap[ch].setSampleRate(rate);
     }
 
     void cacheHardwareGains()
@@ -2390,6 +2436,8 @@ private:
         {
             inputTransformerFet[ch].reset(); outputTransformerFet[ch].reset();
             inputTransformerBus[ch].reset(); outputTransformerBus[ch].reset();
+            inputTransformerBusTap[ch].reset();
+            busTailAAStages[ch].reset();
         }
     }
 
@@ -7623,9 +7671,16 @@ private:
                           const MultiCompParameterState& p, float mix) noexcept
     {
         auto& d = bus[ch];
+        const size_t c = static_cast<size_t>(ch);
         const float drive = busDrive(p);
-        const float transformed = inputTransformerBus[ch].processSample(input * drive, ch);
-        float out = transformed * d.envelope;
+        // The detector feedback tap runs the host-rate input transformer
+        // UNWRAPPED in every latency mode, so the detector dynamics stay
+        // bit-identical across the cycle. Stan's wrapped audio path runs its
+        // own 2x-rate input transformer inside the tail stage below, so the
+        // tap reads the host-rate copy here.
+        const float transformed = (busTailLocalAA ? inputTransformerBusTap[c]
+                                                  : inputTransformerBus[c])
+            .processSample(input * drive, ch);
         // Independent asymmetric-bass captures identify coupling in feedback.
         // Taking the entire output-transformer signal would also add its HF
         // coloration and fails the 4x phase/detune guard. Keep only the measured
@@ -7635,10 +7690,37 @@ private:
         // modulated output instead creates extra harmonics and over-compresses
         // a 40 Hz tone by 3.70 dB with the 80 Hz filter. Audio stays unfiltered.
         const float feedbackInput = (busSidechainHighPassFrequency >= 1.0f
-            ? busSidechainHighPass[static_cast<size_t>(ch)].process(transformed) : transformed)
+            ? busSidechainHighPass[c].process(transformed) : transformed)
             * d.detectorEnvelope;
-        d.compressed = busFeedbackCoupling[static_cast<size_t>(ch)].process(feedbackInput);
-        out = outputTransformerBus[ch].processSample(out, ch);
+        d.compressed = busFeedbackCoupling[c].process(feedbackInput);
+        float out;
+        if (busTailLocalAA)
+        {
+            // Stan's combined tail wrap: the whole nonlinear cluster -- input
+            // transformer, envelope, output transformer, output ceiling -- runs
+            // at 2x the local rate through one Local2xStage per channel, and
+            // subsumes the per-site core-distortion wrap (MultiCompDSP::
+            // distortCore) in this mode: BUS Stan reports one stage's delay
+            // (Local2xStage::latency() host samples) in either distortion
+            // state, never the two stacked. d.envelope and the transformers'
+            // host-rate coefficients hold across both local evals of a host
+            // sample, as the distortCore wrap holds the distortion's own
+            // type/amount. busConvolution stays outside the stage: its
+            // Console_Bus IR is the unit impulse, a pure pass-through, so
+            // evaluating it at the host rate after the stage is exactly equal
+            // to any placement around the ceiling (the ceiling/convolution
+            // order swap is bit-equal on a unity IR) and keeps the FIR at its
+            // host-rate cost.
+            out = busTailAAStages[c].process(input * drive,
+                [this, c](float x) noexcept {
+                    float t = inputTransformerBus[c].processSample(x, static_cast<int>(c));
+                    t *= bus[c].envelope;
+                    t = outputTransformerBus[c].processSample(t, static_cast<int>(c));
+                    return busOutputCeiling(t * (1.0f / busCeilingReference)) * busCeilingScale;
+                });
+        }
+        else
+            out = outputTransformerBus[c].processSample(transformed * d.envelope, ch);
         const float makeupDb = p.busMakeup.load(std::memory_order_relaxed);
         if (makeupDb != busMakeupMemoDb)
         {
@@ -7646,7 +7728,10 @@ private:
             busMakeupMemoGain = decibelsToGain(makeupDb);
         }
         out = busConvolution.processSample(out, ch) * busHardwareGain * busMakeupMemoGain;
-        out = busOutputCeiling(out * (1.0f / busCeilingReference)) * busCeilingScale;
+        // The ceiling runs inside the wrap in Stan (before the convolution --
+        // bit-equal there on the unity IR); at the host rate otherwise.
+        if (!busTailLocalAA)
+            out = busOutputCeiling(out * (1.0f / busCeilingReference)) * busCeilingScale;
         // Native ceiling is inside headroom compensation, after makeup.
         // HR4 permits ~13.1 linear output; HR28 clips near 0.83.
         // A fixed +/-2 output clamp cannot reproduce either endpoint.

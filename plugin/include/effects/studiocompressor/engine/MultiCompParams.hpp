@@ -24,8 +24,10 @@ enum class DistortionType : int { Off = 0, Soft, Hard, Clip };
 // The latency mode (the product's None / Stan / HQ cycle). None: the zero-latency path -- no anti-alias
 // oversampling, no Opto output-stage oversampling, no local distortion AA; the wet path adds no samples.
 // Stan (the default): near-zero AA -- the Opto output stage runs its curve at twice the mode rate with zero
-// alignment pad (its half-band pair's own 11 mode-rate samples are the only delay), and the core distortion
-// runs through a Local2xStage (7 host samples); every other mode adds nothing. HQ: the full path -- the
+// alignment pad (its half-band pair's own 11 mode-rate samples are the only delay), the core distortion
+// runs through a Local2xStage (7 host samples), and BUS wraps its render tail's nonlinear cluster (input/
+// output transformer, envelope, ceiling) through one combined Local2xStage that subsumes the distortion
+// stage -- 7 host samples in either distortion state; every other mode adds nothing. HQ: the full path -- the
 // audio anti-alias oversampler at 2x with its compensation delay, as before the cycle existed.
 enum class LatencyMode : int { None = 0, Stan = 1, HQ = 2 };
 

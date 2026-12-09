@@ -179,8 +179,9 @@ private:
     void idleHostRateFeeds(const float* sc0, const float* sc1, int nSamples, int hostSidechainDelay,
                            bool midSideDetector, bool idleBusFeed = true) noexcept;
     // The core distortion at one audio-path sample: the plain call when the block does not run the
-    // distortion AA, otherwise through channel `ch`'s Local2xStage (Stan). Bit-identical to
-    // applyCoreDistortion whenever the gate is off, distortion Off or amount 0 included.
+    // distortion AA or the BUS tail wrap already subsumes it (Stan + Bus), otherwise through channel
+    // `ch`'s Local2xStage (Stan). Bit-identical to applyCoreDistortion whenever the gate is off,
+    // distortion Off or amount 0 included.
     float distortCore(float sample, int ch, DistortionType type, float amount) noexcept;
     // Whether the parameters ask for the distortion AA this block: Stan with a live distortion.
     bool distortionAAForParams() const noexcept;
@@ -444,6 +445,11 @@ private:
     // (the switch duck's mute covers the restart's transient).
     std::array<Local2xStage, kMaxChannels> distortionAAStages;
     bool distortionAAOn = false;   // this block part runs the distortion AA (set in processPart)
+    // Stan + Bus: the BUS render tail's combined wrap (MultiCompModes::
+    // setBusTailLocalAA) already oversampled the core distortion site, so
+    // distortCore stays plain for this mode and the two wraps never stack --
+    // BUS Stan reports one stage's delay in either distortion state.
+    bool busDistortionSubsumed = false;   // (set in processPart)
     LatencyPad latencyPad;
     LatencyPad multibandDryPad;
     int paddingHoldMode = -1;      // the mode whose padding a ducked switch keeps (holdPaddingThroughSwitch)

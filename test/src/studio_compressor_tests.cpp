@@ -528,13 +528,16 @@ TEST(StudioCompressorTest, HighQualityLatencyReported) {
   }
 }
 
-// The full latency-cycle table (2026-12-09 latency cycle): all three states x
-// all 8 modes. None is exactly 0 everywhere. Stan is per-mode: the Opto
-// output stage runs its local-AA pair ACTIVE with zero pad -- kFilterDelay (11)
-// mode-rate samples, host samples at the 0 setting's mode factor 1, so 11 at
-// every host rate -- and every other mode adds nothing (the distortion AA's
-// +7 is not reachable here: the wrapper never sets the engine's distortion,
-// so the gate stays off). HQ is the classic table (73/67, 79/91 at the
+// The full latency-cycle table (2026-12-09 latency cycle; Bus row re-cut the
+// same day for the BUS tail wrap): all three states x all 8 modes. None is
+// exactly 0 everywhere. Stan is per-mode: the Opto output stage runs its
+// local-AA pair ACTIVE with zero pad -- kFilterDelay (11) mode-rate samples,
+// host samples at the 0 setting's mode factor 1, so 11 at every host rate --
+// and BUS wraps its render tail's nonlinear cluster through one combined
+// Local2xStage: 7 host samples at every rate in either distortion state (the
+// wrap subsumes the distortion AA's +7 there -- the two never stack; the
+// wrapper never sets the engine's distortion, so the gate stays off anyway).
+// Every other mode adds nothing. HQ is the classic table (73/67, 79/91 at the
 // doubled rates), unchanged by the cycle.
 TEST(StudioCompressorTest, LatencyModeCycleReportedLatency) {
   struct Table {
@@ -544,13 +547,13 @@ TEST(StudioCompressorTest, LatencyModeCycleReportedLatency) {
     int hq[8];
   };
   const Table tables[] = {
-      {44100.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+      {44100.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 7, 0, 0, 0, 0},
        {73, 67, 67, 67, 67, 67, 67, 0}},
-      {48000.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+      {48000.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 7, 0, 0, 0, 0},
        {73, 67, 67, 67, 67, 67, 67, 0}},
-      {88200.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+      {88200.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 7, 0, 0, 0, 0},
        {79, 67, 67, 67, 67, 67, 67, 0}},
-      {176400.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 0, 0, 0, 0, 0},
+      {176400.0, {0, 0, 0, 0, 0, 0, 0, 0}, {11, 0, 0, 7, 0, 0, 0, 0},
        {91, 67, 67, 67, 67, 67, 67, 0}},
   };
   for (const auto& t : tables) {
@@ -1119,6 +1122,15 @@ TEST(StudioCompressorTest, ZeroLatencySurvivesStateRoundTrip) {
 // the classic path by HighQualityPathMatchesPreRedesignRefs. Mode 7
 // (PARALLEL/Multiband) is UNCHANGED: its native-rate path never ran an
 // oversampler, so its row survived the cycle untouched.
+// 2026-12-09 re-anchor (BUS tail wrap): Stan now covers BUS -- the render
+// tail's nonlinear cluster (input/output transformer, envelope, ceiling) runs
+// through one combined Local2xStage (setBusTailLocalAA), a deliberate audio
+// change on the default path, so mode 3 (BUS) was REGENERATED (sumAbs and the
+// 8 tail samples below; the +7 host-sample tail delay alone shifts them).
+// The detector feedback tap stays on the unwrapped host-rate transformer, so
+// the dynamics are untouched. Every other mode's row is UNCHANGED: None and
+// HQ are untouched by the wrap (pinned by the two tests below), and the
+// remaining modes' Stan paths never entered renderBusOutput.
 TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
   const double fs = 44100.0;
   const auto in = sinePlusNoise2s();
@@ -1135,8 +1147,8 @@ TEST(StudioCompressorTest, DefaultVoicingsAreBitIdentical) {
                            0.1471069f, 0.13146f, 0.056589823f, 0.025230953f}},
       {8983.410473593007, {-0.02207939f, -0.22669207f, 0.0415732f, 0.22843526f,
                            0.1840232f, 0.16087003f, 0.068683498f, 0.028396701f}},
-      {9051.682631843561, {-0.021339005f, -0.2270795f, 0.041089624f, 0.22815746f,
-                           0.18362005f, 0.16122183f, 0.067628726f, 0.027629141f}},
+      {8966.4746277160702, {-0.025192723f, -0.21287937f, 0.026473612f, 0.2068916f,
+                           0.12571272f, 0.034627836f, 0.0064740041f, -0.13639398f}},
       {8164.76005057699, {-0.018781323f, -0.20366906f, 0.035569157f, 0.20176981f,
                           0.16462244f, 0.14594238f, 0.06364201f, 0.027732862f}},
       {15991.906842379805, {-0.040077485f, -0.40434116f, 0.076243877f, 0.40548611f,

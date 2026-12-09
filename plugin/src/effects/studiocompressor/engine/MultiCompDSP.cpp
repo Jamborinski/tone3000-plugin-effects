@@ -344,6 +344,7 @@ void MultiCompDSP::prepare(double sr, int blockSize)
     lastLatencyMode = 0; lastDistortionAA = false;
     distortionAAStageChannels = -1; distortionAAOn = false;
     for (auto& s : distortionAAStages) s.reset();
+    busDistortionSubsumed = false;
     lastVcaSidechainTilt = false;
     noiseState = 0x6d2b79f5u;
     multibandEnvelopes.fill(1.0f);
@@ -434,6 +435,7 @@ void MultiCompDSP::reset()
     lastLatencyMode = 0; lastDistortionAA = false;
     distortionAAStageChannels = -1; distortionAAOn = false;
     for (auto& s : distortionAAStages) s.reset();
+    busDistortionSubsumed = false;
     resetSwitchDuck();
     lastVcaSidechainTilt = false;
     autoGainHoldSamples = 0;
@@ -781,6 +783,15 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
     // the mode rate (local anti-alias of the output stage) for kFilterDelay
     // mode-rate samples of stage delay, reported through delaySamples().
     modes.setOptoStageLocalAA(latencyMode == static_cast<int>(LatencyMode::Stan));
+    // Stan's BUS tail wrap: the render tail's nonlinear cluster (input/output
+    // transformer, envelope, output ceiling) runs through one combined
+    // Local2xStage per channel, and the subsumed core distortion site below
+    // stays plain so the two never stack -- BUS Stan reports one stage's
+    // delay (Local2xStage::latency() host samples) in either distortion state.
+    // The detector feedback tap stays unwrapped inside MultiCompModes.
+    busDistortionSubsumed = mode == MultiCompMode::Bus
+        && latencyMode == static_cast<int>(LatencyMode::Stan);
+    modes.setBusTailLocalAA(busDistortionSubsumed);
     // Stan's distortion anti-alias: one Local2xStage pair per channel, shared by
     // every distortion site (a block part runs at most one of them). Seed when the
     // gate comes up or the channel count moves, so the stages restart from rest;
@@ -969,9 +980,17 @@ void MultiCompDSP::processBlockExternal(const float* const* in, const float* con
         : mode == MultiCompMode::Opto && latencyMode == static_cast<int>(LatencyMode::Stan)
             ? OptoStageOversampler::kFilterDelay : 0;
     const int antiAliasDelay = mode == MultiCompMode::Multiband || oversamplingSetting == 0 ? 0 : antiAliasLatency;
-    const int distortionAADelay = distortionAA ? Local2xStage::latency() : 0;
+    // Stan's BUS tail wrap delays the wet path by its stage's 7 host samples
+    // in either distortion state and subsumes the distortion AA delay there;
+    // otherwise Stan's distortion AA delays the wet path by the Local2xStage
+    // pair. The non-Multiband dry aligns to whichever applies here, Multiband's
+    // split dry to the pad below.
+    const bool busTailAA = mode == MultiCompMode::Bus
+        && latencyMode == static_cast<int>(LatencyMode::Stan);
+    const int distortionAADelay = distortionAA && !busTailAA ? Local2xStage::latency() : 0;
     const int dryDelay = (mode == MultiCompMode::Multiband ? 0
-        : antiAliasDelay + digitalDryDelay + optoStageDelay + distortionAADelay) + hostPadding;
+        : antiAliasDelay + digitalDryDelay + optoStageDelay + distortionAADelay
+          + (busTailAA ? Local2xStage::latency() : 0)) + hostPadding;
     for (int ch = 0; ch < nCh; ++ch)
     {
         auto& line = dryPathDelay[static_cast<size_t>(ch)];
@@ -1550,7 +1569,10 @@ int MultiCompDSP::paddingForMode(int mode, int oversamplingSetting, int latencyM
 
 float MultiCompDSP::distortCore(float sample, int ch, DistortionType type, float amount) noexcept
 {
-    if (!distortionAAOn)
+    // The BUS tail wrap already oversampled this site in Stan + Bus (one
+    // combined Local2xStage covers the tail AND the core distortion there, so
+    // the two never stack and BUS Stan reports one stage's delay either way).
+    if (!distortionAAOn || busDistortionSubsumed)
         return applyCoreDistortion(sample, type, amount);
     return distortionAAStages[static_cast<size_t>(std::clamp(ch, 0, kMaxChannels - 1))].process(
         sample, [type, amount](float x) noexcept { return applyCoreDistortion(x, type, amount); });
@@ -3286,7 +3308,13 @@ int MultiCompDSP::baseLatencyForMode(MultiCompMode mode, int oversamplingSetting
             ? OptoStageOversampler::kFilterDelay : 0;
     // Stan's distortion anti-alias: the Local2xStage pair delays the wet path
     // wherever the core distortion runs (every mode, Multiband included).
-    const int distortion = distortionAA ? Local2xStage::latency() : 0;
+    // Stan's BUS tail wrap subsumes it: the combined Local2xStage that wraps
+    // the render tail also oversamples the core distortion site there, so BUS
+    // Stan reports that one stage's 7 host samples once, in either distortion
+    // state, and never stacks with the tail wrap.
+    const bool busTail = mode == MultiCompMode::Bus
+        && latencyMode == static_cast<int>(LatencyMode::Stan);
+    const int distortion = (busTail || distortionAA) ? Local2xStage::latency() : 0;
     return antiAlias + optoStage + distortion;
 }
 
