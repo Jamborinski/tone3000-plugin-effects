@@ -160,7 +160,8 @@ the direction guard) is documented on the
 per-circuit **Fitted/Static voicing mode** (spec spc-1796771454993-89799):
 Fitted (the default — absent state migrates to it) is that exact pipeline;
 Static is a simplified three-band generalized voicing derived from the same
-circuit models, with its own guards — details on the
+circuit models with an asymmetric per-side pot law (separate below-/above-
+noon gains per band), with its own guards — details on the
 [amphead-tonestack](amphead-tonestack.md) page.
 
 ## Test fixtures
