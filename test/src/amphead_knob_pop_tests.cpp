@@ -510,34 +510,50 @@ TEST(AmpHeadToneStackTest, StaticModeSwitchNoPop) {
 TEST(AmpHeadToneStackTest, StaticKnobJumpNoPop) {
   // KnobSweepNoPop's law with the block in Static voicing: the jump moves
   // the reduced-band targets and the per-sample lerp (5 ms) carries them.
+  // Besides noon -> each extreme (one side of the asymmetric law), this also
+  // guards the NOON-CROSSING jump 0 -> 10: the asymmetric pot law has
+  // different slopes below/above noon and the two side gains can even flip
+  // sign (e.g. tilt treble), so the coefficient trajectory crosses the whole
+  // band range — the lerp must still hold it pop-free.
   const auto& stacks = AmpHeadToneStack::allToneStacks();
   double worst = 0.0;
   std::string worstWho;
+  struct Jump {
+    float from, to;
+    const char* name;
+  };
   for (int idx = 1; idx < (int)stacks.size(); ++idx) {
     for (int band = 0; band < 3; ++band) {
       if ((AmpHeadToneStack::activeBands(idx) & (1 << band)) == 0)
         continue;  // inactive pot: no band movement to guard
-      for (float end : {0.0f, 10.0f}) {
+      const Jump jumps[] = {
+          {5.0f, 0.0f, "noon->0"},
+          {5.0f, 10.0f, "noon->10"},
+          {0.0f, 10.0f, "0->10 crossing noon"},
+      };
+      for (const auto& j : jumps) {
         for (bool oneK : {true, false}) {
           AmpHeadToneStack stack;
           stack.prepare(kSampleRate);
           stack.setStyle(idx);
           stack.setStaticVoicing(true);
+          if (j.from != 5.0f)
+            stack.setBandGain(band, j.from);  // genericJumpPop settles here
           juce::AudioBuffer<float> in(1, kNumSamples);
           fillInput(in, oneK);
           const double p = genericJumpPop(
-              [&stack, band, end] { stack.setBandGain(band, end); },
+              [&stack, band, to = j.to] { stack.setBandGain(band, to); },
               [&stack](juce::AudioBuffer<float>& b) { stack.process(b); }, in);
           if (p > worst) {
             worst = p;
             worstWho = std::string(stacks[idx].id) + " band " +
-                       std::to_string(band) +
+                       std::to_string(band) + " " + j.name +
                        (oneK ? " 1kHz" : " broadband");
           }
           EXPECT_LT(p, kMaxBurst)
               << "circuit " << idx << " (" << stacks[idx].id << ") band "
-              << band << " " << (oneK ? "1kHz" : "broadband") << " knob jump to "
-              << end << " pops " << p << "x steady state (limit " << kMaxBurst
+              << band << " " << j.name << " " << (oneK ? "1kHz" : "broadband")
+              << " pops " << p << "x steady state (limit " << kMaxBurst
               << ") — the static coefficient lerp is not holding the move";
         }
       }
