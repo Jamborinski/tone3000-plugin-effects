@@ -4858,6 +4858,98 @@ struct GalleryViewTests : juce::UnitTest {
       }
     }
     {
+      beginTest("the studioCompressor strip exposes the None/Stan/HQ latency cycle (uniform cells, Stan default, identity writes)");
+      // The cycle replaces the retired binary HQ tap-toggle in the same header
+      // slot (the imperator Clip/Supply pattern): three options on ONE
+      // CycleToggle strip with the widget's uniform-cell spacing (every cell
+      // the widest label's width, so preferredWidth() == 3 * cellWidth()),
+      // Stan (stored 1) highlighted by default, and a click cycles Stan -> HQ
+      // -> None -> Stan writing the stored value identity (cell == stored).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string scId = svc.chain.addEffect("studioCompressor", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!scId.empty(), "studioCompressor addEffect returned no id");
+      if (scId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* scCell = nullptr;
+      for (auto* ch : node->getChildren())
+        // the node cell's title is the SHORT "Studio Comp" (EffectTile's
+        // tileTitleForKind abbreviation), not the full "Studio Compressor"
+        if (ch != nullptr && ch->getHelpText().contains("Studio Comp")) scCell = ch;
+      expect(scCell != nullptr, "no Studio Compressor cell in the node grid");
+      if (scCell == nullptr) return;
+      drive::click(live.root(), *scCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      std::vector<CycleToggle*> cycles;
+      juce::TextButton* modeB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          // visible-only: the other kinds' strips ride along hidden
+          if (auto* ct = dynamic_cast<CycleToggle*>(ch))
+            if (ct->isVisible()) cycles.push_back(ct);
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch))
+            if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(cycles.size() == 1,
+             "expected the one studioCompressor latency CycleToggle on the strip, got " +
+                 juce::String((int)cycles.size()));
+      expect(modeB != nullptr, "the mode line is missing on the studioCompressor strip");
+      if (cycles.size() != 1 || modeB == nullptr) return;
+      CycleToggle* lat = nullptr;
+      for (auto* ct : cycles)
+        if (ct->labels().size() == 3 && ct->labels()[0] == "None") lat = ct;
+      expect(lat != nullptr, "the None|Stan|HQ cycle strip is missing");
+      if (lat == nullptr) return;
+      expect(lat->labels()[1] == "Stan" && lat->labels()[2] == "HQ",
+             "the cycle must read None | Stan | HQ");
+      // Uniform spacing: the widget's convention -- one cell width for every
+      // option, so the track is exactly three cells wide.
+      expect(lat->cellWidth() > 0.0f &&
+                 lat->preferredWidth() == 3 * juce::roundToInt(lat->cellWidth()),
+             "the cycle's three options must share one uniform cell width, got " +
+                 juce::String(lat->preferredWidth()) + " px over 3 cells of " +
+                 juce::String(lat->cellWidth()));
+      // Default = Stan: stored 1, highlighted, help + screen-reader name set.
+      expect(lat->selected() == 1, "the cycle must start on Stan (the default)");
+      expect(lat->getHelpText() == help::text(help::Key::studioCompressorLatencyMode),
+             "the cycle must carry the latency-mode help text");
+      expect(lat->getButtonText() == juce::String("Latency: Stan"),
+             "the cycle's screen-reader name must read the selected option, got: " +
+                 lat->getButtonText());
+      // Click cycles Stan (1) -> HQ (2) -> stored 2 (identity) and persists.
+      drive::click(live.root(), *lat);
+      LiveScenario::pump(300);
+      const auto* blk = svc.chain.state().findBlock(scId);
+      expect(blk != nullptr && blk->studioCompressorLatencyMode == 2.0,
+             "the cycle click must store HQ=2, got " +
+                 (blk == nullptr ? juce::String("no block")
+                                 : juce::String(blk->studioCompressorLatencyMode)));
+      // Wrap: HQ (2) -> None (0) -> stored 0.
+      drive::click(live.root(), *lat);
+      LiveScenario::pump(300);
+      const auto* blk2 = svc.chain.state().findBlock(scId);
+      expect(blk2 != nullptr && blk2->studioCompressorLatencyMode == 0.0,
+             "the cycle must wrap to None=0, got " +
+                 (blk2 == nullptr ? juce::String("no block")
+                                  : juce::String(blk2->studioCompressorLatencyMode)));
+      // And back: None (0) -> Stan (1).
+      drive::click(live.root(), *lat);
+      LiveScenario::pump(300);
+      const auto* blk3 = svc.chain.state().findBlock(scId);
+      expect(blk3 != nullptr && blk3->studioCompressorLatencyMode == 1.0,
+             "the cycle must advance back to Stan=1, got " +
+                 (blk3 == nullptr ? juce::String("no block")
+                                  : juce::String(blk3->studioCompressorLatencyMode)));
+    }
+    {
       beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");
       // The permutation contract: the strip displays Open|Soft|Hard while the
       // engine stores Hard=0 / Open=1 (default) / Soft=2 -- display cell 0

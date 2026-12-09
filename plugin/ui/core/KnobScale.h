@@ -118,6 +118,34 @@ inline const KnobScale& onOff() {
   return s;
 }
 
+// The Studio Compressor latency-mode cycle: 3 detents (None / Stan / HQ),
+// stored 0..2 (LatencyMode). None = the zero-latency path, Stan = the
+// near-zero-AA default (Opto output-stage local AA + distortion Local2xStage),
+// HQ = the classic oversampled path. Same detent law as imperatorClipMode.
+inline const KnobScale& scLatencyMode() {
+  static const KnobScale s = [] {
+    const int n = 2;
+    auto idx = [n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? 0 : (i > n ? n : i);
+    };
+    const char* names[3] = {"None", "Stan", "HQ"};
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::lround(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.toStored = [idx](double v) { return (double)idx(v); };
+    c.fromStored = [n](double d) { return d / n; };
+    c.format = [names, n](double v) {
+      int i = (int)std::lround(v * n);
+      return i < 0 ? names[0] : (i > n ? names[n] : names[i]);
+    };
+    c.editText = c.format;
+    c.steps = 3;
+    return c;
+  }();
+  return s;
+}
+
 // The StudioDelay STYLE: 3 detents (Single / Stereo / MS), stored as the
 // 0/1/2 int the engine reads. The knob clicks between the three + the readout
 // says the name (user m02421: snap to the 3 styles + show the name, not a %).

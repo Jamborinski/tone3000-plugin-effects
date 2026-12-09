@@ -702,7 +702,11 @@ public:
         // tone-stack selector's mode axis; Generic hides it -- the NAM branch
         // of refreshModeLine owns visibility). Same gallery-tile metrics as
         // the strips above.
-        tsModeToggle_({"Fitted", "Static"}, 10.0f, 1) {
+        tsModeToggle_({"Fitted", "Static"}, 10.0f, 1),
+        // Studio Compressor header strip: the None/Stan/HQ latency-mode
+        // CycleToggle (the imperator Clip pattern, same metrics). Hidden by
+        // default; the studioCompressor branch of refreshModeLine owns it.
+        scLatencyToggle_({"None", "Stan", "HQ"}, 10.0f, 1) {
     addAndMakeVisible(name_);
     modeB_.onClick = [this] { v_.openModeMenu(); };
     addAndMakeVisible(modeB_);
@@ -736,6 +740,8 @@ public:
     supplyToggle_.setVisible(false);
     addAndMakeVisible(tsModeToggle_);
     tsModeToggle_.setVisible(false);
+    addAndMakeVisible(scLatencyToggle_);
+    scLatencyToggle_.setVisible(false);
     // Studio Compressor face: the GR bar (the gallery tile's GrMeter widget)
     // rides the header's mode-line free right side; only that kind reveals
     // it (refreshModeLine's default hide + the studioCompressor branch).
@@ -794,6 +800,7 @@ public:
   CycleToggle& clipToggle() { return clipToggle_; }
   CycleToggle& supplyToggle() { return supplyToggle_; }
   CycleToggle& tsModeToggle() { return tsModeToggle_; }
+  CycleToggle& scLatencyToggle() { return scLatencyToggle_; }
   GrMeter& grMeter() { return *grMeter_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
@@ -972,6 +979,10 @@ private:
   // NAM Amp header strip: the Fitted/Static voicing CycleToggle (the
   // tone-stack selector's mode axis; hidden for the Generic style).
   CycleToggle tsModeToggle_;
+  // Studio Compressor header strip: the None/Stan/HQ latency-mode CycleToggle
+  // (the imperator Clip pattern); hidden by default, the studioCompressor
+  // branch of refreshModeLine owns it.
+  CycleToggle scLatencyToggle_;
   // Studio Compressor face only: the gain-reduction bar (the tile's widget,
   // fed by MeterStore::blockGrId). Built once, hidden by default; the
   // refreshModeLine studioCompressor branch repoints + reveals it.
@@ -1837,28 +1848,32 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // that shows it (the default hide above keeps it off every other face).
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
-    // The HQ toggle rides the header row beside the mode bar (the
-    // rackReverb 24k/Vint pattern) -- its UI home (review MAJOR-1): HQ is
-    // paramsFor entry 16, but the strip's 2x9 grid is full at 18 knobs
-    // (kMaxKnobs) and the studioCompFace layout maps rows into two Y-bands
-    // only, so a 19th knob would overlap. The strip's knob table
-    // (studioCompStripSpecs) deliberately excludes it; this button is the
-    // control. Plain "HQ" label + the JUCE toggle-state highlight (the
-    // studioDelay T1-T4 look). This branch runs on the fresh pick AND the
-    // in-place refresh, so the lit state resyncs from the param.
-    juce::TextButton* hq = &st.tapA();
-    hq->setClickingTogglesState(true);
-    hq->setButtonText("HQ");
-    hq->setToggleState(b.studioCompressorHighQuality >= 0.5,
-                       juce::dontSendNotification);
-    hq->setHelpText(help::text(help::Key::studioCompressorHighQuality));
-    hq->onClick = [this, hq]() {
+    // The None/Stan/HQ latency cycle rides the header row beside the mode
+    // bar (the imperator Clip/Supply CycleToggle pattern) -- its UI home
+    // (review MAJOR-1): the cycle is paramsFor entry 16, but the strip's
+    // 2x9 grid is full at 18 knobs (kMaxKnobs) and the studioCompFace layout
+    // maps rows into two Y-bands only, so a 19th knob would overlap. The
+    // strip's knob table (studioCompStripSpecs) deliberately excludes it;
+    // this strip is the control. refreshModeLine OWNS the resync (the
+    // echoBoost rule): setSelected / onCycle come from the param on every
+    // refresh, so a chain revision or a state restore can't leave a stale
+    // highlight. The screen-reader name rides the (invisible) button text --
+    // "Latency: Stan" -- the same a11y contract as the imperator strips.
+    const int latencyCell =
+        juce::jlimit(0, 2, (int)std::lround(b.studioCompressorLatencyMode));
+    st.scLatencyToggle().setSelected(latencyCell);
+    st.scLatencyToggle().setHelpText(
+        help::text(help::Key::studioCompressorLatencyMode));
+    st.scLatencyToggle().setButtonText(
+        juce::String("Latency: ") +
+        st.scLatencyToggle().labels()[(size_t)latencyCell]);
+    st.scLatencyToggle().onCycle = [this](int cell) {
       services_.chain.setBlockParam(
-          model_.selectedId, juce::String(kStudioCompHeaderToggleParam),
-          hq->getToggleState() ? 1.0 : 0.0);
+          model_.selectedId, juce::String(kStudioCompHeaderCycleParam),
+          (double)cell);
     };
-    hq->setVisible(true);
-    st.addAndMakeVisible(*hq);
+    st.scLatencyToggle().setVisible(true);
+    st.addAndMakeVisible(st.scLatencyToggle());
   } else if (k == "studioChorus") {
     modeLine = StudioChorus::modeName(b.studioChorusMode);
   } else if (k == "uniMod") {
@@ -3074,10 +3089,18 @@ void NodeView::layoutStripKnobs() {
         st.supplyToggle().setBounds(14, 45, sw, 18);
       }
     } else if (scComp) {
-      // One button (HQ) in the june/rev header slot; no overflow wrap — a
-      // single 44-px button fits beside any mode bar this face renders (the
-      // mode bar is the widest element and nameW caps it at 320).
-      st.tapA().setBounds(14 + nameW + 8, 23, 44, 22);
+      // The None/Stan/HQ latency cycle strip (the drive pattern: content-sized
+      // via preferredWidth() -- CycleToggle's uniform-cell metric, one cell
+      // per option so the three options carry consistent spacing). When the
+      // header row is too narrow it wraps to the second row (the uniMod
+      // overflow convention): the cycle is a required control, so it never
+      // hides.
+      const int tx = 14 + nameW + 8;
+      const int cw = st.scLatencyToggle().preferredWidth();
+      if (tx + cw <= st.getWidth() - 44)
+        st.scLatencyToggle().setBounds(tx, 23, cw, 22);
+      else
+        st.scLatencyToggle().setBounds(14, 45, cw, 18);
     } else if (heads || taps || sdtaps) {
       // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 + 2x),
       // 5 tapeEcho heads, 4 studioDelay taps (T1-T4).

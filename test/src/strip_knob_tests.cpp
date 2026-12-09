@@ -841,21 +841,23 @@ TEST(StripGalleryParity, StudioDelayGalleryFaceSliceUnshiftedByAir) {
 //       paramsFor entries the old "last 8" window slid by one (row 2 read
 //       Sag | Low EQ | Lo Freq | Hi EQ | Mid Q | SC HP | ... instead of the
 //       documented layout below).
-TEST(StripGalleryParity, StudioCompressorHQOnHeader18KnobGrid) {
+TEST(StripGalleryParity, StudioCompressorLatencyCycleOnHeader18KnobGrid) {
   auto b = itemFor("studioCompressor");
   const auto ps = paramsFor(b, false);
   ASSERT_EQ(ps.size(), 16u)
-      << "studioCompressor paramsFor must carry 16 entries (15 knobs + HQ)";
-  EXPECT_EQ(ps[15].param.toStdString(), "studioCompressorHighQuality")
-      << "HQ must remain the last paramsFor entry (index 15)";
+      << "studioCompressor paramsFor must carry 16 entries (15 knobs + the "
+         "header latency cycle)";
+  EXPECT_EQ(ps[15].param.toStdString(), "studioCompressorLatencyMode")
+      << "the None/Stan/HQ latency cycle must remain the last paramsFor entry "
+         "(index 15)";
 
   const auto specs = t3k::ui::studioCompStripSpecs(b);
   ASSERT_EQ(specs.size(), (size_t)t3k::ui::kStudioCompStripKnobs)
       << "the SC strip is an 18-knob grid (NodeView kMaxKnobs=18)";
 
   // (a) Reachability: each paramsFor knob entry exactly once on the strip;
-  // HQ exactly zero times (header toggle — studioCompFace has two Y-bands
-  // only, so a 19th knob would overlap row 2).
+  // the latency cycle exactly zero times (header CycleToggle — studioCompFace
+  // has two Y-bands only, so a 19th knob would overlap row 2).
   int onStrip[16] = {};
   for (const auto& e : specs)
     for (size_t i = 0; i < ps.size(); ++i)
@@ -864,11 +866,12 @@ TEST(StripGalleryParity, StudioCompressorHQOnHeader18KnobGrid) {
         break;
       }
   for (size_t i = 0; i < ps.size(); ++i) {
-    const bool isHQ =
-        ps[i].param.toStdString() == t3k::ui::kStudioCompHeaderToggleParam;
-    if (isHQ)
+    const bool isCycle =
+        ps[i].param.toStdString() == t3k::ui::kStudioCompHeaderCycleParam;
+    if (isCycle)
       EXPECT_EQ(onStrip[i], 0)
-          << "HQ must not become a strip knob (it rides the header row)";
+          << "the latency cycle must not become a strip knob (it rides the "
+             "header row as the None/Stan/HQ CycleToggle)";
     else
       EXPECT_EQ(onStrip[i], 1)
           << "paramsFor entry '" << ps[i].param.toStdString()

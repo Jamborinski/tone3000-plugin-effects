@@ -550,15 +550,15 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::studioCompressorEqMidQ},
         {&scales::eqHighFreqHz(), "studioCompressorEqHighFreq", "Hi Freq", b.studioCompressorEqHighFreq,
          help::Key::studioCompressorEqHighFreq},
-        // HQ rides the node strip's HEADER row as a toggle button (entry 16,
-        // the rackReverb 24k/Vint pattern) -- NOT a strip knob: the 2x9
-        // studioCompFace has two Y-bands only (review MAJOR-1), so the
-        // strip's knob table (studioCompStripSpecs) deliberately excludes
-        // this entry. 0/1 on/off like the Studio Delay taps -- 0 = the
-        // zero-latency mode (default), 1 = the classic oversampled path
-        // whose true latency the host PDC is told about.
-        {&scales::onOff(), "studioCompressorHighQuality", "HQ", b.studioCompressorHighQuality,
-         help::Key::studioCompressorHighQuality},
+        // The None/Stan/HQ latency cycle rides the node strip's HEADER row as
+        // a CycleToggle strip (entry 16, the imperator Clip/Supply pattern)
+        // -- NOT a strip knob: the 2x9 studioCompFace has two Y-bands only
+        // (review MAJOR-1), so the strip's knob table
+        // (studioCompStripSpecs) deliberately excludes this entry.
+        // 0 = None (zero-latency), 1 = Stan (default: near-zero AA),
+        // 2 = HQ (the classic oversampled path) -- the engine's latency mode.
+        {&scales::scLatencyMode(), "studioCompressorLatencyMode", "Mode",
+         b.studioCompressorLatencyMode, help::Key::studioCompressorLatencyMode},
     };
   if (k == "studioreverb")
     return {

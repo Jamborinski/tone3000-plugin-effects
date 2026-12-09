@@ -40,14 +40,16 @@ namespace t3k::ui {
 constexpr int kStudioCompStripKnobs = 18;
 
 // The one paramsFor entry that is NOT a strip knob — it rides the header row
-// as a toggle button (NodeView::refreshModeLine builds it from st.tapA()).
-inline constexpr const char* kStudioCompHeaderToggleParam =
-    "studioCompressorHighQuality";
+// as the None/Stan/HQ latency CycleToggle strip (NodeView::refreshModeLine
+// builds it from st.scLatencyToggle(), the imperator Clip/Supply pattern).
+inline constexpr const char* kStudioCompHeaderCycleParam =
+    "studioCompressorLatencyMode";
 
 // The paramsFor index (0-based) each visual strip slot 3..17 reads from;
-// -1 = the trio slots 0..2. HQ (paramsFor index 15) is referenced by NO
-// slot — that exclusion IS the header-toggle contract. This permutation is
-// the strip's row-2 re-seat; the gallery face keeps the paramsFor order.
+// -1 = the trio slots 0..2. The latency cycle (paramsFor index 15) is
+// referenced by NO slot — that exclusion IS the header-cycle contract. This
+// permutation is the strip's row-2 re-seat; the gallery face keeps the
+// paramsFor order.
 inline const int* studioCompStripVisualOrder() {
   static const int order[kStudioCompStripKnobs] = {
       -1, -1, -1,                         // 0-2: Mix / In / Out (trio)
@@ -58,10 +60,10 @@ inline const int* studioCompStripVisualOrder() {
 }
 
 // The strip's full 18-slot binding table in VISUAL slot order: trio +
-// paramsFor entries permuted by studioCompStripVisualOrder() (HQ excluded —
-// see kStudioCompHeaderToggleParam). Consumed by the strip build
-// (rebuildStripKnobs), the resync (updateStripKnobValues), and the parity
-// pin (strip_knob_tests.cpp).
+// paramsFor entries permuted by studioCompStripVisualOrder() (the latency
+// cycle excluded — see kStudioCompHeaderCycleParam). Consumed by the strip
+// build (rebuildStripKnobs), the resync (updateStripKnobValues), and the
+// parity pin (strip_knob_tests.cpp).
 inline std::vector<EffectParams> studioCompStripSpecs(const ChainItem& b) {
   std::vector<EffectParams> s;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
