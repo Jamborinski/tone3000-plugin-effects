@@ -98,6 +98,21 @@ public:
 
   int knobSize() const { return options_.size; }
   const juce::String& knobLabel() const { return options_.label; }
+  // The label size the owner declared (Options::labelSize) -- the adaptive
+  // row fit in the gallery tile steps DOWN from this and never rewrites it.
+  float baseLabelSize() const { return options_.labelSize; }
+  // Adaptive label fit (EffectTile::fitRowLabels): a crowded row whose
+  // labels would intersect steps its knobs' type down together. 0 = no
+  // override (the knob renders at its declared base size, exactly as it
+  // always has); the setter only repaints, so an unchanged value is free.
+  void setLabelFit(float px) {
+    if (labelFitPx_ == px) return;
+    labelFitPx_ = px;
+    repaint();
+  }
+  float effectiveLabelSize() const {
+    return labelFitPx_ > 0.0f ? labelFitPx_ : options_.labelSize;
+  }
   // The knob face's bounds within this component.
   juce::Rectangle<int> faceBounds() const;
 
@@ -193,6 +208,8 @@ private:
   static constexpr int kLabelOverflow = 60;
 
   Options options_;
+  // Runtime label-size override from the owner's adaptive row fit; 0 = off.
+  float labelFitPx_ = 0.0f;
   float value_ = 0.0f;    // shown value
   float live_ = 0.0f;     // un-snapped drag accumulator
   float emitted_ = 0.0f;  // last value emitted (detent-snapped)

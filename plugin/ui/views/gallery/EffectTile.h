@@ -74,6 +74,12 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // mode-aware, so a mode change must re-point them (stale-scale readout /
   // stale-write-conversion bug) the same way the comp's Vari-Mu release swap does.
   void wireEffectKnobs();
+  // Adaptive label fit pass (EffectTile.cpp's fitRowLabels): after layout,
+  // group the visible face knobs into rows (same bounds Y) and step each
+  // crowded row's label type down until adjacent labels clear. Rows that
+  // already fit keep their declared size exactly, so the approved goldens
+  // render pixel-identical.
+  void fitLabelRows();
   // (Wave 4: syncStudioDelayDuck() is GONE -- Duck is a global knob now;
   // StudioDelay.cpp useDuck_ excludes only Trance Gate 19.)
   void togglePower();
@@ -131,6 +137,12 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
 
   ChainItem block_;
   bool enabled_ = true;  // optimistic; native converges via the resync
+  // Set at the TOP of resized() (before the setBounds land) so the
+  // fitLabelRows() call at the END of that same resized() -- and the wave/volume
+  // early-out -- sees it true and measures the now-laid-out columns. A
+  // construction-time syncKnobs (before any resized()) is gated out: it would
+  // otherwise "fit" a phantom (0,0) row of ctor-default knobs.
+  bool laidOut_ = false;
   // Stereo lanes get the small (160-px) tile: a tighter single-header
   // layout, smaller knob faces, abbreviated toggle labels. Mono (224-px)
   // tiles are laid out exactly as before.

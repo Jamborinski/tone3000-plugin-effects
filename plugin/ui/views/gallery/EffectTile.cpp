@@ -1,6 +1,9 @@
 #include "EffectTile.h"
 #include "KernelPlot.h"
 
+#include <algorithm>
+#include <limits>
+
 #include "core/AudioIcon.h"
 #include "core/Fonts.h"
 #include "core/Help.h"
@@ -79,6 +82,55 @@ inline int timotheosClipCell(double stored) {
 // well as the four pots) so one face never mixes type sizes.
 constexpr bool driveTightLabels(const juce::String& kind) {
   return kind == "imperator" || kind == "timotheos";
+}
+
+// ---- Adaptive label fit (the crowded-row defect, 2026-12-09) ----
+// A 6-col face on the 224-px tile gives every column 36 px, and 14-px labels
+// like "Makeup" or "Low EQ" are wider than the pitch between their columns'
+// centres -- adjacent labels intersect (the Studio Comp tile's "AtkMakeupRel"
+// / "Low EQ Knee Hi EQ" rows). The static tightLabels notch cannot cover
+// every crowded face, so after layout each ROW of visible knobs is measured
+// with the real font: while any adjacent pair's labels would come closer
+// than kLabelFitMinGap, the whole row's type steps down one px (to a floor);
+// a row that already clears keeps its declared size EXACTLY (the fit override
+// is 0 = off), so rows with room -- and every approved golden -- render
+// pixel-identical.
+constexpr float kLabelFitFloor = 10.0f;   // smallest stepped-down label size
+constexpr float kLabelFitMinGap = 2.0f;   // required clearance between labels
+constexpr float kLabelFitStep = 1.0f;     // px per step down
+
+void fitRowLabels(std::vector<Knob*>& row) {
+  if (row.size() < 2) return;
+  std::sort(row.begin(), row.end(), [](const Knob* a, const Knob* b) {
+    return a->getX() < b->getX();
+  });
+  float base = 0.0f;
+  for (Knob* k : row) base = std::max(base, k->baseLabelSize());
+  auto worstGap = [&](float px) {
+    const juce::Font f = Fonts::sans(px);
+    float worst = std::numeric_limits<float>::max();
+    for (size_t i = 0; i + 1 < row.size(); ++i) {
+      const float wa = juce::GlyphArrangement::getStringWidth(f, row[i]->knobLabel());
+      const float wb = juce::GlyphArrangement::getStringWidth(f, row[i + 1]->knobLabel());
+      // Labels centre on their columns; they clear when the gap between the
+      // two advance boxes reaches kLabelFitMinGap. Column centre = x + w/2.
+      const float pitch = (row[i + 1]->getX() + row[i + 1]->getWidth() / 2.0f)
+                        - (row[i]->getX() + row[i]->getWidth() / 2.0f);
+      worst = std::min(worst, pitch - (wa + wb) / 2.0f);
+    }
+    return worst;
+  };
+  float chosen = kLabelFitFloor;
+  for (float px = base; px >= kLabelFitFloor; px -= kLabelFitStep) {
+    if (worstGap(px) >= kLabelFitMinGap) {
+      chosen = px;
+      break;
+    }
+  }
+  for (Knob* k : row)
+    // 0 clears the override: an unhurt row renders at its declared size,
+    // byte-for-byte what it rendered before the fit existed.
+    k->setLabelFit(chosen < k->baseLabelSize() ? chosen : 0.0f);
 }
 
 Knob::Options knob(const juce::String& label, const KnobScale& scale, float defaultValue,
@@ -1785,6 +1837,10 @@ void EffectTile::syncKnobs() {
     knobB_.setEnabled(!noTone);
     knobB_.setAlpha(noTone ? 0.35f : 1.0f);
   }
+  // A resync can relabel knobs (Vari-Mu's "Rel VM", the delay/reverb mode
+  // swaps); re-run the adaptive row fit so a longer label cannot crowd a row
+  // until the next resize lands.
+  fitLabelRows();
 }
 
 void EffectTile::enterMode(int m) {
@@ -2448,7 +2504,45 @@ void EffectTile::updateSyncLabel() {
   syncToggle_.setButtonText(compact_ ? "SNC" : "Sync");
 }
 
+// The adaptive row fit (see fitRowLabels above): group the tile's VISIBLE
+// knob children into rows by their bounds Y and fit each row's label type.
+// Called at the end of resized() and after a resync relabels, so a label
+// swap that crowds a row re-fits on the next layout.
+void EffectTile::fitLabelRows() {
+  // Only after the first resized(): before that the knobs still carry their
+  // ctor-default 36px bounds at (0,0) (a construction-time syncKnobs can call
+  // in here) -- grouping those would "fit" a phantom row.
+  if (!laidOut_) return;
+  std::vector<Knob*> knobs;
+  for (int i = 0; i < getNumChildComponents(); ++i)
+    if (auto* k = dynamic_cast<Knob*>(getChildComponent(i)))
+      if (k->isVisible() && k->getWidth() > 0 && !k->knobLabel().isEmpty()
+          // Skip knobs resized() never placed: they keep their ctor origin
+          // (0,0) (e.g. the wave tile's Mode/Rate/Len, which paramsFor lists
+          // but the wave face does not lay out). Every real face knob sits at
+          // x>=4, y>=row1Y (>=30), so (0,0) means "constructed, not placed" --
+          // fitting it would churn a row that was never on the face.
+          && (k->getX() != 0 || k->getY() != 0))
+        knobs.push_back(k);
+  std::sort(knobs.begin(), knobs.end(), [](const Knob* a, const Knob* b) {
+    return a->getY() != b->getY() ? a->getY() < b->getY() : a->getX() < b->getX();
+  });
+  for (size_t i = 0; i < knobs.size();) {
+    std::vector<Knob*> row;
+    size_t j = i;
+    while (j < knobs.size() && knobs[j]->getY() == knobs[i]->getY())
+      row.push_back(knobs[j++]);
+    fitRowLabels(row);
+    i = j;
+  }
+}
+
 void EffectTile::resized() {
+  // Real column bounds exist for the face knobs from this point on: the
+  // first resized() sets laidOut_ before any of the setBounds below land, so
+  // a fitLabelRows() inside resized() (and any syncKnobs re-entry) measures
+  // laid-out columns, not the ctor-default (0,0) 36px placeholders.
+  laidOut_ = true;
   const int W = getWidth();
   const int chrome = theme::kIconBoxSize;
   power_.setBounds(4, 4, chrome, chrome);
@@ -2712,6 +2806,7 @@ void EffectTile::resized() {
     knobA_.setBounds(4, row1Y, colWW, knobH);  // Output (wave) / Volume
     if (waveTile)
       knobB_.setBounds(4 + colWW, row1Y, colWW, knobH);  // Shape
+    fitLabelRows();
     return;
   }
   const int colW = (W - 8) / cols;
@@ -3106,6 +3201,7 @@ void EffectTile::resized() {
   if (convFullTile) {
     convPlot_.setBounds(4, 50, W - 8, 40);
   }
+  fitLabelRows();
   if (cabFullTile) {
     // Two per-slot preview strips side by side (A left, B right), the same
     // y-band the conv plot owns.
