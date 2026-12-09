@@ -2,3 +2,8 @@ CompileFlags:
   CompilationDatabase: build
   Add:
     - -std=gnu++20
+  Remove:
+    # GCC-only flag on the in-tree NAM target (plugin/CMakeLists.txt) that
+    # clangd does not recognise and rejects the whole TU for; lint-only
+    # removal -- the real builds use GCC and keep the flag.
+    - -fno-gnu-unique
