@@ -303,3 +303,60 @@ TEST(BudgetConvolverCost, BitCompatLongTail) {
             << std::endl;
   EXPECT_LT(relMax, 1e-3) << "maxDiff=" << maxDiff << " maxVal=" << maxVal;
 }
+
+// S2: grid-straddle feed contract — the engine output is SLICE-INVARIANT.
+// The same global drive through non-aligned chunkings ([256,44] = the
+// ConvolutionReverb 300-sample-host-block remainder pattern, [300], [480],
+// [1000], [1500], [999,1], [8192] whole-frame) must produce BIT-IDENTICAL
+// wet to the aligned [256] reference: the FILL is clamped to the frame,
+// the boundary fires on pos_ >= kFrame with carry, and a straddling call
+// is split into sub-slices internally (products keep their per-frame
+// ascending order, so the accumulator sequence is unchanged). Pre-S2 a
+// straddling feed heap-overflowed inFrame_ and permanently desynced the
+// boundary (ASAN-proven by the audit probe).
+TEST(BudgetConvolverCost, SliceInvariantUnderNonAlignedFeeds) {
+  const int tailN = 16384;  // M = 3 segments
+  std::vector<float> L(tailN), R(tailN);
+  makeDampedIr(tailN, 0.0002, L.data(), R.data());
+
+  const int total = 20000;  // > 2 frame boundaries
+  std::vector<float> drive(2 * (size_t)total);
+  for (int i = 0; i < total; ++i) {
+    drive[i] = 0.01f * std::sin(0.05f * i);
+    drive[total + i] = 0.01f * std::cos(0.03f * i);
+  }
+
+  auto feed = [&](const std::vector<int>& sizes) {
+    BudgetConvolver tail(L.data(), R.data(), 2, tailN);
+    std::vector<float> wet(2 * (size_t)total, 0.0f);
+    int pos = 0,
+        call = 0;
+    while (pos < total) {
+      const int n = std::min(sizes[(size_t)call % sizes.size()], total - pos);
+      juce::AudioBuffer<float> buf(2, n);
+      for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < n; ++i)
+          buf.setSample(c, i, drive[(size_t)c * total + pos + i]);
+      tail.process(buf);  // in-place: dry in, wet out
+      for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < n; ++i)
+          wet[(size_t)c * total + pos + i] = buf.getSample(c, i);
+      pos += n;
+      ++call;
+    }
+    return wet;
+  };
+
+  const auto ref = feed({256});  // aligned reference
+  const std::vector<std::vector<int>> cases{{256, 44}, {300}, {480},
+                                            {1000},    {1500}, {999, 1},
+                                            {8192}};
+  for (const auto& sizes : cases) {
+    const auto wet = feed(sizes);
+    double maxDiff = 0.0;
+    for (size_t i = 0; i < wet.size(); ++i)
+      maxDiff = std::max(maxDiff, std::abs((double)wet[i] - (double)ref[i]));
+    EXPECT_EQ(maxDiff, 0.0)
+        << "chunking must be bit-identical to the aligned feed (slice-invariant)";
+  }
+}

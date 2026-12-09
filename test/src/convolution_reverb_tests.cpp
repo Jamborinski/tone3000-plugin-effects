@@ -25,6 +25,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <vector>
 
 namespace {
 
@@ -2180,4 +2181,222 @@ TEST(ConvolutionExport, StretchLengthBaked) {
   const auto slow = fx.exportKernel(48000.0, nullptr);
   EXPECT_NEAR((double)slow.getNumSamples(), (double)n * 0.25, 2.0)
       << "pitch 0 (0.25x) must quarter the kernel length";
+}
+
+//=============================================================================
+// Audit-fix regression tests (S1/S2/S3/S6). Conventions follow the suites
+// above: loadBuffer -> prepare -> (PumpSettle only after setParams drags).
+
+// S1: a long IR declared at a file rate different from the engine rate is
+// resampled BEFORE the head/tail split, so a tail-region delta lands at its
+// true time position on the engine grid (1.0 s of a 44.1k IR = sample 48000
+// of a 48k engine) instead of the raw file-rate index (44100 — an 8.8%
+// timing/pitch error), and the head obeys the SAME rate law (no step).
+TEST(ConvolutionReverb, RateMismatchLongIrTailResampled) {
+  const int len = 88200;  // 2 s @ 44.1k -> long path (96000 @ 48k after resample)
+  const int total = 56000; // render window past the delta
+  auto renderImpulse = [&](double fileRate, int deltaPos) {
+    ConvolutionReverb fx;
+    juce::AudioBuffer<float> ir(2, len);
+    ir.clear();
+    ir.setSample(0, deltaPos, 1.0f);
+    ir.setSample(1, deltaPos, 1.0f);
+    EXPECT_TRUE(fx.loadBuffer(ir, fileRate));
+    fx.prepare(48000.0);
+    fx.setClipEnabledForTest(false);  // isolate the convolution law
+    std::vector<float> wet;
+    wet.reserve(total);
+    juce::AudioBuffer<float> blk(2, 256);
+    for (int pos = 0; pos < total; pos += 256) {
+      blk.clear();
+      if (pos == 0) {
+        blk.setSample(0, 0, 1.0f);
+        blk.setSample(1, 0, 1.0f);
+      }
+      fx.process(blk);
+      for (int i = 0; i < 256; ++i)
+        wet.push_back(blk.getSample(0, i));
+    }
+    int argmax = 0;
+    for (size_t i = 1; i < wet.size(); ++i)
+      if (std::abs(wet[i]) > std::abs(wet[(size_t)argmax]))
+        argmax = (int)i;
+    return argmax;
+  };
+
+  // Tail-region delta: 44100/44100 = 1.0 s -> 48000 on the 48k engine.
+  const int tailAmax = renderImpulse(44100.0, 44100);
+  EXPECT_GE(tailAmax, 47996) << "tail delta must land at 1.0 s of the engine grid";
+  EXPECT_LE(tailAmax, 48004);
+
+  // Head-region delta: 4000/44100 s -> 4354 on the 48k engine (head and
+  // tail share ONE resample law — no head/tail step).
+  const int headAmax = renderImpulse(44100.0, 4000);
+  EXPECT_GE(headAmax, 4350);
+  EXPECT_LE(headAmax, 4358);
+
+  // Matched-rate reference: the delta lands at its raw index (no resample).
+  const int matched = renderImpulse(48000.0, 44100);
+  EXPECT_EQ(matched, 44100);
+}
+
+// S1/S2: the long-IR two-stage split engine stays ZERO-LATENCY: deltas in
+// the head (0) and tail (40000) regions both appear at their exact input
+// positions under an impulse, and wetLatencySamples() is 0.
+TEST(ConvolutionReverb, LongIrZeroLatencyDeltaLaw) {
+  ConvolutionReverb fx;
+  const int n = 96000;  // 2 s @ 48k -> long path (head 8192 + tail)
+  juce::AudioBuffer<float> ir(2, n);
+  ir.clear();
+  ir.setSample(0, 0, 1.0f);
+  ir.setSample(1, 0, 1.0f);
+  ir.setSample(0, 40000, 1.0f);
+  ir.setSample(1, 40000, 1.0f);
+  ASSERT_TRUE(fx.loadBuffer(ir, 48000.0));
+  fx.prepare(48000.0);
+  fx.setClipEnabledForTest(false);
+  EXPECT_EQ(fx.wetLatencySamples(), 0);
+
+  const int total = 48000;
+  std::vector<float> wet;
+  wet.reserve(total);
+  juce::AudioBuffer<float> blk(2, 256);
+  for (int pos = 0; pos < total; pos += 256) {
+    blk.clear();
+    if (pos == 0) {
+      blk.setSample(0, 0, 1.0f);
+      blk.setSample(1, 0, 1.0f);
+    }
+    fx.process(blk);
+    for (int i = 0; i < 256; ++i)
+      wet.push_back(blk.getSample(0, i));
+  }
+  // Two unit deltas on the dominant channel: sum2 = 2 -> f = 0.125/sqrt(2).
+  const float f = 0.125f / std::sqrt(2.0f);
+  EXPECT_NEAR(wet[0], f, 2e-4f)
+      << "head delta must appear at sample 0 (zero latency)";
+  EXPECT_NEAR(wet[40000], f, 2e-4f)
+      << "tail delta must appear at its exact position (zero latency)";
+  EXPECT_NEAR(std::abs(wet[39999]), 0.0f, 1e-4f);
+  EXPECT_NEAR(std::abs(wet[40001]), 0.0f, 1e-4f);
+}
+
+// S2: host blocks that are NOT multiples of 256 make the chunker emit a
+// remainder chunk, so the tail engine sees grid-straddling feeds. The
+// engine must stay state-correct: finite, bounded, no desync (the
+// pre-S2 engine heap-overflowed inFrame_ and never fired its boundary
+// again — ASAN-proven; this is the end-to-end regression).
+TEST(ConvolutionReverb, NonAlignedHostBlockFeed) {
+  ConvolutionReverb fx;
+  const int n = 96000;  // 2 s @ 48k -> long path (tail engine active)
+  juce::AudioBuffer<float> ir(2, n);
+  for (int c = 0; c < 2; ++c)
+    for (int i = 0; i < n; ++i)
+      ir.setSample(c, i, 0.001f * std::exp(-0.0005f * i));
+  ASSERT_TRUE(fx.loadBuffer(ir, 48000.0));
+  fx.prepare(48000.0);
+  fx.setClipEnabledForTest(false);
+
+  // 300-sample host blocks: each is chunked [256, 44]; the 44-sample
+  // remainder walks the tail engine off the 8192 grid.
+  const int nb = 100;  // 30000 samples = 3+ frame boundaries
+  juce::AudioBuffer<float> blk(2, 300);
+  double maxAbs = 0.0;
+  bool allFinite = true;
+  for (int b = 0; b < nb; ++b) {
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < 300; ++i)
+        blk.setSample(c, i, 0.01f * std::sin(0.05f * (b * 300 + i)));
+    fx.process(blk);
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < 300; ++i) {
+        const float v = blk.getSample(c, i);
+        if (!std::isfinite(v))
+          allFinite = false;
+        maxAbs = std::max(maxAbs, (double)std::abs(v));
+      }
+  }
+  EXPECT_TRUE(allFinite)
+      << "straddling feeds must not desync/overflow the engine";
+  EXPECT_LT(maxAbs, 10.0) << "wet stays bounded (no OLA blowup)";
+  EXPECT_GT(maxAbs, 0.0) << "the IR produced wet";
+}
+
+// S3: editedSeconds() reports TRUE seconds for rate-mismatched IRs — the
+// engine-rate kernel length over the engine rate. Pre-fix it divided the
+// file-rate count by the engine rate (2 s @44.1k in a 48k project read
+// 1.8375 s; a 0.5 s @96k IR read 1.0 s).
+TEST(ConvolutionReverb, EditedSecondsRateMismatch) {
+  {
+    ConvolutionReverb fx;
+    const int len = 88200;  // 2 s @ 44.1k -> long path
+    juce::AudioBuffer<float> ir(2, len);
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < len; ++i)
+        ir.setSample(c, i, 0.001f * std::exp(-0.0001f * i));
+    ASSERT_TRUE(fx.loadBuffer(ir, 44100.0));
+    fx.prepare(48000.0);
+    // Resampled kernel = round(88200 * 48/44.1) = 96000 @ 48k = 2.0 s.
+    EXPECT_NEAR(fx.editedSeconds(), 2.0, 0.01);
+  }
+  {
+    ConvolutionReverb fx;
+    const int len = 48000;  // 0.5 s @ 96k -> short path
+    juce::AudioBuffer<float> ir(2, len);
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < len; ++i)
+        ir.setSample(c, i, 0.001f * std::exp(-0.0002f * i));
+    ASSERT_TRUE(fx.loadBuffer(ir, 96000.0));
+    fx.prepare(48000.0);
+    // JUCE resamples to 24000 @ 48k = 0.5 s (pre-fix: 48000/48000 = 1.0 s).
+    EXPECT_NEAR(fx.editedSeconds(), 0.5, 0.01);
+  }
+}
+
+// S6: exportKernel bakes the M/S fold at EVERY width != native — the
+// identity skip used to fire for all width >= 1.0 (param >= 0.5), but the
+// fold B0=(m+w*sd)g, B1=(m-w*sd)g is the identity only at w=1.0 (param
+// 0.5). Width invariants (the unknown norm/gain cancel): mid is
+// width-invariant; side scales linearly with w = 2*param; the native
+// export equals the w=1.0 fold exactly.
+TEST(ConvolutionExport, FoldBakedAtEveryWidth) {
+  ConvolutionReverb fx;
+  fx.prepare(48000.0);
+  const int n = 2000;
+  ASSERT_TRUE(fx.loadBuffer(ExportAsymIr(n), 48000.0));
+
+  auto exportAt = [&](double widthParam) {
+    ConvolutionReverb::Params p;
+    p.width = widthParam;
+    fx.setParams(p);
+    PumpSettle(fx);
+    return fx.exportKernel(48000.0, nullptr);
+  };
+  const auto e50 = exportAt(0.5);   // w = 1.0: identity (native)
+  const auto e75 = exportAt(0.75);  // w = 1.5: fold
+  const auto e100 = exportAt(1.0);  // w = 2.0: fold
+
+  // param 0.75 must NOT equal param 1.0 (pre-S6 both baked the identity).
+  double diff75_100 = 0.0;
+  for (int i = 0; i < n; ++i)
+    diff75_100 = std::max(diff75_100,
+                          (double)std::abs(e75.getSample(0, i) -
+                                           e100.getSample(0, i)));
+  EXPECT_GT(diff75_100, 1e-4)
+      << "width 1.5 and 2.0 must bake different folds";
+
+  for (int i = 0; i < n; ++i) {
+    const double m50 = 0.5 * (e50.getSample(0, i) + e50.getSample(1, i));
+    const double m75 = 0.5 * (e75.getSample(0, i) + e75.getSample(1, i));
+    const double m100 = 0.5 * (e100.getSample(0, i) + e100.getSample(1, i));
+    EXPECT_NEAR(m75, m50, 1e-5) << "mid must be width-invariant";
+    EXPECT_NEAR(m100, m50, 1e-5) << "mid must be width-invariant";
+    const double s75 = 0.5 * (e75.getSample(0, i) - e75.getSample(1, i));
+    const double s100 = 0.5 * (e100.getSample(0, i) - e100.getSample(1, i));
+    EXPECT_NEAR(s75, 0.75 * s100, 1e-5)
+        << "side must scale with width (1.5 vs 2.0)";
+    const double s50 = 0.5 * (e50.getSample(0, i) - e50.getSample(1, i));
+    EXPECT_NEAR(s50, s75 / 1.5, 1e-5)
+        << "native export must equal the w=1.0 fold";
+  }
 }
