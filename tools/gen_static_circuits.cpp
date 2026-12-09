@@ -4,18 +4,27 @@
 // (noon-relative ratio, bilinear DF-II, stability gates). STATIC mode is the
 // user-approved simplification: per circuit, THREE characteristic RBJ bands
 // (low / mid / high — each a shelf or a bell with its own centre frequency,
-// Q and signed max gain) reduced ONCE from the circuit's closed-form model
-// and driven by the existing bass/mid/treble knobs with a linear pot law
-// gainDb = (v - 5) / 5 * maxGainDb. Static is intentionally an approximation:
+// Q and per-side gains) reduced ONCE from the circuit's closed-form model
+// and driven by the existing bass/mid/treble knobs with an ASYMMETRIC
+// piecewise pot law: below noon the gain interpolates 0 -> downGainDb,
+// above noon 0 -> upGainDb (both through 0 at v=5, so noon transparency
+// stays exact by construction). The per-side gains come from SEPARATE
+// least-squares fits against each extreme's actual anchored movement — the
+// movements are asymmetric (the 1 kHz anchor redistributes level, e.g. fpjr
+// treble -19.6/+0.9 dB), and the old symmetric +/-G law was minimax-limited
+// against them (worst char error 17.1 dB). Static is intentionally an
+// approximation:
 // interaction-heavy stacks are approximated with the three knobs, NOT
 // exactly reproduced.
 //
 // This tool:
 //   1. reduces each of the 35 dropdown circuits to its three static bands
 //      (per active pot: least-squares grid fit of a shelf/bell candidate —
-//      centre frequency, Q, signed max gain — against the circuit's actual
-//      anchored pot movement at BOTH extremes under the symmetric linear pot
-//      law, searched inside the pot's characteristic region);
+//      centre frequency, Q — against the circuit's actual anchored pot
+//      movement at BOTH extremes with SEPARATE per-side gains (downGainDb
+//      fitted to the v=0 curve, upGainDb to the v=10 curve; the side errors
+//      separate because a soloed pot's band is the only active band),
+//      searched inside the pot's characteristic region);
 //   2. validates the reduction against the FITTED character — the anchored
 //      noon-relative ratio E = H_cur/H_noon evaluated in the digital domain
 //      (the same bilinear warp the runtime applies) — at sample pot
@@ -190,7 +199,11 @@ struct StaticBand {
   int type{1};
   double freq{1000.0};
   double q{1.0};
-  double maxGainDb{0.0};
+  // Asymmetric pot law: the band gain at v=0 (downGainDb) and at v=10
+  // (upGainDb); the runtime interpolates 0 -> down below noon and
+  // 0 -> up above noon, so noon (v=5) is exact identity by construction.
+  double downGainDb{0.0};
+  double upGainDb{0.0};
 };
 
 struct CircuitStatic {
@@ -243,10 +256,11 @@ std::vector<BandCandidate> candidatesFor(int pot) {
 }
 
 // Reduce one pot's movement to a static band by least-squares fit against the
-// circuit's ACTUAL anchored movement at both pot extremes under the symmetric
-// linear pot law (v=10 delivers +G, v=0 delivers -G). Returns the band; sets
-// ok=false when the pot is effectively dead (peak-to-peak movement below
-// 0.5 dB) or the fit finds no usable gain.
+// circuit's ACTUAL anchored movement at both pot extremes with SEPARATE
+// per-side gains (downGainDb fitted to the v=0 curve, upGainDb to the v=10
+// curve — the movements are asymmetric because the 1 kHz anchor redistributes
+// level). Returns the band; sets ok=false when the pot is effectively dead
+// (peak-to-peak movement below 0.5 dB) or neither side finds usable gain.
 StaticBand reducePot(const std::string& id, int pot, bool& ok) {
   StaticBand band;
   ok = false;
@@ -271,48 +285,58 @@ StaticBand reducePot(const std::string& id, int pot, bool& ok) {
   if (peakToPeak < 0.5)
     return band;  // dead pot: identity band (gain 0)
 
-  // Coarse gain scan, then a fine refinement around the best coarse gain.
-  // (The refinement bounds are snapshotted: bestG updates inside the loop and
-  // must not drag the bound with it.)
-  const double coarseG[] = {-20, -16, -12, -9, -6.5, -4.5, -3, -1.5, 0,
-                            1.5, 3, 4.5, 6.5, 9, 12, 16, 20};
+  // Per-side gain scans: coarse scan, then a fine refinement around the best
+  // coarse gain. (The refinement bounds are snapshotted: bestG updates inside
+  // the loop and must not drag the bound with it.) The two extremes are fit
+  // INDEPENDENTLY — a soloed pot's band is the only active band, so the v=0
+  // curve exercises downGainDb alone and the v=10 curve upGainDb alone; a
+  // candidate's total error is the sum of the two side errors. The ±30 dB
+  // span covers the anchored movements the exact pipeline realizes (brwn
+  // treble-0 plunges -28.4 dB); the old ±20 span pinned those bands and was
+  // the dominant residual of the asymmetric fits.
+  const double coarseG[] = {-30, -26, -23, -20, -16, -12, -9, -6.5, -4.5, -3,
+                            -1.5, 0, 1.5, 3, 4.5, 6.5, 9, 12, 16, 20, 23, 26, 30};
   double bestErr = 1e30;
   StaticBand best;
-  auto errFor = [&](const BandCandidate& cand, double g) {
-    const Rbj up = makeRbj(cand.type, cand.freq, g, cand.q);
-    const Rbj dn = makeRbj(cand.type, cand.freq, -g, cand.q);
+  auto sideErr = [&](const BandCandidate& cand, double g, const double* dev) {
+    const Rbj r = makeRbj(cand.type, cand.freq, g, cand.q);
     double e = 0.0;
     for (int i = 0; i < kGridN; ++i) {
-      const double du = dhi[i] - rbjDb(up, fs[i]);
-      const double dl = dlo[i] - rbjDb(dn, fs[i]);
-      e += du * du + dl * dl;
+      const double d = dev[i] - rbjDb(r, fs[i]);
+      e += d * d;
     }
     return e;
   };
-  for (const auto& cand : candidatesFor(pot)) {
-    double bestG = 0.0, candErr = 1e30;
+  auto fitSide = [&](const BandCandidate& cand, const double* dev, double& outG) {
+    double bestG = 0.0, bestE = 1e30;
     for (double g : coarseG) {
-      const double e = errFor(cand, g);
-      if (e < candErr) {
-        candErr = e;
+      const double e = sideErr(cand, g, dev);
+      if (e < bestE) {
+        bestE = e;
         bestG = g;
       }
     }
     const double gLo = bestG - 1.25, gHi = bestG + 1.25;
     for (double g = gLo; g <= gHi + 1e-9; g += 0.25) {
-      const double e = errFor(cand, g);
-      if (e < candErr) {
-        candErr = e;
+      const double e = sideErr(cand, g, dev);
+      if (e < bestE) {
+        bestE = e;
         bestG = g;
       }
     }
+    outG = std::clamp(bestG, -30.0, 30.0);
+    return bestE;
+  };
+  for (const auto& cand : candidatesFor(pot)) {
+    double gDn = 0.0, gUp = 0.0;
+    const double candErr = fitSide(cand, dlo, gDn) + fitSide(cand, dhi, gUp);
     if (candErr < bestErr) {
       bestErr = candErr;
-      best = {cand.type, cand.freq, cand.q, std::clamp(bestG, -20.0, 20.0)};
+      best = {cand.type, cand.freq, cand.q, gDn, gUp};
     }
   }
-  if (std::abs(best.maxGainDb) < 0.3)
-    return band;  // no usable movement: identity band
+  if (std::abs(best.downGainDb) < 0.3 && std::abs(best.upGainDb) < 0.3)
+    return band;  // no usable movement on either side: identity band
   ok = true;
   return best;
 }
@@ -340,37 +364,96 @@ struct ValResult {
 };
 
 // Static realized response (dB) at fd for knob positions v[3] (0..10): the
-// cascade of the three reduced RBJ biquads under the linear pot law.
+// cascade of the three reduced RBJ biquads under the asymmetric piecewise
+// pot law — mirrors the runtime's updateStatic() exactly.
 double staticDb(const CircuitStatic& cs, const double* v, double fd) {
   double db = 0.0;
   for (int k = 0; k < 3; ++k) {
-    if (std::abs(cs.bands[k].maxGainDb) < 1e-9)
+    const StaticBand& b = cs.bands[k];
+    if (std::abs(b.downGainDb) < 1e-9 && std::abs(b.upGainDb) < 1e-9)
       continue;
-    const double gainDb = (v[k] - 5.0) / 5.0 * cs.bands[k].maxGainDb;
+    const double gainDb = (v[k] >= 5.0) ? (v[k] - 5.0) / 5.0 * b.upGainDb
+                                        : (5.0 - v[k]) / 5.0 * b.downGainDb;
     if (std::abs(gainDb) < 1e-9)
       continue;
-    db += rbjDb(makeRbj(cs.bands[k].type, cs.bands[k].freq, gainDb, cs.bands[k].q), fd);
+    db += rbjDb(makeRbj(b.type, b.freq, gainDb, b.q), fd);
   }
   return db;
 }
 
-ValResult validate(const CircuitStatic& cs) {
-  ValResult r;
+// Corner-stack safety valve (bounded). The per-pot fits are independent:
+// overlapping bands can each honestly fit their solo curve yet STACK into a
+// joint corner far beyond anything the exact pipeline realizes — aria at
+// all-max runs a +30 and a +28.8 dB low shelf both fully engaged at 40 Hz
+// (+58 dB static vs the circuit's ~+5 dB: a 50 dB mode-switch jump and
+// clipping territory). When a corner stack overshoots the cap, scale the
+// extreme-side gains of ALL bands at that corner by the factor landing the
+// stack at fitted ± cap. Single pass; s clamped to [0.05, 2]; fires only on
+// a meaningful stack (|statDev| > 1 dB) with a finite fitted deviation (9/35
+// circuits are degenerate at all-min — their corner deviation is NaN and is
+// skipped). Circuits inside the cap are untouched.
+void trimCornerStack(CircuitStatic& cs) {
+  constexpr double kCornerCapDb = 25.0;
   const int mask = maskOf(cs.id);
-  const double probes[7] = {40.0, 125.0, 500.0, 1000.0, 2500.0, 6300.0, 12500.0};
-  // Fitted movement below this at a pot's characteristic probe is dead there;
-  // skip the sign check (matches reducePot's dead-pot threshold).
-  constexpr double kCharDeadbandDb = 0.5;
+  CircCoeffs noon{}, cLo{}, cHi{};
+  computeCircuit(cs.id.c_str(), 0.5, 0.5, 0.5, noon);
+  computeCircuit(cs.id.c_str(), 0.0, 0.0, 0.0, cLo);
+  computeCircuit(cs.id.c_str(), 1.0, 1.0, 1.0, cHi);
+  const double probes[] = {40.0, 125.0, 500.0, 1000.0, 2500.0, 6300.0, 12500.0};
+  for (int side = 0; side < 2; ++side) {
+    std::array<double, 3> v{5, 5, 5};
+    for (int pot = 0; pot < 3; ++pot)
+      if ((mask & (1 << pot)) != 0)
+        v[pot] = side == 0 ? 0.0 : 10.0;
+    const CircCoeffs& corner = side == 0 ? cLo : cHi;
+    double worstErr = 0.0, worstStat = 0.0, worstFit = 0.0;
+    for (double fd : probes) {
+      const double fitDev = fittedDevDb(corner, noon, fd);
+      if (!std::isfinite(fitDev))
+        continue;  // degenerate numerator at this corner
+      const double statDev = staticDb(cs, v.data(), fd);
+      const double err = statDev - fitDev;
+      if (std::abs(err) > std::abs(worstErr)) {
+        worstErr = err;
+        worstStat = statDev;
+        worstFit = fitDev;
+      }
+    }
+    if (std::abs(worstErr) <= kCornerCapDb || std::abs(worstStat) <= 1.0)
+      continue;  // inside the cap, or no meaningful stack to scale
+    const double target =
+        worstFit + (worstErr > 0.0 ? kCornerCapDb : -kCornerCapDb);
+    if (target * worstStat <= 0.0)
+      continue;  // scaling cannot bridge the sign; leave and report
+    const double s = std::clamp(target / worstStat, 0.05, 2.0);
+    for (int k = 0; k < 3; ++k) {
+      // Clamp after scaling: an upward trim (s > 1) must stay inside the
+      // runtime envelope guard (|gain| <= 30 dB, amphead_static_table_tests).
+      if (side == 0)
+        cs.bands[k].downGainDb = std::clamp(cs.bands[k].downGainDb * s, -30.0, 30.0);
+      else
+        cs.bands[k].upGainDb = std::clamp(cs.bands[k].upGainDb * s, -30.0, 30.0);
+    }
+    std::printf("  [corner-trim] %s %s corner: %.1f dB stack vs %.1f fitted "
+                "(err %.1f > %.0f) -> scale %.2f\n",
+                cs.id.c_str(), side == 0 ? "all-min" : "all-max", worstStat,
+                worstFit, worstErr, kCornerCapDb, s);
+  }
+}
 
+// Data-driven characteristic probe per pot: the frequency of the pot's
+// anchored Fitted movement peak inside its region — where the pot's
+// character lives. Fixed probes are wrong here: 1 kHz is degenerate for mid
+// pots (the runtime anchor pins it to 0 dB) and a fixed 12.5 kHz can land on
+// the shoulder of an HF peak (svt). Shared by validate() and dumpPot() so
+// the dump marks the SAME probe the char-error metric uses.
+void charFreqsFor(const CircuitStatic& cs, double out[3]) {
+  const int mask = maskOf(cs.id);
+  out[0] = 40.0;
+  out[1] = 1000.0;
+  out[2] = 12500.0;
   CircCoeffs noon{};
   computeCircuit(cs.id.c_str(), 0.5, 0.5, 0.5, noon);
-
-  // Data-driven characteristic probe per pot: the frequency of the pot's
-  // anchored movement peak inside its region — where the pot's character
-  // lives. Fixed probes are wrong here: 1 kHz is degenerate for mid pots
-  // (the runtime anchor pins it to 0 dB) and a fixed 12.5 kHz can land on
-  // the shoulder of an HF peak (svt).
-  double charFreq[3] = {40.0, 1000.0, 12500.0};
   for (int pot = 0; pot < 3; ++pot) {
     if ((mask & (1 << pot)) == 0)
       continue;
@@ -387,10 +470,25 @@ ValResult validate(const CircuitStatic& cs) {
       const double m = std::abs(0.5 * (fittedDevDb(hi, noon, fd) - fittedDevDb(lo, noon, fd)));
       if (m > bestM) {
         bestM = m;
-        charFreq[pot] = fd;
+        out[pot] = fd;
       }
     }
   }
+}
+
+ValResult validate(const CircuitStatic& cs) {
+  ValResult r;
+  const int mask = maskOf(cs.id);
+  const double probes[7] = {40.0, 125.0, 500.0, 1000.0, 2500.0, 6300.0, 12500.0};
+  // Fitted movement below this at a pot's characteristic probe is dead there;
+  // skip the sign check (matches reducePot's dead-pot threshold).
+  constexpr double kCharDeadbandDb = 0.5;
+
+  CircCoeffs noon{};
+  computeCircuit(cs.id.c_str(), 0.5, 0.5, 0.5, noon);
+
+  double charFreq[3];
+  charFreqsFor(cs, charFreq);
 
   // Sample positions: noon, each active pot solo at both extremes, all-min,
   // all-max, and the two cross-corner extremes.
@@ -435,7 +533,8 @@ ValResult validate(const CircuitStatic& cs) {
   for (int pot = 0; pot < 3; ++pot) {
     if ((mask & (1 << pot)) == 0)
       continue;
-    if (std::abs(cs.bands[pot].maxGainDb) < 1e-9)
+    if (std::abs(cs.bands[pot].downGainDb) < 1e-9 &&
+        std::abs(cs.bands[pot].upGainDb) < 1e-9)
       continue;
     for (double end : {0.0, 10.0}) {
       std::array<double, 3> pv{5, 5, 5};
@@ -457,7 +556,8 @@ ValResult validate(const CircuitStatic& cs) {
   for (int pot = 0; pot < 3; ++pot) {
     if ((mask & (1 << pot)) == 0)
       continue;
-    if (std::abs(cs.bands[pot].maxGainDb) < 1e-9)
+    if (std::abs(cs.bands[pot].downGainDb) < 1e-9 &&
+        std::abs(cs.bands[pot].upGainDb) < 1e-9)
       continue;
     for (double end : {0.0, 10.0}) {
       std::array<double, 3> pv{5, 5, 5};
@@ -487,12 +587,15 @@ void writeHeader(const std::vector<CircuitStatic>& table, const char* path) {
                "// Per-circuit STATIC voicing for the NAM Amp tone stack (spec\n"
                "// spc-1796771454993-89799): three characteristic RBJ bands (0 bass,\n"
                "// 1 mid, 2 treble) reduced once from each circuit's closed-form\n"
-               "// model. The runtime pot law is gainDb = (v - 5) / 5 * maxGainDb\n"
-               "// with v the knob position 0..10 (noon = 5 => identity bands =>\n"
-               "// transparent). STATIC is an intentional approximation of the\n"
+               "// model. The runtime pot law is ASYMMETRIC and piecewise: below noon the\n"
+               "// band gain interpolates 0 -> downGainDb, above noon 0 -> upGainDb\n"
+               "// (v the knob position 0..10; noon = 5 => both gains contribute 0 =>\n"
+               "// identity bands => transparent by construction). The per-side gains\n"
+               "// come from separate least-squares fits against each extreme's actual\n"
+               "// anchored movement. STATIC is an intentional approximation of the\n"
                "// FITTED exact-ratio character; see openwiki/systems/\n"
                "// amphead-tonestack.md. Inactive pots (2-pot circuits) carry\n"
-               "// maxGainDb 0 (identity band).\n"
+               "// downGainDb/upGainDb 0 (identity band).\n"
                "#ifndef AMPHEAD_STATIC_CIRCUITS_H\n"
                "#define AMPHEAD_STATIC_CIRCUITS_H\n"
                "\n"
@@ -502,20 +605,22 @@ void writeHeader(const std::vector<CircuitStatic>& table, const char* path) {
                "\n"
                "struct StaticBandRow {\n"
                "  const char* id;\n"
-               "  uint8_t type[3];     // 0 = LowShelf, 1 = Bell, 2 = HighShelf\n"
+               "  uint8_t type[3];      // 0 = LowShelf, 1 = Bell, 2 = HighShelf\n"
                "  float freqHz[3];\n"
                "  float q[3];\n"
-               "  float maxGainDb[3];  // signed; pot law (v-5)/5 * maxGainDb\n"
+               "  float downGainDb[3];  // band gain at v=0 (below-noon extreme)\n"
+               "  float upGainDb[3];    // band gain at v=10 (above-noon extreme)\n"
                "};\n"
                "\n"
                "static const StaticBandRow kStaticBands[] = {\n");
   for (const auto& cs : table) {
     std::fprintf(f, "  {\"%s\", {%d,%d,%d}, {%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}, "
-                    "{%.4ff,%.4ff,%.4ff}},  // %s\n",
+                    "{%.4ff,%.4ff,%.4ff}, {%.4ff,%.4ff,%.4ff}},  // %s\n",
                  cs.id.c_str(), cs.bands[0].type, cs.bands[1].type, cs.bands[2].type,
                  cs.bands[0].freq, cs.bands[1].freq, cs.bands[2].freq, cs.bands[0].q,
-                 cs.bands[1].q, cs.bands[2].q, cs.bands[0].maxGainDb, cs.bands[1].maxGainDb,
-                 cs.bands[2].maxGainDb, cs.id.c_str());
+                 cs.bands[1].q, cs.bands[2].q, cs.bands[0].downGainDb, cs.bands[1].downGainDb,
+                 cs.bands[2].downGainDb, cs.bands[0].upGainDb, cs.bands[1].upGainDb,
+                 cs.bands[2].upGainDb, cs.id.c_str());
   }
   std::fprintf(f, "};\n\n}  // namespace t3k::amphead\n\n#endif  // AMPHEAD_STATIC_CIRCUITS_H\n");
   std::fclose(f);
@@ -525,7 +630,8 @@ void writeHeader(const std::vector<CircuitStatic>& table, const char* path) {
 // static numbers at the pot's characteristic probe and at three region
 // frequencies, so reduction quality can be eyeballed per pot.
 void dumpPot(const CircuitStatic& cs, int pot) {
-  const double charFreq[3] = {40.0, 1000.0, 12500.0};
+  double charFreq[3];
+  charFreqsFor(cs, charFreq);
   CircCoeffs noon{}, lo{}, hi{};
   computeCircuit(cs.id.c_str(), 0.5, 0.5, 0.5, noon);
   double pots[3] = {0.5, 0.5, 0.5};
@@ -534,8 +640,8 @@ void dumpPot(const CircuitStatic& cs, int pot) {
   pots[pot] = 1.0;
   computeCircuit(cs.id.c_str(), pots[0], pots[1], pots[2], hi);
   const StaticBand& b = cs.bands[pot];
-  std::printf("  pot %d band: type=%d f=%.0f q=%.2f G=%+.2f\n", pot, b.type, b.freq, b.q,
-              b.maxGainDb);
+  std::printf("  pot %d band: type=%d f=%.0f q=%.2f down=%+.2f up=%+.2f\n", pot, b.type,
+              b.freq, b.q, b.downGainDb, b.upGainDb);
   std::printf("    %8s %9s %9s | %9s %9s\n", "fd", "fit@0", "fit@10", "stat@0", "stat@10");
   // Log grid over the pot's region plus the characteristic probe, sorted.
   std::vector<double> fs;
@@ -563,8 +669,11 @@ int main(int argc, char** argv) {
   const std::string dumpId = dumpMode ? argv[2] : std::string();
   std::vector<CircuitStatic> table;
   table.reserve(35);
-  for (const char* id : kCircuitIds)
-    table.emplace_back(reduceCircuit(id));
+  for (const char* id : kCircuitIds) {
+    CircuitStatic cs = reduceCircuit(id);
+    trimCornerStack(cs);
+    table.push_back(cs);
+  }
 
   if (dumpMode) {
     for (const auto& cs : table) {
@@ -584,7 +693,7 @@ int main(int argc, char** argv) {
   // Validation report.
   std::printf("== static voicing reduction + fitted-character validation (fs=%.0f) ==\n",
               kSampleRate);
-  std::printf("%-8s %-34s %-34s %6s  %s\n", "circuit", "bands (type/f/q/gain)",
+  std::printf("%-8s %-58s %-34s %6s  %s\n", "circuit", "bands (type/f/q/down/up)",
               "fitted-vs-static", "signs", "worst where");
   double globalWorst = 0.0, globalCharWorst = 0.0;
   int signTotal = 0, signAgreeTotal = 0;
@@ -594,20 +703,21 @@ int main(int argc, char** argv) {
     char bands[128];
     std::string b;
     for (int k = 0; k < 3; ++k) {
-      if (std::abs(cs.bands[k].maxGainDb) < 1e-9) {
-        b += "--          ";
+      if (std::abs(cs.bands[k].downGainDb) < 1e-9 &&
+          std::abs(cs.bands[k].upGainDb) < 1e-9) {
+        b += "--                  ";
         continue;
       }
       const char* tn = cs.bands[k].type == kLowShelf   ? "LS"
                        : cs.bands[k].type == kBell     ? "BL"
                                                         : "HS";
-      char tmp[32];
-      std::snprintf(tmp, sizeof(tmp), "%s%5.0f/%.1f/%+5.1f ", tn, cs.bands[k].freq,
-                    cs.bands[k].q, cs.bands[k].maxGainDb);
+      char tmp[40];
+      std::snprintf(tmp, sizeof(tmp), "%s%5.0f/%.1f/%+5.1f/%+5.1f ", tn, cs.bands[k].freq,
+                    cs.bands[k].q, cs.bands[k].downGainDb, cs.bands[k].upGainDb);
       b += tmp;
     }
     std::snprintf(bands, sizeof(bands), "%s", b.c_str());
-    std::printf("%-8s %-34s worst %5.2f dB char %5.2f dB  %2d/%2d  %s\n", cs.id.c_str(),
+    std::printf("%-8s %-58s worst %5.2f dB char %5.2f dB  %2d/%2d  %s\n", cs.id.c_str(),
                 bands, r.worstErr, r.worstCharErr, r.signAgree, r.signChecks,
                 r.worstWhere.c_str());
     globalWorst = std::max(globalWorst, r.worstErr);
