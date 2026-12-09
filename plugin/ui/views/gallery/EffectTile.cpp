@@ -984,23 +984,54 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     modeCombo_.setSelectedId(
         juce::jlimit(0, StudioCompressor::kNumModes - 1, block_.studioCompressorMode) + 1,
         juce::dontSendNotification);
-    modeCombo_.onChange = [this] {
+    // Mode picks are preset LOADERS (the sibling pattern: RackReverb /
+    // StudioChorus): a mode change pushes that mode's factory voicing so the
+    // mode-aware knob faces reflect the loaded preset (ProcessorChain's mode
+    // handler re-seeds the engine defaults; the UI push lands after it).
+    auto pushPreset = [this](int m) {
+      const auto p = StudioCompressor::presetForMode(m);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorThreshold", p.threshold);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorRatio", p.ratio);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorAttack", p.attack);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorRelease", p.release);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorMakeup", p.makeup);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorKnee", p.knee);
+      this->services().chain.setBlockParam(blockId(), "studioCompressorDrive", p.drive);
+      this->block_.studioCompressorThreshold = p.threshold;
+      this->block_.studioCompressorRatio = p.ratio;
+      this->block_.studioCompressorAttack = p.attack;
+      this->block_.studioCompressorRelease = p.release;
+      this->block_.studioCompressorMakeup = p.makeup;
+      this->block_.studioCompressorKnee = p.knee;
+      this->block_.studioCompressorDrive = p.drive;
+    };
+    modeCombo_.onChange = [this, pushPreset] {
       const int m = modeCombo_.getSelectedId() - 1;
       if (m >= 0) {
         this->services().chain.setBlockParam(blockId(), "studioCompressorMode", (double)m);
         this->block_.studioCompressorMode = m;
+        pushPreset(m);
       }
     };
     modeCombo_.setHelpText("Studio Compressor character (8 modelled characters)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
+    // The GR meter rides the y=44 header band left of the mode selector
+    // (full tiles only): the engine's gain reduction, shipped as the block
+    // payload's "gr" through the MeterStore poll (ProcessorChain's
+    // getMeterLevels -> MeterStore::blockGrId).
+    grMeter_ = std::make_unique<GrMeter>(this->services().meters,
+                                         MeterStore::blockGrId(block_.blockId));
+    addAndMakeVisible(*grMeter_);
+    grMeter_->setVisible(!compact_);
     if (compact_) {
       modeCycle_.setButtonText(juce::String("Mode: ") + StudioCompressor::modeName(juce::jlimit(
           0, StudioCompressor::kNumModes - 1, block_.studioCompressorMode)));
-      modeCycle_.onClick = [this] {
+      modeCycle_.onClick = [this, pushPreset] {
         const int nm = (this->block_.studioCompressorMode + 1) % StudioCompressor::kNumModes;
         this->services().chain.setBlockParam(blockId(), "studioCompressorMode", (double)nm);
         this->block_.studioCompressorMode = nm;
+        pushPreset(nm);
         modeCycle_.setButtonText(juce::String("Mode: ") + StudioCompressor::modeName(nm));
       };
       addAndMakeVisible(modeCycle_);
@@ -2451,6 +2482,9 @@ void EffectTile::resized() {
   } else if (studioCompressor && !compact_) {
     // Single-column character selector (8 characters, like the other effects).
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+    // The GR meter takes the band's free left side (up to the combo's gap).
+    if (grMeter_ != nullptr)
+      grMeter_->setBounds(4, 44, W - 14 - 120 - 10 - 4, 26);
   } else if (studioReverb && !compact_) {
     // Single-column voice selector (24 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode

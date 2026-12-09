@@ -23,12 +23,12 @@
  * FET swap + PARALLEL rename (mode indices/behaviours are unchanged):
  *   0  OPTO        optical leveler (Gain knob + peak reduction; no
  *                  threshold/ratio/attack/release in this character)
- *   1  FET BLUE    blue-FET character (11-position ratio, shares the FET
- *                  timing and threshold controls)
+ *   1  FET BLUE    blue-FET character (the DIRTIER voice; 5-position ratio
+ *                  detent, shares the FET timing and threshold controls)
  *   2  VCA         classic VCA compressor (measured compress-law positions)
  *   3  BUS         console-bus compressor (3 ratio / 6 attack / 5 release
  *                  detents)
- *   4  FET BLACK   FET-style (5-position ratio detent)
+ *   4  FET BLACK   FET-style (the CLEANER voice; 11-position ratio detent)
  *   5  STUDIO VCA  slow studio VCA (float ratio, ms attack/release)
  *   6  DIGITAL     true-peak-capable digital compressor (the only mode with
  *                  a knee)
@@ -42,7 +42,10 @@
  *   attack    -> log across the mode's attack range
  *   release   -> across the mode's release range
  *   makeup    -> the mode's output/makeup gain (dB)
- *   mix       -> the engine's global Mix (0..100 %), applied by the core
+ *   mix       -> LEGACY NO-OP: persisted for saved-state compatibility only;
+ *                the engine Mix is hardwired 100 % and the block-level Mix
+ *                (ChainBlock::mixNormalized) is the one authoritative wet/dry
+ *                control (see setParams).
  *   knee      -> soft knee 0..20 dB (0 = today's hard knee); live in FET
  *                BLUE/VCA/BUS/FET BLACK/STUDIO VCA/PARALLEL (OPTO has no
  *                threshold law; DIGITAL's own knee is the same knob)
@@ -235,6 +238,9 @@ class StudioCompressor {
   // See process() for the placement (after trimGain_, before the post-EQ).
   static constexpr float kSagMaxDb = 3.0f;      // full droop (FET kMaxSwellDb)
   static constexpr float kSagOnsetGrDb = 12.0f; // 0 -> full droop over this much GR (FET: grDb/12)
+  // droop dB -> linear gain lookup (built in prepare()): the droop law spans
+  // 0..kSagMaxDb dB, so a fixed-size table replaces the per-sample pow().
+  static constexpr int kSagDroopTableSize = 1024;
   static constexpr int kSagAtkRelPositions = 7;
   static constexpr double kSagAttackMs[kSagAtkRelPositions] =
       {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};         // FET kAttackMs
@@ -250,15 +256,19 @@ class StudioCompressor {
     double attack = 0.5;    // 0..1 -> log across the mode's attack range
     double release = 0.5;   // 0..1 -> the mode's release range
     double makeup = 0.5;    // 0..1 -> the mode's output/makeup range (dB)
-    double mix = 1.0;       // 0..1 -> 0..100 % dry/wet (core-applied)
+    double mix = 1.0;       // 0..1 -> LEGACY NO-OP (persisted for save
+                            // compatibility; the engine Mix is hardwired 100 %
+                            // and the block-level Mix is the authoritative
+                            // wet/dry control -- see setParams).
     double knee = 0.0;      // 0..1 -> 0..20 dB soft knee (0.0 = today's hard-knee
                             // behaviour; OPTO has no threshold law and ignores it)
     double drive = 0.0;     // 0..1 -> mode input gain (FET/Studio VCA)
     double sag = 0.0;       // 0..1 -> 0..kSagMaxDb gain-reduction-dependent droop (0 = off)
     // Zero-latency toggle: 1.0 = the engine's mode-equalising latency pad is
-    // OFF (default; the output carries no added pad samples), 0.0 = pad ON
-    // (a fixed 73/79/91-sample pad at 44.1/48, 88.2/96, 176.4/192 kHz so the
-    // reported latency never moves with the mode).
+    // OFF (default), 0.0 = pad ON -- the additive mode-equalising pad (the
+    // deepest mode's base latency minus this mode's) on top of latencySamples().
+    // Legacy control; with the zero-latency mode (highQuality = 0) every base
+    // latency is 0, so the pad has nothing to equalise and stays 0.
     double zeroLatency = 1.0;  // 1.0 = pad OFF (default), 0.0 = pad ON
     // Post-EQ + sidechain HP (defaults = transparent: 0 dB gains, SC HP off).
     double scHp = 0.0;        // 0 -> Off; (0,1] -> 20..500 Hz log (detector only)
@@ -269,6 +279,15 @@ class StudioCompressor {
     double eqMidQ = 0.143;    // 0..1 -> 0.5..4.0 linear (0.143 ~= 1.0)
     double eqHighFreq = 0.667;// 0..1 -> 2000..16000 Hz log (0.667 ~= 8 kHz)
     double eqHighGain = 0.5;  // 0..1 -> -12..+12 dB
+    // High-quality mode: 0.0 = the zero-latency mode (default; the engine's
+    // anti-alias compensation and Opto output-stage delay are retired, the
+    // output adds no samples -- at the cost of running the gain-modulation
+    // stages at the host rate), 1.0 = the classic oversampled path (setting
+    // 2x = the previous default), whose true latency latencySamples()
+    // reports to the host's PDC (73 @44.1/48 kHz Opto, 67 elsewhere,
+    // 79/91 at the doubled rates). Appended LAST: the field order mirrors
+    // ChainBlock::studioCompressorParams()'s positional brace-init.
+    double highQuality = 0.0;
   };
 
   // Per-mode factory defaults (the "reset to this mode" voicing). Every mode
@@ -278,13 +297,37 @@ class StudioCompressor {
   //     (1.0 on each 0..1 face -> ratio 1.0, attack 0.01 ms, release 1.0 ms,
   //     a strict no-op), so a fresh OPTO block renders bit-identically.
   //     The left end (0.0) is gentler: leveler off / maximum smoothing.
-  //   - FET BLUE: threshold 50/60 (the lerp(-60,0,t) face's exact -10 dB, the
+  //   - FET BLACK: threshold 50/60 (the lerp(-60,0,t) face's exact -10 dB, the
   //     reference voicing the engine previously hardcoded).
   //   - DIGITAL: knee 0.5 -> the reference's 10 dB soft knee (the shared knee
   //     param's global default is 0.0 = hard, so DIGITAL keeps its 10 dB only
   //     via this mode default).
   // The other modes keep the Params defaults (0.5).
   static Params defaultsForMode(int mode);
+
+  // Curated per-mode factory presets (the sibling presetForMode pattern of
+  // RackReverb / StudioChorus / UniMod, widened to a small bank per mode):
+  // a musical voicing on the stored 0..1 faces (the same faces the knobs
+  // store; ScModeRanges.h maps them to each mode's real units). The mode
+  // selector pushes presetForMode(mode) -- bank index 0 -- on a mode change,
+  // replacing the user's edits exactly like the siblings' preset loaders;
+  // the kernel's defaultsForMode re-seed (ProcessorChain) still runs first.
+  // The remaining Params fields (sag/zeroLatency/EQ/SC HP/HQ) keep their
+  // transparent defaults -- a preset is a voicing, not a routing change.
+  // PARALLEL's bands are hardwired identical (setParams case 7), so one row
+  // voices all four bands coherently by construction.
+  struct Preset {
+    const char* name;  // one-line musical intent
+    double threshold, ratio, attack, release, makeup, knee, drive;  // 0..1 faces
+  };
+
+  // The primary voicing a mode change loads (bank index 0) as a full Params:
+  // mode set to the (clamped) request, the seven faces from the preset, every
+  // other field at its transparent default.
+  static Params presetForMode(int mode);
+  // The curated bank: 1..3 named voicings per mode (index 0 == presetForMode).
+  static int presetCountForMode(int mode);
+  static const Preset& presetAt(int mode, int index);
 
   void prepare(double sampleRate);
   void reset();
@@ -294,6 +337,22 @@ class StudioCompressor {
   void setLane(int lane);
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const;
+
+  // ---- Meter exposure (UI-thread safe) ----
+  // The engine publishes its meters as per-block atomics with relaxed loads
+  // (MultiCompDSP.hpp getGainReduction/getBandGainReduction/getInputLevel/
+  // getOutputLevel): reading them from the UI thread IS their design, no
+  // locking needed. Domains: gain reduction is dB, -60..0 (0 = idle,
+  // negative = reduction); levels are peak dBFS at the engine's in/out with
+  // a -60 floor.
+  float gainReductionDb() const noexcept { return engine_.getGainReduction(); }
+  // Per-band gain reduction (same dB domain) for PARALLEL/multiband; a band
+  // outside the engine's band count reads 0.
+  float bandGainReductionDb(int band) const noexcept {
+    return engine_.getBandGainReduction(band);
+  }
+  float inputLevelDb() const noexcept { return engine_.getInputLevel(); }
+  float outputLevelDb() const noexcept { return engine_.getOutputLevel(); }
   const Params& params() const { return params_; }
   bool ready() const { return prepared_; }
 
@@ -314,6 +373,9 @@ class StudioCompressor {
   float sagAmount_ = 0.0f;   // 0..1 (params_.sag, from setParams)
   float sagAtkCoef_ = 0.0f;  // per-sample attack coefficient of the SAG followers (FET ladder)
   float sagRelCoef_ = 0.0f;  // per-sample release coefficient (the slow recovery, FET ladder)
+  // droopDb -> 10^(-droopDb/20) over 0..kSagMaxDb, linear-interpolated in
+  // process() (built in prepare(); read only while sag > 0).
+  std::array<float, kSagDroopTableSize> sagDroopTable_{};
   double sampleRate_ = 0.0;  // armed in prepare(); 0 = not prepared (setParams skips the sag coefs)
   int lane_ = 0;
   bool prepared_ = false;

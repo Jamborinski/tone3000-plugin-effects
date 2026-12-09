@@ -19,6 +19,7 @@
 #include "widgets/ChromeIconButton.h"
 #include "widgets/ConvCurveBand.h"
 #include "widgets/CycleToggle.h"
+#include "widgets/GrMeter.h"
 #include "widgets/Knob.h"
 #include "widgets/Popover.h"
 #include "widgets/SecondaryPress.h"
@@ -173,6 +174,10 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
 
   // Compressor only: discrete character mode (VCA / Tube-STA / Opto / FET / Vari-Mu).
   juce::ComboBox modeCombo_;
+
+  // Studio Compressor only: the gain-reduction meter riding the y=44 header
+  // band left of the mode selector (full tiles only; created in the ctor).
+  std::unique_ptr<GrMeter> grMeter_;
 
   // Compressor only: PUNCH parallel-blend toggle (sits right of the power button).
   juce::TextButton mbcToggle_;
