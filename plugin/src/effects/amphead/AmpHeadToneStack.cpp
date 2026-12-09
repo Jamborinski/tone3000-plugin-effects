@@ -800,8 +800,15 @@ void AmpHeadToneStack::updateStatic() {
       1.0f - static_cast<float>(std::exp(-1.0 / (0.005 * sampleRate)));
   for (int i = 0; i < kNumBands; ++i) {
     const float v = gains[static_cast<size_t>(i)];
-    // Simplified pot law: linear in the knob position, noon = identity.
-    const double gainDb = (v - 5.0f) / 5.0f * row->maxGainDb[i];
+    // Asymmetric pot law: below noon the band gain interpolates 0 ->
+    // downGainDb, above noon 0 -> upGainDb; both sides pass through 0 at
+    // noon (v = 5), so noon transparency stays exact by construction. The
+    // per-side gains come from the reduction's separate least-squares fits
+    // against each extreme's actual anchored movement (the movements are
+    // asymmetric — the 1 kHz anchor redistributes level, and the old
+    // symmetric +/-G law was minimax-limited against them).
+    const double gainDb = (v >= 5.0f) ? (v - 5.0f) / 5.0f * row->upGainDb[i]
+                                      : (5.0f - v) / 5.0f * row->downGainDb[i];
     amphead::makeRbj(staticRbjType(row->type[i]), row->freqHz[i], gainDb,
                      row->q[i], sampleRate,
                      staticTarget[static_cast<size_t>(i)]);

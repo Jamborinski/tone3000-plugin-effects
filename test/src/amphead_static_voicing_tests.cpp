@@ -142,14 +142,23 @@ TEST(AmpHeadStaticVoicingTest, BandDominanceOnReducedBands) {
     for (int pot = 0; pot < 3; ++pot) {
       if ((mask & (1 << pot)) == 0)
         continue;
-      const float g = row->maxGainDb[pot];
-      if (std::abs(g) < kMinMeaningfulGainDb)
-        continue;  // negligible band (reduction dead-zone floor)
+      const float gDn = row->downGainDb[pot];
+      const float gUp = row->upGainDb[pot];
+      if (std::abs(gDn) < kMinMeaningfulGainDb &&
+          std::abs(gUp) < kMinMeaningfulGainDb)
+        continue;  // negligible band on both sides (reduction dead-zone floor)
       const double fStar = row->freqHz[pot];
       // The far edge: a high band is checked against LF, a low band against
       // HF — every table band sits far from one of the two edges.
       const double fEdge = (fStar >= 800.0) ? 40.0 : 12500.0;
       for (float end : {0.0f, 10.0f}) {
+        // The asymmetric law: this end's band gain is downGainDb (v=0) or
+        // upGainDb (v=10). A negligible side realizes ~nothing there — no
+        // movement to guard.
+        const double gEnd = (end >= 5.0f) ? static_cast<double>(gUp)
+                                          : static_cast<double>(gDn);
+        if (std::abs(gEnd) < kMinMeaningfulGainDb)
+          continue;
         setPots(stack, 5.0f, 5.0f, 5.0f);
         setPots(stack, pot == 0 ? end : 5.0f, pot == 1 ? end : 5.0f,
                 pot == 2 ? end : 5.0f);
@@ -157,11 +166,10 @@ TEST(AmpHeadStaticVoicingTest, BandDominanceOnReducedBands) {
         // so the movement IS the realized level here.
         const double moveStar = levelDb(stack, fStar);
         const double moveEdge = levelDb(stack, fEdge);
-        // Direction: at pot MAX the band-centre movement follows the table
-        // gain's sign; at pot MIN the (v-5)/5 law flips it.
+        // Direction: the band-centre movement follows THIS side's table
+        // gain's sign (below noon interpolates 0 -> downGainDb, above noon
+        // 0 -> upGainDb — asymmetry changes magnitude, not band assignment).
         if (std::abs(moveStar) >= kSignDeadbandDb) {
-          const double gEnd = (end >= 5.0f) ? static_cast<double>(g)
-                                            : -static_cast<double>(g);
           EXPECT_EQ(std::signbit(moveStar), std::signbit(gEnd))
               << stacks[idx].id << " pot " << pot << " at " << end
               << ": moved " << moveStar << " dB at its band centre " << fStar
@@ -222,10 +230,12 @@ TEST(AmpHeadStaticVoicingTest, StaticVsFittedFidelityReport) {
         const double devFit = levelDb(fit, probes[p]) - noonFit[p];
         const double devStat = levelDb(stat, probes[p]) - noonStat[p];
         if (!std::isfinite(devFit) || !std::isfinite(devStat)) {
-          // Pre-existing FITTED model degeneracy (e.g. ftmb/aria at (0,0,0):
-          // computeCircuit's numerator collapses to all-zero => the exact
-          // pipeline outputs silence). Nothing to compare against; flag it,
-          // don't fail on it. Fitted numerics are contract-frozen.
+          // Safety net: a non-finite FITTED deviation has nothing to compare
+          // against — flag it, don't fail on it. (Historically the (0,0,0)
+          // all-min corner was exactly silent for 9 circuits — the closed
+          // -form numerator collapsed there; the generated dispatcher now
+          // floors the degenerate pot positions, 27b697ee, so this should no
+          // longer fire.) Fitted numerics are contract-frozen.
           ++degenerate;
           if (degenerateWhere.empty())
             degenerateWhere = std::string(pos.name) + " @" +

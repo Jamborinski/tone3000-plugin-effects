@@ -31,8 +31,10 @@ namespace {
 
 // The runtime makeRbj clamps freq to [20, 0.49*fs] and q to [0.1, 10]; the
 // reduction must stay inside that envelope at the default 48 kHz (and the
-// envelope is fs-relative, so keep a margin for higher sample rates).
-constexpr float kMaxStaticGainDb = 20.0f;
+// envelope is fs-relative, so keep a margin for higher sample rates). The
+// gain cap mirrors the reduction's ±30 dB per-side fit span (the anchored
+// movements the exact pipeline realizes run to -28.4 dB, brwn treble-0).
+constexpr float kMaxStaticGainDb = 30.0f;
 
 TEST(AmpHeadStaticTableTest, RowsMatchDropdownCircuitsInOrder) {
   const auto& stacks = AmpHeadToneStack::allToneStacks();
@@ -52,8 +54,10 @@ TEST(AmpHeadStaticTableTest, InactivePotsCarryIdentityBands) {
     const auto& row = t3k::amphead::kStaticBands[static_cast<size_t>(style) - 1];
     const int mask = AmpHeadToneStack::activeBands(style);
     for (int pot = 0; pot < 3; ++pot) {
-      if (((mask >> pot) & 1) == 0)
-        EXPECT_FLOAT_EQ(row.maxGainDb[pot], 0.0f) << row.id << " pot " << pot;
+      if (((mask >> pot) & 1) == 0) {
+        EXPECT_FLOAT_EQ(row.downGainDb[pot], 0.0f) << row.id << " pot " << pot;
+        EXPECT_FLOAT_EQ(row.upGainDb[pot], 0.0f) << row.id << " pot " << pot;
+      }
     }
   }
 }
@@ -64,7 +68,8 @@ TEST(AmpHeadStaticTableTest, EveryActivePotGotABand) {
     const int mask = AmpHeadToneStack::activeBands(style);
     for (int pot = 0; pot < 3; ++pot) {
       if ((mask >> pot) & 1)
-        EXPECT_GT(std::abs(row.maxGainDb[pot]), 0.0f)
+        EXPECT_TRUE(std::abs(row.downGainDb[pot]) > 0.0f ||
+                    std::abs(row.upGainDb[pot]) > 0.0f)
             << row.id << " pot " << pot << " reduced to the identity band";
     }
   }
@@ -78,13 +83,15 @@ TEST(AmpHeadStaticTableTest, BandsInsideRuntimeRbjEnvelope) {
       // band is actually realized (|gain| > 0).
       EXPECT_GE(row.type[pot], 0u) << row.id;
       EXPECT_LE(row.type[pot], 2u) << row.id;  // 0 LowShelf, 1 Bell, 2 HighShelf
-      if (std::abs(row.maxGainDb[pot]) < 1e-9f)
+      if (std::abs(row.downGainDb[pot]) < 1e-9f &&
+          std::abs(row.upGainDb[pot]) < 1e-9f)
         continue;  // identity band: never realized
       EXPECT_GE(row.freqHz[pot], 20.0f) << row.id << " pot " << pot;
       EXPECT_LE(row.freqHz[pot], 20000.0f) << row.id << " pot " << pot;
       EXPECT_GE(row.q[pot], 0.1f) << row.id << " pot " << pot;
       EXPECT_LE(row.q[pot], 10.0f) << row.id << " pot " << pot;
-      EXPECT_LE(std::abs(row.maxGainDb[pot]), kMaxStaticGainDb) << row.id << " pot " << pot;
+      EXPECT_LE(std::abs(row.downGainDb[pot]), kMaxStaticGainDb) << row.id << " pot " << pot;
+      EXPECT_LE(std::abs(row.upGainDb[pot]), kMaxStaticGainDb) << row.id << " pot " << pot;
     }
   }
 }

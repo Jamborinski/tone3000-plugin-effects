@@ -99,7 +99,8 @@ private:
   void updateGeneric();
   void updateCircuit();
   // Retarget the static voicing bands for the current circuit style + knob
-  // positions (pot law gainDb = (v-5)/5 * maxGainDb). No-op for Generic.
+  // positions (asymmetric pot law: 0 -> downGainDb below noon, 0 ->
+  // upGainDb above noon, both through 0 at noon). No-op for Generic.
   void updateStatic();
   void resetState();
   // Capture the currently-running circuit filter (coeffs + live delay-line
