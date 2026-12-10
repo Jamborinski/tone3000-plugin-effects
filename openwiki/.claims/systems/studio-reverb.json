@@ -1,18 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5036f670383e1fd32a17bd6f501b192f2b7f94cc2d60dfed82e44f8271767bd4",
+  "pageVersion": "sha256:64caf910a49e72172dcc238ca40793d3882b877e14225888313ca2f664272d44",
   "claims": [
     {
       "id": "claim_fbafc6ae7d564f50b7d0504a19634ce4",
-      "statement": "Studio ReVerb is a 24-voice modelled reverb host split from its engine: SREngineCore/EngineConfigTables/ParamTables plus dsp/ and legacy/ subtrees; Params is a 13-parameter positional aggregate mirrored in ChainBlock (order = save-compat contract); SRVERB2 is the repo's own internal shorthand (\"Studio ReVerb 2\", SREngineCore.cpp) — kept, not a vendor token.",
+      "statement": "Studio ReVerb is a 24-voice modelled reverb host split from its engine: SREngineCore/EngineConfigTables/ParamTables plus dsp/ and legacy/ subtrees under plugin/src/effects/studioreverb/engine/; Params is a 13-parameter positional aggregate mirrored in ChainBlock (order = save-compat contract, all other consumers name-keyed); SRVERB2 is the repo's own internal shorthand (\"Studio ReVerb 2\", SREngineCore.cpp) — kept, not a vendor token.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:3399ac6c2eb38cde669fb214dfc9fa6da068513a1984bb1e098bc31d9b5acb41"
+          "resource": "repo://plugin/include/ChainBlock.h#L892-L902",
+          "version": "repo-lines-v1:sha256:ecabcd3dac5066bb7aba07c805fa551233f262216a529aced34c9ff820289b91:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjYTc0ZDk0MGI3YjA4YjYzYWQ4MzY0MTE2OTJkN2MxYjI3YjQwY2JkOWM0NTY2ZGFhNTliYzkzM2VkYzRlYTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMGQxYjRkMDY4NjM5NTFmYjJlOTU0NGRmNmU5ZWI2MmFjMTkxZDBkNjA1MTQ5NDE0MDNkZTlhMDFmNGYzMmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU2Y2YzOTM5NDE1N2M1NmI2NmRkZTZlNDhlNWRhZGJkY2JjZjNhM2FhNTI2OWUyODczNjlhMGU1YzE4Njc2ZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAzMTM1YjY4NWMyNjg3ZmI5MDZiYjc2YTA0MTgzNWI0NGY1MTg1YjVlNGU3Mzc2NTVhYmY5M2Y2MDQ2OWNmMDQifQ"
         },
         {
           "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
-          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+          "version": "repo-file-v1:sha256:c772896f9d5a1eed25ba1fbc69038eb749e869d52be1b3b99a87e5b975dfa1c0"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/SREngineCore.cpp#L1-L60",
+          "version": "repo-lines-v1:sha256:eb725e01c24414fee113336553d4842e382a2376e156dad7b15743889030461c:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3YjA2OWM0ZDU5MjMzMTdkNjAzNzVkYTFlODRkN2YwOWE0NGIwMTU0NGQxZjUwMDcxZjA5MmU2ZjE4NDNmNTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkNjRiYjFlZjc3ZjNmZjRmYjkzMzVjOTg1YjM0ZDFkYjk2OGUxOTdhZGZmYWVhNGMzYjk5ZTY5Y2JjZGVlNjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRiZDlkNWZlNGEwM2U1OGI4MjM0MTJlMzkyMjMxYmRmZjhmZDYyNWNlMWViNTIzNzY2ZWY5Zjc2ZmM0ZmFiNTIifQ"
         }
       ]
     },
@@ -31,22 +35,94 @@
       ]
     },
     {
-      "id": "claim_dc15abc38a82438a8170c503026123d0",
-      "statement": "Fix-wave legacy-law re-derivation: PlateFamily/ReverbQuality/SpringCompare load local reference captures via T3K_REPO_DIR from research/ir-refs/ (gitignored local material — tests degrade gracefully when absent); PlateComb fingerprint pins at 1e-9; SpringCompare is a gross-regression guard, not a fingerprint.",
+      "id": "claim_39aa27f53c574c2da41d40189e15facd",
+      "statement": "Freeze in SharedReverbEngine gates every fresh-input bus while frozen — early reflections, sparse field, diffuse ER, refl-tap/etap dryMono, sustain limiter, and early-tank duck all read a zero feed (frozenZero_) instead of live input, so the held tail owns the output; non-frozen paths are bit-identical by construction.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/reverb/Reverb.h",
-          "version": "repo-file-v1:sha256:3399ac6c2eb38cde669fb214dfc9fa6da068513a1984bb1e098bc31d9b5acb41"
+          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp#L1136-L1146",
+          "version": "repo-lines-v1:sha256:adefa8b072c90a94741bcee0a4261a2cc3e0497e8b6b6fa571469270ca6a522d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmOWJkNmQ1M2EwNTRiYTIxMDVhZjkyN2I2NDlkM2VhZWQyMmUxNTNjNTc4MjIyOTkyMzIzODQ4NmYzYjhlNWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxN2IxMTYwMjA5M2IzM2I5OTA1MzNkZWRmYjAzZGNjMGM2Zjg0MTA5MTg2M2IzMzJmZTNiODA4Y2FmYWMwZTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0NDFmODgwZmY0NzlmY2JjYzEwMWVhZjQ2YTEzM2ZiZDNmZjRhNzk5YWFiZTIzY2JmNjU2YzlkNmQxYThlNmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1M2M5NDA4YTA5NDA1NmQ2NjljYzg5NzQxMDZmNDk5YWQ4Zjg1MjRiMmIyMDJlYmMwYjYzYjI4YTE4OTY5YWQifQ"
         },
         {
-          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
-          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp#L1936-L1946",
+          "version": "repo-lines-v1:sha256:736b2228dbca3faf6735d50035599cae275eb4045be469c5486b15872d00ee6b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0OTZlMGFmNGU4ZjliYTMxZTk2OWIxYjIwOTc3MjRkNWY3YzAxYWNiMTU1NWIxMzUwZTdlZjA2MzRhNjY1ODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjExZWI3Yjg3ODUzOTNiZjI3ZGI2MWNlNTQwYTA1ZTBiY2ZlMzJjNGZhM2NmZjYxOWVmODAyN2M1MjAyZjY4Y2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI0ZDBkMTc0ZDUxYTFkNjdlYTYzZWM3MzJhNGMxNTEyMzY1YjRiNWU2NGU3YzAwYjk1NWY1ZTMzODdkZDg1MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM3MTcyN2ZlNmVkZjZiN2Q0OTg5YjZkYzI0N2FiYzIxZjI4NjExZmVmZDhlM2M1NWNiNTJkMzIxZTk1YWE5MTMifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/SharedReverbEngine.cpp#L2415-L2421",
+          "version": "repo-lines-v1:sha256:2bd3ae2bce95e285e9b4f5f818a59c7b7552ec6780569c1d2c3435f06ac0bb4e:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGQ5MTc2MWZiNmZkM2M4ODkzZTY4NjU4MzYxYTc1Y2FiNWVmMTc4ZTQ1NWI3ZDNlNzQ1NTAxMjNhNDMyNDM5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc5ZGFmOTU2MGE4MDNkZmU0ZTM1ZjNhMmE4OWI0NjRjOWFiZGIwMWU0OTY4MmNmNGJjOWRkMTA0NzEwYmE0MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjg4ZGFkN2Y3OWNkZDA5YTk0ZTY1NDRmMTdhMDAxNWQ4ZjIzYTdlMmUxNmFlNmY5ZDliZWVlZGJkM2IzMGFiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTkzMjQ0N2VhNmEwM2VkY2FmZTA1NDI5MTVjYTcxMWJjYTcxMTA4ZDY2OTUxYTc5M2ZjYzgzNDkyMzk2M2M0NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8063db41cfed407e909a8796a4b3b392",
+      "statement": "Fresh StudioReverb blocks re-arm their engine params pre-splice in addEffectBlock (setParams(studioReverbParams()) right after prepareChainBlock), so a new block never renders raw factory defaults against ChainBlock UI defaults.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L450-L461",
+          "version": "repo-lines-v1:sha256:fb81730d211ee2b89d3b54375366696bdac5cc77dabdb7846d832865430fbaa0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjMzc3OWRiNmI3MjExMTAyMmM3YTk1Y2IyNjM5MjhkMTNmMTE3MmE4ZGM2MjE2YThjMmMzMzE5Y2UyYmMwMjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg0YTc4MzQ3OTcxYjU1MjM5MWIzMTY2ZmU3ZTVjODNkNjM4NDgzNGRiNWQ1YzU5MDViMGI2NTNmZjY1NjM2NDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwYzExNDFkOTg3YjEwMzdiYmQ2ODAwMmI3MTQ1N2UzNmYwNDk3ZmZlMjE3YTZhYzI2YzRjY2RiNmUxYTY4MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjZDFkZjE1ZjUzMTRhZmRmNGIzY2RjMGEyODgxNmViZmVlNmI5YzliOGFlYmFiN2M0MDQ1OGIxYmMwOGFkNDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_90e0cffe2afc41b088eae4952e84cb5c",
+      "statement": "The StudioReverb wrapper guards all 12 float params with std::isfinite in setParams (fallback = last applied value), no longer clamps wet output to ±1 (factory gain trims up to +7.6 dB legitimately exceed it), and scales the Haas lane offset with sampleRate/48000 clamped below the 64-slot ring invariant.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/StudioReVerb.cpp#L61-L113",
+          "version": "repo-lines-v1:sha256:a4885d48327b4f9358757cb9c989099ad0cb220775256fb71a2d3486bab6a32d:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1Y2UyNTUwMTVmMDQwMGU5OTMyMjFjMGYyMGUxYTQ2NTc5YzExZjMxYjc5NGIxNDVmODViZjJmZTJmYjhhNzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyODBhYWFkYTEwNmU3ZWFmOGUyYmNlMDIyNGRjZjA5NTg0ZDUzZGEyOGE1YjBiMWYyNThjMWJkOWY4ZDNjMjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZjODg2Y2QyODhiNTNjNzg4M2RhNzBlMWE2YzdhYTUxZTQ5ZjI1NzFhYWZmNjQyYWQzZDA4Mjg2ODQ5YzUyMTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3MmVjMTAxZjY4MmJiMTJmMTU0MGJmZmRkMmZlOTM2NmRhZDFmMjAyYmE5NzZhYjBhY2E1OTAzNjExMzBjYmMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0dca4025cb1f4e2284a3f034b9687a50",
+      "statement": "Damping-coefficient smoothing: FDN and Dattorro damping biquads ramp coefficients over one block before consumption (bit-identical steady-state fast path), SectionReverb crossPole rides the existing Ramp mechanism, and the ModulatedDamping LUT's release-build safety is a runtime safe-slot fallback rather than an assert.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/DattorroTank.cpp#L1450-L1457",
+          "version": "repo-lines-v1:sha256:46b212dc2b48502acd5113024df44c0be9d83072c4122793dd05f38b6d6c41ac:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNkNzAxNzUwYWE4MjExNGEwMjJmNGU5ZmZiOTJmMmMzNWRmZmY2ZTJiNTM3NDhhYzFjMmViZGZjZjk3MTEwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTlkZGI0MjVmMjI4ZGIzZmI4MTQxNjA2MTE5YWE3MzAzMTM3NzFlZTgxMWVhZmY2YzZmZTFlZGU1ZmY2OWFlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDFhODBiZTc2YTJkYTFmZDM1NjY1Njk2MmUyNjY4ZGNjMjE2MTEyNzJiNTVjOTAyOTJlMzFkZjM2OWFmYzFhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjM3NDQwNTkwZDM2Y2E5YTBmZGEzNjczMWEzODEwZDI5M2NlNzY0NWQ5MmU0MjZiNDYzMDFjNjE3N2FlYTJlNCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/legacy/FDNReverb.cpp#L600-L637",
+          "version": "repo-lines-v1:sha256:89c972d33cfdde55b01151442f47068efba76dcdc5774cc1003fa56588bc295a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1N2IwODBhYzczNTIyNmE5ODJmNTk1NzQzZTdkNmUxNzhiN2RkMWQ0Yzg4NzM4ZDA1MTIyM2QzMDIzMmFjYTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzZjg2MzBkNTI0ZTFjN2E4NzNiOGI3NzI1ODZiZTU4ODdlYmViMWE4MDVmYmY3YmNmY2IzOTZlMDI2ZDNiN2QiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiOGE4OWQwYTczOTFlMjFlN2U5NDIwMTNhYTQzNGNiOGVkODRhNmFmYjZmMDk5OWQ0YWY2M2NlOWQ5OTNiMTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_1f1d9d4f6524410caa6cd1474ad2f5f1",
+      "statement": "The 24 modes map through factoryVoices()/kVoiceNames order with kOwnEngineByName remaps to: AccurateHall (0,15), SectionPlate (1,3), Dattorro (2,11), Spring (4), DenseHall (5,7,8), ParallelMultiband (6,12), QuadTank (9), Chamber (10), Room (13,17), TiledRoom (14), legacy NonLinear (16), Shimmer (18,19), NonLinBurst (20-23); unreachable engine slots (DattorroVintage, SixAPTank, standalone FDN, ReverseRoom) are kept frozen for save-compat with deletion deliberately deferred.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/PresetCalibration.hpp#L35-L79",
+          "version": "repo-lines-v1:sha256:acb267954597d2e4b3324ba7b23d063a1bb1a0c62c245e9be5f78a331ba1a308:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2ZmIwOGZkYTFhY2I5NTdiNjExNmJkMzc4MTFhMWZlNDFhMDE2MTFjMDYzMWVkYmY3ODZkNjg4OWEyN2E1NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlYjM1ODcyMjNmNzI3YTQ1ZjhhODM0ZGQ5MGQ0ZWIyNDJmYzlkYjlkOTY3MTY2MGE1ODUxODdiZDQ1ZGJjYjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhYjdiYWI0ZTU1ZThmOWRlYzdiOWM0ZTM3MmU0NTBlMmQ1OGFjZWQzYTQ5YmFjODhkZGE5YzVhZDMyZmJiNjgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY3NjllNTg2OGRhNjhhODIyMDhjMGYwYmQyOWY0NjQ3ODRiMDc3MGQ2ZjExMmFlMzNiZmVmMWQzNTQ3ZTcwNzUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_feb503ef33b5412ea041ccd66dc3db93",
+      "statement": "StereoBands per-band width-tilt rows exist for Small Drum Room (uniform 0.969), Deep Blue Day {0.95, 0.95, 0.77} (mono-ish highs per factory intent), Black Hole {0.901 ×3}, and Bright Hall {0.969 ×3}; the three latter rows were added 2026-12-09.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studioreverb/engine/VoicingTables.hpp#L843-L873",
+          "version": "repo-lines-v1:sha256:d252de85ebdcf68f951018254b8fd1e5d7dbc017befca7dd8d1b6f2d757bc040:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3ODllNDUxODc3NDMxY2NlZGRmYmM4Zjc1MjZiNGU0ZWFiYjFmZWVhY2E1MDFmMzZjOGZiNzEyMjViNjViODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyNThlM2ZmNWE3NGRmYzU5OWI3ZTNiYWU2OTU3MjMwZWViMWUyMTY2MDQzY2ViYjdmZThkM2RiMWZhZmVlZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjYTIxODE3ZDBiNjcxNmQ1YjVhYjJlZjg1Mzk5OTNlN2U1YTc4MjkzNzY5OTU2ZThkNjA5ZTlhN2U0YTYyNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFhYjk1NmQyNmYzNmU0ZTkwYTA4YmExNjFjMjBjY2FhYWIzYzlmYjdlOGRhZTIxNWQ3MjUwMzUyYjk0MDUxYTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2c6e292a63e5449c81ff4e62a72de75b",
+      "statement": "Voice-0 modulation seeds are single-sourced in ChainBlock.h helpers srverbVoice0ModRate01()/srverbVoice0ModDepth01(); UI ChainState mirrors and BlockRow forward to them (replacing hardcoded 0.25/0.4 literals), while DSP state deliberately does not persist modRate/modDepth and re-seeds from the voice on restore.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L254-L272",
+          "version": "repo-lines-v1:sha256:1f38faa606f2e2fcc5f023d223aa7a8da52d97e5d2ab967556a8cc9d2d4fe9c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlYTczNTQ5NTFmYjhkOGIwMDI0NWQ3N2M3OTVlYzkzZDI1ZmNmYmMzMzcxN2VkNjE3YTZlMWY1ZTgxMjAwMzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTgwZTk2NGY4M2E0NzNmNDNkNDQzODQ2Mjk0OWQ2OGI1NjAwZmRhNzg3ZjE2Mzc0NWQwMGRlODljYmYzNmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2NzZkMzgxZGVkYTIyY2UzNDU5ZDEzN2EzNzMwNGJjMTc4ZjJhNmU4YmEyZmMwYTQ1OTQ0YjRiMTM2OTlmZDMifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L14-L19",
+          "version": "repo-lines-v1:sha256:f631915a790ab1ff3fa3bba8fd6fbb15a9bde49607e5f9c093d9f8ada51f6926:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRkMGMzM2RhOWNiMjVjYjg3NzVhMTFlYTJmZmQ2ODg0OTQ4YjFlZDk2NWY2NzFjNjU4YzM4YWZiYTVkMGE3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NhNzk1MDNiZDIyZTBhYmU1OGU4ZGM3NmY1YTg2NjhlMDU5NzZjMmU5OTRiM2FjZjExMTYyZTk1YWYwNDllMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTNlMDk1Y2I1MDhmNWIyOTdiOTliMmUyYjlhZGJlNzVlOTEyMTgyMGI3OTU0MDNmZmJiZGJhYjc5NzlhNTMyNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzdmMWQ2ZDQ3MDRkODY2YWY1NTUxOGUwN2Y2M2M0NDAwNjMyZThkN2FmMjM5ZjE5OGJjYzAyM2Y5NWU5MjU3YSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-10T00:44:01.740Z"
   }
 }
