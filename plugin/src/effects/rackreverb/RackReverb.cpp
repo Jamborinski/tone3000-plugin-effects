@@ -317,8 +317,9 @@ static constexpr int kMaxEngineBlock = 8192;
 // UPSTREAM: kModeInputScale pre-scales each mode's INPUT before the engine,
 // so the engine's own saturateWet bound (audit A4: +-2.0 knee, +-2.5
 // asymptote) acts on the level-matched signal, this table keeps only a
-// small residual (max x2), and postGainBound (below) is the wrapper-level
-// safety knee for whatever still exceeds the ceiling.
+// small residual (max x3 since fix S2; x2 at C4 introduction), and
+// postGainBound (below) is the wrapper-level safety knee for whatever still
+// exceeds the ceiling.
 //
 // Split algebra: in the engine's linear regime -- the tail-window RMS pin
 // lives ~34 dB below the A4 knee -- scale x residual reproduces the old
@@ -332,73 +333,87 @@ static constexpr int kMaxEngineBlock = 8192;
 //     tanh metallic drive is LEVEL-DEPENDENT, so a pre-scale on springs
 //     would shift both character and RMS off the law -- measured
 //     +0.34/+0.42 dB under a uniform s=G/2 split before this refinement).
-//   - G_old > 2 (9 modes: 0,1,2,8,10,15,16,19,20): s = G_old/2, g = 2.0
-//     -- the minimum-engine-heat split within the x2 target (the engine
-//     runs as cool as the constraint allows, so normal renders stay inside
-//     its linear region; the only knee touch at the house probe is Room's
-//     burst crest, 0.012 dB of A4-sanctioned saturation (engine 2.129 ->
-//     2.126 at the crest) -- and Room's burst transient is
-//     postGainBound-bounded anyway; see
-//     PostGainPeakWithinBound). The 24-bit quantizer grid is absolute, so
-//     these modes' renders shift by ~1 ulp; on the vint 12-bit path the
-//     quantization floor moves with the (hotter) engine level -- deliberate,
-//     documented retune, C1 precedent.
+//   - G_old > 2 (9 modes: 0,1,2,8,10,15,16,19,20): s = G_old/3, g = 3.0
+//     -- fix S2 (2026-12-10) COOLED this split from C4's s = G_old/2,
+//     g = 2.0. Measured culprit: at g = 2 the input pre-scale still drove
+//     the comb feedback path into its +-4 zeroing clamp (CombFilter in
+//     reverbbuffer.h) at normal input levels -- Plate at -6 dBFS RMS: 4293
+//     clamp events per 2 s render, 3rd harmonic -14.9 dB, 1 kHz fundamental
+//     compressed 8.9 dB (f1 0.066 vs the linear-regime 0.182); Rich Plate
+//     at 0 dBFS: H3 -27.4 dB. That is the user-heard "weighty dry sound"
+//     core. At g = 3 (s = G_old/3): Plate -6 dBFS clamp events 4293 -> 8,
+//     H3 -28.5 dB (+13.6), f1 recovers to 0.173 (~linear), crest +0.7 dB;
+//     Rich Plate 0 dBFS H3 +20 dB; 140 Plate 0 dBFS H3 -18.5 -> -91 (fully
+//     clean); Room 0 dBFS spectral centroid 690 -> 1803 Hz (the clamp
+//     darkening removed). The split algebra is unchanged -- s x g == G_old
+//     to <1e-6 relative -- so the RMS law holds BY CONSTRUCTION and the
+//     linear-regime renders (the house-probe tests) stay bit-identical;
+//     only the hot-input nonlinearity moves. Bound engagement DROPS with
+//     the cooling (cleaner engine -> fewer post-trim knee touches: Plate
+//     at 0 dBFS 55034 -> 39765 samples). The 24-bit quantizer grid is
+//     absolute, so these modes' hot renders shift by ~1 ulp; on the vint
+//     12-bit path the quantization floor moves with the (cooler) engine
+//     level -- deliberate, documented retune, C1 precedent. The remaining
+//     crest/level squash at hot inputs is postGainBound's +-1.5 ceiling
+//     convention -- a PRODUCT decision, deliberately NOT changed here (see
+//     the bound comment and the fix-S2 measurement table in the commit).
 //
 // Applied in process() post M/S width fold, pre return, per-sample through
 // the B4 glide (see there). The bit-identity A/B engine renders are direct
 // processStereo calls -- untouched by the wrapper split.
 static constexpr float kModeGain[21] = {
-    2.0f,      // 0  Room            (G_old 8.361419 = 4.1807094 x 2, s-group)
-    2.0f,      // 1  Plate           (+5.0 nudge; G_old 5.976130 = 2.9880650 x 2)
-    2.0f,      // 2  Chamber         (G_old 5.643325 = 2.8216624 x 2, s-group)
+    3.0f,      // 0  Room            (G_old 8.361419 = 2.7871396 x 3, s-group)
+    3.0f,      // 1  Plate           (+5.0 nudge; G_old 5.976130 = 1.9920433 x 3)
+    3.0f,      // 2  Chamber         (G_old 5.643325 = 1.8811083 x 3, s-group)
     1.773802f, // 3  Cathedral       (s = 1.0 group: residual == G_old)
     1.675978f, // 4  Ambient         (s = 1.0 group)
     1.875988f, // 5  Hall            (s = 1.0 group)
     1.525738f, // 6  Spring          (s = 1.0 group -- tanh drive preserved)
     0.593971f, // 7  Modal Plate     (-5.0 nudge; s = 1.0 group)
-    2.0f,      // 8  Warm Plate      (+5.0 nudge; G_old 4.107712 = 2.0538559 x 2)
+    3.0f,      // 8  Warm Plate      (+5.0 nudge; G_old 4.107712 = 1.3692373 x 3)
     1.181422f, // 9  Rich Chamber    (s = 1.0 group)
-    2.0f,      // 10 Concert Hall    (G_old 3.040745 = 1.5203725 x 2, s-group)
+    3.0f,      // 10 Concert Hall    (G_old 3.040745 = 1.0135817 x 3, s-group)
     0.942465f, // 11 Lush Plate      (s = 1.0 group)
     0.564417f, // 12 Cathedral Space (s = 1.0 group)
     1.912789f, // 13 Deep Ambience   (s = 1.0 group)
     1.391474f, // 14 B15 Spring      (s = 1.0 group -- tanh drive preserved)
-    2.0f,      // 15 Small Room      (G_old 3.974843 = 1.9874215 x 2, s-group)
-    2.0f,      // 16 Rich Plate      (G_old 2.610808 = 1.3054039 x 2, s-group)
+    3.0f,      // 15 Small Room      (G_old 3.974843 = 1.3249477 x 3, s-group)
+    3.0f,      // 16 Rich Plate      (G_old 2.610808 = 0.8702693 x 3, s-group)
     1.488607f, // 17 Ocean Hall      (s = 1.0 group)
     1.037099f, // 18 Large Hall      (s = 1.0 group)
-    2.0f,      // 19 Medium Hall     (G_old 2.306588 = 1.1532940 x 2, s-group)
-    2.0f,      // 20 140 Plate       (+2.5 nudge; G_old 2.958864 = 1.4794320 x 2)
+    3.0f,      // 19 Medium Hall     (G_old 2.306588 = 0.7688627 x 3, s-group)
+    3.0f,      // 20 140 Plate       (+2.5 nudge; G_old 2.958864 = 0.9862880 x 3)
 };
 
 // Audit C4: the per-mode INPUT pre-scale -- the level-match half that moved
 // out of kModeGain (see the two-group split above). Applied per-sample in
 // process() into inScratch_ BEFORE the engine, through the same B4 glide and
 // arm-snap as the residual trim, so the two halves always land together.
-// The 7-decimal literals reproduce the exact G_old/2 float split to <1e-6
-// relative; the s = 1.0 entries are the untouched-engine group.
+// The 7-decimal literals reproduce the exact G_old/g float split to <1e-6
+// relative (g = 3 on the s-group since fix S2, g = 1 elsewhere); the
+// s = 1.0 entries are the untouched-engine group.
 static constexpr float kModeInputScale[21] = {
-    4.1807094f, // 0  Room
-    2.9880650f, // 1  Plate
-    2.8216624f, // 2  Chamber
+    2.7871396f, // 0  Room
+    1.9920433f, // 1  Plate
+    1.8811083f, // 2  Chamber
     1.0f,       // 3  Cathedral
     1.0f,       // 4  Ambient
     1.0f,       // 5  Hall
     1.0f,       // 6  Spring
     1.0f,       // 7  Modal Plate
-    2.0538559f, // 8  Warm Plate
+    1.3692373f, // 8  Warm Plate
     1.0f,       // 9  Rich Chamber
-    1.5203725f, // 10 Concert Hall
+    1.0135817f, // 10 Concert Hall
     1.0f,       // 11 Lush Plate
     1.0f,       // 12 Cathedral Space
     1.0f,       // 13 Deep Ambience
     1.0f,       // 14 B15 Spring
-    1.9874215f, // 15 Small Room
-    1.3054039f, // 16 Rich Plate
+    1.3249477f, // 15 Small Room
+    0.8702693f, // 16 Rich Plate
     1.0f,       // 17 Ocean Hall
     1.0f,       // 18 Large Hall
-    1.1532940f, // 19 Medium Hall
-    1.4794320f, // 20 140 Plate
+    0.7688627f, // 19 Medium Hall
+    0.9862880f, // 20 140 Plate
 };
 
 // Audit C4: the wrapper-level post-gain SAFETY bound -- the house saturateWet

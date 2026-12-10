@@ -3583,6 +3583,77 @@ TEST(RackReverb, MonoReinjectGatePinsImage) {
   }
 }
 
+TEST(RackReverb, CoreWeightStayHarmonicClean) {
+  // fix S2 regression guard -- the user-heard "weighty dry sound, off, not
+  // well blended". C4 (e7f682a3) pre-scaled mode inputs (up to x4.18 Room)
+  // and left an x2 residual, driving the comb feedback path into its +-4
+  // ZEROING clamp (CombFilter in reverbbuffer.h) at normal input levels.
+  // Measured (1 kHz MIRROR sustain at the level, wrapper level, Hann
+  // Goertzel H3/f1, ch0 from 100 ms; the mirror stimulus makes the S1 gate
+  // value-neutral, so this guard sees the engine/bound chain only):
+  //   mode 1  Plate       @ -6 dBFS RMS: -14.9 dB pre-fix -- 4293 clamp
+  //              events per 2 s render, f1 compressed to 0.066 vs the
+  //              linear-regime 0.182 (8.9 dB of fundamental gone)
+  //   mode 16 Rich Plate  @  0 dBFS RMS: -27.4 dB pre-fix (2431 events)
+  //   mode 20 140 Plate   @  0 dBFS RMS: -18.5 dB pre-fix (the bound knee,
+  //              not the engine -- 140 Plate's s-scale kept it linear below)
+  // fix S2 cooling (s = G_old/3, g = 3.0 on the 9-mode s-group; the split
+  // algebra s*g == G_old is unchanged, so the RMS law and every linear-
+  // regime render stay bit-identical). This guard's own measured values at
+  // the committed state (S1 hybrid feeds + S2 cooling): -79.9 / -62.7 /
+  // -72.5 dB -- mode 1 (no tank; its mirror ch0 render is bit-identical
+  // between the S1 feed forms) lands near the pre-C1 baseline -82.0.
+  // Mechanism numbers (clamp events 4293->8 and 2431->0, Plate 0 dBFS
+  // postGainBound touches 55034->39765) are in the phase-2 table at the
+  // RackReverb.cpp kModeGain comment.
+  // Thresholds sit between the fix and pre-fix values. EXCLUDED on purpose:
+  // mode 1 @ 0 dBFS and every Room row -- at full scale the postGainBound
+  // +-1.5 ceiling convention dominates H3 (Room's bound knee alone generates
+  // -24.7 dB H3 at -12 dBFS where the engine is clean), and that convention
+  // is a pending PRODUCT decision (see the RackReverb.cpp kModeGain comment);
+  // a guard there would pin the convention, not the engine. Pre-C1 baseline
+  // reference: -82.0 / -26.1 / -91.0 dB (mode 16's baseline value is
+  // engine-heat saturation in the unbounded era -- peaks ran to +15 dBFS --
+  // not a target state; the threshold pins the post-C4 bounded product).
+  struct Row { int mode; double levelRms; double maxH3Db; };
+  static const Row kRows[] = {
+      {1, 0.5, -24.0}, {16, 1.0, -35.0}, {20, 1.0, -60.0},
+  };
+  constexpr int kThdLen = 96000, kSkip = 4800;  // skip the 100 ms glide
+  for (const auto& row : kRows) {
+    RackReverb reverb;
+    reverb.prepare(kFs);
+    reverb.setDitherSeed(7);
+    RackReverb::Params p;
+    p.mode = row.mode;
+    const auto p9 = RackReverb::presetForMode(row.mode);
+    p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+    p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+    p.width = 0.5;  // native stereo: the fold is a no-op, mirror in -> mid out
+    reverb.setParams(p);
+    juce::AudioBuffer<float> buf(2, kThdLen);
+    const double amp = row.levelRms * std::sqrt(2.0);
+    float* c0 = buf.getWritePointer(0);
+    float* c1 = buf.getWritePointer(1);
+    for (int i = 0; i < kThdLen; ++i) {
+      const float s =
+          static_cast<float>(amp * std::sin(2.0 * kPi * 1000.0 * i / kFs));
+      c0[i] = s;
+      c1[i] = s;
+    }
+    reverb.process(buf);
+    const double f1 =
+        goertzelPower(c0 + kSkip, static_cast<size_t>(kThdLen - kSkip), 1000.0);
+    const double f3 =
+        goertzelPower(c0 + kSkip, static_cast<size_t>(kThdLen - kSkip), 3000.0);
+    const double h3 = db(f3 / std::max(f1, 1e-30));
+    EXPECT_LE(h3, row.maxH3Db)
+        << "mode " << row.mode << " @ " << row.levelRms << " RMS 1 kHz: H3 "
+        << h3 << " dB above the " << row.maxH3Db << " dB floor -- the comb "
+        << "feedback clamp is re-engaging (weighty core)";
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Early-field isolation helper for the C3 guard: renders with p.late = 0 (all
 // late stages sum into lateL/lateR before the curLate multiply --
@@ -3937,16 +4008,20 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
     double rate;
     bool mono;
     void (*tweak)(RackReverb::Params&);
-    uint64_t hash;  // re-recorded at fix S1 (this commit): the comb-mirror
-                    // render moves off the post-C1 baseline BY DESIGN (the
-                    // tank path stays bit-identical -- PlateT60Swell); the
-                    // old->new table is in the commit message
+    uint64_t hash;  // re-recorded at fix S1: the comb-mirror render moves
+                    // off the post-C1 baseline BY DESIGN (the tank path
+                    // stays bit-identical -- PlateT60Swell). v3-mode0-room
+                    // re-recorded at fix S2: the s-group cooling moves
+                    // Room's hot render (the only s-group variant here;
+                    // the 8 untouched-group variants survive S2
+                    // bit-identically -- product invariant verified).
+                    // Old->new tables are in the respective commit messages
   };
   const Case cases[] = {
       {"v0-default-48k-stereo", 48000.0, false, nullptr, 0x478e2e4687eee14cull},
       {"v1-noise1", 48000.0, false, tweakNoise, 0x315c619efdf7807cull},
       {"v2-vint1", 48000.0, false, tweakVint, 0x32afe7844b0ec643ull},
-      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x60f6bb89308e53faull},
+      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x65f8bcd866534234ull},
       {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xfbf483a7e262b5faull},
       {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0xad6f16d0c472ec82ull},
       {"v6-default-44k1", 44100.0, false, nullptr, 0xa080559ab71bcff3ull},
