@@ -25,7 +25,7 @@
  *   3  Gold Plate            16 80s Gated            23 Nonlinear Huge
  *   4  Surf '63 Spring       17 Reverse Taps
  *   5  Bright Hall           18 Black Hole
- *   6  Hall                  19 Deep Blue Day
+ *   6  Hall                  19 Afterglow
  *   7  Cathedral
  *   8  78 Digital
  *   9  79 Chamber

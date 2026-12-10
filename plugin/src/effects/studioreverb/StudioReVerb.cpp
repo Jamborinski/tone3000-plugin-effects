@@ -13,15 +13,24 @@
 namespace {
 // Mode -> voice name, in the order of srverb::factoryVoices() (the 20 shared
 // factory rows with their own-engine reassignments, then the 4 nonlinear
-// burst voices). Kept as names so a voice table change in the engine updates
-// both sides of the mapping. Display names only: the factory rows' preset
-// keys stay as the engine spells them (index 2 is the "Drum Plate" row).
+// burst voices). Hardcoded display array, deliberately decoupled from the
+// factory-row keys: the renames in d9cf1c08/87fdd89b were display-only, and
+// a rename in the engine's voice table does NOT propagate here — both sides
+// must be edited together. The factory rows' preset keys stay as the engine
+// spells them (index 2 is the "Drum Plate" row).
+// Numeric-name provenance: "78 Digital" is the voice modelled from the 224,
+// named for the unit's 1978 release year (the row's former display name was
+// "Blade Runner 224", scrubbed in d9cf1c08). "79 Chamber"'s number predates
+// the display-name cleanup; its provenance is undocumented.
+// Mode 19's display name was renamed from "Deep Blue Day" (IP-scrub
+// consistency with the d9cf1c08 Blade Runner scrub); the factory-row key
+// "Deep Blue Day" is unchanged (save-compat).
 constexpr char kVoiceNames[24][24] = {
     "Plate",               "Vintage Plate",     "Dark Plate",          "Gold Plate",
     "Surf '63 Spring",     "Bright Hall",         "Hall",              "Cathedral",
     "78 Digital",            "79 Chamber",          "Large Chamber",       "Small Room",
     "Medium Room",         "Live Room",           "Tiled Room",          "Ambience",
-    "80s Gated",           "Reverse Taps",        "Black Hole",          "Deep Blue Day",
+    "80s Gated",           "Reverse Taps",        "Black Hole",          "Afterglow",
     "Nonlinear Small",     "Nonlinear Medium",    "Nonlinear Large",     "Nonlinear Huge",
 };
 static_assert(std::size(kVoiceNames) == 24);

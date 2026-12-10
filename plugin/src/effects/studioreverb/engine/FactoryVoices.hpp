@@ -10,13 +10,26 @@
 // include of FactoryPresets.h.
 class SharedReverbEngine;
 
-// Factory presets — 16 voicings.
-// `algorithm` is the engine index (0..14) — AlgorithmConfig.h getAlgorithmConfig() /
-// kEngines[] is the single source of truth (this list drifts; the table does not).
-// Current engines (2026): 0 Plate (Dattorro), 1 Vintage Plate (DattorroPlateVintage),
+// Factory presets — 24 Studio Reverb voicings: the 20 shared rows below plus
+// the 4 own Nonlinear burst rows (PresetCalibration.hpp ownFactoryPresets()).
+// `algorithm` is the engine index — AlgorithmConfig.h getAlgorithmConfig() /
+// kEngines[] is the source of truth for the 16 shared slots (this list drifts;
+// the table does not). Studio Reverb's own engines (Algorithms.hpp):
+// 16 NonLinBurst, 17 Room, 18 Chamber, 19 Vintage Plate (SectionReverb
+// models); 15 ParallelMultiband completes the shared table.
+// Shared engines (2026): 0 Plate (Dattorro), 1 Vintage Plate (DattorroPlateVintage),
 // 2 SixAPTank, 3 QuadTank, 4 FDN, 5 Spring, 6 NonLinear, 7 Shimmer, 8 VintageTank,
-// 9 Reverse Room (VelvetTail), 10 AccurateHall, 11 SparseField, 12 (hidden),
-// 13 Tiled Room (composite), 14 DenseHall. Some indices are hidden (visible=false).
+// 9 ReverseRoom, 10 AccurateHall, 11 SparseField, 12 AccurateHall32 (hidden),
+// 13 Tiled Room (composite), 14 DenseHall, 15 ParallelMultiband. Some indices
+// are hidden (visible=false).
+// Unreachable from Studio Reverb's 24 modes (the slots stay — the legacy
+// engine path and saved-state fallback still reference them): 1 and 9 appear
+// as raw row fields but kOwnEngineByName remaps those voices to own engines
+// 19/17 in Studio Reverb; 8 and 12 were removed as engine members 2026-06-13
+// (saved sessions on those indices fall back to AccurateHall);
+// 11 standalone has no rows (the sparse-field component lives inside the
+// TiledRoom/DenseHall/PMB composites); 2 and 4 have no rows (the FDN
+// machinery lives on inside AccurateHall).
 //
 // IMPORTANT: presets are grouped CONTIGUOUSLY by category — the editor's
 // dropdown adds a section heading whenever the category changes, so any
@@ -970,8 +983,11 @@ inline const std::vector<FactoryPreset>& getFactoryPresets()
           /* mono */ 20.0f, /* mid */ 0.56053f, /* highX */ 5417.19f, /* sat */ 0.08377f,  // re-derived post Decay-calibration (honest Decay 4.82 s; was 22->24 fails)
           /* hiCutShelfGainDb */ -23.5f },
         // ── Large Chamber ──────────────────────────────────────────────────
-        // 2026-06-13: 2nd chamber on the DenseHall engine (the 79 Vocal Chamber
-        // is QuadTank, with coupling limits + a long 5.3 s tail). Voiced toward
+        // 2026-06-13: 2nd chamber. The raw row field is DenseHall (14, what the
+        // legacy engine path plays), but Studio Reverb remaps this row to its
+        // own SectionReverb Chamber model (algo 18, kOwnEngineByName —
+        // PresetCalibration.hpp): a different modal engine from the dark
+        // vintage QuadTank 79 Vocal Chamber. Voiced toward
         // a large-chamber target: RT60 ~3.7 s, centroid ~2330 Hz,
         // dense (kurtosis ~10). Modern, smooth, bright chamber to complement the
         // dark vintage QuadTank one. ER via kCompositeERByName.
@@ -1178,36 +1194,15 @@ inline const std::vector<FactoryPreset>& getFactoryPresets()
           0.30f, 0.00f, 0.00f, 20.0f, 14406.948f, 1.14f, false, -2.59f,  // diffusion 0.30 = 150ms hold; hi_cut 9000 = bright plate
           /* mono */ 100.0f, /* mid */ 0.869f, /* highX */ 5198.011f, /* sat */ 0.34f, /* hiCutShelfGainDb */ -5.719f },  // mid 0.72 = ~-32dB threshold; sat 0.34 = the heavy 80s compression grit
         // ── Reverse Taps ─────────────────────────────────────────────────────────────────
-        // Engine: NonLinear (algo 5) in REVERSE mode (diffusion 0.33-0.66
-        // selects the reverse envelope). Inverse algorithm — energy SWELLS UPWARD before
-        // a hard cutoff.
-        //   RT60 0.95 s (gate window length)   bass_mult 1.01 (flat)
-        //   centroid 50ms 4.1 kHz   centroid 1s 1.7 kHz (darkens dramatically)
-        //   shape: REVERSE — peak energy at end of window
-        //   predelay 189 ms in the IR (the swell start) — but our preset's
-        //   predelay slot is for the small offset before the reverse build
-        //   begins; the engine handles the swell shape itself.
-        //   LR correlation -0.21 (slightly anti-correlated for stereo width)
-        // Most ambient of the gated presets — long swell + long fade.
-        // v7: REAL hall + gate. The most ambient of the gated presets —
-        // long hall + slow attack + max hold + long release = a swelling
-        // wash that fades naturally rather than a hard cliff.
-        //   HALL: decay 3.0 s, size 0.85, bass 1.0, treble 0.70
-        //   GATE: threshold -32 dB (mid 0.75), attack 25 ms (mod_depth 0.49),
-        //         hold 500 ms (diffusion 1.0, max), release 1500 ms (mod_rate 7.52)
-        //
-        // Tuned 2026-05-31 (54→34 fails). The prior "SHIP AS-IS
-        // engine ceiling at 54" verdict was PREMATURE: ~20 of those fails were
-        // the gate closing too early/hard (tail_t60 -86%, body -22dB, boom
-        // window dead-silent, decay bands -80%), all tunable. The fix was a long
-        // gate release — but the optimizer's Mod Rate axis (= NonLinear release)
-        // was capped at 3.0 (a reverb-LFO ceiling); lifting it to the APVTS max
-        // 10.0 let release land 9.70, with longer decay (18.8s) + max hold (0.93
-        // diffusion) extending the tail to match. The remaining 34 ARE structural
-        // to a tap-based gate vs a smooth backwards-convolution:
-        // env_p2p +60 (hard gate cliff), comb ripple +9..+17 (discrete taps), no
-        // tail chorus (mod-freq -85%), and a low/high T60 tilt that couples
-        // against those. Verified: a 250-trial warm-started re-sweep beat 34 by 0.
+        // Current chain: the raw row field is 9 (legacy ReverseRoom, kept for
+        // the legacy engine path), but Studio Reverb remaps this row via
+        // kOwnEngineByName (PresetCalibration.hpp) to its own SectionReverb
+        // Room model (algo 17) with reverse=1 (reverseTapsSectionConfig(),
+        // VoicingTables.hpp) — an inverse algorithm: energy SWELLS UPWARD
+        // before a hard cutoff, peak at the end of the window.
+        // Formerly served by the legacy NonLinear engine's REVERSE mode, then
+        // the 2026-06-17 gated-reverse ReverseRoom fork; the inline notes on
+        // the row below carry that tuning history.
         { "Reverse Taps",         "Rooms",
           9,  1.00f, false, 94.4f, 0,   // 2026-07-04 predelay 102->94.4: first-arrival gate (DV was +7.7 ms late vs the target reverse).          // engine 9 = ReverseRoom; predelay 102ms = target's pre-onset silence (gated-reverse 2026-06-17)
           0.11f, 0.59f, 0.13950f, 2.28741f, 1.32f, 0.61f,  451.0f,

@@ -17,7 +17,9 @@ enum class EngineType : int
     Dattorro          = 0,  // 2-AP cross-coupled plate (Dattorro 1997).
     DattorroVintage   = 1,  // Dattorro tank + fixed post-EQ for a vintage plate character (DattorroPlateVintage wrapper).
     SixAPTank         = 2,  // 6-AP density cascade tank (lush halls, dense ambience).
-    QuadTank          = 3,  // 4 cross-coupled tanks, 48 taps, no modulation.
+    QuadTank          = 3,  // 4 cross-coupled tanks, 48 taps. Modulated: per-tank random-walk LFOs
+                            // (3 per tank: AP1 modulation + delay1/delay2 read taps, distinct seeds,
+                            // per-tank rate detune), sub-audio density-AP jitter, wet-output stereo chorus.
     FDN               = 4,  // 16-channel Hadamard feedback delay network.
     Spring            = 5,  // Classic 3-spring tank with dispersion-AP chirp.
     NonLinear         = 6,  // Classic nonlinear-program-style 64-tap feed-forward TDL with envelope shapes.
