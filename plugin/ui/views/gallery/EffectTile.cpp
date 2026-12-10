@@ -1091,7 +1091,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "studioreverb") {
-    // 24-voice modelled studio reverb (see StudioReverb.h). The mode combo
+    // 25-voice modelled studio reverb (see StudioReverb.h). The mode combo
     // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
     // Diffuse/LoCut/HiCut/Tone/Width/ModRate/ModDepth/Duck) are the strip face.
     for (int m = 0; m < StudioReverb::kNumModes; ++m)
@@ -1106,7 +1106,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.studioReverbMode = m;
       }
     };
-    modeCombo_.setHelpText("Studio Reverb voice (24 modelled voices)");
+    modeCombo_.setHelpText("Studio Reverb voice (25 modelled voices)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     // Tight/Normal/Lush: the space-size selector beside the mode selector.
@@ -2580,7 +2580,7 @@ void EffectTile::resized() {
     if (grMeter_ != nullptr)
       grMeter_->setBounds(4, 44, W - 14 - 120 - 10 - 4, 26);
   } else if (studioReverb && !compact_) {
-    // Single-column voice selector (24 voices, like the other effects) + the
+    // Single-column voice selector (25 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
     // selector, the user's call).
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);

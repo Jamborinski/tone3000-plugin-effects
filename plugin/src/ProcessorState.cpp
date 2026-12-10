@@ -481,7 +481,7 @@ blockState.setProperty("bbdChorusClean", block.bbdChorusClean, nullptr);
       blockState.setProperty("rackReverbModRate", block.rackReverbModRate, nullptr);
       blockState.setProperty("rackReverbModDepth", block.rackReverbModDepth, nullptr);
       blockState.setProperty("rackReverbVint", block.rackReverbVint, nullptr);
-      // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
+      // StudioReverb (EffectKind::StudioReverb): the 25-voice selector + the
       // 9 user knobs round-trip. modRate/modDepth are deliberately NOT
       // persisted: the mod is the voice's built-in, and the restore path
       // re-seeds it from the restored mode (studioReverbSeedVoiceMod), so a
@@ -1061,7 +1061,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
       // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
       block.rackReverbVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbVint", 0.0)));
-      // StudioReverb (EffectKind::StudioReverb): the 24-voice selector + the
+      // StudioReverb (EffectKind::StudioReverb): the 25-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/
       // modDepth are re-seeded from the restored mode below, not read here.

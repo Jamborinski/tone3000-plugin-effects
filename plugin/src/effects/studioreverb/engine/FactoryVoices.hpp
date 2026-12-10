@@ -10,8 +10,9 @@
 // include of FactoryPresets.h.
 class SharedReverbEngine;
 
-// Factory presets — 24 Studio Reverb voicings: the 20 shared rows below plus
-// the 4 own Nonlinear burst rows (PresetCalibration.hpp ownFactoryPresets()).
+// Factory presets — 25 Studio Reverb voicings: the 20 shared rows below plus
+// the 5 own rows (the 4 Nonlinear burst rows and the Reverse Swell
+// gated-reverse row; PresetCalibration.hpp ownFactoryPresets()).
 // `algorithm` is the engine index — AlgorithmConfig.h getAlgorithmConfig() /
 // kEngines[] is the source of truth for the 16 shared slots (this list drifts;
 // the table does not). Studio Reverb's own engines (Algorithms.hpp):
@@ -22,10 +23,12 @@ class SharedReverbEngine;
 // 9 ReverseRoom, 10 AccurateHall, 11 SparseField, 12 AccurateHall32 (hidden),
 // 13 Tiled Room (composite), 14 DenseHall, 15 ParallelMultiband. Some indices
 // are hidden (visible=false).
-// Unreachable from Studio Reverb's 24 modes (the slots stay — the legacy
+// Unreachable from Studio Reverb's 25 modes (the slots stay — the legacy
 // engine path and saved-state fallback still reference them): 1 and 9 appear
 // as raw row fields but kOwnEngineByName remaps those voices to own engines
-// 19/17 in Studio Reverb; 8 and 12 were removed as engine members 2026-06-13
+// 19/17 in Studio Reverb — EXCEPT 9, which the own "Reverse Swell" row now
+// serves raw (the gated-reverse ReverseRoomEngine, not the remap);
+// 8 and 12 were removed as engine members 2026-06-13
 // (saved sessions on those indices fall back to AccurateHall);
 // 11 standalone has no rows (the sparse-field component lives inside the
 // TiledRoom/DenseHall/PMB composites); 2 and 4 have no rows (the FDN

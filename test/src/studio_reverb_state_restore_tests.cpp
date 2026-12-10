@@ -1,4 +1,4 @@
-// StudioReverb state restore: the 24-voice selector + the 9 user knobs
+// StudioReverb state restore: the 25-voice selector + the 9 user knobs
 // round-trip the real state format (previously only studioReverbSpace did —
 // a restored Small Room came back as a wobbling voice-0 Plate), and the
 // mod knobs re-seed from the restored voice's factory row on every load so a

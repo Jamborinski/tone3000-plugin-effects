@@ -1,4 +1,4 @@
-// StudioReverb (EffectKind::StudioReverb): the 24-voice modelled studio reverb.
+// StudioReverb (EffectKind::StudioReverb): the 25-voice modelled studio reverb.
 //
 // Pins the 3-state space selector (param "studioReverbSpace", 0 = Tight,
 // 1 = Normal the default, 2 = Lush) and the 0..1 -> DSP knob chain (the host
@@ -27,6 +27,7 @@
 
 #include "StudioReverb.h"
 #include "ParamTables.hpp"
+#include "PresetCalibration.hpp"  // srverb::factoryVoices
 #include "Processor.h"
 #include "model/ChainState.h"
 
@@ -360,4 +361,25 @@ TEST(StudioReverbVoiceTest, SmallRoomVoiceIsLive) {
   EXPECT_LT(peak, 5.0f) << "voice 11 output is pinned/hot: peak " << peak;
   EXPECT_GT(peak, 0.01f) << "voice 11 output is inaudible: peak " << peak;
   EXPECT_GT(tailPeak, 0.0005f) << "voice 11 has no wet tail: " << tailPeak;
+}
+
+TEST(StudioReverbVoiceTableTest, FactoryVoicesCoversEveryMode) {
+  // StudioReVerb.cpp indexes srverb::factoryVoices() by the mode (voices[mode])
+  // with no bounds check, so a voice row missing for any mode would be an OOB
+  // read, not a test failure. Pin the two sides together: one factory row per
+  // mode, and the appended "Reverse Swell" gated-reverse row (mode 24, the
+  // last) is the raw algo-9 ReverseRoomEngine voice -- NOT remapped by
+  // kOwnEngineByName (PresetCalibration.hpp), which is what would pull the
+  // row onto another engine.
+  ASSERT_EQ(srverb::factoryVoices().size(),
+            static_cast<size_t>(StudioReverb::kNumModes));
+  // A silent reorder of the shared rows would renumber every saved mode int;
+  // pin a mid-list row so the ordering itself is pinned, not just the size.
+  EXPECT_EQ(std::string(std::string_view(srverb::factoryVoices()[17].name)),
+            "Reverse Taps");
+  const auto& back = srverb::factoryVoices().back();
+  EXPECT_EQ(std::string(std::string_view(back.name)), "Reverse Swell");
+  EXPECT_EQ(back.algorithm, 9);
+  EXPECT_EQ(std::string(StudioReverb::modeName(StudioReverb::kNumModes - 1)),
+            "Reverse Swell");
 }

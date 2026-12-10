@@ -1,4 +1,4 @@
-// See StudioReverb.h. The 24 voices, in mode order, are the factory voice
+// See StudioReverb.h. The 25 voices, in mode order, are the factory voice
 // list from the engine's voicing tables (PresetCalibration.hpp
 // factoryVoices()); setParams() installs a voice change by pushing the
 // voice's factory row through the same plain/host/dsp range math the DAF
@@ -12,8 +12,9 @@
 
 namespace {
 // Mode -> voice name, in the order of srverb::factoryVoices() (the 20 shared
-// factory rows with their own-engine reassignments, then the 4 nonlinear
-// burst voices). Hardcoded display array, deliberately decoupled from the
+// factory rows with their own-engine reassignments, then the 5 own rows: the
+// 4 nonlinear burst voices and the Reverse Swell gated-reverse voice).
+// Hardcoded display array, deliberately decoupled from the
 // factory-row keys: the renames in d9cf1c08/87fdd89b were display-only, and
 // a rename in the engine's voice table does NOT propagate here — both sides
 // must be edited together. The factory rows' preset keys stay as the engine
@@ -25,15 +26,16 @@ namespace {
 // Mode 19's display name was renamed from "Deep Blue Day" (IP-scrub
 // consistency with the d9cf1c08 Blade Runner scrub); the factory-row key
 // "Deep Blue Day" is unchanged (save-compat).
-constexpr char kVoiceNames[24][24] = {
+constexpr char kVoiceNames[25][24] = {
     "Plate",               "Vintage Plate",     "Dark Plate",          "Gold Plate",
     "Surf '63 Spring",     "Bright Hall",         "Hall",              "Cathedral",
     "78 Digital",            "79 Chamber",          "Large Chamber",       "Small Room",
     "Medium Room",         "Live Room",           "Tiled Room",          "Ambience",
     "80s Gated",           "Reverse Taps",        "Black Hole",          "Afterglow",
     "Nonlinear Small",     "Nonlinear Medium",    "Nonlinear Large",     "Nonlinear Huge",
+    "Reverse Swell",
 };
-static_assert(std::size(kVoiceNames) == 24);
+static_assert(std::size(kVoiceNames) == 25);
 
 // Space-size tuning per space mode (0 = Tight, 1 = Normal, the default,
 // 2 = Lush). Lush is the legacy voicing, bit-identical: the same

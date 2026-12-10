@@ -59,7 +59,7 @@ const Kind kKindRackReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("rackre
 const Kind kKindStudioCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("studioCompressor"), "Studio Comp"};
 // Studio Reverb: the reverb family colour (like the spring/ocean reverbs
 // sharing the reverb colour with their own icons) with the plain reverb node
-// art -- it is a reverb, just a 24-voice modelled studio engine.
+// art -- it is a reverb, just a 25-voice modelled studio engine.
 const Kind kKindStudioReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("studioreverb"), "Studio Reverb"};
 const Kind kKindChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("chorus"), "Chorus"};
 const Kind kKindTremolo = {juce::Colour(116, 160, 245), nodeKindGlyph("tremolo"), "Trem"};

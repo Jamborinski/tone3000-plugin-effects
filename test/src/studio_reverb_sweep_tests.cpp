@@ -1,5 +1,5 @@
 // StudioReverb exhaustive per-voice knob sweep: the "nothing is dead or
-// broken" grid. For EVERY voice (mode 0..23) in ALL THREE space modes
+// broken" grid. For EVERY voice (mode 0..24) in ALL THREE space modes
 // (studioReverbSpace 0 = Tight, 1 = Normal, 2 = Lush) and EVERY one of the
 // 11 block knobs (decay, pre, size, diffusion, loCut, hiCut, tone, width,
 // modRate, modDepth, duck):

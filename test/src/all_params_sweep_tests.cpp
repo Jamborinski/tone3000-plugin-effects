@@ -144,7 +144,8 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
       {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
-      {EffectKind::StudioReverb, "studioreverb", "StudioReverb", true, "studioReverbMode", 24, 1},
+      {EffectKind::StudioReverb, "studioreverb", "StudioReverb", true, "studioReverbMode",
+       StudioReverb::kNumModes, 1},
       {EffectKind::StudioCompressor, "studioCompressor", "StudioCompressor",
        true, "studioCompressorMode", 8, 1, 48000, 1.0},
       // Uni-Mod: 1 s render (the LFO law spans 0.05..7.6 Hz; 0.25 s covers

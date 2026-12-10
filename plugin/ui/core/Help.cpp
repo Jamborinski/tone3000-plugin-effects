@@ -590,9 +590,9 @@ std::map<Key, String> buildTable() {
   t[Key::studioCompressorEqHighGain] = knobDesktop("Hi EQ", "the high-shelf gain of the post-EQ: -12..+12 dB. Noon (0 dB) = bypass.");
   t[Key::studioCompressorHighQuality] = knobDesktop("HQ", "LEGACY (superseded by the None/Stan/HQ latency cycle): the old high-quality toggle.");
   t[Key::studioCompressorLatencyMode] = knobDesktop("Latency", "the engine's latency mode: None = the zero-latency path -- the output adds no samples, at the cost of running the gain-modulation stages at the host rate; Stan (default) = near-zero anti-alias -- the Opto output stage runs its curve oversampled and the distortion runs through its local 2x stage, for a few samples per mode (11 on Opto, +7 with the distortion on); HQ = the classic oversampled path, whose true latency (73 samples Opto, 67 elsewhere at 48 kHz) is reported to the host for plug-in delay compensation. Switching rides the block switch duck (click-free).");
-  t[Key::addEffectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb: pick a voice in the mode combo and shape it with the two rows of controls (decay, pre-delay, size, diffusion, the low/high cut, tone, width, modulation, ducking).");
-  t[Key::effectStudioReverb] = knobDesktop("Studio Reverb", "a 24-voice modelled studio reverb. The mode combo (header-left, like the other effects) picks the voice; the two rows of knobs shape the decay, tone, and modulation.");
-  t[Key::studioReverbMode] = knobDesktop("Mode", "the reverb voice: one of 24 modelled studio characters. Each voice carries its own network and control response.");
+  t[Key::addEffectStudioReverb] = knobDesktop("Studio Reverb", "a 25-voice modelled studio reverb: pick a voice in the mode combo and shape it with the two rows of controls (decay, pre-delay, size, diffusion, the low/high cut, tone, width, modulation, ducking).");
+  t[Key::effectStudioReverb] = knobDesktop("Studio Reverb", "a 25-voice modelled studio reverb. The mode combo (header-left, like the other effects) picks the voice; the two rows of knobs shape the decay, tone, and modulation.");
+  t[Key::studioReverbMode] = knobDesktop("Mode", "the reverb voice: one of 25 modelled studio characters. Each voice carries its own network and control response.");
   t[Key::studioReverbDecay] = knobDesktop("Decay", "the reverb tail length: 0 = very short (small), 1 = long. The voice sets the base; this scales it.");
   t[Key::studioReverbPre] = knobDesktop("Pre", "the pre-delay: the dry gap before the reverb starts. 0 = none, 1 = the widest.");
   t[Key::studioReverbSize] = knobDesktop("Size", "the room size: 0 = small/close, 1 = large. It colours the early field and the body of the tail.");
@@ -743,7 +743,7 @@ std::map<Key, String> buildTable() {
   // kinds). New effects land in one of these categories (AddTile.cpp).
   t[Key::addEffectsCatUtility] = U("Utility: source-shaping blocks -- the Wave generator and the Volume stage.");
   t[Key::addEffectsCatDelays] = U("Delays: the classic multi-tap Delay, the 17-mode modelled Studio Delay, and the analog BBD Delay.");
-  t[Key::addEffectsCatReverb] = U("Reverb: the mode-based Rev, Spring Reverb, Ocean Reverb, the IR Conv Rev, the 6-program Retro Reverb, and the 24-voice Studio Reverb.");
+  t[Key::addEffectsCatReverb] = U("Reverb: the mode-based Rev, Spring Reverb, Ocean Reverb, the IR Conv Rev, the 6-program Retro Reverb, and the 25-voice Studio Reverb.");
   t[Key::addEffectsCatModulation] = U("Modulation: Chorus and Tremolo.");
   t[Key::addEffectsCatDynamics] = U("Dynamics: the stock Comp, the FET Comp, and the 8-mode Studio Comp.");
   t[Key::addEffectsCatDrive] = U("Drive: the 12-pedal modelled Overdrive.");

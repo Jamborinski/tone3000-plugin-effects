@@ -886,7 +886,7 @@ struct ChainBlock {
   // (see effects/studioreverb/StudioReverb.h). All params normalised 0..1
   // except mode.
   // ORDER MUST MATCH StudioReverb::Params (positional).
-  int studioReverbMode = 0;          // 0..23 (StudioReverb::kNumModes)
+  int studioReverbMode = 0;          // 0..24 (StudioReverb::kNumModes)
   double studioReverbDecay = 0.5;    // 0..1 (tail length / depth)
   double studioReverbPre = 0.2;      // 0..1 (pre-delay)
   double studioReverbSize = 0.5;     // 0..1 (room size)

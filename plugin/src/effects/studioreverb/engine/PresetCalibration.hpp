@@ -42,6 +42,20 @@ inline const std::vector<FactoryPreset>& ownFactoryPresets()
           0.36f, 0.5f, 0.0f, 0.5f, 1.0f, 1.0f, 500.0f, 0.5f, 0.0f, 0.0f, 20.0f, 20000.0f, 1.0f, false, -1.0f },
         { "Nonlinear Huge",   "Nonlinear", kNonLinAlgorithm, 1.00f, false, 0.0f, 0,
           0.46f, 0.5f, 0.0f, 0.5f, 1.0f, 1.0f, 500.0f, 0.5f, 0.0f, 0.0f, 20.0f, 20000.0f, 1.0f, false, -0.7f },
+        // The legacy gated-reverse engine (algo 9, ReverseRoomEngine) wired raw — its first
+        // Studio Reverb row: pre-onset silence (input-keyed gate) -> concave swell -> hard
+        // cliff. Decay = the VelvetTail global decay scale (setDecayTime: seconds/0.21, so
+        // 0.21 s = scale 1.0, the engine's tuned baseline over its baked per-band T60s
+        // {0.09, 0.15, 0.115, 0.145} s); Size = the velvet size scale + ER tap span
+        // (0.6 + size); Diffusion = ER tap density (16 + diffusion*112 taps over the
+        // 310 ms ramp). The gate timing (340 ms hold, 470 ms onset window, 8 ms close)
+        // and the per-band T60s are baked engine constants tuned to target — no row value
+        // re-voices them. Category "Reverse" (not "Rooms"): the own rows are appended
+        // after the shared list, and a second "Rooms" block would re-add a duplicate
+        // category header in the browser (the contiguity rule above). NOT listed in
+        // kOwnEngineByName — that remap is what would pull algo 9 away from this engine.
+        { "Reverse Swell",     "Reverse", 9, 1.00f, false, 0.0f, 0,
+          0.21f, 0.5f, 0.0f, 0.5f, 1.0f, 1.0f, 500.0f, 0.7f, 0.0f, 0.0f, 20.0f, 20000.0f, 1.0f, false, 0.0f },
     };
     return presets;
 }

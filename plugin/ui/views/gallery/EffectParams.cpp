@@ -562,7 +562,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "studioreverb")
     return {
-        // 24-voice modelled studio reverb (see StudioReverb.h). The mode
+        // 25-voice modelled studio reverb (see StudioReverb.h). The mode
         // combo (header-left, like the other effects) selects the voice;
         // these are the two rows of controls (all 0..1, percent display).
         // The Mix/In/Out trio is the base block's strip head.

@@ -281,7 +281,7 @@ struct CellState {
                           // (distortion/fuzz/overdrive face) on a mode cycle.
   int retroReverbMode = 0;  // the 22-mode vintage-verb reverb: the icon is a
                             // fixed reverb face (the mode only changes the DSP).
-  int studioReverbMode = 0;  // the 24-voice studio reverb: the icon is a fixed
+  int studioReverbMode = 0;  // the 25-voice studio reverb: the icon is a fixed
                              // reverb face (the mode only changes the DSP).
   int rackReverbMode = 0;    // the 5-preset 80s rack reverb: the icon is a fixed
                              // reverb face (the mode only changes the DSP).
@@ -3841,7 +3841,7 @@ void NodeView::openModeMenu() {
     items.push_back(makeItem(m));
   // Retro reverb: the 28 characters (6 base + 22 extended) in a 4-column
   // dropdown (7 rows); the other kinds use the default single column.
-  // Studio reverb: 24 voices -- same 4-column treatment.
+  // Studio reverb: 25 voices -- same 4-column treatment.
   if (k == "retroreverb" || k == "studioreverb")
     showStripMenu(std::move(items), anchor, 4, 130);
   else

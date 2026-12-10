@@ -9,21 +9,22 @@
 /**
  * StudioReverb: a ChainBlockType::EFFECT block (EffectKind::StudioReverb).
  *
- * A 24-voice studio reverb: one shared reverb engine (a Dattorro-style
+ * A 25-voice studio reverb: one shared reverb engine (a Dattorro-style
  * multiband network with early-field, tank and FDN stages) plus three
  * in-place own engines (a burst non-linear engine and a section reverb in
- * its room / chamber / vintage-plate models), each voice's factory tuning
- * installed from static voicing tables. The signal path per block is
+ * its room / chamber / vintage-plate models) and the legacy gated-reverse
+ * engine (algo 9, ReverseRoomEngine) wired raw to its own voice, each
+ * voice's factory tuning installed from static voicing tables. The signal path per block is
  * engine render -> early fields -> octave trim -> stereo bands -> band
  * limit -> ducker -> wet/dry mix; every coefficient is plain data, no
  * allocation in the audio path.
  *
- * The 24 voices (the mode axis, `mode`):
+ * The 25 voices (the mode axis, `mode`):
  *   0  Plate                 13 Live Room            20 Nonlinear Small
  *   1  Vintage Plate         14 Tiled Room           21 Nonlinear Medium
  *   2  Dark Plate            15 Ambience             22 Nonlinear Large
  *   3  Gold Plate            16 80s Gated            23 Nonlinear Huge
- *   4  Surf '63 Spring       17 Reverse Taps
+ *   4  Surf '63 Spring       17 Reverse Taps         24 Reverse Swell
  *   5  Bright Hall           18 Black Hole
  *   6  Hall                  19 Afterglow
  *   7  Cathedral
@@ -73,7 +74,7 @@
 class StudioReverb {
  public:
   static constexpr int kMaxChannels = 2;
-  static constexpr int kNumModes = 24;
+  static constexpr int kNumModes = 25;
   // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
   // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
   // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).
@@ -84,7 +85,7 @@ class StudioReverb {
   static const char* modeName(int index);
 
   struct Params {
-    int mode = 0;           // 0..23 (kNumModes)
+    int mode = 0;           // 0..24 (kNumModes)
     double decay = 0.5;     // 0..1 -> voice's decay range
     double pre = 0.2;       // 0..1 -> pre-delay range
     double size = 0.5;      // 0..1 -> size range
