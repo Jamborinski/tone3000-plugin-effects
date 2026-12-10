@@ -23,6 +23,26 @@ static const int NUM_PRIMES = sizeof(PRIMES) / sizeof(PRIMES[0]);
 // message for the numbers and the rejected alternative).
 static constexpr float kCombDampDelayExp = 0.25f;
 
+// tone3000 (fix S1): gated mono re-injection constants -- see the gate block
+// in processStereo. kMonoReinjectK = 1.0 feeds balanced material the pre-C1
+// mono sum (measured: Plate tail side/mid 1.3328 vs baseline 1.3329 at width
+// 1.0, corr -0.2798 == baseline; Rich Plate 1.8564 vs 1.9584 pre-fix).
+// Hard-pan renders stay bit-identical to the per-channel feed (the gate
+// closes on a silent channel); mirror renders move off the post-C1 baseline
+// BY DESIGN on the comb path (digest re-record in this commit) and stay
+// bit-identical on the tank path (deviation form -- see the gate block).
+// Retune path: the measured k-curve on Plate is k 0.35 -> 1.774, 0.5 ->
+// 1.644, 0.7 -> 1.484, 1.0 -> 1.333 side/mid, so k = 0.7 is the
+// conservative knee if the full mono character ever needs walking back --
+// the energy-balance gate keeps hard-panned image-following exact at ANY k
+// (kReinject = k * balance, balance == 0 on a silent channel).
+static constexpr float kMonoReinjectK = 1.0f;
+// One-pole coefficient on |input|: ~104 ms envelope at the 48 kHz internal
+// rate. Slow enough that the gate tracks pan POSITION, not per-sample
+// dynamics; fast enough that a panned move re-opens the per-channel feed
+// within an envelope time constant.
+static constexpr float kGateEnvelopeCoef = 0.0002f;
+
 // tone3000 (audit C2): fast log2/exp2 for the per-comb damping factors --
 // see the comb block in processStereo. Bit-trick + series forms (~10 ns per
 // call) replacing libm (~0.3 us per call in this build). Verified against
@@ -981,7 +1001,65 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         const float combInR = 0.5f * (inR + combInRPrev_);
         combInLPrev_ = inL;
         combInRPrev_ = inR;
-        
+
+        // tone3000 (fix S1): GATED mono re-injection into the per-channel
+        // comb/tank feed. Audit C1's fully-independent banks turned
+        // uncorrelated stereo into two echo machines -- the user-heard
+        // "ping-pong delay" on Plate/Rich Plate/Room+, stronger at high
+        // width (measured: Plate tail side/mid 1.97 vs pre-C1 1.33, corr
+        // -0.59 vs -0.28). Re-injecting the mono sum shares the correlated
+        // component between the banks; the energy-balance gate keeps C1's
+        // win exactly: kReinject collapses to 0 while one input channel is
+        // silent (hard-panned material keeps the per-channel feed
+        // BIT-IDENTICALLY -- HardPanLateFieldFollowsImage and the near-Nyquist
+        // average are unchanged there), and opens to kMonoReinjectK for
+        // balanced material.
+        //
+        // The two feed paths take different algebraic forms because the
+        // mirror-input identity and the ping fix cannot share one
+        // expression (measured trilemma). On mirror input (L==R) monoIn ==
+        // combInL exactly, and monoIn delayed one sample == combInR exactly
+        // (preDelayR = preDelayL + 1).
+        //   COMB -- mixture form, both banks fed the SAME monoIn. Feeding
+        //   the R bank the R-aligned (one-sample-late) source instead keeps
+        //   the mirror render bit-identical but re-opens the ping WORSE
+        //   than pre-fix (measured Plate side/mid 2.70 vs 1.97): at 48 kHz
+        //   one sample is ~half a period above ~4 kHz, so an offset
+        //   "shared" mono lands in the two banks one sample apart and
+        //   converts to side energy at HF. The comb path therefore owns the
+        //   mirror render move: k=1 restores the pre-C1 shared-feed
+        //   relationship (Plate side/mid lands on the pre-C1 baseline,
+        //   1.3328 vs 1.3329), and mirror renders of comb modes move off
+        //   the post-C1 (audit C1) baseline BY DESIGN -- absorbed by the
+        //   digest re-record in this commit (the freeze/vintage digests pin
+        //   the render, not the voice; Wave D precedent). The near-Nyquist
+        //   conditioning measured by NearNyquistCombFeedSuppressed is kept
+        //   on the L line.
+        gateEnvL_ += kGateEnvelopeCoef * (std::fabs(inL) - gateEnvL_);
+        gateEnvR_ += kGateEnvelopeCoef * (std::fabs(inR) - gateEnvR_);
+        const float gateLo = gateEnvL_ < gateEnvR_ ? gateEnvL_ : gateEnvR_;
+        const float gateHi = gateEnvL_ > gateEnvR_ ? gateEnvL_ : gateEnvR_;
+        const float gateBal = gateHi > 1e-9f ? gateLo / gateHi : 0.0f;
+        const float kReinject = kMonoReinjectK * gateBal;
+        const float combFeedL = (1.0f - kReinject) * combInL + kReinject * monoIn;
+        const float combFeedR = (1.0f - kReinject) * combInR + kReinject * monoIn;
+        //   TANK -- deviation form with the R-line-aligned source. The
+        //   deviation form is EXACT when its source equals the per-channel
+        //   feed, so on mirror input the tank sees (combInL, combInR)
+        //   bitwise: the pure-tank modes (7/11, numCombs=0) render
+        //   bit-identically to pre-S1 (PlateT60Swell pinned). That identity
+        //   is load-bearing: the figure-8 tank sloshes on identical L/R
+        //   feed -- feeding both tank sides the same monoIn measured Lush
+        //   Plate swell 1.69 -> 6.54 dB, and no tankGain restores T60
+        //   <= 2.5 with swell <= 1.85 under that feed. On uncorrelated
+        //   input the tank still shares the mono component (Rich Plate
+        //   side/mid 1.8564 vs 1.9584 pre-fix); the one-sample offset adds
+        //   a negligible HF side term (+0.012 vs an identical-mono feed).
+        const float monoInD1 = monoInPrev_;
+        monoInPrev_ = monoIn;
+        const float tankFeedL = combInL + kReinject * (monoIn - combInL);
+        const float tankFeedR = combInR + kReinject * (monoInD1 - combInR);
+
         // Early reflections: tapped delay line with stereo output.
         // tone3000 (audit C3): PER-CHANNEL feed -- the L line carries
         // combInL, the R line combInR, and each channel's tap one-poles see
@@ -1125,8 +1203,10 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             // when its inputs changed (see the combDampPre_ comment -- the
             // hot loop must stay at one indexed load per comb).
             const float combDamp = combDampPre_[c];
-            combOutL += combsL[c].process(combInL, curFb, combDamp, curHpA) * taperGain;
-            combOutR += combsR[c].process(combInR, curFb, combDamp, curHpA) * taperGain;
+            // tone3000 (fix S1): the gated re-injection feed, not the raw
+            // per-channel average (see the gate block above).
+            combOutL += combsL[c].process(combFeedL, curFb, combDamp, curHpA) * taperGain;
+            combOutR += combsR[c].process(combFeedR, curFb, combDamp, curHpA) * taperGain;
         }
         if (numCombs > 0)
         {
@@ -1218,11 +1298,16 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // per-channel late input (audit C1) -> 7-tap stereo output mixed into
         // the late sum at the gliding hallTankLevel. curTank == 0 -> the tank
         // is neither updated nor read (bit-identical; its LFOs only advance
-        // inside process()).
+        // inside process()). tone3000 (fix S1): the tank takes the gated
+        // re-injection feed in deviation form (see the gate block above) --
+        // one gate serving both feed paths; the figure-8's deliberate
+        // hard-pan crossfill is unchanged because a silent channel closes the
+        // gate to the per-channel feed (measured: Rich Plate hard-pan ratio
+        // 0.7555 == HEAD exactly).
         if (curTank > 0.0f)
         {
             float tankL = 0.0f, tankR = 0.0f;
-            hallTank_.process(combInL, combInR, tankL, tankR);
+            hallTank_.process(tankFeedL, tankFeedR, tankL, tankR);
             // tone3000 (Hall/Plate uniqueness pass B): post-tank HF shelf (on the
             // tank output only). shelfOn_ = false (gainDb 0) -> bypassed exactly
             // (tankL/R pass through unchanged, the biquad states never advance ->
@@ -1420,6 +1505,12 @@ void ReverbBuffer::reset()
     preDelayR.reset();
     combInLPrev_ = 0.0f;  // tone3000 (audit C1): per-channel feed average state
     combInRPrev_ = 0.0f;
+    gateEnvL_ = 0.0f;  // tone3000 (fix S1): mono re-injection gate envelopes --
+    gateEnvR_ = 0.0f;  // cleared like all state so a mid-lifecycle reset
+                       // (bypass/preset/rate) restarts cold, matching a fresh
+                       // construction bit-for-bit.
+    monoInPrev_ = 0.0f;  // tone3000 (fix S1): the R-line-aligned tank
+                         // re-injection source (monoIn delayed one sample).
     cachedRatioBaseSamp_ = -1;  // tone3000 (audit C2): force r_c recompute
     cachedRatioNumCombs_ = -1;
     cachedDampFloor_ = 0.0f;    // tone3000 (audit C2): 0.0f never matches the

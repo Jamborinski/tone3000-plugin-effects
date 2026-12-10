@@ -28,7 +28,6 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -3383,6 +3382,208 @@ TEST(RackReverb, NearNyquistCombFeedSuppressed) {
 }
 
 // ---------------------------------------------------------------------------
+// fix S1/S2 regression guards (the user-heard pair, 2026-12-10): the missing
+// UNCORRELATED-STEREO stimulus class and the late-field/core guards that
+// would have caught the two shipped regressions.
+//
+// WHY THIS STIMULUS CLASS EXISTS: every calibration stimulus in this suite is
+// L==R mono-correlated (makeProbe, makeSustainedPink), so no guard could see
+// (a) C1 (2d18439b): the per-channel comb/tank banks became fully independent
+// echo machines on uncorrelated stereo -- the user-heard "ping-pongy delay
+// sound", stronger at higher width; or (b) C4 (e7f682a3): the input pre-scale
+// + x2 residual drove the comb feedback path into its +-4 zeroing clamp at
+// normal levels -- the user-heard "weighty dry sound". makeStereoProbe is the
+// missing class: two INDEPENDENT Kellet pink channels (L seed 42 -- the same
+// generator and seed as makeProbe, R seed 1337), each RMS-normalized to 0.25
+// over the full render and burst-gated to kBurstLen -- the same signal the
+// measurement harness that calibrated the thresholds below rendered.
+namespace {
+
+std::vector<std::array<float, 2>> makeStereoProbe(int len = kLen) {
+  auto chan = [len](uint32_t seed) {
+    std::vector<double> raw(static_cast<size_t>(len));
+    Lcg rng(seed);
+    double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, sumSq = 0;
+    for (int i = 0; i < len; ++i) {
+      const double white = rng.next();
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      const double p = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+      raw[static_cast<size_t>(i)] = p;
+      sumSq += p * p;
+    }
+    const double rms = std::sqrt(sumSq / static_cast<double>(len));
+    for (auto& v : raw) v = v / rms * 0.25;
+    return raw;
+  };
+  const auto a = chan(42), b = chan(1337);
+  std::vector<std::array<float, 2>> sig(static_cast<size_t>(len), {0.0f, 0.0f});
+  for (int i = 0; i < kBurstLen && i < len; ++i)
+    sig[static_cast<size_t>(i)] = {static_cast<float>(a[static_cast<size_t>(i)]),
+                                   static_cast<float>(b[static_cast<size_t>(i)])};
+  return sig;
+}
+
+struct StereoTail {
+  double rmsL = 0.0, rmsR = 0.0, corr = 0.0, sideMid = 0.0;
+};
+
+// renderWrapperTail's stereo sibling: same direct-process rig and tail window
+// (kMeasStart..kLen), plus an explicit width and the side/mid energy ratio
+// (side = 0.5*(L-R), mid = 0.5*(L+R)). zeroL/zeroR hard-pan one input channel
+// at the buffer (the gate-pin legs).
+StereoTail renderStereoTail(int mode, double width,
+                            const std::vector<std::array<float, 2>>& probe,
+                            bool zeroL = false, bool zeroR = false) {
+  RackReverb reverb;
+  reverb.prepare(kFs);
+  reverb.setDitherSeed(7);
+  RackReverb::Params p;
+  p.mode = mode;
+  const auto p9 = RackReverb::presetForMode(mode);
+  p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+  p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+  p.width = width;
+  reverb.setParams(p);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  double sL = 0, sR = 0, sLL = 0, sRR = 0, sLR = 0, sM = 0, sS = 0;
+  long n = 0;
+  for (int off = 0; off + kBlock <= kLen; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const auto& smp = probe[static_cast<size_t>(off) + static_cast<size_t>(i)];
+      buf.setSample(0, i, zeroL ? 0.0f : smp[0]);
+      buf.setSample(1, i, zeroR ? 0.0f : smp[1]);
+    }
+    reverb.process(buf);
+    const int wStart = juce::jmax(0, kMeasStart - off);
+    const int wEnd = juce::jmin(kBlock, kLen - off);
+    for (int i = wStart; i < wEnd; ++i) {
+      const double l = buf.getSample(0, i), r = buf.getSample(1, i);
+      const double m = 0.5 * (l + r), s = 0.5 * (l - r);
+      sL += l; sR += r; sLL += l * l; sRR += r * r; sLR += l * r;
+      sM += m * m; sS += s * s;
+      ++n;
+    }
+  }
+  StereoTail out;
+  const double dn = static_cast<double>(n);
+  out.rmsL = std::sqrt(sLL / dn);
+  out.rmsR = std::sqrt(sRR / dn);
+  const double cov = sLR / dn - (sL / dn) * (sR / dn);
+  const double vL = sLL / dn - (sL / dn) * (sL / dn);
+  const double vR = sRR / dn - (sR / dn) * (sR / dn);
+  out.corr = (vL > 1e-18 && vR > 1e-18) ? cov / std::sqrt(vL * vR) : 0.0;
+  out.sideMid = std::sqrt(sS / std::max(sM, 1e-18));
+  return out;
+}
+
+}  // namespace
+
+TEST(RackReverb, LateFieldStereoSideEnergy) {
+  // fix S1 regression guard -- the user-heard "ping-pongy delay sound"
+  // (stronger at higher width). C1 (2d18439b) fed the per-channel comb/tank
+  // banks raw, so UNCORRELATED stereo became two independent echo machines;
+  // every suite stimulus was L==R, so nothing caught it. Measured
+  // (uncorrelated probe, tail window, wrapper level):
+  //   side/mid @ width 1.0:  mode 1 Plate       1.9702 pre-fix
+  //                          (2d18439b == HEAD 6667a47a == e7f682a3)
+  //                          mode 0 Room        1.8640 pre-fix
+  //                          mode 16 Rich Plate 1.9584 pre-fix
+  //                          mode 1 @ width 0.5 0.9851 pre-fix
+  //   fix S1 (gated mono re-injection, kMonoReinjectK = 1.0; comb mixture
+  //   form, tank deviation form): 1.3328 / 1.7525 / 1.8564 / 0.6664 --
+  //   mode 1 lands ON the pre-C1 baseline (2962a5a9: 1.3329 / 1.6648 /
+  //   1.760 / 0.6664). Mode 16 keeps an accepted residual: Rich Plate is
+  //   wide by design (the per-channel FDN at level 0.30 stays decorrelated;
+  //   the gate deliberately does not touch the FDN feed; the tank's
+  //   R-line-aligned source adds +0.012 of HF side; the baseline itself
+  //   sits at 1.760). Thresholds sit between the fix and pre-fix values
+  //   with margin; a k retune that re-opens the ping (side energy climbing
+  //   back toward ~2.0) fails here.
+  struct Row { int mode; double width; double maxSideMid; };
+  static const Row kRows[] = {
+      {1, 1.0, 1.60}, {0, 1.0, 1.80}, {16, 1.0, 1.90}, {1, 0.5, 0.85},
+  };
+  const auto probe = makeStereoProbe();
+  for (const auto& row : kRows) {
+    const auto t = renderStereoTail(row.mode, row.width, probe);
+    EXPECT_LE(t.sideMid, row.maxSideMid)
+        << "mode " << row.mode << " width " << row.width << ": late-field "
+        << "side/mid " << t.sideMid << " exceeds " << row.maxSideMid
+        << " -- the C1 per-channel decorrelation is reopening (ping-pong)";
+  }
+}
+
+TEST(RackReverb, LateFieldCorrelationOnStereoInput) {
+  // fix S1 companion guard: inter-channel late-field correlation on the
+  // uncorrelated probe. Mode 1 (Plate) is the clean discriminator -- comb-
+  // dominant late field, no tank figure-8: pre-fix -0.5911 (2d18439b/HEAD),
+  // fix -0.2798 == pre-C1 baseline -0.2798 (exact); the -0.45 floor sits
+  // between. Modes 0/16/20 are deliberately NOT here: their late fields keep
+  // a structural negative correlation from the tank crossfeed (mode 20 was
+  // already decorrelated pre-C1 -- baseline -0.5781 vs fix -0.5822), so a
+  // corr floor there would flag the design, not the regression; their side
+  // ENERGY is covered by LateFieldStereoSideEnergy.
+  const auto probe = makeStereoProbe();
+  const auto t = renderStereoTail(1, 1.0, probe);
+  EXPECT_GT(t.corr, -0.45)
+      << "mode 1 late-field inter-channel corr " << t.corr
+      << " below the -0.45 floor -- uncorrelated input is echo-machine "
+         "decorrelating (pre-C1 baseline: -0.2798)";
+}
+
+TEST(RackReverb, MonoReinjectGatePinsImage) {
+  // fix S1 gate-contract pin ("pin it like the stage bit-identity gates").
+  // The mono re-injection is ENVELOPE-GATED: kReinject = kMonoReinjectK *
+  // min/max(104 ms one-pole |input| envelopes). The hard-pan half of the
+  // contract must survive any future k retune:
+  //   HARD-PAN -> per-channel feed EXACT: the gate closes on the silent
+  //   channel (kReinject -> 0), so the feeds stay combInL/combInR and the silent
+  //   bank's late field stays BIT-silent -- measured tail rms 0.00000000 on
+  //   modes 0 and 1 in BOTH directions (the gate is L/R symmetric by
+  //   construction). This is >4 orders of magnitude stricter than
+  //   HardPanLateFieldFollowsImage's 0.02 image-following band: removing the
+  //   gate (plain re-injection, k >= 0.02) collapses the pan response toward
+  //   the mono sum (ratio -> k, ~1.0 at k = 1) and fails HERE.
+  //   BALANCED -> mono feed EXACT (value-neutral): on mirror input the gate
+  //   opens to kReinject = k = 1.0 and monoIn == combInL holds EXACTLY
+  //   (preDelayR = preDelayL + 1 shifts the mirror one sample), so the
+  //   re-injection is a no-op -- pinned bit-identically on the L side by
+  //   NearNyquistCombFeedSuppressed (mirror-input L tail unchanged by the
+  //   fix). The OUTPUT side energy cannot pin this leg: the late field's
+  //   structural L/R decorrelation (per-channel comb primes) puts mirror-
+  //   input side/mid at ~0.87-0.92 BOTH pre-fix (0.8830/0.8695) and post-fix
+  //   (0.9241/0.8806) -- engine-intrinsic width, not feed decorrelation.
+  //   Mode 16 is deliberately not pinned: its tank figure-8 crossfill keeps
+  //   the opposite bank alive by design (HardPanLateFieldFollowsImage's
+  //   crossfill class; measured rpan ratioL 0.725).
+  static const int kPinnedModes[] = {0, 1};
+  const auto probe = makeProbe(kLen);
+  for (const int mode : kPinnedModes) {
+    std::vector<std::array<float, 2>> panL = probe;
+    for (auto& s : panL) s[1] = 0.0f;
+    const auto tL = renderStereoTail(mode, 0.5, panL);
+    EXPECT_LT(tL.rmsR, 1e-6 * tL.rmsL)
+        << "mode " << mode << ": hard-pan L leaked into the R bank (tail rms "
+        << tL.rmsR << " vs " << tL.rmsL
+        << ") -- the mono re-injection gate is not holding the per-channel feed";
+    std::vector<std::array<float, 2>> panR = probe;
+    for (auto& s : panR) s[0] = 0.0f;
+    const auto tR = renderStereoTail(mode, 0.5, panR);
+    EXPECT_LT(tR.rmsL, 1e-6 * tR.rmsR)
+        << "mode " << mode << ": hard-pan R leaked into the L bank (tail rms "
+        << tR.rmsL << " vs " << tR.rmsR
+        << ") -- the gate is not L/R symmetric";
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Early-field isolation helper for the C3 guard: renders with p.late = 0 (all
 // late stages sum into lateL/lateR before the curLate multiply --
 // finalL = curEarly*erL + curLate*lateL -- so the late field is silenced
@@ -3736,18 +3937,21 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
     double rate;
     bool mono;
     void (*tweak)(RackReverb::Params&);
-    uint64_t hash;  // recorded at e7f682a3 (pre-freeze code)
+    uint64_t hash;  // re-recorded at fix S1 (this commit): the comb-mirror
+                    // render moves off the post-C1 baseline BY DESIGN (the
+                    // tank path stays bit-identical -- PlateT60Swell); the
+                    // old->new table is in the commit message
   };
   const Case cases[] = {
-      {"v0-default-48k-stereo", 48000.0, false, nullptr, 0xb6f0ea2b58d8d594ull},
-      {"v1-noise1", 48000.0, false, tweakNoise, 0xbc1a74bdd4dd9795ull},
-      {"v2-vint1", 48000.0, false, tweakVint, 0x9aed0c06bd8571eaull},
-      {"v3-mode0-room", 48000.0, false, tweakRoom, 0xac3987c458a5db2cull},
-      {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xc252d8ad4942bef9ull},
-      {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0x0153ebd92648d61bull},
-      {"v6-default-44k1", 44100.0, false, nullptr, 0x286f20a5e08438e7ull},
-      {"v7-default-48k-mono", 48000.0, true, nullptr, 0x348026b1ca3f715bull},
-      {"v8-rate48-0-24k", 48000.0, false, tweak24k, 0x24603224d4f1bed8ull},
+      {"v0-default-48k-stereo", 48000.0, false, nullptr, 0x478e2e4687eee14cull},
+      {"v1-noise1", 48000.0, false, tweakNoise, 0x315c619efdf7807cull},
+      {"v2-vint1", 48000.0, false, tweakVint, 0x32afe7844b0ec643ull},
+      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x60f6bb89308e53faull},
+      {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xfbf483a7e262b5faull},
+      {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0xad6f16d0c472ec82ull},
+      {"v6-default-44k1", 44100.0, false, nullptr, 0xa080559ab71bcff3ull},
+      {"v7-default-48k-mono", 48000.0, true, nullptr, 0xa1692de6fb665ab7ull},
+      {"v8-rate48-0-24k", 48000.0, false, tweak24k, 0xc71c5dd1c72b8e3ull},
   };
   for (const Case& c : cases) {
     const DigestResult r = renderDigestVariant(c.rate, c.mono, c.tweak);
@@ -4394,6 +4598,9 @@ TEST(RackReverb, VintagePathDigestBitIdentity) {
   // this same harness and re-verified after the steep-cascade change; all six
   // match byte-for-byte. vint24k-48k / vint-vint1-48k cross-check against
   // the freeze pin's v8-rate48-0-24k / v2-vint1 (same tweak, rate and seed).
+  // Re-recorded at fix S1 (this commit): the comb-mirror render moves BY
+  // DESIGN (same provenance note as the freeze pin); the cross-check pairs
+  // still match.
   struct Case {
     const char* name;
     double rate;
@@ -4401,12 +4608,12 @@ TEST(RackReverb, VintagePathDigestBitIdentity) {
     uint64_t hash;
   };
   const Case cases[] = {
-      {"vint24k-44k1", 44100.0, tweak24k, 0x9d9362e90a560903ull},
-      {"vint24k-48k", 48000.0, tweak24k, 0x24603224d4f1bed8ull},
-      {"vint24k-88k2", 88200.0, tweak24k, 0x5e9a3b7a98e6437cull},
-      {"vint24k-96k", 96000.0, tweak24k, 0x8cca556d1fdaf607ull},
-      {"vint-vint1-48k", 48000.0, tweakVint, 0x9aed0c06bd8571eaull},
-      {"vint-vint1-96k", 96000.0, tweakVint, 0x523e9aa4ee83eddfull},
+      {"vint24k-44k1", 44100.0, tweak24k, 0xa5bbeceacd194ebeull},
+      {"vint24k-48k", 48000.0, tweak24k, 0xc71c5dd1c72b8e3ull},
+      {"vint24k-88k2", 88200.0, tweak24k, 0x12b5948911cb40d5ull},
+      {"vint24k-96k", 96000.0, tweak24k, 0x13bd486e9a0d2b63ull},
+      {"vint-vint1-48k", 48000.0, tweakVint, 0x32afe7844b0ec643ull},
+      {"vint-vint1-96k", 96000.0, tweakVint, 0x2ba27b0534de147dull},
   };
   for (const Case& c : cases) {
     const DigestResult r = renderDigestVariant(c.rate, false, c.tweak);

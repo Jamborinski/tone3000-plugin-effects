@@ -1559,6 +1559,16 @@ private:
     // safety average on the comb/tank feed (see processStereo).
     float combInLPrev_ = 0.0f;
     float combInRPrev_ = 0.0f;
+    // tone3000 (fix S1): one-pole |input| envelopes for the gated mono
+    // re-injection (see processStereo). Their min/max ratio is the gate: 0 on
+    // a silent channel (per-channel feed, bit-identical to audit C1), ~1 on
+    // balanced material (mono re-injection: both banks share the correlated
+    // component; see processStereo).
+    float gateEnvL_ = 0.0f;
+    float gateEnvR_ = 0.0f;
+    float monoInPrev_ = 0.0f;  // tone3000 (fix S1): monoIn delayed one sample
+                               // -- the R-line-aligned tank re-injection source
+                               // (== combInR bitwise on mirror input).
     // tone3000 (audit C2): per-comb damping exponent cache -- r_c =
     // (D_min/D_c)^p depends only on the INTEGER base-sample count and comb
     // count, so the ratios are recomputed only when those change; the
