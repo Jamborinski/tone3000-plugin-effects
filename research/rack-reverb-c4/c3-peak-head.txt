@@ -1,0 +1,66 @@
+[TMPPeak] level RMS 0.25 (-12.0412 dBFS RMS), sustained 2.0 s:
+[TMPPeak] 0 Room peak 4.22891 db 12.5246
+[TMPPeak] 1 Plate peak 0.837182 db -1.5436
+[TMPPeak] 2 Chamber peak 1.5476 db 3.79316
+[TMPPeak] 3 Cathedral peak 0.598069 db -4.46497
+[TMPPeak] 4 Ambient peak 0.472798 db -6.50648
+[TMPPeak] 5 Hall peak 0.559057 db -5.05088
+[TMPPeak] 6 Spring peak 0.917389 db -0.748927
+[TMPPeak] 7 Modal Plate peak 0.431116 db -7.30812
+[TMPPeak] 8 Warm Plate peak 0.684249 db -3.29571
+[TMPPeak] 9 Rich Chamber peak 0.850926 db -1.40217
+[TMPPeak] 10 Concert Hall peak 1.71022 db 4.66106
+[TMPPeak] 11 Lush Plate peak 0.455289 db -6.83425
+[TMPPeak] 12 Cathedral Space peak 0.20208 db -13.8895
+[TMPPeak] 13 Deep Ambience peak 0.48403 db -6.30255
+[TMPPeak] 14 B15 Spring peak 1.03021 db 0.258496
+[TMPPeak] 15 Small Room peak 1.79143 db 5.064
+[TMPPeak] 16 Rich Plate peak 1.53728 db 3.73505
+[TMPPeak] 17 Ocean Hall peak 0.49355 db -6.13338
+[TMPPeak] 18 Large Hall peak 0.327121 db -9.70583
+[TMPPeak] 19 Medium Hall peak 0.922704 db -0.698748
+[TMPPeak] 20 140 Plate peak 0.654901 db -3.67648
+[TMPPeak] level RMS 0.5 (-6.0206 dBFS RMS), sustained 2.0 s:
+[TMPPeak] 0 Room peak 8.45783 db 18.5452
+[TMPPeak] 1 Plate peak 1.67436 db 4.477
+[TMPPeak] 2 Chamber peak 3.0952 db 9.81376
+[TMPPeak] 3 Cathedral peak 1.19614 db 1.55563
+[TMPPeak] 4 Ambient peak 0.945597 db -0.485879
+[TMPPeak] 5 Hall peak 1.11811 db 0.969722
+[TMPPeak] 6 Spring peak 1.54617 db 3.78515
+[TMPPeak] 7 Modal Plate peak 0.862231 db -1.28752
+[TMPPeak] 8 Warm Plate peak 1.3685 db 2.72489
+[TMPPeak] 9 Rich Chamber peak 1.70185 db 4.61843
+[TMPPeak] 10 Concert Hall peak 3.42045 db 10.6817
+[TMPPeak] 11 Lush Plate peak 0.910578 db -0.813653
+[TMPPeak] 12 Cathedral Space peak 0.404159 db -7.86894
+[TMPPeak] 13 Deep Ambience peak 0.96806 db -0.281952
+[TMPPeak] 14 B15 Spring peak 1.74375 db 4.82971
+[TMPPeak] 15 Small Room peak 3.58286 db 11.0846
+[TMPPeak] 16 Rich Plate peak 3.07456 db 9.75565
+[TMPPeak] 17 Ocean Hall peak 0.987099 db -0.112784
+[TMPPeak] 18 Large Hall peak 0.654242 db -3.68523
+[TMPPeak] 19 Medium Hall peak 1.84541 db 5.32185
+[TMPPeak] 20 140 Plate peak 1.3098 db 2.34412
+[TMPPeak] level RMS 1 (0 dBFS RMS), sustained 2.0 s:
+[TMPPeak] 0 Room peak 16.9148 db 24.5654
+[TMPPeak] 1 Plate peak 3.36849 db 10.5487
+[TMPPeak] 2 Chamber peak 6.19039 db 15.8344
+[TMPPeak] 3 Cathedral peak 2.36652 db 7.48219
+[TMPPeak] 4 Ambient peak 1.84699 db 5.3293
+[TMPPeak] 5 Hall peak 2.23612 db 6.98988
+[TMPPeak] 6 Spring peak 2.12761 db 6.55785
+[TMPPeak] 7 Modal Plate peak 1.46909 db 3.34099
+[TMPPeak] 8 Warm Plate peak 2.77127 db 8.85359
+[TMPPeak] 9 Rich Chamber peak 2.92192 db 9.31338
+[TMPPeak] 10 Concert Hall peak 6.79032 db 16.6378
+[TMPPeak] 11 Lush Plate peak 1.82116 db 5.20695
+[TMPPeak] 12 Cathedral Space peak 0.923493 db -0.69133
+[TMPPeak] 13 Deep Ambience peak 1.92994 db 5.71086
+[TMPPeak] 14 B15 Spring peak 2.40369 db 7.61756
+[TMPPeak] 15 Small Room peak 7.16572 db 17.1052
+[TMPPeak] 16 Rich Plate peak 5.99402 db 15.5544
+[TMPPeak] 17 Ocean Hall peak 1.96414 db 5.86346
+[TMPPeak] 18 Large Hall peak 1.38211 db 2.81088
+[TMPPeak] 19 Medium Hall peak 3.71057 db 11.3888
+[TMPPeak] 20 140 Plate peak 2.62653 db 8.38764

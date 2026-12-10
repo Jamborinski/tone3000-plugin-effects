@@ -3458,3 +3458,102 @@ TEST(RackReverb, HardPanEarlyFieldFollowsImage) {
     EXPECT_LT(hi, 4.0 * lo) << "mode " << mode << ": mono-input early bank imbalance";
   }
 }
+
+// ---------------------------------------------------------------------------
+// Audit C4: the codified calibration stimulus, rendered through the WRAPPER
+// (RackReverb::process -- wet-only by design; the dry blend lives in the
+// chain) at the exact per-mode preset state (default hi-fi Params with the
+// mode's Preset9 fields + mode index, so the fieldsAtPreset gate holds).
+// Sustained stereo (L=R) Kellet pink (same recipe as makeProbe, Lcg 42),
+// RMS-normalized, 2.0 s @ 48 kHz. Returns the post-gain peak |out| (linear,
+// FS = 1.0): the kModeGain trim is applied inside process(), so this is the
+// number the wet-ceiling convention sees.
+//
+// This is the C0 headroom finding's stimulus class (the original C0 harness
+// was lost; this rebuild reproduces the C3-era handoff tables exactly --
+// research/rack-reverb-c4/c3-peak-{base,head}.txt). Consumers: the
+// BENCHMARK-tier DumpC4PostGainPeaks table printer and the default-tier
+// PostGainPeakWithinBound compliance guard (C4 fix commit).
+namespace {
+double renderWrapperPostGainPeak(int mode, double levelRms, int len = 96000) {
+  std::vector<double> raw(static_cast<size_t>(len));
+  Lcg rng(42);
+  double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  double sumSq = 0;
+  for (int i = 0; i < len; ++i) {
+    const double white = rng.next();
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    const double p = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+    b6 = white * 0.115926;
+    raw[static_cast<size_t>(i)] = p;
+    sumSq += p * p;
+  }
+  const double rms = std::sqrt(sumSq / static_cast<double>(len));
+  RackReverb reverb;
+  reverb.prepare(kFs);
+  RackReverb::Params p;  // default hi-fi character set (bits 3, noise 0, ...)
+  p.mode = mode;
+  const auto p9 = RackReverb::presetForMode(mode);
+  p.decay = p9.decay;
+  p.damp = p9.damp;
+  p.pre = p9.pre;
+  p.diffuse = p9.diffuse;
+  p.early = p9.early;
+  p.late = p9.late;
+  p.size = p9.size;
+  p.dark = p9.dark;
+  p.hp = p9.hp;
+  reverb.setParams(p);
+  juce::AudioBuffer<float> buf(2, len);
+  for (int i = 0; i < len; ++i) {
+    const float s = static_cast<float>(raw[static_cast<size_t>(i)] / rms)
+                    * static_cast<float>(levelRms);
+    buf.setSample(0, i, s);
+    buf.setSample(1, i, s);
+  }
+  reverb.process(buf);
+  double peak = 0;
+  for (int ch = 0; ch < 2; ++ch) {
+    const float* out = buf.getReadPointer(ch);
+    for (int i = 0; i < len; ++i)
+      peak = std::max(peak, static_cast<double>(std::fabs(out[i])));
+  }
+  return peak;
+}
+}  // namespace
+
+// BENCHMARK tier (audit C4): post-gain peak table at the codified calibration
+// stimulus (sustained stereo pink, RMS levels 0.25 / 0.5 / 1.0 = -12 / -6 /
+// 0 dBFS), all 21 modes, wrapper level. At 58c333d4 this reproduces
+// research/rack-reverb-c4/c3-peak-head.txt exactly. The C4 fix (input
+// pre-scale + residual kModeGain trims + post-gain safety bound) re-voices
+// this table; the compliance guard PostGainPeakWithinBound asserts the
+// bound. Sanity EXPECTs only (finite + non-silent); the asserted guards ride
+// in the default run.
+TEST(RackReVerb, DumpC4PostGainPeaks) {
+  static const char* kNames[21] = {"Room", "Plate", "Chamber", "Cathedral",
+      "Ambient", "Hall", "Spring", "Modal Plate", "Warm Plate", "Rich Chamber",
+      "Concert Hall", "Lush Plate", "Cathedral Space", "Deep Ambience",
+      "B15 Spring", "Small Room", "Rich Plate", "Ocean Hall", "Large Hall",
+      "Medium Hall", "140 Plate"};
+  std::cout << "[c4-peaks] sustained stereo pink (L=R), exact presets, 2.0 s,"
+            << " post-gain peak (linear FS=1.0 / dBFS):\n";
+  for (const double levelRms : {0.25, 0.5, 1.0}) {
+    std::cout << "[c4-peaks] == level RMS " << levelRms << " ("
+              << 20.0 * std::log10(levelRms) << " dBFS RMS) ==\n";
+    for (int mode = 0; mode <= 20; ++mode) {
+      const double peak = renderWrapperPostGainPeak(mode, levelRms);
+      EXPECT_TRUE(std::isfinite(peak)) << "mode " << mode << " peak not finite";
+      EXPECT_GT(peak, 1e-4) << "mode " << mode << " rendered (near)silence at RMS "
+                            << levelRms;
+      std::cout << "[c4-peaks] " << mode << " " << kNames[mode] << " peak "
+                << peak << " db " << 20.0 * std::log10(std::max(peak, 1e-12))
+                << "\n";
+    }
+  }
+}

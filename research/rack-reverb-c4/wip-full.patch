@@ -1,0 +1,378 @@
+diff --git a/plugin/include/effects/rackreverb/reverbbuffer.h b/plugin/include/effects/rackreverb/reverbbuffer.h
+index 3048d29c..b436c252 100644
+--- a/plugin/include/effects/rackreverb/reverbbuffer.h
++++ b/plugin/include/effects/rackreverb/reverbbuffer.h
+@@ -1488,9 +1488,14 @@ private:
+     // mode): a 6th feedback delay line (~90 ms, fb 0.6) whose delay is
+     // wobbled by a 0.1 Hz LFO (+/-4 samples @24k) so the re-injected tail
+     // detunes. Gated so shimmerLevel == 0 neither writes nor reads the
+-    // line; the LFO phase accumulator itself always runs (documented in
++    // lines; the LFO phase accumulator itself always runs (documented in
+     // processStereo), mirroring the comb-modulation LFO.
+-    DelayLine shimmerLine_;
++    // tone3000 (audit C1): per-channel lines -- the L line is fed by lateL,
++    // the R line by lateR (shared delay + LFO phase), so the detuned tail
++    // follows the input image instead of re-mono-ing the late sum. Identical
++    // feeds (mono input) keep both lines identical = the old single-line
++    // render, bit for bit.
++    DelayLine shimmerLineL_, shimmerLineR_;
+     float shimmerLfoPhase_ = 0.0f;  // 0..1, 0.1 Hz at the internal rate
+     
+     LinearResampler downsamplerL;
+diff --git a/plugin/src/effects/rackreverb/reverbbuffer.cpp b/plugin/src/effects/rackreverb/reverbbuffer.cpp
+index d9f4cf15..8daf002a 100644
+--- a/plugin/src/effects/rackreverb/reverbbuffer.cpp
++++ b/plugin/src/effects/rackreverb/reverbbuffer.cpp
+@@ -530,7 +530,8 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
+     // tone3000: the shimmer tail is a ~90 ms feedback line (+/-4 samples of
+     // LFO depth); 0.1 s @48k + margin covers the worst case without the
+     // multi-second comb headroom.
+-    shimmerLine_.prepare(static_cast<int>(kMaxInternalRate * 0.1) + 8);
++    shimmerLineL_.prepare(static_cast<int>(kMaxInternalRate * 0.1) + 8);
++    shimmerLineR_.prepare(static_cast<int>(kMaxInternalRate * 0.1) + 8);  // tone3000 (audit C1)
+     
+     // Size buffers for max block size
+     // tempDownL/R at host rate (8192 samples max)
+@@ -879,6 +880,13 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
+         // runs a fixed spread longer (decorrelation), and with lfoOn each
+         // comb's read tap wobbles by a per-comb-phased sine (pi/2 between
+         // L and R).
++        // tone3000 (audit C1): PER-CHANNEL feed -- the L bank takes inL, the
++        // R bank inR (post pre-delay/DC-block), replacing the shared mono
++        // sum. A hard-panned input now drives one bank only (the late field
++        // follows the image instead of re-mixing to a centre wash); a mono
++        // input (inL == inR) feeds both banks identically = bit-identical to
++        // the old mono-sourced render. Uncorrelated stereo raises each
++        // bank's feed ~3 dB vs the mono sum -- the deliberate retune.
+         float combOutL = 0.0f;
+         float combOutR = 0.0f;
+         const int baseSamp = std::max(10, static_cast<int>(curBaseMs * internalRate_ / 1000.0));
+@@ -907,8 +915,8 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
+             combsL[c].setDelay(dL);
+             combsR[c].setDelay(dR);
+             const float taperGain = 1.0f + taperStep * static_cast<float>(c);
+-            combOutL += combsL[c].process(monoIn, curFb, curDampCoef, curHpA) * taperGain;
+-            combOutR += combsR[c].process(monoIn, curFb, curDampCoef, curHpA) * taperGain;
++            combOutL += combsL[c].process(inL, curFb, curDampCoef, curHpA) * taperGain;
++            combOutR += combsR[c].process(inR, curFb, curDampCoef, curHpA) * taperGain;
+         }
+         if (numCombs > 0)
+         {
+@@ -961,27 +969,38 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
+             lateR += curFdn * fdnR_.process(lateR);
+         }
+ 
+-        // tone3000: "shimmer" detuning tail (Ambient mode): a 6th long
+-        // feedback delay line (~90 ms, fb 0.6) fed by the mono late sum, its
+-        // delay wobbled by a 0.1 Hz LFO at +/-4 samples @24k (8 @48k) so the
+-        // re-injected tail drifts in pitch. curShim == 0 -> the line is
+-        // neither written nor read (bit-identical). The LFO PHASE
+-        // ACCUMULATOR always advances (below, with the comb LFO) -- like the
+-        // comb-modulation LFO it is independent of the buffers/outputs; only
+-        // its CONSUMPTION (the setDelay term) is gated on curShim > 0.
++        // tone3000: "shimmer" detuning tail (Ambient mode): long feedback
++        // delay lines (~90 ms, fb 0.6) whose delay is wobbled by a 0.1 Hz LFO
++        // at +/-4 samples @24k (8 @48k) so the re-injected tail drifts in
++        // pitch. curShim == 0 -> the lines are neither written nor read
++        // (bit-identical). The LFO PHASE ACCUMULATOR always advances (below,
++        // with the comb LFO) -- like the comb-modulation LFO it is
++        // independent of the buffers/outputs; only its CONSUMPTION (the
++        // setDelay term) is gated on curShim > 0.
++        // tone3000 (audit C1): per-channel lines -- L fed by lateL, R by
++        // lateR (shared delay + LFO phase), replacing the mono late-sum
++        // feed. A mono input keeps both lines identical (bit-identical to
++        // the old single-line render: 0.5*(lateL+lateR) == lateL there); a
++        // hard-panned input no longer re-injects one channel's echo into the
++        // other side.
+         if (curShim > 0.0f)
+         {
+             const int shBase = std::max(1, static_cast<int>(90.0f * internalRate_ / 1000.0));
+             const float shPeak = 4.0f * static_cast<float>(internalRate_ / 24000.0);
+             const int shDelay = shBase + static_cast<int>(
+                 std::lround(std::sin(2.0f * 3.14159265358979326f * shimmerLfoPhase_) * shPeak));
+-            shimmerLine_.setDelay(shDelay);
+-            const float shDelayed = shimmerLine_.read();
+-            float shFb = 0.5f * (lateL + lateR) + 0.6f * shDelayed;
+-            if (!(shFb > -4.0f && shFb < 4.0f)) shFb = 0.0f;
+-            shimmerLine_.write(shFb);
+-            lateL += curShim * shDelayed;
+-            lateR += curShim * shDelayed;
++            shimmerLineL_.setDelay(shDelay);
++            shimmerLineR_.setDelay(shDelay);
++            const float shDelayedL = shimmerLineL_.read();
++            const float shDelayedR = shimmerLineR_.read();
++            float shFbL = lateL + 0.6f * shDelayedL;
++            float shFbR = lateR + 0.6f * shDelayedR;
++            if (!(shFbL > -4.0f && shFbL < 4.0f)) shFbL = 0.0f;
++            if (!(shFbR > -4.0f && shFbR < 4.0f)) shFbR = 0.0f;
++            shimmerLineL_.write(shFbL);
++            shimmerLineR_.write(shFbR);
++            lateL += curShim * shDelayedL;
++            lateR += curShim * shDelayedR;
+         }
+ 
+         // tone3000: modulated Dattorro figure-eight tank (Hall mode):
+@@ -1180,7 +1199,8 @@ void ReverbBuffer::reset()
+     earlyImageTaps.reset();  // tone3000
+     fdnL_.reset();           // tone3000
+     fdnR_.reset();           // tone3000
+-    shimmerLine_.reset();    // tone3000
++    shimmerLineL_.reset();   // tone3000
++    shimmerLineR_.reset();   // tone3000 (audit C1: per-channel lines)
+     shimmerLfoPhase_ = 0.0f; // tone3000
+     hallTank_.reset();       // tone3000
+     springStage_.reset();    // tone3000
+diff --git a/test/src/rack_reverb_tests.cpp b/test/src/rack_reverb_tests.cpp
+index 0e625b34..0dfef904 100644
+--- a/test/src/rack_reverb_tests.cpp
++++ b/test/src/rack_reverb_tests.cpp
+@@ -3225,3 +3225,249 @@ TEST(RackReverb, StateRoundTripVintFreeKnobsNonLatching) {
+       << "post-knob-move R mismatch -- the restored engine re-latched or "
+          "flipped its internal rate on the free-knob move";
+ }
++
++// =====================================================================
++// TEMP C1/C2 MEASUREMENT HARNESS (measurement-only; revert after).
++// TMPC1PanCorrelation: hard-panned (L-only) wet L/R Pearson correlation
++// in the tail window, per mode, through the real processor path.
++// TMPC2TailSpectrum: late-tail Goertzel band energies, mono probe.
++// =====================================================================
++#include <iostream>
++#include <iomanip>
++
++namespace {
++
++struct TmpCorr {
++  double corr = 0.0;
++  double rmsL = 0.0, rmsR = 0.0;
++};
++
++TmpCorr renderTmpHardPan(int mode) {
++  TONE3000Processor proc;
++  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
++  proc.prepareToPlay(kFs, kBlock);
++  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
++    *v = 0.0f;
++  const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
++  if (id.empty())
++    throw std::runtime_error("addEffectBlock rejected: RackReverb");
++  if (!proc.setBlockParam(id, "rackReverbMode", static_cast<double>(mode)))
++    throw std::runtime_error("setBlockParam rejected: rackReverbMode");
++  {
++    const auto p9 = RackReverb::presetForMode(mode);
++    struct F { const char* name; double v; };
++    const F fields[] = {
++        {"rackReverbDecay", p9.decay},   {"rackReverbDamp", p9.damp},
++        {"rackReverbPre", p9.pre},       {"rackReverbDiffuse", p9.diffuse},
++        {"rackReverbEarly", p9.early},   {"rackReverbLate", p9.late},
++        {"rackReverbSize", p9.size},     {"rackReverbDark", p9.dark},
++        {"rackReverbHp", p9.hp},
++    };
++    for (const auto& f : fields)
++      if (!proc.setBlockParam(id, f.name, f.v))
++        throw std::runtime_error("setBlockParam rejected: re-seed field");
++  }
++  auto in = makeProbe(kLen);
++  for (auto& s : in) s[1] = 0.0f;  // hard-pan L
++
++  juce::AudioBuffer<float> buf(2, kBlock);
++  juce::MidiBuffer midi;
++  const int primeBlocks = 2 + static_cast<int>(2.0 * kFs) / kBlock;
++  for (int b = 0; b < primeBlocks; ++b) {
++    buf.clear();
++    proc.processBlock(buf, midi);
++  }
++  double sL = 0, sR = 0, sLL = 0, sRR = 0, sLR = 0, qL = 0, qR = 0;
++  long n = 0;
++  for (int off = 0; off + kBlock <= kLen; off += kBlock) {
++    buf.clear();
++    for (int i = 0; i < kBlock; ++i) {
++      const auto& smp = in[static_cast<size_t>(off) + static_cast<size_t>(i)];
++      buf.setSample(0, i, smp[0]);
++      buf.setSample(1, i, smp[1]);
++    }
++    proc.processBlock(buf, midi);
++    const int wStart = juce::jmax(0, kMeasStart - off);
++    const int wEnd = juce::jmin(kBlock, kMeasEnd - off);
++    for (int i = wStart; i < wEnd; ++i) {
++      const double l = buf.getSample(0, i), r = buf.getSample(1, i);
++      sL += l; sR += r; sLL += l * l; sRR += r * r; sLR += l * r; ++n;
++    }
++  }
++  TmpCorr out;
++  out.rmsL = std::sqrt(sLL / n);
++  out.rmsR = std::sqrt(sRR / n);
++  const double dn = static_cast<double>(n);
++  const double cov = sLR / dn - (sL / dn) * (sR / dn);
++  const double vL = sLL / dn - (sL / dn) * (sL / dn);
++  const double vR = sRR / dn - (sR / dn) * (sR / dn);
++  out.corr = (vL > 1e-18 && vR > 1e-18) ? cov / std::sqrt(vL * vR) : 0.0;
++  return out;
++}
++
++std::array<double, 8> renderTmpSpectrum(int mode) {
++  TONE3000Processor proc;
++  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
++  proc.prepareToPlay(kFs, kBlock);
++  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
++    *v = 0.0f;
++  const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
++  if (id.empty())
++    throw std::runtime_error("addEffectBlock rejected: RackReverb");
++  if (!proc.setBlockParam(id, "rackReverbMode", static_cast<double>(mode)))
++    throw std::runtime_error("setBlockParam rejected: rackReverbMode");
++  {
++    const auto p9 = RackReverb::presetForMode(mode);
++    struct F { const char* name; double v; };
++    const F fields[] = {
++        {"rackReverbDecay", p9.decay},   {"rackReverbDamp", p9.damp},
++        {"rackReverbPre", p9.pre},       {"rackReverbDiffuse", p9.diffuse},
++        {"rackReverbEarly", p9.early},   {"rackReverbLate", p9.late},
++        {"rackReverbSize", p9.size},     {"rackReverbDark", p9.dark},
++        {"rackReverbHp", p9.hp},
++    };
++    for (const auto& f : fields)
++      if (!proc.setBlockParam(id, f.name, f.v))
++        throw std::runtime_error("setBlockParam rejected: re-seed field");
++  }
++  const auto in = makeProbe(kLen);
++  juce::AudioBuffer<float> buf(2, kBlock);
++  juce::MidiBuffer midi;
++  const int primeBlocks = 2 + static_cast<int>(2.0 * kFs) / kBlock;
++  for (int b = 0; b < primeBlocks; ++b) {
++    buf.clear();
++    proc.processBlock(buf, midi);
++  }
++  std::vector<float> tail;
++  for (int off = 0; off + kBlock <= kLen; off += kBlock) {
++    buf.clear();
++    for (int i = 0; i < kBlock; ++i) {
++      const auto& smp = in[static_cast<size_t>(off) + static_cast<size_t>(i)];
++      buf.setSample(0, i, smp[0]);
++      buf.setSample(1, i, smp[1]);
++    }
++    proc.processBlock(buf, midi);
++    const int wStart = juce::jmax(0, kMeasStart - off);
++    const int wEnd = juce::jmin(kBlock, kMeasEnd - off);
++    for (int i = wStart; i < wEnd; ++i)
++      tail.push_back(0.5f * (buf.getSample(0, i) + buf.getSample(1, i)));
++  }
++  std::array<double, 8> out{};
++  const double freqs[6] = {250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0};
++  for (int b = 0; b < 6; ++b)
++    out[static_cast<size_t>(b)] = goertzelPower(tail.data(), tail.size(), freqs[b], kFs);
++  const double tot = out[0] + out[1] + out[2] + out[3] + out[4] + out[5];
++  for (int b = 0; b < 6; ++b)
++    out[static_cast<size_t>(b)] = 10.0 * std::log10(juce::jmax(1e-30, out[static_cast<size_t>(b)]) / juce::jmax(1e-30, tot));
++  out[6] = out[4] + out[5] - out[0] - out[1];              // HF-LF (dB)
++  out[7] = out[5] - out[1];                                 // 8k/500 (dB)
++  return out;
++}
++
++}  // namespace
++
++TEST(RackReverb, TMPC1PanCorrelation) {
++  const char* names[21] = {"Room", "Plate", "Chamber", "Cathedral", "Ambient",
++                           "Hall", "Spring", "Modal Plate", "Warm Plate", "Rich Chamber",
++                           "Concert Hall", "Lush Plate", "Cathedral Space", "Deep Ambience",
++                           "B15 Spring", "Small Room", "Rich Plate", "Ocean Hall",
++                           "Large Hall", "Medium Hall", "140 Plate"};
++  std::cout << std::fixed << std::setprecision(4);
++  std::cout << "C1PC mode name corr rmsL rmsR RLratio\n";
++  for (int mode = 0; mode <= 20; ++mode) {
++    const auto c = renderTmpHardPan(mode);
++    std::cout << "C1PC " << mode << " " << names[mode] << " " << c.corr << " "
++              << c.rmsL << " " << c.rmsR << " "
++              << (c.rmsR > 1e-9 ? c.rmsL / c.rmsR : 999.0) << "\n";
++  }
++  GTEST_SUCCEED() << "C1 pan-correlation dumped";
++}
++
++TEST(RackReverb, TMPC2TailSpectrum) {
++  const int modes[6] = {1, 2, 3, 4, 7, 17};
++  const char* names[6] = {"Plate", "Chamber", "Cathedral", "Ambient",
++                          "Modal Plate", "Ocean Hall"};
++  std::cout << std::fixed << std::setprecision(3);
++  std::cout << "C2TS mode name d250 d500 d1k d2k d4k d8k HFLF 8k500\n";
++  for (int m = 0; m < 6; ++m) {
++    const auto s = renderTmpSpectrum(modes[m]);
++    std::cout << "C2TS " << modes[m] << " " << names[m];
++    for (int b = 0; b < 8; ++b) std::cout << " " << s[static_cast<size_t>(b)];
++    std::cout << "\n";
++  }
++  GTEST_SUCCEED() << "C2 tail-spectrum dumped";
++}
++
++TEST(RackReverb, TMPC1Isolation) {
++  // (a) hard-pan through the RackReverb wrapper directly
++  RackReverb reverb;
++  reverb.prepare(kFs);
++  reverb.setDitherSeed(7);
++  RackReverb::Params p;  // default mode 5 (Hall); set mode 1 Plate
++  p.mode = 1;
++  const auto p9 = RackReverb::presetForMode(1);
++  p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
++  p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
++  reverb.setParams(p);
++  const auto probe = makeProbe(8 * kBlock);
++  juce::AudioBuffer<float> buf(2, kBlock);
++  juce::MidiBuffer midi;
++  double sLL = 0, sRR = 0, sLR = 0; long n = 0;
++  for (int off = 0; off + kBlock <= 8 * kBlock; off += kBlock) {
++    buf.clear();
++    for (int i = 0; i < kBlock; ++i) {
++      const auto& smp = probe[static_cast<size_t>(off) + static_cast<size_t>(i)];
++      buf.setSample(0, i, smp[0]);
++      buf.setSample(1, i, 0.0f);  // hard-pan L
++    }
++    reverb.process(buf);
++    for (int i = 0; i < kBlock; ++i) {
++      const double l = buf.getSample(0, i), r = buf.getSample(1, i);
++      sLL += l * l; sRR += r * r; sLR += l * r; ++n;
++    }
++  }
++  std::cout << "WRAPPER direct Plate hard-pan: rmsL=" << std::sqrt(sLL / n)
++            << " rmsR=" << std::sqrt(sRR / n) << "\n";
++
++  // (b) same through the processor chain
++  TONE3000Processor proc;
++  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
++  proc.prepareToPlay(kFs, kBlock);
++  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled")) *v = 0.0f;
++  const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
++  ASSERT_TRUE(proc.setBlockParam(id, "rackReverbMode", 1.0));
++  {
++    struct F { const char* name; double v; };
++    const F fields[] = {
++        {"rackReverbDecay", p9.decay},   {"rackReverbDamp", p9.damp},
++        {"rackReverbPre", p9.pre},       {"rackReverbDiffuse", p9.diffuse},
++        {"rackReverbEarly", p9.early},   {"rackReverbLate", p9.late},
++        {"rackReverbSize", p9.size},     {"rackReverbDark", p9.dark},
++        {"rackReverbHp", p9.hp},
++    };
++    for (const auto& f : fields) ASSERT_TRUE(proc.setBlockParam(id, f.name, f.v));
++  }
++  juce::AudioBuffer<float> buf2(2, kBlock);
++  juce::MidiBuffer midi2;
++  for (int b = 0; b < 2 + static_cast<int>(2.0 * kFs) / kBlock; ++b) {
++    buf2.clear();
++    proc.processBlock(buf2, midi2);
++  }
++  sLL = sRR = sLR = 0; n = 0;
++  for (int off = 0; off + kBlock <= 8 * kBlock; off += kBlock) {
++    buf2.clear();
++    for (int i = 0; i < kBlock; ++i) {
++      const auto& smp = probe[static_cast<size_t>(off) + static_cast<size_t>(i)];
++      buf2.setSample(0, i, smp[0]);
++      buf2.setSample(1, i, 0.0f);
++    }
++    proc.processBlock(buf2, midi2);
++    for (int i = 0; i < kBlock; ++i) {
++      const double l = buf2.getSample(0, i), r = buf2.getSample(1, i);
++      sLL += l * l; sRR += r * r; sLR += l * r; ++n;
++    }
++  }
++  std::cout << "PROCESSOR chain Plate hard-pan: rmsL=" << std::sqrt(sLL / n)
++            << " rmsR=" << std::sqrt(sRR / n) << "\n";
++  GTEST_SUCCEED() << "isolation dumped";
++}

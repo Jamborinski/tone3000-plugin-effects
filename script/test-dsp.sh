@@ -144,6 +144,10 @@ BENCHMARK_TESTS=(
   "UniModDramaProbe.FeedbackLoopAudit"
   # Room/chamber/plate probe sweeps: zero assertions, pure table printers.
   "RoomProbe.WashApSweep"
+  # Audit C4: RackReverb post-gain peak table at the codified calibration
+  # stimulus (sustained stereo pink, 3 RMS levels); sanity EXPECTs only.
+  # The asserted bound guard is RackReverb.PostGainPeakWithinBound (default).
+  "RackReVerb.DumpC4PostGainPeaks"
   "RoomProbe.WindowMap"
   "RoomProbe.LiftSweep"
   "RoomProbe.EarlyFieldSweep"
