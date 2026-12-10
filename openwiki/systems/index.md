@@ -14,7 +14,7 @@
 - [Presets & persistence](presets-persistence.md)
 - [Rack Delay](rack-delay.md)
 - [Rack ReVerb](rack-reverb.md)
-- [Spring, Ocean & Retro reverb families](reverb-families.md)
+- [Spring, Ocean & Retro reverb families](reverb-families.md) - Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the FDN per-sample write law, the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract).
 - [Stereo width & lanes](stereo-width-lanes.md)
 - [Studio Chorus](studio-chorus.md)
 - [Studio Compressor (multi-character)](studio-compressor.md)
