@@ -1094,8 +1094,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     // 25-voice modelled studio reverb (see StudioReverb.h). The mode combo
     // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
     // Diffuse/LoCut/HiCut/Tone/Width/ModRate/ModDepth/Duck) are the strip face.
-    for (int m = 0; m < StudioReverb::kNumModes; ++m)
+    // Display order via StudioReverb::kModeDisplayOrder (display-only: Reverse
+    // Swell sits directly below Reverse Taps); the item id stays the true mode
+    // index + 1, so onChange (id-1) and setSelectedId round-trip the stored int.
+    for (int slot = 0; slot < StudioReverb::kNumModes; ++slot) {
+      const int m = StudioReverb::modeForDisplaySlot(slot);
       modeCombo_.addItem(juce::String("Mode: ") + StudioReverb::modeName(m), m + 1);
+    }
     modeCombo_.setSelectedId(
         juce::jlimit(0, StudioReverb::kNumModes - 1, block_.studioReverbMode) + 1,
         juce::dontSendNotification);

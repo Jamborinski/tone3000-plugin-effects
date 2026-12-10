@@ -2,6 +2,8 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 
 #include "SREngineCore.hpp"
@@ -75,6 +77,26 @@ class StudioReverb {
  public:
   static constexpr int kMaxChannels = 2;
   static constexpr int kNumModes = 25;
+
+  // DISPLAY-ONLY ordering for the mode picker lists (the EffectTile tile
+  // combo and the NodeView mode popup): display slot s shows mode
+  // kModeDisplayOrder[s]. Reverse Swell (24) slots directly below Reverse
+  // Taps (17); every other mode stays in index order. The mode int is the
+  // save contract (factory rows / kVoiceNames / indices never move --
+  // test/src/studio_reverb_tests.cpp pins the factoryVoices() ordering),
+  // so this is a pure display permutation and every picker row still
+  // carries its TRUE mode index as its value.
+  static constexpr std::array<int, kNumModes> kModeDisplayOrder = {
+      0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12,
+      13, 14, 15, 16, 17, 24, 18, 19, 20, 21, 22, 23,
+  };
+  static_assert(kModeDisplayOrder.size() == kNumModes);
+
+  // The true mode index behind display slot `slot` (clamped to range).
+  static constexpr int modeForDisplaySlot(int slot) {
+    return kModeDisplayOrder[static_cast<std::size_t>(std::clamp(slot, 0, kNumModes - 1))];
+  }
+
   // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
   // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
   // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).

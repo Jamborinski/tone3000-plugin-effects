@@ -4948,6 +4948,32 @@ struct GalleryViewTests : juce::UnitTest {
              "the cycle must advance back to Stan=1, got " +
                  (blk3 == nullptr ? juce::String("no block")
                                   : juce::String(blk3->studioCompressorLatencyMode)));
+      // No-leak regression: selecting another kind after the compressor must
+      // hide the latency cycle. It used to ride hidden (and LIVE) onto other
+      // blocks' strips -- its clicks would setBlockParam on the wrong block.
+      const std::string srId = svc.chain.addEffect("studioreverb", ChainSide::left, 3);
+      LiveScenario::pump(300);
+      expect(!srId.empty(), "studioreverb addEffect returned no id");
+      if (srId.empty()) return;
+      juce::Component* srCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Studio Reverb")) srCell = ch;
+      expect(srCell != nullptr, "no Studio Reverb cell in the node grid");
+      if (srCell == nullptr) return;
+      drive::click(live.root(), *srCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      int visibleCycles = 0;
+      std::function<void(juce::Component&)> walkAll = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          if (dynamic_cast<CycleToggle*>(ch) != nullptr && ch->isVisible()) ++visibleCycles;
+          walkAll(*ch);
+        }
+      };
+      walkAll(*node);
+      expect(visibleCycles == 0,
+             "the compressor latency cycle leaked onto the Studio Reverb strip (" +
+                 juce::String(visibleCycles) + " visible cycle strips)");
     }
     {
       beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");

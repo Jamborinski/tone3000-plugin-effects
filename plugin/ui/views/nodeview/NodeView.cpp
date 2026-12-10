@@ -873,6 +873,7 @@ public:
     clipToggle_.setVisible(false);
     supplyToggle_.setVisible(false);
     tsModeToggle_.setVisible(false);
+    scLatencyToggle_.setVisible(false);
     grMeter_->setVisible(false);
     repaint();
   }
@@ -1722,6 +1723,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   // Studio Compressor GR bar: hide by default, the studioCompressor branch
   // reveals it -- same no-leak rule as the header chrome above.
   st.grMeter().setVisible(false);
+  // Studio Compressor latency cycle strip: hidden by default, the
+  // studioCompressor branch reveals it -- same no-leak rule.
+  st.scLatencyToggle().setVisible(false);
   // The 5 NAM graphic-EQ sliders are owned by rebuildStripKnobs; every
   // non-NAM kind drops them here (the convolution branch used to leak them
   // from a previous NAM strip). NAM keeps them: refreshModeLine runs on
@@ -3836,13 +3840,26 @@ void NodeView::openModeMenu() {
     showStripMenu(std::move(cols), anchor);
     return;
   }
+  if (k == "studioreverb") {
+    // Studio reverb: the 25 voices as a 5-column x 5-row grid in
+    // StudioReverb::kModeDisplayOrder (display-only: Reverse Swell sits
+    // directly below Reverse Taps; makeItem carries the true mode int, so
+    // the stored value never moves -- save compat). The 140px columns fit
+    // the longest label ("Nonlinear Medium", ~106px at the kContext 13px
+    // font + 2x12 padX) with margin; 5 columns at 140px + gaps = 716px,
+    // well inside the 932px the rackreverb menu already uses.
+    std::vector<ContextMenu::Item> items;
+    for (int slot = 0; slot < StudioReverb::kNumModes; ++slot)
+      items.push_back(makeItem(StudioReverb::modeForDisplaySlot(slot)));
+    showStripMenu(std::move(items), anchor, 5, 140);
+    return;
+  }
   std::vector<ContextMenu::Item> items;
   for (int m = 0; m < entry->numModes; ++m)
     items.push_back(makeItem(m));
   // Retro reverb: the 28 characters (6 base + 22 extended) in a 4-column
   // dropdown (7 rows); the other kinds use the default single column.
-  // Studio reverb: 25 voices -- same 4-column treatment.
-  if (k == "retroreverb" || k == "studioreverb")
+  if (k == "retroreverb")
     showStripMenu(std::move(items), anchor, 4, 130);
   else
     showStripMenu(std::move(items), anchor);
