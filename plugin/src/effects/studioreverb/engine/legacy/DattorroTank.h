@@ -647,4 +647,24 @@ private:
     bool  xfRotActive_  = false;   // xfRotPeak_ > 0: process() runs processLoop<true>
     void  resetCrossFeedRotation();    // phases to their seeds, the turn to none (it ramps from there)
     void  advanceCrossFeedRotation();  // the next control point's angle and the steps to it
+
+    // Audit B2: per-tank ThreeBandDamping coefficient ramp. The param setters
+    // republish the target via updateDecayCoefficients(); the legacy in-place
+    // biquad swap STEPS the loop filters against non-zero feedback state
+    // (zipper on fast Damping sweeps). processLoop latches dampTarget once per
+    // block and ramps dampCur linearly over ONE block (house pattern:
+    // SectionReverbEngine's OutputFilter::SampleRamp), snapping to dampTarget
+    // on the final sample → exact convergence. Static parameters:
+    // dampCur == dampTarget → the loop consumes dampCur as-is → bit-identical
+    // to the legacy immediate swap (designCoeffs() computes exactly the
+    // coefficient set setCoefficients() wrote — same clamps, same RBJ design —
+    // and the snapshot process() overload mirrors ShelfBiquad's DF1 equations
+    // and cascade order). [0] = leftTank_, [1] = rightTank_. Appended after
+    // every other member for the same -ffast-math layout reason as the turn's
+    // members.
+    ThreeBandDamping::Coeffs dampCur_[2] {};
+    ThreeBandDamping::Coeffs dampTarget_[2] {};
+    ThreeBandDamping::Coeffs dampStep_[2] {};
+    int   dampRampLeft_[2] {};
+    bool  dampCoeffsPrimed_ = false;   // first block after prepare() snaps (no ramp)
 };

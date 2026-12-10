@@ -50,15 +50,28 @@ const char* StudioReverb::modeName(int index) {
   return kVoiceNames[kNumModes - 1];
 }
 
-void StudioReverb::prepare(double sampleRate) {
+void StudioReverb::prepare(double sampleRate, int maxBlockSize) {
   sampleRate_ = sampleRate;
-  core_.prepare(sampleRate, 8192);
+  maxBlockSize_ = maxBlockSize;
+  core_.prepare(sampleRate, maxBlockSize);
+  // Haas max scales with the prepared rate so the ~0.25 ms-per-side law holds
+  // at any rate (kMaxHaasSamples is the 48 kHz reference); clamped to the
+  // 64-slot ring — laneOff_ = maxHaasSamples_ * width must stay <= 63. At
+  // 48 kHz this is exactly kMaxHaasSamples → bit-identical.
+  maxHaasSamples_ = std::clamp(
+      static_cast<int>(std::lround(kMaxHaasSamples * sampleRate / 48000.0)), 1, 63);
+  // A rate change without a following setParams would leave laneOff_ at the
+  // old rate's scale; rescale it from the last applied (clamped) width. Gated
+  // on lastMode_ >= 0 (setParams has run at least once) so the pre-params
+  // window keeps today's laneOff_ = 0 → bit-identical.
+  if (lastMode_ >= 0)
+    laneOff_ = static_cast<int>(maxHaasSamples_ * params_.width);
   prepared_ = true;
 }
 
 void StudioReverb::reset() {
   core_.reset();
-  if (sampleRate_ > 0.0) core_.prepare(sampleRate_, 8192);
+  if (sampleRate_ > 0.0) core_.prepare(sampleRate_, maxBlockSize_);
   // Per-lane Haas ring: no stale offset history may leak into the first pass.
   for (int i = 0; i < 64; ++i) laneBuf_[i] = 0.0f;
   lanePos_ = 0;
@@ -66,13 +79,38 @@ void StudioReverb::reset() {
 
 void StudioReverb::setParams(const Params& params) {
   Params p = params;
+  // NaN gate: std::clamp/jlimit pass NaN through, so a non-finite value from
+  // host automation or corrupt state would ride straight into
+  // core_.setParameter and the feedback path. Any non-finite knob falls back
+  // to the value this block last applied (params_ — the struct defaults on
+  // the first call): the wrapper's edge of the engine's finiteFloat/
+  // snapHostValue law ("a host value enters the plugin at the point",
+  // ParamTables.hpp). mode is an int — NaN is impossible and the clamp below
+  // covers its range.
+  auto sane = [](double v, double fallback) { return std::isfinite(v) ? v : fallback; };
+  p.decay     = sane (p.decay,     params_.decay);
+  p.pre       = sane (p.pre,       params_.pre);
+  p.size      = sane (p.size,      params_.size);
+  p.diffusion = sane (p.diffusion, params_.diffusion);
+  p.loCut     = sane (p.loCut,     params_.loCut);
+  p.hiCut     = sane (p.hiCut,     params_.hiCut);
+  p.tone      = sane (p.tone,      params_.tone);
+  p.width     = sane (p.width,     params_.width);
+  p.modRate   = sane (p.modRate,   params_.modRate);
+  p.modDepth  = sane (p.modDepth,  params_.modDepth);
+  p.duck      = sane (p.duck,      params_.duck);
+  p.space     = sane (p.space,     params_.space);
   p.mode = std::clamp(p.mode, 0, kNumModes - 1);
 
   // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): 0 at
-  // width=0, kMaxHaasSamples at width=1. The L lane reads the wet δ samples
+  // width=0, maxHaasSamples_ at width=1. The L lane reads the wet δ samples
   // earlier (the R lane reads the current wet), so the two 1-ch lanes
-  // genuinely differ.
-  laneOff_ = static_cast<int>(kMaxHaasSamples * p.width);
+  // genuinely differ. The width is clamped into the knob range here (setKnob
+  // clamps again at push time) so the maxHaasSamples_ (<= 63) contract on
+  // laneOff_ holds locally even for a caller handing in an out-of-range
+  // width; in-range widths are the identity → bit-identical.
+  p.width = std::clamp(p.width, 0.0, 1.0);
+  laneOff_ = static_cast<int>(maxHaasSamples_ * p.width);
 
   // Knob 0..1 -> engine dsp value, the host chain: the block's 0..1 knobs ARE
   // the host coordinate (skewed params expose a normalised 0..1, un-skewed
@@ -156,21 +194,27 @@ void StudioReverb::process(juce::AudioBuffer<float>& buffer) {
   }
 
   for (int s = 0; s < numSamples; ++s) {
-    float outLeft = std::clamp(ch0[s], -1.0f, 1.0f);
+    // No output clamp (house convention: no per-block clamp — the engines
+    // carry their internal safety clips, and factory gain trims such as
+    // Vintage Gold Plate's +7.64 dB legitimately exceed ±1): the wet passes
+    // through as the engine produces it.
+    float outLeft = ch0[s];
     // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L
     // lane reads the wet δ samples earlier (the ring holds PAST wet; strictly
     // causal, no look-ahead), the R lane reads the current wet, so the two
     // 1-ch lane instances produce genuinely different L/R. δ =
-    // kMaxHaasSamples * width (0 at width 0 → L == R). Inert on 2ch buffers
-    // and at width 0 (laneOff_ == 0).
-    if (numChannels == 1 && laneOff_ > 0) {
+    // kMaxHaasSamples * width (0 at width 0 → L == R). The ring WRITE runs on
+    // every 1ch sample (only the read is gated on laneOff_ > 0) so the ring
+    // stays time-continuous: at width 0 it used to freeze, and raising width
+    // later replayed the stale pre-bypass samples instead of the true
+    // δ-earlier wet. Inert on 2ch buffers.
+    if (numChannels == 1) {
       const float cur = outLeft;
-      if (lane_ == 0)
+      if (laneOff_ > 0 && lane_ == 0)
         outLeft = laneBuf_[(lanePos_ + 64u - static_cast<uint32_t>(laneOff_)) & 63u];
       laneBuf_[lanePos_ & 63u] = cur;
       lanePos_ = (lanePos_ + 1u) & 63u;
     }
     ch0[s] = outLeft;
-    if (ch1 != nullptr) ch1[s] = std::clamp(ch1[s], -1.0f, 1.0f);
   }
 }

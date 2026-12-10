@@ -448,6 +448,16 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // swap-mute / mix smoothers are unreset, so the block passes its input
   // through dry - the effect would be completely inaudible.
   prepareChainBlock(*block);
+  // StudioReverb: push the block's stored values into the freshly prepared
+  // engine while the block is still audio-idle (pre-splice — it is not in the
+  // chain yet; the sibling setBlockParam re-arms below can only run post-splice
+  // because the block is not findable by id until it lands). Without this a
+  // fresh block's engine rendered the raw factory-row defaults while the UI
+  // showed the ChainBlock defaults, and the first knob touch stepped audibly
+  // (the Reverb/Wave/Volume fresh-block push, in one call — setParams drives
+  // every knob through the same host chain the restore funnel uses).
+  if (kind == EffectKind::StudioReverb)
+    block->studioReverb.setParams(block->studioReverbParams());
   // The starting mode (fresh blocks carry the default, mode 0 = Plate) and
   // the wave's starting dials — captured before landToneBlock moves the
   // pointer away (use-after-move would read a null unique_ptr).
@@ -1852,8 +1862,13 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     int studioReverbMode = 0;
     double studioReverbDecay = 0.5, studioReverbPre = 0.2, studioReverbSize = 0.5;
     double studioReverbDiffusion = 0.5, studioReverbLoCut = 0.0, studioReverbHiCut = 1.0;
-    double studioReverbTone = 0.5, studioReverbWidth = 0.5, studioReverbModRate = 0.25;
-    double studioReverbModDepth = 0.4, studioReverbDuck = 0.0;
+    double studioReverbTone = 0.5, studioReverbWidth = 0.5;
+    // Mod defaults derive from ChainBlock.h's voice-0 factory seed (the same
+    // computation a fresh chain block starts with), not literals: the DSP side
+    // re-seeds mod from the voice and deliberately does not persist it, so a
+    // mirror literal drifts (it did: 0.25/0.4 vs the ported range math).
+    double studioReverbModRate = srverbVoice0ModRate01();
+    double studioReverbModDepth = srverbVoice0ModDepth01(), studioReverbDuck = 0.0;
     double studioReverbSpace = 1.0;  // 0/1/2 (0 = Tight, 1 = Normal, 2 = Lush)
 
     // BbdDelay (EffectKind::BbdDelay) -- analog bucket-brigade delay.

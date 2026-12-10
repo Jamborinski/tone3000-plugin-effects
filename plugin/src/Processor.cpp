@@ -809,7 +809,10 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.overdrive.prepare(chainRate);
   block.retroReverb.prepare(chainRate);
   block.studioCompressor.prepare(chainRate);
-  block.studioReverb.prepare(chainRate);
+  // StudioReverb's engine truncates+zeroes blocks past its prepared max, so
+  // hand it the chain domain's real max block size (the NAM pattern above)
+  // instead of the legacy fixed 8192.
+  block.studioReverb.prepare(chainRate, chainDomainBlockSize());
   block.bbdDelay.prepare(chainRate);
   block.tapeEcho.prepare(chainRate);
   block.imperator.prepare(chainRate);

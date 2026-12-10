@@ -1075,7 +1075,14 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioReverbTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbTone", 0.5)));
       block.studioReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbWidth", 0.5)));
       block.studioReverbDuck = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbDuck", 0.0)));
-      block.studioReverbSpace = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("studioReverbSpace", 1.0)));
+      // Space fallback is Lush (2), not Normal (1): StudioReverb.h documents
+      // Lush as bit-identical to the block before the space selector existed,
+      // and the save side always writes the key — so a state lacking it can
+      // only be a pre-selector (untagged 2026-11-27 dev-build) save, which
+      // must restore to the Lush path it was saved with rather than be
+      // silently retuned to Normal. Current sessions always carry the key:
+      // no behavior change for them.
+      block.studioReverbSpace = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("studioReverbSpace", 2.0)));
       // SpringReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSize", 0.5)));
       block.springResonance = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springResonance", 0.65)));

@@ -77,6 +77,8 @@ class StudioReverb {
   // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
   // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
   // side at 48 kHz). The width knob scales it linearly (width=0 → 0 → L==R).
+  // This is the 48 kHz reference: prepare() scales it to the prepared rate
+  // (maxHaasSamples_) so the ~0.25 ms-per-side law holds at any rate.
   static constexpr int kMaxHaasSamples = 12;
 
   static const char* modeName(int index);
@@ -103,7 +105,12 @@ class StudioReverb {
       The house mix (Processor.cpp) multiplies it onto the block Mix. */
   float mixScale() const;
 
-  void prepare(double sampleRate);
+  // maxBlockSize: the largest block this will ever process — the chain-domain
+  // max (Processor passes chainDomainBlockSize()). SREngineCore zeroes samples
+  // past its prepared max, so an undersized value is an audible dropout on
+  // hosts declaring bigger blocks. The 8192 default keeps the legacy sizing
+  // for callers that don't know the host block (tests).
+  void prepare(double sampleRate, int maxBlockSize = 8192);
   void reset();
   void setParams(const Params& params);
   /** Lane hint (0 = left, 1 = right): picks the per-lane Haas read offset so
@@ -123,13 +130,18 @@ class StudioReverb {
   Params params_;
   int lastMode_ = -1;  // voice already installed in the core (-1: none)
   double sampleRate_ = 0.0;
+  int maxBlockSize_ = 8192;  // largest block core_ was prepared for (prepare)
   bool prepared_ = false;
   // Per-lane Haas ring (1ch / stereo-chain width, the BBD law): a 64-sample
   // wet history the L lane reads δ samples earlier so the two 1-ch lane
   // instances genuinely differ. Audio-owned; zeroed in reset(). δ (laneOff_)
-  // <= kMaxHaasSamples (12), so 64 always covers it with margin.
+  // <= maxHaasSamples_ (kMaxHaasSamples at 48 kHz, rate-scaled and capped at
+  // 63 in prepare()), so the 64-slot ring always covers it.
   float laneBuf_[64] = {};
   uint32_t lanePos_ = 0;
   int lane_ = 0;     // 0 = left, 1 = right (setLane hint)
-  int laneOff_ = 0;  // per-lane Haas offset in samples (0..kMaxHaasSamples)
+  // kMaxHaasSamples scaled to the prepared rate (prepare()), clamped to the
+  // ring: laneOff_ = maxHaasSamples_ * width (width <= 1) must stay <= 63.
+  int maxHaasSamples_ = kMaxHaasSamples;  // default = legacy 48 kHz value
+  int laneOff_ = 0;  // per-lane Haas offset in samples (0..maxHaasSamples_)
 };

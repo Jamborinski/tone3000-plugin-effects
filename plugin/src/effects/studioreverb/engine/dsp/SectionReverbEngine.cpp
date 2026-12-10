@@ -1570,7 +1570,7 @@ void SectionReverbEngine::resetTail() noexcept
         x.morphB = x.morphA;
         x.morphRamp.reset (1.0f);
         x.bandPole.reset (1.0f);
-        x.crossPole = 1.0f;
+        x.crossPoleRamp.reset (1.0f);
         x.gain1.reset (model.latticeGain);
         x.gain2.reset (-model.latticeGain);
         x.gainFull1 = -model.latticeGain;
@@ -1644,8 +1644,17 @@ void SectionReverbEngine::configureDamping (bool snap, bool updateCross) noexcep
             x.bandPole.reset (target);
         else
             x.bandPole.setTarget (target, 200.0f, rate_);
+        // Audit B3: route the cross one-pole through the same block ramp as the
+        // adjacent band pole (same 200 ms law) so Damping automation no longer
+        // steps the cross coefficient while its neighbours ramp. arm() snaps
+        // when the value is already there.
         if (updateCross)
-            x.crossPole = hc;
+        {
+            if (snap)
+                x.crossPoleRamp.reset (hc);
+            else
+                x.crossPoleRamp.arm (hc, 200.0f, rate_);
+        }
     }
 }
 
@@ -2071,8 +2080,9 @@ void SectionReverbEngine::tailBlock() noexcept
         Section& x = sections_[static_cast<std::size_t> (s)];
         const SectionTable& table = model.sections[s];
         const float a1 = x.bandPole.current();
-        const float a2 = x.crossPole;
+        const float a2 = x.crossPoleRamp.current();
         x.bandPole.advanceBlock();
+        x.crossPoleRamp.advanceBlock();
 
         // Kernel: the previous section's read is the loop input; inputs 0 and 1 are injected
         // through the cross one-pole, 2 and 3 added straight in.

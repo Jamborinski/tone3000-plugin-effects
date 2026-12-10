@@ -11,6 +11,13 @@ namespace t3k::ui {
 
 using namespace var_reader;
 
+// Forwarders for ChainState.h's declarations: the computation lives once in
+// ChainBlock.h (ChainBlock's own member initializers call it). ::-qualified so
+// the call binds to the global inline helpers, not back to these t3k::ui
+// declarations (which would recurse).
+double srverbVoice0ModRate01() { return ::srverbVoice0ModRate01(); }
+double srverbVoice0ModDepth01() { return ::srverbVoice0ModDepth01(); }
+
 juce::String toString(ChainSide side) {
   switch (side) {
     case ChainSide::head: return "head";
@@ -470,8 +477,8 @@ ChainItem parseItem(const juce::var& v) {
     item.studioReverbHiCut = num(v["params"], "studioReverbHiCut", 1.0);
     item.studioReverbTone = num(v["params"], "studioReverbTone", 0.5);
     item.studioReverbWidth = num(v["params"], "studioReverbWidth", 0.5);
-    item.studioReverbModRate = num(v["params"], "studioReverbModRate", 0.25);
-    item.studioReverbModDepth = num(v["params"], "studioReverbModDepth", 0.4);
+    item.studioReverbModRate = num(v["params"], "studioReverbModRate", srverbVoice0ModRate01());
+    item.studioReverbModDepth = num(v["params"], "studioReverbModDepth", srverbVoice0ModDepth01());
     item.studioReverbDuck = num(v["params"], "studioReverbDuck", 0.0);
     item.studioReverbSpace = juce::jlimit(0.0, 2.0, num(v["params"], "studioReverbSpace", 1.0));
     item.chorusRateHz = num(v["params"], "chorusRateHz", 0.8);

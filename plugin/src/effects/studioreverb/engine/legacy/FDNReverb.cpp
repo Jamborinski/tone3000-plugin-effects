@@ -145,6 +145,88 @@ inline void householderInPlace8 (float* data, const float* v)
     for (int i = 0; i < 8; ++i) data[i] -= k * v[i];
 }
 
+// ── Audit B1: per-field helpers for the FiveBandDamping::Coeffs one-block ramp
+// (audit B1 member block in FDNReverb.h). 21-field aggregate with no
+// operator==; linear ramp in the house pattern (SectionReverbEngine's
+// OutputFilter::SampleRamp): accumulate the per-sample step and snap to the
+// target on the final sample so convergence is exact — no steady-state error.
+bool fiveBandCoeffsEqual (const FiveBandDamping::Coeffs& a,
+                          const FiveBandDamping::Coeffs& b)
+{
+    return a.subB0 == b.subB0 && a.subB1 == b.subB1 && a.subB2 == b.subB2
+        && a.subA1 == b.subA1 && a.subA2 == b.subA2
+        && a.lowB0 == b.lowB0 && a.lowB1 == b.lowB1 && a.lowB2 == b.lowB2
+        && a.lowA1 == b.lowA1 && a.lowA2 == b.lowA2
+        && a.hiB0  == b.hiB0  && a.hiB1  == b.hiB1  && a.hiB2  == b.hiB2
+        && a.hiA1  == b.hiA1  && a.hiA2  == b.hiA2
+        && a.airB0 == b.airB0 && a.airB1 == b.airB1 && a.airB2 == b.airB2
+        && a.airA1 == b.airA1 && a.airA2 == b.airA2
+        && a.broadbandGain == b.broadbandGain;
+}
+
+void fiveBandCoeffsStep (const FiveBandDamping::Coeffs& to,
+                         const FiveBandDamping::Coeffs& from,
+                         float invN, FiveBandDamping::Coeffs& step)
+{
+    step.subB0 = (to.subB0 - from.subB0) * invN;
+    step.subB1 = (to.subB1 - from.subB1) * invN;
+    step.subB2 = (to.subB2 - from.subB2) * invN;
+    step.subA1 = (to.subA1 - from.subA1) * invN;
+    step.subA2 = (to.subA2 - from.subA2) * invN;
+    step.lowB0 = (to.lowB0 - from.lowB0) * invN;
+    step.lowB1 = (to.lowB1 - from.lowB1) * invN;
+    step.lowB2 = (to.lowB2 - from.lowB2) * invN;
+    step.lowA1 = (to.lowA1 - from.lowA1) * invN;
+    step.lowA2 = (to.lowA2 - from.lowA2) * invN;
+    step.hiB0  = (to.hiB0  - from.hiB0)  * invN;
+    step.hiB1  = (to.hiB1  - from.hiB1)  * invN;
+    step.hiB2  = (to.hiB2  - from.hiB2)  * invN;
+    step.hiA1  = (to.hiA1  - from.hiA1)  * invN;
+    step.hiA2  = (to.hiA2  - from.hiA2)  * invN;
+    step.airB0 = (to.airB0 - from.airB0) * invN;
+    step.airB1 = (to.airB1 - from.airB1) * invN;
+    step.airB2 = (to.airB2 - from.airB2) * invN;
+    step.airA1 = (to.airA1 - from.airA1) * invN;
+    step.airA2 = (to.airA2 - from.airA2) * invN;
+    step.broadbandGain = (to.broadbandGain - from.broadbandGain) * invN;
+}
+
+void fiveBandCoeffsAdd (FiveBandDamping::Coeffs& cur, const FiveBandDamping::Coeffs& step)
+{
+    cur.subB0 += step.subB0;
+    cur.subB1 += step.subB1;
+    cur.subB2 += step.subB2;
+    cur.subA1 += step.subA1;
+    cur.subA2 += step.subA2;
+    cur.lowB0 += step.lowB0;
+    cur.lowB1 += step.lowB1;
+    cur.lowB2 += step.lowB2;
+    cur.lowA1 += step.lowA1;
+    cur.lowA2 += step.lowA2;
+    cur.hiB0  += step.hiB0;
+    cur.hiB1  += step.hiB1;
+    cur.hiB2  += step.hiB2;
+    cur.hiA1  += step.hiA1;
+    cur.hiA2  += step.hiA2;
+    cur.airB0 += step.airB0;
+    cur.airB1 += step.airB1;
+    cur.airB2 += step.airB2;
+    cur.airA1 += step.airA1;
+    cur.airA2 += step.airA2;
+    cur.broadbandGain += step.broadbandGain;
+}
+
+// Audit B4: runtime stability guard for the ModulatedDamping LUT. Every slot
+// must be a stable biquad; the design-time assert only fires in debug builds,
+// so a release build would silently ship an unsafe slot to the audio thread.
+// Failing slots are replaced by the nearest safe slot in the table fill (see
+// computeDecayCoefficients).
+bool dampingSlotStable (const FiveBandDamping::Coeffs& c)
+{
+    return std::fabs (c.subA2) < 0.999f && std::fabs (c.lowA2) < 0.999f
+        && std::fabs (c.hiA2)  < 0.999f && std::fabs (c.airA2) < 0.999f;
+}
+
 } // anonymous namespace
 
 // ---------------------------------------------------------------------------
@@ -459,6 +541,7 @@ void FDNReverbT<WithOctaveGEQ, N>::prepare (double sampleRate, int /*maxBlockSiz
     updateLFORates();
 
     prepared_ = true;
+    dampCoeffsPrimed_ = false;   // audit B1: first block snaps the damping ramp (no startup sweep)
     setModeSmear (smearDepthSamples_, smearRateHz_);   // apply smear depth/rate — AFTER prepared_ (the
                                                        // setter early-returns while prepared_ is false)
     setFeedbackRotation (fbRotPeak_, fbRotRateHz_);    // likewise
@@ -513,6 +596,43 @@ void FDNReverbT<WithOctaveGEQ, N>::processLoop (const float* inputL, const float
     const bool useDampingMod =
         (modulationTopology_ == DspUtils::ModulationTopology::ModulatedDamping)
         && dampingModActive_ && ! frozen;
+
+    // Audit B1: latch the snapshot damping coefficients and arm the one-block
+    // ramp on change (member block in FDNReverb.h). The setters republish
+    // lp.damping[] atomically per block, but a fresh coefficient set STEPS the
+    // in-loop biquads — against non-zero feedback state that step is an output
+    // step (zipper on fast Damping sweeps). The first block after prepare()
+    // snaps (legacy startup behaviour); frozen and ModulatedDamping blocks snap
+    // too — the snapshot coefficients are not consumed on those paths.
+    if (! dampCoeffsPrimed_)
+    {
+        for (int ch = 0; ch < N; ++ch)
+            dampCur_[ch] = lp.damping[ch];
+        dampCoeffsPrimed_ = true;
+    }
+    else if (frozen || useDampingMod)
+    {
+        for (int ch = 0; ch < N; ++ch)
+        {
+            dampCur_[ch] = lp.damping[ch];
+            dampRampLeft_[ch] = 0;
+        }
+    }
+    else
+    {
+        const float invBlock = 1.0f / static_cast<float> (numSamples);
+        for (int ch = 0; ch < N; ++ch)
+        {
+            dampTarget_[ch] = lp.damping[ch];
+            if (fiveBandCoeffsEqual (lp.damping[ch], dampCur_[ch]))
+                dampRampLeft_[ch] = 0;   // steady state → fast path consumes lp.damping[ch] directly
+            else
+            {
+                fiveBandCoeffsStep (dampTarget_[ch], dampCur_[ch], invBlock, dampStep_[ch]);
+                dampRampLeft_[ch] = numSamples;
+            }
+        }
+    }
 
 
     for (int i = 0; i < numSamples; ++i)
@@ -864,7 +984,21 @@ void FDNReverbT<WithOctaveGEQ, N>::processLoop (const float* inputL, const float
             }
             else
             {
-                filtered = dampFilter_[ch].process (feedback[ch], lp.damping[ch]);
+                if (dampRampLeft_[ch] > 0)
+                {
+                    // Audit B1: one-block linear ramp toward the freshly
+                    // published coefficients; the final sample snaps to
+                    // dampTarget_ so convergence is exact (zero steady-state
+                    // error). Static parameters never enter this branch.
+                    fiveBandCoeffsAdd (dampCur_[ch], dampStep_[ch]);
+                    if (--dampRampLeft_[ch] == 0)
+                        dampCur_[ch] = dampTarget_[ch];
+                    filtered = dampFilter_[ch].process (feedback[ch], dampCur_[ch]);
+                }
+                else
+                {
+                    filtered = dampFilter_[ch].process (feedback[ch], lp.damping[ch]);
+                }
             }
 
             // AccurateHall: per-octave GEQ carries the full per-octave decay.
@@ -2241,6 +2375,7 @@ void FDNReverbT<WithOctaveGEQ, N>::computeDecayCoefficients (LiveParams& p)
                     tblAirDark   = gAirDark / std::max (gAirBright, 1.0e-12f);
                 }
             }
+            bool slotSafe[kDampingSteps] = {};
             for (int s = 0; s < kDampingSteps; ++s)
             {
                 const float t = static_cast<float> (s) / static_cast<float> (kDampingSteps - 1);
@@ -2249,19 +2384,47 @@ void FDNReverbT<WithOctaveGEQ, N>::computeDecayCoefficients (LiveParams& p)
                     tblSub, tblLoMid, tblMid, tblHiMid, gAirStep,
                     subCrossoverCoeff, lowCrossoverCoeff,
                     highCrossoverCoeff, airCrossoverCoeff, sr);
-                // Defensive stability assert. Each table slot must be a
-                // stable biquad; if any step ever fails this guard, the RBJ
-                // design path is producing edge-case coefficients we need
-                // to clamp before they hit the audio thread.
-                // Stability assert via standard <cassert>. If either pole
-                // pair drifts to the stability boundary the table fill is
-                // producing an edge-case RBJ design that must be clamped
-                // BEFORE it reaches the audio thread.
-                assert (std::fabs (coeffs.subA2) < 0.999f);
-                assert (std::fabs (coeffs.lowA2) < 0.999f);
-                assert (std::fabs (coeffs.hiA2)  < 0.999f);
-                assert (std::fabs (coeffs.airA2) < 0.999f);
+                // Defensive stability check. Each table slot must be a stable
+                // biquad; if any step ever fails this guard, the RBJ design
+                // path is producing edge-case coefficients. Design-time assert
+                // (debug builds); audit B4 adds the runtime guard below — the
+                // assert is a no-op under NDEBUG, so the release build needs
+                // the nearest-safe-slot replacement to keep an unstable (a1,
+                // a2) pair off the audio thread.
+                assert (dampingSlotStable (coeffs)
+                        && "ModulatedDamping LUT slot drifted outside the biquad stability triangle");
+                slotSafe[s] = dampingSlotStable (coeffs);
                 dampingModTable_[i][s] = coeffs;
+            }
+            // Audit B4 (runs in release builds too): replace every unsafe slot
+            // with the nearest safe neighbour so the LFO never indexes an
+            // unstable design. Copy sources are always check-passed slots, so
+            // one ascending pass suffices. Last resort (entire table unsafe —
+            // the RBJ design path is fundamentally broken): the all-unity
+            // design, whose shelves are identity → every |a2| = 0.
+            for (int s = 0; s < kDampingSteps; ++s)
+            {
+                if (slotSafe[s])
+                    continue;
+                bool replaced = false;
+                for (int d = 1; d < kDampingSteps && ! replaced; ++d)
+                {
+                    if (s - d >= 0 && slotSafe[s - d])
+                    {
+                        dampingModTable_[i][s] = dampingModTable_[i][s - d];
+                        replaced = true;
+                    }
+                    else if (s + d < kDampingSteps && slotSafe[s + d])
+                    {
+                        dampingModTable_[i][s] = dampingModTable_[i][s + d];
+                        replaced = true;
+                    }
+                }
+                if (! replaced)
+                    dampingModTable_[i][s] = FiveBandDamping::designCoeffs (
+                        1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+                        subCrossoverCoeff, lowCrossoverCoeff,
+                        highCrossoverCoeff, airCrossoverCoeff, sr);
             }
         }
     }

@@ -249,10 +249,10 @@ private:
         std::uint32_t length = 0, write = 0, morphA = 0, morphB = 0, apIdx = 0, apDelay = 0;
         std::uint32_t maxDelay = 0, morphOffset = 0;
         std::uint32_t tapRead[kMaxSectionTaps] {};
-        Ramp morphRamp, gain1, gain2, bandPole;
+        Ramp morphRamp, gain1, gain2, bandPole, crossPoleRamp;
         float morph[kBlock] {};
         float gainFull1 = -0.5f, gainFull2 = 0.5f;
-        float crossPole = 1.0f, lp = 0.0f, cross = 0.0f, band = 0.0f;
+        float lp = 0.0f, cross = 0.0f, band = 0.0f;
         int fadeState = 0;
         bool delayPending = false, gainPending = false;
         float delayScale = 0.0f, delayTarget = 0.0f;

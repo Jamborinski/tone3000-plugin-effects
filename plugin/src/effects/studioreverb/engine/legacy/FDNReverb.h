@@ -674,6 +674,23 @@ private:
     void  advanceFeedbackRotation(); // the next control point's angle and the steps to it
 
     bool modRateSpread_ = true;      // setModRateSpread; last for the same reason as the turn's members
+
+    // Audit B1: per-line damping-coefficient ramp. Setters republish lp.damping[]
+    // via computeDecayCoefficients + publishPending; the atomic swap is tear-free
+    // but the fresh coefficient set STEPS the in-loop biquads — against non-zero
+    // feedback state a coefficient step is an output step (zipper on fast Damping
+    // sweeps). processLoop latches lp.damping at block start and, on a change,
+    // ramps linearly over ONE block (house pattern: SectionReverbEngine's
+    // OutputFilter::SampleRamp), snapping to dampTarget_ on the final sample →
+    // exact convergence, zero steady-state error. Static parameters:
+    // dampCur_ == lp.damping → the loop consumes lp.damping[ch] directly →
+    // bit-identical to the unsmoothed path. Appended after every other member
+    // for the same -ffast-math layout reason as the turn's members.
+    FiveBandDamping::Coeffs dampCur_[N] {};
+    FiveBandDamping::Coeffs dampTarget_[N] {};
+    FiveBandDamping::Coeffs dampStep_[N] {};
+    int   dampRampLeft_[N] {};
+    bool  dampCoeffsPrimed_ = false;   // first block after prepare() snaps (no ramp)
 };
 
 // Backward-compatible alias. Every existing consumer (SharedReverbEngine::fdn_,

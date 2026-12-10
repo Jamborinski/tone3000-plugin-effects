@@ -812,7 +812,7 @@ inline bool parsePmbLevel (const char* text, std::array<float, 6>& out) noexcept
     return detail::parseNumberList (text, out, 0.1, 4.0, true);
 }
 
-inline constexpr std::array<std::pair<std::string_view, EnginePatch>, 10> kEnginePatchByName {{
+inline constexpr std::array<std::pair<std::string_view, EnginePatch>, 11> kEnginePatchByName {{
     // Lower densifier coefficients spread the clustered low-mid modes without moving the attack.
     { "Medium Drum Room", { true, { 1.0f, 1.0f, 1.15f, 1.15f, 1.2f, 1.2f },
                             { 1.05023f, 0.983058f, 0.983058f, 0.97726f, 1.0728f, 1.0728f, 0.973603f, 1.0f, 1.0f },
@@ -836,7 +836,11 @@ inline constexpr std::array<std::pair<std::string_view, EnginePatch>, 10> kEngin
     // under the target's 0.62 and 0.54 s, and the 40-200 Hz tail 21 to 24 dB under it at 0.5 to
     // 1 s; 500 Hz ran 11 % long. With these the four octaves read within 10 % (2026-11-21).
     { "Vocal Plate", { false, { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.38f, 1.29f, 1.0f, 0.9f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f } } },
-    { "Black Hole", { false, { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, { 50.0f, 2.0f } } },
+    // Issue #123 in the factory row (FactoryVoices.hpp): width 1.10->0.901 "matches the target's
+    // centred-input side/mid energy and correlation" — a broadband call with no per-band split, so
+    // all three bands carry the factory row's 0.901 (the stage replaces the engine's one-pole
+    // width bands, which go to unity while this row plays).
+    { "Black Hole", { false, { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, { 50.0f, 2.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, -1.0f, { 0.901f, 0.901f, 0.901f } } },
     // Cubic-Hermite reads in jittered density allpasses shorten top-octave decay; disable jitter here.
     { "Drum Plate", { false, { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.0f, 1.05f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.8178f, 0.3f }, { -1.0f, 0.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, 0.0f } },
     // Uniform band gain avoids the excess anti-phase high-frequency output of the shared width row.
@@ -854,11 +858,18 @@ inline constexpr std::array<std::pair<std::string_view, EnginePatch>, 10> kEngin
                       { 10.0f, 1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f } } },
     // Feedback rotation reduces isolated modes with less pitch drift than delay modulation.
     // The matching Lo Cut override compensates its low-frequency level change.
+    // StereoBands: the factory row's note — "width-hi>5k stays short (0.77 vs 0.95) — target has
+    // mono-ish HIGHS over a decorrelated broadband tail" — the 0.77 hi tilt over 0.95 elsewhere.
     { "Deep Blue Day", { false, { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
-                         { 0.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, -1.0f, StereoBands::kOff,
+                         { 0.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, -1.0f, { 0.95f, 0.95f, 0.77f },
                          { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, 0.0f, { 0.0f, 1.0f },
                          { 1237, 1331, 1558, 1574, 1836, 1920, 2081, 2542, 2980, 3006, 3553, 3984, 4298, 5080, 5828, 6700 },
                          { 1.57f, 0.7f } } },
+    // The factory row gives no per-band width numbers ("Width 1.00: closes residual global
+    // stereo_corr"), so the conservative default holds: all three bands at the Small Drum Room
+    // row's 0.969163 — a slight uniform narrowing, no band tilted the comment does not call out.
+    { "Bright Hall", { false, { -1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
+                      { -1.0f, 0.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, -1.0f, { 0.969163f, 0.969163f, 0.969163f } } },
 }};
 
 inline constexpr EnginePatch kNoEnginePatch {};

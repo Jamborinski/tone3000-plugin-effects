@@ -5,6 +5,57 @@
 #include <cmath>
 #include <cstring>
 
+namespace {
+
+// ── Audit B2: per-field helpers for the ThreeBandDamping::Coeffs one-block
+// ramp (audit B2 member block in DattorroTank.h). 11-field aggregate with no
+// operator==; linear ramp in the house pattern (SectionReverbEngine's
+// OutputFilter::SampleRamp): accumulate the per-sample step and snap to the
+// target on the final sample so convergence is exact — no steady-state error.
+bool dampCoeffsEqual (const ThreeBandDamping::Coeffs& a,
+                      const ThreeBandDamping::Coeffs& b)
+{
+    return a.lowB0 == b.lowB0 && a.lowB1 == b.lowB1 && a.lowB2 == b.lowB2
+        && a.lowA1 == b.lowA1 && a.lowA2 == b.lowA2
+        && a.highB0 == b.highB0 && a.highB1 == b.highB1 && a.highB2 == b.highB2
+        && a.highA1 == b.highA1 && a.highA2 == b.highA2
+        && a.broadbandGain == b.broadbandGain;
+}
+
+void dampCoeffsStep (const ThreeBandDamping::Coeffs& to,
+                     const ThreeBandDamping::Coeffs& from,
+                     float invN, ThreeBandDamping::Coeffs& step)
+{
+    step.lowB0 = (to.lowB0 - from.lowB0) * invN;
+    step.lowB1 = (to.lowB1 - from.lowB1) * invN;
+    step.lowB2 = (to.lowB2 - from.lowB2) * invN;
+    step.lowA1 = (to.lowA1 - from.lowA1) * invN;
+    step.lowA2 = (to.lowA2 - from.lowA2) * invN;
+    step.highB0 = (to.highB0 - from.highB0) * invN;
+    step.highB1 = (to.highB1 - from.highB1) * invN;
+    step.highB2 = (to.highB2 - from.highB2) * invN;
+    step.highA1 = (to.highA1 - from.highA1) * invN;
+    step.highA2 = (to.highA2 - from.highA2) * invN;
+    step.broadbandGain = (to.broadbandGain - from.broadbandGain) * invN;
+}
+
+void dampCoeffsAdd (ThreeBandDamping::Coeffs& cur, const ThreeBandDamping::Coeffs& step)
+{
+    cur.lowB0 += step.lowB0;
+    cur.lowB1 += step.lowB1;
+    cur.lowB2 += step.lowB2;
+    cur.lowA1 += step.lowA1;
+    cur.lowA2 += step.lowA2;
+    cur.highB0 += step.highB0;
+    cur.highB1 += step.highB1;
+    cur.highB2 += step.highB2;
+    cur.highA1 += step.highA1;
+    cur.highA2 += step.highA2;
+    cur.broadbandGain += step.broadbandGain;
+}
+
+} // anonymous namespace
+
 // -----------------------------------------------------------------------
 // DelayLine helpers
 
@@ -271,6 +322,7 @@ void DattorroTank::prepare (double sampleRate, int /*maxBlockSize*/)
     }
 
     prepared_ = true;
+    dampCoeffsPrimed_ = false;   // audit B2: first block snaps the damping ramp (no startup sweep)
 
     updateDelayLengths();
     updateDecayCoefficients();
@@ -358,6 +410,37 @@ void DattorroTank::processLoop (const float* inputL, const float* inputR,
     // upper asymptote remains stable across drive settings.
     const float satThreshold = 1.0f - saturationAmount_ * 0.6f;
     const float satCeiling   = 2.0f;
+
+    // Audit B2: arm the one-block damping-coefficient ramp (member block in
+    // DattorroTank.h). dampTarget is written by the message thread
+    // (updateDecayCoefficients, from the param setters) and latched here once
+    // per block; the exposure matches the legacy path, which rewrote the
+    // ThreeBandDamping biquad coefficients in place on those same setter
+    // calls. Static parameters: target == dampCur → no arm → the loop
+    // consumes dampCur as-is → bit-identical to the legacy immediate swap.
+    // The first block after prepare() and every frozen block snap (legacy
+    // startup / hold behaviour).
+    auto armDampingRamp = [&] (int idx)
+    {
+        if (! dampCoeffsPrimed_ || frozen_)
+        {
+            dampCur_[idx] = dampTarget_[idx];
+            dampRampLeft_[idx] = 0;
+        }
+        else if (dampCoeffsEqual (dampTarget_[idx], dampCur_[idx]))
+        {
+            dampRampLeft_[idx] = 0;
+        }
+        else
+        {
+            dampCoeffsStep (dampTarget_[idx], dampCur_[idx],
+                            1.0f / static_cast<float> (numSamples), dampStep_[idx]);
+            dampRampLeft_[idx] = numSamples;
+        }
+    };
+    armDampingRamp (0);
+    armDampingRamp (1);
+    dampCoeffsPrimed_ = true;
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -491,9 +574,21 @@ void DattorroTank::processLoop (const float* inputL, const float* inputR,
             }
 
             // --- Damping: per-octave GEQ (9 T60 plateaus) or legacy 3-band ---
+            // Audit B2: advance the one-block damping-coefficient ramp armed
+            // at block start; the final sample snaps to dampTarget (exact
+            // convergence). The 3-band path consumes the ramped coefficients
+            // through the snapshot overload — identical DF1 equations and
+            // cascade order to the legacy internal-coefficient process().
+            const int dampIdx = (&tank == &leftTank_) ? 0 : 1;
+            if (dampRampLeft_[dampIdx] > 0)
+            {
+                dampCoeffsAdd (dampCur_[dampIdx], dampStep_[dampIdx]);
+                if (--dampRampLeft_[dampIdx] == 0)
+                    dampCur_[dampIdx] = dampTarget_[dampIdx];
+            }
             float damped = frozen_ ? dense
                          : (octaveActive_ ? tank.octaveDamping.process (dense, tank.octaveCoeffs)
-                                          : tank.damping.process (dense));
+                                          : tank.damping.process (dense, dampCur_[dampIdx]));
 
             // --- Structural HF damping ---
             if (structHFCoeff_ > 0.0f && ! frozen_)
@@ -1352,7 +1447,14 @@ void DattorroTank::updateDecayCoefficients()
         float gMid = std::clamp (std::pow (gBase, 1.0f / midMultiply_), 0.001f, 0.9999f);
         float gHi  = std::clamp (std::pow (gBase, 1.0f / trebleMultiply_), 0.001f, 0.9999f);
 
-        tank.damping.setCoefficients (gLow, gMid, gHi, lowXoverCoeff, highXoverCoeff);
+        // Audit B2: publish the new target for the RT-side one-block ramp
+        // instead of swapping the internal biquad coefficients in place (which
+        // steps the loop filters against non-zero feedback state). designCoeffs()
+        // computes exactly the coefficient set setCoefficients() wrote — same
+        // clamps, same RBJ design — so a converged ramp is bit-identical to the
+        // legacy immediate swap.
+        dampTarget_[&tank == &leftTank_ ? 0 : 1] =
+            ThreeBandDamping::designCoeffs (gLow, gMid, gHi, lowXoverCoeff, highXoverCoeff, sr);
 
         // Per-octave GEQ path (active only when a preset sets octave T60s).
         // gOct[k] = 10^(-3·loopLength / (T60_k · scale · sr)) — same Sabine

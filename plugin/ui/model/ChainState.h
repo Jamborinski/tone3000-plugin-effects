@@ -124,6 +124,15 @@ struct ToneSummary {
   bool isNam() const { return format.equalsIgnoreCase("nam"); }
 };
 
+// StudioReverb voice-0 factory mod defaults (0..1 knob space) for ChainItem's
+// member initializers and ChainState.cpp's parse fallbacks. Declared here,
+// defined in ChainState.cpp as forwarders to ChainBlock.h's
+// ::srverbVoice0Mod*01() — the single source the DSP-side block seeds from —
+// because ChainState.h must not pull in ChainBlock.h (JUCE audio + every
+// engine header). A stale literal here drifts from what a fresh chain shows.
+double srverbVoice0ModRate01();
+double srverbVoice0ModDepth01();
+
 struct ChainItem {
   std::string blockId;
   bool isInsert = true;
@@ -411,8 +420,8 @@ struct ChainItem {
   double studioReverbHiCut = 1.0;     // 0..1 (high-frequency cut)
   double studioReverbTone = 0.5;      // 0..1 (overall tone / air)
   double studioReverbWidth = 0.5;     // 0..1 (M/S width)
-  double studioReverbModRate = 0.25;  // 0..1 (modulation period)
-  double studioReverbModDepth = 0.4;  // 0..1 (modulation depth)
+  double studioReverbModRate = srverbVoice0ModRate01();   // 0..1 (modulation period)
+  double studioReverbModDepth = srverbVoice0ModDepth01(); // 0..1 (modulation depth)
   double studioReverbDuck = 0.0;      // 0..1 (side-chain duck depth)
   double studioReverbSpace = 1.0;    // 0/1/2 (0 = Tight, 1 = Normal, 2 = Lush)
   double tremoloRateHz = 5.0;  // 0.1..10 Hz (LFO rate)

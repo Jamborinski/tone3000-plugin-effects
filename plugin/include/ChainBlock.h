@@ -251,6 +251,26 @@ inline void processConvolverInChunks(juce::dsp::Convolution& convolver,
   }
 }
 
+// StudioReverb voice-0 factory mod defaults in the ported 0..1 knob space —
+// factory preset row 0's plain mod_rate/modDepth through the range math the
+// knob mapping uses. Single source for ChainBlock's studioReverbModRate/
+// ModDepth member initializers below AND for the mirrors that must agree with
+// them (ProcessorChain's BlockRow; ChainState's ChainItem + parse fallbacks
+// reach them through ChainState.cpp's forwarders, since ChainState.h must not
+// include this header). The DSP side deliberately does not persist mod (it
+// re-seeds from the voice via studioReverbSeedVoiceMod), so a mirror carrying
+// its own literal drifts.
+inline double srverbVoice0ModRate01() {
+  return srverb::rangeTo01(
+      srverb::paramDesc(srverb::paramIndexForId("mod_rate")),
+      getFactoryPresets().front().modRate);
+}
+inline double srverbVoice0ModDepth01() {
+  return srverb::rangeTo01(
+      srverb::paramDesc(srverb::paramIndexForId("mod_depth")),
+      getFactoryPresets().front().modDepth);
+}
+
 // Chain block data structure
 struct ChainBlock {
   std::string id;  // Chain block UUID
@@ -881,12 +901,8 @@ struct ChainBlock {
   // studioReverbMode branch) and every state restore (applyBlockSettings)
   // re-seed both via studioReverbSeedVoiceMod(), so a stale wild value from a
   // pre-voicing save can't survive a voice change or a load.
-  double studioReverbModRate = srverb::rangeTo01(
-      srverb::paramDesc(srverb::paramIndexForId("mod_rate")),
-      getFactoryPresets().front().modRate); // 0..1 (modulation period, fast..slow)
-  double studioReverbModDepth = srverb::rangeTo01(
-      srverb::paramDesc(srverb::paramIndexForId("mod_depth")),
-      getFactoryPresets().front().modDepth); // 0..1 (modulation depth)
+  double studioReverbModRate = srverbVoice0ModRate01();   // 0..1 (modulation period, fast..slow)
+  double studioReverbModDepth = srverbVoice0ModDepth01(); // 0..1 (modulation depth)
   double studioReverbDuck = 0.0;     // 0..1 (side-chain duck depth)
   double studioReverbSpace = 1.0;   // 0/1/2 (0 = Tight, 1 = Normal, 2 = Lush)
   StudioReverb::Params studioReverbParams() const {

@@ -94,6 +94,9 @@ void SharedReverbEngine::prepare (double sampleRate, int maxBlockSize)
     erOutR_.assign   (static_cast<size_t> (maxBlockSize), 0.0f);
     sparseOutL_.assign (static_cast<size_t> (maxBlockSize), 0.0f);
     sparseOutR_.assign (static_cast<size_t> (maxBlockSize), 0.0f);
+    // Freeze-gate feed: all-zero, sized with the other scratch, never written
+    // again after this (the fresh-input buses read it while frozen_).
+    frozenZero_.assign (static_cast<size_t> (maxBlockSize), 0.0f);
 
     // FORK A reflection tap — sized for the 300 ms max tap time accepted by
     // setEarlyTapBank()/setReflection (power of two).
@@ -1026,9 +1029,12 @@ void SharedReverbEngine::applyEarlyFieldComposite (int numSamples)
             if (++tankOnsetWrite_ >= sz) tankOnsetWrite_ = 0;
         }
     }
-    sparseField_.process (tankInL_.data(), tankInR_.data(),
+    // Freeze gate (twin of the process() feedL/feedR hoist): zero feed and no
+    // side while frozen_, so the field drains with the held tank.
+    sparseField_.process (frozen_ ? frozenZero_.data() : tankInL_.data(),
+                          frozen_ ? frozenZero_.data() : tankInR_.data(),
                           sparseOutL_.data(), sparseOutR_.data(), numSamples,
-                          sourceSide_.data());
+                          frozen_ ? nullptr : sourceSide_.data());
     applyEarlyTankDuck (numSamples);
     if (sparseERDuckAmount_ > 0.0f)
     {
@@ -1130,7 +1136,11 @@ void SharedReverbEngine::applyEarlyTankDuck (int numSamples)
     if (tankDuckAmount_ <= 0.0f) return;
     for (int i = 0; i < numSamples; ++i)
     {
-        const float dg  = tankDuck_.process (reflDryMono_[static_cast<size_t> (i)]);
+        // Freeze gate (same per-sample law as the refl-tap dryMono feed): feed
+        // the detector silence while frozen_ so fresh input can't amplitude-
+        // modulate the held tank through tdg; the held tail owns the output.
+        const float dg  = tankDuck_.process (frozen_ ? 0.0f
+            : reflDryMono_[static_cast<size_t> (i)]);
         const float tdg = 1.0f - tankDuckAmount_ * dg;
         tankOutL_[static_cast<size_t> (i)] *= tdg;
         tankOutR_[static_cast<size_t> (i)] *= tdg;
@@ -1891,7 +1901,13 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
     // inherently T60-safe: the release decay is a loop property, injection is
     // irrelevant after input-off. Detector is same-sample (feed-forward site).
     // Inactive → block skipped → bit-null.
-    if (wetSusLimMidCfg_.active || wetSusLimLowCfg_.active)
+    // Freeze gate: fresh input must not drive the duck or the detector while
+    // frozen_ — the held tail owns the output. tankIn IS diffused/EQ'd in
+    // place while frozen_, but every consumer of the mutated data is
+    // freeze-gated (the feedL/feedR hoist at step 2 and the refl-tap dryMono
+    // gate in step 5 are fed frozenZero_/0.0f) or freeze-aware (the tanks
+    // zero their input), so nothing downstream sees the fresh feed.
+    if (! frozen_ && (wetSusLimMidCfg_.active || wetSusLimLowCfg_.active))
     {
         for (int i = 0; i < numSamples; ++i)
         {
@@ -1922,7 +1938,15 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
     }
 
     // ---- 2) Early reflections ----
-    er_.process (tankInL_.data(), tankInR_.data(),
+    // Freeze gate: while frozen_ every fresh-input bus below (ER here, the
+    // sparseField_/diffuseER_ feeds in the switch) reads this zero feed
+    // instead of tankIn, so their taps drain with the held tank instead of
+    // passing fresh input through — the block-pointer twin of the
+    // dattorroDenseField xin gate (frozen_ ? 0.0f : ...) in the Dattorro
+    // case. Not frozen → tankIn's own pointers → bit-identical.
+    const float* feedL = frozen_ ? frozenZero_.data() : tankInL_.data();
+    const float* feedR = frozen_ ? frozenZero_.data() : tankInR_.data();
+    er_.process (feedL, feedR,
                  erOutL_.data(),  erOutR_.data(), numSamples);
 
     // ---- 3) Tank input diffuser ----
@@ -2032,9 +2056,9 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             // via kCompositeERByName + setTiledRoomVoicing (which sets sparseTailGain/
             // sparseERGain + the sparse field). The velvet field is the DEFINED early
             // arrival; the QuadTank tank is the late body (sparseTailGain × it).
-            sparseField_.process (tankInL_.data(), tankInR_.data(),
+            sparseField_.process (feedL, feedR,
                                   sparseOutL_.data(), sparseOutR_.data(), numSamples,
-                                  sourceSide_.data());
+                                  frozen_ ? nullptr : sourceSide_.data());
             applyEarlyTankDuck (numSamples);
             for (int i = 0; i < numSamples; ++i)
             {
@@ -2116,9 +2140,9 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             // Both make their own early field -> excluded from the smooth-ER bus.
             accurateHall_.process (tankInL_.data(), tankInR_.data(),
                                    tankOutL_.data(), tankOutR_.data(), numSamples);
-            sparseField_.process (tankInL_.data(), tankInR_.data(),
+            sparseField_.process (feedL, feedR,
                                   sparseOutL_.data(), sparseOutR_.data(), numSamples,
-                                  sourceSide_.data());
+                                  frozen_ ? nullptr : sourceSide_.data());
             applyEarlyTankDuck (numSamples);
             for (int i = 0; i < numSamples; ++i)
             {
@@ -2176,9 +2200,9 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
                     if (++tankOnsetWrite_ >= sz) tankOnsetWrite_ = 0;
                 }
             }
-            sparseField_.process (tankInL_.data(), tankInR_.data(),
+            sparseField_.process (feedL, feedR,
                                   sparseOutL_.data(), sparseOutR_.data(), numSamples,
-                                  sourceSide_.data());
+                                  frozen_ ? nullptr : sourceSide_.data());
             sparseField_.applyTone (sparseOutL_.data(), sparseOutR_.data(), numSamples);
             applyEarlyTankDuck (numSamples);
             if (sparseERDuckAmount_ > 0.0f)
@@ -2206,7 +2230,7 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             // the sparse scratch. Skipped (no reflections) → bit-null.
             if (diffuseER_.active())
             {
-                diffuseER_.process (tankInL_.data(), tankInR_.data(),
+                diffuseER_.process (feedL, feedR,
                                     sparseOutL_.data(), sparseOutR_.data(), numSamples);
                 for (int i = 0; i < numSamples; ++i)
                 {
@@ -2222,9 +2246,9 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             // bands own the tail with independent level/decay/EDT/width.
             pmb_.process (tankInL_.data(), tankInR_.data(),
                           tankOutL_.data(), tankOutR_.data(), numSamples);
-            sparseField_.process (tankInL_.data(), tankInR_.data(),
+            sparseField_.process (feedL, feedR,
                                   sparseOutL_.data(), sparseOutR_.data(), numSamples,
-                                  sourceSide_.data());
+                                  frozen_ ? nullptr : sourceSide_.data());
             applyEarlyTankDuck (numSamples);
             if (sparseERDuckAmount_ > 0.0f)
             {
@@ -2258,7 +2282,7 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             // sine1k +11 dB. Skipped (no reflections configured) → bit-null.
             if (diffuseER_.active())
             {
-                diffuseER_.process (tankInL_.data(), tankInR_.data(),
+                diffuseER_.process (feedL, feedR,
                                     sparseOutL_.data(), sparseOutR_.data(), numSamples);
                 if (diffuseERHpHz_ > 0.0f)
                     for (int i = 0; i < numSamples; ++i)
@@ -2389,7 +2413,12 @@ void SharedReverbEngine::process (float* left, float* right, int numSamples)
             // presets that disable taps — enabling them mid-flight must not read
             // ~250 ms of stale silence. Inactive presets stay bit-identical: only
             // the guarded reads below touch the wet signal.
-            const float dryMono = reflDryMono_[static_cast<size_t> (i)];   // CLEAN pre-diffuser dry (snapshot above)
+            // Freeze gate (the dattorroDenseField xin law, per-sample): feed
+            // the ring silence while frozen_ so the tap/etap arrivals drain
+            // with the held tank; the write still advances every sample (the
+            // ring stays warm) and etapDuck keys off the same silent feed.
+            const float dryMono = frozen_ ? 0.0f
+                : reflDryMono_[static_cast<size_t> (i)];   // CLEAN pre-diffuser dry (snapshot above)
             reflBuf_[static_cast<size_t> (reflWritePos_)] = dryMono;
             if (reflActive_)
             {

@@ -677,6 +677,13 @@ private:
     std::vector<float> tankOutL_, tankOutR_;
     std::vector<float> erOutL_, erOutR_;
     std::vector<float> sparseOutL_, sparseOutR_;   // algo 11: sparse early-field scratch
+    // Freeze gate: read-only all-zero feed (sized in prepare(), never written
+    // after) the fresh-input buses (er_ / sparseField_ / diffuseER_) read while
+    // frozen_, so their taps drain with the held tank instead of passing fresh
+    // input through — the block-pointer twin of the dattorroDenseField xin gate
+    // (frozen_ ? 0.0f : ...) in the Dattorro case. Not frozen → tankIn's own
+    // pointers → bit-identical.
+    std::vector<float> frozenZero_;
     std::vector<float> buildupBufL_, buildupBufR_; // DenseHall buildup: diffused tank-input copy
 
     // FORK A — discrete EARLY-REFLECTION tap ("duh-duh"). A single delayed dry tap
