@@ -21,9 +21,14 @@
 #include <gtest/gtest.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <fstream>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -3638,4 +3643,705 @@ TEST(RackReverb, BurstRendersStayInIdentityRegion) {
         << "mode " << mode << " normal-render burst peak " << peak
         << " entered the safety bound's knee (identity region is < 1.2)";
   }
+}
+
+// ---------------------------------------------------------------------------
+// Audit Wave D (freeze): the default-off bit-identity law. These digests were
+// recorded at HEAD e7f682a3 (pre-freeze code) with the seeded probe below,
+// deterministically across runs; FreezeDefaultOffBitIdentity re-renders the
+// exact variants through the freeze code and pins the hashes -- steering 2's
+// law: with Params.frozen at its default 0, every render path is
+// bit-identical to the pre-freeze build.
+// ---------------------------------------------------------------------------
+namespace {
+
+uint64_t fnvFloat(uint64_t h, float f) {
+  uint32_t bits = 0;
+  std::memcpy(&bits, &f, sizeof(bits));
+  for (int b = 0; b < 4; ++b) {
+    h ^= static_cast<uint8_t>(bits >> (8 * b));
+    h *= 1099511628211ull;
+  }
+  return h;
+}
+
+struct DigestResult {
+  uint64_t hash = 0;
+  double rms = 0.0;
+  float lastL = 0.0f, lastR = 0.0f;
+  int n = 0;
+};
+
+DigestResult renderDigestVariant(double rate, bool mono,
+                                 void (*tweak)(RackReverb::Params&)) {
+  RackReverb rv;
+  rv.prepare(rate);
+  RackReverb::Params p;
+  if (tweak != nullptr)
+    tweak(p);
+  rv.setParams(p);
+  rv.setDitherSeed(0x5EED1234u);
+  const int len = static_cast<int>(2.0 * rate + 0.5);
+  const auto probe = makeProbe(len);
+  juce::AudioBuffer<float> buf(mono ? 1 : 2, len);
+  float* ch0 = buf.getWritePointer(0);
+  float* ch1 = mono ? nullptr : buf.getWritePointer(1);
+  for (int i = 0; i < len; ++i) {
+    ch0[i] = probe[static_cast<size_t>(i)][0];
+    if (ch1 != nullptr)
+      ch1[i] = probe[static_cast<size_t>(i)][1];
+  }
+  rv.process(buf);  // one call: exercises the internal 8192 chunk loop
+  DigestResult r;
+  r.n = len;
+  double sumSq = 0.0;
+  uint64_t h = 1469598103934665603ull;
+  for (int i = 0; i < len; ++i) {
+    const float l = ch0[i];
+    const float rr = mono ? l : ch1[i];
+    sumSq += static_cast<double>(l) * l + static_cast<double>(rr) * rr;
+    h = fnvFloat(h, l);
+    h = fnvFloat(h, rr);
+    r.lastL = l;
+    r.lastR = rr;
+  }
+  r.hash = h;
+  r.rms = std::sqrt(sumSq / (2.0 * static_cast<double>(len)));
+  return r;
+}
+
+void tweakNoise(RackReverb::Params& p) { p.noise = 1.0; }
+void tweakVint(RackReverb::Params& p) { p.vint = 1.0; }
+void tweakRoom(RackReverb::Params& p) { p.mode = 0; }
+void tweakSpring(RackReverb::Params& p) { p.mode = 6; }
+void tweakFold(RackReverb::Params& p) {
+  p.width = 0.2;
+  p.drive = 0.5;
+  p.bits = 1.0;
+}
+void tweak24k(RackReverb::Params& p) { p.rate48 = 0.0; }
+
+}  // namespace
+
+TEST(RackReverb, FreezeDefaultOffBitIdentity) {
+  // Declaration-site default law: a fresh Params / ChainBlock lands live.
+  EXPECT_DOUBLE_EQ(RackReverb::Params{}.frozen, 0.0);
+  ChainBlock freshBlock("freeze-default-law", ChainBlockType::EFFECT);
+  EXPECT_DOUBLE_EQ(freshBlock.rackReverbFreeze, 0.0);
+  EXPECT_DOUBLE_EQ(freshBlock.rackReverbParams().frozen, 0.0);
+
+  struct Case {
+    const char* name;
+    double rate;
+    bool mono;
+    void (*tweak)(RackReverb::Params&);
+    uint64_t hash;  // recorded at e7f682a3 (pre-freeze code)
+  };
+  const Case cases[] = {
+      {"v0-default-48k-stereo", 48000.0, false, nullptr, 0xb6f0ea2b58d8d594ull},
+      {"v1-noise1", 48000.0, false, tweakNoise, 0xbc1a74bdd4dd9795ull},
+      {"v2-vint1", 48000.0, false, tweakVint, 0x9aed0c06bd8571eaull},
+      {"v3-mode0-room", 48000.0, false, tweakRoom, 0xac3987c458a5db2cull},
+      {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xc252d8ad4942bef9ull},
+      {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0x0153ebd92648d61bull},
+      {"v6-default-44k1", 44100.0, false, nullptr, 0x286f20a5e08438e7ull},
+      {"v7-default-48k-mono", 48000.0, true, nullptr, 0x348026b1ca3f715bull},
+      {"v8-rate48-0-24k", 48000.0, false, tweak24k, 0x24603224d4f1bed8ull},
+  };
+  for (const Case& c : cases) {
+    const DigestResult r = renderDigestVariant(c.rate, c.mono, c.tweak);
+    EXPECT_EQ(r.hash, c.hash) << "default-off digest drift in " << c.name;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Audit Wave D (freeze): behaviour law. The mechanism (see RackReverb.cpp
+// process()): while armed, the wet is recorded into a 2 s snapshot window; a
+// freeze request crossfades onto the window replay (60 ms in) while the
+// engine state pauses -- processStereo is not called, so the dither RNG is
+// paused with it; release crossfades back (120 ms out) and the engine
+// resumes from its frozen state. The first freeze of a session has a cold
+// window: the request gates the input and lets the tail drain (the
+// StudioReverb freeze behaviour) while the window captures; the hold
+// auto-engages once 2 s are recorded. An internal-rate flip (24k/48k or the
+// Vint latch) and reset() release the hold; a state restore lands live.
+// Every test drives Params.frozen directly -- the plumbing-complete,
+// UI-absent contract (steering 1: no UI surface).
+// ---------------------------------------------------------------------------
+namespace {
+
+// The exact-preset hi-fi Params for a mode (the fieldsAtPreset gate holds),
+// same construction as renderWrapperPostGainPeak / rackReverbModeParams.
+RackReverb::Params freezeTestParams(int mode) {
+  RackReverb::Params p;
+  p.mode = mode;
+  const auto p9 = RackReverb::presetForMode(mode);
+  p.decay = p9.decay;
+  p.damp = p9.damp;
+  p.pre = p9.pre;
+  p.diffuse = p9.diffuse;
+  p.early = p9.early;
+  p.late = p9.late;
+  p.size = p9.size;
+  p.dark = p9.dark;
+  p.hp = p9.hp;
+  return p;
+}
+
+// Drive rv over sig[off, off + len) in kBlock chunks, appending the
+// wrapper output (wet-replace, both channels) to outL/outR.
+void renderFreezeSpan(RackReverb& rv,
+                      const std::vector<std::array<float, 2>>& sig, int off,
+                      int len, std::vector<float>& outL,
+                      std::vector<float>& outR) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (int o = 0; o < len; o += kBlock) {
+    const int n = std::min(kBlock, len - o);
+    for (int i = 0; i < n; ++i) {
+      buf.setSample(0, i, sig[static_cast<size_t>(off + o + i)][0]);
+      buf.setSample(1, i, sig[static_cast<size_t>(off + o + i)][1]);
+    }
+    rv.process(buf);
+    for (int i = 0; i < n; ++i) {
+      outL.push_back(buf.getSample(0, i));
+      outR.push_back(buf.getSample(1, i));
+    }
+  }
+}
+
+// Arm + warm the window with LIVE content and land live. Priming law: the
+// recorder arms on the first request and records only while fully live, so a
+// warm hold of live audio needs one cold request (arm + record + auto-engage
+// at 2 s), then a release (the window cycles with live content). After this
+// the next frozen=1 request engages IMMEDIATELY.
+void primeWarmFreezeWindow(RackReverb& rv, const RackReverb::Params& base,
+                           const std::vector<std::array<float, 2>>& sig) {
+  const int legLen = 100800;  // 2.1 s at 48 kHz > the 2.0 s window
+  std::vector<float> dummyL, dummyR;
+  auto on = base;
+  on.frozen = 1.0;
+  rv.setParams(on);
+  renderFreezeSpan(rv, sig, 0, legLen, dummyL, dummyR);
+  auto off = base;
+  off.frozen = 0.0;
+  rv.setParams(off);
+  renderFreezeSpan(rv, sig, legLen, legLen, dummyL, dummyR);
+}
+
+double sliceRms(const std::vector<float>& v, size_t a, size_t b) {
+  double s = 0.0;
+  for (size_t i = a; i < b; ++i)
+    s += static_cast<double>(v[i]) * v[i];
+  return std::sqrt(s / static_cast<double>(b - a));
+}
+
+double sliceMaxAbs(const std::vector<float>& v, size_t a, size_t b) {
+  double m = 0.0;
+  for (size_t i = a; i < b; ++i)
+    m = std::max(m, static_cast<double>(std::fabs(v[i])));
+  return m;
+}
+
+double sliceMaxDelta(const std::vector<float>& v, size_t a, size_t b) {
+  double m = 0.0;
+  for (size_t i = a + 1; i < b; ++i)
+    m = std::max(m, static_cast<double>(std::fabs(v[i] - v[i - 1])));
+  return m;
+}
+
+bool allFinite(const std::vector<float>& v) {
+  for (float f : v)
+    if (!std::isfinite(f))
+      return false;
+  return true;
+}
+
+}  // namespace
+
+// Plumbing round trip: the chain aggregate lands the transient field in
+// Params.frozen (positional -- ORDER MUST MATCH), the wrapper edge law
+// requests/releases on 0<->1, and the chain validity gate accepts the
+// parameter name. (No UI surface -- steering 1.)
+TEST(RackReverb, FreezeParamRoundTrip) {
+  ChainBlock cb("freeze-roundtrip", ChainBlockType::EFFECT);
+  EXPECT_DOUBLE_EQ(cb.rackReverbFreeze, 0.0);  // declaration-site default
+  cb.rackReverbMode = 3.0;
+  cb.rackReverbDecay = 0.11;
+  cb.rackReverbHp = 0.25;
+  cb.rackReverbBits = 2.0;
+  cb.rackReverbModRate = 0.07;
+  cb.rackReverbModDepth = 0.08;
+  cb.rackReverbVint = 0.09;  // raw read: rackReverbParams does not clamp
+  cb.rackReverbFreeze = 1.0;
+  const auto p = cb.rackReverbParams();
+  EXPECT_DOUBLE_EQ(p.mode, 3.0);
+  EXPECT_DOUBLE_EQ(p.decay, 0.11);
+  EXPECT_DOUBLE_EQ(p.hp, 0.25);
+  EXPECT_DOUBLE_EQ(p.bits, 2.0);
+  EXPECT_DOUBLE_EQ(p.modRate, 0.07);
+  EXPECT_DOUBLE_EQ(p.modDepth, 0.08);
+  EXPECT_DOUBLE_EQ(p.vint, 0.09);
+  EXPECT_DOUBLE_EQ(p.frozen, 1.0);  // the trailing aggregate slot
+
+  RackReverb rv;
+  rv.prepare(kFs);
+  auto p5 = freezeTestParams(5);
+  rv.setParams(p5);
+  EXPECT_FALSE(rv.freezeActive());
+  p5.frozen = 1.0;
+  rv.setParams(p5);
+  EXPECT_TRUE(rv.freezeActive());  // the 0->1 edge requests the hold
+  // A short cold request must NOT hold (the window needs 2 s of recording).
+  std::vector<float> dl, dr;
+  renderFreezeSpan(rv, makeSustainedPink(0.25, 5120), 0, 5120, dl, dr);
+  EXPECT_FALSE(rv.freezeHolding());
+  p5.frozen = 0.0;
+  rv.setParams(p5);
+  EXPECT_FALSE(rv.freezeActive());  // the 1->0 edge releases
+
+  // The chain validity gate accepts the transient parameter name.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  EXPECT_TRUE(proc.setBlockParam(id, "rackReverbFreeze", 1.0));
+  EXPECT_TRUE(proc.setBlockParam(id, "rackReverbFreeze", 0.0));
+}
+
+// Onset/release click law: the 60 ms in / 120 ms out crossfades preserve the
+// level and the sample slew stays in the signal's own band; the C4 bound law
+// (postGainBound + the mode-gain glide) covers the held signal because the
+// snapshot tap is pre-fold/pre-glide/pre-bound. Phase D adds the glide
+// interaction: a mode change and a freeze request in the SAME push, then a
+// release mid-glide.
+TEST(RackReverb, FreezeOnsetAndReleaseAreClickFree) {
+  RackReverb rv;
+  rv.prepare(kFs);
+  rv.setParams(freezeTestParams(5));
+  const auto sig = makeSustainedPink(0.25, 380000);
+  std::vector<float> L, R;
+  primeWarmFreezeWindow(rv, freezeTestParams(5), sig);  // [0, 201600)
+  // A: 1.0 s live -- the steady reference.
+  renderFreezeSpan(rv, sig, 201600, 48000, L, R);
+  // B: freeze request -- 60 ms crossfade onto the warm window, then hold.
+  auto on = freezeTestParams(5);
+  on.frozen = 1.0;
+  rv.setParams(on);
+  renderFreezeSpan(rv, sig, 249600, 48000, L, R);
+  // C: release -- 120 ms crossfade back; the engine resumes from its frozen
+  // state (no tail jump, no re-seed).
+  auto off = on;
+  off.frozen = 0.0;
+  rv.setParams(off);
+  renderFreezeSpan(rv, sig, 297600, 48000, L, R);
+  // D: mode change + freeze request in one push (the gain glide starts),
+  // then a release mid-glide.
+  auto p10 = freezeTestParams(10);
+  p10.frozen = 1.0;
+  rv.setParams(p10);
+  renderFreezeSpan(rv, sig, 345600, 7200, L, R);
+  auto p10off = p10;
+  p10off.frozen = 0.0;
+  rv.setParams(p10off);
+  renderFreezeSpan(rv, sig, 352800, 26400, L, R);  // D ends at 379200
+
+  // Regions are L-RELATIVE: the priming output went to discarded dummies, so
+  // L = A [0,48000) B [48000,96000) C [96000,144000) D [144000,177600).
+  const double steadyRms = sliceRms(L, 12000, 36000);
+  const double steadyDelta = sliceMaxDelta(L, 12000, 36000);
+  const double onsetRms = sliceRms(L, 48000, 55200);
+  const double onsetDelta = sliceMaxDelta(L, 48000, 55200);
+  const double holdRms = sliceRms(L, 60000, 84000);
+  const double releaseRms = sliceRms(L, 96000, 103200);
+  const double releaseDelta = sliceMaxDelta(L, 96000, 103200);
+  const double resumeRms = sliceRms(L, 108000, 132000);
+  std::cerr << "[freeze-click] steady rms=" << steadyRms << " maxD="
+            << steadyDelta << " | onset rms=" << onsetRms << " maxD="
+            << onsetDelta << " | hold rms=" << holdRms << " | release rms="
+            << releaseRms << " maxD=" << releaseDelta << " | resume rms="
+            << resumeRms << std::endl;
+
+  ASSERT_TRUE(allFinite(L));
+  ASSERT_TRUE(allFinite(R));
+  // The C4 bound law covers every phase (the held signal passes through the
+  // same fold/glide/bound as live wet): nothing exceeds the 1.5 asymptote.
+  EXPECT_LE(sliceMaxAbs(L, 0, L.size()), 1.5001);
+  EXPECT_LE(sliceMaxAbs(R, 0, R.size()), 1.5001);
+  // Click-free: the crossfades preserve the level and the slew stays in the
+  // signal's own band (margins ~3x the measured ratios, 2026-12-10).
+  EXPECT_LE(onsetRms, 1.6 * steadyRms);
+  EXPECT_LE(releaseRms, 1.6 * steadyRms);
+  EXPECT_GE(holdRms, 0.3 * steadyRms);  // the hold does not collapse
+  EXPECT_LE(onsetDelta, 6.0 * steadyDelta);
+  EXPECT_LE(releaseDelta, 6.0 * steadyDelta);
+  // Phase D (glide interaction): bounded, finite, no step beyond the slew
+  // band (the global finite/bound checks above cover all of D).
+  EXPECT_LE(sliceMaxDelta(L, 144000, 177600), 6.0 * steadyDelta);
+}
+
+// The task's nominal sustain law: a primed (warm, live-content) hold sustains
+// the tail level for >= 10 s with no decay -- the window replays cyclically
+// at a stable level (the sustained-pad use case).
+TEST(RackReverb, FreezeSustainsTailWithoutDecay) {
+  RackReverb rv;
+  rv.prepare(kFs);
+  rv.setParams(freezeTestParams(5));
+  const auto sig = makeSustainedPink(0.25, 706000);
+  primeWarmFreezeWindow(rv, freezeTestParams(5), sig);
+  auto on = freezeTestParams(5);
+  on.frozen = 1.0;
+  rv.setParams(on);
+  std::vector<float> L, R;
+  renderFreezeSpan(rv, sig, 201600, 504000, L, R);  // 10.5 s of hold
+  ASSERT_TRUE(rv.freezeHolding());
+  ASSERT_TRUE(allFinite(L));
+  double chunk[10];
+  std::cerr << "[freeze-sustain] mode 5 hold chunk RMS (1 s):";
+  for (int c = 0; c < 10; ++c) {
+    chunk[c] = sliceRms(L, 48000 * c, 48000 * (c + 1));
+    std::cerr << " " << chunk[c];
+  }
+  std::cerr << std::endl;
+  double lo = chunk[0], hi = chunk[0];
+  for (int c = 1; c < 10; ++c) {
+    lo = std::min(lo, chunk[c]);
+    hi = std::max(hi, chunk[c]);
+  }
+  EXPECT_GE(chunk[9], 0.9 * chunk[0]);  // no decay over the 10 s
+  EXPECT_LE(hi / lo, 1.25);             // level-stable (seam ripple only)
+  EXPECT_LE(sliceMaxAbs(L, 0, L.size()), 1.5001);
+}
+
+// The 60 s stability law on the worst comb-feedback network in the current
+// table: mode 12 (Cathedral Space -- feedback 0.94, 10 combs, allpass 0.75,
+// FDN 0.60). Over a minute of hold the replayed window must not drift,
+// DC-offset, grow, blow up -- or decay away.
+TEST(RackReverb, Freeze60sStabilityWorstFeedbackMode) {
+  RackReverb rv;
+  rv.prepare(kFs);
+  rv.setParams(freezeTestParams(12));
+  const auto sig = makeSustainedPink(0.25, 3082000);
+  primeWarmFreezeWindow(rv, freezeTestParams(12), sig);
+  auto on = freezeTestParams(12);
+  on.frozen = 1.0;
+  rv.setParams(on);
+  std::vector<float> L, R;
+  renderFreezeSpan(rv, sig, 201600, 2880000, L, R);  // 60.0 s
+  ASSERT_TRUE(rv.freezeHolding());
+  ASSERT_TRUE(allFinite(L));
+  ASSERT_TRUE(allFinite(R));
+  double lo = 1e9, hi = 0.0, worstMean = 0.0;
+  std::cerr << "[freeze-60s] mode 12 hold 10 s chunks (rms|mean|maxAbs):";
+  for (int c = 0; c < 6; ++c) {
+    const size_t a = 480000 * static_cast<size_t>(c);
+    const size_t b = 480000 * static_cast<size_t>(c + 1);
+    const double rms = sliceRms(L, a, b);
+    double mean = 0.0;
+    for (size_t i = a; i < b; ++i)
+      mean += L[i];
+    mean /= 480000.0;
+    const double mx = sliceMaxAbs(L, a, b);
+    lo = std::min(lo, rms);
+    hi = std::max(hi, rms);
+    worstMean = std::max(worstMean, std::fabs(mean));
+    std::cerr << " " << rms << "|" << mean << "|" << mx;
+  }
+  std::cerr << std::endl;
+  EXPECT_LE(hi / lo, 1.5);  // no growth/drift over the minute
+  EXPECT_GE(sliceRms(L, 2400000, 2880000), 0.5 * sliceRms(L, 0, 480000));
+  EXPECT_LE(worstMean, 0.01);                  // no DC offset
+  EXPECT_LE(sliceMaxAbs(L, 0, L.size()), 1.5001);  // the C4 bound holds
+  EXPECT_LE(sliceMaxAbs(R, 0, R.size()), 1.5001);
+}
+
+// The RNG-silence law: during the hold the engine is not stepped at all, so
+// the dither RNG is paused with it and the held output is EXACTLY
+// loop-periodic (L = 2 s at 48 kHz) -- bit-identical periods, not merely
+// similar levels. With noise=1 (dither live) any RNG advance would break the
+// periodicity.
+TEST(RackReverb, FreezeDitherRngIsSilent) {
+  RackReverb rv;
+  rv.prepare(kFs);
+  auto p = freezeTestParams(5);
+  p.noise = 1.0;
+  rv.setParams(p);
+  rv.setDitherSeed(0x5EED1234u);
+  const auto sig = makeSustainedPink(0.25, 442000);
+  primeWarmFreezeWindow(rv, p, sig);
+  auto on = p;
+  on.frozen = 1.0;
+  rv.setParams(on);
+  std::vector<float> L, R;
+  renderFreezeSpan(rv, sig, 201600, 240000, L, R);  // 5 s of hold
+  ASSERT_TRUE(rv.freezeHolding());
+  ASSERT_TRUE(allFinite(L));
+  // Period 1 starts at the engage (L[0] of this span); the fade-in covers
+  // its first 2880 samples. Compare period 2 against period 1, past the
+  // fade, with a small guard band.
+  const int lp = 96000;
+  int mismatches = 0;
+  size_t firstBad = 0;
+  for (int m = 3072; m + lp < 240000; ++m) {
+    if (L[static_cast<size_t>(m)] != L[static_cast<size_t>(m + lp)]) {
+      if (mismatches == 0)
+        firstBad = static_cast<size_t>(m);
+      ++mismatches;
+    }
+  }
+  std::cerr << "[freeze-rng] periodicity mismatches: " << mismatches
+            << std::endl;
+  EXPECT_EQ(mismatches, 0) << "held output must be exactly loop-periodic "
+                           << "(first mismatch at sample " << firstBad << ")";
+}
+
+// The resumption law: with sustained input (the pad case), after release the
+// engine continues from its frozen state and the level carries on -- no jump
+// to silence, no re-seed spike. Level-comparable to a never-frozen reference
+// render of the same signal (documented deviation: during the hold the
+// output is the window replay, not the true tail, so the resumption is
+// level-comparable rather than bit-identical).
+TEST(RackReverb, FreezeReleaseResumesLiveTail) {
+  const auto sig = makeSustainedPink(0.25, 380000);
+  RackReverb rv;
+  rv.prepare(kFs);
+  rv.setParams(freezeTestParams(5));
+  std::vector<float> L, R;
+  primeWarmFreezeWindow(rv, freezeTestParams(5), sig);  // [0, 201600)
+  renderFreezeSpan(rv, sig, 201600, 48000, L, R);       // A: live 1 s
+  auto on = freezeTestParams(5);
+  on.frozen = 1.0;
+  rv.setParams(on);
+  renderFreezeSpan(rv, sig, 249600, 33600, L, R);  // hold 0.7 s
+  ASSERT_TRUE(rv.freezeHolding());
+  auto off = on;
+  off.frozen = 0.0;
+  rv.setParams(off);
+  renderFreezeSpan(rv, sig, 283200, 96000, L, R);  // post-release 2 s
+  // Reference: the same signal, never frozen.
+  RackReverb ref;
+  ref.prepare(kFs);
+  ref.setParams(freezeTestParams(5));
+  std::vector<float> refL, refR;
+  renderFreezeSpan(ref, sig, 0, 379200, refL, refR);
+  // Regions are L-RELATIVE (priming output discarded): L = A [0,48000)
+  // hold [48000,81600) post-release [81600,177600); the reference render
+  // keeps the full wall timeline (sig offsets), so its tail region is at
+  // [331200,379200).
+  const double frozenTail = sliceRms(L, 129600, 177600);
+  const double refTail = sliceRms(refL, 331200, 379200);
+  const double db = 10.0 * std::log10(frozenTail / refTail);
+  const double holdRms = sliceRms(L, 64800, 81600);
+  const double releaseRms = sliceRms(L, 81600, 88800);
+  std::cerr << "[freeze-resume] frozen tail rms=" << frozenTail << " ref="
+            << refTail << " delta=" << db << " dB | hold=" << holdRms
+            << " release(150ms)=" << releaseRms << std::endl;
+  ASSERT_TRUE(allFinite(L));
+  EXPECT_LE(sliceMaxAbs(L, 0, L.size()), 1.5001);
+  EXPECT_LT(std::fabs(db), 1.5);              // level-comparable resume
+  EXPECT_GE(releaseRms, 0.3 * holdRms);       // no jump to silence
+  EXPECT_LE(releaseRms, 2.0 * holdRms);       // no re-seed spike
+}
+
+// Constraint 4: the held tail cannot survive an engine-state reset, so an
+// actual internal-rate change (the 24k/48k button, or the Vint latch -- which
+// re-seeds rate48) releases the freeze; reset() releases too. A redundant
+// flip that leaves the rate unchanged keeps the hold (the engine state
+// survives a no-op rate switch -- documented law).
+TEST(RackReverb, FreezeReleasesOnRateFlipAndReset) {
+  const auto sig = makeSustainedPink(0.25, 210000);
+  std::vector<float> dl, dr;
+
+  // (a) the 24k/48k button releases; a fresh 0->1 toggle re-arms (the edge
+  // was consumed at the flip -- no spontaneous re-freeze).
+  {
+    RackReverb rv;
+    rv.prepare(kFs);
+    rv.setParams(freezeTestParams(5));
+    primeWarmFreezeWindow(rv, freezeTestParams(5), sig);
+    auto on = freezeTestParams(5);
+    on.frozen = 1.0;
+    rv.setParams(on);
+    renderFreezeSpan(rv, sig, 0, 9600, dl, dr);
+    ASSERT_TRUE(rv.freezeHolding());
+    auto p24 = freezeTestParams(5);
+    p24.rate48 = 0.0;
+    rv.setParams(p24);
+    EXPECT_FALSE(rv.freezeActive());
+    EXPECT_FALSE(rv.freezeHolding());
+    p24.frozen = 1.0;  // fresh edge -> re-arms (cold window: gate+drain)
+    rv.setParams(p24);
+    EXPECT_TRUE(rv.freezeActive());
+    EXPECT_FALSE(rv.freezeHolding());
+    renderFreezeSpan(rv, sig, 9600, 9600, dl, dr);
+    ASSERT_TRUE(allFinite(dl));
+    EXPECT_LE(sliceMaxAbs(dl, 0, dl.size()), 1.5001);
+  }
+  // (b) the Vint latch (re-seeds rate48 -> 24k) releases through the same
+  // rate-flip path -- with frozen staying 1 across the push, so ONLY the
+  // rate flip can be the release.
+  {
+    RackReverb rv;
+    rv.prepare(kFs);
+    rv.setParams(freezeTestParams(5));
+    primeWarmFreezeWindow(rv, freezeTestParams(5), sig);
+    auto on = freezeTestParams(5);
+    on.frozen = 1.0;
+    rv.setParams(on);
+    renderFreezeSpan(rv, sig, 0, 9600, dl, dr);
+    ASSERT_TRUE(rv.freezeHolding());
+    auto pv = on;
+    pv.vint = 1.0;
+    rv.setParams(pv);
+    EXPECT_FALSE(rv.freezeActive());
+    renderFreezeSpan(rv, sig, 9600, 9600, dl, dr);
+    ASSERT_TRUE(allFinite(dl));
+  }
+  // (c) reset() releases (transport/rate changes from the chain route here).
+  {
+    RackReverb rv;
+    rv.prepare(kFs);
+    rv.setParams(freezeTestParams(5));
+    primeWarmFreezeWindow(rv, freezeTestParams(5), sig);
+    auto on = freezeTestParams(5);
+    on.frozen = 1.0;
+    rv.setParams(on);
+    renderFreezeSpan(rv, sig, 0, 9600, dl, dr);
+    ASSERT_TRUE(rv.freezeHolding());
+    rv.reset();
+    EXPECT_FALSE(rv.freezeActive());
+    renderFreezeSpan(rv, sig, 9600, 9600, dl, dr);
+    ASSERT_TRUE(allFinite(dl));
+    EXPECT_LE(sliceMaxAbs(dl, 0, dl.size()), 1.5001);
+  }
+  // (d) redundant flip: already at 24k, the Vint latch's rate48 re-seed is a
+  // no-op -- the engine state survives, so the hold is kept (documented).
+  {
+    RackReverb rv;
+    rv.prepare(kFs);
+    auto p24 = freezeTestParams(5);
+    p24.rate48 = 0.0;
+    rv.setParams(p24);
+    primeWarmFreezeWindow(rv, p24, sig);
+    auto on = p24;
+    on.frozen = 1.0;
+    rv.setParams(on);
+    renderFreezeSpan(rv, sig, 0, 9600, dl, dr);
+    ASSERT_TRUE(rv.freezeHolding());
+    auto pv = on;
+    pv.vint = 1.0;  // latch re-seeds rate48 -> 0 (unchanged): no release
+    rv.setParams(pv);
+    EXPECT_TRUE(rv.freezeHolding());
+    renderFreezeSpan(rv, sig, 9600, 9600, dl, dr);
+    ASSERT_TRUE(allFinite(dl));
+    EXPECT_LE(sliceMaxAbs(dl, 0, dl.size()), 1.5001);
+  }
+}
+
+// Constraint 5: freeze is transient (never persisted) and a state restore
+// always lands live -- even a (hypothetical) saved state carrying frozen=1 is
+// forced to 0 and releases any hold in flight.
+TEST(RackReverb, FreezeStateRestoreLandsLive) {
+  const auto sig = makeSustainedPink(0.25, 210000);
+  RackReverb rv;
+  rv.prepare(kFs);
+  rv.setParams(freezeTestParams(5));
+  primeWarmFreezeWindow(rv, freezeTestParams(5), sig);
+  auto on = freezeTestParams(5);
+  on.frozen = 1.0;
+  rv.setParams(on);
+  std::vector<float> dl, dr;
+  renderFreezeSpan(rv, sig, 0, 9600, dl, dr);
+  ASSERT_TRUE(rv.freezeHolding());
+  auto saved = on;  // a state that (hypothetically) carried the freeze
+  rv.setParamsFromState(saved);
+  EXPECT_FALSE(rv.freezeActive());
+  EXPECT_FALSE(rv.freezeHolding());
+  EXPECT_DOUBLE_EQ(rv.params().frozen, 0.0);
+  renderFreezeSpan(rv, sig, 9600, 9600, dl, dr);
+  ASSERT_TRUE(allFinite(dl));
+  EXPECT_LE(sliceMaxAbs(dl, 0, dl.size()), 1.5001);
+}
+
+// The documented first-freeze deviation: the session's FIRST freeze has a
+// cold window -- the request gates the input and the tail drains (the
+// StudioReverb freeze behaviour) while the window captures; a short cold
+// request does NOT hold, and a sustained request auto-engages once the 2 s
+// window is warm.
+TEST(RackReverb, FreezeColdStartGatesAndDrains) {
+  const auto sig = makeProbe(124800);  // 1.5 s burst + silence
+  RackReverb rv;
+  rv.prepare(kFs);
+  rv.setParams(freezeTestParams(5));
+  std::vector<float> L, R;
+  renderFreezeSpan(rv, sig, 0, 14400, L, R);  // 0.3 s live (burst playing)
+  auto on = freezeTestParams(5);
+  on.frozen = 1.0;
+  rv.setParams(on);
+  renderFreezeSpan(rv, sig, 14400, 85600, L, R);  // drain to t=100000
+  EXPECT_TRUE(rv.freezeActive());
+  EXPECT_FALSE(rv.freezeHolding());  // cold: no hold yet (warm at 110400)
+  const double earlyRms = sliceRms(L, 14400, 23400);
+  const double lateRms = sliceRms(L, 86000, 99000);
+  std::cerr << "[freeze-cold] early rms=" << earlyRms
+            << " late(drain) rms=" << lateRms << std::endl;
+  EXPECT_LT(lateRms, 0.35 * earlyRms);  // the muted tail drains away
+  // A sustained request auto-engages once the window is warm (t = 110400).
+  renderFreezeSpan(rv, sig, 100000, 24800, L, R);  // to 124800
+  EXPECT_TRUE(rv.freezeHolding());
+  ASSERT_TRUE(allFinite(L));
+  EXPECT_LE(sliceMaxAbs(L, 0, L.size()), 1.5001);
+}
+
+// The CPU law: the hold skips the engine entirely (processStereo is not
+// called), so its CPU is the mix loop + width/glide/bound only -- far under
+// the 335 us per-mode ceiling the LIVE path is held to (kRackReverbCeilingUs,
+// reverb_ceiling_p0_tests.cpp). Stimulus mirrors that harness: DC 0.3,
+// blk128, 64 warm + 256 measure blocks. Heaviest live mode (Ocean Hall).
+TEST(RackReverb, FreezeHoldCpuUnderCap) {
+  auto measure = [](RackReverb& rv) {
+    juce::AudioBuffer<float> buf(2, 128);
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < 128; ++i) buf.setSample(c, i, 0.3f);
+    for (int b = 0; b < 64; ++b) rv.process(buf);
+    std::vector<double> us;
+    us.reserve(256);
+    for (int b = 0; b < 256; ++b) {
+      const auto t0 = std::chrono::steady_clock::now();
+      rv.process(buf);
+      const auto t1 = std::chrono::steady_clock::now();
+      us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+    }
+    std::sort(us.begin(), us.end());
+    double sum = 0.0;
+    for (double v : us) sum += v;
+    return std::array<double, 3>{
+        sum / static_cast<double>(us.size()),
+        us[static_cast<size_t>(std::max(0, static_cast<int>(0.95 * us.size()) - 1))],
+        us.back()};
+  };
+  const int mode = 17;  // Ocean Hall: the heaviest live path (~111 us/block)
+  RackReverb liveRv;
+  liveRv.prepare(kFs);
+  liveRv.setParams(freezeTestParams(mode));
+  const auto liveStats = measure(liveRv);
+
+  RackReverb holdRv;
+  holdRv.prepare(kFs);
+  holdRv.setParams(freezeTestParams(mode));
+  const auto sig = makeSustainedPink(0.25, 210000);
+  primeWarmFreezeWindow(holdRv, freezeTestParams(mode), sig);
+  auto on = freezeTestParams(mode);
+  on.frozen = 1.0;
+  holdRv.setParams(on);
+  const auto holdStats = measure(holdRv);  // the 64 warm blocks engage the hold
+  ASSERT_TRUE(holdRv.freezeHolding());
+  std::cerr << "[freeze-cpu] mode " << mode << " (" << RackReverb::modeName(mode)
+            << ") live avg=" << liveStats[0] << " p95=" << liveStats[1]
+            << " max=" << liveStats[2] << " us | hold avg=" << holdStats[0]
+            << " p95=" << holdStats[1] << " max=" << holdStats[2] << " us"
+            << std::endl;
+  EXPECT_LE(holdStats[0], 335.0) << "the hold must stay under the ceiling law";
+  EXPECT_LT(holdStats[0], 0.7 * liveStats[0])
+      << "the engine skip must show up as a real CPU drop";
 }

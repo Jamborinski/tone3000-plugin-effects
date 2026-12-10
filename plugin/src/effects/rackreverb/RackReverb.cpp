@@ -1,5 +1,6 @@
 #include "RackReverb.h"
 
+#include <algorithm>
 #include <cmath>
 
 // The 21 mode presets (8 families: Room/Plate/Modal Plate/Chamber/Hall/
@@ -439,6 +440,23 @@ static constexpr float kWetScale = 1.0f;
 // inside the ~200 ms a switched mode's new body takes to arrive.
 static constexpr double kModeGainGlideSeconds = 0.075;
 
+// Audit Wave D: the freeze hold geometry. The snapshot window is 2 s of wet
+// audio (long enough that the loop period is not a pitch/beat artifact on a
+// tail); the seam morph crossfades the loop wrap over 200 ms with an
+// equal-power pair that reads the window tail BACKWARD -- time-reversal of
+// noise-like tail content is spectrally transparent, so the wrap reads as a
+// continuation, not an edit. The fade-in/out (live<->held crossfade) and the
+// input-gate ramp are per-sample linear steps resolved at prepare()'s rate.
+// Known limitation, documented: a static window replays its own level
+// envelope periodically -- steady when frozen during a sustained signal (the
+// pad use-case), a gentle pulse if the freeze captures an already-fast-
+// decaying tail.
+static constexpr double kFreezeLoopSeconds = 2.0;
+static constexpr double kFreezeFadeInMs = 60.0;
+static constexpr double kFreezeFadeOutMs = 120.0;
+static constexpr double kFreezeGateMs = 8.0;
+static constexpr double kFreezeMorphMs = 200.0;
+
 const char* RackReverb::modeName(int mode) {
   switch (mode) {
     case 1:
@@ -486,6 +504,37 @@ const char* RackReverb::modeName(int mode) {
   }
 }
 
+// Audit Wave D: the freeze hold lifecycle helpers. releaseHold() clears the
+// hold state + the snapshot window (the armed recorder latch persists -- it
+// is a capability flag, and the window re-warms); ensureLoopBuffers()
+// lazily allocates the window on the first freeze request, so a never-frozen
+// block does zero freeze work (the default-off bit-identity law).
+void RackReverb::releaseHold() {
+  freezeTarget_ = false;
+  freezeAlpha_ = 0.0f;
+  freezeGateF_ = 1.0f;
+  freezeRead_ = 0;
+  loopWrite_ = 0;
+  recordedSamples_ = 0;
+  if (!loopL_.empty()) {
+    std::fill(loopL_.begin(), loopL_.end(), 0.0f);
+    std::fill(loopR_.begin(), loopR_.end(), 0.0f);
+  }
+}
+
+void RackReverb::ensureLoopBuffers() {
+  const int len =
+      static_cast<int>(kFreezeLoopSeconds * hostSampleRate_ + 0.5);
+  loopLen_ = len;
+  if (static_cast<int>(loopL_.size()) != len) {
+    loopL_.assign(static_cast<size_t>(len), 0.0f);
+    loopR_.assign(static_cast<size_t>(len), 0.0f);
+    loopWrite_ = 0;
+    recordedSamples_ = 0;
+    freezeRead_ = 0;
+  }
+}
+
 void RackReverb::prepare(double sampleRate) {
   prepared_ = false;
   // The DSP resamples internally to its 24 kHz core (48 kHz in rate48 mode),
@@ -498,6 +547,26 @@ void RackReverb::prepare(double sampleRate) {
   reverb_.prepare(sr, 10.0f);
   reverb_.reset();
   modeGainArmed_ = false;  // audit B4: snap the mode gain on the first render
+  // Audit Wave D: the freeze step coefficients (host-rate dependent) + the
+  // seam-morph equal-power table, and the hold release -- a fresh prepare
+  // has no tail to hold. The armed recorder latch persists; the window
+  // re-warms on the next request. The trailing setParams() below sees the
+  // edge consumed (lastFrozenParam_ = params_.frozen) and lands live.
+  alphaInStep_ = 1.0f / static_cast<float>(kFreezeFadeInMs * 0.001 * sr);
+  alphaOutStep_ = 1.0f / static_cast<float>(kFreezeFadeOutMs * 0.001 * sr);
+  gateStep_ = 1.0f / static_cast<float>(kFreezeGateMs * 0.001 * sr);
+  morphX_ = juce::jmax(2, static_cast<int>(kFreezeMorphMs * 0.001 * sr + 0.5));
+  morphW0_.assign(static_cast<size_t>(morphX_), 0.0f);
+  morphW1_.assign(static_cast<size_t>(morphX_), 0.0f);
+  for (int i = 0; i < morphX_; ++i) {
+    const double v = static_cast<double>(i) / static_cast<double>(morphX_ - 1);
+    morphW0_[static_cast<size_t>(i)] =
+        static_cast<float>(std::cos(v * 0.5 * 3.14159265358979323846));
+    morphW1_[static_cast<size_t>(i)] =
+        static_cast<float>(std::sin(v * 0.5 * 3.14159265358979323846));
+  }
+  releaseHold();
+  lastFrozenParam_ = params_.frozen;  // consume: prepare lands live
   prepared_ = true;
   setParams(params_);
 }
@@ -506,6 +575,11 @@ void RackReverb::reset() {
   if (prepared_)
     reverb_.reset();
   modeGainArmed_ = false;  // audit B4: the tail is gone; re-snap the mode gain
+  // Audit Wave D: an engine reset destroys the held tail -- release the hold
+  // (the armed recorder latch persists; the window re-warms) and consume the
+  // edge so a reset never re-freezes spontaneously.
+  releaseHold();
+  lastFrozenParam_ = params_.frozen;
 }
 
 void RackReverb::remapFromFields(const Params& p) {
@@ -612,6 +686,8 @@ static RackReverb::Params clampForEngine(RackReverb::Params p) {
   p.modRate = juce::jlimit(0.01, 1.0, p.modRate);
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   p.vint = (p.vint >= 0.5) ? 1.0 : 0.0;
+  // Audit Wave D: the freeze latch snaps to a clean 0/1 (same discipline).
+  p.frozen = (p.frozen >= 0.5) ? 1.0 : 0.0;
   return p;
 }
 
@@ -638,6 +714,22 @@ void RackReverb::setParams(const Params& in) {
       p.hp = 0.0;      // 20 Hz
     }
     lastVint_ = p.vint;
+  }
+  // Audit Wave D: the freeze request edge (the lastVint_ pattern). A request
+  // arms the snapshot recorder (lazy: the window buffers allocate on the
+  // first request, so a never-frozen block does zero freeze work); a release
+  // lets the hold fade out in process(). The rate-flip release inside
+  // applyToEngine consumes this edge, so a 24k/48k or Vint flip lands live
+  // without a spontaneous re-freeze.
+  if (p.frozen != lastFrozenParam_) {
+    if (p.frozen >= 0.5) {
+      freezeTarget_ = true;
+      freezeArmed_ = true;
+      ensureLoopBuffers();
+    } else {
+      freezeTarget_ = false;
+    }
+    lastFrozenParam_ = p.frozen;
   }
   // tone3000 (Hall/Plate uniqueness pass B): mode-preset drive reseed (latch
   // pattern). On an actual mode change, the mode's preset writes its drive
@@ -697,6 +789,12 @@ void RackReverb::setParams(const Params& in) {
 
 void RackReverb::setParamsFromState(const Params& in) {
   Params p = clampForEngine(in);
+  // Audit Wave D: a state restore always lands LIVE -- freeze is transient
+  // (never persisted; the four state places do not carry it), and any hold
+  // in flight is released here.
+  p.frozen = 0.0;
+  releaseHold();
+  lastFrozenParam_ = 0.0;
   params_ = p;
   // Sync the latches WITHOUT re-seeding (audit B6): the saved state is legal
   // as-is -- a saved vint = 1 with post-latch free knobs (bits moved to 2.0)
@@ -729,6 +827,14 @@ void RackReverb::applyToEngine(const Params& p) {
   if (newRate != internalRate_) {
     internalRate_ = newRate;
     reverb_.setInternalRate(newRate);
+    // Audit Wave D: setInternalRate clears the comb/allpass/pre-delay state
+    // -- a held tail cannot survive the flip, so the freeze releases here
+    // (both the 24k/48k button and the Vint latch route through this path).
+    // The edge is consumed (lastFrozenParam_ = p.frozen): no spontaneous
+    // re-freeze; a fresh 0->1 toggle re-arms (cold window -> gate+drain ->
+    // the hold engages once the window is warm).
+    releaseHold();
+    lastFrozenParam_ = p.frozen;
   }
   // Output filters + in-loop low-end damping (6..12 kHz LP / 20..500 Hz HP;
   // the effective dark_/hp_ are mode re-seedable, defaults land on the
@@ -820,26 +926,149 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
     modeGainArmed_ = true;
   }
 
+  // Audit Wave D: the freeze mechanism, resolved once per call (setParams
+  // runs between blocks; the members are stable across the call). freezeArmed_
+  // latches on the first request -- a never-frozen block runs the EXACT
+  // pre-freeze input loop and skips every freeze branch below (the
+  // default-off bit-identity law, pinned by FreezeDefaultOffBitIdentity).
+  const bool freezeMech = freezeArmed_;
+
   for (int offset = 0; offset < numSamples; offset += kMaxEngineBlock) {
     const int n = juce::jmin(kMaxEngineBlock, numSamples - offset);
     // Audit C4: the per-mode input pre-scale, per-sample through the same
     // glide and settle-snap as the residual trim (both halves land together).
     // Mono duplication is per chunk: a mono buffer feeds L into both inputs.
     const float* srcR = (numChannels > 1) ? inRBase + offset : inLBase + offset;
-    for (int i = 0; i < n; ++i) {
-      modeScale_ += (scTarget - modeScale_) * glideA;
-      if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
-        modeScale_ = scTarget;  // settled: the table value, bit-exact
-      inScratchL[i] = inLBase[offset + i] * modeScale_;
-      inScratchR[i] = srcR[i] * modeScale_;
+    // Audit Wave D: the hold bookkeeping (chunk level). engineHeld = the
+    // engine is paused (steady hold: alpha 1 + the request live); freezeMixes
+    // = the live<->held crossfade owns this chunk (engage, fade-in, hold
+    // fill, or release). The engage captures the read start at the window's
+    // oldest slot; the release-from-hold steps alpha below 1.0 FIRST so the
+    // engine resumes on this very chunk (the held tail continues from its
+    // frozen state -- no tail jump, no re-seed).
+    bool engineHeld = false;
+    bool freezeMixes = false;
+    if (freezeMech) {
+      if (freezeTarget_) {
+        if (freezeAlpha_ >= 1.0f) {
+          engineHeld = true;
+          freezeMixes = true;
+        } else if (freezeAlpha_ > 0.0f) {
+          freezeMixes = true;  // fade-in in flight
+        } else if (recordedSamples_ >= loopLen_) {
+          freezeRead_ = static_cast<int>(loopWrite_ % loopLen_);  // engage
+          freezeMixes = true;
+        }
+        // else: cold request -- gate + drain while the window captures (the
+        // documented first-freeze behaviour); no hold this chunk.
+      } else if (freezeAlpha_ > 0.0f) {
+        if (freezeAlpha_ >= 1.0f)
+          freezeAlpha_ = 1.0f - alphaOutStep_;  // release: engine resumes now
+        freezeMixes = true;
+      }
     }
-    reverb_.processStereo(
-        inScratchL, outL,
-        inScratchR, outR, n,
-        preDelayMs_, hfDampHz_, numCombs_, feedback_, allpassFeedback_,
-        earlyPattern_, earlyStyle_, earlyLevel_, lateLevel_, baseDelayMs_,
-        inLoopHpA_, wetTrim_, fdnLevel_, shimmerLevel_, hallTankLevel_,
-        springLevel_, fillLevel_);
+    // Audit Wave D: the input copy. The pre-freeze loop runs whenever the
+    // mechanism is idle (never armed, or armed with the gate settled at
+    // exactly 1.0 and no request in flight) -- bit-identical, zero added
+    // per-sample work. The gated variant ramps the input gate per sample
+    // (the request mutes over kFreezeGateMs, the release unmutes);
+    // inL/inR x 1.0f is bit-exact while the gate settles high.
+    const bool gateLoop =
+        freezeMech && (freezeGateF_ != 1.0f || freezeTarget_);
+    if (!gateLoop) {
+      for (int i = 0; i < n; ++i) {
+        modeScale_ += (scTarget - modeScale_) * glideA;
+        if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
+          modeScale_ = scTarget;  // settled: the table value, bit-exact
+        inScratchL[i] = inLBase[offset + i] * modeScale_;
+        inScratchR[i] = srcR[i] * modeScale_;
+      }
+    } else {
+      for (int i = 0; i < n; ++i) {
+        modeScale_ += (scTarget - modeScale_) * glideA;
+        if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
+          modeScale_ = scTarget;
+        const float gT = freezeTarget_ ? 0.0f : 1.0f;
+        float d = gT - freezeGateF_;
+        if (d > gateStep_)
+          d = gateStep_;
+        else if (d < -gateStep_)
+          d = -gateStep_;
+        freezeGateF_ += d;
+        inScratchL[i] = inLBase[offset + i] * modeScale_ * freezeGateF_;
+        inScratchR[i] = srcR[i] * modeScale_ * freezeGateF_;
+      }
+    }
+    if (!engineHeld) {
+      reverb_.processStereo(
+          inScratchL, outL,
+          inScratchR, outR, n,
+          preDelayMs_, hfDampHz_, numCombs_, feedback_, allpassFeedback_,
+          earlyPattern_, earlyStyle_, earlyLevel_, lateLevel_, baseDelayMs_,
+          inLoopHpA_, wetTrim_, fdnLevel_, shimmerLevel_, hallTankLevel_,
+          springLevel_, fillLevel_);
+      // Audit Wave D: record the live wet into the snapshot window --
+      // side-channel only (reads the engine output, writes the private loop
+      // buffers; no render state is touched). Runs only while armed, fully
+      // live, and not crossfading: the window freezes when playback starts
+      // (freezeMixes), so a hold never reads a slot being written.
+      if (freezeMech && freezeAlpha_ == 0.0f && !freezeMixes) {
+        int wpos = static_cast<int>(loopWrite_ % loopLen_);
+        float* wL = loopL_.data();
+        float* wR = loopR_.data();
+        for (int i = 0; i < n; ++i) {
+          wL[wpos] = outL[i];
+          wR[wpos] = outR[i];
+          if (++wpos == loopLen_)
+            wpos = 0;
+        }
+        loopWrite_ += n;
+        recordedSamples_ += n;
+      }
+    }
+    // Audit Wave D: the live<->held crossfade. Output = (1-a)*live + a*held
+    // with a ramping toward the request (in) or away from it (out); at a ==
+    // 1 the engine was skipped and the stale scratch reads multiply by
+    // exactly 0.0 (the held sample passes through exact). At a == 0 the
+    // blend is skipped (the live output stands -- no +/-0.0 sign flip on a
+    // silent live sample). The held read morphs the loop wrap over the
+    // first morphX_ positions (equal-power, tail read BACKWARD); the width
+    // fold, mode-gain glide and postGainBound below then treat the held
+    // signal exactly like live wet (the C4 bound law covers it).
+    if (freezeMixes) {
+      for (int i = 0; i < n; ++i) {
+        if (freezeTarget_) {
+          freezeAlpha_ += alphaInStep_;
+          if (freezeAlpha_ >= 1.0f)
+            freezeAlpha_ = 1.0f;
+        } else {
+          freezeAlpha_ -= alphaOutStep_;
+          if (freezeAlpha_ <= 0.0f)
+            freezeAlpha_ = 0.0f;
+        }
+        const int p = freezeRead_;
+        float heldL, heldR;
+        if (p < morphX_) {
+          const float w0 = morphW0_[static_cast<size_t>(p)];
+          const float w1 = morphW1_[static_cast<size_t>(p)];
+          const int q = loopLen_ - 1 - p;
+          heldL = w0 * loopL_[static_cast<size_t>(q)] +
+                  w1 * loopL_[static_cast<size_t>(p)];
+          heldR = w0 * loopR_[static_cast<size_t>(q)] +
+                  w1 * loopR_[static_cast<size_t>(p)];
+        } else {
+          heldL = loopL_[static_cast<size_t>(p)];
+          heldR = loopR_[static_cast<size_t>(p)];
+        }
+        if (++freezeRead_ == loopLen_)
+          freezeRead_ = 0;
+        const float a = freezeAlpha_;
+        if (a != 0.0f) {
+          outL[i] = (1.0f - a) * outL[i] + a * heldL;
+          outR[i] = (1.0f - a) * outR[i] + a * heldR;
+        }
+      }
+    }
     // Stereo WIDTH of the wet (M/S fold, mirrors RackDelay.cpp), extended
     // mono->stereo->extended scheme: width 0..1 maps to side gain 0..2, with
     // noon (width=0.5) = native stereo (w==1.0 -- the guard skips the fold

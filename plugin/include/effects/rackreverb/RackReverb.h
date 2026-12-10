@@ -2,6 +2,9 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cstdint>
+#include <vector>
+
 #include "reverbbuffer.h"
 
 // RackReverb: an 80s studio-rack style reverb built on the in-tree reverb
@@ -71,6 +74,15 @@ class RackReverb {
     // the latch the knobs stay free (see setParams). 1 = 24k/12-bit/80 Hz
     // vintage floor, 0 = 48k/24-bit/clean/20 Hz hi-fi.
     double vint = 0.0;
+    // Audit Wave D: the freeze latch (0/1, default 0 = live). 1 holds the wet
+    // tail (the wrapper replays a recorded snapshot loop while the ENGINE
+    // STATE IS PAUSED -- processStereo is skipped) and mutes the reverb
+    // input; 0 resumes live rendering through a short crossfade. TRANSIENT by
+    // design: never persisted (not in the chain state), implicitly released
+    // by an internal-rate flip (the 24k/48k button or the Vint latch) and by
+    // reset(), and a state restore always lands live. Not surfaced in the UI
+    // (param plumbing only, so a future surface is a small additive change).
+    double frozen = 0.0;
   };
 
   // The 0..1 re-seed values a mode's preset maps to on the nine continuous
@@ -210,6 +222,13 @@ class RackReverb {
   int latencySamples() const;
   const Params& params() const { return params_; }
   bool ready() const { return prepared_; }
+  // Audit Wave D test seams: freeze activity (requested or crossfading) and
+  // the fully-held state (engine paused, snapshot-loop replay owns the
+  // output). See the frozen param + process()'s hold machinery.
+  bool freezeActive() const { return freezeTarget_ || freezeAlpha_ > 0.0f; }
+  bool freezeHolding() const {
+    return freezeArmed_ && freezeTarget_ && freezeAlpha_ >= 1.0f;
+  }
 
  private:
   // Map the nine 0..1 fields to the DSP units (used when a knob moves).
@@ -222,6 +241,12 @@ class RackReverb {
   // gains, spectral levers, drive, modulation), reading the mapped state the
   // caller has already established (loadPreset + optional remapFromFields).
   void applyToEngine(const Params& p);
+  // Audit Wave D: freeze hold machinery -- releaseHold() clears the hold
+  // state + window (the armed recorder latch persists; the window re-warms),
+  // ensureLoopBuffers() lazily allocates the snapshot window on the first
+  // freeze request (so a never-frozen block does zero freeze work).
+  void releaseHold();
+  void ensureLoopBuffers();
 
   wetverbbuf::ReverbBuffer reverb_;
   juce::AudioBuffer<float> wetScratch_;  // stereo wet output for the DSP call
@@ -317,6 +342,35 @@ class RackReverb {
   // the match land together.
   float modeScale_ = 1.0f;
   double hostSampleRate_ = 48000.0;  // prepare()'s rate, for the glide coefficient
+  // Audit Wave D: the freeze hold state. The mechanism is wrapper-level: the
+  // engine is STATE-HELD (processStereo is skipped while fully frozen) and
+  // the output is a circular replay of the recorded wet snapshot, so the
+  // held tail cannot drift, DC-offset, or grow (bit-periodic replay), the
+  // dither RNG literally pauses, and CPU drops during the hold. The recorder
+  // arms on the FIRST freeze request (lazy: the window buffers allocate
+  // there), so a never-frozen block does zero freeze work and its renders
+  // are bit-identical to the pre-freeze code (pinned by
+  // RackReverb.FreezeDefaultOffBitIdentity). Consequence, documented:
+  // the first freeze of a session has a cold window -- it gates the input
+  // and lets the tail drain (the StudioReverb freeze behaviour) while the
+  // window captures; the hold engages as soon as the window is warm
+  // (kFreezeLoopSeconds of armed recording), and every freeze after that
+  // engages immediately.
+  bool freezeArmed_ = false;     // recorder latched (a request has been seen)
+  bool freezeTarget_ = false;    // hold requested (the param edge 0->1)
+  float freezeAlpha_ = 0.0f;     // 0 = live .. 1 = fully held (engine paused)
+  float freezeGateF_ = 1.0f;     // input gate 1 = live .. 0 = muted
+  int freezeRead_ = 0;           // snapshot read position (wraps at loopLen_)
+  int64_t loopWrite_ = 0;        // snapshot write count (monotonic)
+  int64_t recordedSamples_ = 0;  // samples recorded since the last clear
+  std::vector<float> loopL_, loopR_;     // the snapshot window (lazy)
+  std::vector<float> morphW0_, morphW1_; // seam-morph equal-power weights
+  int morphX_ = 0;               // seam morph region length (samples)
+  int loopLen_ = 0;              // window length (samples) = 2 s x rate
+  float alphaInStep_ = 0.0f;     // per-sample fade-in / fade-out / gate steps
+  float alphaOutStep_ = 0.0f;
+  float gateStep_ = 0.0f;
+  double lastFrozenParam_ = 0.0;  // edge tracking (the lastVint_ pattern)
   // The Vint latch: tracks params_.vint so setParams() re-seeds the four
   // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)
   // while a no-op toggle leaves them alone. 0 (default) = hi-fi.

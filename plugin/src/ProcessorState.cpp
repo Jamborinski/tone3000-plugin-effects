@@ -1064,6 +1064,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // Back-compat: pre-Vint saves carry no property -> vint loads OFF (0 =
       // hi-fi), so a chain saved before the latch exists reads the hi-fi default.
       block.rackReverbVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbVint", 0.0)));
+      // Wave D: freeze is transient (never persisted -- no property is saved)
+      // and a restore always lands LIVE regardless of the block's pre-restore
+      // hold state (RackReverb::setParamsFromState forces the same law).
+      block.rackReverbFreeze = 0.0;
       // StudioReverb (EffectKind::StudioReverb): the 25-voice selector + the
       // 9 user knobs (same round trip as the save side; a state from before
       // the voice knobs persisted restores at their defaults). modRate/

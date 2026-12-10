@@ -1252,15 +1252,17 @@ struct ChainBlock {
   double rackReverbModRate = 0.05;           // 0.01..1.0 Hz (real-unit)
   double rackReverbModDepth = 0.0;           // 0..1, 0 = off (stock)
   double rackReverbVint = 0.0;               // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, 0 = 48k/24-bit/clean/20 Hz hi-fi)
+  double rackReverbFreeze = 0.0;             // 0/1: the Freeze latch (Wave D; transient -- NOT serialized state, released by rate/Vint flips and reset(); a state restore lands live). Param plumbing only; no UI surface yet.
   RackReverb::Params rackReverbParams() const {
     // ORDER MUST MATCH RackReverb::Params exactly (positional):
     // {mode, decay, damp, pre, diffuse, early, late, size, dark, hp, bits,
-    //  noise, drive, width, rate48, modRate, modDepth, vint}.
+    //  noise, drive, width, rate48, modRate, modDepth, vint, frozen}.
     return {rackReverbMode, rackReverbDecay, rackReverbDamp, rackReverbPre,
             rackReverbDiffuse, rackReverbEarly, rackReverbLate, rackReverbSize,
             rackReverbDark, rackReverbHp, rackReverbBits, rackReverbNoise,
             rackReverbDrive, rackReverbWidth, rackReverbRate48,
-            rackReverbModRate, rackReverbModDepth, rackReverbVint};
+            rackReverbModRate, rackReverbModDepth, rackReverbVint,
+            rackReverbFreeze};
   }
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
