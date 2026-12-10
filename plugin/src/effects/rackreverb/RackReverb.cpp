@@ -2,7 +2,8 @@
 
 #include <cmath>
 
-// The six fixed mode presets. Values: preDelayMs, hfDampHz, numCombs,
+// The 21 mode presets (8 families: Room/Plate/Modal Plate/Chamber/Hall/
+// Cathedral/Ambience/Spring). Values: preDelayMs, hfDampHz, numCombs,
 // feedback, allpassFeedback, earlyPattern, earlyLevel, lateLevel, baseDelayMs,
 // baseDelayScale (tone3000: per-mode base-delay multiplier, internal),
 // dark, hp (the last two are 0..1 per-mode targets for the dark/hp curves),
@@ -41,17 +42,17 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // entire body. The spring stage takes monoIn and adds its output to the
     // late sum at springLevel, like the Hall tank.)
     {0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0.0f, 0.5f, 5.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
-    // 7 Modal Plate (tone3000: BASE TIER -- a pure Dattorro figure-eight tank
-    // plate: numCombs=0 turns the comb body off (the same trick Spring uses) so
-    // the hall tank (hallTankLevel 0.85) IS the body, fed by the mono input.
-    // '80s-thin on purpose: no low-mid fill (fillLevel 0), earlyLevel 0.02,
-    // pre 2 ms, dark 0.25 (7.5 kHz, BRIGHT). The low-mid thinness is the
-    // modal character, not a bug. CONTRAST PUSH (2026-12-02): this is the
-    // SHORT / BRIGHT / DEAD-TAIL pole of the Modal-vs-140 pair -- tankLoopGain
-    // 0.075 keeps the tail dead (T60 1.506 s, swell 1.367 dB). NOTE: `feedback`
-    // is INERT here (numCombs=0 turns the comb body off, so fb drives nothing);
-    // the T60 is set by tankLoopGain only. fb 0.75 is a comb-body placeholder.
-    // See research/ir-refs/residuals-modal-140plate.md + BATCH-REPORT-modal140.md.)
+    // 7 Modal Plate (tone3000: BASE TIER -- the short / bright / dead-tail
+    // pole of the Modal-vs-140 pair. TABLE ROW IS THE TUNED TRUTH (audit B9):
+    // a 12-comb body at the 6 ms base (size re-seed 0.0286) blended with the
+    // Dattorro figure-eight tank at 0.85 -- NOT the numCombs=0 pure-tank
+    // topology the original null-tuning note (research/ir-refs/
+    // residuals-modal-140plate.md) describes; the row carries numCombs=12 +
+    // tankDelayScale 0.08, and the note's "pure tank / scale 0.25" figures are
+    // stale against it (flagged for the tuning archive). tankLoopGain 0.075
+    // keeps the tank tail dead; dark 0.25 (7.5 kHz, BRIGHT); earlyLevel 0.02,
+    // pre 2 ms, no low-mid fill -- the thin, modal character. See
+    // research/ir-refs/residuals-modal-140plate.md + BATCH-REPORT-modal140.md.)
     {2.0f, 7500.0f, 12, 0.70f, 0.72f, 0, 0.02f, 1.0f, 6.0f, 1.0f, 0.25f, 0.05f, 0.0f, 0.0f, 0.85f, 0.0f, 0.0f, 0.075f, 0.08f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 8 Warm Plate (tone3000: TUNED-TIER mode -- M7 null-tuned against the
     // 224XL CD Plate B reference beds, beds 3 + 5 primary, bed 2 T60 anchor).
@@ -99,13 +100,18 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      strong -- a 250 Hz fill would over-fill the bed's 250 Hz dip).
     //      CONTRAST PUSH (2026-12-02): the LUSH pole of the Modal-vs-140 pair --
     //      long, dark, living 140-plate tail. dark 0.60->0.50 (9.6k->9.0 kHz output LPF,
-    //      darker top to match the pack's 4-8k rolloff) and tankLoopGain 0.30
-    //      (T60 3.208 s, the living figure-8 loop ripple measures 1.537 dB swell).
+    //      darker top to match the pack's 4-8k rolloff). TABLE ROW IS THE TUNED
+    //      TRUTH (audit B9): tankLoopGain 0.182 on the row; the CONTRAST PUSH
+    //      note's "0.30 (T60 3.208 s, swell 1.537 dB)" figure predates the final
+    //      tune and is stale against the row (flagged for the tuning archive --
+    //      if 0.30 was the tuned intent, the ROW is the stale side).
     //      `feedback` 0.93 is INERT here (numCombs=0; the T60 is set by
     //      tankLoopGain only) -- a comb-body placeholder. The tank's sub-bass
     //      (31.5-63 Hz) is an inherent spectral characteristic the single 1-pole
     //      HP cannot reach (research/ir-refs/residuals-modal-140plate.md);
     //      125-8k is within ~6 dB (research/ir-refs/residuals-140lush.md).
+    //      The row also carries the old 140's 6 kHz HF sparkle shelf +2.0 dB and
+    //      drive 0.10 (row 20's recipe kept them).
     {1.5f, 7500.0f, 0, 0.93f, 0.0f, 0, 0.02f, 0.5f, 5.0f, 1.0f, 0.50f, 0.50f, 0.0f, 0.0f, 0.87f, 0.0f, 0.0f, 0.182f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 6000.0f, 2.0f, 0.10f},
     // 12 — Cathedral Space (tone3000: TUNED TIER -- a vast long stone space).
     //      Based on the Cathedral body (mode 3: 10 combs + 64-line FDN at 0.70):
@@ -257,6 +263,26 @@ RackReverb::Preset9 RackReverb::presetForMode(int mode) {
       / (kMaxBaseDelayMs - kMinBaseDelayMs);
   p.dark = m.dark;
   p.hp = m.hp;
+  // Audit B3: clamp every re-seed into the UI knob domain [0,1] BEFORE it is
+  // returned/stored, so the UI push (ProcessorChain clamps 0..1) and the
+  // re-seed table agree bit-for-bit and fieldsAtPreset() can succeed. The
+  // out-of-domain rows: modes 6/14 (feedback 0 -> decay -0.357; allpassFeedback
+  // 0 -> diffuse -1.25), mode 11 (allpassFeedback 0 -> diffuse -1.25), and
+  // mode 16 (baseDelayMs 8 at baseDelayScale 0.15 -> size 1.381). The clamped
+  // value only moves the KNOB POSITION: loadPreset() keeps the EXACT preset
+  // DSP values in force while the fields sit there, so e.g. Rich Plate keeps
+  // 10 combs at 8 ms (its size knob reads 1.0) instead of being silently
+  // remapped to 12 combs at 6 ms.
+  const auto clamp01 = [](double v) { return juce::jlimit(0.0, 1.0, v); };
+  p.decay = clamp01(p.decay);
+  p.damp = clamp01(p.damp);
+  p.pre = clamp01(p.pre);
+  p.diffuse = clamp01(p.diffuse);
+  p.early = clamp01(p.early);
+  p.late = clamp01(p.late);
+  p.size = clamp01(p.size);
+  p.dark = clamp01(p.dark);
+  p.hp = clamp01(p.hp);
   return p;
 }
 
@@ -278,36 +304,48 @@ static constexpr int kMaxEngineBlock = 8192;
 // see RackReverb.ModeRmsWithin2Db); these gains flatten all 21 to the
 // measured mean (-34.26 dBFS). Mode 20 (140 Plate hybrid) was added 2026-12-02
 // and flattened to the same mean (BATCH-REPORT-hybrid140.md). Mode 10 (Concert Hall) is clamped at -4 dB
-// (pre-trim was -5.89 dB below mean). A user perceptual nudge (2026-12-01)
-// adds +2.5 dB on top for Plate (mode 1) and Warm Plate (mode 8), which read
-// quiet at 100 % mix in the A/B (probe-flatten + perceptual nudge). Applied in
+// (pre-trim was -5.89 dB below mean). User perceptual nudges (100 % mix A/B,
+// 2026-12-02) add +5.0 dB on Plate (mode 1) and Warm Plate (mode 8), +2.5 dB
+// on 140 Plate (mode 20), and subtract 5.0 dB on Modal Plate (mode 7), which
+// read quiet/loud at equal RMS. Audit B1 (2026-12-09, Wave A follow-up):
+// TWO corrections moved the levels. (1) Wave A's A2 tank/spring geometry
+// fix changed 10 modes' RMS (+0.54 to +2.61 dB). (2) ModeRmsWithin2Db's
+// renderModeRms harness was extended to push the nine re-seed fields the way
+// the UI does (previously it pushed ONLY the mode, calibrating on a hybrid
+// remap state the UI never produces -- the auditor flag); on the true
+// default-state contract the per-mode levels move much further (the exact
+// presets' tails decay differently in the 1.7-5.0 s measurement window).
+// The table was re-flattened to the same mean law (-34.2566 dBFS + the
+// perceptual nudges) on the corrected engine AND the corrected harness; the
+// per-mode before/after is in the ModeRmsWithin2Db audit note and the commit
+// message. Applied in
 // process() post M/S
 // width fold, pre return -- the engine is untouched, the gain is constant
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
 static constexpr float kModeGain[21] = {
-    1.185482f,  // 0 Room           +1.4779 dB
-    2.389544f, // 1 Plate          +7.5659 dB (+5.0 nudge)
-    1.185482f,  // 2 Chamber        +1.4779 dB
-    1.126717f,  // 3 Cathedral      +1.0363 dB
-    0.997482f,  // 4 Ambient        -0.0219 dB
-    1.185482f,  // 5 Hall           +1.4779 dB
-    1.147453f,  // 6 Spring         +1.1947 dB
-    0.667385f, // 7 Modal Plate    -3.5127 dB (-5.0 nudge)
-    1.879254f, // 8 Warm Plate     +5.4766 dB (+5.0 nudge)
-    0.757801f,  // 9 Rich Chamber   -2.4111 dB
-    1.03630f,  // 10 Concert Hall  +0.3103 dB
-    0.956864f,  // 11 Lush Plate    -0.3830 dB
-    0.773384f,  // 12 Cathedral Space -2.2341 dB
-    0.694240f,  // 13 Deep Ambience -3.1700 dB
-    0.916136f,  // 14 B15 Spring    -0.7608 dB
-    0.938685f,  // 15 Small Room    -0.5496 dB
-    1.031454f,  // 16 Rich Plate    +0.2690 dB
-    0.81905f,  // 17 Ocean Hall    -1.7317 dB
-    0.731434f,  // 18 Large Hall    -2.7165 dB
-    0.91269f,  // 19 Medium Hall   -0.7943 dB
-    1.170885f, // 20 140 Plate     +1.3672 dB (+2.5 nudge)
+    7.645660f, // 0 Room           +17.6683 dB (B1)
+    5.517407f, // 1 Plate          +14.8347 dB (+5.0 nudge, B1)
+    5.213808f, // 2 Chamber        +14.3431 dB (B1)
+    1.550869f, // 3 Cathedral      +3.8115 dB (B1)
+    1.685582f, // 4 Ambient        +4.5350 dB (B1)
+    1.828774f, // 5 Hall           +5.2432 dB (B1)
+    1.525738f, // 6 Spring         +3.6696 dB (B1)
+    0.529950f, // 7 Modal Plate    -5.5153 dB (-5.0 nudge, B1)
+    3.796164f, // 8 Warm Plate     +11.5869 dB (+5.0 nudge, B1)
+    1.126912f, // 9 Rich Chamber   +1.0378 dB (B1)
+    2.885958f, // 10 Concert Hall  +9.2058 dB (B1)
+    0.944920f, // 11 Lush Plate    -0.4921 dB (B1)
+    0.514683f, // 12 Cathedral Space -5.7692 dB (B1)
+    1.895003f, // 13 Deep Ambience +5.5522 dB (B1)
+    1.391474f, // 14 B15 Spring    +2.8695 dB (B1)
+    3.824899f, // 15 Small Room    +11.6524 dB (B1)
+    2.547563f, // 16 Rich Plate    +8.1225 dB (B1)
+    1.404575f, // 17 Ocean Hall    +2.9509 dB (B1)
+    0.963885f, // 18 Large Hall    -0.3195 dB (B1)
+    2.160330f, // 19 Medium Hall   +6.6904 dB (B1)
+    2.879785f, // 20 140 Plate     +9.1872 dB (+2.5 nudge, B1)
 };
 
 // Global wet scale: brings the engine's wet output level in line with the
@@ -315,6 +353,12 @@ static constexpr float kModeGain[21] = {
 // (m = mix^2) produces the same perceived wet/dry balance at the same knob
 // position. Tuned by the ReverbMixParity test (4-engine 4×3 table).
 static constexpr float kWetScale = 1.0f;
+
+// Audit B4: the mode-gain glide time constant (seconds). 50-100 ms was the
+// mandated window; 75 ms is inaudible as a level move on a mode switch yet
+// fast enough that the gain is table-exact (within the snap epsilon) well
+// inside the ~200 ms a switched mode's new body takes to arrive.
+static constexpr double kModeGainGlideSeconds = 0.075;
 
 const char* RackReverb::modeName(int mode) {
   switch (mode) {
@@ -369,10 +413,12 @@ void RackReverb::prepare(double sampleRate) {
   // so it accepts the host (chain) rate directly; the 48 kHz chain domain
   // sits well inside the 22.05–192 kHz window the engine supports.
   const double sr = juce::jlimit(22050.0, 192000.0, sampleRate);
+  hostSampleRate_ = sr;  // audit B4: the mode-gain glide rate
   // maxDecaySeconds = 10 matches the original VST3: the longest programs
   // (Cathedral / Ambient, feedback 0.91) need a generous tail.
   reverb_.prepare(sr, 10.0f);
   reverb_.reset();
+  modeGainArmed_ = false;  // audit B4: snap the mode gain on the first render
   prepared_ = true;
   setParams(params_);
 }
@@ -380,6 +426,7 @@ void RackReverb::prepare(double sampleRate) {
 void RackReverb::reset() {
   if (prepared_)
     reverb_.reset();
+  modeGainArmed_ = false;  // audit B4: the tail is gone; re-snap the mode gain
 }
 
 void RackReverb::remapFromFields(const Params& p) {
@@ -462,9 +509,12 @@ bool RackReverb::fieldsAtPreset(const Params& p) const {
          std::fabs(p.hp - f.hp) <= kEps;
 }
 
-void RackReverb::setParams(const Params& in) {
-  Params p = in;
-  p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+// Audit B3: the knob-domain clamp setParams()/setParamsFromState() apply to an
+// incoming Params (the UI push path clamps per field in ProcessorChain.cpp's
+// setBlockParam; this mirrors it so a direct engine caller lands the same
+// state the UI push produces).
+static RackReverb::Params clampForEngine(RackReverb::Params p) {
+  p.mode = juce::jlimit(0, RackReverb::kNumModes - 1, p.mode);
   p.decay = juce::jlimit(0.0, 1.0, p.decay);
   p.damp = juce::jlimit(0.0, 1.0, p.damp);
   p.pre = juce::jlimit(0.0, 1.0, p.pre);
@@ -482,6 +532,11 @@ void RackReverb::setParams(const Params& in) {
   p.modRate = juce::jlimit(0.01, 1.0, p.modRate);
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   p.vint = (p.vint >= 0.5) ? 1.0 : 0.0;
+  return p;
+}
+
+void RackReverb::setParams(const Params& in) {
+  Params p = clampForEngine(in);
   // The Vint latch: on an actual 0<->1 flip, re-seed the four fidelity params
   // (rate48/bits/noise/hp). 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 =
   // 48 kHz / 24-bit / clean / 20 Hz hi-fi. After the latch the knobs stay
@@ -508,25 +563,81 @@ void RackReverb::setParams(const Params& in) {
   // pattern). On an actual mode change, the mode's preset writes its drive
   // into the 0..1 drive field; the user's Drive knob stays free afterward (a
   // later move is not overridden). 0 for the 18 modes without drive.
+  // Audit B5: the same latch re-seeds the free modRate/modDepth knobs from the
+  // mode's combModRate/combModDepth re-seed source -- but ONLY for a row that
+  // carries modulation (combModDepth > 0). One current row does: Concert Hall
+  // (10) at 0.3 Hz / 0.08, so switching to it arms the comb LFO; the other 20
+  // rows carry 0 (the hall family's motion otherwise lives in
+  // fdnLfoLevel/stereoSpread) and the latch is a no-op for them. State-
+  // compatible: only a fresh mode switch is affected; after it the knobs stay
+  // free (a later move is not overridden), the drive-latch contract.
   if (p.mode != lastMode_) {
     p.drive = presetTable(p.mode).drive;
+    const Mode& mm = presetTable(p.mode);
+    if (mm.combModDepth > 0.0f) {
+      p.modRate = juce::jlimit(0.01, 1.0, static_cast<double>(mm.combModRate));
+      p.modDepth = juce::jlimit(0.0, 1.0, static_cast<double>(mm.combModDepth));
+    }
   }
   params_ = p;
   // Mode-as-preset-loader: a mode change re-seeds the nine mapped DSP
   // values with the EXACT preset table numbers. While the fields sit at the
   // preset's re-seed positions the exact values stay in force; the first
   // knob move switches to field-driven values. The engine glides the
-  // continuous values toward their targets (see processStereo's morph), so
-  // a mode change morphs instead of clicking.
+  // continuous values toward their targets (processStereo's morph) AND the
+  // per-mode output trim glides (process()'s kModeGain glide, audit B4), so
+  // a mode change morphs instead of clicking -- including across the table's
+  // full 23.4 dB gain span.
   if (p.mode != lastMode_) {
     lastMode_ = p.mode;
     loadPreset(p.mode);
   }
-  if (!presetActive_ || !fieldsAtPreset(p)) {
+  // Audit B3 (push-path completion): the UI pushes the re-seed fields one
+  // setBlockParam at a time (EffectTile pushPreset), so the INTERMEDIATE
+  // pushes sit off-preset and remap -- clearing presetActive_. The completing
+  // push (all nine fields at the preset positions) must then RESTORE the exact
+  // preset via loadPreset, not remap the fields: for a mode whose re-seed is
+  // clamped into the knob domain (6/11/14/16) the remap of the clamped fields
+  // does NOT invert back to the row values (mode 16: size 1.0 remaps to 12
+  // combs @ 6 ms instead of the tuned 10 @ 8 ms). loadPreset is idempotent
+  // while already at the preset, so the steady state is unchanged; dragging a
+  // knob back to its preset position likewise restores the exact preset, per
+  // the contract above.
+  if (fieldsAtPreset(p)) {
+    if (!presetActive_) {
+      loadPreset(p.mode);
+      presetActive_ = true;
+    }
+  } else {
     remapFromFields(p);
     presetActive_ = false;
   }
-  // Character controls (all bit-identity at the defaults).
+  applyToEngine(p);
+}
+
+void RackReverb::setParamsFromState(const Params& in) {
+  Params p = clampForEngine(in);
+  params_ = p;
+  // Sync the latches WITHOUT re-seeding (audit B6): the saved state is legal
+  // as-is -- a saved vint = 1 with post-latch free knobs (bits moved to 2.0)
+  // must not re-latch, and a saved mode != 5 with user drive must not have the
+  // drive forced to the mode preset. lastMode_/lastVint_ adopt the saved
+  // values so the NEXT live toggle/mode-change still latches on its real edge.
+  lastMode_ = p.mode;
+  lastVint_ = p.vint;
+  // loadPreset establishes the mode's exact mapped state + presetFields_ (the
+  // re-seed table); the saved fields then decide: at the preset positions the
+  // exact preset values stay in force, anywhere else the fields remap exactly
+  // as the live path would.
+  loadPreset(p.mode);
+  if (!fieldsAtPreset(p)) {
+    remapFromFields(p);
+    presetActive_ = false;
+  }
+  applyToEngine(p);
+}
+
+void RackReverb::applyToEngine(const Params& p) {
   const int bitIndex = static_cast<int>(std::lround(p.bits));  // 0/1/2/3 -> 8/12/16/24
   reverb_.setBitDepth(bitIndex);
   reverb_.setNoise(p.noise);
@@ -632,14 +743,31 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         outR[i] = m - w * s;
       }
     }
-    // tone3000 (2026-12-01): static per-mode output trim (kModeGain) -- a
-    // constant per-mode gain post width fold, pre return (the level-
-    // normalization pass; see the table comment). Deterministic, engine
-    // untouched, applied identically on every render path.
-    const float mg = kModeGain[static_cast<size_t>(lastMode_)] * kWetScale;
+    // tone3000 (2026-12-01): static per-mode output trim (kModeGain) -- post
+    // width fold, pre return (the level-normalization pass; see the table
+    // comment). Audit B4: applied through a per-sample glide (modeGain_) toward
+    // the active mode's table value instead of a per-chunk constant -- after
+    // the B1 re-flatten the table spans 14.9x (23.4 dB, Cathedral Space 12 to
+    // Room 0), and a constant-per-chunk apply stepped the wet level on every
+    // mode switch over a continuous tail. The glide (~75 ms time constant)
+    // removes the step; once settled it snaps to the table value EXACTLY, so
+    // the steady state stays bit-identical to kModeGain and the level-
+    // normalization / bit-identity renders are unchanged. A fresh engine
+    // (prepare/reset) has no tail to protect and snaps immediately.
+    const float mgTarget =
+        kModeGain[static_cast<size_t>(lastMode_)] * kWetScale;
+    if (!modeGainArmed_) {
+      modeGain_ = mgTarget;
+      modeGainArmed_ = true;
+    }
+    const float glideA = static_cast<float>(
+        1.0 - std::exp(-1.0 / (kModeGainGlideSeconds * hostSampleRate_)));
     for (int i = 0; i < n; ++i) {
-      outL[i] *= mg;
-      outR[i] *= mg;
+      modeGain_ += (mgTarget - modeGain_) * glideA;
+      if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
+        modeGain_ = mgTarget;  // settled: the table value, bit-exact
+      outL[i] *= modeGain_;
+      outR[i] *= modeGain_;
     }
     // Wet-replace this chunk in place (mirrors RetroReverb); the chain's Mix
     // handles the dry/wet blend.

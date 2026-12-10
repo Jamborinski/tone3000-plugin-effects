@@ -109,6 +109,10 @@ BENCHMARK_TESTS=(
   # Per-mode CPU ceilings: kReverbCeilingUs 90us avg / kSpringCeilingUs 180us
   # / kConvSpikeUs 410us max.
   "ReverbCeiling.ModeCpuGuard"
+  # RackReverb 21-mode CPU baseline + ceilings (audit B8, 2026-12-09; same
+  # cap policy as ModeCpuGuard above).
+  "ReverbCeiling.RackReverbModeCpuBaseline"
+  "ReverbCeiling.RackReverbModeCpuGuard"
   # Long-kernel per-call cost caps (avg<=2000us, max<18000us @48k).
   "BudgetConvolverCost.FlatPerBlockCostLongKernel"
   # Plate CPU class guards (<=80us and <=130us per block).

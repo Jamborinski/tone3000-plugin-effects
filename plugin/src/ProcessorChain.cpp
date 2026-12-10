@@ -1815,17 +1815,17 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     // preset values, the character controls to their bit-identity
     // defaults (see ChainBlock.h).
     int rackReverbMode = 5;
-    double rackReverbDecay = 0.8143;
+    double rackReverbDecay = 0.7571;
     double rackReverbDamp = 0.5;
     double rackReverbPre = 0.3125;
-    double rackReverbDiffuse = 0.70;
+    double rackReverbDiffuse = 0.55;
     double rackReverbEarly = 0.22;
-    double rackReverbLate = 0.39;
-    double rackReverbSize = 0.3143;
+    double rackReverbLate = 0.2;
+    double rackReverbSize = 0.3714;
     double rackReverbBits = 3.0;
     double rackReverbNoise = 0.0;
     double rackReverbDark = 0.16667;
-    double rackReverbHp = 0.0;
+    double rackReverbHp = 0.15;
     double rackReverbDrive = 0.0;
     double rackReverbWidth = 0.5;
     double rackReverbRate48 = 1.0;

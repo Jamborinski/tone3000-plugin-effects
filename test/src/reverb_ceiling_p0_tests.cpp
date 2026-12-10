@@ -25,6 +25,7 @@
 #include "BudgetConvolver.h"
 #include "ConvolutionReverb.h"
 #include "Reverb.h"
+#include "effects/rackreverb/RackReverb.h"
 #include "juce_audio_formats/juce_audio_formats.h"
 
 namespace {
@@ -270,6 +271,126 @@ TEST(ReverbCeiling, ModeCpuGuard) {
     std::cout << "  [guard] " << names[m] << " avg=" << st.avgUs << "us p95="
               << st.p95Us << "us max=" << st.maxUs << "us cap=" << cap << "us"
               << std::endl;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Audit B8 (2026-12-09): RackReverb per-mode CPU baseline + guard. The six
+// StudioReverb modes above leave the 21 RackReverb modes unmeasured; the
+// heaviest rack configs (Concert/Large/Medium Hall: 10-12 combs x2 + HallTank
+// 2 x (12-density APs + Catmull-Rom) at the 48 kHz internal rate; Cathedral:
+// FDN 0.85 + 10 combs) need numbers before the Wave D Freeze decision.
+// Protocol mirrors measureReverbCost exactly: warm 64 blocks, time 256 at
+// blk=128, constant 0.3f drive, 48 kHz. RackReverb is stereo (process takes
+// an AudioBuffer; the engine runs both channels), so the drive fills both
+// channels. Each mode is driven at its EXACT preset state (mode + the
+// presetForMode re-seed fields via one setParams -- the UI's mode-change
+// contract), at the hi-fi default fidelity (rate48 = 1 -> 48 kHz internal =
+// the heaviest path).
+// ---------------------------------------------------------------------------
+ConvStats measureRackReverbCost(RackReverb& r, int nBlocks = 256) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  buf.clear();
+  for (int c = 0; c < 2; ++c)
+    for (int i = 0; i < kBlock; ++i) buf.setSample(c, i, 0.3f);
+  for (int b = 0; b < 64; ++b) r.process(buf);  // same warm as measureReverbCost
+  std::vector<double> us;
+  us.reserve(nBlocks);
+  for (int b = 0; b < nBlocks; ++b) {
+    const auto t0 = std::chrono::steady_clock::now();
+    r.process(buf);
+    const auto t1 = std::chrono::steady_clock::now();
+    us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  std::sort(us.begin(), us.end());
+  ConvStats st;
+  st.nCalls = (int)us.size();
+  st.maxUs = us.back();
+  double sum = 0.0;
+  for (double v : us) sum += v;
+  st.avgUs = sum / us.size();
+  st.p95Us = us[std::max(0, (int)(0.95 * us.size()) - 1)];
+  for (double v : us) if (v > 1000.0) st.nOver1ms++;
+  return st;
+}
+
+RackReverb::Params rackReverbModeParams(int mode) {
+  RackReverb::Params p;  // hi-fi defaults (rate48 = 1)
+  p.mode = mode;
+  const auto p9 = RackReverb::presetForMode(mode);
+  p.decay = p9.decay;
+  p.damp = p9.damp;
+  p.pre = p9.pre;
+  p.diffuse = p9.diffuse;
+  p.early = p9.early;
+  p.late = p9.late;
+  p.size = p9.size;
+  p.dark = p9.dark;
+  p.hp = p9.hp;
+  return p;
+}
+
+// BENCHMARK tier: per-mode CPU baseline print (no assertions).
+TEST(ReverbCeiling, RackReverbModeCpuBaseline) {
+  std::cerr << "[P0] RackReverb mode CPUs (exact preset state, 48 kHz internal, "
+               "blk128, stereo) "
+            << std::endl;
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    RackReverb r;
+    r.prepare(kFs);
+    r.reset();
+    r.setParams(rackReverbModeParams(m));
+    const ConvStats st = measureRackReverbCost(r);
+    std::cerr << "  " << RackReverb::modeName(m) << "  avg=" << st.avgUs
+              << " us/block  p95=" << st.p95Us << " us  max=" << st.maxUs
+              << " us" << std::endl;
+    std::cout << "  [P0-rackmode" << m << " " << RackReverb::modeName(m)
+              << "] avg=" << st.avgUs << "us p95=" << st.p95Us << "us max="
+              << st.maxUs << "us" << std::endl;
+  }
+}
+
+// BENCHMARK tier: per-mode CPU ceilings. Cap policy mirrors the StudioReverb
+// guard above (house keep-efficient relaxation: 3x the measured worst, the
+// same law that set kReverbCeilingUs = 90 = 3x 28.5): measured 2026-12-09 on
+// this machine (9950X3D, GCC O3, RelWithDebInfo), the worst per-mode average
+// is Ocean Hall 17 at ~111 us/block (the hall family: 10-12 combs x2 +
+// HallTank at the 48 kHz internal rate is genuinely heavier than StudioReverb's
+// modes), so the rack cap is 3x that worst = 335 us. The steady-state max
+// across runs is <= 126 us; single-block outliers of 454-610 us appear in
+// batch runs even on WARM engines (one block in 256, p95 untouched at ~112)
+// -- scheduler/page-in noise, not engine cost. The spike cap is therefore its
+// own documented constant (house kConvSpikeUs = 410 was calibrated on the
+// much lighter StudioReverb modes): 700 us still catches a true per-block
+// regression (5.6x the steady-state max) without flaking on OS noise.
+constexpr double kRackReverbCeilingUs = 335.0;
+constexpr double kRackReverbSpikeUs  = 700.0;
+
+TEST(ReverbCeiling, RackReverbModeCpuGuard) {
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    RackReverb r;
+    r.prepare(kFs);
+    r.reset();
+    r.setParams(rackReverbModeParams(m));
+    // The FIRST RackReverb instance in a process pays a one-time cold-start
+    // cost (first-touch page-ins on the engine's allocations): measured once
+    // as a 610 us single-block spike inside the 256-block window (Cathedral,
+    // batch run 2026-12-09) while every steady-state run is <= 126 us. Run
+    // the protocol twice and guard the SECOND (warm) run -- the cold spike is
+    // an OS artifact, not engine cost; the avg cap still guards the steady
+    // state.
+    measureRackReverbCost(r, 32);
+    const ConvStats st = measureRackReverbCost(r);
+    EXPECT_LE(st.avgUs, kRackReverbCeilingUs)
+        << RackReverb::modeName(m) << " avg " << st.avgUs
+        << " us/block over " << kRackReverbCeilingUs
+        << " us ceiling (house keep-efficient 3x-worst cap)";
+    EXPECT_LT(st.maxUs, kRackReverbSpikeUs)
+        << RackReverb::modeName(m) << " max " << st.maxUs
+        << " us over rack spike cap " << kRackReverbSpikeUs << " us";
+    std::cout << "  [rack-guard] " << RackReverb::modeName(m) << " avg="
+              << st.avgUs << "us p95=" << st.p95Us << "us max=" << st.maxUs
+              << "us cap=" << kRackReverbCeilingUs << "us" << std::endl;
   }
 }
 

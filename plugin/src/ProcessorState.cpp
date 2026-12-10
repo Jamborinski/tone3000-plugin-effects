@@ -1042,20 +1042,20 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.rackReverbMode = juce::jlimit(0, RackReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("rackReverbMode", 5)));
       // RackReverb (EffectKind::RackReverb): the 6-preset mode + the 7
       // continuous fields (defaults = the mode-5 Hall preset values) + the
-      // character controls (bit-identity defaults). Back-compat: chains saved
-      // before the continuous controls existed carry no property -> the
-      // defaults keep them at stock Hall.
-      block.rackReverbDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDecay", 0.8143)));
+      // character controls (bit-identity defaults).
+      block.rackReverbDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDecay", 0.7571)));
       block.rackReverbDamp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDamp", 0.5)));
       block.rackReverbPre = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbPre", 0.3125)));
-      block.rackReverbDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDiffuse", 0.70)));
+      block.rackReverbDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDiffuse", 0.55)));
       block.rackReverbEarly = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbEarly", 0.22)));
-      block.rackReverbLate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbLate", 0.39)));
-      block.rackReverbSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbSize", 0.3143)));
+      block.rackReverbLate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbLate", 0.2)));
+      block.rackReverbSize = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbSize", 0.3714)));
+      // Back-compat: chains saved before the continuous controls existed carry
+      // no property -> the defaults keep them at stock Hall.
       block.rackReverbBits = juce::jlimit(0.0, 3.0, static_cast<double>(blockState.getProperty("rackReverbBits", 3.0)));
       block.rackReverbNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbNoise", 0.0)));
       block.rackReverbDark = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDark", 0.16667)));
-      block.rackReverbHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHp", 0.0)));
+      block.rackReverbHp = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbHp", 0.15)));
       block.rackReverbDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbDrive", 0.0)));
       block.rackReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbWidth", 0.5)));
       block.rackReverbRate48 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackReverbRate48", 1.0)));
@@ -1277,7 +1277,14 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.juneChorus.setParams(block.juneChorusParams());
       block.bbdChorus.setParams(block.bbdChorusParams());
       block.rackDelay.setParams(block.rackDelayParams());
-      block.rackReverb.setParams(block.rackReverbParams());
+      // RackReverb: NON-LATCHING restore (audit B6). The bulk setParams() into
+      // a fresh engine re-fired the Vint latch and the mode drive latch on the
+      // saved values, clobbering legal post-latch free knobs (vint = 1 with
+      // bits moved to 2.0 -> engine ran 24k/12-bit while the UI showed the
+      // saved state; mode != 5 with user drive -> drive forced to the mode
+      // preset). setParamsFromState adopts the saved state and syncs the latch
+      // edges WITHOUT re-seeding.
+      block.rackReverb.setParamsFromState(block.rackReverbParams());
       if (block.effectKind == EffectKind::StudioReverb)
         // The mod is the voice's built-in: re-seed it from the restored mode
         // (not from the state) so a stale wild value from a pre-voicing save

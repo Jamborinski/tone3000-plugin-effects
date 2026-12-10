@@ -8,12 +8,13 @@
 // DSP core (wetverbbuf::ReverbBuffer). The engine resamples to a 24 kHz
 // (or 48 kHz in rate48 mode) internal rate and applies 12-bit quantisation
 // with TPDF dither, so the character is warm and grainy rather than
-// clinical. Six modes (Room / Plate / Chamber / Hall / Cathedral / Ambient)
-// select a full parameter preset; the mode acts as a PRESET LOADER --
-// switching it
-// writes the preset's values into the seven continuous fields (decay/damp/
-// pre/diffuse/early/late/size), and the knobs then adjust them (the default
-// mode is Hall; the continuous fields default to the Hall preset values).
+// clinical. Twenty-one modes across eight families (Room / Plate / Modal
+// Plate / Chamber / Hall / Cathedral / Ambience / Spring) select a full
+// parameter preset; the mode acts as a PRESET LOADER -- switching it writes
+// the preset's values into the nine continuous fields (decay/damp/pre/
+// diffuse/early/late/size/dark/hp), and the knobs then adjust them (the
+// default mode is Hall; the continuous fields default to the mode-5 Hall
+// preset's re-seed values, presetForMode(5)).
 //
 // The DSP output is 100% wet. The block writes the wet signal back over the
 // buffer in place (mirroring RetroReverb); the chain's Mix (mixNormalized)
@@ -44,17 +45,18 @@ class RackReverb {
 
   struct Params {
     int mode = 5;                 // 0..20 (kNumModes); default = Hall
-    // The nine continuous fields (0..1). Defaults = the mode-5 (Hall) preset
-    // values, so a fresh block is stock Hall.
-    double decay = 0.8143;        // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
+    // The nine continuous fields (0..1). Defaults = presetForMode(5)'s exact
+    // re-seed values, so a fresh block IS the Hall preset (the exact preset
+    // DSP values stay in force via the fieldsAtPreset gate -- audit B2).
+    double decay = 0.7571;        // 0..1 -> feedback 0.25..0.95 (Hall: 0.78)
     double damp = 0.5;            // 0..1 -> hfDampHz 5000..10000 (Hall: 7500)
     double pre = 0.3125;          // 0..1 -> preDelayMs 0..80 (Hall: 25)
-    double diffuse = 0.70;        // 0..1 -> allpassFeedback 0.50..0.90 (Hall: 0.78)
+    double diffuse = 0.55;        // 0..1 -> allpassFeedback 0.50..0.90 (Hall: 0.72)
     double early = 0.22;          // 0..1 -> earlyLevel (Hall: 0.22)
-    double late = 0.39;           // 0..1 -> lateLevel (Hall: 0.39)
-    double size = 0.3143;         // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 16 ms / 7)
+    double late = 0.2;            // 0..1 -> lateLevel (Hall: 0.20)
+    double size = 0.3714;         // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 18 ms / 10)
     double dark = 0.16667;      // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
-    double hp = 0.0;             // 0..1 -> out HP + in-loop HP 20..500 Hz (hifi default: 20 Hz)
+    double hp = 0.15;             // 0..1 -> out HP + in-loop HP 20..500 Hz (Hall: 0.15 = 92 Hz)
     // Character controls (the fidelity defaults are the HI-FI set; the Vint
     // latch reseeds them to the vintage set on a toggle, see setParams).
     double bits = 3.0;            // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi stock)
@@ -90,6 +92,11 @@ class RackReverb {
   static const Mode& presetTable(int mode);
   // True when the mode index differs between two param sets.
   static bool modeChanged(const Params& a, const Params& b);
+  // Test seam (visibility-only, mirrors presetTable): true when the nine
+  // fields sit at the last loaded preset's re-seed positions, i.e. the exact
+  // preset DSP values are still in force. The B3 regression test pushes
+  // presetForMode(m) and asserts this stays true per mode.
+  bool fieldsAtPreset(const Params& p) const;
 
   struct Mode {
     float preDelayMs;
@@ -120,28 +127,38 @@ class RackReverb {
     // tone3000: per-mode digital-spring reverb mix (Spring: 1.0, all other
     // modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
     float springLevel;
-    // tone3000: per-mode low-mid fill mix (CD Plate mode 8 / Lush Plate mode 11,
-    // all other modes 0). Internal (NOT a knob); 0 = stage off (bit-identical).
+    // tone3000: per-mode low-mid fill mix (Warm Plate mode 8 = 0.39 and the
+    // M7-tuned family, rows 12-20 at 0.4-0.75; all other modes 0 -- audit B9:
+    // the old "CD Plate mode 8 / Lush Plate mode 11" note was stale, row 11
+    // carries fill 0). Internal (NOT a knob); 0 = stage off (bit-identical).
     // Closes the systematic 125-500 Hz tail dip (residuals-base.md).
     float fillLevel;
     // tone3000: per-mode HallTank figure-8 per-tank loop gain (the tank decay).
-    // Internal (NOT a knob). The four tank modes (Hall 5, Modal Plate 7, 140
-    // Plate 11, Concert Hall 10) carry a value < 1 so each decays to its target
+    // Internal (NOT a knob). Every row with a tank stage (audit B9: rows
+    // 5/7/9/10/11/16/17/18/19/20 -- the old "four tank modes" note predated
+    // the M7-tuned family) carries a value < 1 so each decays to its target
     // T60 (the stock unit-magnitude loop was gain 1.0 = infinite sustain); all
     // other modes carry 0.0 (unused -- their tank is gated off by hallTankLevel
     // = 0). See research/ir-refs/residuals-darktank-fix.md.
     float tankLoopGain;
     // tone3000 (modal-plate fix): per-mode HallTank delay scale (1.0 = stock /
     // bit-identical). < 1 shortens the tank's main loop period so the residual
-    // echo reads as colouration, not a discrete delay. Modal Plate (7): 0.25.
+    // echo reads as colouration, not a discrete delay. Modal Plate (7): 0.08
+    // (the table row is the null-tuned truth; the 0.25 figure in the mode-7
+    // comment predates the final tune).
     float tankDelayScale;
-    // tone3000 (Hall family uniqueness pass A): per-mode comb LFO rate (Hz).
-    // LEGACY: the modRate/modDepth knobs are now free character controls
-    // (applied unconditionally in setParams()), so these per-mode values no
-    // longer seed the live LFO. Kept in the table for row compatibility.
+    // tone3000 (Hall family uniqueness pass A): per-mode comb/tank/spring LFO
+    // rate (Hz) + depth (0..1). Audit B5: repurposed as the modulation re-seed
+    // source -- on a mode change (the drive-latch pattern in setParams) a row
+    // carrying combModDepth > 0 writes its rate/depth into the user's free
+    // modRate/modDepth knobs. One current row does (Concert Hall 10: 0.3 Hz /
+    // 0.08); the other 20 carry 0 (the hall family's motion otherwise comes
+    // from fdnLfoLevel/stereoSpread), so the re-seed is a no-op for them. The
+    // knobs stay free after the latch; the seam lets a future per-row tuning
+    // land without engine changes.
     float combModRate;
     // tone3000 (Hall family uniqueness pass A): per-mode comb LFO depth (0..1).
-    // LEGACY: see combModRate.
+    // See combModRate.
     float combModDepth;
     // tone3000 (Hall family uniqueness pass A): per-mode FDN tap-LFO wobble
     // level (0 = off / bit-identical, 1 = full). Gives the FDN tail a slow
@@ -170,6 +187,14 @@ class RackReverb {
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
+  // Audit B6: the NON-LATCHING state-restore entry point (autosave /
+  // setStateInformation). Assigns params_ + the mapped engine state exactly as
+  // saved and syncs lastMode_/lastVint_/internalRate_ WITHOUT re-firing the
+  // mode-change (drive/mod re-seed) or Vint-latch re-seeds -- a saved
+  // post-latch state (vint = 1 with user-moved bits, or a saved mode != 5 with
+  // user drive) restores to what the UI shows instead of being silently
+  // overwritten by the mode/vint preset values.
+  void setParamsFromState(const Params& params);
   void process(juce::AudioBuffer<float>& buffer);
   // tone3000: test seam -- re-seed the engine's dither RNG so two fresh
   // wrappers render deterministically identical output (mirrors
@@ -186,9 +211,11 @@ class RackReverb {
   // Load a preset's EXACT values into the mapped DSP state and remember the
   // preset's 0..1 re-seed values.
   void loadPreset(int mode);
-  // True when p's nine fields sit at the last loaded preset's re-seed
-  // positions (so the exact preset values stay in force).
-  bool fieldsAtPreset(const Params& p) const;
+  // The engine-side half of setParams()/setParamsFromState(): everything from
+  // the fidelity params down (bit depth, internal rate, output filters, tank
+  // gains, spectral levers, drive, modulation), reading the mapped state the
+  // caller has already established (loadPreset + optional remapFromFields).
+  void applyToEngine(const Params& p);
 
   wetverbbuf::ReverbBuffer reverb_;
   juce::AudioBuffer<float> wetScratch_;  // stereo wet output for the DSP call
@@ -250,10 +277,24 @@ class RackReverb {
   float inLoopHpA_ = 0.0f;  // in-loop low-end damping 1-pole HP coefficient
   float wetTrim_ = 1.0f;    // sqrt(8.0 / numCombs) wet-bus scale
 
-  int lastMode_ = 5;
+  // -1 = no mode loaded yet: the FIRST setParams (mode 5) loads the mode-5
+  // preset like any mode change (audit B2 -- with the old `= 5` init the
+  // first setParams never fired loadPreset, so a fresh block ran the stale
+  // member defaults with hallTankLevel_ 0 instead of the Hall preset).
+  int lastMode_ = -1;
   bool presetActive_ = true;  // mapped state holds the exact preset values
   Preset9 presetFields_{};    // the 0..1 re-seed values of lastMode_
   double internalRate_ = 24000.0;  // tracks params_.rate48 for the switch
+  // Audit B4: the mode-gain glide state. kModeGain spans 3.58x (11.1 dB) across
+  // the table; applying it as a per-chunk constant stepped the wet level on
+  // every mode switch over a continuous tail. process() now glides modeGain_
+  // toward the active mode's table value per host sample (~75 ms time
+  // constant) and snaps to it exactly once settled, so the steady state stays
+  // bit-identical to the table. modeGainArmed_ forces the snap on the first
+  // render after prepare()/reset() (a fresh engine has no tail to protect).
+  float modeGain_ = 1.0f;
+  bool modeGainArmed_ = false;
+  double hostSampleRate_ = 48000.0;  // prepare()'s rate, for the glide coefficient
   // The Vint latch: tracks params_.vint so setParams() re-seeds the four
   // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)
   // while a no-op toggle leaves them alone. 0 (default) = hi-fi.

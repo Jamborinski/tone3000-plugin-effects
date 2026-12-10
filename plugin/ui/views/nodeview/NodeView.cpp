@@ -3899,6 +3899,13 @@ namespace {
 static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) {
   if (b.effectKind.toStdString() == "rackreverb")
     return {
+        // Audit B7: rackReverbVint FIRST so the recalled order is safe -- the
+        // engine's vint-latch push (ProcessorChain setBlockParam rackReverbVint
+        // branch) re-seeds rate48/bits/noise/hp, and every one of those fields
+        // is captured explicitly AFTER it, so the recall overwrites the re-seed
+        // with the captured values. The restore path is non-latching
+        // (RackReverb::setParamsFromState), so the latch does not re-fire.
+        {"rackReverbVint", b.rackReverbVint},
         {"rackReverbMode", (double)b.rackReverbMode},
         {"rackReverbDecay", b.rackReverbDecay},
         {"rackReverbDamp", b.rackReverbDamp},
@@ -3980,7 +3987,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     static const HallPreset kHallPresets[] = {
         {"Tight",  0.10,   0.65,   0.15,   0.08333, 0.10},
         {"Short",  0.20,   0.75,   0.25,   0.11667, 0.12},
-        {"Medium", 0.3143, 0.8143, 0.3125, 0.16667, 0.15},  // stock Hall
+        {"Medium", 0.3714, 0.7571, 0.3125, 0.16667, 0.15},  // stock Hall (B2: new presetForMode(5) defaults)
         {"Long",   0.50,   0.88,   0.45,   0.21667, 0.18},
         {"Huge",   0.75,   0.93,   0.60,   0.26667, 0.22},
     };

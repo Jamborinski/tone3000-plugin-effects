@@ -954,18 +954,18 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         "medium stone room — 10 comb lines, 2 allpass lines, the classic '80s base algorithm",
         "huge stone space -- 10 combs + 64-line FDN diffusion, smooth massive tail",
         "non-linear space wash -- 12 combs, modulated taps + detuning shimmer tail",
-        "concert hall — 10 comb lines, lush wide tail (modulated tank pending)",
+        "concert hall — 10 comb lines, lush wide modulated tank tail",
         "80s digital spring -- cross-coupled coil tank, metallic boing, long shimmer tail",
-        "short bright plate -- figure-eight tank, modal ripple, dead tail",
+        "short bright plate -- 12-comb body + figure-eight tank color, modal ripple",
         "Warm plate -- 12 short flat-damped combs, null-tuned low-mid fill + 8k lift",
-        "M7-tuned dense chamber — 12 combs, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
+        "M7-tuned dense chamber — 5 combs + 64-line FDN + tank, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
         "M7-tuned concert hall — modulated figure-eight tank, low-mid filled, 48 kHz/24-bit at hi-fi (Vint off)",
         "lush plate -- figure-eight tank tuned to a real 140 plate, long dark living tail",
         "vast stone -- 10 combs + 64-line FDN, long diffuse tail",
         "dark wash -- 12 combs + detuning shimmer, short and deep",
         "measured metal -- real spring coil IR, long boing tail",
         "dry dressing room -- image taps + 10 combs, short and tight",
-        "rich warm plate -- 12-comb body + figure-eight tank, full low-mid warmth",
+        "rich warm plate -- 10-comb body + figure-eight tank, full low-mid warmth",
         "deep dark hall -- 10 combs + 64-line FDN + figure-eight tank, long diffuse tail, warm low-mid",
         "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
         "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid",
@@ -1012,7 +1012,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     if (compact_) {
       modeCycle_.setButtonText(juce::String("Mode: ") + RackReverb::modeName(juce::jlimit(
           0, RackReverb::kNumModes - 1, block_.rackReverbMode)));
-      modeCycle_.setHelpText(juce::CharPointer_UTF8("Rack ReVerb mode (Room/Plate/Chamber/Hall/Cathedral/Ambient)"));
+      modeCycle_.setHelpText(juce::CharPointer_UTF8("Rack ReVerb mode (Room/Plate/Modal Plate/Chamber/Hall/Cathedral/Ambience/Spring — 21 modes)"));
       modeCycle_.onClick = [this, pushPreset] {
         const int nm = (this->block_.rackReverbMode + 1) % RackReverb::kNumModes;
         this->services().chain.setBlockParam(blockId(), "rackReverbMode", (double)nm);

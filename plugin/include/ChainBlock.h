@@ -1227,23 +1227,25 @@ struct ChainBlock {
             rackDelayNoise, rackDelayVint};
   }
   // RackReverb (EffectKind::RackReverb): the 80s studio-rack reverb (see
-  // effects/rackreverb/RackReverb.h). The 6-preset mode is a preset LOADER:
-  // switching it re-seeds the seven continuous fields (decay/damp/pre/diffuse/
-  // early/late/size); the character controls (bits/noise/dark/hp/drive/width/
-  // rate48/mod) keep bit-identity defaults. Defaults = the mode-5 (Hall)
-  // preset values.
-  int rackReverbMode = 5;       // 0..19 (RackReverb::kNumModes); default = Hall
-  double rackReverbDecay = 0.8143;      // 0..1 -> feedback 0.25..0.95 (Hall: 0.82)
+  // effects/rackreverb/RackReverb.h). The 21-mode selector is a preset LOADER:
+  // switching it re-seeds the nine continuous fields (decay/damp/pre/diffuse/
+  // early/late/size/dark/hp); the character controls (bits/noise/drive/width/
+  // rate48/mod/vint) keep bit-identity defaults. Defaults = the mode-5 (Hall)
+  // preset values (audit B2: lastMode_ now starts at -1 so the first
+  // setParams actually loads the Hall preset, and these literals match
+  // presetForMode(5) exactly -- five fields previously drifted from it).
+  int rackReverbMode = 5;       // 0..20 (RackReverb::kNumModes); default = Hall
+  double rackReverbDecay = 0.7571;      // 0..1 -> feedback 0.25..0.95 (Hall: 0.78)
   double rackReverbDamp = 0.5;   // 0..1 -> hfDampHz 5000..10000 (Hall: 7500)
   double rackReverbPre = 0.3125;        // 0..1 -> preDelayMs 0..80 (Hall: 25)
-  double rackReverbDiffuse = 0.70;    // 0..1 -> allpassFeedback 0.50..0.90 (Hall: 0.78)
+  double rackReverbDiffuse = 0.55;    // 0..1 -> allpassFeedback 0.50..0.90 (Hall: 0.72)
   double rackReverbEarly = 0.22;             // 0..1 -> earlyLevel (Hall: 0.22)
-  double rackReverbLate = 0.39;              // 0..1 -> lateLevel (Hall: 0.39)
-  double rackReverbSize = 0.3143;        // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 16 ms / 7)
+  double rackReverbLate = 0.2;              // 0..1 -> lateLevel (Hall: 0.20)
+  double rackReverbSize = 0.3714;        // 0..1 -> baseDelayMs 5..40 + numCombs 4..12 (Hall: 18 ms / 10)
   double rackReverbBits = 3.0;               // 0..3 detent -> 8/12/16/24-bit (3 = 24-bit hi-fi default)
   double rackReverbNoise = 0.0;              // 0..1 dither floor, 0 = OFF, generates nothing (default), 1 = full TPDF
   double rackReverbDark = 0.16667;         // 0..1 -> out LP 6..12 kHz (Hall: 0.16667 = 7.0 kHz)
-  double rackReverbHp = 0.0;               // 0..1 -> out HP 20..500 Hz (hi-fi default: 20 Hz)
+  double rackReverbHp = 0.15;               // 0..1 -> out HP 20..500 Hz (Hall preset: 92 Hz)
   double rackReverbDrive = 0.0;              // 0..1 -> +0..+12 dB
   double rackReverbWidth = 0.5;              // 0..1 M/S fold (0 = mono, 0.5 = native stereo, 1 = extended)
   double rackReverbRate48 = 1.0;             // 0/1 -> 24k/48k internal (1 = 48 kHz hi-fi default)

@@ -96,6 +96,28 @@ std::array<double, 2> renderModeRms(int mode) {
     throw std::runtime_error("addEffectBlock rejected: RackReverb");
   if (!proc.setBlockParam(id, "rackReverbMode", static_cast<double>(mode)))
     throw std::runtime_error("setBlockParam rejected: rackReverbMode");
+  // Audit B1: push the re-seed fields the way the UI does. Mode-as-preset-loader
+  // re-seeds the engine, but the BLOCK FIELDS the UI stores are only moved by
+  // EffectTile's pushPreset; a mode-only push leaves stale fields that the
+  // next setParams (e.g. the applyBlockSettings bulk push) remaps over the
+  // preset -- a hybrid state the UI never produces (auditor flag). Push the
+  // clamped presetForMode re-seeds so the harness calibrates the real
+  // default-state contract. presetForMode returns the same clamped values
+  // processorChain's setBlockParam domain accepts (B3), so the push is exact.
+  {
+    const auto p9 = RackReverb::presetForMode(mode);
+    struct F { const char* name; double v; };
+    const F fields[] = {
+        {"rackReverbDecay", p9.decay},   {"rackReverbDamp", p9.damp},
+        {"rackReverbPre", p9.pre},       {"rackReverbDiffuse", p9.diffuse},
+        {"rackReverbEarly", p9.early},   {"rackReverbLate", p9.late},
+        {"rackReverbSize", p9.size},     {"rackReverbDark", p9.dark},
+        {"rackReverbHp", p9.hp},
+    };
+    for (const auto& f : fields)
+      if (!proc.setBlockParam(id, f.name, f.v))
+        throw std::runtime_error("setBlockParam rejected: re-seed field");
+  }
 
   const auto in = makeProbe(kLen);
   juce::AudioBuffer<float> buf(2, kBlock);
@@ -830,12 +852,12 @@ static double bandPowerAt(const std::vector<float>& sig, double f0, double Q) {
 // WRAPPER (RackReverb::prepare + setParams + process) with the user's
 // modRate/modDepth knobs driven, so the A/B reflects what the UI drives --
 // the setParams -> setCombModulation/setTankModulation/setSpringModulation
-// seam. The nine continuous fields are pinned to a fixed OFF-PRESET position
-// (0.5) so remapFromFields() runs: in the pure preset state fieldsAtPreset()
-// is true and the user's modRate/modDepth are ignored (the mode table's
-// combModRate/combModDepth are all 0), so the mod would read as dead. With a
-// seeded dither (setDitherSeed passthrough) the mod-off vs mod-on renders
-// differ only by the modulation itself (same 12-bit TPDF grid on both).
+// seam. The nine continuous fields sit at the mode's EXACT preset re-seed
+// positions (the PURE-PRESET state, fieldsAtPreset == true -- the state
+// where the mod knobs were previously dead: mod was only read in
+// remapFromFields, which the 9-field gate skipped). With a seeded dither
+// (setDitherSeed passthrough) the mod-off vs mod-on renders differ only by
+// the modulation itself (same 12-bit TPDF grid on both).
 // 48 kHz, 0.5 s of the 800 Hz pluck train, 12-bit (bits detent 1).
 static std::array<std::vector<float>, 2> renderWrapperMod(int mode,
                                                           double modRate,
@@ -869,13 +891,20 @@ static std::array<std::vector<float>, 2> renderWrapperMod(int mode,
     p.modDepth = modDepth;
     return p;
   };
-  // Prime with a different mode so the target's loadPreset() always runs:
-  // a fresh wrapper starts at lastMode_=5, so target mode 5 (Hall) would
-  // otherwise skip its loadPreset and leave hallTankLevel_ at the 0.0 member
-  // init instead of the mode's 0.70. The prime consumes no dither (the RNG is
-  // only advanced in process), so the A/B stays deterministic.
+  // Prime with a different mode, then land the target mode: a mode change
+  // runs loadPreset() AND the B5 modulation latch (a row carrying
+  // combModDepth > 0 -- Concert Hall 10 at 0.3 Hz / 0.08 -- re-seeds the
+  // engine's modRate/modDepth). The test's knob values are therefore pushed
+  // in a SECOND setParams with the mode UNCHANGED, landing as free-knob
+  // moves -- exactly the UI contract (mode change latches the row's
+  // modulation; the knobs stay free after it). The prime consumes no dither
+  // (the RNG is only advanced in process), so the A/B stays deterministic.
   rv.setParams(makeP((mode + 1) % RackReverb::kNumModes));
   rv.setParams(makeP(mode));
+  auto pFree = makeP(mode);  // same mode -> no latch -> the knobs are free
+  pFree.modRate = modRate;
+  pFree.modDepth = modDepth;
+  rv.setParams(pFree);
 
   const int n = 24000;  // 0.5 s @ 48 kHz
   juce::AudioBuffer<float> buf(2, n);
@@ -964,9 +993,11 @@ namespace {
 // Noise-knob pin. SEEDED dither (setDitherSeed) so the two renders share one
 // RNG stream and their only difference is the noise blend itself; otherwise
 // the engine's random_device dither would swamp the very effect under test.
-// Mode 5 (Hall) with default Params fields (remapFromFields runs: the fields
-// are not the mode's preset re-seed positions), vint 0 (lastVint_ starts at
-// 0, so no latch re-seed), 48 kHz internal, 0.5 s of the pluck train.
+// Mode 5 (Hall) with default Params fields (audit B2: the defaults ARE
+// presetForMode(5)'s re-seed positions now, so fieldsAtPreset holds and the
+// engine runs the EXACT Hall preset -- no remapFromFields), vint 0
+// (lastVint_ starts at 0, so no latch re-seed), 48 kHz internal, 0.5 s of the
+// pluck train.
 std::vector<float> renderNoiseSeedProbe(int detent, double noise, bool vintage,
                                         unsigned seed);
 std::vector<float> renderNoiseFloorProbe(int detent, double noise) {
@@ -1170,25 +1201,26 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   for (int m = 0; m < RackReverb::kNumModes; ++m)
     std::cout << (m > 0 ? " " : "") << 20.0 * std::log10(rms[m]);
   std::cout << " dBFS (spread " << spreadDb << " dB)\n";
-  // tone3000 (Hall family uniqueness pass A): global spread gate. The +2.5 dB
-  // user nudge (modes 1/8) sets the max at mean+2.5; the min is a plate mode
+  // tone3000 (Hall family uniqueness pass A): global spread gate. The +5.0 dB
+  // user nudges (modes 1/8) set the max at mean+5.0; the min is a plate mode
   // (Rich Plate 16) ~0.15 dB below the mean from the pre-existing flatten
   // residual (the 16 non-hall kModeGain entries are pinned, per the batch
-  // spec) and -2.5 dB for Modal Plate (7) (reads loud at equal RMS), so the
-  // achievable spread is ~5.0 dB (the +2.5 high nudge minus the -2.5 low
-  // nudge (modes 1/8) and the -5.0 dB low nudge (mode 7) plus the ~0.15
-  // flatten residual. Gate at 10.3 dB to catch a real level regression while
-  // staying above the deterministic ~10.15.
+  // spec) and -5.0 dB for Modal Plate (7) (reads loud at equal RMS), so the
+  // achievable spread is ~10.0 dB (the +5.0 high nudges minus the -5.0 low
+  // nudge (mode 7) plus the ~0.15 flatten residual). Gate at 10.3 dB to catch
+  // a real level regression while staying above the deterministic ~10.15.
   EXPECT_LE(spreadDb, 10.3)
       << "mode RMS spread " << spreadDb << " dB exceeds the 10.3 dB gate";
-  // tone3000 (2026-12-01, re-flattened 2026-12-02 de-lush pass): per-mode
-  // level targets. The kModeGain table probe-flattens ALL 21 modes to the
-  // pre-nudge mean (-34.2566 dBFS); the user perceptual nudges add +2.5 dB
-  // for mode 1 (Plate) / 8 (Warm Plate) (they read quiet at 100 % mix A/B)
-  // and -2.5 dB for mode 7 (Modal Plate) (it reads loud at equal RMS). Every
-  // other mode (including Concert Hall 10, now flattened to the mean with no
-  // clamp residual) sits at the mean. Each mode must land within +/-0.5 dB of
-  // its target. The spread is printed for visibility only.
+  // tone3000 (2026-12-01, re-flattened 2026-12-02 de-lush pass, re-flattened
+  // again 2026-12-09 audit B1 on the Wave-A-corrected engine): per-mode level
+  // targets. The kModeGain table probe-flattens ALL 21 modes to the pre-nudge
+  // mean (-34.2566 dBFS); the user perceptual nudges add +5.0 dB for mode 1
+  // (Plate) / 8 (Warm Plate) and +2.5 dB for mode 20 (140 Plate) (they read
+  // quiet at 100 % mix A/B) and -5.0 dB for mode 7 (Modal Plate) (it reads
+  // loud at equal RMS). Every other mode (including Concert Hall 10, now
+  // flattened to the mean with no clamp residual) sits at the mean. Each mode
+  // must land within +/-0.5 dB of its target. The spread is printed for
+  // visibility only.
   const double preNudgeMeanDb = -34.2566;
   for (int m = 0; m < RackReverb::kNumModes; ++m) {
     // Per-mode perceptual nudges (100 % mix A/B, 2026-12-02): Plate (1) /
@@ -1232,12 +1264,14 @@ TEST(RackReverb, VintLatchReseedsFidelityParams) {
   const t3k::ui::ChainItem* block = readBlock();
   ASSERT_NE(block, nullptr);
 
-  // Fresh block: vint = 0 (hi-fi), stock hi-fi defaults (48k / 24-bit / 20 Hz).
+  // Fresh block: vint = 0 (hi-fi), stock defaults (48k / 24-bit; hp = the
+  // Hall preset's 92 Hz since audit B2 aligned the boot defaults to
+  // presetForMode(5) -- the hi-fi LATCH value stays 20 Hz below).
   EXPECT_DOUBLE_EQ(block->rackReverbVint, 0.0);
   EXPECT_DOUBLE_EQ(block->rackReverbRate48, 1.0);
   EXPECT_DOUBLE_EQ(block->rackReverbBits, 3.0);
   EXPECT_DOUBLE_EQ(block->rackReverbNoise, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.15);  // Hall preset re-seed: 92 Hz
 
   // vint 0 -> 1: re-seed to the vintage preset (24k / 12-bit / 80 Hz floor).
   ASSERT_TRUE(proc.setBlockParam(id, "rackReverbVint", 1.0));
@@ -1348,7 +1382,7 @@ TEST(RackReverb, Header24kClickFlipsRate48WithLitAndLatchCoherence) {
   EXPECT_DOUBLE_EQ(block->rackReverbVint, 0.0);
   EXPECT_DOUBLE_EQ(block->rackReverbBits, 3.0);
   EXPECT_DOUBLE_EQ(block->rackReverbNoise, 0.0);
-  EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.0);
+  EXPECT_DOUBLE_EQ(block->rackReverbHp, 0.15);  // Hall preset boot default (B2), untouched
 
   // --- A following Vint click (direct write, lit = vint >= 0.5) still lands
   // the full vintage set, with the 24k button lit in coherence (the vintage
@@ -2897,4 +2931,297 @@ TEST(RackReverb, Host22kInternal48kBlockNotStarved) {
   EXPECT_GT(max2, 1e-3)
       << "the late-in-block impulse must reach the engine and ring into "
          "block 2 (pre-fix: dropped by the 16,384 internal cap)";
+}
+
+// ===========================================================================
+// Audit-wave tests (Wave B, 2026-12-09): B3 preset re-seed domain, B4
+// mode-gain glide, B6 non-latching state restore.
+// ===========================================================================
+
+// B3: the presetForMode re-seed must live INSIDE the knob domain the UI push
+// path (ProcessorChain setBlockParam clamps 0..1) accepts, and pushing it must
+// leave the engine at the EXACT preset (fieldsAtPreset true) -- pre-fix,
+// modes 6/11/14 seeded decay/diffuse outside the domain (clamped on push ->
+// fieldsAtPreset never true -> the remap grew a 4-comb @ 5 ms body in modes
+// designed comb-less) and mode 16 seeded size 1.381 (clamped to 1.0 -> the
+// tuned 10 @ 8 ms Rich Plate was silently remapped to 12 @ 6 ms).
+TEST(RackReverb, PresetReseedWithinKnobDomain) {
+  juce::Logger::setCurrentLogger(nullptr);
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    const auto p9 = RackReverb::presetForMode(m);
+    const double vals[] = {p9.decay, p9.damp, p9.pre, p9.diffuse, p9.early,
+                           p9.late, p9.size, p9.dark, p9.hp};
+    const char* names[] = {"decay", "damp", "pre", "diffuse", "early",
+                           "late", "size", "dark", "hp"};
+    for (int i = 0; i < 9; ++i) {
+      EXPECT_GE(vals[i], 0.0) << "mode " << m << " " << names[i] << " re-seed "
+                              << vals[i] << " below the 0 knob floor";
+      EXPECT_LE(vals[i], 1.0) << "mode " << m << " " << names[i] << " re-seed "
+                              << vals[i] << " above the 1 knob ceiling";
+    }
+    // The UI-shaped push (mode + the nine re-seeds, one setParams) must leave
+    // the exact preset in force: fieldsAtPreset true == the presetTable(m)
+    // DSP values are still what the engine runs.
+    RackReverb rv;
+    rv.prepare(48000.0);
+    RackReverb::Params p;  // hi-fi defaults
+    p.mode = m;
+    p.decay = p9.decay;
+    p.damp = p9.damp;
+    p.pre = p9.pre;
+    p.diffuse = p9.diffuse;
+    p.early = p9.early;
+    p.late = p9.late;
+    p.size = p9.size;
+    p.dark = p9.dark;
+    p.hp = p9.hp;
+    rv.setParams(p);
+    EXPECT_TRUE(rv.fieldsAtPreset(p))
+        << "mode " << m << ": the clamped re-seed push did NOT land at the "
+        << "preset positions -- the remap would silently overwrite the tuned "
+        << "preset (the B3 failure class)";
+  }
+}
+
+// B4: a mode switch over a continuous tail must NOT step the wet level by the
+// kModeGain table ratio (up to 3.58x / 11.1 dB between Modal Plate 7 and
+// Plate 1). The glide (~75 ms) spreads the move; the per-sample step at the
+// switch stays in the same class as the render's natural per-sample steps.
+TEST(RackReverb, ModeGainGlideRemovesSwitchStep) {
+  juce::Logger::setCurrentLogger(nullptr);
+  auto renderSwitch = [](int fromMode, int toMode, bool switchAtHalf,
+                         std::vector<float>& out) {
+    RackReverb rv;
+    rv.prepare(48000.0);
+    RackReverb::Params p;  // hi-fi defaults
+    p.mode = fromMode;
+    rv.setParams(p);
+    const int nHalf = 48000;  // 1 s of signal at 48 kHz
+    const int nTail = 48000;  // 1 s of tail
+    out.assign(static_cast<size_t>(nHalf + nTail), 0.0f);
+    Lcg rng(7);
+    juce::AudioBuffer<float> buf(2, 512);
+    juce::MidiBuffer midi;
+    auto renderSpan = [&](int start, int len, bool driven) {
+      for (int off = 0; off < len; off += 512) {
+        const int n = std::min(512, len - off);
+        buf.clear();
+        for (int i = 0; i < n; ++i) {
+          const float s = driven ? static_cast<float>(rng.next()) * 0.25f : 0.0f;
+          buf.setSample(0, i, s);
+          buf.setSample(1, i, s);
+        }
+        rv.process(buf);
+        for (int i = 0; i < n; ++i) {
+          const size_t g = static_cast<size_t>(start + off + i);
+          out[g] = buf.getSample(0, i);
+        }
+      }
+    };
+    renderSpan(0, nHalf, true);
+    if (switchAtHalf) {
+      p.mode = toMode;
+      rv.setParams(p);
+    }
+    renderSpan(nHalf, nTail, false);
+  };
+  // Control: no switch -- the natural per-sample step magnitude.
+  std::vector<float> control;
+  renderSwitch(12, 0, false, control);
+  double naturalMax = 0.0;
+  for (size_t i = 1; i < control.size(); ++i)
+    naturalMax = std::max(naturalMax,
+                          std::fabs(static_cast<double>(control[i]) -
+                                    static_cast<double>(control[i - 1])));
+  // The switch: mode 12 (Cathedral Space, gain 0.515 -- the table minimum)
+  // -> mode 0 (Room, gain 7.646 -- the maximum), the table's largest step
+  // (14.85x / 23.4 dB). Measure the max per-sample step in the 200 ms window
+  // around the switch.
+  std::vector<float> sw;
+  renderSwitch(12, 0, true, sw);
+  const int swIdx = 48000;
+  double switchMax = 0.0;
+  for (int i = swIdx + 1; i < swIdx + 200 * 480 / 100; ++i)
+    switchMax = std::max(switchMax,
+                         std::fabs(static_cast<double>(sw[static_cast<size_t>(i)]) -
+                                   static_cast<double>(sw[static_cast<size_t>(i - 1)])));
+  std::cout << "[rackreverb] B4 glide: naturalMaxStep=" << naturalMax
+            << " switchWindowMaxStep=" << switchMax << "\n";
+  // Gate rationale (deterministic render, measured 2026-12-09): the window's
+  // max step is dominated by the PRE-EXISTING engine morph (comb/allpass
+  // parameter gliding on a mode change), not by the kModeGain step -- measured
+  // natural 0.086, glided switch 0.350. An UNGLEDID kModeGain step (the
+  // regression this guards: 14.85x on the ~0.3-scale wet level) would land
+  // >= ~2.0 in one sample. The absolute gate sits ~2x above the measured
+  // glided value and ~3x below the unglided jump: it catches the regression
+  // while tolerating float noise across toolchains.
+  EXPECT_LT(switchMax, 0.75)
+      << "the mode switch stepped the wet level (max per-sample step "
+      << switchMax << " vs natural " << naturalMax
+      << ") -- the kModeGain glide regressed to a per-chunk constant";
+}
+
+// Shared rig helpers for the B6 state round-trip tests (the RetroReverb
+// ParamsRoundTripThroughState pattern: host-order restore -- setStateInformation
+// BEFORE prepareToPlay -- and prime silent blocks so the deferred-revision
+// first block (setBlockParam path) and the immediate applyBlockSettings path
+// (state restore) converge before the probe).
+void pushRackReverbPresetFields(TONE3000Processor& proc, const std::string& id,
+                                int mode) {
+  const auto p9 = RackReverb::presetForMode(mode);
+  struct F { const char* n; double v; };
+  const F fs[] = {{"rackReverbDecay", p9.decay}, {"rackReverbDamp", p9.damp},
+                  {"rackReverbPre", p9.pre},     {"rackReverbDiffuse", p9.diffuse},
+                  {"rackReverbEarly", p9.early}, {"rackReverbLate", p9.late},
+                  {"rackReverbSize", p9.size},   {"rackReverbDark", p9.dark},
+                  {"rackReverbHp", p9.hp}};
+  for (const auto& f : fs)
+    if (!proc.setBlockParam(id, f.n, f.v))
+      throw std::runtime_error(std::string("setBlockParam rejected: ") + f.n);
+}
+
+std::pair<std::vector<float>, std::vector<float>> renderProcProbe(
+    TONE3000Processor& proc, int primeBlocks = 4) {
+  const auto in = makeProbe(kLen);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  std::vector<float> l(static_cast<size_t>(kLen), 0.0f);
+  std::vector<float> r(static_cast<size_t>(kLen), 0.0f);
+  const int prime = primeBlocks * kBlock;
+  for (int off = -prime; off < kLen; off += kBlock) {
+    buf.clear();
+    const int base = off >= 0 ? off : 0;
+    const int n = off >= 0 ? std::min(kBlock, kLen - base) : 0;
+    for (int i = 0; i < n; ++i) {
+      buf.setSample(0, i, in[static_cast<size_t>(base) + static_cast<size_t>(i)][0]);
+      buf.setSample(1, i, in[static_cast<size_t>(base) + static_cast<size_t>(i)][1]);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < n; ++i) {
+      l[static_cast<size_t>(base) + static_cast<size_t>(i)] = buf.getSample(0, i);
+      r[static_cast<size_t>(base) + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+  }
+  return {l, r};
+}
+
+size_t countMismatches(const std::vector<float>& a, const std::vector<float>& b,
+                       size_t& first, double& maxAbs) {
+  size_t n = 0;
+  first = static_cast<size_t>(-1);
+  maxAbs = 0.0;
+  for (size_t i = 0; i < std::min(a.size(), b.size()); ++i) {
+    maxAbs = std::max(maxAbs, std::fabs(static_cast<double>(a[i]) - static_cast<double>(b[i])));
+    if (a[i] != b[i]) {
+      if (n == 0) first = i;
+      ++n;
+    }
+  }
+  return n;
+}
+
+// B6(a): mode 16 + user drive 0.6 saved and restored into a FRESH processor.
+// Pre-fix, the bulk setParams restore re-fired the mode latch: the engine's
+// drive was forced to presetTable(16).drive (0.10) while the saved/UI state
+// says 0.6 -- the restored rig rendered a different (quieter) tail. The
+// non-latching setParamsFromState restore must be bit-identical.
+TEST(RackReverb, StateRoundTripModeDriveNonLatching) {
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  if (auto* v = src.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+  const auto id = src.addEffectBlock(EffectKind::RackReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Mode FIRST (the engine's drive latch fires on the mode change), then the
+  // nine re-seed fields, then the user's free drive knob.
+  ASSERT_TRUE(src.setBlockParam(id, "rackReverbMode", 16.0));
+  pushRackReverbPresetFields(src, id, 16);
+  ASSERT_TRUE(src.setBlockParam(id, "rackReverbDrive", 0.6));
+
+  juce::MemoryBlock blob;
+  src.getStateInformation(blob);
+  ASSERT_GT(blob.getSize(), 0);
+
+  TONE3000Processor dst;
+  dst.setPlayConfigDetails(2, 2, kFs, kBlock);
+  dst.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+  dst.prepareToPlay(kFs, kBlock);
+  if (auto* v = dst.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+
+  const auto [sL, sR] = renderProcProbe(src);
+  const auto [dL, dR] = renderProcProbe(dst);
+  size_t firstL = 0, firstR = 0;
+  double maxL = 0.0, maxR = 0.0;
+  const size_t mismL = countMismatches(sL, dL, firstL, maxL);
+  const size_t mismR = countMismatches(sR, dR, firstR, maxR);
+  EXPECT_EQ(mismL, 0u) << "L mismatch (first=" << firstL << " maxAbs=" << maxL
+                       << ") -- the restore re-latched the mode drive";
+  EXPECT_EQ(mismR, 0u) << "R mismatch (first=" << firstR << " maxAbs=" << maxR
+                       << ") -- the restore re-latched the mode drive";
+  // Sanity: not silently dry.
+  double peak = 0.0;
+  for (size_t i = 0; i < sL.size(); ++i) peak = std::max(peak, std::fabs(static_cast<double>(sL[i])));
+  EXPECT_GT(peak, 1e-4);
+}
+
+// B6(b): the legal post-latch state -- vint = 1 with the free knobs moved
+// afterwards (rate48 back to 1, bits to 2.0; pinned as legal by
+// VintLatchReseedsFidelityParams). Pre-fix, the bulk setParams restore
+// re-fired the vint latch: the engine ran 24 kHz / 12-bit while the saved
+// state says 48 kHz / 16-bit, and the next knob move risked an internal-rate
+// flip (reset() kills the tail). Restore must be bit-identical AND a
+// subsequent free-knob move must not diverge (no re-latch, no rate flip).
+TEST(RackReverb, StateRoundTripVintFreeKnobsNonLatching) {
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  if (auto* v = src.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+  const auto id = src.addEffectBlock(EffectKind::RackReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(src.setBlockParam(id, "rackReverbVint", 1.0));   // latch: 24k/12-bit
+  ASSERT_TRUE(src.setBlockParam(id, "rackReverbRate48", 1.0)); // free knob after latch
+  ASSERT_TRUE(src.setBlockParam(id, "rackReverbBits", 2.0));   // free knob after latch
+
+  juce::MemoryBlock blob;
+  src.getStateInformation(blob);
+  ASSERT_GT(blob.getSize(), 0);
+
+  TONE3000Processor dst;
+  dst.setPlayConfigDetails(2, 2, kFs, kBlock);
+  dst.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+  dst.prepareToPlay(kFs, kBlock);
+  if (auto* v = dst.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+
+  const auto [sL, sR] = renderProcProbe(src);
+  const auto [dL, dR] = renderProcProbe(dst);
+  size_t first = 0;
+  double maxAbs = 0.0;
+  EXPECT_EQ(countMismatches(sL, dL, first, maxAbs), 0u)
+      << "L mismatch (first=" << first << " maxAbs=" << maxAbs
+      << ") -- the restore re-latched vint (engine bits/rate != saved state)";
+  EXPECT_EQ(countMismatches(sR, dR, first, maxAbs), 0u)
+      << "R mismatch (first=" << first << " maxAbs=" << maxAbs
+      << ") -- the restore re-latched vint (engine bits/rate != saved state)";
+
+  // The next real knob move on BOTH rigs must keep them identical: a
+  // re-latched dst engine would carry different internal rate/quantization
+  // (or reset the tail on the rate flip) and diverge here. Block ids round-trip
+  // through the state (the retro rig's chainBlockRow(dst, id) pattern), so the
+  // same id addresses the restored block.
+  ASSERT_TRUE(src.setBlockParam(id, "rackReverbWidth", 0.73));
+  ASSERT_TRUE(dst.setBlockParam(id, "rackReverbWidth", 0.73));
+  const auto [sL2, sR2] = renderProcProbe(src);
+  const auto [dL2, dR2] = renderProcProbe(dst);
+  EXPECT_EQ(countMismatches(sL2, dL2, first, maxAbs), 0u)
+      << "post-knob-move L mismatch -- the restored engine re-latched or "
+         "flipped its internal rate on the free-knob move";
+  EXPECT_EQ(countMismatches(sR2, dR2, first, maxAbs), 0u)
+      << "post-knob-move R mismatch -- the restored engine re-latched or "
+         "flipped its internal rate on the free-knob move";
 }

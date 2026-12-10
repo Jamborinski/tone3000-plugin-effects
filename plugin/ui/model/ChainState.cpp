@@ -405,22 +405,22 @@ ChainItem parseItem(const juce::var& v) {
     item.retroReverbDirt = num(v["params"], "retroReverbDirt", 0.0);
     item.retroReverbWidth = num(v["params"], "retroReverbWidth", 0.5);
     // RackReverb block controls: the 6-preset selector (a preset loader) +
-    // the 7 continuous fields (defaults = the mode-5 Hall preset values) +
+    // the 9 continuous fields (defaults = the mode-5 Hall preset values) +
     // the character controls (bit-identity defaults).
     item.rackReverbMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(RackReverb::kNumModes) - 1.0,
         num(v["params"], "rackReverbMode", 5)));
-    item.rackReverbDecay = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDecay", 0.8143));
+    item.rackReverbDecay = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDecay", 0.7571));
     item.rackReverbDamp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDamp", 0.5));
     item.rackReverbPre = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbPre", 0.3125));
-    item.rackReverbDiffuse = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDiffuse", 0.70));
+    item.rackReverbDiffuse = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDiffuse", 0.55));
     item.rackReverbEarly = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbEarly", 0.22));
-    item.rackReverbLate = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbLate", 0.39));
-    item.rackReverbSize = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbSize", 0.3143));
+    item.rackReverbLate = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbLate", 0.2));
+    item.rackReverbSize = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbSize", 0.3714));
     item.rackReverbBits = juce::jlimit(0.0, 3.0, num(v["params"], "rackReverbBits", 3.0));
     item.rackReverbNoise = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbNoise", 0.0));
     item.rackReverbDark = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDark", 0.16667));
-    item.rackReverbHp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHp", 0.0));
+    item.rackReverbHp = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbHp", 0.15));
     item.rackReverbDrive = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbDrive", 0.0));
     item.rackReverbWidth = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbWidth", 0.5));
     item.rackReverbRate48 = juce::jlimit(0.0, 1.0, num(v["params"], "rackReverbRate48", 1.0));
