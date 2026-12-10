@@ -3608,10 +3608,13 @@ TEST(RackReverb, CoreWeightStayHarmonicClean) {
   // RackReverb.cpp kModeGain comment.
   // Thresholds sit between the fix and pre-fix values. EXCLUDED on purpose:
   // mode 1 @ 0 dBFS and every Room row -- at full scale the postGainBound
-  // +-1.5 ceiling convention dominates H3 (Room's bound knee alone generates
-  // -24.7 dB H3 at -12 dBFS where the engine is clean), and that convention
-  // is a pending PRODUCT decision (see the RackReverb.cpp kModeGain comment);
-  // a guard there would pin the convention, not the engine. Pre-C1 baseline
+  // +-1.5 ceiling convention dominated H3 (Room's bound knee alone generated
+  // -24.7 dB H3 at -12 dBFS where the engine is clean). That convention was
+  // a pending PRODUCT decision when this guard was written; the per-mode
+  // bound follow-up (kModePeakCeiling) resolved it, and Room's knee (8.0)
+  // now sits above its natural peak (7.50 at 0 dBFS) -- Room's rows stay
+  // excluded because this guard's scope is the comb-clamp rows. Pre-C1
+  // baseline
   // reference: -82.0 / -26.1 / -91.0 dB (mode 16's baseline value is
   // engine-heat saturation in the unbounded era -- peaks ran to +15 dBFS --
   // not a target state; the threshold pins the post-C4 bounded product).
@@ -3814,6 +3817,35 @@ double renderWrapperPostGainPeak(int mode, const std::vector<std::array<float, 2
   }
   return peak;
 }
+
+// tone3000 (fix S2 follow-up): mirror of kModePeakCeiling in RackReverb.cpp
+// -- keep in sync (the plugin table is the source of truth; the guard tests
+// read their own copy because the plugin table is not exported). Derivation
+// + measured natural peaks:
+// research/rack-reverb-c4/per-mode-bound-table.txt.
+static const float kModePeakCeilingMirror[21] = {
+    10.0f,     // 0  Room            (capped; knee 8.000)
+    9.1606f,   // 1  Plate           (knee 7.328)
+    10.0f,     // 2  Chamber         (capped; knee 8.000)
+    4.5188f,   // 3  Cathedral       (knee 3.615)
+    3.694f,    // 4  Ambient         (knee 2.955)
+    4.4722f,   // 5  Hall            (knee 3.578)
+    4.2552f,   // 6  Spring          (knee 3.404)
+    2.9382f,   // 7  Modal Plate     (knee 2.351)
+    5.8433f,   // 8  Warm Plate      (knee 4.675)
+    5.8439f,   // 9  Rich Chamber    (knee 4.675)
+    10.0f,     // 10 Concert Hall    (capped; knee 8.000)
+    3.6423f,   // 11 Lush Plate      (knee 2.914)
+    1.8429f,   // 12 Cathedral Space (knee 1.474)
+    4.0025f,   // 13 Deep Ambience   (knee 3.202)
+    4.8074f,   // 14 B15 Spring      (knee 3.846)
+    10.0f,     // 15 Small Room      (capped; knee 8.000)
+    10.0f,     // 16 Rich Plate      (capped; knee 8.000)
+    3.9283f,   // 17 Ocean Hall      (knee 3.143)
+    2.6589f,   // 18 Large Hall      (knee 2.127)
+    7.6076f,   // 19 Medium Hall     (knee 6.086)
+    5.2531f,   // 20 140 Plate       (knee 4.202)
+};
 }  // namespace
 
 // BENCHMARK tier (audit C4): post-gain peak table at the codified calibration
@@ -3821,9 +3853,11 @@ double renderWrapperPostGainPeak(int mode, const std::vector<std::array<float, 2
 // 0 dBFS), all 21 modes, wrapper level. At 58c333d4 this reproduces
 // research/rack-reverb-c4/c3-peak-head.txt exactly. The C4 fix (input
 // pre-scale + residual kModeGain trims + post-gain safety bound) re-voices
-// this table; the compliance guard PostGainPeakWithinBound asserts the
-// bound. Sanity EXPECTs only (finite + non-silent); the asserted guards ride
-// in the default run.
+// this table; the per-mode ceilings (fix S2 follow-up) re-voice it again --
+// with every knee above its mode's natural peak, the printed peaks are the
+// bound-off naturals. The compliance guard PostGainPeakWithinBound asserts
+// the per-mode ceiling. Sanity EXPECTs only (finite + non-silent); the
+// asserted guards ride in the default run.
 TEST(RackReVerb, DumpC4PostGainPeaks) {
   static const char* kNames[21] = {"Room", "Plate", "Chamber", "Cathedral",
       "Ambient", "Hall", "Spring", "Modal Plate", "Warm Plate", "Rich Chamber",
@@ -3843,7 +3877,8 @@ TEST(RackReVerb, DumpC4PostGainPeaks) {
                             << levelRms;
       std::cout << "[c4-peaks] " << mode << " " << kNames[mode] << " peak "
                 << peak << " db " << 20.0 * std::log10(std::max(peak, 1e-12))
-                << "\n";
+                << " ceiling " << kModePeakCeilingMirror[mode] << " knee "
+                << 0.8 * kModePeakCeilingMirror[mode] << "\n";
     }
   }
   // Calibration-burst row: the house makeProbe stimulus (the ModeRms pin's
@@ -3861,46 +3896,51 @@ TEST(RackReVerb, DumpC4PostGainPeaks) {
 }
 
 // ---------------------------------------------------------------------------
-// Audit C4 compliance guard: the post-gain wet-ceiling convention. At the
-// codified calibration stimulus (sustained stereo pink -- the C0 headroom
+// Audit C4 compliance guard: the post-gain wet-ceiling convention -- PER MODE
+// since the fix S2 follow-up (kModePeakCeilingMirror; the single +-1.5 form
+// squashed hot-mode dynamics: Room crest -8.4 dB, wet RMS -4.0/-7.2 dB). At
+// the codified calibration stimulus (sustained stereo pink -- the C0 headroom
 // finding's stimulus class; RMS levels -12/-6/0 dBFS) and at the house
-// makeProbe burst, EVERY mode's post-gain peak must fit the +-1.5 wet
-// ceiling (springs included). This test FAILS at 58c333d4/b6758602 (sustained
-// -6: Room 8.46, 10+ modes over; sustained -12: Room 3.86, 5 over; burst:
-// Room 4.26, 5 over) and passes with the C4 fix (per-mode input pre-scale +
-// residual kModeGain trims + the post-gain safety bound). The bound's
+// makeProbe burst, EVERY mode's post-gain peak must fit its per-mode ceiling
+// (springs included). PROOF PROPERTY KEPT: this test FAILS at
+// 58c333d4/b6758602 -- the unbounded state peaked Room at 16.9 on the 0 dBFS
+// leg (above the 10 cap; the -6 dBFS leg's 8.46 sits under Room's capped
+// ceiling of 10, and the old single-1.5 form additionally failed that leg
+// plus 10+ modes at -6, 5 at -12, and Room 4.26 on the burst). The bound's
 // asymptote makes compliance structural; the calibration tables decide WHERE
 // in the knee a mode sits.
 TEST(RackReverb, PostGainPeakWithinBound) {
-  constexpr double kCeiling = 1.5;
   for (const double levelRms : {0.25, 0.5, 1.0}) {
     const auto sig = makeSustainedPink(levelRms);
     for (int mode = 0; mode <= 20; ++mode) {
       const double peak = renderWrapperPostGainPeak(mode, sig);
-      EXPECT_LE(peak, kCeiling)
+      EXPECT_LE(peak, kModePeakCeilingMirror[mode])
           << "mode " << mode << " post-gain peak " << peak
-          << " exceeds the 1.5 wet ceiling at sustained RMS " << levelRms;
+          << " exceeds its per-mode ceiling " << kModePeakCeilingMirror[mode]
+          << " at sustained RMS " << levelRms;
     }
   }
   // The house calibration burst (makeProbe -- the ModeRmsWithin2Db signal
-  // class): same ceiling. Pre-fix this fails on Room/Chamber/Concert Hall/
-  // Small Room/Rich Plate (burst peaks 4.26/1.56/1.72/1.80/1.51).
+  // class): same per-mode ceiling. Pre-C4 this fails on Room/Chamber/Concert
+  // Hall/Small Room/Rich Plate (burst peaks 4.26/1.56/1.72/1.80/1.51).
   const auto burst = makeProbe(kLen);
   for (int mode = 0; mode <= 20; ++mode) {
     const double peak = renderWrapperPostGainPeak(mode, burst);
-    EXPECT_LE(peak, kCeiling)
+    EXPECT_LE(peak, kModePeakCeilingMirror[mode])
         << "mode " << mode << " burst post-gain peak " << peak
-        << " exceeds the 1.5 wet ceiling on the house probe";
+        << " exceeds its per-mode ceiling " << kModePeakCeilingMirror[mode]
+        << " on the house probe";
   }
 }
 
-// Audit C4 transparency guard (constraint: nominal-signal transparency): the
-// 16 modes whose house-probe burst peak sits in the bound's identity region
-// (< 1.2 = the postGainBound knee) must STAY there after the fix -- the
-// safety knee never touches their normal renders. The 5 excluded modes
-// (0 Room, 2 Chamber, 10 Concert Hall, 15 Small Room, 16 Rich Plate) are the
-// C0-flagged high-crest family: their burst transients exceed the ceiling at
-// HEAD (pre-fix peaks 4.26/1.56/1.72/1.80/1.51) and are bounded by design;
+// Audit C4 transparency guard (constraint: nominal-signal transparency), per
+// mode since the fix S2 follow-up: the 16 modes whose house-probe burst peak
+// sits in the bound's identity region (< 0.8 x ceiling = the postGainBound
+// knee) must STAY there -- the safety knee never touches their normal
+// renders. The 5 excluded modes (0 Room, 2 Chamber, 10 Concert Hall, 15
+// Small Room, 16 Rich Plate) are the C0-flagged high-crest family: their
+// burst transients exceed the ceiling at HEAD (pre-fix peaks
+// 4.26/1.56/1.72/1.80/1.51) and are bounded by design;
 // PostGainPeakWithinBound asserts their ceiling compliance. (Measured at
 // b6758602; see research/rack-reverb-c4/.)
 TEST(RackReverb, BurstRendersStayInIdentityRegion) {
@@ -3912,9 +3952,10 @@ TEST(RackReverb, BurstRendersStayInIdentityRegion) {
     if (bounded)
       continue;
     const double peak = renderWrapperPostGainPeak(mode, makeProbe(kLen));
-    EXPECT_LT(peak, 1.2)
+    EXPECT_LT(peak, 0.8 * kModePeakCeilingMirror[mode])
         << "mode " << mode << " normal-render burst peak " << peak
-        << " entered the safety bound's knee (identity region is < 1.2)";
+        << " entered the safety bound's knee (identity region is < "
+        << 0.8 * kModePeakCeilingMirror[mode] << ")";
   }
 }
 
@@ -4011,17 +4052,18 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
     uint64_t hash;  // re-recorded at fix S1: the comb-mirror render moves
                     // off the post-C1 baseline BY DESIGN (the tank path
                     // stays bit-identical -- PlateT60Swell). v3-mode0-room
-                    // re-recorded at fix S2: the s-group cooling moves
-                    // Room's hot render (the only s-group variant here;
-                    // the 8 untouched-group variants survive S2
-                    // bit-identically -- product invariant verified).
+                    // re-recorded twice more: at fix S2 (the s-group cooling
+                    // moves Room's hot render) and at the per-mode bound
+                    // follow-up (Room's -12 dBFS natural peak 4.23 now
+                    // renders UNBOUNDED -- the old +-1.5 asymptote used to
+                    // squash it; the other 8 variants stay bit-identical).
                     // Old->new tables are in the respective commit messages
   };
   const Case cases[] = {
       {"v0-default-48k-stereo", 48000.0, false, nullptr, 0x478e2e4687eee14cull},
       {"v1-noise1", 48000.0, false, tweakNoise, 0x315c619efdf7807cull},
       {"v2-vint1", 48000.0, false, tweakVint, 0x32afe7844b0ec643ull},
-      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x65f8bcd866534234ull},
+      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x86028075ca1f28faull},
       {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xfbf483a7e262b5faull},
       {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0xad6f16d0c472ec82ull},
       {"v6-default-44k1", 44100.0, false, nullptr, 0xa080559ab71bcff3ull},
@@ -4245,9 +4287,16 @@ TEST(RackReverb, FreezeOnsetAndReleaseAreClickFree) {
   ASSERT_TRUE(allFinite(L));
   ASSERT_TRUE(allFinite(R));
   // The C4 bound law covers every phase (the held signal passes through the
-  // same fold/glide/bound as live wet): nothing exceeds the 1.5 asymptote.
-  EXPECT_LE(sliceMaxAbs(L, 0, L.size()), 1.5001);
-  EXPECT_LE(sliceMaxAbs(R, 0, R.size()), 1.5001);
+  // same fold/glide/bound as live wet); per-mode ceilings since the fix S2
+  // follow-up -- phases A-C render mode 5 (ceiling 4.4722; its -12 dBFS
+  // natural peak 0.559 keeps them far under the old 1.5 convention, asserted
+  // unchanged), phase D switches to mode 10 (ceiling 10.0; its -12 dBFS
+  // natural peak 1.719 is what the old 1.5 asymptote used to squash). The
+  // rational bound is strictly below its asymptote, so the per-mode lines
+  // hold by construction.
+  EXPECT_LE(sliceMaxAbs(L, 0, 144000), 1.5001);
+  EXPECT_LE(sliceMaxAbs(L, 144000, L.size()), 10.0001);
+  EXPECT_LE(sliceMaxAbs(R, 0, R.size()), 10.0001);
   // Click-free: the crossfades preserve the level and the slew stays in the
   // signal's own band (margins ~3x the measured ratios, 2026-12-10).
   EXPECT_LE(onsetRms, 1.6 * steadyRms);

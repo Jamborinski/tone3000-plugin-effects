@@ -1,0 +1,188 @@
+Rack Reverb -- per-mode post-gain bound: derivation + regenerated table
+=========================================================================
+fix S2 follow-up (approved 2026-12-10): per-mode ceilings replacing the
+single +-1.5 wet-ceiling convention. This file is the measurement record
+for kModePeakCeiling in plugin/src/effects/rackreverb/RackReverb.cpp.
+New artifact per steering -- the older c3-peak-{base,head}.txt /
+c4-post-fix-peaks.txt files are NOT refreshed (historical record at their
+recorded commits).
+
+Derivation rule
+---------------
+ceil_i = clamp(2 x natural_i(0 dBFS RMS), floor 1.5, global cap 10)
+knee_i = 0.8 x ceil_i   (the C4 C1-law ratio: old 1.2 knee / 1.5 ceiling)
+span_i = ceil_i - knee_i
+
+natural_i = bound-off post-gain peak, sustained stereo pink (Lcg 42 Kellet,
+RMS-normalized, L=R), exact per-mode presets, wrapper level, 2.0 s --
+measured on the committed-state engine (fix S1 hybrid feeds + fix S2
+cooling, a7e5f166) via a worktree build with postGainBound disabled
+(throwaway harness; never committed). Levels: 0.25/0.5/1.0 RMS =
+-12/-6/0 dBFS (the codified C4 calibration stimulus).
+
+Product steer (recorded intent): generous leeway -- ~2x-or-more margin over
+the 0 dBFS natural peak is fine; the goal is the knee NEVER touches real
+material at any sane input level. Global cap relaxed from ~6 to 8-10:
+"high enough that nothing real ever reaches it, low enough that a true
+runaway still gets bounded" (the engine is internally bounded: split gain
+g <= 3, saturateWet ~+-2.5 asymptote, +-4 clamps -- the wrapper bound is
+the second net for unknown-unknowns). Hard floors kept: ceil >= 1.5 for
+every mode (never binds here: min natural 0.92 -> 1.84), C1 knee law per
+mode, PostGainPeakWithinBound proof property (the pre-C4 unbounded state
+peaked Room at 16.9 on the 0 dBFS leg -- above the 10 cap -- so the guard
+still fails on a regression to unbounded gains).
+
+Bound-off natural peaks (linear FS=1.0) -- committed state
+----------------------------------------------------------
+mode  name             -12 dBFS   -6 dBFS    0 dBFS     ceil    knee   knee/nat(0)
+0     Room             4.228913  7.378007   7.499988   10.0    8.0    1.067 (capped)
+1     Plate            0.880347  1.777115   4.580305   9.1606  7.328  1.600
+2     Chamber          1.547598  3.095196   5.948533   10.0    8.0    1.345 (capped)
+3     Cathedral        0.567420  1.134841   2.259399   4.5188  3.615  1.600
+4     Ambient          0.472798  0.945597   1.846992   3.694   2.955  1.600
+5     Hall             0.559057  1.118114   2.236115   4.4722  3.578  1.600
+6     Spring           0.917389  1.546171   2.127611   4.2552  3.404  1.600
+7     Modal Plate      0.431116  0.862231   1.469093   2.9382  2.351  1.600
+8     Warm Plate       0.721369  1.442738   2.921674   5.8433  4.675  1.600
+9     Rich Chamber     0.850924  1.701849   2.921925   5.8439  4.675  1.600
+10    Concert Hall     1.719213  3.438427   6.741931   10.0    8.0    1.187 (capped)
+11    Lush Plate       0.455289  0.910578   1.821157   3.6423  2.914  1.600
+12    Cathedral Space  0.202079  0.404159   0.921468   1.8429  1.474  1.600
+13    Deep Ambience    0.500652  1.001304   2.001256   4.0025  3.202  1.600
+14    B15 Spring       1.030208  1.743754   2.403688   4.8074  3.846  1.600
+15    Small Room       1.791434  3.582868   6.969600   10.0    8.0    1.148 (capped)
+16    Rich Plate       1.555989  3.111978   6.196425   10.0    8.0    1.291 (capped)
+17    Ocean Hall       0.493551  0.987101   1.964147   3.9283  3.143  1.600
+18    Large Hall       0.325322  0.650644   1.329467   2.6589  2.127  1.600
+19    Medium Hall      0.950949  1.901899   3.803797   7.6076  6.086  1.600
+20    140 Plate        0.654902  1.309804   2.626530   5.2531  4.202  1.600
+
+Room's 0 dBFS natural 7.500 = the saturateWet +-2.5 asymptote x kModeGain
+3.0 -- the engine pins to its own asymptote at full-scale sustained pink.
+Real FS-peak program material peaks near the -12 dBFS RMS column (Room
+4.23), far below every knee. By construction knee_i > natural_i(0 dBFS)
+for every mode: uncapped modes get knee = 1.6 x natural; the five capped
+hot modes get knee 8.0 > Room's 7.50 (the hottest asymptote).
+
+Why the old +-1.5 convention failed (user-heard symptom 2)
+----------------------------------------------------------
+At the calibration stimulus the old knee (1.2) engaged Room from -12 dBFS
+up (natural 4.23) and parked peaks on the 1.5 asymptote: ~8.4 dB of crest
+lost and -4.0/-7.2 dB of wet-RMS theft at -6/0 dBFS -- the user-heard
+"weighty dry sound ... not well blended even at mix all the way up". The
+knee-engagement set {0,1,2,8,10,15,16,19} matched the complaint set, and
+140 Plate (mode 20, linear below -6 dBFS) was exempt -- matching the
+report exactly.
+Regenerated post-fix table -- DumpC4PostGainPeaks (per-mode annotations)
+----------------------------------------------------------------------
+[c4-peaks] sustained stereo pink (L=R), exact presets, 2.0 s, post-gain peak (linear FS=1.0 / dBFS):
+[c4-peaks] == level RMS 0.25 (-12.0412 dBFS RMS) ==
+[c4-peaks] 0 Room peak 4.22891 db 12.5246 ceiling 10 knee 8
+[c4-peaks] 1 Plate peak 0.880347 db -1.10692 ceiling 9.1606 knee 7.32848
+[c4-peaks] 2 Chamber peak 1.5476 db 3.79316 ceiling 10 knee 8
+[c4-peaks] 3 Cathedral peak 0.56742 db -4.9219 ceiling 4.5188 knee 3.61504
+[c4-peaks] 4 Ambient peak 0.472798 db -6.50648 ceiling 3.694 knee 2.9552
+[c4-peaks] 5 Hall peak 0.559057 db -5.05088 ceiling 4.4722 knee 3.57776
+[c4-peaks] 6 Spring peak 0.917389 db -0.748927 ceiling 4.2552 knee 3.40416
+[c4-peaks] 7 Modal Plate peak 0.431116 db -7.30812 ceiling 2.9382 knee 2.35056
+[c4-peaks] 8 Warm Plate peak 0.721369 db -2.83685 ceiling 5.8433 knee 4.67464
+[c4-peaks] 9 Rich Chamber peak 0.850924 db -1.40218 ceiling 5.8439 knee 4.67512
+[c4-peaks] 10 Concert Hall peak 1.71921 db 4.7066 ceiling 10 knee 8
+[c4-peaks] 11 Lush Plate peak 0.455289 db -6.83425 ceiling 3.6423 knee 2.91384
+[c4-peaks] 12 Cathedral Space peak 0.202079 db -13.8896 ceiling 1.8429 knee 1.47432
+[c4-peaks] 13 Deep Ambience peak 0.500652 db -6.00928 ceiling 4.0025 knee 3.202
+[c4-peaks] 14 B15 Spring peak 1.03021 db 0.258496 ceiling 4.8074 knee 3.84592
+[c4-peaks] 15 Small Room peak 1.79143 db 5.06402 ceiling 10 knee 8
+[c4-peaks] 16 Rich Plate peak 1.55599 db 3.84013 ceiling 10 knee 8
+[c4-peaks] 17 Ocean Hall peak 0.493551 db -6.13337 ceiling 3.9283 knee 3.14264
+[c4-peaks] 18 Large Hall peak 0.325322 db -9.75373 ceiling 2.6589 knee 2.12712
+[c4-peaks] 19 Medium Hall peak 0.950949 db -0.436853 ceiling 7.6076 knee 6.08608
+[c4-peaks] 20 140 Plate peak 0.654902 db -3.67647 ceiling 5.2531 knee 4.20248
+[c4-peaks] == level RMS 0.5 (-6.0206 dBFS RMS) ==
+[c4-peaks] 0 Room peak 7.37801 db 17.3588 ceiling 10 knee 8
+[c4-peaks] 1 Plate peak 1.77711 db 4.99431 ceiling 9.1606 knee 7.32848
+[c4-peaks] 2 Chamber peak 3.0952 db 9.81376 ceiling 10 knee 8
+[c4-peaks] 3 Cathedral peak 1.13484 db 1.0987 ceiling 4.5188 knee 3.61504
+[c4-peaks] 4 Ambient peak 0.945597 db -0.485878 ceiling 3.694 knee 2.9552
+[c4-peaks] 5 Hall peak 1.11811 db 0.969722 ceiling 4.4722 knee 3.57776
+[c4-peaks] 6 Spring peak 1.54617 db 3.78515 ceiling 4.2552 knee 3.40416
+[c4-peaks] 7 Modal Plate peak 0.862231 db -1.28752 ceiling 2.9382 knee 2.35056
+[c4-peaks] 8 Warm Plate peak 1.44274 db 3.18375 ceiling 5.8433 knee 4.67464
+[c4-peaks] 9 Rich Chamber peak 1.70185 db 4.61842 ceiling 5.8439 knee 4.67512
+[c4-peaks] 10 Concert Hall peak 3.43843 db 10.7272 ceiling 10 knee 8
+[c4-peaks] 11 Lush Plate peak 0.910578 db -0.813653 ceiling 3.6423 knee 2.91384
+[c4-peaks] 12 Cathedral Space peak 0.404159 db -7.86896 ceiling 1.8429 knee 1.47432
+[c4-peaks] 13 Deep Ambience peak 1.0013 db 0.0113151 ceiling 4.0025 knee 3.202
+[c4-peaks] 14 B15 Spring peak 1.74375 db 4.82971 ceiling 4.8074 knee 3.84592
+[c4-peaks] 15 Small Room peak 3.58287 db 11.0846 ceiling 10 knee 8
+[c4-peaks] 16 Rich Plate peak 3.11198 db 9.86073 ceiling 10 knee 8
+[c4-peaks] 17 Ocean Hall peak 0.987101 db -0.112768 ceiling 3.9283 knee 3.14264
+[c4-peaks] 18 Large Hall peak 0.650644 db -3.73313 ceiling 2.6589 knee 2.12712
+[c4-peaks] 19 Medium Hall peak 1.9019 db 5.58375 ceiling 7.6076 knee 6.08608
+[c4-peaks] 20 140 Plate peak 1.3098 db 2.34413 ceiling 5.2531 knee 4.20248
+[c4-peaks] == level RMS 1 (0 dBFS RMS) ==
+[c4-peaks] 0 Room peak 7.49999 db 17.5012 ceiling 10 knee 8
+[c4-peaks] 1 Plate peak 4.58031 db 13.2179 ceiling 9.1606 knee 7.32848
+[c4-peaks] 2 Chamber peak 5.94853 db 15.4882 ceiling 10 knee 8
+[c4-peaks] 3 Cathedral peak 2.2594 db 7.07986 ceiling 4.5188 knee 3.61504
+[c4-peaks] 4 Ambient peak 1.84699 db 5.3293 ceiling 3.694 knee 2.9552
+[c4-peaks] 5 Hall peak 2.23612 db 6.98988 ceiling 4.4722 knee 3.57776
+[c4-peaks] 6 Spring peak 2.12761 db 6.55785 ceiling 4.2552 knee 3.40416
+[c4-peaks] 7 Modal Plate peak 1.46909 db 3.34099 ceiling 2.9382 knee 2.35056
+[c4-peaks] 8 Warm Plate peak 2.92167 db 9.31264 ceiling 5.8433 knee 4.67464
+[c4-peaks] 9 Rich Chamber peak 2.92192 db 9.31338 ceiling 5.8439 knee 4.67512
+[c4-peaks] 10 Concert Hall peak 6.74193 db 16.5757 ceiling 10 knee 8
+[c4-peaks] 11 Lush Plate peak 1.82116 db 5.20695 ceiling 3.6423 knee 2.91384
+[c4-peaks] 12 Cathedral Space peak 0.921468 db -0.710393 ceiling 1.8429 knee 1.47432
+[c4-peaks] 13 Deep Ambience peak 2.00126 db 6.02605 ceiling 4.0025 knee 3.202
+[c4-peaks] 14 B15 Spring peak 2.40369 db 7.61756 ceiling 4.8074 knee 3.84592
+[c4-peaks] 15 Small Room peak 6.9696 db 16.8642 ceiling 10 knee 8
+[c4-peaks] 16 Rich Plate peak 6.19642 db 15.8428 ceiling 10 knee 8
+[c4-peaks] 17 Ocean Hall peak 1.96415 db 5.86348 ceiling 3.9283 knee 3.14264
+[c4-peaks] 18 Large Hall peak 1.32947 db 2.47355 ceiling 2.6589 knee 2.12712
+[c4-peaks] 19 Medium Hall peak 3.8038 db 11.6043 ceiling 7.6076 knee 6.08608
+[c4-peaks] 20 140 Plate peak 2.62653 db 8.38765 ceiling 5.2531 knee 4.20248
+[c4-peaks] == makeProbe burst (house calibration signal) ==
+[c4-peaks] 0 Room burst peak 4.2584 db 12.5849
+[c4-peaks] 1 Plate burst peak 0.886485 db -1.04657
+[c4-peaks] 2 Chamber burst peak 1.55839 db 3.85352
+[c4-peaks] 3 Cathedral burst peak 0.571377 db -4.86155
+[c4-peaks] 4 Ambient burst peak 0.45717 db -6.79845
+[c4-peaks] 5 Hall burst peak 0.562955 db -4.99053
+[c4-peaks] 6 Spring burst peak 0.922885 db -0.697053
+[c4-peaks] 7 Modal Plate burst peak 0.434122 db -7.24777
+[c4-peaks] 8 Warm Plate burst peak 0.726401 db -2.77647
+[c4-peaks] 9 Rich Chamber burst peak 0.856855 db -1.34186
+[c4-peaks] 10 Concert Hall burst peak 1.7312 db 4.76694
+[c4-peaks] 11 Lush Plate burst peak 0.458464 db -6.7739
+[c4-peaks] 12 Cathedral Space burst peak 0.203487 db -13.8293
+[c4-peaks] 13 Deep Ambience burst peak 0.500078 db -6.01924
+[c4-peaks] 14 B15 Spring burst peak 1.03641 db 0.310596
+[c4-peaks] 15 Small Room burst peak 1.80392 db 5.12436
+[c4-peaks] 16 Rich Plate burst peak 1.50926 db 3.57527
+[c4-peaks] 17 Ocean Hall burst peak 0.496991 db -6.07302
+[c4-peaks] 18 Large Hall burst peak 0.327592 db -9.69333
+[c4-peaks] 19 Medium Hall burst peak 0.957582 db -0.376483
+[c4-peaks] 20 140 Plate burst peak 0.659468 db -3.61613
+
+Digest consequence (deliberate convention-test update)
+------------------------------------------------------
+v3-mode0-room re-recorded: 0x65f8bcd866534234 -> 0x86028075ca1f28fa
+(Room's -12 dBFS house-burst render was pinned to the squashed
+1.5-asymptote regime; its natural peak 4.26 now renders unbounded.
+The other 8 freeze variants + all 6 vintage constants stay
+bit-identical -- mode-5/6/12 renders never engaged the old knee.)
+
+Symptom-2 re-measurement (Room; bound-off natural vs per-mode bound, committed state)
+---------------------------------------------------------------------------
+BOUND-OFF (natural):
+SUSTAINED level=0.25 peak=4.228913 rms=0.801782 crest_db=14.4435
+SUSTAINED level=0.50 peak=7.378007 rms=1.609349 crest_db=13.2258
+SUSTAINED level=1.00 peak=7.499988 rms=3.466303 crest_db=6.7039
+H3_1KHZ level=0.25 f1=2.768148 f3=0.000000 h3_db=-116.4181
+
+BOUND-ON (per-mode ceilings):
+SUSTAINED level=0.25 peak=4.228913 rms=0.801782 crest_db=14.4435
+SUSTAINED level=0.50 peak=7.378007 rms=1.609349 crest_db=13.2258
+SUSTAINED level=1.00 peak=7.499988 rms=3.466303 crest_db=6.7039
+H3_1KHZ level=0.25 f1=2.768148 f3=0.000000 h3_db=-116.4181

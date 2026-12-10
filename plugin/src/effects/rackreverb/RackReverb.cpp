@@ -354,9 +354,10 @@ static constexpr int kMaxEngineBlock = 8192;
 //     absolute, so these modes' hot renders shift by ~1 ulp; on the vint
 //     12-bit path the quantization floor moves with the (cooler) engine
 //     level -- deliberate, documented retune, C1 precedent. The remaining
-//     crest/level squash at hot inputs is postGainBound's +-1.5 ceiling
-//     convention -- a PRODUCT decision, deliberately NOT changed here (see
-//     the bound comment and the fix-S2 measurement table in the commit).
+//     crest/level squash at hot inputs was postGainBound's +-1.5 ceiling
+//     convention -- a PRODUCT decision, resolved in the per-mode bound
+//     follow-up (kModePeakCeiling below): ceil = clamp(2 x the measured
+//     bound-off natural peak at 0 dBFS, floor 1.5, cap 10).
 //
 // Applied in process() post M/S width fold, pre return, per-sample through
 // the B4 glide (see there). The bit-identity A/B engine renders are direct
@@ -416,31 +417,79 @@ static constexpr float kModeInputScale[21] = {
     0.9862880f, // 20 140 Plate
 };
 
+// tone3000 (fix S2 follow-up -- per-mode bound, approved 2026-12-10): the
+// per-mode post-gain CEILING replacing the single +-1.5 wet-ceiling
+// convention. The old convention parked hot-mode peaks on its asymptote from
+// -6 dBFS RMS up (Room lost ~8.4 dB of crest and -4.0/-7.2 dB of wet RMS at
+// hot inputs -- the user-heard "weighty... not well blended" squash).
+// Derivation: the measured bound-off NATURAL post-gain peak at the 0 dBFS
+// RMS calibration stimulus on the committed-state engine (S1+S2); table in
+// research/rack-reverb-c4/per-mode-bound-table.txt. Rule:
+// ceil = clamp(2 x natural, floor 1.5, global cap 10). The C1 law is kept
+// per mode: knee = 0.8 x ceil (the old 1.2/1.5 ratio), span = ceil - knee.
+// By construction the knee sits above every mode's natural peak at every
+// calibration level: uncapped modes get knee = 1.6 x natural(0 dBFS); the
+// capped hot modes (Room/Chamber/Concert Hall/Small Room/Rich Plate) get
+// knee 8.0, above Room's 7.50 saturateWet asymptote (the hottest). Real
+// FS-peak program material peaks near the -12 dBFS RMS column (Room 4.23),
+// far below every knee. The 1.5 floor never binds (min natural 0.92 ->
+// 1.84). Global cap 10 = "high enough that nothing real ever reaches it,
+// low enough that a true runaway still gets bounded": the engine is
+// internally bounded (split gain g <= 3, saturateWet ~+-2.5, +-4 clamps),
+// so this is the second net for unknown-unknowns. Proof property kept: the
+// pre-C4 unbounded state peaked Room at 16.9 on the 0 dBFS leg (> 10), so
+// PostGainPeakWithinBound still fails on a regression to unbounded gains.
+static constexpr float kModePeakCeiling[21] = {
+    10.0f,     // 0  Room            (natural 7.500, capped; knee 8.000)
+    9.1606f,   // 1  Plate           (natural 4.580; knee 7.328)
+    10.0f,     // 2  Chamber         (natural 5.949, capped; knee 8.000)
+    4.5188f,   // 3  Cathedral       (natural 2.259; knee 3.615)
+    3.694f,    // 4  Ambient         (natural 1.847; knee 2.955)
+    4.4722f,   // 5  Hall            (natural 2.236; knee 3.578)
+    4.2552f,   // 6  Spring          (natural 2.128; knee 3.404)
+    2.9382f,   // 7  Modal Plate     (natural 1.469; knee 2.351)
+    5.8433f,   // 8  Warm Plate      (natural 2.922; knee 4.675)
+    5.8439f,   // 9  Rich Chamber    (natural 2.922; knee 4.675)
+    10.0f,     // 10 Concert Hall    (natural 6.742, capped; knee 8.000)
+    3.6423f,   // 11 Lush Plate      (natural 1.821; knee 2.914)
+    1.8429f,   // 12 Cathedral Space (natural 0.921; knee 1.474)
+    4.0025f,   // 13 Deep Ambience   (natural 2.001; knee 3.202)
+    4.8074f,   // 14 B15 Spring      (natural 2.404; knee 3.846)
+    10.0f,     // 15 Small Room      (natural 6.970, capped; knee 8.000)
+    10.0f,     // 16 Rich Plate      (natural 6.196, capped; knee 8.000)
+    3.9283f,   // 17 Ocean Hall      (natural 1.964; knee 3.143)
+    2.6589f,   // 18 Large Hall      (natural 1.329; knee 2.127)
+    7.6076f,   // 19 Medium Hall     (natural 3.804; knee 6.086)
+    5.2531f,   // 20 140 Plate       (natural 2.627; knee 4.202)
+};
+
 // Audit C4: the wrapper-level post-gain SAFETY bound -- the house saturateWet
-// law CLASS (audit A4: C1-continuous knee, identity within the bound, never a
-// hard corner; the 0.3/1.2 span-to-knee ratio matches the engine's 0.5/2.0
-// law) scaled to the +-1.5 wet-ceiling convention: identity to +-1.2, soft
-// C1 knee asymptoting to +-1.5. Applied post-trim, post-width-fold,
-// pre-return: it is the safety knee for extreme input (hot source + max
-// drive), NOT a limiter -- normal renders stay inside the identity region
-// (RackReverb.BurstRendersStayInIdentityRegion guards that), and the
-// tail-window RMS law sits ~34 dB below the knee, so bounding transients
-// never trades against level matching (ModeRmsWithin2Db). The knee uses the
-// rational C1 form K + S*u/(u+S) rather than the engine's literal tanh:
-// slope 1 at the join (S^2/S^2), same asymptote, strictly below it (the
-// float-exact 1.2f+0.3f==1.5f tanh ceiling is never reached), and ~5x
-// cheaper per sample -- the CPU guard's sustained-DC stimulus parks several
-// modes deep in the knee for 256+ blocks, where std::tanh cost +3..+6
-// us/block (Chamber +47%, Plate +26%); the rational form holds CPU at
-// ~parity (see the C4 commit message). PostGainPeakWithinBound asserts the
-// ceiling.
-static inline float postGainBound(float x) {
-  constexpr float kKnee = 1.2f;  // identity within +-kKnee
-  constexpr float kSpan = 0.3f;  // knee-to-ceiling span (kKnee + kSpan = 1.5)
+// law CLASS (audit A4: C1-continuous knee, identity within the bound, never
+// a hard corner; the span-to-knee ratio matches the engine's 0.5/2.0 law) --
+// scaled PER MODE by kModePeakCeiling (fix S2 follow-up): identity to
+// +-0.8*ceil, soft C1 knee asymptoting to ceil (span = 0.2*ceil, the old
+// 0.3/1.2 ratio). The C4-era single +-1.5 convention squashed hot-mode
+// dynamics (Room crest -8.4 dB, wet RMS -4.0/-7.2 dB at hot inputs); the
+// per-mode ceilings keep every knee above its mode's natural peak at every
+// calibration level (derivation: kModePeakCeiling). Applied post-trim,
+// post-width-fold, pre-return: it is the safety knee for extreme input (hot
+// source + max drive) and the second net for true runaways, NOT a limiter --
+// normal renders stay inside the identity region (RackReverb.
+// BurstRendersStayInIdentityRegion guards that), and the tail-window RMS law
+// sits ~34 dB below every knee, so bounding transients never trades against
+// level matching (ModeRmsWithin2Db). The knee uses the rational C1 form
+// K + S*u/(u+S) rather than the engine's literal tanh: slope 1 at the join
+// (S^2/S^2), same asymptote, strictly below it (the tanh ceiling is never
+// reached), and ~5x cheaper per sample -- the CPU guard's sustained-DC
+// stimulus parks several modes deep in the knee for 256+ blocks, where
+// std::tanh cost +3..+6 us/block (Chamber +47%, Plate +26%); the rational
+// form holds CPU at ~parity (see the C4 commit message).
+// PostGainPeakWithinBound asserts the ceiling.
+static inline float postGainBound(float x, float knee, float span) {
   const float ax = std::fabs(x);
-  if (ax <= kKnee) return x;
-  const float u = ax - kKnee;
-  return std::copysign(kKnee + kSpan * (u / (u + kSpan)), x);
+  if (ax <= knee) return x;
+  const float u = ax - knee;
+  return std::copysign(knee + span * (u / (u + span)), x);
 }
 
 // Global wet scale: brings the engine's wet output level in line with the
@@ -933,6 +982,14 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
   // on the first render after prepare()/reset().
   const float mgTarget = kModeGain[static_cast<size_t>(lastMode_)] * kWetScale;
   const float scTarget = kModeInputScale[static_cast<size_t>(lastMode_)];
+  // tone3000 (fix S2 follow-up): the per-mode ceiling's knee/span, resolved
+  // once per call with mgTarget (lastMode_ is stable across the call). The
+  // ceiling is a compression THRESHOLD, not a level, so it switches with the
+  // mode -- no glide (a glide would sweep the threshold through material
+  // mid-switch, and by construction nothing real lives above any knee).
+  const float peakCeil = kModePeakCeiling[static_cast<size_t>(lastMode_)];
+  const float peakKnee = 0.8f * peakCeil;
+  const float peakSpan = peakCeil - peakKnee;
   const float glideA = static_cast<float>(
       1.0 - std::exp(-1.0 / (kModeGainGlideSeconds * hostSampleRate_)));
   if (!modeGainArmed_) {
@@ -1119,8 +1176,8 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
       modeGain_ += (mgTarget - modeGain_) * glideA;
       if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
         modeGain_ = mgTarget;  // settled: the table value, bit-exact
-      outL[i] = postGainBound(outL[i] * modeGain_);
-      outR[i] = postGainBound(outR[i] * modeGain_);
+      outL[i] = postGainBound(outL[i] * modeGain_, peakKnee, peakSpan);
+      outR[i] = postGainBound(outR[i] * modeGain_, peakKnee, peakSpan);
     }
     // Wet-replace this chunk in place (mirrors RetroReverb); the chain's Mix
     // handles the dry/wet blend.
