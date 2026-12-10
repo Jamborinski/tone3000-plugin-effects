@@ -3225,3 +3225,153 @@ TEST(RackReverb, StateRoundTripVintFreeKnobsNonLatching) {
       << "post-knob-move R mismatch -- the restored engine re-latched or "
          "flipped its internal rate on the free-knob move";
 }
+
+// =====================================================================
+// Audit C1 (decorrelation): the late field follows a hard-panned image,
+// and the per-channel comb feed keeps its near-Nyquist safety average.
+// =====================================================================
+
+namespace {
+
+// Renders `mode` through the RackReverb wrapper (direct process(), NOT the
+// TONE3000Processor chain -- the default chain rig folds L+R to mono before
+// the block, so a hard-panned buffer never reaches the block there) with the
+// mode's preset params. Returns tail-window (kMeasStart..kLen) RMS L/R and
+// Pearson correlation. hardPan: R channel zeroed; else L==R (mono probe).
+struct WrapperTail {
+  double rmsL = 0.0, rmsR = 0.0, corr = 0.0;
+};
+
+WrapperTail renderWrapperTail(int mode, bool hardPan) {
+  RackReverb reverb;
+  reverb.prepare(kFs);
+  reverb.setDitherSeed(7);
+  RackReverb::Params p;
+  p.mode = mode;
+  const auto p9 = RackReverb::presetForMode(mode);
+  p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+  p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+  reverb.setParams(p);
+  const auto probe = makeProbe(kLen);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  double sL = 0, sR = 0, sLL = 0, sRR = 0, sLR = 0;
+  long n = 0;
+  for (int off = 0; off + kBlock <= kLen; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const auto& smp = probe[static_cast<size_t>(off) + static_cast<size_t>(i)];
+      buf.setSample(0, i, smp[0]);
+      buf.setSample(1, i, hardPan ? 0.0f : smp[1]);
+    }
+    reverb.process(buf);
+    const int wStart = juce::jmax(0, kMeasStart - off);
+    const int wEnd = juce::jmin(kBlock, kLen - off);
+    for (int i = wStart; i < wEnd; ++i) {
+      const double l = buf.getSample(0, i), r = buf.getSample(1, i);
+      sL += l; sR += r; sLL += l * l; sRR += r * r; sLR += l * r; ++n;
+    }
+  }
+  WrapperTail out;
+  out.rmsL = std::sqrt(sLL / static_cast<double>(n));
+  out.rmsR = std::sqrt(sRR / static_cast<double>(n));
+  const double dn = static_cast<double>(n);
+  const double cov = sLR / dn - (sL / dn) * (sR / dn);
+  const double vL = sLL / dn - (sL / dn) * (sL / dn);
+  const double vR = sRR / dn - (sR / dn) * (sR / dn);
+  out.corr = (vL > 1e-18 && vR > 1e-18) ? cov / std::sqrt(vL * vR) : 0.0;
+  return out;
+}
+
+}  // namespace
+
+TEST(RackReverb, HardPanLateFieldFollowsImage) {
+  // Audit C1: the comb/tank/shimmer late field is fed PER CHANNEL, so a
+  // hard-panned input drives one bank's image instead of the legacy mono
+  // sum collapsing it (old engine: tail rmsR/rmsL ~0.9-1.0 on every mode).
+  // Classes (measured, wrapper level, tail window):
+  //   image-following -- comb body: the opposite bank stays silent.
+  //   crossfill       -- modulated figure-8 tank modes: the tank deliberately
+  //                       leaks into the opposite bank (design, not collapse).
+  //   spring          -- physical mono-in device kept on the mono feed (the
+  //                       even/odd coil split already decorrelates; per-channel
+  //                       would double spring CPU for no image gain).
+  static constexpr int kImageModes[] = {0, 1, 2, 3, 4, 7, 8, 12, 13, 15};
+  static constexpr int kCrossfillModes[] = {5, 9, 10, 11, 16, 17, 18, 19, 20};
+  static constexpr int kSpringModes[] = {6, 14};
+  for (const int mode : kImageModes) {
+    const auto t = renderWrapperTail(mode, true);
+    EXPECT_LT(t.rmsR, 0.02 * t.rmsL)
+        << "mode " << mode << ": R bank not silent on hard-pan L (image collapsed)";
+    EXPECT_LT(std::abs(t.corr), 0.5)
+        << "mode " << mode << ": hard-pan tail still mono-collapsed";
+  }
+  for (const int mode : kCrossfillModes) {
+    const auto t = renderWrapperTail(mode, true);
+    EXPECT_GT(t.rmsR, 0.05 * t.rmsL)
+        << "mode " << mode << ": tank crossfill vanished";
+    EXPECT_LT(t.rmsR, 4.0 * t.rmsL)
+        << "mode " << mode << ": tank crossfill runaway";
+  }
+  for (const int mode : kSpringModes) {
+    const auto t = renderWrapperTail(mode, true);
+    EXPECT_GT(t.rmsR, 0.5 * t.rmsL) << "mode " << mode << ": spring coils unbalanced";
+    EXPECT_LT(t.rmsR, 2.0 * t.rmsL) << "mode " << mode << ": spring coils unbalanced";
+  }
+  // Mono-input sanity (audit C1 requirement): correlated input keeps both
+  // banks alive at comparable levels -- no catastrophic cancellation.
+  for (int mode = 0; mode <= 20; ++mode) {
+    const auto t = renderWrapperTail(mode, false);
+    EXPECT_GT(t.rmsL, 1e-4) << "mode " << mode << ": L bank dead on mono input";
+    EXPECT_GT(t.rmsR, 1e-4) << "mode " << mode << ": R bank dead on mono input";
+    const double lo = juce::jmin(t.rmsL, t.rmsR), hi = juce::jmax(t.rmsL, t.rmsR);
+    EXPECT_LT(hi, 4.0 * lo) << "mode " << mode << ": mono-input bank imbalance";
+  }
+}
+
+TEST(RackReverb, NearNyquistCombFeedSuppressed) {
+  // Audit C1 regression guard: the legacy shared feed 0.5*(inL + inR) acted
+  // as a 1-sample two-tap average with a transmission ZERO at Nyquist,
+  // keeping ultrasonic content out of the comb bank. The per-channel feed
+  // reproduces that conditioning per channel (0.5*(x[n] + x[n-1])); removing
+  // it let a 23 kHz input reach the tail ~15x hotter (measured 0.363 vs
+  // 0.023, wrapper level, Plate preset, in-phase 0.25-amplitude sine burst).
+  auto tailRms = [](double freqHz) {
+    RackReverb reverb;
+    reverb.prepare(kFs);
+    reverb.setDitherSeed(7);
+    RackReverb::Params p;
+    p.mode = 1;  // Plate
+    const auto p9 = RackReverb::presetForMode(1);
+    p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+    p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+    reverb.setParams(p);
+    constexpr int kN = 96000, kBurst = 72000, kTail = 76800;
+    juce::AudioBuffer<float> buf(2, kBlock);
+    juce::MidiBuffer midi;
+    double sLL = 0.0;
+    long n = 0;
+    for (int off = 0; off + kBlock <= kN; off += kBlock) {
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const int idx = off + i;
+        const float s = idx < kBurst
+            ? static_cast<float>(0.25 * std::sin(2.0 * 3.14159265358979 * freqHz * idx / kFs))
+            : 0.0f;
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      reverb.process(buf);
+      for (int i = juce::jmax(0, kTail - off); i < juce::jmin(kBlock, kN - off); ++i) {
+        const double l = buf.getSample(0, i);
+        sLL += l * l;
+        ++n;
+      }
+    }
+    return std::sqrt(sLL / static_cast<double>(n));
+  };
+  EXPECT_LT(tailRms(23000.0), 0.05)
+      << "23 kHz tail leaked -- per-channel comb-feed average missing?";
+  EXPECT_GT(tailRms(1000.0), 0.05)
+      << "1 kHz tail died -- comb feed average over-damped?";
+}

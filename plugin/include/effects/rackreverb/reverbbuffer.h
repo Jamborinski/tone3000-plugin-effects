@@ -632,11 +632,15 @@ public:
     void prepare(double sampleRate) { rate_ = sampleRate; prepared_ = true; build(); }
     void reset() { clear(); }
 
-    // One internal-rate sample: mono input, stereo 7-tap output.
-    void process(float monoIn, float& outL, float& outR)
+    // One internal-rate sample: PER-CHANNEL input (audit C1), stereo 7-tap
+    // output. The left tank takes inL and the right tank inR (the figure-8
+    // cross-feed between the tanks is unchanged), so the tank body follows
+    // the input image instead of re-mono-ing the late sum. A mono input
+    // (inL == inR content) keeps both tanks fed identically apart from the
+    // caller's 1-sample pre-delay offset between the channels.
+    void process(float inL, float inR, float& outL, float& outR)
     {
         if (!prepared_) { outL = 0.0f; outR = 0.0f; return; }
-        input_ = monoIn;
 
         // tone3000: user-driven modulation LFO (a 2nd additive layer on the 6
         // read taps; the internal random-walk + smear LFOs stay untouched).
@@ -656,8 +660,8 @@ public:
         const float rCross = R_.crossState;
         const float lCross = L_.crossState;
 
-        processTank(L_, rCross, 0);
-        processTank(R_, lCross, 1);
+        processTank(L_, inL, rCross);
+        processTank(R_, inR, lCross);
 
         // 7-tap signed stereo sum read from both tanks' interiors.
         float outLo = 0.0f;
@@ -993,10 +997,11 @@ private:
         userLfo_ = 0.0f;
     }
 
-    // One tank pass: mono-in + the other tank's cross-feed, out = crossState.
-    void processTank(Tank& tk, float otherCross, int which)
+    // One tank pass: this channel's input + the other tank's cross-feed,
+    // out = crossState.
+    void processTank(Tank& tk, float channelIn, float otherCross)
     {
-        const float tankIn = input_ + otherCross;
+        const float tankIn = channelIn + otherCross;
 
         // Modulated allpass (ap1): read tap wandered by the ap1 random-walk LFO.
         const float ap1Read = std::max(1.0f, tk.ap1Delay + tk.ap1Lfo.next() + userLfo_);
@@ -1031,7 +1036,6 @@ private:
         // its target T60. The LFO depths above are bounded so the worst-case
         // moving-tap constructive interference stays below the headroom below 1.
         tk.crossState = std::max(-kSafetyClip, std::min(kSafetyClip, d2Out * loopGain_));
-        (void)which;
     }
 
     // Resolve an output tap to a sample read from the tank interiors.
@@ -1066,7 +1070,6 @@ private:
         return dl->readInterp(std::max(1.0f, tap.positionFrac * total));
     }
 
-    float input_ = 0.0f;   // tone3000: mono input set by the caller each sample
 };
 
 //------------------------------------------------------------------------
@@ -1455,6 +1458,10 @@ private:
     AllpassFilter allpassR[MAX_ALLPASSES];
     DelayLine preDelayL;
     DelayLine preDelayR;
+    // tone3000 (audit C1): previous-sample state of the per-channel near-Nyquist
+    // safety average on the comb/tank feed (see processStereo).
+    float combInLPrev_ = 0.0f;
+    float combInRPrev_ = 0.0f;
     EarlyReflectionBuffer earlyReflections;
     // tone3000: image-source early taps (earlyStyle = 1, the Room mode):
     // 5 discrete taps with fixed delays/gains/pan, gated so earlyStyle = 0
@@ -1488,9 +1495,15 @@ private:
     // mode): a 6th feedback delay line (~90 ms, fb 0.6) whose delay is
     // wobbled by a 0.1 Hz LFO (+/-4 samples @24k) so the re-injected tail
     // detunes. Gated so shimmerLevel == 0 neither writes nor reads the
-    // line; the LFO phase accumulator itself always runs (documented in
+    // lines; the LFO phase accumulator itself always runs (documented in
     // processStereo), mirroring the comb-modulation LFO.
-    DelayLine shimmerLine_;
+    // tone3000 (audit C1): per-channel lines -- the L line is fed by lateL,
+    // the R line by lateR (shared delay + LFO phase), so the detuned tail
+    // follows the input image instead of re-mono-ing the late sum. Identical
+    // feeds (mono input) keep both lines driven by the same content
+    // (sonically the old single-line render, modulo the comb banks' 1-sample
+    // input offset).
+    DelayLine shimmerLineL_, shimmerLineR_;
     float shimmerLfoPhase_ = 0.0f;  // 0..1, 0.1 Hz at the internal rate
     
     LinearResampler downsamplerL;

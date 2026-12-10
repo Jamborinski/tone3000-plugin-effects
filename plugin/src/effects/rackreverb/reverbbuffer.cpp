@@ -530,7 +530,8 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     // tone3000: the shimmer tail is a ~90 ms feedback line (+/-4 samples of
     // LFO depth); 0.1 s @48k + margin covers the worst case without the
     // multi-second comb headroom.
-    shimmerLine_.prepare(static_cast<int>(kMaxInternalRate * 0.1) + 8);
+    shimmerLineL_.prepare(static_cast<int>(kMaxInternalRate * 0.1) + 8);
+    shimmerLineR_.prepare(static_cast<int>(kMaxInternalRate * 0.1) + 8);  // tone3000 (audit C1)
     
     // Size buffers for max block size
     // tempDownL/R at host rate (8192 samples max)
@@ -879,6 +880,34 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // runs a fixed spread longer (decorrelation), and with lfoOn each
         // comb's read tap wobbles by a per-comb-phased sine (pi/2 between
         // L and R).
+        // tone3000 (audit C1): PER-CHANNEL feed -- the L bank takes inL, the
+        // R bank inR (post pre-delay/DC-block), replacing the shared mono
+        // sum. A hard-panned input now drives one bank at full level and the
+        // other through whatever cross-stages remain (tank figure-8 /
+        // per-channel FDN), so the late field follows the input image instead
+        // of re-mixing to a centre wash. A mono input (inL == inR) feeds both
+        // banks the same signal apart from the 1-sample pre-delay offset
+        // between the channels (preDelayR runs +1 sample) -- sonically the
+        // old mono-sourced render, NOT bit-identical. Uncorrelated stereo
+        // raises each bank's feed ~3 dB vs the mono sum -- the deliberate
+        // retune (the mono-probe level law is power-neutral: the two banks'
+        // energies sum to the same total).
+        // tone3000 (audit C1): near-Nyquist safety average, PER CHANNEL.
+        // The legacy shared feed 0.5*(inL + inR) -- with the R channel one
+        // pre-delay sample behind L -- acted as a 1-sample two-tap average
+        // with a transmission ZERO at Nyquist; it kept ultrasonic content
+        // out of the comb bank (measured: a 23 kHz sine reached the tail
+        // 15.3x weaker than the un-averaged feed predicts). The per-channel
+        // feed must not lose that conditioning, so each channel's comb/tank
+        // feed goes through its OWN 0.5*(x[n] + x[n-1]). Mirror input then
+        // reproduces the legacy HF behaviour (the two banks differ only by
+        // the 1-sample pre-delay offset), while a hard-panned input still
+        // drives one bank only (its average is silent where the channel is).
+        const float combInL = 0.5f * (inL + combInLPrev_);
+        const float combInR = 0.5f * (inR + combInRPrev_);
+        combInLPrev_ = inL;
+        combInRPrev_ = inR;
+
         float combOutL = 0.0f;
         float combOutR = 0.0f;
         const int baseSamp = std::max(10, static_cast<int>(curBaseMs * internalRate_ / 1000.0));
@@ -907,8 +936,8 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             combsL[c].setDelay(dL);
             combsR[c].setDelay(dR);
             const float taperGain = 1.0f + taperStep * static_cast<float>(c);
-            combOutL += combsL[c].process(monoIn, curFb, curDampCoef, curHpA) * taperGain;
-            combOutR += combsR[c].process(monoIn, curFb, curDampCoef, curHpA) * taperGain;
+            combOutL += combsL[c].process(combInL, curFb, curDampCoef, curHpA) * taperGain;
+            combOutR += combsR[c].process(combInR, curFb, curDampCoef, curHpA) * taperGain;
         }
         if (numCombs > 0)
         {
@@ -961,37 +990,50 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             lateR += curFdn * fdnR_.process(lateR);
         }
 
-        // tone3000: "shimmer" detuning tail (Ambient mode): a 6th long
-        // feedback delay line (~90 ms, fb 0.6) fed by the mono late sum, its
-        // delay wobbled by a 0.1 Hz LFO at +/-4 samples @24k (8 @48k) so the
-        // re-injected tail drifts in pitch. curShim == 0 -> the line is
-        // neither written nor read (bit-identical). The LFO PHASE
-        // ACCUMULATOR always advances (below, with the comb LFO) -- like the
-        // comb-modulation LFO it is independent of the buffers/outputs; only
-        // its CONSUMPTION (the setDelay term) is gated on curShim > 0.
+        // tone3000: "shimmer" detuning tail (Ambient mode): long feedback
+        // delay lines (~90 ms, fb 0.6) whose delay is wobbled by a 0.1 Hz LFO
+        // at +/-4 samples @24k (8 @48k) so the re-injected tail drifts in
+        // pitch. curShim == 0 -> the lines are neither written nor read
+        // (bit-identical). The LFO PHASE ACCUMULATOR always advances (below,
+        // with the comb LFO) -- like the comb-modulation LFO it is
+        // independent of the buffers/outputs; only its CONSUMPTION (the
+        // setDelay term) is gated on curShim > 0.
+        // tone3000 (audit C1): per-channel lines -- L fed by lateL, R by
+        // lateR (shared delay + LFO phase), replacing the mono late-sum
+        // feed. A mono input keeps both lines driven by the same content
+        // (apart from the comb banks' 1-sample input offset, as above --
+        // sonically the old single-line render, not bit-identical); a
+        // hard-panned input no longer re-injects one channel's echo into the
+        // other side.
         if (curShim > 0.0f)
         {
             const int shBase = std::max(1, static_cast<int>(90.0f * internalRate_ / 1000.0));
             const float shPeak = 4.0f * static_cast<float>(internalRate_ / 24000.0);
             const int shDelay = shBase + static_cast<int>(
                 std::lround(std::sin(2.0f * 3.14159265358979326f * shimmerLfoPhase_) * shPeak));
-            shimmerLine_.setDelay(shDelay);
-            const float shDelayed = shimmerLine_.read();
-            float shFb = 0.5f * (lateL + lateR) + 0.6f * shDelayed;
-            if (!(shFb > -4.0f && shFb < 4.0f)) shFb = 0.0f;
-            shimmerLine_.write(shFb);
-            lateL += curShim * shDelayed;
-            lateR += curShim * shDelayed;
+            shimmerLineL_.setDelay(shDelay);
+            shimmerLineR_.setDelay(shDelay);
+            const float shDelayedL = shimmerLineL_.read();
+            const float shDelayedR = shimmerLineR_.read();
+            float shFbL = lateL + 0.6f * shDelayedL;
+            float shFbR = lateR + 0.6f * shDelayedR;
+            if (!(shFbL > -4.0f && shFbL < 4.0f)) shFbL = 0.0f;
+            if (!(shFbR > -4.0f && shFbR < 4.0f)) shFbR = 0.0f;
+            shimmerLineL_.write(shFbL);
+            shimmerLineR_.write(shFbR);
+            lateL += curShim * shDelayedL;
+            lateR += curShim * shDelayedR;
         }
 
         // tone3000: modulated Dattorro figure-eight tank (Hall mode):
-        // mono late input -> 7-tap stereo output mixed into the late sum at the
-        // gliding hallTankLevel. curTank == 0 -> the tank is neither updated
-        // nor read (bit-identical; its LFOs only advance inside process()).
+        // per-channel late input (audit C1) -> 7-tap stereo output mixed into
+        // the late sum at the gliding hallTankLevel. curTank == 0 -> the tank
+        // is neither updated nor read (bit-identical; its LFOs only advance
+        // inside process()).
         if (curTank > 0.0f)
         {
             float tankL = 0.0f, tankR = 0.0f;
-            hallTank_.process(monoIn, tankL, tankR);
+            hallTank_.process(combInL, combInR, tankL, tankR);
             // tone3000 (Hall/Plate uniqueness pass B): post-tank HF shelf (on the
             // tank output only). shelfOn_ = false (gainDb 0) -> bypassed exactly
             // (tankL/R pass through unchanged, the biquad states never advance ->
@@ -1019,6 +1061,12 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // mono input -> cross-coupled coil stereo output mixed into the
         // late sum at the gliding springLevel. curSpring == 0 -> the stage
         // is neither updated nor read (bit-identity).
+        // tone3000 (audit C1): the spring KEEPS the mono-summed feed on
+        // purpose -- a spring reverb is a physical mono-in device and the
+        // stage's even/odd coil split already produces its L/R difference;
+        // a per-channel feed would need two coil banks (2x the spring CPU)
+        // and would re-voice the tuned spring character. The comb/tank/FDN/
+        // shimmer late paths are the per-channel ones (audit C1).
         if (curSpring > 0.0f)
         {
             float springL = 0.0f, springR = 0.0f;
@@ -1176,11 +1224,14 @@ void ReverbBuffer::reset()
     }
     preDelayL.reset();
     preDelayR.reset();
+    combInLPrev_ = 0.0f;  // tone3000 (audit C1): per-channel feed average state
+    combInRPrev_ = 0.0f;
     earlyReflections.reset();
     earlyImageTaps.reset();  // tone3000
     fdnL_.reset();           // tone3000
     fdnR_.reset();           // tone3000
-    shimmerLine_.reset();    // tone3000
+    shimmerLineL_.reset();   // tone3000
+    shimmerLineR_.reset();   // tone3000 (audit C1: per-channel lines)
     shimmerLfoPhase_ = 0.0f; // tone3000
     hallTank_.reset();       // tone3000
     springStage_.reset();    // tone3000
