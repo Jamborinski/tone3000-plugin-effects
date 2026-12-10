@@ -1,0 +1,89 @@
+[c4-peaks] sustained stereo pink (L=R), exact presets, 2.0 s, post-gain peak (linear FS=1.0 / dBFS):
+[c4-peaks] == level RMS 0.25 (-12.0412 dBFS RMS) ==
+[c4-peaks] 0 Room peak 1.47292 db 3.36356
+[c4-peaks] 1 Plate peak 0.837183 db -1.5436
+[c4-peaks] 2 Chamber peak 1.36103 db 2.67732
+[c4-peaks] 3 Cathedral peak 0.598069 db -4.46497
+[c4-peaks] 4 Ambient peak 0.472798 db -6.50648
+[c4-peaks] 5 Hall peak 0.559057 db -5.05088
+[c4-peaks] 6 Spring peak 0.917389 db -0.748927
+[c4-peaks] 7 Modal Plate peak 0.431116 db -7.30812
+[c4-peaks] 8 Warm Plate peak 0.68425 db -3.2957
+[c4-peaks] 9 Rich Chamber peak 0.850926 db -1.40217
+[c4-peaks] 10 Concert Hall peak 1.38892 db 2.85354
+[c4-peaks] 11 Lush Plate peak 0.455289 db -6.83425
+[c4-peaks] 12 Cathedral Space peak 0.20208 db -13.8895
+[c4-peaks] 13 Deep Ambience peak 0.48403 db -6.30255
+[c4-peaks] 14 B15 Spring peak 1.03021 db 0.258496
+[c4-peaks] 15 Small Room peak 1.39904 db 2.9166
+[c4-peaks] 16 Rich Plate peak 1.35877 db 2.66295
+[c4-peaks] 17 Ocean Hall peak 0.49355 db -6.13338
+[c4-peaks] 18 Large Hall peak 0.327121 db -9.70583
+[c4-peaks] 19 Medium Hall peak 0.922704 db -0.69875
+[c4-peaks] 20 140 Plate peak 0.654901 db -3.67649
+[c4-peaks] == level RMS 0.5 (-6.0206 dBFS RMS) ==
+[c4-peaks] 0 Room peak 1.47805 db 3.39376
+[c4-peaks] 1 Plate peak 1.40814 db 2.97293
+[c4-peaks] 2 Chamber peak 1.45831 db 3.277
+[c4-peaks] 3 Cathedral peak 1.19614 db 1.55563
+[c4-peaks] 4 Ambient peak 0.945597 db -0.485879
+[c4-peaks] 5 Hall peak 1.11811 db 0.969722
+[c4-peaks] 6 Spring peak 1.36072 db 2.67536
+[c4-peaks] 7 Modal Plate peak 0.862231 db -1.28752
+[c4-peaks] 8 Warm Plate peak 1.3233 db 2.43314
+[c4-peaks] 9 Rich Chamber peak 1.38776 db 2.84629
+[c4-peaks] 10 Concert Hall peak 1.46429 db 3.31255
+[c4-peaks] 11 Lush Plate peak 0.910578 db -0.813653
+[c4-peaks] 12 Cathedral Space peak 0.404159 db -7.86894
+[c4-peaks] 13 Deep Ambience peak 0.96806 db -0.281952
+[c4-peaks] 14 B15 Spring peak 1.39333 db 2.8811
+[c4-peaks] 15 Small Room peak 1.46645 db 3.32537
+[c4-peaks] 16 Rich Plate peak 1.45861 db 3.2788
+[c4-peaks] 17 Ocean Hall peak 0.987099 db -0.112784
+[c4-peaks] 18 Large Hall peak 0.654242 db -3.68523
+[c4-peaks] 19 Medium Hall peak 1.4048 db 2.95231
+[c4-peaks] 20 140 Plate peak 1.28038 db 2.14679
+[c4-peaks] == level RMS 1 (0 dBFS RMS) ==
+[c4-peaks] 0 Room peak 1.47805 db 3.39378
+[c4-peaks] 1 Plate peak 1.47476 db 3.37444
+[c4-peaks] 2 Chamber peak 1.47767 db 3.39152
+[c4-peaks] 3 Cathedral peak 1.43863 db 3.15898
+[c4-peaks] 4 Ambient peak 1.40496 db 2.95329
+[c4-peaks] 5 Hall peak 1.43264 db 3.12274
+[c4-peaks] 6 Spring peak 1.42669 db 3.08657
+[c4-peaks] 7 Modal Plate peak 1.34185 db 2.5541
+[c4-peaks] 8 Warm Plate peak 1.47109 db 3.3528
+[c4-peaks] 9 Rich Chamber peak 1.45549 db 3.26017
+[c4-peaks] 10 Concert Hall peak 1.47798 db 3.39338
+[c4-peaks] 11 Lush Plate peak 1.4023 db 2.9368
+[c4-peaks] 12 Cathedral Space peak 0.923493 db -0.69133
+[c4-peaks] 13 Deep Ambience peak 1.41262 db 3.00048
+[c4-peaks] 14 B15 Spring peak 1.44015 db 3.16814
+[c4-peaks] 15 Small Room peak 1.47802 db 3.39361
+[c4-peaks] 16 Rich Plate peak 1.47783 db 3.39248
+[c4-peaks] 17 Ocean Hall peak 1.41542 db 3.01774
+[c4-peaks] 18 Large Hall peak 1.31332 db 2.36742
+[c4-peaks] 19 Medium Hall peak 1.46653 db 3.32579
+[c4-peaks] 20 140 Plate peak 1.44449 db 3.19429
+[c4-peaks] == makeProbe burst (house calibration signal) ==
+[c4-peaks] 0 Room burst peak 1.47314 db 3.36486
+[c4-peaks] 1 Plate burst peak 0.84302 db -1.48324
+[c4-peaks] 2 Chamber burst peak 1.3633 db 2.69185
+[c4-peaks] 3 Cathedral burst peak 0.602239 db -4.40462
+[c4-peaks] 4 Ambient burst peak 0.443432 db -7.06345
+[c4-peaks] 5 Hall burst peak 0.562955 db -4.99053
+[c4-peaks] 6 Spring burst peak 0.922885 db -0.697053
+[c4-peaks] 7 Modal Plate burst peak 0.434122 db -7.24777
+[c4-peaks] 8 Warm Plate burst peak 0.683757 db -3.30197
+[c4-peaks] 9 Rich Chamber burst peak 0.856857 db -1.34183
+[c4-peaks] 10 Concert Hall burst peak 1.39053 db 2.86361
+[c4-peaks] 11 Lush Plate burst peak 0.458464 db -6.7739
+[c4-peaks] 12 Cathedral Space burst peak 0.203488 db -13.8292
+[c4-peaks] 13 Deep Ambience burst peak 0.487403 db -6.24223
+[c4-peaks] 14 B15 Spring burst peak 1.03641 db 0.310596
+[c4-peaks] 15 Small Room burst peak 1.40043 db 2.92525
+[c4-peaks] 16 Rich Plate burst peak 1.35343 db 2.62873
+[c4-peaks] 17 Ocean Hall burst peak 0.496988 db -6.07308
+[c4-peaks] 18 Large Hall burst peak 0.329403 db -9.64545
+[c4-peaks] 19 Medium Hall burst peak 0.929137 db -0.638405
+[c4-peaks] 20 140 Plate burst peak 0.659469 db -3.61611

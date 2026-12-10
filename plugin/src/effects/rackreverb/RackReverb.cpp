@@ -297,59 +297,135 @@ bool RackReverb::modeChanged(const Params& a, const Params& b) {
 static constexpr int kMaxEngineBlock = 8192;
 
 // tone3000 (2026-12-01 level-normalization pass): STATIC per-mode output
-// trim -- a constant gain per mode, NOT a dynamic leveler/gate/AGC. The
-// 17 modes' measured RMS spread was ~7.29 dB at the hi-fi default fidelity
-// state (Concert Hall loudest at -28.37 dBFS, Plate quietest at -36.82,
-// probe = 1.5 s pink-noise burst + 3.5 s tail, 0.2–3.5 s post-burst window,
-// see RackReverb.ModeRmsWithin2Db); these gains flatten all 21 to the
-// measured mean (-34.26 dBFS). Mode 20 (140 Plate hybrid) was added 2026-12-02
-// and flattened to the same mean (BATCH-REPORT-hybrid140.md). Mode 10 (Concert Hall) is clamped at -4 dB
-// (pre-trim was -5.89 dB below mean). User perceptual nudges (100 % mix A/B,
-// 2026-12-02) add +5.0 dB on Plate (mode 1) and Warm Plate (mode 8), +2.5 dB
-// on 140 Plate (mode 20), and subtract 5.0 dB on Modal Plate (mode 7), which
-// read quiet/loud at equal RMS. Audit B1 (2026-12-09, Wave A follow-up):
-// TWO corrections moved the levels. (1) Wave A's A2 tank/spring geometry
-// fix changed 10 modes' RMS (+0.54 to +2.61 dB). (2) ModeRmsWithin2Db's
-// renderModeRms harness was extended to push the nine re-seed fields the way
-// the UI does (previously it pushed ONLY the mode, calibrating on a hybrid
-// remap state the UI never produces -- the auditor flag); on the true
-// default-state contract the per-mode levels move much further (the exact
-// presets' tails decay differently in the 1.7-5.0 s measurement window).
-// The table was re-flattened to the same mean law (-34.2566 dBFS + the
-// perceptual nudges) on the corrected engine AND the corrected harness; the
-// per-mode before/after is in the ModeRmsWithin2Db audit note and the commit
-// message. Applied in
-// process() post M/S
-// width fold, pre return -- the engine is untouched, the gain is constant
-// per mode and deterministic, so the bit-identity A/B renders stay
-// sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
-// (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
-// Re-flattened for audit C2 (per-comb damping darkened the tails; levels
-// moved -0.2..-1.2 dB on 17 of 21 modes -- springs 6/14 are C2 no-ops,
-// delta 0.000). See the C2 commit message for the measured deltas.
+// trim -- a constant gain per mode, NOT a dynamic leveler/gate/AGC. History:
+// the 2026-12-02 perceptual nudges (+5.0 dB Plate (1) / Warm Plate (8),
+// +2.5 dB 140 Plate (20), -5.0 dB Modal Plate (7); 100 % mix A/B reads),
+// audit B1's re-flatten to the -34.2566 dBFS mean law on the corrected
+// engine + harness, and audit C2's re-flatten (per-comb damping darkened 17
+// of 21 tails; springs 6/14 no-ops). All of that history is preserved in
+// the CURRENT split: the mean law and the nudges live in the product
+// kModeInputScale x kModeGain below.
+//
+// Audit C4 (2026-12-10): kModeGain is now the RESIDUAL trim of a split
+// level match. The old single-table design (up to x8.36, Room) was applied
+// AFTER the engine's saturateWet with no post-gain bound -- the C0 headroom
+// finding: 8/21 modes exceeded the +-1.5 wet-ceiling convention at 100 % wet
+// hot input (Room 8.46 at -6 dBFS RMS sustained; even the house -12 dBFS
+// probe hit 3.87; springs 6/14 also exceed 1.5 at >=-6 dBFS; evidence and
+// measurement history: research/rack-reverb-c4/). C4 moves the level match
+// UPSTREAM: kModeInputScale pre-scales each mode's INPUT before the engine,
+// so the engine's own saturateWet bound (audit A4: +-2.0 knee, +-2.5
+// asymptote) acts on the level-matched signal, this table keeps only a
+// small residual (max x2), and postGainBound (below) is the wrapper-level
+// safety knee for whatever still exceeds the ceiling.
+//
+// Split algebra: in the engine's linear regime -- the tail-window RMS pin
+// lives ~34 dB below the A4 knee -- scale x residual reproduces the old
+// single gain (kModeInputScale x kModeGain == the pre-C4 kModeGain to
+// <1e-6 relative), so ModeRmsWithin2Db's mean law (-34.2566 dBFS + nudges)
+// holds BY CONSTRUCTION. Two groups:
+//   - G_old <= 2 (12 modes: 3,4,5,6,7,9,11,12,13,14,17,18): s = 1.0,
+//     g = G_old -- the old gain already fits the x2-maximum residual
+//     target, so the engine level is UNTOUCHED and these modes' renders
+//     stay BIT-IDENTICAL to pre-C4 (RMS law exact; and the spring stage's
+//     tanh metallic drive is LEVEL-DEPENDENT, so a pre-scale on springs
+//     would shift both character and RMS off the law -- measured
+//     +0.34/+0.42 dB under a uniform s=G/2 split before this refinement).
+//   - G_old > 2 (9 modes: 0,1,2,8,10,15,16,19,20): s = G_old/2, g = 2.0
+//     -- the minimum-engine-heat split within the x2 target (the engine
+//     runs as cool as the constraint allows, so normal renders stay inside
+//     its linear region; the only knee touch at the house probe is Room's
+//     burst crest, 0.012 dB of A4-sanctioned saturation (engine 2.129 ->
+//     2.126 at the crest) -- and Room's burst transient is
+//     postGainBound-bounded anyway; see
+//     PostGainPeakWithinBound). The 24-bit quantizer grid is absolute, so
+//     these modes' renders shift by ~1 ulp; on the vint 12-bit path the
+//     quantization floor moves with the (hotter) engine level -- deliberate,
+//     documented retune, C1 precedent.
+//
+// Applied in process() post M/S width fold, pre return, per-sample through
+// the B4 glide (see there). The bit-identity A/B engine renders are direct
+// processStereo calls -- untouched by the wrapper split.
 static constexpr float kModeGain[21] = {
-    8.361419f, // 0 Room           +18.4456 dB (B1)
-    5.976130f, // 1 Plate          +15.5284 dB (+5.0 nudge, B1)
-    5.643325f, // 2 Chamber        +15.0307 dB (B1)
-    1.773802f, // 3 Cathedral      +4.9781 dB (B1)
-    1.675978f, // 4 Ambient        +4.4854 dB (B1; C1 shimmer trim; C2 re-flatten)
-    1.875988f, // 5 Hall           +5.4646 dB (B1)
-    1.525738f, // 6 Spring         +3.6696 dB (B1)
-    0.593971f, // 7 Modal Plate    -4.5247 dB (-5.0 nudge, B1)
-    4.107712f, // 8 Warm Plate     +12.2720 dB (+5.0 nudge, B1)
-    1.181422f, // 9 Rich Chamber   +1.4481 dB (B1)
-    3.040745f, // 10 Concert Hall  +9.6596 dB (B1)
-    0.942465f, // 11 Lush Plate    -0.5147 dB (B1)
-    0.564417f, // 12 Cathedral Space -4.9680 dB (B1)
-    1.912789f, // 13 Deep Ambience +5.6333 dB (B1; C1 shimmer trim; C2 re-flatten)
-    1.391474f, // 14 B15 Spring    +2.8695 dB (B1)
-    3.974843f, // 15 Small Room    +11.9864 dB (B1)
-    2.610808f, // 16 Rich Plate    +8.3355 dB (B1)
-    1.488607f, // 17 Ocean Hall    +3.4556 dB (B1)
-    1.037099f, // 18 Large Hall    +0.3164 dB (B1)
-    2.306588f, // 19 Medium Hall   +7.2594 dB (B1)
-    2.958864f, // 20 140 Plate     +9.4225 dB (+2.5 nudge, B1)
+    2.0f,      // 0  Room            (G_old 8.361419 = 4.1807094 x 2, s-group)
+    2.0f,      // 1  Plate           (+5.0 nudge; G_old 5.976130 = 2.9880650 x 2)
+    2.0f,      // 2  Chamber         (G_old 5.643325 = 2.8216624 x 2, s-group)
+    1.773802f, // 3  Cathedral       (s = 1.0 group: residual == G_old)
+    1.675978f, // 4  Ambient         (s = 1.0 group)
+    1.875988f, // 5  Hall            (s = 1.0 group)
+    1.525738f, // 6  Spring          (s = 1.0 group -- tanh drive preserved)
+    0.593971f, // 7  Modal Plate     (-5.0 nudge; s = 1.0 group)
+    2.0f,      // 8  Warm Plate      (+5.0 nudge; G_old 4.107712 = 2.0538559 x 2)
+    1.181422f, // 9  Rich Chamber    (s = 1.0 group)
+    2.0f,      // 10 Concert Hall    (G_old 3.040745 = 1.5203725 x 2, s-group)
+    0.942465f, // 11 Lush Plate      (s = 1.0 group)
+    0.564417f, // 12 Cathedral Space (s = 1.0 group)
+    1.912789f, // 13 Deep Ambience   (s = 1.0 group)
+    1.391474f, // 14 B15 Spring      (s = 1.0 group -- tanh drive preserved)
+    2.0f,      // 15 Small Room      (G_old 3.974843 = 1.9874215 x 2, s-group)
+    2.0f,      // 16 Rich Plate      (G_old 2.610808 = 1.3054039 x 2, s-group)
+    1.488607f, // 17 Ocean Hall      (s = 1.0 group)
+    1.037099f, // 18 Large Hall      (s = 1.0 group)
+    2.0f,      // 19 Medium Hall     (G_old 2.306588 = 1.1532940 x 2, s-group)
+    2.0f,      // 20 140 Plate       (+2.5 nudge; G_old 2.958864 = 1.4794320 x 2)
 };
+
+// Audit C4: the per-mode INPUT pre-scale -- the level-match half that moved
+// out of kModeGain (see the two-group split above). Applied per-sample in
+// process() into inScratch_ BEFORE the engine, through the same B4 glide and
+// arm-snap as the residual trim, so the two halves always land together.
+// The 7-decimal literals reproduce the exact G_old/2 float split to <1e-6
+// relative; the s = 1.0 entries are the untouched-engine group.
+static constexpr float kModeInputScale[21] = {
+    4.1807094f, // 0  Room
+    2.9880650f, // 1  Plate
+    2.8216624f, // 2  Chamber
+    1.0f,       // 3  Cathedral
+    1.0f,       // 4  Ambient
+    1.0f,       // 5  Hall
+    1.0f,       // 6  Spring
+    1.0f,       // 7  Modal Plate
+    2.0538559f, // 8  Warm Plate
+    1.0f,       // 9  Rich Chamber
+    1.5203725f, // 10 Concert Hall
+    1.0f,       // 11 Lush Plate
+    1.0f,       // 12 Cathedral Space
+    1.0f,       // 13 Deep Ambience
+    1.0f,       // 14 B15 Spring
+    1.9874215f, // 15 Small Room
+    1.3054039f, // 16 Rich Plate
+    1.0f,       // 17 Ocean Hall
+    1.0f,       // 18 Large Hall
+    1.1532940f, // 19 Medium Hall
+    1.4794320f, // 20 140 Plate
+};
+
+// Audit C4: the wrapper-level post-gain SAFETY bound -- the house saturateWet
+// law CLASS (audit A4: C1-continuous knee, identity within the bound, never a
+// hard corner; the 0.3/1.2 span-to-knee ratio matches the engine's 0.5/2.0
+// law) scaled to the +-1.5 wet-ceiling convention: identity to +-1.2, soft
+// C1 knee asymptoting to +-1.5. Applied post-trim, post-width-fold,
+// pre-return: it is the safety knee for extreme input (hot source + max
+// drive), NOT a limiter -- normal renders stay inside the identity region
+// (RackReverb.BurstRendersStayInIdentityRegion guards that), and the
+// tail-window RMS law sits ~34 dB below the knee, so bounding transients
+// never trades against level matching (ModeRmsWithin2Db). The knee uses the
+// rational C1 form K + S*u/(u+S) rather than the engine's literal tanh:
+// slope 1 at the join (S^2/S^2), same asymptote, strictly below it (the
+// float-exact 1.2f+0.3f==1.5f tanh ceiling is never reached), and ~5x
+// cheaper per sample -- the CPU guard's sustained-DC stimulus parks several
+// modes deep in the knee for 256+ blocks, where std::tanh cost +3..+6
+// us/block (Chamber +47%, Plate +26%); the rational form holds CPU at
+// ~parity (see the C4 commit message). PostGainPeakWithinBound asserts the
+// ceiling.
+static inline float postGainBound(float x) {
+  constexpr float kKnee = 1.2f;  // identity within +-kKnee
+  constexpr float kSpan = 0.3f;  // knee-to-ceiling span (kKnee + kSpan = 1.5)
+  const float ax = std::fabs(x);
+  if (ax <= kKnee) return x;
+  const float u = ax - kKnee;
+  return std::copysign(kKnee + kSpan * (u / (u + kSpan)), x);
+}
 
 // Global wet scale: brings the engine's wet output level in line with the
 // other reverb blocks (Studio/Retro/Conv) so the chain's shared mix taper
@@ -717,18 +793,49 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
   // the core engine files untouched.
   if (wetScratch_.getNumChannels() < 2 || wetScratch_.getNumSamples() < kMaxEngineBlock)
     wetScratch_.setSize(2, kMaxEngineBlock, false, false, true);
+  // Audit C4: the input copy the per-mode pre-scale is applied into -- the
+  // engine must never see the caller buffer scaled (the same buffer the
+  // wet-replace writes back into at the end of the chunk).
+  if (inScratch_.getNumChannels() < 2 || inScratch_.getNumSamples() < kMaxEngineBlock)
+    inScratch_.setSize(2, kMaxEngineBlock, false, false, true);
 
   float* inLBase = buffer.getWritePointer(0);
   float* inRBase = (numChannels > 1) ? buffer.getWritePointer(1) : inLBase;
   float* outL = wetScratch_.getWritePointer(0);
   float* outR = wetScratch_.getWritePointer(1);
+  float* inScratchL = inScratch_.getWritePointer(0);
+  float* inScratchR = inScratch_.getWritePointer(1);
+
+  // Audit C4: the split level match's two halves + the shared B4 glide
+  // coefficient, resolved once per call (lastMode_ is stable across the call;
+  // setParams runs between blocks). The arm-snap lands both halves together
+  // on the first render after prepare()/reset().
+  const float mgTarget = kModeGain[static_cast<size_t>(lastMode_)] * kWetScale;
+  const float scTarget = kModeInputScale[static_cast<size_t>(lastMode_)];
+  const float glideA = static_cast<float>(
+      1.0 - std::exp(-1.0 / (kModeGainGlideSeconds * hostSampleRate_)));
+  if (!modeGainArmed_) {
+    modeGain_ = mgTarget;
+    modeScale_ = scTarget;
+    modeGainArmed_ = true;
+  }
 
   for (int offset = 0; offset < numSamples; offset += kMaxEngineBlock) {
     const int n = juce::jmin(kMaxEngineBlock, numSamples - offset);
+    // Audit C4: the per-mode input pre-scale, per-sample through the same
+    // glide and settle-snap as the residual trim (both halves land together).
     // Mono duplication is per chunk: a mono buffer feeds L into both inputs.
+    const float* srcR = (numChannels > 1) ? inRBase + offset : inLBase + offset;
+    for (int i = 0; i < n; ++i) {
+      modeScale_ += (scTarget - modeScale_) * glideA;
+      if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
+        modeScale_ = scTarget;  // settled: the table value, bit-exact
+      inScratchL[i] = inLBase[offset + i] * modeScale_;
+      inScratchR[i] = srcR[i] * modeScale_;
+    }
     reverb_.processStereo(
-        inLBase + offset, outL,
-        (numChannels > 1) ? inRBase + offset : inLBase + offset, outR, n,
+        inScratchL, outL,
+        inScratchR, outR, n,
         preDelayMs_, hfDampHz_, numCombs_, feedback_, allpassFeedback_,
         earlyPattern_, earlyStyle_, earlyLevel_, lateLevel_, baseDelayMs_,
         inLoopHpA_, wetTrim_, fdnLevel_, shimmerLevel_, hallTankLevel_,
@@ -751,28 +858,25 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
     // tone3000 (2026-12-01): static per-mode output trim (kModeGain) -- post
     // width fold, pre return (the level-normalization pass; see the table
     // comment). Audit B4: applied through a per-sample glide (modeGain_) toward
-    // the active mode's table value instead of a per-chunk constant -- after
-    // the B1 re-flatten the table spans 14.9x (23.4 dB, Cathedral Space 12 to
-    // Room 0), and a constant-per-chunk apply stepped the wet level on every
-    // mode switch over a continuous tail. The glide (~75 ms time constant)
-    // removes the step; once settled it snaps to the table value EXACTLY, so
-    // the steady state stays bit-identical to kModeGain and the level-
-    // normalization / bit-identity renders are unchanged. A fresh engine
-    // (prepare/reset) has no tail to protect and snaps immediately.
-    const float mgTarget =
-        kModeGain[static_cast<size_t>(lastMode_)] * kWetScale;
-    if (!modeGainArmed_) {
-      modeGain_ = mgTarget;
-      modeGainArmed_ = true;
-    }
-    const float glideA = static_cast<float>(
-        1.0 - std::exp(-1.0 / (kModeGainGlideSeconds * hostSampleRate_)));
+    // the active mode's table value instead of a per-chunk constant -- the
+    // per-mode level span stepped the wet level on every mode switch over a
+    // continuous tail. The glide (~75 ms time constant) removes the step; once
+    // settled it snaps to the table value EXACTLY, so the steady state stays
+    // bit-identical to kModeGain and the level-normalization / bit-identity
+    // renders are unchanged. A fresh engine (prepare/reset) has no tail to
+    // protect and snaps immediately. Audit C4: mgTarget/scTarget/glideA and
+    // the arm-snap hoisted above the chunk loop (the input pre-scale needs
+    // them before the engine call); the residual trim is the small x2 half of
+    // the split level match, and postGainBound -- the wrapper-level safety
+    // knee for the wet-ceiling convention -- is fused into the same per-sample
+    // pass (post-trim, post-fold: it bounds the actual output, width fold
+    // included).
     for (int i = 0; i < n; ++i) {
       modeGain_ += (mgTarget - modeGain_) * glideA;
       if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
         modeGain_ = mgTarget;  // settled: the table value, bit-exact
-      outL[i] *= modeGain_;
-      outR[i] *= modeGain_;
+      outL[i] = postGainBound(outL[i] * modeGain_);
+      outR[i] = postGainBound(outR[i] * modeGain_);
     }
     // Wet-replace this chunk in place (mirrors RetroReverb); the chain's Mix
     // handles the dry/wet blend.

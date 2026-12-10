@@ -225,6 +225,11 @@ class RackReverb {
 
   wetverbbuf::ReverbBuffer reverb_;
   juce::AudioBuffer<float> wetScratch_;  // stereo wet output for the DSP call
+  // Audit C4: stereo input copy for the per-mode input pre-scale
+  // (kModeInputScale) -- the engine consumes the caller buffer directly, so
+  // the pre-scale is applied into this copy. Same lazy-sizing pattern as
+  // wetScratch_ (2 x kMaxEngineBlock).
+  juce::AudioBuffer<float> inScratch_;
 
   // Mapped DSP state (the values processStereo() actually runs with).
   float preDelayMs_ = 17.0f;
@@ -304,6 +309,13 @@ class RackReverb {
   // render after prepare()/reset() (a fresh engine has no tail to protect).
   float modeGain_ = 1.0f;
   bool modeGainArmed_ = false;
+  // Audit C4: the per-mode INPUT pre-scale (kModeInputScale) -- the input-side
+  // half of the per-mode level match that C4 moved out of kModeGain (which
+  // keeps only a small residual trim, max x2). Glides with the same B4 time
+  // constant and the same 1e-7-relative settle snap; modeGainArmed_ forces
+  // the snap on the first render after prepare()/reset(), so both halves of
+  // the match land together.
+  float modeScale_ = 1.0f;
   double hostSampleRate_ = 48000.0;  // prepare()'s rate, for the glide coefficient
   // The Vint latch: tracks params_.vint so setParams() re-seeds the four
   // fidelity params on an actual 0<->1 flip (the modeChanged/lastMode_ pattern)

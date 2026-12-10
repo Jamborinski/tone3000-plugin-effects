@@ -3460,22 +3460,19 @@ TEST(RackReverb, HardPanEarlyFieldFollowsImage) {
 }
 
 // ---------------------------------------------------------------------------
-// Audit C4: the codified calibration stimulus, rendered through the WRAPPER
-// (RackReverb::process -- wet-only by design; the dry blend lives in the
-// chain) at the exact per-mode preset state (default hi-fi Params with the
-// mode's Preset9 fields + mode index, so the fieldsAtPreset gate holds).
-// Sustained stereo (L=R) Kellet pink (same recipe as makeProbe, Lcg 42),
-// RMS-normalized, 2.0 s @ 48 kHz. Returns the post-gain peak |out| (linear,
-// FS = 1.0): the kModeGain trim is applied inside process(), so this is the
-// number the wet-ceiling convention sees.
+// Audit C4: the codified calibration stimulus. Sustained stereo (L=R) Kellet
+// pink (same recipe as makeProbe, Lcg 42), RMS-normalized, at the requested
+// level. Builders + wrapper renderer below; the renderer's stimulus input is
+// any per-sample L/R signal, so the same path serves the sustained pink (the
+// C0 headroom finding's stimulus class) and the house makeProbe burst (the
+// ModeRmsWithin2Db calibration signal).
 //
-// This is the C0 headroom finding's stimulus class (the original C0 harness
-// was lost; this rebuild reproduces the C3-era handoff tables exactly --
-// research/rack-reverb-c4/c3-peak-{base,head}.txt). Consumers: the
-// BENCHMARK-tier DumpC4PostGainPeaks table printer and the default-tier
-// PostGainPeakWithinBound compliance guard (C4 fix commit).
+// This rebuild reproduces the C3-era handoff tables exactly --
+// research/rack-reverb-c4/c3-peak-{base,head}.txt (verified bit-exact at
+// 58c333d4). Consumers: the BENCHMARK-tier DumpC4PostGainPeaks table printer
+// and the default-tier PostGainPeakWithinBound compliance guard (C4 fix).
 namespace {
-double renderWrapperPostGainPeak(int mode, double levelRms, int len = 96000) {
+std::vector<std::array<float, 2>> makeSustainedPink(double levelRms, int len = 96000) {
   std::vector<double> raw(static_cast<size_t>(len));
   Lcg rng(42);
   double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
@@ -3494,6 +3491,22 @@ double renderWrapperPostGainPeak(int mode, double levelRms, int len = 96000) {
     sumSq += p * p;
   }
   const double rms = std::sqrt(sumSq / static_cast<double>(len));
+  std::vector<std::array<float, 2>> sig(static_cast<size_t>(len));
+  for (int i = 0; i < len; ++i) {
+    const float s = static_cast<float>(raw[static_cast<size_t>(i)] / rms) *
+                    static_cast<float>(levelRms);
+    sig[static_cast<size_t>(i)] = {s, s};
+  }
+  return sig;
+}
+
+// Renders `sig` through the wrapper at the exact per-mode preset state
+// (default hi-fi Params with the mode's Preset9 fields + mode index, so the
+// fieldsAtPreset gate holds) and returns the post-gain peak |out| (linear,
+// FS = 1.0): the kModeGain trim is applied inside process(), so this is the
+// number the wet-ceiling convention sees.
+double renderWrapperPostGainPeak(int mode, const std::vector<std::array<float, 2>>& sig) {
+  const int len = static_cast<int>(sig.size());
   RackReverb reverb;
   reverb.prepare(kFs);
   RackReverb::Params p;  // default hi-fi character set (bits 3, noise 0, ...)
@@ -3511,10 +3524,8 @@ double renderWrapperPostGainPeak(int mode, double levelRms, int len = 96000) {
   reverb.setParams(p);
   juce::AudioBuffer<float> buf(2, len);
   for (int i = 0; i < len; ++i) {
-    const float s = static_cast<float>(raw[static_cast<size_t>(i)] / rms)
-                    * static_cast<float>(levelRms);
-    buf.setSample(0, i, s);
-    buf.setSample(1, i, s);
+    buf.setSample(0, i, sig[static_cast<size_t>(i)][0]);
+    buf.setSample(1, i, sig[static_cast<size_t>(i)][1]);
   }
   reverb.process(buf);
   double peak = 0;
@@ -3547,7 +3558,8 @@ TEST(RackReVerb, DumpC4PostGainPeaks) {
     std::cout << "[c4-peaks] == level RMS " << levelRms << " ("
               << 20.0 * std::log10(levelRms) << " dBFS RMS) ==\n";
     for (int mode = 0; mode <= 20; ++mode) {
-      const double peak = renderWrapperPostGainPeak(mode, levelRms);
+      const double peak =
+          renderWrapperPostGainPeak(mode, makeSustainedPink(levelRms));
       EXPECT_TRUE(std::isfinite(peak)) << "mode " << mode << " peak not finite";
       EXPECT_GT(peak, 1e-4) << "mode " << mode << " rendered (near)silence at RMS "
                             << levelRms;
@@ -3555,5 +3567,75 @@ TEST(RackReVerb, DumpC4PostGainPeaks) {
                 << peak << " db " << 20.0 * std::log10(std::max(peak, 1e-12))
                 << "\n";
     }
+  }
+  // Calibration-burst row: the house makeProbe stimulus (the ModeRms pin's
+  // signal class) -- the natural-render regime the C4 bound must leave in its
+  // identity region (no compression of calibration-st stimulus).
+  std::cout << "[c4-peaks] == makeProbe burst (house calibration signal) ==\n";
+  for (int mode = 0; mode <= 20; ++mode) {
+    const double peak = renderWrapperPostGainPeak(mode, makeProbe(kLen));
+    EXPECT_TRUE(std::isfinite(peak)) << "mode " << mode << " burst peak not finite";
+    EXPECT_GT(peak, 1e-4) << "mode " << mode << " rendered (near)silence on burst";
+    std::cout << "[c4-peaks] " << mode << " " << kNames[mode] << " burst peak "
+              << peak << " db " << 20.0 * std::log10(std::max(peak, 1e-12))
+              << "\n";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Audit C4 compliance guard: the post-gain wet-ceiling convention. At the
+// codified calibration stimulus (sustained stereo pink -- the C0 headroom
+// finding's stimulus class; RMS levels -12/-6/0 dBFS) and at the house
+// makeProbe burst, EVERY mode's post-gain peak must fit the +-1.5 wet
+// ceiling (springs included). This test FAILS at 58c333d4/b6758602 (sustained
+// -6: Room 8.46, 10+ modes over; sustained -12: Room 3.86, 5 over; burst:
+// Room 4.26, 5 over) and passes with the C4 fix (per-mode input pre-scale +
+// residual kModeGain trims + the post-gain safety bound). The bound's
+// asymptote makes compliance structural; the calibration tables decide WHERE
+// in the knee a mode sits.
+TEST(RackReverb, PostGainPeakWithinBound) {
+  constexpr double kCeiling = 1.5;
+  for (const double levelRms : {0.25, 0.5, 1.0}) {
+    const auto sig = makeSustainedPink(levelRms);
+    for (int mode = 0; mode <= 20; ++mode) {
+      const double peak = renderWrapperPostGainPeak(mode, sig);
+      EXPECT_LE(peak, kCeiling)
+          << "mode " << mode << " post-gain peak " << peak
+          << " exceeds the 1.5 wet ceiling at sustained RMS " << levelRms;
+    }
+  }
+  // The house calibration burst (makeProbe -- the ModeRmsWithin2Db signal
+  // class): same ceiling. Pre-fix this fails on Room/Chamber/Concert Hall/
+  // Small Room/Rich Plate (burst peaks 4.26/1.56/1.72/1.80/1.51).
+  const auto burst = makeProbe(kLen);
+  for (int mode = 0; mode <= 20; ++mode) {
+    const double peak = renderWrapperPostGainPeak(mode, burst);
+    EXPECT_LE(peak, kCeiling)
+        << "mode " << mode << " burst post-gain peak " << peak
+        << " exceeds the 1.5 wet ceiling on the house probe";
+  }
+}
+
+// Audit C4 transparency guard (constraint: nominal-signal transparency): the
+// 16 modes whose house-probe burst peak sits in the bound's identity region
+// (< 1.2 = the postGainBound knee) must STAY there after the fix -- the
+// safety knee never touches their normal renders. The 5 excluded modes
+// (0 Room, 2 Chamber, 10 Concert Hall, 15 Small Room, 16 Rich Plate) are the
+// C0-flagged high-crest family: their burst transients exceed the ceiling at
+// HEAD (pre-fix peaks 4.26/1.56/1.72/1.80/1.51) and are bounded by design;
+// PostGainPeakWithinBound asserts their ceiling compliance. (Measured at
+// b6758602; see research/rack-reverb-c4/.)
+TEST(RackReverb, BurstRendersStayInIdentityRegion) {
+  static const int kBoundedFamily[5] = {0, 2, 10, 15, 16};
+  for (int mode = 0; mode <= 20; ++mode) {
+    const bool bounded = std::find(std::begin(kBoundedFamily),
+                                   std::end(kBoundedFamily), mode) !=
+                         std::end(kBoundedFamily);
+    if (bounded)
+      continue;
+    const double peak = renderWrapperPostGainPeak(mode, makeProbe(kLen));
+    EXPECT_LT(peak, 1.2)
+        << "mode " << mode << " normal-render burst peak " << peak
+        << " entered the safety bound's knee (identity region is < 1.2)";
   }
 }

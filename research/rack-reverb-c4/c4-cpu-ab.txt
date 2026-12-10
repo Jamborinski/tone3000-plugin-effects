@@ -1,0 +1,23 @@
+# RackReverbModeCpuGuard full 21-mode A/B, same session, run 5 (warm)
+# pre = 58c333d4 (pre-C4), post = C4 fix (rational bound); cap 335us avg / 700us spike
+Room avg=9.17686us p95=9.52us max=11.1us cap=335us	Room avg=10.9493us p95=11.571us max=17.711us cap=335us
+Plate avg=13.7297us p95=14.72us max=16.13us cap=335us	Plate avg=15.2999us p95=17.15us max=17.65us cap=335us
+Chamber avg=11.8446us p95=12.231us max=14.86us cap=335us	Chamber avg=16.9734us p95=19.541us max=21.97us cap=335us
+Cathedral avg=79.772us p95=81.411us max=93.661us cap=335us	Cathedral avg=80.4961us p95=82.091us max=83.891us cap=335us
+Ambient avg=81.6392us p95=83.191us max=84.141us cap=335us	Ambient avg=82.321us p95=84.051us max=88.911us cap=335us
+Hall avg=34.424us p95=34.66us max=37.61us cap=335us	Hall avg=35.0576us p95=35.421us max=38.32us cap=335us
+Spring avg=25.4989us p95=26.08us max=28.111us cap=335us	Spring avg=26.077us p95=26.61us max=28.65us cap=335us
+Modal Plate avg=34.5789us p95=35.02us max=36.73us cap=335us	Modal Plate avg=35.8475us p95=36.13us max=38.311us cap=335us
+Warm Plate avg=14.5344us p95=14.89us max=16.931us cap=335us	Warm Plate avg=15.173us p95=15.93us max=17.91us cap=335us
+Rich Chamber avg=109.622us p95=113.751us max=115.511us cap=335us	Rich Chamber avg=109.493us p95=113.811us max=130.242us cap=335us
+Concert Hall avg=50.1716us p95=52.181us max=55.241us cap=335us	Concert Hall avg=50.3514us p95=52.401us max=56.43us cap=335us
+Lush Plate avg=28.9655us p95=29.16us max=31.34us cap=335us	Lush Plate avg=29.6269us p95=29.8us max=38.68us cap=335us
+Cathedral Space avg=82.819us p95=84.521us max=96.181us cap=335us	Cathedral Space avg=83.3902us p95=85.041us max=85.751us cap=335us
+Deep Ambience avg=85.0657us p95=86.641us max=87.501us cap=335us	Deep Ambience avg=85.4341us p95=87.011us max=93.641us cap=335us
+B15 Spring avg=27.985us p95=28.581us max=30.4us cap=335us	B15 Spring avg=28.5945us p95=29.29us max=30.77us cap=335us
+Small Room avg=15.8644us p95=16.76us max=19.06us cap=335us	Small Room avg=17.3322us p95=18.52us max=21.171us cap=335us
+Rich Plate avg=108.918us p95=110.691us max=111.432us cap=335us	Rich Plate avg=109.335us p95=111.061us max=121.321us cap=335us
+Ocean Hall avg=110.157us p95=113.541us max=116.472us cap=335us	Ocean Hall avg=110.516us p95=114.641us max=116.781us cap=335us
+Large Hall avg=105.966us p95=107.701us max=119.751us cap=335us	Large Hall avg=107.076us p95=108.932us max=120.621us cap=335us
+Medium Hall avg=110.363us p95=113.442us max=116.391us cap=335us	Medium Hall avg=107.412us p95=109.142us max=109.901us cap=335us
+140 Plate avg=37.891us p95=38.3us max=40.4us cap=335us	140 Plate avg=38.5055us p95=39.291us max=52.151us cap=335us
