@@ -4,15 +4,19 @@
 #include <array>
 #include <cstdint>
 
+#include "../../ChainOversampler.h"
 #include "engine/engine.hpp"
 #include "engine/bank_data.inc"
 #include "xl/xl_engine_set.hpp"
+#include "xl/graphs.hpp"
 #include "xl/bank_data_xl.inc"
 
 /**
  * RetroReverb: a ChainBlockType::EFFECT block (EffectKind::RetroReverb).
  *
- * A six-program "retro reverb" — a faithful fixed-point reimplementation of a
+ * A twenty-eight-program "retro reverb" (six base + 22 extended characters,
+ * modes 6..27 defined by xl/graphs.hpp) — a faithful fixed-point
+ * reimplementation of a
  * vintage studio reverb's algorithm family. The signal path is a set of
  * fixed native data-flow graphs (combs, delay lines, allpass networks) driven
  * by prepared coefficient tables; no opcode interpreter, no I/O, no
@@ -25,7 +29,8 @@
  *        memory, 3-stage ARU rounding/saturation) -> 4x oversampled DAC model
  *        (12-bit, per-network converter phases) -> 38-frame transport -> wet
  *
- * The six programs (the mode axis, `mode`):
+ * The six base programs (modes 0..5; the extended characters 6..27 run their
+ * prepared factory control state instead):
  *   0  Small Hall B       (network 0)
  *   1  Vocal Plate        (network 1)
  *   2  Large Hall B       (network 0)
@@ -61,12 +66,16 @@
  * sizes/arms the engine; setParams() on the message thread under chainMutex;
  * process() on the audio thread with zero allocation.
  *
- * The engine runs at its native 48 kHz (the house 48k chain domain).
+ * The engine runs at its native 48 kHz (the house 48k chain domain); a chain
+ * running at 48 kHz x {2,4,8} (global oversampling) is resampled around the
+ * engine by the in-block ChainOversampler island (see prepare()).
  */
 class RetroReverb {
  public:
   static constexpr int kMaxChannels = 2;
   static constexpr int kNumModes = 28;  // 6 base + 22 extended programs
+  static_assert(kNumModes == 6 + static_cast<int>(retroreverb::xl::graphs.size()),
+                "kNumModes must equal the 6 base programs plus the XL graph table");
   static constexpr double kSampleRate = 48000.0;
   // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L lane
   // reads the wet this many samples earlier at width=1 (~12 smp ≈ 0.25 ms per
@@ -76,7 +85,7 @@ class RetroReverb {
   static const char* modeName(int index);
 
   struct Params {
-    int mode = 0;          // 0..5 (kNumModes)
+    int mode = 0;          // 0..27 (kNumModes): 0..5 base, 6..27 extended
     double decay = 0.5;    // 0..1 -> depth 0..71
     double pre = 0.2;      // 0..1 -> per-program pre-delay range
     double diffusion = 0.15; // 0..1 -> 1..63
@@ -90,13 +99,24 @@ class RetroReverb {
     double width = 0.5;      // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
   };
 
-  void prepare(double sampleRate);
+  /** Prepare at the chain rate. The engine is native 48 kHz: a chain rate of
+      48 kHz x {1,2,4,8} is supported (the island resamples around the engine
+      at x2/x4/x8); any other rate (e.g. a 44.1k chain) leaves the block
+      unprepared = dry passthrough. maxBlockFrames is the largest BASE-rate
+      frame count a process() call may carry (the island sizes its scratch
+      from it); default keeps the single-argument test/unit call sites whole. */
+  void prepare(double sampleRate, int maxBlockFrames = 4096);
   void reset();
   void setParams(const Params& params);
   /** Lane hint (0 = left, 1 = right): picks the per-lane Haas read offset so
       the two stereo-chain 1-ch lanes produce genuinely different L/R wet. */
   void setLane(int lane);
   void process(juce::AudioBuffer<float>& buffer);
+  // House convention: report 0 (the fixed engine transport is internal and
+  // small, and the oversampling island is minimum-phase = zero reported
+  // latency). For reference the engines carry their own transport:
+  // engine/engine48.hpp latency_samples = 70 (base) and xl/concert48.hpp
+  // latency_samples (~32-48, graph-dependent).
   int latencySamples() const { return 0; }
   const Params& params() const { return params_; }
   bool ready() const { return prepared_; }
@@ -107,6 +127,20 @@ class RetroReverb {
   retroreverb::xl::XLEngineSet xl_{};  // the 22 extended characters
   Params params_;
   bool prepared_ = false;
+  // Chain-domain rate support: the engine is native 48 kHz; osFactor_ is the
+  // chain rate / 48 kHz when it is an exact integer multiple in {2,4,8}
+  // (global oversampling). island_ round-trips those blocks through the
+  // native engine (decimate -> engine -> interpolate). sampleRate_ is the
+  // prepared chain rate (drives the time-constant coefficient smoothing).
+  int osFactor_ = 1;
+  double sampleRate_ = kSampleRate;
+  ChainOversampler island_{};
+  // Last applied coefficient-driving param subset (mode + the three post
+  // filter faders): setParams resets the post-filter state ONLY when one of
+  // these actually changed, so unrelated knob moves don't tick the tail.
+  // mode = -1 (set by clearWrapperState) forces the first apply to count as
+  // a change.
+  Params coefParams_{};
   // Post low-pass state for the treble (extended programs only). The
   // in-feedback high-cut of the ported network is dead (its delay-line taps
   // are empty), so the treble drives a one-pole LPF on the wet output
@@ -140,4 +174,10 @@ class RetroReverb {
   uint32_t lanePos_ = 0;
   int lane_ = 0;     // 0 = left, 1 = right (setLane hint)
   int laneOff_ = 0;  // per-lane Haas offset in samples (0..kMaxHaasSamples)
+
+  // Zero every wrapper-owned state element (post-filter states + smoothing
+  // history, per-lane Haas ring, island filter state, coef dirty-compare
+  // sentinel). Called from prepare() (a re-prepare must not inherit the
+  // previous session's tail) and reset().
+  void clearWrapperState();
 };

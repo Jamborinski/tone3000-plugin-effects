@@ -7,6 +7,13 @@ namespace retroreverb {
 // A procedure predicts at most twelve writes. Its final commit precedes
 // return, and the next procedure's writes follow a later audio boundary.
 // Select old/new values by each target's one fetch, without a row interpreter.
+//
+// THREADING: UNSYNCHRONIZED. The queue carries no mutex/atomic state; it is
+// safe only because the host processor holds chainMutex on BOTH paths —
+// set (TONE3000Processor::setBlockParam, ProcessorChain.cpp:3490-3493 takes
+// juce::ScopedLock(chainMutex)) and process (Processor.cpp:2481-2496 runs the
+// chain under ScopedTryLock(chainMutex) with a blocking lock fallback). Do
+// not reuse this queue from a context that can race set against process.
 class ControlWriteQueue {
 public:
     static constexpr unsigned capacity=12;

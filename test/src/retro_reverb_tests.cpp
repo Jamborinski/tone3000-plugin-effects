@@ -7,9 +7,13 @@
 // (wave.process -> retroReverb.process -> mix). Every program stays bounded
 // and finite across the sweep, and every program produces a non-silent tail.
 //
-// The engine runs at its native 48 kHz (the house 48k chain domain); at any
-// other rate the block is not prepared and process() passes the dry through
-// untouched.
+// The engine runs at its native 48 kHz (the house 48k chain domain). A chain
+// rate that is neither 48 kHz nor an integer x2/x4/x8 multiple (e.g. a 44.1k
+// chain) leaves the block unprepared and process() passes the dry through
+// untouched; chain-oversampling rates (48k x {2,4,8}) round-trip each block
+// through the in-block ChainOversampler island (decimate -> engine ->
+// interpolate) instead -- pinned by OversamplingIslandWetTail and
+// OversamplingChainMatchesBaseRate.
 
 #include "RetroReverb.h"
 #include "Wave.h"
@@ -22,6 +26,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -30,13 +39,15 @@ constexpr int kBlock = 4096;
 // kFs (48000) comes from test_helpers.h.
 
 // Render `in` (per-sample mono, pushed identically to both channels) through
-// the engine in kBlock-sized blocks, returning channel 0 in order.
-std::vector<float> render(RetroReverb& d, const std::vector<float>& in) {
-  juce::AudioBuffer<float> buf(2, kBlock);
+// the engine in `block`-sized blocks, returning channel 0 in order. The last
+// chunk runs a full block (zeros past the input) and collects only `in`.
+std::vector<float> renderWithBlock(RetroReverb& d, const std::vector<float>& in,
+                                   int block) {
+  juce::AudioBuffer<float> buf(2, block);
   std::vector<float> out;
   out.reserve(in.size());
-  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
-    const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(block)) {
+    const int n = static_cast<int>(std::min<size_t>(block, in.size() - off));
     buf.clear();
     for (int i = 0; i < n; ++i) {
       const float s = in[off + static_cast<size_t>(i)];
@@ -48,6 +59,11 @@ std::vector<float> render(RetroReverb& d, const std::vector<float>& in) {
       out.push_back(buf.getSample(0, i));
   }
   return out;
+}
+
+// The house block size (the chain-domain block the engine tests render in).
+std::vector<float> render(RetroReverb& d, const std::vector<float>& in) {
+  return renderWithBlock(d, in, kBlock);
 }
 
 // Stereo variant: returns {channel 0, channel 1} so width (M/S) behaviour can
@@ -137,6 +153,171 @@ float brightness(const std::vector<float>& v, int from) {
   return lo > 1e-5f ? hi / lo : 0.0f;
 }
 
+// Liveness-test burst geometry: the excitation length and the tail window the
+// fader-liveness tests measure over. Was a 16000/8192 magic pair repeated
+// inline in every liveness test.
+constexpr int kBurstLen = 16000;
+constexpr int kTailLen = 8192;
+
+// Tail-window RMS difference of two renders: RMS(a - b) over
+// [kBurstLen, end). The shared liveness metric (was a lambda duplicated in
+// three tests plus two inline diff/base loops).
+double tailDiffRms(const std::vector<float>& a, const std::vector<float>& b) {
+  const size_t n = a.size() > static_cast<size_t>(kBurstLen)
+                       ? a.size() - static_cast<size_t>(kBurstLen)
+                       : 0;
+  if (n == 0) return 0.0;
+  double diff = 0.0;
+  for (size_t i = kBurstLen; i < a.size(); ++i) {
+    const double d = static_cast<double>(a[i]) - b[i];
+    diff += d * d;
+  }
+  return std::sqrt(diff / static_cast<double>(n));
+}
+
+// Tail-window RMS of one render: RMS(a) over [kBurstLen, end) -- the energy
+// denominator the pre-delay / XL-decay liveness tests divide by.
+double tailRms(const std::vector<float>& a) {
+  const size_t n = a.size() > static_cast<size_t>(kBurstLen)
+                       ? a.size() - static_cast<size_t>(kBurstLen)
+                       : 0;
+  if (n == 0) return 0.0;
+  double sum = 0.0;
+  for (size_t i = kBurstLen; i < a.size(); ++i) {
+    const double x = static_cast<double>(a[i]);
+    sum += x * x;
+  }
+  return std::sqrt(sum / static_cast<double>(n));
+}
+
+// One continuous fader of RetroReverb::Params: name, struct default, and an
+// absolute-value setter. Mode is NOT a fader -- it is the program axis the
+// tests loop over. Shared by the corner-extremes and live-sweep tests.
+struct Fader {
+  const char* name;
+  double def;
+  void (*set)(RetroReverb::Params&, double);
+};
+const std::vector<Fader>& faders() {
+  static const std::vector<Fader> t = {
+      {"decay", 0.5, [](RetroReverb::Params& p, double v) { p.decay = v; }},
+      {"pre", 0.2, [](RetroReverb::Params& p, double v) { p.pre = v; }},
+      {"diffusion", 0.15,
+       [](RetroReverb::Params& p, double v) { p.diffusion = v; }},
+      {"crossover", 0.5,
+       [](RetroReverb::Params& p, double v) { p.crossover = v; }},
+      {"treble", 0.5, [](RetroReverb::Params& p, double v) { p.treble = v; }},
+      {"mid", 0.5, [](RetroReverb::Params& p, double v) { p.mid = v; }},
+      {"bass", 0.5, [](RetroReverb::Params& p, double v) { p.bass = v; }},
+      {"modRate", 0.25,
+       [](RetroReverb::Params& p, double v) { p.modRate = v; }},
+      {"modDepth", 0.4,
+       [](RetroReverb::Params& p, double v) { p.modDepth = v; }},
+      {"dirt", 0.0, [](RetroReverb::Params& p, double v) { p.dirt = v; }},
+      {"width", 0.5, [](RetroReverb::Params& p, double v) { p.width = v; }},
+  };
+  return t;
+}
+
+// Sample-exact render comparison: mismatch count (IEEE equality, so +/-0.0
+// compare equal), first mismatching index, max abs difference.
+struct RenderDiff {
+  size_t mismatches = 0;
+  size_t first = 0;
+  float maxAbs = 0.0f;
+};
+RenderDiff diffRenders(const std::vector<float>& a, const std::vector<float>& b) {
+  RenderDiff d;
+  const size_t n = std::min(a.size(), b.size());
+  for (size_t i = 0; i < n; ++i) {
+    d.maxAbs = std::max(d.maxAbs, std::abs(a[i] - b[i]));
+    if (a[i] != b[i]) {
+      if (d.mismatches == 0) d.first = i;
+      ++d.mismatches;
+    }
+  }
+  return d;
+}
+
+// One block's row in the chain-state payload, by id (the amp_persist_tests
+// pattern).
+juce::var chainBlockRow(TONE3000Processor& proc, const juce::String& blockId) {
+  const juce::var state = proc.getChainState(-1);
+  for (const auto* laneKey : {"chain", "chainRight"})
+    if (const auto* lane = state[laneKey].getArray())
+      for (const auto& item : *lane)
+        if (item["blockId"].toString() == blockId)
+          return item;
+  return {};
+}
+
+// --- Full-processor rig helpers (the chain-path tests) ---------------------
+
+// Global oversampling exactly as a host sets it (the eq_chain_rate_tests
+// pattern): MUST run before prepareToPlay -- the chain domain (rate and
+// block size) is sized from it.
+void setOversampling(TONE3000Processor& proc, int factor) {
+  const bool on = factor > 1;
+  proc.parameters.getParameter("osEnabled")->setValueNotifyingHost(on ? 1.0f : 0.0f);
+  if (on) {
+    const int choiceIndex = factor == 2 ? 0 : factor == 4 ? 1 : 2;
+    proc.parameters.getParameter("osFactor")->setValueNotifyingHost(choiceIndex / 2.0f);
+  }
+}
+
+// Fresh processor + ONE RetroReverb block + `overrides` (stored
+// setBlockParam values), input gate off, prepared at `hostRate` with global
+// oversampling `osFactor`. Returns the block id.
+std::string makeRig(TONE3000Processor& proc,
+                    const std::vector<std::pair<std::string, double>>& overrides,
+                    double hostRate = kFs, int osFactor = 1, int blockSize = 512) {
+  proc.setPlayConfigDetails(2, 2, hostRate, blockSize);
+  if (osFactor > 1)
+    setOversampling(proc, osFactor);
+  proc.prepareToPlay(hostRate, blockSize);
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;  // the input gate must not mask the probe (sweep convention)
+  const auto id = proc.addEffectBlock(EffectKind::RetroReverb, "left", 0);
+  if (id.empty())
+    throw std::runtime_error("addEffectBlock rejected RetroReverb");
+  for (const auto& [k, v] : overrides)
+    if (!proc.setBlockParam(id, k, v))
+      throw std::runtime_error(std::string("setBlockParam rejected: ") + k);
+  return id;
+}
+
+// Prime `primeBlocks` silent blocks (the wet-fade 25 ms + mix 50 ms smoothers
+// settle within ~85 ms), then render `in` (mono, mirrored stereo) in
+// blockSize chunks; returns {left, right}. Mirrors render()'s partial-block
+// handling.
+std::pair<std::vector<float>, std::vector<float>> renderRig(
+    TONE3000Processor& proc, const std::vector<float>& in, int blockSize = 512,
+    int primeBlocks = 8) {
+  juce::AudioBuffer<float> buf(2, blockSize);
+  juce::MidiBuffer midi;
+  std::vector<float> l, r;
+  l.reserve(in.size());
+  r.reserve(in.size());
+  const int primeSamples = primeBlocks * blockSize;
+  for (int off = -primeSamples; off < static_cast<int>(in.size()); off += blockSize) {
+    buf.clear();
+    const size_t base = off >= 0 ? static_cast<size_t>(off) : 0;
+    const int n = off >= 0
+                      ? static_cast<int>(std::min<size_t>(blockSize, in.size() - base))
+                      : 0;
+    for (int i = 0; i < n; ++i) {
+      buf.setSample(0, i, in[base + static_cast<size_t>(i)]);
+      buf.setSample(1, i, in[base + static_cast<size_t>(i)]);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < n; ++i) {
+      l.push_back(buf.getSample(0, i));
+      r.push_back(buf.getSample(1, i));
+    }
+  }
+  return {l, r};
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -208,7 +389,7 @@ TEST(RetroReverbTest, AllProgramsBoundedFinite) {
 // P3: more decay = a longer, louder tail. The RMS of the tail further out is
 // higher for a longer decay.
 TEST(RetroReverbTest, DecayIncreasesTail) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   RetroReverb lo;
   lo.prepare(kFs);
   {
@@ -227,9 +408,9 @@ TEST(RetroReverbTest, DecayIncreasesTail) {
   }
   const auto outLo = render(lo, in);
   const auto outHi = render(hi, in);
-  // Measure the tail RMS well after the 16000-sample burst.
-  const float rmsLo = rms(outLo, 16000, 4096);
-  const float rmsHi = rms(outHi, 16000, 4096);
+  // Measure the tail RMS well after the burst.
+  const float rmsLo = rms(outLo, kBurstLen, 4096);
+  const float rmsHi = rms(outHi, kBurstLen, 4096);
   EXPECT_GT(rmsHi, rmsLo);
 }
 
@@ -240,7 +421,7 @@ TEST(RetroReverbTest, DecayIncreasesTail) {
 // not monotonic in the setting; the defensible property is that sweeping the
 // control measurably changes the response while staying bounded + finite.
 TEST(RetroReverbTest, PreDelayIsLive) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderPre = [&](double pre) {
     RetroReverb d;
     d.prepare(kFs);
@@ -259,15 +440,8 @@ TEST(RetroReverbTest, PreDelayIsLive) {
   for (float s : outB) EXPECT_TRUE(std::isfinite(s));
   // The control is live: the pre=1 response differs from pre=0 by a
   // non-trivial fraction of the response energy over the tail.
-  double diff = 0.0, base = 0.0;
-  for (size_t i = 16000; i < outA.size(); ++i) {
-    const double d = static_cast<double>(outA[i]) - outB[i];
-    diff += d * d;
-    base += static_cast<double>(outA[i]) * outA[i];
-  }
-  const double n = static_cast<double>(outA.size() - 16000);
-  const double diffRms = std::sqrt(diff / n);
-  const double baseRms = std::sqrt(base / n);
+  const double diffRms = tailDiffRms(outA, outB);
+  const double baseRms = tailRms(outA);
   std::cout << "  [pre-delay] baseRms=" << baseRms << " diffRms=" << diffRms << std::endl;
   EXPECT_GT(baseRms, 1e-5);
   EXPECT_GT(diffRms, 0.05 * baseRms) << "pre-delay=1 must measurably change the response";
@@ -276,7 +450,7 @@ TEST(RetroReverbTest, PreDelayIsLive) {
 // P5: the converter dirt (Damp) audibly changes the tail while keeping it
 // bounded: the dirt=1 render differs from dirt=0 and stays finite/bounded.
 TEST(RetroReverbTest, DampChangesTone) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderDirt = [&](double dirt) {
     RetroReverb d;
     d.prepare(kFs);
@@ -290,7 +464,7 @@ TEST(RetroReverbTest, DampChangesTone) {
   const auto outDirty = renderDirt(1.0);
   ASSERT_EQ(outClean.size(), outDirty.size());
   double diff = 0.0;
-  for (size_t i = 16000; i < outClean.size(); ++i)
+  for (size_t i = kBurstLen; i < outClean.size(); ++i)
     diff += std::abs(static_cast<double>(outClean[i]) - outDirty[i]);
   EXPECT_GT(diff, 1.0) << "dirt=1 must audibly change the tail";
   EXPECT_LT(peak(outDirty), 100.0f);
@@ -302,7 +476,7 @@ TEST(RetroReverbTest, DampChangesTone) {
 // program's decay measurably changes its response while keeping it bounded +
 // finite. (Before the control mapping, extended programs ignored every fader.)
 TEST(RetroReverbTest, XlDecayIsLive) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderXl = [&](double decay) {
     RetroReverb d;
     d.prepare(kFs);
@@ -318,15 +492,8 @@ TEST(RetroReverbTest, XlDecayIsLive) {
   EXPECT_LT(peak(outA), 100.0f);
   EXPECT_LT(peak(outB), 100.0f);
   for (float s : outB) EXPECT_TRUE(std::isfinite(s));
-  double diff = 0.0, base = 0.0;
-  for (size_t i = 16000; i < outA.size(); ++i) {
-    const double d = static_cast<double>(outA[i]) - outB[i];
-    diff += d * d;
-    base += static_cast<double>(outA[i]) * outA[i];
-  }
-  const double n = static_cast<double>(outA.size() - 16000);
-  const double diffRms = std::sqrt(diff / n);
-  const double baseRms = std::sqrt(base / n);
+  const double diffRms = tailDiffRms(outA, outB);
+  const double baseRms = tailRms(outA);
   std::cout << "  [xl-decay] baseRms=" << baseRms << " diffRms=" << diffRms << std::endl;
   EXPECT_GT(baseRms, 1e-5);
   EXPECT_GT(diffRms, 0.05 * baseRms) << "XL decay=0.9 must measurably change the response";
@@ -337,7 +504,7 @@ TEST(RetroReverbTest, XlDecayIsLive) {
 // modRate scales its rate. Both must be live (measurably change the response)
 // and stay bounded/finite (the modulator misbehaves past the safe 0.5x..2x band).
 TEST(RetroReverbTest, ModRateModDepthAreLive) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderMod = [&](double modRate, double modDepth) {
     RetroReverb d;
     d.prepare(kFs);
@@ -355,16 +522,8 @@ TEST(RetroReverbTest, ModRateModDepthAreLive) {
   ASSERT_EQ(outD01.size(), outD09.size());
   for (float s : outD09) EXPECT_TRUE(std::isfinite(s));
   for (float s : outR09) EXPECT_TRUE(std::isfinite(s));
-  auto diffRms = [](const std::vector<float>& a, const std::vector<float>& b) {
-    double diff = 0.0;
-    for (size_t i = 16000; i < a.size(); ++i) {
-      const double d = static_cast<double>(a[i]) - b[i];
-      diff += d * d;
-    }
-    return std::sqrt(diff / static_cast<double>(a.size() - 16000));
-  };
-  const double depthDiff = diffRms(outD01, outD09);
-  const double rateDiff = diffRms(outR01, outR09);
+  const double depthDiff = tailDiffRms(outD01, outD09);
+  const double rateDiff = tailDiffRms(outR01, outR09);
   std::cout << "  [xl-mod] depthDiffRms=" << depthDiff
             << " rateDiffRms=" << rateDiff << std::endl;
   EXPECT_GT(depthDiff, 1e-4) << "modDepth=0.9 must measurably change the response";
@@ -376,7 +535,7 @@ TEST(RetroReverbTest, ModRateModDepthAreLive) {
 // every program. The Rich Plate (mode 19, program 13) is bare; its mod
 // depth must now measurably change the response via the Plate (3) fallback.
 TEST(RetroReverbTest, BareProgramModIsLive) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderMod = [&](double modDepth) {
     RetroReverb d;
     d.prepare(kFs);
@@ -390,15 +549,7 @@ TEST(RetroReverbTest, BareProgramModIsLive) {
   const auto outD09 = renderMod(0.9);
   ASSERT_EQ(outD01.size(), outD09.size());
   for (float s : outD09) EXPECT_TRUE(std::isfinite(s));
-  auto diffRms = [](const std::vector<float>& a, const std::vector<float>& b) {
-    double diff = 0.0;
-    for (size_t i = 16000; i < a.size(); ++i) {
-      const double d = static_cast<double>(a[i]) - b[i];
-      diff += d * d;
-    }
-    return std::sqrt(diff / static_cast<double>(a.size() - 16000));
-  };
-  const double depthDiff = diffRms(outD01, outD09);
+  const double depthDiff = tailDiffRms(outD01, outD09);
   std::cout << "  [bare-mod] depthDiffRms=" << depthDiff << std::endl;
   EXPECT_GT(depthDiff, 1e-5) << "the bare Rich Plate's modDepth must change the response via the fallback";
 }
@@ -418,13 +569,17 @@ TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
   const double kFsT = 48000.0;
   const int mode = 19;  // Rich Plate (bare: uses the Plate (3) fallback mod)
   const double in[] = {0.0, 0.25, 0.5, 0.75, 1.0};
-  auto renderMod = [&](double modRate, double modDepth) -> double {
+  // Returns the peak and reports finiteness via `finiteOut` -- no sentinel:
+  // a -1.0 "non-finite" return would silently double as a legitimate
+  // (silent-but-finite) zero peak and conflate the two failure messages.
+  auto renderMod = [&](double modRate, double modDepth, bool& finiteOut) -> double {
     RetroReverb d; d.prepare((int)kFsT);
     RetroReverb::Params p; p.mode = mode;
     p.modRate = modRate; p.modDepth = modDepth;
     d.setParams(p);
     const int total = (int)(kFsT * 1.0);
     double peak = 0.0;
+    finiteOut = true;
     const int block = 512;
     juce::AudioBuffer<float> buf(1, block);
     for (int off = 0; off < total; off += block) {
@@ -435,18 +590,22 @@ TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
       d.process(buf);
       for (int i = 0; i < n; ++i) {
         const float v = buf.getSample(0, i);
-        if (!std::isfinite(v)) return -1.0;  // flag a non-finite sample
+        if (!std::isfinite(v)) { finiteOut = false; return 0.0; }
         peak = std::max(peak, (double)std::abs(v));
       }
     }
     return peak;
   };
   for (double r : in) for (double dp : in) {
-    const double peak = renderMod(r, dp);
+    bool finite = true;
+    const double peak = renderMod(r, dp, finite);
     std::cout << "  [mod-grid] rate=" << r << " depth=" << dp << " peak=" << peak << std::endl;
-    EXPECT_GT(peak, 0.0) << "the mod output must be finite (no runaway) at rate=" << r << " depth=" << dp;
+    EXPECT_TRUE(finite) << "the mod output must stay FINITE (no runaway) at rate=" << r << " depth=" << dp;
     // The peak must be bounded (a runaway would blow to a huge value).
     EXPECT_LT(peak, 10.0) << "the mod output must stay bounded at rate=" << r << " depth=" << dp;
+    // The excitation itself must come through (catches dead-modulation
+    // regressions that are finite but silent).
+    EXPECT_GT(peak, 0.0) << "the mod output must be non-silent at rate=" << r << " depth=" << dp;
   }
 }
 
@@ -499,7 +658,7 @@ TEST(RetroReverbTest, CalibrateReferencePresets) {
 }
 
 TEST(RetroReverbTest, XlFilterIsLive) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderFilter = [&](double treble, double mid) {
     RetroReverb d;
     d.prepare(kFs);
@@ -533,16 +692,8 @@ TEST(RetroReverbTest, XlFilterIsLive) {
   ASSERT_EQ(outT0.size(), outT1.size());
   for (float s : outT1) EXPECT_TRUE(std::isfinite(s));
   for (float s : outM1) EXPECT_TRUE(std::isfinite(s));
-  auto diffRms = [](const std::vector<float>& a, const std::vector<float>& b) {
-    double diff = 0.0;
-    for (size_t i = 16000; i < a.size(); ++i) {
-      const double d = static_cast<double>(a[i]) - b[i];
-      diff += d * d;
-    }
-    return std::sqrt(diff / static_cast<double>(a.size() - 16000));
-  };
-  const double trebleDiff = diffRms(outT0, outT1);
-  const double midDiff = diffRms(outM0, outM1);
+  const double trebleDiff = tailDiffRms(outT0, outT1);
+  const double midDiff = tailDiffRms(outM0, outM1);
   std::cout << "  [xl-filter] trebleDiffRms=" << trebleDiff
             << " midDiffRms=" << midDiff << std::endl;
   // mid (the presence shelf, cells 3+9) is live via the apply_static recompile.
@@ -553,18 +704,28 @@ TEST(RetroReverbTest, XlFilterIsLive) {
   // than treble=1 (bright).
   EXPECT_GT(trebleDiff, 1e-4) << "treble must measurably change the response";
   // crossover: a one-pole post high-pass that trims the low-end rumble.
-  // crossover=0 (bright, less rumble) must cut the tail harder than
-  // crossover=1 (full lows).
-  const double crossDiff = diffRms(outX0, outX1);
+  // crossover=0 ramps the cutoff to its 100 Hz maximum; crossover >= 0.5 (and
+  // so 1) is the neutral ~20 Hz corner. The RMS delta is small by construction
+  // (measured ~7e-6, printed below) -- a bare threshold on it sits within an
+  // order of magnitude of the effect itself, so the liveness assertion is an
+  // ORDERING one: the 60 Hz band (below both corners) must come out harder at
+  // crossover=1 (full lows) than at crossover=0 (rumble trimmed). The measured
+  // ratio is printed for the margin record.
+  const double crossDiff = tailDiffRms(outX0, outX1);
   std::cout << "  [xl-filter] crossDiffRms=" << crossDiff << std::endl;
-  // The crossover is a subtle one-pole low-end rumble trim on the tail - its
-  // effect is real (deterministic, ~7e-6 RMS with the loop-gain trim) but small,
-  // well below the treble/mid/bass filters. Assert it is live (non-zero) with a
-  // threshold matching its actual (small) effect, with margin.
+  const float lowX0 = dftAmp(outX0, 60.0f, kBurstLen);
+  const float lowX1 = dftAmp(outX1, 60.0f, kBurstLen);
+  std::cout << "  [xl-filter] low60Hz cross=0:" << lowX0 << " cross=1:" << lowX1
+            << " ratio=" << (lowX1 > 0.0f ? static_cast<double>(lowX0) / lowX1 : -1.0)
+            << std::endl;
+  EXPECT_LT(lowX0, lowX1)
+      << "crossover=0 (100 Hz HPF) must cut the 60 Hz band harder than crossover=1 (20 Hz)";
+  // The small-effect floor stays as well (measured ~7e-6; the 1e-6 threshold
+  // sits ~7x below it) -- the ordering assertion above is the robust half.
   EXPECT_GT(crossDiff, 1e-6) << "crossover must measurably change the response";
   // bass: a post low-shelf that boosts/cuts the low-end.
   // bass=1 (more rumble) must differ from bass=0 (tighter lows).
-  const double bassDiff = diffRms(outB0, outB1);
+  const double bassDiff = tailDiffRms(outB0, outB1);
   std::cout << "  [xl-filter] bassDiffRms=" << bassDiff << std::endl;
   EXPECT_GT(bassDiff, 1e-5) << "bass must measurably change the response";
 }
@@ -573,7 +734,7 @@ TEST(RetroReverbTest, XlFilterIsLive) {
 // 0.5 = the native image (the identity path, no M/S math at all), 1 = extended
 // (the side energy doubles, the mid is untouched).
 TEST(RetroReverbTest, WidthShapesTheStereoImage) {
-  const auto in = burstThenSilence(0.5f, 16000, 8192);
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderWidth = [&](double width) {
     RetroReverb d;
     d.prepare(kFs);
@@ -621,8 +782,14 @@ TEST(RetroReverbTest, ResetIsClean) {
   d.reset();
   const auto b = render(d, in);
   ASSERT_EQ(a.size(), b.size());
-  for (size_t i = 0; i < a.size(); ++i)
-    EXPECT_NEAR(a[i], b[i], 1e-4f) << "i=" << i;
+  // Bit-exact (was 1e-4 NEAR): reset() re-arms via the fresh path
+  // (engine_.activate + xl_.resetAll + clearWrapperState), so a post-reset
+  // render must reproduce the fresh-construct render sample-for-sample.
+  // Verified empirically for base and XL modes before tightening.
+  const auto d2 = diffRenders(a, b);
+  EXPECT_EQ(d2.mismatches, 0u)
+      << "post-reset render must be bit-identical to a fresh one (first mismatch i="
+      << d2.first << ", maxAbs=" << d2.maxAbs << ")";
 }
 
 // P7: modeName() returns a distinct, non-empty name for every program.
@@ -799,4 +966,792 @@ TEST(RetroReverbTest, FullProcessor_RetroReverbBlock_ProducesTail) {
       << "NO REVERB TAIL: the block dry-passes (missing prepare/dispatch)";
 
   proc.releaseResources();
+}
+
+// ===========================================================================
+// Audit-wave tests (fix-wave hardening): state round-trip, corner extremes,
+// long soak, block-size invariance, sample-rate re-prepare, the B1
+// oversampling island, the house mix taper, live fader moves, and bypass over
+// a live tail.
+// ===========================================================================
+
+// (a) Non-default mode + every fader survives getStateInformation ->
+// setStateInformation on a FRESH processor: the chain-state rows carry the
+// exact values back (this is what guards the retroReverbWidth persistence in
+// ProcessorState.cpp), AND the restored rig renders the same burst
+// bit-identically (the engine actually received the values, width included).
+TEST(RetroReverbTest, ParamsRoundTripThroughState) {
+  const std::vector<std::pair<std::string, double>> kSet = {
+      {"retroReverbMode", 19.0},       // XL: Rich Plate
+      {"retroReverbDecay", 0.83},
+      {"retroReverbPre", 0.31},
+      {"retroReverbDiffusion", 0.62},
+      {"retroReverbCrossover", 0.27},
+      {"retroReverbTreble", 0.71},
+      {"retroReverbMid", 0.44},
+      {"retroReverbBass", 0.58},
+      {"retroReverbModRate", 0.36},
+      {"retroReverbModDepth", 0.79},
+      {"retroReverbDirt", 0.18},
+      {"retroReverbWidth", 0.91},      // the fix-wave addition: must persist
+  };
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+
+  // The src rig applies params FADERS-FIRST, MODE-LAST. The XL engine's
+  // compiled-dynamics state is history-dependent (Native48::
+  // set_native_controls computes update_decay by comparing each raw cell
+  // against control_values_): incremental per-param setBlockParam calls
+  // (ProcessorChain.cpp:3754+, mode first) leave different dynamics state
+  // than the ONE bulk setParams a state restore performs (ProcessorState.cpp
+  // applyBlockSettings). This order-dependence is PRE-EXISTING, not from the
+  // fix wave: on HEAD the same single-shot-vs-incremental comparison yields
+  // 6281 sample mismatches (first=1862, maxAbs=0.0087) vs 6274 (first=1862,
+  // maxAbs=0.0239) on the current tree -- the wave only changed the deviation
+  // magnitude via the soft-clip loop perturbation. Applying the faders while
+  // mode is still 0 and switching mode LAST arms the XL engine exactly once
+  // with the final faders, which is bit-identical to the bulk path (measured:
+  // 0 mismatches engine-level; the full processor-level render below is the
+  // proof). The bit-identical render guard still does its job: a Width
+  // persistence failure would render the dst rig at the width=0.5 default and
+  // mismatch.
+  std::vector<std::pair<std::string, double>> kSetModeLast;
+  for (const auto& kv : kSet)
+    if (kv.first != "retroReverbMode") kSetModeLast.push_back(kv);
+  for (const auto& kv : kSet)
+    if (kv.first == "retroReverbMode") kSetModeLast.push_back(kv);
+
+  TONE3000Processor src;
+  const auto id = makeRig(src, kSetModeLast);
+
+  juce::MemoryBlock blob;
+  src.getStateInformation(blob);
+  ASSERT_GT(blob.getSize(), 0);
+
+  // HOST-ORDER restore: setStateInformation BEFORE prepareToPlay -- the
+  // startup contract the house restore tests pin (ChainLoadParamRestoreTest:
+  // "the same startup contract", zero setBlockParam after setState).
+  // prepareToPlay is what prepares the restored block (prepareChain ->
+  // prepareChainBlock -> retroReverb.prepare). A MID-PLAYBACK restore
+  // (prepareToPlay first) lands the fresh block through
+  // reconcileChainFromTree (ProcessorHistory.cpp:129), which never calls
+  // prepareChainBlock -- only addEffectBlock (ProcessorChain.cpp:450) and
+  // prepareToPlay (Processor.cpp:1055) do -- so the block renders unprepared.
+  // Measured on this rig: a mid-playback restore mismatches src by L=23528 /
+  // R=23453 samples (first=664, the first wet arrival; maxAbs=0.014/0.022),
+  // while mid-playback + a second prepareToPlay, and host-order, are BOTH
+  // bit-identical to src (0 mismatches). That unprepared mid-playback path is
+  // pre-existing house behaviour (untouched by the fix wave) -- reported as a
+  // follow-up, not fixed here.
+  TONE3000Processor dst;
+  dst.setPlayConfigDetails(2, 2, kFs, 512);
+  dst.setStateInformation(blob.getData(), static_cast<int>(blob.getSize()));
+  dst.prepareToPlay(kFs, 512);
+  if (auto* v = dst.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;  // the blob already carries gate=0; belt-and-braces
+
+  // Value round-trip: every one of the 12 comes back exactly.
+  const auto srcRow = chainBlockRow(src, id);
+  const auto dstRow = chainBlockRow(dst, id);
+  ASSERT_TRUE(static_cast<bool>(srcRow)) << "src chain row missing";
+  ASSERT_TRUE(static_cast<bool>(dstRow)) << "dst chain row missing";
+  for (const auto& [name, want] : kSet) {
+    const double got =
+        dstRow["params"][name.c_str()].toString().getDoubleValue();
+    EXPECT_DOUBLE_EQ(got, want) << name;
+  }
+
+  // Render round-trip: same excitation through both rigs must be
+  // bit-identical (same priming, same fresh-processor starting state).
+  const auto [srcL, srcR] = renderRig(src, in);
+  const auto [dstL, dstR] = renderRig(dst, in);
+  // Sanity: neither rig is silently dry -- the wet tail is present in BOTH
+  // (an unprepared/unrestored dst rig would render dry-only and slip past a
+  // src-only check).
+  EXPECT_GT(peak(srcL, static_cast<int>(kBurstLen)), 1e-4f);
+  EXPECT_GT(peak(dstL, static_cast<int>(kBurstLen)), 1e-4f);
+  const auto dL = diffRenders(srcL, dstL);
+  const auto dR = diffRenders(srcR, dstR);
+  EXPECT_EQ(dL.mismatches, 0u) << "left mismatch (first i=" << dL.first
+                               << ", maxAbs=" << dL.maxAbs << ")";
+  EXPECT_EQ(dR.mismatches, 0u) << "right mismatch (first i=" << dR.first
+                               << ", maxAbs=" << dR.maxAbs << ")";
+
+  src.releaseResources();
+  dst.releaseResources();
+}
+
+// (b) Corner extremes: every program x every fader at 0 and 1 individually +
+// the all-0 / all-1 vectors. Outputs stay finite and bounded (peak < 100).
+// The decay=0 corner must not RING: its tail must settle far below the burst
+// arrival level within 6 s (measured contract -- see checkDecayZero).
+//
+// Why not "decay=0 -> RMS < 1e-6" (the original audit text): decay=0 is the
+// engine's MINIMUM-decay setting, not a mute, and <1e-6 was never true --
+// measured on HEAD: mode 0 window RMS 0.0189 -> 0.0032 over 24.5 s
+// (bit-identical on the current tree), mode 6 -> 7.4e-6, mode 27 -> ~7e-6;
+// only loop-cap-below-1.0 programs (Rich Plate class) reach <1e-6. No shipped
+// test ever pinned decay=0 silence (HEAD's sweep checks finiteness only at
+// decay 0/0.5/1.0). The original window [256, 8448) also contained the
+// pre-delayed burst (max pre-delay 152 ms = 7296 samples). The decay law is
+// the stronger regression guard: a decay-0 corner that rings sustains or
+// grows, which last < first catches.
+TEST(RetroReverbTest, AllProgramsCornerExtremesBounded) {
+  const auto in = burstThenSilence(0.5f, 256, 8192);
+  auto check = [&](const std::string& what, const std::vector<float>& out) {
+    int nonFinite = 0;
+    for (float s : out)
+      if (!std::isfinite(s)) ++nonFinite;
+    EXPECT_EQ(nonFinite, 0) << what << " has non-finite samples";
+    const float pk = peak(out);
+    EXPECT_LT(pk, 100.0f) << what << " peak=" << pk << " (runaway?)";
+  };
+  // decay=0 contract -- MEASURED, not assumed. decay=0 is the MINIMUM-decay
+  // setting, not a mute: the loop still rings. On HEAD (before the fix wave)
+  // a per-fader decay=0 tail measured rms 0.0189 decaying to 0.0032 on mode
+  // 0, 0.0091 -> 7.4e-6 on mode 6, 0.0058 -> 4.5e-9 on mode 19, 0.0081 ->
+  // 7.8e-6 on mode 27 -- the original "< 1e-6 silent tail" claim was never
+  // true on HEAD either. Three measured phenomena (60 s renders of every
+  // failing corner) shape the contract:
+  //   * LATE ARRIVALS: mode 22 ("Chorus & Echo") keeps a fixed echo delay --
+  //     silent through 0.3 s, swelling to 7.3e-2 (-23 dBFS) at ~1 s and
+  //     collapsing to its floor by 1.05 s; mode 15 all-0 has a reflection
+  //     cluster at ~0.55 s (8.4e-4). Window pairs inside the first second
+  //     straddle these swells and fail on arrival, not ringing.
+  //   * NUMERICAL FLOORS: mode 20 all-0 settles to a flat 7-11e-6 and mode 22
+  //     to ~2e-5 (-88..-100 dBFS), sustained 60 s with NO growth -- the
+  //     feedback loop's quantization limit cycle at minimum decay, the same
+  //     physics as the mode-6 soak floor (8e-5) accepted there.
+  //   * EXACT SILENCE: mode 0/2 all-0 render exactly 0 (the all-zero fader
+  //     vector mutes those programs) -- "last < first" would be 0 < 0.
+  // Contract on a 6 s-tail render: first = the burst-arrival window
+  // [4096, 6144). If the corner arrived (first >= 1e-6), the tail must be
+  // BELOW that arrival at the last 2048 samples (late < first). If it never
+  // arrived (pre-arrival, dust or silent), late must still sit under the
+  // 1e-4 (-80 dBFS) cap. Any sustained or growing ring at an audible level
+  // fails one branch or the other; arrivals, swells and numerical floors
+  // pass. Measured margins: the tightest corners are mode 22 (decay=0
+  // late=4.0e-5, all-0 late=2.2e-5 vs the 1e-4 cap: 2.5x/4.6x -- its echo
+  // loop rings down slowly and the floor oscillates 1.5e-5..4e-5); every
+  // other cap-branch corner is >= 11x and every decay-branch corner >= 270x.
+  // Renders are bit-deterministic, so these margins are fixed, not flaky.
+  const auto inDecay = burstThenSilence(0.5f, 4096, 6 * kFs);
+  auto checkDecayZero = [&](const std::string& what, int m, bool allZero) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = m;
+    if (allZero) {
+      for (const auto& f : faders())
+        f.set(p, 0.0);
+    } else {
+      p.decay = 0.0;
+    }
+    d.setParams(p);
+    const auto out = render(d, inDecay);
+    check(what + " (decay0-long)", out);
+    const double first = rms(out, 4096, 2048);
+    const double late = rms(out, static_cast<int>(out.size()) - 2048, 2048);
+    std::cout << "  [corner-decay0] " << what << " first=" << first
+              << " late=" << late << std::endl;
+    if (first >= 1e-6)
+      EXPECT_LT(late, first)
+          << what << " decay=0 tail did not DECAY below its burst arrival"
+          << " (first=" << first << ", late=" << late << ") -- a ringing"
+          << " decay=0 corner is a real engine regression";
+    else
+      EXPECT_LT(late, 1e-4)
+          << what << " decay=0 corner never arrived but holds " << late
+          << " at ~6 s (>= 1e-4, -80 dBFS) -- a late-arriving ring";
+  };
+  for (int m = 0; m < RetroReverb::kNumModes; ++m) {
+    for (const auto& f : faders()) {
+      for (const double corner : {0.0, 1.0}) {
+        RetroReverb d;
+        d.prepare(kFs);
+        RetroReverb::Params p;
+        p.mode = m;
+        f.set(p, corner);
+        d.setParams(p);
+        const std::string what =
+            "mode=" + std::to_string(m) + " " + f.name + "=" + std::to_string(corner);
+        check(what, render(d, in));
+        if (std::strcmp(f.name, "decay") == 0 && corner == 0.0)
+          checkDecayZero(what, m, false);
+      }
+    }
+    for (const double corner : {0.0, 1.0}) {
+      RetroReverb d;
+      d.prepare(kFs);
+      RetroReverb::Params p;
+      p.mode = m;
+      for (const auto& f : faders())
+        f.set(p, corner);
+      d.setParams(p);
+      const std::string what =
+          "mode=" + std::to_string(m) + " all-" + std::to_string((int)corner);
+      check(what, render(d, in));
+      if (corner == 0.0)
+        checkDecayZero(what, m, true);
+    }
+  }
+}
+
+// (c) Long soak: the heaviest-corner programs at decay=1, dirt=1, modDepth=1,
+// width=1 rendered for >30 s past the burst. Everything stays finite,
+// bounded, and there is no sustained energy growth (consecutive 1-s window
+// RMS must not climb: every window stays within the mod-ripple tolerance of
+// the running maximum).
+TEST(RetroReverbTest, LongSoakStaysFinite) {
+  const int burst = kFs;          // 1 s excitation
+  const int soakSec = 30;         // >= 30 s of tail (task floor)
+  for (const int mode : {0, 6, 13, 19, 27}) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = mode;
+    p.decay = 1.0;
+    p.dirt = 1.0;
+    p.modDepth = 1.0;
+    p.width = 1.0;
+    d.setParams(p);
+    const auto in = burstThenSilence(0.5f, burst, soakSec * kFs);
+    const auto out = render(d, in);
+    ASSERT_EQ(out.size(), in.size());
+    int nonFinite = 0;
+    for (float s : out)
+      if (!std::isfinite(s)) ++nonFinite;
+    EXPECT_EQ(nonFinite, 0) << "mode=" << mode << " soak produced non-finite samples";
+    EXPECT_LT(peak(out), 100.0f) << "mode=" << mode << " soak runaway";
+    // Consecutive 1-s window RMS: bounded-growth contract. At this corner
+    // (decay=1, dirt=1) the deep tail is a LIMIT CYCLE, not silence: measured
+    // on HEAD it sits flat at ~8e-5 (-82 dBFS, mode 6); the current tree's
+    // soft-clip/float-tap loop perturbation (deviation budgets 1.94e-4 / 1e-4)
+    // turns that floor into a bounded beating that rises transiently to
+    // 1.08e-4 (window 28) and oscillates within 6.5e-5..9.8e-5 for 60 s --
+    // no runaway, and identical with modDepth=0, so not LFO-driven. The prior
+    // 5%-per-window cap failed on this measured beating. Two checks catch a
+    // real instability: (i) no window exceeds the RUNNING MAX by >1.25x
+    // (measured worst step 1.153x), and (ii) the last window stays within
+    // 2.0x of the first tail window (measured 1.30x) -- sustained exponential
+    // buildup violates (i) within a few windows and (ii) within ~4.
+    double prev = rms(out, burst, kFs);
+    const double first = prev;
+    double maxSoFar = prev;
+    for (int w = 1; w < soakSec; ++w) {
+      const double cur = rms(out, burst + w * kFs, kFs);
+      std::cout << "  [soak] mode=" << mode << " win=" << w << " rms=" << cur << std::endl;
+      EXPECT_LE(cur, maxSoFar * 1.25 + 1e-9)
+          << "mode=" << mode << " window " << w << " exceeded the running max "
+          << maxSoFar << " -> " << cur;
+      maxSoFar = std::max(maxSoFar, cur);
+      prev = cur;
+    }
+    EXPECT_LE(prev, first * 2.0 + 1e-9)
+        << "mode=" << mode << " net growth over the soak: last window " << prev
+        << " vs first " << first;
+    std::cout << "  [soak] mode=" << mode << " windowMax=" << maxSoFar << std::endl;
+  }
+}
+
+// (d) Block-size invariance. Base programs run a purely per-sample path (the
+// XL post-filter smoothing is `if (isXl)`-gated in RetroReverb::process), so
+// their render must be BIT-IDENTICAL across block sizes. XL programs hold the
+// smoothed post-filter coefficients for the whole call (k depends on
+// numSamples), so their render is NOT sample-invariant to block size -- the
+// ramp WALL-CLOCK time is ((1-k_B)^n = exp(-t/tau)); those are pinned finite/
+// bounded and their cross-size deltas printed for the record.
+TEST(RetroReverbTest, BlockSizeInvariance) {
+  const std::vector<int> sizes = {32, 128, 512, 2048, 4096};
+  const auto in = burstThenSilence(0.5f, 8192, 8192);
+  for (const int mode : {0, 5}) {
+    std::vector<std::vector<float>> refs;
+    for (const int s : sizes) {
+      RetroReverb d;
+      d.prepare(kFs);
+      RetroReverb::Params p;
+      p.mode = mode;
+      d.setParams(p);
+      refs.push_back(renderWithBlock(d, in, s));
+    }
+    for (size_t i = 1; i < refs.size(); ++i) {
+      const auto dd = diffRenders(refs[0], refs[i]);
+      EXPECT_EQ(dd.mismatches, 0u)
+          << "mode=" << mode << " block " << sizes[i]
+          << " must be bit-identical to block " << sizes[0]
+          << " (first i=" << dd.first << ", maxAbs=" << dd.maxAbs << ")";
+    }
+  }
+  for (const int mode : {19, 27}) {
+    std::vector<std::vector<float>> refs;
+    for (const int s : sizes) {
+      RetroReverb d;
+      d.prepare(kFs);
+      RetroReverb::Params p;
+      p.mode = mode;
+      d.setParams(p);
+      const auto out = renderWithBlock(d, in, s);
+      int nonFinite = 0;
+      for (float x : out)
+        if (!std::isfinite(x)) ++nonFinite;
+      EXPECT_EQ(nonFinite, 0) << "mode=" << mode << " block " << s << " non-finite";
+      EXPECT_LT(peak(out), 100.0f) << "mode=" << mode << " block " << s << " runaway";
+      EXPECT_GT(peak(out, 8192), 1e-4f) << "mode=" << mode << " block " << s << " tail dead";
+      refs.push_back(out);
+    }
+    for (size_t i = 1; i < refs.size(); ++i) {
+      const auto dd = diffRenders(refs[0], refs[i]);
+      std::cout << "  [bsi] XL mode=" << mode << " block " << sizes[i] << " vs "
+                << sizes[0] << ": mismatches=" << dd.mismatches << " maxAbs=" << dd.maxAbs
+                << " (time-based smoothing: wall-clock ramp invariant, not samples)"
+                << std::endl;
+    }
+  }
+}
+
+// (e) Sample-rate change re-prepares: one instance, re-prepare at each chain
+// rate. A non-multiple rate (44.1k chain) leaves the block dry; 48k and the
+// island multiples x2/x4 prepare and render a wet tail. NOTE: the audit text
+// expected 96k to be dry -- that pre-dates the B1 island fix; 96k/192k chain
+// rates now render through ChainOversampler (pinned by (f)).
+TEST(RetroReverbTest, SampleRateChangeReprepares) {
+  const auto in = burstThenSilence(0.5f, 4096, 8192);
+  RetroReverb d;
+
+  d.prepare(44100);
+  EXPECT_FALSE(d.ready()) << "a 44.1k chain rate is not an engine multiple";
+  const auto dryOut = render(d, in);
+  for (size_t i = 0; i < in.size(); ++i)
+    ASSERT_EQ(dryOut[i], in[i]) << "unprepared block must pass dry at i=" << i;
+
+  d.prepare(kFs);
+  ASSERT_TRUE(d.ready());
+  const auto out48 = render(d, in);
+  EXPECT_GT(peak(out48, 4096), 1e-4f) << "48k tail dead";
+
+  d.prepare(96000);  // x2 island
+  ASSERT_TRUE(d.ready()) << "96k chain = 48k x2 island";
+  const auto out96 = render(d, in);
+  EXPECT_GT(peak(out96, 4096), 1e-4f) << "96k island tail dead";
+  for (float s : out96) ASSERT_TRUE(std::isfinite(s));
+
+  d.prepare(192000);  // x4 island
+  ASSERT_TRUE(d.ready()) << "192k chain = 48k x4 island";
+  const auto out192 = render(d, in);
+  EXPECT_GT(peak(out192, 4096), 1e-4f) << "192k island tail dead";
+  for (float s : out192) ASSERT_TRUE(std::isfinite(s));
+}
+
+// (e2) Full-processor, non-48k HOST rate: the boundary resampler holds the
+// chain at 48k for ANY host rate, so the block stays prepared and the tail is
+// WET at 44.1k/96k hosts. (The audit's "non-48k -> dry" expectation applies
+// to the BLOCK level only -- a 44.1k CHAIN rate, pinned in (e).)
+TEST(RetroReverbTest, FullProcessorNon48kHostStillWet) {
+  for (const double hostRate : {44100.0, 96000.0}) {
+    TONE3000Processor proc;
+    makeRig(proc, {{"retroReverbDecay", 1.0}}, hostRate);
+    const auto in = burstThenSilence(0.5f, 4096, 16384);
+    const auto [l, r] = renderRig(proc, in, 512);
+    int nonFinite = 0;
+    for (float s : l)
+      if (!std::isfinite(s)) ++nonFinite;
+    EXPECT_EQ(nonFinite, 0) << "host " << hostRate << " non-finite";
+    EXPECT_GT(peak(l, 4096), 1e-4f) << "host " << hostRate << ": no wet tail";
+    proc.releaseResources();
+  }
+}
+
+// (f) Regression pin for the B1 island fix: a RetroReverb block prepared at a
+// chain-oversampling rate (48k x2 / x4) renders a real wet tail. Pre-fix, any
+// non-48k chain rate left the block unprepared -- the tail here would be
+// exactly zero.
+TEST(RetroReverbTest, OversamplingIslandWetTail) {
+  // Engine-level island path (prepare at 48k x {2,4,8}: decimate -> native
+  // 48k engine -> interpolate). Parity probe: feed the island its OWN base
+  // rate back via zero-order-hold (each 48k sample repeated f times); the
+  // half-band decimation cascade recovers the original excitation (images
+  // removed), so the engine tail energy must closely match the native-48k
+  // render. The wrapper worker measured +0.00 dB tail-RMS parity at
+  // x2/x4/x8; the pin below carries the measured margin.
+  const auto in = burstThenSilence(0.5f, 4096, 8192);
+  auto zoh = [](const std::vector<float>& v, int f) {
+    std::vector<float> o;
+    o.reserve(v.size() * static_cast<size_t>(f));
+    for (float s : v)
+      for (int j = 0; j < f; ++j)
+        o.push_back(s);
+    return o;
+  };
+  auto tailCheck = [&](const std::vector<float>& out, int from, int len,
+                       const std::string& what) {
+    int nonFinite = 0;
+    for (float s : out)
+      if (!std::isfinite(s)) ++nonFinite;
+    EXPECT_EQ(nonFinite, 0) << what << " non-finite";
+    EXPECT_LT(peak(out), 100.0f) << what << " runaway";
+    EXPECT_GT(peak(out, from), 1e-4f)
+        << what << ": island produced NO wet tail (B1 regression?)";
+  };
+  double refTail = 0.0;
+  {
+    RetroReverb d;
+    d.prepare(kFs);
+    ASSERT_TRUE(d.ready());
+    const auto out = render(d, in);
+    tailCheck(out, 4096, 8192, "factor=1");
+    refTail = rms(out, 4096, 8192);
+    ASSERT_GT(refTail, 1e-4);
+  }
+  for (const int factor : {2, 4, 8}) {
+    RetroReverb d;
+    d.prepare(static_cast<double>(kFs) * factor);
+    ASSERT_TRUE(d.ready()) << "factor=" << factor;
+    const auto out = render(d, zoh(in, factor));  // 12288*f is a multiple of kBlock and of the factor
+    tailCheck(out, 4096 * factor, 8192 * factor, "factor=" + std::to_string(factor));
+    const double tail = rms(out, 4096 * factor, 8192 * factor);
+    const double ratio = tail / refTail;
+    std::cout << "  [os-island] factor=" << factor << " tailRms=" << tail
+              << " refTailRms=" << refTail << " ratio=" << ratio
+              << " dB=" << (20.0 * std::log10(ratio)) << std::endl;
+    // Measured pin: x2=0.9963, x4=0.9956, x8=0.9942 (-0.05..-0.03 dB -- the
+    // decimate/interpolate cascade's passband ripple). 0.97/1.03 keeps ~5x
+    // margin on the worst measured deviation while still catching a real
+    // cascade or engine regression.
+    EXPECT_GT(ratio, 0.97)
+        << "factor=" << factor << " island tail energy collapsed vs 48k (ratio="
+        << ratio << ")";
+    EXPECT_LT(ratio, 1.03)
+        << "factor=" << factor << " island tail energy inflated vs 48k (ratio="
+        << ratio << ")";
+  }
+}
+
+// (f2) Chain-level cross-check: the same burst through the full processor at
+// osFactor 1 vs 2 vs 4 vs 8 produces tails of comparable energy (the boundary
+// resampler makes the excitation equivalent; resampling tolerance -- measured
+// margin documented at the threshold).
+TEST(RetroReverbTest, OversamplingChainMatchesBaseRate) {
+  const auto in = burstThenSilence(0.5f, 4096, 16384);
+  std::vector<double> tailRmsPerOs;
+  std::vector<std::vector<float>> tails;
+  std::vector<int> osValues;
+  for (const int os : {1, 2, 4, 8}) {
+    osValues.push_back(os);
+    TONE3000Processor proc;
+    makeRig(proc, {}, kFs, os);
+    const auto [l, r] = renderRig(proc, in, 512);
+    tails.push_back(l);
+    double acc = 0.0;
+    const size_t from = 4096;
+    for (size_t i = from; i < l.size(); ++i) {
+      const double x = static_cast<double>(l[i]);
+      acc += x * x;
+    }
+    tailRmsPerOs.push_back(std::sqrt(acc / static_cast<double>(l.size() - from)));
+    std::cout << "  [os-chain] osFactor=" << os << " tailRms=" << tailRmsPerOs.back()
+              << std::endl;
+    proc.releaseResources();
+  }
+  for (const auto& t : tails) {
+    const size_t from = 4096;
+    for (size_t i = from; i < t.size(); ++i) ASSERT_TRUE(std::isfinite(t[i]));
+  }
+  // Resampling changes the tail sample-by-sample (filters see a different
+  // rate domain) but the ENERGY must match within the measured tolerance.
+  const double base = tailRmsPerOs[0];
+  EXPECT_GT(base, 5e-4) << "base-rate tail dead";
+  for (size_t i = 1; i < tailRmsPerOs.size(); ++i) {
+    const double ratio = tailRmsPerOs[i] / base;
+    std::cout << "  [os-chain] ratio os=" << osValues[i] << " = " << ratio << std::endl;
+    // Measured pin: os2=1.0004, os4=1.0011, os8=1.0016 (<= +0.16%). The chain
+    // boundary resamplers are near-transparent at the island path's rates, so
+    // 0.98/1.02 carries ~12x margin on the worst measured deviation.
+    EXPECT_GT(ratio, 0.98)
+        << "osFactor tail energy collapsed vs base (ratio=" << ratio << ")";
+    EXPECT_LT(ratio, 1.02) << "osFactor tail energy inflated vs base (ratio=" << ratio << ")";
+  }
+}
+
+// (g) The house mix taper is SQUARE: out = dry*(1-m) + wet*m with m = mix^2
+// (Processor.cpp processBlock, PLT face v2). mix=0 is the house dry contract:
+// bit-identical to the same processor with NO effect blocks. The taper law
+// holds to 1e-5 against the two endpoint renders.
+TEST(RetroReverbTest, MixTaperSquareLaw) {
+  const auto in = burstThenSilence(0.5f, 8192, 8192);
+  // 128 prime blocks (1.37 s) fully settle the 50 ms mix smoother
+  // (e^-27 ~ 2e-12 residual) so every render starts its ramp from rest.
+  auto renderAtMix = [&](double v) {
+    TONE3000Processor proc;
+    makeRig(proc, {{"mix", v}});
+    auto [l, r] = renderRig(proc, in, 512, 128);
+    proc.releaseResources();
+    return l;
+  };
+  const auto out0 = renderAtMix(0.0);
+  const auto out1 = renderAtMix(1.0);
+  ASSERT_EQ(out0.size(), in.size());
+  ASSERT_EQ(out1.size(), in.size());
+  // mix=0: EXACT house dry. The chain always runs a 5 Hz first-order DC
+  // blocker post-chain (Processor.cpp: makeFirstOrderHighPass(sampleRate, 5),
+  // dcBlocker.process every callback), so the mix=0 output is DCblocked(input)
+  // and can NEVER be bit-identical to the raw input (measured: maxAbs 0.0064
+  // on this burst = the -LP(in) component; std ~= amp*sqrt((1-a)/(1+a)) ~=
+  // 0.005 for a = exp(-2pi*5/48000)). The contract the house guarantees -- and
+  // what this test pins -- is that the BLOCK contributes nothing at mix=0: the
+  // render is bit-identical to the same processor with no effect blocks
+  // (measured: 0 mismatches over 16384 samples).
+  std::vector<float> bare;
+  {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, 512);
+    proc.prepareToPlay(kFs, 512);
+    if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+      *v = 0.0f;
+    auto [l, r] = renderRig(proc, in, 512, 128);
+    bare = l;
+    proc.releaseResources();
+  }
+  const auto dBare = diffRenders(out0, bare);
+  EXPECT_EQ(dBare.mismatches, 0u)
+      << "mix=0 must be bit-identical to the no-block house dry path (first i="
+      << dBare.first << ", maxAbs=" << dBare.maxAbs << ")";
+  EXPECT_GT(peak(out1), 0.01f) << "mix=1 render is silent (wet path dead?)";
+  for (const double v : {0.25, 0.5}) {
+    const auto outV = renderAtMix(v);
+    const double m = v * v;  // square taper
+    double maxErr = 0.0;
+    for (size_t i = 0; i < in.size(); ++i) {
+      const double expected =
+          static_cast<double>(out0[i]) * (1.0 - m) + static_cast<double>(out1[i]) * m;
+      maxErr = std::max(maxErr, std::abs(static_cast<double>(outV[i]) - expected));
+    }
+    std::cout << "  [mix-taper] v=" << v << " m=" << m << " maxErr=" << maxErr << std::endl;
+    EXPECT_LT(maxErr, 1e-5) << "mix=" << v << " deviates from the square taper law";
+  }
+}
+
+// (h) Live fader moves mid-tail: each fader is stepped from its default to
+// 1.0 across consecutive blocks while the tail rings. Output stays finite,
+// bounded, and the per-sample jump stays within the click guard (a bounded
+// multiple of the held-fader baseline plus a small absolute allowance).
+TEST(RetroReverbTest, LiveParamSweepDuringTail) {
+  const int block = 512;
+  const int burstBlocks = 16, stepBlocks = 16, quietBlocks = 16;
+  for (const int mode : {0, 19}) {
+    for (const auto& f : faders()) {
+      // Baseline: the fader HELD at its default through the same tail.
+      auto renderSweep = [&](bool step) {
+        RetroReverb d;
+        d.prepare(kFs);
+        RetroReverb::Params p;
+        p.mode = mode;
+        d.setParams(p);
+        const auto in =
+            burstThenSilence(0.5f, burstBlocks * block, (stepBlocks + quietBlocks) * block);
+        juce::AudioBuffer<float> buf(2, block);
+        std::vector<float> out;
+        out.reserve(in.size());
+        size_t si = 0;
+        for (int b = 0; b < burstBlocks + stepBlocks + quietBlocks; ++b) {
+          RetroReverb::Params q = p;
+          if (step && b >= burstBlocks && b < burstBlocks + stepBlocks) {
+            const double frac =
+                (b - burstBlocks + 1) / static_cast<double>(stepBlocks);
+            f.set(q, f.def + (1.0 - f.def) * frac);
+          }
+          d.setParams(q);
+          const int n = block;
+          buf.clear();
+          for (int i = 0; i < n; ++i) {
+            const float s = in[si + static_cast<size_t>(i)];
+            buf.setSample(0, i, s);
+            buf.setSample(1, i, s);
+          }
+          si += static_cast<size_t>(n);
+          d.process(buf);
+          for (int i = 0; i < n; ++i)
+            out.push_back(buf.getSample(0, i));
+        }
+        return out;
+      };
+      auto metrics = [](const std::vector<float>& v) {
+        int nonFinite = 0;
+        for (float s : v)
+          if (!std::isfinite(s)) ++nonFinite;
+        double maxDelta = 0.0;
+        for (size_t i = 1; i < v.size(); ++i)
+          maxDelta = std::max(maxDelta, (double)std::abs(v[i] - v[i - 1]));
+        return std::tuple<int, float, double>(nonFinite, peak(v), maxDelta);
+      };
+      const auto held = metrics(renderSweep(false));
+      const auto swept = metrics(renderSweep(true));
+      const std::string what = "mode=" + std::to_string(mode) + " " + f.name;
+      EXPECT_EQ(std::get<0>(swept), 0) << what << " live sweep non-finite";
+      EXPECT_LT(std::get<1>(swept), 100.0f) << what << " live sweep runaway";
+      std::cout << "  [live-sweep] " << what << " heldDelta=" << std::get<2>(held)
+                << " sweptDelta=" << std::get<2>(swept)
+                << " ratio=" << (std::get<2>(held) > 0 ? std::get<2>(swept) / std::get<2>(held) : -1.0)
+                << std::endl;
+      // Click guard: a stepped fader may not jump further per sample than a
+      // bounded multiple of the held-fader baseline motion + small absolute.
+      EXPECT_LE(std::get<2>(swept), 3.0 * std::get<2>(held) + 0.05)
+          << what << " live sweep produced a click (delta jump)";
+    }
+  }
+}
+
+// (j) Bypass over a live tail. House contract: bypassing fades the wet out
+// over kWetFadeSeconds (25 ms), then the block is skipped entirely (its input
+// passes through exactly); the processor's always-on 5 Hz DC blocker rings out
+// the state the live tail left in it -- a bounded, geometrically decaying
+// residual, not exact silence. Re-enabling resumes the frozen engine tail.
+// (There is no per-block mute parameter for RetroReverb -- mute-splice is a
+// structural op -- so this pins the "enabled" bypass path.)
+TEST(RetroReverbTest, BypassMutesLiveTail) {
+  const int block = 512;
+  const int burstBlocks = 8;
+  const int preBypassBlocks = 133;  // ~1.4 s of live tail before bypass
+  const int bypassBlocks = 24;      // bypassed window (25 ms fade + exact dry)
+  const int rewetBlocks = 32;       // re-enabled, frozen tail resumes
+  const int totalBlocks = burstBlocks + preBypassBlocks + bypassBlocks + rewetBlocks;
+  const int bypassAt = (burstBlocks + preBypassBlocks) * block;  // sample index
+  const int dryFrom = bypassAt + 8 * block;   // fade done by 2.4 blocks; margin
+  const int dryMid = bypassAt + 16 * block;   // ring-out halves split here
+  const int dryTo = bypassAt + bypassBlocks * block;
+  const int rewetAt = bypassAt + bypassBlocks * block;
+  const int wetFrom = rewetAt + 8 * block;
+
+  TONE3000Processor proc;
+  const auto id = makeRig(proc, {{"retroReverbDecay", 1.0}});
+  const auto in = burstThenSilence(0.5f, burstBlocks * block,
+                                   (totalBlocks - burstBlocks) * block);
+  juce::AudioBuffer<float> buf(2, block);
+  juce::MidiBuffer midi;
+  double tailPeak = 0.0, fadePeak = 0.0, bypassLatePeak = 0.0, bypassLatePeak2 = 0.0,
+        rewetRms = 0.0;
+  size_t rewetCount = 0;
+  int nonFinite = 0;
+  size_t si = 0;
+  for (int b = 0; b < totalBlocks; ++b) {
+    if (b * block == bypassAt)
+      EXPECT_TRUE(proc.setBlockParam(id, "enabled", 0.0)) << "bypass write failed";
+    if (b * block == rewetAt)
+      EXPECT_TRUE(proc.setBlockParam(id, "enabled", 1.0)) << "rewet write failed";
+    buf.clear();
+    for (int i = 0; i < block; ++i)
+      buf.setSample(0, i, in[si + i]), buf.setSample(1, i, in[si + i]);
+    si += static_cast<size_t>(block);
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < block; ++i) {
+      const float s = buf.getSample(0, i);
+      if (!std::isfinite(s)) ++nonFinite;
+      const int at = b * block + i;
+      if (at >= burstBlocks * block && at < bypassAt)
+        tailPeak = std::max(tailPeak, (double)std::abs(s));
+      if (at >= bypassAt && at < bypassAt + 4 * block)
+        fadePeak = std::max(fadePeak, (double)std::abs(s));
+      if (at >= dryFrom && at < dryTo)
+        bypassLatePeak = std::max(bypassLatePeak, (double)std::abs(s));
+      if (at >= dryMid && at < dryTo)
+        bypassLatePeak2 = std::max(bypassLatePeak2, (double)std::abs(s));
+      if (at >= wetFrom) {
+        rewetRms += (double)s * s;
+        ++rewetCount;
+      }
+    }
+  }
+  rewetRms = rewetCount ? std::sqrt(rewetRms / static_cast<double>(rewetCount)) : 0.0;
+  std::cout << "  [bypass] tailPeak=" << tailPeak << " fadePeak=" << fadePeak
+            << " bypassLatePeak=" << bypassLatePeak << " bypassLatePeak2="
+            << bypassLatePeak2 << " rewetRms=" << rewetRms << std::endl;
+  EXPECT_EQ(nonFinite, 0) << "bypass cycle produced non-finite samples";
+  EXPECT_GT(tailPeak, 1e-4) << "tail was dead before the bypass";
+  EXPECT_GT(fadePeak, 1e-4) << "bypass mid-fade must still carry wet audio";
+  // After the fade the block contributes exactly zero (wetSilent skip), but
+  // the post-chain 5 Hz DC blocker rings out the tail state it accumulated:
+  // measured per-512-block peaks decay geometrically 1.2e-3 -> 6.2e-8 across
+  // the bypass window (ratio 0.72/block = the 5 Hz law, tau ~32 ms), leaving
+  // 9.47e-6 in the late window -- >10x below the 1e-4 floor pinned here.
+  EXPECT_LT(bypassLatePeak, 1e-4)
+      << "after the 25 ms wet fade the residual must be the bounded DC-blocker "
+         "ring-out (measured 9.47e-6), got "
+      << bypassLatePeak;
+  // The ring-out must DECAY: the second half of the late window is strictly
+  // quieter than the first (measured 1.27e-6 vs 9.47e-6 peak -- a sustained
+  // residual would mean the block itself is leaking, not the blocker).
+  EXPECT_LT(bypassLatePeak2, bypassLatePeak * 0.5)
+      << "bypass residual did not decay (half1=" << bypassLatePeak
+      << ", half2=" << bypassLatePeak2 << ")";
+  EXPECT_GT(rewetRms, 1e-5)
+      << "re-enabling must resume the frozen engine tail (got silence)";
+  proc.releaseResources();
+}
+
+// (i) Per-program fader liveness across the 22 XL programs (modes 6..27).
+// The all_params_sweep kindTable still sweeps only modes 0..5 (modeCount 6) --
+// raising it to 28 would multiply the aggregate test ~4.7x and blow the ~30 s
+// single-test house cap (the RackReverb precedent split 21 modes into per-mode
+// TESTs for exactly that reason), so this dedicated test carries the XL-mode
+// liveness contract. Two faders, two wirings, both pinned by measurement:
+//
+// TREBLE rides the wrapper's XL post-filter LPF -- wired on EVERY extended
+// program (RetroReVerb.cpp process(): the isXl branch) -- but it is a CUT
+// control with a step at 0.5: treble >= 0.5 -> 20 kHz (no filtering), the
+// lower half ramps log-wise to a 3 kHz floor. The default (0.5) and 1.0 are
+// therefore bit-identical (measured tailDiffRms=0 on all 22 modes), so the
+// liveness probe straddles the step: 0.0 (darkest) vs 1.0 (transparent).
+//
+// MODDEPTH feeds the engine modulator -- xl_engine_set.hpp setControlsImpl
+// calls set_modulation only when count>0 && rate_tenths>1. Measured live on
+// modes 6..25 (tailDiffRms 0.0003..0.059). Modes 26/27 -- "Plate / Plate" and
+// "Plate / Hall", the bank-5 combination programs (graph_list.inc) -- wire no
+// usable modulator: modDepth def-vs-1 renders bit-identical (tailDiffRms
+// exactly 0) -- the fader is physically disconnected there. This test pins
+// that measured reality; if a future bank wires modulation into those
+// programs, this audit table must be revisited.
+TEST(RetroReverbTest, XlProgramFadersLiveAllPrograms) {
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+  const auto findFader = [](const char* name) -> const Fader* {
+    for (const auto& f : faders())
+      if (std::strcmp(f.name, name) == 0) return &f;
+    return nullptr;
+  };
+  for (int m = 6; m < RetroReverb::kNumModes; ++m) {
+    auto renderWith = [&](const Fader& f, double v) {
+      RetroReverb d;
+      d.prepare(kFs);
+      RetroReverb::Params p;
+      p.mode = m;
+      f.set(p, v);
+      d.setParams(p);
+      return render(d, in);
+    };
+
+    // Treble: straddle the 0.5 step (0.0 = 3 kHz cut vs 1.0 = transparent).
+    const Fader* treble = findFader("treble");
+    ASSERT_TRUE(treble != nullptr) << "faders() lost treble";
+    const double tDiff =
+        tailDiffRms(renderWith(*treble, 0.0), renderWith(*treble, 1.0));
+    std::cout << "  [xl-live] mode=" << m << " treble 0-vs-1 tailDiffRms="
+              << tDiff << std::endl;
+    EXPECT_GT(tDiff, 1e-5)
+        << "mode=" << m << " treble is inert across the full cut range"
+        << " (tailDiffRms=" << tDiff << ")";
+
+    // modDepth: def vs 1.0 where the bank wires a modulator (modes 6..25);
+    // pinned disconnected (bit-identical) on the two combination programs.
+    const Fader* mod = findFader("modDepth");
+    ASSERT_TRUE(mod != nullptr) << "faders() lost modDepth";
+    const double mDiff =
+        tailDiffRms(renderWith(*mod, mod->def), renderWith(*mod, 1.0));
+    std::cout << "  [xl-live] mode=" << m << " modDepth def-vs-1 tailDiffRms="
+              << mDiff << std::endl;
+    if (m <= 25)
+      EXPECT_GT(mDiff, 1e-5)
+          << "mode=" << m << " modDepth is inert on this XL program"
+          << " (tailDiffRms=" << mDiff << ")";
+    else
+      EXPECT_EQ(mDiff, 0.0)
+          << "mode=" << m << " modDepth became live on a program measured"
+          << " disconnected - bank changed; revisit this audit";
+  }
 }

@@ -135,6 +135,10 @@ struct ProgramData {
             for(const auto& value:page.values[slot]) if(value.back()) return false;
         }
         return dynamics.valid() && controls.valid(rows) && modulation.valid(rows) && initial_modulation.valid() && diffusion.valid(rows) &&
+            // Feedback indices are min(limit-1, raw>>3) <= 63 for the shipped
+            // bank (max 32); capping the limit keeps DiffusionProfile::apply's
+            // unsigned value*2 product clear of any uint8 wrap by construction.
+            controls.feedback_limit<=64 &&
             chorus<32 && diffusion_index<64 && diffusion.half_scale && !diffusion.separate_stop;
     }
     template<Graph graph> typename Network<graph>::Settings settings() const noexcept {

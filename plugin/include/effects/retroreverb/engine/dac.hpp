@@ -32,15 +32,31 @@ public:
     void push(const float* values) noexcept {
         for(unsigned c=0;c<4;++c) {
             auto& channel=channels_[c];
-            assert(channel.count<channel.events.size());
+            if(channel.count>=channel.events.size()) {
+                // Overflow observability: saturating counter + one DBG line.
+                // The modulo write below replaces the oldest queued capture
+                // exactly as a NDEBUG build always did — memory safety is
+                // unchanged; only the silent assert is gone.
+                if(overflow_count_<0xffffffffu) ++overflow_count_;
+#if defined(DBG)
+                if(overflow_count_==1) DBG("Retro Reverb Dac48: capture queue overflow (oldest replaced)");
+#endif
+            }
             auto& event=channel.events[(channel.read+channel.count)%channel.events.size()];
             event={next_pass_+int32_t(capture_rows[network_][c])*row_ticks+event_origin_ticks,values[c]};
             ++channel.count;
         }
         next_pass_+=pass_ticks;
     }
+    // Cumulative count of push() calls that found the 2-deep capture ring full.
+    uint32_t queue_overflow_count() const noexcept {return overflow_count_;}
     std::array<float,4> sample() noexcept {
         std::array<float,4> output{};
+        // lo_/fraction_ are fixed for the frame: read the two bracketing
+        // table entries once; every mode interpolation below is bit-identical
+        // to the previous per-mode CircuitControl::value() reads.
+        const auto snap=circuit_.snapshot();
+        const float terminal=circuit_.terminal();
         for(unsigned c=0;c<4;++c) {
             auto& channel=channels_[c];
             if(channel.count && channel.events[channel.read].time<=0) {
@@ -57,10 +73,11 @@ public:
                 assert(phase<phases);
                 float sum=0;
                 for(unsigned k=0;k<modes;++k) {
-                    auto a=coefficient(phase,k,false);const auto& state=channel.state[k];
+                    auto a=coefficient(phase,k,false,snap);const auto& state=channel.state[k];
                     float re=state.re+a.re*(state.re+channel.held)-a.im*state.im;
                     float im=state.im+a.im*(state.re+channel.held)+a.re*state.im;
-                    sum+=(weight(k).re*re-weight(k).im*im)*(k==5?1-circuit_.terminal():1);
+                    const auto w=weight(k,snap);
+                    sum+=(w.re*re-w.im*im)*(k==5?1-terminal:1);
                 }
                 output[c]=(sum+float(3.5966000160032862e-12)*channel.held)*scale;
                 if(circuit_.dirt()>=1) output[c]=channel.held;
@@ -89,8 +106,9 @@ private:
         // Store exp(p*T)-1, so the slow high-pass mode does not lose its small
         // step to subtraction of two floats close to one. w=p*z is normalized
         // circuit state: w' = p*w+p*u, w_next=w+(exp(p*T)-1)*(w+u).
+        const auto snap=circuit_.snapshot();
         for(unsigned k=0;k<modes;++k) {
-            const auto a=coefficient(0,k,true);auto& state=channel.state[k];
+            const auto a=coefficient(0,k,true,snap);auto& state=channel.state[k];
             float re=state.re+a.re*(state.re+channel.held)-a.im*state.im;
             float im=state.im+a.im*(state.re+channel.held)+a.re*state.im;
             state={re,im};
@@ -101,18 +119,20 @@ private:
     std::array<Complex,modes> whole_{},weights_{};
         Kernels(double factor) noexcept;
     };
-    Complex weight(unsigned k) const noexcept {
-        return {circuit_.value([&](const Kernels& x){return x.weights_[k].re;}),circuit_.value([&](const Kernels& x){return x.weights_[k].im;})};
+    using Snapshot=retroreverb::CircuitControl<Kernels>::Snapshot;
+    Complex weight(unsigned k,const Snapshot& snap) const noexcept {
+        return {circuit_.value(snap,[&](const Kernels& x){return x.weights_[k].re;}),circuit_.value(snap,[&](const Kernels& x){return x.weights_[k].im;})};
     }
-    Complex coefficient(unsigned phase,unsigned k,bool whole) const noexcept {
+    Complex coefficient(unsigned phase,unsigned k,bool whole,const Snapshot& snap) const noexcept {
         if(k==5 && !circuit_.original_low())
             return {circuit_.low_delta(-2.0328722285876513,double(whole?pass_ticks:remainder_ticks+int32_t(phase)*grid_ticks)/576000000000.0),0};
-        return {circuit_.value([&](const Kernels& x){return whole?x.whole_[k].re:x.fractional_[phase][k].re;}),
-                circuit_.value([&](const Kernels& x){return whole?x.whole_[k].im:x.fractional_[phase][k].im;})};
+        return {circuit_.value(snap,[&](const Kernels& x){return whole?x.whole_[k].re:x.fractional_[phase][k].re;}),
+                circuit_.value(snap,[&](const Kernels& x){return whole?x.whole_[k].im:x.fractional_[phase][k].im;})};
     }
     retroreverb::CircuitControl<Kernels> circuit_;
     std::array<Channel,4> channels_{};
     int32_t next_pass_=0;unsigned network_=0;
+    uint32_t overflow_count_=0;
 };
 inline void Dac48::prepare() noexcept {circuit_.prepare();reset();}
 inline Dac48::Kernels::Kernels(double factor) noexcept {

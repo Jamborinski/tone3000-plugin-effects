@@ -805,10 +805,9 @@ struct ChainBlock {
     //  tone, level}.
     return {overdriveMode, overdriveDrive, overdriveTone, overdriveLevel};
   }
-  // RetroReverb (EffectKind::RetroReverb): the 6-program modelled retro reverb
+  // RetroReverb (EffectKind::RetroReverb): the 28-program modelled retro reverb
   // (see RetroReverb.h). All params normalised 0..1 except mode.
-  // ORDER MUST MATCH RetroReverb::Params (positional).
-  int retroReverbMode = 0;          // 0..5 (RetroReverb::kNumModes)
+  int retroReverbMode = 0;          // 0..27 (RetroReverb::kNumModes)
   double retroReverbDecay = 0.5;    // 0..1 (tail length / depth)
   double retroReverbPre = 0.2;      // 0..1 (pre-delay within the program's span)
   double retroReverbDiffusion = 0.15; // 0..1 (diffusion density)
@@ -821,11 +820,23 @@ struct ChainBlock {
   double retroReverbDirt = 0.0;     // 0..1 (output dirt / darkening)
   double retroReverbWidth = 0.5;    // 0..1 (M/S width: 0=mono, 0.5=unity, 1=extended)
   RetroReverb::Params retroReverbParams() const {
-    // ORDER MUST MATCH RetroReverb::Params exactly (positional): {mode, decay,
-    //  pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, dirt, width}.
-    return {retroReverbMode, retroReverbDecay, retroReverbPre, retroReverbDiffusion,
-            retroReverbCrossover, retroReverbTreble, retroReverbMid, retroReverbBass,
-            retroReverbModRate, retroReverbModDepth, retroReverbDirt, retroReverbWidth};
+    // Designated initializers bind by NAME, not position: a field added or
+    // reordered in RetroReverb::Params cannot silently swap values here (the
+    // positional-aggregate hazard that swapped rack-reverb's dark/bits pair).
+    // A renamed/removed field fails to compile.
+    return RetroReverb::Params{
+        .mode = retroReverbMode,
+        .decay = retroReverbDecay,
+        .pre = retroReverbPre,
+        .diffusion = retroReverbDiffusion,
+        .crossover = retroReverbCrossover,
+        .treble = retroReverbTreble,
+        .mid = retroReverbMid,
+        .bass = retroReverbBass,
+        .modRate = retroReverbModRate,
+        .modDepth = retroReverbModDepth,
+        .dirt = retroReverbDirt,
+        .width = retroReverbWidth};
   }
   // StudioCompressor (EffectKind::StudioCompressor): the 8-character studio
   // compressor (see effects/studiocompressor/StudioCompressor.h). All params

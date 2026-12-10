@@ -6,6 +6,12 @@ namespace retroreverb::xl {
 // Latest coherent logical snapshot. Requests do not modify the active values
 // used by an in-flight controller/compiler. The enclosing reconciliation clock
 // owns the commit boundary and all state/coefficient work.
+//
+// THREADING: UNSYNCHRONIZED. No mutex/atomic state; safety relies on the host
+// processor holding chainMutex on BOTH paths — set (setBlockParam,
+// ProcessorChain.cpp:3490-3493, juce::ScopedLock) and process
+// (Processor.cpp:2481-2496, ScopedTryLock with blocking fallback). Do not
+// reuse this queue where a set can race a process.
 class ParameterQueueXL {
 public:
     using Values=std::array<uint8_t,48>;

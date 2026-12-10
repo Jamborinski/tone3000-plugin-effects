@@ -1,11 +1,34 @@
 #include "RetroReverb.h"
+#include "RRDenormals.hpp"
 
-#include <algorithm>
 #include <memory>
 
 #include "juce_core/zip/juce_zlib.h"
 
 namespace {
+// Smoothing time constant for the XL post-filter coefficients (seconds).
+// The ramp used to be a flat 10% per process() call, which made the ramp
+// 32x faster in wall-clock between 64- and 2048-sample blocks (IMP-4). The
+// per-block coefficient is now derived from the block duration against this
+// tau, so the ramp time is block-size independent (63% in ~150 ms, ~95% in
+// ~450 ms - the same order as the old 512-sample-block behaviour).
+constexpr float kSmoothTauSeconds = 0.15f;
+
+// Output headroom stage (B2): the XL programs' post-engine wet_gain trims
+// (rich_plate 2.0, multiband_delay 1.37, chamber 1.29, small_room 1.18 in
+// xl/concert48.hpp) legitimately push hot tails past +-1.0, and the old hard
+// clamp(+-1.0) turned those into hard clips. Linear (bit-identical to the old
+// clamp, which was identity there) up to +-1.0, then a C1-continuous tanh
+// knee (slope 1 at the join) asymptoting to +-1.5 - the StudioReverb
+// bounded-ceiling precedent - so a modulator runaway still has a hard bound.
+// Post-engine only: the engine and its in-loop levelFol/loop-cap trims are
+// untouched (two-trim law: wet gain never touches loop gain).
+inline float saturateWet(float x) {
+  const float ax = std::fabs(x);
+  if (ax <= 1.0f) return x;
+  return std::copysign(1.0f + 0.5f * std::tanh((ax - 1.0f) * 2.0f), x);
+}
+
 // The prepared bank is loaded once and shared by every block instance.
 // Heap-allocated on purpose: the Bank structs carry non-zero default member
 // initializers (magic strings, cell defaults), so a function-local static
@@ -52,18 +75,63 @@ const char* RetroReverb::modeName(int index) {
   return retroreverb::program_names[retroreverb::program_count - 1];
 }
 
-void RetroReverb::prepare(double sampleRate) {
+void RetroReverb::prepare(double sampleRate, int maxBlockFrames) {
   prepared_ = false;
-  // The engine runs at its native 48 kHz (the house 48k chain domain).
-  if (std::abs(sampleRate - kSampleRate) > 1.0) return;
+  // The engine runs at its native 48 kHz (the house 48k chain domain). The
+  // chain may run this block at an integer multiple of 48 kHz (global chain
+  // oversampling x2/x4/x8): island_ then round-trips each block through the
+  // native engine (decimate -> engine -> interpolate). Any other rate (e.g.
+  // a 44.1k chain) cannot reach the native engine: dry passthrough, logged.
+  const double ratio = sampleRate / kSampleRate;
+  const int factor = static_cast<int>(std::lround(ratio));
+  if (std::abs(ratio - factor) > 0.01 || factor < 1 ||
+      (factor != 1 && factor != 2 && factor != 4 && factor != 8)) {
+    DBG("RetroReverb: chain rate " << sampleRate
+        << " Hz is not 48 kHz or an integer x2/x4/x8 multiple - dry passthrough");
+    return;
+  }
+  sampleRate_ = sampleRate;
+  osFactor_ = factor;
   const auto* bank = loadSharedBank();
   const auto* xbank = loadSharedXlBank();
-  if (bank == nullptr || xbank == nullptr) return;
+  if (bank == nullptr) {
+    DBG("RetroReverb: base bank load failed (magic/size/checksum) - dry passthrough");
+    return;
+  }
+  if (xbank == nullptr) {
+    DBG("RetroReverb: XL bank load/decompress failed (magic/size/checksum/zlib) - dry passthrough");
+    return;
+  }
   engine_.prepare(*bank,
                   static_cast<unsigned>(juce::jlimit(0, 5, params_.mode)));
-  if (!xl_.prepareAll(*xbank)) return;
+  if (!xl_.prepareAll(*xbank)) {
+    DBG("RetroReverb: XL engine prepareAll failed - dry passthrough");
+    return;
+  }
+  // Island capacity = maxBlockFrames x factor oversampled frames per channel:
+  // the chain hands us at most chainBaseBlockSize() base frames per call.
+  island_.prepare(factor, juce::jmax(1, maxBlockFrames));
+  clearWrapperState();
   prepared_ = true;
   setParams(params_);
+}
+
+void RetroReverb::clearWrapperState() {
+  lpf_y1_l_ = lpf_y1_r_ = 0.0f;
+  hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
+  sh_low_l_ = sh_low_r_ = 0.0f;
+  // Smoothing history back to the fresh-construct defaults so a re-prepare
+  // ramps from a known place instead of the previous session's last values.
+  lpfA_prev_ = 0.1f; hpfA_prev_ = 0.001f;
+  hpfC0_prev_ = 1.002f; hpfC1_prev_ = -1.002f; hpfC2_prev_ = -0.002f;
+  shGain_prev_ = 1.0f; shA_prev_ = 0.05f;
+  // Per-lane Haas ring: no stale offset history may leak into the first pass.
+  for (int i = 0; i < 64; ++i) laneBuf_[i] = 0.0f;
+  lanePos_ = 0;
+  // Force the next setParams to treat the coefficient set as changed.
+  coefParams_ = Params{};
+  coefParams_.mode = -1;
+  island_.reset();
 }
 
 void RetroReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -77,12 +145,7 @@ void RetroReverb::reset() {
   engine_.activate(*bank,
                    static_cast<unsigned>(juce::jlimit(0, 5, params_.mode)));
   xl_.resetAll(*xbank);
-  lpf_y1_l_ = lpf_y1_r_ = 0.0f;
-  hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
-  sh_low_l_ = sh_low_r_ = 0.0f;
-  // Per-lane Haas ring: no stale offset history may leak into the first pass.
-  for (int i = 0; i < 64; ++i) laneBuf_[i] = 0.0f;
-  lanePos_ = 0;
+  clearWrapperState();
 }
 
 void RetroReverb::setParams(const Params& next) {
@@ -105,12 +168,23 @@ void RetroReverb::setParams(const Params& next) {
   // genuinely differ; inert on 2ch buffers (their width is the M/S fold).
   laneOff_ = static_cast<int>(kMaxHaasSamples * params_.width);
   if (!prepared_) return;
-  // Reset the post-filter state (treble LPF, crossover HPF, bass low-shelf) so
-  // a fader move doesn't click: the filters' internal state is from the old
-  // coefficients, so carrying it into the new coefficients produces a transient.
-  lpf_y1_l_ = lpf_y1_r_ = 0.0f;
-  hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
-  sh_low_l_ = sh_low_r_ = 0.0f;
+  // Reset the post-filter state (treble LPF, crossover HPF, bass low-shelf)
+  // ONLY when a coefficient-driving control actually moved (B4): the filters'
+  // internal state is from the old coefficients, so carrying it into NEW
+  // coefficients produces a transient - but zeroing it on every setParams
+  // (e.g. an unrelated decay move mid-tail) ticks the tail by itself. The
+  // dirty-compare covers the wrapper post-filter inputs: mode (base <-> XL
+  // switches the filter chain on/off) + treble/crossover/bass.
+  const bool coefChanged = params_.mode != coefParams_.mode ||
+                           params_.treble != coefParams_.treble ||
+                           params_.crossover != coefParams_.crossover ||
+                           params_.bass != coefParams_.bass;
+  coefParams_ = params_;
+  if (coefChanged) {
+    lpf_y1_l_ = lpf_y1_r_ = 0.0f;
+    hpf_x1_l_ = hpf_y1_l_ = hpf_x1_r_ = hpf_y1_r_ = 0.0f;
+    sh_low_l_ = sh_low_r_ = 0.0f;
+  }
 
   // The 10 effect faders are the base (six-program) character's controls. The
   // 22 extended characters run their prepared factory control state; Mix and
@@ -164,6 +238,12 @@ void RetroReverb::setParams(const Params& next) {
 }
 
 void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
+  // FTZ|DAZ for the whole block (once per process() call, never per sample):
+  // the float modal-state recursions decay through slow poles and drift into
+  // denormal range on long quiet tails, where x86 without the flush pays a
+  // heavy per-op penalty. RAII restores the previous FPU state on exit.
+  retroreverb::ScopedFlushDenormals denormalGuard;
+
   const int numChannels = buffer.getNumChannels();
   const int numSamples = buffer.getNumSamples();
   if (!prepared_ || numSamples <= 0) return;
@@ -180,15 +260,15 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   // so drive a one-pole LPF on the wet output. A treble cut removes the
   // highs, so this is a low-pass: the default (0.5) and up are neutral
   // (~20 kHz, no cut) so they don't fight the mid shelf; the lower half
-  // ramps the cutoff down to ~1.5 kHz (dark).
+  // ramps the cutoff down to a 3 kHz floor (darkest).
   float lpfFc;
   if (params_.treble >= 0.5) lpfFc = 20000.0f;
   else lpfFc = 3000.0f * std::pow(20000.0f / 3000.0f, static_cast<float>(params_.treble * 2.0));
   float lpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * lpfFc / 48000.0f);
   // Crossover: a unity-gain one-pole HPF that trims the low-end rumble. 0.5
   // and up are neutral (~20 Hz, no cut); the lower half ramps the cutoff up
-  // to ~200 Hz. Unity high-frequency gain (c0=1+a, c1=-(1+a), c2=1-a) so the
-  // neutral setting is flat, not a narrow band-pass.
+  // to a 100 Hz maximum. Unity high-frequency gain (c0=1+a, c1=-(1+a), c2=1-a)
+  // so the neutral setting is flat, not a narrow band-pass.
   float hpfFc;
   if (params_.crossover >= 0.5) hpfFc = 20.0f;
   else hpfFc = 20.0f * std::pow(5.0f, static_cast<float>((0.5 - params_.crossover) * 2.0));
@@ -203,12 +283,16 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
     const float shFc = 200.0f;
     shA_ = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * shFc / 48000.0f);
   }
-  // Smooth the post-filter coefficients toward the target (10% per block) so
-  // a fader move doesn't click: an abrupt coefficient change with the filter
-  // state still loaded produces a transient. The ramp makes the change
-  // gradual. Only the extended programs use these filters.
+  // Smooth the post-filter coefficients toward the target so a fader move
+  // doesn't click: an abrupt coefficient change with the filter state still
+  // loaded produces a transient. The ramp is TIME-CONSTANT based (IMP-4): the
+  // old flat 10%-per-block ramp made the wall-clock ramp 32x faster between
+  // 64- and 2048-sample blocks; k is now derived from the block duration so
+  // the ramp time is block-size independent. Only the extended programs use
+  // these filters.
   if (isXl) {
-    const float k = 0.1f;
+    const float k = 1.0f - std::exp(-static_cast<float>(numSamples) /
+                                    static_cast<float>(sampleRate_ * kSmoothTauSeconds));
     lpfA = lpfA_prev_ + k * (lpfA - lpfA_prev_);
     hpfA = hpfA_prev_ + k * (hpfA - hpfA_prev_);
     hpfC0 = hpfC0_prev_ + k * (hpfC0 - hpfC0_prev_);
@@ -220,10 +304,10 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
     hpfC0_prev_ = hpfC0; hpfC1_prev_ = hpfC1; hpfC2_prev_ = hpfC2;
     shGain_prev_ = shGain_; shA_prev_ = shA_;
   }
-  for (int s = 0; s < numSamples; ++s) {
-    const float left = numChannels > 0 ? buffer.getSample(0, s) : 0.0f;
-    const float right = numChannels > 1 ? buffer.getSample(1, s) : left;
-    float outLeft = 0.0f, outRight = 0.0f;
+  // One engine-domain wet sample: engine/xl call -> width reshape -> XL post
+  // filters -> output headroom -> per-lane Haas. Shared by the direct (48 kHz)
+  // path and the oversampled island path (which feeds it native-rate frames).
+  auto wetSample = [&](float left, float right, float& outLeft, float& outRight) {
     // Wet only: the house Mix blends this against the dry copy.
     if (isXl) xl_.process(xlIndex, left, right, outLeft, outRight);
     else engine_.process(left, right, outLeft, outRight, true);
@@ -252,11 +336,11 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
         outRight = sh_low_r_ * shGain_ + (outRight - sh_low_r_);
       }
     }
-    // Safety net: bound the wet output so a modulator runaway (or any
-    // transient) can't blow past +-1.0. The normal path stays well under
-    // this, so the clamp is only active during a runaway.
-    outLeft = std::clamp(outLeft, -1.0f, 1.0f);
-    outRight = std::clamp(outRight, -1.0f, 1.0f);
+    // Output headroom (B2): linear to +-1.0, soft tanh knee to a +-1.5 bound
+    // so the XL wet_gain trims' legitimate hot tails are not hard-clipped and
+    // a modulator runaway still has a bound (see saturateWet).
+    outLeft = saturateWet(outLeft);
+    outRight = saturateWet(outRight);
     // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): the L
     // lane reads the wet δ samples earlier (the ring holds PAST wet; strictly
     // causal, no look-ahead), the R lane reads the current wet, so the two
@@ -270,6 +354,40 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
       laneBuf_[lanePos_ & 63u] = cur;
       lanePos_ = (lanePos_ + 1u) & 63u;
     }
+  };
+
+  // (numChannels <= 2: the block is stereo by spec; >2 channels would read
+  // uninitialized island channel pointers - the old per-sample path ignored
+  // channels >= 2 as well, so falling through keeps that behavior.)
+  if (osFactor_ > 1 && numChannels > 0 && numChannels <= 2) {
+    // Chain oversampling (B1): the chain domain runs at 48 kHz x osFactor_;
+    // the engine is native 48 kHz. Round-trip the block through the house
+    // half-band island (decimate -> engine -> interpolate; >90 dB stopband,
+    // minimum phase) instead of silently passing dry. The chain contract
+    // guarantees the frame count is divisible by the factor (every base-rate
+    // frame becomes exactly `factor` domain frames), which the island's
+    // per-stage halving/doubling requires.
+    float* ch[2] = {buffer.getWritePointer(0),
+                    numChannels > 1 ? buffer.getWritePointer(1) : nullptr};
+    island_.processBaseRateIsland(ch, numChannels, numSamples,
+                                  [&](float* const* base, int frames) {
+      for (int s = 0; s < frames; ++s) {
+        const float left = base[0][s];
+        const float right = numChannels > 1 ? base[1][s] : left;
+        float wl = 0.0f, wr = 0.0f;
+        wetSample(left, right, wl, wr);
+        base[0][s] = wl;
+        if (numChannels > 1) base[1][s] = wr;
+      }
+                                  });
+    return;
+  }
+
+  for (int s = 0; s < numSamples; ++s) {
+    const float left = numChannels > 0 ? buffer.getSample(0, s) : 0.0f;
+    const float right = numChannels > 1 ? buffer.getSample(1, s) : left;
+    float outLeft = 0.0f, outRight = 0.0f;
+    wetSample(left, right, outLeft, outRight);
     if (numChannels > 0) buffer.setSample(0, s, outLeft);
     if (numChannels > 1) buffer.setSample(1, s, outRight);
   }

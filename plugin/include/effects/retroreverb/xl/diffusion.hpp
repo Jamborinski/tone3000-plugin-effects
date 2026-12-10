@@ -37,7 +37,10 @@ struct DiffusionProfile {
             // The firmware switches indices after completing the first target
             // with three remaining, so only the final two use stop decay.
             const unsigned value=separate_stop && count-i<=2?stop_index:normal_index;
-            unsigned scaled=(unsigned(target.scale_cap&224)*uint8_t(value*2))>>8;
+            // Unsigned arithmetic: uint8_t(value*2) would wrap for value>127
+            // (the bank-load check keeps feedback_limit<=64, and every caller
+            // passes <=63 today, so this only hardens the invariant).
+            unsigned scaled=(unsigned(target.scale_cap&224)*(unsigned(value)*2u))>>8;
             if(half_scale) scaled>>=1;
             const unsigned capped=std::min(unsigned(target.scale_cap&31),scaled);
             const unsigned outer=capped>reduction?capped-reduction:0;

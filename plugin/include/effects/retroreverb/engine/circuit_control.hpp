@@ -28,6 +28,23 @@ public:
         if(fraction_==0)return a;
         return a+(f((*table_)[lo_+1])-a)*fraction_;
     }
+    // Hoisted evaluation: tap/mode loops call value() once per element while
+    // lo_/fraction_ are fixed for the whole loop. snapshot() reads the two
+    // bracketing table entries and the fraction once; value(snapshot, f)
+    // performs the identical interpolation arithmetic (bit-identical result).
+    struct Snapshot {
+        const Kernel* a=nullptr;
+        const Kernel* b=nullptr;
+        float fraction=0;
+    };
+    Snapshot snapshot() const noexcept {
+        return {&(*table_)[lo_],&(*table_)[lo_+1],fraction_};
+    }
+    template<class F> auto value(const Snapshot& s,F&& f) const noexcept {
+        const auto a=f(*s.a);
+        if(s.fraction==0)return a;
+        return a+(f(*s.b)-a)*s.fraction;
+    }
     float terminal() const noexcept {return terminal_;}
     float dirt() const noexcept {return dirt_;}
     double low_factor() const noexcept {return clock_*(1.0-dirt_)*(1.0-dirt_);}

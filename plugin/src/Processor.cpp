@@ -807,7 +807,10 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.wave.prepare(chainRate);
   block.studioDelay.prepare(chainRate);
   block.overdrive.prepare(chainRate);
-  block.retroReverb.prepare(chainRate);
+  // The retro engine is native 48 kHz; hand it the base block size so its
+  // oversampling island (chain rate = 48 kHz x factor) can size its scratch
+  // for the chain-domain block it will see (capacity = base x factor).
+  block.retroReverb.prepare(chainRate, chainBaseBlockSize());
   block.studioCompressor.prepare(chainRate);
   // StudioReverb's engine truncates+zeroes blocks past its prepared max, so
   // hand it the chain domain's real max block size (the NAM pattern above)

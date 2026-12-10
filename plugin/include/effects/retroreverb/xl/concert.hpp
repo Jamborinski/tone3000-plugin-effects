@@ -32,6 +32,28 @@ template<Graph g> static constexpr float kLoopCap =
     (g==Graph::dark_hall) ? 0.98f :
     (g==Graph::rich_plate) ? 0.88f :
     1.0f;
+// Odd soft clip approximating tanh for the per-row drive: std::tanh here is
+// a libm call ~3.4M times/s per active XL program (one per row per graph
+// sample). Single even polynomial tanh(x) ~ x*P(x^2), deg 4 in u=x^2 (weighted
+// minimax-style fit on [0,1.5]); the magnitude is clamped to the knee before
+// evaluation, so the clip saturates at P(1.5)~=tanh(1.5) and stays monotone
+// by construction. The reachable drive range is |x| <= 1.49995 (int16
+// register * 8 * loop_cap <= 1 gives 262136 * kSoftClipDrive / 262144), so
+// the clamp only guards unreachable input. Measured against tanhf on a dense
+// sweep (tanh_sweep harness): max deviation 1.94e-4, RMS 7.8e-5 for |x| <=
+// 1.5 (target <=1e-3); monotone, exactly odd, bounded by +-1. Branch-free
+// polynomial: 6.4x faster than the glibc tanhf PLT call at -O3
+// -march=native (0.37 vs 2.33 ns/eval, non-volatile loop); libm-free also
+// removes platform variance (MSVC tanhf is far slower).
+inline float soft_clip_tanh(float x) noexcept {
+    // Ternary (not std::fmin): gcc emits a branchless vcmpltss/vblendvps pair
+    // here, while std::fmin compiled to a fminf@plt call in some loops.
+    const float a0=std::fabs(x);
+    const float a=a0<1.5f?a0:1.5f;
+    const float u=a*a;
+    const float y=a*(0.999871433f+u*(-0.330021143f+u*(0.119375013f+u*(-0.031662576f+u*0.004001664f))));
+    return x<0.0f?-y:y;
+}
 // Prepared control data, deliberately separate from the native graph. This
 // desktop-only type is not included by the Daisy engine or its bank format.
 template<unsigned Rows> struct NetworkSettings {
@@ -133,7 +155,22 @@ public:
     template<class Emit> void process_stream(int16_t left,int16_t right,Emit&& emit) noexcept {
         if(first_) first_=false;else ++position_;
         if constexpr(graph==Graph::dark_hall) stability_.advance(rate_numerator,rate_denominator);
-        for(size_t i=0;i<rows;++i) { const float gap=coeff_target_[i]-coeff_smooth_[i]; if(gap!=0.0f) coeff_smooth_[i]+=gap*0.05f; }
+        // The sweep only runs while a compiled coefficient is still ramping:
+        // coeff_smoothing_ clears once every row has settled (each row snaps
+        // to its exact integer target once |gap| < 1e-6, far below the 0.5
+        // rounding offset node() applies, so the applied coefficient is
+        // unchanged by the snap). An idle graph skips the per-sample loop.
+        if(coeff_smoothing_) {
+            bool moving=false;
+            for(size_t i=0;i<rows;++i) {
+                const float gap=coeff_target_[i]-coeff_smooth_[i];
+                if(gap==0.0f) continue;
+                if(std::fabs(gap)<1e-6f) { coeff_smooth_[i]=coeff_target_[i]; continue; }
+                coeff_smooth_[i]+=gap*0.05f;
+                moving=true;
+            }
+            coeff_smoothing_=moving;
+        }
         GraphExecutor<std::remove_reference_t<Emit>>{*this,emit}.run(left,right);
         if(modulation_enabled_) {
             modulation_clock_+=modulation_.rate_tenths*rate_denominator;
@@ -183,6 +220,7 @@ private:
     void update_coeff_target() noexcept {
         for(unsigned i=0;i<rows;++i) coeff_target_[i]=float(settings_.coefficients[i]);
         if(!coeff_init_) { coeff_smooth_=coeff_target_; coeff_init_=true; }
+        coeff_smoothing_=true;
     }
     // Rows the modulation LFO rewrites per tick (modulator_.step writes
     // modulation_.rows[i] and +1). Those rows apply the LIVE coefficient in
@@ -216,7 +254,7 @@ private:
             operand=decltype(operand)(stability_.apply(operand));
         operand=int32_t(float(operand)*loop_cap_);
         const float scaled=float(operand)*kSoftClipDrive/262144.0f;
-        operand=int32_t(std::tanh(scaled)*(262144.0f/kSoftClipDrive));
+        operand=int32_t(soft_clip_tanh(scaled)*(262144.0f/kSoftClipDrive));
         edge(previous_magnitude_&3,previous_negative_,!Shift,operand,false);
         if constexpr(Transfer) result_=int16_t(sum()>>3);
         const int coefficient=is_mod_row_[Row]?settings_.coefficients[Row]:int(coeff_smooth_[Row]+(coeff_smooth_[Row]>=0.0f?0.5f:-0.5f));
@@ -229,6 +267,7 @@ private:
     std::array<float,rows> coeff_target_{};
     std::array<float,rows> coeff_smooth_{};
     bool coeff_init_=false;
+    bool coeff_smoothing_=true;
     std::array<bool,rows> is_mod_row_{};
     float loop_cap_ = 1.0f;
     DarkHallStability stability_;

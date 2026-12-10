@@ -560,13 +560,13 @@ std::map<Key, String> buildTable() {
   t[Key::retroReverbDecay] = knobDesktop("Decay", "the reverb tail length: 0 = very short (small), 1 = long (cathedral). The program sets the base; this scales it.");
   t[Key::retroReverbPre] = knobDesktop("Pre", "the pre-delay: the dry gap before the reverb starts, in the program's own pre-delay range. 0 = the program's minimum gap, 1 = its widest.");
   t[Key::retroReverbDiffusion] = knobDesktop("Diffuse", "the diffusion density: how spread out the reverb field is. 0 = focused, 1 = fully diffused.");
-  t[Key::retroReverbCrossover] = knobDesktop("XOver", "the bass/mid/treble crossover point: where the three tone bands split.");
-  t[Key::retroReverbTreble] = knobDesktop("Treble", "the high-band level of the reverb tone, 0 = none, 1 = full.");
+  t[Key::retroReverbCrossover] = knobDesktop("XOver", "the low-end control. Base programs: the bass/mid/treble crossover point, where the three tone bands split. Extended characters: a 20-100 Hz high-pass that trims low-end rumble (0.5 and up = neutral).");
+  t[Key::retroReverbTreble] = knobDesktop("Treble", "the high end of the reverb tone. Base programs: the high-band level, 0 = none, 1 = full. Extended characters: a post-filter that only cuts highs - 0.5 and up is neutral, below it the top rolls off toward 3 kHz.");
   t[Key::retroReverbMid] = knobDesktop("Mid", "the mid-band level of the reverb tone, 0 = none, 1 = full.");
   t[Key::retroReverbBass] = knobDesktop("Bass", "the low-band level of the reverb tone, 0 = none, 1 = full.");
   t[Key::retroReverbModRate] = knobDesktop("ModRate", "the modulation period: how fast the reverb slowly warms and shifts. 0 = fastest, 1 = slowest.");
   t[Key::retroReverbModDepth] = knobDesktop("ModDepth", "the modulation step depth: how much the reverb warms and shifts. 0 = static, 1 = heavily modulated.");
-  t[Key::retroReverbDirt] = knobDesktop("Dirt", "the converter's analog/digital character: 0 = clean digital boundary, 1 = full analog dirt (gritty).");
+  t[Key::retroReverbDirt] = knobDesktop("Dirt", "the converter's analog/digital character: 0 = clean digital boundary, 1 = full analog dirt (gritty). Base programs: dirt blended at the ADC boundary. Extended characters: the modelled converter's filter coloration.");
   t[Key::retroReverbWidth] = knobDesktop("Width", "stereo width of the reverb: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain).");
   t[Key::addEffectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor: OPTO, FET BLUE, VCA, BUS, FET BLACK, STUDIO VCA, DIGITAL, PARALLEL. Pick a character in the mode menu and shape it with the two rows of controls.");
   t[Key::effectStudioCompressor] = knobDesktop("Studio Compressor", "an 8-character studio compressor. Modes: OPTO (optical leveler), FET BLUE (aggressive, 5 ratio detents), VCA (classic, ratio to INF), BUS (console; Drive sets the headroom), FET BLACK (gentle 2:1, SLO attack), STUDIO VCA (slow; Release modulates the auto-release), DIGITAL (soft knee 0-20 dB), PARALLEL (4-band, shared controls). Pick a character in the mode menu; the knobs show that mode's native units.");

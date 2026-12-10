@@ -15,6 +15,12 @@ struct Parameters {
 };
 // Default boundaries remain the portable/Daisy implementation. Desktop can
 // supply separate circuit sampling without duplicating controls/integer DSP.
+// AUDIT NOTE (dead-code pass): on desktop neither LegacyInput48 nor
+// LegacyOutput48 is ever instantiated — the shipped wrapper uses
+// DesktopEngine48 (DesktopOutput48 + Adc48 + DesktopHall, see engine.hpp).
+// Their static members are the reason they stay: the XL 48k path reuses
+// retroreverb::Engine48::adc/detectors/dac (xl/input_xl48.hpp, xl/concert48.hpp).
+// Do not delete without re-grepping those call sites.
 class LegacyInput48 {
 public:
     static int16_t adc(float sample,bool gain_ranging=true) noexcept {
@@ -199,5 +205,8 @@ private:
     bool controls_applied_=false;
     float gain_=1,gain_target_=1,mix_=1,analog_blend_=1;
 };
+// AUDIT NOTE: this alias exists on desktop only for its statics
+// (Engine48::adc/detectors/dac, used by the XL path); Engine48WithOutput is
+// never instantiated with LegacyOutput48 on desktop. See LegacyInput48 above.
 using Engine48=Engine48WithOutput<LegacyOutput48>;
 } // namespace retroreverb

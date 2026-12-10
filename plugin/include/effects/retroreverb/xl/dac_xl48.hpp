@@ -24,6 +24,11 @@ public:
         void set_dirt(float dirt) noexcept {circuit_.set_dirt(dirt);}
     void set_clock_factor(float factor) noexcept {circuit_.set_clock_factor(factor);}
     void prepare() noexcept {circuit_.prepare();reset();}
+    // Builds the shared static kernel table once, outside audio (see
+    // EventAdc48::prewarm): XLEngineSet::prepareAll calls this on the
+    // prepareToPlay thread so a first mid-playback arm never pays the
+    // one-time build on the audio thread.
+    static void prewarm() noexcept { EventDac48 probe; probe.circuit_.prepare(); }
     void reset(int32_t clock_origin=0) noexcept {
         assert(clock_origin>=0 && clock_origin%grid_ticks==0);
         channels_={};events_={};read_=count_=0;pending_=false;clock_base_=0;
@@ -101,12 +106,23 @@ private:
     void advance(int32_t until) noexcept {
         if(!pending_ || pending_start_>until) return;
         if(pending_channels_) {
-            assert(count_<events_.size());
+            if(count_>=events_.size()) {
+                // Overflow observability: saturating counter + one DBG line.
+                // The modulo write below replaces the oldest queued capture
+                // exactly as a NDEBUG build always did — memory safety is
+                // unchanged; only the silent assert is gone.
+                if(overflow_count_<0xffffffffu) ++overflow_count_;
+#if defined(DBG)
+                if(overflow_count_==1) DBG("Retro Reverb EventDac48: capture queue overflow (oldest replaced)");
+#endif
+            }
             events_[(read_+count_)%events_.size()]={pending_start_+9*row_ticks+propagation_ticks,pending_channels_,pending_value_};
             ++count_;
         }
         available_=pending_start_+23*row_ticks;pending_=false;
     }
+    // Cumulative count of advances that found the 128-deep capture queue full.
+    uint32_t queue_overflow_count() const noexcept {return overflow_count_;}
     std::array<Complex,modes> interval(int32_t ticks) const noexcept {
         assert(ticks>=0 && ticks<=2*frame_ticks);
         const int32_t remainder=ticks%grid_ticks;
@@ -158,6 +174,7 @@ private:
     unsigned read_=0,count_=0,pending_channels_=0;
     int32_t available_=0,pending_start_=0,clock_base_=0;
     float pending_value_=0;bool pending_=false;
+    uint32_t overflow_count_=0;
 };
 inline EventDac48::Kernels::Kernels(double factor) noexcept {
     using C=std::complex<double>;

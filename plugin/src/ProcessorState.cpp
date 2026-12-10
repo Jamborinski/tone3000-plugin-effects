@@ -297,6 +297,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("retroReverbModRate", block.retroReverbModRate, nullptr);
       blockState.setProperty("retroReverbModDepth", block.retroReverbModDepth, nullptr);
       blockState.setProperty("retroReverbDirt", block.retroReverbDirt, nullptr);
+      blockState.setProperty("retroReverbWidth", block.retroReverbWidth, nullptr);
       // StudioCompressor (EffectKind::StudioCompressor) -- all stored 0..1 except mode.
       blockState.setProperty("studioCompressorMode", block.studioCompressorMode, nullptr);
       blockState.setProperty("studioCompressorThreshold", block.studioCompressorThreshold, nullptr);
@@ -819,6 +820,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverbModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModRate", 0.25)));
       block.retroReverbModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbModDepth", 0.4)));
       block.retroReverbDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDirt", 0.0)));
+      // Width: 0.5 (unity) for saves made before the knob existed.
+      block.retroReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbWidth", 0.5)));
       // StudioCompressor (all 0..1 except mode).
       block.studioCompressorMode = juce::jlimit(0, StudioCompressor::kNumModes - 1, static_cast<int>(blockState.getProperty("studioCompressorMode", 0)));
       block.studioCompressorThreshold = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorThreshold", 0.5)));

@@ -2,9 +2,15 @@
 #include "concert48.hpp"
 #include "bank.hpp"
 namespace retroreverb::xl {
-// One prepared native engine per extended character (22 graphs). prepareAll()
-// arms every engine from the bank; resetAll() clears state and re-arms; process()
-// dispatches by index (0..21), wet-only (the block's Mix adds the dry).
+// One prepared native engine per extended character (22 graphs). Engines arm
+// LAZILY: prepareAll()/resetAll() only validate + remember the bank, and the
+// selected engine is activated (fresh state, wet fade-in) on the first
+// process()/setControls() for its index — 21 of 22 delay memories stay
+// untouched per block instance until their program is actually selected.
+// resetAll() defers its clears the same way: a not-yet-armed engine is never
+// sampled, and it is re-armed (cleared) before its first sample after the
+// reset, so output is identical once armed. process() dispatches by index
+// (0..21), wet-only (the block's Mix adds the dry).
 // The fader values the block drives on an extended program. Mapped onto the
 // program's 48 raw fader slots + the separate dirt/diffusion/mod paths.
 struct XlParams {
@@ -59,57 +65,94 @@ static void applyFaders(const ProgramData& prog, std::array<uint8_t,48>& raw,
 }
 
 struct XLEngineSet {
+  static constexpr unsigned count=22;
   Native48<Graph::concert> e0;  Native48<Graph::bright_hall> e1;  Native48<Graph::dark_hall> e2;  Native48<Graph::plate> e3;  Native48<Graph::room> e4;  Native48<Graph::rich_chamber> e5;  Native48<Graph::small_room> e6;  Native48<Graph::chamber> e7;  Native48<Graph::dark_chamber> e8;  Native48<Graph::inverse_room> e9;  Native48<Graph::small_plate> e10;  Native48<Graph::cd_plate_a> e11;  Native48<Graph::cd_plate_b> e12;  Native48<Graph::rich_plate> e13;  Native48<Graph::chorus_echo> e14;  Native48<Graph::resonant_chords> e15;  Native48<Graph::multiband_delay> e16;  Native48<Graph::hall_hall> e17;  Native48<Graph::plate_plate> e18;  Native48<Graph::plate_hall> e19;  Native48<Graph::plate_chorus> e20;  Native48<Graph::rich_split> e21;
+  const Bank* bank_=nullptr;
+  std::array<bool,count> armed_{};
+  std::array<bool,count> controls_applied_{};
+  std::array<XlParams,count> applied_params_{};
+  // Cumulative count of process() calls whose lazy arm() failed.
+  uint32_t arm_fail_count_=0;
+  // Arms nothing: validates every program's prepared settings — the same
+  // per-coefficient range check Network::prepare() performs on the copied
+  // prefix — preserving prepareAll()'s old all-or-nothing contract without
+  // touching the 22 delay memories. Also pre-warms the converters' shared
+  // static kernel tables (bank-independent one-time ~391 ms / 56 MB build):
+  // doing it here keeps the cost on the prepareToPlay thread, so a first
+  // mid-playback XL arm never builds them on the audio thread. Lazy ARMING is
+  // unchanged — engines still prepare()/activate() on first use.
   bool prepareAll(const Bank& bank) noexcept {
-    if (!e0.prepare(bank.programs[0].settings<Graph::concert>())) return false;
-    if (!e1.prepare(bank.programs[1].settings<Graph::bright_hall>())) return false;
-    if (!e2.prepare(bank.programs[2].settings<Graph::dark_hall>())) return false;
-    if (!e3.prepare(bank.programs[3].settings<Graph::plate>())) return false;
-    if (!e4.prepare(bank.programs[4].settings<Graph::room>())) return false;
-    if (!e5.prepare(bank.programs[5].settings<Graph::rich_chamber>())) return false;
-    if (!e6.prepare(bank.programs[6].settings<Graph::small_room>())) return false;
-    if (!e7.prepare(bank.programs[7].settings<Graph::chamber>())) return false;
-    if (!e8.prepare(bank.programs[8].settings<Graph::dark_chamber>())) return false;
-    if (!e9.prepare(bank.programs[9].settings<Graph::inverse_room>())) return false;
-    if (!e10.prepare(bank.programs[10].settings<Graph::small_plate>())) return false;
-    if (!e11.prepare(bank.programs[11].settings<Graph::cd_plate_a>())) return false;
-    if (!e12.prepare(bank.programs[12].settings<Graph::cd_plate_b>())) return false;
-    if (!e13.prepare(bank.programs[13].settings<Graph::rich_plate>())) return false;
-    if (!e14.prepare(bank.programs[14].settings<Graph::chorus_echo>())) return false;
-    if (!e15.prepare(bank.programs[15].settings<Graph::resonant_chords>())) return false;
-    if (!e16.prepare(bank.programs[16].settings<Graph::multiband_delay>())) return false;
-    if (!e17.prepare(bank.programs[17].settings<Graph::hall_hall>())) return false;
-    if (!e18.prepare(bank.programs[18].settings<Graph::plate_plate>())) return false;
-    if (!e19.prepare(bank.programs[19].settings<Graph::plate_hall>())) return false;
-    if (!e20.prepare(bank.programs[20].settings<Graph::plate_chorus>())) return false;
-    if (!e21.prepare(bank.programs[21].settings<Graph::rich_split>())) return false;
+    bank_=&bank;
+    armed_.fill(false);controls_applied_.fill(false);
+    EventAdc48::prewarm();
+    EventDac48::prewarm();
+    for(unsigned i=0;i<count;++i) {
+      const unsigned rows=graph_info(Graph(i)).rows;
+      for(unsigned r=0;r<rows;++r) {
+        const int8_t c=bank.programs[i].coefficients[r];
+        if(c<-63||c>63) return false;
+      }
+    }
     return true;
   }
+  // Lazy re-arm: the selected engine is cleared (activate = fresh state +
+  // wet fade-in, the existing glitch guard) on its first use after a reset.
   void resetAll(const Bank& bank) noexcept {
-    e0.activate(bank.programs[0].settings<Graph::concert>());
-    e1.activate(bank.programs[1].settings<Graph::bright_hall>());
-    e2.activate(bank.programs[2].settings<Graph::dark_hall>());
-    e3.activate(bank.programs[3].settings<Graph::plate>());
-    e4.activate(bank.programs[4].settings<Graph::room>());
-    e5.activate(bank.programs[5].settings<Graph::rich_chamber>());
-    e6.activate(bank.programs[6].settings<Graph::small_room>());
-    e7.activate(bank.programs[7].settings<Graph::chamber>());
-    e8.activate(bank.programs[8].settings<Graph::dark_chamber>());
-    e9.activate(bank.programs[9].settings<Graph::inverse_room>());
-    e10.activate(bank.programs[10].settings<Graph::small_plate>());
-    e11.activate(bank.programs[11].settings<Graph::cd_plate_a>());
-    e12.activate(bank.programs[12].settings<Graph::cd_plate_b>());
-    e13.activate(bank.programs[13].settings<Graph::rich_plate>());
-    e14.activate(bank.programs[14].settings<Graph::chorus_echo>());
-    e15.activate(bank.programs[15].settings<Graph::resonant_chords>());
-    e16.activate(bank.programs[16].settings<Graph::multiband_delay>());
-    e17.activate(bank.programs[17].settings<Graph::hall_hall>());
-    e18.activate(bank.programs[18].settings<Graph::plate_plate>());
-    e19.activate(bank.programs[19].settings<Graph::plate_hall>());
-    e20.activate(bank.programs[20].settings<Graph::plate_chorus>());
-    e21.activate(bank.programs[21].settings<Graph::rich_split>());
+    bank_=&bank;
+    armed_.fill(false);controls_applied_.fill(false);
+  }
+  // First use of an engine reproduces the old prepareAll()->resetAll() pair
+  // for that one engine: prepare() builds the ADC/DAC converter circuits
+  // (activate() alone leaves CircuitControl::table_ null), activate() then
+  // clears state and starts the wet fade-in — the existing glitch guard.
+  template<Graph g,class E> static bool armOne(E& e,const Bank& bank,unsigned index) noexcept {
+    const auto settings=bank.programs[index].settings<g>();
+    return e.prepare(settings)&&e.activate(settings);
+  }
+  bool arm(unsigned index) noexcept {
+    const Bank& bank=*bank_;
+    switch (index) {
+      case 0: return armOne<Graph::concert>(e0,bank,0);
+      case 1: return armOne<Graph::bright_hall>(e1,bank,1);
+      case 2: return armOne<Graph::dark_hall>(e2,bank,2);
+      case 3: return armOne<Graph::plate>(e3,bank,3);
+      case 4: return armOne<Graph::room>(e4,bank,4);
+      case 5: return armOne<Graph::rich_chamber>(e5,bank,5);
+      case 6: return armOne<Graph::small_room>(e6,bank,6);
+      case 7: return armOne<Graph::chamber>(e7,bank,7);
+      case 8: return armOne<Graph::dark_chamber>(e8,bank,8);
+      case 9: return armOne<Graph::inverse_room>(e9,bank,9);
+      case 10: return armOne<Graph::small_plate>(e10,bank,10);
+      case 11: return armOne<Graph::cd_plate_a>(e11,bank,11);
+      case 12: return armOne<Graph::cd_plate_b>(e12,bank,12);
+      case 13: return armOne<Graph::rich_plate>(e13,bank,13);
+      case 14: return armOne<Graph::chorus_echo>(e14,bank,14);
+      case 15: return armOne<Graph::resonant_chords>(e15,bank,15);
+      case 16: return armOne<Graph::multiband_delay>(e16,bank,16);
+      case 17: return armOne<Graph::hall_hall>(e17,bank,17);
+      case 18: return armOne<Graph::plate_plate>(e18,bank,18);
+      case 19: return armOne<Graph::plate_hall>(e19,bank,19);
+      case 20: return armOne<Graph::plate_chorus>(e20,bank,20);
+      case 21: return armOne<Graph::rich_split>(e21,bank,21);
+      default: return false;
+    }
   }
   void process(unsigned index, float l, float r, float& ol, float& or_) noexcept {
+    if(index>=count) {ol=or_=0;return;}
+    if(!armed_[index]) {
+      if(!bank_ || !arm(index)) {
+        // No-silent-failure rule: arm() can only fail here on a corrupt bank
+        // (prepareAll already validated every coefficient), but a silent zero
+        // output is unobservable — log once, saturating like the Dac48
+        // capture-overflow counter.
+        if(arm_fail_count_<0xffffffffu) ++arm_fail_count_;
+#if defined(DBG)
+        if(arm_fail_count_==1) DBG("Retro Reverb XLEngineSet: engine arm failed (null bank or invalid settings) - muted output");
+#endif
+        ol=or_=0;return;
+      }
+      armed_[index]=true;
+    }
     switch (index) {
       case 0: e0.process(l, r, ol, or_, true); break;
       case 1: e1.process(l, r, ol, or_, true); break;
@@ -135,6 +178,18 @@ struct XLEngineSet {
       case 21: e21.process(l, r, ol, or_, true); break;
       default: break;
     }
+  }
+  // Knob-event dirty check (mirrors the base engine's same_controls gate in
+  // engine48.hpp): setControlsImpl recompiles the dynamics/filter/modulation
+  // tables, and it runs under chainMutex with a blocking audio-thread
+  // fallback, so an event whose nine XlParams fields are bit-identical to the
+  // last applied set skips the recompile entirely. Changed params recompile
+  // exactly as before — setControlsImpl is a deterministic function of
+  // bank+index+params, so skipping a redundant call cannot change output.
+  static bool sameParams(const XlParams& a,const XlParams& b) noexcept {
+    return a.decay==b.decay && a.treble==b.treble && a.pre==b.pre
+        && a.diffusion==b.diffusion && a.dirt==b.dirt && a.mid==b.mid
+        && a.bass==b.bass && a.modRate==b.modRate && a.modDepth==b.modDepth;
   }
   template<Graph g, unsigned idx>
   static void setControlsImpl(Native48<g>& e, const Bank& bank, const XlParams& p) noexcept {
@@ -198,6 +253,18 @@ struct XLEngineSet {
     }
   }
   void setControls(unsigned index, const Bank& bank, const XlParams& p) noexcept {
+    if (index >= count) return;
+    bank_ = &bank;
+    // Arm on first use before applying controls: Native48::activate()
+    // re-prepares from the bank settings, so it must run BEFORE the control
+    // compile or it would clobber it. Mark armed here too — otherwise the
+    // first process() would re-arm and activate() would wipe the controls
+    // compiled just below.
+    if (!armed_[index]) {
+      if (!arm(index)) return;
+      armed_[index] = true;
+    }
+    if (controls_applied_[index] && sameParams(applied_params_[index], p)) return;
     switch (index) {
       case 0: setControlsImpl<Graph::concert,0>(e0,bank,p); break;
       case 1: setControlsImpl<Graph::bright_hall,1>(e1,bank,p); break;
@@ -223,6 +290,8 @@ struct XLEngineSet {
       case 21: setControlsImpl<Graph::rich_split,21>(e21,bank,p); break;
       default: break;
     }
+    controls_applied_[index] = true;
+    applied_params_[index] = p;
   }
 };
 } // namespace

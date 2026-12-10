@@ -279,7 +279,7 @@ struct CellState {
   int reverbMode = 0;
   int overdriveMode = 0;  // the 12-pedal drive multimeter: the icon re-resolves
                           // (distortion/fuzz/overdrive face) on a mode cycle.
-  int retroReverbMode = 0;  // the 22-mode vintage-verb reverb: the icon is a
+  int retroReverbMode = 0;  // the 28-mode vintage-verb reverb: the icon is a
                             // fixed reverb face (the mode only changes the DSP).
   int studioReverbMode = 0;  // the 25-voice studio reverb: the icon is a fixed
                              // reverb face (the mode only changes the DSP).

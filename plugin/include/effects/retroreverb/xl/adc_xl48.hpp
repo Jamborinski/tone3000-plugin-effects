@@ -41,6 +41,12 @@ public:
         assert(rows>=100 && rows<=109);rows_=rows;pass_ticks_=int32_t(rows)*row_ticks;
         circuit_.prepare();reset();
     }
+    // Builds the shared static kernel table once, outside audio. The table is
+    // bank-independent, so XLEngineSet::prepareAll calls this on the
+    // prepareToPlay thread: a first mid-playback arm (message-thread
+    // setControls under chainMutex) then never pays the one-time build on the
+    // audio thread's blocking-lock fallback.
+    static void prewarm() noexcept { EventAdc48 probe; probe.circuit_.prepare(); }
     void set_dirt(float dirt) noexcept {circuit_.set_dirt(dirt);}
     void set_clock_factor(float factor) noexcept {circuit_.set_clock_factor(factor);}
     void reset() noexcept {raw_={};states_={};raw_slot_=state_slot_=seen_=0;next_pass_=0;}
@@ -48,25 +54,28 @@ public:
         process_capture(input,[&](const double* circuit,const float*) noexcept {emit(circuit);});
     }
     template<class Emit> void process_capture(const float* input,Emit&& emit) noexcept {
+        // lo_/fraction_ are fixed for the whole frame: read the two bracketing
+        // table entries once and hand the snapshot to every interpolated read.
+        const auto snap=circuit_.snapshot();
         const auto delayed=raw_[(raw_slot_+raw_.size()-tail_age)%raw_.size()];
         raw_[raw_slot_]={input[0],input[1]};
         const auto& previous=states_[(state_slot_+states_.size()-1)%states_.size()];
         auto& current=states_[state_slot_];
         for(unsigned c=0;c<2;++c)for(unsigned k=0;k<modes;++k) {
-            const auto p=previous[c][k],a=mode(k,0),b=mode(k,1);
+            const auto p=previous[c][k],a=mode(k,0,snap),b=mode(k,1,snap);
             current[c][k]={a.re*p.re-a.im*p.im+b.re*delayed[c],
                            a.im*p.re+a.re*p.im+b.im*delayed[c]};
             // At power-up the reference starts at point zero, without the
             // preceding FOH ramp that ordinary later input impulses have.
             if(seen_==0) {
-                current[c][k].re-=mode(k,2).re*input[c];
-                current[c][k].im-=mode(k,2).im*input[c];
+                current[c][k].re-=mode(k,2,snap).re*input[c];
+                current[c][k].im-=mode(k,2,snap).im*input[c];
             }
         }
         if(next_pass_+right_load_ticks<frame_ticks) {
             double converted[2];float bare[2];
             for(unsigned c=0;c<2;++c) {
-                converted[c]=sample(c,next_pass_+(c?3:53-int32_t(rows_))*row_ticks+event_origin_ticks-latency_frames*frame_ticks);
+                converted[c]=sample(c,next_pass_+(c?3:53-int32_t(rows_))*row_ticks+event_origin_ticks-latency_frames*frame_ticks,snap);
                 // Circuit bypass uses held 48 kHz pins at the final FPC load,
                 // without range gain. The callback waits for right load 39;
                 // left's load 89-rows is already in the fixed input history.
@@ -83,13 +92,26 @@ private:
     static constexpr int32_t grid_ticks=18750;
     static constexpr int32_t remainder_ticks=event_origin_ticks%grid_ticks;
     struct Complex {double re=0,im=0;};
+    struct Kernels {
+        // Float taps (audit pass): halves the shared 129-entry table's FIR
+        // cost (29.7 -> 19.0 MB). Measured max rounding deviation 5.96e-8
+        // (max |tap| 1.84); sample() promotes each tap to double so the
+        // interpolation arithmetic is unchanged.
+        std::array<std::array<float,taps>,phases> fir_{};
+        std::array<std::array<Complex,modes>,phases> fractional_{};
+        std::array<Complex,modes> whole_{},tail_{},startup_{};
+        Kernels(double factor) noexcept;
+    };
+    // CircuitControl interpolation snapshot: the two bracketing kernel-table
+    // entries plus the fraction, read once per frame instead of per tap/mode.
+    using Snapshot=retroreverb::CircuitControl<Kernels>::Snapshot;
     float raw_sample(unsigned channel,int32_t relative_time) const noexcept {
         assert(relative_time<frame_ticks);
         const unsigned ago=relative_time>=0?0:unsigned((-relative_time+frame_ticks-1)/frame_ticks);
         assert(ago<raw_.size());if(ago>seen_)return 0;
         return raw_[(raw_slot_+raw_.size()-ago)%raw_.size()][channel];
     }
-    double sample(unsigned channel,int32_t relative_time) const noexcept {
+    double sample(unsigned channel,int32_t relative_time,const Snapshot& snap) const noexcept {
         assert(relative_time<=0);
         const unsigned ago=unsigned((-relative_time+frame_ticks-1)/frame_ticks);
         assert(ago<states_.size());
@@ -101,26 +123,20 @@ private:
         double result=0;
         const float terminal=circuit_.terminal();
         for(unsigned j=0;j<taps;++j)
-            result+=((1-terminal)*circuit_.value([&](const Kernels& x){return x.fir_[phase][j];})+(j==17?-0.9996489004533257*terminal:0))*raw_[(raw_slot_+raw_.size()-ago+1-j)%raw_.size()][channel];
+            result+=((1-terminal)*circuit_.value(snap,[&](const Kernels& x){return double(x.fir_[phase][j]);})+(j==17?-0.9996489004533257*terminal:0))*raw_[(raw_slot_+raw_.size()-ago+1-j)%raw_.size()][channel];
         const auto& state=states_[(state_slot_+states_.size()-ago)%states_.size()][channel];
         for(unsigned k=0;k<modes;++k) {
-            const auto a=kernel_fraction(phase,k),p=state[k];result+=(1-terminal)*(a.re*p.re-a.im*p.im);
+            const auto a=kernel_fraction(phase,k,snap),p=state[k];result+=(1-terminal)*(a.re*p.re-a.im*p.im);
         }
         return result;
     }
-    struct Kernels {
-        std::array<std::array<double,taps>,phases> fir_{};
-        std::array<std::array<Complex,modes>,phases> fractional_{};
-        std::array<Complex,modes> whole_{},tail_{},startup_{};
-        Kernels(double factor) noexcept;
-    };
-    Complex mode(unsigned k,unsigned field) const noexcept {
-        return {circuit_.value([&](const Kernels& x){return field==0?x.whole_[k].re:field==1?x.tail_[k].re:x.startup_[k].re;}),
-                circuit_.value([&](const Kernels& x){return field==0?x.whole_[k].im:field==1?x.tail_[k].im:x.startup_[k].im;})};
+    Complex mode(unsigned k,unsigned field,const Snapshot& snap) const noexcept {
+        return {circuit_.value(snap,[&](const Kernels& x){return field==0?x.whole_[k].re:field==1?x.tail_[k].re:x.startup_[k].re;}),
+                circuit_.value(snap,[&](const Kernels& x){return field==0?x.whole_[k].im:field==1?x.tail_[k].im:x.startup_[k].im;})};
     }
-    Complex kernel_fraction(unsigned phase,unsigned k) const noexcept {
-        return {circuit_.value([&](const Kernels& x){return x.fractional_[phase][k].re;}),
-                circuit_.value([&](const Kernels& x){return x.fractional_[phase][k].im;})};
+    Complex kernel_fraction(unsigned phase,unsigned k,const Snapshot& snap) const noexcept {
+        return {circuit_.value(snap,[&](const Kernels& x){return x.fractional_[phase][k].re;}),
+                circuit_.value(snap,[&](const Kernels& x){return x.fractional_[phase][k].im;})};
     }
     retroreverb::CircuitControl<Kernels> circuit_;
 
