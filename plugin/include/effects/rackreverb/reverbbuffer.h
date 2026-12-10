@@ -24,6 +24,21 @@
 namespace wetverbbuf {
 
 //------------------------------------------------------------------------
+// tone3000 (audit A4): the engine's C1 output saturator -- the house
+// saturateWet shape (RetroReverb's pattern, copied not cross-included):
+// identity to +-2.0 (the old hard-clamp bound, so renders inside the bound
+// are bit-identical), tanh knee above it asymptoting to +-2.5, slope 1 at
+// the join. Replaces the hard +-2.0 clamp that fed a sharp corner to the
+// dither/quantizer.
+//------------------------------------------------------------------------
+inline float saturateWet(float x)
+{
+    const float ax = std::fabs(x);
+    if (ax <= 2.0f) return x;
+    return std::copysign(2.0f + 0.5f * std::tanh((ax - 2.0f) * 2.0f), x);
+}
+
+//------------------------------------------------------------------------
 // OnePoleFilter - Simple 1st-order (6 dB/oct) filter
 //------------------------------------------------------------------------
 class OnePoleFilter
@@ -1282,7 +1297,15 @@ public:
     ReverbBuffer();
     ~ReverbBuffer();
     
+    // tone3000 (audit A6): maxDecaySeconds no longer feeds the comb-bank
+    // sizing (the banks are envelope-sized in the .cpp from the engine's own
+    // worst-case comb delay formulas); the parameter is kept for API
+    // compatibility.
     void prepare(double sampleRate, float maxDecaySeconds);
+    
+    // tone3000 (audit A6): the allocated comb delay-bank capacity in samples
+    // (test seam: the engine's worst-case requested comb delay must fit).
+    int combCapacitySamples() const { return maxDelaySamples; }
     
     // tone3000: inLoopHpCoef = the in-loop low-end damping 1-pole HP
     // coefficient (the caller applies the ~20 Hz DC floor); wetTrim = the
@@ -1523,7 +1546,7 @@ private:
     float dcStateL_ = 0.0f, dcStateR_ = 0.0f;  // y[n-1]
 
     // --- tone3000: per-mode morph (one-pole glide, per internal sample) ---
-    // The twelve engine-driving values glide from morphCur_ to the per-call
+    // The fourteen engine-driving values glide from morphCur_ to the per-call
     // targets in morphTgt_: [0] preDelayMs, [1] dampCoef (the derived form
     // of hfDampHz), [2] feedback, [3] allpassFb, [4] earlyLevel, [5]
     // lateLevel, [6] baseDelayMs, [7] in-loop low-end damping coef, [8]

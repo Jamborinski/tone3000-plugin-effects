@@ -2454,3 +2454,447 @@ TEST(RackReVerb, WidthMonoNativeExtended) {
         << "width=1 must preserve the mid at sample " << i;
   }
 }
+
+//------------------------------------------------------------------------
+// tone3000 (audit-fix wave A): regressions for the engine-layer audit
+// findings A1-A7 -- mode-morph glide coverage (springLevel/fillLevel),
+// rate-flip re-prepare of the tank/spring stages, output saturation, the
+// HF-shelf NaN guard, comb-bank sizing, and the 22.05 kHz host + 48 kHz
+// internal block sizing. (A3's denormal guard is pinned by the whole
+// bit-identity suite staying green: FTZ|DAZ only touches denormal tails.)
+//------------------------------------------------------------------------
+namespace {
+
+// Pluck-train probe for the direct-engine tests (same shape as the stage
+// A/B helpers' input: 800 Hz plucks every 250 ms, tau 100 ms).
+std::vector<float> makeAuditPluck(int n) {
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double tInBurst = std::fmod(t, kPluckPeriod);
+    in[static_cast<size_t>(i)] = static_cast<float>(
+        kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+        std::sin(2.0 * kPi * kPluckFreq * t));
+  }
+  return in;
+}
+
+// The 17 per-call engine parameters of processStereo after numSamples
+// (declaration order matches the signature; earlyStyle rides along, always
+// 0 in these tests).
+struct AuditEngParams {
+  float preMs, dampHz;
+  int numCombs;
+  float fb, apFb;
+  int pat, style;
+  float early, late, baseMs, hpA, trim, fdn, shim, tank, spring, fill;
+};
+
+// Render n samples of in[inOff..] through the engine in <=4096-sample host
+// chunks (the engine clamps a single call to its 8192-sample temp buffers;
+// chunking is sample-identical to one long call -- wrapper convention).
+// Outputs land at outL[outOff..], outR[outOff..].
+void renderAuditSegment(wetverbbuf::ReverbBuffer& rv,
+                        const std::vector<float>& in, int inOff, int n,
+                        std::vector<float>& outL, std::vector<float>& outR,
+                        int outOff, const AuditEngParams& p) {
+  constexpr int kChunk = 4096;
+  for (int i = 0; i < n; i += kChunk) {
+    const int m = std::min(kChunk, n - i);
+    // processStereo takes non-const input pointers but only reads them
+    // (wrapper convention); localize the const_cast rather than loosen the
+    // engine signature or the helper's API.
+    float* inL = const_cast<float*>(in.data()) + inOff + i;
+    rv.processStereo(inL, outL.data() + outOff + i,
+                     inL, outR.data() + outOff + i, m,
+                     p.preMs, p.dampHz, p.numCombs, p.fb, p.apFb, p.pat,
+                     p.style, p.early, p.late, p.baseMs, p.hpA, p.trim,
+                     p.fdn, p.shim, p.tank, p.spring, p.fill);
+  }
+}
+
+double auditRms(const std::vector<float>& v, size_t a, size_t b) {
+  double sum = 0.0;
+  for (size_t i = a; i < b; ++i)
+    sum += static_cast<double>(v[i]) * static_cast<double>(v[i]);
+  return std::sqrt(sum / static_cast<double>(b - a));
+}
+
+}  // namespace
+
+// audit A1 (P0): the morph glide loop covered only 12 of the 14 targets,
+// freezing morphCur_[12] (springLevel) and morphCur_[13] (fillLevel) at
+// their primed values. A live Hall->Spring switch left curSpring = 0 with
+// numCombs = 0 and early = 0: every body gated off -> EXACT silence in the
+// second segment (pre-fix). Post-fix the spring glides in (~167 ms tau).
+TEST(RackReverb, ModeMorphGlideSpringLevelArrives) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);  // dither gated: silence is exact silence
+  reverb.setOutputFilters(92.0f, 7500.0f);
+  reverb.setTankLoopGain(0.5f);  // bounded tank ring (the wrapper always
+                                 // sets a per-mode loop gain < 1)
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+
+  // Mode 5 (Hall) preset values, then mode 6 (Spring) preset values.
+  const AuditEngParams kHall{25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0,
+                             0.22f, 0.39f, 18.0f, 0.05f, 0.8944f,
+                             0.0f, 0.0f, 0.70f, 0.0f, 0.0f};
+  const AuditEngParams kSpring{0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0,
+                               0.0f, 1.0f, 5.0f, 0.05f, 1.0f,
+                               0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+  const int nHall = 24576;     // 0.512 s (6 chunks)
+  const int nSpring = 245760;  // 5.12 s (60 chunks): glide settled, hall/
+                               // tank/early residues quantised away
+  const int n = nHall + nSpring;
+  const std::vector<float> in = makeAuditPluck(n);
+  std::vector<float> outL(static_cast<size_t>(n), 0.0f);
+  std::vector<float> outR(static_cast<size_t>(n), 0.0f);
+  renderAuditSegment(reverb, in, 0, nHall, outL, outR, 0, kHall);
+  renderAuditSegment(reverb, in, nHall, nSpring, outL, outR, nHall, kSpring);
+
+  EXPECT_GT(auditRms(outL, 0, static_cast<size_t>(nHall)), 1e-3)
+      << "sanity: the hall segment must be alive";
+  const size_t winStart = static_cast<size_t>(n - 48000);  // last 1 s
+  const double rms = auditRms(outL, winStart, static_cast<size_t>(n));
+  std::cout << "[rackreverb] hall->spring morph tail RMS: " << rms << "\n";
+  EXPECT_GT(rms, 1e-4)
+      << "springLevel must glide in after a live Hall->Spring switch "
+         "(pre-fix: morphCur_[12] frozen at 0 -> exact silence)";
+  for (int i = static_cast<int>(winStart); i < n; ++i)
+    ASSERT_TRUE(std::isfinite(outL[static_cast<size_t>(i)]));
+}
+
+// audit A1 (P0), fill path: the same frozen-index bug on morphCur_[13]
+// (fillLevel). Prime with Hall values, then switch to a fill-bearing body
+// (CD Plate combs) with fillLevel 1.0 vs 0.0: pre-fix BOTH renders are
+// bit-identical in the body segment (the fill biquad stays gated off);
+// post-fix the fill peaking lifts the late body and they differ.
+TEST(RackReverb, ModeMorphGlideFillLevelArrives) {
+  auto renderAfterPrime = [](float fillLevel) {
+    wetverbbuf::ReverbBuffer reverb;
+    reverb.prepare(48000.0, 10.0f);
+    reverb.setBitDepth(1);
+    reverb.setNoise(0.0);
+    reverb.setOutputFilters(34.4f, 7000.0f);
+    reverb.setTankLoopGain(0.5f);
+    reverb.setDrive(1.0f);
+    reverb.setDitherSeed(12345u);
+    // Mode 5 (Hall) prime, then the CD Plate body (mode 1 comb preset).
+    const AuditEngParams kHall{25.0f, 7500.0f, 10, 0.82f, 0.72f, 2, 0,
+                               0.22f, 0.39f, 18.0f, 0.05f, 0.8944f,
+                               0.0f, 0.0f, 0.70f, 0.0f, 0.0f};
+    const AuditEngParams kPlate{0.0f, 9500.0f, 12, 0.765f, 0.82f, 1, 0,
+                                0.05f, 0.65f, 6.0f, 0.009f, 0.8165f,
+                                0.0f, 0.0f, 0.0f, 0.0f, fillLevel};
+    const int nHall = 24576;  // 0.512 s
+    const int nBody = 98304;  // 2.048 s (24 chunks)
+    const int n = nHall + nBody;
+    const std::vector<float> in = makeAuditPluck(n);
+    std::array<std::vector<float>, 2> out;
+    out[0].resize(static_cast<size_t>(n));
+    out[1].resize(static_cast<size_t>(n));
+    renderAuditSegment(reverb, in, 0, nHall, out[0], out[1], 0, kHall);
+    renderAuditSegment(reverb, in, nHall, nBody, out[0], out[1], nHall, kPlate);
+    return out;
+  };
+  const auto off = renderAfterPrime(0.0f);
+  const auto on = renderAfterPrime(1.0f);
+
+  const size_t bodyStart = 24576;
+  EXPECT_GT(auditRms(on[0], bodyStart, on[0].size()), 1e-3)
+      << "sanity: the plate body segment must be alive";
+  double maxDiff = 0.0;
+  for (size_t i = bodyStart; i < on[0].size(); ++i) {
+    maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+        off[0][i] - on[0][i])));
+    maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+        off[1][i] - on[1][i])));
+  }
+  std::cout << "[rackreverb] hall->plate fill A/B maxdiff: " << maxDiff << "\n";
+  EXPECT_GT(maxDiff, 0.0)
+      << "fillLevel must glide in after a live switch (pre-fix: both "
+         "renders bit-identical, morphCur_[13] frozen at 0)";
+}
+
+// audit A1 (P0), reverse direction: prime with Spring values, switch to
+// Room values -- springLevel must glide back to 0 so the room-era tail is
+// indistinguishable from a fresh-primed Room render. Pre-fix morphCur_[12]
+// stays 1.0 forever and the spring body rides on top of the Room tail.
+//
+// Apples-to-apples alignment: the spring prime is EXACTLY 1 s (48000
+// samples = 4 pluck periods) and the input is tiled from that 1 s pattern,
+// so X's room-era input stream is sample-identical to Y's; both engines'
+// comb banks start from zero at room-elapsed 0 and the windows sit at the
+// same room-elapsed time (3.0 s). The only residual differences are the
+// ~1-ulp morph-glide floor (a float one-pole sticks one ulp short of its
+// target) and the curSpring ~1.6e-8 glide residue at 3.0 s -- both orders
+// below the 12-bit quantiser grid, so the RMS ratio carries the assertion.
+TEST(RackReverb, ModeMorphGlideSpringTracksBackToRoom) {
+  const AuditEngParams kSpring{0.0f, 7500.0f, 0, 0.0f, 0.0f, 0, 0,
+                               0.0f, 1.0f, 5.0f, 0.05f, 1.0f,
+                               0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+  // Mode 0 (Room) preset values, with pre/base nudged off the integer
+  // truncation cliff (5.3/7.3 ms instead of 5.0/7.0): the float one-pole
+  // glide sticks one ulp short of its target, and the engine truncates
+  // baseSamp = (int)(curBaseMs * internalRate / 1000) -- at 7.0 ms that is
+  // exactly 168.0 for a snapped render but 167.99998 -> 167 for a glided
+  // one, a 1-sample comb-delay difference worth ~11 % window RMS (the
+  // difference of two 1-sample-shifted feedback sums is derivative-like at
+  // 800 Hz). 7.3 ms * 24 = 175.2 truncates to 175 either way; same for
+  // 5.3 ms pre-delay (127.2 -> 127). The nudge is test-side only -- the
+  // engine quirk is pre-existing, inaudible in production (1 sample), and
+  // orthogonal to the springLevel glide under test.
+  const AuditEngParams kRoom{5.3f, 7500.0f, 4, 0.62f, 0.64f, 0, 0,
+                             0.26f, 0.33f, 7.3f, 0.077f, 1.0f,
+                             0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+  constexpr int kPeriod = 48000;  // 1 s = 4 pluck periods (input tile)
+  const int nPre = kPeriod;       // spring prime: exactly one tile
+  const int nRoom = 168000;       // 3.5 s room; window at room-elapsed 3.0 s
+  const int n = nPre + nRoom;
+  const std::vector<float> pattern = makeAuditPluck(kPeriod);
+  std::vector<float> in(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    in[static_cast<size_t>(i)] = pattern[static_cast<size_t>(i % kPeriod)];
+
+  auto setup = [](wetverbbuf::ReverbBuffer& r) {
+    r.setBitDepth(1);
+    r.setNoise(0.0);
+    r.setOutputFilters(92.0f, 7500.0f);
+    r.setDrive(1.0f);
+    r.setDitherSeed(12345u);
+  };
+
+  // X: spring prime -> room switch on one engine.
+  wetverbbuf::ReverbBuffer x;
+  x.prepare(48000.0, 10.0f);
+  setup(x);
+  std::vector<float> xL(static_cast<size_t>(n), 0.0f);
+  std::vector<float> xR(static_cast<size_t>(n), 0.0f);
+  renderAuditSegment(x, in, 0, nPre, xL, xR, 0, kSpring);
+  renderAuditSegment(x, in, nPre, nRoom, xL, xR, nPre, kRoom);
+
+  // Y: fresh engine, room from the start (morph snaps to the room targets).
+  // Y's window equals X's window shifted back by the nPre prime, so both
+  // measure room-elapsed 3.0-3.5 s off identical input streams.
+  wetverbbuf::ReverbBuffer y;
+  y.prepare(48000.0, 10.0f);
+  setup(y);
+  std::vector<float> yL(static_cast<size_t>(nRoom), 0.0f);
+  std::vector<float> yR(static_cast<size_t>(nRoom), 0.0f);
+  renderAuditSegment(y, in, 0, nRoom, yL, yR, 0, kRoom);
+
+  constexpr int kW = 144000;   // room-elapsed window start (3.0 s)
+  constexpr int kWin = 24000;  // window length (0.5 s)
+  const size_t winX = static_cast<size_t>(nPre + kW);
+  const size_t winY = static_cast<size_t>(kW);
+  const double rmsX = auditRms(xL, winX, winX + kWin);
+  const double rmsY = auditRms(yL, winY, winY + kWin);
+  double maxDiff = 0.0;
+  for (int i = 0; i < kWin; ++i) {
+    maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+        xL[winX + i] - yL[winY + i])));
+    maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+        xR[winX + i] - yR[winY + i])));
+  }
+  std::cout << "[rackreverb] spring->room aligned tails: X RMS " << rmsX
+            << " vs fresh-room Y RMS " << rmsY << ", maxdiff " << maxDiff
+            << "\n";
+  EXPECT_GT(rmsY, 1e-3) << "sanity: the room render must be alive";
+  EXPECT_NEAR(rmsX, rmsY, 1e-3 * rmsY)
+      << "springLevel must glide back to 0 after the switch (pre-fix: it "
+         "stays 1.0 and the spring body rides on the room tail)";
+  EXPECT_LT(maxDiff, 0.01)
+      << "aligned-window outputs must coincide once springLevel has died "
+         "(pre-fix: the stuck spring body differs sample-wise by ~0.1+)";
+}
+
+// audit A2 (P1): setInternalRate() re-armed the AA/reconstruct filters,
+// FDNs, PEQ and shelf but never re-prepared HallTank / SpringStage, so a
+// 24k->48k flip left them with 24 kHz-scaled delays on a 48 kHz line. The
+// flipped render must match a buffer whose tank/spring were built at
+// 48 kHz natively -- bit-identical (the flip resets all other state, and
+// with noise 0 the dither is gated so the RNG history cannot matter).
+TEST(RackReverb, InternalRateFlipRepreparesTankAndSpring) {
+  // All rate-scaled stages active: combs + FDN + shimmer + tank + spring
+  // + fill.
+  const AuditEngParams kP{15.0f, 7500.0f, 6, 0.80f, 0.70f, 2, 0,
+                          0.15f, 0.50f, 15.0f, 0.05f, 0.90f,
+                          0.2f, 0.2f, 0.70f, 0.60f, 0.30f};
+  auto setup = [](wetverbbuf::ReverbBuffer& r) {
+    r.setBitDepth(1);
+    r.setNoise(0.0);
+    r.setOutputFilters(92.0f, 7500.0f);
+    r.setTankLoopGain(0.9f);
+    r.setTankDelayScale(0.8f);
+    r.setStereoSpread(1.2f);
+    r.setCombPeak(2500.0f, 1.0f, 1.5f);
+    r.setCombTaper(0.7f);
+    r.setTankHfShelf(7000.0f, 2.0f);
+    r.setDrive(1.2f);
+    r.setDitherSeed(12345u);
+  };
+  const int nPre = 24576;   // 0.512 s pre-roll at 24 kHz internal
+  const int nPost = 49152;  // 1.024 s after the flip
+  const int n = nPre + nPost;
+  const std::vector<float> in = makeAuditPluck(n);
+
+  // A: flip path -- render at the default 24 kHz internal, then flip.
+  wetverbbuf::ReverbBuffer flip;
+  flip.prepare(48000.0, 10.0f);
+  setup(flip);
+  std::vector<float> aL(static_cast<size_t>(n), 0.0f);
+  std::vector<float> aR(static_cast<size_t>(n), 0.0f);
+  renderAuditSegment(flip, in, 0, nPre, aL, aR, 0, kP);
+  flip.setInternalRate(48000.0);
+  flip.setOutputFilters(92.0f, 7500.0f);  // wrapper convention: re-arm after
+  flip.setDitherSeed(12345u);             // re-sync (noise 0 -> moot, exact)
+  renderAuditSegment(flip, in, nPre, nPost, aL, aR, nPre, kP);
+
+  // B: native 48 kHz -- internal rate set before prepare, so the tank and
+  // spring are built at 48 kHz from the start.
+  wetverbbuf::ReverbBuffer native;
+  native.setInternalRate(48000.0);
+  native.prepare(48000.0, 10.0f);
+  setup(native);
+  std::vector<float> bL(static_cast<size_t>(nPost), 0.0f);
+  std::vector<float> bR(static_cast<size_t>(nPost), 0.0f);
+  renderAuditSegment(native, in, nPre, nPost, bL, bR, 0, kP);
+
+  double maxDiff = 0.0;
+  for (int i = 0; i < nPost; ++i) {
+    maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+        aL[static_cast<size_t>(nPre + i)] - bL[static_cast<size_t>(i)])));
+    maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+        aR[static_cast<size_t>(nPre + i)] - bR[static_cast<size_t>(i)])));
+  }
+  std::cout << "[rackreverb] rate-flip A/B maxdiff: " << maxDiff << "\n";
+  EXPECT_EQ(maxDiff, 0.0)
+      << "the flipped render must match a natively-48k buffer bit-for-bit "
+         "(pre-fix: tank/spring kept 24 kHz geometry on the 48 kHz line)";
+  EXPECT_GT(auditRms(bL, 0, static_cast<size_t>(nPost)), 1e-3)
+      << "sanity: the 48 kHz render must be alive";
+}
+
+// audit A4 (P2): the hard +-2.0 clamp ahead of the dither/quantizer is now
+// the house C1 saturator: bit-identity to the old clamp below the bound,
+// bounded tanh knee above.
+TEST(RackReverb, SaturateWetIdentityAndBound) {
+  using wetverbbuf::saturateWet;
+  // Identity (bit-exact) at and below the +-2.0 bound.
+  for (float x : {-2.0f, -1.9999f, -1.0f, -0.25f, -1e-30f, 0.0f,
+                  1e-30f, 0.25f, 1.0f, 1.9999f, 2.0f})
+    EXPECT_EQ(saturateWet(x), x) << "identity expected at x=" << x;
+  // Above the bound: strictly past 2.0, below the 2.5 asymptote, bounded
+  // for extreme inputs, odd-symmetric.
+  EXPECT_GT(saturateWet(2.5f), 2.0f);
+  EXPECT_LT(saturateWet(2.5f), 2.5f);
+  EXPECT_GE(std::fabs(saturateWet(1000.0f)), 2.4f);
+  EXPECT_LE(std::fabs(saturateWet(1000.0f)), 2.5f);  // tanh asymptote
+  EXPECT_EQ(saturateWet(-3.0f), -saturateWet(3.0f));  // odd symmetry
+  // C1-ish: the knee is continuous at the bound (slope 1 at the join).
+  EXPECT_NEAR(saturateWet(2.0f + 1e-6f), 2.0f, 3e-6f);
+  // Monotone non-decreasing across the knee.
+  float prev = -3.0f;
+  for (float x = -3.0f; x <= 3.0f; x += 0.001f) {
+    const float y = saturateWet(x);
+    EXPECT_GE(y, prev) << "non-monotone at x=" << x;
+    prev = y;
+  }
+}
+
+// audit A5 (P2): rebuildHfShelf's alpha = sqrt(2*(A - 1/A)) is NaN for any
+// negative gain; setTankHfShelf is a public setter. A negative request must
+// degenerate to the 0 dB bypass, bit-identically -- not poison the
+// coefficients (pre-fix: NaN coefficients -> the isfinite catcher zeroed
+// the tank path every sample).
+TEST(RackReverb, HfShelfNegativeGainBypassed) {
+  const auto neg = renderEngineHfShelf(-3.0f);
+  const auto zero = renderEngineHfShelf(0.0f);
+  double maxDiff = 0.0;
+  bool allFinite = true;
+  for (size_t ch = 0; ch < 2; ++ch) {
+    ASSERT_EQ(neg[ch].size(), zero[ch].size());
+    for (size_t i = 0; i < neg[ch].size(); ++i) {
+      allFinite = allFinite && std::isfinite(neg[ch][i]);
+      maxDiff = std::max(maxDiff, std::abs(static_cast<double>(
+          neg[ch][i] - zero[ch][i])));
+    }
+  }
+  std::cout << "[rackreverb] hf-shelf neg-vs-zero maxdiff: " << maxDiff
+            << "\n";
+  EXPECT_TRUE(allFinite) << "negative shelf gain must not NaN the render";
+  EXPECT_EQ(maxDiff, 0.0)
+      << "negative gain must clamp to the 0 dB bypass bit-identically";
+}
+
+// audit A6 (P2): the comb banks were sized (maxDecaySeconds + 0.1) * 48 kHz
+// = 484,801 floats x 24 banks (~46.6 MB per instance) for a ~27k-sample
+// demand. The allocation must cover the engine's worst-case requested
+// delay -- derived here independently from the engine's own formulas --
+// and stay far below the old sizing.
+TEST(RackReverb, CombCapacityCoversWorstCaseDelay) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(48000.0, 10.0f);
+  // Worst-case request at 48 kHz internal, from the engine's formulas:
+  //   base 40 ms -> 1920 samples, + 8% comb-LFO peak -> +154
+  //   prime offset: max(PRIMES)=173 * 0.25 ms * MAX_COMBS(12) -> 24,912
+  //   L/R spread: 0.25 ms * 1.5 (mode-table max) -> +18
+  const int baseSamp = static_cast<int>(40.0 * 48.0);                        // 1920
+  const int lfoPeak = static_cast<int>(std::lround(0.08 * baseSamp));        // 154
+  const int primeBound = static_cast<int>(173.0 * 0.25 * 12.0 * 48.0);       // 24912
+  const int spread = static_cast<int>(std::lround(0.00025 * 48000.0 * 1.5)); // 18
+  const int worst = baseSamp + lfoPeak + primeBound + spread;                // 27004
+  std::cout << "[rackreverb] worst-case comb delay " << worst
+            << " vs capacity " << reverb.combCapacitySamples() << "\n";
+  EXPECT_LT(worst, reverb.combCapacitySamples())
+      << "the worst-case comb delay request must fit the allocated banks";
+  EXPECT_LT(reverb.combCapacitySamples(), 100000)
+      << "comb banks must stay envelope-sized (old sizing: 484,801)";
+}
+
+// audit A7 (P2): host 22.05 kHz + 48 kHz internal needs ~17,833 internal
+// outputs per 8,192-sample host block; the old 16,384 temp-buffer cap made
+// LinearResampler::downsample drop the block tail every block. An impulse
+// placed late in block 1 (host 8100 -> internal ~17,633, past the old cap)
+// must reach the engine and ring into block 2.
+TEST(RackReverb, Host22kInternal48kBlockNotStarved) {
+  wetverbbuf::ReverbBuffer reverb;
+  reverb.prepare(22050.0, 10.0f);
+  reverb.setBitDepth(1);
+  reverb.setNoise(0.0);
+  reverb.setInternalRate(48000.0);
+  reverb.setOutputFilters(60.0f, 12000.0f);  // wrapper convention: re-arm
+  reverb.setTankLoopGain(0.85f);
+  reverb.setDrive(1.0f);
+  reverb.setDitherSeed(12345u);
+
+  const AuditEngParams kP{25.0f, 7500.0f, 8, 0.90f, 0.72f, 2, 0,
+                          0.10f, 0.50f, 18.0f, 0.05f, 0.8944f,
+                          0.0f, 0.0f, 0.85f, 0.0f, 0.0f};
+  const int nBlock = 8192;
+  std::vector<float> in(static_cast<size_t>(2 * nBlock), 0.0f);
+  in[8100] = 0.9f;  // late in block 1: internal ~17,633 > the old 16,384 cap
+  std::vector<float> o1L(static_cast<size_t>(nBlock), 0.0f);
+  std::vector<float> o1R(static_cast<size_t>(nBlock), 0.0f);
+  std::vector<float> o2L(static_cast<size_t>(nBlock), 0.0f);
+  std::vector<float> o2R(static_cast<size_t>(nBlock), 0.0f);
+  renderAuditSegment(reverb, in, 0, nBlock, o1L, o1R, 0, kP);
+  renderAuditSegment(reverb, in, nBlock, nBlock, o2L, o2R, 0, kP);
+
+  double max2 = 0.0;
+  bool allFinite = true;
+  for (int i = 0; i < nBlock; ++i) {
+    const size_t s = static_cast<size_t>(i);
+    allFinite = allFinite && std::isfinite(o2L[s]) && std::isfinite(o2R[s]);
+    max2 = std::max(max2, std::abs(static_cast<double>(o2L[s])));
+    max2 = std::max(max2, std::abs(static_cast<double>(o2R[s])));
+  }
+  std::cout << "[rackreverb] 22.05k/48k block-2 max: " << max2 << "\n";
+  EXPECT_TRUE(allFinite);
+  EXPECT_GT(max2, 1e-3)
+      << "the late-in-block impulse must reach the engine and ring into "
+         "block 2 (pre-fix: dropped by the 16,384 internal cap)";
+}

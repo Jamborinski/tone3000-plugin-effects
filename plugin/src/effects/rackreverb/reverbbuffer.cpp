@@ -4,6 +4,7 @@
 //------------------------------------------------------------------------
 
 #include "reverbbuffer.h"
+#include "RBDenormals.hpp"  // tone3000 (audit A3): scoped FTZ|DAZ guard
 #include <algorithm>
 #include <cmath>
 
@@ -415,6 +416,16 @@ void ReverbBuffer::setInternalRate(double rate)
     // the new rate (the PEQ/shelf coefficients depend on the internal rate).
     rebuildCombPeak();
     rebuildHfShelf();
+    // tone3000 (audit A2): re-prepare the rate-scaled stages. HallTank scales
+    // every delay/LFO by its stored rate_ and SpringStage scales its coil
+    // delays by rate_/44100 and arms its biquads at the rate -- without this
+    // they would keep the previous rate's geometry on the new line (tank T60
+    // colour an octave off, spring delays/LFOs mis-scaled). The wrapper
+    // re-applies the level/modulation setters right after setInternalRate, so
+    // the re-prepare's state clear is covered by the same contract as the
+    // FDN re-arm above.
+    hallTank_.prepare(internalRate_);
+    springStage_.prepare(internalRate_);
     // The stored samples are in the previous rate's time units: clear the line
     // (a clean reset on the rate switch, like WetDelayBuffer::setInternalRate).
     reset();
@@ -457,7 +468,23 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     // tone3000: size the state for the FAST (48 kHz) internal rate's worst
     // case so a 24k<->48k switch (setInternalRate) never reallocates; the
     // ms->sample math below uses the CURRENT internalRate_ (24 kHz default).
-    maxDelaySamples = static_cast<int>((maxDecaySeconds + 0.1f) * kMaxInternalRate);
+    // tone3000 (audit A6): the comb banks are sized from the engine's ACTUAL
+    // worst-case comb read delay, not the decay-time headroom. The old
+    // (maxDecaySeconds + 0.1) * 48 kHz sizing (484,801 floats x 24 banks
+    // ~= 46.6 MB per instance) over-allocated ~18x for a ~27k-sample demand.
+    // Envelope at kMaxInternalRate, from the engine's own delay formulas
+    // (processStereo comb block + setupCombs prime offsets):
+    //   base    <= 40 ms (the wrapper's Size-knob ceiling) * 1.08 (comb-LFO
+    //            peak: lfoPeak = 0.08 * baseSamp * depth)
+    //   prime   <= max(PRIMES) 173 * 0.25 ms * MAX_COMBS = 519 ms
+    //   spread  <= 0.25 ms * stereoSpread (mode-table max 1.5); 2 ms covers
+    //            any caller
+    // CombFilter::setDelay still clamps every request to the bank size, so an
+    // out-of-envelope baseDelayMs degrades (shorter delay), never overruns.
+    // maxDecaySeconds no longer feeds the sizing (kept for API compat).
+    (void)maxDecaySeconds;
+    constexpr double kCombEnvelopeMs = 40.0 * 1.08 + 173.0 * 0.25 * MAX_COMBS + 2.0;
+    maxDelaySamples = static_cast<int>(kCombEnvelopeMs * kMaxInternalRate / 1000.0) + 512;
     
     for (int i = 0; i < MAX_COMBS; i++)
     {
@@ -509,9 +536,16 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     // tempDownL/R at host rate (8192 samples max)
     // tempInternalL/R, tempOut/LR at internal rate (48 kHz worst case)
     int maxHost = 8192;
+    // tone3000 (audit A7): size from the actual host->internal ratio with no
+    // arbitrary ceiling. The old 16,384 cap starved the legal 22.05 kHz host
+    // + 48 kHz internal case: 8,192 host samples need ~17,833 internal
+    // outputs, LinearResampler::downsample stops at maxOutputSamples, and the
+    // block tail was dropped every block (FIX-1/2 degraded to sample-and-hold
+    // + phase-wrap). hostSampleRate is clamped to >= 22050 above, bounding
+    // this at ~17.9k samples (~286 KB across the four temp buffers) -- memory
+    // stays sane without the cap.
     int maxInternal = static_cast<int>(maxHost * kMaxInternalRate / hostSampleRate) + 64;
     if (maxInternal < 256) maxInternal = 256;
-    if (maxInternal > 16384) maxInternal = 16384;
     
     tempDownL.resize(maxHost, 0.0f);
     tempDownR.resize(maxHost, 0.0f);
@@ -632,11 +666,18 @@ void ReverbBuffer::rebuildCombPeak()
 // internal rate. hfShelfDb_ == 0 -> shelfOn_ = false (bypass, bit-identical).
 void ReverbBuffer::rebuildHfShelf()
 {
-    if (hfShelfDb_ == 0.0f) { shelfOn_ = false; return; }
+    // tone3000 (audit A5): the alpha below is sqrt(2*(A - 1/A)), NaN for any
+    // negative gain (A < 1). No table row is negative today, but
+    // setTankHfShelf is a public setter: clamp the gain to >= 0 (a negative
+    // request degenerates to the 0 dB bypass) instead of poisoning the
+    // coefficients. The b0/b2 deviation from RBJ is a known deliberate
+    // measured tuning -- do NOT change it here.
+    const float gainDb = std::max(0.0f, hfShelfDb_);
+    if (gainDb == 0.0f) { shelfOn_ = false; return; }
     const double w0 = 2.0 * 3.14159265358979323846 * hfShelfHz_ / internalRate_;
     const float s = static_cast<float>(std::sin(w0));
     const float c = static_cast<float>(std::cos(w0));
-    const float A = static_cast<float>(std::pow(10.0, hfShelfDb_ / 40.0));
+    const float A = static_cast<float>(std::pow(10.0, gainDb / 40.0));
     const float alpha = 0.5f * s * std::sqrt(2.0f * (A - 1.0f / A));
     const float b0 = A * ((A + 1.0f) - (A - 1.0f) * c + 2.0f * A * alpha);
     const float b1 = 2.0f * A * ((A - 1.0f) - (A + 1.0f) * c);
@@ -671,6 +712,15 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
                                float springLevel,
                                float fillLevel)
 {
+    // tone3000 (audit A3): scoped FTZ|DAZ for the whole render (house guard
+    // pattern -- see RBDenormals.hpp). The comb/FDN/HallTank/SpringStage
+    // recursions decay through slow poles into denormal range on multi-second
+    // quiet tails; x86 without FTZ|DAZ pays a 4-10x per-operation penalty
+    // exactly when the tail is quiet. The guard lives at the engine's render
+    // entry so every direct consumer is covered; non-denormal arithmetic is
+    // untouched (bit-identity renders unchanged).
+    const ScopedFlushDenormals denormalsGuard;
+
     if (tempDownL.empty() || numSamples <= 0) return;
 
     // Clamp numSamples to buffer size to prevent overrun
@@ -689,7 +739,7 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     springLevel = std::max(0.0f, std::min(1.0f, springLevel));
     fillLevel = std::max(0.0f, std::min(1.0f, fillLevel));
 
-    // tone3000: morph targets for the eleven engine-driving values. The
+    // tone3000: morph targets for the fourteen engine-driving values. The
     // derived dampCoef stands in for hfDampHz (same curve, no per-sample
     // exp()). Discrete values (numCombs, earlyPattern) snap immediately.
     float dampCoefTgt = static_cast<float>(1.0 - std::exp(-2.0 * 3.14159265358979323846 * std::min(hfDampHz, 10000.0f) / internalRate_));
@@ -762,7 +812,11 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     {
         // tone3000: one-pole mode morph -- glide every engine-driving value
         // toward its target (tau ~166 ms @24 kHz, half at 48 kHz).
-        for (int m = 0; m < 12; ++m)
+        // tone3000 (audit A1): all FOURTEEN targets glide -- the old 12-bound
+        // froze morphCur_[12] (springLevel) and morphCur_[13] (fillLevel) at
+        // their primed values, so a live switch into a spring/fill-bearing
+        // mode left those stages gated off (silent output / missing fills).
+        for (int m = 0; m < 14; ++m)
             morphCur_[m] += morphCoef_ * (morphTgt_[m] - morphCur_[m]);
         const float curPreMs = morphCur_[0];
         const float curDampCoef = morphCur_[1];
@@ -1006,9 +1060,12 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         finalL *= OUTPUT_GAIN;
         finalR *= OUTPUT_GAIN;
 
-        // Safety clamp to prevent runaway from high feedback
-        finalL = std::max(-2.0f, std::min(2.0f, finalL));
-        finalR = std::max(-2.0f, std::min(2.0f, finalR));
+        // Safety saturation to prevent runaway from high feedback (audit A4):
+        // the house C1 saturator -- identity to the old +-2.0 bound, tanh
+        // knee above it -- instead of a hard corner feeding the dither/
+        // quantizer. Renders inside the bound are bit-identical.
+        finalL = saturateWet(finalL);
+        finalR = saturateWet(finalR);
         
         // Gain-stepping: boost before quantization for lower noise floor
         // (the classic DAC gain-ranging technique)
