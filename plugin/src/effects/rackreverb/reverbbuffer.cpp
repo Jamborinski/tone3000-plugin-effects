@@ -16,6 +16,55 @@ static const int PRIMES[] = {
 };
 static const int NUM_PRIMES = sizeof(PRIMES) / sizeof(PRIMES[0]);
 
+// tone3000 (audit C2, Schroeder per-comb damping): the delay-length exponent
+// p in r_c = (D_min/D_c)^p -- longer combs get a proportionally lower
+// in-loop band corner (darker). Selected by measurement (late-tail band
+// energy + tail autocorrelation at p=0.25 vs p=0.5; see the C2 commit
+// message for the numbers and the rejected alternative).
+static constexpr float kCombDampDelayExp = 0.25f;
+
+// tone3000 (audit C2): fast log2/exp2 for the per-comb damping factors --
+// see the comb block in processStereo. Bit-trick + series forms (~10 ns per
+// call) replacing libm (~0.3 us per call in this build). Verified against
+// std::log2/std::exp2 over the engine's ranges: log2 max abs err 4.8e-7 on
+// [0.015, 2]; exp2 max rel err 3.3e-6 on [-8, 8]; end-to-end coefficient
+// error < 3e-6. Both are exact at the anchor points the bit-identity relies
+// on: fastLog2f(1.0f) == 0.0f and fastExp2f(0.0f) == 1.0f.
+static inline float fastLog2f(float x)
+{
+    union { float f; int32_t i; } u;
+    u.f = x;
+    float e = static_cast<float>(u.i >> 23) - 127.0f;
+    float m = 1.0f + static_cast<float>(u.i & 0x007FFFFF) * (1.0f / 8388608.0f);
+    if (m > 1.4142135623730951f)  // sqrt(2): fold into [0.707, 1.414)
+    {
+        m *= 0.5f;
+        e += 1.0f;
+    }
+    // log2(m) via the atanh form: z in [-0.172, 0.172], truncation < 5e-8.
+    const float z = (m - 1.0f) / (m + 1.0f);
+    const float z2 = z * z;
+    const float s = z * (1.0f + z2 * (1.0f / 3.0f
+                  + z2 * (1.0f / 5.0f + z2 * (1.0f / 7.0f))));
+    return e + s * 2.8853900817779265f;  // 2/ln2
+}
+
+static inline float fastExp2f(float x)
+{
+    // 2^x = 2^n * 2^f with n = round(x) (the 1.5*2^23 magic constant forces
+    // round-to-nearest-even into the mantissa), f in [-0.5, 0.5].
+    const float n = (x + 12582912.0f) - 12582912.0f;
+    const float f = x - n;
+    const float u = f * 0.6931471805599453f;  // f * ln2, |u| <= 0.347
+    // 2^f = 1 + u + u^2/2 + u^3/6 + u^4/24 + u^5/120; truncation < 2.5e-6.
+    const float p = 1.0f + u * (1.0f + u * (0.5f + u * (1.0f / 6.0f
+                  + u * (1.0f / 24.0f + u * (1.0f / 120.0f)))));
+    union { float f; int32_t i; } v;
+    v.f = p;
+    v.i += static_cast<int32_t>(n) << 23;  // exact 2^n scaling (result normal)
+    return v.f;
+}
+
 //------------------------------------------------------------------------
 // Early reflection tap patterns per program
 // Each tap: { delayMs, gainL, gainR }
@@ -922,7 +971,72 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // bit-identical).
         const float taperStep = (numCombs > 1)
             ? (combTaperEnd_ - 1.0f) / static_cast<float>(numCombs - 1) : 0.0f;
-        
+
+        // tone3000 (audit C2, Schroeder per-comb damping): scale each comb's
+        // in-loop bandpass top corner with its delay length --
+        // fc_c = fc_master * (D_min/D_c)^p. The master curve is
+        // a = 1-exp(-2*pi*fc/rate) (see the dampCoefTgt derivation), so the
+        // scaling is exact in coefficient space:
+        //     a_c = 1 - (1-a_master)^r_c,   r_c = (D_min/D_c)^p.
+        // The shortest comb (r=1) reproduces the master coefficient exactly
+        // at every knob position, so knob range and the dark-knob extremes
+        // are preserved by construction. Longer combs ring darker, which
+        // smears the metallic equalized-comb-peak "zzz" (the aligned
+        // prime-offset partials the tail autocorrelation picks up at the
+        // long-comb periods). combOffsetSamp_[0] is the smallest offset
+        // (prime 41 * 0.25 ms * 1; every c >= 1 has prime >= 37 * 0.25 ms * 2).
+        const float dampFloor = 1.0f - curDampCoef;
+        // tone3000 (audit C2): per-comb damping coefficients are recomputed
+        // ONLY when their exact inputs change: dampFloor (the master damping
+        // coefficient -- moves every block while parameter glides converge,
+        // bit-steady once locked), baseSamp and numCombs (integers; change on
+        // mode/size changes). Measured on this build (RackReverbModeCpuGuard/
+        // Baseline A/B vs HEAD): the fastExp2/fastLog2 chain costs ~0.2-0.4 us
+        // per comb WHEN EXECUTED INSIDE processStereo, vs ~3-9 ns per comb in
+        // a standalone benchmark of the identical code -- codegen verified
+        // clean (no spills, no libm calls, movd-based union punning), and the
+        // amplification follows computation FREQUENCY, not placement (a
+        // separate precompute loop inside this function measured the same as
+        // computing in the comb loop). Cost scales with glide activity. So:
+        // skip the whole block while the inputs are bit-steady (steady state =
+        // free, bit-exact) and let the hot loop below load combDampPre_[c]
+        // -- the same profile as the legacy loop-invariant curDampCoef.
+        if (dampFloor != cachedDampFloor_
+            || baseSamp != cachedRatioBaseSamp_
+            || numCombs != cachedRatioNumCombs_)
+        {
+            const float minCombDelay =
+                static_cast<float>(baseSamp + combOffsetSamp_[0]);
+            const float logFloor = fastLog2f(dampFloor);
+            for (int c = 0; c < numCombs && c < MAX_COMBS; ++c)
+            {
+                // r_c = (D_min/D_c)^p via fastExp2(fastLog2) instead of
+                // std::pow: same frequency-space scaling, but libm measured
+                // ~0.3 us per call in this build. Coefficient accuracy
+                // verified < 3e-6 absolute vs std::pow over the engine's
+                // ranges (log2 max abs err 4.8e-7, exp2 max rel err 3.3e-6;
+                // exact at the anchors fastLog2f(1)==0, fastExp2f(0)==1).
+                const float dampRatio = minCombDelay /
+                    static_cast<float>(baseSamp + combOffsetSamp_[c]);
+                combDampRatioCache_[c] =
+                    fastExp2f(kCombDampDelayExp * fastLog2f(dampRatio));
+            }
+            // The clamp matches the master dampCoefTgt bounds [0.02, 0.98];
+            // the dampR==1 branch keeps the shortest comb bit-identical to
+            // the master coefficient at every knob position.
+            for (int c = 0; c < numCombs && c < MAX_COMBS; ++c)
+            {
+                const float dampR = combDampRatioCache_[c];
+                combDampPre_[c] = (dampR >= 1.0f)
+                    ? curDampCoef
+                    : std::min(0.98f, std::max(0.02f,
+                            1.0f - fastExp2f(dampR * logFloor)));
+            }
+            cachedRatioBaseSamp_ = baseSamp;
+            cachedRatioNumCombs_ = numCombs;
+            cachedDampFloor_ = dampFloor;
+        }
+
         for (int c = 0; c < numCombs && c < MAX_COMBS; ++c)
         {
             int dL = baseSamp + combOffsetSamp_[c];
@@ -936,8 +1050,12 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             combsL[c].setDelay(dL);
             combsR[c].setDelay(dR);
             const float taperGain = 1.0f + taperStep * static_cast<float>(c);
-            combOutL += combsL[c].process(combInL, curFb, curDampCoef, curHpA) * taperGain;
-            combOutR += combsR[c].process(combInR, curFb, curDampCoef, curHpA) * taperGain;
+            // Audit C2: per-comb damping coefficient, precomputed above only
+            // when its inputs changed (see the combDampPre_ comment -- the
+            // hot loop must stay at one indexed load per comb).
+            const float combDamp = combDampPre_[c];
+            combOutL += combsL[c].process(combInL, curFb, combDamp, curHpA) * taperGain;
+            combOutR += combsR[c].process(combInR, curFb, combDamp, curHpA) * taperGain;
         }
         if (numCombs > 0)
         {
@@ -1226,6 +1344,11 @@ void ReverbBuffer::reset()
     preDelayR.reset();
     combInLPrev_ = 0.0f;  // tone3000 (audit C1): per-channel feed average state
     combInRPrev_ = 0.0f;
+    cachedRatioBaseSamp_ = -1;  // tone3000 (audit C2): force r_c recompute
+    cachedRatioNumCombs_ = -1;
+    cachedDampFloor_ = 0.0f;    // tone3000 (audit C2): 0.0f never matches the
+                                // [0.02,0.98] dampFloor range -> forces the
+                                // coefficient recompute on the first block
     earlyReflections.reset();
     earlyImageTaps.reset();  // tone3000
     fdnL_.reset();           // tone3000

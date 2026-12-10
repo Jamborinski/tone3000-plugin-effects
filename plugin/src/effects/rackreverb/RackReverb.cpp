@@ -324,28 +324,31 @@ static constexpr int kMaxEngineBlock = 8192;
 // per mode and deterministic, so the bit-identity A/B renders stay
 // sample-identical. The IR dumper (DumpModeIrs) writes the NORMALIZED IRs
 // (expected after this pass). Derived: 20*log10(mean_linear / mode_linear).
+// Re-flattened for audit C2 (per-comb damping darkened the tails; levels
+// moved -0.2..-1.2 dB on 17 of 21 modes -- springs 6/14 are C2 no-ops,
+// delta 0.000). See the C2 commit message for the measured deltas.
 static constexpr float kModeGain[21] = {
-    7.645660f, // 0 Room           +17.6683 dB (B1)
-    5.517407f, // 1 Plate          +14.8347 dB (+5.0 nudge, B1)
-    5.213808f, // 2 Chamber        +14.3431 dB (B1)
-    1.550869f, // 3 Cathedral      +3.8115 dB (B1)
-    1.527138f, // 4 Ambient        +3.6776 dB (B1; C1 per-channel shimmer trim -0.8574 dB)
-    1.828774f, // 5 Hall           +5.2432 dB (B1)
+    8.361419f, // 0 Room           +18.4456 dB (B1)
+    5.976130f, // 1 Plate          +15.5284 dB (+5.0 nudge, B1)
+    5.643325f, // 2 Chamber        +15.0307 dB (B1)
+    1.773802f, // 3 Cathedral      +4.9781 dB (B1)
+    1.675978f, // 4 Ambient        +4.4854 dB (B1; C1 shimmer trim; C2 re-flatten)
+    1.875988f, // 5 Hall           +5.4646 dB (B1)
     1.525738f, // 6 Spring         +3.6696 dB (B1)
-    0.529950f, // 7 Modal Plate    -5.5153 dB (-5.0 nudge, B1)
-    3.796164f, // 8 Warm Plate     +11.5869 dB (+5.0 nudge, B1)
-    1.126912f, // 9 Rich Chamber   +1.0378 dB (B1)
-    2.885958f, // 10 Concert Hall  +9.2058 dB (B1)
-    0.944920f, // 11 Lush Plate    -0.4921 dB (B1)
-    0.514683f, // 12 Cathedral Space -5.7692 dB (B1)
-    1.711816f, // 13 Deep Ambience +4.6691 dB (B1; C1 per-channel shimmer trim -0.8831 dB)
+    0.593971f, // 7 Modal Plate    -4.5247 dB (-5.0 nudge, B1)
+    4.107712f, // 8 Warm Plate     +12.2720 dB (+5.0 nudge, B1)
+    1.181422f, // 9 Rich Chamber   +1.4481 dB (B1)
+    3.040745f, // 10 Concert Hall  +9.6596 dB (B1)
+    0.942465f, // 11 Lush Plate    -0.5147 dB (B1)
+    0.564417f, // 12 Cathedral Space -4.9680 dB (B1)
+    1.912789f, // 13 Deep Ambience +5.6333 dB (B1; C1 shimmer trim; C2 re-flatten)
     1.391474f, // 14 B15 Spring    +2.8695 dB (B1)
-    3.824899f, // 15 Small Room    +11.6524 dB (B1)
-    2.547563f, // 16 Rich Plate    +8.1225 dB (B1)
-    1.404575f, // 17 Ocean Hall    +2.9509 dB (B1)
-    0.963885f, // 18 Large Hall    -0.3195 dB (B1)
-    2.160330f, // 19 Medium Hall   +6.6904 dB (B1)
-    2.879785f, // 20 140 Plate     +9.1872 dB (+2.5 nudge, B1)
+    3.974843f, // 15 Small Room    +11.9864 dB (B1)
+    2.610808f, // 16 Rich Plate    +8.3355 dB (B1)
+    1.488607f, // 17 Ocean Hall    +3.4556 dB (B1)
+    1.037099f, // 18 Large Hall    +0.3164 dB (B1)
+    2.306588f, // 19 Medium Hall   +7.2594 dB (B1)
+    2.958864f, // 20 140 Plate     +9.4225 dB (+2.5 nudge, B1)
 };
 
 // Global wet scale: brings the engine's wet output level in line with the

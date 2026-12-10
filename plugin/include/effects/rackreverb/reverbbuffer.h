@@ -1462,6 +1462,19 @@ private:
     // safety average on the comb/tank feed (see processStereo).
     float combInLPrev_ = 0.0f;
     float combInRPrev_ = 0.0f;
+    // tone3000 (audit C2): per-comb damping exponent cache -- r_c =
+    // (D_min/D_c)^p depends only on the INTEGER base-sample count and comb
+    // count, so the ratios are recomputed only when those change; the
+    // per-block cost is then one fastExp2 per comb. See processStereo.
+    float combDampRatioCache_[MAX_COMBS] = {0.0f};
+    int cachedRatioBaseSamp_ = -1;
+    int cachedRatioNumCombs_ = -1;
+    // tone3000 (audit C2): final per-comb damping coefficients, recomputed
+    // ONLY when their exact inputs change (dampFloor bits / baseSamp /
+    // numCombs) -- in steady state (parameter glides locked) this skips the
+    // math entirely; the hot comb loop just loads combDampPre_[c].
+    float combDampPre_[MAX_COMBS] = {0.0f};
+    float cachedDampFloor_ = 0.0f;  // 0.0f never matches (range [0.02,0.98])
     EarlyReflectionBuffer earlyReflections;
     // tone3000: image-source early taps (earlyStyle = 1, the Room mode):
     // 5 discrete taps with fixed delays/gains/pan, gated so earlyStyle = 0
