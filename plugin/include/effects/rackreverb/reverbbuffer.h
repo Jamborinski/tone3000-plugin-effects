@@ -356,6 +356,7 @@ public:
     {
         bufferSize = maxDelaySamples + 1;
         buffer.resize(bufferSize, 0.0f);
+        bufferR.resize(bufferSize, 0.0f);  // tone3000 (audit C3): R-channel line
         writePos = 0;
         for (int i = 0; i < MAX_TAPS; i++) {
             tapFilterStateL[i] = 0.0f;
@@ -363,7 +364,12 @@ public:
         }
     }
     
-    void setTaps(const EarlyReflectionTap* taps, int count, double sampleRate)
+    // tone3000 (audit C3): per-tap darkening slope -- tap i's one-pole LPF
+    // coef = 0.95 - slope*i. The default 0.05 reproduces the historical fixed
+    // ramp exactly (0.95, 0.90, ... 0.60 at 8 taps). The clamp keeps the
+    // one-pole stable for arbitrary re-voiced slopes: coef <= 0 would make
+    // (1 - coef) >= 1 and the filter state run away.
+    void setTaps(const EarlyReflectionTap* taps, int count, double sampleRate, float slope)
     {
         numTaps = std::min(count, MAX_TAPS);
         for (int i = 0; i < numTaps; ++i)
@@ -374,13 +380,21 @@ public:
             tapGainR[i] = taps[i].gainR;
             // Per-tap LPF: first tap nearly transparent, later taps progressively darker
             // coef=0.95 → ~11kHz, coef=0.55 → ~4kHz at 24kHz sample rate
-            tapFilterCoef[i] = 0.95f - 0.05f * static_cast<float>(i);
+            const float coef = 0.95f - slope * static_cast<float>(i);
+            tapFilterCoef[i] = std::max(0.05f, std::min(0.99f, coef));
         }
     }
     
-    void write(float sample)
+    // tone3000 (audit C3): PER-CHANNEL write -- the L line feeds the L tap
+    // filters, the R line the R tap filters, so a hard-panned input drives
+    // one channel's early taps only (the early field follows the input image,
+    // like the C1 comb feed). A mono input with the 1-sample pre-delay bank
+    // skew reproduces the old mono-sourced early render: outL bit-identical,
+    // outR the old output delayed one sample.
+    void writeStereo(float sampleL, float sampleR)
     {
-        buffer[writePos] = sample;
+        buffer[writePos] = sampleL;
+        bufferR[writePos] = sampleR;
         writePos++;
         if (writePos >= bufferSize) writePos = 0;
     }
@@ -393,10 +407,13 @@ public:
         {
             int readPos = writePos - tapDelaySamples[i];
             if (readPos < 0) readPos += bufferSize;
-            float sample = buffer[readPos];
+            // tone3000 (audit C3): per-channel tap reads -- each channel's
+            // one-pole sees its own line (was: the same mono sample for both).
+            const float sampleL = buffer[readPos];
+            const float sampleR = bufferR[readPos];
             
-            float filteredL = tapFilterCoef[i] * sample + (1.0f - tapFilterCoef[i]) * tapFilterStateL[i];
-            float filteredR = tapFilterCoef[i] * sample + (1.0f - tapFilterCoef[i]) * tapFilterStateR[i];
+            float filteredL = tapFilterCoef[i] * sampleL + (1.0f - tapFilterCoef[i]) * tapFilterStateL[i];
+            float filteredR = tapFilterCoef[i] * sampleR + (1.0f - tapFilterCoef[i]) * tapFilterStateR[i];
             tapFilterStateL[i] = filteredL;
             tapFilterStateR[i] = filteredR;
             
@@ -408,6 +425,7 @@ public:
     void reset()
     {
         std::fill(buffer.begin(), buffer.end(), 0.0f);
+        std::fill(bufferR.begin(), bufferR.end(), 0.0f);
         writePos = 0;
         for (int i = 0; i < MAX_TAPS; i++) {
             tapFilterStateL[i] = 0.0f;
@@ -417,6 +435,7 @@ public:
     
 private:
     std::vector<float> buffer;
+    std::vector<float> bufferR;  // tone3000 (audit C3): R-channel delay line
     int writePos;
     int bufferSize;
     int numTaps;
@@ -440,7 +459,7 @@ struct EarlyReflectionPattern
 };
 
 // Defined in reverbbuffer.cpp
-extern const EarlyReflectionPattern EARLY_REFLECTION_PATTERNS[5];
+extern const EarlyReflectionPattern EARLY_REFLECTION_PATTERNS[7];
 
 //------------------------------------------------------------------------
 // tone3000: FdnDiffuser - 64-line Feedback Delay Network (Moorer-style),
@@ -1411,6 +1430,14 @@ public:
         rebuildHfShelf();
     }
     
+    // tone3000 (audit C3): per-tap early darkening slope handed to
+    // EarlyReflectionBuffer::setTaps (tap i coef = 0.95 - slope*i, clamped
+    // [0.05, 0.99]). 0.05 = the historical fixed ramp (bit-identical).
+    // Called per mode by the wrapper from Mode.earlyTapSlope; the next
+    // processStereo block picks it up (setupEarlyReflections runs per block,
+    // like the discrete earlyPattern snap).
+    void setEarlyTapSlope(float slope) { earlyTapSlope_ = std::max(0.0f, std::min(0.5f, slope)); }
+    
     // Input drive as a linear gain, applied before the anti-alias stage
     // (1.0f = the stock unity path).
     void setDrive(float linGain);
@@ -1597,6 +1624,7 @@ private:
     float combTaperEnd_ = 1.0f; // 1.0 = flat (bit-identical)
     float hfShelfHz_ = 0.0f;    // post-tank HF shelf corner (0 = no shelf)
     float hfShelfDb_ = 0.0f;    // 0 = bypass (bit-identical)
+    float earlyTapSlope_ = 0.05f; // tone3000 (audit C3): early tap LPF slope (0.05 = stock ramp)
     // Post-comb PEQ biquad (shared coefficients, per-channel state). Applied
     // to the summed comb output -- a feedforward colouration, NOT in the comb
     // feedback path (a boost there pushes the loop gain > 1 at fb ~0.78 and

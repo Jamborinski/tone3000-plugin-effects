@@ -71,7 +71,7 @@ static inline float fastExp2f(float x)
 // L/R gains differ slightly for stereo imaging.
 // Gains decay with distance to simulate absorption.
 //------------------------------------------------------------------------
-const EarlyReflectionPattern EARLY_REFLECTION_PATTERNS[5] = {
+const EarlyReflectionPattern EARLY_REFLECTION_PATTERNS[7] = {
     // Room: small space, tight reflections 3-25ms
     { 6, {
         {  3.1f, 0.40f, 0.34f },
@@ -126,6 +126,36 @@ const EarlyReflectionPattern EARLY_REFLECTION_PATTERNS[5] = {
         { 91.7f, 0.05f, 0.06f },
         {  0.0f, 0.00f, 0.00f },
         {  0.0f, 0.00f, 0.00f },
+    }},
+    // tone3000 (audit C3): Chamber -- a small hard-surfaced room: denser and
+    // closer than the Hall pattern (7 taps at 4.7-32.5 ms vs 8.3-53.1). The
+    // gain envelope tracks Hall (L sum 1.47 / R sum 1.44 vs 1.45 / 1.43) so
+    // the re-voiced modes barely move in level; the tighter spacing reads as
+    // a smaller, brighter room because the index-based tap darkening covers
+    // less time.
+    { 7, {
+        {  4.7f, 0.33f, 0.29f },
+        {  8.9f, 0.30f, 0.33f },
+        { 12.8f, 0.26f, 0.23f },
+        { 16.9f, 0.22f, 0.25f },
+        { 21.3f, 0.17f, 0.15f },
+        { 26.7f, 0.12f, 0.13f },
+        { 32.5f, 0.07f, 0.06f },
+        {  0.0f, 0.00f, 0.00f },
+    }},
+    // tone3000 (audit C3): Concert Hall -- wider and more spacious than the
+    // Hall pattern: 8 taps (full MAX_TAPS) at 11.2-82.4 ms. The eighth tap
+    // takes coef 0.60 under the index ramp (Hall's last is 0.65), darkening
+    // the far reflections a touch more. Gain envelope L 1.47 / R 1.45.
+    { 8, {
+        { 11.2f, 0.33f, 0.28f },
+        { 19.6f, 0.29f, 0.32f },
+        { 28.4f, 0.24f, 0.21f },
+        { 37.5f, 0.20f, 0.24f },
+        { 47.1f, 0.16f, 0.14f },
+        { 57.3f, 0.12f, 0.13f },
+        { 69.8f, 0.08f, 0.07f },
+        { 82.4f, 0.05f, 0.06f },
     }},
 };
 
@@ -663,9 +693,11 @@ void ReverbBuffer::setupAllpasses()
 //------------------------------------------------------------------------
 void ReverbBuffer::setupEarlyReflections(int pattern)
 {
-    int idx = std::max(0, std::min(pattern, 4));
+    // tone3000 (audit C3): the table grew to 7 entries (5 Chamber,
+    // 6 Concert Hall); the clamp tracks the table size.
+    int idx = std::max(0, std::min(pattern, 6));
     const EarlyReflectionPattern& pat = EARLY_REFLECTION_PATTERNS[idx];
-    earlyReflections.setTaps(pat.taps, pat.numTaps, internalRate_);
+    earlyReflections.setTaps(pat.taps, pat.numTaps, internalRate_, earlyTapSlope_);
 }
 
 //------------------------------------------------------------------------
@@ -680,7 +712,7 @@ void ReverbBuffer::setupImageTaps()
         taps[i].gainL = IMAGE_TAP_GAIN[i] * IMAGE_TAP_PAN[i] * IMAGE_TAP_SCALE;
         taps[i].gainR = IMAGE_TAP_GAIN[i] * (1.0f - IMAGE_TAP_PAN[i]) * IMAGE_TAP_SCALE;
     }
-    earlyImageTaps.setTaps(taps, 5, internalRate_);
+    earlyImageTaps.setTaps(taps, 5, internalRate_, earlyTapSlope_);
 }
 
 //------------------------------------------------------------------------
@@ -903,20 +935,51 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         float inL = preDelayL.read();
         float inR = preDelayR.read();
         
-        // Mono sum for comb filters and early reflections
+        // Mono sum -- spring feed only since audit C1/C3 (comb/tank/early are
+        // per-channel).
         float monoIn = (inL + inR) * 0.5f;
         
+        // tone3000 (audit C1): near-Nyquist safety average, PER CHANNEL.
+        // The legacy shared feed 0.5*(inL + inR) -- with the R channel one
+        // pre-delay sample behind L -- acted as a 1-sample two-tap average
+        // with a transmission ZERO at Nyquist; it kept ultrasonic content
+        // out of the comb bank (measured: a 23 kHz sine reached the tail
+        // 15.3x weaker than the un-averaged feed predicts). The per-channel
+        // feed must not lose that conditioning, so each channel's comb/tank
+        // feed goes through its OWN 0.5*(x[n] + x[n-1]). Mirror input then
+        // reproduces the legacy HF behaviour (the two banks differ only by
+        // the 1-sample pre-delay offset), while a hard-panned input still
+        // drives one bank only (its average is silent where the channel is).
+        // tone3000 (audit C3): this averaged feed now ALSO drives the early
+        // stage -- hoisted above it so the early stage and the comb bank
+        // consume the same per-channel samples (value-neutral for the comb:
+        // the average is a pure function of inL/inR and the previous
+        // samples, and nothing between the two positions touches them).
+        const float combInL = 0.5f * (inL + combInLPrev_);
+        const float combInR = 0.5f * (inR + combInRPrev_);
+        combInLPrev_ = inL;
+        combInRPrev_ = inR;
+        
         // Early reflections: tapped delay line with stereo output.
-        // tone3000: earlyStyle = 1 (Room) routes the mono input through the
+        // tone3000 (audit C3): PER-CHANNEL feed -- the L line carries
+        // combInL, the R line combInR, and each channel's tap one-poles see
+        // their own line, so a hard-panned input drives one channel's early
+        // taps only (the early field follows the input image, like the C1
+        // late field). A mono input reproduces the old mono-sourced early
+        // render: with preDelayR = preDelayL + 1, inR[n] == inL[n-1], so
+        // combInL == 0.5*(inL + inR) == monoIn EXACTLY on the L line and the
+        // R line carries the same sequence one sample later -- outL is
+        // bit-identical, outR is the old output delayed one sample (sonically
+        // the legacy render, NOT bit-identical -- the C1 comb-feed semantics).
+        // tone3000: earlyStyle = 1 (Room/Small Room) routes through the
         // discrete image-source taps; earlyStyle = 0 takes the legacy
-        // pattern burst EXACTLY as before -- the image stage is neither
-        // written nor read, so its one-pole tap-filter states never advance
-        // and the output stays bit-identical to the pre-image-tap engine.
-        earlyReflections.write(monoIn);  // tone3000: legacy stage
+        // pattern burst -- the image stage is neither written nor read, so
+        // its one-pole tap-filter states never advance.
+        earlyReflections.writeStereo(combInL, combInR);  // tone3000: legacy stage
         float erL = 0.0f, erR = 0.0f;
         if (earlyStyle != 0)
         {
-            earlyImageTaps.write(monoIn);
+            earlyImageTaps.writeStereo(combInL, combInR);
             earlyImageTaps.processToStereo(erL, erR);
         }
         else
@@ -929,8 +992,9 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // runs a fixed spread longer (decorrelation), and with lfoOn each
         // comb's read tap wobbles by a per-comb-phased sine (pi/2 between
         // L and R).
-        // tone3000 (audit C1): PER-CHANNEL feed -- the L bank takes inL, the
-        // R bank inR (post pre-delay/DC-block), replacing the shared mono
+        // tone3000 (audit C1): PER-CHANNEL feed -- the L bank takes combInL,
+        // the R bank combInR (computed above the early stage, where the C1
+        // near-Nyquist averaging rationale lives), replacing the shared mono
         // sum. A hard-panned input now drives one bank at full level and the
         // other through whatever cross-stages remain (tank figure-8 /
         // per-channel FDN), so the late field follows the input image instead
@@ -941,21 +1005,6 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // raises each bank's feed ~3 dB vs the mono sum -- the deliberate
         // retune (the mono-probe level law is power-neutral: the two banks'
         // energies sum to the same total).
-        // tone3000 (audit C1): near-Nyquist safety average, PER CHANNEL.
-        // The legacy shared feed 0.5*(inL + inR) -- with the R channel one
-        // pre-delay sample behind L -- acted as a 1-sample two-tap average
-        // with a transmission ZERO at Nyquist; it kept ultrasonic content
-        // out of the comb bank (measured: a 23 kHz sine reached the tail
-        // 15.3x weaker than the un-averaged feed predicts). The per-channel
-        // feed must not lose that conditioning, so each channel's comb/tank
-        // feed goes through its OWN 0.5*(x[n] + x[n-1]). Mirror input then
-        // reproduces the legacy HF behaviour (the two banks differ only by
-        // the 1-sample pre-delay offset), while a hard-panned input still
-        // drives one bank only (its average is silent where the channel is).
-        const float combInL = 0.5f * (inL + combInLPrev_);
-        const float combInR = 0.5f * (inR + combInRPrev_);
-        combInLPrev_ = inL;
-        combInRPrev_ = inR;
 
         float combOutL = 0.0f;
         float combOutR = 0.0f;

@@ -23,7 +23,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // batch 3d: dark 0.16667->0.01667 (7.0k->6.1k, to the 6 kHz hiss floor) --
     // 3c showed the tail bright above ~4 kHz vs all 4 beds (8k up to +13.3 dB,
     // 4k +4..+9 dB); more output-LPF damping closes the upper-mid/treble gap.
-    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 5, 0.22f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 3 Cathedral (tone3000: 64-line FDN diffusion stage at 0.70)
     // batch 3d: dark 0.25->0.16667 (7.5k->7.0k) -- proxy beds read us bright
     // 4-8 kHz (8k +14.1 dB / 4k +5.6 dB vs Old 33); one step of extra damping.
@@ -36,7 +36,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     {65.0f, 9500.0f, 12, 0.86f, 0.78f, 4, 0.25f, 0.30f, 32.0f, 1.0f, 0.10f, 0.30f, 0.35f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.3f},
     // 5 Hall (tone3000: the modulated Dattorro figure-eight tank at 0.70,
     // blended with the comb body -- Hall = combs + tank)
-    {25.0f, 7500.0f, 10, 0.78f, 0.72f, 2, 0.22f, 0.2f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.55f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.78f, 0.72f, 6, 0.22f, 0.2f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.55f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 6 Spring (tone3000: 80s digital-spring reverb stage at 1.0; the comb
     // body is off via numCombs=0, no early reflections -- the spring is the
     // entire body. The spring stage takes monoIn and adds its output to the
@@ -81,7 +81,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //     balance), fdnLfo 0.5 + stereoSpread 1.2 kept. kModeGain re-flattened
     //     (-0.85 dB). See research/ir-refs/
     //     residuals-richchamber.md.
-    {30.0f, 7500.0f, 5, 0.78f, 0.85f, 2, 0.42f, 0.30f, 20.0f, 1.0f, 0.42f, 0.15f, 0.88f, 0.0f, 0.60f, 0.0f, 0.6f, 0.30f, 1.0f, 0.0f, 0.0f, 0.5f, 1.2f},
+    {30.0f, 7500.0f, 5, 0.78f, 0.85f, 5, 0.42f, 0.30f, 20.0f, 1.0f, 0.42f, 0.15f, 0.88f, 0.0f, 0.60f, 0.0f, 0.6f, 0.30f, 1.0f, 0.0f, 0.0f, 0.5f, 1.2f},
     // 10 — Concert Hall: M7-tuned vs 224XL Concert Hall beds (28-bed set,
     //      T60 median 1.82 s). Hall base (mode 5) + hallTankLevel 0.70 kept
     //      (the Dattorro figure-eight tank IS the character) + fillLevel 0.4
@@ -89,7 +89,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      to match the beds) + dark 0.16667->0.25 (7.0k->7.5 kHz output LPF).
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-concerthall.md.
-    {38.0f, 7500.0f, 10, 0.72f, 0.72f, 2, 0.45f, 0.2f, 12.0f, 1.0f, 0.10f, 0.05f, 0.0f, 0.0f, 0.30f, 0.0f, 0.2f, 0.50f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
+    {38.0f, 7500.0f, 10, 0.72f, 0.72f, 6, 0.45f, 0.2f, 12.0f, 1.0f, 0.10f, 0.05f, 0.0f, 0.0f, 0.30f, 0.0f, 0.2f, 0.50f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
     // 11 — Lush Plate (renamed from "140 Plate" 2026-12-02; the new hybrid
     //      "140 Plate" is mode 20). TUNED TIER -- the classic 140 plate.
     //      Same
@@ -190,7 +190,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      beds (9-bed set, 48 kHz, T60 0.12-5.50 s, median 2.12 s). M7-tuned
     //      tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/ir_mean_residual.py
     //      + BATCH-REPORT-oceanhall.md.
-    {28.0f, 7500.0f, 10, 0.84f, 0.82f, 2, 0.20f, 0.2f, 14.0f, 1.0f, 0.55f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.45f, 0.40f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f},
+    {28.0f, 7500.0f, 10, 0.84f, 0.82f, 6, 0.20f, 0.2f, 14.0f, 1.0f, 0.55f, 0.05f, 0.75f, 0.0f, 0.70f, 0.0f, 0.45f, 0.40f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f},
     // 18 -- Large Hall (tone3000: TUNED TIER -- a big, bright-ish, expansive
     //      hall; the "60" in the pack name marks the longest-decay variant).
     //      The 10-comb hall body (mode 5) blended with a 64-line FDN diffusion
@@ -202,7 +202,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      Null-tuned against the user's "0.1 Large Hall" reference beds
     //      (7-bed set, 48 kHz, T60 0.80-7.43 s, median 2.79 s). M7-tuned tier;
     //      48 kHz/24-bit at hi-fi. See research/ir-refs/residuals-largehall.md.
-    {40.0f, 8500.0f, 10, 0.92f, 0.88f, 2, 0.12f, 0.2f, 26.0f, 1.0f, 0.42f, 0.08f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.40f, 1.0f, 0.0f, 0.0f, 0.0f, 1.5f},
+    {40.0f, 8500.0f, 10, 0.92f, 0.88f, 6, 0.12f, 0.2f, 26.0f, 1.0f, 0.42f, 0.08f, 0.75f, 0.0f, 0.70f, 0.0f, 0.60f, 0.40f, 1.0f, 0.0f, 0.0f, 0.0f, 1.5f},
     // 19 -- Medium Hall (tone3000: TUNED TIER -- a mid-size hall; sits between
     //      Hall (mode 5) and Large Hall (mode 18) in size). The 10-comb hall body
     //      (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and a
@@ -213,7 +213,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      "0.2 Medium Hall" reference beds (7-bed set, 48 kHz, T60 0.76-5.80 s,
     //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-mediumhall.md.
-    {22.0f, 8500.0f, 10, 0.80f, 0.72f, 2, 0.30f, 0.2f, 13.0f, 1.0f, 0.15f, 0.08f, 0.55f, 0.0f, 0.45f, 0.0f, 0.40f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7f},
+    {22.0f, 8500.0f, 10, 0.80f, 0.72f, 6, 0.30f, 0.2f, 13.0f, 1.0f, 0.15f, 0.08f, 0.55f, 0.0f, 0.45f, 0.0f, 0.40f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7f},
     // 20 — 140 Plate (HYBRID; the split-out 140 plate). The old pure-tank "140
     //      Plate" (mode 11) was renamed Lush Plate (DSP unchanged); this row is
     //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
@@ -494,6 +494,7 @@ void RackReverb::loadPreset(int mode) {
   combTaper_ = m.combTaper;
   tankHfShelfHz_ = m.tankHfShelfHz;
   tankHfShelfDb_ = m.tankHfShelfDb;
+  earlyTapSlope_ = m.earlyTapSlope;  // tone3000 (audit C3): per-tap early LPF slope
   presetFields_ = presetForMode(mode);
   presetActive_ = true;
 }
@@ -673,6 +674,7 @@ void RackReverb::applyToEngine(const Params& p) {
   reverb_.setCombPeak(combPeakHz_, combPeakQ_, combPeakDb_);
   reverb_.setCombTaper(combTaper_);
   reverb_.setTankHfShelf(tankHfShelfHz_, tankHfShelfDb_);
+  reverb_.setEarlyTapSlope(earlyTapSlope_);  // tone3000 (audit C3)
   inLoopHpA_ = static_cast<float>(
       1.0 - std::exp(-2.0 * 3.14159265358979323846 * hpHz / internalRate_));
   // tone3000: per-comb-count wet trim (8-comb reference level) so the

@@ -3375,3 +3375,86 @@ TEST(RackReverb, NearNyquistCombFeedSuppressed) {
   EXPECT_GT(tailRms(1000.0), 0.05)
       << "1 kHz tail died -- comb feed average over-damped?";
 }
+
+// ---------------------------------------------------------------------------
+// Early-field isolation helper for the C3 guard: renders with p.late = 0 (all
+// late stages sum into lateL/lateR before the curLate multiply --
+// finalL = curEarly*erL + curLate*lateL -- so the late field is silenced
+// exactly) and measures the FIRST 250 ms: pre-delay + early taps + tap-filter
+// decay for every mode (worst case: mode 13 pre 55 ms + pattern-4 last tap
+// 91.7 ms + decay < 250 ms).
+namespace {
+struct EarlyWinStats { double rmsL = 0, rmsR = 0, corr = 0; };
+EarlyWinStats renderEarlyIsolated(int mode, bool hardPan) {
+  RackReverb reverb;
+  reverb.prepare(kFs);
+  reverb.setDitherSeed(7);
+  RackReverb::Params p;
+  p.mode = mode;
+  const auto p9 = RackReverb::presetForMode(mode);
+  p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+  p.early = p9.early; p.late = 0.0f;  // isolation: late field silenced at the mix
+  p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+  reverb.setParams(p);
+  const auto probe = makeProbe(kLen);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  constexpr int kWinSamples = 12000;  // 250 ms @ 48 kHz
+  double sL = 0, sR = 0, sLL = 0, sRR = 0, sLR = 0;
+  long n = 0;
+  for (int off = 0; off + kBlock <= kWinSamples; off += kBlock) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const auto& smp = probe[static_cast<size_t>(off) + static_cast<size_t>(i)];
+      buf.setSample(0, i, smp[0]);
+      buf.setSample(1, i, hardPan ? 0.0f : smp[1]);
+    }
+    reverb.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      const double l = buf.getSample(0, i), r = buf.getSample(1, i);
+      sL += l; sR += r; sLL += l * l; sRR += r * r; sLR += l * r; ++n;
+    }
+  }
+  EarlyWinStats out;
+  out.rmsL = std::sqrt(sLL / static_cast<double>(n));
+  out.rmsR = std::sqrt(sRR / static_cast<double>(n));
+  const double dn = static_cast<double>(n);
+  const double cov = sLR / dn - (sL / dn) * (sR / dn);
+  const double vL = sLL / dn - (sL / dn) * (sL / dn);
+  const double vR = sRR / dn - (sR / dn) * (sR / dn);
+  out.corr = (vL > 1e-18 && vR > 1e-18) ? cov / std::sqrt(vL * vR) : 0.0;
+  return out;
+}
+}  // namespace
+
+TEST(RackReverb, HardPanEarlyFieldFollowsImage) {
+  // Audit C3: the early taps are fed PER CHANNEL (the C1-averaged comb feed
+  // now drives the early stage too), so a hard-panned input drives one
+  // channel's early taps only. Old engine: the early field mono-collapsed
+  // (measured: rmsR/rmsL 0.93-0.99, corr ~+0.98 on every pattern mode).
+  // Hard-pan L makes combInR exactly zero (its channel is silent), so the R
+  // line -- and with it the whole R early output -- is exactly zero.
+  // Springs (6, 14) run earlyLevel = 0: the early field is silent by design;
+  // excluded. Isolation via p.late = 0 (see renderEarlyIsolated).
+  for (int mode = 0; mode <= 20; ++mode) {
+    if (mode == 6 || mode == 14) continue;
+    const EarlyWinStats t = renderEarlyIsolated(mode, true);
+    EXPECT_LT(t.rmsR, 0.02 * t.rmsL)
+        << "mode " << mode << ": early R not silent on hard-pan L (image collapsed)";
+    EXPECT_GT(t.rmsL, 1e-5)
+        << "mode " << mode << ": early field dead on hard-pan L";
+  }
+  // Mono-input sanity: both banks alive at comparable levels. The 1-sample
+  // pre-delay bank skew decorrelates the HF (corr ~0.81 vs the old ~0.98 --
+  // 21 us, far below the 690 us ITD; deliberate, the C1 comb-feed semantics)
+  // while levels track the per-tap pan sets: pattern modes ~0.93-0.99,
+  // image-tap Room/Small Room L-heavy by design (~0.64).
+  for (int mode = 0; mode <= 20; ++mode) {
+    if (mode == 6 || mode == 14) continue;
+    const EarlyWinStats t = renderEarlyIsolated(mode, false);
+    EXPECT_GT(t.rmsL, 1e-5) << "mode " << mode << ": early L dead on mono input";
+    EXPECT_GT(t.rmsR, 1e-5) << "mode " << mode << ": early R dead on mono input";
+    const double lo = juce::jmin(t.rmsL, t.rmsR), hi = juce::jmax(t.rmsL, t.rmsR);
+    EXPECT_LT(hi, 4.0 * lo) << "mode " << mode << ": mono-input early bank imbalance";
+  }
+}

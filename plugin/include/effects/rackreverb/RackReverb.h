@@ -182,6 +182,12 @@ class RackReverb {
     // mode-preset reseed writes this into the user's 0..1 drive field on a mode
     // change (the latch pattern); the user's Drive knob stays free afterward.
     float drive = 0.0f;
+    // tone3000 (audit C3): per-tap early darkening slope -- early tap i's
+    // one-pole LPF coef = 0.95 - slope*i (clamped [0.05, 0.99] in setTaps).
+    // Default 0.05 = the historical fixed ramp (bit-identical); larger values
+    // darken the later taps faster. NSDMI so the untouched preset rows keep
+    // the default; only deliberately re-voiced modes append a value.
+    float earlyTapSlope = 0.05f;
   };
 
   void prepare(double sampleRate);
@@ -271,6 +277,10 @@ class RackReverb {
   float combTaper_ = 1.0f;     // 1.0 = flat (bit-identical)
   float tankHfShelfHz_ = 0.0f; // post-tank HF shelf corner (0 = no shelf)
   float tankHfShelfDb_ = 0.0f; // 0 = bypass (bit-identical)
+  // tone3000 (audit C3): per-tap early darkening slope; set per mode by
+  // loadPreset() (Mode.earlyTapSlope), pushed to the engine in applyToEngine.
+  // 0.05 = the stock ramp (bit-identical).
+  float earlyTapSlope_ = 0.05f;
 
   // tone3000: engine morph targets recomputed on every setParams(); the
   // engine glides toward them per internal sample.
