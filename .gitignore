@@ -48,6 +48,9 @@ research/icons/preview/
 # Exception: Rack Reverb audit C4 handoff evidence -- the C0 headroom finding
 # and the post-gain peak tables that fix it (see the directory README.md).
 !research/rack-reverb-c4/
+# Exception: Rack Reverb audit Wave E listen pairs -- the BEFORE (639880dd)
+# vs AFTER hi-fi-AA renders the user A/Bs by ear (see the directory README.md).
+!research/rack-reverb-listen/
 staging/
 build-ui-debug/
 .pi/

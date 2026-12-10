@@ -483,6 +483,9 @@ void ReverbBuffer::setInternalRate(double rate)
     antiAliasR.setCoefficients(hostSampleRate, aaHz, OnePoleFilter::Type::LowPass);
     reconstructL.setCoefficients(hostSampleRate, aaHz, OnePoleFilter::Type::LowPass);
     reconstructR.setCoefficients(hostSampleRate, aaHz, OnePoleFilter::Type::LowPass);
+    // The steep hi-fi cascade (audit Wave E) is armed at the host rate in
+    // prepare(); its coefficients do not depend on the internal rate, and
+    // the reset() below clears its state on the rate switch.
     // tone3000: re-arm the low-mid fill's rate-constant coefficients at the new
     // rate (the reset() below clears the filter states with the line clear).
     lowMidFillL_.prepare(rate);
@@ -638,6 +641,14 @@ void ReverbBuffer::prepare(double sampleRate, float maxDecaySeconds)
     antiAliasR.setCoefficients(hostSampleRate, antiAliasCutoff(), OnePoleFilter::Type::LowPass);
     reconstructL.setCoefficients(hostSampleRate, antiAliasCutoff(), OnePoleFilter::Type::LowPass);
     reconstructR.setCoefficients(hostSampleRate, antiAliasCutoff(), OnePoleFilter::Type::LowPass);
+    // tone3000 (audit Wave E): arm the steep hi-fi cascade at the host rate
+    // (its coefficients depend on hostSampleRate only; the per-block gate in
+    // processStereo selects it against the one-pole path). prepare() ends
+    // with reset(), which clears these stages' state.
+    hiFiAAL.arm(hostSampleRate, kHiFiSteepFc);
+    hiFiAAR.arm(hostSampleRate, kHiFiSteepFc);
+    hiFiReconL.arm(hostSampleRate, kHiFiSteepFc);
+    hiFiReconR.arm(hostSampleRate, kHiFiSteepFc);
     highPassL.setCoefficients(internalRate_, 80.0, OnePoleFilter::Type::HighPass);
     highPassR.setCoefficients(internalRate_, 80.0, OnePoleFilter::Type::HighPass);
     // Late output filter (gentle rolloff at ~6kHz for warmth)
@@ -872,10 +883,21 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     // tone3000: drive gain is applied to the input before the anti-alias
     // stage; driveGain_ == 1.0f is the stock path
     // (x * 1.0f == x is exact in IEEE-754).
+    // tone3000 (audit Wave E): on the hi-fi branch (internal 48k) with a
+    // host rate above 48 kHz, the 6 dB/oct one-pole is swapped for the
+    // 24 dB/oct cascade -- that is the only regime where resampling folds
+    // ultrasonic content into the audible band (input decimation maps
+    // (24k, fs/2) onto |f - 48k|; the output interpolation mirrors it as
+    // images). At ratio 1.0 (48k host) folding cannot occur, and the
+    // vintage 24k branch keeps its one-pole character: both stay on the
+    // one-pole path below, bit-identically.
+    const bool hiFiSteep = (internalRate_ > 32000.0) && (hostSampleRate > 48000.0);
     for (int i = 0; i < numSamples; ++i)
     {
-        tempDownL[i] = antiAliasL.process(leftIn[i] * driveGain_);
-        tempDownR[i] = antiAliasR.process(rightIn[i] * driveGain_);
+        const float drvL = leftIn[i] * driveGain_;
+        const float drvR = rightIn[i] * driveGain_;
+        tempDownL[i] = hiFiSteep ? hiFiAAL.process(drvL) : antiAliasL.process(drvL);
+        tempDownR[i] = hiFiSteep ? hiFiAAR.process(drvR) : antiAliasR.process(drvR);
     }
     
     // Step 2: Downsample to the internal rate (into tempInternal buffers)
@@ -1369,10 +1391,15 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
                        internalRate_, hostSampleRate);
     
     // Step 5: Reconstruction filter
+    // tone3000 (audit Wave E): same gate as Step 1 -- the steep cascade
+    // replaces the one-pole reconstruct on the hi-fi x host>48k path, so
+    // the interpolation images above the internal Nyquist are removed too.
     for (int i = 0; i < numSamples; ++i)
     {
-        leftOut[i] = reconstructL.process(leftOut[i]);
-        rightOut[i] = reconstructR.process(rightOut[i]);
+        leftOut[i] = hiFiSteep ? hiFiReconL.process(leftOut[i])
+                               : reconstructL.process(leftOut[i]);
+        rightOut[i] = hiFiSteep ? hiFiReconR.process(rightOut[i])
+                                : reconstructR.process(rightOut[i]);
     }
 }
 
@@ -1420,6 +1447,10 @@ void ReverbBuffer::reset()
     antiAliasR.reset();
     reconstructL.reset();
     reconstructR.reset();
+    hiFiAAL.reset();  // tone3000 (audit Wave E)
+    hiFiAAR.reset();
+    hiFiReconL.reset();
+    hiFiReconR.reset();
     highPassL.reset();
     highPassR.reset();
     lowPassL.reset();

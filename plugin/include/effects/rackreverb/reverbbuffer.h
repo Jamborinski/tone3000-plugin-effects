@@ -15,6 +15,7 @@
 #pragma once
 
 #include <vector>
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <cmath>
@@ -83,6 +84,72 @@ private:
     float z1;
     Type type;
     float coefficient;
+};
+
+//------------------------------------------------------------------------
+// BiquadLP - second-order RBJ-cookbook lowpass (bilinear-transform
+// prewarped; Butterworth response at Q = 1/sqrt(2)). Transposed-direct-
+// form-2 states. Used by the hi-fi branch's steep AA/reconstruct stages
+// (audit Wave E); armLP() is only valid while fc < fs/2 (w0 < pi) --
+// HiFiSteepLP clamps the corner so the pair is unconditionally stable.
+//------------------------------------------------------------------------
+class BiquadLP
+{
+public:
+    BiquadLP() : b0(0.0f), b1(0.0f), b2(0.0f), a1(0.0f), a2(0.0f),
+                 s1(0.0f), s2(0.0f) {}
+
+    void armLP(double sampleRate, double cutoffHz, double Q)
+    {
+        const double w0 = 2.0 * 3.14159265358979323846 * cutoffHz / sampleRate;
+        const double cs = std::cos(w0);
+        const double alpha = std::sin(w0) / (2.0 * Q);
+        const double a0 = 1.0 + alpha;
+        b0 = static_cast<float>((1.0 - cs) * 0.5 / a0);
+        b1 = static_cast<float>((1.0 - cs) / a0);
+        b2 = b0;
+        a1 = static_cast<float>(-2.0 * cs / a0);
+        a2 = static_cast<float>((1.0 - alpha) / a0);
+    }
+
+    float process(float input)
+    {
+        const float output = b0 * input + s1;
+        s1 = b1 * input - a1 * output + s2;
+        s2 = b2 * input - a2 * output;
+        return output;
+    }
+
+    void reset() { s1 = 0.0f; s2 = 0.0f; }
+
+private:
+    float b0, b1, b2, a1, a2;
+    float s1, s2;
+};
+
+//------------------------------------------------------------------------
+// HiFiSteepLP - two cascaded BiquadLP stages (fourth order, 24 dB/octave)
+// for the hi-fi branch's steep anti-alias / reconstruct path (audit Wave
+// E). arm() clamps the corner to 0.475 * fs: w0 <= 0.95*pi keeps
+// alpha >= 0.11 (a2 <= 0.80), so the cascade is stable at ANY host rate;
+// at every real rate >= 50.5 kHz the clamp never engages (fc = fcTarget).
+//------------------------------------------------------------------------
+class HiFiSteepLP
+{
+public:
+    void arm(double sampleRate, double fcTarget)
+    {
+        const double fc = std::min(fcTarget, 0.475 * sampleRate);
+        constexpr double kButterworthQ = 0.7071067811865476;  // 1/sqrt(2)
+        s1.armLP(sampleRate, fc, kButterworthQ);
+        s2.armLP(sampleRate, fc, kButterworthQ);
+    }
+
+    float process(float input) { return s2.process(s1.process(input)); }
+    void reset() { s1.reset(); s2.reset(); }
+
+private:
+    BiquadLP s1, s2;
 };
 
 //------------------------------------------------------------------------
@@ -1475,6 +1542,9 @@ private:
     static constexpr double kMaxInternalRate = 48000.0;
     static constexpr double kAntiAliasFreq24 = 10000.0;
     static constexpr double kAntiAliasFreq48 = 19000.0;
+    // tone3000 (audit Wave E): corner target for the hi-fi steep AA/reconstruct
+    // cascade (clamped per-rate inside HiFiSteepLP::arm).
+    static constexpr double kHiFiSteepFc = 24000.0;
     static constexpr int MAX_COMBS = 12;
     static constexpr int MAX_ALLPASSES = 4;
     static constexpr float CROSSTALK = 0.01f;
@@ -1555,6 +1625,13 @@ private:
     OnePoleFilter antiAliasR;
     OnePoleFilter reconstructL;
     OnePoleFilter reconstructR;
+    // tone3000 (audit Wave E): 24 dB/oct AA + reconstruct cascade for the
+    // hi-fi branch. Active only when internalRate_ > 32000 (hi-fi) AND
+    // hostSampleRate > 48000 -- the only regime where the host<->internal
+    // resampling folds ultrasonic content into the audible band. Every
+    // other path (vintage 24k internal, host <= 48k) keeps the one-pole
+    // filters above, bit-identically.
+    HiFiSteepLP hiFiAAL, hiFiAAR, hiFiReconL, hiFiReconR;
     OnePoleFilter lowPassL;
     OnePoleFilter lowPassR;
     OnePoleFilter highPassL;

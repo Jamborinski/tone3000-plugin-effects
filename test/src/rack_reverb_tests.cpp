@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -4344,4 +4345,268 @@ TEST(RackReverb, FreezeHoldCpuUnderCap) {
   EXPECT_LE(holdStats[0], 335.0) << "the hold must stay under the ceiling law";
   EXPECT_LT(holdStats[0], 0.7 * liveStats[0])
       << "the engine skip must show up as a real CPU drop";
+}
+
+// ---------------------------------------------------------------------------
+// Audit Wave E (hi-fi anti-alias): the steep AA/reconstruct cascade runs on
+// the hi-fi branch (internal 48k) ONLY when the host rate is above 48 kHz --
+// the only regime where the host<->internal resampling folds ultrasonic
+// content into the audible band (input decimation maps (24k, fs/2) onto
+// |f - 48k|; the output interpolation mirrors it as images). The vintage 24k
+// branch and every host<=48k path keep the one-pole filters bit-identically
+// (the 48 kHz default render is untouched: the freeze/C4/ModeRms pins all
+// pass unchanged).
+// ---------------------------------------------------------------------------
+namespace {
+
+// Stereo 16-bit PCM WAV writer at an arbitrary sample rate (writeMonoWav is
+// fixed 48k/mono; the Wave E listen pairs are stereo at the host rate).
+bool writeStereoWav(const juce::File& path, const std::vector<float>& L,
+                    const std::vector<float>& R, double sampleRate) {
+  path.deleteFile();
+  juce::WavAudioFormat fmt;
+  auto stream = path.createOutputStream();
+  if (stream == nullptr)
+    return false;
+  auto base = std::unique_ptr<juce::OutputStream>(stream.release());
+  juce::AudioFormatWriterOptions opts =
+      juce::AudioFormatWriterOptions()
+          .withSampleRate(sampleRate)
+          .withNumChannels(2)
+          .withBitsPerSample(16);
+  if (auto writer = fmt.createWriterFor(base, opts); writer != nullptr) {
+    juce::AudioBuffer<float> buf(2, static_cast<int>(L.size()));
+    for (size_t i = 0; i < L.size(); ++i) {
+      buf.setSample(0, static_cast<int>(i), L[i]);
+      buf.setSample(1, static_cast<int>(i), R[i]);
+    }
+    writer->writeFromAudioSampleBuffer(buf, 0, static_cast<int>(L.size()));
+    return true;
+  }
+  return false;
+}
+
+}  // namespace
+
+TEST(RackReverb, VintagePathDigestBitIdentity) {
+  // Wave E constraint 1: the vintage branch keeps its one-pole character
+  // BIT-identically. Digests recorded at 639880dd (pre-Wave-E engine) with
+  // this same harness and re-verified after the steep-cascade change; all six
+  // match byte-for-byte. vint24k-48k / vint-vint1-48k cross-check against
+  // the freeze pin's v8-rate48-0-24k / v2-vint1 (same tweak, rate and seed).
+  struct Case {
+    const char* name;
+    double rate;
+    void (*tweak)(RackReverb::Params&);
+    uint64_t hash;
+  };
+  const Case cases[] = {
+      {"vint24k-44k1", 44100.0, tweak24k, 0x9d9362e90a560903ull},
+      {"vint24k-48k", 48000.0, tweak24k, 0x24603224d4f1bed8ull},
+      {"vint24k-88k2", 88200.0, tweak24k, 0x5e9a3b7a98e6437cull},
+      {"vint24k-96k", 96000.0, tweak24k, 0x8cca556d1fdaf607ull},
+      {"vint-vint1-48k", 48000.0, tweakVint, 0x9aed0c06bd8571eaull},
+      {"vint-vint1-96k", 96000.0, tweakVint, 0x523e9aa4ee83eddfull},
+  };
+  for (const Case& c : cases) {
+    const DigestResult r = renderDigestVariant(c.rate, false, c.tweak);
+    EXPECT_EQ(r.hash, c.hash) << "vintage digest drift in " << c.name;
+  }
+}
+
+TEST(RackReverb, NearNyquistFoldSuppressedHiFi96k) {
+  // The Wave E mission guard: at a 96 kHz host the steep cascade must hold
+  // the resampler fold artifacts of near-Nyquist tones far below the one-pole
+  // level. Measured (2 s, 0.5-amp L=R tones, mode 5 default, wrapper output
+  // ch0, Hann-windowed Goertzel):
+  //   f0=28.8k -> fold@19.2k:  -17.14 dB before, -26.03 dB after
+  //   f0=43.2k -> fold@4.8k:   -20.54 dB before, -79.26 dB after
+  //   1 kHz passband reference: -9.45 dB before, -9.43 dB after (unchanged)
+  // Thresholds sit between the before/after values with margin, so a
+  // regression to the one-pole behavior fails the guard.
+  const double R = 96000.0;
+  const int len = 192000;
+  auto renderTone = [&](double f0) {
+    RackReverb rv;
+    rv.prepare(R);
+    rv.setDitherSeed(0x5EED1234u);
+    juce::AudioBuffer<float> buf(2, len);
+    float* c0 = buf.getWritePointer(0);
+    float* c1 = buf.getWritePointer(1);
+    for (int i = 0; i < len; ++i) {
+      const float s = 0.5f * std::sin(2.0 * kPi * f0 * static_cast<double>(i) / R);
+      c0[i] = s;
+      c1[i] = s;
+    }
+    rv.process(buf);
+    return buf;
+  };
+  {
+    const auto b = renderTone(28800.0);
+    EXPECT_LE(db(goertzelPower(b.getReadPointer(0), static_cast<size_t>(len),
+                               19200.0, R)),
+              -20.0)
+        << "96k host: the 28.8k tone must fold no stronger than -20 dB "
+           "(one-pole measured -17.14, cascade -26.03)";
+  }
+  {
+    const auto b = renderTone(43200.0);
+    EXPECT_LE(db(goertzelPower(b.getReadPointer(0), static_cast<size_t>(len),
+                               4800.0, R)),
+              -40.0)
+        << "96k host: the 43.2k tone must fold no stronger than -40 dB "
+           "(one-pole measured -20.54, cascade -79.26)";
+  }
+  {
+    const auto b = renderTone(1000.0);
+    EXPECT_GE(db(goertzelPower(b.getReadPointer(0), static_cast<size_t>(len),
+                               1000.0, R)),
+              -15.0)
+        << "the 1 kHz passband reference must stay alive (measured -9.43)";
+  }
+}
+
+TEST(RackReverb, SteepAARearmsOnInternalRateFlip) {
+  // Wave E constraint 6 (the A2 lesson): the internal-rate flip path must
+  // leave no stale-rate state. At a 96 kHz host, flip hi-fi -> vintage ->
+  // hi-fi and vintage -> hi-fi -> vintage on single instances; every leg must
+  // render BIT-identical to the same leg on a fresh instance (setInternalRate
+  // ends with reset(), which clears the steep cascade states along with
+  // everything else; the cascade coefficients are host-rate-only and armed
+  // once in prepare()). The dither seed is re-applied before every leg so
+  // each leg starts from the same RNG state as a fresh render.
+  const double R = 96000.0;
+  const int len = 192000;
+  auto makeProbeBuf = [&]() {
+    juce::AudioBuffer<float> buf(2, len);
+    const auto probe = makeProbe(len);
+    float* c0 = buf.getWritePointer(0);
+    float* c1 = buf.getWritePointer(1);
+    for (int i = 0; i < len; ++i) {
+      c0[i] = probe[static_cast<size_t>(i)][0];
+      c1[i] = probe[static_cast<size_t>(i)][1];
+    }
+    return buf;
+  };
+  auto digest = [](const juce::AudioBuffer<float>& buf) {
+    uint64_t h = 1469598103934665603ull;
+    const float* c0 = buf.getReadPointer(0);
+    const float* c1 = buf.getReadPointer(1);
+    for (int i = 0; i < buf.getNumSamples(); ++i) {
+      h = fnvFloat(h, c0[i]);
+      h = fnvFloat(h, c1[i]);
+    }
+    return h;
+  };
+  RackReverb::Params pHiFi;  // defaults: rate48 = 1 (hi-fi)
+  RackReverb::Params pVint = pHiFi;
+  pVint.rate48 = 0.0;        // vintage 24k internal
+  auto freshDigest = [&](const RackReverb::Params& p) {
+    RackReverb rv;
+    rv.prepare(R);
+    rv.setDitherSeed(0x5EED1234u);
+    rv.setParams(p);
+    auto buf = makeProbeBuf();
+    rv.process(buf);
+    return digest(buf);
+  };
+  const uint64_t hHiFi = freshDigest(pHiFi);
+  const uint64_t hVint = freshDigest(pVint);
+
+  RackReverb rv;
+  rv.prepare(R);
+  rv.setDitherSeed(0x5EED1234u);
+  rv.setParams(pHiFi);
+  auto warm = makeProbeBuf();
+  rv.process(warm);  // discarded hi-fi warm-up
+  rv.setParams(pVint);  // flip to vintage (engine reset)
+  rv.setDitherSeed(0x5EED1234u);
+  auto vleg = makeProbeBuf();
+  rv.process(vleg);
+  EXPECT_EQ(digest(vleg), hVint)
+      << "vintage leg after a hi-fi->vintage flip must equal fresh vintage";
+  rv.setParams(pHiFi);  // flip back to hi-fi (engine reset)
+  rv.setDitherSeed(0x5EED1234u);
+  auto hleg = makeProbeBuf();
+  rv.process(hleg);
+  EXPECT_EQ(digest(hleg), hHiFi)
+      << "hi-fi leg after the vintage->hi-fi flip-back must equal fresh hi-fi";
+
+  RackReverb rv2;
+  rv2.prepare(R);
+  rv2.setDitherSeed(0x5EED1234u);
+  rv2.setParams(pVint);
+  auto warm2 = makeProbeBuf();
+  rv2.process(warm2);  // discarded vintage warm-up
+  rv2.setParams(pHiFi);  // flip to hi-fi (engine reset)
+  rv2.setDitherSeed(0x5EED1234u);
+  auto hleg2 = makeProbeBuf();
+  rv2.process(hleg2);
+  EXPECT_EQ(digest(hleg2), hHiFi)
+      << "hi-fi leg after a vintage->hi-fi flip must equal fresh hi-fi";
+  rv2.setParams(pVint);  // flip back to vintage (engine reset)
+  rv2.setDitherSeed(0x5EED1234u);
+  auto vleg2 = makeProbeBuf();
+  rv2.process(vleg2);
+  EXPECT_EQ(digest(vleg2), hVint)
+      << "vintage leg after the hi-fi->vintage flip-back must equal fresh vintage";
+}
+
+TEST(RackReVerb, DumpHiFiAAListenPairs) {
+  // BENCHMARK tier: (re)generate the Wave E listen pairs in
+  // research/rack-reverb-listen/. The *_BEFORE_96k files are the 639880dd
+  // renders, committed once (this dumper cannot reproduce them -- they ARE
+  // the pre-change engine); it deterministically reproduces the AFTER files
+  // and the 48k file (byte-identical before/after by design: the gate keeps
+  // host<=48k on the one-pole path).
+  juce::Logger::setCurrentLogger(nullptr);
+  const juce::File outDir(juce::File::getCurrentWorkingDirectory()
+                              .getChildFile("research/rack-reverb-listen"));
+  ASSERT_TRUE(outDir.createDirectory());
+  // 3 s pluck train + pink-ish noise (the demo-modalbeeps stimulus), L=R.
+  struct Job {
+    int mode;
+    double rate;
+    const char* name;
+  };
+  const Job jobs[] = {
+      {10, 96000.0, "mode10_concert-hall"},
+      {11, 96000.0, "mode11_lush-plate"},
+      {6, 96000.0, "mode6_spring"},
+      {10, 48000.0, "mode10_concert-hall"},  // default-rate proof pair
+  };
+  for (const Job& j : jobs) {
+    const int len = static_cast<int>(3.0 * j.rate + 0.5);
+    std::vector<float> in(static_cast<size_t>(len), 0.0f);
+    Lcg rng(42);
+    for (int i = 0; i < len; ++i) {
+      const double t = static_cast<double>(i) / j.rate;
+      const double tInBurst = std::fmod(t, kPluckPeriod);
+      const double pluck = kPluckAmp * std::exp(-tInBurst / kPluckTau) *
+                           std::sin(2.0 * kPi * kPluckFreq * t);
+      in[static_cast<size_t>(i)] =
+          static_cast<float>(pluck + rng.next() * 0.1);
+    }
+    RackReverb rv;
+    rv.prepare(j.rate);
+    RackReverb::Params p;
+    p.mode = j.mode;
+    rv.setParams(p);
+    rv.setDitherSeed(0x5EED1234u);
+    juce::AudioBuffer<float> buf(2, len);
+    float* c0 = buf.getWritePointer(0);
+    float* c1 = buf.getWritePointer(1);
+    for (int i = 0; i < len; ++i)
+      c0[i] = c1[i] = in[static_cast<size_t>(i)];
+    rv.process(buf);
+    const std::string file =
+        j.rate > 48000.0 ? std::string(j.name) + "_AFTER_96k.wav"
+                         : std::string(j.name) + "_48k.wav";
+    const juce::File wav(outDir.getChildFile(file));
+    ASSERT_TRUE(writeStereoWav(wav, std::vector<float>(c0, c0 + len),
+                               std::vector<float>(c1, c1 + len), j.rate))
+        << "failed to write " << wav.getFullPathName().toStdString();
+    std::cout << "[listen-pairs] " << wav.getFullPathName().toStdString()
+              << "\n";
+  }
 }

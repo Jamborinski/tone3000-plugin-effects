@@ -148,6 +148,11 @@ BENCHMARK_TESTS=(
   # stimulus (sustained stereo pink, 3 RMS levels); sanity EXPECTs only.
   # The asserted bound guard is RackReverb.PostGainPeakWithinBound (default).
   "RackReVerb.DumpC4PostGainPeaks"
+  # Audit Wave E: regenerates the hi-fi-AA listen pairs in
+  # research/rack-reverb-listen/ (AFTER + 48k files; the *_BEFORE files are
+  # committed snapshots of the 639880dd renders). The asserted guards are
+  # RackReverb.NearNyquistFoldSuppressedHiFi96k + VintagePathDigestBitIdentity.
+  "RackReVerb.DumpHiFiAAListenPairs"
   "RoomProbe.WindowMap"
   "RoomProbe.LiftSweep"
   "RoomProbe.EarlyFieldSweep"
