@@ -1376,10 +1376,13 @@ TEST(ProcessorTest, ReorderRequiresExactPermutation) {
   EXPECT_EQ(laneIds(proc), after);
 }
 
-TEST(ProcessorTest, RemoveCompactsAndRefloorsLane) {
-  // removeChainBlock erases the block and alignLaneLengths refloors the lane
-  // (upstream law): the neighbours close over the hole and the lane is
-  // padded back to kMinLaneSlots — no in-place gap (m02657 was superseded).
+TEST(ProcessorTest, RemoveLeavesAnInPlaceGapAndKeepsNeighbours) {
+  // removeChainBlock leaves a persistent INSERT gap at the erase position
+  // (the m02657 design; the Dec-7 merge-port compaction is superseded again
+  // after the node-view "removing a block shoves everything after it back a
+  // slot" report): blocks to the right keep their slots, and the lane stays
+  // at its kMinLaneSlots floor -- normalizeLaneInserts balances the lost
+  // tone (required +1) against the added insert, so it neither trims nor pads.
   TONE3000Processor proc;
   proc.setPlayConfigDetails(2, 2, 48000, 512);
   proc.prepareToPlay(48000, 512);
@@ -1391,10 +1394,12 @@ TEST(ProcessorTest, RemoveCompactsAndRefloorsLane) {
   ASSERT_FALSE(c.empty());
   ASSERT_TRUE(proc.removeChainBlock(b));
   const auto after = laneIds(proc);
-  ASSERT_EQ(after.size(), 5u) << "erased then refloored to kMinLaneSlots";
+  ASSERT_EQ(after.size(), 5u) << "the gap keeps the lane at the floor";
   EXPECT_EQ(after[0], a);
-  EXPECT_EQ(after[1], c) << "the right neighbour closes over the hole";
-  for (int i = 2; i < 5; ++i)
+  EXPECT_EQ(laneItems(proc)[static_cast<size_t>(1)]["kind"].toString(), "insert")
+      << "the erase position keeps an in-place gap";
+  EXPECT_EQ(after[2], c) << "the right neighbour keeps its slot";
+  for (int i = 3; i < 5; ++i)
     EXPECT_EQ(laneItems(proc)[static_cast<size_t>(i)]["kind"].toString(), "insert");
 }
 

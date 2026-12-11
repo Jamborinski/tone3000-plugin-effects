@@ -77,7 +77,12 @@ class SpringReverb {
     double pitch = 0.5;       // 0..1 -> -32..+32 semitones (0.5 = 0)
     double coils = 0.167;     // 0..1 -> 1..7 coils (0.167 = 2)
     double stages = 0.12;     // 0..1 -> 1..256 dispersion stages (0.12 ~= 32)
-    double modRate = 0.05;    // 0..1 -> 0..100 Hz (quadratic)
+    // 0..1 -> 0..100 Hz (quadratic). Default 0 = LFO off: this NSDMI IS the
+    // fresh-insert sound (prepare() ends in setParams(params_), and an
+    // inserted block renders before its first knob push), so it MUST equal
+    // the UI default (ChainBlock springModRate = 0.0). TapeEcho sets its own
+    // 0.05 explicitly (TapeEcho.cpp spring tank).
+    double modRate = 0.0;
     double modDepth = 0.4;    // 0..1 -> fraction of the base delay (0..0.5)
     double width = 0.5;       // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
     int mode = 0;             // 0..kNumModes-1: 0 = Standard, 1 = Tape
@@ -120,6 +125,9 @@ class SpringReverb {
     return springs_[static_cast<size_t>(juce::jlimit(0, kMaxCoils - 1, coil))]
         .rateDetune;
   }
+  /** Public for tests: the effective LFO rate (Hz) setParams derived from
+      modRate -- a default-prepared engine (no setParams) must read 0. */
+  float derivedLfoRateHz() const { return lfoRate_; }
 
  private:
   // One allpass (transposed direct form II, the "optimized" form).

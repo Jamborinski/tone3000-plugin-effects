@@ -1993,6 +1993,65 @@ TEST(TapeEchoDetuneTest, FeedbackAccumulatesDetunePerGeneration) {
   EXPECT_LT(delta, 960) << "accumulation far beyond 2x the 3 % offset";
 }
 
+// Regression (user report, Windows build at the springreverb character pass):
+// TapeEcho's spring-reverb RETURN went silent/broken -- the engine-level
+// determinism tests (DefaultIsBitIdentical) compare two instances of the SAME
+// engine and cannot catch a dead spring return. This pins the return's
+// audibility end-to-end: with rev on, the post-burst window must carry real
+// tank energy over the rev-off render, the tail must DECAY, and the spring
+// knobs must still shape it (a dead or latched tank fails all three).
+TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
+  auto renderSpring = [&](double revOn, double springDark, double springSize) {
+    TapeEcho fx;
+    fx.prepare(kFs);
+    TapeEcho::Params p = teParams(0.5, 0.3);
+    p.rev = revOn;
+    p.reverbLevel = 1.0;
+    p.dwell = 1.0;
+    p.spring = 0.0;  // Standard tank
+    p.springDecay = 0.8;
+    p.springDark = springDark;
+    p.springSize = springSize;
+    p.noise = 0.0;
+    fx.setParams(p);
+    return tePipe(fx, teBurst());
+  };
+  auto rmsWin = [](const std::vector<float>& v, int from, int to) {
+    double acc = 0.0;
+    int n = 0;
+    for (int i = std::max(0, from); i < std::min(to, (int)v.size()); ++i, ++n)
+      acc += static_cast<double>(v[static_cast<size_t>(i)]) *
+             v[static_cast<size_t>(i)];
+    return n > 0 ? std::sqrt(acc / n) : 0.0;
+  };
+  // The spring contribution = the rev-on render minus the rev-off render
+  // (both echo paths are identical: same params, same burst).
+  const auto off = renderSpring(0.0, 0.65, 0.8);
+  const auto on = renderSpring(1.0, 0.65, 0.8);
+  const auto dark = renderSpring(1.0, 0.05, 0.8);
+  ASSERT_EQ(off.size(), on.size());
+  ASSERT_EQ(off.size(), dark.size());
+  std::vector<float> diff(on.size());
+  std::vector<float> knob(on.size());
+  for (size_t i = 0; i < on.size(); ++i) {
+    diff[i] = on[i] - off[i];
+    knob[i] = on[i] - dark[i];
+  }
+  // Post-burst window (the burst ends at 50 ms): the tank's wash lives here.
+  const int from = static_cast<int>(0.1 * kFs);
+  const int half = static_cast<int>(0.4 * kFs);
+  const double tailEarly = rmsWin(diff, from, from + half);
+  const double tailLate = rmsWin(diff, from + half, (int)diff.size());
+  const double knobDelta = rmsWin(knob, from, (int)knob.size());
+  std::cout << "  [spring-return] tailEarly=" << tailEarly
+            << " tailLate=" << tailLate << " knobDelta=" << knobDelta
+            << std::endl;
+  EXPECT_GT(tailEarly, 1e-3) << "the spring return is inaudible post-burst";
+  EXPECT_LT(tailLate, tailEarly) << "the spring tail does not decay";
+  EXPECT_GT(knobDelta, 1e-4)
+      << "springDark no longer shapes the return (dead/latched tank?)";
+}
+
 // --- Noise (dither floor) + 24-bit detent ---------------------------------
 
 namespace {

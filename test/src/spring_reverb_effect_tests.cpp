@@ -482,6 +482,37 @@ TEST(SpringReverbTest, ModIsLive) {
     EXPECT_TRUE(std::isfinite(s));
 }
 
+// Regression (user-reported, Windows build): a freshly inserted block renders
+// from the engine's DEFAULT params until its first setParams -- prepare()
+// ends in setParams(params_), so the Params NSDMI IS the fresh-insert sound.
+// The UI default is ModRate 0% (ChainBlock springModRate = 0.0), so the
+// engine NSDMI must be 0 too: the old 0.05 default made every new block
+// warble at 0.25 Hz while ModRate read 0%, until touching any knob pushed
+// the displayed 0.0 ("moving a knob fixes it").
+TEST(SpringReverbTest, DefaultParamsAreLfoOff) {
+  SpringReverb fresh;
+  fresh.prepare(kFs);  // no setParams: prepare() seeds from the Params NSDMI
+  EXPECT_DOUBLE_EQ(fresh.params().modRate, 0.0)
+      << "engine default must equal the UI default (ModRate 0%)";
+  EXPECT_FLOAT_EQ(fresh.derivedLfoRateHz(), 0.0f)
+      << "a default-prepared engine must have zero LFO motion";
+
+  // The fresh-insert render (prepare only, no setParams) must be
+  // bit-identical to an engine explicitly set to the same defaults.
+  const std::vector<float> in = burstThenSilence(0.8f, 1024, 16384);
+  SpringReverb a, b;
+  a.prepare(kFs);
+  b.prepare(kFs);
+  a.reseedSprings(0xC0FFEEu);
+  b.reseedSprings(0xC0FFEEu);
+  b.setParams(SpringReverb::Params{});
+  const std::vector<float> ra = render(a, in);
+  const std::vector<float> rb = render(b, in);
+  ASSERT_EQ(ra.size(), rb.size());
+  for (size_t i = 0; i < ra.size(); ++i)
+    ASSERT_EQ(ra[i], rb[i]) << "fresh-insert render diverges at sample " << i;
+}
+
 // A fresh engine must process a full-scale block without NaN/inf.
 TEST(SpringReverbTest, FullScaleBlockIsFinite) {
   SpringReverb d;

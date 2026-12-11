@@ -70,19 +70,21 @@ TEST(AddAtSlot, InsertSlotFillsAndLaneTrimsToFloor) {
     EXPECT_EQ(kindAt(state, 2), "tremolo");
   }
 
-  // Remove the MIDDLE block (chorus, index 1): removeChainBlock erases and
-  // alignLaneLengths refloors — the neighbours close over the hole, lane
-  // [delay, tremolo, INSERT, INSERT, INSERT].
+  // Remove the MIDDLE block (chorus, index 1): removeChainBlock leaves a
+  // persistent in-place gap (m02657 design; the Dec-7 merge-port compaction
+  // is superseded again after the node-view shove report) — the neighbours
+  // keep their slots, lane [delay, INSERT, tremolo, INSERT, INSERT].
   ASSERT_TRUE(proc.removeChainBlock(idChorus));
   {
     const var state = proc.getChainState(-1);
     EXPECT_EQ(laneSize(state), 5);
     EXPECT_EQ(kindAt(state, 0), "delay");
-    EXPECT_EQ(kindAt(state, 1), "tremolo") << "the gap closes, no in-place hole";
+    EXPECT_EQ(kindAt(state, 1), "insert") << "the gap stays in place";
+    EXPECT_EQ(kindAt(state, 2), "tremolo") << "the right neighbour keeps its slot";
     EXPECT_FALSE(laneHasBlock(state, juce::String(idChorus)));
   }
 
-  // Add a Delay at index 1 (now an insert slot): it REPLACES the placeholder
+  // Add a Delay at index 1 (the gap slot): it REPLACES the placeholder
   // — the lane stays at the floor and the new block sits between the two
   // neighbours, not at the front of the chain.
   const auto idNew = proc.addEffectBlock(EffectKind::Delay, "left", 1);

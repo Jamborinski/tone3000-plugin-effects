@@ -465,6 +465,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   const double startWaveLevel = block->waveLevel;
   const double startWaveShape = block->waveShape;
   const double startVolume = block->volume;
+  const double startSpringSize = block->springSize;
 
   landToneBlock(std::move(block), side, index);
   // Plate (the default reverb mode) lands on the mode's neutral dials — the
@@ -494,7 +495,11 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   if (kind == EffectKind::Volume)
     setBlockParam(newId, "volume", startVolume);
   // Spring Reverb: same post-splice re-arm (pushing one knob pushes the whole
-  // block state into the engine via updateBlockParam's setParams).
+  // block state into the engine via updateBlockParam's setParams). Without
+  // it a fresh block's engine rendered the Params NSDMI defaults until the
+  // first knob touch (the fresh-block ModRate warble report).
+  if (kind == EffectKind::SpringReverb)
+    setBlockParam(newId, "springSize", startSpringSize);
   DBG("Added effect block " << newId << " (" << effectKindToString(kind) << " on " << side
                             << " @ " << index << ")");
   return newId;
@@ -1357,7 +1362,17 @@ bool TONE3000Processor::removeChainBlock(const std::string& blockId) {
         }
         pushChainHistory();
         removed = std::move(*it);
+        // Persistent gap (the m02657 design, restored for the node-view
+        // "removing a block shoves everything after it back a slot" report;
+        // the Dec-7 merge-port compaction is superseded again): leave a
+        // fresh INSERT placeholder at the erase position so every block to
+        // the right of the hole keeps its slot. The lane balances itself --
+        // normalizeLaneInserts sees one fewer tone (its required count grows
+        // by one) against one more insert, so it neither trims nor pads.
+        const auto gapPos = static_cast<size_t>(it - chain.begin());
         chain.erase(it);
+        chain.insert(chain.begin() + static_cast<std::ptrdiff_t>(gapPos),
+                     makeInsertBlock());
         // Dropping below the baseline grows the row back to it (at the end).
         alignLaneLengths();
         refreshIrTailLength();  // a long-tailed IR may just have left the chain
@@ -3357,8 +3372,18 @@ void TONE3000Processor::alignLaneLengths() {
     normalizeLaneInserts(right, headColumns);
     return;
   }
-  keepOneSlot(left);
-  keepOneSlot(right);
+  // A merge side that holds no tone blocks keeps exactly ONE slot (the dry
+  // path, pinned by the merge tests). With persistent gaps an emptied side
+  // holds several inserts, so collapse any all-insert side to a single slot
+  // (this also covers the empty-lane case keepOneSlot used to pad).
+  const auto collapseInsertOnlySide = [](Lane& l) {
+    if (std::all_of(l.begin(), l.end(), isInsertBlock)) {
+      l.clear();
+      l.push_back(makeInsertBlock());
+    }
+  };
+  collapseInsertOnlySide(left);
+  collapseInsertOnlySide(right);
   const size_t chainColumns = stereoEnabled.load() ? std::max(left.size(), right.size()) : left.size();
   normalizeLaneInserts(tail, headColumns + static_cast<int>(chainColumns));
 }

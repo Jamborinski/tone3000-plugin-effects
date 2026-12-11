@@ -171,6 +171,11 @@ void TapeEcho::setParams(const Params& in) {
   sp.resonance = p.springDecay;
   sp.damping = p.springDark;
   sp.stages = p.springDiffuse;
+  // Explicit, not the Params NSDMI: the engine NSDMI default is 0 (LFO off,
+  // to match the block UI's 0% ModRate default on insert), but TapeEcho's
+  // spring tank is voiced with the gentle 0.05 warble -- pin it here so the
+  // engine default change cannot retune it.
+  sp.modRate = 0.05;
   spring_.setParams(sp);
 
   // --- Tempo sync ---
