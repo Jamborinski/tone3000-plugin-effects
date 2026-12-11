@@ -697,7 +697,7 @@ struct MeterLevels {
     float in = -60, out = -60;
     float outLR[2] = {-60, -60};  // `out` per channel
     // Gain-reduction amount in dB (0 = idle, up to 60), Studio Compressor
-    // blocks only; < 0 = the payload carried none.
+    // + FET Compressor blocks; < 0 = the payload carried none.
     float gr = -1.0f;
   };
   std::vector<Block> blocks;

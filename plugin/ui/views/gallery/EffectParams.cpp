@@ -650,13 +650,14 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // FET feedback compressor (see FetCompressor.h). All
         // fourteen knobs are stored 0..1; the engine quantises the detents
         // (ratio / attack / release) and derives real units internally.
-        // Order maps to tile slots A,B,C,D,E,sig,mod,F,G,H (7-col face):
-        //   row 1: Mix Ratio Thr Atk Rel Sag Body
-        //   row 2: In  Mid  Pres HP  LP  Out
-        // Sat rides the node strip only (14 knobs, the springReverb pattern:
-        // the face has 10 knob slots). A ratio change re-bases B (Threshold)
-        // to the button's internal value; the user's fine-tune persists until
-        // the next ratio change.
+        // Order maps to tile slots A,B,C,D,E,sig,mod,F,G on the 6-col full
+        // face (numParams_ = 9 wires the first nine params; Sag/Sat are
+        // strip-only):
+        //   row 1: Mix Ratio Thr Atk Rel Mid
+        //   row 2: In  Pres  SC HP SC LP Body Out
+        // Sag + Sat ride the node strip only. A ratio change re-bases B
+        // (Threshold) to the button's internal value; the user's fine-tune
+        // persists until the next ratio change.
         {&scales::fetRatio(), "fetRatio", "Ratio", b.fetRatio,
          help::Key::fetRatio},
         {&scales::fetThreshold(), "fetThreshold", "Thr", b.fetThreshold,

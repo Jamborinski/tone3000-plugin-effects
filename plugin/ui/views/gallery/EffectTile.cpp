@@ -1090,6 +1090,18 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "fetCompressor") {
+    // FET feedback compressor (see FetCompressor.h). No mode combo -- the
+    // GR meter takes the whole y=44 header band (full tiles only): the
+    // engine's gain reduction, shipped as the block payload's "gr" through
+    // the MeterStore poll (ProcessorChain's getMeterLevels ->
+    // MeterStore::blockGrId).
+    grMeter_ = std::make_unique<GrMeter>(this->services().meters,
+                                         MeterStore::blockGrId(block_.blockId));
+    addAndMakeVisible(*grMeter_);
+    grMeter_->setVisible(!compact_);
+  }
+
   if (block_.effectKind == "studioreverb") {
     // 25-voice modelled studio reverb (see StudioReverb.h). The mode combo
     // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
@@ -2584,6 +2596,11 @@ void EffectTile::resized() {
     // The GR meter takes the band's free left side (up to the combo's gap).
     if (grMeter_ != nullptr)
       grMeter_->setBounds(4, 44, W - 14 - 120 - 10 - 4, 26);
+  } else if (block_.effectKind == "fetCompressor" && !compact_) {
+    // FET has no mode selector, so the y=44 band is free: the GR meter
+    // takes the full width.
+    if (grMeter_ != nullptr)
+      grMeter_->setBounds(4, 44, W - 8, 26);
   } else if (studioReverb && !compact_) {
     // Single-column voice selector (25 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
@@ -2879,13 +2896,15 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
   } else if (fetCompressorFull) {
-    // 6-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Body
+    // 6-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Mid
+    // (sigKnob_ carries ps[5]=Mid via wireEffectKnobs; Body is ps[4]=knobE_,
+    // placed in row 2 below).
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thresh
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Atk
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rel
-    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Body
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Mid
   } else if (springReverbFull) {
     // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
     // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |
@@ -3160,13 +3179,18 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;  // Dry (wet level)
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Width
   } else if (fetCompressorFull) {
-    // Row 2 = In | Body | Pres | HP | LP | Out (In/Out placed by the
-    // surrounding code; Bnd/Gn/Sat ride the node strip only -- 13 knobs,
-    // the springReverb pattern).
-    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Body
-    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // Pres
-    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // HP
-    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // LP
+    // Row 2 = In | Pres | SC HP | SC LP | Body | Out (In/Out placed by the
+    // surrounding code; Sag/Sat ride the node strip only). The effect has
+    // 14 knobs (11 params + Mix/In/Out -- "fourteen knobs" per
+    // EffectParams.cpp); the full face carries 12 widgets (row 1's 6 +
+    // row 2's 6). Body is knobE_ (ps[4] via wireEffectKnobs); it used to
+    // be left unplaced here, stranding it at the ctor default over the
+    // header -- knobH_ was the unplaced spare (numParams_ = 9 leaves H/I
+    // unbound for this kind).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Pres
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC HP
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC LP
+    knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Body
   } else if (oceanReverbFull) {
     // Row 2 = In | ModRate | ModDepth | Spread | Bloom | Out (Out placed after).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // ModRate

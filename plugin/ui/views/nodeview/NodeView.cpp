@@ -742,9 +742,10 @@ public:
     tsModeToggle_.setVisible(false);
     addAndMakeVisible(scLatencyToggle_);
     scLatencyToggle_.setVisible(false);
-    // Studio Compressor face: the GR bar (the gallery tile's GrMeter widget)
-    // rides the header's mode-line free right side; only that kind reveals
-    // it (refreshModeLine's default hide + the studioCompressor branch).
+    // Studio Compressor + FET Compressor faces: the GR bar (the gallery
+    // tile's GrMeter widget) rides the header's mode-line free right side;
+    // only those kinds reveal it (refreshModeLine's default hide + the
+    // studioCompressor and fetCompressor branches).
     // One widget for every selection: setId repoints it at the selected
     // block's store id.
     grMeter_ = std::make_unique<GrMeter>(v_.services_.meters, juce::String());
@@ -984,9 +985,10 @@ private:
   // (the imperator Clip pattern); hidden by default, the studioCompressor
   // branch of refreshModeLine owns it.
   CycleToggle scLatencyToggle_;
-  // Studio Compressor face only: the gain-reduction bar (the tile's widget,
-  // fed by MeterStore::blockGrId). Built once, hidden by default; the
-  // refreshModeLine studioCompressor branch repoints + reveals it.
+  // Studio Compressor + FET Compressor faces only: the gain-reduction bar
+  // (the tile's widget, fed by MeterStore::blockGrId). Built once, hidden
+  // by default; the refreshModeLine studioCompressor and fetCompressor
+  // branches repoint + reveal it.
   std::unique_ptr<GrMeter> grMeter_;
   juce::TextButton loadIr_;
   KernelPlot convPlot_;
@@ -1878,6 +1880,15 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     };
     st.scLatencyToggle().setVisible(true);
     st.addAndMakeVisible(st.scLatencyToggle());
+  } else if (k == "fetCompressor") {
+    // FET has no mode axis of its own -- the mode line keeps the generic
+    // fallback label the chain's else would give it. The GR bar joins the
+    // mode line (the studioCompressor pattern): repoint it at THIS block's
+    // store id and reveal it (the default hide above keeps it off every
+    // other face).
+    modeLine = "Tone";
+    st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
+    st.grMeter().setVisible(true);
   } else if (k == "studioChorus") {
     modeLine = StudioChorus::modeName(b.studioChorusMode);
   } else if (k == "uniMod") {
