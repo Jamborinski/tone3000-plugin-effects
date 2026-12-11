@@ -24,7 +24,15 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // batch 3d: dark 0.16667->0.01667 (7.0k->6.1k, to the 6 kHz hiss floor) --
     // 3c showed the tail bright above ~4 kHz vs all 4 beds (8k up to +13.3 dB,
     // 4k +4..+9 dB); more output-LPF damping closes the upper-mid/treble gap.
-    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 5, 0.22f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    // earlyFeedMono extension (2026-12-10, user authorization "ok do it"):
+    //      measured dryness gain at 9a604dbe -- uncorrelated crest 14.77 ->
+    //      12.27, body -3.28 -> +3.86 dB at the preset Early position (the
+    //      mode-16 wetness-restore mechanism). Paid cost: uncorrelated peak
+    //      3.75 -> 6.41 FS (standalone clip 14.5 % -> 50.8 % at the user
+    //      level; correlated renders bit-identical) + the hard-pan early
+    //      image no longer tracks (HardPanEarlyFieldFollowsImage exclusion).
+    //      Pinned by RackReverb.EarlyFeedMonoExtensionStaysGlued.
+    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 5, 0.22f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.05f, true},
     // 3 Cathedral (tone3000: 64-line FDN diffusion stage at 0.70)
     // batch 3d: dark 0.25->0.16667 (7.5k->7.0k) -- proxy beds read us bright
     // 4-8 kHz (8k +14.1 dB / 4k +5.6 dB vs Old 33); one step of extra damping.
@@ -34,7 +42,15 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // batch 3d: dark 0.33333->0.25 (8.0k->7.5k) -- 3c's 16 kHz deficit is a
     // 24 kHz-engine artifact (excluded); the real residual is a hot 4-8 kHz
     // shelf (4k +3.3 dB avg), so a little more damping trims the upper-mid.
-    {65.0f, 9500.0f, 12, 0.86f, 0.78f, 4, 0.25f, 0.30f, 32.0f, 1.0f, 0.10f, 0.30f, 0.35f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.3f},
+    // earlyFeedMono extension (2026-12-10, user authorization "ok do it"):
+    //      measured dryness gain at 9a604dbe -- uncorrelated body -14.32 ->
+    //      -9.84 dB at the preset Early position (crest 14.03 -> 13.57; the
+    //      mode-16 wetness-restore mechanism). Paid cost: the hard-pan early
+    //      image no longer tracks (HardPanEarlyFieldFollowsImage exclusion);
+    //      standalone clip 0 % -> 0.3 % at the user level (peak 0.97 ->
+    //      1.54 FS, momentary). Pinned by
+    //      RackReverb.EarlyFeedMonoExtensionStaysGlued.
+    {65.0f, 9500.0f, 12, 0.86f, 0.78f, 4, 0.25f, 0.30f, 32.0f, 1.0f, 0.10f, 0.30f, 0.35f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.3f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.05f, true},
     // 5 Hall (tone3000: the modulated Dattorro figure-eight tank at 0.70,
     // blended with the comb body -- Hall = combs + tank)
     {25.0f, 7500.0f, 10, 0.78f, 0.72f, 6, 0.22f, 0.2f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.55f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},

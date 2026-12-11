@@ -218,9 +218,12 @@ class RackReverb {
     // mono-sourced feed (C2-era semantics) instead of the C3 per-channel
     // comb feed. The C3 feed dropped the UNCORRELATED body -8.6 dB and
     // de-glued Rich Plate's crest 9.83 -> 13.23 (the user-heard "dry"
-    // residue); mirror renders are bit-identical either way. Only Rich
-    // Plate 16 carries true -- its early image-following is the documented
-    // paid cost (HardPanEarlyFieldFollowsImage exclusion).
+    // residue); mirror renders are bit-identical either way. Rich Plate 16
+    // (wetness restore) plus Chamber 2 and Ambient 4 (measurement-driven
+    // extension, user authorization "ok do it" 2026-12-10) carry true --
+    // their early image-following is the documented paid cost
+    // (HardPanEarlyFieldFollowsImage exclusion); every other row keeps the
+    // C3 feed bit-identically.
     bool earlyFeedMono = false;
   };
 

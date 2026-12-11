@@ -1076,11 +1076,12 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // pattern burst -- the image stage is neither written nor read, so
         // its one-pole tap-filter states never advance.
         // tone3000 (wetness restore 2026-12-10): earlyFeedMono_ rows (Rich
-        // Plate 16) restore the trusted mono-sourced early feed -- the C3
-        // per-channel feed de-glued the uncorrelated render (crest 9.83 ->
-        // 13.23 at identical RMS). Mirror renders are bit-identical either
-        // way (combInL == monoIn there), so the level law and the mirror
-        // digests do not move.
+        // Plate 16; Chamber 2 / Ambient 4 added by the 2026-12-10 "ok do it"
+        // measurement extension) restore the trusted mono-sourced early feed
+        // -- the C3 per-channel feed de-glued the uncorrelated render (crest
+        // 9.83 -> 13.23 at identical RMS). Mirror renders are bit-identical
+        // either way (combInL == monoIn there), so the level law and the
+        // mirror digests do not move.
         const float earlyFeedL = earlyFeedMono_ ? monoIn : combInL;
         const float earlyFeedR = earlyFeedMono_ ? monoIn : combInR;
         earlyReflections.writeStereo(earlyFeedL, earlyFeedR);  // tone3000: legacy stage

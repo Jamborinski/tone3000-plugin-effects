@@ -3773,6 +3773,116 @@ TEST(RackReverb, WetnessRestoreStaysInDaeBand) {
 }
 
 // ===========================================================================
+// earlyFeedMono extension (2026-12-10, user authorization "ok do it"): the
+// mode-16 wetness-restore mechanism (mono-sourced early feed instead of the
+// C3 per-channel comb feed) was measured on ALL 21 modes at 9a604dbe and
+// extended ONLY where the pre-registered dryness rule fired (at the preset
+// Early position, sustained uncorrelated -6 dBFS: crest <= -1.0 dB, body >=
+// +2.0 dB, or erDb <= -0.5 dB late-ward, with no clearly-worsening axis and
+// no clip blow-up): Chamber (2) and Ambient (4). Every other mode stays
+// per-channel (Mode.earlyFeedMono NSDMI false -> bit-identical; proven by
+// the esweep row equality on the other 18 modes and the untouched mirror
+// digests).
+// ===========================================================================
+TEST(RackReverb, EarlyFeedMonoExtensionStaysGlued) {
+  // Pins the dryness signature of the two extended modes on the same
+  // sustained-uncorrelated recipe as WetnessRestoreStaysInDaeBand (seeds
+  // 42/1337, 0.501 RMS = -6 dBFS/channel, 2 s, width 0.5, preset re-seed,
+  // dither 7 -- the user's standalone level at 100 % mix):
+  //   mode 2 Chamber -- full-render crest (peak definition). The C3
+  //          per-channel early feed read crest 14.77 at 9a604dbe; the
+  //          mono-sourced feed restores the glued body (measured 12.27,
+  //          uncorrelated body -3.28 -> +3.86 dB). Band <= 13.0: red at
+  //          9a604dbe (14.77), green at the extension (12.27).
+  //          Paid cost (documented): the uncorrelated sustained peak rises
+  //          3.75 -> 6.41 FS and the standalone clip rate 14.5 % -> 50.8 %
+  //          at the user level -- the same hot-plate-family trade mode 16
+  //          accepted under the 2026-12-10 wetness directive; correlated
+  //          (mirror) renders are bit-identical (combInL == monoIn there).
+  //   mode 4 Ambient -- sustained body RMS. The C3 feed left the
+  //          uncorrelated body at -14.32 dB (dry: low body, crest 14.03);
+  //          the mono feed restores it to -9.84 dB (measured). Band >=
+  //          -11.0 dB: red at 9a604dbe (-14.32), green at the extension
+  //          (-9.84). Paid cost: the hard-pan early image no longer tracks
+  //          (measured rmsR 0.096445 vs the 0.002060 gate) -- the
+  //          HardPanEarlyFieldFollowsImage exclusion; late field untouched.
+  const auto sustainedUncorrelated = [](double levelRms, int len) {
+    auto chan = [len, levelRms](uint32_t seed) {
+      std::vector<double> raw(static_cast<size_t>(len));
+      Lcg rng(seed);
+      double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, sumSq = 0;
+      for (int i = 0; i < len; ++i) {
+        const double white = rng.next();
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        const double p =
+            (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+        b6 = white * 0.115926;
+        raw[static_cast<size_t>(i)] = p;
+        sumSq += p * p;
+      }
+      const double rms = std::sqrt(sumSq / static_cast<double>(len));
+      for (auto& v : raw) v = v / rms * levelRms;
+      return raw;
+    };
+    const auto a = chan(42), b = chan(1337);
+    std::vector<std::array<float, 2>> sig(static_cast<size_t>(len));
+    for (int i = 0; i < len; ++i)
+      sig[static_cast<size_t>(i)] = {
+          static_cast<float>(a[static_cast<size_t>(i)]),
+          static_cast<float>(b[static_cast<size_t>(i)])};
+    return sig;
+  };
+  constexpr int kSustLen = 96000;  // 2 s sustained
+  const auto sig = sustainedUncorrelated(0.501, kSustLen);
+  auto renderCrestBody = [&](int mode) {
+    RackReverb reverb;
+    reverb.prepare(kFs);
+    reverb.setDitherSeed(7);
+    RackReverb::Params p;
+    p.mode = mode;
+    const auto p9 = RackReverb::presetForMode(mode);
+    p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+    p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+    p.width = 0.5;
+    reverb.setParams(p);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    double peak = 0.0, s = 0.0;
+    for (int off = 0; off + kBlock <= kSustLen; off += kBlock) {
+      for (int i = 0; i < kBlock; ++i) {
+        const auto& smp = sig[static_cast<size_t>(off + i)];
+        buf.setSample(0, i, smp[0]);
+        buf.setSample(1, i, smp[1]);
+      }
+      reverb.process(buf);
+      for (int i = 0; i < kBlock; ++i) {
+        const double l = buf.getSample(0, i), r = buf.getSample(1, i);
+        peak = std::max(peak, std::max(std::fabs(l), std::fabs(r)));
+        s += l * l + r * r;
+      }
+    }
+    const double rms = std::sqrt(s / (2.0 * static_cast<double>(kSustLen)));
+    struct Out { double crestDb; double bodyDb; double peak; };
+    return Out{20.0 * std::log10(peak / rms), 20.0 * std::log10(rms), peak};
+  };
+
+  const auto m2 = renderCrestBody(2);
+  EXPECT_LE(m2.crestDb, 13.0)
+      << "mode 2 uncorrelated crest " << m2.crestDb
+      << " dB above the 13.0 band -- the Chamber early feed de-glued again "
+         "(9a604dbe 14.77; extension 12.27)";
+  const auto m4 = renderCrestBody(4);
+  EXPECT_GE(m4.bodyDb, -11.0)
+      << "mode 4 uncorrelated sustained body " << m4.bodyDb
+      << " dB below the -11.0 band -- the Ambient early feed lost the "
+         "uncorrelated body again (9a604dbe -14.32; extension -9.84)";
+}
+
+// ===========================================================================
 // Early knob law (2026-12-10, user directive "its the early knob that is the
 // problem"): the shared position->gain reshape so max Early no longer blows
 // the mode's designed early/late balance ("when I bring the early way up it
@@ -4019,8 +4129,18 @@ TEST(RackReverb, HardPanEarlyFieldFollowsImage) {
   // monoIn, so the C3 feed and the mono feed are the same sequence (the
   // render stays bit-identical there).
   // Isolation via p.late = 0 (see renderEarlyIsolated).
+  // Modes 2 (Chamber) and 4 (Ambient) leave THIS hard-pan leg by the
+  // earlyFeedMono extension (2026-12-10, user authorization "ok do it",
+  // measurement-driven on the mode-16 wetness-restore precedent): their rows
+  // restore the mono-sourced early feed, so a hard-panned L input still
+  // drives the R early bank (measured rmsR 0.533867 vs the 0.02 x rmsL gate
+  // 0.010934 on mode 2, and 0.096445 vs 0.002060 on mode 4 -- the R bank is
+  // no longer image-silent, by design; the documented paid cost). The mono
+  // sanity leg below is unaffected: on mono input combInL == combInR ==
+  // monoIn, so the C3 feed and the mono feed are the same sequence (the
+  // render stays bit-identical there).
   for (int mode = 0; mode <= 20; ++mode) {
-    if (mode == 6 || mode == 14 || mode == 16) continue;
+    if (mode == 2 || mode == 4 || mode == 6 || mode == 14 || mode == 16) continue;
     const EarlyWinStats t = renderEarlyIsolated(mode, true);
     EXPECT_LT(t.rmsR, 0.02 * t.rmsL)
         << "mode " << mode << ": early R not silent on hard-pan L (image collapsed)";

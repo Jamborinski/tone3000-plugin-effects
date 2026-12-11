@@ -1511,8 +1511,9 @@ public:
     // combInL == monoIn exactly there) and de-glued Rich Plate's crest
     // 9.83 -> 13.23 -- the user-heard "dry" residue. false = C3 per-channel
     // (bit-identical); true = both early stages read monoIn (bit-identical to
-    // the 2f001941 render). Called per mode by the wrapper; the next
-    // processStereo block picks it up.
+    // the 2f001941 render). Called per mode by the wrapper (Rich Plate 16,
+    // plus Chamber 2 / Ambient 4 from the 2026-12-10 "ok do it" measurement
+    // extension); the next processStereo block picks it up.
     void setEarlyFeedMono(bool mono) { earlyFeedMono_ = mono; }
     
     // Input drive as a linear gain, applied before the anti-alias stage
