@@ -473,6 +473,7 @@ target_sources(${PROJECT_NAME}
         include/effects/chorus/Chorus.h
         src/effects/chorus/Chorus.cpp
         include/effects/springreverb/SpringReverb.h
+        include/effects/spring/SpringTankMath.h
         src/effects/springreverb/SpringReverb.cpp
         include/effects/oceanreverb/OceanReverb.h
         src/effects/oceanreverb/OceanReverb.cpp
@@ -608,6 +609,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/reverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/conv
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/springreverb
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/spring
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/oceanreverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/fetcompressor
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/cabinet

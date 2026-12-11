@@ -109,6 +109,7 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/bbd_delay"
         "${T3K_UI_DIR}/../include/effects/overdrive"
         "${T3K_UI_DIR}/../include/effects/springreverb"
+        "${T3K_UI_DIR}/../include/effects/spring"
         "${T3K_UI_DIR}/../include/effects/oceanreverb"
         "${T3K_UI_DIR}/../include/effects/fetcompressor"
         "${T3K_UI_DIR}/../include/effects/tapeecho"

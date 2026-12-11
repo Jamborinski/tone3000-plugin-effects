@@ -8,9 +8,10 @@
 // audibility (ui-wiring NEW-KNOB GATE: a block with a tail must produce a
 // wash peak measurably above the noise floor at its max settings).
 //
-// The engine runs at its native 48 kHz (the house 48k chain domain); at any
-// other rate the block is not prepared and process() passes the dry through
-// untouched.
+// The engine's sample-count constants (base delay, density comb, delay
+// capacity) are specified at 48 kHz and scaled by sampleRate_/48000 in
+// prepare()/setParams(), so the block stays time-correct at any prepared
+// rate -- the chain prepares it at 48000 x the oversample factor.
 
 #include "SpringReverb.h"
 #include "test_helpers.h"
@@ -21,6 +22,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
+#include <set>
 #include <vector>
 
 namespace {
@@ -373,4 +376,302 @@ TEST(SpringReverbTest, FullScaleBlockIsFinite) {
   for (int ch = 0; ch < 2; ++ch)
     for (int i = 0; i < kBlock; ++i)
       EXPECT_TRUE(std::isfinite(buf.getSample(ch, i)));
+}
+
+// ---------------------------------------------------------------------------
+// Audit-fix tests (spring reverb audit wave)
+// ---------------------------------------------------------------------------
+
+// Fix 1 (rate scaling): the same Size knob at 48k and 96k must produce an
+// EQUAL-DURATION (not equal-sample-count) tail. The feedback decay time is a
+// property of the tank; the sample-count constants scale by rate/48000. With
+// unscaled constants the 96k tail would last the same SAMPLE COUNT (double
+// the seconds) -- this test fails on that regression.
+TEST(SpringReverbTest, RateScalingEqualDuration) {
+  auto tailEndSec = [](double sr) -> double {
+    SpringReverb d;
+    d.prepare(sr);
+    d.reseedSprings(0x5eed1234u);
+    SpringReverb::Params p;
+    p.size = 1.0;
+    p.resonance = 0.8;  // decaying tail (feedback < 1)
+    p.damping = 0.3;
+    d.setParams(p);
+    // Equal-DURATION stimulus at both rates (20 ms burst, 1 s total).
+    const int burstLen = static_cast<int>(sr * 0.02);
+    const int total = static_cast<int>(sr);
+    const std::vector<float> in =
+        burstThenSilence(0.9f, burstLen, total - burstLen);
+    const std::vector<float> out = render(d, in);
+    // Windowed RMS envelope over the tail; the end is the last window above
+    // 1% of the peak wash level.
+    constexpr int kWin = 2048;
+    std::vector<float> env;
+    for (int s0 = burstLen; s0 + kWin <= static_cast<int>(out.size()); s0 += kWin)
+      env.push_back(rms(out, s0, kWin));
+    // ASSERT_* would need a bare `return;` on failure (void); in a value-
+    // returning lambda use ADD_FAILURE + a sentinel instead.
+    if (env.empty()) {
+      ADD_FAILURE() << "sr=" << sr << " no tail windows";
+      return -1.0;
+    }
+    const float peakEnv = *std::max_element(env.begin(), env.end());
+    if (!(peakEnv > 1e-4f)) {
+      ADD_FAILURE() << "sr=" << sr << " the tail must be audible";
+      return -1.0;
+    }
+    const float thr = peakEnv * 0.01f;
+    int last = -1;
+    for (int i = 0; i < static_cast<int>(env.size()); ++i)
+      if (env[i] > thr)
+        last = i;
+    if (last < 0) {
+      ADD_FAILURE() << "sr=" << sr << " tail never crosses the threshold";
+      return -1.0;
+    }
+    return (static_cast<double>(burstLen) + static_cast<double>(last) * kWin) /
+           sr;
+  };
+  const double t48 = tailEndSec(48000.0);
+  const double t96 = tailEndSec(96000.0);
+  ASSERT_GT(t48, 0.0);
+  ASSERT_GT(t96, 0.0);
+  EXPECT_GT(t48, 0.05) << "sanity: the 48k tail must last";
+  EXPECT_NEAR(t96, t48, 0.25 * t48)
+      << "the 96k tail must last the same TIME as the 48k tail (equal-duration, "
+      << "not equal-sample-count)";
+}
+
+// Fix 7 (NaN guard): a non-finite host sample must not poison the feedback
+// loop permanently -- the output recovers to finite and stays responsive.
+TEST(SpringReverbTest, NonFiniteInputRecovers) {
+  SpringReverb d;
+  d.prepare(kFs);
+  d.reseedSprings(0x5eed1234u);
+  d.setParams(SpringReverb::Params{});
+  std::vector<float> in = burstThenSilence(0.9f, 512, 8192);
+  in[2000] = std::numeric_limits<float>::quiet_NaN();
+  in[2500] = std::numeric_limits<float>::infinity();
+  in[2600] = -std::numeric_limits<float>::infinity();
+  const std::vector<float> out = render(d, in);
+  for (size_t i = 2700; i < out.size(); ++i)
+    EXPECT_TRUE(std::isfinite(out[i])) << "sample " << i
+                                       << " must recover after the poison";
+  // Recovery is real, not muted: a clean burst afterwards still rings.
+  const std::vector<float> in2 = burstThenSilence(0.9f, 512, 16384);
+  const std::vector<float> out2 = render(d, in2);
+  EXPECT_GT(peak(out2, 512), 1e-3f) << "the tank must still ring after poison";
+  for (float s : out2)
+    EXPECT_TRUE(std::isfinite(s));
+}
+
+// Fix 3 (reseed refresh): reseedSprings() ALONE (no following setParams) must
+// change the output -- it refreshes the cached per-coil coeffs, not just the
+// master coefficient bank.
+TEST(SpringReverbTest, ReseedAloneChangesOutput) {
+  const std::vector<float> in = burstThenSilence(0.9f, 512, 8192);
+  SpringReverb d;
+  d.prepare(kFs);
+  d.reseedSprings(0x1111u);
+  // modDepth=0: with the LFO flat, a re-draw cannot change the output via
+  // phase/detune alone -- the diff must come from the refreshed coeff cache
+  // (fix 3's actual path).
+  SpringReverb::Params p;
+  p.modDepth = 0.0;
+  d.setParams(p);
+  const std::vector<float> o1 = render(d, in);
+  // reseedSprings() alone -- the cached coeffs must be refreshed.
+  d.reseedSprings(0x9999u);
+  const std::vector<float> o2 = render(d, in);
+  ASSERT_EQ(o1.size(), o2.size());
+  double diff = 0.0;
+  for (size_t i = 0; i < o1.size(); ++i)
+    diff += std::abs(static_cast<double>(o1[i] - o2[i]));
+  EXPECT_GT(diff, 1e-3) << "reseedSprings() alone must not be a no-op";
+}
+
+// Fix 5 (LFO decorrelation): coils carry seeded phase offsets and a small
+// rate detune (no lockstep), and the whole character stays deterministic via
+// reseedSprings().
+TEST(SpringReverbTest, CoilsNotLfoPhaseLocked) {
+  SpringReverb d;
+  d.prepare(kFs);
+  d.reseedSprings(0xC0115u);
+  SpringReverb::Params p;
+  p.coils = 1.0;  // 7 coils: every line active
+  p.modDepth = 1.0;
+  p.modRate = 0.5;
+  d.setParams(p);
+
+  // Every coil's phase offset is distinct (drawn from one Random stream).
+  std::set<float> offsets;
+  std::set<float> detunes;
+  for (int c = 0; c < d.derivedCoils(); ++c) {
+    offsets.insert(d.derivedLfoPhaseOffset(c));
+    const float dt = d.derivedLfoRateDetune(c);
+    detunes.insert(dt);
+    EXPECT_GT(dt, 0.95f) << "coil " << c << " detune below -5%";
+    EXPECT_LT(dt, 1.05f) << "coil " << c << " detune above +5%";
+  }
+  EXPECT_EQ(offsets.size(), static_cast<size_t>(d.derivedCoils()));
+  EXPECT_EQ(detunes.size(), static_cast<size_t>(d.derivedCoils()));
+
+  // Determinism: the same seed reproduces the same offsets exactly; a
+  // different seed redraws them.
+  SpringReverb e;
+  e.prepare(kFs);
+  e.reseedSprings(0xC0115u);
+  e.setParams(p);
+  for (int c = 0; c < d.derivedCoils(); ++c) {
+    EXPECT_EQ(d.derivedLfoPhaseOffset(c), e.derivedLfoPhaseOffset(c))
+        << "coil " << c << " same seed must give the same offset";
+    EXPECT_EQ(d.derivedLfoRateDetune(c), e.derivedLfoRateDetune(c));
+  }
+  SpringReverb f;
+  f.prepare(kFs);
+  f.reseedSprings(0xDEADBEEFu);
+  f.setParams(p);
+  bool anyDifferent = false;
+  for (int c = 0; c < d.derivedCoils(); ++c)
+    anyDifferent = anyDifferent ||
+                   d.derivedLfoPhaseOffset(c) != f.derivedLfoPhaseOffset(c);
+  EXPECT_TRUE(anyDifferent) << "a different seed must redraw the offsets";
+}
+
+// Fix 4 (stable identity across re-prepares): re-preparing (e.g. an
+// oversample toggle) must NOT redraw the random spring character; only
+// reseedSprings() forces a re-draw.
+TEST(SpringReverbTest, RePrepareKeepsCharacter) {
+  SpringReverb d;
+  d.prepare(kFs);
+  d.reseedSprings(0x4242u);
+  d.setParams(SpringReverb::Params{});
+  const float offBefore = d.derivedLfoPhaseOffset(0);
+  const float detuneBefore = d.derivedLfoRateDetune(0);
+
+  d.prepare(kFs);  // a re-prepare: same sizes -> contents + character kept
+  d.setParams(SpringReverb::Params{});
+  EXPECT_EQ(d.derivedLfoPhaseOffset(0), offBefore)
+      << "re-prepare must not redraw the random character";
+  EXPECT_EQ(d.derivedLfoRateDetune(0), detuneBefore);
+
+  d.reseedSprings(0x4343u);  // an explicit re-seed DOES redraw
+  EXPECT_NE(d.derivedLfoPhaseOffset(0), offBefore)
+      << "reseedSprings() must force a re-draw";
+}
+
+// Fix 2 (parameter smoothing): a step change in Size must not produce a
+// single-sample discontinuity. Driven with a slow 20 Hz sine (max per-sample
+// slope ~1.3e-3 at 48k), an UNSMOOTHED size step 0.1 -> 0.9 jumps the coil
+// delay ~3160 samples -- an arbitrary sine phase, delta up to ~1.0. Smoothed
+// (~35 ms tau), the read pointer moves <= ~2 samples/sample at most, so the
+// output stays a gently time-compressed sine (delta < ~4e-3). Bound: 0.02,
+// >5x margin over the smoothed case, >25x below the unsmoothed jump.
+TEST(SpringReverbTest, SizeStepIsSmoothed) {
+  SpringReverb d;
+  d.prepare(kFs);
+  d.reseedSprings(0x5eed1234u);
+  SpringReverb::Params p;
+  p.size = 0.1;
+  p.modDepth = 0.0;    // no LFO modulation to confound the bound
+  p.modRate = 0.0;
+  p.resonance = 0.3;   // gentle feedback
+  p.damping = 0.5;
+  p.coils = 0.0;       // 1 coil: a single clean path
+  p.stages = 0.0;      // 1 stage
+  d.setParams(p);
+
+  constexpr int kN = 24000;  // 0.5 s
+  constexpr int kStep = 12000;
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(kN));
+  juce::AudioBuffer<float> buf(1, 1024);
+  for (int off = 0; off < kN; off += 1024) {
+    const int len = std::min(1024, kN - off);
+    buf.clear();
+    for (int i = 0; i < len; ++i) {
+      const double t = static_cast<double>(off + i);
+      buf.setSample(0, i, 0.5f * static_cast<float>(std::sin(2.0 * M_PI * 20.0 * t / kFs)));
+    }
+    if (off == kStep) {
+      SpringReverb::Params p2 = p;
+      p2.size = 0.9;
+      d.setParams(p2);  // the step (message-thread contract: between blocks)
+    }
+    d.process(buf);
+    for (int i = 0; i < len; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+
+  float maxBefore = 0.0f, maxDuring = 0.0f;
+  for (int i = 1; i < kN; ++i) {
+    const float delta = std::abs(out[static_cast<size_t>(i)] -
+                                 out[static_cast<size_t>(i - 1)]);
+    if (i < kStep - 4800)
+      maxBefore = std::max(maxBefore, delta);          // steady state
+    else if (i < kStep + 4800)
+      maxDuring = std::max(maxDuring, delta);          // the glide window
+  }
+  EXPECT_GT(maxBefore, 0.0f);
+  EXPECT_LT(maxBefore, 0.02f) << "sanity: the steady-state drive is smooth";
+  EXPECT_LT(maxDuring, 0.02f)
+      << "the Size step must glide, not jump (max per-sample delta in the "
+      << "glide window)";
+}
+
+// Reviewer P2-1 (tape round trip): the retired-coil clear must run AFTER the
+// tape-mode clamp, so entering Tape (7 coils -> clamped 3) clears lines 3-6
+// immediately; returning to Standard must not burst their stale tails.
+// Control: the same tank without the Tape detour keeps all 7 coils' tails, so
+// its silence-window peak is measurably louder.
+TEST(SpringReverbTest, TapeRoundTripDoesNotBurstStaleTails) {
+  auto silencePeakAfter = [](bool viaTape) {
+    SpringReverb d;
+    d.prepare(kFs);
+    d.reseedSprings(0x5eed1234u);
+    SpringReverb::Params p;
+    p.coils = 1.0;      // 7 coils
+    p.size = 1.0;
+    p.resonance = 0.9;  // long but decaying tail (feedback < 1)
+    p.damping = 0.0;
+    p.modDepth = 0.0;   // no LFO to confound the comparison
+    d.setParams(p);
+
+    juce::AudioBuffer<float> buf(1, 1024);
+    std::vector<float> tail;
+    auto run = [&](const std::vector<float>& sig) {
+      for (size_t off = 0; off < sig.size(); off += 1024) {
+        const int n = static_cast<int>(std::min<size_t>(1024, sig.size() - off));
+        buf.clear();
+        for (int i = 0; i < n; ++i)
+          buf.setSample(0, i, sig[off + static_cast<size_t>(i)]);
+        d.process(buf);
+        for (int i = 0; i < n; ++i)
+          tail.push_back(buf.getSample(0, i));
+      }
+    };
+
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 8192);
+    run(in);  // fill the tank
+    if (viaTape) {
+      SpringReverb::Params tape = p;
+      tape.mode = 1;  // entering Tape retires coils 3-6 (clear AFTER clamp)
+      d.setParams(tape);
+      d.setParams(p);  // back to Standard: 7 coils, 3-6 must be empty
+    }
+    const int inLen = static_cast<int>(in.size());
+    std::vector<float> silence(8192, 0.0f);
+    run(silence);
+    return peak(tail, inLen);
+  };
+
+  const float control = silencePeakAfter(false);
+  const float viaTape = silencePeakAfter(true);
+  std::cerr << "[tape-roundtrip] control=" << control
+            << " viaTape=" << viaTape << " ratio=" << (viaTape / control)
+            << std::endl;
+  EXPECT_GT(control, 1e-3f) << "sanity: the 7-coil tail must ring";
+  EXPECT_LT(viaTape, 0.75f * control)
+      << "entering Tape must clear the retired coils' tails (no stale burst "
+      << "on return to Standard)";
 }

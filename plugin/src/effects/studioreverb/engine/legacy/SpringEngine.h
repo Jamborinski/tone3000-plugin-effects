@@ -10,6 +10,13 @@
 // damping LP at its output, plus a small read-position LFO for the
 // characteristic ambient micro-vibration ("drip").
 //
+// NOTE: this is a DIFFERENT spring algorithm from the two in-repo spring
+// tanks that share t3k::spring (SpringTankMath.h) -- SpringReverb (the
+// standalone effect block) and RackReverb's SpringStage (cross-coupled
+// coils, density combs, curved allpass profile). This engine models
+// input-side dispersion with prime delays and does not share their math;
+// do not unify the three.
+//
 // Physical model:
 //   • Dispersion: high frequencies travel slower than low frequencies along
 //     a transverse-wave spring. The classic "boing" of a tapped spring is

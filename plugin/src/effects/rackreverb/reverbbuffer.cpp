@@ -221,32 +221,30 @@ void SpringStage::prepare(double sampleRate)
     constexpr float kModRate = 0.0f;
     constexpr float kModDepth = 0.0f;
 
-    // --- Derive DSP constants (mirrors SpringReverb::setParams) ---
-    activeCoils_ = std::max(1, std::min(kMaxCoils,
-        static_cast<int>(std::lround(kCoils * (kMaxCoils - 1))) + 1));
-    stages_ = std::max(1, std::min(kMaxStages,
-        static_cast<int>(std::lround(kStages * (kMaxStages - 1))) + 1));
+    // --- Derive DSP constants (shared tank math, t3k::spring -- the same
+    // functions the standalone SpringReverb uses; float instantiation at
+    // this stage's 44.1 kHz-denominated recipe precision) ---
+    activeCoils_ = t3k::spring::coilsFromNorm(kCoils);
+    stages_ = t3k::spring::stagesFromNorm(kStages);
 
     // Size: 50..4000 samples at 44.1k, converted to the engine's rate.
-    const float baseDelay44k = 50.0f + kSize * (4000.0f - 50.0f);
-    baseDelaySamp_ = baseDelay44k * rateScale;
+    baseDelaySamp_ = t3k::spring::sizeToSamples(kSize) * rateScale;
 
     // Pitch: -32..+32 semitones -> delay-length scale.
-    const float semitones = kPitch * 64.0f - 32.0f;
-    pitchScale_ = std::pow(2.0f, -semitones / 12.0f);
-    const float pitchDampingOffset = (pitchScale_ - 1.0f) * 0.15f;
+    pitchScale_ = t3k::spring::pitchScaleFromSemitones(
+        t3k::spring::pitchToSemitones(kPitch));
+    const float pitchDampingOffset = t3k::spring::pitchDampingOffset(pitchScale_);
 
     // Feedback: resonance 0..1 -> 0..~1.05, minus coupling bleed.
-    feedback_ = std::max(0.0f, std::min(1.2f,
-        kResonance * 1.05f - kCoupling * 0.05f));
-    xCouple_ = kCoupling * 0.15f;
+    feedback_ = t3k::spring::feedbackFromResonance(kResonance, kCoupling);
+    xCouple_ = t3k::spring::crossCoupleFromCoupling(kCoupling);
 
     // Modulation (off in the reference recipe).
-    lfoRate_ = kModRate * kModRate * 100.0f;
-    lfoDepth_ = kModDepth * 0.5f;
+    lfoRate_ = t3k::spring::modRateHz(kModRate);
+    lfoDepth_ = t3k::spring::modDepthFraction(kModDepth);
 
     // Normalization.
-    normFactor_ = 1.2f / (1.0f + std::sqrt(static_cast<double>(activeCoils_)) * 0.4f);
+    normFactor_ = t3k::spring::coilNormFactor<float>(activeCoils_);
 
     // --- Size delay lines for the worst case at 48 kHz ---
     const int maxDelay = static_cast<int>(kDelayCapacity44k * 48000.0 / kBaseRate) + 64;
@@ -259,13 +257,9 @@ void SpringStage::prepare(double sampleRate)
     }
 
     // --- Per-coil targets ---
-    const float effectiveDamping = std::max(0.0f, std::min(0.99f,
-        kDamping + pitchDampingOffset));
+    const float effectiveDamping =
+        t3k::spring::effectiveDamping(kDamping, pitchDampingOffset);
     const int safeCoils = std::min(activeCoils_, kMaxCoils);
-    const float invCoilCount = (safeCoils > 1) ? 1.0f / (safeCoils - 1) : 1.0f;
-
-    constexpr float kDensityA44k = 223.0f;
-    constexpr float kDensityB44k = 307.0f;
 
     for (int c = 0; c < kMaxCoils; ++c)
     {
@@ -274,23 +268,24 @@ void SpringStage::prepare(double sampleRate)
         coil.dampingCoeff = 1.0f - effectiveDamping;
 
         // Spread: coil lengths fan out around the base.
-        float spreadFactor = 1.0f;
-        if (safeCoils > 1)
-        {
-            const float spreadOffset = static_cast<float>(c) * invCoilCount;
-            spreadFactor = 1.0f + (spreadOffset - 0.5f) * kSpread * 0.15f;
-        }
+        const float spreadFactor = t3k::spring::spreadFanFactor(c, safeCoils, kSpread);
 
         const int cap = maxDelay - 1;
-        coil.targetDelay = std::max(1.0f, std::min(
-            static_cast<float>(cap), baseDelaySamp_ * pitchScale_ * spreadFactor));
-        coil.targetDepth = baseDelaySamp_ * lfoDepth_ * pitchScale_;
+        coil.targetDelay = t3k::spring::coilTargetDelay(
+            baseDelaySamp_, pitchScale_, spreadFactor, cap);
+        coil.targetDepth = t3k::spring::modDepthSamples(
+            baseDelaySamp_, lfoDepth_, pitchScale_);
 
-        // Density comb delay (A/B alternating), pitch-scaled, at the engine's rate.
-        const float baseDens44k = (c % 2) ? kDensityB44k : kDensityA44k;
-        coil.densityDelay.setDelay(std::max(1, static_cast<int>(
-            std::min(static_cast<float>(maxDensity - 1),
-                     baseDens44k * pitchScale_ * rateScale))));
+        // Density comb delay (A/B alternating), pitch-scaled, at the engine's
+        // rate. (The shared helper's product order is bit-identical to this
+        // stage's historical order at both engine rates -- see the note on
+        // densityDelaySamples in SpringTankMath.h.)
+        const float baseDens = (c % 2)
+            ? static_cast<float>(t3k::spring::kDensityCoilB)
+            : static_cast<float>(t3k::spring::kDensityCoilA);
+        coil.densityDelay.setDelay(static_cast<int>(
+            t3k::spring::densityDelaySamples(baseDens, rateScale, pitchScale_,
+                                             maxDensity - 1)));
     }
 
     // --- Allpass coefficients (deterministic LCG) ---
@@ -306,20 +301,18 @@ void SpringStage::prepare(double sampleRate)
 void SpringStage::buildCoeffs()
 {
     // Randomized curved allpass profile (the house spring's "Random Allpass"):
-    // 0.65 + 0.3*(i/N)^2 ± 0.02, clamped to [0.1, 0.95]. Deterministic LCG
-    // (same PRNG as FdnDiffuser's g-table) for reproducible renders.
+    // 0.65 + 0.3*(i/N)^2 ± 0.02, clamped to [0.1, 0.95] -- the curve math is
+    // shared with the standalone SpringReverb (t3k::spring), evaluated in THIS
+    // stage's historical association order (coilCurveScaled; the two orders are
+    // not bit-equivalent -- see SpringTankMath.h). Deterministic LCG (same
+    // PRNG as FdnDiffuser's g-table) for reproducible renders -- the draw
+    // source is this stage's policy; SpringReverb draws from juce::Random.
     uint32_t s = 0x5A5A5A5Au;
-    const float invNumStages = 1.0f / static_cast<float>(kMaxStages - 1);
     for (int c = 0; c < kMaxCoils; ++c)
     {
-        for (int i = 0; i < kMaxStages; ++i)
-        {
-            const float norm = static_cast<float>(i) * invNumStages;
-            const float curve = 0.65f + 0.3f * norm * norm;
-            const float variance = lcgNext(s) * 0.04f - 0.02f;
-            coils_[static_cast<size_t>(c)].coeffs[static_cast<size_t>(i)] =
-                std::max(0.1f, std::min(0.95f, curve + variance));
-        }
+        t3k::spring::fillCoilCoefCurve(
+            coils_[static_cast<size_t>(c)].coeffs.data(), kMaxStages,
+            &t3k::spring::coilCurveScaled, [&s] { return lcgNext(s); });
     }
 }
 

@@ -5,36 +5,25 @@
 #include <cmath>
 
 namespace fw = t3k::fastwave;
-
-namespace {
-// size 0..1 -> base delay length in samples (linear; the tail comes from the
-// feedback, so a modest base length gives a long spring).
-double sizeToSamples(double n) {
-  return SpringReverb::kMinDelaySamples +
-         n * (SpringReverb::kMaxDelaySamples - SpringReverb::kMinDelaySamples);
-}
-// pitch 0..1 -> semitones (-32..+32), then the delay-length pitch scale.
-double pitchToSemitones(double n) { return n * 64.0 - 32.0; }
-// coils 0..1 -> 1..7
-int coilsFromNorm(double n) {
-  int c = static_cast<int>(std::lround(n * (SpringReverb::kMaxCoils - 1))) + 1;
-  return juce::jlimit(1, SpringReverb::kMaxCoils, c);
-}
-// stages 0..1 -> 1..256
-int stagesFromNorm(double n) {
-  int s = static_cast<int>(std::lround(n * (SpringReverb::kMaxStages - 1))) + 1;
-  return juce::jlimit(1, SpringReverb::kMaxStages, s);
-}
-}  // namespace
+namespace spm = t3k::spring;
 
 //==============================================================================
 // SpringLine
 //==============================================================================
 void SpringReverb::SpringLine::prepare(double sampleRate, int maxDelay,
                                        int maxDensity) {
+  // Audit fix 11: no hardcoded maximumBlockSize -- the JUCE fork's
+  // DelayLine::prepare (juce_DelayLine.cpp) only reads numChannels and
+  // sampleRate, so a stale 1024 would be a latent overrun if it ever started
+  // mattering. Audit fix 4: a re-prepare with unchanged rate AND sizes skips
+  // the re-alloc + reset so the line contents survive (oversample toggles
+  // keep the tank running).
+  if (prepared && preparedSampleRate == sampleRate &&
+      preparedMaxDelay == maxDelay && preparedMaxDensity == maxDensity)
+    return;
+
   juce::dsp::ProcessSpec spec;
   spec.sampleRate = sampleRate;
-  spec.maximumBlockSize = 1024;
   spec.numChannels = 1;
 
   delay.setMaximumDelayInSamples(maxDelay);
@@ -43,43 +32,70 @@ void SpringReverb::SpringLine::prepare(double sampleRate, int maxDelay,
   densityDelay.setMaximumDelayInSamples(maxDensity);
   densityDelay.prepare(spec);
 
+  prepared = true;
+  preparedSampleRate = sampleRate;
+  preparedMaxDelay = maxDelay;
+  preparedMaxDensity = maxDensity;
   reset();
 }
 
-void SpringReverb::SpringLine::reset() {
+void SpringReverb::SpringLine::clearSignalState() {
   delay.reset();
   densityDelay.reset();
-  lfoPhase = 0.0f;
+  // The seeded phase offset survives: a reset returns the LFO to its
+  // per-coil decorrelated start, not to a lockstep zero (audit fix 5).
+  lfoPhase = static_cast<double>(lfoPhaseOffset);
   dampingMem = 0.0f;
   hpMem = 0.0f;
   lastOut = 0.0f;
   for (auto& a : allpasses)
     a.mem = 0.0f;
+}
+
+void SpringReverb::SpringLine::reset() {
+  clearSignalState();
   std::memset(coeffs.data(), 0, sizeof(float) * coeffs.size());
 }
 
-float SpringReverb::SpringLine::process(float in, float feedback, float lfoRate,
-                                        double sr) {
+float SpringReverb::SpringLine::process(float in, float feedback,
+                                        float lfoIncrement, float glideCoef) {
+  // Audit fix 7: a non-finite host sample must not poison the feedback loop
+  // permanently -- treat it as 0 and clear this line's state so the tank
+  // recovers instead of ringing NaN forever.
+  if (!std::isfinite(in)) {
+    clearSignalState();
+    return 0.0f;
+  }
+
+  // --- Parameter smoothing (audit fix 2): one-pole glide toward the
+  // setParams targets (the coefficient is computed once per block by the
+  // caller; no allocation, coil count / mode still step behind the block
+  // fade). ---
+  glideDelay += glideCoef * (targetDelay - glideDelay);
+  glideDepth += glideCoef * (targetDepth - glideDepth);
+
   // --- LFO (branch-free wrap) ---
-  // Phase increment in cycles-per-sample: lfoRate is Hz, so divide by the
-  // sample rate. (The old `lfoRate * sr` jumped the phase 48000x too far
-  // each sample, wrapping to a pseudorandom value per sample; the resulting
-  // random modDelay then indexed past the 6000-sample coil delay line -- a
+  // lfoIncrement is cycles-per-sample (lfoRate Hz / sample rate), precomputed
+  // per block by the caller. The per-coil seeded detune (audit fix 5) keeps
+  // the coils from modulating in lockstep. The phase accumulates in double
+  // (audit fix 6): a float accumulator stalls on ULPs when lfoRate/sr is tiny.
+  // (Historical: the old `lfoRate * sr` jumped the phase 48000x too far each
+  // sample; the random modDelay then indexed past the coil delay line -- a
   // latent heap OOB.)
-  const float lfoIncrement = lfoRate / static_cast<float>(sr);
-  lfoPhase += lfoIncrement;
-  lfoPhase -= static_cast<float>(std::floor(lfoPhase));
+  lfoPhase += static_cast<double>(lfoIncrement) *
+              static_cast<double>(rateDetune);
+  lfoPhase -= std::floor(lfoPhase);
   // sinPhase takes cycles in [0,1) -- the floor wrap above guarantees it.
   // (Wavetable sine, FastWaveTables.h: max abs error 1.2e-6 vs std::sin.)
-  const float lfo = fw::sinPhase(lfoPhase);
+  const float lfo = fw::sinPhase(static_cast<float>(lfoPhase));
 
   // --- Modulated delay tap (clamped to a safe range) ---
   const float modDelay =
-      juce::jlimit(1.0f, maxSafeDelay, targetDelay + lfo * targetDepth);
+      juce::jlimit(1.0f, maxSafeDelay, glideDelay + lfo * glideDepth);
 
   // --- Feedback + DC block (the spring's high-frequency "splash" control) ---
   const float feedbackSig = lastOut * feedback;
-  hpMem += 0.06f * (feedbackSig - hpMem);
+  hpMem += static_cast<float>(spm::kDcBlockCoef) * (feedbackSig - hpMem);
   const float inner = in + feedbackSig - hpMem;
 
   // --- Delay line ---
@@ -87,6 +103,9 @@ float SpringReverb::SpringLine::process(float in, float feedback, float lfoRate,
   float out = delay.popSample(0, modDelay);
 
   // --- Density comb (pre-diffusion smear) ---
+  // (The fixed smear coefficient is the shared tank constant
+  // t3k::spring::kDensitySmearCoef, shared with RackReverb's SpringStage.)
+  constexpr float densityB1 = static_cast<float>(spm::kDensitySmearCoef);
   const float delayOut = densityDelay.popSample(0);
   const float y = out + densityB1 * delayOut;
   densityDelay.pushSample(0, y);
@@ -104,7 +123,7 @@ float SpringReverb::SpringLine::process(float in, float feedback, float lfoRate,
   // --- Soft saturation (the spring's metallic drive) ---
   // (tanhSat: FastWaveTables.h table tanh, max abs error 1.5e-6 vs std::tanh
   // over [-8,8], clamped tails.)
-  out = fw::tanhSat(out * 1.2f);
+  out = fw::tanhSat(out * static_cast<float>(spm::kTankDriveAmount));
 
   lastOut = out;
   return out;
@@ -121,14 +140,28 @@ const char* SpringReverb::modeName(int mode) {
 void SpringReverb::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
-  // Headroom: the LFO depth can push the tap a fraction past baseDelay_, so
-  // size the delay lines a little larger than the max base length.
-  const int maxDelay = SpringReverb::kDelayCapacity;
+  // Audit fix 1: the sample-count constants are specified at 48 kHz; the
+  // chain prepares at 48000 x oversampleFactor (Processor.cpp), so scale the
+  // capacities by rate/48000 or oversampling retimes the spring 2-8x faster
+  // (the same conversion RackReverb's SpringStage does, reverbbuffer.cpp).
+  const double rateScale = sampleRate_ / 48000.0;
+  delayCapacity_ = static_cast<int>(
+      std::lround(static_cast<double>(SpringReverb::kDelayCapacity) * rateScale));
+  densityCapacity_ = static_cast<int>(
+      std::lround(static_cast<double>(SpringReverb::kDensityMaxSamples) * rateScale));
 
   for (auto& s : springs_)
-    s.prepare(sampleRate_, maxDelay, SpringReverb::kDensityMaxSamples);
+    s.prepare(sampleRate_, delayCapacity_, densityCapacity_);
 
-  randomizeSprings();
+  // Audit fix 4: the random character is drawn ONCE; toggling oversampling /
+  // sample rate re-prepares (keeping contents where the sizes allow) without
+  // changing the spring's identity. reseedSprings() forces a re-draw.
+  if (!coeffsSeeded_) {
+    randomizeSprings();
+    coeffsSeeded_ = true;
+  }
+
+  glidePrimed_ = false;  // a re-prepare re-snaps the glide state below.
   setParams(params_);
 }
 
@@ -157,27 +190,30 @@ void SpringReverb::setParams(const Params& p) {
   if (sampleRate_ <= 0.0)
     return;  // not prepared yet; process() is a no-op until prepare().
 
-  activeCoils_ = coilsFromNorm(params_.coils);
-  stages_ = stagesFromNorm(params_.stages);
-  baseDelay_ = sizeToSamples(params_.size);
+  activeCoils_ = spm::coilsFromNorm(params_.coils);
+
+  stages_ = spm::stagesFromNorm(params_.stages);
+  // Audit fix 1: the base delay is specified at 48 kHz -- scale by rate so
+  // the spring keeps its TIME at any prepared rate (RackReverb precedent).
+  const double rateScale = sampleRate_ / 48000.0;
+  baseDelay_ = spm::sizeToSamples(params_.size) * rateScale;
   // pitch: -32..+32 semitones -> delay-length scale (lower = longer/deeper).
-  pitchScale_ = std::pow(2.0, -pitchToSemitones(params_.pitch) / 12.0);
-  const float pitchDampingOffset = static_cast<float>((pitchScale_ - 1.0) * 0.15);
+  pitchScale_ = spm::pitchScaleFromSemitones(spm::pitchToSemitones(params_.pitch));
+  const float pitchDampingOffset =
+      static_cast<float>(spm::pitchDampingOffset(pitchScale_));
 
   // Feedback: resonance 0..1 -> 0..~1.05 (a little self-oscillation headroom),
   // minus a coupling-dependent bleed (more coupling = more inter-coil energy,
   // so pull the per-coil feedback down to stay stable).
-  constexpr double kResonanceScale = 1.05;
-  feedback_ = static_cast<float>(juce::jlimit(
-      0.0, 1.2, params_.resonance * kResonanceScale -
-                    params_.coupling * 0.05));
-  xCouple_ = static_cast<float>(params_.coupling * 0.15);
+  feedback_ = static_cast<float>(
+      spm::feedbackFromResonance(params_.resonance, params_.coupling));
+  xCouple_ = static_cast<float>(spm::crossCoupleFromCoupling(params_.coupling));
 
   // Tape mode: a small, dark, fast spring character. Reshape the derived
   // constants so the per-coil targets below pick them up.
   if (params_.mode >= 1) {
-    baseDelay_ = juce::jlimit(400.0, 800.0, baseDelay_ * 0.40);
-    feedback_ = juce::jlimit(0.70f, 0.88f, feedback_);
+    baseDelay_ = spm::tapeBaseDelay(baseDelay_, rateScale);
+    feedback_ = spm::tapeFeedbackClamp(feedback_);
     activeCoils_ = juce::jlimit(2, 3, activeCoils_);
     // Diffusion stays live in tape mode (the anti-metallic control); the null
     // sweep bounded the safe allpass depth to 24 stages, so map the 0..1 param
@@ -185,6 +221,16 @@ void SpringReverb::setParams(const Params& p) {
     stages_ = juce::jlimit(0, 24,
                            static_cast<int>(std::lround(params_.stages * 24.0)));
   }
+
+  // Audit fix 10 (reviewer P2-1): when the coil count drops, clear the
+  // retired lines' signal state (delay contents + mems) so re-enabling Coils
+  // cannot burst a stale tail. MUST run after the tape-mode clamp above:
+  // entering Tape (coils=7 -> clamped 3) retires lines 3-6 immediately, so
+  // returning to Standard finds them empty instead of bursting their frozen
+  // tails. Safe here: setParams runs off the audio thread under chainMutex.
+  for (int c = activeCoils_; c < prevActiveCoils_; ++c)
+    springs_[static_cast<size_t>(c)].clearSignalState();
+  prevActiveCoils_ = activeCoils_;
 
   // Modulation: rate 0..1 -> 0..100 Hz (quadratic: slow at the low end);
   // depth 0..1 -> a fraction (0..0.5) of the base delay. Tape mode forces the
@@ -194,23 +240,20 @@ void SpringReverb::setParams(const Params& p) {
     lfoRate_ = 0.0f;
     lfoDepth_ = 0.0f;
   } else {
-    lfoRate_ = static_cast<float>(params_.modRate * params_.modRate * 100.0);
-    lfoDepth_ = static_cast<float>(params_.modDepth * 0.5);
+    lfoRate_ = static_cast<float>(spm::modRateHz(params_.modRate));
+    lfoDepth_ = static_cast<float>(spm::modDepthFraction(params_.modDepth));
   }
 
   // Per-coil level normalization (keep the sum in range as coils are added).
-  normFactor_ = static_cast<float>(
-      1.2 / (1.0 + std::sqrt(static_cast<double>(activeCoils_)) * 0.4));
+  normFactor_ = static_cast<float>(spm::coilNormFactor<double>(activeCoils_));
 
-  // The density comb delay is fixed at the original's defaults, scaled by
-  // pitch (deeper pitch = longer smear), alternating A/B per coil.
-  constexpr double kDensityA = 223.0;  // the original's "Pre-Diffuse"
-  constexpr double kDensityB = 307.0;  // the original's "Tank-Diffuse"
-
+  // The density comb delay is fixed at the original's defaults (specified at
+  // 48 kHz, scaled by rate per audit fix 1), scaled by pitch (deeper pitch =
+  // longer smear), alternating A/B per coil.
   const int safeCoils = juce::jmin(activeCoils_, SpringReverb::kMaxCoils);
-  const float invCoilCount = (safeCoils > 1) ? 1.0f / (safeCoils - 1) : 1.0f;
   const float effectiveDamping = static_cast<float>(
-      juce::jlimit(0.0, 0.99, params_.damping + pitchDampingOffset));
+      spm::effectiveDamping(params_.damping,
+                            static_cast<double>(pitchDampingOffset)));
 
   for (int c = 0; c < SpringReverb::kMaxCoils; ++c) {
     auto& s = springs_[static_cast<size_t>(c)];
@@ -219,32 +262,45 @@ void SpringReverb::setParams(const Params& p) {
     s.dampingCoeff = 1.0f - effectiveDamping;
 
     // Spread: the coil lengths fan out around the base length.
-    float spreadFactor = 1.0f;
-    if (safeCoils > 1) {
-      const float spreadOffset = static_cast<float>(c) * invCoilCount;
-      spreadFactor = 1.0f + (spreadOffset - 0.5f) * static_cast<float>(params_.spread) * 0.15f;
-    }
-    // Clamp the derived delays to the allocated capacity so the pitch scale
-    // can never push a read tap past the delay-line size (JUCE asserts on an
-    // out-of-range or non-positive delay).
-    const int cap = SpringReverb::kDelayCapacity - 1;
-    s.targetDelay = static_cast<float>(juce::jlimit(
-        1.0, static_cast<double>(cap), baseDelay_ * pitchScale_ * spreadFactor));
-    s.targetDepth = static_cast<float>(baseDelay_ * lfoDepth_ * pitchScale_);
+    const float spreadFactor =
+        spm::spreadFanFactor(c, safeCoils, static_cast<float>(params_.spread));
+    // Clamp the derived delays to the (rate-scaled) allocated capacity so the
+    // pitch scale can never push a read tap past the delay-line size (JUCE
+    // asserts on an out-of-range or non-positive delay).
+    const int cap = delayCapacity_ - 1;
+    s.targetDelay = static_cast<float>(
+        spm::coilTargetDelay(baseDelay_, pitchScale_, spreadFactor, cap));
+    s.targetDepth = static_cast<float>(
+        spm::modDepthSamples(baseDelay_, static_cast<double>(lfoDepth_), pitchScale_));
     s.maxSafeDelay = static_cast<float>(juce::jlimit(
         static_cast<double>(s.targetDelay), static_cast<double>(cap),
-        baseDelay_ * pitchScale_ * 1.5 + 1.0));
+        baseDelay_ * pitchScale_ * 1.5 + rateScale));
 
-    // Density comb delay (A/B alternating per coil), pitch-scaled.
-    const double baseDens = (c & 1) ? kDensityB : kDensityA;
-    s.densityDelay.setDelay(static_cast<float>(juce::jlimit(
-        1.0, static_cast<double>(SpringReverb::kDensityMaxSamples - 1),
-        baseDens * pitchScale_)));
+    // Density comb delay (A/B alternating per coil), pitch-scaled, at this
+    // rate (audit fix 1).
+    const double baseDens = (c % 2) ? spm::kDensityCoilB : spm::kDensityCoilA;
+    s.densityDelay.setDelay(static_cast<float>(spm::densityDelaySamples(
+        baseDens, rateScale, pitchScale_, densityCapacity_ - 1)));
 
     // Cache this coil's dispersion coefficients (its randomized allpass curve).
     for (int i = 0; i < SpringReverb::kMaxStages; ++i)
       s.coeffs[static_cast<size_t>(i)] = allCoilCoeffs_[static_cast<size_t>(c)][static_cast<size_t>(i)];
   }
+
+  // Audit fix 2: the first setParams after prepare() snaps the smoothing
+  // state to the targets (no glide at startup / re-prepare); afterwards the
+  // targets glide per-sample in process().
+  if (!glidePrimed_)
+    snapGlideTargets();
+}
+
+void SpringReverb::snapGlideTargets() {
+  for (auto& s : springs_) {
+    s.glideDelay = s.targetDelay;
+    s.glideDepth = s.targetDepth;
+  }
+  fbGlide_ = feedback_;
+  glidePrimed_ = true;
 }
 
 int SpringReverb::latencySamples() const {
@@ -257,26 +313,37 @@ int SpringReverb::latencySamples() const {
 void SpringReverb::randomizeSprings() {
   // Each coil gets a gently curved allpass-coefficient profile with a little
   // per-stage variance -- the "Random Allpass" character of the original.
+  // The curve math is shared with RackReverb's SpringStage (SpringTankMath.h);
+  // the DRAW source is this effect's policy: juce::Random, in (coil, stage)
+  // order so reseedSprings() determinism (the bit-identity tests) holds.
   const int numStages = SpringReverb::kMaxStages;
-  const float invNumStages = 1.0f / static_cast<float>(numStages - 1);
 
   allCoilCoeffs_.assign(SpringReverb::kMaxCoils,
                         std::vector<float>(numStages, 0.7f));
   for (int c = 0; c < SpringReverb::kMaxCoils; ++c) {
-    for (int i = 0; i < numStages; ++i) {
-      const float norm = static_cast<float>(i) * invNumStages;
-      const float normSq = norm * norm;
-      const float curve = 0.65f + 0.3f * normSq;
-      const float variance = random_.nextFloat() * 0.04f - 0.02f;
-      allCoilCoeffs_[static_cast<size_t>(c)][static_cast<size_t>(i)] =
-          juce::jlimit(0.1f, 0.95f, curve + variance);
-    }
+    spm::fillCoilCoefCurve(allCoilCoeffs_[static_cast<size_t>(c)].data(),
+                           numStages, &spm::coilCurveSq,
+                           [this] { return random_.nextFloat(); });
+  }
+
+  // Audit fix 5: seeded per-coil LFO phase offsets + a small rate detune so
+  // the coils do not modulate in lockstep. Drawn from the SAME stream as the
+  // coeffs, so reseedSprings() determinism (the bit-identity tests) holds.
+  for (int c = 0; c < SpringReverb::kMaxCoils; ++c) {
+    auto& s = springs_[static_cast<size_t>(c)];
+    s.lfoPhaseOffset = random_.nextFloat();
+    s.rateDetune = 1.0f + (random_.nextFloat() * 2.0f - 1.0f) * 0.04f;  // +-4%
+    s.lfoPhase = static_cast<double>(s.lfoPhaseOffset);
   }
 }
 
 void SpringReverb::reseedSprings(uint32_t seed) {
   random_.setSeed(seed);
   randomizeSprings();
+  // Audit fix 3: refresh the cached per-coil coeffs (normally re-copied by
+  // setParams) so calling reseedSprings() alone is not a no-op.
+  if (sampleRate_ > 0.0)
+    setParams(params_);
 }
 
 void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
@@ -295,17 +362,29 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   auto* outL = buffer.getWritePointer(0);
   auto* outR = (numChannels > 1) ? buffer.getWritePointer(1) : nullptr;
 
-  const float fb = feedback_;
   const float xc = xCouple_ * (lane_ > 0 ? -1.0f : 1.0f);  // lane phase flips the couple
-  const float lfoR = lfoRate_;
   const float norm = normFactor_;
+  // Audit fix 2: per-sample one-pole glide coefficients toward the setParams
+  // targets (~35 ms time constant, within the audited 20-50 ms window),
+  // computed once per block -- no allocation. fb glides here (block-level);
+  // each line glides its delay/depth targets inside process().
+  constexpr double kGlideTauSec = 0.035;
+  const float glideCoef = static_cast<float>(
+      1.0 - std::exp(-1.0 / (kGlideTauSec * sampleRate_)));
+  float fb = fbGlide_;
+  // The LFO increment (cycles/sample) is rate-invariant per block; the
+  // per-coil detune rides on top inside the line (audit fix 5).
+  const float lfoInc = lfoRate_ / static_cast<float>(sampleRate_);
   // Width: an M/S reshape of the wet stereo sum (same law as RetroReverb):
   // g = 2*width, so 0.5 = unity (g = 1, bit-identical), 0 = mono (g = 0),
   // 1 = extended (g = 2). Mono buffers have no side component: no-op there.
   const float wg = static_cast<float>(params_.width * 2.0);
-  constexpr float kInputDrive = 0.75f;  // the tank drive (the original's 0.5*1.5)
+  constexpr float kInputDrive = static_cast<float>(spm::kInputDrive);  // the tank drive (the original's 0.5*1.5)
 
   for (int i = 0; i < numSamples; ++i) {
+    // Feedback glide (audit fix 2): one-pole toward the setParams target.
+    fb += glideCoef * (feedback_ - fb);
+
     const float inL = outL[i];
     const float inR = outR ? outR[i] : inL;
     const float driveIn = fw::tanhSat((inL + inR) * kInputDrive);
@@ -318,10 +397,10 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
       const int prevIdx = (c == 0) ? (safeCoils - 1) : (c - 1);
       const float coupled =
           driveIn + springs_[static_cast<size_t>(prevIdx)].lastOut * xc;
-      const float out = spring.process(coupled, fb, lfoR, sampleRate_);
+      const float out = spring.process(coupled, fb, lfoInc, glideCoef);
 
       if (stereoOut) {
-        if (c & 1)
+        if (c % 2)
           sumR += out;
         else
           sumL += out;

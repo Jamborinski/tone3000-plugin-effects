@@ -1,8 +1,11 @@
 #pragma once
+// Relative include (not -I-resolved): guarantees resolution for tools that
+// parse this header without the full per-effect include path set.
+#include "../spring/SpringTankMath.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
-#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
@@ -39,18 +42,24 @@
 class SpringReverb {
  public:
   // --- Engine limits ---
-  static constexpr int kMaxCoils = 7;      // up to 7 spring coils
+  // Shared with RackReverb's SpringStage via t3k::spring (SpringTankMath.h);
+  // aliased here so existing references keep working.
+  static constexpr int kMaxCoils = t3k::spring::kMaxCoils;  // up to 7 spring coils
   static constexpr int kNumModes = 2;      // 0 = Standard, 1 = Tape
-  static constexpr int kMaxStages = 256;   // allpass dispersion stages per coil
+  static constexpr int kMaxStages = t3k::spring::kMaxStages;  // AP stages per coil
   // Size maps 0..1 -> [kMinDelaySamples .. kMaxDelaySamples] (the base spring
   // length). The tail length then comes from the feedback, like a real tank.
-  static constexpr int kMinDelaySamples = 50;
-  static constexpr int kMaxDelaySamples = 4000;
-  static constexpr int kDensityMaxSamples = 1000;  // the density-comb delay cap
+  // All sample-count constants are SPECIFIED AT 48 kHz and scaled by
+  // sampleRate_/48000 in prepare()/setParams() so oversampling (the chain
+  // prepares at 48000 x factor) does not retime the spring -- the same
+  // conversion RackReverb's SpringStage does (reverbbuffer.cpp).
+  static constexpr int kMinDelaySamples = t3k::spring::kMinDelaySamples;
+  static constexpr int kMaxDelaySamples = t3k::spring::kMaxDelaySamples;
+  static constexpr int kDensityMaxSamples = t3k::spring::kDensityMaxSamples;  // the density-comb delay cap
   // The modulated main delay line is allocated a little larger than the max
   // base length so the LFO depth can push the tap past baseDelay_ safely; the
   // pitch scale is clamped to this capacity in setParams().
-  static constexpr int kDelayCapacity = kMaxDelaySamples * 3 / 2;  // 6000
+  static constexpr int kDelayCapacity = t3k::spring::kDelayCapacity;  // 6000
   // Max stored param (0..1) so a value never escapes the clamp.
   static constexpr double kMinParam = 0.0;
   static constexpr double kMaxParam = 1.0;
@@ -90,8 +99,20 @@ class SpringReverb {
   double derivedPitchScale() const { return pitchScale_; }
   double derivedFeedback() const { return feedback_; }
   /** Public for tests: re-seed and re-draw the per-coil allpass coefficients
-      so independent engines are bit-identical (deterministic comparison runs). */
+      AND the per-coil LFO phase offset / rate detune, refresh the cached
+      per-coil coeffs, so independent engines are bit-identical
+      (deterministic comparison runs). */
   void reseedSprings(uint32_t seed);
+  /** Public for tests: the seeded per-coil LFO phase offset and rate detune
+      (audit fix 5) -- proves the coils are not LFO-phase-locked. */
+  float derivedLfoPhaseOffset(int coil) const {
+    return springs_[static_cast<size_t>(juce::jlimit(0, kMaxCoils - 1, coil))]
+        .lfoPhaseOffset;
+  }
+  float derivedLfoRateDetune(int coil) const {
+    return springs_[static_cast<size_t>(juce::jlimit(0, kMaxCoils - 1, coil))]
+        .rateDetune;
+  }
 
  private:
   // One allpass (transposed direct form II, the "optimized" form).
@@ -104,20 +125,30 @@ class SpringReverb {
     }
   };
 
+  // Spring delay-line type: the JUCE DSP linear-interpolation line. Aliased
+  // so the member declarations stay plain (no template args in-class).
+  using SpringDelayLine =
+      juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>;
+
   // One spring line: modulated delay -> density comb -> allpass dispersion
   // -> one-pole damping -> tanh soft-clip.
   struct SpringLine {
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>
-        delay;
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>
-        densityDelay;
-    const float densityB1 = -0.6f;  // fixed density-smear coefficient
+    SpringDelayLine delay;
+    SpringDelayLine densityDelay;
 
     std::array<Allpass, kMaxStages> allpasses;
     std::array<float, kMaxStages> coeffs;  // per-stage allpass coeff (cached)
 
     // Per-sample state.
-    float lfoPhase = 0.0f;
+    // Accumulated in DOUBLE (audit fix 6): at lfoRate/sr <= ~1e-7 a float
+    // accumulator stalls on ULPs; convert to float only for sinPhase.
+    double lfoPhase = 0.0;
+    // Seeded per-coil LFO decorrelation (audit fix 5): a uniform phase
+    // offset in [0,1) cycles and a small rate detune (+-4%), both drawn from
+    // the same juce::Random stream as the allpass coeffs, so coils do not
+    // modulate in lockstep and reseedSprings() stays deterministic.
+    float lfoPhaseOffset = 0.0f;
+    float rateDetune = 1.0f;
     float dampingMem = 0.0f;
     float hpMem = 0.0f;
     float lastOut = 0.0f;
@@ -125,13 +156,28 @@ class SpringReverb {
     // Precomputed per-coil targets (from setParams).
     float targetDelay = 500.0f;
     float targetDepth = 0.0f;
+    // Per-sample one-pole glide state toward the targets (audit fix 2);
+    // snapped to the targets on the first setParams after prepare().
+    float glideDelay = 500.0f;
+    float glideDepth = 0.0f;
     float dampingCoeff = 0.6f;  // 1 - effectiveDamping
     float maxSafeDelay = 1.0f;
     int numStages = 32;
 
+    // prepare() bookkeeping (audit fixes 4/11): a re-prepare with unchanged
+    // sizes skips the re-alloc so the line contents survive it.
+    bool prepared = false;
+    double preparedSampleRate = 0.0;
+    int preparedMaxDelay = 0;
+    int preparedMaxDensity = 0;
+
     void prepare(double sampleRate, int maxDelay, int maxDensity);
     void reset();
-    inline float process(float in, float feedback, float lfoRate, double sr);
+    /** Zero the signal state (delay contents, mems, lastOut) but keep the
+        cached coeffs and the seeded LFO phase offset/detune. */
+    void clearSignalState();
+    inline float process(float in, float feedback, float lfoIncrement,
+                         float glideCoef);
   };
 
   std::array<SpringLine, kMaxCoils> springs_;
@@ -155,5 +201,21 @@ class SpringReverb {
   juce::Random random_;
   Params params_;
 
+  // Rate-scaled delay capacities (audit fix 1), set in prepare().
+  int delayCapacity_ = kDelayCapacity;
+  int densityCapacity_ = kDensityMaxSamples;
+  // The random spring character is drawn ONCE (audit fix 4) so re-preparing
+  // (oversample / SR changes) preserves the spring's identity.
+  bool coeffsSeeded_ = false;
+  // Parameter-smoothing state (audit fix 2): fbGlide_ is the per-sample
+  // one-pole glide of feedback_; glidePrimed_ marks that the glide state has
+  // been snapped to the setParams targets at least once.
+  float fbGlide_ = 0.0f;
+  bool glidePrimed_ = false;
+  // Coil count as of the last setParams (audit fix 10): coils retired since
+  // then get their signal state cleared.
+  int prevActiveCoils_ = 2;
+
   void randomizeSprings();
+  void snapGlideTargets();
 };

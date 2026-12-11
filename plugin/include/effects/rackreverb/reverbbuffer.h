@@ -14,6 +14,10 @@
 
 #pragma once
 
+// Relative include (not -I-resolved): guarantees resolution for tools that
+// parse this header without the full per-effect include path set.
+#include "../spring/SpringTankMath.h"
+
 #include <vector>
 #include <algorithm>
 #include <array>
@@ -1172,14 +1176,22 @@ private:
 // Size 70%, Resonance 69%, Damp 41%, Couple 32%, Spread 44%, Pitch 40%,
 // Coils 22%, Stages 0%, ModRate 0%, ModDepth 0%.
 //
+// The parameter-derivation math (feedback/xCouple mappings, spread fan,
+// normalization, density combs, the randomized allpass curve) is SHARED with
+// the standalone SpringReverb via t3k::spring (SpringTankMath.h); this stage
+// keeps its own policy around it: the float recipe constants below, the
+// 44.1 kHz base rate, the deterministic LCG draw source, the integer-delay
+// process loop, and the stage-internal coloration / level scale.
+//
 // level-0 gate: when the caller's springLevel is 0 this stage is neither
 // updated nor read (bit-identity).
 //------------------------------------------------------------------------
 class SpringStage
 {
 public:
-    static constexpr int kMaxCoils = 7;
-    static constexpr int kMaxStages = 256;
+    // Topology limits shared with the standalone SpringReverb (t3k::spring).
+    static constexpr int kMaxCoils = t3k::spring::kMaxCoils;
+    static constexpr int kMaxStages = t3k::spring::kMaxStages;
 
     void prepare(double sampleRate);
     void reset();
@@ -1200,7 +1212,7 @@ public:
             const int safe = std::min(activeCoils_, kMaxCoils);
             for (int c = 0; c < safe; ++c)
                 coils_[static_cast<size_t>(c)].targetDepth =
-                    baseDelaySamp_ * lfoDepth_ * pitchScale_;
+                    t3k::spring::modDepthSamples(baseDelaySamp_, lfoDepth_, pitchScale_);
         }
     }
 
@@ -1208,12 +1220,17 @@ private:
     // The house spring's sample rate (its delays are in samples at 44.1 kHz;
     // the engine converts to its internal rate in prepare).
     static constexpr double kBaseRate = 44100.0;
-    static constexpr float kDensityCoef = -0.6f;
-    static constexpr float kDriveAmount = 1.2f;
-    static constexpr float kDcBlockCoef = 0.06f;
-    static constexpr float kInputDrive = 0.75f;
-    static constexpr int kDelayCapacity44k = 6000;  // house spring's cap
-    static constexpr int kDensityMax44k = 1000;
+    // Per-sample tank constants + capacity recipe numbers, shared with the
+    // standalone SpringReverb (t3k::spring); the doubles are exact decimals,
+    // so the float casts reproduce the original literals bit-identically.
+    static constexpr float kDensityCoef = static_cast<float>(t3k::spring::kDensitySmearCoef);
+    static constexpr float kDriveAmount = static_cast<float>(t3k::spring::kTankDriveAmount);
+    static constexpr float kDcBlockCoef = static_cast<float>(t3k::spring::kDcBlockCoef);
+    static constexpr float kInputDrive = static_cast<float>(t3k::spring::kInputDrive);
+    // Denominated at 44.1 kHz (this stage's recipe base rate); scaled to the
+    // engine's rate in prepare.
+    static constexpr int kDelayCapacity44k = t3k::spring::kDelayCapacity;  // house spring's cap
+    static constexpr int kDensityMax44k = t3k::spring::kDensityMaxSamples;
 
     // Simple circular delay line (engine-style, integer delay).
     struct Delay

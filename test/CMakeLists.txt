@@ -270,6 +270,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/reverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/springreverb
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/spring
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/oceanreverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/fetcompressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/conv
