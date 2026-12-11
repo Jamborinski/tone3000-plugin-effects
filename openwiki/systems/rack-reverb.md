@@ -1,11 +1,11 @@
 ---
 type: "Reference"
 title: "Rack Reverb — 21-mode algorithmic reverb engine"
-description: "The EffectKind::RackReverb system: wrapper level law (kModeInputScale/kModeGain/postGainBound), the vendored wet-reverb core (comb/tank/early stages, per-channel stereo field), freeze latch, sample-rate paths, CPU guards, and the wetness-restoration invariants for modes 0/16."
-tags: [reverb, dsp, rackreverb, stereo-field, level-law, guards]
+description: "The EffectKind::RackReverb system: wrapper level law (kModeInputScale/kModeGain/postGainBound), the global Early knob law, the vendored wet-reverb core (comb/tank/early stages, per-channel stereo field), freeze latch, sample-rate paths, CPU guards, and the wetness-restoration invariants for modes 0/2/4/16."
+tags: [reverb, dsp, rackreverb, stereo-field, level-law, early-knob-law, guards]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-11T01:29:15.900Z
+    at: 2026-12-11T14:21:55.211Z
 sources:
   - id: openwiki-source-9ea5485af88b8a22e30ffee3
     resource: repo://plugin/include/effects/rackreverb/RackReverb.h
@@ -23,7 +23,7 @@ sources:
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
   - id: openwiki-source-d4bd04f9a0c0694509e3ef11
     resource: repo://THIRD-PARTY-NOTICES.md
-generated: { by: "pi", at: "2026-12-11T01:29:15.900Z" }
+generated: { by: "pi", at: "2026-12-11T14:21:55.211Z" }
 ---
 
 # Rack Reverb
@@ -90,9 +90,56 @@ measurement provenance.
     13.23 → 10.80 toward the trusted 8.33 anchor, body +8.2 dB. Mode 16
     therefore leaves the hard-pan *early*-image guard leg (late field
     untouched).
+  - **Extension — Chamber (2) + Ambient (4)** (2026-12-11, commit
+    7a4451b0): the same mono-sourced early feed, extended by
+    measurement with **pre-registered thresholds** (written before the
+    flip data: at the preset Early position, crest ≤ −1.0 dB *or* body
+    ≥ +2.0 dB *or* erDb ≤ −0.5 dB, with no worse-axis violation and no
+    clip blowup). Chamber gained crest −2.5 / body +7.1 dB, Ambient body
+    +4.5 / erDb −4.6 dB; the other 17 modes stayed per-channel
+    bit-identically (Concert Hall failed the no-worse-axis rule; Room is
+    level-anchor-fixed; Springs have no early field). Per-mode gating is
+    the preset-table field `m.earlyFeedMono` (RackReverb.cpp:788, wired
+    at :1001). Documented trades: modes 2+4 join 16 on the
+    `HardPanEarlyFieldFollowsImage` skip list (late field still tracks),
+    and Chamber's uncorrelated clip rate rises 14.5% → 50.8% at the user
+    level. Guard: `EarlyFeedMonoExtensionStaysGlued`
+    (rack_reverb_tests.cpp:3787), red-at-9a604dbe / green-at-fix.
   - Guard: `WetnessRestoreStaysInDaeBand` (rack_reverb_tests.cpp:3673),
     red-at-HEAD / green-at-fix, with the user authorization quote in the
     test and in every re-pin comment.
+
+## Early knob law (2026-12-10)
+
+The Early knob is **not** a raw 0..1 blend gain anymore. The single
+shared mapping `RackReverb::earlyKnobLaw(position, designEarly)`
+(RackReverb.cpp:306-341) converts knob position → engine early gain,
+with the mode's design reference `d = presetTable(m).earlyLevel`:
+
+- `position ≤ d` (or `d ≥ 1`): **identity** — every preset position is a
+  fixed point, so all 21 presets keep their exact design early/late gain
+  and the low-knob feel is unchanged (bit-identical renders at/below d).
+- `position > d`: `d + (gMax − d)·u²`, `u = (p − d)/(1 − d)`,
+  `gMax = min(1, max(2d, kEarlyLawFloor))` with `kEarlyLawFloor = 0.10`
+  (:311) — full scale lands at **2× design (+6 dB)** instead of the old
+  linear excursion that ran +20..26 dB past the design ratio on
+  low-preset modes (the "sounds like the dry at max Early" complaint).
+  The 0.10 floor gives the comb-less Spring rows (design early 0) a
+  bounded ER presence at full scale.
+
+**Routing contract:** every gain derivation goes through the law — knob
+path (`remapFromFields`, RackReverb.cpp:725-727) and preset path
+(`loadPreset`, :760) — while `clampForEngine`/`fieldsAtPreset` stay in
+knob-position domain and `morphTgt_[4]` receives the already-lawed
+`earlyLevel_`. Measured effect: max-Early erDb drops up to −7.8 dB
+toward the design balance, clip rate collapses on 15/21 modes, erDb at
+preset unchanged on all 21. Guards: `EarlyKnobLawMappingTable`
+(rack_reverb_tests.cpp:3899) and `EarlyKnobMaxStaysInDesignBand` (:3974,
+21 modes, uncorrelated pink, bands preset+6 dB / −18 dB absolute /
+late-audible). The law move re-pinned `FreezeDefaultOffBitIdentity`
+v4-mode6-spring `0xfbf483a7e262b5fa → 0x88f96763a11473a4` (default
+early 0.22 on a zero-design Spring now laws to 0.00484); the other 8
+digest variants stayed bit-identical.
 - **C2 per-comb damping:** the in-loop bandpass corner scales with comb
   delay length (`fc_c = fc_master·(D_min/D_c)^0.25`,
   reverbbuffer.cpp:19-22, 46) — longer combs ring darker, smearing the
@@ -157,11 +204,14 @@ rack_reverb_tests.cpp:4769).
 
 ## Tests & guards
 
-**66 TESTs** in `test/src/rack_reverb_tests.cpp`, including
+**69 TESTs** in `test/src/rack_reverb_tests.cpp`, including
 `NoiseKnobOffGeneratesNoNoise` (seed-invariance pin — with the noise
 knob off output must not vary with RNG seed), the decorrelation and
-wetness guards above, the Freeze suite (:4171-4769),
-`PostGainPeakWithinBound` (:4036), and `EarlyStyleBitIdentity` (:1442).
+wetness guards above, the Early-knob-law guards
+(`EarlyKnobLawMappingTable` :3899, `EarlyKnobMaxStaysInDesignBand`
+:3974), `EarlyFeedMonoExtensionStaysGlued` (:3787), the Freeze suite
+(:4171-4769), `PostGainPeakWithinBound` (:4036), and
+`EarlyStyleBitIdentity` (:1442).
 `test/src/reverb_ceiling_p0_tests.cpp` adds 6 TESTs (convolver cost,
 per-mode CPU baseline/guard).
 

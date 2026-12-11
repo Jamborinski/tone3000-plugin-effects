@@ -127,4 +127,7 @@
 - **Perceived dryness can be CLIPPING, not character** — the standalone output stage has no limiter; render at the user's actual feed level (-6..-8 dBFS at master 0) and check peak-in-FS (Room's 7.34 FS peaks hard-clipped = "+17 dB crunch") before theorizing.
 - **Post-gain calibrations AFTER engine saturation (kModeGain-style) make the engine level-linear at user level** — the saturator never engages; missing "glue" may be transient-structure loss from a later refactor, not missing compression. Compare crest at matched RMS across builds before restoring any compressor.
 
-See .pi/lessons.md for 166 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+## Session lessons (2026-12-11 RackReverb early-knob-law extension wave)
+- **Preset-consistent knob/gain mappings belong in ONE shared law function** (the RackReverb early-feed pattern; generalizes to any effect): one law with fixed points at the preset positions (identity below design), routed through EVERY gain-derivation path — never per-mode duplicate math that can drift. Pin it with a mapping-table guard (every knob position × preset hits its fixed point) plus a max-position design-band guard (max control lands inside the design's intended band).
+
+See .pi/lessons.md for 170 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
