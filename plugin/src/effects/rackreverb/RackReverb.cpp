@@ -11,10 +11,24 @@
 // fdnLevel (tone3000: 64-line FDN diffusion mix; Cathedral 0.70, rest 0),
 // shimmerLevel (tone3000: detuning shimmer-tail mix; Ambient 0.50, rest 0).
 // The last four are internal per-mode values, NOT knobs.
+//
+// PRESET EARLY CAP (2026-12-11, user directives "yes do 15% and also audio
+// modes ones to make sure they arent too high" then "given the new shrinkage
+// the preset early cap can probably be moved to 20 percent"): every row's
+// earlyLevel is capped at 0.20. The rows above 0.20 before the cap: Room 0
+// (0.26), Chamber 2 (0.22), Cathedral 3 (0.30), Ambient 4 (0.25), Hall 5
+// (0.22), Rich Chamber 9 (0.42), Concert Hall 10 (0.45), Small Room 15
+// (0.26), Rich Plate 16 (0.40), Medium Hall 19 (0.30). Two of those values
+// were earlier user-requested characters and are capped by this NEWER
+// directive anyway (veto window: retest after this wave): Rich Chamber 9's
+// 0.42 (2026-12-02 "denser earlier field" A/B pass) and Rich Plate 16's 0.40
+// (2026-12-02 EARLIER / ROOM-LIKE pass). Rows at 0.20 (Deep Ambience 13,
+// Ocean Hall 17) sit AT the cap and are unchanged. Pinned by
+// RackReverb.PresetEarlyLevelsCapped.
 static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     // 0 Room (tone3000: pre 5 ms so the image taps land 6.2-11.3 ms after the
     // dry hit; earlyPattern is ignored -- earlyStyle 1 routes to image taps)
-    {5.0f, 7500.0f, 4, 0.479f, 0.64f, 0, 0.26f, 0.2f, 7.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {5.0f, 7500.0f, 4, 0.479f, 0.64f, 0, 0.20f, 0.2f, 7.0f, 1.0f, 0.01667f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 1 Plate (tone3000: dense metallic -- size 1.0 = 12 combs at
     // 40 ms * 0.15 = 6 ms base, flat 9.5 kHz damping, heavy diffusion,
     // no discrete early)
@@ -32,12 +46,12 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      level; correlated renders bit-identical) + the hard-pan early
     //      image no longer tracks (HardPanEarlyFieldFollowsImage exclusion).
     //      Pinned by RackReverb.EarlyFeedMonoExtensionStaysGlued.
-    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 5, 0.22f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.05f, true},
+    {25.0f, 7500.0f, 10, 0.65f, 0.72f, 5, 0.20f, 0.2f, 18.0f, 1.0f, 0.01667f, 0.15f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.05f, true},
     // 3 Cathedral (tone3000: 64-line FDN diffusion stage at 0.70)
     // batch 3d: dark 0.25->0.16667 (7.5k->7.0k) -- proxy beds read us bright
     // 4-8 kHz (8k +14.1 dB / 4k +5.6 dB vs Old 33); one step of extra damping.
     // (the 250-500 Hz low-mid dip is a comb-structure feature, not LPF-addressable)
-    {36.5f, 7000.0f, 10, 0.88f, 0.75f, 4, 0.30f, 0.33f, 25.0f, 1.0f, 0.08f, 0.25f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {36.5f, 7000.0f, 10, 0.88f, 0.75f, 4, 0.20f, 0.33f, 25.0f, 1.0f, 0.08f, 0.25f, 0.70f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 4 Ambient (tone3000: detuning shimmer tail at 0.50)
     // batch 3d: dark 0.33333->0.25 (8.0k->7.5k) -- 3c's 16 kHz deficit is a
     // 24 kHz-engine artifact (excluded); the real residual is a hot 4-8 kHz
@@ -50,10 +64,10 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      standalone clip 0 % -> 0.3 % at the user level (peak 0.97 ->
     //      1.54 FS, momentary). Pinned by
     //      RackReverb.EarlyFeedMonoExtensionStaysGlued.
-    {65.0f, 9500.0f, 12, 0.86f, 0.78f, 4, 0.25f, 0.30f, 32.0f, 1.0f, 0.10f, 0.30f, 0.35f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.3f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.05f, true},
+    {65.0f, 9500.0f, 12, 0.86f, 0.78f, 4, 0.20f, 0.30f, 32.0f, 1.0f, 0.10f, 0.30f, 0.35f, 0.50f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.3f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.05f, true},
     // 5 Hall (tone3000: the modulated Dattorro figure-eight tank at 0.70,
     // blended with the comb body -- Hall = combs + tank)
-    {25.0f, 7500.0f, 10, 0.78f, 0.72f, 6, 0.22f, 0.2f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.55f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {25.0f, 7500.0f, 10, 0.78f, 0.72f, 6, 0.20f, 0.2f, 18.0f, 1.0f, 0.16667f, 0.15f, 0.0f, 0.0f, 0.70f, 0.0f, 0.0f, 0.55f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 6 Spring (tone3000: 80s digital-spring reverb stage at 1.0; the comb
     // body is off via numCombs=0, no early reflections -- the spring is the
     // entire body. The spring stage takes monoIn and adds its output to the
@@ -98,7 +112,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //     balance), fdnLfo 0.5 + stereoSpread 1.2 kept. kModeGain re-flattened
     //     (-0.85 dB). See research/ir-refs/
     //     residuals-richchamber.md.
-    {30.0f, 7500.0f, 5, 0.78f, 0.85f, 5, 0.42f, 0.30f, 20.0f, 1.0f, 0.42f, 0.15f, 0.88f, 0.0f, 0.60f, 0.0f, 0.6f, 0.30f, 1.0f, 0.0f, 0.0f, 0.5f, 1.2f},
+    {30.0f, 7500.0f, 5, 0.78f, 0.85f, 5, 0.20f, 0.30f, 20.0f, 1.0f, 0.42f, 0.15f, 0.88f, 0.0f, 0.60f, 0.0f, 0.6f, 0.30f, 1.0f, 0.0f, 0.0f, 0.5f, 1.2f},
     // 10 — Concert Hall: M7-tuned vs 224XL Concert Hall beds (28-bed set,
     //      T60 median 1.82 s). Hall base (mode 5) + hallTankLevel 0.70 kept
     //      (the Dattorro figure-eight tank IS the character) + fillLevel 0.4
@@ -106,7 +120,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      to match the beds) + dark 0.16667->0.25 (7.0k->7.5 kHz output LPF).
     //      M7-tuned tier; 48 kHz/24-bit at hi-fi. See research/ir-refs/
     //      residuals-concerthall.md.
-    {38.0f, 7500.0f, 10, 0.72f, 0.72f, 6, 0.45f, 0.2f, 12.0f, 1.0f, 0.10f, 0.05f, 0.0f, 0.0f, 0.30f, 0.0f, 0.2f, 0.50f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
+    {38.0f, 7500.0f, 10, 0.72f, 0.72f, 6, 0.20f, 0.2f, 12.0f, 1.0f, 0.10f, 0.05f, 0.0f, 0.0f, 0.30f, 0.0f, 0.2f, 0.50f, 1.0f, 0.3f, 0.08f, 0.0f, 1.0f},
     // 11 — Lush Plate (renamed from "140 Plate" 2026-12-02; the new hybrid
     //      "140 Plate" is mode 20). TUNED TIER -- the classic 140 plate.
     //      Same
@@ -184,7 +198,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      outside the LPF/fill reach). fdnLevel/shimmerLevel/hallTankLevel/
     //      springLevel 0. M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-smallroom.md.
-    {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.26f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
+    {5.0f, 10000.0f, 10, 0.45f, 0.64f, 0, 0.20f, 0.33f, 7.0f, 1.0f, 0.83f, 0.05f, 0.0f, 0.0f, 0.0f, 0.0f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f},
     // 16 — Rich Plate (tone3000: TUNED TIER -- the rich, warm plate).
     //      EARLIER / ROOM-LIKE pass (2026-12-02, user A/B; anchored to the 224XL
     //      Rich Plate pack's strong early field, EARLY ~9-11 dB): earlyLevel
@@ -196,7 +210,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      0.45->0.55 (rich low-mid kept). PEQ/taper/drive/spectral NSDMI kept.
     //      kModeGain on target (no change). See research/ir-refs/
     //      residuals-richplate2.md.
-    {8.0f, 10000.0f, 10, 0.62f, 0.75f, 2, 0.40f, 0.25f, 8.0f, 0.15f, 0.85f, 0.08f, 0.30f, 0.0f, 0.40f, 0.0f, 0.55f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f, 0.05f, true},
+    {8.0f, 10000.0f, 10, 0.62f, 0.75f, 2, 0.20f, 0.25f, 8.0f, 0.15f, 0.85f, 0.08f, 0.30f, 0.0f, 0.40f, 0.0f, 0.55f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f, 0.05f, true},
     // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
     //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
     //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
@@ -230,7 +244,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      "0.2 Medium Hall" reference beds (7-bed set, 48 kHz, T60 0.76-5.80 s,
     //      median 1.78 s). M7-tuned tier; 48 kHz/24-bit at hi-fi. See
     //      research/ir-refs/residuals-mediumhall.md.
-    {22.0f, 8500.0f, 10, 0.80f, 0.72f, 6, 0.30f, 0.2f, 13.0f, 1.0f, 0.15f, 0.08f, 0.55f, 0.0f, 0.45f, 0.0f, 0.40f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7f},
+    {22.0f, 8500.0f, 10, 0.80f, 0.72f, 6, 0.20f, 0.2f, 13.0f, 1.0f, 0.15f, 0.08f, 0.55f, 0.0f, 0.45f, 0.0f, 0.40f, 0.30f, 1.0f, 0.0f, 0.0f, 0.0f, 0.7f},
     // 20 — 140 Plate (HYBRID; the split-out 140 plate). The old pure-tank "140
     //      Plate" (mode 11) was renamed Lush Plate (DSP unchanged); this row is
     //      the RICH-PLATE hybrid recipe (row 16 is the template) rebuilt with
@@ -308,10 +322,15 @@ RackReverb::Preset9 RackReverb::presetForMode(int mode) {
 // earlyLevel 0 and the pattern-0 early stage). 2x the smallest non-zero design
 // early in the table (Plate 1 / Warm Plate 8 / 140 Plate 20: 0.05), so full
 // Early still lands a bounded ER presence on those rows instead of nothing.
+// Kept as-is by the 2026-12-11 ceiling shrink ("just shrink it now, I want
+// early to be a more finetuning control anyway"); under the 1.5x law it also
+// binds the d <= 0.066 rows (1.5 * 0.05 = 0.075 < 0.10).
 constexpr double kEarlyLawFloor = 0.10;
 
 // The Early knob law (2026-12-10 user directive: "its the early knob that is
-// the problem"). Pre-law, the knob position WAS the early blend gain
+// the problem"; ceiling shrunk 2026-12-11, user addendum "just shrink it now,
+// I want early to be a more finetuning control anyway"). Pre-law, the knob
+// position WAS the early blend gain
 // (finalL = curEarly*erL + curLate*lateL), so on the low-design modes max
 // Early put the early term +20..26 dB above the design early/late ratio and
 // the ERs became the whole sound ("sounds like the dry", any mode). The law:
@@ -320,10 +339,15 @@ constexpr double kEarlyLawFloor = 0.10;
 //                                are bit-exactly unchanged)
 //   position >  design        -> gain = design + (gMax - design) * u^2,
 //                                u = (position - design) / (1 - design),
-//                                gMax = min(1, max(2*design, floor))
+//                                gMax = min(1, max(1.5*design, floor))
 // i.e. above the design point the gain compresses quadratically and lands at
-// 2x the design early (+6 dB) at full scale -- the top of the knob now
+// 1.5x the design early (+3.5 dB) at full scale -- the top of the knob now
 // approaches, rather than blows, the mode's designed early/late balance.
+// The ceiling was 2x design (+6 dB) from the 2026-12-10 introduction until
+// the 2026-12-11 addendum shrank it: Early is a fine-tuning control, not a
+// wide sweep. Combined with the same-day preset cap below (every table row's
+// earlyLevel <= 0.20), full-scale on a capped row lands at 1.5 * 0.20 = 0.30
+// -- the gain the old 2x law gave the 0.15 design the cap was first set to.
 // design is the mode's earlyLevel (== presetForMode(m).early, pre-clamp the
 // two are the same number for every table row), so law(design, design) ==
 // design exactly: every preset keeps its intended design ratio through the
@@ -334,7 +358,7 @@ double RackReverb::earlyKnobLaw(double position, double designEarly) {
   if (position <= designEarly || designEarly >= 1.0)
     return position;
   const double gMax =
-      juce::jmin(1.0, juce::jmax(2.0 * designEarly, kEarlyLawFloor));
+      juce::jmin(1.0, juce::jmax(1.5 * designEarly, kEarlyLawFloor));
   const double u = (position - designEarly) / (1.0 - designEarly);
   return designEarly + (gMax - designEarly) * u * u;
 }
@@ -722,7 +746,7 @@ void RackReverb::remapFromFields(const Params& p) {
   // The Early knob law is the single shared position->gain mapping: the
   // design reference is the mode's earlyLevel (the preset position the law
   // fixes), so a preset-position push lands the exact design gain and any
-  // knob excursion above it compresses toward 2x design (see earlyKnobLaw).
+  // knob excursion above it compresses toward 1.5x design (see earlyKnobLaw).
   earlyLevel_ = static_cast<float>(
       earlyKnobLaw(p.early, static_cast<double>(presetTable(lastMode_).earlyLevel)));
   lateLevel_ = static_cast<float>(p.late);

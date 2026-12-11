@@ -3691,12 +3691,27 @@ TEST(RackReverb, WetnessRestoreStaysInDaeBand) {
   //          remaining gap is the pre-audit engine transient structure.
   //          Band <= 11.0: red at HEAD (13.23), green at fix (10.80),
   //          trusted dae inside.
+  //          RE-PINNED 2026-12-11 (user directives "yes do 15% and also
+  //          audio modes ones to make sure they arent too high" -> "given
+  //          the new shrinkage the preset early cap can probably be moved
+  //          to 20 percent"): the preset cap moved mode 16's design early
+  //          0.40 -> 0.20, which drops the uncorrelated body 5.26 -> -0.44
+  //          dBFS and lifts the crest 10.80 -> 13.13 (the peak rides the
+  //          saturator/input transients; the RMS under it fell). The crest
+  //          axis alone can no longer discriminate the de-glue regression
+  //          (the old red trigger 13.23 sits inside the new normal), so the
+  //          crest band widens to <= 14.0 and a BODY band >= -2.5 dBFS is
+  //          added on the same render: the de-glue mechanism drops the body
+  //          -8.6 dB (the C3 measurement), which the body band catches at
+  //          the new operating point. Crest old->new 10.80 -> 13.13.
   //   mode 0 Room -- sustained peak (the standalone clip driver). HEAD ran
   //          7.34 FS at the user level (device hard-clip; the +17 dB of
   //          crunch reads dry). The dae95ae4 level anchor (kModeInputScale
   //          1.0 / kModeGain 1.185482) restores the trusted clip-free peak
   //          (measured 1.25; dae measured 2.07). Band <= 2.5: red at HEAD
-  //          (7.34), green at fix (1.25), trusted dae inside.
+  //          (7.34), green at fix (1.25), trusted dae inside. The 2026-12-11
+  //          preset Early cap (0.26 -> 0.20) moves the measured peak
+  //          1.25 -> 1.09 -- still inside the band; the band is unchanged.
   const auto sustainedUncorrelated = [](double levelRms, int len) {
     auto chan = [len, levelRms](uint32_t seed) {
       std::vector<double> raw(static_cast<size_t>(len));
@@ -3757,17 +3772,24 @@ TEST(RackReverb, WetnessRestoreStaysInDaeBand) {
       }
     }
     const double rms = std::sqrt(s / (2.0 * static_cast<double>(kSustLen)));
-    return std::make_pair(20.0 * std::log10(peak / rms), peak);
+    struct Out { double crestDb; double peak; double bodyDb; };
+    return Out{20.0 * std::log10(peak / rms), peak, 20.0 * std::log10(rms)};
   };
 
   const auto m16 = renderCrestPeak(16);
-  EXPECT_LE(m16.first, 11.0)
-      << "mode 16 uncorrelated crest " << m16.first
-      << " dB above the 11.0 dB band -- the Rich Plate early feed de-glued "
-         "again (HEAD 13.23; fix 10.80; trusted dae 8.33)";
+  EXPECT_LE(m16.crestDb, 14.0)
+      << "mode 16 uncorrelated crest " << m16.crestDb
+      << " dB above the 14.0 band -- the Rich Plate early feed de-glued "
+         "again (pre-cap baseline 13.13; C3 de-glue trigger 13.23 at early "
+         "0.40)";
+  EXPECT_GE(m16.bodyDb, -2.5)
+      << "mode 16 uncorrelated body " << m16.bodyDb
+      << " dBFS below the -2.5 band -- the Rich Plate early feed lost the "
+         "uncorrelated body again (2026-12-11 baseline -0.44; the C3 de-glue "
+         "dropped it -8.6 dB)";
   const auto m0 = renderCrestPeak(0);
-  EXPECT_LE(m0.second, 2.5)
-      << "mode 0 uncorrelated sustained peak " << m0.second
+  EXPECT_LE(m0.peak, 2.5)
+      << "mode 0 uncorrelated sustained peak " << m0.peak
       << " FS above the 2.5 band -- the Room standalone clip driver is back "
          "(HEAD 7.34; trusted dae 2.07)";
 }
@@ -3794,6 +3816,13 @@ TEST(RackReverb, EarlyFeedMonoExtensionStaysGlued) {
   //          mono-sourced feed restores the glued body (measured 12.27,
   //          uncorrelated body -3.28 -> +3.86 dB). Band <= 13.0: red at
   //          9a604dbe (14.77), green at the extension (12.27).
+  //          Band RE-PINNED <= 13.5 at the 2026-12-11 preset Early cap
+  //          ("yes do 15% and also audio modes ones to make sure they arent
+  //          too high" -> "given the new shrinkage the preset early cap can
+  //          probably be moved to 20 percent"): design early 0.22 -> 0.20
+  //          lifts the measured crest 12.26 -> 12.97 (RMS under the peak
+  //          falls), so the old 13.0 band left 0.03 dB of margin; 13.5
+  //          keeps the C3 de-glue trigger (14.77) red with real margin.
   //          Paid cost (documented): the uncorrelated sustained peak rises
   //          3.75 -> 6.41 FS and the standalone clip rate 14.5 % -> 50.8 %
   //          at the user level -- the same hot-plate-family trade mode 16
@@ -3803,7 +3832,12 @@ TEST(RackReverb, EarlyFeedMonoExtensionStaysGlued) {
   //          uncorrelated body at -14.32 dB (dry: low body, crest 14.03);
   //          the mono feed restores it to -9.84 dB (measured). Band >=
   //          -11.0 dB: red at 9a604dbe (-14.32), green at the extension
-  //          (-9.84). Paid cost: the hard-pan early image no longer tracks
+  //          (-9.84). Band RE-PINNED >= -12.5 dB at the 2026-12-11 preset
+  //          Early cap (same directive pair as mode 2 above): design early
+  //          0.25 -> 0.20 drops the measured body -9.84 -> -11.55, so the
+  //          old band went red on the authorized change; -12.5 keeps the
+  //          C3 de-glue value (-14.32) red with 1.8 dB of margin. Paid
+  //          cost: the hard-pan early image no longer tracks
   //          (measured rmsR 0.096445 vs the 0.002060 gate) -- the
   //          HardPanEarlyFieldFollowsImage exclusion; late field untouched.
   const auto sustainedUncorrelated = [](double levelRms, int len) {
@@ -3871,31 +3905,61 @@ TEST(RackReverb, EarlyFeedMonoExtensionStaysGlued) {
   };
 
   const auto m2 = renderCrestBody(2);
-  EXPECT_LE(m2.crestDb, 13.0)
+  EXPECT_LE(m2.crestDb, 13.5)
       << "mode 2 uncorrelated crest " << m2.crestDb
-      << " dB above the 13.0 band -- the Chamber early feed de-glued again "
-         "(9a604dbe 14.77; extension 12.27)";
+      << " dB above the 13.5 band -- the Chamber early feed de-glued again "
+         "(9a604dbe 14.77; extension 12.27; post-cap baseline 12.97)";
   const auto m4 = renderCrestBody(4);
-  EXPECT_GE(m4.bodyDb, -11.0)
+  EXPECT_GE(m4.bodyDb, -12.5)
       << "mode 4 uncorrelated sustained body " << m4.bodyDb
-      << " dB below the -11.0 band -- the Ambient early feed lost the "
-         "uncorrelated body again (9a604dbe -14.32; extension -9.84)";
+      << " dB below the -12.5 band -- the Ambient early feed lost the "
+         "uncorrelated body again (9a604dbe -14.32; extension -9.84; "
+         "post-cap baseline -11.55)";
+}
+
+// ===========================================================================
+// Preset Early cap (2026-12-11, user directives "yes do 15% and also audio
+// modes ones to make sure they arent too high" -> "given the new shrinkage
+// the preset early cap can probably be moved to 20 percent"): every table
+// row's earlyLevel is capped at 0.20. The rows that exceeded it before the
+// cap (Room 0.26, Chamber 0.22, Cathedral 0.30, Ambient 0.25, Hall 0.22,
+// Rich Chamber 0.42, Concert Hall 0.45, Small Room 0.26, Rich Plate 0.40,
+// Medium Hall 0.30) are documented in the MODES table comment in
+// RackReverb.cpp. Table-level pin: the digest re-records only prove the
+// moved renders, this proves the cap itself.
+// ===========================================================================
+TEST(RackReverb, PresetEarlyLevelsCapped) {
+  juce::Logger::setCurrentLogger(nullptr);
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    const double d = static_cast<double>(RackReverb::presetTable(m).earlyLevel);
+    // 0.20f widens to 0.20000000298 in double; the 1e-6 slack is the
+    // float-representation slack, not headroom above the cap.
+    EXPECT_LE(d, 0.20 + 1e-6)
+        << "mode " << m << " (" << RackReverb::modeName(m)
+        << ") preset earlyLevel " << d
+        << " exceeds the 0.20 preset Early cap (2026-12-11 user directive)";
+  }
 }
 
 // ===========================================================================
 // Early knob law (2026-12-10, user directive "its the early knob that is the
-// problem"): the shared position->gain reshape so max Early no longer blows
-// the mode's designed early/late balance ("when I bring the early way up it
-// sounds like the dry" -- any mode). Pre-law the knob position WAS the early
-// blend gain, so on the low-design modes full-scale put the early term
-// +20..26 dB above its design ratio and the ERs became the whole sound.
+// problem"; ceiling shrunk 2026-12-11, user addendum "just shrink it now, I
+// want early to be a more finetuning control anyway"): the shared
+// position->gain reshape so max Early no longer blows the mode's designed
+// early/late balance ("when I bring the early way up it sounds like the dry"
+// -- any mode). Pre-law the knob position WAS the early blend gain, so on the
+// low-design modes full-scale put the early term +20..26 dB above its design
+// ratio and the ERs became the whole sound.
 // ===========================================================================
 
 // Law unit pins: the preset fixed point on all 21 modes (preset intent
 // survives the law), the identity region at/below the design point (low-knob
-// feel unchanged), monotonic rise to gMax = min(1, max(2*design, 0.10)) at
+// feel unchanged), monotonic rise to gMax = min(1, max(1.5*design, 0.10)) at
 // full scale, and the documented mapping-table shape at 50/75 % for four
-// representative designs.
+// representative designs. The ceiling was min(1, max(2*design, 0.10)) from
+// the 2026-12-10 introduction until the 2026-12-11 addendum shrank it
+// ("just shrink it now, I want early to be a more finetuning control
+// anyway"); the 0.10 floor is unchanged.
 TEST(RackReverb, EarlyKnobLawMappingTable) {
   juce::Logger::setCurrentLogger(nullptr);
   for (int m = 0; m < RackReverb::kNumModes; ++m) {
@@ -3912,7 +3976,7 @@ TEST(RackReverb, EarlyKnobLawMappingTable) {
           << "mode " << m << ": position " << p << " below the design " << d
           << " is not identity -- the low-knob feel moved";
     // Monotonic, in-domain rise from the design point to gMax at full scale.
-    const double gMax = std::min(1.0, std::max(2.0 * d, 0.10));
+    const double gMax = std::min(1.0, std::max(1.5 * d, 0.10));
     double prev = d;
     for (double p = d; p <= 1.0 + 1e-9; p += 0.05) {
       const double g = RackReverb::earlyKnobLaw(p, d);
@@ -3928,23 +3992,27 @@ TEST(RackReverb, EarlyKnobLawMappingTable) {
   // Mapping-table shape pins (old law = identity at EVERY position). The
   // closed form above the design point: g = d + (gMax - d) * u^2 with
   // u = (p - d)/(1 - d) -- quadratic compression, so the mid knob keeps most
-  // of its travel and the top lands at 2x design (+6 dB) instead of 1.0.
+  // of its travel and the top lands at 1.5x design (+3.5 dB; the 2026-12-11
+  // shrink from 2x/+6 dB) instead of 1.0.
   const auto lawAt = [](double p, double d) {
     return RackReverb::earlyKnobLaw(p, d);
   };
   // Spring row (d = 0.00, zero-design): pure quadratic to the 0.10 floor.
   EXPECT_NEAR(lawAt(0.5, 0.0), 0.025, 1e-12);
   EXPECT_NEAR(lawAt(0.75, 0.0), 0.05625, 1e-12);
-  // Plate row (d = 0.05): gMax = 0.10 (the floor binds: 2*0.05 == floor).
+  // Plate row (d = 0.05): gMax = 0.10 (the floor binds: 1.5*0.05 = 0.075 <
+  // the 0.10 floor -- unchanged by the shrink; the old 2*0.05 == floor too).
   EXPECT_NEAR(lawAt(0.5, 0.05), 0.05 + 0.05 * std::pow(0.45 / 0.95, 2), 1e-12);
   EXPECT_NEAR(lawAt(0.75, 0.05), 0.05 + 0.05 * std::pow(0.70 / 0.95, 2), 1e-12);
-  // Room row (d = 0.26): gMax = 0.52.
-  EXPECT_NEAR(lawAt(0.5, 0.26), 0.26 + 0.26 * std::pow(0.24 / 0.74, 2), 1e-12);
-  EXPECT_NEAR(lawAt(0.75, 0.26), 0.26 + 0.26 * std::pow(0.49 / 0.74, 2), 1e-12);
-  // Concert Hall row (d = 0.45): gMax = 0.90.
-  EXPECT_NEAR(lawAt(0.75, 0.45), 0.45 + 0.45 * std::pow(0.30 / 0.55, 2), 1e-12);
+  // Cap row (d = 0.20, the 2026-12-11 preset cap value): gMax = 0.30. (The
+  // pre-cap Room d = 0.26 / Concert Hall d = 0.45 rows no longer exist in
+  // the table.)
+  EXPECT_NEAR(lawAt(0.5, 0.20), 0.20 + 0.10 * std::pow(0.30 / 0.80, 2), 1e-12);
+  EXPECT_NEAR(lawAt(0.75, 0.20), 0.20 + 0.10 * std::pow(0.55 / 0.80, 2), 1e-12);
+  // Large Hall row (d = 0.12): gMax = 0.18 (the floor does not bind).
+  EXPECT_NEAR(lawAt(0.75, 0.12), 0.12 + 0.06 * std::pow(0.63 / 0.88, 2), 1e-12);
   std::printf("[rackreverb] early knob law (pos -> gain), old law = identity:\n");
-  for (const double d : {0.0, 0.05, 0.26, 0.45}) {
+  for (const double d : {0.0, 0.05, 0.12, 0.20}) {
     std::printf("[rackreverb]   d=%.2f: ", d);
     for (const double p : {0.0, 0.25, 0.5, 0.75, 1.0})
       std::printf("%.0f%%=%.4f ", p * 100.0, lawAt(p, d));
@@ -3960,10 +4028,14 @@ TEST(RackReverb, EarlyKnobLawMappingTable) {
 // 2 s -- the dry-presence lane recipe; mirror input is blind to the
 // per-channel early feed). erDb = 10*log10(early-window 0-80 ms energy /
 // late-window 300-1500 ms energy), the dry-read balance metric.
-// Band (proposed from the post-law 21-mode esweep scan):
-//   designed-early modes: erDb@max <= erDb@preset + 6.0 dB (the law's
-//     gMax = 2x design is a +6 dB linear ceiling; measured worst +5.17 dB,
-//     mode 12 Cathedral Space).
+// Band (proposed from the post-law 21-mode esweep scan; RE-PINNED from
+// +6.0 to +4.5 at the 2026-12-11 law shrink, user addendum "just shrink it
+// now, I want early to be a more finetuning control anyway"):
+//   designed-early modes: erDb@max <= erDb@preset + 4.5 dB (the law's
+//     gMax = 1.5x design is a +3.5 dB linear ceiling on the d >= 0.067 rows;
+//     the 0.10 floor still gives the d = 0.05 plate rows a +6 dB ceiling --
+//     post-shrink measured worst +3.86 dB, mode 1 Plate; pre-shrink the
+//     +6.0 band's worst was +5.17 dB, mode 12 Cathedral Space).
 //   zero-design rows (Spring 6 / B15 Spring 14): erDb@max <= -18.0 dB
 //     absolute (measured -20.92 / -21.44; pre-law -13.74 / -13.63).
 //   late audibility: the late window stays at or above the early window
@@ -4045,9 +4117,9 @@ TEST(RackReverb, EarlyKnobMaxStaysInDesignBand) {
     const double atPreset = renderErDb(m, RackReverb::presetForMode(m).early);
     const double atMax = renderErDb(m, 1.0);
     if (design > 0.0)
-      EXPECT_LE(atMax, atPreset + 6.0)
+      EXPECT_LE(atMax, atPreset + 4.5)
           << "mode " << m << ": max Early erDb " << atMax
-          << " dB exceeds the design band (preset " << atPreset << " + 6.0) "
+          << " dB exceeds the design band (preset " << atPreset << " + 4.5) "
           << "-- the early knob blows the designed early/late balance again";
     else
       EXPECT_LE(atMax, -18.0)
@@ -4504,18 +4576,38 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
                     // bit-identical (they render only the default mode 5 --
                     // field 0.22 == its design early, the law's fixed point --
                     // and mode 0, design 0.26 > 0.22, the identity region).
-                    // Old->new tables are in the respective commit messages
+                    // Old->new tables are in the respective commit messages.
+                    // And at the preset Early cap + law shrink (2026-12-11,
+                    // user directives "yes do 15% and also audio modes ones to
+                    // make sure they arent too high" -> "given the new
+                    // shrinkage the preset early cap can probably be moved to
+                    // 20 percent" and "just shrink it now, I want early to be
+                    // a more finetuning control anyway"): the table cap moved
+                    // every design early to <= 0.20 and the law ceiling to
+                    // 1.5x design, so the default field 0.22 no longer sits on
+                    // mode 5's fixed point (law(0.22, 0.20) = 0.2000625) and
+                    // mode 0's design (0.20) sits below it: EIGHT variants
+                    // move -- v0 0x478e2e4687eee14c -> 0x1478f83e68a2f813,
+                    // v1 0x315c619efdf7807c -> 0xb96a0ce83c2ee15f, v2
+                    // 0x32afe7844b0ec643 -> 0x4a0c4937254f1ad0, v3
+                    // 0xe1b47fcb0d415ada -> 0x3899f9e47907b8ae, v5
+                    // 0xad6f16d0c472ec82 -> 0x5090a777d19d2cd1, v6
+                    // 0xa080559ab71bcff3 -> 0xc9448f4168045b32, v7
+                    // 0xa1692de6fb665ab7 -> 0x977f8764b26059f7, v8
+                    // 0x0c71c5dd1c72b8e3 -> 0x89964ac0e82348f3. v4-mode6-spring
+                    // stays bit-identical (design early 0: the law's floor
+                    // branch, untouched by both changes).
   };
   const Case cases[] = {
-      {"v0-default-48k-stereo", 48000.0, false, nullptr, 0x478e2e4687eee14cull},
-      {"v1-noise1", 48000.0, false, tweakNoise, 0x315c619efdf7807cull},
-      {"v2-vint1", 48000.0, false, tweakVint, 0x32afe7844b0ec643ull},
-      {"v3-mode0-room", 48000.0, false, tweakRoom, 0xe1b47fcb0d415adaull},
+      {"v0-default-48k-stereo", 48000.0, false, nullptr, 0x1478f83e68a2f813ull},
+      {"v1-noise1", 48000.0, false, tweakNoise, 0xb96a0ce83c2ee15full},
+      {"v2-vint1", 48000.0, false, tweakVint, 0x4a0c4937254f1ad0ull},
+      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x3899f9e47907b8aeull},
       {"v4-mode6-spring", 48000.0, false, tweakSpring, 0x88f96763a11473a4ull},
-      {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0xad6f16d0c472ec82ull},
-      {"v6-default-44k1", 44100.0, false, nullptr, 0xa080559ab71bcff3ull},
-      {"v7-default-48k-mono", 48000.0, true, nullptr, 0xa1692de6fb665ab7ull},
-      {"v8-rate48-0-24k", 48000.0, false, tweak24k, 0xc71c5dd1c72b8e3ull},
+      {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0x5090a777d19d2cd1ull},
+      {"v6-default-44k1", 44100.0, false, nullptr, 0xc9448f4168045b32ull},
+      {"v7-default-48k-mono", 48000.0, true, nullptr, 0x977f8764b26059f7ull},
+      {"v8-rate48-0-24k", 48000.0, false, tweak24k, 0x89964ac0e82348f3ull},
   };
   for (const Case& c : cases) {
     const DigestResult r = renderDigestVariant(c.rate, c.mono, c.tweak);
@@ -5172,6 +5264,20 @@ TEST(RackReverb, VintagePathDigestBitIdentity) {
   // Re-recorded at fix S1 (this commit): the comb-mirror render moves BY
   // DESIGN (same provenance note as the freeze pin); the cross-check pairs
   // still match.
+  // Re-recorded at the preset Early cap + law shrink (2026-12-11, user
+  // directives "yes do 15% and also audio modes ones to make sure they arent
+  // too high" -> "given the new shrinkage the preset early cap can probably
+  // be moved to 20 percent" and "just shrink it now, I want early to be a
+  // more finetuning control anyway"): ALL SIX rows render the default mode 5
+  // (design early now 0.20, default field 0.22 off the fixed point), so all
+  // six move by design -- vint24k-44k1 0xa5bbeceacd194ebe ->
+  // 0x0a1c0978d96d19b4, vint24k-48k 0x0c71c5dd1c72b8e3 ->
+  // 0x89964ac0e82348f3, vint24k-88k2 0x12b5948911cb40d5 ->
+  // 0xd556d26c801f6774, vint24k-96k 0x13bd486e9a0d2b63 ->
+  // 0x7e287dfef62c2365, vint-vint1-48k 0x32afe7844b0ec643 ->
+  // 0x4a0c4937254f1ad0, vint-vint1-96k 0x2ba27b0534de147d ->
+  // 0xea4b044fe0770e56. The cross-check pairs still match (vint24k-48k ==
+  // the freeze pin's v8, vint-vint1-48k == v2).
   struct Case {
     const char* name;
     double rate;
@@ -5179,12 +5285,12 @@ TEST(RackReverb, VintagePathDigestBitIdentity) {
     uint64_t hash;
   };
   const Case cases[] = {
-      {"vint24k-44k1", 44100.0, tweak24k, 0xa5bbeceacd194ebeull},
-      {"vint24k-48k", 48000.0, tweak24k, 0xc71c5dd1c72b8e3ull},
-      {"vint24k-88k2", 88200.0, tweak24k, 0x12b5948911cb40d5ull},
-      {"vint24k-96k", 96000.0, tweak24k, 0x13bd486e9a0d2b63ull},
-      {"vint-vint1-48k", 48000.0, tweakVint, 0x32afe7844b0ec643ull},
-      {"vint-vint1-96k", 96000.0, tweakVint, 0x2ba27b0534de147dull},
+      {"vint24k-44k1", 44100.0, tweak24k, 0x0a1c0978d96d19b4ull},
+      {"vint24k-48k", 48000.0, tweak24k, 0x89964ac0e82348f3ull},
+      {"vint24k-88k2", 88200.0, tweak24k, 0xd556d26c801f6774ull},
+      {"vint24k-96k", 96000.0, tweak24k, 0x7e287dfef62c2365ull},
+      {"vint-vint1-48k", 48000.0, tweakVint, 0x4a0c4937254f1ad0ull},
+      {"vint-vint1-96k", 96000.0, tweakVint, 0xea4b044fe0770e56ull},
   };
   for (const Case& c : cases) {
     const DigestResult r = renderDigestVariant(c.rate, false, c.tweak);
