@@ -1412,7 +1412,7 @@ struct ChainBlock {
   double springPitch = 0.5;       // 0..1 -> -32..+32 semitones (0.5 = 0)
   double springCoils = 0.167;     // 0..1 -> 1..7 coils (0.167 = 2)
   double springStages = 0.12;     // 0..1 -> 1..256 dispersion stages
-  double springModRate = 0.05;    // 0..1 -> 0..100 Hz
+  double springModRate = 0.0;     // 0..1 -> 0..100 Hz (default 0% = LFO off)
   double springModDepth = 0.4;    // 0..1 -> fraction of base delay
   double springWidth = 0.5;       // 0..1 -> M/S width (0.5 = unity)
   int springReverbMode = 0;       // 0 = Standard, 1 = Tape

@@ -1099,7 +1099,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.springPitch = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springPitch", 0.5)));
       block.springCoils = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springCoils", 0.167)));
       block.springStages = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springStages", 0.12)));
-      block.springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModRate", 0.05)));
+      block.springModRate = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModRate", 0.0)));
       block.springModDepth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springModDepth", 0.4)));
       block.springWidth = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springWidth", 0.5)));
       block.springReverbMode = juce::jlimit(0, SpringReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("springReverbMode", 0)));

@@ -481,7 +481,7 @@ struct ChainItem {
   double springPitch = 0.5;
   double springCoils = 0.167;
   double springStages = 0.12;
-  double springModRate = 0.05;
+  double springModRate = 0.0;
   double springModDepth = 0.4;
   double springWidth = 0.5;
   int springReverbMode = 0;      // 0 = Standard, 1 = Tape (SpringReverb::kNumModes)

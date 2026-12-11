@@ -1985,7 +1985,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double springSize = 0.5, springResonance = 0.65, springDamping = 0.4;
     double springCoupling = 0.2, springSpread = 0.2, springPitch = 0.5;
     double springCoils = 0.167, springStages = 0.12;
-    double springModRate = 0.05, springModDepth = 0.4;
+    double springModRate = 0.0, springModDepth = 0.4;
     double springWidth = 0.5;
     int springReverbMode = 0;
 

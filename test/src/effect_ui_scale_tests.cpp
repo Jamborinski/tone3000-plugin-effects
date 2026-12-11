@@ -499,6 +499,17 @@ TEST(ChainRoundTrip, SpringKnobsWrittenViaUiScaleSurviveResync) {
     }
 }
 
+// A freshly inserted SpringReverb block must default ModRate to 0% (LFO off):
+// the user-facing requirement is a still spring tank until the knob is moved.
+TEST(ChainRoundTrip, SpringModRateDefaultsToZeroOnInsert) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::SpringReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "springModRate"), 0.0));
+}
+
 // Ocean Reverb's ten 0..1 knobs must round-trip through the UI scale
 // unchanged. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
 // sweep.)
