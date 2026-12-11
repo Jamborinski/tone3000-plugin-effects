@@ -70,6 +70,7 @@ target_sources(DspTests PRIVATE
     src/reverb_mix_parity_tests.cpp
     src/chain_load_param_restore_tests.cpp
     src/spring_reverb_effect_tests.cpp
+    src/spring_reverb_bx15_probe.cpp
     src/ocean_reverb_effect_tests.cpp
     src/fet_compressor_effect_tests.cpp
     src/spring_conv_compare.cpp

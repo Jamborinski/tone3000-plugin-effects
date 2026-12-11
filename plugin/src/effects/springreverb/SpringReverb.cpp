@@ -7,11 +7,82 @@
 namespace fw = t3k::fastwave;
 namespace spm = t3k::spring;
 
+namespace {
+
+//------------------------------------------------------------------------
+// Character-pass constants (SpringReverb-local). Deliberately NOT in
+// SpringTankMath.h: its constants are bit-identity-gated for RackReverb's
+// SpringStage, which must not change. Ground truth: the measured BX15 beds
+// (research/ir-refs/Springs/NEVO - AKG BX15/, 23 wavs; probe:
+// test/src/spring_reverb_bx15_probe.cpp) -- 125 Hz / 500 Hz humps, 250 Hz
+// notch, -34 dB @ 4 kHz roll-off, sustained 17-27 dB crest.
+//------------------------------------------------------------------------
+
+// Size-scaled density comb (item 1): the smear delay is a fraction of the
+// coil's own (rate- and pitch-scaled) delay length instead of the fixed
+// 223/307-sample recipe defaults, so the spectral smear scales with Size.
+// A/B alternation per coil keeps the two coil groups decorrelated.
+constexpr double kDensityFracCoilA = 0.10;  // even coils
+constexpr double kDensityFracCoilB = 0.14;  // odd coils
+
+// Multi-band loop damping (item 2): one-pole crossover frequencies and the
+// per-band damping law. Low band stays open (the tank's bloom); mid loses
+// damping*0.5; high loses (1-damping)^2 per pass (damping=0.99 -> ~-80 dB
+// at the top by 4 kHz; damping=0 -> full range, passthrough).
+constexpr double kCrossLowHz = 350.0;
+constexpr double kCrossMidHz = 2500.0;
+
+// Level envelope follower (item 5): ~5 ms attack / ~75 ms release one-poles;
+// the envelope adds up to kEnvDampScale of damping at full level and scales
+// the even-order (asymmetric) saturation term.
+constexpr double kEnvAttackSec = 0.005;
+constexpr double kEnvReleaseSec = 0.075;
+constexpr double kEnvDampScale = 0.35;
+constexpr double kAsymAmount = 0.08;      // max even-order term at env=1
+constexpr double kAsymDcTauSec = 0.5;     // the even term's DC-estimate time constant
+
+// LF boom resonator (item 3): shared state-variable bandpass. FIXED at
+// 125 Hz (not size-scaled): the beds' hump sits at 125 Hz in every one of
+// the 23 recordings -- the boom is a transducer/tank property, not a
+// delay-length property -- and a fixed f0 keeps the resonator's coefficients
+// constant across Size glides. kBoomAmount is the normalized peak gain
+// (the SVF bandpass peak is Q, so the output is scaled by kBoomAmount/Q).
+constexpr double kBoomHz = 125.0;
+constexpr double kBoomQ = 30.0;
+constexpr double kBoomAmount = 1.0;
+
+// Ting / splash path (item 4): per-coil normalized SVF bandpass fed from the
+// PRE-diffusion tap (post-comb, pre-cascade), so the ting survives any stage
+// count. Its own decay loop runs at kSplashFbScale * feedback (0.3-0.5x the
+// main feedback, as specced); the BP peak is normalized by invQ so the loop
+// gain stays <= kSplashFbScale * kResonanceScale < 1 (unconditionally stable).
+// kSplashAmount scales the ting summed into the coil output AFTER the tank
+// saturation (outside the feedback loop -- a Q-peak bandpass inside the loop
+// would run away at feedback ~1).
+constexpr double kSplashHz = 3000.0;
+constexpr double kSplashQ = 8.0;
+constexpr double kSplashFbScale = 0.4;
+constexpr double kSplashAmount = 0.2;
+
+}  // namespace
+
 //==============================================================================
 // SpringLine
 //==============================================================================
 void SpringReverb::SpringLine::prepare(double sampleRate, int maxDelay,
                                        int maxDensity) {
+  // Rate-dependent character-pass coefficients (computed once; a same-rate
+  // re-prepare reproduces them identically). The one-pole crossover
+  // coefficients use alpha = 1 - exp(-2*pi*f/sr); the SVF uses g =
+  // tan(pi*f/sr), which is the bilinear-consistent warping of the analog
+  // prototype (rate-invariant corner).
+  crossLowCoef = static_cast<float>(1.0 - std::exp(-2.0 * M_PI * kCrossLowHz / sampleRate));
+  crossMidCoef = static_cast<float>(1.0 - std::exp(-2.0 * M_PI * kCrossMidHz / sampleRate));
+  splashG = static_cast<float>(std::tan(M_PI * kSplashHz / sampleRate));  splashK = static_cast<float>(1.0 / kSplashQ);
+  splashInvQ = static_cast<float>(1.0 / kSplashQ);
+  asymDcCoef = static_cast<float>(1.0 - std::exp(-1.0 / (kAsymDcTauSec * sampleRate)));
+  densityCap = maxDensity;
+
   // Audit fix 11: no hardcoded maximumBlockSize -- the JUCE fork's
   // DelayLine::prepare (juce_DelayLine.cpp) only reads numChannels and
   // sampleRate, so a stale 1024 would be a latent overrun if it ever started
@@ -45,9 +116,14 @@ void SpringReverb::SpringLine::clearSignalState() {
   // The seeded phase offset survives: a reset returns the LFO to its
   // per-coil decorrelated start, not to a lockstep zero (audit fix 5).
   lfoPhase = static_cast<double>(lfoPhaseOffset);
-  dampingMem = 0.0f;
   hpMem = 0.0f;
   lastOut = 0.0f;
+  crossLowMem = 0.0f;
+  crossMidMem = 0.0f;
+  splashLow = 0.0f;
+  splashBand = 0.0f;
+  splashRing = 0.0f;
+  asymDcMem = 0.0f;
   for (auto& a : allpasses)
     a.mem = 0.0f;
 }
@@ -58,7 +134,8 @@ void SpringReverb::SpringLine::reset() {
 }
 
 float SpringReverb::SpringLine::process(float in, float feedback,
-                                        float lfoIncrement, float glideCoef) {
+                                        float lfoIncrement, float glideCoef,
+                                        float env) {
   // Audit fix 7: a non-finite host sample must not poison the feedback loop
   // permanently -- treat it as 0 and clear this line's state so the tank
   // recovers instead of ringing NaN forever.
@@ -73,6 +150,7 @@ float SpringReverb::SpringLine::process(float in, float feedback,
   // fade). ---
   glideDelay += glideCoef * (targetDelay - glideDelay);
   glideDepth += glideCoef * (targetDepth - glideDepth);
+  glideDensity += glideCoef * (targetDensity - glideDensity);
 
   // --- LFO (branch-free wrap) ---
   // lfoIncrement is cycles-per-sample (lfoRate Hz / sample rate), precomputed
@@ -105,28 +183,67 @@ float SpringReverb::SpringLine::process(float in, float feedback,
   // --- Density comb (pre-diffusion smear) ---
   // (The fixed smear coefficient is the shared tank constant
   // t3k::spring::kDensitySmearCoef, shared with RackReverb's SpringStage.)
+  // Character pass (item 1): the comb delay is a fraction of this coil's own
+  // delay length (set in setParams), glided here so a Size step moves the
+  // smear read point smoothly instead of jumping it.
   constexpr float densityB1 = static_cast<float>(spm::kDensitySmearCoef);
-  const float delayOut = densityDelay.popSample(0);
+  const float densDelay =
+      juce::jlimit(1.0f, static_cast<float>(densityCap - 1), glideDensity);
+  const float delayOut = densityDelay.popSample(0, densDelay);
   const float y = out + densityB1 * delayOut;
   densityDelay.pushSample(0, y);
   out = delayOut - densityB1 * y;
+
+  // --- Ting / splash tap (character pass, item 4) ---
+  // Pre-diffusion band (post-comb, PRE-cascade): a normalized SVF bandpass
+  // with its own short decay loop (splashFb = kSplashFbScale * feedback), so
+  // the metallic ting survives at any stage count. Added to the output AFTER
+  // the saturation below -- outside the feedback loop, where the loop gain is
+  // bounded by splashFb < 1 and cannot run away.
+  {
+    const float svDrive = out + splashFb * splashRing;
+    const float sv3 = svDrive - splashLow - splashK * splashBand;
+    const float sv1 = splashBand + splashG * sv3;
+    const float sv2 = splashLow + splashG * sv1;
+    splashBand = sv1;
+    splashLow = sv2;
+    splashRing = sv1 * splashInvQ;  // normalized: the BP peak gain is ~1
+  }
 
   // --- Allpass dispersion chain ---
   for (int i = 0; i < numStages; ++i)
     out = allpasses[static_cast<size_t>(i)].process(
         out, coeffs[static_cast<size_t>(i)]);
 
-  // --- Damping (one-pole low-pass) ---
-  dampingMem += dampingCoeff * (out - dampingMem);
-  out = dampingMem;
+  // --- Multi-band loop damping (character pass, item 2) ---
+  // Two one-pole crossovers (kCrossLowHz / kCrossMidHz) split the dispersed
+  // signal; the bands recombine with the damping law: low open (the tank's
+  // bloom), mid = 1 - damping*0.5, high = (1-damping)^2. The level envelope
+  // (item 5a) adds up to kEnvDampScale of damping on hard attacks; the sum
+  // low + mid + high == out exactly, and at damping = 0 all gains are 1.
+  const float damp = juce::jmin(static_cast<float>(spm::kDampingCeiling),
+                                baseDamping + static_cast<float>(kEnvDampScale) * env);
+  const float dc = 1.0f - damp;
+  crossLowMem += crossLowCoef * (out - crossLowMem);
+  crossMidMem += crossMidCoef * (out - crossMidMem);
+  const float lowBand = crossLowMem;
+  const float midBand = crossMidMem - crossLowMem;
+  const float highBand = out - crossMidMem;
+  out = lowBand + (0.5f + 0.5f * dc) * midBand + (dc * dc) * highBand;
 
-  // --- Soft saturation (the spring's metallic drive) ---
+  // --- Soft saturation + level-dependent asymmetry (character pass, item 5b) ---
   // (tanhSat: FastWaveTables.h table tanh, max abs error 1.5e-6 vs std::tanh
-  // over [-8,8], clamped tails.)
-  out = fw::tanhSat(out * static_cast<float>(spm::kTankDriveAmount));
+  // over [-8,8], clamped tails.) At high envelope an even-order term (sat^2)
+  // bends the curve asymmetric -- the metallic "bite" of a hard-struck tank;
+  // its slow DC estimate is subtracted so the asymmetry never leaves an offset.
+  // Symmetric (the stock tanh) at env = 0.
+  const float sat = fw::tanhSat(out * static_cast<float>(spm::kTankDriveAmount));
+  const float even = (static_cast<float>(kAsymAmount) * env) * sat * sat;
+  asymDcMem += asymDcCoef * (even - asymDcMem);
+  out = sat + even - asymDcMem;
 
-  lastOut = out;
-  return out;
+  lastOut = out;  // the feedback loop sees the tank proper (no ting)
+  return out + static_cast<float>(kSplashAmount) * splashRing;
 }
 
 //==============================================================================
@@ -139,6 +256,17 @@ const char* SpringReverb::modeName(int mode) {
 
 void SpringReverb::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
+
+  // Character pass (items 3/5): the boom resonator's rate-dependent SVF
+  // coefficients (g = tan(pi*f/sr), rate-invariant corner) and a zeroed
+  // resonator/envelope state -- a re-prepare restarts the tank, so its
+  // shared drive-side state must restart with it.
+  boomG = static_cast<float>(std::tan(M_PI * kBoomHz / sampleRate_));
+  boomK = static_cast<float>(1.0 / kBoomQ);
+  boomScale = static_cast<float>(kBoomAmount / kBoomQ);
+  boomLow = 0.0f;
+  boomBand = 0.0f;
+  envMem = 0.0f;
 
   // Audit fix 1: the sample-count constants are specified at 48 kHz; the
   // chain prepares at 48000 x oversampleFactor (Processor.cpp), so scale the
@@ -168,6 +296,9 @@ void SpringReverb::prepare(double sampleRate) {
 void SpringReverb::reset() {
   for (auto& s : springs_)
     s.reset();
+  boomLow = 0.0f;
+  boomBand = 0.0f;
+  envMem = 0.0f;
 }
 
 void SpringReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -247,9 +378,11 @@ void SpringReverb::setParams(const Params& p) {
   // Per-coil level normalization (keep the sum in range as coils are added).
   normFactor_ = static_cast<float>(spm::coilNormFactor<double>(activeCoils_));
 
-  // The density comb delay is fixed at the original's defaults (specified at
-  // 48 kHz, scaled by rate per audit fix 1), scaled by pitch (deeper pitch =
-  // longer smear), alternating A/B per coil.
+  // The density comb delay is NOT the original's fixed default: it is a
+  // fraction of each coil's own target delay -- 0.10 on even coils, 0.14 on
+  // odd (kDensityFracCoilA/B below) -- clamped to the density capacity.
+  // Since targetDelay is rate- and pitch-scaled and spread-fanned, the smear
+  // follows the tank length (deeper pitch = longer smear).
   const int safeCoils = juce::jmin(activeCoils_, SpringReverb::kMaxCoils);
   const float effectiveDamping = static_cast<float>(
       spm::effectiveDamping(params_.damping,
@@ -259,7 +392,8 @@ void SpringReverb::setParams(const Params& p) {
     auto& s = springs_[static_cast<size_t>(c)];
 
     s.numStages = stages_;
-    s.dampingCoeff = 1.0f - effectiveDamping;
+    s.baseDamping = effectiveDamping;
+    s.splashFb = static_cast<float>(kSplashFbScale) * feedback_;
 
     // Spread: the coil lengths fan out around the base length.
     const float spreadFactor =
@@ -276,11 +410,18 @@ void SpringReverb::setParams(const Params& p) {
         static_cast<double>(s.targetDelay), static_cast<double>(cap),
         baseDelay_ * pitchScale_ * 1.5 + rateScale));
 
-    // Density comb delay (A/B alternating per coil), pitch-scaled, at this
-    // rate (audit fix 1).
-    const double baseDens = (c % 2) ? spm::kDensityCoilB : spm::kDensityCoilA;
-    s.densityDelay.setDelay(static_cast<float>(spm::densityDelaySamples(
-        baseDens, rateScale, pitchScale_, densityCapacity_ - 1)));
+    // Density comb delay (character pass, item 1): a fraction of this coil's
+    // own (rate- and pitch-scaled, spread-fanned, capacity-clamped) delay
+    // length, A/B alternating per coil, clamped to the allocated density
+    // capacity. Glided per-sample in process() (Size steps cannot jump it).
+    const double densFrac = (c % 2) ? kDensityFracCoilB : kDensityFracCoilA;
+    s.targetDensity = static_cast<float>(juce::jlimit(
+        1.0, static_cast<double>(densityCapacity_ - 1),
+        densFrac * static_cast<double>(s.targetDelay)));
+    // No densityDelay.setDelay() here: the comb is read with an explicit
+    // per-sample delay in SpringLine::process() (the glided densDelay), so
+    // the line's stored delay is never consulted -- and writing it here would
+    // be a message-thread poke into the DelayLine internals for no effect.
 
     // Cache this coil's dispersion coefficients (its randomized allpass curve).
     for (int i = 0; i < SpringReverb::kMaxStages; ++i)
@@ -298,6 +439,7 @@ void SpringReverb::snapGlideTargets() {
   for (auto& s : springs_) {
     s.glideDelay = s.targetDelay;
     s.glideDepth = s.targetDepth;
+    s.glideDensity = s.targetDensity;
   }
   fbGlide_ = feedback_;
   glidePrimed_ = true;
@@ -354,10 +496,18 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   const int numSamples = buffer.getNumSamples();
   const int safeCoils = juce::jmin(activeCoils_, SpringReverb::kMaxCoils);
   const bool isStereo = numChannels > 1;
-  // In a mono buffer (stereo-chain lane) the two coil groups still split by
-  // the lane hint so the two lanes stay wide; in a 2-channel buffer the split
-  // is the usual L/R.
+  // In a mono buffer (stereo-chain lane) this lane renders ONLY its own coil
+  // group (lane 0 -> even coils, lane 1 -> odd -- the documented setLane
+  // contract), so the two lanes stay wide; every coil still runs to keep the
+  // cross-coupling ring intact, only the sum is split. In a 2-channel buffer
+  // the split is the usual L/R (even -> L, odd -> R) and the lane hint is
+  // inert.
   const bool stereoOut = isStereo;
+  // Reviewer P2-iii: with a single coil, lane 1's group {(c%2)==1} is empty
+  // and the lane would render pure silence in a mono buffer. When the lane's
+  // group is empty (only possible at safeCoils < 2), fall back to summing
+  // ALL active coils for that lane instead.
+  const bool laneGroupEmpty = (lane_ > 0) && (safeCoils < 2);
 
   auto* outL = buffer.getWritePointer(0);
   auto* outR = (numChannels > 1) ? buffer.getWritePointer(1) : nullptr;
@@ -375,10 +525,21 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   // The LFO increment (cycles/sample) is rate-invariant per block; the
   // per-coil detune rides on top inside the line (audit fix 5).
   const float lfoInc = lfoRate_ / static_cast<float>(sampleRate_);
-  // Width: an M/S reshape of the wet stereo sum (same law as RetroReverb):
-  // g = 2*width, so 0.5 = unity (g = 1, bit-identical), 0 = mono (g = 0),
-  // 1 = extended (g = 2). Mono buffers have no side component: no-op there.
-  const float wg = static_cast<float>(params_.width * 2.0);
+  // Character pass (item 5): the level envelope's attack/release one-pole
+  // coefficients, computed once per block.
+  const float envAttack =
+      static_cast<float>(1.0 - std::exp(-1.0 / (kEnvAttackSec * sampleRate_)));
+  const float envRelease =
+      static_cast<float>(1.0 - std::exp(-1.0 / (kEnvReleaseSec * sampleRate_)));
+  // Width: an M/S reshape of the wet stereo sum. Character-pass law (item
+  // 9a): g = 2*width up to unity at width=0.5 (bit-identical passthrough),
+  // then g = 1 + (width - 0.5) beyond -- so width=1 extends to g=1.5 instead
+  // of the old g=2 (the old top end over-extended the side and pulled the
+  // tank out of the mono-compatible range). 0 = mono, 0.5 = unity, 1 = 1.5x.
+  // Mono buffers have no side component: no-op there.
+  const float wg = static_cast<float>(
+      params_.width <= 0.5 ? params_.width * 2.0
+                           : 1.0 + (params_.width - 0.5));
   constexpr float kInputDrive = static_cast<float>(spm::kInputDrive);  // the tank drive (the original's 0.5*1.5)
 
   for (int i = 0; i < numSamples; ++i) {
@@ -387,7 +548,31 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
 
     const float inL = outL[i];
     const float inR = outR ? outR[i] : inL;
-    const float driveIn = fw::tanhSat((inL + inR) * kInputDrive);
+    // Audit fix 7 at the engine gate: a non-finite host sample is treated as
+    // silence HERE, so the poison can never reach the boom resonator or the
+    // envelope follower (their state would latch NaN and never recover). The
+    // per-line guard inside SpringLine::process stays for direct calls.
+    float midSum = inL + inR;
+    if (!std::isfinite(midSum))
+      midSum = 0.0f;
+    const float driveIn = fw::tanhSat(midSum * kInputDrive);
+
+    // LF boom resonator (character pass, item 3): ONE shared SVF bandpass on
+    // the mid drive (fixed 125 Hz -- the beds' hump), added into every coil's
+    // input PRE-loop: the hard-attack low bloom that feeds the tank instead
+    // of sitting on top of it.
+    const float bv3 = driveIn - boomLow - boomK * boomBand;
+    const float bv1 = boomBand + boomG * bv3;
+    const float bv2 = boomLow + boomG * bv1;
+    boomBand = bv1;
+    boomLow = bv2;
+    const float boom = bv1 * boomScale;
+
+    // Level envelope (character pass, item 5): peak follower of |driveIn|,
+    // ~5 ms attack / ~75 ms release. Smoothed by construction, so the
+    // per-sample damping / saturation modulation it drives cannot zipper.
+    const float level = std::fabs(driveIn);
+    envMem += (level > envMem ? envAttack : envRelease) * (level - envMem);
 
     float sumL = 0.0f;
     float sumR = 0.0f;
@@ -396,16 +581,20 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
       auto& spring = springs_[static_cast<size_t>(c)];
       const int prevIdx = (c == 0) ? (safeCoils - 1) : (c - 1);
       const float coupled =
-          driveIn + springs_[static_cast<size_t>(prevIdx)].lastOut * xc;
-      const float out = spring.process(coupled, fb, lfoInc, glideCoef);
+          driveIn + boom + springs_[static_cast<size_t>(prevIdx)].lastOut * xc;
+      const float out =
+          spring.process(coupled, fb, lfoInc, glideCoef, envMem);
 
       if (stereoOut) {
         if (c % 2)
           sumR += out;
         else
           sumL += out;
-      } else {
-        // Mono buffer: sum all coils into the single channel.
+      } else if (laneGroupEmpty || (c % 2) == lane_) {
+        // Mono buffer (stereo-chain lane): this lane sums only its own coil
+        // group (item 9b), matching the stereo path's per-channel level.
+        // P2-iii fallback: when the lane's group is empty (single coil, lane
+        // 1), every coil feeds the lane so it still renders.
         sumL += out;
       }
     }

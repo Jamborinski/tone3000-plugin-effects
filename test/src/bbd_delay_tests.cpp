@@ -2016,8 +2016,9 @@ TEST(BbdDelayTest, GrainIsBypassAtZero) {
 // the processor now stamps it on every block in the chain
 // (Processor::stampSpreadLane). In stereo-chain mode each lane runs its own
 // 1-ch instance of the block, so a lane-sensitive engine produces genuinely
-// different L/R outputs. Spring (lane-flipped xcouple) and Studio (side-
-// dependent tap offset) are lane-sensitive in 1-ch mode; Ocean's lane flip
+// different L/R outputs. Spring (coil-group split + lane-flipped xcouple)
+// and Studio (side-dependent tap offset) are lane-sensitive in 1-ch mode;
+// Ocean's lane flip
 // is a 2-ch PAN mechanism (panDir flips the per-pair pan gains; in 1-ch the
 // L gains of each line pair sum to 1.0 independent of panDir, and panWidth
 // = spread·bloom), so it is inert in 1-ch BY DESIGN -- its flip is verified
@@ -2077,12 +2078,17 @@ TEST(BbdDelayTest, SpreadLaneEffectsProduceLNeR) {
         return std::make_pair(std::move(outL), std::move(outR));
       };
 
-  // Spring: the lane hint flips the coil cross-coupling sign
-  // (SpringReverb.cpp: xc = xCouple_·(lane_ ? −1 : +1)). The coil dispersion
+  // Spring: in a 1-ch buffer the lane hint selects the coil group the lane
+  // RENDERS (SpringReverb.cpp: lane 0 -> even coils, lane 1 -> odd coils --
+  // character-pass item 9b) and flips the coil cross-coupling sign
+  // (xc = xCouple_·(lane_ ? −1 : +1)). The coil dispersion
   // curves are RANDOMIZED per instance (randomizeSprings; reseedSprings()
   // makes it deterministic), so the lane mechanism is proven at engine level
-  // with a shared seed: same seed + coupling=0 -> identical lanes; same seed
-  // + coupling>0 -> the xc sign flip splits the lanes. The full-processor
+  // with a shared seed: same seed -> the two lanes render DISJOINT coil
+  // groups, so they differ even at coupling=0 (re-recorded at character-pass
+  // item 9b: the old control asserted bit-identical lanes at coupling=0 --
+  // that encoded the pre-9b behaviour, where the lane hint only flipped the
+  // xcouple sign and the mono sum ignored it). The full-processor
   // check below proves the stamp reaches both 1-ch lane blocks in the chain.
   {
     auto runSpring = [&](int lane, double coupling, uint32_t seed) {
@@ -2112,9 +2118,10 @@ TEST(BbdDelayTest, SpreadLaneEffectsProduceLNeR) {
         lrRms(runSpring(0, 0.2, 0xBEEFu), runSpring(1, 0.2, 0xBEEFu), 0, kToneLen);
     std::cout << "  [spread-lane] spring engine (seeded): coupling=0 lane diff = " << dc
               << ", coupling=0.2 lane diff = " << d << std::endl;
-    EXPECT_LT(dc, 1e-9)
-        << "spring engine control: same seed + coupling=0 must give identical lanes";
-    EXPECT_GT(d, 1e-3) << "spring engine: the lane-flipped xcouple must split the lanes";
+    EXPECT_GT(dc, 1e-3)
+        << "spring engine control: same seed + coupling=0 must give DIFFERENT "
+           "lanes (the coil-group split -- item 9b -- is lane-sensitive on its own)";
+    EXPECT_GT(d, 1e-3) << "spring engine: coupling=0.2 must split the lanes";
     // Full-processor wiring: the stamped lanes must not be identical.
     const auto o = renderBothLanes(EffectKind::SpringReverb,
                                    {std::make_pair(std::string("springWidth"), 1.0)});

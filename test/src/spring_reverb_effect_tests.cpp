@@ -249,11 +249,13 @@ TEST(SpringReverbTest, TailIsAudible) {
   EXPECT_LT(washPeak, 100.0f);
 }
 
-// Width: an M/S reshape of the wet stereo sum (same law as RetroReverb):
-// g = 2*width, so 0.5 = unity (bit-identical), 0 = mono, 1 = extended.
-// Render the same input at width=0.5 (unity) and verify the mono/extended
-// runs are the exact M/S transforms of it: width=0 gives L=R=(L0+R0)/2;
-// width=1 doubles the side: L'=(3L0-R0)/2, R'=(L0-3R0)/2.
+// Width: an M/S reshape of the wet stereo sum. Character-pass law (item 9a):
+// g = 2*width up to unity at width=0.5 (bit-identical passthrough), then
+// g = 1 + (width - 0.5) beyond -- 0 = mono, 0.5 = unity, 1 = 1.5x extended
+// (the old g=2 law over-extended the top end). Render the same input at
+// width=0.5 (unity) and verify the other runs are the exact M/S transforms
+// of it: width=0 gives L=R=(L0+R0)/2; width=0.25 halves the side
+// (L=M+0.5*S); width=1 gives g=1.5 (L=M+1.5*S).
 TEST(SpringReverbTest, WidthIsMSReshape) {
   auto renderStereo = [](double width) {
     SpringReverb d;
@@ -286,17 +288,135 @@ TEST(SpringReverbTest, WidthIsMSReshape) {
 
   const auto unity = renderStereo(0.5);
   const auto mono = renderStereo(0.0);
+  const auto quarter = renderStereo(0.25);
   const auto wide = renderStereo(1.0);
   ASSERT_EQ(unity.first.size(), mono.first.size());
+  ASSERT_EQ(unity.first.size(), quarter.first.size());
   ASSERT_EQ(unity.first.size(), wide.first.size());
   for (size_t i = 0; i < unity.first.size(); ++i) {
     const float l0 = unity.first[i], r0 = unity.second[i];
     const float mid = 0.5f * (l0 + r0);
-    EXPECT_NEAR(mono.first[i], mid, 1e-6f) << "mono L i=" << i;
-    EXPECT_NEAR(mono.second[i], mid, 1e-6f) << "mono R i=" << i;
-    EXPECT_NEAR(wide.first[i], 0.5f * (3.0f * l0 - r0), 1e-5f) << "wide L i=" << i;
-    EXPECT_NEAR(wide.second[i], 0.5f * (3.0f * r0 - l0), 1e-5f) << "wide R i=" << i;
+    const float side = 0.5f * (l0 - r0);
+    EXPECT_NEAR(mono.first[i], mid + 0.0f * side, 1e-6f) << "mono L i=" << i;
+    EXPECT_NEAR(mono.second[i], mid - 0.0f * side, 1e-6f) << "mono R i=" << i;
+    // width=0.25 -> g=0.5: the side is halved (pins the lower piecewise leg).
+    EXPECT_NEAR(quarter.first[i], mid + 0.5f * side, 1e-5f) << "quarter L i=" << i;
+    EXPECT_NEAR(quarter.second[i], mid - 0.5f * side, 1e-5f) << "quarter R i=" << i;
+    // width=1.0 -> g=1.5 (NOT the old g=2): L = M + 1.5*S = (5*L0-R0)/4.
+    EXPECT_NEAR(wide.first[i], mid + 1.5f * side, 1e-5f) << "wide L i=" << i;
+    EXPECT_NEAR(wide.second[i], mid - 1.5f * side, 1e-5f) << "wide R i=" << i;
   }
+}
+
+// Lane coil assignment (item 9b): in a 1-channel (stereo-chain lane) buffer
+// the lane hint must select the coil group the lane RENDERS -- lane 0 the
+// even coils, lane 1 the odd coils -- so two identically-seeded lanes fed
+// the same mono signal produce meaningfully different outputs. (Pre-fix both
+// lanes summed ALL coils; with coupling=0 they were bit-identical, which is
+// exactly what this test pins: the diff must be large.)
+TEST(SpringReverbTest, MonoLaneSplitsCoilGroups) {
+  auto renderMonoLane = [](int lane) {
+    SpringReverb d;
+    d.prepare(kFs);
+    d.reseedSprings(0x5eed1234u);  // identical tanks across the two lanes
+    d.setLane(lane);
+    SpringReverb::Params p;
+    p.coils = 0.5;      // 4 coils: lane 0 renders {0,2}, lane 1 renders {1,3}
+    p.size = 0.6;
+    p.resonance = 0.8;
+    p.damping = 0.3;
+    p.coupling = 0.0;   // NO coupling: pre-fix the lanes differ by nothing
+    p.modDepth = 0.0;   // no LFO to confound the comparison
+    d.setParams(p);
+
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+    juce::AudioBuffer<float> buf(1, 1024);
+    std::vector<float> out;
+    out.reserve(in.size());
+    for (size_t off = 0; off < in.size(); off += 1024) {
+      const int n = static_cast<int>(std::min<size_t>(1024, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i)
+        buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+      d.process(buf);
+      for (int i = 0; i < n; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    return out;
+  };
+
+  const std::vector<float> a = renderMonoLane(0);
+  const std::vector<float> b = renderMonoLane(1);
+  ASSERT_EQ(a.size(), b.size());
+  // Both lanes must ring (each owns a non-empty coil group).
+  EXPECT_GT(peak(a), 1e-3f) << "lane 0 must render its coil group";
+  EXPECT_GT(peak(b), 1e-3f) << "lane 1 must render its coil group";
+  // ...and the two groups must differ meaningfully (disjoint coils with
+  // independent randomized coefficients -> near-uncorrelated sums).
+  double diff = 0.0, energyA = 0.0;
+  for (size_t i = 0; i < a.size(); ++i) {
+    const double dAB = static_cast<double>(a[i] - b[i]);
+    diff += dAB * dAB;
+    energyA += static_cast<double>(a[i]) * a[i];
+  }
+  const double rmsDiff = std::sqrt(diff / static_cast<double>(a.size()));
+  const double rmsA = std::sqrt(energyA / static_cast<double>(a.size()));
+  EXPECT_GT(rmsDiff, 0.5 * rmsA)
+      << "the two mono lanes must render DIFFERENT coil groups (rmsDiff="
+      << rmsDiff << " rmsA=" << rmsA << ")";
+  for (float s : a)
+    EXPECT_TRUE(std::isfinite(s));
+  for (float s : b)
+    EXPECT_TRUE(std::isfinite(s));
+}
+
+// Reviewer P2-iii: with ONE coil, lane 1's group {(c%2)==1} is empty; both
+// mono lanes must fall back to summing that coil -- equal, audible, finite.
+TEST(SpringReverbTest, MonoLaneSingleCoilFallsBackToAllCoils) {
+  auto renderMonoLane = [](int lane) {
+    SpringReverb d;
+    d.prepare(kFs);
+    d.reseedSprings(0x5eed1234u);  // identical tanks across the two lanes
+    d.setLane(lane);
+    SpringReverb::Params p;
+    p.coils = 0.0;      // 1 coil: lane 1's group would be empty (P2-iii)
+    p.size = 0.6;
+    p.resonance = 0.8;
+    p.damping = 0.3;
+    p.coupling = 0.0;   // no cross-couple: the lanes must match exactly
+    p.modDepth = 0.0;   // no LFO to confound the comparison
+    d.setParams(p);
+
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+    juce::AudioBuffer<float> buf(1, 1024);
+    std::vector<float> out;
+    out.reserve(in.size());
+    for (size_t off = 0; off < in.size(); off += 1024) {
+      const int n = static_cast<int>(std::min<size_t>(1024, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i)
+        buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+      d.process(buf);
+      for (int i = 0; i < n; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    return out;
+  };
+
+  const std::vector<float> a = renderMonoLane(0);
+  const std::vector<float> b = renderMonoLane(1);
+  ASSERT_EQ(a.size(), b.size());
+  // Both lanes must ring (the empty-group lane falls back to all coils).
+  EXPECT_GT(peak(a), 1e-3f) << "lane 0 must render the single coil";
+  EXPECT_GT(peak(b), 1e-3f) << "lane 1 must fall back to the single coil";
+  // Same tank + coupling 0 -> the fallback renders are bit-identical.
+  for (size_t i = 0; i < a.size(); ++i)
+    EXPECT_EQ(a[i], b[i])
+        << "single-coil fallback must render BOTH lanes identically";
+  for (float s : a)
+    EXPECT_TRUE(std::isfinite(s));
+  for (float s : b)
+    EXPECT_TRUE(std::isfinite(s));
 }
 
 // Higher resonance = more feedback = a louder, longer tail.
@@ -624,11 +744,19 @@ TEST(SpringReverbTest, SizeStepIsSmoothed) {
 // immediately; returning to Standard must not burst their stale tails.
 // Control: the same tank without the Tape detour keeps all 7 coils' tails, so
 // its silence-window peak is measurably louder.
+// OBSERVATION LANE: the engine runs on a 1-channel buffer, so (character
+// pass item 9b) the lane hint selects the rendered coil group. Lane 1 renders
+// {1,3,5} -- two of THREE rendered coils are retired by the Tape entry, so
+// the control/viaTape ratio directly measures the clear. (Lane 0 renders
+// {0,2,4,6}, of which only two are retired -- the ratio floor rises to
+// ~0.8 and the 0.75 threshold loses its margin; the clear semantics are
+// lane-independent, so observing from lane 1 keeps the threshold unchanged.)
 TEST(SpringReverbTest, TapeRoundTripDoesNotBurstStaleTails) {
   auto silencePeakAfter = [](bool viaTape) {
     SpringReverb d;
     d.prepare(kFs);
     d.reseedSprings(0x5eed1234u);
+    d.setLane(1);  // observe the coil group that contains the retired lines
     SpringReverb::Params p;
     p.coils = 1.0;      // 7 coils
     p.size = 1.0;

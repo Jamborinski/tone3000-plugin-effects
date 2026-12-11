@@ -16,10 +16,14 @@
  * A mechanical spring-tank reverb, modelled (crudely, as the original is)
  * from a bank of interacting spring lines. Each spring line is:
  *   a modulated delay line -> a short density comb (pre-diffusion smear)
- *   -> an allpass dispersion chain (up to kMaxStages stages) -> a one-pole
- *   low-pass (damping) -> a tanh soft-clip. The lines are cross-coupled
+ *   -> an allpass dispersion chain (up to kMaxStages stages) -> a multi-band
+ *   loop damping split -> a tanh soft-clip. The lines are cross-coupled
  *   (each is driven partly by the previous line's output), which is what
- *   gives a spring its smeared, metallic stereo character.
+ *   gives a spring its smeared, metallic stereo character. A shared LF boom
+ *   resonator on the mid drive and a per-coil ting (splash) bandpass add the
+ *   tank's low bloom and its metallic top, and a level envelope modulates the
+ *   damping and the output saturation (the character pass, measured against
+ *   the BX15 beds -- test/src/spring_reverb_bx15_probe.cpp).
  *
  * Like the other model-less effects, process() replaces the dry in the
  * buffer with the WET spring sum; the block's surrounding input-gain / EQ /
@@ -82,9 +86,12 @@ class SpringReverb {
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
-  /** Lane hint (0 = left, 1 = right). In stereo-chain mode each lane is mono
-      and this selects the coil L/R assignment so the two lanes stay wide;
-      in mono-chain mode the buffer carries both channels and it is inert. */
+  /** Lane hint (0 = left, 1 = right). In a 1-channel (stereo-chain lane)
+      buffer this selects the coil group the lane renders -- lane 0 the even
+      coils, lane 1 the odd coils -- so the two lanes stay wide (every coil
+      still runs, keeping the cross-coupling ring intact; only the sum is
+      split). In a 2-channel buffer it is inert: the split is the usual
+      even -> L / odd -> R. */
   void setLane(int lane);
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const;
@@ -131,7 +138,7 @@ class SpringReverb {
       juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>;
 
   // One spring line: modulated delay -> density comb -> allpass dispersion
-  // -> one-pole damping -> tanh soft-clip.
+  // -> multi-band loop damping -> tanh soft-clip (+ the ting splash path).
   struct SpringLine {
     SpringDelayLine delay;
     SpringDelayLine densityDelay;
@@ -149,20 +156,53 @@ class SpringReverb {
     // modulate in lockstep and reseedSprings() stays deterministic.
     float lfoPhaseOffset = 0.0f;
     float rateDetune = 1.0f;
-    float dampingMem = 0.0f;
     float hpMem = 0.0f;
     float lastOut = 0.0f;
+
+    // Multi-band loop damping (character pass): two one-pole crossovers
+    // (kCrossLowHz / kCrossMidHz, coefficients from prepare()) split the
+    // dispersed signal into low / mid / high bands; the per-sample gains
+    // recombine them (low open, mid = 1 - damping*0.5, high = (1-damping)^2)
+    // with the level envelope adding damping on hard attacks.
+    float crossLowMem = 0.0f;
+    float crossMidMem = 0.0f;
+    float crossLowCoef = 0.0f;
+    float crossMidCoef = 0.0f;
+
+    // Ting / splash path (character pass): a normalized state-variable
+    // bandpass at kSplashHz fed from the PRE-diffusion tap, with its own
+    // short decay loop (kSplashFbScale * feedback) and its output summed
+    // AFTER the tank saturation -- outside the feedback loop, where it is
+    // unconditionally stable and survives any stage count.
+    float splashLow = 0.0f;
+    float splashBand = 0.0f;
+    float splashRing = 0.0f;
+    float splashG = 0.0f;
+    float splashK = 0.0f;
+    float splashInvQ = 0.0f;
+    float splashFb = 0.0f;
+
+    // Level-dependent asymmetry (character pass): the even-order saturation
+    // term's slow DC estimate, so the asymmetry never leaves a DC offset.
+    float asymDcCoef = 0.0f;
+    float asymDcMem = 0.0f;
 
     // Precomputed per-coil targets (from setParams).
     float targetDelay = 500.0f;
     float targetDepth = 0.0f;
+    // Size-scaled density comb delay (character pass): a fraction of the
+    // coil's own delay length, glided like the main tap so a Size step cannot
+    // jump the smear read point.
+    float targetDensity = 100.0f;
     // Per-sample one-pole glide state toward the targets (audit fix 2);
     // snapped to the targets on the first setParams after prepare().
     float glideDelay = 500.0f;
     float glideDepth = 0.0f;
-    float dampingCoeff = 0.6f;  // 1 - effectiveDamping
+    float glideDensity = 100.0f;
+    float baseDamping = 0.4f;  // effectiveDamping (the envelope adds to it)
     float maxSafeDelay = 1.0f;
     int numStages = 32;
+    int densityCap = 1;  // the density line's allocated capacity (prepare())
 
     // prepare() bookkeeping (audit fixes 4/11): a re-prepare with unchanged
     // sizes skips the re-alloc so the line contents survive it.
@@ -173,11 +213,12 @@ class SpringReverb {
 
     void prepare(double sampleRate, int maxDelay, int maxDensity);
     void reset();
-    /** Zero the signal state (delay contents, mems, lastOut) but keep the
-        cached coeffs and the seeded LFO phase offset/detune. */
+    /** Zero the signal state (delay contents, mems, lastOut, the splash and
+        crossover states) but keep the cached coeffs and the seeded LFO phase
+        offset/detune. */
     void clearSignalState();
     inline float process(float in, float feedback, float lfoIncrement,
-                         float glideCoef);
+                         float glideCoef, float env);
   };
 
   std::array<SpringLine, kMaxCoils> springs_;
@@ -215,6 +256,22 @@ class SpringReverb {
   // Coil count as of the last setParams (audit fix 10): coils retired since
   // then get their signal state cleared.
   int prevActiveCoils_ = 2;
+
+  // LF boom resonator (character pass): ONE shared state-variable bandpass at
+  // kBoomHz (fixed -- the BX15 beds' hump sits at 125 Hz in every bed; the
+  // tank's boom is a transducer property, not a delay-length property) on the
+  // mid drive, added into every coil's input pre-loop. Coefficients from
+  // prepare(); state zeroed by prepare()/reset().
+  float boomLow = 0.0f;
+  float boomBand = 0.0f;
+  float boomG = 0.0f;
+  float boomK = 0.0f;
+  float boomScale = 0.0f;  // kBoomAmount / kBoomQ: the BP peak gain = kBoomAmount
+
+  // Level envelope follower (character pass): peak-of-|driveIn| with separate
+  // attack/release one-poles (~5 ms / ~75 ms), smoothed so the damping and
+  // saturation modulation it drives cannot zipper. Coefficients per block.
+  float envMem = 0.0f;
 
   void randomizeSprings();
   void snapGlideTargets();
