@@ -6,7 +6,7 @@
 - The script prepends a **staged buildkit** (`$T3K_TOOLCHAIN`, default `~/buildkit`) to `PATH` — its own CMake + MinGW. If the buildkit is absent it falls back to system cmake/gcc. A system **CMake 4.x** ignores `-DCMAKE_SYSTEM_NAME` on the command line (the old repo convention), so a from-scratch configure needs a toolchain file (`cmake/windows-mingw-toolchain.cmake`); the buildkit's CMake 3.x does not. If the buildkit is missing and you must configure by hand, use: `cmake -DCMAKE_TOOLCHAIN_FILE=cmake/windows-mingw-toolchain.cmake -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -B build-win .`
 - The **Standalone `.exe` does not need `vst3_helper`** (that tool is VST3-only, for the Content.json manifest). On MinGW the vst3_helper fails to link (`undefined reference to __imp_CoCreateGuid` — needs `-luuid -lole32`); build the Standalone to avoid it. To also build the VST3, the vst3_helper CMakeLists (`libs/juce/extras/Build/CMake/juce_vst3_helper/CMakeLists.txt`) needs the MinGW `-luuid -lole32` block (it is CRLF-managed by `script/mingw-patch.py`, so patch it there, not by hand-editing).
 - Do NOT embed CMake `if`/`endif` inside `[=[ ]=]` escaped-bracket string patches in the root CMakeLists.txt — CMake 4.x mis-parses them and corrupts the rest of the file's block structure (symptom: an unrelated `FATAL_ERROR` fires even inside `if (FALSE)`, and its reported line number is wrong).
-- **`bash script/win-standalone.sh` from-scratch builds (~20 min) MUST run backgrounded** — `setsid nohup` + log file + sentinel file, with the `nproc`→12 PATH shim — and the turn ends while the sentinel is pending. A foreground bash call gets killed by the harness wall-clock timeout mid-build.
+- **`bash script/win-standalone.sh` from-scratch builds (~20 min) MUST run backgrounded as a background TASK** — dispatch `T3K_STAGE_DIR=dist-win bash script/win-standalone.sh` via bg_run (isAgent:false; `setsid nohup` + log + sentinel, `nproc`→12 PATH shim), end the turn while the sentinel is pending, and run long test suites the same way — never a foreground bash call or sleep-poll loop (the harness wall-clock timeout kills a foreground build mid-compile).
 
 ## Windows exe LAN hosting (share a staged build with the user's Windows box)
 - The user works from a **Windows machine over the LAN** — a dev/exe server here is reached via `http://kubuntu-desk.local:<port>` (or the LAN IP `192.168.50.114`), **NEVER `localhost`**. Hand the user the `kubuntu-desk.local` URL.
@@ -115,4 +115,16 @@
 - **Budget-conditional features stop-and-report:** when the latency/CPU budget cannot be met (e.g. Stan's AA wraps), stop and report — never silently degrade quality or silently overrun the budget.
 - **Verify documented artifact expectations against the real artifact:** a stale size/count (the 41-43 MB exe range vs the real ~19-20 MB) turns correct builds into false failures — re-measure and fix the doc before using it as a verification target.
 
-See .pi/lessons.md for 153 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+## Session lessons (2026-12-09 retro reverb audit + fix wave)
+- **Lazy arming must be prepare() THEN activate()** — activate() alone leaves CircuitControl::table_ null (silent dead engine); same class as the Spring prepare lesson.
+- **Build one-time static kernel tables (~56 MB / ~390 ms) on the prepareToPlay thread** (prepareAll) — first-use construction on the audio thread stalls playback ~382 ms.
+- **decay=0 is minimum-decay, not silence** (RetroReverb) — corner tests assert the decay law, never a silence floor; and XL setParams is order-dependent, so bit-identical round-trips apply mode last.
+- **Host callbacks are already wrapped in juce::ScopedNoDenormals** — per-effect FTZ|DAZ guards protect direct engine consumers (DspTests/testbed); effects never cross-include each other's headers.
+
+## Session lessons (2026-12-10 RackReverb audit + improvement program)
+- **Guard stereo/decorrelation changes with UNCORRELATED stimuli** (independent noise per channel) + percept metrics (crest/centroid/definition): mirror/identical-input guards are blind — combInL==monoIn exactly on correlated input, so the C3 per-channel early-feed change sailed past every mirror test.
+- **"Drier/wetter" regressions live in transient structure** (crest, ER-to-late energy, mono-vs-per-channel feed), not level/smoothing — linear post-filtering cannot move them (subtractive steals RMS and RAISES crest; additive adds comb ripple). Bisect user dryness reports by reverting one wave at a time on a scratch build, measuring crestE/centroid/erDb before proposing fixes.
+- **Perceived dryness can be CLIPPING, not character** — the standalone output stage has no limiter; render at the user's actual feed level (-6..-8 dBFS at master 0) and check peak-in-FS (Room's 7.34 FS peaks hard-clipped = "+17 dB crunch") before theorizing.
+- **Post-gain calibrations AFTER engine saturation (kModeGain-style) make the engine level-linear at user level** — the saturator never engages; missing "glue" may be transient-structure loss from a later refactor, not missing compression. Compare crest at matched RMS across builds before restoring any compressor.
+
+See .pi/lessons.md for 166 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
