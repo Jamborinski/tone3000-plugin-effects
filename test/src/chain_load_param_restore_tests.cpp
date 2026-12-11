@@ -22,6 +22,7 @@
 
 #include "ChainBlock.h"
 #include "Processor.h"
+#include "model/ChainState.h"
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -278,4 +279,63 @@ TEST(ChainLoadParamRestoreTest, DelayLoadedParamsRestoreOnBoot) {
   EXPECT_EQ(dp.mode, 2) << "loaded BBD mode did not reach the DSP struct";
   EXPECT_DOUBLE_EQ(dp.spread, 0.5) << "loaded spread did not reach the DSP struct";
   EXPECT_DOUBLE_EQ(dp.timeMs, 300.0) << "loaded time did not reach the DSP struct";
+}
+
+// The spring mode is a discrete enum field on the ChainBlock face, restored
+// with a clamp (ProcessorState.cpp's springReverbMode branch). A Lush block
+// loaded at a non-default mode must survive the full state round-trip and
+// report it on the UI resync path with ZERO setBlockParam calls after boot.
+TEST(ChainLoadParamRestoreTest, SpringReverbLoadedModeRestoreOnBoot) {
+  // (1) Full processor: the saved Lush-mode spring block comes back on boot.
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::SpringReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Non-default mode (Lush = 3) + non-default knobs + full wet.
+  ASSERT_TRUE(src.setBlockParam(id, "springReverbMode", 3.0));
+  ASSERT_TRUE(src.setBlockParam(id, "springSize", 0.6));
+  ASSERT_TRUE(src.setBlockParam(id, "springResonance", 0.75));
+  ASSERT_TRUE(src.setBlockParam(id, "mix", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+  disableGate(proc);
+
+  // The restored chain reports the loaded mode + knobs on the resync path.
+  const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const t3k::ui::ChainItem* b = nullptr;
+  for (const auto& it : st.chain)
+    if (it.isEffect && it.effectKind == "springReverb")
+      b = &it;
+  ASSERT_NE(b, nullptr) << "the restored chain lost the spring block";
+  EXPECT_EQ(b->springReverbMode, 3)
+      << "the loaded Lush mode did not survive the state round-trip";
+  EXPECT_DOUBLE_EQ(b->springSize, 0.6)
+      << "the loaded spring size did not survive the state round-trip";
+  EXPECT_DOUBLE_EQ(b->springResonance, 0.75)
+      << "the loaded spring resonance did not survive the state round-trip";
+
+  // (2) Engine struct: the exact call the restore funnel makes carries the
+  // loaded mode into the DSP param struct, and the engine-internal tapeClamps
+  // request stays OFF on the public path (only TapeEcho sets it).
+  ChainBlock blk("spring-restore", ChainBlockType::EFFECT);
+  blk.springReverbMode = 3;
+  blk.springSize = 0.6;
+  blk.springResonance = 0.75;
+  blk.springReverb.prepare(kFs);
+  blk.springReverb.setParams(blk.springReverbParams());  // exactly what applyBlockSettings does
+  const auto& sp = blk.springReverb.params();
+  EXPECT_EQ(sp.mode, SpringReverb::kLush)
+      << "the loaded Lush mode did not reach the DSP struct";
+  EXPECT_DOUBLE_EQ(sp.size, 0.6) << "loaded spring size did not reach the DSP struct";
+  EXPECT_DOUBLE_EQ(sp.resonance, 0.75)
+      << "loaded spring resonance did not reach the DSP struct";
+  EXPECT_FALSE(sp.tapeClamps)
+      << "tapeClamps is engine-internal: the public block must never set it";
 }

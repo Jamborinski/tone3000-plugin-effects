@@ -1415,9 +1415,13 @@ struct ChainBlock {
   double springModRate = 0.0;     // 0..1 -> 0..100 Hz (default 0% = LFO off)
   double springModDepth = 0.4;    // 0..1 -> fraction of base delay
   double springWidth = 0.5;       // 0..1 -> M/S width (0.5 = unity)
-  int springReverbMode = 0;       // 0 = Standard, 1 = Tape
+  int springReverbMode = 0;       // SpringReverb::Mode enum: 0 Standard, 1 Tape,
+                                  // 2 Classic, 3 Lush (save contract: 0/1 stable)
   SpringReverb::Params springReverbParams() const {
-    // ORDER MUST MATCH SpringReverb::Params exactly (positional).
+    // ORDER MUST MATCH SpringReverb::Params exactly (positional). The trailing
+    // tapeClamps field is engine-internal (TapeEcho's Classic+clamps request):
+    // deliberately NOT positional -- the aggregate's NSDMI (false) applies, so
+    // springReverbMode stays the single user-facing mode axis.
     return {springSize, springResonance, springDamping, springCoupling,
             springSpread, springPitch, springCoils, springStages,
             springModRate, springModDepth, springWidth, springReverbMode};

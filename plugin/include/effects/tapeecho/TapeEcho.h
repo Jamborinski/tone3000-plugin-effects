@@ -16,7 +16,8 @@
  * read heads at 1x / 1.9x / 2.75x the base delay time, wow & flutter on the
  * read position, generation loss + saturation on the feedback path, an
  * aging-dependent noise bed (hum / rumble / hiss), random splice dropouts,
- * and a spring tank (SpringReverb, Standard or Tape mode) in parallel.
+ * and a spring tank (SpringReverb, Classic law; spring picks the Tape clamps)
+ * in parallel.
  *
  * Like the other model-less effects, process() replaces the dry in the
  * buffer with the WET echo+spring sum; the block's surrounding input-gain /
@@ -57,7 +58,7 @@ class TapeEcho {
     double treble = 0.5;     // 0..1 echo return treble
     double echoLevel = 0.7;  // 0..1 echo return level
     double reverbLevel = 0.5;  // 0..1 spring return level
-    double spring = 1.0;     // 0/1 spring type -> SpringReverb mode (0 Standard, 1 Tape)
+    double spring = 1.0;     // 0/1 spring type -> Classic law + Tape clamps on/off
     double sync = 0.0;       // 0/1 tempo sync
     double echoPan = 0.5;    // 0..1
     double reverbPan = 0.5;  // 0..1
@@ -87,6 +88,11 @@ class TapeEcho {
   /** Host tempo for sync mode (the processor pushes it when it knows the
       playhead bpm; a 120 BPM fallback is used until/when it does not). */
   void setHostBpm(double bpm);
+  /** Re-seed the internal spring tank's random coil character (forwards to
+      SpringReverb::reseedSprings). The engine's coil character is randomly
+      seeded at prepare(); this seam makes engine-level renders reproducible
+      for the level/audibility tests. */
+  void reseedSpring(uint32_t seed) { spring_.reseedSprings(seed); }
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const { return 0; }
 

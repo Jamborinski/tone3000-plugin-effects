@@ -64,6 +64,29 @@ constexpr double kSplashQ = 8.0;
 constexpr double kSplashFbScale = 0.4;
 constexpr double kSplashAmount = 0.2;
 
+//------------------------------------------------------------------------
+// Lush tank (kLush) constants. Deliberately SpringReverb-local (the same
+// rule as the character-pass constants above): SpringTankMath.h's values are
+// bit-identity-gated for RackReverb's SpringStage and must not change.
+//------------------------------------------------------------------------
+
+// Line lengths in ms at 48 kHz (rate-scaled in prepare(), the same
+// conversion the coil lines do). Prime-ish values keep the four lines from
+// ringing in lockstep.
+constexpr double kTankLineMs[4] = {97.0, 127.0, 163.0, 211.0};
+// Loop gain: < 1 with the orthogonal Hadamard matrix -> unconditionally
+// stable; ~0.78 gives a several-second lush tail at these lengths.
+constexpr double kTankLoopGain = 0.78;
+// One-pole low-pass inside the loop: the tank's HF loss (voicing).
+constexpr double kTankDampHz = 4500.0;
+// Input feed and output trims (voicing): the tank sits UNDER the spring sum
+// at kLushTankLevel, so both trims are deliberately modest.
+constexpr double kTankInputGain = 0.5;
+constexpr double kTankOutTrim = 0.5;
+// The kLush mix level of the tank under the spring sum (RackReverb's
+// hallTankLevel class: 0.40-0.87 across its tank modes).
+constexpr double kLushTankLevel = 0.5;
+
 }  // namespace
 
 //==============================================================================
@@ -124,6 +147,7 @@ void SpringReverb::SpringLine::clearSignalState() {
   splashBand = 0.0f;
   splashRing = 0.0f;
   asymDcMem = 0.0f;
+  dampingMem = 0.0f;  // classic-law state (unused by the modern law)
   for (auto& a : allpasses)
     a.mem = 0.0f;
 }
@@ -135,7 +159,7 @@ void SpringReverb::SpringLine::reset() {
 
 float SpringReverb::SpringLine::process(float in, float feedback,
                                         float lfoIncrement, float glideCoef,
-                                        float env) {
+                                        float env, bool classicLaw) {
   // Audit fix 7: a non-finite host sample must not poison the feedback loop
   // permanently -- treat it as 0 and clear this line's state so the tank
   // recovers instead of ringing NaN forever.
@@ -150,7 +174,8 @@ float SpringReverb::SpringLine::process(float in, float feedback,
   // fade). ---
   glideDelay += glideCoef * (targetDelay - glideDelay);
   glideDepth += glideCoef * (targetDepth - glideDepth);
-  glideDensity += glideCoef * (targetDensity - glideDensity);
+  if (!classicLaw)
+    glideDensity += glideCoef * (targetDensity - glideDensity);
 
   // --- LFO (branch-free wrap) ---
   // lfoIncrement is cycles-per-sample (lfoRate Hz / sample rate), precomputed
@@ -185,11 +210,17 @@ float SpringReverb::SpringLine::process(float in, float feedback,
   // t3k::spring::kDensitySmearCoef, shared with RackReverb's SpringStage.)
   // Character pass (item 1): the comb delay is a fraction of this coil's own
   // delay length (set in setParams), glided here so a Size step moves the
-  // smear read point smoothly instead of jumping it.
+  // smear read point smoothly instead of jumping it. The classic law reads
+  // the FIXED stored delay instead (964db018, set in setParams).
   constexpr float densityB1 = static_cast<float>(spm::kDensitySmearCoef);
-  const float densDelay =
-      juce::jlimit(1.0f, static_cast<float>(densityCap - 1), glideDensity);
-  const float delayOut = densityDelay.popSample(0, densDelay);
+  float delayOut;
+  if (classicLaw) {
+    delayOut = densityDelay.popSample(0);
+  } else {
+    const float densDelay =
+        juce::jlimit(1.0f, static_cast<float>(densityCap - 1), glideDensity);
+    delayOut = densityDelay.popSample(0, densDelay);
+  }
   const float y = out + densityB1 * delayOut;
   densityDelay.pushSample(0, y);
   out = delayOut - densityB1 * y;
@@ -199,8 +230,9 @@ float SpringReverb::SpringLine::process(float in, float feedback,
   // with its own short decay loop (splashFb = kSplashFbScale * feedback), so
   // the metallic ting survives at any stage count. Added to the output AFTER
   // the saturation below -- outside the feedback loop, where the loop gain is
-  // bounded by splashFb < 1 and cannot run away.
-  {
+  // bounded by splashFb < 1 and cannot run away. (The classic law has no
+  // splash tap at all -- the block is skipped and the tap state stays zero.)
+  if (!classicLaw) {
     const float svDrive = out + splashFb * splashRing;
     const float sv3 = svDrive - splashLow - splashK * splashBand;
     const float sv1 = splashBand + splashG * sv3;
@@ -214,6 +246,16 @@ float SpringReverb::SpringLine::process(float in, float feedback,
   for (int i = 0; i < numStages; ++i)
     out = allpasses[static_cast<size_t>(i)].process(
         out, coeffs[static_cast<size_t>(i)]);
+
+  // Classic law (964db018): the single one-pole damping + the symmetric tanh
+  // saturation -- no multi-band split, no envelope, no asymmetry.
+  if (classicLaw) {
+    dampingMem += dampingCoeff * (out - dampingMem);
+    out = dampingMem;
+    out = fw::tanhSat(out * static_cast<float>(spm::kTankDriveAmount));
+    lastOut = out;
+    return out;
+  }
 
   // --- Multi-band loop damping (character pass, item 2) ---
   // Two one-pole crossovers (kCrossLowHz / kCrossMidHz) split the dispersed
@@ -247,10 +289,84 @@ float SpringReverb::SpringLine::process(float in, float feedback,
 }
 
 //==============================================================================
+// SpringReverb::LushTank (mode 3)
+//==============================================================================
+void SpringReverb::LushTank::prepare(double sampleRate) {
+  // Audit-fix-4 pattern: a same-rate re-prepare keeps the contents (the tank
+  // runs through oversample toggles like the coil lines).
+  if (prepared && preparedSampleRate == sampleRate)
+    return;
+  // Audit-fix-1 conversion: the line lengths are specified at 48 kHz; scale
+  // by rate so the tank keeps its TIME at any prepared rate (the coils' rule).
+  const double rateScale = sampleRate / 48000.0;
+  juce::dsp::ProcessSpec spec;
+  spec.sampleRate = sampleRate;
+  spec.numChannels = 1;
+  for (int i = 0; i < kLines; ++i) {
+    auto& line = lines[static_cast<size_t>(i)];
+    const int maxDelay =
+        static_cast<int>(std::lround(kTankLineMs[i] * rateScale * 48.0)) + 16;
+    line.setMaximumDelayInSamples(maxDelay);
+    line.prepare(spec);
+  }
+  // The in-loop one-pole: exp() coefficient (rate-invariant corner).
+  dampCoef = static_cast<float>(
+      1.0 - std::exp(-2.0 * M_PI * kTankDampHz / sampleRate));
+  prepared = true;
+  preparedSampleRate = sampleRate;
+  clearSignalState();
+}
+
+void SpringReverb::LushTank::clearSignalState() {
+  for (auto& l : lines)
+    l.reset();
+  dampMem.fill(0.0f);
+}
+
+inline void SpringReverb::LushTank::process(float inL, float inR,
+                                            float& outL, float& outR) {
+  // Audit-fix-7 rule at the tank gate: a non-finite host sample clears the
+  // state and outputs silence instead of ringing NaN forever.
+  if (!std::isfinite(inL) || !std::isfinite(inR)) {
+    clearSignalState();
+    outL = 0.0f;
+    outR = 0.0f;
+    return;
+  }
+  // Read the four lines (fixed per-line lengths, stored in prepare()).
+  const float d0 = lines[0].popSample(0);
+  const float d1 = lines[1].popSample(0);
+  const float d2 = lines[2].popSample(0);
+  const float d3 = lines[3].popSample(0);
+  // One-pole damping inside the loop (the tank's HF loss).
+  dampMem[0] += dampCoef * (d0 - dampMem[0]);
+  dampMem[1] += dampCoef * (d1 - dampMem[1]);
+  dampMem[2] += dampCoef * (d2 - dampMem[2]);
+  dampMem[3] += dampCoef * (d3 - dampMem[3]);
+  // Orthogonal Hadamard feedback: H = I - 2*v*v^T/kLines with v = all-ones,
+  // so each row is unit-norm and mutually orthogonal -- energy-preserving,
+  // and the loop gain alone bounds the decay (unconditional stability).
+  const float s = dampMem[0] + dampMem[1] + dampMem[2] + dampMem[3];
+  const float halfS = 0.5f * s;
+  const float g = static_cast<float>(kTankLoopGain);
+  const float in0 = inL * static_cast<float>(kTankInputGain);
+  const float in1 = inR * static_cast<float>(kTankInputGain);
+  lines[0].pushSample(0, in0 + g * (dampMem[0] - halfS));
+  lines[1].pushSample(0, in1 + g * (dampMem[1] - halfS));
+  lines[2].pushSample(0, in1 + g * (dampMem[2] - halfS));
+  lines[3].pushSample(0, in0 + g * (dampMem[3] - halfS));
+  // Decode: the L-fed pair (0, 2) on L, the R-fed pair (1, 3) on R -- the
+  // feedback matrix has already mixed them, so the decode keeps the input
+  // image while the tail is fully interwoven.
+  outL = static_cast<float>(kTankOutTrim) * 0.5f * (d0 + d2);
+  outR = static_cast<float>(kTankOutTrim) * 0.5f * (d1 + d3);
+}
+
+//==============================================================================
 // SpringReverb
 //==============================================================================
 const char* SpringReverb::modeName(int mode) {
-  static const char* names[kNumModes] = {"Standard", "Tape"};
+  static const char* names[kNumModes] = {"Standard", "Tape", "Classic", "Lush"};
   return names[juce::jlimit(0, kNumModes - 1, mode)];
 }
 
@@ -280,6 +396,9 @@ void SpringReverb::prepare(double sampleRate) {
 
   for (auto& s : springs_)
     s.prepare(sampleRate_, delayCapacity_, densityCapacity_);
+  // The Lush tank's lines prepare at the same (rate-scaled) rate; its state
+  // survives a same-rate re-prepare like the coils' (audit fix 4).
+  tank_.prepare(sampleRate_);
 
   // Audit fix 4: the random character is drawn ONCE; toggling oversampling /
   // sample rate re-prepares (keeping contents where the sizes allow) without
@@ -299,6 +418,9 @@ void SpringReverb::reset() {
   boomLow = 0.0f;
   boomBand = 0.0f;
   envMem = 0.0f;
+  tank_.clearSignalState();
+  tankLevel_ = 0.0f;
+  tankRunning_ = false;
 }
 
 void SpringReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -317,6 +439,12 @@ void SpringReverb::setParams(const Params& p) {
   params_.modRate = juce::jlimit(kMinParam, kMaxParam, p.modRate);
   params_.modDepth = juce::jlimit(kMinParam, kMaxParam, p.modDepth);
   params_.width = juce::jlimit(kMinParam, kMaxParam, p.width);
+  // Mode: the save-contract enum; every public entry point already clamps,
+  // this is the belt-and-braces floor (params_ = p copied it above).
+  params_.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  // The mode law cached for process() -- read once per block there, no
+  // per-sample param reads.
+  modeLaw_ = params_.mode;
 
   if (sampleRate_ <= 0.0)
     return;  // not prepared yet; process() is a no-op until prepare().
@@ -340,9 +468,16 @@ void SpringReverb::setParams(const Params& p) {
       spm::feedbackFromResonance(params_.resonance, params_.coupling));
   xCouple_ = static_cast<float>(spm::crossCoupleFromCoupling(params_.coupling));
 
-  // Tape mode: a small, dark, fast spring character. Reshape the derived
-  // constants so the per-coil targets below pick them up.
-  if (params_.mode >= 1) {
+  // Tape clamps: a small, dark, fast spring character -- the tape
+  // derived-constant reshape. Mode 1 (Tape) always applies them; mode 2
+  // (Classic) applies them only for the engine-internal tapeClamps request
+  // (TapeEcho's "Tape" sub-variant: the 964db018 mode-1 derived constants on
+  // the Classic law). Never set by the public block: springReverbMode stays
+  // the single user-facing mode axis. Reshape the derived constants so the
+  // per-coil targets below pick them up.
+  const bool tapeLaw = (params_.mode == kTape) ||
+                       (params_.mode == kClassic && params_.tapeClamps);
+  if (tapeLaw) {
     baseDelay_ = spm::tapeBaseDelay(baseDelay_, rateScale);
     feedback_ = spm::tapeFeedbackClamp(feedback_);
     activeCoils_ = juce::jlimit(2, 3, activeCoils_);
@@ -364,10 +499,10 @@ void SpringReverb::setParams(const Params& p) {
   prevActiveCoils_ = activeCoils_;
 
   // Modulation: rate 0..1 -> 0..100 Hz (quadratic: slow at the low end);
-  // depth 0..1 -> a fraction (0..0.5) of the base delay. Tape mode forces the
-  // per-coil delay modulation off: the wobble read as a "modulated" spring,
-  // and the reference recipe uses zero modulation.
-  if (params_.mode >= 1) {
+  // depth 0..1 -> a fraction (0..0.5) of the base delay. The tape clamps
+  // force the per-coil delay modulation off: the wobble read as a
+  // "modulated" spring, and the reference recipe uses zero modulation.
+  if (tapeLaw) {
     lfoRate_ = 0.0f;
     lfoDepth_ = 0.0f;
   } else {
@@ -377,6 +512,11 @@ void SpringReverb::setParams(const Params& p) {
 
   // Per-coil level normalization (keep the sum in range as coils are added).
   normFactor_ = static_cast<float>(spm::coilNormFactor<double>(activeCoils_));
+
+  // Lush (kLush): the tank's mix target under the spring sum; every other
+  // mode targets 0 (process() morphs toward it -- a crossfade, never a jump).
+  tankTarget_ = (modeLaw_ == kLush) ? static_cast<float>(kLushTankLevel)
+                                    : 0.0f;
 
   // The density comb delay is NOT the original's fixed default: it is a
   // fraction of each coil's own target delay -- 0.10 on even coils, 0.14 on
@@ -393,6 +533,9 @@ void SpringReverb::setParams(const Params& p) {
 
     s.numStages = stages_;
     s.baseDamping = effectiveDamping;
+    // Classic law (964db018): the single one-pole damping coefficient. The
+    // modern law's multi-band split reads baseDamping instead.
+    s.dampingCoeff = 1.0f - effectiveDamping;
     s.splashFb = static_cast<float>(kSplashFbScale) * feedback_;
 
     // Spread: the coil lengths fan out around the base length.
@@ -418,10 +561,15 @@ void SpringReverb::setParams(const Params& p) {
     s.targetDensity = static_cast<float>(juce::jlimit(
         1.0, static_cast<double>(densityCapacity_ - 1),
         densFrac * static_cast<double>(s.targetDelay)));
-    // No densityDelay.setDelay() here: the comb is read with an explicit
-    // per-sample delay in SpringLine::process() (the glided densDelay), so
-    // the line's stored delay is never consulted -- and writing it here would
-    // be a message-thread poke into the DelayLine internals for no effect.
+    // Classic law (964db018): the FIXED 223/307-sample density combs,
+    // rate- and pitch-scaled, stored on the line and read with popSample(0)
+    // in SpringLine::process(). The modern law glides the size-scaled
+    // targetDensity above instead and never consults the stored delay.
+    if (modeLaw_ == kClassic) {
+      const double baseDens = (c % 2) ? spm::kDensityCoilB : spm::kDensityCoilA;
+      s.densityDelay.setDelay(static_cast<float>(spm::densityDelaySamples(
+          baseDens, rateScale, pitchScale_, densityCapacity_ - 1)));
+    }
 
     // Cache this coil's dispersion coefficients (its randomized allpass curve).
     for (int i = 0; i < SpringReverb::kMaxStages; ++i)
@@ -536,10 +684,26 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
   // then g = 1 + (width - 0.5) beyond -- so width=1 extends to g=1.5 instead
   // of the old g=2 (the old top end over-extended the side and pulled the
   // tank out of the mono-compatible range). 0 = mono, 0.5 = unity, 1 = 1.5x.
+  // The classic law uses the symmetric g = 2*width of 964db018 instead.
   // Mono buffers have no side component: no-op there.
-  const float wg = static_cast<float>(
-      params_.width <= 0.5 ? params_.width * 2.0
-                           : 1.0 + (params_.width - 0.5));
+  const bool classicLaw = (modeLaw_ == kClassic);
+  const float wg = classicLaw
+                       ? static_cast<float>(params_.width * 2.0)
+                       : static_cast<float>(params_.width <= 0.5
+                                                ? params_.width * 2.0
+                                                : 1.0 + (params_.width - 0.5));
+  // Lush (kLush): the tank glides in/out behind the block fade -- a morph
+  // crossfade, not a jump (RackReverb's morph-coef class: 0.00025 at 24 kHz
+  // internal -> ~42 ms tau at 48 kHz). runTank stays true while the glide-out
+  // is still audible; once it has faded, the tank state is cleared once so a
+  // later re-entry starts fresh instead of resurrecting a frozen tail.
+  const bool runTank = (modeLaw_ == kLush) || tankLevel_ > 0.0f;
+  if (!runTank && tankRunning_) {
+    tank_.clearSignalState();
+    tankRunning_ = false;
+  }
+  const float tankMorph =
+      0.00025f * static_cast<float>(sampleRate_ / 24000.0);
   constexpr float kInputDrive = static_cast<float>(spm::kInputDrive);  // the tank drive (the original's 0.5*1.5)
 
   for (int i = 0; i < numSamples; ++i) {
@@ -574,16 +738,37 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
     const float level = std::fabs(driveIn);
     envMem += (level > envMem ? envAttack : envRelease) * (level - envMem);
 
+    // Lush tank: glide the mix level and process the tank UNDER the spring
+    // sum (kLush only; the block-level gating above keeps the state clean).
+    float tankL = 0.0f;
+    float tankR = 0.0f;
+    float tankMix = 0.0f;
+    if (runTank) {
+      tankLevel_ += tankMorph * (tankTarget_ - tankLevel_);
+      if (tankTarget_ == 0.0f && tankLevel_ < 1e-6f)
+        tankLevel_ = 0.0f;  // snap the asymptote so the state clear can fire
+      if (tankLevel_ > 0.0f) {
+        tank_.process(inL, inR, tankL, tankR);
+        tankRunning_ = true;
+        tankMix = tankLevel_;
+      }
+    }
+
     float sumL = 0.0f;
     float sumR = 0.0f;
 
     for (int c = 0; c < safeCoils; ++c) {
       auto& spring = springs_[static_cast<size_t>(c)];
       const int prevIdx = (c == 0) ? (safeCoils - 1) : (c - 1);
+      // Classic law: no boom in the drive (964db018). The resonator state
+      // still updates above so a mode switch back finds it converged, and
+      // the modern association order (driveIn + boom) + prev*xc is preserved
+      // bit-for-bit.
       const float coupled =
-          driveIn + boom + springs_[static_cast<size_t>(prevIdx)].lastOut * xc;
-      const float out =
-          spring.process(coupled, fb, lfoInc, glideCoef, envMem);
+          (classicLaw ? driveIn : driveIn + boom) +
+          springs_[static_cast<size_t>(prevIdx)].lastOut * xc;
+      const float out = spring.process(coupled, fb, lfoInc, glideCoef, envMem,
+                                       classicLaw);
 
       if (stereoOut) {
         if (c % 2)
@@ -599,9 +784,18 @@ void SpringReverb::process(juce::AudioBuffer<float>& buffer) {
       }
     }
 
-    outL[i] = sumL * norm;
+    // The wet sum: the norm-scaled spring sum, plus the tank mixed UNDER it
+    // at the gliding kLush level (tankMix == 0 in every other mode -> the
+    // spring-only path is bit-identical). Mono lanes take the tank's mid.
+    float wetL = sumL * norm;
+    float wetR = sumR * norm;
+    if (tankMix > 0.0f) {
+      wetL += tankMix * tankL;
+      wetR += tankMix * (outR ? tankR : 0.5f * (tankL + tankR));
+    }
+    outL[i] = wetL;
     if (outR) {
-      float r = sumR * norm;
+      float r = wetR;
       float l = outL[i];
       if (wg != 1.0f) {
         const float mid = 0.5f * (l + r);

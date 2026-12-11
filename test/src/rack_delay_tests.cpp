@@ -2001,9 +2001,15 @@ TEST(TapeEchoDetuneTest, FeedbackAccumulatesDetunePerGeneration) {
 // tank energy over the rev-off render, the tail must DECAY, and the spring
 // knobs must still shape it (a dead or latched tank fails all three).
 TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
+  // The engine's coil character is randomly seeded at prepare() (time-seeded),
+  // so unseeded renders vary +-1.5 dB run to run -- too much spread for a
+  // level floor with real margin. Seed every instance identically: the
+  // renders become reproducible and the diff (on - off) stays exact.
+  constexpr uint32_t kSpringSeed = 0x5EED1234u;
   auto renderSpring = [&](double revOn, double springDark, double springSize) {
     TapeEcho fx;
     fx.prepare(kFs);
+    fx.reseedSpring(kSpringSeed);
     TapeEcho::Params p = teParams(0.5, 0.3);
     p.rev = revOn;
     p.reverbLevel = 1.0;
@@ -2046,6 +2052,54 @@ TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
   std::cout << "  [spring-return] tailEarly=" << tailEarly
             << " tailLate=" << tailLate << " knobDelta=" << knobDelta
             << std::endl;
+  // Level rebalance (task spec): at 100 % spring return the tank must be
+  // musically present under the echo -- the historical state had the spring
+  // ~28 dB under the echo tail (nearly inaudible at defaults). The spring's
+  // share of the SAME-window echo energy must clear a floor; the floor sits
+  // above the pre-fix ratio and below the post-fix target (-6..-10 dB).
+  const double echoRms = rmsWin(off, from, from + half);
+  const double levelRatio = echoRms > 0.0 ? tailEarly / echoRms : 0.0;
+  std::cout << "  [spring-level] echoRms=" << echoRms
+            << " springUnderEchoDb="
+            << (20.0 * std::log10(std::max(levelRatio, 1e-12))) << std::endl;
+  EXPECT_GE(levelRatio, 0.15)
+      << "the spring return is buried under the echo at 100 % return level";
+  // The quiet variant: the block's DEFAULT spring (spring=1, the Tape-clamped
+  // path) is structurally quieter -- pre-rebalance it sat ~19 dB under the
+  // echo even at a 100 % return (the historical "28 dB under" complaint at
+  // defaults). The renders are seeded above, so the numbers are exact: the
+  // pre-rebalance ratio is 0.108 (-19.3 dB), the +6 dB return makeup doubles
+  // it to 0.216 (-13.3 dB); the floor sits between the two with margin.
+  // The echo path is independent of the spring* params, so `off` is the valid
+  // echo-only reference here too.
+  {
+    TapeEcho fx;
+    fx.prepare(kFs);
+    fx.reseedSpring(kSpringSeed);
+    TapeEcho::Params p = teParams(0.5, 0.3);
+    p.rev = 1.0;
+    p.reverbLevel = 1.0;
+    p.dwell = 1.0;
+    p.spring = 1.0;  // the block's default variant (Tape clamps)
+    p.springDecay = 0.8;
+    p.springDark = 0.65;
+    p.springSize = 0.8;
+    p.noise = 0.0;
+    fx.setParams(p);
+    const auto onT = tePipe(fx, teBurst());
+    ASSERT_EQ(onT.size(), off.size());
+    std::vector<float> diffT(onT.size());
+    for (size_t i = 0; i < onT.size(); ++i)
+      diffT[i] = onT[i] - off[i];
+    const double tapeRms = rmsWin(diffT, from, from + half);
+    const double tapeRatio = echoRms > 0.0 ? tapeRms / echoRms : 0.0;
+    std::cout << "  [spring-level-tape] tapeRms=" << tapeRms
+              << " tapeUnderEchoDb="
+              << (20.0 * std::log10(std::max(tapeRatio, 1e-12))) << std::endl;
+    EXPECT_GE(tapeRatio, 0.16)
+        << "the default (Tape) spring return is buried under the echo at "
+           "100 % return level";
+  }
   EXPECT_GT(tailEarly, 1e-3) << "the spring return is inaudible post-burst";
   EXPECT_LT(tailLate, tailEarly) << "the spring tail does not decay";
   EXPECT_GT(knobDelta, 1e-4)

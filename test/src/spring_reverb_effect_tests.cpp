@@ -13,6 +13,7 @@
 // prepare()/setParams(), so the block stays time-correct at any prepared
 // rate -- the chain prepares it at 48000 x the oversample factor.
 
+#include "ChainBlock.h"
 #include "SpringReverb.h"
 #include "test_helpers.h"
 
@@ -22,8 +23,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <set>
+#include <string>
 #include <vector>
 
 namespace {
@@ -833,4 +836,458 @@ TEST(SpringReverbTest, TapeRoundTripDoesNotBurstStaleTails) {
   EXPECT_LT(viaTape, 0.75f * control)
       << "entering Tape must clear the retired coils' tails (no stale burst "
       << "on return to Standard)";
+}
+
+// ---------------------------------------------------------------------------
+// Mode selector (kNumModes = 4): the Classic bit-identity gate against
+// 964db018, mode distinctness, the Lush tank, and the factory seed presets.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// --- Classic bit-identity gate ---------------------------------------------
+//
+// The goldens below were produced by rendering THIS EXACT spec through
+// 964db018's SpringReverb -- the commit that predates the character pass --
+// in a temporary git worktree (since removed), compiled with DspTests' exact
+// flags (-O2 -g -fsigned-char -DNDEBUG -std=gnu++20, same JUCE checkout), and
+// re-rendered through HEAD's mode 2 (Classic): all digests (3 param sets x
+// L/R) matched bit-for-bit, for both the plain Classic law and the tapeClamps
+// request (== 964's mode 1 -- the TapeEcho spring=1 pin).
+//
+// Gate scope: impulse + LCG noise-burst renders at three param sets spanning
+// size/resonance/damping/coupling/spread/pitch/coils/stages/modRate/modDepth/
+// width. Params are set EXPLICITLY on both sides: 964's NSDMI modRate was
+// 0.05 and HEAD's is 0.0 -- the LAW must match, not the defaults.
+// Stereo in/out only: the character pass added the mono lane-group coil
+// split (a post-964 correctness change the task keeps in Classic); the
+// stereo path is the shared law.
+constexpr int kGateSamples = 96000;  // 2 s
+constexpr uint32_t kGateSeed = 0xC1A51Cu;
+
+struct GateParamSet {
+  const char* name;
+  double size, resonance, damping, coupling, spread, pitch;
+  double coils, stages, modRate, modDepth, width;
+};
+
+// Three corners of the param space: mid, hot/large, small/damped.
+const GateParamSet kGateSets[] = {
+    {"A", 0.55, 0.72, 0.45, 0.30, 0.25, 0.50, 0.50, 0.40, 0.05, 0.40, 0.50},
+    {"B", 0.80, 0.85, 0.20, 0.55, 0.40, 0.25, 0.30, 0.65, 0.30, 0.15, 0.75},
+    {"C", 0.35, 0.50, 0.70, 0.10, 0.10, 0.75, 0.70, 0.20, 0.00, 0.60, 0.30},
+};
+
+struct GateGolden {
+  const char* set;
+  uint64_t digestL, digestR;
+};
+
+// 964db018 mode 0 (Standard) == HEAD mode 2 (Classic).
+const GateGolden kClassicGoldens[] = {
+    {"A", 0xC25EF00409A4DB4Dull, 0x714B922DFF029879ull},
+    {"B", 0x0B49A06BBE1BC9E9ull, 0x21EEF078B659C136ull},
+    {"C", 0x63183A88A80E7153ull, 0x598EFD5E0F759B24ull},
+};
+
+// 964db018 mode 1 (Tape) == HEAD mode 2 + tapeClamps (TapeEcho's pin).
+const GateGolden kClampedGoldens[] = {
+    {"A", 0x4B48E2C2D31224B9ull, 0x5507C5362D65E370ull},
+    {"B", 0xAEB815758FA82A6Dull, 0x40263C4CD0E5A046ull},
+    {"C", 0x32F6D9360DA542C6ull, 0xE99099F09F064753ull},
+};
+
+// The gate probe's LCG (not juce::Random): both sides of the gate drew the
+// same input stream by construction.
+struct GateLcg {
+  uint64_t s = 0x0123456789ABCDEFull;
+  float next() {
+    s = s * 6364136223846793005ull + 1442695040888963407ull;
+    return static_cast<float>(static_cast<int32_t>(s >> 33)) / 2147483648.0f;
+  }
+};
+
+uint64_t gateFnv1a(const float* data, int n) {
+  uint64_t h = 1469598103934665603ull;
+  for (int i = 0; i < n; ++i) {
+    uint32_t bits = 0;
+    std::memcpy(&bits, &data[i], 4);
+    for (int b = 0; b < 4; ++b) {
+      h ^= static_cast<uint64_t>((bits >> (b * 8)) & 0xFF);
+      h *= 1099511628211ull;
+    }
+  }
+  return h;
+}
+
+SpringReverb::Params gateParams(const GateParamSet& ps, int mode,
+                                bool tapeClamps) {
+  SpringReverb::Params p;
+  p.size = ps.size;
+  p.resonance = ps.resonance;
+  p.damping = ps.damping;
+  p.coupling = ps.coupling;
+  p.spread = ps.spread;
+  p.pitch = ps.pitch;
+  p.coils = ps.coils;
+  p.stages = ps.stages;
+  p.modRate = ps.modRate;
+  p.modDepth = ps.modDepth;
+  p.width = ps.width;
+  p.mode = mode;
+  p.tapeClamps = tapeClamps;
+  return p;
+}
+
+const GateParamSet* gateSetFor(const char* name) {
+  for (const auto& s : kGateSets)
+    if (std::strcmp(s.name, name) == 0)
+      return &s;
+  return nullptr;
+}
+
+// Fill + render the gate spec in ONE process call: every per-block engine
+// coefficient depends on the sample rate only, so the block size cannot
+// change the output (the 964 probe and this test agree by construction).
+void runGateRender(SpringReverb& fx, juce::AudioBuffer<float>& buf) {
+  GateLcg lcg;
+  for (int s = 0; s < kGateSamples; ++s) {
+    float inL = 0.0f, inR = 0.0f;
+    if (s == 256) {
+      inL = 1.0f;
+      inR = -0.6f;
+    } else if (s >= 512 && s < 512 + 14400) {
+      inL = 0.5f * lcg.next();
+      inR = 0.5f * lcg.next();
+    }
+    buf.setSample(0, s, inL);
+    buf.setSample(1, s, inR);
+  }
+  fx.process(buf);
+}
+
+}  // namespace
+
+// The Classic law (mode 2) must reproduce 964db018's render sample-for-sample
+// at every swept corner: fixed 223/307 density combs, one-pole damping,
+// symmetric tanh, g = 2*width law, no boom/splash/envelope/glideDensity.
+TEST(SpringReverbTest, ClassicModeIsBitIdenticalTo964db018) {
+  for (const auto& g : kClassicGoldens) {
+    const GateParamSet* ps = gateSetFor(g.set);
+    ASSERT_NE(ps, nullptr) << "unknown golden set " << g.set;
+    SpringReverb fx;
+    fx.prepare(kFs);
+    fx.reseedSprings(kGateSeed);
+    fx.setParams(gateParams(*ps, SpringReverb::kClassic, false));
+    juce::AudioBuffer<float> buf(2, kGateSamples);
+    runGateRender(fx, buf);
+    EXPECT_EQ(gateFnv1a(buf.getReadPointer(0), kGateSamples), g.digestL)
+        << "set " << g.set << " L diverges from the 964db018 render";
+    EXPECT_EQ(gateFnv1a(buf.getReadPointer(1), kGateSamples), g.digestR)
+        << "set " << g.set << " R diverges from the 964db018 render";
+  }
+}
+
+// TapeEcho's spring=1 pin (mode 2 + the engine-internal tapeClamps request)
+// must reproduce 964db018's TAPE-mode render sample-for-sample -- the
+// pre-character-pass Tape sound TapeEcho gets back.
+TEST(SpringReverbTest, ClassicTapeClampsIsBitIdenticalTo964TapeMode) {
+  for (const auto& g : kClampedGoldens) {
+    const GateParamSet* ps = gateSetFor(g.set);
+    ASSERT_NE(ps, nullptr) << "unknown golden set " << g.set;
+    SpringReverb fx;
+    fx.prepare(kFs);
+    fx.reseedSprings(kGateSeed);
+    fx.setParams(gateParams(*ps, SpringReverb::kClassic, true));
+    juce::AudioBuffer<float> buf(2, kGateSamples);
+    runGateRender(fx, buf);
+    EXPECT_EQ(gateFnv1a(buf.getReadPointer(0), kGateSamples), g.digestL)
+        << "set " << g.set << " L diverges from the 964db018 Tape render";
+    EXPECT_EQ(gateFnv1a(buf.getReadPointer(1), kGateSamples), g.digestR)
+        << "set " << g.set << " R diverges from the 964db018 Tape render";
+  }
+}
+
+namespace {
+
+// maxdiff over v[a .. a+len) -- the sweep's pairwise-audibility law.
+float spanMaxDiff(const std::vector<float>& a, const std::vector<float>& b,
+                  int from, int len) {
+  float d = 0.0f;
+  for (size_t i = static_cast<size_t>(from);
+       i < a.size() && i < static_cast<size_t>(from) + static_cast<size_t>(len);
+       ++i)
+    d = std::max(d, std::abs(a[i] - b[i]));
+  return d;
+}
+
+// A seeded engine at `mode` over the shared Lush-test params: a fast-decaying
+// spring (resonance 0.35) so anything sustained in the tail is the tank.
+std::vector<float> renderSeededMode(int mode, const std::vector<float>& in,
+                                    double resonance = 0.35) {
+  SpringReverb fx;
+  fx.prepare(kFs);
+  fx.reseedSprings(0x5EED1234u);
+  SpringReverb::Params p;
+  p.size = 0.55;
+  p.resonance = resonance;
+  p.damping = 0.5;
+  p.modRate = 0.0;
+  p.mode = mode;
+  fx.setParams(p);
+  return render(fx, in);
+}
+
+}  // namespace
+
+// Every mode must render audibly distinct from every other (the sweep's
+// mode-axis law, pinned here directly: springReverbMode is not a paramsFor
+// knob, so the aggregate sweep never renders the modes).
+TEST(SpringReverbTest, AllFourModesRenderDistinctly) {
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 8192);
+  auto renderMode = [&](int mode) {
+    SpringReverb fx;
+    fx.prepare(kFs);
+    fx.reseedSprings(0x5EED1234u);
+    SpringReverb::Params p;
+    p.size = 0.6;
+    p.resonance = 0.5;
+    p.damping = 0.5;
+    p.coupling = 0.3;
+    p.spread = 0.25;
+    p.coils = 0.5;
+    p.stages = 0.4;
+    p.modRate = 0.2;
+    p.modDepth = 0.4;
+    p.width = 0.6;
+    p.mode = mode;
+    fx.setParams(p);
+    return render(fx, in);
+  };
+  const std::vector<std::vector<float>> outs = {
+      renderMode(SpringReverb::kStandard), renderMode(SpringReverb::kTape),
+      renderMode(SpringReverb::kClassic), renderMode(SpringReverb::kLush)};
+  for (int i = 0; i < SpringReverb::kNumModes; ++i)
+    for (int j = i + 1; j < SpringReverb::kNumModes; ++j) {
+      ASSERT_EQ(outs[i].size(), outs[j].size());
+      const float d = spanMaxDiff(outs[i], outs[j], 0,
+                                  static_cast<int>(outs[i].size()));
+      EXPECT_GT(d, 1e-4f) << "modes " << i << "/" << j
+                          << " render within the liveness floor (maxdiff "
+                          << d << ")";
+    }
+}
+
+// Lush (mode 3) mixes a tank UNDER the spring sum. Modes 0 and 3 share the
+// spring law bit-for-bit (the tank is a parallel stage fed from the dry
+// input), so their render diff IS the tank: silent until the tank's shortest
+// line (97 ms) completes a lap, then audible and sustained past the spring's
+// own fast decay -- and its level GLIDES up from zero (no jump at mode
+// entry).
+TEST(SpringReverbTest, LushTankIsAudibleUnderSpring) {
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+  const std::vector<float> std0 = renderSeededMode(SpringReverb::kStandard, in);
+  const std::vector<float> lush = renderSeededMode(SpringReverb::kLush, in);
+  ASSERT_EQ(std0.size(), lush.size());
+
+  // 1. Nothing before the first tank lap can complete (97 ms = 4656 samples
+  //    at 48 kHz; the window ends at 4624): the tank level glides up from 0
+  //    and its lines start cleared, so the early diff is exactly zero.
+  EXPECT_EQ(spanMaxDiff(lush, std0, 1024, 3600), 0.0f)
+      << "the tank must be silent until its shortest line completes a lap";
+  // 2. Audible once the laps start landing (128-213 ms window).
+  const float audible = spanMaxDiff(lush, std0, 6144, 4096);
+  EXPECT_GT(audible, 1e-3f) << "the Lush tank must be audible under the spring";
+  // 3. Sustained: at 256-341 ms the fast-decaying spring (resonance 0.35)
+  //    has nearly died while the tank (loop 0.78) still rings -- the Lush
+  //    tail must be the louder one.
+  EXPECT_GT(rms(lush, 12288, 4096), rms(std0, 12288, 4096))
+      << "the tank tail must outlast the spring's own decay";
+  for (float s : lush)
+    EXPECT_TRUE(std::isfinite(s)) << "the Lush render must stay finite";
+}
+
+// The tank level GLIDES on a mode switch (RackReverb's morph-coef class),
+// never jumps: B (mode 0, switched to Lush mid-burst at sample 512) must be
+// bit-identical to A (mode 0 throughout) across the switch -- the tank's
+// first lap cannot complete for 97 ms and the spring law is shared -- then
+// end up audibly lusher than A, with its tank contribution (the B-vs-A diff)
+// ramping in rather than stepping.
+//
+// All three runs share ONE chunk-split structure (a flip at 512 splits the
+// first chunk): the engine's fb glide is a per-call local restarting from
+// fbGlide_ (SpringReverb.cpp process()), so mixed chunk sizes would inject a
+// spring-path difference into every pair. Identical boundaries cancel it --
+// the diffs below are pure tank.
+TEST(SpringReverbTest, LushLevelGlidesOnModeSwitch) {
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+  const int kSwitch = 512;
+  // The first tank lap after the switch: 512 + 4656 = 5168 samples.
+  const int kFirstLap = kSwitch + 4656;
+
+  auto baseParams = [] {
+    SpringReverb::Params p;
+    p.size = 0.55;
+    p.resonance = 0.35;
+    p.damping = 0.5;
+    p.modRate = 0.0;
+    return p;
+  };
+  auto processChunk = [](SpringReverb& fx, const std::vector<float>& in,
+                         size_t off, size_t n, std::vector<float>& out) {
+    juce::AudioBuffer<float> buf(2, static_cast<int>(n));
+    for (size_t i = 0; i < n; ++i) {
+      buf.setSample(0, static_cast<int>(i), in[off + i]);
+      buf.setSample(1, static_cast<int>(i), in[off + i]);
+    }
+    fx.process(buf);
+    for (size_t i = 0; i < n; ++i)
+      out.push_back(buf.getSample(0, static_cast<int>(i)));
+  };
+  // initialMode: the mode from sample 0. switchAt: the sample at which the
+  // chunk is split and the mode flips to switchToMode. EVERY run uses the
+  // same split (A flips 0 -> 0: a state-wise no-op that keeps the chunk
+  // boundaries identical, so the fb-glide restart cancels in the diffs).
+  auto renderRun = [&](int initialMode, int switchAt, int switchToMode) {
+    SpringReverb fx;
+    fx.prepare(kFs);
+    fx.reseedSprings(0x5EED1234u);
+    SpringReverb::Params p = baseParams();
+    p.mode = initialMode;
+    fx.setParams(p);
+    std::vector<float> out;
+    out.reserve(in.size());
+    size_t off = 0;
+    bool flipped = false;
+    while (off < in.size()) {
+      const size_t n = std::min<size_t>(static_cast<size_t>(kBlock),
+                                        in.size() - off);
+      if (switchAt >= 0 && !flipped &&
+          off + n > static_cast<size_t>(switchAt)) {
+        processChunk(fx, in, off, static_cast<size_t>(switchAt) - off, out);
+        off += static_cast<size_t>(switchAt) - off;
+        SpringReverb::Params p3 = baseParams();
+        p3.mode = switchToMode;
+        fx.setParams(p3);
+        flipped = true;
+        continue;
+      }
+      processChunk(fx, in, off, n, out);
+      off += n;
+    }
+    return out;
+  };
+
+  const std::vector<float> a =
+      renderRun(SpringReverb::kStandard, kSwitch, SpringReverb::kStandard);
+  const std::vector<float> b =
+      renderRun(SpringReverb::kStandard, kSwitch, SpringReverb::kLush);
+  ASSERT_EQ(a.size(), b.size());
+
+  // 1. No pre-jump: B is bit-identical to A up to the switch...
+  EXPECT_EQ(spanMaxDiff(b, a, 0, kSwitch), 0.0f)
+      << "samples before the mode switch must be bit-identical";
+  // 2. ...and across the switch until the tank's first lap can complete: the
+  //    mode change itself is click-free (shared spring law + silent tank).
+  EXPECT_EQ(spanMaxDiff(b, a, kSwitch, kFirstLap - kSwitch - 32), 0.0f)
+      << "the switch must not jump the output before the tank's first lap";
+  // 3. The glide reaches its target: B's late tail (256-341 ms) is louder
+  //    than A's (the tank, fed by the burst's second half, still rings).
+  EXPECT_GT(rms(b, 12288, 4096), rms(a, 12288, 4096))
+      << "the glided-in tank must end up audible";
+  // 4. Ramp, not step: the tank contribution's peak envelope in the first
+  //    1024 samples after the first lap is below the envelope a lap later --
+  //    the level is still gliding up (and the lines still filling), so the
+  //    entry grows instead of jumping to full level.
+  auto envPeak = [&](const std::vector<float>& d, int from, int len) {
+    float p = 0.0f;
+    for (size_t i = static_cast<size_t>(from);
+         i < d.size() && i < static_cast<size_t>(from) + static_cast<size_t>(len);
+         ++i)
+      p = std::max(p, std::abs(d[i]));
+    return p;
+  };
+  std::vector<float> d(a.size());
+  for (size_t i = 0; i < a.size(); ++i)
+    d[i] = b[i] - a[i];
+  const float early = envPeak(d, kFirstLap, 1024);
+  const float later = envPeak(d, kFirstLap + 1024, 3072);
+  std::cout << "[lush-glide] earlyEnv=" << early << " laterEnv=" << later
+            << std::endl;
+  EXPECT_LT(early, later)
+      << "the tank contribution must RAMP in after the first lap (the level "
+         "would be jumping to full if not)";
+  for (float s : b)
+    EXPECT_TRUE(std::isfinite(s));
+}
+
+// The Lush tank is NaN-gated like the spring: poison the input, the render
+// stays finite and recovers (a clean burst afterwards still rings).
+TEST(SpringReverbTest, LushFiniteUnderNaNInput) {
+  SpringReverb fx;
+  fx.prepare(kFs);
+  fx.reseedSprings(0x5EED1234u);
+  SpringReverb::Params p;
+  p.mode = SpringReverb::kLush;
+  fx.setParams(p);
+  std::vector<float> in = burstThenSilence(0.9f, 512, 8192);
+  in[200] = std::numeric_limits<float>::quiet_NaN();
+  in[300] = std::numeric_limits<float>::infinity();
+  in[350] = -std::numeric_limits<float>::infinity();
+  const std::vector<float> out = render(fx, in);
+  for (size_t i = 450; i < out.size(); ++i)
+    EXPECT_TRUE(std::isfinite(out[i])) << "sample " << i
+                                       << " must recover after the poison";
+  const std::vector<float> in2 = burstThenSilence(0.9f, 512, 16384);
+  const std::vector<float> out2 = render(fx, in2);
+  EXPECT_GT(peak(out2, 512), 1e-3f) << "the tank must still ring after poison";
+  for (float s : out2)
+    EXPECT_TRUE(std::isfinite(s));
+}
+
+// The 5 factory spring presets (NodeView.cpp's presetFactoryTable
+// springReverb branch -- the rows are duplicated here; the table is static UI
+// code with no test seam). Applied through the exact struct the UI's apply
+// path produces (ChainBlock::springReverbParams()), each seed must reach the
+// engine at its pinned mode and render a finite, audible spring.
+TEST(SpringReverbTest, FactoryPresetSeedsApplyAndRender) {
+  struct Seed {
+    const char* name;
+    int mode;
+    double size, resonance, damping, coupling, spread, pitch;
+    double coils, stages, modRate, width, modDepth;
+  };
+  const Seed seeds[] = {
+      {"Tape Spring",  1, 0.50, 0.70, 0.75, 0.30, 0.20, 0.45, 0.25, 0.50, 0.00, 0.50, 0.40},
+      {"Classic '63",  2, 0.55, 0.72, 0.55, 0.25, 0.25, 0.50, 0.30, 0.30, 0.15, 0.50, 0.35},
+      {"Lush Tank",    3, 0.60, 0.78, 0.45, 0.40, 0.35, 0.42, 0.45, 0.35, 0.20, 0.60, 0.40},
+      {"Modern Boing", 0, 0.45, 0.80, 0.35, 0.35, 0.30, 0.55, 0.60, 0.25, 0.30, 0.55, 0.50},
+      {"BX15 Bed",     0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.05, 0.45, 0.25},
+  };
+  for (const auto& s : seeds) {
+    SCOPED_TRACE(s.name);
+    ChainBlock blk(std::string(s.name), ChainBlockType::EFFECT);
+    blk.springSize = s.size;
+    blk.springResonance = s.resonance;
+    blk.springDamping = s.damping;
+    blk.springCoupling = s.coupling;
+    blk.springSpread = s.spread;
+    blk.springPitch = s.pitch;
+    blk.springCoils = s.coils;
+    blk.springStages = s.stages;
+    blk.springModRate = s.modRate;
+    blk.springWidth = s.width;
+    blk.springModDepth = s.modDepth;
+    blk.springReverbMode = s.mode;
+    blk.springReverb.prepare(kFs);
+    blk.springReverb.reseedSprings(0x5EED1234u);
+    blk.springReverb.setParams(blk.springReverbParams());
+    EXPECT_EQ(blk.springReverb.params().mode, s.mode)
+        << "the seed's pinned mode did not reach the engine";
+    const std::vector<float> out =
+        render(blk.springReverb, burstThenSilence(0.9f, 1024, 8192));
+    for (float v : out)
+      EXPECT_TRUE(std::isfinite(v)) << "the seed render must stay finite";
+    EXPECT_GT(peak(out, 1024), 1e-3f) << "the seed must render an audible tail";
+  }
 }

@@ -26,6 +26,7 @@
 #include "ConvolutionReverb.h"
 #include "Reverb.h"
 #include "effects/rackreverb/RackReverb.h"
+#include "effects/springreverb/SpringReverb.h"
 #include "juce_audio_formats/juce_audio_formats.h"
 
 namespace {
@@ -393,5 +394,123 @@ TEST(ReverbCeiling, RackReverbModeCpuGuard) {
               << "us cap=" << kRackReverbCeilingUs << "us" << std::endl;
   }
 }
+
+// ---------------------------------------------------------------------------
+// SpringReverb per-mode CPU baseline + guard (mode-selector feature).
+//
+// SpringReverb has no presetForMode re-seed, so every mode is measured at the
+// SAME heaviest legal config (7 coils x 256 dispersion stages at max size/
+// resonance/coupling/mod depth): the guard pins the CLASS of cost per mode
+// law, not a preset snapshot. Lush additionally runs the 4-line tank; Tape
+// clamps to 2-3 coils / 0-24 stages / LFO off and is the lightest. Protocol
+// mirrors measureRackReverbCost: warm 64 blocks, time 256 at blk=128,
+// constant 0.3f drive, 48 kHz, stereo; the FIRST instance in a process pays
+// a cold-start spike, so the guard runs the protocol twice and guards the
+// second (warm) run -- same policy as RackReverbModeCpuGuard above.
+// ---------------------------------------------------------------------------
+ConvStats measureSpringReverbCost(SpringReverb& r, int nBlocks = 256) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  buf.clear();
+  for (int c = 0; c < 2; ++c)
+    for (int i = 0; i < kBlock; ++i) buf.setSample(c, i, 0.3f);
+  for (int b = 0; b < 64; ++b) r.process(buf);  // same warm as the other guards
+  std::vector<double> us;
+  us.reserve(nBlocks);
+  for (int b = 0; b < nBlocks; ++b) {
+    const auto t0 = std::chrono::steady_clock::now();
+    r.process(buf);
+    const auto t1 = std::chrono::steady_clock::now();
+    us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  std::sort(us.begin(), us.end());
+  ConvStats st;
+  st.nCalls = (int)us.size();
+  st.maxUs = us.back();
+  double sum = 0.0;
+  for (double v : us) sum += v;
+  st.avgUs = sum / us.size();
+  st.p95Us = us[std::max(0, (int)(0.95 * us.size()) - 1)];
+  for (double v : us) if (v > 1000.0) st.nOver1ms++;
+  return st;
+}
+
+SpringReverb::Params springReverbWorstCaseParams(int mode) {
+  SpringReverb::Params p;  // heaviest legal config in every dimension
+  p.mode = mode;
+  p.size = 1.0;
+  p.resonance = 1.0;
+  p.damping = 0.0;
+  p.coupling = 1.0;
+  p.spread = 1.0;
+  p.pitch = 0.0;
+  p.coils = 1.0;    // 7 coils
+  p.stages = 1.0;   // 256 dispersion stages
+  p.modRate = 1.0;
+  p.modDepth = 1.0;
+  p.width = 1.0;
+  return p;
+}
+
+// BENCHMARK tier: per-mode CPU baseline print (no assertions).
+TEST(ReverbCeiling, SpringReverbModeCpuBaseline) {
+  juce::Logger::setCurrentLogger(nullptr);
+  std::cerr << "\n[SpringReverb CPU baseline] (worst-case config: 7 coils x "
+               "256 stages, blk128, stereo, 48 kHz internal)\n";
+  for (int m = 0; m < SpringReverb::kNumModes; ++m) {
+    SpringReverb r;
+    r.prepare(kFs);
+    r.reset();
+    r.setParams(springReverbWorstCaseParams(m));
+    measureSpringReverbCost(r, 32);  // warm the cold-start spike away
+    const ConvStats st = measureSpringReverbCost(r);
+    std::cerr << "  " << SpringReverb::modeName(m) << "  avg=" << st.avgUs
+              << " us/block  p95=" << st.p95Us << " us  max=" << st.maxUs
+              << " us" << std::endl;
+    std::cout << "  [P0-springmode" << m << " " << SpringReverb::modeName(m)
+              << "] avg=" << st.avgUs << "us p95=" << st.p95Us << "us max="
+              << st.maxUs << "us" << std::endl;
+  }
+}
+
+
+// Cap policy mirrors RackReverbModeCpuGuard above (house keep-efficient
+// relaxation: cap = 3x the measured worst on this machine). Measured
+// 2026-12-11 (9950X3D, GCC O2, RelWithDebInfo, worst-case config): the
+// heaviest per-mode average is Lush at ~296.5 us/block (the tank adds only
+// ~+2.4 us over Standard -- 4 extra delay lines are trivial next to 7 coils
+// x 256 allpass stages), so the cap is 3x that worst = 890 us. Tape clamps
+// to 2-3 coils x 0-24 stages and measures ~22.5 us -- the single cap guards
+// the heavy modes where the cost lives; the baseline test above reports the
+// per-mode spread. Spike cap: the warm-run steady max is ~308.5 us;
+// RackReverbModeCpuGuard documented batch-run page-in outliers of 3.6-4.8x
+// the steady max on warm engines, so 4x that = 1250 us catches a true
+// per-block regression without flaking on OS noise.
+constexpr double kSpringReverbCeilingUs = 890.0;
+constexpr double kSpringReverbSpikeUs  = 1250.0;
+
+TEST(ReverbCeiling, SpringReverbModeCpuGuard) {
+  for (int m = 0; m < SpringReverb::kNumModes; ++m) {
+    SpringReverb r;
+    r.prepare(kFs);
+    r.reset();
+    r.setParams(springReverbWorstCaseParams(m));
+    // Same cold-start policy as RackReverbModeCpuGuard: run the protocol
+    // twice and guard the SECOND (warm) run.
+    measureSpringReverbCost(r, 32);
+    const ConvStats st = measureSpringReverbCost(r);
+    EXPECT_LE(st.avgUs, kSpringReverbCeilingUs)
+        << SpringReverb::modeName(m) << " avg " << st.avgUs
+        << " us/block over " << kSpringReverbCeilingUs
+        << " us ceiling (house keep-efficient 3x-worst cap)";
+    EXPECT_LT(st.maxUs, kSpringReverbSpikeUs)
+        << SpringReverb::modeName(m) << " max " << st.maxUs
+        << " us over spring spike cap " << kSpringReverbSpikeUs << " us";
+    std::cout << "  [spring-guard] " << SpringReverb::modeName(m) << " avg="
+              << st.avgUs << "us p95=" << st.p95Us << "us max=" << st.maxUs
+              << "us cap=" << kSpringReverbCeilingUs << "us headroom="
+              << (kSpringReverbCeilingUs / st.avgUs) << "x" << std::endl;
+  }
+}
+
 
 }  // namespace

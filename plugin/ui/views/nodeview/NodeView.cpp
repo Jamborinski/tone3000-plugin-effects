@@ -203,6 +203,11 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "big bright hall -- 10 combs + 64-line FDN + figure-eight tank, long expansive tail, warm low-mid",
       "mid-size hall -- 10 combs + 64-line FDN + figure-eight tank, moderate tail, warm low-mid",
       "140 plate hybrid -- 12-comb plate body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
+  static const char* sp[SpringReverb::kNumModes] = {
+      "modern spring -- boom bloom, metallic splash, level-driven bite",
+      "tape spring -- the tank clamped small and dark, fast and lo-fi",
+      "classic '63 -- the original law: fixed combs, one-pole damping, symmetric tanh",
+      "lush -- the modern spring over a wide tank layer, long and warm"};
   static const char* sc[StudioChorus::kNumModes] = {
       "balanced all-round chorus: moderate rate and depth, normal width",
       "light, gentle detune: low depth and rate for subtle movement",
@@ -215,6 +220,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "octave-up shimmer feedback chorus",
       "through-zero flanger/chorus with bipolar comb"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
+  if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "studioChorus") return sc[juce::jlimit(0, StudioChorus::kNumModes - 1, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -968,7 +974,7 @@ private:
   // The TapeEcho Sync toggle (tempo sync) — part of the strip's 5-button
   // header group (H1/H2/H3/Rev on tapA_..tapD_ + this), same 0/1 toggle
   // pattern. (Rec/Hum are pinned to fixed defaults and have no UI; the
-  // spring tank is pinned to Tape and has no UI.)
+  // spring tank is pinned to the Classic law and has no mode UI.)
   juce::TextButton tapeSync_;
   // Echo Boost header strip: the Tone + Style CycleToggle cycle strips (the
   // gallery tile's widgets, EffectTile.cpp) -- the Link toggle would ride
@@ -1759,6 +1765,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       st.knobs()[ki]->setEnabled(!disabled);
       st.knobs()[ki]->setAlpha(disabled ? 0.4f : 1.0f);
     }
+  } else if (k == "springReverb") {
+    modeLine = SpringReverb::modeName(b.springReverbMode);
   } else if (k == "retroreverb") {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
   } else if (k == "rackreverb") {
@@ -1968,7 +1976,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // The five H1/H2/H3/Rev/Sync toggle buttons in the strip (same 0/1
     // toggle pattern as the studioDelay Tap A-D buttons below). (Rec/Hum are
     // pinned to fixed defaults -- record on, 60 Hz hum -- no UI; the spring
-    // tank is pinned to Tape and has no UI.)
+    // tank is pinned to the Classic law and has no mode UI.)
     juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
                                 &st.tapeSync()};
     const char* tparams[5] = {"tapeEchoHead1", "tapeEchoHead2",
@@ -2291,11 +2299,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
                    juce::String(std::string(Reverb::modeName(b.reverbMode))) + " type menu");
     tb.setVisible(nt > 1);
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
-             || k == "studioChorus") {
+             || k == "studioChorus" || k == "springReverb") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one reuses the bar for USER presets (its factory table
     // is empty -- no built-in presets are shipped with it); the rackreverb
-    // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge).
+    // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge); the
+    // springReverb one carries the 5 factory spring presets (mode pinned per
+    // preset, RackReverb precedent).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -3680,6 +3690,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "rackreverb")
     return ModeTableEntry{RackReverb::kNumModes, "rackReverbMode",
                           [](int m) { return RackReverb::modeName(m); }};
+  if (kind == "springReverb")
+    return ModeTableEntry{SpringReverb::kNumModes, "springReverbMode",
+                          [](int m) { return SpringReverb::modeName(m); }};
   if (kind == "studioCompressor")
     return ModeTableEntry{StudioCompressor::kNumModes, "studioCompressorMode",
                           [](int m) { return StudioCompressor::modeName(m); }};
@@ -3966,6 +3979,21 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"studioChorusHpf", b.studioChorusHpf},
         {"studioChorusPan", b.studioChorusPan},
     };
+  if (b.effectKind.toStdString() == "springReverb")
+    return {
+        {"springReverbMode", (double)b.springReverbMode},
+        {"springSize", b.springSize},
+        {"springResonance", b.springResonance},
+        {"springDamping", b.springDamping},
+        {"springCoupling", b.springCoupling},
+        {"springSpread", b.springSpread},
+        {"springPitch", b.springPitch},
+        {"springCoils", b.springCoils},
+        {"springStages", b.springStages},
+        {"springModRate", b.springModRate},
+        {"springWidth", b.springWidth},
+        {"springModDepth", b.springModDepth},
+    };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
       {"retroReverbMode", (double)b.retroReverbMode},
@@ -4107,6 +4135,47 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"rackDelayVint", 1.0},
     };
     return {std::move(pr)};
+  }
+  if (kind == "springReverb") {
+    // The 5 factory spring presets: one per mode law (Tape / Classic / Lush)
+    // plus two Modern seeds. Each pins its mode -- the mode is a captured
+    // param (RackReverb precedent), and the restore path is non-latching
+    // (SpringReverb::setParams is stateless per call), so application is pure
+    // recomputation. Key order mirrors presetCapture's springReverb branch.
+    struct SpringPreset {
+      const char* name;
+      int mode;
+      double size, resonance, damping, coupling, spread, pitch;
+      double coils, stages, modRate, width, modDepth;
+    };
+    static const SpringPreset kSpringPresets[] = {
+        {"Tape Spring",  1, 0.50, 0.70, 0.75, 0.30, 0.20, 0.45, 0.25, 0.50, 0.00, 0.50, 0.40},
+        {"Classic '63",  2, 0.55, 0.72, 0.55, 0.25, 0.25, 0.50, 0.30, 0.30, 0.15, 0.50, 0.35},
+        {"Lush Tank",    3, 0.60, 0.78, 0.45, 0.40, 0.35, 0.42, 0.45, 0.35, 0.20, 0.60, 0.40},
+        {"Modern Boing", 0, 0.45, 0.80, 0.35, 0.35, 0.30, 0.55, 0.60, 0.25, 0.30, 0.55, 0.50},
+        {"BX15 Bed",     0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.05, 0.45, 0.25},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kSpringPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"springReverbMode", (double)p.mode},
+          {"springSize", p.size},
+          {"springResonance", p.resonance},
+          {"springDamping", p.damping},
+          {"springCoupling", p.coupling},
+          {"springSpread", p.spread},
+          {"springPitch", p.pitch},
+          {"springCoils", p.coils},
+          {"springStages", p.stages},
+          {"springModRate", p.modRate},
+          {"springWidth", p.width},
+          {"springModDepth", p.modDepth},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
   }
   if (kind != "retroreverb") return {};
   std::vector<t3k::presets::Preset> out;

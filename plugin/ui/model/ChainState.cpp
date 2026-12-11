@@ -571,6 +571,13 @@ ChainItem parseItem(const juce::var& v) {
     item.springModRate = num(v["params"], "springModRate", 0.0);
     item.springModDepth = num(v["params"], "springModDepth", 0.4);
     item.springWidth = num(v["params"], "springWidth", 0.5);
+    // The mode selector (the SpringReverb::Mode enum; the rackReverbMode clamp
+    // idiom). Without it the UI deserializer left ChainItem.springReverbMode
+    // at its struct default, so a saved Classic/Lush project resynced the
+    // mode line back to Standard.
+    item.springReverbMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(SpringReverb::kNumModes) - 1.0,
+        num(v["params"], "springReverbMode", 0)));
     // Ocean Reverb block controls (params), all 0..1 (mirrors the spring block
     // above). Without these the UI deserializer left ChainItem.ocean* at their
     // struct defaults, so every resync snapped the knobs back even though the

@@ -32,6 +32,7 @@
 #include "Tremolo.h"
 #include "Processor.h"
 #include "KnobScale.h"
+#include "SpringReverb.h"
 #include "StudioDelay.h"
 #include "UniMod.h"
 #include "model/ChainState.h"
@@ -1046,4 +1047,71 @@ TEST(ChainRoundTrip, UniModKnobsWrittenViaUiScaleSurviveResync) {
       EXPECT_TRUE(near(knobFromStored(knob.scale, back), pos))
           << knob.key << " pos=" << pos;
     }
+}
+
+// The spring mode is a discrete int on the ChainState face (not a UI-scale
+// knob): every mode must round-trip through the parse/resync path the node
+// strip reads, the display names must pin (the mode bar / tile combo / cycle
+// all read modeName), out-of-range writes must clamp into the enum (the save
+// contract: 0/1 are the historical persisted values; nothing may escape
+// 0..kNumModes-1), and a chain JSON with no springReverbMode key must parse
+// to the save-contract default 0.
+TEST(ChainRoundTrip, SpringModeSurviveChainStateParseResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::SpringReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // A fresh block sits at the save-contract default (mode 0 = Standard).
+  {
+    const auto st0 = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b0 = st0.findBlock(id);
+    ASSERT_NE(b0, nullptr);
+    EXPECT_EQ(b0->springReverbMode, 0);
+  }
+  // Mode menu pick: every mode round-trips as the int the mode bar reads.
+  for (int m = 0; m < SpringReverb::kNumModes; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "springReverbMode", (double)m)) << m;
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->springReverbMode, m) << "mode " << m;
+    EXPECT_STREQ(SpringReverb::modeName(b->springReverbMode),
+                 SpringReverb::modeName(m));
+  }
+  // Display-name pin: the four mode laws keep their product names.
+  EXPECT_STREQ(SpringReverb::modeName(0), "Standard");
+  EXPECT_STREQ(SpringReverb::modeName(1), "Tape");
+  EXPECT_STREQ(SpringReverb::modeName(2), "Classic");
+  EXPECT_STREQ(SpringReverb::modeName(3), "Lush");
+  // Out-of-range clamps into the enum (ProcessorChain's springReverbMode
+  // branch jlimits to 0..kNumModes-1).
+  ASSERT_TRUE(proc.setBlockParam(id, "springReverbMode", 7.0));
+  {
+    const auto stHi = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = stHi.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->springReverbMode, SpringReverb::kNumModes - 1);
+  }
+  ASSERT_TRUE(proc.setBlockParam(id, "springReverbMode", -3.0));
+  {
+    const auto stLo = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = stLo.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->springReverbMode, 0);
+  }
+  // Parse-default path: a chain JSON with no springReverbMode key lands at 0
+  // (a save from before the mode selector existed keeps rendering Standard).
+  auto* itemObj = new juce::DynamicObject();
+  itemObj->setProperty("kind", "effect");
+  itemObj->setProperty("effectKind", "springReverb");
+  itemObj->setProperty("params", juce::var(new juce::DynamicObject()));
+  auto* chainArr = new juce::Array<juce::var>();
+  chainArr->add(juce::var(itemObj));
+  auto* root = new juce::DynamicObject();
+  root->setProperty("chain", juce::var(*chainArr));
+  const auto parsed = t3k::ui::ChainState::parse(juce::var(root));
+  ASSERT_EQ(parsed.chain.size(), 1);
+  EXPECT_EQ(parsed.chain[0].springReverbMode, 0)
+      << "ChainState parse default drifted from the save-contract mode 0";
 }

@@ -134,7 +134,15 @@ void TapeEcho::setParams(const Params& in) {
 
   // --- Levels + constant-power balance pans ---
   echoLevelGain_ = static_cast<float>(p.echoLevel);
-  reverbLevelGain_ = static_cast<float>(p.reverbLevel);
+  // Return-side structural makeup (level rebalance): the spring return sat
+  // ~19-32 dB under the echo tail (the Tape-variant path is structurally
+  // quieter -- clamped feedback, small dark delay, no LFO). x2.0 (+6 dB)
+  // puts a 100 % spring return at echo parity (Classic variant) / ~-13 dB
+  // (Tape variant) and the default 50 % return proportionally closer --
+  // musically present without drowning the echo (the sum's +-10 safety
+  // clamp still guards the mix).
+  constexpr float kSpringReturnMakeup = 2.0f;
+  reverbLevelGain_ = static_cast<float>(p.reverbLevel) * kSpringReturnMakeup;
   echoPanL_ = static_cast<float>(std::sqrt(1.0 - p.echoPan));
   echoPanR_ = static_cast<float>(std::sqrt(p.echoPan));
   revPanL_ = static_cast<float>(std::sqrt(1.0 - p.reverbPan));
@@ -164,9 +172,18 @@ void TapeEcho::setParams(const Params& in) {
   static const double dropPerSec[3] = {0.001, 0.005, 0.02};
   dropProbPerSec_ = dropPerSec[static_cast<size_t>(ageIdx)];
 
-  // --- Spring (SpringReverb mode: 0 = Standard, 1 = Tape) ---
+  // --- Spring (Classic law always; p.spring picks the Tape clamps) ---
+  // TapeEcho's spring tank is voiced with the Classic law (the pre-character
+  // pass engine of 964db018): spring=1 ("Tape") is the 964db018 mode-1
+  // derived constants (tapeBaseDelay/tapeFeedbackClamp, 2-3 coils, 0-24
+  // stages, LFO off) via the engine-internal tapeClamps request; spring=0
+  // ("Standard") is the same law with the LFO live at the pinned 0.05
+  // warble. The internal flag keeps the clamps exact for ANY spring* sub-param
+  // values (they are host-settable); springReverbMode stays the single
+  // user-facing mode axis on the SpringReverb block face.
   SpringReverb::Params sp;
-  sp.mode = p.spring >= 0.5 ? 1 : 0;
+  sp.mode = SpringReverb::kClassic;
+  sp.tapeClamps = (p.spring >= 0.5);
   sp.size = p.springSize;
   sp.resonance = p.springDecay;
   sp.damping = p.springDark;

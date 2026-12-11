@@ -25,6 +25,13 @@
  *   damping and the output saturation (the character pass, measured against
  *   the BX15 beds -- test/src/spring_reverb_bx15_probe.cpp).
  *
+ * Four mode laws (the Mode enum): kStandard (the modern character pass
+ * above), kTape (the tape derived-constant reshape on the modern law),
+ * kClassic (the pre-character-pass law of 964db018 -- fixed 223/307 density
+ * combs, single one-pole damping, symmetric tanh; bit-identity gated against
+ * that commit) and kLush (the modern law + a compact stereo tank mixed
+ * underneath at a gliding level).
+ *
  * Like the other model-less effects, process() replaces the dry in the
  * buffer with the WET spring sum; the block's surrounding input-gain / EQ /
  * Mix / Out-Gain machinery blends wet against the dry copy it already made.
@@ -49,7 +56,15 @@ class SpringReverb {
   // Shared with RackReverb's SpringStage via t3k::spring (SpringTankMath.h);
   // aliased here so existing references keep working.
   static constexpr int kMaxCoils = t3k::spring::kMaxCoils;  // up to 7 spring coils
-  static constexpr int kNumModes = 2;      // 0 = Standard, 1 = Tape
+  // Mode values -- the SAVE CONTRACT: 0/1 are the historical persisted values
+  // (springReverbMode) and their behaviours; never renumber or repurpose them.
+  enum Mode {
+    kStandard = 0,  // the modern character-pass law (boom/splash/envelope)
+    kTape = 1,      // the tape derived-constant reshape on the modern law
+    kClassic = 2,   // the pre-character-pass law of 964db018 (bit-identity gated)
+    kLush = 3,      // the modern law + a tank colour layer mixed underneath
+  };
+  static constexpr int kNumModes = 4;
   static constexpr int kMaxStages = t3k::spring::kMaxStages;  // AP stages per coil
   // Size maps 0..1 -> [kMinDelaySamples .. kMaxDelaySamples] (the base spring
   // length). The tail length then comes from the feedback, like a real tank.
@@ -85,7 +100,14 @@ class SpringReverb {
     double modRate = 0.0;
     double modDepth = 0.4;    // 0..1 -> fraction of the base delay (0..0.5)
     double width = 0.5;       // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
-    int mode = 0;             // 0..kNumModes-1: 0 = Standard, 1 = Tape
+    int mode = 0;             // 0..kNumModes-1: Mode enum (kStandard..kLush)
+    // Engine-internal voicing request (NOT persisted, NOT on the ChainBlock
+    // face, never set by the public block): apply the Tape derived-constant
+    // clamps (tape delay/feedback, 2-3 coils, 0-24 stages, LFO off) on top of
+    // the CURRENT mode's law. Only TapeEcho sets it -- its spring=1 "Tape"
+    // sub-variant is the 964db018 mode-1 derived constants on the Classic law.
+    // springReverbMode stays the single user-facing mode axis.
+    bool tapeClamps = false;
   };
 
   void prepare(double sampleRate);
@@ -195,6 +217,12 @@ class SpringReverb {
     float asymDcCoef = 0.0f;
     float asymDcMem = 0.0f;
 
+    // Classic-law (kClassic) damping state: the single one-pole low-pass of
+    // the pre-character-pass engine (964db018). The modern law damps with the
+    // multi-band crossover below instead and never reads these.
+    float dampingMem = 0.0f;
+    float dampingCoeff = 0.6f;  // 1 - effectiveDamping (setParams)
+
     // Precomputed per-coil targets (from setParams).
     float targetDelay = 500.0f;
     float targetDepth = 0.0f;
@@ -226,7 +254,34 @@ class SpringReverb {
         offset/detune. */
     void clearSignalState();
     inline float process(float in, float feedback, float lfoIncrement,
-                         float glideCoef, float env);
+                         float glideCoef, float env, bool classicLaw);
+  };
+
+  // Lush tank (kLush): a compact stereo FDN mixed UNDER the spring sum -- the
+  // colour-layer recipe of RackReverb's HallTank, built in place rather than
+  // extracted: HallTank is RackReverb-internal (reverbbuffer.h) and its
+  // bit-identity gates must not be disturbed by a shared-header refactor.
+  //
+  // Topology: kLines delay lines, an orthogonal Hadamard feedback matrix
+  // (H = I - 2*v*v^T/kLines with v = all-ones: its rows are mutually
+  // orthogonal and unit-norm), a one-pole low-pass per line inside the loop
+  // and a loop gain < 1. An orthogonal matrix preserves energy, so the loop
+  // gain alone bounds the decay -- the tank is unconditionally stable.
+  struct LushTank {
+    static constexpr int kLines = 4;
+    std::array<SpringDelayLine, kLines> lines;
+    std::array<float, kLines> dampMem = {0.0f, 0.0f, 0.0f, 0.0f};
+    float dampCoef = 0.0f;  // the one-pole coefficient (prepare())
+    // Audit-fix-4 pattern: a same-rate re-prepare keeps the contents.
+    bool prepared = false;
+    double preparedSampleRate = 0.0;
+
+    void prepare(double sampleRate);
+    void clearSignalState();
+    /** One stereo sample pair: (inL, inR) in, the tank sum in (outL, outR).
+        A non-finite input clears the state and outputs silence (the
+        audit-fix-7 rule at the tank gate). */
+    inline void process(float inL, float inR, float& outL, float& outR);
   };
 
   std::array<SpringLine, kMaxCoils> springs_;
@@ -280,6 +335,20 @@ class SpringReverb {
   // attack/release one-poles (~5 ms / ~75 ms), smoothed so the damping and
   // saturation modulation it drives cannot zipper. Coefficients per block.
   float envMem = 0.0f;
+
+  // The mode law cached from setParams (the Mode enum values); process() reads
+  // it once per block -- no per-sample param reads.
+  int modeLaw_ = kStandard;
+
+  // Lush tank (kLush) mix state: tankTarget_ from setParams, tankLevel_ the
+  // per-sample glide toward it (RackReverb's morph-coef class -- a morph
+  // crossfade, not a jump), tankRunning_ so the tank state is cleared once
+  // when the glide-out has faded to silence (a later re-entry then starts
+  // fresh instead of resurrecting a frozen tail).
+  LushTank tank_;
+  float tankLevel_ = 0.0f;
+  float tankTarget_ = 0.0f;
+  bool tankRunning_ = false;
 
   void randomizeSprings();
   void snapGlideTargets();

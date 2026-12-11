@@ -223,7 +223,7 @@ struct ChainItem {
   double tapeEchoTreble = 0.5;       // 0..1 echo return treble
   double tapeEchoEchoLevel = 0.7;    // 0..1 echo return level
   double tapeEchoReverbLevel = 0.5;  // 0..1 spring return level
-  double tapeEchoSpring = 1.0;       // 0/1 spring type (0 Standard, 1 Tape)
+  double tapeEchoSpring = 1.0;       // 0/1 spring type (Classic law + Tape clamps on/off)
   double tapeEchoSync = 0.0;         // 0/1 tempo sync
   double tapeEchoEchoPan = 0.5;      // 0..1
   double tapeEchoReverbPan = 0.5;    // 0..1
@@ -484,7 +484,8 @@ struct ChainItem {
   double springModRate = 0.0;
   double springModDepth = 0.4;
   double springWidth = 0.5;
-  int springReverbMode = 0;      // 0 = Standard, 1 = Tape (SpringReverb::kNumModes)
+  int springReverbMode = 0;      // SpringReverb::Mode enum (kNumModes): 0 Standard,
+                                 // 1 Tape, 2 Classic, 3 Lush (save contract: 0/1 stable)
 
   // Ocean Reverb block (EffectKind::OceanReverb): 10 controls, all stored 0..1
   // (fraction01); the engine derives real units internally.

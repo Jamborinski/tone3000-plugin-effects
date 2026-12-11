@@ -1273,7 +1273,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "springReverb") {
-    // 2-mode spring reverb (see SpringReverb.h). The mode combo drives
+    // 4-mode spring reverb (see SpringReverb.h). The mode combo drives
     // springReverbMode; the knobs (Size/Resonance/Damp/Couple/Spread/Pitch/
     // Coils/Stages/ModRate/ModDepth/Width) are the strip face.
     for (int m = 0; m < SpringReverb::kNumModes; ++m)
@@ -1288,7 +1288,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.springReverbMode = m;
       }
     };
-    modeCombo_.setHelpText("Spring Reverb mode (Standard / Tape)");
+    modeCombo_.setHelpText(
+        "Spring Reverb mode (Standard / Tape / Classic / Lush)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {
