@@ -95,6 +95,19 @@ class RackReverb {
     double decay, damp, pre, diffuse, early, late, size, dark, hp;
   };
   static Preset9 presetForMode(int mode);
+  // The Early knob law (2026-12-10 user directive: "its the early knob that
+  // is the problem"): the SINGLE shared mapping from the 0..1 Early KNOB
+  // POSITION to the early blend GAIN handed to the engine. Identity at or
+  // below the mode's design early (presetForMode(m).early == the mode's
+  // earlyLevel, so every preset position maps to its exact design gain and
+  // the low-knob feel is unchanged); above the design point the gain
+  // compresses quadratically toward 2x the design early (floored for the
+  // comb-less Spring rows) so full-scale lands near the design early/late
+  // balance instead of the old linear excursion that read dry (+20..26 dB
+  // above design on the low-design modes). Every gain derivation
+  // (remapFromFields, loadPreset) routes through here; the fieldsAtPreset
+  // gate stays in the knob-position domain.
+  static double earlyKnobLaw(double position, double designEarly);
   // The raw per-mode preset table (public so the IR-dump test can drive the
   // engine directly at each mode's exact values with a seeded dither; the
   // lookup itself is stateless, so this is a visibility-only change). The

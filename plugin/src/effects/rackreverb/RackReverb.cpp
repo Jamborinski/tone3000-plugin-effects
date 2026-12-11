@@ -287,6 +287,42 @@ RackReverb::Preset9 RackReverb::presetForMode(int mode) {
   return p;
 }
 
+// The Early knob law floor (see earlyKnobLaw): the maximum-gain floor for the
+// modes designed WITHOUT an early field (Spring 6 / B15 Spring 14 carry
+// earlyLevel 0 and the pattern-0 early stage). 2x the smallest non-zero design
+// early in the table (Plate 1 / Warm Plate 8 / 140 Plate 20: 0.05), so full
+// Early still lands a bounded ER presence on those rows instead of nothing.
+constexpr double kEarlyLawFloor = 0.10;
+
+// The Early knob law (2026-12-10 user directive: "its the early knob that is
+// the problem"). Pre-law, the knob position WAS the early blend gain
+// (finalL = curEarly*erL + curLate*lateL), so on the low-design modes max
+// Early put the early term +20..26 dB above the design early/late ratio and
+// the ERs became the whole sound ("sounds like the dry", any mode). The law:
+//   position <= design        -> gain = position (identity: the preset
+//                                positions and the whole low/mid knob feel
+//                                are bit-exactly unchanged)
+//   position >  design        -> gain = design + (gMax - design) * u^2,
+//                                u = (position - design) / (1 - design),
+//                                gMax = min(1, max(2*design, floor))
+// i.e. above the design point the gain compresses quadratically and lands at
+// 2x the design early (+6 dB) at full scale -- the top of the knob now
+// approaches, rather than blows, the mode's designed early/late balance.
+// design is the mode's earlyLevel (== presetForMode(m).early, pre-clamp the
+// two are the same number for every table row), so law(design, design) ==
+// design exactly: every preset keeps its intended design ratio through the
+// new law.
+double RackReverb::earlyKnobLaw(double position, double designEarly) {
+  position = juce::jlimit(0.0, 1.0, position);
+  designEarly = juce::jlimit(0.0, 1.0, designEarly);
+  if (position <= designEarly || designEarly >= 1.0)
+    return position;
+  const double gMax =
+      juce::jmin(1.0, juce::jmax(2.0 * designEarly, kEarlyLawFloor));
+  const double u = (position - designEarly) / (1.0 - designEarly);
+  return designEarly + (gMax - designEarly) * u * u;
+}
+
 bool RackReverb::modeChanged(const Params& a, const Params& b) {
   return a.mode != b.mode;
 }
@@ -667,7 +703,12 @@ void RackReverb::remapFromFields(const Params& p) {
   preDelayMs_ = static_cast<float>(kMaxPreMs * p.pre);
   allpassFeedback_ = static_cast<float>(
       kMinDiffuseFb + (kMaxDiffuseFb - kMinDiffuseFb) * p.diffuse);
-  earlyLevel_ = static_cast<float>(p.early);
+  // The Early knob law is the single shared position->gain mapping: the
+  // design reference is the mode's earlyLevel (the preset position the law
+  // fixes), so a preset-position push lands the exact design gain and any
+  // knob excursion above it compresses toward 2x design (see earlyKnobLaw).
+  earlyLevel_ = static_cast<float>(
+      earlyKnobLaw(p.early, static_cast<double>(presetTable(lastMode_).earlyLevel)));
   lateLevel_ = static_cast<float>(p.late);
   // tone3000: the mode's baseDelayScale multiplies the size-mapped base delay
   // (Plate: 0.15 -- 12 combs at 6 ms; every other mode: 1.0).
@@ -695,7 +736,13 @@ void RackReverb::loadPreset(int mode) {
   // tone3000: Room runs the discrete image-source taps; every other mode
   // keeps the legacy earlyPattern burst (earlyStyle 0 = bit-identical path).
   earlyStyle_ = (mode == 0 || mode == 15) ? 1 : 0;  // Room + Small Room run the image taps
-  earlyLevel_ = m.earlyLevel;
+  // Routed through the same law as remapFromFields(): the law's fixed point
+  // law(design, design) == design keeps the EXACT preset early gain in force
+  // while the fields sit at the preset position (preset intent survives the
+  // knob-law reshape by construction).
+  earlyLevel_ = static_cast<float>(
+      earlyKnobLaw(static_cast<double>(m.earlyLevel),
+                   static_cast<double>(m.earlyLevel)));
   lateLevel_ = m.lateLevel;
   baseDelayMs_ = m.baseDelayMs;
   dark_ = m.dark;

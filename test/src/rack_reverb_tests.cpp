@@ -3772,6 +3772,184 @@ TEST(RackReverb, WetnessRestoreStaysInDaeBand) {
          "(HEAD 7.34; trusted dae 2.07)";
 }
 
+// ===========================================================================
+// Early knob law (2026-12-10, user directive "its the early knob that is the
+// problem"): the shared position->gain reshape so max Early no longer blows
+// the mode's designed early/late balance ("when I bring the early way up it
+// sounds like the dry" -- any mode). Pre-law the knob position WAS the early
+// blend gain, so on the low-design modes full-scale put the early term
+// +20..26 dB above its design ratio and the ERs became the whole sound.
+// ===========================================================================
+
+// Law unit pins: the preset fixed point on all 21 modes (preset intent
+// survives the law), the identity region at/below the design point (low-knob
+// feel unchanged), monotonic rise to gMax = min(1, max(2*design, 0.10)) at
+// full scale, and the documented mapping-table shape at 50/75 % for four
+// representative designs.
+TEST(RackReverb, EarlyKnobLawMappingTable) {
+  juce::Logger::setCurrentLogger(nullptr);
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    const double d = static_cast<double>(RackReverb::presetTable(m).earlyLevel);
+    // Preset fixed point: presetForMode(m).early == earlyLevel (the re-seed
+    // table stores the design gain directly), so the preset position must map
+    // to the EXACT design gain -- every preset keeps its designed ratio.
+    EXPECT_DOUBLE_EQ(RackReverb::earlyKnobLaw(d, d), d)
+        << "mode " << m << ": the preset early position is not a law fixed "
+           "point -- the preset intent would not survive the knob law";
+    // Identity at/below the design point (the low knob is bit-unchanged).
+    for (double p = 0.0; p < d; p += 0.05)
+      EXPECT_DOUBLE_EQ(RackReverb::earlyKnobLaw(p, d), p)
+          << "mode " << m << ": position " << p << " below the design " << d
+          << " is not identity -- the low-knob feel moved";
+    // Monotonic, in-domain rise from the design point to gMax at full scale.
+    const double gMax = std::min(1.0, std::max(2.0 * d, 0.10));
+    double prev = d;
+    for (double p = d; p <= 1.0 + 1e-9; p += 0.05) {
+      const double g = RackReverb::earlyKnobLaw(p, d);
+      EXPECT_GE(g, prev - 1e-12)
+          << "mode " << m << ": the law is not monotonic at " << p;
+      EXPECT_LE(g, 1.0 + 1e-12)
+          << "mode " << m << ": the law exceeds 1.0 at " << p;
+      prev = g;
+    }
+    EXPECT_NEAR(RackReverb::earlyKnobLaw(1.0, d), gMax, 1e-12)
+        << "mode " << m << ": full-scale gain is not gMax = " << gMax;
+  }
+  // Mapping-table shape pins (old law = identity at EVERY position). The
+  // closed form above the design point: g = d + (gMax - d) * u^2 with
+  // u = (p - d)/(1 - d) -- quadratic compression, so the mid knob keeps most
+  // of its travel and the top lands at 2x design (+6 dB) instead of 1.0.
+  const auto lawAt = [](double p, double d) {
+    return RackReverb::earlyKnobLaw(p, d);
+  };
+  // Spring row (d = 0.00, zero-design): pure quadratic to the 0.10 floor.
+  EXPECT_NEAR(lawAt(0.5, 0.0), 0.025, 1e-12);
+  EXPECT_NEAR(lawAt(0.75, 0.0), 0.05625, 1e-12);
+  // Plate row (d = 0.05): gMax = 0.10 (the floor binds: 2*0.05 == floor).
+  EXPECT_NEAR(lawAt(0.5, 0.05), 0.05 + 0.05 * std::pow(0.45 / 0.95, 2), 1e-12);
+  EXPECT_NEAR(lawAt(0.75, 0.05), 0.05 + 0.05 * std::pow(0.70 / 0.95, 2), 1e-12);
+  // Room row (d = 0.26): gMax = 0.52.
+  EXPECT_NEAR(lawAt(0.5, 0.26), 0.26 + 0.26 * std::pow(0.24 / 0.74, 2), 1e-12);
+  EXPECT_NEAR(lawAt(0.75, 0.26), 0.26 + 0.26 * std::pow(0.49 / 0.74, 2), 1e-12);
+  // Concert Hall row (d = 0.45): gMax = 0.90.
+  EXPECT_NEAR(lawAt(0.75, 0.45), 0.45 + 0.45 * std::pow(0.30 / 0.55, 2), 1e-12);
+  std::printf("[rackreverb] early knob law (pos -> gain), old law = identity:\n");
+  for (const double d : {0.0, 0.05, 0.26, 0.45}) {
+    std::printf("[rackreverb]   d=%.2f: ", d);
+    for (const double p : {0.0, 0.25, 0.5, 0.75, 1.0})
+      std::printf("%.0f%%=%.4f ", p * 100.0, lawAt(p, d));
+    std::printf("\n");
+  }
+}
+
+// The max-Early design band, rendered on the REAL user knob path (p.early =
+// 1.0 with the other eight fields at the preset re-seed: fieldsAtPreset
+// fails, so setParams takes remapFromFields -> the law -- the same path the
+// esweep harness drives). Sustained UNCORRELATED pink at the user's level
+// (0.501 RMS = -6 dBFS/channel, seeds 42/1337, width 0.5, dither seed 7,
+// 2 s -- the dry-presence lane recipe; mirror input is blind to the
+// per-channel early feed). erDb = 10*log10(early-window 0-80 ms energy /
+// late-window 300-1500 ms energy), the dry-read balance metric.
+// Band (proposed from the post-law 21-mode esweep scan):
+//   designed-early modes: erDb@max <= erDb@preset + 6.0 dB (the law's
+//     gMax = 2x design is a +6 dB linear ceiling; measured worst +5.17 dB,
+//     mode 12 Cathedral Space).
+//   zero-design rows (Spring 6 / B15 Spring 14): erDb@max <= -18.0 dB
+//     absolute (measured -20.92 / -21.44; pre-law -13.74 / -13.63).
+//   late audibility: the late window stays at or above the early window
+//     (erDb <= 0; measured worst -13.48).
+// RED at pre-law HEAD (linear knob): m1 -12.40 > -15.11, m6 -13.74 > -18,
+// m8 -12.49 > -16.42, m11 -13.51 > -14.22, m12 -24.13 > -29.03,
+// m14 -13.63 > -18 (esweep-head-all.txt, sustained -6 dBFS).
+TEST(RackReverb, EarlyKnobMaxStaysInDesignBand) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto sustainedUncorrelated = [](double levelRms, int len) {
+    auto chan = [len, levelRms](uint32_t seed) {
+      std::vector<double> raw(static_cast<size_t>(len));
+      Lcg rng(seed);
+      double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, sumSq = 0;
+      for (int i = 0; i < len; ++i) {
+        const double white = rng.next();
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        const double p =
+            (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+        b6 = white * 0.115926;
+        raw[static_cast<size_t>(i)] = p;
+        sumSq += p * p;
+      }
+      const double rms = std::sqrt(sumSq / static_cast<double>(len));
+      for (auto& v : raw) v = v / rms * levelRms;
+      return raw;
+    };
+    const auto a = chan(42), b = chan(1337);
+    std::vector<std::array<float, 2>> sig(static_cast<size_t>(len));
+    for (int i = 0; i < len; ++i)
+      sig[static_cast<size_t>(i)] = {
+          static_cast<float>(a[static_cast<size_t>(i)]),
+          static_cast<float>(b[static_cast<size_t>(i)])};
+    return sig;
+  };
+  constexpr int kSustLen = 96000;  // 2 s sustained
+  const auto sig = sustainedUncorrelated(0.501, kSustLen);
+  // Renders one Early knob position (the other eight fields stay at the
+  // preset re-seed) and returns the early/late window split in dB.
+  auto renderErDb = [&](int mode, double earlyPos) {
+    RackReverb reverb;
+    reverb.prepare(kFs);
+    reverb.setDitherSeed(7);
+    RackReverb::Params p;
+    p.mode = mode;
+    const auto p9 = RackReverb::presetForMode(mode);
+    p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+    p.early = earlyPos; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+    p.width = 0.5;
+    reverb.setParams(p);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    double eEarly = 0.0, eLate = 0.0;
+    for (int off = 0; off + kBlock <= kSustLen; off += kBlock) {
+      for (int i = 0; i < kBlock; ++i) {
+        const auto& smp = sig[static_cast<size_t>(off + i)];
+        buf.setSample(0, i, smp[0]);
+        buf.setSample(1, i, smp[1]);
+      }
+      reverb.process(buf);
+      for (int i = 0; i < kBlock; ++i) {
+        const int s = off + i;
+        const double l = buf.getSample(0, i), r = buf.getSample(1, i);
+        if (s < 80 * 48)  // early window: 0-80 ms
+          eEarly += l * l + r * r;
+        if (s >= 300 * 48 && s < 1500 * 48)  // late window: 300-1500 ms
+          eLate += l * l + r * r;
+      }
+    }
+    return 10.0 * std::log10(std::max(eEarly, 1e-18) / std::max(eLate, 1e-18));
+  };
+  std::printf("[rackreverb] max-Early erDb (preset -> max, band):\n");
+  for (int m = 0; m < RackReverb::kNumModes; ++m) {
+    const double design = static_cast<double>(RackReverb::presetTable(m).earlyLevel);
+    const double atPreset = renderErDb(m, RackReverb::presetForMode(m).early);
+    const double atMax = renderErDb(m, 1.0);
+    if (design > 0.0)
+      EXPECT_LE(atMax, atPreset + 6.0)
+          << "mode " << m << ": max Early erDb " << atMax
+          << " dB exceeds the design band (preset " << atPreset << " + 6.0) "
+          << "-- the early knob blows the designed early/late balance again";
+    else
+      EXPECT_LE(atMax, -18.0)
+          << "mode " << m << " (zero-design row): max Early erDb " << atMax
+          << " dB exceeds the -18.0 absolute band -- the ERs read dry";
+    EXPECT_LE(atMax, 0.0)
+        << "mode " << m << ": the late window fell below the early window at "
+           "max Early (erDb " << atMax << ") -- the late field is not audible";
+    std::printf("[rackreverb]   mode %2d: %.2f -> %.2f\n", m, atPreset, atMax);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Early-field isolation helper for the C3 guard: renders with p.late = 0 (all
 // late stages sum into lateL/lateR before the curLate multiply --
@@ -4196,6 +4374,16 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
                     // variants stay bit-identical (mode 16's early-feed
                     // restore touches no digest render -- the default mode
                     // is 5).
+                    // And at the Early knob-law reshape (2026-12-10, user
+                    // directive "its the early knob that is the problem"): the
+                    // default early field 0.22 on mode 6 (Spring, design early
+                    // 0) now routes through earlyKnobLaw -- identity 0.22 ->
+                    // floor-law 0.10*u^2 = 0.00484 (the bounded Spring ER
+                    // presence); v4 old->new 0xfbf483a7e262b5fa ->
+                    // 0x88f96763a11473a4; the other 8 variants stay
+                    // bit-identical (they render only the default mode 5 --
+                    // field 0.22 == its design early, the law's fixed point --
+                    // and mode 0, design 0.26 > 0.22, the identity region).
                     // Old->new tables are in the respective commit messages
   };
   const Case cases[] = {
@@ -4203,7 +4391,7 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
       {"v1-noise1", 48000.0, false, tweakNoise, 0x315c619efdf7807cull},
       {"v2-vint1", 48000.0, false, tweakVint, 0x32afe7844b0ec643ull},
       {"v3-mode0-room", 48000.0, false, tweakRoom, 0xe1b47fcb0d415adaull},
-      {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xfbf483a7e262b5faull},
+      {"v4-mode6-spring", 48000.0, false, tweakSpring, 0x88f96763a11473a4ull},
       {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0xad6f16d0c472ec82ull},
       {"v6-default-44k1", 44100.0, false, nullptr, 0xa080559ab71bcff3ull},
       {"v7-default-48k-mono", 48000.0, true, nullptr, 0xa1692de6fb665ab7ull},
