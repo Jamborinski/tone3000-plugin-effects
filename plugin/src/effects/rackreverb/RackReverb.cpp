@@ -180,7 +180,7 @@ static const RackReverb::Mode MODES[RackReverb::kNumModes] = {
     //      0.45->0.55 (rich low-mid kept). PEQ/taper/drive/spectral NSDMI kept.
     //      kModeGain on target (no change). See research/ir-refs/
     //      residuals-richplate2.md.
-    {8.0f, 10000.0f, 10, 0.62f, 0.75f, 2, 0.40f, 0.25f, 8.0f, 0.15f, 0.85f, 0.08f, 0.30f, 0.0f, 0.40f, 0.0f, 0.55f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f},
+    {8.0f, 10000.0f, 10, 0.62f, 0.75f, 2, 0.40f, 0.25f, 8.0f, 0.15f, 0.85f, 0.08f, 0.30f, 0.0f, 0.40f, 0.0f, 0.55f, 0.35f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 3000.0f, 1.0f, 1.5f, 0.6f, 0.0f, 0.0f, 0.10f, 0.05f, true},
     // 17 -- Ocean Hall (tone3000: TUNED TIER -- a deep, dark hall). The 10-comb
     //      hall body (mode 5) blended with a 64-line FDN diffusion (fdnLevel) and
     //      a modulated figure-eight tank (hallTankLevel) for the smooth massive
@@ -334,6 +334,9 @@ static constexpr int kMaxEngineBlock = 8192;
 //     would shift both character and RMS off the law -- measured
 //     +0.34/+0.42 dB under a uniform s=G/2 split before this refinement).
 //   - G_old > 2 (9 modes: 0,1,2,8,10,15,16,19,20): s = G_old/3, g = 3.0
+//     (EXCEPTION since the wetness directive 2026-12-10: mode 0 Room left
+//     the s-group for the dae95ae4 anchor restore -- s = 1.0, g = 1.185482;
+//     see the kModeGain[0] comment. The other 8 keep the rule.)
 //     -- fix S2 (2026-12-10) COOLED this split from C4's s = G_old/2,
 //     g = 2.0. Measured culprit: at g = 2 the input pre-scale still drove
 //     the comb feedback path into its +-4 zeroing clamp (CombFilter in
@@ -363,7 +366,14 @@ static constexpr int kMaxEngineBlock = 8192;
 // the B4 glide (see there). The bit-identity A/B engine renders are direct
 // processStereo calls -- untouched by the wrapper split.
 static constexpr float kModeGain[21] = {
-    3.0f,      // 0  Room            (G_old 8.361419 = 2.7871396 x 3, s-group)
+    // 0 Room: dae95ae4 ANCHOR RESTORE (wetness directive 2026-12-10 "do what
+    // makes it more wet and less dry"): net 1.185482 = the trusted build's
+    // kModeGain[0] (no pre-scale; kModeInputScale[0] = 1.0). HEAD's s-group
+    // net 8.361419 ran the uncorrelated peak at 7.34 FS at the user level
+    // (-6 dBFS) -- the standalone device hard-clipped it (+17 dB of crunch
+    // reading dry). The law exemption + spread re-pin are in
+    // ModeRmsWithin2Db with the authorization quote.
+    1.185482f, // 0  Room            (dae95ae4 anchor; s-group rule lifted)
     3.0f,      // 1  Plate           (+5.0 nudge; G_old 5.976130 = 1.9920433 x 3)
     3.0f,      // 2  Chamber         (G_old 5.643325 = 1.8811083 x 3, s-group)
     1.773802f, // 3  Cathedral       (s = 1.0 group: residual == G_old)
@@ -394,7 +404,10 @@ static constexpr float kModeGain[21] = {
 // relative (g = 3 on the s-group since fix S2, g = 1 elsewhere); the
 // s = 1.0 entries are the untouched-engine group.
 static constexpr float kModeInputScale[21] = {
-    2.7871396f, // 0  Room
+    // 0 Room: 1.0 = the dae95ae4 anchor restore (wetness directive
+    // 2026-12-10) -- the trusted build had NO pre-scale; Room re-joins the
+    // untouched-engine group (see the kModeGain[0] comment for the paid cost).
+    1.0f,       // 0  Room
     1.9920433f, // 1  Plate
     1.8811083f, // 2  Chamber
     1.0f,       // 3  Cathedral
@@ -709,6 +722,7 @@ void RackReverb::loadPreset(int mode) {
   tankHfShelfHz_ = m.tankHfShelfHz;
   tankHfShelfDb_ = m.tankHfShelfDb;
   earlyTapSlope_ = m.earlyTapSlope;  // tone3000 (audit C3): per-tap early LPF slope
+  earlyFeedMono_ = m.earlyFeedMono;  // tone3000 (wetness restore 2026-12-10): mono-sourced early feed
   presetFields_ = presetForMode(mode);
   presetActive_ = true;
 }
@@ -921,6 +935,7 @@ void RackReverb::applyToEngine(const Params& p) {
   reverb_.setCombTaper(combTaper_);
   reverb_.setTankHfShelf(tankHfShelfHz_, tankHfShelfDb_);
   reverb_.setEarlyTapSlope(earlyTapSlope_);  // tone3000 (audit C3)
+  reverb_.setEarlyFeedMono(earlyFeedMono_);  // tone3000 (wetness restore 2026-12-10)
   inLoopHpA_ = static_cast<float>(
       1.0 - std::exp(-2.0 * 3.14159265358979323846 * hpHz / internalRate_));
   // tone3000: per-comb-count wet trim (8-comb reference level) so the

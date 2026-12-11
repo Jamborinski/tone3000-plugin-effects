@@ -1504,6 +1504,16 @@ public:
     // processStereo block picks it up (setupEarlyReflections runs per block,
     // like the discrete earlyPattern snap).
     void setEarlyTapSlope(float slope) { earlyTapSlope_ = std::max(0.0f, std::min(0.5f, slope)); }
+
+    // tone3000 (wetness restore 2026-12-10): earlyFeedMono_ rows restore the
+    // trusted C2-era mono-sourced early feed. The C3 (58c333d4) per-channel
+    // feed dropped the UNCORRELATED body -8.6 dB (mirror input is unaffected:
+    // combInL == monoIn exactly there) and de-glued Rich Plate's crest
+    // 9.83 -> 13.23 -- the user-heard "dry" residue. false = C3 per-channel
+    // (bit-identical); true = both early stages read monoIn (bit-identical to
+    // the 2f001941 render). Called per mode by the wrapper; the next
+    // processStereo block picks it up.
+    void setEarlyFeedMono(bool mono) { earlyFeedMono_ = mono; }
     
     // Input drive as a linear gain, applied before the anti-alias stage
     // (1.0f = the stock unity path).
@@ -1712,6 +1722,7 @@ private:
     float hfShelfHz_ = 0.0f;    // post-tank HF shelf corner (0 = no shelf)
     float hfShelfDb_ = 0.0f;    // 0 = bypass (bit-identical)
     float earlyTapSlope_ = 0.05f; // tone3000 (audit C3): early tap LPF slope (0.05 = stock ramp)
+    bool earlyFeedMono_ = false;  // tone3000 (wetness restore 2026-12-10): mono-sourced early feed (Rich Plate 16); false = C3 per-channel (bit-identical)
     // Post-comb PEQ biquad (shared coefficients, per-channel state). Applied
     // to the summed comb output -- a feedforward colouration, NOT in the comb
     // feedback path (a boost there pushes the loop gain > 1 at fb ~0.78 and

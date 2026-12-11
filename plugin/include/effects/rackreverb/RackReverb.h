@@ -200,6 +200,15 @@ class RackReverb {
     // darken the later taps faster. NSDMI so the untouched preset rows keep
     // the default; only deliberately re-voiced modes append a value.
     float earlyTapSlope = 0.05f;
+    // tone3000 (wetness restore 2026-12-10, user directive "do what makes it
+    // more wet and less dry"): true = the early stages read the trusted
+    // mono-sourced feed (C2-era semantics) instead of the C3 per-channel
+    // comb feed. The C3 feed dropped the UNCORRELATED body -8.6 dB and
+    // de-glued Rich Plate's crest 9.83 -> 13.23 (the user-heard "dry"
+    // residue); mirror renders are bit-identical either way. Only Rich
+    // Plate 16 carries true -- its early image-following is the documented
+    // paid cost (HardPanEarlyFieldFollowsImage exclusion).
+    bool earlyFeedMono = false;
   };
 
   void prepare(double sampleRate);
@@ -311,6 +320,10 @@ class RackReverb {
   // loadPreset() (Mode.earlyTapSlope), pushed to the engine in applyToEngine.
   // 0.05 = the stock ramp (bit-identical).
   float earlyTapSlope_ = 0.05f;
+  // tone3000 (wetness restore 2026-12-10): per-mode mono-sourced early feed
+  // (Mode.earlyFeedMono); pushed to the engine in applyToEngine. false = C3
+  // per-channel (bit-identical).
+  bool earlyFeedMono_ = false;
 
   // tone3000: engine morph targets recomputed on every setParams(); the
   // engine glides toward them per internal sample.

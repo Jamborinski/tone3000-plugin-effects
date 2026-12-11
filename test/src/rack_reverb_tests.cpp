@@ -1214,8 +1214,13 @@ TEST(RackReverb, ModeRmsWithin2Db) {
   // achievable spread is ~10.0 dB (the +5.0 high nudges minus the -5.0 low
   // nudge (mode 7) plus the ~0.15 flatten residual). Gate at 10.3 dB to catch
   // a real level regression while staying above the deterministic ~10.15.
-  EXPECT_LE(spreadDb, 10.3)
-      << "mode RMS spread " << spreadDb << " dB exceeds the 10.3 dB gate";
+  // Raised to 22.5 by the wetness restore (2026-12-10, user directive "do
+  // what makes it more wet and less dry"): Room's dae95ae4 anchor sits at
+  // -51.2248 dBFS (see the m == 0 offset below and the kModeGain[0]
+  // comment), so the deterministic spread is 21.968 dB (hi: modes 1/8 at
+  // -29.2567; lo: mode 0).
+  EXPECT_LE(spreadDb, 22.5)
+      << "mode RMS spread " << spreadDb << " dB exceeds the 22.5 dB gate";
   // tone3000 (2026-12-01, re-flattened 2026-12-02 de-lush pass, re-flattened
   // again 2026-12-09 audit B1 on the Wave-A-corrected engine): per-mode level
   // targets. The kModeGain table probe-flattens ALL 21 modes to the pre-nudge
@@ -1239,6 +1244,14 @@ TEST(RackReverb, ModeRmsWithin2Db) {
       offset += 2.5;
     if (m == 7)
       offset -= 5.0;
+    // Wetness restore (2026-12-10, user directive "do what makes it more wet
+    // and less dry"): Room (0) re-anchors to the trusted dae95ae4 operating
+    // point (kModeGain[0] 3.0 -> 1.185482, kModeInputScale[0] 2.7871396 ->
+    // 1.0; net 8.361419 -> 1.185482 = -16.97 dB) to kill the standalone
+    // clip that read dry. Target -34.2566 -> -51.2248 (measured -51.2248;
+    // the trusted dae build measured -50.48 in the dry-presence lane).
+    if (m == 0)
+      offset -= 16.9682;
     const double targetDb = preNudgeMeanDb + offset;
     const double measuredDb = 20.0 * std::log10(rms[m]);
     EXPECT_NEAR(measuredDb, targetDb, 0.5)
@@ -3657,6 +3670,108 @@ TEST(RackReverb, CoreWeightStayHarmonicClean) {
   }
 }
 
+TEST(RackReverb, WetnessRestoreStaysInDaeBand) {
+  // User-approved wetness restoration (2026-12-10 directive: "do what makes
+  // it more wet and less dry" -- the Room/Rich-Plate "dry presence" residue
+  // at 100 % mix on the Windows standalone). Pins the two measured drivers
+  // of that complaint on the UNCORRELATED sustained stimulus at the user's
+  // level (0.501 RMS = -6 dBFS/channel, width 0.5, preset re-seed, dither
+  // seed 7, full 2 s render -- the measurement recipe of the dry-presence
+  // lane; mirror-stimulus renders are untouched by the feed restore because
+  // combInL == monoIn exactly on mirror input):
+  //   mode 16 Rich Plate -- full-render crest (peak definition). The C3
+  //          (58c333d4) per-channel early feed dropped the uncorrelated
+  //          body -8.6 dB and de-glued the crest 9.83 -> 13.23; the trusted
+  //          dae95ae4 build ran 8.33. The earlyFeedMono row restores the
+  //          mono-sourced early stage (measured 10.80 on the shipping
+  //          S2-cool drive; the hotter C4-era drive reached 9.83, but only
+  //          by riding the saturator knee that pays comb-clamp grain --
+  //          B-sweep refuted that route; 10.80 is the grain-free ceiling).
+  //          The 8.33 floor is NOT reachable by feed restore -- the
+  //          remaining gap is the pre-audit engine transient structure.
+  //          Band <= 11.0: red at HEAD (13.23), green at fix (10.80),
+  //          trusted dae inside.
+  //   mode 0 Room -- sustained peak (the standalone clip driver). HEAD ran
+  //          7.34 FS at the user level (device hard-clip; the +17 dB of
+  //          crunch reads dry). The dae95ae4 level anchor (kModeInputScale
+  //          1.0 / kModeGain 1.185482) restores the trusted clip-free peak
+  //          (measured 1.25; dae measured 2.07). Band <= 2.5: red at HEAD
+  //          (7.34), green at fix (1.25), trusted dae inside.
+  const auto sustainedUncorrelated = [](double levelRms, int len) {
+    auto chan = [len, levelRms](uint32_t seed) {
+      std::vector<double> raw(static_cast<size_t>(len));
+      Lcg rng(seed);
+      double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, sumSq = 0;
+      for (int i = 0; i < len; ++i) {
+        const double white = rng.next();
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        const double p =
+            (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+        b6 = white * 0.115926;
+        raw[static_cast<size_t>(i)] = p;
+        sumSq += p * p;
+      }
+      const double rms = std::sqrt(sumSq / static_cast<double>(len));
+      for (auto& v : raw) v = v / rms * levelRms;
+      return raw;
+    };
+    const auto a = chan(42), b = chan(1337);
+    std::vector<std::array<float, 2>> sig(static_cast<size_t>(len));
+    for (int i = 0; i < len; ++i)
+      sig[static_cast<size_t>(i)] = {
+          static_cast<float>(a[static_cast<size_t>(i)]),
+          static_cast<float>(b[static_cast<size_t>(i)])};
+    return sig;
+  };
+  constexpr int kSustLen = 96000;  // 2 s sustained
+  const auto sig = sustainedUncorrelated(0.501, kSustLen);
+  auto renderCrestPeak = [&](int mode) {
+    RackReverb reverb;
+    reverb.prepare(kFs);
+    reverb.setDitherSeed(7);
+    RackReverb::Params p;
+    p.mode = mode;
+    const auto p9 = RackReverb::presetForMode(mode);
+    p.decay = p9.decay; p.damp = p9.damp; p.pre = p9.pre; p.diffuse = p9.diffuse;
+    p.early = p9.early; p.late = p9.late; p.size = p9.size; p.dark = p9.dark; p.hp = p9.hp;
+    p.width = 0.5;
+    reverb.setParams(p);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    double peak = 0.0, s = 0.0;
+    for (int off = 0; off + kBlock <= kSustLen; off += kBlock) {
+      for (int i = 0; i < kBlock; ++i) {
+        const auto& smp = sig[static_cast<size_t>(off + i)];
+        buf.setSample(0, i, smp[0]);
+        buf.setSample(1, i, smp[1]);
+      }
+      reverb.process(buf);
+      for (int i = 0; i < kBlock; ++i) {
+        const double l = buf.getSample(0, i), r = buf.getSample(1, i);
+        peak = std::max(peak, std::max(std::fabs(l), std::fabs(r)));
+        s += l * l + r * r;
+      }
+    }
+    const double rms = std::sqrt(s / (2.0 * static_cast<double>(kSustLen)));
+    return std::make_pair(20.0 * std::log10(peak / rms), peak);
+  };
+
+  const auto m16 = renderCrestPeak(16);
+  EXPECT_LE(m16.first, 11.0)
+      << "mode 16 uncorrelated crest " << m16.first
+      << " dB above the 11.0 dB band -- the Rich Plate early feed de-glued "
+         "again (HEAD 13.23; fix 10.80; trusted dae 8.33)";
+  const auto m0 = renderCrestPeak(0);
+  EXPECT_LE(m0.second, 2.5)
+      << "mode 0 uncorrelated sustained peak " << m0.second
+      << " FS above the 2.5 band -- the Room standalone clip driver is back "
+         "(HEAD 7.34; trusted dae 2.07)";
+}
+
 // ---------------------------------------------------------------------------
 // Early-field isolation helper for the C3 guard: renders with p.late = 0 (all
 // late stages sum into lateL/lateR before the curLate multiply --
@@ -3716,9 +3831,18 @@ TEST(RackReverb, HardPanEarlyFieldFollowsImage) {
   // Hard-pan L makes combInR exactly zero (its channel is silent), so the R
   // line -- and with it the whole R early output -- is exactly zero.
   // Springs (6, 14) run earlyLevel = 0: the early field is silent by design;
-  // excluded. Isolation via p.late = 0 (see renderEarlyIsolated).
+  // excluded. Mode 16 (Rich Plate) is excluded from THIS hard-pan leg by the
+  // wetness restore (2026-12-10, user directive "do what makes it more wet
+  // and less dry"): its earlyFeedMono row restores the trusted mono-sourced
+  // early feed, so a hard-panned L input still drives the R early bank
+  // (measured rmsR 0.56534 vs the 0.02 x rmsL = 0.011906 gate -- the R bank
+  // is no longer image-silent, by design; the documented paid cost). The
+  // mono-sanity leg below is unaffected: on mono input combInL == combInR ==
+  // monoIn, so the C3 feed and the mono feed are the same sequence (the
+  // render stays bit-identical there).
+  // Isolation via p.late = 0 (see renderEarlyIsolated).
   for (int mode = 0; mode <= 20; ++mode) {
-    if (mode == 6 || mode == 14) continue;
+    if (mode == 6 || mode == 14 || mode == 16) continue;
     const EarlyWinStats t = renderEarlyIsolated(mode, true);
     EXPECT_LT(t.rmsR, 0.02 * t.rmsL)
         << "mode " << mode << ": early R not silent on hard-pan L (image collapsed)";
@@ -3937,14 +4061,21 @@ TEST(RackReverb, PostGainPeakWithinBound) {
 // mode since the fix S2 follow-up: the 16 modes whose house-probe burst peak
 // sits in the bound's identity region (< 0.8 x ceiling = the postGainBound
 // knee) must STAY there -- the safety knee never touches their normal
-// renders. The 5 excluded modes (0 Room, 2 Chamber, 10 Concert Hall, 15
-// Small Room, 16 Rich Plate) are the C0-flagged high-crest family: their
-// burst transients exceed the ceiling at HEAD (pre-fix peaks
-// 4.26/1.56/1.72/1.80/1.51) and are bounded by design;
+// renders. The 4 excluded modes (2 Chamber, 10 Concert Hall, 15 Small Room,
+// 16 Rich Plate) are the C0-flagged high-crest family: their burst
+// transients exceed the ceiling at HEAD (pre-fix peaks
+// 1.56/1.72/1.80/1.51) and are bounded by design;
 // PostGainPeakWithinBound asserts their ceiling compliance. (Measured at
 // b6758602; see research/rack-reverb-c4/.)
+// Mode 0 (Room) left the family at the wetness restore (2026-12-10, user
+// directive "do what makes it more wet and less dry"): the dae95ae4 anchor
+// restore (net 8.361419 -> 1.185482) drops Room's probe-burst peak far
+// inside the identity region (this guard now asserts it directly; the
+// wetness lane measured the sustained peak at 1.25 FS vs HEAD's 7.34) --
+// the bound never engages for Room at any level, so the exclusion's
+// premise no longer holds for mode 0.
 TEST(RackReverb, BurstRendersStayInIdentityRegion) {
-  static const int kBoundedFamily[5] = {0, 2, 10, 15, 16};
+  static const int kBoundedFamily[4] = {2, 10, 15, 16};
   for (int mode = 0; mode <= 20; ++mode) {
     const bool bounded = std::find(std::begin(kBoundedFamily),
                                    std::end(kBoundedFamily), mode) !=
@@ -4057,13 +4188,21 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
                     // follow-up (Room's -12 dBFS natural peak 4.23 now
                     // renders UNBOUNDED -- the old +-1.5 asymptote used to
                     // squash it; the other 8 variants stay bit-identical).
+                    // And at the wetness restore (2026-12-10, user directive
+                    // "do what makes it more wet and less dry"): Room's
+                    // dae95ae4 anchor restore (net gain 8.361419 ->
+                    // 1.185482) moves Room's render by design; old->new
+                    // 0x86028075ca1f28fa -> 0xe1b47fcb0d415ada; the other 8
+                    // variants stay bit-identical (mode 16's early-feed
+                    // restore touches no digest render -- the default mode
+                    // is 5).
                     // Old->new tables are in the respective commit messages
   };
   const Case cases[] = {
       {"v0-default-48k-stereo", 48000.0, false, nullptr, 0x478e2e4687eee14cull},
       {"v1-noise1", 48000.0, false, tweakNoise, 0x315c619efdf7807cull},
       {"v2-vint1", 48000.0, false, tweakVint, 0x32afe7844b0ec643ull},
-      {"v3-mode0-room", 48000.0, false, tweakRoom, 0x86028075ca1f28faull},
+      {"v3-mode0-room", 48000.0, false, tweakRoom, 0xe1b47fcb0d415adaull},
       {"v4-mode6-spring", 48000.0, false, tweakSpring, 0xfbf483a7e262b5faull},
       {"v5-fold-drive-12bit", 48000.0, false, tweakFold, 0xad6f16d0c472ec82ull},
       {"v6-default-44k1", 44100.0, false, nullptr, 0xa080559ab71bcff3ull},
