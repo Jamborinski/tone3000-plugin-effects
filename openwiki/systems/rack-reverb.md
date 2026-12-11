@@ -1,12 +1,16 @@
 ---
 type: "Reference"
-title: "Rack ReVerb"
-openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+title: "Rack Reverb — 21-mode algorithmic reverb engine"
+description: "The EffectKind::RackReverb system: wrapper level law (kModeInputScale/kModeGain/postGainBound), the vendored wet-reverb core (comb/tank/early stages, per-channel stereo field), freeze latch, sample-rate paths, CPU guards, and the wetness-restoration invariants for modes 0/16."
+tags: [reverb, dsp, rackreverb, stereo-field, level-law, guards]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-11T01:29:15.900Z
 sources:
+  - id: openwiki-source-9ea5485af88b8a22e30ffee3
+    resource: repo://plugin/include/effects/rackreverb/RackReverb.h
+  - id: openwiki-source-34c91b087b21dcfdd536ddf0
+    resource: repo://plugin/include/effects/rackreverb/reverbbuffer.h
   - id: openwiki-source-5186bd24a441e7b192a3ced3
     resource: repo://plugin/src/effects/rackreverb/RackReverb.cpp
   - id: openwiki-source-3fd56d4ac6cdcd53aebd94bb
@@ -15,15 +19,20 @@ sources:
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-e978ad510517ea8df9f682c9
     resource: repo://test/src/rack_reverb_tests.cpp
+  - id: openwiki-source-eb6e55b68712208f16dad484
+    resource: repo://test/src/reverb_ceiling_p0_tests.cpp
   - id: openwiki-source-d4bd04f9a0c0694509e3ef11
     resource: repo://THIRD-PARTY-NOTICES.md
+generated: { by: "pi", at: "2026-12-11T01:29:15.900Z" }
 ---
 
-# Rack ReVerb
+# Rack Reverb
 
 `EffectKind::RackReverb` — the 21-mode algorithmic rack reverb built on
-the vendored wet-reverb core. Engine:
-`plugin/src/effects/rackreverb/RackReverb.cpp` + `reverbbuffer.cpp`.
+the vendored wet-reverb core. Wrapper:
+`plugin/src/effects/rackreverb/RackReverb.cpp`; engine core:
+`reverbbuffer.cpp` (namespace `wetverbbuf`,
+`plugin/include/effects/rackreverb/reverbbuffer.h`).
 
 ## Core & attribution
 
@@ -32,23 +41,138 @@ the vendored wet-reverb core. Engine:
 in `THIRD-PARTY-NOTICES.md` (kept MIT block, verbatim: Ronald Klarenbeek).
 The "Yonie" string may appear in the codebase **ONLY** as that MIT
 attribution name — everywhere else it was genericized (the buffer's
-namespace is now `wetverbbuf`). The 140-plate family de-branding pass
-dropped the vendor name from RackReverb.cpp comments (7 sites) while
-keeping the measurement provenance.
+namespace is `wetverbbuf`). The 140-plate family de-branding pass
+dropped the vendor name from RackReverb.cpp comments while keeping the
+measurement provenance.
 
-## Noise & determinism pins
+## Signal path & level law (wrapper)
 
-- `NoiseKnobOffGeneratesNoNoise` — seed-invariance pin: with the noise
-  knob off, output must not vary with RNG seed.
-- 28 TESTs in `test/src/rack_reverb_tests.cpp`, including
+- Per mode, the wrapper **pre-scales the input** (`kModeInputScale`,
+  RackReverb.cpp:406) before the engine and **post-scales the wet
+  output** (`kModeGain`); the product matches the pre-audit calibration
+  drive point so the engine sees the level it was calibrated at
+  (RackReverb.cpp:308-326).
+- `postGainBound(x, knee, span)` (RackReverb.cpp:501) is the wrapper-level
+  soft ceiling on whatever still gets out; per the fix-wave follow-up it
+  uses **generous per-mode ceilings** (`clamp(2×natural@0dBFS, 1.5, 10)`,
+  knee at 0.8× ceiling) so the bound only acts on pathological material,
+  not on calibrated renders.
+- Mode switching is smoothed by the **75 ms mode-gain glide**
+  (`kModeGainGlideSeconds = 0.075`, RackReverb.cpp:514-518), applied to
+  the same scale factors that enter `process()`.
+- Preset re-seeds are clamped into the UI knob domain `[0,1]` before use
+  (audit B3, RackReverb.cpp:267), and state restore is non-latching (a
+  restored save must not re-fire the Vint/drive latches).
+
+## Stereo field, decorrelation & wetness
+
+- **Per-channel late field (C1):** comb banks are fed per channel with a
+  near-Nyquist safety average (`combInL/R = 0.5*(x[n]+x[n-1])`), so a
+  hard-panned input reaches both banks and the wet image no longer
+  mono-collapses.
+- **Gated mono re-injection (fix S1):** feeding the per-channel banks raw
+  turned uncorrelated stereo into two independent echo machines
+  (audible ping-pong at higher width). A mono re-injection gated by
+  one-pole |input| envelopes restores correlated mono behavior at the
+  center (hybrid comb-mixture / tank-deviation feeds;
+  reverbbuffer.cpp:26, 1005, 1214, 1310, gate envelopes 1516-1521).
+- **Wetness restoration (2026-12-10, modes 0 + 16 only):**
+  - **Room (0):** the trusted level anchor is restored — net gain
+    `kModeGain[0] = 1.185482` with `kModeInputScale[0] = 1.0`
+    (RackReverb.cpp:360-406 comments). The s-group net (8.36) ran the
+    uncorrelated peak at 7.34 FS at the user level and the standalone
+    device hard-clipped it; the restore drops it to ~1.25 FS (clip
+    eliminated at every master level) at the cost of Room sitting ~17 dB
+    below hot modes (glide-smoothed; matches the trusted build).
+  - **Rich Plate (16):** `earlyFeedMono_` (reverbbuffer.h:1508-1516,
+    1725) restores the **mono-sourced early feed** (the C3 per-channel
+    early feed was the measured de-glue carrier): uncorrelated crest
+    13.23 → 10.80 toward the trusted 8.33 anchor, body +8.2 dB. Mode 16
+    therefore leaves the hard-pan *early*-image guard leg (late field
+    untouched).
+  - Guard: `WetnessRestoreStaysInDaeBand` (rack_reverb_tests.cpp:3673),
+    red-at-HEAD / green-at-fix, with the user authorization quote in the
+    test and in every re-pin comment.
+- **C2 per-comb damping:** the in-loop bandpass corner scales with comb
+  delay length (`fc_c = fc_master·(D_min/D_c)^0.25`,
+  reverbbuffer.cpp:19-22, 46) — longer combs ring darker, smearing the
+  metallic equalized-comb-peaks without shortening T60.
+- **Stimulus-methodology invariant:** mirror-correlated stimuli (L==R)
+  are **blind to per-channel feed changes** (`combInL == monoIn` exactly
+  on identical inputs), which is how the C3 dryness regression passed
+  every guard. Stereo-image and decorrelation guards must render with
+  **uncorrelated stimuli** (independent per-channel noise):
+  `HardPanLateFieldFollowsImage` (rack_reverb_tests.cpp:3306),
+  `NearNyquistCombFeedSuppressed` (:3350),
+  `HardPanEarlyFieldFollowsImage` (:3826).
+
+## Freeze latch (Wave D)
+
+`Params.frozen` (RackReverb.h:85) latches a **snapshot-loop hold**: the
+wet tail is held at a stable level while the input is muted, with
+click-free onset/release and a 60 s stability guard on the worst
+feedback mode (`Freeze60sStabilityWorstFeedbackMode`,
+rack_reverb_tests.cpp:4488). Default-off is bit-identical to the
+pre-mechanism renders (`FreezeDefaultOffBitIdentity`, :4171). The
+parameter is deliberately **not persisted** and has **no UI surface**
+(reachable via ChainBlock `rackReverbFreeze` / `setBlockParam`).
+
+## Sample-rate paths
+
+- The internal core runs at 24 kHz (vintage) / 48 kHz (hi-fi branch);
+  the host rate is clamped to ≥ 22050 Hz (reverbbuffer.cpp:567) and the
+  upsampler output cap was raised so a legal 22.05 kHz host cannot starve
+  it (:643-647).
+- **Wave E steep AA cascade:** the hi-fi path arms a steep
+  anti-alias/reconstruct cascade (`hiFiAAL`, armed at the host rate,
+  reverbbuffer.cpp:506, 664, 1487; `armLP()` valid only while
+  fc < fs/2, reverbbuffer.h:93) on the host > 48 kHz regime where
+  resampling folds ultrasonic content into the audible band. ≤ 48 kHz
+  renders are unchanged; pinned by `VintagePathDigestBitIdentity`
+  (rack_reverb_tests.cpp:4858) and `NearNyquistFoldSuppressedHiFi96k`
+  (:4887).
+- A rate flip (24 kHz header click) re-prepares rate-dependent geometry
+  (the audit's P1: without it a fresh 48 kHz block kept 24 kHz geometry);
+  pinned by
   `Header24kClickFlipsRate48WithLitAndLatchCoherence`.
+
+## Engine safety (Wave A)
+
+- Scoped FTZ|DAZ denormal guard (`RBDenormals.hpp`,
+  reverbbuffer.cpp:7) around the comb/FDN/HallTank/SpringStage paths.
+- `saturateWet` soft-knee saturation (tanh-based) replaces the hard
+  ±2 clip on the wet output (reverbbuffer.cpp:1397-1398).
+- The live mode morph glides **all 14 morph targets** (reverbbuffer.cpp
+  :880, :1577) — the audit's P0 left spring/fill levels frozen, silencing
+  Spring/B15 modes on a live mode switch.
+
+## Performance & CPU guard
+
+`kRackReverbCeilingUs = 335.0` (reverb_ceiling_p0_tests.cpp:366) — the
+house "3× measured worst" law; measured worst is ~110 µs/block across
+the 21-mode baseline (`RackReverbModeCpuBaseline` /
+`RackReverbModeCpuGuard`, reverb_ceiling_p0_tests.cpp:334/369). Freeze
+hold CPU is separately capped (`FreezeHoldCpuUnderCap`,
+rack_reverb_tests.cpp:4769).
+
+## Tests & guards
+
+**66 TESTs** in `test/src/rack_reverb_tests.cpp`, including
+`NoiseKnobOffGeneratesNoNoise` (seed-invariance pin — with the noise
+knob off output must not vary with RNG seed), the decorrelation and
+wetness guards above, the Freeze suite (:4171-4769),
+`PostGainPeakWithinBound` (:4036), and `EarlyStyleBitIdentity` (:1442).
+`test/src/reverb_ceiling_p0_tests.cpp` adds 6 TESTs (convolver cost,
+per-mode CPU baseline/guard).
 
 ## UI
 
 - **15-knob face** + mode combo; node strip is an **18-knob 2×9**
-  (the `srStrip` band condition in NodeView.cpp includes `rackreverb`).
+  (the `srStrip` band condition in NodeView.cpp includes `rackreverb`,
+  e.g. NodeView.cpp:1585, 2282).
 - Mode menu: **8-family column** — Room / Plate / Modal Plate / Chamber /
   Hall / Cathedral / Ambience / Spring.
 - **24k + Vint header buttons** follow the house latch patterns: the
   `writeInv` complement pattern and the Vint hi-fi-first law (the
-  vintage character is the lit/default state).
+  vintage character is the lit/default state). Save/restore captures the
+  Vint state without re-firing the latch (audit B9).

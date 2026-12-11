@@ -13,7 +13,7 @@
 - [NAM engine & amp tone](nam-amp-tone.md)
 - [Presets & persistence](presets-persistence.md)
 - [Rack Delay](rack-delay.md)
-- [Rack ReVerb](rack-reverb.md)
+- [Rack Reverb — 21-mode algorithmic reverb engine](rack-reverb.md) - The EffectKind::RackReverb system: wrapper level law (kModeInputScale/kModeGain/postGainBound), the vendored wet-reverb core (comb/tank/early stages, per-channel stereo field), freeze latch, sample-rate paths, CPU guards, and the wetness-restoration invariants for modes 0/16.
 - [Spring, Ocean & Retro reverb families](reverb-families.md) - Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the FDN per-sample write law, the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract).
 - [Stereo width & lanes](stereo-width-lanes.md)
 - [Studio Chorus](studio-chorus.md)

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:86084a58c42c85825e7bdc0dbde118207d4cd6ea9b4c35043f6cf7240b6d2a5c",
+  "pageVersion": "sha256:16861b8de42d04ba42351a80ae03b6af1151705de5e07e53567d7845d6032f22",
   "claims": [
     {
       "id": "claim_ef57bc9d4c644437b2294b8d614280ee",
@@ -12,21 +12,25 @@
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:0997562b08ea07342385a1b278fbf24e3af17b4363494b90add264b3487bef3e"
+          "version": "repo-file-v1:sha256:397246f73c59b2b45513d950365ce62d4589adab087cfc828b346ee0d5ea4660"
         },
         {
           "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp",
-          "version": "repo-file-v1:sha256:5f4fcb1db3905aac323779381c30657db86a0c21b7540a844b27b6d1aef1fe2b"
+          "version": "repo-file-v1:sha256:4dfb0d381c71f41355164b192a484d12b2c8d0229b8bf086d365ccf97d19665e"
         }
       ]
     },
     {
       "id": "claim_e9d4362de127417bbace029a960d8e7a",
-      "statement": "Tests: 28 TESTs in test/src/rack_reverb_tests.cpp including NoiseKnobOffGeneratesNoNoise (seed-invariance pin — with the noise knob off output must not vary with RNG seed) and Header24kClickFlipsRate48WithLitAndLatchCoherence.",
+      "statement": "Tests: 66 TESTs in test/src/rack_reverb_tests.cpp — including NoiseKnobOffGeneratesNoNoise (seed-invariance pin), Header24kClickFlipsRate48WithLitAndLatchCoherence, the stereo/decorrelation guards (HardPanLateFieldFollowsImage, NearNyquistCombFeedSuppressed, HardPanEarlyFieldFollowsImage), WetnessRestoreStaysInDaeBand, PostGainPeakWithinBound, and the Freeze suite — plus 6 TESTs in test/src/reverb_ceiling_p0_tests.cpp carrying the 21-mode CPU baseline/guard (kRackReverbCeilingUs = 335).",
       "evidence": [
         {
           "resource": "repo://test/src/rack_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:cc3b79890009fa2d0dd584f5712c12a4954787c6ceb47670deb2c7e39b92e716"
+          "version": "repo-file-v1:sha256:a4b63a2d6588a603bbdc235f9c8a43227d2882cc9bf7a097c90526fb0214583a"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
+          "version": "repo-file-v1:sha256:47acacb1b88dbeed4ee910857ec891905055ae5d1e68f2a90f5b933be244c896"
         }
       ]
     },
@@ -36,17 +40,177 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp",
-          "version": "repo-file-v1:sha256:0997562b08ea07342385a1b278fbf24e3af17b4363494b90add264b3487bef3e"
+          "version": "repo-file-v1:sha256:397246f73c59b2b45513d950365ce62d4589adab087cfc828b346ee0d5ea4660"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "version": "repo-file-v1:sha256:a08a545d580ceee34a0ee0a081b576eda3137cb7045af89e5e54199dff564ddc"
+        }
+      ]
+    },
+    {
+      "id": "claim_3022239341cd40d18e3713e21e4578b6",
+      "statement": "Level law: the wrapper pre-scales each mode's input (kModeInputScale) and post-scales the wet output (kModeGain) so their product matches the pre-audit calibration drive point, and postGainBound applies a soft per-mode wet ceiling (generous clamp(2x natural, 1.5, 10) ceilings, knee at 0.8x) after the engine.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp#L308-L326",
+          "version": "repo-lines-v1:sha256:e932ad6a454c9886908d75ec806326d6b3af8914438868528853b41842df0346:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYTIzM2JkMGViNzFkYTM3NjBlYzZkYzk2ZDhlMmI1M2ViZWZmM2FkYzQzYWIzYTNlNGY1NDgyYTRhNWU5NTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkxNTNiY2MxYjE3M2FlMTI2YzVlZGE4YmNkZDc0ZmI4NGU3OTFkNTliNzA1NGQ2ZmE5ZTAwOTM1ZWM2OWJlYjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFkMjhlMGNjYjI4MTk3ZTVjNDE5NDNhYzlmMWI1MGY0MTZjYTNiMTg2ZmY1MWEwY2YzN2UwYzI4NDlkYjAzZTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjliM2I3NDEwNzg2MTkyZGIwN2RmZDIyMWVlMjVkYTI1NWExZmY2MjdhN2I5OTUxYTAzNGRkZjdiMzVhMTQzYjAifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp#L406-L406",
+          "version": "repo-lines-v1:sha256:bcc13b318f694e781690e044f283f3c1471439484c609a15ff336904e5ed62f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNjMTNiMzE4ZjY5NGU3ODE2OTBlMDQ0ZjI4M2YzYzE0NzE0Mzk0ODRjNjA5YTE1ZmYzMzY5MDRlNWVkNjJmNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNjMTNiMzE4ZjY5NGU3ODE2OTBlMDQ0ZjI4M2YzYzE0NzE0Mzk0ODRjNjA5YTE1ZmYzMzY5MDRlNWVkNjJmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDFhMDFiOWY0OWFjZDkxYTg1ZDA2ZTU2Yjc4ZTU1MzdkMDJhODdjYzYxMmUxZTBjM2YzNWU0YTk5ZjY0NGE0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODRlNWJlYzE3MjMxNDRkMGU0ZWYzZTdkODAzM2Q3OTQzMDZjMWUzMTU2MzJlYTkwMDYyYTliN2IxMGE1YjRmNSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp#L501-L501",
+          "version": "repo-lines-v1:sha256:32d6871311f9310e84b4587ea87fc0fa0f558a5278604805117206e53c60efa9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzJkNjg3MTMxMWY5MzEwZTg0YjQ1ODdlYTg3ZmMwZmEwZjU1OGE1Mjc4NjA0ODA1MTE3MjA2ZTUzYzYwZWZhOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzJkNjg3MTMxMWY5MzEwZTg0YjQ1ODdlYTg3ZmMwZmEwZjU1OGE1Mjc4NjA0ODA1MTE3MjA2ZTUzYzYwZWZhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmNiMmQ5YTRkM2Y3OGE5OGY4NzFjMDk3Y2MzNDU0NjU0ZWRlMjYyN2NjZWQxZDg2OGYzYjZhOWQ0MDg5MjMyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDkzYzk3ZDljYjlmZjRlMGFmYTU1M2ExYzc1MjM2NDE3MTI1NzkxN2NkZGI3NjdmOGRhNjM4YzQ0ZDQwOTgxNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_07f4195d9ff347e4834ade2a705719da",
+      "statement": "Wetness restoration (2026-12-10): Room (mode 0) carries the trusted level anchor — net gain kModeGain[0] = 1.185482 with kModeInputScale[0] = 1.0 — eliminating the standalone device hard-clip (uncorrelated peak 7.34 to ~1.25 FS); Rich Plate (mode 16) restores the mono-sourced early feed via earlyFeedMono_ (uncorrelated crest 13.23 to 10.80 toward the trusted 8.33) and thereby leaves the hard-pan early-image guard leg while the late field stays per-channel.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackreverb/reverbbuffer.h#L1508-L1516",
+          "version": "repo-lines-v1:sha256:0edd78ea13275a0dca9a25f0da009170fa626da074afec476ba489509998807a:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjM1N2ZmNTk2MGZlMzQ3OTU1ZjY2NDkyZDMyYmIyZTlmNTA0OTcxYzAwOTRjODZmZjZjNWM2OTViNjU2MDllNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhiM2JkOTgxOWJiODBjOTJjOWZhNGJiMTQwNDcyNWQzNTYwYzhlMDZlYzQ4YTFlZWIzZGI2NWU3MGI5NjVhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdjYjhlNzc0NGRjMmIyMmRhZjI2MmZlMTI5Y2VkOTAzMzY4YWNhZjE1MjRjYWMxZjFiYjEyZDQ3NTY2ZDgwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmQ0MDNhZmZmYjk0NTkyYmYwZTRlMTExYjM1ODU5NTIzYjQ2M2EwYzhmZTQyZjkxNzgzOWVmMGM0ZDQwY2ZiNSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp#L360-L406",
+          "version": "repo-lines-v1:sha256:dd3650a566b1c2aa79989c8e3a51e67b35b18bd5eb8401816b0a1dee17b4ff62:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3ODM0Y2YyYjA1NDBmMTkzZWZkMDQ3YzZjYzY4ZTdjNGY2OGM3MDIyMGUwM2ExNGM5ZDU4MjUzNDVkMjM4YTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJjYzEzYjMxOGY2OTRlNzgxNjkwZTA0NGYyODNmM2MxNDcxNDM5NDg0YzYwOWExNWZmMzM2OTA0ZTVlZDYyZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxNzRjYjg5YzU4OGQ0MDMyYTIxNTk2NjJiODBjMTNhMWRmMDliNDcwMjEwYTk4YWNhNDQ1Njk3NWEzZjQyY2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg0ZTViZWMxNzIzMTQ0ZDBlNGVmM2U3ZDgwMzNkNzk0MzA2YzFlMzE1NjMyZWE5MDA2MmE5YjdiMTBhNWI0ZjUifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L1078-L1084",
+          "version": "repo-lines-v1:sha256:92b4fc311d55d7621470360f60768bfe43b71d2ab10b908862b5453a95562422:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY5N2VmODEzOTJjYzgwNGE0OTU3ZDk3ZTU0YTIzYzM3NDk2ZTM3M2VhNzNhNTJkMWMyM2VhZWE5MGRlYjU2ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNmYjRkZGYyMjU0ODcyMTE1NmM3Mzk5MDU5Y2UyZTJiM2ExMjg3ZjQ3NGZhNzQ5NDcwMGI5M2ZlYWIwOGQxNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTZkNzZjZDgzMWQ4MWUyZGMwMTU4MTMzZjUxYTMwZWQxZWIyOTI3NDc3OTNjNTUzM2NmN2MxZGNkNTdmMDg5ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY4NmRlNzE1NzM3YTEyYzFkYWQzZmQwMTIyNzNiNzg5ZWFlYTBmOGZhODczNTAyMzExOGNiZGQyMDIxYzgzZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_8a107d2fb9944282a0a48b8b299ccd83",
+      "statement": "Fix S1 gated mono re-injection: a mono re-injection gated by one-pole |input| envelope detectors is mixed into the per-channel comb/tank feeds so correlated/center input behaves as the calibrated mono build (no ping-pong), while uncorrelated wide material keeps its stereo image.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L1005-L1005",
+          "version": "repo-lines-v1:sha256:7fac82ed6463c0604e330a6eed7df1936b3a2850957a891fe871d6897150a37b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2ZhYzgyZWQ2NDYzYzA2MDRlMzMwYTZlZWQ3ZGYxOTM2YjNhMjg1MDk1N2E4OTFmZTg3MWQ2ODk3MTUwYTM3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2ZhYzgyZWQ2NDYzYzA2MDRlMzMwYTZlZWQ3ZGYxOTM2YjNhMjg1MDk1N2E4OTFmZTg3MWQ2ODk3MTUwYTM3YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjI0Y2RjNzk5N2YwY2E4YzJjYWEwOGIyYjE4ZmMxMGJiODQ4NDgyYWZmMGMwZGJmMjc1Mzk5YTBjMGQyNjVhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmZhYzBlNmQ3MGFmMzY1YTQ5OWJkMTUxY2E2NTlkNjVhMzUxN2I4N2M2NjZmOTJlZGQ3YWQyYTk5YjFhYmJkZSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L1516-L1521",
+          "version": "repo-lines-v1:sha256:c7cfc7d70e30c7abb8f923af9cac609fe2b49bdf42e89aba50a385cb55caa459:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjZmYTdkZTc0NTA1YmEyNmE4MjZjYzQ1NTA1ZTlmNDI5NTcyZjhhMWFlZTBjNmU3YmUwMWNmOTcyZDRkMDNlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjhkNzdhZWQ2YzI1ZWExMDVhZTAwYjkwYjdiNDBiNGYwNmEwNDNkYzU0ZWNjZjFiYjQzNTcxNTU4ZGMyYzFkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGE4NmE5MTc4NmFjYTdhZWJjNmNjYWQzZTFjYTc5NGYwYzZkZDJkZjlhOTAxYTc3M2QwYzZjODM0ZmZjMzUxYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGM4YmU2ZDUwMTI0OTJmMmIyNmU3YWQyYzczZmNhYzJhZWM1ZDM5ZDVlNmRiZjBkYWJhN2E1NjA3OGYzNzg1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_46bcc51c4b714ca99a20820cbadde642",
+      "statement": "Stimulus-methodology invariant: mirror-correlated stimuli (L==R) are blind to per-channel feed changes because combInL equals monoIn exactly on identical inputs, so stereo-image and decorrelation behavior must be guarded with uncorrelated (independent per-channel) stimuli.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp#L3306-L3306",
+          "version": "repo-lines-v1:sha256:9674249de828bd91c5304cc4a0787aa829ce8a94348ebc929845a40489211c4f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY3NDI0OWRlODI4YmQ5MWM1MzA0Y2M0YTA3ODdhYTgyOWNlOGE5NDM0OGViYzkyOTg0NWE0MDQ4OTIxMWM0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY3NDI0OWRlODI4YmQ5MWM1MzA0Y2M0YTA3ODdhYTgyOWNlOGE5NDM0OGViYzkyOTg0NWE0MDQ4OTIxMWM0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWUzNzVhM2NiM2EyY2JlMmY5ZGVkOWM4Mjk2YTZhYjY2ODQ4Y2M4MjZmZDcxZjkxOTI0NmFjYjE3ZTBiZDQ1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGJhYTNkNDJmZDg3ZTgyYTQ2YTU3MTUxZGNiZjA1Njk4ZjU4ZTQzOGI0OGU3ODI2MTZiNmI3YmZjMjZkNmQyNSJ9"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp#L3350-L3350",
+          "version": "repo-lines-v1:sha256:74c21a99f7490498b7d688b69bf6c6e8b2e8ca64b183c8c2e7a3d6c2bff838e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRjMjFhOTlmNzQ5MDQ5OGI3ZDY4OGI2OWJmNmM2ZThiMmU4Y2E2NGIxODNjOGMyZTdhM2Q2YzJiZmY4MzhlMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzRjMjFhOTlmNzQ5MDQ5OGI3ZDY4OGI2OWJmNmM2ZThiMmU4Y2E2NGIxODNjOGMyZTdhM2Q2YzJiZmY4MzhlMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM5MDgyODFjNWE4ZTE0ZTlkNDkyNTlhNzBlMzQzMjQ4NTFlNGUwMWU2NDE3ZTU0NzliYmRmMjdmMzhlMzYzZSJ9"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp#L3673-L3673",
+          "version": "repo-lines-v1:sha256:b78a699b0c335ba92aa023273b2484123b41ba1bc99e5ee0bf051e3c2c943f31:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjc4YTY5OWIwYzMzNWJhOTJhYTAyMzI3M2IyNDg0MTIzYjQxYmExYmM5OWU1ZWUwYmYwNTFlM2MyYzk0M2YzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjc4YTY5OWIwYzMzNWJhOTJhYTAyMzI3M2IyNDg0MTIzYjQxYmExYmM5OWU1ZWUwYmYwNTFlM2MyYzk0M2YzMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDUyZjZlYTk3YmI4OTFjZDUzZjA4NzUzY2VhMWY1NDA5MmViZjA3MTUzNWMwZWViOWM1ZjJkOWY5M2ZiY2MzZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0ab985dbe16745e6a7a0716ff1dbe934",
+      "statement": "Freeze (Wave D): Params.frozen latches a snapshot-loop hold that sustains the wet tail with click-free onset/release while the input is muted; default-off renders are bit-identical to the pre-mechanism build, the parameter is deliberately not persisted, and it has no UI surface (reachable via ChainBlock rackReverbFreeze).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackreverb/RackReverb.h#L85-L85",
+          "version": "repo-lines-v1:sha256:1ce5e93a0a52b4c2d5e501c58608bbe93fbc1cbab86a4f83c89286fc12434ff4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWNlNWU5M2EwYTUyYjRjMmQ1ZTUwMWM1ODYwOGJiZTkzZmJjMWNiYWI4NmE0ZjgzYzg5Mjg2ZmMxMjQzNGZmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWNlNWU5M2EwYTUyYjRjMmQ1ZTUwMWM1ODYwOGJiZTkzZmJjMWNiYWI4NmE0ZjgzYzg5Mjg2ZmMxMjQzNGZmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDkzZjA1OGFkOTFjYzA3OGZlODMyYjkzODQ4N2E4Njg5NTZhZWQzNTY3Y2IzN2Y3ZDEwZGY4MTljZmQ2M2Y3YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNThlNzlkMzEyYWZmN2YzZjk4YTU1NDdlZGUwNDJkYTllMDI3OWYzOTU3ZGEyYzg0YzRmMGY1NmFhNzc4ZWI2MSJ9"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp#L4171-L4171",
+          "version": "repo-lines-v1:sha256:7c8d61345bfb7b0c9eff1f49c87d72f25dabe620b3efef59f3e739c9396ba559:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M4ZDYxMzQ1YmZiN2IwYzllZmYxZjQ5Yzg3ZDcyZjI1ZGFiZTYyMGIzZWZlZjU5ZjNlNzM5YzkzOTZiYTU1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M4ZDYxMzQ1YmZiN2IwYzllZmYxZjQ5Yzg3ZDcyZjI1ZGFiZTYyMGIzZWZlZjU5ZjNlNzM5YzkzOTZiYTU1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWUzNzVhM2NiM2EyY2JlMmY5ZGVkOWM4Mjk2YTZhYjY2ODQ4Y2M4MjZmZDcxZjkxOTI0NmFjYjE3ZTBiZDQ1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQwMGQwYmYyMDk3YTgxODE3Yjc4NjlkNGY2YTg4MWJmZDE2OWVkMWJlNTI2MmQxMjBkMzcyZGE5NjcxMzJkYyJ9"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp#L4488-L4488",
+          "version": "repo-lines-v1:sha256:6dce800c11c977f225942c4d12ad628c124c38b5fae46fe80b099fcedf912737:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRjZTgwMGMxMWM5NzdmMjI1OTQyYzRkMTJhZDYyOGMxMjRjMzhiNWZhZTQ2ZmU4MGIwOTlmY2VkZjkxMjczNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmRjZTgwMGMxMWM5NzdmMjI1OTQyYzRkMTJhZDYyOGMxMjRjMzhiNWZhZTQ2ZmU4MGIwOTlmY2VkZjkxMjczNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2UxZmVjYTVkYWNhODZjODBjN2U1MDkzMzQwNTBiZTU1ODQwNmNiY2MyZTYyYmY1ZmZlMWIxZTBhNTQ4Nzk0ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdlYzE1ZjdmYTljN2ZjMWZmMjVhODIyMWNmOWZhZWYzYjYyZTc5MTc2M2M5M2E1YmY2NjNmNzc3ODMxMmQ1MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f18a55c2fbfa4006a5a3835ecfb1c5ad",
+      "statement": "Wave E: the hi-fi path arms a steep anti-alias/reconstruct cascade (hiFiAAL) at the host rate for the host-above-48kHz regime where resampling folds ultrasonic content into the audible band; renders at or below 48 kHz are unchanged, pinned by VintagePathDigestBitIdentity and NearNyquistFoldSuppressedHiFi96k.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackreverb/reverbbuffer.h#L93-L93",
+          "version": "repo-lines-v1:sha256:54f11d6e87cda7a07eb1e2201032471d35a835ec79c0f45b80ddfda7a7148eb1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRmMTFkNmU4N2NkYTdhMDdlYjFlMjIwMTAzMjQ3MWQzNWE4MzVlYzc5YzBmNDViODBkZGZkYTdhNzE0OGViMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRmMTFkNmU4N2NkYTdhMDdlYjFlMjIwMTAzMjQ3MWQzNWE4MzVlYzc5YzBmNDViODBkZGZkYTdhNzE0OGViMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWQ2YmNmZDdlMzkzOTM2ZmM4MmI5N2Y4NGQzNTI2MzgzMWNlZDQxN2RiMDFjMjU0YmFiMzkzMGEzY2E4OTkxZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTUzYmQzZTFkOGVjYjhjNWMxZGViMDdlOTIyOGYxYWVlMjVkODE3N2M3YzI3ODNiYWE1NDlhMjZkMjFlZDY3NiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L664-L664",
+          "version": "repo-lines-v1:sha256:62a3b4d1a2d3da09b8baaffc7446e4dd56168ff91532c0619b2ffc8c465a05d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJhM2I0ZDFhMmQzZGEwOWI4YmFhZmZjNzQ0NmU0ZGQ1NjE2OGZmOTE1MzJjMDYxOWIyZmZjOGM0NjVhMDVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJhM2I0ZDFhMmQzZGEwOWI4YmFhZmZjNzQ0NmU0ZGQ1NjE2OGZmOTE1MzJjMDYxOWIyZmZjOGM0NjVhMDVkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjdiNjE1ODljZTc2YTNlYmQ5MDVmYTUwYzc4YjkzZjYxZDM3ZTAzZGVlNGIwZGM3MDI1YTA2MTUzNDBiOWIzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNlNmQxODNmNjViYWViOTBmOWYyOGJlNjVmYTdjMGQ5MmE5YzFiZTAyODY3OTY3ZGFhMTZmYTE1YjAwYzYwYSJ9"
+        },
+        {
+          "resource": "repo://test/src/rack_reverb_tests.cpp#L4858-L4858",
+          "version": "repo-lines-v1:sha256:4ff98d50c8a2cdc362e4e1270f969719f940cb2cb7013cb24d282dfac1dc9da8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGZmOThkNTBjOGEyY2RjMzYyZTRlMTI3MGY5Njk3MTlmOTQwY2IyY2I3MDEzY2IyNGQyODJkZmFjMWRjOWRhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGZmOThkNTBjOGEyY2RjMzYyZTRlMTI3MGY5Njk3MTlmOTQwY2IyY2I3MDEzY2IyNGQyODJkZmFjMWRjOWRhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWUzNzVhM2NiM2EyY2JlMmY5ZGVkOWM4Mjk2YTZhYjY2ODQ4Y2M4MjZmZDcxZjkxOTI0NmFjYjE3ZTBiZDQ1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzg0MWNmMGQ4NzIzM2Y5OTM0OWE3NDFiNGRlMzg2NzQyYWM1NzYzNmY1ZmJlYWNhMzJkMTJiYTg1N2RhOGFlMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7accbacb852340798bb74d80735a90c8",
+      "statement": "CPU contract: kRackReverbCeilingUs = 335.0 us/block in reverb_ceiling_p0_tests.cpp encodes the house '3x measured worst' law; the measured worst across the 21-mode RackReverb baseline is ~110 us/block, asserted by RackReverbModeCpuBaseline/RackReverbModeCpuGuard.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L334-L386",
+          "version": "repo-lines-v1:sha256:9475171060e69611f5b0719c1540708492efa836da13b6e9f2f998b57a91883f:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0YjJjNmIyMThlNGM2YzAwZmNjN2FiZWRkMTgwYzU4N2M5Y2EyYzg0M2ZhMWZiYzNhNzI4NGZkMzcwYTRiMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2MmM1YTU2MDM0N2QyZWNjNGU1NDY0NTI5Mzc3OTVlNWY1ZmM0ZjYxZTM3NGM1ODk4OWNiYWQ1NWIxNDlhNjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5N2I5ZjU5MzcxODQ4NjkyY2EwYWNmNWU5MTU1MjlkNWRiYzYxZDYxMjg4Y2MyZTNjNTBlNGNiNjg3NzRmM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1MGQ4ZmU1NmQ2YWY3ZjY4NzlkNjBiMzgwN2E1MjdiZjdhNzQzY2U4NTlhOTk3ZjEyYmI0ZmI1YTU4MzFjODEifQ"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L366-L366",
+          "version": "repo-lines-v1:sha256:cc5bdbe01d617a88e88aad1263575dfc8b3ff66f46fff41fce429c4802ac4b94:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M1YmRiZTAxZDYxN2E4OGU4OGFhZDEyNjM1NzVkZmM4YjNmZjY2ZjQ2ZmZmNDFmY2U0MjljNDgwMmFjNGI5NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M1YmRiZTAxZDYxN2E4OGU4OGFhZDEyNjM1NzVkZmM4YjNmZjY2ZjQ2ZmZmNDFmY2U0MjljNDgwMmFjNGI5NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjQ5ODcwMTY2MTEwOGI4NGZhMjgxMzk0YzY0OWI1OTJjMzM5NjIyNWNjOTg4NjI5Mjk4MWM0NzU2NWY1NzljZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmEzNjFmNjkwNGU2MDAwODliZDVhM2U1Y2FhOTg3MDU0NzViMTI5Zjk2ZWJhODU4M2Y4NDA5ZjAzNDlkZDY1YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6fc2214959ac424280cb14b5aee23604",
+      "statement": "Mode switching is smoothed by a 75 ms mode-gain glide (kModeGainGlideSeconds = 0.075) applied through the same kModeInputScale/kModeGain factors that enter process(), replacing the audit's 11.1 dB mode-switch gain step.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/RackReverb.cpp#L514-L518",
+          "version": "repo-lines-v1:sha256:8880b4fc2be4ef5920dc8aba9eba7c1845d8824d74e1f0b9d38f943e6522ef1e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdiMDVlZDA2ZDRiYjEyNjM1ZDA2ZjhkYTUzODY0OWFiNDI5OGQyZDJhYzVhODc4YjQzNmFkOWE4ZGZkZTJkOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmVkMGE3OWQ0ZWNmZDM5OWE1MjgxNjZjYjFiNDUxZjc5Yzc5NzA2OTQyYmE1MzVlNGYxYzM2MTkyYWY2NDZlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGJjNjI3MmY3MmFkZTZlODY0MDgyOTYwZjIwYTI5ODc1YzNjYTIxODBiODM0OTA0ZWRlNjljNTc5YmY2OTk2MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVjZGY3NWU4MjY1M2U3NDc5ZjdjYzFmZWY0MmMxNmNiOGY3ZWY1Y2NhM2U1ODlkOGFkNzcwYjc3NTc3YzczMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_baa60cb862854224a879b78d74955673",
+      "statement": "C2 Schroeder per-comb damping scales the in-loop bandpass corner with comb delay length (fc_c = fc_master * (D_min/D_c)^0.25) so longer combs ring darker without shortening T60, smearing the metallic equalized-comb-peak character.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L19-L22",
+          "version": "repo-lines-v1:sha256:5472121b6abbfe537b66a4a39a26949c7563ebb65e87f806c2128f0470b3f67a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWY5M2ZmZDAzNjMxNzc5NWViMDIyODgzZmFiYTg3MDMyMDBkYjhlMjE4YmIxYWQ3Mjc3M2RjNzFjYWM3NTI3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzEwMTFmMTJiODY1NTZjZmU2ZTY0NGQ1NTgzNjk5ZmY5MjYwYzQyY2MwYTYzYzlkNjNlYTc2NjU4YmQ3OGRiNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTIwM2MxYzVmMTZmMTlhZmE0ZWFhMzJjMWE3ZmZmYWRkOWY0MjZhOTk1OTVkZTI0ZTY0NDBhYzQ0YjA0YTMyZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTUxY2M4NzE4MDFlOWEyODUyNjA3YTFjMmNiOGEyNjczNTRiOGI5ZjVjYjgwNTEzYTY2OGY1M2UyMGIwYWI0MyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L46-L46",
+          "version": "repo-lines-v1:sha256:c73e60b283b8e7c23fa7febe670fad9b99434986e30c1a63ffc1d940d16166b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzczZTYwYjI4M2I4ZTdjMjNmYTdmZWJlNjcwZmFkOWI5OTQzNDk4NmUzMGMxYTYzZmZjMWQ5NDBkMTYxNjZiMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzczZTYwYjI4M2I4ZTdjMjNmYTdmZWJlNjcwZmFkOWI5OTQzNDk4NmUzMGMxYTYzZmZjMWQ5NDBkMTYxNjZiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWMzOTc0NDIxY2MyNDZlMDliNWU1NTcyZTMxMjU1NTlkMGYzZThkNWU3M2Q0ODcxZjBlODJlZGU3NWNlYzc5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGYzNDBiMTYzMGY4NGE0ZWI4YWJlODQ5ZTVjNGZmYTVkMDhmM2IxZGUxMjhmMGNkYTdiOTI3MDhiOWY0MzdhMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e3746bbd64b143b886ec6962a91ec230",
+      "statement": "Engine safety: a scoped FTZ|DAZ denormal guard (RBDenormals.hpp) wraps the comb/FDN/HallTank/SpringStage paths, saturateWet applies a tanh-based soft knee instead of a hard clip on the wet output, and the live mode morph glides all 14 morph targets (the audit P0 left spring/fill levels frozen, silencing Spring/B15 modes on a live mode switch).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L1397-L1398",
+          "version": "repo-lines-v1:sha256:4e7d750676906578ab7f0cb3afa1a1df8aec3d26f5114e4a17d97a7ba31811ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGMyMjEzZTM4Mjk1YzBkNDkxODk2ODZkM2RiYTMwMTNiODMyN2UzYzJhMTRmY2RiNGFmZmVkMzg4ZGJmMWQzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWIyM2E3NjlhMjEwM2JmYjVjNjI0M2VmNzU0NmI4NDRiMzAzYjQ0YTE3N2VjMTFhOTE0YmUyODlhMTM5MmJkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjUyZjhlMGMzYjc5MWQzNWM5MTYwNmRiMzQ0OWYyNTM4MTJiMjZmYmI0NDZjNzFhNDdmZjNhYTQyYjg1MTAzZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzg3ZjQ0ZTk0MTJlMmRmZTI3ZTg0ZjExYTI0NTQ3MzZkNzllYzc3ZTRjM2Y1OTUwMTk3NTkzNTA2OWI2NTAwOSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L7-L7",
+          "version": "repo-lines-v1:sha256:dcb2eb134273409887583a74490efb0af8fe720879bc914fb989c20097d45fa4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNiMmViMTM0MjczNDA5ODg3NTgzYTc0NDkwZWZiMGFmOGZlNzIwODc5YmM5MTRmYjk4OWMyMDA5N2Q0NWZhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNiMmViMTM0MjczNDA5ODg3NTgzYTc0NDkwZWZiMGFmOGZlNzIwODc5YmM5MTRmYjk4OWMyMDA5N2Q0NWZhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzAyNWEyMWUyMjE4NzZjZjYyMzYxYTRkZTYxMWI5YjE3ZmY2OWUzNjdhM2FlY2M4MzIwZGYxZjhhNWNkNWZhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTg0YWQ5YWIxYmMwMjI4MTY5NzljN2NhMzcyZDhmZDk4N2QzMzM3ZDk0NmFiZmE0NDQ1NDY5OTA3NzUyNGU2YiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L880-L880",
+          "version": "repo-lines-v1:sha256:6f6fb00f11fba8282456c4ffa3f7a99c67235cbf383cfd74e7e0bc39a835e1cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmY2ZmIwMGYxMWZiYTgyODI0NTZjNGZmYTNmN2E5OWM2NzIzNWNiZjM4M2NmZDc0ZTdlMGJjMzlhODM1ZTFjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmY2ZmIwMGYxMWZiYTgyODI0NTZjNGZmYTNmN2E5OWM2NzIzNWNiZjM4M2NmZDc0ZTdlMGJjMzlhODM1ZTFjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTBjZDQ5ODcyZTBmM2JiNmYyYzc3ZmVlZmZmZDhiOGU2M2M5YWZiZTc3NmRlMzBlYjM2ZmVmYjI0ZTdjODE2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWEzMTQ4NzZhMmRkMzkyNjRlZWIyMDU1OGU1ZGU2ZTRhZDdlNGQ0MjhjZGJhOWY2MTUzMTJlMjFmMTk0ZGQyYSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-11T01:29:15.900Z"
   }
 }
