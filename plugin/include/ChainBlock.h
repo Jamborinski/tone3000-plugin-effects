@@ -703,6 +703,13 @@ struct ChainBlock {
   // (the "gr" field of a block's payload). Inert for every other kind.
   std::atomic<float> studioCompGrMeterDb{0.0f};
 
+  // FET Compressor gain reduction -- the same REDUCTION-AMOUNT domain and
+  // plumbing as studioCompGrMeterDb above (0 = idle, up to 60; the negated
+  // engine GR, which is -60..0). Written by the audio thread right after
+  // FetCompressor::process(), read by the UI via getMeterLevels() (the "gr"
+  // field of a block's payload). Inert for every other kind.
+  std::atomic<float> fetGrMeterDb{0.0f};
+
   // Per-block 6-band EQ: on the wet signal after the model by default
   // (before Out Gain and the mix), or between the input gain and the model
   // when its pre flag is on. Flat by default, in which case processing is

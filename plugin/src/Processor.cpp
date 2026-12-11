@@ -1384,6 +1384,7 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       block->outputMeterDbL.store(-60.0f);
       block->outputMeterDbR.store(-60.0f);
       block->studioCompGrMeterDb.store(0.0f);  // GR idle: no reduction while parked
+      block->fetGrMeterDb.store(0.0f);         // (same for the FET Compressor)
       if (block->spectrum.isEnabled())
         block->spectrum.pushSamples(buffer.getReadPointer(0),
                                     numChannels > 1 ? buffer.getReadPointer(1) : nullptr,
@@ -1723,8 +1724,16 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->chorus.process(buffer);
       else if (block->effectKind == EffectKind::Compressor)
         block->compressor.process(buffer);
-      else if (block->effectKind == EffectKind::FetCompressor)
+      else if (block->effectKind == EffectKind::FetCompressor) {
         block->fetCompressor.process(buffer);
+        // Meter exposure (StudioCompressor parity): the engine's GR is
+        // -60..0 dB (0 = idle); ship the negated REDUCTION AMOUNT (0..60)
+        // on the block's meter atomic so the UI store's 0-dB clip latch
+        // never fires on it (getMeterLevels reads it as the block payload's
+        // "gr").
+        block->fetGrMeterDb.store(
+            juce::jmax(0.0f, -block->fetCompressor.gainReductionDb()));
+      }
       else if (block->effectKind == EffectKind::Reverb)
         block->reverb.process(buffer);
       else if (block->effectKind == EffectKind::Convolution)

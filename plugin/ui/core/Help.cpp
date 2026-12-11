@@ -316,15 +316,12 @@ std::map<Key, String> buildTable() {
   t[Key::fetMid] = knobDesktop("Mid", "broad peaking bell at 850 Hz (wide, amp-like Q), -8 to +8 dB: boosts guitar punch, bark and solo definition in a mix, or scoops the mids so a rhythm guitar sits under the vocals. 0 dB = transparent (true bypass).");
   t[Key::fetPresence] = knobDesktop("Pres", "post-compression high shelf at 3.2 kHz, -8 to +8 dB: enhances pick attack and string articulation, or tames overdrive fizz without harsh 10 kHz hiss. 0 dB = transparent.");
   t[Key::fetSat] = knobDesktop("Sat", "headroom / saturation trim: pushes the FET drive stage harder for extra harmonics without slamming the gain-reduction. -12 to +12 dB; noon is the normal value.");
-  t[Key::fetThreshold] = knobDesktop("Thresh", "the detector's hard-knee threshold, -48 to +6 dB. It auto-follows the Ratio button (higher ratio = higher threshold), and you can fine-tune it after the ratio is set -- the value holds until you change the ratio again. In All mode the threshold is inactive.");
+  t[Key::fetThreshold] = knobDesktop("Thresh", "the detector's soft-knee threshold (6 dB knee), -48 to +6 dB. It auto-follows the Ratio button (higher ratio = higher threshold), and you can fine-tune it after the ratio is set -- the value holds until you change the ratio again. In All mode the threshold is inactive.");
   t[Key::fetAttack] = knobDesktop("Attack", "detector attack, 7 positions (default 5) -- lower = snappier, closer clamping on transients.");
   t[Key::fetRelease] = knobDesktop("Release", "detector release, 7 positions (default 4) -- lower = tighter recovery between notes.");
   t[Key::fetSag] = knobDesktop("Sag", "the detector 'sag' delay (transient escape), 0-10 ms: the gain reduction lags behind the signal for a looser, more program-dependent feel. 0 = direct. (No output latency.)");
-  t[Key::fetDetect] = knobDesktop("Detect", "detection mode: Linked (one detector, L+R), Dual (per-channel), Reversed (cross-driven L/R), Mid (center only), Side (stereo difference only).");
   t[Key::fetScHp] = knobDesktop("SC HP", "side-chain high-pass, 20-1200 Hz (log) -- what the detector ignores below this; keep low-end out of the detection.");
   t[Key::fetScLp] = knobDesktop("SC LP", "side-chain low-pass, 3-20 kHz -- what the detector ignores above this.");
-  t[Key::fetScBand] = knobDesktop("SC-Band", "side-chain band-centre, 30-16 kHz (log) -- the frequency the detection emphasises.");
-  t[Key::fetScBandGain] = knobDesktop("SC-Gain", "side-chain band gain, -12..+12 dB (0 = flat); the band narrows as the gain rises.");
   t[Key::effectFetCompressor] = U("FET Compressor setting: FET feedback compressor (ratio-tied threshold, 7-position attack/release, side-chain EQ, five detection modes). Zero host latency.");
   t[Key::addEffectFetCompressor] = U("Add a FET Compressor block to the chain.");
   t[Key::effectDelay] = U("Delay setting: adjust the value for this block.");

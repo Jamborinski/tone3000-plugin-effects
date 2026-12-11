@@ -90,8 +90,9 @@ void MeterStore::apply(const MeterLevels& m) {
     update(blockOutId(b.id), b.out);
     update(blockOutId(b.id, Channel::left), b.outLR[0]);
     update(blockOutId(b.id, Channel::right), b.outLR[1]);
-    // Gain reduction (Studio Compressor blocks only): the amount is positive
-    // by construction, so the 0-dB clip latch must not fire on it.
+    // Gain reduction (compressor blocks: Studio Compressor + FET Compressor):
+    // the amount is positive by construction, so the 0-dB clip latch must not
+    // fire on it.
     if (b.gr >= 0.0f)
       update(blockGrId(b.id), b.gr, false);
   }

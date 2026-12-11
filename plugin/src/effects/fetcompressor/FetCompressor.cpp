@@ -29,11 +29,11 @@ void FetCompressor::Biquad::setLowPass(double sr, double hz) noexcept {
   const double sn = std::sin(w0), cs = std::cos(w0);
   const double a = sn / (2.0 * 1.0);  // Q = 1 (Butterworth-ish 2-pole)
   const double a0 = 1.0 + a;
-  b0 = static_cast<float>((1.0 - cs) / (2.0 * a0));
-  b1 = static_cast<float>((1.0 - cs) / a0);
-  b2 = static_cast<float>((1.0 - cs) / (2.0 * a0));
-  a1 = static_cast<float>(-2.0 * cs / a0);
-  a2 = static_cast<float>((1.0 - a) / a0);
+  setTarget(static_cast<float>((1.0 - cs) / (2.0 * a0)),
+            static_cast<float>((1.0 - cs) / a0),
+            static_cast<float>((1.0 - cs) / (2.0 * a0)),
+            static_cast<float>(-2.0 * cs / a0),
+            static_cast<float>((1.0 - a) / a0));
 }
 
 void FetCompressor::Biquad::setHighPass(double sr, double hz) noexcept {
@@ -41,11 +41,11 @@ void FetCompressor::Biquad::setHighPass(double sr, double hz) noexcept {
   const double sn = std::sin(w0), cs = std::cos(w0);
   const double a = sn / (2.0 * 1.0);  // Q = 1
   const double a0 = 1.0 + a;
-  b0 = static_cast<float>((1.0 + cs) / (2.0 * a0));
-  b1 = static_cast<float>(-(1.0 + cs) / a0);
-  b2 = static_cast<float>((1.0 + cs) / (2.0 * a0));
-  a1 = static_cast<float>(-2.0 * cs / a0);
-  a2 = static_cast<float>((1.0 - a) / a0);
+  setTarget(static_cast<float>((1.0 + cs) / (2.0 * a0)),
+            static_cast<float>(-(1.0 + cs) / a0),
+            static_cast<float>((1.0 + cs) / (2.0 * a0)),
+            static_cast<float>(-2.0 * cs / a0),
+            static_cast<float>((1.0 - a) / a0));
 }
 
 void FetCompressor::Biquad::setPeaking(double sr, double hz, double gainDb,
@@ -55,14 +55,11 @@ void FetCompressor::Biquad::setPeaking(double sr, double hz, double gainDb,
   const double A = std::pow(10.0, gainDb / 40.0);
   const double a = sn / (2.0 * q);
   const double a0 = 1.0 + a / A;
-  b0 = static_cast<float>(1.0 + a * A);
-  b1 = static_cast<float>(-2.0 * cs);
-  b2 = static_cast<float>(1.0 - a * A);
-  a1 = static_cast<float>(-2.0 * cs / a0);
-  a2 = static_cast<float>((1.0 - a / A) / a0);
-  b0 /= static_cast<float>(a0);
-  b1 /= static_cast<float>(a0);
-  b2 /= static_cast<float>(a0);
+  setTarget(static_cast<float>((1.0 + a * A) / a0),
+            static_cast<float>(-2.0 * cs / a0),
+            static_cast<float>((1.0 - a * A) / a0),
+            static_cast<float>(-2.0 * cs / a0),
+            static_cast<float>((1.0 - a / A) / a0));
 }
 
 void FetCompressor::Biquad::setShelf(double sr, double hz, double gainDb, double q,
@@ -121,7 +118,19 @@ void FetCompressor::prepare(double sampleRate) {
     t->mid.mu = mu;
     t->hi.mu = mu;
   }
+  // The SC filters ramp their coefficient turns the same way: the setters
+  // write the targets, process() ramps the live coefficients toward them.
+  for (Detector* d : {&detA_, &detB_}) {
+    d->hp.mu = mu;
+    d->lp.mu = mu;
+    d->band.mu = mu;
+  }
   setParams(params_);
+  // Fresh init / sample-rate change: clear every detector, envelope and
+  // filter state and re-seed the smoothed threshold at its target (no ramp
+  // from a stale value). The SC tuning survives: reset() copies
+  // targets -> live and the SC setters keep the targets current.
+  reset();
 }
 
 void FetCompressor::reset() {
@@ -129,6 +138,10 @@ void FetCompressor::reset() {
   detB_.reset();
   shelfL_.reset();
   shelfR_.reset();
+  // Re-seed the applied threshold at its target and idle the GR meter: a
+  // fresh init must not ramp the threshold from a stale value.
+  thrSmoothDb_ = thrDb_;
+  grMeterDb_ = 0.0f;
 }
 
 void FetCompressor::updateBiquads(Detector& d) const {
@@ -194,6 +207,10 @@ void FetCompressor::setParams(const Params& p) {
   sagCoef_ = (sagMs_ <= 0.0)
                 ? 0.0f
                 : static_cast<float>(1.0 - std::exp(-invSr / (sagMs_ * 0.001)));
+  // Applied-threshold smoothing (~8 ms one-pole): the threshold knob is a
+  // continuous face, so process() ramps thrSmoothDb_ toward thrDb_ per
+  // sample. Ratio/attack/release are detent-quantised (no smoothing).
+  thrCoef_ = static_cast<float>(1.0 - std::exp(-invSr / kThrSmoothSec));
 
   updateBiquads(detA_);
   updateBiquads(detB_);
@@ -212,6 +229,7 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
   // 1:1 bypass: no gain reduction at all (the compression circuit is off).
   if (bypassMode_) {
     d.grPrev = 1.0f;
+    grMeterDb_ = 0.0f;
     return 1.0f;
   }
   // (a) FEEDBACK DETECTION -- the detector reads the already-compressed
@@ -232,14 +250,13 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
   const float coef = (mag > d.env) ? atkCoef_ : relCoef_;
   d.env += coef * (mag - d.env);
 
-  // GR law: hard-knee ratio above the ratio-tied threshold; "All" is flat.
-  float grDb = 0.0f;
-  if (!allMode_) {
-    const float envDb = 20.0f * std::log10f(d.env + 1e-7f);
-    if (envDb > thrDb_) {
-      grDb = (envDb - thrDb_) * (1.0f - 1.0f / ratio_);
-    }
-  }
+  // GR law: the 6 dB quadratic soft knee (softKneeGrDb -- C1, zero GR at
+  // the threshold, the FULL (1 - 1/R) slope above the knee) over the
+  // ratio-tied threshold, read against the PER-SAMPLE-SMOOTHED threshold
+  // (thrSmoothDb_, ramped in process()) so a fast knob turn is zipper-free.
+  // "All" never reaches here: process() skips detection entirely in All mode.
+  const float envDb = 20.0f * std::log10f(d.env + 1e-7f);
+  const float grDb = softKneeGrDb(envDb - thrSmoothDb_, ratio_);
 
   // (b) PROGRAM-DEPENDENT SWELL -- the deeper the detector, the more extra
   // GR on the held body (up to +3 dB); brief peaks stay at the selected
@@ -250,6 +267,10 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
   const float swellDb = static_cast<float>(kMaxSwellDb) * std::min(1.0f, grDb / 12.0f);
   const float gr = std::pow(10.0f, -(grDb + swellDb) * 0.05f);
   d.grPrev = std::pow(10.0f, -grDb * 0.05f);  // feedback tap: base GR only
+  // GR meter (StudioCompressor parity): the most recent sample's applied
+  // reduction in dB (-60..0, 0 = idle). In Dual/Reversed the last detector
+  // to run wins.
+  grMeterDb_ = juce::jmax(-60.0f, -(grDb + swellDb));
   return gr;
 }
 
@@ -263,37 +284,54 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
   auto* chR = (numChannels > 1) ? buffer.getWritePointer(1) : nullptr;
 
   for (int n = 0; n < numSamples; ++n) {
+    // Applied-threshold smoothing: one pole toward the target (setParams),
+    // advanced ONCE per sample here -- not in detect() -- so Dual mode
+    // ramps at the same rate as the single-detector modes.
+    thrSmoothDb_ += thrCoef_ * (thrDb_ - thrSmoothDb_);
+
     const float L = chL[n];
     const float R = chR ? chR[n] : L;
 
     float grL = 1.0f, grR = 1.0f;
-    switch (detectIdx_) {
-      case 0:  // Linked: the full L+R sum drives one detector (6 dB hotter
-               // than Mid -- the linked-detector level the FET class uses).
-        grL = grR = detect(detA_, L + R);
-        break;
-      case 1:  // Dual: per-channel detectors.
-        grL = detect(detA_, L);
-        grR = detect(detB_, R);
-        break;
-      case 2:  // Reversed: the detectors cross-drive (L's GR from R, and back).
-        grL = detect(detB_, R);
-        grR = detect(detA_, L);
-        break;
-      case 3:  // Mid-Only: 0.5(L+R) (the k3 DFT constant 0.5).
-        grL = grR = detect(detA_, kMidScale * (L + R));
-        break;
-      case 4:  // Side-Only: 0.8660254(L-R) (the k3 DFT constant sqrt(3)/2).
-        grL = grR = detect(detA_, kSideScale * (L - R));
-        break;
+    if (allMode_) {
+      // "All" is flat GR by construction: skip detection ENTIRELY (the CPU
+      // early-out -- the SC EQ, envelope and GR law would all be wasted
+      // work). Keep the feedback taps neutral so a mode switch re-enters
+      // clean and idle the GR meter: the saturation stage below is the
+      // entire output path (output == saturation-only).
+      detA_.grPrev = detB_.grPrev = 1.0f;
+      grMeterDb_ = 0.0f;
+    } else {
+      switch (detectIdx_) {
+        case 0:  // Linked: the full L+R sum drives one detector (6 dB hotter
+                 // than Mid -- the linked-detector level the FET class uses).
+          grL = grR = detect(detA_, L + R);
+          break;
+        case 1:  // Dual: per-channel detectors.
+          grL = detect(detA_, L);
+          grR = detect(detB_, R);
+          break;
+        case 2:  // Reversed: the detectors cross-drive (L's GR from R, and back).
+          grL = detect(detB_, R);
+          grR = detect(detA_, L);
+          break;
+        case 3:  // Mid-Only: 0.5(L+R) (the k3 DFT constant 0.5).
+          grL = grR = detect(detA_, kMidScale * (L + R));
+          break;
+        case 4:  // Side-Only: 0.8660254(L-R) (the k3 DFT constant sqrt(3)/2).
+          grL = grR = detect(detA_, kSideScale * (L - R));
+          break;
+      }
     }
 
     float oL = L * grL;
     float oR = R * grR;
-    // Sat: drive the non-compression stage. All mode keeps the
-    // 0.75/0.85 clip law (noon = the current behaviour); the other modes get
-    // the same shaper with the core gain made up, so noon is a transparent
-    // pass with a gentle ceiling above ~0.85.
+    // Sat: drive the non-compression stage through the BOUNDED shaper
+    // (softClip: the 0.75/0.85 linear core into the tanh shoulder, ceiling
+    // 1.0). All mode keeps the shaper bare (the distortion is the feature;
+    // its ceiling is exactly 1.0); the other modes undo the core gain with
+    // kSatMake, so noon is a transparent pass BELOW the knee with a bounded
+    // soft top above it (ceiling kSatMake * 1.0).
     if (bypassMode_) {
       // 1:1: the compression circuit is off (no GR, no drive, no Sat). The
       // signal passes through the tone EQ only.

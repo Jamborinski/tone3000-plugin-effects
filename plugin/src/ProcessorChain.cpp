@@ -1996,7 +1996,11 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double oceanSpread = 0.3, oceanBloom = 0.0;
 
     // FetCompressor (EffectKind::FetCompressor) -- all stored 0..1.
-    double fetRatio = 0.25, fetThreshold = 5.0 / 9.0;
+    // Defaults mirror the engine's canonical 4:1 pair (the ChainBlock.h
+    // NSDMI / FetCompressor::Params): ratio detent 0.2, threshold = the 4:1
+    // baseline 4/9 (-24 dB). The old 0.25 / 5/9 pair was the stale 8:1-era
+    // default -- and 0.25 is not a legal ratio detent (detents are k/5).
+    double fetRatio = 0.2, fetThreshold = 4.0 / 9.0;
     double fetAttack = 4.0 / 6.0, fetRelease = 3.0 / 6.0;
     double fetSag = 0.0;
     double fetScHp = 0.393, fetScLp = 1.0;
@@ -3239,10 +3243,13 @@ juce::var TONE3000Processor::getMeterLevels() const {
         const float outL = block->outputMeterDbL.load(), outR = block->outputMeterDbR.load();
         levels->setProperty("out", std::max(outL, outR));
         levels->setProperty("outLR", channelPair(outL, outR));
-        // Studio Compressor gain reduction (reduction amount, dB 0..60,
-        // 0 = idle) rides the same poll; absent for every other kind.
+        // Compressor gain reduction (reduction amount, dB 0..60, 0 = idle)
+        // rides the same poll (Studio Compressor + FET Compressor); absent
+        // for every other kind.
         if (block->effectKind == EffectKind::StudioCompressor)
           levels->setProperty("gr", block->studioCompGrMeterDb.load());
+        else if (block->effectKind == EffectKind::FetCompressor)
+          levels->setProperty("gr", block->fetGrMeterDb.load());
         blocks->setProperty(juce::String(block->id), juce::var(levels.get()));
       }
     }

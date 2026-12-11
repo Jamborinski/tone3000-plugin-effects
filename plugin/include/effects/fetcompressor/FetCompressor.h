@@ -28,15 +28,19 @@
  *      feedback-design character: sweet and warm, slightly less accurate).
  *   4. One-pole envelope follower with 7-position attack / release ladders
  *      (coef = 1 - exp(-1/(t*sr)), the one-pole detector form).
- *   5. Ratio law: hard-knee post-knee slope with a RATIO-TIED threshold
+ *   5. Ratio law: 6 dB quadratic soft knee with a RATIO-TIED threshold
  *      (higher ratio => higher threshold, by design): 4:1 -> -24 dB,
- *      8:1 -> -18 dB, 12:1 -> -12 dB, 20:1 -> -6 dB.
+ *      8:1 -> -18 dB, 12:1 -> -12 dB, 20:1 -> -6 dB. Above the knee the
+ *      GR follows the full (1 - 1/R) slope; the applied threshold is
+ *      one-pole smoothed (~8 ms) so a continuous threshold turn is
+ *      zipper-free.
  *   6. Program-dependent swell: the deeper the detector, the more EXTRA GR,
  *      up to +3 dB on the held body (the classic FET-circuit "the ratio
  *      increases a bit after the transient" material behaviour).
  *   7. "All" ratio button: all four ratios at once => FLAT response (no
- *      ratio GR) + ADDED distortion -- the 0.75/0.25 soft-clip
- *      saturator form as an odd-symmetric waveshaper.
+ *      ratio GR; detection is skipped entirely) + ADDED distortion -- the
+ *      soft-clip saturator (linear core into a tanh shoulder, bounded
+ *      ceiling) as an odd-symmetric waveshaper.
  *
  * Zero latency (the house zero-latency law): Sag is
  * clamped to the 0..+10 ms "Loose" half (no look-ahead buffer, nothing
@@ -75,9 +79,11 @@ class FetCompressor {
   // --- The five detection modes ---
   static constexpr int kNumDetect = 5;
 
-  // The four classic ratios (index 0..3); "All" is index 4.
+  // The four classic ratios (kRatios index 0..3). In the 6-position ratio
+  // detent space (kNumRatios = 6) index 0 is the 1:1 bypass, the classic
+  // ratios are detents 1..4, and "All" is detent 5 (kNumRatios - 1).
   static constexpr double kRatios[4] = {4.0, 8.0, 12.0, 20.0};
-  // Ratio-tied hard-knee thresholds (higher ratio => higher threshold;
+  // Ratio-tied soft-knee thresholds (higher ratio => higher threshold;
   // there is no threshold control by design). The user-facing
   // threshold param fine-tunes on top: a ratio change re-bases it to the
   // button's value (ProcessorChain's "fetRatio" branch), then the user's
@@ -102,6 +108,29 @@ class FetCompressor {
       return 5.0 / 9.0;  // -18 dB (8:1 baseline)
     return thresholdNormFromDb(kThresholdDb[static_cast<size_t>(ratioIdx - 1)]);
   }
+  // The soft-knee width (dB) of the GR law: the parabola spans
+  // [threshold, threshold + kKneeDb]; above it the GR follows the full
+  // (1 - 1/ratio) slope.
+  static constexpr double kKneeDb = 6.0;
+  // The GR law (dB of reduction) for a level `overDb` above the threshold,
+  // with slope A = 1 - 1/ratio: a textbook two-piece quadratic soft knee
+  // (the house law shape -- cf. Compressor.h's vcaLawDb), C1-continuous:
+  // zero GR at/below the threshold, a parabola rising from zero slope
+  // across the knee, then GR = A*(over - K/2) -- the FULL (1 - 1/R) slope,
+  // never ceilinged. Public for tests: pinned by the soft-knee regression
+  // tests in fet_compressor_effect_tests.cpp.
+  static float softKneeGrDb(float overDb, float ratio) noexcept {
+    if (overDb <= 0.0f || ratio <= 1.0f)
+      return 0.0f;
+    const float a = 1.0f - 1.0f / ratio;
+    const float k = static_cast<float>(kKneeDb);
+    return (overDb <= k) ? (overDb * overDb / (2.0f * k)) * a
+                         : (overDb - 0.5f * k) * a;
+  }
+  // Applied-threshold smoothing (~8 ms one-pole, ramped per sample in
+  // process()): the threshold knob is a continuous -48..+6 dB face, so a
+  // fast turn moves the applied threshold instead of stepping the GR.
+  static constexpr double kThrSmoothSec = 0.008;
   // 7-position attack ladder in ms (pos 5 = 3.0 ms is the factory default).
   static constexpr double kAttackMs[7] = {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};
   // 7-position release ladder in ms (pos 4 = 100 ms is the factory default).
@@ -134,7 +163,12 @@ class FetCompressor {
   // +/-kSatMaxDb around the normal value (sat = 0.5 -> unity pre-gain).
   static constexpr double kSatMaxDb = 12.0;
   // Non-All-mode make-up: the soft-clip's 0.75/kClipC core gain undone, so
-  // noon is a transparent pass (with a gentle ceiling above ~0.85).
+  // noon is a transparent pass BELOW the knee (|x| <= kClipC). Above the
+  // knee the tanh shoulder saturates at 1.0 pre-make-up, so the non-All
+  // output ceiling is kSatMake * 1.0 ~ +1.08 dBFS: deliberate (the make-up
+  // exists for low-level transparency; hot signals get a bounded soft top
+  // instead of a hard clip). All mode applies NO make-up (its ceiling is
+  // exactly 1.0): the distortion is the feature there.
   static constexpr float kSatMake = 0.85f / 0.75f;
 
   // The 3-point DFT constants: cos 60 deg and
@@ -194,6 +228,11 @@ class FetCompressor {
     return (allMode_ || bypassMode_) ? 0.0 : thresholdDbFromNorm(params_.threshold);
   }
   double derivedSagMs() const { return sagMs_; }
+  // GR meter exposure (StudioCompressor parity): the most recent sample's
+  // applied gain reduction in dB, -60..0 (0 = idle, negative = reduction).
+  // Updated by process() on the audio thread; the block's atomic mirror is
+  // what the UI reads (ChainBlock::fetGrMeterDb via getMeterLevels "gr").
+  float gainReductionDb() const noexcept { return grMeterDb_; }
   double derivedScHpHz() const { return scHpHz_; }
   double derivedScLpHz() const { return scLpHz_; }
   double derivedScBandHz() const { return scBandHz_; }
@@ -207,15 +246,19 @@ class FetCompressor {
   struct Biquad {
     float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f;
     float a1 = 0.0f, a2 = 0.0f;
-    // Target coefficients: setShelf() (the tone shelves) writes these and
-    // process() ramps the live coefficients toward them per sample, so
-    // real-time knob turns are zipper-free. The SC biquads (low/high pass,
-    // peaking) still write the live coefficients directly.
+    // Target coefficients: the coefficient setters (the tone shelves AND
+    // the SC filters) write these and process() ramps the live coefficients
+    // toward them per sample, so real-time knob turns are zipper-free.
+    // Biquad::reset() copies targets -> live, which is what preserves the
+    // SC EQ tuning across a reset()/prepare().
     float b0t = 1.0f, b1t = 0.0f, b2t = 0.0f;
     float a1t = 0.0f, a2t = 0.0f;
     float mu = 0.0f;  // per-sample ramp (0 = instant)
     float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
 
+    // SC biquads: write the TARGETS (ramped in process() with the mu set in
+    // prepare(), the same pattern as the shelves) -- zipper-free SC filter
+    // turns, and Biquad::reset() (targets -> live) preserves the SC tuning.
     void setLowPass(double sr, double hz) noexcept;
     void setHighPass(double sr, double hz) noexcept;
     void setPeaking(double sr, double hz, double gainDb, double q) noexcept;
@@ -261,18 +304,28 @@ class FetCompressor {
     }
   };
 
-  // The 0.75/0.25 soft-clip as an
-  // odd-symmetric waveshaper: core gain 0.75/c, then the 0.25/(1-c) gentle
-  // slope into a +/-1 clamp. c = 0.85: the core is ~-1 dB (a mild darkening)
-  // and the peaks fold at 0.85. Used only in "All" mode, where the response
-  // is flat and the distortion is the feature.
+  // The soft-clip as an odd-symmetric waveshaper: a linear core of gain
+  // 0.75/kClipC (~-1 dB, a mild darkening) up to the knee at kClipC, then
+  // a tanh shoulder that saturates at the +/-1.0 ceiling (pre-make-up). The
+  // shoulder is C1 with the core at the knee (value 0.75, slope 0.75/c) and
+  // its slope DECREASES monotonically toward 0 -- genuine saturation, never
+  // expansion. Used in "All" mode (where the response is flat and the
+  // distortion is the feature) and, with the kSatMake core make-up undone,
+  // as the bounded non-All saturation stage.
   static constexpr float kClipC = 0.85f;
+  // Shoulder headroom above the knee value and the tanh gain: kClipK gives
+  // C1 continuity at the knee, dy/da = 0.25 * kClipK / (1 - c) = 0.75/c.
+  static constexpr float kClipHeadroom = 1.0f - 0.75f;  // 0.25 of headroom
+  static constexpr float kClipK = (0.75f / kClipC) * (1.0f - kClipC) / 0.25f;
   static float softClip(float x) noexcept {
     const float a = std::fabsf(x);
     if (a <= kClipC)
       return x * (0.75f / kClipC);
     const float s = (x > 0.0f) ? 1.0f : -1.0f;
-    return s * (0.75f + 0.25f * (a - kClipC) / (1.0f - kClipC));
+    const float t = (a - kClipC) / (1.0f - kClipC);  // 0 at the knee, growing
+    // 0.75 + 0.25*tanh(k*t): value -> the 1.0 ceiling; slope 0.75/c at t=0
+    // (matches the core), strictly decreasing toward 0 beyond.
+    return s * (0.75f + kClipHeadroom * std::tanhf(kClipK * t));
   }
 
   // One detector pass over the (mode-mixed) drive signal; returns the GR for
@@ -296,7 +349,10 @@ class FetCompressor {
   float relCoef_ = 0.0f;
   float sagCoef_ = 0.0f;    // 0..1 (0 = direct, no sag)
   float ratio_ = 8.0f;     // 4..20 (inert in All mode)
-  float thrDb_ = -18.0f;   // inert in All mode
+  float thrDb_ = -18.0f;   // target threshold, set in setParams (inert in All mode)
+  float thrSmoothDb_ = -18.0f;  // applied threshold: one-pole toward thrDb_ per sample in process()
+  float thrCoef_ = 0.0f;   // per-sample threshold-smoothing coefficient (~8 ms)
+  float grMeterDb_ = 0.0f;  // last sample's applied GR in dB (-60..0, 0 = idle)
   int ratioIdx_ = 1;
   int atkIdx_ = 4;
   int relIdx_ = 3;

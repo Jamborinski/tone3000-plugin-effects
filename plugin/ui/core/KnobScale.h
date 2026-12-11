@@ -1081,10 +1081,10 @@ inline const KnobScale& scRelease(int mode) {
 // detents and derives real units internally), so the ChainRoundTrip sweep
 // contract holds with the plain identity storage.
 
-// Ratio: 5 detents (4:1, 8:1, 12:1, 20:1, All). "All" = flat + FET drive.
+// Ratio: 6 detents (1:1, 4:1, 8:1, 12:1, 20:1, All). "All" = flat + FET drive.
 // Storage snaps to the nearest detent on WRITE (toStored) so every set path
 // (node-strip drag, preset, host, resync) stores the same value the readout
-// claims; the gallery tile's steps=5 already snaps the drag position, and the
+// claims; the gallery tile's steps=6 already snaps the drag position, and the
 // engine quantises with the same lround.
 inline const KnobScale& fetRatio() {
   static const char* const names[6] = {"1:1", "4:1", "8:1", "12:1", "20:1",
@@ -1170,25 +1170,6 @@ inline const KnobScale& fetSag() {
   return s;
 }
 
-// Detection: 5 detents (Linked / Dual / Reversed / Mid / Side).
-inline const KnobScale& fetDetect() {
-  static const char* const names[5] = {"Linked", "Dual", "Reversed", "Mid", "Side"};
-  static const KnobScale s = [] {
-    const int n = 4;
-    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
-    KnobScale c;
-    c.toDisplay = [idx](double v) { return idx(v); };
-    c.fromDisplay = [n](double d) { return d / n; };
-    c.format = [idx](double v) { return juce::String(names[idx(v)]); };
-    c.editText = c.format;
-    c.steps = n + 1;
-    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
-    c.fromStored = [](double d) { return d; };
-    return c;
-  }();
-  return s;
-}
-
 // Side-chain HPF: log over 20..1200 Hz (the detection high-pass face).
 inline const KnobScale& fetScHp() {
   static const KnobScale s = [] {
@@ -1206,30 +1187,6 @@ inline const KnobScale& fetScLp() {
   static const KnobScale s = [] {
     KnobScale k = make([](double n) { return 3000.0 * std::pow(20000.0 / 3000.0, n); },
                        [](double d) { return std::log(d / 3000.0) / std::log(20000.0 / 3000.0); }, "Hz", 0);
-    k.toStored = [](double n) { return n; };    // identity storage (0..1)
-    k.fromStored = [](double d) { return d; };
-    return k;
-  }();
-  return s;
-}
-
-// Side-chain band centre: log over 30..16000 Hz (semiparametric on the SC).
-inline const KnobScale& fetScBand() {
-  static const KnobScale s = [] {
-    KnobScale k = make([](double n) { return 30.0 * std::pow(16000.0 / 30.0, n); },
-                       [](double d) { return std::log(d / 30.0) / std::log(16000.0 / 30.0); }, "Hz", 0);
-    k.toStored = [](double n) { return n; };    // identity storage (0..1)
-    k.fromStored = [](double d) { return d; };
-    return k;
-  }();
-  return s;
-}
-
-// Side-chain band gain: −12..+12 dB (0 = flat; the band's Q narrows as the
-// gain rises, engine-side).
-inline const KnobScale& fetScBandGain() {
-  static const KnobScale s = [] {
-    KnobScale k = linear(-12.0, 12.0, "dB", 1);
     k.toStored = [](double n) { return n; };    // identity storage (0..1)
     k.fromStored = [](double d) { return d; };
     return k;

@@ -501,8 +501,12 @@ struct ChainItem {
 
   // FET Compressor block (EffectKind::FetCompressor): 9 controls, all stored
   // 0..1 (fraction01); the engine derives real units internally.
-  double fetRatio = 0.25;
-  double fetThreshold = 5.0 / 9.0;
+  // Defaults = the canonical 4:1 pair (mirrors ChainBlock.h / ProcessorChain
+  // BlockRow / the engine's Params -- lessons.md: the ratio/threshold
+  // defaults must re-base together in ALL state sites; 0.25 and 5/9 were the
+  // stale 8:1-era pair).
+  double fetRatio = 0.2;
+  double fetThreshold = 4.0 / 9.0;
   double fetAttack = 4.0 / 6.0;
   double fetRelease = 3.0 / 6.0;
   double fetSag = 0.0;
