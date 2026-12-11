@@ -135,11 +135,11 @@
       "completedRunId": "b07635d5-b562-411e-88e6-bd3d88fda0e0"
     },
     "/openwiki/systems/rack-reverb.md": {
-      "pageVersion": "sha256:ffd2ed9887d0bf71e1cf988c50b85e0da275d44ce2adaf2c5b8cc6ede1ec052a",
+      "pageVersion": "sha256:c9640e8b28feb1a14b71edf0d6e955274970f336419fdf919653333571d95236",
       "completedBy": "pi",
-      "completedRunId": "e3b51335-3985-484e-9960-08d417e9fd46",
-      "gitHead": "7a4451b06f87088d0ccd2943cb96fe607dcd4b6b",
-      "sourceFingerprint": "sha256:166aa8a35c510075fac1af0e24939e0a7433f5c4451de6b0361048efa363bd46"
+      "completedRunId": "aa1391f3-e89e-47bc-bfb9-3008b41acbfe",
+      "gitHead": "83da434dce42795497ed43195f1dede583957896",
+      "sourceFingerprint": "sha256:95cc2cfbfd49360d8fe9b776da36e991386e77bfc20ce12131fb58a1ff26ec1a"
     },
     "/openwiki/systems/reverb-families.md": {
       "gitHead": "f5630ce1a92add40125bfa04abdb5fd5750abeb2",

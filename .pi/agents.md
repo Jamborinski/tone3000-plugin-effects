@@ -130,4 +130,7 @@
 ## Session lessons (2026-12-11 RackReverb early-knob-law extension wave)
 - **Preset-consistent knob/gain mappings belong in ONE shared law function** (the RackReverb early-feed pattern; generalizes to any effect): one law with fixed points at the preset positions (identity below design), routed through EVERY gain-derivation path — never per-mode duplicate math that can drift. Pin it with a mapping-table guard (every knob position × preset hits its fixed point) plus a max-position design-band guard (max control lands inside the design's intended band).
 
-See .pi/lessons.md for 170 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+## Session lessons (2026-12-11 RackReverb early-cap 0.20 + shrink-law ceiling wave)
+- **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
+
+See .pi/lessons.md for 174 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
