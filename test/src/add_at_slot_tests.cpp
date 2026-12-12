@@ -5,8 +5,14 @@
 // detect the INSERT in the target position and REPLACE it instead of
 // prepending.
 #include "Processor.h"
+#include "test_helpers.h"
 
 #include <gtest/gtest.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <thread>
 
 namespace {
 
@@ -113,4 +119,87 @@ TEST(AddAtSlot, TrailingInsertIsFilledAtTheEnd) {
   EXPECT_EQ(laneSize(state), 5);
   EXPECT_EQ(kindAt(state, 0), "chorus");
   EXPECT_EQ(kindAt(state, 4), "delay");  // the tail slot, in place
+}
+
+// Audit W2-1: removing an EFFECT block (or power-toggling one) mid-playback
+// must ride the wet fade, not splice the waveform. The removal path routes
+// through requestSwapFadeAndWait; its audible gate used to require a model
+// engine (namEngine/convolverMono), classifying every plain effect block as
+// "nothing audible" and splicing a live delay tail (an audible click). The
+// power toggle already rode wetFadeGain for every block type; this pins both
+// laws on a feedback delay's live tail. Pre-fix the removal splices: the
+// step cap below fails (splice step ~ the recirculating tail's amplitude,
+// far above the sine's per-sample step).
+TEST(AddAtSlot, EffectRemovalAndPowerToggleNeverClick) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  // Two hot-tail delay blocks. A pins the removal fade gate (Audit W2-1: an
+  // enabled effect block IS audible -- requestSwapFadeAndWait must glide its
+  // wet to bypass before detaching); B pins the power-toggle-OFF glide (the
+  // wetFadeGain law, type-agnostic already; pinned as regression). They stay
+  // independent: A is never toggled, so its removal rides the gate from the
+  // steady state, and B's toggle-off never needs a resume.
+  // Scope note: power-toggle-ON resume is deliberately NOT covered -- a
+  // parked Delay ring resumes with a frozen-line catch-up splice one delay
+  // line later (pre-existing, unaudited; Audit Wave-2 new finding, deferred
+  // to a user decision on the Q-F1-style wet re-prime fix).
+  const auto idA = proc.addEffectBlock(EffectKind::Delay, "left", 0);
+  const auto idB = proc.addEffectBlock(EffectKind::Delay, "left", 1);
+  ASSERT_FALSE(idA.empty());
+  ASSERT_FALSE(idB.empty());
+  for (const auto& id : {idA, idB}) {
+    // A hot feedback tail: removal or bypass splices the recirculating wave.
+    ASSERT_TRUE(proc.setBlockParam(id, "delayTimeMs", 200.0));
+    ASSERT_TRUE(proc.setBlockParam(id, "delayFeedback", 0.7));
+    ASSERT_TRUE(proc.setBlockParam(id, "mix", 1.0));
+  }
+
+  std::atomic<bool> stop{false};
+  std::atomic<float> maxStep{0.0f};
+  std::thread pump([&] {
+    const int loopFrames = 93 * 512;  // 248 whole 250 Hz cycles: seamless
+    const auto sine = makeSine(loopFrames, 250.0, 0.4f);
+    juce::AudioBuffer<float> buffer(2, 512);
+    juce::MidiBuffer midi;
+    int offset = 0;
+    float last[2] = {0.0f, 0.0f};
+    while (!stop.load()) {
+      buffer.copyFrom(0, 0, sine.data() + offset, 512);
+      buffer.copyFrom(1, 0, sine.data() + offset, 512);
+      offset = (offset + 512) % loopFrames;
+      proc.processBlock(buffer, midi);
+      float step = maxStep.load();
+      for (int ch = 0; ch < 2; ++ch) {
+        const float* x = buffer.getReadPointer(ch);
+        for (int i = 0; i < 512; ++i) {
+          step = std::max(step, std::abs(x[i] - last[ch]));
+          last[ch] = x[i];
+        }
+      }
+      maxStep.store(step);
+      juce::Thread::sleep(1);  // ~10x real-time
+    }
+  });
+
+  juce::Thread::sleep(400);  // settle past the restore fade-in
+  maxStep.store(0.0f);
+  juce::Thread::sleep(200);
+  const float steadyStep = maxStep.load();
+  ASSERT_GT(steadyStep, 1e-5f) << "the rig should be audibly processing";
+
+  // Power toggle B off: its wet mix glides to bypass (the wetFadeGain law).
+  EXPECT_TRUE(proc.setBlockParam(idB, "enabled", 0.0));
+  juce::Thread::sleep(200);
+
+  // Removal of A mid-tail: requestSwapFadeAndWait must classify the effect
+  // block as audible and glide its wet to bypass before detaching.
+  EXPECT_TRUE(proc.removeChainBlock(idA));
+  juce::Thread::sleep(200);
+  stop.store(true);
+  pump.join();
+
+  EXPECT_LE(maxStep.load(), steadyStep * 1.5f + 1e-4f)
+      << "an effect removal/power toggle stepped the waveform (the fade gate "
+         "excluded the effect block)";
 }

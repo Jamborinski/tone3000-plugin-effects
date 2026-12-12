@@ -20,14 +20,18 @@
     const double norm = kChamberWashRef / kNumLines * wfT;  // FIXED ref (was live (1-fb) -> died at long decay)
     // (a) The Bass shelf (loop lowpass): more Bass = a stronger lowpass -> low
     // survives longer, high decays faster (the dual-decay, LF extends / HF caps).
+    // Audit W2-4: both Chamber tone alphas are floored -- at tone = 1 the raw
+    // (1 - tone) scaling drove them to 0, which FREEZES both one-poles: the
+    // wash loop state never moves (acc stays 0) AND the output HF cap never
+    // moves (out[i] = chamberHFCap_ = 0) = literal silence at the dark extreme.
     const double bassFracT = chamberBassFracTest_ > 0.0 ? chamberBassFracTest_ : kChamberBassFrac;
     const double capFracT  = chamberCapFracTest_ > 0.0 ? chamberCapFracTest_ : kChamberHFCapFrac;
     const double apT       = chamberApTest_ > 0.0 ? chamberApTest_ : kChamberWashAp;
-    const float bassAlpha = static_cast<float>((1.0 - params_.tone) * (1.0 - bassFracT * params_.bass));
+    const float bassAlpha = static_cast<float>(juce::jmax(kToneDampFloor, (1.0 - params_.tone) * (1.0 - bassFracT * params_.bass)));
     // (b) The output HF cap: a fixed lowpass (the ~10 kHz humidity cap, the high
-    // tail caps regardless of Decay / Bass).
+    // tail caps regardless of Decay / Bass). Floored per audit W2-4 (see (a)).
     const double capFracT2 = chamberCapFracTest_ > 0.0 ? chamberCapFracTest_ : kChamberHFCapFrac;
-    const float capAlpha = static_cast<float>((1.0 - params_.tone) * (1.0 - capFracT2));
+    const float capAlpha = static_cast<float>(juce::jmax(kToneDampFloor, (1.0 - params_.tone) * (1.0 - capFracT2)));
     // (c) The early volley: 8 diffuse taps (a "bunch"), scaled by the Volley dial
     // (more = a denser early burst), each tap low-passed the same as the output
     // HF cap (the "fuzzy" early field).

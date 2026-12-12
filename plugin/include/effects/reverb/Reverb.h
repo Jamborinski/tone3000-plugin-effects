@@ -72,6 +72,19 @@ class Reverb {
   static constexpr double kDecayTunedCeil = 3000.0;
   static constexpr double kMinPreMs = 0.0, kMaxPreMs = 60.0;
   static constexpr double kMinTone = 0.0, kMaxTone = 1.0;  // 0 = bright, 1 = dark
+  // Audit W2-4: floor on the tone-fed one-pole alphas. The legacy mode engines
+  // scale their wash/early/tap low-passes by (1 - tone); at tone = 1 every one
+  // of those alphas hits exactly 0, and a zero alpha in a one-pole FREEZES the
+  // filter state -- Chamber's wash loop AND output HF cap then sat at zero
+  // forever (literal silence at the knob's dark extreme), and Room/Hall lost
+  // their whole early field. The floor keeps every tone-fed alpha alive (a
+  // dark but stable one-pole, ~380 Hz at 48 kHz). It is inert below its bind
+  // point -- (1 - tone) * weight < kToneDampFloor -- so the tone where it
+  // starts binding depends on the alpha's weight: plain (1 - tone) mappings
+  // bind above tone 0.95; the weighted ones earlier -- Hall air (weight 0.50)
+  // above 0.90, Room taps (0.50 at air = 1) above 0.90, Chamber bass (0.45 at
+  // bass = 1) above 0.889, Chamber HF cap (0.86) above 0.942.
+  static constexpr double kToneDampFloor = 0.05;
   static constexpr double kMinSize = 0.0, kMaxSize = 1.0;
   static constexpr double kMinWidth = 0.0, kMaxWidth = 1.0;  // 0 = mono, 1 = wide
   static constexpr double kDefaultDecayMs = 1200.0;
@@ -514,7 +527,7 @@ class Reverb {
       33.3, 57.1, 81.7, 106.1, 130.4, 155.0, 179.3, 203.7};
 
   // ---- Six-character mode set (see plugin/docs/reverb-modes.md) ----
-  // 0 Digital, 1 Spring, 2 Plate, 3 Room, 4 Chamber, 5 Hall. Each is a distinct
+  // 0 Plate, 1 Spring, 2 Room, 3 Chamber, 4 Hall, 5 Digital. Each is a distinct
   // reverb law-set on one shared engine; Decay/Pre/Tone/Size/Width are the
   // shared dials and each mode carries its own two signatures. Modes differ by
   // *law*, not by separate DSP. (The delay/compressor `kNumModes` precedent.

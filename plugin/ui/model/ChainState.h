@@ -177,9 +177,14 @@ struct ChainItem {
   double delayHeads = 0.0;      // Tape signature (0..1 -> 1..4 heads)
   double delayChip = 0.0;       // BBD signature (0..1)
   double delayMod = 0.0;        // Mod signature (0..1)
-  double delayMmRateHz = 5.0;   // MemGuy (5) signature: waver speed Hz (0.5..30)
-  double delayMagRateHz = 5.0;  // Magnetic (4) signature: wobble speed Hz (0.5..30)
-  double delayRateHz = 5.0;     // Mod signature: wobble speed Hz (0.5..30; classic 5 Hz)
+  // Audit W2-6: defaults mirror the fresh-block law (the engine constants
+  // Delay::kRate*DefaultHz; the ChainBlock rows use the same constants and
+  // ChainState.cpp parses with them). This UI header cannot include
+  // effects/delay/Delay.h, so the values are duplicated with a source
+  // citation -- the pin test (chain_load_param_restore_tests.cpp) holds the line.
+  double delayMmRateHz = 0.8;   // MemGuy (5) signature: waver speed Hz (0.5..30), stock 0.8
+  double delayMagRateHz = 1.0;  // Magnetic (4) signature: wobble speed Hz (0.5..30), stock 1.0 slow wow
+  double delayRateHz = 1.5;     // Mod signature: wobble speed Hz (0.5..30; classic 5 Hz; stock 1.5)
   // Studio Delay (EffectKind::StudioDelay): 17-mode modelled delay.
   int studioDelayMode = 0;          // 0..16 (StudioDelay::kNumModes)
   double studioDelayTimeMs = 320.0;
@@ -318,7 +323,7 @@ struct ChainItem {
   // ensemble-chorus port). All params normalised 0..1; the engine maps to
   // real units (mirrors ChainBlock.h defaults).
   double bbdChorusMix = 0.5;       // 0..1 -> wet gain sqrt(mix) (0.5 = 0.707)
-  double bbdChorusDelay = 0.25;    // 0..1 -> 4..100 ms delay line length
+  double bbdChorusDelay = 0.12;    // 0..1 -> design delay (actual line delay ≈ 2×; ChainBlock fresh law)
   double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5
   double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192
   double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle
@@ -326,12 +331,12 @@ struct ChainItem {
   double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" LFO rate
   double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
   double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO random detune up to 100x rate
-  double bbdChorusAA = 0.55;       // 0..1 -> AA cutoff 5k..22 kHz
-  double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
+  double bbdChorusAA = 0.4;        // 0..1 -> AA cutoff 5k..22 kHz
+  double bbdChorusLpfFreq = 0.3;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
   double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 20k..2 kHz (0=full grain, 1=clean)
-  double bbdChorusClean = 0.0;     // 0/1 toggle -> gain-stage down into the grain stage + make up after
+  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON, ChainBlock fresh law) -> gain-stage down into the grain stage + make up after
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high
@@ -399,9 +404,9 @@ struct ChainItem {
   // StudioCompressor (EffectKind::StudioCompressor): 8-character studio comp.
   int studioCompressorMode = 0;          // 0..7 (StudioCompressor::kNumModes)
   double studioCompressorThreshold = 0.5; // 0..1
-  double studioCompressorRatio = 0.5;     // 0..1
-  double studioCompressorAttack = 0.5;    // 0..1
-  double studioCompressorRelease = 0.5;   // 0..1
+  double studioCompressorRatio = 1.0;     // 0..1 (RIGHT end = original opto behaviour; ChainBlock fresh law)
+  double studioCompressorAttack = 1.0;    // 0..1
+  double studioCompressorRelease = 1.0;   // 0..1
   double studioCompressorMakeup = 0.5;    // 0..1
   double studioCompressorMix = 1.0;       // 0..1 (LEGACY NO-OP: persisted only; the block-level Mix is authoritative)
   double studioCompressorKnee = 0.0;      // 0..1 (soft knee 0..20 dB; 0 = hard)
@@ -444,7 +449,7 @@ struct ChainItem {
   double waveBurstMs = 200.0;  // 50..1000 ms (how long each burst lasts)
   double volume = 0.5;         // Volume block: 0..1 over -24..+24 dB (0.5 = 0 dB)
   // Compressor parameters (real units, mirroring ChainBlock / Compressor.h).
-  double compRatio = 3.0;
+  double compRatio = 4.0;
   double compAttackMs = 10.0;
   double compReleaseMs = 150.0;
   double compToneDb = 0.0;

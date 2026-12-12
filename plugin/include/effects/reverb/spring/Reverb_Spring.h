@@ -63,7 +63,6 @@
       pkA1   = static_cast<float>( 2.0*cw / a0);
       pkA2   = static_cast<float>(-(1.0 - al/A) / a0); }
     const float dripAmt = static_cast<float>(kSpringDripGain * N / kNumLines);  // grows w/ N
-    // TEMP DIAG (remove): component peaks
     const float cAmt = static_cast<float>(kSpringColorAmt);
     for (int ch = 0; ch < numChannels; ++ch) {
       auto& lines = lines_[static_cast<size_t>(ch)];

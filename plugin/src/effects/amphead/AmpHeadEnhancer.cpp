@@ -1,4 +1,5 @@
 #include "AmpHeadEnhancer.h"
+#include <cmath>
 
 namespace {
 
@@ -106,10 +107,17 @@ void AmpHeadEnhancer::restoreFromValueTree(const juce::ValueTree& tree) {
   body = 0.0f;
   brilliance = 0.0f;
   if (tree.isValid()) {
-    dryWet = static_cast<float>(tree.getProperty("dryWet", 0.0));
-    thickness = static_cast<float>(tree.getProperty("thickness", 0.0));
-    body = static_cast<float>(tree.getProperty("body", 0.0));
-    brilliance = static_cast<float>(tree.getProperty("brilliance", 0.0));
+    // Audit W2-5: hostile/corrupt-preset guard -- the setters clamp [0,1];
+    // restore used to write the fields RAW. Accept only finite values inside
+    // the legal range; anything else falls back to the missing-key default
+    // above (0 = off/flat).
+    const auto clampV = [](float v) noexcept {
+      return std::isfinite(v) ? juce::jlimit(0.0f, 1.0f, v) : 0.0f;
+    };
+    dryWet = clampV(static_cast<float>(tree.getProperty("dryWet", 0.0)));
+    thickness = clampV(static_cast<float>(tree.getProperty("thickness", 0.0)));
+    body = clampV(static_cast<float>(tree.getProperty("body", 0.0)));
+    brilliance = clampV(static_cast<float>(tree.getProperty("brilliance", 0.0)));
   }
   update();
   bodyShelf.resetState();

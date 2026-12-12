@@ -628,6 +628,13 @@ public:
   // the getChainState drain's retryable-state contract can be pinned.
   void flagBlockRtProcessingFailedForTesting(const std::string& blockId);
 
+  // Test seam (Audit W2-2): arms/disarms the IR processing branch's fault
+  // injection (ChainBlock::rtTestThrowInIr). Unlike the seam above -- which
+  // plants the flag the way the catch path does -- this makes the AUDIO
+  // branch itself throw, pinning the IR catch's RT-safe path (flag + dry
+  // passthrough) end to end. Message thread only.
+  void flagBlockIrThrowForTesting(const std::string& blockId, bool on);
+
   // Q-F1 test seams (nam_baked_latency_tests.cpp). The probe override
   // replaces the baked-latency measurement of every NAM load prepared
   // while it is set (std::nullopt clears it; the real probe runs again).

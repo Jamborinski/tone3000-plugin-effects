@@ -5255,6 +5255,102 @@ bool writeStereoWav(const juce::File& path, const std::vector<float>& L,
 
 }  // namespace
 
+// ---------------------------------------------------------------------------
+// Audit Wave 2 (W2-3): the three freeze robustness fixes. Each pins one of
+// the audit's findings; the pre-fix code fails the load-bearing assertion.
+// ---------------------------------------------------------------------------
+
+// (a) A freeze REQUESTED BEFORE the first prepare used to be silently
+// dropped: prepare() ran releaseHold() + consumed the param edge, so a host
+// that set frozen=1 before the first prepare got a live block (the request
+// vanished). The request now latches (freezeRequestPending_) and prepare()
+// honours it -- the hold engages after the documented cold window.
+TEST(RackReverb, FreezeRequestBeforePrepareIsHonored) {
+  RackReverb rv;
+  auto p = freezeTestParams(5);
+  p.frozen = 1.0;
+  rv.setParams(p);  // the request lands BEFORE any prepare. (The first
+  // setParams also flips the internal rate off its 24 kHz initial value, and
+  // Wave-D's release law clears a just-armed hold -- a held tail cannot
+  // survive the flip. What must survive is the REQUEST itself: the pending
+  // latch outlives releaseHold, and prepare honours it.)
+  rv.prepare(kFs);  // prepare must not drop the latched request
+  EXPECT_TRUE(rv.freezeActive())
+      << "prepare() dropped the pre-prepare freeze request";
+
+  // The request then behaves exactly like a post-prepare one: the short
+  // cold window does NOT hold (the 2 s recording law), the long one does.
+  std::vector<float> dl, dr;
+  renderFreezeSpan(rv, makeSustainedPink(0.25, 5120), 0, 5120, dl, dr);
+  EXPECT_FALSE(rv.freezeHolding());
+
+  const auto sig = makeSustainedPink(0.25, 380000);  // ~7.9 s
+  std::vector<float> L, R;
+  renderFreezeSpan(rv, sig, 5120, 375000, L, R);
+  ASSERT_TRUE(rv.freezeHolding())
+      << "the latched request never engaged the hold";
+  ASSERT_TRUE(allFinite(L));
+  ASSERT_TRUE(allFinite(R));
+  // Sustained, not decayed: the hold replays the recorded window.
+  EXPECT_GE(sliceRms(L, 300000, 370000), 0.5 * sliceRms(L, 120000, 190000));
+}
+
+// (b) The stale-scratch NaN guard: a frozen hold with a==1 replays the held
+// value directly, so a non-finite held scratch would emit NaN (the old
+// 0*NaN blend could not mask it). The held output is now isfinite-gated and
+// a>=1 takes the direct passthrough (bit-identical for finite values).
+// Pin: a freeze entered AFTER an internal-rate change -- the stale-scratch
+// adjacency the audit found (the rate flip releases + consumes the edge) --
+// renders finite through engage + hold.
+TEST(RackReverb, FreezeEntryAfterRateChangeStaysFinite) {
+  RackReverb rv;
+  rv.prepare(kFs);
+  auto p = freezeTestParams(5);
+  rv.setParams(p);
+  const auto sig = makeSustainedPink(0.25, 406000);
+  // Warm the window live at 48 kHz, then flip the internal rate (the flip
+  // releases any hold -- mechanism law) and re-request the freeze at the
+  // new rate.
+  primeWarmFreezeWindow(rv, p, sig);
+  p.rate48 = 0.0;
+  rv.setParams(p);  // the rate flip releases + consumes the edge
+  auto off = p;
+  off.frozen = 0.0;
+  rv.setParams(off);  // clear the param so the next request is a real edge
+  std::vector<float> L, R;
+  renderFreezeSpan(rv, sig, 201600, 48000, L, R);  // settle at the new rate
+  p.frozen = 1.0;
+  rv.setParams(p);  // the 0->1 edge requests at the new rate
+  std::vector<float> L2, R2;
+  renderFreezeSpan(rv, sig, 249600, 144000, L2, R2);  // engage + hold
+  ASSERT_TRUE(rv.freezeHolding());
+  ASSERT_TRUE(allFinite(L2));
+  ASSERT_TRUE(allFinite(R2));
+}
+
+// (c) The early taps bypassed the non-finite clamp the main path applies
+// (reverbbuffer.cpp processToStereo): extreme knobs could render a
+// non-finite early burst. The taps now route through the same isfinite
+// gate. Pin: every mode at the extreme knob positions renders finite.
+TEST(RackReverb, EarlyTapExtremeParamsStayFinite) {
+  for (int mode = 0; mode < RackReverb::kNumModes; ++mode) {
+    RackReverb rv;
+    rv.prepare(kFs);
+    auto p = freezeTestParams(mode);
+    p.early = 1.0;  // the early taps at full tilt
+    p.decay = 1.0;
+    p.size = 1.0;
+    p.drive = 1.0;
+    p.dark = 0.0;
+    rv.setParams(p);
+    const auto sig = makeSustainedPink(1.0, 48000);  // hot input, 1 s
+    std::vector<float> L, R;
+    renderFreezeSpan(rv, sig, 0, 48000, L, R);
+    ASSERT_TRUE(allFinite(L)) << "mode " << mode << ": the early taps went non-finite";
+    ASSERT_TRUE(allFinite(R)) << "mode " << mode << ": the early taps went non-finite";
+  }
+}
+
 TEST(RackReverb, VintagePathDigestBitIdentity) {
   // Wave E constraint 1: the vintage branch keeps its one-pole character
   // BIT-identically. Digests recorded at 639880dd (pre-Wave-E engine) with

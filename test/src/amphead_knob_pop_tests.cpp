@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <limits>
 #include <string>
 
 #include "AmpHeadEnhancer.h"
@@ -561,4 +562,141 @@ TEST(AmpHeadToneStackTest, StaticKnobJumpNoPop) {
   }
   std::printf("  [StaticKnobJumpNoPop] worst burst %.2fx (%s)\n", worst,
               worstWho.c_str());
+}
+
+// --- Audit W2-5: the exact-snap law on the generic path + the cut filters --
+//
+// A raw per-sample coefficient lerp stalls a few ulps short of the target
+// (the increment lerp*(tgt-live) rounds to zero once it drops under half an
+// ulp), and filters whose response depends on near-exact coefficient
+// cancellation are hypersensitive to those ulps -- measured precedent: a
+// 45 Hz LowCut probed at 30 Hz read -41 dB instead of -7.8 dB with the live
+// coefficients stalled ~1e-5 off target (the AmpHeadBiquad.h contract). The
+// static path always routed through amphead::lerpCoefs; the generic
+// tone-stack bands and the GEQ cut filters now do too. The settled law these
+// tests pin: after the 5 ms lerp window, the live coefficients are
+// BIT-IDENTICAL to the targets (pre-fix the raw lerp stalls ~1 ulp short and
+// the comparison fails).
+
+TEST(AmpHeadToneStackTest, GenericCoefLerpSnapsBitIdentical) {
+  AmpHeadToneStack stack;
+  stack.prepare(kSampleRate);
+  stack.setStyle(AmpHeadToneStack::kGenericIndex);
+  stack.setBandGain(0, 5.0f);
+  stack.setBandGain(1, 5.0f);
+  stack.setBandGain(2, 5.0f);
+  juce::AudioBuffer<float> buf(1, kNumSamples);
+  fillInput(buf, false);
+  stack.process(buf);  // settle at the start position
+
+  stack.setBandGain(1, 10.0f);  // hard jump: the lerp carries the coefs
+  stack.process(buf);           // 16384 samples = 341 ms >> the 5 ms window
+
+  const auto coefs = stack.copyGenericCoefsForTesting();
+  const size_t n = static_cast<size_t>(AmpHeadToneStack::kNumBands) * 5;
+  ASSERT_EQ(coefs.size(), 2 * n);
+  for (size_t i = 0; i < n; ++i)
+    EXPECT_EQ(coefs[i], coefs[n + i])
+        << "generic coefficient " << i
+        << " stalled short of the target (the exact snap is missing)";
+}
+
+TEST(AmpHeadGraphicEqTest, CutCoefLerpSnapsBitIdentical) {
+  AmpHeadGraphicEq eq;
+  eq.prepare(kSampleRate);
+  eq.setLowCutoffHz(45.0f);    // engage both cuts: targets = the RBJ cuts
+  eq.setHighCutoffHz(16000.0f);
+  juce::AudioBuffer<float> buf(1, kNumSamples);
+  fillInput(buf, false);
+  eq.process(buf);  // settle + carry the engage lerp
+  eq.process(buf);  // a second window: the snap fired long before
+
+  const auto coefs = eq.copyCutCoefsForTesting();  // lowCut highCut lowCutTgt highCutTgt
+  ASSERT_EQ(coefs.size(), 20u);
+  for (int i = 0; i < 5; ++i) {
+    EXPECT_EQ(coefs[static_cast<size_t>(i)], coefs[10 + static_cast<size_t>(i)])
+        << "lowCut coefficient " << i << " stalled short of the target";
+    EXPECT_EQ(coefs[5 + static_cast<size_t>(i)], coefs[15 + static_cast<size_t>(i)])
+        << "highCut coefficient " << i << " stalled short of the target";
+  }
+}
+
+// --- Audit W2-5: the hostile/corrupt-preset restore clamps ------------------
+//
+// The restore paths used to write the saved fields RAW while every live
+// setter clamps -- a corrupt preset could land a +142 dB shelf, an
+// out-of-range style or a NaN gain the knobs can never produce (the audit
+// measured it). Every restored value is now finite-gated + clamped to the
+// engine's legal range, with the missing-key default as the fallback.
+
+TEST(AmpHeadToneStackTest, CorruptPresetRestoreClamps) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  juce::ValueTree tree("AmpHeadToneStack");
+  tree.setProperty("style", 999.0, nullptr);
+  tree.setProperty("gain0", 142.0, nullptr);  // the audit's +142 dB shelf
+  tree.setProperty("gain1", -50.0, nullptr);
+  tree.setProperty("gain2", nan, nullptr);
+  AmpHeadToneStack stack;
+  stack.prepare(kSampleRate);
+  stack.restoreFromValueTree(tree);
+  EXPECT_EQ(stack.getStyle(), AmpHeadToneStack::kNumStyles - 1);
+  EXPECT_EQ(stack.getBandGain(0), 10.0f);  // clamped to the legal max
+  EXPECT_EQ(stack.getBandGain(1), 0.0f);   // clamped to the legal min
+  EXPECT_EQ(stack.getBandGain(2), 5.0f);   // NaN -> the missing-key default
+  // The restored stack renders finite audio.
+  juce::AudioBuffer<float> buf(1, kNumSamples);
+  fillInput(buf, false);
+  stack.process(buf);
+  for (int i = 0; i < kNumSamples; ++i)
+    ASSERT_TRUE(std::isfinite(buf.getSample(0, i)))
+        << "non-finite render at sample " << i;
+}
+
+TEST(AmpHeadGraphicEqTest, CorruptPresetRestoreClamps) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  juce::ValueTree tree("AmpHeadGraphicEq");
+  tree.setProperty("gain0", 142.0, nullptr);
+  tree.setProperty("gain1", -50.0, nullptr);
+  tree.setProperty("gain2", nan, nullptr);
+  tree.setProperty("lowCutHz", -25.0, nullptr);
+  tree.setProperty("highCutHz", nan, nullptr);
+  AmpHeadGraphicEq eq;
+  eq.prepare(kSampleRate);
+  eq.restoreFromValueTree(tree);
+  EXPECT_EQ(eq.getBandGain(0), AmpHeadGraphicEq::kMaxGainDb);
+  EXPECT_EQ(eq.getBandGain(1), -AmpHeadGraphicEq::kMaxGainDb);
+  EXPECT_EQ(eq.getBandGain(2), 0.0f);           // NaN -> the missing-key default
+  EXPECT_EQ(eq.getLowCutoffHz(), 0.0f);         // negative -> the 0 Hz floor (off)
+  EXPECT_EQ(eq.getHighCutoffHz(), 0.0f);        // NaN -> the missing-key default
+  juce::AudioBuffer<float> buf(1, kNumSamples);
+  fillInput(buf, false);
+  eq.process(buf);
+  for (int i = 0; i < kNumSamples; ++i)
+    ASSERT_TRUE(std::isfinite(buf.getSample(0, i)))
+        << "non-finite render at sample " << i;
+}
+
+TEST(AmpHeadRestoreClampTest, PowerToneAndEnhancerCorruptRestoreClamp) {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  juce::ValueTree pt("AmpHeadPowerTone");
+  pt.setProperty("presence", 99.0, nullptr);
+  pt.setProperty("density", nan, nullptr);
+  AmpHeadPowerTone tone;
+  tone.prepare(kSampleRate);
+  tone.restoreFromValueTree(pt);
+  EXPECT_EQ(tone.getPresence(), 10.0f);  // clamped to the legal max
+  EXPECT_EQ(tone.getDensity(), 5.0f);    // NaN -> noon (FLAT under the law)
+
+  juce::ValueTree en("AmpHeadEnhancer");
+  en.setProperty("dryWet", 42.0, nullptr);
+  en.setProperty("thickness", -7.0, nullptr);
+  en.setProperty("body", nan, nullptr);
+  en.setProperty("brilliance", 0.5, nullptr);
+  AmpHeadEnhancer enh;
+  enh.prepare(kSampleRate);
+  enh.restoreFromValueTree(en);
+  EXPECT_EQ(enh.getDryWet(), 1.0f);      // clamped to the legal max
+  EXPECT_EQ(enh.getThickness(), 0.0f);   // clamped to the legal min
+  EXPECT_EQ(enh.getBody(), 0.0f);        // NaN -> the missing-key default
+  EXPECT_EQ(enh.getBrilliance(), 0.5f);  // a legal value survives verbatim
 }

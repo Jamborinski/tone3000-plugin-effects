@@ -1044,11 +1044,10 @@ void AmpHeadToneStack::process(juce::AudioBuffer<float>& buffer) {
         for (int b = 0; b < kNumBands; ++b) {
           auto& f = bands[static_cast<size_t>(b)];
           auto& t = bandTarget[static_cast<size_t>(b)];
-          f.b0 += coefLerp * (t.b0 - f.b0);
-          f.b1 += coefLerp * (t.b1 - f.b1);
-          f.b2 += coefLerp * (t.b2 - f.b2);
-          f.a1 += coefLerp * (t.a1 - f.a1);
-          f.a2 += coefLerp * (t.a2 - f.a2);
+          // Audit W2-5: the exact-snap lerp (the static path's law) -- the raw
+          // per-sample lerp stalls a few ulps short of the target and the
+          // DC-null filters' cancellation leaks (AmpHeadBiquad.h contract).
+          amphead::lerpCoefs(f, t, coefLerp, amphead::kCoefSnapEps);
         }
         float x = data[i];
         for (int b = 0; b < kNumBands; ++b)
@@ -1233,13 +1232,31 @@ void AmpHeadToneStack::restoreFromValueTree(const juce::ValueTree& tree) {
   for (int i = 0; i < kNumBands; ++i)
     gains[static_cast<size_t>(i)] = 5.0f;
   if (tree.isValid()) {
-    styleIndex = static_cast<int>(tree.getProperty("style", 0));
+    // Audit W2-5: hostile/corrupt-preset guard. The live setters clamp every
+    // value they accept (setBandGain [0,10], setStyle [0, kNumStyles-1]);
+    // restore used to write the fields RAW, so a corrupt preset could land
+    // out-of-range or non-finite style/gain values the knobs can never
+    // produce (the audit measured a +142 dB shelf that way). A value is
+    // accepted only when finite and inside the legal range; anything else
+    // falls back to the missing-key default above.
+    const double styleRaw = tree.getProperty("style", 0.0);
+    if (std::isfinite(styleRaw)) {
+      if (styleRaw < 0.0)
+        styleIndex = 0;
+      else if (styleRaw >= static_cast<double>(kNumStyles))
+        styleIndex = kNumStyles - 1;
+      else
+        styleIndex = static_cast<int>(styleRaw);
+    }
     pre = static_cast<bool>(tree.getProperty("pre", false));
     enabled = static_cast<bool>(tree.getProperty("enabled", true));
     staticVoicing = static_cast<bool>(tree.getProperty("static", false));
-    for (int i = 0; i < kNumBands; ++i)
-      gains[static_cast<size_t>(i)] =
+    for (int i = 0; i < kNumBands; ++i) {
+      const float g =
           static_cast<float>(tree.getProperty("gain" + juce::String(i), 5.0));
+      gains[static_cast<size_t>(i)] =
+          std::isfinite(g) ? juce::jlimit(0.0f, 10.0f, g) : 5.0f;
+    }
   }
   update();
   updateStatic();
@@ -1251,4 +1268,24 @@ void AmpHeadToneStack::restoreFromValueTree(const juce::ValueTree& tree) {
   for (int i = 0; i < kNumBands; ++i)
     staticLive[static_cast<size_t>(i)] = staticTarget[static_cast<size_t>(i)];
   resetState();
+}
+
+// Audit W2-5 (test seam): live bands first, then target bands, band-major
+// [b0,b1,b2,a1,a2]. See the header comment.
+std::vector<float> AmpHeadToneStack::copyGenericCoefsForTesting() const {
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(kNumBands) * 10);
+  for (int pass = 0; pass < 2; ++pass) {
+    for (int i = 0; i < kNumBands; ++i) {
+      const amphead::Biquad& b =
+          pass == 0 ? bands[static_cast<size_t>(i)]
+                    : bandTarget[static_cast<size_t>(i)];
+      out.push_back(b.b0);
+      out.push_back(b.b1);
+      out.push_back(b.b2);
+      out.push_back(b.a1);
+      out.push_back(b.a2);
+    }
+  }
+  return out;
 }

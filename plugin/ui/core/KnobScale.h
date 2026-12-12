@@ -477,8 +477,9 @@ inline const KnobScale& delayDamping() {
   }();
   return s;
 }
-// Chorus tone: stored 0..1 (0 = darkest/warmest, 0.5 = flat/neutral, 1 =
-// brightest); shown as dB. Left half is a low-pass on the wet copy (1.2 kHz
+// Chorus tone: stored as REAL dB under the storage contract (-18 dark ..
+// 0 flat .. +18 bright, like the Compressor's own tone); shown on the
+// uniform +-18 dB face. Left half is a low-pass on the wet copy (1.2 kHz
 // corner -> transparent at noon); right half a high shelf up to +12 dB.
 inline const KnobScale& chorusTone() {
   static const KnobScale s = [] {

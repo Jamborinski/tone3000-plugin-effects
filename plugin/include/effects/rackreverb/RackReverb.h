@@ -387,6 +387,9 @@ class RackReverb {
   // engages immediately.
   bool freezeArmed_ = false;     // recorder latched (a request has been seen)
   bool freezeTarget_ = false;    // hold requested (the param edge 0->1)
+  bool freezeRequestPending_ = false;  // Audit W2-3: a request latched before
+                                       // prepare(); prepare() re-arms from it
+                                       // (cleared by release/reset/state)
   float freezeAlpha_ = 0.0f;     // 0 = live .. 1 = fully held (engine paused)
   float freezeGateF_ = 1.0f;     // input gate 1 = live .. 0 = muted
   int freezeRead_ = 0;           // snapshot read position (wraps at loopLen_)

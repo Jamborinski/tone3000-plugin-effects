@@ -3575,6 +3575,106 @@ TEST(SpringTest, OneSpringBoingsMoreThanSix) {
   EXPECT_GT(bw1, bw6 * 1.2) << "one spring should be clearly more boingy than six";
 }
 
+// ---- Audit W2-4: the legacy tone-law liveness sweep + the spring polarity law ----
+// Every legacy mode feeds the tone knob into tone-fed one-pole alphas. The
+// early-field family (Room/Hall/Chamber) scales them by (1 - tone), so at
+// tone = 1 the alphas used to hit exactly 0 -- and a zero alpha FREEZES the
+// one-pole: Chamber's zero-initialised wash loop AND output HF cap saturated
+// at 0 = literal silence at the knob's dark extreme, and Room/Hall silently
+// lost their whole early field. kToneDampFloor keeps every tone-fed alpha
+// alive. (The Plate tank's law is deliberately INVERTED per T-DAT-001 --
+// tone up = brighter -- and Spring/Digital carry their own laws; the sweep
+// is direction-agnostic: every mode must render audible, finite output at
+// BOTH tone extremes; tone = 1 is never silent.)
+namespace {
+// Drive one legacy mode with CONTINUOUS deterministic noise (the R2 anchor's
+// proven input pattern) and return the mono wet render. Continuous excitation
+// measures the SUSTAINED tone response the law is about, and keeps every
+// engine state in the normal float range for the whole window (a strike +
+// silence render measures the decay tail instead, whose rms dilutes with the
+// window length).
+// Same arming law as sharedModRun: each mode's signature knobs ON so the
+// sweep exercises the live branch, not the fall-through anchor.
+std::vector<float> reverbModeRun(int mode, double tone, int blocks = 24) {
+  Reverb r; r.prepare(kFs);
+  Reverb::Params p;
+  p.decayMs = 1200.0; p.tone = tone; p.size = 0.60; p.width = 0.0; p.preMs = 0.0;
+  p.mode = mode;
+  switch (mode) {
+    case 0: p.bright = 0.5; p.bloom = 0.5; break;   // Plate
+    case 1: p.springs = 0.4; p.sag = 0.3;  break;   // Spring
+    case 2: p.early = 0.4;  p.air = 0.4;   break;   // Room
+    case 3: p.volley = 0.4; p.bass = 0.6;  break;   // Chamber
+    case 4: p.build = 0.6;  p.space = 0.7; break;   // Hall
+    default: p.density = 0.3; p.mod = 0.3; break;   // Digital (arms density+modOn_)
+  }
+  r.setParams(p);
+  const int n = blocks * kBlock;
+  std::mt19937 rng(4242);
+  std::uniform_real_distribution<float> d(-0.5f, 0.5f);
+  juce::AudioBuffer<float> buf(1, kBlock);
+  std::vector<float> L(n, 0.0f);
+  for (int off = 0; off + kBlock <= n; off += kBlock) {
+    for (int i = 0; i < kBlock; ++i) buf.setSample(0, i, d(rng));
+    r.process(buf);
+    for (int i = 0; i < kBlock; ++i) L[off + i] = buf.getSample(0, i);
+  }
+  return L;
+}
+}  // namespace
+
+TEST(ReverbToneLawTest, EveryModeAliveAtBothToneExtremes) {
+  // The liveness bar: the pre-fix failure was EXACT silence (Chamber's frozen
+  // wash + output cap saturated at 0.0), so anything strictly above zero
+  // discriminates -- 1e-6 rms sits six orders below the quietest alive render
+  // and six above the frozen one; peakD keeps an audible-peak floor on top.
+  for (int mode = 0; mode < 6; ++mode) {
+    const auto brightOut = reverbModeRun(mode, 0.0);
+    const auto darkOut = reverbModeRun(mode, 1.0);
+    double rmsB = 0.0, rmsD = 0.0, peakD = 0.0;
+    for (size_t i = 256; i < darkOut.size(); ++i) {  // skip engine settle-in
+      EXPECT_TRUE(std::isfinite((double)brightOut[i])) << "mode " << mode << " tone=0 non-finite";
+      EXPECT_TRUE(std::isfinite((double)darkOut[i])) << "mode " << mode << " tone=1 non-finite";
+      rmsB += (double)brightOut[i] * brightOut[i];
+      rmsD += (double)darkOut[i] * darkOut[i];
+      peakD = juce::jmax(peakD, (double)std::fabs(darkOut[i]));
+    }
+    const double n = (double)(darkOut.size() - 256);
+    rmsB = std::sqrt(rmsB / n);
+    rmsD = std::sqrt(rmsD / n);
+    EXPECT_GT(rmsB, 1e-6) << "mode " << mode << ": tone=0 must render audible";
+    EXPECT_GT(rmsD, 1e-6) << "mode " << mode << ": tone=1 must NEVER be silent (W2-4)";
+    EXPECT_GT(peakD, 1e-3) << "mode " << mode << ": tone=1 peak must be audible (W2-4)";
+  }
+}
+
+// The corrected spring resonance law (audit W2-4b re-verified, Reverb_Spring.h):
+// the resonator cluster starts at zero state and is excited by +dry * mGain
+// (all gains positive), with positive-radius poles rb*e^{+jw0} -- so a POSITIVE
+// strike produces a POSITIVE first resonance peak: in the window after the
+// strike the first extremum in TIME must be a maximum, and it must be positive.
+// (An inverted polarity term would put the first trough there instead.)
+TEST(SpringPolarityTest, PositiveStrikeFirstResonancePeakIsPositive) {
+  const int n = 16 * kBlock;
+  std::vector<float> click(n, 0.0f);
+  for (int i = 0; i < 60; ++i) click[i] = 1.0f;  // a POSITIVE strike
+  const auto out = springOut(click, 0.05, 0.0);  // N=1: the boing is strong
+  // The cluster's fundamental is the 220 Hz mode: scan two of its periods.
+  const int window = 2 * (int)(kFs / 220.0);
+  double firstMax = -1e30, firstMin = 1e30;
+  int maxIdx = -1, minIdx = -1;
+  for (int i = 60; i < 60 + window && i < (int)out.size(); ++i) {
+    if (out[i] > firstMax) { firstMax = out[i]; maxIdx = i; }
+    if (out[i] < firstMin) { firstMin = out[i]; minIdx = i; }
+  }
+  EXPECT_GT(firstMax, 0.0) << "a positive strike must ring a positive peak";
+  ASSERT_GE(maxIdx, 0);
+  ASSERT_GE(minIdx, 0);
+  EXPECT_LT(maxIdx, minIdx)
+      << "the FIRST resonance extremum after a positive strike must be the "
+         "positive peak (an inverted polarity term would ring the trough first)";
+}
+
 // Sag is the spring dispersion (a dispersive medium): the loop low-pass darkens
 // with Sag so the HF decays faster than the LF, and low tones ring longer. Pin
 // the effect isolated on Springs (armed in both runs) by the low/high sustain ratio.

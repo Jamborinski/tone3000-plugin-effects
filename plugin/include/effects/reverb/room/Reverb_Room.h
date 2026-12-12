@@ -21,8 +21,10 @@
     const double norm = washRef / kNumLines;  // FIXED ref (was live (1-fb) -> died at long decay)
     const double dampAlpha = (1.0 - params_.tone);  // the mode wash tone
     const double fb = juce::jmin(0.999, decayFb(params_.decayMs) * fbLift);  // probe lift (1.0 = shipped)
-    // Per-tap lowpass (the "air"): more Air = darker reflections.
-    const float aAlpha = static_cast<float>((1.0 - params_.tone) * (1.0 - kRoomAirFrac * params_.air));
+    // Per-tap lowpass (the "air"): more Air = darker reflections. Audit W2-4:
+    // floored so tone = 1 keeps the early field alive (a zero alpha freezes
+    // the tap low-pass at 0 and the whole early section silently dies).
+    const float aAlpha = static_cast<float>(juce::jmax(kToneDampFloor, (1.0 - params_.tone) * (1.0 - kRoomAirFrac * params_.air)));
     float ta[kNumRoomTaps];
     for (int t = 0; t < kNumRoomTaps; ++t)
       ta[t] = static_cast<float>(kRoomTapAmps[t] * params_.early);

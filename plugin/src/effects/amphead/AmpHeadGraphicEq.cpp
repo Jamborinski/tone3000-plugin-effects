@@ -91,11 +91,11 @@ void AmpHeadGraphicEq::process(juce::AudioBuffer<float>& buffer) {
       float x = data[i];
       // Smooth the cut-filter coefficients toward their targets (click-free);
       // a cut that is off has a passthrough target, so it becomes a no-op.
-      lowCut.b0 += cutLerp * (lowCutTgt.b0 - lowCut.b0);
-      lowCut.b1 += cutLerp * (lowCutTgt.b1 - lowCut.b1);
-      lowCut.b2 += cutLerp * (lowCutTgt.b2 - lowCut.b2);
-      lowCut.a1 += cutLerp * (lowCutTgt.a1 - lowCut.a1);
-      lowCut.a2 += cutLerp * (lowCutTgt.a2 - lowCut.a2);
+      // Audit W2-5: the cuts run amphead::lerpCoefs like the bands below --
+      // the RBJ LowCut carries an exact DC double zero and the HighCut a
+      // Nyquist double zero; the raw lerp stalls a few ulps short of the
+      // target and the nulls leak (AmpHeadBiquad.h snap contract).
+      amphead::lerpCoefs(lowCut, lowCutTgt, cutLerp, amphead::kCoefSnapEps);
       x = lowCut.processSample(x, ch);
       for (int b = 0; b < kNumBands; ++b) {
         if (!bandActive[static_cast<size_t>(b)])
@@ -107,11 +107,7 @@ void AmpHeadGraphicEq::process(juce::AudioBuffer<float>& buffer) {
                            amphead::kCoefSnapEps);
         x = bands[static_cast<size_t>(b)].processSample(x, ch);
       }
-      highCut.b0 += cutLerp * (highCutTgt.b0 - highCut.b0);
-      highCut.b1 += cutLerp * (highCutTgt.b1 - highCut.b1);
-      highCut.b2 += cutLerp * (highCutTgt.b2 - highCut.b2);
-      highCut.a1 += cutLerp * (highCutTgt.a1 - highCut.a1);
-      highCut.a2 += cutLerp * (highCutTgt.a2 - highCut.a2);
+      amphead::lerpCoefs(highCut, highCutTgt, cutLerp, amphead::kCoefSnapEps);
       x = highCut.processSample(x, ch);
       data[i] = x;
     }
@@ -134,12 +130,24 @@ void AmpHeadGraphicEq::restoreFromValueTree(const juce::ValueTree& tree) {
   lowCutHz = 0.0f;
   highCutHz = 0.0f;
   if (tree.isValid()) {
+    // Audit W2-5: hostile/corrupt-preset guard -- the setters clamp every live
+    // value (setBandGain [-kMaxGainDb, kMaxGainDb], the cut setters floor at
+    // 0 Hz); restore used to write the fields RAW, so a corrupt preset could
+    // land gains or cut frequencies the knobs can never produce. Accept only
+    // finite values inside the legal range; anything else falls back to the
+    // missing-key defaults above.
+    const auto clampG = [](float v) noexcept {
+      return std::isfinite(v) ? juce::jlimit(-kMaxGainDb, kMaxGainDb, v) : 0.0f;
+    };
+    const auto clampHz = [](float v) noexcept {
+      return std::isfinite(v) ? juce::jmax(0.0f, v) : 0.0f;
+    };
     enabled = static_cast<bool>(tree.getProperty("enabled", true));
-    lowCutHz = static_cast<float>(tree.getProperty("lowCutHz", 0.0));
-    highCutHz = static_cast<float>(tree.getProperty("highCutHz", 0.0));
+    lowCutHz = clampHz(static_cast<float>(tree.getProperty("lowCutHz", 0.0)));
+    highCutHz = clampHz(static_cast<float>(tree.getProperty("highCutHz", 0.0)));
     for (int i = 0; i < kNumBands; ++i)
       gains[static_cast<size_t>(i)] =
-          static_cast<float>(tree.getProperty("gain" + juce::String(i), 0.0));
+          clampG(static_cast<float>(tree.getProperty("gain" + juce::String(i), 0.0)));
   }
   update();
   for (auto& f : bands)
@@ -151,4 +159,19 @@ void AmpHeadGraphicEq::restoreFromValueTree(const juce::ValueTree& tree) {
   // in from the previous preset's coefficients.
   for (int i = 0; i < kNumBands; ++i)
     bands[static_cast<size_t>(i)] = bandTarget[static_cast<size_t>(i)];
+}
+
+// Audit W2-5 (test seam): lowCut, highCut, lowCutTgt, highCutTgt -- five
+// coefficients each [b0,b1,b2,a1,a2]. See the header comment.
+std::vector<float> AmpHeadGraphicEq::copyCutCoefsForTesting() const {
+  std::vector<float> out;
+  out.reserve(20);
+  for (const amphead::Biquad* b : {&lowCut, &highCut, &lowCutTgt, &highCutTgt}) {
+    out.push_back(b->b0);
+    out.push_back(b->b1);
+    out.push_back(b->b2);
+    out.push_back(b->a1);
+    out.push_back(b->a2);
+  }
+  return out;
 }

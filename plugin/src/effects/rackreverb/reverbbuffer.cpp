@@ -1088,6 +1088,16 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         {
             earlyReflections.processToStereo(erL, erR);
         }
+        // Audit W2-3: the early taps had no finite gate -- the late path
+        // gates lateL/lateL+/-4 below, but a non-finite sample reaching the
+        // early taps (glide math under extreme params, poisoned input) rode
+        // the taps out unclamped. Same isfinite law as the late path (no +/-4
+        // bound needed here: earlyLevel is bounded by the earlyKnobLaw gain
+        // mapping, so the taps cannot drift beyond the finite domain).
+        if (!(std::isfinite(erL)))
+            erL = 0.0f;
+        if (!(std::isfinite(erR)))
+            erR = 0.0f;
         
         // Parallel comb filters (late reverb). tone3000: the per-comb delays
         // are re-derived per sample from the gliding base delay; the R bank

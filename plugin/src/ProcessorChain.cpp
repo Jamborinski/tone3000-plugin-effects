@@ -1562,6 +1562,15 @@ void TONE3000Processor::flagBlockRtProcessingFailedForTesting(const std::string&
   }
 }
 
+// Test seam (see the declaration; Audit W2-2): arms/disarms the IR branch's
+// fault injection, so a test drives the REAL audio-thread catch instead of
+// planting its outcome.
+void TONE3000Processor::flagBlockIrThrowForTesting(const std::string& blockId, bool on) {
+  juce::ScopedLock lock(chainMutex);
+  if (ChainBlock* block = findBlockById(blockId))
+    block->rtTestThrowInIr.store(on);
+}
+
 // Test seam (see the declaration): what a block's load derived from the
 // baked-latency probe — the gated values the audio path consumes plus the
 // raw gate diagnostics. findBlockById takes no lock of its own, so the
@@ -2074,7 +2083,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double convSeconds = 0.0;   // the edited kernel's length (time readout)
     double convRawSeconds = 0.0;  // the raw IR length (Start/End face cap)
     // Cabinet (Cabinet kind): two file-loaded IRs + blend.
-    double cabBlend = 0.0;    // 0 = A, 1 = B
+    double cabBlend = 0.5;    // 0 = A, 1 = B — 50/50 fresh-block default (ChainBlock cabBlend)
     bool cabAutoAlign = true;  // auto phase-align both slots on IR load
     double cabLevelA = 0.5, cabLevelB = 0.5;  // 0.5 = 0 dB per slot
     double cabPanA = 0.5, cabPanB = 0.5;
@@ -2648,7 +2657,7 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     juce::Array<juce::var> chainArray;
     for (const auto& row : rows) {
       if (row.rtFailed)
-        juce::Logger::writeToLog("[NAM] Processing failed for block " + row.id +
+        juce::Logger::writeToLog("[Model] Processing failed for block " + row.id +
                                  "; block disabled");
 
       juce::DynamicObject::Ptr item = new juce::DynamicObject();

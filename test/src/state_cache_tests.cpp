@@ -460,3 +460,74 @@ TEST(StateCacheTest, ReverbTypeSetSurvivesSaveRestore) {
   reopened.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
   EXPECT_TRUE(waitForChainLoaded(reopened));
 }
+
+// Audit W2-2: the IR load's catch path was audio-thread-unsafe -- the old
+// catch called DBG() there (blocking string/log work on the audio thread)
+// and left the block flagged loaded, so a throwing convolution state
+// re-thrown every callback and the buffer kept whatever partial wet the
+// throw left in it. The RT-safe law now mirrors the NAM branch's: flip the
+// lock-free flag, restore the pre-block buffer (dry passthrough), drop the
+// block from processing; the message thread drains the flag into the
+// retryable state. The fault-injection seam (flagBlockIrThrowForTesting)
+// routes a synthetic throw through the IR branch's catch -- the same seam
+// shape the NAM drain test above uses.
+TEST(StateCacheTest, IrThrowFaultInjectionPassesDryAndDrainsToRetryable) {
+  ChainTestProcessor proc;
+  // Host-shaped rig setup: prepareToPlay sizes the lane dry-scratch buffers
+  // (prepareChainDomainBuffers); without it processBlock's pre-block dry copy
+  // memcpys into a zero-sample scratch (the non-rendering drain tests above
+  // never touch processBlock, so they get away without this).
+  proc.setPlayConfigDetails(2, 2, kFs, 512);
+  proc.prepareToPlay(kFs, 512);
+  auto block = makeIrBlockTree("blk-ir-throw", 6, 300);
+  proc.restoreFromTree(monoSnapshot(block));
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  const auto sine = makeSine(240 * 512, 220.0, 0.4f);
+
+  // Working reference: the loaded block measurably colours the signal (the
+  // test is not vacuously dry).
+  const auto wet = processStereo(proc, sine);
+  const auto& wetL = wet.first;
+  float wetPeak = 0.0f, wetDev = 0.0f;
+  for (size_t i = 0; i < wetL.size(); ++i) {
+    wetPeak = std::max(wetPeak, std::abs(wetL[i]));
+    wetDev = std::max(wetDev, std::abs(wetL[i] - sine[i]));
+  }
+  ASSERT_GT(wetDev, 0.02f) << "sanity: the loaded IR block should colour the signal";
+
+  // Arm the fault and run one pass: processBlock must NOT throw out -- the
+  // audio branch flips the flag, restores dry passthrough and continues.
+  proc.flagBlockIrThrowForTesting("blk-ir-throw", true);
+  const auto dry = processStereo(proc, sine);
+  const auto& dryL = dry.first;
+  const auto& dryR = dry.second;
+  float dryPeak = 0.0f, dryVsWetDev = 0.0f;
+  bool allFinite = true;
+  for (size_t i = 0; i < dryL.size(); ++i) {
+    dryPeak = std::max(dryPeak, std::abs(dryL[i]));
+    dryVsWetDev = std::max(dryVsWetDev, std::abs(dryL[i] - wetL[i]));
+    allFinite = allFinite && std::isfinite(dryL[i]) && std::isfinite(dryR[i]);
+  }
+  EXPECT_TRUE(allFinite) << "audio stalled / went non-finite on the IR throw";
+  EXPECT_GT(dryVsWetDev, 0.02f)
+      << "the throw run still sounds like the wet block -- the dry passthrough "
+         "was not restored (dryPeak=" << dryPeak << " wetPeak=" << wetPeak << ")";
+  EXPECT_GT(dryPeak, 0.1f)
+      << "dry passthrough should carry the input level (dryPeak=" << dryPeak << ")";
+
+  // The flag drains through getChainState into the retryable state (the UI's
+  // busy test keys off modelLoading || !loaded && !loadFailed).
+  ASSERT_TRUE(waitForBlock(proc, "blk-ir-throw", [](const juce::var& b) {
+    return static_cast<bool>(b["loadFailed"]) && !static_cast<bool>(b["loaded"]);
+  })) << "the IR throw must drain into loadFailed (retryable), not busy-forever";
+
+  // Clearing the seam + Retry reloads the block (cache-first, no network).
+  proc.flagBlockIrThrowForTesting("blk-ir-throw", false);
+  ASSERT_TRUE(proc.retryModelLoad("blk-ir-throw"));
+  EXPECT_TRUE(waitForChainLoaded(proc));
+  const juce::var row = chainStateBlock(proc, "blk-ir-throw");
+  ASSERT_TRUE(row.isObject());
+  EXPECT_TRUE(static_cast<bool>(row["loaded"]));
+  EXPECT_FALSE(static_cast<bool>(row["loadFailed"]));
+}

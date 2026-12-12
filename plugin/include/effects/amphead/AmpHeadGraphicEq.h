@@ -2,6 +2,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <vector>
 #include "AmpHeadBiquad.h"
 
 /**
@@ -48,6 +49,13 @@ public:
   juce::ValueTree toValueTree() const;
   void restoreFromValueTree(const juce::ValueTree& tree);
 
+  // Audit W2-5 (test seam): the cut filters' coefficients -- lowCut, highCut,
+  // lowCutTgt, highCutTgt, five coefficients each ([b0,b1,b2,a1,a2]), in that
+  // order. The pin test asserts the settled cuts are BIT-IDENTICAL to their
+  // targets (the RBJ cuts carry DC/Nyquist double zeros a stalled lerp would
+  // leak -- AmpHeadBiquad.h contract).
+  std::vector<float> copyCutCoefsForTesting() const;
+
 private:
   void update();
 
@@ -70,8 +78,12 @@ private:
   // Each cut's TARGET coefficients (real filter when on, passthrough when off)
   // are computed in update(); process() lerps the live biquad's coefficients
   // toward them every sample so a knob move or an on/off engage never clicks.
-  struct CutTarget { float b0{1.0f}, b1{0.0f}, b2{0.0f}, a1{0.0f}, a2{0.0f}; };
-  CutTarget lowCutTgt, highCutTgt;
+  // Audit W2-5: the targets are amphead::Biquad -- the same five normalized
+  // coefficient fields the old CutTarget aggregate carried (the TDF2 state
+  // members ride along unused) -- so process() can run them through
+  // amphead::lerpCoefs, the exact-snap law the band biquads already follow
+  // (the RBJ cuts carry DC/Nyquist double zeros a stalled lerp would leak).
+  amphead::Biquad lowCutTgt, highCutTgt;
   float cutLerp{0.0f};   // per-sample lerp factor (set in prepare); shared by
                          // the cut filters and the band biquads (~5 ms)
 };

@@ -330,11 +330,11 @@ ChainItem parseItem(const juce::var& v) {
     item.juneChorusC1Tone = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Tone", 0.87));
     item.juneChorusC2Tone = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Tone", 0.87));
     item.juneChorusFeedback = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusFeedback", 0.0));
-    item.juneChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusWidth", 1.0));
+    item.juneChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusWidth", 0.5));
     item.juneChorusC1Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Level", 0.5));
     item.juneChorusC2Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Level", 0.5));
     item.bbdChorusMix = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusMix", 0.5));
-    item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.25));
+    item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.12));
     item.bbdChorusRegen = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusRegen", 0.08));
     item.bbdChorusStages = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusStages", 0.25));
     item.bbdChorusWave = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusWave", 0.0));
@@ -342,12 +342,12 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdChorusFastRate = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusFastRate", 0.3));
     item.bbdChorusDepth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDepth", 0.5));
     item.bbdChorusDetune = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDetune", 0.0));
-    item.bbdChorusAA = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusAA", 0.55));
-    item.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfFreq", 0.4));
+    item.bbdChorusAA = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusAA", 0.4));
+    item.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfFreq", 0.3));
     item.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfQ", 0.65));
     item.bbdChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusWidth", 0.5));
     item.bbdChorusClarity = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusClarity", 0.0));
-    item.bbdChorusClean = (num(v["params"], "bbdChorusClean", 0.0) > 0.5) ? 1.0 : 0.0;
+    item.bbdChorusClean = (num(v["params"], "bbdChorusClean", 1.0) > 0.5) ? 1.0 : 0.0;
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.
@@ -511,12 +511,12 @@ ChainItem parseItem(const juce::var& v) {
     item.waveBurstRate = num(v["params"], "waveBurstRate", 2.0);
     item.waveBurstMs = num(v["params"], "waveBurstMs", 200.0);
     item.volume = num(v["params"], "volume", 0.5);
-    item.compRatio = num(v["params"], "compRatio", 3.0);
+    item.compRatio = num(v["params"], "compRatio", 4.0);
     item.compAttackMs = num(v["params"], "compAttackMs", 10.0);
     item.compReleaseMs = num(v["params"], "compReleaseMs", 150.0);
     item.compToneDb = num(v["params"], "compToneDb", 0.0);
     item.compScHpHz = num(v["params"], "compScHpHz", 100.0);
-    item.compThresholdDb = num(v["params"], "compThresholdDb", -32.0);
+    item.compThresholdDb = num(v["params"], "compThresholdDb", -18.0);
     item.compMode = num(v["params"], "compMode", 0);
     item.compType = num(v["params"], "compType", 0);
     item.compMbc = boolean(v["params"], "compMbc", false);
@@ -627,7 +627,7 @@ ChainItem parseItem(const juce::var& v) {
     item.convSeconds = num(v, "convSeconds", 0.0);
     item.convRawSeconds = num(v, "convRawSeconds", 0.0);
     // Cabinet block controls (params) + two IR slots' identity (item level).
-    item.cabBlend = num(v["params"], "cabBlend", 0.0);
+    item.cabBlend = num(v["params"], "cabBlend", 0.5);  // Audit W2-6: fresh-block law (ChainBlock cabBlend = 0.5)
     item.cabAutoAlign = boolean(v["params"], "cabAutoAlign", true);
     item.cabLevelA = num(v["params"], "cabLevelA", 0.5);
     item.cabLevelB = num(v["params"], "cabLevelB", 0.5);

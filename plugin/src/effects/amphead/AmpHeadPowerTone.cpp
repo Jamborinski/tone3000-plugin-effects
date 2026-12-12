@@ -187,8 +187,15 @@ void AmpHeadPowerTone::restoreFromValueTree(const juce::ValueTree& tree) {
   presence = 5.0f;
   density = 5.0f;
   if (tree.isValid()) {
-    presence = static_cast<float>(tree.getProperty("presence", 5.0));
-    density = static_cast<float>(tree.getProperty("density", 5.0));
+    // Audit W2-5: hostile/corrupt-preset guard -- setPresence/setDensity clamp
+    // [0,10]; restore used to write the fields RAW. Accept only finite values
+    // inside the legal range; anything else falls back to the missing-key
+    // default above (noon = FLAT under the bipolar law).
+    const auto clampV = [](float v) noexcept {
+      return std::isfinite(v) ? juce::jlimit(0.0f, 10.0f, v) : 5.0f;
+    };
+    presence = clampV(static_cast<float>(tree.getProperty("presence", 5.0)));
+    density = clampV(static_cast<float>(tree.getProperty("density", 5.0)));
   }
   update();
   // Preset load snaps the live coefficients to their targets (the smoothing

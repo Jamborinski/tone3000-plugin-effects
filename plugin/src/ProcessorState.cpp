@@ -735,7 +735,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.compThresholdDb = juce::jlimit(Compressor::kMinThresholdDb,
                                            Compressor::kMaxThresholdDb,
                                            static_cast<double>(
-                                               blockState.getProperty("compThresholdDb", -32.0)));
+                                               blockState.getProperty("compThresholdDb", -18.0)));
       block.compMode = juce::jlimit(0, Compressor::kNumModes - 1,
                                     static_cast<int>(blockState.getProperty("compMode", 0)));
       block.compType = static_cast<int>(blockState.getProperty("compType", 0));  // state keeps the selection verbatim; the engine clamps
@@ -754,12 +754,15 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                                      static_cast<double>(blockState.getProperty("delayChip", 0.0)));
       block.delayMod = juce::jlimit(Delay::kMinSig, Delay::kMaxSig,
                                     static_cast<double>(blockState.getProperty("delayMod", 0.0)));
+      // Audit W2-6: missing-key fallbacks align to the fresh-block law -- the
+      // engine constants Delay::kRate*DefaultHz (the ChainBlock rows use the
+      // same constants), not the stale 5.0 trio.
       block.delayMmRateHz = juce::jlimit(Delay::kRateMinHz, Delay::kRateMaxHz,
-                                     static_cast<double>(blockState.getProperty("delayMmRateHz", 5.0)));
+                                     static_cast<double>(blockState.getProperty("delayMmRateHz", (double)Delay::kRateMmDefaultHz)));
       block.delayMagRateHz = juce::jlimit(Delay::kRateMinHz, Delay::kRateMaxHz,
-                                     static_cast<double>(blockState.getProperty("delayMagRateHz", 5.0)));
+                                     static_cast<double>(blockState.getProperty("delayMagRateHz", (double)Delay::kRateWobbleDefaultHz)));
       block.delayRateHz = juce::jlimit(Delay::kRateMinHz, Delay::kRateMaxHz,
-                                       static_cast<double>(blockState.getProperty("delayRateHz", 5.0)));
+                                       static_cast<double>(blockState.getProperty("delayRateHz", (double)Delay::kRateModDefaultHz)));
       block.delaySpread = juce::jlimit(Delay::kMinSpread, Delay::kMaxSpread,
                                         static_cast<double>(blockState.getProperty("delaySpread", 0.0)));
       block.delayDamping = juce::jlimit(Delay::kMinDamping, Delay::kMaxDamping,
@@ -790,7 +793,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioDelayColorAge = juce::jlimit(0.0, 1.0,
                                               static_cast<double>(blockState.getProperty("studioDelayColorAge", 0.0)));
       block.studioDelayStyle = juce::jlimit(0, StudioDelay::kNumStyles - 1,
-                                             (int)blockState.getProperty("studioDelayStyle", 0));
+                                             (int)blockState.getProperty("studioDelayStyle", 1));
       block.studioDelayTapA = blockState.getProperty("studioDelayTapA", false);
       block.studioDelayTapB = blockState.getProperty("studioDelayTapB", false);
       block.studioDelayTapC = blockState.getProperty("studioDelayTapC", false);
@@ -963,12 +966,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.juneChorusC1Tone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Tone", 0.87)));
       block.juneChorusC2Tone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Tone", 0.87)));
       block.juneChorusFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusFeedback", 0.0)));
-      block.juneChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusWidth", 1.0)));
+      block.juneChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusWidth", 0.5)));
       block.juneChorusC1Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Level", 0.5)));
       block.juneChorusC2Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Level", 0.5)));
       // BbdChorus (all 0..1; the engine maps to real units).
       block.bbdChorusMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusMix", 0.5)));
-      block.bbdChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDelay", 0.25)));
+      block.bbdChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDelay", 0.12)));
       block.bbdChorusRegen = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusRegen", 0.08)));
       block.bbdChorusStages = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusStages", 0.25)));
       block.bbdChorusWave = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusWave", 0.0)));
@@ -976,8 +979,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdChorusFastRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusFastRate", 0.3)));
       block.bbdChorusDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDepth", 0.5)));
       block.bbdChorusDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDetune", 0.0)));
-      block.bbdChorusAA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusAA", 0.55)));
-      block.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfFreq", 0.4)));
+      block.bbdChorusAA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusAA", 0.4)));
+      block.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfFreq", 0.3)));
       block.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfQ", 0.65)));
       block.bbdChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusWidth", 0.5)));
       block.bbdChorusClarity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusClarity", 0.0)));
@@ -1082,14 +1085,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.studioReverbTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbTone", 0.5)));
       block.studioReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbWidth", 0.5)));
       block.studioReverbDuck = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioReverbDuck", 0.0)));
-      // Space fallback is Lush (2), not Normal (1): StudioReverb.h documents
-      // Lush as bit-identical to the block before the space selector existed,
-      // and the save side always writes the key — so a state lacking it can
-      // only be a pre-selector (untagged 2026-11-27 dev-build) save, which
-      // must restore to the Lush path it was saved with rather than be
-      // silently retuned to Normal. Current sessions always carry the key:
-      // no behavior change for them.
-      block.studioReverbSpace = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("studioReverbSpace", 2.0)));
+      // Pre-selector dev-build saves now land on Normal (1.0) per the W2-6 mirror law.
+      // Audit W2-6: align to the fresh-block law (ChainBlock row studioReverbSpace
+      // = 1.0 Normal; the ChainState parse fallback and struct default agree).
+      block.studioReverbSpace = juce::jlimit(0.0, 2.0, static_cast<double>(blockState.getProperty("studioReverbSpace", 1.0)));
       // SpringReverb (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.springSize = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springSize", 0.5)));
       block.springResonance = juce::jlimit(SpringReverb::kMinParam, SpringReverb::kMaxParam, static_cast<double>(blockState.getProperty("springResonance", 0.65)));
@@ -1233,7 +1232,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // Kernel bytes re-hydrate via restoreConvIrsLocked (which reads the
       // stored cabPhaseTimeA/B when baking each slot); continuous params push to
       // the engine now so a cabinet block is live before the IR lands.
-      block.cabBlend = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabBlend", 0.0)));
+      // Audit W2-6: align to the fresh-block law (ChainBlock cabBlend = 0.5 --
+      // the 50/50 blend default; the old 0.0 fallback predated it).
+      block.cabBlend = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabBlend", 0.5)));
       block.cabAutoAlign = static_cast<bool>(blockState.getProperty("cabAutoAlign", true));
       block.cabLevelA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLevelA", 0.5)));
       block.cabLevelB = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("cabLevelB", 0.5)));

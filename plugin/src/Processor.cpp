@@ -11,6 +11,7 @@
 #include <mutex>
 #include <optional>
 #include <cstring>
+#include <stdexcept>
 
 // StandalonePluginHolder: used to inspect the audio device's active channels
 // so we can detect a mono input or output (see standaloneMonoInput /
@@ -1732,6 +1733,13 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
     } else if (block->type == ChainBlockType::IR && block->convolverMono != nullptr) {
       // IR Processing.
       try {
+        // Audit W2-2 test seam (flagBlockIrThrowForTesting): the IR engine has
+        // no on-demand throw path, so a test flag routes a synthetic throw
+        // through this branch's catch -- pinning the RT-safe failure path
+        // (flag + dry passthrough) the same way the NAM branch's is pinned.
+        if (block->rtTestThrowInIr.load())
+          throw std::runtime_error("IR fault injection (rtTestThrowInIr)");
+
         // True-stereo only when: the IR file is stereo, the working buffer is stereo, and no
         // NAM block downstream would collapse the image back to mono. Otherwise apply the IR's
         // left channel to every audio channel (convolverMono, Stereo::no). Dual mono always
@@ -1783,8 +1791,23 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
               chans[ch][i] *= g;
           }
         }
-      } catch (const std::exception& e) {
-        DBG("Error in IR processing for block " << block->id << ": " << e.what());
+      } catch (const std::exception&) {
+        // Audit W2-2: the RT-safe failure path, the NAM branch's law. The old
+        // catch called DBG() -- blocking string/log work on the audio thread --
+        // and left the block flagged loaded, so a throwing convolution state
+        // re-thrown every callback and the buffer kept whatever partial wet
+        // the throw left in it. Flip the lock-free flag, drop the block from
+        // processing (loaded=false -> the model-load gate parks it -> dry
+        // passthrough), restore the pre-block buffer, and let the message
+        // thread drain the flag into the log line + retryable state.
+        block->loaded = false;
+        block->rtProcessingFailed.store(true);
+        bumpChainRevision();  // wake the UI poll so the flag is drained
+        buffer.copyFrom(0, 0, dryScratch, 0, 0, numSamples);
+        if (numChannels > 1) {
+          buffer.copyFrom(1, 0, dryScratch, 1, 0, numSamples);
+        }
+        continue;
       }
     } else if (block->type == ChainBlockType::EFFECT) {
       // Built-in effect (delay or chorus): a self-contained DSP block with no

@@ -381,6 +381,12 @@ struct ChainBlock {
   // writes the log line there; string building/logging is not RT-safe.
   std::atomic<bool> rtProcessingFailed{false};
 
+  // Test seam (see the declaration in Processor.h): audio-thread fault
+  // injection for the IR processing branch. Set it and the next processLane
+  // through this block throws inside the IR try, proving the branch's RT-safe
+  // catch (rtProcessingFailed + dry passthrough). Never set in production.
+  std::atomic<bool> rtTestThrowInIr{false};
+
   // NAM-specific processing (runs at the chain rate; see ChainDomain.h)
   std::unique_ptr<NamEngine> namEngine;
   juce::LinearSmoothedValue<float> namNormalizationSmoother;
@@ -1274,7 +1280,7 @@ struct ChainBlock {
   double chorusRateHz = 0.8;    // 0.05..5 Hz (LFO speed)
   double chorusDepthMs = 1.5;   // 0..5 ms (modulation depth)
   double chorusSpread = 1.0;    // 0..1 (stereo spread / LFO phase offset)
-  double chorusTone = 0.5;      // 0..1 (0 = darkest/warm, 0.5 = flat/neutral, 1 = brightest)
+  double chorusTone = 0.5;      // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright); fresh 0.5 dB ~ flat
   int chorusWave = 0;           // LFO shape: 0=sine, 1=triangle, 2=saw, 3=saw (down), 4=square
   double delayBpm = 120.0;      // sync-mode tempo (BPM), 60..240
   int delaySubdivision = 6;     // Quarter (index into Delay::kSubdivisionFraction)
@@ -1345,10 +1351,10 @@ struct ChainBlock {
   double reverbTone = 0.4;       // 0..1 (0 bright, 1 dark; low-pass on feedback)
   double reverbSize = 0.6;       // 0..1 (scales all delay times)
   double reverbWidth = 1.0;       // 0..1 (stereo width, 0 mono, 1 wide)
-  // Reverb mode (0 Digital..5 Hall) + the 12 per-mode signatures (2/mode,
-  // normalised 0..1). Only the active mode's two sigs are live; `Springs`
-  // stores the normalised 1..6 count (default 3 = 0.4). (Reverb::Params;
-  // plugin/docs/reverb-modes.md.)
+  // Reverb mode (0 Plate, 1 Spring, 2 Room, 3 Chamber, 4 Hall, 5 Digital) +
+  // the 12 per-mode signatures (2/mode, normalised 0..1). Only the active
+  // mode's two sigs are live; `Springs` stores the normalised 1..6 count
+  // (default 3 = 0.4). (Reverb::Params; plugin/docs/reverb-modes.md.)
   int reverbMode = 0;
   double reverbDensity = 0.0;
   double reverbMod = 0.0;

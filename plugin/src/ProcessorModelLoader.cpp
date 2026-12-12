@@ -1232,8 +1232,15 @@ bool TONE3000Processor::requestSwapFadeAndWait(const std::string& blockId, bool 
     }
     // Nothing audible to fade: fresh block, failed/unloaded block, powered
     // off, or no engine yet. The change can splice in directly.
+    // Audit W2-1: an EFFECT block has no model-load gate -- processLane's
+    // `effectiveLoaded` rule treats it as always loaded and its engine is a
+    // plain member (never namEngine/convolverMono), so the engine-pointer
+    // test alone classified every delay/reverb removal as "nothing audible"
+    // and spliced the waveform (an audible click on a live tail). An enabled
+    // effect block IS audible: arm the same wet fade for it.
     const bool audible = block->loaded && block->enabled &&
-                         (block->namEngine != nullptr || block->convolverMono != nullptr);
+                         (block->type == ChainBlockType::EFFECT ||
+                          block->namEngine != nullptr || block->convolverMono != nullptr);
     if (!audible)
       return false;
     block->swapMuteWet.store(muteWetOnly);

@@ -94,6 +94,15 @@ public:
   juce::ValueTree toValueTree() const;
   void restoreFromValueTree(const juce::ValueTree& tree);
 
+  // Audit W2-5 (test seam): snapshot of the generic path's live + target
+  // biquad coefficients, flattened band-major ([b0,b1,b2,a1,a2] per band),
+  // the live block first then the target block. The pin test asserts the
+  // settled live coefficients are BIT-IDENTICAL to the targets -- the
+  // exact-snap law (amphead::lerpCoefs + kCoefSnapEps) the static path has
+  // always followed. Coefficients only; the TDF2 state is irrelevant to the
+  // snap and deliberately not copied.
+  std::vector<float> copyGenericCoefsForTesting() const;
+
 private:
   void update();
   void updateGeneric();

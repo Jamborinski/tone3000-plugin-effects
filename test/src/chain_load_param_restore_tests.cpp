@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 namespace {
@@ -345,4 +346,205 @@ TEST(ChainLoadParamRestoreTest, SpringReverbLoadedModeRestoreOnBoot) {
   EXPECT_DOUBLE_EQ(sp.tapeDelayWindowMaxSmp, 0.0)
       << "the tape-delay window is engine-internal: the public block must "
          "never set it (default 0/0 = the shared 964db018 tape recipe)";
+}
+
+// ---------------------------------------------------------------------------
+// Audit W2-6: the default-mirror alignment pin.
+//
+// House law: one parameter's default must agree across every mirror -- the
+// engine constants (Delay::kRate*DefaultHz), the ChainBlock fresh-block row,
+// the ProcessorState load fallback, and the ChainState parse fallback -- so
+// a fresh block and a missing-key load land on the same value. The audit
+// found drift (the stale 5.0 rate trio, compRatio 3 vs 4, compThresholdDb
+// -32 vs -18, cabBlend 0 vs 0.5, juneChorusWidth 1 vs 0.5, the bbdChorus
+// retunes, studioDelayStyle 0 vs 1, studioReverbSpace 2 vs 1, the stale
+// studioCompressor struct trio); all are aligned now. This table-driven pin
+// holds the line: for every audited param, the ChainBlock row default, the
+// ProcessorState load fallback (a key-stripped save) and the ChainState
+// parse fallback (params nulled) must all equal the fresh-block value.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// Parse the saved state blob (magic 'T3KB' + format flag + raw/gzip
+// ValueTree payload -- the layout ProcessorState.cpp writes; the same
+// surgery the rack_delay legacy-load tests established).
+juce::ValueTree parseStateBlob(const juce::MemoryBlock& state) {
+  const auto* p = static_cast<const uint8_t*>(state.getData());
+  const size_t total = state.getSize();
+  juce::MemoryBlock raw;
+  if (p[4] == 0) {
+    raw = juce::MemoryBlock(p + 5, total - 5);
+  } else {
+    int64_t rawSize = 0;
+    for (int i = 0; i < 8; ++i)
+      rawSize |= static_cast<int64_t>(p[5 + i]) << (8 * i);
+    juce::MemoryInputStream in(p + 13, total - 13, false);
+    juce::GZIPDecompressorInputStream gz(
+        &in, false, juce::GZIPDecompressorInputStream::zlibFormat, rawSize);
+    juce::MemoryOutputStream decompressed(rawSize > 0 ? rawSize : 256);
+    decompressed.writeFromInputStream(gz, -1);
+    raw = decompressed.getMemoryBlock();
+  }
+  return juce::ValueTree::readFromData(
+      static_cast<const char*>(raw.getData()), raw.getSize());
+}
+
+// Strip `keys` from every block node under ChainSnapshot (both lanes) and
+// re-emit as a raw (flag 0) blob the loader accepts. A block whose keys are
+// stripped loads entirely through its ProcessorState fallbacks.
+juce::MemoryBlock stripBlockKeys(const juce::ValueTree& state,
+                                 std::initializer_list<const char*> keys) {
+  juce::ValueTree tree = state.createCopy();
+  const auto snapshot = tree.getChildWithName("ChainSnapshot");
+  for (const auto* laneName : {"ChainBlocks", "RightChainBlocks"}) {
+    auto lane = snapshot.getChildWithName(laneName);
+    for (int i = 0; i < lane.getNumChildren(); ++i) {
+      auto block = lane.getChild(i);
+      for (const char* key : keys)
+        block.removeProperty(juce::Identifier(key), nullptr);
+    }
+  }
+  juce::MemoryOutputStream treeOut;
+  tree.writeToStream(treeOut);
+  juce::MemoryBlock blob;
+  juce::MemoryOutputStream out(blob, false);
+  const char magic[4] = {'T', '3', 'K', 'B'};
+  out.write(magic, 4);
+  out.writeByte(0);  // flag 0 = raw tree bytes
+  out.write(treeOut.getData(), treeOut.getDataSize());
+  return blob;
+}
+
+// One audited parameter: the block kind that carries it, the effectKind
+// string + row/params key, the fresh-block value every mirror must agree
+// on, and how to read it back off a parsed ChainItem.
+struct DefaultPin {
+  EffectKind kind;
+  const char* kindName;
+  const char* key;
+  double expected;
+  std::function<double(const t3k::ui::ChainItem&)> read;
+};
+
+const DefaultPin kDefaultPins[] = {
+    {EffectKind::Delay, "delay", "delayMmRateHz", Delay::kRateMmDefaultHz,
+     [](const t3k::ui::ChainItem& it) { return it.delayMmRateHz; }},
+    {EffectKind::Delay, "delay", "delayMagRateHz", Delay::kRateWobbleDefaultHz,
+     [](const t3k::ui::ChainItem& it) { return it.delayMagRateHz; }},
+    {EffectKind::Delay, "delay", "delayRateHz", Delay::kRateModDefaultHz,
+     [](const t3k::ui::ChainItem& it) { return it.delayRateHz; }},
+    {EffectKind::StudioDelay, "studioDelay", "studioDelayStyle", 1.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.studioDelayStyle);
+     }},
+    {EffectKind::Compressor, "compressor", "compRatio", 4.0,
+     [](const t3k::ui::ChainItem& it) { return it.compRatio; }},
+    {EffectKind::Compressor, "compressor", "compThresholdDb", -18.0,
+     [](const t3k::ui::ChainItem& it) { return it.compThresholdDb; }},
+    {EffectKind::JuneChorus, "juneChorus", "juneChorusWidth", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.juneChorusWidth; }},
+    {EffectKind::BbdChorus, "bbdChorus", "bbdChorusDelay", 0.12,
+     [](const t3k::ui::ChainItem& it) { return it.bbdChorusDelay; }},
+    {EffectKind::BbdChorus, "bbdChorus", "bbdChorusAA", 0.4,
+     [](const t3k::ui::ChainItem& it) { return it.bbdChorusAA; }},
+    {EffectKind::BbdChorus, "bbdChorus", "bbdChorusLpfFreq", 0.3,
+     [](const t3k::ui::ChainItem& it) { return it.bbdChorusLpfFreq; }},
+    {EffectKind::BbdChorus, "bbdChorus", "bbdChorusClean", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.bbdChorusClean; }},
+    {EffectKind::Cabinet, "cabinet", "cabBlend", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.cabBlend; }},
+    {EffectKind::StudioReverb, "studioreverb", "studioReverbSpace", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.studioReverbSpace; }},
+    {EffectKind::StudioCompressor, "studioCompressor", "studioCompressorRatio",
+     1.0, [](const t3k::ui::ChainItem& it) { return it.studioCompressorRatio; }},
+    {EffectKind::StudioCompressor, "studioCompressor", "studioCompressorAttack",
+     1.0, [](const t3k::ui::ChainItem& it) { return it.studioCompressorAttack; }},
+    {EffectKind::StudioCompressor, "studioCompressor", "studioCompressorRelease",
+     1.0, [](const t3k::ui::ChainItem& it) { return it.studioCompressorRelease; }},
+};
+
+// The row value for one param key off a live processor's chain state.
+juce::var rowParamValue(TONE3000Processor& proc, const char* kindName,
+                        const char* key) {
+  const juce::var state = proc.getChainState(-1);
+  for (const auto* laneKey : {"chain", "chainRight"})
+    if (const auto* lane = state[laneKey].getArray())
+      for (const auto& item : *lane)
+        if (item["effectKind"].toString() == juce::String(kindName))
+          return item["params"][key];
+  return {};
+}
+
+}  // namespace
+
+TEST(ChainLoadParamRestoreTest, AuditedDefaultsAgreeAcrossEveryMirror) {
+  // The engine constants the delay mirrors cite (the single source of truth).
+  EXPECT_DOUBLE_EQ(Delay::kRateMmDefaultHz, 0.8);
+  EXPECT_DOUBLE_EQ(Delay::kRateWobbleDefaultHz, 1.0);
+  EXPECT_DOUBLE_EQ(Delay::kRateModDefaultHz, 1.5);
+
+  for (const auto& pin : kDefaultPins) {
+    const juce::String label(juce::String(pin.kindName) + "." + pin.key);
+
+    // (1) The ChainBlock fresh-block row: a fresh block's row reports its
+    // declaration-site default.
+    TONE3000Processor src;
+    src.setPlayConfigDetails(2, 2, kFs, kBlock);
+    src.prepareToPlay(kFs, kBlock);
+    const auto id = src.addEffectBlock(pin.kind, "left", 0);
+    ASSERT_FALSE(id.empty()) << label;
+    const juce::var fresh = rowParamValue(src, pin.kindName, pin.key);
+    ASSERT_TRUE(fresh.isInt() || fresh.isDouble())
+        << label << " missing from the fresh row";
+    EXPECT_DOUBLE_EQ(static_cast<double>(fresh), pin.expected)
+        << label << ": the ChainBlock row default drifted";
+
+    // (2) The ProcessorState load fallback: strip the key from the save,
+    // reload -- the restored block must land on the same value.
+    juce::MemoryBlock stateBlob;
+    src.getStateInformation(stateBlob);
+    ASSERT_GT(stateBlob.getSize(), 0u) << label;
+    const auto stripped = stripBlockKeys(parseStateBlob(stateBlob), {pin.key});
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+    proc.setStateInformation(stripped.getData(), static_cast<int>(stripped.getSize()));
+    proc.prepareToPlay(kFs, kBlock);
+    const juce::var loaded = rowParamValue(proc, pin.kindName, pin.key);
+    ASSERT_TRUE(loaded.isInt() || loaded.isDouble())
+        << label << " missing after the stripped load";
+    EXPECT_DOUBLE_EQ(static_cast<double>(loaded), pin.expected)
+        << label << ": the ProcessorState load fallback drifted from the "
+               "fresh-block default (a missing-key save must equal a fresh block)";
+
+    // (3) The ChainState parse fallback: rebuild the item WITHOUT its
+    // params (this tree's var property access is read-only, so the item is
+    // reconstructed rather than mutated) -- every parse fallback fires.
+    juce::var st = src.getChainState(-1);
+    juce::Array<juce::var> chain;
+    if (auto* lane = st["chain"].getArray())
+      for (const auto& item : *lane) {
+        if (item["effectKind"].toString() != juce::String(pin.kindName)) {
+          chain.add(item);
+          continue;
+        }
+        auto obj = std::make_unique<juce::DynamicObject>();
+        if (auto* srcObj = item.getDynamicObject())
+          for (const auto& prop : srcObj->getProperties())
+            if (prop.name.toString() != "params")
+              obj->setProperty(prop.name, prop.value);
+        chain.add(juce::var(obj.release()));
+      }
+    if (auto* top = st.getDynamicObject())
+      top->setProperty("chain", juce::var(chain));
+    const auto parsed = t3k::ui::ChainState::parse(st);
+    const t3k::ui::ChainItem* found = nullptr;
+    for (const auto& it : parsed.chain)
+      if (it.isEffect && it.effectKind == pin.kindName)
+        found = &it;
+    ASSERT_NE(found, nullptr) << label << " lost in the parse";
+    EXPECT_DOUBLE_EQ(pin.read(*found), pin.expected)
+        << label << ": the ChainState parse fallback drifted from the "
+               "fresh-block default";
+  }
 }

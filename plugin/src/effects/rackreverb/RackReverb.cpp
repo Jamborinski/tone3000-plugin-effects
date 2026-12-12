@@ -720,6 +720,15 @@ void RackReverb::prepare(double sampleRate) {
   }
   releaseHold();
   lastFrozenParam_ = params_.frozen;  // consume: prepare lands live
+  // Audit W2-3: a freeze REQUESTED BEFORE this prepare used to be silently
+  // dropped by the releaseHold + edge-consume pair above. Honour the latched
+  // request (a host that set frozen=1 before the first prepare gets the hold
+  // after the documented cold window), so the request is not lost.
+  if (freezeRequestPending_ && params_.frozen >= 0.5) {
+    freezeTarget_ = true;
+    freezeArmed_ = true;
+    ensureLoopBuffers();
+  }
   prepared_ = true;
   setParams(params_);
 }
@@ -733,6 +742,8 @@ void RackReverb::reset() {
   // edge so a reset never re-freezes spontaneously.
   releaseHold();
   lastFrozenParam_ = params_.frozen;
+  freezeRequestPending_ = false;  // Audit W2-3: a reset never re-freezes
+                                  // spontaneously (the prepare latch law)
 }
 
 void RackReverb::remapFromFields(const Params& p) {
@@ -891,8 +902,11 @@ void RackReverb::setParams(const Params& in) {
       freezeTarget_ = true;
       freezeArmed_ = true;
       ensureLoopBuffers();
+      freezeRequestPending_ = true;  // Audit W2-3: honoured by the NEXT
+                                     // prepare too (request-before-prepare)
     } else {
       freezeTarget_ = false;
+      freezeRequestPending_ = false;
     }
     lastFrozenParam_ = p.frozen;
   }
@@ -960,6 +974,8 @@ void RackReverb::setParamsFromState(const Params& in) {
   p.frozen = 0.0;
   releaseHold();
   lastFrozenParam_ = 0.0;
+  freezeRequestPending_ = false;  // Audit W2-3: the state's live landing law
+                                  // also clears a pending pre-prepare request
   params_ = p;
   // Sync the latches WITHOUT re-seeding (audit B6): the saved state is legal
   // as-is -- a saved vint = 1 with post-latch free knobs (bits moved to 2.0)
@@ -1236,10 +1252,29 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         }
         if (++freezeRead_ == loopLen_)
           freezeRead_ = 0;
+        // Audit W2-3: finite-gate the held read. The window records gated
+        // input, but a non-finite input sample inside the capture window
+        // would otherwise ride the hold out forever (the engine is paused;
+        // nothing downstream refreshes it).
+        if (!std::isfinite(heldL))
+          heldL = 0.0f;
+        if (!std::isfinite(heldR))
+          heldR = 0.0f;
         const float a = freezeAlpha_;
         if (a != 0.0f) {
-          outL[i] = (1.0f - a) * outL[i] + a * heldL;
-          outR[i] = (1.0f - a) * outR[i] + a * heldR;
+          if (a >= 1.0f) {
+            // Steady hold: the engine was SKIPPED this chunk, so outL/outR
+            // hold stale scratch -- the old blend multiplied it by exactly
+            // 0.0, which is NaN for a non-finite stale value (0 * inf = NaN)
+            // and the a==1 hold is precisely where the engine never runs to
+            // refresh the scratch. Assign the held sample directly (bit-
+            // identical for finite scratch: 0*x + 1*y == y).
+            outL[i] = heldL;
+            outR[i] = heldR;
+          } else {
+            outL[i] = (1.0f - a) * outL[i] + a * heldL;
+            outR[i] = (1.0f - a) * outR[i] + a * heldR;
+          }
         }
       }
     }

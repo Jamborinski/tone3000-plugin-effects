@@ -38,7 +38,9 @@
     const float dampAlpha = static_cast<float>(1.0 - params_.tone);
     // Per-tap air low-pass (Moorer: farther reflections = darker); like Room/Chamber
     // this damps the bright recursive read that otherwise rings as a metallic shimmer.
-    const float airAlpha = static_cast<float>((1.0 - params_.tone) * (1.0 - kHallAirFrac));
+    // Audit W2-4: floored so tone = 1 keeps the early cluster alive (a zero
+    // alpha freezes the tap low-pass at 0 and the cluster silently dies).
+    const float airAlpha = static_cast<float>(juce::jmax(kToneDampFloor, (1.0 - params_.tone) * (1.0 - kHallAirFrac)));
     const float diffu = static_cast<float>(kHallDiffuseMix);  // the diffuse 3-D wash coupling
     const uint32_t wp = inHistWrite_;  // base history position for this block
     for (int ch = 0; ch < numChannels; ++ch) {
