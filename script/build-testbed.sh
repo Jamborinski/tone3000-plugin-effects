@@ -8,14 +8,17 @@
 #
 # Uses ccache (expects a static binary at $HOME/bin/ccache). If build-ui/ was
 # configured without CMAKE_CXX_COMPILER_LAUNCHER, reconfigures it in-place with
-# the -D launcher flag (no CMakeLists changes). Builds with --parallel 32.
+# the -D launcher flag (no CMakeLists changes). Builds with --parallel 12.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$REPO_ROOT/build-ui"
 SRC_DIR="$REPO_ROOT/plugin/ui/testbed"
 CCACHE="$HOME/bin/ccache"
-JOBS="${T3K_BUILD_JOBS:-32}"
+# House OOM cap: never bare -j/-j32 on heavy C++ -- 32x cc1plus peaks ~48 GB
+# and OOM-kills the whole cgroup; -j12 stays ~9-24 GB on a 60 GiB box
+# (full policy: .pi/agents.md, local-only).
+JOBS="${T3K_BUILD_JOBS:-12}"
 
 # (a) ccache on PATH (so reconfigure picks it up by name as well as absolute path)
 export PATH="$HOME/bin:$PATH"

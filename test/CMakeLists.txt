@@ -67,6 +67,8 @@ target_sources(DspTests PRIVATE
     src/bbd_delay_tests.cpp
     src/bbd_chorus_tests.cpp
     src/rack_delay_tests.cpp
+    src/tape_echo_tests.cpp
+    src/junechorus_tests.cpp
     src/rack_reverb_tests.cpp
     src/reverb_mix_parity_tests.cpp
     src/chain_load_param_restore_tests.cpp
@@ -132,6 +134,10 @@ target_sources(DspTests PRIVATE
     src/tuner_mute_tests.cpp
     src/tuner_tests.cpp
     src/worker_pool_tests.cpp
+    # DELIBERATELY NOT compiled here: src/os_bench.cpp is a manual NAM CPU
+    # benchmark with its own main() (build instructions in its header);
+    # linking it would collide with DspTests' gtest main. It stays an
+    # out-of-tree probe tool, not a dead source in this target.
     # Compiled straight from the plugin tree so the tests exercise the real
     # processor, not a copy. GUI sources are excluded; HEADLESS=1 below
     # compiles the processor exactly like the headless plugin build.

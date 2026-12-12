@@ -63,3 +63,11 @@ build-sweep/
 
 # worker build dirs (per-wave isolated cmake trees)
 build-*/
+
+# Audit wave 3 (W3-5a): local artifacts that polluted git status -- the
+# ear-check WAV dump dir, the wave6 bench binary, and the openwiki run-state
+# file. (The tracked research/*.wav modifications and STUDIO_DELAY_RECOVERY.md
+# stay visible on purpose.)
+dist-earcheck/
+wave6bin
+openwiki/.run.json

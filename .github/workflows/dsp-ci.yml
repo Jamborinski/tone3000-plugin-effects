@@ -93,9 +93,31 @@ jobs:
         run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel 2
 
       # Headless: DspTests compiles the real DSP plus one UI file (Labels),
-      # no window, no sound card.
+      # no window, no sound card. The -E pattern excludes the BENCHMARK tier
+      # (script/test-dsp.sh BENCHMARK_TESTS is the single source of truth):
+      # hardware-calibrated CPU-ceiling/diagnostic tests (ReverbCeiling.* and
+      # friends) flake or fail on CI runners and are NEVER part of a CI gate.
       - name: Run DSP tests
-        run: ctest --test-dir build/test --output-on-failure
+        run: |
+          EXCL='^(ReverbCeiling|RoomProbe|ChamberProbe|PlateProbe|'
+          EXCL+='PlateCombCpu|UniModDramaProbe|StudioDelayAuditProbe|'
+          EXCL+='StudioDelaySonicProbe)\.'
+          EXCL+='|^(BudgetConvolverCost\.FlatPerBlockCostLongKernel|'
+          EXCL+='IrBlockSizeTest\.IrCpuDoesNotScaleWithPromisedMaxBlockSize|'
+          EXCL+='MultiCoreTest\.ReportsParallelSpeedup|'
+          EXCL+='MultiCoreTest\.ReportsOversampledSpeedup|'
+          EXCL+='PlateCap\.CpuAtDecayPoints|'
+          EXCL+='PlateTexture\.CpuWithinBaselineClass|'
+          EXCL+='PlateTexture\.R2_CpuWithSharedModOn|'
+          EXCL+='RetroReverbTest\.CalibrateReferencePresets|'
+          EXCL+='TEMPMeasure\.DecaySweep|'
+          EXCL+='TEMPMeasure\.DecaySweepCrest|'
+          EXCL+='RackReVerb\.Dump(C4PostGainPeaks|DarkTankSweeps|'
+          EXCL+='HiFiAAListenPairs|ModalBeepDemos|ModeIrs)|'
+          EXCL+='ReverbTest\.R2_Mod(ClickSharpnessSweep|ClickSpikeSweep|'
+          EXCL+='SonicProbe|SonicSweep|TailClickSweep|TransientHunt|'
+          EXCL+='VoicesSpikeSweep|WriteTauSonicSweep))$'
+          ctest --test-dir build/test --output-on-failure -E "$EXCL"
 
       # The UI testbed is a JUCE GUI app: the self-tests (focus policy,
       # widgets, parsers) run against a virtual display.

@@ -221,19 +221,82 @@ jobs:
       # The default build already compiles DspTests (registered with ctest),
       # so running the suite costs seconds. macOS runs both slices: arm64
       # natively, and x86_64 under Rosetta since it has its own NAM kernels.
+      # The -E pattern on each excludes the BENCHMARK tier (script/test-dsp.sh
+      # BENCHMARK_TESTS is the single source of truth): hardware-calibrated
+      # CPU-ceiling/diagnostic tests (ReverbCeiling.* and friends) flake or
+      # fail on CI runners and are NEVER part of a CI gate.
       - name: Run DSP tests (Linux / Windows)
         if: matrix.os != 'macos'
-        run: ctest --test-dir build/test --output-on-failure
+        # Forced bash so the EXCL concatenation below is one syntax on every
+        # runner (the Windows default shell is pwsh).
+        shell: bash
+        run: |
+          EXCL='^(ReverbCeiling|RoomProbe|ChamberProbe|PlateProbe|'
+          EXCL+='PlateCombCpu|UniModDramaProbe|StudioDelayAuditProbe|'
+          EXCL+='StudioDelaySonicProbe)\.'
+          EXCL+='|^(BudgetConvolverCost\.FlatPerBlockCostLongKernel|'
+          EXCL+='IrBlockSizeTest\.IrCpuDoesNotScaleWithPromisedMaxBlockSize|'
+          EXCL+='MultiCoreTest\.ReportsParallelSpeedup|'
+          EXCL+='MultiCoreTest\.ReportsOversampledSpeedup|'
+          EXCL+='PlateCap\.CpuAtDecayPoints|'
+          EXCL+='PlateTexture\.CpuWithinBaselineClass|'
+          EXCL+='PlateTexture\.R2_CpuWithSharedModOn|'
+          EXCL+='RetroReverbTest\.CalibrateReferencePresets|'
+          EXCL+='TEMPMeasure\.DecaySweep|'
+          EXCL+='TEMPMeasure\.DecaySweepCrest|'
+          EXCL+='RackReVerb\.Dump(C4PostGainPeaks|DarkTankSweeps|'
+          EXCL+='HiFiAAListenPairs|ModalBeepDemos|ModeIrs)|'
+          EXCL+='ReverbTest\.R2_Mod(ClickSharpnessSweep|ClickSpikeSweep|'
+          EXCL+='SonicProbe|SonicSweep|TailClickSweep|TransientHunt|'
+          EXCL+='VoicesSpikeSweep|WriteTauSonicSweep))$'
+          ctest --test-dir build/test --output-on-failure -E "$EXCL"
 
       - name: Run DSP tests (macOS)
         if: matrix.os == 'macos'
-        run: ctest --test-dir build-arm64/test --output-on-failure
+        run: |
+          EXCL='^(ReverbCeiling|RoomProbe|ChamberProbe|PlateProbe|'
+          EXCL+='PlateCombCpu|UniModDramaProbe|StudioDelayAuditProbe|'
+          EXCL+='StudioDelaySonicProbe)\.'
+          EXCL+='|^(BudgetConvolverCost\.FlatPerBlockCostLongKernel|'
+          EXCL+='IrBlockSizeTest\.IrCpuDoesNotScaleWithPromisedMaxBlockSize|'
+          EXCL+='MultiCoreTest\.ReportsParallelSpeedup|'
+          EXCL+='MultiCoreTest\.ReportsOversampledSpeedup|'
+          EXCL+='PlateCap\.CpuAtDecayPoints|'
+          EXCL+='PlateTexture\.CpuWithinBaselineClass|'
+          EXCL+='PlateTexture\.R2_CpuWithSharedModOn|'
+          EXCL+='RetroReverbTest\.CalibrateReferencePresets|'
+          EXCL+='TEMPMeasure\.DecaySweep|'
+          EXCL+='TEMPMeasure\.DecaySweepCrest|'
+          EXCL+='RackReVerb\.Dump(C4PostGainPeaks|DarkTankSweeps|'
+          EXCL+='HiFiAAListenPairs|ModalBeepDemos|ModeIrs)|'
+          EXCL+='ReverbTest\.R2_Mod(ClickSharpnessSweep|ClickSpikeSweep|'
+          EXCL+='SonicProbe|SonicSweep|TailClickSweep|TransientHunt|'
+          EXCL+='VoicesSpikeSweep|WriteTauSonicSweep))$'
+          ctest --test-dir build-arm64/test --output-on-failure -E "$EXCL"
 
       - name: Run DSP tests (macOS x86_64)
         if: matrix.os == 'macos'
         run: |
           arch -x86_64 /usr/bin/true 2>/dev/null || softwareupdate --install-rosetta --agree-to-license
-          ctest --test-dir build-x86_64/test --output-on-failure
+          EXCL='^(ReverbCeiling|RoomProbe|ChamberProbe|PlateProbe|'
+          EXCL+='PlateCombCpu|UniModDramaProbe|StudioDelayAuditProbe|'
+          EXCL+='StudioDelaySonicProbe)\.'
+          EXCL+='|^(BudgetConvolverCost\.FlatPerBlockCostLongKernel|'
+          EXCL+='IrBlockSizeTest\.IrCpuDoesNotScaleWithPromisedMaxBlockSize|'
+          EXCL+='MultiCoreTest\.ReportsParallelSpeedup|'
+          EXCL+='MultiCoreTest\.ReportsOversampledSpeedup|'
+          EXCL+='PlateCap\.CpuAtDecayPoints|'
+          EXCL+='PlateTexture\.CpuWithinBaselineClass|'
+          EXCL+='PlateTexture\.R2_CpuWithSharedModOn|'
+          EXCL+='RetroReverbTest\.CalibrateReferencePresets|'
+          EXCL+='TEMPMeasure\.DecaySweep|'
+          EXCL+='TEMPMeasure\.DecaySweepCrest|'
+          EXCL+='RackReVerb\.Dump(C4PostGainPeaks|DarkTankSweeps|'
+          EXCL+='HiFiAAListenPairs|ModalBeepDemos|ModeIrs)|'
+          EXCL+='ReverbTest\.R2_Mod(ClickSharpnessSweep|ClickSpikeSweep|'
+          EXCL+='SonicProbe|SonicSweep|TailClickSweep|TransientHunt|'
+          EXCL+='VoicesSpikeSweep|WriteTauSonicSweep))$'
+          ctest --test-dir build-x86_64/test --output-on-failure -E "$EXCL"
 
       # The native UI's pure-logic unit tests (plugin/ui/testbed/SelfTests.cpp:
       # parsers, wrapping, OAuth/PKCE, token refresh, the connection gate).

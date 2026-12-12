@@ -7,8 +7,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-export PATH=/home/jambo/buildkit/cmake-4.2.3-linux-x86_64/bin:/home/jambo/buildkit/hostbin:/home/jambo/buildkit/stage/usr/bin:$PATH
-export LD_LIBRARY_PATH=/home/jambo/buildkit/stage/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+# Staged buildkit (CMake + JUCE host deps) — overridable via T3K_BUILDKIT so
+# the script is not pinned to one user's home (default keeps the repo owner's
+# behavior identical: $HOME == /home/jambo here).
+BUILDKIT="${T3K_BUILDKIT:-$HOME/buildkit}"
+
+export PATH="$BUILDKIT/cmake-4.2.3-linux-x86_64/bin:$BUILDKIT/hostbin:$BUILDKIT/stage/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$BUILDKIT/stage/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 BIN=./build-ui/UiTestbed_artefacts/Release/UiTestbed
 [ -x "$BIN" ] || { echo "build first: cmake --build build-ui --target UiTestbed"; exit 1; }

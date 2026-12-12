@@ -42,7 +42,10 @@ case "$build_type" in
 esac
 
 os="$(uname -s)"
-artefacts="build/plugin/TONE3000_artefacts/$build_type"
+# Artefacts root overridable for non-default build trees (e.g. the
+# release-build/ CMake preset: T3K_ARTEFACTS_ROOT=release-build/plugin/
+# TONE3000_artefacts). Default matches the plain `build/` tree.
+artefacts="${T3K_ARTEFACTS_ROOT:-build/plugin/TONE3000_artefacts}/$build_type"
 
 find_pluginval() {
   if command -v pluginval > /dev/null; then
@@ -133,7 +136,10 @@ for format in "${formats[@]}"; do
         continue
       fi
       target="$artefacts/CLAP/TONE3000.clap"
-      if [ ! -d "$target" ]; then
+      # -e, not -d: on Linux/Windows TONE3000.clap is a SINGLE FILE (see
+      # script/installer/linux/install.sh); only the macOS build is a bundle
+      # dir.
+      if [ ! -e "$target" ]; then
         echo "Not found: $target (build it first: cmake --build build)" >&2
         failures+=(CLAP)
         continue

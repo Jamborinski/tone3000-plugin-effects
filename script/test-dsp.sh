@@ -528,11 +528,16 @@ run_shard() { # $1 = label, $2 = space-separated units; results into $SHARD_DIR
     # anon-RSS). %M = max resident set size in kB (GNU time).
     /usr/bin/time -f '%M' -o "$rss" "$BIN" --gtest_filter="$full" \
       > "${SHARD_DIR}/${label}.log" 2>/dev/null
+    # rc MUST be captured immediately after the binary: any command between
+    # the invocation and `rc=$?` (the fallback branch's rss echo once did)
+    # clobbers the exit status and turns a failing shard into a false green
+    # (audit wave 3, W3-1).
+    rc=$?
   else
     "$BIN" --gtest_filter="$full" > "${SHARD_DIR}/${label}.log" 2>&1
+    rc=$?
     echo 0 > "$rss"
   fi
-  rc=$?
   set -e
   t1=$(date +%s)
   echo "$rc" > "${SHARD_DIR}/${label}.rc"
