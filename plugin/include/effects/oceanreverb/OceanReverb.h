@@ -2,6 +2,8 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include "FastWaveTables.h"
+
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -14,13 +16,13 @@
  *
  *   1. Input diffusion  – a variable-tap allpass chain per channel (pre-smears
  *                         the input before it hits the FDN).
- *   2. FDN core         – up to kNumLines delay lines mixed through a signed,
- *                         normalised Hadamard diffusion matrix.
+ *   2. FDN core         – kNumLines delay lines mixed through a signed,
+ *                         orthonormal Hadamard diffusion matrix.
  *   3. Per-line DSP     – an LFO-modulated delay line, an allpass "tank"
- *                         diffusion chain, a two-pole LP + one-pole HP feedback
- *                         filter, and a tanh soft-clip that stabilises the loop
- *                         when the (compensated) feedback is driven above unity.
- *   4. Stereo output    – bloom-weighted panning across even/odd line pairs.
+ *                         diffusion chain, a two-pole LP + one-pole HP
+ *                         feedback filter, and a tanh soft-clip.
+ *   4. Stereo output    – bloom-weighted even/odd line panning (decorrelation)
+ *                         followed by an M/S width reshape (spread).
  *
  * Like the other model-less effects, process() replaces the dry in the buffer
  * with the WET reverb sum; the block's surrounding input-gain / EQ / Mix /
@@ -39,25 +41,67 @@
  * All Params are stored 0..1 (the UI scale is fraction01); the human-facing
  * units (delay scale, Hz, sample depths) are derived inside setParams() so the
  * stored value never escapes the 0..1 clamp (the round-trip gate in
- * test/src/effect_ui_scale_tests.cpp).
+ * test/src/effect_ui_scale_tests.cpp). Persisted ids oceanSpread/oceanBloom
+ * are UNCHANGED by the audit wave -- only their engine semantics did.
+ *
+ * HOUSE LAWS (OceanReverb audit wave A, 2026-12; each pinned by a regression
+ * test in test/src/ocean_reverb_effect_tests.cpp):
+ *  - 48 kHz scaling law (F3): every sample-count constant -- the base-delay
+ *    table, the mod depth, the delay-line capacity -- is specified at 48 kHz
+ *    and scaled by sampleRate/48000 in prepare()/setParams() (the
+ *    SpringTankMath.h convention), so chain oversampling (the chain prepares
+ *    at 48000 x factor) never retimes the engine.
+ *  - Loop-gain cap law (F2): the FDN loop feedback is hard-capped at
+ *    kMaxLoopGain (0.9995) for EVERY dial value. The old sqrt(32/16) matrix
+ *    scale that rode on the feedback path (max loop gain 1.413 -> a saturated
+ *    distortion oscillator above dial ~0.589) is GONE: the 16x16 Hadamard
+ *    sub-block is orthonormal exactly as built, so mixing is energy-
+ *    preserving and the loop gain alone bounds the decay. The sqrt(2) level
+ *    compensation moved to the output normalisation (mWetNorm, F2b).
+ *  - M/S width landmark law (F4, spread): spread is the M/S WIDTH knob with
+ *    Spring's tapered piecewise law -- 0 = mono (L == R), 0.5 = unity
+ *    (bit-transparent, the reshape is skipped), 1 = extended (g = 1.5).
+ *  - Bloom law (F4): bloom is an INDEPENDENT decorrelation amount -- it scales
+ *    the even/odd line parity panning (gain 0.5 +- bloom*0.5*panDir), NOT
+ *    multiplied with spread (the old spread*bloom product made the default
+ *    output mono and left the spread knob inert).
+ *  - NaN-recovery law (F1): a non-finite host sample is treated as silence at
+ *    the engine gate, and a line fed a non-finite sample clears its signal
+ *    state -- a poison sample can never latch NaN through the feedback loop.
+ *  - baseDelay write law: fdnLines[i].baseDelay is REWRITTEN EVERY SAMPLE
+ *    from the smoothed size (openwiki/systems/reverb-families.md) -- a stale
+ *    or zero baseDelay collapses the lines and kills the Size knob (pinned by
+ *    SizeChangesResponse).
  */
 class OceanReverb {
  public:
   // --- Engine limits ---
-  static constexpr int kNumLines = 32;      // FDN delay lines
-  static constexpr int kMaxApTank = 64;     // allpass tank stages per line (cap)
-  static constexpr int kMaxInputAp = 16;    // input-diffusion taps per channel (cap)
-  // The modulated delay lines are sized a little past the largest base delay so
-  // the LFO depth can push the read tap safely; base delays top out near 8000
-  // samples and `size` scales them up to ~4x.
+  // Audit F12: kNumLines was 32 but only the first kFdnOrder = 16 lines were
+  // ever mixed -- the other 16 x 40000-float lines were prepared + reset and
+  // never touched (~2.5 MB of dead allocation). Trimmed to the used count.
+  // If a future "lines" knob returns, grow kNumLines AND kFdnOrder together:
+  // the base-delay / LFO tables and mixMatrix key off kNumLines, while
+  // buildMatrix / mWetNorm key off kFdnOrder.
+  static constexpr int kNumLines = 16;       // FDN delay lines (== kFdnOrder)
+  static constexpr int kMaxApTank = 64;      // allpass tank stages per line (cap)
+  static constexpr int kMaxInputAp = 8;      // input-diffusion taps (== kTapAmount, F12)
+  // The modulated delay lines are sized a little past the largest base delay
+  // so the LFO depth can push the read tap safely; base delays top out at
+  // 3061 samples (48 kHz domain) and `size` scales them up to 4x (~12.3k),
+  // so 40000 leaves generous headroom. SPECIFIED AT 48 kHz (the house scaling
+  // law): prepare() scales the capacity by sampleRate/48000 (audit F3).
   static constexpr int kMaxDelaySamples = 40000;
+  // Loop-gain cap law (audit F2): the FDN feedback is hard-capped here for
+  // every dial value; with the orthonormal mixing matrix this bounds the
+  // decay unconditionally (the tanh soft-clip is the second line of defence).
+  static constexpr double kMaxLoopGain = 0.9995;
   // Max stored param (0..1) so a value never escapes the clamp.
   static constexpr double kMinParam = 0.0;
   static constexpr double kMaxParam = 1.0;
 
   // --- Pinned internal engine constants (not user-facing; drive the FDN's
   //     density and character without exposing 12 more knobs). ---
-  static constexpr int kFdnOrder = 16;      // active FDN lines (1..kNumLines)
+  static constexpr int kFdnOrder = 16;      // active FDN lines (== kNumLines, F12)
   static constexpr int kTankStages = 8;     // per-line allpass tank stages
   static constexpr int kTapAmount = 8;      // input-diffusion taps per channel
   static constexpr double kMaxSizeScale = 4.0;  // `size` 0..1 -> base-delay scale 0.1..4
@@ -70,9 +114,14 @@ class OceanReverb {
     double preDiffuse = 0.65; // 0..1 -> input diffusion density
     double tankDiffuse = 0.53;// 0..1 -> per-line tank diffusion density
     double modRate = 0.48;    // 0..1 -> mod rate (log, ~0.01..8 Hz)
-    double modDepth = 0.08;   // 0..1 -> mod depth (0..50 samples)
-    double spread = 0.3;      // 0..1 -> stereo spread / width
-    double bloom = 0.0;       // 0..1 -> bloom panning amount
+    double modDepth = 0.08;   // 0..1 -> mod depth (0..50 samples AT 48 kHz; rate-scaled, F3)
+    // Audit F4 defaults: spread sits ON the unity landmark (transparent M/S)
+    // and bloom is live decorrelation. Five-sources-of-truth: these NSDMI
+    // values must agree with ChainBlock.h / ProcessorChain.cpp BlockRow /
+    // ProcessorState.cpp load fallbacks / ChainState.h+ChainState.cpp parse
+    // defaults (mirrors the spring wave-1 default change, 964db018).
+    double spread = 0.5;      // 0..1 -> M/S width (0 = mono, 0.5 = unity, 1 = extended)
+    double bloom = 0.5;       // 0..1 -> decorrelation: even/odd line parity panning
   };
 
   void prepare(double sampleRate);
@@ -89,6 +138,7 @@ class OceanReverb {
 
   // Public for tests: a few derived per-block constants.
   double derivedSizeScale() const { return mSize; }
+  /** The loop-gain-capped feedback target (audit F2): always <= kMaxLoopGain. */
   double derivedFeedback() const { return mCompFb; }
 
  private:
@@ -111,83 +161,136 @@ class OceanReverb {
     void reset() noexcept { z1 = 0.0f; }
   };
 
+  // Ocean delay-line type: the JUCE DSP linear-interpolation line. Aliased
+  // so the member declaration stays plain (no template args in-class), the
+  // SpringReverb.h pattern.
+  using FDNDelayLine =
+      juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>;
+
   // One FDN line: LFO-modulated delay -> allpass tank -> two-pole LP + HP ->
   // tanh soft-clip (stabilises the loop above unity feedback).
   struct FDNLine {
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delay;
+    FDNDelayLine delay;
     std::array<Allpass, kMaxApTank> tankAP;
     OnePole lpFilter;
     OnePole lpFilter2;
     OnePole hpFilter;
 
-    float lfoPhase = 0.0f;
+    // Audit F9: the phase accumulator is DOUBLE -- at the minimum rate
+    // (0.01 Hz) the per-sample increment is ~1.7e-7 cycles, which stalls a
+    // float accumulator on ULPs (Spring audit fix 6). Convert to float only
+    // for the wavetable sine.
+    double lfoPhase = 0.0;
     float lastOut = 0.0f;
     float baseDelay = 0.0f;
     float maxSafeDly = 0.0f;
 
+    // Audit F7 (house audit-fix-4/11 pattern, as SpringLine): a re-prepare
+    // with unchanged rate AND capacity skips the re-alloc + reset so the line
+    // contents survive (oversample toggles keep the wash running).
+    bool prepared = false;
+    double preparedSampleRate = 0.0;
+    int preparedMaxDelay = 0;
+
     void prepare(double sampleRate, int maxDelaySamples) {
-      juce::dsp::ProcessSpec spec;
-      spec.sampleRate = sampleRate;
-      spec.maximumBlockSize = 1024;
-      spec.numChannels = 1;
+      if (prepared && preparedSampleRate == sampleRate &&
+          preparedMaxDelay == maxDelaySamples)
+        return;  // F7: same-rate re-prepare keeps the contents.
+
+      // Explicit aggregate init: maximumBlockSize = 0 is deliberate -- the
+      // JUCE fork's DelayLine::prepare (juce_DelayLine.cpp) reads only
+      // numChannels + sampleRate, and a stale hardcoded 1024 would be a
+      // latent overrun if it ever started mattering (Spring audit fix 11).
+      // Initializing every member also leaves no indeterminate field.
       delay.setMaximumDelayInSamples(maxDelaySamples);
-      delay.prepare(spec);
+      delay.prepare(juce::dsp::ProcessSpec{sampleRate, 0u, 1u});
       maxSafeDly = static_cast<float>(maxDelaySamples - 64);
+      prepared = true;
+      preparedSampleRate = sampleRate;
+      preparedMaxDelay = maxDelaySamples;
       reset();
     }
 
-    void reset() {
+    // Audit F1 (NaN-recovery law): clear the SIGNAL state (delay contents,
+    // tank, filters, feedback register) but keep baseDelay/lfoPhase -- called
+    // when a non-finite sample reaches the line so the NaN cannot latch
+    // through the feedback loop forever.
+    void clearSignalState() {
       delay.reset();
       for (auto& ap : tankAP) ap.reset();
       lpFilter.reset(); lpFilter2.reset(); hpFilter.reset();
-      lfoPhase = lastOut = baseDelay = 0.0f;
+      lastOut = 0.0f;
     }
 
+    void reset() {
+      clearSignalState();
+      lfoPhase = 0.0;
+      baseDelay = 0.0f;
+    }
+
+    /** tankSpread: the deterministic per-stage allpass spread factors (audit
+        F11, computed in setParams) -- one shared coeff for every tank stage
+        gives periodic metallic colouring; the factors break the periodicity
+        without a Random stream. */
     float process(float in,
                   float lpCoeff, float hpCoeff,
                   float lfoRate, float lfoDepth,
-                  float tankDiffCoeff, int tankDiffStages,
+                  float tankDiffCoeff, const float* tankSpread, int tankDiffStages,
                   double sr) noexcept {
-      lfoPhase += static_cast<float>(lfoRate / sr);
+      // Audit F1 (NaN-recovery law): a non-finite input must not poison the
+      // loop -- treat it as silence and clear this line's state so the tank
+      // recovers instead of ringing NaN forever (the Spring audit-fix-7 rule).
+      if (!std::isfinite(in)) {
+        clearSignalState();
+        return 0.0f;
+      }
+
+      // Audit F9/F10: double phase accumulator, wavetable sine (FastWaveTables
+      // sinPhase: max abs err 1.19e-6 vs std::sin). The floor wrap keeps the
+      // phase in [0,1) cycles as the table demands.
+      lfoPhase += static_cast<double>(lfoRate) / sr;
       lfoPhase -= std::floor(lfoPhase);
       const float lfo =
-          juce::dsp::FastMathApproximations::sin(lfoPhase * juce::MathConstants<float>::twoPi);
+          t3k::fastwave::sinPhase(static_cast<float>(lfoPhase));
 
       const float modDly =
           juce::jlimit(1.0f, maxSafeDly, baseDelay + lfo * lfoDepth);
       delay.pushSample(0, in);
       float out = delay.popSample(0, modDly);
 
+      // Audit F11: per-stage coeff spread (clamped < 0.95 so the allpass
+      // never approaches instability); audit F10: tabled tanh (FastWaveTables
+      // tanhSat: max abs err 1.47e-6 vs std::tanh over [-8,8]). The 0.9/1.111
+      // shaping constants are unchanged.
       const int stages = juce::jmin(tankDiffStages, kMaxApTank);
       for (int i = 0; i < stages; ++i)
-        out = tankAP[static_cast<size_t>(i)].process(out, tankDiffCoeff);
+        out = tankAP[static_cast<size_t>(i)].process(
+            out, juce::jmin(tankDiffCoeff * tankSpread[static_cast<size_t>(i)], 0.949f));
 
       out = lpFilter.processLP(out, lpCoeff);
       out = lpFilter2.processLP(out, lpCoeff);
       out = hpFilter.processHP(out, hpCoeff);
 
-      out = std::tanh(out * 0.9f) * 1.111f;
+      out = t3k::fastwave::tanhSat(out * 0.9f) * 1.111f;
       lastOut = out;
       return out;
     }
   };
 
   // Per-line base delays (odd-ish, near-prime) so the FDN's comb modes do not
-  // align; the first kNumLines of the reference table.
+  // align. SPECIFIED AT 48 kHz (the house scaling law, audit F3) -- prepare()
+  // pre-scales the working table by sampleRate/48000. Audit F12: trimmed from
+  // 32 to the kFdnOrder lines actually mixed (the reference table's first 16).
   static constexpr std::array<int, kNumLines> baseDelays() {
     return std::array<int, kNumLines>{
         1013, 1103, 1201, 1303, 1409, 1511, 1619, 1733,
-        1861, 2003, 2153, 2311, 2477, 2657, 2851, 3061,
-        3271, 3499, 3739, 4001, 4273, 4567, 4877, 5209,
-        5563, 5939, 6343, 6779, 7237, 7481, 7727, 7963};
+        1861, 2003, 2153, 2311, 2477, 2657, 2851, 3061};
   }
   // Per-line LFO rate offsets (slightly detuned sines -> non-repeating motion).
   static constexpr std::array<float, kNumLines> lfoOffsets() {
     return std::array<float, kNumLines>{
         1.00f, 1.03f, 0.97f, 1.07f, 0.93f, 1.11f, 0.89f, 1.15f,
-        1.04f, 0.96f, 1.08f, 0.92f, 1.12f, 0.88f, 1.06f, 0.94f,
-        1.02f, 0.98f, 1.10f, 0.90f, 1.14f, 0.86f, 1.05f, 0.95f,
-        1.01f, 0.99f, 1.09f, 0.91f, 1.13f, 0.87f, 1.07f, 0.93f};
+        1.04f, 0.96f, 1.08f, 0.92f, 1.12f, 0.88f, 1.06f, 0.94f};
   }
 
   std::array<FDNLine, kNumLines> fdnLines;
@@ -195,21 +298,32 @@ class OceanReverb {
   std::array<Allpass, kMaxInputAp> inputDiffR;
   // Normalised signed Hadamard diffusion matrix (built in prepare).
   std::array<float, kNumLines * kNumLines> mixMatrix;
+  // Audit F3: base delays pre-scaled to the prepared rate (48 kHz law); the
+  // PER-SAMPLE write law is kept -- process() still rewrites each line's
+  // baseDelay from the smoothed size every sample.
+  std::array<float, kNumLines> scaledBaseDelays;
+  // Audit F11: deterministic per-stage allpass spread factors (golden-angle
+  // sine walk in [0.70, 1.00]), recomputed in setParams; no Random stream, so
+  // renders stay bit-identical (the determinism gate).
+  std::array<float, kMaxApTank> tankSpread;
+  std::array<float, kMaxInputAp> inputSpread;
 
   // Per-parameter targets, computed in setParams() (message thread) and read
-  // by process() (audio thread); a benign torn read on a target is harmless
-  // because the smoothers converge on the next sample.
+  // by process() (audio thread). Audit F6 (documented, deliberately NOT
+  // changed): the plain-float targets are the house-standard non-atomic
+  // pattern, identical to SpringReverb -- formally a benign torn read, but
+  // tolerated because the smoothers converge on the next sample.
   float mSize = 0.0f;        // base-delay scale (0.1..4)
-  float mCompFb = 0.0f;      // compensated feedback (may exceed 1; tanh bounds it)
-  float mWetNorm = 0.0f;     // output level normalisation
+  float mCompFb = 0.0f;      // loop-gain-capped feedback (<= kMaxLoopGain, F2)
+  float mWetNorm = 0.0f;     // output level normalisation (carries the F2b sqrt2)
   float mLpCoeff = 0.0f;     // one-pole LP coeff (1 - exp(-2pi f/sr))
   float mHpCoeff = 0.0f;     // one-pole HP coeff
   float mPreDiff = 0.0f;     // input-diffusion allpass coeff
   float mTankDiff = 0.0f;    // per-line tank allpass coeff
   float mModRate = 0.0f;     // Hz
-  float mModDepth = 0.0f;    // samples
-  float mSpread = 0.0f;      // 0..1
-  float mBloom = 0.0f;       // 0..1
+  float mModDepth = 0.0f;    // samples (rate-scaled, F3)
+  float mSpread = 0.0f;      // 0..1 M/S width target (per-block gain, F4)
+  float mBloom = 0.0f;       // 0..1 decorrelation target
 
   // Per-sample smoothers (advanced on the audio thread in process only).
   static constexpr float kSmoothTimeSec = 0.020f;
@@ -222,12 +336,20 @@ class OceanReverb {
   juce::SmoothedValue<float> smTankDiff;
   juce::SmoothedValue<float> smModRate;
   juce::SmoothedValue<float> smModDepth;
-  juce::SmoothedValue<float> smSpread;
+  // Audit F4: spread is NOT smoothed per-sample -- the M/S width gain is
+  // derived per block from the target (Spring's wg pattern), so the unity
+  // landmark (spread = 0.5 -> g = 1.0) is bit-exact.
   juce::SmoothedValue<float> mBloomSm;  // named member (juce::SmoothedValue) — kept distinct from the mBloom target
 
   double sampleRate_ = 0.0;
   int lane_ = 0;
   Params params_;
+  // Audit F7 bookkeeping (house audit-fix-4 pattern): a same-rate, same-
+  // capacity re-prepare keeps the line contents AND the input-diffusion /
+  // smoother state; anything else is a full rebuild.
+  bool preparedEngine_ = false;
+  double preparedSampleRate_ = 0.0;
+  int preparedCapacity_ = 0;
 
   void buildMatrix();
 };

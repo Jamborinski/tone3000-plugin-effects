@@ -1111,8 +1111,8 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.oceanTankDiffuse = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanTankDiffuse", 0.53)));
       block.oceanModRate = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanModRate", 0.48)));
       block.oceanModDepth = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanModDepth", 0.08)));
-      block.oceanSpread = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSpread", 0.3)));
-      block.oceanBloom = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanBloom", 0.0)));
+      block.oceanSpread = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanSpread", 0.5)));
+      block.oceanBloom = juce::jlimit(OceanReverb::kMinParam, OceanReverb::kMaxParam, static_cast<double>(blockState.getProperty("oceanBloom", 0.5)));
       // FetCompressor (all 0..1, clamped to the engine's kMinParam..kMaxParam).
       block.fetRatio = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetRatio", 0.2)));
       block.fetThreshold = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetThreshold", 4.0 / 9.0)));

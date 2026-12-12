@@ -1437,7 +1437,7 @@ struct ChainBlock {
             springSpread, springPitch, springCoils, springStages,
             springModRate, springModDepth, springWidth, springReverbMode};
   }
-  // OceanReverb (EffectKind::OceanReverb): the 32-line FDN reverb (see
+  // OceanReverb (EffectKind::OceanReverb): the 16-line FDN reverb (see
   // OceanReverb.h). All params
   // normalised 0..1; the engine derives the real units (delay scale, Hz,
   // sample depths) itself, so the stored value never escapes the 0..1 clamp
@@ -1449,9 +1449,14 @@ struct ChainBlock {
   double oceanPreDiffuse = 0.65; // 0..1 -> input diffusion density
   double oceanTankDiffuse = 0.53;// 0..1 -> per-line tank diffusion density
   double oceanModRate = 0.48;    // 0..1 -> mod rate (log, ~0.01..8 Hz)
-  double oceanModDepth = 0.08;   // 0..1 -> mod depth (0..50 samples)
-  double oceanSpread = 0.3;      // 0..1 -> stereo spread / width
-  double oceanBloom = 0.0;       // 0..1 -> bloom panning amount
+  double oceanModDepth = 0.08;   // 0..1 -> mod depth (0..50 samples AT 48 kHz; rate-scaled)
+  // Audit-wave-A defaults (must match OceanReverb::Params NSDMI, the
+  // ProcessorChain BlockRow insert defaults, the ProcessorState load
+  // fallbacks and the ChainState.h/.cpp parse defaults): spread sits ON the
+  // M/S unity landmark, bloom is live decorrelation (the old 0.3/0.0 pair
+  // rendered mono by construction -- spread*bloom = 0).
+  double oceanSpread = 0.5;      // 0..1 -> M/S width (0 = mono, 0.5 = unity, 1 = extended)
+  double oceanBloom = 0.5;       // 0..1 -> decorrelation: even/odd line parity panning
   OceanReverb::Params oceanReverbParams() const {
     // ORDER MUST MATCH OceanReverb::Params exactly (positional).
     return {oceanSize, oceanFeedback, oceanDamping, oceanLoCut, oceanPreDiffuse,

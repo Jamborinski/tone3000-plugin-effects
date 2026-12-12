@@ -2017,11 +2017,13 @@ juce::var TONE3000Processor::getChainState(int knownRevision) const {
     double springWidth = 0.5;
     int springReverbMode = 0;
 
-    // OceanReverb (EffectKind::OceanReverb) -- all stored 0..1.
+    // OceanReverb (EffectKind::OceanReverb) -- all stored 0..1. Defaults match
+    // the ChainBlock NSDMI / OceanReverb::Params (audit wave A: spread 0.5 =
+    // M/S unity, bloom 0.5 = live decorrelation).
     double oceanSize = 0.5, oceanFeedback = 0.58, oceanDamping = 0.3;
     double oceanLoCut = 0.1, oceanPreDiffuse = 0.65, oceanTankDiffuse = 0.53;
     double oceanModRate = 0.48, oceanModDepth = 0.08;
-    double oceanSpread = 0.3, oceanBloom = 0.0;
+    double oceanSpread = 0.5, oceanBloom = 0.5;
 
     // FetCompressor (EffectKind::FetCompressor) -- all stored 0..1.
     // Defaults mirror the engine's canonical 4:1 pair (the ChainBlock.h

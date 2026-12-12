@@ -303,8 +303,8 @@ std::map<Key, String> buildTable() {
   t[Key::oceanTankDiffuse] = knobDesktop("TankDiff", "per-line tank diffusion density -- more = denser, more smeared individual lines (a thicker, less comb-like body).");
   t[Key::oceanModRate] = knobDesktop("ModRate", "speed of the LFO that wobbles the FDN delays (log, ~0.01-8 Hz) -- more = faster movement.");
   t[Key::oceanModDepth] = knobDesktop("ModDepth", "how much that LFO wobbles the delays (0-50 samples) -- more = deeper, more 'underwater' motion on the tail.");
-  t[Key::oceanSpread] = knobDesktop("Spread", "stereo width of the wash -- 0 = mono (L == R), 1 = wide.");
-  t[Key::oceanBloom] = knobDesktop("Bloom", "scales the stereo spread of the paired FDN lines (pan width = Spread x Bloom) -- more = a wider, more enveloping wash.");
+  t[Key::oceanSpread] = knobDesktop("Spread", "M/S width of the wash -- 0 = mono (L == R), 0.5 = untouched, 1 = extended (1.5x the side).");
+  t[Key::oceanBloom] = knobDesktop("Bloom", "decorrelation between the FDN lines' outputs -- 0 = the wash collapses to mono, more = the even/odd lines pan apart for a wider, more enveloping body.");
   t[Key::springSize] = knobDesktop("Size", "the base delay of the spring tank (50-4000 samples @48k; Tape mode maps it live onto the 31-83 ms real-tank window) -- how big the spring sounds.");
   t[Key::springResonance] = knobDesktop("Resonance", "the coil feedback -- higher = a longer, more ringing tail; near the top edge the spring self-oscillates.");
   t[Key::springDamping] = knobDesktop("Damp", "the spring's high-frequency loss -- more = a darker, duller tail (a real spring's damping).");

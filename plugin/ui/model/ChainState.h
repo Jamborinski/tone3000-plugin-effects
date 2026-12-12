@@ -510,8 +510,8 @@ struct ChainItem {
   double oceanTankDiffuse = 0.53;
   double oceanModRate = 0.48;
   double oceanModDepth = 0.08;
-  double oceanSpread = 0.3;
-  double oceanBloom = 0.0;
+  double oceanSpread = 0.5;   // M/S width (0 = mono, 0.5 = unity, 1 = extended)
+  double oceanBloom = 0.5;    // decorrelation: even/odd line parity panning
 
   // FET Compressor block (EffectKind::FetCompressor): 9 controls, all stored
   // 0..1 (fraction01); the engine derives real units internally.

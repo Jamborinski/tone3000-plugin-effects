@@ -1,5 +1,11 @@
 #include "OceanReverb.h"
 
+#include "FastWaveTables.h"
+#include "ODenormals.hpp"
+
+#include <bit>
+#include <cmath>
+
 namespace {
 constexpr double kTwoPi = 6.283185307179586;
 
@@ -7,7 +13,10 @@ constexpr double kTwoPi = 6.283185307179586;
 double sizeScaleFromNorm(double n) {
   return 0.1 + n * (OceanReverb::kMaxSizeScale - 0.1);
 }
-// 0..1 -> feedback 0..1.2 (linear); the 0.7 reference sits at ~0.58.
+// 0..1 -> feedback 0..1.2 (linear); the 0.7 reference sits at ~0.58. The
+// loop-gain cap law (audit F2) hard-caps the DERIVED target at kMaxLoopGain
+// in setParams -- the dial shape itself is untouched (the musical retune of
+// the dial law is the NEXT wave's job).
 double feedbackFromNorm(double n) { return n * 1.2; }
 // 0..1 -> LP cutoff 20000..200 Hz (log); 0 = bright, 1 = dark.
 double lpHzFromNorm(double n) {
@@ -19,8 +28,24 @@ double hpHzFromNorm(double n) {
 }
 // 0..1 -> mod rate 0.01..8 Hz (log).
 double modRateFromNorm(double n) { return 0.01 * std::pow(800.0, juce::jlimit(0.0, 1.0, n)); }
-// 0..1 -> mod depth 0..50 samples (linear).
-double modDepthFromNorm(double n) { return n * 50.0; }
+// 0..1 -> mod depth in MILLISECONDS. The legacy law was "0..50 samples" at
+// 48 kHz (= 1.0417 ms); audit F3 restates it in ms so the depth keeps its
+// TIME at any prepared rate (converted to samples at sampleRate_ in
+// setParams/prepare -- the house 48 kHz scaling law).
+double modDepthMsFromNorm(double n) { return n * (50.0 / 48.0); }
+
+// Audit F11: deterministic per-stage allpass spread factors. One shared
+// coeff for every tank stage (and every input-diffusion tap) gives periodic
+// metallic colouring; a golden-angle sine walk over the stage index spreads
+// the coefficients by +-15% WITHOUT a Random stream, so renders stay
+// bit-identical (the determinism gate pins this). Factors live in [0.70,
+// 1.00]; the < 0.95 stability clamp is applied at the use site.
+constexpr double kGoldenAngle = 2.399963229728653;  // pi * (3 - sqrt(5))
+
+void fillSpreadFactors(float* out, int count) {
+  for (int i = 0; i < count; ++i)
+    out[i] = static_cast<float>(0.85 + 0.15 * std::sin(static_cast<double>(i) * kGoldenAngle));
+}
 }  // namespace
 
 //==============================================================================
@@ -29,13 +54,15 @@ double modDepthFromNorm(double n) { return n * 50.0; }
 void OceanReverb::buildMatrix() {
   // Normalised signed Hadamard diffusion matrix: h(r,c) = (-1)^popcount(r&c),
   // scaled by 1/sqrt(N) so each row is unit-norm (an orthonormal FDN mix).
+  // Audit F12: kNumLines == kFdnOrder == 16, so the matrix is exactly the
+  // orthonormal 16x16 Hadamard the loop-gain cap law assumes -- no sub-block
+  // scale factor is needed (the old sqrt(32/16) feedback multiplier is GONE,
+  // audit F2).
   const float norm = 1.0f / std::sqrt(static_cast<float>(kNumLines));
   for (int r = 0; r < kNumLines; ++r)
     for (int c = 0; c < kNumLines; ++c) {
-      unsigned int bits = static_cast<unsigned int>(r & c);
-      int pc = 0;
-      while (bits) { ++pc; bits &= bits - 1u; }
-      const float h = (pc & 1) ? -1.0f : 1.0f;
+      const int pc = std::popcount(static_cast<unsigned>(r & c));
+      const float h = (pc % 2) ? -1.0f : 1.0f;
       mixMatrix[static_cast<size_t>(r) * kNumLines + c] = h * norm;
     }
 }
@@ -43,42 +70,87 @@ void OceanReverb::buildMatrix() {
 void OceanReverb::prepare(double sampleRate) {
   sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
+  // Audit F3 (48 kHz scaling law): the delay-line capacity is specified at
+  // 48 kHz; scale it by rate so chain oversampling (the chain prepares at
+  // 48000 x factor, Processor.cpp) never shrinks the lines below the largest
+  // rate-scaled base delay (Spring's audit-fix-1 conversion).
+  const double rateScale = sampleRate_ / 48000.0;
+  const int capacity =
+      static_cast<int>(std::lround(static_cast<double>(kMaxDelaySamples) * rateScale));
+
+  // Audit F7 (house audit-fix-4 pattern): a same-rate, same-capacity
+  // re-prepare keeps the line contents AND the input-diffusion / smoother
+  // state -- the wash runs through oversample toggles instead of being cut.
+  // Anything else (first prepare, rate or capacity change) is a full rebuild.
+  const bool sameRateReprepare =
+      preparedEngine_ && preparedSampleRate_ == sampleRate_ && preparedCapacity_ == capacity;
+  preparedEngine_ = true;
+  preparedSampleRate_ = sampleRate_;
+  preparedCapacity_ = capacity;
+
   buildMatrix();
 
-  for (auto& line : fdnLines) line.prepare(sampleRate_, kMaxDelaySamples);
-  for (auto& ap : inputDiffL) ap.reset();
-  for (auto& ap : inputDiffR) ap.reset();
+  for (auto& line : fdnLines) line.prepare(sampleRate_, capacity);
 
-  // Seed the smoothers from the current parameter state so the first block is
-  // not a step from silence.
-  auto initSm = [&](juce::SmoothedValue<float>& sm, float v) {
-    sm.reset(sampleRate_, kSmoothTimeSec);
-    sm.setCurrentAndTargetValue(v);
-  };
+  if (!sameRateReprepare) {
+    for (auto& ap : inputDiffL) ap.reset();
+    for (auto& ap : inputDiffR) ap.reset();
+  }
 
-  const float twoPiOverSr = static_cast<float>(kTwoPi / sampleRate_);
-  const float initSize = static_cast<float>(sizeScaleFromNorm(params_.size));
-  const float initFb = static_cast<float>(
-      juce::jmin(feedbackFromNorm(params_.feedback), 0.9995));
-  const float initMatrixScale =
-      std::sqrt(static_cast<float>(kNumLines) / static_cast<float>(kFdnOrder));
+  if (!sameRateReprepare) {
+    // Seed the smoothers from the current parameter state so the first block
+    // is not a step from silence.
+    auto initSm = [&](juce::SmoothedValue<float>& sm, float v) {
+      sm.reset(sampleRate_, kSmoothTimeSec);
+      sm.setCurrentAndTargetValue(v);
+    };
 
-  initSm(smSize, initSize);
-  initSm(smCompFb, initFb * initMatrixScale);
-  initSm(smWetNorm, 1.0f / std::sqrt(static_cast<float>(kFdnOrder) * 0.5f));
-  initSm(smLpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(lpHzFromNorm(params_.damping))));
-  initSm(smHpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(hpHzFromNorm(params_.loCut))));
-  initSm(smPreDiff, static_cast<float>(params_.preDiffuse * 0.95));
-  initSm(smTankDiff, static_cast<float>(params_.tankDiffuse * 0.95));
-  initSm(smModRate, static_cast<float>(modRateFromNorm(params_.modRate)));
-  initSm(smModDepth, static_cast<float>(modDepthFromNorm(params_.modDepth)));
-  initSm(smSpread, static_cast<float>(params_.spread));
-  initSm(mBloomSm, static_cast<float>(params_.bloom));
+    const float twoPiOverSr = static_cast<float>(kTwoPi / sampleRate_);
+    const float initSize = static_cast<float>(sizeScaleFromNorm(params_.size));
+    // Audit F2: loop-gain cap law -- the feedback target is hard-capped at
+    // kMaxLoopGain for EVERY dial value; the old sqrt(32/16) matrix scale is
+    // gone from the feedback path (its level compensation moved to mWetNorm).
+    const float initFb = static_cast<float>(
+        juce::jmin(feedbackFromNorm(params_.feedback), OceanReverb::kMaxLoopGain));
+    // Audit F2b: output normalisation carries the sqrt(2) level compensation
+    // (sqrt(2)/sqrt(16*0.5) = 0.5, i.e. the OLD 1/sqrt(16*0.5) = 0.3536 times
+    // sqrt(2)) so the wet level stays comparable to the pre-fix engine at the
+    // default dial. Same expression as setParams' mWetNorm.
+    const float initWetNorm =
+        std::sqrt(2.0f) / std::sqrt(static_cast<float>(kFdnOrder) * 0.5f);
+    initSm(smSize, initSize);
+    initSm(smCompFb, initFb);
+    initSm(smWetNorm, initWetNorm);
+    initSm(smLpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(lpHzFromNorm(params_.damping))));
+    initSm(smHpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(hpHzFromNorm(params_.loCut))));
+    initSm(smPreDiff, static_cast<float>(params_.preDiffuse * 0.95));
+    initSm(smTankDiff, static_cast<float>(params_.tankDiffuse * 0.95));
+    initSm(smModRate, static_cast<float>(modRateFromNorm(params_.modRate)));
+    // Audit F3: mod depth converts ms -> samples at the PREPARED rate.
+    initSm(smModDepth, static_cast<float>(modDepthMsFromNorm(params_.modDepth) *
+                                          sampleRate_ / 1000.0));
+    // Audit F4: spread is per-block (not smoothed); only bloom keeps a
+    // per-sample smoother (it scales the pan gains).
+    mBloomSm.reset(sampleRate_, kSmoothTimeSec);
+    mBloomSm.setCurrentAndTargetValue(static_cast<float>(params_.bloom));
+  }
+
+  // Audit F3: pre-scale the base-delay table to the prepared rate ONCE (the
+  // per-sample write law -- baseDelay = scaledBase[i] * curSize -- is kept;
+  // openwiki/systems/reverb-families.md: a stale/zero baseDelay collapses the
+  // lines and kills the Size knob).
+  const auto base = baseDelays();
+  for (int i = 0; i < kNumLines; ++i)
+    scaledBaseDelays[static_cast<size_t>(i)] =
+        static_cast<float>(base[static_cast<size_t>(i)]) * static_cast<float>(rateScale);
 
   setParams(params_);
 }
 
 void OceanReverb::reset() {
+  // Audit F8 (documented, deliberately NOT changed): reset() is never wired
+  // from the block layer -- same as SpringReverb. It stays part of the engine
+  // API for direct consumers/tests.
   for (auto& line : fdnLines) line.reset();
   for (auto& ap : inputDiffL) ap.reset();
   for (auto& ap : inputDiffR) ap.reset();
@@ -104,21 +176,30 @@ void OceanReverb::setParams(const Params& p) {
   mPreDiff = static_cast<float>(params_.preDiffuse * 0.95);
   mTankDiff = static_cast<float>(params_.tankDiffuse * 0.95);
   mModRate = static_cast<float>(modRateFromNorm(params_.modRate));
-  mModDepth = static_cast<float>(modDepthFromNorm(params_.modDepth));
   mSpread = static_cast<float>(params_.spread);
   mBloom = static_cast<float>(params_.bloom);
+  // Audit F11: refresh the deterministic per-stage spread factors (same
+  // values every call -- no Random stream; the determinism gate pins this).
+  fillSpreadFactors(tankSpread.data(), kTankStages);
+  fillSpreadFactors(inputSpread.data(), kTapAmount);
 
   if (sampleRate_ <= 0.0)
     return;  // not prepared yet; process() is a no-op until prepare().
 
+  // Audit F3: mod depth in samples at the PREPARED rate (ms domain keeps its
+  // TIME under chain oversampling).
+  mModDepth = static_cast<float>(modDepthMsFromNorm(params_.modDepth) *
+                                 sampleRate_ / 1000.0);
+
   const float twoPiOverSr = static_cast<float>(kTwoPi / sampleRate_);
-  const float matrixScale =
-      std::sqrt(static_cast<float>(kNumLines) / static_cast<float>(kFdnOrder));
-  // tail is pinned to 0, so clampedFeedback == min(feedback, 0.9995).
-  mCompFb =
-      static_cast<float>(juce::jmin(feedbackFromNorm(params_.feedback), 0.9995)) *
-      static_cast<float>(matrixScale);
-  mWetNorm = 1.0f / std::sqrt(static_cast<float>(kFdnOrder) * 0.5f);
+  // Audit F2 (loop-gain cap law): tail is pinned to 0, so clamped feedback ==
+  // min(feedback, kMaxLoopGain) for EVERY dial value -- no matrix scale rides
+  // on the feedback path any more.
+  mCompFb = static_cast<float>(
+      juce::jmin(feedbackFromNorm(params_.feedback), OceanReverb::kMaxLoopGain));
+  // Audit F2b: the sqrt(2) level compensation that used to inflate the loop
+  // moved here -- output normalisation only.
+  mWetNorm = std::sqrt(2.0f) / std::sqrt(static_cast<float>(kFdnOrder) * 0.5f);
   mLpCoeff = 1.0f - std::exp(-twoPiOverSr * static_cast<float>(lpHzFromNorm(params_.damping)));
   mHpCoeff = 1.0f - std::exp(-twoPiOverSr * static_cast<float>(hpHzFromNorm(params_.loCut)));
 }
@@ -126,6 +207,13 @@ void OceanReverb::setParams(const Params& p) {
 void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
   if (sampleRate_ <= 0.0)
     return;
+
+  // Audit F13: engine-local denormal guard (house rule: effects never
+  // cross-include each other's guards; the plugin-wide
+  // juce::ScopedNoDenormals in Processor.cpp covers the host path, but the
+  // DspTests drive the engine directly and the FDN's long decays sit in
+  // denormal territory for seconds). Restores the previous FPU state.
+  oceanverb::ScopedFlushDenormals denormalGuard;
 
   const int numSamples = buffer.getNumSamples();
   const int numChannels = buffer.getNumChannels();
@@ -147,11 +235,18 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
   smTankDiff.setTargetValue(mTankDiff);
   smModRate.setTargetValue(mModRate);
   smModDepth.setTargetValue(mModDepth);
-  smSpread.setTargetValue(mSpread);
   mBloomSm.setTargetValue(mBloom);
 
-  // Per-line base delays (scaled by the smoothed size) + LFO offsets.
-  const auto base = baseDelays();
+  // Audit F4 (M/S width landmark law): the width gain is derived PER BLOCK
+  // from the spread target with Spring's tapered piecewise law --
+  // g = 2w below unity (w <= 0.5), g = 1 + (w - 0.5) above -- so the three
+  // landmarks hold exactly: 0 = mono, 0.5 = unity (reshape skipped,
+  // bit-transparent), 1 = extended (g = 1.5). Mono buffers have no side
+  // component: the reshape is a no-op there (Spring's rule).
+  const float w = mSpread;
+  const float wg = (w <= 0.5f) ? (2.0f * w) : (1.0f + (w - 0.5f));
+
+  // Per-line base delays (rate-scaled table, audit F3) + LFO offsets.
   const auto lfoOff = lfoOffsets();
 
   std::array<float, kNumLines> lineOuts;
@@ -167,22 +262,34 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
     const float curTankDiff = smTankDiff.getNextValue();
     const float curModRate = smModRate.getNextValue();
     const float curModDepth = smModDepth.getNextValue();
-    const float curSpread = smSpread.getNextValue();
     const float curBloom = mBloomSm.getNextValue();
 
     // Drive each line's base delay from the smoothed size (this is what makes
     // the `size` knob change the wash length); the LFO then modulates on top.
+    // BASEDELAY WRITE LAW (kept verbatim, audit F3): rewritten EVERY SAMPLE
+    // from the rate-scaled table -- see the class doc.
     for (int i = 0; i < fdnOrder; ++i)
       fdnLines[static_cast<size_t>(i)].baseDelay =
-          static_cast<float>(base[static_cast<size_t>(i)]) * curSize;
+          scaledBaseDelays[static_cast<size_t>(i)] * curSize;
 
     // Read input + input diffusion (per-channel allpass pre-smear).
-    const float inL = chL[n];
-    const float inR = chR ? chR[n] : inL;
+    // Audit F5 (documented, deliberately NOT changed): a stereo input is
+    // mono-collapsed into the FDN drive -- the house convention (SpringReverb
+    // also drives its coils from the mid sum); the stereo image comes from the
+    // output panning/width stage, not from channel-separated drive.
+    float inL = chL[n];
+    float inR = chR ? chR[n] : inL;
+    // Audit F1 (NaN-recovery law, engine gate): a non-finite host sample is
+    // treated as silence HERE, so the poison can never reach the input-
+    // diffusion allpasses (their state would latch NaN and never recover).
+    if (!std::isfinite(inL)) inL = 0.0f;
+    if (!std::isfinite(inR)) inR = 0.0f;
     float diffL = inL, diffR = inR;
     for (int i = 0; i < tapAmount; ++i) {
-      diffL = inputDiffL[static_cast<size_t>(i)].process(diffL, curPreDiff);
-      diffR = inputDiffR[static_cast<size_t>(i)].process(diffR, curPreDiff);
+      // Audit F11: per-tap coeff spread (clamped < 0.95 at the use site).
+      const float c = juce::jmin(curPreDiff * inputSpread[static_cast<size_t>(i)], 0.949f);
+      diffL = inputDiffL[static_cast<size_t>(i)].process(diffL, c);
+      diffR = inputDiffR[static_cast<size_t>(i)].process(diffR, c);
     }
     const float diffMono = (diffL + diffR) * 0.5f;
 
@@ -204,23 +311,35 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
                                                    curLpCoeff, curHpCoeff,
                                                    curModRate * lfoOff[static_cast<size_t>(i)],
                                                    curModDepth,
-                                                   curTankDiff, tankStages, sr);
+                                                   curTankDiff, tankSpread.data(), tankStages, sr);
 
-    // Stereo output summing with bloom panning (only paired lines spread). The
-    // lane hint flips the image so the two lanes of a stereo chain mirror each
-    // other and stay wide; inert in mono-chain mode (the buffer carries both).
+    // Stereo output summing. Audit F4 (bloom law): bloom is an INDEPENDENT
+    // decorrelation amount -- it scales the even/odd line parity panning
+    // (gain 0.5 +- bloom*0.5*panDir) and is NOT multiplied with spread (the
+    // old spread*bloom product made the default output mono and left spread
+    // inert; the dead `(i^1) < fdnOrder` test is gone). The lane hint flips
+    // the image so the two lanes of a stereo chain mirror each other and stay
+    // wide; inert in mono-chain mode (the buffer carries both).
     const float panDir = (lane_ > 0) ? -1.0f : 1.0f;
     float outL = 0.0f, outR = 0.0f;
     for (int i = 0; i < fdnOrder; ++i) {
-      const float panWidth = ((i ^ 1) < fdnOrder) ? curSpread * curBloom : 0.0f;
-      const bool isLeft = !(i & 1);
-      const float leftGain = 0.5f + (isLeft ? 1.0f : -1.0f) * panWidth * 0.5f * panDir;
-      const float rightGain = 0.5f + (!isLeft ? 1.0f : -1.0f) * panWidth * 0.5f * panDir;
+      const bool isLeft = (i % 2) == 0;
+      const float leftGain = 0.5f + (isLeft ? 1.0f : -1.0f) * curBloom * 0.5f * panDir;
+      const float rightGain = 0.5f + (!isLeft ? 1.0f : -1.0f) * curBloom * 0.5f * panDir;
       outL += lineOuts[static_cast<size_t>(i)] * leftGain;
       outR += lineOuts[static_cast<size_t>(i)] * rightGain;
     }
     outL *= curWetNorm;
     outR *= curWetNorm;
+
+    // Audit F4: M/S width reshape of the wet stereo sum (per-block wg above).
+    // g == 1.0 (spread = 0.5) is bit-transparent and skips the reshape.
+    if (chR && wg != 1.0f) {
+      const float mid = 0.5f * (outL + outR);
+      const float side = 0.5f * (outL - outR);
+      outL = mid + wg * side;
+      outR = mid - wg * side;
+    }
 
     // The block's Mix machinery crossfades this WET sum against the dry copy it
     // already made; write the wet to the buffer (replacing the dry input).

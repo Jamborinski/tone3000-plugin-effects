@@ -328,9 +328,13 @@ const std::map<std::string, std::string>& exemptTable() {
       // deterministic delta. Live per the seeded unit pins.
       {"RackDelay:rackDelayNoise",
        "dither-blend delta 3.1-5.6e-5 < 1e-4 at the 12-bit detent (measured); shaping is spectral, not maxdiff"},
-      // OceanReverb spread only widens PAIRED stereo lines (OceanReverb.cpp:209);
-      // the probe is mono-mirrored, so width is inaudible by construction.
-      {"OceanReverb:oceanSpread", "mono-mirrored probe; spread acts on stereo pairs only"},
+      // OceanReverb spread: NO LONGER EXEMPT (audit wave A). The old
+      // spread*bloom parity-pan law was inert on the mono-mirrored probe
+      // (bloom defaulted to 0); spread is now an M/S width reshape of the wet
+      // output (OceanReverb.cpp process()), which acts on the side signal the
+      // bloom parity pan creates -- and bloom defaults to 0.5, so the probe's
+      // wet carries side energy and the width renders differ. Pinned by
+      // OceanReverbTest.WidthIsMSReshape.
       // StudioReverb ModDepth: wired (StudioReVerb.cpp:123; KnobLiveness.hpp:102
       // gates it off only for ReverseRoom/ParallelMultiband), but the tail-mod LFO
       // swing over the 0.25 s probe at default mod rate stays below 1e-4.

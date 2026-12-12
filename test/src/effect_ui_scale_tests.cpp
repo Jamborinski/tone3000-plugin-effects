@@ -33,6 +33,7 @@
 #include "Processor.h"
 #include "KnobScale.h"
 #include "SpringReverb.h"
+#include "OceanReverb.h"
 #include "StudioDelay.h"
 #include "UniMod.h"
 #include "model/ChainState.h"
@@ -509,6 +510,37 @@ TEST(ChainRoundTrip, SpringModRateDefaultsToZeroOnInsert) {
   const auto id = proc.addEffectBlock(EffectKind::SpringReverb, "left", 0);
   ASSERT_FALSE(id.empty());
   EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "springModRate"), 0.0));
+}
+
+// Audit-wave-A defaults gate: a freshly inserted OceanReverb block must carry
+// spread 0.5 (M/S unity landmark) / bloom 0.5 (live decorrelation) through the
+// REAL insert path, and every default source must agree with the engine's
+// NSDMI (OceanReverb.h) and the ChainBlock positional row -- the old 0.3/0.0
+// pair rendered mono by construction (spread*bloom = 0 with the pre-audit law).
+TEST(ChainRoundTrip, OceanSpreadBloomDefaultsMatchEngineOnInsert) {
+  // Engine NSDMI is the reference.
+  const OceanReverb::Params kEngine{};
+  EXPECT_DOUBLE_EQ(kEngine.spread, 0.5);
+  EXPECT_DOUBLE_EQ(kEngine.bloom, 0.5);
+
+  // ChainBlock row defaults must equal the engine NSDMI (positional aggregate).
+  ChainBlock b("oceanDefaults", ChainBlockType::EFFECT);
+  const auto row = b.oceanReverbParams();
+  EXPECT_DOUBLE_EQ(row.spread, kEngine.spread);
+  EXPECT_DOUBLE_EQ(row.bloom, kEngine.bloom);
+
+  // The real insert path must surface those defaults through the chain state.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::OceanReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "oceanSpread"),
+                   kEngine.spread))
+      << "oceanSpread insert default";
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "oceanBloom"),
+                   kEngine.bloom))
+      << "oceanBloom insert default";
 }
 
 // Ocean Reverb's ten 0..1 knobs must round-trip through the UI scale
