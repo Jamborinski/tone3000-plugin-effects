@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Rack Delay"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-049a1a9d6c7ec69906f355f6
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
@@ -52,6 +52,8 @@ genericized in code comments and UI strings alike — brand-free wiki law).
 
 ## Tests
 
-**71 TESTs** in `test/src/rack_delay_tests.cpp` — the file also hosts the
-JuneChorus family (a historical home quirk: the `JuneChorusTest` family
-lives there, 3 TESTs).
+**44 TESTs** in `test/src/rack_delay_tests.cpp` — all `RackDelayTest`:
+after the 2026-12-12 wave-3 suite split the TapeEcho family moved to
+`test/src/tape_echo_tests.cpp` and the JuneChorus families to
+`test/src/junechorus_tests.cpp` (24 TESTs there; the file hosts only the
+RackDelay family now).

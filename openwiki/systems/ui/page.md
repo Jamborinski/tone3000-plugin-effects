@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Gallery page & help"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T21:43:29.279Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-2967745298cd95aee61b0fdb
     resource: repo://plugin/src/effects/studio_delay/StudioDelay.cpp
@@ -74,8 +74,10 @@ Renders per-effect faces from the **engine's display data**:
 **De-novo help strings** (Help.cpp/Help.h) — brand-free by law
 (the de-branding passes rewrote them; provenance kept only where
 academic). **Per-knob help keys** — e.g. Studio Delay's Stereo Offset
-got its own key (`studioDelayStereoOffset`) when the width knob was
-added.
+got its own key (`studioDelayWidth`, Help.cpp:370 — "0 = mono (L == R),
+0.5 = native stereo, 1 = extended (2x side gain)") when the width knob
+was added, and the JuneChorus widener added `juneChorusC1Enable` /
+`juneChorusC2Enable` for the M1/M2 toggles (Help.h:56).
 
 ## Tile greying tracks engine truth
 

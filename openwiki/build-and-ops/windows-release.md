@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Windows release build"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-d44494ef3e497fea81240ef8
     resource: repo://CMakeLists.txt
@@ -29,10 +29,13 @@ the LAN. The whole flow is codified in the
   the ccache hook there are **load-bearing**: `T3K_MINGW_ASIO_SEH` (ASLR/SEH
   fix), `T3K_MINGW_DWRITE_CRP` (DirectWrite CRP fix), and `T3K_USE_CCACHE`
   (default ON; ccache as compiler launcher).
-- The script hardcodes `--parallel $(nproc)` — on a 32-core box that
-  violates the machine's `-j12` cap. Run it under `taskset -c 0-11` and
-  wrap with `timeout`. Incremental rebuilds for small TU changes land at
-  ~18 s; full builds are much longer.
+- The script caps build parallelism at **12** by default — the machine's
+  `-j12` OOM cap (commit 410b479c, 2026-12-08): `PAR=${T3K_BUILD_PARALLEL:-$(nproc)}`
+  then `[ "$PAR" -gt 12 ] && PAR=12`. Before that fix it hardcoded bare
+  `$(nproc)`, which on this 32-core box violated the cap; the
+  `taskset -c 0-11` wrapper is no longer needed for the cap, but keep the
+  `timeout` wrap. Incremental rebuilds for small TU changes land at ~18 s;
+  a ccache-warm standalone rebuild measured 1 m 11 s on 2026-12-12.
 - The exe ships **unsigned** (`T3K_SIGN` off) — Windows SmartScreen will
   warn; that is expected. Signing variables (`T3K_SIGN*`) live in
   `.env.example` with machine-local keys.

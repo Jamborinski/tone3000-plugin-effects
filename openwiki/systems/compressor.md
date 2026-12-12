@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Compressor (generic laws) & FetCompressor"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
@@ -84,7 +84,7 @@ naming-only) with a **dual-key persistence fallback**: save writes
 
 ## Tests
 
-- 18 TESTs in `test/src/fet_compressor_effect_tests.cpp` for the
+- 25 TESTs in `test/src/fet_compressor_effect_tests.cpp` for the
   standalone effect.
 - The generic laws are covered by the `CompressorTest` family in
   `test/src/effect_tests.cpp`.

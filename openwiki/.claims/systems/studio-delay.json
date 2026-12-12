@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c941f2a3e224606867c8fb9b7eef3174115b342b4914bf8089f161909fec4f3b",
+  "pageVersion": "sha256:7a346a6888e7af8b843befd7f251c0a279b9575f1731bd366bb1cecce03196f7",
   "claims": [
     {
       "id": "claim_ccd20b20e3ee4954893995819d7b9efd",
@@ -18,49 +18,65 @@
     },
     {
       "id": "claim_460346063e7945eab3f3c0591a6cfd0e",
-      "statement": "Compressor voices: mode 4 FET generic FET law in-loop (parabolic JFET knee, downward-only, kSigFetThreshold=0.06, kSigFetRatio=12 squeeze ceiling ≈16.5 dB, kSigFetReleaseMs=120 — StudioDelay.h:286-290); modes 11+18 share the generic optical cell (kSigOptoDepth=0.5, kSigOptoReleaseMs=800 cell recovery — :623-625); mode 18 adds a wet-side-only tape stack at Tape strengths (own-knee core 1.7 vs Tape's 1.25, 3-LFO wow, bed 1.5e-4) after the loop write so loop gain ≤ 1 (stability pinned); makeup = engagement-memory wet·(1+k·env) k=0.6 matched across siblings (kSigFetMakeupK/kSigOptoMakeupK, :347/:640); quiet signals EXACTLY unity (detector gate n≤1→gr=1).",
+      "statement": "Compressor voices: mode 4 FET generic FET law in-loop (parabolic JFET knee, downward-only, kSigFetThreshold=0.06 :286, kSigFetRatio=12 squeeze ceiling 18·(1−1/12) ≈16.5 dB :287, kSigFetReleaseMs=120 :290 — StudioDelay.h:286-290); modes 11+18 share the generic optical cell (kSigOptoReleaseMs=800 cell recovery :623, kSigOptoDepth=0.5 GR curve coefficient :625); mode 18 adds a wet-side-only tape stack at Tape strengths (own-knee core 1.7 vs Tape's 1.25, 3-LFO wow, bed 1.5e-4) after the loop write so loop gain ≤ 1 (stability pinned); makeup = engagement-memory wet·(1+k·env) k=0.6 (kSigFetMakeupK :347 / kSigOptoMakeupK :640) matched across siblings; quiet signals EXACTLY unity (detector gate n≤1→gr=1).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h#L286-L290",
+          "version": "repo-lines-v1:sha256:d1e0205468a782ac07ab1735162bbc3a2038b7b461fe01bb68bda9eb14ffc89c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFiOGJmOThmNjcwMzJhNGU2YjQxNDIzOTg4YjdhNzBmNjliYTE5ZWJhYTM4M2FjODJlNTQxYjJkNzU4NDBhNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWNlZGMzNzhhMmFiMjJlNTE1ZmE2MGQwMWRhYzk3OWJiMmY4MmY2OGQ2NDhkYmFjZDNmZmYwZWFmZWMxNGQ0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWE2NDZjYWFkOTQ3ODRlZWJmMjdkODk4OWMwYmZlY2JiMzk4OWU1ZmU4N2RlOTI3NTY2ZDZiN2NkODk1YjlkNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmY1NDJmYjM3NTMwMThiM2IwYmJhYWFhYmYwZDExNjRiOTQ2MDgwM2Q3NGZkZTBmOTJiNzFjNjhmNmU5YmQzZSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h#L347-L347",
+          "version": "repo-lines-v1:sha256:41e7733314f69776f8d196cf5dad1c0b4ad38686145e940bc3285e6c039efe63:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFlNzczMzMxNGY2OTc3NmY4ZDE5NmNmNWRhZDFjMGI0YWQzODY4NjE0NWU5NDBiYzMyODVlNmMwMzllZmU2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFlNzczMzMxNGY2OTc3NmY4ZDE5NmNmNWRhZDFjMGI0YWQzODY4NjE0NWU5NDBiYzMyODVlNmMwMzllZmU2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDIyMmY0YjM1YmJlMDhhZGQ5NjQ5YzQ4OGE2MDI1YTAyOGNhOTU3MWRmNDQ3YjU3MGNjYTBmYWRhZTNiZWY1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjE3NDYzMWMyYzJkNzlkN2IzNjA2ZWUzYWQxNTU0Zjk4NTk2YzNkZjBiZGVjMGExYTEwZWZkOGZmOWFmNjQzZSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h#L623-L625",
+          "version": "repo-lines-v1:sha256:6798993a46b4bfe694ef23be0084bc08ef3f95f287b281ed44eac4ca38ac2389:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFlMjc5ZDVlMGU2ZGJkNzFjYWQxMGQyYjllZjkzYjdlZWNlNzY3MDYyNDFmZDNjMWIzNWE5ZTA4ZmM2M2I1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDQ2ZjA5NmE3NzlhNjdkNGUzMzc3YTNkMTE3MDFmZmE0YjRjZGJhNmMzNzg5NjQ2ODNkYjY1NjA2MzY4YTExOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjk0ZDBlNzZmNmIxMGU3MzEyYjE5MzU4MjhhNWRlN2U2ZGRhNGI0ZDEwZWJmYmQ5M2RlZTY5MTk2NzExMzQ1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmMzMjI2NmVjYzhhNzhjNTQ4N2UwMTIyMjgzMzY2MzllNDQ3ZWQ5MDZjOTc5MDBkMThkOTE3ZDVlMDg0ZDg4YSJ9"
         },
         {
           "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+          "version": "repo-file-v1:sha256:1ffc08ebf141a7d2b9c0906c165955ef0ed545cc73fc109adac8c95852d03034"
         }
       ]
     },
     {
       "id": "claim_43eec1c038a94b588fbb5c6a33c89a80",
-      "statement": "Audit infrastructure: studio_delay_audit_probe.cpp renders the matrices, dirt ladder, stability checks, and gallery WAVs; 60 TESTs in studio_delay_tests.cpp incl. AllModesAreBoundedAndFinite (:153); fences = dirt ladder strict ×1.05 monotonic, 190-pair musical nrmsd ≥0.05 (family floors ≥0.15), and peakCoefficients realised dB is (f,Q)-dependent ×0.22…×2.46 so realised values must always be measured, never nominal; global Duck across all modes except Trance Gate 19 where Duck = gate depth.",
+      "statement": "Audit infrastructure: studio_delay_audit_probe.cpp renders the matrices, dirt ladder, stability checks, and gallery WAVs; 61 TESTs in studio_delay_tests.cpp incl. AllModesAreBoundedAndFinite (:153) and the Wave-1 TapsStayOutOfTheFeedbackLoop (:212 — 5 styles × 13 feedback steps, phase-aligned frequency, bounded-crest law); fences = dirt ladder strict ×1.05 monotonic, 190-pair musical nrmsd ≥0.05 (family floors ≥0.15), and peakCoefficients realised dB is (f,Q)-dependent ×0.22…×2.46 so realised values must always be measured, never nominal; global Duck across all modes except Trance Gate 19 where Duck = gate depth.",
       "evidence": [
         {
           "resource": "repo://test/src/studio_delay_audit_probe.cpp",
           "version": "repo-file-v1:sha256:6356226660b5fc5b29aa5c387030217954f1e4b856d6f83bd5c7711feae99ffd"
         },
         {
-          "resource": "repo://test/src/studio_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ed2c201381cf6a2a90ab6d238061084bccb828df34c7fbae8ff6bc6ecc1c90d"
+          "resource": "repo://test/src/studio_delay_tests.cpp#L153-L153",
+          "version": "repo-lines-v1:sha256:4cb91d9fda399b2ceff2124cff8cdc430ad615043d42b5b054376b3513529faa:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGNiOTFkOWZkYTM5OWIyY2VmZjIxMjRjZmY4Y2RjNDMwYWQ2MTUwNDNkNDJiNWIwNTQzNzZiMzUxMzUyOWZhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGNiOTFkOWZkYTM5OWIyY2VmZjIxMjRjZmY4Y2RjNDMwYWQ2MTUwNDNkNDJiNWIwNTQzNzZiMzUxMzUyOWZhYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODQ2ODFjYTNmMDY5NWRjYzUyZDAyMGUyNjFhY2U2ZDczMDMwYjA5ZTc2ZWMwODdhNTMzMjM0ZjAzMDZiNWEwNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTU5ZGVjYjkxZTc5ZGRlNDdjZDMxNDY5MDdkN2ZjMjYxMmM4Yzc1MzFkMWRmYmVhZDMxNmE3M2Y5Yjg3N2Q3NCJ9"
+        },
+        {
+          "resource": "repo://test/src/studio_delay_tests.cpp#L212-L212",
+          "version": "repo-lines-v1:sha256:7e210dd6c356d37e4c7119264e381fb34107cc70311b6f19896251cc75679bf5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UyMTBkZDZjMzU2ZDM3ZTRjNzExOTI2NGUzODFmYjM0MTA3Y2M3MDMxMWI2ZjE5ODk2MjUxY2M3NTY3OWJmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2UyMTBkZDZjMzU2ZDM3ZTRjNzExOTI2NGUzODFmYjM0MTA3Y2M3MDMxMWI2ZjE5ODk2MjUxY2M3NTY3OWJmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzI1NDNlZGE0ZTM0OTk5YjFhM2UwZDhmMmZiYjZhZjM5NzA1NDk4ODUyYWViMmNkMmRjNGE1NjdkNWNlZTFjZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMThjMTU0MjdlMjc2MDIxNmM2MGIyMWI2ZDcyOGE3ZWE2MzYyMDFiNzFmMzkxNGY0NDZiODgwN2IzMjQzODgxMiJ9"
         }
       ]
     },
     {
       "id": "claim_174d52d0db304fb4ae044adafb72bda2",
-      "statement": "Standing rules the mode obeys: biquad corner w=2πf/sr; loops < unity (kMaxFeedback=0.9, allpass ≤0.98, gentle tone cascade); Params positional aggregate + ChainBlock mirror; unity tape soft-clip tanh(1.5t)/1.5 with mode 12's own asymmetric chrome knee +1.0/−0.8; BBD fc∝1/T; resampler modes {1,3,13}; continuous interpolated delay reads (integer-quantised taps caused the Wave-2 clickiness); real one-pole DC blocker; zero-latency contract.",
+      "statement": "Standing rules the mode obeys: biquad corner w=2πf/sr; loops < unity (kMaxFeedback=0.9 :162 — safe because the Wave-1 tap law sums taps A-D on the wet OUTPUT after the loop write (StudioDelay.cpp:1219-1232, kTapMix=0.15 :208, style-4 doubling :1228) instead of recirculating them — pre-fix loop gain was fb·(1+ΣtapMix) = 1.6×/2.2× fb with runaway above fb 0.625/0.455 and no output clamp; allpass ≤0.98, gentle tone cascade); Params positional aggregate + ChainBlock mirror; unity tape soft-clip tanh(1.5t)/1.5 with mode 12's own asymmetric chrome knee +1.0/−0.8; BBD fc∝1/T; resampler modes {1,3,13}; continuous interpolated delay reads (integer-quantised taps caused the Wave-2 clickiness); real one-pole DC blocker; zero-latency contract.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h#L162-L162",
+          "version": "repo-lines-v1:sha256:6d8e064c81f52cd3cd65b648cf4fd676fc6385bb68105be3149c6b2c701635f9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ4ZTA2NGM4MWY1MmNkM2NkNjViNjQ4Y2Y0ZmQ2NzZmYzYzODViYjY4MTA1YmUzMTQ5YzZiMmM3MDE2MzVmOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmQ4ZTA2NGM4MWY1MmNkM2NkNjViNjQ4Y2Y0ZmQ2NzZmYzYzODViYjY4MTA1YmUzMTQ5YzZiMmM3MDE2MzVmOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2QyODRiZDhlMGU1MzNlZTYxMTc1ODI0MWUxMmZiMDI1ZmQwYzI4Zjk0MmQ2YTA4NDNhMzYxOGE3ZjQ3ZmM5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTZjOWIzZjdmODNkMzNmOTBkZTI1ZDVlNThhMmNhYTg2YmVkYzJmZTBkYjc3ZTdlOTc5ZjllNDI1ZmYxODhjZCJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h#L208-L208",
+          "version": "repo-lines-v1:sha256:81bdd4d89a8d8001cc6f8eb56c141094d03e2f6c2c741a5c381a27099f160969:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODFiZGQ0ZDg5YThkODAwMWNjNmY4ZWI1NmMxNDEwOTRkMDNlMmY2YzJjNzQxYTVjMzgxYTI3MDk5ZjE2MDk2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODFiZGQ0ZDg5YThkODAwMWNjNmY4ZWI1NmMxNDEwOTRkMDNlMmY2YzJjNzQxYTVjMzgxYTI3MDk5ZjE2MDk2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzhmMWVlNTc5MmYxZDQ3NzhiNzIzZmEwYWVmNTYzNzM0ZTM2ODMzNDUyYWU5MzQ1MmJmZWI2ZjIxNzYwMTJjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNiNjNmYTFmYTQ5NTcwNDM1ZTA1ZTg4MjM0NWFkYzk4MTEyZDk4OTk0NGY1NGYyYTM3NmUzMzUzMzE0ZjU0NiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp#L1219-L1232",
+          "version": "repo-lines-v1:sha256:c032c6bf460ce5462df3776dfc34bbe17aae8ef43fb2ebfca08f257aad49b928:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlY2JiNTkyN2YwYTA0NGEyZjJlYjZjMWU0M2E4NWUyNjcxZjk0MmYzYTg4NTlhMWZlNjc4M2M5MjdlNDcxZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0M2YyNzMzOGI2ZDY4MzFmMDc1NmU4ZjBjNTY0ZmNhNWY5NWE5ODQyZWRkNTZhMTJmZTdjYmU2YjY3ZjhmNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiYTE5ODAzMzk2ZmIzMzA0YTczODI5MjExZTg5Yzg1ODFiNzhmOTA2ZWIzMzg3MWI4Yzg3MmI4YTc5NjJjN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU5Y2UyZjU0YTE2MzViZGZjMzkxNjRmMmUzZTZjYWE4NTYxODIxMDRjN2U0NjUzNDFhNzhmNGIwNDg3YzQ1ZGIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

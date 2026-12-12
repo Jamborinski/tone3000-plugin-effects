@@ -5,7 +5,7 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md

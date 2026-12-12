@@ -15,6 +15,7 @@
 - [Rack Delay](rack-delay.md)
 - [Rack Reverb — 21-mode algorithmic reverb engine](rack-reverb.md) - The EffectKind::RackReverb system: wrapper level law (kModeInputScale/kModeGain/postGainBound), the global Early knob law, the vendored wet-reverb core (comb/tank/early stages, per-channel stereo field), freeze latch, sample-rate paths, CPU guards, and the wetness-restoration invariants for modes 0/2/4/16.
 - [Spring, Ocean & Retro reverb families](reverb-families.md) - Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the FDN per-sample write law, the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract).
+- [Spring Reverb System](spring-reverb.md) - The EffectKind::SpringReverb block: the 4-mode selector and its save contract, the character-pass laws, the musical modulation retune, the Classic 964db018 bit-identity gate, the Tape real-tank window, the Lush Hadamard FDN tank, the shared SpringTankMath.h law, the TapeEcho spring-return integration, and the CPU/test contracts.
 - [Stereo width & lanes](stereo-width-lanes.md)
 - [Studio Chorus](studio-chorus.md)
 - [Studio Compressor (multi-character)](studio-compressor.md)

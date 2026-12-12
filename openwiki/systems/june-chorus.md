@@ -2,19 +2,25 @@
 type: "Reference"
 title: "June Chorus"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-3298ff36d854c63ed1ba12d5
     resource: repo://plugin/include/effects/junechorus/JuneChorus.h
+  - id: openwiki-source-a126d8723372c450843e2b66
+    resource: repo://plugin/src/effects/bbdchorus/BbdChorus.cpp
   - id: openwiki-source-0990ca38da8cea2f8bdadb74
     resource: repo://plugin/src/effects/junechorus/JuneChorus.cpp
-  - id: openwiki-source-e592877ce1adba0c2539910f
-    resource: repo://plugin/ui/NativeUi.cmake
-  - id: openwiki-source-135fd5475ae3ef858ee7c33d
-    resource: repo://test/src/rack_delay_tests.cpp
+  - id: openwiki-source-662a719979ab4536c76a7da5
+    resource: repo://plugin/ui/core/AudioIcon.h
+  - id: openwiki-source-2901ea56ec500847a7febc71
+    resource: repo://plugin/ui/core/AudioIcons.h
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-d22b1d0f31a2e73a84ee2ed1
+    resource: repo://test/src/junechorus_tests.cpp
 ---
 
 # June Chorus
@@ -54,7 +60,10 @@ copy; power/bypass is the enabled flag + wet fade, not a param.
 The 2ch `width` param applies the house M/S curve it shares with BbdChorus
 (M = (w0+w1)/2, S = (w0−w1)/2, out = M ± g·S with g = 2·width:
 0 = mono, 0.5 = stock/unity, 1 = extended) as a side gain **on the wet
-only** — the dry path is untouched.
+only** — the dry path is untouched. `g` is smoothed toward the param
+with a one-pole (τ = 5 ms, `JuneChorus.h:137`, coefficient computed in
+`prepare`, `JuneChorus.cpp:99`), and the param is clamped exactly like
+BbdChorus's width stage (`JuneChorus.cpp:201`).
 
 ## Params
 
@@ -74,9 +83,10 @@ flags; `process()` on the audio thread with zero allocation.
 
 ## Tests
 
-The JuneChorus tests live in **`test/src/rack_delay_tests.cpp`**
+The JuneChorus tests live in **`test/src/junechorus_tests.cpp`**
 (24 TESTs across `JuneChorusTest` ×4, `JuneChorusPerVoiceTest` ×3,
 `JuneChorusWidthTest` ×4, `JuneChorusSweepTest` ×9,
 `JuneChorusStabilityTest` ×1, `JuneChorusLevelTest` ×3; run with the
-`JuneChorus*` or `*Chorus*` filter) — a historical home quirk: the
-families sit in the rack-delay test file.
+`JuneChorus*` or `*Chorus*` filter). They were split out of
+`rack_delay_tests.cpp` in the 2026-12-12 wave-3 suite split — that file
+keeps only the RackDelay family.

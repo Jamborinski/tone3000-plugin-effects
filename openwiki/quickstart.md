@@ -2,15 +2,15 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-08T22:52:05.850Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T22:52:05.850Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
-  - id: openwiki-source-d44494ef3e497fea81240ef8
-    resource: repo://CMakeLists.txt
+  - id: openwiki-source-fb4bfa6c09fbf21185eb72ea
+    resource: repo://.github/workflows/dsp-ci.yml
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
@@ -43,7 +43,9 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   windows-release (+ index).
 - **`/openwiki/systems/`** — every effect kind, the UI pages, and the
   cross-cutting law pages (effects-map, effects-invariants,
-  stereo-width-lanes, presets-persistence, cloud-services). The NAM/amp
+  stereo-width-lanes, presets-persistence, cloud-services). **Spring
+  questions start at spring-reverb** (the 4-mode SpringReverb system);
+  the reverb-family overview lives on reverb-families. The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
   and **amphead-tonestack** (closed-form circuit models, noon-relative
@@ -73,6 +75,12 @@ BENCHMARK_TESTS=1 ./script/test-dsp.sh # opt-in benchmark tier
 
 Filtered targeted runs stay sequential; wrap long runs in `timeout` and keep
 filters tight (never the unfiltered suite during active development).
+Suite layout note (2026-12-12 wave-3 split): TapeEcho tests live in
+`test/src/tape_echo_tests.cpp`, JuneChorus in
+`test/src/junechorus_tests.cpp` (`rack_delay_tests.cpp` keeps only the
+RackDelay family). CI excludes the BENCHMARK tier by name (the
+`dsp-ci.yml` EXCL pattern — `script/test-dsp.sh` `BENCHMARK_TESTS` is the
+single source of truth), so bench ceilings never redden the PR gate.
 UI testbed: `xvfb-run` + `UiTestbed --selftest` / `TileShot --dump
 --size` (goldens need human re-approval).
 

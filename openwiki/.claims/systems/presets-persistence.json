@@ -1,52 +1,68 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:21a524c7f95772ca62df9eb904943bf33cb45abdc133751097d7b707432612f6",
+  "pageVersion": "sha256:c3b9287c7dc60a496b58b1d0744146ace17941ec2c3ec2c2d41ac3e06568671a",
   "claims": [
     {
       "id": "claim_378df33e39884564bfff7be53f163b62",
-      "statement": "Six factory presets renamed display+filename with ids preserved during the de-branding pass: current names Bass Drive, Fullstack, Jazz Spread, Blues Drive, Boutique Crunch, Pitch Shift (former vendor names not restated — brand-free wiki law); gated by FactoryPresetTest.ShippedPresetsAreSlimAndLoadOffline (must stay slim and load fully offline).",
+      "statement": "Factory preset contract, gated by FactoryPresetTest.ShippedPresetsAreSlimAndLoadOffline (test/src/factory_preset_tests.cpp:49 — moved out of preset_tests.cpp), walking every shipped resources/factory-presets/*.t3kpreset: v2 header framing (never v1; shipped files are regenerated, not migrated lazily), header.id = the stable factory uuid and ≠ the filename stem, filename == sanitizeStem(header.name) (filename is the sanitized display name), header/body agree on id+name, and every preset stays slim and loads fully offline. The de-branding rename pass (77284688) was superseded for the shipped presets by the factory-preset refreshes (76e7ffd0, 67dfd111): current filenames/display names carry brand strings again (not restated here — brand-free wiki law); the old six-neutral-names list is stale.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/PresetStore.h",
-          "version": "repo-file-v1:sha256:ebad12ad18e917c65957f5c57187a169225be04aad3d85b7ab78bb04fb1fda6b"
+          "resource": "repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset",
+          "version": "repo-file-v1:sha256:5f4aadd7e9c245537dd64389bf8b5bc3363c4a77047bc8a5a1bfaacd2e048dda"
         },
         {
-          "resource": "repo://test/src/preset_tests.cpp",
-          "version": "repo-file-v1:sha256:f9a8bf2a3434713a1d9550ca3c893113ef74ee2e01e4474f44a7b9db28065ead"
+          "resource": "repo://test/src/factory_preset_tests.cpp#L49-L124",
+          "version": "repo-lines-v1:sha256:f555dba8576d4fea383b5610e1f37e58303b1b81c4cd1adb273e891c4605dce3:eyJzZWxlY3RlZExpbmVDb3VudCI6NzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZmNDhhNGRlODdmNzBjMGVhY2U5MjFiNmE0MGU2MmU4MWY4Mzk1OTk3YzkwY2E2Y2VjMmM2YzkwZWNlYzU2MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3YmZlMmYzZGUxMzNkNzhhMmJjOGJiMWM0YTA4NDUwNTYzOTg2ZWU4MjU0ZmFjZWU2OThlMWRjYzU3ZTgxNjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyNDFlOTgzZGMwMTc2ZTM1ZTgzMTVkMjRiNTEwMDFmYzJlYzhkYjFlMmQ4MzdlOWRhMDNmMTI3ZThkYzBjOWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
         }
       ]
     },
     {
       "id": "claim_bad6044c077a4147a0c6c48c61857828",
-      "statement": "Dual-key persistence fallback law for param renames (ProcessorState.cpp:1037-1041): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) — write the new key, read new-then-old with the same range so old preset files still load; the lfoWave rename followed the same pattern.",
+      "statement": "Dual-key persistence fallback law for param renames (ProcessorState.cpp:1121-1125; write side :566): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) then clamp to FetCompressor::kMinParam..kMaxParam — write the new key, read new-then-old with the same range so old preset files still load; the lfoWave rename followed the same pattern via the legacy/v2 store mapping (lfoWaveV2FromStore/lfoWaveLegacyFromStore, :703-704 and :1143-1144). Any param rename must ship with its dual-key read, not a silent break of user presets.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1121-L1125",
+          "version": "repo-lines-v1:sha256:a0cb07632462e422acafc9c7733d874ab7ffabbf9c53c0cc032d6057319a3e3f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWUwMDdiNjE2NjVmOWI5MGZmYjk5MjFmYTBhYjYwMmQxNzk2YWE3MDViYWZkYzhkNTY5OTljNjJiNTBlZDIyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIxYWMzOTgwOGNjMGNmNTAzMzU2OGUyOWE1NjI3YmE4YTBiNjM0ZDYyMzEwMTQ2ZDQ2NDlkYTVjYzg1OGIxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjVhNTIwYTVhYmM0NmNkMTlkNTMxOTI0ZmRlOGZmOTMwNmEwMWZmNzEwNjQ0NjczYWFiNGM5ZGFmYzE2MzM1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjYzOGM2MDJkODRjNGIyMjA4YzUwNjFkZjkxMmU4ZDliYzBlNjFiNzFlMTAwMTc1YTk0OGQyNzcxMjhlNDFiYiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1143-L1144",
+          "version": "repo-lines-v1:sha256:20dbbd320bc10e00e499fd4e2cfb35fac5c953f9c17e27c9f48f55f4faac0e19:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4OWJkZTEyOTgzYjAwYjJjNDQ1YmI1OGNiNTJkMjYwMzQ1ZDEyNzRkMmM0ZjY4ZmVlZTY4YTVhNGM3YjE0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmI5Y2IyMTczODg2ODdhNTlhOGYyNTk4NDYwMmE1MDI2M2M1OTYxYTFkMWRkYzRiNjI4MDczOWMzNWMwN2JmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGM3ZTdjM2YyZjMwOGZmZWVmNDQxYTRkZDc0NDhiNGQ1M2UxMDYxNWRmNjIxZThlYTY3MDBmMmJmODBiNjI0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGI3MjhkY2U5NDkyOGVkNDdhNjQxN2RjMWNjODc4ODEzOGZiNWMxNTFmZDUyYWVkY2QwMTg4NjAwZDYwODRiNyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L566-L566",
+          "version": "repo-lines-v1:sha256:6483ecdd5827a9bca83b12f8588d068efc48adc0f443b2e083b72b6d1bcc35e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQ4M2VjZGQ1ODI3YTliY2E4M2IxMmY4NTg4ZDA2OGVmYzQ4YWRjMGY0NDNiMmUwODNiNzJiNmQxYmNjMzVlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQ4M2VjZGQ1ODI3YTliY2E4M2IxMmY4NTg4ZDA2OGVmYzQ4YWRjMGY0NDNiMmUwODNiNzJiNmQxYmNjMzVlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGEyY2IzYWRjMzZmMDdmYzE1MjIyNDczY2UxMjA2MDczNzcxNTU4OWUzM2MyZDA0MGJmNDc5M2E3M2Y5MDgwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE0NTkxZTQxOTMzZTU1ZDhiNGQyOTI3NjJjZjkzMTBlZTMxNDBhYWNkOGQxNzM3Zjg4NTg5MjI0NGQyOWY0MCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L703-L704",
+          "version": "repo-lines-v1:sha256:6363306e50eaf1a38e2be44afd58435ed8efa6801447726e43d1c541945468ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4OWJkZTEyOTgzYjAwYjJjNDQ1YmI1OGNiNTJkMjYwMzQ1ZDEyNzRkMmM0ZjY4ZmVlZTY4YTVhNGM3YjE0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODI1ZTI5ZjczOWJmNjIzMzdlMDRmNzkzZjE3MTg5MTg1YzE3M2E1NGNkZDNhMmZiYWZiN2YwZTYyNjczNmFiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTY5ZDhjMmRlMTVhZmVmZTA0MzRjYjExMTVjZTgzYjU0ZjkwNzdlN2E5ZDgyNGNjYjlmMTRlYTM3MGI4ZmEzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDllOTYwNWZmMDEwNmQxMjlmYmI5ZDY2MjU3MmU5MTkzYzY0NGYxMWM0NmMyZmFlNmEzNTIxNzE1ZjI2ZWQ5MyJ9"
         }
       ]
     },
     {
       "id": "claim_2d61ee3ce8724c529c549fbbac6df4d1",
-      "statement": "KNOWN STATE (parked user decision): factory presets' embedded toneJson model metadata still contains brand strings — scrubbing risks tone fetch/display; the a2-* test fixtures' amp-metadata is the same class. State size is guarded by test/src/state_size_tests.cpp; presets are plain files named after the preset (README.md:25) stored via plugin/include/PresetStore.h.",
+      "statement": "KNOWN STATE (parked user decision): the factory presets' embedded toneJson model metadata still contains brand strings, and after the factory-preset refreshes (76e7ffd0, 67dfd111) the shipped presets' filenames/display names carry brand strings as well — scrubbing risks tone fetch/display and stays parked; the a2-* test fixtures' amp-metadata is the same class. State size is guarded by test/src/state_size_tests.cpp; presets are plain files named after the preset (README.md:26) stored via plugin/include/PresetStore.h.",
       "evidence": [
         {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:0eee053a72987a2f112e66e17a3b2f87fa06ef392c79e16529a4fde96280c495"
+          "resource": "repo://README.md#L26-L26",
+          "version": "repo-lines-v1:sha256:dd41324f0891c2ebf63785f9b13b517a37f5c324476cc2b325c4a1931e79524b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQ0MTMyNGYwODkxYzJlYmY2Mzc4NWY5YjEzYjUxN2EzN2Y1YzMyNDQ3NmNjMmIzMjVjNGExOTMxZTc5NTI0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQ0MTMyNGYwODkxYzJlYmY2Mzc4NWY5YjEzYjUxN2EzN2Y1YzMyNDQ3NmNjMmIzMjVjNGExOTMxZTc5NTI0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmYxZDM0YTAxNjljY2FiZjZjZmM5OGE5ODBlZmFkMWI4ZjhlZDJkMDljYzJiOTk4MDQ0YTQ0ZWI3NzEyNDY2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGJlMGQxOTA4YTdhM2NkMWM0OTg4ZmQwMmRiMWZmNmZkNGQ4YjAwMzIzYjkxZGU5N2E1NmIxMjQxOGZjZDI5NyJ9"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+          "version": "repo-file-v1:sha256:9797d652acfc6011d70b8ee25bef1cfafb4492ef420b9bfc34792874234eefb1"
+        },
+        {
+          "resource": "repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset",
+          "version": "repo-file-v1:sha256:5f4aadd7e9c245537dd64389bf8b5bc3363c4a77047bc8a5a1bfaacd2e048dda"
         },
         {
           "resource": "repo://test/src/state_size_tests.cpp",
-          "version": "repo-file-v1:sha256:71fb94fa87d8427b2fd75e04f8b162aded63a9edcdb3f1569f567bcac4297ee8"
+          "version": "repo-file-v1:sha256:cc72ca614c4e3f800ab721a00a84396eef4888421815b459cf9c5afaaa21cce0"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Node View"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-09T22:11:11.926Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
@@ -21,6 +21,8 @@ sources:
     resource: repo://plugin/ui/widgets/CycleToggle.h
   - id: openwiki-source-1243cc9274cb003e5c53134c
     resource: repo://plugin/ui/widgets/GrMeter.h
+  - id: openwiki-source-a9b10161f0531edad6c09d8e
+    resource: repo://test/src/strip_knob_tests.cpp
 ---
 
 # Node View
@@ -54,10 +56,13 @@ the dead code — specs track live controls only.
 | Effect | Layout |
 |---|---|
 | Studio Delay | **21 slots, perRow 11** |
-| RackReverb / RackDelay | **18-knob 2×9** (`srStrip` band condition must include the effect kind) |
-| Studio Chorus | **2×7** |
-| June Chorus | **7×2** (M1/M2 tap toggles) |
-| BbdDelay / TapeEcho | **6-col** |
+| RackReverb / RackDelay | **18-knob 2×9** (`srStrip` band condition must include the effect kind — family: springReverb / oceanReverb / fetCompressor / studioCompressor / tapeEcho / rackDelay / rackreverb, NodeView.cpp:1586-1593) |
+| Studio Chorus | **2×7** (12 knobs in 2 rows of 7 — `scStrip` :1610-1615) |
+| June Chorus | **7×2** (14 knobs in 2 rows of 7 — `juneChorusStrip` :1596-1602; M1/M2 tap toggles) |
+| BbdChorus | **14 knobs in 2 rows of 7** (`bbdChorusStrip` :1604-1609; the 2nd row In/Regen/Width/AA/LPF/LPFQ/Out needs its height budgeted or the strip clips it) |
+| BbdDelay / TapeEcho | **6-col** — for TapeEcho the 6-col is the GALLERY face (9 effect cells, Noise rides the strip); its node strip rides the `srStrip` family (:1591) |
+| FET Compressor | **14 knobs** (3 trio + 11 effect), n≥12 / perRow=8 branch (:2506) |
+| Studio Compressor | **18-knob 2×9** via StudioCompKnobSpecs (`kStudioCompStripKnobs = 18` :40); header mode line carries the None/Stan/HQ CycleToggle + right-aligned GR meter bar (no overlap at 920 px) |
 | compact variants | **4-col** |
 
 All via `resized()` variants; snapshot harness: **`TileShot --dump

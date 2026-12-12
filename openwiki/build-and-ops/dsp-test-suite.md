@@ -2,10 +2,10 @@
 type: "Reference"
 title: "DSP test suite"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
@@ -38,12 +38,27 @@ tiers across shards.
 exit 0. Always confirm the `Running N tests` line rather than trusting the
 exit code alone.
 
+**The rc-capture law (wave 3, 2026-12-12):** each shard's exit code is
+captured immediately after the binary runs, in both the timed and untimed
+branches. Before the fix, a failing shard binary leaked through as a green
+run; the rule is proven by a failing-binary harness.
+
+## Suite layout
+
+`test/CMakeLists.txt` builds the single DspTests binary from all
+`test/src/*_tests.cpp` files. Wave 3 (2026-12-12) split the 3650-line
+`rack_delay_tests.cpp`: RackDelay tests stay, TapeEcho tests moved to
+`test/src/tape_echo_tests.cpp`, JuneChorus tests to
+`test/src/junechorus_tests.cpp` — the test inventory is byte-identical
+(1685 tests / 177 suites).
+
 ## Counts
 
-The default tier was **1263 tests** as of 2026-12-06. The binary lists
-**1316 tests** total across tiers (bench-tier tests are excluded from the
-default run). The default-tier count is a lower-bound snapshot — it grows
-as pins are added and never as a target to pad.
+The binary lists **1685 tests** across all tiers as of 2026-12-12 (0 failed,
+7 environmental skips from absent local fixture material); the default tier
+is **1626** after the bench-tier exclusion, and the bench tier is the 59
+`BENCHMARK_TESTS`. Counts are lower-bound snapshots — they grow as pins are
+added and never as a target to pad.
 
 ## Bench tier: the audit probe
 
@@ -53,7 +68,12 @@ during the delay audit: mode-distinctness matrices (musical-signal and
 sustained-tone), the dirt ladder (measured realised dB, monotonicity),
 stability checks, and the gallery WAV renderers that produce the A/B
 listening files under `dist-win/earcheck/`. Bench registration lives in
-`script/test-dsp.sh` and `test/CMakeLists.txt`.
+`script/test-dsp.sh` and `test/CMakeLists.txt`. The `BENCHMARK_TESTS` array
+in `script/test-dsp.sh` is the single source of truth for the bench tier:
+`.github/workflows/dsp-ci.yml` runs `ctest -E` with exactly those 59 names,
+so CI never executes bench work. `test/src/os_bench.cpp` is a manual NAM CPU
+bench tool with its own `main()` and is deliberately not compiled into
+DspTests.
 
 ## What green does and does not prove
 

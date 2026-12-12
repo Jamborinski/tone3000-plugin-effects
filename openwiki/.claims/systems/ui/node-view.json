@@ -1,92 +1,108 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:67fb5ce4286ce0922b96a73007a9decf680b5b663a8fb157f945f72270cfa014",
+  "pageVersion": "sha256:6446402e9dacf8e75a1ee70b75e7b9253740d24ba66c5f21bb6b8237c93dc370",
   "claims": [
     {
       "id": "claim_56aef98fbc984e76933e30a94ee2149c",
-      "statement": "Single-source strip spec law: each strip's knob specs, visual order, and tap-slot constants live in ONE spec header consumed by build/value-resync/grey-out/tap-hide (StudioDelayKnobSpecs.h: studioDelayStripSpecs(), studioDelayStripVisualOrder(), kStudioDelayTapSlot0); the bottom-row reset bug lesson: a resync path walking the RAW paramsFor order without the strip's re-seat made bottom-row knobs read/snap wrong values — resync must re-seat through the spec; the Duck-slot constant was removed when Duck went global (specs track live controls only). The 2026-12-09 Studio Compressor strip is the second consumer of this law (StudioCompKnobSpecs.h: kStudioCompStripKnobs=18, studioCompStripVisualOrder(), studioCompStripSpecs()), re-seating keyed off the EQ-entry span rather than a positional 'last N' window, with StripGalleryParity as the regression gate.",
+      "statement": "Single-source strip spec law: each strip's knob specs, visual order, and tap-slot constants live in ONE spec header consumed by build/value-resync/grey-out/tap-hide (StudioDelayKnobSpecs.h: kStudioDelayTapSlot0 = 18 :41, studioDelayStripVisualOrder() :46, studioDelayStripSpecs() :61); the bottom-row reset bug lesson: a resync path walking the RAW paramsFor order without the strip's re-seat made bottom-row knobs read/snap wrong values — resync must re-seat through the spec; the Duck-slot constant was removed when Duck went global (specs track live controls only). The 2026-12-09 Studio Compressor strip is the second consumer (StudioCompKnobSpecs.h: kStudioCompStripKnobs = 18 :40, studioCompStripVisualOrder() :53, studioCompStripSpecs :63), re-seating keyed off the EQ-entry span rather than a positional 'last N' window, with StripGalleryParity as the regression gate (strip_knob_tests.cpp, 10 references).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
-          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h#L40-L63",
+          "version": "repo-lines-v1:sha256:dd571362d2e86a551e57f812b2720280481ba98f198775e668fe7be8a7ce656c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1NmVhNzM3MWI4Njg5M2JlZTY1YjQ3MWEyODlkY2UzNTViNTkzMDk3NDA1NWVmNDNlZmE1NTViN2ZlMjAzYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZDg0MWY2NjQzZTI1Y2E2MmQwMTgzYjg4MTRlMDg5ZDEwOTlkMzEyNTc3NDM0Y2ZiYTBjYTg4NWUxZDdiNWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMyMjRlODYyMjEzMGU2MTc3MDZiMjBlYTEzMWQ4YjIyMDE1MTYxMmJmOTFjZDg2YTJlYzUzMzg3NzhhZjBjNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlNDg1ZDY2Zjg4ODI3ZjEwYzc4MTFiMGQzZDJhNzI0ODBjZGZhOTJkY2JiZTVjNTQ3MzBhYmRiYWEwNmE0NjEifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h",
-          "version": "repo-file-v1:sha256:68e9fbbd3ef2e1921ff2770b33a354fa451510cb88965614bd37741d0560ea66"
+          "resource": "repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h#L41-L61",
+          "version": "repo-lines-v1:sha256:29893477bf4c68ad6a07cbe45080875e675d59b4e57171f71fcc5814241c4947:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlMGNhNjI5NGZiOWYyMGEyN2FmYWRjZWZmZmQ2ZjdiNTVjYTA2N2Y2YzJhMTdjZWExNWU0MmRiMWU4ZDFlMTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxMjljMTEzMTRjODYwMjQxZDdhYzYzYjg5MTRkOWRkNzkwM2I1Mjg4NGQ1YzI3ZmFiNzNjZjU3NDI1NTYxNzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MTZjNWViMjk1OWQzZDEzNDhiZTFlZWJiYmFjZTMyZWRlNTg1NTVhNjdkYjBlMzNjN2I4ODE4MGZmNWNjYzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIxMmRlYzY0YzJjM2I4ZDNkMTg1NTMzZGEyYjQzZTY0MGFlNDNlN2NjM2ZkM2I4ZWY1MjUyMDgwMWEzMzZmMTgifQ"
+        },
+        {
+          "resource": "repo://test/src/strip_knob_tests.cpp",
+          "version": "repo-file-v1:sha256:3d80b8423e34acbce429eb07085bfc9daf265a33b4c8a9924be68ac0c6c6fc8d"
         }
       ]
     },
     {
       "id": "claim_5b502e662f0f4f51b5d63b5055a9f4e1",
-      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 (srStrip band condition must include the effect kind); Studio Chorus 2×7; June Chorus 7×2 (M1/M2 tap toggles); BbdDelay/TapeEcho 6-col; compact 4-col; Studio Compressor 18-knob 2×9 via StudioCompKnobSpecs with the header mode line carrying the None/Stan/HQ CycleToggle and, when visible, the right-aligned GR meter bar (GR bar starts right of the cycle control; no overlap at 920 px); all via resized() variants; snapshot harness TileShot --dump --size (plus --strip/--gr).",
+      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 — the srStrip band condition must include the effect kind (family: springReverb/oceanReverb/fetCompressor/studioCompressor/tapeEcho/rackDelay/rackreverb, NodeView.cpp:1586-1593); Studio Chorus 2×7 (12 knobs in 2 rows of 7, scStrip :1610-1615); June Chorus 7×2 (14 knobs in 2 rows of 7, juneChorusStrip :1596-1602, M1/M2 tap toggles); BbdChorus 14 knobs in 2 rows of 7 (bbdChorusStrip :1604-1609); FET Compressor 14 knobs (3 trio + 11 effect) via the n≥12/perRow=8 branch (:2506); Studio Compressor 18-knob 2×9 via StudioCompKnobSpecs with the header mode line carrying the None/Stan/HQ CycleToggle and, when visible, the right-aligned GR meter bar (GR bar starts right of the cycle control; no overlap at 920 px); BbdDelay/TapeEcho 6-col — for TapeEcho the 6-col is the GALLERY face (9 effect cells, Noise rides the strip), its node strip rides the srStrip family (:1591); compact variants 4-col; all via resized() variants; snapshot harness TileShot --dump --size (plus --strip/--gr).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1586-L1615",
+          "version": "repo-lines-v1:sha256:960fcad11c27598e21030f3e935436ef6829d423984d81275359f5762c118602:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNWFiNmE3Mjk2ZWM0ZTIyZGUwOGYyMGMwNzc1MmI0NzUyMDg4N2E2MzA0NTgyMTk2ZGFlMWVlMWM0MTk0ZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViZDM5NjY1YTJkNmRhYmIzZDdlZjJjZWY1YTU3YWJhODk1NzBiMTJmYjczOTdjZGQ3NGFhOWZlN2NlZjU4OWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwNTg5NGY3NjA3Yzk4MDI2MGNjY2ZjMTEyMTk0YmU2NzkxN2I2Zjc0NTliODE0MzRhNGE0M2U1ODQwNDZkOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxY2E3YTBmMWFmYTUzMDEwMmIxNGFjMGZiMTE5YmVjMTk0Zjk0MGE2NzNjYzczNjA2YjAwYzAwYjFlNjA2YWYifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
-          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2478-L2506",
+          "version": "repo-lines-v1:sha256:e3bb89b0f46405f67998d4fedb6c7c5334367c83e556c11cfc053a9477c6bb36:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWE2ZjQxY2Y1YjkxZDQzYzBjZDhmNWUwODkyYWI4NTU0MDJhYmRlMDhhZThlMDViZTQ4ZGRhZDk1ZDRlOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxYWFkMDU0ZDc4YzEwZGZhYjc0M2JjM2QyODgzZDIwMWMwODAxZDVjZDUxYTcwN2M1NGEwYzUyNzlmMzRkNjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYTllMGU0NTFmODdkYjEwZDA4N2VhNjU3ZTJhM2Y3YzU5MjdmODNhZDhhZDc5ZDAzYmQ3MDYxN2ZlMWRjNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0N2M1OTU4NDhjNDBlMjFiZTMwZDRkZjI4Yzg3YjAyOGNiMmRhZTY2MWRkN2JiMmFmYjEwYmFlMjEwMjEzMjgifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h#L40-L40",
+          "version": "repo-lines-v1:sha256:d56ea7371b86893bee65b471a289dce355b5930974055ef43efa555b7fe203ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU2ZWE3MzcxYjg2ODkzYmVlNjViNDcxYTI4OWRjZTM1NWI1OTMwOTc0MDU1ZWY0M2VmYTU1NWI3ZmUyMDNhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU2ZWE3MzcxYjg2ODkzYmVlNjViNDcxYTI4OWRjZTM1NWI1OTMwOTc0MDU1ZWY0M2VmYTU1NWI3ZmUyMDNhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzIyNGU4NjIyMTMwZTYxNzcwNmIyMGVhMTMxZDhiMjIwMTUxNjEyYmY5MWNkODZhMmVjNTMzODc3OGFmMGM0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODY4OTc2NDljMDMzM2ZjYmU3ZDk3ODQ0ZjNkYzZiMzUyODNlMWYwNDFlZjE3ZDYwZmZkZjc3MWEzMGQ2MGRmZCJ9"
         },
         {
           "resource": "repo://plugin/ui/widgets/GrMeter.h",
-          "version": "repo-file-v1:sha256:d1bb12b18be647fd6d7b3f6f68ff22bc8a303d3692fdecd36c04d99b76ec3492"
+          "version": "repo-file-v1:sha256:ca97aa933b37a9a31690ac9e1352a6623e3af0f717ad41ccb1e5ad036d7eaa68"
         }
       ]
     },
     {
       "id": "claim_1e8315f684f548b288407c1488ac6eb5",
-      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson). The 2026-12-09 Studio Compressor mode selection additionally pushes the mode's preset voicing (presetForMode bank index 0, after defaultsForMode re-seeds) following the RackReverb/StudioChorus sibling pattern.",
+      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture; 4-column family menus also for the 20-mode and retro-reverb 28-character menus, NodeView.cpp:3862/:3907) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson). The 2026-12-09 Studio Compressor mode selection pushes the mode's preset voicing (EffectTile's pushPreset → StudioCompressor::presetForMode :186 after defaultsForMode :150 re-seeds) following the RackReverb/StudioChorus sibling pattern.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp",
-          "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp#L150-L150",
+          "version": "repo-lines-v1:sha256:a906546b8639830392dec03e76cd410e63d58ccebf2ccf41e7368361b463e1a1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTkwNjU0NmI4NjM5ODMwMzkyZGVjMDNlNzZjZDQxMGU2M2Q1OGNjZWJmMmNjZjQxZTczNjgzNjFiNDYzZTFhMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTkwNjU0NmI4NjM5ODMwMzkyZGVjMDNlNzZjZDQxMGU2M2Q1OGNjZWJmMmNjZjQxZTczNjgzNjFiNDYzZTFhMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzY0ZjEzY2NhNmYxMGNmMWVmNzZiZTY0OWU5NzgxYTQyYWQ0ZTBiOGJiNTY0NmJjMzU5ODM1MGE4NzViZDAzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTFjZmFmOTljZmFjYTA3MTIyZTJiOTk0NWYwZGU4ZWE5MWE0YTEzNTRhMDFlZTcyOGIxZmMwZDljNTIzNTdmMSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:c2c235127bdb7ca2ae7e9429f31d2e37c92857ed9fc447a7e2b68ac0975c12f4"
+          "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp#L186-L186",
+          "version": "repo-lines-v1:sha256:bcdc0e28fb56d31154580bd01d7e3cc385312a3bfec8ad18942a8f379174579a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNkYzBlMjhmYjU2ZDMxMTU0NTgwYmQwMWQ3ZTNjYzM4NTMxMmEzYmZlYzhhZDE4OTQyYThmMzc5MTc0NTc5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmNkYzBlMjhmYjU2ZDMxMTU0NTgwYmQwMWQ3ZTNjYzM4NTMxMmEzYmZlYzhhZDE4OTQyYThmMzc5MTc0NTc5YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2VhZjE3MTczZjFmYjhhYjliOTk1ZmExYjMxYzUyNWU2YmM0OTBmZDA3ZmY1NzY5NWNiYmY1ZmEzZjAxMTIzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjdhOWJkNGI3M2FkNzJiMWZmM2NhNmI2YThjNDczNzIxZDcwNjkzY2FiMjUxY2JiNWI0ZTFiYWE1MmRmM2RmNiJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L1036-L1046",
+          "version": "repo-lines-v1:sha256:3b3c99f186990881acd187f5e1374c8ae82db4715da86aec1cb49dcf4b927520:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5ZDlkNjE5MzY2NzFkMzVkOTZiY2IyMDQ5MzUyYmIwOTcyMDYyZTYzYzZhMGRjMTM1NzliN2Q2YmYzOGQzMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0YWVkODBmYjQ2OWZhMjZiZjRiNDIwODA2NWM5N2RiZTEyZWViNDZiZGI3MzIxOWFmNDEzYjM2ODZkYTE4MTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3YmMxMzE2M2QwMDBlMjkzYjg0Y2JkZGFhNzVmZDE2YzBmYzRkZWU4M2EyYTViODk2ZDg2MWQ4ZDFhZDE4NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2ZWU0MDljZDhmYmYwNGI3ZTViYTgzY2ViYjdlMzU2OWM5MzJhNmUxZTE4MGMyNTY2NGU4ZjI4OTA4ZDNiZmMifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3862-L3907",
+          "version": "repo-lines-v1:sha256:41edc058d03434546465dc67f6f41e1748f82a2d62b0740f3170819afb34f77d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZTZlNWNhOWVhNzQyOWRlMjc1ZTEwZjRlMmFiODExMzAzYWVkZTMxYTk1MmM3ZTQ1ODUyZTM0YWUzNWU1YzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMDQyNmFkNDFmMjBkMThhOWFjM2VlZTUxMWQ3NjY2NTI0ZDFhNzBmY2MxMzJjYTA1NWE5Nzk1ZmJlODMxMWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliMWU0NjIzNzIzMjFkYTIxMjAxYjdhYzE4YmNiOGJlMzNiY2IyNDlmZDcwN2U2NzA2YjcwYTVjYjNhYjcxNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyM2E1NGE1MzliYzg4ZjEyOGZmYTdlMjZlNDkxMWMxMzJkNjdkNWU4ZjQ5YmJiMDdhZWU4N2VlMjU3ZTc3ODAifQ"
         }
       ]
     },
     {
       "id": "claim_d30a6b6977cb4a2186265395e0a6247c",
-      "statement": "Parked known UI issues (deliberate): modeCombo_/modeCycle_ bounds missing; phantom-column quirk in the shared row-1 chain (fixing it invalidates approved goldens); gallery tile faces lack resized().",
+      "statement": "Parked known UI issues (deliberate, unchanged as of 2026-12-12): modeCombo_/modeCycle_ bounds missing; phantom-column quirk in the shared row-1 chain (fixing it invalidates approved goldens); gallery tile faces lack resized().",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
         }
       ]
     },
     {
       "id": "claim_eb0f86d9da4544c0b64ee397b5c72d8a",
-      "statement": "CycleToggle strips ride the node header as hidden children (header row right of the mode bar, y=23 h=22, supply wraps to y=45 h=18 on narrow widths) with hidden-by-default lifecycle per the EchoBoost no-leak precedent; the node mode line reads 'Clip · Supply' routed through the same mirrored swap tables as the gallery tile, and selftest child walks filter by isVisible(). The 2026-12-09 Studio Compressor None/Stan/HQ cycle occupies the same header band via its refreshModeLine branch (uniform cells, Stan default, identity writes to studioCompressorLatencyMode), with the GR meter bar right-aligned in the same band and tapA bounds kept inside the header band so the two never overlap.",
+      "statement": "CycleToggle strips ride the node header as hidden children (header row right of the mode bar, y=23 h=22, supply wraps to y=45 h=18 on narrow widths) with hidden-by-default lifecycle per the EchoBoost no-leak precedent (refreshModeLine's echoBoost branch owns the members, NodeView.cpp:696-704); the node mode line reads 'Clip · Supply' routed through the same mirrored swap tables as the gallery tile, and selftest child walks filter by isVisible(). The 2026-12-09 Studio Compressor None/Stan/HQ cycle occupies the same header band via its refreshModeLine branch (uniform cells, Stan default, identity writes to studioCompressorLatencyMode), with the GR meter bar (GrMeter.h) right-aligned in the same band and tapA bounds kept inside the header band so the two never overlap.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L696-L704",
+          "version": "repo-lines-v1:sha256:1a3827456b47f37e9620a1bfd1ebe5df43ccb64a90b19491617cfa69ed01b253:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhmNWM3YTc2MTE1N2YzZGEzYjRjYTllMGQ4ZGY3MDRjZjY0MDE3Nzc1Yzg5YTdhZjk4MWM3OWNjNGNjYTc3MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU3M2RmZGM1ZjQ1NTdhOWNlOGM5MzBlYzExOWQ1NjliMTVmNWUxZjc5YjFiOTYxNGEwOGNmNmNhYzc1NmI2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTVjNjM4NDYyNzAwMTQ0ZWQ1MzlkODU0MzIzMmE2NTYzZDE4ZTliMDcwODlhZmYzODQ1Yzg2MTNjYWJiODE2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODliZTNlNmM0NWM3M2M3NDZiMGUxZDJhOGVlNjVkMTk0YmIzYTY3YzdiNzUxN2YxZjVkNzQzMmU0NDk2NzNmZiJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h",
-          "version": "repo-file-v1:sha256:2dbf67311d42a83ab5fd579894e86568a5eb881a1b1c99c91ef1c228643395c4"
+          "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h#L40-L40",
+          "version": "repo-lines-v1:sha256:d56ea7371b86893bee65b471a289dce355b5930974055ef43efa555b7fe203ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU2ZWE3MzcxYjg2ODkzYmVlNjViNDcxYTI4OWRjZTM1NWI1OTMwOTc0MDU1ZWY0M2VmYTU1NWI3ZmUyMDNhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU2ZWE3MzcxYjg2ODkzYmVlNjViNDcxYTI4OWRjZTM1NWI1OTMwOTc0MDU1ZWY0M2VmYTU1NWI3ZmUyMDNhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzIyNGU4NjIyMTMwZTYxNzcwNmIyMGVhMTMxZDhiMjIwMTUxNjEyYmY5MWNkODZhMmVjNTMzODc3OGFmMGM0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODY4OTc2NDljMDMzM2ZjYmU3ZDk3ODQ0ZjNkYzZiMzUyODNlMWYwNDFlZjE3ZDYwZmZkZjc3MWEzMGQ2MGRmZCJ9"
         },
         {
           "resource": "repo://plugin/ui/widgets/CycleToggle.h",
           "version": "repo-file-v1:sha256:41711aae75ff3492e7e5c87b4c8530c8298b995d91f34af99ab3264bcfe45e95"
+        },
+        {
+          "resource": "repo://plugin/ui/widgets/GrMeter.h",
+          "version": "repo-file-v1:sha256:ca97aa933b37a9a31690ac9e1352a6623e3af0f717ad41ccb1e5ad036d7eaa68"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-09T22:11:11.926Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

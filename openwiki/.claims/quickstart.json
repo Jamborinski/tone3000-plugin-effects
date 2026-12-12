@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5d332736468d478095d83780ea921df3a900ae712623b58c265e76aa71548b9e",
+  "pageVersion": "sha256:73805bd50ddfb4f1c6b199a5c6b77d5d700e87f65ca2713512383ae3fccd1861",
   "claims": [
     {
       "id": "claim_3d2a7d4963474704966dbe9c53b815a3",
-      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 28 EffectKinds (ChainBlock.h:57 — grown from 25 with Imperator, Timotheos, and EchoBoost) with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free (own identifiers like SRVERB2 and effect kind names are fine).",
+      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 28 EffectKinds (ChainBlock.h:57 — the enum lists exactly 28, grown from 25 with Imperator, Timotheos, and EchoBoost) with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free (own identifiers like SRVERB2 and effect kind names are fine).",
       "evidence": [
         {
-          "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:c27fd372e6606d38809232e95d5697423d7dafed9091bd10f4d8b850ac1a0754"
+          "resource": "repo://README.md#L3-L3",
+          "version": "repo-lines-v1:sha256:8727fbd6d44e318eaec1b5010ebcbd7b12a03edc9edff912da24617769f0fdbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQyYTMyMWM3YWUzYzRhMjBmODExOTVjMWE1NzQ2ZTNmOTRkNjkzMGQ0MjdmZTQxNzBjMGUzZmRkM2E3ZmU5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlhMzgwMDhiYjk1MThkNTYwYTY2MzA5OWRkMjI1OGU3YzNjNTJhOGU5MTI1YzE3MGM0MDMwZWZjNjVlYmQyZCJ9"
         },
         {
           "resource": "repo://THIRD-PARTY-NOTICES.md",
@@ -22,39 +22,39 @@
     },
     {
       "id": "claim_c5e82eebb9954396aecfc8a7f7fda379",
-      "statement": "Build/test/ship entry points with machine constraints: cmake --build with -j12 cap (never bare -j — 32× cc1plus OOM-kills the cgroup); script/win-standalone.sh caps itself at -j12 by default (override with T3K_BUILD_PARALLEL — the old taskset -c 0-11 nproc-shim workaround is retired); ./script/test-dsp.sh default tier runs the full functional suite minus BENCHMARK/KNOWN-BAD lists expecting EXACTLY 0 failures, sharded by default (auto = 6, --jobs N), BENCHMARK tier opt-in via BENCHMARK_TESTS; Windows standalone ships via the generate-windows-build-and-host-via-lan flow (dist-win/TONE3000-win-<ts>/, fixed port 8799 detached http.server with pid file, never kill an existing listener, curl-verified direct exe link).",
+      "statement": "Build/test/ship entry points with machine constraints: cmake --build with -j12 cap (never bare -j — 32× cc1plus OOM-kills the cgroup); script/win-standalone.sh caps itself at -j12 by default (PAR override via T3K_BUILD_PARALLEL, win-standalone.sh:28-30 — the old taskset -c 0-11 nproc-shim workaround is retired); ./script/test-dsp.sh default tier runs the full functional suite minus BENCHMARK/KNOWN-BAD lists expecting EXACTLY 0 failures, sharded by default (auto = 6, --jobs N; MODES block :5-20), BENCHMARK tier opt-in via BENCHMARK_TESTS; CI excludes the bench tier by name (dsp-ci.yml:96-103 EXCL pattern, BENCHMARK_TESTS the single source of truth); Windows standalone ships via the generate-windows-build-and-host-via-lan flow (dist-win/TONE3000-win-<ts>/, fixed port 8799 detached http.server with pid file, never kill an existing listener, curl-verified direct exe link).",
       "evidence": [
         {
-          "resource": "repo://CMakeLists.txt",
-          "version": "repo-file-v1:sha256:a61657cbd1f007f3289b1280b075a965813b35e783427316a0ed9b73de10c654"
+          "resource": "repo://.github/workflows/dsp-ci.yml#L96-L103",
+          "version": "repo-lines-v1:sha256:d21e33e5ac2131b763bca8f24ee915485a5878a75e4811819012b363115835a3:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTgwMGQ1OWYzODlkYmMzODFlYmNjYjM3ZjhlNDg5MmQ0NGViMDY4NmVhNmU4ZTk3OGQ5MGYwNTc4YTU4NzA1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg2MjllODhiZGNiODdjODk5YWZhODFmYzYzODM3ZmQ5ZDQ3OTI5Y2Y0NzM0YjM2YzUxMzEzODM0NjEyYjlkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWMxMTg1M2ZjZTQ1ZDhlMjNlYjJjODNjZGQ4OTAxOGRlNWVmNmI4OTlmMDgxYTU4ODI5MDBlNDYzMmM0MmM5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjMyMzU1MzE0MTlkYmI1M2FmOGVhYmIyNDVjZGRiZmU1MWZjYzE3YjE0NzUyNTFiYzM3YzNkMTE2YTc5ZjU5NSJ9"
         },
         {
           "resource": "repo://script/test-dsp.sh#L5-L20",
           "version": "repo-lines-v1:sha256:4c3b249c6bd50f748e1bd48dafd3773f222ccdc6434773aefef767b8896b1679:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyYzQ4NThlMjJjYzJjOTY3YjQyMTUwZmE1NTA1NjJhMmM4MzljMmNlYmNhYWI5MWNhYmRmNmY0ZGEwMjAwMjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1MmEyZmRlNTAzYzVhYzcwMmJhODFlY2RjMWVjYTcwNTU3MjRhNDBhZTBhZmQyZjZmNzhjYTlmMWRhNTU5MTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4ZmZiYmFmZjgwZThlM2JhNjE2NDYzZGE3ZGY1YTg2ZjFmYjJhYjAzNDNhNzgwNDg2YWNkNGYyODYzNjZkOGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjA2NGVhMGFiMTJkMjBiMzViMWM5MGRhOGQ4MzEzZGY0ZTY5ZTE5YWZkMTAyYWQzZGUxYjRjZDE2NGM4ZTc0YTkifQ"
         },
         {
-          "resource": "repo://script/win-standalone.sh#L25-L32",
-          "version": "repo-lines-v1:sha256:2f78d2bf301b78b4267a0a09341c6e459571cbfa781fb8f284c339f6dd1ed1b9:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmVjMjE4YTJlMWM0YmNlOTgwNWNkNDgzZWUxZDJmMzMyOGMxNWM3ODg4ZjkxM2RjMDRmMDBlNTU5ODM1NDY3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2VhNTViMDdlZWJlNDY4MzEyZWY4ZTk4Y2M5MGViZDk2MWI2NWI5YWEzMjE5ZGVkN2Y1ZWE0NDVkMGI0NDkxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2QxNzY1YmM0OWNiYjk4MDU5NzFiNDZiMGU4YmVmY2UzOTFmODFkZGI3YWU0NGQwNTQyMGM2YTQ5OTc5MzNhNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzhkNGUwYTc4NWU3MmRjNTA5ZjZhMDkyZjU4YjQxZTE5ZDk4NzAwYTM1ZWVjNWJlN2ExOWU3MTQ5Y2RkMDNkNCJ9"
+          "resource": "repo://script/win-standalone.sh#L28-L30",
+          "version": "repo-lines-v1:sha256:e4850dee83a9b8663a2917961c2eaa24b0983cfd64887f9b68648f2c39d26ed1:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2IzMWY0Mzk5ZGVhNWJkMTZmY2FhZWJmNGQzODUyNTQ3NzEzN2FmODU2ZDI0ZmI4NTc5YzBjNjk0YjNkOWNhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDZkZDAyMTYxZjUyNTFkOTNkOWU2ZGU5ZjIxNTBkZWQ0YTc5MGE4ODNhODU3N2E5NzY4NmE4YmU2Njg5ZDQyZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzZkOTdmMmUwZjljZDAyNGIzMGEwYjIzOWQ5MTliYTUxZmRkZTEwN2EyYWY2OGFlMWNmNGFjMzlhMWZkYjQ0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDAzYzI3ZDBlOTVkNzczODZiMjUyNDUzNzYzNWJmYmY4MTVmYzFiMjVmZmNlN2E1OTdmNzM4NTU0NTk1OGQ4OSJ9"
         }
       ]
     },
     {
       "id": "claim_d7fcbe481d8b4e1b93d1ed55c391db71",
-      "statement": "Environment: .env.example carries the cloud/staging vars — T3K_PUBLISHABLE_KEY (required OAuth client_id community key), T3K_API_DOMAIN (default https://www.tone3000.com), T3K_UPDATE_NOTICE (off; fetches /api/v1/plugin/version once at startup), Windows staging T3K_TOOLCHAIN/$HOME/buildkit, T3K_STAGE_DIR, T3K_SIGN* off.",
+      "statement": "Environment: .env.example carries the cloud/staging vars — T3K_PUBLISHABLE_KEY (required OAuth client_id community key, read by CMake at configure time, .env.example:4/:17), T3K_API_DOMAIN (default https://www.tone3000.com, :21), T3K_UPDATE_NOTICE (off; when true fetches ${T3K_API_DOMAIN}/api/v1/plugin/version once at startup, :23-26), Windows staging T3K_TOOLCHAIN (default $HOME/buildkit) / T3K_STAGE_DIR / T3K_SIGN* off (:6/:30-33).",
       "evidence": [
         {
-          "resource": "repo://.env.example",
-          "version": "repo-file-v1:sha256:dbacb7011378132ca194db89823a1a7254b556795ac1d44861f70221f0dfd8ae"
+          "resource": "repo://.env.example#L4-L33",
+          "version": "repo-lines-v1:sha256:a4650e7f5097f46a1202e8da411a1e2e0ddcb83b0e0642bb98f25e52bdef15bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4NDQyNDEwZDM4MTY4ODlhZjJiOWRmOWI2OWE1Y2U2Njg0ODI4MjI4MjUxNWI2MWMxMGJiY2JlZjkzM2E4OGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNTFlMzU0NDQxMmVjN2ZhNDA0OTA1MjAwZGNjNzk5MDAzYjc4MDExNWVlZjQ5NzhjNDFiMTY4MzhmOTEyNWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3MWExMzdlNjU4Zjg5MGIxOGM4NDk0NWE0ZmJjNWFiMjNhMTViODEzZmE3NTg3NTEwYjJkMTQyNTE4ZWM5ZDUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNjQzODlhODNjNzk5NWE4MmNlM2VmMmFlZjhiODNmOThmZjZlMDY4NDY1ZDUzOTcwNTQwYmI0ZTUxMTY2MDcifQ"
         },
         {
           "resource": "repo://README.md",
-          "version": "repo-file-v1:sha256:c27fd372e6606d38809232e95d5697423d7dafed9091bd10f4d8b850ac1a0754"
+          "version": "repo-file-v1:sha256:5571dca31c7a21317aa5af7732eb090d2f03578818e49d7bbf33bc7ca29ae75c"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-08T22:52:05.850Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

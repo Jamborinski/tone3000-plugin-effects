@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4235c62bfe089eb70a25adeed32dad4a1c242d52cb9ed103edf3ecf32b0e4338",
+  "pageVersion": "sha256:98b8f65b4050e0783251368914ce72179d15c565677538ee6ed966d84c98e149",
   "claims": [
     {
       "id": "claim_c3b7e95e0c3a4876aa0388c221d7a786",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:eb11fd6404a10a4b8df8871cff4030443a2b2d064bda8bdbd20d910f93b7b599"
+          "version": "repo-file-v1:sha256:cc3a7a59baa6dd3ac1d95169c2403f10ffb3e21e3a3ed74e960596f7e768422c"
         },
         {
           "resource": "repo://plugin/ui/testbed/TileShot.cpp",
@@ -26,7 +26,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:eb11fd6404a10a4b8df8871cff4030443a2b2d064bda8bdbd20d910f93b7b599"
+          "version": "repo-file-v1:sha256:cc3a7a59baa6dd3ac1d95169c2403f10ffb3e21e3a3ed74e960596f7e768422c"
         }
       ]
     },
@@ -36,7 +36,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/fixtures/scenarios.json",
-          "version": "repo-file-v1:sha256:0db6791e243b00690594537fefd09abd1c9ceb30cd2fd10801a3017f8b1a691f"
+          "version": "repo-file-v1:sha256:c5ee731a7b201bb113c939ee44b544b0ec1f73d4733565ad0f89f86174d7f257"
         }
       ]
     },
@@ -58,7 +58,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:c2c235127bdb7ca2ae7e9429f31d2e37c92857ed9fc447a7e2b68ac0975c12f4"
+          "version": "repo-file-v1:sha256:6f8a8177479999e80dbd7f4e013207089ef547fac1263fb513727f5d08bb3982"
         }
       ]
     },
@@ -68,17 +68,17 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:eb11fd6404a10a4b8df8871cff4030443a2b2d064bda8bdbd20d910f93b7b599"
+          "version": "repo-file-v1:sha256:cc3a7a59baa6dd3ac1d95169c2403f10ffb3e21e3a3ed74e960596f7e768422c"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-09T22:11:11.926Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

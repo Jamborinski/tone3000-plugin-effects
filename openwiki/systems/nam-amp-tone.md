@@ -2,10 +2,10 @@
 type: "Reference"
 title: "NAM engine & amp tone"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-08T22:52:05.850Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T22:52:05.850Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-467ec9851958d7f76fab3f7e
     resource: repo://plugin/CMakeLists.txt
@@ -13,6 +13,8 @@ sources:
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-7972e348eb71f7e41c3dfcdf
     resource: repo://plugin/include/NamEngine.h
+  - id: openwiki-source-732fd101392931455320572e
+    resource: repo://plugin/include/Processor.h
   - id: openwiki-source-5948a9eee91b376c2007a1e7
     resource: repo://plugin/src/effects/amphead/AmpHeadPowerTone.cpp
   - id: openwiki-source-44860b873f7c76816588a971
@@ -72,11 +74,11 @@ repopulates them, so the build consumes exactly what's in-tree.
 `plugin/src/ProcessorModelLoader.cpp`:
 
 - The input channel count comes from the **actual IR/model file as
-  loaded** (`reader->numChannels`, :361-367) — the `.meta` sidecar is
+  loaded** (`reader->numChannels`, :369-375 and :1089) — the `.meta` sidecar is
   metadata only (2026-11-24 fix).
 - NAM model JSON is read for shape detection
-  (`nam::wavenet::a2_fast::is_a2_shape(modelJson["config"], &channels)`,
-  :141) and `metadata.gear_type` for the UI glyph (:188-195) — never
+  (`nam::a2::is_a2_shape(modelJson["config"], &channels)`,
+  :142) and `metadata.gear_type` for the UI glyph (:189-196) — never
   overriding what the audio file actually contains.
 
 ## Baked-latency & polarity compensation (Q-F1)
@@ -95,19 +97,20 @@ in `plugin/docs/model-latency.md`; the pipeline consuming it
   sanity burst does).
 - **Gate** — apply only when `measured && peakRatio >= 2.0 && !ambiguous`
   (ambiguous ≡ lobeRatio < 1.1; `NamEngine::latencyProbePassesGate`,
-  plugin/include/NamEngine.h:125-138). Gated-out ⇒ `latencySamples == 0`
+  plugin/include/NamEngine.h:131-144). Gated-out ⇒ `latencySamples == 0`
   and NOTHING is applied (no delay, no polarity flip).
 - **Application** — runtime-only `ChainBlock.latencySamples` /
   `polarityInverted` (plugin/include/ChainBlock.h:373-399): the dry path is
   compensated through a ring delay line that glides toward the measurement at
-  ≤1 frame/frame (`reprepareDryDelayLine`, plugin/src/Processor.cpp:741); the
+  ≤1 frame/frame (`reprepareDryDelayLine`, plugin/src/Processor.cpp:791); the
   wet term is negated exactly (`*-1.0`) when inverted and unambiguous. These
   fields are **never serialized** — state blobs are untouched — and restore
   re-derives the measurement by re-running the probe.
 - **PDC** — `updateLatency()` adds the baked-latency chain term with a
-  chain→host sample-rate conversion (plugin/src/Processor.cpp:452-491), woken
+  chain→host sample-rate conversion (plugin/src/Processor.cpp:451-479, helper
+  `namBakedLatencyChainSamples` :488), woken
   by `triggerAsyncUpdate()` on every apply path — including block power
-  toggles (plugin/src/ProcessorChain.cpp:3520-3528), so the reported latency
+  toggles (plugin/src/ProcessorChain.cpp:3600-3604), so the reported latency
   never goes stale on enable/disable.
 - **Tests** — `test/src/nam_baked_latency_tests.cpp` (9 tests): gate
   discrimination, catalog ground truth through the real engine path, engine
@@ -118,19 +121,19 @@ in `plugin/docs/model-latency.md`; the pipeline consuming it
 ## Load robustness
 
 - **Output sanity gate** — a short burst after load rejects NaN/empty models
-  before adoption (plugin/src/ProcessorModelLoader.cpp:999).
+  before adoption (plugin/src/ProcessorModelLoader.cpp:998-1010).
 - **Stale-failure supersede guard** — `markBlockLoadFailed` carries a
   revision bump so a stale failed fetch can never stomp a newer loaded
-  model (plugin/src/ProcessorChain.cpp:1478-1515); success paths clear
-  `loadFailed` (:301, :1186, :1300).
+  model (plugin/src/ProcessorChain.cpp:1507-1516); success paths clear
+  `loadFailed` (:305, :1205, :1319, :1547).
 - **RT-processing failure → retryable state** — a block whose RT processing
   fails drains to a retryable state with the loading-dots UI affordance
   instead of a permanent spinner.
 - **Atomics** — `hostSampleRate` / `maxBlockSize` are `std::atomic`
-  (plugin/src/Processor.cpp:932-933): loader-thread writes vs RT reads.
+  (plugin/include/Processor.h:1570, :1747): loader-thread writes vs RT reads.
 - **Single-phase early-out** — `process()` skips the per-voice generic phase
   bookkeeping when there is exactly 1 voice and 1 phase
-  (`singlePhaseWalk`, plugin/src/NamEngine.cpp:279-289), with a test seam to
+  (`singlePhaseWalk`, plugin/src/NamEngine.cpp:284-294), with a test seam to
   force the generic walk for bit-identity verification.
 
 ## Power-tone law (amphead block)

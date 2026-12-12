@@ -4,10 +4,10 @@ title: "Spring, Ocean & Retro reverb families"
 description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the FDN per-sample write law, the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract)."
 tags: [reverb, retroreverb, springreverb, oceanreverb, dsp, laws]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-10T04:36:15.698Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-10T04:36:15.698Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-3c5d7b43442b41cf58ee5629
     resource: repo://plugin/include/effects/retroreverb/RRDenormals.hpp
@@ -181,9 +181,21 @@ the soft-clip change.
 
 ## SpringReverb
 
-A **standalone EffectKind** — a measurement-IR spring block re-added
-2026-11-21 after the earlier algorithmic tank was removed. Budget: the
-spring ceiling is **2× the reverb ceiling** budget (D2 law), registered
-as `kSpringCeilingUs = kReverbCeilingUs * 2.0` in
-`test/src/reverb_ceiling_p0_tests.cpp` and enforced at BENCHMARK tier
+SpringReverb is now a **standalone four-mode spring system** — the mode
+axis `springReverbMode` selects one of four engine laws
+(SpringReverb.h:62-65): **Standard** (the modern character pass:
+boom/splash/envelope), **Tape** (the tape derived-constant reshape on the
+modern law), **Classic** (the pre-character-pass law of 964db018 — fixed
+density), and **Lush** (modern law + a compact stereo tank). Modes 0/1
+are the stable save contract; load clamps to 0..3 (default 0). The full
+engine law, per-mode detail, the tape-clamp / tank-window fields of
+`springReverbParams()`, and the guard inventory live on the dedicated
+[spring-reverb](spring-reverb.md) page.
+
+Budget note (kept): the spring ceiling is **2× the reverb ceiling**
+budget (D2 law), registered as
+`kSpringCeilingUs = kReverbCeilingUs * 2.0` (`kReverbCeilingUs = 90.0`,
+reverb_ceiling_p0_tests.cpp:251-252) and enforced at BENCHMARK tier
 (`script/test-dsp.sh`; ~90 µs reverb / ~180 µs spring per-block caps).
+Per-mode CPU guards: `SpringReverbModeCpuBaseline` /
+`SpringReverbModeCpuGuard` (reverb_ceiling_p0_tests.cpp:455/:491).

@@ -1,18 +1,22 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:288a3727b5834be28e3afa964186a79cfeaeacbe7d9a524355aff2e27d4ebcf3",
+  "pageVersion": "sha256:5179b2bd5658d0ede2ccb22f04b524ec0f34c48fc40c7951b4c622900da99f85",
   "claims": [
     {
       "id": "claim_19da740431444015ba8a5b503cf5cadf",
-      "statement": "Lane model (canonical in JuneChorus's header, mirrored by TapeEcho): a 2-channel buffer is the mono-chain mode — the engine is fed the channels' average through the left path and written identically to both channels (a mono lane must never split into a stereo image); a 1-channel buffer is one lane of a stereo chain where setLane(lane) picks the per-lane processing (L/R voice pair) so the two lanes get complementary modulation — that phase offset IS the stereo width.",
+      "statement": "Lane model (stated canonically in JuneChorus's header — 'Lane law (mirrors TapeEcho)', JuneChorus.h:25-35 — and mirrored by TapeEcho.h:84-87): a 2-channel buffer is the mono-chain mode — the input is never routed or split and the engine is fed the channels' AVERAGE. TapeEcho writes the result identically to both channels (a mono lane must never split into a stereo image); JuneChorus drives BOTH anti-phase voice pairs from the average and its 2ch wet legitimately splits via the house M/S width knob on the WET of the averaged input (post-widener law, commit a80206bd — the older 'average through the left voice pair only' statement is superseded). A 1-channel buffer is one lane of a stereo chain where setLane(lane) picks the per-lane processing (L/R voice pair, side 0/1) so the two lanes get opposite LFO phases — that phase offset IS the stereo width (the width param is never read on a 1ch lane).",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
-          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L25-L35",
+          "version": "repo-lines-v1:sha256:a8b9f06578c68eafc9ed0d6c5fbd5acb4aacb952c3e03e57d2bc06c2a1bb1d3b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3OGIwMmNjZjIxZTBhYzYwZGUxMTQ0YjA1MjYyODk0NmNlMDlkMWJkNmZkYzgxMDBlMjg3ZTc2ZDdjMjgwOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjYTIyOGQyY2I3ODMzY2MyNGRkOWRlNDJiNDY3YWY5MmY0MTNmNGJmZjA4MjUwNDVlMGNkYWViMzBhNGQ4NTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZiNTE5MWY5ZWE4MzUzOTUxMjY2NWEwMzlmZjY4NjM5YmU5OTMzZjA4ZDQwMTBiMzRkMjcyODg4NWUwZDA2NDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEwZTRjMjE2ZGM5MDFkNDFmMzA2ZTM5NWRkMDY0YTU3NzNhM2NiZjg5NDliNmY1OGNjNTc4ZWVmOGIxNDZiYjIifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h#L84-L87",
+          "version": "repo-lines-v1:sha256:dcfece1c5db2c99e296bdea6113c464803e0d03ef445165006f96e837ed1a851:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjMxOTcyYTQ0NTExOGI3N2EzODk4YWZiMmY5ZTU0MTI5MTFmZmM0YzgyY2MzMmY2ZTU0ZTU5YWMwOWJiNWMwZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDZlOTRhMTg4YzUwZWUwYzMwYTM4MjRhYTI4Njk0MmFjOTE1ZjRmZWIxMGU0MjQzYmNhNTI0MDUzZjc5Mzk2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk0ODRjNzQ4OTNkNmRhZWZjMTUyNjliM2RiOGQwYTg0NmQzMTFmMTlhZTdhNDdkMzg0YTlmZjUyNGZmZWM1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTYxODI2ZmUyZDhjYWU0YWU2MzQ0MjAxZDZiZmJmMDNkYzhiYzVhNGIzZmY5ZmQ3MmI1Y2RjZjM4OTBjNzE2MiJ9"
         }
       ]
     },
@@ -43,6 +47,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Audio path: chain domain, lanes, block types"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
@@ -51,11 +51,13 @@ never silently shifts phase beyond what the declared PDC covers.
 
 ## Lanes and block types
 
-Each lane is a sequence of `ChainBlock`s of four kinds — **Nam** (neural amp
-model), **IR** (impulse response), **Insert**, and **Effect** — each tagged
-with its `ChainSide`. `plugin/src/ProcessorChain.cpp` builds and processes
-the lanes; `plugin/include/ChainBlock.h` defines the block types and the
-per-effect param funnels.
+Each lane is a sequence of `ChainBlock`s of five kinds — **NAM** and
+**NAM_AMP** (the two neural-model variants; `isNamLikeBlock` treats them as
+one engine class wherever the model itself is the target), **IR** (impulse
+response), **INSERT**, and **EFFECT** — each tagged with its `ChainSide`.
+`plugin/src/ProcessorChain.cpp` builds and processes the lanes;
+`plugin/include/ChainBlock.h` defines the block types and the per-effect
+param funnels.
 
 ## Zero latency is a hard invariant
 
@@ -101,7 +103,10 @@ Params are positional engine aggregates mirrored in `ChainBlock`
 (`ChainBlock::<effect>Params()` funnels must match each engine's `Params`
 field order exactly — a mismatched order silently mis-wires every knob).
 UI faces read and write through `paramsFor()` against the same aggregates.
+Every default value is mirrored across all of those sources at once; the
+`ChainLoadParamRestoreTest.AuditedDefaultsAgreeAcrossEveryMirror` pin tests
+assert that no mirror pair drifts, so a knob whose load-time default
+disagrees with its engine default can no longer slip through silently.
 The full wiring pipeline, face conversions, and persisted-state
 compatibility rules are documented on the
-<!-- openwiki: broken internal link [/openwiki/architecture/param-chain-wiring.md] link "/openwiki/architecture/param-chain-wiring.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
-[param & chain wiring](/openwiki/architecture/param-chain-wiring.md) page.
+[param & chain wiring](param-chain-wiring.md) page.

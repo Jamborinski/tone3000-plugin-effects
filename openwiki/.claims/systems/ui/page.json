@@ -1,80 +1,96 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c6cc91fc54efb778c7c28a334391f5f5a8fdef41eaa374c31d87c1a240e19627",
+  "pageVersion": "sha256:14ddb5b3ac2726a086d736ec9b1cc5018d661f523571ea0d691fbfc97ea3a88f",
   "claims": [
     {
       "id": "claim_42d93b61869e4b5890fddded947603ae",
-      "statement": "Knob faces in EffectParams.cpp: log-scale faces (Rate/Tone/Delay/HPF over stored normalised params — the Studio Chorus law), gain scales via scales::gainDb, and fraction01 faces for fraction-valued params (e.g. Studio Delay's repeat filters are fractions, not Hz — the honest face).",
+      "statement": "Knob faces in EffectParams.cpp: log-scale faces (Studio Chorus Rate/Tone/Delay/HPF ride the log scales scales::studioChorusRate() etc. — EffectParams.cpp:218 comment + :223), gain scales via scales::gainDb (present in the file), and fraction01 faces for fraction-valued params (e.g. :37/:79 — Studio Delay's repeat filters and Width are fractions, not Hz — the honest face).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:8e7c818121c7674a3d5c8641522ba426b35c44c76c532d263be623b6412939df"
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L218-L224",
+          "version": "repo-lines-v1:sha256:713fb256c3c124d3ed95a6f23f107c950bd2c96e4e66ac46af4c86c38f307fbe:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTk5NjRjMjczNGI3YmZhMTUzZDk2ZTk3ZGZjZWMxMTE3NWQ1ZmRjNWIyZjZiNjQ3OWFiMzMyOTMwOThhNTcyYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGUwNjRlMGFlYjJlNWI5OTU2MjA3NTliNTUzZjA0N2U3YjM0ODZkZjEyYTc1ZmQ3M2QyY2I2NmE0ZDI3YmQyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODAzNmJjNmVmY2MwZjVlMzZjMGRkNjJiZDE5OGY1YmQ5ZWFlYzBkYjdlNjQzZjllYzRlYjdjNzM2MmQ3NGM3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDg3OWM1NmEyYTJkODRhMWU1OTU1NjVhNGViM2YzZTM3NjNlYmJlODNhYTFhZTYwMTRmMzI1ODI4MjY4ZGU5NiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L37-L79",
+          "version": "repo-lines-v1:sha256:76be0aa4e6ea77374119ee6207c1c98c388ca7afd34dcb51ab68a5001e56e206:eyJzZWxlY3RlZExpbmVDb3VudCI6NDMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM0YzU3YmVlZGI1ZjMwYTAzNzEzNDkzOTA0ZDYyYzBlYWM0NTZjNjBhNWM0ODM0MzkzMjZlMGY4YjdkNWZkNmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNjZmRlZDMwMmE3OTY0ZTEyN2QwOTczZmUzMDk1YzYxZDMxNjBhNGMyN2ViYzRlYzRlODA2YTFkZDllZGZhYjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI4MWU2OWFmNDU4ZjcyZjM0NjAwZjBiYjZiZmQ5Nzc5YmZkMjVjMTQ0YjlmMjRiODgxZmQ0ZGMxMjlkYjkxOGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRkYmYxZTY3ZWU0ODZlMzEzNGYyNDRjNTQ3Y2I3ZWVmMmMyNzEwZDQyNWI2ZjU2NjhlZTM1NDg1YjgzMzkzYzMifQ"
         }
       ]
     },
     {
       "id": "claim_002344e2fdab49ab950aa6e32f6de199",
-      "statement": "EffectTile renders per-effect faces from the engine's display data: mode names dynamic via modeName() (renames need no tile edits — display-only rename law), mode combos per effect, 3-state space cycle (StudioReverb), faces 15-knob (RackReverb) / 10-knob (TapeEcho) / 2-row strips; tile greying (syncStudioDelayDuck-class) must track the engine's grey-out truth and was removed when Duck went global.",
+      "statement": "EffectTile renders per-effect faces from the engine's display data: mode names dynamic via modeName() (34 call sites, e.g. Delay::modeName at EffectTile.cpp:595 — renames need no tile edits, display-only rename law), mode combos per effect, 3-state space cycle (StudioReverb), faces 15-knob (RackReverb) / 10-knob (TapeEcho) / 2-row strips; tile greying (syncStudioDelayDuck-class) must track the engine's grey-out truth — the syncStudioDelayDuck() grey-out call is GONE (Wave 4, EffectTile.cpp:1800 comment: Duck is global), removed when Duck went global.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/studio_delay/StudioDelay.cpp",
-          "version": "repo-file-v1:sha256:3d26f8b7aa705fa6953e233906bf95004eed1a118d1b2f092e42a98225f943d7"
+          "version": "repo-file-v1:sha256:1ffc08ebf141a7d2b9c0906c165955ef0ed545cc73fc109adac8c95852d03034"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L1800-L1800",
+          "version": "repo-lines-v1:sha256:1260fa6132b86039f6f304fd15b4107866719b0fbb6fafbb52d36154091bdd65:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTI2MGZhNjEzMmI4NjAzOWY2ZjMwNGZkMTViNDEwNzg2NjcxOWIwZmJiNmZhZmJiNTJkMzYxNTQwOTFiZGQ2NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTI2MGZhNjEzMmI4NjAzOWY2ZjMwNGZkMTViNDEwNzg2NjcxOWIwZmJiNmZhZmJiNTJkMzYxNTQwOTFiZGQ2NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTcyYmNiMDQ1MDFlOTdhZDMxN2ExNTFjODk2MmNjNGNiY2JhNmU3YzhkMzk0YjQwMTM3NTRmN2I2YjYxYjYyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDBiZjNjYTI4YjRjMzE5NWJhNTRmZjI1ZjdiMjhlYWE2ZWI2ZjUwMzcxMTNkNzRiOWY2Zjc1NzY1ZWE2ZjJhZSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L595-L595",
+          "version": "repo-lines-v1:sha256:d3beecb79cae465c21ffec65e0c5e50138f9a8709e04e24d9216c2077daab8d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDNiZWVjYjc5Y2FlNDY1YzIxZmZlYzY1ZTBjNWU1MDEzOGY5YTg3MDllMDRlMjRkOTIxNmMyMDc3ZGFhYjhkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDNiZWVjYjc5Y2FlNDY1YzIxZmZlYzY1ZTBjNWU1MDEzOGY5YTg3MDllMDRlMjRkOTIxNmMyMDc3ZGFhYjhkNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg4NjhjNjEyOWQwY2YwZjQwNDA4ZjQ0ZmFkYjJkZDgwNmY3ZWVjZjU0YTNiZTQ5ZTRjZGI0YzE3ZmUxM2U1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODNhMmU3NDc2ZjNkMThmODExMzk0NDgzNjYxMzA4Y2NiN2M5ODVkYzE0NzZmY2M2YjViN2EyZDkzOGQzODAzYiJ9"
         }
       ]
     },
     {
       "id": "claim_6ab125d1245140a89736da043b2caf52",
-      "statement": "Help system: de-novo help strings in Help.cpp/Help.h — brand-free by law (de-branding passes rewrote them, provenance kept only where academic); per-knob help keys (e.g. studioDelayStereoOffset got its own key when the width knob was added).",
+      "statement": "Help system: de-novo help strings in Help.cpp/Help.h — brand-free by law (de-branding passes rewrote them, provenance kept only where academic); per-knob help keys — Studio Delay's Stereo Offset got its own key studioDelayWidth (Help.h:56 enum, Help.cpp:370: 'stereo width of the wet: 0 = mono (L == R), 0.5 = native stereo (image unchanged), 1 = extended (2x side gain)') when the width knob was added — NOT 'studioDelayStereoOffset' (that name does not exist); the JuneChorus widener added juneChorusC1Enable/juneChorusC2Enable for the M1/M2 toggles (Help.h:56).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:b2cec5a7ed1d41c54b8f38e66624c988e09d485d0792b65e3c54edb2cf20c7d4"
+          "resource": "repo://plugin/ui/core/Help.cpp#L370-L370",
+          "version": "repo-lines-v1:sha256:e072b80c2f2d70377d5cd513abd876ee8984a31ba42f646aa781a3c6fbf79767:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTA3MmI4MGMyZjJkNzAzNzdkNWNkNTEzYWJkODc2ZWU4OTg0YTMxYmE0MmY2NDZhYTc4MWEzYzZmYmY3OTc2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTA3MmI4MGMyZjJkNzAzNzdkNWNkNTEzYWJkODc2ZWU4OTg0YTMxYmE0MmY2NDZhYTc4MWEzYzZmYmY3OTc2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmEwNjM2NzJjMDRhNjhkOGU3MjRjN2I5N2I2ZTI0M2UyYjM4ZDMzOGU5Y2RiOGRmMmFhN2RjMzQ2YjU5MzYxOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTc3NTExZTY2ZDc2NDI5OTBiZmRkYjVkNjgzYmJiM2M0OGY0YjIyOTIzNGFmYTlhZmI0ODRkMGQwZGY1ODg1ZSJ9"
         },
         {
-          "resource": "repo://plugin/ui/core/Help.h",
-          "version": "repo-file-v1:sha256:d7b0f2293bb60590c5a7cc54ac487b42e932ec5b8a2888f22d4f2010519e3136"
+          "resource": "repo://plugin/ui/core/Help.h#L56-L56",
+          "version": "repo-lines-v1:sha256:01bfb468eff4b64b7eae6e5cedeb6fb32b1032ca0590b68ed1d01d52081c3534:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiZmI0NjhlZmY0YjY0YjdlYWU2ZTVjZWRlYjZmYjMyYjEwMzJjYTA1OTBiNjhlZDFkMDFkNTIwODFjMzUzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiZmI0NjhlZmY0YjY0YjdlYWU2ZTVjZWRlYjZmYjMyYjEwMzJjYTA1OTBiNjhlZDFkMDFkNTIwODFjMzUzNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTliNTY2ZTc1MDY1M2MyNmU1ODAzNzA3ZTNmY2FhM2I2MmUzMzA1Njk3MDg2NjZhN2M2YjExZTZhZDJhN2ZlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2E3YzU0OWQ0OTE0MWI0YTY5NzM0OGZhNDQ2OWYwMWQzMTQ0ZTQyYzk2MzAwMjNiMjljMGFjYmUxNjNiZDI5NCJ9"
         }
       ]
     },
     {
       "id": "claim_3e92c64a289e423e8ce8a041eeba0f8e",
-      "statement": "Gallery titles come from one function, t3k::ui::tileTitleForKind() in EffectTile.h/.cpp; an inline title ternary with a fallback is banned, and a SelfTests pin asserts every registered kind names itself (non-empty, not the old 'Chorus' fallback).",
+      "statement": "Gallery titles come from one function, t3k::ui::tileTitleForKind() (declared EffectTile.h:34, defined EffectTile.cpp:3247, consumed at :3328 with the full-face title map living in the function per :3321); an inline title ternary with a fallback is banned, and a SelfTests pin asserts every registered kind names itself (non-empty, not the old 'Chorus' fallback — SelfTests.cpp:2494).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:0ba249a09790a6b1ec8d2a68afc03a3ba3c231e546781c14762c04012ac7d6e7"
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L2494-L2494",
+          "version": "repo-lines-v1:sha256:3652fcaaccdc56fc05c00863249fc35ca48af095a798fad82a120d039c77d4e3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY1MmZjYWFjY2RjNTZmYzA1YzAwODYzMjQ5ZmMzNWNhNDhhZjA5NWE3OThmYWQ4MmExMjBkMDM5Yzc3ZDRlMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY1MmZjYWFjY2RjNTZmYzA1YzAwODYzMjQ5ZmMzNWNhNDhhZjA5NWE3OThmYWQ4MmExMjBkMDM5Yzc3ZDRlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjhlZWNjMzhkZjVlZTBlOWRmZjc4N2Q3MmFlNmJmZjkwOTUwOTk4NzMwMzYwY2FlZTI4Y2EzY2M5ODZiODllNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZThhOTg4YzU2MmFhNWJiZjlkMWMwZGU2OTAyMTA1ZjA3MjIzNDA4ODRhYTc0YjM2NGJiZmFmZjE4ZWMwMzhkMyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L3247-L3247",
+          "version": "repo-lines-v1:sha256:42ec17d9487a147d76daf5487c214cb909a79673eac4c6d5aaebef0ff2d2a3b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJlYzE3ZDk0ODdhMTQ3ZDc2ZGFmNTQ4N2MyMTRjYjkwOWE3OTY3M2VhYzRjNmQ1YWFlYmVmMGZmMmQyYTNiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJlYzE3ZDk0ODdhMTQ3ZDc2ZGFmNTQ4N2MyMTRjYjkwOWE3OTY3M2VhYzRjNmQ1YWFlYmVmMGZmMmQyYTNiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTk3NjMwNTA1ODRiMjg2Y2FmNGM4NjQwZjdjZmYwOWI0ODg1MzA3NjMwNTQyYTY5YmYyMmFkMWEwNWNmNzc3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTMyMmI2YjJjNmExMmNhY2Q0NzlmZTRhYTlhNTg2YTYyYjBkZDhkNTNjMWRhNjhhY2QyNGUyMDMzZDhlOTYzMSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.h",
-          "version": "repo-file-v1:sha256:fbbe033c1646167f5fac491985752bca71ba240ef9d58145a6eec3e864fb705d"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L3321-L3328",
+          "version": "repo-lines-v1:sha256:94344d681273fbbabae5b6e7837a8be2583ac66a32ea9ff745ea4b237e057928:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU2ZTZhZWIzZjNiYTFiZTBjMzk0MzA5MmFmOWQwOTE0NWQxNWI0MWMxYWM5MjQ1NzJhMjlhMmE4MTc5YTViMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ5NzI2NjdmYTc3MWQ3NDcwMTMyMWQwNDZkOWQ1YTU4NWU0MjFiOWE5Zjg0NDc1OGU3ODc0MTI1MTA1ZDBiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODdmMzI5YjIyMjk2ZWJlNjhlMjJiOWRiMjk5MWRkNTc2ZWUwMmZjMWQwNTNmZDFmYjcwNWE4ZDRkOWM0Y2QwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjk0NTBlYzhiMzIyMmUzNzBlNmY0OTg4NDA5YzA2OTVlMDZjNjgwMDY4OWM5ZGFlMGI1ZGIyNjFmNDg0NGUwYiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.h#L34-L34",
+          "version": "repo-lines-v1:sha256:b4dd62150f25b1019b12c127fda6e5d00007ba876a3faac861a91f81c9f3bcaf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjRkZDYyMTUwZjI1YjEwMTliMTJjMTI3ZmRhNmU1ZDAwMDA3YmE4NzZhM2ZhYWM4NjFhOTFmODFjOWYzYmNhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjRkZDYyMTUwZjI1YjEwMTliMTJjMTI3ZmRhNmU1ZDAwMDA3YmE4NzZhM2ZhYWM4NjFhOTFmODFjOWYzYmNhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2U0YjU2ODYwZTY3MWEwODE0NDY4OGQwNTNiZDE2MTc5Y2Y3YzI5ZmM5MjI4OGQwYzI2Y2RjYjg1OTE5ZTIxZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTFmNGM4M2Q2NDZmYTk2OTRkYmU0MTY3NjNiYWJjYTk3NjI1NTU5MzI3YWM2NjJmZWE2MWU1ZjI1ZTBiYjRjNSJ9"
         }
       ]
     },
     {
       "id": "claim_3a5f9d37437b4eec928e0daa733c075d",
-      "statement": "Cycle strips sit in the tile y=44 band (clip 3x26 + gap 4 + supply 3x20 + x0 3 = 145px within the 218px band); drive-face pot-knob labels use the house 12px tight-label notch via the existing knob() mechanism; the compact tile's 'Presence' 2.3px edge clip is a documented cosmetic edge case (house norm, uncovered by previews/goldens).",
+      "statement": "Cycle strips sit in the tile y=44 band (clip 3×26 + gap 4 + supply 3×20 + x0 3 = 145px within the 218px band — EffectTile.cpp:2661/:2680, with the compact tile hiding both); drive-face pot-knob labels use the house tight-label notch via the existing knob() mechanism (EffectTile.cpp:80 — the 4-col row is the tightest label row; adaptive step-down kLabelFitFloor = 10.0f / kLabelFitStep = 1.0f at :98-124); the compact tile's 'Presence' 2.3px edge clip is a documented cosmetic edge case (house norm, uncovered by previews/goldens).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/KnobScale.h",
-          "version": "repo-file-v1:sha256:d9d8a4d2db8ce7913567ce0d3b4b3342462042d3da0f4318cab70abd36034bb8"
+          "version": "repo-file-v1:sha256:54e7afd083c6e92b2bc7e9232dcced5156b4cb23e14cf87e54aaefd7f8b4aff7"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:618d8cd5af49d1172290d9738ed5067c1fe32e25b4f195a2462273e6df6460ca"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L2661-L2680",
+          "version": "repo-lines-v1:sha256:729952bde24330768d0f7437e5eb8554deb8fdcbfcc59483fb4f7a824d8c75f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5Njg4ZDI3NjNlNjc1MzFlMGI0MWJiZWY5NDBkZGE1ZTc5ZWY2MmU1ZDUwYjI0N2Y5NmU1OTdjOWVhNWU0M2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxYTc5OWM3MzAxMTA5OTRiNjY3YjFhZGZiODBmMGFjMmJlOGU5NzJlYWZmNDhhNmY4MmZhOWM5MmExMzg0NWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU3OWZiNmY2ZjIyZDkxOTg2OTA4ZTM4MWIzMDJiMTNmYTdjOTQzY2RiZDZjY2RjNWMyOTJiMzVjOTIzZmQ2YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyZTRmOTMwNzkyMzc4NmUwOGQyNzRiYjQyOTg3OWJlMmRkYTRhYmJjZDIzMjFkN2I1YWFmODNiZjlkNjkwMWEifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L80-L98",
+          "version": "repo-lines-v1:sha256:caaf327c11c42545950c77f6690d38e73f3e6cfc3897be67f093bd030a52918e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwZWY4YjBlN2Y4NjFiZThhYThlOGNmNWY0ZDE5ZTBiYjA1OTlkN2M0NmIxNjEwNDY4YzNlNmJkOTk0MTg1NmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImExOTZjNGMyZDg1ZGQzNTExNzVjMWI4ZDA1MDQ0NTQxNmMxOWY0ZjUwNTBjY2YxMGE4MzAzOGE0ZDVkMDY3MjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2MjU5ZDQzY2VlYjZmOWQ2OTVlZTE0YTU3MDkzNjM5MmQ3ZGU3ZmIxYzY0ODBkNjFkOTRkYTQ1NTY1MjM4ZDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5ZjY2NmNmZjQ5ZWM4ODJlMWRlMDgyOGZmMWU3MWIyMjRiNzQzZDZlZTM3NTM1NDFjOGNmYmEzM2M4NjU4M2UifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T21:43:29.279Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

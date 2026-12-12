@@ -5,7 +5,7 @@ description: "The EffectKind::RackReverb system: wrapper level law (kModeInputSc
 tags: [reverb, dsp, rackreverb, stereo-field, level-law, early-knob-law, guards]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-11T15:06:12.725Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-9ea5485af88b8a22e30ffee3
     resource: repo://plugin/include/effects/rackreverb/RackReverb.h
@@ -23,7 +23,7 @@ sources:
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
   - id: openwiki-source-d4bd04f9a0c0694509e3ef11
     resource: repo://THIRD-PARTY-NOTICES.md
-generated: { by: "pi", at: "2026-12-11T15:06:12.725Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 ---
 
 # Rack Reverb
@@ -104,7 +104,7 @@ measurement provenance.
     `HardPanEarlyFieldFollowsImage` skip list (late field still tracks),
     and Chamber's uncorrelated clip rate rises 14.5% → 50.8% at the user
     level. Guard: `EarlyFeedMonoExtensionStaysGlued`
-    (rack_reverb_tests.cpp:3787), red-at-9a604dbe / green-at-fix.
+    (rack_reverb_tests.cpp:3809), red-at-9a604dbe / green-at-fix.
   - Guard: `WetnessRestoreStaysInDaeBand` (rack_reverb_tests.cpp:3673),
     red-at-HEAD / green-at-fix, with the user authorization quote in the
     test and in every re-pin comment.
@@ -169,7 +169,7 @@ knob-position domain and `morphTgt_[4]` receives the already-lawed
   **uncorrelated stimuli** (independent per-channel noise):
   `HardPanLateFieldFollowsImage` (rack_reverb_tests.cpp:3306),
   `NearNyquistCombFeedSuppressed` (:3350),
-  `HardPanEarlyFieldFollowsImage` (:3826).
+  `HardPanEarlyFieldFollowsImage` (:4186).
 
 ## Freeze latch (Wave D)
 
@@ -177,8 +177,8 @@ knob-position domain and `morphTgt_[4]` receives the already-lawed
 wet tail is held at a stable level while the input is muted, with
 click-free onset/release and a 60 s stability guard on the worst
 feedback mode (`Freeze60sStabilityWorstFeedbackMode`,
-rack_reverb_tests.cpp:4488). Default-off is bit-identical to the
-pre-mechanism renders (`FreezeDefaultOffBitIdentity`, :4171). The
+rack_reverb_tests.cpp:4888). Default-off is bit-identical to the
+pre-mechanism renders (`FreezeDefaultOffBitIdentity`, :4541). The
 parameter is deliberately **not persisted** and has **no UI surface**
 (reachable via ChainBlock `rackReverbFreeze` / `setBlockParam`).
 
@@ -194,8 +194,8 @@ parameter is deliberately **not persisted** and has **no UI surface**
   fc < fs/2, reverbbuffer.h:93) on the host > 48 kHz regime where
   resampling folds ultrasonic content into the audible band. ≤ 48 kHz
   renders are unchanged; pinned by `VintagePathDigestBitIdentity`
-  (rack_reverb_tests.cpp:4858) and `NearNyquistFoldSuppressedHiFi96k`
-  (:4887).
+  (rack_reverb_tests.cpp:5354) and `NearNyquistFoldSuppressedHiFi96k`
+  (:5397).
 - A rate flip (24 kHz header click) re-prepares rate-dependent geometry
   (the audit's P1: without it a fresh 48 kHz block kept 24 kHz geometry);
   pinned by
@@ -213,31 +213,32 @@ parameter is deliberately **not persisted** and has **no UI surface**
 
 ## Performance & CPU guard
 
-`kRackReverbCeilingUs = 335.0` (reverb_ceiling_p0_tests.cpp:366) — the
+`kRackReverbCeilingUs = 335.0` (reverb_ceiling_p0_tests.cpp:367) — the
 house "3× measured worst" law; measured worst is ~110 µs/block across
 the 21-mode baseline (`RackReverbModeCpuBaseline` /
-`RackReverbModeCpuGuard`, reverb_ceiling_p0_tests.cpp:334/369). Freeze
+`RackReverbModeCpuGuard`, reverb_ceiling_p0_tests.cpp:335/370). Freeze
 hold CPU is separately capped (`FreezeHoldCpuUnderCap`,
-rack_reverb_tests.cpp:4769).
+rack_reverb_tests.cpp:5169).
 
 ## Tests & guards
 
-**70 TESTs** in `test/src/rack_reverb_tests.cpp`, including
+**73 TESTs** in `test/src/rack_reverb_tests.cpp`, including
 `NoiseKnobOffGeneratesNoNoise` (:1138, seed-invariance pin — with the
 noise knob off output must not vary with RNG seed), the decorrelation and
 wetness guards (`WetnessRestoreStaysInDaeBand` :3673, band re-pinned at
 the new mode-16 preset position), `EarlyFeedMonoExtensionStaysGlued`
 (:3809), the Early-knob-law guards (`EarlyKnobLawMappingTable` :3963,
-`EarlyKnobMaxStaysInDesignBand` :4046), the Freeze suite (11 TESTs),
+`EarlyKnobMaxStaysInDesignBand` :4046), the Freeze suite (13 TESTs),
 `PostGainPeakWithinBound` (:4406), and `EarlyStyleBitIdentity` (:1442).
-`test/src/reverb_ceiling_p0_tests.cpp` adds 6 TESTs (convolver cost,
-per-mode CPU baseline/guard).
+`test/src/reverb_ceiling_p0_tests.cpp` adds 8 TESTs (convolver cost,
+rack-reverb per-mode CPU baseline/guard, and the spring-reverb CPU
+baseline/guard pair).
 
 ## UI
 
 - **15-knob face** + mode combo; node strip is an **18-knob 2×9**
   (the `srStrip` band condition in NodeView.cpp includes `rackreverb`,
-  e.g. NodeView.cpp:1585, 2282).
+  e.g. NodeView.cpp:1586-1593, :2306).
 - Mode menu: **8-family column** — Room / Plate / Modal Plate / Chamber /
   Hall / Cathedral / Ambience / Spring.
 - **24k + Vint header buttons** follow the house latch patterns: the

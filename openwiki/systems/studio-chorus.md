@@ -5,12 +5,14 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-448b86c03d63a1d21ea5a1a9
     resource: repo://plugin/include/effects/chorus/StudioChorus.h
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-f86508f43b660a411b21ae42
     resource: repo://test/src/studio_chorus_tests.cpp
 ---

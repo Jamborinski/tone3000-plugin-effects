@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Param & chain wiring"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-09T22:11:11.926Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -52,7 +52,11 @@ position, not by name, so a mismatched order silently mis-wires every knob
 (no compile error, no runtime error, just wrong values). UI faces read and
 write through `paramsFor()` against the same aggregates
 (`plugin/ui/views/gallery/EffectParams.cpp` and the node views both consume
-them).
+them). Engine-internal fields that must not become user-facing axes stay
+non-positional on purpose: `ChainBlock::springReverbParams()` deliberately
+omits `tapeClamps` and the tank-window sample counts, letting the
+aggregate's NSDMI defaults (false / 0/0) apply, so `springReverbMode`
+stays the single user-facing mode axis.
 
 ## The dual-key fallback for renames
 
@@ -71,7 +75,11 @@ are display-only, through each engine's `modeName()` table. Studio Delay's
 20 modes demonstrate the discipline: mode 7 is "Bloom", 8 "Drifter",
 11 "Opto", 13 "Lush", 18 "Opto Tape", and so on, but the ints behind them
 have stayed fixed through every rename wave, so every project ever saved
-loads into the same audio path.
+loads into the same audio path. Spring Reverb's `springReverbMode`
+(0 Standard, 1 Tape, 2 Classic, 3 Lush) is the newest instance: the 0/1
+ints are its stable save contract, and load clamps to `0..kNumModes-1` with
+default 0 (`plugin/src/ProcessorState.cpp`), so presets saved before
+Classic and Lush existed can never fall off the enum.
 
 ## Single-source-of-truth strip specs
 
@@ -101,7 +109,12 @@ On the engine side the stop scales the saturation rail window
 the factor is exactly 1 at the first stop, so a default project renders
 bit-identically before and after the param was introduced. New cycle params
 follow the same five-point plumbing (slot, row/copy/set/whitelist/clamp,
-state save/load with a first-stop default, UI binding, engine scale).
+state save/load with a first-stop default, UI binding, engine scale). The
+same plumbing produced Spring Reverb's `springReverbMode` — a four-value
+discrete param with a stable 0/1 legacy contract — through slot + funnel in
+`plugin/include/ChainBlock.h`, save/load with a tolerant clamp in
+`plugin/src/ProcessorState.cpp`, the UI strip binding, and the engine-side
+mode semantics.
 
 ## Normalized faces
 

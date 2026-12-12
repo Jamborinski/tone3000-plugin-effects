@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:65c595d7d15fb2ddae936d88d56a37cbac4a8486d134aff9a85b0ceb4a44213e",
+  "pageVersion": "sha256:ac3c2edb2f84e57d5562c3c03aa1547f366b5642b09401321f0a5827982c6d2b",
   "claims": [
     {
       "id": "claim_6c32abf4a51141a38c7cacf0e4fc4ad5",
@@ -28,15 +28,15 @@
     },
     {
       "id": "claim_c9cefe2024074b5a9a724d8f537000c7",
-      "statement": "FetCompressor is a standalone FET compressor effect (plugin/src/effects/fetcompressor/FetCompressor.cpp) whose fetSag param was renamed from fetTimeWarp (2026-12-06, naming-only) with dual-key persistence: save writes fetSag (ProcessorState.cpp:536), load reads getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) (ProcessorState.cpp:1037-1040) so legacy projects load unchanged.",
+      "statement": "FetCompressor is a standalone FET compressor effect (plugin/src/effects/fetcompressor/FetCompressor.cpp) whose fetSag param was renamed from fetTimeWarp (2026-12-06, naming-only) with dual-key persistence: save writes fetSag (ProcessorState.cpp:566), load reads getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) clamped to FetCompressor::kMinParam..kMaxParam (ProcessorState.cpp:1121-1125) so legacy projects load unchanged.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+          "version": "repo-file-v1:sha256:9797d652acfc6011d70b8ee25bef1cfafb4492ef420b9bfc34792874234eefb1"
         },
         {
           "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
-          "version": "repo-file-v1:sha256:dac867a87ebb91b409cef5b40800741425e904790aa7bb9403c2c38b4a2bdf21"
+          "version": "repo-file-v1:sha256:6310d0dbcb1523f096dc33147001eb3c3ee2a0af1718b393f4abb17ac9140761"
         }
       ]
     },
@@ -60,15 +60,15 @@
     },
     {
       "id": "claim_d176f91bedcd4313b18d02e65c28d8be",
-      "statement": "18 TESTs in test/src/fet_compressor_effect_tests.cpp cover the standalone FetCompressor; the generic five laws are covered by the CompressorTest family in test/src/effect_tests.cpp.",
+      "statement": "25 TESTs (family FetCompressorTest) in test/src/fet_compressor_effect_tests.cpp cover the standalone FetCompressor; the generic laws are covered by the CompressorTest family (31 TESTs) in test/src/effect_tests.cpp.",
       "evidence": [
         {
           "resource": "repo://test/src/effect_tests.cpp",
-          "version": "repo-file-v1:sha256:5d411f4b46690fdbe9e4025ea99c5ba0a66b56bd0be9d88f5455153432ce21ba"
+          "version": "repo-file-v1:sha256:aa3db625e2aafaa63ffc22bb78c98a37a36c4cc1dc86ab9784f4ef9886a0b63f"
         },
         {
           "resource": "repo://test/src/fet_compressor_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:b79b16136c9a9fb19286dd6406c660e88cd22138e10a8aac7cf6dd2fb2619c13"
+          "version": "repo-file-v1:sha256:16ec4e6812f1a5c00026c81646d1ffa44290238c9cc2d53f314df7f5b4008c8f"
         }
       ]
     },
@@ -85,6 +85,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

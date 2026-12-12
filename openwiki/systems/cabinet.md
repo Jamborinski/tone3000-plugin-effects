@@ -5,7 +5,7 @@ description: The dual-IR cabinet effect block — slot state, convolution engine
 tags: [cabinet, ir, convolution, dsp, autophase, threading, juce]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-08T17:58:47.920Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-1694127fb2225bc2d6c458b9
     resource: repo://plugin/include/effects/cabinet/IRCabinet.h

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9843790b489d84bff9cd63ce51780a9873d6c189377e1246c28dbd3e1d22dbfe",
+  "pageVersion": "sha256:5147bfb9a43b3159c742094dbb903d9aa368b346bed2209eba5d8468d18c59a8",
   "claims": [
     {
       "id": "claim_8f3d89c136cf44e793152efc55e2c8ab",
@@ -32,17 +32,33 @@
     },
     {
       "id": "claim_3eaebf4d72984c8db772732be287ae1b",
-      "statement": "UI: node strip 2×6 + Chor/Vib/Div-2/Fat tap row (the 4-button overflow-wrap case behind the layoutStripKnobs position-EVERY-tap-button lesson); Modulation category in AddMenu; icons research/icons/uni-mod.svg + node variant.",
+      "statement": "UI: node strip is 12 knobs in 2 rows of 6 (2×6 — the uniModStrip branch, NodeView.cpp:1617-1621, umBand in the stripH sum) plus the 4-button Chor/Vib/Div-2/Fat mode tap row (the mode toggle buttons at :1907-1926 riding uniModMode with UniMod::modeName in the mode line — the 4-button overflow-wrap case behind the layoutStripKnobs position-EVERY-tap-button lesson); Modulation category in the AddMenu (AddTile.cpp:73 submenu categories Modulation/Dynamics/Drive/Amp; NodeModel.cpp:12 Blue = Modulation); icons research/icons/uni-mod.svg registered as kUniMod (AudioIcons.h:289) + kUniModNode (:589) via the {\"uni-mod\", kUniMod, kUniModNode} table (:707), EffectKind mapping at AudioIcon.h:100.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ff9c697d2176da09f67e1b3491ae74d45ba3e5a76205d3004f0a3a56ee5fdcef"
+          "resource": "repo://plugin/ui/core/AudioIcons.h#L289-L289",
+          "version": "repo-lines-v1:sha256:0c9614b88ef08ee729723eaae46152ce7405337d78dad4835f147497fc30b924:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGM5NjE0Yjg4ZWYwOGVlNzI5NzIzZWFhZTQ2MTUyY2U3NDA1MzM3ZDc4ZGFkNDgzNWYxNDc0OTdmYzMwYjkyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGM5NjE0Yjg4ZWYwOGVlNzI5NzIzZWFhZTQ2MTUyY2U3NDA1MzM3ZDc4ZGFkNDgzNWYxNDc0OTdmYzMwYjkyNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODc0OTU5NmU3ZmFkMDYzOGYwYjQzNjRiYzQ0YjQ3YThhOGVmMjQzMjM0NmRhODIyMDFkYjY1NDBkZTMwYmEyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2IwM2UxNThiODk4YmQxNGJhMTFkMWNjYWNiNTU5NDljYmQ4N2Y0ZmY4NGZkOTdmY2QwZjJmMjEyNTAwNzA3NSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/AudioIcons.h#L707-L707",
+          "version": "repo-lines-v1:sha256:ea2fb3da08c4b367c2a0189e1da84575bdd5f314a46e350734f062beb313db26:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWEyZmIzZGEwOGM0YjM2N2MyYTAxODllMWRhODQ1NzViZGQ1ZjMxNGE0NmUzNTA3MzRmMDYyYmViMzEzZGIyNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWEyZmIzZGEwOGM0YjM2N2MyYTAxODllMWRhODQ1NzViZGQ1ZjMxNGE0NmUzNTA3MzRmMDYyYmViMzEzZGIyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTNlOTE3ZGI0Mzg4Nzc2NDhhZTYyMzVhZTY3NDYzM2NiMDc2NmZhMDdlNDhhYTlmNTUxMDZmNjA4YWU2YzE2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGZkNzVkYzE0NmIyZWQwNmJlMDBlYTMwZmNlMTczZjVlNmY0MjdmNTU1ZGNhNmJhODE0NzdkZWY5YWFlMjdlYyJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/AddTile.cpp#L73-L73",
+          "version": "repo-lines-v1:sha256:5868fdc326166b4f67524e6cd9250bbc2120dfd0b5870cde9f517b03e6f40e0b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg2OGZkYzMyNjE2NmI0ZjY3NTI0ZTZjZDkyNTBiYmMyMTIwZGZkMGI1ODcwY2RlOWY1MTdiMDNlNmY0MGUwYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTg2OGZkYzMyNjE2NmI0ZjY3NTI0ZTZjZDkyNTBiYmMyMTIwZGZkMGI1ODcwY2RlOWY1MTdiMDNlNmY0MGUwYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGE3ZTQ2ZWVkMzI4YTg0Zjc5NTg2MzkzOGM3YjQ1MmUyZGExZGE0MDY1Y2Y2ZGRjYTMxMTM5NzZhNzBlNmRhYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjVjYWE0OWFhMTYwZTU5NDNhNDViMjUxYjMzYWY2MTE3NWRjNzk4NDhhNWE0YmMxYjlmMzI0NmE0OGE0YjJjNiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1617-L1621",
+          "version": "repo-lines-v1:sha256:2a0c24a18742e08084050cde7f4a1f0349442706efd46f5542de6963d368ce07:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ZmMzQ0YWJhNGYwMTAxM2JmMWQ3ZjczMzk5MzQwZGY4YTU5Nzk5MDBkNmFkY2JiODNjMDU3MTU2NzI3NmQ1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNhZWRhZmFkNzdkYjg4YTRiMDRkMGIzZTk3NTFjNDlkM2FkMzBiZmFlYjVmOTkwMjI1YzYzNzEzNmJkNGFjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjJkNzVjN2U1OWQzMDg2NmNmNjEyNjg3MDc1NWE2NzYzZDc3ZmEwMDEzZGZkM2JjNDUzOWIzYTg3NjBkNzAxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2U3YWJkZmY1NWVlOWM3MWViNDlmNmJmZDRjNDAxYjRkZDVjZDAzMWFiYjhhODY0ZTUxMjA2YTFmNmNlZTE1MSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1907-L1926",
+          "version": "repo-lines-v1:sha256:24828f707803a8741a6311493e92dd73bf3bb8e87acba9388b2a7db8eae61f26:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3MzkzZDI5YmEyNjA4ZGM2Y2RhNmM4NmRkNDhlNDMzYzAwZmI4ZGI0ZWVmZTE4NjE2MjJjODVlNjU2NmM5Y2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmU5MzA5MzY2YTA2MTIwOGJjMWMyODRmYzRkNjVlMjlmMDhhYTYwMWNhODA4NzM5NjljZmFmNzYwNWVhMDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlkMjA0ZjBmNGQ5ZTJhZWIxNDZhYjBjYmMyMzlkZDdlNDBlMWRmZmEyZWMzM2YzMzM2Zjc4ZDc2MWJkOTE2YWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNmODc2NTJmZmEwMDJlMDlhZGRmZDk4ZjM5YzNhMjU4ZjUxNTZmZmI5NGQzY2U0OWY0MTliYmIyY2Q5ODRjZTIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

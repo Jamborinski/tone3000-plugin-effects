@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:38e61786ba0abaf3df912478c177736fb2613416ee17ee615364786733876691",
+  "claims": [
+    {
+      "id": "claim_2320b2f5a7c34cdd8e27551cdbadde19",
+      "statement": "SpringReverb is a standalone four-mode spring reverb: enum Mode {kStandard=0 (modern character pass), kTape=1 (tape derived-constant reshape on the modern law), kClassic=2 (pre-character-pass law of 964db018, bit-identity gated), kLush=3 (modern law + compact stereo tank underneath)}, kNumModes=4 (SpringReverb.h:59-67). SAVE CONTRACT (header verbatim): 0/1 are the historical persisted values (springReverbMode) and their behaviours; never renumber or repurpose them. springReverbMode is the single user-facing mode axis; save writes it (ProcessorState.cpp:549), load clamps 0..kNumModes-1 default 0 (:1104). process() replaces the dry with the WET spring sum (model-less wet-only contract); zero latency, all stages causal; Params store 0..1 with human units derived in setParams (effect_ui_scale_tests.cpp round-trip gate).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h#L59-L67",
+          "version": "repo-lines-v1:sha256:2e7bf3b9a0ab8453a489f68aac9dbd384f454b52e4a6d6aa69043a101e7cc096:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGE5ODg2Nzc3ZjNiMGQ3MjkxZjY0OTNlOWU0YzI4YzAzZjA4MDE0MTIwNGYyM2RhYmY1N2E2M2M5NGNlOTU2YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGY0NmE4OWY0ODhhMDYxZjA4NTM2YWYzYTY2MmE1ZWI4NmQ3YjU2NGNkYTI3ZGIwODcxZTE4YThkMDk5MjE1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTJjOWE0NzVhOWYyMjlkOWIyZjg4NTdlMTIxNDY1NmNkYzFhOTUwNTlmNGFlODk1ZjA1M2Y0ZDQyZmJlNTYwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmNiZDRlMWRkNWQyMTIzMjBiYjBmZTI3ZGM2MjFkOTA4MTkzZWM5YjQ1MGI4MTJhMTgwZjUwOGE0OWQ5NzhjOCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1104-L1104",
+          "version": "repo-lines-v1:sha256:84df0e8c3fff0ef4aa9a970c721c1a7fbc3d927d724b0c177c0237b8ead77c57:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkZjBlOGMzZmZmMGVmNGFhOWE5NzBjNzIxYzFhN2ZiYzNkOTI3ZDcyNGIwYzE3N2MwMjM3YjhlYWQ3N2M1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODRkZjBlOGMzZmZmMGVmNGFhOWE5NzBjNzIxYzFhN2ZiYzNkOTI3ZDcyNGIwYzE3N2MwMjM3YjhlYWQ3N2M1NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTkyYTRmNjRmNDhmOGU3NjhmNGM2NjYyN2E4ZGUyZGFlYjU0YTAzNmYzMmIxNDA5YTQwOTQ5ZWM2MGRiODRkOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2MyZThlZjgyYjc5YTM3NjZmYmMyZWYwZDFlYWRjMGZiN2ZiNmVjMjM0ODI5YmI2MDdiZDIxYzEzYzI3YmI2OCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L549-L549",
+          "version": "repo-lines-v1:sha256:68a327d4063a46abf1a6b7aed3a3c01fe6b4c9de0524e0a7fcd5cfc9f29bf986:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjhhMzI3ZDQwNjNhNDZhYmYxYTZiN2FlZDNhM2MwMWZlNmI0YzlkZTA1MjRlMGE3ZmNkNWNmYzlmMjliZjk4NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjhhMzI3ZDQwNjNhNDZhYmYxYTZiN2FlZDNhM2MwMWZlNmI0YzlkZTA1MjRlMGE3ZmNkNWNmYzlmMjliZjk4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmIwMDhhZTYyZDM4MzAxMjdjZTZmZWYwNTc1MmY5ZjVlZGVjNmMyOWY4MDIyN2I5NGY1Nzk4NDdlNGFiMmVkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzBjNGFkMWM4Zjc3NTgyZjZjMjNmNDk0OWU3MmEyNTkwOWY5ZTFmOTk5Njg1OTZkNjQ3YzJjZjZkNjgyNmRlOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_32929339918747ab9cb64e318c16198b",
+      "statement": "Character pass (Standard law, measured against the BX15 beds in test/src/spring_reverb_bx15_probe.cpp): size-scaled density combs with cross-coupled lines, loop-damping split into a tanh soft-clip, shared LF boom resonator on the mid drive, per-coil ting (splash) bandpass outside the loop, and a level envelope modulating damping + output saturation; kMaxCoils ≤ 7. Musical modulation retune for Standard/Lush: kSpringModRateMaxHz = 8.0 (norm²·8 Hz keeps the full dial in the spring-drift band 0.08-8 Hz; the legacy law put 25-100 Hz tremolo at/above mid-dial), kSpringLfoDepthCapMs = 2.0 (rate-scale-aware tap-travel cap, gated on the LFO moving, applied to the derived depth target in setParams; rate-0 frozen offset is static character pinned by the Classic goldens and RateScalingEqualDuration), kSpringDetuneSpanRetuned = 0.25 (±4% raw draw → ±1%); Classic keeps the full ±4% and the legacy law verbatim.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h#L20-L36",
+          "version": "repo-lines-v1:sha256:c289726663bb1ebb53ee8175c7f7aa651990306f6e3673c6fe076a31e4fcc83a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2NGNjZjc1OGE3NDYwYjBkN2I3MmRlOTMxZDY0NDUxOGFjM2NlMTA3OWVjYjNlYjZmNDdiOGM5YmUzMjc2MjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzZGQ5MDBmNzkyNzEzYjM1NDk4NzQ0ZWQ3OWYzZWFkZGNiMjFkNzAyMDQ1OGIwZjM3NWIzMzc2MmVmNTViYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0MDE4YTFiM2JmMDA5MWJjYzZlNWRlZmQ1ZmRjYjQ5YmU4NDczMzhiZTZkNTUxMTQ0MzEyMDI1NWY3YmZkOTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE2NzI5MWFlMzI1N2QxNTJmZWQ1YzY0MjFlMjM0ZTdkY2EzOTE4N2Q2Y2NlOTdiNzNiMDllMjFkYTY0NGY0ZjcifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp#L78-L98",
+          "version": "repo-lines-v1:sha256:8f064afc8fabcfc30c0d65a61fee10214d0877cf821bd3cecce993cc1007567a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlZmM0NGUwODQxY2M1ZDFmMzkzYzBhNDI0ODQ2OTU0NjNjZjBiZTc2YzEzZThhYTkzNWNlNjgyZjMwMWNhMDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlN2QwMzJmOGMwODc3ZGJkOGJiYzUyMjBjYjcxMDU4ZWRmNDIxMTUxZGM5ZTkwNzQ3NmIxY2I0MzlkYTI2ZTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyODFmNDUzYTcwOTkxZGFkYmIxZDdlNzQ0Y2VhODE5YTIwNmVlZDcyYTliNjZjYmI4MWJmYzdkYjAwY2ViYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1NjVhYmMyMjIyZTJlNTEzNDZlOTc1MDY0YjM1YjY5ZTJiNDA3OGYyMzg1OTE5NDAxNGE0MGZjZDljNTViOWYifQ"
+        },
+        {
+          "resource": "repo://test/src/spring_reverb_bx15_probe.cpp",
+          "version": "repo-file-v1:sha256:4bd3e22893c4177bcbf93e41b8d1d9b25f053e41d867fcc61cb4dbe39e342dc6"
+        }
+      ]
+    },
+    {
+      "id": "claim_640e1da3550e49dfb046879b89a70601",
+      "statement": "Classic mode is bit-identity gated against commit 964db018 (fixed 223/307 density combs, single one-pole damping, symmetric tanh): goldens rendered through 964db018's engine in a temp worktree with DspTests' exact flags, re-rendered through HEAD's mode 2, all digests matched bit-for-bit for both the plain Classic law and the tapeClamps request. Scope: impulse + LCG noise-burst renders at three param sets (A mid, B hot/large, C small/damped) × L/R = 12 golden digests, 2 s (kGateSamples = 96000), kGateSeed = 0xC1A51C; params set EXPLICITLY on both sides (964 NSDMI modRate 0.05 vs HEAD 0.0 — the LAW must match, not the defaults); stereo in/out only (the mono lane-group coil split is a post-964 correctness change Classic keeps). The old 'TapeEcho spring=1 == 964 mode 1' equivalence is deliberately retired — the gate pins the shared recipe with the window unset.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/spring_reverb_effect_tests.cpp#L1096-L1240",
+          "version": "repo-lines-v1:sha256:c6623781a8cc9598b7fa6a4387b8f921ed503b25937b114d8ad332dca54af1d6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQ1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjZjA0ZDk5YzBmNWQzNTIxZjY3ZjdjNTg3ZDIwZGQzNTkyYTUwMjRiOTAzNTI5ZTFlNDY4ODQ0ZjdmYWU4MTM1IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI4ZDdhZTJjNTQ4MDk1OTY0OTk4Mzc5NDZhM2FiNGNlMzdjMjM4NzYwZjE4YTAwYzZkNTcxNWIxYzMxZDg5ZTI4IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIzMTc0YTJiMzMwZTI1NGUwYTdlZjliOGQzMGMzNzBkOGYxNjA3MGI1NTUzOTg5YTk1Yjg4MzYxMGU4OTQ5MDFlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI4OGJlMzczMWQzZWFjMWQzNDI0ZDViYjc3Njc2NGI3ZWU3ZDdjYTc2NzM0N2EzYTg1NDQ5MWYxNjBlYjgwOWNhIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_925c47ce590145c185837675b8ebb51b",
+      "statement": "Tape mode maps its size linearly across the real-tank window kTapeTankWindowMinSmp = 1500 / kTapeTankWindowMaxSmp = 4000 (SpringReverb.h:85-86, specified at 48 kHz, rate-scaled). Engine-internal request fields (NOT persisted, NOT on the ChainBlock face, never set by the public block — only TapeEcho sets them): tapeClamps (:131, tape feedback + 2-3 coils + 0-24 stages + LFO off on top of the CURRENT mode's law) and tapeDelayWindowMinSmp/MaxSmp (:145-146; when BOTH > 0 and tape clamps active, the tape base delay clamps the rate-scaled sizeToSamples length to [min,max] base-rate samples INSTEAD of the shared 0.40× / [400,800] recipe). With the window UNSET (0/0), kClassic+tapeClamps keeps the 964db018 shared [400,800] tape recipe byte-identical (ClassicTapeClamps gate); kTape never rides that path.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h#L127-L147",
+          "version": "repo-lines-v1:sha256:837c7c71bec9dd3abe42d16ba2022e66a2a89974a80e37c81da0c01c4eb0eb28:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxZGIyZmEzODE1ZmY2YmNmYzRkNmVmY2IwZWU5MzA1M2U0YjIwZjQ5MmIyYmIzZTliOTk4NmMzMDg1YTg0OTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBhYjRkZWMxNGYzNjEwZGJhZjlhMTJmYTljYTI0OGFiYTEyMjIyYTY4OWZmMjk2YWUyZjZkZmVmOWNhMDQ3MGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzYjQ4MzM4ZTc1YjY1YjI3ZDRkN2Q5ZGQ0NjBlNGZjNmE2OGU2Nzc4MDg4MzFjNDg3YTU5ZjY2ZjBmNTFiMWIifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h#L85-L86",
+          "version": "repo-lines-v1:sha256:84473860c130c85a51afd50c9ff1d9774413769e5f5ebf79f589c4353d9b6399:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFlYjM4ZDNlZjhmNjg5YjE2MzI5NzAwNTFjMjZjZjI0OGI1YzJmMGRlNjFjZmE5YTYzZTNjMzc0MjRhY2RkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzhlZTgxNTNkZTU4MzQyOWU4NDFjOTY1YWU0ODIwM2M0YjNhMzc2YWFlZDEwNDk5NjhlMDIxMjQwODgxYjQ1ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWZkMWE0MDM3ZWZlMzJiYzFiNGJmZmJlOWVlYjM3M2QzNjhkZTdkMzFlOWI3MzQ1MTViNjUwMmU5OTg0N2Y1MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmViZDFhYjA2YTBmYzFmMzNjMDYzYmE5ZDZjOWQ0ZjI5MjJiODBmMDM2ZGUxNjFmMTEzNjg0YzliM2I5ZWZiOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_09e4a5c88821436ca72604b7983cbe65",
+      "statement": "Lush mode = modern law + compact stereo tank mixed underneath at a gliding level. Tank constants are SpringReverb-local (SpringTankMath.h values are bit-identity-gated for RackReverb's SpringStage and must not change): kTankLineMs[4] = {97, 127, 163, 211} ms at 48 kHz (prime-ish, rate-scaled in prepare), kTankLoopGain = 0.78 with the orthogonal Hadamard matrix → unconditionally stable loop with a several-second lush tail, kTankDampHz = 4500 in-loop one-pole HF loss; the tank's push sources match its decode contract (image preservation — audit wave-1 LushTank push/decode fix); input feed and output trims sit the tank UNDER the spring sum.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/springreverb/SpringReverb.cpp#L101-L115",
+          "version": "repo-lines-v1:sha256:41cacc6ba12a7455d7c6bb8b86a9f1424036fcb41115a279f62053eff05c4bf4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmZWVlNTI0NzNiNjg2MWZjYmM4NTFlZmVhNzFiNGZjYzM2ZDhmZGI4Yzc4ZjM4OTU4OTc1ZTI0NzJiYmVkM2UiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2NjNiOTMxMjU0NDUwZjZhZmZlNmYwNDY2ZDZhMjYyYmMyZGRhOWNhY2UwNWU5OWRjZWMyNjJlYjJhOTdjNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJlOWE1MTM3ZTgwZWIwZDNiNmIwMTk3ZjE4Y2Y3NDBlM2I1NWVmMzdhODU4NzBhNzQ1OGI5N2ZiYzFjMDE5NTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRiYWUzMTI0OThlZDQ0ZTJhMzFhYTA1ZmIxZTcwYzJkOTVhZDE0OWRlMDhmYTBiYWI3N2RjMjY5MDI4MWEyOTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca7160fa70ec4fd2bd15a4b410aaaac3",
+      "statement": "SpringTankMath.h (namespace t3k::spring) is shared by SpringReverb AND RackReverb's SpringStage (reverbbuffer.cpp:282/:307 reference the shared density-delay constants); its values are bit-identity-gated for RackReverb's SpringStage — new voicing constants must live effect-local. All sample-count constants are specified at 48 kHz and scaled by sampleRate_/48000 in prepare()/setParams() so chain oversampling (prepared at 48000 × factor) does not retime the spring — the same conversion RackReverb's SpringStage does.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/spring/SpringTankMath.h",
+          "version": "repo-file-v1:sha256:6a78c43c4625faa61cf8b211245a237c3a69b344e4050acee99b8482d2a6b1a5"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L282-L282",
+          "version": "repo-lines-v1:sha256:ad9b77747071e49bc94deb3a0577e9d413bee417e6a0b07ef848b75504bf2a04:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ5Yjc3NzQ3MDcxZTQ5YmM5NGRlYjNhMDU3N2U5ZDQxM2JlZTQxN2U2YTBiMDdlZjg0OGI3NTUwNGJmMmEwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWQ5Yjc3NzQ3MDcxZTQ5YmM5NGRlYjNhMDU3N2U5ZDQxM2JlZTQxN2U2YTBiMDdlZjg0OGI3NTUwNGJmMmEwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzllZTBjMTU3ZWFiYmNlODI0MjhmNTQ2NjA0YzgxYTg1YThiNzBmYzg3ODQxZjBkMjNkOTE2ZWIxYzJmYjE3NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2VmZTkwYWI4MmYzZGFjMGI4Yjc0MTY3ZjU5YTViYTFlOGRiM2FmZGMxNTE0ZDg0ODhlOTY5YjYzYjNkYmFiNSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackreverb/reverbbuffer.cpp#L307-L307",
+          "version": "repo-lines-v1:sha256:ecfdd3841ac9d8513b9c21b4acd1984808a00d28e274122c718a8822014d338c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWNmZGQzODQxYWM5ZDg1MTNiOWMyMWI0YWNkMTk4NDgwOGEwMGQyOGUyNzQxMjJjNzE4YTg4MjIwMTRkMzM4YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWNmZGQzODQxYWM5ZDg1MTNiOWMyMWI0YWNkMTk4NDgwOGEwMGQyOGUyNzQxMjJjNzE4YTg4MjIwMTRkMzM4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzkwMmQ4MmUyZmVmMTNhNWE5OTZjNjY4YTJkOTA5MzM1Mjk3M2NkMjU4NjM2MTg1MTczN2E2MTYzODQyMmU4MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjBlNjUyMTRmZTQ0YWJlYjQ0NzdkYzI5NDA2MzJiNDM5N2QzNmM2OTgyMzJjOWFlMzIxNzA4YmQ2MTcyMjdhNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5c9eb74fc1844ab7b5603e36ae52f4ed",
+      "statement": "TapeEcho spring-return integration: the spring knob drives SpringReverb as a REAL reverb tank — sp.mode = kClassic with sp.tapeClamps = (p.spring >= 0.5) (TapeEcho.cpp:211-212), the real-tank window kTapeTankWindowMinSmp/MaxSmp (:215-216), size mapped from the tank length (:227), resonance/damping/stages from the tape face (:228-230), modRate = 0.05 (:235); engine-internal tapeClamps = feedback clamp [0.70, 0.88] + 2-3 coils (:187). Motivation: the shared [400,800] recipe capped the loop at 16.7 ms (T60 0.1-0.6 s, 'barely any actual reverb') and saturated Size above ~49%. The spring return carries kSpringReturnMakeup = 2.0 (reverbLevelGain_ = reverbLevel × 2.0, :153-154) and the reseedSpring(seed) seam forwards to SpringReverb::reseedSprings (TapeEcho.h:95) so preset loads re-roll coil character.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h#L92-L95",
+          "version": "repo-lines-v1:sha256:f800bc0a01b8844ab279c3030437e887c26a40ad3455263a1c0fec495021c77f:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNlMDA5OTNiNTdhNDNkNGY1M2ZjODdlOGI3YTY3NzYwNGJlOGJmYmUwZGYxYzhkMmRmMTg3YTY2ODJkZjVhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzUxMjRiOTFjMzI0MDk2NWNlOTlkZTBmOWQ2M2NhNWE4OWFmYzY4ZGNmYzM3M2UwYTdmMTQxNzBiYTZjYTE0OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDBmZmVmNGE4ZTk4ZTU5NmMyNDAwOGM5ZWFiN2I1NGFiYzQ0ZDJmNDgyOWQ4ZmI4YzkwNmE2ZTcxMTg5NmQ3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTBkYzQwZGY4YzU4MDhlODllMWY2ODNkNTIzNzI2ODA0NTk4M2VmN2Q0OWI3NzNjNTVjMmI4YmIzZTZkNDQ4MyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L153-L154",
+          "version": "repo-lines-v1:sha256:c558793ebefc628bea0f8974042e5e1e6889277cb1c095535af75d4e5ac7131f:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDIwMmFmZjQ1MmNlZjFjYTRjZjBlNDQzN2IxY2Q5ODQyMDJjNzZhYWViYzdjMjQxZDE4NDc0YTdhYjIzZTZmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdhYWRmMGJkYzAxZmQwOGUwOWY2ZTU3ZDI3ZjE0NmRlNjc0MmRlN2VlMDMwMGY4OGQ3OGY0NWNlMzhmNzMyNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI0YjdiYzkyOGJhZDFkYzY2OTlhYzBlMTI2ZDI1NTM4NzQ0MGQzZjBhYWUxNmJjODdmM2Y0MzZkZmJlY2ZlZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGYzYTg4MjkzYzU3MDU4YzRmNWM3N2FmZjE3ZDlhOGUwNmFlNDU1ZGY0YjY0OWMwYjAxMGIzYjY2NDIwZjViOCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L211-L236",
+          "version": "repo-lines-v1:sha256:dedaa91fdee4daaf5563f37a953462929e02f4bf4662570d22a51faae632178c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyZjQ4YWY3OWE5MTllYzI2ODViNjIxN2Q2YmEyYjk5ZTgxNWI4Yzc0ZTFlOGQ5ZjdhMzBjYTlkM2UxOTUzYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU5ZTI4MDRmZWRjOWZmMjljZjA5ZDFmYzZkMjZiY2I4NTg2MjhlODcxMTA0ZTFlNzc2NGYyZjViZWViNGJlZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjZjI1NjE3ZGU4M2U4NDU1NzVlMWQ2MmM3NWExZmIxM2Y2MzI1NTczNjgxN2U4OWNlODM4ZWEwZWJmNTA5NDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU3YTJmMTc2ODc1YmQ3ZTQzMDYwMGQ2OTgxYTQ0Y2E2ZmZhN2E1MDRmZTAxOTI5MmNmM2VhZjg5OWY0ZDA3YmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_81bbd994d8584b33984915f7da9fa05a",
+      "statement": "UI: the srStrip band condition includes springReverb (NodeView.cpp:1588); the mode line shows SpringReverb::modeName(b.springReverbMode) (:1773-1774); the preset bar carries 5 factory spring presets with the mode pinned per preset (:2307-2312); icon kFxSpringReverb (:324). CPU: spring budget = 2× reverb ceiling (D2 law), kSpringCeilingUs = kReverbCeilingUs * 2.0 with kReverbCeilingUs = 90.0 (reverb_ceiling_p0_tests.cpp:251-252) → ~180 µs/block at BENCHMARK tier, per-mode guards SpringReverbModeCpuBaseline/Guard (:455/:491). Tests: 32 TESTs in test/src/spring_reverb_effect_tests.cpp (all SpringReverbTest — liveness, Classic golden gate, rate scaling, mode laws) plus the BX15 probe; decay-law guards assert the decay law, never a silence floor.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1588-L1588",
+          "version": "repo-lines-v1:sha256:1a608315853b6cbb407c13923971f1046cbddda45d8bb38e288db5402c5484b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE2MDgzMTU4NTNiNmNiYjQwN2MxMzkyMzk3MWYxMDQ2Y2JkZGRhNDVkOGJiMzhlMjg4ZGI1NDAyYzU0ODRiOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWE2MDgzMTU4NTNiNmNiYjQwN2MxMzkyMzk3MWYxMDQ2Y2JkZGRhNDVkOGJiMzhlMjg4ZGI1NDAyYzU0ODRiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODcwMTA2NWNmNjQwOGE1NTI1MzliOTk1OTE1NjRmMjRhYTIyNjM0YzYzOGZiMjAxZWI5NTVhYzRiNTZkOGM2MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmQwNTBmMThhYjExNjVkNjAyMmNkZDY1OTlmMjM3NWY3MGIxNmM4MGE3N2U0OWYyYTM1YzYxNTgwMmU2MjhhMiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1773-L1774",
+          "version": "repo-lines-v1:sha256:bfe679a328fc73426b45abf83d85555874e2409e294051b774993a8ac8bf3632:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2JhYTU1NjI4NWUzYTBiOGFhZDc2NDZiODNlZjNkZWQ3ZDQ5MjkzMmVmNTJlYzQxYTZhYTA1ZGYxNzM4NzJjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUxNjZhODQ2YzE1YmUxN2QwMjI1MjkwMGVhYWRjMTg5OTk0NGEyNGJhMmU3YTY2YmE4MTNkMWQ4MzVmMGJkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjllOWQ3MzkyMjg2M2QzZGFjZGZmOGMzODY5MzIxNjkxNDNjNTU5NzhjNDg3NzU2NWEzNmQ3Mzk1MWU1ZGQ4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjJkNDkxMmJiYzMyYmI2OGQxNjNkMjAxYmY0MWEwZWJkYTYwZmMwZmVlODM0NDFiYmNmMWM0ODllOTFlMzQ2YiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2307-L2312",
+          "version": "repo-lines-v1:sha256:eb11d2a44920cd25841969b3c02e7c7e5b9b77c3dd050692a947f438064b046f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU1MjU0Y2QyNGU5Y2NjMDlmYTI3MDIwNWFiODllZDMzNmYwMDliMzhkZmUxYTRmZWU0NzcxZWFlOThjNGEyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk4YzIxMzllNTBmNTBmZjg5NjAxZTU3YjhjMWRkMmUyNTRmYWYwNGZmN2M3MzUwNzkxMzNhMGNhOTM1YjBmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWY5OWQ3NWNjNTNhYjkxZDhhYTRiOTFkNDQyNDQ1ZWIwNDM4YTQ2Y2MwYjVlYTI5OTg4MzI2YTRkNTlkNzQxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTgwYWYyZDc5YTZkY2Q5MWRhOGYwMjcxOWNhYTgxZTFiMTRlMDFhZDE5NmUyZjcxY2Y0ZmYyYzM4NDVlNjZlYiJ9"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L251-L252",
+          "version": "repo-lines-v1:sha256:0e5d87fca6480ba818dfcb0639deeba6fc4af588b8c0e0c7cf4157a2ca58e944:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViYzViMjc4NDMzZjU1ZmUxMGJkNzY3ZmZlYzczZjk5YTVhYWFlMWZkNTUyZDA1NTVlNDkzMjM2YmJkODgxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBlMzFmODAzYzZkNjVhODg5ZGNkNzNlYjE1NmUzYWVkYzIzMmFhZjBlMDMyYzAyYmUxZTU5NGRlZGI3OTIzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODY4MmZlMTcyZGFjN2Y3YzU2MTBlMTAwOWMzM2I2NGU1NmFjMzFjMWRmOTQxZTk3ZjdiN2MwYTE4NDExNGQwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTE3YjBlNTQ0NWNkMWQ0ZjQwZmFkOGNiM2M3MTQyMTNjMzFmYmJjNTRhYzUxYzM5OTAzMmVlYjcxMDRiYTZlMiJ9"
+        },
+        {
+          "resource": "repo://test/src/spring_reverb_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:72798e4652c12f1cc192a3d6e8d9cf0b1e45720fdd8ba8d3bc8e190ae51d4c0b"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-12T19:16:20.376Z"
+  }
+}

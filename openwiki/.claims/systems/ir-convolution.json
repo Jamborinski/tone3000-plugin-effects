@@ -1,18 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bbd41ef1b0e0121bd3755ae3ebebb366a70d464e7952ed2c603ccf9a9dc38414",
+  "pageVersion": "sha256:5aaafe0576703e9a0cbf57c6243ac52a05100adfe7092fc15ecf37caa084130c",
   "claims": [
     {
       "id": "claim_b8406c94345047a6b7e5c6c18fc5967c",
-      "statement": "BudgetConvolverCost gates (BENCHMARK tier, opt-in 2026-12-05 via script/test-dsp.sh BENCHMARK_TESTS, cap registration at :112): FlatPerBlockCostLongKernel measures a ~39 s stretched kernel @ 48 kHz (1.87M taps, M≈228 segments, K=ceil(M/32)) at block sizes 64/128/256 against caps max < 18000 µs / avg ≤ 2000 µs (policy 2026-12-05: Debug-calibrated worst ×2 — original 1.0 ms/75 µs caps were hardware-calibrated at a651e48 Release-only and flaked in Debug where max ~8.6 ms/avg ~836 µs; Release still measures max ~691 µs/avg ~48 µs so order-of-magnitude regressions are caught in both configs).",
+      "statement": "BudgetConvolverCost gates (BENCHMARK tier, opt-in 2026-12-05 via script/test-dsp.sh BENCHMARK_TESTS, cap registration at :121): FlatPerBlockCostLongKernel measures a ~39 s stretched kernel @ 48 kHz (1.87M taps, M≈228 segments, K=ceil(M/32)) at block sizes 64/128/256 against caps max < 18000 µs / avg ≤ 2000 µs (policy 2026-12-05: Debug-calibrated worst ×2 — original 1.0 ms/75 µs caps were hardware-calibrated at a651e48 Release-only and flaked in Debug where max ~8.6 ms/avg ~836 µs; Release still measures max ~691 µs/avg ~48 µs so order-of-magnitude regressions are caught in both configs).",
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
-        },
-        {
-          "resource": "repo://test/src/budget_convolver_cost_tests.cpp",
-          "version": "repo-file-v1:sha256:e73e45de66b55f72e561838dbcf62692a24bcba0909d641635907c649659cbc7"
+          "version": "repo-file-v1:sha256:d85d43b5ac771a360d62f83f9532591ec8c6f4f5a8dc9f61321d069d0041e29c"
         }
       ]
     },
@@ -28,25 +24,25 @@
     },
     {
       "id": "claim_f0f36cdf2f48449b8175d996e2de3df8",
-      "statement": "Crossfade NaN incident: a uniform branch wrapped the whole buffer ignoring the actual sample count n, leaving stale fadeOutBuf_ staging that grew ×1.65 per call until overflow; fixed by operating on an AudioBuffer view of the first n samples; pinned by ConvolutionReverb.CrossfadeFeedBlockSizeInvariance (convolution_reverb_tests.cpp:401), ASAN+TSAN verified, tests drive deterministic rebuilds via the flushPendingRebuildForTest seam.",
+      "statement": "Crossfade NaN incident: a uniform branch wrapped the whole buffer ignoring the actual sample count n, leaving stale fadeOutBuf_ staging that grew ×1.65 per call until overflow; fixed by operating on an AudioBuffer view of the first n samples; pinned by ConvolutionReverb.CrossfadeFeedBlockSizeInvariance (convolution_reverb_tests.cpp:402), ASAN+TSAN verified, tests drive deterministic rebuilds via the flushPendingRebuildForTest seam.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+          "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
         },
         {
           "resource": "repo://test/src/convolution_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:d0a30adf3aaa3a5bc6269e07393ef7567bb3846f5f2f7f392177024e565cf1d3"
+          "version": "repo-file-v1:sha256:60443b8da7d11d0bcd58f9cbd0a30272dd841a27296bc1953409503b4eef5b6b"
         }
       ]
     },
     {
       "id": "claim_10be114328ac4f408cdd32e5e7732fd2",
-      "statement": "IR-is-ground-truth: ProcessorModelLoader derives the input channel count from the ACTUAL IR file as loaded (reader->numChannels, ProcessorModelLoader.cpp:326-332) — the .meta sidecar is metadata only (2026-11-24 fix); NAM model JSON is read for shape detection (is_a2_shape, :104-106) and metadata.gear_type for the UI glyph (:153-161) but never overrides what the audio file contains.",
+      "statement": "IR-is-ground-truth: ProcessorModelLoader derives the input channel count from the ACTUAL IR file as loaded (reader->numChannels, ProcessorModelLoader.cpp:369-375 and :1089) — the .meta sidecar is metadata only (2026-11-24 fix); NAM model JSON is read for shape detection (nam::a2::is_a2_shape, :142) and metadata.gear_type for the UI glyph (:189-196) but never overrides what the audio file contains.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
-          "version": "repo-file-v1:sha256:f3a4f55a6fdcd322f0fd77d2b88c0cb424f711816a67292f890718b3559a08c2"
+          "version": "repo-file-v1:sha256:438d1727cf0e8cf961ddb641389e60c9b795051bc2bdc10e281452f6cd29e50b"
         }
       ]
     },
@@ -60,7 +56,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+          "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
         }
       ]
     },
@@ -88,7 +84,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+          "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
         }
       ]
     },
@@ -98,7 +94,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+          "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
         }
       ]
     },
@@ -108,13 +104,23 @@
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
-          "version": "repo-file-v1:sha256:f1c519af6a60dace4507a4845c83a5a3dce018160c0b6ff6bbb50ac8518eec97"
+          "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
+        }
+      ]
+    },
+    {
+      "id": "claim_812c05f75c124d0c811f56bd5ce89a28",
+      "statement": "ConvolutionReverb::exportKernel's mono branch bakes the live pre-delay as leading silence (ConvolutionReverb.cpp:557-569, wave-1 2026-12-12): pre-fix the mono export returned a pre-delay-less kernel, breaking the re-import round-trip (the baked IR no longer reproduced the live wet path); the export now carries the same pre-delayed input as the live engine, matching the live fold/spread law at every width.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp",
+          "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-09T05:32:35.172Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

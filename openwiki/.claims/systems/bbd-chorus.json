@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:20472a51f15ca72f269aab7b9faccd379d7b25034854980bf377101e69d9518c",
+  "pageVersion": "sha256:102616092d3764ce6b2b2998d390553fe23994727c7992990d925649e0fec629",
   "claims": [
     {
       "id": "claim_b75c9068edcb48bead634b9a9ca9ef0c",
@@ -42,7 +42,7 @@
     },
     {
       "id": "claim_6b074628b8614bc3b98eb8eb5eba5051",
-      "statement": "Shared laws with sibling effects: width follows the JuneChorus M/S curve (0 = mono, 0.5 = stock/unity, 1 = extended, side gain on the WET only); clarity is the one documented Clarity law — grain amount (1 − clarity) plus a wet LPF swept 24 kHz → 6 kHz exponentially (BbdChorus.cpp applyParams), 0 = full lo-fi grain, 1 = clean smoothed line; clean (default ON) steps down into the grain stage with make-up and shaper/noise off while Clarity stays live and un-overridden.",
+      "statement": "Shared laws with sibling effects: BbdChorus.cpp is the M/S width law's home (g = 2*width on the WET only, DRY untouched: 0 = mono collapse, 0.5 = unity side gain bit-identical to the pre-width path, 1 = extended) — JuneChorus's decorrelated widener (2026-12-12) applies the same landmarks to its 2ch wet from an averaged input. Clarity is the one documented Clarity law: grain amount (1 − clarity) plus an exponential 4th-order wet LPF with cutoff = 24 kHz·(6 kHz/24 kHz)^clarity (BbdChorus.cpp applyParams), 0 = full lo-fi grain, 1 = clean smoothed line; the knob is always live. Clean (default ON, BbdChorus.h NSDMI clean = 1.0) steps down into the grain stage (grain → 0, full S&H interpolation), turns shaper/noise off, applies kCleanMakeup = 2.512 (10^(8/20)) after the engine, and does NOT override Clarity; saved-project identity for clean=1 + clarity<1 is preserved by a one-time state migration (clean=1 stamps clarity=1).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
@@ -50,7 +50,7 @@
         },
         {
           "resource": "repo://plugin/src/effects/bbdchorus/BbdChorus.cpp",
-          "version": "repo-file-v1:sha256:971848a8447d46a551155c88532e0e60d69461ba389e59081b858178295a3471"
+          "version": "repo-file-v1:sha256:e3cb6838d482fc9d3b3dd6c3ac2e5adc37641f3169e50f4e3556e532ca8cbccb"
         }
       ]
     },
@@ -60,13 +60,13 @@
       "evidence": [
         {
           "resource": "repo://test/src/bbd_chorus_tests.cpp",
-          "version": "repo-file-v1:sha256:7d510b1b1b8fe80afb15ce82de2636d6a0f11a32124125339f7dc9d516d532d6"
+          "version": "repo-file-v1:sha256:7b0e3ef0b2d5791ae25a0bbd3e5e90a6f3cc5968f803656c68910e0ff74167f5"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

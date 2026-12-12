@@ -5,7 +5,7 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-645fcec1d0779d4d397d8ec7
     resource: repo://plugin/include/effects/bbd_delay/BbdDelay.h

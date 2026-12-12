@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:005348482c1c5429437757a4e467852232815f909963c6fb6648c07b9b023191",
+  "pageVersion": "sha256:c8b87894e22bf4b5888a77f695a0538aacf1eccc1a0d5b825a813e5da0ad0d64",
   "claims": [
     {
       "id": "claim_0587bd8271eb474b9076242d183539e7",
@@ -31,7 +31,7 @@
           "version": "repo-lines-v1:sha256:a0eeb5069f88c15ec1f721d244c86fc177649b4aaddd5987e80e6c4a419830d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBlZWI1MDY5Zjg4YzE1ZWMxZjcyMWQyNDRjODZmYzE3NzY0OWI0YWFkZGQ1OTg3ZTgwZTZjNGE0MTk4MzBkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBlZWI1MDY5Zjg4YzE1ZWMxZjcyMWQyNDRjODZmYzE3NzY0OWI0YWFkZGQ1OTg3ZTgwZTZjNGE0MTk4MzBkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDczNjQyODVkYjg4YTA1NTg3NWUwMmZjZDY1MzU1M2MxYjQzNjdkNTg4NTFjNDhmZTNjMzkzZWNhYTAyZjhiNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzdkYWZkZGI1MjI2NDhlMmVlZjllOThlZjczZDM0MmMzNjk4YWQ4YTFhZWU5MjdhOTlmNGI0ZTVjOTFkMWIxOCJ9"
         },
         {
-          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L238-L263",
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L240-L265",
           "version": "repo-lines-v1:sha256:651d7e18d1c4fb97f8ab68d893b87b47bc861d70174f89f2ec64b7a30abcc426:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmMzBlMzAwYzE1MzM3YTBmZWNkZmQ5YWRhNDg4ODAyYzc4MGZjOWRjZTk2NTNjNDEwMTFjYWRlY2M5NDBkMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkNmIxNzA3OWU4MGY4M2U1MTUxMGJjYjY4OTZkZjc1MDExMGIwODZhNWIzNDA2N2ZjZWRkNDg5MWU0NWE2NzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MGZiNzBhMzljYzUzMzFjMTc0YzIwYTUxNjk2Y2Y5YTE5NTI5NjJiMjNmODIxN2QyZTZkNzk5OWE3OWMwYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZjk4YTk4NzNlZjZkZGFkZjU1NGNiOTg3ZWQ0ZDUzYzQ5NGQyM2RmMjA0MmYxNzQyMWQzMDg3Y2YyYjMwZTMifQ"
         }
       ]
@@ -41,7 +41,7 @@
       "statement": "RetroReverb runs native 48 kHz integer engines but prepare(double sampleRate, int maxBlockFrames) accepts chain rates 48 kHz × {1,2,4,8}: at ×2/×4/×8 each buffer round-trips through the house ChainOversampler base-rate island (decimate → native engine → interpolate) with island capacity = base block × factor; chain rates outside that set stay dry passthrough with a DBG log (the pre-2026-12-09 silent disable was bug B1). Pinned by OversamplingIslandWetTail and OversamplingChainMatchesBaseRate.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp#L810-L815",
+          "resource": "repo://plugin/src/Processor.cpp#L828-L833",
           "version": "repo-lines-v1:sha256:bd739b1fdc194bd5559804400ac4c50e7129ce811334b302b72010c67081b332:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBkODM3NjU2NjViYmUyM2YwNzJhZTllMjMzYjI3YTQzNjQ5ODZjY2NjYjA1ZThkNTZmNjMwODM4NTdmMGJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI5ZWMyNzExMTgyZWFkMDBhZTUxZDIyODQ1MjZjYzM2YzJlYWEzMjgwMDZiYTk2YjM3YTkxYmJhMTg2ZmNlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQ1MDY2N2UwYWJlMTc0ODA3NjA3MGMyZGFhNTcxNTYyNjg3NTI3MjUxNWE3ZWU3MzlkZGE5OTcxMWEwMWEzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1YTAzMDk1MjI3NTdkYTE4OTllMjllYjIxOTc5MTM5ZmNiOGM2NGZiNGZmODUzNDgxYjZmMTkwMTFjNmUzOCJ9"
         },
         {
@@ -101,7 +101,7 @@
           "version": "repo-lines-v1:sha256:c74cfc0bba03bd04b59abc274fcd631b46c0c81d7f8882747d767382c0bbef25:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTYwMDkxOGQ5NmM0ZThkNzhlYTk3NmFlNDAzMThlMmZjODIxNTIwODIxZmIxYzIyMjU1NTliNDhjZmQ1Njg5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJhOTNiMWEwNWI5MzFjNTZiMDJmMDM5N2I0Nzk5MmJkZGVkMjA1ZWU5NTFmOTZiYTZiNjI3Mzc5OTE5NDhkMyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L824-L825",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L827-L828",
           "version": "repo-lines-v1:sha256:d1002c94ea084c13fa3a3f8d8bdd17cdb0101378ef461c2e70fbf5a6f8586cd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3ZmEzNjFjMDA5NDk1NjUwZTI5M2ZhZmRiYzUzMWM5MTlmZjM0MDBjYzAzNjUwZjZhOTlmNmU4MTNmZTk0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4ZWJlY2Q0MDg2NDUwN2I2ZDdiNGNiNzY4YmQ3MGUwYWI5ZTc3ODk5MjIwZmNjYTVjNzdkNjZmNTE4ZDZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRkNzU4ZWM1MGI4N2I3NzgzZmZlMzZlYTA3NmE0ZTdkMjcyOTBiMGQxNTAyM2M4ZDU0YWYzNmRjYTIxOTlmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0MzA3ZGZjMTdiNzk0ZmI3MmNkZjA4ZDY0MzViNjQyNWM5MGY2MTc5NzM5OGE1NjM2MjY1N2MzMWM3YjdkNiJ9"
         },
         {
@@ -137,6 +137,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-10T04:36:15.698Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

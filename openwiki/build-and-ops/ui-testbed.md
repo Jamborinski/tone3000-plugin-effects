@@ -2,10 +2,10 @@
 type: "Reference"
 title: "UI testbed & snapshot tooling"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T21:43:29.279Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-09T22:11:11.926Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-3f6e8a6ed2edd60ef99f8565
     resource: repo://plugin/ui/testbed/CMakeLists.txt
@@ -50,8 +50,8 @@ Assertions must exercise the REAL plumbing, not face shortcuts:
 - `Knob::driveEmit` — `setValue` is face-only (it moves the handle and
   shows a readout without emitting); drive assertions through `driveEmit`.
 - `Drive::dragTo` — simulate drags end-to-end.
-- Mutate the **MockBackend** and assert the real end-state, not the widget
- 's idea of it.
+- Mutate the **MockBackend** and assert the real end-state, not the widget's
+  idea of it.
 
 ## The scenario seed landmine
 
@@ -93,6 +93,13 @@ Child walks over strip containers must filter by `isVisible()` — strips
 ride as hidden children on the node strip, so an unfiltered count aborts
 the fixture early (the echoBoost test's early-return guard once silently
 skipped two later tests this way).
+
+The 2026-12-12 NAM voicing-toggle leak fix added
+`FittedStaticToggleHiddenOnNonNamBlocks`: the NAM Amp Fitted/Static toggle
+must be hidden on every non-NAM block's strip (with a NAM positive control
+proving the re-show path), pinning the `refreshModeLine` default-hide
+contract — a visible-but-stale toggle is a clickable hazard, not just a
+visual bug.
 
 ## Former pre-existing failure, now green
 

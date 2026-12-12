@@ -2,10 +2,10 @@
 type: "Reference"
 title: "IR convolution & model loading"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-09T05:32:35.172Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-7bffef5a8b4bf505c090b70d
     resource: repo://docs/agents/dsp-invariants.md
@@ -54,7 +54,7 @@ path — plus the model/IR loading ground rules in
 
 Both are BENCHMARK-tier (2026-12-05), opt-in via
 `script/test-dsp.sh` `BENCHMARK_TESTS` (cap registration at
-`script/test-dsp.sh:112`).
+`script/test-dsp.sh:121`).
 
 ## The crossfade NaN incident (root cause + fix)
 
@@ -64,17 +64,17 @@ actual sample count n**, leaving stale `fadeOutBuf_` staging that grew
 ×1.65 per call until it overflowed. Fix: operate on an `AudioBuffer` view
 of the first n samples only. Pinned by
 `ConvolutionReverb.CrossfadeFeedBlockSizeInvariance`
-(`test/src/convolution_reverb_tests.cpp:401`); ASAN+TSAN verified; tests
+(`test/src/convolution_reverb_tests.cpp:402`); ASAN+TSAN verified; tests
 use the `flushPendingRebuildForTest` seam to drive deterministic rebuilds.
 
 ## IR is ground truth for channel count
 
 `ProcessorModelLoader` derives the input channel count from the ACTUAL IR
-file as loaded (`reader->numChannels`, ProcessorModelLoader.cpp:326-332) —
+file as loaded (`reader->numChannels`, ProcessorModelLoader.cpp:369-375 and :1089) —
 the IR is ground truth; the `.meta` sidecar is metadata only (2026-11-24
 fix). NAM model JSON is likewise read for shape detection
-(`is_a2_shape(modelJson["config"], &channels)`, :104-106) and
-`metadata.gear_type` for the UI glyph (:153-161), but never overrides what
+(`is_a2_shape(modelJson["config"], &channels)`, :142) and
+`metadata.gear_type` for the UI glyph (:189-196), but never overrides what
 the audio file actually contains.
 
 ## Production-visible knobs get guard patterns

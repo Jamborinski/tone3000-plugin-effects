@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:cfb47b977405189f020766452de418fff4adb4adb37f9271d81c9acdf2af3440",
+  "pageVersion": "sha256:ecabfaf617b92f43b2d23903123a9b9351d28d7dc1605824dd0d0c778b453b15",
   "claims": [
     {
       "id": "claim_5efd410e0e0f450e85714ba6de0a6bb8",
@@ -18,21 +18,29 @@
     },
     {
       "id": "claim_307f43cb31814fdd94d8f509178ca499",
-      "statement": "UI: Rate/Tone/Delay/HPF use log-scale faces over stored normalised params; node strip 2×7 (studioChorusStrip); mode menu is a 3-column family layout with Flutter at the Studio FX bottom; the preset-loader mode combo lives in EffectTile (gallery face).",
+      "statement": "UI: Rate/Tone/Delay/HPF use log-scale faces over stored normalised params; node strip 2×7 (the studioChorusStrip branch — 12 knobs in 2 rows of 7, NodeView.cpp:1610-1614); mode menu is a 3-column family layout with Flutter at the Studio FX bottom (NodeView.cpp:3837); the preset-loader mode combo lives in EffectTile (gallery face, header-left) — picking a character pushes its presetForMode parameter set into the continuous knobs (EffectTile.cpp:1163-1178); the node strip's mode line shows StudioChorus::modeName(b.studioChorusMode) (NodeView.cpp:1905-1906) and the node-strip preset-bar branch includes studioChorus (:2307). 40 TESTs in test/src/studio_chorus_tests.cpp.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/chorus/StudioChorus.h",
           "version": "repo-file-v1:sha256:d9d9e0677612f4fdd2f5c31dea2d79c0c83a28e4e59d42cc4fda42c5f66295e9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:09bf551c80d72399d412365c11c72ca9772a0f60f4de07fc1d3a6b920a92cc49"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L1163-L1178",
+          "version": "repo-lines-v1:sha256:244520413e44954f4ac3b1356a2c97c3b065dc737d9887156162e285b1ea41b2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM3ZGQ3MDFmZDk0Y2RlNTA3MWE5OWViYzc5MmRkNzkxODQwZjdmMWQ0ZWU0NWViNmRlYzE2MWQ0YTZhODgxZjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwNzY5ODVlYzVjNWMzYjY0YWQ5ZjA0YWVlOGFiZjhhZjZlNDY2MDA2Y2U2ODVmZWNkMDA5MTQ3NjEyMmI4NTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3ZDg2MzJlNTRlOTI5OGFiYjk1ODcyN2UyZDUxNDA4YWJhZjEzNjYwMzUzNzkxMDE0MGFiZjY1YjMwYWI2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFhMjViNjBmM2ZmYThiYTM1ZDk0ZDRiZmRhZThmN2QwNDlkNWY4ZTZhZDFjYmNjZDcxYjYwYjI2N2FjY2QyYjcifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1610-L1614",
+          "version": "repo-lines-v1:sha256:32605ed38eb21d3ef6a87d934e2f4c67d60eb59cc80839980755be6a292c931b:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY5N2ZmOGY5ZWIyODk2ZjEyNzA5MWVmMmZhYjIxMzZlMjZmZjEzMWVkZWFhZDA5ZGM1MjJhY2Q3MDkyZGFjZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjVjZjNkZWFhY2QyYzRmYTc5Y2E2MGFmMDk3NjZmMGQzYTAxNzZkNWU5NjQzMjZlNWJjNjRlOWRjMzZiODA4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjZlYWUzZDc3OTk2ZTI5Mzc2MzIxNjFkZWRmZjJjYjljNmEyYjYyMzBmYzc1Y2E4NWQwY2VkZjY0MWZjMmI1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTZjMDU3ZGQ1ZTliZjcyZTBkODJiOGZiNjE4ZjI4YTU5Mjg2NTkxMzE1M2M5MDQ1NGM0ZGI1OTU4ZGM0NzZkMyJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3837-L3837",
+          "version": "repo-lines-v1:sha256:c498c4a6081c0a0632874ee2cb5d1f0cd716c3bdd7f75566044f91bdb545bf35:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ5OGM0YTYwODFjMGEwNjMyODc0ZWUyY2I1ZDFmMGNkNzE2YzNiZGQ3Zjc1NTY2MDQ0ZjkxYmRiNTQ1YmYzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQ5OGM0YTYwODFjMGEwNjMyODc0ZWUyY2I1ZDFmMGNkNzE2YzNiZGQ3Zjc1NTY2MDQ0ZjkxYmRiNTQ1YmYzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWY0NDIwYmU5MjlkODdlOWM3ODBmZGQyOGViYTNhODBiY2Q1MDliNzRkNzc4MjRhNTY2Y2E5Y2E1N2ZhODQ5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjk2Mzg5Mzk2NzY5ZjExOTZjYTNmMGUwMDJiYWZjYjE4MzllZWY5MjJhODE0NDEzY2UwNjUyMWZiZDQ3MjdlYSJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

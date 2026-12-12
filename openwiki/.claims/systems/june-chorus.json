@@ -1,28 +1,36 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:50480e21a5295d50278f4de2ef32ebe3b3734086bc6e8bcc642c38792f8698e0",
+  "pageVersion": "sha256:d9486f68d984f30f24d135a5106fdd71bab2ffeee31cbce0e857d5f74b0c6eed",
   "claims": [
     {
       "id": "claim_560f42e3150542839f9f56ca8d180e4b",
-      "statement": "EffectKind::JuneChorus is a dual-voice studio chorus (\"June-60\" internal designation): two independent voices, each a 7 ms base circular delay line read at a triangle-LFO-swept position with linear interpolation + integrated DC block then a 1-pole low-pass (cutoff⁴ rolloff); voice 1 at 0.5 Hz (L phase 1.0 / R 0.0), voice 2 at 0.83 Hz (L 0.0 / R 1.0), each gated by its own enable + DC block, summed into the wet at the 1.4 wet gain; process() replaces the buffer with the WET sum (no internal dry+wet mix) per the model-less wet-only contract.",
+      "statement": "EffectKind::JuneChorus is a dual-voice studio chorus (\"June-60\" internal designation): two independent voices, each a circular delay line with a 7 ms base read at a triangle-LFO-swept position with linear interpolation + integrated DC block then a 1-pole low-pass (cutoff⁴ rolloff); voice 1 at 0.5 Hz (L phase +1.0 / R phase −1.0) and voice 2 at 0.83 Hz (L phase −1.0 / R phase +1.0) — the two side pairs form the anti-phase voice pair the 2ch wet widener drives (JuneChorus.cpp:183-193); each voice is gated by its own enable + DC block and summed into the wet at the 1.4 wet gain; process() replaces the buffer with the WET sum (no internal dry+wet mix) per the model-less wet-only contract.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
-          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+          "version": "repo-file-v1:sha256:9b50d0b8f98bcd4dffc8cea7ca978b97f2fc5c88a214a0824e555546d290954a"
         },
         {
           "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
-          "version": "repo-file-v1:sha256:653c1f622f7d34930a3a9f04132422e36f7e926d5165bb7003647391dc3451dd"
+          "version": "repo-file-v1:sha256:5be2545e659cc5e0256ed8bf1940c4edfccc80beb4ff0bcd19845607b62d344f"
         }
       ]
     },
     {
       "id": "claim_72d196ff6a0b4283af259b66157bb87b",
-      "statement": "Lane law (mirrors TapeEcho): a 2-channel buffer is the mono-chain mode — the engine is fed the channels' average through the LEFT voice pair and the result is written identically to both channels (mono never splits); a 1-channel buffer is a stereo-chain lane where setLane(lane) picks the L/R voice pair (side 0/1) so the two lanes get opposite LFO phases — that phase offset IS the stereo width; BbdChorus's width knob cites this JuneChorus M/S law (0 = mono, 0.5 = unity, 1 = extended).",
+      "statement": "Lane law: a 2-channel buffer is the mono-chain mode — the input is never routed or split; the engine feeds the channels' average to BOTH anti-phase voice pairs and combines the two WET outputs with the house M/S law (M = (w0+w1)/2, S = (w0−w1)/2, out = M ± g·S with g = 2·width: 0 = mono, 0.5 = stock/unity, 1 = extended) on the WET only — width decorrelates the two anti-phase voices on the wet of an averaged input (JuneChorus.cpp:264-277), with g smoothed toward the param by a one-pole (τ = 5 ms, JuneChorus.h:137, coefficient in prepare JuneChorus.cpp:99) and the param clamped exactly like BbdChorus's width stage (JuneChorus.cpp:201). A 1-channel buffer is a stereo-chain lane where setLane(lane) picks the L/R voice pair (side 0/1) so the two lanes get opposite LFO phases — that phase offset IS the stereo width and the width param is never read on a 1ch lane. The M/S law's home is BbdChorus (BbdChorus.cpp:180-187); the JuneChorus widener (commit a80206bd) cites it with the same landmarks.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
-          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+          "version": "repo-file-v1:sha256:9b50d0b8f98bcd4dffc8cea7ca978b97f2fc5c88a214a0824e555546d290954a"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbdchorus/BbdChorus.cpp",
+          "version": "repo-file-v1:sha256:e3cb6838d482fc9d3b3dd6c3ac2e5adc37641f3169e50f4e3556e532ca8cbccb"
+        },
+        {
+          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
+          "version": "repo-file-v1:sha256:5be2545e659cc5e0256ed8bf1940c4edfccc80beb4ff0bcd19845607b62d344f"
         }
       ]
     },
@@ -32,27 +40,35 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
-          "version": "repo-file-v1:sha256:cec13ecc7cb8597a99d201f1e929e190fac357e8ca011a0b6b62777ac2666944"
+          "version": "repo-file-v1:sha256:9b50d0b8f98bcd4dffc8cea7ca978b97f2fc5c88a214a0824e555546d290954a"
         }
       ]
     },
     {
       "id": "claim_58fbb5876921466091b442ae02f5dc21",
-      "statement": "UI: node strip 7×2 with M1/M2 toggles (tapA_/tapB_); icon research/icons/juneChorus.svg registered as kJuneChorus/kJuneChorusNode in AudioIcons.h; the JuneChorus tests live in test/src/rack_delay_tests.cpp (family JuneChorusTest, 3 TESTs, *Chorus* filter) — a historical home quirk.",
+      "statement": "UI: the node strip is 14 knobs in 2 rows of 7 (the juneChorusStrip branch, NodeView.cpp:1596) with M1/M2 voice-enable toggles riding the shared tapA_/tapB_ TextButtons (NodeView.cpp:1815-1836; params juneChorusC1Enable/juneChorusC2Enable, ≥0.5 = on); icon research/icons/juneChorus.svg registered as kJuneChorus/kJuneChorusNode (AudioIcons.h:157, AudioIcon.h:99/:146/:197). The JuneChorus tests live in test/src/junechorus_tests.cpp (24 TESTs: JuneChorusTest ×4, JuneChorusPerVoiceTest ×3, JuneChorusWidthTest ×4, JuneChorusSweepTest ×9, JuneChorusStabilityTest ×1, JuneChorusLevelTest ×3) — split out of rack_delay_tests.cpp in the 2026-12-12 wave-3 suite split, which leaves only the RackDelay family in that file.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
+          "resource": "repo://plugin/ui/core/AudioIcon.h",
+          "version": "repo-file-v1:sha256:8055bc035911197c5df0cc8e3630e13c9601a276c436311220ecf453d4e6751f"
         },
         {
-          "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
+          "resource": "repo://plugin/ui/core/AudioIcons.h",
+          "version": "repo-file-v1:sha256:3ab2874147723dca22c1c72fefc4207fa391ef89bd9a6280a538cee133c4bd8a"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
+        },
+        {
+          "resource": "repo://test/src/junechorus_tests.cpp",
+          "version": "repo-file-v1:sha256:81dc8419d66b5212af747ea070672ba4b73e10c6e6c371957ce844c1dcccf88d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

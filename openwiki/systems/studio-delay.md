@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Studio Delay"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
@@ -61,6 +61,19 @@ StudioDelay.h:347, 640), matched across siblings because asymmetric
 makeup collapsed the distinctness floors. **Quiet signals are EXACTLY
 unity**: the detector gate `n ≤ 1 → gr = 1`.
 
+## Tap law (Wave-1: taps out of the loop)
+
+Taps A-D are summed onto the **wet OUTPUT after the loop write** — they
+no longer recirculate inside the feedback loop. Pre-fix, the tap sum
+multiplied the loop gain by (1 + Σ enabled tapMix) = **1.6× fb** (4 taps
+× 0.15) / **2.2× fb** (style 4 doubles the tap mix to 0.30) — runaway
+above fb 0.625 / 0.455 with no output clamp. The taps are a **clean
+feed-forward read** of the ring (not re-colored by the in-loop EQ
+stages); `kTapMix = 0.15` per enabled tap (StudioDelay.h:208; the
+style-4 doubling at StudioDelay.cpp:1228). Pinned by
+`TapsStayOutOfTheFeedbackLoop` (studio_delay_tests.cpp:212 — 5 styles ×
+13 feedback steps, phase-aligned frequency response, bounded-crest law).
+
 ## Global Duck & knobs
 
 Duck is **global** (all modes except Trance Gate 19, where Duck = gate
@@ -82,8 +95,9 @@ Finite` (studio_delay_tests.cpp:153). Fences:
 
 ## Standing rules (house laws the mode must obey)
 
-- Biquad corner `w = 2πf/sr`; loops **< unity** (`kMaxFeedback = 0.9`,
-  allpass ≤ 0.98, gentle tone cascade).
+- Biquad corner `w = 2πf/sr`; loops **< unity** (`kMaxFeedback = 0.9`
+  (:162) — safe because the taps sum on the wet output, see the tap
+  law; allpass ≤ 0.98, gentle tone cascade).
 - `Params` **positional aggregate** + ChainBlock mirror.
 - Unity tape soft-clip `tanh(1.5t)/1.5` (mode 12 keeps its own
   asymmetric chrome knee +1.0/−0.8).
@@ -94,5 +108,5 @@ Finite` (studio_delay_tests.cpp:153). Fences:
 
 ## Tests
 
-**60 TESTs** in `test/src/studio_delay_tests.cpp` (plus the audit probe's
+**61 TESTs** in `test/src/studio_delay_tests.cpp` (plus the audit probe's
 own benches, BENCHMARK tier).

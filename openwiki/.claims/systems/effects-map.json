@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:82546285545b9509720984a6bf795dcfee5e565ef177c84cffd064c7c6212254",
+  "pageVersion": "sha256:fe4c4e89f4fc358a1d05785145869cb5400490ed764f0c617d06c6442424fc96",
   "claims": [
     {
       "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
@@ -50,15 +50,15 @@
     },
     {
       "id": "claim_4447e13a3533438bb42e074ef0217bf2",
-      "statement": "Reverb family: StudioReverb (studioreverb/) and RackReverb (rackreverb/) map to their own pages; Reverb, RetroReverb, SpringReverb, and OceanReverb (reverb/, retroreverb/, springreverb/, oceanreverb/) map to the reverb-families page; Convolution (conv/) maps to ir-convolution.",
+      "statement": "Reverb family: StudioReverb (studioreverb/) and RackReverb (rackreverb/) map to their own pages; Reverb, RetroReverb, and OceanReverb (reverb/, retroreverb/, oceanreverb/) map to the reverb-families page; SpringReverb (springreverb/) maps to its own dedicated page (spring-reverb.md — the 4-mode selector, Classic 964db018 bit-identity gate, Tape real-tank window, and Lush tank, added 2026-12-12); Convolution (conv/) maps to ir-convolution.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
-          "resource": "repo://plugin/include/effects/studioreverb/StudioReverb.h",
-          "version": "repo-file-v1:sha256:68b8eb891488834ed6d4bd2a17c3bfd965a202ed17e95af998d5d9cc9239abfc"
+          "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
+          "version": "repo-file-v1:sha256:08f47bea84821a6672ff419e6d1ca73db263c04afe13e2ed9b0159da46f71d4a"
         }
       ]
     },
@@ -72,7 +72,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
         }
       ]
     },
@@ -82,7 +82,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:769673a12274b811487e834f92950308cbf5ea55cc7c750f18a3847760c6cc93"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
           "resource": "repo://plugin/include/effects/imperator/Imperator.h",
@@ -100,11 +100,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:c2c235127bdb7ca2ae7e9429f31d2e37c92857ed9fc447a7e2b68ac0975c12f4"
+          "version": "repo-file-v1:sha256:6f8a8177479999e80dbd7f4e013207089ef547fac1263fb513727f5d08bb3982"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:00aaea9ac20100028f23a14d95e7f0a9f60c2cd1a1d8f8aee2ce93e9f2a2993f"
+          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
         }
       ]
     },
@@ -125,6 +125,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-09T22:11:11.926Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

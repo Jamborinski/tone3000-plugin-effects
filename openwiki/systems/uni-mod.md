@@ -5,10 +5,14 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-e4365ca02a1b8951032d1dbc
     resource: repo://plugin/include/effects/unimod/UniMod.h
+  - id: openwiki-source-2901ea56ec500847a7febc71
+    resource: repo://plugin/ui/core/AudioIcons.h
+  - id: openwiki-source-b32de023cc88008ae01fd3d9
+    resource: repo://plugin/ui/views/gallery/AddTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-55bd89f0f26c0e7600b5552b

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:74a9cdf7d61f676d295a6d4ab4363c0ed0dbd7df04b7d4eb60d1f8a30e7c3c5a",
+  "pageVersion": "sha256:426b16f6a22b14640ae35f6c3b2bdcf225dc20964740968dba56e239091d8ded",
   "claims": [
     {
       "id": "claim_db029890e38c4c518dca7a6c3f1574e1",
-      "statement": "RackDelay: 3 taps (T1/T2/T3), an 18-knob 2×9 strip layout plus a 6-button mode line (24k/Vint/T1/T2/T3/2x); defaults Time 2 = 513 ms under the base law lround(10+1490·p) with T1 270/T2 513/T3 743 ms, Fb 30%, Depth 5%; 71 TESTs in test/src/rack_delay_tests.cpp.",
+      "statement": "RackDelay: 3 taps (T1/T2/T3), an 18-knob 2×9 strip layout plus a 6-button mode line (24k/Vint/T1/T2/T3/2x); defaults Time 2 = 513 ms under the base law lround(10+1490·p) (RackDelay.h:73 comment, delayMs2_ = 513 at :158) with T1 270/T2 513/T3 743 ms, Fb 30%, Depth 5%; 44 TESTs in test/src/rack_delay_tests.cpp, all RackDelayTest — after the 2026-12-12 wave-3 suite split the TapeEcho family moved to test/src/tape_echo_tests.cpp and the JuneChorus families to test/src/junechorus_tests.cpp (24 TESTs there).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:4ad0c33a1b26fbcf1da06b4e66b10aed7cbe8912a32c2f607fbb7de3e75d133d"
+          "version": "repo-file-v1:sha256:2c26f4506fb225fe0258a8a914355a6fe630f59a33b73fe2dbfa2b0796125aaf"
         }
       ]
     },
@@ -43,6 +43,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

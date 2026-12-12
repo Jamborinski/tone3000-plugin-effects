@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:725fb4e4771cf9c88026dd4f4afcace69b7847ba02b8770110cb8c16da633a97",
+  "pageVersion": "sha256:6257301153913f38181d92cd5152d09e710df86ccc9518d62c43dfcd0f39a0d1",
   "claims": [
     {
       "id": "claim_daf784a9604a492d8814dda0990de0df",
@@ -8,21 +8,21 @@
       "evidence": [
         {
           "resource": "repo://CMakeLists.txt",
-          "version": "repo-file-v1:sha256:389c0c358ad3f396fec1703201d3399a5123b3fa09f88208edad655a197bf753"
+          "version": "repo-file-v1:sha256:33b8936da86d0734f7a453fcac262541a5ba9001d5a1d0b1a490f1da641a4c41"
         },
         {
           "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+          "version": "repo-file-v1:sha256:0350e81594143ea49b2418b241aa6239d6db01f16f6f9edc21d0767a3db39f96"
         }
       ]
     },
     {
       "id": "claim_ee6437af598f48d5a38a5a4f6775d994",
-      "statement": "win-standalone.sh hardcodes --parallel $(nproc), which on a 32-core box violates the machine's -j12 cap — run it under taskset -c 0-11 wrapped in timeout; incremental rebuilds for small TU changes land at ~18 s; the exe ships unsigned (T3K_SIGN off) so SmartScreen warns (expected), with signing vars T3K_SIGN* in .env.example using machine-local keys.",
+      "statement": "win-standalone.sh caps build parallelism at 12 by default (PAR=${T3K_BUILD_PARALLEL:-$(nproc)} then [ \"$PAR\" -gt 12 ] && PAR=12; commit 410b479c, 2026-12-08) — before that fix it hardcoded bare $(nproc), violating the machine's -j12 OOM cap, so the taskset -c 0-11 wrapper is no longer needed for the cap (keep the timeout wrap). Incremental rebuilds for small TU changes land at ~18 s; a ccache-warm standalone rebuild measured 1 m 11 s on 2026-12-12. The exe ships unsigned (T3K_SIGN off) so SmartScreen warns (expected), with signing vars T3K_SIGN* in .env.example using machine-local keys.",
       "evidence": [
         {
           "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+          "version": "repo-file-v1:sha256:0350e81594143ea49b2418b241aa6239d6db01f16f6f9edc21d0767a3db39f96"
         }
       ]
     },
@@ -32,7 +32,7 @@
       "evidence": [
         {
           "resource": "repo://dist-win/.http8799.pid",
-          "version": "repo-file-v1:sha256:75a4389cf83a1253a64fa49cd896e17520dd0163f7b982507ca32678baabecef"
+          "version": "repo-file-v1:sha256:da58acb56eb21e0360f4e6d515e1c880b917abd76a5374280930a8f90798f989"
         }
       ]
     },
@@ -42,7 +42,7 @@
       "evidence": [
         {
           "resource": "repo://dist-win/.http8799.pid",
-          "version": "repo-file-v1:sha256:75a4389cf83a1253a64fa49cd896e17520dd0163f7b982507ca32678baabecef"
+          "version": "repo-file-v1:sha256:da58acb56eb21e0360f4e6d515e1c880b917abd76a5374280930a8f90798f989"
         }
       ]
     },
@@ -52,13 +52,13 @@
       "evidence": [
         {
           "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+          "version": "repo-file-v1:sha256:0350e81594143ea49b2418b241aa6239d6db01f16f6f9edc21d0767a3db39f96"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c077657c82eb2f2f85b349445e821e841fb7a92041d1bb29ed77cfa50a66a0ef",
+  "pageVersion": "sha256:83d12cc414c7a2adb8bab3a3526a41528a1533a9be33c2db25a6fda67b910a0a",
   "claims": [
     {
       "id": "claim_3552cec948db4f9fa0726fa4865b4db8",
@@ -8,11 +8,11 @@
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+          "version": "repo-file-v1:sha256:d85d43b5ac771a360d62f83f9532591ec8c6f4f5a8dc9f61321d069d0041e29c"
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
+          "version": "repo-file-v1:sha256:da0475c46d957659c905616ec94eeace40a9402800a1b1dfc29a1f8651e384c4"
         }
       ]
     },
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+          "version": "repo-file-v1:sha256:d85d43b5ac771a360d62f83f9532591ec8c6f4f5a8dc9f61321d069d0041e29c"
         }
       ]
     },
@@ -32,7 +32,7 @@
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+          "version": "repo-file-v1:sha256:d85d43b5ac771a360d62f83f9532591ec8c6f4f5a8dc9f61321d069d0041e29c"
         },
         {
           "resource": "repo://test/src/studio_delay_audit_probe.cpp",
@@ -46,7 +46,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:2495994b4b2eca192b6678bd5653f95c5da3a226d27d6807956df6506642f1c6"
+          "version": "repo-file-v1:sha256:da0475c46d957659c905616ec94eeace40a9402800a1b1dfc29a1f8651e384c4"
         }
       ]
     },
@@ -60,7 +60,7 @@
         },
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:003a7b9414fc1e0a1500350066b8483fe15ac13755c956876aaa71851d8c625f"
+          "version": "repo-file-v1:sha256:d85d43b5ac771a360d62f83f9532591ec8c6f4f5a8dc9f61321d069d0041e29c"
         }
       ]
     },
@@ -77,6 +77,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

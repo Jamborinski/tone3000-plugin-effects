@@ -5,7 +5,7 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-07T04:14:01.544Z
+    at: 2026-12-12T19:16:20.376Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -15,6 +15,8 @@ sources:
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
+  - id: openwiki-source-b1ce19049c4177b4bbd6b633
+    resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
 ---
 
 # Stereo width & lanes

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2a3ff51a415a950264c20c6a4a7fe24a75a9769a78546590d27e3ed45c68f3d9",
+  "pageVersion": "sha256:9003dda21a00d4e64f31f208b6291e5f8993d81e907b6c391c2fa9f12bf1177a",
   "claims": [
     {
       "id": "claim_3377d9c3e2884dfb93fc76b1a87c7ea2",
@@ -12,7 +12,7 @@
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
+          "version": "repo-file-v1:sha256:9b5ebc959d41b267376c5c9a4899f323032a3e383d7486c0c67c05305e5a5302"
         }
       ]
     },
@@ -56,7 +56,7 @@
         },
         {
           "resource": "repo://script/win-standalone.sh",
-          "version": "repo-file-v1:sha256:11dc1514329a78924f98e9aaa7aa31007388d3e28fc2a9574e6b651cd3de6806"
+          "version": "repo-file-v1:sha256:0350e81594143ea49b2418b241aa6239d6db01f16f6f9edc21d0767a3db39f96"
         }
       ]
     },
@@ -77,6 +77,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }

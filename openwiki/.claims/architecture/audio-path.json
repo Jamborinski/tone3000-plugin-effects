@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:97ad13712ec30fb5825ad2f053da7b26f26a990b718d5de66328ae313ca95c93",
+  "pageVersion": "sha256:616a5ed066bd85050630b4ec554197f60e5d22acdc9f837b79c13eb29ddf0113",
   "claims": [
     {
       "id": "claim_180d5e60bce344faa542719097888dfa",
-      "statement": "The chain runs in a 48 kHz chain domain: kChainBaseSampleRate = 48000.0 in ChainDomain.h; the effective chain rate is that times the current oversampling factor (TONE3000Processor::chainSampleRate); the host sample rate is re-sampled at the chain boundary with Lanczos-12. The chain is a left/right lane of ChainBlocks of four kinds — Nam, IR, Insert, Effect — each with a ChainSide.",
+      "statement": "The chain runs in a 48 kHz chain domain: kChainBaseSampleRate = 48000.0 in ChainDomain.h; the effective chain rate is that base times the current oversampling factor (TONE3000Processor::chainSampleRate); the host sample rate is re-sampled at the chain boundary by a stereo Lanczos filter of size 12 (dsp::ResamplingContainer<float, 2, 12>, instantiated only when the host rate differs from 48 kHz). Each lane is a left/right sequence of ChainBlocks of five kinds — NAM, NAM_AMP, IR, INSERT, EFFECT (the ChainBlockType enum) — each tagged with a ChainSide; isNamLikeBlock treats NAM and NAM_AMP as one engine class wherever the model itself is the target.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
           "resource": "repo://plugin/include/ChainDomain.h",
@@ -16,7 +16,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
+          "version": "repo-file-v1:sha256:113883bd250ff4ea47d6fb887cd6254304eadfe8ffb93d337840300ffca7e9a6"
         }
       ]
     },
@@ -26,7 +26,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/Processor.h",
-          "version": "repo-file-v1:sha256:a0824ec2694331d2a9faf1eb4d3233e12e1cce2be825119da209a91ceb8e943f"
+          "version": "repo-file-v1:sha256:37e76bc7cd55819215dbd39ad541ff87cbd3eb1fa9fc187c47ea7a224f16a2f4"
         }
       ]
     },
@@ -50,7 +50,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
           "resource": "repo://plugin/include/effects/compressor/Compressor.h",
@@ -58,7 +58,7 @@
         },
         {
           "resource": "repo://plugin/ui/NativeUi.cmake",
-          "version": "repo-file-v1:sha256:bf4b52cfa8d53335adfee39b593b64b3dbb511f7e84f67754dfa2c582c5f9698"
+          "version": "repo-file-v1:sha256:9b5ebc959d41b267376c5c9a4899f323032a3e383d7486c0c67c05305e5a5302"
         }
       ]
     },
@@ -72,7 +72,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:32aa0752cb98c55399fa14a5140968e7eb05fd36b342c0b25ccdd2169b136486"
+          "version": "repo-file-v1:sha256:9797d652acfc6011d70b8ee25bef1cfafb4492ef420b9bfc34792874234eefb1"
         }
       ]
     },
@@ -92,17 +92,17 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fa83a61956beeb78e55b25fc1f1618d5c32540548d80cd1cbfa46385ed3dd90b"
+          "version": "repo-file-v1:sha256:ccdba2b54123df5ba89368299c8192241fd4ce31802a70877d19b35dbc1c4058"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:79fef33464c217468b6632e8e227da6858a420eb3bc8942a64a0d575c9ee289d"
+          "version": "repo-file-v1:sha256:113883bd250ff4ea47d6fb887cd6254304eadfe8ffb93d337840300ffca7e9a6"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-07T04:14:01.544Z"
+    "at": "2026-12-12T19:16:20.376Z"
   }
 }
