@@ -95,8 +95,9 @@ never reorders. Every kind has an engine directory under
 |---|---|---|
 | StudioReverb | `studioreverb/` | [studio-reverb](studio-reverb.md) |
 | RackReverb | `rackreverb/` | [rack-reverb](rack-reverb.md) |
-| Reverb / RetroReverb / OceanReverb | `reverb/`, `retroreverb/`, `oceanreverb/` | [reverb-families](reverb-families.md) |
+| Reverb / RetroReverb | `reverb/`, `retroreverb/` | [reverb-families](reverb-families.md) |
 | SpringReverb | `springreverb/` | [spring-reverb](spring-reverb.md) |
+| OceanReverb | `oceanreverb/` | [ocean-reverb](ocean-reverb.md) |
 | Convolution | `conv/` | [ir-convolution](ir-convolution.md) |
 
 ## Drive family

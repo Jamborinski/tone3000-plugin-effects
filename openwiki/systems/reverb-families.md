@@ -1,7 +1,7 @@
 ---
 type: "Reference"
 title: "Spring, Ocean & Retro reverb families"
-description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the FDN per-sample write law, the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract)."
+description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page."
 tags: [reverb, retroreverb, springreverb, oceanreverb, dsp, laws]
 openwiki_generated: true
 generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
@@ -39,13 +39,23 @@ The remaining reverb kinds beyond the Rack ReVerb's 21 modes:
 **SpringReverb**, **OceanReverb**, and **RetroReverb** (6 base + 22 XL
 programs) — each with its own load-bearing law.
 
-## OceanReverb — the FDN write law
+## OceanReverb
 
-FDN line delays are written **EVERY sample**:
-`fdnLines[i].baseDelay = base[i]*curSize`. Leaving `baseDelay` at 0
-collapses the lines to ~1 sample and **kills the Size knob** — pinned by
-the `SizeChangesResponse` guard. Any future FDN work must keep the
-per-sample base-delay assignment.
+OceanReverb is now a **standalone 16-line orthonormal Sylvester-Hadamard
+FDN wash** with a single engine law (no mode axis — the mode-split audit
+was declined; the preset bar carries the 5 factory characters). The
+audit-wave house laws (48 kHz scaling, loop-gain cap 0.9995, M/S width
+landmark, bloom decorrelation, NaN recovery, same-rate re-prepare), the
+per-sample FDN baseDelay write law, the bed-measured squared damping law,
+the Deep Blue 40 probe provenance, and the UI/CPU contracts live on the
+dedicated [ocean-reverb](ocean-reverb.md) page.
+
+Budget note (kept): the Ocean CPU caps are `kOceanReverbCeilingUs = 250`
+avg / `kOceanReverbSpikeUs = 1100` max per block
+(reverb_ceiling_p0_tests.cpp:595-596; worst-case config size=1 /
+feedback=1 / damping=0, measured 61.4 µs warm avg), enforced at
+BENCHMARK tier (`script/test-dsp.sh:122-126`). Test contract: 20
+`OceanReverbTest` TESTs + the default-tier character probe.
 
 ## Program names: internal OK, vendor not
 
