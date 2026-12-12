@@ -470,6 +470,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   const double startWaveShape = block->waveShape;
   const double startVolume = block->volume;
   const double startSpringSize = block->springSize;
+  const double startOceanSize = block->oceanSize;
 
   landToneBlock(std::move(block), side, index);
   // Plate (the default reverb mode) lands on the mode's neutral dials — the
@@ -504,6 +505,12 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // first knob touch (the fresh-block ModRate warble report).
   if (kind == EffectKind::SpringReverb)
     setBlockParam(newId, "springSize", startSpringSize);
+  // Ocean Reverb: same post-splice re-arm (pushing one knob pushes the whole
+  // block state into the engine via updateBlockParam's setParams). Benign
+  // today only because the NSDMI defaults == the row defaults; the re-arm
+  // keeps the documented fresh-block law for Ocean too.
+  if (kind == EffectKind::OceanReverb)
+    setBlockParam(newId, "oceanSize", startOceanSize);
   DBG("Added effect block " << newId << " (" << effectKindToString(kind) << " on " << side
                             << " @ " << index << ")");
   return newId;

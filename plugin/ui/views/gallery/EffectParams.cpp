@@ -642,7 +642,10 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::oceanModRate},
         {&scales::fraction01(), "oceanModDepth", "ModDepth", b.oceanModDepth,
          help::Key::oceanModDepth},
-        {&scales::fraction01(), "oceanSpread", "Spread", b.oceanSpread,
+        // Wave A: oceanSpread IS the M/S width control -- labelled "Width"
+        // (the springWidth precedent); the persisted id stays "oceanSpread"
+        // (display-only rename, PresetStore's values-never-touched law).
+        {&scales::fraction01(), "oceanSpread", "Width", b.oceanSpread,
          help::Key::oceanSpread},
         {&scales::fraction01(), "oceanBloom", "Bloom", b.oceanBloom,
          help::Key::oceanBloom},

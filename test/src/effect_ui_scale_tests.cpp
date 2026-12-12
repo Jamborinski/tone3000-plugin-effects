@@ -26,7 +26,10 @@
 //      position at every detent -- the permanent Heads snap-back guard.
 #include "gtest/gtest.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <vector>
 
 #include "Delay.h"
 #include "Tremolo.h"
@@ -567,6 +570,107 @@ TEST(ChainRoundTrip, OceanKnobsWrittenViaUiScaleSurviveResync) {
       EXPECT_TRUE(near(knobFromStored(scales::fraction01(), back), pos))
           << k << " pos=" << pos;
     }
+}
+
+// --- ocean factory-seed render helpers (shapes local to this file, from the
+// ocean test file; OceanReverb has no RNG, so renders are deterministic and
+// need no reseed) ----------------------------------------------------------
+
+constexpr double kOceanFs = 48000.0;
+constexpr int kOceanBlock = 4096;
+
+// A decaying noise burst (a "pluck") followed by `tailLen` samples of
+// silence -- the FDN wash lives in the tail.
+std::vector<float> oceanBurstThenSilence(float amp, int burstLen, int tailLen) {
+  std::vector<float> v;
+  v.reserve(static_cast<size_t>(burstLen + tailLen));
+  uint32_t seed = 0x87654321u;
+  for (int i = 0; i < burstLen; ++i) {
+    seed = seed * 1664525u + 1013904223u;
+    const float n = static_cast<float>(static_cast<int32_t>(seed) >> 8) / 8388608.0f;
+    const float env = 1.0f - static_cast<float>(i) / static_cast<float>(burstLen);
+    v.push_back(amp * n * env);
+  }
+  for (int i = 0; i < tailLen; ++i)
+    v.push_back(0.0f);
+  return v;
+}
+
+// Render `in` (mono, mirrored to both channels) through the engine in
+// kOceanBlock-sized blocks, returning channel 0 in order (the engine
+// replaces the buffer with the wet FDN sum).
+std::vector<float> renderOcean(OceanReverb& d, const std::vector<float>& in) {
+  juce::AudioBuffer<float> buf(2, kOceanBlock);
+  std::vector<float> out;
+  out.reserve(in.size());
+  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kOceanBlock)) {
+    const int n = static_cast<int>(std::min<size_t>(kOceanBlock, in.size() - off));
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < n; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+float oceanPeak(const std::vector<float>& v, int from = 0) {
+  float p = 0.0f;
+  for (size_t i = static_cast<size_t>(from); i < v.size(); ++i)
+    p = std::max(p, std::abs(v[i]));
+  return p;
+}
+
+// The 5 factory ocean presets (NodeView.cpp's presetFactoryTable oceanReverb
+// branch -- the rows are duplicated here; the table is static UI code with no
+// test seam). Ocean has NO mode axis: each seed is the ten 0..1 params only.
+// Applied through the exact struct the UI's apply path produces
+// (ChainBlock::oceanReverbParams()), each seed must reach the engine -- the
+// wave-A semantics pair (spread = M/S width landmark, bloom = parity
+// decorrelation) included -- and render a finite, audible wash.
+TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
+  struct Seed {
+    const char* name;
+    double size, feedback, damping, loCut, preDiffuse, tankDiffuse;
+    double modRate, modDepth, spread, bloom;
+  };
+  const Seed seeds[] = {
+      {"Bright Wash", 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
+      {"Console Bed", 0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
+      {"Lush Bloom",  0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
+      {"Mid Plate",   0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
+      {"Deep Sea",    0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
+  };
+  for (const auto& s : seeds) {
+    SCOPED_TRACE(s.name);
+    ChainBlock blk(std::string(s.name), ChainBlockType::EFFECT);
+    blk.oceanSize = s.size;
+    blk.oceanFeedback = s.feedback;
+    blk.oceanDamping = s.damping;
+    blk.oceanLoCut = s.loCut;
+    blk.oceanPreDiffuse = s.preDiffuse;
+    blk.oceanTankDiffuse = s.tankDiffuse;
+    blk.oceanModRate = s.modRate;
+    blk.oceanModDepth = s.modDepth;
+    blk.oceanSpread = s.spread;
+    blk.oceanBloom = s.bloom;
+    blk.oceanReverb.prepare(kOceanFs);
+    blk.oceanReverb.setParams(blk.oceanReverbParams());
+    // The wave-A semantics pair must reach the engine verbatim.
+    EXPECT_NEAR(blk.oceanReverb.params().spread, s.spread, 1e-12)
+        << "the seed's width did not reach the engine";
+    EXPECT_NEAR(blk.oceanReverb.params().bloom, s.bloom, 1e-12)
+        << "the seed's decorrelation did not reach the engine";
+    const std::vector<float> out =
+        renderOcean(blk.oceanReverb, oceanBurstThenSilence(0.9f, 1024, 8192));
+    for (float v : out)
+      EXPECT_TRUE(std::isfinite(v)) << "the seed render must stay finite";
+    EXPECT_GT(oceanPeak(out, 1024), 1e-3f) << "the seed must render an audible tail";
+  }
 }
 
 // FET Compressor's nine 0..1 knobs must round-trip through the UI scale

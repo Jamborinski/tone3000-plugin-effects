@@ -256,6 +256,8 @@ std::vector<Shot> shots() {
        noKernel, false},
       {"springReverb", gallery::kTileSize, "spring reverb defaults",
        [] { return effectItem("springReverb"); }, noKernel, false},
+      {"oceanReverb", gallery::kTileSize, "ocean reverb defaults",
+       [] { return effectItem("oceanReverb"); }, noKernel, false},
       {"bbdDelay", gallery::kTileSize, "BBD delay defaults",
        [] { return effectItem("bbdDelay"); }, noKernel, false},
       {"studioDelay", gallery::kTileSize, "Studio Delay defaults (Digital, taps off)",

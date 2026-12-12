@@ -5619,6 +5619,55 @@ struct GalleryViewTests : juce::UnitTest {
              "the NAM Amp strip lost its voicing toggle after switching away and back");
     }
     {
+      beginTest("the oceanReverb strip shows the static Ocean Reverb mode line (no mode menu) and the preset bar");
+      // Ocean has NO mode axis (the mode-split audit was rejected): the mode
+      // line must be the static kind label -- never the generic "Tone"
+      // fallback -- its tooltip must NOT promise a mode menu (openModeMenu
+      // silently no-ops for a kind with no modeTable entry), and the preset
+      // bar must be visible (it carries the 5 factory ocean characters).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string ocId = svc.chain.addEffect("oceanReverb", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!ocId.empty(), "oceanReverb addEffect returned no id");
+      if (ocId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* ocCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Ocean Reverb")) ocCell = ch;
+      expect(ocCell != nullptr, "no Ocean Reverb cell in the node grid");
+      if (ocCell == nullptr) return;
+      drive::click(live.root(), *ocCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      // Collect the strip's mode-line and preset-bar buttons (the echoBoost
+      // walk pattern; the strip name is a Label, so the "Ocean Reverb"
+      // button text is unique to the mode button).
+      juce::TextButton* modeB = nullptr;
+      juce::TextButton* presetB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
+            if (tb->getButtonText() == "Ocean Reverb") modeB = tb;
+            else if (tb->getButtonText() == "Presets") presetB = tb;
+          }
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(modeB != nullptr,
+             "the oceanReverb strip must show the static Ocean Reverb mode line");
+      expect(presetB != nullptr && presetB->isVisible(),
+             "the oceanReverb strip must show the preset bar (the 5 factory characters)");
+      if (modeB != nullptr)
+        expect(!modeB->getHelpText().startsWith("Click to open the mode menu"),
+               "the mode-line tooltip must not promise a mode menu ocean does not have, got: "
+                   + modeB->getHelpText());
+    }
+    {
       beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");
       // The permutation contract: the strip displays Open|Soft|Hard while the
       // engine stores Hard=0 / Open=1 (default) / Soft=2 -- display cell 0
