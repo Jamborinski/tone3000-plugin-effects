@@ -18,9 +18,20 @@ double sizeScaleFromNorm(double n) {
 // in setParams -- the dial shape itself is untouched (the musical retune of
 // the dial law is the NEXT wave's job).
 double feedbackFromNorm(double n) { return n * 1.2; }
-// 0..1 -> LP cutoff 20000..200 Hz (log); 0 = bright, 1 = dark.
+// 0..1 -> LP cutoff 20000..200 Hz (log); 0 = bright, 1 = dark. CHARACTER
+// PASS (2026-12-12, measured): the exponent is SQUARED (n*n) so the dial
+// keeps the bright half of its range bright and concentrates the darkness at
+// the top. Justification (test/src/ocean_reverb_character_probe.cpp vs the
+// 0.0 Deep Blue 40 bed family): the linear-log law put the default dial 0.3
+// at ~5 kHz, and the cascaded two-pole LP compounds over ~12 loop passes/s,
+// leaving the default tail 10 dB down at 2 kHz / 13 dB at 12 kHz vs the
+// beds' dark-but-full shape (beds: flat to ~2 kHz, only -6..-16 by 12 kHz).
+// n*n maps the default 0.3 to old-dial 0.09 (~13 kHz), whose measured band
+// shape matches the beds; endpoints are untouched (0 -> 20 kHz, 1 -> 200 Hz).
+// The stored 0..1 contract is unchanged (law-only edit, no renumbering).
 double lpHzFromNorm(double n) {
-  return 20000.0 * std::pow(200.0 / 20000.0, juce::jlimit(0.0, 1.0, n));
+  const double x = juce::jlimit(0.0, 1.0, n);
+  return 20000.0 * std::pow(200.0 / 20000.0, x * x);
 }
 // 0..1 -> HP cutoff 20..2000 Hz (log).
 double hpHzFromNorm(double n) {

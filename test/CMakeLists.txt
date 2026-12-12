@@ -75,6 +75,7 @@ target_sources(DspTests PRIVATE
     src/spring_reverb_effect_tests.cpp
     src/spring_reverb_bx15_probe.cpp
     src/ocean_reverb_effect_tests.cpp
+    src/ocean_reverb_character_probe.cpp
     src/fet_compressor_effect_tests.cpp
     src/spring_conv_compare.cpp
     src/spring_ir_test.cpp
