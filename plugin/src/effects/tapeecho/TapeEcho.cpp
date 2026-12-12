@@ -130,7 +130,15 @@ void TapeEcho::setParams(const Params& in) {
 
   // --- Echo-return tone (echo path only) ---
   hpfCoef_ = static_cast<float>(poleCoef(30.0 + 500.0 * p.bass, sr));
-  lpfCoef_ = static_cast<float>(poleCoef(3000.0 + 40000.0 * p.treble, sr));
+  // The treble corner spans 3 kHz -> 0.22*sr: sample-rate aware and FULLY
+  // reachable. poleCoef clamps its input to 0.24*sr, and the old fixed span
+  // (3000 + 40000*treble) rode past that clamp from treble ~0.19/0.21/0.50 at
+  // 44.1/48/96 kHz -- the top ~79% of the knob was bit-dead. 0.22*sr stays
+  // strictly below the clamp at every supported rate, so every knob step
+  // moves the pole (the tape treble law is the intended change; the default
+  // 0.5 lands at 0.11*sr, not the clamp).
+  lpfCoef_ = static_cast<float>(
+      poleCoef(3000.0 + std::max(0.0, 0.22 * sr - 3000.0) * p.treble, sr));
 
   // --- Levels + constant-power balance pans ---
   echoLevelGain_ = static_cast<float>(p.echoLevel);

@@ -386,11 +386,13 @@ inline void SpringReverb::LushTank::process(float inL, float inR,
   const float in1 = inR * static_cast<float>(kTankInputGain);
   lines[0].pushSample(0, in0 + g * (dampMem[0] - halfS));
   lines[1].pushSample(0, in1 + g * (dampMem[1] - halfS));
-  lines[2].pushSample(0, in1 + g * (dampMem[2] - halfS));
-  lines[3].pushSample(0, in0 + g * (dampMem[3] - halfS));
+  lines[2].pushSample(0, in0 + g * (dampMem[2] - halfS));
+  lines[3].pushSample(0, in1 + g * (dampMem[3] - halfS));
   // Decode: the L-fed pair (0, 2) on L, the R-fed pair (1, 3) on R -- the
   // feedback matrix has already mixed them, so the decode keeps the input
-  // image while the tail is fully interwoven.
+  // image while the tail is fully interwoven. (The pushes above MUST feed
+  // lines 0/2 from in0 and 1/3 from in1 or the decode crosses the image:
+  // first-pass L content landed in the R decode line and vice versa.)
   outL = static_cast<float>(kTankOutTrim) * 0.5f * (d0 + d2);
   outR = static_cast<float>(kTankOutTrim) * 0.5f * (d1 + d3);
 }

@@ -104,6 +104,18 @@ inline juce::ValueTree makeNamBlockTree(const juce::String& blockId, int toneId,
   return block;
 }
 
+// A NAM_AMP block tree in plugin-state shape: the SAME engine bytes and
+// cache-first loading as makeNamBlockTree (the tone format stays "nam" --
+// NAM_AMP wraps the identical namEngine), but the block type is "namamp"
+// (ChainBlock.h's isNamLikeBlock treats NAM and NAM_AMP as one engine class;
+// the loader keeps the NAM_AMP identity on a nam-model load).
+inline juce::ValueTree makeNamAmpBlockTree(const juce::String& blockId, int toneId, int modelId,
+                                           const char* fileName = "a2-amp-test.nam") {
+  juce::ValueTree block = makeNamBlockTree(blockId, toneId, modelId, fileName);
+  block.setProperty("type", "namamp", nullptr);
+  return block;
+}
+
 // The { name, data } file entries loadLocalTone takes (the UI ships dropped
 // files this way): one entry per file, base64 payload.
 inline juce::String base64Of(const juce::File& file) {

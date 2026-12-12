@@ -177,10 +177,11 @@ void BbdChorus::process(juce::AudioBuffer<float>& buffer) {
         clarityLpf_[c][1].processSamples(d, n);
     }
 
-    // Width: the M/S side-gain on the WET (matches JuneChorus exactly —
-    // g = 2.0*width: 0 = mono collapse, 0.5 = unity side (bit-identical to the
-    // pre-width path), 1 = extended). The DRY is untouched (the block Mix
-    // blends this wet against the dry copy). Mono lane: no side to scale.
+    // Width: the M/S side-gain on the WET (the M/S law itself — JuneChorus
+    // cited it until its width went inert under the mono-lane law;
+    // g = 2.0*width: 0 = mono collapse, 0.5 = unity side (bit-identical to
+    // the pre-width path), 1 = extended). The DRY is untouched (the block
+    // Mix blends this wet against the dry copy). Mono lane: no side to scale.
     if (numCh == 2) {
         const float g = 2.0f * (float)juce::jlimit(0.0, 1.0, params_.width);
         float* L = buffer.getWritePointer(0);

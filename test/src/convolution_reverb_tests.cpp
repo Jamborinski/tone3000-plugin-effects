@@ -1966,6 +1966,14 @@ juce::AudioBuffer<float> ExportAsymIr(int n) {
   }
   return ir;
 }
+
+// A MONO IR with the same decaying shape (the mono export branch).
+juce::AudioBuffer<float> ExportMonoIr(int n) {
+  juce::AudioBuffer<float> ir(1, n);
+  for (int i = 0; i < n; ++i)
+    ir.setSample(0, i, std::exp(-0.01f * i));
+  return ir;
+}
 }  // namespace
 
 // No IR: empty buffer + a set error (the tile/strip guard mirrors this).
@@ -2054,6 +2062,35 @@ TEST(ConvolutionExport, PreIsLeadingSilence) {
     EXPECT_EQ(ir.getSample(1, i), 0.0f);
   }
   EXPECT_GT(ir.getSample(0, preN), 0.0f) << "the onset must land exactly at preN";
+}
+
+// Fix-4 regression: the MONO branch bakes pre-delay as leading silence too
+// (it used to return pre-delay-less, breaking the re-import contract for
+// mono IRs with preMs > 0 while the stereo path above baked it).
+TEST(ConvolutionExport, MonoPreIsLeadingSilence) {
+  ConvolutionReverb fx;
+  fx.prepare(48000.0);
+  const int n = 2000;
+  ASSERT_TRUE(fx.loadBuffer(ExportMonoIr(n), 48000.0));
+  ConvolutionReverb::Params p;
+  p.preMs = 40.0;
+  fx.setParams(p);
+  PumpSettle(fx);
+  juce::String err;
+  const auto ir = fx.exportKernel(48000.0, &err);
+  ASSERT_TRUE(err.isEmpty());
+  const int preN = 40 * 48000 / 1000;  // 1920 samples
+  EXPECT_EQ(ir.getNumChannels(), 2);
+  EXPECT_EQ(ir.getNumSamples(), n + preN) << "pre adds preN leading samples (mono IR)";
+  for (int ch = 0; ch < 2; ++ch) {
+    for (int i = 0; i < preN; ++i)
+      EXPECT_EQ(ir.getSample(ch, i), 0.0f)
+          << "ch " << ch << " sample " << i << " must be pre-delay silence";
+    // The Haas-spread kernel content starts exactly at the pre-delay offset
+    // (sample preN is the undelayed head: v, side = 0 there).
+    EXPECT_GT(std::abs(ir.getSample(ch, preN)), 1e-6f)
+        << "ch " << ch << " onset must land exactly at preN";
+  }
 }
 
 // Gain bakes as a multiplicative scale: +6 dB doubles every sample.

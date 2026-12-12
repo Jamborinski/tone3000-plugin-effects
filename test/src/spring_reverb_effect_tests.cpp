@@ -1366,6 +1366,81 @@ TEST(SpringReverbTest, LushTankIsAudibleUnderSpring) {
     EXPECT_TRUE(std::isfinite(s)) << "the Lush render must stay finite";
 }
 
+// Fix-6 regression: the tank's push sources must feed the L-fed pair
+// (lines 0, 2) from L and the R-fed pair (lines 1, 3) from R, matching the
+// decode (outL = d0+d2, outR = d1+d3) -- lines 2/3 used to be crossed, which
+// collapsed the first-pass stereo image toward mono. With an L-ONLY burst the
+// tank contribution (Lush - Standard; the spring law is shared bit-for-bit
+// across modes) must be:
+//   (a) audible on L in the first lap (97-127 ms: line 0, L-fed);
+//   (b) EXACTLY zero on R until the Hadamard feedback can bleed across --
+//       the first nonzero R-fed reads are line 1 at 224 ms (97+127) and
+//       line 3 at 308 ms (97+211), so 127-224 ms is bit-zero. Pre-fix the
+//       crossed line 3 was L-fed and put a DIRECT L first lap (211 ms) on
+//       R, making this window nonzero.
+TEST(SpringReverbTest, LushTankPreservesInputImage) {
+  // L-only burst: ch0 = the pluck, ch1 = silence.
+  const std::vector<float> burst = burstThenSilence(0.9f, 1024, 16384);
+  const size_t total = burst.size();
+
+  auto renderStereoMode = [&](int mode) {
+    SpringReverb fx;
+    fx.prepare(kFs);
+    fx.reseedSprings(0x5EED1234u);
+    SpringReverb::Params p;
+    p.size = 0.55;
+    p.resonance = 0.35;
+    p.damping = 0.5;
+    p.modRate = 0.0;
+    p.mode = mode;
+    fx.setParams(p);
+    std::vector<float> outL, outR;
+    outL.reserve(total);
+    outR.reserve(total);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    for (size_t off = 0; off < total; off += static_cast<size_t>(kBlock)) {
+      const int n = static_cast<int>(std::min<size_t>(kBlock, total - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        buf.setSample(0, i, burst[off + static_cast<size_t>(i)]);
+        buf.setSample(1, i, 0.0f);
+      }
+      fx.process(buf);
+      for (int i = 0; i < n; ++i) {
+        outL.push_back(buf.getSample(0, i));
+        outR.push_back(buf.getSample(1, i));
+      }
+    }
+    return std::make_pair(std::move(outL), std::move(outR));
+  };
+
+  const auto [stdL, stdR] = renderStereoMode(SpringReverb::kStandard);
+  const auto [lushL, lushR] = renderStereoMode(SpringReverb::kLush);
+  ASSERT_EQ(stdL.size(), lushL.size());
+  std::vector<float> diffL(total), diffR(total);
+  for (size_t i = 0; i < total; ++i) {
+    diffL[i] = lushL[i] - stdL[i];
+    diffR[i] = lushR[i] - stdR[i];
+  }
+
+  // 97 ms = 4656, 127 ms = 6096, 224 ms = 10752, 308 ms = 14784 @ 48 kHz.
+  constexpr int kFirstLap = 4656;
+  constexpr int kBleedStart = 10752;  // 97 + 127 ms: line 1's first feedback read
+  // (a) the L-fed first lap is audible on L ...
+  EXPECT_GT(peak(diffL, kFirstLap), 1e-3f)
+      << "the tank's L-fed first lap must be audible on L";
+  // ... and (b) R stays bit-exactly zero until the feedback bleed.
+  float maxR = 0.0f;
+  for (int i = kFirstLap; i < kBleedStart; ++i)
+    maxR = std::max(maxR, std::abs(diffR[static_cast<size_t>(i)]));
+  EXPECT_EQ(maxR, 0.0f)
+      << "the R decode picked up L-fed content before the Hadamard bleed -- "
+      << "the tank push/decode pair is crossed";
+  // Sanity: past the bleed the tank IS live on R too (the window above is
+  // not a dead tank).
+  EXPECT_GT(peak(diffR, 14784), 0.0f);
+}
+
 // The tank level GLIDES on a mode switch (RackReverb's morph-coef class),
 // never jumps: B (mode 0, switched to Lush mid-burst at sample 512) must be
 // bit-identical to A (mode 0 throughout) across the switch -- the tank's

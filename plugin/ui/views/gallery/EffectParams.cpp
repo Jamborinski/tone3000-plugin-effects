@@ -272,9 +272,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
   if (k == "juneChorus")
     return {
         // Dual-voice studio chorus (see JuneChorus.h): per-voice rate/time/tone
-        // + per-voice levels (all 0..1) + the shared controls
-        // (depth/feedback/width). The M1/M2 enable toggles ride the tile face,
-        // not as knobs.
+        // + per-voice levels (all 0..1) + the shared controls (depth/feedback).
+        // The M1/M2 enable toggles ride the tile face, not as knobs. No Width
+        // knob: the engine's width is inert on every buffer path (a 2ch buffer
+        // is the mono-lane law; the stereo-chain width is the two 1ch lanes'
+        // LFO phases) -- Params.width stays for state-compat only.
         {&scales::fraction01(), "juneChorusC1Rate", "M1 Rate", b.juneChorusC1Rate,
          help::Key::juneChorusC1Rate},
         {&scales::fraction01(), "juneChorusC2Rate", "M2 Rate", b.juneChorusC2Rate,
@@ -295,8 +297,6 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::juneChorusDepth},
         {&scales::fraction01(), "juneChorusFeedback", "Fb", b.juneChorusFeedback,
          help::Key::juneChorusFeedback},
-        {&scales::fraction01(), "juneChorusWidth", "Width", b.juneChorusWidth,
-         help::Key::juneChorusWidth},
     };
   if (k == "bbdChorus")
     return {

@@ -553,9 +553,16 @@ juce::AudioBuffer<float> ConvolutionReverb::exportKernel(double targetRate,
       dlL[i] = v + side;
       dlR[i] = v - side;
     }
-    juce::AudioBuffer<float> out(2, outLen);
-    out.copyFrom(0, 0, dlL.data(), outLen);
-    out.copyFrom(1, 0, dlR.data(), outLen);
+    // Pre as leading silence -- the SAME bake as the stereo path below (the
+    // mono branch used to return pre-delay-less, breaking the re-import
+    // contract for mono IRs with preMs > 0).
+    const int preN = std::max(
+        0, static_cast<int>(std::llround(
+               juce::jlimit(0.0, kMaxPreMs, params_.preMs) * targetRate / 1000.0)));
+    juce::AudioBuffer<float> out(2, preN + outLen);
+    out.clear();
+    out.copyFrom(0, preN, dlL.data(), outLen);
+    out.copyFrom(1, preN, dlR.data(), outLen);
     return out;
   }
 

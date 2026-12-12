@@ -108,6 +108,23 @@ TEST(IrStereoTest, NamAfterMakesItMono) {
   expectImage(*proc, "mono-nam-after");
 }
 
+// Fix-5 regression: NAM_AMP is the SAME engine class as NAM
+// (ChainBlock.h's isNamLikeBlock) -- a trailing NAM_AMP block must trip the
+// same mono-nam-after ir-image rule (lastNamIndex used to match only
+// ChainBlockType::NAM, so a NAM_AMP tail left the image stereo).
+TEST(IrStereoTest, NamAmpAfterMakesItMono) {
+  auto proc = makeRig(chainOf({verb(), makeNamAmpBlockTree("blk-amp", 2, 200)}));
+  expectImage(*proc, "mono-nam-after");
+}
+
+// A disabled NAM_AMP does not count (mirrors BypassedNamAfterKeepsStereo).
+TEST(IrStereoTest, BypassedNamAmpAfterKeepsStereo) {
+  auto amp = makeNamAmpBlockTree("blk-amp", 2, 200);
+  amp.setProperty("enabled", false, nullptr);
+  auto proc = makeRig(chainOf({verb(), amp}));
+  expectImage(*proc, "stereo");
+}
+
 TEST(IrStereoTest, BypassedNamAfterKeepsStereo) {
   auto amp = makeNamBlockTree("blk-amp", 2, 200);
   amp.setProperty("enabled", false, nullptr);

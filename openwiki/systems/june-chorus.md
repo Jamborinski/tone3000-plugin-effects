@@ -49,8 +49,10 @@ copy; power/bypass is the enabled flag + wet fade, not a param.
   L/R voice pair (side 0 / side 1), so the two lanes of a stereo chain get
   the opposite LFO phases — that phase offset IS the stereo width.
 
-This width curve is the one other effects cite: BbdChorus's `width` knob
-follows the JuneChorus M/S law (0 = mono, 0.5 = stock/unity, 1 = extended).
+The M/S width curve (0 = mono, 0.5 = stock/unity, 1 = extended) lives in
+BbdChorus, not here: JuneChorus's `width` param is state-compat only and
+inert on every buffer path — the stereo-chain width is the two lanes' LFO
+phase offset above, not a side-gain stage.
 
 ## Params
 

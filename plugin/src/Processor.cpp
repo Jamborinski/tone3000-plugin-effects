@@ -1953,7 +1953,11 @@ MergeMixerParams TONE3000Processor::mergeMixerParams(bool stereoBus) const {
 int TONE3000Processor::lastNamIndex(const Lane& l) {
   for (int i = static_cast<int>(l.size()) - 1; i >= 0; --i) {
     const auto& block = l[static_cast<size_t>(i)];
-    if (block->type == ChainBlockType::NAM && block->loaded && block->enabled)
+    // NAM and NAM_AMP are ONE engine class (ChainBlock.h's isNamLikeBlock):
+    // both own a namEngine, so every consumer (laneHasNam, namFollows,
+    // midChainLimit, mergeTailHasNam, the ir-image rule) must see them
+    // alike -- a trailing NAM_AMP counts just like a trailing NAM.
+    if (isNamLikeBlock(block->type) && block->loaded && block->enabled)
       return i;
   }
   return -1;

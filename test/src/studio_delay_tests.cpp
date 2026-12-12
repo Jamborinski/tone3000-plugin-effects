@@ -209,6 +209,89 @@ TEST(StudioDelayTest, OutputStaysBoundedAndFinite) {
   EXPECT_LT(peak, 2.0f);
 }
 
+TEST(StudioDelayTest, TapsStayOutOfTheFeedbackLoop) {
+  // Regression gate: taps A-D are summed into the WET output AFTER the loop
+  // write, not into the recirculating read. The tap fracs (0.50/0.33/1.50/
+  // 2.00) all phase-align at f = 100/T Hz, so the old in-loop tap sum
+  // multiplied the loop gain by (1 + sum tapMix) -- 1.6x (Single) / 2.2x
+  // (Quad) -- and the loop ran away for fb >= 0.625 / 0.455 (kMaxFeedback
+  // 0.9 is reachable; there is no output clamp). With the taps out of the
+  // loop, every style stays bounded and finite across the full feedback
+  // sweep at the phase-aligned frequency (the old engine diverged there):
+  //   - peak < 3.0 (the measured post-fix corner peak is 2.31 at style 4 /
+  //     fb 0.9 -- the doubled Quad tapMix over the stable loop; the pre-fix
+  //     engine grew 1.44x-1.98x PER PASS there and blew far past this).
+  // The growth law is pinned on the PLUCK pass below, not on the steady
+  // tone: a driven tone converges UP toward its steady state (the mid window
+  // is still building at high fb), so a mid-vs-late ratio on the tone would
+  // flag honest convergence. With the input stopped, no buildup source
+  // remains and the tail must not compound.
+  constexpr int kStyleCount = 5;  // 0=Single .. 4=Quad
+  constexpr int kFbSteps = 13;    // 0 .. kMaxFeedback in >= 10 steps
+  constexpr int kBlocks = 16;     // ~4.5 passes of the 300 ms tap
+  auto rms = [](const std::vector<float>& v, int lo, int hi) {
+    double sum = 0.0;
+    const int a = std::max(0, lo);
+    const int b = std::min(static_cast<int>(v.size()), hi);
+    for (int i = a; i < b; ++i)
+      sum += static_cast<double>(v[static_cast<size_t>(i)]) *
+             static_cast<double>(v[static_cast<size_t>(i)]);
+    return std::sqrt(sum / static_cast<double>(std::max(1, b - a)));
+  };
+  for (int style = 0; style < kStyleCount; ++style) {
+    for (int step = 0; step < kFbSteps; ++step) {
+      const double fb = StudioDelay::kMaxFeedback * step / (kFbSteps - 1);
+      StudioDelay d;
+      d.prepare(kFs);
+      // Phase-aligned steady tone: T = 300 ms -> f = 100/T Hz. All four taps
+      // enabled (the worst case for the old in-loop phase alignment).
+      d.setParams({300.0, fb, 0.5, 0.0, 0.0, 0.5, 0, 0.0, 0.0, 0.0, 0.5, 0.0,
+                   0.0, style, true, true, true, true, false, 0.5, 0.0});
+      const auto in = makeSine(kBlocks * kBlock, 100.0 / 0.3, 0.3f);
+      const auto out = render(d, in);
+      float peak = 0.0f;
+      for (float s : out) {
+        ASSERT_TRUE(std::isfinite(s))
+            << "style " << style << " fb " << fb << " produced non-finite";
+        peak = std::max(peak, std::abs(s));
+      }
+      EXPECT_LT(peak, 3.0f)
+          << "style " << style << " fb " << fb << " peaked at " << peak;
+    }
+  }
+  // The bounded-crest growth law on a decaying input (pluck then silence) at
+  // the runaway corner fb = kMaxFeedback: the pluck tail must not compound
+  // (late-window RMS within 1.5x of the mid window; the pre-fix divergence
+  // compounds >2x over that span). A strict per-window monotone decay is NOT
+  // asserted: with the taps on, the 1.5T/2T tap echoes re-compose energy
+  // across window boundaries, so adjacent windows may trade a few percent.
+  for (int style = 0; style < kStyleCount; ++style) {
+    StudioDelay d;
+    d.prepare(kFs);
+    d.setParams({300.0, StudioDelay::kMaxFeedback, 0.5, 0.0, 0.0, 0.5, 0, 0.0,
+                 0.0, 0.0, 0.5, 0.0, 0.0, style, true, true, true, true, false,
+                 0.5, 0.0});
+    std::vector<float> in(kBlocks * static_cast<size_t>(kBlock), 0.0f);
+    for (int i = 0; i < 4 * kBlock; ++i)
+      in[static_cast<size_t>(i)] =
+          std::sin(2.0 * M_PI * 440.0 * i / kFs) * 0.5f;
+    const auto out = render(d, in);
+    float peak = 0.0f;
+    for (float s : out) {
+      ASSERT_TRUE(std::isfinite(s))
+          << "style " << style << " pluck produced non-finite";
+      peak = std::max(peak, std::abs(s));
+    }
+    EXPECT_LT(peak, 3.0f) << "style " << style << " pluck peaked at " << peak;
+    const double mid = rms(out, 4 * kBlock, 8 * kBlock);
+    const double late = rms(out, kBlocks * kBlock - 4 * kBlock,
+                            kBlocks * kBlock);
+    EXPECT_LT(late, 1.5 * mid + 1e-9)
+        << "style " << style << " pluck tail compounded: mid " << mid
+        << " late " << late;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // The improvement-wave pins. Each of these FAILS against the pre-wave engine
 // and pins the new law (P1/P2 biquad corner, P5 noon transparency, P3/P4 Tone
@@ -2156,3 +2239,4 @@ TEST(StudioDelayTest, AnalogDirtLadderStaysInsideTheFence) {
   EXPECT_LT(dirt(16), 0.9 * dirt(6));
   EXPECT_LT(dirt(16), 0.6 * dirt(5));
 }
+

@@ -270,7 +270,8 @@ TEST(BbdChorusTest, StereoNotAliased) {
       << "R came out dry (0.3x): the effect never processed the R channel";
 }
 
-// The width curve (the JuneChorus M/S side-gain on the wet): 0.5 = stock
+// The width curve (the M/S side-gain on the wet — BbdChorus's own law now;
+// JuneChorus cited it until its width went inert): 0.5 = stock
 // (unity side, the pre-width default), 0 = mono collapse (L == R on the wet),
 // 1 = extended (the side is scaled 2x the stock). Measured on a non-anti-phase
 // stereo pair (L=+x, R=0.3x) so the wet has a real side to widen;

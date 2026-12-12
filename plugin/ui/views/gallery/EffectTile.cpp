@@ -319,7 +319,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "uniMod")
                           ? (size <= gallery::kStereoTileSize ? 5 : 9) // 9-knob face: Speed/Intensity/Swirl/Drive/Match/Tone/Feedback/Spread/Width; Mode + Div 2 are header toggles
                              : (block.effectKind == "juneChorus")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern)
+                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // 7x2 face: 10 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb) + the M1/M2 toggles in the header band (the tapeEcho pattern). No Width knob: inert in the engine (mono-lane law; see JuneChorus.h).
                              : (block.effectKind == "bbdChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (Delay/Fast/Slow/Depth/Detune/LpfFreq/Regen/AA/Stages/LpfQ/Wave); Mix is the block mix knob (juneChorus pattern, no toggles)
                              : (block.effectKind == "imperator")

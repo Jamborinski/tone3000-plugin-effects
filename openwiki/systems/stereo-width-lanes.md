@@ -45,8 +45,10 @@ the house law, never reference units (de-branding law):
   **Rack Delay's Stereo Offset** and **Studio Delay's Stereo Offset**
   (the latter added in the Wave-2 renames round; 0.5 is documented
   bit-identical, pinned).
-- **BbdChorus's `width`** cites the JuneChorus M/S law — same three
-  landmarks (0 = mono, 0.5 = stock/unity, 1 = extended).
+- **BbdChorus's `width`** owns the M/S law — same three landmarks
+  (0 = mono, 0.5 = stock/unity, 1 = extended). JuneChorus is the
+  exception: its `width` is inert (mono-lane law; the stereo-chain width
+  there is the two lanes' LFO phase offset, not a side-gain stage).
 
 ## Cross-lane leakage (where it exists, deliberately)
 

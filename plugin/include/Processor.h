@@ -1190,7 +1190,8 @@ private:
 
   // NAM level context, shared by the audio loop and getChainState. Call
   // with chainMutex held.
-  // The index of the lane's last loaded, enabled NAM, or -1.
+  // The index of the lane's last loaded, enabled NAM or NAM_AMP block,
+  // or -1 (isNamLikeBlock: both own a namEngine).
   static int lastNamIndex(const Lane& l);
   static bool laneHasNam(const Lane& l) { return lastNamIndex(l) >= 0; }
   // A loaded, enabled NAM runs downstream of `side` in a later lane: the

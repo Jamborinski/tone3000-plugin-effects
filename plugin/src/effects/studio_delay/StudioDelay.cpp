@@ -1212,14 +1212,25 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
       // is unchanged.
       float delayed = readAt(ring, w, tap);
       // Taps A-D: 4 extra taps at related times (a small mix), each enable-able.
-      // Read from the same ring at a fraction/multiple of the base tap.
-      // Quad style (4): the multi-head tape -- the taps are the main event, so
-      // they're mixed harder.
-      const float tapMix = (params_.style == 4) ? kTapMix * 2.0f : kTapMix;
-      if (params_.tapA) delayed += tapMix * readAt(ring, w, tap * (float)kTapAFrac);
-      if (params_.tapB) delayed += tapMix * readAt(ring, w, tap * (float)kTapBFrac);
-      if (params_.tapC) delayed += tapMix * readAt(ring, w, tap * (float)kTapCFrac);
-      if (params_.tapD) delayed += tapMix * readAt(ring, w, tap * (float)kTapDFrac);
+      // Read from the same ring at a fraction/multiple of the base tap -- but
+      // summed into the WET OUTPUT at the end of the cell (after the loop
+      // write below), NOT into this recirculating read: the tap fracs
+      // (0.50/0.33/1.50/2.00) all phase-align at f = 100/T Hz, so an in-loop
+      // tap sum multiplies the loop gain by (1 + sum of the enabled tapMix)
+      // -- 1.6x (Single) / 2.2x (Quad) -- and the loop runs away for
+      // fb >= 0.625 / 0.455 (kMaxFeedback 0.9 is reachable and there is no
+      // output clamp). Out of the loop the taps are a pure feed-forward mix
+      // and the stability law (fb*loss < 1) holds at every knob corner.
+      // Quad style (4): the multi-head tape -- the taps are the main event,
+      // so they're mixed harder.
+      float tapWet = 0.0f;
+      if (params_.tapA || params_.tapB || params_.tapC || params_.tapD) {
+        const float tapMix = (params_.style == 4) ? kTapMix * 2.0f : kTapMix;
+        if (params_.tapA) tapWet += tapMix * readAt(ring, w, tap * (float)kTapAFrac);
+        if (params_.tapB) tapWet += tapMix * readAt(ring, w, tap * (float)kTapBFrac);
+        if (params_.tapC) tapWet += tapMix * readAt(ring, w, tap * (float)kTapCFrac);
+        if (params_.tapD) tapWet += tapMix * readAt(ring, w, tap * (float)kTapDFrac);
+      }
 
       // DC blocker (armed in the production chain): a REAL per-channel
       // one-pole (the Delay.cpp:405-413 form) -- the old `(1-a)*delayed`
@@ -1830,6 +1841,13 @@ void StudioDelay::process(juce::AudioBuffer<float>& buffer) {
         default:
           break;  // no wet signature: the loop value IS the wet
       }
+      // Taps A-D join the wet HERE -- after the signature stages and the
+      // loop write (out of the feedback loop; see the read site above) -- and
+      // before Air, so the shelf colours the taps like the rest of the
+      // repeats. The character difference vs the old in-loop sum: the taps no
+      // longer recirculate through the EQ/LP/colour stages, they are a clean
+      // feed-forward read of the (stable) loop content.
+      wet += tapWet;
       // Air: wet-side RBJ high-shelf on the repeats (OUT of the feedback loop
       // -- the same stability law as the Wave-1 signature stages; the loop
       // write above is untouched). Mode-independent: all 20 modes get the
