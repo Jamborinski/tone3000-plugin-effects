@@ -178,7 +178,8 @@ void BbdChorus::process(juce::AudioBuffer<float>& buffer) {
     }
 
     // Width: the M/S side-gain on the WET (the M/S law itself — JuneChorus
-    // cited it until its width went inert under the mono-lane law;
+    // cited it while its width was inert under the mono-lane law; JuneChorus
+    // now applies the same law to its 2ch wet;
     // g = 2.0*width: 0 = mono collapse, 0.5 = unity side (bit-identical to
     // the pre-width path), 1 = extended). The DRY is untouched (the block
     // Mix blends this wet against the dry copy). Mono lane: no side to scale.

@@ -12,8 +12,8 @@
  * (7 ms base) read at a triangle-LFO-swept position with linear
  * interpolation + integrated DC block, then a 1-pole low-pass (cutoff^4
  * rolloff). The engine runs the voice pair per channel side: voice 1 at
- * 0.5 Hz (L phase 1.0 / R phase 0.0) and voice 2 at 0.83 Hz (L phase 0.0 /
- * R phase 1.0), each gated by its own enable + DC block, summed into the
+ * 0.5 Hz (L phase +1.0 / R phase -1.0) and voice 2 at 0.83 Hz (L phase -1.0 /
+ * R phase +1.0), each gated by its own enable + DC block, summed into the
  * wet at the 1.4 wet gain.
  *
  * Like the other model-less effects, process() replaces the buffer with the
@@ -23,12 +23,17 @@
  * flag + wet fade, not a param.
  *
  * Lane law (mirrors TapeEcho): a 2-channel buffer is the mono-chain mode —
- * both channels carry the same signal, so the engine is fed their average
- * through the LEFT voice pair and the result is written identically to both
- * channels (the mono lane must never split into a stereo image). A
- * 1-channel buffer is a stereo-chain lane: setLane(lane) picks the L/R
- * voice pair (side 0 / side 1), so the two lanes of a stereo chain get the
- * opposite LFO phases — that phase offset is the stereo width.
+ * the input is NEVER routed or split: the engine feeds the channels'
+ * AVERAGE to BOTH side voice pairs (each already carries its own LFO phase
+ * law), then combines the two WET outputs with the house M/S law BbdChorus
+ * owns (M = (w0+w1)/2, S = (w0-w1)/2, out = M +- g*S with g = 2*width:
+ * 0 = mono, 0.5 = stock/unity, 1 = extended). The Width knob therefore
+ * decorrelates the two anti-phase chorus voices on the WET of an averaged
+ * input; the dry path is untouched. A 1-channel buffer is a stereo-chain
+ * lane: setLane(lane) picks the L/R voice pair (side 0 / side 1), so the
+ * two lanes of a stereo chain get the opposite LFO phases — that phase
+ * offset is the stereo width there; the Width knob is never read on a
+ * 1-channel buffer.
  *
  * Threading, like TapeEcho/BbdDelay: prepare() from prepareToPlay sizes the
  * delay lines; setParams() on the message thread under chainMutex
@@ -52,9 +57,12 @@ class JuneChorus {
     double c1Tone = 0.87;   // 0..1 M1 low-pass cutoff; 0.87 gives 0.95 (the original)
     double c2Tone = 0.87;   // 0..1 M2 low-pass cutoff; 0.87 gives 0.95 (the original)
     double feedback = 0.0;  // 0..1; 0 = off (the original)
-    double width = 0.5;     // 0..1; INERT in this engine (state-compat only):
-                            // the stereo-chain width is the opposite-phase
-                            // LFO pair the two 1ch lanes get, not an M/S stage
+    double width = 0.5;     // 0..1; house M/S side gain on the 2ch WET
+                            // (g = 2*width: 0 = mono, 0.5 = stock/unity,
+                            // 1 = extended) — decorrelates the two
+                            // anti-phase voices on the averaged input.
+                            // Never read on a 1ch lane (its width is the
+                            // two lanes' LFO phase offset).
     double c1Level = 0.5;   // 0..1; 0.5 = 0 dB, 0 = mute, 1 = +6 dB (gain = 2*level)
     double c2Level = 0.5;   // 0..1; 0.5 = 0 dB, 0 = mute, 1 = +6 dB (gain = 2*level)
   };
@@ -109,8 +117,8 @@ class JuneChorus {
   static constexpr float kWetGain = 1.4f;  // the fixed wet gain
   static constexpr float kDcCutoff = 0.01f;  // the wet-sum DC-block cutoff
 
-  // voices_[side][voice]: side 0 = the L phases (c1 1.0 / c2 0.0), side 1 =
-  // the R phases (c1 0.0 / c2 1.0); voice 0/1 = chorus 1 / 2.
+  // voices_[side][voice]: side 0 = the L phases (c1 +1.0 / c2 -1.0), side 1 =
+  // the R phases (c1 -1.0 / c2 +1.0); voice 0/1 = chorus 1 / 2.
   std::array<std::array<Voice, 2>, 2> voices_{};
   // dcBlocks_[side][voice]: one per enabled voice, applied to the side sum.
   std::array<std::array<DCBlock, 2>, 2> dcBlocks_{};
@@ -129,6 +137,8 @@ class JuneChorus {
   float smoothRate_ = 0.005f;          // 1 - exp(-1/(tau*sr)), tau = 5 ms
   float smoothModAmt_ = 0.30f;         // smoothed depth modulation amount
   float smoothFb_ = 0.0f;              // smoothed feedback gain
+  float widthTarget_ = 0.5f;           // target width (set in setParams)
+  float smoothWidth_ = 0.5f;           // smoothed width for the M/S stage
   float gain1_ = 1.0f, gain2_ = 1.0f;       // smoothed per-voice gains
   float gain1Target_ = 1.0f, gain2Target_ = 1.0f;  // target per-voice gains (set in setParams)
 

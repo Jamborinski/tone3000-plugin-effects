@@ -108,6 +108,7 @@ void JuneChorus::reset() {
   // is no click on reset/prepare.
   smoothModAmt_ = modAmt_;
   smoothFb_ = fb_;
+  smoothWidth_ = widthTarget_;
   gain1_ = gain1Target_;
   gain2_ = gain2Target_;
 
@@ -181,10 +182,11 @@ void JuneChorus::setParams(const Params& in) {
   fb_ = static_cast<float>(p.feedback * 0.6);
 
   // Phase law: voice 1 = L 1.0 / R -1.0, voice 2 = L -1.0 /
-  // R 1.0 (the stock opposite-phase stereo). The Width knob does not
-  // modulate the LFO phases either -- in this engine the stereo width IS
-  // the opposite-phase pair (the two 1ch stereo-chain lanes), so Params.width
-  // is state-compat only and inert on every buffer path.
+  // R 1.0 (the stock opposite-phase stereo). The two side pairs are the
+  // anti-phase voice pair the 2ch wet widener drives; on the 1ch stereo-chain
+  // lanes the same pair IS the width (the lanes' LFO phase offset). The
+  // Width knob does not modulate the phases -- it scales the M/S side of the
+  // 2ch wet combine (see process()).
   voices_[0][0].lfoPhase = 1.0f;
   voices_[1][0].lfoPhase = -1.0f;   // stock: opposite phase
   voices_[0][1].lfoPhase = -1.0f;
@@ -193,6 +195,10 @@ void JuneChorus::setParams(const Params& in) {
   voices_[1][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
   voices_[0][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
   voices_[1][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
+
+  // Width: the M/S side-gain target (smoothed in process toward this).
+  // Clamped exactly like BbdChorus's width stage.
+  widthTarget_ = juce::jlimit(0.0f, 1.0f, static_cast<float>(p.width));
 
   // Per-voice level: 0..1 -> gain 0..2 (0.5 = 1.0 = 0 dB, 0 = mute, 1 = +6 dB).
   gain1Target_ = 2.0f * static_cast<float>(p.c1Level);
@@ -242,6 +248,7 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
     // At steady state the smoothed values == the targets (bit-identical).
     smoothModAmt_ += (modAmt_ - smoothModAmt_) * smoothRate_;
     smoothFb_ += (fb_ - smoothFb_) * smoothRate_;
+    smoothWidth_ += (widthTarget_ - smoothWidth_) * smoothRate_;
     gain1_ += (gain1Target_ - gain1_) * smoothRate_;
     gain2_ += (gain2Target_ - gain2_) * smoothRate_;
     // Per-voice base delay smoothing (the same 5 ms tau as the block level).
@@ -250,18 +257,28 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
         v.delaySamples += (v.delayTarget - v.delaySamples) * smoothRate_;
 
     if (isStereo) {
-      // Mono-chain mode (the lane law, mirrors TapeEcho): a 2-channel buffer
-      // carries ONE mono signal, so feed the channels' AVERAGE through the
-      // LEFT voice pair and write the identical wet to both channels -- a
-      // mono lane must never split into a stereo image. The Width knob is a
-      // stereo-chain concept (the LFO phase offset between the two 1ch
-      // lanes); it is inert here.
+      // Mono-chain input law (the lane law, mirrors TapeEcho): the input is
+      // never routed or split -- the channels' AVERAGE drives BOTH side voice
+      // pairs (each already carries its own LFO phase law), and the two WET
+      // outputs are combined with the house M/S law BbdChorus owns:
+      // M = (w0+w1)/2, S = (w0-w1)/2, out = M +- g*S with g = 2*width
+      // (0 = mono collapse, 0.5 = stock/unity, 1 = extended). Width therefore
+      // decorrelates the two anti-phase chorus voices on the WET of an
+      // averaged input; the dry path is untouched (the block Mix blends).
+      // On the 1ch lanes below, width is never read -- there the stereo width
+      // is the two lanes' LFO phase offset.
       const float avg = 0.5f * (inL[i] + inR[i]);
-      float wet = 0.0f;
-      sideProc(0, avg, wet);
-      wet = std::isfinite(wet) ? juce::jlimit(-10.0f, 10.0f, wet) : 0.0f;
-      outL[i] = wet;
-      outR[i] = wet;
+      float wet0 = 0.0f;
+      float wet1 = 0.0f;
+      sideProc(0, avg, wet0);
+      sideProc(1, avg, wet1);
+      wet0 = std::isfinite(wet0) ? juce::jlimit(-10.0f, 10.0f, wet0) : 0.0f;
+      wet1 = std::isfinite(wet1) ? juce::jlimit(-10.0f, 10.0f, wet1) : 0.0f;
+      const float g = 2.0f * smoothWidth_;
+      const float m = 0.5f * (wet0 + wet1);
+      const float s = 0.5f * (wet0 - wet1);
+      outL[i] = m + g * s;
+      outR[i] = m - g * s;
     } else {
       // Mono-chain lane: this lane is mono; the lane hint picks the L/R
       // voice pair.

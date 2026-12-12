@@ -28,9 +28,11 @@ A block sees a **2-channel buffer as the mono-chain mode** and a
 **1-channel buffer as one lane of a stereo chain** (the lane law is
 stated canonically in JuneChorus's header and mirrored by TapeEcho):
 
-- **Mono chain (2ch)**: the engine is fed the channels' average through
-  the left processing path and the result is written **identically to
-  both channels** — a mono lane must never split into a stereo image.
+- **Mono chain (2ch)**: the engine is fed the channels' **average** — the
+  input is never routed or split. TapeEcho writes the result identically to
+  both channels (a mono lane must never split into a stereo image);
+  JuneChorus's 2ch wet is the exception — it legitimately splits via the
+  house M/S width knob on the wet of the averaged input.
 - **Stereo chain (1ch lanes)**: `setLane(lane)` picks the per-lane
   processing (L/R voice pair), so the two lanes of a stereo chain get
   complementary modulation — **that phase offset IS the stereo width**.
@@ -46,9 +48,11 @@ the house law, never reference units (de-branding law):
   (the latter added in the Wave-2 renames round; 0.5 is documented
   bit-identical, pinned).
 - **BbdChorus's `width`** owns the M/S law — same three landmarks
-  (0 = mono, 0.5 = stock/unity, 1 = extended). JuneChorus is the
-  exception: its `width` is inert (mono-lane law; the stereo-chain width
-  there is the two lanes' LFO phase offset, not a side-gain stage).
+  (0 = mono, 0.5 = stock/unity, 1 = extended). **JuneChorus** applies the
+  same landmarks as a side gain on its 2ch WET, but its 2ch wet is
+  decorrelated from an **averaged** input (two anti-phase voice pairs;
+  the input is never split), not side-gained from split inputs. On its 1ch
+  stereo-chain lanes the width is the two lanes' LFO phase offset instead.
 
 ## Cross-lane leakage (where it exists, deliberately)
 

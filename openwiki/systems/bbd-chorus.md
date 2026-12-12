@@ -59,8 +59,9 @@ catalog discipline: off-states are proven by rendering, not by reading code.
 ## Shared laws with sibling effects
 
 - `width` is the M/S law's home: 0 = mono, 0.5 = stock/unity, 1 = extended
-  (side gain on the WET only). JuneChorus cited this curve until its width
-  went inert (the mono-lane exception).
+  (side gain on the WET only). JuneChorus applies the same landmarks to its
+  2ch wet — decorrelated from an averaged input (two anti-phase voice
+  pairs), not side-gained from split inputs.
 - `clarity` is the one documented Clarity law: grain amount (1 − clarity)
   plus a wet LPF swept 24 kHz → 6 kHz exponentially (`BbdChorus.cpp
   applyParams`). 0 = full lo-fi grain, 1 = clean smoothed line.

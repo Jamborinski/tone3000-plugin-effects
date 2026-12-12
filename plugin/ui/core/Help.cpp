@@ -450,6 +450,7 @@ std::map<Key, String> buildTable() {
   t[Key::juneChorusC1Tone] = knobDesktop("M1 Tone", "Low-pass filtering on the M1 voice output. Higher is brighter.");
   t[Key::juneChorusC2Tone] = knobDesktop("M2 Tone", "Low-pass filtering on the M2 voice output. Higher is brighter.");
   t[Key::juneChorusFeedback] = knobDesktop("Fb", "Amount of the chorus signal fed back into the delay. 0 is off.");
+  t[Key::juneChorusWidth] = knobDesktop("Width", "Wet stereo width. 0 is mono (left = right), 0.5 is the stock spread, 1 is extended. The 2-channel input is averaged (a mono input is never split); width decorrelates two anti-phase chorus voices on the wet side -- the dry is untouched.");
   // BBD Chorus (the bucket-brigade DAFX-2010 ensemble chorus)
   t[Key::addEffectBbdChorus] =
       U("Add BBD Chorus: insert a bucket-brigade chorus in this slot. It is a 3-line DAFX-2010 ensemble model of a classic BBD analog chorus -- a capacitor-shift delay line clocked by slow and fast LFOs, with line feedback, anti-aliasing, and an output filter.");

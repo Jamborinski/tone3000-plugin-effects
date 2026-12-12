@@ -30,8 +30,8 @@ read at a triangle-LFO-swept position with linear interpolation +
 integrated DC block, then a 1-pole low-pass (cutoff⁴ rolloff). The engine
 runs the voice pair per channel side:
 
-- **Voice 1**: 0.5 Hz — L phase 1.0 / R phase 0.0
-- **Voice 2**: 0.83 Hz — L phase 0.0 / R phase 1.0
+- **Voice 1**: 0.5 Hz — L phase +1.0 / R phase −1.0
+- **Voice 2**: 0.83 Hz — L phase −1.0 / R phase +1.0
 
 Each voice is gated by its own enable + DC block, summed into the wet at
 the **1.4 wet gain**. Like the other model-less effects, `process()`
@@ -41,18 +41,20 @@ copy; power/bypass is the enabled flag + wet fade, not a param.
 
 ## Lane law (mirrors TapeEcho)
 
-- A **2-channel buffer is the mono-chain mode**: both channels carry the
-  same signal, so the engine is fed their average through the LEFT voice
-  pair and the result is written identically to both channels (the mono
-  lane must never split into a stereo image).
+- A **2-channel buffer is the mono-chain mode**: the input is never routed
+  or split — the engine feeds the channels' **average** to BOTH side voice
+  pairs (each carries its own LFO phase law) and combines the two WET
+  outputs with the house M/S law (below). Width therefore decorrelates the
+  two anti-phase chorus voices on the wet of an averaged input.
 - A **1-channel buffer is a stereo-chain lane**: `setLane(lane)` picks the
   L/R voice pair (side 0 / side 1), so the two lanes of a stereo chain get
-  the opposite LFO phases — that phase offset IS the stereo width.
+  the opposite LFO phases — that phase offset IS the stereo width there;
+  the `width` param is never read on a 1ch lane.
 
-The M/S width curve (0 = mono, 0.5 = stock/unity, 1 = extended) lives in
-BbdChorus, not here: JuneChorus's `width` param is state-compat only and
-inert on every buffer path — the stereo-chain width is the two lanes' LFO
-phase offset above, not a side-gain stage.
+The 2ch `width` param applies the house M/S curve it shares with BbdChorus
+(M = (w0+w1)/2, S = (w0−w1)/2, out = M ± g·S with g = 2·width:
+0 = mono, 0.5 = stock/unity, 1 = extended) as a side gain **on the wet
+only** — the dry path is untouched.
 
 ## Params
 
@@ -73,5 +75,8 @@ flags; `process()` on the audio thread with zero allocation.
 ## Tests
 
 The JuneChorus tests live in **`test/src/rack_delay_tests.cpp`**
-(family `JuneChorusTest`, 3 TESTs; run with the `*Chorus*` filter) — a
-historical home quirk: the family sits in the rack-delay test file.
+(24 TESTs across `JuneChorusTest` ×4, `JuneChorusPerVoiceTest` ×3,
+`JuneChorusWidthTest` ×4, `JuneChorusSweepTest` ×9,
+`JuneChorusStabilityTest` ×1, `JuneChorusLevelTest` ×3; run with the
+`JuneChorus*` or `*Chorus*` filter) — a historical home quirk: the
+families sit in the rack-delay test file.

@@ -303,7 +303,7 @@ struct ChainItem {
   double juneChorusC1Tone = 0.87;      // 0..1 M1 LP cutoff (0.87 = 0.95)
   double juneChorusC2Tone = 0.87;      // 0..1 M2 LP cutoff (0.87 = 0.95)
   double juneChorusFeedback = 0.0;     // 0..1 (0 = off)
-  double juneChorusWidth = 0.5;        // 0..1 (0 = mono, 0.5 = stock, 1 = extended) — INERT, state-compat only (see JuneChorus.h)
+  double juneChorusWidth = 0.5;      // 0..1 -> house M/S side gain on the 2ch WET (0=mono, 0.5=stock/unity, 1=extended); decorrelates the two anti-phase voices on the averaged input (see JuneChorus.h)
   double juneChorusC1Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   double juneChorusC2Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   // BBD Chorus (EffectKind::BbdChorus): bucket-brigade chorus (jpcima

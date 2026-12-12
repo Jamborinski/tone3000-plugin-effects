@@ -1593,7 +1593,8 @@ void NodeView::resized() {
           || selB->effectKind == "rackreverb")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
-  // June Chorus face: 10 knobs in 2 rows of 5 (same 26px row gap as rr/stRr/sr).
+  // June Chorus face: 14 knobs in 2 rows of 7 (the juneChorusStrip branch) —
+  // same 26px row gap as rr/stRr/sr.
   const bool juneStrip =
       selB != nullptr && selB->isEffect && selB->effectKind == "juneChorus"
       && strip_->isVisible();
@@ -2515,12 +2516,13 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     kMaxKnobs = 18;
     st.setStudioCompFace(true);
   } else if (b.isEffect && b.effectKind == "juneChorus") {
-    // June Chorus: 3 trio + 10 effect = 13 knobs in a 2-row strip of 7 (the
+    // June Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
     // juneChorusStrip branch in layoutStripKnobs handles the logical
-    // grouping: Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth;
-    // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out). No Width knob: the engine's
-    // width is inert on every buffer path (mono-lane law; see JuneChorus.h).
-    kMaxKnobs = 13;
+    // grouping: Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
+    // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out). Width is the house M/S
+    // side-gain on the 2ch WET (0=mono, 0.5=stock, 1=extended; see
+    // JuneChorus.h).
+    kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "bbdChorus") {
     // BBD Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (parity
     // with the 7x2 gallery bbdChorusFull face; no header toggles -- BBD has
@@ -3321,15 +3323,14 @@ void NodeView::layoutStripKnobs() {
       const int c = i % perRow;
       st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
     }
-  } else if (juneChorusStrip && n == 13) {
-    // June Chorus (trio + 10 = 13 knobs): 2 rows of 7 matching the gallery
+  } else if (juneChorusStrip && n == 14) {
+    // June Chorus (trio + 11 = 14 knobs): 2 rows of 7 matching the gallery
     // juneChorusFull face.
-    // Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth (col 6 empty -- the Width
-    // knob is gone: engine width is inert, mono-lane law);
+    // Row1=Mix|M1Rate|M1Time|M2Rate|M2Time|Depth|Width;
     // Row2=In|M1lvl|M1Tone|M2lvl|M2Tone|Fb|Out.
     // Knob order is the paramsFor list: 0 Mix, 1 In, 2 Out, 3 M1Rate, 4
     // M2Rate, 5 M1Time, 6 M2Time, 7 M1Tone, 8 M2Tone, 9 M1lvl, 10 M2lvl,
-    // 11 Depth, 12 Fb.
+    // 11 Depth, 12 Fb, 13 Width.
     const int perRow = 7;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
@@ -3337,8 +3338,8 @@ void NodeView::layoutStripKnobs() {
     const int cW = juce::jmin(140, avail / perRow);
     const int gridW = cW * perRow;
     const int sx0 = (st.getWidth() - gridW) / 2;
-    const int rrow[13] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1};
-    const int rcol[13] = {0, 0, 6, 1, 3, 2, 4, 2, 4, 1, 3, 5, 5};
+    const int rrow[14] = {0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0};
+    const int rcol[14] = {0, 0, 6, 1, 3, 2, 4, 2, 4, 1, 3, 5, 5, 6};
     for (int i = 0; i < n; ++i) {
       const int ry = (rrow[i] == 0) ? row1Y : row2Y;
       st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);

@@ -2694,7 +2694,8 @@ std::vector<float> tlSine(int ms) {
 
 // Push `in` through the engine in 512-sample blocks the way the chain does:
 // a 2-channel buffer is the mono-chain lane, so both channels carry the same
-// signal (the engine averages them and writes the wet to both identically).
+// signal (the engine averages them; at the default width the two channels are
+// the anti-phase voice-pair renders).
 std::vector<float> tlPipe(JuneChorus& c, const std::vector<float>& in) {
   std::vector<float> out(in.size(), 0.0f);
   juce::AudioBuffer<float> buf(2, kBlock);
@@ -2993,7 +2994,7 @@ TEST(JuneChorusSweepTest, Feedback) {
 TEST(JuneChorusSweepTest, Width) {
   JuneChorus::Params base;
   base.chorus1Enable = 1.0;
-  base.chorus2Enable = 1.0;  // both voices on; width is engine-inert on every buffer path (mono-lane law) — the sweep only proves the inert param cannot destabilise the render
+  base.chorus2Enable = 1.0;  // both voices on; width drives the house M/S side-gain on the 2ch wet (see JuneChorus.h) — the sweep proves the live knob stays click-free and bounded while it widens the render
 
   auto r = sweepParam(base, [](JuneChorus::Params& p, double v) { SWEEP_WIDTH(p, v); });
   EXPECT_TRUE(r.allFinite) << "width sweep produced NaN/Inf";
@@ -3063,16 +3064,17 @@ TEST(JuneChorusStabilityTest, DoesNotDieAtExtremeDepthAndTime) {
       << "output is silent at the final 100k samples -- the block died";
 }
 
-// --- Width knob / mono-lane law ------------------------------------------------
+// --- Width knob / house M/S law ------------------------------------------------
 //
 // Lane law (JuneChorus.h + openwiki/systems/june-chorus.md, mirrors
-// TapeEcho): a 2-channel buffer is the mono-chain mode -- the engine feeds
-// the channels' AVERAGE through the LEFT voice pair and writes the identical
-// wet to both channels. The stereo-chain width is the opposite-LFO-phase
-// pair the two 1ch lanes get; the Width knob is INERT on this engine's
-// buffer paths (Params.width is state-compat only). These tests pin that
-// law -- they used to pin the old M/S split that contradicted the docs
-// (audit adjudication: docs win).
+// TapeEcho): a 2-channel buffer is the mono-chain mode -- the input is
+// never routed or split; the channels' AVERAGE drives BOTH side voice
+// pairs (the anti-phase LFO phase law) and the two WET outputs are
+// combined with the house M/S law BbdChorus owns (M = (w0+w1)/2,
+// S = (w0-w1)/2, out = M +- g*S, g = 2*width: 0 = mono, 0.5 =
+// stock/unity, 1 = extended). Width decorrelates the wet only. On the 1ch
+// lanes width is never read (the stereo-chain width is the two lanes' LFO
+// phase offset). These tests pin that law.
 
 namespace {
 
@@ -3100,6 +3102,25 @@ tlPipeStereo(JuneChorus& c, const std::vector<float>& inL, const std::vector<flo
   return {outL, outR};
 }
 
+// Render `in` through the engine as a ONE-channel buffer (a stereo-chain
+// lane): the lane hint picks the L/R voice pair and the width knob is never
+// read there. Returns the single output channel -- the per-side reference
+// render the stock-width equivalence checks against.
+std::vector<float> tlPipeMonoLane(JuneChorus& c, const std::vector<float>& in) {
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(1, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
 // Compute the RMS of |L - R| over a sample range (the stereo separation).
 float sideRms(const std::vector<float>& L, const std::vector<float>& R, int start, int end) {
   double sumSq = 0.0;
@@ -3114,9 +3135,9 @@ float sideRms(const std::vector<float>& L, const std::vector<float>& R, int star
 
 }  // namespace
 
-// Every width obeys the mono-lane law: outL and outR are the SAME float
-// (the left voice pair's wet on the channels' average), so |L-R| RMS is
-// exactly zero. width=0 is the trivial corner of that law.
+// width=0: the M/S side gain is g=0, so outL and outR are both the mid and
+// are the SAME float -- an exact mono collapse (the side is scaled to zero,
+// not removed upstream: the two voice pairs still run).
 TEST(JuneChorusWidthTest, MonoAtZero) {
   JuneChorus c;
   c.prepare(kFs);
@@ -3138,16 +3159,19 @@ TEST(JuneChorusWidthTest, MonoAtZero) {
   EXPECT_LT(sep, 1e-6f) << "width=0 should produce mono (L==R)";
 }
 
-// width=0.5 (stock): the mono-lane law still holds -- a 2ch buffer must
-// NEVER split into a stereo image (this test used to pin the old M/S
-// split; the docs-win adjudication flipped it).
+// width=0.5 (the default): g=1 -- the M/S combine is unity, so outL IS the
+// side-0 (+1.0 phase law) render of the input and outR IS the side-1
+// (-1.0 phase law) render (derived from 1ch lane passes; the width knob is
+// never read there). Only the M/S combine's float rounding separates them
+// (<= 1e-5). The stock image is real: the anti-phase voice pair
+// decorrelates, so the side energy is positive. (This test pinned the
+// Wave-1 mono render from when the width was inert.)
 TEST(JuneChorusWidthTest, StockAtNoon) {
   JuneChorus c;
   c.prepare(kFs);
-  JuneChorus::Params p;
+  JuneChorus::Params p;  // default width = 0.5 (stock)
   p.chorus1Enable = 1.0;
   p.chorus2Enable = 1.0;
-  p.width = 0.5;
   c.setParams(p);
 
   const auto in = tlSine(300);
@@ -3158,17 +3182,48 @@ TEST(JuneChorusWidthTest, StockAtNoon) {
   const int end = static_cast<int>(outL.size()) - 1;
   const float sep = sideRms(outL, outR, start, end);
   std::cout << "  [width-stock] |L-R| RMS=" << sep << std::endl;
-  EXPECT_LT(sep, 1e-6f)
-      << "the 2ch buffer is a mono lane: L and R must be identical at stock";
+  EXPECT_GT(sep, 1e-3f) << "the stock width produced a mono-ish wet";
+
+  // outL === the side-0 render, outR === the side-1 render of the same
+  // input (the 2ch wet is the two 1ch lane renders M/S-combined at unity).
+  JuneChorus lane0;
+  lane0.prepare(kFs);
+  lane0.setParams(p);
+  lane0.setLane(0);
+  JuneChorus lane1;
+  lane1.prepare(kFs);
+  lane1.setParams(p);
+  lane1.setLane(1);
+  const auto side0 = tlPipeMonoLane(lane0, in);
+  const auto side1 = tlPipeMonoLane(lane1, in);
+  float dL = 0.0f, dR = 0.0f;
+  for (size_t i = 0; i < outL.size(); ++i) {
+    dL = std::max(dL, std::abs(outL[i] - side0[i]));
+    dR = std::max(dR, std::abs(outR[i] - side1[i]));
+  }
+  std::cout << "  [width-stock] side-render dL=" << dL << " dR=" << dR << std::endl;
+  EXPECT_LT(dL, 1e-5f)
+      << "at stock, outL is not the side-0 (+1.0 phase) render of the input";
+  EXPECT_LT(dR, 1e-5f)
+      << "at stock, outR is not the side-1 (-1.0 phase) render of the input";
 }
 
-// The Width knob is inert on the engine's buffer paths: width 0 / 0.5 / 1
-// produce bit-identical renders (the stereo-chain width lives in the two
-// 1ch lanes' LFO phases, not in an M/S stage here).
-TEST(JuneChorusWidthTest, WidthKnobIsInertAcrossItsRange) {
+// The Width knob is LIVE on the 2ch wet: sweep 0..1 in 11 steps, fresh engine
+// per step. The input is never split and width feeds no voice state, so the
+// two side wets w0/w1 are IDENTICAL across renders -- outL-outR = 2*g*S is
+// pointwise linear in g = 2*width. Hence: width 0 is an exact mono collapse
+// (outL === outR bit-identical), the side energy is monotone non-decreasing
+// in width, and width 1 carries exactly twice the L-R spread of width 0.5
+// (the unity landmark of the house curve -- the same linearity pin
+// BbdChorusTest.WidthCurve uses).
+TEST(JuneChorusWidthTest, WidthKnobIsLive) {
   const auto in = tlSine(300);
-  std::vector<float> refL, refR;
-  for (const double width : {0.5, 0.0, 1.0}) {  // stock first: it is the reference
+  constexpr int kSteps = 11;
+  std::vector<float> spread(static_cast<size_t>(kSteps), 0.0f);
+  float prevSide = -1.0f;
+  for (int step = 0; step < kSteps; ++step) {
+    const double width =
+        static_cast<double>(step) / static_cast<double>(kSteps - 1);
     JuneChorus c;
     c.prepare(kFs);
     JuneChorus::Params p;
@@ -3178,18 +3233,50 @@ TEST(JuneChorusWidthTest, WidthKnobIsInertAcrossItsRange) {
     c.setParams(p);
     auto [outL, outR] = tlPipeStereo(c, in, in);
     ASSERT_EQ(outL.size(), outR.size());
-    if (refL.empty()) {
-      refL = outL;
-      refR = outR;
-    } else {
-      ASSERT_EQ(outL.size(), refL.size());
-      for (size_t i = 0; i < outL.size(); ++i) {
-        EXPECT_TRUE(outL[i] == refL[i] && outR[i] == refR[i])
-            << "width " << width << " diverged from stock at i=" << i
-            << " -- the knob must be inert";
-      }
+
+    const int start = 12 * kFs / 100;  // 120 ms (skip warm-up)
+    const int end = static_cast<int>(outL.size()) - 1;
+    if (step == 0) {
+      // width 0: exact mono collapse -- bit-identical channels. Checked
+      // from the steady-state window: the width knob is smoothed (the
+      // house 5 ms per-sample lag), so a fresh engine's first samples are
+      // the deliberate knob-move transient, not a split.
+      for (int i = start; i <= end; ++i)
+        ASSERT_TRUE(outL[static_cast<size_t>(i)] == outR[static_cast<size_t>(i)])
+            << "width 0 is not a mono collapse at i=" << i;
     }
+
+    // Side energy: the RMS of (L-R)/2 over the steady-state window.
+    double sumSq = 0.0;
+    int n = 0;
+    float sp = 0.0f;
+    for (int i = start; i <= end; ++i) {
+      const float d = outL[static_cast<size_t>(i)] - outR[static_cast<size_t>(i)];
+      const float half = 0.5f * d;
+      sumSq += static_cast<double>(half) * static_cast<double>(half);
+      sp = std::max(sp, std::abs(d));
+      ++n;
+    }
+    const float side = n > 0 ? static_cast<float>(std::sqrt(sumSq / n)) : 0.0f;
+    spread[static_cast<size_t>(step)] = sp;
+    std::cout << "  [width-live] width=" << width << " side=" << side
+              << " spread=" << sp << std::endl;
+    EXPECT_GE(side, prevSide - 1e-6f)
+        << "side energy is not monotone non-decreasing at width " << width;
+    prevSide = side;
   }
+
+  // Landmarks (house law, BbdChorusTest.WidthCurve style): the stock width
+  // (step 5 = 0.5) is a real image, extended (width 1) is wider, and the
+  // spread is exactly linear through the unity point (2x spread at width 1
+  // vs 0.5).
+  EXPECT_GT(spread[5], 1e-3f) << "the stock width produced a mono-ish wet";
+  EXPECT_GT(spread[10], spread[5]) << "width 1 is not wider than the 0.5 stock";
+  std::cout << "  [width-live] stock-linearity spread05=" << spread[5]
+            << " spread1=" << spread[10] << " 2x-diff="
+            << std::abs(2.0 * spread[5] - spread[10]) << std::endl;
+  EXPECT_LT(std::abs(2.0 * spread[5] - spread[10]), 1e-4)
+      << "width 0.5 is not the exact unity (stock) point of the M/S curve";
 }
 
 // A long run at width=1: the output stays finite and bounded (no runaway).
@@ -3232,16 +3319,20 @@ TEST(JuneChorusWidthTest, NoInstability) {
   EXPECT_LT(maxAbs, 10.0f) << "width=1 output is unbounded (runaway)";
 }
 
-// Fix-3 regression: the 2ch mono-lane law on DIFFERING channel content.
-// (a) outL and outR are bit-identical whatever the input spread -- a mono
-//     lane never splits into a stereo image (the pre-fix engine ran L and R
-//     through the opposite-phase voice pairs and split the image);
-// (b) the engine responds to the channels' AVERAGE: a 2ch (inL, inR) buffer
-//     renders bit-identically to a 2ch (avg, avg) buffer, and changing one
-//     channel changes the output.
+// Input-average law on DIFFERING channel content (the P1 regression guard):
+// the 2ch input is never routed or split.
+// (a) at width=0 (g=0) an L!=R input renders mono AND bit-identically to the
+//     (avg, avg) render -- the engine follows the channels' average;
+// (b) an L-only vs an R-only input with the SAME average render
+//     bit-identically at width>0 -- a per-channel engine would give two
+//     different images (the pre-fix engine ran L and R through the
+//     opposite-phase voice pairs and split the input);
+// (c) at width>0 the render carries positive side energy -- the anti-phase
+//     voice pair decorrelates the averaged input;
+// (d) changing one channel changes the output (the average moved).
 TEST(JuneChorusTest, StereoBufferFollowsTheAverageAndNeverSplits) {
   // 300 ms of two DIFFERENT tones (440 Hz on L, 583 Hz on R) -- a stereo
-  // spread the old engine would have kept as an image.
+  // spread a split-input engine would have kept as an image.
   const int n = 48000 * 300 / 1000;
   std::vector<float> inL(n), inR(n), avg(n);
   for (int i = 0; i < n; ++i) {
@@ -3253,35 +3344,64 @@ TEST(JuneChorusTest, StereoBufferFollowsTheAverageAndNeverSplits) {
     avg[static_cast<size_t>(i)] = 0.5f * (inL[static_cast<size_t>(i)] + inR[static_cast<size_t>(i)]);
   }
 
-  auto renderSplit = [](const std::vector<float>& a, const std::vector<float>& b) {
+  auto renderSplit = [](const std::vector<float>& a, const std::vector<float>& b,
+                        double width) {
     JuneChorus c;
     c.prepare(kFs);
     JuneChorus::Params p;
     p.chorus1Enable = 1.0;
     p.chorus2Enable = 1.0;
+    p.width = width;
     c.setParams(p);
     return tlPipeStereo(c, a, b);
   };
 
-  // (a) + (b): the split render is mono AND equals the (avg, avg) render.
-  auto [splitL, splitR] = renderSplit(inL, inR);
-  auto [avgL, avgR] = renderSplit(avg, avg);
-  ASSERT_EQ(splitL.size(), splitR.size());
-  ASSERT_EQ(splitL.size(), avgL.size());
-  ASSERT_GT(splitL.size(), 4000u);
-  for (size_t i = 0; i < splitL.size(); ++i) {
-    ASSERT_TRUE(splitL[i] == splitR[i])
-        << "the 2ch buffer split into a stereo image at i=" << i;
-    ASSERT_TRUE(splitL[i] == avgL[i] && splitR[i] == avgR[i])
+  // (a): at width=0 the split render is mono AND equals the (avg, avg)
+  // render -- the input-average law. The mono check runs from the
+  // steady-state window: the width knob is smoothed (the house 5 ms
+  // per-sample lag), so a fresh engine's first samples are the deliberate
+  // knob-move transient. The (avg, avg) equality is exact over the whole
+  // render (both engines share the identical width transient).
+  auto [zeroL, zeroR] = renderSplit(inL, inR, 0.0);
+  auto [avgL, avgR] = renderSplit(avg, avg, 0.0);
+  ASSERT_EQ(zeroL.size(), zeroR.size());
+  ASSERT_EQ(zeroL.size(), avgL.size());
+  ASSERT_GT(zeroL.size(), 4000u);
+  const int warmEnd = 12 * kFs / 100;  // 120 ms (skip the width transient)
+  for (size_t i = 0; i < zeroL.size(); ++i) {
+    if (static_cast<int>(i) >= warmEnd)
+      ASSERT_TRUE(zeroL[i] == zeroR[i])
+          << "the 2ch buffer split into a stereo image at i=" << i;
+    ASSERT_TRUE(zeroL[i] == avgL[i] && zeroR[i] == avgR[i])
         << "the engine does not follow the channels' average at i=" << i;
   }
 
-  // Changing one channel changes the output (the average moved).
-  std::vector<float> zeroL(n, 0.0f);
-  auto [halfL, halfR] = renderSplit(inL, zeroL);
+  // (b): L-only vs R-only with the same average (x/2) render identically at
+  // width>0 -- whatever the width, the input is never split.
+  const std::vector<float> x = tlSine(300);
+  const std::vector<float> silence(static_cast<size_t>(n), 0.0f);
+  auto [lonL, lonR] = renderSplit(x, silence, 0.8);
+  auto [ronL, ronR] = renderSplit(silence, x, 0.8);
+  ASSERT_EQ(lonL.size(), ronL.size());
+  for (size_t i = 0; i < lonL.size(); ++i) {
+    ASSERT_TRUE(lonL[i] == ronL[i] && lonR[i] == ronR[i])
+        << "L-only vs R-only diverged at i=" << i << " -- the input was split";
+  }
+
+  // (c): at width>0 the render carries positive side energy (the anti-phase
+  // voices decorrelate on the averaged input).
+  auto [wideL, wideR] = renderSplit(inL, inR, 0.8);
+  const int start = 12 * kFs / 100;  // 120 ms (skip warm-up)
+  const float sep =
+      sideRms(wideL, wideR, start, static_cast<int>(wideL.size()) - 1);
+  std::cout << "  [lane-law] width 0.8 side RMS=" << sep << std::endl;
+  EXPECT_GT(sep, 1e-4f) << "the width>0 render has no side energy";
+
+  // (d): changing one channel changes the output (the average moved).
+  auto [halfL, halfR] = renderSplit(inL, silence, 0.0);
   float maxDelta = 0.0f;
-  for (size_t i = 0; i < splitL.size(); ++i)
-    maxDelta = std::max(maxDelta, std::abs(splitL[i] - halfL[i]));
+  for (size_t i = 0; i < zeroL.size(); ++i)
+    maxDelta = std::max(maxDelta, std::abs(zeroL[i] - halfL[i]));
   std::cout << "  [lane-law] avg-response maxDelta=" << maxDelta << std::endl;
   EXPECT_GT(maxDelta, 1e-3f)
       << "the output ignored the changed channel -- not the average";
