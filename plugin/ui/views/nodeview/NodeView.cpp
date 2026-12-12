@@ -1735,6 +1735,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   // Studio Compressor latency cycle strip: hidden by default, the
   // studioCompressor branch reveals it -- same no-leak rule.
   st.scLatencyToggle().setVisible(false);
+  // NAM Amp Fitted/Static voicing toggle: hidden by default, the isNamAmp
+  // branch reveals it (style > 0) -- same no-leak rule; it used to ride
+  // onto other kinds' strips with stale NAM bounds (user screenshot).
+  st.tsModeToggle().setVisible(false);
   // The 5 NAM graphic-EQ sliders are owned by rebuildStripKnobs; every
   // non-NAM kind drops them here (the convolution branch used to leak them
   // from a previous NAM strip). NAM keeps them: refreshModeLine runs on

@@ -5516,6 +5516,109 @@ struct GalleryViewTests : juce::UnitTest {
                  juce::String(visibleCycles) + " visible cycle strips)");
     }
     {
+      beginTest("the NAM Amp Fitted/Static voicing toggle hides on other kinds' strips (FittedStaticToggleHiddenOnNonNamBlocks)");
+      // User screenshot: switching NAM Amp -> Spring Reverb left the Fitted/
+      // Static CycleToggle riding on the reverb's strip with stale NAM bounds
+      // (rendered between Presets and Save), and its onCycle would write
+      // ampToneStackStatic on the WRONG block (the startsWith("amp") gate
+      // passes on any block). Pin the no-leak rule: the toggle shows ONLY on
+      // the NAM Amp strip (style > 0) and refreshModeLine's default hide
+      // covers it like every other kind-specific header control.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      // The NAM Amp is a tone-kind block flagged by params.namAmp (the real
+      // backend serializes it that way; MockBackend::addEffectBlock has no
+      // NAM path), so inject it into the chain the way lengthenChain does.
+      // ampToneStackStyle 5 (a circuit, not Generic) so the toggle's show
+      // branch is live.
+      auto chain = live.scenario->data["chain"].clone();
+      auto* blocks = chain["chain"].getArray();
+      expect(blocks != nullptr);
+      if (blocks == nullptr) return;
+      juce::DynamicObject::Ptr namParams = new juce::DynamicObject();
+      namParams->setProperty("enabled", true);
+      namParams->setProperty("mix", 1.0);
+      namParams->setProperty("inputGain", 0.5);
+      namParams->setProperty("outputGain", 0.5);
+      namParams->setProperty("namAmp", true);
+      namParams->setProperty("ampToneStackStyle", 5);
+      namParams->setProperty("ampToneStackStatic", false);
+      juce::DynamicObject::Ptr namTone = new juce::DynamicObject();
+      namTone->setProperty("id", 1);
+      namTone->setProperty("title", "Leak Test Amp");
+      namTone->setProperty("format", "nam");
+      juce::DynamicObject::Ptr namBlock = new juce::DynamicObject();
+      namBlock->setProperty("blockId", "blk-namamp-leak");
+      namBlock->setProperty("kind", "tone");
+      namBlock->setProperty("activeModelId", 1);
+      namBlock->setProperty("loaded", true);
+      namBlock->setProperty("tone", juce::var(namTone.get()));
+      namBlock->setProperty("params", juce::var(namParams.get()));
+      blocks->add(juce::var(namBlock.get()));
+      live.backend->setChain(chain);
+      LiveScenario::pump(600);  // the store polls the revision
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      // Count the VISIBLE CycleToggles carrying the Voicing label (the
+      // tsModeToggle's a11y button text). NodeStrip internals are private to
+      // NodeView.cpp, so the component-tree walk is the only seam.
+      auto countVoicingToggles = [](nodeview::NodeView* n) {
+        int visible = 0;
+        std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+          for (auto* ch : c.getChildren()) {
+            if (ch == nullptr) continue;
+            if (auto* ct = dynamic_cast<CycleToggle*>(ch))
+              if (ct->isVisible() && ct->getButtonText().startsWith("Voicing:")) ++visible;
+            walk(*ch);
+          }
+        };
+        walk(*n);
+        return visible;
+      };
+      // Select the injected NAM Amp cell (a tone block's help text is its
+      // tone title).
+      juce::Component* namCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Leak Test Amp")) namCell = ch;
+      expect(namCell != nullptr, "no NAM Amp cell in the node grid");
+      if (namCell == nullptr) return;
+      drive::click(live.root(), *namCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      // Positive control: the Voicing toggle IS visible on the NAM strip.
+      expect(countVoicingToggles(node) == 1,
+             "the NAM Amp strip must show its Fitted/Static voicing toggle");
+      // No-leak regression: selecting Spring Reverb after the NAM Amp must
+      // hide it. It used to ride over with stale NAM bounds (user screenshot).
+      const std::string srId = svc.chain.addEffect("springReverb", ChainSide::left, 3);
+      LiveScenario::pump(300);
+      expect(!srId.empty(), "springReverb addEffect returned no id");
+      if (srId.empty()) return;
+      juce::Component* srCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Spring Reverb")) srCell = ch;
+      expect(srCell != nullptr, "no Spring Reverb cell in the node grid");
+      if (srCell == nullptr) return;
+      drive::click(live.root(), *srCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      expect(countVoicingToggles(node) == 0,
+             "the NAM Amp Fitted/Static toggle leaked onto the Spring Reverb strip");
+      // And back: the NAM strip must re-show it (syncStrip -> refreshModeLine
+      // re-asserts visibility; layoutStripKnobs resyncs the bounds). Re-find
+      // the cell: the cells are persistent components updated in place, and
+      // the springReverb add shifted the NAM block to a different slot.
+      juce::Component* namCell2 = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Leak Test Amp")) namCell2 = ch;
+      expect(namCell2 != nullptr, "the NAM Amp cell vanished after the springReverb add");
+      if (namCell2 == nullptr) return;
+      drive::click(live.root(), *namCell2);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      expect(countVoicingToggles(node) == 1,
+             "the NAM Amp strip lost its voicing toggle after switching away and back");
+    }
+    {
       beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");
       // The permutation contract: the strip displays Open|Soft|Hard while the
       // engine stores Hard=0 / Open=1 (default) / Soft=2 -- display cell 0
