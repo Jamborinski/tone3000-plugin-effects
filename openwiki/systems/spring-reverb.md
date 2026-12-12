@@ -6,7 +6,7 @@ tags: [reverb, springreverb, dsp, modes, bit-identity, tapeecho]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-12T22:35:42.169Z
 sources:
   - id: openwiki-source-efd73ee147f5a6f156bd8ffe
     resource: repo://plugin/include/effects/spring/SpringTankMath.h
@@ -30,7 +30,7 @@ sources:
     resource: repo://test/src/spring_reverb_bx15_probe.cpp
   - id: openwiki-source-acb248903e8ec00bd0f2f5ed
     resource: repo://test/src/spring_reverb_effect_tests.cpp
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-12T22:35:42.169Z" }
 ---
 
 # Spring Reverb
@@ -193,7 +193,8 @@ Node strip: the `srStrip` band condition includes `springReverb`
 (NodeView.cpp:1588); the mode line shows
 `SpringReverb::modeName(b.springReverbMode)` (:1773-1774); the preset
 bar carries **5 factory spring presets with the mode pinned per
-preset** (:2307-2312); icon `custom_icons::kFxSpringReverb` (:324).
+preset** (:2312-2314; the branch also carries `oceanReverb` since the
+2026-12-12 Ocean treatment); icon `custom_icons::kFxSpringReverb` (:324).
 
 ## CPU ceilings & tests
 

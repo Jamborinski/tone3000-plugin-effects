@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-12T22:35:42.169Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-12T22:35:42.169Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -45,7 +45,9 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   cross-cutting law pages (effects-map, effects-invariants,
   stereo-width-lanes, presets-persistence, cloud-services). **Spring
   questions start at spring-reverb** (the 4-mode SpringReverb system);
-  the reverb-family overview lives on reverb-families. The NAM/amp
+  the reverb-family overview lives on reverb-families. **Ocean
+  questions start at ocean-reverb** (the 16-line Hadamard FDN wash — no
+  mode axis; the preset bar carries the 5 factory characters). The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
   and **amphead-tonestack** (closed-form circuit models, noon-relative

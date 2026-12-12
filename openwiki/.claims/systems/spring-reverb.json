@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:38e61786ba0abaf3df912478c177736fb2613416ee17ee615364786733876691",
+  "pageVersion": "sha256:00c5fa1b9b2ff0bb10fad8898dbe9675bfeb7b85a614f4054c270ce6ff9e99c4",
   "claims": [
     {
       "id": "claim_2320b2f5a7c34cdd8e27551cdbadde19",
@@ -110,7 +110,7 @@
     },
     {
       "id": "claim_81bbd994d8584b33984915f7da9fa05a",
-      "statement": "UI: the srStrip band condition includes springReverb (NodeView.cpp:1588); the mode line shows SpringReverb::modeName(b.springReverbMode) (:1773-1774); the preset bar carries 5 factory spring presets with the mode pinned per preset (:2307-2312); icon kFxSpringReverb (:324). CPU: spring budget = 2× reverb ceiling (D2 law), kSpringCeilingUs = kReverbCeilingUs * 2.0 with kReverbCeilingUs = 90.0 (reverb_ceiling_p0_tests.cpp:251-252) → ~180 µs/block at BENCHMARK tier, per-mode guards SpringReverbModeCpuBaseline/Guard (:455/:491). Tests: 32 TESTs in test/src/spring_reverb_effect_tests.cpp (all SpringReverbTest — liveness, Classic golden gate, rate scaling, mode laws) plus the BX15 probe; decay-law guards assert the decay law, never a silence floor.",
+      "statement": "UI: the srStrip band condition includes springReverb (NodeView.cpp:1588); the mode line shows SpringReverb::modeName(b.springReverbMode) (:1773-1774); the preset bar carries 5 factory spring presets with the mode pinned per preset (chrome branch :2312-2314, which since the 2026-12-12 Ocean treatment also carries oceanReverb); icon kFxSpringReverb (:324). CPU: spring budget = 2× reverb ceiling (D2 law), kSpringCeilingUs = kReverbCeilingUs * 2.0 with kReverbCeilingUs = 90.0 (reverb_ceiling_p0_tests.cpp:251-252) → ~180 µs/block at BENCHMARK tier, per-mode guards SpringReverbModeCpuBaseline/Guard (:455/:491). Tests: 32 TESTs in test/src/spring_reverb_effect_tests.cpp (all SpringReverbTest — liveness, Classic golden gate, rate scaling, mode laws) plus the BX15 probe; decay-law guards assert the decay law, never a silence floor.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1588-L1588",
@@ -118,15 +118,15 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1773-L1774",
-          "version": "repo-lines-v1:sha256:bfe679a328fc73426b45abf83d85555874e2409e294051b774993a8ac8bf3632:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2JhYTU1NjI4NWUzYTBiOGFhZDc2NDZiODNlZjNkZWQ3ZDQ5MjkzMmVmNTJlYzQxYTZhYTA1ZGYxNzM4NzJjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUxNjZhODQ2YzE1YmUxN2QwMjI1MjkwMGVhYWRjMTg5OTk0NGEyNGJhMmU3YTY2YmE4MTNkMWQ4MzVmMGJkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjllOWQ3MzkyMjg2M2QzZGFjZGZmOGMzODY5MzIxNjkxNDNjNTU5NzhjNDg3NzU2NWEzNmQ3Mzk1MWU1ZGQ4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjJkNDkxMmJiYzMyYmI2OGQxNjNkMjAxYmY0MWEwZWJkYTYwZmMwZmVlODM0NDFiYmNmMWM0ODllOTFlMzQ2YiJ9"
+          "version": "repo-lines-v1:sha256:bfe679a328fc73426b45abf83d85555874e2409e294051b774993a8ac8bf3632:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2JhYTU1NjI4NWUzYTBiOGFhZDc2NDZiODNlZjNkZWQ3ZDQ5MjkzMmVmNTJlYzQxYTZhYTA1ZGYxNzM4NzJjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUxNjZhODQ2YzE1YmUxN2QwMjI1MjkwMGVhYWRjMTg5OTk0NGEyNGJhMmU3YTY2YmE4MTNkMWQ4MzVmMGJkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjllOWQ3MzkyMjg2M2QzZGFjZGZmOGMzODY5MzIxNjkxNDNjNTU5NzhjNDg3NzU2NWEzNmQ3Mzk1MWU1ZGQ4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWE5NTg1YTY2ZDQzYjgyOGFjMTU2ZTg3NjU0ZmVhZjg2NWZmNTQ1NjdhZTYzNGNmMTM3MGY3MWZhYmZlNGE2NiJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2307-L2312",
-          "version": "repo-lines-v1:sha256:eb11d2a44920cd25841969b3c02e7c7e5b9b77c3dd050692a947f438064b046f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU1MjU0Y2QyNGU5Y2NjMDlmYTI3MDIwNWFiODllZDMzNmYwMDliMzhkZmUxYTRmZWU0NzcxZWFlOThjNGEyYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk4YzIxMzllNTBmNTBmZjg5NjAxZTU3YjhjMWRkMmUyNTRmYWYwNGZmN2M3MzUwNzkxMzNhMGNhOTM1YjBmYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWY5OWQ3NWNjNTNhYjkxZDhhYTRiOTFkNDQyNDQ1ZWIwNDM4YTQ2Y2MwYjVlYTI5OTg4MzI2YTRkNTlkNzQxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTgwYWYyZDc5YTZkY2Q5MWRhOGYwMjcxOWNhYTgxZTFiMTRlMDFhZDE5NmUyZjcxY2Y0ZmYyYzM4NDVlNjZlYiJ9"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2312-L2314",
+          "version": "repo-lines-v1:sha256:e5c514b58cb501efafc08acde50bf0010bcbb093c30b3961420ed21a047f1473:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA1ODk5YjUyNWI0ZTc1YTFhZmFmZGE0ODY0NDlhOTA5YzM3NmFjY2ZiODQyZmU3MjA5YjRlNjIwMjBjODc2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTVhMTkxOTdmYTViZDFlNTc1MDU4ZjQ5ODdjNGI4MjVjNzRjYTA3ZDY4ZDllODYzYTNkNTg1NzcyYTdiMmFjNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgyMDc2MTUzODRkMmU5YTk2Yzk0MmMwNmFhNGRlZmZhZDg1NTViZjIyM2Q2YjUyZDY0NDgwYzg1OTMyMzY2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY1MTg2NWEzYjc3OGQ3NmFhZWE3NWYxYTRjYTY0NzZjZThkYzQxMGE5NjJjZTA3MmViZDg4NTI5ZDUxMTljMiJ9"
         },
         {
           "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L251-L252",
-          "version": "repo-lines-v1:sha256:0e5d87fca6480ba818dfcb0639deeba6fc4af588b8c0e0c7cf4157a2ca58e944:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViYzViMjc4NDMzZjU1ZmUxMGJkNzY3ZmZlYzczZjk5YTVhYWFlMWZkNTUyZDA1NTVlNDkzMjM2YmJkODgxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBlMzFmODAzYzZkNjVhODg5ZGNkNzNlYjE1NmUzYWVkYzIzMmFhZjBlMDMyYzAyYmUxZTU5NGRlZGI3OTIzYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODY4MmZlMTcyZGFjN2Y3YzU2MTBlMTAwOWMzM2I2NGU1NmFjMzFjMWRmOTQxZTk3ZjdiN2MwYTE4NDExNGQwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTE3YjBlNTQ0NWNkMWQ0ZjQwZmFkOGNiM2M3MTQyMTNjMzFmYmJjNTRhYzUxYzM5OTAzMmVlYjcxMDRiYTZlMiJ9"
+          "version": "repo-lines-v1:sha256:6416049038fd48c578587810d51013a500316a87b42d8a5744ca8c53c1e0aefa:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjZiYTJiNTk5NjczMmU3MTM5MGQzZTBjYzViOWJmZGZlNThhZTNkNmQzODNjZWFhMzI3NGIzNzU5NjU1ZGViZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViYzViMjc4NDMzZjU1ZmUxMGJkNzY3ZmZlYzczZjk5YTVhYWFlMWZkNTUyZDA1NTVlNDkzMjM2YmJkODgxYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2VlNjE1MDU3YWZhM2ZjNzEyZjBhOWIzNmY2YTE0ODM5MWZkYzA4MTc5NzRiNWQyOGMyNjIwNDNjMWRkYjAyNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDQ0MDU5OTIwNDJiZDJlOGZhYTEyMGJmMjA5ZGMxNjAwZTMwMTVjOTY1YTk4ZDIyNTg4M2IxYWQ3NDI4YWU4YiJ9"
         },
         {
           "resource": "repo://test/src/spring_reverb_effect_tests.cpp",
@@ -137,6 +137,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-12T22:35:42.169Z"
   }
 }

@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d14bc9e50a055c630b721925960474ccdbf10aa3052d55713d8ae9dddf88357b",
+  "claims": [
+    {
+      "id": "claim_a5b73be05bce4dee8bced34b2f14bf60",
+      "statement": "OceanReverb's FDN feedback is hard-capped at kMaxLoopGain = 0.9995 for EVERY dial value (mCompFb = jmin(feedbackFromNorm(p.feedback), kMaxLoopGain), OceanReverb.cpp:209-211); the historical sqrt(32/16) matrix scale no longer rides on the feedback path, and level compensation lives only in the output normalisation mWetNorm = sqrt(2)/sqrt(kFdnOrder*0.5) (:213); pinned by LoopGainCappedForEveryDial.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h#L94-L97",
+          "version": "repo-lines-v1:sha256:b03374ebef506e18eeb5fcfe28c9dab7fa43fc4f630da1ed659f24a9c405b21c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjM0ZGFhOGQ4YTNhYzIxN2M3MWIyNGQ5NjJhNzc5NzRmOTY1ZjBjZGIyZTYzNGY2OTk4OTMzNjU5NTkzNDE3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODc4NzQ0ZmI2MmMwMzQyNzJlZmRhMDhjNjE4YzQyOWIwOWRlNjczNmRiNjQ4NmNlNTAwNmRmOTA5ZDhmZjU2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjMzMmViYjRjMWYzNjc1YTZjM2Y4NTYzMTliOGJkMGQ1Mzg2MWI5ZjQ5ZGE0YjM5ZTA5MTMwODJhNzFlMTdhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmVkZjA5NzQ1OTUyMjRjOWUxNTQyOTllMGYwYzRlYjNmMDFlYWM3ZWRiMmI1ZDU2YTRjZGViMTRiNTdkZjJmNiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L209-L213",
+          "version": "repo-lines-v1:sha256:e43a77cc7fe08c151c0df03df376a3087f4ce75a3fa0dcc193920859140731f2:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTM3MTU2YmM5ZDE5ZDFiNGE3NjhjNjRlODE2MWY3YjI4MjVhZGVmMGQ4NWIyYjkwMmIyZWVkMjk1MTVjODdmMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzFkMWM1NGIxMDAwMjg0Yzk0ZGIwYjU5OTAzZjkwMTQ4ZjBkMGU4NGQ1ZmMyYTU0YTg1NTU3MTYwNzY3N2ZhZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2U2ZjMwNzcyYTlkNTk0YTU5ODFmYmEwOTNjNTY5MzA1MjM0MDc4MDNkYTA5OWFkMjM2ZjJkMGZjN2NkY2NjMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmMzYTFiMzk2MjA0MGMzNTYyYmZmNzA1OWU0MjhhNDIxZTMxZGFmYjI1MGZhNjg0NDcxZTMwYTZmMmRiMTRhMyJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L316-L316",
+          "version": "repo-lines-v1:sha256:9fd911d95025e0ecc7a5073598424b738b14208d727cc8e3b35dcd525b9dce87:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWZkOTExZDk1MDI1ZTBlY2M3YTUwNzM1OTg0MjRiNzM4YjE0MjA4ZDcyN2NjOGUzYjM1ZGNkNTI1YjlkY2U4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWZkOTExZDk1MDI1ZTBlY2M3YTUwNzM1OTg0MjRiNzM4YjE0MjA4ZDcyN2NjOGUzYjM1ZGNkNTI1YjlkY2U4NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjAwOTY3NDIyNDQxMzU3Nzg5YmU3ZjAwZDZlOWI2MWFjOTUxMTljM2M5ZTQ5NzQ3NGU3NDRiMDRjNTU1OGYxNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFjNjNlYjM4NGM5OGQ2OTYzMGMzYTI2MmY1YzJkZTMyYzQwOGVmYTc0NzYxMjM3NDhmYzAwZTFjMjZlYWNkMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9df4fd38db794abf8106e490a832b776",
+      "statement": "Every OceanReverb sample-count constant is specified at 48 kHz and scaled by sampleRate_/48000: the base-delay table is pre-scaled once in prepare() into scaledBaseDelays (OceanReverb.cpp:149-156), the delay capacity is lround(kMaxDelaySamples*rateScale) (:89-90), and mod depth is restated in milliseconds (modDepthMsFromNorm :46) converted at the prepared rate (:141, :202) so chain oversampling never retimes the engine; pinned by RateScalingEqualDuration (equal-DURATION tails at 48k vs 96k).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L149-L156",
+          "version": "repo-lines-v1:sha256:79134a83d550c28261a68f892ce0d50bfd3f39f7260a320e99abdfea9967383d:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmYwMWQxNTU5YTYwY2NlMzA4ZDNiZmViMjdkNWUxZTQyZmY2MzQzYzIwZGFjOTUyN2JiYjAyNTIwOWNhNTRkMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWVhNGE3MjIxODIyZWEwNWVmYTAzOTljNTQyM2I0OWRmNjFmMDVhMWRmNTE4NjNkYmU4ZTgyOGUwNDJkOWY0YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTc4YjlhZjBkYTYwZjEwNWI2ZjBhMmY5NWM0YjM5OTFlMWUwYzMxM2M3YTg5YzQ4MTBkMDJkNTVhZGYxZTlmYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTAxOWI5NmE2ZjlhOTBiMjFlNDhiMjk3NTNkZmQ4MzAxODhmMmNjZjkzZTdkMTM4YmRmNTg5Y2M0MTI3ZTRjNiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L46-L46",
+          "version": "repo-lines-v1:sha256:f7650b18f177f123e87fbaeeff3293e2c42c38e2e94b2c9d1b851dba328b9c0d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc2NTBiMThmMTc3ZjEyM2U4N2ZiYWVlZmYzMjkzZTJjNDJjMzhlMmU5NGIyYzlkMWI4NTFkYmEzMjhiOWMwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjc2NTBiMThmMTc3ZjEyM2U4N2ZiYWVlZmYzMjkzZTJjNDJjMzhlMmU5NGIyYzlkMWI4NTFkYmEzMjhiOWMwZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzVmZjRhNjVmNjdjMTI5NzFkOTI5OWYyNTJjZDNiNzYzNjZkNmI2ZjAyY2RjOGU1NjdkMGE1ZmIwOWUwMzZjZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTc3MDczMGJlZmMwMWM0ZjU4MDQwN2MyMTlkMWQ4NzM1NTc0OGFhNGJjOWQwZjNiNzIwNDM1M2EwMTBlNjZiYSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L89-L90",
+          "version": "repo-lines-v1:sha256:59feb0105e79fa42a569db85e43f7a338386ecf085be9802e8afbbe03bde25ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjlhMmFkNDJmMDVjNzk2NjJmNzM5ZjY4NWZiNjcyNmRmZmYwNmQyYmUwNmM0OTE2ZTVkNmE3NzNmYWRhNTU0MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjY0YTcwNTUxYzdkODI1MzdlNjE4MGQ2MmZlNWM1MDZmZDhmYWJjZDM5YTg4MmEyYjllMjIyY2Y1NGYwNGIyYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjhjZjVmODZiMDU2NThhNDc4NDc0ZDY1NDE5ZTQwNDNkMDEzYzI2NmY2NTFhNWEyNjFhNjk5MWYzNTU1NDU4ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWI1ZDkyYTZjZWEzZmZhZDBiNjUwNzM0ZGY3MzJlZWI3N2Y2NDdmY2JkYzVhZTIwYTU0MDAxYjhhMmIyOGQ5NCJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L351-L351",
+          "version": "repo-lines-v1:sha256:388e1b485fb1678b1cd44f077e6dc002f915cacb375f756864f6300a0d017163:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg4ZTFiNDg1ZmIxNjc4YjFjZDQ0ZjA3N2U2ZGMwMDJmOTE1Y2FjYjM3NWY3NTY4NjRmNjMwMGEwZDAxNzE2MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzg4ZTFiNDg1ZmIxNjc4YjFjZDQ0ZjA3N2U2ZGMwMDJmOTE1Y2FjYjM3NWY3NTY4NjRmNjMwMGEwZDAxNzE2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2RiMDUyNWQ1MzRjOGYyNTAyOWE4YTI3NmM3MDhiOWZmZTk4MTZmNTU3YWZhNTQwZDBlYTc1NzIzYTY3NjIxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2QwYjFmMjNkZWYyZjlmMGNjMmU0OGNiYzQwMmY4NDU3NzE1YWI3MmEwODEzZjFkNmM2YTFjMjUwNmU5NGUyZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_270ba32afc174bceb1c8714609172752",
+      "statement": "oceanSpread is the M/S WIDTH knob with the tapered piecewise law wg = 2w for w <= 0.5 and wg = 1 + (w - 0.5) above (OceanReverb.cpp:256-258, reshape outL/R = mid ± wg·side at :351-352): landmarks 0 = mono, 0.5 = unity (reshape skipped, bit-transparent), 1 = extended (wg = 1.5). The display name is 'Width' but the persisted id stays oceanSpread with 0..1 values — a display-only rename (PresetStore values-never-touched law); pinned by WidthIsMSReshape.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L256-L258",
+          "version": "repo-lines-v1:sha256:b4cd0641cd109d5e6c77d569fdef0297d7a1c2fccf694376871f6e32d47ab78b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ1NDYxNTU0NWZkY2QyZGY4MTcwMWMzM2Q1ZWI0NmRiYWZjMmNhODg1YjNiMmE3MGM2Y2Y2OWY4NzE2ZjA1NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQzOTkyODc4Yzc2NGIyZDkxOTk4ZGZkYjgyY2M1NDMyNTFkYjE0YzhmZGQ0NmJmZGIwOTk0MWZjZjJkMWE3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWJkN2YxNzM1OWMyNDM0NzUwZmUzMDZhYTJiYjEyYWU2MzkyNDM4N2NmNWY2YmQxMmI0NmYxZGQzYzUxMjk1NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNThjMjFiNDhiZTliOTdmMDdhYjQyZGU2MzJiNGU1Y2Q1MzU4NzRlZGJiMWMyNGI3MGE4ZGNmMDg5YzUxMGZkZCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L351-L352",
+          "version": "repo-lines-v1:sha256:bda0fc4e86b15779e3b47ff9008a3dd9749151b23256b83f9cd49a5a5fca5d0a:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRmMzY1ZDNkZTJhNmZhZDA2YjhjNzM0ZGVkYWQ1ZjBhZTIyOWEzNzQ1MGZjYzE3ZTc4ODViNTI4YmM4NTJiMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI4YWE1OGUyZjk4MmZhNTc4YzU5MGFkZTExOGY5YmQ1MGYzYThiODA0M2IzZjBjMTQ5OGExZGQzZDJmN2FiZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjAxZDQ0ZGY1NGEwYzY0NjQ0MTM0M2NkYzBmMmM0NjRjYjlhMzc2MWNkN2Q0NGU2MzE0MjEwNTgwZDgzOWZhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODliMGY3N2E4YzhjMWI5NjI1YmU2YmZhYTc3OTJiZTc3Y2NkMzQ3NzY4YTczNTI1ZTMxNjU4YjQ2NmVjMDJhNiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L645-L651",
+          "version": "repo-lines-v1:sha256:992210a86925e9f91c1841d5414716e0cafb997c0b0f7520c3ffa0aa9b6d7dbd:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM1MTZlZmVhMWZjZjFjMjAxNTg3N2Q1ZTM3NDBlYWYyZDMyODczNmE2ODY5OTA1OWUwOTYxYWFhYTU0YjhiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI2YTY5MzlmMjJjNTIxNTc0ZjFlNTc2MWFmYTllNWY0NjhjNGU1YzZkOGIzZWI4Nzc0ZDliZmQ1MDU1MWI2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTU0YjgzZGEwYTM2MGRiOGViNmRmMmNlMzBkMDJkYjdhMWMwYzE0NDg0NGM4ZTc2MDFjMWFhZWRhYmNjZTE2MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDA3YTRlMWY0NjBjOGUxNzE3ZmU4OWU1ZjQ1YTNlN2I2ZWU4MmNlODU3MTE1MjVlZGYxYmIxNTg1ODA1ZGIxNiJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L413-L413",
+          "version": "repo-lines-v1:sha256:417e379218091f23ac6672ecc7d5313f2fb92f1b5398c9fc342ae4d4be8ad9a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDE3ZTM3OTIxODA5MWYyM2FjNjY3MmVjYzdkNTMxM2YyZmI5MmYxYjUzOThjOWZjMzQyYWU0ZDRiZThhZDlhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDE3ZTM3OTIxODA5MWYyM2FjNjY3MmVjYzdkNTMxM2YyZmI5MmYxYjUzOThjOWZjMzQyYWU0ZDRiZThhZDlhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzdmZDNkZTYwODdjMWRkMjZmYjhhM2EwZjM5OTI2NWQ3OGI5NzkxYzI4Yjg0NDY0MmM0Y2FhOGRjZTRmOGJlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTk1ODE4ODE5NTk3ZTVhYWUxMDgxOWUzNTZiYjk3ZGVmOTZlYjc4Njk3NDc1OWE3OGZlMDAzMDZhZDZkZDAxZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0135f036e6e841288c3598c2e89a7cbb",
+      "statement": "oceanBloom is an INDEPENDENT decorrelation amount scaling the even/odd line parity panning (gain = 0.5 ± bloom·0.5·panDir, OceanReverb.cpp:329-339) and is NOT multiplied with spread (the old spread·bloom product made the default output mono and left spread inert); defaults 0.5/0.5 agree across all five sources of truth (OceanReverb.h NSDMI, ChainBlock.h:1445-1459, ProcessorChain.cpp:2030-2033, ProcessorState.cpp:1106-1116, ChainState.cpp:585-594); pinned by BloomIsLiveDecorrelation.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1445-L1459",
+          "version": "repo-lines-v1:sha256:6b4c8a0fdf0b09d9ca53a0e8294fccf34bb2d7e51f1d748448e4a6ac0c1d9dd6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZWYyOTZkMjliZDEzNTM4MmM5Mzk1OTA1ZDAyZmM2NGZjYTQyY2ZjMzMyYWFiMWNlMWVhNWUwYmU4MWU0ZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZjlhZGJkNzVjYTQ5MjRlOGYxMWNkMzVjZTU4ZDVjNmFkZTFhZDFhMmI1NmY5OGE5ODY5Y2ZkNjZjZDk5ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzMWU4OGExYWE0NTdiZTY0YzVkYzk4N2I4ZjcyMGNjYTcxNDI0ZGQ4MDIwZjY4YWFmMjZjYzk1ZTk5NGQyNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjZGI1MzJhNjg5NmM3NjNiNmM4OWM1YTJlNmY2NzQ3OTljYTc5NmYzMDlhOGEyMGFiMTJiZjA5ODkzYmQ3MGQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L2030-L2033",
+          "version": "repo-lines-v1:sha256:1445118a4118746a618c909e4763dc22fc22309c66e64cb918f3dfaf02f3f25b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjNlZjY5NzFkMjc3ZmU5OTQ4NTMwMGRmNDFhOTJkMmFjODYzNTllMWVjMTNmNmNlMzMwNTY4NDkwNWQ2YTYxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjI2NDc1ZmNmOWVlZmM5NTcwMGY4ODU5YjQyM2UxZTg5ODI1NGJlYWFmM2RkNGNiZTg3YWE1MTdmNWM4ZDQwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWU3Zjg0MjFlNTEwOWEwODI2MTI5NjU4ODNmNTA5MWYxYzk1Y2RiMGFmYjRjMzljYjI4NjA2ODcwMWQxYWUxZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODIxNjEyYWE0NTc0YzYxMTNiYzRhY2JjODhkY2Y1OGQxZDVlZmJkM2I0NjU4MTAwNzk1Y2U1ZTgyYTk4Yzg2NSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L329-L339",
+          "version": "repo-lines-v1:sha256:0beaa4c3e767a41a73ae160c8db3451082f9b6c2163aeec82665343ad0c0957b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3MzJmMGQwMzc3MTc4ZWUzZjgzZGUzOGFkOGI0MmE1ZWFiODE1YzM0M2EyYmI0NGVlMmNiZmNmZjcxYmJiZGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ2ZThhNWVkZjY0ZDcxOGRlOWYxNGJhMGIxYjdkNDg2YTZmM2M4MTI3M2VjMDRmOTU5MjkwNjBkNjM3MjU2YzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkNDVjMjMzYjQ2YTczZDBiZWZlOTAwNDc1NzdhZmJkYjQzZTViOGQ1OWI1OTk0NGNhYmEwNTQzNmQxYjZlMjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlYzZhZDI3NTcxNzIyODYxZjc3Mjk0MWMyYzJhMjE4MGQ4ZjIwYWJlYWNiOGE3NjU3NmFhYTg1Nzc0MThiYzYifQ"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L477-L477",
+          "version": "repo-lines-v1:sha256:89518dcf21547f061fe07d49c418779461b1944a57dadb2139fa764b1fa01033:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk1MThkY2YyMTU0N2YwNjFmZTA3ZDQ5YzQxODc3OTQ2MWIxOTQ0YTU3ZGFkYjIxMzlmYTc2NGIxZmEwMTAzMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODk1MThkY2YyMTU0N2YwNjFmZTA3ZDQ5YzQxODc3OTQ2MWIxOTQ0YTU3ZGFkYjIxMzlmYTc2NGIxZmEwMTAzMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjUzNThiZjYzY2EyYzM5YjhjOWVjYjZhMjE4OWYwNDNjZWYxMjUzNjA5YmNhYjJiNGE3M2Q0YjI3NDRlZDc0MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjc3YWE5NzQ3YjJhZmNlN2ZmZDQ1YzQ0ZTg4ZDRiYzQzM2JhNTc4Y2I5MmE0ZmQ2YTJlMjJiNjZmOTE5ODU1YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b36574a49c664bed892c55d3161f9857",
+      "statement": "The damping law lpHzFromNorm uses a squared exponent, 20000·(200/20000)^(x²) (OceanReverb.cpp:32-35): endpoints untouched (dial 0 → 20 kHz, dial 1 → 200 Hz) but the default dial 0.3 moved from ~5 kHz to ~13 kHz so the cascaded two-pole LP matches the reference beds; pinned by the revert-sensitive DampingLawSquaredBandShape (−6 dB floors on the 8k/12k bands; a linearized revert measures −11.5/−10.9 dB) plus DampingIsLiveAcrossRange.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L32-L35",
+          "version": "repo-lines-v1:sha256:76ed45463a00aee92f992176003feca3ec78a5e6bf97b7c664e320c79fe1e3d0:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ5OGI5OTJkOTEzYTFhNDgzMWExMGRiNzliMzc3MGZlOTYxODNlN2UyOWQ3NWM4YjhmN2VkYTQzZjQzNTc1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWUxZDZjY2U0NWExNDhiNzQ3YjY3MTc5MDU5ZWE4MDNjMDUwNTYzNWRlNjNmZTdkMTQ2YzU0M2FlZmJiNGNiZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWQzOGMyZTQ2YTVjOGZkYTEyYjBhYzVmZDc1MTkxYjFmMTk0OGI1ZDkwZGJiN2JiYzc1OWFjMDVkYTkyZTA1YiJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L750-L750",
+          "version": "repo-lines-v1:sha256:aad2c9fc5ac4f90870ed77ae41f5f498297b254bafef9473a921f4825caac04b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFkMmM5ZmM1YWM0ZjkwODcwZWQ3N2FlNDFmNWY0OTgyOTdiMjU0YmFmZWY5NDczYTkyMWY0ODI1Y2FhYzA0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFkMmM5ZmM1YWM0ZjkwODcwZWQ3N2FlNDFmNWY0OTgyOTdiMjU0YmFmZWY5NDczYTkyMWY0ODI1Y2FhYzA0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGRmOGI3ZmY4MjZkZjU2ODhmYzdmYjJjZTc1Yjc4ODA5Nzc0YTM0NDE0NDdlYmNmMmZhYWY1NDc4YjhmZTk1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdkMmRkMTI3ODRiN2JlYjQ3NGY4YWEzYTY4ODRjMmE4YWM4NjIwYTg3MGM2ZGZjN2FhMWMwYzAyY2JmODljNiJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L802-L802",
+          "version": "repo-lines-v1:sha256:8754e72d2a426da0078c40c9fb158e946f593747a519882d80fa6a3002cf7dea:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODc1NGU3MmQyYTQyNmRhMDA3OGM0MGM5ZmIxNThlOTQ2ZjU5Mzc0N2E1MTk4ODJkODBmYTZhMzAwMmNmN2RlYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODc1NGU3MmQyYTQyNmRhMDA3OGM0MGM5ZmIxNThlOTQ2ZjU5Mzc0N2E1MTk4ODJkODBmYTZhMzAwMmNmN2RlYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2FmMGU3ZDAxYjA3MWE1OGU4ZGM3ZWQ5OGE4MDc4NTM2ZDBhNTgwZDY0NTU3MmFmMjI4NTExMjhkYzZmOGU4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGI4YmI0YzliNTQxM2Q4ZGRkODMxYWNlN2MwM2I2NDRmZmQ5MDMyZmQwM2FlYmQ0NGYyMjRhZGFiMTQ3Y2RhYSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_49d11db60bc441a4b0594271e806e33b",
+      "statement": "NaN-recovery law: a non-finite host sample is treated as silence at the engine gate BEFORE the input-diffusion allpasses (OceanReverb.cpp:296-297) so poison can never latch in their state, and a line fed a non-finite sample clears its signal state while keeping baseDelay/lfoPhase (FDNLine::process isfinite check + clearSignalState, OceanReverb.h:218-244); pinned by NonFiniteInputRecovers (recovers to finite output on clean input).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h#L218-L244",
+          "version": "repo-lines-v1:sha256:5cd1b7229ffac5a7f523344967e11ddb99e87df6e9bf5a1578c60f68e7b88645:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyZTVhZmJhZWZmZDI3ZWE1YzMyNjhiNGRhYzQxMjlhYWJhZjNjZGI3NDVjN2UyOGIwNjNjZmQ4Y2YyYTNkNGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmYzcyZjY0ZDU0NmFhMzU3MzU3MjQ2NzZlMzJmNWEyNzc0MTM0YTM5OWQ3OTVmM2RkZGM5N2UyYjllMDY2OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2Yjc0YjliNzYxY2VlNDU2MDI3OWY3NjhhYWE4ZmQzNmRmMzhhOGRmYjI3NGMwNDMwYmQzZWM0YmEyZDM5ODkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFlZTNmYTdlYWY2MTRjNmI2YTAyOWJlZjNiYjI5NDMyZjY1MWY5NjJkNzVhZjliMGUyY2VmNzZkNTU3NTg3Y2QifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L296-L297",
+          "version": "repo-lines-v1:sha256:eac333a17efb237e00866d67fb9a067cf60001b5e2a37aaa1672cd1415163138:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI0MTk3ZDFmOTUyMDA2YWZmNTc0YmQyYTVhZjVjNzI3ZmQ4NmE0Y2I0YWUwYjg0NDY5YTE2MjQ1YmU4NTY5MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTY5NjQ1MzA5NGVlMDZhMzY2NDJiNzMzOWFmZTczNjM4YWNkMGZlMzA5MTU2MGM2MTUwMThjYjYxNzQzYTBjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmI5YWYxMGZiN2U3NWFiNzc3MTQ2MDlmNzhhNjhjMjA2YTU1MjU3MDFkMjhiMDllMTIxN2Y5YmE3NTQ4Y2M5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTgyMGViYjMwOTAwMjExMTczMjNiNTM4NTk1MWI1MzVmZDk2N2JmZWMwODNiNjE2NjZiZThmYmRkZjVkODFiMSJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L538-L538",
+          "version": "repo-lines-v1:sha256:d58f8681eff9dca7b763e6ffb9bdd1f3c918868048f8dd57fa240abb17e74771:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU4Zjg2ODFlZmY5ZGNhN2I3NjNlNmZmYjliZGQxZjNjOTE4ODY4MDQ4ZjhkZDU3ZmEyNDBhYmIxN2U3NDc3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU4Zjg2ODFlZmY5ZGNhN2I3NjNlNmZmYjliZGQxZjNjOTE4ODY4MDQ4ZjhkZDU3ZmEyNDBhYmIxN2U3NDc3MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzQ1MzQ5ZTQxN2NhZDM3MDNiM2FiNDdhZjM2ZTgwMTI3MzUzYzNkZjFjZGI5MjYwYzA1ZmI5NDE0MmU5OWQ3OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzNmZWNiNDY5MDZiMDU4OWVlMGYxNTJhNDc2Y2ViNmQ3YmIwYmQ5MmE3ZDEyMzZjZGYxMzAyOGI1MjNkMjI2MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fa894432ce3a409d8882101cf1258673",
+      "statement": "Per-sample baseDelay write law (migrated from reverb-families.md): FDN line delays are written EVERY sample as fdnLines[i].baseDelay = scaledBaseDelays[i]·curSize (OceanReverb.cpp:280-284); leaving baseDelay at 0 collapses the lines to ~1 sample and kills the Size knob; pinned by SizeChangesResponse. Any future FDN work must keep the per-sample assignment.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L280-L284",
+          "version": "repo-lines-v1:sha256:4dcefa7101828c0bc6dd03f81fc2ebd74c4efcb51d2c80ee03002a0bdb6f444e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTNjYTFmYWZjMmY3YThlMTRlYWNiN2FlYjRiMmU3MjZjNjkzMmU2YzE1Zjc2NDgzOWI0NDI2YTA5M2YzMWVhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTA5YTk5ZGZmMWY0Mzk2MDM3MWQxN2E2MzQ2ODEzM2YzYWZiYzcwZDg5MzU4ODA5M2U0OTA4NGJjODE2YTg1ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDhiYzA4Zjg4OTNlNTAxZGE1NDhhOWYxNzVkNGI3NTNmNTdmYzIzZWQzYzg0MjdlMDcwZGJlY2IyZjgxNWMxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTIwYmI2YzQ1ZjMwODE3NTI0OTg3MzBlODczZDYzZDBmN2RmM2U0NzFkYmRhMWMwMTU3NWI3NzdmMzJjODhlNiJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L247-L247",
+          "version": "repo-lines-v1:sha256:fbf02bcee71de27f2e5eafe9ec5e75a8d7a247e6b85bc640bba1868037405ba5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJmMDJiY2VlNzFkZTI3ZjJlNWVhZmU5ZWM1ZTc1YThkN2EyNDdlNmI4NWJjNjQwYmJhMTg2ODAzNzQwNWJhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmJmMDJiY2VlNzFkZTI3ZjJlNWVhZmU5ZWM1ZTc1YThkN2EyNDdlNmI4NWJjNjQwYmJhMTg2ODAzNzQwNWJhNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODkxYmFiMzhjZDViODUzMjA5YzcwN2UwNmI5NDM3NWFlYzE5MTJjYjE0Yjk0MzA0ZGNhNjcxMTEzZWRlM2I0MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2M2YzE2ZTMzMGEzYzk4MmM0NTBjNjM2Y2IyZGE3ZmVkZWM2NWRiYTQwMzliZjM1OWIzMTRjOGU4OGNhMjBjOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_db008b283cf14b6e8e0aad3a68dade8c",
+      "statement": "Same-rate re-prepare preservation (house audit-fix-4 pattern): a re-prepare with unchanged rate AND capacity keeps the line contents and the input-diffusion/smoother state via the sameRateReprepare flag (OceanReverb.cpp:92-99 + FDNLine::prepare early return), so oversample toggles run the wash through instead of cutting it; pinned by SameRateRepreparePreservesTail (bit-identical stitch vs full rebuild on rate change).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L92-L99",
+          "version": "repo-lines-v1:sha256:41c9e3b6ec201b5d26b3fa553fc85dc1d9130e62ef3ba5f06aa0352292f0fbd6:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjZjNTA5MjBhNDBiN2IzNzUzYmU0ZDc4ZjIwNDg1YjNlMzUwODBjNDlmZjdhMDg1MDhhNTdkZjY2YzE1MDA1ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTQ2YjZhYTNmOTlhMTNjYjIxZWQ2NDQ2MjdhMGFhZjhlM2Y4ZDY2NDY3M2ZhMDFiMzA3YzcwMjgxNDMzZTA2MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDYyODY4NWYyNmZjNmNkN2NkN2JhNGQ5N2UxMzU5ZDQyMTg0NWQ0MTVkMjkyMmEyNTIxMjA2MzAwODMyOWNmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmVkMGZiNjcwYWJiNWU5YWQ1ODI3YmYzYTBkZDQ1ZjBmNTdjMmEwYzhiODViNDEwMmRjYWZjY2U3ZjVjMDZkYSJ9"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L562-L562",
+          "version": "repo-lines-v1:sha256:48980a61aa84b445ff262e4cf47916435c7303fbde3acaa13ffd7a35d041de04:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5ODBhNjFhYTg0YjQ0NWZmMjYyZTRjZjQ3OTE2NDM1YzczMDNmYmRlM2FjYWExM2ZmZDdhMzVkMDQxZGUwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5ODBhNjFhYTg0YjQ0NWZmMjYyZTRjZjQ3OTE2NDM1YzczMDNmYmRlM2FjYWExM2ZmZDdhMzVkMDQxZGUwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGMzOTNlMzAyNzcyNzM2NjlhZDZhNzljMjJmYjg0ZTM1NWZiMDMzNzE3ZmRjYTBhMTMxZmE5OGQ4MDU2YjdkMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmFhZWM2MDUzYmRkM2Y2MjFmZDA3MzI4OGRmOWQwYTg4NDJjMWFlOGRiZjJhZjM5NTVhMGM2MzlhZjE3N2U0YSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_5ebcabee549d47f791011b17767b32ca",
+      "statement": "OceanReverb has NO mode axis — the mode-split audit was rejected and the preset bar is the shipped character path: 5 factory presets (Bright Wash, Console Bed, Lush Bloom, Mid Plate, Deep Sea) applied as pure non-latching recomputation (NodeView.cpp:4192-4228), capture writes 10 keys with no mode key (:4019-4035), and ChainRoundTrip.OceanFactoryPresetSeedsApplyAndRender pins every seed through the real state path.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4019-L4035",
+          "version": "repo-lines-v1:sha256:eb2e9e8334e50df6103bdeb898ae3ba5f09ac6e189bb207e9f330f26673a957f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZiNTkwMmUyNjUzNWI2MjllNmIwZmE1YmY5ZWFhMzdhNzE3Y2RjNzVjOTMyZmI2YzJlYmQxMjU2MzI4ZjBjODIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmNzBiZjQxZTgxNDAwMTUxMmMzOTNkMzY3ODhlZmNlMGYzNWM0NTdlNGI4M2I1ZTM5NTQ5OThhYzFmYWFiZWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY1MmFiNWQ1ZTQzZjgxYjJlYzBhNTJiNzY2ZDY3NmEwZWJlNjczZjcyZDdhNDRjNTc0M2JhMWEzMGU3ZmMwYTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNlOTVmYTk3MTIwYmQxOGUxN2UyYTk3MzQ2NWQ5NDM4ZDRjOGUwOTEzMTczYWE3MmU3OGM2Mjg4Y2YyZTIzODgifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4192-L4228",
+          "version": "repo-lines-v1:sha256:4425abdc6e48b35523164a0827d64285027204138cb20278a861a698a90c3a6a:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyMTE5NWE0YjczMzQyYWEwM2VjMzQ5NzBmZGUyMTljNjZlODU5NjdkODFlMTM0OTY0ZWVhNDUxZTdlNTc4Y2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZkNzU3YjNiM2VlNjUxN2MzYTczNzllYTVlNTc1MmY0YzUwZDgwZjNiYjk2ZjVhNTYxZGM3M2I0YWFjNWQ1NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyOTJkN2NiNzMyZjU5YjU2MWJlMzRiMjllNWQyMDVmNDBkYTVhNmQwMGJmNjkxYTVkNmRjNGY1NWI1MTM1NTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIifQ"
+        },
+        {
+          "resource": "repo://test/src/effect_ui_scale_tests.cpp#L635-L635",
+          "version": "repo-lines-v1:sha256:d9fa6f7ff1023e3da92b09224357b49f193a4ef144c560a3efd444537c424058:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDlmYTZmN2ZmMTAyM2UzZGE5MmIwOTIyNDM1N2I0OWYxOTNhNGVmMTQ0YzU2MGEzZWZkNDQ0NTM3YzQyNDA1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDlmYTZmN2ZmMTAyM2UzZGE5MmIwOTIyNDM1N2I0OWYxOTNhNGVmMTQ0YzU2MGEzZWZkNDQ0NTM3YzQyNDA1OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzA3MDk3MTgzZjQ3YjI2OTFjZjZjNDJhYTUwMTIzMGU3OGY3MGQ2Njc5ZDJlNzVkNDUyMTM5ZWUwZTdmZjY2MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGUzMDM5YzFhYmFmNDY4YjNlNzIyNzhlMjBmMjI5ZTg0ZGRmMTVlYmJhMzQxMzExNjQyMDUxOTM2ZDkwMjlkZSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_789167abe8de4b41827fc3f3bfd101e0",
+      "statement": "Ocean CPU budget: worst case = size 1.0 / feedback 1.0 / damping 0.0 (oceanReverbWorstCaseParams, reverb_ceiling_p0_tests.cpp:556-563); measured 2026-12-12 clean warm avg 61.4 µs per stereo-128 block, loaded avg 82.0, page-in outlier max 267.1 → kOceanReverbCeilingUs = 250 (3× worst observed avg) / kOceanReverbSpikeUs = 1100 (4× worst observed max) at :595-596; OceanReverbCpuBaseline/OceanReverbCpuGuard are registered in the BENCHMARK_TESTS tier of script/test-dsp.sh (:122-126).",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh#L122-L126",
+          "version": "repo-lines-v1:sha256:dfd52541dfe88b5739d8f7f1ba1ba0a2a69154002ce133be7b37d4584240a2a8:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRhYmVmYTc5YjYzNTU0MWE5MDNmNTllZDQyNzY3NTE2YmE3M2RkNzlmYWNhNjFmN2EwNzU4MWE2NWNhZjYxMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2IwN2ZiNTQzZjUwYzFmZjRlNTAwZDdkMzhiY2Y2OTZjOTdiZWE2NTJmOGY5OTc5M2M4NzI2YThmZTU4NzQwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWIxNTNhNmViMmJjMDhlMjdkYzgxNmVkOWZmZDI4YjhkMzdkNTJiYjhiNWUzOGYxNjFkODE2ZDliNWJiYmRmNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMyMmRjMjc2ZTRmNDk5ZjgwZjUxYTM5Y2NmOGI2MjVhMGE5YjljZWRhZDJlZTIxOGIzZWQwZDY5ZDVlMGM4ZiJ9"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L556-L563",
+          "version": "repo-lines-v1:sha256:829ab839259188146d22cc14b0ac9c2b50b5ddc6369ec0193454d221cafb4ec5:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2UxNjQ5Y2E3NDU5YWRkZjNlYjk1MGFhYTEwNmEyZWJlODBhNWU2OTJkZGU3ZGEwNmM1ZjViYmZiNjBmNGJlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGM1ZDQwNTMyM2ExMmE0ZmViNjYyYzVkYTc2N2U2Mzc4NGU3OGU0YjBkMWMyOTkyOTYxODExY2RlYzAxOWRmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTNlNTIxZWJiYzZlNjVlNmRkZWZlNWE0NDZiNzExYWQwMGI5ODNkMzJkODdkODJiYjIzNDUxNzliODkxZjhhMCJ9"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L595-L596",
+          "version": "repo-lines-v1:sha256:9826a9a42f43d1fa808cbcc900e2ec336d07cbf9fbaef301a64151ee4173e19d:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmM3Y2U5NDhmNDk5OWM0NTgxOWJjMjYxMmZhZDIxODE0YjJmNmQxNDk3NzE4MzgwNDRmY2E0ZjQyY2Y4YWYzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JlZGYyMzYzNjJjMTlmNDZlMDQ1NGYxMjcwODQwMDg3ODRlNjQzMGI0ZjM1ZTYyNTllYTZiZDdiZjhkZDIyYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjFhZmQ4MTAwYzk3ZmMyOGIzYWZjM2UzYmQyZjcxZjI3NTViNmNkMzYwMDliMjJhZTMwMDVhNzJhNTcxNDEwNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmM0MmU4YTRmMjcwZWY3NTAyMTllYzIxNzRhNWFlZjQyYjMzOTE2NzVhNDMyYTJmODM1NWRjYWQzMTExOGEwNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_da6559579e184a4ea7d5c49ebf53387e",
+      "statement": "Character-probe provenance: OceanReverbCharacterProbe.CharacterMetrics (default tier) measures band/crest/half-life against the research/ir-refs/0.0 Deep Blue 40 bed family (9 beds, 48 kHz) — MACHINE-LOCAL/UNTRACKED, so the provenance is for this machine only and the law it encodes must never be claimed clone-portable; the engine is fully deterministic (golden-angle spread walk in [0.70,1.00] with the 0.949 clamp, no Random stream), so probe runs are apples-to-apples character diffs without a reseed hook (DeterminismBitIdentical pins bit-identity).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L47-L61",
+          "version": "repo-lines-v1:sha256:01bc600bf808ddaa7e9da71e95ac529ba89c0d4f94165e5640b6c38bb224d3a7:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjZjlkNzU1MmNiMTk1MDQ4ZDlkNTU2NTFjNGY4M2E5ZGUzZTI4NTAzYjY2YWE4M2JiZDUzOWQ0NTkzOTFkOTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczMWRkMzQ2ZTUyZDA3NDAzOTYwNGFmM2YzODI0NmFlYWU0MGE4MzUyZmRmYzJmZGE4ZGEyOTJiODkyMzFjZWMifQ"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_character_probe.cpp",
+          "version": "repo-file-v1:sha256:6d37b1c148819bb6a9b620ffb93e7b13534166f48b91d1fb764ef0c79deca1b2"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L625-L625",
+          "version": "repo-lines-v1:sha256:5b584456c48e86d51dc09bc041a44d1fcb3204e84dd35568b8fb4cdc50a9fcd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI1ODQ0NTZjNDhlODZkNTFkYzA5YmMwNDFhNDRkMWZjYjMyMDRlODRkZDM1NTY4YjhmYjRjZGM1MGE5ZmNkNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI1ODQ0NTZjNDhlODZkNTFkYzA5YmMwNDFhNDRkMWZjYjMyMDRlODRkZDM1NTY4YjhmYjRjZGM1MGE5ZmNkNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjY4ZTE5YTAwMWQ3MzVkMmQxNWEzMDQ2M2ZjMjFkNTNhOWFjZTE4ZTVkMzgwMzk3ZDMyNzIwNDQ5YTRjZmEyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWFhZGE1NzYzNzhkNjEzMTBhODAxOGM3MTRlMTUzM2M4NjU0ZmZkMTc5MWRiYjY4ZDM2MDhkMmE4MDVkYjUxOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2420ea38d8dd4c6fb4ed3bb5630f2e62",
+      "statement": "Ocean test contract: 20 TESTs in test/src/ocean_reverb_effect_tests.cpp (all OceanReverbTest) plus the default-tier character probe; decay-law guards assert the decay law and NEVER a silence floor (MaxTailRingsForSeconds uses a late/early RMS ratio bound 0.73 vs 0.25; DampingIsLiveAcrossRange asserts ordering, not silence).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:5021a7690a1718e6201edf66c8334b4f52f534edd43352e02735af01b65c510b"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp#L750-L750",
+          "version": "repo-lines-v1:sha256:aad2c9fc5ac4f90870ed77ae41f5f498297b254bafef9473a921f4825caac04b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFkMmM5ZmM1YWM0ZjkwODcwZWQ3N2FlNDFmNWY0OTgyOTdiMjU0YmFmZWY5NDczYTkyMWY0ODI1Y2FhYzA0YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWFkMmM5ZmM1YWM0ZjkwODcwZWQ3N2FlNDFmNWY0OTgyOTdiMjU0YmFmZWY5NDczYTkyMWY0ODI1Y2FhYzA0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGRmOGI3ZmY4MjZkZjU2ODhmYzdmYjJjZTc1Yjc4ODA5Nzc0YTM0NDE0NDdlYmNmMmZhYWY1NDc4YjhmZTk1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTdkMmRkMTI3ODRiN2JlYjQ3NGY4YWEzYTY4ODRjMmE4YWM4NjIwYTg3MGM2ZGZjN2FhMWMwYzAyY2JmODljNiJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-12T22:35:42.169Z"
+  }
+}

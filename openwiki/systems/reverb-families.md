@@ -7,7 +7,7 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-12T22:35:42.169Z
 sources:
   - id: openwiki-source-3c5d7b43442b41cf58ee5629
     resource: repo://plugin/include/effects/retroreverb/RRDenormals.hpp
@@ -17,8 +17,6 @@ sources:
     resource: repo://plugin/include/effects/retroreverb/xl/concert48.hpp
   - id: openwiki-source-08d05ba1a475b622ca12080a
     resource: repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp
-  - id: openwiki-source-0863da961afe27f7704110e8
-    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-c450b8608814ecdd909d165d
     resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
   - id: openwiki-source-188eb58cae406426dba902dc

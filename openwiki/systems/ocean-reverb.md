@@ -6,39 +6,31 @@ tags: [reverb, oceanreverb, dsp, fdn, character-pass]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T22:34:16.000Z
+    at: 2026-12-12T22:35:42.169Z
 sources:
-  - id: openwiki-source-5d8e0728fd747442abfe
-    resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
-  - id: openwiki-source-1e1bc9db85e7e3d99e1a
-    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
-  - id: openwiki-source-5f59c654ccddf6f823d2
-    resource: repo://test/src/ocean_reverb_effect_tests.cpp
-  - id: openwiki-source-08a6b98741b7b456b389
-    resource: repo://test/src/ocean_reverb_character_probe.cpp
-  - id: openwiki-source-60f6cd28166223e5e57f
-    resource: repo://test/src/reverb_ceiling_p0_tests.cpp
-  - id: openwiki-source-623ecd3f431965938f68
-    resource: repo://test/src/effect_ui_scale_tests.cpp
-  - id: openwiki-source-aa768884d9ef311b32e9
-    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
-  - id: openwiki-source-c0273551a9686575f6fd
-    resource: repo://plugin/ui/views/gallery/EffectParams.cpp
-  - id: openwiki-source-28151f4ca341197fac33
-    resource: repo://plugin/src/ProcessorChain.cpp
-  - id: openwiki-source-ec9edcb94f265fe2cbf7
-    resource: repo://plugin/src/ProcessorState.cpp
-  - id: openwiki-source-25f3d5c6914d54593f8a
-    resource: repo://plugin/ui/model/ChainState.cpp
-  - id: openwiki-source-403cd22643c2878d5cd9
+  - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-9244ca2bda6d752966a0
+  - id: openwiki-source-a96c3e6a6062309e86c426ba
+    resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
+  - id: openwiki-source-0863da961afe27f7704110e8
+    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-d806f0d9a2546c7efd4d27ac
+    resource: repo://plugin/ui/views/gallery/EffectParams.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-fbe20d668cd183c9fb53adb2
     resource: repo://script/test-dsp.sh
-  - id: openwiki-source-a9605d7f28a71bdd2d87
-    resource: repo://plugin/ui/testbed/TileShot.cpp
-  - id: openwiki-source-baf50f0f694360874cbc
-    resource: repo://plugin/ui/testbed/SelfTests.cpp
-generated: { by: "pi", at: "2026-12-12T22:34:16.000Z" }
+  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
+    resource: repo://test/src/effect_ui_scale_tests.cpp
+  - id: openwiki-source-4a494432d2d6a0f7b324c1af
+    resource: repo://test/src/ocean_reverb_character_probe.cpp
+  - id: openwiki-source-4cb316e553c5910540cb01e2
+    resource: repo://test/src/ocean_reverb_effect_tests.cpp
+  - id: openwiki-source-eb6e55b68712208f16dad484
+    resource: repo://test/src/reverb_ceiling_p0_tests.cpp
+generated: { by: "pi", at: "2026-12-12T22:35:42.169Z" }
 ---
 
 # Ocean Reverb
@@ -83,27 +75,27 @@ never retimes the engine:
   `scaledBaseDelays` (`OceanReverb.cpp:149-156`);
 - the delay-line capacity is `lround(kMaxDelaySamples · rateScale)`
   (`OceanReverb.cpp:89-90`, `kMaxDelaySamples = 40000` at 48 kHz,
-  OceanReverb.h:93-95);
+  OceanReverb.h:93);
 - mod depth is restated in **milliseconds** (`modDepthMsFromNorm`,
-  OceanReverb.cpp:47) and converted to samples at the prepared rate
-  (`OceanReverb.cpp:207-209`), keeping its TIME under oversampling.
+  OceanReverb.cpp:46) and converted to samples at the prepared rate
+  (`OceanReverb.cpp:141, :202`), keeping its TIME under oversampling.
 
 Pinned by `RateScalingEqualDuration` (ocean_reverb_effect_tests.cpp:351).
 
 ## Loop-gain cap law (audit F2/F2b)
 
 The FDN feedback is hard-capped at `kMaxLoopGain = 0.9995`
-(OceanReverb.h:98) for EVERY dial value:
+(OceanReverb.h:97) for EVERY dial value:
 `mCompFb = jmin(feedbackFromNorm(p.feedback), kMaxLoopGain)`
-(`OceanReverb.cpp:216-219`). The old √2 = `sqrt(32/16)` matrix scale that
+(`OceanReverb.cpp:209-211`). The old √2 = `sqrt(32/16)` matrix scale that
 rode on the feedback path (max loop gain 1.413 — a saturated distortion
 oscillator above dial ~0.589) is **GONE**: with kNumLines == kFdnOrder == 16
 the Sylvester-Hadamard matrix is orthonormal exactly as built
 (`buildMatrix`, OceanReverb.cpp:66-80), mixing is energy-preserving, and
 the loop gain alone bounds the decay. The √2 level compensation moved to
 **output normalisation only** (`mWetNorm = √2 / √(kFdnOrder·0.5)`,
-OceanReverb.cpp:221-223). The per-line tanh soft-clip
-(`tanhSat(out·0.9)·1.111`, OceanReverb.h:281) is the second line of
+OceanReverb.cpp:213). The per-line tanh soft-clip
+(`tanhSat(out·0.9)·1.111`, OceanReverb.h:276) is the second line of
 defence. Pinned by `LoopGainCappedForEveryDial` (:316) and
 `DerivedConstants` (:147 — re-recorded in Wave A; the OLD >1.0 feedback
 assertion WAS the √2 bug).
@@ -115,14 +107,14 @@ law, derived per block (OceanReverb.cpp:256-258):
 `wg = 2w` below unity (`w ≤ 0.5`), `wg = 1 + (w − 0.5)` above — so the
 three landmarks hold exactly: **0 = mono, 0.5 = unity (reshape SKIPPED,
 bit-transparent), 1 = extended (wg = 1.5)**. The reshape
-(`outL/R = mid ± wg·side`, OceanReverb.cpp:346-353) is a no-op on mono
+(`outL/R = mid ± wg·side`, OceanReverb.cpp:351-352) is a no-op on mono
 buffers and at `wg == 1`. Display name "Width"
 (EffectParams.cpp:645-651, Help.cpp:306); the **persisted id stays
 `oceanSpread`** (display-only rename, values-never-touched law).
 
 **Bloom** is an INDEPENDENT decorrelation amount — it scales the even/odd
 line **parity panning** (`gain = 0.5 ± bloom·0.5·panDir`,
-OceanReverb.cpp:327-344) and is NOT multiplied with spread (the old
+OceanReverb.cpp:329-339) and is NOT multiplied with spread (the old
 `spread·bloom` product made the default output mono and left spread inert).
 The lane hint flips the image so two lanes of a stereo chain mirror; inert
 in mono-chain mode. Display name "Bloom" (Help.cpp:307); persisted id
@@ -151,7 +143,7 @@ a linearized revert measures −11.5/−10.9) plus
 ## NaN-recovery law (audit F1)
 
 A non-finite host sample is treated as silence at the **engine gate BEFORE
-the input-diffusion allpasses** (OceanReverb.cpp:290-294) so the poison
+the input-diffusion allpasses** (OceanReverb.cpp:296-297) so the poison
 can never latch in their state, and a line fed a non-finite sample clears
 its signal state while keeping baseDelay/lfoPhase
 (`FDNLine::process` isfinite check + `clearSignalState`, OceanReverb.h
@@ -228,12 +220,12 @@ The engine consumes the shared `FastWaveTables` (`tanhSat`, `sinPhase` —
 max abs err 1.47e-6 / 1.19e-6 vs std) and carries a **local** denormal
 guard (`ODenormals.hpp`, `ScopedFlushDenormals` — the house
 never-cross-include rule; protects direct engine consumers like DspTests,
-OceanReverb.cpp:232-238). The M/S width law is the same tapered piecewise
+OceanReverb.cpp:227). The M/S width law is the same tapered piecewise
 Spring uses; the LFO phase accumulator is double per line with detuned
 per-line rate offsets (`lfoOffsets()`, OceanReverb.h) so the motion never
 repeats. Per-stage allpass coefficients use a deterministic golden-angle
 spread walk in [0.70, 1.00] with the 0.949 stability clamp at the use
-site (`fillSpreadFactors`, OceanReverb.cpp:49-61) — no Random stream, so
+site (`fillSpreadFactors`, OceanReverb.cpp:56; 0.949 stability clamp at OceanReverb.h:270) — no Random stream, so
 renders stay bit-identical.
 
 ## CPU ceilings & tests

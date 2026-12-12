@@ -1,17 +1,7 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c8b87894e22bf4b5888a77f695a0538aacf1eccc1a0d5b825a813e5da0ad0d64",
+  "pageVersion": "sha256:1384173b0809431eac64bd349295245ed67415eb9a9f676bd897d8e21f20355c",
   "claims": [
-    {
-      "id": "claim_0587bd8271eb474b9076242d183539e7",
-      "statement": "OceanReverb FDN law: line delays are written EVERY sample (fdnLines[i].baseDelay = base[i]*curSize) — leaving baseDelay at 0 collapses the lines to ~1 sample and kills the Size knob; pinned by the SizeChangesResponse guard.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
-          "version": "repo-file-v1:sha256:d095571a62e1aaff906aea192922282b5f5f4594285138f7d7b143ca7e41b717"
-        }
-      ]
-    },
     {
       "id": "claim_829945d585c547d683fd5ee4e72297e5",
       "statement": "RetroReverb XL: 22 programs (XL::Programs + set_native_controls in concert48.hpp); level mechanics = levelFol loop-stability trim INSIDE the loop (dark_hall 0.98, rich_plate 0.88 caps) + post-engine wet_gain output trim (rich_plate 2.0, resonant_chords 0.25, multiband_delay 1.37, chamber 1.29, small_room 1.18); the wet gain never touches loop gain; retune rule: re-verify chain peak ceiling + budget pins. Program names are internal designations (dark_hall, rich_plate, …) — fine to keep; vendor references are not.",
@@ -31,7 +21,7 @@
           "version": "repo-lines-v1:sha256:a0eeb5069f88c15ec1f721d244c86fc177649b4aaddd5987e80e6c4a419830d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBlZWI1MDY5Zjg4YzE1ZWMxZjcyMWQyNDRjODZmYzE3NzY0OWI0YWFkZGQ1OTg3ZTgwZTZjNGE0MTk4MzBkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBlZWI1MDY5Zjg4YzE1ZWMxZjcyMWQyNDRjODZmYzE3NzY0OWI0YWFkZGQ1OTg3ZTgwZTZjNGE0MTk4MzBkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDczNjQyODVkYjg4YTA1NTg3NWUwMmZjZDY1MzU1M2MxYjQzNjdkNTg4NTFjNDhmZTNjMzkzZWNhYTAyZjhiNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzdkYWZkZGI1MjI2NDhlMmVlZjllOThlZjczZDM0MmMzNjk4YWQ4YTFhZWU5MjdhOTlmNGI0ZTVjOTFkMWIxOCJ9"
         },
         {
-          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L240-L265",
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L241-L266",
           "version": "repo-lines-v1:sha256:651d7e18d1c4fb97f8ab68d893b87b47bc861d70174f89f2ec64b7a30abcc426:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmMzBlMzAwYzE1MzM3YTBmZWNkZmQ5YWRhNDg4ODAyYzc4MGZjOWRjZTk2NTNjNDEwMTFjYWRlY2M5NDBkMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkNmIxNzA3OWU4MGY4M2U1MTUxMGJjYjY4OTZkZjc1MDExMGIwODZhNWIzNDA2N2ZjZWRkNDg5MWU0NWE2NzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MGZiNzBhMzljYzUzMzFjMTc0YzIwYTUxNjk2Y2Y5YTE5NTI5NjJiMjNmODIxN2QyZTZkNzk5OWE3OWMwYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZjk4YTk4NzNlZjZkZGFkZjU1NGNiOTg3ZWQ0ZDUzYzQ5NGQyM2RmMjA0MmYxNzQyMWQzMDg3Y2YyYjMwZTMifQ"
         }
       ]
@@ -137,6 +127,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-12T22:35:42.169Z"
   }
 }
