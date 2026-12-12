@@ -235,7 +235,8 @@ juce::var TONE3000Processor::makeToneSummary(const juce::var& toneVar) {
   // switchModel); the picker pages the full catalog from the API
   // client-side. Local tones store all their models, and the switch call
   // needs each one's stash URL (there is no catalog to fetch it from), so
-  // for them model_url ships in the summary too.
+  // for them model_url ships in the summary too, along with the content hash
+  // the UI finds the file's TONE3000 model by.
   juce::Array<juce::var> models;
   if (auto* modelsArr = tone->getProperty("models").getArray()) {
     for (const auto& m : *modelsArr) {
@@ -243,8 +244,11 @@ juce::var TONE3000Processor::makeToneSummary(const juce::var& toneVar) {
         juce::DynamicObject::Ptr slim = new juce::DynamicObject();
         slim->setProperty("id", model->getProperty("id"));
         slim->setProperty("name", model->getProperty("name"));
-        if (local)
+        if (local) {
           slim->setProperty("model_url", model->getProperty("model_url"));
+          if (model->hasProperty("content_hash"))
+            slim->setProperty("content_hash", model->getProperty("content_hash"));
+        }
         models.add(juce::var(slim.get()));
       }
     }
@@ -3207,6 +3211,9 @@ params->setProperty("studioChorusRate", row.studioChorusRate);
   // with a stereo source *and* a stereo rig; see dualMonoEngaged). The UI
   // shows stereo output meters and the Balance control, and dims Spread.
   state->setProperty("dualMonoActive", dualMonoEngaged());
+  // Spread's placement on a mono chain: before the chain (two voices, one
+  // per side of the double) or after it (see setSpreadPre).
+  state->setProperty("spreadPre", isSpreadPre());
   // True while an enabled IR block runs in true stereo, so a mono chain puts
   // two different channels out. The UI shows stereo output meters.
   state->setProperty("stereoIrActive", stereoIr);
@@ -3245,7 +3252,7 @@ juce::var TONE3000Processor::getMeterLevels() const {
     // the routing state. Hold time is a few property writes, so contention
     // with the audio thread is negligible even at per-frame polling rates.
     juce::ScopedLock lock(chainMutex);
-    root->setProperty("correlation", !stereoEnabled.load()    ? spread.correlation()
+    root->setProperty("correlation", !stereoEnabled.load()    ? spreadCorrelation.value()
                                      : mergeMixing() ? mergeMixer.correlation()
                                                             : stereoOffset.correlation());
     for (const auto& chain : lanes) {

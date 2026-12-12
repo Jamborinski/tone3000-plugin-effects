@@ -153,7 +153,7 @@ ToneSummary parseTone(const juce::var& v) {
     t.user = ToneUserRef{str(v["user"], "username"), str(v["user"], "avatar_url")};
   t.publishedAt = str(v, "published_at");
   t.models = list<ToneModelRef>(v, "models", [](const juce::var& m) {
-    return ToneModelRef{integer(m, "id"), str(m, "name"), str(m, "model_url")};
+    return ToneModelRef{integer(m, "id"), str(m, "name"), str(m, "model_url"), str(m, "content_hash")};
   });
   t.modelsCount = integer(v, "models_count");
   t.a2ModelsCount = integer(v, "a2_models_count");
@@ -722,6 +722,7 @@ ChainState ChainState::parse(const juce::var& v) {
   s.standalone = boolean(v, "standalone");
   s.inputMode = inputModeFromString(str(v, "inputMode", "stereo"));
   s.dualMonoActive = boolean(v, "dualMonoActive");
+  s.spreadPre = boolean(v, "spreadPre");
   s.stereoIrActive = boolean(v, "stereoIrActive");
   s.namSlimSizeDefault = num(v, "namSlimSizeDefault", 0);
   s.multiCore = boolean(v, "multiCore", true);

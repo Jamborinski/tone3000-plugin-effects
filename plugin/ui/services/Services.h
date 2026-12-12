@@ -21,6 +21,7 @@
 #include "Toast.h"
 #include "T3kConfig.h"
 #include "ToneAudition.h"
+#include "ToneIdentity.h"
 #include "ToneLoadFlow.h"
 #include "ToneSession.h"
 #include "UiClock.h"
@@ -62,9 +63,10 @@ public:
         autoAlign(b, toast, AutoMeasure::Kind::align),
         localFiles(chain, toast),
         modelLoads(chain, t),
+        identity(chain, t),
         connection(t),
         audition(chain, t),
-        loadFlow(chain, connection, t, audition),
+        loadFlow(chain, connection, t, audition, browser),
         updates(t, prefs, b.pluginVersion(), updateNotice) {}
 
   Backend& backend;
@@ -86,6 +88,7 @@ public:
   BrowserState browser;
   LocalFiles localFiles;
   ModelLoads modelLoads;
+  ToneIdentity identity;
   ConnectionGate connection;
   ToneAudition audition;
   ToneLoadFlow loadFlow;

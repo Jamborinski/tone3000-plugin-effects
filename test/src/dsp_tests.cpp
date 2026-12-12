@@ -431,7 +431,7 @@ TEST_P(NamEngineTest, DualMonoVoicesProcessChannelsIndependently) {
   juce::AudioBuffer<float> stereo(2, total);
   stereo.copyFrom(0, 0, inL.data(), total);
   stereo.copyFrom(1, 0, inR.data(), total);
-  dual->process(stereo, nullptr, /*dualMono=*/true);
+  dual->process(stereo, nullptr, NamEngine::Voices::Two);
 
   auto reference = [&](const std::vector<float>& in) {
     auto engine = makeNamEngine(testFile(GetParam().file), 1, 1);
@@ -476,7 +476,7 @@ TEST_P(NamEngineTest, DualMonoEngineFallsBackToFanOut) {
     juce::AudioBuffer<float> stereo(2, total);
     stereo.copyFrom(0, 0, inL.data(), total);
     stereo.copyFrom(1, 0, inR.data(), total);
-    dual->process(stereo, nullptr, false);
+    dual->process(stereo, nullptr, NamEngine::Voices::One);
     for (int i = 0; i < total; ++i) {
       ASSERT_EQ(stereo.getSample(0, i), ref.getSample(0, i)) << "at " << i;
       ASSERT_EQ(stereo.getSample(1, i), ref.getSample(0, i)) << "fan-out at " << i;
@@ -488,7 +488,7 @@ TEST_P(NamEngineTest, DualMonoEngineFallsBackToFanOut) {
     dual->prepare(512);
     juce::AudioBuffer<float> mono(1, total);
     mono.copyFrom(0, 0, inL.data(), total);
-    dual->process(mono, nullptr, true);
+    dual->process(mono, nullptr, NamEngine::Voices::Two);
     for (int i = 0; i < total; ++i)
       ASSERT_EQ(mono.getSample(0, i), ref.getSample(0, i)) << "at " << i;
   }
@@ -499,7 +499,7 @@ TEST_P(NamEngineTest, DualMonoEngineFallsBackToFanOut) {
     juce::AudioBuffer<float> stereo(2, total);
     stereo.copyFrom(0, 0, inL.data(), total);
     stereo.copyFrom(1, 0, inR.data(), total);
-    one->process(stereo, nullptr, true);
+    one->process(stereo, nullptr, NamEngine::Voices::Two);
     for (int i = 0; i < total; ++i) {
       ASSERT_EQ(stereo.getSample(0, i), ref.getSample(0, i)) << "at " << i;
       ASSERT_EQ(stereo.getSample(1, i), ref.getSample(0, i)) << "fan-out at " << i;
@@ -512,6 +512,43 @@ TEST_P(NamEngineTest, DualMonoEngineFallsBackToFanOut) {
 // 16-job limit (2 voices × 8 phases). Any job touching a sibling's stream
 // (the one hazard a voice-major slot layout could introduce) shows up as a
 // bit mismatch on one channel.
+// Voices::Warming (see the NamEngine.h header): the second voice runs on
+// channel 0 unheard, so the output is the single-voice fan-out, and after
+// getWarmupFrames() it has caught up with the first: switched to Two on a
+// mirrored signal, the two channels are bit-identical from the first frame.
+TEST_P(NamEngineTest, WarmingVoiceCatchesUpUnheard) {
+  const int block = 512;
+  auto engine = makeNamEngine(testFile(GetParam().file), 1, 1, /*voices=*/2);
+  engine->prepare(block);
+  const int warmup = engine->getWarmupFrames();
+  ASSERT_GT(warmup, 0);
+  const int asleepBlocks = 16;
+  const int warmBlocks = (warmup + block - 1) / block;
+  const int awakeBlocks = 8;
+  const int total = (asleepBlocks + warmBlocks + awakeBlocks) * block;
+  const auto in = makeNoise(total, 7101, 0.5f);
+
+  auto reference = makeNamEngine(testFile(GetParam().file), 1, 1);
+  reference->prepare(block);
+
+  juce::AudioBuffer<float> stereo(2, block), mono(1, block);
+  for (int b = 0; b < asleepBlocks + warmBlocks + awakeBlocks; ++b) {
+    const float* src = in.data() + b * block;
+    stereo.copyFrom(0, 0, src, block);
+    stereo.copyFrom(1, 0, src, block);
+    mono.copyFrom(0, 0, src, block);
+    const auto mode = b < asleepBlocks                ? NamEngine::Voices::One
+                      : b < asleepBlocks + warmBlocks ? NamEngine::Voices::Warming
+                                                      : NamEngine::Voices::Two;
+    engine->process(stereo, nullptr, mode);
+    reference->process(mono);
+    for (int i = 0; i < block; ++i) {
+      ASSERT_EQ(stereo.getSample(0, i), mono.getSample(0, i)) << "left, block " << b << " at " << i;
+      ASSERT_EQ(stereo.getSample(1, i), mono.getSample(0, i)) << "right, block " << b << " at " << i;
+    }
+  }
+}
+
 TEST_P(NamEngineTest, DualMonoForkMatchesSerialBitExact) {
   RtWorkerPool pool;
   pool.start(kFs, 512);
@@ -529,7 +566,7 @@ TEST_P(NamEngineTest, DualMonoForkMatchesSerialBitExact) {
       for (int off = 0; off < total; off += chunk) {
         float* ptrs[] = {l.data() + off, r.data() + off};
         juce::AudioBuffer<float> view(ptrs, 2, chunk);
-        engine->process(view, forkPool, true);
+        engine->process(view, forkPool, NamEngine::Voices::Two);
       }
       return std::make_pair(std::move(l), std::move(r));
     };
@@ -659,7 +696,7 @@ TEST_P(NamEngineTest, SinglePhaseDualMonoEarlyOutMatchesGenericWalk) {
     for (int off = 0; off < total; off += chunk) {
       float* ptrs[2] = {l.data() + off, r.data() + off};
       juce::AudioBuffer<float> view(ptrs, 2, chunk);
-      engine->process(view, forkPool, /*dualMono=*/true);
+      engine->process(view, forkPool, NamEngine::Voices::Two);
     }
     return std::make_pair(std::move(l), std::move(r));
   };

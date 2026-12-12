@@ -137,11 +137,13 @@ plugin/ui/
                       ChainStore, MeterStore, PresetStore, AudioDeviceStore,
                       MidiMapStore, UiPrefs, HintBus, Toast, Banners,
                       ParamBinding, AutoMeasure, SpectrumFeed, TunerFeed,
-                      ModelLoads, LocalFiles, ImageLoader, ConnectionGate,
+                      ModelLoads, LocalFiles, ToneIdentity (the TONE3000
+                      tone a local file is a copy of), ImageLoader, ConnectionGate,
                       UpdateCheck, ToneLoadFlow, Zoom, Pointer (touch or
                       mouse, read off the input at run time); the TONE3000 stack:
                       HttpClient, OAuth (PKCE), LoopbackServer,
-                      Tone3000Client, ToneSession / Tone3000Session
+                      Tone3000Client, ToneSession / Tone3000Session;
+                      AudioClip (a recording → the WAV a search by audio uploads)
   widgets/            reusable controls that know nothing about services
                       (Knob, PillButton, Popover, ContextMenu, ModalLayer,
                       DbMeter, DotMeter, TextField, DragScroller, …);
@@ -156,10 +158,11 @@ plugin/ui/
     block/            BlockDetail, BlockCard, BlockInfoPanel, BlockEqView
     browser/          ToneBrowser (the Select tone takeover: search + FilterBar over
                       the card grid, Paginator pinned under it), FilterBar /
-                      FilterChip / FilterMenu, ToneCard, Paginator, BrowserPrompt
+                      FilterChip / FilterMenu, ToneCard, Paginator, BrowserPrompt,
+                      AudioSearchField (the Audio button and the clip chip)
     settings/         SettingsScreen, PluginSettingsPage, SystemSettingsPage,
                       MidiMapSection, …
-    modals/           ConnectionModal, UpdateNotice
+    modals/           ConnectionModal, UpdateNotice, AudioSearchModal
   testbed/            UiTestbed: Main (--capture/--compare/--selftest/--bench),
                       Host (the root over the mocks, fitted like NativeEditor),
                       MockBackend, MockSession, MockSignal (the bench's moving
@@ -352,6 +355,15 @@ fit at the default width (`browser-zoom-wide`, `browser-zoom-three-up`,
   browser is mounted only while open, so coming back renders the last page
   at once with no fetch; it refreshes on the next search, filter change or
   page turn. Closing the editor forgets it.
+- Where the browser opens is `ToneLoadFlow`'s call. An add (+) opens it
+  where it was left. A swap opens it on the view (`BrowserView`: query and
+  page) the block's tone was picked from, which `BrowserState::origins`
+  records by block id whenever a pick lands (chosen or kept from an
+  audition) and honours while the block still carries that tone. A block
+  with no record (from a preset, an earlier editor) opens it on its gear
+  type with every other filter clear; one whose gear the filter row does
+  not offer (a local file) opens it where it was left. Nothing of this is
+  saved. Unit-tested in `SelfTests.cpp` ("Swap browser view").
 - `ToneQuery` (model) is the one place the filters live: text, sort, gear,
   format, tags / makes / creators, calibrated, verified, profile. It builds
   the API path itself (`requestPath`): `/tones/search` with the query string,
@@ -382,3 +394,44 @@ fit at the default width (`browser-zoom-wide`, `browser-zoom-three-up`,
 - The search box submits on Enter (or its ×, or Escape, which clear it);
   every filter change fetches page 1 at once. An older page arriving after
   a newer one is dropped.
+
+### Search by audio
+
+The search box ends in an Audio button (`AudioButton`), which opens
+`AudioSearchModal` (through `ConnectionGate`, like every TONE3000 action);
+the recording is picked or dropped there. The browser is signed-in only,
+so the feature is too. It runs on the public API alone:
+
+1. `AudioClip::read` decodes the file on `AudioClipLoader`'s worker thread
+   and converts it to what the API takes: mono, 48 kHz, 24-bit PCM WAV. The
+   readers are JUCE's (`registerBasicFormats`), no decoder is carried
+   in-tree: WAV and AIFF everywhere, MP3 through the system decoder on
+   macOS, iOS and Windows; a Linux build reads no MP3 and the dialog's copy
+   says so (`AudioClip::readsMp3`).
+   Resampling is a windowed sinc behind a low-pass when the rate comes down.
+   A clip under 2 s or over 30 s (plus half a second of slack) is refused.
+2. `ToneSession::stageAudio` mints an upload (`POST /uploads`, kind `audio`)
+   and PUTs the WAV to the returned URL with the returned headers; the
+   dialog's bar follows the bytes sent.
+3. Search calls `ToneSession::embedAudio` (`POST /embeddings`). An upload is
+   spent by one embedding attempt, so a second Search stages the clip again
+   first.
+4. The dialog hands the browser an `AudioSearch` (clip name + embedding,
+   kept in `BrowserState::audio`), and the browser lists
+   `ToneSession::similarTones` (`POST /models/similar`): the 24 closest
+   captures with a trending score of at least 1, one card per tone, no
+   pages.
+
+While an `AudioSearch` stands, the clip chip (`AudioSearchField`) takes the
+text field's place: the clip's name with an × that returns to the catalog
+(the results area carries the loading state). Starting one clears the text
+and every filter. `FilterBar::setAudioMode` leaves the filters the endpoint
+honors: the Verified chip, the gear chips it serves (`AudioSearch::offersGear`:
+no cabinets or spaces, which are IRs) and, unfolded, Tags, Makes and Creators;
+each change
+fetches the list again with the same embedding. A failed fetch keeps the
+cards on screen and turns the chip into "Search failed. Try Again"; an empty
+one has its own copy. Signing out drops the search.
+
+Scenarios: `browser-audio-*`. `AudioClip` and the request body are
+unit-tested in `SelfTests.cpp` ("AudioClip").

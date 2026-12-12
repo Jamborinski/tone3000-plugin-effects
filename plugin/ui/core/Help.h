@@ -19,7 +19,7 @@ enum class Key {
   pitch, pitchPower, pitchStep, pitchTonality, pitchWindow, pitchMix,
   toneBass, toneMiddle, toneTreble, tonePower,
   spreadOffset, spreadWobble, spreadWobblePower, spreadCrossover, spreadCrossoverPower,
-  spreadDiffuse, spreadAdvert, spreadPower, imageCorrelation, spreadMonoOutput, spreadDualMono,
+  spreadDiffuse, spreadPre, spreadAdvert, spreadPower, imageCorrelation, spreadMonoOutput, spreadDualMono,
   alignOffset, alignWobble, alignWobblePower, alignCrossover, alignCrossoverPower,
   alignDiffuse, alignAdvert, alignPower, autoAlign,
   // Top bar
@@ -31,6 +31,7 @@ enum class Key {
   browserSearch, browserSearchProfile, browserMoreFilters, browserFewerFilters, browserVerified, browserProfile, browserGear,
   browserSort, browserFormat, browserTags, browserMakes, browserCreators, browserCalibrated,
   browserClearFilter, browserProfileLocked, browserCalibratedIr, browserBackToTrending,
+  browserAudio, browserAudioRemove, browserAudioRetry, browserAudioChoose,
   browserAudition, browserAuditionStop,
   // Sign-in screen
   signInBack, signInCopyLink, signInPhone, signInNewCode, signInRetry, signInDismiss,

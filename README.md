@@ -204,7 +204,7 @@ flowchart LR
     RS --> OS(("×N ↑ *"))
     subgraph CHAINS["Tone chains, 48 kHz × oversampling factor"]
         direction LR
-        CL["Left chain\n(NAM / IR blocks;\n2 voices in dual mono)"]
+        CL["Left chain\n(NAM / IR blocks;\n2 voices in dual mono\nor under Spread Pre)"]
         CR["Right chain\n(stereo mode only)"]
     end
     OS --> CL
@@ -212,7 +212,7 @@ flowchart LR
     CL --> OS2(("×N ↓ *"))
     CR --> OS2
     OS2 --> RS2(("⇅ 48k"))
-    RS2 --> IMAGE["Spread * (mono) /\nAlign * (stereo)"]
+    RS2 --> IMAGE["Spread * (mono; or\nbefore the chain, Pre) /\nAlign * (stereo)"]
     IMAGE --> PAN["Balance + Pan *\n(per-chain trim, then\nconstant-power blend)"]
     PAN --> DCB["DC Blocker\n(~5 Hz HPF)"]
     DCB --> TS["Tone Stack *"]
@@ -284,7 +284,9 @@ flowchart LR
   candidates, chords, the two-octave range, listening results) is recorded in
   [`plugin/docs/pitch-shift.md`](plugin/docs/pitch-shift.md).
 - **Mono mode**: only the Left chain runs and the pan stage is skipped. With
-  Spread on, the chain output becomes an ADT-style stereo double; see
+  Spread on, the chain output becomes an ADT-style stereo double, or, with
+  Spread placed Pre, the instrument is doubled ahead of the chain and each
+  side plays the amp on its own voice; see
   [`plugin/docs/stereo-image.md`](plugin/docs/stereo-image.md) for the design
   (it also covers the stereo-mode Align feature below, and what happens on a
   rig that can't reproduce stereo at all: Spread stays idle and greyed out,
@@ -498,11 +500,9 @@ source). The CLAP build uses **clap-juce-extensions** and the **CLAP** SDK
   Steven Atkinson: the NAM ecosystem and
   [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore),
   which powers all amp modeling here.
-- A2 models on ARM run on the planar NEON kernels Rik Hemsley wrote for
-  [NeuralAmpModelerCore #313](https://github.com/sdatkinson/NeuralAmpModelerCore/pull/313),
-  carried in [our fork](https://github.com/tone-3000/NeuralAmpModelerCore)
-  until they land upstream. x86-64 builds run the same kernels on SSE2, and
-  eight frames at a time on AVX where the processor has AVX2.
+- A2 models run on the simd engine of
+  [nam-a2-engine](https://github.com/tone-3000/nam-a2-engine): NEON on ARM, and
+  SSE2, AVX or AVX2 on x86-64, chosen for the processor at run time.
 - [NeuralAmpModelerPlugin](https://github.com/sdatkinson/NeuralAmpModelerPlugin):
   the reference NAM plugin; the faceplate tone stack borrows its band voicing
   and the DC blocker matches its behavior.

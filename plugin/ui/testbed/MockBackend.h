@@ -75,6 +75,7 @@ public:
   bool clearChainMerge() override;
   void setStereoMode(bool) override {}
   void setInputMode(const juce::String& mode) override;
+  void setSpreadPre(bool pre) override;
   void setActiveEditChain(const juce::String&) override {}
   void setNamSlimSizeDefault(double slimSize) override;
   // E-2: the mock never hydrates an engine; a real one would load `file` and

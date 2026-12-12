@@ -164,7 +164,7 @@ NamEngine::LatencyProbe NamEngine::runLatencyProbe(double chainRate) {
           dst[i] = static_cast<float>(in[i]);
         // Mono, no pool: voice 0 only (every voice is the same model, and
         // the probe runs on the loader thread where forking is pointless).
-        process(capture, nullptr, false);
+        process(capture, nullptr, Voices::One);
         for (int i = 0; i < n; ++i)
           out[i] = static_cast<double>(dst[i]);
       },
@@ -246,7 +246,7 @@ void NamEngine::runSlotJobs(int jobCount, const int* framesByJob, RtWorkerPool* 
   }
 }
 
-void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bool dualMono) {
+void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, Voices voiceMode) {
   T3K_PROFILE_STAGE("NamModel");
   if (!isPrepared || maxBlockSize < 1) {
     throw std::runtime_error("NamEngine must be prepared before processing");
@@ -255,12 +255,17 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
   const int numSamples = buffer.getNumSamples();
   const int numChannels = buffer.getNumChannels();
 
-  // Which channels get their own voice this call: channel 0 always; channel
-  // 1 only in dual mono, on a two-voice engine, with a stereo buffer. Every
-  // other combination is the classic mono path (voice 0, then fan out), so a
-  // single-voice engine is unaffected by the flag and a two-voice engine
-  // never processes a mirrored channel twice for nothing.
-  const int activeVoices = (dualMono && voices > 1 && numChannels > 1) ? 2 : 1;
+  // Which voices run, and which reach the output. Channel 0 always has
+  // voice 0. Voice 1 owns channel 1 only when asked (Two), on a two-voice
+  // engine, with a stereo buffer; while warming it runs on channel 0's
+  // input and its output is dropped. Every other combination is the classic
+  // mono path (voice 0, then fan out), so a single-voice engine is
+  // unaffected by the mode and a two-voice engine never processes a
+  // mirrored channel twice for nothing.
+  const bool twoVoices = voiceMode == Voices::Two && voices > 1 && numChannels > 1;
+  const bool warming = voiceMode == Voices::Warming && voices > 1;
+  const int activeVoices = (twoVoices || warming) ? 2 : 1;
+  const int outputVoices = twoVoices ? 2 : 1;
   const int jobCount = activeVoices * phases;
 
   // Single-phase early-out: the default rig (oversampling off, mono chain)
@@ -288,9 +293,10 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
 
     if (singlePhaseWalk) {
       // Deinterleave == straight float → double slot fills (the
-      // compiler-vectorizable form of the generic path's phase walk).
+      // compiler-vectorizable form of the generic path's phase walk). A
+      // warming voice 1 reads channel 0 like the generic path does.
       for (int v = 0; v < activeVoices; ++v) {
-        const float* channel = buffer.getReadPointer(v) + offset;
+        const float* channel = buffer.getReadPointer(twoVoices ? v : 0) + offset;
         double* slot = slotInputs[static_cast<size_t>(v)].data();
         for (int i = 0; i < chunk; ++i)
           slot[static_cast<size_t>(i)] = static_cast<double>(channel[i]);
@@ -303,8 +309,9 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
         framesByJob[job] = chunk;
       runSlotJobs(jobCount, framesByJob, pool);
 
-      // Reinterleave == straight double → float slot copies.
-      for (int v = 0; v < activeVoices; ++v) {
+      // Reinterleave == straight double → float slot copies. A warming
+      // voice's output goes nowhere.
+      for (int v = 0; v < outputVoices; ++v) {
         float* channel = buffer.getWritePointer(v) + offset;
         const double* slot = slotOutputs[static_cast<size_t>(v)].data();
         for (int i = 0; i < chunk; ++i)
@@ -322,7 +329,7 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
     // phaseFrames is computed once from voice 0.
     std::fill(phaseFrames.begin(), phaseFrames.end(), 0);
     for (int v = 0; v < activeVoices; ++v) {
-      const float* channel = buffer.getReadPointer(v) + offset;
+      const float* channel = buffer.getReadPointer(twoVoices ? v : 0) + offset;
       int phase = phaseOffset;
       int frames[RtWorkerPool::kMaxJobs] = {};
       for (int i = 0; i < chunk; ++i) {
@@ -343,7 +350,8 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
     runSlotJobs(jobCount, framesByJob, pool);
 
     // Reinterleave each voice back onto its channel (and convert to float).
-    for (int v = 0; v < activeVoices; ++v) {
+    // A warming voice's output goes nowhere.
+    for (int v = 0; v < outputVoices; ++v) {
       float* channel = buffer.getWritePointer(v) + offset;
       int phase = phaseOffset;
       int frames[RtWorkerPool::kMaxJobs] = {};
@@ -358,9 +366,9 @@ void NamEngine::process(juce::AudioBuffer<float>& buffer, RtWorkerPool* pool, bo
     phaseOffset = (phaseOffset + chunk) % phases;
   }
 
-  // Mono path: fan voice 0's result out to the other channels. In dual mono
-  // channel 1 already carries voice 1's output and is left alone.
-  for (int ch = activeVoices; ch < numChannels; ++ch) {
+  // Mono path: fan voice 0's result out to the other channels. With two
+  // voices channel 1 already carries voice 1's output and is left alone.
+  for (int ch = outputVoices; ch < numChannels; ++ch) {
     buffer.copyFrom(ch, 0, buffer, 0, 0, numSamples);
   }
 }

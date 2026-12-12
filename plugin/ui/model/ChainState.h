@@ -93,7 +93,10 @@ struct BlockParams {
 struct ToneModelRef {
   int id = 0;
   juce::String name;
-  juce::String modelUrl;  // local tones only
+  // Local tones only: the stash copy, and the hash of what it plays
+  // (ToneIdentity finds the file's TONE3000 tone by it; "" when it has none).
+  juce::String modelUrl;
+  juce::String contentHash;
 };
 
 struct ToneUserRef {
@@ -122,6 +125,11 @@ struct ToneSummary {
   // Models this plugin loads: A2 for NAM, otherwise models_count.
   int catalogModelCount() const;
   bool isNam() const { return format.equalsIgnoreCase("nam"); }
+  // A TONE3000 tone, with a page, counts and a creator: one loaded from the
+  // catalog, or local files shown as the tone they match (ToneIdentity gives
+  // them its id). `local` says where the models come from; this says what
+  // the tone is.
+  bool inCatalog() const { return !local || id != 0; }
 };
 
 // StudioReverb voice-0 factory mod defaults (0..1 knob space) for ChainItem's
@@ -653,6 +661,9 @@ struct ChainState {
   // source and a stereo rig). The faceplate shows Balance and the stereo
   // output meter, and dims Spread, while this is set.
   bool dualMonoActive = false;
+  // Spread's placement on a mono chain: before the chain (each side of the
+  // double runs the chain on its own voice) or after it.
+  bool spreadPre = false;
   // An enabled IR block is running in true stereo, so the output is stereo
   // even on a mono chain. The output meter splits while this is set.
   bool stereoIrActive = false;
@@ -688,6 +699,25 @@ struct ChainState {
   // the tail. MIDI block-power mappings count positions along it.
   std::vector<const ChainItem*> pathBlocks(ChainSide chain) const;
 };
+
+// What the rig puts on the output bus: the one derivation every view uses
+// (the processor's BusImage, Processor.h). `spreadEnabled` is the Spread
+// power parameter, read live by the view so the plate follows the button
+// without waiting for a chain-state pull. A chain merge keeps `twoChains`;
+// views that care read `ChainState::merge`.
+enum class OutputImage {
+  mono,       // one signal on both channels
+  spread,     // a mono chain doubled by Spread, on a rig that can play it
+  spreadPre,  // the same with Spread before the chain: one voice per side
+  twoVoices,  // a mono chain run once per channel (dual mono)
+  twoChains,  // stereo chains
+};
+inline OutputImage outputImage(const ChainState& chain, bool spreadEnabled) {
+  if (chain.stereoEnabled) return OutputImage::twoChains;
+  if (chain.dualMonoActive) return OutputImage::twoVoices;
+  if (!spreadEnabled || !chain.stereoOutput) return OutputImage::mono;
+  return chain.spreadPre ? OutputImage::spreadPre : OutputImage::spread;
+}
 
 // Payload of `getMeterLevels` (dB, -60 floor).
 struct MeterLevels {

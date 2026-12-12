@@ -37,6 +37,7 @@ target_sources(DspTests PRIVATE
     src/budget_convolver_cost_tests.cpp
     src/cabinet_tests.cpp
     src/clipboard_tests.cpp
+    src/content_hash_tests.cpp
     src/convolution_reverb_tests.cpp
     src/dsp_tests.cpp
     src/dat_probe_tests.cpp
@@ -111,7 +112,7 @@ target_sources(DspTests PRIVATE
     src/nam_block_size_tests.cpp
     src/nam_baked_latency_tests.cpp
     src/nam_normalize_tests.cpp
-    src/nam_planar_tests.cpp
+    src/nam_a2_engine_tests.cpp
     src/outgain_tests.cpp
     src/padless_wav_tests.cpp
     src/plate_comb_tests.cpp
@@ -123,6 +124,7 @@ target_sources(DspTests PRIVATE
     src/processor_tests.cpp
     src/midi_map_tests.cpp
     src/node_model_tests.cpp
+    src/spread_pre_tests.cpp
     src/spread_tests.cpp
     src/state_cache_tests.cpp
     src/swap_fade_tests.cpp
@@ -137,6 +139,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/AutoOffset.cpp
     ../plugin/src/BlockEq.cpp
     ../plugin/src/BlockSpectrum.cpp
+    ../plugin/src/ContentHash.cpp
     ../plugin/src/effects/conv/ConvolutionReverb.cpp
     ../plugin/src/effects/conv/BudgetConvolver.cpp
     ../plugin/src/effects/cabinet/IRCabinet.cpp
@@ -358,4 +361,8 @@ add_dependencies(DspTests NAM)
 set_property(TARGET DspTests APPEND PROPERTY LINK_DEPENDS $<TARGET_FILE:NAM>)
 
 include(GoogleTest)
-gtest_discover_tests(DspTests)
+# Discovery runs the binary once at build time to list its tests. The x86_64
+# slice of a macOS build runs under Rosetta, whose first launch translates
+# the whole binary while the rest of the build competes for the cores; that
+# takes about as long as CMake's default 5 s allowance.
+gtest_discover_tests(DspTests DISCOVERY_TIMEOUT 60)

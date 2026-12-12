@@ -102,6 +102,8 @@ std::map<Key, String> buildTable() {
   t[Key::spreadCrossoverPower] =
       U("Crossover Power: off doubles the full band (lows lose mono safety).");
   t[Key::spreadDiffuse] = U("Diffuse Power: phase-decorrelates the lagged side. Off: a pure delay.");
+  t[Key::spreadPre] =
+      U("PRE: Spread before the chain, each side plays the amp on its own (2x amp CPU). Off: after the chain.");
   t[Key::spreadAdvert] = U("Spread: mono-to-stereo double via a wobbling short lag. Click: enable.");
   // On touch the advanced deck answers a hold on the Offset knob only, so the
   // power rows drop the tail touchify would turn into a false promise.
@@ -163,6 +165,10 @@ std::map<Key, String> buildTable() {
   t[Key::browserMakes] = U("Makes: only tones of the chosen makes and models.");
   t[Key::browserCreators] = U("Creators: only tones by the chosen creators.");
   t[Key::browserCalibrated] = U("Calibrated: only tones with a calibrated model.");
+  t[Key::browserAudio] = U("Audio: find the captures that sound closest to a recording.");
+  t[Key::browserAudioRemove] = U("Remove: leave the search by audio.");
+  t[Key::browserAudioRetry] = U("Try again: run the search by audio again.");
+  t[Key::browserAudioChoose] = U("Choose a recording: a 2 to 30 second audio file. Or drop one here.");
   t[Key::browserClearFilter] = U("Click the name: change this filter - x: clear it.");
   t[Key::browserProfileLocked] =
       U("Unavailable while a profile filter is set: your own tones list by title and gear only. Clear the profile to use it.");

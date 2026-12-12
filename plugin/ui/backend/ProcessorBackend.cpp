@@ -1,5 +1,7 @@
 #include "ProcessorBackend.h"
 
+#include "T3kConfig.h"
+
 #include "WindowKeyEvents.h"
 
 namespace t3k::ui {
@@ -117,6 +119,7 @@ bool ProcessorBackend::setChainMerge(const juce::String& side, const std::string
 }
 bool ProcessorBackend::clearChainMerge() { return processor_.clearChainMerge(); }
 void ProcessorBackend::setStereoMode(bool enabled) { processor_.setStereoMode(enabled); }
+void ProcessorBackend::setSpreadPre(bool pre) { processor_.setSpreadPre(pre); }
 void ProcessorBackend::setInputMode(const juce::String& mode) {
   processor_.setInputMode(TONE3000Processor::inputModeFromString(mode));
 }
@@ -319,7 +322,7 @@ void ProcessorBackend::cancelAutoOffset() { processor_.cancelAutoOffset(); }
 juce::var ProcessorBackend::pollAutoOffset() { return processor_.pollAutoOffset(); }
 
 // Misc
-juce::String ProcessorBackend::pluginVersion() { return JucePlugin_VersionString; }
+juce::String ProcessorBackend::pluginVersion() { return config::kPluginVersion; }
 juce::String ProcessorBackend::uniqueDeviceId() { return juce::SystemStats::getUniqueDeviceID(); }
 void ProcessorBackend::setAccessToken(const juce::String& token) {
   processor_.setAccessToken(token);
