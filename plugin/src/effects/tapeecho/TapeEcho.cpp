@@ -134,13 +134,14 @@ void TapeEcho::setParams(const Params& in) {
 
   // --- Levels + constant-power balance pans ---
   echoLevelGain_ = static_cast<float>(p.echoLevel);
-  // Return-side structural makeup (level rebalance): the spring return sat
-  // ~19-32 dB under the echo tail (the Tape-variant path is structurally
-  // quieter -- clamped feedback, small dark delay, no LFO). x2.0 (+6 dB)
-  // puts a 100 % spring return at echo parity (Classic variant) / ~-13 dB
-  // (Tape variant) and the default 50 % return proportionally closer --
-  // musically present without drowning the echo (the sum's +-10 safety
-  // clamp still guards the mix).
+  // Return-side structural makeup (level rebalance): historically the spring
+  // return sat ~19-32 dB under the echo tail. x2.0 (+6 dB) puts a 100 %
+  // spring return at echo parity for BOTH sub-variants -- measured +2.1 dB
+  // (spring=0, LFO-live Classic law) and +0.1 dB (spring=1, real-tank
+  // window; it sat ~-13 dB while the shared tape clamp capped the loop at
+  // 16.7 ms) -- and the default 50 % return proportionally closer:
+  // musically present without drowning the echo (the sum's +-10 safety clamp
+  // still guards the mix).
   constexpr float kSpringReturnMakeup = 2.0f;
   reverbLevelGain_ = static_cast<float>(p.reverbLevel) * kSpringReturnMakeup;
   echoPanL_ = static_cast<float>(std::sqrt(1.0 - p.echoPan));
@@ -174,17 +175,48 @@ void TapeEcho::setParams(const Params& in) {
 
   // --- Spring (Classic law always; p.spring picks the Tape clamps) ---
   // TapeEcho's spring tank is voiced with the Classic law (the pre-character
-  // pass engine of 964db018): spring=1 ("Tape") is the 964db018 mode-1
-  // derived constants (tapeBaseDelay/tapeFeedbackClamp, 2-3 coils, 0-24
-  // stages, LFO off) via the engine-internal tapeClamps request; spring=0
-  // ("Standard") is the same law with the LFO live at the pinned 0.05
-  // warble. The internal flag keeps the clamps exact for ANY spring* sub-param
-  // values (they are host-settable); springReverbMode stays the single
-  // user-facing mode axis on the SpringReverb block face.
+  // pass engine of 964db018). spring=1 ("Tape") additionally requests the
+  // engine-internal tapeClamps (feedback clamp [0.70, 0.88], 2-3 coils,
+  // 0-24 stages, LFO off); spring=0 ("Standard") is the same law with the
+  // LFO live at the pinned 0.05 warble. The internal flag keeps the clamps
+  // exact for ANY spring* sub-param values (they are host-settable);
+  // springReverbMode stays the single user-facing mode axis on the
+  // SpringReverb block face.
+  //
+  // DELAY WINDOW: the spring is a REAL reverb, not the 964db018 mode-1 tape
+  // plink. The shared tape recipe clamps the loop to [400, 800] samples
+  // (16.7 ms at 48k) -- T60 0.1-0.6 s, "barely any actual reverb, really
+  // fast" (user report) -- and it saturated the Size knob above springSize
+  // ~49%. So TapeEcho requests the engine's tapeDelayWindow
+  // [1500, 4000] samples (31.25-83.33 ms) and maps springSize onto exactly
+  // that window -- the knob is live end to end (no clamp dead zone), and
+  // the default (0.8) lands on a 3500-sample (72.9 ms) loop with feedback
+  // 0.83 -> a measured effective T60 ~1.1 s in the low/mid band for a 440 Hz
+  // excitation (the pure-feedback upper bound ~2.5 s overstates it: the
+  // engine's per-loop losses shorten every pass) and a return level at echo
+  // parity (the old clamped loop sat ~13 dB under). The HF band stays short
+  // -- that is the springDark damping, the spring character. The spring=1 ==
+  // 964db018 mode-1 equivalence is deliberately RETIRED by user request;
+  // the engine gate (ClassicTapeClampsIsBitIdenticalTo964TapeMode) still
+  // pins the shared recipe with the window unset (default 0/0).
   SpringReverb::Params sp;
   sp.mode = SpringReverb::kClassic;
   sp.tapeClamps = (p.spring >= 0.5);
-  sp.size = p.springSize;
+  // Shared constants from the SpringReverb engine (31.25-83.33 ms at 48 kHz)
+  // -- single source, no local literals to drift.
+  sp.tapeDelayWindowMinSmp = SpringReverb::kTapeTankWindowMinSmp;
+  sp.tapeDelayWindowMaxSmp = SpringReverb::kTapeTankWindowMaxSmp;
+  // Map springSize onto the window: sizeToSamples is linear over
+  // [kMinDelaySamples, kMaxDelaySamples], so inverting it keeps the knob
+  // live across its full span inside [min, max] (the engine-side window
+  // clamp is then a no-op belt-and-braces for host-settable oddities).
+  const double tankSpanSmp = static_cast<double>(
+      SpringReverb::kMaxDelaySamples - SpringReverb::kMinDelaySamples);
+  const double tankSmp = SpringReverb::kTapeTankWindowMinSmp +
+                         p.springSize *
+                             (SpringReverb::kTapeTankWindowMaxSmp -
+                              SpringReverb::kTapeTankWindowMinSmp);
+  sp.size = (tankSmp - SpringReverb::kMinDelaySamples) / tankSpanSmp;
   sp.resonance = p.springDecay;
   sp.damping = p.springDark;
   sp.stages = p.springDiffuse;

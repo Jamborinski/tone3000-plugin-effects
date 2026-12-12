@@ -1879,6 +1879,16 @@ int tePeakSample(const std::vector<float>& out, int from, int to) {
   return best;
 }
 
+// RMS of v over [from, to) (clamped to the vector; 0 if empty).
+double teRmsWindow(const std::vector<float>& v, int from, int to) {
+  double acc = 0.0;
+  int n = 0;
+  for (int i = std::max(0, from); i < std::min(to, (int)v.size()); ++i, ++n)
+    acc += static_cast<double>(v[static_cast<size_t>(i)]) *
+           v[static_cast<size_t>(i)];
+  return n > 0 ? std::sqrt(acc / n) : 0.0;
+}
+
 // The 0.5 default base time (rate=0.5 -> 270 ms).
 constexpr int kTeBaseDelaySmp = static_cast<int>(270.0 * 48.0);  // 12960 @ 48 kHz
 
@@ -2022,14 +2032,6 @@ TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
     fx.setParams(p);
     return tePipe(fx, teBurst());
   };
-  auto rmsWin = [](const std::vector<float>& v, int from, int to) {
-    double acc = 0.0;
-    int n = 0;
-    for (int i = std::max(0, from); i < std::min(to, (int)v.size()); ++i, ++n)
-      acc += static_cast<double>(v[static_cast<size_t>(i)]) *
-             v[static_cast<size_t>(i)];
-    return n > 0 ? std::sqrt(acc / n) : 0.0;
-  };
   // The spring contribution = the rev-on render minus the rev-off render
   // (both echo paths are identical: same params, same burst).
   const auto off = renderSpring(0.0, 0.65, 0.8);
@@ -2046,9 +2048,9 @@ TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
   // Post-burst window (the burst ends at 50 ms): the tank's wash lives here.
   const int from = static_cast<int>(0.1 * kFs);
   const int half = static_cast<int>(0.4 * kFs);
-  const double tailEarly = rmsWin(diff, from, from + half);
-  const double tailLate = rmsWin(diff, from + half, (int)diff.size());
-  const double knobDelta = rmsWin(knob, from, (int)knob.size());
+  const double tailEarly = teRmsWindow(diff, from, from + half);
+  const double tailLate = teRmsWindow(diff, from + half, (int)diff.size());
+  const double knobDelta = teRmsWindow(knob, from, (int)knob.size());
   std::cout << "  [spring-return] tailEarly=" << tailEarly
             << " tailLate=" << tailLate << " knobDelta=" << knobDelta
             << std::endl;
@@ -2057,21 +2059,22 @@ TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
   // ~28 dB under the echo tail (nearly inaudible at defaults). The spring's
   // share of the SAME-window echo energy must clear a floor; the floor sits
   // above the pre-fix ratio and below the post-fix target (-6..-10 dB).
-  const double echoRms = rmsWin(off, from, from + half);
+  const double echoRms = teRmsWindow(off, from, from + half);
   const double levelRatio = echoRms > 0.0 ? tailEarly / echoRms : 0.0;
   std::cout << "  [spring-level] echoRms=" << echoRms
             << " springUnderEchoDb="
             << (20.0 * std::log10(std::max(levelRatio, 1e-12))) << std::endl;
   EXPECT_GE(levelRatio, 0.15)
       << "the spring return is buried under the echo at 100 % return level";
-  // The quiet variant: the block's DEFAULT spring (spring=1, the Tape-clamped
-  // path) is structurally quieter -- pre-rebalance it sat ~19 dB under the
-  // echo even at a 100 % return (the historical "28 dB under" complaint at
-  // defaults). The renders are seeded above, so the numbers are exact: the
-  // pre-rebalance ratio is 0.108 (-19.3 dB), the +6 dB return makeup doubles
-  // it to 0.216 (-13.3 dB); the floor sits between the two with margin.
-  // The echo path is independent of the spring* params, so `off` is the valid
-  // echo-only reference here too.
+  // The DEFAULT spring (spring=1, the Tape sub-variant). History: while the
+  // shared tape clamp capped the tank loop at 16.7 ms this return sat ~13 dB
+  // under the echo (ratio 0.216) -- the user-reported "barely any actual
+  // reverb". The engine-internal tapeDelayWindow request (default springSize
+  // 0.8 -> ~73 ms loop) brings it to echo parity: measured ratio ~1.01
+  // (+0.1 dB). The renders are seeded above, so the numbers are exact; the
+  // floor sits between the old clamped engine's 0.216 and the real-reverb
+  // 1.01, pinning the fix. The echo path is independent of the spring*
+  // params, so `off` is the valid echo-only reference here too.
   {
     TapeEcho fx;
     fx.prepare(kFs);
@@ -2091,12 +2094,12 @@ TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
     std::vector<float> diffT(onT.size());
     for (size_t i = 0; i < onT.size(); ++i)
       diffT[i] = onT[i] - off[i];
-    const double tapeRms = rmsWin(diffT, from, from + half);
+    const double tapeRms = teRmsWindow(diffT, from, from + half);
     const double tapeRatio = echoRms > 0.0 ? tapeRms / echoRms : 0.0;
     std::cout << "  [spring-level-tape] tapeRms=" << tapeRms
               << " tapeUnderEchoDb="
               << (20.0 * std::log10(std::max(tapeRatio, 1e-12))) << std::endl;
-    EXPECT_GE(tapeRatio, 0.16)
+    EXPECT_GE(tapeRatio, 0.5)
         << "the default (Tape) spring return is buried under the echo at "
            "100 % return level";
   }
@@ -2104,6 +2107,68 @@ TEST(TapeEchoSpringReturnTest, ReturnIsAudibleDecaysAndIsLive) {
   EXPECT_LT(tailLate, tailEarly) << "the spring tail does not decay";
   EXPECT_GT(knobDelta, 1e-4)
       << "springDark no longer shapes the return (dead/latched tank?)";
+}
+
+// FIX 2 regression: the default spring=1 tank must be a REAL reverb, not the
+// old 16.7 ms tape-clamped loop (T60 <= 0.6 s -- the user-reported "barely
+// any actual reverb, really fast"). This pins the decay LENGTH end-to-end: a
+// late window ~1.5-2.0 s after the burst must still carry tank energy. The
+// old engine measures ~0 there (T60 <= 0.6 s, so the window sits 2.5+ T60s
+// down); the real-reverb tank (73 ms loop at the default springSize) has a
+// measured effective T60 ~1.1 s for this 440 Hz burst -- the pure-feedback
+// upper bound (~2.5 s from fb 0.83) overstates it because the engine's
+// per-loop losses shorten every coil pass, the same physics the RackReverb
+// digest gates pin.
+TEST(TapeEchoSpringReturnTest, DefaultTankDecaysForSecondsNotMilliseconds) {
+  // Same seeding discipline as the audibility test above: the coil character
+  // is randomly seeded at prepare() (time-seeded), so seed every instance.
+  constexpr uint32_t kSpringSeed = 0x5EED1234u;
+  // 3.2 s input: the same 50 ms 440 Hz burst, then silence long enough that
+  // the [1.5, 2.0] s analysis window sits >1.4 s past the burst end.
+  std::vector<float> in(static_cast<size_t>(32 * kFs / 10), 0.0f);
+  const int burstLen = 48000 / 20;  // 50 ms
+  for (int i = 0; i < burstLen; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  auto render = [&](double revOn) {
+    TapeEcho fx;
+    fx.prepare(kFs);
+    fx.reseedSpring(kSpringSeed);
+    TapeEcho::Params p = teParams(0.5, 0.3);
+    p.rev = revOn;
+    p.reverbLevel = 1.0;
+    p.dwell = 1.0;
+    p.spring = 1.0;  // the block's default variant (real-tank window)
+    p.springDecay = 0.8;
+    p.springDark = 0.65;
+    p.springSize = 0.8;  // default -> ~73 ms tank loop
+    p.noise = 0.0;
+    fx.setParams(p);
+    return tePipe(fx, in);
+  };
+  const auto off = render(0.0);
+  const auto on = render(1.0);
+  ASSERT_EQ(off.size(), on.size());
+  // The spring contribution = on - off (the echo paths are identical and
+  // subtract out, exactly as in the audibility test above).
+  std::vector<float> diff(on.size());
+  for (size_t i = 0; i < on.size(); ++i)
+    diff[i] = on[i] - off[i];
+  const double earlyRms =
+      teRmsWindow(diff, static_cast<int>(0.1 * kFs),
+                  static_cast<int>(0.5 * kFs));
+  const double lateRms =
+      teRmsWindow(diff, static_cast<int>(1.5 * kFs),
+                  static_cast<int>(2.0 * kFs));
+  std::cout << "  [spring-decay] earlyRms=" << earlyRms << " lateRms="
+            << lateRms << std::endl;
+  // Measured (seeded, exact): earlyRms ~0.171, lateRms ~1.74e-5 -- the floor
+  // sits at ~1/3 of the measured late value. The old 16.7 ms tape-clamped
+  // loop (same per-loop losses, 4.375x shorter -> T60 ~0.25 s) measures ~0
+  // in this window, so the floor pins the real-reverb fix with >9 orders of
+  // magnitude of discriminative margin.
+  EXPECT_GT(lateRms, 5e-6) << "the tank is dead by 1.5 s -- the old 16.7 ms "
+                             "tape-clamped loop (T60 <= 0.6 s) measures ~0 here";
 }
 
 // --- Noise (dither floor) + 24-bit detent ---------------------------------

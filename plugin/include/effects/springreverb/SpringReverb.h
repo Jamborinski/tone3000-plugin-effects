@@ -75,6 +75,15 @@ class SpringReverb {
   static constexpr int kMinDelaySamples = t3k::spring::kMinDelaySamples;
   static constexpr int kMaxDelaySamples = t3k::spring::kMaxDelaySamples;
   static constexpr int kDensityMaxSamples = t3k::spring::kDensityMaxSamples;  // the density-comb delay cap
+  // The Tape (mode 1) real-tank delay window, in base-rate (48 kHz) samples:
+  // 31.25-83.33 ms at 48 kHz (rate-scaled by sampleRate_/48000 in
+  // setParams). Single source for BOTH the engine's mode-1 default (kTape
+  // with the engine-internal window fields unset -- the public block path)
+  // and TapeEcho's explicit tapeDelayWindow request (it sets these same
+  // values): a real spring tank loops at 30-100 ms, where the legacy
+  // [400, 800] tape clamp (8.3-16.7 ms, T60 0.1-0.6 s) was a plink.
+  static constexpr double kTapeTankWindowMinSmp = 1500.0;
+  static constexpr double kTapeTankWindowMaxSmp = 4000.0;
   // The modulated main delay line is allocated a little larger than the max
   // base length so the LFO depth can push the tap past baseDelay_ safely; the
   // pitch scale is clamped to this capacity in setParams().
@@ -92,22 +101,49 @@ class SpringReverb {
     double pitch = 0.5;       // 0..1 -> -32..+32 semitones (0.5 = 0)
     double coils = 0.167;     // 0..1 -> 1..7 coils (0.167 = 2)
     double stages = 0.12;     // 0..1 -> 1..256 dispersion stages (0.12 ~= 32)
-    // 0..1 -> 0..100 Hz (quadratic). Default 0 = LFO off: this NSDMI IS the
-    // fresh-insert sound (prepare() ends in setParams(params_), and an
-    // inserted block renders before its first knob push), so it MUST equal
-    // the UI default (ChainBlock springModRate = 0.0). TapeEcho sets its own
-    // 0.05 explicitly (TapeEcho.cpp spring tank).
+    // 0..1 -> LFO rate. Standard/Lush: 0..8 Hz (quadratic -- the musical
+    // spring-drift band; the modulation retune of the user-reported
+    // "wonky/random" wobble). Classic: the legacy 0..100 Hz quadratic,
+    // kept verbatim because the 964db018 bit-identity goldens include
+    // modRate > 0 sets (the vintage top end is audio-rate tremolo -- a
+    // documented quirk of the gated recipe, not fixed here). Tape: forced
+    // off. Default 0 = LFO off: this NSDMI IS the fresh-insert sound
+    // (prepare() ends in setParams(params_), and an inserted block renders
+    // before its first knob push), so it MUST equal the UI default
+    // (ChainBlock springModRate = 0.0). TapeEcho sets its own 0.05
+    // explicitly (TapeEcho.cpp spring tank).
     double modRate = 0.0;
-    double modDepth = 0.4;    // 0..1 -> fraction of the base delay (0..0.5)
+    // 0..1 -> fraction of the base delay (0..0.5) under the legacy law;
+    // Standard/Lush cap the resulting tap travel at kSpringLfoDepthCapMs
+    // milliseconds (the retune), Classic keeps the legacy fraction.
+    double modDepth = 0.4;
     double width = 0.5;       // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
     int mode = 0;             // 0..kNumModes-1: Mode enum (kStandard..kLush)
     // Engine-internal voicing request (NOT persisted, NOT on the ChainBlock
     // face, never set by the public block): apply the Tape derived-constant
-    // clamps (tape delay/feedback, 2-3 coils, 0-24 stages, LFO off) on top of
-    // the CURRENT mode's law. Only TapeEcho sets it -- its spring=1 "Tape"
-    // sub-variant is the 964db018 mode-1 derived constants on the Classic law.
-    // springReverbMode stays the single user-facing mode axis.
+    // clamps (tape feedback, 2-3 coils, 0-24 stages, LFO off) on top of the
+    // CURRENT mode's law. Only TapeEcho sets it -- its spring=1 "Tape"
+    // sub-variant. springReverbMode stays the single user-facing mode axis.
+    // NOTE: with the window fields below UNSET (0/0), kClassic+tapeClamps
+    // keeps the 964db018 shared [400, 800] tape recipe byte-identical (the
+    // ClassicTapeClamps gate); kTape mode never rides that path -- its
+    // unset-window default is the real-tank window (kTapeTankWindow*).
     bool tapeClamps = false;
+    // Engine-internal tape-delay window request (NOT persisted, NOT on the
+    // ChainBlock face, never set by the public block; same status as
+    // tapeClamps). When BOTH are > 0 and the tape clamps are active, the
+    // tape base delay clamps the rate-scaled sizeToSamples length to
+    // [min, max] (base-rate samples) INSTEAD of the shared 0.40x /
+    // [400, 800] tape recipe. Only TapeEcho sets it -- its spring is a REAL
+    // reverb tank (the shared recipe capped the loop at 16.7 ms: T60
+    // 0.1-0.6 s, "barely any actual reverb", and saturated the Size knob
+    // above ~49%); it sets kTapeTankWindowMin/MaxSmp. Default 0/0: kTape
+    // (mode 1) maps its size linearly across the kTapeTankWindow* window
+    // (the block's own real-tank default), while kClassic+tapeClamps keeps
+    // the shared 964db018 recipe byte-identical (the ClassicTapeClamps
+    // gate).
+    double tapeDelayWindowMinSmp = 0.0;
+    double tapeDelayWindowMaxSmp = 0.0;
   };
 
   void prepare(double sampleRate);
@@ -150,6 +186,10 @@ class SpringReverb {
   /** Public for tests: the effective LFO rate (Hz) setParams derived from
       modRate -- a default-prepared engine (no setParams) must read 0. */
   float derivedLfoRateHz() const { return lfoRate_; }
+  /** Public for tests: the effective LFO depth fraction setParams derived
+      from modDepth -- the Standard/Lush retune caps it to a few ms of tap
+      travel; Classic keeps the legacy 0..0.5 fraction. */
+  float derivedLfoDepthFraction() const { return lfoDepth_; }
 
  private:
   // One allpass (transposed direct form II, the "optimized" form).
@@ -181,10 +221,15 @@ class SpringReverb {
     // accumulator stalls on ULPs; convert to float only for sinPhase.
     double lfoPhase = 0.0;
     // Seeded per-coil LFO decorrelation (audit fix 5): a uniform phase
-    // offset in [0,1) cycles and a small rate detune (+-4%), both drawn from
-    // the same juce::Random stream as the allpass coeffs, so coils do not
-    // modulate in lockstep and reseedSprings() stays deterministic.
+    // offset in [0,1) cycles and a rate-detune deviation (raw draw +-4%),
+    // both drawn from the same juce::Random stream as the allpass coeffs, so
+    // coils do not modulate in lockstep and reseedSprings() stays
+    // deterministic. setParams scales the deviation per the mode law:
+    // +-4% on Classic (964db018 bit-identity gated), +-1% on Standard/Lush
+    // (the modulation retune -- at musical rates the wider scatter read as
+    // random chorusing).
     float lfoPhaseOffset = 0.0f;
+    float lfoDetuneDev = 0.0f;
     float rateDetune = 1.0f;
     float hpMem = 0.0f;
     float lastOut = 0.0f;

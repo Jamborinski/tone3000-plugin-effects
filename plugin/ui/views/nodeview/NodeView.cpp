@@ -205,7 +205,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "140 plate hybrid -- 12-comb plate body + figure-eight tank color, 3k PEQ + 6k sparkle, long metallic tail"};
   static const char* sp[SpringReverb::kNumModes] = {
       "modern spring -- boom bloom, metallic splash, level-driven bite",
-      "tape spring -- the tank clamped small and dark, fast and lo-fi",
+      "tape spring -- dark, fast-decaying tape clamps on a real-length 31-83 ms tank",
       "classic '63 -- the original law: fixed combs, one-pole damping, symmetric tanh",
       "lush -- the modern spring over a wide tank layer, long and warm"};
   static const char* sc[StudioChorus::kNumModes] = {
@@ -4138,7 +4138,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
   }
   if (kind == "springReverb") {
     // The 5 factory spring presets: one per mode law (Tape / Classic / Lush)
-    // plus two Modern seeds. Each pins its mode -- the mode is a captured
+    // plus two Standard-mode seeds. Each pins its mode -- the mode is a captured
     // param (RackReverb precedent), and the restore path is non-latching
     // (SpringReverb::setParams is stateless per call), so application is pure
     // recomputation. Key order mirrors presetCapture's springReverb branch.
@@ -4152,8 +4152,12 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Tape Spring",  1, 0.50, 0.70, 0.75, 0.30, 0.20, 0.45, 0.25, 0.50, 0.00, 0.50, 0.40},
         {"Classic '63",  2, 0.55, 0.72, 0.55, 0.25, 0.25, 0.50, 0.30, 0.30, 0.15, 0.50, 0.35},
         {"Lush Tank",    3, 0.60, 0.78, 0.45, 0.40, 0.35, 0.42, 0.45, 0.35, 0.20, 0.60, 0.40},
-        {"Modern Boing", 0, 0.45, 0.80, 0.35, 0.35, 0.30, 0.55, 0.60, 0.25, 0.30, 0.55, 0.50},
-        {"BX15 Bed",     0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.05, 0.45, 0.25},
+        {"Studio Boing", 0, 0.45, 0.80, 0.35, 0.35, 0.30, 0.55, 0.60, 0.25, 0.30, 0.55, 0.50},
+        // Console Bed keeps its measured-bed drift: the seed was raised
+        // 0.05 -> 0.18 so the retuned musical law (norm^2 * 8 Hz) still
+        // lands at ~0.26 Hz, the rate the 0.05 seed gave under the legacy
+        // 0..100 Hz law (0.25 Hz).
+        {"Console Bed",  0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.18, 0.45, 0.25},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kSpringPresets) {

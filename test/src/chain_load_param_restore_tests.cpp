@@ -323,7 +323,8 @@ TEST(ChainLoadParamRestoreTest, SpringReverbLoadedModeRestoreOnBoot) {
 
   // (2) Engine struct: the exact call the restore funnel makes carries the
   // loaded mode into the DSP param struct, and the engine-internal tapeClamps
-  // request stays OFF on the public path (only TapeEcho sets it).
+  // + tape-delay-window requests stay OFF on the public path (only TapeEcho
+  // sets them).
   ChainBlock blk("spring-restore", ChainBlockType::EFFECT);
   blk.springReverbMode = 3;
   blk.springSize = 0.6;
@@ -338,4 +339,10 @@ TEST(ChainLoadParamRestoreTest, SpringReverbLoadedModeRestoreOnBoot) {
       << "loaded spring resonance did not reach the DSP struct";
   EXPECT_FALSE(sp.tapeClamps)
       << "tapeClamps is engine-internal: the public block must never set it";
+  EXPECT_DOUBLE_EQ(sp.tapeDelayWindowMinSmp, 0.0)
+      << "the tape-delay window is engine-internal: the public block must "
+         "never set it (default 0/0 = the shared 964db018 tape recipe)";
+  EXPECT_DOUBLE_EQ(sp.tapeDelayWindowMaxSmp, 0.0)
+      << "the tape-delay window is engine-internal: the public block must "
+         "never set it (default 0/0 = the shared 964db018 tape recipe)";
 }

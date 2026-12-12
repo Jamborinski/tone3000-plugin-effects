@@ -299,7 +299,7 @@ std::map<Key, String> buildTable() {
   t[Key::oceanModDepth] = knobDesktop("ModDepth", "how much that LFO wobbles the delays (0-50 samples) -- more = deeper, more 'underwater' motion on the tail.");
   t[Key::oceanSpread] = knobDesktop("Spread", "stereo width of the wash -- 0 = mono (L == R), 1 = wide.");
   t[Key::oceanBloom] = knobDesktop("Bloom", "scales the stereo spread of the paired FDN lines (pan width = Spread x Bloom) -- more = a wider, more enveloping wash.");
-  t[Key::springSize] = knobDesktop("Size", "the base delay of the spring tank (50-4000 samples @48k) -- how big the spring sounds.");
+  t[Key::springSize] = knobDesktop("Size", "the base delay of the spring tank (50-4000 samples @48k; Tape mode maps it live onto the 31-83 ms real-tank window) -- how big the spring sounds.");
   t[Key::springResonance] = knobDesktop("Resonance", "the coil feedback -- higher = a longer, more ringing tail; near the top edge the spring self-oscillates.");
   t[Key::springDamping] = knobDesktop("Damp", "the spring's high-frequency loss -- more = a darker, duller tail (a real spring's damping).");
   t[Key::springCoupling] = knobDesktop("Couple", "the coil cross-coupling -- more = the L/R springs smear into each other.");
@@ -307,8 +307,8 @@ std::map<Key, String> buildTable() {
   t[Key::springPitch] = knobDesktop("Pitch", "the spring delay is pitched by -32..+32 semitones (0.5 = 0) -- detunes the metallic ring to fit the mix.");
   t[Key::springCoils] = knobDesktop("Coils", "how many spring coils blend (1-7) -- more = a smoother, thicker tail.");
   t[Key::springStages] = knobDesktop("Stages", "allpass dispersion stages per coil (1-256) -- more = a smoother, less resonant ring.");
-  t[Key::springModRate] = knobDesktop("ModRate", "wobble speed on the spring delay (0-100 Hz, quadratic dial). 0 = no movement.");
-  t[Key::springModDepth] = knobDesktop("ModDepth", "wobble depth on the spring delay (up to 50% of the base delay) -- more = a deeper, looser waver.");
+  t[Key::springModRate] = knobDesktop("ModRate", "wobble speed on the spring delay -- Standard/Lush: 0-8 Hz musical drift (quadratic dial); Classic keeps its vintage 0-100 Hz dial. 0 = no movement.");
+  t[Key::springModDepth] = knobDesktop("ModDepth", "wobble depth on the spring delay -- Standard/Lush cap the travel at a gentle ~2 ms; Classic keeps the legacy up-to-50%-of-base law. More = a deeper, looser waver.");
   t[Key::springWidth] = knobDesktop("Width", "the wet stereo image width (M/S): 0 = mono, 50% = natural, 100% = extended.");
   // FET Compressor (FET feedback comp; see FetCompressor.h).
   t[Key::fetRatio] = knobDesktop("Ratio", "the compression ratio, detented to the classic FET set: 4:1, 8:1, 12:1, 20:1, or All. Changing the ratio re-sets the Threshold to the button's internal value (4:1 = -24 dB, 8:1 = -18 dB, 12:1 = -12 dB, 20:1 = -6 dB); your fine-tune on top then persists until the next ratio change. All = flat response + the added FET drive.");
@@ -391,7 +391,7 @@ std::map<Key, String> buildTable() {
   t[Key::tapeEchoTreble] = knobDesktop("Treble", "the echo return's top end: 0 = dark repeats, 1 = full highs. Only the echo path is affected, not the spring.");
   t[Key::tapeEchoEchoLevel] = knobDesktop("Echo", "the echo return level: the loudness of the tape heads' combined output.");
   t[Key::tapeEchoReverbLevel] = knobDesktop("Rev", "the spring return level: the loudness of the spring tank (active in the Rev modes).");
-  t[Key::tapeEchoSpring] = knobDesktop("Spring", "the spring tank character: Standard (full-size) or Tape (small, dark, fast). The spring is fed from the pre-saturation signal and stays live even when Record is off.");
+  t[Key::tapeEchoSpring] = knobDesktop("Spring", "the spring tank character: Standard or Tape; both run the 31-83 ms spring tank (Tape adds darker, faster-decaying clamps). The spring is fed from the pre-saturation signal and stays live even when Record is off.");
   t[Key::tapeEchoSync] = knobDesktop("Sync", "tempo sync (on/off): the leading head follows the Time detent at the host tempo (held at its maximum time, never transposed); the other heads keep their 1.9x/2.75x ratios.");
   t[Key::tapeEchoEchoPan] = knobDesktop("Echo Pan", "the balance of the echo return: 0 = left, 0.5 = centre, 1 = right.");
   t[Key::tapeEchoReverbPan] = knobDesktop("Rev Pan", "the balance of the spring return: 0 = left, 0.5 = centre, 1 = right.");

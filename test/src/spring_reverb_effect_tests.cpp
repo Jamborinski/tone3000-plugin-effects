@@ -664,8 +664,11 @@ TEST(SpringReverbTest, CoilsNotLfoPhaseLocked) {
     offsets.insert(d.derivedLfoPhaseOffset(c));
     const float dt = d.derivedLfoRateDetune(c);
     detunes.insert(dt);
-    EXPECT_GT(dt, 0.95f) << "coil " << c << " detune below -5%";
-    EXPECT_LT(dt, 1.05f) << "coil " << c << " detune above +5%";
+    // Standard (default mode): the retuned span is +-1% (raw +-4% draw x
+    // 0.25); Classic keeps the full +-4% (964db018 bit-identity gated --
+    // pinned by ModulationRetuneAppliesToStandardLushOnly below).
+    EXPECT_GT(dt, 0.9899f) << "coil " << c << " detune below -1%";
+    EXPECT_LT(dt, 1.0101f) << "coil " << c << " detune above +1%";
   }
   EXPECT_EQ(offsets.size(), static_cast<size_t>(d.derivedCoils()));
   EXPECT_EQ(detunes.size(), static_cast<size_t>(d.derivedCoils()));
@@ -690,6 +693,103 @@ TEST(SpringReverbTest, CoilsNotLfoPhaseLocked) {
     anyDifferent = anyDifferent ||
                    d.derivedLfoPhaseOffset(c) != f.derivedLfoPhaseOffset(c);
   EXPECT_TRUE(anyDifferent) << "a different seed must redraw the offsets";
+}
+
+// Modulation retune (user-reported "wonky/random" wobble): Standard/Lush
+// get the musical law -- rate norm^2 * 8 Hz (the full dial inside the
+// 0.08-8 Hz spring-drift band) and the LFO tap travel capped at a few ms --
+// while Classic keeps the 964db018 legacy law verbatim (the bit-identity
+// goldens include modRate > 0 sets, so the vintage tremolo top end is a
+// gated quirk, not fixed here). Tape mode forces the LFO off (pre-existing).
+TEST(SpringReverbTest, ModulationRetuneAppliesToStandardLushOnly) {
+  SpringReverb d;
+  d.prepare(kFs);
+  auto rateAt = [&](int mode, double norm) {
+    SpringReverb::Params p;
+    p.mode = mode;
+    p.modRate = norm;
+    d.setParams(p);
+    return d.derivedLfoRateHz();
+  };
+  // Standard: the musical band (norm^2 * 8 Hz).
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kStandard, 0.10), 0.08f);
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kStandard, 0.25), 0.5f);
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kStandard, 0.50), 2.0f);
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kStandard, 0.75), 4.5f);
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kStandard, 1.00), 8.0f);
+  // Lush shares the retuned law.
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kLush, 0.50), 2.0f);
+  // Classic: the legacy law verbatim (norm^2 * 100 Hz) -- gated quirk.
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kClassic, 0.50), 25.0f);
+  // Tape: the LFO is forced off regardless of the knob.
+  EXPECT_FLOAT_EQ(rateAt(SpringReverb::kTape, 1.00), 0.0f);
+
+  // Depth: the ~2 ms travel cap (96 smp at the default size, 48k) applies in
+  // setParams ONLY when the LFO is moving (modRate > 0) and only to
+  // Standard/Lush -- at rate 0 the frozen per-coil offset is static character,
+  // and capping it would perturb prepare()'s default-param glide snap, which
+  // the Classic 964db018 goldens bake into their startup transients (measured:
+  // every golden digest diverged) and would shorten the measured tail time
+  // (RateScalingEqualDuration). Behaviourally (all renders below run at
+  // modRate 0.5, so the cap is live): Standard depths whose travel exceeds
+  // the cap are travel-limited and render bit-identically; a depth below the
+  // cap stays linear; Classic is uncapped (legacy), so its depths render
+  // differently.
+  SpringReverb::Params p;  // defaults: size 0.5, pitch 0.5 (unity), Standard
+  p.modDepth = 1.0;
+  d.setParams(p);
+  // p.modRate == 0 -> the cap is gated off -> the legacy fraction stands.
+  EXPECT_FLOAT_EQ(d.derivedLfoDepthFraction(), 0.5f);
+
+  auto renderDepth = [&](int mode, double modDepth) {
+    SpringReverb fx;
+    fx.prepare(kFs);
+    fx.reseedSprings(0x5EED1234u);
+    SpringReverb::Params q;
+    q.mode = mode;
+    q.modDepth = modDepth;
+    q.modRate = 0.5;
+    fx.setParams(q);
+    return render(fx, burstThenSilence(0.9f, 1024, 8192));
+  };
+  auto maxDiff = [](const std::vector<float>& a, const std::vector<float>& b,
+                    int from, int len) {
+    float dd = 0.0f;
+    for (int i = from; i < from + len && i < static_cast<int>(a.size()); ++i)
+      dd = std::max(dd, std::abs(a[static_cast<size_t>(i)] - b[static_cast<size_t>(i)]));
+    return dd;
+  };
+  const int n = 9216;  // burstThenSilence(0.9, 1024, 8192)
+  const auto stdHi = renderDepth(SpringReverb::kStandard, 1.0);   // 1012 smp
+  const auto stdMid = renderDepth(SpringReverb::kStandard, 0.5);  // 506 smp
+  const auto stdLow = renderDepth(SpringReverb::kStandard, 0.05);  // 50.6 smp
+  const auto clsHi = renderDepth(SpringReverb::kClassic, 1.0);
+  const auto clsMid = renderDepth(SpringReverb::kClassic, 0.5);
+  // Both Standard depths exceed the cap -> travel-limited to 96 smp ->
+  // bit-identical renders.
+  EXPECT_FLOAT_EQ(maxDiff(stdHi, stdMid, 0, n), 0.0f);
+  // 0.05 stays below the cap (linear travel) -> differs in the settled half.
+  EXPECT_GT(maxDiff(stdHi, stdLow, n / 2, n / 2), 1e-3f);
+  // Classic: legacy uncapped travel -> the two depths differ.
+  EXPECT_GT(maxDiff(clsHi, clsMid, 0, n), 1e-3f);
+
+  // Per-coil detune span: +-1% on the retuned modes, +-4% retained on
+  // Classic (the raw draw is mode-independent; setParams scales it).
+  d.reseedSprings(0x5EED1234u);
+  p.mode = SpringReverb::kStandard;
+  p.modDepth = 1.0;
+  p.modRate = 0.5;
+  d.setParams(p);
+  for (int c = 0; c < d.derivedCoils(); ++c) {
+    EXPECT_GT(d.derivedLfoRateDetune(c), 0.9899f);
+    EXPECT_LT(d.derivedLfoRateDetune(c), 1.0101f);
+  }
+  p.mode = SpringReverb::kClassic;
+  d.setParams(p);
+  for (int c = 0; c < d.derivedCoils(); ++c) {
+    EXPECT_GT(d.derivedLfoRateDetune(c), 0.9599f);
+    EXPECT_LT(d.derivedLfoRateDetune(c), 1.0401f);
+  }
 }
 
 // Fix 4 (stable identity across re-prepares): re-preparing (e.g. an
@@ -838,6 +938,156 @@ TEST(SpringReverbTest, TapeRoundTripDoesNotBurstStaleTails) {
       << "on return to Standard)";
 }
 
+// Tape mode's own default (the public block path -- ChainBlock never sets the
+// engine-internal window fields, so they read 0/0) maps Size LINEARLY across
+// the real-tank window [kTapeTankWindowMin/MaxSmp] TapeEcho requests:
+// 1500-4000 smp = 31.25-83.33 ms at 48 kHz, live end to end (the legacy
+// 964db018 clamp saturated at 800 smp above size ~0.49 and left the top half
+// of the dial dead). The kClassic+tapeClamps request with the window UNSET
+// keeps the legacy recipe (that equivalence is what the 964db018 gates pin).
+TEST(SpringReverbTest, TapeModeSizeMapsLiveAcrossRealTankWindow) {
+  SpringReverb d;
+  d.prepare(kFs);
+
+  SpringReverb::Params p;
+  p.mode = SpringReverb::kTape;
+  // Window fields stay at their 0/0 defaults: the mode-1 own-window branch.
+
+  // Size extremes + default land exactly on the window law:
+  // tankSmp = min + size * (max - min), rate-scaled.
+  p.size = 0.0;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.derivedDelaySamples(), SpringReverb::kTapeTankWindowMinSmp);
+  p.size = 0.5;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.derivedDelaySamples(),
+                   (SpringReverb::kTapeTankWindowMinSmp + 0.5 *
+                        (SpringReverb::kTapeTankWindowMaxSmp -
+                         SpringReverb::kTapeTankWindowMinSmp)));
+  p.size = 1.0;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.derivedDelaySamples(), SpringReverb::kTapeTankWindowMaxSmp);
+
+  // No dead zone: a 101-point sweep is strictly increasing with a constant
+  // +25 smp per 1% of dial (every step of Size moves the tank).
+  double prev = -1.0;
+  const double step =
+      (SpringReverb::kTapeTankWindowMaxSmp - SpringReverb::kTapeTankWindowMinSmp) /
+      100.0;
+  for (int i = 0; i <= 100; ++i) {
+    p.size = static_cast<double>(i) / 100.0;
+    d.setParams(p);
+    const double smp = d.derivedDelaySamples();
+    EXPECT_GT(smp, prev) << "Size must be live at every position (dead zone at "
+                         << p.size << ")";
+    if (i > 0)
+      EXPECT_NEAR(smp - prev, step, 1e-9);
+    prev = smp;
+  }
+
+  // Rate scaling: 96 kHz doubles the sample counts (equal TIME, the block's
+  // documented rate law).
+  {
+    SpringReverb d96;
+    d96.prepare(2.0 * kFs);
+    SpringReverb::Params q;
+    q.mode = SpringReverb::kTape;
+    q.size = 0.5;
+    d96.setParams(q);
+    EXPECT_DOUBLE_EQ(d96.derivedDelaySamples(), 2.0 * 2750.0);
+  }
+
+  // The tape CHARACTER clamps are unchanged by the length fix: feedback
+  // stays inside [0.70, 0.88], coils 2-3, stages <= 24, LFO forced off.
+  SpringReverb::Params hot;
+  hot.mode = SpringReverb::kTape;
+  hot.resonance = 1.0;
+  hot.coupling = 0.0;
+  hot.coils = 1.0;
+  hot.stages = 1.0;
+  hot.modRate = 1.0;
+  hot.modDepth = 1.0;
+  d.setParams(hot);
+  EXPECT_GE(d.derivedFeedback(), t3k::spring::kTapeFeedbackMin);
+  EXPECT_LE(d.derivedFeedback(), t3k::spring::kTapeFeedbackMax);
+  EXPECT_EQ(d.derivedCoils(), 3);
+  EXPECT_EQ(d.derivedStages(), 24);
+  EXPECT_FLOAT_EQ(d.derivedLfoRateHz(), 0.0f);
+  EXPECT_FLOAT_EQ(d.derivedLfoDepthFraction(), 0.0f);
+  SpringReverb::Params cold;
+  cold.mode = SpringReverb::kTape;
+  cold.resonance = 0.0;
+  cold.coils = 0.0;
+  d.setParams(cold);
+  EXPECT_FLOAT_EQ(d.derivedFeedback(),
+                  static_cast<float>(t3k::spring::kTapeFeedbackMin));
+  EXPECT_EQ(d.derivedCoils(), 2);
+
+  // The legacy recipe stays pinned on the kClassic+tapeClamps request with
+  // the window UNSET: size 0.5 -> clamp(0.40 * 2025, 400, 800) = 800 smp.
+  SpringReverb::Params legacy;
+  legacy.mode = SpringReverb::kClassic;
+  legacy.tapeClamps = true;
+  legacy.size = 0.5;
+  d.setParams(legacy);
+  EXPECT_DOUBLE_EQ(d.derivedDelaySamples(),
+                   t3k::spring::tapeBaseDelay(t3k::spring::sizeToSamples(0.5), 1.0));
+  EXPECT_DOUBLE_EQ(d.derivedDelaySamples(), 800.0);
+
+  // kStandard is untouched by the tape law.
+  SpringReverb::Params std0;
+  std0.size = 0.5;
+  d.setParams(std0);
+  EXPECT_DOUBLE_EQ(d.derivedDelaySamples(), t3k::spring::sizeToSamples(0.5));
+}
+
+// End-to-end: the block's Tape mode now rings like a REAL tank -- its late
+// tail energy vastly exceeds the LEGACY LOOP LENGTH under the SAME law
+// (kTape with an explicit [400, 800] window: the window branch clamps
+// sizeToSamples(0.5) = 2025 to 800 smp = 16.7 ms, the 964db018 tape loop the
+// user reported as "still sounds really weak", T60 0.1-0.6 s). Everything
+// else (feedback clamp, coils, stages, damping, seed) is identical, so the
+// ratio isolates LENGTH -- the thing the fix changes. Modeled on TapeEcho's
+// DefaultTankDecaysForSecondsNotMilliseconds (rack_delay_tests.cpp): the
+// spring must decay over SECONDS, not milliseconds.
+TEST(SpringReverbTest, TapeModeTankRingsForSecondsNotMilliseconds) {
+  auto lateTailRms = [](double windowMinSmp, double windowMaxSmp) {
+    SpringReverb d;
+    d.prepare(kFs);
+    d.reseedSprings(0x5EED1234u);
+    SpringReverb::Params p;
+    p.size = 0.5;  // default: 57.3 ms loop with the real-tank window (or the
+                   // 800 smp legacy clamp with the [400, 800] window)
+    p.mode = SpringReverb::kTape;
+    if (windowMinSmp > 0.0) {
+      p.tapeDelayWindowMinSmp = windowMinSmp;
+      p.tapeDelayWindowMaxSmp = windowMaxSmp;
+    }
+    d.setParams(p);
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 76800);  // 1.6 s
+    const std::vector<float> out = render(d, in);
+    // Late window 0.3-0.5 s after the burst: the legacy 16.7 ms loop has
+    // already collapsed to its smear floor there (T60 0.1-0.6 s, and the
+    // 0.70-clamped feedback crashes it further), while the 57.3 ms real
+    // tank is still ringing (~T60 0.9 s). Chosen from the measured decay
+    // envelopes: the ratio peaks ~16x here and both sides stay far from
+    // the burst transient and the numerical floor.
+    return rms(out, 14400, 9600);
+  };
+
+  const float realTank = lateTailRms(0.0, 0.0);      // mode-1 own window
+  const float legacyLoop = lateTailRms(400.0, 800.0);  // the old clamp length
+  std::cerr << "[tape-tank-length] realTank=" << realTank
+            << " legacyLoop=" << legacyLoop
+            << " ratio=" << (realTank / std::max(legacyLoop, 1e-12f))
+            << std::endl;
+  EXPECT_GT(realTank, 1e-4f)
+      << "sanity: the Tape-mode tank must still ring at 0.3-0.5 s";
+  EXPECT_GT(realTank, 8.0f * legacyLoop)
+      << "Tape mode must decay over seconds like TapeEcho's spring, not the "
+         "legacy 0.1-0.6 s clamp";
+}
+
 // ---------------------------------------------------------------------------
 // Mode selector (kNumModes = 4): the Classic bit-identity gate against
 // 964db018, mode distinctness, the Lush tank, and the factory seed presets.
@@ -853,7 +1103,10 @@ namespace {
 // flags (-O2 -g -fsigned-char -DNDEBUG -std=gnu++20, same JUCE checkout), and
 // re-rendered through HEAD's mode 2 (Classic): all digests (3 param sets x
 // L/R) matched bit-for-bit, for both the plain Classic law and the tapeClamps
-// request (== 964's mode 1 -- the TapeEcho spring=1 pin).
+// request (== 964's mode 1 -- the ENGINE law TapeEcho USED to pin; its
+// spring=1 now additionally requests a real-tank delay window, see
+// TapeEcho.cpp -- that equivalence is deliberately retired, the gate pins
+// the shared recipe with the window unset).
 //
 // Gate scope: impulse + LCG noise-burst renders at three param sets spanning
 // size/resonance/damping/coupling/spread/pitch/coils/stages/modRate/modDepth/
@@ -890,7 +1143,10 @@ const GateGolden kClassicGoldens[] = {
     {"C", 0x63183A88A80E7153ull, 0x598EFD5E0F759B24ull},
 };
 
-// 964db018 mode 1 (Tape) == HEAD mode 2 + tapeClamps (TapeEcho's pin).
+// 964db018 mode 1 (Tape) == HEAD mode 2 + tapeClamps with the DEFAULT
+// (unset) delay window. TapeEcho's spring=1 no longer rides this exact law
+// (it requests the [1500, 4000] real-tank window -- see TapeEcho.cpp); the
+// ENGINE law stays gated.
 const GateGolden kClampedGoldens[] = {
     {"A", 0x4B48E2C2D31224B9ull, 0x5507C5362D65E370ull},
     {"B", 0xAEB815758FA82A6Dull, 0x40263C4CD0E5A046ull},
@@ -988,9 +1244,12 @@ TEST(SpringReverbTest, ClassicModeIsBitIdenticalTo964db018) {
   }
 }
 
-// TapeEcho's spring=1 pin (mode 2 + the engine-internal tapeClamps request)
-// must reproduce 964db018's TAPE-mode render sample-for-sample -- the
-// pre-character-pass Tape sound TapeEcho gets back.
+// The engine's Classic + tapeClamps law (mode 2 + the engine-internal
+// tapeClamps request, DEFAULT delay window) must reproduce 964db018's
+// TAPE-mode render sample-for-sample. NOTE: TapeEcho's spring=1 pin is
+// deliberately retired -- it now requests a real-reverb delay window
+// (TapeEcho.cpp); this gate pins the ENGINE law, which mode 1 (Tape) and
+// the 964db018 goldens still use.
 TEST(SpringReverbTest, ClassicTapeClampsIsBitIdenticalTo964TapeMode) {
   for (const auto& g : kClampedGoldens) {
     const GateParamSet* ps = gateSetFor(g.set);
@@ -1261,8 +1520,11 @@ TEST(SpringReverbTest, FactoryPresetSeedsApplyAndRender) {
       {"Tape Spring",  1, 0.50, 0.70, 0.75, 0.30, 0.20, 0.45, 0.25, 0.50, 0.00, 0.50, 0.40},
       {"Classic '63",  2, 0.55, 0.72, 0.55, 0.25, 0.25, 0.50, 0.30, 0.30, 0.15, 0.50, 0.35},
       {"Lush Tank",    3, 0.60, 0.78, 0.45, 0.40, 0.35, 0.42, 0.45, 0.35, 0.20, 0.60, 0.40},
-      {"Modern Boing", 0, 0.45, 0.80, 0.35, 0.35, 0.30, 0.55, 0.60, 0.25, 0.30, 0.55, 0.50},
-      {"BX15 Bed",     0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.05, 0.45, 0.25},
+      {"Studio Boing", 0, 0.45, 0.80, 0.35, 0.35, 0.30, 0.55, 0.60, 0.25, 0.30, 0.55, 0.50},
+      // Console Bed: seed raised 0.05 -> 0.18 with the NodeView table so the
+      // retuned musical law still lands at ~0.26 Hz (the old 0.05 seed gave
+      // 0.25 Hz under the legacy 0..100 Hz law) -- meaning-preserving.
+      {"Console Bed",  0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.18, 0.45, 0.25},
   };
   for (const auto& s : seeds) {
     SCOPED_TRACE(s.name);

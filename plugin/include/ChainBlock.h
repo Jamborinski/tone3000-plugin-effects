@@ -1412,16 +1412,21 @@ struct ChainBlock {
   double springPitch = 0.5;       // 0..1 -> -32..+32 semitones (0.5 = 0)
   double springCoils = 0.167;     // 0..1 -> 1..7 coils (0.167 = 2)
   double springStages = 0.12;     // 0..1 -> 1..256 dispersion stages
-  double springModRate = 0.0;     // 0..1 -> 0..100 Hz (default 0% = LFO off)
-  double springModDepth = 0.4;    // 0..1 -> fraction of base delay
+  double springModRate = 0.0;     // 0..1 -> wobble rate (Standard/Lush: 0..8 Hz
+                                  // musical quadratic; Classic keeps the legacy
+                                  // 0..100 Hz law). Default 0% = LFO off.
+  double springModDepth = 0.4;    // 0..1 -> wobble depth; Standard/Lush cap the
+                                  // tap travel at ~2 ms, Classic: fraction of base delay
   double springWidth = 0.5;       // 0..1 -> M/S width (0.5 = unity)
   int springReverbMode = 0;       // SpringReverb::Mode enum: 0 Standard, 1 Tape,
                                   // 2 Classic, 3 Lush (save contract: 0/1 stable)
   SpringReverb::Params springReverbParams() const {
     // ORDER MUST MATCH SpringReverb::Params exactly (positional). The trailing
-    // tapeClamps field is engine-internal (TapeEcho's Classic+clamps request):
-    // deliberately NOT positional -- the aggregate's NSDMI (false) applies, so
-    // springReverbMode stays the single user-facing mode axis.
+    // engine-internal fields -- tapeClamps plus tapeDelayWindowMin/MaxSmp
+    // (TapeEcho's Classic+clamps and real-tank-window requests) -- are
+    // deliberately NOT positional -- the aggregate's NSDMI applies (false /
+    // 0/0 = the shared 964db018 recipe), so springReverbMode stays the single
+    // user-facing mode axis.
     return {springSize, springResonance, springDamping, springCoupling,
             springSpread, springPitch, springCoils, springStages,
             springModRate, springModDepth, springWidth, springReverbMode};

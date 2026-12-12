@@ -16,8 +16,8 @@
  * read heads at 1x / 1.9x / 2.75x the base delay time, wow & flutter on the
  * read position, generation loss + saturation on the feedback path, an
  * aging-dependent noise bed (hum / rumble / hiss), random splice dropouts,
- * and a spring tank (SpringReverb, Classic law; spring picks the Tape clamps)
- * in parallel.
+ * and a spring tank (SpringReverb, Classic law on a real-reverb delay
+ * window; spring picks the Tape-clamp variant) in parallel.
  *
  * Like the other model-less effects, process() replaces the dry in the
  * buffer with the WET echo+spring sum; the block's surrounding input-gain /
@@ -58,12 +58,12 @@ class TapeEcho {
     double treble = 0.5;     // 0..1 echo return treble
     double echoLevel = 0.7;  // 0..1 echo return level
     double reverbLevel = 0.5;  // 0..1 spring return level
-    double spring = 1.0;     // 0/1 spring type -> Classic law + Tape clamps on/off
+    double spring = 1.0;     // 0/1 spring type -> Classic law + Tape-clamp variant on/off
     double sync = 0.0;       // 0/1 tempo sync
     double echoPan = 0.5;    // 0..1
     double reverbPan = 0.5;  // 0..1
     double dwell = 0.7;      // 0..1 spring/reverb drive
-    double springSize = 0.8; // 0..1 -> SpringReverb size (tank delay length)
+    double springSize = 0.8; // 0..1 -> spring tank delay, mapped onto the real-reverb window (31.25-83.33 ms loop at 48 kHz; default 0.8 -> ~73 ms)
     double springDecay = 0.8;// 0..1 -> SpringReverb resonance (decay/feedback)
     double springDark = 0.65;    // 0..1 -> SpringReverb damping (return brightness)
     double springDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages

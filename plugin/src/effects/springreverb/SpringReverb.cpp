@@ -65,6 +65,39 @@ constexpr double kSplashFbScale = 0.4;
 constexpr double kSplashAmount = 0.2;
 
 //------------------------------------------------------------------------
+// Modulation retune constants (user-reported "wonky/random" wobble).
+// Deliberately SpringReverb-local: spm::modRateHz (norm^2 * 100 Hz) and
+// spm::modDepthFraction (norm * 0.5 of the base delay) are shared with
+// RackReverb's SpringStage AND pinned bit-for-bit by the 964db018 Classic
+// goldens (which include modRate > 0 param sets), so they must not change.
+// Classic keeps the legacy law verbatim -- the vintage tremolo top end is a
+// documented quirk of the gated recipe; Standard/Lush get the musical
+// retune below.
+//------------------------------------------------------------------------
+
+// Standard/Lush rate law: norm^2 * 8 Hz keeps the FULL dial inside the
+// spring-drift band (10% -> 0.08 Hz, 50% -> 2 Hz, 100% -> 8 Hz). The legacy
+// law put 25-100 Hz (audio-rate tremolo, not spring wobble) at/above mid-
+// dial.
+constexpr double kSpringModRateMaxHz = 8.0;
+
+// Standard/Lush depth cap: the LFO-modulated tap travel is limited to this
+// many milliseconds (rate-scale aware -- converted to samples at the
+// prepared rate) instead of up to 0.5 * baseDelay (+-8 ms at the default
+// size, +-16.7 ms at max -- the tap slewed faster than real time: extreme
+// FM wobble, not spring drift). Gated on the LFO actually moving and applied
+// to the derived depth target in setParams -- see the modulation block for
+// why (the rate-0 frozen offset is static character, pinned by the Classic
+// goldens' prepare-time glide snap and by RateScalingEqualDuration).
+constexpr double kSpringLfoDepthCapMs = 2.0;
+
+// Per-coil LFO rate-detune span (audit fix 5): the raw draw is +-4%; the
+// retuned modes scale the deviation by this factor (-> +-1% -- at musical
+// rates the wider scatter read as random chorusing). Classic keeps the full
+// +-4% (bit-identity gated).
+constexpr float kSpringDetuneSpanRetuned = 0.25f;
+
+//------------------------------------------------------------------------
 // Lush tank (kLush) constants. Deliberately SpringReverb-local (the same
 // rule as the character-pass constants above): SpringTankMath.h's values are
 // bit-identity-gated for RackReverb's SpringStage and must not change.
@@ -468,17 +501,49 @@ void SpringReverb::setParams(const Params& p) {
       spm::feedbackFromResonance(params_.resonance, params_.coupling));
   xCouple_ = static_cast<float>(spm::crossCoupleFromCoupling(params_.coupling));
 
-  // Tape clamps: a small, dark, fast spring character -- the tape
-  // derived-constant reshape. Mode 1 (Tape) always applies them; mode 2
+  // Tape clamps: dark, fast-decaying tape character on a real-length tank
+  // (the 31-83 ms real-tank window above; the legacy [400, 800] plink clamp
+  // is retired) -- the tape derived-constant reshape. Mode 1 (Tape) always
+  // applies them; mode 2
   // (Classic) applies them only for the engine-internal tapeClamps request
-  // (TapeEcho's "Tape" sub-variant: the 964db018 mode-1 derived constants on
-  // the Classic law). Never set by the public block: springReverbMode stays
-  // the single user-facing mode axis. Reshape the derived constants so the
-  // per-coil targets below pick them up.
+  // (TapeEcho's "Tape" sub-variant: tape feedback/coil/stage clamps on the
+  // Classic law; its delay window comes from tapeDelayWindowMin/MaxSmp when
+  // set). Never set by the public block: springReverbMode stays the single
+  // user-facing mode axis. Reshape the derived constants so the per-coil
+  // targets below pick them up.
   const bool tapeLaw = (params_.mode == kTape) ||
                        (params_.mode == kClassic && params_.tapeClamps);
   if (tapeLaw) {
-    baseDelay_ = spm::tapeBaseDelay(baseDelay_, rateScale);
+    if (params_.tapeDelayWindowMinSmp > 0.0 &&
+        params_.tapeDelayWindowMaxSmp > 0.0) {
+      // Caller-requested real-tank window (TapeEcho's spring): clamp the
+      // rate-scaled sizeToSamples length directly to [min, max] WITHOUT the
+      // shared 0.40x shrink. TapeEcho inverse-maps its knob onto the window,
+      // so the clamp is a no-op belt-and-braces there.
+      baseDelay_ = juce::jlimit(params_.tapeDelayWindowMinSmp * rateScale,
+                                params_.tapeDelayWindowMaxSmp * rateScale,
+                                baseDelay_);
+    } else if (params_.mode == kTape) {
+      // Mode 1's own default (the public block path -- ChainBlock never sets
+      // the engine-internal window fields, so they read 0/0 here): the SAME
+      // real-tank window [kTapeTankWindowMin/MaxSmp] TapeEcho requests,
+      // WITHOUT the 0.40x shrink. The shared 964db018 tape recipe clamped
+      // the loop to [400, 800] smp (8.3-16.7 ms, T60 0.1-0.6 s -- the
+      // user-reported "still sounds really weak") and left Size dead above
+      // ~49% (0.40x sizeToSamples saturates the 800-sample ceiling there).
+      // The knob now maps LINEARLY across the window exactly like
+      // TapeEcho's springSize (tankSmp = min + size * (max - min)): live end
+      // to end, 31.25-83.33 ms at 48 kHz, default size 0.5 -> 2750 smp
+      // (57.3 ms) -- a real tank under the tape character clamps below.
+      // kClassic+tapeClamps with the window UNSET keeps the legacy recipe
+      // byte-identical (the 964db018 ClassicTapeClamps gate pins it).
+      baseDelay_ = (kTapeTankWindowMinSmp +
+                    params_.size *
+                        (kTapeTankWindowMaxSmp - kTapeTankWindowMinSmp)) *
+                   rateScale;
+    } else {
+      baseDelay_ = spm::tapeBaseDelay(baseDelay_, rateScale);
+    }
     feedback_ = spm::tapeFeedbackClamp(feedback_);
     activeCoils_ = juce::jlimit(2, 3, activeCoils_);
     // Diffusion stays live in tape mode (the anti-metallic control); the null
@@ -498,16 +563,46 @@ void SpringReverb::setParams(const Params& p) {
     springs_[static_cast<size_t>(c)].clearSignalState();
   prevActiveCoils_ = activeCoils_;
 
-  // Modulation: rate 0..1 -> 0..100 Hz (quadratic: slow at the low end);
-  // depth 0..1 -> a fraction (0..0.5) of the base delay. The tape clamps
-  // force the per-coil delay modulation off: the wobble read as a
-  // "modulated" spring, and the reference recipe uses zero modulation.
+  // Modulation. The tape clamps force the per-coil delay modulation off: the
+  // wobble read as a "modulated" spring, and the reference recipe uses zero
+  // modulation.
+  //
+  // Classic (mode 2, unclamped) keeps the 964db018 legacy law verbatim --
+  // rate norm^2 * 100 Hz, depth 0..0.5 of the base delay -- because the
+  // bit-identity goldens include modRate > 0 param sets. The vintage quirk
+  // (the dial's top end is audio-rate tremolo, not spring drift) is part of
+  // the gated recipe: documented, deliberately NOT fixed here.
+  //
+  // Standard/Lush get the musical retune: rate norm^2 * kSpringModRateMaxHz
+  // (the full dial inside the 0.08-8 Hz spring-drift band) and the LFO tap
+  // travel capped at kSpringLfoDepthCapMs milliseconds instead of up to half
+  // the base delay.
   if (tapeLaw) {
     lfoRate_ = 0.0f;
     lfoDepth_ = 0.0f;
-  } else {
+  } else if (modeLaw_ == kClassic) {
     lfoRate_ = static_cast<float>(spm::modRateHz(params_.modRate));
     lfoDepth_ = static_cast<float>(spm::modDepthFraction(params_.modDepth));
+  } else {
+    lfoRate_ = static_cast<float>(
+        params_.modRate * params_.modRate * kSpringModRateMaxHz);
+    // Travel cap, gated on the LFO actually moving. With rate 0 the frozen
+    // per-coil offset IS the spring's static comb character -- capping it
+    // would (a) perturb prepare()'s default-param glide snap, which the
+    // Classic 964db018 goldens bake into their startup transients (measured:
+    // every golden digest diverged), and (b) shorten the measured tail time
+    // (RateScalingEqualDuration). Once the LFO moves, the travel is wobble
+    // and is limited to kSpringLfoDepthCapMs. Target-side, so the existing
+    // glide smooths any knob step (no clicks); the cap never raises the
+    // depth (tiny tanks keep their linear fraction below the cap).
+    const double frac =
+        static_cast<double>(spm::modDepthFraction(params_.modDepth));
+    lfoDepth_ = (lfoRate_ > 0.0f)
+                    ? static_cast<float>(juce::jmin(
+                          frac,
+                          (kSpringLfoDepthCapMs * sampleRate_) / 1000.0 /
+                              (baseDelay_ * pitchScale_)))
+                    : static_cast<float>(frac);
   }
 
   // Per-coil level normalization (keep the sum in range as coils are added).
@@ -530,6 +625,12 @@ void SpringReverb::setParams(const Params& p) {
 
   for (int c = 0; c < SpringReverb::kMaxCoils; ++c) {
     auto& s = springs_[static_cast<size_t>(c)];
+
+    // Audit fix 5 detune, mode-scaled: Classic keeps the raw +-4% draw
+    // (964db018 bit-identity gated -- * 1.0f is exact), the retuned modes
+    // narrow to +-1% (kSpringDetuneSpanRetuned).
+    s.rateDetune = 1.0f + s.lfoDetuneDev *
+                   ((modeLaw_ == kClassic) ? 1.0f : kSpringDetuneSpanRetuned);
 
     s.numStages = stages_;
     s.baseDamping = effectiveDamping;
@@ -616,13 +717,16 @@ void SpringReverb::randomizeSprings() {
                            [this] { return random_.nextFloat(); });
   }
 
-  // Audit fix 5: seeded per-coil LFO phase offsets + a small rate detune so
-  // the coils do not modulate in lockstep. Drawn from the SAME stream as the
-  // coeffs, so reseedSprings() determinism (the bit-identity tests) holds.
+  // Audit fix 5: seeded per-coil LFO phase offsets + a rate-detune deviation
+  // so the coils do not modulate in lockstep. Drawn from the SAME stream as
+  // the coeffs, so reseedSprings() determinism (the bit-identity tests)
+  // holds. The deviation is the raw +-4% draw; setParams scales it per the
+  // mode law (Classic +-4% gated, Standard/Lush +-1% retune).
   for (int c = 0; c < SpringReverb::kMaxCoils; ++c) {
     auto& s = springs_[static_cast<size_t>(c)];
     s.lfoPhaseOffset = random_.nextFloat();
-    s.rateDetune = 1.0f + (random_.nextFloat() * 2.0f - 1.0f) * 0.04f;  // +-4%
+    s.lfoDetuneDev = (random_.nextFloat() * 2.0f - 1.0f) * 0.04f;
+    s.rateDetune = 1.0f + s.lfoDetuneDev;  // full span until setParams rescales
     s.lfoPhase = static_cast<double>(s.lfoPhaseOffset);
   }
 }
