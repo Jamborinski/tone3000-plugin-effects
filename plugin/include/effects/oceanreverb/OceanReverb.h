@@ -262,7 +262,9 @@ class OceanReverb {
       // never approaches instability); audit F10: tabled tanh (FastWaveTables
       // tanhSat: max abs err 1.47e-6 vs std::tanh over [-8,8]). The 0.9/1.111
       // shaping constants are unchanged.
-      const int stages = juce::jmin(tankDiffStages, kMaxApTank);
+      // Cap at kTankStages: tankSpread only holds kTankStages factors, and
+      // the only caller passes jmin(kTankStages, kMaxApTank).
+      const int stages = juce::jmin(tankDiffStages, kTankStages);
       for (int i = 0; i < stages; ++i)
         out = tankAP[static_cast<size_t>(i)].process(
             out, juce::jmin(tankDiffCoeff * tankSpread[static_cast<size_t>(i)], 0.949f));
@@ -305,7 +307,12 @@ class OceanReverb {
   // Audit F11: deterministic per-stage allpass spread factors (golden-angle
   // sine walk in [0.70, 1.00]), recomputed in setParams; no Random stream, so
   // renders stay bit-identical (the determinism gate).
-  std::array<float, kMaxApTank> tankSpread;
+  // Review nit: sized to the kTankStages stages actually filled/used
+  // (setParams fills exactly kTankStages; process indexes < kTankStages) --
+  // the old kMaxApTank bound left 56 dead floats. If the tank depth ever
+  // grows past kTankStages, grow kTankStages itself (the fill + use sites
+  // both key off it).
+  std::array<float, kTankStages> tankSpread;
   std::array<float, kMaxInputAp> inputSpread;
 
   // Per-parameter targets, computed in setParams() (message thread) and read

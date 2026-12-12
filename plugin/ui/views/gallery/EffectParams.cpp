@@ -621,7 +621,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
     };
   if (k == "oceanReverb")
     return {
-        // 16-line active FDN ocean reverb (32 allocated; see OceanReverb.h).
+        // 16-line active FDN ocean reverb (16 allocated; see OceanReverb.h).
         // All ten knobs are stored 0..1 (fraction01); the engine derives real
         // units internally. The Mix/In/Out trio is the base block's strip head.
         // Dedicated help::Key::ocean* copy -- the generic effect* keys read as
