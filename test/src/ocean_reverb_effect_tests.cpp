@@ -24,8 +24,10 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <iostream>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -516,7 +518,7 @@ TEST(OceanReverbTest, BloomIsLiveDecorrelation) {
     // bit-exact check only applies from 8192 on; the aggregate side-energy
     // checks below cover the whole render.
     if (i >= 8192)
-      EXPECT_GT(std::abs(full.first[i] - full.second[i]), 0.0f) << "i=" << i;
+      EXPECT_GT(std::abs(full.first[i] - full.second[i]), 1e-9f) << "i=" << i;
   }
   float zeroSide = 0.0f, fullSide = 0.0f, defSide = 0.0f;
   for (size_t i = 0; i < zero.first.size(); ++i) {
@@ -637,4 +639,193 @@ TEST(OceanReverbTest, DeterminismBitIdentical) {
   for (size_t i = 0; i < a.size(); ++i)
     EXPECT_FLOAT_EQ(a[i], b[i]) << "sample " << i
                                 << ": identical params must render bit-identically";
+}
+
+// Wave D (Spring-gap item a): a step change in Size must GLIDE, not jump.
+// Ocean's size smoother is a per-sample SmoothedValue (kSmoothTimeSec 20 ms,
+// OceanReverb.cpp smSize) driving the per-sample base-delay rewrite law; an
+// UNSMOOTHED size 0->1 step would jump every line's read tap by up to
+// (4.0-0.1) x 3061 ~ 12k samples -- an arbitrary wash phase, per-sample delta
+// up to the wash amplitude. Mirrors SpringReverbTest.SizeStepIsSmoothed:
+// slow 20 Hz sine drive, step mid-render, bound the per-sample delta in the
+// glide window against the steady-state delta.
+TEST(OceanReverbTest, SizeStepIsSmoothed) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.size = 0.0;      // step target: 1.0 (the full 0.1x -> 4x delay scale)
+  p.modDepth = 0.0;  // no LFO modulation to confound the bound
+  p.modRate = 0.0;
+  p.feedback = 0.2;  // gentle tail: the output stays drive-dominated
+  p.damping = 0.5;
+  d.setParams(p);
+
+  constexpr int kN = 24000;     // 0.5 s
+  constexpr int kStep = 12000;  // the step at 0.25 s
+  constexpr int kBlk = 1024;
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(kN));
+  juce::AudioBuffer<float> buf(2, kBlk);
+  for (int off = 0; off < kN; off += kBlk) {
+    const int len = std::min(kBlk, kN - off);
+    buf.clear();
+    for (int i = 0; i < len; ++i) {
+      const double t = static_cast<double>(off + i);
+      const float s =
+          0.5f * static_cast<float>(std::sin(2.0 * M_PI * 20.0 * t / kFs));
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    if (off == kStep) {
+      OceanReverb::Params p2 = p;
+      p2.size = 1.0;
+      d.setParams(p2);  // the step (message-thread contract: between blocks)
+    }
+    d.process(buf);
+    for (int i = 0; i < len; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+
+  float maxBefore = 0.0f, maxDuring = 0.0f;
+  for (int i = 1; i < kN; ++i) {
+    const float delta = std::abs(out[static_cast<size_t>(i)] -
+                                 out[static_cast<size_t>(i - 1)]);
+    if (i < kStep - 4800)
+      maxBefore = std::max(maxBefore, delta);   // steady state
+    else if (i < kStep + 4800)
+      maxDuring = std::max(maxDuring, delta);   // the glide window
+  }
+  std::cerr << "[ocean-size-step] maxBefore=" << maxBefore
+            << " maxDuring=" << maxDuring << std::endl;
+  EXPECT_GT(maxBefore, 0.0f);
+  EXPECT_LT(maxBefore, 0.02f) << "sanity: the steady-state drive is smooth";
+  EXPECT_LT(maxDuring, 0.02f)  // measured glide 0.00286: 7x margin; the
+      // unsmoothed ~12k-sample tap jump would delta at the wash amplitude
+      << "the Size step must glide, not jump (max per-sample delta in the "
+         "glide window)";
+}
+
+// Wave D (Spring-gap item b): at the MAX-TAIL settings (feedback=1 at the
+// kMaxLoopGain cap, size=1, damping=0) the wash must ring over SECONDS --
+// modeled on SpringReverbTest.TapeModeTankRingsForSecondsNotMilliseconds.
+// HOUSE LAW (openwiki/systems/spring-reverb.md, reverb-families.md): the
+// decay-law guards assert the decay LAW, never a silence floor -- a min-
+// decay/short-tail setting is still a reverb, and nothing here asserts
+// silence. A click would be gone within milliseconds; the FDN wash at the
+// loop-gain cap must still be clearly alive ~1.8 s after the burst, and the
+// late/early decay ratio must stay far above a click's collapse-to-zero.
+TEST(OceanReverbTest, MaxTailRingsForSeconds) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.feedback = 1.0;  // loop gain at the kMaxLoopGain (0.9995) cap
+  p.size = 1.0;      // the longest 4x-scaled base delays
+  p.damping = 0.0;   // least HF absorption -- the loudest, longest tail
+  d.setParams(p);
+
+  // 1024-sample burst + 2 s of silence (the wash lives in the tail).
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 96000);
+  const std::vector<float> out = render(d, in);
+  const float early = rms(out, 2048, 8192);    // just after the burst
+  const float late = rms(out, 88000, 8192);    // ~1.83 s after the burst
+  std::cerr << "[ocean-decay-law] early=" << early << " late=" << late
+            << " ratio=" << (late / std::max(early, 1e-12f)) << std::endl;
+  EXPECT_GT(late, 1e-4f)
+      << "sanity: the max-tail wash must still ring at ~1.8 s";
+  // Measured 2026-12-12: early=0.0748, late=0.0544 at ~1.83 s (the 0.9995
+  // loop cap barely decays), ratio 0.73 -- the 0.25 ratio bound has ~3x
+  // margin and a click's collapse-to-zero is orders of magnitude below it.
+  EXPECT_GT(late, 0.25f * early)
+      << "the tail must decay over seconds like a reverb, not collapse to a "
+         "click (late/early RMS ratio)";
+}
+
+// Wave D (Spring-gap item c): the damping dial must stay LIVE across its
+// range even after wave B's squared-law recentering compressed the lower
+// half (damping 0.0-0.4 sound similar). Gate: the late-tail high-band
+// content (first-difference RMS -- the standard HF proxy for a one-pole
+// per-sample metric) at damping=0 must measurably exceed damping=1, and the
+// three-point ordering 0 > 0.5 > 1 must hold. Deterministic engine, fixed
+// stimulus, generous margins.
+TEST(OceanReverbTest, DampingIsLiveAcrossRange) {
+  auto lateHfRms = [](double damping) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.feedback = 1.0;  // max tail: the damping difference must survive the loop
+    p.size = 1.0;
+    p.damping = damping;
+    d.setParams(p);
+    const std::vector<float> out = render(d, burstThenSilence(0.9f, 1024, 32768));
+    // HF proxy: RMS of the first difference over the late tail.
+    double sum = 0.0;
+    int n = 0;
+    for (size_t i = 4096 + 1; i < out.size() && n < 8192; ++i, ++n) {
+      const float dv = out[i] - out[i - 1];
+      sum += static_cast<double>(dv) * dv;
+    }
+    return static_cast<float>(std::sqrt(sum / static_cast<double>(n)));
+  };
+  const float bright = lateHfRms(0.0);
+  const float mid = lateHfRms(0.5);
+  const float dark = lateHfRms(1.0);
+  std::cerr << "[ocean-damping-live] hf(0)=" << bright << " hf(0.5)=" << mid
+            << " hf(1)=" << dark << std::endl;
+  // Measured 2026-12-12: hf(0)=0.0918, hf(0.5)=0.0321, hf(1)=0.000253 --
+  // bright/dark = 364x, so the 4x bound has ~90x margin and the ordering is
+  // unambiguous despite the wave-B squared-law compression of the lower half.
+  EXPECT_GT(bright, 1e-3f)
+      << "sanity: the bright tail must carry real high-band energy";
+  EXPECT_GT(bright, 4.0f * dark)
+      << "damping=0 tail HF must measurably exceed damping=1 (the squared "
+         "law compressed the lower half but must not kill the dial)";
+  EXPECT_GE(bright, mid);
+  EXPECT_GE(mid, dark);
+}
+
+// Wave D (pin Wave B's squared damping LAW -- reviewer nit): the squared law
+// lpHzFromNorm(n) = 20000 * (200/20000)^(n*n) (OceanReverb.cpp) maps the
+// default dial 0.3 to a ~13 kHz LP; a revert to LINEAR (n) would sit it at
+// ~5 kHz and gut the tail's upper bands (Wave B bed-relative measurements:
+// post-tuning 2k -7.6 / 8k -7.0 / 12k -16.0 dB vs pre-recentering linear
+// -13.5 / -17.5 / -29.3 dB). Gate: the SAME stimulus at max-tail settings
+// rendered at damping 0.3 (the recentering point) vs damping 0.0 -- the one
+// dial where both laws agree (20 kHz LP) -- and the per-band Goertzel energy
+// deltas must stay above the documented floors. Measured 2026-12-12 (this
+// machine): squared law 8k -1.9 dB / 12k -1.3 dB; revert-to-linear 8k -11.5
+// dB / 12k -10.9 dB. The -6 dB floors sit ~4 dB from BOTH sides: a
+// revert-to-linear FAILS them, today passes with margin. The 2 kHz band is
+// printed but NOT asserted -- it does not discriminate the law under this
+// stimulus (both laws land the LP corner above 2 kHz: +0.2 dB squared, +1.4
+// dB linear). HOUSE LAW: this asserts the band-shape LAW, never a silence
+// floor.
+TEST(OceanReverbTest, DampingLawSquaredBandShape) {
+  auto tailBandPowers = [](double damping) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.feedback = 1.0;  // max tail: the band shape must survive the loop
+    p.size = 1.0;
+    p.damping = damping;
+    d.setParams(p);
+    const std::vector<float> out =
+        render(d, burstThenSilence(0.9f, 1024, 32768));
+    // The late tail (the wash), not the burst.
+    const std::vector<float> tail(out.begin() + 4096,
+                                  out.begin() + 4096 + 8192);
+    std::array<double, 3> pw{};
+    const double freqs[3] = {2000.0, 8000.0, 12000.0};
+    for (int b = 0; b < 3; ++b) pw[b] = goertzelPower(tail, freqs[b]);
+    return pw;
+  };
+  const std::array<double, 3> d03 = tailBandPowers(0.3);  // default dial
+  const std::array<double, 3> d00 = tailBandPowers(0.0);  // laws agree: 20 kHz
+  const char* names[3] = {"2k", "8k", "12k"};
+  for (int b = 0; b < 3; ++b)
+    std::cerr << "[ocean-damping-law] " << names[b]
+              << " delta-db=" << db(d03[b]) - db(d00[b]) << std::endl;
+  EXPECT_GT(db(d03[1]) - db(d00[1]), -6.0) << "8 kHz band delta (linear-law "
+                                              "revert measures -11.5)";
+  EXPECT_GT(db(d03[2]) - db(d00[2]), -6.0) << "12 kHz band delta (linear-law "
+                                              "revert measures -10.9)";
 }

@@ -25,6 +25,7 @@
 #include "BudgetConvolver.h"
 #include "ConvolutionReverb.h"
 #include "Reverb.h"
+#include "effects/oceanreverb/OceanReverb.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "effects/springreverb/SpringReverb.h"
 #include "juce_audio_formats/juce_audio_formats.h"
@@ -510,6 +511,109 @@ TEST(ReverbCeiling, SpringReverbModeCpuGuard) {
               << "us cap=" << kSpringReverbCeilingUs << "us headroom="
               << (kSpringReverbCeilingUs / st.avgUs) << "x" << std::endl;
   }
+}
+
+// ---------------------------------------------------------------------------
+// OceanReverb CPU baseline + guard (single-mode FDN reverb).
+//
+// OceanReverb has no mode selector, so there is no per-mode loop: ONE
+// baseline print + ONE guard at the SINGLE heaviest legal config --
+// size=1.0 (the longest 4x-scaled base delays), feedback=1.0 (the loop at the
+// kMaxLoopGain cap), damping=0.0 (the least HF absorption -- wave B squared
+// the damping law, so dial 0 is the ~20 kHz LP corner = worst case for the
+// feedback filter), stereo buffer like measureSpringReverbCost. Protocol
+// mirrors measureSpringReverbCost exactly: warm 64 blocks, time 256 at
+// blk=128, constant 0.3f drive, 48 kHz. The FIRST instance in a process pays
+// a cold-start spike, so the guard runs the protocol twice and guards the
+// second (warm) run -- same policy as RackReverbModeCpuGuard above.
+// ---------------------------------------------------------------------------
+ConvStats measureOceanReverbCost(OceanReverb& r, int nBlocks = 256) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  buf.clear();
+  for (int c = 0; c < 2; ++c)
+    for (int i = 0; i < kBlock; ++i) buf.setSample(c, i, 0.3f);
+  for (int b = 0; b < 64; ++b) r.process(buf);  // same warm as the other guards
+  std::vector<double> us;
+  us.reserve(nBlocks);
+  for (int b = 0; b < nBlocks; ++b) {
+    const auto t0 = std::chrono::steady_clock::now();
+    r.process(buf);
+    const auto t1 = std::chrono::steady_clock::now();
+    us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+  }
+  std::sort(us.begin(), us.end());
+  ConvStats st;
+  st.nCalls = (int)us.size();
+  st.maxUs = us.back();
+  double sum = 0.0;
+  for (double v : us) sum += v;
+  st.avgUs = sum / us.size();
+  st.p95Us = us[std::max(0, (int)(0.95 * us.size()) - 1)];
+  for (double v : us) if (v > 1000.0) st.nOver1ms++;
+  return st;
+}
+
+OceanReverb::Params oceanReverbWorstCaseParams() {
+  OceanReverb::Params p;  // heaviest legal config in every cost dimension
+  p.size = 1.0;      // 4x base-delay scale = the longest delay lines
+  p.feedback = 1.0;  // loop gain at the kMaxLoopGain (0.9995) cap
+  p.damping = 0.0;   // least HF absorption (wave-B squared law: dial 0 = 20 kHz LP)
+  return p;
+}
+
+// BENCHMARK tier: CPU baseline print (no assertions).
+TEST(ReverbCeiling, OceanReverbCpuBaseline) {
+  juce::Logger::setCurrentLogger(nullptr);
+  std::cerr << "\n[OceanReverb CPU baseline] (worst-case config: size=1, "
+               "feedback=1, damping=0, blk128, stereo, 48 kHz internal)\n";
+  OceanReverb r;
+  r.prepare(kFs);
+  r.reset();
+  r.setParams(oceanReverbWorstCaseParams());
+  measureOceanReverbCost(r, 32);  // warm the cold-start spike away
+  const ConvStats st = measureOceanReverbCost(r);
+  std::cerr << "  avg=" << st.avgUs << " us/block  p95=" << st.p95Us
+            << " us  max=" << st.maxUs << " us" << std::endl;
+  std::cout << "  [P0-ocean] avg=" << st.avgUs << "us p95=" << st.p95Us
+            << "us max=" << st.maxUs << "us" << std::endl;
+}
+
+
+// Cap policy mirrors RackReverbModeCpuGuard above (house keep-efficient
+// relaxation: cap = 3x the measured worst on this machine). Measured
+// 2026-12-12 (this machine, GCC O2 RelWithDebInfo, worst-case config above):
+// clean warm-run avg = 61.4 us/block (p95 63.5), but loaded runs reach
+// avg = 82.0 us -- the cap is 3x that worst observed avg = 250 us. Wave B
+// measured 59.87 us at defaults, so the worst-case size=1/feedback=1/
+// damping=0 config costs only ~+3 us over defaults (the FDN structure is
+// fixed; the dials move coefficients, not work). Spike cap: clean warm-run
+// steady max is <= ~103 us under load; batch-run page-in outliers reached
+// 267.1 us on a WARM run (one block in 256, p95 ~94) -- the same
+// scheduler/page-in artifact RackReverbModeCpuGuard documents. The spike cap
+// is 4x that worst observed max = 1070 us (rounded 1100): it still catches a
+// true per-block regression without flaking on OS noise.
+constexpr double kOceanReverbCeilingUs = 250.0;
+constexpr double kOceanReverbSpikeUs  = 1100.0;
+
+TEST(ReverbCeiling, OceanReverbCpuGuard) {
+  OceanReverb r;
+  r.prepare(kFs);
+  r.reset();
+  r.setParams(oceanReverbWorstCaseParams());
+  // Same cold-start policy as RackReverbModeCpuGuard: run the protocol
+  // twice and guard the SECOND (warm) run.
+  measureOceanReverbCost(r, 32);
+  const ConvStats st = measureOceanReverbCost(r);
+  EXPECT_LE(st.avgUs, kOceanReverbCeilingUs)
+      << "Ocean avg " << st.avgUs << " us/block over " << kOceanReverbCeilingUs
+      << " us ceiling (house keep-efficient 3x-worst cap)";
+  EXPECT_LT(st.maxUs, kOceanReverbSpikeUs)
+      << "Ocean max " << st.maxUs << " us over ocean spike cap "
+      << kOceanReverbSpikeUs << " us";
+  std::cout << "  [ocean-guard] avg=" << st.avgUs << "us p95=" << st.p95Us
+            << "us max=" << st.maxUs << "us cap=" << kOceanReverbCeilingUs
+            << "us headroom=" << (kOceanReverbCeilingUs / st.avgUs)
+            << "x" << std::endl;
 }
 
 
