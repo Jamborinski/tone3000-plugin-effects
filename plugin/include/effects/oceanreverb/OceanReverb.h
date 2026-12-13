@@ -123,7 +123,7 @@ class OceanReverb {
     kTape = 1,     // wow/flutter spread + pre-feedback drive + HF ceiling (M1)
     kGated = 2,    // post-FDN gate state machine with a 0.25 s hold (M2; G1)
     kShimmer = 3,  // octave-up fractional shift heads on 4 lines (M3)
-    kSpringBed = 4,  // local 3-line spring bank under the FDN wash (M4, hybrid)
+    kSpringBed = 4,  // local 5-line spring bank under the FDN wash (M4, hybrid)
     kTankBed = 5,  // local compact stereo tank bed under the FDN wash (M5, hybrid)
   };
   static constexpr int kNumModes = 6;
@@ -134,18 +134,55 @@ class OceanReverb {
   static constexpr int kTankStages = 8;     // per-line allpass tank stages
   static constexpr int kTapAmount = 8;      // input-diffusion taps per channel
   static constexpr double kMaxSizeScale = 4.0;  // `size` 0..1 -> base-delay scale 0.1..4
-  // M4 (kSpringBed, dossier §6.4): the local spring bank's shape. 3 lines,
-  // 12 allpass dispersion stages each -- the SpringLine recipe REDUCED to
-  // Ocean-local constants (route (a) local replication; see the SpringBedLine
-  // provenance comment below and the M4 constants in OceanReverb.cpp).
-  static constexpr int kSpringBedLines = 3;
-  static constexpr int kSpringBedApStages = 12;
-  // The density-comb coefficient, MIRRORED as a public pinned constant so the
-  // M4 Finding 4 test-side static check can name it (the canonical value is
-  // the .cpp law block's kSpringBedDensityCoef = t3k::spring::
-  // kDensitySmearCoef, SpringTankMath.h:97; the two must stay equal --
-  // OceanReverbTest.SpringBedDensityCoefMirrorMatchesSharedLaw pins it).
-  static constexpr float kSpringBedDensityCoefLocal = -0.6f;
+  // M4 (kSpringBed, dossier §6.4): the local spring bank's shape. CHARACTER-
+  // FIX WAVE COMMIT 3: 5 lines, 16 allpass dispersion stages each, and a
+  // PER-LINE density-comb fan b_i = -0.30 - 0.15*frac(i*kGoldenAngle) -- a
+  // DELIBERATE divergence from the shared t3k::spring::kDensitySmearCoef =
+  // -0.6 law. The old kSpringBedDensityCoefLocal mirror constant + its gate
+  // (SpringBedDensityCoefMirrorMatchesSharedLaw) were RETIRED with this
+  // change: the mirror protected SpringReverb's bit-identity, which this
+  // output-side bed never touches (the no-cross-include law); the fan gives
+  // each line its own comb so the bank disperses under its own density
+  // (documented rationale in the commit-3 body). The SpringLine recipe is
+  // still route (a) local replication (see the SpringBedLine provenance
+  // comment below and the M4 constants in OceanReverb.cpp).
+  static constexpr int kSpringBedLines = 5;
+  static constexpr int kSpringBedApStages = 16;
+
+  // Character-fix wave commit 3 (hybrid beds, 2026-12-13): the bed line-time
+  // laws as PUBLIC pinned constants -- the bed-residual gate family computes
+  // echo positions and analysis windows from the ENGINE's own constants
+  // (single source; the .cpp law block references these instead of carrying
+  // a second copy, the kSpringBedDensityCoefLocal mirror precedent inverted).
+  // kTankBedLineMs: the tank bed's line lengths in MILLISECONDS (the 48 kHz
+  // law enters via OceanTank::prepare's rate-scaled conversion).
+  // Character-fix wave commit 3: {131,173,211,263} -> {92,121,148,184} ms.
+  // Step 1 was the proportional rescale x230/263 ({115,151,185,230});
+  // GATE-LAW ADJUSTMENT (iteration 2, measured): that set still left
+  // bedShare(1.5-4.0 s) at 81.7% after the g=0.60 loop-gain drop -- the bed
+  // must decay at the wash's RATE, and dB/s = (dB/lap)/lapTime, so the line
+  // set scales x0.8 again (lap 170 -> 136 ms, 26.1 -> 32.6 dB/s at g=0.60;
+  // ring T20 ~0.61 s ~ 1.2x the wash's 0.5 s = true coexistence). All lines
+  // stay >= 90 ms (the brief's escalation floor) and the family spacings
+  // stay fusion-friendly; the loop-gain-only path was REJECTED because the
+  // audibility gate (floor -12 dB, measured -11.0 at g=0.60) has ~1 dB of
+  // margin and a further g drop would break it.
+  static constexpr int kTankBedLines = 4;
+  static constexpr std::array<double, kTankBedLines> kTankBedLineMs = {
+      92.0, 121.0, 148.0, 184.0};
+  // Character-fix wave commit 3: kTankBedApStages allpass dispersion stages
+  // per line INSIDE the bed feedback (coefficients a(i,s) = 0.55 + 0.15*
+  // sin((4*s+i+1)*kGoldenAngle) in [0.40,0.70], filled in OceanTank::
+  // prepare -- the golden-angle idiom, NO Random stream, the determinism
+  // law); the pre-fix bed had ZERO dispersion stages and its late field read
+  // as a solo slapback delay.
+  static constexpr int kTankBedApStages = 3;
+  // kSpringBedDelays48k: the spring bank's line lengths in SAMPLES AT
+  // 48 kHz (rate-scaled per the house F3 law). Character-fix wave commit 3:
+  // 3 -> 5 lines, delay48k[i] = lround(700 + 550*frac((i+1)*kGoldenAngle))
+  // -> {920, 1140, 810, 1030, 1250}.
+  static constexpr std::array<int, kSpringBedLines> kSpringBedDelays48k = {
+      920, 1140, 810, 1030, 1250};
 
   struct Params {
     double size = 0.5;        // 0..1 -> FDN base-delay scale (0.1..4x)
@@ -625,11 +662,20 @@ class OceanReverb {
   // bounded internal feedback ring. Deliberately REDUCED (out of spec): no
   // DC block, no splash/ting path, no multi-band damping, no level-dependent
   // asymmetry (SpringLine character-pass extras), no glide (the bank's delay
-  // law is a fixed constant, not a dial). The density-comb coefficient
-  // replicates t3k::spring::kDensitySmearCoef = -0.6 (SpringTankMath.h:97) as
-  // a LOCAL constant; the tanh shaping 0.9f/1.111f reuses the hall law
-  // verbatim (the FDNLine::process expression). No SpringTankMath or
-  // SpringReverb include -- their bit-identity gates must not move.
+  // law is a fixed constant, not a dial). Character-fix wave commit 3:
+  // (1) the density-comb coefficient is a PER-LINE golden-angle fan
+  // (b_i = -0.4 - 0.2*frac(i*kGoldenAngle), SpringBedLine::densityCoef) --
+  // a DELIBERATE divergence from the replicated t3k::spring::kDensitySmearCoef
+  // = -0.6 law (SpringTankMath.h:97); the mirror constant + gate were retired
+  // with this change (the mirror protected SpringReverb's bit-identity, which
+  // this output-side bed never touches). (2) The feedback path carries a
+  // one-pole LP ~3 kHz + HP 150 Hz tilt (loopLp/loopHp -- LOCAL replication
+  // of the SpringLine loop-tilt character device; the no-cross-include law
+  // forbids including SpringReverb's headers, so the math is replicated
+  // here with the house exp-form coefficients). The tanh shaping 0.9f/1.111f
+  // reuses the hall law verbatim (the FDNLine::process expression). No
+  // SpringTankMath or SpringReverb include -- their bit-identity gates must
+  // not move.
   struct SpringBedLine {
     FDNDelayLine delay;
     FDNDelayLine densityDelay;
@@ -648,6 +694,14 @@ class OceanReverb {
     float lfoDepth = 0.0f;      // samples at the prepared rate (ms law, F3)
     float baseDelay = 0.0f;
     float densityDelaySmp = 0.0f;
+    float densityCoef = 0.0f;  // per-line comb b (commit-3 fan, prepare)
+    // Commit-3 loop tilt: one-pole LP + HP on the feedback path (rate-domain
+    // coefficients, filled in OceanReverb::prepare next to the other law
+    // floats; the house exp-form 1 - exp(-2*pi*f/sr), the mLpCoeff idiom).
+    float loopLpA = 0.0f;
+    float loopHpA = 0.0f;
+    OnePole loopLp;
+    OnePole loopHp;
     float maxSafeDly = 0.0f;
     float densityMaxSafe = 0.0f;
 
@@ -682,6 +736,8 @@ class OceanReverb {
       delay.reset();
       densityDelay.reset();
       for (auto& a : ap) a.reset();
+      loopLp.reset();
+      loopHp.reset();
       lastOut = 0.0f;
     }
 
@@ -690,13 +746,14 @@ class OceanReverb {
       lfoPhase = lfoPhaseOffset;  // the golden-angle seed (filled in prepare)
     }
 
-    // One bank line: LFO-modulated delay -> density comb -> 12 allpass
+    // One bank line: LFO-modulated delay -> density comb -> 16 allpass
     // dispersion stages -> tanh (hall's 0.9/1.111 shaping), with the line's
-    // output fed back into its own drive at kSpringBedLoopFb (passed by the
-    // caller -- the M1 drive-float pattern; the constant lives in the .cpp's
-    // law block). The tanh bounds the feedback register unconditionally, so
-    // the ring is bounded by construction (and OUTPUT-SIDE ONLY at the engine
-    // level -- the bank never feeds the FDN).
+    // output fed back into its own drive at kSpringBedLoopFb through the
+    // commit-3 loop tilt (passed by the caller -- the M1 drive-float pattern;
+    // the constant lives in the .cpp's law block). The tanh bounds the
+    // feedback register unconditionally, so the ring is bounded by
+    // construction (and OUTPUT-SIDE ONLY at the engine level -- the bank
+    // never feeds the FDN).
     float process(float in, float loopFb, double sr) noexcept {
       if (!std::isfinite(in)) {
         clearSignalState();
@@ -708,11 +765,18 @@ class OceanReverb {
           t3k::fastwave::sinPhase(static_cast<float>(lfoPhase));
       const float modDelay =
           juce::jlimit(1.0f, maxSafeDly, baseDelay + lfo * lfoDepth);
-      const float inner = in + loopFb * lastOut;
+      // Commit-3 loop tilt: the feedback path carries a one-pole LP + HP so
+      // each lap sheds HF comb energy and mud -- the dispersion law the
+      // bed-residual ripple gate measures (LOCAL math; the no-cross-include
+      // law forbids SpringReverb's own tilt headers).
+      const float tilted =
+          loopHp.processHP(loopLp.processLP(lastOut, loopLpA), loopHpA);
+      const float inner = in + loopFb * tilted;
       delay.pushSample(0, inner);
       float out = delay.popSample(0, modDelay);
       // Density comb (the SpringLine modern-law shape, glide removed -- the
-      // bank's density is a fixed fraction of the line length):
+      // bank's density is a fixed fraction of the line length; commit 3: the
+      // coefficient is the per-line fan, SpringBedLine::densityCoef):
       // y = out + b*d; push(y); out = d - b*y. REVIEW FIX (M4 Finding 1):
       // the tap reads densityDelay ITSELF -- the resonant feedback comb of
       // SpringReverb.cpp:241-259 (SpringLine), not a second tap of the main
@@ -720,9 +784,9 @@ class OceanReverb {
       // densityDelay state; the reviewer-approved fidelity fix, 2026-12-12).
       const float d = densityDelay.popSample(0, juce::jlimit(
           1.0f, densityMaxSafe, densityDelaySmp));
-      const float y = out + kSpringBedDensityCoefLocal * d;
+      const float y = out + densityCoef * d;
       densityDelay.pushSample(0, y);
-      out = d - kSpringBedDensityCoefLocal * y;
+      out = d - densityCoef * y;
       for (int i = 0; i < kSpringBedApStages; ++i)
         out = ap[static_cast<size_t>(i)].process(
             out, juce::jmin(coeffs[static_cast<size_t>(i)], 0.949f));
@@ -745,10 +809,41 @@ class OceanReverb {
   // methods are defined there too so the constants stay single-sourced. NO
   // SpringReverb include -- its bit-identity gates must not move.
   struct OceanTank {
-    static constexpr int kLines = 4;
+    static constexpr int kLines = kTankBedLines;
     std::array<FDNDelayLine, kLines> lines;
     std::array<float, kLines> dampMem = {0.0f, 0.0f, 0.0f, 0.0f};
     float dampCoef = 0.0f;  // the in-loop one-pole coefficient (prepare)
+    // Character-fix wave commit 3: kTankBedApStages allpass dispersion stages
+    // per line INSIDE the bed feedback (after the damp one-pole, before the
+    // Hadamard mix) -- the pre-fix bed had ZERO dispersion and its late field
+    // read as a solo slapback. Coefficients a(i,s) = 0.55 + 0.15*sin((4*s+i+
+    // 1)*kGoldenAngle) in [0.40,0.70], filled in prepare (rate-independent;
+    // the golden-angle idiom, NO Random stream, the determinism law). Flat
+    // arrays with i*kTankBedApStages + s indexing (the mixMatrix idiom).
+    std::array<Allpass, kLines * kTankBedApStages> ap;
+    std::array<float, kLines * kTankBedApStages> apCoeffs;
+
+    // Character-fix wave commit 3 GATE-LAW ADJUSTMENT (supervisor-approved
+    // 2026-12-13): per-line slow LFO fan on the read tap -- the
+    // SpringBedLine idiom (golden-angle closed-form rates/phases, DOUBLE
+    // phase accumulator (the F9 pattern), ms-domain depth (the F3 48 kHz
+    // law), NO Random stream). The tank bed carried ZERO motion: once this
+    // wave's dispersion fix retired the late-dominant ring (the diagnosed
+    // pathology), the pairwise floor matrix's slow-AM axis became the only
+    // reachable Hall-TankBed floor inside the bedShare<=60% budget
+    // (SpringBed passes the same pair at amD 4.36 on its fan; the tank's
+    // t40 floor was carried ONLY by the pathology itself). The fan table is
+    // deliberately DISTINCT from SpringBedLine's -- the .cpp constants block
+    // cites both tables and the full collision analysis. Filled in
+    // OceanTank::prepare (rate-dependent section); reset() seeds the
+    // phases from the offsets (control state -- clearSignalState keeps it,
+    // the SpringBedLine pattern).
+    std::array<double, kLines> lfoPhase{};
+    std::array<float, kLines> lfoPhaseOffset{};
+    std::array<float, kLines> lfoRateHz{};
+    std::array<float, kLines> lfoDepthSmp{};   // depth in samples (prepare rate)
+    std::array<float, kLines> baseDelaySmp{};  // explicit base (48 kHz law)
+    std::array<float, kLines> maxSafeDlySmp{}; // the read clamp bound
 
     // Audit F7 bookkeeping (the FDNLine/SpringBedLine pattern): a same-rate
     // re-prepare keeps the tank contents; anything else is a full rebuild.

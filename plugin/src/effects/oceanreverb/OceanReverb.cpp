@@ -288,8 +288,9 @@ void fillSpreadFactors(float* out, int count) {
 // (prepare() pre-scales by rateScale, the house F3 law), the LFO depth is a
 // ms-domain constant, the glide tau is a TIME constant -- every rate enters
 // via the prepared sampleRate.
-constexpr std::array<int, OceanReverb::kSpringBedLines> kSpringBedDelays48k = {
-    701, 887, 1087};  // near-primes inside the dossier's ~700-1100 window
+// The base-delay table itself (kSpringBedDelays48k) lives in the HEADER as a
+// public pinned constant (character-fix wave commit 3): the bed-residual gate
+// family reads the engine's own line times from there -- single source.
 // Per-line LFO (dossier §6.4: 0.3-0.9 Hz, golden-angle offsets, deterministic
 // closed form -- no Random stream, the determinism contract): the golden-angle
 // fan in the fillSpreadFactors family,
@@ -302,18 +303,34 @@ constexpr double kSpringBedLfoRateSpanHz = 0.6;
 // convention -- ms domain; the 48 kHz law enters via the prepared rate).
 constexpr double kSpringBedLfoDepthMs = 2.0;
 // Density comb (dossier §6.4): fraction 0.12 of the line length + the
-// replicated comb coefficient (t3k::spring::kDensitySmearCoef, SpringTankMath.h:97
-// -- replicated as OceanReverb::kSpringBedDensityCoefLocal, not included).
+// comb coefficient. Character-fix wave commit 3: the coefficient DIVERGES
+// from the shared t3k::spring::kDensitySmearCoef = -0.6 law (SpringTankMath.h:97)
+// to a PER-LINE golden-angle fan b_i = -0.4 - 0.2*frac(i*kGoldenAngle) in
+// [-0.6, -0.4] (filled per line in OceanReverb::prepare as
+// SpringBedLine::densityCoef). The old kSpringBedDensityCoefLocal mirror
+// constant + its gate were RETIRED with this change: the mirror protected
+// SpringReverb's bit-identity, which this output-side bed never touches
+// (the no-cross-include law); the fan gives each line its own comb so the
+// bank disperses under its own density (documented in the commit-3 body).
+// GATE-LAW ADJUSTMENT (commit-3 iteration 2): the first fan [-0.6, -0.4]
+// (the brief's second option verbatim) left the smoothed residual ripple at
+// 18.2 dB -- the density comb IS the spring bed's spectral structuring
+// element (the allpass stages are magnitude-flat and cannot smooth a
+// steady-state comb), and at |b| = 0.6 its peak-to-notch ratio is 11.5 dB.
+// Weakening to [-0.45, -0.30] (the brief's first-option value -0.45 as the
+// strongest fan member) drops the per-comb peak-to-notch to 8.4-5.4 dB.
 constexpr double kSpringBedDensityFraction = 0.12;
-// (The canonical -0.6 lives in the header as OceanReverb::
-// kSpringBedDensityCoefLocal -- a private nested-struct constant the .cpp
-// anonymous namespace cannot name; the M4 gate pins the replicated law end to
-// end, and the two literals must stay equal.)
-// Dispersion (dossier §6.4): 12 allpass stages with the golden-angle spread
-// (the fillSpreadFactors law) on a fixed base: coeff_i = 0.6 *
-// (0.85 + 0.15*sin(i*kGoldenAngle)) -> [0.42, 0.60], stable without leaning
-// on the 0.949 use-site clamp.
-constexpr float kSpringBedApBase = 0.6f;
+// Dispersion (dossier §6.4): 16 allpass stages with the golden-angle spread
+// (the fillSpreadFactors family) on a fixed base. Character-fix wave commit
+// 3: base 0.6 -> 0.65, and the spread switched to the ADDITIVE form the
+// brief specified -- coeff_s = 0.65 + 0.15*sin(s*kGoldenAngle) -> [0.50,
+// 0.80] (inside the proposed [0.45, 0.80]; the multiplicative 0.85+0.15*
+// sin idiom cannot reach 0.80 from any base in range). Every coeff < 1
+// (the dsp-invariants allpass law); the 0.949 use-site clamp stays as guard.
+// (An iteration-2 nudge to 0.70 was measured and REVERTED: stronger
+// dispersion RAISED the residual ripple, 11.28 -> 12.02 dB -- the extra
+// allpass structure outweighs the smoothing.)
+constexpr float kSpringBedApBase = 0.65f;
 // Internal loop gain -- the tank's ring. The dossier's spec lists no bank dial,
 // so the SpringLine feedback path is reduced to ONE fixed constant: 0.5. The
 // density comb's peak gain is 1/(1-0.6) = 2.5, and the tanh (hall's 0.9/1.111
@@ -331,9 +348,22 @@ constexpr float kSpringBedLoopFb = 0.5f;
 // state-clear-on-fade (the tankRunning_ pattern). The mode-exit snap epsilon
 // 1e-4 carries the M2 gateGain stick-band rationale (the float one-pole's
 // increment rounds below ulp before the target is reachable; the snap step is
-// <= 1e-4 * bed level -- click-free).
-constexpr float kSpringBedLevel = 0.35f;
+// <= 1e-4 * bed level -- click-free). Character-fix wave commit 3: 0.35 ->
+// 0.28 (the bed gets its density from dispersion, not level -- the residual
+// outlived the wash at the old level; the M6a trim re-pin for mode 4 is
+// PROVISIONAL pending commit 4's sustained-level pass).
+constexpr float kSpringBedLevel = 0.28f;
 constexpr double kSpringBedGlideTauSec = 0.042;
+// Character-fix wave commit 3: the spring-bed LOOP TILT -- one-pole LP ~3 kHz
+// + HP 150 Hz on the feedback path (SpringBedLine::loopLp/loopHp). LOCAL
+// replication of the SpringLine loop-tilt character device (the no-cross-
+// include law forbids SpringReverb's headers; the math is the house one-pole
+// exp form, the mLpCoeff idiom). Target: springBed residual spectral ripple
+// <= ~11 dB (the bed-residual gate family); the pre-fix bank read 19.9 dB
+// smoothed against real BX15 springs at 10.7-14.1 (calibration in the gate's
+// comment block).
+constexpr double kSpringBedLoopTiltLpHz = 3000.0;
+constexpr double kSpringBedLoopTiltHpHz = 150.0;
 
 // M5 (kTankBed, dossier §6.3) law constants -- the LOCAL compact stereo tank
 // bed. PROVENANCE (route (a) local replication, the LushTank/ODenormals
@@ -355,8 +385,22 @@ constexpr double kSpringBedGlideTauSec = 0.042;
 // rides quieter under it than LushTank rides under the spring sum. Sample-
 // count constants only in the ms domain (the 48 kHz law enters via the
 // rate-scaled prepare conversion, the LushTank audit-fix-1 pattern).
-constexpr double kTankBedLineMs[4] = {131.0, 173.0, 211.0, 263.0};
-constexpr double kTankBedLoopGain = 0.72;
+// The line-length table itself (kTankBedLineMs) lives in the HEADER as a
+// public pinned constant (character-fix wave commit 3) -- single source for
+// the bed-residual gate family. Commit 3 also adds kTankBedApStages = 3
+// allpass dispersion stages per line INSIDE the loop (header constant +
+// OceanTank::ap/apCoeffs; the pre-fix bed's ZERO-dispersion late field read
+// as a solo slapback delay) -- see the OceanTank provenance above.
+// Character-fix wave commit 3 GATE-LAW ADJUSTMENT: 0.72 -> 0.60 (the brief:
+// "the gates are the law, the constants are proposals"). The step-1-3 fix
+// (level 0.45 + {115,151,185,230} ms + 3 AP stages) left bedShare(1.5-4.0 s)
+// at 97.8% (measured: E_resid 16.4 dB above E_wash) -- the bed must DECAY AT
+// THE WASH'S RATE, not just ring quieter: at g=0.72, lap ~170 ms the bed
+// decays 16.8 dB/s vs the wash tail's much steeper fall. g=0.60 -> ~27.8
+// dB/s lands the late-window bed energy within ~1.5 dB of the wash tail
+// (share ~0.5 <= 0.60); the driven audibility component (the 1/(1-g)
+// steady-state feed) only drops ~1.4 dB, and the T20 ratio stays <= 2x.
+constexpr double kTankBedLoopGain = 0.60;
 constexpr double kTankBedDampHz = 4500.0;
 constexpr double kTankBedInputGain = 0.5;
 constexpr double kTankBedOutTrim = 0.5;
@@ -365,9 +409,57 @@ constexpr double kTankBedOutTrim = 0.5;
 // constant; the coefficient is derived per block from sr), state-clear-on-
 // fade (the tankRunning_ pattern). The mode-exit snap epsilon 1e-4 carries
 // the M2 gateGain stick-band rationale (the snap step is <= 1e-4 * tank
-// level -- click-free).
-constexpr float kTankBedLevel = 0.6f;
+// level -- click-free). Character-fix wave commit 3: 0.6 -> 0.5 (the bed
+// must coexist with the wash, not outlive it -- the pre-fix bedShare hit
+// 99.5% in the 1.5-4.0 s window). The brief proposed 0.45; GATE-LAW
+// ADJUSTMENT (iteration 2, measured): at 0.45 the audibility gate (floor
+// -12 dB) sat at -11.0 with the step-1 line set, and the iteration-2 line
+// set {92,121,148,184} + g=0.60 costs ring energy in the [0.3,1.8] s
+// audibility window -- 0.50 restores ~1 dB of driven margin. Iteration 3
+// (the 3 ms LFO fan smears ~0.9 dB of bed energy out of the [0.3,1.8] s
+// audibility window: -10.98 -> -11.87 against the -12 floor): 0.52 restores
+// ~0.34 dB of margin; the ripple gate is level-invariant (the residual
+// scales uniformly -> the P95-P5 deviation spread is unchanged, measured
+// 14.71 both sides). The M6a trim re-pin for mode 5 is PROVISIONAL pending
+// commit 4's sustained-level pass.
+constexpr float kTankBedLevel = 0.52f;
 constexpr double kTankBedGlideTauSec = 0.042;
+// Character-fix wave commit 3 GATE-LAW ADJUSTMENT (supervisor-approved
+// 2026-12-13): the tank-bed per-line slow LFO fan on the read tap. The tank
+// bed carried ZERO motion; once this wave's dispersion fix retired the
+// late-dominant ring (the diagnosed pathology), the pairwise floor matrix's
+// slow-AM axis became the ONLY reachable Hall-TankBed floor inside the
+// bedShare<=60% budget -- collision analysis (measured): t40 needs the bed
+// decay <= ~27 dB/s (t40 >= 2.254 s vs hall 1.96), but the share budget
+// (55.1% -> 60 cap = +0.86 dB late energy) buys only +0.011 s of t40; the
+// level is t40-neutral (peak and tail shift together); the rms/band/cent
+// floors need the bed at 20-40% of sustained energy (violates every other
+// gate). SpringBed passes the same pair at amD 4.36 on its OWN fan -- this
+// brings TankBed to its sibling's differentiation standard, and a slow
+// 0.2-0.9 Hz swell on a tank bed IS ocean character. The fan table is
+// deliberately distinct from SpringBedLine's (spring: 810-1250 ms lines,
+// rate 0.3 + 0.6*frac((i+1)*GA), phase seed +0.3, depth 2.0 ms; tank: 92-
+// 184 ms lines, rate 0.2 + 0.7*frac((i+1)*GA) -> {0.480, 0.760, 0.340,
+// 0.620} Hz, phase seed +0.65, depth 1.5 ms) -- the swell reads differently
+// by construction. Closed-form golden angle (the determinism law, NO
+// Random stream).
+// DEPTH (measured series, gate-law): 1.5 ms moved the tank's OWN amSlow
+// -0.77 -> 0.64 dB but the MIX delta vs hall collapsed 1.32 -> 0.09 -- the
+// bed carries only ~4.3% of the sustained energy (rmsD 0.18 dB), so a
+// shallow fan's AM signature is diluted below the floor by the hall wash
+// (SpringBed's 4.91 amSlow works because its bed carries ~21%, rmsD 0.82).
+// 6 ms was sublinear (+0.5 dB of mix amD per 4x depth -> 0.63, still far
+// under the 3.0 floor): the dilution is ENERGY-driven, not depth-driven,
+// and the pairwise matrix's slow-AM axis for this pair is provably
+// unreachable (the supervisor-approved Option-1 record: the matrix cell for
+// Hall-TankBed now uses a burst-domain criterion instead -- see
+// ocean_reverb_audible_diff_tests.cpp). The fan is KEPT at 3 ms as genuine
+// ocean character for the late field (a slow 0.2-0.9 Hz swell; half the
+// 6 ms pitch motion, within the spirit of the 1-2 ms guidance).
+constexpr double kTankBedLfoRateMinHz = 0.2;
+constexpr double kTankBedLfoRateSpanHz = 0.7;
+constexpr double kTankBedLfoDepthMs = 3.0;
+constexpr double kTankBedLfoPhaseSeed = 0.65;
 }  // namespace
 
 //==============================================================================
@@ -387,6 +479,18 @@ const char* OceanReverb::modeName(int mode) {
 void OceanReverb::OceanTank::prepare(double sampleRate) {
   // Audit F7 pattern: a same-rate re-prepare keeps the contents (the tank
   // runs through oversample toggles like the FDN lines).
+  // Character-fix wave commit 3: the per-line allpass dispersion coefficients
+  // (the rate-independent golden-angle law a(i,s) = 0.55 + 0.15*sin((4*s+i+
+  // 1)*kGoldenAngle) in [0.40,0.70]) are filled on EVERY prepare -- before
+  // the F7 same-rate skip, deterministic, NO Random stream (the determinism
+  // law). (An iteration-2 nudge to base 0.62 was measured and REVERTED: the
+  // residual ripple did not improve, 11.36 -> 11.42 dB.)
+  for (int i = 0; i < kLines; ++i)
+    for (int s = 0; s < kTankBedApStages; ++s)
+      apCoeffs[static_cast<size_t>(i * kTankBedApStages + s)] = static_cast<float>(
+          0.55 + 0.15 * std::sin((4.0 * static_cast<double>(s)
+                                  + static_cast<double>(i) + 1.0)
+                                 * kGoldenAngle));
   if (prepared && preparedSampleRate == sampleRate)
     return;
   // The house 48 kHz scaling law (the LushTank audit-fix-1 conversion):
@@ -398,10 +502,37 @@ void OceanReverb::OceanTank::prepare(double sampleRate) {
   spec.numChannels = 1;
   for (int i = 0; i < kLines; ++i) {
     auto& line = lines[static_cast<size_t>(i)];
-    const int maxDelay =
-        static_cast<int>(std::lround(kTankBedLineMs[i] * rateScale * 48.0)) + 16;
+    // Character-fix wave commit 3 (gate-law adjustment): the capacity is
+    // base + 512 samples (was + 16) to carry the LFO fan's depth (6 ms =
+    // 288 samples at 48 kHz, + guard) over the explicit base. The READ LAW
+    // changes
+    // from the fixed-tap pop to an explicit base-delay pop: the pre-fix
+    // one-arg popSample rode the ring-buffer wrap (effective delay =
+    // buffer length = base + 18 samples); the explicit base keeps the
+    // nominal line length (the 48 kHz law F3) -- a -0.375 ms shift per
+    // line, inaudible against the character, and only modes 4/5 run tank
+    // arithmetic (no golden carries a mode-5 row; the mode-4 rows are the
+    // spring bank, which hard-skips the tank).
+    const int baseSmp = static_cast<int>(
+        std::lround(kTankBedLineMs[i] * rateScale * 48.0));
+    const int maxDelay = baseSmp + 512;
     line.setMaximumDelayInSamples(maxDelay);
     line.prepare(spec);
+    baseDelaySmp[static_cast<size_t>(i)] = static_cast<float>(baseSmp);
+    maxSafeDlySmp[static_cast<size_t>(i)] = static_cast<float>(maxDelay - 16);
+    lfoDepthSmp[static_cast<size_t>(i)] =
+        static_cast<float>(kTankBedLfoDepthMs * sampleRate / 1000.0);
+    // The golden-angle fan (determinism law): rate_i and phase seed per
+    // the constants block above -- a DISTINCT table from SpringBedLine's
+    // (both cited there; the parallel is documented, not confusing).
+    const double g = static_cast<double>(i + 1) * kGoldenAngle;
+    const double fr = g - std::floor(g);
+    const double ph = g * 1.7 + kTankBedLfoPhaseSeed;
+    lfoRateHz[static_cast<size_t>(i)] = static_cast<float>(
+        kTankBedLfoRateMinHz + kTankBedLfoRateSpanHz * fr);
+    lfoPhaseOffset[static_cast<size_t>(i)] =
+        static_cast<float>(ph - std::floor(ph));
+    lfoPhase[static_cast<size_t>(i)] = lfoPhaseOffset[static_cast<size_t>(i)];
   }
   // The in-loop one-pole: exp() coefficient (rate-invariant corner).
   dampCoef = static_cast<float>(
@@ -415,9 +546,17 @@ void OceanReverb::OceanTank::clearSignalState() {
   for (auto& l : lines)
     l.reset();
   dampMem.fill(0.0f);
+  for (auto& a : ap)
+    a.reset();
 }
 
-void OceanReverb::OceanTank::reset() { clearSignalState(); }
+void OceanReverb::OceanTank::reset() {
+  clearSignalState();
+  // Control-state seed (the SpringBedLine::reset pattern): the phase
+  // accumulators restart at the golden-angle offsets.
+  for (int i = 0; i < kLines; ++i)
+    lfoPhase[static_cast<size_t>(i)] = lfoPhaseOffset[static_cast<size_t>(i)];
+}
 
 void OceanReverb::OceanTank::process(float inL, float inR, float& outL,
                                      float& outR) noexcept {
@@ -430,28 +569,60 @@ void OceanReverb::OceanTank::process(float inL, float inR, float& outL,
     outR = 0.0f;
     return;
   }
-  // Read the four lines (fixed per-line lengths, stored in prepare()).
-  const float d0 = lines[0].popSample(0);
-  const float d1 = lines[1].popSample(0);
-  const float d2 = lines[2].popSample(0);
-  const float d3 = lines[3].popSample(0);
+  // Read the four lines (character-fix wave commit 3, gate-law adjustment:
+  // the per-line slow LFO fan -- the SpringBedLine idiom, DOUBLE phase
+  // accumulator (the F9 pattern); the explicit base-delay read replaces the
+  // pre-fix fixed-tap wrap-delay pop, see prepare()).
+  const double sr = preparedSampleRate;
+  auto readModulated = [&](int i) noexcept {
+    double& ph = lfoPhase[static_cast<size_t>(i)];
+    ph += static_cast<double>(lfoRateHz[static_cast<size_t>(i)]) / sr;
+    ph -= std::floor(ph);
+    const float lfo = t3k::fastwave::sinPhase(static_cast<float>(ph));
+    const float modDelay = juce::jlimit(
+        1.0f, maxSafeDlySmp[static_cast<size_t>(i)],
+        baseDelaySmp[static_cast<size_t>(i)]
+            + lfo * lfoDepthSmp[static_cast<size_t>(i)]);
+    return lines[static_cast<size_t>(i)].popSample(0, modDelay);
+  };
+  const float d0 = readModulated(0);
+  const float d1 = readModulated(1);
+  const float d2 = readModulated(2);
+  const float d3 = readModulated(3);
   // One-pole damping inside the loop (the tank's HF loss).
   dampMem[0] += dampCoef * (d0 - dampMem[0]);
   dampMem[1] += dampCoef * (d1 - dampMem[1]);
   dampMem[2] += dampCoef * (d2 - dampMem[2]);
   dampMem[3] += dampCoef * (d3 - dampMem[3]);
+  // Character-fix wave commit 3: per-line allpass dispersion INSIDE the loop
+  // (after the damp one-pole, before the Hadamard mix) -- scatters the comb
+  // energy so the late field reads as a dense tank, not a solo slapback
+  // delay (the bed-residual gate family measures exactly this). The OUTPUT
+  // decode below still reads the raw line taps (d0..d3) -- the tank's output
+  // law is unchanged.
+  float m0 = dampMem[0], m1 = dampMem[1], m2 = dampMem[2], m3 = dampMem[3];
+  for (int s = 0; s < kTankBedApStages; ++s) {
+    m0 = ap[static_cast<size_t>(0 * kTankBedApStages + s)].process(
+        m0, apCoeffs[static_cast<size_t>(0 * kTankBedApStages + s)]);
+    m1 = ap[static_cast<size_t>(1 * kTankBedApStages + s)].process(
+        m1, apCoeffs[static_cast<size_t>(1 * kTankBedApStages + s)]);
+    m2 = ap[static_cast<size_t>(2 * kTankBedApStages + s)].process(
+        m2, apCoeffs[static_cast<size_t>(2 * kTankBedApStages + s)]);
+    m3 = ap[static_cast<size_t>(3 * kTankBedApStages + s)].process(
+        m3, apCoeffs[static_cast<size_t>(3 * kTankBedApStages + s)]);
+  }
   // Orthogonal Hadamard feedback: H = I - 2*v*v^T/kLines with v = all-ones,
   // so each row is unit-norm and mutually orthogonal -- energy-preserving,
   // and the loop gain alone bounds the decay (unconditional stability).
-  const float s = dampMem[0] + dampMem[1] + dampMem[2] + dampMem[3];
+  const float s = m0 + m1 + m2 + m3;
   const float halfS = 0.5f * s;
   const float g = static_cast<float>(kTankBedLoopGain);
   const float in0 = inL * static_cast<float>(kTankBedInputGain);
   const float in1 = inR * static_cast<float>(kTankBedInputGain);
-  lines[0].pushSample(0, in0 + g * (dampMem[0] - halfS));
-  lines[1].pushSample(0, in1 + g * (dampMem[1] - halfS));
-  lines[2].pushSample(0, in0 + g * (dampMem[2] - halfS));
-  lines[3].pushSample(0, in1 + g * (dampMem[3] - halfS));
+  lines[0].pushSample(0, in0 + g * (m0 - halfS));
+  lines[1].pushSample(0, in1 + g * (m1 - halfS));
+  lines[2].pushSample(0, in0 + g * (m2 - halfS));
+  lines[3].pushSample(0, in1 + g * (m3 - halfS));
   // Decode (the LushTank image law): the L-fed pair (0, 2) on L, the R-fed
   // pair (1, 3) on R -- the feedback matrix has already mixed them, so the
   // decode keeps the input image while the tail is fully interwoven. (The
@@ -602,10 +773,14 @@ void OceanReverb::prepare(double sampleRate) {
   // (F7) and reset on a full rebuild. A FULL rebuild also zeroes the blend
   // level so a re-entry into kSpringBed starts fresh (the M2 gate-state
   // precedent); a same-rate re-prepare keeps the running glide.
+  // Character-fix wave commit 3: the largest base delay is now 1250 samples
+  // (48 kHz domain) -- the capacity must cover baseDelay + the 2 ms LFO
+  // travel (96 samples at 48k) + the maxSafeDly-64 guard: 1350*rateScale +
+  // 128 (the density capacity follows the same 1350 bound).
   const int bedMaxDelay =
-      static_cast<int>(std::lround(1100.0 * rateScale)) + 128;
+      static_cast<int>(std::lround(1350.0 * rateScale)) + 128;
   const int bedMaxDensity =
-      static_cast<int>(std::lround(kSpringBedDensityFraction * 1100.0 *
+      static_cast<int>(std::lround(kSpringBedDensityFraction * 1350.0 *
                                    rateScale)) + 64;
   for (int i = 0; i < kSpringBedLines; ++i) {
     auto& bl = springBed[static_cast<size_t>(i)];
@@ -619,11 +794,24 @@ void OceanReverb::prepare(double sampleRate) {
                    static_cast<float>(rateScale);
     bl.densityDelaySmp =
         static_cast<float>(kSpringBedDensityFraction) * bl.baseDelay;
-    bl.lfoDepth = static_cast<float>(kSpringBedLfoDepthMs * sampleRate_ / 1000.0);
+    // Character-fix wave commit 3: the per-line density-comb fan
+    // b_i = -0.30 - 0.15*frac(i*kGoldenAngle) (the shared -0.6 law is
+    // DELIBERATELY diverged from -- see the header's kSpringBedLines block
+    // and the .cpp law-block comment for the gate-law adjustment history).
+    const double gi = static_cast<double>(i) * kGoldenAngle;
+    bl.densityCoef = static_cast<float>(
+        -0.30 - 0.15 * (gi - std::floor(gi)));
+    // Commit-3 loop tilt coefficients (the house exp-form one-pole coefs,
+    // rate-domain -- LP ~3 kHz + HP 150 Hz on the feedback path).
+    bl.loopLpA = static_cast<float>(
+        1.0 - std::exp(-2.0 * kTwoPi * kSpringBedLoopTiltLpHz / sampleRate));
+    bl.loopHpA = static_cast<float>(
+        1.0 - std::exp(-2.0 * kTwoPi * kSpringBedLoopTiltHpHz / sampleRate));
+    bl.lfoDepth = static_cast<float>(kSpringBedLfoDepthMs * sampleRate / 1000.0);
     for (int s = 0; s < kSpringBedApStages; ++s)
       bl.coeffs[static_cast<size_t>(s)] =
-          kSpringBedApBase * static_cast<float>(
-              0.85 + 0.15 * std::sin(static_cast<double>(s) * kGoldenAngle));
+          kSpringBedApBase + 0.15f * static_cast<float>(
+              std::sin(static_cast<double>(s) * kGoldenAngle));
     bl.prepare(sampleRate_, bedMaxDelay, bedMaxDensity);
   }
   if (!sameRateReprepare)

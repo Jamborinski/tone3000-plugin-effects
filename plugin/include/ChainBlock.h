@@ -1508,6 +1508,16 @@ struct ChainBlock {
   // the measured post-trim residual went -0.20 -> -0.54 dB and the entry
   // re-pins 0.20 -> 0.74. PROVISIONAL pending commit 3 (the hybrid lanes
   // re-pin there; commit 4 verifies the final table + CPU baselines).
+  // PROVISIONAL RE-PIN (character-fix wave commit 3, 2026-12-13): the
+  // hybrid banks intentionally changed (spring: 5 golden-fan lines,
+  // 16-stage additive dispersion, density fan, loop tilt, level 0.28;
+  // tank: 3-stage per-line dispersion, {92,121,148,184} ms lines,
+  // g 0.60, level 0.52, 3 ms per-line LFO swell fan). House-protocol
+  // sustained RMS (wet-only, real processor, sine+pluck reference):
+  // spring raw -8.08 dBFS (+2.90 over hall), tank raw -11.01 (-0.03
+  // under hall) -> the entries re-pin -2.72 -> -2.90 and -0.05 -> +0.03.
+  // PROVISIONAL pending commit 4 (the final level-law verification pass
+  // owns the whole table).
   // kGated is TRIM 0 BY DESIGN: its pre-gate wash is bit-identical to
   // hall (the M2 identity chain -- the parity gate measures -0.00 dB) and
   // the -50 dBFS gate is a tail-termination character device -- gate
@@ -1523,8 +1533,14 @@ struct ChainBlock {
       +0.74f,   // kShimmer   -- house reference: shimmer reads -0.54 dB under hall
                 // (M3c PROVISIONAL re-pin from +0.20, character wave commit 2;
                 // commit 3 re-measures the hybrid entries, commit 4 verifies)
-      -2.72f,   // kSpringBed -- house reference: +2.72 dB over hall
-      -0.05f,   // kTankBed   -- house reference: +0.05 dB over hall (sustained)
+      -2.90f,   // kSpringBed -- house reference: +2.90 dB over hall
+                // (commit-3 PROVISIONAL re-pin from -2.72: the M4 bank
+                // change costs a further 0.18 dB sustained; commit 4
+                // verifies -- see the provenance block above)
+      +0.03f,   // kTankBed   -- house reference: reads 0.03 dB UNDER hall
+                // (commit-3 PROVISIONAL re-pin from -0.05: the dispersion
+                // stages + short line set + g 0.60 + level 0.52 + the 3 ms
+                // LFO swell fan; commit 4 verifies)
   };
   // The ramp constant follows the StudioComp trim precedent (kTrimTau 50 ms)
   // and the chain's other per-block smoothers (0.05f in prepareChainBlock).

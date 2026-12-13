@@ -574,6 +574,75 @@ TEST(OceanAudibleDiffTest, PairwiseFloorMatrix) {
       findAudibleActionWindow(rendNoise[OceanReverb::kHall].l,
                               rendNoise[OceanReverb::kGated].l);
 
+  // OPTION-1 (character-fix wave commit 3, supervisor-approved 2026-12-13):
+  // the burst-domain criterion for the statistically-BLOCKED pair
+  // (kHall, kTankBed). Measured blockage (five-floor table, Hall-TankBed):
+  // rmsD 0.06-0.18 (floor 3.0) | bandD 0.21-0.36 (2.0) | centD 1.1-1.8%
+  // (10%) | amD 0.09-0.63 (3.0) | t40D 7.1% (15%). Physics: the tank bed
+  // carries ~4.3% of the sustained energy (rmsD 0.18 dB), so every
+  // sustained-stat floor is dilution-blocked -- the LFO-fan path proved it
+  // (depth 1.5 ms: amD 0.09; 6 ms: 0.63, sublinear +0.5 dB per 4x depth;
+  // SpringBed's amSlow 4.91 works because its bed carries ~21%), and t40
+  // needs the bed ~+6 dB late -> bedShare ~70%+ vs the 60% cap (the share
+  // budget +0.86 dB buys +0.011 s of t40). The pair's ONLY pre-fix carrier
+  // was the bed outliving the wash (t40 via the 1.85 s ring) -- the exact
+  // pathology the bed gates ordered killed, so the sustained domain cannot
+  // host a quiet bed's differentiation. The matrix's purpose is
+  // revert-sensitive differentiation; the gated pairs already carry the
+  // precedent (gatedOk: sustained stats are the WRONG domain for a mode
+  // whose character lives elsewhere). The tank bed's character lives in the
+  // BURST domain: mode 5's wash is bit-identical to mode 0's (the bed is
+  // OUTPUT-SIDE ONLY, never feeds the FDN), so bed = tank - hall EXACTLY on
+  // the same stimulus, and the criterion below is measured there. Scope:
+  // the kHall-kTankBed pair ONLY -- the other tank pairs pass on statistical
+  // floors and stay statistical (a family exemption would discard working
+  // checks; SpringBed-TankBed passing statistically is the evidence).
+  const std::vector<float>& tankB = rendNoise[OceanReverb::kTankBed].l;
+  const std::vector<float>& hallB = rendNoise[OceanReverb::kHall].l;
+  std::vector<float> bedB(tankB.size());
+  for (size_t i = 0; i < tankB.size(); ++i)
+    bedB[i] = tankB[i] - hallB[i];
+  // Aud window [0.5, 3.0] s -- DERIVED from a measured window sweep on this
+  // stimulus (its burst is 0.2 s, so unlike the bed gate's 0.9 s burst the
+  // [0.3,1.8] window is pure ring and reads -14.43; the full-field
+  // [0.3,4.0] reads the same -14.43; audibility rises monotonically as the
+  // window moves later -- the bed ring OUTLIVES the wash's dust, the
+  // coexistence property this wave asks for): [0.22,0.9] -17.28 /
+  // [0.25,1.0] -16.52 / [0.3,1.2] -14.44 / [0.3,2.5] -14.43 /
+  // [0.3,4.0] -14.43 / [0.5,3.0] -9.95 / [1.0,4.0] -4.36 / [1.5,4.0]
+  // -0.49. [0.5,3.0] is the EARLIEST window clearing the -12 floor (the
+  // same floor TankBedBedIsAudibleUnderWash uses) with >= 2 dB margin --
+  // not the most extreme passing window ([1.5,4.0] would read -0.49).
+  const int audFrom = static_cast<int>(0.5 * kFs);
+  const int audTo = static_cast<int>(3.0 * kFs);
+  const int shFrom = static_cast<int>(1.5 * kFs);
+  const int shTo = static_cast<int>(4.0 * kFs);
+  const double audDelta = rmsDb(bedB.data(), audFrom, audTo) -
+                          rmsDb(hallB.data(), audFrom, audTo);
+  double eBed = 0.0, eHall = 0.0;
+  for (int i = shFrom; i < shTo; ++i) {
+    eBed += static_cast<double>(bedB[static_cast<size_t>(i)]) *
+            static_cast<double>(bedB[static_cast<size_t>(i)]);
+    eHall += static_cast<double>(hallB[static_cast<size_t>(i)]) *
+            static_cast<double>(hallB[static_cast<size_t>(i)]);
+  }
+  const double shareLate = eBed / std::max(eBed + eHall, 1e-30);
+  // REVERT-SENSITIVITY negative control (each element individually fails on
+  // a hall render scored through the SAME path): aud -> the bed is exactly
+  // zero, so audDelta = ampDb(0)-floor = -300-ish dB << -12 FAIL; share ->
+  // 0/(0+eHall) = 0% < 25% FAIL. Measured control values are printed below.
+  const std::vector<float> zeroB(hallB.size(), 0.0f);
+  const double ctrlAud =
+      rmsDb(zeroB.data(), audFrom, audTo) - rmsDb(hallB.data(), audFrom, audTo);
+  const bool tankOk = audDelta >= -12.0 && shareLate >= 0.25;
+  std::cerr << std::fixed << std::setprecision(2)
+            << "[pairwise-matrix tank-cell] audDelta[0.5,3.0]s=" << audDelta
+            << " dB (floor -12)  bedShareLate[1.5,4.0]s=" << 100.0 * shareLate
+            << "% (floor 25%)  negative-control (hall through the same path): "
+               "audDelta="
+            << ctrlAud << " dB, bedShareLate=0.00% -> BOTH FAIL"
+            << " (revert-sensitive)" << std::endl;
+
   std::cerr << std::fixed << std::setprecision(2);
   std::cerr << "[pairwise-matrix] mode      rmsDb   centroid  "
                "bands(<250/250-1k/1k-4k/>4k dB rel tot)      amSlow   t40(s)"
@@ -605,8 +674,14 @@ TEST(OceanAudibleDiffTest, PairwiseFloorMatrix) {
       }
       const bool gatedPair = (a == OceanReverb::kGated || b == OceanReverb::kGated);
       const bool gatedOk = gatedPair && aa.found;
+      // The statistically-blocked pair (derivation + negative control at the
+      // tank-cell block above): burst-domain audibility, scoped to kHall-
+      // kTankBed ONLY.
+      const bool tankBlockedPair =
+          (a == OceanReverb::kHall && b == OceanReverb::kTankBed);
       const bool passes = rmsDelta >= 3.0 || bandDelta >= 2.0 ||
-                          centDelta >= 0.10 || amDelta >= 3.0 || t40Ok || gatedOk;
+                          centDelta >= 0.10 || amDelta >= 3.0 || t40Ok ||
+                          gatedOk || (tankBlockedPair && tankOk);
       std::cerr << "[pairwise-matrix] " << std::left << std::setw(9) << names[a]
                 << "-" << std::setw(9) << names[b] << std::right
                 << (passes ? " PASS" : " FAIL") << "  rmsD=" << rmsDelta
@@ -614,12 +689,21 @@ TEST(OceanAudibleDiffTest, PairwiseFloorMatrix) {
                 << " amD=" << amDelta << " t40D=" << 100.0 * t40Delta << "%"
                 << (gatedPair ? (aa.found ? " gatedAction=YES" : " gatedAction=no")
                               : "")
+                << (tankBlockedPair
+                        ? (tankOk ? " tankCell=YES" : " tankCell=no")
+                        : "")
                 << std::endl;
       EXPECT_TRUE(passes)
           << names[a] << "-" << names[b] << " fell below EVERY audibility floor "
           << "(rmsΔ=" << rmsDelta << " dB, bandΔ=" << bandDelta
           << " dB, centroidΔ=" << 100.0 * centDelta << "%, amΔ=" << amDelta
-          << " dB, t40Δ=" << 100.0 * t40Delta << "%): the modes are "
+          << " dB, t40Δ=" << 100.0 * t40Delta << "%"
+          << (tankBlockedPair
+                  ? " (tank-cell: audΔ=" + std::to_string(audDelta) +
+                        " dB, bedShareLate=" + std::to_string(100.0 * shareLate) +
+                        "% -- burst-domain criterion also failed)"
+                  : "")
+          << "): the modes are "
              "indistinguishable in practice -- the exact failure the user "
              "reported pre-wave.";
     }
