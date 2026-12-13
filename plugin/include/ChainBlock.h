@@ -1458,8 +1458,9 @@ struct ChainBlock {
   double oceanSpread = 0.5;      // 0..1 -> M/S width (0 = mono, 0.5 = unity, 1 = extended)
   double oceanBloom = 0.5;       // 0..1 -> decorrelation: even/odd line parity panning
   int oceanReverbMode = 0;       // OceanReverb::Mode enum: 0 Hall, 1 Tape,
-                                 // 2 Gated, 3 Shimmer (save contract: the
-                                 // numbers are never renumbered)
+                                 // 2 Gated, 3 Shimmer, 4 SpringBed, 5 TankBed
+                                 // (save contract: the numbers are never
+                                 // renumbered)
   OceanReverb::Params oceanReverbParams() const {
     // ORDER MUST MATCH OceanReverb::Params exactly (positional); the mode
     // field is LAST in both -- append-only, never reorder.
@@ -1513,9 +1514,13 @@ struct ChainBlock {
   // The ramp constant follows the StudioComp trim precedent (kTrimTau 50 ms)
   // and the chain's other per-block smoothers (0.05f in prepareChainBlock).
   static constexpr double kOceanTrimTauSec = 0.05;
-  // Live trim gain. Snapped in prepareChainBlock (the StudioComp
-  // prepare()/reset() pattern), retargeted per block from the persisted mode
-  // (JUCE's setTargetValue early-outs when unchanged, so per-block
+  // Live trim gain. Follows the StudioCompressor::kModeTrimDb trim pattern
+  // (same 50 ms ramp semantics, snap-on-prepare, per-block retarget), but
+  // the smoother is the chain-layer juce::LinearSmoothedValue idiom (the
+  // wetFadeGain/swapWetMuteGain members above), NOT studiocomp's one-pole
+  // studiocomp::SmoothedValue -- same click-free law, different filter.
+  // Snapped in prepareChainBlock, retargeted per block from the persisted
+  // mode (JUCE's setTargetValue early-outs when unchanged, so per-block
   // retargeting is free). Hall's 0 dB entry is exactly 1.0f -> x * 1.0f is
   // bit-identical, so hall renders pass through the trim untouched.
   juce::LinearSmoothedValue<float> oceanModeTrimGain{1.0f};

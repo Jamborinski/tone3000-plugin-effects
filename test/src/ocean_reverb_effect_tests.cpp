@@ -3159,8 +3159,10 @@ TEST(OceanReverbTest, ModeTrimGlideIsClickFree) {
   // Gate (b): a mode switch WITH a trim change must be click-free (the
   // derivative law, the gated-edge pattern). Constant 0.5 signal through
   // the REAL trim path (ChainBlock::processOceanModeTrim) with the mode
-  // flipped hall -> tank bed at ~100 ms: every output derivative must come
-  // from the 50 ms gain ramp, never a step.
+  // flipped hall -> spring bed at ~1 s: every output derivative must come
+  // from the 50 ms gain ramp, never a step. The pair is deliberately the
+  // table's largest |delta trim| (spring bed -2.72 dB vs hall 0.0 dB), so
+  // a hard step cannot hide under the threshold (see the arithmetic below).
   ChainBlock blk(std::string("ocean"), ChainBlockType::EFFECT);
   blk.oceanReverbMode = OceanReverb::kHall;
   blk.oceanModeTrimGain.reset(kFs, ChainBlock::kOceanTrimTauSec);
@@ -3174,10 +3176,11 @@ TEST(OceanReverbTest, ModeTrimGlideIsClickFree) {
   float maxDeriv = 0.0f;
   float prev = 0.0f;
   bool first = true;
-  const int switchBlock = 96;  // ~100 ms in: settled at the hall trim (1.0)
+  const int switchBlock = 96;  // ~1 s in (96 * 512 / 48 kHz): settled at the
+                               // hall trim (1.0)
   for (int block = 0; block < 200; ++block) {
     if (block == switchBlock)
-      blk.oceanReverbMode = OceanReverb::kTankBed;
+      blk.oceanReverbMode = OceanReverb::kSpringBed;
     buf.clear();
     for (int ch = 0; ch < 2; ++ch)
       for (int i = 0; i < kProcBlock; ++i)
@@ -3193,15 +3196,25 @@ TEST(OceanReverbTest, ModeTrimGlideIsClickFree) {
     }
   }
 
-  // A step from the hall trim (1.0) to the tank trim would spike
-  // 0.5 * |1 - tankGain| ~= 0.37 at the switch sample; the 50 ms linear
-  // ramp spreads the same change over ~2400 samples (~1.6e-4 per sample).
+  // Discrimination arithmetic (shipped table): hall gain 1.0 -> spring-bed
+  // gain 10^(-2.72/20) ~= 0.7311. A hard step would spike
+  // 0.5 * |1 - 0.7311| ~= 0.134 at the switch sample -- 13x OVER the 1e-2
+  // threshold, so the gate catches a step (measured: 0.13443). The 50 ms
+  // ramp (this JUCE's LinearSmoothedValue counts down a fixed 2400 samples
+  // regardless of distance) spreads the same change to an ideal slope of
+  // ~5.6e-5 per sample; the measured worst derivative is 8.99e-5 -- the
+  // ramp's final snap-to-target sample, where float32 accumulation drift
+  // (~6.8e-5 of gain) is absorbed in one step -- still ~111x UNDER the
+  // threshold. (The pre-fix hall -> tank-bed pair was non-discriminating:
+  // the shipped tank trim is -0.05 dB, so a step spikes only
+  // 0.5 * 0.0057 ~= 0.0029 -- under the threshold, and the gate passed
+  // identically for a step and a glide.)
   EXPECT_LT(maxDeriv, 1e-2)
       << "the trim glide must be click-free; a mode switch stepped the gain";
-  // Convergence: after the ramp the output is the constant tank trim.
-  const double tankGain = juce::Decibels::decibelsToGain(
-      ChainBlock::kOceanModeTrimDb[OceanReverb::kTankBed]);
-  EXPECT_NEAR(out.back(), 0.5 * tankGain, 1e-5)
+  // Convergence: after the ramp the output is the constant spring-bed trim.
+  const double springGain = juce::Decibels::decibelsToGain(
+      ChainBlock::kOceanModeTrimDb[OceanReverb::kSpringBed]);
+  EXPECT_NEAR(out.back(), 0.5 * springGain, 1e-5)
       << "the glide must converge onto the new mode's trim";
 }
 
