@@ -2321,9 +2321,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // is empty -- no built-in presets are shipped with it); the rackreverb
     // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge); the
     // springReverb one carries the 5 factory spring presets (mode pinned per
-    // preset, RackReverb precedent); the oceanReverb one carries the 5
-    // factory ocean presets (mode pinned per preset -- M0-M5 pin all five
-    // at kHall; M6 re-cuts one-per-mode across all six modes).
+    // preset, RackReverb precedent); the oceanReverb one carries the 6
+    // factory ocean presets (M6 re-cut: ONE per mode law --
+    // Hall/Tape/Gated/Shimmer/Spring Bed/Tank Bed).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -4194,26 +4194,39 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return {std::move(pr)};
   }
   if (kind == "oceanReverb") {
-    // The 5 factory ocean presets: one character per row. M0-M4: every seed
-    // pins mode 0 (kHall) -- the mode key is captured (presetCapture parity)
-    // and M6 re-cuts one-per-mode. Application is pure recomputation
-    // (OceanReverb::setParams is stateless per call, SpringReverb precedent).
-    // Seeds respect the audit-wave-A semantics: spread is the M/S WIDTH
-    // landmark (0 = mono, 0.5 = unity, 1 = extended) and bloom is the
-    // even/odd parity DECORRELATION. Key order mirrors presetCapture's
-    // oceanReverb branch.
+    // The 6 factory ocean presets: ONE per mode law (M6 re-cut -- the M0-M5
+    // seeds all pinned mode 0; the mode key was captured from M0, presetCapture
+    // parity). Application is pure recomputation (OceanReverb::setParams is
+    // stateless per call, SpringReverb precedent). Seeds respect the
+    // audit-wave-A semantics: spread is the M/S WIDTH landmark (0 = mono,
+    // 0.5 = unity, 1 = extended) and bloom is the even/odd parity
+    // DECORRELATION. Key order mirrors presetCapture's oceanReverb branch.
+    // Names are product language only (house feedback rule -- no internal
+    // research/measurement vocabulary, no mode-family names).
     struct OceanPreset {
       const char* name;
-      int mode;  // OceanReverb::Mode; pinned 0 (kHall) until M6 re-cut
+      int mode;  // OceanReverb::Mode; one per mode (M6 re-cut)
       double size, feedback, damping, loCut, preDiffuse, tankDiffuse;
       double modRate, modDepth, spread, bloom;
     };
     static const OceanPreset kOceanPresets[] = {
-        {"Bright Wash",  0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
-        {"Console Bed",  0, 0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
-        {"Lush Bloom",   0, 0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
-        {"Mid Plate",    0, 0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
-        {"Deep Sea",     0, 0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
+        // Hall: the wide FDN wash -- bright, moderate motion (the M0 seed).
+        {"Bright Wash",   0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
+        // Tape: darker damping rides the tape law's HF ceiling; gentle wow.
+        {"Analog Tide",   1, 0.60, 0.66, 0.55, 0.15, 0.70, 0.58, 0.30, 0.10, 0.45, 0.35},
+        // Gated: a big body before the fixed -50 dBFS hold terminates it --
+        // long feedback + wide spread (the hold is the character; pick
+        // musical knobs around it, don't fight it in the seed).
+        {"Gated Sea",     2, 0.65, 0.75, 0.35, 0.12, 0.65, 0.55, 0.55, 0.12, 0.80, 0.60},
+        // Shimmer: MID/HIGH size pins the wrap-granularity law (small Size
+        // -> buzzy wrap artifacts every W/2 samples); bright + live mod.
+        {"Shimmer Drift", 3, 0.62, 0.68, 0.28, 0.10, 0.60, 0.50, 0.65, 0.10, 0.70, 0.75},
+        // Spring Bed: feedback high enough to keep the bank alive (the bank
+        // is driven by the wash; a live wash = the metallic bed).
+        {"Spring Tide",   4, 0.58, 0.70, 0.45, 0.14, 0.62, 0.52, 0.40, 0.15, 0.60, 0.50},
+        // Tank Bed: wider spread for the room-within-the-wash; larger size
+        // for room scale; the tank layer adds the body.
+        {"Harbor Room",   5, 0.72, 0.72, 0.42, 0.18, 0.66, 0.58, 0.35, 0.08, 0.85, 0.55},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kOceanPresets) {

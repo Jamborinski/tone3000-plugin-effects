@@ -699,11 +699,13 @@ float oceanPeak(const std::vector<float>& v, int from = 0) {
   return p;
 }
 
-// The 5 factory ocean presets (NodeView.cpp's presetFactoryTable oceanReverb
-// branch -- the rows are duplicated here; the table is static UI code with no
-// test seam). The M0 mode axis added the oceanReverbMode capture key: every
-// seed pins mode 0 (kHall) until M4 re-pins them one-per-mode, so each seed
-// is the mode int + the ten 0..1 params.
+// The 6 factory ocean presets (NodeView.cpp's presetFactoryTable oceanReverb
+// branch -- the rows are duplicated here row-for-row; the table is static UI
+// code with no test seam). M6 re-cut: ONE per mode law (Hall/Tape/Gated/
+// Shimmer/Spring Bed/Tank Bed), each pinning its mode via the oceanReverbMode
+// key -- each seed is the mode int + the ten 0..1 params, the same 11-key
+// capture set the UI's apply path produces (key order mirrors presetCapture's
+// oceanReverb branch).
 // Applied through the exact struct the UI's apply path produces
 // (ChainBlock::oceanReverbParams()), each seed must reach the engine -- the
 // wave-A semantics pair (spread = M/S width landmark, bloom = parity
@@ -716,11 +718,19 @@ TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
     double modRate, modDepth, spread, bloom;
   };
   const Seed seeds[] = {
-      {"Bright Wash", 0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
-      {"Console Bed", 0, 0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
-      {"Lush Bloom",  0, 0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
-      {"Mid Plate",   0, 0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
-      {"Deep Sea",    0, 0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
+      // Hall: the wide FDN wash -- bright, moderate motion.
+      {"Bright Wash",   0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
+      // Tape: darker damping rides the tape law's HF ceiling; gentle wow.
+      {"Analog Tide",   1, 0.60, 0.66, 0.55, 0.15, 0.70, 0.58, 0.30, 0.10, 0.45, 0.35},
+      // Gated: a big body before the fixed -50 dBFS hold terminates it.
+      {"Gated Sea",     2, 0.65, 0.75, 0.35, 0.12, 0.65, 0.55, 0.55, 0.12, 0.80, 0.60},
+      // Shimmer: MID/HIGH size pins the wrap-granularity law (small Size
+      // -> buzzy wrap artifacts every W/2 samples); bright + live mod.
+      {"Shimmer Drift", 3, 0.62, 0.68, 0.28, 0.10, 0.60, 0.50, 0.65, 0.10, 0.70, 0.75},
+      // Spring Bed: feedback high enough to keep the bank alive.
+      {"Spring Tide",   4, 0.58, 0.70, 0.45, 0.14, 0.62, 0.52, 0.40, 0.15, 0.60, 0.50},
+      // Tank Bed: wider spread for the room-within-the-wash.
+      {"Harbor Room",   5, 0.72, 0.72, 0.42, 0.18, 0.66, 0.58, 0.35, 0.08, 0.85, 0.55},
   };
   for (const auto& s : seeds) {
     SCOPED_TRACE(s.name);
