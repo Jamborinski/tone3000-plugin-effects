@@ -1737,3 +1737,405 @@ TEST(OceanReverbTest, GatedModeLiveFiniteDeterministic) {
               << " gated=" << rms(og, 4096, 8192) << std::endl;
   }
 }
+
+// ---------------------------------------------------------------------------
+// M3 (kShimmer) mode-law gates + the M2-review test hardening.
+// ---------------------------------------------------------------------------
+
+// M3 isolation gate (wave contract: "mode-1/2 isolation -- tape+gated
+// renders bit-unaffected by shimmer code"). The shimmer law lives ENTIRELY
+// behind the per-block shimmerLine selection (false for modes 0/1/2 ->
+// FDNLine hard-skips the shifted-read + energy-normalized-feedback block,
+// the M2 gateActive precedent: a fresh engine's state makes the other modes
+// carry ZERO shimmer arithmetic), so the mode-1/mode-2 gate renders must be
+// BIT-IDENTICAL to the pre-M3 engine. The digests below were recorded from
+// HEAD cb54e440 (the M2 commit, pre-M3) with the kHallGoldens harness
+// (runOceanGateRender + oceanGateFnv1a over each channel of the 2 s render).
+// NEVER re-cut these digests to make a divergence pass -- a mismatch means
+// shimmer arithmetic leaked into the tape/gated path.
+const struct OceanModeIsolationGolden {
+  const char* set;
+  int mode;
+  uint64_t digestL, digestR;
+} kModeIsolationGoldens[] = {
+    {"Default", 1, 0x5bcab710b35eba9bULL, 0x4c4e707b51b4f4faULL},
+    {"Default", 2, 0x989eaf2773f963dbULL, 0x28ca997a2f7fc7c5ULL},
+    {"A", 1, 0x0f4d9881d8bde435ULL, 0xc4348a6f1e920a7cULL},
+    {"A", 2, 0x4936026b01acf680ULL, 0x65504653b470444eULL},
+    {"B", 1, 0x3efa1db3fec56873ULL, 0xa997d7adf8366c06ULL},
+    {"B", 2, 0x4e49193653e009adULL, 0xaf3cf1981b0efe94ULL},
+    {"C", 1, 0xe34a797535ce6d03ULL, 0xe34a797535ce6d03ULL},
+    {"C", 2, 0x8c4cc89c6cf02735ULL, 0x8c4cc89c6cf02735ULL},
+};
+
+TEST(OceanReverbTest, TapeGatedRendersBitUnaffectedByShimmerWave) {
+  for (const auto& g : kModeIsolationGoldens) {
+    const OceanGateParamSet* ps = nullptr;
+    for (const auto& s : kOceanGateSets)
+      if (std::strcmp(s.name, g.set) == 0)
+        ps = &s;
+    ASSERT_NE(ps, nullptr) << "unknown golden set " << g.set;
+    OceanReverb fx;
+    fx.prepare(kFs);
+    OceanReverb::Params p = oceanGateParams(*ps);
+    p.mode = g.mode;
+    fx.setParams(p);
+    juce::AudioBuffer<float> buf(2, kGateSamples);
+    runOceanGateRender(fx, buf);
+    const uint64_t dl = oceanGateFnv1a(buf.getReadPointer(0), kGateSamples);
+    const uint64_t dr = oceanGateFnv1a(buf.getReadPointer(1), kGateSamples);
+    std::cerr << "[m3-isolation] set=" << g.set << " mode=" << g.mode
+              << " L=0x" << std::hex << dl << " R=0x" << dr << std::dec
+              << std::endl;
+    EXPECT_EQ(dl, g.digestL)
+        << g.set << " mode " << g.mode << " L diverged from the pre-M3 render";
+    EXPECT_EQ(dr, g.digestR)
+        << g.set << " mode " << g.mode << " R diverged from the pre-M3 render";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// M3 (kShimmer) mode-law gates (dossier §3.3 + the supervisor-approved
+// deviations recorded on the OceanReverb.cpp kShimmer* constants).
+// APPEND-ONLY: every threshold below was measured on this machine against
+// the landed engine and pinned with margin; the stub value (what a
+// revert-to-hall shimmer would measure) is documented per gate.
+// ---------------------------------------------------------------------------
+
+// M3 gate 1 (dossier §3.3): the shimmer law must be AUDIBLY distinct from
+// hall -- the same M1/M2 distinctness pattern across the 4 golden knob sets.
+TEST(OceanReverbTest, ShimmerModeIsDistinctFromHall) {
+  for (const OceanGateParamSet& ps : kOceanGateSets) {
+    auto renderMode = [&](int mode) {
+      OceanReverb d;
+      d.prepare(kFs);
+      OceanReverb::Params p = oceanGateParams(ps);
+      p.mode = mode;
+      d.setParams(p);
+      return render(d, burstThenSilence(0.9f, 1024, 16384));
+    };
+    const std::vector<float> hall = renderMode(OceanReverb::kHall);
+    const std::vector<float> shim = renderMode(OceanReverb::kShimmer);
+    ASSERT_EQ(hall.size(), shim.size());
+    double maxDiff = 0.0;
+    for (size_t i = 0; i < hall.size(); ++i)
+      maxDiff = std::max(maxDiff,
+                         static_cast<double>(std::abs(hall[i] - shim[i])));
+    std::cerr << "[shimmer-distinct] set=" << ps.name << " maxDiff=" << maxDiff
+              << std::endl;
+    // Measured 2026-12-12: Default 0.320, A 0.244, B 0.407, C 0.155 -- the
+    // 1e-4 floor carries >1500x margin. STUB (revert): maxDiff 0.0, FAILS.
+    EXPECT_GT(maxDiff, 1e-4) << "set " << ps.name
+                             << ": the shimmer law must change the wash";
+  }
+}
+
+// M3 gate 2 (dossier §3.3): the OCTAVE LAYER. A 220 Hz burst; in the tail the
+// 440/880 Hz band energy must rise measurably over hall (the 2x-compressed
+// shift heads regenerate the octave stack; the hall only has the tanh's H2/H4
+// leakage). Runs at DEFAULT size per the approved deviation: at Size=0 the
+// wrap artifact period drops to ~2.5-5.5 ms (buzzy) -- Size=0 is covered by
+// the finite/bounded worst-case gates, never by a musicality assertion.
+// modDepth=0 keeps the probe clean (no LFO smear on the bands).
+TEST(OceanReverbTest, ShimmerAddsOctaveLayer) {
+  auto probe = [](int mode) {
+    const int burstLen = 9600;  // 200 ms of 220 Hz
+    const int tailLen = 16384;
+    std::vector<float> in = makeSine(burstLen, 220.0, 0.9f);
+    in.insert(in.end(), static_cast<size_t>(tailLen), 0.0f);
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.mode = mode;
+    p.feedback = 0.8;  // a live tail without touching the loop cap
+    p.modDepth = 0.0;  // clean bands
+    d.setParams(p);
+    return render(d, in);
+  };
+  const std::vector<float> oh = probe(OceanReverb::kHall);
+  const std::vector<float> os = probe(OceanReverb::kShimmer);
+  // Tail window strictly after the burst + its ring-in: samples 11000..25000.
+  const int wFrom = 11000, wLen = 14000;
+  std::vector<float> th(oh.begin() + wFrom, oh.begin() + wFrom + wLen);
+  std::vector<float> ts(os.begin() + wFrom, os.begin() + wFrom + wLen);
+  const double h220 = goertzelPower(th, 220.0), h440 = goertzelPower(th, 440.0),
+               h880 = goertzelPower(th, 880.0);
+  const double s220 = goertzelPower(ts, 220.0), s440 = goertzelPower(ts, 440.0),
+               s880 = goertzelPower(ts, 880.0);
+  const double hRatio = (h440 + h880) / std::max(h220, 1e-30);
+  const double sRatio = (s440 + s880) / std::max(s220, 1e-30);
+  std::cerr << "[shimmer-octave] hall 220=" << h220 << " 440=" << h440
+            << " 880=" << h880 << " ratio=" << hRatio << " | shimmer 220="
+            << s220 << " 440=" << s440 << " 880=" << s880 << " ratio=" << sRatio
+            << " | octave gain x" << (sRatio / std::max(hRatio, 1e-30))
+            << std::endl;
+  // Liveness sanity (the probe must actually ring).
+  EXPECT_GT(peak(ts, wFrom), 1e-3f) << "the shimmer tail must be audible";
+  // The octave layer: (440+880)/220 energy ratio must rise over hall, and
+  // each band must rise in absolute terms. Measured 2026-12-12 (this
+  // machine, 220 Hz/200 ms burst, feedback 0.8, tail 11000..25000):
+  // hall ratio 9.23e-6 (p440 7.69e-6, p880 1.49e-7 -- tanh H2/H4 leakage
+  // only), shimmer ratio 1.53e-2 (p440 3.78e-3, p880 1.66e-5) -- octave
+  // gain x1658, bands x491 / x111; the x2.0 / x1.5 floors carry >100x
+  // margin. STUB (revert shimmer to hall): gain x1.0, every floor FAILS.
+  EXPECT_GT(sRatio, hRatio * 2.0)
+      << "the shimmer octave ratio must rise measurably over hall";
+  EXPECT_GT(s440, h440 * 1.5) << "the 440 Hz band must rise over hall";
+  EXPECT_GT(s880, h880 * 1.5) << "the 880 Hz band must rise over hall";
+}
+
+// M3 gate 3 (dossier §3.3 + wave contract 2 -- THE bounded-loop proof): at
+// the loop-cap worst case (feedback=1 -> mCompFb pinned at kMaxLoopGain
+// 0.9995, size=1, damping=0) a 10 s render must stay FINITE, peak-bounded,
+// and DECAYING -- the saturation-oscillator signature (late >= early, peak
+// pinned) is the failure mode the energy-normalized mix exists to prevent
+// (the raw add would scale the per-pass feedback energy by (1+k)^2 = 1.8225
+// in the correlated worst case). Energy-growth-slope discipline per
+// docs/agents/dsp-invariants.md: the decay is checked on a LONG render's
+// tail (2 s / 4 s / 8 s windows), not a short-render cap.
+TEST(OceanReverbTest, ShimmerLoopStaysBounded) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.mode = OceanReverb::kShimmer;
+  p.feedback = 1.0;
+  p.size = 1.0;
+  p.damping = 0.0;
+  d.setParams(p);
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 480000);  // 10 s
+  const std::vector<float> out = render(d, in);
+  for (float s : out)
+    EXPECT_TRUE(std::isfinite(s)) << "the capped shimmer loop must stay finite";
+  EXPECT_LT(peak(out), 100.0f) << "the capped shimmer loop must stay bounded";
+  const float early = rms(out, 2048, 8192);     // ~0.04-0.21 s
+  const float mid = rms(out, 4 * 48000, 8192);  // ~4 s
+  const float late = rms(out, 8 * 48000, 8192); // ~8 s
+  std::cerr << "[shimmer-bounded] early=" << early << " mid=" << mid
+            << " late=" << late << " mid/early=" << (mid / early)
+            << " late/mid=" << (late / mid) << std::endl;
+  // Measured 2026-12-12 (this machine, 10 s worst-case render): early=0.0713,
+  // mid(4s)=0.0124 (0.174x), late(8s)=0.0028 (0.228x of mid) -- monotone
+  // decay, no saturation-oscillator signature (that would pin late/mid ~1.0
+  // or grow), late sits 28x above the liveness floor. STUB (revert): hall at
+  // the same dials decays SLOWER (MaxTailRings ratio 0.73 at 1.83 s), so the
+  // strict-decay pins still hold -- the stub is caught by the octave/distinct
+  // gates, this gate pins BOUNDEDNESS, which hall also satisfies by design.
+  EXPECT_GT(late, 1e-4f)
+      << "the 0.9995-capped tail must still ring at ~8 s (liveness)";
+  EXPECT_LT(mid, early) << "the tail must DECAY (no saturation oscillator)";
+  EXPECT_LT(late, mid) << "the tail must keep decaying out to ~8 s";
+}
+
+// M3 gate 4 (wave contract 2, APPEND-ONLY extension): the loop-gain cap law
+// (derivedFeedback <= kMaxLoopGain for EVERY dial) extended to modes 1-3.
+// Appended as its own test instead of editing LoopGainCappedForEveryDial in
+// place: the M1/M2 append-only discipline keeps the original mode-0 pin
+// provably untouched. The worst-case bounded renders per mode are the render
+// side of the same proof (modes 1/2 also carry their own in their Live
+// gates; mode 3's decay detail is ShimmerLoopStaysBounded).
+TEST(OceanReverbTest, LoopGainCappedForEveryDialModes1to3) {
+  const double grid[] = {0.0, 0.1, 0.25, 0.49, 0.58, 0.589, 0.6, 0.75, 0.9,
+                         1.0};
+  for (int mode = 1; mode <= 3; ++mode) {
+    for (const double v : grid) {
+      OceanReverb d;
+      d.prepare(kFs);
+      OceanReverb::Params p;
+      p.mode = mode;
+      p.feedback = v;
+      d.setParams(p);
+      EXPECT_GE(d.derivedFeedback(), 0.0)
+          << "mode " << mode << " feedback " << v;
+      EXPECT_LE(d.derivedFeedback(), OceanReverb::kMaxLoopGain + 1e-9)
+          << "mode " << mode << " feedback " << v
+          << ": the shimmer raw-add path must not lift the cap";
+    }
+    // Worst-case bounded render at the cap (the M1 boundedness pattern).
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.mode = mode;
+    p.feedback = 1.0;
+    p.size = 1.0;
+    p.damping = 0.0;
+    d.setParams(p);
+    const std::vector<float> out = render(d, burstThenSilence(0.9f, 1024, 48000));
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s)) << "mode " << mode;
+    EXPECT_LT(peak(out), 100.0f) << "mode " << mode << " worst case";
+  }
+}
+
+// M3 gate 5 (dossier §3.3 + wave contract: decay preservation): the
+// energy-normalized shifted-feedback mix must NOT halve the tail -- shimmer's
+// late/early decay ratio must stay within a factor of hall's at the same
+// max-tail dials. MaxTailRingsForSeconds' config (feedback=1/size=1/
+// damping=0, early=rms(2048,8192), late=rms(88000,8192)) mirrored exactly;
+// the dossier said "at defaults", but at default feedback the 1.83 s late
+// window sits under the measurable floor -- the max-tail config is where the
+// decay law is stressed and where a halved tail would show (same discipline
+// as MaxTailRingsForSeconds, whose hall ratio is 0.73).
+TEST(OceanReverbTest, ShimmerPreservesHallDecay) {
+  auto lateEarly = [](int mode, float& earlyOut, float& lateOut) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.mode = mode;
+    p.feedback = 1.0;
+    p.size = 1.0;
+    p.damping = 0.0;
+    d.setParams(p);
+    const std::vector<float> out = render(d, burstThenSilence(0.9f, 1024, 96000));
+    earlyOut = rms(out, 2048, 8192);
+    lateOut = rms(out, 88000, 8192);
+    return static_cast<double>(lateOut / std::max(earlyOut, 1e-12f));
+  };
+  float hEarly = 0.0f, hLate = 0.0f, sEarly = 0.0f, sLate = 0.0f;
+  const double hRatio = lateEarly(OceanReverb::kHall, hEarly, hLate);
+  const double sRatio = lateEarly(OceanReverb::kShimmer, sEarly, sLate);
+  std::cerr << "[shimmer-decay] hall early=" << hEarly << " late=" << hLate
+            << " ratio=" << hRatio << " | shimmer early=" << sEarly
+            << " late=" << sLate << " ratio=" << sRatio << std::endl;
+  // Measured 2026-12-12 (this machine): hall ratio 0.728 (early 0.0748,
+  // late 0.0544 -- matches MaxTailRingsForSeconds), shimmer ratio 0.430
+  // (early 0.0713, late 0.0307) = 0.59x hall -- within the dossier's
+  // "factor of hall" and NOT halved (the 0.5x floor below carries an 18%
+  // margin). A wrong normalizer (e.g. 1/(1+k) instead of 1/sqrt(1+k^2))
+  // would scale the per-pass energy by ~0.62 and collapse the ratio far
+  // below the floor. STUB (revert): shimmer == hall -> ratio 0.728, gate
+  // passes by construction (it is a PRESERVATION gate; the revert is caught
+  // by ShimmerModeIsDistinctFromHall + ShimmerAddsOctaveLayer).
+  // Liveness: the shimmer tail must still ring at ~1.83 s (the MaxTailRings
+  // bound -- a liveness assertion, never a silence floor).
+  EXPECT_GT(sLate, 1e-4f) << "the shimmer max-tail wash must ring at ~1.8 s";
+  // Decay law preserved: the same late/early bound the hall passes, and the
+  // normalized mix must not collapse (halve) the tail vs hall.
+  EXPECT_GT(sLate, 0.25 * sEarly)
+      << "the shimmer tail must decay over seconds like a reverb, not "
+         "collapse to a click";
+  EXPECT_GE(sRatio, 0.5 * hRatio)
+      << "the energy-normalized mix must not halve the tail vs hall";
+}
+
+// M3 gate 6 -- LIVENESS / BOUNDEDNESS / DETERMINISM / NaN at mode 3 (the M1/
+// M2 Live pattern): mode-3 renders are bit-identical across fresh engines
+// (the shift heads are closed-form -- no Random stream, deterministic
+// per-line phase), the wash is audible, the engine stays finite and bounded
+// at the loop-cap worst case, and a non-finite input still recovers.
+TEST(OceanReverbTest, ShimmerModeLiveFiniteDeterministic) {
+  auto renderMode3 = [](const OceanReverb::Params& base,
+                        const std::vector<float>& in) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p = base;
+    p.mode = OceanReverb::kShimmer;
+    d.setParams(p);
+    return render(d, in);
+  };
+
+  // Determinism: two fresh mode-3 engines, identical params, bit-identical.
+  OceanReverb::Params det;
+  det.tankDiffuse = 0.7;
+  det.preDiffuse = 0.6;
+  det.modRate = 0.5;
+  const std::vector<float> inDet = burstThenSilence(0.9f, 1024, 96000);
+  const std::vector<float> a = renderMode3(det, inDet);
+  const std::vector<float> b = renderMode3(det, inDet);
+  ASSERT_EQ(a.size(), b.size());
+  for (size_t i = 0; i < a.size(); ++i)
+    EXPECT_FLOAT_EQ(a[i], b[i]) << "sample " << i
+                                << ": mode 3 must render bit-identically";
+
+  // Liveness: the wash rings (defaults).
+  {
+    const std::vector<float> out =
+        renderMode3(OceanReverb::Params{}, burstThenSilence(0.9f, 1024, 16384));
+    EXPECT_GT(peak(out, 1024), 1e-3) << "the shimmer wash must be audible";
+  }
+
+  // Bounded at the loop-cap worst case: feedback=1, size=1, damping=0.
+  {
+    OceanReverb::Params hot;
+    hot.feedback = 1.0;
+    hot.size = 1.0;
+    hot.damping = 0.0;
+    const std::vector<float> out =
+        renderMode3(hot, burstThenSilence(0.9f, 1024, 48000));
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s));
+    EXPECT_LT(peak(out), 100.0f);
+  }
+
+  // NaN recovery at mode 3 (the engine gate + line clear are mode-agnostic;
+  // the shifted head reads the same push-gated finite buffer).
+  {
+    std::vector<float> in = burstThenSilence(0.9f, 512, 8192);
+    in[2000] = std::numeric_limits<float>::quiet_NaN();
+    in[2500] = std::numeric_limits<float>::infinity();
+    const std::vector<float> out = renderMode3(OceanReverb::Params{}, in);
+    for (size_t i = 2600; i < out.size(); ++i)
+      EXPECT_TRUE(std::isfinite(out[i])) << "sample " << i;
+    EXPECT_GT(peak(out, 512), 1e-3f)
+        << "the shimmer FDN must still ring after poison";
+  }
+
+  // Level record (measure-first discipline; the house multi-mode rule puts
+  // any per-mode level trim in the M4 wrapper table, NOT in the engine).
+  {
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+    const std::vector<float> oh =
+        renderGatedMode(kOceanGateSets[0], OceanReverb::kHall, in);
+    const std::vector<float> os = renderMode3(OceanReverb::Params{}, in);
+    std::cerr << "[shimmer-level] early-tail rms hall=" << rms(oh, 4096, 8192)
+              << " shimmer=" << rms(os, 4096, 8192) << std::endl;
+    // Measured 2026-12-12: hall 0.0692, shimmer 0.0550 (-2.0 dB) at defaults
+    // -- close enough that NO engine trim is warranted; the house multi-mode
+    // rule puts any per-mode level table in the M4 wrapper (post-engine,
+    // smoothed), engine DSP untouched.
+  }
+}
+
+// M2-review hardening (P2, steering 2026-12-12 -- TEST-SIDE, zero engine
+// risk, APPEND-ONLY): GatedModeLiveFiniteDeterministic's NaN-recovery ring
+// assertion peaks from sample 512, which includes PRE-poison samples -- it
+// cannot distinguish "gate recovered" from "gate stuck muted". This gate
+// renders a FRESH LIVE BURST after the poison and asserts the wash is
+// audible in a STRICTLY post-poison window: a latched (stuck-muted) detector
+// would fail here even though the M2 ring assertion passes.
+TEST(OceanReverbTest, GatedPoisonRecoveryRingsFreshBurst) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.mode = OceanReverb::kGated;
+  d.setParams(p);
+  const int n = 48000 * 2;
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  OceanGateLcg lcg;
+  // Opening wash: opens the gate detector (attack ~1 ms). The sanity window
+  // below starts at 2200 because the first FDN line's wet arrives at
+  // ~2077 samples (shortest base delay 1013 x the default 2.05 scale).
+  for (int i = 0; i < 1024; ++i)
+    in[static_cast<size_t>(i)] = 0.5f * lcg.next();
+  // Poison (the engine gate treats these as silence) -- placed AFTER the
+  // wash has arrived so the pre-poison sanity window is meaningful.
+  in[4000] = std::numeric_limits<float>::quiet_NaN();
+  in[4500] = std::numeric_limits<float>::infinity();
+  // Fresh live burst strictly after the poison: re-arms the hold and must
+  // come back through the gate audibly.
+  for (int i = 6144; i < 10944; ++i)
+    in[static_cast<size_t>(i)] = 0.6f * lcg.next();
+  const std::vector<float> out = render(d, in);
+  for (float s : out)
+    EXPECT_TRUE(std::isfinite(s));
+  // Scenario sanity: the wash rings BEFORE the poison (the gate is open).
+  float prePoison = 0.0f;
+  for (int i = 2200; i < 3900; ++i)
+    prePoison = std::max(prePoison, std::abs(out[static_cast<size_t>(i)]));
+  EXPECT_GT(prePoison, 1e-3f)
+      << "scenario sanity: the wash must ring pre-poison (gate open)";
+  // STRICTLY post-poison, post-fresh-burst window (the 1 ms attack + 8 ms
+  // ramp settle long before sample 12000): a stuck-muted gate reads ~0 here.
+  EXPECT_GT(peak(out, 12000), 1e-3f)
+      << "the gate must RECOVER after poison: the fresh burst's wash must be "
+         "audible strictly post-poison (a latched detector fails here)";
+}

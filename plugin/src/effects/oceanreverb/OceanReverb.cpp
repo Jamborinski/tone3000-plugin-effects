@@ -79,6 +79,31 @@ constexpr double kGateHoldSec = 1.3;
 constexpr double kGateRampTauSec = 0.008;  // gateGain glide tau both edges
                                            // (~8 ms; 5 tau ~ 40 ms close)
 
+// M3 (kShimmer, dossier §3.3) law constants -- the octave-up shifted read
+// heads. LINE SET: the dossier's literal {2,6,10,14} is parity-homogeneous
+// (all even) and the bloom parity-pan maps even lines -> L, so it would
+// shimmer only one side -- contradicting the dossier's own both-parities
+// rationale. The approved set (supervisor 2026-12-12) keeps one line per
+// quadrant AND alternates parity: {2,5,10,13} = E,O,E,O. No sample-count
+// constants: the shift rate is samples-per-output-sample (dimensionless) and
+// the wrap window is the rate-scaled baseDelay, so the 48 kHz law enters via
+// the existing per-sample baseDelay write.
+constexpr std::array<int, 4> kShimmerLines = {2, 5, 10, 13};
+// Energy-normalized shifted-feedback mix (dossier §3.3 stability law):
+// fbOut = (out + k*shifted) * norm keeps the per-line feedback energy at
+// (1 + k^2) * norm^2 = 1 for uncorrelated components, so the
+// orthonormal-Hadamard loop-gain argument is untouched and the loop gain
+// stays <= mCompFb <= kMaxLoopGain (the raw add breaks that law).
+constexpr float kShimmerFb = 0.35f;
+// 1/sqrt(1 + 0.35^2) = 0.94385835636... rounded to float32 (the dossier's
+// float-expression chain folds 1 ulp lower -- immaterial: (1+k^2)*norm^2 =
+// 0.9999999 either way, still <= 1).
+constexpr float kShimmerFbNorm = 0.9438584f;
+// The shifted layer's wet contribution, summed PRE-parity-pan (inherits the
+// bloom/width laws like every line output; upstream of the M2 gate block --
+// see the FDNLine::process placement note).
+constexpr float kShimmerOutTrim = 0.5f;
+
 // Audit F11: deterministic per-stage allpass spread factors. One shared
 // coeff for every tank stage (and every input-diffusion tap) gives periodic
 // metallic colouring; a golden-angle sine walk over the stage index spreads
@@ -231,10 +256,14 @@ void OceanReverb::reset() {
   for (auto& ap : inputDiffL) ap.reset();
   for (auto& ap : inputDiffR) ap.reset();
   // M2 (kGated): the gate state machine is signal state -- reset() zeroes it
-  // (dossier §3.2: reset/clear path zeroes ALL gate state).
+  // (dossier §3.2: reset/clear path zeroes ALL gate state). M3 review fix:
+  // gateHoldSamples joins the zeroed set so the comment is literally true;
+  // behaviorally safe -- prepare() refills it unconditionally (the CPU
+  // guard's prepare->reset order only sees a timing-neutral closed gate).
   gateEnv = 0.0f;
   gateGain = 1.0f;
   gateHold = 0.0f;
+  gateHoldSamples = 0.0f;
 }
 
 void OceanReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -392,6 +421,19 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
         tapeLaw ? tapeDepthFac[static_cast<size_t>(i)] : 1.0f;
   }
 
+  // M3 (kShimmer, dossier §3.3): the per-line shifted-head selection, filled
+  // ONCE PER BLOCK (the M1 rateMul pattern). Outside kShimmer every entry is
+  // false and FDNLine::process hard-skips the entire shifted-read +
+  // energy-normalized-feedback block (the M2 gateActive precedent: when
+  // inactive the block is skipped entirely, not even a x0.0f multiply) --
+  // modes 0/1/2 carry ZERO shimmer arithmetic (the hall golden gate + the
+  // TapeGatedRendersBitUnaffectedByShimmerWave isolation digests pin it).
+  std::array<bool, kNumLines> shimmerLine;
+  shimmerLine.fill(false);
+  if (modeLaw_ == kShimmer)
+    for (int li : kShimmerLines)
+      shimmerLine[static_cast<size_t>(li)] = true;
+
   // M2 (kGated, dossier §3.2): the gate law's per-block one-pole coefficient
   // forms (the time constants above -> rate-invariant coefficients). The gate
   // runs when gatedLaw is set OR the mode-exit glide still has a gain to walk
@@ -471,7 +513,10 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
                                                    curModRate * rateMul[static_cast<size_t>(i)],
                                                    curModDepth * depthFac[static_cast<size_t>(i)],
                                                    curTankDiff, tankSpread.data(), tankStages,
-                                                   mDriveIn, mDriveNorm, sr);
+                                                   mDriveIn, mDriveNorm,
+                                                   shimmerLine[static_cast<size_t>(i)],
+                                                   kShimmerFb, kShimmerFbNorm,
+                                                   kShimmerOutTrim, sr);
 
     // Stereo output summing. Audit F4 (bloom law): bloom is an INDEPENDENT
     // decorrelation amount -- it scales the even/odd line parity panning
@@ -525,7 +570,9 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
         // one-pole STICKS at 1 - ~2.3e-5 (the increment rampCoef*(1-gain)
         // rounds below ulp(1)/2 before 1.0f is reachable), so a 1e-6 test
         // would never fire; 1e-4 clears the stick band and the snap step is
-        // <= 1e-4 * level -- click-free (the derivative gates pin this).
+        // <= 1e-4 * level -- click-free (M3 review fix: this mode-EXIT snap
+        // is bounded by the GatedModeExitGlidesOut glide window; the
+        // derivative gates pin the IN-GATED open/release edges).
         gateGain = 1.0f;
         gateHold = 0.0f;
         gateEnv = 0.0f;

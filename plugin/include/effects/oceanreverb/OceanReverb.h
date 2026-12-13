@@ -214,6 +214,17 @@ class OceanReverb {
     // reset()/full-rebuild (dossier §3.1a golden-angle fan). Mode 0 keeps
     // 0.0, so reset() evaluates lfoPhase = 0.0 exactly (bit-identical hall).
     float lfoPhaseOffset = 0.0f;
+    // M3 (kShimmer, dossier §3.3 + the approved read-head law): the octave-up
+    // shifted read head's phase accumulator (DOUBLE, the lfoPhase F9 pattern).
+    // Advances 1.0 sample per OUTPUT sample; the read delay is
+    // s = baseDelay - (shiftPhase mod baseDelay), so the head consumes the
+    // line's written history at 2x speed = +1 octave. Zeroed by reset()
+    // (NSDMI + the full-rebuild prepare path + reset() = the M2 state-zeroing
+    // sites); a same-rate re-prepare (F7) keeps the running phase with the
+    // line contents. NOT signal state -- clearSignalState (the NaN-recovery
+    // clear) keeps it, like lfoPhase. Only touched under `shimmer`: modes
+    // 0/1/2 never read or write it.
+    double shiftPhase = 0.0;
     float lastOut = 0.0f;
     float baseDelay = 0.0f;
     float maxSafeDly = 0.0f;
@@ -260,6 +271,10 @@ class OceanReverb {
       // M1: seed the per-mode phase fan (0.0 at mode 0 -- the hall law is
       // the literal 0.0 seed it has always been).
       lfoPhase = lfoPhaseOffset;
+      // M3: the shifted head's phase is control state -- a fresh/reset line
+      // always starts the age sweep at the top of the window. No offset
+      // table (unlike lfoPhase), so there is no M1-style re-seed subtlety.
+      shiftPhase = 0.0;
       baseDelay = 0.0f;
     }
 
@@ -272,11 +287,19 @@ class OceanReverb {
     // (identical expression, bit-identical); tape passes 1.8f/0.555f (the
     // pre-feedback drive push: double the tanh input, half the output norm,
     // small-signal slope stays ~1.0, soft-clip onset ~0.55 instead of ~1.1).
+    // shimmer/shiftFb/shiftFbNorm/shiftOutTrim (M3, dossier §3.3): the
+    // shifted-head law selector + its three law floats, selected ONCE PER
+    // BLOCK in OceanReverb::process (the M1 rateMul pattern). `shimmer`
+    // false (modes 0/1/2 and the 12 non-shifted lines) hard-skips the entire
+    // shifted-read + energy-normalized-feedback block below -- not even a
+    // x0.0f multiply (the M2 gateActive precedent), so the hall golden gate
+    // is untouched.
     float process(float in,
                   float lpCoeff, float hpCoeff,
                   float lfoRate, float lfoDepth,
                   float tankDiffCoeff, const float* tankSpread, int tankDiffStages,
                   float driveIn, float driveNorm,
+                  bool shimmer, float shiftFb, float shiftFbNorm, float shiftOutTrim,
                   double sr) noexcept {
       // Audit F1 (NaN-recovery law): a non-finite input must not poison the
       // loop -- treat it as silence and clear this line's state so the tank
@@ -299,6 +322,44 @@ class OceanReverb {
       delay.pushSample(0, in);
       float out = delay.popSample(0, modDly);
 
+      // M3 (kShimmer, dossier §3.3 + the supervisor-approved read-head law):
+      // the octave-up shifted read head. The head consumes the SAME written
+      // history at 2x speed: shiftPhase advances 1.0 sample per OUTPUT sample
+      // and the read delay is s = W - (shiftPhase mod W) with W = the line's
+      // current baseDelay, so the read source index (n - s) advances +2 per
+      // sample -- 2x time compression = +1 octave (the formula was verified
+      // against a reference sweep before implementing). The wrap window
+      // tracks the Size knob because W IS the per-sample baseDelay write
+      // (rate-scaled -- the house 48 kHz law enters there; no new
+      // sample-count constants).
+      // GRANULARITY (steering 2026-12-12): the s-discontinuity recurs every
+      // W OUTPUT samples (the age sweeps W..1 at 1.0/sample); at Size ~
+      // default W ~ 2.5k-5.4k samples (51-113 ms -- smooth), at Size=0
+      // W ~ 120-266 (2.5-5.5 ms -- buzzy). The musical octave-layer gate
+      // runs at default Size; Size=0 is covered by the finite/bounded
+      // worst-case gates only (no musicality assertion there). M6 preset
+      // guidance: shimmer presets pin a mid/high Size.
+      float shifted = 0.0f;
+      if (shimmer) {
+        const double wrapW = static_cast<double>(
+            juce::jlimit(1.0f, maxSafeDly, baseDelay));
+        shiftPhase += 1.0;
+        // Phase wrap: typically 0-1 subtractions (the age advances 1.0/sample
+        // while W moves ~0.1%/sample under the size smoother); the loop bound
+        // keeps a pathological one-block Size slam finite AND deterministic.
+        while (shiftPhase >= wrapW)
+          shiftPhase -= wrapW;
+        // s = W - frac is in (0, W]; the jlimit re-clamps the near-zero tail
+        // exactly like the normal read above.
+        shifted = delay.popSample(0, juce::jlimit(
+            1.0f, maxSafeDly, static_cast<float>(wrapW - shiftPhase)));
+        // The shifted head reads the SAME push-gated finite buffer as the
+        // normal read -- no new poison path (dossier §3.3 NaN law) -- but it
+        // passes the finite check explicitly anyway.
+        if (!std::isfinite(shifted))
+          shifted = 0.0f;
+      }
+
       // Audit F11: per-stage coeff spread (clamped < 0.95 so the allpass
       // never approaches instability); audit F10: tabled tanh (FastWaveTables
       // tanhSat: max abs err 1.47e-6 vs std::tanh over [-8,8]). The 0.9/1.111
@@ -315,7 +376,30 @@ class OceanReverb {
       out = hpFilter.processHP(out, hpCoeff);
 
       out = t3k::fastwave::tanhSat(out * driveIn) * driveNorm;
-      lastOut = out;
+      if (shimmer) {
+        // Energy-normalized shifted feedback (dossier §3.3 stability law):
+        // fbOut = (out + k*shifted) * norm keeps the per-line feedback energy
+        // at (1 + k^2) * norm^2 = 1 for uncorrelated components, so the
+        // orthonormal-Hadamard loop-gain argument is untouched and the loop
+        // gain stays <= mCompFb <= kMaxLoopGain EXACTLY. The raw add would
+        // scale the per-pass feedback energy by (1+k)^2 = 1.8225 in the
+        // correlated worst case and break that law -- pinned by
+        // ShimmerLoopStaysBounded + LoopGainCappedForEveryDialModes1to3. The
+        // in-loop two-pole LP keeps consuming HF each pass, so the octave
+        // stack only builds while the LP corner (damping dial) leaves
+        // headroom; the tanh is the second line of defence as in hall.
+        lastOut = (out + shiftFb * shifted) * shiftFbNorm;
+        // Wet contribution: the shifted layer at kShimmerOutTrim, summed
+        // PRE-parity-pan so it inherits the bloom/width laws like every line
+        // output. Placement (steering 2026-12-12): this lands UPSTREAM of the
+        // M2 gate block; the two laws never co-run (kShimmer vs kGated are
+        // mutually exclusive modes and a fresh engine's gateGain is 1.0f
+        // exactly outside kGated), so the gated detector's pre-gate-wet ==
+        // hall identity is unaffected.
+        out += shiftOutTrim * shifted;
+      } else {
+        lastOut = out;
+      }
       return out;
     }
   };
