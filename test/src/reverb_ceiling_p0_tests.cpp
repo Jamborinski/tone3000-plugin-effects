@@ -514,18 +514,22 @@ TEST(ReverbCeiling, SpringReverbModeCpuGuard) {
 }
 
 // ---------------------------------------------------------------------------
-// OceanReverb CPU baseline + guard (single-mode FDN reverb).
+// OceanReverb per-mode CPU baseline + guard (mode axis, M1 wave).
 //
-// OceanReverb has no mode selector, so there is no per-mode loop: ONE
-// baseline print + ONE guard at the SINGLE heaviest legal config --
-// size=1.0 (the longest 4x-scaled base delays), feedback=1.0 (the loop at the
-// kMaxLoopGain cap), damping=0.0 (the least HF absorption -- wave B squared
-// the damping law, so dial 0 is the ~20 kHz LP corner = worst case for the
-// feedback filter), stereo buffer like measureSpringReverbCost. Protocol
-// mirrors measureSpringReverbCost exactly: warm 64 blocks, time 256 at
-// blk=128, constant 0.3f drive, 48 kHz. The FIRST instance in a process pays
-// a cold-start spike, so the guard runs the protocol twice and guards the
-// second (warm) run -- same policy as RackReverbModeCpuGuard above.
+// OceanReverb has a mode selector (Hall/Tape/Gated/Shimmer), so -- mirroring
+// SpringReverbModeCpuBaseline/Guard -- the pair loops ALL modes at the SAME
+// heaviest legal config: size=1.0 (the longest 4x-scaled base delays),
+// feedback=1.0 (the loop at the kMaxLoopGain cap), damping=0.0 (the least HF
+// absorption -- wave B squared the damping law, so dial 0 is the ~20 kHz LP
+// corner = worst case for the feedback filter), stereo buffer like
+// measureSpringReverbCost. The mode laws move COEFFICIENTS, not work (the
+// tape tables are per-block selects + one extra multiply per line), so the
+// same config is the worst case for every mode; the baseline print reports
+// the per-mode spread. Protocol mirrors measureSpringReverbCost exactly:
+// warm 64 blocks, time 256 at blk=128, constant 0.3f drive, 48 kHz. The
+// FIRST instance in a process pays a cold-start spike, so the guard runs the
+// protocol twice and guards the second (warm) run -- same policy as
+// RackReverbModeCpuGuard above.
 // ---------------------------------------------------------------------------
 ConvStats measureOceanReverbCost(OceanReverb& r, int nBlocks = 256) {
   juce::AudioBuffer<float> buf(2, kBlock);
@@ -553,29 +557,35 @@ ConvStats measureOceanReverbCost(OceanReverb& r, int nBlocks = 256) {
   return st;
 }
 
-OceanReverb::Params oceanReverbWorstCaseParams() {
+OceanReverb::Params oceanReverbWorstCaseParams(int mode) {
   OceanReverb::Params p;  // heaviest legal config in every cost dimension
+  p.mode = mode;      // the mode law under measurement (M1: per-mode loop)
   p.size = 1.0;      // 4x base-delay scale = the longest delay lines
   p.feedback = 1.0;  // loop gain at the kMaxLoopGain (0.9995) cap
   p.damping = 0.0;   // least HF absorption (wave-B squared law: dial 0 = 20 kHz LP)
   return p;
 }
 
-// BENCHMARK tier: CPU baseline print (no assertions).
-TEST(ReverbCeiling, OceanReverbCpuBaseline) {
+// BENCHMARK tier: per-mode CPU baseline print (no assertions).
+TEST(ReverbCeiling, OceanReverbModeCpuBaseline) {
   juce::Logger::setCurrentLogger(nullptr);
-  std::cerr << "\n[OceanReverb CPU baseline] (worst-case config: size=1, "
-               "feedback=1, damping=0, blk128, stereo, 48 kHz internal)\n";
-  OceanReverb r;
-  r.prepare(kFs);
-  r.reset();
-  r.setParams(oceanReverbWorstCaseParams());
-  measureOceanReverbCost(r, 32);  // warm the cold-start spike away
-  const ConvStats st = measureOceanReverbCost(r);
-  std::cerr << "  avg=" << st.avgUs << " us/block  p95=" << st.p95Us
-            << " us  max=" << st.maxUs << " us" << std::endl;
-  std::cout << "  [P0-ocean] avg=" << st.avgUs << "us p95=" << st.p95Us
-            << "us max=" << st.maxUs << "us" << std::endl;
+  std::cerr << "\n[OceanReverb CPU baseline] (worst-case config per mode: "
+               "size=1, feedback=1, damping=0, blk128, stereo, 48 kHz "
+               "internal)\n";
+  for (int m = 0; m < OceanReverb::kNumModes; ++m) {
+    OceanReverb r;
+    r.prepare(kFs);
+    r.reset();
+    r.setParams(oceanReverbWorstCaseParams(m));
+    measureOceanReverbCost(r, 32);  // warm the cold-start spike away
+    const ConvStats st = measureOceanReverbCost(r);
+    std::cerr << "  " << OceanReverb::modeName(m) << "  avg=" << st.avgUs
+              << " us/block  p95=" << st.p95Us << " us  max=" << st.maxUs
+              << " us" << std::endl;
+    std::cout << "  [P0-oceanmode" << m << " " << OceanReverb::modeName(m)
+              << "] avg=" << st.avgUs << "us p95=" << st.p95Us << "us max="
+              << st.maxUs << "us" << std::endl;
+  }
 }
 
 
@@ -586,34 +596,43 @@ TEST(ReverbCeiling, OceanReverbCpuBaseline) {
 // avg = 82.0 us -- the cap is 3x that worst observed avg = 250 us. Wave B
 // measured 59.87 us at defaults, so the worst-case size=1/feedback=1/
 // damping=0 config costs only ~+3 us over defaults (the FDN structure is
-// fixed; the dials move coefficients, not work). Spike cap: clean warm-run
-// steady max is <= ~103 us under load; batch-run page-in outliers reached
-// 267.1 us on a WARM run (one block in 256, p95 ~94) -- the same
-// scheduler/page-in artifact RackReverbModeCpuGuard documents. The spike cap
-// is 4x that worst observed max = 1070 us (rounded 1100): it still catches a
-// true per-block regression without flaking on OS noise.
+// fixed; the dials move coefficients, not work). M1 (kTape) RE-MEASURED the
+// per-mode loop (2026-12-12, warm guard run): Hall 60.4 us / Tape 60.4 /
+// Gated 60.4 / Shimmer 60.2 avg us/block (baseline tier worst 61.4) -- the
+// tape law adds two per-block table selects + one multiply per line per
+// sample, unmeasurable; NO mode exceeds the 83 us keep-threshold (3x rule
+// inverse of the 250 us cap), so the caps are KEPT at 250/1100 -- no re-cap.
+// Spike cap: clean warm-run steady max is <= ~103 us
+// under load; batch-run page-in outliers reached 267.1 us on a WARM run (one
+// block in 256, p95 ~94) -- the same scheduler/page-in artifact
+// RackReverbModeCpuGuard documents. The spike cap is 4x that worst observed
+// max = 1070 us (rounded 1100): it still catches a true per-block regression
+// without flaking on OS noise.
 constexpr double kOceanReverbCeilingUs = 250.0;
 constexpr double kOceanReverbSpikeUs  = 1100.0;
 
-TEST(ReverbCeiling, OceanReverbCpuGuard) {
-  OceanReverb r;
-  r.prepare(kFs);
-  r.reset();
-  r.setParams(oceanReverbWorstCaseParams());
-  // Same cold-start policy as RackReverbModeCpuGuard: run the protocol
-  // twice and guard the SECOND (warm) run.
-  measureOceanReverbCost(r, 32);
-  const ConvStats st = measureOceanReverbCost(r);
-  EXPECT_LE(st.avgUs, kOceanReverbCeilingUs)
-      << "Ocean avg " << st.avgUs << " us/block over " << kOceanReverbCeilingUs
-      << " us ceiling (house keep-efficient 3x-worst cap)";
-  EXPECT_LT(st.maxUs, kOceanReverbSpikeUs)
-      << "Ocean max " << st.maxUs << " us over ocean spike cap "
-      << kOceanReverbSpikeUs << " us";
-  std::cout << "  [ocean-guard] avg=" << st.avgUs << "us p95=" << st.p95Us
-            << "us max=" << st.maxUs << "us cap=" << kOceanReverbCeilingUs
-            << "us headroom=" << (kOceanReverbCeilingUs / st.avgUs)
-            << "x" << std::endl;
+TEST(ReverbCeiling, OceanReverbModeCpuGuard) {
+  for (int m = 0; m < OceanReverb::kNumModes; ++m) {
+    OceanReverb r;
+    r.prepare(kFs);
+    r.reset();
+    r.setParams(oceanReverbWorstCaseParams(m));
+    // Same cold-start policy as RackReverbModeCpuGuard: run the protocol
+    // twice and guard the SECOND (warm) run.
+    measureOceanReverbCost(r, 32);
+    const ConvStats st = measureOceanReverbCost(r);
+    EXPECT_LE(st.avgUs, kOceanReverbCeilingUs)
+        << OceanReverb::modeName(m) << " avg " << st.avgUs
+        << " us/block over " << kOceanReverbCeilingUs
+        << " us ceiling (house keep-efficient 3x-worst cap)";
+    EXPECT_LT(st.maxUs, kOceanReverbSpikeUs)
+        << OceanReverb::modeName(m) << " max " << st.maxUs
+        << " us over ocean spike cap " << kOceanReverbSpikeUs << " us";
+    std::cout << "  [ocean-guard] " << OceanReverb::modeName(m) << " avg="
+              << st.avgUs << "us p95=" << st.p95Us << "us max=" << st.maxUs
+              << "us cap=" << kOceanReverbCeilingUs << "us headroom="
+              << (kOceanReverbCeilingUs / st.avgUs) << "x" << std::endl;
+  }
 }
 
 

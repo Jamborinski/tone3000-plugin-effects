@@ -45,6 +45,28 @@ double modRateFromNorm(double n) { return 0.01 * std::pow(800.0, juce::jlimit(0.
 // setParams/prepare -- the house 48 kHz scaling law).
 double modDepthMsFromNorm(double n) { return n * (50.0 / 48.0); }
 
+// M1 (kTape, dossier §3.1c): the damping LP law with a MODE-SELECTABLE top
+// of the dial. Hall evaluates lpHzFromNorm VERBATIM (fTop = 20000 baked in
+// the original expression, bit-identical); tape lowers the dial-0 ceiling to
+// kTapeHfCeilingHz (10 kHz), converging on the SAME 200 Hz floor at dial 1
+// (the transport's rolled-off HF response). At dial 0.3 the tape ceiling
+// sits at ~8.0 kHz vs hall's ~13 kHz; the two-pole in-loop cascade compounds
+// over ~12 loop passes/s into a dark-but-full top.
+double lpHzFromNormTop(double n, double fTop) {
+  const double x = juce::jlimit(0.0, 1.0, n);
+  return fTop * std::pow(200.0 / fTop, x * x);
+}
+
+// M1 (kTape) law constants (dossier §3.1). All are dial-law floats/rates --
+// no sample-count constants, so the 48 kHz scaling law does not apply to
+// them (the depth fan multiplies the rate-scaled mModDepth at the call site).
+constexpr double kTapeRateDetuneSpan = 0.12;  // ±12% golden-angle rate fan
+constexpr double kTapeDepthFanMin = 0.7;      // depth fan [0.7 .. 1.3]x
+constexpr double kTapeDepthFanSpan = 0.6;
+constexpr double kTapeHfCeilingHz = 10000.0;  // tape dial-0 LP ceiling
+constexpr float kTapeDrive = 1.8f;       // 2x the hall drive into the tanh
+constexpr float kTapeDriveNorm = 0.555f;  // 1.111/2: small-signal slope 1.0
+
 // Audit F11: deterministic per-stage allpass spread factors. One shared
 // coeff for every tank stage (and every input-diffusion tap) gives periodic
 // metallic colouring; a golden-angle sine walk over the stage index spreads
@@ -122,6 +144,11 @@ void OceanReverb::prepare(double sampleRate) {
     };
 
     const float twoPiOverSr = static_cast<float>(kTwoPi / sampleRate_);
+    // M1 (kTape): the LP seed carries the same mode branch as setParams --
+    // mode 0 evaluates the original lpHzFromNorm expression (bit-identical).
+    const double initLpHz = (modeLaw_ == kTape)
+                                ? lpHzFromNormTop(params_.damping, kTapeHfCeilingHz)
+                                : lpHzFromNorm(params_.damping);
     const float initSize = static_cast<float>(sizeScaleFromNorm(params_.size));
     // Audit F2: loop-gain cap law -- the feedback target is hard-capped at
     // kMaxLoopGain for EVERY dial value; the old sqrt(32/16) matrix scale is
@@ -137,7 +164,7 @@ void OceanReverb::prepare(double sampleRate) {
     initSm(smSize, initSize);
     initSm(smCompFb, initFb);
     initSm(smWetNorm, initWetNorm);
-    initSm(smLpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(lpHzFromNorm(params_.damping))));
+    initSm(smLpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(initLpHz)));
     initSm(smHpCoeff, 1.0f - std::exp(-twoPiOverSr * static_cast<float>(hpHzFromNorm(params_.loCut))));
     initSm(smPreDiff, static_cast<float>(params_.preDiffuse * 0.95));
     initSm(smTankDiff, static_cast<float>(params_.tankDiffuse * 0.95));
@@ -161,6 +188,15 @@ void OceanReverb::prepare(double sampleRate) {
         static_cast<float>(base[static_cast<size_t>(i)]) * static_cast<float>(rateScale);
 
   setParams(params_);
+
+  // M1 (kTape, dossier §3.1a): a FULL rebuild just reset every line, so seed
+  // the per-mode LFO phase fan here -- a fresh tape engine starts decorrelated
+  // instead of phase-locked at t=0. A same-rate re-prepare (F7) keeps the
+  // running phase untouched (its contents survive). Mode 0: every offset is
+  // 0.0, so lfoPhase = 0.0 exactly -- the hall golden gate is unaffected.
+  if (!sameRateReprepare)
+    for (auto& line : fdnLines)
+      line.lfoPhase = line.lfoPhaseOffset;
 }
 
 void OceanReverb::reset() {
@@ -204,6 +240,42 @@ void OceanReverb::setParams(const Params& p) {
   fillSpreadFactors(tankSpread.data(), kTankStages);
   fillSpreadFactors(inputSpread.data(), kTapAmount);
 
+  // M1 (kTape, dossier §3.1a): the per-line LFO detune/depth/phase fan is a
+  // deterministic golden-angle walk (the fillSpreadFactors pattern -- no
+  // Random stream, so renders stay bit-identical). Filled UNCONDITIONALLY
+  // (process() only reads these tables in tape mode); the per-line phase
+  // offsets are zeroed for every non-tape mode so reset()/rebuild seeding
+  // keeps lfoPhase = 0.0 exactly at mode 0 (the hall golden gate).
+  for (int i = 0; i < kNumLines; ++i) {
+    const double g = static_cast<double>(i) * kGoldenAngle;
+    const double gd = g * 1.7 + 0.3;
+    tapeRateOff[static_cast<size_t>(i)] =
+        static_cast<float>(1.0 + kTapeRateDetuneSpan * std::sin(g));
+    tapeDepthFac[static_cast<size_t>(i)] =
+        static_cast<float>(kTapeDepthFanMin +
+                           kTapeDepthFanSpan * (gd - std::floor(gd)));
+    fdnLines[static_cast<size_t>(i)].lfoPhaseOffset =
+        (modeLaw_ == kTape)
+            ? static_cast<float>(g - std::floor(g))  // frac(i * kGoldenAngle)
+            : 0.0f;
+  }
+
+  // M1 (kTape, dossier §3.1b): the pre-feedback drive law. Hall keeps the
+  // 0.9f/1.111f tanh shaping verbatim (small-signal slope 0.9*1.111 ~ 1.0,
+  // soft-clip onset |out| ~ 1.1); tape doubles the drive INTO the tanh and
+  // halves the output norm -- same unity small-signal slope, onset ~0.55
+  // (the "into the red" push). LOOP-GAIN LAW: tanhSat bounds the feedback
+  // register at |out| <= driveNorm, which tape LOWERS (0.555 < 1.111), so
+  // the per-line output bound can only shrink and the <= kMaxLoopGain cap on
+  // mCompFb is untouched -- tape adds harmonics, never loop energy.
+  if (modeLaw_ == kTape) {
+    mDriveIn = kTapeDrive;
+    mDriveNorm = kTapeDriveNorm;
+  } else {
+    mDriveIn = 0.9f;
+    mDriveNorm = 1.111f;
+  }
+
   if (sampleRate_ <= 0.0)
     return;  // not prepared yet; process() is a no-op until prepare().
 
@@ -221,7 +293,13 @@ void OceanReverb::setParams(const Params& p) {
   // Audit F2b: the sqrt(2) level compensation that used to inflate the loop
   // moved here -- output normalisation only.
   mWetNorm = std::sqrt(2.0f) / std::sqrt(static_cast<float>(kFdnOrder) * 0.5f);
-  mLpCoeff = 1.0f - std::exp(-twoPiOverSr * static_cast<float>(lpHzFromNorm(params_.damping)));
+  // M1 (kTape, dossier §3.1c): the damping LP carries the same mode branch
+  // -- mode 0 evaluates lpHzFromNorm(params_.damping) VERBATIM (bit-
+  // identical); tape converges to the same 200 Hz floor under a 10 kHz top.
+  mLpCoeff = 1.0f - std::exp(-twoPiOverSr * static_cast<float>(
+      (modeLaw_ == kTape)
+          ? lpHzFromNormTop(params_.damping, kTapeHfCeilingHz)
+          : lpHzFromNorm(params_.damping)));
   mHpCoeff = 1.0f - std::exp(-twoPiOverSr * static_cast<float>(hpHzFromNorm(params_.loCut)));
 }
 
@@ -269,6 +347,21 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
 
   // Per-line base delays (rate-scaled table, audit F3) + LFO offsets.
   const auto lfoOff = lfoOffsets();
+
+  // M1 (kTape, dossier §3.1a): the mode law selects the per-line LFO tables
+  // ONCE PER BLOCK -- hall keeps the static lfoOffsets() rate table with
+  // unity depth factors (curModDepth * 1.0f is exact, so the hall
+  // arithmetic is bit-identical); tape REPLACES the rate table with its
+  // golden-angle detune fan and scales the shared depth by its fan.
+  const bool tapeLaw = (modeLaw_ == kTape);
+  std::array<float, kNumLines> rateMul, depthFac;
+  for (int i = 0; i < kNumLines; ++i) {
+    rateMul[static_cast<size_t>(i)] =
+        tapeLaw ? tapeRateOff[static_cast<size_t>(i)]
+                : lfoOff[static_cast<size_t>(i)];
+    depthFac[static_cast<size_t>(i)] =
+        tapeLaw ? tapeDepthFac[static_cast<size_t>(i)] : 1.0f;
+  }
 
   std::array<float, kNumLines> lineOuts;
   lineOuts.fill(0.0f);
@@ -330,9 +423,10 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
       lineOuts[static_cast<size_t>(i)] =
           fdnLines[static_cast<size_t>(i)].process(mixed[static_cast<size_t>(i)],
                                                    curLpCoeff, curHpCoeff,
-                                                   curModRate * lfoOff[static_cast<size_t>(i)],
-                                                   curModDepth,
-                                                   curTankDiff, tankSpread.data(), tankStages, sr);
+                                                   curModRate * rateMul[static_cast<size_t>(i)],
+                                                   curModDepth * depthFac[static_cast<size_t>(i)],
+                                                   curTankDiff, tankSpread.data(), tankStages,
+                                                   mDriveIn, mDriveNorm, sr);
 
     // Stereo output summing. Audit F4 (bloom law): bloom is an INDEPENDENT
     // decorrelation amount -- it scales the even/odd line parity panning

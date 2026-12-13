@@ -210,6 +210,10 @@ class OceanReverb {
     // float accumulator on ULPs (Spring audit fix 6). Convert to float only
     // for the wavetable sine.
     double lfoPhase = 0.0;
+    // M1 (kTape): the per-line LFO phase offset seeded into lfoPhase by
+    // reset()/full-reprepare (dossier §3.1a golden-angle fan). Mode 0 keeps
+    // 0.0, so reset() evaluates lfoPhase = 0.0 exactly (bit-identical hall).
+    float lfoPhaseOffset = 0.0f;
     float lastOut = 0.0f;
     float baseDelay = 0.0f;
     float maxSafeDly = 0.0f;
@@ -253,7 +257,9 @@ class OceanReverb {
 
     void reset() {
       clearSignalState();
-      lfoPhase = 0.0;
+      // M1: seed the per-mode phase fan (0.0 at mode 0 -- the hall law is
+      // the literal 0.0 seed it has always been).
+      lfoPhase = lfoPhaseOffset;
       baseDelay = 0.0f;
     }
 
@@ -261,10 +267,16 @@ class OceanReverb {
         F11, computed in setParams) -- one shared coeff for every tank stage
         gives periodic metallic colouring; the factors break the periodicity
         without a Random stream. */
+    // driveIn/driveNorm (M1, dossier §3.1b): the tanh shaping floats come
+    // from setParams per mode -- hall passes the ORIGINAL 0.9f/1.111f
+    // (identical expression, bit-identical); tape passes 1.8f/0.555f (the
+    // pre-feedback drive push: double the tanh input, half the output norm,
+    // small-signal slope stays ~1.0, soft-clip onset ~0.55 instead of ~1.1).
     float process(float in,
                   float lpCoeff, float hpCoeff,
                   float lfoRate, float lfoDepth,
                   float tankDiffCoeff, const float* tankSpread, int tankDiffStages,
+                  float driveIn, float driveNorm,
                   double sr) noexcept {
       // Audit F1 (NaN-recovery law): a non-finite input must not poison the
       // loop -- treat it as silence and clear this line's state so the tank
@@ -302,7 +314,7 @@ class OceanReverb {
       out = lpFilter2.processLP(out, lpCoeff);
       out = hpFilter.processHP(out, hpCoeff);
 
-      out = t3k::fastwave::tanhSat(out * 0.9f) * 1.111f;
+      out = t3k::fastwave::tanhSat(out * driveIn) * driveNorm;
       lastOut = out;
       return out;
     }
@@ -343,6 +355,19 @@ class OceanReverb {
   // both key off it).
   std::array<float, kTankStages> tankSpread;
   std::array<float, kMaxInputAp> inputSpread;
+  // M1 (kTape, dossier §3.1a): the per-line LFO detune-rate multipliers and
+  // depth-fan factors (deterministic golden-angle walks filled in setParams;
+  // no Random stream). process() reads these ONLY in tape mode -- hall keeps
+  // the static lfoOffsets() rate table and unity depth factors, so its
+  // arithmetic is untouched (the golden gate).
+  std::array<float, kNumLines> tapeRateOff;
+  std::array<float, kNumLines> tapeDepthFac;
+  // M1 (kTape, dossier §3.1b): the per-mode tanh drive shaping floats read
+  // by FDNLine::process (hall: 0.9f/1.111f -- the original constants; tape:
+  // 1.8f/0.555f). Non-smoothed per-block targets, the house pattern (a mode
+  // switch takes effect between blocks; the block layer fades it).
+  float mDriveIn = 0.9f;
+  float mDriveNorm = 1.111f;
 
   // Per-parameter targets, computed in setParams() (message thread) and read
   // by process() (audio thread). Audit F6 (documented, deliberately NOT

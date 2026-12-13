@@ -117,11 +117,12 @@ BENCHMARK_TESTS=(
   # 2026-12-11; worst-case config per mode law, same cap policy).
   "ReverbCeiling.SpringReverbModeCpuBaseline"
   "ReverbCeiling.SpringReverbModeCpuGuard"
-  # OceanReverb single-mode CPU baseline + ceilings (wave D, 2026-12-12;
-  # worst-case config size=1/feedback=1/damping=0, same cap policy:
-  # kOceanReverbCeilingUs 250us avg / kOceanReverbSpikeUs 1100us max).
-  "ReverbCeiling.OceanReverbCpuBaseline"
-  "ReverbCeiling.OceanReverbCpuGuard"
+  # OceanReverb 4-mode CPU baseline + ceilings (mode axis M1 wave,
+  # 2026-12-12; worst-case config per mode law size=1/feedback=1/damping=0,
+  # same cap policy: kOceanReverbCeilingUs 250us avg / kOceanReverbSpikeUs
+  # 1100us max -- kept: no mode's worst avg exceeds the 83us keep-threshold).
+  "ReverbCeiling.OceanReverbModeCpuBaseline"
+  "ReverbCeiling.OceanReverbModeCpuGuard"
   # Long-kernel per-call cost caps (avg<=2000us, max<18000us @48k).
   "BudgetConvolverCost.FlatPerBlockCostLongKernel"
   # Plate CPU class guards (<=80us and <=130us per block).

@@ -983,3 +983,274 @@ TEST(OceanReverbTest, ModeClampAndNames) {
   // The default (NSDMI) is the save-contract mode 0 (kHall).
   EXPECT_DOUBLE_EQ(OceanReverb::Params{}.mode, 0);
 }
+
+// ---------------------------------------------------------------------------
+// M1 (kTape) mode-law gates.
+// ---------------------------------------------------------------------------
+namespace {
+
+// Stereo render helper for the tape gates (same block protocol as render()).
+std::pair<std::vector<float>, std::vector<float>> renderStereo2(
+    OceanReverb& d, const std::vector<float>& in) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> l, r;
+  l.reserve(in.size());
+  r.reserve(in.size());
+  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+    const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < n; ++i) {
+      l.push_back(buf.getSample(0, i));
+      r.push_back(buf.getSample(1, i));
+    }
+  }
+  return {l, r};
+}
+
+}  // namespace
+
+// M1 (kTape) law gate 1 -- MODE DISTINCTNESS: the tape law (detune spread +
+// phase fan, pre-feedback drive, HF ceiling) must measurably change the wash
+// versus hall at identical knobs (the AllFourModesRenderDistinctly analog for
+// the first mode wave; M2/M3 extend it to the full pairwise matrix).
+TEST(OceanReverbTest, TapeModeIsDistinctFromHall) {
+  for (const OceanGateParamSet& ps : kOceanGateSets) {
+    auto renderMode = [&](int mode) {
+      OceanReverb d;
+      d.prepare(kFs);
+      OceanReverb::Params p = oceanGateParams(ps);
+      p.mode = mode;
+      d.setParams(p);
+      return render(d, burstThenSilence(0.9f, 1024, 16384));
+    };
+    const std::vector<float> hall = renderMode(OceanReverb::kHall);
+    const std::vector<float> tape = renderMode(OceanReverb::kTape);
+    ASSERT_EQ(hall.size(), tape.size());
+    double maxDiff = 0.0;
+    for (size_t i = 0; i < hall.size(); ++i)
+      maxDiff = std::max(maxDiff,
+                         static_cast<double>(std::abs(hall[i] - tape[i])));
+    std::cerr << "[tape-distinct] set=" << ps.name << " maxDiff=" << maxDiff
+              << std::endl;
+    EXPECT_GT(maxDiff, 1e-4) << "set " << ps.name
+                             << ": the tape law must change the wash";
+  }
+}
+
+// M1 (kTape) law gate 2 -- HF CEILING (dossier §3.1c): the tape damping LP
+// converges to the same 200 Hz floor under a 10 kHz top (lpHzFromNormTop),
+// so at the max-tail settings the late-tail 8 kHz / 12 kHz band energy must
+// sit measurably BELOW hall's while the low bands stay full (the tape
+// transport's rolled-off HF response). REVERT-SENSITIVE: a tape law stubbed
+// to hall renders identical bands (delta 0) and FAILS the negative floors.
+// Measured 2026-12-12 (this machine, max tail feedback=1/size=1/damping=0,
+// 8192-sample late-tail Goertzel): 8k delta -5.5 dB, 12k delta -3.4 dB,
+// 500 Hz +0.2 dB, 2 kHz +1.1 dB -- the -3/-2 dB floors carry ~2.5 / ~1.4 dB
+// margin; a revert-to-hall stub measures 0.0 on every band.
+TEST(OceanReverbTest, TapeHfCeilingDropsUpperBands) {
+  auto tailBands = [](int mode) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.mode = mode;
+    p.feedback = 1.0;  // max tail: the band shape must survive the loop
+    p.size = 1.0;
+    p.damping = 0.0;   // the dial where the ceilings differ most (20k vs 10k)
+    d.setParams(p);
+    const std::vector<float> out =
+        render(d, burstThenSilence(0.9f, 1024, 32768));
+    const std::vector<float> tail(out.begin() + 4096,
+                                  out.begin() + 4096 + 8192);
+    std::array<double, 4> pw{};
+    const double freqs[4] = {500.0, 2000.0, 8000.0, 12000.0};
+    for (int b = 0; b < 4; ++b) pw[b] = goertzelPower(tail, freqs[b]);
+    return pw;
+  };
+  const auto hall = tailBands(OceanReverb::kHall);
+  const auto tape = tailBands(OceanReverb::kTape);
+  const char* names[4] = {"500", "2k", "8k", "12k"};
+  for (int b = 0; b < 4; ++b)
+    std::cerr << "[tape-hf-ceiling] " << names[b]
+              << " delta-db=" << db(tape[b]) - db(hall[b]) << std::endl;
+  EXPECT_LT(db(tape[2]) - db(hall[2]), -3.0)
+      << "8 kHz band: tape ceiling must sit >= 3 dB below hall (stub = 0.0)";
+  EXPECT_LT(db(tape[3]) - db(hall[3]), -2.0)
+      << "12 kHz band: tape ceiling must sit >= 2 dB below hall (stub = 0.0)";
+  // "Dark above 4 kHz, FULL below": the low bands must not collapse (the
+  // drive is broadband; measured +0.2 / +1.1 dB -- a -2 dB floor has margin
+  // on both sides).
+  EXPECT_GT(db(tape[0]) - db(hall[0]), -2.0) << "500 Hz band must stay full";
+  EXPECT_GT(db(tape[1]) - db(hall[1]), -2.0) << "2 kHz band must stay full";
+}
+
+// M1 (kTape) law gate 3 -- PRE-FEEDBACK DRIVE THD (dossier §3.1b): the tape
+// drive doubles the tanh input and halves the output norm (slope still ~1.0,
+// soft-clip onset ~0.55 instead of ~1.1), so a full-scale tone's wash carries
+// measurably MORE harmonic energy (H2+H3 over H1 in the late tail) than
+// hall's. Measured 2026-12-12: hall THD-ratio 0.00291, tape 0.00674 -- a
+// 2.31x rise; the 1.5x floor carries ~50% margin. REVERT-SENSITIVE: a tape
+// law stubbed to hall measures ratio 1.0. HOUSE LAW: this asserts the drive
+// LAW, never a silence floor.
+TEST(OceanReverbTest, TapeDriveRaisesHarmonics) {
+  auto thdRatio = [](int mode) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.mode = mode;
+    p.feedback = 0.8;
+    p.damping = 0.3;
+    p.modDepth = 0.0;  // no LFO smear: the tail is the drive's harmonic bed
+    d.setParams(p);
+    const int N = 48000;
+    std::vector<float> in(static_cast<size_t>(N), 0.0f);
+    for (int i = 0; i < 9600; ++i)  // 200 ms full-scale-ish burst
+      in[static_cast<size_t>(i)] =
+          0.9f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+    const std::vector<float> out = render(d, in);
+    const std::vector<float> tail(out.begin() + 12000,
+                                  out.begin() + 12000 + 16384);
+    const double p1 = goertzelPower(tail, 440.0);
+    const double p2 = goertzelPower(tail, 880.0);
+    const double p3 = goertzelPower(tail, 1320.0);
+    return (p2 + p3) / std::max(p1, 1e-30);
+  };
+  const double hall = thdRatio(OceanReverb::kHall);
+  const double tape = thdRatio(OceanReverb::kTape);
+  std::cerr << "[tape-thd] hall=" << hall << " tape=" << tape << " ratio="
+            << tape / std::max(hall, 1e-30) << std::endl;
+  EXPECT_GT(tape, 0.001) << "sanity: the tail must carry real harmonics";
+  EXPECT_GT(tape, 1.5 * hall)
+      << "the tape drive must raise (H2+H3)/H1 versus hall (stub = 1.0x)";
+}
+
+// M1 (kTape) law gate 4 -- ANTI-UNISON (dossier §3.1a, probe 1): the tape
+// per-line phase fan + detune spread break the lines' coherent modulation,
+// so the L/R late-tail ENVELOPE cross-correlation must DROP versus hall at
+// equal bloom (measured 2026-12-12: hall 0.9359, tape 0.9046 -- a 0.031
+// drop; the floors below sit between the two with margin). The engine is
+// fully deterministic (the fan is a closed-form golden-angle walk -- no
+// Random stream), so these numbers are exact, not statistical.
+TEST(OceanReverbTest, TapeDetuneSpreadBreaksUnison) {
+  auto lrEnvCorr = [](int mode) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p;
+    p.mode = mode;
+    p.bloom = 0.5;  // equal decorrelation knob on both sides
+    p.feedback = 0.8;
+    d.setParams(p);
+    const auto [l, r] = renderStereo2(d, burstThenSilence(0.9f, 1024, 32768));
+    // Envelope: 512-sample RMS windows over the late tail.
+    const int from = 4096, len = 24576, win = 512;
+    std::vector<double> el, er;
+    for (int s = from; s + win <= from + len; s += win) {
+      el.push_back(static_cast<double>(rms(l, s, win)));
+      er.push_back(static_cast<double>(rms(r, s, win)));
+    }
+    double ml = 0, mr = 0;
+    for (double v : el) ml += v;
+    for (double v : er) mr += v;
+    ml /= static_cast<double>(el.size());
+    mr /= static_cast<double>(er.size());
+    double sxy = 0, sxx = 0, syy = 0;
+    for (size_t i = 0; i < el.size(); ++i) {
+      const double dx = el[i] - ml, dy = er[i] - mr;
+      sxy += dx * dy;
+      sxx += dx * dx;
+      syy += dy * dy;
+    }
+    return sxy / std::sqrt(sxx * syy);
+  };
+  const double hall = lrEnvCorr(OceanReverb::kHall);
+  const double tape = lrEnvCorr(OceanReverb::kTape);
+  std::cerr << "[tape-unison] hall=" << hall << " tape=" << tape << std::endl;
+  EXPECT_GT(hall, 0.9) << "sanity: hall's parity-pan wash is strongly L/R "
+                          "correlated";
+  EXPECT_LT(tape, hall - 0.015)
+      << "the tape phase fan must decorrelate the L/R envelopes (stub = 0)";
+  EXPECT_LT(tape, 0.92)
+      << "tape L/R envelope correlation must sit below hall's plateau";
+}
+
+// M1 (kTape) law gate 5 -- LIVENESS / BOUNDEDNESS / DETERMINISM / NaN at
+// mode 1: the tape wash is audible, stays finite and bounded at the loop-cap
+// worst case (the drive law LOWERs the per-line output bound -- tanhSat caps
+// the feedback register at driveNorm = 0.555 < hall's 1.111 -- so the
+// <= kMaxLoopGain cap law is untouched), two fresh engines render
+// bit-identically (the fan tables are closed-form), and a non-finite input
+// still recovers (the NaN-recovery law is mode-independent).
+TEST(OceanReverbTest, TapeModeLiveFiniteDeterministic) {
+  auto renderMode1 = [](const OceanReverb::Params& base,
+                        const std::vector<float>& in) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p = base;
+    p.mode = OceanReverb::kTape;
+    d.setParams(p);
+    return render(d, in);
+  };
+
+  // Determinism: two fresh mode-1 engines, identical params, bit-identical.
+  OceanReverb::Params det;
+  det.tankDiffuse = 0.7;
+  det.preDiffuse = 0.6;
+  det.modRate = 0.5;
+  const std::vector<float> inDet = burstThenSilence(0.9f, 1024, 16384);
+  const std::vector<float> a = renderMode1(det, inDet);
+  const std::vector<float> b = renderMode1(det, inDet);
+  ASSERT_EQ(a.size(), b.size());
+  for (size_t i = 0; i < a.size(); ++i)
+    EXPECT_FLOAT_EQ(a[i], b[i]) << "sample " << i
+                                << ": mode 1 must render bit-identically";
+
+  // Liveness: the tape wash rings (defaults).
+  {
+    const std::vector<float> out =
+        renderMode1(OceanReverb::Params{}, burstThenSilence(0.9f, 1024, 16384));
+    EXPECT_GT(peak(out, 1024), 1e-3) << "the tape tail must be audible";
+  }
+
+  // Bounded at the loop-cap worst case: feedback=1, size=1, damping=0.
+  {
+    OceanReverb::Params hot;
+    hot.feedback = 1.0;
+    hot.size = 1.0;
+    hot.damping = 0.0;
+    const std::vector<float> out =
+        renderMode1(hot, burstThenSilence(0.9f, 1024, 48000));
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s));
+    EXPECT_LT(peak(out), 100.0f);
+  }
+
+  // NaN recovery at mode 1 (the engine gate + line clear are mode-agnostic).
+  {
+    std::vector<float> in = burstThenSilence(0.9f, 512, 8192);
+    in[2000] = std::numeric_limits<float>::quiet_NaN();
+    in[2500] = std::numeric_limits<float>::infinity();
+    const std::vector<float> out = renderMode1(OceanReverb::Params{}, in);
+    for (size_t i = 2600; i < out.size(); ++i)
+      EXPECT_TRUE(std::isfinite(out[i])) << "sample " << i;
+    EXPECT_GT(peak(out, 512), 1e-3f) << "the tape FDN must still ring after "
+                                        "poison";
+  }
+
+  // Level trim check (dossier §3.1b: measure first -- NO per-mode trim was
+  // added; this prints the defaults tail-RMS comparison for the record).
+  {
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+    OceanReverb hall;
+    hall.prepare(kFs);
+    hall.setParams(OceanReverb::Params{});
+    const std::vector<float> oh = render(hall, in);
+    const std::vector<float> ot = renderMode1(OceanReverb::Params{}, in);
+    std::cerr << "[tape-level] defaults tail-rms hall=" << rms(oh, 4096, 8192)
+              << " tape=" << rms(ot, 4096, 8192) << std::endl;
+  }
+}
