@@ -210,9 +210,10 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "lush -- the modern spring over a wide tank layer, long and warm"};
   static const char* oc[OceanReverb::kNumModes] = {
       "wide FDN wash -- the house hall law: dense, diffuse, endless",
-      "wow/flutter spread + pre-feedback drive + HF ceiling (M1)",
-      "post-FDN gate state machine with a 1.3 s hold (M2)",
-      "octave-up shift heads on 4 lines (M3)"};
+      "wow/flutter tape motion -- detuned spread, driven warmth, dark rolled-off top",
+      "gated sea -- the wash blooms, then a hard 1.3 s gate cut on the return",
+      "octave-up shimmer -- shifted heads stack an octave layer over the wash",
+      "spring bed -- a metallic 3-line spring ringing under the wide FDN wash"};
   static const char* sc[StudioChorus::kNumModes] = {
       "balanced all-round chorus: moderate rate and depth, normal width",
       "light, gentle detune: low depth and rate for subtle movement",
@@ -2320,8 +2321,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge); the
     // springReverb one carries the 5 factory spring presets (mode pinned per
     // preset, RackReverb precedent); the oceanReverb one carries the 5
-    // factory ocean presets (mode pinned per preset -- M0 pins all five
-    // at kHall; M4 re-pins one-per-mode).
+    // factory ocean presets (mode pinned per preset -- M0-M4 pin all five
+    // at kHall; M6 re-cuts one-per-mode).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -4192,9 +4193,9 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return {std::move(pr)};
   }
   if (kind == "oceanReverb") {
-    // The 5 factory ocean presets: one character per row. M0: every seed
+    // The 5 factory ocean presets: one character per row. M0-M4: every seed
     // pins mode 0 (kHall) -- the mode key is captured (presetCapture parity)
-    // and M4 re-pins one-per-mode. Application is pure recomputation
+    // and M6 re-cuts one-per-mode. Application is pure recomputation
     // (OceanReverb::setParams is stateless per call, SpringReverb precedent).
     // Seeds respect the audit-wave-A semantics: spread is the M/S WIDTH
     // landmark (0 = mono, 0.5 = unity, 1 = extended) and bloom is the
@@ -4202,7 +4203,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     // oceanReverb branch.
     struct OceanPreset {
       const char* name;
-      int mode;  // OceanReverb::Mode; pinned 0 (kHall) until M4
+      int mode;  // OceanReverb::Mode; pinned 0 (kHall) until M6 re-cut
       double size, feedback, damping, loCut, preDiffuse, tankDiffuse;
       double modRate, modDepth, spread, bloom;
     };

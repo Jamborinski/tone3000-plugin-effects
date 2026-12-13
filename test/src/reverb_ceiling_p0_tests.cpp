@@ -611,7 +611,17 @@ TEST(ReverbCeiling, OceanReverbModeCpuBaseline) {
 // pop + phase wrap per sample on lines {2,5,10,13}) + the energy-normalized
 // feedback mix add ~+2.1 us/block over hall, matching the dossier's <2 us
 // estimate; NO mode exceeds the 83 us keep-threshold (250/3), so the caps
-// are KEPT at 250/1100 -- no re-cap.
+// are KEPT at 250/1100 -- no re-cap. M4 (kSpringBed) RE-MEASURED the same
+// warm loop across the FIVE-mode axis (2026-12-12): Hall 64.2 / Tape 60.9 /
+// Gated 61.0 / Shimmer 63.0 / Spring Bed 74.0 avg us/block (guard p95 75.8,
+// steady max 80.3) -- the output-side 3-line bank (mod delay + density comb
+// + 12 allpass + tanh per line) costs ~+11 us/block over hall, a shade above
+// the dossier's +6-9 us estimate but still under the 83 us keep-threshold;
+// the bank dims are fixed constants (not dial-driven), so the worst-case
+// config is identical across modes; NO mode exceeds 83 us, caps KEPT at
+// 250/1100 -- no re-cap. (Baseline-tier one-off runs showed a 96.5 us
+// cold-ish max on Spring Bed -- scheduler/page-in artifact of the same kind
+// the spike cap documents; the warm guard steady max is 80.3 us.)
 // Spike cap: clean warm-run steady max is <= ~103 us
 // under load; batch-run page-in outliers reached 267.1 us on a WARM run (one
 // block in 256, p95 ~94) -- the same scheduler/page-in artifact

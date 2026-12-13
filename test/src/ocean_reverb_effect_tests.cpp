@@ -959,14 +959,15 @@ TEST(OceanReverbTest, HallModeIsBitIdenticalToPreModeAxisGolden) {
 // Mode-axis plumbing gates (M0): the engine clamps the stored mode into the
 // enum and the product names are the save/UI contract.
 TEST(OceanReverbTest, ModeClampAndNames) {
-  EXPECT_EQ(OceanReverb::kNumModes, 4);
+  EXPECT_EQ(OceanReverb::kNumModes, 5);
   EXPECT_STREQ(OceanReverb::modeName(0), "Hall");
   EXPECT_STREQ(OceanReverb::modeName(1), "Tape");
   EXPECT_STREQ(OceanReverb::modeName(2), "Gated");
   EXPECT_STREQ(OceanReverb::modeName(3), "Shimmer");
+  EXPECT_STREQ(OceanReverb::modeName(4), "Spring Bed");
   // Out-of-range indices clamp into the enum (the save contract: nothing
   // escapes 0..kNumModes-1).
-  EXPECT_STREQ(OceanReverb::modeName(7), "Shimmer");
+  EXPECT_STREQ(OceanReverb::modeName(7), "Spring Bed");
   EXPECT_STREQ(OceanReverb::modeName(-3), "Hall");
 
   // The engine clamps the stored param like every other knob.
@@ -2138,4 +2139,355 @@ TEST(OceanReverbTest, GatedPoisonRecoveryRingsFreshBurst) {
   EXPECT_GT(peak(out, 12000), 1e-3f)
       << "the gate must RECOVER after poison: the fresh burst's wash must be "
          "audible strictly post-poison (a latched detector fails here)";
+}
+
+// M4 ISOLATION CONTRACT (the M3 TapeGatedRendersBitUnaffectedByShimmerWave
+// pattern, extended to all four pre-M4 modes): the kSpringBed bank is
+// OUTPUT-SIDE ONLY (dossier §6.4 variant (ii) -- it never feeds the FDN
+// input), and at a fresh engine every non-bed mode hard-skips the bank
+// (springBedLevel starts at 0.0f exactly), so modes 0-3 renders are
+// BIT-IDENTICAL to the pre-M4 engine. The digests below were recorded from
+// the PRE-M4 engine (HEAD 8b4e4689, timestamp-verified capture-before-edit,
+// 2026-12-12) with DspTests' exact flags: FNV-1a over each channel of the
+// 2 s gate render (runOceanGateRender) at the four golden knob sets, modes
+// 0-3. Set C is mono by construction (spread 0 + bloom 0), so its L/R
+// digests are equal. NEVER re-cut these digests to make a divergence pass --
+// a mismatch means the M4 wave changed a pre-existing mode's behavior and is
+// wrong (the bank's hard-skip must keep modes 0-3 at ZERO bank arithmetic).
+const struct OceanModeIsolationGolden kSpringBedIsolationGoldens[] = {
+    {"Default", 0, 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
+    {"Default", 1, 0x5BCAB710B35EBA9Bull, 0x4C4E707B51B4F4FAull},
+    {"Default", 2, 0x989EAF2773F963DBull, 0x28CA997A2F7FC7C5ull},
+    {"Default", 3, 0x0F6F0081C742B476ull, 0xCCD9CA44794E1864ull},
+    {"A", 0, 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
+    {"A", 1, 0x0F4D9881D8BDE435ull, 0xC4348A6F1E920A7Cull},
+    {"A", 2, 0x4936026B01ACF680ull, 0x65504653B470444Eull},
+    {"A", 3, 0xD70420C713B46BD8ull, 0xF4F7EE691432E2B4ull},
+    {"B", 0, 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
+    {"B", 1, 0x3EFA1DB3FEC56873ull, 0xA997D7ADF8366C06ull},
+    {"B", 2, 0x4E49193653E009ADull, 0xAF3CF1981B0EFE94ull},
+    {"B", 3, 0x134631E3FB661DCEull, 0x4FEC56405FA32557ull},
+    {"C", 0, 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
+    {"C", 1, 0xE34A797535CE6D03ull, 0xE34A797535CE6D03ull},
+    {"C", 2, 0x8C4CC89C6CF02735ull, 0x8C4CC89C6CF02735ull},
+    {"C", 3, 0xF0506F29F011C684ull, 0xF0506F29F011C684ull},
+};
+
+TEST(OceanReverbTest, Modes0to3RendersBitUnaffectedBySpringBedWave) {
+  for (const auto& g : kSpringBedIsolationGoldens) {
+    const OceanGateParamSet* ps = nullptr;
+    for (const auto& s : kOceanGateSets)
+      if (std::strcmp(s.name, g.set) == 0)
+        ps = &s;
+    ASSERT_NE(ps, nullptr) << "unknown golden set " << g.set;
+    OceanReverb fx;
+    fx.prepare(kFs);
+    OceanReverb::Params p = oceanGateParams(*ps);
+    p.mode = g.mode;
+    fx.setParams(p);
+    juce::AudioBuffer<float> buf(2, kGateSamples);
+    runOceanGateRender(fx, buf);
+    const uint64_t dl = oceanGateFnv1a(buf.getReadPointer(0), kGateSamples);
+    const uint64_t dr = oceanGateFnv1a(buf.getReadPointer(1), kGateSamples);
+    EXPECT_EQ(dl, g.digestL)
+        << g.set << " mode " << g.mode << " L diverged from the pre-M4 render";
+    EXPECT_EQ(dr, g.digestR)
+        << g.set << " mode " << g.mode << " R diverged from the pre-M4 render";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// M4 (kSpringBed) mode-law gates (dossier §6.4 + the M3 review handoff:
+// exclusive mode 4, output-side-only bank, no in-engine trim -- M6 owns the
+// per-mode level table). APPEND-ONLY: every threshold below was measured on
+// this machine against the landed engine and pinned with margin; the stub
+// value (what a revert-to-hall bed would measure) is documented per gate.
+// ---------------------------------------------------------------------------
+
+// M4 gate 1 -- BED AUDIBLE UNDER THE WASH (the LushTankIsAudibleUnderSpring
+// analog). The bank is OUTPUT-SIDE ONLY (dossier §6.4 variant (ii)): the FDN
+// trajectory is bit-identical to hall at equal knobs, so
+// diff = render(kSpringBed) - render(kHall) IS the bed layer exactly (plus
+// the entry glide's fade-in). The bed must ring audibly under the wash: its
+// tail RMS must sit above the pinned floor relative to the wash.
+// STUB: a revert-to-hall bed measures diff == 0.0 (hard-skip) -> any positive
+// floor fails.
+TEST(OceanReverbTest, SpringBedBankIsAudibleUnderWash) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 288000);
+  const std::vector<float> hallR =
+      renderGatedMode(ps, OceanReverb::kHall, in);
+  const std::vector<float> bedR =
+      renderGatedMode(ps, OceanReverb::kSpringBed, in);
+  // Window [0.3 s, 1.8 s]: the entry glide (~5 tau = 210 ms) and the first
+  // wet arrival (~1013 smp x 2.05) are settled, and the wash is still strong
+  // (the deep tail decays below -100 dB rms where an absolute floor is
+  // meaningless -- the RELATIVE bed-vs-wash ratio is the law).
+  const int from = 14400, len = 72000;
+  std::vector<float> diff(len);
+  double bedSum = 0.0, hallSum = 0.0;
+  for (int i = 0; i < len; ++i) {
+    const float d = bedR[static_cast<size_t>(from + i)] -
+                    hallR[static_cast<size_t>(from + i)];
+    diff[static_cast<size_t>(i)] = d;
+    bedSum += static_cast<double>(d) * d;
+    const float h = hallR[static_cast<size_t>(from + i)];
+    hallSum += static_cast<double>(h) * h;
+  }
+  const float bedRms = static_cast<float>(std::sqrt(bedSum / len));
+  const float hallRms = static_cast<float>(std::sqrt(hallSum / len));
+  const float ratioDb =
+      20.0 * std::log10(std::max(bedRms, 1e-9f) / std::max(hallRms, 1e-9f));
+  std::cerr << "[springbed-audible] bedRms=" << bedRms << " hallRms=" << hallRms
+            << " bed/hall=" << ratioDb << " dB" << std::endl;
+  // Floor: the bed must sit within -12 dB of the wash in this window
+  // (measured ~-5 dB at the time of writing; a silent/stubbed bank measures
+  // -inf dB and fails both floors).
+  EXPECT_GT(ratioDb, -12.0)
+      << "the spring bed must be audible under the wash (stub bed measures "
+         "-inf dB)";
+  EXPECT_GT(bedRms, 1e-5f)
+      << "the bed layer must have real energy in the window (absolute floor)";
+}
+
+// M4 gate 2 -- PAIRWISE DISTINCTNESS (the sweep's mode-axis law, extended to
+// mode 4 vs EVERY pre-existing mode): at identical knobs the kSpringBed
+// render must differ from each of modes 0-3 by a measurable max-diff.
+// STUB: a revert-to-hall bed measures maxDiff 0.0 vs hall (and the tape/
+// gated/shimmer diffs collapse to their pairwise hall values, which the
+// hall column catches).
+TEST(OceanReverbTest, SpringBedModeIsDistinctFromEveryMode) {
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 192000);
+  for (const OceanGateParamSet& ps : kOceanGateSets) {
+    const std::vector<float> bedR =
+        renderGatedMode(ps, OceanReverb::kSpringBed, in);
+    for (int m = 0; m < 4; ++m) {
+      const std::vector<float> other = renderGatedMode(ps, m, in);
+      double maxDiff = maxAbsDiff(bedR, other, 0, other.size());
+      std::cerr << "[springbed-distinct] set=" << ps.name << " vs mode " << m
+                << " maxDiff=" << maxDiff << std::endl;
+      EXPECT_GT(maxDiff, 1e-4) << "set " << ps.name << ": kSpringBed must "
+                                  "differ from mode " << m;
+    }
+  }
+}
+
+// M4 gate 3 -- GLIDE LAW (the LushLevelGlidesOnModeSwitch / GatedModeExit
+// analog): the bed level morphs per-sample (~42 ms tau), never steps.
+// ENTRY: hall -> kSpringBed mid-tail; the deviation from the pure mode-4
+// render must be large during the ramp and converge to a small residual as
+// the level asymptotes to kSpringBedLevel. EXIT: kSpringBed -> hall; after
+// the glide snaps to zero (measured ~0.35 s; the 1e-4 snap epsilon clears the
+// float stick band) the output must be BIT-IDENTICAL to the pure-hall render
+// (convDiff == 0 -- the bank block is skipped entirely, the M2 exit pattern).
+// STUB: a step-blend (no glide) fails the entry-ramp bound; a bank that never
+// clears fails convDiff.
+TEST(OceanReverbTest, SpringBedGlidesOnModeEnterExit) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default
+  const int burstEnd = 1024;
+  const std::vector<float> in = burstThenSilence(0.9f, burstEnd, 288000);
+  const std::vector<float> hall = renderGatedMode(ps, OceanReverb::kHall, in);
+  const std::vector<float> bed =
+      renderGatedMode(ps, OceanReverb::kSpringBed, in);
+
+  auto renderSwitch = [&](int switchAt, int modeAfter) {
+    OceanReverb d;
+    d.prepare(kFs);
+    d.setParams(gatedModeParams(ps, OceanReverb::kHall));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    std::vector<float> out;
+    out.reserve(in.size());
+    bool switched = false;
+    for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+      const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < n; ++i)
+        out.push_back(buf.getSample(0, i));
+      if (!switched && static_cast<int>(out.size()) >= switchAt) {
+        d.setParams(gatedModeParams(ps, modeAfter));
+        switched = true;
+      }
+    }
+    return out;
+  };
+
+  // ENTER at 81920 samples (1.7 s, mid-tail).
+  const int enterAt = 81920;
+  const std::vector<float> swEnter = renderSwitch(enterAt, OceanReverb::kSpringBed);
+  // The ramp itself: the deviation from the pure bed render must be LARGE in
+  // the first ~50 ms after the switch (the level is still climbing from 0).
+  const float rampDiff =
+      maxAbsDiff(swEnter, bed, static_cast<size_t>(enterAt),
+                 static_cast<size_t>(enterAt) + 2400);
+  // Convergence: ~0.7 s after the switch the level asymptote residual
+  // (0.35 * exp(-t/tau)) must be small -- measured well under 1e-4.
+  const float convEnter =
+      maxAbsDiff(swEnter, bed, static_cast<size_t>(enterAt) + 33600,
+                 swEnter.size());
+  std::cerr << "[springbed-glide] enter rampDiff(50ms)=" << rampDiff
+            << " convDiff(after 0.7s)=" << convEnter << std::endl;
+  // Floor 1e-5: measured 1.08e-4 at the time of writing; a step-blend (no
+  // glide) measures EXACTLY 0 (the output would equal the pure bed render
+  // from the first sample) and fails.
+  EXPECT_GT(rampDiff, 1e-5f)
+      << "the bed must FADE IN (a step-blend measures rampDiff exactly 0 vs "
+         "the pure bed render)";
+  EXPECT_LT(convEnter, 1e-3f)
+      << "after the entry glide the output must converge to the pure mode-4 "
+         "render (the residual is the level asymptote)";
+
+  // EXIT at 81920 samples: after the glide snaps (~0.35 s) the output must
+  // be BIT-IDENTICAL to the pure-hall render (the bank block is skipped and
+  // the bank state is cleared -- no resurrected ring).
+  const std::vector<float> swExit = renderSwitch(enterAt, OceanReverb::kHall);
+  const float glideExit =
+      maxAbsDiff(swExit, hall, static_cast<size_t>(enterAt),
+                 static_cast<size_t>(enterAt) + 33600);
+  const float convExit =
+      maxAbsDiff(swExit, hall, static_cast<size_t>(enterAt) + 33600,
+                 swExit.size());
+  std::cerr << "[springbed-glide] exit glideDiff(0.7s)=" << glideExit
+            << " convDiff(after 0.7s)=" << convExit << std::endl;
+  EXPECT_LT(glideExit, 0.05f)
+      << "the glide-out must stay bounded (no chop step)";
+  EXPECT_EQ(convExit, 0.0f)
+      << "after the exit glide snaps the output must be BIT-IDENTICAL to the "
+         "pure-hall render (a residual ring fails here)";
+}
+
+// M4 gate 4 -- NaN RECOVERY THROUGH THE BANK (the GatedPoisonRecoveryRings
+// FreshBurst analog): a non-finite host sample must not latch through the
+// bank's internal feedback ring (the per-line engine gate + clearSignalState
+// are the F1 law applied to the bank); a fresh burst after the poison must
+// ring through the bed audibly. STUB: a bank without the finite gate latches
+// NaN and the all-finite check fails.
+TEST(OceanReverbTest, SpringBedPoisonRecoveryRingsFreshBurst) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.mode = OceanReverb::kSpringBed;
+  d.setParams(p);
+  const int n = 48000 * 2;
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  OceanGateLcg lcg;
+  for (int i = 0; i < 1024; ++i)
+    in[static_cast<size_t>(i)] = 0.5f * lcg.next();
+  // Poison AFTER the wash + bed have arrived (first bed arrival is delayed
+  // by the bank line lengths, 701-1087 smp + the entry glide).
+  in[8000] = std::numeric_limits<float>::quiet_NaN();
+  in[8500] = std::numeric_limits<float>::infinity();
+  // Fresh live burst strictly after the poison.
+  for (int i = 10240; i < 15040; ++i)
+    in[static_cast<size_t>(i)] = 0.6f * lcg.next();
+  const std::vector<float> out = render(d, in);
+  for (float s : out)
+    EXPECT_TRUE(std::isfinite(s));
+  // Scenario sanity: the bed rings BEFORE the poison.
+  float prePoison = 0.0f;
+  for (int i = 10000; i < 11900; ++i)
+    prePoison = std::max(prePoison, std::abs(out[static_cast<size_t>(i)]));
+  EXPECT_GT(prePoison, 1e-3f)
+      << "scenario sanity: the wash+bed must ring pre-poison";
+  // STRICTLY post-poison, post-fresh-burst window: a latched bank reads ~0.
+  EXPECT_GT(peak(out, 16000), 1e-3f)
+      << "the bank must RECOVER after poison: the fresh burst must be audible "
+         "strictly post-poison (a latched ring fails here)";
+}
+
+// M4 gate 5 -- LIVENESS / BOUNDEDNESS / DETERMINISM / RESET at mode 4 (the
+// ShimmerModeLiveFiniteDeterministic pattern): mode-4 renders are
+// bit-identical across fresh engines (the bank law is closed-form -- golden
+// angle only, no Random stream), the wash+bed is audible, the engine stays
+// finite and bounded at the loop-cap worst case (the bank is OUTPUT-SIDE
+// ONLY, so the FDN's kMaxLoopGain cap law is untouched by construction),
+// reset() zeroes the bank state (a post-reset silence render is bit-exactly
+// zero -- a surviving bank ring fails here), and the LEVELS ARE PRINT-ONLY
+// (no in-engine trim: the house multi-mode rule puts the per-mode trim table
+// in the M6 wrapper, StudioCompLevelTest template).
+TEST(OceanReverbTest, SpringBedModeLiveFiniteDeterministic) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 192000);
+  const std::vector<float> r1 =
+      renderGatedMode(ps, OceanReverb::kSpringBed, in);
+  const std::vector<float> r2 =
+      renderGatedMode(ps, OceanReverb::kSpringBed, in);
+  EXPECT_EQ(r1, r2) << "mode-4 renders must be bit-identical across fresh "
+                       "engines (closed-form bank law)";
+  EXPECT_GT(peak(r1, 48000), 1e-3f) << "the wash+bed must be audible";
+
+  // Worst case at the loop cap: size=1, feedback=1 (capped 0.9995), damping=0.
+  {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params wp;
+    wp.mode = OceanReverb::kSpringBed;
+    wp.size = 1.0;
+    wp.feedback = 1.0;
+    wp.damping = 0.0;
+    d.setParams(wp);
+    const int n = 48000 * 10;
+    std::vector<float> hot(static_cast<size_t>(n), 0.0f);
+    OceanGateLcg lcg;
+    for (int i = 0; i < 4096; ++i)
+      hot[static_cast<size_t>(i)] = 0.9f * lcg.next();
+    const std::vector<float> out = render(d, hot);
+    float pk = 0.0f;
+    for (float s : out) {
+      EXPECT_TRUE(std::isfinite(s));
+      pk = std::max(pk, std::abs(s));
+    }
+    std::cerr << "[springbed-worstcase] 10 s peak=" << pk << std::endl;
+    EXPECT_LT(pk, 100.0f)
+        << "the output-side bank must stay bounded at the loop-cap worst case";
+  }
+
+  // reset() zeroes the bank: after a ring + reset, a silence render must be
+  // bit-exactly zero (every state register -- FDN lines, bank lines, blend
+  // level -- cleared; zero input x zero state = zero output).
+  {
+    OceanReverb d;
+    d.prepare(kFs);
+    d.setParams(gatedModeParams(ps, OceanReverb::kSpringBed));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    OceanGateLcg lcg;
+    for (int b = 0; b < 4; ++b) {  // 1 s of drive
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const float s = 0.5f * lcg.next();
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+    }
+    d.reset();
+    buf.clear();  // silence
+    d.process(buf);
+    float pk = 0.0f;
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < kBlock; ++i)
+        pk = std::max(pk, std::abs(buf.getSample(c, i)));
+    std::cerr << "[springbed-reset] post-reset silence peak=" << pk << std::endl;
+    EXPECT_EQ(pk, 0.0f)
+        << "reset() must zero the bank state (a surviving ring fails here)";
+  }
+
+  // LEVEL DISCIPLINE: print-only (M6 owns the per-mode trim table).
+  {
+    const std::vector<float> hallR =
+        renderGatedMode(ps, OceanReverb::kHall, in);
+    const float hallRms = rms(hallR, 48000, 48000);
+    const float bedRms = rms(r1, 48000, 48000);
+    std::cerr << "[springbed-level] early-tail rms hall=" << hallRms
+              << " springBed=" << bedRms << " delta="
+              << 20.0 * std::log10(std::max(bedRms, 1e-9f) /
+                                   std::max(hallRms, 1e-9f))
+              << " dB (print-only; the M6 wrapper table owns per-mode trim)"
+              << std::endl;
+  }
 }

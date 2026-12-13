@@ -24,6 +24,14 @@
  *   4. Stereo output    – bloom-weighted even/odd line panning (decorrelation)
  *                         followed by an M/S width reshape (spread).
  *
+ * Mode axis (Mode enum, 0..kNumModes-1): kSpringBed (mode 4) interleaves a
+ * LOCAL 3-line spring bank -- a SpringLine-recipe replication reduced to
+ * Ocean-local constants -- driven from the post-pan wet sum, its output
+ * blended back into the wet sum at a gliding level. The bank is OUTPUT-SIDE
+ * ONLY (it never feeds the FDN input), so the FDN loop-gain law is untouched
+ * and every non-bed mode hard-skips the bank entirely (level 0 at a fresh
+ * engine) -- the hall golden gate never sees a bank op.
+ *
  * Like the other model-less effects, process() replaces the dry in the buffer
  * with the WET reverb sum; the block's surrounding input-gain / EQ / Mix /
  * Out-Gain machinery blends wet against the dry copy it already made. "Wet
@@ -113,8 +121,9 @@ class OceanReverb {
     kTape = 1,     // wow/flutter spread + pre-feedback drive + HF ceiling (M1)
     kGated = 2,    // post-FDN gate state machine with a 1.3 s hold (M2)
     kShimmer = 3,  // octave-up fractional shift heads on 4 lines (M3)
+    kSpringBed = 4,  // local 3-line spring bank under the FDN wash (M4, hybrid)
   };
-  static constexpr int kNumModes = 4;
+  static constexpr int kNumModes = 5;
 
   // --- Pinned internal engine constants (not user-facing; drive the FDN's
   //     density and character without exposing 12 more knobs). ---
@@ -122,6 +131,12 @@ class OceanReverb {
   static constexpr int kTankStages = 8;     // per-line allpass tank stages
   static constexpr int kTapAmount = 8;      // input-diffusion taps per channel
   static constexpr double kMaxSizeScale = 4.0;  // `size` 0..1 -> base-delay scale 0.1..4
+  // M4 (kSpringBed, dossier §6.4): the local spring bank's shape. 3 lines,
+  // 12 allpass dispersion stages each -- the SpringLine recipe REDUCED to
+  // Ocean-local constants (route (a) local replication; see the SpringBedLine
+  // provenance comment below and the M4 constants in OceanReverb.cpp).
+  static constexpr int kSpringBedLines = 3;
+  static constexpr int kSpringBedApStages = 12;
 
   struct Params {
     double size = 0.5;        // 0..1 -> FDN base-delay scale (0.1..4x)
@@ -158,9 +173,9 @@ class OceanReverb {
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const { return 0; }
 
-  /** The mode's product name (the save/UI contract: Hall/Tape/Gated/Shimmer;
-      out-of-range indices clamp into the enum, the SpringReverb::modeName
-      idiom). */
+  /** The mode's product name (the save/UI contract: Hall/Tape/Gated/Shimmer/
+      Spring Bed; out-of-range indices clamp into the enum, the
+      SpringReverb::modeName idiom). */
   static const char* modeName(int mode);
 
   const Params& params() const { return params_; }
@@ -404,6 +419,124 @@ class OceanReverb {
     }
   };
 
+  // M4 (kSpringBed, dossier §6.4) -- the LOCAL spring bank line. PROVENANCE
+  // (route (a) local replication, the LushTank/ODenormals precedent --
+  // effects never cross-include each other's engine headers): the recipe is
+  // SpringReverb::SpringLine (SpringReverb.h:212 / SpringReverb.cpp:193)
+  // REDUCED to Ocean-local constants per dossier §6.4 -- modulated delay ->
+  // density comb -> allpass dispersion -> tanh soft-clip, with the line's own
+  // bounded internal feedback ring. Deliberately REDUCED (out of spec): no
+  // DC block, no splash/ting path, no multi-band damping, no level-dependent
+  // asymmetry (SpringLine character-pass extras), no glide (the bank's delay
+  // law is a fixed constant, not a dial). The density-comb coefficient
+  // replicates t3k::spring::kDensitySmearCoef = -0.6 (SpringTankMath.h:97) as
+  // a LOCAL constant; the tanh shaping 0.9f/1.111f reuses the hall law
+  // verbatim (the FDNLine::process expression). No SpringTankMath or
+  // SpringReverb include -- their bit-identity gates must not move.
+  struct SpringBedLine {
+    FDNDelayLine delay;
+    FDNDelayLine densityDelay;
+    std::array<Allpass, kSpringBedApStages> ap;
+    std::array<float, kSpringBedApStages> coeffs;  // per-stage coeff (prepare)
+
+    // Phase accumulator in DOUBLE (the FDNLine F9 pattern) + the golden-angle
+    // offset seeded by reset() (control state -- clearSignalState keeps it,
+    // like lfoPhase).
+    double lfoPhase = 0.0;
+    float lfoPhaseOffset = 0.0f;
+    float lastOut = 0.0f;
+
+    // Fixed law floats (filled in prepare -- the bank has no dials):
+    float lfoRateHz = 0.0f;
+    float lfoDepth = 0.0f;      // samples at the prepared rate (ms law, F3)
+    float baseDelay = 0.0f;
+    float densityDelaySmp = 0.0f;
+    float maxSafeDly = 0.0f;
+    float densityMaxSafe = 0.0f;
+
+    // Audit F7 bookkeeping (the FDNLine pattern): a same-rate, same-capacity
+    // re-prepare keeps the line contents.
+    bool prepared = false;
+    double preparedSampleRate = 0.0;
+    int preparedMaxDelay = 0;
+    int preparedMaxDensity = 0;
+
+    void prepare(double sampleRate, int maxDelay, int maxDensity) {
+      if (prepared && preparedSampleRate == sampleRate &&
+          preparedMaxDelay == maxDelay && preparedMaxDensity == maxDensity)
+        return;  // F7: same-rate re-prepare keeps the contents.
+      delay.setMaximumDelayInSamples(maxDelay);
+      delay.prepare(juce::dsp::ProcessSpec{sampleRate, 0u, 1u});
+      densityDelay.setMaximumDelayInSamples(maxDensity);
+      densityDelay.prepare(juce::dsp::ProcessSpec{sampleRate, 0u, 1u});
+      maxSafeDly = static_cast<float>(maxDelay - 64);
+      densityMaxSafe = static_cast<float>(maxDensity - 64);
+      prepared = true;
+      preparedSampleRate = sampleRate;
+      preparedMaxDelay = maxDelay;
+      preparedMaxDensity = maxDensity;
+      reset();
+    }
+
+    // The NaN-recovery law (audit F1 pattern): a non-finite drive is treated
+    // as silence HERE and the line's signal state clears, so poison can never
+    // latch through the bank's internal feedback ring.
+    void clearSignalState() {
+      delay.reset();
+      densityDelay.reset();
+      for (auto& a : ap) a.reset();
+      lastOut = 0.0f;
+    }
+
+    void reset() {
+      clearSignalState();
+      lfoPhase = lfoPhaseOffset;  // the golden-angle seed (filled in prepare)
+    }
+
+    // One bank line: LFO-modulated delay -> density comb -> 12 allpass
+    // dispersion stages -> tanh (hall's 0.9/1.111 shaping), with the line's
+    // output fed back into its own drive at kSpringBedLoopFb (passed by the
+    // caller -- the M1 drive-float pattern; the constant lives in the .cpp's
+    // law block). The tanh bounds the feedback register unconditionally, so
+    // the ring is bounded by construction (and OUTPUT-SIDE ONLY at the engine
+    // level -- the bank never feeds the FDN).
+    float process(float in, float loopFb, double sr) noexcept {
+      if (!std::isfinite(in)) {
+        clearSignalState();
+        return 0.0f;
+      }
+      lfoPhase += static_cast<double>(lfoRateHz) / sr;
+      lfoPhase -= std::floor(lfoPhase);
+      const float lfo =
+          t3k::fastwave::sinPhase(static_cast<float>(lfoPhase));
+      const float modDelay =
+          juce::jlimit(1.0f, maxSafeDly, baseDelay + lfo * lfoDepth);
+      const float inner = in + loopFb * lastOut;
+      delay.pushSample(0, inner);
+      float out = delay.popSample(0, modDelay);
+      // Density comb (the SpringLine modern-law shape, glide removed -- the
+      // bank's density is a fixed fraction of the line length):
+      // y = out + b*d; push(y); out = d - b*y.
+      const float d = delay.popSample(0, juce::jlimit(
+          1.0f, densityMaxSafe, densityDelaySmp));
+      const float y = out + kSpringBedDensityCoefLocal * d;
+      densityDelay.pushSample(0, y);
+      out = d - kSpringBedDensityCoefLocal * y;
+      for (int i = 0; i < kSpringBedApStages; ++i)
+        out = ap[static_cast<size_t>(i)].process(
+            out, juce::jmin(coeffs[static_cast<size_t>(i)], 0.949f));
+      // Hall's drive law verbatim (the FDNLine::process expression).
+      out = t3k::fastwave::tanhSat(out * 0.9f) * 1.111f;
+      lastOut = out;
+      return out;
+    }
+  };
+  // The density comb coefficient, mirrored as a class-private constant so the
+  // nested struct can use it (the canonical value is the .cpp law block's
+  // kSpringBedDensityCoef = t3k::spring::kDensitySmearCoef = -0.6; the two
+  // must stay equal -- the M4 gate pins the replicated law end to end).
+  static constexpr float kSpringBedDensityCoefLocal = -0.6f;
+
   // Per-line base delays (odd-ish, near-prime) so the FDN's comb modes do not
   // align. SPECIFIED AT 48 kHz (the house scaling law, audit F3) -- prepare()
   // pre-scales the working table by sampleRate/48000. Audit F12: trimmed from
@@ -466,6 +599,18 @@ class OceanReverb {
   float gateGain = 1.0f;         // smoothed gate multiplier (1 = open)
   float gateHold = 0.0f;         // hold countdown (samples); 0 = not held
   float gateHoldSamples = 0.0f;  // lround(kGateHoldSec * sampleRate_), prepare()
+
+  // M4 (kSpringBed, dossier §6.4): the local spring bank + its gliding blend
+  // level. The bank lines are prepared like the FDN lines (F7 same-rate skip);
+  // springBedTarget is the setParams cache (kSpringBedLevel in the mode, 0 in
+  // every other mode -- the SpringReverb tankTarget_ pattern); springBedLevel
+  // is the per-sample glide state (the tankLevel_ / M2 gateGain template, tau
+  // ~42 ms). At a fresh engine springBedLevel is 0.0f exactly and every
+  // non-bed mode hard-skips the whole bank block -- modes 0-3 carry ZERO bank
+  // arithmetic (the hall golden gate contract).
+  std::array<SpringBedLine, kSpringBedLines> springBed;
+  float springBedLevel = 0.0f;   // current blend level (glide state)
+  float springBedTarget = 0.0f;  // setParams target (0 outside kSpringBed)
 
   // Per-parameter targets, computed in setParams() (message thread) and read
   // by process() (audio thread). Audit F6 (documented, deliberately NOT

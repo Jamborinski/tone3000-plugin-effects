@@ -116,13 +116,69 @@ void fillSpreadFactors(float* out, int count) {
   for (int i = 0; i < count; ++i)
     out[i] = static_cast<float>(0.85 + 0.15 * std::sin(static_cast<double>(i) * kGoldenAngle));
 }
+
+// M4 (kSpringBed, dossier §6.4) law constants -- the LOCAL spring bank.
+// Route (a) LOCAL REPLICATION (the LushTank/ODenormals precedent): every
+// borrowed piece cites its SpringReverb/SpringTankMath source below; NO
+// SpringTankMath/SpringReverb include (their bit-identity gates must not
+// move). No sample-count constants here: the base delays are 48 kHz-domain
+// (prepare() pre-scales by rateScale, the house F3 law), the LFO depth is a
+// ms-domain constant, the glide tau is a TIME constant -- every rate enters
+// via the prepared sampleRate.
+constexpr std::array<int, OceanReverb::kSpringBedLines> kSpringBedDelays48k = {
+    701, 887, 1087};  // near-primes inside the dossier's ~700-1100 window
+// Per-line LFO (dossier §6.4: 0.3-0.9 Hz, golden-angle offsets, deterministic
+// closed form -- no Random stream, the determinism contract): the golden-angle
+// fan in the fillSpreadFactors family,
+//   rate_i     = 0.3 + 0.6 * frac((i+1) * kGoldenAngle)
+//   phase_i    = frac((i+1) * kGoldenAngle * 1.7 + 0.3)   (the M1 tape fan idiom)
+// filled in prepare() (rate_i measures {0.540, 0.780, 0.420} Hz).
+constexpr double kSpringBedLfoRateMinHz = 0.3;
+constexpr double kSpringBedLfoRateSpanHz = 0.6;
+// Modulation depth: 2.0 ms of tap travel (the SpringReverb kSpringLfoDepthCapMs
+// convention -- ms domain; the 48 kHz law enters via the prepared rate).
+constexpr double kSpringBedLfoDepthMs = 2.0;
+// Density comb (dossier §6.4): fraction 0.12 of the line length + the
+// replicated comb coefficient (t3k::spring::kDensitySmearCoef, SpringTankMath.h:97
+// -- replicated as OceanReverb::kSpringBedDensityCoefLocal, not included).
+constexpr double kSpringBedDensityFraction = 0.12;
+// (The canonical -0.6 lives in the header as OceanReverb::
+// kSpringBedDensityCoefLocal -- a private nested-struct constant the .cpp
+// anonymous namespace cannot name; the M4 gate pins the replicated law end to
+// end, and the two literals must stay equal.)
+// Dispersion (dossier §6.4): 12 allpass stages with the golden-angle spread
+// (the fillSpreadFactors law) on a fixed base: coeff_i = 0.6 *
+// (0.85 + 0.15*sin(i*kGoldenAngle)) -> [0.42, 0.60], stable without leaning
+// on the 0.949 use-site clamp.
+constexpr float kSpringBedApBase = 0.6f;
+// Internal loop gain -- the tank's ring. The dossier's spec lists no bank dial,
+// so the SpringLine feedback path is reduced to ONE fixed constant: 0.5. The
+// density comb's peak gain is 1/(1-0.6) = 2.5, and the tanh (hall's 0.9/1.111
+// law) bounds the feedback register at |1.111| unconditionally -- the ring is
+// bounded by construction. OUTPUT-SIDE ONLY (dossier §6.4 variant (ii), the
+// simplest unconditionally-stable placement, the SpringReverb splash-path
+// argument SpringReverb.cpp:66-70): the bank output feeds ONLY the wet sum,
+// never the FDN input -- the FDN loop-gain law (kMaxLoopGain 0.9995) is
+// untouched by construction, and the kSpringBedFb = 0.25 feed-into-diffMono
+// variant (i) is NOT implemented.
+constexpr float kSpringBedLoopFb = 0.5f;
+// Blend (dossier §6.4): the bed's wet-sum output trim, GLIDING like the
+// SpringReverb tankLevel_ / M2 gateGain templates -- per-sample morph tau
+// ~42 ms (a TIME constant; the coefficient is derived per block from sr),
+// state-clear-on-fade (the tankRunning_ pattern). The mode-exit snap epsilon
+// 1e-4 carries the M2 gateGain stick-band rationale (the float one-pole's
+// increment rounds below ulp before the target is reachable; the snap step is
+// <= 1e-4 * bed level -- click-free).
+constexpr float kSpringBedLevel = 0.35f;
+constexpr double kSpringBedGlideTauSec = 0.042;
 }  // namespace
 
 //==============================================================================
 // OceanReverb
 //==============================================================================
 const char* OceanReverb::modeName(int mode) {
-  static const char* const names[kNumModes] = {"Hall", "Tape", "Gated", "Shimmer"};
+  static const char* const names[kNumModes] = {"Hall", "Tape", "Gated",
+                                               "Shimmer", "Spring Bed"};
   return names[juce::jlimit(0, kNumModes - 1, mode)];
 }
 
@@ -246,6 +302,39 @@ void OceanReverb::prepare(double sampleRate) {
     gateGain = 1.0f;
     gateHold = 0.0f;
   }
+
+  // M4 (kSpringBed, dossier §6.4): prepare the local spring bank. The fixed
+  // law floats are filled EVERY prepare (deterministic, rate-dependent); the
+  // line prepare() calls below keep the contents on a same-rate re-prepare
+  // (F7) and reset on a full rebuild. A FULL rebuild also zeroes the blend
+  // level so a re-entry into kSpringBed starts fresh (the M2 gate-state
+  // precedent); a same-rate re-prepare keeps the running glide.
+  const int bedMaxDelay =
+      static_cast<int>(std::lround(1100.0 * rateScale)) + 128;
+  const int bedMaxDensity =
+      static_cast<int>(std::lround(kSpringBedDensityFraction * 1100.0 *
+                                   rateScale)) + 64;
+  for (int i = 0; i < kSpringBedLines; ++i) {
+    auto& bl = springBed[static_cast<size_t>(i)];
+    const double g = static_cast<double>(i + 1) * kGoldenAngle;
+    const double fr = g - std::floor(g);
+    const double ph = g * 1.7 + 0.3;
+    bl.lfoRateHz = static_cast<float>(
+        kSpringBedLfoRateMinHz + kSpringBedLfoRateSpanHz * fr);
+    bl.lfoPhaseOffset = static_cast<float>(ph - std::floor(ph));
+    bl.baseDelay = static_cast<float>(kSpringBedDelays48k[static_cast<size_t>(i)]) *
+                   static_cast<float>(rateScale);
+    bl.densityDelaySmp =
+        static_cast<float>(kSpringBedDensityFraction) * bl.baseDelay;
+    bl.lfoDepth = static_cast<float>(kSpringBedLfoDepthMs * sampleRate_ / 1000.0);
+    for (int s = 0; s < kSpringBedApStages; ++s)
+      bl.coeffs[static_cast<size_t>(s)] =
+          kSpringBedApBase * static_cast<float>(
+              0.85 + 0.15 * std::sin(static_cast<double>(s) * kGoldenAngle));
+    bl.prepare(sampleRate_, bedMaxDelay, bedMaxDensity);
+  }
+  if (!sameRateReprepare)
+    springBedLevel = 0.0f;
 }
 
 void OceanReverb::reset() {
@@ -264,6 +353,12 @@ void OceanReverb::reset() {
   gateGain = 1.0f;
   gateHold = 0.0f;
   gateHoldSamples = 0.0f;
+  // M4 (kSpringBed): the bank is signal state like the FDN lines -- reset()
+  // zeroes the lines AND the blend level (a re-entry into kSpringBed starts
+  // fresh). springBedTarget is a setParams cache (like the m* targets), not
+  // signal state -- it rides the next setParams.
+  for (auto& bl : springBed) bl.reset();
+  springBedLevel = 0.0f;
 }
 
 void OceanReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -359,6 +454,13 @@ void OceanReverb::setParams(const Params& p) {
           ? lpHzFromNormTop(params_.damping, kTapeHfCeilingHz)
           : lpHzFromNorm(params_.damping)));
   mHpCoeff = 1.0f - std::exp(-twoPiOverSr * static_cast<float>(hpHzFromNorm(params_.loCut)));
+
+  // M4 (kSpringBed, dossier §6.4): the bed's blend target -- kSpringBedLevel
+  // in the mode, 0 in every other mode (the SpringReverb tankTarget_ pattern).
+  // process() glides springBedLevel toward it (~42 ms tau) and hard-skips the
+  // whole bank block at level 0 outside the mode, so modes 0-3 carry ZERO
+  // bank arithmetic at a fresh engine (the hall golden gate contract).
+  springBedTarget = (modeLaw_ == kSpringBed) ? kSpringBedLevel : 0.0f;
 }
 
 void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
@@ -450,6 +552,20 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
   const float gateRampCoef =
       gateActive ? static_cast<float>(1.0 - std::exp(-1.0 / (kGateRampTauSec * sr))) : 0.0f;
 
+  // M4 (kSpringBed, dossier §6.4): the bank law's per-block selection. The
+  // bank runs in kSpringBed OR while the mode-exit glide still has level to
+  // walk home (springBedLevel > 0); once the glide snaps to 0 the per-sample
+  // block is skipped ENTIRELY (the M2 gateActive precedent -- not even a
+  // x0.0f multiply), so modes 0-3 carry ZERO bank arithmetic at a fresh
+  // engine (springBedLevel starts at 0.0f exactly -- the hall golden gate
+  // never sees a bank op) and carry only the (finite) glide-out after a
+  // kSpringBed visit.
+  const bool bedLaw = (modeLaw_ == kSpringBed);
+  const bool bedActive = bedLaw || springBedLevel > 0.0f;
+  const float bedMorphCoef = bedActive
+      ? static_cast<float>(1.0 - std::exp(-1.0 / (kSpringBedGlideTauSec * sr)))
+      : 0.0f;
+
   std::array<float, kNumLines> lineOuts;
   lineOuts.fill(0.0f);
 
@@ -536,6 +652,37 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
     }
     outL *= curWetNorm;
     outR *= curWetNorm;
+
+    // M4 (kSpringBed, dossier §6.4): the local spring bank -- driven from the
+    // POST-parity-pan wet sum (mid, the house mono-drive convention: the FDN
+    // collapses stereo drive to mid and the spring bank rides the same rule),
+    // its output blended back into the wet sum at the gliding level,
+    // PLACEMENT post-parity-pan/pre-gate per §6.4 (upstream of the M2 gate
+    // block: a gate would chop the bed with the wash it belongs to -- and the
+    // two laws never co-run at full level, kGated vs kSpringBed are mutually
+    // exclusive modes). OUTPUT-SIDE ONLY (variant (ii)): the bank never feeds
+    // the FDN input, so the FDN's trajectory -- and every mode 0-3 render --
+    // is bit-identical to the no-bank engine; the metallic color is entirely
+    // output-side and unconditionally stable (the SpringReverb splash-path
+    // argument, SpringReverb.cpp:66-70).
+    if (bedActive) {
+      springBedLevel += bedMorphCoef * (springBedTarget - springBedLevel);
+      const float bedDrive = (outL + outR) * 0.5f;
+      float bedOut = 0.0f;
+      for (auto& bl : springBed)
+        bedOut += bl.process(bedDrive, kSpringBedLoopFb, sr);
+      outL += springBedLevel * bedOut;
+      outR += springBedLevel * bedOut;
+      if (!bedLaw && springBedLevel < 1e-4f) {
+        // Mode-exit glide home (the M2 gateGain snap pattern, same stick-band
+        // rationale -- the snap step is <= 1e-4 * bed level, click-free):
+        // snap to exactly 0, clear the bank state so re-entry starts fresh
+        // (no resurrected ring), and every later sample skips the bank block
+        // (bedActive false -- springBedLevel == 0.0f exactly).
+        springBedLevel = 0.0f;
+        for (auto& bl : springBed) bl.clearSignalState();
+      }
+    }
 
     // M2 (kGated, dossier §3.2): the gate state machine -- POST-FDN, on the
     // WET sum only (the block's Mix machinery crossfades the untouched dry,
