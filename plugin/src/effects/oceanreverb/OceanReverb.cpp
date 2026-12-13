@@ -660,7 +660,13 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
     // PLACEMENT post-parity-pan/pre-gate per §6.4 (upstream of the M2 gate
     // block: a gate would chop the bed with the wash it belongs to -- and the
     // two laws never co-run at full level, kGated vs kSpringBed are mutually
-    // exclusive modes). OUTPUT-SIDE ONLY (variant (ii)): the bank never feeds
+    // exclusive modes). REVIEW FIX (M4 Finding 5): during a kSpringBed ->
+    // kGated switch the bed glides down (~0.35 s, the exit snap) WHILE the
+    // gate law is already active -- the bed is injected BEFORE the gate
+    // block, so the gliding bed gets gated too; that is musically fine (the
+    // gate chops the whole wet sum) and stability-neutral (the interaction
+    // is output-side only -- the bed never feeds the FDN, the gate never
+    // feeds anything). OUTPUT-SIDE ONLY (variant (ii)): the bank never feeds
     // the FDN input, so the FDN's trajectory -- and every mode 0-3 render --
     // is bit-identical to the no-bank engine; the metallic color is entirely
     // output-side and unconditionally stable (the SpringReverb splash-path

@@ -18,6 +18,9 @@
 // untouched.
 
 #include "OceanReverb.h"
+#include "SpringTankMath.h"  // TEST-SIDE ONLY (M4 Finding 4: the mirrored
+                             // density-coef static check); the house
+                             // no-cross-include rule targets ENGINE includes.
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -958,6 +961,17 @@ TEST(OceanReverbTest, HallModeIsBitIdenticalToPreModeAxisGolden) {
 
 // Mode-axis plumbing gates (M0): the engine clamps the stored mode into the
 // enum and the product names are the save/UI contract.
+// M4 review Finding 4 (test-side only -- the house no-cross-include rule
+// targets ENGINE includes): the density-comb coefficient replicated as
+// OceanReverb::kSpringBedDensityCoefLocal must stay EQUAL to the canonical
+// shared constant it mirrors (t3k::spring::kDensitySmearCoef,
+// SpringTankMath.h:97), so a future change of either side fails a gate
+// instead of silently diverging.
+TEST(OceanReverbTest, SpringBedDensityCoefMirrorMatchesSharedLaw) {
+  EXPECT_FLOAT_EQ(OceanReverb::kSpringBedDensityCoefLocal,
+                  static_cast<float>(t3k::spring::kDensitySmearCoef));
+}
+
 TEST(OceanReverbTest, ModeClampAndNames) {
   EXPECT_EQ(OceanReverb::kNumModes, 5);
   EXPECT_STREQ(OceanReverb::modeName(0), "Hall");
@@ -2146,9 +2160,10 @@ TEST(OceanReverbTest, GatedPoisonRecoveryRingsFreshBurst) {
 // OUTPUT-SIDE ONLY (dossier §6.4 variant (ii) -- it never feeds the FDN
 // input), and at a fresh engine every non-bed mode hard-skips the bank
 // (springBedLevel starts at 0.0f exactly), so modes 0-3 renders are
-// BIT-IDENTICAL to the pre-M4 engine. The digests below were recorded from
-// the PRE-M4 engine (HEAD 8b4e4689, timestamp-verified capture-before-edit,
-// 2026-12-12) with DspTests' exact flags: FNV-1a over each channel of the
+// BIT-IDENTICAL to the pre-M4 engine. The digests below were captured from
+// the 8b4e4689 engine via stash-and-print (the M4 wave's uncommitted edits
+// were stashed during capture), 2026-12-12, with DspTests' exact flags:
+// FNV-1a over each channel of the
 // 2 s gate render (runOceanGateRender) at the four golden knob sets, modes
 // 0-3. Set C is mono by construction (spread 0 + bloom 0), so its L/R
 // digests are equal. NEVER re-cut these digests to make a divergence pass --
@@ -2241,8 +2256,10 @@ TEST(OceanReverbTest, SpringBedBankIsAudibleUnderWash) {
   std::cerr << "[springbed-audible] bedRms=" << bedRms << " hallRms=" << hallRms
             << " bed/hall=" << ratioDb << " dB" << std::endl;
   // Floor: the bed must sit within -12 dB of the wash in this window
-  // (measured ~-5 dB at the time of writing; a silent/stubbed bank measures
-  // -inf dB and fails both floors).
+  // (measured -2.37 dB after the Finding-1 comb-fidelity fix, 2026-12-12 --
+  // the resonant density comb is LOUDER than the feedforward smear that
+  // shipped pre-fix at -4.80 dB; a silent/stubbed bank measures -inf dB and
+  // fails both floors).
   EXPECT_GT(ratioDb, -12.0)
       << "the spring bed must be audible under the wash (stub bed measures "
          "-inf dB)";
@@ -2332,9 +2349,10 @@ TEST(OceanReverbTest, SpringBedGlidesOnModeEnterExit) {
                  swEnter.size());
   std::cerr << "[springbed-glide] enter rampDiff(50ms)=" << rampDiff
             << " convDiff(after 0.7s)=" << convEnter << std::endl;
-  // Floor 1e-5: measured 1.08e-4 at the time of writing; a step-blend (no
-  // glide) measures EXACTLY 0 (the output would equal the pure bed render
-  // from the first sample) and fails.
+  // Floor 1e-5: measured 1.21e-4 after the Finding-1 comb-fidelity fix,
+  // 2026-12-12 (1.08e-4 pre-fix); a step-blend (no glide) measures EXACTLY 0
+  // (the output would equal the pure bed render from the first sample) and
+  // fails.
   EXPECT_GT(rampDiff, 1e-5f)
       << "the bed must FADE IN (a step-blend measures rampDiff exactly 0 vs "
          "the pure bed render)";

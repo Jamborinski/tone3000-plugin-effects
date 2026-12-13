@@ -137,6 +137,12 @@ class OceanReverb {
   // provenance comment below and the M4 constants in OceanReverb.cpp).
   static constexpr int kSpringBedLines = 3;
   static constexpr int kSpringBedApStages = 12;
+  // The density-comb coefficient, MIRRORED as a public pinned constant so the
+  // M4 Finding 4 test-side static check can name it (the canonical value is
+  // the .cpp law block's kSpringBedDensityCoef = t3k::spring::
+  // kDensitySmearCoef, SpringTankMath.h:97; the two must stay equal --
+  // OceanReverbTest.SpringBedDensityCoefMirrorMatchesSharedLaw pins it).
+  static constexpr float kSpringBedDensityCoefLocal = -0.6f;
 
   struct Params {
     double size = 0.5;        // 0..1 -> FDN base-delay scale (0.1..4x)
@@ -516,8 +522,12 @@ class OceanReverb {
       float out = delay.popSample(0, modDelay);
       // Density comb (the SpringLine modern-law shape, glide removed -- the
       // bank's density is a fixed fraction of the line length):
-      // y = out + b*d; push(y); out = d - b*y.
-      const float d = delay.popSample(0, juce::jlimit(
+      // y = out + b*d; push(y); out = d - b*y. REVIEW FIX (M4 Finding 1):
+      // the tap reads densityDelay ITSELF -- the resonant feedback comb of
+      // SpringReverb.cpp:241-259 (SpringLine), not a second tap of the main
+      // delay line (which shipped as a feedforward 2-tap smear with dead
+      // densityDelay state; the reviewer-approved fidelity fix, 2026-12-12).
+      const float d = densityDelay.popSample(0, juce::jlimit(
           1.0f, densityMaxSafe, densityDelaySmp));
       const float y = out + kSpringBedDensityCoefLocal * d;
       densityDelay.pushSample(0, y);
@@ -531,12 +541,6 @@ class OceanReverb {
       return out;
     }
   };
-  // The density comb coefficient, mirrored as a class-private constant so the
-  // nested struct can use it (the canonical value is the .cpp law block's
-  // kSpringBedDensityCoef = t3k::spring::kDensitySmearCoef = -0.6; the two
-  // must stay equal -- the M4 gate pins the replicated law end to end).
-  static constexpr float kSpringBedDensityCoefLocal = -0.6f;
-
   // Per-line base delays (odd-ish, near-prime) so the FDN's comb modes do not
   // align. SPECIFIED AT 48 kHz (the house scaling law, audit F3) -- prepare()
   // pre-scales the working table by sampleRate/48000. Audit F12: trimmed from
