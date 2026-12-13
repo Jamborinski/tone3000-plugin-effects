@@ -6,7 +6,7 @@ tags: [reverb, oceanreverb, dsp, fdn, modes, character-pass]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T22:35:42.169Z
+    at: 2026-12-13T04:58:33.180Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -16,22 +16,12 @@ sources:
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-fd29254520bef2ca5ddb33d0
     resource: repo://plugin/src/ProcessorChain.cpp
-  - id: openwiki-source-188eb58cae406426dba902dc
-    resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-d806f0d9a2546c7efd4d27ac
     resource: repo://plugin/ui/views/gallery/EffectParams.cpp
-  - id: openwiki-source-7fb62e48416333f990bd3d93
-    resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
-  - id: openwiki-source-20c83d572d97ba03f654862b
-    resource: repo://plugin/ui/model/ChainState.cpp
-  - id: openwiki-source-efd73ee147f5a6f156bd8ffe
-    resource: repo://plugin/include/effects/spring/SpringTankMath.h
-  - id: openwiki-source-a301af578b480472c83fab60
-    resource: repo://plugin/src/effects/springreverb/SpringReverb.cpp
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
@@ -42,7 +32,7 @@ sources:
     resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
-generated: { by: "pi", at: "2026-12-12T22:35:42.169Z" }
+generated: { by: "pi", at: "2026-12-13T04:58:33.180Z" }
 ---
 
 # Ocean Reverb
@@ -530,11 +520,16 @@ RMS comparisons meaningless (M4-reviewer rule). Post-trim parity: **every
 mode within 0.06 dB of hall** (gate ±0.5 dB, `ModesLevelParityAfterTrim`);
 `ModeTrimTablePinned` fails on editing a value without re-measuring. The
 trim **glide** is click-smoothed by design (the 50 ms
-`LinearSmoothedValue`); the glide gate is being re-pinned to the
-hall→SpringBed pair in the closeout follow-up — the original gate's spike
-arithmetic was computed against the provisional −11.94 tank trim, and
-with the shipped −0.05 a hard step passes under its threshold, so at the
-re-pin it no longer discriminates (queued fix, M6a-review honesty flag).
+`LinearSmoothedValue`), and the glide gate **discriminates as of
+`db53359b`**: re-pinned to the hall→SpringBed pair (the largest |Δtrim| in
+the table) after the M6a-review honesty flag — the original gate's spike
+arithmetic had been computed against the provisional −11.94 tank trim, so
+with the shipped −0.05 a hard step passed under its threshold. Measured
+discrimination proof: glide maxDeriv **8.99136e-05** (~111× under the 1e-2
+threshold) vs simulated hard step **0.13443** (13.4× over → caught). The
+worst glide sample is the ramp's final snap-to-target sample, where
+float32 accumulation drift (~6.8e-5 gain) is absorbed in one step —
+stated honestly rather than the idealized 5.6e-5.
 
 ## Factory presets (six, one per mode)
 
@@ -653,7 +648,7 @@ the caps are KEPT: `kOceanReverbCeilingUs = 250` /
 are registered in the **BENCHMARK_TESTS** tier of `script/test-dsp.sh`
 (:120-125).
 
-Test contract (as of aa27bfcd): **59 TESTs** in
+Test contract (as of db53359b): **59 TESTs** in
 `test/src/ocean_reverb_effect_tests.cpp` (all `OceanReverbTest`) — the
 20 treatment-era law tests (unchanged at mode 0), the hall golden gate +
 `ModeClampAndNames`, the density-coef mirror check, 5 Tape + 7 Gated (+1

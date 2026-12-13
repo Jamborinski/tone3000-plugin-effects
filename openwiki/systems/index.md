@@ -11,7 +11,7 @@
 - [IR convolution & model loading](ir-convolution.md)
 - [June Chorus](june-chorus.md)
 - [NAM engine & amp tone](nam-amp-tone.md)
-- [Ocean Reverb System](ocean-reverb.md) - The EffectKind::OceanReverb block: the 16-line orthonormal Sylvester-Hadamard FDN, the audit-wave house laws (48 kHz scaling, loop-gain cap, M/S width landmark, bloom decorrelation, NaN recovery, same-rate re-prepare, baseDelay write law), the bed-measured squared damping law, the Deep Blue 40 character-probe provenance, the no-modes/presets UI contract, and the CPU/test contracts.
+- [Ocean Reverb System](ocean-reverb.md) - The EffectKind::OceanReverb block: the SIX-mode axis (kHall..kTankBed, frozen never-renumbered contract), the 16-line orthonormal Sylvester-Hadamard FDN core and the audit-wave house laws (48 kHz scaling, loop-gain cap, M/S width landmark, bloom decorrelation, NaN recovery, same-rate re-prepare, baseDelay write law, squared damping law), the per-mode laws (Tape detune/drive/HF ceiling, Gated tail-termination state machine, Shimmer true-octave shift heads, SpringBed local spring bank, TankBed local stereo tank), the digest-isolation discipline, the wrapper-side per-mode trim table, the six factory presets, the Deep Blue 40 provenance, and the CPU/test contracts.
 - [Presets & persistence](presets-persistence.md)
 - [Rack Delay](rack-delay.md)
 - [Rack Reverb — 21-mode algorithmic reverb engine](rack-reverb.md) - The EffectKind::RackReverb system: wrapper level law (kModeInputScale/kModeGain/postGainBound), the global Early knob law, the vendored wet-reverb core (comb/tank/early stages, per-channel stereo field), freeze latch, sample-rate paths, CPU guards, and the wetness-restoration invariants for modes 0/2/4/16.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1384173b0809431eac64bd349295245ed67415eb9a9f676bd897d8e21f20355c",
+  "pageVersion": "sha256:218f9986ed8dc02aed3c8cadaaaaf7eb4a124ca9edbc6e418c02e9224eb830f6",
   "claims": [
     {
       "id": "claim_829945d585c547d683fd5ee4e72297e5",
@@ -31,7 +31,7 @@
       "statement": "RetroReverb runs native 48 kHz integer engines but prepare(double sampleRate, int maxBlockFrames) accepts chain rates 48 kHz × {1,2,4,8}: at ×2/×4/×8 each buffer round-trips through the house ChainOversampler base-rate island (decimate → native engine → interpolate) with island capacity = base block × factor; chain rates outside that set stay dry passthrough with a DBG log (the pre-2026-12-09 silent disable was bug B1). Pinned by OversamplingIslandWetTail and OversamplingChainMatchesBaseRate.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp#L828-L833",
+          "resource": "repo://plugin/src/Processor.cpp#L837-L842",
           "version": "repo-lines-v1:sha256:bd739b1fdc194bd5559804400ac4c50e7129ce811334b302b72010c67081b332:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBkODM3NjU2NjViYmUyM2YwNzJhZTllMjMzYjI3YTQzNjQ5ODZjY2NjYjA1ZThkNTZmNjMwODM4NTdmMGJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI5ZWMyNzExMTgyZWFkMDBhZTUxZDIyODQ1MjZjYzM2YzJlYWEzMjgwMDZiYTk2YjM3YTkxYmJhMTg2ZmNlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQ1MDY2N2UwYWJlMTc0ODA3NjA3MGMyZGFhNTcxNTYyNjg3NTI3MjUxNWE3ZWU3MzlkZGE5OTcxMWEwMWEzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1YTAzMDk1MjI3NTdkYTE4OTllMjllYjIxOTc5MTM5ZmNiOGM2NGZiNGZmODUzNDgxYjZmMTkwMTFjNmUzOCJ9"
         },
         {
@@ -91,7 +91,7 @@
           "version": "repo-lines-v1:sha256:c74cfc0bba03bd04b59abc274fcd631b46c0c81d7f8882747d767382c0bbef25:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTYwMDkxOGQ5NmM0ZThkNzhlYTk3NmFlNDAzMThlMmZjODIxNTIwODIxZmIxYzIyMjU1NTliNDhjZmQ1Njg5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJhOTNiMWEwNWI5MzFjNTZiMDJmMDM5N2I0Nzk5MmJkZGVkMjA1ZWU5NTFmOTZiYTZiNjI3Mzc5OTE5NDhkMyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L827-L828",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L828-L829",
           "version": "repo-lines-v1:sha256:d1002c94ea084c13fa3a3f8d8bdd17cdb0101378ef461c2e70fbf5a6f8586cd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3ZmEzNjFjMDA5NDk1NjUwZTI5M2ZhZmRiYzUzMWM5MTlmZjM0MDBjYzAzNjUwZjZhOTlmNmU4MTNmZTk0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4ZWJlY2Q0MDg2NDUwN2I2ZDdiNGNiNzY4YmQ3MGUwYWI5ZTc3ODk5MjIwZmNjYTVjNzdkNjZmNTE4ZDZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRkNzU4ZWM1MGI4N2I3NzgzZmZlMzZlYTA3NmE0ZTdkMjcyOTBiMGQxNTAyM2M4ZDU0YWYzNmRjYTIxOTlmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0MzA3ZGZjMTdiNzk0ZmI3MmNkZjA4ZDY0MzViNjQyNWM5MGY2MTc5NzM5OGE1NjM2MjY1N2MzMWM3YjdkNiJ9"
         },
         {
@@ -127,6 +127,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T22:35:42.169Z"
+    "at": "2026-12-13T04:58:33.180Z"
   }
 }

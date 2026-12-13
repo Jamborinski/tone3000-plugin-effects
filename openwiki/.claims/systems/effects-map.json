@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f035c710519dcdc2d32e80a08c57e9d250648c6d393ed6d1d6b59c91bbbc56b3",
+  "pageVersion": "sha256:ca1ddeb8f29c1837eb62bd304818779dc3d053612e5cab2b30f2238724542d7a",
   "claims": [
     {
       "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:619f8ef6f110f205ca7ca1d443b4d7eaebdf090d9f8ec268421ffab592ba8721"
+          "version": "repo-file-v1:sha256:8488937ccfa5ad56256c129f2e51c0346ea648faabb98b188840bd979e0406c6"
         },
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
@@ -50,19 +50,23 @@
     },
     {
       "id": "claim_4447e13a3533438bb42e074ef0217bf2",
-      "statement": "Reverb family: StudioReverb (studioreverb/) and RackReverb (rackreverb/) map to their own pages; Reverb and RetroReverb (reverb/, retroreverb/) map to the reverb-families page; SpringReverb (springreverb/) maps to its own dedicated page (spring-reverb.md — the 4-mode selector, Classic 964db018 bit-identity gate, Tape real-tank window, and Lush tank, added 2026-12-12); OceanReverb (oceanreverb/) is promoted to its own dedicated page (ocean-reverb.md — the 16-line Hadamard FDN laws, added 2026-12-12); Convolution (conv/) maps to ir-convolution.",
+      "statement": "Reverb family: StudioReverb (studioreverb/) and RackReverb (rackreverb/) map to their own pages; Reverb and RetroReverb (reverb/, retroreverb/) map to the reverb-families page; SpringReverb (springreverb/) maps to its own dedicated page (spring-reverb.md — the 4-mode selector, Classic 964db018 bit-identity gate, Tape real-tank window, and Lush tank, added 2026-12-12); OceanReverb (oceanreverb/) is promoted to its own dedicated page (ocean-reverb.md — the 16-line Hadamard FDN with a six-mode axis: Hall/Tape/Gated/Shimmer/SpringBed/TankBed, per-mode engine laws, wrapper-side per-mode level trim, and six factory presets, added 2026-12-12); Convolution (conv/) maps to ir-convolution.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:619f8ef6f110f205ca7ca1d443b4d7eaebdf090d9f8ec268421ffab592ba8721"
+          "version": "repo-file-v1:sha256:8488937ccfa5ad56256c129f2e51c0346ea648faabb98b188840bd979e0406c6"
         },
         {
           "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h",
-          "version": "repo-file-v1:sha256:5df671503565c757a23def27a7c8860a71e73a11b99014d8c9ae5e583909fa8e"
+          "version": "repo-file-v1:sha256:004851ab09c51da6cbd1d800781d574ad6282fc92acd36b1ab273c3c68fa0f7e"
         },
         {
           "resource": "repo://plugin/include/effects/springreverb/SpringReverb.h",
           "version": "repo-file-v1:sha256:08f47bea84821a6672ff419e6d1ca73db263c04afe13e2ed9b0159da46f71d4a"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:aa5f18fd125ce2a5f244c5689ab4565d612aa60746beeaf51a5a528db00d5001"
         }
       ]
     },
@@ -76,7 +80,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:377dbc030825c5023d7a6585e15ae0bf40dbfe6de3b99e6e6e6f94a892c8898c"
+          "version": "repo-file-v1:sha256:aa5f18fd125ce2a5f244c5689ab4565d612aa60746beeaf51a5a528db00d5001"
         }
       ]
     },
@@ -86,7 +90,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:619f8ef6f110f205ca7ca1d443b4d7eaebdf090d9f8ec268421ffab592ba8721"
+          "version": "repo-file-v1:sha256:8488937ccfa5ad56256c129f2e51c0346ea648faabb98b188840bd979e0406c6"
         },
         {
           "resource": "repo://plugin/include/effects/imperator/Imperator.h",
@@ -104,11 +108,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:6f8a8177479999e80dbd7f4e013207089ef547fac1263fb513727f5d08bb3982"
+          "version": "repo-file-v1:sha256:ab2b660672fd4ba3155a1c627a463126e5157918b2206ee7a63113d073d2e49a"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:377dbc030825c5023d7a6585e15ae0bf40dbfe6de3b99e6e6e6f94a892c8898c"
+          "version": "repo-file-v1:sha256:aa5f18fd125ce2a5f244c5689ab4565d612aa60746beeaf51a5a528db00d5001"
         }
       ]
     },
@@ -129,6 +133,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T22:35:42.169Z"
+    "at": "2026-12-13T04:58:33.180Z"
   }
 }
