@@ -1321,8 +1321,17 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.oceanReverbMode = m;
       }
     };
-    modeCombo_.setHelpText(
-        "Ocean Reverb mode (Hall / Tape / Gated / Shimmer / Surf / Swell)");
+    {
+      // Build the name list from the single modeName() table (no second
+      // hardcoded copy to drift on a rename).
+      juce::String names;
+      for (int m = 0; m < OceanReverb::kNumModes; ++m) {
+        if (m > 0)
+          names += " / ";
+        names += OceanReverb::modeName(m);
+      }
+      modeCombo_.setHelpText("Ocean Reverb mode (" + names + ")");
+    }
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {

@@ -726,8 +726,9 @@ TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
       // Gated: a big body before the G1 gate terminates it (-30.5 dBFS
       // threshold, 0.25 s hold).
       {"Gated Sea",     2, 0.65, 0.75, 0.35, 0.12, 0.65, 0.55, 0.55, 0.12, 0.80, 0.60},
-      // Shimmer: MID/HIGH size pins the wrap-granularity law (small Size
-      // -> buzzy wrap artifacts every W/2 samples); bright + live mod.
+      // Shimmer: MID/HIGH size pins the wash-body guidance (M3c: the
+      // granular ramp is buffer-scale/Size-invariant -- Size shapes the
+      // wash path only, OceanReverb.h SIZE KNOB note); bright + live mod.
       {"Shimmer Drift", 3, 0.62, 0.68, 0.28, 0.10, 0.60, 0.50, 0.65, 0.10, 0.70, 0.75},
       // Surf (mode 4): feedback high enough to keep the bank alive.
       {"Spring Tide",   4, 0.58, 0.70, 0.45, 0.14, 0.62, 0.52, 0.40, 0.15, 0.60, 0.50},

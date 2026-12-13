@@ -670,7 +670,7 @@ class OceanReverb {
   // asymmetry (SpringLine character-pass extras), no glide (the bank's delay
   // law is a fixed constant, not a dial). Character-fix wave commit 3:
   // (1) the density-comb coefficient is a PER-LINE golden-angle fan
-  // (b_i = -0.4 - 0.2*frac(i*kGoldenAngle), SpringBedLine::densityCoef) --
+  // (b_i = -0.30 - 0.15*frac(i*kGoldenAngle), SpringBedLine::densityCoef) --
   // a DELIBERATE divergence from the replicated t3k::spring::kDensitySmearCoef
   // = -0.6 law (SpringTankMath.h:97); the mirror constant + gate were retired
   // with this change (the mirror protected SpringReverb's bit-identity, which

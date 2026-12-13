@@ -967,7 +967,7 @@ TEST(OceanReverbTest, HallModeIsBitIdenticalToPreModeAxisGolden) {
 // SpringBedDensityCoefMirrorMatchesSharedLaw pinned
 // OceanReverb::kSpringBedDensityCoefLocal == t3k::spring::kDensitySmearCoef
 // (SpringTankMath.h:97 = -0.6). The spring bed's density comb now uses a
-// PER-LINE golden-angle fan b_i = -0.4 - 0.2*frac(i*kGoldenAngle) and the
+// PER-LINE golden-angle fan b_i = -0.30 - 0.15*frac(i*kGoldenAngle) and the
 // mirror constant is gone -- a DELIBERATE divergence from the shared law,
 // not a silent deletion: the mirror existed to protect SpringReverb's
 // bit-identity against a drifting local copy, but the Ocean spring bed is
@@ -1852,7 +1852,8 @@ TEST(OceanReverbTest, GatedModeLiveFiniteDeterministic) {
 // LFO pair (mode 1) and G1 re-pins the gate to an audible threshold/hold
 // (mode 2). Per the digest re-cut protocol the task sanctions, the mode-1
 // and mode-2 entries below are re-recorded as the NEW baseline for those
-// two modes; modes 0/3/4 are untouched (they still match), the hall golden
+// two modes; modes 0/3/4 have no rows in THIS table (their goldens live in
+// the bed tables and are untouched), the hall golden
 // (kHallGoldens) is NEVER re-cut, and the never-re-cut law protects mode 0
 // and unaffected-mode isolation -- not the character being fixed. Set C
 // mode 2 now has L != R: post-G1 the gate actually closes, and when the
@@ -2219,7 +2220,7 @@ TEST(OceanReverbTest, ShimmerModeLiveFiniteDeterministic) {
     // shimmer 0.0581 (-1.5 dB) at defaults -- close enough that NO engine
     // trim is warranted; the house multi-mode rule puts any per-mode level
     // table in the M4 wrapper (post-engine, smoothed), engine DSP untouched.
-    // (The SUSTAINED house-protocol record + the provisional trim re-pin
+    // (The SUSTAINED house-protocol record + the FINAL trim pin
     // live in ModesLevelParityAfterTrim / ChainBlock.h.)
   }
 }
@@ -3010,7 +3011,7 @@ TEST(OceanReverbTest, TankBedPoisonRecoveryRingsFreshBurst) {
 // BOUNDED and its tail DECAYS at the loop-cap worst case (the tank is
 // OUTPUT-SIDE ONLY -- the FDN's kMaxLoopGain cap law is untouched by
 // construction, and the tank's own loop is bounded by the orthogonal
-// Hadamard + loop gain 0.72 < 1), reset() zeroes the tank state, and the
+// Hadamard + loop gain 0.60 < 1), reset() zeroes the tank state, and the
 // LEVELS ARE PRINT-ONLY (no in-engine trim: the house multi-mode rule puts
 // the per-mode trim table in the M6 wrapper, StudioCompLevelTest template).
 TEST(OceanReverbTest, TankBedModeLiveFiniteDeterministic) {
@@ -3037,7 +3038,7 @@ TEST(OceanReverbTest, TankBedModeLiveFiniteDeterministic) {
   // tank for the whole 10 s window -- the bed layer tracks that slow tail
   // (measured -5.3 dB over [1,2] s -> [5,6] s), not the tank's own ~16 dB/s
   // loop decay. The growth guard is what this config can prove: the bed
-  // layer's late rms must stay BELOW its early rms (a loop gain 0.72 < 1
+  // layer's late rms must stay BELOW its early rms (a loop gain 0.60 < 1
   // with the energy-preserving orthogonal Hadamard cannot amplify its
   // drive); the loop-gain law itself is pinned by the engine constants.
   {
@@ -3441,10 +3442,12 @@ constexpr double kBedEchoContrastCapDb = 16.0;
 //   BX15 springs (3 IRs, full)  14.93 / 12.92 / 15.20  (tail 14.41/11.98/14.57)
 //   Deep Blue   (2 IRs, full)    5.25 /  3.85
 //   pre-fix beds               spring 12.43 / tank 10.14
-//   post-fix beds              spring 11.28 / tank 11.36  (this gate)
+//   post-fix beds              spring 11.28 / tank 14.71  (this gate)
 // The cap = max BX15 reading (15.20) + 0.3 margin: "the bed must be no
-// ripple-ier than the worst REAL spring". The post-fix beds sit ~4 dB under
-// it -- spectrally denser than any BX15 capture. HONEST LIMITATION (commit
+// ripple-ier than the worst REAL spring". The final commit-3 tank re-tune
+// measures 14.71 -- 0.79 dB under the cap (and <= the BX15 worst 15.20;
+// the renders are deterministic, so the margin is a real pin, not noise);
+// the spring sits ~4.2 dB under. HONEST LIMITATION (commit
 // body carries it too): the 1/3-oct smoothing blinds this estimator to the
 // pre-fix defects' narrow structure (pre-fix spring 12.43 also passes 15.5;
 // pre-fix RAW readings were spring 33.1 / tank 26.0), and the pre-fix tank
@@ -4409,9 +4412,10 @@ TEST(OceanReverbTest, ShimmerLadderInversionGate) {
 // pre-decoupling). LEVEL RECORD (SUPERSEDED, supervisor 2026-12-13): the
 // RMS(S) print is 0.079 = -0.54 dB vs the pre-wave 0.0846 -- the frozen
 // "-3.1 dB / 0.0590" record was measured at the retracted driveIn 0.75 and
-// the 0.9 loop-law restoration recovered the level; the PROVISIONAL trim
-// re-pin (kOceanModeTrimDb[kShimmer] 0.20 -> 0.74, measured delta -0.54 dB)
-// lands in THIS commit and commit 3 re-pins the hybrid entries.
+// the 0.9 loop-law restoration recovered the level; the FINAL trim pin
+// (kOceanModeTrimDb[kShimmer] = +0.74, measured delta -0.54 dB) landed in
+// THIS commit and the commit-4 authoritative pass confirmed every entry
+// (hybrids included) to 0.01 dB -- ChainBlock.h + ModeTrimTablePinned.
 // STUB (revert): S == H -> max|S-H| 0 -> FAILS.
 TEST(OceanReverbTest, ShimmerAudibleDifferentiationVsHall) {
   const std::vector<float> pl = oceanAdditivePluck(7 * 48000, 220.0);
@@ -4430,7 +4434,7 @@ TEST(OceanReverbTest, ShimmerAudibleDifferentiationVsHall) {
   std::cerr << std::fixed << std::setprecision(3)
             << "[shimmer-diff] peak(S) " << pkS << " max|S-H| " << mxD << " ("
             << (mxD / std::max(pkS, 1e-12)) << "x peak, floor 0.2x) | RMS(S) "
-            << rmsS << " (provisional trim record; pre-wave 0.0846)"
+            << rmsS << " (final trim record; pre-wave 0.0846)"
             << std::endl;
   EXPECT_GE(mxD, 0.2 * pkS)
       << "shimmer must be audibly distinct from hall (measured 0.699x peak)";

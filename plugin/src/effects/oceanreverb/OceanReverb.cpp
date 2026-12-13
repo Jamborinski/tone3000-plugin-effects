@@ -296,7 +296,8 @@ void fillSpreadFactors(float* out, int count) {
 // fan in the fillSpreadFactors family,
 //   rate_i     = 0.3 + 0.6 * frac((i+1) * kGoldenAngle)
 //   phase_i    = frac((i+1) * kGoldenAngle * 1.7 + 0.3)   (the M1 tape fan idiom)
-// filled in prepare() (rate_i measures {0.540, 0.780, 0.420} Hz).
+// filled in prepare() (rate_i measures {0.540, 0.780, 0.420, 0.660, 0.900}
+// Hz for the 5-line bank).
 constexpr double kSpringBedLfoRateMinHz = 0.3;
 constexpr double kSpringBedLfoRateSpanHz = 0.6;
 // Modulation depth: 2.0 ms of tap travel (the SpringReverb kSpringLfoDepthCapMs
@@ -305,8 +306,8 @@ constexpr double kSpringBedLfoDepthMs = 2.0;
 // Density comb (dossier §6.4): fraction 0.12 of the line length + the
 // comb coefficient. Character-fix wave commit 3: the coefficient DIVERGES
 // from the shared t3k::spring::kDensitySmearCoef = -0.6 law (SpringTankMath.h:97)
-// to a PER-LINE golden-angle fan b_i = -0.4 - 0.2*frac(i*kGoldenAngle) in
-// [-0.6, -0.4] (filled per line in OceanReverb::prepare as
+// to a PER-LINE golden-angle fan b_i = -0.30 - 0.15*frac(i*kGoldenAngle) in
+// [-0.45, -0.30] (filled per line in OceanReverb::prepare as
 // SpringBedLine::densityCoef). The old kSpringBedDensityCoefLocal mirror
 // constant + its gate were RETIRED with this change: the mirror protected
 // SpringReverb's bit-identity, which this output-side bed never touches
@@ -506,10 +507,10 @@ void OceanReverb::OceanTank::prepare(double sampleRate) {
   for (int i = 0; i < kLines; ++i) {
     auto& line = lines[static_cast<size_t>(i)];
     // Character-fix wave commit 3 (gate-law adjustment): the capacity is
-    // base + 512 samples (was + 16) to carry the LFO fan's depth (6 ms =
-    // 288 samples at 48 kHz, + guard) over the explicit base. The READ LAW
-    // changes
-    // from the fixed-tap pop to an explicit base-delay pop: the pre-fix
+    // base + 512 samples (was + 16) to carry the LFO fan's depth (shipped
+    // 3 ms = 144 samples at 48 kHz, + guard) over the explicit base; the
+    // +512 was sized against the measured-but-not-taken 6 ms (288-sample)
+    // candidate. The READ LAW changes from the fixed-tap pop to an explicit base-delay pop: the pre-fix
     // one-arg popSample rode the ring-buffer wrap (effective delay =
     // buffer length = base + 18 samples); the explicit base keeps the
     // nominal line length (the 48 kHz law F3) -- a -0.375 ms shift per
@@ -1337,7 +1338,7 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
     // feeds the FDN input, so the FDN trajectory -- and every mode 0-4
     // render -- is bit-identical to the no-tank engine, and the tank's own
     // loop is unconditionally stable (orthogonal Hadamard + loop gain
-    // 0.72 < 1).
+    // 0.60 < 1).
     if (tankActive) {
       tankBedLevel += tankMorphCoef * (tankBedTarget - tankBedLevel);
       float tkL = 0.0f, tkR = 0.0f;
