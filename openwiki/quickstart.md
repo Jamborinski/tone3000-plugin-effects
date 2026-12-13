@@ -46,8 +46,9 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   stereo-width-lanes, presets-persistence, cloud-services). **Spring
   questions start at spring-reverb** (the 4-mode SpringReverb system);
   the reverb-family overview lives on reverb-families. **Ocean
-  questions start at ocean-reverb** (the 16-line Hadamard FDN wash — no
-  mode axis; the preset bar carries the 5 factory characters). The NAM/amp
+  questions start at ocean-reverb** (the six-mode system — Hall/Tape/
+  Gated/Shimmer/Spring Bed/Tank Bed — on a 16-line Hadamard FDN wash;
+  one factory preset per mode). The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
   and **amphead-tonestack** (closed-form circuit models, noon-relative

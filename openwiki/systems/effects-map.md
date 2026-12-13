@@ -99,7 +99,7 @@ never reorders. Every kind has an engine directory under
 | RackReverb | `rackreverb/` | [rack-reverb](rack-reverb.md) |
 | Reverb / RetroReverb | `reverb/`, `retroreverb/` | [reverb-families](reverb-families.md) |
 | SpringReverb | `springreverb/` | [spring-reverb](spring-reverb.md) |
-| OceanReverb | `oceanreverb/` | [ocean-reverb](ocean-reverb.md) |
+| OceanReverb | `oceanreverb/` (six-mode axis: Hall/Tape/Gated/Shimmer/Spring Bed/Tank Bed on a 16-line Hadamard FDN) | [ocean-reverb](ocean-reverb.md) |
 | Convolution | `conv/` | [ir-convolution](ir-convolution.md) |
 
 ## Drive family
