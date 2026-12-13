@@ -1,11 +1,13 @@
 ---
 type: "Reference"
 title: "Effects systems map"
+description: "The 28 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+tags: [effects-map, reference, effect-kinds, routing]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T04:58:33.180Z
+    at: 2026-12-13T18:43:16.058Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -29,6 +31,8 @@ sources:
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
   - id: openwiki-source-ab65d210c0da726dfeee04cc
     resource: repo://plugin/include/effects/timotheos/Timotheos.h
+  - id: openwiki-source-0863da961afe27f7704110e8
+    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
@@ -99,7 +103,7 @@ never reorders. Every kind has an engine directory under
 | RackReverb | `rackreverb/` | [rack-reverb](rack-reverb.md) |
 | Reverb / RetroReverb | `reverb/`, `retroreverb/` | [reverb-families](reverb-families.md) |
 | SpringReverb | `springreverb/` | [spring-reverb](spring-reverb.md) |
-| OceanReverb | `oceanreverb/` (six-mode axis: Hall/Tape/Gated/Shimmer/Spring Bed/Tank Bed on a 16-line Hadamard FDN) | [ocean-reverb](ocean-reverb.md) |
+| OceanReverb | `oceanreverb/` (six-mode axis: Hall/Tape/Gated/Shimmer/Surf/Swell — display names via `OceanReverb::modeName()`; enums `kSpringBed`/`kTankBed` and indices 4/5 unchanged — on a 16-line Hadamard FDN) | [ocean-reverb](ocean-reverb.md) |
 | Convolution | `conv/` | [ir-convolution](ir-convolution.md) |
 
 ## Drive family

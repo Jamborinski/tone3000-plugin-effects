@@ -4,10 +4,10 @@ title: "Spring, Ocean & Retro reverb families"
 description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page."
 tags: [reverb, retroreverb, springreverb, oceanreverb, dsp, laws]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T04:58:33.180Z
+    at: 2026-12-13T18:43:16.058Z
 sources:
   - id: openwiki-source-3c5d7b43442b41cf58ee5629
     resource: repo://plugin/include/effects/retroreverb/RRDenormals.hpp
@@ -17,6 +17,8 @@ sources:
     resource: repo://plugin/include/effects/retroreverb/xl/concert48.hpp
   - id: openwiki-source-08d05ba1a475b622ca12080a
     resource: repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp
+  - id: openwiki-source-0863da961afe27f7704110e8
+    resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-c450b8608814ecdd909d165d
     resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
@@ -25,6 +27,10 @@ sources:
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
     resource: repo://script/test-dsp.sh
+  - id: openwiki-source-94f77ed5ecf463cbdef3a35c
+    resource: repo://test/src/ocean_reverb_audible_diff_tests.cpp
+  - id: openwiki-source-4cb316e553c5910540cb01e2
+    resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-8d04ab42b784a78ade49a34b
     resource: repo://test/src/retro_reverb_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
@@ -40,19 +46,29 @@ programs) — each with its own load-bearing law.
 ## OceanReverb
 
 OceanReverb is now a **six-mode system** on a 16-line orthonormal
-Sylvester-Hadamard FDN wash: **Hall / Tape / Gated / Shimmer / Spring Bed
-/ Tank Bed** (`oceanReverbMode` 0..5, frozen never-renumbered contract;
-the audit that once declined a mode axis was superseded by the user-
-commissioned six-mode wave, 2026-12-12). The per-mode laws, the digest-
-isolation discipline, the wrapper-side trim table, the six factory
+Sylvester-Hadamard FDN wash: **Hall / Tape / Gated / Shimmer / Surf /
+Swell** (`oceanReverbMode` 0..5, frozen never-renumbered contract; the
+audit that once declined a mode axis was superseded by the user-
+commissioned six-mode wave, 2026-12-12; as of the 2026-12-13 character
+wave modes 4/5 display as **Surf/Swell** — a display-only rename via
+`OceanReverb::modeName()`, enum `kSpringBed`/`kTankBed` and indices 4/5
+unchanged). The character wave gave every mode an audible identity law —
+tape echo saturation + wow/flutter, the audible −30.5 dBFS/0.25 s Gated
+cut, lush detuned-octave Shimmer voices, the dense rippling Surf bed, the
+deep diffuse Swell bed — and every mode pair is now gated
+audibly-different (`PairwiseFloorMatrix`). The per-mode laws, the
+digest-isolation discipline, the wrapper-side trim table, the six factory
 presets, and the audit-wave house laws all live on the dedicated
 [ocean-reverb](ocean-reverb.md) page.
 
-Budget note (kept): the Ocean CPU caps are `kOceanReverbCeilingUs = 250`
-avg / `kOceanReverbSpikeUs = 1100` max per block (worst mode Spring Bed
-74.2 µs warm avg vs the 83 µs keep-threshold — caps kept), enforced at
-BENCHMARK tier (`script/test-dsp.sh`). Test contract: 59
-`OceanReverbTest` TESTs + the default-tier character probe.
+Budget note (updated): the Ocean CPU caps are `kOceanReverbCeilingUs = 250`
+avg / `kOceanReverbSpikeUs = 1100` max per block (worst mode **Surf
+(kSpringBed) 92.2 µs warm avg** — 2.7× headroom under the absolute 250
+µs cap; the 83 µs keep-threshold is a derivation of the original 61 µs-
+era baseline and Surf exceeds it, so the absolute cap is the governing
+guard), enforced at BENCHMARK tier (`script/test-dsp.sh`). Test contract:
+**70 `OceanReverbTest` TESTs + 3 `OceanAudibleDiffTest` TESTs** + the
+default-tier character probe.
 
 ## Program names: internal OK, vendor not
 

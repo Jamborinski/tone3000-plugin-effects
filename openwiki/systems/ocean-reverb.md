@@ -1,12 +1,12 @@
 ---
 type: "Reference"
 title: "Ocean Reverb System"
-description: "The EffectKind::OceanReverb block: the SIX-mode axis (kHall..kTankBed, frozen never-renumbered contract), the 16-line orthonormal Sylvester-Hadamard FDN core and the audit-wave house laws (48 kHz scaling, loop-gain cap, M/S width landmark, bloom decorrelation, NaN recovery, same-rate re-prepare, baseDelay write law, squared damping law), the per-mode laws (Tape detune/drive/HF ceiling, Gated tail-termination state machine, Shimmer true-octave shift heads, SpringBed local spring bank, TankBed local stereo tank), the digest-isolation discipline, the wrapper-side per-mode trim table, the six factory presets, the Deep Blue 40 provenance, and the CPU/test contracts."
+description: "The EffectKind::OceanReverb block: the SIX-mode axis (kHall..kTankBed frozen; display names Hall/Tape/Gated/Shimmer/Surf/Swell), the 16-line orthonormal Sylvester-Hadamard FDN core and the audit-wave house laws (48 kHz scaling, loop-gain cap, M/S width landmark, bloom decorrelation, NaN recovery, same-rate re-prepare, baseDelay write law, squared damping law), the per-mode character laws measured after the character-fix wave (Tape wow/flutter + drive + HF ceiling, Gated audible tail cut, Shimmer monotonic-granular octave voices, Surf 5-line dispersed spring bed, Swell 4-line dispersed tank bed with slow swell), the digest-isolation discipline with its WAVE-ADDENDUM re-cut protocol, the audible-differentiation matrix, the FINAL wrapper-side trim table, the six factory presets, the Deep Blue 40 provenance, and the CPU/test contracts."
 tags: [reverb, oceanreverb, dsp, fdn, modes, character-pass]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T04:58:33.180Z
+    at: 2026-12-13T18:43:16.058Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -24,15 +24,15 @@ sources:
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
     resource: repo://script/test-dsp.sh
-  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
-    resource: repo://test/src/effect_ui_scale_tests.cpp
+  - id: openwiki-source-94f77ed5ecf463cbdef3a35c
+    resource: repo://test/src/ocean_reverb_audible_diff_tests.cpp
   - id: openwiki-source-4a494432d2d6a0f7b324c1af
     resource: repo://test/src/ocean_reverb_character_probe.cpp
   - id: openwiki-source-4cb316e553c5910540cb01e2
     resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
-generated: { by: "pi", at: "2026-12-13T04:58:33.180Z" }
+generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
 ---
 
 # Ocean Reverb
@@ -65,8 +65,17 @@ gate in `test/src/effect_ui_scale_tests.cpp`).
 
 OceanReverb is now a **six-mode system**: `enum Mode`
 `{ kHall=0, kTape=1, kGated=2, kShimmer=3, kSpringBed=4, kTankBed=5 }`
-(OceanReverb.h:115-130) with `kNumModes = 6`, persisted as the
+(OceanReverb.h:124 ff.) with `kNumModes = 6`, persisted as the
 `oceanReverbMode` int, clamped 0..kNumModes−1 on every load path.
+
+**Display names**: the UI shows `OceanReverb::modeName()`
+(OceanReverb.cpp:471 — the single table `{"Hall","Tape","Gated","Shimmer",
+"Surf","Swell"}`); modes 4/5 carry the product names **Surf/Swell** (spec
+spc-1797180294690-80628). The rename is DISPLAY-ONLY: the enum
+identifiers `kSpringBed`/`kTankBed` and the persisted indices 4/5 never
+move (saved projects and factory presets load identically). Pinned by
+`ModeDisplayRenameIsDisplayOnly` (strings + `static_cast<int>` index
+asserts + absence of the old strings) and `ModeClampAndNames`.
 
 **Mode-split history:** the treatment-era audit **REJECTED** a mode axis
 (one engine law, the preset bar carrying the characters) — then the USER
@@ -76,16 +85,20 @@ hybrids** ("why not do both", dossier 70480777 §5/§6). Waves M0-M6a
 frozen, is **never renumbered or repurposed** (the SpringReverb.h save-
 contract pattern); modes 4/5 widened the axis APPEND-ONLY (values 0-3
 never move; all clamps/menus/loops are kNumModes-driven — verified, none
-hardcoded).
+hardcoded). The **character-fix wave** (94cc14c3 .. 6377cf23, 2026-12-13)
+then rewrote what the modes SOUND like — tape wow/flutter + the audible
+G1 gate, the monotonic-granular shimmer, the dispersed Surf/Swell beds,
+the FINAL trim table, and the Surf/Swell display rename — without moving
+a single axis value.
 
 | value | name | law |
 |---|---|---|
 | 0 | `kHall` | the treatment-era FDN wash — bit-identical to the pre-mode-axis engine (golden-digest gated) |
-| 1 | `kTape` | wow/flutter detune spread + pre-feedback drive + 10 kHz HF ceiling |
-| 2 | `kGated` | post-FDN −50 dBFS tail-termination gate state machine |
-| 3 | `kShimmer` | four octave-up shift-read heads + energy-normalized shifted feedback |
-| 4 | `kSpringBed` | local 3-line spring bank hybrid mixed under the wash (output-side only) |
-| 5 | `kTankBed` | local compact stereo tank hybrid mixed under the wash (output-side only) |
+| 1 | `kTape` | tape-echo saturation: wow+flutter LFO pair (real pitch motion) + detune spread + pre-feedback drive + 10 kHz HF ceiling |
+| 2 | `kGated` | post-FDN audible tail cut (G1: −30.5 dBFS threshold, 0.25 s hold) |
+| 3 | `kShimmer` | monotonic-granular 2× octave voices (four resolved detuned heads) + energy-normalized shifted feedback |
+| 4 | `kSpringBed` — shown as **Surf** | local 5-line dispersed spring bed + loop tilt under the wash (output-side only) |
+| 5 | `kTankBed` — shown as **Swell** | local 4-line dispersed tank bed (3 AP stages/line) + slow LFO swell (output-side only) |
 
 The five state places carry the mode key with the block everywhere:
 `ChainBlock.h` (`int oceanReverbMode = 0;` appended LAST in the
@@ -227,15 +240,25 @@ bit-identical fresh engines):
   200 Hz floor at dial 1. Branch in setParams + the prepare() smoother
   seed only.
 
+- **Wow + Flutter pair (character wave, 94cc14c3)**: the audit measured
+  the static ±12% rate fan at a ±0.019% pitch-modulation index — ~25×
+  below real tape wow (±0.3-0.6%), i.e. tape differed from hall only by
+  an HF tilt. The fix adds a per-line **wow LFO (0.45 Hz, ±25%
+  golden-angle rate fan, 1.5 ms depth ≈ ±0.42% pitch-mod)** + **flutter
+  (6.5 Hz, ±20% fan, 0.03 ms ≈ ±0.12%)**, double accumulators,
+  tape-mode-only hard-skip (modes 0/2/3/4/5 carry ZERO extra arithmetic).
+  Pinned by `OceanAudibleDiffTest.TapeTemporalWowGate` (0.3-0.7 Hz
+  envelope-AM delta ≥ +6 dB vs hall; probe sidebands ±0.45 Hz ≥ hall+6 dB).
+
 Measured (gates, revert-sensitive — a tape law stubbed to hall measures
 the neutral value and FAILS): max-diff vs hall 0.044..0.515 across the
 four gate knob sets; 8k/12k late-tail Goertzel deltas **−5.5 / −3.4 dB**
 while 500 Hz/2k stay full (+0.2/+1.1); 440 Hz wash (H2+H3)/H1 **2.31×**
 hall; L/R late-tail envelope cross-correlation drops 0.9046 vs hall
 0.9359 at equal bloom (the detune breaks unison). No in-engine trim: the
-burst-protocol tail-RMS delta (−2.9 dB) sat inside the ±3 dB rule; the
-house continuous reference later measured −1.96 dB → the WRAPPER trim
-table owns the level (below).
+burst-protocol tail-RMS delta sat inside the ±3 dB rule; the FINAL
+house sustained pass measured −2.68 dB → the WRAPPER trim table owns the
+level (+2.68, below).
 
 ## Mode 2 — Gated (tail-termination state machine)
 
@@ -249,13 +272,19 @@ hall render at equal knobs (the gates exploit this identity).
 - **Detector**: one-pole peak (attack **1 ms**, release **50 ms**) over
   max(|L|,|R|); coefficients computed per-block from the time constants
   (rate-invariant forms).
-- **Open threshold 0.003 (~−50 dBFS), ABSOLUTE by design** — this is the
-  gate's **tail-termination character**: a program-dependent threshold
-  would track the input and never terminate tails. The first ~40 ms
-  ramp-in (8 ms tau, 5 tau) is by design; preset tuning — not an engine
-  change — is the lever (documented in the OceanReverb.cpp law comment).
-- **Hold 1.3 s**: `gateHoldSamples = lround(1.3·sr)` in prepare — a TIME
-  constant; the house 48 kHz law enters via the rate.
+- **Open threshold 0.03 (~−30.5 dBFS), ABSOLUTE by design (G1, character
+  wave 94cc14c3)** — this is the gate's **tail-termination character**: a
+  program-dependent threshold would track the input and never terminate
+  tails. The old M2 pair (0.003 = −50 dBFS + 1.3 s hold) was measured
+  INERT BY CONSTRUCTION: the cut landed at ~−109 dBFS RMS (~60 dB below
+  audibility) and the documented rationale was factually broken — the M2
+  doc was rewritten with the measured G1 rationale. The first ~40 ms
+  ramp-in (8 ms tau, 5 tau) is by design; preset tuning around the cut
+  is the musical lever (documented in the OceanReverb.cpp law comment).
+- **Hold 0.25 s (G1)**: `gateHoldSamples = lround(0.25·sr)` in prepare —
+  a TIME constant; the house 48 kHz law enters via the rate. (The old
+  1.3 s hold let the tail decay past audibility before the cut ever
+  landed.)
 - **Click-free glides**: gateGain one-pole, tau **8 ms** both edges
   (~5-8 ms open, ~40 ms close).
 - **Mode-exit glide**: outside kGated the target forces 1.0 (a leaving
@@ -267,104 +296,145 @@ hall render at equal knobs (the gates exploit this identity).
   bit-identical to hall.
 
 Measured: held tail tracks hall at eqDiff 2.6e-6 (the held window is
-transparent); post-release drop **−144.8 dB** (the cut never lands early
-— release = detector-replica lastOpen + 1.3 s); both edges derivative-
-gated (release 1.8e-6 vs hall 2.0e-6; re-open 0.0699 vs 0.0728); mode
-exits BIT-IDENTICAL to pure-hall after 0.3 s (convDiff = 0); max-diff vs
-hall 0.251/0.161/0.063/0.262.
+transparent); the G1 cut is AUDIBLE —
+`OceanAudibleDiffTest.GatedAudibleActionGate` pins ∃ 100 ms window where
+hall RMS > −60 dBFS AND gated−hall < −12 dB (the old −144.8 dB
+post-release drop was the inert gate's record — 104 dB below the peak,
+never heard; the M2 max-diff numbers were re-measured and re-pinned at
+94cc14c3 — see that commit body); both edges derivative-gated (the glide
+laws are threshold/hold-independent — attack, release and ramp taus are
+UNCHANGED by G1); mode exits BIT-IDENTICAL to pure-hall after 0.3 s
+(convDiff = 0).
 
-## Mode 3 — Shimmer (true octave-up shift heads)
+## Mode 3 — Shimmer (monotonic-granular octave voices)
 
-Commit 8b4e4689. Four octave-up fractional shift READ heads over the FDN
-+ an energy-normalized shifted-feedback mix.
+Commits 8b4e4689 (the mode) + de4bc4e9 (the character-wave mechanism
+replacement). Four octave-up voices over the FDN + an energy-normalized
+shifted-feedback mix — now produced by a **monotonic granular 2× read**,
+not the swept delay.
 
-- **Shifted lines {2, 5, 10, 13}** — DEVIATION (approved): the dossier's
-  literal {2,6,10,14} is parity-homogeneous (all even) and the bloom
-  parity-pan maps even → L, so it would shimmer ONE SIDE ONLY — the
-  approved set keeps one line per quadrant AND alternates E,O,E,O.
-- **True octave-up 2× read** — DEVIATION (approved, loud): the dossier's
-  0.5 samples/sample is a FIFTH-up at best and fails its own
-  440/880-from-220 gate; the gate forced the true octave. `shiftPhase`
-  (double, F9 pattern) advances 1.0 sample/output sample; read delay
-  `s = W − (shiftPhase mod W)` with W = the line's current (rate-scaled)
-  baseDelay, so the read source index advances **+2 samples per output
-  sample** (2× time compression = +1 octave; verified against a reference
-  sweep before implementing). No second LFO — the shifted index derives
-  from the SAME per-sample baseDelay write, inheriting the wash's LFO
-  motion.
-- **Wrap-granularity law** (documented in-code, steering 2026-12-12):
-  the s-discontinuity recurs **every W OUTPUT samples** (~51-113 ms at
-  default Size — smooth; ~2.5-5.5 ms at Size≈0 — **buzzy**). The musical
-  octave-layer gate runs at default Size; **presets pin a mid/high Size**
-  (Shimmer Drift, below).
-- **Stability (the core contract)**: the raw add would scale the per-line
-  feedback energy by (1+k)² = 1.8225 in the correlated worst case and
-  break the kMaxLoopGain law. Energy-normalized mix:
+- **Shifted lines {2, 5, 10, 13}** (`kShimmerLines`,
+  OceanReverb.cpp:128) — DEVIATION (approved): the dossier's literal
+  {2,6,10,14} is parity-homogeneous (all even) and the bloom parity-pan
+  maps even → L, so it would shimmer ONE SIDE ONLY — the approved set
+  keeps one line per quadrant AND alternates E,O,E,O. The fan walks the
+  VOICE index (0..3) into these lines.
+- **Mechanism history (de4bc4e9 — the record)**: the original swept-delay
+  read (`s = W − (shiftPhase mod W)`) carried a wrap-phase STAIRCASE —
+  every sweep wrap drops the read age by W samples = a phase step
+  frac(f₀·W/fs) cycles, producing a PM comb at f₀(1+rate) −
+  frac(f₀·W/fs)·R (smoking-gun sim: W=2400 → 440·W/fs = 22.0 INTEGER →
+  one clean 882.751 Hz tone; W=2462.05 → frac 0.5697 → comb at 871.58,
+  engine capture agreed to 0.02 Hz). For music the mapping smears each
+  component up to ~19.6 Hz — it cannot produce resolved voices. Pre-wave,
+  an accidental 2-pop read drag made a clean 880 out-voice PLUS a 1309
+  shift comb — two dissonant combs a fifth apart = the user's "really
+  weird (not like a shimmer)". An interim IM3 (intermodulation) theory
+  was RETRACTED by ablation (the wet tanh contributes ~0.8 dB; the comb
+  survives with the wet path fully linear). The replacement:
+  **monotonic 2× read pointers on the 4 heads** (no age sawtooth → no
+  wrap phase step), **rampRange/2 offset equal-power crossfade** between
+  the dual heads (a W/2 variant was tested and rejected — leaks its
+  B-wrap step, −19 dB in sim), and the dead-line fix (false pops / 3-pop
+  drift read unwritten slots).
+- **Detune law**: EVEN fan {+7.5, +2.5, −2.5, −7.5} cents per head (the
+  diagnosis report's golden-angle-sin fan was proven degenerate — two
+  voices landed 0.95c = 0.48 Hz apart, unresolved on a 0.5-Hz scan grid),
+  plus ±0.5c wobble at 0.11-0.32 Hz per head with golden-angle phase
+  offsets **seeded in setParams** (the offsets were dead code until
+  de4bc4e9 — only reset() consumed them — shipping phase-coherent
+  wobble; the never-phase-locked law is now real). Voices resolve at
+  {876.25, 878.50, 881.36, 883.49} Hz from a 440 stimulus (prediction
+  {876.20, 878.72, 881.28, 883.80}).
+- **Stability + headroom (the core contract)**: energy-normalized mix
   `lastOut = (out + kShimmerFb·shifted)·kShimmerFbNorm` with
-  `kShimmerFb = 0.35`, `kShimmerFbNorm = 0.9438584` (OceanReverb.cpp:107-111;
-  the correctly-rounded float32 of 1/√(1+0.35²) = 0.94385836 — the
-  dossier's float-expression chain folds 1 ulp lower, immaterial).
-  **Stability record (M6a nit-fixed, exact):** the
-  (1+k²)·norm² = 1 bound is the **uncorrelated mean case**; the
-  correlated worst case is (1+k)·norm ≈ **1.274 amplitude (1.62× energy),
-  transiently > 1** — the guarantee rests on age-sweep decorrelation +
-  the in-loop two-pole LP (the octave stack only builds while the
-  damping dial leaves headroom) + tanh as second line of defence + the
-  empirical proofs `ShimmerLoopStaysBounded` (worst-case dials, 10 s:
-  all finite, peak < 100, decay 0.0713 → 0.0124 (4 s) → 0.0028 (8 s), no
-  saturation-oscillator signature) and
-  `LoopGainCappedForEveryDialModes1to3`.
-- **Wet**: the shifted layer at `kShimmerOutTrim = 0.5` summed
-  PRE-parity-pan (inherits the bloom/width laws), placed upstream of the
-  gate block (the laws never co-run — mutually exclusive modes — so the
-  gated detector's pre-gate-wet == hall identity is unaffected).
+  `kShimmerFb = 0.35`, `kShimmerFbNorm = 0.9438584`
+  (OceanReverb.cpp:143/147) — unchanged. Loop drive stays at the house
+  `mDriveIn = 0.9` (a driveIn step-down to 0.75 was REFUTED by
+  measurement: per-pass wash loop gain 0.79 vs 0.94 collapses the tail —
+  `ShimmerLoopStaysBounded` + `ShimmerPreservesHallDecay` fail). Corner
+  headroom is bounded OUTPUT-side instead: `kShimmerOutScale = 0.98` on
+  the wet norm (:217; corners 0.912/0.926 ≤ 1.0 STRICT — the pre-wave
+  corner was 1.075). Dedicated `kShimmerShiftTanDrive = 0.9` (:222)
+  decouples the wet shifted tanh from the loop drive (voice slope/knee
+  independent), and a one-pole ~5 kHz LP sits on the shifted component
+  before it re-enters feedback (the recursive octave ladder — the
+  pre-wave damp=0 inversion +6.7 dB and >0 dBFS corner — is gone: −1.3 dB
+  and 0.912/0.926).
+- **Wet rebalance**: `kShimmerOutTrim = 1.0` (:173) with the non-shifted
+  wash contribution scaled by `kShimmerWashScale = 0.1` (:179) inside
+  the shimmer branch — the octave layer now sits INSIDE the primary
+  band-sum window [−12,−4] dB (measured −11.09) instead of −17.6 dB
+  under a full wash, with modes 0-2 hard-skipped (bit-identity
+  untouched).
 
-Measured: octave-layer energy ratio (440+880)/220 **×1658 over hall**
-(9.23e-6 → 1.53e-2; bands ×491/×111 vs the ×2.0/×1.5 floors); decay
-late/early ratio 0.430 vs hall 0.728 = 0.59× — "a factor of hall", NOT
-halved (measured at the max-tail config where the law is stressed; at
-default feedback the late window sits under the measurable floor —
-deviation flagged); default level delta −2.0 dB burst-protocol → wrapper
-table owns it (+0.20).
+Measured (gates, all revert-sensitive): OctaveBalance band-sum **−11.09**
+∈ [−12,−4] + hall isolation −62.01 < −60; ResolvedVoices ≥3-within-12 dB
++ drift 0.71 < 1.5 (Hann+parabolic; the φ-spread physics
+E(φ)=(3+cos φ)/8 documents the weak 4th voice); BeatRate proximity gaps
+tone 1.45 / pluck 1.02 dB < 6 ([0.3,6] floor kept — the artifact
+taxonomy is in the gate comment); AntiAlias −43.2/−90.8/−81.3 ≤ −15
+(pre-wave −5.6); LadderInversion −6.3 < +3 + corners 0.912/0.926 ≤ 1.0;
+AudibleDifferentiation 0.699× ≥ 0.2×; `ShimmerLoopStaysBounded` +
+`ShimmerPreservesHallDecay` pass at the ORIGINAL thresholds (loop law
+restored). Level: RMS(S) 0.079 = −0.54 dB vs pre-wave 0.0846 → the
+wrapper trim owns it (+0.74 FINAL).
 
-## Mode 4 — SpringBed (local spring bank hybrid)
+## Mode 4 — Surf (kSpringBed, local dispersed spring bed)
 
-Commits b6a8be1c + the fidelity fix 7ac9ebfe. First hybrid (dossier
-§6.4 Candidate B): a **local 3-line spring bank mixed UNDER the wash,
-output-side only** — the bank NEVER feeds the FDN input (§6.4 variant
-(ii), the simplest unconditionally-stable route; the FDN's kMaxLoopGain
-cap law is untouched by construction).
+Commits b6a8be1c + the fidelity fix 7ac9ebfe + the character-wave rebuild
+64d2b50c. First hybrid (dossier §6.4 Candidate B), shown as **Surf**: a
+**local 5-line dispersed spring bed mixed UNDER the wash, output-side
+only** — the bed NEVER feeds the FDN input (§6.4 variant (ii), the
+simplest unconditionally-stable route; the FDN's kMaxLoopGain cap law is
+untouched by construction).
 
-- **Line lengths {701, 887, 1087} samples @48k** (near-primes in the
-  §6.4 700-1100 window, rate-scaled in prepare()).
+- **Line lengths**: 5 lines, `kSpringBedDelays48k[i] = lround(700 +
+  550·frac((i+1)·φ))` ms @48k — a public pinned HEADER constant and the
+  single source for the bed-residual gate family (rate-scaled in
+  prepare()). The pre-fix 3-line {701, 887, 1087} measured a 15.4 dB
+  residual ripple vs the real BX15's 9.7 — too few combs to disperse.
 - **Per-line LFO 0.3-0.9 Hz** via golden-angle spread of the rate band
-  (0.3 + 0.6·frac((i+1)·GA) → {0.540, 0.780, 0.420} Hz), closed-form
-  deterministic phase offsets — no Random stream.
-- **Density comb fraction 0.12 of line length**; **12 golden-angle
-  allpass dispersion stages**, coeff spread 0.6·(0.85 + 0.15·sin(i·GA))
-  → [0.42, 0.60]; tanh drive 0.9/1.111 (the hall saturation law reused).
-- **Fixed loop feedback `kSpringBedLoopFb = 0.5`** (OceanReverb.cpp:174)
+  (0.3 + 0.6·frac((i+1)·GA) → {0.540, 0.780, 0.420, 0.660, 0.900} Hz),
+  closed-form deterministic phase offsets — no Random stream.
+- **Dispersion (64d2b50c)**: `kSpringBedApBase = 0.65`
+  (OceanReverb.cpp:334) with an ADDITIVE law toward 0.80 over
+  `kSpringBedApStages = 16` stages (the diagnosis brief's base+range
+  product could not reach 0.80 multiplicatively — documented deviation);
+  the density comb fraction stays 0.12 of line length with a per-line
+  coefficient fan `b_i = −0.30 − 0.15·frac(i·GA)` ∈ [−0.45, −0.30] (a
+  flat −0.45 measured with NO ripple effect — the fan is kept for the
+  density walk); tanh drive 0.9/1.111 (the hall saturation law reused);
+  **loop tilt**: one-pole ~3 kHz LP + 150 Hz HP in the bed loop (LOCAL
+  replication, no-cross-include law) — the pre-fix bed measured
+  dark-hollow (250 Hz hump, −18.3 dB @500 Hz) over a bright wash.
+- **Fixed loop feedback `kSpringBedLoopFb = 0.5`** (OceanReverb.cpp:345)
   — FLAGGED DEVIATION: §6.4 lists no bank loop dial; the SpringLine
   feedback was reduced to one constant. Chosen because the tanh bounds
-  the register at 1.111 unconditionally → bounded by construction (the
-  gate-5 worst-case 10 s render peaks 0.755 post-fix).
-- **Blend**: bank driven by the FDN wet-sum mid (post-parity-pan,
-  pre-gate), added into the wet sum at `kSpringBedLevel = 0.35` with a
-  per-sample one-pole morph (tau 42 ms, the glide template); mode-exit
-  snap when level < 1e-4 → level 0 + clearSignalState on every bank line
-  (re-entry starts fresh); fresh engine at level 0 → modes 0-3 carry
-  ZERO bank arithmetic (hard-skip).
+  the register at 1.111 unconditionally → bounded by construction.
+- **Blend**: bed driven by the FDN wet-sum mid (post-parity-pan,
+  pre-gate), added into the wet sum at `kSpringBedLevel = 0.28`
+  (OceanReverb.cpp:357; pre-fix 0.35) with a per-sample one-pole morph
+  (tau 42 ms, the glide template); mode-exit snap when level < 1e-4 →
+  level 0 + clearSignalState on every bed line (re-entry starts fresh);
+  fresh engine at level 0 → modes 0-3 carry ZERO bed arithmetic
+  (hard-skip).
 - **Route (a) LOCAL REPLICATION** (§6.2, LushTank/ODenormals precedent):
   NO SpringTankMath/SpringReverb ENGINE includes (the no-cross-include
   law); the SpringLine recipe (modulated delay → resonant density comb →
   allpass chain → tanh, SpringReverb.cpp:193 ff.) is reduced to
-  Ocean-local constants with a provenance comment. The mirrored density
-  coefficient is pinned test-side against the shared
-  `t3k::spring::kDensitySmearCoef` (SpringTankMath.h:97) by
-  `SpringBedDensityCoefMirrorMatchesSharedLaw` — a test-only include;
-  the house rule targets ENGINE includes. Character-pass extras (DC
-  block, splash, multi-band damping, asymmetry) deliberately NOT
-  replicated per spec.
+  Ocean-local constants with a provenance comment. The mirrored-density
+  test `SpringBedDensityCoefMirrorMatchesSharedLaw` (vs
+  `t3k::spring::kDensitySmearCoef`, SpringTankMath.h:97) was **RETIRED at
+  64d2b50c** — it protected a bit-identity the output-side bed never
+  touched, and the divergence is now measured by the bed-residual gate
+  family instead. Character-pass extras (DC block, splash, multi-band
+  damping, asymmetry) deliberately NOT replicated per spec.
+- **Character-wave result**: residual ripple **11.28 dB** (denser than
+  the real BX15 anchor 12.92-15.20 on the wave's estimator; gate cap
+  15.5 = BX15 worst + 0.3); bedShare(1.5-4 s) 33.35%, balance-window
+  36.09% ∈ [15,45]; echo contrast 12.15 < 16; audibility −2.48 dB
+  (floor −12).
 
 ### The Step-0 comb fidelity fix (7ac9ebfe, reviewer Finding 1)
 
@@ -382,21 +452,30 @@ level delta +1.87 dB (print-only — the wrapper table owns levels). The
 modes 0-3 isolation goldens are UNCHANGED by the fix (the bank is
 exclusive to mode 4).
 
-## Mode 5 — TankBed (local stereo tank hybrid)
+## Mode 5 — Swell (kTankBed, local dispersed tank bed)
 
-Commit 3bac7c9e. Second hybrid (dossier §6.3 Candidate A, the Lush
-analog): a **local compact stereo tank bed mixed UNDER the FDN wash**,
-route (a) local replication — no SpringReverb/SpringTankMath engine
-includes; provenance comments cite the Lush tank
+Commit 3bac7c9e + the character-wave rebuild 64d2b50c. Second hybrid
+(dossier §6.3 Candidate A, the Lush analog), shown as **Swell**: a
+**local compact stereo tank bed mixed UNDER the FDN wash**, route (a)
+local replication — no SpringReverb/SpringTankMath engine includes;
+provenance comments cite the Lush tank
 (SpringReverb.h:315-340 / SpringReverb.cpp:322-400).
 
-- **OceanTank**: 4 delay lines, lengths **{131, 173, 211, 263} ms @48k**
-  (`kTankBedLineMs`, OceanReverb.cpp:205, rate-scaled), one-pole LP
-  **INSIDE the loop per line at 4500 Hz** (`kTankBedDampHz`),
+- **OceanTank**: 4 delay lines, lengths **{92, 121, 148, 184} ms @48k**
+  (`kTankBedLineMs` — a public pinned HEADER constant and the single
+  source for the bed-residual gate family; rate-scaled in prepare()),
+  one-pole LP **INSIDE the loop per line at 4500 Hz** (`kTankBedDampHz`),
   **orthogonal Hadamard feedback H = I − 2vvᵀ/4** (v = all-ones; rows
   unit-norm + mutually orthogonal → energy-preserving → the loop gain
-  alone bounds the decay), **loop gain 0.72** (`kTankBedLoopGain`), input
-  gain 0.5, out trim 0.5.
+  alone bounds the decay), **loop gain 0.60** (`kTankBedLoopGain`,
+  OceanReverb.cpp:405 — re-tuned 0.78→0.72→0.60), input gain 0.5, out
+  trim 0.5, plus the character-wave additions: **3 allpass dispersion
+  stages per line INSIDE the loop** (`kTankBedApStages = 3`, coeffs
+  a_i = 0.55 + 0.15·sin((4s+i+1)·φ) ∈ [0.40, 0.70]) and a **3 ms
+golden-angle LFO swell fan** (`kTankBedLfoDepthMs = 3.0`, explicit
+  base-delay read; the capacity +512 was sized against the measured-but-
+  not-taken 6 ms candidate — the fan was proven dead for differentiation
+  by dilution, kept as character).
 - **Line-set choice — MEASURED, both sets** (bed layer = tankBed − hall
   over [0.3, 1.8] s, Default gate set): Lush {97,127,163,211} ms →
   bed/hall −7.16 dB, 250 Hz→4 kHz tilt +4.25 dB, late(4-5 s) bed-vs-hall
@@ -406,9 +485,13 @@ includes; provenance comments cite the Lush tank
   a longer-lived body = the "room-within-the-wash" character; the fast
   metallic register is already covered by mode 4's spring bed. (The
   justification + numbers live in the kTankBed law-block comment.)
+  **Character-wave rescale (64d2b50c)**: the Ocean set was shortened to
+  {92, 121, 148, 184} ms — the ring TIME was the failure (the bed
+  outlived the wash ~2.7×), and the ≥90 ms fusion floor is kept.
 - **NaN gate at the tank entry** (the Lush pattern): a non-finite drive
   is treated as silence there and the tank state clears.
-- **Blend**: `tankTarget_ = 0.6` in mode, per-sample morph tau ~42 ms
+- **Blend**: `tankTarget_ = 0.52` in mode (OceanReverb.cpp:428; pre-fix
+  0.6), per-sample morph tau ~42 ms
   (the M4 glide template, mirrored locally per house style); state-clear
   on fade (the tankRunning_ pattern); level 0 → the tank block is
   HARD-SKIPPED (not even a multiply) — every other mode carries ZERO tank
@@ -433,15 +516,26 @@ worstcase tank-layer gate is a **GROWTH GUARD, not a decay assertion**
 (bedLateRms 0.0102 < bedEarlyRms 0.0187): at feedback=1.0 the FDN's
 0.9995-cap tail keeps DRIVING the tank for the whole window, so the bed
 layer tracks that slow tail (−5.3 dB), not the tank's own ~16 dB/s loop
-decay. Level delta +11.94 dB burst-protocol — a POST-BURST late-field
-excess (the bed rings after the input stops) that the house sustained
-reference dilutes to +0.05 dB (see the trim table).
+decay. Level history: the +11.94 dB burst-protocol delta was a
+POST-BURST late-field excess the house sustained protocol dilutes to
+parity — and the late-field excess is now DISPERSED AWAY (bedShare-late
+99.48% → 47.74%). The FINAL sustained pass measured −0.03 dB → trim
++0.03.
+
+**Character-wave result (64d2b50c)**: bedShare(1.5-4 s) **99.48% →
+47.74%** (the pre-fix late field WAS a solo 4-tap slapback — zero
+dispersion stages, IOI CV 3.39, residual peak 328 ms); balance-window
+73.56% → 19.11%; bed T20 ratio 1.4 → 1.0 (≤ 2× wash); echo contrast
+14.82 < 16; residual ripple 14.71 ≤ the BX15-anchor cap 15.5; audibility
+−11.53 dB (floor −12). The Hall−Swell pair is differentiated by the
+tank-cell burst-domain criterion (see the audible-differentiation
+section) — the sustained-loop domain is provably blind to a ~4%-energy
+bed by dilution.
 
 ## Digest discipline (the isolation record)
 
 Every mode wave pinned the PREVIOUS modes' renders with **FNV-1a golden
-digests that are NEVER re-cut** — a divergence means the new wave broke
-bit-identity:
+digests** — a divergence means the new wave broke bit-identity:
 
 | gate | digests | captured from |
 |---|---|---|
@@ -464,6 +558,18 @@ fixed against the raw capture line; the M5 transcription dropped a `B`
 (actual `0x6A45B35FB76D1264` vs pinned `0x6A45B35F76D1264`) — caught by
 the isolation gate, same fix path.
 
+**Re-cut protocol (character wave, 2026-12-13)**: the never-re-cut law
+protects mode 0 and every mode a wave does NOT intentionally change.
+When a wave deliberately changes a pinned mode's render (a character
+fix), the affected rows are legitimately re-recorded as the new baseline
+with the rationale documented — the WAVE-ADDENDUM series: commit 1
+(94cc14c3) re-cut the mode-1/2 rows (tape wow/flutter + the G1 gate),
+commit 2 (de4bc4e9) the mode-3 rows of both bed tables (the shimmer
+rebuild), commit 3 (64d2b50c) the four mode-4 rows (the SpringBed
+rebuild; **no mode-5 rows exist** — verified). The hall golden (mode 0)
+was never re-cut by any wave, and `Modes0to4RendersBitUnaffectedByTankBedWave`
+keeps pinning the unaffected rows across the re-cuts.
+
 ## Per-mode trim table (M6a, wrapper-side)
 
 House multi-mode level law (AGENTS.md, StudioCompLevelTest template):
@@ -472,12 +578,12 @@ trim in the **WRAPPER, not the engine** — engine-side trim was a STOP
 condition because the engine's renders are digest-pinned (the isolation
 goldens above, never re-cut).
 
-Mechanism (ChainBlock.h ~:1470-1548 — `kOceanModeTrimDb` table,
+Mechanism (ChainBlock.h:1530-1546 — `kOceanModeTrimDb` table,
 `kOceanTrimTauSec = 0.05`, `oceanModeTrimGain`, `processOceanModeTrim`;
-applied in Processor.cpp's dispatch loop ~:1890-1898 right after
+applied in Processor.cpp's dispatch loop :1891-1897 right after
 `oceanReverb.process` — **post-engine / pre-post-EQ / pre-mix**, INSIDE
 the dispatch loop before downstream blocks and the mix stage; snapped in
-prepareChainBlock ~:784-792): the trim semantics follow
+prepareChainBlock :787-792): the trim semantics follow
 `StudioCompressor::kModeTrimDb` — named dB table, **50 ms** ramp constant,
 snap on prepare/reset, per-block retarget, at-rest hoisted constant
 multiply — but with two honest differences from StudioComp: **placement**
@@ -500,36 +606,46 @@ windowed-tail protocol: tape −2.9 / shimmer −2.0 / spring +1.87 / tank
 Measured on the house protocol (sine + pluck train, full-render RMS,
 wet-only, real processor path — `ModesLevelParityAfterTrim`):
 
-| mode | pre-trim delta vs hall | trim applied |
+| mode | pre-trim delta vs hall (FINAL) | trim applied |
 |---|---|---|
 | Hall | 0.00 (reference) | 0.00 |
-| Tape | −1.96 | +1.96 |
+| Tape | −2.68 | +2.68 |
 | Gated | −0.00 (gate held open; the continuous program bridges the pluck gaps) | 0.00 (by design) |
-| Shimmer | −0.20 | +0.20 |
-| Spring Bed | +2.72 | −2.72 |
-| Tank Bed | +0.05 (sustained) | −0.05 |
+| Shimmer | −0.74 | +0.74 |
+| Surf (kSpringBed) | +2.90 | −2.90 |
+| Swell (kTankBed) | −0.03 | +0.03 |
 
-Tank's +11.94 dB is the post-burst late-field excess the sustained-program
-RMS dilutes to parity — the trim law is the **SUSTAINED level** per house
-rule; the late-field tail is deliberately **UNTRIMMED** (character, not
-error), and a late-field trim variant is the documented follow-up IF the
-user perceives a tail jump on mode switch. **kGated stays at 0 BY
-DESIGN**: its pre-gate wash is bit-identical to hall's (the M2 identity
-chain — the parity gate measures −0.00 dB) and gate chopping makes raw
-RMS comparisons meaningless (M4-reviewer rule). Post-trim parity: **every
-mode within 0.06 dB of hall** (gate ±0.5 dB, `ModesLevelParityAfterTrim`);
-`ModeTrimTablePinned` fails on editing a value without re-measuring. The
-trim **glide** is click-smoothed by design (the 50 ms
-`LinearSmoothedValue`), and the glide gate **discriminates as of
-`db53359b`**: re-pinned to the hall→SpringBed pair (the largest |Δtrim| in
-the table) after the M6a-review honesty flag — the original gate's spike
-arithmetic had been computed against the provisional −11.94 tank trim, so
-with the shipped −0.05 a hard step passed under its threshold. Measured
-discrimination proof: glide maxDeriv **8.99136e-05** (~111× under the 1e-2
-threshold) vs simulated hard step **0.13443** (13.4× over → caught). The
-worst glide sample is the ramp's final snap-to-target sample, where
-float32 accumulation drift (~6.8e-5 gain) is absorbed in one step —
-stated honestly rather than the idealized 5.6e-5.
+The table above is the **FINAL authoritative pin** (258c840b): measured
+with the trim table temporarily ZEROED at the wave head on the house
+sustained protocol — the character wave's level changes (tape wow/flutter
+cost, the shimmer rebalance, the bed rebuilds, the G1 cut) replaced every
+M6a-era provisional value (tape +1.96 / shimmer +0.20 / spring −2.72 /
+tank −0.05), each confirmed to 0.01 dB in the zeroed-table re-measure.
+
+Tank's +11.94 dB burst print was the post-burst late-field excess the
+sustained-program RMS dilutes to parity — the trim law is the
+**SUSTAINED level** per house rule; the late-field tail was deliberately
+**UNTRIMMED** (character, not error). The character wave then dispersed
+the excess away at the source (bedShare-late 99.48% → 47.74%), and the
+FINAL sustained measurement is −0.03 dB → trim +0.03. **kGated stays at
+0 BY DESIGN**: its pre-gate wash is bit-identical to hall's (the M2
+identity chain — the parity gate measures −0.00 dB) and gate chopping
+makes raw RMS comparisons meaningless (M4-reviewer rule) — re-verified
+post-G1 with measurement prints (continuous-program delta −0.0001 dB;
+stopped-burst late window: floor −430 dBFS vs hall's −71.4 dBFS ringing —
+the gate now bites audibly, so a static trim would fight its duty cycle).
+Post-trim parity: **every mode within 0.06 dB of hall** (gate ±0.5 dB,
+`ModesLevelParityAfterTrim`); `ModeTrimTablePinned` fails on editing a
+value without re-measuring. The trim **glide** is click-smoothed by
+design (the 50 ms `LinearSmoothedValue`), and the glide gate
+**discriminates as of the FINAL table**: pinned to the hall→Surf pair
+(the largest |Δtrim| = 2.90 dB) with the arithmetic re-derived at commit
+4 — measured discrimination proof: glide maxDeriv **8.07e-05** (~124×
+under the 1e-2 threshold) vs the simulated hard step **0.142** (14× over
+→ caught). The M6a history stands: the original gate's spike arithmetic
+had been computed against the provisional −11.94 tank trim and went
+VACUOUS at the re-pin — the re-pin-sensitivity law (any trim re-pin must
+re-derive the glide gate's discrimination arithmetic) is its lesson.
 
 ## Factory presets (six, one per mode)
 
@@ -545,18 +661,24 @@ precedent; non-latching):
 | Analog Tide | 1 Tape | 0.60 | 0.66 | 0.55 | 0.15 | 0.70 | 0.58 | 0.30 | 0.10 | 0.45 | 0.35 |
 | Gated Sea | 2 Gated | 0.65 | 0.75 | 0.35 | 0.12 | 0.65 | 0.55 | 0.55 | 0.12 | 0.80 | 0.60 |
 | Shimmer Drift | 3 Shimmer | 0.62 | 0.68 | 0.28 | 0.10 | 0.60 | 0.50 | 0.65 | 0.10 | 0.70 | 0.75 |
-| Spring Tide | 4 Spring Bed | 0.58 | 0.70 | 0.45 | 0.14 | 0.62 | 0.52 | 0.40 | 0.15 | 0.60 | 0.50 |
-| Harbor Room | 5 Tank Bed | 0.72 | 0.72 | 0.42 | 0.18 | 0.66 | 0.58 | 0.35 | 0.08 | 0.85 | 0.55 |
+| Spring Tide | 4 Surf | 0.58 | 0.70 | 0.45 | 0.14 | 0.62 | 0.52 | 0.40 | 0.15 | 0.60 | 0.50 |
+| Harbor Room | 5 Swell | 0.72 | 0.72 | 0.42 | 0.18 | 0.66 | 0.58 | 0.35 | 0.08 | 0.85 | 0.55 |
 
-Rationale per row (code comments): Analog Tide's darker damping (0.55)
-rides the tape law's HF ceiling; Gated Sea picks a big body (long
-feedback 0.75) before the fixed −50 dBFS hold terminates it — the hold
-IS the character, musical knobs around it, never fighting it in the seed;
-**Shimmer Drift's MID/HIGH size (0.62) pins the wrap-granularity law**
-(small Size → buzzy wrap artifacts every W samples — the M3 code
-comment); Spring Tide's feedback (0.70) keeps the bank alive (the bank is
-driven by the wash — a live wash = the metallic bed); Harbor Room's wider
-spread (0.85) + larger size (0.72) give the room-within-the-wash scale.
+Rationale per row (code comments, updated for the character wave): Analog
+Tide's darker damping (0.55) rides the tape law's HF ceiling; Gated Sea
+picks a big body (long feedback 0.75) before the G1 cut (−30.5 dBFS after
+the 0.25 s hold) — the cut IS the character, musical knobs around it,
+never fighting it in the seed; **Shimmer Drift's MID/HIGH size (0.62) is
+kept as a wash-body pin** — the original wrap-granularity rationale was
+superseded by the monotonic-granular read (buffer-scale/Size-invariant;
+the reworded rationale lives at effect_ui_scale_tests.cpp); Spring Tide's
+feedback (0.70) keeps the Surf bed alive (the bed is driven by the wash —
+a live wash = the dense rippling bed); Harbor Room's wider spread (0.85)
++ larger size (0.72) give the deep diffuse Swell bed its
+room-within-the-wash scale. **Commit-4 sanity (2026-12-13)**: all six
+seeds render finite/audible/deterministic against the new engine laws;
+NO values changed (none contradicted a new law); preset NAMES unchanged
+(product-language law — Spring Tide/Harbor Room stay).
 
 **Naming rule**: names are product language only (the house feedback
 rule — the BX15 incident: no internal research/measurement vocabulary, no
@@ -591,11 +713,16 @@ core; the mode laws ride on top.)
 
 - **Node strip**: the `srStrip` two-row band includes `oceanReverb`; the
   mode line reads `OceanReverb::modeName(b.oceanReverbMode)`
-  (NodeView.cpp:1784 — the treatment-era static "Ocean Reverb" label is
-  gone); the mode menu is the generic modeTable path (oceanReverb entry
-  :3733, kNumModes-driven, six rows) and the chrome tooltip truthfully
-  promises the mode menu; per-mode hover text in the `oc[]` modeBlurb
-  table (truthful copy, no developer wave tags).
+  (NodeView.cpp:1784 — now showing **Surf/Swell** for modes 4/5 through
+  the single display table); the mode menu is the generic modeTable path
+  (oceanReverb entry :3730+, kNumModes-driven, six rows) and the chrome
+  tooltip truthfully promises the mode menu; per-mode hover text in the
+  `oc[]` modeBlurb table (NodeView.cpp:211-217 — re-cut for the
+  character wave: tape-echo saturation + wow/flutter, the audible G1 cut
+  with its −30.5 dBFS/0.25 s numbers, lush detuned octave voices, dense
+  rippling Surf bed, deep diffuse Swell bed with slow swell). The
+  EffectTile tooltip is BUILT FROM `modeName()` (EffectTile.cpp:1324 —
+  the nit pass removed the last hardcoded name copy).
 - **Gallery tile**: the ocean mode combo ("Ocean: <name>") + compact
   cycle button wired to setBlockParam with a local mirror, **full-tile
   AND compact bounds branches** (unlike spring — whose combo never got a
@@ -607,7 +734,9 @@ core; the mode laws ride on top.)
   post-splice (ProcessorChain.cpp) — the documented fresh-block law.
 - **Testbed**: the selftest ocean block (SelfTests.cpp:5622 ff.) pins the
   six-mode strip: fresh block reads "Hall", the menu tooltip is truthful,
-  the menu carries the **six** mode rows, picking Shimmer re-labels the
+  the menu carries the **six** mode rows reading
+  Hall/Tape/Gated/Shimmer/**Surf/Swell** (the joined-string pin at
+  SelfTests.cpp:5695-5697), picking Shimmer re-labels the
   strip, and the preset bar stays visible. `TileShot --list` carries the
   `oceanReverb` tile state (TileShot.cpp:259); **no ocean goldens exist
   in `plugin/ui/testbed/goldens/`** (the treatment-era wave shipped none;
@@ -626,40 +755,96 @@ phase accumulator is double per line with detuned per-line rate offsets
 never repeats. Per-stage allpass coefficients use a deterministic
 golden-angle spread walk in [0.70, 1.00] with the 0.949 stability clamp
 at the use site — no Random stream, so renders stay bit-identical. The
-spring bank and tank are LOCAL replications of the SpringReverb recipes
-(no cross-includes; the one shared constant, `kDensitySmearCoef`, is
-mirror-pinned test-side — see Mode 4).
+spring bed and tank are LOCAL replications of the SpringReverb recipes
+(no cross-includes). The `kDensitySmearCoef` mirror-pin test was RETIRED
+at 64d2b50c — it protected a bit-identity the output-side beds never
+touched, and the bed-residual gate family now measures the divergence
+(see Mode 4). The beds' dispersion laws are engine-local: Surf = additive
+AP law toward 0.80 × 16 stages + the density-coefficient fan; Swell =
+3 AP stages per line inside the loop.
 
 ## CPU ceilings & tests
 
-Six-mode bench (reverb_ceiling_p0_tests.cpp, M5 warm per-mode loop,
+Six-mode bench (reverb_ceiling_p0_tests.cpp, warm per-mode loop,
 worst-case config `oceanReverbWorstCaseParams(mode)`, blk128 stereo
-48 kHz, this machine): **Hall 65.3** (with a one-off cold-ish max 148.5
-on the first-measured mode — the documented scheduler/page-in artifact;
-p95 73.3) / **Tape 61.1** / **Gated 61.4** / **Shimmer 63.3** /
-**Spring Bed 74.2** (steady max 78.7) / **Tank Bed 63.3** (steady max
-79.4) µs/block avg. Spring Bed remains the worst mode — the bank costs
-~+9-11 µs/block, **4.3 µs under the 83 µs keep-threshold (250/3)**; the
-tank costs only ~+2 µs over hall (no allpass cascade, no tanh).
-**Re-check trigger: any mode exceeding 83 µs avg** — not triggered, so
-the caps are KEPT: `kOceanReverbCeilingUs = 250` /
-`kOceanReverbSpikeUs = 1100`. Guards
+48 kHz, this machine) — **COMMIT-4 character-wave record (2026-12-13,
+head 64d2b50c)**: **Hall 84.2** / **Tape 76.2** / **Gated 66.0** /
+**Shimmer 71.4** / **Surf (kSpringBed) 92.2** / **Swell (kTankBed) 72.7**
+µs/block avg; guard headroom **2.7-3.8×** vs the 250 µs ceiling (worst:
+Surf 92.2 → 2.71×); worst steady max ~101 µs (Hall, vs the 1100 µs spike
+cap). The wave's fixed-structure adds (tape wow/flutter, the
+monotonic-granular shimmer, the 5-line spring + dispersed 4-line tank
+beds) moved the per-mode averages up from the 2026-12-12 band (~60-74 µs;
+the dials still move coefficients, not work). **The 83 µs keep-threshold
+(250/3) is a derivation of the ORIGINAL 61 µs-era baseline — Surf's 92.2
+exceeds it; the governing guard is the absolute 250 µs cap, which every
+mode clears with ≥ 2.7×.** The caps are KEPT:
+`kOceanReverbCeilingUs = 250` / `kOceanReverbSpikeUs = 1100`; the
+baseline test is PRINT-ONLY (no exact pins — it cannot drift). Guards
 `ReverbCeiling.OceanReverbModeCpuBaseline` / `OceanReverbModeCpuGuard`
 are registered in the **BENCHMARK_TESTS** tier of `script/test-dsp.sh`
 (:120-125).
 
-Test contract (as of db53359b): **59 TESTs** in
-`test/src/ocean_reverb_effect_tests.cpp` (all `OceanReverbTest`) — the
-20 treatment-era law tests (unchanged at mode 0), the hall golden gate +
-`ModeClampAndNames`, the density-coef mirror check, 5 Tape + 7 Gated (+1
-poison-recovery hardening) + 8 Shimmer + 6 SpringBed + 7 TankBed mode
-gates (every threshold measured-then-pinned, revert-sensitive), the four
-digest-isolation gates, and the 3 wrapper-trim gates — plus the
-default-tier `OceanReverbCharacterProbe.CharacterMetrics`. Decay-law
-guards assert the decay law, never a silence floor
-(`MaxTailRingsForSeconds`: late/early RMS ratio vs the 0.25 bound — the
-0.9995 cap barely decays, so a ratio bound catches a click's
-collapse-to-zero).
+Test contract (as of 6377cf23): **70 TESTs** in
+`test/src/ocean_reverb_effect_tests.cpp` (all `OceanReverbTest`) +
+**3 `OceanAudibleDiffTest`s** in `test/src/ocean_reverb_audible_diff_tests.cpp`
++ the default-tier `OceanReverbCharacterProbe.CharacterMetrics`.
+Composition: the 20 treatment-era law tests (unchanged at mode 0), the
+hall golden gate + `ModeClampAndNames` (pins the Surf/Swell display
+names) + `ModeDisplayRenameIsDisplayOnly` (strings + index static_asserts
++ absence of the old strings), the tape/gated/shimmer/bed mode-law gates
+(every threshold measured-then-pinned, revert-sensitive; the density-coef
+mirror check is RETIRED), the **six shimmer character gates**
+(`ShimmerOctaveBalanceAtDefault`, `ShimmerResolvedVoicesGate`,
+`ShimmerBeatRateGate`, `ShimmerAntiAliasImageGate`,
+`ShimmerLadderInversionGate`, `ShimmerAudibleDifferentiationVsHall`)
+alongside the stability proofs (`ShimmerLoopStaysBounded`,
+`ShimmerPreservesHallDecay`), the **five bed gates**
+(`BedResidualSpectralRippleUnderBx15Anchor`, `BedShareLateFieldUnder60Pct`,
+`BedDecayWithin2xWashT20`, `NoDiscreteEarlyRepeatsInBedResidual`,
+`BedShareBalanceWindowFifteenToForteFivePct`), the **three audible-diff
+gates** (`TapeTemporalWowGate`, `GatedAudibleActionGate`,
+`PairwiseFloorMatrix`), the four digest-isolation gates (WAVE-ADDENDUM
+re-cut protocol above), and the three wrapper-trim gates
+(`ModeTrimTablePinned`, `ModesLevelParityAfterTrim`,
+`ModeTrimGlideIsClickFree`). Full DspTests state at 6377cf23:
+**1755 ran / 1748 passed / 7 skipped / 0 failed**. Decay-law guards
+assert the decay law, never a silence floor (`MaxTailRingsForSeconds`:
+late/early RMS ratio vs the 0.25 bound — the 0.9995 cap barely decays, so
+a ratio bound catches a click's collapse-to-zero); the gated family
+documents its intentional truncation (the G1 cut) without asserting
+silence.
+
+## Audible-differentiation law (character wave)
+
+The user complaint "not hearing a lot of difference between hall tape and
+gated" became a permanent gate family: **every mode pair must be audibly
+different**, measured in the domain where each mode's character lives.
+
+- **Pairwise floor matrix** (`PairwiseFloorMatrix`): every pair meets ≥1
+  of {RMS Δ ≥ 3 dB, band Δ ≥ 2 dB, centroid Δ ≥ 10%, slow-AM Δ ≥ 3 dB,
+  t40 Δ ≥ 15%} on the deterministic loop stimulus. Two principled
+  exemptions: **gatedOk** — pairs touching Gated are judged by the
+  audible-action criterion instead (gate chopping makes sustained
+  statistics meaningless — the M4-reviewer rule); **tank-cell** — the
+  Hall−Swell pair is judged by a **burst-domain** criterion because the
+  sustained-loop domain is provably blind to a ~4%-energy bed (the
+  dilution law, all derived in-gate: the bed carries 4.3% of sustained
+  energy; the AM fan scales sublinearly at +0.5 dB per 4× depth; the t40
+  budget collides with the bedShare cap — and the pair's ONLY pre-fix
+  carrier was the pathology the fix killed, the 1.85 s solo slapback ring
+  passing t40).
+- **Tank-cell criterion** (revert-sensitive by construction): bedRms/hallRms
+  over [0.3, 1.8] s ≥ −12 dB floor (measured −9.60) AND bedShareLate
+  (1.5-4.0 s) ≥ 25% (measured 49.15). The **negative control runs through
+  the same code path**: hall scored through the tank-cell measurement gives
+  audDelta −257.69 dB / bedShareLate 0.00% → BOTH FAIL. A criterion that
+  passes on hall is not a differentiation criterion — the window is the
+  EARLIEST passing one with ≥2 dB margin, not the most extreme.
+- The tape and gated lanes carry their own positive gates:
+  `TapeTemporalWowGate` (0.3-0.7 Hz envelope-AM delta ≥ +6 dB vs hall;
+  probe sidebands ±0.45 Hz ≥ hall+6 dB) and `GatedAudibleActionGate`
+  (∃ 100 ms window: hall RMS > −60 dBFS AND gated−hall < −12 dB).
 
 Budget note (cross-link): the [reverb-families](reverb-families.md) page
 keeps the Spring and Retro budget notes; the FDN write law that lived

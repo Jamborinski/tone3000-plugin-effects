@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:218f9986ed8dc02aed3c8cadaaaaf7eb4a124ca9edbc6e418c02e9224eb830f6",
+  "pageVersion": "sha256:2c86fd68f6de41da6815b1dda9f9f7c37e04ef9cd04ce7d6de48331a9e737f9e",
   "claims": [
     {
       "id": "claim_829945d585c547d683fd5ee4e72297e5",
@@ -123,10 +123,32 @@
           "version": "repo-file-v1:sha256:f21994e38134bd48b305d89e8c56163d5c08e34efd567ac1aa7d9f077798c0af"
         }
       ]
+    },
+    {
+      "id": "claim_7116be4f40964daeb48550a7a1191554",
+      "statement": "OceanReverb (openwiki/systems/ocean-reverb.md): six-mode system displayed Hall/Tape/Gated/Shimmer/Surf/Swell — modes 4/5 display-renamed Surf/Swell by the 2026-12-13 character wave (commit 258c840b) through OceanReverb::modeName() (OceanReverb.cpp:471); enums kSpringBed/kTankBed and persisted indices 4/5 unchanged (never-renumbered law). Worst-mode CPU: Surf (kSpringBed) 92.2 µs warm avg per block (COMMIT-4 record, head 64d2b50c) — 2.7× headroom under kOceanReverbCeilingUs = 250 with kOceanReverbSpikeUs = 1100 unchanged; the 83 µs (250/3) keep-threshold is a derivation of the original 61 µs-era baseline that Surf exceeds, so the absolute cap is the governing guard. Test contract as of 6377cf23: 70 OceanReverbTest TESTs + 3 OceanAudibleDiffTest TESTs (PairwiseFloorMatrix makes every mode pair audibly-different) + the default-tier character probe.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
+          "version": "repo-file-v1:sha256:6f0a6bb2da7d7690c1cf485294d163bb0b7af1af4ee19f3f9403d014885ebf80"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_audible_diff_tests.cpp",
+          "version": "repo-file-v1:sha256:271cee01c2f3cb0bc2484c18f877d87337a64c8585dc90e3de9760e3397636d2"
+        },
+        {
+          "resource": "repo://test/src/ocean_reverb_effect_tests.cpp",
+          "version": "repo-file-v1:sha256:e879e68a062e5804f17f23f933e78e19512eb8989009e1e4027d64f021d87bc8"
+        },
+        {
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
+          "version": "repo-file-v1:sha256:ddbf045bcd83c7e9de1145ea3ba6b85f37865d6274f5c3b9262df974e5718240"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-13T04:58:33.180Z"
+    "at": "2026-12-13T18:43:16.058Z"
   }
 }

@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T22:35:42.169Z" }
+generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T04:58:33.180Z
+    at: 2026-12-13T18:43:16.058Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -47,7 +47,8 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   questions start at spring-reverb** (the 4-mode SpringReverb system);
   the reverb-family overview lives on reverb-families. **Ocean
   questions start at ocean-reverb** (the six-mode system — Hall/Tape/
-  Gated/Shimmer/Spring Bed/Tank Bed — on a 16-line Hadamard FDN wash;
+  Gated/Shimmer/Surf/Swell (display names; enums kSpringBed/kTankBed and
+  indices 4/5 unchanged) — on a 16-line Hadamard FDN wash;
   one factory preset per mode). The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
