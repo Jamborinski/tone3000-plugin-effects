@@ -1467,6 +1467,88 @@ struct ChainBlock {
             oceanTankDiffuse, oceanModRate, oceanModDepth, oceanSpread, oceanBloom,
             oceanReverbMode};
   }
+
+  // ---- M6a per-mode output level trim (house multi-mode rule) -------------
+  // StudioCompressor::kModeTrimDb precedent (StudioCompressor.h:219-227):
+  // a named dB table applied POST-ENGINE as a smoothed gain multiply so
+  // every mode lands on one level (the AGENTS.md multi-mode law: measure one
+  // fixed reference through every mode, apply a per-mode trim in the
+  // WRAPPER, post-engine / pre-user-gain, smoothed on mode switch; the
+  // StudioCompLevelTest template pins it).
+  // PLACEMENT is HERE (the chain layer), NOT inside OceanReverb::process:
+  // the engine's renders are digest-pinned (the M1-M5 isolation goldens in
+  // ocean_reverb_effect_tests.cpp), so the trim must stay wrapper-side.
+  // Processor.cpp applies it right after oceanReverb.process(buffer) --
+  // post-engine, pre-post-EQ, pre-mix, pre-user-gain (the StudioComp
+  // trim-then-EQ order). Mode-driven from the persisted oceanReverbMode
+  // (no new persisted param, no five-sources change). Wrapper-side trim
+  // adds no engine CPU -- the reverb ceiling watch is unaffected.
+  // PROVENANCE of the table values: measured on the HOUSE reference law
+  // (sine + pluck train, full-render RMS, wet-only, real processor path --
+  // OceanReverbTest.ModesLevelParityAfterTrim measures and re-pins them;
+  // the StudioCompLevelTest template). The wave prints used a DIFFERENT
+  // protocol (noise burst + windowed tail RMS) and do NOT transfer: M1 tape
+  // -2.9 / M3 shimmer -2.0 / M4 spring +1.87 (post-comb-fix; the M4-era
+  // +1.31 is superseded) / M5 tank +11.94 (late-field). On the house
+  // continuous reference the measured deltas vs kHall are tape -1.96 /
+  // shimmer -0.20 / spring +2.72 / tank +0.05 -- tank's +11.94 dB is a
+  // POST-BURST late-field excess (the bed rings after the input stops)
+  // that the sustained-program RMS dilutes to parity; the trim matches the
+  // SUSTAINED level the user hears while playing, per the house law.
+  // trim = -(delta) pulls every mode onto hall.
+  // kGated is TRIM 0 BY DESIGN: its pre-gate wash is bit-identical to
+  // hall (the M2 identity chain -- the parity gate measures -0.00 dB) and
+  // the -50 dBFS gate is a tail-termination character device -- gate
+  // chopping makes raw RMS level comparisons meaningless (M4-reviewer
+  // rule), so a static trim would fight the gate's duty cycle, not a level
+  // error. With a continuous program the gate stays open anyway.
+  static constexpr float kOceanModeTrimDb[OceanReverb::kNumModes] = {
+      0.0f,     // kHall      -- the reference level (0 dB by definition)
+      +1.96f,   // kTape      -- house reference: tape reads -1.96 dB under hall
+      0.0f,     // kGated     -- by design (see above)
+      +0.20f,   // kShimmer   -- house reference: shimmer reads -0.20 dB under hall
+      -2.72f,   // kSpringBed -- house reference: +2.72 dB over hall
+      -0.05f,   // kTankBed   -- house reference: +0.05 dB over hall (sustained)
+  };
+  // The ramp constant follows the StudioComp trim precedent (kTrimTau 50 ms)
+  // and the chain's other per-block smoothers (0.05f in prepareChainBlock).
+  static constexpr double kOceanTrimTauSec = 0.05;
+  // Live trim gain. Snapped in prepareChainBlock (the StudioComp
+  // prepare()/reset() pattern), retargeted per block from the persisted mode
+  // (JUCE's setTargetValue early-outs when unchanged, so per-block
+  // retargeting is free). Hall's 0 dB entry is exactly 1.0f -> x * 1.0f is
+  // bit-identical, so hall renders pass through the trim untouched.
+  juce::LinearSmoothedValue<float> oceanModeTrimGain{1.0f};
+
+  // Apply the per-mode output trim to the block's wet buffer. Processor.cpp
+  // calls this right after oceanReverb.process. StudioComp process()
+  // pattern: at rest the gain is a hoisted constant multiply; while the
+  // 50 ms ramp moves it, per-sample steps (click-free -- pinned by
+  // OceanReverbTest.ModeTrimGlideIsClickFree).
+  void processOceanModeTrim(juce::AudioBuffer<float>& buffer, int numChannels,
+                            int numSamples) {
+    const int mode = juce::jlimit(0, OceanReverb::kNumModes - 1, oceanReverbMode);
+    oceanModeTrimGain.setTargetValue(
+        juce::Decibels::decibelsToGain(kOceanModeTrimDb[mode]));
+    float* const pL = buffer.getWritePointer(0);
+    float* const pR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!oceanModeTrimGain.isSmoothing()) {
+      const float g = oceanModeTrimGain.getNextValue();
+      for (int i = 0; i < numSamples; ++i) {
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    } else {
+      for (int i = 0; i < numSamples; ++i) {
+        const float g = oceanModeTrimGain.getNextValue();
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    }
+  }
+
   // Convolution (EffectKind::Convolution): IR-driven convolution reverb (see
   // ConvolutionReverb.h). Five user controls, all normalised except the two
   // trim times (seconds of the raw IR). Pre-delay, fades and fade curves run

@@ -17,7 +17,11 @@
 // other rate the block is not prepared and process() passes the dry through
 // untouched.
 
+#include "ChainBlock.h"   // M6a trim gates: the wrapper-side trim table +
+                          // processOceanModeTrim live on the chain block.
 #include "OceanReverb.h"
+#include "Processor.h"    // M6a parity gate: renders through the REAL
+                          // processor path (StudioCompLevelTest template).
 #include "SpringTankMath.h"  // TEST-SIDE ONLY (M4 Finding 4: the mirrored
                              // density-coef static check); the house
                              // no-cross-include rule targets ENGINE includes.
@@ -31,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <utility>
@@ -2049,7 +2054,12 @@ TEST(OceanReverbTest, ShimmerModeLiveFiniteDeterministic) {
     return render(d, in);
   };
 
-  // Determinism: two fresh mode-3 engines, identical params, bit-identical.
+  // Determinism: two fresh mode-3 engines, identical params. M3 review
+  // nit (record accuracy): the check below is EXPECT_FLOAT_EQ -- the house
+  // per-sample determinism idiom -- not a bit-exact vector compare (the
+  // tank determinism gate's EXPECT_EQ(r1, r2) is the bit-identical form).
+  // The engine is closed-form, so either passes, but the wording must match
+  // what the assertion proves.
   OceanReverb::Params det;
   det.tankDiffuse = 0.7;
   det.preDiffuse = 0.6;
@@ -2060,7 +2070,7 @@ TEST(OceanReverbTest, ShimmerModeLiveFiniteDeterministic) {
   ASSERT_EQ(a.size(), b.size());
   for (size_t i = 0; i < a.size(); ++i)
     EXPECT_FLOAT_EQ(a[i], b[i]) << "sample " << i
-                                << ": mode 3 must render bit-identically";
+                                << ": mode 3 must render identically across fresh engines";
 
   // Liveness: the wash rings (defaults).
   {
@@ -2979,4 +2989,230 @@ TEST(OceanReverbTest, TankBedModeLiveFiniteDeterministic) {
               << " dB (print-only; the M6 wrapper table owns per-mode trim)"
               << std::endl;
   }
+}
+
+// ---- M6a wrapper per-mode trim gates --------------------------------------
+//
+// The trim lives WRAPPER-SIDE (ChainBlock::kOceanModeTrimDb +
+// processOceanModeTrim, applied by Processor.cpp right after
+// oceanReverb.process) -- the engine's renders stay digest-pinned (the
+// isolation goldens above never see it). These gates pin the house
+// multi-mode law: one fixed reference (the StudioCompLevelTest stimulus --
+// sine + pluck train) rendered through the REAL processor at defaults, every
+// mode's output level landing on hall's within a tight band after trim.
+
+namespace {
+
+constexpr int kProcBlock = 512;
+// 44100 * 2 = 88200 samples total (~1.84 s at 48 kHz) -- the StudioComp
+// reference length, kept so the two level tables are comparable.
+constexpr int kRefTotal = 44100 * 2;
+constexpr int kRefHalf = 44100;  // first half: 1 kHz sine; second: pluck train
+// -12 dBFS / -6 dBFS in linear amplitude (StudioCompLevelTest values).
+constexpr double kRefSineAmp = 0.251188643150958;
+constexpr double kRefPluckAmp = 0.501187233627272;
+constexpr double kRefPluckFreq = 800.0;
+constexpr double kRefPluckPeriod = 0.25;   // 250 ms between bursts
+constexpr double kRefPluckTau = 0.1;       // 100 ms decay time constant
+
+// Build the stereo reference signal (StudioCompLevelTest::makeReference):
+// first kRefHalf samples a 1 kHz sine at -12 dBFS, then a pluck train of
+// 800 Hz bursts 250 ms apart at -6 dBFS, exponential decay tau=100 ms
+// (identical L/R). A CONTINUOUS program keeps the kGated gate open for the
+// whole render (the 1.3 s hold bridges the pluck gaps), so every mode is
+// compared on its ungated level -- the M4-reviewer rule for gated mode.
+std::vector<std::array<float, 2>> makeOceanLevelReference() {
+  std::vector<std::array<float, 2>> in(static_cast<size_t>(kRefTotal));
+  for (int i = 0; i < kRefTotal; ++i) {
+    float sample = 0.0f;
+    if (i < kRefHalf) {
+      const double t = static_cast<double>(i) / kFs;
+      sample = static_cast<float>(kRefSineAmp * std::sin(2.0 * kPi * 1000.0 * t));
+    } else {
+      const double t = static_cast<double>(i - kRefHalf) / kFs;
+      const double tInBurst = std::fmod(t, kRefPluckPeriod);
+      const double decay = std::exp(-tInBurst / kRefPluckTau);
+      sample = static_cast<float>(kRefPluckAmp * decay *
+                                  std::sin(2.0 * kPi * kRefPluckFreq * t));
+    }
+    in[static_cast<size_t>(i)][0] = sample;
+    in[static_cast<size_t>(i)][1] = sample;
+  }
+  return in;
+}
+
+struct OceanLevelResult {
+  double rmsDb;
+  double peakDb;
+};
+
+// Average RMS (both channels) + peak in dBFS over the full render.
+OceanLevelResult measureOceanLevel(const std::vector<std::array<float, 2>>& out) {
+  double sumSq = 0.0;
+  double peak = 0.0;
+  const double totalSamples = static_cast<double>(out.size()) * 2.0;
+  for (const auto& s : out) {
+    sumSq += static_cast<double>(s[0]) * s[0] + static_cast<double>(s[1]) * s[1];
+    peak = std::max(peak, std::max(std::abs(static_cast<double>(s[0])),
+                                   std::abs(static_cast<double>(s[1]))));
+  }
+  const double rms = std::sqrt(sumSq / totalSamples);
+  return {20.0 * std::log10(std::max(rms, 1e-30)),
+          20.0 * std::log10(std::max(peak, 1e-30))};
+}
+
+}  // namespace
+
+TEST(OceanReverbTest, ModesLevelParityAfterTrim) {
+  const auto in = makeOceanLevelReference();
+
+  struct Row {
+    const char* name;
+    OceanLevelResult level;
+  };
+  std::vector<Row> rows(OceanReverb::kNumModes);
+
+  for (int mode = 0; mode < OceanReverb::kNumModes; ++mode) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, static_cast<int>(kFs), kProcBlock);
+    proc.prepareToPlay(kFs, kProcBlock);
+    if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+      *v = 0.0f;
+    const auto id = proc.addEffectBlock(EffectKind::OceanReverb, "left", 0);
+    ASSERT_FALSE(id.empty()) << "addEffectBlock(OceanReverb) was rejected";
+    ASSERT_TRUE(proc.setBlockParam(id, "oceanReverbMode",
+                                   static_cast<double>(mode)));
+    // Wet-only measurement: the trim is a wet-staging gain; the factory 50%
+    // mix would dilute every mode's delta with the common dry term.
+    ASSERT_TRUE(proc.setBlockParam(id, "mix", 1.0));
+
+    juce::AudioBuffer<float> buf(2, kProcBlock);
+    juce::MidiBuffer midi;
+    std::vector<std::array<float, 2>> out(static_cast<size_t>(kRefTotal),
+                                          {0.0f, 0.0f});
+    for (int off = 0; off + kProcBlock <= kRefTotal; off += kProcBlock) {
+      buf.clear();
+      for (int i = 0; i < kProcBlock; ++i) {
+        buf.setSample(0, i, in[static_cast<size_t>(off) + static_cast<size_t>(i)][0]);
+        buf.setSample(1, i, in[static_cast<size_t>(off) + static_cast<size_t>(i)][1]);
+      }
+      proc.processBlock(buf, midi);
+      for (int i = 0; i < kProcBlock; ++i) {
+        out[static_cast<size_t>(off) + static_cast<size_t>(i)][0] = buf.getSample(0, i);
+        out[static_cast<size_t>(off) + static_cast<size_t>(i)][1] = buf.getSample(1, i);
+      }
+    }
+    rows[static_cast<size_t>(mode)] = {OceanReverb::modeName(mode),
+                                       measureOceanLevel(out)};
+  }
+
+  const double hallRmsLinear =
+      std::pow(10.0, rows[static_cast<size_t>(OceanReverb::kHall)].level.rmsDb / 20.0);
+
+  // Print the table (measure-then-pin: the "delta vs hall" column is the
+  // POST-TRIM residual; the correct trim entry = trim - delta).
+  std::cout << "\n[ocean-level] per-mode output level at defaults (post-trim, "
+               "wet-only, real processor path):" << std::endl;
+  std::cout << "  mode          RMS dBFS   peak dBFS   delta vs hall   trim dB"
+            << std::endl;
+  std::cout << "  ----          --------   ---------   -------------   -------"
+            << std::endl;
+  for (int mode = 0; mode < OceanReverb::kNumModes; ++mode) {
+    const double rmsLinear =
+        std::pow(10.0, rows[static_cast<size_t>(mode)].level.rmsDb / 20.0);
+    const double deltaDb =
+        20.0 * std::log10(std::max(rmsLinear, 1e-30) / hallRmsLinear);
+    std::cout << "  " << std::left << std::setw(12)
+              << rows[static_cast<size_t>(mode)].name << std::right << std::fixed
+              << std::setprecision(2) << std::setw(10)
+              << rows[static_cast<size_t>(mode)].level.rmsDb << std::setw(12)
+              << rows[static_cast<size_t>(mode)].level.peakDb << std::setw(14)
+              << deltaDb << std::setw(9)
+              << ChainBlock::kOceanModeTrimDb[mode] << std::endl;
+  }
+
+  // Gate (a): level parity. Every mode's POST-TRIM rendered RMS must land
+  // within +/-0.5 dB of hall's. The trim table is the measured -(delta) of
+  // this exact protocol (house sine+pluck reference; the wave prints used a
+  // burst+windowed protocol and do NOT transfer -- see the ChainBlock.h
+  // provenance note); kGated stays inside the band with trim 0 BY DESIGN:
+  // the continuous program holds its gate open (the 1.3 s hold bridges the
+  // pluck gaps), so its ungated wash IS hall's wash (the M2 identity chain).
+  for (int mode = 0; mode < OceanReverb::kNumModes; ++mode) {
+    const char* name = rows[static_cast<size_t>(mode)].name;
+    EXPECT_TRUE(std::isfinite(rows[static_cast<size_t>(mode)].level.rmsDb))
+        << "mode " << mode << " (" << name << ") RMS is not finite";
+    EXPECT_GT(rows[static_cast<size_t>(mode)].level.rmsDb, -60.0)
+        << "mode " << mode << " (" << name << ") RMS is below -60 dBFS";
+    const double rmsLinear =
+        std::pow(10.0, rows[static_cast<size_t>(mode)].level.rmsDb / 20.0);
+    const double deltaDb =
+        20.0 * std::log10(std::max(rmsLinear, 1e-30) / hallRmsLinear);
+    EXPECT_LT(std::abs(deltaDb), 0.5)
+        << "mode " << mode << " (" << name << ") post-trim RMS is " << deltaDb
+        << " dB from hall (must be within +/-0.5 dB -- re-measure and re-pin "
+           "ChainBlock::kOceanModeTrimDb if this fails)";
+  }
+}
+
+TEST(OceanReverbTest, ModeTrimGlideIsClickFree) {
+  // Gate (b): a mode switch WITH a trim change must be click-free (the
+  // derivative law, the gated-edge pattern). Constant 0.5 signal through
+  // the REAL trim path (ChainBlock::processOceanModeTrim) with the mode
+  // flipped hall -> tank bed at ~100 ms: every output derivative must come
+  // from the 50 ms gain ramp, never a step.
+  ChainBlock blk(std::string("ocean"), ChainBlockType::EFFECT);
+  blk.oceanReverbMode = OceanReverb::kHall;
+  blk.oceanModeTrimGain.reset(kFs, ChainBlock::kOceanTrimTauSec);
+  blk.oceanModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(
+          ChainBlock::kOceanModeTrimDb[OceanReverb::kHall]));
+
+  juce::AudioBuffer<float> buf(2, kProcBlock);
+  std::vector<float> out;
+  out.reserve(200 * static_cast<size_t>(kProcBlock));
+  float maxDeriv = 0.0f;
+  float prev = 0.0f;
+  bool first = true;
+  const int switchBlock = 96;  // ~100 ms in: settled at the hall trim (1.0)
+  for (int block = 0; block < 200; ++block) {
+    if (block == switchBlock)
+      blk.oceanReverbMode = OceanReverb::kTankBed;
+    buf.clear();
+    for (int ch = 0; ch < 2; ++ch)
+      for (int i = 0; i < kProcBlock; ++i)
+        buf.setSample(ch, i, 0.5f);
+    blk.processOceanModeTrim(buf, 2, kProcBlock);
+    for (int i = 0; i < kProcBlock; ++i) {
+      const float v = buf.getSample(0, i);
+      if (!first)
+        maxDeriv = std::max(maxDeriv, std::abs(v - prev));
+      prev = v;
+      first = false;
+      out.push_back(v);
+    }
+  }
+
+  // A step from the hall trim (1.0) to the tank trim would spike
+  // 0.5 * |1 - tankGain| ~= 0.37 at the switch sample; the 50 ms linear
+  // ramp spreads the same change over ~2400 samples (~1.6e-4 per sample).
+  EXPECT_LT(maxDeriv, 1e-2)
+      << "the trim glide must be click-free; a mode switch stepped the gain";
+  // Convergence: after the ramp the output is the constant tank trim.
+  const double tankGain = juce::Decibels::decibelsToGain(
+      ChainBlock::kOceanModeTrimDb[OceanReverb::kTankBed]);
+  EXPECT_NEAR(out.back(), 0.5 * tankGain, 1e-5)
+      << "the glide must converge onto the new mode's trim";
+}
+
+TEST(OceanReverbTest, ModeTrimTablePinned) {
+  // Gate (c): the trim table values are pinned -- the measured deltas of
+  // ModesLevelParityAfterTrim's protocol (provenance in ChainBlock.h).
+  // Editing a value here WITHOUT re-measuring fails here.
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kHall], 0.0f);
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTape], +1.96f);
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kGated], 0.0f);
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kShimmer], +0.20f);
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kSpringBed], -2.72f);
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTankBed], -0.05f);
 }

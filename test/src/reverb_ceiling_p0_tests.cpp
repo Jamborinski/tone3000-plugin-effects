@@ -609,8 +609,9 @@ TEST(ReverbCeiling, OceanReverbModeCpuBaseline) {
 // Shimmer 63.0 avg us/block (baseline tier worst 63.0, guard p95 64.7,
 // steady max ~67) -- the four shifted read heads (one extra interpolated
 // pop + phase wrap per sample on lines {2,5,10,13}) + the energy-normalized
-// feedback mix add ~+2.1 us/block over hall, matching the dossier's <2 us
-// estimate; NO mode exceeds the 83 us keep-threshold (250/3), so the caps
+// feedback mix add ~+2.1 us/block over hall -- slightly ABOVE the dossier's
+// <2 us estimate, immaterial against the 83 us keep-threshold (M3 review
+// nit: record accuracy); NO mode exceeds the 83 us keep-threshold (250/3), so the caps
 // are KEPT at 250/1100 -- no re-cap. M4 (kSpringBed) RE-MEASURED the same
 // warm loop across the FIVE-mode axis (2026-12-12): Hall 64.2 / Tape 60.9 /
 // Gated 61.0 / Shimmer 63.0 / Spring Bed 74.0 avg us/block (guard p95 75.8,

@@ -404,15 +404,19 @@ class OceanReverb {
       if (shimmer) {
         // Energy-normalized shifted feedback (dossier §3.3 stability law):
         // fbOut = (out + k*shifted) * norm keeps the per-line feedback energy
-        // at (1 + k^2) * norm^2 = 1 for uncorrelated components, so the
-        // orthonormal-Hadamard loop-gain argument is untouched and the loop
-        // gain stays <= mCompFb <= kMaxLoopGain EXACTLY. The raw add would
-        // scale the per-pass feedback energy by (1+k)^2 = 1.8225 in the
-        // correlated worst case and break that law -- pinned by
-        // ShimmerLoopStaysBounded + LoopGainCappedForEveryDialModes1to3. The
-        // in-loop two-pole LP keeps consuming HF each pass, so the octave
-        // stack only builds while the LP corner (damping dial) leaves
-        // headroom; the tanh is the second line of defence as in hall.
+        // at (1 + k^2) * norm^2 = 1 for UNCORRELATED components -- the raw
+        // add would scale it by (1+k)^2 = 1.8225 even there, breaking the
+        // orthonormal-Hadamard loop-gain argument. M3 review nit (record
+        // accuracy): the bound is NOT an unconditional "EXACTLY" -- in the
+        // correlated worst case the per-pass feedback AMPLITUDE is
+        // (1+k)*norm ~= 1.274 (energy 1.62x), transiently > 1. What keeps it
+        // safe: the age sweep decorrelates out vs shifted (the read offset
+        // advances every sample), the in-loop two-pole LP keeps consuming HF
+        // each pass (the octave stack only builds while the LP corner, i.e.
+        // the damping dial, leaves headroom), the tanh is the second line of
+        // defence as in hall, and the empirical ShimmerLoopStaysBounded +
+        // LoopGainCappedForEveryDialModes1to3 proofs cover the worst-case
+        // dials.
         lastOut = (out + shiftFb * shifted) * shiftFbNorm;
         // Wet contribution: the shifted layer at kShimmerOutTrim, summed
         // PRE-parity-pan so it inherits the bloom/width laws like every line

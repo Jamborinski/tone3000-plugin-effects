@@ -781,6 +781,15 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
   block.wetFadeGain.setCurrentAndTargetValue(block.enabled ? 1.0f : 0.0f);
   block.swapWetMuteGain.reset(chainRate, kSwitchFadeSeconds);
   block.swapWetMuteGain.setCurrentAndTargetValue(1.0f);
+  // M6a ocean per-mode trim: snap onto the CURRENT mode's trim (the
+  // StudioComp prepare()/reset() pattern) -- a created/restored block starts
+  // at its own mode's level; later mode changes glide through
+  // processOceanModeTrim's per-block retarget.
+  block.oceanModeTrimGain.reset(chainRate, ChainBlock::kOceanTrimTauSec);
+  block.oceanModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(
+          ChainBlock::kOceanModeTrimDb[juce::jlimit(
+              0, OceanReverb::kNumModes - 1, block.oceanReverbMode)]));
 
   // Q-F1: keep an armed dry delay line's capacity in step with the
   // chain-domain block size (the ring must span the glide delay plus one
@@ -1878,8 +1887,15 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->rackReverb.process(buffer);
       else if (block->effectKind == EffectKind::SpringReverb)
         block->springReverb.process(buffer);
-      else if (block->effectKind == EffectKind::OceanReverb)
+      else if (block->effectKind == EffectKind::OceanReverb) {
         block->oceanReverb.process(buffer);
+        // M6a per-mode output trim (house multi-mode rule; StudioComp
+        // kModeTrimDb precedent): wrapper-side, post-engine / pre-mix --
+        // the engine's renders stay bit-identical (the pinned digests never
+        // see the trim); smoothed on mode change. Table + application live
+        // in ChainBlock::kOceanModeTrimDb / processOceanModeTrim.
+        block->processOceanModeTrim(buffer, numChannels, numSamples);
+      }
       else if (block->effectKind == EffectKind::Volume)
         block->vol.process(buffer);
       else

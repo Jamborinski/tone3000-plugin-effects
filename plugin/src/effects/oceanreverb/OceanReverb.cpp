@@ -72,6 +72,13 @@ constexpr float kTapeDriveNorm = 0.555f;  // 1.111/2: small-signal slope 1.0
 // and the rate-scaled hold countdown (kGateHoldSec * sampleRate_ in
 // prepare()). The hold of 1.3 s keeps ~2-3 s tails (Deep Blue median T60
 // ~2.1 s) reading as "gated" (audible cut) rather than "short reverb".
+// M6a documentation note (scope 4 -- DELIBERATE, no behavior change): the
+// -50 dBFS ABSOLUTE open threshold is the gate's tail-termination character
+// -- a program-dependent threshold would track the input and never terminate
+// tails -- and the first ~40 ms ramp-in (kGateRampTauSec 8 ms, 5 tau) is by
+// design. The lever for a different feel is PRESET tuning (the hold-adjacent
+// knobs), not an engine change. The M6a trim table keeps kGated at 0 dB for
+// the same reason (ChainBlock::kOceanModeTrimDb).
 constexpr double kGateAttackSec = 0.001;   // detector attack ~1 ms
 constexpr double kGateReleaseSec = 0.050;  // detector release ~50 ms
 constexpr double kGateOpenThresh = 0.003;  // ~-50 dBFS absolute (full-scale ref)
@@ -91,9 +98,12 @@ constexpr double kGateRampTauSec = 0.008;  // gateGain glide tau both edges
 constexpr std::array<int, 4> kShimmerLines = {2, 5, 10, 13};
 // Energy-normalized shifted-feedback mix (dossier §3.3 stability law):
 // fbOut = (out + k*shifted) * norm keeps the per-line feedback energy at
-// (1 + k^2) * norm^2 = 1 for uncorrelated components, so the
-// orthonormal-Hadamard loop-gain argument is untouched and the loop gain
-// stays <= mCompFb <= kMaxLoopGain (the raw add breaks that law).
+// (1 + k^2) * norm^2 = 1 for UNCORRELATED components (the raw add breaks
+// that law). M3 review nit (record accuracy): this is the mean-case bound,
+// not an unconditional one -- the correlated worst case is (1+k)*norm ~=
+// 1.274 amplitude (1.62x energy), transiently > 1; the guarantee rests on
+// the age-sweep decorrelation + in-loop LP + tanh + the empirical
+// ShimmerLoopStaysBounded proof (see the FDNLine shimmer note).
 constexpr float kShimmerFb = 0.35f;
 // 1/sqrt(1 + 0.35^2) = 0.94385835636... rounded to float32 (the dossier's
 // float-expression chain folds 1 ulp lower -- immaterial: (1+k^2)*norm^2 =
@@ -845,8 +855,18 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
     // POST-trim wet sum (STEREO in, stereo out: unlike the mono-drive spring
     // bank the tank is an image-preserving layer -- the LushTank decode
     // keeps L on the L-fed pair and R on the R-fed pair), its output blended
-    // back into the wet sum at the gliding level. PLACEMENT/EXCLUSIVITY:
-    // post-trim/pre-gate, the same seam as the spring bank -- the tank and
+    // back into the wet sum at the gliding level. M6a F1 record accuracy
+    // (M5 review): the tank block sits AFTER the bank block and reads
+    // (outL, outR) POST-bed-addition -- in steady state the tap IS the same
+    // pre-layer wet as the bank's (in pure kTankBed the bank block is
+    // skipped -- springBedLevel == 0 exactly, bedActive false -- so nothing
+    // was added above this seam); during a kSpringBed <-> kTankBed switch
+    // transient each layer momentarily sees the other's glide residual,
+    // which decays over the exit glide and snaps home at <= 1e-4 (the snap
+    // epsilon). The ordering is coupled-by-placement, ACCEPTED because the
+    // two bed modes are exclusive (a mode is ONE value).
+    // PLACEMENT/EXCLUSIVITY: post-trim/pre-gate, the same seam as the
+    // spring bank -- the tank and
     // the gate laws NEVER co-run at full level (kTankBed vs kGated are
     // mutually exclusive modes, and a fresh engine's gateGain is exactly
     // 1.0f outside kGated), so the M2 gate's pre-gate-wet == hall identity
