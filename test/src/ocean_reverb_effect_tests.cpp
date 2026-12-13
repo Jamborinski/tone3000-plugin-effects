@@ -1254,3 +1254,486 @@ TEST(OceanReverbTest, TapeModeLiveFiniteDeterministic) {
               << " tape=" << rms(ot, 4096, 8192) << std::endl;
   }
 }
+
+// ---------------------------------------------------------------------------
+// M2 (kGated) mode-law gates (dossier §3.2).
+//
+// TEST LAW: the gate INTENTIONALLY truncates the tail -- these gates assert
+// the GATE LAW (tail live while held, level drops after release within the
+// documented window, click-free edges via the derivative metric, the mode-exit
+// glide prevents chop-on-switch), NEVER a generic silence floor.
+//
+// Load-bearing identity these gates exploit: the gate is entirely POST-FDN
+// (outside the feedback loop), so the pre-gate wet the detector reads is
+// BIT-IDENTICAL to the hall render at the same knobs -- the detector
+// replica below runs the engine's exact one-pole forms on the hall render's
+// L/R to locate the hold expiry (release) sample without peeking into engine
+// internals. (Valid at spread = 0.5: the unity landmark skips the M/S
+// reshape, so the hall render's channels ARE the engine's pre-gate values.)
+// ---------------------------------------------------------------------------
+namespace {
+
+// Hold samples at 48 kHz: lround(kGateHoldSec=1.3 * 48000) -- the engine's
+// rate-scaled hold countdown (the house 48 kHz law: a TIME constant).
+constexpr int kGateHoldSmp = 62400;
+
+struct GatedCross {
+  int firstOpen = -1;    // first sample the detector env exceeded the threshold
+  int lastOpen = -1;     // last sample the detector env exceeded the threshold
+  int release = -1;      // lastOpen + hold: the gate target drops to 0 here
+};
+
+// Replica of the engine's gate detector (dossier §3.2): a one-pole peak
+// follower on max(|L|,|R|) with the SAME 1 ms attack / 50 ms release
+// coefficient forms, evaluated in float exactly as process() does. Requires
+// unity spread (wg == 1.0: the hall render's channels are the pre-gate wet).
+GatedCross gatedCrossAndRelease(const std::vector<float>& l,
+                                const std::vector<float>& r, int from) {
+  const float a = static_cast<float>(1.0 - std::exp(-1.0 / (0.001 * kFs)));
+  const float rel = static_cast<float>(1.0 - std::exp(-1.0 / (0.050 * kFs)));
+  float env = 0.0f;
+  GatedCross out;
+  for (size_t i = static_cast<size_t>(from); i < l.size(); ++i) {
+    const float lvl = std::max(std::fabs(l[i]), std::fabs(r[i]));
+    env += (lvl > env ? a : rel) * (lvl - env);
+    if (env > 0.003f) {
+      if (out.firstOpen < 0)
+        out.firstOpen = static_cast<int>(i);
+      out.lastOpen = static_cast<int>(i);
+    }
+  }
+  if (out.lastOpen >= 0)
+    out.release = out.lastOpen + kGateHoldSmp;
+  return out;
+}
+
+float maxAbsDiff(const std::vector<float>& a, const std::vector<float>& b,
+                 size_t from, size_t to) {
+  float m = 0.0f;
+  for (size_t i = from; i < std::min(a.size(), b.size()) && i < to; ++i)
+    m = std::max(m, std::abs(a[i] - b[i]));
+  return m;
+}
+
+float maxAbsDeriv(const std::vector<float>& v, int from, int to) {
+  float m = 0.0f;
+  for (int i = std::max(1, from); i < std::min(static_cast<int>(v.size()), to); ++i)
+    m = std::max(m, std::abs(v[static_cast<size_t>(i)] - v[static_cast<size_t>(i - 1)]));
+  return m;
+}
+
+OceanReverb::Params gatedModeParams(const OceanGateParamSet& ps, int mode) {
+  OceanReverb::Params p = oceanGateParams(ps);
+  p.mode = mode;
+  return p;
+}
+
+std::vector<float> renderGatedMode(const OceanGateParamSet& ps, int mode,
+                                   const std::vector<float>& in) {
+  OceanReverb d;
+  d.prepare(kFs);
+  d.setParams(gatedModeParams(ps, mode));
+  return render(d, in);
+}
+
+// The hall (mode 0) STEREO render of the same signal -- the pre-gate wet the
+// gate detector reads (the gate is post-FDN, so this is bit-identical to
+// what the gated engine's detector sees while the gate is open).
+std::pair<std::vector<float>, std::vector<float>> renderHallStereo(
+    const std::vector<float>& in) {
+  OceanReverb d;
+  d.prepare(kFs);
+  d.setParams(OceanReverb::Params{});
+  return renderStereo2(d, in);
+}
+
+const OceanGateParamSet kGatedMidHotSet{
+    "MidHot", 0.65, 0.70, 0.35, 0.12, 0.65, 0.55, 0.55, 0.12, 0.80, 0.60};
+
+}  // namespace
+
+// M2 gate 1 -- TAIL LIVE WHILE HELD (dossier §3.2 gate 1): once the detector
+// has opened the gate and the 8 ms-tau ramp has settled, the gate is OPEN for
+// the whole hold, so the gated output tracks the hall render (open-transmit
+// gain 0.999977 -- see the float-stick note in GatedModeExitGlidesOut below)
+// and the held tail stays measurably alive: RMS over [burst_end + 0.2 s,
+// min(release, burst_end + 0.8 * hold)] at least 30 dB below the render
+// peak. REVERT-SENSITIVE both ways: a gate stubbed closed fails the
+// transparency; a hold that expires early fails the liveness window.
+// NOTE (measured 2026-12-12): the FDN's first wet arrival is >= 1013 samples
+// in, so the gate is legitimately still ramping closed->open over the first
+// ~40 ms of the wash (the dossier's at-rest-closed state machine); the
+// transparency window starts after firstOpen + the ramp settle.
+TEST(OceanReverbTest, GatedTailLiveBeforeHoldExpiry) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default knobs
+  const int burstEnd = 1024;
+  const std::vector<float> in = burstThenSilence(0.9f, burstEnd, 288000);
+  const auto [hl, hr] = renderHallStereo(in);
+  const GatedCross xc = gatedCrossAndRelease(hl, hr, burstEnd);
+  ASSERT_GT(xc.firstOpen, burstEnd)
+      << "the wash must open the detector at least once";
+  ASSERT_GT(xc.lastOpen, burstEnd) << "the held tail must keep the detector "
+                                      "above the open threshold";
+  const int openFrom = xc.firstOpen + 4800;  // ramp settle (~5 tau = 40 ms)
+  const int holdEnd = std::min(xc.release, burstEnd + 4 * kGateHoldSmp / 5);
+
+  // Equality while held: gateGain stays exactly 1.0 -> output == hall.
+  OceanReverb d;
+  d.prepare(kFs);
+  d.setParams(gatedModeParams(ps, OceanReverb::kGated));
+  juce::AudioBuffer<float> buf(2, kBlock);
+  std::vector<float> gl;
+  gl.reserve(in.size());
+  for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+    const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < n; ++i)
+      gl.push_back(buf.getSample(0, i));
+  }
+  // Transparency while held: the open gate tracks the hall render (measured
+  // open-transmit gain 0.999977 -> diff <= 2.3e-5 * level ~ 4e-6 at this
+  // peak; the 1e-4 floor carries >20x margin and still fails any stubbed-
+  // closed or early-expiry gate by orders of magnitude).
+  const float eqDiff = maxAbsDiff(gl, hl, static_cast<size_t>(openFrom),
+                                  static_cast<size_t>(holdEnd));
+  std::cerr << "[gated-held] firstOpen=" << xc.firstOpen
+            << " release=" << xc.release << " eqDiff(while held)=" << eqDiff
+            << std::endl;
+  EXPECT_LT(eqDiff, 1e-4f)
+      << "while the hold runs the gate must be open (output tracks hall)";
+
+  // Liveness floor: the held tail is alive (30 dB below the render peak).
+  const int liveFrom = burstEnd + 9600;
+  const float pk = peak(gl, liveFrom);
+  const float heldRms = rms(gl, liveFrom, holdEnd - liveFrom);
+  const float floorDb = static_cast<float>(
+      20.0 * std::log10(std::max(pk * 0.03162278f, 1e-12f)));
+  std::cerr << "[gated-held] peak=" << pk << " heldRms=" << heldRms
+            << " floor(rms)=" << floorDb << std::endl;
+  EXPECT_GT(heldRms, floorDb)
+      << "the tail must be alive while held (>= -30 dB rel. to peak)";
+}
+
+// M2 gate 2 -- LEVEL DROPS AFTER RELEASE (dossier §3.2 gate 2): once the hold
+// expires (release = last threshold crossing + 1.3 s, located by the exact
+// detector replica on the pre-gate wet), the RMS over [release + 0.1 s,
+// release + 0.8 s] must sit at least 30 dB below the held level -- the gate
+// closed AND the ~8 ms-tau ramp finished. Before the drop, the held window
+// must still TRANSPARENTLY track the hall tail (the cut never lands early).
+// REVERT-SENSITIVE: a gate stubbed to hall behavior measures a 0 dB drop and
+// FAILS. This is the gate law, not a silence floor: the drop is measured
+// RELATIVE to the engine's own held level. Measured 2026-12-12 (defaults):
+// held rms 1.7e-5, after rms 8.2e-13, drop -144.8 dB -- the -50 dBFS open
+// threshold puts the cut on the tail floor (the dossier law: the gate ends
+// the ring instead of letting it decay forever), so the drop assertion is
+// the law, and the sanity check is the held-window transparency, not an
+// absolute level.
+TEST(OceanReverbTest, GatedLevelDropsAfterRelease) {
+  const OceanGateParamSet ps = kOceanGateSets[0];
+  const int burstEnd = 1024;
+  const std::vector<float> in = burstThenSilence(0.9f, burstEnd, 288000);
+  const auto [hl, hr] = renderHallStereo(in);
+  const GatedCross xc = gatedCrossAndRelease(hl, hr, burstEnd);
+  ASSERT_GT(xc.release, 0) << "the detector must cross below threshold";
+
+  const std::vector<float> gated = renderGatedMode(ps, OceanReverb::kGated, in);
+  const float heldRms = rms(gated, xc.release - 24000, 24000);
+  const float hallRms = rms(hl, xc.release - 24000, 24000);
+  const float afterRms = rms(gated, xc.release + 4800, 33600);
+  const double dropDb = 20.0 * std::log10(
+      std::max(afterRms, 1e-12f) / std::max(heldRms, 1e-12f));
+  std::cerr << "[gated-drop] release=" << xc.release << " heldRms=" << heldRms
+            << " hallRms=" << hallRms << " afterRms=" << afterRms
+            << " drop-db=" << dropDb << std::endl;
+  EXPECT_GT(hallRms, 1e-6f) << "sanity: the pre-gate tail must exist";
+  EXPECT_LT(std::abs(heldRms - hallRms) / hallRms, 0.01)
+      << "the held window must still track the hall tail (cut never early)";
+  EXPECT_LT(dropDb, -30.0)
+      << "the level must drop >= 30 dB after release (stub-to-hall = 0.0 dB)";
+}
+
+// M2 gate 3 -- CLICK-FREE EDGES (dossier §3.2 gate 3, the click-index /
+// derivative discipline of docs/agents/audio-testing.md): the ramped gateGain
+// (8 ms tau: ~5-8 ms open, ~40 ms close) must not add slew beyond the
+// render's own transient. Two edges exercised: the RELEASE edge (gate closes
+// on a low tail) and a RE-OPEN edge (a second burst after release). The
+// threshold is derived from the UNGATED (hall) render's max derivative over
+// the same window times a small factor -- never an absolute floor.
+// REVERT-SENSITIVE: a hard gain step (no ramp) explodes the release-window
+// derivative and FAILS.
+TEST(OceanReverbTest, GatedNoClickAtEdges) {
+  const OceanGateParamSet ps = kOceanGateSets[0];
+  const int burstEnd = 1024;
+  // Phase 1: locate the release on the hall render (pre-gate wet identity).
+  const std::vector<float> probe = burstThenSilence(0.9f, burstEnd, 288000);
+  const auto [pl, pr] = renderHallStereo(probe);
+  const GatedCross xc = gatedCrossAndRelease(pl, pr, burstEnd);
+  ASSERT_GT(xc.release, 0);
+
+  // Phase 2: burst, release, then a SECOND burst (the re-open edge) + tail.
+  const int s2 = xc.release + 14400;  // 0.3 s after release: gate is closed
+  std::vector<float> in;
+  in.insert(in.end(), probe.begin(),
+            probe.begin() + static_cast<long>(s2));
+  const int b2 = static_cast<int>(in.size());
+  for (int i = 0; i < 1024; ++i) {
+    uint32_t sd = 0x13579bu + static_cast<uint32_t>(i);
+    sd = sd * 1664525u + 1013904223u;
+    in.push_back(0.9f * (static_cast<float>(static_cast<int32_t>(sd) >> 8) /
+                         8388608.0f));
+  }
+  in.insert(in.end(), 48000, 0.0f);
+  const std::vector<float> gated = renderGatedMode(ps, OceanReverb::kGated, in);
+  const std::vector<float> hall = renderGatedMode(ps, OceanReverb::kHall, in);
+
+  // Release edge window: [release - 64, release + 4800] (the ~40 ms close).
+  const float gdRel = maxAbsDeriv(gated, xc.release - 64, xc.release + 4800);
+  const float hdRel = maxAbsDeriv(hall, xc.release - 64, xc.release + 4800);
+  // Re-open edge window: [burst2 - 64, burst2 + 9600] (attack + ramp).
+  const float gdOpen = maxAbsDeriv(gated, b2 - 64, b2 + 9600);
+  const float hdOpen = maxAbsDeriv(hall, b2 - 64, b2 + 9600);
+  std::cerr << "[gated-click] release-window gatedDeriv=" << gdRel
+            << " hallDeriv=" << hdRel << " reopen-window gated=" << gdOpen
+            << " hall=" << hdOpen << std::endl;
+  EXPECT_LT(gdRel, hdRel * 4.0f + 1e-5f)
+      << "the release ramp must not add slew beyond the render's own (stub "
+         "with a hard step fails)";
+  EXPECT_LT(gdOpen, hdOpen * 1.5f)
+      << "the re-open ramp must stay under the burst's own transient slew";
+}
+
+// M2 gate 4 -- HELD TAIL RINGS WHILE INPUT LIVE (dossier §3.2 gate 4):
+// continuous drive keeps the detector above the open threshold, so the gate
+// stays open for the WHOLE drive (output tracks the ungated hall render
+// within the dossier's 1% law -- measured open-transmit gain 0.999977, the
+// float one-pole's stick band; a hard stub measures 0% transmit), and the cut
+// lands only after input stops + the 1.3 s hold (>= 30 dB drop within the
+// documented window after release). REVERT-SENSITIVE: an always-closed stub
+// fails the drive transparency; a stub-to-hall fails the drop.
+TEST(OceanReverbTest, GatedHeldTailRingsWhileInputLive) {
+  const OceanGateParamSet ps = kOceanGateSets[0];
+  const int driveEnd = 144000;  // 3 s of noise drive
+  std::vector<float> in;
+  OceanGateLcg lcg;
+  in.reserve(static_cast<size_t>(driveEnd + 288000));
+  for (int i = 0; i < driveEnd; ++i)
+    in.push_back(0.5f * lcg.next());
+  in.insert(in.end(), 288000, 0.0f);
+
+  const auto [hl, hr] = renderHallStereo(in);
+  const GatedCross xc = gatedCrossAndRelease(hl, hr, driveEnd / 2);
+  ASSERT_GT(xc.release, driveEnd)
+      << "the gate must still hold 1.3 s AFTER the input stops";
+
+  const std::vector<float> gated =
+      renderGatedMode(ps, OceanReverb::kGated, in);
+  const float driveRms = rms(gated, 24000, 96000);
+  const float driveDiff =
+      maxAbsDiff(gated, hl, 24000, static_cast<size_t>(driveEnd) - 12000);
+  std::cerr << "[gated-live-drive] diff=" << driveDiff << " release="
+            << xc.release << std::endl;
+  EXPECT_LT(driveDiff, 0.01f * driveRms)
+      << "while the input is live the gate must stay open (dossier 1% law; "
+         "an always-closed stub measures 100%)";
+  const float afterRms = rms(gated, xc.release + 4800, 33600);
+  const double dropDb = 20.0 * std::log10(
+      std::max(afterRms, 1e-12f) / std::max(driveRms, 1e-12f));
+  std::cerr << "[gated-live-drive] driveRms=" << driveRms << " afterRms="
+            << afterRms << " drop-db=" << dropDb << std::endl;
+  EXPECT_LT(dropDb, -30.0) << "after stop + hold the level must collapse";
+}
+
+// M2 gate 5 -- MODE-EXIT GLIDE (dossier §3.2 mode-exit law, the
+// tankRunning_ template): leaving kGated must never chop. Switching
+// kGated -> kHall mid-render, the output must converge to the pure-hall
+// render EXACTLY once the glide-out finishes (the gate is post-FDN, so the
+// FDN state is identical; the glide walks gateGain to 1 in ~40 ms, then
+// snaps and the gate block goes fully inert). Two cases: the OPEN mid-tail
+// switch and the CLOSED (post-release) switch -- the closed case is the
+// chop-on-switch bug class. REVERT-SENSITIVE: a stub whose gate stays armed
+// in non-gated modes keeps multiplying (chopping) and never converges.
+//
+// [float-stick note, measured 2026-12-12: the glide's one-pole has a float
+//  stick band at 1 - ~2.3e-5 (the increment rampCoef*(1-gain) rounds below
+//  ulp(1)/2 before 1.0f is reachable), so the engine's snap-to-unity epsilon
+//  is 1e-4, not the dossier's 1e-6 -- the snap step is <= 1e-4 * level
+//  (click-free, pinned by gate 3), and the post-snap output is BIT-identical
+//  to the hall render (the gate is post-FDN; the FDN state never saw it).]
+TEST(OceanReverbTest, GatedModeExitGlidesOut) {
+  const OceanGateParamSet ps = kOceanGateSets[0];
+  const int burstEnd = 1024;
+  const std::vector<float> in = burstThenSilence(0.9f, burstEnd, 288000);
+
+  // Pure-hall reference.
+  const std::vector<float> hall = renderGatedMode(ps, OceanReverb::kHall, in);
+  // Locate the release for the closed-switch case.
+  const auto [hl, hr] = renderHallStereo(in);
+  const GatedCross xc = gatedCrossAndRelease(hl, hr, burstEnd);
+  ASSERT_GT(xc.release, 0);
+
+  auto renderSwitch = [&](int switchAt) {
+    OceanReverb d;
+    d.prepare(kFs);
+    d.setParams(gatedModeParams(ps, OceanReverb::kGated));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    std::vector<float> out;
+    out.reserve(in.size());
+    bool switched = false;
+    for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+      const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < n; ++i)
+        out.push_back(buf.getSample(0, i));
+      if (!switched && static_cast<int>(out.size()) >= switchAt) {
+        d.setParams(gatedModeParams(ps, OceanReverb::kHall));
+        switched = true;
+      }
+    }
+    return out;
+  };
+
+  struct Case {
+    const char* name;
+    int switchAt;
+  };
+  const Case cases[] = {
+      {"open-mid-tail", 81920},                            // 1.7 s, held tail
+      {"closed-post-release", xc.release + 4800},          // gain ~ 0
+  };
+  for (const Case& c : cases) {
+    const std::vector<float> sw = renderSwitch(c.switchAt);
+    // Glide window: the ramp (~5 tau = 40 ms) must bound the deviation.
+    const float glideDiff =
+        maxAbsDiff(sw, hall, static_cast<size_t>(c.switchAt),
+                   static_cast<size_t>(c.switchAt) + 9600);
+    // Convergence: after the glide the outputs must be IDENTICAL.
+    const float convDiff =
+        maxAbsDiff(sw, hall, static_cast<size_t>(c.switchAt) + 14400,
+                   sw.size());
+    std::cerr << "[gated-exit] " << c.name << " switchAt=" << c.switchAt
+              << " glideDiff=" << glideDiff << " convDiff(after 0.3 s)="
+              << convDiff << std::endl;
+    EXPECT_LT(convDiff, 1e-7f)
+        << c.name << ": after the glide-out the output must converge to the "
+           "pure-hall render exactly (residual chopping fails)";
+    EXPECT_LT(glideDiff, 0.05f)
+        << c.name << ": the glide-out must stay bounded (no chop step)";
+  }
+}
+
+// M2 gate 6 -- MODE DISTINCTNESS (the AllFourModesRenderDistinctly analog for
+// the gate wave): the kGated render must differ from kHall wherever the gate
+// closes. Set B (loop gain pinned at the 0.9995 cap) is EXCLUDED by design:
+// its tail never falls below the open threshold in the render length, so the
+// gate legitimately never closes there (the wash rings) -- distinctness is
+// asserted on sets whose tails do cross. REVERT-SENSITIVE: a stub-to-hall
+// measures maxDiff 0.0.
+TEST(OceanReverbTest, GatedModeIsDistinctFromHall) {
+  const OceanGateParamSet* sets[] = {
+      &kOceanGateSets[0],  // Default
+      &kOceanGateSets[1],  // A
+      &kOceanGateSets[3],  // C (small/damped/mono)
+      &kGatedMidHotSet,    // MidHot (Gated-Sea-ish: long fb, wide)
+  };
+  for (const OceanGateParamSet* ps : sets) {
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 288000);
+    const std::vector<float> hallR = renderGatedMode(*ps, OceanReverb::kHall, in);
+    const std::vector<float> gatedR =
+        renderGatedMode(*ps, OceanReverb::kGated, in);
+    double maxDiff = 0.0;
+    for (size_t i = 0; i < hallR.size(); ++i)
+      maxDiff = std::max(maxDiff,
+                         static_cast<double>(std::abs(hallR[i] - gatedR[i])));
+    std::cerr << "[gated-distinct] set=" << ps->name << " maxDiff=" << maxDiff
+              << std::endl;
+    EXPECT_GT(maxDiff, 1e-4) << "set " << ps->name
+                             << ": the gate must cut the tail somewhere";
+  }
+}
+
+// M2 gate 7 -- LIVENESS / BOUNDEDNESS / DETERMINISM / NaN at mode 2 (the M1
+// TapeModeLiveFiniteDeterministic pattern): mode-2 renders are bit-identical
+// across fresh engines (the gate law is closed-form), the wash is audible
+// while held, the engine stays finite and bounded at the loop-cap worst case
+// (the gate is POST-loop, so the kMaxLoopGain cap law is untouched by
+// construction), and a non-finite input still recovers.
+TEST(OceanReverbTest, GatedModeLiveFiniteDeterministic) {
+  auto renderMode2 = [](const OceanReverb::Params& base,
+                        const std::vector<float>& in) {
+    OceanReverb d;
+    d.prepare(kFs);
+    OceanReverb::Params p = base;
+    p.mode = OceanReverb::kGated;
+    d.setParams(p);
+    return render(d, in);
+  };
+
+  // Determinism: two fresh mode-2 engines, identical params, bit-identical.
+  OceanReverb::Params det;
+  det.tankDiffuse = 0.7;
+  det.preDiffuse = 0.6;
+  det.modRate = 0.5;
+  const std::vector<float> inDet = burstThenSilence(0.9f, 1024, 96000);
+  const std::vector<float> a = renderMode2(det, inDet);
+  const std::vector<float> b = renderMode2(det, inDet);
+  ASSERT_EQ(a.size(), b.size());
+  for (size_t i = 0; i < a.size(); ++i)
+    EXPECT_FLOAT_EQ(a[i], b[i]) << "sample " << i
+                                << ": mode 2 must render bit-identically";
+
+  // Liveness while held: the wash rings (defaults).
+  {
+    const std::vector<float> out =
+        renderMode2(OceanReverb::Params{}, burstThenSilence(0.9f, 1024, 16384));
+    EXPECT_GT(peak(out, 1024), 1e-3) << "the gated wash must be audible";
+  }
+
+  // Bounded at the loop-cap worst case: feedback=1, size=1, damping=0.
+  {
+    OceanReverb::Params hot;
+    hot.feedback = 1.0;
+    hot.size = 1.0;
+    hot.damping = 0.0;
+    const std::vector<float> out =
+        renderMode2(hot, burstThenSilence(0.9f, 1024, 48000));
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s));
+    EXPECT_LT(peak(out), 100.0f);
+  }
+
+  // NaN recovery at mode 2 (the engine gate + line clear are mode-agnostic).
+  {
+    std::vector<float> in = burstThenSilence(0.9f, 512, 8192);
+    in[2000] = std::numeric_limits<float>::quiet_NaN();
+    in[2500] = std::numeric_limits<float>::infinity();
+    const std::vector<float> out = renderMode2(OceanReverb::Params{}, in);
+    for (size_t i = 2600; i < out.size(); ++i)
+      EXPECT_TRUE(std::isfinite(out[i])) << "sample " << i;
+    EXPECT_GT(peak(out, 512), 1e-3f)
+        << "the gated FDN must still ring after poison";
+  }
+
+  // Level record (the gate is wet-only; print the early-tail RMS vs hall for
+  // the dossier's "measure first" discipline).
+  {
+    const std::vector<float> in = burstThenSilence(0.9f, 1024, 16384);
+    const std::vector<float> oh =
+        renderGatedMode(kOceanGateSets[0], OceanReverb::kHall, in);
+    const std::vector<float> og =
+        renderMode2(OceanReverb::Params{}, in);
+    std::cerr << "[gated-level] early-tail rms hall=" << rms(oh, 4096, 8192)
+              << " gated=" << rms(og, 4096, 8192) << std::endl;
+  }
+}

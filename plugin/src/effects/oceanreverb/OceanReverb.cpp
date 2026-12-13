@@ -67,6 +67,18 @@ constexpr double kTapeHfCeilingHz = 10000.0;  // tape dial-0 LP ceiling
 constexpr float kTapeDrive = 1.8f;       // 2x the hall drive into the tanh
 constexpr float kTapeDriveNorm = 0.555f;  // 1.111/2: small-signal slope 1.0
 
+// M2 (kGated, dossier §3.2) law constants. TIME constants only -- the 48 kHz
+// law enters via the per-block one-pole coefficient forms (rate-invariant)
+// and the rate-scaled hold countdown (kGateHoldSec * sampleRate_ in
+// prepare()). The hold of 1.3 s keeps ~2-3 s tails (Deep Blue median T60
+// ~2.1 s) reading as "gated" (audible cut) rather than "short reverb".
+constexpr double kGateAttackSec = 0.001;   // detector attack ~1 ms
+constexpr double kGateReleaseSec = 0.050;  // detector release ~50 ms
+constexpr double kGateOpenThresh = 0.003;  // ~-50 dBFS absolute (full-scale ref)
+constexpr double kGateHoldSec = 1.3;
+constexpr double kGateRampTauSec = 0.008;  // gateGain glide tau both edges
+                                           // (~8 ms; 5 tau ~ 40 ms close)
+
 // Audit F11: deterministic per-stage allpass spread factors. One shared
 // coeff for every tank stage (and every input-diffusion tap) gives periodic
 // metallic colouring; a golden-angle sine walk over the stage index spreads
@@ -197,6 +209,18 @@ void OceanReverb::prepare(double sampleRate) {
   if (!sameRateReprepare)
     for (auto& line : fdnLines)
       line.lfoPhase = line.lfoPhaseOffset;
+
+  // M2 (kGated): the hold is a TIME constant (the house 48 kHz law enters via
+  // the rate): kGateHoldSec seconds at every sample rate. A full rebuild also
+  // zeroes the gate state (a re-entry into kGated starts fresh, never a
+  // resurrected frozen tail); a same-rate re-prepare (F7) keeps the running
+  // gate glide -- its contents survive.
+  gateHoldSamples = static_cast<float>(std::lround(kGateHoldSec * sampleRate_));
+  if (!sameRateReprepare) {
+    gateEnv = 0.0f;
+    gateGain = 1.0f;
+    gateHold = 0.0f;
+  }
 }
 
 void OceanReverb::reset() {
@@ -206,6 +230,11 @@ void OceanReverb::reset() {
   for (auto& line : fdnLines) line.reset();
   for (auto& ap : inputDiffL) ap.reset();
   for (auto& ap : inputDiffR) ap.reset();
+  // M2 (kGated): the gate state machine is signal state -- reset() zeroes it
+  // (dossier §3.2: reset/clear path zeroes ALL gate state).
+  gateEnv = 0.0f;
+  gateGain = 1.0f;
+  gateHold = 0.0f;
 }
 
 void OceanReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -363,6 +392,22 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
         tapeLaw ? tapeDepthFac[static_cast<size_t>(i)] : 1.0f;
   }
 
+  // M2 (kGated, dossier §3.2): the gate law's per-block one-pole coefficient
+  // forms (the time constants above -> rate-invariant coefficients). The gate
+  // runs when gatedLaw is set OR the mode-exit glide still has a gain to walk
+  // home (gateGain < 1.0f); once it snaps to 1.0 the per-sample block is
+  // skipped entirely, so modes 0/1/3 carry ZERO gate arithmetic once any
+  // glide-out has finished (and at every fresh engine gateGain starts at
+  // 1.0f exactly -- the hall golden gate never sees a gate op).
+  const bool gatedLaw = (modeLaw_ == kGated);
+  const bool gateActive = gatedLaw || gateGain < 1.0f;
+  const float gateAttackCoef =
+      gateActive ? static_cast<float>(1.0 - std::exp(-1.0 / (kGateAttackSec * sr))) : 0.0f;
+  const float gateReleaseCoef =
+      gateActive ? static_cast<float>(1.0 - std::exp(-1.0 / (kGateReleaseSec * sr))) : 0.0f;
+  const float gateRampCoef =
+      gateActive ? static_cast<float>(1.0 - std::exp(-1.0 / (kGateRampTauSec * sr))) : 0.0f;
+
   std::array<float, kNumLines> lineOuts;
   lineOuts.fill(0.0f);
 
@@ -446,6 +491,46 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
     }
     outL *= curWetNorm;
     outR *= curWetNorm;
+
+    // M2 (kGated, dossier §3.2): the gate state machine -- POST-FDN, on the
+    // WET sum only (the block's Mix machinery crossfades the untouched dry,
+    // so "dry stays, reverb cuts" falls out of the wet-only contract). It is
+    // entirely OUTSIDE the feedback loop: the FDN keeps circulating while
+    // gated (energy bounded by kMaxLoopGain as always), only the OUTPUT is
+    // chopped -- which is also why the release sounds like a gate on the
+    // return, not a kill of the engine, and why the detector reads the
+    // PRE-gate level (the gate never starves itself).
+    if (gateActive) {
+      float gateTarget;
+      if (gatedLaw) {
+        const float lvl = juce::jmax(std::fabs(outL), std::fabs(outR));  // pre-gate
+        gateEnv += (lvl > gateEnv ? gateAttackCoef : gateReleaseCoef) *
+                   (lvl - gateEnv);
+        if (gateEnv > kGateOpenThresh)
+          gateHold = gateHoldSamples;  // level live: (re)start the hold
+        else if (gateHold > 0.0f)
+          gateHold -= 1.0f;
+        gateTarget = (gateHold > 0.0f) ? 1.0f : 0.0f;
+      } else {
+        gateTarget = 1.0f;  // mode-exit glide: a leaving mode never chops
+      }
+      gateGain += gateRampCoef * (gateTarget - gateGain);  // click-free edges
+      outL *= gateGain;
+      outR *= gateGain;
+      if (!gatedLaw && gateGain >= 1.0f - 1e-4f) {
+        // At unity outside kGated: snap and zero the state so re-entry starts
+        // fresh (no resurrected frozen tail) and every later sample skips the
+        // gate block (gateActive false -- gateGain == 1.0f exactly).
+        // M2 measured deviation from the dossier's 1e-6 epsilon: the float
+        // one-pole STICKS at 1 - ~2.3e-5 (the increment rampCoef*(1-gain)
+        // rounds below ulp(1)/2 before 1.0f is reachable), so a 1e-6 test
+        // would never fire; 1e-4 clears the stick band and the snap step is
+        // <= 1e-4 * level -- click-free (the derivative gates pin this).
+        gateGain = 1.0f;
+        gateHold = 0.0f;
+        gateEnv = 0.0f;
+      }
+    }
 
     // Audit F4: M/S width reshape of the wet stereo sum (per-block wg above).
     // g == 1.0 (spread = 0.5) is bit-transparent and skips the reshape.

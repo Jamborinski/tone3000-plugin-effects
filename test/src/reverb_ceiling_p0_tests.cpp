@@ -600,8 +600,11 @@ TEST(ReverbCeiling, OceanReverbModeCpuBaseline) {
 // per-mode loop (2026-12-12, warm guard run): Hall 60.4 us / Tape 60.4 /
 // Gated 60.4 / Shimmer 60.2 avg us/block (baseline tier worst 61.4) -- the
 // tape law adds two per-block table selects + one multiply per line per
-// sample, unmeasurable; NO mode exceeds the 83 us keep-threshold (3x rule
-// inverse of the 250 us cap), so the caps are KEPT at 250/1100 -- no re-cap.
+// sample, unmeasurable; NO mode exceeds the 83 us keep-threshold (250 us cap
+// / 3), so the caps are KEPT at 250/1100 -- no re-cap. M2 (kGated) RE-MEASURED
+// the same warm loop (2026-12-12): Hall 59.8 / Tape 59.9 / Gated 60.0 /
+// Shimmer 59.8 avg us/block -- the gate state machine (~10 flops/sample,
+// post-FDN) is unmeasurable; caps still KEPT.
 // Spike cap: clean warm-run steady max is <= ~103 us
 // under load; batch-run page-in outliers reached 267.1 us on a WARM run (one
 // block in 256, p95 ~94) -- the same scheduler/page-in artifact

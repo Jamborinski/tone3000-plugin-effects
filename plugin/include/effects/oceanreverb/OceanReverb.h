@@ -211,7 +211,7 @@ class OceanReverb {
     // for the wavetable sine.
     double lfoPhase = 0.0;
     // M1 (kTape): the per-line LFO phase offset seeded into lfoPhase by
-    // reset()/full-reprepare (dossier §3.1a golden-angle fan). Mode 0 keeps
+    // reset()/full-rebuild (dossier §3.1a golden-angle fan). Mode 0 keeps
     // 0.0, so reset() evaluates lfoPhase = 0.0 exactly (bit-identical hall).
     float lfoPhaseOffset = 0.0f;
     float lastOut = 0.0f;
@@ -368,6 +368,20 @@ class OceanReverb {
   // switch takes effect between blocks; the block layer fades it).
   float mDriveIn = 0.9f;
   float mDriveNorm = 1.111f;
+
+  // M2 (kGated, dossier §3.2): the post-FDN gate state machine. The detector
+  // (gateEnv) is a one-pole peak follower of the PRE-gate wet level, so the
+  // gate never starves itself; gateGain is a one-pole glide (click-free both
+  // edges); gateHold is the countdown that keeps the gate open kGateHoldSec
+  // past the last level above the open threshold. The whole machine is inert
+  // outside kGated EXCEPT the mode-exit glide (gateGain walks home to 1.0,
+  // never chops a leaving mode); once it snaps to 1.0 the state zeroes and
+  // process() skips the gate block entirely -- every other mode carries ZERO
+  // gate arithmetic (the hall golden gate contract).
+  float gateEnv = 0.0f;          // one-pole peak detector of the pre-gate wet
+  float gateGain = 1.0f;         // smoothed gate multiplier (1 = open)
+  float gateHold = 0.0f;         // hold countdown (samples); 0 = not held
+  float gateHoldSamples = 0.0f;  // lround(kGateHoldSec * sampleRate_), prepare()
 
   // Per-parameter targets, computed in setParams() (message thread) and read
   // by process() (audio thread). Audit F6 (documented, deliberately NOT
