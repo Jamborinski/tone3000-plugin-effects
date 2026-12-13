@@ -1496,11 +1496,18 @@ struct ChainBlock {
   // 0.72 dB sustained on the parity stimulus -- measured -2.98 sine /
   // -3.58 noise raw attribution, pre-wave -2.66 / -3.13; the commit-4
   // sustained-protocol pass is authoritative for the whole table) /
-  // shimmer -0.20 / spring +2.72 / tank +0.05 -- tank's +11.94 dB is a
+  // shimmer -0.54 (M3c provisional re-pin, commit 2; was -0.20) /
+  // spring +2.72 / tank +0.05 -- tank's +11.94 dB is a
   // POST-BURST late-field excess (the bed rings after the input stops)
   // that the sustained-program RMS dilutes to parity; the trim matches the
   // SUSTAINED level the user hears while playing, per the house law.
   // trim = -(delta) pulls every mode onto hall.
+  // PROVISIONAL RE-PIN (character-fix wave commit 2, 2026-12-13,
+  // supervisor decision): the shimmer lane intentionally changed (M3c
+  // monotonic granular read + wobble seed + output-side corner bound);
+  // the measured post-trim residual went -0.20 -> -0.54 dB and the entry
+  // re-pins 0.20 -> 0.74. PROVISIONAL pending commit 3 (the hybrid lanes
+  // re-pin there; commit 4 verifies the final table + CPU baselines).
   // kGated is TRIM 0 BY DESIGN: its pre-gate wash is bit-identical to
   // hall (the M2 identity chain -- the parity gate measures -0.00 dB) and
   // the -50 dBFS gate is a tail-termination character device -- gate
@@ -1513,7 +1520,9 @@ struct ChainBlock {
                 // (M1b provisional re-pin from +1.96: wow/flutter cost 0.72 dB
                 // sustained; commit 4 re-measures authoritatively)
       0.0f,     // kGated     -- by design (see above)
-      +0.20f,   // kShimmer   -- house reference: shimmer reads -0.20 dB under hall
+      +0.74f,   // kShimmer   -- house reference: shimmer reads -0.54 dB under hall
+                // (M3c PROVISIONAL re-pin from +0.20, character wave commit 2;
+                // commit 3 re-measures the hybrid entries, commit 4 verifies)
       -2.72f,   // kSpringBed -- house reference: +2.72 dB over hall
       -0.05f,   // kTankBed   -- house reference: +0.05 dB over hall (sustained)
   };

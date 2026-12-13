@@ -1967,8 +1967,8 @@ TEST(OceanReverbTest, ShimmerAddsOctaveLayer) {
   EXPECT_GT(s880, h880 * 1.5) << "the 880 Hz band must rise over hall";
 }
 
-// M3 gate 3 (dossier §3.3 + wave contract 2 -- THE bounded-loop proof): at
-// the loop-cap worst case (feedback=1 -> mCompFb pinned at kMaxLoopGain
+// M3 gate 3 (dossier §3.3 + wave contract 2 -- THE bounded-loop proof):
+// at the loop-cap worst case (feedback=1 -> mCompFb pinned at kMaxLoopGain
 // 0.9995, size=1, damping=0) a 10 s render must stay FINITE, peak-bounded,
 // and DECAYING -- the saturation-oscillator signature (late >= early, peak
 // pinned) is the failure mode the energy-normalized mix exists to prevent
@@ -1976,6 +1976,20 @@ TEST(OceanReverbTest, ShimmerAddsOctaveLayer) {
 // in the correlated worst case). Energy-growth-slope discipline per
 // docs/agents/dsp-invariants.md: the decay is checked on a LONG render's
 // tail (2 s / 4 s / 8 s windows), not a short-render cap.
+// M3c RE-PROOF (character wave commit 2): the correlated bound under the
+// new law, honestly stated -- the energy-normalized mix alone gives (1+k)*
+// norm ~= 1.274 transient amplitude in the fully-correlated case, so what
+// makes the new law bounded is the M3c chain on BOTH feedback terms: the
+// LOOP drive is the pre-wave house 0.9 (the decoupling -- the retracted
+// 0.75 ladder step collapsed this gate's tail, late-RMS 3.0e-6 vs the 1e-4
+// floor, because the feedback register takes the driveIn-tanh'd wet), the
+// shifted component is bounded by the DEDICATED kShimmerShiftTanDrive 0.9
+// tanh (asymptote driveNorm 1.111) INDEPENDENT of the loop drive, the 5 kHz
+// one-pole ladder cap has |H| <= 1 at every frequency (it can only tighten),
+// and the corner is bounded OUTPUT-side by kShimmerOutScale 0.98 -- measured
+// fb=1.0 corners peak 0.912/0.926 (damp 0.3/0.0 --
+// ShimmerLadderInversionGate). The empirical decay pins below are the
+// end-to-end proof on top of that chain.
 TEST(OceanReverbTest, ShimmerLoopStaysBounded) {
   OceanReverb d;
   d.prepare(kFs);
@@ -1996,10 +2010,13 @@ TEST(OceanReverbTest, ShimmerLoopStaysBounded) {
   std::cerr << "[shimmer-bounded] early=" << early << " mid=" << mid
             << " late=" << late << " mid/early=" << (mid / early)
             << " late/mid=" << (late / mid) << std::endl;
-  // Measured 2026-12-12 (this machine, 10 s worst-case render): early=0.0713,
-  // mid(4s)=0.0124 (0.174x), late(8s)=0.0028 (0.228x of mid) -- monotone
-  // decay, no saturation-oscillator signature (that would pin late/mid ~1.0
-  // or grow), late sits 28x above the liveness floor. STUB (revert): hall at
+  // Measured M3c final (this machine, 10 s worst-case render, house 0.9
+  // loop law + outScale 0.98): early=0.0641, mid(4s)=0.0274 (0.427x),
+  // late(8s)=0.0160 (0.586x of mid) -- monotone decay, no saturation-
+  // oscillator signature (that would pin late/mid ~1.0 or grow), late sits
+  // 160x above the liveness floor. (The retracted driveIn-0.75 config
+  // collapsed this render: late 3.0e-6 -- the decoupling record is in the
+  // kShimmerOutScale constant note.) STUB (revert): hall at
   // the same dials decays SLOWER (MaxTailRings ratio 0.73 at 1.83 s), so the
   // strict-decay pins still hold -- the stub is caught by the octave/distinct
   // gates, this gate pins BOUNDEDNESS, which hall also satisfies by design.
@@ -2176,10 +2193,12 @@ TEST(OceanReverbTest, ShimmerModeLiveFiniteDeterministic) {
     const std::vector<float> os = renderMode3(OceanReverb::Params{}, in);
     std::cerr << "[shimmer-level] early-tail rms hall=" << rms(oh, 4096, 8192)
               << " shimmer=" << rms(os, 4096, 8192) << std::endl;
-    // Measured 2026-12-12: hall 0.0692, shimmer 0.0550 (-2.0 dB) at defaults
-    // -- close enough that NO engine trim is warranted; the house multi-mode
-    // rule puts any per-mode level table in the M4 wrapper (post-engine,
-    // smoothed), engine DSP untouched.
+    // Measured (print-only record; final commit-2 engine): hall 0.0692,
+    // shimmer 0.0581 (-1.5 dB) at defaults -- close enough that NO engine
+    // trim is warranted; the house multi-mode rule puts any per-mode level
+    // table in the M4 wrapper (post-engine, smoothed), engine DSP untouched.
+    // (The SUSTAINED house-protocol record + the provisional trim re-pin
+    // live in ModesLevelParityAfterTrim / ChainBlock.h.)
   }
 }
 
@@ -2250,23 +2269,31 @@ TEST(OceanReverbTest, GatedPoisonRecoveryRingsFreshBurst) {
 // (runOceanGateRender + oceanGateFnv1a) as every other table, so the values
 // match kModeIsolationGoldens. Set C mode 2 L != R is the post-G1 signed-zero
 // split (see the kModeIsolationGoldens addendum).
+// WAVE-ADDENDUM 2 (character-fix wave, commit 2, 2026-12-13): the mode-3
+// entries are sanctioned re-cuts -- the M3c shimmer character wave
+// (monotonic granular read + wobble-phase seed + output-side corner bound)
+// intentionally changes mode 3; the never-re-cut law protects mode 0 and
+// the UNaffected modes, not the character being fixed. Modes 0/1/2 still
+// match (they carry zero shimmer arithmetic -- the hard-skip precedent).
+// Captured on the final commit-2 engine via the digest-print pass, same
+// harness; set C L == R (mono by construction).
 const struct OceanModeIsolationGolden kSpringBedIsolationGoldens[] = {
     {"Default", 0, 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
     {"Default", 1, 0xBDAD58277854F2AFull, 0x90F89F46D89749A4ull},
     {"Default", 2, 0xA43BD91198554590ull, 0x9561429AA20E0F91ull},
-    {"Default", 3, 0x0F6F0081C742B476ull, 0xCCD9CA44794E1864ull},
+    {"Default", 3, 0x6D437D8F4F5080CFull, 0xCF8902488C05A1B7ull},
     {"A", 0, 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
     {"A", 1, 0x87C3A127B29BB2BCull, 0xBDB26EC4AFA67FFDull},
     {"A", 2, 0xED0AB0C5DDF4530Aull, 0x3CEAEF266957A214ull},
-    {"A", 3, 0xD70420C713B46BD8ull, 0xF4F7EE691432E2B4ull},
+    {"A", 3, 0xFBC06A381BF40155ull, 0x74A308141E65B1FBull},
     {"B", 0, 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
     {"B", 1, 0xD3495FE2E37BDD8Dull, 0xA021B76F7DCBF22Dull},
     {"B", 2, 0xFAD44CE50A7A9CA1ull, 0x98BEF3005CF39E2Aull},
-    {"B", 3, 0x134631E3FB661DCEull, 0x4FEC56405FA32557ull},
+    {"B", 3, 0xCEB8BEAC8F9E3791ull, 0x1C54CDEDAE1ECA59ull},
     {"C", 0, 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
     {"C", 1, 0x137BED57C6F72135ull, 0x137BED57C6F72135ull},
     {"C", 2, 0xDF06354051DFE0A2ull, 0x73AB5DB4345CCFA2ull},
-    {"C", 3, 0xF0506F29F011C684ull, 0xF0506F29F011C684ull},
+    {"C", 3, 0xCEE1B7B6948BA996ull, 0xCEE1B7B6948BA996ull},
 };
 
 TEST(OceanReverbTest, Modes0to3RendersBitUnaffectedBySpringBedWave) {
@@ -2614,26 +2641,34 @@ TEST(OceanReverbTest, SpringBedModeLiveFiniteDeterministic) {
 // mode-0/3/4 entries and the hall golden are untouched. Same harness as every
 // other table, so the values match kModeIsolationGoldens. Set C mode 2 L != R
 // is the post-G1 signed-zero split (see the kModeIsolationGoldens addendum).
+// WAVE-ADDENDUM 2 (character-fix wave, commit 2, 2026-12-13): the mode-3
+// entries are sanctioned re-cuts -- the M3c shimmer character wave
+// (monotonic granular read + wobble-phase seed + output-side corner bound)
+// intentionally changes mode 3; the never-re-cut law protects mode 0 and
+// the UNaffected modes, not the character being fixed. Modes 0/1/2/4 still
+// match (they carry zero shimmer arithmetic -- the hard-skip precedent).
+// Values identical to the kSpringBedIsolationGoldens mode-3 rows (same
+// harness, same engine).
 const struct OceanModeIsolationGolden kTankBedIsolationGoldens[] = {
     {"Default", 0, 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
     {"Default", 1, 0xBDAD58277854F2AFull, 0x90F89F46D89749A4ull},
     {"Default", 2, 0xA43BD91198554590ull, 0x9561429AA20E0F91ull},
-    {"Default", 3, 0x0F6F0081C742B476ull, 0xCCD9CA44794E1864ull},
+    {"Default", 3, 0x6D437D8F4F5080CFull, 0xCF8902488C05A1B7ull},
     {"Default", 4, 0x6822C0231C87F0C3ull, 0x663A3C2D8BC1A3BFull},
     {"A", 0, 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
     {"A", 1, 0x87C3A127B29BB2BCull, 0xBDB26EC4AFA67FFDull},
     {"A", 2, 0xED0AB0C5DDF4530Aull, 0x3CEAEF266957A214ull},
-    {"A", 3, 0xD70420C713B46BD8ull, 0xF4F7EE691432E2B4ull},
+    {"A", 3, 0xFBC06A381BF40155ull, 0x74A308141E65B1FBull},
     {"A", 4, 0x1167341228DB01FFull, 0x6A45B35FB76D1264ull},
     {"B", 0, 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
     {"B", 1, 0xD3495FE2E37BDD8Dull, 0xA021B76F7DCBF22Dull},
     {"B", 2, 0xFAD44CE50A7A9CA1ull, 0x98BEF3005CF39E2Aull},
-    {"B", 3, 0x134631E3FB661DCEull, 0x4FEC56405FA32557ull},
+    {"B", 3, 0xCEB8BEAC8F9E3791ull, 0x1C54CDEDAE1ECA59ull},
     {"B", 4, 0xCAF2ADCA95F877B8ull, 0x99AE8B8D852F7263ull},
     {"C", 0, 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
     {"C", 1, 0x137BED57C6F72135ull, 0x137BED57C6F72135ull},
     {"C", 2, 0xDF06354051DFE0A2ull, 0x73AB5DB4345CCFA2ull},
-    {"C", 3, 0xF0506F29F011C684ull, 0xF0506F29F011C684ull},
+    {"C", 3, 0xCEE1B7B6948BA996ull, 0xCEE1B7B6948BA996ull},
     {"C", 4, 0xAC651F0EFE20D217ull, 0xAC651F0EFE20D217ull},
 };
 
@@ -3304,7 +3339,601 @@ TEST(OceanReverbTest, ModeTrimTablePinned) {
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kHall], 0.0f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTape], +2.68f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kGated], 0.0f);
-  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kShimmer], +0.20f);
+  // M3c PROVISIONAL re-pin (commit 2): 0.20 -> 0.74, measured residual
+  // -0.54 dB on ModesLevelParityAfterTrim's house protocol (provenance in
+  // ChainBlock.h; commit 3 re-pins the hybrid entries).
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kShimmer], +0.74f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kSpringBed], -2.72f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTankBed], -0.05f);
+}
+
+
+// ---------------------------------------------------------------------------
+// M3c (kShimmer character wave, /tmp/ocean-char-shimmer) gate family --
+// ported 1:1 from the diagnosis-harness measurements (runs m3c4-m3c8,
+// logs /tmp/ocean_shimmer_m3c*.log). The harness was the measuring
+// instrument; these gates are the law: every threshold is pinned to a
+// harness-measured value with margin, and each gate comment carries the
+// stub (revert) value + the approved-deviation derivation.
+//
+// Measurement-law notes (shared by the whole family):
+//  - Stimulus/dial law mirrors the harness exactly: defaults =
+//    OceanReverb::Params{} NSDMI (== the harness defaultParams); tone =
+//    sustained sine amp 0.4 both lanes (harness makeTone); pluck =
+//    additive 12 harmonics, 1/k amps, phase 0.7k, exp decay tau 0.9,
+//    scale 0.22 (harness pluckInto).
+//  - Engine-state law: fresh engine -> prepare(kFs) -> setParams (the
+//    shipped order; Audit F8 -- reset() is never wired from the block
+//    layer). The harness called reset() after setParams -- which mattered:
+//    the golden-angle wobble offsets were ONLY consumed by reset(), so the
+//    shipped path started all four voices phase-coherent (measured: octave
+//    balance -12.71 shipped vs -9.50 harness-pattern). FIXED in the engine
+//    (commit 2, supervisor decision): setParams now seeds shiftModPhase =
+//    offset on (re-)entry into kShimmer, so the SHIPPED path == the
+//    harness measurement pattern and every pinned number below was
+//    re-measured on the shipped order against the final engine.
+//  - Estimators mirror the harness: rectangular-window Goertzel for band
+//    sums and exact-bin levels (harness goertzelMag); Hann + parabolic
+//    refinement for the resolved-voice scan (goertzelMagHann).
+// ---------------------------------------------------------------------------
+namespace {
+
+// Rectangular-window Goertzel magnitude (the harness goertzelMag port;
+// amplitude convention -- a full-scale sine reads 1.0).
+double oceanRectGoertzelMag(const float* x, int n, double f) {
+  const double w = 2.0 * kPi * f / kFs;
+  const double coeff = 2.0 * std::cos(w);
+  double s1 = 0.0, s2 = 0.0;
+  for (int i = 0; i < n; ++i) {
+    const double s0 = static_cast<double>(x[i]) + coeff * s1 - s2;
+    s2 = s1;
+    s1 = s0;
+  }
+  return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) /
+         static_cast<double>(n);
+}
+
+// Band energy = sum of squared magnitudes over [fLo,fHi] in `steps` steps
+// (the harness bandEnergy port). The step count cancels in the RATIO of two
+// bands measured with the same step -- the gate metric is the 10*log10 of
+// that power ratio.
+double oceanBandEnergy(const float* x, int n, double fLo, double fHi,
+                       int steps) {
+  double e = 0.0;
+  for (int i = 0; i <= steps; ++i) {
+    const double f = fLo + (fHi - fLo) * i / steps;
+    const double m = oceanRectGoertzelMag(x, n, f);
+    e += m * m;
+  }
+  return e;
+}
+
+// Hann-windowed Goertzel magnitude (the harness goertzelMagHann port).
+double oceanHannGoertzelMag(const float* x, int n, double f) {
+  const double w = 2.0 * kPi * f / kFs;
+  const double coeff = 2.0 * std::cos(w);
+  double s1 = 0.0, s2 = 0.0;
+  for (int i = 0; i < n; ++i) {
+    const double h = 0.5 - 0.5 * std::cos(2.0 * kPi * i / (n - 1));
+    const double s0 = h * static_cast<double>(x[i]) + coeff * s1 - s2;
+    s2 = s1;
+    s1 = s0;
+  }
+  return std::sqrt(std::max(0.0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) /
+         static_cast<double>(n);
+}
+
+// Additive pluck (the harness pluckInto port): harmonics 1..12 at 1/k
+// amplitude with phase 0.7k, exponential decay `decayTau`, overall `scale`.
+std::vector<float> oceanAdditivePluck(int frames, double f0,
+                                      double decayTau = 0.9,
+                                      double scale = 0.22) {
+  std::vector<float> x(static_cast<size_t>(frames));
+  for (int i = 0; i < frames; ++i) {
+    const double t = static_cast<double>(i) / kFs;
+    double s = 0.0;
+    for (int k = 1; k <= 12; ++k)
+      s += std::sin(2.0 * kPi * f0 * k * t + 0.7 * k) / k *
+           std::exp(-t / decayTau);
+    x[static_cast<size_t>(i)] = static_cast<float>(scale * s);
+  }
+  return x;
+}
+
+// One resolved-voice peak: parabolic-refined frequency + level (dB rel the
+// window-A max) + A->B drift (dB; 99.0 = unpaired across windows).
+struct OceanVoicePeak {
+  double freq = 0.0, dbA = 0.0, drift = 99.0;
+};
+
+// Two-window Hann+parabolic resolved-voices scan (the harness
+// reportResolvedVoicesHann port): fine 0.05-Hz grid over
+// [center-span, center+span]; each grid frequency takes the MAX over 1-s
+// Hann sub-windows at 0.5-s steps inside window A=[t0,mid] and B=[mid,t1];
+// peaks = local maxima above maxA-40, parabolically refined in linear
+// magnitude, paired across windows by nearest frequency < 1.5 Hz.
+std::vector<OceanVoicePeak> oceanResolvedVoicesScan(
+    const std::vector<float>& m, double center, double span, double t0,
+    double t1, double* maxOut) {
+  auto scan = [&](double a, double b, double ta, double tb,
+                  std::vector<std::pair<double, double>>& out) {
+    const int win = 48000;  // 1-s Hann sub-windows
+    for (double f = a; f <= b; f += 0.05) {
+      double best = -1e9;
+      for (double s0 = ta; s0 + 1.0 <= tb; s0 += 0.5) {
+        const int off = static_cast<int>(s0 * kFs);
+        best = std::max(best, 20.0 * std::log10(std::max(
+            oceanHannGoertzelMag(m.data() + off, win, f), 1e-12)));
+      }
+      out.push_back({f, best});
+    }
+  };
+  std::vector<std::pair<double, double>> A, B;
+  const double mid = t0 + (t1 - t0) / 2.0;
+  scan(center - span, center + span, t0, mid, A);
+  scan(center - span, center + span, mid, t1, B);
+  double maxA = -1e9;
+  for (const auto& p : A)
+    maxA = std::max(maxA, p.second);
+  auto peaks = [&](const std::vector<std::pair<double, double>>& v,
+                   std::vector<OceanVoicePeak>& out) {
+    for (size_t i = 2; i + 2 < v.size(); ++i) {
+      if (v[i].second > v[i - 1].second && v[i].second >= v[i + 1].second &&
+          v[i].second > maxA - 40.0) {
+        // Parabolic refinement in LINEAR magnitude (the harness law).
+        const double y0 = std::pow(10.0, v[i - 1].second / 20.0);
+        const double y1 = std::pow(10.0, v[i].second / 20.0);
+        const double y2 = std::pow(10.0, v[i + 1].second / 20.0);
+        const double denom = y0 - 2.0 * y1 + y2;
+        double dx = (std::fabs(denom) < 1e-18) ? 0.0 : 0.5 * (y0 - y2) / denom;
+        dx = std::max(-1.0, std::min(1.0, dx));
+        const double yp = y1 - 0.25 * (y0 - y2) * dx;
+        out.push_back({v[i].first + dx * 0.05,
+                       20.0 * std::log10(std::max(yp, 1e-12)), 99.0});
+      }
+    }
+  };
+  std::vector<OceanVoicePeak> pkA, pkB;
+  peaks(A, pkA);
+  peaks(B, pkB);
+  for (auto& a : pkA) {
+    double bestD = 1e9, bestB = -1e9;
+    for (const auto& b : pkB) {
+      const double d = std::fabs(b.freq - a.freq);
+      if (d < bestD) {
+        bestD = d;
+        bestB = b.dbA;
+      }
+    }
+    if (bestD < 1.5)
+      a.drift = bestB - a.dbA;
+  }
+  *maxOut = maxA;
+  return pkA;
+}
+
+// Band-limited envelope spectrum top peaks (the ShimmerBeatRateGate
+// estimator, supervisor-approved 2026-12-13): 20-ms rectangular-Goertzel-
+// bank envelope over [bandLo,bandHi] (0.5-Hz bank steps), 5-ms hop;
+// LOCAL-MEAN normalization (divide by a 0.5-s moving average) flattens the
+// pluck decay-curvature artifact -- mean removal does NOT detrend an
+// exponential, so the raw pluck scan reads a spurious 0.15-Hz hump at ~70%
+// depth (measured). Mean-removed Goertzel scan of the normalized envelope
+// over [0.05,10] Hz at 0.05-Hz steps; returns the top-N local maxima as
+// (Hz, dB rel the mean). The gate consumes it as a PROXIMITY metric (the
+// largest in-band peak vs the overall largest) -- the largest-local-max
+// DOMINANCE pick was superseded: on the final engine the spectrum is dense
+// within ~3 dB and the pick lands on measurement artifacts (see the gate).
+std::vector<std::pair<double, double>> oceanEnvelopeSpectrumTop(
+    const std::vector<float>& x, double bandLo, double bandHi, int topN) {
+  const int n = static_cast<int>(x.size());
+  const int win = 960;  // 20 ms
+  const int hop = 240;  // 5 ms
+  const int hops = (n - win) / hop;
+  std::vector<double> env(static_cast<size_t>(hops));
+  for (int i = 0; i < hops; ++i) {
+    const float* p = x.data() + static_cast<size_t>(i) * hop;
+    double e = 0.0;
+    for (double f = bandLo; f <= bandHi + 1e-9; f += 0.5) {
+      const double mg = oceanRectGoertzelMag(p, win, f);
+      e += mg * mg;
+    }
+    env[static_cast<size_t>(i)] = std::sqrt(e);
+  }
+  const double hopRate = kFs / static_cast<double>(hop);  // 200 Hz
+  std::vector<double> norm(static_cast<size_t>(hops));
+  const int maHops = static_cast<int>(0.5 * hopRate);  // 0.5-s moving average
+  double acc = 0.0;
+  for (int i = 0; i < hops; ++i) {
+    acc += env[static_cast<size_t>(i)];
+    if (i >= maHops)
+      acc -= env[static_cast<size_t>(i - maHops)];
+    const int cnt = std::min(i + 1, maHops);
+    norm[static_cast<size_t>(i)] =
+        env[static_cast<size_t>(i)] / (acc / cnt + 1e-15);
+  }
+  double mean = 0.0;
+  for (double v : norm)
+    mean += v;
+  mean /= static_cast<double>(hops);
+  // Full 0.05-Hz grid of mean-removed Goertzel magnitudes of the
+  // normalized envelope, then strict local maxima.
+  std::vector<double> grid;
+  grid.reserve(200);
+  for (double f = 0.05; f <= 10.0; f += 0.05) {
+    const double w = 2.0 * kPi * f / hopRate;
+    const double coeff = 2.0 * std::cos(w);
+    double s1 = 0.0, s2 = 0.0;
+    for (int i = 0; i < hops; ++i) {
+      const double s0 =
+          (norm[static_cast<size_t>(i)] - mean) + coeff * s1 - s2;
+      s2 = s1;
+      s1 = s0;
+    }
+    grid.push_back(std::sqrt(
+        std::max(0.0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) /
+        static_cast<double>(hops));
+  }
+  std::vector<std::pair<double, double>> peaks;
+  for (size_t i = 1; i + 1 < grid.size(); ++i) {
+    const double prevDb =
+        20.0 * std::log10(std::max(grid[i - 1] / (mean + 1e-15), 1e-12));
+    const double db =
+        20.0 * std::log10(std::max(grid[i] / (mean + 1e-15), 1e-12));
+    const double nextDb =
+        20.0 * std::log10(std::max(grid[i + 1] / (mean + 1e-15), 1e-12));
+    if (db > prevDb && db >= nextDb)
+      peaks.push_back({0.05 + 0.05 * static_cast<double>(i), db});
+  }
+  std::sort(peaks.begin(), peaks.end(),
+            [](const auto& a, const auto& b) { return a.second > b.second; });
+  if (static_cast<int>(peaks.size()) > topN)
+    peaks.resize(static_cast<size_t>(topN));
+  std::sort(peaks.begin(), peaks.end());
+  return peaks;
+}
+
+// Render `in` (mono, mirrored to both lanes) through a fresh engine in the
+// shipped prepare -> setParams order at the given mode.
+std::vector<float> oceanRenderMode(const OceanReverb::Params& base, int mode,
+                                   const std::vector<float>& in) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p = base;
+  p.mode = mode;
+  d.setParams(p);
+  return render(d, in);
+}
+
+}  // namespace
+
+// M3c gate 1 (report §5.1, supervisor-approved band-sum rescope): the
+// OCTAVE LAYER LEVEL. Sustained 440 Hz tone (amp 0.4, the harness makeTone
+// law), defaults, steady segment t=3-6 s; the metric is the band-sum
+// E(871-889) - E(430-450) in dB (0.5-Hz rectangular-Goertzel power sums --
+// the harness estimator; the exact-bin 880.000 projection was measured
+// INCOMPATIBLE with the detune fan BY DESIGN -- the voices sit at
+// {876.20, 878.72, 881.28, 883.80} for a 440 input and the coherent
+// projection at exactly 880.000 decorrelates from all of them; the band-sum
+// is the metric that sees the voice pack the ear hears).
+// MEASURED (DspTests, final engine -- wobble seed + house 0.9 loop law +
+// outScale 0.98): shimmer -11.09 dB -- inside the PRIMARY [-12,-4] band
+// (the approved [-14,-4] fallback is NOT needed). Derivation trail: the
+// harness measured -9.50 pre-seed at driveIn 0.75; the phase-coherence fix
+// moved it -1.6 dB (the coherent heads stacked their AM), the restored 0.9
+// loop law and the -0.17 dB outScale moved it back down/up -- the FINAL
+// pinned expectation is the -11.09 measurement, primary band.
+// Hall isolation (the same metric on mode 0): -62.01 dB < -60 -- THIN
+// margin but the engine is deterministic (the same renders every run); the
+// hall must not grow an octave layer (its -80.2 exact-bin 880 leak is tanh
+// H2 only). STUB (revert shimmer to hall): shimmer == hall -> balance ~ -80,
+// BOTH asserts fail.
+TEST(OceanReverbTest, ShimmerOctaveBalanceAtDefault) {
+  const int n = 6 * 48000;
+  const std::vector<float> tone = makeSine(n, 440.0, 0.4f);
+  const std::vector<float> s =
+      oceanRenderMode(OceanReverb::Params{}, OceanReverb::kShimmer, tone);
+  const std::vector<float> h =
+      oceanRenderMode(OceanReverb::Params{}, OceanReverb::kHall, tone);
+  const int segFrom = 3 * 48000, segN = n - segFrom;
+  auto balance = [&](const std::vector<float>& v) {
+    const double eb =
+        oceanBandEnergy(v.data() + segFrom, segN, 430, 450, 40);
+    const double ev =
+        oceanBandEnergy(v.data() + segFrom, segN, 871, 889, 36);
+    return 10.0 * std::log10(std::max(ev, 1e-30) / std::max(eb, 1e-30));
+  };
+  const double balS = balance(s), balH = balance(h);
+  std::cerr << "[shimmer-octbal] balance=" << balS
+            << " dB (primary band [-12,-4]) | hall isolation=" << balH
+            << " dB (< -60, thin-but-deterministic)" << std::endl;
+  EXPECT_GE(balS, -12.0)
+      << "the octave layer must reach the primary band (measured -11.09)";
+  EXPECT_LE(balS, -4.0)
+      << "the octave layer must stay a layer, not a second fundamental "
+         "(measured -11.09)";
+  EXPECT_LT(balH, -60.0)
+      << "hall isolation: mode 0 must not grow an octave layer "
+         "(measured -62.01)";
+}
+
+// M3c gate 2 (report §5.2, supervisor-approved rescope): RESOLVED VOICES.
+// The same 440-tone render; Hann+parabolic two-window scan (A = 2-4 s,
+// B = 4-6 s) over 868-892 Hz. GATE (approved 2026-12-13): >= 3 peaks within
+// 12 dB of the max, each with |A->B drift| < 1.5 dB. The 6-dB original was
+// measured UNREACHABLE by physics, not by defect: the dual-head crossfade
+// read gives each voice a frequency-dependent mean gain
+// E(phi) = (3 + cos phi)/8 with phi(f) = 2*pi*f*(rampRange/2)/fs mod 2pi
+// (up to 6 dB of spread; the v3 voice sits at phi = 180 deg -- the deepest
+// null -- and measures weakest exactly as predicted; its -2.18 dB drift is
+// the 1.21-Hz ramp-rate AM riding on it). The rampRange/2 head offset is
+// FORCED by the wrap-mask geometry (the W/2 variant leaks its B-head wrap
+// step -- measured -19 dB in sim). The >=3-within-12 dB structure still
+// catches the defect class the gate was written for: a dominant IM3 blob
+// puts every other component > 12 dB down -> fails.
+// Wobble ladder (measured, documented per supervisor): +-2c smeared peaks
+// 7-14 dB with 3.7-8.9 dB drift; +-1c still -1.54 dB peak drift + -5..-10
+// dB rectangular skirts; +-0.5c + Hann -> <= 0.47 dB on the strong voices.
+// The never-phase-locked law is satisfied by the continuous 0.11-0.32 Hz
+// wander + the 1.21 Hz ramp AM + ~2.5 Hz inter-voice beats.
+// MEASURED (DspTests, final engine): peaks 876.25 (-36.03, drift -1.84),
+// 878.50 (-31.32, -0.71), 881.36 (-32.63, -0.34), 883.49 (-23.51, +0.33)
+// vs the design law {876.20, 878.72, 881.28, 883.80} -- within 0.05-0.31 Hz.
+// Within 12 dB: 3 (883.49/878.50/881.36); worst |drift| in that set 0.71.
+// The 4th voice (876.25, the phi=180 null voice) sits 12.5 dB under the max
+// -- PRINTED for the record (supervisor instruction) but not gated; its
+// drift (-1.84, the 1.21-Hz ramp-rate AM) is the known wobble-cycling of
+// the deepest-null voice. STUB (revert to the pre-M3c
+// wrap-comb law): the comb cluster sits > 12 dB above everything else ->
+// within-12 count 1, FAILS.
+TEST(OceanReverbTest, ShimmerResolvedVoicesGate) {
+  const int n = 6 * 48000;
+  const std::vector<float> tone = makeSine(n, 440.0, 0.4f);
+  const std::vector<float> m =
+      oceanRenderMode(OceanReverb::Params{}, OceanReverb::kShimmer, tone);
+  double maxA = 0.0;
+  const std::vector<OceanVoicePeak> pk =
+      oceanResolvedVoicesScan(m, 880.0, 12.0, 2.0, 6.0, &maxA);
+  int within12 = 0;
+  double worstDrift = 0.0;
+  const OceanVoicePeak* nullVoice = nullptr;
+  for (const auto& p : pk) {
+    std::cerr << "  voice " << std::fixed << std::setprecision(2) << p.freq
+              << " Hz  A " << p.dbA << "  drift " << p.drift << std::endl;
+    if (p.dbA > maxA - 12.0) {
+      ++within12;
+      worstDrift = std::max(worstDrift, std::fabs(p.drift));
+    }
+    // The record print (NOT a gate): the phi=180 null voice near 876.11.
+    if (std::fabs(p.freq - 876.11) < 1.5)
+      nullVoice = &p;
+  }
+  if (nullVoice != nullptr)
+    std::cerr << "  [record] null voice (phi=180 deg, not gated): "
+              << nullVoice->freq << " Hz level " << nullVoice->dbA << " dB"
+              << " drift " << nullVoice->drift << std::endl;
+  else
+    std::cerr << "  [record] null voice near 876.11 NOT detected"
+              << std::endl;
+  std::cerr << "[shimmer-voices] within12=" << within12 << " worstDrift="
+            << worstDrift << std::endl;
+  EXPECT_GE(within12, 3)
+      << ">= 3 resolved voices within 12 dB of the max (measured 3)";
+  EXPECT_LT(worstDrift, 1.5)
+      << "the gated voices must be stationary (|drift| < 1.5 dB; measured "
+         "0.71)";
+}
+
+// M3c gate 3 (report §5.3, supervisor-approved re-scope 2026-12-13, then
+// the PROXIMITY formulation -- supervisor decision, commit 2): BEAT RATE.
+// The envelope-modulation spectrum of the OCTAVE-BAND-LIMITED envelope must
+// carry the inter-voice beat family as a FIRST-CLASS modulation: the
+// largest local-max peak WITHIN [0.3, 6] Hz must sit within 6 dB of the
+// OVERALL largest peak, for BOTH stimuli. Local-mean normalization (0.5-s
+// moving average divide) flattens the pluck decay-curvature artifact (mean
+// removal does not detrend an exponential: the raw full-band pluck scan
+// reads a spurious 0.15 Hz at ~70% depth, measured identically pre- and
+// post-wave).
+// WHY NOT the largest-local-max dominance pick (the harness formulation,
+// 4.75 Hz tone / 0.90 Hz pluck): on the final engine the spectrum is dense
+// within ~3 dB and the pick is not robust. ARTIFACT TAXONOMY (measured,
+// engine-first investigation 2026-12-13):
+//  - 0.10-0.20 Hz: sub-cycle TREND residuals -- the 6-s window holds 0.6-
+//    1.2 cycles, so the lowest 0.05-Hz scan bins absorb the leakage that
+//    mean removal cannot detrend (a linear detrend kills 0.10 but the 0.20
+//    wobble family survives -- measured);
+//  - 0.18-0.32 Hz: the WOBBLE common-mode bin-walk -- narrowband scans at
+//    all four voice bins return IDENTICAL spectra, proving common-mode
+//    geometry, not audible AM: the ±0.5c wobble walks each voice ±0.26 Hz
+//    across the 0.5-Hz Goertzel-bank grid (±0.5c is inaudible by itself);
+//  - 2.1-2.9 Hz + 4.7-5.2 Hz: the real beat families (inter-voice
+//    spacings 2.4/2.9/2.1 Hz + their second-order sums). The harness's
+//    4.75-Hz dominance is NOT reproducible on this methodology (present at
+//    -20.4 dB, ~5 dB under the wobble cluster) -- the dominance pick is
+//    superseded, the FAMILY presence is the character claim.
+// STUB DISCRIMINATION (the reason the [0.3,6] floor stays): a phase-locked
+// carrier stub (voices ceasing to beat = the never-phase-locked regression)
+// has NO in-band family -- its in-band max falls far under the overall
+// max (out-of-band: the 0.2475-Hz wash modRate the floor excludes, and the
+// wobble/trend cluster) -> the 6-dB proximity bound FIRES. That is exactly
+// the character-regression signal this gate exists for.
+// MEASURED (DspTests, final engine): tone band 871-889 -- overall max
+// 0.10 Hz -14.93 dB (trend artifact), in-band max 0.30 Hz -16.38 dB (the
+// wobble family rides the [0.3,6] boundary; the beat families 2.30/4.75/
+// 4.95/5.15 print -17.8..-20.4 dB) -> gap 1.45 dB (4.55 dB margin under
+// the 6-dB bound); pluck (220 Hz additive, 1-5 s segment, band 436-444) --
+// overall max 0.20 Hz -21.18 dB, in-band max 0.90 Hz -22.20 dB -> gap
+// 1.02 dB (4.98 dB margin). The full top-peak print is the non-gated
+// record (supervisor instruction).
+TEST(OceanReverbTest, ShimmerBeatRateGate) {
+  auto proximity = [](const std::vector<std::pair<double, double>>& peaks,
+                      const char* label) {
+    double overall = -1e9, inBand = -1e9;
+    for (const auto& [f, db] : peaks) {
+      overall = std::max(overall, db);
+      if (f >= 0.3 && f <= 6.0)
+        inBand = std::max(inBand, db);
+    }
+    std::cerr << "[shimmer-beat] " << label << " top peaks:";
+    for (const auto& [f, db] : peaks)
+      std::cerr << " " << std::fixed << std::setprecision(2) << f << "Hz/"
+                << db << "dB";
+    std::cerr << " | overall " << overall << " in-band " << inBand
+              << " gap " << (overall - inBand) << " dB (bound 6)"
+              << std::endl;
+    EXPECT_GE(inBand, overall - 6.0)
+        << "the beat family must be a first-class envelope modulation "
+           "(largest in-band peak within 6 dB of the overall max)";
+  };
+  // (a) Tone stimulus: the 871-889 octave band envelope.
+  {
+    const int n = 6 * 48000;
+    const std::vector<float> tone = makeSine(n, 440.0, 0.4f);
+    const std::vector<float> m =
+        oceanRenderMode(OceanReverb::Params{}, OceanReverb::kShimmer, tone);
+    proximity(oceanEnvelopeSpectrumTop(m, 871, 889, 8), "tone");
+  }
+  // (b) Pluck stimulus: the 436-444 band envelope over 1-5 s.
+  {
+    const std::vector<float> pl = oceanAdditivePluck(7 * 48000, 220.0);
+    const std::vector<float> m =
+        oceanRenderMode(OceanReverb::Params{}, OceanReverb::kShimmer, pl);
+    std::vector<float> seg(m.begin() + 48000, m.begin() + 5 * 48000);
+    proximity(oceanEnvelopeSpectrumTop(seg, 436, 444, 8), "pluck");
+  }
+}
+
+// M3c gate 4 (report §5.4): ANTI-ALIAS / FOLD. Sustained 10 kHz tone (the
+// 2x read maps it to 20 kHz; the feedback re-read folds 24k-20k = 4 kHz),
+// steady segment t=2-4 s, exact-bin rectangular Goertzel rel the carrier.
+// MEASURED (DspTests, final engine): 20 kHz image -43.2 dB (pre-wave -5.6
+// = the defect class), 4 kHz fold -90.8, 2 kHz fold -81.3, 14 kHz -79.2;
+// the harness measured -41.7/-89.7/-89.9/-78.4 (same engine law pre-seed;
+// the seed + 0.9 loop law moved the image 1.5 dB deeper, the 2k fold ~8 dB
+// shallower -- both far inside the -15 bound). Gate: the image and both folds at
+// <= -15 dB rel carrier. NOTE: the image itself is the INTENDED octave
+// layer (the same mechanism as the desired 880 from 440); what the gate
+// polices is the RECURSIVE/fold garbage + the band excess -- and the even
+// fan spreads the 20k image off the exact bin (voice-law decorrelation),
+// which is why the exact-bin read now measures -41.7. STUB (revert): the
+// pre-wave law measured -5.6 at 20 kHz -> FAILS.
+TEST(OceanReverbTest, ShimmerAntiAliasImageGate) {
+  const int n = 4 * 48000;
+  const std::vector<float> tone = makeSine(n, 10000.0, 0.4f);
+  const std::vector<float> m =
+      oceanRenderMode(OceanReverb::Params{}, OceanReverb::kShimmer, tone);
+  const int segFrom = 2 * 48000, segN = n - segFrom;
+  const float* seg = m.data() + segFrom;
+  const double eC =
+      20.0 * std::log10(std::max(oceanRectGoertzelMag(seg, segN, 10000.0), 1e-12));
+  auto rel = [&](double f) {
+    return 20.0 * std::log10(
+        std::max(oceanRectGoertzelMag(seg, segN, f), 1e-12)) - eC;
+  };
+  const double img20k = rel(20000.0), fold4k = rel(4000.0), fold2k = rel(2000.0),
+               mid14k = rel(14000.0);
+  std::cerr << std::fixed << std::setprecision(1)
+            << "[shimmer-alias] 20k image " << img20k << " | 4k fold "
+            << fold4k << " | 2k fold " << fold2k << " | 14k " << mid14k
+            << " dB rel carrier" << std::endl;
+  EXPECT_LE(img20k, -15.0)
+      << "the 20 kHz image must stay <= -15 dB rel carrier (measured -43.2)";
+  EXPECT_LE(fold4k, -15.0)
+      << "the 4 kHz feedback fold must stay <= -15 dB (measured -90.8)";
+  EXPECT_LE(fold2k, -15.0)
+      << "the 2 kHz fold must stay <= -15 dB (measured -81.3)";
+}
+
+// M3c gate 5 (report §5.5): LADDER INVERSION + HEADROOM. (a) The damping=0
+// corner (the recursive +24/+30 dB ladder-rung inversion the 5 kHz LP
+// ladder cap exists to kill): pluck 220, damp=0, fb=0.58 -- E(880)-E(220)
+// must stay < +3 dB (pre-wave +6.7 = the inversion defect).
+// (b) The strict headroom corner: feedback dial 1.0/1.2 -> loop gain 1.0
+// (feedbackFromNorm(n) = n*1.2, clamped at kMaxLoopGain 0.9995), wet peak
+// <= 1.0 -- the supervisor's STRICT law ("a >0 dBFS corner was itself a
+// user-visible character defect"). MEASURED (DspTests, final engine): the
+// inversion reads -6.3 dB; the corners peak 0.912 (damp 0.3) / 0.926 (damp
+// 0) -- the bound chain is the M3c DECOUPLING (supervisor decision, commit
+// 2): the loop law is the pre-wave house driveIn 0.9 (the 0.75 ladder step
+// collapsed the fb=1.0 tail -- ShimmerLoopStaysBounded measured late-RMS
+// 3.0e-6 vs the 1e-4 floor), and the corner is bounded OUTPUT-side by
+// kShimmerOutScale 0.98 on mWetNorm (kShimmer only). The intermediate
+// measurements that drove the decision: pre-seed driveIn 0.9 corner 1.0086
+// > 1.0; post-seed scale-1.0 corner 0.9444/0.9307 (the phase-coherent heads
+// had aligned their AM at the corner) -> 0.98 kept as the approved-range
+// floor (all in the kShimmerOutScale constant note).
+// STUB (revert): pre-wave +6.7 inversion and 1.075 corner peak -> both
+// asserts FAIL.
+TEST(OceanReverbTest, ShimmerLadderInversionGate) {
+  const int n = 6 * 48000;
+  const std::vector<float> pl = oceanAdditivePluck(n, 220.0);
+  // Segment law: the harness Case-5 window 0.5-1.5 s.
+  const int segFrom = 24000, segN = 48000;
+  auto segOf = [&](const std::vector<float>& v) {
+    return std::vector<float>(v.begin() + segFrom, v.begin() + segFrom + segN);
+  };
+  // (a) Ladder inversion at damp=0.
+  {
+    OceanReverb::Params p;  // defaults
+    p.damping = 0.0;
+    p.feedback = 0.58;
+    const std::vector<float> seg =
+        segOf(oceanRenderMode(p, OceanReverb::kShimmer, pl));
+    const double e220 =
+        20.0 * std::log10(std::max(oceanRectGoertzelMag(seg.data(), segN, 220.0), 1e-12));
+    const double e880 =
+        20.0 * std::log10(std::max(oceanRectGoertzelMag(seg.data(), segN, 880.0), 1e-12));
+    const double inv = e880 - e220;
+    std::cerr << "[shimmer-ladder] damp=0 E880-E220 = " << inv
+              << " dB (< +3; pre-wave +6.7)" << std::endl;
+    EXPECT_LT(inv, 3.0)
+        << "the damping=0 corner must not invert (pre-wave +6.7)";
+  }
+  // (b) The strict headroom corners: loop gain 1.0 at damp 0.3 and damp 0.
+  for (const double damp : {0.3, 0.0}) {
+    OceanReverb::Params p;
+    p.damping = damp;
+    p.feedback = 1.0 / 1.2;  // -> loop gain 1.0 (clamped 0.9995)
+    const std::vector<float> seg =
+        segOf(oceanRenderMode(p, OceanReverb::kShimmer, pl));
+    const float pk = peak(seg);
+    std::cerr << "[shimmer-ladder] corner damp=" << damp << " peak " << pk
+              << " (<= 1.0; pre-wave 1.075)" << std::endl;
+    EXPECT_LE(pk, 1.0f)
+        << "the loop-gain-1.0 corner must stay <= 1.0 (strict law)";
+  }
+}
+
+// M3c gate 6 (report §5.6): AUDIBLE DIFFERENTIATION vs hall -- pinned per
+// the report ("today 0.93*peak -- pin it"). Pluck 220 (7 s, full render):
+// max|S-H| >= 0.2*peak(S). MEASURED (DspTests, final engine): max|S-H|
+// 0.396 = 0.699x peak(S) 0.566 (pre-wave 0.93x; the harness measured 0.87x
+// pre-decoupling). LEVEL RECORD (SUPERSEDED, supervisor 2026-12-13): the
+// RMS(S) print is 0.079 = -0.54 dB vs the pre-wave 0.0846 -- the frozen
+// "-3.1 dB / 0.0590" record was measured at the retracted driveIn 0.75 and
+// the 0.9 loop-law restoration recovered the level; the PROVISIONAL trim
+// re-pin (kOceanModeTrimDb[kShimmer] 0.20 -> 0.74, measured delta -0.54 dB)
+// lands in THIS commit and commit 3 re-pins the hybrid entries.
+// STUB (revert): S == H -> max|S-H| 0 -> FAILS.
+TEST(OceanReverbTest, ShimmerAudibleDifferentiationVsHall) {
+  const std::vector<float> pl = oceanAdditivePluck(7 * 48000, 220.0);
+  const std::vector<float> s =
+      oceanRenderMode(OceanReverb::Params{}, OceanReverb::kShimmer, pl);
+  const std::vector<float> h =
+      oceanRenderMode(OceanReverb::Params{}, OceanReverb::kHall, pl);
+  ASSERT_EQ(s.size(), h.size());
+  double pkS = 0.0, mxD = 0.0, sumSq = 0.0;
+  for (size_t i = 0; i < s.size(); ++i) {
+    pkS = std::max(pkS, static_cast<double>(std::abs(s[i])));
+    mxD = std::max(mxD, std::abs(static_cast<double>(s[i]) - h[i]));
+    sumSq += static_cast<double>(s[i]) * s[i];
+  }
+  const double rmsS = std::sqrt(sumSq / static_cast<double>(s.size()));
+  std::cerr << std::fixed << std::setprecision(3)
+            << "[shimmer-diff] peak(S) " << pkS << " max|S-H| " << mxD << " ("
+            << (mxD / std::max(pkS, 1e-12)) << "x peak, floor 0.2x) | RMS(S) "
+            << rmsS << " (provisional trim record; pre-wave 0.0846)"
+            << std::endl;
+  EXPECT_GE(mxD, 0.2 * pkS)
+      << "shimmer must be audibly distinct from hall (measured 0.699x peak)";
 }

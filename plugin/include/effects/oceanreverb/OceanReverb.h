@@ -6,7 +6,6 @@
 
 #include <array>
 #include <cmath>
-#include <cstdint>
 #include <cstdlib>
 
 /**
@@ -258,15 +257,35 @@ class OceanReverb {
     float flutterDepthSmp = 0.0f;
     // M3 (kShimmer, dossier §3.3 + the approved read-head law): the octave-up
     // shifted read head's phase accumulator (DOUBLE, the lfoPhase F9 pattern).
-    // Advances 1.0 sample per OUTPUT sample; the read delay is
-    // s = baseDelay - (shiftPhase mod baseDelay), so the head consumes the
-    // line's written history at 2x speed = +1 octave. Zeroed by reset()
-    // (NSDMI + the full-rebuild prepare path + reset() = the M2 state-zeroing
-    // sites); a same-rate re-prepare (F7) keeps the running phase with the
-    // line contents. NOT signal state -- clearSignalState (the NaN-recovery
-    // clear) keeps it, like lfoPhase. Only touched under `shimmer`: modes
-    // 0/1/2 never read or write it.
+    // The read delay is s = baseDelay - (shiftPhase mod baseDelay), so the
+    // head consumes the line's written history faster than 1x = +1 octave.
+    // Zeroed by reset() (NSDMI + the full-rebuild prepare path + reset() =
+    // the M2 state-zeroing sites); a same-rate re-prepare (F7) keeps the
+    // running phase with the line contents. NOT signal state --
+    // clearSignalState (the NaN-recovery clear) keeps it, like lfoPhase.
+    // Only touched under `shimmer`: modes 0/1/2 never read or write it.
+    // M3b (character wave 2026-12-12) changed the advance from a fixed 1.0
+    // (a static 2:1 decimator = exactly +1200.000 cents on all four heads,
+    // measured: one stationary carrier + drifting sidebands, no resolved
+    // voices) to the per-line detuned rate below -- see the M3b members.
     double shiftPhase = 0.0;
+    // M3b (kShimmer character wave, /tmp/ocean-char-shimmer §4): the
+    // detuned multi-voice shifted-head laws. ALL touched ONLY under
+    // `shimmer` (the hard-skip precedent -- modes 0/1/2/4/5 carry zero
+    // shimmer arithmetic): shiftRate/shiftModRateHz/shiftModSlope are law
+    // doubles filled in setParams from the fixed EVEN-spaced detune fan
+    // kShimmerDetuneCentsFan (the fillSpreadFactors idiom -- no Random
+    // stream, the determinism gate pins it); shiftModPhase is a DOUBLE
+    // accumulator (F9: a 0.11-0.32 Hz LFO increment is ~2.3e-6
+    // cycles/sample, which stalls a float); shiftLpY is the ladder-cap
+    // one-pole state (SIGNAL state -- cleared by clearSignalState, unlike
+    // the phases).
+    double shiftRate = 1.0;         // read advance/sample = 2*2^(c/1200) - 1
+    double shiftModRateHz = 0.0;    // per-voice modulation rate (0.11+0.07v)
+    double shiftModSlope = 0.0;     // rate amplitude of the ±0.5-cent wobble
+    double shiftModPhase = 0.0;     // modulation phase accumulator (cycles)
+    float shiftModPhaseOffset = 0.0f;  // golden-angle phase seed (decorrelation only)
+    float shiftLpY = 0.0f;          // ladder-cap one-pole state
     float lastOut = 0.0f;
     float baseDelay = 0.0f;
     float maxSafeDly = 0.0f;
@@ -306,6 +325,9 @@ class OceanReverb {
       for (auto& ap : tankAP) ap.reset();
       lpFilter.reset(); lpFilter2.reset(); hpFilter.reset();
       lastOut = 0.0f;
+      // M3b: the ladder-cap one-pole filters signal state (the phases and
+      // rates are control state and stay, like lfoPhase/shiftPhase).
+      shiftLpY = 0.0f;
     }
 
     void reset() {
@@ -318,9 +340,13 @@ class OceanReverb {
       wowPhase = wowPhaseOffset;
       flutterPhase = flutterPhaseOffset;
       // M3: the shifted head's phase is control state -- a fresh/reset line
-      // always starts the age sweep at the top of the window. No offset
-      // table (unlike lfoPhase), so there is no M1-style re-seed subtlety.
+      // always starts the age sweep at the top of the window. M3b: the
+      // per-voice modulation phase DOES get an offset table (the golden-angle
+      // fan, filled in setParams) so a fresh shimmer engine starts the four
+      // voices decorrelated instead of phase-locked -- same seeding policy as
+      // lfoPhase/wowPhase above.
       shiftPhase = 0.0;
+      shiftModPhase = shiftModPhaseOffset;
       baseDelay = 0.0f;
     }
 
@@ -334,12 +360,17 @@ class OceanReverb {
     // pre-feedback drive push: double the tanh input, half the output norm,
     // small-signal slope stays ~1.0, soft-clip onset ~0.55 instead of ~1.1).
     // shimmer/shiftFb/shiftFbNorm/shiftOutTrim (M3, dossier §3.3): the
-    // shifted-head law selector + its three law floats, selected ONCE PER
-    // BLOCK in OceanReverb::process (the M1 rateMul pattern). `shimmer`
-    // false (modes 0/1/2 and the 12 non-shifted lines) hard-skips the entire
-    // shifted-read + energy-normalized-feedback block below -- not even a
-    // x0.0f multiply (the M2 gateActive precedent), so the hall golden gate
-    // is untouched.
+    // shifted-head law selector + its law floats, selected ONCE PER
+    // BLOCK in OceanReverb::process (the M1 rateMul pattern). M3b adds
+    // shiftLpCoef (the ladder-cap one-pole coefficient, rate-invariant),
+    // shiftWashScale (the wet-rebalance scale on the UN-shifted line
+    // contribution -- 0.1 in kShimmer so the octave voices are the
+    // foreground) and shiftTanDrive (the DEDICATED drive of the shifted
+    // bound -- 0.9, decoupled from driveIn so the loop-drive IM3 fix cannot
+    // scale the voice slope). `shimmer` false (modes 0/1/2 and the 12
+    // non-shifted lines) hard-skips the entire shifted-read +
+    // energy-normalized-feedback block below -- not even a x0.0f multiply
+    // (the M2 gateActive precedent), so the hall golden gate is untouched.
     // tape (M1b): the wow/flutter hard-skip selector -- false outside kTape,
     // so modes 0/2/3/4/5 never advance or read the wow/flutter phases.
     float process(float in,
@@ -349,6 +380,8 @@ class OceanReverb {
                   float driveIn, float driveNorm,
                   bool shimmer, bool tape,
                   float shiftFb, float shiftFbNorm, float shiftOutTrim,
+                  float shiftLpCoef, float shiftWashScale,
+                  float shiftTanDrive,
                   double sr) noexcept {
       // Audit F1 (NaN-recovery law): a non-finite input must not poison the
       // loop -- treat it as silence and clear this line's state so the tank
@@ -389,40 +422,113 @@ class OceanReverb {
       delay.pushSample(0, in);
       float out = delay.popSample(0, modDly);
 
-      // M3 (kShimmer, dossier §3.3 + the supervisor-approved read-head law):
-      // the octave-up shifted read head. The head consumes the SAME written
-      // history at 2x speed: shiftPhase advances 1.0 sample per OUTPUT sample
-      // and the read delay is s = W - (shiftPhase mod W) with W = the line's
-      // current baseDelay, so the read source index (n - s) advances +2 per
-      // sample -- 2x time compression = +1 octave (the formula was verified
-      // against a reference sweep before implementing). The wrap window
-      // tracks the Size knob because W IS the per-sample baseDelay write
-      // (rate-scaled -- the house 48 kHz law enters there; no new
-      // sample-count constants).
-      // GRANULARITY (steering 2026-12-12): the s-discontinuity recurs every
-      // W OUTPUT samples (the age sweeps W..1 at 1.0/sample); at Size ~
-      // default W ~ 2.5k-5.4k samples (51-113 ms -- smooth), at Size=0
-      // W ~ 120-266 (2.5-5.5 ms -- buzzy). The musical octave-layer gate
-      // runs at default Size; Size=0 is covered by the finite/bounded
-      // worst-case gates only (no musicality assertion there). M6 preset
-      // guidance: shimmer presets pin a mid/high Size.
+      // M3 (kShimmer, dossier §3.3) + M3b/M3c (character wave 2026-12-12,
+      // /tmp/ocean-char-shimmer §4): the octave-up shifted read head. Each
+      // shimmer line runs a DETUNED multi-voice granular shifter: the read
+      // delay is s = rampRange - (shiftPhase mod rampRange) with rampRange =
+      // maxSafeDly (the BUFFER scale), and shiftPhase advances
+      // 2*2^(c/1200) - 1 per OUTPUT sample, so the read source index
+      // advances 2*2^(c/1200) per sample = 2x time compression + c cents --
+      // a MONOTONIC granular read (M3c). MECHANISM HISTORY (the retraction,
+      // full record in the commit 2 body): M3 swept the delay over the LINE
+      // delay W and its "clean +1200 cents" voice was an accident -- the
+      // second pop's cursor drag ran the NORMAL out-read at 2x (clean,
+      // constant delay) while the swept shifted read ran at 3x = a 1309 Hz
+      // comb; M3b kept the swept-delay geometry with the cursor drag fixed
+      // (updateReadPointer=false), and the age sawtooth then wrapped the
+      // read phase by frac(f0*W/fs) cycles per sweep -> a PM comb centred
+      // at f0*(1+rate) - frac(f0*W/fs)*R, an input-tracking artefact
+      // smeared up to R Hz per component (sim proof: W=2400 with 440*W/fs
+      // an integer -> clean 882.751; W=2462.05 -> comb at 871.58, engine
+      // capture agrees to 0.02 Hz). M3c ramps over the buffer scale: the
+      // wrap phase step drops to ~frac(f0*rampRange/fs) (0.09 at 440 Hz) at
+      // a ~1.2 Hz grain rate, masked by the crossfade. The detune fan,
+      // per-voice modulation and rate law are M3b's, re-measured for M3c:
+      //  (1) a per-voice EVEN-spaced detune fan c_v in {+7.5, +2.5, -2.5,
+      //      -7.5} cents (kShimmerDetuneCentsFan, filled in setParams --
+      //      the fillSpreadFactors idiom, no Random stream; the report's
+      //      GA-sin shape c_v = 8*sin((v+1)*GA) was MEASURED degenerate:
+      //      v0/v2 sat 0.95 cents = 0.48 Hz apart, unresolved on the
+      //      0.5-Hz scan grid -> one merged coherent peak);
+      //  (2) a per-voice slow modulation, ±kShimmerModDepthCents (±0.5 per
+      //      the approved step-down ladder -- ±2c smeared peaks 7-14 dB,
+      //      ±1c left -1.54 dB drift; ±0.5c + Hann gives <= 0.47 dB) at
+      //      0.11+0.07*v Hz with golden-angle phase seeds (decorrelation
+      //      only; the never-phase-locked law is a character requirement);
+      //  (3) a DUAL-POINTER raised-cosine crossfade read -- now a true grain
+      //      overlap: pointer B sits half a GRAIN (rampRange/2) ahead, and
+      //      the sin^2/cos^2 grain-phase gains put each pointer's ramp wrap
+      //      exactly at the other's zero. The offset MUST be rampRange/2
+      //      (not W/2): equal-power masking requires the complementary gain
+      //      to vanish at each head's OWN wrap, and B's wrap happens at
+      //      p = rampRange/2 (the W/2-offset variant leaks its B-wrap step,
+      //      measured -19 dB in sim).
+      // The rate law runs in the rate domain: advance = shiftRate +
+      // shiftModSlope*sin(modPhase), with shiftRate = 2*2^(c_v/1200) - 1
+      // exact (host-side double) and the wobble the local linearization of
+      // d(advance)/dc (deterministic, no per-sample exp).
+      // SIZE KNOB (M3c): Size scales the WASH delays (baseDelay) only --
+      // the shifted ramp is buffer-scale and Size-invariant, so the old
+      // Size=0 "buzzy shimmer" law now applies to the wash path alone; the
+      // granular voices stay resolved at every Size (the finite/bounded
+      // worst-case gates cover the corners). M6 preset guidance stands:
+      // shimmer presets pin a mid/high Size for the wash body.
       float shifted = 0.0f;
       if (shimmer) {
-        const double wrapW = static_cast<double>(
-            juce::jlimit(1.0f, maxSafeDly, baseDelay));
-        shiftPhase += 1.0;
-        // Phase wrap: typically 0-1 subtractions (the age advances 1.0/sample
-        // while W moves ~0.1%/sample under the size smoother); the loop bound
-        // keeps a pathological one-block Size slam finite AND deterministic.
-        while (shiftPhase >= wrapW)
-          shiftPhase -= wrapW;
-        // s = W - frac is in (0, W]; the jlimit re-clamps the near-zero tail
-        // exactly like the normal read above.
-        shifted = delay.popSample(0, juce::jlimit(
-            1.0f, maxSafeDly, static_cast<float>(wrapW - shiftPhase)));
+        // M3c: the granular ramp range is the BUFFER scale (maxSafeDly),
+        // not the line delay W -- see the mechanism note above (the M3b
+        // age-sawtooth wrap step frac(f0*W/fs) was the comb source).
+        const double rampRange = static_cast<double>(maxSafeDly);
+        // (2) the per-voice modulation phase -- DOUBLE accumulator (F9: the
+        // 0.11-0.32 Hz increment is ~2.3e-6 cycles/sample, which stalls a
+        // float).
+        shiftModPhase += shiftModRateHz / sr;
+        shiftModPhase -= std::floor(shiftModPhase);
+        const float wob = t3k::fastwave::sinPhase(
+            static_cast<float>(shiftModPhase));
+        // (1)+(2) the rate law: static per-voice detune (voice =
+        // f0*(1+shiftRate) = 2*f0*2^(c_v/1200)) + the linearized wobble.
+        shiftPhase += shiftRate + shiftModSlope * static_cast<double>(wob);
+        // Ramp wrap: typically 0-1 subtractions per sample; the loop bound
+        // keeps a pathological one-block slam finite AND deterministic.
+        while (shiftPhase >= rampRange)
+          shiftPhase -= rampRange;
+        const double p = shiftPhase;  // the grain phase, [0, rampRange)
+        // (3) pointer B half a GRAIN ahead -- ONE conditional subtract
+        // suffices (the offset rampRange/2 < rampRange).
+        double q = p + 0.5 * rampRange;
+        if (q >= rampRange)
+          q -= rampRange;
+        // Equal-power raised-cosine grain gains: gA = sin^2(pi*p/rampRange)
+        // is zero exactly at A's ramp wrap (p -> 0/rampRange) and one at
+        // B's wrap (p = rampRange/2), where gB = 1 - gA = cos^2 takes over.
+        // sinPhase takes CYCLES: sin(pi*x) = sinPhase(x/2), and x/2 is
+        // in-domain for x in [0,1).
+        const float s = t3k::fastwave::sinPhase(
+            static_cast<float>(0.5 * (p / rampRange)));
+        const float gA = s * s;
+        // s = rampRange - p sweeps the buffer age DOWN, so the read source
+        // index advances (1 + shiftRate) per sample = the monotonic granular
+        // read; the jlimit re-clamps the near-zero tail exactly like the
+        // normal read above. updateReadPointer=false: this fork's DelayLine
+        // free-runs readPos on EVERY popSample by default (juce_DelayLine.cpp
+        // -- the header doc says "false if you need multi-tap"); the out-read
+        // above must advance the cursor exactly once per sample, so the extra
+        // taps have to be non-advancing reads or the read cursor outruns the
+        // write cursor and the heads read never-written slots (the M3b
+        // dead-line bug, 2026-12-12).
+        const float rA = delay.popSample(
+            0, juce::jlimit(1.0f, maxSafeDly,
+                            static_cast<float>(rampRange - p)),
+            false);
+        const float rB = delay.popSample(
+            0, juce::jlimit(1.0f, maxSafeDly,
+                            static_cast<float>(rampRange - q)),
+            false);
+        shifted = gA * rA + (1.0f - gA) * rB;
         // The shifted head reads the SAME push-gated finite buffer as the
-        // normal read -- no new poison path (dossier §3.3 NaN law) -- but it
-        // passes the finite check explicitly anyway.
+        // normal read -- no new poison path (dossier §3.3 NaN law) -- but
+        // the blend passes the finite check explicitly anyway.
         if (!std::isfinite(shifted))
           shifted = 0.0f;
       }
@@ -444,30 +550,65 @@ class OceanReverb {
 
       out = t3k::fastwave::tanhSat(out * driveIn) * driveNorm;
       if (shimmer) {
+        // M3b headroom law (measured 2026-12-12): the shifted read is a RAW
+        // past-mixed tap -- the line stores the network sum, not the tanh'd
+        // wet -- so at the fb=1.0/damp=0 corner it peaks ~1.76 and the
+        // rebalanced wet peaked 1.86 against the report's corner law of
+        // <= 1.0. Bound it with a tanh whose asymptote is driveNorm (1.111):
+        // corner wet <= (shiftWashScale + shiftOutTrim) * driveNorm ~= 1.0,
+        // and the correlated feedback bound below is a true amplitude bound
+        // again. The drive is the DEDICATED shiftTanDrive (kShimmerShiftTanDrive
+        // = 0.9), NOT the line's driveIn: riding driveIn here would couple
+        // the voice slope to the loop law (the retracted IM3-era ladder had
+        // it at 0.75/0.6 for the misdiagnosed "blob"; the loop law is back
+        // at the house 0.9 and the corner bound is output-side -- see the
+        // kShimmerOutScale note) -- and the dedicated drive keeps the voice
+        // slope independent of whatever the loop drive does. Slope
+        // 0.9*1.111 ~= 1.0 keeps the voices linear at default levels.
+        shifted = t3k::fastwave::tanhSat(shifted * shiftTanDrive) * driveNorm;
+        // M3b (4) ladder cap: the one-pole low-pass (rate-invariant
+        // coefficient, ~5 kHz -- computed once per block in
+        // OceanReverb::process) on the shifted component BEFORE it re-enters
+        // the feedback register: kills the recursive +24/+30 ladder rungs
+        // and the HF image build-up without touching the wash path.
+        shiftLpY += shiftLpCoef * (shifted - shiftLpY);
         // Energy-normalized shifted feedback (dossier §3.3 stability law):
-        // fbOut = (out + k*shifted) * norm keeps the per-line feedback energy
-        // at (1 + k^2) * norm^2 = 1 for UNCORRELATED components -- the raw
-        // add would scale it by (1+k)^2 = 1.8225 even there, breaking the
-        // orthonormal-Hadamard loop-gain argument. M3 review nit (record
-        // accuracy): the bound is NOT an unconditional "EXACTLY" -- in the
-        // correlated worst case the per-pass feedback AMPLITUDE is
-        // (1+k)*norm ~= 1.274 (energy 1.62x), transiently > 1. What keeps it
-        // safe: the age sweep decorrelates out vs shifted (the read offset
-        // advances every sample), the in-loop two-pole LP keeps consuming HF
-        // each pass (the octave stack only builds while the LP corner, i.e.
-        // the damping dial, leaves headroom), the tanh is the second line of
-        // defence as in hall, and the empirical ShimmerLoopStaysBounded +
-        // LoopGainCappedForEveryDialModes1to3 proofs cover the worst-case
-        // dials.
-        lastOut = (out + shiftFb * shifted) * shiftFbNorm;
-        // Wet contribution: the shifted layer at kShimmerOutTrim, summed
-        // PRE-parity-pan so it inherits the bloom/width laws like every line
-        // output. Placement (steering 2026-12-12): this lands UPSTREAM of the
-        // M2 gate block; the two laws never co-run (kShimmer vs kGated are
-        // mutually exclusive modes and a fresh engine's gateGain is 1.0f
-        // exactly outside kGated), so the gated detector's pre-gate-wet ==
-        // hall identity is unaffected.
-        out += shiftOutTrim * shifted;
+        // fbOut = (out + k*shiftedLP) * norm keeps the per-line feedback
+        // energy at (1 + k^2) * norm^2 = 1 for UNCORRELATED components --
+        // the raw add would scale it by (1+k)^2 = 1.8225 even there,
+        // breaking the orthonormal-Hadamard loop-gain argument. M3 review
+        // nit (record accuracy, M3b-updated): the bound is NOT an
+        // unconditional "EXACTLY" -- in the correlated worst case the
+        // per-pass feedback AMPLITUDE is (1+k)*norm ~= 1.274 (energy 1.62x),
+        // transiently > 1. The M3b ladder cap can only TIGHTEN it: the
+        // one-pole has |H| <= 1 at every frequency, so the re-entering
+        // shifted component loses energy vs the M3 law. What keeps it safe:
+        // the age sweep + crossfade read decorrelate out vs shifted (the
+        // read offset advances every sample), the in-loop two-pole LP keeps
+        // consuming HF each pass (the octave stack only builds while the LP
+        // corner, i.e. the damping dial, leaves headroom), M3b shapes the
+        // shifted component through the same tanh as the wash (both feedback
+        // terms bounded by driveNorm, so (1+k)*norm is a true per-pass
+        // amplitude bound), and the empirical
+        // ShimmerLoopStaysBounded + LoopGainCappedForEveryDialModes1to3
+        // proofs cover the worst-case dials.
+        lastOut = (out + shiftFb * shiftLpY) * shiftFbNorm;
+        // M3b (5) wet rebalance (the identity fix): the octave voices are
+        // the FOREGROUND -- pre-wave the steady-state octave layer sat
+        // -17.6 dB under the fundamental at the default dials (report §2.1:
+        // "a hall reverb with a metallic sheen"); the target is -8..-4 dB
+        // (the ShimmerOctaveBalanceAtDefault gate). The shifted layer rides
+        // at kShimmerOutTrim (M3b: 0.7) and the conventional UN-shifted line
+        // contribution is scaled by shiftWashScale (0.1) -- IN BRANCH ONLY: modes
+        // 0-2 (and the 12 non-shimmer lines) keep the M3 arithmetic
+        // bit-identically. Placement (steering 2026-12-12): still UPSTREAM
+        // of the M2 gate block; the two laws never co-run (kShimmer vs
+        // kGated are mutually exclusive modes and a fresh engine's gateGain
+        // is 1.0f exactly outside kGated), so the gated detector's
+        // pre-gate-wet == hall identity is unaffected. Wet contribution:
+        // summed PRE-parity-pan so the shifted layer inherits the
+        // bloom/width laws like every line output.
+        out = shiftWashScale * out + shiftOutTrim * shifted;
       } else {
         lastOut = out;
       }
