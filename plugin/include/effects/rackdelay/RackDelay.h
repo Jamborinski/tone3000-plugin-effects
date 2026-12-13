@@ -33,6 +33,68 @@ class RackDelay {
 
   // Feedback gain ceiling (kept below 1 for stability).
   static constexpr double kMaxFeedbackGain = 0.95;
+
+  // Mode axis (the 2026-12 mode wave; the SpringReverb::Mode / OceanReverb
+  // SAVE CONTRACT pattern). The mode is persisted as the int rackDelayMode
+  // in 0..kNumModes-1 and the numbers are NEVER renumbered -- appending a
+  // new mode at the end is save-safe; reusing/renumbering an index corrupts
+  // every saved project. The mode NAMES below are part of the same contract
+  // (UI + tests pin them). M0 kStandard is today's law bit-identically (the
+  // golden digest in rack_delay_tests.cpp pins this): every mode-specific
+  // block in WetDelayBuffer is HARD-SKIPPED when its mode is inactive.
+  // The UI cycle order is the enum order; the Normal/Modulated/Comp
+  // categories are DISPLAY-ONLY grouping (Normal: Standard,Smooth /
+  // Modulated: Drift,Tape,BBD,Doubler / Comp: FET,Opto,Grit).
+  enum Mode {
+    kStandard = 0,  // the original rack law, bit-identically (default)
+    kSmooth = 1,    // cubic interpolation on the resamplers + tap reads
+    kDrift = 2,     // organic random-walk motion + detune fan + warm feedback
+    kTape = 3,      // chrome-knee feedback saturation + 3-LFO transport + hiss
+    kBbd = 4,       // S&H grain + clock noise + NE570-style pump in feedback
+    kDoubler = 5,   // always-on two-voice ensemble locked to tap 1
+    kFet = 6,       // JFET-knee compressor cell inside the feedback loop
+    kOpto = 7,      // optical-cell compressor inside the feedback loop
+    kCrunch = 8,    // ZOH resampling + extra drive + quantized feedback write
+  };
+  static constexpr int kNumModes = 9;
+  static const char* modeName(int index) {
+    // Display names only -- the mode INTS are the save-compat contract and
+    // never move (the mode menu, the strip's mode line and the display-name
+    // pins all read this table).
+    static const char* names[kNumModes] = {"Standard", "Smooth",  "Drift",
+                                           "Tape",     "BBD",     "Doubler",
+                                           "FET",      "Opto",    "Grit"};
+    return names[juce::jlimit(0, kNumModes - 1, index)];
+  }
+  // The per-mode ENTRY fidelity seed (2026-12 user-tested tuning wave; the
+  // Smooth entry preset generalized to EVERY mode -- the user amendment):
+  // a LIVE transition into a mode re-seeds the fidelity set to that mode's
+  // default. Vintage-seed modes (Standard/Tape/BBD/Grit) land on the Vint
+  // latch's vintage side EXACTLY (vint=1 -> 24 kHz / 12-bit / 80 Hz); every
+  // other mode (Smooth/Drift/Doubler/FET/Opto) lands on the hi-fi set
+  // (vint=0 -> 48 kHz / 24-bit / 20 Hz). This table is the SINGLE SOURCE OF
+  // TRUTH: RackDelay::setParams fires it on its modeChanged edge and
+  // ProcessorChain's rackDelayMode setter mirrors it onto the block fields.
+  // setParamsFromState pre-syncs the edge, so a restore NEVER fires it, and a
+  // same-mode reselect never fires it (the modeChanged gate).
+  static constexpr bool kModeEntersVintage[kNumModes] = {
+      true,   // kStandard -- the vintage floor (the boot default)
+      false,  // kSmooth   -- hi-fi (the original entry preset)
+      false,  // kDrift    -- hi-fi
+      true,   // kTape     -- vintage
+      true,   // kBbd      -- vintage
+      false,  // kDoubler  -- hi-fi
+      false,  // kFet      -- hi-fi
+      false,  // kOpto     -- hi-fi
+      true,   // kCrunch   -- vintage
+  };
+  static bool modeEntersVintage(int mode) {
+    return kModeEntersVintage[juce::jlimit(0, kNumModes - 1, mode)];
+  }
+  // The Grit mode's input-drive makeup (+6 dB, applied after the normal
+  // pow(10, 0.6*drive) law in setParams): the ZOH line loses level and
+  // sparkle, so the mode wants a hotter drive into the same law.
+  static constexpr double kCrunchDriveMakeup = 2.0;
   // Character-filter cutoff ranges (internal 24 kHz line).
   static constexpr double kMinHpHz = 20.0;
   static constexpr double kMaxHpHz = 200.0;
@@ -130,11 +192,37 @@ class RackDelay {
     // preset, so the latch is a no-op at boot (the fresh block boots sounding
     // vintage with the UI knobs already showing it).
     double vint = 1.0;
+    // 0/1: the PP (ping-pong) toggle -- side-flip routing of the wet. On a
+    // STEREO block the summed taps swap L/R once per longest-active-tap
+    // period, crossfaded click-free; the static crosstalk law is REPLACED
+    // while PP is on. On a MONO lane (the user decision m00106) PP instead
+    // runs the MONO law: alternate-repeat polarity inversion folded through
+    // the feedback (the classic mono ping-pong feel -- a true L/R alternation
+    // is impossible on one channel), with the same glide/snap click-free
+    // discipline. Works in every mode. Factory default 0: the boot path with
+    // PP off is bit-identical to the pre-PP engine.
+    int pingPong = 0;
+    // 0..kNumModes-1: the mode axis (see Mode; APPEND-ONLY save contract).
+    // The ints are persisted as rackDelayMode and clamped jlimit(0,
+    // kNumModes-1) on EVERY load path; a missing key defaults to 0
+    // (kStandard -- the bit-identical original law). The one live-transition
+    // side effect: entering kSmooth re-seeds the fidelity set to hi-fi once
+    // (vint=0/rate48=1/bits=3/high=0, the Smooth entry preset) -- never on
+    // load/restore (setParamsFromState adopts the saved state without
+    // firing it), never for M0.
+    int mode = 0;
   };
 
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
+  // NON-LATCHING restore (the RackReverb setParamsFromState precedent,
+  // ProcessorState.cpp's applyBlockSettings funnel): adopts the saved state
+  // and syncs the mode latch edge (lastMode_) WITHOUT re-firing the Smooth
+  // entry preset -- loading a saved Smooth state must not re-seed the
+  // fidelity knobs over the user's saved values. The Vint latch itself is
+  // untouched (it keeps its existing behaviour on every path).
+  void setParamsFromState(const Params& params);
   /** Lane hint (0 = left, 1 = right). Mirrors TapeEcho: in stereo-chain mode
       each lane is mono and this picks which side of the pair the block feeds;
       in mono-chain mode the buffer carries both channels and it is inert. */
@@ -144,6 +232,14 @@ class RackDelay {
 
   const Params& params() const { return params_; }
 
+  // Test/debug accessors: the engine's computed tap times in ms (post-2x).
+  // The Drift detune fan is applied HERE in setParams (tap2 +0.4% / tap3
+  // -0.7% of the base ms, BEFORE the 2x doubling) -- RackDelayModeTest pins
+  // the offsets through these.
+  int delayMsTap1() const { return delayMs_; }
+  int delayMsTap2() const { return delayMs2_; }
+  int delayMsTap3() const { return delayMs3_; }
+
  private:
   // --- DSP state (all pre-allocated in prepare()) ---
   rackdelay::WetDelayBuffer buffer_;
@@ -151,6 +247,13 @@ class RackDelay {
   // crosstalk) even when the buffer carries one channel, so the R output is
   // run into this preallocated buffer and averaged into the single channel.
   std::vector<float> monoScratch_;
+  // The ZEROED non-fed side's INPUT for the mono lane (the engine is stereo;
+  // the single channel feeds one side, the other side is silence). A properly
+  // sized zero fill: the AA step reads leftIn[i]/rightIn[i] for every i of the
+  // block, so a single-float "zero" would be an out-of-bounds read (the old
+  // static kZero was UB -- the garbage it fed the far side leaked through the
+  // crosstalk term). Never written: it stays zero for the engine's lifetime.
+  std::vector<float> monoZero_;
 
   // --- Control values (mapped from Params in setParams()) ---
   int lane_ = 0;
@@ -170,5 +273,11 @@ class RackDelay {
   // vint (1 = vintage) so the boot-time setParams(params_) is a latch NO-OP:
   // the rate48/bits/high Params defaults already ARE the vintage preset.
   double lastVint_ = 1.0;
+  // The mode latch edge (the lastVint_/modeChanged pattern): tracks the last
+  // mode setParams() saw so the Smooth entry preset fires ONLY on an actual
+  // live transition INTO kSmooth (never on load/restore -- setParamsFromState
+  // pre-syncs this -- and never for M0). Initialised to kStandard: the fresh
+  // engine's boot setParams(params_) carries mode 0, so it is a no-op.
+  int lastMode_ = kStandard;
   Params params_;
 };

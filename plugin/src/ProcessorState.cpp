@@ -464,6 +464,10 @@ blockState.setProperty("bbdChorusClean", block.bbdChorusClean, nullptr);
       blockState.setProperty("rackDelayModDepth", block.rackDelayModDepth, nullptr);
       blockState.setProperty("rackDelayNoise", block.rackDelayNoise, nullptr);
       blockState.setProperty("rackDelayVint", block.rackDelayVint, nullptr);
+      // Mode wave (2026-12): the PP toggle + the mode axis (APPEND-ONLY save
+      // contract; a missing key defaults to 0/PP-off on every load path).
+      blockState.setProperty("rackDelayPingPong", block.rackDelayPingPong, nullptr);
+      blockState.setProperty("rackDelayMode", block.rackDelayMode, nullptr);
       blockState.setProperty("rackReverbMode", block.rackReverbMode, nullptr);
       blockState.setProperty("rackReverbDecay", block.rackReverbDecay, nullptr);
       blockState.setProperty("rackReverbDamp", block.rackReverbDamp, nullptr);
@@ -1043,6 +1047,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // Back-compat: pre-Vint saves carry no property -> vint loads ON (1 =
       // the factory default) together with its latch set (24k/12-bit/80 Hz).
       block.rackDelayVint = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayVint", 1.0)));
+      // Back-compat: pre-mode-wave saves carry no property -> mode 0
+      // (Standard, the bit-identical original law) + PP off. The mode clamps
+      // to the enum range on EVERY load path (the APPEND-ONLY save contract).
+      block.rackDelayMode = juce::jlimit(0, RackDelay::kNumModes - 1, static_cast<int>(blockState.getProperty("rackDelayMode", 0)));
+      block.rackDelayPingPong = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("rackDelayPingPong", 0.0)));
       block.rackReverbMode = juce::jlimit(0, RackReverb::kNumModes - 1, static_cast<int>(blockState.getProperty("rackReverbMode", 5)));
       // RackReverb (EffectKind::RackReverb): the 6-preset mode + the 7
       // continuous fields (defaults = the mode-5 Hall preset values) + the
@@ -1283,7 +1292,13 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.uniMod.setParams(block.uniModParams());
       block.juneChorus.setParams(block.juneChorusParams());
       block.bbdChorus.setParams(block.bbdChorusParams());
-      block.rackDelay.setParams(block.rackDelayParams());
+      // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
+      // precedent above): setParamsFromState pre-syncs the mode latch edge so
+      // the Smooth entry preset does NOT re-fire over a saved state (loading
+      // a saved Smooth state adopts its fidelity values verbatim). The Vint
+      // latch itself keeps its existing behaviour on every path, this one
+      // included.
+      block.rackDelay.setParamsFromState(block.rackDelayParams());
       // RackReverb: NON-LATCHING restore (audit B6). The bulk setParams() into
       // a fresh engine re-fired the Vint latch and the mode drive latch on the
       // saved values, clobbering legal post-latch free knobs (vint = 1 with

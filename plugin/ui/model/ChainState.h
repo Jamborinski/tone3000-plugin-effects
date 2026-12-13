@@ -362,6 +362,11 @@ struct ChainItem {
   double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF; default 0.05)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = OFF, generates nothing; 1 = pure TPDF, bit-identical)
   double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = vintage factory default)
+  // Mode wave (2026-12): the mode axis (0..8, RackDelay::Mode; APPEND-ONLY
+  // save contract) + the PP toggle (0/1). Defaults match ChainBlock.h +
+  // RackDelay.h (house rule).
+  int rackDelayMode = 0;             // 0..8 (RackDelay::kNumModes); 0 = Standard
+  double rackDelayPingPong = 0.0;    // 0/1: the PP toggle (0 = off, bit-identical original)
   // Overdrive (EffectKind::Overdrive): 12-pedal drive multimeter.
   int overdriveMode = 0;             // 0..12 (Overdrive::kNumModes)
   double overdriveDrive = 0.5;       // 0..1

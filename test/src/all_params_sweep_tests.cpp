@@ -112,6 +112,12 @@ struct KindSpec {
   // values are 0/1) and sweep it, then sweep the named 0/1 toggle param too.
   bool sweepToggleMode = false;
   const char* toggleParam = nullptr;
+  // Integer-mode axis OUTSIDE paramsFor (RackDelay's mode wave -- the mode is
+  // a menu/button param, not a knob): sweepKindModeAxis synthesizes a scale
+  // whose stored value = round(n*(modeCount-1)) so the m/(modeCount-1)
+  // probe lands exactly on mode m (setBlockParam takes the int as a double;
+  // ProcessorChain's rackDelayMode setter casts to int).
+  bool intModeAxis = false;
 };
 
 const std::vector<KindSpec>& kindTable() {
@@ -131,15 +137,19 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::RetroReverb, "retroreverb", "RetroReverb", true, "retroReverbMode", 6, 1},
       // RackDelay: 1 s render -- the block is 100% wet (no dry path) and the
       // taps default to 270/513/743 ms, so a 0.25 s probe would render pure
-      // silence for every knob. The Vint latch is the kind's one swept 0/1
+      // silence for every knob. The Vint latch is the kind's swept 0/1
       // toggle: the factory default is vint=1, and the latch cross-writes
       // rate48/bits/high (ProcessorChain.cpp's rackDelayVint branch), so a
       // rate48-only sweep would be state-dependent -- RackReverb's rate48/Vint
       // pair stays unswept per that precedent; the re-seed set is pinned by
       // RackDelayTest.FactoryDefaultsSurviveStateRoundTrip +
       // VintLatchReseedsFidelityParams.
-      {EffectKind::RackDelay, "rackDelay", "RackDelay", false, nullptr, 0, 0,
-       kDelayRenderLen, 0.5, false, false, false, false, "rackDelayVint"},
+      // Mode wave (2026-12): rackDelayMode (0..8) is the kind's mode axis --
+      // a menu param outside paramsFor, so it rides the synthesized
+      // intModeAxis (all 9 modes pairwise-audible); PP is pinned by
+      // rack_delay_tests.cpp's PingPong group, not swept here.
+      {EffectKind::RackDelay, "rackDelay", "RackDelay", true, "rackDelayMode", 9, 1,
+       kDelayRenderLen, 0.5, false, false, false, false, "rackDelayVint", true},
       {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReVerbMode", 21, 1, kRenderLen, 0.5, false, false, true},
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
@@ -169,6 +179,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
+  else if (std::string(kindString) == "rackDelay") b.rackDelayMode = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -588,8 +599,20 @@ void sweepKindModeAxis(const KindSpec& spec, std::vector<std::string>& failures)
   item.effectKind = spec.kindString;
   item.params.mix = 1.0;
   applyModeField(item, spec.kindString, 0);
+  bool foundInFace = false;
   for (const auto& p : paramsFor(item, false))
-    if (p.param == spec.modeParam) { sweepModes(spec, p, failures); break; }
+    if (p.param == spec.modeParam) { sweepModes(spec, p, failures); foundInFace = true; break; }
+  // Integer-mode axis outside paramsFor (RackDelay's mode wave): synthesize
+  // the scale whose stored value lands exactly on mode m (see KindSpec).
+  if (spec.intModeAxis && !foundInFace) {
+    t3k::ui::KnobScale s;
+    const int n = spec.modeCount;
+    s.toStored = [n](double v) {
+      return static_cast<double>(std::lround(v * (n - 1)));
+    };
+    const EffectParams mp{&s, spec.modeParam, "Mode", 0.0, t3k::ui::help::Key::nodeMode};
+    sweepModes(spec, mp, failures);
+  }
 }
 
 // The liveness contract for ONE kind: pass(0) sweeps every param at mode 0

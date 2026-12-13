@@ -12,12 +12,24 @@ void RackDelay::prepare(double sampleRate) {
   buffer_.prepare(sampleRate_, 3000);
   internalRate_ = 24000.0;
   monoScratch_.assign(8196, 0.0f);
+  monoZero_.assign(8196, 0.0f);
   setParams(params_);
   reset();
   prepared_ = true;
 }
 
 void RackDelay::reset() { buffer_.reset(); }
+
+void RackDelay::setParamsFromState(const Params& params) {
+  // NON-LATCHING restore (the RackReverb precedent, ProcessorState.cpp's
+  // applyBlockSettings funnel): pre-sync the mode latch edge so the Smooth
+  // entry preset does NOT re-fire on restore -- loading a saved Smooth state
+  // adopts the saved fidelity values verbatim instead of re-seeding them.
+  // The Vint latch itself is untouched: it keeps its existing behaviour on
+  // every path, this one included.
+  lastMode_ = juce::jlimit(0, kNumModes - 1, params.mode);
+  setParams(params);
+}
 
 void RackDelay::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
 
@@ -44,6 +56,39 @@ void RackDelay::setParams(const Params& in) {
   p.modDepth = juce::jlimit(0.0, 1.0, p.modDepth);
   p.noise = juce::jlimit(0.0, 1.0, p.noise);
   p.vint = (p.vint >= 0.5) ? 1.0 : 0.0;
+  // The mode wave (2026-12): clamp the mode/PP ints on EVERY path (the save
+  // contract: a missing/corrupt key can never reach the engine out of range),
+  // then fire the ENTRY FIDELITY PRESET -- generalized from the Smooth-only
+  // preset to EVERY mode (2026-12 user-tested tuning wave; the user
+  // amendment): a LIVE transition into a mode (the lastMode_ latch edge;
+  // setParamsFromState pre-syncs the edge so a restore never fires it, and a
+  // same-mode reselect never fires it) re-seeds the fidelity set to that
+  // mode's default. Vintage-seed modes (Standard/Tape/BBD/Grit) land on the
+  // Vint latch's vintage side EXACTLY (vint=1 -> rate48=0/bits=1/high=1/3);
+  // every other mode lands on the hi-fi set (vint=0 -> rate48=1/bits=3/
+  // high=0). RackDelay::kModeEntersVintage is the single source of truth (the
+  // ProcessorChain setter mirrors the same table). The seeds ARE the latch's
+  // re-seed values, so the latch below syncs lastVint_ in the same pass with
+  // no double-fire and the Vint button still works normally after an entry
+  // preset (the ordering is load-bearing). NOISE IS NOT IN THE SET (the user
+  // design ruling): the seed never touches it.
+  p.pingPong = (p.pingPong >= 0.5) ? 1 : 0;
+  p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  const bool modeChanged = (p.mode != lastMode_);
+  if (modeChanged) {
+    if (modeEntersVintage(p.mode)) {
+      p.vint = 1.0;
+      p.rate48 = 0.0;
+      p.bits = 1.0;
+      p.high = 1.0 / 3.0;
+    } else {
+      p.vint = 0.0;
+      p.rate48 = 1.0;
+      p.bits = 3.0;
+      p.high = 0.0;
+    }
+  }
+  lastMode_ = p.mode;
   // The Vint latch: on an actual 0<->1 flip, re-seed the three fidelity params
   // (rate48/bits/high). 1 = 24 kHz / 12-bit / 80 Hz vintage floor; 0 =
   // 48 kHz / 24-bit / 20 Hz hi-fi. After the latch the knobs stay
@@ -75,6 +120,14 @@ void RackDelay::setParams(const Params& in) {
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time2));
   int baseMs3 = static_cast<int>(
       std::lround(kMinTimeMs + (kMaxTimeMs - kMinTimeMs) * p.time3));
+  if (p.mode == kDrift) {
+    // Drift detune fan (the mode's signature ensemble tilt): tap 2 up +0.4 %,
+    // tap 3 down -0.7 %, applied to the BASE ms BEFORE the 2x doubling (the
+    // knobs still show the base times). Integer-rounded so every non-Drift
+    // mode's mapping stays bit-identical.
+    baseMs2 = static_cast<int>(std::lround(baseMs2 * 1.004));
+    baseMs3 = static_cast<int>(std::lround(baseMs3 * 0.993));
+  }
   delayMs_ = doubled ? baseMs * 2 : baseMs;
   delayMs2_ = doubled ? baseMs2 * 2 : baseMs2;
   delayMs3_ = doubled ? baseMs3 * 2 : baseMs3;
@@ -91,8 +144,12 @@ void RackDelay::setParams(const Params& in) {
   // downsampled input, so the default path is bit-identical to the no-feedback
   // original.
   const double fbGain = kMaxFeedbackGain * p.feedback;
-  // Drive: +0..+12 dB (0 dB at 0), applied before the anti-alias stage.
-  const double driveGain = std::pow(10.0, 0.6 * p.drive);
+  // Drive: +0..+12 dB (0 dB at 0), applied before the anti-alias stage. The
+  // Grit mode adds its +6 dB makeup (kCrunchDriveMakeup) into the SAME law
+  // (the ZOH line loses level and sparkle; every other mode is untouched).
+  double driveGain = std::pow(10.0, 0.6 * p.drive);
+  if (p.mode == kCrunch)
+    driveGain *= kCrunchDriveMakeup;
   // Character-filter cutoffs (linear in the stored 0..1 value).
   const double hpHz = kMinHpHz + (kMaxHpHz - kMinHpHz) * p.high;
   const double lpHz = kMinLpHz + (kMaxLpHz - kMinLpHz) * p.dark;
@@ -107,6 +164,9 @@ void RackDelay::setParams(const Params& in) {
   const float tap3Gain = (p.tap3 >= 0.5) ? static_cast<float>(p.level3) : 0.0f;
   buffer_.setCharacter(hpHz, lpHz, bitIndex, driveGain, fbGain, tap2Gain,
                        tap1Gain, p.noise, tap3Gain);
+  // The mode wave: sets the hard-skip flags + resets the per-mode state on a
+  // change (idempotent when the mode is unchanged; cheap on every setParams).
+  buffer_.setMode(p.mode);
   // Triangle-LFO wobble (shared across both taps). modDepth = 0 makes the LFO
   // term contribute exactly nothing, keeping the default bit-identical.
   buffer_.setModulation(p.modRate, p.modDepth);
@@ -126,7 +186,14 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
   float* outR = isStereo ? buffer.getWritePointer(1) : outL;
 
   if (isStereo) {
-    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_, delayMs2_, delayMs3_);
+    // PP is a per-call argument (the toggle rides params_): the STEREO law --
+    // the L/R swap on the live output. The mono lane below runs the MONO law
+    // instead (the user decision m00106: PP is audible on mono lanes too --
+    // the swap itself would gate the fed channel, its other side is the
+    // zeroed lane, so processInternalSample's monoFlip polarity-inversion
+    // law stands in for it).
+    const bool pp = params_.pingPong >= 0.5;
+    buffer_.processStereo(inL, outL, inR, outR, numSamples, delayMs_, delayMs2_, delayMs3_, pp);
     // Stereo WIDTH of the wet (M/S fold, scheme (a): 0 = mono, 0.5 = native,
     // 1 = extended 2x side). w = 2*width, so the guard (w != 1.0) skips the
     // fold exactly at width=0.5 (native) -- bit-identical to the no-width
@@ -148,16 +215,23 @@ void RackDelay::process(juce::AudioBuffer<float>& buffer) {
     // fed side's output. monoScratch_ always carries the R side. The
     // anti-alias step copies all inputs before any output is written, so
     // the in-place replace is safe.
+    // PP on a mono lane passes monoLaw=true: the buffer then runs the MONO PP
+    // law (alternate-repeat polarity inversion on the feedback write --
+    // processInternalSample's monoFlip block), NOT the stereo L/R swap (which
+    // would gate the fed channel: its other side is the zeroed lane). PP off
+    // => both law flags false => the bit-identical original path.
     // Defensive grow for a block larger than the prepared cap (never on the
     // normal audio path): keeps the function safe without a per-call allocation.
     if (numSamples > static_cast<int>(monoScratch_.size()))
       monoScratch_.assign(numSamples, 0.0f);
-    static const float kZero = 0.0f;
+    if (numSamples > static_cast<int>(monoZero_.size()))
+      monoZero_.assign(numSamples, 0.0f);
+    const bool pp = params_.pingPong >= 0.5;
     if (lane_ > 0) {
-      buffer_.processStereo(&kZero, outL, inL, monoScratch_.data(), numSamples, delayMs_, delayMs2_, delayMs3_);
+      buffer_.processStereo(monoZero_.data(), outL, inL, monoScratch_.data(), numSamples, delayMs_, delayMs2_, delayMs3_, pp, true);
       std::copy(monoScratch_.begin(), monoScratch_.begin() + numSamples, outL);
     } else {
-      buffer_.processStereo(inL, outL, &kZero, monoScratch_.data(), numSamples, delayMs_, delayMs2_, delayMs3_);
+      buffer_.processStereo(inL, outL, monoZero_.data(), monoScratch_.data(), numSamples, delayMs_, delayMs2_, delayMs3_, pp, true);
       // outL already holds the left output (in-place).
     }
   }

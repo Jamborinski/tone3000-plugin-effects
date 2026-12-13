@@ -1227,17 +1227,107 @@ struct ChainBlock {
   double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF, bit-identical; default 0.05 = a barely-there wobble)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = OFF, generates nothing; 1 = pure TPDF, bit-identical)
   double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, the factory default; 0 = 48k/24-bit/clean/20 Hz hi-fi)
+  // 0/1: the PP (ping-pong) toggle -- side-flip routing of the wet (the
+  // summed taps swap L/R once per longest-active-tap period, crossfaded
+  // click-free; the static crosstalk law is REPLACED while PP is on). On a
+  // MONO lane PP runs the mono law instead (the user decision m00106):
+  // alternate-repeat polarity inversion folded through the feedback -- the
+  // classic mono ping-pong feel (see RackDelay.h's pingPong comment).
+  // Default 0: the boot path with PP off is bit-identical to the pre-PP
+  // engine.
+  double rackDelayPingPong = 0.0;
+  // 0..8: the mode wave axis (RackDelay::Mode; APPEND-ONLY save contract --
+  // the ints never move, the names are pinned by rack_delay_tests). Default
+  // 0 = kStandard, the bit-identical original law. The Smooth entry preset
+  // (vint=0/rate48=1/bits=3/high=0) fires ONLY on a live transition INTO
+  // mode 1: the ProcessorChain setter mirrors it onto the fidelity fields
+  // above before the engine push (the Vint latch branch is the same mirror).
+  int rackDelayMode = 0;
   RackDelay::Params rackDelayParams() const {
     // ORDER MUST MATCH RackDelay::Params exactly (positional):
     // {time, level1, feedback, drive, high, dark, bits, width, time2,
     //  level2, tap1, tap2, time3, level3, tap3, time2x, rate48, modRate,
-    //  modDepth, noise, vint}.
+    //  modDepth, noise, vint, pingPong, mode}.
     return {rackDelayTime, rackDelayLevel1, rackDelayFeedback, rackDelayDrive,
             rackDelayHigh, rackDelayDark, rackDelayBits, rackDelayWidth,
             rackDelayTime2, rackDelayLevel2, rackDelayTap1, rackDelayTap2,
             rackDelayTime3, rackDelayLevel3, rackDelayTap3,
             rackDelayTime2x, rackDelayRate48, rackDelayModRate, rackDelayModDepth,
-            rackDelayNoise, rackDelayVint};
+            rackDelayNoise, rackDelayVint,
+            static_cast<int>(rackDelayPingPong), rackDelayMode};
+  }
+
+  // RackDelay mode-wave level parity (the OceanReverb kOceanModeTrimDb
+  // pattern, the M6a house rule): the wrapper-side per-mode output trim.
+  // The ENGINE renders stay bit-identical (the pinned golden digests never
+  // see the trim -- Processor.cpp applies this post-engine / pre-mix).
+  // Measurement (RackDelayModeTest.ModeLevelParityAtFactoryDials -- factory
+  // dials, the deterministic 0x5EED1234 noise stimulus, 1 s, engine-level
+  // RMS; every entry re-measured on the same pass, post entry-seed + BBD/Grit
+  // tuning waves + the crunch-amplify / tape-presence pass + the grit pass):
+  //   Standard -19.93 dBFS (the reference, 0 dB by definition)
+  //   Smooth   -17.96 (+1.97)   Drift  -19.01 (+0.92)   Tape   -19.95 (-0.02)
+  //   BBD      -20.41 (-0.48)   Doubler -16.53 (+3.40)  FET    -15.97 (+3.96)
+  //   Opto     -17.74 (+2.19)   Grit -14.22 (+5.71 -- the kCrunchDriveMakeup
+  //                              x2 drive law + the fold-band grit chain; the
+  //                              fold band caps the line, so the grit pass
+  //                              cost ~0.6 dB of level)
+  // Doubler, FET and Grit exceed the +/-3 dB parity band, so those three
+  // carry trims (-3.5 / -4.0 / -6.5 dB); every other entry is 0 BY DESIGN and
+  // load-bearing: 0 dB is exactly 1.0f, and x * 1.0f is bit-identical, so the
+  // in-band modes pass through untouched (pinned by
+  // RackDelayModeTest.ModeTrimTableIsSurgical).
+  static constexpr float kRackDelayModeTrimDb[RackDelay::kNumModes] = {
+      0.0f,    // kStandard -- the reference level (0 dB by definition)
+      0.0f,    // kSmooth   -- +1.97 dB measured: inside the band
+      0.0f,    // kDrift    -- +0.92 dB measured: inside the band
+      0.0f,    // kTape     -- -0.02 dB measured: inside the band
+      0.0f,    // kBbd      -- -0.48 dB measured: inside the band (the floor +
+              // makeup pump law moved the factory RMS only -0.55 -> -0.48)
+      -3.5f,   // kDoubler  -- raw +3.40 dB over Standard; -3.5 lands it at
+              // -0.10 ~= the reference
+      -4.0f,   // kFet      -- raw +3.96 dB; -4.0 lands it at -0.04
+      0.0f,    // kOpto     -- +2.19 dB measured: inside the band
+      -6.5f,   // kCrunch   -- raw -14.22 dBFS = +5.71 over Standard at
+              // the factory dials (the grit pass); -6.5 lands it at -20.72
+              // (-0.79, inside the band -- no retune needed)
+  };
+  static constexpr double kRackDelayTrimTauSec = 0.05;
+
+  // Live trim gain: the oceanModeTrimGain idiom (a 50 ms ramp, snap-on-
+  // prepare in prepareChainBlock, per-block retarget from the persisted
+  // mode; JUCE's setTargetValue early-outs when unchanged, so per-block
+  // retargeting is free). Snapped so a created/restored block starts at its
+  // own mode's level; mode changes glide click-free through the ramp.
+  juce::LinearSmoothedValue<float> rackDelayModeTrimGain{1.0f};
+
+  // Apply the per-mode output trim to the block's wet buffer. Processor.cpp
+  // calls this right after rackDelay.process (the processOceanModeTrim
+  // pattern): at rest the gain is a hoisted constant multiply; while the
+  // 50 ms ramp moves it, per-sample steps (click-free -- the OceanReverb
+  // ModeTrimGlideIsClickFree law).
+  void processRackDelayModeTrim(juce::AudioBuffer<float>& buffer, int numChannels,
+                                int numSamples) {
+    const int mode = juce::jlimit(0, RackDelay::kNumModes - 1, rackDelayMode);
+    rackDelayModeTrimGain.setTargetValue(
+        juce::Decibels::decibelsToGain(kRackDelayModeTrimDb[mode]));
+    float* const pL = buffer.getWritePointer(0);
+    float* const pR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!rackDelayModeTrimGain.isSmoothing()) {
+      const float g = rackDelayModeTrimGain.getNextValue();
+      for (int i = 0; i < numSamples; ++i) {
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    } else {
+      for (int i = 0; i < numSamples; ++i) {
+        const float g = rackDelayModeTrimGain.getNextValue();
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    }
   }
   // RackReverb (EffectKind::RackReverb): the 80s studio-rack reverb (see
   // effects/rackreverb/RackReverb.h). The 21-mode selector is a preset LOADER:

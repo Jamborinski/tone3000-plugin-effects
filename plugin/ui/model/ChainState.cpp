@@ -384,6 +384,14 @@ ChainItem parseItem(const juce::var& v) {
     // Back-compat: pre-Vint saves carry no property -> vint loads ON (1 = the
     // factory default) together with its latch set (24k/12-bit/80 Hz above).
     item.rackDelayVint = juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayVint", 1.0));
+    // Back-compat: pre-mode-wave saves carry no property -> mode 0 (Standard,
+    // the bit-identical original law) + PP off. The mode clamps to the enum
+    // range on EVERY load path (the APPEND-ONLY save contract).
+    item.rackDelayMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(RackDelay::kNumModes) - 1.0,
+        num(v["params"], "rackDelayMode", 0)));
+    item.rackDelayPingPong =
+        juce::jlimit(0.0, 1.0, num(v["params"], "rackDelayPingPong", 0.0));
     item.overdriveMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Overdrive::kNumModes) - 1.0,
         num(v["params"], "overdriveMode", 0)));

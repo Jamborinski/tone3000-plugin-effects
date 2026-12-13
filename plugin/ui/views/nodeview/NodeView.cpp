@@ -226,6 +226,22 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "dual-band Leslie: rotating horn + warm drum",
       "octave-up shimmer feedback chorus",
       "through-zero flanger/chorus with bipolar comb"};
+  // RackDelay's mode wave (DISPLAY-ONLY grouping: Normal = Standard/Smooth,
+  // Modulated = Drift/Tape/BBD/Doubler, Comp = FET/Opto/Grit -- the menu
+  // lists them in enum order, which already matches the grouping).
+  static const char* rd[RackDelay::kNumModes] = {
+      // Normal:
+      "standard -- the original rack law, bit-identical; flat, precise, tight repeats",
+      "smooth -- cubic-interpolated resamplers and tap reads; silky repeats (entering re-seeds the hi-fi 48k/24-bit set)",
+      // Modulated:
+      "drift -- organic random-walk motion + inter-tap detune fan; 10% crosstalk, warm tanh feedback, 16-bit-capped quantizer",
+      "tape -- chrome-knee feedback saturation + deep 3-LFO wow/flutter transport + hiss bed on the Noise knob",
+      "bbd -- sample-and-hold grain + deterministic clock feedthrough + an NE570-style compander pump in the feedback; the pump is floored and makeup-tracked so repeats 2+ stay audible",
+      "doubler -- always-on two-voice ensemble locked to T1 (+/-0.7%), moving even at Mod Depth 0",
+      // Comp:
+      "fet -- fast, punchy JFET-knee compressor cell inside the feedback loop (sustain + duck)",
+      "opto -- slow, program-dependent optical-cell breathing inside the feedback loop",
+      "grit -- wavefold chain (asymmetric pre-emphasis + two-stage clipper + foldback) + glue compressor + sample-and-hold ZOH resampling + coarse 7-bit feedback grid + 10-bit cap; gritty, aliases by design, stays bounded"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -234,6 +250,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
   if (kind == "overdrive") return od[juce::jlimit(0, Overdrive::kNumModes - 1, m)];
   if (kind == "rackreverb") return rr[juce::jlimit(0, RackReverb::kNumModes - 1, m)];
+  if (kind == "rackDelay") return rd[juce::jlimit(0, RackDelay::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -827,6 +844,7 @@ public:
   juce::TextButton& tapD() { return tapD_; }
   juce::TextButton& tapE() { return tapE_; }
   juce::TextButton& tapeSync() { return tapeSync_; }
+  juce::TextButton& tapF() { return tapF_; }
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
@@ -883,6 +901,7 @@ public:
     tapD_.setVisible(false);
     tapE_.setVisible(false);
     tapeSync_.setVisible(false);
+    tapF_.setVisible(false);
     ebTone_.setVisible(false);
     ebStyle_.setVisible(false);
     clipToggle_.setVisible(false);
@@ -984,6 +1003,10 @@ private:
   // pattern. (Rec/Hum are pinned to fixed defaults and have no UI; the
   // spring tank is pinned to the Classic law and has no mode UI.)
   juce::TextButton tapeSync_;
+  // RackDelay's PP (ping-pong) toggle -- the 7th header button (24k/Vint/
+  // T1/T2/T3/2x/PP), the same 0/1 toggle idiom as Vint (refreshModeLine owns
+  // the show/hide + wiring; hidden by default like its siblings).
+  juce::TextButton tapF_;
   // Echo Boost header strip: the Tone + Style CycleToggle cycle strips (the
   // gallery tile's widgets, EffectTile.cpp) -- the Link toggle would ride
   // tapA_ but is hidden for now (kEchoBoostShowLink false).
@@ -1714,8 +1737,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   // default, their branch shows them -- same no-leak rule.
   st.clipToggle().setVisible(false);
   st.supplyToggle().setVisible(false);
-  // Header toggle buttons (tapA_..tapE_ + tapeSync_): hide by default, the
-  // branches that own them show their own set -- guarantees no leak when
+  // Header toggle buttons (tapA_..tapE_ + tapeSync_ + tapF_): hide by default,
+  // the branches that own them show their own set -- guarantees no leak when
   // switching kinds (e.g. rackReverb's 24k/Vint bleeding into bbdChorus).
   st.tapA().setVisible(false);
   st.tapB().setVisible(false);
@@ -1723,6 +1746,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   st.tapD().setVisible(false);
   st.tapE().setVisible(false);
   st.tapeSync().setVisible(false);
+  st.tapF().setVisible(false);
   // IR face + NAM face chrome (conv/cabinet waveform previews + name lines,
   // Load IR / Load NAM, Export, Phase-Align, graphic-EQ toggle): hide by
   // default, the branches that own them re-show their own set -- guarantees
@@ -2030,7 +2054,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     if (b.rackDelayTap2 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T2"; }
     if (b.rackDelayTap3 >= 0.5) { if (taps.isNotEmpty()) taps += "+"; taps += "T3"; }
     if (taps.isEmpty()) taps = "No taps";
-    modeLine = taps;
+    // Mode wave (2026-12): the bar leads with the current MODE name (the mode
+    // button's menu picks it) and keeps the tap summary alongside -- the same
+    // " \u00b7 " separator idiom as the echoBoost "Tone · Style" line.
+    const int mode =
+        juce::jlimit(0, RackDelay::kNumModes - 1, (int)std::lround(b.rackDelayMode));
+    modeLine = juce::String(RackDelay::modeName(mode)) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) + taps;
     // The six 24k/Vint/T1/T2/T3/2x toggle buttons sit beside the mode bar --
     // same 0/1 toggle pattern, label format and header-row placement as the
     // TapeEcho H1/H2/H3/Rev/Sync heads above. 24k is leftmost (directly right
@@ -2040,32 +2070,37 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // for save-state compatibility), 2x sits far right after T3. T1/T2/T3 are
     // the routing controls (the bar reflects their state); 2x doubles the time
     // and 24k switches the internal line rate (24 kHz = vintage ON, 48 kHz =
-    // hi-fi OFF; each shows its own On/Off state).
-    juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                &st.tapE(), &st.tapeSync()};
-    const char* tparams[6] = {"rackDelayRate48", "rackDelayVint", "rackDelayTap1",
+    // hi-fi OFF; each shows its own On/Off state). PP (ping-pong) is the mode
+    // wave's side-flip toggle (mode wave, 2026-12): far right after 2x, same
+    // plain 0/1 idiom as Vint.
+    juce::TextButton* tbs[7] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapE(), &st.tapeSync(), &st.tapF()};
+    const char* tparams[7] = {"rackDelayRate48", "rackDelayVint", "rackDelayTap1",
                               "rackDelayTap2", "rackDelayTap3",
-                              "rackDelayTime2x"};
-    const char* tlabels[6] = {"24k", "Vint", "T1", "T2", "T3", "2x"};
-    const help::Key tkeys[6] = {help::Key::rackDelayRate48,
+                              "rackDelayTime2x", "rackDelayPingPong"};
+    const char* tlabels[7] = {"24k", "Vint", "T1", "T2", "T3", "2x", "PP"};
+    const help::Key tkeys[7] = {help::Key::rackDelayRate48,
                                 help::Key::rackDelayVint,
                                 help::Key::rackDelayTap1,
                                 help::Key::rackDelayTap2,
                                 help::Key::rackDelayTap3,
-                                help::Key::rackDelayTime2x};
+                                help::Key::rackDelayTime2x,
+                                help::Key::rackDelayPingPong};
     // Lit state per button. 24k is the one INVERSE entry: lit = rate48 == 0
     // (24 kHz = vintage ON), while Vint/T1/T2/T3/2x light when their param is
     // 1 -- so 24k's click writes the complement (writeInv). Writing `on`
     // straight for 24k would store the value it already holds in BOTH
     // directions: a dead button (the same no-op class the inverse "Hifi"
-    // presentation had on rackDelayVint).
-    const bool ton[6] = {b.rackDelayRate48 < 0.5, b.rackDelayVint >= 0.5,
+    // presentation had on rackDelayVint). PP is a plain non-inverse entry
+    // (lit = rackDelayPingPong >= 0.5).
+    const bool ton[7] = {b.rackDelayRate48 < 0.5, b.rackDelayVint >= 0.5,
                          b.rackDelayTap1 >= 0.5,
                          b.rackDelayTap2 >= 0.5,
                          b.rackDelayTap3 >= 0.5,
-                         b.rackDelayTime2x >= 0.5};
-    const bool writeInv[6] = {true, false, false, false, false, false};
-    for (int i = 0; i < 6; ++i) {
+                         b.rackDelayTime2x >= 0.5,
+                         b.rackDelayPingPong >= 0.5};
+    const bool writeInv[7] = {true, false, false, false, false, false, false};
+    for (int i = 0; i < 7; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -3147,11 +3182,11 @@ void NodeView::layoutStripKnobs() {
       else
         st.scLatencyToggle().setBounds(14, 45, cw, 18);
     } else if (heads || taps || sdtaps) {
-      // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 + 2x),
-      // 5 tapeEcho heads, 4 studioDelay taps (T1-T4).
-      const int nBtns = taps ? 6 : (sdtaps ? 4 : 5);
-      juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  &st.tapE(), &st.tapeSync()};
+      // The header-row toggle buttons: 7 rackDelay (24k + Vint + T1/T2/T3 + 2x +
+      // PP), 5 tapeEcho heads, 4 studioDelay taps (T1-T4).
+      const int nBtns = taps ? 7 : (sdtaps ? 4 : 5);
+      juce::TextButton* tbs[7] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapE(), &st.tapeSync(), &st.tapF()};
       if (heads)
         tbs[4] = &st.tapeSync();  // tapeEcho's 5th button is tapeSync, not tapE
       const int tx = 14 + nameW + 8;
@@ -3741,6 +3776,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "studioreverb")
     return ModeTableEntry{StudioReverb::kNumModes, "studioReverbMode",
                           [](int m) { return StudioReverb::modeName(m); }};
+  if (kind == "rackDelay")
+    return ModeTableEntry{RackDelay::kNumModes, "rackDelayMode",
+                          [](int m) { return RackDelay::modeName(m); }};
   // tapeEcho: NO mode-table entry -- its routing is the four H1/H2/H3/Rev
   // toggle buttons in the strip (refreshModeLine), not a mode menu.
   return std::nullopt;
@@ -3891,6 +3929,31 @@ void NodeView::openModeMenu() {
         {"Motion",    {1, 8, 13, 14, 17},    5},
         {"Analog",    {2, 5, 12, 16, 18},    5},
         {"Texture",   {3, 6, 9, 10, 19},     5},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
+  if (k == "rackDelay") {
+    // The 9 modes as a 3-column family menu (same Studio Chorus/Studio Delay
+    // family layout): Normal (Standard/Smooth), Modulated
+    // (Drift/Tape/BBD/Doubler), Comp (FET/Opto/Grit). The category grouping
+    // is display-only: makeItem carries the true mode int, so the enum order
+    // and save contract never move. Three columns -> default row metrics
+    // (148px); the rackreverb kContextTight squeeze (which exists to fit
+    // eight) isn't needed here.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[3] = {
+        {"Normal",    {0, 1},          2},
+        {"Modulated", {2, 3, 4, 5},    4},
+        {"Comp",      {6, 7, 8},       3},
     };
     std::vector<ContextMenu::Column> cols;
     for (const auto& fam : families) {
@@ -4190,6 +4253,8 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"rackDelayModDepth", 0.05},
         {"rackDelayNoise", 0.0},
         {"rackDelayVint", 1.0},
+        {"rackDelayMode", 0.0},        // 0..8 (RackDelay::kNumModes); 0 = Standard
+        {"rackDelayPingPong", 0.0},    // 0/1: PP off (mode wave defaults)
     };
     return {std::move(pr)};
   }

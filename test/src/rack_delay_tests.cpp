@@ -23,8 +23,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <functional>
 #include <limits>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace {
@@ -2245,5 +2249,1374 @@ TEST(RackDelayTest, FullProcessorLoadedNoiseAndBits24ReachDspOnBoot) {
   EXPECT_GT(dropDb, 3.0)
       << "noise = 0.3 + bits = 24 never reached the DSP on boot (floor drop "
       << dropDb << " dB)";
+}
+
+// --- Mode wave (2026-12): the 9-mode axis + the PP toggle -------------------
+//
+// The hard contracts these groups pin:
+//  1. M0 (Standard) is BIT-IDENTICAL -- the golden digest below pins the
+//     exact render bytes of the factory-default engine on the burst probe, and
+//     the mode-cycling test proves no other mode's state churn leaks into an
+//     M0 render (the OceanReverb hard-skip law).
+//  2. Every mode is pairwise audible (nrmsd >= 0.05, the studio_delay audit
+//     gate) on a representative stimulus.
+//  3. PP replaces the crosstalk law, flips click-free, and is inert with PP
+//     off (PP off + M0 == the golden digest).
+//  4. The Smooth entry preset fires ONLY on a live transition INTO mode 1
+//     (never on setParamsFromState restore, never for M0, manual Vint after
+//     entry stays honored).
+
+namespace {
+
+// The pinned M0 golden digest (FNV-1a 32 over the raw render bytes): every
+// M0 render in this file must reproduce it exactly -- the bit-identity proof
+// the mode wave was built around.
+constexpr std::uint32_t kStandardGoldenDigest = 0x59C46B7Du;  // pinned from the first run
+
+std::uint32_t digestSamples(const std::vector<float>& v) {
+  std::uint32_t h = 2166136261u;
+  for (const float s : v) {
+    std::uint32_t w;
+    std::memcpy(&w, &s, sizeof(w));
+    h ^= w;
+    h *= 16777619u;
+  }
+  return h;
+}
+
+// Normalized RMS difference (the studio_delay distinctness gate idiom).
+double pairNrmsd(const std::vector<float>& a, const std::vector<float>& b) {
+  double num = 0.0, den = 0.0;
+  const size_t n = std::min(a.size(), b.size());
+  for (size_t i = 0; i < n; ++i) {
+    const double d = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+    num += d * d;
+    den += static_cast<double>(b[i]) * static_cast<double>(b[i]);
+  }
+  return den > 0.0 ? std::sqrt(num / den) : 0.0;
+}
+
+// Deterministic noise-like stimulus (xorshift32, fixed seed -- no RNG stream:
+// identical bytes on every run, the audit's reproducibility contract).
+std::vector<float> makeRdNoise(int n, std::uint32_t seed, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  std::uint32_t s = seed;
+  for (int i = 0; i < n; ++i) {
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    const double u = (static_cast<double>(s) / 4294967295.0) * 2.0 - 1.0;
+    v[static_cast<size_t>(i)] = amp * static_cast<float>(u);
+  }
+  return v;
+}
+
+// A sustained L/R-imbalanced tone (the PP flip test needs continuous echo
+// material ACROSS the flip points, not one burst in silence).
+std::pair<std::vector<float>, std::vector<float>> stereoToneLR(int n, float amp) {
+  std::vector<float> l(static_cast<size_t>(n)), r(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i) {
+    const float s = static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+    l[static_cast<size_t>(i)] = 0.9f * amp * s;
+    r[static_cast<size_t>(i)] = 0.1f * amp * s;
+  }
+  return {l, r};
+}
+
+// Factory-default engine Params with the mode/PP fields set.
+RackDelay::Params rdModeParams(int mode, int pp = 0) {
+  RackDelay::Params p;
+  p.mode = mode;
+  p.pingPong = pp;
+  return p;
+}
+
+// One engine render at the given mode (+ optional param mutations), fresh
+// engine per render (the startup-state contract the suite already relies on).
+// TWO-STAGE push (the 2026-12 tuning wave): stage 1 is the live mode ENTRY
+// (the entry-fidelity seed fires on the mode change -- RackDelay.cpp's
+// modeChanged edge); stage 2 dials the mutations ON TOP of the entered state
+// (same mode: the seed does not re-fire; the mutation's fields win, untouched
+// fields keep the seed). A single push would let the seed clobber fidelity
+// mutations -- and a factory-default stage-2 vint would trip the Vint latch
+// back off the seed.
+std::vector<float> renderModeMut(int mode, const std::vector<float>& in,
+                                 const std::function<void(RackDelay::Params&)>& mut) {
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(mode));
+  RackDelay::Params p = d.params();
+  if (mut) mut(p);
+  d.setParams(p);
+  return rdEnginePipe(d, in);
+}
+
+std::vector<float> renderMode(int mode, const std::vector<float>& in) {
+  return renderModeMut(mode, in, nullptr);
+}
+
+}  // namespace
+
+TEST(RackDelayModeTest, StandardGoldenDigestPinned) {
+  // The bit-identity anchor: the factory-default Standard render of the burst
+  // probe reproduces the pinned FNV-1a digest EXACTLY. If any mode block ever
+  // leaks into M0 (a mode check that is not a hard skip), this breaks.
+  const auto out = renderMode(RackDelay::kStandard, burstThenSilence());
+  const std::uint32_t dg = digestSamples(out);
+  std::printf("-- StandardGoldenDigest: 0x%08X --\n", dg);
+  EXPECT_EQ(dg, kStandardGoldenDigest)
+      << "the Standard render is no longer bit-identical to the pinned digest";
+}
+
+TEST(RackDelayModeTest, StandardDigestSurvivesModeCycling) {
+    // Hard-skip proof: a CONTROL engine and a CHURNED engine walk the SAME
+    // procedure -- prime render, (churn: every other mode with a render), back
+    // to Standard, reset(), closing render -- and the closing renders must be
+    // bit-identical. The control matters because two renders on one engine can
+    // never be compared raw: the 30 ms mod-depth glide (modDepthScaled_) and
+    // other warm-up state are legitimately history-dependent and ride outside
+    // reset(). What the proof DOES pin: reset() clears every signal-memory and
+    // per-mode dynamics state, so if any mode block leaked its selection or its
+    // state into M0 (a non-hard-skip), the churned closing render would take a
+    // different path and diverge from the control's.
+    const auto in = burstThenSilence();
+
+    RackDelay ctrl;
+    ctrl.prepare(kFs);
+    ctrl.setParams(rdModeParams(RackDelay::kStandard));
+    rdEnginePipe(ctrl, in);  // warm-up (discarded): equalises the glide state
+    ctrl.setParams(rdModeParams(RackDelay::kStandard));
+    ctrl.reset();
+    const auto ctrlOut = rdEnginePipe(ctrl, in);
+
+    for (int m = 1; m < RackDelay::kNumModes; ++m) {
+        RackDelay d;
+        d.prepare(kFs);
+        d.setParams(rdModeParams(RackDelay::kStandard));
+        rdEnginePipe(d, in);  // warm-up (discarded)
+        d.setParams(rdModeParams(m));
+        rdEnginePipe(d, in);  // mode-state churn (discarded)
+        d.setParams(rdModeParams(RackDelay::kStandard));
+        d.reset();
+        const auto out = rdEnginePipe(d, in);
+        EXPECT_EQ(digestSamples(out), digestSamples(ctrlOut))
+                << RackDelay::modeName(m)
+                << " churn leaked into the M0 render -- a mode block is not hard-skipped";
+    }
+
+    // And the Standard law itself still reproduces the pinned golden digest on
+    // the plain fresh-engine path (the warm-up above is what moved it).
+    const auto fresh = renderMode(RackDelay::kStandard, in);
+    EXPECT_EQ(digestSamples(fresh), kStandardGoldenDigest);
+}
+
+TEST(RackDelayModeTest, AllModesPairwiseDistinct) {
+  // The distinctness audit: every pair of the 9 modes must clear the
+  // studio_delay gate (nrmsd >= 0.05) on a representative stimulus. Feedback
+  // is raised to 0.6 and drive to 0.4 so the comp/tape/bbd cells in the
+  // feedback path carry real signal (at the gentle 0.30 factory tail the
+  // FET/Opto delta hides under the first echo's energy).
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  auto mut = [](RackDelay::Params& p) { p.feedback = 0.6; p.drive = 0.4; };
+  std::vector<std::vector<float>> outs;
+  for (int m = 0; m < RackDelay::kNumModes; ++m)
+    outs.push_back(renderModeMut(m, in, mut));
+  ASSERT_EQ(outs.size(), static_cast<size_t>(RackDelay::kNumModes));
+
+  // Level-parity readout (spec F): the per-mode RMS decides whether a
+  // wrapper-side trim table is ever needed (the OceanReverb kOceanModeTrimDb
+  // pattern) -- measured, not assumed.
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    double e = 0.0;
+    for (const float s : outs[static_cast<size_t>(m)]) e += static_cast<double>(s) * s;
+    std::printf("-- mode RMS %s: %.4f --\n", RackDelay::modeName(m),
+                std::sqrt(e / static_cast<double>(outs[static_cast<size_t>(m)].size())));
+  }
+
+  double minPair = 1.0;
+  int minA = -1, minB = -1;
+  for (int a = 0; a < RackDelay::kNumModes; ++a)
+    for (int b = a + 1; b < RackDelay::kNumModes; ++b) {
+      const double nrmsd =
+          pairNrmsd(outs[static_cast<size_t>(a)], outs[static_cast<size_t>(b)]);
+      EXPECT_GT(nrmsd, 0.0) << RackDelay::modeName(a) << " and "
+                            << RackDelay::modeName(b) << " are bit-identical";
+      EXPECT_GE(nrmsd, 0.05) << RackDelay::modeName(a) << " vs "
+                             << RackDelay::modeName(b) << " nrmsd " << nrmsd;
+      if (nrmsd < minPair) {
+        minPair = nrmsd;
+        minA = a;
+        minB = b;
+      }
+    }
+  std::printf("-- AllModesPairwiseDistinct: MIN pair %s <-> %s nrmsd %.4f --\n",
+              RackDelay::modeName(minA), RackDelay::modeName(minB), minPair);
+}
+
+TEST(RackDelayModeTest, ModeClampAndNames) {
+  RackDelay d;
+  d.prepare(kFs);
+  // Out-of-range ints clamp on EVERY path (the append-only save contract).
+  d.setParams(rdModeParams(-7, 3.0));
+  EXPECT_EQ(d.params().mode, 0);
+  EXPECT_EQ(d.params().pingPong, 1);
+  d.setParams(rdModeParams(99, -2.0));
+  EXPECT_EQ(d.params().mode, RackDelay::kNumModes - 1);
+  EXPECT_EQ(d.params().pingPong, 0);
+
+  // The name table: exactly kNumModes entries, non-empty, pairwise distinct,
+  // and index-clamped like the engine's own reads.
+  EXPECT_EQ(RackDelay::kNumModes, 9);
+  std::set<std::string> names;
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    const char* n = RackDelay::modeName(m);
+    ASSERT_NE(n, nullptr);
+    EXPECT_GT(std::strlen(n), 0u) << "mode " << m << " has an empty name";
+    names.insert(n);
+  }
+  EXPECT_EQ(names.size(), static_cast<size_t>(RackDelay::kNumModes));
+  EXPECT_STREQ(RackDelay::modeName(-1), "Standard");
+  EXPECT_STREQ(RackDelay::modeName(99), "Grit");
+  EXPECT_STREQ(RackDelay::modeName(RackDelay::kSmooth), "Smooth");
+}
+
+TEST(RackDelayModeTest, PingPongOffStandardIsGoldenDigest) {
+  // PP off + M0 == the golden digest: the PP block is hard-skipped when the
+  // toggle is off (the boot path with PP off is bit-identical to the pre-PP
+  // engine, the same contract M0 itself pins).
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(RackDelay::kStandard, 0));
+  const auto out = rdEnginePipe(d, burstThenSilence());
+  EXPECT_EQ(digestSamples(out), kStandardGoldenDigest);
+}
+
+TEST(RackDelayModeTest, PingPongRendersDifferFromOff) {
+  // PP on moves energy between the channels on every flip: the stereo render
+  // must differ from the PP-off render (the L/R imbalance gives the swap real
+  // material to move).
+  const auto [l, r] = stereoBurstLR();
+  RackDelay dOff;
+  dOff.prepare(kFs);
+  dOff.setParams(rdModeParams(RackDelay::kStandard, 0));
+  const auto [lOff, rOff] = pipeStereo(dOff, l, r);
+  RackDelay dOn;
+  dOn.prepare(kFs);
+  dOn.setParams(rdModeParams(RackDelay::kStandard, 1));
+  const auto [lOn, rOn] = pipeStereo(dOn, l, r);
+  EXPECT_GT(pairNrmsd(lOff, lOn), 0.05) << "PP on did not move the L channel";
+  EXPECT_GT(pairNrmsd(rOff, rOn), 0.05) << "PP on did not move the R channel";
+}
+
+TEST(RackDelayModeTest, PingPongFlipIsClickFreeAndBounded) {
+  // Sustained imbalanced tone across MANY flip points (the 270 ms tap period
+  // flips ~7 times in 2 s): the crossfaded swap must never step the output.
+  const auto [l, r] = stereoToneLR(2 * kFs, 0.6f);
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(RackDelay::kStandard, 1));
+  const auto [outL, outR] = pipeStereo(d, l, r);
+  for (const auto* ch : {&outL, &outR}) {
+    float peak = 0.0f, maxJump = 0.0f;
+    for (size_t i = 0; i < ch->size(); ++i) {
+      const float s = (*ch)[i];
+      ASSERT_TRUE(std::isfinite(s)) << "PP render went non-finite";
+      peak = std::max(peak, std::abs(s));
+      if (i > 0) maxJump = std::max(maxJump, std::abs(s - (*ch)[i - 1]));
+    }
+    EXPECT_LT(peak, 8.0f) << "PP render blew up (peak " << peak << ")";
+    // A 440 Hz tone at 0.6 steps ~0.035/sample; the echoes stack a little.
+    // A hard (uncrossfaded) swap on the 0.9/0.1 imbalance would step ~0.5+;
+    // 0.25 separates the two cleanly.
+    EXPECT_LT(maxJump, 0.25f) << "PP flip is a click (max step " << maxJump
+                              << ")";
+  }
+}
+
+TEST(RackDelayModeTest, PingPongReplacesCrosstalk) {
+  // Deterministic assertion of the routing law: with a hard-left input and
+  // PP ON, the R output is EXACTLY silent until the first flip (the crosstalk
+  // block is skipped entirely -- not even the 1% bleed); after the flip the R
+  // channel carries the L material. With PP OFF the 1% crosstalk echo is
+  // present in R (the original law).
+  const std::vector<float> inL = burstThenSilence();
+  const std::vector<float> inR(inL.size(), 0.0f);
+
+  RackDelay dOn;
+  dOn.prepare(kFs);
+  dOn.setParams(rdModeParams(RackDelay::kStandard, 1));
+  const auto [rOnL, rOnR] = pipeStereo(dOn, inL, inR);
+  // Pre-flip (the flip lands at the 270 ms tap period + the 5 ms glide): R
+  // must be silent -- PP replaces the crosstalk law.
+  EXPECT_LT(windowPeak(rOnR, 0, static_cast<int>(0.26 * kFs)), 1e-6f)
+      << "PP on leaked crosstalk into R before the first flip";
+  // Post-flip: R now carries the L echo (the swap).
+  EXPECT_GT(windowPeak(rOnR, static_cast<int>(0.29 * kFs),
+                       static_cast<int>(0.40 * kFs)),
+            1e-3f)
+      << "PP never swapped the channels (R stayed silent after the flip)";
+  (void)rOnL;
+
+  RackDelay dOff;
+  dOff.prepare(kFs);
+  dOff.setParams(rdModeParams(RackDelay::kStandard, 0));
+  const auto [rOffL, rOffR] = pipeStereo(dOff, inL, inR);
+  (void)rOffL;
+  // PP off: the 1% crosstalk law puts the echo in R.
+  EXPECT_GT(windowPeak(rOffR, static_cast<int>(0.27 * kFs),
+                       static_cast<int>(0.33 * kFs)),
+            1e-4f)
+      << "PP off lost the 1% crosstalk law (R echo missing)";
+}
+
+TEST(RackDelayModeTest, SmoothEntryPresetFiresOnLiveTransitionOnly) {
+  // (a) A live transition INTO Smooth re-seeds the hi-fi set (vint=0,
+  // rate48=1, bits=3, high=0) even though the factory default is the vintage
+  // latch set.
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(RackDelay::kStandard));
+  ASSERT_DOUBLE_EQ(d.params().vint, 1.0);  // the factory vintage default
+  d.setParams(rdModeParams(RackDelay::kSmooth));
+  EXPECT_DOUBLE_EQ(d.params().vint, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().rate48, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().bits, 3.0);
+  EXPECT_DOUBLE_EQ(d.params().high, 0.0);
+
+  // (b) The latch stays MANUAL afterwards: flipping Vint by hand is honored
+  // (and re-fires the ordinary Vint latch, not the entry preset).
+  RackDelay::Params p = rdModeParams(RackDelay::kSmooth);
+  p.vint = 1.0;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.params().vint, 1.0);
+
+  // (c) Re-asserting mode 1 (no mode CHANGE) never re-fires the preset: the
+  // manual vint=1 from (b) survives another mode-1 push.
+  d.setParams(rdModeParams(RackDelay::kSmooth));
+  EXPECT_DOUBLE_EQ(d.params().vint, 1.0)
+      << "the Smooth entry preset re-fired without a mode change";
+
+  // (d) The generalized entry table (2026-12 tuning wave, user amendment):
+  // a live transition INTO Standard now re-seeds the VINTAGE side (the seed
+  // table's Standard entry). From the manual vint=1 state above that is a
+  // no-op in value, so dial hi-fi first to make the seed observable.
+  {
+    RackDelay::Params h = rdModeParams(RackDelay::kSmooth);
+    h.vint = 0.0;  // same-mode push: the Vint latch flips to hi-fi
+    d.setParams(h);
+    ASSERT_DOUBLE_EQ(d.params().vint, 0.0);
+    d.setParams(rdModeParams(RackDelay::kStandard));  // live into Standard
+    EXPECT_DOUBLE_EQ(d.params().vint, 1.0)
+        << "the Standard entry seed did not fire";
+    EXPECT_DOUBLE_EQ(d.params().rate48, 0.0);
+    EXPECT_DOUBLE_EQ(d.params().bits, 1.0);
+    EXPECT_DOUBLE_EQ(d.params().high, 1.0 / 3.0);
+    EXPECT_DOUBLE_EQ(d.params().mode, RackDelay::kStandard);
+  }
+}
+
+TEST(RackDelayModeTest, SmoothEntryPresetDoesNotFireOnRestore) {
+  // setParamsFromState adopts a SAVED Smooth state without the entry preset:
+  // the saved fidelity values survive verbatim (the RackReverb non-latching
+  // restore precedent; ProcessorState routes restores through this path).
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p = rdModeParams(RackDelay::kSmooth);
+  p.vint = 1.0;    // a saved chain that entered Smooth pre-preset (old save)
+  p.rate48 = 0.0;  // still on the vintage line
+  p.bits = 1.0;
+  p.high = 1.0 / 3.0;
+  d.setParamsFromState(p);
+  EXPECT_EQ(d.params().mode, RackDelay::kSmooth);
+  EXPECT_DOUBLE_EQ(d.params().vint, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().rate48, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().bits, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().high, 1.0 / 3.0);
+  // ...and a LATER live setParams into mode 1 is not a transition (the mode
+  // was already 1), so the preset stays down until an actual flip happens.
+  d.setParams(rdModeParams(RackDelay::kSmooth));
+  EXPECT_DOUBLE_EQ(d.params().vint, 1.0);
+}
+
+TEST(RackDelayModeTest, ModeEntryFidelitySeedTable) {
+  // The 2026-12 tuning wave (user amendment): EVERY mode has an entry
+  // fidelity seed that fires on a LIVE mode change only. Vintage-seed modes
+  // (Standard/Tape/BBD/Grit) land on the Vint latch's vintage side EXACTLY
+  // (vint=1/rate48=0/bits=1/high=1/3); the rest land on the hi-fi set
+  // (vint=0/rate48=1/bits=3/high=0). Noise is never touched.
+  struct Expect {
+    double vint, rate48, bits, high;
+  };
+  const Expect vintage{1.0, 0.0, 1.0, 1.0 / 3.0};
+  const Expect hifi{0.0, 1.0, 3.0, 0.0};
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    const Expect exp = RackDelay::modeEntersVintage(m) ? vintage : hifi;
+    RackDelay d;
+    d.prepare(kFs);
+    // Leave the boot mode first (a fresh engine's lastMode_ IS kStandard, so
+    // a direct push of mode 0 could never observe its seed), then dial the
+    // fidelity to the OPPOSITE side of m's seed (same-mode pushes: the latch
+    // re-seeds its own side, which is the opposite by construction).
+    const int depart =
+        (m == RackDelay::kStandard) ? RackDelay::kTape : RackDelay::kStandard;
+    d.setParams(rdModeParams(depart));
+    RackDelay::Params away = rdModeParams(depart);
+    away.vint = RackDelay::modeEntersVintage(m) ? 0.0 : 1.0;
+    d.setParams(away);
+    // Transition INTO m carrying the opposite fidelity: the entry seed must
+    // overwrite all four fields with m's seed (and leave noise alone).
+    RackDelay::Params into = away;
+    into.mode = m;
+    into.noise = 0.25;  // the seed must NOT touch the noise knob
+    d.setParams(into);
+    const std::string name = RackDelay::modeName(m);
+    EXPECT_EQ(d.params().mode, m) << name;
+    EXPECT_DOUBLE_EQ(d.params().vint, exp.vint) << name;
+    EXPECT_DOUBLE_EQ(d.params().rate48, exp.rate48) << name;
+    EXPECT_DOUBLE_EQ(d.params().bits, exp.bits) << name;
+    EXPECT_DOUBLE_EQ(d.params().high, exp.high) << name;
+    EXPECT_DOUBLE_EQ(d.params().noise, 0.25) << name << " seed touched noise";
+
+    // Same-mode reselect never re-fires: dialing a fidelity knob while
+    // already in the mode survives another push of that same mode.
+    RackDelay::Params p = d.params();
+    p.bits = 2.0;
+    d.setParams(p);
+    EXPECT_DOUBLE_EQ(d.params().bits, 2.0)
+        << name << ": same-mode reselect re-fired the entry seed";
+  }
+
+  // The Standard entry must equal the Vint button's vintage position EXACTLY:
+  // an engine that clicked Vint OFF then ON lands on the same four values as
+  // one that entered Smooth and then live-transitioned back to Standard.
+  RackDelay dLatch;
+  dLatch.prepare(kFs);
+  RackDelay::Params p = rdModeParams(RackDelay::kStandard);
+  p.vint = 0.0;
+  dLatch.setParams(p);  // hi-fi via the latch
+  p.vint = 1.0;
+  dLatch.setParams(p);  // back to vintage via the latch -- the reference
+  const auto ref = dLatch.params();
+  RackDelay dMenu;
+  dMenu.prepare(kFs);
+  dMenu.setParams(rdModeParams(RackDelay::kSmooth));
+  dMenu.setParams(rdModeParams(RackDelay::kStandard));  // live back to Standard
+  EXPECT_DOUBLE_EQ(dMenu.params().vint, ref.vint);
+  EXPECT_DOUBLE_EQ(dMenu.params().rate48, ref.rate48);
+  EXPECT_DOUBLE_EQ(dMenu.params().bits, ref.bits);
+  EXPECT_DOUBLE_EQ(dMenu.params().high, ref.high);
+}
+
+TEST(RackDelayModeTest, ModeEntrySeedNeverFiresOnRestore) {
+  // setParamsFromState adopts the saved fidelity for EVERY mode (the restore
+  // path pre-syncs the mode edge; no seed fires, and the saved values are the
+  // latch's own re-seed values, so nothing re-seeds behind them either).
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    RackDelay d;
+    d.prepare(kFs);
+    RackDelay::Params p = rdModeParams(m);
+    // A saved chain whose fidelity is the OPPOSITE of m's seed (saved
+    // mid-knob-move), carrying the matching latch re-seed values.
+    p.vint = RackDelay::modeEntersVintage(m) ? 0.0 : 1.0;
+    if (p.vint >= 0.5) {
+      p.rate48 = 0.0;
+      p.bits = 1.0;
+      p.high = 1.0 / 3.0;
+    } else {
+      p.rate48 = 1.0;
+      p.bits = 3.0;
+      p.high = 0.0;
+    }
+    d.setParamsFromState(p);
+    const std::string name = RackDelay::modeName(m);
+    EXPECT_EQ(d.params().mode, m) << name;
+    EXPECT_DOUBLE_EQ(d.params().vint, p.vint) << name << ": restore re-seeded";
+    EXPECT_DOUBLE_EQ(d.params().rate48, p.rate48) << name;
+    EXPECT_DOUBLE_EQ(d.params().bits, p.bits) << name;
+    EXPECT_DOUBLE_EQ(d.params().high, p.high) << name;
+  }
+}
+
+TEST(RackDelayModeTest, VintButtonWorksAfterEntrySeed) {
+  // Latch consistency: after every mode's entry seed, the Vint button still
+  // toggles normally -- each flip re-seeds its own side (no stuck latch, no
+  // double-fire), in both directions.
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    RackDelay d;
+    d.prepare(kFs);
+    d.setParams(rdModeParams(m));  // the entry seed fires
+    const bool seedVintage = RackDelay::modeEntersVintage(m);
+    const std::string name = RackDelay::modeName(m);
+    // Click Vint to the opposite side of the seed.
+    RackDelay::Params p = d.params();
+    p.vint = seedVintage ? 0.0 : 1.0;
+    d.setParams(p);
+    EXPECT_DOUBLE_EQ(d.params().vint, p.vint) << name;
+    EXPECT_DOUBLE_EQ(d.params().rate48, (p.vint >= 0.5) ? 0.0 : 1.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().bits, (p.vint >= 0.5) ? 1.0 : 3.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().high, (p.vint >= 0.5) ? 1.0 / 3.0 : 0.0) << name;
+    // ...and back to the seed's side again.
+    p.vint = seedVintage ? 1.0 : 0.0;
+    d.setParams(p);
+    EXPECT_DOUBLE_EQ(d.params().vint, p.vint) << name;
+    EXPECT_DOUBLE_EQ(d.params().rate48, seedVintage ? 0.0 : 1.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().bits, seedVintage ? 1.0 : 3.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().high, seedVintage ? 1.0 / 3.0 : 0.0) << name;
+  }
+}
+
+TEST(RackDelayModeTest, ModeEntrySeedMirroredThroughCarrier) {
+  // The ProcessorChain setter mirrors the entry seed onto the block fields
+  // (the knob positions and the serialized state show what the DSP runs), on
+  // every live transition; a same-mode reselect mirrors NOTHING.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    // Leave the mode first so every iteration is a LIVE transition.
+    const int depart =
+        (m == RackDelay::kStandard) ? RackDelay::kTape : RackDelay::kStandard;
+    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", depart));
+    ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", m));
+    auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* block = loaded.findBlock(id);
+    ASSERT_NE(block, nullptr);
+    const std::string name = RackDelay::modeName(m);
+    EXPECT_EQ(block->rackDelayMode, m) << name;
+    if (RackDelay::modeEntersVintage(m)) {
+      EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0) << name;
+      EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0) << name;
+      EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0) << name;
+      EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0 / 3.0) << name;
+    } else {
+      EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0) << name;
+      EXPECT_DOUBLE_EQ(block->rackDelayRate48, 1.0) << name;
+      EXPECT_DOUBLE_EQ(block->rackDelayBits, 3.0) << name;
+      EXPECT_DOUBLE_EQ(block->rackDelayHigh, 0.0) << name;
+    }
+  }
+  // Same-mode reselect mirrors nothing: dial Vint off (the mirror writes the
+  // hi-fi fields), re-select the same mode, and the manual value survives.
+  const int cur = RackDelay::kCrunch;  // the loop ended here
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayVint", 0.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", cur));
+  auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 0.0)
+      << "the same-mode reselect re-mirrored the entry seed";
+}
+
+TEST(RackDelayModeTest, AllModesAreBoundedAndFinite) {
+  // Every mode at MAX drive + MAX feedback + full dither: no NaN/inf, no
+  // runaway (the comp cells only ever reduce the loop gain; the tape knee
+  // saturates; Grit's ZOH aliases by design but must stay bounded).
+  const auto in = makeRdNoise(2 * kFs, 0xC0FFEE01u, 0.3f);
+  auto mut = [](RackDelay::Params& p) {
+    p.feedback = 0.95;
+    p.drive = 1.0;
+    p.noise = 0.5;
+    p.modDepth = 0.5;
+    p.modRate = 1.0;
+  };
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    const auto out = renderModeMut(m, in, mut);
+    float peak = 0.0f;
+    bool finite = true;
+    for (const float s : out) {
+      if (!std::isfinite(s)) finite = false;
+      peak = std::max(peak, std::abs(s));
+    }
+    EXPECT_TRUE(finite) << RackDelay::modeName(m) << " rendered non-finite";
+    // Generous bound: 0.3 input x the crunch drive makeup (x2) x pow(10,0.6)
+    // x the 1/(1-0.95) resonance headroom still sits far under 64.
+    EXPECT_LT(peak, 64.0f) << RackDelay::modeName(m)
+                           << " ran away at max drive/feedback (peak " << peak
+                           << ")";
+  }
+}
+
+TEST(RackDelayModeTest, FeedbackLoopStableAtMaxForTapeFetOpto) {
+  // The three feedback-path modes at fb = 0.95 for a longer window: the
+  // chrome knee / FET cell / opto cell must each keep the loop convergent
+  // (finite + bounded + a quiet tail -- the loop is not self-oscillating to
+  // the ceiling).
+  const auto in = makeRdNoise(kFs, 0xFEEDFACEu, 0.4f);
+  for (const int m : {RackDelay::kTape, RackDelay::kFet, RackDelay::kOpto}) {
+    auto mut = [](RackDelay::Params& p) {
+      p.feedback = 0.95;
+      p.drive = 0.6;
+    };
+    const auto out = renderModeMut(m, in, mut);
+    for (const float s : out)
+      ASSERT_TRUE(std::isfinite(s)) << RackDelay::modeName(m) << " went non-finite";
+    const float head = windowPeak(out, 0, static_cast<int>(0.5 * kFs));
+    const float tail = windowPeak(out, static_cast<int>(1.5 * kFs),
+                                  static_cast<int>(out.size()) - 1);
+    EXPECT_LT(tail, head * 2.0f + 1e-6f)
+        << RackDelay::modeName(m)
+        << " feedback loop diverged (tail " << tail << " vs head " << head
+        << ")";
+    std::printf("-- fb0.95 stability %s: head %.4f tail %.4f --\n",
+                RackDelay::modeName(m), head, tail);
+  }
+}
+
+TEST(RackDelayModeTest, DoublerEnsembleActiveWithT1OnlyAndAtDepthZero) {
+  // (a) The ensemble is locked to TAP1: with T1 on, Doubler differs from
+  // Standard; with T1 off the whole block (ensemble included) is silent.
+  const auto in = makeRdNoise(kFs, 0xD0DB11u, 0.4f);
+  const auto stdOut = renderMode(RackDelay::kStandard, in);
+  const auto dblOut = renderMode(RackDelay::kDoubler, in);
+  EXPECT_GT(pairNrmsd(stdOut, dblOut), 0.05)
+      << "Doubler did not differ from Standard at defaults";
+
+  const auto dblT1Off =
+      renderModeMut(RackDelay::kDoubler, in, [](RackDelay::Params& p) { p.tap1 = 0.0; });
+  float rmsOff = 0.0;
+  for (const float s : dblT1Off) rmsOff += static_cast<double>(s) * s;
+  float rmsOn = 0.0;
+  for (const float s : dblOut) rmsOn += static_cast<double>(s) * s;
+  EXPECT_LT(std::sqrt(rmsOff / static_cast<double>(dblT1Off.size())),
+            0.01 * std::sqrt(rmsOn / static_cast<double>(dblOut.size())))
+      << "the ensemble leaked with T1 off (the tap1 gate must silence it)";
+
+  // (b) T1-only vs T1+T2+T3 renders differ and stay finite (the main taps
+  // stack over the ensemble cluster).
+  const auto dblAll =
+      renderModeMut(RackDelay::kDoubler, in, [](RackDelay::Params& p) {
+        p.tap2 = 1.0;
+        p.tap3 = 1.0;
+      });
+  for (const float s : dblAll)
+    ASSERT_TRUE(std::isfinite(s)) << "Doubler with all taps went non-finite";
+  EXPECT_GT(pairNrmsd(dblOut, dblAll), 0.05)
+      << "T2/T3 did not stack over the Doubler ensemble";
+
+  // (c) The ensemble runs on its internal clock: at modDepth 0 Doubler still
+  // differs from Standard (the detune + LFO voices keep moving).
+  auto depth0 = [](RackDelay::Params& p) { p.modDepth = 0.0; };
+  const auto stdStill = renderModeMut(RackDelay::kStandard, in, depth0);
+  const auto dblStill = renderModeMut(RackDelay::kDoubler, in, depth0);
+  EXPECT_GT(pairNrmsd(stdStill, dblStill), 0.05)
+      << "the Doubler ensemble went inert at modDepth 0";
+}
+
+TEST(RackDelayModeTest, FullProcessorModeAndPingPongParamsAccepted) {
+  // Carrier smoke: the full processor accepts both new params (the setter
+  // chain + discrete lists), clamps out-of-range ints, and keeps rendering
+  // finite with the modes engaged.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  disableGate(proc);
+  const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", 4));    // BBD
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayPingPong", 1));
+  ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", 99));   // clamps to 8
+  const auto out = pipe(proc, burstThenSilence());
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "full-processor render went non-finite";
+  EXPECT_GT(windowPeak(out, static_cast<int>(0.27 * kFs),
+                       static_cast<int>(0.35 * kFs)),
+            1e-3f)
+      << "the Grit+PP chain produced no echo at the default time";
+}
+
+// --- Follow-up wave: mono-PP lane, mode trim, element laws, carrier restore ----
+//
+// The review follow-ups (verdict PASS-WITH-NOTES): (1) PP must be audible on
+// mono lanes too (the user decision m00106 -- the mono law MAY differ from the
+// stereo law by design: alternate-repeat polarity inversion instead of the
+// L/R swap); (2) the Grit mode trim (OceanReverb kOceanModeTrimDb pattern)
+// lands Grit inside the +/-3 dB parity band WITHOUT touching the other eight
+// modes; (3) element-law pins for Drift (fan offsets, two-pole cascade, 16-bit
+// quantizer cap), Tape (chrome-knee constants + engagement) and BBD (the pump
+// is downward-only); (4) the Smooth-entry-preset carrier round trip keeps a
+// NON-hi-fi fidelity set through the real persistence path.
+
+namespace {
+
+// The MONO lane path: a 1-channel buffer through the engine (RackDelay::process
+// routes a 1ch buffer through the width lane -- the single channel feeds the
+// lane's side, the other side is the zeroed lane -- see RackDelay.cpp's mono
+// branch, which passes monoLaw=true so PP runs the polarity-inversion law).
+std::vector<float> rdEnginePipeMono(RackDelay& d, const std::vector<float>& in) {
+  std::vector<float> out;
+  out.reserve(in.size());
+  juce::AudioBuffer<float> buf(1, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+std::vector<float> renderModeMonoMut(
+    int mode, const std::vector<float>& in, int pp,
+    const std::function<void(RackDelay::Params&)>& mut) {
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p = rdModeParams(mode, pp);
+  if (mut) mut(p);
+  d.setParams(p);
+  return rdEnginePipeMono(d, in);
+}
+
+std::vector<float> renderModeMono(int mode, const std::vector<float>& in, int pp) {
+  return renderModeMonoMut(mode, in, pp, nullptr);
+}
+
+// RMS from a start offset (the settle-skip variant for steady-state ratios).
+double rmsOf(const std::vector<float>& v, size_t from = 0) {
+  double e = 0.0;
+  size_t n = 0;
+  for (size_t i = from; i < v.size(); ++i) {
+    e += static_cast<double>(v[i]) * static_cast<double>(v[i]);
+    ++n;
+  }
+  return n > 0 ? std::sqrt(e / static_cast<double>(n)) : 0.0;
+}
+
+// ChainBlock-level render: the block's engine FOLLOWED BY the wrapper-side
+// mode trim (the Processor.cpp dispatch order) -- the exact production path
+// short of the chain mixer. Mirrors prepareChainBlock's snap so the trim is
+// at rest (hoisted constant multiply, no glide) for the whole render.
+std::vector<float> renderBlockTrimmed(int mode, const std::vector<float>& in) {
+  ChainBlock b("rd-trim-test", ChainBlockType::EFFECT);
+  b.rackDelay.prepare(kFs);
+  b.rackDelay.setParams(rdModeParams(mode));
+  b.rackDelayMode = mode;
+  b.rackDelayModeTrimGain.reset(kFs, ChainBlock::kRackDelayTrimTauSec);
+  b.rackDelayModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(ChainBlock::kRackDelayModeTrimDb[mode]));
+  std::vector<float> out;
+  out.reserve(in.size());
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    b.rackDelay.process(buf);
+    b.processRackDelayModeTrim(buf, 2, kBlock);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+// The T1-only echo pair: echo1 lands at D (270 ms), echo2 at 2D+1 (the engine's
+// echo spacing is one sample longer per round trip -- output(t) = input(t-D) +
+// fb law(output(t-D-1))). +-50 ms windows cover the factory wobble (0.5%)
+// and the Tape wow (0.25 ms) shifts.
+std::pair<float, float> echoPair(const std::vector<float>& out) {
+  const int c1 = static_cast<int>(kDefaultDelayMs * kFs / 1000.0);  // 12960
+  const int c2 = 2 * c1 + 1;                                        // 25921
+  const int w = static_cast<int>(0.050 * kFs);                      // 50 ms
+  return {windowPeak(out, c1 - w, c1 + w), windowPeak(out, c2 - w, c2 + w)};
+}
+
+}  // namespace
+
+TEST(RackDelayModeTest, MonoPingPongDiffersFromOff) {
+  // The user decision m00106: PP must be AUDIBLE on a mono lane. The mono law
+  // (alternate-repeat polarity inversion on the feedback write) inverts every
+  // other echo -- a gross difference on the raw engine render.
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  const auto off = renderModeMono(RackDelay::kStandard, in, 0);
+  const auto on = renderModeMono(RackDelay::kStandard, in, 1);
+  const double nrmsd = pairNrmsd(off, on);
+  std::printf("-- MonoPingPong: off-vs-on nrmsd %.4f --\n", nrmsd);
+  EXPECT_GE(nrmsd, 0.05) << "the mono-lane PP toggle is inaudible";
+}
+
+TEST(RackDelayModeTest, MonoPingPongToggleIsClickFreeAndBounded) {
+  // 2 s of sustained 440 Hz (the natural sample-to-sample jump is ~0.03). PP
+  // flips ON at 0.96 s and OFF at 1.6 s via block-aligned setParams pushes --
+  // no mode/rate/character change, so the only new state is the sign glide.
+  // The mono law rides the WRITE path only (echoes arrive a period later), and
+  // the 5 ms glide + snap softens the echoed transition: no discontinuity.
+  const int n = 2 * static_cast<int>(kFs);
+  std::vector<float> in(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+
+  RackDelay d;
+  d.prepare(kFs);
+  RackDelay::Params p = rdModeParams(RackDelay::kStandard, 0);
+  d.setParams(p);
+
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(n));
+  juce::AudioBuffer<float> buf(1, kBlock);
+  float maxJump = 0.0f;
+  bool allFinite = true;
+  for (int off = 0; off + kBlock <= n; off += kBlock) {
+    if (off == 90 * kBlock) {
+      p.pingPong = 1;
+      d.setParams(p);  // PP on at 0.96 s
+    }
+    if (off == 150 * kBlock) {
+      p.pingPong = 0;
+      d.setParams(p);  // PP off at 1.6 s
+    }
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[static_cast<size_t>(off + i)]);
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = buf.getSample(0, i);
+      if (!std::isfinite(s))
+        allFinite = false;
+      if (!out.empty())
+        maxJump = std::max(maxJump, std::abs(s - out.back()));
+      out.push_back(s);
+    }
+  }
+  const float peak = windowPeak(out, 0, static_cast<int>(out.size()) - 1);
+  std::printf("-- MonoPingPongToggle: maxJump %.4f peak %.4f --\n", maxJump,
+              peak);
+  ASSERT_TRUE(allFinite) << "non-finite output around the PP toggles";
+  EXPECT_LT(maxJump, 0.25f) << "a PP toggle produced a discontinuity";
+  EXPECT_LT(peak, 2.0f) << "the render ran away around the PP toggles";
+}
+
+TEST(RackDelayModeTest, MonoPingPongBoundedAtMaxFeedback) {
+  // Worst case: mono lane, PP on, feedback at the 0.95 ceiling, max drive, the
+  // dither bed up. The sign is bounded |sign| <= 1, so the loop gain never
+  // exceeds fbGain <= 0.95 -- the render stays finite and bounded.
+  const auto in = makeRdNoise(2 * static_cast<int>(kFs), 0x9E3D1234u, 0.5f);
+  auto mut = [](RackDelay::Params& p) {
+    p.feedback = 0.95;
+    p.drive = 1.0;
+    p.noise = 0.5;
+  };
+  const auto out = renderModeMonoMut(RackDelay::kStandard, in, 1, mut);
+  bool allFinite = true;
+  for (const float s : out)
+    if (!std::isfinite(s))
+      allFinite = false;
+  const float peak = windowPeak(out, 0, static_cast<int>(out.size()) - 1);
+  std::printf("-- MonoPingPongMaxFb: peak %.4f --\n", peak);
+  ASSERT_TRUE(allFinite) << "non-finite output at fb=0.95 + PP";
+  EXPECT_LT(peak, 64.0f) << "the mono PP loop ran away at max feedback";
+}
+
+TEST(RackDelayModeTest, ModeLevelParityAtFactoryDials) {
+  // The wrapper-trim measurement (the OceanReverb kOceanModeTrimDb workflow):
+  // every mode's RMS at the FACTORY dials (no mutations -- the pinned dial
+  // set the trim table in ChainBlock.h documents) on the same deterministic
+  // stimulus as the distinctness audit. The user-facing law: every mode lands
+  // within +/-3 dB of Standard AFTER its table entry -- measured through the
+  // ChainBlock path (engine + processRackDelayModeTrim). The raw engine delta
+  // prints too: it drives the trim table (Doubler -3.5 / FET -4.0 / Grit
+  // -6.5), and the in-band modes' table zeros are load-bearing (bit-identical
+  // pass-through, pinned by ModeTrimTableIsSurgical).
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  std::vector<double> rawDb(static_cast<size_t>(RackDelay::kNumModes));
+  std::vector<double> trimDb(static_cast<size_t>(RackDelay::kNumModes));
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    const auto rawOut = renderMode(m, in);
+    const auto trimOut = renderBlockTrimmed(m, in);
+    double eRaw = 0.0, eTrim = 0.0;
+    for (const float s : rawOut) eRaw += static_cast<double>(s) * s;
+    for (const float s : trimOut) eTrim += static_cast<double>(s) * s;
+    rawDb[static_cast<size_t>(m)] = 20.0 *
+        std::log10(std::max(std::sqrt(eRaw / static_cast<double>(rawOut.size())), 1e-9));
+    trimDb[static_cast<size_t>(m)] = 20.0 *
+        std::log10(std::max(std::sqrt(eTrim / static_cast<double>(trimOut.size())), 1e-9));
+    std::printf("-- factory-dials %s: raw %.2f dBFS / trimmed %.2f dBFS --\n",
+                RackDelay::modeName(m), rawDb[static_cast<size_t>(m)],
+                trimDb[static_cast<size_t>(m)]);
+  }
+  const double ref = trimDb[static_cast<size_t>(RackDelay::kStandard)];
+  for (int m = 1; m < RackDelay::kNumModes; ++m) {
+    const double dRaw =
+        rawDb[static_cast<size_t>(m)] - rawDb[static_cast<size_t>(RackDelay::kStandard)];
+    const double dTrim = trimDb[static_cast<size_t>(m)] - ref;
+    std::printf("-- factory-dials delta %s: raw %+.2f / trimmed %+.2f dB --\n",
+                RackDelay::modeName(m), dRaw, dTrim);
+    EXPECT_NEAR(dTrim, 0.0, 3.0) << RackDelay::modeName(m)
+                                 << " is more than 3 dB off Standard after the trim";
+  }
+}
+
+TEST(RackDelayModeTest, ModeTrimTableIsSurgical) {
+  // The table law (renamed when Doubler/FET joined the table in the tuning
+  // wave): every entry is either EXACTLY 0 dB (gain exactly 1.0f --
+  // x * 1.0f is bit-identical, so in-band modes pass through untouched) or a
+  // real trim (<= -3 dB). No positive trims, no cosmetic ones: the parity
+  // test pins that every mode lands inside the band after the table.
+  for (int m = 0; m < RackDelay::kNumModes; ++m) {
+    const float db = ChainBlock::kRackDelayModeTrimDb[m];
+    if (db != 0.0f)
+      EXPECT_LE(db, -3.0f)
+          << RackDelay::modeName(m)
+          << " carries a cosmetic trim (must be exactly 0 or <= -3 dB)";
+  }
+  // The measured out-of-band modes DO carry one (factory-dial raw deltas:
+  // Doubler +3.40, FET +3.96, Grit +6.48).
+  EXPECT_LT(ChainBlock::kRackDelayModeTrimDb[RackDelay::kDoubler], 0.0f);
+  EXPECT_LT(ChainBlock::kRackDelayModeTrimDb[RackDelay::kFet], 0.0f);
+  EXPECT_LE(ChainBlock::kRackDelayModeTrimDb[RackDelay::kCrunch], -3.0f);
+  EXPECT_FLOAT_EQ(juce::Decibels::decibelsToGain(0.0f), 1.0f);
+}
+
+TEST(RackDelayModeTest, ModeTrimPutsCrunchWithinBand) {
+  // The premise first: at the factory dials the RAW engine renders Grit hot
+  // (the kCrunchDriveMakeup x2 drive law; measured +6.48 dB over Standard on
+  // this exact stimulus by ModeLevelParityAtFactoryDials).
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  const auto rawStd = renderMode(RackDelay::kStandard, in);
+  const auto rawCrunch = renderMode(RackDelay::kCrunch, in);
+  const double rawStdRms = rmsOf(rawStd), rawCrunchRms = rmsOf(rawCrunch);
+  const double rawDeltaDb =
+      20.0 * std::log10(rawCrunchRms / (rawStdRms > 0.0 ? rawStdRms : 1e-9));
+  std::printf("-- ModeTrim: raw delta %.3f dB --\n", rawDeltaDb);
+  ASSERT_GT(rawDeltaDb, 5.0) << "premise broken: raw Grit is no longer hot";
+
+  // Through the ChainBlock path (engine + the wrapper-side trim):
+  const auto blkStd = renderBlockTrimmed(RackDelay::kStandard, in);
+  const auto blkCrunch = renderBlockTrimmed(RackDelay::kCrunch, in);
+  const double trimmedDeltaDb = 20.0 * std::log10(
+      rmsOf(blkCrunch) / (rmsOf(blkStd) > 0.0 ? rmsOf(blkStd) : 1e-9));
+  std::printf("-- ModeTrim: trimmed delta %.3f dB --\n", trimmedDeltaDb);
+  EXPECT_LE(std::abs(trimmedDeltaDb), 3.0)
+      << "the trim did not land Grit inside the +/-3 dB parity band";
+  EXPECT_LT(trimmedDeltaDb, rawDeltaDb - 3.0)
+      << "the trim did not pull Grit down by at least 3 dB";
+
+  // The trim is the IDENTITY for an in-band mode: BBD (-0.48 dB measured,
+  // inside the band, table entry exactly 0) passes through bit-identically
+  // (gain exactly 1.0f).
+  EXPECT_EQ(digestSamples(renderBlockTrimmed(RackDelay::kBbd, in)),
+            digestSamples(renderMode(RackDelay::kBbd, in)))
+      << "the mode trim touched an in-band mode -- x * 1.0f must be a no-op";
+}
+
+TEST(RackDelayModeTest, DriftFanOffsetsTapTimes) {
+  // The Drift inter-tap detune fan (+0.4% / -0.7% on taps 2/3) applies to the
+  // BASE ms BEFORE the 2x doubling (the RackDelay.cpp setParams ordering is
+  // documented in the code): 513 -> 515, 743 -> 738; with 2x the FANNED base
+  // doubles (515*2 / 738*2), not the pre-fan base.
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(RackDelay::kStandard));
+  EXPECT_EQ(d.delayMsTap1(), 270);
+  EXPECT_EQ(d.delayMsTap2(), 513);
+  EXPECT_EQ(d.delayMsTap3(), 743);
+
+  d.setParams(rdModeParams(RackDelay::kDrift));
+  EXPECT_EQ(d.delayMsTap2(), 515) << "the Drift fan must offset tap 2 by +0.4%";
+  EXPECT_EQ(d.delayMsTap3(), 738) << "the Drift fan must offset tap 3 by -0.7%";
+
+  RackDelay d2;
+  d2.prepare(kFs);
+  RackDelay::Params p = rdModeParams(RackDelay::kDrift);
+  p.time2x = 1.0;
+  d2.setParams(p);
+  EXPECT_EQ(d2.delayMsTap2(), 1030) << "2x must double the FANNED base";
+  EXPECT_EQ(d2.delayMsTap3(), 1476);
+
+  // Control: Standard 2x is the plain doubling (no fan anywhere).
+  RackDelay d3;
+  d3.prepare(kFs);
+  RackDelay::Params q = rdModeParams(RackDelay::kStandard);
+  q.time2x = 1.0;
+  d3.setParams(q);
+  EXPECT_EQ(d3.delayMsTap2(), 1026);
+  EXPECT_EQ(d3.delayMsTap3(), 1486);
+}
+
+TEST(RackDelayModeTest, DriftCascadeIsTwoPole) {
+  // A 50 Hz tone a quarter of the way below the 200 Hz HP corner (high=1.0):
+  // Standard's ONE-pole HP passes ~0.24 of it; Drift's TWO-pole cascade at the
+  // SAME corner (armModeFilters: driftHp1+driftHp2 in series) passes ~0.24^2.
+  // fb=0 + modDepth=0 strip the other Drift laws (tanh fb, the walk) out of
+  // the measurement; the residual 1.089x crosstalk factor (10% vs 1% on an
+  // L==R stimulus) is inside the band. A one-pole Drift would measure ~1.0;
+  // a four-pole one would measure ~0.06.
+  const int n = static_cast<int>(kFs);
+  std::vector<float> in(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 50.0 * i / kFs));
+  auto mut = [](RackDelay::Params& p) {
+    p.feedback = 0.0;
+    p.modDepth = 0.0;
+    p.noise = 0.0;
+    p.high = 1.0;  // the 200 Hz corner in BOTH modes
+  };
+  const auto stdOut = renderModeMut(RackDelay::kStandard, in, mut);
+  const auto driftOut = renderModeMut(RackDelay::kDrift, in, mut);
+  const size_t from = static_cast<size_t>(0.15 * kFs);  // past the settle
+  const double ratio = rmsOf(driftOut, from) / (rmsOf(stdOut, from) > 0.0
+                                                    ? rmsOf(stdOut, from)
+                                                    : 1e-9);
+  std::printf("-- DriftCascade: 50Hz wet RMS ratio drift/standard %.4f --\n",
+              ratio);
+  EXPECT_GE(ratio, 0.10);
+  EXPECT_LE(ratio, 0.45);
+}
+
+TEST(RackDelayModeTest, DriftQuantizerCapsAt16Bit) {
+  // Drift caps the quantizer grid at kDriftLevelCap (65536 = 16-bit): the 24-bit
+  // detent lands on the SAME 16-bit grid, so with dither off (noise=0 -> the
+  // hard gate) the two renders are bit-identical. Standard has NO cap.
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  auto m16 = [](RackDelay::Params& p) {
+    p.bits = 2.0;  // 16-bit detent -> 65536 levels
+    p.noise = 0.0;
+  };
+  auto m24 = [](RackDelay::Params& p) {
+    p.bits = 3.0;  // 24-bit detent -> 16777216 levels (capped for Drift)
+    p.noise = 0.0;
+  };
+  const auto d16 = renderModeMut(RackDelay::kDrift, in, m16);
+  const auto d24 = renderModeMut(RackDelay::kDrift, in, m24);
+  EXPECT_EQ(digestSamples(d16), digestSamples(d24))
+      << "the Drift 16-bit cap is not holding the grid";
+
+  const auto s16 = renderModeMut(RackDelay::kStandard, in, m16);
+  const auto s24 = renderModeMut(RackDelay::kStandard, in, m24);
+  EXPECT_NE(digestSamples(s16), digestSamples(s24))
+      << "Standard must NOT cap: 16 vs 24 bit are different renders";
+  EXPECT_GT(pairNrmsd(s16, s24), 0.0);
+}
+
+TEST(RackDelayModeTest, TapeChromeKneeConstantsAndEngagement) {
+  // The documented knee law (WetDelayBuffer.h): asymmetric +0.85 / -0.65
+  // knees (the presence pass engaged them a touch earlier than the borrowed
+  // StudioDelay +1.0 / -0.8 -- more saturation harmonics), soft ceiling 1.6,
+  // unity below the knee.
+  static_assert(rackdelay::kTapeKneePos == 0.85f, "kTapeKneePos is the +0.85 law");
+  static_assert(rackdelay::kTapeKneeNeg == 0.65f, "kTapeKneeNeg is the -0.65 law");
+  static_assert(rackdelay::kTapeClipCeiling == 1.6f, "kTapeClipCeiling is 1.6");
+
+  // Engagement: a hot loop (fb=0.95, drive=1.0 -> the first echo runs at ~+-2)
+  // makes every hot recirculation exceed the knee, so Tape's echo2/echo1 ratio
+  // lands BELOW Standard's (the knee caps the recirculating echo). A BURST
+  // probe is load-bearing: on continuous noise both echo windows catch the
+  // sustained hot train and the ratio measures noise statistics, not the knee.
+  // modDepth=0 keeps the wobble out of the windows; noise=0 keeps the hiss bed
+  // off.
+  const auto in = burstThenSilence();
+  auto hot = [](RackDelay::Params& p) {
+    p.feedback = 0.95;
+    p.drive = 1.0;
+    p.modDepth = 0.0;
+  };
+  const auto stdHot = renderModeMut(RackDelay::kStandard, in, hot);
+  const auto tapeHot = renderModeMut(RackDelay::kTape, in, hot);
+  for (const float s : tapeHot)
+    ASSERT_TRUE(std::isfinite(s)) << "the hot Tape render went non-finite";
+  const auto [p1s, p2s] = echoPair(stdHot);
+  const auto [p1t, p2t] = echoPair(tapeHot);
+  const double rStd = static_cast<double>(p2s) / static_cast<double>(p1s);
+  const double rTape = static_cast<double>(p2t) / static_cast<double>(p1t);
+  std::printf(
+      "-- TapeChromeKnee: std e1 %.4f e2 %.4f (r %.4f) | tape e1 %.4f e2 %.4f "
+      "(r %.4f) | peaks %.4f vs %.4f --\n",
+      p1s, p2s, rStd, p1t, p2t, rTape,
+      windowPeak(stdHot, 0, static_cast<int>(stdHot.size()) - 1),
+      windowPeak(tapeHot, 0, static_cast<int>(tapeHot.size()) - 1));
+  ASSERT_GT(p1s, 0.5f) << "the hot render never got hot -- knee not exercised";
+  EXPECT_LT(rTape, rStd)
+      << "the chrome knee is not engaging on the feedback (ratios equal)";
+  EXPECT_LT(rTape, rStd * 0.9)
+      << "the chrome knee barely engaged (expected ~0.79x at +-2 hot)";
+}
+
+TEST(RackDelayModeTest, BbdPumpIsDownwardOnly) {
+  // The NE570-style pump is downward-only (the gain is floored at
+  // kBBDPumpFloor and clamped with the makeup tracker so the product stays
+  // <= 1): it can only PASS or DUCK the recirculating echo, never boost it.
+  // T1-only burst at fb=0.6: BBD's echo2/echo1 ratio must land below
+  // Standard's (the fast/slow |y| envelopes duck the hot first echo's
+  // recirculation) AND above the pinned floor pin (the stronger-BBD wave).
+  // modDepth=0 keeps the wobble out of the windows; noise=0 keeps the
+  // chip-noise bed off.
+  const auto in = burstThenSilence();
+  auto mut = [](RackDelay::Params& p) {
+    p.feedback = 0.6;
+    p.modDepth = 0.0;
+  };
+  const auto stdOut = renderModeMut(RackDelay::kStandard, in, mut);
+  const auto bbdOut = renderModeMut(RackDelay::kBbd, in, mut);
+  const auto [p1s, p2s] = echoPair(stdOut);
+  const auto [p1b, p2b] = echoPair(bbdOut);
+  const double rStd = static_cast<double>(p2s) / static_cast<double>(p1s);
+  const double rBbd = static_cast<double>(p2b) / static_cast<double>(p1b);
+  std::printf("-- BbdPump: std e1 %.4f e2 %.4f (r %.4f) | bbd e1 %.4f e2 %.4f "
+              "(r %.4f) --\n",
+              p1s, p2s, rStd, p1b, p2b, rBbd);
+  ASSERT_GT(p1s, 0.05f) << "no echo1 -- the probe never engaged";
+  EXPECT_LT(rBbd, rStd)
+      << "the BBD pump is not ducking the recirculation (ratios equal)";
+  EXPECT_LT(rBbd, rStd * 0.8)
+      << "the BBD pump barely engaged on the hot echo";
+  // The floor+makeup law (the stronger-BBD wave): the duck is capped at
+  // -3.1 dB (kBBDPumpFloor 0.7) and the 1.5 s makeup tracker returns the
+  // loop's mean loss to 0 dB, so repeat 2 rides at ~fbGain. Pinned well
+  // above the old starved-law measurement (0.061) while staying below
+  // Standard's ratio (the pump never boosts).
+  EXPECT_GE(rBbd, 0.25)
+      << "the BBD repeats are still starved (the old law measured 0.061)";
+}
+
+TEST(RackDelayModeTest, CrunchClipConstantsAndBounded) {
+  // The documented grit laws (WetDelayBuffer.h): the GRIT chain on the write
+  // -- the asymmetric pre-emphasis (even-order intermod), stage A (asymmetric
+  // hard knees pos 0.35 / neg 0.22 -- the negative side folds first), the
+  // WAVEFOLD (slope EXACTLY +-1, bounded to +-0.55) and stage B (the softer
+  // symmetric 0.35 knee gluing the fold band's top, 1.15 the final ceiling)
+  // -- plus the glue-compressor constants, the fixed 7-bit feedback grid and
+  // the 10-bit main quantizer cap.
+  static_assert(rackdelay::kCrunchClipPosKnee == 0.35f, "kCrunchClipPosKnee is the +0.35 law");
+  static_assert(rackdelay::kCrunchClipNegKnee == 0.22f, "kCrunchClipNegKnee is the -0.22 law");
+  static_assert(rackdelay::kCrunchClipPosKnee > rackdelay::kCrunchClipNegKnee,
+                "the clipper must be asymmetric (neg folds first)");
+  static_assert(rackdelay::kCrunchClipCeiling == 1.6f, "kCrunchClipCeiling is 1.6");
+  static_assert(rackdelay::kCrunchClipSoftKnee == 0.35f, "kCrunchClipSoftKnee is the +0.35 law");
+  static_assert(rackdelay::kCrunchClipSoftCeiling == 1.15f, "kCrunchClipSoftCeiling is 1.15");
+  static_assert(rackdelay::kCrunchClipSoftCeiling < rackdelay::kCrunchClipCeiling,
+                "stage B must be the tighter ceiling");
+  static_assert(rackdelay::kCrunchClipSoftKnee < rackdelay::kCrunchFoldThresh,
+                "stage B must glue the fold band's top (its knee sits below the fold threshold)");
+  static_assert(rackdelay::kCrunchPreAsym == 0.12f, "kCrunchPreAsym is the +12% law");
+  static_assert(rackdelay::kCrunchFoldThresh == 0.55f, "kCrunchFoldThresh is the 0.55 fold point");
+  static_assert(rackdelay::kCrunchFoldDepth == 0.45f, "kCrunchFoldDepth is the 0.45 band");
+  static_assert(rackdelay::kCrunchFoldThresh > rackdelay::kCrunchFoldDepth,
+                "the fold band must stay positive (no polarity flip inside the fold)");
+  static_assert(rackdelay::kCrunchCompThresh == 0.3f, "kCrunchCompThresh is the 0.3 glue knee");
+  static_assert(rackdelay::kCrunchCompK == 1.5f, "kCrunchCompK is the 1.5 glue depth");
+  static_assert(rackdelay::kCrunchFbLevels == 128, "the feedback grid is fixed 7-bit");
+  static_assert(rackdelay::kCrunchLevelCap == 1024.0f, "the main grid caps at 10-bit");
+
+  // Engagement: at max drive the write path slams the WHOLE grit chain (the
+  // drive law pow(10, 0.6*1.0) x kCrunchDriveMakeup 2 => the 0.5 burst
+  // arrives at ~4): pre-emphasis -> stage A -> the wavefold (bounded to
+  // +-0.55 by construction, slope EXACTLY +-1) -> stage B (the final
+  // ceiling). The fold band IS the effective line bound, so every write is
+  // bounded whatever the feedback (each recirculating repeat re-enters
+  // through the chain -- the loop cannot diverge at any fb). The RENDER peak
+  // is the bounded line times the downstream chain's gain (~1.2x).
+  // fb=0.95 keeps the loop hot; modDepth=0 / noise=0 keep the windows clean.
+  const auto in = burstThenSilence();
+  auto hot = [](RackDelay::Params& p) {
+    p.feedback = 0.95;
+    p.drive = 1.0;
+    p.modDepth = 0.0;
+    p.noise = 0.0;
+  };
+  const auto out = renderModeMut(RackDelay::kCrunch, in, hot);
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "the hot Grit render went non-finite";
+  const double peak = windowPeak(out, 0, static_cast<int>(out.size()) - 1);
+  const auto [ep1, ep2] = echoPair(out);
+  const double r = static_cast<double>(ep2) / static_cast<double>(std::fmax(ep1, 1e-9f));
+  std::printf("-- CrunchClip: hot peak %.4f (fold bound 0.55) -- echoes e1 %.4f e2 %.4f (r %.4f) --\n",
+              peak, ep1, ep2, r);
+  ASSERT_GT(peak, 0.5) << "the hot render never got hot -- clipper not exercised";
+  // Measured 0.6484 under the grit law: the fold band (bound 0.55) caps the
+  // line, x the ~1.2x downstream chain gain. 0.80 pins it with ~23% headroom
+  // (the pre-grit law measured 1.3894).
+  EXPECT_LT(peak, 0.80)
+      << "the grit chain is not bounding the line (fold bound 0.55 + crosstalk/quant headroom)";
+  // The fold band EQUALIZES the passes: measured r 0.9281 (the pre-grit law
+  // measured 0.7297; Standard's hot r is 0.8997 on the same probe -- the
+  // Tape test prints it). The glue still shapes the echo BODY, but the fold
+  // band (slope +-1, bound 0.55) dominates the head-to-head ratio -- a hot
+  // recirculating train rides the band like a limiter wall. The physical
+  // bound still holds: the train never AMPLIFIES (fbGain 0.9025 x glue
+  // g <= 1 x grid <= 1.002), so r < 1.0; and the repeats stay present
+  // (not starved the way the old unfloored BBD law measured 0.061).
+  EXPECT_LT(r, 1.0)
+      << "the fold-limited echo train amplified (it must never gain)";
+  EXPECT_GE(r, 0.15)
+      << "the grit chain is starving the repeats (they must stay present)";
+}
+
+TEST(RackDelayModeTest, CrunchQuantizerCapsAt10Bit) {
+  // Grit caps the main quantizer grid at 10-bit (kCrunchLevelCap = 1024):
+  // the 16- and 24-bit detents land on the SAME 1024 grid, so with dither off
+  // (noise=0 -> the hard gate) the two renders are bit-identical. Standard
+  // has NO cap. (The feedback grid is fixed 7-bit regardless of detent --
+  // pinned by CrunchClipConstantsAndBounded.)
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  auto m16 = [](RackDelay::Params& p) {
+    p.bits = 2.0;  // 16-bit detent -> 65536 levels (capped for Grit)
+    p.noise = 0.0;
+  };
+  auto m24 = [](RackDelay::Params& p) {
+    p.bits = 3.0;  // 24-bit detent -> 16777216 levels (capped for Grit)
+    p.noise = 0.0;
+  };
+  const auto c16 = renderModeMut(RackDelay::kCrunch, in, m16);
+  const auto c24 = renderModeMut(RackDelay::kCrunch, in, m24);
+  EXPECT_EQ(digestSamples(c16), digestSamples(c24))
+      << "the Grit 10-bit cap is not holding the grid";
+
+  const auto s16 = renderModeMut(RackDelay::kStandard, in, m16);
+  const auto s24 = renderModeMut(RackDelay::kStandard, in, m24);
+  EXPECT_NE(digestSamples(s16), digestSamples(s24))
+      << "Standard must NOT cap: 16 vs 24 bit are different renders";
+}
+
+TEST(RackDelayModeTest, CrunchGritTextureIsMeasurable) {
+  // The grit TEXTURE metrics, all deterministic on fixed stimuli:
+  //  (1) the HF-energy ratio rms(diff)/rms and the crest factor (peak/rms)
+  //      of the factory-dials noise render (the parity test's 0x5EED1234
+  //      stimulus) -- the fold band flattens the peaks;
+  //  (2) the two-tone INTERMODULATION ratio: a LINEAR system puts energy
+  //      only at the 440 Hz + 3137 Hz fundamentals; the grit chain (the
+  //      asymmetric pre-emphasis + the wavefold + the clips) intermodulates
+  //      -- energy appears at the IM products (f2-f1 = 2697 Hz, f1+f2 =
+  //      3577 Hz). Measured by complex demodulation (a Goertzel boxcar) on
+  //      the settled second; the grit-vs-Standard IM ratio is the in-band
+  //      proof the grit is real texture, not just level.
+  const auto in = makeRdNoise(kFs, 0x5EED1234u, 0.4f);
+  const auto out = renderMode(RackDelay::kCrunch, in);
+  std::vector<float> d(out.size(), 0.0f);
+  for (size_t i = 1; i < out.size(); ++i)
+    d[i] = out[i] - out[i - 1];
+  const double hf = rmsOf(d) / std::fmax(rmsOf(out), 1e-12);
+  const double crest =
+      windowPeak(out, 0, static_cast<int>(out.size()) - 1) / std::fmax(rmsOf(out), 1e-12);
+
+  constexpr double kPi = 3.14159265358979323846;
+  const size_t n = static_cast<size_t>(kFs) * 2;  // 2 s
+  std::vector<float> two(n, 0.0f);
+  for (size_t i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / kFs;
+    two[i] = static_cast<float>(0.2 * (std::sin(2.0 * kPi * 440.0 * t) +
+                                       std::sin(2.0 * kPi * 3137.0 * t)));
+  }
+  auto demod = [](const std::vector<float>& v, double f, size_t from) {
+    double re = 0.0, im = 0.0;
+    size_t cnt = 0;
+    for (size_t i = from; i < v.size(); ++i) {
+      const double t = static_cast<double>(i) / kFs;
+      re += v[i] * std::cos(2.0 * kPi * f * t);
+      im -= v[i] * std::sin(2.0 * kPi * f * t);
+      ++cnt;
+    }
+    return cnt > 0 ? std::hypot(re, im) / static_cast<double>(cnt) : 0.0;
+  };
+  const size_t tail = static_cast<size_t>(kFs);  // the settled second
+  auto imRatio = [&](int mode) {
+    const auto v = renderMode(mode, two);
+    const double fund = demod(v, 440.0, tail);
+    const double im =
+        std::fmax(demod(v, 2697.0, tail), demod(v, 3577.0, tail));
+    return im / std::fmax(fund, 1e-12);
+  };
+  const double imCrunch = imRatio(RackDelay::kCrunch);
+  const double imStd = imRatio(RackDelay::kStandard);
+  std::printf("-- Grit: HF %.5f | crest %.3f | IM grit %.5f vs standard %.5f (x%.1f) --\n",
+              hf, crest, imCrunch, imStd, imCrunch / std::fmax(imStd, 1e-12));
+  ASSERT_GT(hf, 0.0) << "the metric never measured -- render empty or silent";
+  // The pins (all measured under the grit law, all deterministic):
+  //  - HF: the pre-grit baseline measured 0.64292; the grit must never REDUCE
+  //    the sample-level texture (measured 0.64743).
+  //  - crest: the pre-grit baseline measured 3.426; the fold band flattens
+  //    the peaks (measured 2.964, -13.5%).
+  //  - IM: the measured x18.6 -- a conservative x5 floor pins that the grit
+  //    chain intermodulates far beyond the linear reference, plus the
+  //    absolute floor (measured 0.00888).
+  EXPECT_GT(hf, 0.640) << "the grit reduced the sample-level texture";
+  EXPECT_LT(crest, 3.15) << "the fold band is not flattening the peaks";
+  EXPECT_GT(imCrunch, imStd * 5.0)
+      << "the grit chain does not intermodulate beyond the linear reference";
+  EXPECT_GT(imCrunch, 0.002) << "the intermodulation floor collapsed -- no grit";
+}
+
+TEST(RackDelayModeTest, SmoothRestoreKeepsSavedFidelityThroughCarriers) {
+  // The carrier end-to-end with a NON-hi-fi fidelity set: enter Smooth live
+  // (the entry preset fires: vint=0/rate48=1/bits=3/high=0), then dial the
+  // block back to a VINTAGE-ish set through the real setter chain -- latch ON
+  // (vintage re-seed), 12-bit, and 200 Hz high (distinct from BOTH the preset's
+  // 0 and the latch's 1/3, so a re-fire or a re-seed on restore would show).
+  // The saved state must survive the round trip EXACTLY: setParamsFromState
+  // pre-syncs the mode edge (the preset never re-fires) and lastVint_ boots at
+  // 1 (the saved vint), so the latch never re-seeds on the restore path either.
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::RackDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayMode", 1.0));    // live Smooth entry
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayVint", 1.0));    // latch back ON
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayBits", 1.0));    // 12-bit
+  ASSERT_TRUE(src.setBlockParam(id, "rackDelayHigh", 1.0));    // 200 Hz
+
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);
+
+  // The loaded UI fields carry the saved non-hi-fi set exactly.
+  auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_EQ(block->rackDelayMode, 1);
+  EXPECT_DOUBLE_EQ(block->rackDelayVint, 1.0);
+  EXPECT_DOUBLE_EQ(block->rackDelayRate48, 0.0);  // the latch's 24 kHz
+  EXPECT_DOUBLE_EQ(block->rackDelayBits, 1.0);    // 12-bit, NOT the preset's 3
+  EXPECT_DOUBLE_EQ(block->rackDelayHigh, 1.0);    // 200 Hz, NOT 0 (preset) or 1/3 (latch)
+
+  // And the DSP agrees bit-for-bit: neither engine has rendered, so the
+  // restore must reproduce the live engine's render exactly.
+  disableGate(src);
+  disableGate(proc);
+  auto in = burstThenSilence();
+  in.resize(static_cast<size_t>(kFs));
+  const auto outSrc = pipe(src, in);
+  const auto outProc = pipe(proc, in);
+  std::printf("-- SmoothRestore: src 0x%08X proc 0x%08X --\n",
+              digestSamples(outSrc), digestSamples(outProc));
+  // The two processors have DIFFERENT histories (the live block's smoothers
+  // were armed at addEffectBlock/setBlockParam time; the restored block's at
+  // prepareToPlay time), so the raw renders are not comparable sample-for-sample
+  // until the wrapper transients settle -- the suite's history-dependence
+  // principle (the StandardDigestSurvivesModeCycling control-engine pattern).
+  // The CONTRACT is therefore twofold: (1) the carrier fields above carry the
+  // saved non-hi-fi set exactly, and (2) the ENGINE renders agree bit-for-bit
+  // once settled -- a preset or latch re-fire on the restore path would change
+  // rate48/bits/high and the tails could never match.
+  const size_t split = static_cast<size_t>(0.3 * kFs);
+  const std::vector<float> srcTail(outSrc.begin() + split, outSrc.end()),
+                        procTail(outProc.begin() + split, outProc.end());
+  size_t firstDiff = outSrc.size();
+  for (size_t i = 0; i < std::min(outSrc.size(), outProc.size()); ++i)
+    if (outSrc[i] != outProc[i]) {
+      firstDiff = i;
+      break;
+    }
+  std::printf(
+      "-- SmoothRestore: first diff sample %zu (%.1f ms); tail(>300ms) src "
+      "0x%08X proc 0x%08X --\n",
+      firstDiff, 1000.0 * static_cast<double>(firstDiff) / kFs,
+      digestSamples(srcTail), digestSamples(procTail));
+  EXPECT_EQ(digestSamples(srcTail), digestSamples(procTail))
+      << "the restored engine's settled render diverges from the live one -- "
+         "the preset or the latch re-fired on the restore path";
 }
 
