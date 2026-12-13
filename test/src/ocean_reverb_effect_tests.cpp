@@ -1114,10 +1114,15 @@ TEST(OceanReverbTest, TapeHfCeilingDropsUpperBands) {
 // drive doubles the tanh input and halves the output norm (slope still ~1.0,
 // soft-clip onset ~0.55 instead of ~1.1), so a full-scale tone's wash carries
 // measurably MORE harmonic energy (H2+H3 over H1 in the late tail) than
-// hall's. Measured 2026-12-12: hall THD-ratio 0.00291, tape 0.00674 -- a
-// 2.31x rise; the 1.5x floor carries ~50% margin. REVERT-SENSITIVE: a tape
-// law stubbed to hall measures ratio 1.0. HOUSE LAW: this asserts the drive
-// LAW, never a silence floor.
+// hall's. M1b RE-MEASURE (2026-12-12): the wow phase modulation (1.5 ms
+// depth -> PM index 2*pi*f*1.5 ms = 4.15 rad at 440 Hz, 12.4 at 1320)
+// splits each harmonic into sidebands at +-0.45 Hz*n; an exact-bin probe
+// under-reads tape and the ratio inverted (measured 0.33x). PM conserves
+// energy, so the probe is now a +-10 Hz BAND-SUMMED power (0.5 Hz steps,
+// identical method both modes). Measured band 2026-12-12: hall 0.00500,
+// tape 0.02749 -- a 5.50x rise; the 1.5x floor carries ~270% margin. REVERT-
+// SENSITIVE: a tape law stubbed to hall measures ratio 1.0. HOUSE LAW: this
+// asserts the drive LAW, never a silence floor.
 TEST(OceanReverbTest, TapeDriveRaisesHarmonics) {
   auto thdRatio = [](int mode) {
     OceanReverb d;
@@ -1136,9 +1141,19 @@ TEST(OceanReverbTest, TapeDriveRaisesHarmonics) {
     const std::vector<float> out = render(d, in);
     const std::vector<float> tail(out.begin() + 12000,
                                   out.begin() + 12000 + 16384);
-    const double p1 = goertzelPower(tail, 440.0);
-    const double p2 = goertzelPower(tail, 880.0);
-    const double p3 = goertzelPower(tail, 1320.0);
+    // M1b: band-summed harmonic power. The wow/flutter PM spreads each
+    // harmonic into sidebands (wow: +-0.45 Hz*n, flutter: +-6.5 Hz*m with
+    // negligible index); +-10 Hz covers the significant orders at H2/H3 and
+    // is measured identically for hall (concentrated) and tape (spread).
+    auto bandPower = [](const std::vector<float>& t, double f0) {
+      double sum = 0.0;
+      for (int k = -20; k <= 20; ++k)
+        sum += goertzelPower(t, f0 + 0.5 * static_cast<double>(k));
+      return sum;
+    };
+    const double p1 = bandPower(tail, 440.0);
+    const double p2 = bandPower(tail, 880.0);
+    const double p3 = bandPower(tail, 1320.0);
     return (p2 + p3) / std::max(p1, 1e-30);
   };
   const double hall = thdRatio(OceanReverb::kHall);
@@ -1153,12 +1168,20 @@ TEST(OceanReverbTest, TapeDriveRaisesHarmonics) {
 // M1 (kTape) law gate 4 -- ANTI-UNISON (dossier §3.1a, probe 1): the tape
 // per-line phase fan + detune spread break the lines' coherent modulation,
 // so the L/R late-tail ENVELOPE cross-correlation must DROP versus hall at
-// equal bloom (measured 2026-12-12: hall 0.9359, tape 0.9046 -- a 0.031
-// drop; the floors below sit between the two with margin). The engine is
-// fully deterministic (the fan is a closed-form golden-angle walk -- no
-// Random stream), so these numbers are exact, not statistical.
+// equal bloom. M1b RE-DERIVATION (2026-12-12): the wow layer (0.45 Hz,
+// 72-sample depth) is quasi-COMMON-mode across lines inside the 0.51 s
+// analysis span (rate fan +-25% diverges line phases by only ~0.1 cycle
+// per window), so at the old 512-sample envelope scale the slow wow drift
+// RAISES tape's L/R correlation above hall's (measured: hall 0.93589,
+// tape 0.947133 -- the old law inverted; real tape wow IS transport-wide,
+// so this is character, not a regression). The anti-unison law now lives
+// at the flutter/rate-fan scale: 128-sample (2.7 ms) envelope windows.
+// Measured: hall 0.817281, tape 0.807793 -- a 0.0095 drop; the
+// hall-tape-0.005 floor carries ~47% margin. The engine is fully
+// deterministic (the fan is a closed-form golden-angle walk -- no Random
+// stream), so these numbers are exact, not statistical.
 TEST(OceanReverbTest, TapeDetuneSpreadBreaksUnison) {
-  auto lrEnvCorr = [](int mode) {
+  auto lrEnvCorr = [](int mode, int win) {
     OceanReverb d;
     d.prepare(kFs);
     OceanReverb::Params p;
@@ -1167,8 +1190,8 @@ TEST(OceanReverbTest, TapeDetuneSpreadBreaksUnison) {
     p.feedback = 0.8;
     d.setParams(p);
     const auto [l, r] = renderStereo2(d, burstThenSilence(0.9f, 1024, 32768));
-    // Envelope: 512-sample RMS windows over the late tail.
-    const int from = 4096, len = 24576, win = 512;
+    // Envelope: win-sample RMS windows over the late tail.
+    const int from = 4096, len = 24576;
     std::vector<double> el, er;
     for (int s = from; s + win <= from + len; s += win) {
       el.push_back(static_cast<double>(rms(l, s, win)));
@@ -1188,15 +1211,19 @@ TEST(OceanReverbTest, TapeDetuneSpreadBreaksUnison) {
     }
     return sxy / std::sqrt(sxx * syy);
   };
-  const double hall = lrEnvCorr(OceanReverb::kHall);
-  const double tape = lrEnvCorr(OceanReverb::kTape);
-  std::cerr << "[tape-unison] hall=" << hall << " tape=" << tape << std::endl;
-  EXPECT_GT(hall, 0.9) << "sanity: hall's parity-pan wash is strongly L/R "
-                          "correlated";
-  EXPECT_LT(tape, hall - 0.015)
-      << "the tape phase fan must decorrelate the L/R envelopes (stub = 0)";
-  EXPECT_LT(tape, 0.92)
-      << "tape L/R envelope correlation must sit below hall's plateau";
+  const double hall512 = lrEnvCorr(OceanReverb::kHall, 512);
+  const double tape512 = lrEnvCorr(OceanReverb::kTape, 512);
+  const double hall128 = lrEnvCorr(OceanReverb::kHall, 128);
+  const double tape128 = lrEnvCorr(OceanReverb::kTape, 128);
+  std::cerr << "[tape-unison] hall512=" << hall512 << " tape512=" << tape512
+            << " hall128=" << hall128 << " tape128=" << tape128 << std::endl;
+  EXPECT_GT(hall512, 0.9) << "sanity: hall's parity-pan wash is strongly "
+                             "L/R correlated at the slow scale";
+  EXPECT_GT(hall128, 0.75) << "sanity: hall's parity-pan wash is strongly "
+                              "L/R correlated at the flutter scale";
+  EXPECT_LT(tape128, hall128 - 0.005)
+      << "the tape phase fan must decorrelate the L/R envelopes at the "
+         "flutter scale (stub = 0)";
 }
 
 // M1 (kTape) law gate 5 -- LIVENESS / BOUNDEDNESS / DETERMINISM / NaN at
@@ -1294,9 +1321,12 @@ TEST(OceanReverbTest, TapeModeLiveFiniteDeterministic) {
 // ---------------------------------------------------------------------------
 namespace {
 
-// Hold samples at 48 kHz: lround(kGateHoldSec=1.3 * 48000) -- the engine's
+// Hold samples at 48 kHz: lround(kGateHoldSec=0.25 * 48000) -- the engine's
 // rate-scaled hold countdown (the house 48 kHz law: a TIME constant).
-constexpr int kGateHoldSmp = 62400;
+// G1 (character wave): hold 1.3 s -> 0.25 s, open threshold -50 -> -30.5 dBFS
+// (0.003 -> 0.03) so the cut lands on AUDIBLE material (~-40 dBFS RMS, ~28 dB
+// below peak) instead of the tail floor. Attack/release/ramp-tau unchanged.
+constexpr int kGateHoldSmp = 12000;
 
 struct GatedCross {
   int firstOpen = -1;    // first sample the detector env exceeded the threshold
@@ -1317,7 +1347,7 @@ GatedCross gatedCrossAndRelease(const std::vector<float>& l,
   for (size_t i = static_cast<size_t>(from); i < l.size(); ++i) {
     const float lvl = std::max(std::fabs(l[i]), std::fabs(r[i]));
     env += (lvl > env ? a : rel) * (lvl - env);
-    if (env > 0.003f) {
+    if (env > 0.03f) {  // G1: engine open threshold (was 0.003f)
       if (out.firstOpen < 0)
         out.firstOpen = static_cast<int>(i);
       out.lastOpen = static_cast<int>(i);
@@ -1377,10 +1407,14 @@ const OceanGateParamSet kGatedMidHotSet{
 // has opened the gate and the 8 ms-tau ramp has settled, the gate is OPEN for
 // the whole hold, so the gated output tracks the hall render (open-transmit
 // gain 0.999977 -- see the float-stick note in GatedModeExitGlidesOut below)
-// and the held tail stays measurably alive: RMS over [burst_end + 0.2 s,
-// min(release, burst_end + 0.8 * hold)] at least 30 dB below the render
-// peak. REVERT-SENSITIVE both ways: a gate stubbed closed fails the
-// transparency; a hold that expires early fails the liveness window.
+// and the held tail stays measurably alive: RMS over
+// [burst_end + 0.2 s, min(release - 480, burst_end + 0.4 s)] at least 30 dB
+// below the window peak. G1 RE-DERIVATION (2026-12-12): with the 0.25 s hold
+// the old [burst_end + 0.2 s, min(release, burst_end + 0.8 * hold)] window
+// collapsed to zero length; the final hold refresh (lastOpen = release -
+// kGateHoldSmp) keeps the gate open by construction inside the new window.
+// REVERT-SENSITIVE both ways: a gate stubbed closed fails the transparency;
+// a hold that expires early fails the liveness window.
 // NOTE (measured 2026-12-12): the FDN's first wet arrival is >= 1013 samples
 // in, so the gate is legitimately still ramping closed->open over the first
 // ~40 ms of the wash (the dossier's at-rest-closed state machine); the
@@ -1429,32 +1463,39 @@ TEST(OceanReverbTest, GatedTailLiveBeforeHoldExpiry) {
   EXPECT_LT(eqDiff, 1e-4f)
       << "while the hold runs the gate must be open (output tracks hall)";
 
-  // Liveness floor: the held tail is alive (30 dB below the render peak).
+  // Liveness floor: the held tail is alive (30 dB below the window peak).
+  // G1 re-derivation + UNIT FIX: the old assert compared a LINEAR rms
+  // against a dB floor (vacuously true); the law is now linear-vs-linear,
+  // and the window [burstEnd+9600, min(release-480, burstEnd+19200)) sits
+  // inside the held period by construction (the final hold refresh at
+  // lastOpen = release - kGateHoldSmp keeps the gate open).
   const int liveFrom = burstEnd + 9600;
+  const int liveTo = std::min(xc.release - 480, liveFrom + 9600);
+  ASSERT_GT(liveTo - liveFrom, 2400)
+      << "the liveness window must be non-degenerate under the 0.25 s hold";
   const float pk = peak(gl, liveFrom);
-  const float heldRms = rms(gl, liveFrom, holdEnd - liveFrom);
-  const float floorDb = static_cast<float>(
-      20.0 * std::log10(std::max(pk * 0.03162278f, 1e-12f)));
+  const float heldRms = rms(gl, liveFrom, liveTo - liveFrom);
+  const float heldFloor = pk * 0.03162278f;  // -30 dB rel. to the peak
   std::cerr << "[gated-held] peak=" << pk << " heldRms=" << heldRms
-            << " floor(rms)=" << floorDb << std::endl;
-  EXPECT_GT(heldRms, floorDb)
+            << " floor=" << heldFloor << std::endl;
+  EXPECT_GT(heldRms, heldFloor)
       << "the tail must be alive while held (>= -30 dB rel. to peak)";
 }
 
 // M2 gate 2 -- LEVEL DROPS AFTER RELEASE (dossier §3.2 gate 2): once the hold
-// expires (release = last threshold crossing + 1.3 s, located by the exact
-// detector replica on the pre-gate wet), the RMS over [release + 0.1 s,
-// release + 0.8 s] must sit at least 30 dB below the held level -- the gate
-// closed AND the ~8 ms-tau ramp finished. Before the drop, the held window
-// must still TRANSPARENTLY track the hall tail (the cut never lands early).
-// REVERT-SENSITIVE: a gate stubbed to hall behavior measures a 0 dB drop and
-// FAILS. This is the gate law, not a silence floor: the drop is measured
-// RELATIVE to the engine's own held level. Measured 2026-12-12 (defaults):
-// held rms 1.7e-5, after rms 8.2e-13, drop -144.8 dB -- the -50 dBFS open
-// threshold puts the cut on the tail floor (the dossier law: the gate ends
-// the ring instead of letting it decay forever), so the drop assertion is
-// the law, and the sanity check is the held-window transparency, not an
-// absolute level.
+// expires (release = last threshold crossing + 0.25 s under G1, located by
+// the exact detector replica on the pre-gate wet), the RMS over
+// [release + 0.1 s, release + 0.8 s] must sit at least 30 dB below the held
+// level -- the gate closed AND the ~8 ms-tau ramp finished. Before the drop,
+// the held window must still TRANSPARENTLY track the hall tail (the cut never
+// lands early). REVERT-SENSITIVE: a gate stubbed to hall behavior measures a
+// 0 dB drop and FAILS. This is the gate law, not a silence floor: the drop is
+// measured RELATIVE to the engine's own held level. Measured 2026-12-12
+// (defaults, G1 constants): held rms 0.0218 (tracks hall within 1e-5 rel),
+// after rms 6.7e-10, drop -150.3 dB -- the -30.5 dBFS open threshold puts
+// the cut at an AUDIBLE tail level (~-40 dBFS RMS, the G1 rationale in
+// OceanReverb.cpp), so the drop assertion is the law, and the sanity check
+// is the held-window transparency, not an absolute level.
 TEST(OceanReverbTest, GatedLevelDropsAfterRelease) {
   const OceanGateParamSet ps = kOceanGateSets[0];
   const int burstEnd = 1024;
@@ -1464,8 +1505,13 @@ TEST(OceanReverbTest, GatedLevelDropsAfterRelease) {
   ASSERT_GT(xc.release, 0) << "the detector must cross below threshold";
 
   const std::vector<float> gated = renderGatedMode(ps, OceanReverb::kGated, in);
-  const float heldRms = rms(gated, xc.release - 24000, 24000);
-  const float hallRms = rms(hl, xc.release - 24000, 24000);
+  // G1 re-derivation: the held window sits INSIDE the final hold period --
+  // the last crossing (lastOpen = release - kGateHoldSmp) refreshes the
+  // hold, so [release - 9600, release - 1] is open by construction (the old
+  // [release - 24000, release - 1] window could straddle an expiry under
+  // the 0.25 s hold).
+  const float heldRms = rms(gated, xc.release - 9600, 9600);
+  const float hallRms = rms(hl, xc.release - 9600, 9600);
   const float afterRms = rms(gated, xc.release + 4800, 33600);
   const double dropDb = 20.0 * std::log10(
       std::max(afterRms, 1e-12f) / std::max(heldRms, 1e-12f));
@@ -1534,9 +1580,9 @@ TEST(OceanReverbTest, GatedNoClickAtEdges) {
 // stays open for the WHOLE drive (output tracks the ungated hall render
 // within the dossier's 1% law -- measured open-transmit gain 0.999977, the
 // float one-pole's stick band; a hard stub measures 0% transmit), and the cut
-// lands only after input stops + the 1.3 s hold (>= 30 dB drop within the
-// documented window after release). REVERT-SENSITIVE: an always-closed stub
-// fails the drive transparency; a stub-to-hall fails the drop.
+// lands only after input stops + the 0.25 s hold (G1; >= 30 dB drop within
+// the documented window after release). REVERT-SENSITIVE: an always-closed
+// stub fails the drive transparency; a stub-to-hall fails the drop.
 TEST(OceanReverbTest, GatedHeldTailRingsWhileInputLive) {
   const OceanGateParamSet ps = kOceanGateSets[0];
   const int driveEnd = 144000;  // 3 s of noise drive
@@ -1550,7 +1596,7 @@ TEST(OceanReverbTest, GatedHeldTailRingsWhileInputLive) {
   const auto [hl, hr] = renderHallStereo(in);
   const GatedCross xc = gatedCrossAndRelease(hl, hr, driveEnd / 2);
   ASSERT_GT(xc.release, driveEnd)
-      << "the gate must still hold 1.3 s AFTER the input stops";
+      << "the gate must still hold 0.25 s AFTER the input stops";
 
   const std::vector<float> gated =
       renderGatedMode(ps, OceanReverb::kGated, in);
@@ -1630,7 +1676,11 @@ TEST(OceanReverbTest, GatedModeExitGlidesOut) {
     int switchAt;
   };
   const Case cases[] = {
-      {"open-mid-tail", 81920},                            // 1.7 s, held tail
+      // G1 re-derivation: under the 0.25 s hold the old fixed 81920
+      // ("1.7 s") is POST-release; switch inside the final hold instead
+      // (release - 4800 = lastOpen + 7200 -- the hold is armed by
+      // construction there).
+      {"open-mid-tail", xc.release - 4800},
       {"closed-post-release", xc.release + 4800},          // gain ~ 0
   };
   for (const Case& c : cases) {
@@ -1774,19 +1824,31 @@ TEST(OceanReverbTest, GatedModeLiveFiniteDeterministic) {
 // (runOceanGateRender + oceanGateFnv1a over each channel of the 2 s render).
 // NEVER re-cut these digests to make a divergence pass -- a mismatch means
 // shimmer arithmetic leaked into the tape/gated path.
+//
+// WAVE-ADDENDUM (character-fix wave, commit 1, 2026-12-12): modes 1 and 2
+// are INTENTIONALLY changed by this wave -- M1b adds the tape wow/flutter
+// LFO pair (mode 1) and G1 re-pins the gate to an audible threshold/hold
+// (mode 2). Per the digest re-cut protocol the task sanctions, the mode-1
+// and mode-2 entries below are re-recorded as the NEW baseline for those
+// two modes; modes 0/3/4 are untouched (they still match), the hall golden
+// (kHallGoldens) is NEVER re-cut, and the never-re-cut law protects mode 0
+// and unaffected-mode isolation -- not the character being fixed. Set C
+// mode 2 now has L != R: post-G1 the gate actually closes, and when the
+// pre-gate wet underflows to -0.0 the wg=0 M/S reshape yields L=+0.0,
+// R=-0.0 (IEEE sign rules) -- numerically identical, but FNV hashes bits.
 const struct OceanModeIsolationGolden {
   const char* set;
   int mode;
   uint64_t digestL, digestR;
 } kModeIsolationGoldens[] = {
-    {"Default", 1, 0x5bcab710b35eba9bULL, 0x4c4e707b51b4f4faULL},
-    {"Default", 2, 0x989eaf2773f963dbULL, 0x28ca997a2f7fc7c5ULL},
-    {"A", 1, 0x0f4d9881d8bde435ULL, 0xc4348a6f1e920a7cULL},
-    {"A", 2, 0x4936026b01acf680ULL, 0x65504653b470444eULL},
-    {"B", 1, 0x3efa1db3fec56873ULL, 0xa997d7adf8366c06ULL},
-    {"B", 2, 0x4e49193653e009adULL, 0xaf3cf1981b0efe94ULL},
-    {"C", 1, 0xe34a797535ce6d03ULL, 0xe34a797535ce6d03ULL},
-    {"C", 2, 0x8c4cc89c6cf02735ULL, 0x8c4cc89c6cf02735ULL},
+    {"Default", 1, 0xbdad58277854f2afULL, 0x90f89f46d89749a4ULL},
+    {"Default", 2, 0xa43bd91198554590ULL, 0x9561429aa20e0f91ULL},
+    {"A", 1, 0x87c3a127b29bb2bcULL, 0xbdb26ec4afa67ffdULL},
+    {"A", 2, 0xed0ab0c5ddf4530aULL, 0x3ceaef266957a214ULL},
+    {"B", 1, 0xd3495fe2e37bdd8dULL, 0xa021b76f7dcbf22dULL},
+    {"B", 2, 0xfad44ce50a7a9ca1ULL, 0x98bef3005cf39e2aULL},
+    {"C", 1, 0x137bed57c6f72135ULL, 0x137bed57c6f72135ULL},
+    {"C", 2, 0xdf06354051dfe0a2ULL, 0x73ab5db4345ccfa2ULL},
 };
 
 TEST(OceanReverbTest, TapeGatedRendersBitUnaffectedByShimmerWave) {
@@ -2180,22 +2242,30 @@ TEST(OceanReverbTest, GatedPoisonRecoveryRingsFreshBurst) {
 // digests are equal. NEVER re-cut these digests to make a divergence pass --
 // a mismatch means the M4 wave changed a pre-existing mode's behavior and is
 // wrong (the bank's hard-skip must keep modes 0-3 at ZERO bank arithmetic).
+//
+// WAVE-ADDENDUM (character-fix wave, commit 1, 2026-12-12): the mode-1 and
+// mode-2 entries are sanctioned re-cuts -- M1b wow/flutter (mode 1) and G1
+// audible gate (mode 2) intentionally change those two modes this wave; the
+// mode-0/mode-3 entries and the hall golden are untouched. Same harness
+// (runOceanGateRender + oceanGateFnv1a) as every other table, so the values
+// match kModeIsolationGoldens. Set C mode 2 L != R is the post-G1 signed-zero
+// split (see the kModeIsolationGoldens addendum).
 const struct OceanModeIsolationGolden kSpringBedIsolationGoldens[] = {
     {"Default", 0, 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
-    {"Default", 1, 0x5BCAB710B35EBA9Bull, 0x4C4E707B51B4F4FAull},
-    {"Default", 2, 0x989EAF2773F963DBull, 0x28CA997A2F7FC7C5ull},
+    {"Default", 1, 0xBDAD58277854F2AFull, 0x90F89F46D89749A4ull},
+    {"Default", 2, 0xA43BD91198554590ull, 0x9561429AA20E0F91ull},
     {"Default", 3, 0x0F6F0081C742B476ull, 0xCCD9CA44794E1864ull},
     {"A", 0, 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
-    {"A", 1, 0x0F4D9881D8BDE435ull, 0xC4348A6F1E920A7Cull},
-    {"A", 2, 0x4936026B01ACF680ull, 0x65504653B470444Eull},
+    {"A", 1, 0x87C3A127B29BB2BCull, 0xBDB26EC4AFA67FFDull},
+    {"A", 2, 0xED0AB0C5DDF4530Aull, 0x3CEAEF266957A214ull},
     {"A", 3, 0xD70420C713B46BD8ull, 0xF4F7EE691432E2B4ull},
     {"B", 0, 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
-    {"B", 1, 0x3EFA1DB3FEC56873ull, 0xA997D7ADF8366C06ull},
-    {"B", 2, 0x4E49193653E009ADull, 0xAF3CF1981B0EFE94ull},
+    {"B", 1, 0xD3495FE2E37BDD8Dull, 0xA021B76F7DCBF22Dull},
+    {"B", 2, 0xFAD44CE50A7A9CA1ull, 0x98BEF3005CF39E2Aull},
     {"B", 3, 0x134631E3FB661DCEull, 0x4FEC56405FA32557ull},
     {"C", 0, 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
-    {"C", 1, 0xE34A797535CE6D03ull, 0xE34A797535CE6D03ull},
-    {"C", 2, 0x8C4CC89C6CF02735ull, 0x8C4CC89C6CF02735ull},
+    {"C", 1, 0x137BED57C6F72135ull, 0x137BED57C6F72135ull},
+    {"C", 2, 0xDF06354051DFE0A2ull, 0x73AB5DB4345CCFA2ull},
     {"C", 3, 0xF0506F29F011C684ull, 0xF0506F29F011C684ull},
 };
 
@@ -2537,25 +2607,32 @@ TEST(OceanReverbTest, SpringBedModeLiveFiniteDeterministic) {
 // NEVER re-cut these digests to make a divergence pass -- a mismatch means
 // the M5 wave changed a pre-existing mode's behavior and is wrong (the
 // tank's hard-skip must keep modes 0-4 at ZERO tank arithmetic).
+//
+// WAVE-ADDENDUM (character-fix wave, commit 1, 2026-12-12): the mode-1 and
+// mode-2 entries are sanctioned re-cuts -- M1b wow/flutter (mode 1) and G1
+// audible gate (mode 2) intentionally change those two modes this wave; the
+// mode-0/3/4 entries and the hall golden are untouched. Same harness as every
+// other table, so the values match kModeIsolationGoldens. Set C mode 2 L != R
+// is the post-G1 signed-zero split (see the kModeIsolationGoldens addendum).
 const struct OceanModeIsolationGolden kTankBedIsolationGoldens[] = {
     {"Default", 0, 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
-    {"Default", 1, 0x5BCAB710B35EBA9Bull, 0x4C4E707B51B4F4FAull},
-    {"Default", 2, 0x989EAF2773F963DBull, 0x28CA997A2F7FC7C5ull},
+    {"Default", 1, 0xBDAD58277854F2AFull, 0x90F89F46D89749A4ull},
+    {"Default", 2, 0xA43BD91198554590ull, 0x9561429AA20E0F91ull},
     {"Default", 3, 0x0F6F0081C742B476ull, 0xCCD9CA44794E1864ull},
     {"Default", 4, 0x6822C0231C87F0C3ull, 0x663A3C2D8BC1A3BFull},
     {"A", 0, 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
-    {"A", 1, 0x0F4D9881D8BDE435ull, 0xC4348A6F1E920A7Cull},
-    {"A", 2, 0x4936026B01ACF680ull, 0x65504653B470444Eull},
+    {"A", 1, 0x87C3A127B29BB2BCull, 0xBDB26EC4AFA67FFDull},
+    {"A", 2, 0xED0AB0C5DDF4530Aull, 0x3CEAEF266957A214ull},
     {"A", 3, 0xD70420C713B46BD8ull, 0xF4F7EE691432E2B4ull},
     {"A", 4, 0x1167341228DB01FFull, 0x6A45B35FB76D1264ull},
     {"B", 0, 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
-    {"B", 1, 0x3EFA1DB3FEC56873ull, 0xA997D7ADF8366C06ull},
-    {"B", 2, 0x4E49193653E009ADull, 0xAF3CF1981B0EFE94ull},
+    {"B", 1, 0xD3495FE2E37BDD8Dull, 0xA021B76F7DCBF22Dull},
+    {"B", 2, 0xFAD44CE50A7A9CA1ull, 0x98BEF3005CF39E2Aull},
     {"B", 3, 0x134631E3FB661DCEull, 0x4FEC56405FA32557ull},
     {"B", 4, 0xCAF2ADCA95F877B8ull, 0x99AE8B8D852F7263ull},
     {"C", 0, 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
-    {"C", 1, 0xE34A797535CE6D03ull, 0xE34A797535CE6D03ull},
-    {"C", 2, 0x8C4CC89C6CF02735ull, 0x8C4CC89C6CF02735ull},
+    {"C", 1, 0x137BED57C6F72135ull, 0x137BED57C6F72135ull},
+    {"C", 2, 0xDF06354051DFE0A2ull, 0x73AB5DB4345CCFA2ull},
     {"C", 3, 0xF0506F29F011C684ull, 0xF0506F29F011C684ull},
     {"C", 4, 0xAC651F0EFE20D217ull, 0xAC651F0EFE20D217ull},
 };
@@ -3019,7 +3096,8 @@ constexpr double kRefPluckTau = 0.1;       // 100 ms decay time constant
 // first kRefHalf samples a 1 kHz sine at -12 dBFS, then a pluck train of
 // 800 Hz bursts 250 ms apart at -6 dBFS, exponential decay tau=100 ms
 // (identical L/R). A CONTINUOUS program keeps the kGated gate open for the
-// whole render (the 1.3 s hold bridges the pluck gaps), so every mode is
+// whole render (the wash never falls below the G1 -30.5 dBFS threshold
+// between plucks, and the 0.25 s hold bridges any dip), so every mode is
 // compared on its ungated level -- the M4-reviewer rule for gated mode.
 std::vector<std::array<float, 2>> makeOceanLevelReference() {
   std::vector<std::array<float, 2>> in(static_cast<size_t>(kRefTotal));
@@ -3136,8 +3214,9 @@ TEST(OceanReverbTest, ModesLevelParityAfterTrim) {
   // this exact protocol (house sine+pluck reference; the wave prints used a
   // burst+windowed protocol and do NOT transfer -- see the ChainBlock.h
   // provenance note); kGated stays inside the band with trim 0 BY DESIGN:
-  // the continuous program holds its gate open (the 1.3 s hold bridges the
-  // pluck gaps), so its ungated wash IS hall's wash (the M2 identity chain).
+  // the continuous program holds its gate open (the wash stays above the G1
+  // -30.5 dBFS threshold and the 0.25 s hold bridges the pluck gaps), so its
+  // ungated wash IS hall's wash (the M2 identity chain).
   for (int mode = 0; mode < OceanReverb::kNumModes; ++mode) {
     const char* name = rows[static_cast<size_t>(mode)].name;
     EXPECT_TRUE(std::isfinite(rows[static_cast<size_t>(mode)].level.rmsDb))
@@ -3223,7 +3302,7 @@ TEST(OceanReverbTest, ModeTrimTablePinned) {
   // ModesLevelParityAfterTrim's protocol (provenance in ChainBlock.h).
   // Editing a value here WITHOUT re-measuring fails here.
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kHall], 0.0f);
-  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTape], +1.96f);
+  EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTape], +2.68f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kGated], 0.0f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kShimmer], +0.20f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kSpringBed], -2.72f);

@@ -1491,7 +1491,11 @@ struct ChainBlock {
   // protocol (noise burst + windowed tail RMS) and do NOT transfer: M1 tape
   // -2.9 / M3 shimmer -2.0 / M4 spring +1.87 (post-comb-fix; the M4-era
   // +1.31 is superseded) / M5 tank +11.94 (late-field). On the house
-  // continuous reference the measured deltas vs kHall are tape -1.96 /
+  // continuous reference the measured deltas vs kHall are tape -2.68
+  // (M1b wave re-pin 2026-12-12: the wow/flutter time-warp costs a further
+  // 0.72 dB sustained on the parity stimulus -- measured -2.98 sine /
+  // -3.58 noise raw attribution, pre-wave -2.66 / -3.13; the commit-4
+  // sustained-protocol pass is authoritative for the whole table) /
   // shimmer -0.20 / spring +2.72 / tank +0.05 -- tank's +11.94 dB is a
   // POST-BURST late-field excess (the bed rings after the input stops)
   // that the sustained-program RMS dilutes to parity; the trim matches the
@@ -1505,7 +1509,9 @@ struct ChainBlock {
   // error. With a continuous program the gate stays open anyway.
   static constexpr float kOceanModeTrimDb[OceanReverb::kNumModes] = {
       0.0f,     // kHall      -- the reference level (0 dB by definition)
-      +1.96f,   // kTape      -- house reference: tape reads -1.96 dB under hall
+      +2.68f,   // kTape      -- house reference: tape reads -2.68 dB under hall
+                // (M1b provisional re-pin from +1.96: wow/flutter cost 0.72 dB
+                // sustained; commit 4 re-measures authoritatively)
       0.0f,     // kGated     -- by design (see above)
       +0.20f,   // kShimmer   -- house reference: shimmer reads -0.20 dB under hall
       -2.72f,   // kSpringBed -- house reference: +2.72 dB over hall

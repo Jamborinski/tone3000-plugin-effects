@@ -122,7 +122,7 @@ class OceanReverb {
   enum Mode {
     kHall = 0,     // the wide FDN wash -- the original engine law (default)
     kTape = 1,     // wow/flutter spread + pre-feedback drive + HF ceiling (M1)
-    kGated = 2,    // post-FDN gate state machine with a 1.3 s hold (M2)
+    kGated = 2,    // post-FDN gate state machine with a 0.25 s hold (M2; G1)
     kShimmer = 3,  // octave-up fractional shift heads on 4 lines (M3)
     kSpringBed = 4,  // local 3-line spring bank under the FDN wash (M4, hybrid)
     kTankBed = 5,  // local compact stereo tank bed under the FDN wash (M5, hybrid)
@@ -239,6 +239,23 @@ class OceanReverb {
     // reset()/full-rebuild (dossier §3.1a golden-angle fan). Mode 0 keeps
     // 0.0, so reset() evaluates lfoPhase = 0.0 exactly (bit-identical hall).
     float lfoPhaseOffset = 0.0f;
+    // M1b (kTape character wave): the wow/flutter LFO PAIR on the read tap.
+    // Two more DOUBLE phase accumulators (the F9 pattern -- at 0.45 Hz the
+    // per-sample increment is ~9.4e-6 cycles, which stalls a float), seeded
+    // from golden-angle offsets in reset()/full-rebuild (zeroed outside
+    // kTape so mode 0 keeps 0.0 exactly). Rates/depths are law floats filled
+    // in setParams (rates: golden-angle fans; depths: ms -> samples at the
+    // prepared rate). Touched ONLY under `tape` -- the hard-skip precedent:
+    // modes 0/2/3/4/5 carry ZERO wow/flutter arithmetic (not even the phase
+    // advance), so the hall golden gate is bit-identical.
+    double wowPhase = 0.0;
+    double flutterPhase = 0.0;
+    float wowPhaseOffset = 0.0f;
+    float flutterPhaseOffset = 0.0f;
+    float wowRate = 0.0f;        // Hz (per-line golden-angle fan)
+    float flutterRate = 0.0f;    // Hz
+    float wowDepthSmp = 0.0f;    // samples at the prepared rate (ms law, F3)
+    float flutterDepthSmp = 0.0f;
     // M3 (kShimmer, dossier §3.3 + the approved read-head law): the octave-up
     // shifted read head's phase accumulator (DOUBLE, the lfoPhase F9 pattern).
     // Advances 1.0 sample per OUTPUT sample; the read delay is
@@ -296,6 +313,10 @@ class OceanReverb {
       // M1: seed the per-mode phase fan (0.0 at mode 0 -- the hall law is
       // the literal 0.0 seed it has always been).
       lfoPhase = lfoPhaseOffset;
+      // M1b: seed the wow/flutter fans with the same policy (0.0 outside
+      // kTape -- the offsets are zeroed there in setParams).
+      wowPhase = wowPhaseOffset;
+      flutterPhase = flutterPhaseOffset;
       // M3: the shifted head's phase is control state -- a fresh/reset line
       // always starts the age sweep at the top of the window. No offset
       // table (unlike lfoPhase), so there is no M1-style re-seed subtlety.
@@ -319,12 +340,15 @@ class OceanReverb {
     // shifted-read + energy-normalized-feedback block below -- not even a
     // x0.0f multiply (the M2 gateActive precedent), so the hall golden gate
     // is untouched.
+    // tape (M1b): the wow/flutter hard-skip selector -- false outside kTape,
+    // so modes 0/2/3/4/5 never advance or read the wow/flutter phases.
     float process(float in,
                   float lpCoeff, float hpCoeff,
                   float lfoRate, float lfoDepth,
                   float tankDiffCoeff, const float* tankSpread, int tankDiffStages,
                   float driveIn, float driveNorm,
-                  bool shimmer, float shiftFb, float shiftFbNorm, float shiftOutTrim,
+                  bool shimmer, bool tape,
+                  float shiftFb, float shiftFbNorm, float shiftOutTrim,
                   double sr) noexcept {
       // Audit F1 (NaN-recovery law): a non-finite input must not poison the
       // loop -- treat it as silence and clear this line's state so the tank
@@ -342,8 +366,26 @@ class OceanReverb {
       const float lfo =
           t3k::fastwave::sinPhase(static_cast<float>(lfoPhase));
 
+      // M1b (kTape): the wow/flutter read-tap modulation. HARD SKIP outside
+      // kTape -- the phases do not advance and modDly gets no extra term, so
+      // every other mode's arithmetic is bit-identical (the M2/M3 precedent).
+      // Wow 0.45 Hz +/-25% fan, 1.5 ms depth (±0.42% pitch at 48k) = the real
+      // tape wow band; flutter 6.5 Hz +/-20% fan, 0.03 ms depth (±0.12%,
+      // sub-sample travel the linear interp handles).
+      float modExtra = 0.0f;
+      if (tape) {
+        wowPhase += static_cast<double>(wowRate) / sr;
+        wowPhase -= std::floor(wowPhase);
+        flutterPhase += static_cast<double>(flutterRate) / sr;
+        flutterPhase -= std::floor(flutterPhase);
+        modExtra = t3k::fastwave::sinPhase(static_cast<float>(wowPhase)) *
+                       wowDepthSmp +
+                   t3k::fastwave::sinPhase(static_cast<float>(flutterPhase)) *
+                       flutterDepthSmp;
+      }
+
       const float modDly =
-          juce::jlimit(1.0f, maxSafeDly, baseDelay + lfo * lfoDepth);
+          juce::jlimit(1.0f, maxSafeDly, baseDelay + lfo * lfoDepth + modExtra);
       delay.pushSample(0, in);
       float out = delay.popSample(0, modDly);
 

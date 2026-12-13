@@ -67,22 +67,53 @@ constexpr double kTapeHfCeilingHz = 10000.0;  // tape dial-0 LP ceiling
 constexpr float kTapeDrive = 1.8f;       // 2x the hall drive into the tanh
 constexpr float kTapeDriveNorm = 0.555f;  // 1.111/2: small-signal slope 1.0
 
+// M1b (kTape character wave 2026-12-12, /tmp/ocean-char-diff §4a): the
+// TEMPORAL half of the tape character. Measured before this wave: the M1
+// detune fan + HF ceiling were the whole tape law, and the engine's entire
+// LFO budget (pitch-modulation index ±0.013-0.019%) sat ~25x BELOW the real
+// tape wow floor (±0.3-0.6%) -- tape ≈ hall + a mild HF tilt to the ear.
+// Wow + flutter are a second, fixed LFO PAIR on the read tap, tape-mode
+// ONLY (the M2/M3 hard-skip precedent: modes 0/2/3/4/5 carry ZERO wow /
+// flutter arithmetic). Depth law: ms-domain constants converted to samples
+// at the prepared rate in setParams (the modDepthMsFromNorm / house 48 kHz
+// scaling law) -- no new sample-count constants. Rate fans are golden-angle
+// closed forms (the M1 fan idiom -- deterministic, no Random stream).
+constexpr double kTapeWowRateHz = 0.45;       // wow centre rate (real tape band)
+constexpr double kTapeWowRateFan = 0.25;      // ±25% golden-angle rate fan
+constexpr double kTapeWowDepthMs = 1.5;       // wow depth: ±0.42% pitch at 48k
+constexpr double kTapeFlutterRateHz = 6.5;    // flutter centre rate
+constexpr double kTapeFlutterRateFan = 0.20;  // ±20% golden-angle rate fan
+constexpr double kTapeFlutterDepthMs = 0.03;  // flutter: ±0.12% pitch, sub-sample
+                                              // travel (linear interp handles it)
+
 // M2 (kGated, dossier §3.2) law constants. TIME constants only -- the 48 kHz
 // law enters via the per-block one-pole coefficient forms (rate-invariant)
 // and the rate-scaled hold countdown (kGateHoldSec * sampleRate_ in
-// prepare()). The hold of 1.3 s keeps ~2-3 s tails (Deep Blue median T60
-// ~2.1 s) reading as "gated" (audible cut) rather than "short reverb".
-// M6a documentation note (scope 4 -- DELIBERATE, no behavior change): the
-// -50 dBFS ABSOLUTE open threshold is the gate's tail-termination character
-// -- a program-dependent threshold would track the input and never terminate
-// tails -- and the first ~40 ms ramp-in (kGateRampTauSec 8 ms, 5 tau) is by
-// design. The lever for a different feel is PRESET tuning (the hold-adjacent
-// knobs), not an engine change. The M6a trim table keeps kGated at 0 dB for
-// the same reason (ChainBlock::kOceanModeTrimDb).
+// prepare()).
+// G1 RETUNE (character wave 2026-12-12, /tmp/ocean-char-diff §1 + §4b): the
+// shipped M2 pair (0.003 abs / 1.3 s hold) was measured INERT -- with the
+// default dials' ~41 dB/s tail decay the -50 dBFS crossing lands at ~1.2 s
+// and the 1.3 s hold then cuts at ~-109 dBFS RMS: ~104 dB below the render
+// peak, i.e. the "tail-termination character" was inaudible and the ONLY
+// audible artifact was the first-44 ms ramp-in. The old M6a rationale ("a
+// 1.3 s hold keeps ~2-3 s tails reading as gated") is factually broken:
+// hold-decay alone eats ~53 dB, so NO absolute-threshold/hold pair that
+// preserves BOTH constants can produce an audible cut. G1 keeps the LAW (the
+// threshold stays ABSOLUTE and program-independent -- the anti-tracking
+// rationale stands: a program-relative threshold tracks the input and never
+// terminates tails) and fixes the CONSTANTS: 0.03 (-30.5 dBFS) + 0.25 s hold
+// -> the cut lands at ~-40 dBFS RMS (~28 dB below peak): an audible abrupt
+// tail death that still terminates every tail. Attack/release/ramp-tau are
+// UNCHANGED (click-free edges + the ramp-in character preserved). The gate
+// law runs in kGated ONLY (gatedLaw gates the whole block; a fresh engine's
+// gateGain is exactly 1.0f in every other mode and the mode-exit glide walks
+// to unity without chopping) -- the kSpringBed/kTankBed beds are never cut
+// by G1. The M6a trim-table note for kGated ("stays open anyway") is stale
+// and re-measured in the level-law commit (ChainBlock::kOceanModeTrimDb).
 constexpr double kGateAttackSec = 0.001;   // detector attack ~1 ms
 constexpr double kGateReleaseSec = 0.050;  // detector release ~50 ms
-constexpr double kGateOpenThresh = 0.003;  // ~-50 dBFS absolute (full-scale ref)
-constexpr double kGateHoldSec = 1.3;
+constexpr double kGateOpenThresh = 0.03;   // ~-30.5 dBFS absolute (full-scale ref)
+constexpr double kGateHoldSec = 0.25;
 constexpr double kGateRampTauSec = 0.008;  // gateGain glide tau both edges
                                            // (~8 ms; 5 tau ~ 40 ms close)
 
@@ -414,8 +445,14 @@ void OceanReverb::prepare(double sampleRate) {
   // running phase untouched (its contents survive). Mode 0: every offset is
   // 0.0, so lfoPhase = 0.0 exactly -- the hall golden gate is unaffected.
   if (!sameRateReprepare)
-    for (auto& line : fdnLines)
+    for (auto& line : fdnLines) {
       line.lfoPhase = line.lfoPhaseOffset;
+      // M1b: seed the wow/flutter phase fans with the same full-rebuild
+      // policy (a fresh tape engine starts decorrelated; mode 0 keeps 0.0
+      // exactly because the offsets are zeroed outside kTape).
+      line.wowPhase = line.wowPhaseOffset;
+      line.flutterPhase = line.flutterPhaseOffset;
+    }
 
   // M2 (kGated): the hold is a TIME constant (the house 48 kHz law enters via
   // the rate): kGateHoldSec seconds at every sample rate. A full rebuild also
@@ -551,6 +588,28 @@ void OceanReverb::setParams(const Params& p) {
         (modeLaw_ == kTape)
             ? static_cast<float>(g - std::floor(g))  // frac(i * kGoldenAngle)
             : 0.0f;
+    // M1b (kTape): the wow/flutter rate fans + phase-offset seeds. Same
+    // unconditional-fill / tape-only-read contract as the M1 tables: the
+    // process() hard-skip (tapeLaw false) means modes 0/2/3/4/5 never read
+    // or advance them; the phase offsets are zeroed outside kTape so the
+    // mode-0 reset seed stays exactly 0.0 (the hall golden gate). The fans
+    // use (i+1) with distinct phase multipliers so wow and flutter decorrelate.
+    const double gw = static_cast<double>(i + 1) * kGoldenAngle;
+    fdnLines[static_cast<size_t>(i)].wowRate = static_cast<float>(
+        kTapeWowRateHz * (1.0 + kTapeWowRateFan * std::sin(gw * 1.3)));
+    fdnLines[static_cast<size_t>(i)].flutterRate = static_cast<float>(
+        kTapeFlutterRateHz *
+        (1.0 + kTapeFlutterRateFan * std::sin(gw * 1.3 + 0.9)));
+    const double pw = gw * 1.7 + 0.3;
+    const double pf = gw * 0.7 + 0.55;
+    fdnLines[static_cast<size_t>(i)].wowPhaseOffset =
+        (modeLaw_ == kTape)
+            ? static_cast<float>(pw - std::floor(pw))
+            : 0.0f;
+    fdnLines[static_cast<size_t>(i)].flutterPhaseOffset =
+        (modeLaw_ == kTape)
+            ? static_cast<float>(pf - std::floor(pf))
+            : 0.0f;
   }
 
   // M1 (kTape, dossier §3.1b): the pre-feedback drive law. Hall keeps the
@@ -576,6 +635,15 @@ void OceanReverb::setParams(const Params& p) {
   // TIME under chain oversampling).
   mModDepth = static_cast<float>(modDepthMsFromNorm(params_.modDepth) *
                                  sampleRate_ / 1000.0);
+
+  // M1b (kTape): the wow/flutter depths convert ms -> samples at the PREPARED
+  // rate (the house 48 kHz scaling law -- the modDepthMsFromNorm pattern).
+  // Same for every line; the per-line spread lives in the rate fans above.
+  for (auto& line : fdnLines) {
+    line.wowDepthSmp = static_cast<float>(kTapeWowDepthMs * sampleRate_ / 1000.0);
+    line.flutterDepthSmp =
+        static_cast<float>(kTapeFlutterDepthMs * sampleRate_ / 1000.0);
+  }
 
   const float twoPiOverSr = static_cast<float>(kTwoPi / sampleRate_);
   // Audit F2 (loop-gain cap law): tail is pinned to 0, so clamped feedback ==
@@ -792,6 +860,7 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
                                                    curTankDiff, tankSpread.data(), tankStages,
                                                    mDriveIn, mDriveNorm,
                                                    shimmerLine[static_cast<size_t>(i)],
+                                                   tapeLaw,
                                                    kShimmerFb, kShimmerFbNorm,
                                                    kShimmerOutTrim, sr);
 
