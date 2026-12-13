@@ -62,6 +62,11 @@ void fillSpreadFactors(float* out, int count) {
 //==============================================================================
 // OceanReverb
 //==============================================================================
+const char* OceanReverb::modeName(int mode) {
+  static const char* const names[kNumModes] = {"Hall", "Tape", "Gated", "Shimmer"};
+  return names[juce::jlimit(0, kNumModes - 1, mode)];
+}
+
 void OceanReverb::buildMatrix() {
   // Normalised signed Hadamard diffusion matrix: h(r,c) = (-1)^popcount(r&c),
   // scaled by 1/sqrt(N) so each row is unit-norm (an orthonormal FDN mix).
@@ -182,6 +187,11 @@ void OceanReverb::setParams(const Params& p) {
   params_.modDepth = juce::jlimit(kMinParam, kMaxParam, p.modDepth);
   params_.spread = juce::jlimit(kMinParam, kMaxParam, p.spread);
   params_.bloom = juce::jlimit(kMinParam, kMaxParam, p.bloom);
+  // Mode axis (save contract): clamp into the enum, then cache the law for
+  // the per-mode branches (the SpringReverb setParams idiom). M0: no law
+  // branches on it yet -- every mode renders the hall law bit-identically.
+  params_.mode = juce::jlimit(0, kNumModes - 1, static_cast<int>(p.mode));
+  modeLaw_ = params_.mode;
 
   mSize = static_cast<float>(sizeScaleFromNorm(params_.size));
   mPreDiff = static_cast<float>(params_.preDiffuse * 0.95);

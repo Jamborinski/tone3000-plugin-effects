@@ -1305,6 +1305,39 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "oceanReverb") {
+    // 4-mode ocean reverb (see OceanReverb.h). The mode combo drives
+    // oceanReverbMode; the knobs (Mix/Size/Feedback/Damp/LoCut/PreDiff/
+    // TankDiff/In/ModRate/ModDepth/Spread/Bloom) are the strip face.
+    for (int m = 0; m < OceanReverb::kNumModes; ++m)
+      modeCombo_.addItem(juce::String("Ocean: ") + OceanReverb::modeName(m), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, OceanReverb::kNumModes - 1, block_.oceanReverbMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "oceanReverbMode", (double)m);
+        this->block_.oceanReverbMode = m;
+      }
+    };
+    modeCombo_.setHelpText(
+        "Ocean Reverb mode (Hall / Tape / Gated / Shimmer)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    if (compact_) {
+      modeCycle_.setButtonText(juce::String("Ocean: ") + OceanReverb::modeName(juce::jlimit(
+          0, OceanReverb::kNumModes - 1, block_.oceanReverbMode)));
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.oceanReverbMode + 1) % OceanReverb::kNumModes;
+        this->services().chain.setBlockParam(blockId(), "oceanReverbMode", (double)nm);
+        this->block_.oceanReverbMode = nm;
+        modeCycle_.setButtonText(juce::String("Ocean: ") + OceanReverb::modeName(nm));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
+  }
+
   if (block_.effectKind == "reverb") {
     // Reverb-only: surface the shared "In" (inputGain) knob as "Dwell" -- a
     // product-copy choice for this block. Only the label + tooltip change here
@@ -1610,6 +1643,16 @@ void EffectTile::setBlock(const ChainItem& block) {
         0, UniMod::kNumModes - 1, block_.uniModMode)));
     uniDiv2Tog_.setToggleState(block_.uniModSpeedDiv2 >= 1, juce::dontSendNotification);
     uniBigTog_.setToggleState(block_.uniModBig >= 1, juce::dontSendNotification);
+  }
+  if (block_.effectKind == "oceanReverb") {
+    // Resync the mode combo/cycler from the block (the node strip can change
+    // the mode under the tile; the uniMod pattern).
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, OceanReverb::kNumModes - 1, block_.oceanReverbMode) + 1,
+        juce::dontSendNotification);
+    if (compact_)
+      modeCycle_.setButtonText(juce::String("Ocean: ") + OceanReverb::modeName(juce::jlimit(
+          0, OceanReverb::kNumModes - 1, block_.oceanReverbMode)));
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -2616,6 +2659,8 @@ void EffectTile::resized() {
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);  // 20-char selector, the studioChorus y=44 band (the face's grid borrows its 7-col law; row 1 starts at y=92)
   else if ((block_.effectKind == "uniMod") && !compact_)
     modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
+  else if ((block_.effectKind == "oceanReverb") && !compact_)
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);  // 4-mode selector, the studioDelay y=44 band (the ocean face's row 1 starts at y=92)
   if (block_.effectKind == "tapeEcho") {
     // Five H1/H2/H3/REV/Sync toggles where the mode selector was: the y=44
     // band on the full tile, the header icon slot on the compact tile. One
@@ -2717,6 +2762,8 @@ void EffectTile::resized() {
     modeCycle_.setBounds(62, 4, 34, 20);  // right of the Sync toggle
   if (block_.effectKind == "studioDelay" && compact_)
     modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (studioDelay has no icon art in audioIconFor): the uniMod/compressor-compact cycler pattern
+  if (block_.effectKind == "oceanReverb" && compact_)
+    modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (the ocean icon is hidden in compact -- the cycler takes the slot, the reverb-compact pattern)
   if (block_.effectKind == "reverb" && compact_) {
     modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (reverb has no Sync): the mode cycler (34px, the comp/delay width so the title clears)
     typeCycle_.setBounds(66, 4, 34, 20); // the per-mode TYPE cycler (3-char id), right of it
@@ -3291,9 +3338,11 @@ void EffectTile::paint(juce::Graphics& g) {
   // Compressor: its icon slot is the PUNCH toggle -- show the glyph only when
   // PUNCH is off (the toggle is hidden then). The compact reverb likewise puts
   // its mode cycler in the icon slot. Two-tone pedal artwork resolves per
-  // mode; kinds without artwork (wave) fall back to nothing here.
+  // mode; kinds without artwork (wave) fall back to nothing here. The compact
+  // ocean likewise hides its icon -- the mode cycler takes the slot.
   if (!delay && !(reverb && compact_) && !convolution
-      && !(compressor && block_.compMbc)) {
+      && !(compressor && block_.compMbc)
+      && !(block_.effectKind == "oceanReverb" && compact_)) {
     const float gs = 20.0f;
     const float iconX = 28.0f;
     const float iconY = 4.0f;
@@ -3305,15 +3354,17 @@ void EffectTile::paint(juce::Graphics& g) {
 
   // Effect name: top-centred, between the power (left) and remove (right) icons.
   // Tight tiles: smaller font, starts after the header buttons (mode/PCH), and
-  // the compressor is abbreviated to fit. The studioDelay compact's mode
-  // cycler takes the icon slot (28..62), so its title starts right of it
-  // (66 = the cycler's end + the delay-compact 4px gap).
+  // the compressor is abbreviated to fit. The studioDelay and ocean compacts'
+  // mode cyclers take the icon slot (28..62), so their titles start right of
+  // it (66 = the cycler's end + the delay-compact 4px gap).
   const int chrome = theme::kIconBoxSize;
   const int titleX0 =
       compact_ ? (compressor ? 100 : (delay ? 100 : (reverb ? 106
                                                     : (convolution ? 102
                                                                 : (block_.effectKind ==
-                                                                            "studioDelay"
+                                                                                "studioDelay" ||
+                                                                            block_.effectKind ==
+                                                                                "oceanReverb"
                                                                        ? 66
                                                                        : 50)))))
                 : (convolution ? 30 : (28 + 36 + 6));
@@ -3323,6 +3374,8 @@ void EffectTile::paint(juce::Graphics& g) {
   const juce::String title =
       compact_ && block_.effectKind == "studioDelay"
           ? "SDelay"
+          : compact_ && block_.effectKind == "oceanReverb"
+              ? "Ocean"  // the 160-px face shortens it, the studioDelay "SDelay" law
           : compact_ && compressor ? "Comp" : (compact_ && reverb ? "Rev"
                              : (compact_ && convolution ? "Conv"
                                 : tileTitleForKind(block_.effectKind)));

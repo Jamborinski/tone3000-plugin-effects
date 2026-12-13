@@ -5619,12 +5619,14 @@ struct GalleryViewTests : juce::UnitTest {
              "the NAM Amp strip lost its voicing toggle after switching away and back");
     }
     {
-      beginTest("the oceanReverb strip shows the static Ocean Reverb mode line (no mode menu) and the preset bar");
-      // Ocean has NO mode axis (the mode-split audit was rejected): the mode
-      // line must be the static kind label -- never the generic "Tone"
-      // fallback -- its tooltip must NOT promise a mode menu (openModeMenu
-      // silently no-ops for a kind with no modeTable entry), and the preset
-      // bar must be visible (it carries the 5 factory ocean characters).
+      beginTest("the oceanReverb strip shows the Hall mode line (mode menu) and the preset bar");
+      // The M0 mode axis: a fresh block sits at mode 0 (kHall), so the mode
+      // line reads the MODE NAME ("Hall"), its tooltip truthfully promises the
+      // mode menu (openModeMenu now finds an oceanReverb modeTable entry),
+      // the menu carries the four mode rows, and picking one re-labels the
+      // line. The preset bar must stay visible (it carries the 5 factory
+      // ocean characters, all pinned to mode 0 until M4 re-pins them
+      // one-per-mode).
       LiveScenario live(*this, "node-main");
       if (!live.ok) return;
       auto& svc = live.root().services();
@@ -5643,15 +5645,15 @@ struct GalleryViewTests : juce::UnitTest {
       drive::click(live.root(), *ocCell);
       LiveScenario::until([node] { return node->stripShown(); }, 4000);
       // Collect the strip's mode-line and preset-bar buttons (the echoBoost
-      // walk pattern; the strip name is a Label, so the "Ocean Reverb"
-      // button text is unique to the mode button).
+      // walk pattern; the mode line is found by its truthful menu tooltip --
+      // the strip name is a Label, so no TextButton collides with it).
       juce::TextButton* modeB = nullptr;
       juce::TextButton* presetB = nullptr;
       std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
         for (auto* ch : c.getChildren()) {
           if (ch == nullptr) continue;
           if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
-            if (tb->getButtonText() == "Ocean Reverb") modeB = tb;
+            if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
             else if (tb->getButtonText() == "Presets") presetB = tb;
           }
           walk(*ch);
@@ -5659,13 +5661,45 @@ struct GalleryViewTests : juce::UnitTest {
       };
       walk(*node);
       expect(modeB != nullptr,
-             "the oceanReverb strip must show the static Ocean Reverb mode line");
+             "the oceanReverb strip must show a mode line with the menu tooltip");
       expect(presetB != nullptr && presetB->isVisible(),
              "the oceanReverb strip must show the preset bar (the 5 factory characters)");
-      if (modeB != nullptr)
-        expect(!modeB->getHelpText().startsWith("Click to open the mode menu"),
-               "the mode-line tooltip must not promise a mode menu ocean does not have, got: "
-                   + modeB->getHelpText());
+      if (modeB == nullptr) return;
+      expect(modeB->getButtonText() == "Hall",
+             "a fresh oceanReverb block must read mode 0 (Hall), got: "
+                 + modeB->getButtonText());
+      // The menu opens with the four mode rows (the modeTable entry M0 added).
+      live.mouse().click(live.centre(*modeB));
+      const auto findMenu = [&] {
+        return first(live.root(), [](juce::Component& c) { return isPopover(c); });
+      };
+      LiveScenario::until([findMenu] { return findMenu() != nullptr; }, 4000);
+      auto* menu = dynamic_cast<t3k::ui::ContextMenu*>(findMenu());
+      expect(menu != nullptr, "the mode-line click must open the ocean mode menu");
+      if (menu == nullptr) return;
+      juce::String joined;
+      int rowCount = 0;
+      t3k::ui::MenuRow* shimmer = nullptr;
+      for (int i = 0; i < menu->getNumChildComponents(); ++i)
+        if (auto* row = dynamic_cast<t3k::ui::MenuRow*>(menu->getChildComponent(i))) {
+          ++rowCount;
+          joined += (joined.isEmpty() ? juce::String() : juce::String(" /"))
+                      + row->getButtonText();
+          if (row->getButtonText() == "Shimmer") shimmer = row;
+        }
+      expect(rowCount == OceanReverb::kNumModes,
+             "the ocean mode menu must carry the four mode rows, got "
+                 + juce::String(rowCount) + " [" + joined + "]");
+      expect(joined == juce::String("Hall /Tape /Gated /Shimmer"),
+             "the ocean mode rows must read Hall/Tape/Gated/Shimmer, got: " + joined);
+      // Picking "Shimmer" re-labels the mode line (the menu's onSelect writes
+      // oceanReverbMode; refreshModeLine re-reads it). The strip's mode button
+      // is a persistent member, so modeB stays valid across the refresh.
+      expect(shimmer != nullptr, "the Shimmer row is missing from the ocean mode menu");
+      if (shimmer != nullptr && shimmer->onClick) shimmer->onClick();
+      LiveScenario::pump(300);
+      expect(modeB->getButtonText() == "Shimmer",
+             "picking Shimmer must re-label the mode line, got: " + modeB->getButtonText());
     }
     {
       beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");

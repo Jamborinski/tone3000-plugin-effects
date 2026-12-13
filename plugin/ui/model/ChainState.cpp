@@ -592,6 +592,12 @@ ChainItem parseItem(const juce::var& v) {
     item.oceanModDepth = num(v["params"], "oceanModDepth", 0.08);
     item.oceanSpread = num(v["params"], "oceanSpread", 0.5);
     item.oceanBloom = num(v["params"], "oceanBloom", 0.5);
+    // The mode selector (the OceanReverb::Mode enum; the springReverbMode
+    // clamp idiom above). Default 0 = kHall: a save from before the mode
+    // axis existed keeps rendering the hall law.
+    item.oceanReverbMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(OceanReverb::kNumModes) - 1.0,
+        num(v["params"], "oceanReverbMode", 0)));
     // FET Compressor block controls (params), all 0..1 (same law as the ocean
     // block above: without these every resync would snap the knobs back).
     item.fetRatio = num(v["params"], "fetRatio", 0.2);  // 4:1 detent (canonical default, mirrors ChainBlock.h)

@@ -27,6 +27,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <limits>
 #include <utility>
@@ -828,4 +829,157 @@ TEST(OceanReverbTest, DampingLawSquaredBandShape) {
                                               "revert measures -11.5)";
   EXPECT_GT(db(d03[2]) - db(d00[2]), -6.0) << "12 kHz band delta (linear-law "
                                               "revert measures -10.9)";
+}
+
+// ---------------------------------------------------------------------------
+// Mode axis (OceanReverb::Mode): the kHall bit-identity golden gate.
+//
+// GOLDEN METHODOLOGY (Spring's ClassicModeIsBitIdenticalTo964db018 pattern):
+// the digests below were recorded by rendering THIS EXACT spec through the
+// PRE-mode-axis engine (the commit immediately before the mode plumbing
+// landed) with DspTests' exact flags, and must keep matching bit-for-bit for
+// every later mode wave: kHall (mode 0) is the save-compat contract, so any
+// golden divergence means a mode wave changed mode-0 behavior and is wrong.
+//
+// Gate scope: impulse + LCG noise-burst renders (2 s, ONE process call --
+// every per-block engine coefficient depends on the sample rate only, so the
+// block size cannot change the output) at four knob sets spanning the ten
+// 0..1 params: Default (the NSDMI values, set EXPLICITLY on both sides),
+// A mid, B hot/large (max tail + widest M/S), C small/damped/mono.
+// OceanReverb is fully deterministic (no Random stream; the golden-angle
+// spread tables), so no reseed hook is needed.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr int kGateSamples = 96000;  // 2 s
+
+struct OceanGateParamSet {
+  const char* name;
+  double size, feedback, damping, loCut, preDiffuse, tankDiffuse;
+  double modRate, modDepth, spread, bloom;
+};
+
+const OceanGateParamSet kOceanGateSets[] = {
+    {"Default", 0.50, 0.58, 0.30, 0.10, 0.65, 0.53, 0.48, 0.08, 0.50, 0.50},
+    {"A",       0.55, 0.62, 0.45, 0.15, 0.60, 0.55, 0.40, 0.10, 0.30, 0.65},
+    {"B",       0.90, 0.85, 0.20, 0.05, 0.75, 0.60, 0.60, 0.30, 0.75, 0.90},
+    {"C",       0.25, 0.30, 0.75, 0.40, 0.35, 0.30, 0.20, 0.02, 0.00, 0.00},
+};
+
+// The gate's LCG stimulus (not juce::Random): both sides of the gate drew the
+// same input stream by construction (Spring's GateLcg constants).
+struct OceanGateLcg {
+  uint64_t s = 0x0123456789ABCDEFull;
+  float next() {
+    s = s * 6364136223846793005ull + 1442695040888963407ull;
+    return static_cast<float>(static_cast<int32_t>(s >> 33)) / 2147483648.0f;
+  }
+};
+
+uint64_t oceanGateFnv1a(const float* data, int n) {
+  uint64_t h = 1469598103934665603ull;
+  for (int i = 0; i < n; ++i) {
+    uint32_t bits = 0;
+    std::memcpy(&bits, &data[i], 4);
+    for (int b = 0; b < 4; ++b) {
+      h ^= static_cast<uint64_t>((bits >> (b * 8)) & 0xFF);
+      h *= 1099511628211ull;
+    }
+  }
+  return h;
+}
+
+OceanReverb::Params oceanGateParams(const OceanGateParamSet& ps) {
+  OceanReverb::Params p;
+  p.size = ps.size;
+  p.feedback = ps.feedback;
+  p.damping = ps.damping;
+  p.loCut = ps.loCut;
+  p.preDiffuse = ps.preDiffuse;
+  p.tankDiffuse = ps.tankDiffuse;
+  p.modRate = ps.modRate;
+  p.modDepth = ps.modDepth;
+  p.spread = ps.spread;
+  p.bloom = ps.bloom;
+  return p;
+}
+
+void runOceanGateRender(OceanReverb& fx, juce::AudioBuffer<float>& buf) {
+  OceanGateLcg lcg;
+  for (int s = 0; s < kGateSamples; ++s) {
+    float inL = 0.0f, inR = 0.0f;
+    if (s == 256) {
+      inL = 1.0f;
+      inR = -0.6f;
+    } else if (s >= 512 && s < 512 + 14400) {
+      inL = 0.5f * lcg.next();
+      inR = 0.5f * lcg.next();
+    }
+    buf.setSample(0, s, inL);
+    buf.setSample(1, s, inR);
+  }
+  fx.process(buf);
+}
+
+}  // namespace
+
+// The recorded digests (FNV-1a over each channel of the 2 s render, float
+// bits): pre-mode-axis engine at 176ae957, DspTests' exact flags. Set C is
+// mono by construction (spread 0 + bloom 0), so its L/R digests are equal.
+const struct OceanGateGolden {
+  const char* set;
+  uint64_t digestL, digestR;
+} kHallGoldens[] = {
+    {"Default", 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
+    {"A", 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
+    {"B", 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
+    {"C", 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
+};
+
+TEST(OceanReverbTest, HallModeIsBitIdenticalToPreModeAxisGolden) {
+  for (const auto& g : kHallGoldens) {
+    const OceanGateParamSet* ps = nullptr;
+    for (const auto& s : kOceanGateSets)
+      if (std::strcmp(s.name, g.set) == 0)
+        ps = &s;
+    ASSERT_NE(ps, nullptr) << "unknown golden set " << g.set;
+    OceanReverb fx;
+    fx.prepare(kFs);
+    fx.setParams(oceanGateParams(*ps));
+    juce::AudioBuffer<float> buf(2, kGateSamples);
+    runOceanGateRender(fx, buf);
+    EXPECT_EQ(oceanGateFnv1a(buf.getReadPointer(0), kGateSamples), g.digestL)
+        << "set " << g.set << " L diverges from the pre-mode-axis render";
+    EXPECT_EQ(oceanGateFnv1a(buf.getReadPointer(1), kGateSamples), g.digestR)
+        << "set " << g.set << " R diverges from the pre-mode-axis render";
+  }
+}
+
+// Mode-axis plumbing gates (M0): the engine clamps the stored mode into the
+// enum and the product names are the save/UI contract.
+TEST(OceanReverbTest, ModeClampAndNames) {
+  EXPECT_EQ(OceanReverb::kNumModes, 4);
+  EXPECT_STREQ(OceanReverb::modeName(0), "Hall");
+  EXPECT_STREQ(OceanReverb::modeName(1), "Tape");
+  EXPECT_STREQ(OceanReverb::modeName(2), "Gated");
+  EXPECT_STREQ(OceanReverb::modeName(3), "Shimmer");
+  // Out-of-range indices clamp into the enum (the save contract: nothing
+  // escapes 0..kNumModes-1).
+  EXPECT_STREQ(OceanReverb::modeName(7), "Shimmer");
+  EXPECT_STREQ(OceanReverb::modeName(-3), "Hall");
+
+  // The engine clamps the stored param like every other knob.
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.mode = 9.0;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.params().mode, OceanReverb::kNumModes - 1);
+  OceanReverb::Params lo;
+  lo.mode = -4.0;
+  d.setParams(lo);
+  EXPECT_DOUBLE_EQ(d.params().mode, 0);
+  // The default (NSDMI) is the save-contract mode 0 (kHall).
+  EXPECT_DOUBLE_EQ(OceanReverb::Params{}.mode, 0);
 }

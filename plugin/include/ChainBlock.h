@@ -1457,10 +1457,15 @@ struct ChainBlock {
   // rendered mono by construction -- spread*bloom = 0).
   double oceanSpread = 0.5;      // 0..1 -> M/S width (0 = mono, 0.5 = unity, 1 = extended)
   double oceanBloom = 0.5;       // 0..1 -> decorrelation: even/odd line parity panning
+  int oceanReverbMode = 0;       // OceanReverb::Mode enum: 0 Hall, 1 Tape,
+                                 // 2 Gated, 3 Shimmer (save contract: the
+                                 // numbers are never renumbered)
   OceanReverb::Params oceanReverbParams() const {
-    // ORDER MUST MATCH OceanReverb::Params exactly (positional).
+    // ORDER MUST MATCH OceanReverb::Params exactly (positional); the mode
+    // field is LAST in both -- append-only, never reorder.
     return {oceanSize, oceanFeedback, oceanDamping, oceanLoCut, oceanPreDiffuse,
-            oceanTankDiffuse, oceanModRate, oceanModDepth, oceanSpread, oceanBloom};
+            oceanTankDiffuse, oceanModRate, oceanModDepth, oceanSpread, oceanBloom,
+            oceanReverbMode};
   }
   // Convolution (EffectKind::Convolution): IR-driven convolution reverb (see
   // ConvolutionReverb.h). Five user controls, all normalised except the two

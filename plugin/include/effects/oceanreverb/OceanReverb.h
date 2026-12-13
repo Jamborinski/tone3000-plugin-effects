@@ -99,6 +99,23 @@ class OceanReverb {
   static constexpr double kMinParam = 0.0;
   static constexpr double kMaxParam = 1.0;
 
+  // Mode axis (OceanReverb mode plumbing M0; SpringReverb::Mode pattern).
+  // SAVE CONTRACT: the mode is persisted as the int oceanReverbMode in
+  // 0..kNumModes-1 and the numbers are NEVER renumbered -- appending a new
+  // mode at the end is save-safe; reusing/renumbering an index corrupts
+  // every saved project. The mode NAMES below are part of the same
+  // contract (UI + tests pin them). M0: kHall is today's law bit-
+  // identically (the golden gate in ocean_reverb_effect_tests.cpp pins
+  // this); kTape/kGated/kShimmer are enum values whose laws land in the
+  // M1-M3 waves (until then they render the hall law).
+  enum Mode {
+    kHall = 0,     // the wide FDN wash -- the original engine law (default)
+    kTape = 1,     // wow/flutter spread + pre-feedback drive + HF ceiling (M1)
+    kGated = 2,    // post-FDN gate state machine with a 1.3 s hold (M2)
+    kShimmer = 3,  // octave-up fractional shift heads on 4 lines (M3)
+  };
+  static constexpr int kNumModes = 4;
+
   // --- Pinned internal engine constants (not user-facing; drive the FDN's
   //     density and character without exposing 12 more knobs). ---
   static constexpr int kFdnOrder = 16;      // active FDN lines (== kNumLines, F12)
@@ -122,6 +139,13 @@ class OceanReverb {
     // defaults (mirrors the spring wave-1 default change, 964db018).
     double spread = 0.5;      // 0..1 -> M/S width (0 = mono, 0.5 = unity, 1 = extended)
     double bloom = 0.5;       // 0..1 -> decorrelation: even/odd line parity panning
+    // The mode axis (Mode enum; 0 = kHall = the save-contract default).
+    // APPENDED LAST: ChainBlock::oceanReverbParams() brace-initializes this
+    // struct POSITIONALLY -- never reorder, only append (the spring row's
+    // rule). Five-sources-of-truth: this NSDMI must agree with ChainBlock.h
+    // oceanReverbMode / ProcessorChain BlockRow / ProcessorState load
+    // fallback / ChainState parse default.
+    int mode = 0;
   };
 
   void prepare(double sampleRate);
@@ -133,6 +157,11 @@ class OceanReverb {
   void setLane(int lane);
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const { return 0; }
+
+  /** The mode's product name (the save/UI contract: Hall/Tape/Gated/Shimmer;
+      out-of-range indices clamp into the enum, the SpringReverb::modeName
+      idiom). */
+  static const char* modeName(int mode);
 
   const Params& params() const { return params_; }
 
@@ -331,6 +360,12 @@ class OceanReverb {
   float mModDepth = 0.0f;    // samples (rate-scaled, F3)
   float mSpread = 0.0f;      // 0..1 M/S width target (per-block gain, F4)
   float mBloom = 0.0f;       // 0..1 decorrelation target
+  // The mode law cached from setParams (the SpringReverb modeLaw_ pattern):
+  // the per-mode laws of the kTape/kGated/kShimmer waves (M1-M3) read it;
+  // the mode-0 (kHall) path never branches on it, which is what keeps the
+  // hall law bit-identical (the golden gate). M0 caches it so every later
+  // wave rides the same plumbing.
+  int modeLaw_ = kHall;
 
   // Per-sample smoothers (advanced on the audio thread in process only).
   static constexpr float kSmoothTimeSec = 0.020f;

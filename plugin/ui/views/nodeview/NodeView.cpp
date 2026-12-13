@@ -208,6 +208,11 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "tape spring -- dark, fast-decaying tape clamps on a real-length 31-83 ms tank",
       "classic '63 -- the original law: fixed combs, one-pole damping, symmetric tanh",
       "lush -- the modern spring over a wide tank layer, long and warm"};
+  static const char* oc[OceanReverb::kNumModes] = {
+      "wide FDN wash -- the house hall law: dense, diffuse, endless",
+      "wow/flutter spread + pre-feedback drive + HF ceiling (M1)",
+      "post-FDN gate state machine with a 1.3 s hold (M2)",
+      "octave-up shift heads on 4 lines (M3)"};
   static const char* sc[StudioChorus::kNumModes] = {
       "balanced all-round chorus: moderate rate and depth, normal width",
       "light, gentle detune: low depth and rate for subtle movement",
@@ -221,6 +226,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "through-zero flanger/chorus with bipolar comb"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
+  if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
   if (kind == "studioChorus") return sc[juce::jlimit(0, StudioChorus::kNumModes - 1, m)];
   if (kind == "compressor") return comp[juce::jlimit(0, 4, m)];
   if (kind == "studioDelay") return sd[juce::jlimit(0, StudioDelay::kNumModes - 1, m)];
@@ -1773,11 +1779,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "springReverb") {
     modeLine = SpringReverb::modeName(b.springReverbMode);
   } else if (k == "oceanReverb") {
-    // Ocean Reverb has NO mode axis (the mode split was audited and
-    // declined) -- the line is a static kind label. The preset bar (shown
-    // by the chrome branch below) carries the factory characters, and the
-    // tooltip is re-worded there so it never promises a mode menu.
-    modeLine = "Ocean Reverb";
+    modeLine = OceanReverb::modeName(b.oceanReverbMode);
   } else if (k == "retroreverb") {
     modeLine = RetroReverb::modeName(b.retroReverbMode);
   } else if (k == "rackreverb") {
@@ -2318,13 +2320,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge); the
     // springReverb one carries the 5 factory spring presets (mode pinned per
     // preset, RackReverb precedent); the oceanReverb one carries the 5
-    // factory ocean presets (no mode key -- the engine has no mode axis).
-    if (k == "oceanReverb")
-      // The generic tail above promised "Click to open the mode menu"; the
-      // mode button is a static label here (no modeTable entry exists for
-      // this kind), so the tooltip must not promise a menu.
-      mb.setHelpText("Ocean Reverb -- 16-line FDN wash; no modes "
-                     "(the preset bar carries the factory characters)");
+    // factory ocean presets (mode pinned per preset -- M0 pins all five
+    // at kHall; M4 re-pins one-per-mode).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -3730,6 +3727,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "springReverb")
     return ModeTableEntry{SpringReverb::kNumModes, "springReverbMode",
                           [](int m) { return SpringReverb::modeName(m); }};
+  if (kind == "oceanReverb")
+    return ModeTableEntry{OceanReverb::kNumModes, "oceanReverbMode",
+                          [](int m) { return OceanReverb::modeName(m); }};
   if (kind == "studioCompressor")
     return ModeTableEntry{StudioCompressor::kNumModes, "studioCompressorMode",
                           [](int m) { return StudioCompressor::modeName(m); }};
@@ -4018,9 +4018,11 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
     };
   if (b.effectKind.toStdString() == "oceanReverb")
     return {
-        // No mode key: OceanReverb has no mode axis. Application is pure
-        // recomputation (OceanReverb::setParams is stateless per call, like
-        // SpringReverb's), so the restore is non-latching.
+        // The mode key first (the SpringReverb pattern): a saved capture
+        // restores the mode through the same recomputation --
+        // OceanReverb::setParams is stateless per call, so the restore is
+        // non-latching. M0 pins every factory preset at mode 0 (kHall).
+        {"oceanReverbMode", (double)b.oceanReverbMode},
         {"oceanSize", b.oceanSize},
         {"oceanFeedback", b.oceanFeedback},
         {"oceanDamping", b.oceanDamping},
@@ -4190,8 +4192,9 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return {std::move(pr)};
   }
   if (kind == "oceanReverb") {
-    // The 5 factory ocean presets: one character per row. Ocean has NO mode
-    // axis, so no mode key is captured -- application is pure recomputation
+    // The 5 factory ocean presets: one character per row. M0: every seed
+    // pins mode 0 (kHall) -- the mode key is captured (presetCapture parity)
+    // and M4 re-pins one-per-mode. Application is pure recomputation
     // (OceanReverb::setParams is stateless per call, SpringReverb precedent).
     // Seeds respect the audit-wave-A semantics: spread is the M/S WIDTH
     // landmark (0 = mono, 0.5 = unity, 1 = extended) and bloom is the
@@ -4199,21 +4202,23 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     // oceanReverb branch.
     struct OceanPreset {
       const char* name;
+      int mode;  // OceanReverb::Mode; pinned 0 (kHall) until M4
       double size, feedback, damping, loCut, preDiffuse, tankDiffuse;
       double modRate, modDepth, spread, bloom;
     };
     static const OceanPreset kOceanPresets[] = {
-        {"Bright Wash",  0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
-        {"Console Bed",  0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
-        {"Lush Bloom",   0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
-        {"Mid Plate",    0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
-        {"Deep Sea",     0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
+        {"Bright Wash",  0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
+        {"Console Bed",  0, 0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
+        {"Lush Bloom",   0, 0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
+        {"Mid Plate",    0, 0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
+        {"Deep Sea",     0, 0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kOceanPresets) {
       t3k::presets::Preset pr;
       pr.name = p.name;
       pr.values = {
+          {"oceanReverbMode", (double)p.mode},
           {"oceanSize", p.size},
           {"oceanFeedback", p.feedback},
           {"oceanDamping", p.damping},

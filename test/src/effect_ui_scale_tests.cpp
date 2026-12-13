@@ -516,7 +516,8 @@ TEST(ChainRoundTrip, SpringModRateDefaultsToZeroOnInsert) {
 }
 
 // Audit-wave-A defaults gate: a freshly inserted OceanReverb block must carry
-// spread 0.5 (M/S unity landmark) / bloom 0.5 (live decorrelation) through the
+// spread 0.5 (M/S unity landmark) / bloom 0.5 (live decorrelation) and mode 0
+// (kHall, the save-contract default the M0 mode axis pins) through the
 // REAL insert path, and every default source must agree with the engine's
 // NSDMI (OceanReverb.h) and the ChainBlock positional row -- the old 0.3/0.0
 // pair rendered mono by construction (spread*bloom = 0 with the pre-audit law).
@@ -525,12 +526,14 @@ TEST(ChainRoundTrip, OceanSpreadBloomDefaultsMatchEngineOnInsert) {
   const OceanReverb::Params kEngine{};
   EXPECT_DOUBLE_EQ(kEngine.spread, 0.5);
   EXPECT_DOUBLE_EQ(kEngine.bloom, 0.5);
+  EXPECT_EQ(kEngine.mode, 0);
 
   // ChainBlock row defaults must equal the engine NSDMI (positional aggregate).
   ChainBlock b("oceanDefaults", ChainBlockType::EFFECT);
   const auto row = b.oceanReverbParams();
   EXPECT_DOUBLE_EQ(row.spread, kEngine.spread);
   EXPECT_DOUBLE_EQ(row.bloom, kEngine.bloom);
+  EXPECT_EQ(row.mode, kEngine.mode);
 
   // The real insert path must surface those defaults through the chain state.
   TONE3000Processor proc;
@@ -544,6 +547,12 @@ TEST(ChainRoundTrip, OceanSpreadBloomDefaultsMatchEngineOnInsert) {
   EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "oceanBloom"),
                    kEngine.bloom))
       << "oceanBloom insert default";
+  {
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->oceanReverbMode, 0) << "oceanReverbMode insert default";
+  }
 }
 
 // Ocean Reverb's ten 0..1 knobs must round-trip through the UI scale
@@ -570,6 +579,71 @@ TEST(ChainRoundTrip, OceanKnobsWrittenViaUiScaleSurviveResync) {
       EXPECT_TRUE(near(knobFromStored(scales::fraction01(), back), pos))
           << k << " pos=" << pos;
     }
+}
+
+// Ocean Reverb's mode axis must survive setBlockParam -> chain state ->
+// ChainState::parse for every mode (0..kNumModes-1), clamp out-of-range writes
+// into the enum, and a chain JSON with no oceanReverbMode key must parse
+// to the save-contract default 0 (kHall). The spring mirror is
+// SpringModeSurviveChainStateParseResync below.
+TEST(ChainRoundTrip, OceanModeSurviveChainStateParseResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::OceanReverb, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // A fresh block sits at the save-contract default (mode 0 = Hall).
+  {
+    const auto st0 = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b0 = st0.findBlock(id);
+    ASSERT_NE(b0, nullptr);
+    EXPECT_EQ(b0->oceanReverbMode, 0);
+  }
+  // Mode menu pick: every mode round-trips as the int the mode bar reads.
+  for (int m = 0; m < OceanReverb::kNumModes; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "oceanReverbMode", (double)m)) << m;
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->oceanReverbMode, m) << "mode " << m;
+    EXPECT_STREQ(OceanReverb::modeName(b->oceanReverbMode),
+                 OceanReverb::modeName(m));
+  }
+  // Display-name pin: the four mode laws keep their product names.
+  EXPECT_STREQ(OceanReverb::modeName(0), "Hall");
+  EXPECT_STREQ(OceanReverb::modeName(1), "Tape");
+  EXPECT_STREQ(OceanReverb::modeName(2), "Gated");
+  EXPECT_STREQ(OceanReverb::modeName(3), "Shimmer");
+  // Out-of-range clamps into the enum (ProcessorChain's oceanReverbMode
+  // branch jlimits to 0..kNumModes-1).
+  ASSERT_TRUE(proc.setBlockParam(id, "oceanReverbMode", 7.0));
+  {
+    const auto stHi = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = stHi.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->oceanReverbMode, OceanReverb::kNumModes - 1);
+  }
+  ASSERT_TRUE(proc.setBlockParam(id, "oceanReverbMode", -3.0));
+  {
+    const auto stLo = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = stLo.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->oceanReverbMode, 0);
+  }
+  // Parse-default path: a chain JSON with no oceanReverbMode key lands at 0
+  // (a save from before the mode selector existed keeps rendering Hall).
+  auto* itemObj = new juce::DynamicObject();
+  itemObj->setProperty("kind", "effect");
+  itemObj->setProperty("effectKind", "oceanReverb");
+  itemObj->setProperty("params", juce::var(new juce::DynamicObject()));
+  auto* chainArr = new juce::Array<juce::var>();
+  chainArr->add(juce::var(itemObj));
+  auto* root = new juce::DynamicObject();
+  root->setProperty("chain", juce::var(*chainArr));
+  const auto parsed = t3k::ui::ChainState::parse(juce::var(root));
+  ASSERT_EQ(parsed.chain.size(), 1);
+  EXPECT_EQ(parsed.chain[0].oceanReverbMode, 0)
+      << "ChainState parse default drifted from the save-contract mode 0";
 }
 
 // --- ocean factory-seed render helpers (shapes local to this file, from the
@@ -627,7 +701,9 @@ float oceanPeak(const std::vector<float>& v, int from = 0) {
 
 // The 5 factory ocean presets (NodeView.cpp's presetFactoryTable oceanReverb
 // branch -- the rows are duplicated here; the table is static UI code with no
-// test seam). Ocean has NO mode axis: each seed is the ten 0..1 params only.
+// test seam). The M0 mode axis added the oceanReverbMode capture key: every
+// seed pins mode 0 (kHall) until M4 re-pins them one-per-mode, so each seed
+// is the mode int + the ten 0..1 params.
 // Applied through the exact struct the UI's apply path produces
 // (ChainBlock::oceanReverbParams()), each seed must reach the engine -- the
 // wave-A semantics pair (spread = M/S width landmark, bloom = parity
@@ -635,19 +711,21 @@ float oceanPeak(const std::vector<float>& v, int from = 0) {
 TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
   struct Seed {
     const char* name;
+    int mode;
     double size, feedback, damping, loCut, preDiffuse, tankDiffuse;
     double modRate, modDepth, spread, bloom;
   };
   const Seed seeds[] = {
-      {"Bright Wash", 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
-      {"Console Bed", 0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
-      {"Lush Bloom",  0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
-      {"Mid Plate",   0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
-      {"Deep Sea",    0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
+      {"Bright Wash", 0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
+      {"Console Bed", 0, 0.60, 0.66, 0.72, 0.22, 0.70, 0.60, 0.35, 0.05, 0.35, 0.25},
+      {"Lush Bloom",  0, 0.70, 0.78, 0.30, 0.10, 0.65, 0.55, 0.40, 0.12, 0.75, 0.90},
+      {"Mid Plate",   0, 0.55, 0.60, 0.40, 0.15, 0.65, 0.53, 0.50, 0.08, 0.55, 0.45},
+      {"Deep Sea",    0, 0.85, 0.82, 0.50, 0.18, 0.72, 0.62, 0.30, 0.10, 1.00, 0.60},
   };
   for (const auto& s : seeds) {
     SCOPED_TRACE(s.name);
     ChainBlock blk(std::string(s.name), ChainBlockType::EFFECT);
+    blk.oceanReverbMode = s.mode;
     blk.oceanSize = s.size;
     blk.oceanFeedback = s.feedback;
     blk.oceanDamping = s.damping;
@@ -660,6 +738,9 @@ TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
     blk.oceanBloom = s.bloom;
     blk.oceanReverb.prepare(kOceanFs);
     blk.oceanReverb.setParams(blk.oceanReverbParams());
+    // The mode int must reach the engine verbatim too (positional packer).
+    EXPECT_EQ(blk.oceanReverb.params().mode, s.mode)
+        << "the seed's mode did not reach the engine";
     // The wave-A semantics pair must reach the engine verbatim.
     EXPECT_NEAR(blk.oceanReverb.params().spread, s.spread, 1e-12)
         << "the seed's width did not reach the engine";
