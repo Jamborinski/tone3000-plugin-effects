@@ -213,7 +213,8 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "wow/flutter tape motion -- detuned spread, driven warmth, dark rolled-off top",
       "gated sea -- the wash blooms, then a hard 1.3 s gate cut on the return",
       "octave-up shimmer -- shifted heads stack an octave layer over the wash",
-      "spring bed -- a metallic 3-line spring ringing under the wide FDN wash"};
+      "spring bed -- a metallic 3-line spring ringing under the wide FDN wash",
+      "tank bed -- a small warm room's body layer ringing under the wide FDN wash"};
   static const char* sc[StudioChorus::kNumModes] = {
       "balanced all-round chorus: moderate rate and depth, normal width",
       "light, gentle detune: low depth and rate for subtle movement",
@@ -2321,8 +2322,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge); the
     // springReverb one carries the 5 factory spring presets (mode pinned per
     // preset, RackReverb precedent); the oceanReverb one carries the 5
-    // factory ocean presets (mode pinned per preset -- M0-M4 pin all five
-    // at kHall; M6 re-cuts one-per-mode).
+    // factory ocean presets (mode pinned per preset -- M0-M5 pin all five
+    // at kHall; M6 re-cuts one-per-mode across all six modes).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");

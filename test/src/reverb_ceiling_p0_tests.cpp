@@ -621,7 +621,18 @@ TEST(ReverbCeiling, OceanReverbModeCpuBaseline) {
 // config is identical across modes; NO mode exceeds 83 us, caps KEPT at
 // 250/1100 -- no re-cap. (Baseline-tier one-off runs showed a 96.5 us
 // cold-ish max on Spring Bed -- scheduler/page-in artifact of the same kind
-// the spike cap documents; the warm guard steady max is 80.3 us.)
+// the spike cap documents; the warm guard steady max is 80.3 us.) M5
+// (kTankBed) RE-MEASURED the same warm loop across the SIX-mode axis
+// (2026-12-12, post-Finding-1-fix base 7ac9ebfe): Hall 65.3 (one-off
+// cold-ish max 148.5 on the first-measured mode -- the same scheduler/
+// page-in artifact the spike cap documents; p95 73.3) / Tape 61.1 / Gated
+// 61.4 / Shimmer 63.3 / Spring Bed 74.2 (steady max 78.7) / Tank Bed 63.3
+// (steady max 79.4) avg us/block -- the output-side 4-line tank (one-pole +
+// Hadamard mix per line) costs only ~+2 us/block over hall, well under the
+// dossier's +3-5 us estimate (the tank is leaner than the spring bank: no
+// allpass cascade, no tanh); Spring Bed remains the worst mode (74.2 avg,
+// 78.7 steady max -- 4.3 us under the 83 us keep-threshold); NO mode
+// exceeds 83 us, caps KEPT at 250/1100 -- no re-cap.
 // Spike cap: clean warm-run steady max is <= ~103 us
 // under load; batch-run page-in outliers reached 267.1 us on a WARM run (one
 // block in 256, p95 ~94) -- the same scheduler/page-in artifact

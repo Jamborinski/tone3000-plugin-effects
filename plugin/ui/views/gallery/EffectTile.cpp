@@ -1306,7 +1306,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "oceanReverb") {
-    // 5-mode ocean reverb (see OceanReverb.h). The mode combo drives
+    // 6-mode ocean reverb (see OceanReverb.h). The mode combo drives
     // oceanReverbMode; the knobs (Mix/Size/Feedback/Damp/LoCut/PreDiff/
     // TankDiff/In/ModRate/ModDepth/Spread/Bloom) are the strip face.
     for (int m = 0; m < OceanReverb::kNumModes; ++m)
@@ -1322,7 +1322,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       }
     };
     modeCombo_.setHelpText(
-        "Ocean Reverb mode (Hall / Tape / Gated / Shimmer / Spring Bed)");
+        "Ocean Reverb mode (Hall / Tape / Gated / Shimmer / Spring Bed / Tank Bed)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {

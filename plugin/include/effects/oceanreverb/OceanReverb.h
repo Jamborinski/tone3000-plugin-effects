@@ -24,13 +24,16 @@
  *   4. Stereo output    – bloom-weighted even/odd line panning (decorrelation)
  *                         followed by an M/S width reshape (spread).
  *
- * Mode axis (Mode enum, 0..kNumModes-1): kSpringBed (mode 4) interleaves a
- * LOCAL 3-line spring bank -- a SpringLine-recipe replication reduced to
- * Ocean-local constants -- driven from the post-pan wet sum, its output
- * blended back into the wet sum at a gliding level. The bank is OUTPUT-SIDE
- * ONLY (it never feeds the FDN input), so the FDN loop-gain law is untouched
- * and every non-bed mode hard-skips the bank entirely (level 0 at a fresh
- * engine) -- the hall golden gate never sees a bank op.
+ * Mode axis (Mode enum, 0..kNumModes-1): the hybrid modes sit under the FDN
+ * wash as OUTPUT-SIDE layers only (they never feed the FDN input), so the FDN
+ * loop-gain law is untouched and every non-hybrid mode hard-skips the layer
+ * entirely (level 0 at a fresh engine) -- the hall golden gate never sees a
+ * hybrid op. kSpringBed (mode 4) interleaves a LOCAL 3-line spring bank -- a
+ * SpringLine-recipe replication reduced to Ocean-local constants -- driven
+ * from the post-pan wet sum; kTankBed (mode 5) mixes a LOCAL compact stereo
+ * tank bed (the LushTank recipe replicated, dossier §6.3 route (a)) under the
+ * wash. Both blend at a gliding level (~42 ms tau) and clear their state on
+ * the glide-out so re-entry starts fresh.
  *
  * Like the other model-less effects, process() replaces the dry in the buffer
  * with the WET reverb sum; the block's surrounding input-gain / EQ / Mix /
@@ -122,8 +125,9 @@ class OceanReverb {
     kGated = 2,    // post-FDN gate state machine with a 1.3 s hold (M2)
     kShimmer = 3,  // octave-up fractional shift heads on 4 lines (M3)
     kSpringBed = 4,  // local 3-line spring bank under the FDN wash (M4, hybrid)
+    kTankBed = 5,  // local compact stereo tank bed under the FDN wash (M5, hybrid)
   };
-  static constexpr int kNumModes = 5;
+  static constexpr int kNumModes = 6;
 
   // --- Pinned internal engine constants (not user-facing; drive the FDN's
   //     density and character without exposing 12 more knobs). ---
@@ -180,7 +184,7 @@ class OceanReverb {
   int latencySamples() const { return 0; }
 
   /** The mode's product name (the save/UI contract: Hall/Tape/Gated/Shimmer/
-      Spring Bed; out-of-range indices clamp into the enum, the
+      Spring Bed/Tank Bed; out-of-range indices clamp into the enum, the
       SpringReverb::modeName idiom). */
   static const char* modeName(int mode);
 
@@ -541,6 +545,41 @@ class OceanReverb {
       return out;
     }
   };
+  // M5 (kTankBed, dossier §6.3) -- the LOCAL compact stereo tank bed. PROVENANCE
+  // (route (a) local replication, the LushTank/ODenormals precedent -- effects
+  // never cross-include each other's engine headers): the recipe is
+  // SpringReverb::LushTank (SpringReverb.h:315-340 / SpringReverb.cpp:322-400)
+  // replicated with Ocean-local constants -- kLines delay lines, an orthogonal
+  // Hadamard feedback (H = I - 2*v*v^T/kLines with v = all-ones: rows
+  // unit-norm and mutually orthogonal -> energy-preserving -> the loop gain
+  // alone bounds the decay), a one-pole low-pass per line INSIDE the loop, and
+  // a loop gain < 1 (unconditionally stable). The recipe constants (line ms,
+  // loop/input/output gains, damp Hz) live in OceanReverb.cpp's law block; the
+  // methods are defined there too so the constants stay single-sourced. NO
+  // SpringReverb include -- its bit-identity gates must not move.
+  struct OceanTank {
+    static constexpr int kLines = 4;
+    std::array<FDNDelayLine, kLines> lines;
+    std::array<float, kLines> dampMem = {0.0f, 0.0f, 0.0f, 0.0f};
+    float dampCoef = 0.0f;  // the in-loop one-pole coefficient (prepare)
+
+    // Audit F7 bookkeeping (the FDNLine/SpringBedLine pattern): a same-rate
+    // re-prepare keeps the tank contents; anything else is a full rebuild.
+    bool prepared = false;
+    double preparedSampleRate = 0.0;
+
+    void prepare(double sampleRate);
+    // The NaN-recovery law (audit F1 / LushTank gate pattern): a non-finite
+    // drive is treated as silence HERE and the tank state clears, so poison
+    // can never latch through the tank's feedback loop.
+    void clearSignalState();
+    void reset();
+    /** One stereo sample pair: (inL, inR) in, the tank bed in (outL, outR).
+        Driven from the post-trim wet sum (stereo in, stereo out -- the tank
+        preserves the input image like LushTank does). */
+    void process(float inL, float inR, float& outL, float& outR) noexcept;
+  };
+
   // Per-line base delays (odd-ish, near-prime) so the FDN's comb modes do not
   // align. SPECIFIED AT 48 kHz (the house scaling law, audit F3) -- prepare()
   // pre-scales the working table by sampleRate/48000. Audit F12: trimmed from
@@ -615,6 +654,18 @@ class OceanReverb {
   std::array<SpringBedLine, kSpringBedLines> springBed;
   float springBedLevel = 0.0f;   // current blend level (glide state)
   float springBedTarget = 0.0f;  // setParams target (0 outside kSpringBed)
+
+  // M5 (kTankBed, dossier §6.3): the local tank bed + its gliding blend
+  // level -- the same machinery as the spring bed (the SpringReverb
+  // tankLevel_/tankTarget_ template, tau ~42 ms). At a fresh engine
+  // tankBedLevel is 0.0f exactly and every non-tank mode hard-skips the tank
+  // block -- modes 0-4 carry ZERO tank arithmetic (the hall golden gate
+  // contract). The tank is an EXCLUSIVE hybrid like the bed: kTankBed vs
+  // kGated never co-run at full level, so the M2 gate's pre-gate-wet identity
+  // chain stays valid at the injection seam (post-trim, pre-gate).
+  OceanTank tankBed;
+  float tankBedLevel = 0.0f;   // current blend level (glide state)
+  float tankBedTarget = 0.0f;  // setParams target (0 outside kTankBed)
 
   // Per-parameter targets, computed in setParams() (message thread) and read
   // by process() (audio thread). Audit F6 (documented, deliberately NOT

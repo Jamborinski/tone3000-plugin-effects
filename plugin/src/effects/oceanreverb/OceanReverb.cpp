@@ -171,6 +171,40 @@ constexpr float kSpringBedLoopFb = 0.5f;
 // <= 1e-4 * bed level -- click-free).
 constexpr float kSpringBedLevel = 0.35f;
 constexpr double kSpringBedGlideTauSec = 0.042;
+
+// M5 (kTankBed, dossier §6.3) law constants -- the LOCAL compact stereo tank
+// bed. PROVENANCE (route (a) local replication, the LushTank/ODenormals
+// precedent -- effects never cross-include each other's engine headers): the
+// topology, the in-loop one-pole damp, the input/output trims and the stereo
+// decode (lines 0/2 fed from L, 1/3 from R; outL = 0,2 / outR = 1,3) are
+// SpringReverb::LushTank's (SpringReverb.h:315-340 / SpringReverb.cpp:322-
+// 400) replicated with Ocean-local constants -- NO SpringReverb include (its
+// bit-identity gates must not move). Line lengths -- the M5 MEASURE-BOTH
+// call (dossier §6.3, Default set, bed layer = tankBed - hall over the
+// [0.3, 1.8] s window): the Lush {97,127,163,211} ms set measured bed/hall
+// -7.16 dB / 250Hz-to-4kHz tilt +4.25 dB / late (4-5 s) bed-vs-hall +63.1
+// dB; the Ocean {131,173,211,263} ms set measured -6.52 dB / +7.14 dB /
+// +77.9 dB. The OCEAN set won: stronger bed presence, +2.9 dB more low/mid
+// tilt (a room BODY, not tank color), and a longer-lived body under the
+// wash -- the "room-within-the-wash" character; the fast-metallic register
+// is already covered by M4's spring bed. The loop gain is retuned
+// 0.78 -> 0.72 (dossier §6.3): the FDN wash is already dense, so the bed
+// rides quieter under it than LushTank rides under the spring sum. Sample-
+// count constants only in the ms domain (the 48 kHz law enters via the
+// rate-scaled prepare conversion, the LushTank audit-fix-1 pattern).
+constexpr double kTankBedLineMs[4] = {131.0, 173.0, 211.0, 263.0};
+constexpr double kTankBedLoopGain = 0.72;
+constexpr double kTankBedDampHz = 4500.0;
+constexpr double kTankBedInputGain = 0.5;
+constexpr double kTankBedOutTrim = 0.5;
+// Blend (dossier §6.3): the bed's wet-sum level, GLIDING on the M4
+// spring-bed/morph machinery -- per-sample one-pole tau ~42 ms (a TIME
+// constant; the coefficient is derived per block from sr), state-clear-on-
+// fade (the tankRunning_ pattern). The mode-exit snap epsilon 1e-4 carries
+// the M2 gateGain stick-band rationale (the snap step is <= 1e-4 * tank
+// level -- click-free).
+constexpr float kTankBedLevel = 0.6f;
+constexpr double kTankBedGlideTauSec = 0.042;
 }  // namespace
 
 //==============================================================================
@@ -178,8 +212,90 @@ constexpr double kSpringBedGlideTauSec = 0.042;
 //==============================================================================
 const char* OceanReverb::modeName(int mode) {
   static const char* const names[kNumModes] = {"Hall", "Tape", "Gated",
-                                               "Shimmer", "Spring Bed"};
+                                               "Shimmer", "Spring Bed",
+                                               "Tank Bed"};
   return names[juce::jlimit(0, kNumModes - 1, mode)];
+}
+
+//==============================================================================
+// OceanReverb::OceanTank (M5, kTankBed) -- the LushTank recipe replicated
+// (dossier §6.3; provenance at the kTankBed* constants above).
+//==============================================================================
+void OceanReverb::OceanTank::prepare(double sampleRate) {
+  // Audit F7 pattern: a same-rate re-prepare keeps the contents (the tank
+  // runs through oversample toggles like the FDN lines).
+  if (prepared && preparedSampleRate == sampleRate)
+    return;
+  // The house 48 kHz scaling law (the LushTank audit-fix-1 conversion):
+  // the line lengths are specified at 48 kHz; scale by rate so the tank
+  // keeps its TIME at any prepared rate.
+  const double rateScale = sampleRate / 48000.0;
+  juce::dsp::ProcessSpec spec;
+  spec.sampleRate = sampleRate;
+  spec.numChannels = 1;
+  for (int i = 0; i < kLines; ++i) {
+    auto& line = lines[static_cast<size_t>(i)];
+    const int maxDelay =
+        static_cast<int>(std::lround(kTankBedLineMs[i] * rateScale * 48.0)) + 16;
+    line.setMaximumDelayInSamples(maxDelay);
+    line.prepare(spec);
+  }
+  // The in-loop one-pole: exp() coefficient (rate-invariant corner).
+  dampCoef = static_cast<float>(
+      1.0 - std::exp(-2.0 * kTwoPi * kTankBedDampHz / sampleRate));
+  prepared = true;
+  preparedSampleRate = sampleRate;
+  clearSignalState();
+}
+
+void OceanReverb::OceanTank::clearSignalState() {
+  for (auto& l : lines)
+    l.reset();
+  dampMem.fill(0.0f);
+}
+
+void OceanReverb::OceanTank::reset() { clearSignalState(); }
+
+void OceanReverb::OceanTank::process(float inL, float inR, float& outL,
+                                     float& outR) noexcept {
+  // The NaN-recovery law at the tank entry (the LushTank gate pattern):
+  // a non-finite drive clears the state and outputs silence instead of
+  // ringing NaN forever.
+  if (!std::isfinite(inL) || !std::isfinite(inR)) {
+    clearSignalState();
+    outL = 0.0f;
+    outR = 0.0f;
+    return;
+  }
+  // Read the four lines (fixed per-line lengths, stored in prepare()).
+  const float d0 = lines[0].popSample(0);
+  const float d1 = lines[1].popSample(0);
+  const float d2 = lines[2].popSample(0);
+  const float d3 = lines[3].popSample(0);
+  // One-pole damping inside the loop (the tank's HF loss).
+  dampMem[0] += dampCoef * (d0 - dampMem[0]);
+  dampMem[1] += dampCoef * (d1 - dampMem[1]);
+  dampMem[2] += dampCoef * (d2 - dampMem[2]);
+  dampMem[3] += dampCoef * (d3 - dampMem[3]);
+  // Orthogonal Hadamard feedback: H = I - 2*v*v^T/kLines with v = all-ones,
+  // so each row is unit-norm and mutually orthogonal -- energy-preserving,
+  // and the loop gain alone bounds the decay (unconditional stability).
+  const float s = dampMem[0] + dampMem[1] + dampMem[2] + dampMem[3];
+  const float halfS = 0.5f * s;
+  const float g = static_cast<float>(kTankBedLoopGain);
+  const float in0 = inL * static_cast<float>(kTankBedInputGain);
+  const float in1 = inR * static_cast<float>(kTankBedInputGain);
+  lines[0].pushSample(0, in0 + g * (dampMem[0] - halfS));
+  lines[1].pushSample(0, in1 + g * (dampMem[1] - halfS));
+  lines[2].pushSample(0, in0 + g * (dampMem[2] - halfS));
+  lines[3].pushSample(0, in1 + g * (dampMem[3] - halfS));
+  // Decode (the LushTank image law): the L-fed pair (0, 2) on L, the R-fed
+  // pair (1, 3) on R -- the feedback matrix has already mixed them, so the
+  // decode keeps the input image while the tail is fully interwoven. (The
+  // pushes MUST feed lines 0/2 from in0 and 1/3 from in1 or the decode
+  // crosses the image.)
+  outL = static_cast<float>(kTankBedOutTrim) * 0.5f * (d0 + d2);
+  outR = static_cast<float>(kTankBedOutTrim) * 0.5f * (d1 + d3);
 }
 
 void OceanReverb::buildMatrix() {
@@ -335,6 +451,15 @@ void OceanReverb::prepare(double sampleRate) {
   }
   if (!sameRateReprepare)
     springBedLevel = 0.0f;
+
+  // M5 (kTankBed, dossier §6.3): prepare the local tank bed -- the same
+  // full-rebuild / same-rate-keep policy as the spring bank (the tank
+  // contents survive an oversample toggle). A FULL rebuild also zeroes the
+  // blend level so a re-entry into kTankBed starts fresh (the M2/M4
+  // state-clear precedent); a same-rate re-prepare keeps the running glide.
+  tankBed.prepare(sampleRate_);
+  if (!sameRateReprepare)
+    tankBedLevel = 0.0f;
 }
 
 void OceanReverb::reset() {
@@ -359,6 +484,11 @@ void OceanReverb::reset() {
   // signal state -- it rides the next setParams.
   for (auto& bl : springBed) bl.reset();
   springBedLevel = 0.0f;
+  // M5 (kTankBed): the tank is signal state like the bank -- reset() zeroes
+  // the lines AND the blend level (a re-entry into kTankBed starts fresh).
+  // tankBedTarget is a setParams cache, not signal state.
+  tankBed.reset();
+  tankBedLevel = 0.0f;
 }
 
 void OceanReverb::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -461,6 +591,14 @@ void OceanReverb::setParams(const Params& p) {
   // whole bank block at level 0 outside the mode, so modes 0-3 carry ZERO
   // bank arithmetic at a fresh engine (the hall golden gate contract).
   springBedTarget = (modeLaw_ == kSpringBed) ? kSpringBedLevel : 0.0f;
+
+  // M5 (kTankBed, dossier §6.3): the tank bed's blend target -- kTankBedLevel
+  // in the mode, 0 in every other mode (the SpringReverb tankTarget_ /
+  // M4 springBedTarget pattern). process() glides tankBedLevel toward it
+  // (~42 ms tau) and hard-skips the tank block at level 0 outside the mode,
+  // so modes 0-4 carry ZERO tank arithmetic at a fresh engine (the hall
+  // golden gate contract).
+  tankBedTarget = (modeLaw_ == kTankBed) ? kTankBedLevel : 0.0f;
 }
 
 void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
@@ -564,6 +702,19 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
   const bool bedActive = bedLaw || springBedLevel > 0.0f;
   const float bedMorphCoef = bedActive
       ? static_cast<float>(1.0 - std::exp(-1.0 / (kSpringBedGlideTauSec * sr)))
+      : 0.0f;
+
+  // M5 (kTankBed, dossier §6.3): the tank bed law's per-block selection --
+  // the M4 bedActive template. The tank runs in kTankBed OR while the
+  // mode-exit glide still has level to walk home (tankBedLevel > 0); once
+  // the glide snaps to 0 the per-sample block is skipped ENTIRELY (not even
+  // a x0.0f multiply), so modes 0-4 carry ZERO tank arithmetic at a fresh
+  // engine (tankBedLevel starts at 0.0f exactly -- the hall golden gate
+  // never sees a tank op).
+  const bool tankLaw = (modeLaw_ == kTankBed);
+  const bool tankActive = tankLaw || tankBedLevel > 0.0f;
+  const float tankMorphCoef = tankActive
+      ? static_cast<float>(1.0 - std::exp(-1.0 / (kTankBedGlideTauSec * sr)))
       : 0.0f;
 
   std::array<float, kNumLines> lineOuts;
@@ -687,6 +838,38 @@ void OceanReverb::process(juce::AudioBuffer<float>& buffer) {
         // (bedActive false -- springBedLevel == 0.0f exactly).
         springBedLevel = 0.0f;
         for (auto& bl : springBed) bl.clearSignalState();
+      }
+    }
+
+    // M5 (kTankBed, dossier §6.3): the local tank bed -- driven from the
+    // POST-trim wet sum (STEREO in, stereo out: unlike the mono-drive spring
+    // bank the tank is an image-preserving layer -- the LushTank decode
+    // keeps L on the L-fed pair and R on the R-fed pair), its output blended
+    // back into the wet sum at the gliding level. PLACEMENT/EXCLUSIVITY:
+    // post-trim/pre-gate, the same seam as the spring bank -- the tank and
+    // the gate laws NEVER co-run at full level (kTankBed vs kGated are
+    // mutually exclusive modes, and a fresh engine's gateGain is exactly
+    // 1.0f outside kGated), so the M2 gate's pre-gate-wet == hall identity
+    // chain stays valid; the tank and the bank are likewise exclusive (a
+    // mode is ONE value). OUTPUT-SIDE ONLY like the bank: the tank never
+    // feeds the FDN input, so the FDN trajectory -- and every mode 0-4
+    // render -- is bit-identical to the no-tank engine, and the tank's own
+    // loop is unconditionally stable (orthogonal Hadamard + loop gain
+    // 0.72 < 1).
+    if (tankActive) {
+      tankBedLevel += tankMorphCoef * (tankBedTarget - tankBedLevel);
+      float tkL = 0.0f, tkR = 0.0f;
+      tankBed.process(outL, outR, tkL, tkR);
+      outL += tankBedLevel * tkL;
+      outR += tankBedLevel * tkR;
+      if (!tankLaw && tankBedLevel < 1e-4f) {
+        // Mode-exit glide home (the M4 springBed snap pattern, same
+        // stick-band rationale): snap to exactly 0, clear the tank state so
+        // re-entry starts fresh (no resurrected ring), and every later
+        // sample skips the tank block (tankActive false -- tankBedLevel ==
+        // 0.0f exactly).
+        tankBedLevel = 0.0f;
+        tankBed.clearSignalState();
       }
     }
 

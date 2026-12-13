@@ -973,15 +973,16 @@ TEST(OceanReverbTest, SpringBedDensityCoefMirrorMatchesSharedLaw) {
 }
 
 TEST(OceanReverbTest, ModeClampAndNames) {
-  EXPECT_EQ(OceanReverb::kNumModes, 5);
+  EXPECT_EQ(OceanReverb::kNumModes, 6);
   EXPECT_STREQ(OceanReverb::modeName(0), "Hall");
   EXPECT_STREQ(OceanReverb::modeName(1), "Tape");
   EXPECT_STREQ(OceanReverb::modeName(2), "Gated");
   EXPECT_STREQ(OceanReverb::modeName(3), "Shimmer");
   EXPECT_STREQ(OceanReverb::modeName(4), "Spring Bed");
+  EXPECT_STREQ(OceanReverb::modeName(5), "Tank Bed");
   // Out-of-range indices clamp into the enum (the save contract: nothing
   // escapes 0..kNumModes-1).
-  EXPECT_STREQ(OceanReverb::modeName(7), "Spring Bed");
+  EXPECT_STREQ(OceanReverb::modeName(7), "Tank Bed");
   EXPECT_STREQ(OceanReverb::modeName(-3), "Hall");
 
   // The engine clamps the stored param like every other knob.
@@ -2503,6 +2504,476 @@ TEST(OceanReverbTest, SpringBedModeLiveFiniteDeterministic) {
     const float bedRms = rms(r1, 48000, 48000);
     std::cerr << "[springbed-level] early-tail rms hall=" << hallRms
               << " springBed=" << bedRms << " delta="
+              << 20.0 * std::log10(std::max(bedRms, 1e-9f) /
+                                   std::max(hallRms, 1e-9f))
+              << " dB (print-only; the M6 wrapper table owns per-mode trim)"
+              << std::endl;
+  }
+}
+
+// M5 ISOLATION CONTRACT (the M4 Modes0to3RendersBitUnaffectedBySpringBedWave
+// pattern, extended to all five pre-M5 modes): the kTankBed tank is
+// OUTPUT-SIDE ONLY (dossier §6.3 -- it never feeds the FDN input), and at a
+// fresh engine every non-tank mode hard-skips the tank (tankBedLevel starts
+// at 0.0f exactly), so modes 0-4 renders are BIT-IDENTICAL to the pre-M5
+// engine. The digests below were captured from the post-Fix-1 base
+// (b6a8be1c + 7ac9ebfe, the SpringBed density-comb fidelity fix -- mode 4's
+// rows reflect the FIXED resonant-comb bank; the pre-fix mode-4 rows are
+// deliberately NOT used) via a temporary print test with the tank engine
+// present but hard-skipped at level 0, 2026-12-12, with DspTests' exact
+// flags: FNV-1a over each channel of the 2 s gate render (runOceanGateRender)
+// at the four golden knob sets, modes 0-4. Set C is mono by construction
+// (spread 0 + bloom 0), so its L/R digests are equal.
+// NEVER re-cut these digests to make a divergence pass -- a mismatch means
+// the M5 wave changed a pre-existing mode's behavior and is wrong (the
+// tank's hard-skip must keep modes 0-4 at ZERO tank arithmetic).
+const struct OceanModeIsolationGolden kTankBedIsolationGoldens[] = {
+    {"Default", 0, 0x3123F5F6ED79F1BFull, 0x17EF76B5E3C9C926ull},
+    {"Default", 1, 0x5BCAB710B35EBA9Bull, 0x4C4E707B51B4F4FAull},
+    {"Default", 2, 0x989EAF2773F963DBull, 0x28CA997A2F7FC7C5ull},
+    {"Default", 3, 0x0F6F0081C742B476ull, 0xCCD9CA44794E1864ull},
+    {"Default", 4, 0x6822C0231C87F0C3ull, 0x663A3C2D8BC1A3BFull},
+    {"A", 0, 0x3F1158F0922F518Eull, 0xD76603EB1F2A1366ull},
+    {"A", 1, 0x0F4D9881D8BDE435ull, 0xC4348A6F1E920A7Cull},
+    {"A", 2, 0x4936026B01ACF680ull, 0x65504653B470444Eull},
+    {"A", 3, 0xD70420C713B46BD8ull, 0xF4F7EE691432E2B4ull},
+    {"A", 4, 0x1167341228DB01FFull, 0x6A45B35FB76D1264ull},
+    {"B", 0, 0x17F54E64BE7F3909ull, 0x186587475B9C1607ull},
+    {"B", 1, 0x3EFA1DB3FEC56873ull, 0xA997D7ADF8366C06ull},
+    {"B", 2, 0x4E49193653E009ADull, 0xAF3CF1981B0EFE94ull},
+    {"B", 3, 0x134631E3FB661DCEull, 0x4FEC56405FA32557ull},
+    {"B", 4, 0xCAF2ADCA95F877B8ull, 0x99AE8B8D852F7263ull},
+    {"C", 0, 0xFAC4D5DE0A8DF679ull, 0xFAC4D5DE0A8DF679ull},
+    {"C", 1, 0xE34A797535CE6D03ull, 0xE34A797535CE6D03ull},
+    {"C", 2, 0x8C4CC89C6CF02735ull, 0x8C4CC89C6CF02735ull},
+    {"C", 3, 0xF0506F29F011C684ull, 0xF0506F29F011C684ull},
+    {"C", 4, 0xAC651F0EFE20D217ull, 0xAC651F0EFE20D217ull},
+};
+
+TEST(OceanReverbTest, Modes0to4RendersBitUnaffectedByTankBedWave) {
+  for (const auto& g : kTankBedIsolationGoldens) {
+    const OceanGateParamSet* ps = nullptr;
+    for (const auto& s : kOceanGateSets)
+      if (std::strcmp(s.name, g.set) == 0)
+        ps = &s;
+    ASSERT_NE(ps, nullptr) << "unknown golden set " << g.set;
+    OceanReverb fx;
+    fx.prepare(kFs);
+    OceanReverb::Params p = oceanGateParams(*ps);
+    p.mode = g.mode;
+    fx.setParams(p);
+    juce::AudioBuffer<float> buf(2, kGateSamples);
+    runOceanGateRender(fx, buf);
+    const uint64_t dl = oceanGateFnv1a(buf.getReadPointer(0), kGateSamples);
+    const uint64_t dr = oceanGateFnv1a(buf.getReadPointer(1), kGateSamples);
+    EXPECT_EQ(dl, g.digestL)
+        << g.set << " mode " << g.mode << " L diverged from the pre-M5 render";
+    EXPECT_EQ(dr, g.digestR)
+        << g.set << " mode " << g.mode << " R diverged from the pre-M5 render";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// M5 (kTankBed) mode-law gates (dossier §6.3 + the M4 handoff: exclusive
+// mode 5, output-side-only tank, no in-engine trim -- M6 owns the per-mode
+// level table). APPEND-ONLY: every threshold below was measured on this
+// machine against the landed engine and pinned with margin; the stub value
+// (what a revert-to-hall tank would measure) is documented per gate.
+// ---------------------------------------------------------------------------
+
+// M5 gate 1 -- BED AUDIBLE UNDER THE WASH (the LushTankIsAudibleUnderSpring /
+// M4 SpringBedBankIsAudibleUnderWash analog). The tank is OUTPUT-SIDE ONLY:
+// the FDN trajectory is bit-identical to hall at equal knobs, so
+// diff = render(kTankBed) - render(kHall) IS the tank layer exactly (plus
+// the entry glide's fade-in). The bed must ring audibly under the wash: its
+// tail RMS must sit above the pinned floor relative to the wash.
+// STUB: a revert-to-hall tank measures diff == 0.0 (hard-skip) -> any
+// positive floor fails.
+TEST(OceanReverbTest, TankBedBedIsAudibleUnderWash) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 288000);
+  const std::vector<float> hallR =
+      renderGatedMode(ps, OceanReverb::kHall, in);
+  const std::vector<float> tankR =
+      renderGatedMode(ps, OceanReverb::kTankBed, in);
+  // Window [0.3 s, 1.8 s]: the entry glide (~5 tau = 210 ms) is settled and
+  // the wash is still strong (the RELATIVE bed-vs-wash ratio is the law --
+  // the deep tail decays below any absolute floor).
+  const int from = 14400, len = 72000;
+  double bedSum = 0.0, hallSum = 0.0;
+  for (int i = 0; i < len; ++i) {
+    const float d = tankR[static_cast<size_t>(from + i)] -
+                    hallR[static_cast<size_t>(from + i)];
+    bedSum += static_cast<double>(d) * d;
+    const float h = hallR[static_cast<size_t>(from + i)];
+    hallSum += static_cast<double>(h) * h;
+  }
+  const float bedRms = static_cast<float>(std::sqrt(bedSum / len));
+  const float hallRms = static_cast<float>(std::sqrt(hallSum / len));
+  const float ratioDb =
+      20.0 * std::log10(std::max(bedRms, 1e-9f) / std::max(hallRms, 1e-9f));
+  std::cerr << "[tankbed-audible] bedRms=" << bedRms << " hallRms=" << hallRms
+            << " bed/hall=" << ratioDb << " dB" << std::endl;
+  // Floor: the bed must sit within -12 dB of the wash in this window
+  // (measured -6.5 dB at the time of writing; a silent/stubbed tank measures
+  // -inf dB and fails both floors).
+  EXPECT_GT(ratioDb, -12.0)
+      << "the tank bed must be audible under the wash (stub tank measures "
+         "-inf dB)";
+  EXPECT_GT(bedRms, 1e-5f)
+      << "the bed layer must have real energy in the window (absolute floor)";
+}
+
+// M5 gate 2 -- INPUT/WET IMAGE PRESERVED (the LushTankPreservesInputImage
+// analog, ADAPTED): the strict Lush form ("R stays bit-exactly zero until
+// the Hadamard bleed") does not apply here because OceanReverb collapses
+// stereo drive to mid by house law (audit F5 -- the stereo field comes from
+// the output parity pan, not the input channels), so an L-only and an R-only
+// burst drive the tank identically. The testable law at this seam is the
+// tank's OWN decode: the bed layer must be audible on BOTH channels (the
+// 0,2/1,3 decode pair is alive, not a dead single-channel tank), balanced
+// (no channel bias -- the Lush decode is symmetric by construction), and
+// positively correlated L-vs-R (the decode does not CROSS the image).
+// STUB: a crossed/mono decode fails the balance or correlation assertion; a
+// stubbed tank fails the audibility floors.
+TEST(OceanReverbTest, TankBedPreservesWetImage) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default (bloom 0.5)
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 96000);
+  auto renderStereoMode = [&](int mode) {
+    OceanReverb d;
+    d.prepare(kFs);
+    d.setParams(gatedModeParams(ps, mode));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    std::vector<float> l, r;
+    l.reserve(in.size());
+    r.reserve(in.size());
+    for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+      const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < n; ++i) {
+        l.push_back(buf.getSample(0, i));
+        r.push_back(buf.getSample(1, i));
+      }
+    }
+    return std::make_pair(std::move(l), std::move(r));
+  };
+  const auto [hallL, hallR] = renderStereoMode(OceanReverb::kHall);
+  const auto [tankL, tankR] = renderStereoMode(OceanReverb::kTankBed);
+  // Window past the first tank lap (131 ms = 6288 samples) + the glide:
+  // [0.5 s, 1.5 s].
+  const int from = 24000, len = 48000;
+  double sumL = 0.0, sumR = 0.0, sumLR = 0.0;
+  float peakL = 0.0f, peakR = 0.0f;
+  for (int i = from; i < from + len; ++i) {
+    const auto idx = static_cast<size_t>(i);
+    const float dl = tankL[idx] - hallL[idx];
+    const float dr = tankR[idx] - hallR[idx];
+    sumL += static_cast<double>(dl) * dl;
+    sumR += static_cast<double>(dr) * dr;
+    sumLR += static_cast<double>(dl) * dr;
+    peakL = std::max(peakL, std::abs(dl));
+    peakR = std::max(peakR, std::abs(dr));
+  }
+  const float rmsL = static_cast<float>(std::sqrt(sumL / len));
+  const float rmsR = static_cast<float>(std::sqrt(sumR / len));
+  const float corr =
+      static_cast<float>(sumLR / std::sqrt(std::max(sumL, 1e-24) *
+                                           std::max(sumR, 1e-24)));
+  const float balanceDb = 20.0 * std::log10(std::max(rmsL, 1e-9f) /
+                                            std::max(rmsR, 1e-9f));
+  std::cerr << "[tankbed-image] rmsL=" << rmsL << " rmsR=" << rmsR
+            << " corr=" << corr << " balance=" << balanceDb << " dB"
+            << std::endl;
+  // (a) The decode is alive on BOTH channels.
+  EXPECT_GT(peakL, 1e-4f) << "the tank bed must be audible on L";
+  EXPECT_GT(peakR, 1e-4f) << "the tank bed must be audible on R";
+  // (b) Balanced: the Lush decode is symmetric (|L/R| within 6 dB).
+  EXPECT_LT(std::abs(balanceDb), 6.0)
+      << "the tank decode must not bias a channel (crossed decode fails)";
+  // (c) Not crossed/rotated: the bed's L and R correlate positively (the
+  // parity-panned wet drive carries the same interwoven tail on both sides).
+  EXPECT_GT(corr, 0.0f)
+      << "the tank decode must not cross the image (negative L/R correlation "
+         "fails)";
+}
+
+// M5 gate 3 -- GLIDE LAW (the LushLevelGlidesOnModeSwitch / M4
+// SpringBedGlidesOnModeEnterExit analog): the tank level morphs per-sample
+// (~42 ms tau), never steps. ENTRY: hall -> kTankBed mid-tail; the deviation
+// from the pure mode-5 render must be large during the ramp and converge as
+// the level asymptotes to kTankBedLevel. EXIT: kTankBed -> hall; after the
+// glide snaps to zero (the 1e-4 epsilon clears the float stick band) the
+// output must be BIT-IDENTICAL to the pure-hall render (convDiff == 0 -- the
+// tank block is skipped entirely and the state cleared, the M4 exit pattern).
+// STUB: a step-blend (no glide) fails the entry-ramp bound; a tank that never
+// clears fails convDiff.
+TEST(OceanReverbTest, TankBedGlidesOnModeEnterExit) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default
+  const int burstEnd = 1024;
+  const std::vector<float> in = burstThenSilence(0.9f, burstEnd, 288000);
+  const std::vector<float> hall = renderGatedMode(ps, OceanReverb::kHall, in);
+  const std::vector<float> tank =
+      renderGatedMode(ps, OceanReverb::kTankBed, in);
+
+  auto renderSwitch = [&](int switchAt, int modeAfter) {
+    OceanReverb d;
+    d.prepare(kFs);
+    d.setParams(gatedModeParams(ps, OceanReverb::kHall));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    std::vector<float> out;
+    out.reserve(in.size());
+    bool switched = false;
+    for (size_t off = 0; off < in.size(); off += static_cast<size_t>(kBlock)) {
+      const int n = static_cast<int>(std::min<size_t>(kBlock, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < n; ++i)
+        out.push_back(buf.getSample(0, i));
+      if (!switched && static_cast<int>(out.size()) >= switchAt) {
+        d.setParams(gatedModeParams(ps, modeAfter));
+        switched = true;
+      }
+    }
+    return out;
+  };
+
+  // ENTER at 81920 samples (1.7 s, mid-tail).
+  const int enterAt = 81920;
+  const std::vector<float> swEnter =
+      renderSwitch(enterAt, OceanReverb::kTankBed);
+  const float rampDiff =
+      maxAbsDiff(swEnter, tank, static_cast<size_t>(enterAt),
+                 static_cast<size_t>(enterAt) + 2400);
+  const float convEnter =
+      maxAbsDiff(swEnter, tank, static_cast<size_t>(enterAt) + 33600,
+                 swEnter.size());
+  std::cerr << "[tankbed-glide] enter rampDiff(50ms)=" << rampDiff
+            << " convDiff(after 0.7s)=" << convEnter << std::endl;
+  // Floor 1e-5: a step-blend (no glide) measures EXACTLY 0 (the output would
+  // equal the pure tank render from the first sample) and fails.
+  EXPECT_GT(rampDiff, 1e-5f)
+      << "the bed must FADE IN (a step-blend measures rampDiff exactly 0 vs "
+         "the pure bed render)";
+  EXPECT_LT(convEnter, 1e-3f)
+      << "after the entry glide the output must converge to the pure mode-5 "
+         "render (the residual is the level asymptote)";
+
+  // EXIT: after the glide snaps the output must be BIT-IDENTICAL to the
+  // pure-hall render (the tank block is skipped and the state is cleared --
+  // no resurrected ring).
+  const std::vector<float> swExit = renderSwitch(enterAt, OceanReverb::kHall);
+  const float glideExit =
+      maxAbsDiff(swExit, hall, static_cast<size_t>(enterAt),
+                 static_cast<size_t>(enterAt) + 33600);
+  const float convExit =
+      maxAbsDiff(swExit, hall, static_cast<size_t>(enterAt) + 33600,
+                 swExit.size());
+  std::cerr << "[tankbed-glide] exit glideDiff(0.7s)=" << glideExit
+            << " convDiff(after 0.7s)=" << convExit << std::endl;
+  EXPECT_LT(glideExit, 0.05f)
+      << "the glide-out must stay bounded (no chop step)";
+  EXPECT_EQ(convExit, 0.0f)
+      << "after the exit glide snaps the output must be BIT-IDENTICAL to the "
+         "pure-hall render (a residual ring fails here)";
+}
+
+// M5 gate 4 -- PAIRWISE DISTINCTNESS (the mode-axis law, extended to mode 5
+// vs EVERY pre-existing mode, the hall + the four earlier modes): at
+// identical knobs the kTankBed render must differ from each of modes 0-4 by
+// a measurable max-diff. STUB: a revert-to-hall tank measures maxDiff 0.0 vs
+// hall (the hall column catches it).
+TEST(OceanReverbTest, TankBedModeIsDistinctFromEveryMode) {
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 192000);
+  for (const OceanGateParamSet& ps : kOceanGateSets) {
+    const std::vector<float> tankR =
+        renderGatedMode(ps, OceanReverb::kTankBed, in);
+    for (int m = 0; m < 5; ++m) {
+      const std::vector<float> other = renderGatedMode(ps, m, in);
+      double maxDiff = maxAbsDiff(tankR, other, 0, other.size());
+      std::cerr << "[tankbed-distinct] set=" << ps.name << " vs mode " << m
+                << " maxDiff=" << maxDiff << std::endl;
+      EXPECT_GT(maxDiff, 1e-4) << "set " << ps.name << ": kTankBed must "
+                                  "differ from mode " << m;
+    }
+  }
+}
+
+// M5 gate 5 -- NaN RECOVERY THROUGH THE TANK (the LushFiniteUnderNaNInput /
+// M4 SpringBedPoisonRecoveryRingsFreshBurst analog): a non-finite host
+// sample must not latch through the tank's feedback loop (the tank-entry
+// finite gate + clearSignalState are the F1 law applied to the tank); a
+// fresh burst after the poison must ring through the bed audibly. STUB: a
+// tank without the finite gate latches NaN and the all-finite check fails.
+TEST(OceanReverbTest, TankBedPoisonRecoveryRingsFreshBurst) {
+  OceanReverb d;
+  d.prepare(kFs);
+  OceanReverb::Params p;
+  p.mode = OceanReverb::kTankBed;
+  d.setParams(p);
+  const int n = 48000 * 2;
+  std::vector<float> in(static_cast<size_t>(n), 0.0f);
+  OceanGateLcg lcg;
+  for (int i = 0; i < 1024; ++i)
+    in[static_cast<size_t>(i)] = 0.5f * lcg.next();
+  // Poison AFTER the wash + bed drive have arrived (the tank is driven from
+  // the wet sum -- its first arrival tracks the FDN's ~2077-sample first wet
+  // plus the entry glide).
+  in[8000] = std::numeric_limits<float>::quiet_NaN();
+  in[8500] = std::numeric_limits<float>::infinity();
+  // Fresh live burst strictly after the poison.
+  for (int i = 10240; i < 15040; ++i)
+    in[static_cast<size_t>(i)] = 0.6f * lcg.next();
+  const std::vector<float> out = render(d, in);
+  for (float s : out)
+    EXPECT_TRUE(std::isfinite(s));
+  // Scenario sanity: the wash+bed ring BEFORE the poison.
+  float prePoison = 0.0f;
+  for (int i = 9000; i < 10500; ++i)
+    prePoison = std::max(prePoison, std::abs(out[static_cast<size_t>(i)]));
+  EXPECT_GT(prePoison, 1e-3f)
+      << "scenario sanity: the wash+bed must ring pre-poison";
+  // STRICTLY post-poison, post-fresh-burst window: a latched tank reads ~0.
+  EXPECT_GT(peak(out, 16000), 1e-3f)
+      << "the tank must RECOVER after poison: the fresh burst must be "
+         "audible strictly post-poison (a latched ring fails here)";
+}
+
+// M5 gate 6 -- LIVENESS / BOUNDEDNESS / DECAY / DETERMINISM / RESET at mode 5
+// (the M4 SpringBedModeLiveFiniteDeterministic pattern): mode-5 renders are
+// bit-identical across fresh engines (the tank law is closed-form -- no
+// Random stream), the wash+bed is audible, the engine stays finite and
+// BOUNDED and its tail DECAYS at the loop-cap worst case (the tank is
+// OUTPUT-SIDE ONLY -- the FDN's kMaxLoopGain cap law is untouched by
+// construction, and the tank's own loop is bounded by the orthogonal
+// Hadamard + loop gain 0.72 < 1), reset() zeroes the tank state, and the
+// LEVELS ARE PRINT-ONLY (no in-engine trim: the house multi-mode rule puts
+// the per-mode trim table in the M6 wrapper, StudioCompLevelTest template).
+TEST(OceanReverbTest, TankBedModeLiveFiniteDeterministic) {
+  const OceanGateParamSet ps = kOceanGateSets[0];  // Default
+  const std::vector<float> in = burstThenSilence(0.9f, 1024, 192000);
+  const std::vector<float> r1 =
+      renderGatedMode(ps, OceanReverb::kTankBed, in);
+  const std::vector<float> r2 =
+      renderGatedMode(ps, OceanReverb::kTankBed, in);
+  EXPECT_EQ(r1, r2) << "mode-5 renders must be bit-identical across fresh "
+                       "engines (closed-form tank law)";
+  EXPECT_GT(peak(r1, 48000), 1e-3f) << "the wash+bed must be audible";
+
+  // Worst case at the loop cap: size=1, feedback=1 (capped 0.9995), damping
+  // =0. The tank's line lengths and loop gain are FIXED constants (not
+  // dial-driven), so the tank's contribution is config-invariant; the FDN
+  // side rides the kMaxLoopGain cap as always. 10 s render: finite +
+  // bounded for the TOTAL output (the M4 springbed-worstcase template).
+  // The tank's energy-growth discipline (docs/agents/dsp-invariants.md) is
+  // asserted on the TANK LAYER: diff = tankRender - hallRender is the bed
+  // exactly (the FDN trajectory is bit-identical at equal knobs). A
+  // free-decay assertion is NOT possible here: the tank is DRIVEN by the wet
+  // sum, and at feedback=1.0 the FDN's 0.9995 cap tail keeps feeding the
+  // tank for the whole 10 s window -- the bed layer tracks that slow tail
+  // (measured -5.3 dB over [1,2] s -> [5,6] s), not the tank's own ~16 dB/s
+  // loop decay. The growth guard is what this config can prove: the bed
+  // layer's late rms must stay BELOW its early rms (a loop gain 0.72 < 1
+  // with the energy-preserving orthogonal Hadamard cannot amplify its
+  // drive); the loop-gain law itself is pinned by the engine constants.
+  {
+    auto renderWorst = [](int mode) {
+      OceanReverb d;
+      d.prepare(kFs);
+      OceanReverb::Params wp;
+      wp.mode = mode;
+      wp.size = 1.0;
+      wp.feedback = 1.0;
+      wp.damping = 0.0;
+      d.setParams(wp);
+      const int n = 48000 * 10;
+      std::vector<float> hot(static_cast<size_t>(n), 0.0f);
+      OceanGateLcg lcg;
+      for (int i = 0; i < 4096; ++i)
+        hot[static_cast<size_t>(i)] = 0.9f * lcg.next();
+      return render(d, hot);
+    };
+    const std::vector<float> out = renderWorst(OceanReverb::kTankBed);
+    const std::vector<float> hallOut = renderWorst(OceanReverb::kHall);
+    float pk = 0.0f;
+    for (float s : out) {
+      EXPECT_TRUE(std::isfinite(s));
+      pk = std::max(pk, std::abs(s));
+    }
+    double bedEarly = 0.0, bedLate = 0.0;
+    for (int i = 48000; i < 96000; ++i) {
+      const auto idx = static_cast<size_t>(i);
+      const float dd = out[idx] - hallOut[idx];
+      bedEarly += static_cast<double>(dd) * dd;
+    }
+    for (int i = 240000; i < 288000; ++i) {
+      const auto idx = static_cast<size_t>(i);
+      const float dd = out[idx] - hallOut[idx];
+      bedLate += static_cast<double>(dd) * dd;
+    }
+    const float bedEarlyRms =
+        static_cast<float>(std::sqrt(bedEarly / 48000.0));
+    const float bedLateRms =
+        static_cast<float>(std::sqrt(bedLate / 48000.0));
+    std::cerr << "[tankbed-worstcase] 10 s peak=" << pk
+              << " bedEarlyRms=" << bedEarlyRms
+              << " bedLateRms=" << bedLateRms << std::endl;
+    EXPECT_LT(pk, 100.0f)
+        << "the output-side tank must stay bounded at the loop-cap worst case";
+    EXPECT_LT(bedLateRms, bedEarlyRms)
+        << "the TANK LAYER must not GROW (energy growth fails the loop-gain "
+           "law; measured -5.3 dB late-vs-early -- the residual decay is the "
+           "FDN cap tail that drives the tank, not the tank's free decay)";
+  }
+
+  // reset() zeroes the tank: after a ring + reset, a silence render must be
+  // bit-exactly zero (every state register -- FDN lines, tank lines, blend
+  // level -- cleared; zero input x zero state = zero output).
+  {
+    OceanReverb d;
+    d.prepare(kFs);
+    d.setParams(gatedModeParams(ps, OceanReverb::kTankBed));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    OceanGateLcg lcg;
+    for (int b = 0; b < 4; ++b) {  // 1 s of drive
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const float s = 0.5f * lcg.next();
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+    }
+    d.reset();
+    buf.clear();  // silence
+    d.process(buf);
+    float pk = 0.0f;
+    for (int c = 0; c < 2; ++c)
+      for (int i = 0; i < kBlock; ++i)
+        pk = std::max(pk, std::abs(buf.getSample(c, i)));
+    std::cerr << "[tankbed-reset] post-reset silence peak=" << pk << std::endl;
+    EXPECT_EQ(pk, 0.0f)
+        << "reset() must zero the tank state (a surviving ring fails here)";
+  }
+
+  // LEVEL DISCIPLINE: print-only (M6 owns the per-mode trim table).
+  {
+    const std::vector<float> hallR =
+        renderGatedMode(ps, OceanReverb::kHall, in);
+    const float hallRms = rms(hallR, 48000, 48000);
+    const float bedRms = rms(r1, 48000, 48000);
+    std::cerr << "[tankbed-level] early-tail rms hall=" << hallRms
+              << " tankBed=" << bedRms << " delta="
               << 20.0 * std::log10(std::max(bedRms, 1e-9f) /
                                    std::max(hallRms, 1e-9f))
               << " dB (print-only; the M6 wrapper table owns per-mode trim)"

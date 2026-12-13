@@ -5623,8 +5623,9 @@ struct GalleryViewTests : juce::UnitTest {
       // The M0 mode axis: a fresh block sits at mode 0 (kHall), so the mode
       // line reads the MODE NAME ("Hall"), its tooltip truthfully promises the
       // mode menu (openModeMenu now finds an oceanReverb modeTable entry),
-      // the menu carries the five mode rows (M4 widened the axis with the
-      // kSpringBed hybrid), and picking one re-labels the line. The preset
+      // the menu carries the six mode rows (M4 widened the axis with the
+      // kSpringBed hybrid, M5 with the kTankBed hybrid), and picking one
+      // re-labels the line. The preset
       // bar must stay visible (it carries the 5 factory ocean characters,
       // all pinned to mode 0 until M6 re-cuts them one-per-mode).
       LiveScenario live(*this, "node-main");
@@ -5668,8 +5669,8 @@ struct GalleryViewTests : juce::UnitTest {
       expect(modeB->getButtonText() == "Hall",
              "a fresh oceanReverb block must read mode 0 (Hall), got: "
                  + modeB->getButtonText());
-      // The menu opens with the five mode rows (the modeTable entry M0 added,
-      // widened to five by M4's kSpringBed).
+      // The menu opens with the six mode rows (the modeTable entry M0 added,
+      // widened to five by M4's kSpringBed and to six by M5's kTankBed).
       live.mouse().click(live.centre(*modeB));
       const auto findMenu = [&] {
         return first(live.root(), [](juce::Component& c) { return isPopover(c); });
@@ -5689,11 +5690,11 @@ struct GalleryViewTests : juce::UnitTest {
           if (row->getButtonText() == "Shimmer") shimmer = row;
         }
       expect(rowCount == OceanReverb::kNumModes,
-             "the ocean mode menu must carry the five mode rows, got "
+             "the ocean mode menu must carry the six mode rows, got "
                  + juce::String(rowCount) + " [" + joined + "]");
-      expect(joined == juce::String("Hall /Tape /Gated /Shimmer /Spring Bed"),
+      expect(joined == juce::String("Hall /Tape /Gated /Shimmer /Spring Bed /Tank Bed"),
              "the ocean mode rows must read Hall/Tape/Gated/Shimmer/Spring "
-             "Bed, got: " + joined);
+             "Bed/Tank Bed, got: " + joined);
       // Picking "Shimmer" re-labels the mode line (the menu's onSelect writes
       // oceanReverbMode; refreshModeLine re-reads it). The strip's mode button
       // is a persistent member, so modeB stays valid across the refresh.
