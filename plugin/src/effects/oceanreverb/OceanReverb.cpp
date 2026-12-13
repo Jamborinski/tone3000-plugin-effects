@@ -351,8 +351,9 @@ constexpr float kSpringBedLoopFb = 0.5f;
 // increment rounds below ulp before the target is reachable; the snap step is
 // <= 1e-4 * bed level -- click-free). Character-fix wave commit 3: 0.35 ->
 // 0.28 (the bed gets its density from dispersion, not level -- the residual
-// outlived the wash at the old level; the M6a trim re-pin for mode 4 is
-// PROVISIONAL pending commit 4's sustained-level pass).
+// outlived the wash at the old level; the M6a trim re-pin for mode 4 is now
+// FINAL -- commit 4's authoritative pass (258c840b) confirmed every entry
+// to 0.01 dB, spring -2.90; ChainBlock.h + ModeTrimTablePinned).
 constexpr float kSpringBedLevel = 0.28f;
 constexpr double kSpringBedGlideTauSec = 0.042;
 // Character-fix wave commit 3: the spring-bed LOOP TILT -- one-pole LP ~3 kHz
@@ -421,8 +422,9 @@ constexpr double kTankBedOutTrim = 0.5;
 // audibility window: -10.98 -> -11.87 against the -12 floor): 0.52 restores
 // ~0.34 dB of margin; the ripple gate is level-invariant (the residual
 // scales uniformly -> the P95-P5 deviation spread is unchanged, measured
-// 14.71 both sides). The M6a trim re-pin for mode 5 is PROVISIONAL pending
-// commit 4's sustained-level pass.
+// 14.71 both sides). The M6a trim re-pin for mode 5 is now FINAL --
+// commit 4's authoritative pass (258c840b) confirmed every entry to
+// 0.01 dB, tank +0.03; ChainBlock.h + ModeTrimTablePinned.
 constexpr float kTankBedLevel = 0.52f;
 constexpr double kTankBedGlideTauSec = 0.042;
 // Character-fix wave commit 3 GATE-LAW ADJUSTMENT (supervisor-approved
