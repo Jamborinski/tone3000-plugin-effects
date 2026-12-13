@@ -1,28 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:426b16f6a22b14640ae35f6c3b2bdcf225dc20964740968dba56e239091d8ded",
+  "pageVersion": "sha256:17786997a614a0803099045efdf7a1c5480e8067a97532b19ce4088857fe1889",
   "claims": [
-    {
-      "id": "claim_db029890e38c4c518dca7a6c3f1574e1",
-      "statement": "RackDelay: 3 taps (T1/T2/T3), an 18-knob 2×9 strip layout plus a 6-button mode line (24k/Vint/T1/T2/T3/2x); defaults Time 2 = 513 ms under the base law lround(10+1490·p) (RackDelay.h:73 comment, delayMs2_ = 513 at :158) with T1 270/T2 513/T3 743 ms, Fb 30%, Depth 5%; 44 TESTs in test/src/rack_delay_tests.cpp, all RackDelayTest — after the 2026-12-12 wave-3 suite split the TapeEcho family moved to test/src/tape_echo_tests.cpp and the JuneChorus families to test/src/junechorus_tests.cpp (24 TESTs there).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:e6c2819f8926930c6861ef7dc0d7b8fa5c32331bda4cbc65508ddb4247d9ec91"
-        },
-        {
-          "resource": "repo://test/src/rack_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:2c26f4506fb225fe0258a8a914355a6fe630f59a33b73fe2dbfa2b0796125aaf"
-        }
-      ]
-    },
     {
       "id": "claim_2fd5f068807c4be5be7f71a141274386",
       "statement": "Stereo Offset (Width) uses the w=2·width law shared with Studio Delay (0 = mono, 0.5 = unity, 1 = extended); vintage-first Vint latch lit at boot; 24k mode writes the inverted complement (writeInv), pinned by VintOffClickLandsHiFiSetWithKnobCoherence (knob coherence).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:e6c2819f8926930c6861ef7dc0d7b8fa5c32331bda4cbc65508ddb4247d9ec91"
+          "version": "repo-file-v1:sha256:42b17469b37a4feaf54a9dfbbc5f1346dae6194d5d43a63a96614bb0dfe31bf3"
         }
       ]
     },
@@ -36,13 +22,89 @@
         },
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:e6c2819f8926930c6861ef7dc0d7b8fa5c32331bda4cbc65508ddb4247d9ec91"
+          "version": "repo-file-v1:sha256:42b17469b37a4feaf54a9dfbbc5f1346dae6194d5d43a63a96614bb0dfe31bf3"
+        }
+      ]
+    },
+    {
+      "id": "claim_a63fb5fdaf9048ee84534e317ea90b33",
+      "statement": "RackDelay::Mode (RackDelay.h:48-59) is the append-only save contract with kNumModes = 9: enum order equals persisted order and values are never renumbered; the display-only Crunch-to-Grit rename touched only the modeName() table (RackDelay.h:60-67) — the kCrunch identifier and index 8 are unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h#L48-L67",
+          "version": "repo-lines-v1:sha256:3a507fd886151abb9ca572b4f6bb05902bb325cd258af5b9116b2ef75d4db5f0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5YmMxZmU1NGM4YTQ5ZDViMDE1NGE2OGQ4ZmNjNGVjOWYxNzA1N2NiZTQxMDAyZDg5ZDZlYTQ3MGNlNmJlMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhMGY0YWQ0NmIyYmJjMDExODFmNTNkYThmY2YwMDA2MTc0ZTQyYTM5NTIwNzY2NDBlZWY5Njc5MzdkMzZjZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY3OThjZWZkODYzMDdlMWE2MmZjNDViOTJkM2YxZWRkMDU0MWY5NDQ5YjIyMDIzY2I4MmM2ZmE2MTJlZDU3M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ5NzZmOTk2YzQ0YWMyNTQ0YjcxYTZkNDNlZjA1Yjg4NDIzZTg2MTM4MDM2MTVhMDdhYjA4YjkyM2ZkOTNhZjkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c17d7a8fdfca4c5cb12486465a2f7062",
+      "statement": "Inactive-mode stages are hard-skipped (skipped exactly, never multiplied by zero) so kStandard renders the pre-mode-wave chain bit-identically; pinned by the golden digest 0x59C46B7D (test/src/rack_delay_tests.cpp:2274, StandardGoldenDigestPinned at :2360), per-mode isolation (:2392-2410), and PingPongOffStandardIsGoldenDigest (:2483).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
+          "version": "repo-file-v1:sha256:dfd819b6620e4e340e5967ea52b6c00af5d1411964ddc1c9208b5d02a799c59b"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp#L2274-L2491",
+          "version": "repo-lines-v1:sha256:6da086ac72963a2ad8b6e7a7ac368fde7d2e7c1738ad144702855737c63dd0f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjE4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmYzU3YWZhMTBmY2QxYjhkNjUzNzcxYTgxNWYzNzhkY2E5YzlmZTg4YzQwNjY2ZWU5YmVjMmY1N2ZmMmM0OTU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2OTE2NDNhOTJhZTY1Njk1NDE3YWY1NGY1NjM0M2QyZWNiYzBhMGE1MWNlMmI5M2FhYjY0MzgxNDFiOTAyNzBlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmNGYzNmEzZDMxYjhmN2U3NmQ0YzljN2M4ZjY4Mjg5YTc4NWY3OGNmMmRkMTNjNTQxZjg3Y2NjOWVmOGFkNzkyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNzQxZmM5NDg4YjllMGY2OWFiMTExODE3MDljNmFhNjBhN2I3ZWE2YjNkZDA2OWZlMGQ0NjYwNjNhZmJkN2EzIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c61e3a1775c4b2b8ac43e1177c095df",
+      "statement": "kModeEntersVintage (RackDelay.h:80-90) seeds vintage for Standard/Tape/BBD/Grit and hi-fi for Smooth/Drift/Doubler/FET/Opto; seeds fire only on the live mode-change edge via the lastMode_ latch (RackDelay.cpp:63-91) and the restore funnel pre-syncs the latch (RackDelay.cpp:30) so saved-state loads never fire an entry preset.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h#L80-L90",
+          "version": "repo-lines-v1:sha256:4c9b5ea63dc753d65a6abe8ba019b4b9ff9b72426fbb473ed74cad532ffa23ef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczNDMxZWUzMjI2NDcxMDNlMWE0OTkwNzkzNzhhOGJjZDI3N2IzZWZlNTE2NjEyZjczYzczM2Q1MGU5NTBiMmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1N2QyOWMzYWQyY2IwZjAxNDY4ZTAxNDk4OGEyYjJkODY3ZTM2N2E0YmFkYzhiZjQwYzUwMzkwMmJmMTdhYjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkMjc1Y2FiMmJmYzI3ZTZhZGJlYmJmYjI0MzQxY2IxNGRhYTlmZmVjZjQ2ZTc1OGI2MzUzZTdiNzAxOTNhZGQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/RackDelay.cpp#L30-L91",
+          "version": "repo-lines-v1:sha256:715185df83e074366d117384311ac7edf29542521b569bd12c10d8fad89cfde6:eyJzZWxlY3RlZExpbmVDb3VudCI6NjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlkMzhhNWM3Y2ZiN2Q2MDM3ODM3NTMyM2FkYjAyMmNhMTYzNzE4MmYxYTBmY2FlOTBjYjAyZmIxNDA5ZDZjYzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3NWEwYTQ2NjE1ZWVmZGZlYzAzMTY2ZWM1NWIyOTgxMGI0NTU2M2FkZTA0MzVlYmNmMDYzOGQxMWVlNmJkYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOGI4M2I0NWI0NzRlYWMwZjU3NDU3ZWY4OTg2NmE2NWI5ZDk5ZDYxYTNhZTkxMzQ1YTFlODdiZTBkZDVkZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1YWI1YTZmNzVkNTQ4ZTUwYzRmYWI4MDQ3ODcwOGQ4YjI0NDE2ZTJmNGI4NjhhMzNlMjYxMWE5MjU5YmE1N2MifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c3e01a5a2cd24d5899d32ff81bf14769",
+      "statement": "rackDelayPingPong is a 0/1 parameter (not a mode): stereo flips the summed taps' L/R sides on ring wrap (WetDelayBuffer.cpp:191-209), mono alternates repeat polarity (WetDelayBuffer.cpp:339-345), toggling is crossfaded click-free (kPp constants, WetDelayBuffer.h:340), and PP-on replaces the static crosstalk law including Drift's 10%.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h#L197-L204",
+          "version": "repo-lines-v1:sha256:96ce08b4a461947fdff0f9ecfe82e194b301c3863e8e1ad5608748b5704a3a0b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFmNmY2YmYyMTJhNmEwZTJkNTZkNGU0ZTU1YmU3YWUwYTRmYmZiNzZjNmYyMGUwNmI4ODcyZTY5ZDkxYTkyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2QyZTVkZTUxMjUzYmUzZjMwYThlYWI4ZDUyMjI4ZTQxYjNkN2E3YTJjZTkzMThiNjAyZTRmOGZlOWY2YzYyNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJmYzFlOWI4YjU3MWRjZTE2ZjUxMTk4ZTQ5MzIyYWU2MDQyODlkYmQwZTc3Y2Q2YzFhNjBmZDJkZDU3Njk0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQzNWI0ZGUyZTljNWY1NTBkNDBlZjBiN2RlNWJlMTY0NDFjZjlhZDM5MjliYjYyMGI5Y2E1NzI4YTI5YmY5MyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp#L191-L345",
+          "version": "repo-lines-v1:sha256:94cc01aa935312c27dac25aa3b5ce78fcfda79d7fd3c5817ab332d2467e40004:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNTNkOWYxNTY3NmQ1ZjI2NWQ1ZmJmNzAxM2FkMzEzNGViYWY5MTllM2JkOWI2NzM3OWQ0MjBkYjA1MmM4MTBkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlZDBkMjNkYmIwZTZjODNhZjdkYmM1MDdiOWEzYTk4NjE3ZDc5ZGNmNzAwZDhlMzcyNDNjNTI3OTBjMmRiZDEwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjZDJmYTEyZDlhZTcwYjc4OGIyZmJiODU0NTAzYmMzZDQyM2I0YjdhMTdiMGNmZTZiNGNmYTBjYzk1OWY4MmE0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNjhmOWU0YTk4NTI4YjM4ODVhZDVjYzk1ZWU5NmYwYWZkMGJiOWI5ZjA0Y2QyMDRjYTE0MTEyZDAyOTlhOGU5In0"
+        }
+      ]
+    },
+    {
+      "id": "claim_5347537d8cb04cc59f6153ebc5ddb5a0",
+      "statement": "Rack Delay per-mode level parity is wrapper-side: ChainBlock kRackDelayModeTrimDb (ChainBlock.h:1280) is applied through a smoothed gain (ChainBlock.h:1313), keeping engine renders digest-pinned while the chain trims per-mode level.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1280-L1313",
+          "version": "repo-lines-v1:sha256:1a448d0dcd0b1a432b9e4e2e9297facc1f613953adc81a343ad019b88ee0fbeb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliMmQ5YTVlZDkxZmU2NGUwMjE5YTk3YTY1Yjc2ZTgyZjAwYTlhYTAyMGI4ZDIxMjllODdiOGY4Y2E1OGY0NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1YzY5Nzg3NmFiNmZlNDc5OTNiNzFiN2I0YjEwYWU5NWJjNjY2N2Y4MzdmNGU2NmEyYmYwZmI3YzliM2Y4NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhNThhMGE0NmMyMTczZGYzZDY1OGI5ZDQ4ZWZhM2MyOGQ3OGI0MTVmMjllMmRkYTJhNGQwMzhhMDNiODE5OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3YjAxMDg2M2FlZTQ4OTRjZjNhNGY3N2VmOTA2ZDMzMzAxNzI0OGZkZDZhODkwMzMyNzA0MTY1ZWE5N2ViNzkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3705cbfcf618472b932f2c7ec810ec21",
+      "statement": "Rack Delay UI: 7-button mode line 24k/Vint/T1/T2/T3/2x/PP plus the mode-cycle control (display-only categories Normal/Modulated/Comp); 77 TESTs in test/src/rack_delay_tests.cpp cover golden digest, isolation, pairwise distinctness, bounded/finite, PP click-free, and the clamp+name table (kNumModes==9 pin at :2469); the default Time2=513 ms base law is unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:ed841950655b0fbad2e62ace8f7aa462bacbb58b07a32aaf0fa44236c4143d50"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp#L2469-L2469",
+          "version": "repo-lines-v1:sha256:e9e882318fd769a5b9a9e9b367bf0413feeaf9cf3b9831876e76669681e03b3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTllODgyMzE4ZmQ3NjlhNWI5YTllOWIzNjdiZjA0MTNmZWVhZjljZjNiOTgzMTg3NmU3NjY2OTY4MWUwM2IzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTllODgyMzE4ZmQ3NjlhNWI5YTllOWIzNjdiZjA0MTNmZWVhZjljZjNiOTgzMTg3NmU3NjY2OTY4MWUwM2IzZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTA5Y2MxYTVjZWEyYWUzMjUxMTI3YjY2MTZkNGRjZjFmMWIwY2Q3ZTcwMTAyZDQ2MjdiMTgwOGQ3NzY2MWVjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2M3MzZmZjczOThkZGUzMGQ3YjZhZGJmMmNlZDUxOGFlMjE3OThiNGJlYzExZTUzNTFmZjI4ZmY0MDIzY2Q1ZCJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-13T22:54:12.982Z"
   }
 }
