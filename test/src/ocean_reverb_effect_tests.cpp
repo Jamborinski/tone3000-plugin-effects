@@ -982,11 +982,14 @@ TEST(OceanReverbTest, ModeClampAndNames) {
   EXPECT_STREQ(OceanReverb::modeName(1), "Tape");
   EXPECT_STREQ(OceanReverb::modeName(2), "Gated");
   EXPECT_STREQ(OceanReverb::modeName(3), "Shimmer");
-  EXPECT_STREQ(OceanReverb::modeName(4), "Spring Bed");
-  EXPECT_STREQ(OceanReverb::modeName(5), "Tank Bed");
+  // The mode-4/5 DISPLAY rename (spec spc-1797180294690-80628): the product
+  // names are Surf/Swell; the enum identifiers and the 4/5 indices never move
+  // (pinned by ModeDisplayRenameIsDisplayOnly below).
+  EXPECT_STREQ(OceanReverb::modeName(4), "Surf");
+  EXPECT_STREQ(OceanReverb::modeName(5), "Swell");
   // Out-of-range indices clamp into the enum (the save contract: nothing
   // escapes 0..kNumModes-1).
-  EXPECT_STREQ(OceanReverb::modeName(7), "Tank Bed");
+  EXPECT_STREQ(OceanReverb::modeName(7), "Swell");
   EXPECT_STREQ(OceanReverb::modeName(-3), "Hall");
 
   // The engine clamps the stored param like every other knob.
@@ -1002,6 +1005,26 @@ TEST(OceanReverbTest, ModeClampAndNames) {
   EXPECT_DOUBLE_EQ(d.params().mode, 0);
   // The default (NSDMI) is the save-contract mode 0 (kHall).
   EXPECT_DOUBLE_EQ(OceanReverb::Params{}.mode, 0);
+}
+
+// The mode-4/5 display rename (spec spc-1797180294690-80628, user-confirmed)
+// is DISPLAY-ONLY and regression-proof: the product strings are "Surf"/"Swell"
+// while the enum identifiers kSpringBed/kTankBed keep their 4/5 indices --
+// the persisted mode number, the saved projects and the factory presets
+// (Spring Tide / Harbor Room) all bind by INDEX, never by the display string.
+// A rename that touched the enums or renumbered them fails here.
+TEST(OceanReverbTest, ModeDisplayRenameIsDisplayOnly) {
+  EXPECT_STREQ(OceanReverb::modeName(4), "Surf");
+  EXPECT_STREQ(OceanReverb::modeName(5), "Swell");
+  static_assert(static_cast<int>(OceanReverb::kSpringBed) == 4,
+                "kSpringBed must stay index 4 (the persistence contract)");
+  static_assert(static_cast<int>(OceanReverb::kTankBed) == 5,
+                "kTankBed must stay index 5 (the persistence contract)");
+  EXPECT_EQ(static_cast<int>(OceanReverb::kSpringBed), 4);
+  EXPECT_EQ(static_cast<int>(OceanReverb::kTankBed), 5);
+  // The old display strings are gone (one spelling per concept).
+  EXPECT_STRNE(OceanReverb::modeName(4), "Spring Bed");
+  EXPECT_STRNE(OceanReverb::modeName(5), "Tank Bed");
 }
 
 // ---------------------------------------------------------------------------
@@ -3714,10 +3737,15 @@ TEST(OceanReverbTest, ModesLevelParityAfterTrim) {
   // within +/-0.5 dB of hall's. The trim table is the measured -(delta) of
   // this exact protocol (house sine+pluck reference; the wave prints used a
   // burst+windowed protocol and do NOT transfer -- see the ChainBlock.h
-  // provenance note); kGated stays inside the band with trim 0 BY DESIGN:
-  // the continuous program holds its gate open (the wash stays above the G1
-  // -30.5 dBFS threshold and the 0.25 s hold bridges the pluck gaps), so its
-  // ungated wash IS hall's wash (the M2 identity chain).
+  // provenance note). The table is the FINAL AUTHORITATIVE commit-4 pin:
+  // re-measured with the trim zeroed at the wave head (raw RMS: hall -10.98,
+  // tape -13.66, gated -10.98, shimmer -11.72, spring -8.08, tank -11.01
+  // dBFS -- deltas -2.68 / -0.00 / -0.74 / +2.90 / -0.03 confirmed to
+  // 0.01 dB). kGated stays inside the band with trim 0 BY DESIGN: the
+  // continuous program holds its gate open (the wash stays above the G1
+  // -30.5 dBFS threshold and the 0.25 s hold bridges the pluck gaps --
+  // measured continuous delta -0.0001 dB), so its ungated wash IS hall's
+  // wash (the M2 identity chain).
   for (int mode = 0; mode < OceanReverb::kNumModes; ++mode) {
     const char* name = rows[static_cast<size_t>(mode)].name;
     EXPECT_TRUE(std::isfinite(rows[static_cast<size_t>(mode)].level.rmsDb))
@@ -3739,10 +3767,10 @@ TEST(OceanReverbTest, ModeTrimGlideIsClickFree) {
   // Gate (b): a mode switch WITH a trim change must be click-free (the
   // derivative law, the gated-edge pattern). Constant 0.5 signal through
   // the REAL trim path (ChainBlock::processOceanModeTrim) with the mode
-  // flipped hall -> spring bed at ~1 s: every output derivative must come
-  // from the 50 ms gain ramp, never a step. The pair is deliberately the
-  // table's largest |delta trim| (spring bed -2.72 dB vs hall 0.0 dB), so
-  // a hard step cannot hide under the threshold (see the arithmetic below).
+  // flipped hall -> surf (kSpringBed) at ~1 s: every output derivative must
+  // come from the 50 ms gain ramp, never a step. The pair is deliberately the
+  // table's largest |delta trim| (surf -2.90 dB vs hall 0.0 dB), so a hard
+  // step cannot hide under the threshold (see the arithmetic below).
   ChainBlock blk(std::string("ocean"), ChainBlockType::EFFECT);
   blk.oceanReverbMode = OceanReverb::kHall;
   blk.oceanModeTrimGain.reset(kFs, ChainBlock::kOceanTrimTauSec);
@@ -3776,19 +3804,20 @@ TEST(OceanReverbTest, ModeTrimGlideIsClickFree) {
     }
   }
 
-  // Discrimination arithmetic (shipped table): hall gain 1.0 -> spring-bed
-  // gain 10^(-2.72/20) ~= 0.7311. A hard step would spike
-  // 0.5 * |1 - 0.7311| ~= 0.134 at the switch sample -- 13x OVER the 1e-2
-  // threshold, so the gate catches a step (measured: 0.13443). The 50 ms
-  // ramp (this JUCE's LinearSmoothedValue counts down a fixed 2400 samples
-  // regardless of distance) spreads the same change to an ideal slope of
-  // ~5.6e-5 per sample; the measured worst derivative is 8.99e-5 -- the
-  // ramp's final snap-to-target sample, where float32 accumulation drift
-  // (~6.8e-5 of gain) is absorbed in one step -- still ~111x UNDER the
-  // threshold. (The pre-fix hall -> tank-bed pair was non-discriminating:
-  // the shipped tank trim is -0.05 dB, so a step spikes only
-  // 0.5 * 0.0057 ~= 0.0029 -- under the threshold, and the gate passed
-  // identically for a step and a glide.)
+  // Discrimination arithmetic (FINAL shipped table, commit-4 re-pin): hall
+  // gain 1.0 -> surf gain 10^(-2.90/20) ~= 0.7161. A hard step would spike
+  // 0.5 * |1 - 0.7161| ~= 0.142 at the switch sample -- 14x OVER the 1e-2
+  // threshold, so the gate catches a step. The 50 ms ramp (this JUCE's
+  // LinearSmoothedValue counts down a fixed 2400 samples regardless of
+  // distance) spreads the same change to an ideal slope of ~5.8e-5 per
+  // sample; the measured worst derivative is 8.07e-5 (commit-4 re-measure)
+  // -- the ramp's final snap-to-target sample, where float32 accumulation
+  // drift is absorbed in one step -- still ~124x UNDER the threshold. (The
+  // pre-fix hall -> tank-bed pair was non-discriminating: the then-shipped
+  // tank trim is -0.05 dB, so a step spikes only 0.5 * 0.0057 ~= 0.0029 --
+  // under the threshold, and the gate passed identically for a step and a
+  // glide; the FINAL table's +0.03 dB tank entry keeps that pair out of the
+  // discriminating role by design -- the spring pair is the carrier.)
   EXPECT_LT(maxDeriv, 1e-2)
       << "the trim glide must be click-free; a mode switch stepped the gain";
   // Convergence: after the ramp the output is the constant spring-bed trim.
@@ -3802,18 +3831,16 @@ TEST(OceanReverbTest, ModeTrimTablePinned) {
   // Gate (c): the trim table values are pinned -- the measured deltas of
   // ModesLevelParityAfterTrim's protocol (provenance in ChainBlock.h).
   // Editing a value here WITHOUT re-measuring fails here.
+  // FINAL AUTHORITATIVE TABLE (character-fix wave commit 4): every entry
+  // re-measured with the trim zeroed at the wave head on the house sustained
+  // protocol -- hall 0.0 / tape +2.68 (raw -13.66 dBFS) / gated 0 (by
+  // design) / shimmer +0.74 (raw -11.72) / spring -2.90 (raw -8.08) /
+  // tank +0.03 (raw -11.01). The provisional wave pins (M1b tape, M3c
+  // shimmer, commit-3 hybrids) all confirmed to 0.01 dB.
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kHall], 0.0f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTape], +2.68f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kGated], 0.0f);
-  // M3c PROVISIONAL re-pin (commit 2): 0.20 -> 0.74, measured residual
-  // -0.54 dB on ModesLevelParityAfterTrim's house protocol (provenance in
-  // ChainBlock.h; commit 3 re-pins the hybrid entries).
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kShimmer], +0.74f);
-  // Commit-3 PROVISIONAL re-pin (this wave): the hybrid banks changed --
-  // spring raw sustained -8.08 dBFS (+2.90 over hall), tank raw -11.01
-  // (-0.03 under hall; level 0.52 + the 3 ms LFO swell fan); measured on
-  // ModesLevelParityAfterTrim's house protocol, provenance in ChainBlock.h;
-  // commit 4 verifies the final table.
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kSpringBed], -2.90f);
   EXPECT_FLOAT_EQ(ChainBlock::kOceanModeTrimDb[OceanReverb::kTankBed], +0.03f);
 }

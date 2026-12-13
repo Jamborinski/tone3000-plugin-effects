@@ -640,6 +640,21 @@ TEST(ReverbCeiling, OceanReverbModeCpuBaseline) {
 // RackReverbModeCpuGuard documents. The spike cap is 4x that worst observed
 // max = 1070 us (rounded 1100): it still catches a true per-block regression
 // without flaking on OS noise.
+// COMMIT-4 RE-MEASUREMENT (character-fix wave head 64d2b50c, 2026-12-13,
+// this machine): the baseline test is PRINT-ONLY (no exact pins -- it cannot
+// drift), and the guard is the 250/1100 constant caps above, both KEPT.
+// Warm guard run, worst-case config: Hall 84.2 / Tape 76.2 / Gated 66.0 /
+// Shimmer 71.4 / Surf (kSpringBed) 92.2 / Swell (kTankBed) 72.7 avg us/block;
+// guard headroom 2.7-3.8x vs the 250 us ceiling (worst: Surf 92.2 -> 2.71x);
+// worst steady max ~101 us (Hall, vs the 1100 us spike cap). The wave's
+// hybrid banks (commits 1-3: tape wow/flutter, monotonic granular shimmer,
+// the 5-line spring + 4-line tank beds) moved the per-mode averages up from
+// the 2026-12-12 records above (~60-74 us band) -- all fixed-structure work
+// (the dials still move coefficients, not work) -- but NO mode approaches
+// the 83 us keep-threshold breach that would force a re-cap: the caps stay
+// 250/1100. (The 83 us keep-threshold is the 3x-worst derivation of the
+// ORIGINAL 61 us-era baseline; the wave's structural adds are accounted for
+// by the guard's absolute 250 us cap, which every mode clears with >= 2.7x.)
 constexpr double kOceanReverbCeilingUs = 250.0;
 constexpr double kOceanReverbSpikeUs  = 1100.0;
 

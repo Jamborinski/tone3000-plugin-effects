@@ -702,7 +702,8 @@ float oceanPeak(const std::vector<float>& v, int from = 0) {
 // The 6 factory ocean presets (NodeView.cpp's presetFactoryTable oceanReverb
 // branch -- the rows are duplicated here row-for-row; the table is static UI
 // code with no test seam). M6 re-cut: ONE per mode law (Hall/Tape/Gated/
-// Shimmer/Spring Bed/Tank Bed), each pinning its mode via the oceanReverbMode
+// Shimmer/Surf/Swell -- the mode-4/5 DISPLAY names; the seeds bind by mode
+// INDEX, which never moved), each pinning its mode via the oceanReverbMode
 // key -- each seed is the mode int + the ten 0..1 params, the same 11-key
 // capture set the UI's apply path produces (key order mirrors presetCapture's
 // oceanReverb branch).
@@ -722,14 +723,15 @@ TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
       {"Bright Wash",   0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
       // Tape: darker damping rides the tape law's HF ceiling; gentle wow.
       {"Analog Tide",   1, 0.60, 0.66, 0.55, 0.15, 0.70, 0.58, 0.30, 0.10, 0.45, 0.35},
-      // Gated: a big body before the fixed -50 dBFS hold terminates it.
+      // Gated: a big body before the G1 gate terminates it (-30.5 dBFS
+      // threshold, 0.25 s hold).
       {"Gated Sea",     2, 0.65, 0.75, 0.35, 0.12, 0.65, 0.55, 0.55, 0.12, 0.80, 0.60},
       // Shimmer: MID/HIGH size pins the wrap-granularity law (small Size
       // -> buzzy wrap artifacts every W/2 samples); bright + live mod.
       {"Shimmer Drift", 3, 0.62, 0.68, 0.28, 0.10, 0.60, 0.50, 0.65, 0.10, 0.70, 0.75},
-      // Spring Bed: feedback high enough to keep the bank alive.
+      // Surf (mode 4): feedback high enough to keep the bank alive.
       {"Spring Tide",   4, 0.58, 0.70, 0.45, 0.14, 0.62, 0.52, 0.40, 0.15, 0.60, 0.50},
-      // Tank Bed: wider spread for the room-within-the-wash.
+      // Swell (mode 5): wider spread for the room-within-the-wash.
       {"Harbor Room",   5, 0.72, 0.72, 0.42, 0.18, 0.66, 0.58, 0.35, 0.08, 0.85, 0.55},
   };
   for (const auto& s : seeds) {

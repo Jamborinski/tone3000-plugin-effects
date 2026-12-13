@@ -1322,7 +1322,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       }
     };
     modeCombo_.setHelpText(
-        "Ocean Reverb mode (Hall / Tape / Gated / Shimmer / Spring Bed / Tank Bed)");
+        "Ocean Reverb mode (Hall / Tape / Gated / Shimmer / Surf / Swell)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(!compact_);
     if (compact_) {

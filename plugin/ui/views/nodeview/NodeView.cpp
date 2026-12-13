@@ -210,11 +210,11 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "lush -- the modern spring over a wide tank layer, long and warm"};
   static const char* oc[OceanReverb::kNumModes] = {
       "wide FDN wash -- the house hall law: dense, diffuse, endless",
-      "wow/flutter tape motion -- detuned spread, driven warmth, dark rolled-off top",
-      "gated sea -- the wash blooms, then a hard 1.3 s gate cut on the return",
-      "octave-up shimmer -- shifted heads stack an octave layer over the wash",
-      "spring bed -- a metallic 3-line spring ringing under the wide FDN wash",
-      "tank bed -- a small warm room's body layer ringing under the wide FDN wash"};
+      "tape echo saturation -- detuned spread and drive, with real wow/flutter pitch motion and a dark rolled-off top",
+      "gated sea -- the wash blooms, then an audible abrupt tail cut (the gate slams on a -30.5 dBFS threshold after a 0.25 s hold)",
+      "lush shimmer -- detuned octave-up voices with slow wander; resolved, granular, no metallic comb",
+      "surf -- a dense rippling spring-family bed under the wide FDN wash",
+      "swell -- a deep diffuse tank bed with a slow ocean swell under the wide FDN wash"};
   static const char* sc[StudioChorus::kNumModes] = {
       "balanced all-round chorus: moderate rate and depth, normal width",
       "light, gentle detune: low depth and rate for subtle movement",
@@ -2323,7 +2323,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // springReverb one carries the 5 factory spring presets (mode pinned per
     // preset, RackReverb precedent); the oceanReverb one carries the 6
     // factory ocean presets (M6 re-cut: ONE per mode law --
-    // Hall/Tape/Gated/Shimmer/Spring Bed/Tank Bed).
+    // Hall/Tape/Gated/Shimmer/Surf/Swell).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -4214,18 +4214,19 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Bright Wash",   0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
         // Tape: darker damping rides the tape law's HF ceiling; gentle wow.
         {"Analog Tide",   1, 0.60, 0.66, 0.55, 0.15, 0.70, 0.58, 0.30, 0.10, 0.45, 0.35},
-        // Gated: a big body before the fixed -50 dBFS hold terminates it --
-        // long feedback + wide spread (the hold is the character; pick
-        // musical knobs around it, don't fight it in the seed).
+        // Gated: a big body before the G1 gate terminates it (-30.5 dBFS
+        // threshold, 0.25 s hold) -- long feedback + wide spread (the gate
+        // is the character; pick musical knobs around it, don't fight it in
+        // the seed).
         {"Gated Sea",     2, 0.65, 0.75, 0.35, 0.12, 0.65, 0.55, 0.55, 0.12, 0.80, 0.60},
         // Shimmer: MID/HIGH size pins the wrap-granularity law (small Size
         // -> buzzy wrap artifacts every W/2 samples); bright + live mod.
         {"Shimmer Drift", 3, 0.62, 0.68, 0.28, 0.10, 0.60, 0.50, 0.65, 0.10, 0.70, 0.75},
-        // Spring Bed: feedback high enough to keep the bank alive (the bank
-        // is driven by the wash; a live wash = the metallic bed).
+        // Surf (mode 4): feedback high enough to keep the bank alive (the
+        // bank is driven by the wash; a live wash = the rippling bed).
         {"Spring Tide",   4, 0.58, 0.70, 0.45, 0.14, 0.62, 0.52, 0.40, 0.15, 0.60, 0.50},
-        // Tank Bed: wider spread for the room-within-the-wash; larger size
-        // for room scale; the tank layer adds the body.
+        // Swell (mode 5): wider spread for the room-within-the-wash; larger
+        // size for room scale; the tank bed adds the slow-swelling body.
         {"Harbor Room",   5, 0.72, 0.72, 0.42, 0.18, 0.66, 0.58, 0.35, 0.08, 0.85, 0.55},
     };
     std::vector<t3k::presets::Preset> out;

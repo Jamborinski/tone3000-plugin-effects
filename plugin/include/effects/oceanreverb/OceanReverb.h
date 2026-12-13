@@ -27,11 +27,14 @@
  * wash as OUTPUT-SIDE layers only (they never feed the FDN input), so the FDN
  * loop-gain law is untouched and every non-hybrid mode hard-skips the layer
  * entirely (level 0 at a fresh engine) -- the hall golden gate never sees a
- * hybrid op. kSpringBed (mode 4) interleaves a LOCAL 3-line spring bank -- a
- * SpringLine-recipe replication reduced to Ocean-local constants -- driven
- * from the post-pan wet sum; kTankBed (mode 5) mixes a LOCAL compact stereo
- * tank bed (the LushTank recipe replicated, dossier §6.3 route (a)) under the
- * wash. Both blend at a gliding level (~42 ms tau) and clear their state on
+ * hybrid op. kSpringBed (mode 4, display "Surf") interleaves a LOCAL
+ * spring-family bank -- 5 golden-fan lines under 16-stage additive
+ * dispersion, a SpringLine-recipe replication reduced to Ocean-local
+ * constants (character wave commit 3: 3 -> 5 lines) -- driven from the
+ * post-pan wet sum; kTankBed (mode 5, display "Swell") mixes a LOCAL compact
+ * stereo tank bed (the LushTank recipe replicated, dossier §6.3 route (a);
+ * commit 3: 3-stage per-line dispersion, {92,121,148,184} ms lines, g 0.60,
+ * level 0.52, 3 ms per-line LFO swell fan) under the wash. Both blend at a gliding level (~42 ms tau) and clear their state on
  * the glide-out so re-entry starts fresh.
  *
  * Like the other model-less effects, process() replaces the dry in the buffer
@@ -220,8 +223,11 @@ class OceanReverb {
   int latencySamples() const { return 0; }
 
   /** The mode's product name (the save/UI contract: Hall/Tape/Gated/Shimmer/
-      Spring Bed/Tank Bed; out-of-range indices clamp into the enum, the
-      SpringReverb::modeName idiom). */
+      Surf/Swell -- the mode-4/5 display rename, spec spc-1797180294690-80628;
+      DISPLAY ONLY: the kSpringBed/kTankBed enum identifiers and the 4/5
+      indices are never renamed or renumbered -- saved projects and the
+      factory presets load by index; out-of-range indices clamp into the
+      enum, the SpringReverb::modeName idiom). */
   static const char* modeName(int mode);
 
   const Params& params() const { return params_; }

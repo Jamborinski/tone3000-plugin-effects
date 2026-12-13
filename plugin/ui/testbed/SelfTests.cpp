@@ -5692,9 +5692,10 @@ struct GalleryViewTests : juce::UnitTest {
       expect(rowCount == OceanReverb::kNumModes,
              "the ocean mode menu must carry the six mode rows, got "
                  + juce::String(rowCount) + " [" + joined + "]");
-      expect(joined == juce::String("Hall /Tape /Gated /Shimmer /Spring Bed /Tank Bed"),
-             "the ocean mode rows must read Hall/Tape/Gated/Shimmer/Spring "
-             "Bed/Tank Bed, got: " + joined);
+      expect(joined == juce::String("Hall /Tape /Gated /Shimmer /Surf /Swell"),
+             "the ocean mode rows must read Hall/Tape/Gated/Shimmer/Surf/"
+             "Swell (the mode-4/5 display rename, spec spc-1797180294690-"
+             "80628), got: " + joined);
       // Picking "Shimmer" re-labels the mode line (the menu's onSelect writes
       // oceanReverbMode; refreshModeLine re-reads it). The strip's mode button
       // is a persistent member, so modeB stays valid across the refresh.

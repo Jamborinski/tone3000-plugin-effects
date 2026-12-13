@@ -466,9 +466,12 @@ constexpr double kTankBedLfoPhaseSeed = 0.65;
 // OceanReverb
 //==============================================================================
 const char* OceanReverb::modeName(int mode) {
+  // DISPLAY-ONLY table (spec spc-1797180294690-80628): the mode-4/5 strings
+  // are product names -- the kSpringBed/kTankBed enum identifiers and the
+  // 4/5 indices are the persistence contract and never move.
   static const char* const names[kNumModes] = {"Hall", "Tape", "Gated",
-                                               "Shimmer", "Spring Bed",
-                                               "Tank Bed"};
+                                               "Shimmer", "Surf",
+                                               "Swell"};
   return names[juce::jlimit(0, kNumModes - 1, mode)];
 }
 

@@ -1484,63 +1484,60 @@ struct ChainBlock {
   // trim-then-EQ order). Mode-driven from the persisted oceanReverbMode
   // (no new persisted param, no five-sources change). Wrapper-side trim
   // adds no engine CPU -- the reverb ceiling watch is unaffected.
-  // PROVENANCE of the table values: measured on the HOUSE reference law
-  // (sine + pluck train, full-render RMS, wet-only, real processor path --
-  // OceanReverbTest.ModesLevelParityAfterTrim measures and re-pins them;
-  // the StudioCompLevelTest template). The wave prints used a DIFFERENT
-  // protocol (noise burst + windowed tail RMS) and do NOT transfer: M1 tape
-  // -2.9 / M3 shimmer -2.0 / M4 spring +1.87 (post-comb-fix; the M4-era
-  // +1.31 is superseded) / M5 tank +11.94 (late-field). On the house
-  // continuous reference the measured deltas vs kHall are tape -2.68
-  // (M1b wave re-pin 2026-12-12: the wow/flutter time-warp costs a further
-  // 0.72 dB sustained on the parity stimulus -- measured -2.98 sine /
-  // -3.58 noise raw attribution, pre-wave -2.66 / -3.13; the commit-4
-  // sustained-protocol pass is authoritative for the whole table) /
-  // shimmer -0.54 (M3c provisional re-pin, commit 2; was -0.20) /
-  // spring +2.72 / tank +0.05 -- tank's +11.94 dB is a
-  // POST-BURST late-field excess (the bed rings after the input stops)
-  // that the sustained-program RMS dilutes to parity; the trim matches the
-  // SUSTAINED level the user hears while playing, per the house law.
-  // trim = -(delta) pulls every mode onto hall.
-  // PROVISIONAL RE-PIN (character-fix wave commit 2, 2026-12-13,
-  // supervisor decision): the shimmer lane intentionally changed (M3c
-  // monotonic granular read + wobble seed + output-side corner bound);
-  // the measured post-trim residual went -0.20 -> -0.54 dB and the entry
-  // re-pins 0.20 -> 0.74. PROVISIONAL pending commit 3 (the hybrid lanes
-  // re-pin there; commit 4 verifies the final table + CPU baselines).
-  // PROVISIONAL RE-PIN (character-fix wave commit 3, 2026-12-13): the
-  // hybrid banks intentionally changed (spring: 5 golden-fan lines,
-  // 16-stage additive dispersion, density fan, loop tilt, level 0.28;
-  // tank: 3-stage per-line dispersion, {92,121,148,184} ms lines,
-  // g 0.60, level 0.52, 3 ms per-line LFO swell fan). House-protocol
-  // sustained RMS (wet-only, real processor, sine+pluck reference):
-  // spring raw -8.08 dBFS (+2.90 over hall), tank raw -11.01 (-0.03
-  // under hall) -> the entries re-pin -2.72 -> -2.90 and -0.05 -> +0.03.
-  // PROVISIONAL pending commit 4 (the final level-law verification pass
-  // owns the whole table).
-  // kGated is TRIM 0 BY DESIGN: its pre-gate wash is bit-identical to
-  // hall (the M2 identity chain -- the parity gate measures -0.00 dB) and
-  // the -50 dBFS gate is a tail-termination character device -- gate
-  // chopping makes raw RMS level comparisons meaningless (M4-reviewer
-  // rule), so a static trim would fight the gate's duty cycle, not a level
-  // error. With a continuous program the gate stays open anyway.
+  // PROVENANCE of the table values -- FINAL AUTHORITATIVE RE-PIN
+  // (character-fix wave commit 4, 2026-12-13). PROTOCOL STATEMENT: every
+  // entry was measured with the house sustained protocol -- the
+  // StudioCompLevelTest template stimulus (first half 1 kHz sine at
+  // -12 dBFS, second half an 800 Hz pluck train at -6 dBFS, 250 ms
+  // period, tau 100 ms; continuous through the whole render), full-render
+  // average RMS over BOTH channels, WET-ONLY (mix 1.0 so the common dry
+  // term cannot dilute the deltas), through the REAL processor path
+  // (TONE3000Processor processBlock, gateEnabled 0, defaults otherwise) --
+  // OceanReverbTest.ModesLevelParityAfterTrim measures and re-pins them.
+  // The wave's earlier prints used a DIFFERENT protocol (noise burst +
+  // windowed tail RMS) and do NOT transfer (M1 tape -2.9 / M3 shimmer
+  // -2.0 / M4 spring +1.87 / M5 tank +11.94 late-field excess -- all
+  // superseded). Measured on this protocol at the wave head (trim table
+  // zeroed for the measurement run):
+  //   hall    raw RMS -10.98 dBFS (the reference, 0 by definition)
+  //   tape    raw -13.66 -> delta -2.68 (wow/flutter time-warp + tape
+  //           saturation cost 2.68 dB sustained; M1b wave pin confirmed)
+  //   gated   raw -10.98 -> delta -0.00 (the M2 identity chain: the
+  //           pre-gate wash is hall's wash; gate open on the continuous
+  //           program)
+  //   shimmer raw -11.72 -> delta -0.74 (M3c monotonic granular read;
+  //           commit-2 pin confirmed)
+  //   spring  raw  -8.08 -> delta +2.90 (M4 hybrid bank: 5 golden-fan
+  //           lines, 16-stage additive dispersion, level 0.28; commit-3
+  //           pin confirmed)
+  //   tank    raw -11.01 -> delta -0.03 (M5 hybrid bank: 3-stage
+  //           per-line dispersion, {92,121,148,184} ms lines, g 0.60,
+  //           level 0.52, 3 ms LFO swell fan; commit-3 pin confirmed)
+  // trim = -(delta) pulls every mode onto hall. Every entry re-verified
+  // unchanged by the commit-4 authoritative pass -- the provisional pins
+  // (M1b tape, M3c shimmer, commit-3 hybrids) all measured to the same
+  // 0.01 dB.
+  // kGated is TRIM 0 BY DESIGN, re-verified post-G1 (commit-4 measurement
+  // print): on a CONTINUOUS program the gated delta vs hall is -0.0001 dB
+  // (the G1 -30.5 dBFS threshold never trips and the 0.25 s hold bridges
+  // the pluck gaps -- the gate stays open, the ungated wash IS hall's
+  // wash); on a STOPPED program (50 ms burst, tail alive) the gate closes
+  // ~0.3 s after the input stops and the late tail (1 s-end window) reads
+  // -430 dBFS floor vs hall's -71.4 dBFS still ringing -- gate chopping
+  // makes raw RMS comparisons on such programs duty-cycle measurements
+  // (M4-reviewer rule), so a static trim would fight the gate's duty
+  // cycle, not a level error. 0 remains right.
   static constexpr float kOceanModeTrimDb[OceanReverb::kNumModes] = {
       0.0f,     // kHall      -- the reference level (0 dB by definition)
-      +2.68f,   // kTape      -- house reference: tape reads -2.68 dB under hall
-                // (M1b provisional re-pin from +1.96: wow/flutter cost 0.72 dB
-                // sustained; commit 4 re-measures authoritatively)
-      0.0f,     // kGated     -- by design (see above)
-      +0.74f,   // kShimmer   -- house reference: shimmer reads -0.54 dB under hall
-                // (M3c PROVISIONAL re-pin from +0.20, character wave commit 2;
-                // commit 3 re-measures the hybrid entries, commit 4 verifies)
-      -2.90f,   // kSpringBed -- house reference: +2.90 dB over hall
-                // (commit-3 PROVISIONAL re-pin from -2.72: the M4 bank
-                // change costs a further 0.18 dB sustained; commit 4
-                // verifies -- see the provenance block above)
-      +0.03f,   // kTankBed   -- house reference: reads 0.03 dB UNDER hall
-                // (commit-3 PROVISIONAL re-pin from -0.05: the dispersion
-                // stages + short line set + g 0.60 + level 0.52 + the 3 ms
-                // LFO swell fan; commit 4 verifies)
+      +2.68f,   // kTape      -- FINAL: tape raw -13.66 dBFS = -2.68 under
+                // hall (commit-4 authoritative re-pin, wave head 64d2b50c)
+      0.0f,     // kGated     -- by design (see above; commit-4 verified)
+      +0.74f,   // kShimmer   -- FINAL: shimmer raw -11.72 dBFS = -0.74
+                // under hall (commit-4 authoritative re-pin)
+      -2.90f,   // kSpringBed -- FINAL: spring raw -8.08 dBFS = +2.90 over
+                // hall (commit-4 authoritative re-pin)
+      +0.03f,   // kTankBed   -- FINAL: tank raw -11.01 dBFS = 0.03 UNDER
+                // hall (commit-4 authoritative re-pin)
   };
   // The ramp constant follows the StudioComp trim precedent (kTrimTau 50 ms)
   // and the chain's other per-block smoothers (0.05f in prepareChainBlock).
