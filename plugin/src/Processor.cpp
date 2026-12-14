@@ -798,6 +798,14 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
       juce::Decibels::decibelsToGain(
           ChainBlock::kRackDelayModeTrimDb[juce::jlimit(
               0, RackDelay::kNumModes - 1, block.rackDelayMode)]));
+  // TapeEcho mode-wave trim: the same snap-on-prepare pattern -- a
+  // created/restored block starts at its own mode's level; later mode
+  // changes glide through processTapeEchoModeTrim's per-block retarget.
+  block.tapeEchoModeTrimGain.reset(chainRate, ChainBlock::kTapeEchoTrimTauSec);
+  block.tapeEchoModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(
+          ChainBlock::kTapeEchoModeTrimDb[juce::jlimit(
+              0, TapeEcho::kNumModes - 1, block.tapeEchoMode)]));
 
   // Q-F1: keep an armed dry delay line's capacity in step with the
   // chain-domain block size (the ring must span the glide delay plus one
@@ -1873,8 +1881,15 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->studioReverb.process(buffer);
       else if (block->effectKind == EffectKind::BbdDelay)
         block->bbdDelay.process(buffer);
-      else if (block->effectKind == EffectKind::TapeEcho)
+      else if (block->effectKind == EffectKind::TapeEcho) {
         block->tapeEcho.process(buffer);
+        // Mode-wave level parity (the RackDelay precedent): wrapper-side,
+        // post-engine / pre-mix -- the engine's renders stay bit-identical
+        // (the pinned digests never see the trim); smoothed on mode change.
+        // Table + application live in ChainBlock.h's kTapeEchoModeTrimDb /
+        // processTapeEchoModeTrim.
+        block->processTapeEchoModeTrim(buffer, numChannels, numSamples);
+      }
       else if (block->effectKind == EffectKind::Imperator)
         block->imperator.process(buffer);
       else if (block->effectKind == EffectKind::Timotheos)

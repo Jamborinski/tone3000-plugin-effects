@@ -358,6 +358,9 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tapeEchoSpringDiffuse", block.tapeEchoSpringDiffuse, nullptr);
       blockState.setProperty("tapeEchoWidth", block.tapeEchoWidth, nullptr);
 blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
+      // TapeEcho mode wave (2026-12): APPEND-ONLY save contract -- the int is
+      // never renumbered; missing key defaults to 0 (Standard) on every load.
+      blockState.setProperty("tapeEchoMode", block.tapeEchoMode, nullptr);
       // Imperator (EffectKind::Imperator): single-channel overdrive. volume
       // stores the audio-taper gain; clipMode/supply are 0..2 selects.
       blockState.setProperty("imperatorDrive", block.imperatorDrive, nullptr);
@@ -910,6 +913,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tapeEchoSpringDiffuse = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoSpringDiffuse", 0.60)));
       block.tapeEchoWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoWidth", 0.5)));
       block.tapeEchoDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoDetune", 0.5)));
+      // Back-compat: pre-mode-wave saves carry no property -> mode 0
+      // (Standard, the bit-identical original law). The mode clamps to the
+      // enum range on EVERY load path (the APPEND-ONLY save contract).
+      block.tapeEchoMode = juce::jlimit(0, TapeEcho::kNumModes - 1, static_cast<int>(blockState.getProperty("tapeEchoMode", 0)));
       // Imperator (all 0..1; clipMode/supply 0..2 selects; volume is the
       // stored audio-taper gain, NOT a knob position).
       block.imperatorDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("imperatorDrive", 0.5)));
@@ -1285,7 +1292,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverb.setParams(block.retroReverbParams());
       block.studioCompressor.setParams(block.studioCompressorParams());
       block.bbdDelay.setParams(block.bbdDelayParams());
-      block.tapeEcho.setParams(block.tapeEchoParams());
+      // TapeEcho: NON-LATCHING restore of the mode wave (the RackDelay
+      // precedent below): setParamsFromState pre-syncs the mode latch edge so
+      // a restored Warped/Dirty/... state does NOT re-fire its entry seed
+      // over the saved values (loading a saved Chrome state adopts its entry
+      // values verbatim). setParams would fire the seed on every restore.
+      block.tapeEcho.setParamsFromState(block.tapeEchoParams());
       block.imperator.setParams(block.imperatorParams());
       block.timotheos.setParams(block.timotheosParams());
       block.echoBoost.setParams(block.echoBoostParams());

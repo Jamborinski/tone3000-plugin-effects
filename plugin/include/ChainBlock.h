@@ -1005,11 +1005,13 @@ struct ChainBlock {
   double tapeEchoSpringDiffuse = 0.60; // 0..1 -> SpringReverb dispersion stages
   double tapeEchoWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE: 0.5 = 0 %, 0 = -3 % (fast), 1 = +3 % (slow)
+  int tapeEchoMode = 0;        // 0..kNumModes-1 (TapeEcho::Mode; APPEND-ONLY save contract -- never renumber). Missing key defaults to 0 (Standard); clamped jlimit(0, kNumModes-1) on every load path.
   TapeEcho::Params tapeEchoParams() const {
   // ORDER MUST MATCH TapeEcho::Params exactly (positional): {head1, head2,
   //  head3, rev, rate, intensity, input, record, age, noise, hum, wow, bass,
   //  treble, echoLevel, reverbLevel, spring, sync, echoPan, reverbPan,
-  //  dwell, springSize, springDecay, springDark, springDiffuse, width, detune}.
+  //  dwell, springSize, springDecay, springDark, springDiffuse, width, detune,
+  //  mode}.
   return {tapeEchoHead1, tapeEchoHead2, tapeEchoHead3, tapeEchoRev,
       tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
       tapeEchoRecord, tapeEchoAge, tapeEchoNoise, tapeEchoHum,
@@ -1017,7 +1019,7 @@ struct ChainBlock {
       tapeEchoReverbLevel, tapeEchoSpring, tapeEchoSync, tapeEchoEchoPan,
       tapeEchoReverbPan, tapeEchoDwell, tapeEchoSpringSize,
       tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse,
-      tapeEchoWidth, tapeEchoDetune};
+      tapeEchoWidth, tapeEchoDetune, tapeEchoMode};
   }
   // StudioChorus (EffectKind::StudioChorus): the studio chorus block (see
   // effects/chorus/StudioChorus.h). All params normalised 0..1.
@@ -1323,6 +1325,64 @@ struct ChainBlock {
     } else {
       for (int i = 0; i < numSamples; ++i) {
         const float g = rackDelayModeTrimGain.getNextValue();
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    }
+  }
+  // TapeEcho per-mode output trim (the kRackDelayModeTrimDb pattern): a level
+  // parity band for the 2026-12 mode wave. LAW: every entry is EXACTLY 0.0f
+  // or a real trim <= -3.0 dB (no cosmetic/positive trims); 0 dB entries are
+  // load-bearing -- x * 1.0f is bit-identical, so in-band modes pass through
+  // untouched (pinned by TapeEchoModeTest.ModeTrimTableIsSurgical).
+  static constexpr float kTapeEchoModeTrimDb[TapeEcho::kNumModes] = {
+      0.0f,    // kStandard -- the reference level (0 dB by definition)
+      0.0f,    // kWarped   -- measured -0.45 dB over Standard: inside the band
+      // Doubler measures +0.41 dB raw at the factory dials after the T1 head
+      // auto-set removal (the +4.08 dB of the pre-tuning wave was the seed,
+      // not the law): inside the band, no trim.
+      0.0f,    // kDoubler
+      // Dirty measures -1.91 dB raw (the driven record path compresses the
+      // return): inside the band thanks to kDirtyRecDrive = 1.5 (the brief's
+      // 2.0 landed -3.85 dB out of band and the no-positive-trim law cannot
+      // lift a quiet mode).
+      0.0f,    // kDirty
+      // Chrome measures +3.70 dB raw (the chrome-knee record saturation lifts
+      // the loop level): a real trim lands it -0.30 dB under Standard.
+      -4.0f,   // kChrome
+      0.0f,    // kSpliced  -- measured +0.31 dB: inside the band
+      0.0f,    // kPump     -- measured -0.09 dB: inside the band
+      0.0f,    // kClean    -- measured +0.61 dB: inside the band (T4)
+      // Warm measures -2.67 dB raw (the record warmth LPF + grain dull the
+      // return): inside the band, no trim.
+      0.0f,    // kWarm
+  };
+  static constexpr double kTapeEchoTrimTauSec = 0.05;
+
+  // Live trim gain: the rackDelayModeTrimGain idiom (50 ms ramp,
+  // snap-on-prepare in prepareChainBlock, per-block retarget from the
+  // persisted mode).
+  juce::LinearSmoothedValue<float> tapeEchoModeTrimGain{1.0f};
+
+  // Apply the per-mode output trim right after tapeEcho.process (Processor.cpp).
+  void processTapeEchoModeTrim(juce::AudioBuffer<float>& buffer, int numChannels,
+                               int numSamples) {
+    const int mode = juce::jlimit(0, TapeEcho::kNumModes - 1, tapeEchoMode);
+    tapeEchoModeTrimGain.setTargetValue(
+        juce::Decibels::decibelsToGain(kTapeEchoModeTrimDb[mode]));
+    float* const pL = buffer.getWritePointer(0);
+    float* const pR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!tapeEchoModeTrimGain.isSmoothing()) {
+      const float g = tapeEchoModeTrimGain.getNextValue();
+      for (int i = 0; i < numSamples; ++i) {
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    } else {
+      for (int i = 0; i < numSamples; ++i) {
+        const float g = tapeEchoModeTrimGain.getNextValue();
         pL[i] *= g;
         if (pR != nullptr)
           pR[i] *= g;

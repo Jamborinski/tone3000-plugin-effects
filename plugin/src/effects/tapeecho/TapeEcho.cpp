@@ -14,6 +14,60 @@ constexpr double kTwoPi = 6.283185307179586;
 double poleCoef(double hz, double sr) {
   return 1.0 - std::exp(-kTwoPi * std::min(hz, sr * 0.24) / sr);
 }
+
+// --- Mode wave (2026-12) constants: mode-gated, consumed only inside the
+// hard-skipped per-mode blocks in process()/setParams(); the pre-wave path
+// (kStandard) never reads them. ---
+// Warped: random-walk drift table traversal rate (StudioDelay's kSigGhostHz).
+constexpr float kDriftHz = 0.21f;
+// Dirty: record-path tanh drive boost, slope-compensated (see the record-path
+// comment; the feedback path stays byte-identical to Standard's law).
+// THIS CONSTANT IS THE USER-FACING DRIVE-AMOUNT TUNING POINT: measured raw
+// delta -1.91 dB under Standard at the factory dials (inside the +/-3 dB
+// parity band with ~1.1 dB margin). It was proposed at 2.0 in the tuning
+// brief, but that landed Dirty -3.85 dB out of band, and the trim law
+// (exactly 0 or <= -3 dB -- no positive trims) can only attenuate, never
+// lift a too-quiet mode; 1.5 keeps every tested law and stays clearly
+// driven (knee at 2/3 level, slope-preserving). Raise/lower to taste.
+constexpr float kDirtyRecDrive = 1.5f;
+// Pump: compandor-style comp cell rate (the 0.5-2 Hz band) + max downward depth.
+constexpr float kPumpHz = 0.8f;
+constexpr float kPumpDepth = 0.35f;
+// Doubler: per-head ratio detune (read-rate offsets; 1.0/+0.3 %/-0.3 %).
+constexpr float kDoublerRatio[3] = {1.0f, 1.003f, 0.997f};
+// Spliced: print-through ghost gain (the previous generation, faintly).
+constexpr float kPrintThroughGain = 0.06f;
+// Spliced: deeper notch gain floor (-20 dB vs the -12 dB standard).
+constexpr float kSplicedNotchFloor = 0.1f;
+// Chrome (+ Clean, tuning round 1): the halved noise-bed constant (a
+// whole-term swap of 2.0e-5 below, NOT a x0.5 multiply of a shared term).
+constexpr float kQuietNoiseBase = 1.0e-5f;
+// Clean: reduced wow/flutter depth (~0.35x of the normal depth law) and the
+// reduced dropout probability (x0.25) -- whole-term constant swaps.
+constexpr float kCleanDepthScale = 0.35f;
+constexpr float kCleanDropScale = 0.25f;
+// Warm: record-path warmth 1-pole corner (~6 kHz: echoes dull with age like
+// warm tape), the subtle S&H grain rate + its click-free smoothing pole, and
+// the grain depth (subtle by design -- the user tunes it).
+constexpr double kWarmLpfHz = 6000.0;
+constexpr float kWarmGrainHz = 1100.0f;
+constexpr double kWarmGrainSmoothHz = 2500.0;
+constexpr float kWarmGrainDepth = 0.06f;
+
+// Chrome-knee saturation (StudioDelay's Shiny-Tape law, adapted to the tape
+// write/feedback path): polarity-dependent knees (+1.0 / -0.8 magnitude) into
+// a shared tanh asymptote ceiling (1.6); the asymmetric knees add the
+// even-order chrome colouration. Below the knees it is the identity.
+float chromeKneeSat(float x) {
+  constexpr float kneePos = 1.0f, kneeNeg = 0.8f, ceiling = 1.6f;
+  const float ax = std::fabs(x);
+  const float knee = (x >= 0.0f) ? kneePos : kneeNeg;
+  if (ax <= knee)
+    return x;
+  const float over = (ax - knee) / (ceiling - knee);
+  const float yy = knee + (ceiling - knee) * std::tanh(over);
+  return std::copysign(yy, x);
+}
 }  // namespace
 
 //==============================================================================
@@ -33,6 +87,38 @@ void TapeEcho::prepare(double sampleRate) {
   }
 
   spring_.prepare(sampleRate_);
+
+  // Warped: build the random-walk drift table ONCE in prepare() (StudioDelay's
+  // Drifter/organic-table law: white fill from a fixed local xorshift seed,
+  // circular 64-wide moving-average smoothing, peak renormalised -> a
+  // band-limited random walk reproducible across runs, so the golden digest
+  // stays stable). A different seed than StudioDelay's 0x5EED: the table is
+  // TapeEcho's own drift, not a shared pattern.
+  {
+    constexpr int kSize = 1024;
+    constexpr int kMaWidth = 64;
+    uint32_t s = 0x7A11DE0u;
+    for (int i = 0; i < kSize; ++i) {
+      s ^= s << 13; s ^= s >> 17; s ^= s << 5;
+      driftTable_[static_cast<size_t>(i)] =
+          static_cast<float>(static_cast<int32_t>(s)) * (1.0f / 2147483648.0f);
+    }
+    std::array<float, kSize> smoothed {};
+    float run = 0.0f;
+    for (int i = 0; i < kMaWidth; ++i)
+      run += driftTable_[static_cast<size_t>(i)];
+    for (int i = 0; i < kSize; ++i) {
+      smoothed[static_cast<size_t>(i)] = run / static_cast<float>(kMaWidth);
+      run += driftTable_[static_cast<size_t>((i + kMaWidth) & (kSize - 1))] -
+             driftTable_[static_cast<size_t>(i)];
+    }
+    float peak = 0.0f;
+    for (float v : smoothed) peak = std::max(peak, std::fabs(v));
+    const float invPeak = peak > 0.0f ? 1.0f / peak : 0.0f;
+    for (int i = 0; i < kSize; ++i)
+      driftTable_[static_cast<size_t>(i)] =
+          smoothed[static_cast<size_t>(i)] * invPeak;
+  }
 
   setParams(params_);
   reset();
@@ -58,7 +144,23 @@ void TapeEcho::reset() {
   notchRemaining_ = 0;
   notchTarget_ = 1.0f;
   notchCurrent_ = 1.0f;
+  // The dropout/hiss LCG is signal state too: reset() clears it to its seed
+  // so a mid-stream reset() erases the noise-bed/dropout history (the mode
+  // wave's churn-isolation proof depends on it; the fresh path is unaffected
+  // -- the member initializer IS this value and prepare() resets before any
+  // processing).
+  lcg_ = 0x2545F491u;
   hostBpmSmooth_ = hostBpmTarget_;
+  // Mode wave: the mode-gated dynamics reset with everything else (a mode
+  // change resets them too -- see the setParams latch edge).
+  driftPhase_ = 0.0f;
+  pumpPhase_ = 0.0f;
+  printMem_ = 0.0f;
+  warmMem_ = 0.0f;
+  grainPhase_ = 0.0f;
+  grainSeed_ = 0x9E3779B9u;
+  grainHold_ = 0.0f;
+  grainMem_ = 0.0f;
 }
 
 void TapeEcho::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -92,6 +194,27 @@ void TapeEcho::setParams(const Params& in) {
   p.dwell = juce::jlimit(0.0, 1.0, p.dwell);
   p.width = juce::jlimit(0.0, 1.0, p.width);
   p.detune = juce::jlimit(0.0, 1.0, p.detune);
+  // Mode axis: clamp on EVERY setParams (the save-contract law -- a missing
+  // key defaults to 0 upstream, and this clamp is the engine-side belt).
+  p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  // The LIVE mode-change edge (the RackDelay latch pattern): a transition
+  // into a mode fires that mode's entry seed ONCE and resets the per-mode
+  // dynamics. A same-mode reselect (modeChanged == false) never refires, and
+  // setParamsFromState pre-syncs lastMode_ so a restore never fires it.
+  // kStandard has no entry seed (the bit-identical law).
+  const bool modeChanged = (p.mode != lastMode_);
+  if (modeChanged) {
+    applyEntrySeed(p, p.mode);
+    driftPhase_ = 0.0f;
+    pumpPhase_ = 0.0f;
+    printMem_ = 0.0f;
+    warmMem_ = 0.0f;
+    grainPhase_ = 0.0f;
+    grainSeed_ = 0x9E3779B9u;
+    grainHold_ = 0.0f;
+    grainMem_ = 0.0f;
+  }
+  lastMode_ = p.mode;
   params_ = p;
 
   const double sr = sampleRate_;
@@ -161,7 +284,18 @@ void TapeEcho::setParams(const Params& in) {
   lfoInc_[0] = static_cast<float>(0.05 / sr);
   lfoInc_[1] = static_cast<float>(0.7 / sr);
   lfoInc_[2] = static_cast<float>(4.3 / sr);
-  wobbleDepth_ = static_cast<float>(0.002 + 0.02 * p.wow + 0.008 * ageFrac);
+  {
+    const float wobbleBase =
+        static_cast<float>(0.002 + 0.02 * p.wow + 0.008 * ageFrac);
+    if (p.mode == kClean)
+      // Clean: reduced wow/flutter depth -- a whole-term branch selection of
+      // the depth law (~0.35x of the normal), hard-skipped elsewhere. The
+      // else branch IS the original expression, so every other mode (and the
+      // bit-identical M0) is untouched.
+      wobbleDepth_ = kCleanDepthScale * wobbleBase;
+    else
+      wobbleDepth_ = wobbleBase;
+  }
 
   // --- Detune: 0.5 = 0 % (true speed), the ends reach +/-3 % tape speed
   //     offset (3 % ~= 52 cents). A DC term on the delay-line read rate;
@@ -174,8 +308,18 @@ void TapeEcho::setParams(const Params& in) {
   rumbleCoef_ = static_cast<float>(poleCoef(40.0, sr));
   hissCoef_ = static_cast<float>(poleCoef(3000.0, sr));
   static const double ageFactor[3] = {0.6, 1.0, 1.6};
-  noiseGain_ = static_cast<float>(2.0e-5 * std::pow(10.0, 3.0 * p.noise) *
-                                   ageFactor[static_cast<size_t>(ageIdx)]);
+  if (p.mode == kChrome)
+    // Chrome: the bed is HALVED by a whole-term constant swap (not a x0.5
+    // multiply of the shared term -- the default path above stays untouched).
+    noiseGain_ = static_cast<float>(kQuietNoiseBase * std::pow(10.0, 3.0 * p.noise) *
+                                    ageFactor[static_cast<size_t>(ageIdx)]);
+  else if (p.mode == kClean)
+    // Clean: the same halved-bed whole-term swap (tuning round 1).
+    noiseGain_ = static_cast<float>(kQuietNoiseBase * std::pow(10.0, 3.0 * p.noise) *
+                                    ageFactor[static_cast<size_t>(ageIdx)]);
+  else
+    noiseGain_ = static_cast<float>(2.0e-5 * std::pow(10.0, 3.0 * p.noise) *
+                                    ageFactor[static_cast<size_t>(ageIdx)]);
 
   // --- Splice dropouts: probability scales with age ---
   static const double dropPerSec[3] = {0.001, 0.005, 0.02};
@@ -238,6 +382,24 @@ void TapeEcho::setParams(const Params& in) {
   // --- Tempo sync ---
   syncMode_ = p.sync >= 0.5;
   syncDetent_ = juce::jlimit(0, 10, static_cast<int>(std::lround(p.rate * 10.0)));
+
+  // --- Mode wave: per-mode dynamics rates (consumed only by the mode-gated
+  // blocks in process(); mode-independent constants, safe for every mode). ---
+  driftInc_ = static_cast<float>(kDriftHz / sr);
+  pumpInc_ = static_cast<float>(kPumpHz / sr);
+  // Warm: the record warmth pole + the grain rate/smoothing pole (consumed
+  // only inside the hard-skipped Warm branch of process()).
+  warmCoef_ = static_cast<float>(poleCoef(kWarmLpfHz, sr));
+  grainInc_ = static_cast<float>(kWarmGrainHz / sr);
+  grainSmoothCoef_ = static_cast<float>(poleCoef(kWarmGrainSmoothHz, sr));
+}
+
+void TapeEcho::setParamsFromState(const Params& params) {
+  // NON-LATCHING restore (the RackDelay setParamsFromState precedent): adopt
+  // the saved state and sync the mode latch edge WITHOUT re-firing the mode's
+  // entry seed -- a restore must never re-seed over the user's saved values.
+  lastMode_ = juce::jlimit(0, kNumModes - 1, params.mode);
+  setParams(params);
 }
 
 void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
@@ -263,9 +425,18 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
   const float vR = isStereo ? revPanR_ : (revPanL_ * leftSel + revPanR_ * rightSel);
 
   const int maxRead = capacity_ - 8;
-  const uint32_t dropThreshold = dropProbPerSec_ > 0.0
+  const int mode = params_.mode;
+  uint32_t dropThreshold = dropProbPerSec_ > 0.0
       ? static_cast<uint32_t>(dropProbPerSec_ * (4294967295.0 / sampleRate_))
       : 0u;
+  if (mode == kSpliced)
+    // Spliced: 4x the dropout rate (a mode-gated constant swap in the
+    // generator -- the default path above is untouched).
+    dropThreshold = static_cast<uint32_t>(static_cast<double>(dropThreshold) * 4.0);
+  else if (mode == kClean)
+    // Clean: a QUARTER of the dropout rate (the same mode-gated constant-swap
+    // shape, tuning round 1 T4 -- the default path above is untouched).
+    dropThreshold = static_cast<uint32_t>(static_cast<double>(dropThreshold) * kCleanDropScale);
   const int headMaxMs = static_cast<int>(std::lround(kHead1MaxMs));
 
   // Spring scratch buffer: wraps springBuf_ (member, stable address). Built
@@ -309,6 +480,22 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
          0.2857f * fw::sinPhase(lfoPhase_[1]) +
          0.1429f * fw::sinPhase(lfoPhase_[2])) *
         wobbleDepth_;
+    if (mode == kWarped)
+      // Random-walk wow drift (StudioDelay's Drifter law): a slow ~0.2 Hz
+      // wandering offset (a QUARTER of the LFO depth -- tuning round 1 T3:
+      // slow if still lively) layered on top of the 3-LFO sum -- transport
+      // trouble that never repeats the 3-LFO cycle.
+      // Linear-interpolated through the deterministic walk table.
+      {
+        driftPhase_ += driftInc_;
+        driftPhase_ -= std::floor(driftPhase_);
+        const float tpos = driftPhase_ * 1024.0f;
+        const int idx = static_cast<int>(tpos);
+        const float frac = tpos - static_cast<float>(idx);
+        const float a = driftTable_[static_cast<size_t>(idx & 1023)];
+        const float b = driftTable_[static_cast<size_t>((idx + 1) & 1023)];
+        w += (a + frac * (b - a)) * (0.25f * wobbleDepth_);
+      }
 
     // --- Tape write (push) BEFORE the head reads: the delay lines take the
     //     1-sample-old write (record-gated input + regenerated feedback); the
@@ -320,15 +507,39 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // --- Read the three heads (wobble-scaled positions, clamped) ---
     float r0 = 0.0f, r1 = 0.0f, r2 = 0.0f;
     for (int h = 0; h < 3; ++h) {
-      // The detune offset multiplies the read rate (delay length) BEFORE the
-      // wobble, so the wobble rides on top of it: (1 + detune) * (1 + w). At
-      // the 0.5 default detuneOffset_ is 0.0, the (1.0f + 0.0f) factor is
-      // exact, and the read stays bit-identical to the pre-detune path.
-      const float d = std::max(
-          1.0f, std::min(baseDelay_[static_cast<size_t>(h)] *
-                             (1.0f + static_cast<float>(detuneOffset_)) *
-                             (1.0f + w),
-                         static_cast<float>(maxRead)));
+      float d;
+      if (mode == kDoubler)
+        // Per-head decorrelation: the three heads get wow phase offsets
+        // (+1/3, +2/3) and a +-0.3 % ratio detune, so they ENSEMBLE (slow
+        // beat/chorus spread) instead of triple-copying one wobble.
+        {
+          const float phOff = (h == 0)   ? 0.0f
+                              : (h == 1) ? (1.0f / 3.0f)
+                                         : (2.0f / 3.0f);
+          float wh = 0.0f;
+          for (int k = 0; k < 3; ++k) {
+            float ph = lfoPhase_[static_cast<size_t>(k)] + phOff;
+            ph -= std::floor(ph);  // sinPhase takes cycles in [0,1)
+            const float s = fw::sinPhase(ph);
+            wh += (k == 0 ? 0.5714f : (k == 1 ? 0.2857f : 0.1429f)) * s;
+          }
+          d = std::max(
+              1.0f, std::min(baseDelay_[static_cast<size_t>(h)] *
+                                 kDoublerRatio[static_cast<size_t>(h)] *
+                                 (1.0f + static_cast<float>(detuneOffset_)) *
+                                 (1.0f + wh * wobbleDepth_),
+                             static_cast<float>(maxRead)));
+        }
+      else
+        // The detune offset multiplies the read rate (delay length) BEFORE the
+        // wobble, so the wobble rides on top of it: (1 + detune) * (1 + w). At
+        // the 0.5 default detuneOffset_ is 0.0, the (1.0f + 0.0f) factor is
+        // exact, and the read stays bit-identical to the pre-detune path.
+        d = std::max(
+            1.0f, std::min(baseDelay_[static_cast<size_t>(h)] *
+                               (1.0f + static_cast<float>(detuneOffset_)) *
+                               (1.0f + w),
+                           static_cast<float>(maxRead)));
       const float v =
           lines_[static_cast<size_t>(h)].popSample(0, d);
       if (h == 0) r0 = v;
@@ -358,13 +569,82 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     //     feedback into the tape write side. ---
     float fb = playback;
     colorMem_ += colorLpfCoef_ * (fb - colorMem_);
-    fb = fw::tanhSat(colorMem_ * 1.5f) * 0.9f * fbGain_;
+    if (mode == kChrome)
+      // Chrome-knee saturation swapped into the feedback path whole-term
+      // (the Shiny-Tape law: asymmetric knees, even-order chrome colour).
+      fb = chromeKneeSat(colorMem_ * 1.5f) * 0.9f * fbGain_;
+    else if (mode == kPump)
+      // Compandor-style slow comp pump (StudioDelay's compander concept): a
+      // downward comp cell -- the gain swings [1-depth, 1] on a smooth ~0.8 Hz
+      // sine (sine by construction, click-free) -- rides the feedback gain, so
+      // the loop alternately starves and breathes.
+      {
+        pumpPhase_ += pumpInc_;
+        pumpPhase_ -= std::floor(pumpPhase_);
+        const float comp =
+            1.0f - kPumpDepth *
+                       (0.5f + 0.5f * fw::sinPhase(pumpPhase_));
+        fb = fw::tanhSat(colorMem_ * 1.5f) * 0.9f * fbGain_ * comp;
+      }
+    else
+      // The original law (M0 + every mode that is not Chrome/Pump -- Dirty's
+      // feedback path is byte-identical to this, tuning round 1 T2).
+      fb = fw::tanhSat(colorMem_ * 1.5f) * 0.9f * fbGain_;
 
     // --- Record path: input drive -> tanh soft-clip -> record gate. This is
     //     the write pushed into the delay lines on the NEXT sample (the push-
     //     then-pop order above), so it is stored, not written, here. ---
     recGate_ += recGateCoef_ * (recGateTarget_ - recGate_);
-    tapeWrite_ = fw::tanhSat(x * driveGain_) * recGate_ + fb;
+    if (mode == kChrome)
+      // Chrome-knee saturation swapped into the record path whole-term.
+      tapeWrite_ = chromeKneeSat(x * driveGain_) * recGate_ + fb;
+    else if (mode == kDirty)
+      // Dirty (tuning round 1 T2): the DRIVE lives on the RECORD path -- the
+      // same slope-preserving tanh boost shape (identical +-1 asymptote, SAME
+      // unity small-signal slope, knee arriving at half the level; the 1/D
+      // compensation keeps the quiet-pass gain identical), so the record stage
+      // saturates early like a pushed tape machine. The feedback path stays
+      // byte-identical to Standard's law: oscillation behavior does NOT become
+      // easier. The +-10 safety clamp is the only excursion guard.
+      tapeWrite_ = fw::tanhSat(x * driveGain_ * kDirtyRecDrive) *
+                       (1.0f / kDirtyRecDrive) * recGate_ +
+                   fb;
+    else if (mode == kWarm)
+      // Warm (tuning round 1 T4): record-path warmth + subtle grain, gated
+      // together in ONE mode branch (per-mode state, reset on mode change):
+      // (a) a gentle 1-pole LPF (~6 kHz) dulls the recorded signal with age;
+      // (b) a subtle sample-and-hold amplitude texture (the grain concept,
+      // held between virtual-clock ticks) smoothed by a fast pole so the
+      // steps never click. Both ride the WRITE only -- the playback path and
+      // the tape spine are untouched.
+      {
+        const float raw = fw::tanhSat(x * driveGain_);
+        warmMem_ += warmCoef_ * (raw - warmMem_);
+        grainPhase_ += grainInc_;
+        if (grainPhase_ >= 1.0f) {
+          grainPhase_ -= 1.0f;
+          grainSeed_ ^= grainSeed_ << 13;
+          grainSeed_ ^= grainSeed_ >> 17;
+          grainSeed_ ^= grainSeed_ << 5;
+          grainHold_ =
+              static_cast<float>(grainSeed_ >> 8) / 8388607.5f - 1.0f;
+        }
+        grainMem_ += grainSmoothCoef_ * (grainHold_ - grainMem_);
+        tapeWrite_ = warmMem_ * (1.0f + kWarmGrainDepth * grainMem_) *
+                         recGate_ +
+                     fb;
+      }
+    else
+      tapeWrite_ = fw::tanhSat(x * driveGain_) * recGate_ + fb;
+    if (mode == kSpliced)
+      // Print-through: a faint ghost of the PREVIOUS generation's write
+      // pre-echoes onto the record (the splice-and-splice-over tape law).
+      // New per-mode state (printMem_), hard-skipped outside the mode,
+      // reset on mode change.
+      {
+        tapeWrite_ += kPrintThroughGain * printMem_;
+        printMem_ = tapeWrite_;
+      }
 
     // --- Echo return: level -> bass HPF -> treble LPF -> splice dropouts ---
     float echo = playback * echoLevelGain_;
@@ -382,9 +662,15 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
       const int ms = 5 + static_cast<int>(lcg_ % 26u);  // 5..30 ms
       notchRemaining_ =
           std::max(1, static_cast<int>(ms * sampleRate_ / 1000.0));
-      // Depth up to -12 dB (gain floor 0.2512); a lighter tap is common.
-      notchTarget_ = 0.2512f + 0.7488f *
-                         static_cast<float>((lcg_ >> 16) & 0xffu) / 255.0f;
+      if (mode == kSpliced)
+        // Spliced: deeper notches -- the gain floor drops to -20 dB.
+        notchTarget_ = kSplicedNotchFloor +
+                       (1.0f - kSplicedNotchFloor) *
+                           static_cast<float>((lcg_ >> 16) & 0xffu) / 255.0f;
+      else
+        // Depth up to -12 dB (gain floor 0.2512); a lighter tap is common.
+        notchTarget_ = 0.2512f + 0.7488f *
+                           static_cast<float>((lcg_ >> 16) & 0xffu) / 255.0f;
     }
     notchCurrent_ += 0.25f * (notchTarget_ - notchCurrent_);
     echo *= notchCurrent_;

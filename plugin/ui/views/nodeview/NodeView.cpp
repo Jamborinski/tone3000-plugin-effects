@@ -242,6 +242,22 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "fet -- fast, punchy JFET-knee compressor cell inside the feedback loop (sustain + duck)",
       "opto -- slow, program-dependent optical-cell breathing inside the feedback loop",
       "grit -- wavefold chain (asymmetric pre-emphasis + two-stage clipper + foldback) + glue compressor + sample-and-hold ZOH resampling + coarse 7-bit feedback grid + 10-bit cap; gritty, aliases by design, stays bounded"};
+  // TapeEcho's mode wave (2026-12; DISPLAY-ONLY grouping: the Standard column
+  // = Standard/Clean/Warm, Transport = Warped/Doubler/Dirty, Character =
+  // Chrome/Spliced/Pump; the menu lists them in enum order within columns).
+  static const char* te[TapeEcho::kNumModes] = {
+      // Standard family:
+      "standard -- the original tape law, bit-identical: three heads, tanh saturation, wear, dropouts, noise bed",
+      "warped -- a random-walk wow drift wanders over the 3-LFO sum; the transport never repeats itself",
+      "doubler -- wow phase offsets + ratio detune make the heads ensemble instead of triple-copying (your head routing is kept; entering re-seeds Rate/Wow)",
+      "dirty -- driven record path: the record stage saturates early like a pushed tape machine while the feedback law stays standard (entering re-seeds Input/Age)",
+      // Character:
+      "chrome -- chrome-knee saturation on record + feedback, halved noise bed: new-tape gloss, tight transport",
+      "spliced -- 4x dropout rate, deeper notches, and print-through: a faint ghost of the previous generation pre-echoes",
+      "pump -- a classic compandor-style comp cell (~0.8 Hz) modulates the feedback gain; the loop breathes",
+      // Standard family (appended, tuning round 1):
+      "clean -- cleaner, crisper, less-modulated tape: 0.35x wow depth, halved noise bed, a quarter of the dropout rate (entering re-seeds Wow/Age/Noise/Hum/Treble)",
+      "warm -- warmed-up nostalgic tape: a gentle ~6 kHz warmth filter on the record path plus a subtle grain texture, under heavy wear (entering re-seeds Age/Wow/Treble/Noise/Input)"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -251,6 +267,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "overdrive") return od[juce::jlimit(0, Overdrive::kNumModes - 1, m)];
   if (kind == "rackreverb") return rr[juce::jlimit(0, RackReverb::kNumModes - 1, m)];
   if (kind == "rackDelay") return rd[juce::jlimit(0, RackDelay::kNumModes - 1, m)];
+  if (kind == "tapeEcho") return te[juce::jlimit(0, TapeEcho::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -2011,7 +2028,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     if (heads.isEmpty()) heads = "No heads";
     if (b.tapeEchoRev >= 0.5)
       heads += juce::String(juce::CharPointer_UTF8(" \u00b7 Rev"));
-    modeLine = heads;
+    // Mode wave (2026-12): the bar leads with the current MODE name (the mode
+    // button's menu picks it) and keeps the head summary alongside -- the
+    // same " \u00b7 " separator idiom as the rackDelay branch below.
+    const int mode =
+        juce::jlimit(0, TapeEcho::kNumModes - 1, (int)std::lround(b.tapeEchoMode));
+    modeLine = juce::String(TapeEcho::modeName(mode)) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) + heads;
     // The five H1/H2/H3/Rev/Sync toggle buttons in the strip (same 0/1
     // toggle pattern as the studioDelay Tap A-D buttons below). (Rec/Hum are
     // pinned to fixed defaults -- record on, 60 Hz hum -- no UI; the spring
@@ -2043,6 +2066,21 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
     }
+    // Preset bar (the 2026-12 mode wave): tapeEcho carries its OWN branch
+    // above (the shared reveal branch below never sees it), so reveal the
+    // four preset buttons here -- the same wiring the retroreverb/rackreverb
+    // branch uses (the Fresh/Vintage factory presets live in
+    // presetFactoryTable; user presets persist via t3k::presets::Store).
+    st.presetB().setButtonText("Presets");
+    st.presetB().setHelpText("Choose a preset (built-in or user)");
+    st.presetB().setVisible(true);
+    st.presetNameB().setHelpText("Rename the current user preset");
+    st.presetNameB().setVisible(true);
+    st.savePresetB().setHelpText("Save the current program + controls as a user preset");
+    st.savePresetB().setVisible(true);
+    st.deletePresetB().setHelpText("Delete the current user preset");
+    st.deletePresetB().setVisible(true);
+    updatePresetButtons();
   } else if (k == "rackDelay") {
     // The mode bar shows a TAP SUMMARY of which taps are on, mirroring the
     // TapeEcho head-summary format ("H1" / "H1+H2" / "No heads") with T1/T2/T3:
@@ -3779,8 +3817,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "rackDelay")
     return ModeTableEntry{RackDelay::kNumModes, "rackDelayMode",
                           [](int m) { return RackDelay::modeName(m); }};
-  // tapeEcho: NO mode-table entry -- its routing is the four H1/H2/H3/Rev
-  // toggle buttons in the strip (refreshModeLine), not a mode menu.
+  if (kind == "tapeEcho")
+    return ModeTableEntry{TapeEcho::kNumModes, "tapeEchoMode",
+                          [](int m) { return TapeEcho::modeName(m); }};
   return std::nullopt;
 }
 }  // namespace
@@ -3966,6 +4005,32 @@ void NodeView::openModeMenu() {
     showStripMenu(std::move(cols), anchor);
     return;
   }
+  if (k == "tapeEcho") {
+    // The 9 modes as a 3-column family menu (the RackDelay family layout):
+    // the Standard column (Standard/Clean/Warm -- the tuning round 1 pairing),
+    // Transport (Warped/Doubler/Dirty), Character (Chrome/Spliced/Pump). The
+    // category grouping is DISPLAY-ONLY: makeItem carries the true mode int,
+    // so the enum order and the save contract never move. The TapeEcho mode is
+    // NOT a preset loader on the menu row (the wrapper's tapeEchoMode setter
+    // mirrors the entry seed itself), so the plain setBlockParam is the whole
+    // action. Three columns -> default row metrics (148px).
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[3] = {
+        {"Standard",  {0, 7, 8},   3},
+        {"Transport", {1, 2, 3},    3},
+        {"Character", {4, 5, 6},    3},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
   if (k == "studioreverb") {
     // Studio reverb: the 25 voices as a 5-column x 5-row grid in
     // StudioReverb::kModeDisplayOrder (display-only: Reverse Swell sits
@@ -4113,6 +4178,43 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"springModRate", b.springModRate},
         {"springWidth", b.springWidth},
         {"springModDepth", b.springModDepth},
+    };
+  if (b.effectKind.toStdString() == "tapeEcho")
+    return {
+        // Mode wave (2026-12): tapeEchoMode FIRST so the recall order is safe
+        // -- the ProcessorChain tapeEchoMode setter can re-seed the entry
+        // fields on a live transition (rackReverbVint-first rule), and every
+        // field is captured explicitly AFTER it, so the recall overwrites any
+        // re-seed with the captured values. Key order mirrors
+        // ChainBlock.h's tapeEchoParams() packer.
+        {"tapeEchoMode", (double)b.tapeEchoMode},
+        {"tapeEchoHead1", b.tapeEchoHead1},
+        {"tapeEchoHead2", b.tapeEchoHead2},
+        {"tapeEchoHead3", b.tapeEchoHead3},
+        {"tapeEchoRev", b.tapeEchoRev},
+        {"tapeEchoRate", b.tapeEchoRate},
+        {"tapeEchoIntensity", b.tapeEchoIntensity},
+        {"tapeEchoInput", b.tapeEchoInput},
+        {"tapeEchoRecord", b.tapeEchoRecord},
+        {"tapeEchoAge", b.tapeEchoAge},
+        {"tapeEchoNoise", b.tapeEchoNoise},
+        {"tapeEchoHum", b.tapeEchoHum},
+        {"tapeEchoWow", b.tapeEchoWow},
+        {"tapeEchoBass", b.tapeEchoBass},
+        {"tapeEchoTreble", b.tapeEchoTreble},
+        {"tapeEchoEchoLevel", b.tapeEchoEchoLevel},
+        {"tapeEchoReverbLevel", b.tapeEchoReverbLevel},
+        {"tapeEchoSpring", b.tapeEchoSpring},
+        {"tapeEchoSync", b.tapeEchoSync},
+        {"tapeEchoEchoPan", b.tapeEchoEchoPan},
+        {"tapeEchoReverbPan", b.tapeEchoReverbPan},
+        {"tapeEchoDwell", b.tapeEchoDwell},
+        {"tapeEchoSpringSize", b.tapeEchoSpringSize},
+        {"tapeEchoSpringDecay", b.tapeEchoSpringDecay},
+        {"tapeEchoSpringDark", b.tapeEchoSpringDark},
+        {"tapeEchoSpringDiffuse", b.tapeEchoSpringDiffuse},
+        {"tapeEchoWidth", b.tapeEchoWidth},
+        {"tapeEchoDetune", b.tapeEchoDetune},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -4355,6 +4457,59 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"springModRate", p.modRate},
           {"springWidth", p.width},
           {"springModDepth", p.modDepth},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "tapeEcho") {
+    // The 2 factory tapeEcho presets (the 2026-12 mode wave): Fresh = the
+    // clean-new-tape law (no wear, no bed, bright), Vintage = the worn
+    // transport (Old tape, hum bed, deep wow). Both carry ALL 27 tape params
+    // + tapeEchoMode 0 FIRST (the mode key leads because the setter can
+    // re-seed on a live transition -- the ocean/spring precedent). Key order
+    // mirrors presetCapture's tapeEcho branch (ChainBlock packer order).
+    struct TapePreset {
+      const char* name;
+      double age, noise, hum, wow, treble;
+    };
+    static const TapePreset kTapePresets[] = {
+        {"Fresh",   0.0, 0.0,  0.0, 0.15, 0.6},
+        {"Vintage", 2.0, 0.5,  1.0, 0.5,  0.35},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kTapePresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"tapeEchoMode", 0.0},
+          {"tapeEchoHead1", 1.0},
+          {"tapeEchoHead2", 0.0},
+          {"tapeEchoHead3", 0.0},
+          {"tapeEchoRev", 0.0},
+          {"tapeEchoRate", 0.5},
+          {"tapeEchoIntensity", 0.3},
+          {"tapeEchoInput", 0.8},
+          {"tapeEchoRecord", 1.0},
+          {"tapeEchoAge", p.age},
+          {"tapeEchoNoise", p.noise},
+          {"tapeEchoHum", p.hum},
+          {"tapeEchoWow", p.wow},
+          {"tapeEchoBass", 0.5},
+          {"tapeEchoTreble", p.treble},
+          {"tapeEchoEchoLevel", 0.7},
+          {"tapeEchoReverbLevel", 0.5},
+          {"tapeEchoSpring", 1.0},
+          {"tapeEchoSync", 0.0},
+          {"tapeEchoEchoPan", 0.5},
+          {"tapeEchoReverbPan", 0.5},
+          {"tapeEchoDwell", 0.7},
+          {"tapeEchoSpringSize", 0.8},
+          {"tapeEchoSpringDecay", 0.8},
+          {"tapeEchoSpringDark", 0.65},
+          {"tapeEchoSpringDiffuse", 0.6},
+          {"tapeEchoWidth", 0.5},
+          {"tapeEchoDetune", 0.5},
       };
       out.push_back(std::move(pr));
     }

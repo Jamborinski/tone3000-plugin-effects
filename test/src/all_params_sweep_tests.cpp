@@ -154,6 +154,14 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
       {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
+      // TapeEcho: 1 s render -- the block is 100% wet (no dry path) and the
+      // heads default to 270/513/743 ms, so a 0.25 s probe would render pure
+      // silence for every knob. Mode wave (2026-12): tapeEchoMode (0..6) is
+      // the kind's mode axis -- a menu param outside paramsFor, so it rides
+      // the synthesized intModeAxis (all 9 modes pairwise-audible per
+      // tape_echo_tests.cpp's AllModesPairwiseDistinct).
+      {EffectKind::TapeEcho, "tapeEcho", "TapeEcho", true, "tapeEchoMode", 9, 1,
+       kDelayRenderLen, 0.5, false, false, false, false, nullptr, true},
       {EffectKind::StudioReverb, "studioreverb", "StudioReverb", true, "studioReverbMode",
        StudioReverb::kNumModes, 1},
       {EffectKind::StudioCompressor, "studioCompressor", "StudioCompressor",
@@ -180,6 +188,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
   else if (std::string(kindString) == "rackDelay") b.rackDelayMode = mode;
+  else if (std::string(kindString) == "tapeEcho") b.tapeEchoMode = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -187,6 +196,13 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
 // "inert in this state" reading, so the sweep turns the companion on.
 const std::map<std::string, std::vector<std::pair<std::string, double>>>& companionTable() {
   static const std::map<std::string, std::vector<std::pair<std::string, double>>> t = {
+      // TapeEcho reverb-return knobs: reverbLevel/dwell/reverbPan only act
+      // when the spring return is ON (rev defaults to 0 -- the return path is
+      // gated off entirely), so the sweep turns the companion on per the
+      // cabLevelB/cabBlend precedent.
+      {"tapeEchoReverbLevel", {{"tapeEchoRev", 1.0}}},
+      {"tapeEchoDwell", {{"tapeEchoRev", 1.0}}},
+      {"tapeEchoReverbPan", {{"tapeEchoRev", 1.0}}},
       // StudioCompressor EQ: freq/Q only move the band when its gain leaves
       // 0 dB (StudioCompressor.cpp:255-261: lowDb=(gain-0.5)*24).
       {"studioCompressorEqLowFreq", {{"studioCompressorEqLowGain", 0.8}}},
@@ -326,6 +342,25 @@ const std::map<std::string, std::string>& exemptTable() {
       // this exemption's audit). The seeded unit pins are the honest cover.
       {"RackDelay:rackDelayWidth",
        "mono-mirrored probe; the M/S fold acts on the side signal only (3.0-3.9e-5 dither-only, measured)"},
+      // TapeEcho Width: the same M/S fold shape (TapeEcho.cpp process(): the
+      // w != 1.0 guard, scheme (a) -- width 0 = mono mid, 0.5 = native skip,
+      // 1 = extended 2x side); the sweep probe is mono-mirrored, so s ~ 0 and
+      // every width renders the same mid -- measured bit-identical at all 3
+      // knob positions. Live per the seeded TapeEchoWidthTest.WidthIsLiveOnStereoSide
+      // pin (width 0 collapses L == R bit-exactly on a side-energy probe;
+      // width 1 and 0.5 differ); same probe-construction shape as
+      // RackDelay:rackDelayWidth above.
+      {"TapeEcho:tapeEchoWidth",
+       "mono-mirrored probe; the M/S fold acts on the side signal only (bit-identical at 0/0.5/1, measured); live per the seeded stereo-side pin"},
+      // TapeEcho Noise: the noise bed rides the echo return scaled by
+      // noiseGain_ = 2e-5 * 10^(3*noise) * ageFactor -- at the probe's levels
+      // the 0.2 <-> 0.5 step moves the bed by a measured maxdiff 5.1e-5,
+      // under the 1e-4 floor (same sub-floor class as RackDelay:rackDelayNoise
+      // above: the bed IS the effect at this probe level). Live per the
+      // seeded TapeEchoNoiseTest.NoiseBedRaisesTheSilentFloor pin (the 0 -> 1
+      // step lifts the post-echo floor ~1000x, far above the floor).
+      {"TapeEcho:tapeEchoNoise",
+       "bed delta 5.1e-5 < 1e-4 at probe levels (measured); live per the seeded silent-floor pin"},
       // RackDelay Noise: the dither blend (shaped <-> TPDF, WetDelayBuffer.cpp
       // clarity = 1 - noise) redistributes energy at the quantizer-step scale:
       // ditherAmp = 0.5/4096 = 1.2e-4 at the 12-bit default detent, so the
@@ -716,6 +751,7 @@ T3K_SWEEP_KIND_TEST(StudioDelay)
 T3K_SWEEP_KIND_TEST(Overdrive)
 T3K_SWEEP_KIND_TEST(RetroReverb)
 T3K_SWEEP_KIND_TEST(RackDelay)
+T3K_SWEEP_KIND_TEST(TapeEcho)
 T3K_SWEEP_KIND_TEST(SpringReverb)
 T3K_SWEEP_KIND_TEST(OceanReverb)
 T3K_SWEEP_KIND_TEST(BbdDelay)

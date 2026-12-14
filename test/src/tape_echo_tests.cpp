@@ -8,6 +8,9 @@
 // The engine runs at 48 kHz (the house chain domain).
 
 #include "TapeEcho.h"
+#include "ChainBlock.h"
+#include "Processor.h"
+#include "model/ChainState.h"
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -15,6 +18,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace {
@@ -452,4 +460,821 @@ TEST(TapeEchoToneTest, TrebleKnobIsLiveAtEveryStep) {
     // than the bottom (the measured first-pass ratio is ~5x in power).
     EXPECT_GT(hf.back(), hf.front() * 2.0) << "rate " << rate;
   }
+}
+
+// --- TapeEcho mode wave (2026-12): the 7-voice mode axis ----------------------
+//
+// The mode wave replicates the RackDelay pattern (the 9-mode wave, same file
+// family): mode 0 (Standard) is the pre-wave law BIT-IDENTICALLY (the golden
+// digest below pins it), every mode's stages are hard-skipped when inactive,
+// the mode int is an append-only save contract, entry seeds fire on the LIVE
+// mode-change edge only (setParamsFromState pre-syncs the latch), and the
+// per-mode level parity is wrapper-side (ChainBlock::kTapeEchoModeTrimDb).
+
+namespace {
+
+// The spring tank is time-seeded at prepare(), so every deterministic render
+// reseeds it identically (the suite-wide discipline, tape_echo_tests.cpp's
+// spring-return precedent).
+constexpr std::uint32_t kTeSpringSeed = 0x5EED1234u;
+
+// The pinned M0 golden digest (FNV-1a 32 over the raw render bytes): every
+// M0 render in this file must reproduce it exactly -- the bit-identity proof
+// the mode wave was built around.
+constexpr std::uint32_t kTeStandardGoldenDigest = 0x528B23C4u;  // pinned from the first run
+
+// FNV-1a-32 over the raw render bytes (the rack_delay digest idiom): the
+// bit-identity proof the mode wave was built around.
+std::uint32_t teDigest(const std::vector<float>& v) {
+  std::uint32_t h = 2166136261u;
+  for (const float s : v) {
+    std::uint32_t w;
+    std::memcpy(&w, &s, sizeof(w));
+    h ^= w;
+    h *= 16777619u;
+  }
+  return h;
+}
+
+// Normalized RMS difference (the studio_delay/rack_delay distinctness gate
+// idiom).
+double tePairNrmsd(const std::vector<float>& a, const std::vector<float>& b) {
+  double num = 0.0, den = 0.0;
+  const size_t n = std::min(a.size(), b.size());
+  for (size_t i = 0; i < n; ++i) {
+    const double d = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+    num += d * d;
+    den += static_cast<double>(b[i]) * static_cast<double>(b[i]);
+  }
+  return den > 0.0 ? std::sqrt(num / den) : 0.0;
+}
+
+// Deterministic noise-like stimulus (xorshift32, fixed seed -- identical bytes
+// on every run, the reproducibility contract).
+std::vector<float> teNoise(int n, std::uint32_t seed, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  std::uint32_t s = seed;
+  for (int i = 0; i < n; ++i) {
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    const double u = (static_cast<double>(s) / 4294967295.0) * 2.0 - 1.0;
+    v[static_cast<size_t>(i)] = amp * static_cast<float>(u);
+  }
+  return v;
+}
+
+// Factory-default engine Params (the TapeEcho::Params struct defaults ARE the
+// factory dials -- head1 on, rate 0.5 -> 270 ms, intensity 0.3, input 0.8,
+// wow 0.25, treble 0.5, echoLevel 0.7, width 0.5, detune 0.5) at the given
+// mode.
+TapeEcho::Params teModeParams(int mode) {
+  TapeEcho::Params p;
+  p.mode = mode;
+  return p;
+}
+
+// One engine render at the given mode (+ optional param mutations), fresh
+// engine per render. TWO-STAGE push (the rack_delay renderModeMut pattern):
+// stage 1 is the live mode ENTRY (the entry seed fires on the mode change),
+// stage 2 dials the mutations ON TOP of the entered state (same mode: the
+// seed does not re-fire; the mutation's fields win, untouched fields keep the
+// seed).
+std::vector<float> teRenderModeMut(
+    int mode, const std::vector<float>& in,
+    const std::function<void(TapeEcho::Params&)>& mut) {
+  TapeEcho d;
+  d.prepare(kFs);
+  d.reseedSpring(kTeSpringSeed);
+  d.setParams(teModeParams(mode));
+  TapeEcho::Params p = d.params();
+  if (mut) mut(p);
+  d.setParams(p);
+  return tePipe(d, in);
+}
+
+std::vector<float> teRenderMode(int mode, const std::vector<float>& in) {
+  return teRenderModeMut(mode, in, nullptr);
+}
+
+// ChainBlock-level render: the block's engine FOLLOWED BY the wrapper-side
+// mode trim (the Processor.cpp dispatch order) -- the exact production path
+// short of the chain mixer. Mirrors prepareChainBlock's snap so the trim is
+// at rest (hoisted constant multiply, no glide) for the whole render.
+std::vector<float> teRenderBlockTrimmed(int mode, const std::vector<float>& in) {
+  ChainBlock b("te-trim-test", ChainBlockType::EFFECT);
+  b.tapeEcho.prepare(kFs);
+  b.tapeEcho.reseedSpring(kTeSpringSeed);
+  b.tapeEcho.setParams(teModeParams(mode));
+  b.tapeEchoMode = mode;
+  b.tapeEchoModeTrimGain.reset(kFs, ChainBlock::kTapeEchoTrimTauSec);
+  b.tapeEchoModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(ChainBlock::kTapeEchoModeTrimDb[mode]));
+  std::vector<float> out;
+  out.reserve(in.size());
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    b.tapeEcho.process(buf);
+    b.processTapeEchoModeTrim(buf, 2, kBlock);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+double teRmsOf(const std::vector<float>& v) {
+  double e = 0.0;
+  for (const float s : v) e += static_cast<double>(s) * s;
+  return v.empty() ? 0.0 : std::sqrt(e / static_cast<double>(v.size()));
+}
+
+}  // namespace
+
+TEST(TapeEchoModeTest, StandardGoldenDigestPinned) {
+  // The bit-identity anchor: the factory-default Standard render of the burst
+  // probe reproduces the pinned FNV-1a digest EXACTLY. If any mode block ever
+  // leaks into M0 (a mode check that is not a hard skip), this breaks.
+  const auto out = teRenderMode(TapeEcho::kStandard, teBurst());
+  const std::uint32_t dg = teDigest(out);
+  std::printf("-- TapeEchoStandardGoldenDigest: 0x%08X --\n", dg);
+  EXPECT_EQ(dg, kTeStandardGoldenDigest)
+      << "the Standard render is no longer bit-identical to the pinned digest";
+}
+
+TEST(TapeEchoModeTest, StandardDigestSurvivesModeCycling) {
+  // Hard-skip proof: a CONTROL engine and a CHURNED engine walk the SAME
+  // procedure -- prime render, (churn: every other mode with a render), back
+  // to Standard, reset(), closing render -- and the closing renders must be
+  // bit-identical. What the proof pins: reset() clears every signal-memory
+  // and per-mode state (drift phase, pump phase, print-through memory), so if
+  // any mode block leaked its selection or its state into M0 (a non-hard-skip),
+  // the churned closing render would diverge from the control's.
+  const auto in = teBurst();
+
+  TapeEcho ctrl;
+  ctrl.prepare(kFs);
+  ctrl.reseedSpring(kTeSpringSeed);
+  ctrl.setParams(teModeParams(TapeEcho::kStandard));
+  tePipe(ctrl, in);  // warm-up (discarded): equalises the warm state
+  ctrl.setParams(teModeParams(TapeEcho::kStandard));
+  ctrl.reset();
+  const auto ctrlOut = tePipe(ctrl, in);
+
+  for (int m = 1; m < TapeEcho::kNumModes; ++m) {
+    TapeEcho d;
+    d.prepare(kFs);
+    d.reseedSpring(kTeSpringSeed);
+    d.setParams(teModeParams(TapeEcho::kStandard));
+    tePipe(d, in);  // warm-up (discarded)
+    d.setParams(teModeParams(m));
+    tePipe(d, in);  // mode-state churn (discarded)
+    d.setParams(teModeParams(TapeEcho::kStandard));
+    d.reset();
+    const auto out = tePipe(d, in);
+    EXPECT_EQ(teDigest(out), teDigest(ctrlOut))
+        << TapeEcho::modeName(m)
+        << " churn leaked into the M0 render -- a mode block is not hard-skipped";
+  }
+
+  // And the Standard law itself still reproduces the pinned golden digest on
+  // the plain fresh-engine path (the warm-up above is what moved it).
+  const auto fresh = teRenderMode(TapeEcho::kStandard, in);
+  EXPECT_EQ(teDigest(fresh), kTeStandardGoldenDigest);
+}
+
+TEST(TapeEchoModeTest, AllModesPairwiseDistinct) {
+  // The distinctness audit: every pair of the 7 modes must clear the
+  // studio_delay/rack_delay gate (nrmsd >= 0.05). Feedback is raised to 0.6
+  // and input drive to 0.9 so the saturation/pump/print-through cells in the
+  // feedback path carry real signal (at the gentle 0.30 factory tail the
+  // Dirty/Pump deltas hide under the first echo's energy).
+  const auto in = teNoise(2 * kFs, 0x5EED1234u, 0.4f);
+  auto mut = [](TapeEcho::Params& p) { p.intensity = 0.6; p.input = 0.9; };
+  std::vector<std::vector<float>> outs;
+  for (int m = 0; m < TapeEcho::kNumModes; ++m)
+    outs.push_back(teRenderModeMut(m, in, mut));
+  ASSERT_EQ(outs.size(), static_cast<size_t>(TapeEcho::kNumModes));
+
+  // Level-parity readout (the trim-table measurement): per-mode RMS at the
+  // raised dials prints here; the FACTORY-dial deltas that drive the trim
+  // table print in ModeLevelParityAtFactoryDials below.
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    std::printf("-- tape mode RMS (raised) %s: %.4f --\n", TapeEcho::modeName(m),
+                teRmsOf(outs[static_cast<size_t>(m)]));
+  }
+
+  double minPair = 1.0;
+  int minA = -1, minB = -1;
+  for (int a = 0; a < TapeEcho::kNumModes; ++a)
+    for (int b = a + 1; b < TapeEcho::kNumModes; ++b) {
+      const double nrmsd =
+          tePairNrmsd(outs[static_cast<size_t>(a)], outs[static_cast<size_t>(b)]);
+      EXPECT_GT(nrmsd, 0.0) << TapeEcho::modeName(a) << " and "
+                            << TapeEcho::modeName(b) << " are bit-identical";
+      EXPECT_GE(nrmsd, 0.05) << TapeEcho::modeName(a) << " vs "
+                             << TapeEcho::modeName(b) << " nrmsd " << nrmsd;
+      if (nrmsd < minPair) {
+        minPair = nrmsd;
+        minA = a;
+        minB = b;
+      }
+    }
+  std::printf("-- TapeEcho AllModesPairwiseDistinct: MIN pair %s <-> %s nrmsd %.4f --\n",
+              TapeEcho::modeName(minA), TapeEcho::modeName(minB), minPair);
+}
+
+TEST(TapeEchoModeTest, AllModesAreBoundedAndFinite) {
+  // Max drive/feedback (intensity 1.0 self-oscillates by design): every mode
+  // must stay finite and inside the engine's isfinite/jlimit(+-10) safety
+  // clamp -- the clamp is a stability guard, never a normal operating point.
+  const auto in = teNoise(kFs, 0x7E57DEDu, 0.5f);
+  auto mut = [](TapeEcho::Params& p) { p.intensity = 1.0; p.input = 1.0; };
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    const auto out = teRenderModeMut(m, in, mut);
+    float peak = 0.0f;
+    for (const float s : out) {
+      ASSERT_TRUE(std::isfinite(s)) << TapeEcho::modeName(m) << " went non-finite";
+      peak = std::max(peak, std::abs(s));
+    }
+    ASSERT_LE(peak, 10.0f) << TapeEcho::modeName(m) << " escaped the safety clamp";
+    std::printf("-- tape max-drive peak %s: %.3f --\n", TapeEcho::modeName(m), peak);
+  }
+}
+
+TEST(TapeEchoModeTest, ModeClampAndNames) {
+  TapeEcho d;
+  d.prepare(kFs);
+  // Out-of-range ints clamp on EVERY path (the append-only save contract).
+  d.setParams(teModeParams(-7));
+  EXPECT_EQ(d.params().mode, 0);
+  d.setParams(teModeParams(99));
+  EXPECT_EQ(d.params().mode, TapeEcho::kNumModes - 1);
+
+  // The name table: exactly kNumModes entries, non-empty, pairwise distinct,
+  // and index-clamped like the engine's own reads.
+  EXPECT_EQ(TapeEcho::kNumModes, 9);
+  std::set<std::string> names;
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    const char* n = TapeEcho::modeName(m);
+    ASSERT_NE(n, nullptr);
+    EXPECT_GT(std::strlen(n), 0u) << "mode " << m << " has an empty name";
+    names.insert(n);
+  }
+  EXPECT_EQ(names.size(), static_cast<size_t>(TapeEcho::kNumModes));
+  EXPECT_STREQ(TapeEcho::modeName(-1), "Standard");
+  EXPECT_STREQ(TapeEcho::modeName(99), "Warm");
+  EXPECT_STREQ(TapeEcho::modeName(TapeEcho::kDoubler), "Doubler");
+}
+
+TEST(TapeEchoModeTest, ModeEntrySeedFiresOnLiveChangeOnly) {
+  // The entry-seed table (TapeEcho::applyEntrySeed is the single source of
+  // truth): a LIVE transition into a mode re-seeds that mode's entry set;
+  // fields OUTSIDE the mode's seed set are untouched; a same-mode reselect
+  // never re-fires. Standard (M0) has NO entry seed -- the bit-identical law.
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    TapeEcho d;
+    d.prepare(kFs);
+    // Leave the boot mode first (a fresh engine's lastMode_ IS kStandard, so a
+    // direct push of mode 0 could never observe a seed), then dial EVERY
+    // seedable field to a value clearly off m's seed.
+    const int depart =
+        (m == TapeEcho::kStandard) ? TapeEcho::kWarped : TapeEcho::kStandard;
+    d.setParams(teModeParams(depart));
+    TapeEcho::Params away = teModeParams(depart);
+    away.wow = 0.02;
+    away.age = 1.87;
+    away.input = 0.11;
+    away.head1 = 0.0;
+    away.head2 = 0.0;
+    away.head3 = 0.0;
+    away.rate = 0.05;
+    away.intensity = 0.02;
+    away.noise = 0.77;
+    away.treble = 0.03;
+    away.bass = 0.25;   // never seeded by any mode -- must survive
+    away.detune = 0.42; // never seeded by any mode -- must survive
+    d.setParams(away);
+    // Transition INTO m: the entry seed must overwrite m's fields exactly.
+    TapeEcho::Params into = away;
+    into.mode = m;
+    d.setParams(into);
+    const std::string name = TapeEcho::modeName(m);
+    ASSERT_EQ(d.params().mode, m) << name;
+    const auto got = d.params();
+    // Each mode seeds only ITS OWN field set: check the seeded fields equal
+    // the table exactly, and the away dials OUTSIDE the mode's set survive.
+    switch (m) {
+      case TapeEcho::kWarped:
+        EXPECT_DOUBLE_EQ(got.wow, 1.0) << name;
+        EXPECT_DOUBLE_EQ(got.age, 1.0) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.7) << name;
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.77) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.03) << name;
+        break;
+      case TapeEcho::kDoubler:
+        // Tuning round 1 (T1): the head AUTO-SET is gone -- the user's head
+        // routing survives the seed; only rate/wow are seeded.
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name << ": head routing moved";
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name << ": head routing moved";
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name << ": head routing moved";
+        EXPECT_DOUBLE_EQ(got.rate, 0.65) << name;
+        EXPECT_DOUBLE_EQ(got.wow, 0.3) << name;
+        EXPECT_DOUBLE_EQ(got.age, 1.87) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.input, 0.11) << name;
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.77) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.03) << name;
+        break;
+      case TapeEcho::kDirty:
+        // Tuning round 1 (T2): input/age only -- NO intensity bump (the
+        // feedback law stays Standard's).
+        EXPECT_DOUBLE_EQ(got.input, 0.9) << name;
+        EXPECT_DOUBLE_EQ(got.age, 1.0) << name;
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.wow, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.77) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.03) << name;
+        break;
+      case TapeEcho::kChrome:
+        EXPECT_DOUBLE_EQ(got.age, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.75) << name;
+        EXPECT_DOUBLE_EQ(got.wow, 0.1) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.11) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name;
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        break;
+      case TapeEcho::kSpliced:
+        EXPECT_DOUBLE_EQ(got.age, 1.2) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.35) << name;
+        EXPECT_DOUBLE_EQ(got.wow, 0.4) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.11) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name;
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.03) << name;
+        break;
+      case TapeEcho::kPump:
+        EXPECT_DOUBLE_EQ(got.intensity, 0.55) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.75) << name;
+        EXPECT_DOUBLE_EQ(got.wow, 0.02) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.age, 1.87) << name;
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.77) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.03) << name;
+        break;
+      case TapeEcho::kClean:
+        // Tuning round 1 (T4): the crisp new-tape floor seed.
+        EXPECT_DOUBLE_EQ(got.wow, 0.1) << name;
+        EXPECT_DOUBLE_EQ(got.age, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.hum, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.65) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.11) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name;
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        break;
+      case TapeEcho::kWarm:
+        // Tuning round 1 (T4): the nostalgic worn-tape seed.
+        EXPECT_DOUBLE_EQ(got.age, 1.5) << name;
+        EXPECT_DOUBLE_EQ(got.wow, 0.45) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.4) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.25) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.75) << name;
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name << ": non-seeded field moved";
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        break;
+      default:
+        // kStandard: NO entry seed -- the away dials survive verbatim.
+        EXPECT_DOUBLE_EQ(got.wow, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.age, 1.87) << name;
+        EXPECT_DOUBLE_EQ(got.input, 0.11) << name;
+        EXPECT_DOUBLE_EQ(got.intensity, 0.02) << name;
+        EXPECT_DOUBLE_EQ(got.head1, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head2, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.head3, 0.0) << name;
+        EXPECT_DOUBLE_EQ(got.rate, 0.05) << name;
+        EXPECT_DOUBLE_EQ(got.noise, 0.77) << name;
+        EXPECT_DOUBLE_EQ(got.treble, 0.03) << name;
+        break;
+    }
+    // Fields outside every seed set survive in ALL modes.
+    EXPECT_DOUBLE_EQ(got.bass, 0.25) << name << ": seed touched bass";
+    EXPECT_DOUBLE_EQ(got.detune, 0.42) << name << ": seed touched detune";
+
+    // Same-mode reselect never re-fires: dialing a seedable knob while
+    // already in the mode survives another push of that same mode.
+    TapeEcho::Params p = d.params();
+    p.intensity = 0.123;
+    p.wow = 0.456;
+    d.setParams(p);
+    EXPECT_DOUBLE_EQ(d.params().intensity, 0.123)
+        << name << ": same-mode reselect re-fired the entry seed";
+    EXPECT_DOUBLE_EQ(d.params().wow, 0.456) << name;
+  }
+}
+
+TEST(TapeEchoModeTest, ModeEntrySeedNeverFiresOnRestore) {
+  // setParamsFromState adopts the saved state for EVERY mode without the
+  // entry seed (the restore path pre-syncs the mode edge; ProcessorState
+  // routes restores through this path). A saved chain whose dials are the
+  // OPPOSITE of m's seed must survive verbatim, and a later same-mode
+  // setParams is not a transition either.
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    TapeEcho d;
+    d.prepare(kFs);
+    TapeEcho::Params p = teModeParams(m);
+    p.wow = 0.02;
+    p.age = 1.87;
+    p.input = 0.11;
+    p.head1 = 0.0;
+    p.head2 = 0.0;
+    p.head3 = 0.0;
+    p.rate = 0.05;
+    p.intensity = 0.02;
+    p.noise = 0.77;
+    p.treble = 0.03;
+    d.setParamsFromState(p);
+    const std::string name = TapeEcho::modeName(m);
+    ASSERT_EQ(d.params().mode, m) << name;
+    EXPECT_DOUBLE_EQ(d.params().wow, 0.02) << name << ": restore re-seeded";
+    EXPECT_DOUBLE_EQ(d.params().age, 1.87) << name;
+    EXPECT_DOUBLE_EQ(d.params().input, 0.11) << name;
+    EXPECT_DOUBLE_EQ(d.params().head1, 0.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().head2, 0.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().head3, 0.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().rate, 0.05) << name;
+    EXPECT_DOUBLE_EQ(d.params().intensity, 0.02) << name;
+    EXPECT_DOUBLE_EQ(d.params().noise, 0.77) << name;
+    EXPECT_DOUBLE_EQ(d.params().treble, 0.03) << name;
+    // ...and a LATER live setParams into the same mode is not a transition
+    // (the mode was already m), so nothing re-seeds until an actual flip.
+    // (Re-push the SAME saved params -- a default-params push would move the
+    // dials themselves and prove nothing about the latch.)
+    TapeEcho::Params again = d.params();
+    d.setParams(again);
+    EXPECT_DOUBLE_EQ(d.params().wow, 0.02) << name << ": reselect re-seeded";
+    EXPECT_DOUBLE_EQ(d.params().intensity, 0.02) << name;
+    EXPECT_DOUBLE_EQ(d.params().head1, 0.0) << name;
+    EXPECT_DOUBLE_EQ(d.params().noise, 0.77) << name;
+  }
+}
+
+TEST(TapeEchoModeTest, ModeEntrySeedMirroredThroughCarrier) {
+  // The ProcessorChain setter mirrors the entry seed onto the block fields
+  // (the knob positions and the serialized state show what the DSP runs), on
+  // every live transition; a same-mode reselect mirrors NOTHING.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::TapeEcho, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    // Leave the mode first so every iteration is a LIVE transition.
+    const int depart =
+        (m == TapeEcho::kStandard) ? TapeEcho::kWarped : TapeEcho::kStandard;
+    ASSERT_TRUE(proc.setBlockParam(id, "tapeEchoMode", (double)depart));
+    ASSERT_TRUE(proc.setBlockParam(id, "tapeEchoMode", (double)m));
+    auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* block = loaded.findBlock(id);
+    ASSERT_NE(block, nullptr);
+    const std::string name = TapeEcho::modeName(m);
+    ASSERT_EQ(block->tapeEchoMode, m) << name;
+    // Each mode mirrors only ITS OWN seed set onto the block (the block keeps
+    // earlier modes' values in fields this mode does not seed -- by design).
+    switch (m) {
+      case TapeEcho::kWarped:
+        EXPECT_DOUBLE_EQ(block->tapeEchoWow, 1.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoAge, 1.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoInput, 0.7) << name;
+        break;
+      case TapeEcho::kDoubler:
+        // Tuning round 1 (T1): only rate/wow are seeded -- the block's head
+        // routing survives at its defaults (1,0,0).
+        EXPECT_DOUBLE_EQ(block->tapeEchoHead1, 1.0) << name << ": routing moved";
+        EXPECT_DOUBLE_EQ(block->tapeEchoHead2, 0.0) << name << ": routing moved";
+        EXPECT_DOUBLE_EQ(block->tapeEchoHead3, 0.0) << name << ": routing moved";
+        EXPECT_DOUBLE_EQ(block->tapeEchoRate, 0.65) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoWow, 0.3) << name;
+        break;
+      case TapeEcho::kDirty:
+        // Tuning round 1 (T2): input/age only -- intensity untouched (the
+        // block keeps its default 0.3).
+        EXPECT_DOUBLE_EQ(block->tapeEchoIntensity, 0.3) << name << ": bumped";
+        EXPECT_DOUBLE_EQ(block->tapeEchoInput, 0.9) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoAge, 1.0) << name;
+        break;
+      case TapeEcho::kChrome:
+        EXPECT_DOUBLE_EQ(block->tapeEchoAge, 0.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoNoise, 0.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoTreble, 0.75) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoWow, 0.1) << name;
+        break;
+      case TapeEcho::kSpliced:
+        EXPECT_DOUBLE_EQ(block->tapeEchoAge, 1.2) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoNoise, 0.35) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoWow, 0.4) << name;
+        break;
+      case TapeEcho::kPump:
+        EXPECT_DOUBLE_EQ(block->tapeEchoIntensity, 0.55) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoInput, 0.75) << name;
+        break;
+      case TapeEcho::kClean:
+        // Tuning round 1 (T4) mirror.
+        EXPECT_DOUBLE_EQ(block->tapeEchoWow, 0.1) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoAge, 0.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoNoise, 0.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoHum, 0.0) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoTreble, 0.65) << name;
+        break;
+      case TapeEcho::kWarm:
+        // Tuning round 1 (T4) mirror.
+        EXPECT_DOUBLE_EQ(block->tapeEchoAge, 1.5) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoWow, 0.45) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoTreble, 0.4) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoNoise, 0.25) << name;
+        EXPECT_DOUBLE_EQ(block->tapeEchoInput, 0.75) << name;
+        break;
+      default:
+        break;  // kStandard: no seed, mirror nothing
+    }
+  }
+  // Same-mode reselect mirrors nothing: dial Wow off (the mirror writes the
+  // seed only on a transition), re-push the SAME mode -- the dial survives.
+  ASSERT_TRUE(proc.setBlockParam(id, "tapeEchoMode", (double)TapeEcho::kWarped));
+  ASSERT_TRUE(proc.setBlockParam(id, "tapeEchoWow", 0.09));
+  ASSERT_TRUE(proc.setBlockParam(id, "tapeEchoMode", (double)TapeEcho::kWarped));
+  auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->tapeEchoWow, 0.09)
+      << "same-mode reselect re-mirrored the entry seed";
+}
+
+TEST(TapeEchoModeTest, ModeTrimTableIsSurgical) {
+  // The table law: every entry is either EXACTLY 0 dB (gain exactly 1.0f --
+  // x * 1.0f is bit-identical, so in-band modes pass through untouched) or a
+  // real trim (<= -3 dB). No positive trims, no cosmetic ones: the parity
+  // test pins that every mode lands inside the band after the table.
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    const float db = ChainBlock::kTapeEchoModeTrimDb[m];
+    if (db != 0.0f)
+      EXPECT_LE(db, -3.0f)
+          << TapeEcho::modeName(m)
+          << " carries a cosmetic trim (must be exactly 0 or <= -3 dB)";
+  }
+  EXPECT_FLOAT_EQ(juce::Decibels::decibelsToGain(0.0f), 1.0f);
+}
+
+TEST(TapeEchoModeTest, ModeLevelParityAtFactoryDials) {
+  // The wrapper-trim measurement (the rack_delay workflow): every mode's RMS
+  // at the FACTORY dials (the TapeEcho::Params defaults -- the pinned dial
+  // set the trim table in ChainBlock.h documents) on the same deterministic
+  // stimulus. The user-facing law: every mode lands within +/-3 dB of
+  // Standard AFTER its table entry -- measured through the ChainBlock path
+  // (engine + processTapeEchoModeTrim).
+  const auto in = teNoise(kFs, 0x5EED1234u, 0.4f);
+  std::vector<double> rawDb(static_cast<size_t>(TapeEcho::kNumModes));
+  std::vector<double> trimDb(static_cast<size_t>(TapeEcho::kNumModes));
+  for (int m = 0; m < TapeEcho::kNumModes; ++m) {
+    const auto rawOut = teRenderMode(m, in);
+    const auto trimOut = teRenderBlockTrimmed(m, in);
+    rawDb[static_cast<size_t>(m)] =
+        20.0 * std::log10(std::max(teRmsOf(rawOut), 1e-9));
+    trimDb[static_cast<size_t>(m)] =
+        20.0 * std::log10(std::max(teRmsOf(trimOut), 1e-9));
+    std::printf("-- tape factory-dials %s: raw %.2f dBFS / trimmed %.2f dBFS --\n",
+                TapeEcho::modeName(m), rawDb[static_cast<size_t>(m)],
+                trimDb[static_cast<size_t>(m)]);
+  }
+  const double ref = trimDb[static_cast<size_t>(TapeEcho::kStandard)];
+  for (int m = 1; m < TapeEcho::kNumModes; ++m) {
+    const double dRaw =
+        rawDb[static_cast<size_t>(m)] - rawDb[static_cast<size_t>(TapeEcho::kStandard)];
+    const double dTrim = trimDb[static_cast<size_t>(m)] - ref;
+    std::printf("-- tape factory-dials delta %s: raw %+.2f / trimmed %+.2f dB --\n",
+                TapeEcho::modeName(m), dRaw, dTrim);
+    EXPECT_NEAR(dTrim, 0.0, 3.0) << TapeEcho::modeName(m)
+                                 << " is more than 3 dB off Standard after the trim";
+  }
+}
+
+TEST(TapeEchoModeTest, ModeChangeIsClickFree) {
+  // Sustained 440 Hz across THREE live mode changes (Standard -> Dirty ->
+  // Clean -> Warm at ~0.5 s / ~1.0 s / ~1.5 s via block-aligned setParams
+  // pushes): the
+  // engine's per-sample states (feedback saturation, pump phase, drift read,
+  // print-through memory) all reset/switch continuously, so no mode change
+  // may step the output.
+  const int n = 2 * static_cast<int>(kFs);
+  std::vector<float> in(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+
+  TapeEcho d;
+  d.prepare(kFs);
+  d.reseedSpring(kTeSpringSeed);
+  d.setParams(teModeParams(TapeEcho::kStandard));
+  std::vector<float> out(static_cast<size_t>(n), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  const int flipA = static_cast<int>(0.5 * kFs);
+  const int flipB = static_cast<int>(1.0 * kFs);
+  const int flipC = static_cast<int>(1.5 * kFs);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    // Tuning round 1 flips: into Dirty (record-path drive state), then the
+    // Clean <-> Warm pairing (record warmth/grain state across the family).
+    if (static_cast<int>(off) == (flipA / kBlock) * kBlock)
+      d.setParams(teModeParams(TapeEcho::kDirty));
+    if (static_cast<int>(off) == (flipB / kBlock) * kBlock)
+      d.setParams(teModeParams(TapeEcho::kClean));
+    if (static_cast<int>(off) == (flipC / kBlock) * kBlock)
+      d.setParams(teModeParams(TapeEcho::kWarm));
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  float maxJump = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i)
+    maxJump = std::max(maxJump, std::abs(out[i] - out[i - 1]));
+  std::printf("-- tape mode-change maxJump: %.4f --\n", maxJump);
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "mode change produced a non-finite sample";
+  // The natural sample-to-sample jump of a 0.5-amplitude 440 Hz tone at 48 kHz
+  // is ~0.065; the echoes add bounded energy. A mode change that steps the
+  // output (a click) would jump by a large fraction of the signal.
+  EXPECT_LT(maxJump, 0.5)
+      << "the mode change clicked (sample step " << maxJump << ")";
+}
+
+TEST(TapeEchoModeTest, FactoryPresetsSeedsApplyAndRender) {
+  // The two per-kind UI factory presets (NodeView.cpp presetFactoryTable's
+  // tapeEcho branch -- the table is static UI code, so the seed rows are
+  // duplicated here per the effect_ui_scale/spring_reverb precedent): applying
+  // a preset's fields through the ChainBlock path must reach the engine and
+  // render finite, and the two presets must differ audibly.
+  struct TePreset {
+    const char* name;
+    double age, noise, hum, wow, treble;
+  };
+  const TePreset presets[] = {
+      {"Fresh", 0.0, 0.0, 0.0, 0.15, 0.6},
+      {"Vintage", 2.0, 0.5, 1.0, 0.5, 0.35},
+  };
+  const auto in = teBurst();
+  std::vector<std::vector<float>> outs;
+  for (const auto& p : presets) {
+    ChainBlock b("te-preset-test", ChainBlockType::EFFECT);
+    // The preset rows carry ALL 27 params at the documented values; here we
+    // set only the fields the preset differentiates (the rest are the struct
+    // defaults, which the preset table also carries -- head1 1, rate 0.5,
+    // intensity 0.3, input 0.8, echoLevel 0.7, width 0.5, detune 0.5, ...).
+    b.tapeEchoAge = p.age;
+    b.tapeEchoNoise = p.noise;
+    b.tapeEchoHum = p.hum;
+    b.tapeEchoWow = p.wow;
+    b.tapeEchoTreble = p.treble;
+    b.tapeEchoMode = 0;
+    b.tapeEcho.prepare(kFs);
+    b.tapeEcho.reseedSpring(kTeSpringSeed);
+    b.tapeEcho.setParams(b.tapeEchoParams());
+    // The engine adopted the preset fields (the packer path is live).
+    EXPECT_DOUBLE_EQ(b.tapeEcho.params().age, p.age) << p.name;
+    EXPECT_DOUBLE_EQ(b.tapeEcho.params().noise, p.noise) << p.name;
+    EXPECT_DOUBLE_EQ(b.tapeEcho.params().hum, p.hum) << p.name;
+    EXPECT_DOUBLE_EQ(b.tapeEcho.params().wow, p.wow) << p.name;
+    EXPECT_DOUBLE_EQ(b.tapeEcho.params().treble, p.treble) << p.name;
+    EXPECT_EQ(b.tapeEcho.params().mode, 0) << p.name;
+    auto out = tePipe(b.tapeEcho, in);
+    for (const float s : out)
+      ASSERT_TRUE(std::isfinite(s)) << p.name << " preset render went non-finite";
+    std::printf("-- tape preset %s rms: %.5f --\n", p.name, teRmsOf(out));
+    outs.push_back(std::move(out));
+  }
+  ASSERT_EQ(outs.size(), 2u);
+  EXPECT_GT(tePairNrmsd(outs[0], outs[1]), 0.05)
+      << "Fresh and Vintage render identically -- the preset rows are inert";
+}
+
+TEST(TapeEchoWidthTest, WidthIsLiveOnStereoSide) {
+  // The seeded liveness pin for the M/S width fold (the honest cover behind
+  // the sweep's mono-mirrored-probe exemption, same shape as RackDelay's
+  // WidthDefaultPreservesStereo / WidthZeroCollapsesToMonoMid pins): the fold
+  // scales the SIDE signal only (TapeEcho.cpp process(): the w != 1.0 guard,
+  // scheme (a)), and the engine mono-folds its input, so the wet's side
+  // energy comes from the ECHO PAN imbalance -- at the centered default
+  // (echoPan 0.5) the wet is L == R and the fold is structurally inert. With
+  // the pan off-center: width 0 collapses the wet to the mono mid (L == R
+  // bit-exactly), width 1 extends the side and must differ from native 0.5.
+  const int n = kFs;  // 1 s: the 270 ms first repeat lands with side energy
+  auto render = [&](double width) {
+    TapeEcho fx;
+    fx.prepare(kFs);
+    fx.reseedSpring(kTeSpringSeed);
+    TapeEcho::Params p;  // factory dials (mode 0)
+    p.width = width;
+    p.echoLevel = 1.0;
+    p.echoPan = 0.7;  // off-center: the panned return carries side energy
+    fx.setParams(p);
+    std::vector<float> l(static_cast<size_t>(n)), r(static_cast<size_t>(n));
+    juce::AudioBuffer<float> buf(2, kBlock);
+    for (size_t off = 0; off + static_cast<size_t>(kBlock) <= static_cast<size_t>(n);
+         off += static_cast<size_t>(kBlock)) {
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const float s = static_cast<float>(
+            std::sin(2.0 * M_PI * 440.0 * static_cast<double>(off + i) / kFs));
+        buf.setSample(0, i, 0.8f * s);
+        buf.setSample(1, i, 0.2f * s);
+      }
+      fx.process(buf);
+      for (int i = 0; i < kBlock; ++i) {
+        l[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+        r[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+      }
+    }
+    return std::make_pair(std::move(l), std::move(r));
+  };
+  const auto [l0, r0] = render(0.0);
+  const auto [l05, r05] = render(0.5);
+  const auto [l1, r1] = render(1.0);
+  // Width 0: the wet is the mono mid -- L == R bit-exactly over the echo
+  // region (past the 270 ms first repeat).
+  const int from = kTeBaseDelaySmp + 64;
+  for (int i = from; i < n; ++i)
+    ASSERT_EQ(l0[static_cast<size_t>(i)], r0[static_cast<size_t>(i)])
+        << "width 0 did not collapse the wet to the mono mid at i=" << i;
+  // Width 1 extends the side: the L render must differ from the native 0.5
+  // (and the R render too, mirrored).
+  EXPECT_GT(tePairNrmsd(l05, l1), 0.05) << "width 1 is inert on the L channel";
+  EXPECT_GT(tePairNrmsd(r05, r1), 0.05) << "width 1 is inert on the R channel";
+  // Width 0.5 is the native skip (w == 1.0 guard): its L channel must differ
+  // from width 0's collapsed mid (the fold is live, not dead).
+  EXPECT_GT(tePairNrmsd(l0, l05), 0.05) << "the width fold never acts";
+}
+
+TEST(TapeEchoNoiseTest, NoiseBedRaisesTheSilentFloor) {
+  // The seeded liveness pin for the noise bed (the honest cover behind the
+  // sweep's sub-floor exemption at probe levels): the bed law is
+  // noiseGain_ = 2e-5 * 10^(3*noise) * ageFactor, so the 0 -> 1 step lifts
+  // the post-echo floor ~1000x -- far above the sweep's 1e-4 maxdiff floor
+  // even though the 0.2 <-> 0.5 probe steps sit under it.
+  auto render = [&](double noise) {
+    TapeEcho fx;
+    fx.prepare(kFs);
+    fx.reseedSpring(kTeSpringSeed);
+    TapeEcho::Params p = teParams(0.5, 0.0);  // no feedback: single repeat
+    p.noise = noise;
+    fx.setParams(p);
+    return tePipe(fx, teBurst());
+  };
+  const auto quiet = render(0.0);
+  const auto loud = render(1.0);
+  // Post-echo window (teBurst is 0.7 s; intensity 0 -> a single repeat at
+  // 270 ms, so past 500 ms only the bed lives here).
+  const int from = static_cast<int>(0.5 * kFs);
+  const double quietRms = teRmsWindow(quiet, from, (int)quiet.size());
+  const double loudRms = teRmsWindow(loud, from, (int)loud.size());
+  std::printf("-- tape noise-bed floor: quiet %.2e loud %.2e --\n", quietRms,
+              loudRms);
+  EXPECT_GT(loudRms, 1e-4) << "the noise bed is inaudible even at full";
+  EXPECT_GT(loudRms, quietRms * 100.0)
+      << "the Noise knob does not raise the silent floor (10^(3*noise) law)";
 }

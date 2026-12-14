@@ -41,6 +41,48 @@ class TapeEcho {
   // this capacity minus the interpolation window.
   static constexpr double kMaxCapacityMs = 1500.0;
 
+  // Mode axis (the 2026-12 TapeEcho mode wave; the RackDelay/StudioChorus
+  // SAVE CONTRACT pattern). The mode is persisted as the int tapeEchoMode in
+  // 0..kNumModes-1 and the numbers are NEVER renumbered -- appending a new
+  // mode at the end is save-safe; reusing/renumbering an index corrupts every
+  // saved project. The mode NAMES below are part of the same contract (UI +
+  // tests pin them). M0 kStandard is the pre-wave law bit-identically (the
+  // golden digest in tape_echo_tests.cpp pins this): every mode-specific block
+  // in process()/setParams() is HARD-SKIPPED when its mode is inactive. The UI
+  // categories (Transport: Warped/Doubler/Dirty, Character: Chrome/Spliced/
+  // Pump, Standard family: Standard/Clean/Warm) are DISPLAY-ONLY grouping --
+  // the menu column headers carry the true
+  // mode int; Standard stands alone.
+  enum Mode {
+    kStandard = 0,  // the original tape law, bit-identically (default)
+    kWarped = 1,    // random-walk wow drift layered on the 3-LFO sum
+    kDoubler = 2,   // per-head decorrelation (wow phase offsets + ratio detune)
+    // Index 3 was kBurning in the pre-ship wave draft and is RENAMED here at
+    // the SAME index: the append-only law protects SAVED projects, and nothing
+    // has ever shipped or persisted a tapeEchoMode (the wave is uncommitted),
+    // so the rename is save-safe. kDirty = the driven record-path law.
+    kDirty = 3,     // driven record path: early-saturating record tanh
+    kChrome = 4,    // chrome-knee record + feedback saturation, halved noise
+    kSpliced = 5,   // 4x dropout rate + deeper notches + print-through ghost
+    kPump = 6,      // compandor-style slow comp pump modulating the feedback gain
+    // Appended at the END (the save contract): the Standard-family pair from
+    // the 2026-12 tuning round 1.
+    kClean = 7,     // cleaner, crisper, less-modulated tape (Standard family)
+    kWarm = 8,      // warmed-up nostalgic grainy tape (Standard family)
+  };
+  static constexpr int kNumModes = 9;
+  static const char* modeName(int index) {
+    // Display names only -- the mode INTS are the save-compat contract and
+    // never move (the mode menu, the strip's mode line and the display-name
+    // pins all read this table).
+    static const char* names[kNumModes] = {"Standard", "Warped",  "Doubler",
+                                           "Dirty",    "Chrome",  "Spliced",
+                                           "Pump",     "Clean",   "Warm"};
+    return names[juce::jlimit(0, kNumModes - 1, index)];
+  }
+  // The per-mode ENTRY fidelity seed lives below struct Params (it mutates
+  // one): applyEntrySeed.
+
   struct Params {
     double head1 = 1.0;      // 0/1: read head 1 (1x) into playback
     double head2 = 0.0;      // 0/1: read head 2 (1.9x) into playback
@@ -76,11 +118,92 @@ class TapeEcho {
     // A DC offset on the delay-line read rate; the wobble rides on top of
     // it, so with feedback the offset accumulates per generation.
     double detune = 0.5;
+    // 0..kNumModes-1: the mode axis (see Mode; APPEND-ONLY save contract --
+    // NEVER renumber). Persisted as tapeEchoMode, clamped jlimit(0,
+    // kNumModes-1) on EVERY load path; a missing key defaults to 0
+    // (kStandard -- the bit-identical original law). The one live-transition
+    // side effect: entering a mode re-seeds that mode's entry set once
+    // (applyEntrySeed) -- never on load/restore (setParamsFromState adopts
+    // the saved state without firing it), never for M0.
+    int mode = 0;
   };
+
+  // The per-mode ENTRY fidelity seed: a LIVE transition into a mode re-seeds
+  // the entry set to that mode's default (the RackDelay entry-preset pattern).
+  // This function is the SINGLE SOURCE OF TRUTH: TapeEcho::setParams fires it
+  // on its modeChanged edge and ProcessorChain's tapeEchoMode setter mirrors it
+  // onto the block fields (Params -> block) so the knob positions match the
+  // DSP. setParamsFromState pre-syncs the edge, so a restore NEVER fires it,
+  // and a same-mode reselect never fires it (the modeChanged gate). kStandard
+  // has NO entry seed -- M0 must stay bit-identical to the pre-wave law.
+  static void applyEntrySeed(Params& p, int mode) {
+    switch (juce::jlimit(0, kNumModes - 1, mode)) {
+      case kWarped:
+        p.wow = 1.0;    // full transport wobble + the drift on top
+        p.age = 1.0;    // Used-tape coloration
+        p.input = 0.7;  // record drive
+        break;
+      case kDoubler:
+        // Tuning round 1 (T1): the head AUTO-SET is gone -- the user keeps
+        // their own head routing; the decorrelation LAW (phase offsets +
+        // ratio detune) is what makes the mode.
+        p.rate = 0.65;  // the ensemble sits at the classic ~185 ms
+        p.wow = 0.3;    // gentle transport under the per-head decorrelation
+        break;
+      case kDirty:
+        // Tuning round 1 (T2): driven + worn tape on the RECORD path (the
+        // feedback law is Standard's byte-for-byte -- the mode must not make
+        // self-oscillation easier). No intensity bump.
+        p.input = 0.9;  // hot record into the early-saturating drive
+        p.age = 1.0;    // Used coloration
+        break;
+      case kChrome:
+        p.age = 0.0;     // New-tape chrome floor
+        p.noise = 0.0;   // the mode already halves the bed; keep it silent
+        p.treble = 0.75; // chrome gloss
+        p.wow = 0.1;     // tight transport
+        break;
+      case kSpliced:
+        p.age = 1.2;    // heavy wear: the 4x dropout law wants material
+        p.noise = 0.35; // the splice-and-splice-over bed
+        p.wow = 0.4;    // a worn transport
+        break;
+      case kPump:
+        p.intensity = 0.55;  // loop alive enough for the pump to breathe
+        p.input = 0.75;      // record drive
+        break;
+      case kClean:
+        // Tuning round 1 (T4): the crisp new-tape floor -- quiet transport,
+        // silent bed, clean heads.
+        p.wow = 0.1;    // tight, barely-modulated transport
+        p.age = 0.0;    // New tape
+        p.noise = 0.0;  // the mode also halves the bed constant; keep it silent
+        p.hum = 0.0;    // 60 Hz side (the quieter bed)
+        p.treble = 0.65; // crisp return
+        break;
+      case kWarm:
+        // Tuning round 1 (T4): the nostalgic worn tape -- heavy wear under
+        // the record-path warmth LPF + subtle grain.
+        p.age = 1.5;    // between Used and Old
+        p.wow = 0.45;   // a warm, lazy transport
+        p.treble = 0.4; // dulled return (pairs with the warmth LPF)
+        p.noise = 0.25; // a gentle bed
+        p.input = 0.75; // record drive
+        break;
+      default:
+        break;  // kStandard: no entry seed (the bit-identical law)
+    }
+  }
 
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
+  // NON-LATCHING restore (the RackDelay setParamsFromState precedent,
+  // ProcessorState.cpp's applyBlockSettings funnel): adopts the saved state
+  // and syncs the mode latch edge (lastMode_) WITHOUT re-firing the mode's
+  // entry seed -- loading a saved Warped state must not re-seed the entry
+  // knobs over the user's saved values.
+  void setParamsFromState(const Params& params);
   /** Lane hint (0 = left, 1 = right). In stereo-chain mode each lane is mono
       and this picks the L/R share of the panned returns; in mono-chain mode
       the buffer carries both channels and it is inert. */
@@ -170,6 +293,34 @@ class TapeEcho {
   float notchCurrent_ = 1.0f;
   double dropProbPerSec_ = 0.0;  // age-scaled
   uint32_t dropThresholdU_ = 0;  // per-sample LCG threshold (from sr)
+
+  // Mode wave (2026-12) per-mode state: the latch edge + the mode-gated
+  // dynamics. All three clear on mode change (the resetModeState pattern) and
+  // on reset(); every consuming block in process() is HARD-SKIPPED outside
+  // its mode, so the pre-wave path never reads them.
+  int lastMode_ = kStandard;
+  // Warped: the random-walk wow drift read position (cycles through the
+  // band-limited walk table built in prepare(); StudioDelay's Drifter law).
+  float driftPhase_ = 0.0f;
+  float driftInc_ = 0.0f;
+  std::array<float, 1024> driftTable_ = {};
+  // Pump: the comp cell's slow sine phase + its per-sample increment.
+  float pumpPhase_ = 0.0f;
+  float pumpInc_ = 0.0f;
+  // Spliced: the print-through ghost -- the previous sample's tape write
+  // (the "previous generation") pre-echoing onto the record write.
+  float printMem_ = 0.0f;
+  // Warm (tuning round 1): the record-path warmth LPF memory + its pole,
+  // and the subtle S&H grain (phase/increment, xorshift seed, held value,
+  // click-free smoothing memory). All clear on mode change and on reset().
+  float warmMem_ = 0.0f;
+  float warmCoef_ = 0.0f;
+  float grainPhase_ = 0.0f;
+  float grainInc_ = 0.0f;
+  uint32_t grainSeed_ = 0x9E3779B9u;
+  float grainHold_ = 0.0f;
+  float grainMem_ = 0.0f;
+  float grainSmoothCoef_ = 0.0f;
 
   // Tempo sync.
   bool syncMode_ = false;

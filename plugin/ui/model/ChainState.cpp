@@ -263,6 +263,12 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoSpringDiffuse = num(v["params"], "tapeEchoSpringDiffuse", 0.60);
     item.tapeEchoWidth = num(v["params"], "tapeEchoWidth", 0.5);
     item.tapeEchoDetune = num(v["params"], "tapeEchoDetune", 0.5);
+    // Back-compat: pre-mode-wave presets carry no key -> mode 0 (Standard,
+    // the bit-identical original law). The mode clamps to the enum range on
+    // EVERY load path (the APPEND-ONLY save contract).
+    item.tapeEchoMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(TapeEcho::kNumModes) - 1.0,
+        num(v["params"], "tapeEchoMode", 0)));
     // Imperator (all 0..1; clipMode/supply 0..2; volume = stored taper gain).
     item.imperatorDrive = num(v["params"], "imperatorDrive", 0.5);
     item.imperatorTone = num(v["params"], "imperatorTone", 0.5);
