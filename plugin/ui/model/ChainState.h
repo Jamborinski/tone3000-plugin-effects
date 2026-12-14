@@ -248,6 +248,7 @@ struct ChainItem {
   double tapeEchoWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE (0.5 = 0 %, ends = +/-1.5 %)
   int tapeEchoMode = 0;             // 0..6 (TapeEcho::kNumModes); 0 = Standard (mode wave; APPEND-ONLY save contract)
+  double tapeEchoPingPong = 0.0;    // 0/1 ping-pong toggle (round 2; rackDelayPingPong precedent; APPEND-ONLY save contract)
   // Imperator (EffectKind::Imperator): single-channel overdrive block.
   // Mirrors ChainBlock.h defaults; volume stores the audio-taper gain,
   // clipMode/supply are 0..2 selects.

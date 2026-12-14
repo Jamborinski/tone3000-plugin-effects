@@ -1006,12 +1006,13 @@ struct ChainBlock {
   double tapeEchoWidth = 0.5;        // 0..1 stereo WIDTH of the wet (M/S fold; 0 = mono, 0.5 = native, 1 = extended)
   double tapeEchoDetune = 0.5;         // 0..1 tape speed DETUNE: 0.5 = 0 %, 0 = -3 % (fast), 1 = +3 % (slow)
   int tapeEchoMode = 0;        // 0..kNumModes-1 (TapeEcho::Mode; APPEND-ONLY save contract -- never renumber). Missing key defaults to 0 (Standard); clamped jlimit(0, kNumModes-1) on every load path.
+  double tapeEchoPingPong = 0.0; // 0/1 ping-pong toggle (the rackDelayPingPong precedent, adapted to the tape wet sum). Missing key defaults to 0 (off); clamped jlimit(0,1) on every load path; PP-off is bit-identical to the pre-PP engine.
   TapeEcho::Params tapeEchoParams() const {
   // ORDER MUST MATCH TapeEcho::Params exactly (positional): {head1, head2,
   //  head3, rev, rate, intensity, input, record, age, noise, hum, wow, bass,
   //  treble, echoLevel, reverbLevel, spring, sync, echoPan, reverbPan,
   //  dwell, springSize, springDecay, springDark, springDiffuse, width, detune,
-  //  mode}.
+  //  mode, pingPong}.
   return {tapeEchoHead1, tapeEchoHead2, tapeEchoHead3, tapeEchoRev,
       tapeEchoRate, tapeEchoIntensity, tapeEchoInput,
       tapeEchoRecord, tapeEchoAge, tapeEchoNoise, tapeEchoHum,
@@ -1019,7 +1020,8 @@ struct ChainBlock {
       tapeEchoReverbLevel, tapeEchoSpring, tapeEchoSync, tapeEchoEchoPan,
       tapeEchoReverbPan, tapeEchoDwell, tapeEchoSpringSize,
       tapeEchoSpringDecay, tapeEchoSpringDark, tapeEchoSpringDiffuse,
-      tapeEchoWidth, tapeEchoDetune, tapeEchoMode};
+      tapeEchoWidth, tapeEchoDetune, tapeEchoMode,
+      static_cast<int>(tapeEchoPingPong)};  // the rackDelayPingPong cast idiom (ChainBlock.h:1260 precedent)
   }
   // StudioChorus (EffectKind::StudioChorus): the studio chorus block (see
   // effects/chorus/StudioChorus.h). All params normalised 0..1.

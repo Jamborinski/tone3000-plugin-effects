@@ -159,9 +159,11 @@ const std::vector<KindSpec>& kindTable() {
       // silence for every knob. Mode wave (2026-12): tapeEchoMode (0..6) is
       // the kind's mode axis -- a menu param outside paramsFor, so it rides
       // the synthesized intModeAxis (all 9 modes pairwise-audible per
-      // tape_echo_tests.cpp's AllModesPairwiseDistinct).
+      // tape_echo_tests.cpp's AllModesPairwiseDistinct). Ping-pong (round 2):
+      // tapeEchoPingPong is the kind's swept discrete 0/1 toggle (the
+      // toggleParam mechanism -- Pass A sweeps it at mode 0).
       {EffectKind::TapeEcho, "tapeEcho", "TapeEcho", true, "tapeEchoMode", 9, 1,
-       kDelayRenderLen, 0.5, false, false, false, false, nullptr, true},
+       kDelayRenderLen, 0.5, false, false, false, false, "tapeEchoPingPong", true},
       {EffectKind::StudioReverb, "studioreverb", "StudioReverb", true, "studioReverbMode",
        StudioReverb::kNumModes, 1},
       {EffectKind::StudioCompressor, "studioCompressor", "StudioCompressor",

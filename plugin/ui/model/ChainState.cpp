@@ -269,6 +269,10 @@ ChainItem parseItem(const juce::var& v) {
     item.tapeEchoMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(TapeEcho::kNumModes) - 1.0,
         num(v["params"], "tapeEchoMode", 0)));
+    // Back-compat: pre-PP presets carry no key -> 0 (off). Clamped 0..1 on
+    // EVERY load path (the append-only save contract).
+    item.tapeEchoPingPong = juce::jlimit(
+        0.0, 1.0, num(v["params"], "tapeEchoPingPong", 0.0));
     // Imperator (all 0..1; clipMode/supply 0..2; volume = stored taper gain).
     item.imperatorDrive = num(v["params"], "imperatorDrive", 0.5);
     item.imperatorTone = num(v["params"], "imperatorTone", 0.5);

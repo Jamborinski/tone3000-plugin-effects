@@ -53,6 +53,11 @@ constexpr double kWarmLpfHz = 6000.0;
 constexpr float kWarmGrainHz = 1100.0f;
 constexpr double kWarmGrainSmoothHz = 2500.0;
 constexpr float kWarmGrainDepth = 0.06f;
+// Ping-pong (round 2, the RackDelay wet-delay constants): the flip glide time
+// constant and the endpoint-exact snap epsilon (|target - gain| <= eps snaps
+// the glide onto the endpoint so it settles exactly).
+constexpr double kPpGlideMs = 5.0;
+constexpr float kPpSnapEps = 1e-4f;
 
 // Chrome-knee saturation (StudioDelay's Shiny-Tape law, adapted to the tape
 // write/feedback path): polarity-dependent knees (+1.0 / -0.8 magnitude) into
@@ -161,6 +166,11 @@ void TapeEcho::reset() {
   grainSeed_ = 0x9E3779B9u;
   grainHold_ = 0.0f;
   grainMem_ = 0.0f;
+  ppCnt_ = 0;
+  ppFlipTarget_ = 0.0f;
+  ppFlipGain_ = 0.0f;
+  ppMonoSignTarget_ = 1.0f;
+  ppMonoSign_ = 1.0f;
 }
 
 void TapeEcho::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -197,6 +207,9 @@ void TapeEcho::setParams(const Params& in) {
   // Mode axis: clamp on EVERY setParams (the save-contract law -- a missing
   // key defaults to 0 upstream, and this clamp is the engine-side belt).
   p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  // Ping-pong: an independent 0/1 toggle (the RackDelay rackDelayPingPong
+  // idiom) -- clamped on EVERY setParams, no entry-seed interaction.
+  p.pingPong = (p.pingPong >= 0.5) ? 1 : 0;
   // The LIVE mode-change edge (the RackDelay latch pattern): a transition
   // into a mode fires that mode's entry seed ONCE and resets the per-mode
   // dynamics. A same-mode reselect (modeChanged == false) never refires, and
@@ -213,6 +226,13 @@ void TapeEcho::setParams(const Params& in) {
     grainSeed_ = 0x9E3779B9u;
     grainHold_ = 0.0f;
     grainMem_ = 0.0f;
+    // PP dynamics reset with the mode change (PP is orthogonal to modes:
+    // any mode + PP; the bounce restarts from hard-left on the new mode).
+    ppCnt_ = 0;
+    ppFlipTarget_ = 0.0f;
+    ppFlipGain_ = 0.0f;
+    ppMonoSignTarget_ = 1.0f;
+    ppMonoSign_ = 1.0f;
   }
   lastMode_ = p.mode;
   params_ = p;
@@ -392,6 +412,9 @@ void TapeEcho::setParams(const Params& in) {
   warmCoef_ = static_cast<float>(poleCoef(kWarmLpfHz, sr));
   grainInc_ = static_cast<float>(kWarmGrainHz / sr);
   grainSmoothCoef_ = static_cast<float>(poleCoef(kWarmGrainSmoothHz, sr));
+  // PP glide: one-pole toward the flip target over kPpGlideMs (the RackDelay
+  // wet-delay idiom); endpoint-exactness comes from the snap in process().
+  ppGlideCoef_ = static_cast<float>(1.0 - std::exp(-1.0 / (kPpGlideMs * 1e-3 * sr)));
 }
 
 void TapeEcho::setParamsFromState(const Params& params) {
@@ -437,6 +460,23 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // Clean: a QUARTER of the dropout rate (the same mode-gated constant-swap
     // shape, tuning round 1 T4 -- the default path above is untouched).
     dropThreshold = static_cast<uint32_t>(static_cast<double>(dropThreshold) * kCleanDropScale);
+  // PP: the flip period is the LONGEST ACTIVE head base delay, recomputed per
+  // block (the RackDelay ppPeriod_ pattern -- the bounce period tracks the
+  // routing the user picks). Fallback: head1's base delay (always > 0). PP
+  // off: every PP term below is hard-skipped -- bit-identical to pre-PP.
+  const bool pp = params_.pingPong >= 1;
+  const bool stereoFlip = pp && isStereo;
+  const bool monoFlip = pp && !isStereo;
+  if (pp) {
+    int period = 0;
+    if ((headMask_ & 0x1) && baseDelay_[0] > period)
+      period = static_cast<int>(baseDelay_[0]);
+    if ((headMask_ & 0x2) && baseDelay_[1] > period)
+      period = static_cast<int>(baseDelay_[1]);
+    if ((headMask_ & 0x4) && baseDelay_[2] > period)
+      period = static_cast<int>(baseDelay_[2]);
+    ppPeriod_ = (period > 0) ? period : static_cast<int>(baseDelay_[0]);
+  }
   const int headMaxMs = static_cast<int>(std::lround(kHead1MaxMs));
 
   // Spring scratch buffer: wraps springBuf_ (member, stable address). Built
@@ -591,6 +631,22 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
       // feedback path is byte-identical to this, tuning round 1 T2).
       fb = fw::tanhSat(colorMem_ * 1.5f) * 0.9f * fbGain_;
 
+    if (monoFlip)
+      // Mono PP law (the RackDelay wet-delay mono idiom): alternate repeats
+      // invert polarity on the feedback WRITE path. |sign| <= 1, so loop gain
+      // is unchanged; the sign glides with the same endpoint-exact one-pole
+      // (click-free by construction).
+      {
+        if (++ppCnt_ >= ppPeriod_ && ppPeriod_ > 0) {
+          ppCnt_ = 0;
+          ppMonoSignTarget_ = -ppMonoSignTarget_;
+        }
+        ppMonoSign_ += ppGlideCoef_ * (ppMonoSignTarget_ - ppMonoSign_);
+        if (std::fabs(ppMonoSignTarget_ - ppMonoSign_) <= kPpSnapEps)
+          ppMonoSign_ = ppMonoSignTarget_;
+        fb *= ppMonoSign_;
+      }
+
     // --- Record path: input drive -> tanh soft-clip -> record gate. This is
     //     the write pushed into the delay lines on the NEXT sample (the push-
     //     then-pop order above), so it is stored, not written, here. ---
@@ -690,8 +746,30 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // --- Sum the panned returns (+ the bed on the echo path) ---
     const float bedL = bed * eL;
     const float bedR = bed * eR;
-    float wetL = echo * eL + rev * vL + bedL;
-    float wetR = echo * eR + rev * vR + bedR;
+    float wetL, wetR;
+    if (stereoFlip)
+      // PP stereo law (the RackDelay ppFlipGain_ idiom, adapted to the tape
+      // wet sum): the ECHO ignores echoPan -- the bounce IS the side routing
+      // -- and crossfades between the hard-L and hard-R endpoints per repeat
+      // period (endpoint-exact glide). The reverb return and the bed KEEP
+      // their existing pans (echo path only).
+      {
+        if (++ppCnt_ >= ppPeriod_ && ppPeriod_ > 0) {
+          ppCnt_ = 0;
+          ppFlipTarget_ = (ppFlipTarget_ >= 0.5f) ? 0.0f : 1.0f;
+        }
+        ppFlipGain_ += ppGlideCoef_ * (ppFlipTarget_ - ppFlipGain_);
+        if (std::fabs(ppFlipTarget_ - ppFlipGain_) <= kPpSnapEps)
+          ppFlipGain_ = ppFlipTarget_;
+        const float g = ppFlipGain_;
+        wetL = (1.0f - g) * echo + rev * vL + bedL;
+        wetR = g * echo + rev * vR + bedR;
+      }
+    else
+      {
+        wetL = echo * eL + rev * vL + bedL;
+        wetR = echo * eR + rev * vR + bedR;
+      }
 
     // Safety clamp (the regeneration loop may self-oscillate at the top).
     wetL = std::isfinite(wetL) ? juce::jlimit(-10.0f, 10.0f, wetL) : 0.0f;

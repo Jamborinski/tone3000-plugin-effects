@@ -361,6 +361,9 @@ blockState.setProperty("tapeEchoDetune", block.tapeEchoDetune, nullptr);
       // TapeEcho mode wave (2026-12): APPEND-ONLY save contract -- the int is
       // never renumbered; missing key defaults to 0 (Standard) on every load.
       blockState.setProperty("tapeEchoMode", block.tapeEchoMode, nullptr);
+      // TapeEcho ping-pong (round 2): APPEND-ONLY save contract -- missing
+      // key defaults to 0 (off) on every load; PP-off is bit-identical.
+      blockState.setProperty("tapeEchoPingPong", block.tapeEchoPingPong, nullptr);
       // Imperator (EffectKind::Imperator): single-channel overdrive. volume
       // stores the audio-taper gain; clipMode/supply are 0..2 selects.
       blockState.setProperty("imperatorDrive", block.imperatorDrive, nullptr);
@@ -917,6 +920,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // (Standard, the bit-identical original law). The mode clamps to the
       // enum range on EVERY load path (the APPEND-ONLY save contract).
       block.tapeEchoMode = juce::jlimit(0, TapeEcho::kNumModes - 1, static_cast<int>(blockState.getProperty("tapeEchoMode", 0)));
+      // Back-compat: pre-PP saves carry no property -> 0 (off). Clamped on
+      // EVERY load path (the append-only save contract).
+      block.tapeEchoPingPong = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoPingPong", 0.0)));
       // Imperator (all 0..1; clipMode/supply 0..2 selects; volume is the
       // stored audio-taper gain, NOT a knob position).
       block.imperatorDrive = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("imperatorDrive", 0.5)));

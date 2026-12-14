@@ -126,6 +126,15 @@ class TapeEcho {
     // (applyEntrySeed) -- never on load/restore (setParamsFromState adopts
     // the saved state without firing it), never for M0.
     int mode = 0;
+    // 0/1 ping-pong toggle (the RackDelay rackDelayPingPong precedent, adapted
+    // to the tape wet sum): ON routes the ECHO component's side alternately
+    // per repeat period -- stereo: the echo ignores echoPan and the bounce
+    // crossfades between hard-left and hard-right; mono: alternate repeats
+    // invert polarity on the feedback WRITE path. Independent of the mode axis
+    // (no entry-seed interaction); PP-off renders are bit-identical to the
+    // pre-PP engine. Persisted as tapeEchoPingPong, clamped to 0/1 on EVERY
+    // load path; a missing key defaults to 0 (off).
+    int pingPong = 0;
   };
 
   // The per-mode ENTRY fidelity seed: a LIVE transition into a mode re-seeds
@@ -321,6 +330,18 @@ class TapeEcho {
   float grainHold_ = 0.0f;
   float grainMem_ = 0.0f;
   float grainSmoothCoef_ = 0.0f;
+  // Ping-pong (round 2): the flip period (the longest ACTIVE head base delay,
+  // recomputed per block), the shared period counter, the stereo swap glide
+  // (target/gain, endpoint-exact snap) and the mono write-path polarity sign
+  // (target/sign). All clear on mode change and on reset(); untouched while
+  // PP is off (the bit-identical hard skip).
+  int ppPeriod_ = 0;
+  int ppCnt_ = 0;
+  float ppFlipTarget_ = 0.0f;
+  float ppFlipGain_ = 0.0f;
+  float ppMonoSignTarget_ = 1.0f;
+  float ppMonoSign_ = 1.0f;
+  float ppGlideCoef_ = 0.0f;
 
   // Tempo sync.
   bool syncMode_ = false;

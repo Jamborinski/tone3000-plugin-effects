@@ -1278,3 +1278,378 @@ TEST(TapeEchoNoiseTest, NoiseBedRaisesTheSilentFloor) {
   EXPECT_GT(loudRms, quietRms * 100.0)
       << "the Noise knob does not raise the silent floor (10^(3*noise) law)";
 }
+
+// --- TapeEcho Ping-Pong (round 2) ------------------------------------------
+//
+// The PP law (the rackDelayPingPong precedent, adapted to the tape wet sum):
+// the ECHO component's side alternates per repeat period. Period = the
+// longest ACTIVE head base delay, recomputed per block (the RackDelay
+// ppPeriod_ pattern). Stereo: the echo ignores echoPan and the bounce
+// crossfades between hard-left/hard-right endpoints (kPpGlideMs=5.0 glide,
+// kPpSnapEps=1e-4 endpoint-exact snap); the reverb return and the noise bed
+// KEEP their pans. Mono: alternate repeats invert the feedback WRITE
+// polarity (|sign| <= 1 -- loop gain unchanged, click-free by construction).
+// PP off is bit-identical to the pre-PP engine (the golden digest pin).
+
+namespace {
+
+// Engine render with PP set: two-stage push (live mode ENTRY, then pingPong +
+// mutations on top -- same mode, so the entry seed never re-fires). Returns
+// ch0 of the mono-mirrored stereo buffer (the tePipe contract).
+std::vector<float> teRenderPP(
+    int mode, int pp, const std::vector<float>& in,
+    const std::function<void(TapeEcho::Params&)>& mut = nullptr) {
+  TapeEcho d;
+  d.prepare(kFs);
+  d.reseedSpring(kTeSpringSeed);
+  d.setParams(teModeParams(mode));
+  TapeEcho::Params p = d.params();
+  p.pingPong = pp;
+  if (mut) mut(p);
+  d.setParams(p);
+  return tePipe(d, in);
+}
+
+// Same, with DISTINCT L/R stimuli; returns (outL, outR).
+std::pair<std::vector<float>, std::vector<float>> teRenderPPStereo(
+    int mode, int pp, const std::vector<float>& inL,
+    const std::vector<float>& inR,
+    const std::function<void(TapeEcho::Params&)>& mut = nullptr) {
+  TapeEcho d;
+  d.prepare(kFs);
+  d.reseedSpring(kTeSpringSeed);
+  d.setParams(teModeParams(mode));
+  TapeEcho::Params p = d.params();
+  p.pingPong = pp;
+  if (mut) mut(p);
+  d.setParams(p);
+  std::vector<float> oL(inL.size(), 0.0f), oR(inR.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= inL.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      buf.setSample(0, i, inL[off + static_cast<size_t>(i)]);
+      buf.setSample(1, i, inR[off + static_cast<size_t>(i)]);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      oL[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+      oR[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+  }
+  return {oL, oR};
+}
+
+// Same, on a 1-CHANNEL buffer (the mono law: feedback-write polarity).
+std::vector<float> teRenderPPMono(
+    int mode, int pp, const std::vector<float>& in,
+    const std::function<void(TapeEcho::Params&)>& mut = nullptr) {
+  TapeEcho d;
+  d.prepare(kFs);
+  d.reseedSpring(kTeSpringSeed);
+  d.setParams(teModeParams(mode));
+  TapeEcho::Params p = d.params();
+  p.pingPong = pp;
+  if (mut) mut(p);
+  d.setParams(p);
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(1, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST(TapeEchoPingPongTest, OffIsGoldenDigest) {
+  // The hard-skip proof at the carrier level: an EXPLICIT pingPong=0
+  // Standard render must reproduce the pinned M0 golden digest exactly --
+  // PP off is bit-identical to the pre-PP engine.
+  const auto out = teRenderPP(TapeEcho::kStandard, 0, teBurst());
+  const std::uint32_t dg = teDigest(out);
+  std::printf("-- TapeEchoPingPongOffDigest: 0x%08X --\n", dg);
+  EXPECT_EQ(dg, kTeStandardGoldenDigest)
+      << "the PP-off render is no longer bit-identical to the pinned digest";
+}
+
+TEST(TapeEchoPingPongTest, EngineClampsToZeroOne) {
+  // The engine-side belt: every setParams clamps pingPong to 0/1.
+  TapeEcho d;
+  d.prepare(kFs);
+  TapeEcho::Params p;
+  p.pingPong = -3;
+  d.setParams(p);
+  EXPECT_EQ(d.params().pingPong, 0);
+  p.pingPong = 7;
+  d.setParams(p);
+  EXPECT_EQ(d.params().pingPong, 1);
+  p.pingPong = 2;
+  d.setParams(p);
+  EXPECT_EQ(d.params().pingPong, 1);
+}
+
+TEST(TapeEchoPingPongTest, OnMovesStereoSides) {
+  // Uncorrelated L/R stimulus: PP on must move BOTH output channels (the
+  // echo's side routing alternates; PP off's centered pan leaves the echo
+  // identical on both sides).
+  const int n = kFs;
+  const auto inL = teNoise(n, 0x5EEDu, 0.5f);
+  const auto inR = teNoise(n, 0x1234u, 0.4f);
+  const auto off = teRenderPPStereo(TapeEcho::kStandard, 0, inL, inR);
+  const auto on = teRenderPPStereo(TapeEcho::kStandard, 1, inL, inR);
+  EXPECT_GT(tePairNrmsd(on.first, off.first), 0.05) << "the L side did not move";
+  EXPECT_GT(tePairNrmsd(on.second, off.second), 0.05)
+      << "the R side did not move";
+}
+
+TEST(TapeEchoPingPongTest, BouncePeriodIsLongestActiveHead) {
+  // The bounce period is the LONGEST ACTIVE head base delay, not head1's:
+  // with H1 only the side alternates every repeat (period 270 ms); with H3
+  // added the period stretches to 742.5 ms, so the first TWO 270 ms repeats
+  // share a side and the switch lands on the third. The windows center on
+  // the H1 repeat arrivals (k * kTeBaseDelaySmp, span = the 50 ms teBurst
+  // tone + 5 ms pre-margin); wow=0 pins the arrivals, noise=0 silences the
+  // bed, and the 5 ms glide settles well inside every window.
+  auto in = teBurst();
+  in.resize(static_cast<size_t>(kFs), 0.0f);
+  auto mut = [](TapeEcho::Params& p) {
+    p.wow = 0.0;
+    p.noise = 0.0;
+    p.intensity = 0.6;  // fbGain 0.432: repeat 3 stays measurable
+  };
+  auto sides = [&](const std::pair<std::vector<float>, std::vector<float>>& r,
+                   int k, double& rl, double& rr) {
+    const int from = k * kTeBaseDelaySmp - 240;
+    const int to = k * kTeBaseDelaySmp + 2400;
+    rl = teRmsWindow(r.first, from, to);
+    rr = teRmsWindow(r.second, from, to);
+  };
+  auto dom = [](double rl, double rr) { return rl > rr ? 0 : 1; };
+
+  // H1 only: each repeat switches sides (and each is hard-panned -- the
+  // inactive side stays near-silent: the glide is 5 ms, the window 55 ms).
+  const auto h1 = teRenderPPStereo(TapeEcho::kStandard, 1, in, in, mut);
+  double rl = 0.0, rr = 0.0;
+  int d1 = 0, d2 = 0, d3 = 0;
+  for (int k = 1; k <= 3; ++k) {
+    sides(h1, k, rl, rr);
+    EXPECT_GT(std::max(rl, rr), 3.0 * std::min(rl, rr) + 1e-9)
+        << "repeat " << k << " is not hard-panned (L " << rl << " R " << rr
+        << ")";
+    if (k == 1) d1 = dom(rl, rr);
+    if (k == 2) d2 = dom(rl, rr);
+    if (k == 3) d3 = dom(rl, rr);
+  }
+  EXPECT_NE(d1, d2) << "H1-only bounce did not alternate (repeat 1 vs 2)";
+  EXPECT_NE(d2, d3) << "H1-only bounce did not alternate (repeat 2 vs 3)";
+
+  // H1 + H3: the period is H3's 742.5 ms -- repeats 1 and 2 share a side,
+  // the switch lands on repeat 3. (H3's own 742.5 ms echo falls BETWEEN the
+  // windows by construction; the windows measure the shared side routing.)
+  auto mut3 = [&](TapeEcho::Params& p) {
+    mut(p);
+    p.head3 = 1.0;
+  };
+  const auto h13 = teRenderPPStereo(TapeEcho::kStandard, 1, in, in, mut3);
+  sides(h13, 1, rl, rr);
+  const int e1 = dom(rl, rr);
+  sides(h13, 2, rl, rr);
+  const int e2 = dom(rl, rr);
+  sides(h13, 3, rl, rr);
+  const int e3 = dom(rl, rr);
+  EXPECT_EQ(e1, e2) << "H3 did not stretch the bounce period (1 vs 2)";
+  EXPECT_NE(e2, e3) << "the stretched period never switched (2 vs 3)";
+}
+
+TEST(TapeEchoPingPongTest, FlipIsClickFreeAndBounded) {
+  // Sustained tone with PP on: the endpoint-exact glide must not step the
+  // output at any flip (the ModeChangeIsClickFree gate idiom).
+  const int n = 2 * static_cast<int>(kFs);
+  std::vector<float> in(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    in[static_cast<size_t>(i)] =
+        0.6f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  const auto r = teRenderPPStereo(TapeEcho::kStandard, 1, in, in);
+  float peak = 0.0f, maxJump = 0.0f;
+  for (const auto* v : {&r.first, &r.second}) {
+    for (size_t i = 0; i < v->size(); ++i) {
+      ASSERT_TRUE(std::isfinite((*v)[i])) << "the PP render went non-finite";
+      peak = std::max(peak, std::abs((*v)[i]));
+      if (i) maxJump = std::max(maxJump, std::abs((*v)[i] - (*v)[i - 1]));
+    }
+  }
+  std::printf("-- tape PP flip maxJump: %.4f peak: %.4f --\n", maxJump, peak);
+  EXPECT_LT(peak, 8.0f) << "PP on ran away";
+  EXPECT_LT(maxJump, 0.5f) << "the PP flip clicked (sample step " << maxJump
+                           << ")";
+}
+
+TEST(TapeEchoPingPongTest, MonoInvertsFeedbackWithLoopGainUnchanged) {
+  // The mono law: alternate repeats invert the feedback WRITE polarity.
+  // record=0 isolates the circulating loop (only the initial ~5 ms recGate
+  // transient gets recorded), so PP on must (a) stay finite/bounded even in
+  // the near-self-oscillation zone, (b) actually differ from PP off (the
+  // inversion is real), and (c) preserve the envelope -- |sign| <= 1 means
+  // the loop gain is unchanged (the 5 ms glide dip loses < 0.1 dB/period).
+  auto mut = [](TapeEcho::Params& p) {
+    p.wow = 0.0;
+    p.noise = 0.0;
+    p.record = 0.0;
+    p.intensity = 0.9;  // fbGain 0.972: a long, slow decay to measure
+  };
+  const auto in = teBurst();
+  const auto off = teRenderPPMono(TapeEcho::kStandard, 0, in, mut);
+  const auto on = teRenderPPMono(TapeEcho::kStandard, 1, in, mut);
+  float peak = 0.0f;
+  for (const float s : on) {
+    ASSERT_TRUE(std::isfinite(s)) << "the mono PP render went non-finite";
+    peak = std::max(peak, std::abs(s));
+  }
+  EXPECT_LT(peak, 10.5f) << "the mono PP escaped the safety clamp";
+  EXPECT_GT(tePairNrmsd(on, off), 0.05)
+      << "the mono inversion is not audible -- the write sign never moved";
+  const double rOff = teRmsWindow(off, 5000, static_cast<int>(off.size()));
+  const double rOn = teRmsWindow(on, 5000, static_cast<int>(on.size()));
+  std::printf("-- tape mono PP envelope: off %.5f on %.5f --\n", rOff, rOn);
+  const double ratio = rOn / std::max(rOff, 1e-9);
+  EXPECT_GT(ratio, 0.7) << "PP on attenuated the loop (loop gain changed)";
+  EXPECT_LT(ratio, 1.4) << "PP on amplified the loop (loop gain changed)";
+
+  // The self-oscillation zone at max: bounded + finite (the |sign| <= 1 law
+  // must not destabilize the loop).
+  auto hot = [](TapeEcho::Params& p) {
+    p.wow = 0.0;
+    p.noise = 0.0;
+    p.intensity = 1.0;
+  };
+  const auto hotIn = teNoise(kFs, 0x9E37u, 0.5f);
+  const auto hotOn = teRenderPPMono(TapeEcho::kStandard, 1, hotIn, hot);
+  for (const float s : hotOn)
+    ASSERT_TRUE(std::isfinite(s)) << "the mono PP self-oscillation went non-finite";
+}
+
+TEST(TapeEchoPingPongTest, CarrierRoundTripDefaultsAndClamps) {
+  // The carriers: fresh-block default 0, the ProcessorChain one-shot toggle
+  // setter (clamp to 0/1), the slim UI payload round-trip, the full
+  // save/load round-trip, and the ChainState parse default + clamp.
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::TapeEcho, "left", 0);
+  ASSERT_FALSE(id.empty());
+
+  // Default: a fresh block parses as 0 (off).
+  auto loaded = t3k::ui::ChainState::parse(src.getChainState(-1));
+  const auto* block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->tapeEchoPingPong, 0.0);
+
+  // One-shot toggle: set 1 (then an out-of-range 5 -- the setter clamps to
+  // 1), then the FULL save/load round-trip must carry it.
+  ASSERT_TRUE(src.setBlockParam(id, "tapeEchoPingPong", 1.0));
+  ASSERT_TRUE(src.setBlockParam(id, "tapeEchoPingPong", 5.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+  TONE3000Processor dst;
+  dst.setPlayConfigDetails(2, 2, kFs, kBlock);
+  dst.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  dst.prepareToPlay(kFs, kBlock);
+  loaded = t3k::ui::ChainState::parse(dst.getChainState(-1));
+  block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->tapeEchoPingPong, 1.0)
+      << "tapeEchoPingPong did not survive the save/load round-trip";
+
+  // The setter clamps negatives to 0.
+  ASSERT_TRUE(dst.setBlockParam(id, "tapeEchoPingPong", -2.0));
+  loaded = t3k::ui::ChainState::parse(dst.getChainState(-1));
+  block = loaded.findBlock(id);
+  ASSERT_NE(block, nullptr);
+  EXPECT_DOUBLE_EQ(block->tapeEchoPingPong, 0.0);
+
+  // ChainState parse: missing key -> 0 (off); out-of-range key -> clamp 0..1
+  // (the bbd_delay parse-default idiom). A FRESH DynamicObject tree per
+  // parse: juce::var takes ownership, so re-parsing one tree a second time
+  // would be a use-after-free.
+  auto parseOne = [](bool withPp) {
+    auto* itemObj = new juce::DynamicObject();
+    itemObj->setProperty("kind", "effect");
+    itemObj->setProperty("effectKind", "tapeEcho");
+    auto* paramsObj = new juce::DynamicObject();
+    if (withPp)
+      paramsObj->setProperty("tapeEchoPingPong", 9.0);
+    itemObj->setProperty("params", juce::var(paramsObj));
+    auto* chainArr = new juce::Array<juce::var>();
+    chainArr->add(juce::var(itemObj));
+    auto* root = new juce::DynamicObject();
+    root->setProperty("chain", juce::var(*chainArr));
+    return t3k::ui::ChainState::parse(juce::var(root));
+  };
+  const auto parsed = parseOne(false);
+  ASSERT_EQ(parsed.chain.size(), 1);
+  EXPECT_DOUBLE_EQ(parsed.chain[0].tapeEchoPingPong, 0.0)
+      << "the parse default drifted from 0 (off)";
+
+  const auto parsed2 = parseOne(true);
+  ASSERT_EQ(parsed2.chain.size(), 1);
+  EXPECT_DOUBLE_EQ(parsed2.chain[0].tapeEchoPingPong, 1.0)
+      << "the parse clamp let an out-of-range PP through";
+}
+
+TEST(TapeEchoPingPongTest, ModeChangeWithPPStaysClickFreeAndOrthogonal) {
+  // PP is orthogonal to the mode axis: with PP on, live mode changes reset
+  // the bounce state (the mode-change latch clears the glide/flip state) and
+  // must not step the output. The setParams pushes here carry pingPong=1 so
+  // PP survives across the mode changes (teModeParams alone would clear it).
+  const int n = 2 * static_cast<int>(kFs);
+  std::vector<float> in(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    in[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  auto ppMode = [](int m) {
+    auto q = teModeParams(m);
+    q.pingPong = 1;
+    return q;
+  };
+  TapeEcho d;
+  d.prepare(kFs);
+  d.reseedSpring(kTeSpringSeed);
+  d.setParams(ppMode(TapeEcho::kStandard));
+  std::vector<float> out(static_cast<size_t>(n), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  const int flipA = static_cast<int>(0.5 * kFs);
+  const int flipB = static_cast<int>(1.0 * kFs);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    if (static_cast<int>(off) == (flipA / kBlock) * kBlock)
+      d.setParams(ppMode(TapeEcho::kWarped));
+    if (static_cast<int>(off) == (flipB / kBlock) * kBlock)
+      d.setParams(ppMode(TapeEcho::kDoubler));
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  float maxJump = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i)
+    maxJump = std::max(maxJump, std::abs(out[i] - out[i - 1]));
+  std::printf("-- tape PP mode-change maxJump: %.4f --\n", maxJump);
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "mode change with PP on went non-finite";
+  EXPECT_LT(maxJump, 0.5) << "the mode change with PP on clicked (step "
+                          << maxJump << ")";
+}
