@@ -58,11 +58,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/bbd-delay.md": {
+      "gitHead": "b8186cf454d92eec40ea40791daf187f53b53af9",
+      "sourceFingerprint": "sha256:fc91124592247b28c270932c31bdadb0ce2c69cb09bc18d0fe007870aaad66ba",
       "pageVersion": "sha256:ed79974bee286ebac013cb7616198f94dc6d083db9d6ff1dd081f74e07b0ad69",
       "completedBy": "pi",
-      "completedRunId": "af688328-e788-47ec-a839-9b822c23c86a",
-      "gitHead": "b8186cf454d92eec40ea40791daf187f53b53af9",
-      "sourceFingerprint": "sha256:fc91124592247b28c270932c31bdadb0ce2c69cb09bc18d0fe007870aaad66ba"
+      "completedRunId": "af688328-e788-47ec-a839-9b822c23c86a"
     },
     "/openwiki/systems/cabinet.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
@@ -107,11 +107,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/june-chorus.md": {
-      "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
-      "sourceFingerprint": "sha256:795640d44548f4dc2982ee177887994e6fa51f7d8323c3a96efcacdd23cc2ec8",
-      "pageVersion": "sha256:d9486f68d984f30f24d135a5106fdd71bab2ffeee31cbce0e857d5f74b0c6eed",
+      "pageVersion": "sha256:572c4a5256131eabb442f8778522240266433bfb0557e0f1821ceed5de4321ff",
       "completedBy": "pi",
-      "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
+      "completedRunId": "3ecfd5ed-c6b0-42b7-8371-e576573ef355",
+      "gitHead": "09608e78e763be2d137df208cb6f84b290d0682b",
+      "sourceFingerprint": "sha256:25974dc33d4cea70deb4c30aa704947a8a3acb8ecd40001e764bbdb9632a312c"
     },
     "/openwiki/systems/nam-amp-tone.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
