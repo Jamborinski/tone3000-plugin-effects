@@ -337,6 +337,10 @@ class TapeEcho {
   // PP is off (the bit-identical hard skip).
   int ppPeriod_ = 0;
   int ppCnt_ = 0;
+  // Phase-seed latch (the process() PP setup): false until the first PP
+  // block seeds ppCnt_ to HALF the period, so the flips land BETWEEN echo
+  // arrivals instead of on them. reset()/a mode change/PP-off re-arm it.
+  bool ppArmed_ = false;
   float ppFlipTarget_ = 0.0f;
   float ppFlipGain_ = 0.0f;
   float ppMonoSignTarget_ = 1.0f;

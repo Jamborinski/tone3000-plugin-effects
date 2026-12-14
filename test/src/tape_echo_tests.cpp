@@ -1451,9 +1451,12 @@ TEST(TapeEchoPingPongTest, BouncePeriodIsLongestActiveHead) {
   EXPECT_NE(d1, d2) << "H1-only bounce did not alternate (repeat 1 vs 2)";
   EXPECT_NE(d2, d3) << "H1-only bounce did not alternate (repeat 2 vs 3)";
 
-  // H1 + H3: the period is H3's 742.5 ms -- repeats 1 and 2 share a side,
-  // the switch lands on repeat 3. (H3's own 742.5 ms echo falls BETWEEN the
-  // windows by construction; the windows measure the shared side routing.)
+  // H1 + H3: the period is H3's 742.5 ms, NOT 270 ms. The phase seed puts
+  // the first flip at 371 ms -- BETWEEN H1's repeats 1 and 2 -- so repeats 1
+  // and 2 differ, and repeats 2 and 3 SHARE a side across a full 270 ms
+  // span (a 270 ms period would alternate them -- that is the regression
+  // this catches). (H3's own 742.5 ms echo falls BETWEEN the windows by
+  // construction; the windows measure the shared side routing.)
   auto mut3 = [&](TapeEcho::Params& p) {
     mut(p);
     p.head3 = 1.0;
@@ -1465,8 +1468,11 @@ TEST(TapeEchoPingPongTest, BouncePeriodIsLongestActiveHead) {
   const int e2 = dom(rl, rr);
   sides(h13, 3, rl, rr);
   const int e3 = dom(rl, rr);
-  EXPECT_EQ(e1, e2) << "H3 did not stretch the bounce period (1 vs 2)";
-  EXPECT_NE(e2, e3) << "the stretched period never switched (2 vs 3)";
+  EXPECT_NE(e1, e2) << "the seeded first flip (371 ms) did not land between "
+                       "H1 repeats 1 and 2";
+  EXPECT_EQ(e2, e3)
+      << "H3 did not stretch the bounce period (repeats 2 and 3 alternate -- "
+         "the 270 ms-period signature)";
 }
 
 TEST(TapeEchoPingPongTest, FlipIsClickFreeAndBounded) {
@@ -1652,4 +1658,250 @@ TEST(TapeEchoPingPongTest, ModeChangeWithPPStaysClickFreeAndOrthogonal) {
     ASSERT_TRUE(std::isfinite(s)) << "mode change with PP on went non-finite";
   EXPECT_LT(maxJump, 0.5) << "the mode change with PP on clicked (step "
                           << maxJump << ")";
+}
+
+TEST(TapeEchoPingPongTest, FlipEnergyParityIsConstantPower) {
+  // The constant-power gate (the user's "amplitude pumping" report): with
+  // echoPan CENTERED (eL^2 + eR^2 == 1) and the bed/reverb off, the PP-on
+  // total energy (L^2 + R^2) must equal the PP-off total energy at EVERY
+  // window. The echo playback is bit-identical between the two renders (PP
+  // only routes the wet sum -- the feedback path never sees it), so any
+  // deviation is the flip law's own power error. The linear (1-g)/g split
+  // dipped the total to 0.5x at every glide midpoint (-3.01 dB, each ear
+  // -6.02 dB -- a periodic pump at the bounce period); the cos/sin law holds
+  // cos^2 + sin^2 == 1, so the ratio stays 1.0 within the bed's cross-term
+  // noise. The phase seed puts the flips at (k + 0.5)T: the mid-period
+  // windows ([kT+T/2 ± 27ms]) straddle every flip (and every dip the old
+  // law had at that position); the [kT, kT+50ms] windows pin the settled
+  // endpoints between flips.
+  auto mut = [](TapeEcho::Params& p) {
+    p.wow = 0.0;
+    p.noise = 0.0;
+    p.intensity = 0.7;
+    p.echoLevel = 1.0;
+    p.echoPan = 0.5;    // the parity reference: eL^2 + eR^2 == 1
+    p.reverbLevel = 0.0;
+    p.spring = 0.0;
+    p.rev = 0.0;
+    p.width = 0.5;      // native: the M/S fold is skipped
+    p.detune = 0.5;
+  };
+  const int n = 3 * kFs;
+  std::vector<float> inL(static_cast<size_t>(n), 0.0f),
+      inR(static_cast<size_t>(n), 0.0f);
+  const int burst = kFs / 2;  // 500 ms of two detuned sines, then silence
+  for (int i = 0; i < burst; ++i) {
+    inL[static_cast<size_t>(i)] =
+        0.5f * std::sin(2.0 * M_PI * 440.0 * i / kFs);
+    inR[static_cast<size_t>(i)] =
+        0.4f * std::sin(2.0 * M_PI * 523.0 * i / kFs);
+  }
+  const auto off = teRenderPPStereo(TapeEcho::kStandard, 0, inL, inR, mut);
+  const auto on = teRenderPPStereo(TapeEcho::kStandard, 1, inL, inR, mut);
+
+  const int T = kTeBaseDelaySmp;
+  const int glide = T / 5;  // 54 ms: covers the ~46 ms glide settle
+  auto total = [](const std::pair<std::vector<float>, std::vector<float>>& r,
+                  int a, int b) {
+    double e = 0.0;
+    for (int i = std::max(0, a); i < std::min(b, static_cast<int>(r.first.size())); ++i) {
+      const double l = r.first[static_cast<size_t>(i)];
+      const double rr = r.second[static_cast<size_t>(i)];
+      e += l * l + rr * rr;
+    }
+    return e;
+  };
+  double worst = 0.0;
+  int windows = 0;
+  for (int k = 1; k * T + T / 2 < n; ++k) {
+    for (const auto& win : {std::pair<int, int>{k * T, k * T + glide},
+                            std::pair<int, int>{k * T + T / 2 - glide / 2,
+                                                k * T + T / 2 + glide / 2}}) {
+      const double eOff = total(off, win.first, win.second);
+      const double eOn = total(on, win.first, win.second);
+      if (eOff < 1e-8)
+        continue;  // pre-arrival silence in both renders
+      const double ratio = eOn / eOff;
+      worst = std::max(worst, std::fabs(ratio - 1.0));
+      ++windows;
+      if (k <= 3)
+        std::printf("-- tape PP parity k=%d win[%d..%d]ms: on/off=%.4f --\n", k,
+                    static_cast<int>(win.first * 1000 / kFs),
+                    static_cast<int>(win.second * 1000 / kFs), ratio);
+    }
+  }
+  ASSERT_GT(windows, 8);
+  std::printf("-- tape PP parity: worst |ratio-1| = %.4f over %d windows --\n",
+              worst, windows);
+  // The linear law measured -0.50 at the glide midpoints; the cos/sin law
+  // holds within the bed's cross-term noise (noise=0 leaves only the quiet
+  // bed, ~1e-5 of the echo energy). 2% separates the laws by 25x.
+  EXPECT_LT(worst, 0.02)
+      << "the PP flip is not constant-power (total energy moved " << worst
+      << " -- the pump is back)";
+}
+
+TEST(TapeEchoPingPongTest, FlipCadenceLocksToDetunedReadRate) {
+  // The drift/lock gate (the user's "limping bounce" + "one side quiet
+  // mid-bounce" reports): at +3% detune the echo arrivals run at 278.1 ms but
+  // the OLD cadence kept flipping on the NOMINAL 270 ms base. The flips then
+  // fire in the SILENT GAP before each arrival (arrival k lands 8.1k+3 ms
+  // after flip k), and the arrival-side parity -- floor(arrival / 270 ms) --
+  // SKIPS a generation at k~33 (~9.2 s into a hot tail): two consecutive
+  // arrivals land on the SAME side (the doubled, limping bounce), and the
+  // arrival that straddles the flip splits across both sides (the quiet
+  // bounce). At the shipped intensity 0.7 that generation is -155 dB (in the
+  // noise), so the gate runs HOT (intensity 0.9, fbGain 0.972: gen 40 is
+  // still -10 dB) and pins the parity alternation across 40 generations --
+  // the cadence lock (period = the detuned read rate) makes every arrival
+  // land at the SAME phase after its flip, so the alternation never breaks.
+  auto mut = [](TapeEcho::Params& p) {
+    p.wow = 0.0;
+    p.noise = 0.0;
+    p.intensity = 0.9;  // fbGain 0.972: a long, measurable tail
+    p.echoLevel = 1.0;
+    p.detune = 1.0;  // +3%: the read delay is 278.1 ms
+    p.reverbLevel = 0.0;
+    p.spring = 0.0;
+    p.rev = 0.0;
+    p.width = 0.5;
+  };
+  const int n = 12 * kFs;
+  std::vector<float> inL(static_cast<size_t>(n), 0.0f),
+      inR(static_cast<size_t>(n), 0.0f);
+  const int burst = kFs / 50;  // 20 ms: clean, separated arrivals
+  for (int i = 0; i < burst; ++i) {
+    inL[static_cast<size_t>(i)] =
+        0.5f * std::sin(2.0 * M_PI * 440.0 * i / kFs);
+    inR[static_cast<size_t>(i)] =
+        0.4f * std::sin(2.0 * M_PI * 523.0 * i / kFs);
+  }
+  const auto r = teRenderPPStereo(TapeEcho::kStandard, 1, inL, inR, mut);
+
+  // Arrivals: peaks of the 5 ms-smoothed |L|+|R| envelope, 250 ms apart.
+  const int w = kFs / 200;  // 5 ms
+  std::vector<double> env(static_cast<size_t>(n), 0.0);
+  for (size_t i = 0; i < env.size(); ++i) {
+    double acc = 0.0;
+    for (int j = -w / 2; j <= w / 2; ++j) {
+      const size_t k =
+          (i + static_cast<size_t>(static_cast<int>(j)) + env.size()) % env.size();
+      acc += std::fabs(r.first[k]) + std::fabs(r.second[k]);
+    }
+    env[i] = acc / (w + 1);
+  }
+  double pk = 0.0;
+  for (double v : env)
+    pk = std::max(pk, v);
+  std::vector<int> arrivals;
+  const double thr = 0.06 * pk;
+  const int gap = kFs / 4;  // 250 ms
+  for (int i = 350 * kFs / 1000; i < n - 1; ++i) {
+    const double v = env[static_cast<size_t>(i)];
+    if (v < thr || env[static_cast<size_t>(i) - 1] > v ||
+        env[static_cast<size_t>(i) + 1] > v)
+      continue;
+    if (!arrivals.empty() && i - arrivals.back() < gap)
+      continue;
+    arrivals.push_back(i);
+  }
+  ASSERT_GE(arrivals.size(), 40u)
+      << "the hot tail died early -- only " << arrivals.size()
+      << " arrivals (the gate needs 40 generations)";
+
+  // Arrival interval sanity: the physics the lock targets (278.1 ms).
+  const double meanIvlMs =
+      (static_cast<double>(arrivals.back() - arrivals.front()) /
+       static_cast<double>(arrivals.size() - 1)) *
+      1000.0 / kFs;
+  std::printf("-- tape PP cadence lock: %zu arrivals, mean interval %.2f ms "
+              "(detuned read rate 278.1) --\n",
+              arrivals.size(), meanIvlMs);
+  EXPECT_GE(meanIvlMs, 276.0);
+  EXPECT_LE(meanIvlMs, 280.0);
+
+  // The lock gate: the dominant side of each arrival (measured 5..25 ms in,
+  // past the handover) must ALTERNATE every generation. The old nominal
+  // cadence breaks the alternation at the parity skip (k~33); the lock keeps
+  // every arrival at the same phase after its flip, so it never breaks.
+  auto sideOf = [&](int a) {
+    double eL = 0.0, eR = 0.0;
+    for (int i = a + w; i < a + 5 * w && i < n; ++i) {
+      const double l = r.first[static_cast<size_t>(i)];
+      const double rr = r.second[static_cast<size_t>(i)];
+      eL += l * l;
+      eR += rr * rr;
+    }
+    return (eL > 1.5 * eR) ? 1 : (eR > 1.5 * eL) ? -1 : 0;
+  };
+  int checked = 0;
+  for (size_t k = 1; k < arrivals.size() && k <= 40; ++k) {
+    const int prev = sideOf(arrivals[k - 1]);
+    const int cur = sideOf(arrivals[k]);
+    if (prev == 0 || cur == 0)
+      continue;  // a straddled/ambiguous generation -- skip, do not fail
+    ++checked;
+    std::printf("-- tape PP lock gen %zu: arrival %d ms side %s --\n", k,
+                static_cast<int>(arrivals[k] * 1000 / kFs),
+                cur > 0 ? "L" : "R");
+    EXPECT_NE(prev, cur)
+        << "the bounce limped at generation " << k
+        << ": two consecutive arrivals landed on the same side (the cadence "
+           "slipped off the detuned read rate)";
+  }
+  EXPECT_GE(checked, 35)
+      << "too few unambiguous generations checked (" << checked << ")";
+}
+
+TEST(TapeEchoPingPongTest, AttackLandsOnSettledEar) {
+  // The round-2 attack-parity gate (the user's "chopped / gated attack"
+  // report): the phase seed puts the flips at (k + 0.5)T, so every echo
+  // arrival sits mid-ear on a SETTLED endpoint -- the first 15 ms after each
+  // arrival must be hard-panned to ONE side (the opposite ear near-silent).
+  // An unseeded counter put the first flip exactly ON the arrival: the
+  // attack rode the 5 ms glide and split ~85/15 across the ears (the
+  // 2026-12 probe measurement at the default dials, dom50 0.87-0.90 with a
+  // 10-25% opposite-ear attack share) -- the swept, "chopped" attack this
+  // gate fails.
+  auto in = teBurst();
+  in.resize(static_cast<size_t>(2 * kFs), 0.0f);
+  auto mut = [](TapeEcho::Params& p) {
+    p.wow = 0.25;       // the factory default: arrival jitter ~2-4 ms
+    p.noise = 0.0;
+    p.intensity = 0.6;  // fbGain 0.432: four generations stay measurable
+    p.echoLevel = 1.0;
+    p.echoPan = 0.5;
+    p.reverbLevel = 0.0;
+    p.spring = 0.0;
+    p.rev = 0.0;
+    p.width = 0.5;      // native: the M/S fold is skipped (it would mix sides)
+    p.detune = 0.5;     // no detune offset: arrivals sit on the kT grid
+  };
+  const auto on = teRenderPPStereo(TapeEcho::kStandard, 1, in, in, mut);
+  const int T = kTeBaseDelaySmp;
+  double worstOpp = 0.0;
+  int lastSide = -1;
+  for (int k = 1; k <= 4; ++k) {
+    // [kT+1ms, kT+16ms]: the attack region just after the arrival -- the
+    // nearest flip is >= T/2 - 16 ms (~119 ms) away and fully settled.
+    const int a = k * T + static_cast<int>(0.001 * kFs);
+    const int b = k * T + static_cast<int>(0.016 * kFs);
+    double eL = 0.0, eR = 0.0;
+    for (int i = a; i <= b; ++i) {
+      const size_t ui = static_cast<size_t>(i);
+      eL += static_cast<double>(on.first[ui]) * on.first[ui];
+      eR += static_cast<double>(on.second[ui]) * on.second[ui];
+    }
+    ASSERT_GT(eL + eR, 1e-12) << "attack window " << k << " is silent";
+    const double opp = std::min(eL, eR) / (eL + eR);
+    const int side = (eL > eR) ? 0 : 1;
+    std::printf("-- tape PP attack k=%d: eL %.6f eR %.6f opp %.4f side %d --\n",
+                k, eL, eR, opp, side);
+    worstOpp = std::max(worstOpp, opp);
+    EXPECT_NE(side, lastSide) << "bounce did not alternate at attack " << k;
+    lastSide = side;
+  }
+  EXPECT_LT(worstOpp, 0.05)
+      << "the PP attack is smeared across the ears (opposite-ear share "
+      << worstOpp << ") -- the flip grid is landing ON the arrivals again";
 }

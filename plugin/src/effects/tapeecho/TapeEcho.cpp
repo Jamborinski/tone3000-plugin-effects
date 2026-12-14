@@ -171,6 +171,7 @@ void TapeEcho::reset() {
   ppFlipGain_ = 0.0f;
   ppMonoSignTarget_ = 1.0f;
   ppMonoSign_ = 1.0f;
+  ppArmed_ = false;
 }
 
 void TapeEcho::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
@@ -233,6 +234,7 @@ void TapeEcho::setParams(const Params& in) {
     ppFlipGain_ = 0.0f;
     ppMonoSignTarget_ = 1.0f;
     ppMonoSign_ = 1.0f;
+    ppArmed_ = false;
   }
   lastMode_ = p.mode;
   params_ = p;
@@ -460,22 +462,56 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
     // Clean: a QUARTER of the dropout rate (the same mode-gated constant-swap
     // shape, tuning round 1 T4 -- the default path above is untouched).
     dropThreshold = static_cast<uint32_t>(static_cast<double>(dropThreshold) * kCleanDropScale);
-  // PP: the flip period is the LONGEST ACTIVE head base delay, recomputed per
-  // block (the RackDelay ppPeriod_ pattern -- the bounce period tracks the
-  // routing the user picks). Fallback: head1's base delay (always > 0). PP
-  // off: every PP term below is hard-skipped -- bit-identical to pre-PP.
+  // PP: the flip period is the LONGEST ACTIVE head's ACTUAL read delay,
+  // recomputed per block (the RackDelay ppPeriod_ pattern -- the bounce period
+  // tracks the routing the user picks). The read path scales every head by
+  // (1 + detuneOffset) -- and Doubler by its per-head ratio -- so the period
+  // locks onto the SAME scale: with the nominal base delay the echo arrivals
+  // slip past the flip grid by the detune every generation (+3% = +8.1 ms/gen
+  // at the 270 ms base -> a full phase scramble in ~9 s: the flip lands
+  // BETWEEN arrivals, one side goes quiet mid-bounce and the bounce limps).
+  // Wow stays unlocked (random by nature; the 5 ms glide absorbs it). Fallback:
+  // head1's base delay (always > 0). PP off: every PP term below is
+  // hard-skipped -- bit-identical to pre-PP.
   const bool pp = params_.pingPong >= 1;
   const bool stereoFlip = pp && isStereo;
   const bool monoFlip = pp && !isStereo;
   if (pp) {
+    const float detuneScale = 1.0f + detuneOffset_;
+    auto effDelay = [&](int h) {
+      const float ratio =
+          (mode == kDoubler) ? kDoublerRatio[static_cast<size_t>(h)] : 1.0f;
+      return baseDelay_[static_cast<size_t>(h)] * ratio * detuneScale;
+    };
     int period = 0;
-    if ((headMask_ & 0x1) && baseDelay_[0] > period)
-      period = static_cast<int>(baseDelay_[0]);
-    if ((headMask_ & 0x2) && baseDelay_[1] > period)
-      period = static_cast<int>(baseDelay_[1]);
-    if ((headMask_ & 0x4) && baseDelay_[2] > period)
-      period = static_cast<int>(baseDelay_[2]);
-    ppPeriod_ = (period > 0) ? period : static_cast<int>(baseDelay_[0]);
+    if ((headMask_ & 0x1) && effDelay(0) > static_cast<float>(period))
+      period = static_cast<int>(effDelay(0));
+    if ((headMask_ & 0x2) && effDelay(1) > static_cast<float>(period))
+      period = static_cast<int>(effDelay(1));
+    if ((headMask_ & 0x4) && effDelay(2) > static_cast<float>(period))
+      period = static_cast<int>(effDelay(2));
+    ppPeriod_ =
+        (period > 0) ? period : static_cast<int>(baseDelay_[0] * detuneScale);
+    // PHASE SEED (the round-2 attack-parity fix): the flip grid free-runs
+    // from the arm edge, so an unseeded counter puts the FIRST flip exactly
+    // one period out -- on the first echo's arrival whenever PP is armed at
+    // signal start (the preset-load / fresh-render case). Every arrival then
+    // rides the 5 ms glide: the attack sweeps across both ears (measured at
+    // the default dials: the first 10 ms after each arrival split ~85/15
+    // instead of landing solidly on one side) -- the "chopped / gated
+    // attack" versus PP-off's stable centred repeats. Seeding the counter to
+    // HALF the period moves every flip to (k + 0.5)T: each arrival sits
+    // mid-ear (the previous flip was T/2 earlier and had settled by then)
+    // and the handoff happens in the gap BETWEEN repeats. The seed runs once
+    // per arm (the ppArmed_ latch -- reset(), a mode change and PP-off re-
+    // arm it); PP off skips the whole block, so the PP-off render stays
+    // bit-identical.
+    if (!ppArmed_) {
+      ppArmed_ = true;
+      ppCnt_ = ppPeriod_ / 2;
+    }
+  } else {
+    ppArmed_ = false;
   }
   const int headMaxMs = static_cast<int>(std::lround(kHead1MaxMs));
 
@@ -761,9 +797,22 @@ void TapeEcho::process(juce::AudioBuffer<float>& buffer) {
         ppFlipGain_ += ppGlideCoef_ * (ppFlipTarget_ - ppFlipGain_);
         if (std::fabs(ppFlipTarget_ - ppFlipGain_) <= kPpSnapEps)
           ppFlipGain_ = ppFlipTarget_;
-        const float g = ppFlipGain_;
-        wetL = (1.0f - g) * echo + rev * vL + bedL;
-        wetR = g * echo + rev * vR + bedR;
+        // CONSTANT-POWER flip (the cos/sin equal-power pan law): the glide
+        // gain maps onto the unit circle -- cos^2 + sin^2 == 1 for EVERY g --
+        // so the total echo power is flip-position invariant. The earlier
+        // linear (1-g)/g split dipped the combined energy -3 dB (each ear
+        // -6 dB) at every glide midpoint: a periodic amplitude pump at the
+        // bounce period. Endpoints: g=0 -> (1, 0) exactly; g=1 -> the float
+        // pi/2 residual (-147 dB, inaudible); the endpoint-exact snap still
+        // pins the GAIN state onto 0/1. cos/sin rather than the house
+        // sqrt-balance idiom because sqrt(g) steps by sqrt(coef) ~ 0.064 in
+        // the FIRST sample after a target flip -- a per-flip envelope tick
+        // the smooth cos/sin onset does not have.
+        const float theta = ppFlipGain_ * 1.5707963267948966f;
+        const float gL = std::cos(theta);
+        const float gR = std::sin(theta);
+        wetL = gL * echo + rev * vL + bedL;
+        wetR = gR * echo + rev * vR + bedR;
       }
     else
       {

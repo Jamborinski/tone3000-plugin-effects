@@ -192,13 +192,17 @@ class RackDelay {
     // preset, so the latch is a no-op at boot (the fresh block boots sounding
     // vintage with the UI knobs already showing it).
     double vint = 1.0;
-    // 0/1: the PP (ping-pong) toggle -- side-flip routing of the wet. On a
-    // STEREO block the summed taps swap L/R once per longest-active-tap
-    // period, crossfaded click-free; the static crosstalk law is REPLACED
-    // while PP is on. On a MONO lane (the user decision m00106) PP instead
-    // runs the MONO law: alternate-repeat polarity inversion folded through
-    // the feedback (the classic mono ping-pong feel -- a true L/R alternation
-    // is impossible on one channel), with the same glide/snap click-free
+    // 0/1: the PP (ping-pong) toggle -- the hard-L/R bounce routing of the
+    // wet. On a STEREO block the summed taps (their mid) route HARD L / HARD R
+    // once per longest-active-tap period, equal-power crossfaded (cos/sin on
+    // the unit circle: no per-flip energy dip) and click-free; the static
+    // crosstalk law is REPLACED while PP is on. The mid routing (the 2026-12
+    // topology fix, the TapeEcho PP precedent) bounces in EVERY 2-channel
+    // topology -- the old L/R-swap law was a no-op on the dual-mono material
+    // the default chain fold produces. On a MONO lane (the user decision
+    // m00106) PP instead runs the MONO law: alternate-repeat polarity
+    // inversion folded through the feedback (a true L/R alternation is
+    // impossible on one channel), with the same glide/snap click-free
     // discipline. Works in every mode. Factory default 0: the boot path with
     // PP off is bit-identical to the pre-PP engine.
     int pingPong = 0;

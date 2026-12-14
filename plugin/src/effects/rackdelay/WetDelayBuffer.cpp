@@ -197,6 +197,20 @@ void WetDelayBuffer::processStereo(const float* leftIn, float* leftOut,
     if (tap3Gain_ > 0.0f && delaySamples3 > period)
       period = delaySamples3;
     ppPeriod_ = (period > 0) ? period : delaySamples;
+    // PHASE SEED (the round-2 attack-parity fix, the TapeEcho law): an
+    // unseeded counter puts the first flip exactly one period out -- on the
+    // first echo's arrival when PP is armed at signal start -- so every
+    // attack rides the 5 ms glide, smeared across both ears ("chopped /
+    // gated"). Seeding to HALF the period moves every flip to (k + 0.5)T:
+    // arrivals land on settled ears and the handoff happens between
+    // repeats. Once per arm (the ppArmed_ latch -- resetModeState()/PP-off
+    // re-arm it); PP off skips the block (the bit-identical PP-off path).
+    if (!ppArmed_) {
+      ppArmed_ = true;
+      ppCnt_ = ppPeriod_ / 2;
+    }
+  } else {
+    ppArmed_ = false;
   }
 
   // The two PP laws are mutually exclusive per call: the stereo lane swaps
@@ -480,25 +494,6 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
     delayedR += kDoublerVoiceGain * add1R + kDoublerVoiceGain * add2R;
   }
 
-  if (ppActive) {
-    // Ping-pong: the summed taps swap L/R once per ppPeriod_ internal
-    // samples, crossfaded over ~kPpGlideMs (endpoint-exact arithmetic: g=0
-    // returns the pre-swap pair, g=1 the swapped pair). The counter only
-    // runs while PP is on, so a PP-off render never touches this state.
-    if (++ppCnt_ >= ppPeriod_ && ppPeriod_ > 0) {
-      ppCnt_ = 0;
-      ppFlipTarget_ = (ppFlipTarget_ >= 0.5f) ? 0.0f : 1.0f;
-    }
-    ppFlipGain_ += ppGlideCoef_ * (ppFlipTarget_ - ppFlipGain_);
-    if (std::fabs(ppFlipTarget_ - ppFlipGain_) <= kPpSnapEps)
-      ppFlipGain_ = ppFlipTarget_;
-    const float g = ppFlipGain_;
-    const float swappedL = (1.0f - g) * delayedL + g * delayedR;
-    const float swappedR = (1.0f - g) * delayedR + g * delayedL;
-    delayedL = swappedL;
-    delayedR = swappedR;
-  }
-
   if (!ppActive) {
     // 1% analog L<->R bleed (each channel picks up a little of the other).
     // PP REPLACES this law entirely (spec): with PP on there is no static
@@ -573,10 +568,41 @@ void WetDelayBuffer::processInternalSample(float inputL, float inputR, float& ou
   delayedR = std::floor((delayedR * kQuantGain + ditherR) * levels + 0.5f) /
              (levels * kQuantGain);
 
-  outputL = delayedL;
-  outputR = delayedR;
+  if (ppActive) {
+    // Ping-pong (the 2026-12 topology fix, the TapeEcho PP precedent): the
+    // SUMMED taps -- their mid -- route HARD L / HARD R once per ppPeriod_
+    // internal samples, equal-power crossfaded (cos/sin on the unit circle:
+    // cos^2 + sin^2 == 1 for every g, so the bounce carries no per-flip
+    // energy dip; the linear split dipped -3 dB at every glide midpoint).
+    // The routing sits at the OUTPUT only -- the feedback (lastOut*) keeps
+    // reading the pre-routing post-quant taps, so every recirculation carries
+    // the full mid and the bounce decay matches PP-off generation for
+    // generation (routing inside the loop halved the single-ear content --
+    // -6 dB per recirculation, caught by PingPongFlipIsConstantPower). The
+    // old law swapped the two summed channels -- a NO-OP on the dual-mono
+    // material the default chain topology folds every input into (the
+    // stereo-on-mono-chain fold in Processor.cpp), which is why the shipped
+    // build's PP "didn't seem to work": routing the mid bounces in EVERY
+    // 2-channel topology, content-independent. The counter only runs while
+    // PP is on, so a PP-off render never touches this state.
+    if (++ppCnt_ >= ppPeriod_ && ppPeriod_ > 0) {
+      ppCnt_ = 0;
+      ppFlipTarget_ = (ppFlipTarget_ >= 0.5f) ? 0.0f : 1.0f;
+    }
+    ppFlipGain_ += ppGlideCoef_ * (ppFlipTarget_ - ppFlipGain_);
+    if (std::fabs(ppFlipTarget_ - ppFlipGain_) <= kPpSnapEps)
+      ppFlipGain_ = ppFlipTarget_;
+    const float theta = ppFlipGain_ * kPpQuarterPi;
+    const float mid = 0.5f * (delayedL + delayedR);
+    outputL = std::cos(theta) * mid;
+    outputR = std::sin(theta) * mid;
+  } else {
+    outputL = delayedL;
+    outputR = delayedR;
+  }
 
-  // Feedback source for the next 24 kHz sample: the post-HP/LP/post-quant out.
+  // Feedback source for the next 24 kHz sample: the post-HP/LP/post-quant out
+  // -- PRE-routing, so the PP bounce never enters the feedback loop.
   lastOutL_ = delayedL;
   lastOutR_ = delayedR;
 
@@ -766,6 +792,7 @@ void WetDelayBuffer::resetModeState() {
   ppCnt_ = 0;
   ppFlipTarget_ = 0.0f;
   ppFlipGain_ = 0.0f;
+  ppArmed_ = false;
   // The mono law's alternating sign resets with the rest of the PP state.
   ppMonoSign_ = 1.0f;
   ppMonoSignTarget_ = 1.0f;

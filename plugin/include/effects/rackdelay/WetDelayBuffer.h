@@ -337,9 +337,10 @@ static constexpr double kCrunchCompAtkMs = 2.0;        // fast attack (the glue 
 static constexpr double kCrunchCompRelMs = 250.0;      // musical release
 static constexpr int kCrunchFbLevels = 128;            // the fixed 7-bit feedback grid (deeper crush per recirculation)
 static constexpr float kCrunchLevelCap = 1024.0f;      // 10-bit cap on the main quantizer (even the 24k/48k detents crunch)
-// PP (kPp*): the ping-pong crossfade.
-static constexpr double kPpGlideMs = 5.0;           // the ~5 ms swap crossfade
+// PP (kPp*): the ping-pong bounce crossfade.
+static constexpr double kPpGlideMs = 5.0;           // the ~5 ms bounce crossfade
 static constexpr float kPpSnapEps = 1e-4f;          // snap home at the endpoints (the OceanReverb law)
+static constexpr float kPpQuarterPi = 1.5707963267948966f;  // the equal-power (cos/sin) quadrant
 // The Drift organic-walk table (the StudioDelay buildOrganicTable law).
 static constexpr int kOrganicTableSize = 1024;
 
@@ -561,6 +562,10 @@ class WetDelayBuffer {
   // per-sample counter, the crossfade gain + its glide coefficient.
   int ppPeriod_ = 1;
   int ppCnt_ = 0;
+  // Phase-seed latch (processStereo): the first PP block seeds ppCnt_ to
+  // HALF the period so the flips land BETWEEN echo arrivals instead of on
+  // them (the TapeEcho attack-parity law). resetModeState()/PP-off re-arm.
+  bool ppArmed_ = false;
   float ppFlipTarget_ = 0.0f;
   float ppFlipGain_ = 0.0f;
   float ppGlideCoef_ = 0.0f;

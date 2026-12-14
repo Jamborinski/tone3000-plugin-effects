@@ -128,6 +128,45 @@ pipeStereo(RackDelay& d, const std::vector<float>& inL, const std::vector<float>
   return {outL, outR};
 }
 
+// Same as pipeStereo but through the FULL processor (the chain path the host
+// and the UI actually drive -- including the default topology's input fold),
+// returning BOTH output channels.
+std::pair<std::vector<float>, std::vector<float>>
+pipeStereoProc(TONE3000Processor& proc, const std::vector<float>& inL,
+               const std::vector<float>& inR) {
+  std::vector<float> outL(inL.size(), 0.0f), outR(inL.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  juce::MidiBuffer midi;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= inL.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      buf.setSample(0, i, inL[off + static_cast<size_t>(i)]);
+      buf.setSample(1, i, inR[off + static_cast<size_t>(i)]);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < kBlock; ++i) {
+      outL[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+      outR[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+  }
+  return {outL, outR};
+}
+
+// A dual-mono (L == R) burst of `seconds` length: the material the default
+// topology's stereo-on-mono-chain fold produces from ANY stereo input.
+// burstMs sets the tone length -- the PP bounce tests need a burst long
+// enough that each generation's echo still fills its measurement window
+// (a 50 ms burst echo is gone before the kT+70 ms window starts).
+std::vector<float> dualMonoBurst(double seconds, int burstMs = 50) {
+  std::vector<float> v(static_cast<size_t>(seconds * kFs) + 1, 0.0f);
+  const int burstLen = 48000 / 1000 * burstMs;
+  for (int i = 0; i < burstLen; ++i)
+    v[static_cast<size_t>(i)] =
+        0.5f * static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+  return v;
+}
+
 // The startup contract: a block that has only ever been prepare()d (no
 // setBlockParam / setParams push) must already produce its wet echo.
 // `dryPass` = true for the full processor (the house Mix 50% lets the dry
@@ -2493,8 +2532,8 @@ TEST(RackDelayModeTest, PingPongOffStandardIsGoldenDigest) {
 
 TEST(RackDelayModeTest, PingPongRendersDifferFromOff) {
   // PP on moves energy between the channels on every flip: the stereo render
-  // must differ from the PP-off render (the L/R imbalance gives the swap real
-  // material to move).
+  // must differ from the PP-off render (the L/R imbalance gives the bounce
+  // routing real material to move).
   const auto [l, r] = stereoBurstLR();
   RackDelay dOff;
   dOff.prepare(kFs);
@@ -2510,7 +2549,8 @@ TEST(RackDelayModeTest, PingPongRendersDifferFromOff) {
 
 TEST(RackDelayModeTest, PingPongFlipIsClickFreeAndBounded) {
   // Sustained imbalanced tone across MANY flip points (the 270 ms tap period
-  // flips ~7 times in 2 s): the crossfaded swap must never step the output.
+  // flips ~7 times in 2 s): the equal-power crossfaded bounce must never step
+  // the output.
   const auto [l, r] = stereoToneLR(2 * kFs, 0.6f);
   RackDelay d;
   d.prepare(kFs);
@@ -2534,11 +2574,13 @@ TEST(RackDelayModeTest, PingPongFlipIsClickFreeAndBounded) {
 }
 
 TEST(RackDelayModeTest, PingPongReplacesCrosstalk) {
-  // Deterministic assertion of the routing law: with a hard-left input and
-  // PP ON, the R output is EXACTLY silent until the first flip (the crosstalk
-  // block is skipped entirely -- not even the 1% bleed); after the flip the R
-  // channel carries the L material. With PP OFF the 1% crosstalk echo is
-  // present in R (the original law).
+  // Deterministic assertion of the routing law (law-agnostic -- passes under
+  // both the old swap and the 2026-12 mid-bounce law): with a hard-left input
+  // and PP ON, the R output is EXACTLY silent until the first flip (the
+  // crosstalk block is skipped entirely -- not even the 1% bleed); after the
+  // flip the R channel carries the bounced material (the summed-taps mid --
+  // half the L material for this hard-left input). With PP OFF the 1%
+  // crosstalk echo is present in R (the original law).
   const std::vector<float> inL = burstThenSilence();
   const std::vector<float> inR(inL.size(), 0.0f);
 
@@ -2550,11 +2592,11 @@ TEST(RackDelayModeTest, PingPongReplacesCrosstalk) {
   // must be silent -- PP replaces the crosstalk law.
   EXPECT_LT(windowPeak(rOnR, 0, static_cast<int>(0.26 * kFs)), 1e-6f)
       << "PP on leaked crosstalk into R before the first flip";
-  // Post-flip: R now carries the L echo (the swap).
+  // Post-flip: R now carries the bounced material (the mid).
   EXPECT_GT(windowPeak(rOnR, static_cast<int>(0.29 * kFs),
                        static_cast<int>(0.40 * kFs)),
             1e-3f)
-      << "PP never swapped the channels (R stayed silent after the flip)";
+      << "PP never bounced the material to R (R stayed silent after the flip)";
   (void)rOnL;
 
   RackDelay dOff;
@@ -2567,6 +2609,235 @@ TEST(RackDelayModeTest, PingPongReplacesCrosstalk) {
                        static_cast<int>(0.33 * kFs)),
             1e-4f)
       << "PP off lost the 1% crosstalk law (R echo missing)";
+}
+
+TEST(RackDelayModeTest, PingPongAlternatesSidesPerPeriod) {
+  // The merged-tail / 2ch path (the engine driven directly with a stereo
+  // buffer): an L/R-imbalanced burst bounces HARD L / HARD R, one bounce per
+  // 270 ms tap period. Under the mid-routing law each settled bounce lands on
+  // exactly ONE side (the other ear is near-silent at the endpoints), so the
+  // dominant side must alternate strictly window to window.
+  const auto in = dualMonoBurst(1.6, 250);
+  std::vector<float> inL(in.size(), 0.0f), inR(in.size(), 0.0f);
+  const int burstLen = 48000 / 1000 * 250;
+  for (int i = 0; i < burstLen; ++i) {
+    const float s = static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+    inL[static_cast<size_t>(i)] = 0.9f * s;
+    inR[static_cast<size_t>(i)] = 0.1f * s;
+  }
+
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(RackDelay::kStandard, 1));
+  const auto [outL, outR] = pipeStereo(d, inL, inR);
+
+  // Per-period windows INSIDE the 250 ms burst echo of each generation and
+  // clear of the flip: the phase seed puts the flips at (k + 0.5)T, so the
+  // settled region for generation k is [kT, kT + T/2) -- the windows
+  // [kT+10ms, kT+125ms] sit between the arrival (kT) and the next flip
+  // ((k+0.5)T = kT+135ms).
+  constexpr double T = kDefaultDelayMs;  // 270 ms tap period
+  int checked = 0;
+  int lastSide = -1;
+  for (int k = 1; k <= 4; ++k) {
+    const int a = static_cast<int>((k * T + 10.0) * kFs / 1000.0);
+    const int b = static_cast<int>((k * T + 125.0) * kFs / 1000.0);
+    double eL = 0.0, eR = 0.0;
+    for (int i = a; i <= b; ++i) {
+      const size_t ui = static_cast<size_t>(i);
+      eL += static_cast<double>(outL[ui]) * outL[ui];
+      eR += static_cast<double>(outR[ui]) * outR[ui];
+    }
+    ASSERT_GT(eL + eR, 1e-12) << "engine output silent in window " << k;
+    const int side = (eL > 1.5 * eR) ? 0 : (eR > 1.5 * eL) ? 1 : -1;
+    std::printf("  PP 2ch window %d: eL %.6f eR %.6f side %d\n", k, eL, eR,
+                side);
+    if (side >= 0) {
+      ASSERT_NE(side, lastSide) << "bounce did NOT alternate at window " << k;
+      lastSide = side;
+      ++checked;
+    }
+  }
+  ASSERT_GE(checked, 3) << "too many ambiguous windows (" << checked << ")";
+}
+
+TEST(RackDelayModeTest, PingPongBouncesInDefaultChainTopology) {
+  // THE regression for the shipped-build defect ("ping pong doesn't seem to
+  // work for rack delay"): the FULL processor path in the DEFAULT topology --
+  // the stereo-on-mono-chain fold sums the input to dual mono before the
+  // chain. The old L/R-swap law was a NO-OP on the folded dual-mono material
+  // (PP-on vs PP-off NRMSd 0.011 -- the 1% crosstalk term only). The
+  // mid-routed equal-power law must produce a measurable, strictly
+  // alternating L/R bounce through this same path.
+  const auto in = dualMonoBurst(1.5, 250);
+
+  auto render = [&](int pp) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+    proc.prepareToPlay(kFs, kBlock);
+    disableGate(proc);
+    const auto id = proc.addEffectBlock(EffectKind::RackDelay, "left", 0);
+    EXPECT_FALSE(id.empty());
+    EXPECT_TRUE(proc.setBlockParam(id, "rackDelayPingPong", pp));
+    return pipeStereoProc(proc, in, in);
+  };
+  const auto [lOff, rOff] = render(0);
+  const auto [lOn, rOn] = render(1);
+
+  const double dL = pairNrmsd(lOff, lOn);
+  const double dR = pairNrmsd(rOff, rOn);
+  std::printf("  PP full-path NRMSd vs off: L %.4f R %.4f (old swap-law "
+              "floor: 0.011)\n",
+              dL, dR);
+  // Gates from the 2026-12 post-phase-seed measurement (L 0.252, R 0.223);
+  // the old swap-law floor was 0.011 on BOTH channels (the no-op signature),
+  // so both gates still sit >20x above it. (The pre-seed pair read
+  // L 0.330 / R 0.094; the seeded gen1 lands solidly on R from its attack.)
+  EXPECT_GT(dL, 0.20) << "PP on is still a near-no-op in the default topology (L)";
+  EXPECT_GT(dR, 0.05) << "PP on is still a near-no-op in the default topology (R)";
+
+  // Strict alternation in the processor output: the phase seed puts the
+  // flips at (k + 0.5)T, so each generation's settled window is
+  // [kT+10ms, kT+125ms] -- between the arrival and the next flip (the dry
+  // burst is long gone by 280 ms). The dominant side must flip window to
+  // window.
+  constexpr double T = kDefaultDelayMs;
+  int checked = 0;
+  int lastSide = -1;
+  for (int k = 1; k <= 3; ++k) {
+    const int a = static_cast<int>((k * T + 10.0) * kFs / 1000.0);
+    const int b = static_cast<int>((k * T + 125.0) * kFs / 1000.0);
+    double eL = 0.0, eR = 0.0;
+    for (int i = a; i <= b; ++i) {
+      const size_t ui = static_cast<size_t>(i);
+      eL += static_cast<double>(lOn[ui]) * lOn[ui];
+      eR += static_cast<double>(rOn[ui]) * rOn[ui];
+    }
+    ASSERT_GT(eL + eR, 1e-12) << "processor output silent in window " << k;
+    const int side = (eL > 1.5 * eR) ? 0 : (eR > 1.5 * eL) ? 1 : -1;
+    std::printf("  PP full-path window %d: eL %.6f eR %.6f side %d\n", k, eL,
+                eR, side);
+    if (side >= 0) {
+      EXPECT_NE(side, lastSide) << "bounce did NOT alternate at window " << k;
+      lastSide = side;
+      ++checked;
+    }
+  }
+  EXPECT_GE(checked, 3) << "too many ambiguous full-path windows (" << checked
+                        << ")";
+}
+
+TEST(RackDelayModeTest, PingPongFlipIsConstantPower) {
+  // Equal-power gate (the TapeEcho FlipEnergyParityIsConstantPower shape):
+  // with a DUAL-MONO input the PP-on total energy (L+R) must track the PP-off
+  // total energy up to a CONSTANT ratio across glide and mid-period windows.
+  // The linear (1-g)/g split dipped ~-2.8 dB at every flip glide (the
+  // 2026-12 audit's B1 measurement); cos/sin on the unit circle holds
+  // cos^2 + sin^2 == 1 for every glide position.
+  const auto in = dualMonoBurst(1.3, 250);
+  auto render = [&](int pp) {
+    RackDelay d;
+    d.prepare(kFs);
+    d.setParams(rdModeParams(RackDelay::kStandard, pp));
+    return pipeStereo(d, in, in);
+  };
+  const auto [lOff, rOff] = render(0);
+  const auto [lOn, rOn] = render(1);
+
+  auto energy = [](const std::vector<float>& a, const std::vector<float>& b,
+                   int s, int e) {
+    double acc = 0.0;
+    for (int i = std::max(0, s); i <= e; ++i) {
+      const size_t ui = static_cast<size_t>(i);
+      acc += static_cast<double>(a[ui]) * a[ui] +
+             static_cast<double>(b[ui]) * b[ui];
+    }
+    return acc;
+  };
+
+  // The phase seed puts the flips at (k + 0.5)T = kT + 135 ms: the glide
+  // windows straddle each flip (the ~46 ms settle), the mid windows sit in
+  // the settled region BEFORE the flip ([kT+40, kT+110] -- inside the 250 ms
+  // burst echo, clear of both the arrival and the flip).
+  constexpr double T = kDefaultDelayMs;
+  std::vector<double> ratios;
+  for (int k = 1; k <= 3; ++k) {
+    const int gA = static_cast<int>((k * T + 115.0) * kFs / 1000.0);
+    const int gB = static_cast<int>((k * T + 209.0) * kFs / 1000.0);
+    const int mA = static_cast<int>((k * T + 40.0) * kFs / 1000.0);
+    const int mB = static_cast<int>((k * T + 110.0) * kFs / 1000.0);
+    for (int w = 0; w < 2; ++w) {
+      const int s = (w == 0) ? gA : mA;
+      const int e = (w == 0) ? gB : mB;
+      const char* tag = (w == 0) ? "glide" : "mid";
+      const double eOff = energy(lOff, rOff, s, e);
+      const double eOn = energy(lOn, rOn, s, e);
+      ASSERT_GT(eOff, 1e-15) << "PP-off window silent (k=" << k << " " << tag
+                             << ")";
+      const double ratio = eOn / eOff;
+      ratios.push_back(ratio);
+      std::printf("  PP parity k=%d %s: ratio %.4f\n", k, tag, ratio);
+    }
+  }
+  double mean = 0.0;
+  for (const double r : ratios) mean += r;
+  mean /= static_cast<double>(ratios.size());
+  double worst = 0.0;
+  for (const double r : ratios) worst = std::max(worst, std::fabs(r - mean));
+  EXPECT_LT(worst, 0.02)
+      << "PP flip energy is NOT constant power (worst spread " << worst
+      << " around " << mean << ")";
+}
+
+TEST(RackDelayModeTest, PingPongAttackLandsOnSettledEar) {
+  // The round-2 attack-parity gate (the TapeEcho AttackLandsOnSettledEar
+  // shape, the user's "chopped / gated attack" report): the phase seed puts
+  // the flips at (k + 0.5)T, so every echo arrival sits on a SETTLED
+  // endpoint -- the first 15 ms after each arrival must be hard-panned to
+  // ONE side. An unseeded counter put the first flip exactly ON the arrival:
+  // the attack rode the 5 ms glide and split ~85/15 across the ears (the
+  // 2026-12 probe measurement, dom50 0.86-0.92 with a 10-25% opposite-ear
+  // attack share) -- the swept, "chopped" attack this gate fails.
+  const auto in = dualMonoBurst(1.6, 250);
+  std::vector<float> inL(in.size(), 0.0f), inR(in.size(), 0.0f);
+  const int burstLen = 48000 / 1000 * 250;
+  for (int i = 0; i < burstLen; ++i) {
+    const float s = static_cast<float>(std::sin(2.0 * M_PI * 440.0 * i / kFs));
+    inL[static_cast<size_t>(i)] = 0.9f * s;
+    inR[static_cast<size_t>(i)] = 0.1f * s;
+  }
+
+  RackDelay d;
+  d.prepare(kFs);
+  d.setParams(rdModeParams(RackDelay::kStandard, 1));
+  const auto [outL, outR] = pipeStereo(d, inL, inR);
+
+  constexpr double T = kDefaultDelayMs;  // 270 ms tap period
+  double worstOpp = 0.0;
+  int lastSide = -1;
+  for (int k = 1; k <= 3; ++k) {
+    // [kT+1ms, kT+16ms]: the attack region just after the arrival -- the
+    // nearest flip is >= T/2 - 16 ms (~119 ms) away and fully settled.
+    const int a = static_cast<int>((k * T + 1.0) * kFs / 1000.0);
+    const int b = static_cast<int>((k * T + 16.0) * kFs / 1000.0);
+    double eL = 0.0, eR = 0.0;
+    for (int i = a; i <= b; ++i) {
+      const size_t ui = static_cast<size_t>(i);
+      eL += static_cast<double>(outL[ui]) * outL[ui];
+      eR += static_cast<double>(outR[ui]) * outR[ui];
+    }
+    ASSERT_GT(eL + eR, 1e-12) << "attack window " << k << " is silent";
+    const double opp = std::min(eL, eR) / (eL + eR);
+    const int side = (eL > eR) ? 0 : 1;
+    std::printf("  PP attack k=%d: eL %.6f eR %.6f opp %.4f side %d\n", k, eL,
+                eR, opp, side);
+    worstOpp = std::max(worstOpp, opp);
+    EXPECT_NE(side, lastSide) << "bounce did not alternate at attack " << k;
+    lastSide = side;
+  }
+  EXPECT_LT(worstOpp, 0.05)
+      << "the PP attack is smeared across the ears (opposite-ear share "
+      << worstOpp << ") -- the flip grid is landing ON the arrivals again";
 }
 
 TEST(RackDelayModeTest, SmoothEntryPresetFiresOnLiveTransitionOnly) {
@@ -2917,13 +3188,23 @@ TEST(RackDelayModeTest, FullProcessorModeAndPingPongParamsAccepted) {
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", 4));    // BBD
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayPingPong", 1));
   ASSERT_TRUE(proc.setBlockParam(id, "rackDelayMode", 99));   // clamps to 8
-  const auto out = pipe(proc, burstThenSilence());
-  for (const float s : out)
+  // BOTH channels: the phase seed puts the first bounce solidly on R (the
+  // flips land at (k + 0.5)T, in the gap between arrivals) -- a channel-0-only
+  // check reads the silent ear and misses the echo entirely (the old law's
+  // flip-on-arrival glide leaked L energy into this window, masking it).
+  const auto in = burstThenSilence();
+  const auto [outL, outR] = pipeStereoProc(proc, in, in);
+  for (const float s : outL)
     ASSERT_TRUE(std::isfinite(s)) << "full-processor render went non-finite";
-  EXPECT_GT(windowPeak(out, static_cast<int>(0.27 * kFs),
-                       static_cast<int>(0.35 * kFs)),
-            1e-3f)
-      << "the Grit+PP chain produced no echo at the default time";
+  for (const float s : outR)
+    ASSERT_TRUE(std::isfinite(s)) << "full-processor render went non-finite";
+  const float pkL = windowPeak(outL, static_cast<int>(0.27 * kFs),
+                               static_cast<int>(0.35 * kFs));
+  const float pkR = windowPeak(outR, static_cast<int>(0.27 * kFs),
+                               static_cast<int>(0.35 * kFs));
+  EXPECT_GT(std::max(pkL, pkR), 1e-3f)
+      << "the Grit+PP chain produced no echo at the default time (L " << pkL
+      << " R " << pkR << ")";
 }
 
 // --- Follow-up wave: mono-PP lane, mode trim, element laws, carrier restore ----

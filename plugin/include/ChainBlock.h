@@ -1231,9 +1231,11 @@ struct ChainBlock {
   double rackDelayModDepth = 0.05;     // 0..1: LFO wobble depth (0 = OFF, bit-identical; default 0.05 = a barely-there wobble)
   double rackDelayNoise = 0.0;         // 0..1: dither noise (0 = OFF, generates nothing; 1 = pure TPDF, bit-identical)
   double rackDelayVint = 1.0;          // 0/1: the Vint latch (1 = 24k/12-bit/80 Hz vintage floor, the factory default; 0 = 48k/24-bit/clean/20 Hz hi-fi)
-  // 0/1: the PP (ping-pong) toggle -- side-flip routing of the wet (the
-  // summed taps swap L/R once per longest-active-tap period, crossfaded
-  // click-free; the static crosstalk law is REPLACED while PP is on). On a
+  // 0/1: the PP (ping-pong) toggle -- the hard-L/R bounce routing of the wet
+  // (the summed taps' mid routes hard L/R once per longest-active-tap period,
+  // equal-power crossfaded click-free; the static crosstalk law is REPLACED
+  // while PP is on -- the 2026-12 topology fix: the old L/R-swap law was a
+  // no-op on the dual-mono material the default chain fold produces). On a
   // MONO lane PP runs the mono law instead (the user decision m00106):
   // alternate-repeat polarity inversion folded through the feedback -- the
   // classic mono ping-pong feel (see RackDelay.h's pingPong comment).
