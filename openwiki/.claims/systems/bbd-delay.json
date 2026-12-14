@@ -1,38 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4518f64b030778b5fd9ccefe14f85ebb5a0b7a50db7b98f3fb395d81ba0f7952",
+  "pageVersion": "sha256:ed79974bee286ebac013cb7616198f94dc6d083db9d6ff1dd081f74e07b0ad69",
   "claims": [
-    {
-      "id": "claim_c5de6473e8b7416ab6a8045aebdc2b35",
-      "statement": "EffectKind::BbdDelay is a modelled BBD analog delay with the wet-only output contract (wet = delayed echo path only, house Mix blends dry): write allpass (coloration, grain-gated) → delay-line write (+ accumulating BBD noise, grain-gated) → mod generator (slow wow LFO + slew-limited fast jitter) → 64-tap windowed-sinc fractional read → S&H grain hold (virtual clock) → feedback tap → lowpass damper bank (tone = brightness, 0 = dark/400 Hz, applied to the feedback) → soft-clip (dirt) → stereo width (Haas lane offset) → wet out; prepare() sizes the line and arms modulation, setParams() runs on the message thread under chainMutex, process() on the audio thread with zero allocation, building on shared engine cores (coeff_store/allpass/modulation/delay_kernel/biquad_bank).",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
-        },
-        {
-          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
-          "version": "repo-file-v1:sha256:6d9b7469dd0849f1c1d200fac38b0eebf8536546f65c33fecb94a1421d17dc26"
-        }
-      ]
-    },
-    {
-      "id": "claim_ca3e78af4faa441fb6fde059927b0191",
-      "statement": "kNumModes = 4 but modes 0..3 are DOCUMENTED-DEAD (P7): the signal path does not consume `mode` so all four render bit-identically; kept for state/preset compatibility pending a product decision — do NOT delete or wire without one, and the AllParamsSweep mode-distinctness check flags this honestly.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
-        }
-      ]
-    },
     {
       "id": "claim_c7a2372d79954155b28572a021a0dec3",
       "statement": "The Time-knob law (P8): a live move glides the delay target over a FIXED house glide kTimeSlewMs = 24.0, matching the rack Delay (Delay.h kTimeSlewMs = 24.0) and Studio Delay (sampleRate * 0.024) laws exactly — linear ramp, click-free, never teleporting; a COLD engine (no samples processed since prepare/reset) still snaps so set-then-render flows are exact and renders at rest stay bit-identical; the original P8's 0.25 samples/sample RATE cap took 7.2 s to settle a 2000→200 ms move (regression note preserved in the header).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
         }
       ]
     },
@@ -42,7 +18,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
         }
       ]
     },
@@ -52,7 +28,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
         }
       ]
     },
@@ -62,27 +38,145 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
-          "version": "repo-file-v1:sha256:1f1c62d1720aa6e1abcbdd3df2feaca24c66a707254b73f8735aa3fb393a3c2b"
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
         }
       ]
     },
     {
-      "id": "claim_062e238588b246e0bf27b10b8156ba22",
-      "statement": "43 TESTs in test/src/bbd_delay_tests.cpp cover the laws above (S&H images, cold-snap vs live-glide, noise floor, wet level, mode bit-identity); the node strip uses the 6-column tapeEcho variant — 18 knobs over three rows (NodeView.cpp \"3rd row (n > 16: tapeEcho's 18 knobs)\") with the strip band reserved in the node-stack layout (bbdBand).",
+      "id": "claim_a3d7daacdf0242f79a363ca857191245",
+      "statement": "BbdDelay carries a LIVE 9-mode wave (kNumModes = 9, bbdDelayMode persisted): Standard (bit-identical, FNV-1a golden digest 0x78D0095C, first pinned 0x19320A11 before the user-requested damper retune), Chip, Warped, Pump, Doubler, Grit, Splice, LoFi, Warm. The old modes 0..3 were born dead (commit 90114231 never wired mode; no UI surface wrote it; no factory preset contained a BbdDelay block) — scout evidence established rewiring was save-safe. Every mode stage is a hard-skipped whole-term branch swap; entry seeds fire only on the live lastMode_ edge; setParamsFromState() pre-syncs the latch (restore funnel) and the ProcessorState push uses it; display-only menu categories Standard/Character/Motion/Drive.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
+          "version": "repo-file-v1:sha256:ca76680668ad1bfbf00086424f364bf7dfa5541e7fb6b67319fb07eab2fe8675"
         },
         {
           "resource": "repo://test/src/bbd_delay_tests.cpp",
-          "version": "repo-file-v1:sha256:5604e920302a9de440cae98a69325fa4dcb99ae75c85fb5082005e853065c674"
+          "version": "repo-file-v1:sha256:dab3fbc06389896365c1d1495e78a0d61f4fd4f965a0ede044684fd130ba3aca"
+        }
+      ]
+    },
+    {
+      "id": "claim_75b5fa42e4db45b482c10986240e4b08",
+      "statement": "Grain and Dirt are NEVER entry-seeded (user ruling 2026-12-14): selecting a mode never moves those knobs; modes carry character via mode-internal always-on floors (Chip kChipGrainFloor 0.5 S&H floor, Grit kGritDriveFloor 0.5, Warm softClipWarm at max(dirt,0.4) + 6 kHz LPF) so all 9 modes stay audibly distinct on a clean canvas (grain 0/dirt 0, pairwise nrmsd >= 0.05 on both dial laws; measured mins 0.172 raised / 0.152 clean-canvas). Anti-seed assertions pin the law.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dab3fbc06389896365c1d1495e78a0d61f4fd4f965a0ede044684fd130ba3aca"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c1e993f30bd48e494cade78fb868a13",
+      "statement": "Multitaps are a spine feature (every mode): bbdDelayTime2 (default 0.2), bbdDelayTime3 (0.3), bbdDelayLevel2/3 (1.0), bbdDelayTap1 (default 1), bbdDelayTap2/3 (default 0) ride all five carriers. Tap reads use the same windowed-sinc kernel with the shared mod (no extra line memory), are hard-skipped when off (all-off collapses to the main read exactly), T1 gates the main read's wet-output contribution only (feedback/recirculation unaffected; T1-off mutes the main voice while T2/T3 tails stay audible), and feedback stays on the main interpolated read only — taps never feed back (LTI stability bound preserved).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:04f6bc664a161218077dff1be180d25236da31f16e6078c1ebea958a046da9d1"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:c7f37c000d10711f02aca3e2c8a55d1727c24f1a81b192eb78344f871305d0d3"
+        },
+        {
+          "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
+          "version": "repo-file-v1:sha256:ca76680668ad1bfbf00086424f364bf7dfa5541e7fb6b67319fb07eab2fe8675"
+        }
+      ]
+    },
+    {
+      "id": "claim_37b24ab3a1414edebfd8c3c1106e8b2f",
+      "statement": "The dirt clip is normalized to unit small-signal gain: softClip(x,d) = tanh(x*g)/g with g = 4*d (dirt 0 = exact identity). The old law tanh(x*4d)*0.1 had small-signal slope 0.4*d — at Dirt 0.2 the feedback write lost ~22 dB/pass, killing all repeats at ANY feedback position (user-reported 2026-12-14; pre-existing at HEAD, not a wave regression). Gated permanently by FeedbackIsLiveThroughCarrier.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dab3fbc06389896365c1d1495e78a0d61f4fd4f965a0ede044684fd130ba3aca"
+        }
+      ]
+    },
+    {
+      "id": "claim_729633ee85c74d4cb0ecaecaf3bc5c17",
+      "statement": "The damper tone map is a cubic ease-out (BiquadBank::setTone: 15*(1-(1-t)^3), endpoints exact/bit-identical): factory tone mid lands at bank idx 13 (~7.6 kHz) instead of idx 8 (~2.45 kHz), moving the first-recirculation bite from -13 dB into the -0.9..-2.5 dB sibling band. Hardware-anchored character law: repeat level holds, color degrades per generation (-3.5 dB/pass at 8 kHz at the factory position). M0 digest re-pinned 0x19320A11 -> 0x78D0095C for this user-requested change.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/engine/biquad_bank.hpp",
+          "version": "repo-file-v1:sha256:1beb6146c6a6471fce51bf69c06723112b81bd2255d41238570471b07d318bd9"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dab3fbc06389896365c1d1495e78a0d61f4fd4f965a0ede044684fd130ba3aca"
+        }
+      ]
+    },
+    {
+      "id": "claim_1862e60b331548a189ad2ac08b3f452d",
+      "statement": "Warped and Grit carry measured character passes with permanent perceptual guards: Warped (kWarpMaxSamples 40, tau 0.09 s, seed modDepth 1.0) achieves 9.7x Standard sustained pitch wander, 3.5x on 200 ms plucks, L/R best-lag correlation 1.000 -> 0.432; Grit puts a wet-output coarse clip/quant stage (gritWetStage: drive 0.8, foldT 0.26, makeup 2.1 ~ unity, 64-step grid) plus softened write-path fold (drive 3.5, foldT 0.24) in a musical band — first-echo THD ~12% (two-sided guard >= 5x and <= 20%), repeats ~20% at fb 0.3-0.9 (was 45%), loudness level-matched (mean-rectified pluck +1.8 dB, one-sided never-louder fb-grid guard). Guards: WarpedWalkMovesPitchClearlyMoreThanStandard, WarpedWandersAudiblyOnShortBursts, GritFirstEchoIsAudiblyCoarseVsStandard, GritSaturatesAudiblyAtFactoryFeedback, GritStaysMusicalAndLevelMatchedAcrossFeedback.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/bbd_delay/BbdDelay.h",
+          "version": "repo-file-v1:sha256:14ebb51dfe992d4e89645f51219ee2f693fb7401ce94efcff1e81c980ddc649d"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dab3fbc06389896365c1d1495e78a0d61f4fd4f965a0ede044684fd130ba3aca"
+        }
+      ]
+    },
+    {
+      "id": "claim_75f67895386f4938937a3e1478a3fbc0",
+      "statement": "The node strip is a 2-row face: bbdDelayBand = kh+26 height term, kMaxKnobs 15, explicit-cell 8+7 layout (row 1 Mix/In/Out/Time/Time2/Time3/Feedback/Tone, row 2 ModRate/Mod/Spread/Grain/Dirt/Lvl2/Lvl3) from bbdDelayStripSpecs(); header T1/T2/T3 toggles beside a live mode line ('modeName · tap summary'); 4-column family menu with display-only categories and per-mode blurbs (no third-party product names); Factory/Chip presets with the mode key first; 7 new help keys; 'Fb' renamed 'Feedback' on strip and gallery face; gallery face otherwise unchanged.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/Help.cpp",
+          "version": "repo-file-v1:sha256:0e2e0cc0fc926f89decebb3b3870ff3ecd37d9131d3413bf1ddfc2bed430d736"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
+          "version": "repo-file-v1:sha256:c956f64458d30d60add64d5b35c6571145ea44b98a6ec9bd48018afbf0dacfa9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:1ba4ee2e37c1eefeff2b59659c5393f45abb4321b34a63010156f50a9da34e71"
+        }
+      ]
+    },
+    {
+      "id": "claim_4f11f162b5634fb480d6543dcb59416d",
+      "statement": "Level parity is wrapper-side: kBbdDelayModeTrimDb[9] all entries 0.0f (measured factory-dial deltas within +/-3 dB, max Chip -2.69, Grit +1.93), applied post-engine/pre-mix by processBbdDelayModeTrim in Processor.cpp with LinearSmoothedValue tau 0.05 s and snap-on-prepare; engine renders never see trims. The test battery is 69 TESTs including digest/churn, both-dial-law distinctness, bounded at fb-max, clamp+name pins, seed gates (live-fire/never-restore/never-reselect/anti-seed/carrier-mirror), trim surgical+parity, click-free mode/tap gates, tap liveness, RepeatCountVsFeedbackBench, and the perceptual guards; AllParamsSweep runs modeCount 9 with intModeAxis and companion rows for gated taps.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:04f6bc664a161218077dff1be180d25236da31f16e6078c1ebea958a046da9d1"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:51c4285ba9012e170a37d79e0697343f3491bbd7db55a6462726e39ecea17b71"
+        },
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:00869299635b95be6043b7040d73f21ca10985311a268d0f8c4b1c7b9c3c5e9b"
+        },
+        {
+          "resource": "repo://test/src/bbd_delay_tests.cpp",
+          "version": "repo-file-v1:sha256:dab3fbc06389896365c1d1495e78a0d61f4fd4f965a0ede044684fd130ba3aca"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-14T20:02:00.338Z"
   }
 }
