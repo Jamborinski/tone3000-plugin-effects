@@ -39163,6 +39163,61 @@
    "localStorage": {
     "t3k.nodeView": "true"
    }
+  },
+  {
+   "id": "node-bbd-feedback-knob",
+   "section": "main",
+   "title": "BBD Delay - Feedback knob drag",
+   "description": "Round-2 gate: drag the BBD strip's Feedback knob the way the user does (the drag-path writer) and assert the STORED bbdDelayFeedback in the mock chain -- identity scale, stored == dragged, and the second drag must not snap back.",
+   "chain": {
+    "revision": 1,
+    "canUndo": false,
+    "canRedo": false,
+    "stereoEnabled": false,
+    "activeSide": "left",
+    "stereoInput": false,
+    "standalone": false,
+    "inputMode": "stereo",
+    "namFullSize": false,
+    "multiCore": true,
+    "sampleRate": 48000,
+    "chain": [
+     {
+      "blockId": "fx-bbd0",
+      "kind": "effect",
+      "effectKind": "bbdDelay",
+      "params": {
+       "enabled": true,
+       "mix": 0.5,
+       "inputGain": 0.5,
+       "outputGain": 0.5,
+       "bbdDelayMode": 0,
+       "bbdDelayTime": 0.135,
+       "bbdDelayFeedback": 0.3,
+       "bbdDelayTone": 0.5,
+       "bbdDelayModRate": 0.5,
+       "bbdDelayModDepth": 0.5,
+       "bbdDelayWidth": 0.5,
+       "bbdDelayGrain": 0.0,
+       "bbdDelayDirt": 0.0,
+       "bbdDelayTap1": 1.0,
+       "bbdDelayTap2": 0.0,
+       "bbdDelayTime2": 0.2,
+       "bbdDelayLevel2": 1.0,
+       "bbdDelayTap3": 0.0,
+       "bbdDelayTime3": 0.3,
+       "bbdDelayLevel3": 1.0
+      }
+     }
+    ]
+   },
+   "hints": true,
+   "banner": false,
+   "auth": false,
+   "hasDrive": true,
+   "localStorage": {
+    "t3k.nodeView": "true"
+   }
   }
  ]
 }

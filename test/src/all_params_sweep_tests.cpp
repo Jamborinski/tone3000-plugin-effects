@@ -153,7 +153,17 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::RackReverb, "rackreverb", "RackReverb", true, "rackReVerbMode", 21, 1, kRenderLen, 0.5, false, false, true},
       {EffectKind::SpringReverb, "springReverb", "SpringReverb"},
       {EffectKind::OceanReverb, "oceanReverb", "OceanReverb"},
-      {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 4, 1, kDelayRenderLen},
+      // BBD Delay: 1 s render (the 270 ms default delay needs the window for
+      // its repeats). Mode wave (2026-12): bbdDelayMode (0..8) is the kind's
+      // mode axis -- a menu param outside paramsFor, so it rides the
+      // synthesized intModeAxis (all 9 modes pairwise-audible per
+      // bbd_delay_tests.cpp's AllModesPairwiseDistinct). The T2/T3 tap
+      // toggles + Time2/Time3/Lvl2/Lvl3 knobs are STRIP-ONLY (the gallery
+      // face stays the 8-knob paramsFor table), so they are never swept --
+      // their companionTable rows below are the guard for a future face
+      // addition (the brief's risk-5 note).
+      {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 9, 1,
+       kDelayRenderLen, 0.5, false, false, false, false, nullptr, true},
       // TapeEcho: 1 s render -- the block is 100% wet (no dry path) and the
       // heads default to 270/513/743 ms, so a 0.25 s probe would render pure
       // silence for every knob. Mode wave (2026-12): tapeEchoMode (0..6) is
@@ -233,6 +243,24 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       {"bbdDelayWidth", {{"bbdDelayTime", 0.1}}},
       {"bbdDelayGrain", {{"bbdDelayTime", 0.1}}},
       {"bbdDelayDirt", {{"bbdDelayTime", 0.1}}},
+      // BBD tap spine (2026-12 mode wave): the strip-only knobs/toggles are
+      // NOT in paramsFor, so the sweep never reaches them today -- these rows
+      // are the documented guard (the brief's risk-5 note): IF they ever join
+      // the swept face, a tap-time/level knob needs its toggle ON (and the
+      // time in-window) or the sweep would flag it inert, and a tap toggle
+      // needs its time/level at audible defaults.
+      {"bbdDelayTap2", {{"bbdDelayTime2", 0.2}, {"bbdDelayLevel2", 1.0}}},
+      {"bbdDelayTap3", {{"bbdDelayTime3", 0.3}, {"bbdDelayLevel3", 1.0}}},
+      {"bbdDelayTime2", {{"bbdDelayTap2", 1.0}, {"bbdDelayLevel2", 1.0}}},
+      {"bbdDelayTime3", {{"bbdDelayTap3", 1.0}, {"bbdDelayLevel3", 1.0}}},
+      {"bbdDelayLevel2", {{"bbdDelayTap2", 1.0}, {"bbdDelayTime2", 0.2}}},
+      {"bbdDelayLevel3", {{"bbdDelayTap3", 1.0}, {"bbdDelayTime3", 0.3}}},
+      // bbdDelayTap1 is the MAIN read's gate (default ON, strip-only header
+      // toggle -- never in paramsFor, so the sweep never reaches it today).
+      // Guard row: IF it ever joins the swept face, sweep it with the time
+      // in-window (the factory 0.5 = 1 s delay puts the wet outside the
+      // 1 s probe), or the sweep would flag it inert.
+      {"bbdDelayTap1", {{"bbdDelayTime", 0.1}}},
       // StudioDelay Mod: LIVE at the default ModRate since the Wave-0 fix
       // (the LFO advances at modRateHz directly with a continuous
       // interpolated walk -- the old *0.05 law was bit-dead at the default

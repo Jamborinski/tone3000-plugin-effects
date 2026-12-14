@@ -959,7 +959,7 @@ struct ChainBlock {
   // ProcessorState load fallbacks (house rule: engine-defaults ==
   // chain-defaults). Time law: ms(t) = t*2000 (scales::bbdDelayTimeMs;
   // engine maxDelay = 2*sampleRate) -> 270 ms is t = 270/2000 = 0.135.
-  int bbdDelayMode = 0;              // 0..3 (BbdDelay::kNumModes)
+  int bbdDelayMode = 0;              // 0..kNumModes-1 (BbdDelay::kNumModes = 9 mode wave)
   double bbdDelayTime = 0.135;       // 0..1 -> delay ms: 270 ms @ ms(t)=t*2000
   double bbdDelayFeedback = 0.3;     // 0..1 -> loop gain: 30%
   double bbdDelayTone = 0.5;         // 0..1 -> damping
@@ -968,13 +968,81 @@ struct ChainBlock {
   double bbdDelayWidth = 0.5;        // 0..1 -> stereo width
   double bbdDelayGrain = 0.0;        // 0..1 -> allpass coloration (0 = clean digital default)
   double bbdDelayDirt = 0.0;         // 0..1 -> saturation
+  // Tap spine (the 2026-12 wave; appended AFTER dirt -- the positional packer
+  // order below must match BbdDelay::Params). T1 is the MAIN read term (gated
+  // into the wet sum by bbdDelayTap1, default ON); taps 2/3 are gated reads on
+  // the same kernel, never feeding back.
+  double bbdDelayTime2 = 0.2;        // 0..1 -> tap 2 delay (same ms law as Time)
+  double bbdDelayTime3 = 0.3;        // 0..1 -> tap 3 delay
+  double bbdDelayLevel2 = 1.0;       // 0..1 -> tap 2 read level
+  double bbdDelayLevel3 = 1.0;       // 0..1 -> tap 3 read level
+  double bbdDelayTap2 = 0.0;         // 0/1: tap 2 into the wet sum (default off)
+  double bbdDelayTap3 = 0.0;         // 0/1: tap 3 into the wet sum (default off)
+  double bbdDelayTap1 = 1.0;         // 0/1: the MAIN read into the wet sum (default ON)
   BbdDelay::Params bbdDelayParams() const {
     // ORDER MUST MATCH BbdDelay::Params exactly (positional): {mode, time,
-    //  feedback, tone, modRate, modDepth, width, grain, dirt}.
+    //  feedback, tone, modRate, modDepth, width, grain, dirt, time2, time3,
+    //  level2, level3, tap2, tap3, tap1}.
     return {bbdDelayMode, bbdDelayTime, bbdDelayFeedback, bbdDelayTone,
             bbdDelayModRate, bbdDelayModDepth, bbdDelayWidth, bbdDelayGrain,
-            bbdDelayDirt};
+            bbdDelayDirt, bbdDelayTime2, bbdDelayTime3, bbdDelayLevel2,
+            bbdDelayLevel3, bbdDelayTap2, bbdDelayTap3, bbdDelayTap1};
   }
+
+  // BbdDelay per-mode output trim (the kTapeEchoModeTrimDb pattern): a level
+  // parity band for the 2026-12 BBD mode wave. LAW: every entry is EXACTLY
+  // 0.0f or a real trim <= -3.0 dB (no cosmetic/positive trims); 0 dB entries
+  // are load-bearing -- x * 1.0f is bit-identical, so in-band modes pass
+  // through untouched (pinned by BbdDelayModeTest.ModeTrimTableIsSurgical).
+  // MEASURED at the factory dials vs Standard (ModeLevelParityAtFactoryDials
+  // printfs); entries are set from data, not taste.
+  static constexpr float kBbdDelayModeTrimDb[BbdDelay::kNumModes] = {
+      0.0f,  // kStandard -- the reference level (0 dB by definition)
+      0.0f,  // kChip
+      0.0f,  // kWarped
+      0.0f,  // kPump
+      0.0f,  // kDoubler
+      0.0f,  // kGrit
+      0.0f,  // kSplice
+      0.0f,  // kLoFi
+      0.0f,  // kWarm
+  };
+  static constexpr double kBbdDelayTrimTauSec = 0.05;
+
+  // Live trim gain: the tapeEchoModeTrimGain idiom (a 50 ms ramp,
+  // snap-on-prepare in prepareChainBlock, per-block retarget from the
+  // persisted mode). Snapped so a created/restored block starts at its own
+  // mode's level; mode changes glide click-free through the ramp.
+  juce::LinearSmoothedValue<float> bbdDelayModeTrimGain{1.0f};
+
+  // Apply the per-mode output trim right after bbdDelay.process (Processor.cpp;
+  // the processTapeEchoModeTrim pattern): at rest the gain is a hoisted
+  // constant multiply; while the 50 ms ramp moves it, per-sample steps are
+  // click-free (the TapeEcho ModeTrimGlideIsClickFree law).
+  void processBbdDelayModeTrim(juce::AudioBuffer<float>& buffer, int numChannels,
+                               int numSamples) {
+    const int mode = juce::jlimit(0, BbdDelay::kNumModes - 1, bbdDelayMode);
+    bbdDelayModeTrimGain.setTargetValue(
+        juce::Decibels::decibelsToGain(kBbdDelayModeTrimDb[mode]));
+    float* const pL = buffer.getWritePointer(0);
+    float* const pR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!bbdDelayModeTrimGain.isSmoothing()) {
+      const float g = bbdDelayModeTrimGain.getNextValue();
+      for (int i = 0; i < numSamples; ++i) {
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    } else {
+      for (int i = 0; i < numSamples; ++i) {
+        const float g = bbdDelayModeTrimGain.getNextValue();
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    }
+  }
+
   // TapeEcho (EffectKind::TapeEcho): three-head tape delay + spring reverb
   // (see TapeEcho.h). All params normalised 0..1 except age (0..2).
   // ORDER MUST MATCH TapeEcho::Params (positional).

@@ -258,6 +258,24 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       // Standard family (appended, tuning round 1):
       "clean -- cleaner, crisper, less-modulated tape: 0.35x wow depth, halved noise bed, a quarter of the dropout rate (entering re-seeds Wow/Age/Noise/Hum/Treble)",
       "warm -- warmed-up nostalgic tape: a gentle ~6 kHz warmth filter on the record path plus a subtle grain texture, under heavy wear (entering re-seeds Age/Wow/Treble/Noise/Input)"};
+  // BbdDelay's mode wave (2026-12; DISPLAY-ONLY grouping: Standard =
+  // Standard, Character = Chip/Splice/LoFi/Warm, Motion = Warped/Doubler,
+  // Drive = Pump/Grit -- the family menu in openModeMenu lists them in
+  // columns, the blurbs below in enum order).
+  static const char* bd[BbdDelay::kNumModes] = {
+      // Standard:
+      "standard -- the original BBD law, bit-identical: bucket-brigade grain, wow warble, tanh dirt, clean digital at Grain 0",
+      // Character:
+      "chip -- slower virtual clock (an 8 kHz hold) + clock feed-through noise, always-on at Grain 0 via a mode-internal floor that Grain deepens; crunchier, grittier stage artifacts (entering re-seeds Mod)",
+      "splice -- deep dropout notches (~2/s, smoothed) + print-through: a faint ghost of the previous write pre-echoes (entering re-seeds Fb)",
+      "lofi -- dark vintage floor: a 24 kHz zero-order hold + ~8-bit quantisation on the wet read (entering re-seeds Tone)",
+      "warm -- a gentle grain floor, a lazy dialed-back warble and an always-on warm stage: warmth filter + soft asymmetric saturation that Dirt deepens (entering re-seeds Mod)",
+      // Motion:
+      "warped -- an organic random-walk warble wanders over the wow sine, decorrelated L/R; the transport never repeats itself (entering re-seeds Mod)",
+      "doubler -- two detuned ensemble voices locked to the main time (+/-0.7%), thickening the repeats without touching the loop",
+      // Drive:
+      "pump -- a compandor-style slow pump (~0.8 Hz) modulates the feedback gain, downward-only so it is click-free; the loop breathes (entering re-seeds Fb)",
+      "grit -- extra drive + a wavefold on the feedback write, always-on at Dirt 0 via a mode-internal drive floor that Dirt deepens; gritty and saturated, bounded by the fold (entering re-seeds Fb)"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -268,6 +286,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "rackreverb") return rr[juce::jlimit(0, RackReverb::kNumModes - 1, m)];
   if (kind == "rackDelay") return rd[juce::jlimit(0, RackDelay::kNumModes - 1, m)];
   if (kind == "tapeEcho") return te[juce::jlimit(0, TapeEcho::kNumModes - 1, m)];
+  if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -1663,7 +1682,14 @@ void NodeView::resized() {
       selB != nullptr && selB->isEffect && selB->effectKind == "uniMod"
       && strip_->isVisible();
   const int umBand = umStrip ? kh + 26 : 0;
-  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + scBand + umBand + kh + 20;
+  // BBD Delay face: 15 knobs in 2 rows (8 + 7, the bbdDelayStrip branch) --
+  // the 2nd row (ModRate/Mod/Spread/Grain/Dirt/Lvl2/Lvl3) needs its height
+  // budgeted here or the strip clips it. Same 26px row gap as umBand.
+  const bool bdStrip =
+      selB != nullptr && selB->isEffect && selB->effectKind == "bbdDelay"
+      && strip_->isVisible();
+  const int bbdDelayBand = bdStrip ? kh + 26 : 0;
+  const int stripH = kStripHeadH + 6 + convBand + cabBand + sdBand + namBand + rrBand + stRrBand + convKnobBand + srBand + juneBand + bbdBand + scBand + umBand + bbdDelayBand + kh + 20;
   // Docked to the BOTTOM of the view (m01857): the grid sits up top, the
   // strip fills the full width along the bottom edge, gap kStripBottomGap.
   const int stripY = juce::jmax(0, getHeight() - stripH - kStripBottomGap);
@@ -2149,6 +2175,71 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       tbs[i]->setVisible(true);
       st.addAndMakeVisible(*tbs[i]);
     }
+  } else if (k == "bbdDelay") {
+    // The mode bar leads with the current MODE name (the mode button's family
+    // menu picks it) and keeps the TAP SUMMARY alongside -- the ACTIVE taps
+    // only ("T1" / "T2+T3" / "No taps"), the rackDelay " \u00b7 " idiom. It
+    // live-updates as the T1/T2/T3 buttons toggle (refreshModeLine runs on
+    // every same-block chain revision).
+    juce::String taps;
+    if (b.bbdDelayTap1 >= 0.5) taps = "T1";
+    if (b.bbdDelayTap2 >= 0.5) taps += (taps.isEmpty() ? "T2" : "+T2");
+    if (b.bbdDelayTap3 >= 0.5) taps += (taps.isEmpty() ? "T3" : "+T3");
+    if (taps.isEmpty())
+      taps = "No taps";
+    const int mode =
+        juce::jlimit(0, BbdDelay::kNumModes - 1, (int)std::lround(b.bbdDelayMode));
+    modeLine = juce::String(BbdDelay::modeName(mode)) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) + taps;
+    // The T1/T2/T3 tap toggles sit beside the mode bar (the rackDelay header
+    // pattern; layoutStripKnobs' bd slot positions them, the preset bar shifts
+    // right around them). refreshModeLine OWNS the resync: toggle state +
+    // labels come from the params on every refresh, so a chain revision or a
+    // state restore can't leave a stale highlight. The screen-reader name
+    // rides the button text ("T2: On"). T1 gates the MAIN read into the wet
+    // sum (default ON); toggling it off keeps the loop recirculating.
+    juce::TextButton* tbs[3] = {&st.tapA(), &st.tapB(), &st.tapC()};
+    const char* tparams[3] = {"bbdDelayTap1", "bbdDelayTap2", "bbdDelayTap3"};
+    const char* tlabels[3] = {"T1", "T2", "T3"};
+    const help::Key tkeys[3] = {help::Key::bbdDelayTap1,
+                                help::Key::bbdDelayTap2,
+                                help::Key::bbdDelayTap3};
+    const bool ton[3] = {b.bbdDelayTap1 >= 0.5, b.bbdDelayTap2 >= 0.5,
+                         b.bbdDelayTap3 >= 0.5};
+    for (int i = 0; i < 3; ++i) {
+      tbs[i]->setClickingTogglesState(true);
+      tbs[i]->setButtonText(tlabels[i]);
+      tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
+      tbs[i]->setHelpText(help::text(tkeys[i]));
+      const std::string param = tparams[i];
+      const char* label = tlabels[i];
+      tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+        const bool on = btn->getToggleState();
+        btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
+        services_.chain.setBlockParam(
+            model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+      };
+      tbs[i]->setVisible(true);
+      st.addAndMakeVisible(*tbs[i]);
+    }
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
+    // Preset bar (the 2026-12 mode wave): bbdDelay carries its OWN branch
+    // (the shared reveal branch never sees it), so reveal the four preset
+    // buttons here -- the same wiring the tapeEcho branch uses (the
+    // Factory/Chip factory presets live in presetFactoryTable; user presets
+    // persist via t3k::presets::Store).
+    st.presetB().setButtonText("Presets");
+    st.presetB().setHelpText("Choose a preset (built-in or user)");
+    st.presetB().setVisible(true);
+    st.presetNameB().setHelpText("Rename the current user preset");
+    st.presetNameB().setVisible(true);
+    st.savePresetB().setHelpText("Save the current program + controls as a user preset");
+    st.savePresetB().setVisible(true);
+    st.deletePresetB().setHelpText("Delete the current user preset");
+    st.deletePresetB().setVisible(true);
+    updatePresetButtons();
   } else if (k == "echoBoost") {
     // Compact summary of the two cycle selects -- "Mid · Mod" (Tone · Style),
     // the tapeEcho head-summary format (the same short labels the strips use). Tone/Style/Link were unreachable in
@@ -2531,6 +2622,52 @@ void NodeView::updateStripChrome(const ChainItem& b) {
 // every other knob and the selection; a reverb sig swap (Air/Early…) is the
 // same one-slot shape. The drag survives the rebuild the same way it does
 // in updateStripKnobValues.
+// BBD Delay strip face (the 2026-12 mode wave): 3 trio + 12 params = 15
+// knobs in a 2-row strip -- row 1 = Mix In Out Time Time2 Time3 Fb Tone (8),
+// row 2 = ModRate Mod Spread Grain Dirt Lvl2 Lvl3 (7). The GALLERY face stays
+// the 8-knob paramsFor table (EffectParams.cpp, UNCHANGED); the strip builds
+// its own list here (the cabinet m03636 / studioComp MAJOR-1 pattern) so the
+// build + resync orders can't drift -- updateStripKnobValues iterates THIS
+// same function. The T2/T3 tap toggles ride the header row beside the mode
+// bar (the rackDelay header-button pattern), not the grid.
+static std::vector<EffectParams> bbdDelayStripSpecs(const ChainItem& b) {
+  std::vector<EffectParams> list;
+  auto add = [&](const KnobScale* scale, const char* param, const char* label,
+                 double raw, help::Key hk) {
+    list.push_back(EffectParams{scale, param, label, raw, hk});
+  };
+  add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+  add(&scales::gainDb(), "inputGain", "In", b.params.inputGain,
+      help::Key::effectInput);
+  add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+      help::Key::effectOutput);
+  add(&scales::bbdDelayTimeMs(), "bbdDelayTime", "Time", b.bbdDelayTime,
+      help::Key::effectTime);
+  add(&scales::bbdDelayTimeMs(), "bbdDelayTime2", "Time2", b.bbdDelayTime2,
+      help::Key::bbdDelayTime2);
+  add(&scales::bbdDelayTimeMs(), "bbdDelayTime3", "Time3", b.bbdDelayTime3,
+      help::Key::bbdDelayTime3);
+  add(&scales::bbdDelayFeedback(), "bbdDelayFeedback", "Feedback",
+      b.bbdDelayFeedback, help::Key::effectFeedback);
+  add(&scales::fraction01(), "bbdDelayTone", "Tone", b.bbdDelayTone,
+      help::Key::bbdDelayTone);
+  add(&scales::fraction01(), "bbdDelayModRate", "ModRate", b.bbdDelayModRate,
+      help::Key::bbdDelayModRate);
+  add(&scales::fraction01(), "bbdDelayModDepth", "Mod", b.bbdDelayModDepth,
+      help::Key::bbdDelayModDepth);
+  add(&scales::fraction01(), "bbdDelayWidth", "Spread", b.bbdDelayWidth,
+      help::Key::bbdDelayWidth);
+  add(&scales::fraction01(), "bbdDelayGrain", "Grain", b.bbdDelayGrain,
+      help::Key::bbdDelayGrain);
+  add(&scales::fraction01(), "bbdDelayDirt", "Dirt", b.bbdDelayDirt,
+      help::Key::bbdDelayDirt);
+  add(&scales::convWidth(), "bbdDelayLevel2", "Lvl2", b.bbdDelayLevel2,
+      help::Key::bbdDelayLevel2);
+  add(&scales::convWidth(), "bbdDelayLevel3", "Lvl3", b.bbdDelayLevel3,
+      help::Key::bbdDelayLevel3);
+  return list;
+}
+
 void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   const juce::String id = b.blockId;
   // The face flags are per-KIND and the NodeStrip is reused across blocks:
@@ -2582,6 +2719,14 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // layoutStripKnobs handles the 9 + 9 layout). Spring Dark/Diffuse are
     // hidden from the face.
     kMaxKnobs = 18;
+  } else if (b.isEffect && b.effectKind == "bbdDelay") {
+    // BBD Delay: 3 trio + 12 params = 15 knobs in a 2-row strip (8 + 7; the
+    // bbdDelayStrip n==15 explicit-cell branch in layoutStripKnobs). The
+    // T2/T3 tap toggles ride the header row beside the mode bar (the
+    // rackDelay header-button pattern), not the grid. The GALLERY face stays
+    // the 8-knob paramsFor table; the strip list is built separately
+    // (bbdDelayStripSpecs -- the cabinet m03636 pattern).
+    kMaxKnobs = 15;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
     // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
     // branch in layoutStripKnobs handles the 2-row layout.
@@ -2653,6 +2798,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // is excluded here: it rides the header row as a toggle button
     // (refreshModeLine), keeping the strip at trio + 15 = 18 = kMaxKnobs.
     list = studioCompStripSpecs(b);
+  } else if (b.isEffect && b.effectKind == "bbdDelay") {
+    // BBD Delay strip face (15 knobs, 2 rows): bbdDelayStripSpecs() is the
+    // single source of that order -- the resync path
+    // (updateStripKnobValues) iterates the SAME table, so build + resync +
+    // labels + readouts can't drift (the studioComp MAJOR-1 lesson).
+    list = bbdDelayStripSpecs(b);
   } else if (b.isEffect) {
     // Parity law (m01128): strip face == full gallery face. The trio is
     // NOT part of paramsFor — the baseline inline loop added it first.
@@ -2956,6 +3107,19 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
       g_stripStudioCompMode = b.studioCompressorMode;
       g_stripDirty = true;
     }
+  } else if (b.isEffect && b.effectKind == "bbdDelay") {
+    // BBD Delay strip face: resync EVERY knob from the SAME spec list the
+    // build (rebuildStripKnobs) uses (bbdDelayStripSpecs -- the cabinet
+    // m03636 pattern), so build + resync + labels + readouts can't drift.
+    // The T2/T3 header toggles are owned by refreshModeLine (the rackDelay
+    // rule: it runs right after this call on the in-place refresh path).
+    const auto specs = bbdDelayStripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+    }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
     if (!noTrio) {
@@ -3087,8 +3251,13 @@ void NodeView::layoutStripKnobs() {
     // their width (2 x 44-px buttons + 6-px gap).
     {
       const auto* blk0 = services_.chain.state().findBlock(model_.selectedId);
+      // BBD Delay keeps its preset bar visible too, so its T1/T2/T3 tap
+      // toggles (the rackReverb 24k/Vint pattern) shift the bar right the
+      // same way -- 3 buttons for bbdDelay, 2 for rackReverb.
       if (blk0 && blk0->isEffect && blk0->effectKind == "rackreverb")
         px += 2 * 44 + 6;
+      if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
+        px += 3 * 44 + 6;
     }
     if (st.spaceB().isVisible()) {
       st.spaceB().setBounds(px, 23, 78, 22);
@@ -3132,6 +3301,11 @@ void NodeView::layoutStripKnobs() {
     // 24k/Vint pattern); the GR bar takes the row's remaining right side.
     const bool scComp =
         blk && blk->isEffect && blk->effectKind == "studioCompressor";
+    // BBD Delay (NOT bbdChorus -- resized()'s bbdStrip/bbdBand is the CHORUS
+    // band): the T1/T2/T3 tap toggles ride this header slot beside the mode
+    // bar (the rackReverb 24k/Vint pattern -- no !presetB guard; the preset
+    // bar is shifted right to make room, see above).
+    const bool bd = blk && blk->isEffect && blk->effectKind == "bbdDelay";
     if (june) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
       const int tx = 14 + nameW + 8;
@@ -3142,6 +3316,22 @@ void NodeView::layoutStripKnobs() {
       const int tx = 14 + nameW + 8;
       for (int i = 0; i < 2; ++i)
         tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+    } else if (bd) {
+      // BBD Delay: T1 / T2 / T3 tap toggles (3 x 44-px buttons, the june/rev
+      // header slot; refreshModeLine owns their labels/state/onClick). Same
+      // overflow wrap as the uni slot: the 3rd button drops to the second row
+      // when the header row is too narrow.
+      juce::TextButton* tbs[3] = {&st.tapA(), &st.tapB(), &st.tapC()};
+      const int tx = 14 + nameW + 8;
+      const int rowW = 3 * 44 + 2 * 6;
+      if (tx + rowW <= st.getWidth() - 44) {
+        for (int i = 0; i < 3; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+      } else {
+        for (int i = 0; i < 2; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+        tbs[2]->setBounds(14, 45, 44, 18);
+      }
     } else if (uni) {
       // Uni-Mod: the Chor|Vib mode pair + the /2 sub-octave toggle + the Fat
       // toggle (4 x 44-px buttons, the june/rev header slot; the mode pair is
@@ -3281,6 +3471,11 @@ void NodeView::layoutStripKnobs() {
   // branch below); the Chor/Vib//2 header toggles ride the header row.
   const bool uniModStrip = juneBlk != nullptr && juneBlk->isEffect
                            && juneBlk->effectKind == "uniMod";
+  // BBD Delay strip: 15 knobs (trio + 12) in 2 rows (8 + 7, the
+  // bbdDelayStrip branch below); the T2/T3 header toggles ride the header row
+  // (the bd header slot above), not the grid.
+  const bool bbdDelayStrip = juneBlk != nullptr && juneBlk->isEffect
+                             && juneBlk->effectKind == "bbdDelay";
   // Conv node: the IR waveform plot + Load-IR button sit above the knob
   // row (m01868); the strip's extra height for it is budgeted in resized().
   const bool conv = st.convPlot().isVisible();
@@ -3489,6 +3684,26 @@ void NodeView::layoutStripKnobs() {
       const int r = i / perRow;
       const int c = i % perRow;
       st.knobs()[i]->setBounds(sx0 + c * cW, r == 0 ? row1Y : row2Y, cW, kh);
+    }
+  } else if (bbdDelayStrip && n == 15) {
+    // BBD Delay (trio + 12 = 15 knobs): row 1 = Mix In Out Time Time2 Time3
+    // Fb Tone (8), row 2 = ModRate Mod Spread Grain Dirt Lvl2 Lvl3 (7) --
+    // the bbdDelayStripSpecs() order. The 2nd row's height is budgeted in
+    // resized() (bbdDelayBand), so nothing is clipped behind the gate deck.
+    const int perRow = 8;
+    const int row1Y = knobTop;
+    const int row2Y = row1Y + kh + 26;  // 26 = the house row gap
+    const int avail = st.getWidth() - 28;
+    const int cW = juce::jmin(140, avail / perRow);
+    const int gridW = cW * perRow;
+    const int sx0 = (st.getWidth() - gridW) / 2;
+    const int rrow[15] = {0, 0, 0, 0, 0, 0, 0, 0,
+                          1, 1, 1, 1, 1, 1, 1};
+    const int rcol[15] = {0, 1, 2, 3, 4, 5, 6, 7,
+                          0, 1, 2, 3, 4, 5, 6};
+    for (int i = 0; i < n; ++i) {
+      const int ry = (rrow[i] == 0) ? row1Y : row2Y;
+      st.knobs()[i]->setBounds(sx0 + rcol[i] * cW, ry, cW, kh);
     }
   } else if (n >= 12) {
     // RetroReverb (14 knobs with Color): 2 rows of 7 (user m02272). FET
@@ -3815,6 +4030,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "tapeEcho")
     return ModeTableEntry{TapeEcho::kNumModes, "tapeEchoMode",
                           [](int m) { return TapeEcho::modeName(m); }};
+  if (kind == "bbdDelay")
+    return ModeTableEntry{BbdDelay::kNumModes, "bbdDelayMode",
+                          [](int m) { return juce::String(BbdDelay::modeName(m)); }};
   return std::nullopt;
 }
 }  // namespace
@@ -4026,6 +4244,33 @@ void NodeView::openModeMenu() {
     showStripMenu(std::move(cols), anchor);
     return;
   }
+  if (k == "bbdDelay") {
+    // The 9 modes as a 4-column family menu (the RackDelay/TapeEcho family
+    // layout): Standard (Standard alone -- the bit-identical reference law),
+    // Character (Chip/Splice/LoFi/Warm), Motion (Warped/Doubler), Drive
+    // (Pump/Grit). The category grouping is DISPLAY-ONLY: makeItem carries
+    // the true mode int, so the enum order and the save contract never move.
+    // The BbdDelay mode is NOT a preset loader on the menu row (the wrapper's
+    // bbdDelayMode setter mirrors the entry seed itself), so the plain
+    // setBlockParam is the whole action.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[4] = {
+        {"Standard",  {0},       1},
+        {"Character", {1, 6, 7, 8}, 4},
+        {"Motion",    {2, 4},    2},
+        {"Drive",     {3, 5},    2},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
   if (k == "studioreverb") {
     // Studio reverb: the 25 voices as a 5-column x 5-row grid in
     // StudioReverb::kModeDisplayOrder (display-only: Reverse Swell sits
@@ -4173,6 +4418,31 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"springModRate", b.springModRate},
         {"springWidth", b.springWidth},
         {"springModDepth", b.springModDepth},
+    };
+  if (b.effectKind.toStdString() == "bbdDelay")
+    return {
+        // Mode wave (2026-12): bbdDelayMode FIRST so the recall order is safe
+        // -- the ProcessorChain bbdDelayMode setter can re-seed the entry
+        // fields on a live transition (the tapeEcho rule), and every field is
+        // captured explicitly AFTER it, so the recall overwrites any re-seed
+        // with the captured values. Key order mirrors ChainBlock.h's
+        // bbdDelayParams() packer.
+        {"bbdDelayMode", (double)b.bbdDelayMode},
+        {"bbdDelayTime", b.bbdDelayTime},
+        {"bbdDelayFeedback", b.bbdDelayFeedback},
+        {"bbdDelayTone", b.bbdDelayTone},
+        {"bbdDelayModRate", b.bbdDelayModRate},
+        {"bbdDelayModDepth", b.bbdDelayModDepth},
+        {"bbdDelayWidth", b.bbdDelayWidth},
+        {"bbdDelayGrain", b.bbdDelayGrain},
+        {"bbdDelayDirt", b.bbdDelayDirt},
+        {"bbdDelayTime2", b.bbdDelayTime2},
+        {"bbdDelayTime3", b.bbdDelayTime3},
+        {"bbdDelayLevel2", b.bbdDelayLevel2},
+        {"bbdDelayLevel3", b.bbdDelayLevel3},
+        {"bbdDelayTap2", b.bbdDelayTap2},
+        {"bbdDelayTap3", b.bbdDelayTap3},
+        {"bbdDelayTap1", b.bbdDelayTap1},
     };
   if (b.effectKind.toStdString() == "tapeEcho")
     return {
@@ -4455,6 +4725,50 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"springModRate", p.modRate},
           {"springWidth", p.width},
           {"springModDepth", p.modDepth},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "bbdDelay") {
+    // The 2 factory bbdDelay presets (the 2026-12 mode wave): Factory = the
+    // engine defaults (mode 0, extra taps off, T1 on -- the bit-identical
+    // reference law), Chip = mode 1 + an EXPLICIT texture overlay (grain 0.6 /
+    // dirt 0.2) + modDepth 0.4 -- the preset dials the grain on top of the
+    // mode's always-on S&H floor (entry seeds no longer carry grain/dirt).
+    // Both carry ALL 16 bbdDelay params + bbdDelayMode FIRST (the mode key
+    // leads because the setter can re-seed on a live transition -- the
+    // ocean/spring/tapeEcho precedent). Key order mirrors presetCapture's
+    // bbdDelay branch (ChainBlock packer order).
+    struct BbdPreset {
+      const char* name;
+      double mode, grain, dirt, modDepth;
+    };
+    static const BbdPreset kBbdPresets[] = {
+        {"Factory", 0.0, 0.0, 0.0, 0.5},
+        {"Chip",    1.0, 0.6, 0.2, 0.4},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kBbdPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"bbdDelayMode", p.mode},
+          {"bbdDelayTime", 0.135},
+          {"bbdDelayFeedback", 0.3},
+          {"bbdDelayTone", 0.5},
+          {"bbdDelayModRate", 0.5},
+          {"bbdDelayModDepth", p.modDepth},
+          {"bbdDelayWidth", 0.5},
+          {"bbdDelayGrain", p.grain},
+          {"bbdDelayDirt", p.dirt},
+          {"bbdDelayTime2", 0.2},
+          {"bbdDelayTime3", 0.3},
+          {"bbdDelayLevel2", 1.0},
+          {"bbdDelayLevel3", 1.0},
+          {"bbdDelayTap2", 0.0},
+          {"bbdDelayTap3", 0.0},
+          {"bbdDelayTap1", 1.0},
       };
       out.push_back(std::move(pr));
     }

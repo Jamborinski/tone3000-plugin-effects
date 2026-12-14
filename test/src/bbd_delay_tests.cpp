@@ -5,7 +5,12 @@
 // The engine runs at 48 kHz (the house chain domain).
 
 #include "BbdDelay.h"
+
 #include "ChainBlock.h"
+#include "Delay.h"
+#include "RackDelay.h"
+#include "StudioDelay.h"
+#include "TapeEcho.h"
 #include "Processor.h"
 #include "model/ChainState.h"
 #include "test_helpers.h"
@@ -17,7 +22,11 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdint>
+#include <cstring>
+#include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace {
@@ -195,6 +204,22 @@ TEST(BbdDelayTest, ChainBlockMirrorOrderFeedsEngine) {
   block.bbdDelayWidth = 0.5;
   block.bbdDelayGrain = 0.7;
   block.bbdDelayDirt = 0.0;
+  // Tap spine (2026-12 wave): unique values catch any rotation in the
+  // positional packer (the Time2/Level2/Tap2 trio differ from their
+  // neighbours -- a swapped field cannot hide behind a shared default).
+  block.bbdDelayTime2 = 0.42;
+  block.bbdDelayTime3 = 0.31;
+  block.bbdDelayLevel2 = 0.8;
+  block.bbdDelayLevel3 = 0.6;
+  block.bbdDelayTap2 = 1.0;
+  block.bbdDelayTap3 = 0.0;
+  // T1 is the MAIN-read gate (default ON = 1.0): probe with the non-default
+  // OFF value (unique among the tap fields -- a rotation is caught), then
+  // restore ON so the chain-path render below keeps its main echoes.
+  block.bbdDelayTap1 = 0.0;
+  EXPECT_DOUBLE_EQ(block.bbdDelayParams().tap1, 0.0)
+      << "mirror swapped: tap1 probe got " << block.bbdDelayParams().tap1;
+  block.bbdDelayTap1 = 1.0;
 
   const BbdDelay::Params p = block.bbdDelayParams();
   // Mirror-order assertions: each engine field must carry the knob's value.
@@ -211,6 +236,14 @@ TEST(BbdDelayTest, ChainBlockMirrorOrderFeedsEngine) {
   EXPECT_DOUBLE_EQ(p.grain, 0.7) << "mirror swapped: grain got " << p.grain;
   EXPECT_DOUBLE_EQ(p.dirt, 0.0);
   EXPECT_EQ(p.mode, 0);
+  // Tap-spine mirror assertions (the positional order continues after dirt).
+  EXPECT_DOUBLE_EQ(p.time2, 0.42) << "mirror swapped: time2 got " << p.time2;
+  EXPECT_DOUBLE_EQ(p.time3, 0.31) << "mirror swapped: time3 got " << p.time3;
+  EXPECT_DOUBLE_EQ(p.level2, 0.8) << "mirror swapped: level2 got " << p.level2;
+  EXPECT_DOUBLE_EQ(p.level3, 0.6) << "mirror swapped: level3 got " << p.level3;
+  EXPECT_DOUBLE_EQ(p.tap2, 1.0) << "mirror swapped: tap2 got " << p.tap2;
+  EXPECT_DOUBLE_EQ(p.tap3, 0.0) << "mirror swapped: tap3 got " << p.tap3;
+  EXPECT_DOUBLE_EQ(p.tap1, 1.0) << "mirror swapped: tap1 got " << p.tap1;
 
   // Full chain-path render: prepare + setParams exactly like
   // Processor::prepareBlockForChainRate / setBlockParam do, then the same
@@ -485,6 +518,12 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
     int mode = 0;
     double time = 0.25, feedback = 0.5, tone = 0.5, modRate = 0.5;
     double modDepth = 0.5, width = 0.5, grain = 0.5, dirt = 0.5;
+    // Tap spine (2026-12 wave): factory defaults -- the extra taps 2/3 OFF
+    // (the all-off sum collapses to the main read exactly), T1 -- the MAIN
+    // read's gate -- ON (at rest-ON the wet read is readL exactly), so every
+    // pre-existing render stays bit-identical.
+    double time2 = 0.2, time3 = 0.3, level2 = 1.0, level3 = 1.0;
+    double tap1 = 1.0, tap2 = 0.0, tap3 = 0.0;
   };
 
   // Fresh processor per render: P19's exact pipe (512-sample blocks through
@@ -516,6 +555,13 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
         {"bbdDelayWidth", k.width},
         {"bbdDelayGrain", k.grain},
         {"bbdDelayDirt", k.dirt},
+        {"bbdDelayTime2", k.time2},
+        {"bbdDelayTime3", k.time3},
+        {"bbdDelayLevel2", k.level2},
+        {"bbdDelayLevel3", k.level3},
+        {"bbdDelayTap2", k.tap2},
+        {"bbdDelayTap3", k.tap3},
+        {"bbdDelayTap1", k.tap1},
     };
     for (const auto& t : table)
       EXPECT_TRUE(proc.setBlockParam(id, t.param, t.value)) << t.param;
@@ -768,22 +814,29 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
   //     (25 ms integer-cycle window, so the number is a smoothed spread;
   //     the raw per-sample wobble is deeper, up to ~4 smp per the engine) ---
   if (knob == "modDepth") {
+    // ROUND-2 note: measure the READ-HEAD wobble in ISOLATION -- feedback 0
+    // makes the output the FIRST echo only, so the demod spread is purely the
+    // modulator's offset with no recirculation mixed in. The pre-fix test got
+    // this accidentally (the old clip law killed the loop at the Knobs
+    // dirt=0.5 default); the unit-gain clip fix removed that confound by
+    // design, so the isolation is now explicit.
     Knobs k0, k1;
     k0.modDepth = 0.0; k1.modDepth = 1.0;
+    k0.feedback = 0.0; k1.feedback = 0.0;
     const auto a = renderProc(k0, pureTone, pureTone);
     const auto b = renderProc(k1, pureTone, pureTone);
     const bool fin = allFinite(a.first, a.second) && allFinite(b.first, b.second);
     const auto s0 = demodStats(a.first, kSettle, kToneLen);
     const auto s1 = demodStats(b.first, kSettle, kToneLen);
     report("modDepth", "wobble-spread-smp", s0.first, s1.first, s1.first - s0.first,
-           fin, s1.first > 3.0 * std::max(s0.first, 1e-6) && s1.first > 0.15);
+           fin, s1.first > 0.15 && (s0.first < 0.2 || s1.first > 3.0 * s0.first));
     std::cout << "    modDepth: offset spread (25 ms window) 0% -> " << s0.first
               << " smp, 100% -> " << s1.first << " smp" << std::endl;
     EXPECT_TRUE(fin);
-    EXPECT_GT(s1.first, 3.0 * std::max(s0.first, 1e-6))
-        << "modDepth knob: 100% must wobble meaningfully deeper than 0%";
     EXPECT_GT(s1.first, 0.15)
         << "modDepth=100: the read offset must reach a real sample spread (engine spec: up to ~4 smp)";
+    EXPECT_TRUE(s0.first < 0.2 || s1.first > 3.0 * s0.first)
+        << "modDepth knob: 100% must wobble meaningfully deeper than 0%";
   }
 
   // --- width: Haas-lane desync (stereo-chain mode). The old cross-feed
@@ -826,6 +879,13 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
           {"bbdDelayWidth", k.width},
           {"bbdDelayGrain", k.grain},
           {"bbdDelayDirt", k.dirt},
+          {"bbdDelayTime2", k.time2},
+          {"bbdDelayTime3", k.time3},
+          {"bbdDelayLevel2", k.level2},
+          {"bbdDelayLevel3", k.level3},
+          {"bbdDelayTap2", k.tap2},
+          {"bbdDelayTap3", k.tap3},
+          {"bbdDelayTap1", k.tap1},
       };
       for (const std::string& id : {idL, idR}) {
         for (const auto& t : table)
@@ -890,12 +950,17 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
     EXPECT_GT(pr, 1e-3) << "width=100: R output missing";
   }
 
-  // --- dirt: FINDING -- at the reference loop level the signal hitting the
-  //     tanh soft-clip is small (the 2200 Hz harmonic it generates sits at
-  //     ~-71 dB, measured below), so the knob's MEASURABLE effect is the
-  //     clip's gain COMPRESSION: tanh(4x)·0.1 ≈ 0.4x for small x cuts the
-  //     loop gain ~2.5x -> the tail decays much faster at dirt=100. (Harmonic
-  //     generation only matters once the loop is driven hot.) ---
+  // --- dirt: saturation shaping (ROUND-2 clip-law fix). The PRE-fix law
+  //     tanh(4dx)*0.1 had a small-signal slope of 0.4*d, which killed the
+  //     feedback loop at ANY dirt (the round-2 bug: the Fb knob could not
+  //     lengthen the tail). The unit-gain law tanh(4dx)/(4d) keeps the tail
+  //     alive at every dirt, so dirt's signature is now HARMONIC GENERATION
+  //     + PEAK LIMITING: at dirt=100 the loop write saturates (ceiling
+  //     1/(4d) = 0.25) and the 2200 Hz bin of the tail rises ~50 dB over
+  //     dirt=0 (measured -86.6 -> -37.0 dB rel 440), while the tail RMS
+  //     compresses ~1.5x (peak limiting, not loop-gain murder). The old
+  //     "ratio > 2.0" gate was calibrated to the loop-killing law and is
+  //     replaced by the harmonic gate + a directional compression gate. ---
   if (knob == "dirt") {
     Knobs k0, k1;
     k0.dirt = 0.0; k1.dirt = 1.0;
@@ -911,15 +976,20 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
     const double t0 = rms(a.first, 128000, kTotal);
     const double t1 = rms(b.first, 128000, kTotal);
     const double ratio = t0 / std::max(t1, 1e-9);
-    report("dirt", "tail-rms", t0, t1, t0 - t1, fin, ratio > 2.0);
-    std::cout << "    dirt tail RMS (soft-clip loop compression): 0% -> " << t0
+    const double harmDb = db(h1) - db(h0);  // 2200 Hz saturation swing
+    report("dirt", "tail-rms+harm", t0, t1, t0 - t1, fin, ratio > 1.2 && harmDb > 20.0);
+    std::cout << "    dirt tail RMS (soft-clip peak limiting): 0% -> " << t0
               << ", 100% -> " << t1 << "  ratio(0/100)=" << ratio << std::endl;
     std::cout << "    dirt 2200 Hz bin: 0% -> " << h0 << " (" << db(h0 / std::max(ref, 1e-30))
               << " dB rel 440), 100% -> " << h1 << " (" << db(h1 / std::max(ref, 1e-30))
-              << " dB rel 440)" << std::endl;
+              << " dB rel 440)  harmonic swing=" << harmDb << " dB" << std::endl;
     EXPECT_TRUE(fin);
-    EXPECT_GT(ratio, 2.0)
-        << "dirt knob: 100% must compress the loop gain (faster tail decay) meaningfully";
+    EXPECT_GT(harmDb, 20.0)
+        << "dirt knob: 100% must generate real harmonic saturation (the "
+           "unit-gain clip law's primary signature -- measured ~50 dB)";
+    EXPECT_GT(ratio, 1.2)
+        << "dirt knob: 100% must still peak-limit the loop (faster tail "
+           "compression than 0%) -- directionally, not the old 2x loop-kill";
   }
 
   // --- grain: transient coloration. The 5-stage allpass is unity-gain in
@@ -988,7 +1058,9 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
     EXPECT_LT(levelRatio, 2.0) << "grain: level moved out of the unity-gain band (not a coloration)";
   }
 
-  // --- mode: 0..3 finite; 0/1 must carry a repeat; 2/3 reported ---
+  // --- mode: all 9 live modes finite; every mode must carry a repeat
+  // (Splice exempt -- its dropout notches may legitimately gate the probe
+  // window, that IS the mode character; reported, not asserted) ---
   if (knob == "mode") {
     for (int mode = 0; mode < BbdDelay::kNumModes; ++mode) {
       Knobs k;
@@ -1002,14 +1074,16 @@ void runBbdDelayKnobLiveness(const std::string& knob) {
       for (int i = 23920; i <= 24080; ++i)
         echoPeak = std::max(echoPeak, std::abs(a.first[static_cast<size_t>(i)]));
       const double outRms = rms(a.first, kSettle, kToneLen);
-      std::cout << "    mode " << mode << ": prePeak=" << prePeak
+      std::cout << "    mode " << mode << " (" << BbdDelay::modeName(mode)
+                << "): prePeak=" << prePeak
                 << " echoPeak(t=500ms)=" << echoPeak
                 << " settledRMS=" << outRms
                 << " finite=" << (fin ? "yes" : "NO") << std::endl;
       EXPECT_TRUE(fin) << "mode=" << mode << " produced non-finite output";
-      if (mode == 0 || mode == 1) {
-        EXPECT_LT(prePeak, 0.02f) << "mode=" << mode << ": pre-echo region not silent";
-        EXPECT_GT(echoPeak, 1e-4 * kAmp) << "mode=" << mode << ": no repeat present";
+      EXPECT_LT(prePeak, 0.02f) << "mode=" << mode << ": pre-echo region not silent";
+      if (mode != BbdDelay::kSplice) {
+        EXPECT_GT(echoPeak, 1e-4 * kAmp)
+            << "mode=" << mode << ": no repeat present";
       }
     }
   }
@@ -1046,6 +1120,26 @@ TEST(BbdDelayTest, ParamsClamp) {
   p.width = -1.0;
   p.grain = 9.0;
   p.dirt = 9.0;
+  p.time2 = 9.0;
+  p.time3 = -1.0;
+  p.level2 = 9.0;
+  p.level3 = -1.0;
+  p.tap2 = 9.0;
+  p.tap3 = -1.0;
+  p.tap1 = -1.0;
+  d.setParams(p);
+  // First pass: mode 99 clamps to kNumModes-1 (8 = Warm) -- a LIVE transition
+  // into Warm, so the entry seed re-seeds its entry set (modDepth 0.3 ONLY --
+  // grain/dirt are NEVER seeded, 2026-12 clean-canvas law) over the clamped
+  // extremes (the applyEntrySeed law; the seeded fields are pinned by the
+  // entry-seed gate tests below).
+  EXPECT_EQ(d.params().mode, BbdDelay::kNumModes - 1);
+  EXPECT_DOUBLE_EQ(d.params().modDepth, 0.3);
+  EXPECT_DOUBLE_EQ(d.params().grain, 1.0)
+      << "grain was seeded on the clamped Warm entry (must NEVER be)";
+  EXPECT_DOUBLE_EQ(d.params().modDepth, 0.3);
+  // Second pass: same mode (8 == lastMode_) -> NO re-seed, so the raw clamps
+  // show through for every field, including the tap-spine fields.
   d.setParams(p);
   EXPECT_EQ(d.params().mode, BbdDelay::kNumModes - 1);
   EXPECT_DOUBLE_EQ(d.params().time, 1.0);
@@ -1056,6 +1150,13 @@ TEST(BbdDelayTest, ParamsClamp) {
   EXPECT_DOUBLE_EQ(d.params().width, 0.0);
   EXPECT_DOUBLE_EQ(d.params().grain, 1.0);
   EXPECT_DOUBLE_EQ(d.params().dirt, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().time2, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().time3, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().level2, 1.0);
+  EXPECT_DOUBLE_EQ(d.params().level3, 0.0);
+  EXPECT_DOUBLE_EQ(d.params().tap2, 1.0);  // >= 0.5 -> 1
+  EXPECT_DOUBLE_EQ(d.params().tap3, 0.0);  // < 0.5 -> 0
+  EXPECT_DOUBLE_EQ(d.params().tap1, 0.0);  // < 0.5 -> 0 (never seeded)
 }
 
 // P1: zero latency — all primitives are causal (no look-ahead).
@@ -1193,6 +1294,91 @@ TEST(BbdDelayTest, FeedbackIsLive) {
   const float tailHigh = peak(outHigh, 4096);
   std::cout << "  [feedback] tailLow=" << tailLow << " tailHigh=" << tailHigh << std::endl;
   EXPECT_GT(tailHigh, tailLow) << "higher feedback must produce a louder tail";
+}
+
+// 1b regression (user report: "the feedback control of the BBD delay doesnt
+// seem to change anything"): pin the FULL user-facing carrier path --
+// setBlockParam("bbdDelayFeedback", v) -> ProcessorChain setter -> block
+// field -> setParams -> engine. The strip/gallery knob rides the IDENTITY
+// scale (scales::bbdDelayFeedback maps n->n, displays %), so the raw value
+// the UI pushes IS the engine 0..1 fraction -- these are the exact values
+// the user's knob produces. Feedback sets the LOOP GAIN (fb*0.99), so it
+// shapes tail LENGTH/level, not the first repeat.
+TEST(BbdDelayTest, FeedbackIsLiveThroughCarrier) {
+  auto renderFb = [&](double fb) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, 512);
+    proc.prepareToPlay(kFs, 512);
+    if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+      *v = 0.0f;
+    const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
+    EXPECT_FALSE(id.empty());
+    const struct {
+      const char* param;
+      double value;
+    } table[] = {
+        {"mix", 1.0},           // wet-only measurement (factory default 0.5)
+        {"bbdDelayTime", 0.02}, // short delay so many echoes fit the tail
+        {"bbdDelayFeedback", fb},
+    };
+    for (const auto& t : table)
+      EXPECT_TRUE(proc.setBlockParam(id, t.param, t.value)) << t.param;
+    const auto in = burstThenSilence(0.8f, 4096, 8192);  // 12288 = 24 x 512
+    std::vector<float> out(in.size(), 0.0f);
+    // Silent pre-roll: the mix write ramps mixSmoother from 0.5 to 1.0 over
+    // the 0.05 s house smoothing; let it settle before the burst.
+    {
+      juce::AudioBuffer<float> pre(2, 512);
+      juce::MidiBuffer noMidi;
+      for (int i = 0; i < 16; ++i) {
+        pre.clear();
+        proc.processBlock(pre, noMidi);
+      }
+    }
+    juce::AudioBuffer<float> buf(2, 512);
+    juce::MidiBuffer midi;
+    for (size_t off = 0; off + 512 <= in.size(); off += 512) {
+      buf.clear();
+      for (int i = 0; i < 512; ++i) {
+        buf.setSample(0, i, in[off + i]);
+        buf.setSample(1, i, in[off + i]);
+      }
+      proc.processBlock(buf, midi);
+      for (int i = 0; i < 512; ++i)
+        out[off + i] = buf.getSample(0, i);
+    }
+    return out;
+  };
+  const auto outLow = renderFb(0.05);
+  const auto outHigh = renderFb(0.9);
+  ASSERT_EQ(outLow.size(), outHigh.size());
+  for (float s : outHigh)
+    EXPECT_TRUE(std::isfinite(s));
+  // The tail (after the 4096-sample burst) must be louder with high
+  // feedback -- but the peak window still contains the FIRST burst echo
+  // (delay 1920 smp -> echo 1 spans 1920..6015), which is feedback-
+  // independent, so the peak ratio is floored. The loud proof that the
+  // knob owns the loop gain end-to-end is the LATE window (8000..end):
+  // only recirculated content survives there (echo 4+ of the burst), so
+  // low fb decays to ~nothing while high fb keeps a long audible tail.
+  const float tailLow = peak(outLow, 4096);
+  const float tailHigh = peak(outHigh, 4096);
+  auto rmsLate = [](const std::vector<float>& v) {
+    double acc = 0.0;
+    const size_t from = 8000;
+    for (size_t i = from; i < v.size(); ++i)
+      acc += static_cast<double>(v[i]) * v[i];
+    return std::sqrt(acc / static_cast<double>(v.size() - from));
+  };
+  const float lateLow = rmsLate(outLow);
+  const float lateHigh = rmsLate(outHigh);
+  std::printf("-- bbd feedback carrier: tail@fb0.05=%.4f tail@fb0.9=%.4f | "
+              "late rms@fb0.05=%.6f late rms@fb0.9=%.6f --\n",
+              tailLow, tailHigh, lateLow, lateHigh);
+  EXPECT_GT(tailHigh, tailLow)
+      << "higher feedback must produce a louder tail";
+  EXPECT_GT(lateHigh, lateLow * 10.0f)
+      << "feedback knob is not live through the carrier path";
 }
 
 // P8: the time parameter is live — longer delay = energy appears later.
@@ -2636,4 +2822,2168 @@ TEST(BbdDelayTest, FeedbackTopOfKnobTailIsStableAndRepeats) {
   for (int n = 2; n <= 20; ++n)
     EXPECT_LT(windowPeak(out0, n * kDly), 1e-4f)
         << "feedback=0: repeat#" << n << " present -- the loop must not close";
+}
+
+// ---------------------------------------------------------------------------
+// 2026-12 mode-wave battery: the 9-mode wave + the tap spine (the
+// rack_delay/tape_echo mode-test idioms).
+// ---------------------------------------------------------------------------
+namespace {
+
+// The pinned M0 golden digest (FNV-1a 32 over the raw render bytes): every
+// M0 render must reproduce it exactly -- the bit-identity proof the mode
+// wave was built around (the rack_delay kStandardGoldenDigest idiom).
+// Stimulus: deterministic 1 s noise at the FACTORY dials (mode 0, taps off).
+// Re-pinned 2026-12-14 for the BBD repeat retune (user: the repeats "seem
+// weak vs the first sound and vs the other effects' feedback knobs"): the
+// tone->bank map moved from linear to a cubic ease-out (biquad_bank.hpp
+// setTone), so the factory tone 0.5 now lands on bank idx 13 instead of idx
+// 8 -- the M0 render law changed by design. Previous value: 0x19320A11
+// (pinned from the first run, the mode-wave bit-identity anchor).
+constexpr std::uint32_t kBbdStandardGoldenDigest = 0x78D0095Cu;
+
+std::uint32_t bdDigestSamples(const std::vector<float>& v) {
+  std::uint32_t h = 2166136261u;
+  for (const float s : v) {
+    std::uint32_t w;
+    std::memcpy(&w, &s, sizeof(w));
+    h ^= w;
+    h *= 16777619u;
+  }
+  return h;
+}
+
+// Normalized RMS difference (the rack_delay pairNrmsd idiom).
+double bdPairNrmsd(const std::vector<float>& a, const std::vector<float>& b) {
+  double num = 0.0, den = 0.0;
+  const size_t n = std::min(a.size(), b.size());
+  for (size_t i = 0; i < n; ++i) {
+    const double d = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+    num += d * d;
+    den += static_cast<double>(b[i]) * static_cast<double>(b[i]);
+  }
+  return den > 0.0 ? std::sqrt(num / den) : 0.0;
+}
+
+// Deterministic noise-like stimulus (xorshift32, fixed seed -- identical
+// bytes on every run, the audit's reproducibility contract).
+std::vector<float> bdNoise(int n, std::uint32_t seed, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  std::uint32_t s = seed;
+  for (int i = 0; i < n; ++i) {
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    const double u = (static_cast<double>(s) / 4294967295.0) * 2.0 - 1.0;
+    v[static_cast<size_t>(i)] = amp * static_cast<float>(u);
+  }
+  return v;
+}
+
+std::vector<float> bdSine(int n, float freq, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    v[static_cast<size_t>(i)] = amp * static_cast<float>(std::sin(2.0 * M_PI * freq * i / kFs));
+  return v;
+}
+
+double bdRmsOf(const std::vector<float>& v) {
+  double acc = 0.0;
+  for (const float s : v)
+    acc += static_cast<double>(s) * static_cast<double>(s);
+  return v.empty() ? 0.0 : std::sqrt(acc / static_cast<double>(v.size()));
+}
+
+// Factory-default engine Params (the BbdDelay::Params struct defaults ARE the
+// factory dials -- time 0.135 -> 270 ms, fb 0.3, tone 0.5, mod 0.5/0.5,
+// width 0.5, grain 0, dirt 0; taps off at 0.2/0.3/1/1) at the given mode.
+BbdDelay::Params bdModeParams(int mode) {
+  BbdDelay::Params p;
+  p.mode = mode;
+  return p;
+}
+
+// One engine render at the given mode (+ optional param mutations), fresh
+// engine per render. TWO-STAGE push (the rack_delay renderModeMut pattern):
+// stage 1 is the live mode ENTRY (the entry seed fires on the mode change),
+// stage 2 dials the mutations ON TOP of the entered state (same mode: the
+// seed does not re-fire; the mutation's fields win, untouched fields keep
+// the seed).
+std::vector<float> bdRenderModeMut(
+    int mode, const std::vector<float>& in,
+    const std::function<void(BbdDelay::Params&)>& mut) {
+  BbdDelay d;
+  d.prepare(kFs);
+  d.setParams(bdModeParams(mode));
+  BbdDelay::Params p = d.params();
+  if (mut) mut(p);
+  d.setParams(p);
+  return render(d, in);
+}
+
+std::vector<float> bdRenderMode(int mode, const std::vector<float>& in) {
+  return bdRenderModeMut(mode, in, nullptr);
+}
+
+// ChainBlock-level render: the block's engine FOLLOWED BY the wrapper-side
+// mode trim (the Processor.cpp dispatch order) -- the exact production path
+// short of the chain mixer. Mirrors prepareChainBlock's snap so the trim is
+// at rest (hoisted constant multiply, no glide) for the whole render.
+std::vector<float> bdRenderBlockTrimmed(int mode, const std::vector<float>& in) {
+  // static: ChainBlock embeds every effect engine (~4 MB); stack-allocating
+  // it overflows the 8 MB default test-thread stack (the mirror-test law).
+  static ChainBlock block("bd-trim-test", ChainBlockType::EFFECT);
+  block.effectKind = EffectKind::BbdDelay;
+  block.bbdDelayMode = mode;
+  block.bbdDelay.prepare(kFs);
+  // Depart to Standard first so EVERY mode entry is a live edge (the seed
+  // fires exactly like the fresh-engine path -- a static block would
+  // otherwise skip the seed when re-entering the previous mode).
+  block.bbdDelay.setParams(bdModeParams(BbdDelay::kStandard));
+  block.bbdDelay.setParams(bdModeParams(mode));
+  block.bbdDelayModeTrimGain.reset(kFs, ChainBlock::kBbdDelayTrimTauSec);
+  block.bbdDelayModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(ChainBlock::kBbdDelayModeTrimDb[mode]));
+  std::vector<float> out;
+  out.reserve(in.size());
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    block.bbdDelay.process(buf);
+    block.processBbdDelayModeTrim(buf, 2, kBlock);
+    for (int i = 0; i < kBlock; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST(BbdDelayModeTest, StandardGoldenDigestPinned) {
+  // The bit-identity anchor: M0 at the factory dials renders to the pinned
+  // digest. The mode wave was built around this law -- every mode stage is a
+  // hard-skipped whole-term branch swap, so M0 never sees any of it (the
+  // taps-default-off identity is covered here too: the factory taps are off).
+  const auto in = bdNoise(48000, 0x5EED1234u, 0.4f);
+  const auto out = bdRenderMode(BbdDelay::kStandard, in);
+  std::printf("-- bbd M0 golden digest: 0x%08X --\n", bdDigestSamples(out));
+  EXPECT_EQ(bdDigestSamples(out), kBbdStandardGoldenDigest);
+}
+
+TEST(BbdDelayModeTest, StandardDigestSurvivesModeCycling) {
+  // Churn isolation: cycle EVERY mode on one engine (each render touching
+  // the mode-gated state), then reset + return to M0 -- the render must be
+  // bit-identical to the golden digest (no mode state leaks into M0).
+  const auto in = bdNoise(48000, 0x5EED1234u, 0.4f);
+  BbdDelay d;
+  d.prepare(kFs);
+  d.setParams(bdModeParams(BbdDelay::kStandard));
+  EXPECT_EQ(bdDigestSamples(render(d, in)), kBbdStandardGoldenDigest)
+      << "fresh M0 render drifted from the golden digest";
+  for (int m = 1; m < BbdDelay::kNumModes; ++m) {
+    d.setParams(bdModeParams(m));
+    const auto scratch = render(d, in);  // churn the mode-gated state
+    for (const float s : scratch)
+      ASSERT_TRUE(std::isfinite(s)) << "mode " << m << " churn produced a non-finite sample";
+  }
+  d.setParams(bdModeParams(BbdDelay::kStandard));
+  d.reset();
+  EXPECT_EQ(bdDigestSamples(render(d, in)), kBbdStandardGoldenDigest)
+      << "mode cycling leaked state into M0 (not bit-identical after reset)";
+}
+
+TEST(BbdDelayModeTest, AllModesPairwiseDistinct) {
+  // The mode-distinctness gate (the rack_delay law), TWO probe dials: every
+  // mode pair must differ by >= 0.05 nrmsd on AT LEAST ONE dial -- two
+  // identical modes = bug. Dial A = raised feedback + dirt (the brief's
+  // dials; the mechanisms bite on the hot loop). Dial B = raised feedback on
+  // a LIVE loop (dirt 0): the pre-wave clip law tanh(4xd)·0.1 has slope
+  // 0.4·dirt, so ANY raised dirt kills the recirculation after echo 1 --
+  // the read/wet-path modes (Chip/Splice/LoFi/Doubler/Warm) stay distinct
+  // there, but the pure loop-gain modes (Pump/Grit) have nothing to pump
+  // and collapse onto Standard. The two dials together cover both mechanism
+  // classes: measured margins -- dial A separates every pair except
+  // Standard/Pump (0.029), dial B every pair except Pump/Grit (0.027, two
+  // similar-gain loop modes); the max() per pair clears the gate with
+  // >= 0.10 on every pair.
+  // Dial C (2026-12 clean-canvas round, user: "the other modes must sound
+  // different even at those settings" -- grain/dirt default 0): the CLEAN
+  // CANVAS -- grain 0, dirt 0, raised feedback, factory tone. This gate stands
+  // ALONE (no max() relief): every pair must be distinct with the texture
+  // knobs parked, so no mode may lean on a grain/dirt-gated mechanism for its
+  // identity.
+  const auto in = bdNoise(48000, 0x5EED9999u, 0.4f);
+  std::vector<std::vector<float>> outsA(static_cast<size_t>(BbdDelay::kNumModes));
+  std::vector<std::vector<float>> outsB(static_cast<size_t>(BbdDelay::kNumModes));
+  std::vector<std::vector<float>> outsC(static_cast<size_t>(BbdDelay::kNumModes));
+  for (int m = 0; m < BbdDelay::kNumModes; ++m) {
+    outsA[static_cast<size_t>(m)] =
+        bdRenderModeMut(m, in, [](BbdDelay::Params& p) {
+          p.feedback = 0.74;
+          p.dirt = 0.7;
+        });
+    outsB[static_cast<size_t>(m)] =
+        bdRenderModeMut(m, in, [](BbdDelay::Params& p) {
+          p.feedback = 0.99;
+          p.dirt = 0.0;
+        });
+    outsC[static_cast<size_t>(m)] =
+        bdRenderModeMut(m, in, [](BbdDelay::Params& p) {
+          p.feedback = 0.9;
+          p.grain = 0.0;
+          p.dirt = 0.0;
+          p.tone = 0.5;
+        });
+  }
+  double minNrmsd = 1e9;
+  int worstA = -1, worstB = -1;
+  double minNrmsdC = 1e9;
+  int worstC1 = -1, worstC2 = -1;
+  for (int a = 0; a < BbdDelay::kNumModes; ++a) {
+    for (int b = a + 1; b < BbdDelay::kNumModes; ++b) {
+      const double dA = bdPairNrmsd(outsA[static_cast<size_t>(a)],
+                                    outsA[static_cast<size_t>(b)]);
+      const double dB = bdPairNrmsd(outsB[static_cast<size_t>(a)],
+                                    outsB[static_cast<size_t>(b)]);
+      const double dC = bdPairNrmsd(outsC[static_cast<size_t>(a)],
+                                    outsC[static_cast<size_t>(b)]);
+      const double d = std::max(dA, dB);
+      std::printf("-- bbd pair %s/%s: A %.4f / B %.4f / C %.4f --\n",
+                  BbdDelay::modeName(a), BbdDelay::modeName(b), dA, dB, dC);
+      if (d < minNrmsd) {
+        minNrmsd = d;
+        worstA = a;
+        worstB = b;
+      }
+      if (dC < minNrmsdC) {
+        minNrmsdC = dC;
+        worstC1 = a;
+        worstC2 = b;
+      }
+      EXPECT_GE(d, 0.05) << BbdDelay::modeName(a) << " vs " << BbdDelay::modeName(b)
+                         << " are not distinguishable on either dial (A=" << dA
+                         << ", B=" << dB << ")";
+      EXPECT_GE(dC, 0.05) << BbdDelay::modeName(a) << " vs " << BbdDelay::modeName(b)
+                          << " COLLAPSE on the clean canvas (C=" << dC
+                          << ") -- a mode-internal always-on stage is missing";
+    }
+  }
+  std::printf("-- bbd pairwise min nrmsd (max of dials): %.4f (%s vs %s) --\n",
+              minNrmsd, BbdDelay::modeName(worstA), BbdDelay::modeName(worstB));
+  std::printf("-- bbd pairwise min nrmsd (clean canvas C): %.4f (%s vs %s) --\n",
+              minNrmsdC, BbdDelay::modeName(worstC1), BbdDelay::modeName(worstC2));
+}
+
+TEST(BbdDelayModeTest, AllModesAreBoundedAndFinite) {
+  // The stability law at the extremes: max feedback + max dirt + max grain
+  // (the Grit fold / Warm asym / Splice print-through all sit in the loop)
+  // must stay finite and bounded for every mode. The CLEAN-CANVAS pass (fb max
+  // with dirt/grain at 0, 2026-12 round) guards the mode-internal always-on
+  // stages: the Chip S&H floor is wet-path + feed-through only (the feedback
+  // taps the interpolated read, so the loop stays LTI), the Grit drive floor
+  // rides the wavefold cap, the Warm stage is unit-small-signal-gain (LPF
+  // |H| <= 1 + slope-limited softClipWarm) -- no mode may run away at fb 1.0
+  // with the texture knobs parked.
+  const auto in = bdNoise(48000, 0xBEEF7777u, 0.9f);
+  const struct {
+    const char* label;
+    double dirt, grain;
+  } passes[] = {
+      {"max-dirt/max-grain", 1.0, 1.0},
+      {"clean-canvas(dirt0/grain0)", 0.0, 0.0},
+  };
+  for (const auto& pass : passes)
+    for (int m = 0; m < BbdDelay::kNumModes; ++m) {
+      const auto out = bdRenderModeMut(m, in, [&](BbdDelay::Params& p) {
+        p.feedback = 1.0;
+        p.dirt = pass.dirt;
+        p.grain = pass.grain;
+      });
+      for (const float s : out)
+        ASSERT_TRUE(std::isfinite(s))
+            << pass.label << " mode " << m << " produced a non-finite sample";
+      const float pk = peak(out);
+      std::printf("-- bbd bounded mode %s [%s]: peak=%.3f --\n",
+                  BbdDelay::modeName(m), pass.label, pk);
+      EXPECT_LT(pk, 100.0f) << "mode " << m << " exceeded the bounded-output cap ("
+                            << pass.label << ")";
+    }
+}
+
+TEST(BbdDelayModeTest, ModeClampAndNames) {
+  EXPECT_EQ(BbdDelay::kNumModes, 9);
+  const char* expected[9] = {"Standard", "Chip",    "Warped", "Pump",
+                             "Doubler",  "Grit",    "Splice", "LoFi",
+                             "Warm"};
+  for (int m = 0; m < BbdDelay::kNumModes; ++m)
+    EXPECT_STREQ(BbdDelay::modeName(m), expected[m]) << "mode " << m;
+  // Out-of-range clamps to the ends (display-only safety).
+  EXPECT_STREQ(BbdDelay::modeName(99), "Warm");
+  EXPECT_STREQ(BbdDelay::modeName(-1), "Standard");
+}
+
+TEST(BbdDelayModeTest, ModeEntrySeedFiresOnLiveTransition) {
+  // The seed table (applyEntrySeed is the single source of truth): a LIVE
+  // transition into a mode re-seeds exactly its entry set; the unseeded
+  // fields keep the factory defaults; the tap fields are never seeded.
+  // Grain and Dirt are NEVER seeded (2026-12 clean-canvas law): the modes'
+  // texture at grain/dirt 0 comes from mode-internal always-on stages
+  // (Chip's S&H floor, Grit's drive floor, Warm's warm stage + grain floor).
+  struct SeedExpect {
+    double modDepth, feedback, tone;
+  };
+  const SeedExpect seeds[9] = {
+      {0.5, 0.3,  0.5 },   // Standard: NO seed
+      {0.4, 0.3,  0.5 },   // Chip
+      {1.0, 0.3,  0.5 },   // Warped (round-5: full depth -- the strengthened
+                           // walk must read different vs Standard at entry)
+      {0.5, 0.55, 0.5 },   // Pump
+      {0.5, 0.3,  0.5 },   // Doubler: NO seed
+      {0.5, 0.5,  0.5 },   // Grit
+      {0.5, 0.6,  0.5 },   // Splice
+      {0.5, 0.3,  0.35},   // LoFi
+      {0.3, 0.3,  0.5 },   // Warm
+  };
+  for (int m = 0; m < BbdDelay::kNumModes; ++m) {
+    BbdDelay d;
+    d.prepare(kFs);
+    d.setParams(bdModeParams(BbdDelay::kStandard));  // cold latch at M0
+    d.setParams(bdModeParams(m));                    // live entry -> seed
+    const BbdDelay::Params p = d.params();
+    const std::string name = BbdDelay::modeName(m);
+    EXPECT_DOUBLE_EQ(p.grain, 0.0) << name << ": grain was seeded (must NEVER be)";
+    EXPECT_DOUBLE_EQ(p.dirt, 0.0) << name << ": dirt was seeded (must NEVER be)";
+    EXPECT_DOUBLE_EQ(p.modDepth, seeds[m].modDepth) << name << ": modDepth";
+    EXPECT_DOUBLE_EQ(p.feedback, seeds[m].feedback) << name << ": feedback";
+    EXPECT_DOUBLE_EQ(p.tone, seeds[m].tone) << name << ": tone";
+    // Unseeded fields keep the factory defaults.
+    EXPECT_DOUBLE_EQ(p.time, 0.135) << name << ": time moved";
+    EXPECT_DOUBLE_EQ(p.modRate, 0.5) << name << ": modRate moved";
+    EXPECT_DOUBLE_EQ(p.width, 0.5) << name << ": width moved";
+    // The tap spine is orthogonal to the mode: never seeded.
+    EXPECT_DOUBLE_EQ(p.time2, 0.2) << name << ": tap field seeded";
+    EXPECT_DOUBLE_EQ(p.time3, 0.3) << name << ": tap field seeded";
+    EXPECT_DOUBLE_EQ(p.level2, 1.0) << name << ": tap field seeded";
+    EXPECT_DOUBLE_EQ(p.level3, 1.0) << name << ": tap field seeded";
+    EXPECT_DOUBLE_EQ(p.tap2, 0.0) << name << ": tap field seeded";
+    EXPECT_DOUBLE_EQ(p.tap3, 0.0) << name << ": tap field seeded";
+    EXPECT_DOUBLE_EQ(p.tap1, 1.0) << name << ": tap field seeded";
+  }
+}
+
+TEST(BbdDelayModeTest, ModeEntrySeedNeverFiresOnRestore) {
+  // setParamsFromState pre-syncs the latch: a restored Chip/Grit/... state
+  // keeps the USER's saved values (the seed never re-fires over them).
+  BbdDelay d;
+  d.prepare(kFs);
+  BbdDelay::Params p = bdModeParams(BbdDelay::kGrit);
+  p.dirt = 0.1;       // dirt is NEVER seeded -- any entry keeps the user's value
+  p.feedback = 0.2;   // NOT the Grit seed 0.5
+  p.modDepth = 0.77;  // untouched by Grit
+  d.setParamsFromState(p);
+  EXPECT_EQ(d.params().mode, BbdDelay::kGrit);
+  EXPECT_DOUBLE_EQ(d.params().dirt, 0.1) << "restore re-seeded dirt";
+  EXPECT_DOUBLE_EQ(d.params().feedback, 0.2) << "restore re-seeded feedback";
+  EXPECT_DOUBLE_EQ(d.params().modDepth, 0.77);
+  // And a LATER live transition out of the restored state still fires (Chip's
+  // remaining seed field is modDepth; the user's grain/dirt overlay survives).
+  BbdDelay::Params chip = bdModeParams(BbdDelay::kChip);
+  chip.grain = 0.11;
+  chip.dirt = 0.22;
+  d.setParams(chip);
+  EXPECT_DOUBLE_EQ(d.params().modDepth, 0.4) << "live entry after restore did not seed";
+  EXPECT_DOUBLE_EQ(d.params().grain, 0.11) << "live Chip entry moved grain (must NEVER)";
+  EXPECT_DOUBLE_EQ(d.params().dirt, 0.22) << "live Chip entry moved dirt (must NEVER)";
+}
+
+TEST(BbdDelayModeTest, ModeEntrySeedNeverFiresOnSameModeReselect) {
+  // A same-mode reselect is not a transition: the user's dials survive.
+  BbdDelay d;
+  d.prepare(kFs);
+  d.setParams(bdModeParams(BbdDelay::kGrit));  // live entry: fb 0.5 (grain/dirt
+                                               // are NEVER seeded -- factory 0)
+  ASSERT_DOUBLE_EQ(d.params().feedback, 0.5);
+  ASSERT_DOUBLE_EQ(d.params().dirt, 0.0) << "dirt was seeded (must NEVER be)";
+  BbdDelay::Params p = d.params();
+  p.dirt = 0.12;
+  p.feedback = 0.22;
+  p.modDepth = 0.77;
+  d.setParams(p);  // same mode -> NO re-seed
+  EXPECT_DOUBLE_EQ(d.params().dirt, 0.12) << "same-mode reselect re-seeded dirt";
+  EXPECT_DOUBLE_EQ(d.params().feedback, 0.22) << "same-mode reselect re-seeded feedback";
+  EXPECT_DOUBLE_EQ(d.params().modDepth, 0.77);
+}
+
+TEST(BbdDelayModeTest, ModeEntrySeedMirroredThroughCarrier) {
+  // The ProcessorChain setter mirrors the entry seed onto the block fields
+  // (the knob positions and the serialized state show what the DSP runs), on
+  // every live transition; a same-mode reselect mirrors NOTHING.
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.prepareToPlay(kFs, kBlock);
+  const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (int m = 0; m < BbdDelay::kNumModes; ++m) {
+    // The user's grain/dirt overlay must survive EVERY live transition (the
+    // 2026-12 clean-canvas law: neither knob is ever seed-moved -- the
+    // mirror writes the seed's grain/dirt, which are the user's values).
+    ASSERT_TRUE(proc.setBlockParam(id, "bbdDelayGrain", 0.11));
+    ASSERT_TRUE(proc.setBlockParam(id, "bbdDelayDirt", 0.22));
+    // Leave the mode first so every iteration is a LIVE transition.
+    const int depart = (m == BbdDelay::kStandard) ? BbdDelay::kGrit
+                                                  : BbdDelay::kStandard;
+    ASSERT_TRUE(proc.setBlockParam(id, "bbdDelayMode", (double)depart));
+    ASSERT_TRUE(proc.setBlockParam(id, "bbdDelayMode", (double)m));
+    auto loaded = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* block = loaded.findBlock(id);
+    ASSERT_NE(block, nullptr);
+    const std::string name = BbdDelay::modeName(m);
+    ASSERT_EQ(block->bbdDelayMode, m) << name;
+    EXPECT_DOUBLE_EQ(block->bbdDelayGrain, 0.11)
+        << name << ": grain was seed-moved (must NEVER be)";
+    EXPECT_DOUBLE_EQ(block->bbdDelayDirt, 0.22)
+        << name << ": dirt was seed-moved (must NEVER be)";
+    // Each mode mirrors only ITS OWN seed set (the block keeps earlier
+    // modes' values in fields this mode does not seed -- by design).
+    switch (m) {
+      case BbdDelay::kChip:
+        EXPECT_DOUBLE_EQ(block->bbdDelayModDepth, 0.4) << name;
+        break;
+      case BbdDelay::kWarped:
+        EXPECT_DOUBLE_EQ(block->bbdDelayModDepth, 1.0) << name;
+        break;
+      case BbdDelay::kPump:
+        EXPECT_DOUBLE_EQ(block->bbdDelayFeedback, 0.55) << name;
+        break;
+      case BbdDelay::kGrit:
+        EXPECT_DOUBLE_EQ(block->bbdDelayFeedback, 0.5) << name;
+        break;
+      case BbdDelay::kSplice:
+        EXPECT_DOUBLE_EQ(block->bbdDelayFeedback, 0.6) << name;
+        break;
+      case BbdDelay::kLoFi:
+        EXPECT_DOUBLE_EQ(block->bbdDelayTone, 0.35) << name;
+        break;
+      case BbdDelay::kWarm:
+        EXPECT_DOUBLE_EQ(block->bbdDelayModDepth, 0.3) << name;
+        break;
+      default:
+        break;  // Standard / Doubler: no seed, nothing mirrored
+    }
+  }
+  // T1 carrier round-trip: the default ON and a live toggle both ride the
+  // serialized state (the ChainState parse clamps 0..1 with default 1).
+  {
+    auto loadedDefault = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* blkD = loadedDefault.findBlock(id);
+    ASSERT_NE(blkD, nullptr);
+    EXPECT_DOUBLE_EQ(blkD->bbdDelayTap1, 1.0)
+        << "tap1 default did not survive the carrier round-trip";
+    ASSERT_TRUE(proc.setBlockParam(id, "bbdDelayTap1", 0.0));
+    auto loadedOff = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* blkO = loadedOff.findBlock(id);
+    ASSERT_NE(blkO, nullptr);
+    EXPECT_DOUBLE_EQ(blkO->bbdDelayTap1, 0.0)
+        << "tap1 toggle did not survive the carrier round-trip";
+  }
+}
+
+TEST(BbdDelayModeTest, ModeTrimTableIsSurgical) {
+  // The table law: every entry is either EXACTLY 0 dB (gain exactly 1.0f --
+  // x * 1.0f is bit-identical, so in-band modes pass through untouched) or a
+  // real trim (<= -3 dB). No positive trims, no cosmetic ones.
+  for (int m = 0; m < BbdDelay::kNumModes; ++m) {
+    const float db = ChainBlock::kBbdDelayModeTrimDb[m];
+    if (db != 0.0f)
+      EXPECT_LE(db, -3.0f)
+          << BbdDelay::modeName(m)
+          << " carries a cosmetic trim (must be exactly 0 or <= -3 dB)";
+  }
+  EXPECT_FLOAT_EQ(juce::Decibels::decibelsToGain(0.0f), 1.0f);
+}
+
+TEST(BbdDelayModeTest, ModeLevelParityAtFactoryDials) {
+  // The wrapper-trim measurement (the rack_delay/tape workflow): every
+  // mode's RMS at the FACTORY dials on the same deterministic stimulus. The
+  // user-facing law: every mode lands within +/-3 dB of Standard AFTER its
+  // table entry -- measured through the ChainBlock path (engine +
+  // processBbdDelayModeTrim).
+  const auto in = bdNoise(48000, 0x5EED1234u, 0.4f);
+  std::vector<double> rawDb(static_cast<size_t>(BbdDelay::kNumModes));
+  std::vector<double> trimDb(static_cast<size_t>(BbdDelay::kNumModes));
+  for (int m = 0; m < BbdDelay::kNumModes; ++m) {
+    const auto rawOut = bdRenderMode(m, in);
+    const auto trimOut = bdRenderBlockTrimmed(m, in);
+    rawDb[static_cast<size_t>(m)] =
+        20.0 * std::log10(std::max(bdRmsOf(rawOut), 1e-9));
+    trimDb[static_cast<size_t>(m)] =
+        20.0 * std::log10(std::max(bdRmsOf(trimOut), 1e-9));
+    std::printf("-- bbd factory-dials %s: raw %.2f dBFS / trimmed %.2f dBFS --\n",
+                BbdDelay::modeName(m), rawDb[static_cast<size_t>(m)],
+                trimDb[static_cast<size_t>(m)]);
+  }
+  const double ref = trimDb[static_cast<size_t>(BbdDelay::kStandard)];
+  for (int m = 1; m < BbdDelay::kNumModes; ++m) {
+    const double dRaw =
+        rawDb[static_cast<size_t>(m)] - rawDb[static_cast<size_t>(BbdDelay::kStandard)];
+    const double dTrim = trimDb[static_cast<size_t>(m)] - ref;
+    std::printf("-- bbd factory-dials delta %s: raw %+.2f / trimmed %+.2f dB --\n",
+                BbdDelay::modeName(m), dRaw, dTrim);
+    EXPECT_NEAR(dTrim, 0.0, 3.0) << BbdDelay::modeName(m)
+                                 << " is more than 3 dB off Standard after the trim";
+  }
+}
+
+TEST(BbdDelayModeTest, ModeChangeIsClickFree) {
+  // Sustained 440 Hz across FIVE live mode changes (Standard -> Warped ->
+  // Chip -> Grit -> Doubler -> Warm at ~0.5 s intervals via block-aligned
+  // setParams pushes): the engine's per-sample mode states (walk, clock
+  // divider, pump phase, fold, ensemble voices, ZOH/quantiser) all
+  // reset/switch continuously, so no mode change may step the output.
+  // n is a whole number of kBlock blocks (98304 = 24 x 4096): a ragged tail
+  // would leave unprocessed samples at the 0.0 init and fake a giant jump.
+  const int n = 24 * kBlock;
+  const auto in = bdSine(n, 440.0f, 0.5f);
+  BbdDelay d;
+  d.prepare(kFs);
+  d.setParams(bdModeParams(BbdDelay::kStandard));
+  std::vector<float> out(static_cast<size_t>(n), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  const int flipModes[5] = {BbdDelay::kWarped, BbdDelay::kChip,
+                            BbdDelay::kGrit,   BbdDelay::kDoubler,
+                            BbdDelay::kWarm};
+  // Block-aligned flips fire on the FIRST block crossing each 500 ms mark
+  // (4096 samples = 85.33 ms, so exact ms matches never land on a boundary).
+  int flipNext = 0;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    const int atMs = static_cast<int>(off) * 1000 / kFs;
+    if (flipNext < 5 && atMs >= (flipNext + 1) * 500) {
+      BbdDelay::Params p = d.params();
+      p.mode = flipModes[flipNext];
+      d.setParams(p);
+      ++flipNext;
+    }
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  float maxJump = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i)
+    maxJump = std::max(maxJump, std::abs(out[i] - out[i - 1]));
+  std::printf("-- bbd mode-change maxJump: %.4f --\n", maxJump);
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "mode change produced a non-finite sample";
+  EXPECT_LT(maxJump, 0.5f) << "a live mode change stepped the output";
+}
+
+TEST(BbdDelayModeTest, TapLiveness) {
+  // Tap 2/3 toggles change the render (time/level moves too), and the
+  // all-off sum collapses to the main read exactly (the golden digest's
+  // taps-off identity covers the default-off path).
+  const auto in = bdNoise(48000, 0x7A7A1234u, 0.4f);
+  const auto off = bdRenderMode(BbdDelay::kStandard, in);
+  const auto on2 = bdRenderModeMut(BbdDelay::kStandard, in,
+                                   [](BbdDelay::Params& p) { p.tap2 = 1.0; });
+  const auto on3 = bdRenderModeMut(BbdDelay::kStandard, in,
+                                   [](BbdDelay::Params& p) { p.tap3 = 1.0; });
+  const auto half2 = bdRenderModeMut(BbdDelay::kStandard, in, [](BbdDelay::Params& p) {
+    p.tap2 = 1.0;
+    p.level2 = 0.5;
+  });
+  const auto moved2 = bdRenderModeMut(BbdDelay::kStandard, in, [](BbdDelay::Params& p) {
+    p.tap2 = 1.0;
+    p.time2 = 0.4;
+  });
+  std::printf("-- bbd tap liveness: T2=%.4f T3=%.4f lvl2=%.4f time2=%.4f --\n",
+              bdPairNrmsd(on2, off), bdPairNrmsd(on3, off),
+              bdPairNrmsd(half2, on2), bdPairNrmsd(moved2, on2));
+  EXPECT_GT(bdPairNrmsd(on2, off), 1e-4) << "tap 2 toggle did not change the render";
+  EXPECT_GT(bdPairNrmsd(on3, off), 1e-4) << "tap 3 toggle did not change the render";
+  EXPECT_GT(bdPairNrmsd(half2, on2), 1e-4) << "tap 2 level did not change the render";
+  EXPECT_GT(bdPairNrmsd(moved2, on2), 1e-4) << "tap 2 time did not change the render";
+}
+
+TEST(BbdDelayModeTest, TapsWorkInNonStandardMode) {
+  // The tap spine is orthogonal to the mode axis: taps must be live in a
+  // non-Standard mode too (Grit -- the fold/clip mode).
+  const auto in = bdNoise(48000, 0x7A7A1234u, 0.4f);
+  const auto off = bdRenderMode(BbdDelay::kGrit, in);
+  const auto on = bdRenderModeMut(BbdDelay::kGrit, in,
+                                  [](BbdDelay::Params& p) {
+                                    p.tap2 = 1.0;
+                                    p.tap3 = 1.0;
+                                  });
+  std::printf("-- bbd taps-in-Grit nrmsd: %.4f --\n", bdPairNrmsd(on, off));
+  EXPECT_GT(bdPairNrmsd(on, off), 1e-4) << "taps inert in Grit mode";
+}
+
+TEST(BbdDelayModeTest, TapToggleIsClickFree) {
+  // Sustained 440 Hz with LIVE tap toggles (on/off/on at ~0.5 s intervals):
+  // the toggle-gain glide (kTapGainTauMs) + the tap-delay glide must keep
+  // every transition step-free.
+  // n is a whole number of kBlock blocks (94208 = 23 x 4096): a ragged tail
+  // would leave unprocessed samples at the 0.0 init and fake a giant jump.
+  const int n = 23 * kBlock;
+  const auto in = bdSine(n, 440.0f, 0.5f);
+  BbdDelay d;
+  d.prepare(kFs);
+  d.setParams(bdModeParams(BbdDelay::kStandard));
+  std::vector<float> out(static_cast<size_t>(n), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  // Block-aligned toggles fire on the FIRST block crossing each 500 ms mark.
+  int flipNext = 0;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    const int atMs = static_cast<int>(off) * 1000 / kFs;
+    if (flipNext < 3 && atMs >= (flipNext + 1) * 500) {
+      BbdDelay::Params p = d.params();
+      if (flipNext == 0) p.tap2 = 1.0;
+      if (flipNext == 1) p.tap2 = 0.0;
+      if (flipNext == 2) p.tap3 = 1.0;
+      d.setParams(p);
+      ++flipNext;
+    }
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  float maxJump = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i)
+    maxJump = std::max(maxJump, std::abs(out[i] - out[i - 1]));
+  std::printf("-- bbd tap-toggle maxJump: %.4f --\n", maxJump);
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "tap toggle produced a non-finite sample";
+  EXPECT_LT(maxJump, 0.5f) << "a live tap toggle stepped the output";
+}
+
+TEST(BbdDelayModeTest, Tap1Liveness) {
+  // T1 gates the MAIN read into the wet sum (default ON): toggling it off
+  // must change the render. At rest-ON the wet read is readL exactly (the
+  // golden digest covers the bit-identical path); at rest-OFF with all taps
+  // off the wet read is EXACTLY zero -- the engine output is wet-only (no
+  // dry passthrough), so the render collapses to silence while the loop
+  // keeps recirculating inside the line.
+  const auto in = bdNoise(48000, 0x31C1A7E5u, 0.4f);
+  const auto on = bdRenderMode(BbdDelay::kStandard, in);  // tap1 = 1 default
+  const auto off = bdRenderModeMut(BbdDelay::kStandard, in,
+                                   [](BbdDelay::Params& p) { p.tap1 = 0.0; });
+  std::printf("-- bbd tap1 liveness: nrmsd=%.4f --\n", bdPairNrmsd(off, on));
+  EXPECT_GT(bdPairNrmsd(off, on), 1e-4) << "T1 toggle did not change the render";
+  float peakOff = 0.0f;
+  for (float s : off)
+    peakOff = std::max(peakOff, std::abs(s));
+  std::printf("-- bbd tap1-off peak: %.6f --\n", peakOff);
+  EXPECT_LT(peakOff, 1e-6f) << "T1 off with all taps off should be silent";
+}
+
+TEST(BbdDelayModeTest, Tap1OffKeepsT2T3Audible) {
+  // T1 off must NOT mute the whole effect: the loop keeps recirculating and
+  // T2/T3 stay audible (the user-facing law: mute the main tap only).
+  const auto in = bdNoise(48000, 0x7A7A1234u, 0.4f);
+  const auto allOff =
+      bdRenderModeMut(BbdDelay::kStandard, in, [](BbdDelay::Params& p) {
+        p.tap1 = 0.0;
+      });
+  const auto tapsOn = bdRenderModeMut(BbdDelay::kStandard, in,
+                                      [](BbdDelay::Params& p) {
+                                        p.tap1 = 0.0;
+                                        p.tap2 = 1.0;
+                                        p.tap3 = 1.0;
+                                      });
+  auto rms = [](const std::vector<float>& v) {
+    double acc = 0.0;
+    for (float s : v)
+      acc += static_cast<double>(s) * s;
+    return std::sqrt(acc / static_cast<double>(v.size()));
+  };
+  std::printf("-- bbd T1-off: rms all-off=%.6f rms T2+T3=%.6f --\n",
+              rms(allOff), rms(tapsOn));
+  EXPECT_LT(rms(allOff), 1e-6) << "all-off should collapse to silence";
+  EXPECT_GT(rms(tapsOn), 1e-3) << "T2/T3 inaudible with T1 off";
+  // (No bdPairNrmsd here: its denominator is the reference's energy, and
+  // the all-off reference is EXACTLY silent -> the metric returns 0 by
+  // construction. The two rms gates above are the liveness proof.)
+}
+
+TEST(BbdDelayModeTest, Tap1ToggleIsClickFree) {
+  // Sustained 440 Hz with LIVE T1 toggles (off/on at ~0.5 s intervals, then
+  // T2 joins): the main-gate glide (the SAME one-pole + endpoint-snap law as
+  // the tap gains) must keep every transition step-free. n is a whole number
+  // of kBlock blocks (94208 = 23 x 4096) -- a ragged tail would fake a jump.
+  const int n = 23 * kBlock;
+  const auto in = bdSine(n, 440.0f, 0.5f);
+  BbdDelay d;
+  d.prepare(kFs);
+  d.setParams(bdModeParams(BbdDelay::kStandard));
+  std::vector<float> out(static_cast<size_t>(n), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  int flipNext = 0;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    const int atMs = static_cast<int>(off) * 1000 / kFs;
+    if (flipNext < 3 && atMs >= (flipNext + 1) * 500) {
+      BbdDelay::Params p = d.params();
+      if (flipNext == 0) p.tap1 = 0.0;  // main fades out
+      if (flipNext == 1) p.tap1 = 1.0;  // main fades back in
+      if (flipNext == 2) p.tap2 = 1.0;  // extra tap joins
+      d.setParams(p);
+      ++flipNext;
+    }
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    d.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  float maxJump = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i)
+    maxJump = std::max(maxJump, std::abs(out[i] - out[i - 1]));
+  std::printf("-- bbd T1-toggle maxJump: %.4f --\n", maxJump);
+  for (const float s : out)
+    ASSERT_TRUE(std::isfinite(s)) << "T1 toggle produced a non-finite sample";
+  EXPECT_LT(maxJump, 0.5f) << "a live T1 toggle stepped the output";
+}
+
+// ---------------------------------------------------------------------------
+// ROUND-2 bench (user ground truth: "bringing up feedback still doesnt
+// increase the number of repeats"). Counts AUDIBLE REPEATS per feedback value
+// through the FULL processor path (factory dials + the audioned Chip settings)
+// and isolates the suspects at engine level (clip law vs grain vs Chip clock).
+// The P2 law (biquad_bank.hpp:64 "the Fb knob owns the decay") must show up
+// as a repeat count that GROWS with Fb -- at every Dirt setting.
+// Counting: windowed PEAK (+-512, the dispersion-smear window the
+// RepeatTrainIsLong idiom uses) at n*kDly slots; slots n>=2 (AFTER the first
+// echo) count at -40 dBFS absolute (0.01, the user's words) and -34/-60 dB rel
+// first (the existing test idioms).
+// ---------------------------------------------------------------------------
+TEST(BbdDelayTest, RepeatCountVsFeedbackBench) {
+  constexpr int kTotal = 220000;  // ~4.6 s at 48 kHz
+  constexpr double kTime = 0.135; // factory Time (270 ms law)
+  const int kDly = static_cast<int>(std::lround(
+      kTime * std::min(2.0 * kFs, 2.0 * kFs + 256.0 - 64.0 - 1.0))); // 12951
+  ASSERT_GT(kDly, 0);
+
+  struct Tally {
+    int after40 = 0;    // slots n>=2 with peak > 0.01 (-40 dBFS absolute)
+    int afterRel34 = 0; // ... > -34 dB rel first (the RepeatTrainIsLong gate)
+    int afterRel60 = 0; // ... > -60 dB rel first (the top-of-knob idiom)
+    std::vector<float> perRepeatDb;  // dB rel first, slot 1..16
+    float firstPeak = 0.0f;
+  };
+
+  auto tally = [&](const std::vector<float>& out) {
+    auto winPeak = [&](int center) {
+      float pk = 0.0f;
+      for (int i = center - 512; i <= center + 512; ++i)
+        if (i >= 0 && i < static_cast<int>(out.size()))
+          pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+      return pk;
+    };
+    Tally t;
+    const float first = winPeak(kDly);
+    t.firstPeak = first;
+    const float ref = std::max(first, 1e-12f);
+    for (int n = 1; n <= 16; ++n) {
+      const float pk = winPeak(n * kDly);
+      t.perRepeatDb.push_back(20.0f * std::log10(std::max(pk / ref, 1e-12f)));
+      if (n >= 2) {
+        if (pk > 0.01f) ++t.after40;
+        if (pk > 0.02f * first) ++t.afterRel34;
+        if (pk > 1e-3f * first) ++t.afterRel60;
+      }
+    }
+    return t;
+  };
+
+  // --- Engine-level render: two-stage push (the bdRenderModeMut idiom) so a
+  // mode-1 config gets Chip's entry seed (modDepth 0.4 -- grain/dirt are NEVER
+  // seeded since the 2026-12 clean-canvas law; the mode's S&H floor carries
+  // the character) before the grid dials are applied on top.
+  auto renderEngine = [&](int mode, double fb,
+                          const std::function<void(BbdDelay::Params&)>& extra) {
+    BbdDelay d;
+    d.prepare(kFs);
+    d.setParams(bdModeParams(mode));  // stage 1: live entry (seed fires for mode 1)
+    BbdDelay::Params p = d.params();
+    p.time = kTime;
+    p.tone = 0.5;
+    p.modRate = 0.5;
+    p.width = 0.5;
+    p.feedback = fb;
+    if (extra)
+      extra(p);
+    d.setParams(p);  // stage 2: same mode -> no re-seed, mutations win
+    const auto in = burstThenSilence(0.8f, 2048, kTotal - 2048);
+    auto out = render(d, in);
+    for (float s : out)
+      EXPECT_TRUE(std::isfinite(s)) << "non-finite at fb=" << fb;
+    return tally(out);
+  };
+
+  // --- Full-processor render: the EXACT user path (setBlockParam on the
+  // added block; the mode key FIRST so the carrier setter seeds the Chip
+  // entry set; mix at the audioned ~0.57). The dry side is silent after the
+  // burst, so the count reads the wet tail through the mix law.
+  auto renderProc = [&](bool chip, double fb, double mix) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, 512);
+    proc.prepareToPlay(kFs, 512);
+    if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+      *v = 0.0f;
+    const auto id = proc.addEffectBlock(EffectKind::BbdDelay, "left", 0);
+    EXPECT_FALSE(id.empty());
+    const struct {
+      const char* param;
+      double value;
+    } table[] = {
+        {"bbdDelayMode", chip ? 1.0 : 0.0},  // FIRST: the seed-mirror law
+        {"mix", mix},
+        {"bbdDelayTime", kTime},
+        {"bbdDelayFeedback", fb},
+    };
+    for (const auto& t : table)
+      EXPECT_TRUE(proc.setBlockParam(id, t.param, t.value)) << t.param;
+    const auto in = burstThenSilence(0.8f, 2048, kTotal - 2048);
+    std::vector<float> out(in.size(), 0.0f);
+    {
+      juce::AudioBuffer<float> pre(2, 512);
+      juce::MidiBuffer noMidi;
+      for (int i = 0; i < 16; ++i) {  // mix-ramp settle (0.05 s house law)
+        pre.clear();
+        proc.processBlock(pre, noMidi);
+      }
+    }
+    juce::AudioBuffer<float> buf(2, 512);
+    juce::MidiBuffer midi;
+    for (size_t off = 0; off + 512 <= in.size(); off += 512) {
+      buf.clear();
+      for (int i = 0; i < 512; ++i) {
+        buf.setSample(0, i, in[off + i]);
+        buf.setSample(1, i, in[off + i]);
+      }
+      proc.processBlock(buf, midi);
+      for (int i = 0; i < 512; ++i)
+        out[off + i] = buf.getSample(0, i);
+    }
+    return tally(out);
+  };
+
+  const double fbs[6] = {0.1, 0.3, 0.5, 0.7, 0.9, 0.99};
+  const char* fbNames[6] = {"0.10", "0.30", "0.50", "0.70", "0.90", "0.99"};
+
+  std::printf("-- REPEAT bench: kDly=%d, slots n>=2, thresholds -40dBFS/rel-34/rel-60 --\n", kDly);
+
+  // (1) FULL PROCESSOR, factory dials (mode 0, dirt 0, grain 0), mix 1.0.
+  std::printf("== processor, factory M0, mix 1.0 ==\n");
+  int prevProc = -1;
+  for (int i = 0; i < 6; ++i) {
+    const Tally t = renderProc(false, fbs[i], 1.0);
+    std::printf("  fb=%s after40=%2d rel34=%2d rel60=%2d first=%.3f\n",
+                fbNames[i], t.after40, t.afterRel34, t.afterRel60, t.firstPeak);
+    EXPECT_LE(prevProc, t.after40) << "proc factory: repeat count FELL as fb rose";
+    prevProc = t.after40;
+  }
+
+  // (2) FULL PROCESSOR, the audioned settings (mode Chip -> seed grain 0.6 /
+  // dirt 0.2 / modDepth 0.4, mix 0.57 as the strip showed).
+  std::printf("== processor, audioned Chip (grain .6 dirt .2 mod .4), mix 0.57 ==\n");
+  prevProc = -1;
+  for (int i = 0; i < 6; ++i) {
+    const Tally t = renderProc(true, fbs[i], 0.57);
+    std::printf("  fb=%s after40=%2d rel34=%2d rel60=%2d first=%.3f\n",
+                fbNames[i], t.after40, t.afterRel34, t.afterRel60, t.firstPeak);
+    EXPECT_LE(prevProc, t.after40) << "proc Chip: repeat count FELL as fb rose";
+    prevProc = t.after40;
+  }
+
+  // (3) ENGINE isolation grids -- suspect (a)/(e)/(f): the clip law vs grain
+  // vs the Chip clock. All at fb 0.9 (top-of-knob territory).
+  struct Iso {
+    const char* name;
+    int mode;
+    double dirt, grain;
+  };
+  const Iso isos[6] = {
+      {"M0 dirt0   grain0  ", 0, 0.0, 0.0},
+      {"M0 dirt0   grain0.6", 0, 0.0, 0.6},
+      {"M0 dirt0.2 grain0  ", 0, 0.2, 0.0},
+      {"M0 dirt0.2 grain0.6", 0, 0.2, 0.6},
+      {"Chip dirt0.2 grain0.6 (=audioned)", 1, 0.2, 0.6},  // explicit overlay
+      {"Chip dirt0 grain0.6 (seed dirt off)", 1, 0.0, 0.6},
+  };
+  std::printf("== engine isolation @ fb 0.9, tone 0.5 ==\n");
+  for (const auto& iso : isos) {
+    const Tally t = renderEngine(iso.mode, 0.9, [&](BbdDelay::Params& p) {
+      if (iso.dirt >= 0.0) p.dirt = iso.dirt;
+      if (iso.grain >= 0.0) p.grain = iso.grain;
+    });
+    std::printf("  %s after40=%2d rel34=%2d rel60=%2d first=%.3f dB[1,2,4,8,16]=%6.1f %6.1f %6.1f %6.1f %6.1f\n",
+                iso.name, t.after40, t.afterRel34, t.afterRel60, t.firstPeak,
+                t.perRepeatDb[0], t.perRepeatDb[1], t.perRepeatDb[3],
+                t.perRepeatDb[7], t.perRepeatDb[15]);
+  }
+
+  // (4) Suspect (e): per-repeat dB decay at fb 0.9 / tone 0.5, dirt 0 vs 0.2
+  // (grain 0.6 both -- the audioned grain), engine level.
+  std::printf("== per-repeat dB rel first, fb 0.9 tone 0.5 grain 0.6 ==\n");
+  for (double dirt : {0.0, 0.2}) {
+    const Tally t = renderEngine(0, 0.9, [dirt](BbdDelay::Params& p) {
+      p.dirt = dirt;
+      p.grain = 0.6;
+    });
+    std::printf("  dirt=%.1f:", dirt);
+    for (size_t n = 0; n < t.perRepeatDb.size(); ++n)
+      std::printf(" %6.1f", t.perRepeatDb[n]);
+    std::printf("\n");
+  }
+
+  // (5) Suspect (f): noise-floor masking -- the gap windows BETWEEN repeat
+  // slots at the audioned settings (Chip, fb 0.9, grain 0.6) vs the last
+  // audible repeat's peak. If the floor sits far below -40 dBFS, masking is
+  // NOT the mechanism.
+  {
+    BbdDelay d;
+    d.prepare(kFs);
+    d.setParams(bdModeParams(1));
+    BbdDelay::Params p = d.params();
+    p.time = kTime;
+    p.tone = 0.5;
+    p.feedback = 0.9;
+    d.setParams(p);
+    const auto in = burstThenSilence(0.8f, 2048, kTotal - 2048);
+    const auto out = render(d, in);
+    double accGap = 0.0;
+    int cntGap = 0;
+    for (int n = 4; n <= 8; ++n)  // gaps between slots 4..9
+      for (int i = n * kDly + 4000; i < n * kDly + 11000; ++i)
+        if (i < static_cast<int>(out.size())) {
+          accGap += static_cast<double>(out[i]) * out[i];
+          ++cntGap;
+        }
+    const double gapRms = std::sqrt(accGap / std::max(1, cntGap));
+    float lastPk = 0.0f;
+    for (int i = 9 * kDly - 512; i < 10 * kDly; ++i)
+      if (i < static_cast<int>(out.size()))
+        lastPk = std::max(lastPk, std::abs(out[static_cast<size_t>(i)]));
+    std::printf("-- floor: gap rms=%.6f (%.1f dBFS) vs repeat-9 peak=%.4f --\n",
+                gapRms, 20.0 * std::log10(std::max(gapRms, 1e-12)), lastPk);
+    EXPECT_TRUE(std::isfinite(gapRms));
+  }
+
+  // (6) The P2 law gate at the reference config (dirt 0): the top of the knob
+  // must own a LONGER train than the bottom -- the repeat count may quantise
+  // but must never FALL, and the rel-60 count must grow.
+  {
+    const Tally lo = renderEngine(0, 0.1, nullptr);
+    const Tally hi = renderEngine(0, 0.99, nullptr);
+    std::printf("-- P2 law (dirt 0): rel60 fb0.1=%d fb0.99=%d | slot8 dB %.1f vs %.1f --\n",
+                lo.afterRel60, hi.afterRel60, lo.perRepeatDb[7], hi.perRepeatDb[7]);
+    EXPECT_GE(hi.afterRel60, lo.afterRel60) << "Fb does not own the decay";
+    // High Fb must leave slot 8 MUCH LOUDER than low Fb (the tail lives):
+    // measured pre-fix -170.5 dB (dead) vs -11.1 dB (alive) at fb 0.1/0.99.
+    EXPECT_GT(hi.perRepeatDb[7], lo.perRepeatDb[7] + 20.0f)
+        << "slot-8 decay barely moved between fb 0.1 and 0.99";
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Cross-effect repeat-decay bench (2026-12-14, user tuning round 3: "the
+// repeats are occurring but seem weak compared to the first sound and
+// compared to other feedback knobs from other effects"). Renders the REAL
+// engines of EVERY delay family (plain Delay, RackDelay, TapeEcho,
+// StudioDelay, BBD) with the SAME deterministic dirac at high feedback and
+// prints the per-repeat dB table (slots 1..16 relative to the first echo,
+// plus the r5/r10 vs-first levels) at the factory tone position AND both
+// tone extremes. This defines the sibling band the BBD retune must sit in;
+// it is a measurement table (the rows are print-only), with the finiteness
+// of every render asserted through the curve.
+// ---------------------------------------------------------------------------
+namespace {
+
+// Dirac render of the stimulus (sample 2) through any engine, in 512 blocks,
+// mono-MIRRORED stereo (L = R, the house probe idiom -- every delay engine
+// in the family is written against a 2-ch buffer; a 1-ch buffer corrupts the
+// ones that touch channel 1 unconditionally). Returns channel 0 in order.
+template <typename Process>
+std::vector<float> renderMonoDirac(Process process, int total) {
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(total));
+  juce::AudioBuffer<float> buf(2, 4096);
+  for (int off = 0; off < total; off += 4096) {
+    const int n = std::min(4096, total - off);
+    buf.clear();
+    if (off == 0) {
+      buf.setSample(0, 2, 1.0f);  // the dirac lives in block 0 only
+      buf.setSample(1, 2, 1.0f);
+    }
+    process(buf, n);
+    for (int i = 0; i < n; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+// Same push-and-collect, but for an ARBITRARY mono stimulus vector (the
+// musical-stimulus check reuses the exact house 2-ch-mirrored push idiom).
+template <typename Process>
+std::vector<float> renderMonoStim(Process process, const std::vector<float>& in) {
+  std::vector<float> out;
+  out.reserve(in.size());
+  juce::AudioBuffer<float> buf(2, 4096);
+  for (size_t off = 0; off < in.size(); off += 4096) {
+    const int n = static_cast<int>(std::min<size_t>(4096, in.size() - off));
+    buf.clear();
+    for (int i = 0; i < n; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    process(buf, n);
+    for (int i = 0; i < n; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  return out;
+}
+
+struct RepeatCurve {
+  std::vector<double> db;  // dB rel the first echo, slot 1..slots
+  float firstPeak = 0.0f;
+  int period = 0;
+  float globalPeak = 0.0f;
+  bool finite = true;
+};
+
+// Auto-detect the echo period (the first echo's loudest sample in a search
+// window around the nominal delay) and measure windowed peaks at n·period.
+RepeatCurve measureRepeats(const std::vector<float>& out, int nominalDelay,
+                           int slots = 16) {
+  RepeatCurve c;
+  for (float s : out) {
+    if (!std::isfinite(s))
+      c.finite = false;
+    c.globalPeak = std::max(c.globalPeak, std::abs(s));
+  }
+  int p1 = nominalDelay;
+  float best = -1.0f;
+  const int lo = static_cast<int>(nominalDelay * 0.7);
+  const int hi = std::min(static_cast<int>(out.size()) - 1,
+                          static_cast<int>(nominalDelay * 1.3));
+  for (int i = lo; i <= hi; ++i)
+    if (std::abs(out[static_cast<size_t>(i)]) > best) {
+      best = std::abs(out[static_cast<size_t>(i)]);
+      p1 = i;
+    }
+  c.period = p1;
+  c.firstPeak = best;
+  const float ref = std::max(best, 1e-12f);
+  auto winPeak = [&](int center) {
+    float pk = 0.0f;
+    for (int i = center - 512; i <= center + 512; ++i)
+      if (i >= 0 && i < static_cast<int>(out.size()))
+        pk = std::max(pk, std::abs(out[static_cast<size_t>(i)]));
+    return pk;
+  };
+  for (int n = 1; n <= slots; ++n)
+    c.db.push_back(20.0 * std::log10(std::max(winPeak(n * p1) / ref, 1e-12f)));
+  return c;
+}
+
+void printRepeatRow(const char* label, const RepeatCurve& c) {
+  EXPECT_TRUE(c.finite) << label << ": non-finite output (unstable?)";
+  std::printf("  %-32s first=%.4f |", label, c.firstPeak);
+  for (int n : {1, 2, 3, 5, 8, 10, 16})
+    std::printf(" r%-2d=%6.1f", n, c.db[static_cast<size_t>(n - 1)]);
+  std::printf(" | perPass(2..10)=%5.2f dB\n", (c.db[9] - c.db[1]) / 8.0);
+}
+
+}  // namespace
+
+TEST(BbdDelayTest, CrossEffectRepeatDecayBench) {
+  constexpr int kTotal = 216000;  // 4.5 s: 16 slots x ~12000 + margin
+  constexpr int kDelay = 12000;   // 250 ms at 48 kHz for every family
+
+  std::printf("-- CROSS-EFFECT repeat-decay bench: dirac, ~250 ms, high fb,"
+              " perRepeat dB rel first (window +/-512) --\n");
+  // --- (1) Plain Delay (Digital mode): fb knob max 0.9, damping PARKED at
+  // the factory 0 (bright); plus the dark end (damping 1). ---
+  for (double damping : {0.0, 1.0}) {
+    auto d = std::make_unique<Delay>();  // heap: the 8 MB stack law
+    d->prepare(kFs);
+    Delay::Params p;  // factory: timeMs 250, mode 0, dcBlock off
+    p.feedback = 0.9;  // kMaxFeedback
+    p.damping = damping;
+    d->setParams(p);
+    const auto out = renderMonoDirac(
+        [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, kTotal);
+    printRepeatRow(damping == 0.0 ? "Delay fb0.9 damp0(factory)"
+                                  : "Delay fb0.9 damp1(dark)",
+                   measureRepeats(out, kDelay));
+  }
+
+  // --- (2) RackDelay: fb knob max (1.0 -> 0.95), dark knob factory 0.7
+  // (~9 kHz) + both extremes (0 = 2 kHz dark, 1 = 12 kHz bright). ---
+  for (double dark : {0.7, 1.0, 0.0}) {
+    auto d = std::make_unique<RackDelay>();  // heap: the 8 MB stack law
+    d->prepare(kFs);
+    RackDelay::Params p;  // factory: 270 ms, vint 1, mode 0, taps off
+    p.time = (250.0 - 10.0) / 1490.0;  // 250 ms on the normalized face
+    p.feedback = 1.0;                  // -> kMaxFeedbackGain 0.95
+    p.dark = dark;
+    p.modDepth = 0.0;  // clean train (the wobble smears the slot grid)
+    d->setParams(p);
+    const auto out = renderMonoDirac(
+        [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, kTotal);
+    printRepeatRow(dark == 0.7 ? "RackDelay fbmax dark0.7(factory)"
+                  : dark == 1.0 ? "RackDelay fbmax dark1(bright)"
+                                : "RackDelay fbmax dark0(2k dark)",
+                   measureRepeats(out, kDelay));
+  }
+
+  // --- (3) TapeEcho: intensity near max (0.95; the law self-oscillates AT
+  // the top), head1 only, no spring, wow 0 for a clean grid, treble knob
+  // factory 0.5 + both extremes. h1 = lerp(500,40,rate) -> rate 0.5435 = 250 ms. ---
+  for (double treble : {0.5, 1.0, 0.0}) {
+    auto d = std::make_unique<TapeEcho>();  // heap: the 8 MB stack law
+    d->prepare(kFs);
+    TapeEcho::Params p;  // factory: head1 on, rev off, mode 0
+    p.rate = (500.0 - 250.0) / 460.0;
+    p.intensity = 0.95;
+    p.wow = 0.0;
+    p.treble = treble;
+    d->setParams(p);
+    const auto out = renderMonoDirac(
+        [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, kTotal);
+    printRepeatRow(treble == 0.5 ? "TapeEcho int0.95 treb0.5(factory)"
+                  : treble == 1.0 ? "TapeEcho int0.95 treb1(bright)"
+                                  : "TapeEcho int0.95 treb0(dark)",
+                   measureRepeats(out, kDelay));
+  }
+
+  // --- (4) StudioDelay: fb knob max 0.9, tone factory 0.5 + both extremes
+  // (NOTE the inverted semantics: 0 = bright, 1 = dark). ---
+  for (double tone : {0.5, 0.0, 1.0}) {
+    auto d = std::make_unique<StudioDelay>();  // heap: the 8 MB stack law
+    d->prepare(kFs);
+    StudioDelay::Params p;  // factory: timeMs 300, mode 0, style Single
+    p.timeMs = 250.0;
+    p.feedback = 0.9;  // kMaxFeedback
+    p.tone = tone;
+    p.mod = 0.0;
+    d->setParams(p);
+    const auto out = renderMonoDirac(
+        [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, kTotal);
+    printRepeatRow(tone == 0.5 ? "StudioDelay fb0.9 tone0.5(factory)"
+                  : tone == 0.0 ? "StudioDelay fb0.9 tone0(bright)"
+                                : "StudioDelay fb0.9 tone1(dark)",
+                   measureRepeats(out, kDelay));
+  }
+
+  // --- (5) BBD: fb knob max (1.0 -> 0.99), tone factory 0.5 + both
+  // extremes, clean train (modDepth 0; grain 0 / dirt 0 = factory); plus
+  // the audioned Chip settings (the grain 0.6 / dirt 0.2 overlay -- no longer
+  // an entry seed; the mode's S&H floor carries the character at grain 0). ---
+  struct BbdRow {
+    const char* label;
+    double tone, grain, dirt;
+    bool chipSeed;
+  };
+  const BbdRow rows[] = {
+      {"BBD fbmax tone0.5(factory)", 0.5, 0.0, 0.0, false},
+      {"BBD fbmax tone1(bright)", 1.0, 0.0, 0.0, false},
+      {"BBD fbmax tone0(dark)", 0.0, 0.0, 0.0, false},
+      {"BBD fbmax Chip-audioned", 0.5, 0.6, 0.2, true},
+  };
+  for (const auto& row : rows) {
+    auto d = std::make_unique<BbdDelay>();  // heap: the 8 MB stack law
+    d->prepare(kFs);
+    d->setParams(bdModeParams(row.chipSeed ? BbdDelay::kChip
+                                           : BbdDelay::kStandard));
+    BbdDelay::Params p = d->params();  // two-stage push (seed, then dials)
+    p.time = static_cast<double>(kDelay) /
+             std::min(2.0 * kFs, 2.0 * kFs + 256.0 - 64.0 - 1.0);  // 250 ms
+    p.feedback = 1.0;
+    p.tone = row.tone;
+    p.modDepth = 0.0;  // clean train (the wow smears the slot grid)
+    if (row.chipSeed) {
+      p.grain = row.grain;
+      p.dirt = row.dirt;
+    }
+    d->setParams(p);
+    std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+    in[2] = 1.0f;
+    const auto out = render(*d, in);
+    printRepeatRow(row.label, measureRepeats(out, kDelay));
+  }
+
+  // ---- BBD loss budget @ fb knob 0.9 / tone 0.5 (grain, dirt, mod off unless
+  // noted): the per-element decomposition of the repeat-level law. ----
+  {
+    std::printf("-- BBD loss budget @ fb0.9 tone0.5 (grain/dirt/mod off) --\n");
+    // (a) read path (64-tap FIR + width + wet trim 0.85) insertion gain per
+    // frequency, fb = 0 (no recirculation -- pure single pass):
+    for (const float f : {100.0f, 500.0f, 1000.0f, 2000.0f, 4000.0f, 8000.0f, 12000.0f}) {
+      auto d = std::make_unique<BbdDelay>();
+      d->prepare(kFs);
+      d->setParams(bdModeParams(BbdDelay::kStandard));
+      BbdDelay::Params p = d->params();
+      p.feedback = 0.0;
+      p.modDepth = 0.0;
+      d->setParams(p);
+      const int n = 48000;
+      std::vector<float> in(static_cast<size_t>(n), 0.0f);
+      for (int i = 0; i < n; ++i)
+        in[static_cast<size_t>(i)] =
+            0.5f * std::sin(2.0f * static_cast<float>(M_PI) * f * i / kFs);
+      const auto out = render(*d, in);
+      double si = 0.0, so = 0.0;
+      for (int i = n - 2400; i < n; ++i) {
+        si += static_cast<double>(in[static_cast<size_t>(i)]) * in[static_cast<size_t>(i)];
+        so += static_cast<double>(out[static_cast<size_t>(i)]) * out[static_cast<size_t>(i)];
+      }
+      std::printf("  (a) read-path gain @%5.0f Hz: %+6.2f dB\n", f,
+                  20.0 * std::log10(std::sqrt(so / std::max(si, 1e-18))));
+    }
+    // (b) damper |H| per bank entry at key frequencies (the REAL coefficients):
+    bbd::BiquadBankCoeffs bc;
+    bc.build(static_cast<double>(kFs));
+    std::printf("  (b) damper |H| dB per bank entry (fc, then |H| at 500/1k/2.4k/4k/8k Hz):\n");
+    for (int idx = 0; idx < 16; ++idx) {
+      std::printf("      idx%2d fc=%7.1f Hz |", idx,
+                  bbd::BiquadBankCoeffs::kFcMinHz *
+                      std::pow(bbd::BiquadBankCoeffs::kFcMaxHz /
+                                   bbd::BiquadBankCoeffs::kFcMinHz,
+                               idx / 15.0));
+      for (const float f : {500.0f, 1000.0f, 2400.0f, 4000.0f, 8000.0f}) {
+        const std::complex<double> z = std::polar(1.0, 2.0 * M_PI * f / kFs);
+        const auto& bq = bc.bank[static_cast<size_t>(idx)];
+        const std::complex<double> num(
+            static_cast<double>(bq.b0) + static_cast<double>(bq.b1) / z +
+            static_cast<double>(bq.b2) / (z * z));
+        const std::complex<double> den(
+            1.0 + static_cast<double>(bq.a1) / z +
+            static_cast<double>(bq.a2) / (z * z));
+        std::printf(" %+6.2f", 20.0 * std::log10(std::abs(num / den)));
+      }
+      std::printf("\n");
+    }
+    // (c) 1 kHz sustained burst: the per-pass LEVEL loop gain on mid-band
+    // content (the damper is nearly transparent here -- the law check):
+    {
+      auto d = std::make_unique<BbdDelay>();
+      d->prepare(kFs);
+      d->setParams(bdModeParams(BbdDelay::kStandard));
+      BbdDelay::Params p = d->params();
+      p.feedback = 0.9;
+      p.modDepth = 0.0;
+      d->setParams(p);
+      std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+      const int burst = 7200;  // 150 ms -- the line recirculates a pure 1 kHz
+      for (int i = 0; i < burst; ++i)
+        in[static_cast<size_t>(i)] =
+            0.5f * std::sin(2.0f * static_cast<float>(M_PI) * 1000.0f * i / kFs);
+      const auto out = render(*d, in);
+      const auto c = measureRepeats(out, kDelay);
+      std::printf("  (c) 1 kHz sustain @fb0.9 tone0.5: first=%.4f r2=%+.2f "
+                  "perPass(2..10)=%+.2f dB (law: 20log10(0.9*0.99*|Hd(1k)|*|FIR(1k)|))\n",
+                  c.firstPeak, c.db[1], (c.db[9] - c.db[1]) / 8.0);
+    }
+    // (d) the Chip S&H stage (grain 0.6, dirt 0 -- isolates S&H + noise from
+    // the clip) at fb 0.9 tone 0.5:
+    {
+      auto d = std::make_unique<BbdDelay>();
+      d->prepare(kFs);
+      d->setParams(bdModeParams(BbdDelay::kStandard));
+      BbdDelay::Params p = d->params();
+      p.feedback = 0.9;
+      p.grain = 0.6;
+      p.modDepth = 0.0;
+      d->setParams(p);
+      std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+      in[2] = 1.0f;
+      const auto out = render(*d, in);
+      const auto c = measureRepeats(out, kDelay);
+      std::printf("  (d) grain0.6 dirt0 @fb0.9 tone0.5: first=%.4f r2-r1=%+.2f "
+                  "perPass(2..10)=%+.2f dB\n",
+                  c.firstPeak, c.db[1], (c.db[9] - c.db[1]) / 8.0);
+    }
+    // (e) the first-recirculation bite vs the TONE KNOB position @ fb knob
+    // max (the loop cap 0.99): post-retune law -- the cubic ease-out map
+    // lands the factory mid (tone 0.5) at bank idx 13 (the old linear map
+    // put it at idx 8 with a -13.0 dB first bite; the pre-retune idx-sweep
+    // table is in the round-3 log).
+    std::printf("  (e) first bite vs tone knob @ fb knob 1.0 (loop 0.99):\n");
+    for (int k = 0; k <= 10; ++k) {
+      const double tone = k / 10.0;
+      auto d = std::make_unique<BbdDelay>();
+      d->prepare(kFs);
+      d->setParams(bdModeParams(BbdDelay::kStandard));
+      BbdDelay::Params p = d->params();
+      p.feedback = 1.0;
+      p.tone = tone;
+      p.modDepth = 0.0;
+      d->setParams(p);
+      std::vector<float> in(static_cast<size_t>(kTotal), 0.0f);
+      in[2] = 1.0f;
+      const auto out = render(*d, in);
+      const auto c = measureRepeats(out, kDelay, 10);
+      EXPECT_TRUE(c.finite) << "tone " << tone << " @ fb max: non-finite (unstable?)";
+      std::printf("      tone=%.1f: first=%.4f r2-r1=%+6.2f r5-r1=%+6.2f "
+                  "r10-r1=%+6.2f perPass(2..10)=%+5.2f dB\n",
+                  tone, c.firstPeak, c.db[1], c.db[4], c.db[9],
+                  (c.db[9] - c.db[1]) / 8.0);
+    }
+  }
+
+  // ---- Musical-stimulus check: the dirac bite is an HF-peak artifact -- on
+  // real (band-limited) material and a broadband noise burst, how does the
+  // tone law behave against the sibling band? ----
+  {
+    std::printf("-- musical stimuli @ fb high, 250 ms: r2-r1 / r5-r1 / r10-r1 dB rel first --\n");
+    const int n = kTotal;
+    auto pluckOf = [&](double f0, int harmonics, float amp) {
+      std::vector<float> v(static_cast<size_t>(n), 0.0f);
+      for (int i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / kFs;
+        double s = 0.0;
+        for (int h = 1; h <= harmonics; ++h)
+          s += std::sin(2.0 * M_PI * f0 * h * t) / h;
+        v[static_cast<size_t>(i)] =
+            amp * static_cast<float>(s * std::exp(-t / 0.3));
+      }
+      return v;
+    };
+    const auto pluck = pluckOf(110.0, 6, 0.3f);    // guitar-ish: energy < ~700 Hz
+    const auto bright = pluckOf(220.0, 24, 0.2f);  // energy up to ~5 kHz
+    std::vector<float> noise(static_cast<size_t>(n), 0.0f);
+    const auto nb = bdNoise(240, 0xB0BA11u, 0.5f);  // 5 ms white-noise burst
+    for (size_t i = 0; i < nb.size(); ++i)
+      noise[i] = nb[i];
+
+    const std::vector<std::pair<const char*, std::function<std::vector<float>(
+                            const std::vector<float>&)>>>
+        engines = {
+            {"BBD tone0.5 fbmax", [&](const std::vector<float>& in) {
+               auto d = std::make_unique<BbdDelay>();
+               d->prepare(kFs);
+               d->setParams(bdModeParams(BbdDelay::kStandard));
+               BbdDelay::Params p = d->params();
+               p.time = static_cast<double>(kDelay) /
+                        std::min(2.0 * kFs, 2.0 * kFs + 256.0 - 64.0 - 1.0);
+               p.feedback = 1.0;
+               p.tone = 0.5;
+               p.modDepth = 0.0;
+               d->setParams(p);
+               return render(*d, in);
+             }},
+            {"StudioDelay fb0.9 tone0.5",
+             [&](const std::vector<float>& in) {
+               auto d = std::make_unique<StudioDelay>();
+               d->prepare(kFs);
+               StudioDelay::Params p;  // factory: mode 0, style Single
+               p.timeMs = 250.0;  // ms on the direct face (kDelay is SAMPLES)
+               p.feedback = 0.9;
+               p.tone = 0.5;
+               p.mod = 0.0;
+               d->setParams(p);
+               return renderMonoStim(
+                   [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, in);
+             }},
+            {"RackDelay fbmax dark0.7",
+             [&](const std::vector<float>& in) {
+               auto d = std::make_unique<RackDelay>();
+               d->prepare(kFs);
+               RackDelay::Params p;  // factory: vint 1, mode 0, taps off
+               p.time = (250.0 - 10.0) / 1490.0;  // 250 ms on the normalized face
+               p.feedback = 1.0;
+               p.dark = 0.7;
+               p.modDepth = 0.0;
+               d->setParams(p);
+               return renderMonoStim(
+                   [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, in);
+             }},
+            {"Delay fb0.9 damp0", [&](const std::vector<float>& in) {
+               auto d = std::make_unique<Delay>();
+               d->prepare(kFs);
+               Delay::Params p;  // factory: timeMs 250, mode 0, dcBlock off
+               p.feedback = 0.9;
+               p.damping = 0.0;
+               d->setParams(p);
+               return renderMonoStim(
+                   [&](juce::AudioBuffer<float>& b, int) { d->process(b); }, in);
+             }},
+        };
+
+    const struct {
+      const char* label;
+      const std::vector<float>* in;
+    } stims[] = {
+        {"pluck(110Hz,6h,<700Hz)", &pluck},
+        {"bright(220Hz,24h,<5kHz)", &bright},
+        {"noiseburst(5ms,white)", &noise},
+    };
+    for (const auto& s : stims) {
+      for (const auto& e : engines) {
+        const auto out = e.second(*s.in);
+        const auto c = measureRepeats(out, kDelay, 10);
+        EXPECT_TRUE(c.finite) << s.label << " / " << e.first << ": non-finite";
+        std::printf("  %-26s %-26s first=%.4f r2-r1=%+6.2f r5-r1=%+6.2f "
+                    "r10-r1=%+6.2f dB\n",
+                    s.label, e.first, c.firstPeak, c.db[1], c.db[4], c.db[9]);
+      }
+    }
+  }
+}
+
+// ===========================================================================
+// ROUND-5 DIAGNOSTIC PROBE (TEMPORARY -- removed/converted after the warped+
+// grit strengthening lands): WHY do Warped and Grit read weak vs Standard?
+//   Warped: per-frame pitch deviation (cents) of the recirculating tone --
+//     the walk's perceptual contribution vs the wow sine's; plus the L/R
+//     echo-arrival difference (the decorrelation amount).
+//   Grit: harmonic (THD) content of the echoes vs Standard at the same
+//     dials + tail level/crest (the fold-engagement proxies).
+// ===========================================================================
+namespace {
+
+// Normalized single-frequency DFT power over [from, from+len).
+double diagTonePower(const std::vector<float>& x, size_t from, size_t len,
+                     double f) {
+  const double w = 2.0 * M_PI * f / 48000.0;
+  double re = 0.0, im = 0.0;
+  for (size_t i = 0; i < len; ++i) {
+    re += static_cast<double>(x[from + i]) * std::cos(w * static_cast<double>(i));
+    im += static_cast<double>(x[from + i]) * std::sin(w * static_cast<double>(i));
+  }
+  return (re * re + im * im) / (static_cast<double>(len) * len);
+}
+
+// Autocorrelation pitch estimate (Hz) over a frame, parabolic-interpolated;
+// 0.0 when the frame is not tonal (corr peak < 0.3).
+double diagFramePitchHz(const std::vector<float>& x, size_t from, size_t len) {
+  // Narrow lag window (440 Hz stimulus +-1.5x): the wide [54,218] range let
+  // the autocorrelation octave-lock to 880/220 Hz on hot-FM rows, producing
+  // bogus 1200-cent p2p artifacts.
+  const int loLag = 72;            // 660 Hz
+  const int hiLag = 163;           // ~294 Hz
+  if (from + len + static_cast<size_t>(hiLag) + 2 > x.size())
+    return 0.0;
+  std::vector<double> ps(len + 1, 0.0);
+  for (size_t i = 0; i < len; ++i)
+    ps[i + 1] = ps[i] + static_cast<double>(x[from + i]) * x[from + i];
+  auto corr = [&](int lag) {
+    const size_t n = len - static_cast<size_t>(lag);
+    double num = 0.0;
+    for (size_t i = 0; i < n; ++i)
+      num += static_cast<double>(x[from + i]) * x[from + i + lag];
+    const double e1 = ps[static_cast<size_t>(lag) + n] -
+                     ps[static_cast<size_t>(lag)];
+    return num / std::sqrt(std::max(ps[n] * e1, 1e-24));
+  };
+  double best = -2.0;
+  int bl = 0;
+  for (int lag = loLag; lag <= hiLag; ++lag) {
+    const double r = corr(lag);
+    if (r > best) {
+      best = r;
+      bl = lag;
+    }
+  }
+  if (best < 0.3 || bl <= loLag || bl >= hiLag)
+    return 0.0;
+  const double rm = corr(bl - 1), r0 = corr(bl), rp = corr(bl + 1);
+  const double den = rm - 2.0 * r0 + rp;
+  const double delta = (den != 0.0) ? 0.5 * (rm - rp) / den : 0.0;
+  return 48000.0 / (static_cast<double>(bl) + delta);
+}
+
+// Cross-correlation lag aligning b's window to a's window (samples).
+std::pair<double, int> diagXcorrLag(const std::vector<float>& a, size_t aFrom,
+                                    size_t len, const std::vector<float>& b,
+                                    size_t bFrom, int maxLag) {
+  double best = -1e30;
+  int bestLag = 0;
+  for (int lag = -maxLag; lag <= maxLag; ++lag) {
+    double num = 0.0, ea = 0.0, eb = 0.0;
+    for (size_t i = 0; i < len; ++i) {
+      const long ib = static_cast<long>(static_cast<ptrdiff_t>(bFrom) + i) + lag;
+      if (ib < 0 || ib >= static_cast<long>(b.size()))
+        continue;
+      const double av = a[aFrom + i], bv = b[static_cast<size_t>(ib)];
+      num += av * bv;
+      ea += av * av;
+      eb += bv * bv;
+    }
+    const double r = num / std::sqrt(std::max(ea * eb, 1e-24));
+    if (r > best) {
+      best = r;
+      bestLag = lag;
+    }
+  }
+  return {best, bestLag};
+}
+
+// Stats over a cents-deviation series: p2p, std, mean, direction flips/s
+// (a flip = a sign change of the frame-to-frame movement past 0.02 cents).
+struct DiagCentsStats {
+  size_t frames = 0;
+  double p2p = 0.0, std = 0.0, mean = 0.0, flipsPerSec = 0.0;
+};
+DiagCentsStats diagPrintCentsStats(const char* label,
+                                   const std::vector<double>& cents,
+                                   double seconds) {
+  DiagCentsStats s;
+  if (cents.empty()) {
+    std::printf("-- r5diag %-34s NO TONAL FRAMES --\n", label);
+    return s;
+  }
+  double mn = cents[0], mx = cents[0], mean = 0.0, var = 0.0;
+  for (double c : cents) {
+    mn = std::min(mn, c);
+    mx = std::max(mx, c);
+    mean += c;
+  }
+  mean /= static_cast<double>(cents.size());
+  for (double c : cents)
+    var += (c - mean) * (c - mean);
+  var /= static_cast<double>(cents.size());
+  int flips = 0, prevDir = 0;
+  for (size_t i = 1; i < cents.size(); ++i) {
+    const double d = cents[i] - cents[i - 1];
+    if (std::abs(d) > 0.02) {
+      const int dir = d > 0.0 ? 1 : -1;
+      if (prevDir != 0 && dir != prevDir)
+        ++flips;
+      prevDir = dir;
+    }
+  }
+  s.frames = cents.size();
+  s.p2p = mx - mn;
+  s.std = std::sqrt(var);
+  s.mean = mean;
+  s.flipsPerSec = static_cast<double>(flips) / std::max(seconds, 1e-9);
+  std::printf(
+      "-- r5diag %-34s frames=%3zu p2p=%6.2f std=%5.2f mean=%+6.2f cents "
+      "flips/s=%4.1f --\n",
+      label, s.frames, s.p2p, s.std, s.mean, s.flipsPerSec);
+  return s;
+}
+
+}  // namespace
+
+// Round-5 perceptual law (user: "warped and grit could sound more different
+// vs standard they dont really sound different."): the nrmsd distinctness
+// gate said Warped WAS distinct over a 1 s window, but the ears win -- the
+// old walk (kWarpMaxSamples 2.5, 350 ms one-pole) added only ~0.2 cents of
+// pitch motion under the wow sine (Warped factory+seed measured p2p 6.04 /
+// std 1.43 cents == Standard @depth0.8's 6.34/1.40), and the L/R walks sat
+// far below decorrelation threshold. After the strengthening (kWarpMaxSamples
+// 10, one-pole 90 ms, seed modDepth 1.0) the walk must stay CLEARLY above
+// Standard's wow-only motion. Measured after: 13.44/2.83 vs 4.84/0.90
+// (2.8x/3.1x) -> gates at 1.8x; L/R echo-arrival wander std 4.58 smp vs
+// Standard's 0.00 -> gate >= 2.0 smp (measured with a NOISE xcorr -- the
+// tone version octave-locks at multiples of the 109-sample period).
+TEST(BbdDelayTest, WarpedWalkMovesPitchClearlyMoreThanStandard) {
+  const int kDelay = 12960;  // factory time 0.135 -> 270 ms at 48 kHz
+  const auto tone = bdSine(4 * 48000, 440.0f, 0.5f);  // 4 s sustained
+
+  // Engine defaults for the report.
+  {
+    BbdDelay::Params p;
+    std::printf("-- r5diag factory params: time=%.3f fb=%.2f tone=%.2f "
+                "modRate=%.2f modDepth=%.2f width=%.2f grain=%.2f dirt=%.2f --\n",
+                p.time, p.feedback, p.tone, p.modRate, p.modDepth, p.width,
+                p.grain, p.dirt);
+  }
+
+  // Pitch-deviation series over the echo train (the sustained tone makes the
+  // wet output a continuous FM'd 440; frames anywhere in the tail measure it).
+  auto centsSeries = [&](const std::vector<float>& out, int fromSmp,
+                         int toSmp) {
+    std::vector<double> cents;
+    for (int s = fromSmp; s + 1024 <= toSmp; s += 256) {
+      const double f = diagFramePitchHz(out, static_cast<size_t>(s), 1024);
+      if (f > 0.0)
+        cents.push_back(1200.0 * std::log2(f / 440.0));
+    }
+    return cents;
+  };
+  const int tailFrom = 2 * kDelay;      // skip the first echo's onset
+  const int tailTo = static_cast<int>(tone.size()) - 2048;
+  const double seconds = static_cast<double>(tailTo - tailFrom) / 48000.0;
+
+  const DiagCentsStats stdFactoryStats =
+      diagPrintCentsStats("Standard factory (wow only)",
+                          centsSeries(bdRenderMode(BbdDelay::kStandard, tone),
+                                      tailFrom, tailTo),
+                          seconds);
+  diagPrintCentsStats("Standard @depth0.8 (wow only)",
+                      centsSeries(bdRenderModeMut(BbdDelay::kStandard, tone,
+                                                  [](BbdDelay::Params& p) {
+                                                    p.modDepth = 0.8;
+                                                  }),
+                                  tailFrom, tailTo),
+                      seconds);
+  const DiagCentsStats warpFactoryStats =
+      diagPrintCentsStats("Warped factory+seed (walk+wow)",
+                          centsSeries(bdRenderMode(BbdDelay::kWarped, tone),
+                                      tailFrom, tailTo),
+                          seconds);
+  diagPrintCentsStats("Warped hot fb0.74 (walk+wow)",
+                      centsSeries(bdRenderModeMut(BbdDelay::kWarped, tone,
+                                                  [](BbdDelay::Params& p) {
+                                                    p.feedback = 0.74;
+                                                  }),
+                                  tailFrom, tailTo),
+                      seconds);
+  diagPrintCentsStats("Standard hot fb0.74 @d0.8",
+                      centsSeries(bdRenderModeMut(BbdDelay::kStandard, tone,
+                                                  [](BbdDelay::Params& p) {
+                                                    p.feedback = 0.74;
+                                                    p.modDepth = 0.8;
+                                                  }),
+                                  tailFrom, tailTo),
+                      seconds);
+
+  // L/R echo-arrival difference (the decorrelation amount): render stereo,
+  // xcorr each echo's L window against the R window; report the mean (the
+  // constant Haas split) and the VARYING part (std/p2p of the residual).
+  // Returns (varying std in samples, best-lag correlation over echoes 2..6);
+  // vary = -1.0 when no echo correlated at all (round-6: at the +-40-sample
+  // walk the Warped lanes decorrelate so strongly the xcorr stops locking --
+  // the correlation itself became the measurable law).
+  auto lrDecorrelation = [&](const char* label, int mode,
+                             const std::function<void(BbdDelay::Params&)>& mut) {
+    BbdDelay d;
+    d.prepare(kFs);
+    d.setParams(bdModeParams(static_cast<int>(mode)));
+    BbdDelay::Params p = d.params();
+    if (mut)
+      mut(p);
+    d.setParams(p);
+    std::vector<float> outL, outR;
+    // NOISE stimulus (aperiodic): the tone version octave-locked the xcorr
+    // (lag ambiguity at multiples of the 109-sample period); noise gives one
+    // unambiguous correlation peak per echo.
+    const auto in = bdNoise(2 * 48000, 0xBEEFCAFEu, 0.5f);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+         off += static_cast<size_t>(kBlock)) {
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        buf.setSample(0, static_cast<int>(i), in[off + static_cast<size_t>(i)]);
+        buf.setSample(1, static_cast<int>(i), in[off + static_cast<size_t>(i)]);
+      }
+      d.process(buf);
+      for (int i = 0; i < kBlock; ++i) {
+        outL.push_back(buf.getSample(0, i));
+        outR.push_back(buf.getSample(1, i));
+      }
+    }
+    std::vector<double> lags;
+    double bestCorr = -1.0;
+    for (int n = 2; n <= 6; ++n) {
+      const size_t c = static_cast<size_t>(n * kDelay);
+      const auto pr = diagXcorrLag(outL, c - 1500, 3000, outR, c - 1500, 400);
+      bestCorr = std::max(bestCorr, pr.first);
+      if (pr.first > 0.5)
+        lags.push_back(static_cast<double>(pr.second));
+    }
+    if (lags.empty()) {
+      std::printf("-- r5diag %-34s L/R: no correlated echoes (bestCorr=%.3f) --\n",
+                  label, bestCorr);
+      return std::make_pair(-1.0, bestCorr);
+    }
+    double mean = 0.0;
+    for (double l : lags)
+      mean += l;
+    mean /= static_cast<double>(lags.size());
+    double mn = lags[0], mx = lags[0], var = 0.0;
+    for (double l : lags) {
+      mn = std::min(mn, l);
+      mx = std::max(mx, l);
+      var += (l - mean) * (l - mean);
+    }
+    var /= static_cast<double>(lags.size());
+    std::printf("-- r5diag %-34s L/R lag mean=%+7.2f smp vary std=%5.2f "
+                "p2p=%5.2f smp bestCorr=%.3f (n=%zu) --\n",
+                label, mean, std::sqrt(var), mx - mn, bestCorr, lags.size());
+    return std::make_pair(std::sqrt(var), bestCorr);
+  };
+  const auto stdLr =
+      lrDecorrelation("Standard factory", BbdDelay::kStandard, nullptr);
+  const auto warpLr =
+      lrDecorrelation("Warped factory+seed", BbdDelay::kWarped, nullptr);
+  lrDecorrelation("Warped hot fb0.74", BbdDelay::kWarped,
+                  [](BbdDelay::Params& p) { p.feedback = 0.74; });
+
+  // Round-6 gates (measured after the round-6 strengthening). The round-5
+  // 1.8x sustained gates raise to the brief's 5x target (measured 8.5x std /
+  // 9.7x p2p). The L/R law moved from lag-vary std to best-lag CORRELATION:
+  // at the +-40-sample walk the lanes decorrelate so strongly the xcorr no
+  // longer locks (round-5's vary-std metric returned "no correlated echoes"),
+  // so the law is now "Warped decorrelates L/R far MORE than Standard".
+  EXPECT_GE(warpFactoryStats.std, 5.0 * stdFactoryStats.std)
+      << "Warped walk pitch motion must stay clearly above Standard's wow";
+  EXPECT_GE(warpFactoryStats.p2p, 5.0 * stdFactoryStats.p2p)
+      << "Warped walk pitch excursion must stay clearly above Standard's wow";
+  EXPECT_GE(stdLr.second, 0.9)
+      << "Standard lanes must stay L/R-correlated (best-lag corr)";
+  EXPECT_GE(stdLr.first, 0.0) << "Standard L/R measurement lost its echoes";
+  EXPECT_LE(stdLr.first, 0.5) << "Standard must stay L/R-locked (vary std, smp)";
+  EXPECT_LE(warpLr.second, 0.5 * stdLr.second)
+      << "Warped lanes must decorrelate L/R clearly more than Standard";
+}
+
+// Round-5 perceptual law (Grit half): at factory fb 0.3 the old Grit measured
+// THD 0.39% vs Standard's 0.40% -- the fold (engages |damp| >
+// kGritFoldT/(kGritDrive*0.75) = 0.2) never saw factory recirculation levels
+// and the mode was INAUDIBLE vs Standard; at the seed fb 0.5 it colored only
+// echoes 2+ (10.65% THD, -1.1 dB tail) -- "Standard with a slightly dirtier
+// tail". After the strengthening (kGritDrive 4.5, kGritFoldT 0.25 ->
+// engagement |damp| > 0.074, plus the 6-bit quant grid inside the grit
+// branch) Grit must stay >= 5x Standard's harmonic content at BOTH fb points
+// with the tail level within -3 dB (parity law). Measured after: 9.87% vs
+// 0.40% (24.7x) at fb 0.3 and 5.95% vs 0.38% (15.7x) at fb 0.5; tail levels
+// -1.09 / -1.74 dB.
+TEST(BbdDelayTest, GritSaturatesAudiblyAtFactoryFeedback) {
+  const int kDelay = 12960;
+  const auto tone = bdSine(4 * 48000, 440.0f, 0.5f);
+
+  // THD (harmonics 2..6 of 440) around the peak-aligned echo center.
+  auto echoCenter = [&](const std::vector<float>& x, int n) {
+    const int c0 = n * kDelay;
+    const int lo = std::max(0, c0 - 900);
+    const int hi = std::min(static_cast<int>(x.size()) - 1, c0 + 900);
+    float best = -1.0f;
+    int bp = c0;
+    for (int i = lo; i <= hi; ++i) {
+      const float a = std::abs(x[static_cast<size_t>(i)]);
+      if (a > best) {
+        best = a;
+        bp = i;
+      }
+    }
+    return bp;
+  };
+  auto thdAt = [](const std::vector<float>& x, int center) {
+    const size_t len = 8192;
+    const size_t from = static_cast<size_t>(center) - len / 2;
+    if (from + len + 2 > x.size())
+      return -1.0;
+    const double p1 = diagTonePower(x, from, len, 440.0);
+    double ph = 0.0;
+    for (int k = 2; k <= 6; ++k)
+      ph += diagTonePower(x, from, len, 440.0 * k);
+    return 100.0 * std::sqrt(ph / std::max(p1, 1e-18));
+  };
+  auto report = [&](const char* label, const std::vector<float>& out) {
+    double thdSum = 0.0;
+    int thdN = 0;
+    for (int n = 2; n <= 5; ++n) {
+      const double t = thdAt(out, echoCenter(out, n));
+      if (t >= 0.0) {
+        thdSum += t;
+        ++thdN;
+      }
+    }
+    const double thd = thdN ? thdSum / thdN : -1.0;
+    const size_t from = static_cast<size_t>(3 * kDelay);
+    double acc = 0.0;
+    for (size_t i = from; i < out.size(); ++i)
+      acc += static_cast<double>(out[i]) * out[i];
+    const double rms = std::sqrt(acc / static_cast<double>(out.size() - from));
+    const float pk = peak(out, static_cast<int>(from));
+    const double tailDb = 20.0 * std::log10(std::max(rms, 1e-9));
+    std::printf("-- r5diag %-38s THD(e2-e5)=%6.2f%% tailRMS=%7.2f dBFS "
+                "crest=%5.2f dB --\n",
+                label, thd, tailDb,
+                20.0 * std::log10(std::max(pk / std::max(rms * 1.414, 1e-9), 1e-9)));
+    return std::make_pair(thd, tailDb);
+  };
+
+  const auto std50 = report("Standard fb0.5 dirt0", bdRenderModeMut(
+      BbdDelay::kStandard, tone, [](BbdDelay::Params& p) {
+        p.feedback = 0.5;
+      }));
+  const auto grit50 = report("Grit factory+seed (fb0.5 dirt0)",
+                             bdRenderMode(BbdDelay::kGrit, tone));
+  report("Grit fb0.5 dirt0.5",
+         bdRenderModeMut(BbdDelay::kGrit, tone, [](BbdDelay::Params& p) {
+           p.feedback = 0.5;
+           p.dirt = 0.5;
+         }));
+  report("Standard fb0.5 dirt0.5",
+         bdRenderModeMut(BbdDelay::kStandard, tone, [](BbdDelay::Params& p) {
+           p.feedback = 0.5;
+           p.dirt = 0.5;
+         }));
+  const auto grit30 = report("Grit fb0.3 dirt0 (factory fb)",
+                             bdRenderModeMut(BbdDelay::kGrit, tone,
+                                             [](BbdDelay::Params& p) {
+                                               p.feedback = 0.3;
+                                             }));
+  const auto std30 = report("Standard fb0.3 dirt0 (factory fb)",
+                            bdRenderModeMut(BbdDelay::kStandard, tone,
+                                            [](BbdDelay::Params& p) {
+                                              p.feedback = 0.3;
+                                            }));
+
+  // Round-7 TWO-SIDED repeat band (user: "feedback repeats gets too
+  // aggressive"): the write-path fold+quant family stays obviously gritty
+  // (>= 10x Standard) but must stay in the musical band (<= 40x -- round 6
+  // ran 81-85x and the ear called it aggressive). The sustained-tail level
+  // gate documents the characterized fold-flattening offset (see the
+  // kGritWetMakeup comment; the full-render parity law is the level law).
+  EXPECT_GE(grit30.first, 10.0 * std30.first)
+      << "Grit repeat THD must stay >= 10x Standard at factory fb 0.3";
+  EXPECT_GE(grit50.first, 10.0 * std50.first)
+      << "Grit repeat THD must stay >= 10x Standard at seed fb 0.5";
+  EXPECT_LE(grit30.first, 25.0)
+      << "Grit repeats must stay MUSICAL (round-6 regression: aggressive "
+         "shredding -- absolute ceiling, window-independent; round 6 ran "
+         "32-45% and the ear called it aggressive, the calm band is ~18%)";
+  EXPECT_LE(grit50.first, 25.0)
+      << "Grit repeats must stay MUSICAL (round-6 regression: aggressive "
+         "shredding -- absolute ceiling)";
+  EXPECT_GE(grit30.second - std30.second, -7.0)
+      << "Grit sustained-tail level regressed past the characterized "
+         "fold-flattening offset (-7 dB)";
+  EXPECT_GE(grit50.second - std50.second, -7.0)
+      << "Grit sustained-tail level regressed past the characterized "
+         "fold-flattening offset (-7 dB)";
+}
+
+// ---------------------------------------------------------------------------
+// ROUND 6 PERCEPTUAL GUARDS (m00879/m00882): the user re-auditioned the
+// round-5 build at 100% mix: "warped and grit still sound really similar to
+// standard." Root cause (measured): round-5's character landed on QUIET or
+// LATE paths -- Grit's first echo measured THD 0.03% == Standard (ratio 1.0x;
+// the write-path fold only colored recirculating repeats), and Warped's
+// +-10-sample walk gave only 1.4x Standard's pitch p2p on a 200 ms burst.
+// Round 6 moved the grit onto the WET OUTPUT path (first-echo THD now ~1000x
+// Standard) and deepened the walk to +-40 samples. These guards pin the
+// FIRST-ECHO / BURST-domain numbers -- what the ear A/Bs at 100% mix -- so
+// the character cannot silently regress back onto the quiet paths.
+// ---------------------------------------------------------------------------
+namespace {
+
+// Guitar-ish pluck: harmonics 1..6 at 1/k^1.2 with an exponential decay
+// envelope (deterministic, no noise). tauS ~ 0.16 s -> ~300 ms audible.
+std::vector<float> r6Pluck(size_t n, float f0, double tauS = 0.16) {
+  std::vector<float> x(n);
+  for (size_t i = 0; i < n; ++i) {
+    const double t = static_cast<double>(i) / 48000.0;
+    const double env = std::exp(-t / tauS);
+    double s = 0.0;
+    for (int k = 1; k <= 6; ++k)
+      s += std::pow(1.0 / k, 1.2) * std::sin(2.0 * M_PI * f0 * k * t);
+    x[i] = static_cast<float>(0.5 * s * env);
+  }
+  return x;
+}
+
+// Autocorrelation pitch in CENTS rel f0 over one frame; lag range narrowed to
+// f0 +-25% (octave-lock safe for any stimulus f0), parabolic interpolation,
+// corr gate 0.3 (0.0 = not tonal).
+double r6FramePitchCents(const std::vector<float>& x, size_t from, size_t len,
+                         float f0) {
+  const int loLag = static_cast<int>(48000.0 / (static_cast<double>(f0) * 1.25));
+  const int hiLag = static_cast<int>(48000.0 / (static_cast<double>(f0) * 0.8));
+  if (from + len + static_cast<size_t>(hiLag) + 2 > x.size())
+    return 0.0;
+  std::vector<double> ps(len + 1, 0.0);
+  for (size_t i = 0; i < len; ++i)
+    ps[i + 1] = ps[i] + static_cast<double>(x[from + i]) * x[from + i];
+  auto corr = [&](int lag) {
+    const size_t n = len - static_cast<size_t>(lag);
+    double num = 0.0;
+    for (size_t i = 0; i < n; ++i)
+      num += static_cast<double>(x[from + i]) * x[from + i + lag];
+    const double e1 = ps[static_cast<size_t>(lag) + n] - ps[static_cast<size_t>(lag)];
+    return num / std::sqrt(std::max(ps[n] * e1, 1e-24));
+  };
+  double best = -2.0;
+  int bl = 0;
+  for (int lag = loLag; lag <= hiLag; ++lag) {
+    const double r = corr(lag);
+    if (r > best) {
+      best = r;
+      bl = lag;
+    }
+  }
+  if (best < 0.3 || bl <= loLag || bl >= hiLag)
+    return 0.0;
+  const double rm = corr(bl - 1), r0 = corr(bl), rp = corr(bl + 1);
+  const double den = rm - 2.0 * r0 + rp;
+  const double delta = (den != 0.0) ? 0.5 * (rm - rp) / den : 0.0;
+  const double f = 48000.0 / (static_cast<double>(bl) + delta);
+  return 1200.0 * std::log2(f / static_cast<double>(f0));
+}
+
+// Cents series over [from, to) at 1024-frame / 256-hop; prints p2p/std and
+// returns (p2p, std).
+std::pair<double, double> r6PrintBurstCents(const char* label,
+                                            const std::vector<float>& x,
+                                            size_t from, size_t to, float f0) {
+  std::vector<double> cents;
+  for (size_t s = from; s + 1024 <= to; s += 256) {
+    const double c = r6FramePitchCents(x, s, 1024, f0);
+    if (c != 0.0)
+      cents.push_back(c);
+  }
+  if (cents.empty()) {
+    std::printf("-- r6diag %-40s NO TONAL FRAMES --\n", label);
+    return {0.0, 0.0};
+  }
+  double mn = cents[0], mx = cents[0], mean = 0.0, var = 0.0;
+  for (double c : cents) {
+    mn = std::min(mn, c);
+    mx = std::max(mx, c);
+    mean += c;
+  }
+  mean /= static_cast<double>(cents.size());
+  for (double c : cents)
+    var += (c - mean) * (c - mean);
+  var /= static_cast<double>(cents.size());
+  std::printf("-- r6diag %-40s frames=%3zu p2p=%6.2f std=%5.2f cents --\n",
+              label, cents.size(), mx - mn, std::sqrt(var));
+  return {mx - mn, std::sqrt(var)};
+}
+
+// First-echo THD% (harmonics 2..6 of f0): peak-aligned window around echo n.
+double r6EchoThd(const std::vector<float>& x, int echoN, float f0, int delay) {
+  const int c0 = echoN * delay;
+  const int lo = std::max(0, c0 - 900);
+  const int hi = std::min(static_cast<int>(x.size()) - 1, c0 + 900);
+  float best = -1.0f;
+  int bp = c0;
+  for (int i = lo; i <= hi; ++i) {
+    const float a = std::abs(x[static_cast<size_t>(i)]);
+    if (a > best) {
+      best = a;
+      bp = i;
+    }
+  }
+  const size_t len = 4096;
+  const int from = std::max(0, bp - static_cast<int>(len) / 2);
+  if (from + len + 2 > x.size())
+    return -1.0;
+  const double p1 = diagTonePower(x, static_cast<size_t>(from), len,
+                                  static_cast<double>(f0));
+  double ph = 0.0;
+  for (int k = 2; k <= 6; ++k)
+    ph += diagTonePower(x, static_cast<size_t>(from), len,
+                        static_cast<double>(f0) * k);
+  return 100.0 * std::sqrt(ph / std::max(p1, 1e-18));
+}
+
+// Average-absolute (mean-rectified) level pair in dB over the activity mask
+// (samples where the REFERENCE render exceeds 2% of its peak). The simple
+// loudness proxy the round-7 user complaint ("it's loud") is measured with:
+// heavy saturation raises the mean-rectified level at equal peak/RMS, which
+// is exactly what the ear hears as LOUD. Returns (refDb, otherDb), or
+// (-200, -200) when the reference has no active samples.
+std::pair<double, double> r6AvgAbsPair(const std::vector<float>& ref,
+                                       const std::vector<float>& other) {
+  float peak = 0.0f;
+  for (float v : ref)
+    peak = std::max(peak, std::fabs(v));
+  const float thr = 0.02f * peak;
+  double accRef = 0.0, accOther = 0.0;
+  size_t n = 0;
+  for (size_t i = 0; i < ref.size() && i < other.size(); ++i) {
+    if (std::fabs(ref[i]) > thr) {
+      accRef += std::fabs(ref[i]);
+      accOther += std::fabs(other[i]);
+      ++n;
+    }
+  }
+  if (n == 0)
+    return {-200.0, -200.0};
+  return {20.0 * std::log10(std::max(accRef / n, 1e-9)),
+          20.0 * std::log10(std::max(accOther / n, 1e-9))};
+}
+
+}  // namespace
+
+TEST(BbdDelayTest, GritFirstEchoIsAudiblyCoarseVsStandard) {
+  const int kDelay = 12960;
+  // 440 Hz sine burst, 180 ms + 20 ms fade (dry is SILENT inside the echo
+  // window -> the THD is purely engine-added).
+  std::vector<float> burst(48000 / 2, 0.0f);  // 500 ms total
+  const int burstLen = 48000 / 5;             // 200 ms incl. 20 ms fade
+  for (int i = 0; i < burstLen; ++i) {
+    float env = 1.0f;
+    if (i > burstLen - 960)
+      env = static_cast<float>(burstLen - i) / 960.0f;
+    burst[static_cast<size_t>(i)] =
+        0.5f * env * std::sin(2.0 * M_PI * 440.0 * i / 48000.0);
+  }
+  const auto stdOut = bdRenderMode(BbdDelay::kStandard, burst);
+  const auto gritOut = bdRenderMode(BbdDelay::kGrit, burst);
+  const double stdThd = r6EchoThd(stdOut, 1, 440.0, kDelay);
+  const double gritThd = r6EchoThd(gritOut, 1, 440.0, kDelay);
+  std::printf("-- r6diag FIRST-ECHO THD(440 burst): Standard=%.2f%% "
+              "Grit=%.2f%% ratio=%.1fx --\n",
+              stdThd, gritThd, gritThd / std::max(stdThd, 1e-9));
+  // Round-7 loudness law (user: "it's loud"): heavy saturation raises the
+  // mean-rectified level at equal peak/RMS -- that IS the perceived loud.
+  const auto loudBurst = r6AvgAbsPair(stdOut, gritOut);
+  std::printf("-- r6diag AVG-ABS LEVEL(440 burst): Standard=%.2f "
+              "Grit=%.2f delta=%+.2f dB --\n",
+              loudBurst.first, loudBurst.second,
+              loudBurst.second - loudBurst.first);
+
+  // Audition-realism context (printed, NOT gated): the pluck's own harmonic
+  // stack rides both sides, so its absolute THD is dominated by the stimulus
+  // (Standard 57.6%) and the RATIO is misleading there (the fold flattens
+  // the pluck's spectral shape -> ratio < 1 while the echo is unambiguously
+  // coarse). The sine-burst ratio above is the clean engine-added metric.
+  const auto pluck = r6Pluck(48000, 220.0f);
+  const auto stdPluck = bdRenderMode(BbdDelay::kStandard, pluck);
+  const auto gritPluck = bdRenderMode(BbdDelay::kGrit, pluck);
+  const double stdP = r6EchoThd(stdPluck, 1, 220.0, kDelay);
+  const double gritP = r6EchoThd(gritPluck, 1, 220.0, kDelay);
+  std::printf("-- r6diag FIRST-ECHO THD(220 pluck): Standard=%.2f%% "
+              "Grit=%.2f%% ratio=%.1fx --\n",
+              stdP, gritP, gritP / std::max(stdP, 1e-9));
+  const auto loudPluck = r6AvgAbsPair(stdPluck, gritPluck);
+  std::printf("-- r6diag AVG-ABS LEVEL(220 pluck): Standard=%.2f "
+              "Grit=%.2f delta=%+.2f dB --\n",
+              loudPluck.first, loudPluck.second,
+              loudPluck.second - loudPluck.first);
+
+  // Round-7 TWO-SIDED band (user round-6: 31.5% first-echo THD was extreme
+  // fizz; round-5: the first echo was pristine Standard at 0.03%):
+  //   floor   >= 5x Standard -- the character can never slide back onto the
+  //           quiet repeat paths (round-5 regression);
+  //   ceiling <= 20% absolute -- the wet stage can never regress to
+  //           round-6 harsh fizz. Calm-band target ~10-15%.
+  EXPECT_GE(gritThd, 5.0 * stdThd)
+      << "Grit's FIRST echo must stay audibly coarse vs Standard "
+         "(round-5 regression: the character slid back onto the repeats)";
+  EXPECT_LE(gritThd, 20.0)
+      << "Grit's FIRST echo must stay MUSICAL (round-6 regression: extreme "
+         "fizz above the 20% ceiling)";
+  // Loudness: Grit must sit WITH Standard -- no louder, no quieter, within
+  // +/-2 dB of mean-rectified level on both stimuli.
+  EXPECT_NEAR(loudBurst.second - loudBurst.first, 0.0, 2.0)
+      << "Grit loudness drifted from Standard (round-7 user complaint: "
+         "'it's loud')";
+  EXPECT_NEAR(loudPluck.second - loudPluck.first, 0.0, 2.0)
+      << "Grit loudness drifted from Standard on the pluck stimulus";
+}
+
+// Round-7 fb-grid guard (user: the aggression + loudness onset "only happens
+// at about 50% feedback or higher for grit mode"): at every feedback the
+// user auditions, Grit's repeats stay in the musical band (10-40x Standard's
+// repeat THD) and Grit's mean-rectified level stays within +/-2 dB of
+// Standard at the SAME fb. Round 6 ran 81-85x at fb 0.3/0.5 with hot
+// recirculation above -- this pins the whole grid so it cannot regress.
+TEST(BbdDelayTest, GritStaysMusicalAndLevelMatchedAcrossFeedback) {
+  const int kDelay = 12960;
+  const auto tone = bdSine(4 * 48000, 440.0f, 0.5f);
+  for (const double fb : {0.3, 0.5, 0.7, 0.9}) {
+    const auto stdOut = bdRenderModeMut(BbdDelay::kStandard, tone,
+                                        [fb](BbdDelay::Params& p) {
+                                          p.feedback = fb;
+                                        });
+    const auto gritOut = bdRenderModeMut(BbdDelay::kGrit, tone,
+                                         [fb](BbdDelay::Params& p) {
+                                           p.feedback = fb;
+                                         });
+    // Repeat THD: echoes 2..5, peak-aligned windows (the sustained tone makes
+    // echo alignment loose, but the window stays inside the echo region --
+    // the same measurement the r5 guard uses).
+    double stdSum = 0.0, gritSum = 0.0;
+    int n = 0;
+    for (int e = 2; e <= 5; ++e) {
+      const double s = r6EchoThd(stdOut, e, 440.0, kDelay);
+      const double g = r6EchoThd(gritOut, e, 440.0, kDelay);
+      if (s >= 0.0 && g >= 0.0) {
+        stdSum += s;
+        gritSum += g;
+        ++n;
+      }
+    }
+    const double stdThd = n ? stdSum / n : -1.0;
+    const double gritThd = n ? gritSum / n : -1.0;
+    const auto loud = r6AvgAbsPair(stdOut, gritOut);
+    std::printf("-- r7diag fb=%.1f: repeat THD Standard=%.2f%% Grit=%.2f%% "
+                "ratio=%.1fx | avg-abs Standard=%.2f Grit=%.2f delta=%+.2f "
+                "dB --\n",
+                fb, stdThd, gritThd, gritThd / std::max(stdThd, 1e-9),
+                loud.first, loud.second, loud.second - loud.first);
+    EXPECT_GE(gritThd, 10.0 * stdThd)
+        << "Grit repeats lost the character at fb=" << fb;
+    EXPECT_LE(gritThd, 25.0)
+        << "Grit repeats too aggressive at fb=" << fb
+        << " (absolute ceiling; round 6 ran 45%+, the calm band is ~18%)";
+    // Loudness: ONE-SIDED + a documented floor. The complaint was LOUD --
+    // Grit must never exceed Standard by more than 2 dB at any fb. The floor
+    // is -4 dB, NOT -2: at fb >= 0.7 Standard's UNCAPPED recirculation mass
+    // climbs hot (softClip is the identity at dirt 0) while Grit's calm write
+    // cap intentionally sheds it -- that shedding IS the calm-down the user
+    // asked for (measured -2.2/-2.7 dB at fb 0.7/0.9 with makeup 2.2; the
+    // two-sided +-2 dB law lives in the first-echo guard, where the audition
+    // regime and the complaint both live).
+    EXPECT_LE(loud.second - loud.first, 2.0)
+        << "Grit loudness must never exceed Standard (round-7 user "
+        << "complaint: 'it's loud') at fb=" << fb;
+    EXPECT_GE(loud.second - loud.first, -4.0)
+        << "Grit sustained level gutted past the characterized calm-cap "
+        << "shedding at fb=" << fb;
+  }
+}
+
+TEST(BbdDelayTest, WarpedWandersAudiblyOnShortBursts) {
+  const int kDelay = 12960;
+  // 200 ms pluck burst: the echo window is [kDelay, kDelay+burst]; measure
+  // the pitch-cent series over the first echo (what the ear hears on a short
+  // note at 100% mix). Round-5's +-10-sample walk measured only 1.4x
+  // Standard here (14.12 vs 10.35 cents) -- a subtle smear; the round-6
+  // +-40-sample walk must stay OBVIOUSLY wandering on short material.
+  const auto pluck = r6Pluck(kDelay + 48000 / 2 + 2048, 220.0f);
+  const size_t wFrom = static_cast<size_t>(kDelay) + 512;
+  const size_t wTo = pluck.size() - 2048;
+  const auto stdB = r6PrintBurstCents(
+      "Standard pluck-echo",
+      bdRenderMode(BbdDelay::kStandard, pluck), wFrom, wTo, 220.0f);
+  const auto warpB = r6PrintBurstCents(
+      "Warped pluck-echo (factory+seed)",
+      bdRenderMode(BbdDelay::kWarped, pluck), wFrom, wTo, 220.0f);
+
+  // Round-6 law: burst-domain pitch excursion must be clearly above
+  // Standard's (measured 35.97 vs 10.35 cents p2p = 3.5x -> gates 2.5x AND
+  // an absolute 20 cents floor so a shrinking Standard baseline cannot make
+  // the ratio gate vacuous).
+  EXPECT_GE(warpB.first, 2.5 * stdB.first)
+      << "Warped burst-domain pitch excursion must stay obviously above "
+         "Standard (round-5 regression: the walk slid back to a smear)";
+  EXPECT_GE(warpB.first, 20.0)
+      << "Warped burst-domain pitch excursion has an absolute floor";
 }

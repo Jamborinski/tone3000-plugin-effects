@@ -154,7 +154,7 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // engine's 0..1 clamp and snap the knob back on resync).
         {&scales::bbdDelayTimeMs(), "bbdDelayTime", "Time", b.bbdDelayTime,
          help::Key::effectTime},
-        {&scales::bbdDelayFeedback(), "bbdDelayFeedback", "Fb", b.bbdDelayFeedback,
+        {&scales::bbdDelayFeedback(), "bbdDelayFeedback", "Feedback", b.bbdDelayFeedback,
          help::Key::effectFeedback},
         {&scales::fraction01(), "bbdDelayTone", "Tone", b.bbdDelayTone,
          help::Key::bbdDelayTone},

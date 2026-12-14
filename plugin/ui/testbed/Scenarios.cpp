@@ -322,6 +322,31 @@ const std::map<juce::String, Drive>& drives() {
          closeOverlayMenus(root);
          wait(200);
        }},
+      // -- Round-2 gate (user: "bringing up feedback still doesnt increase
+      // the number of repeats"): drag the BBD strip's Feedback knob the way
+      // the USER does -- driveEmit() is the drag-path writer -- and assert
+      // the STORED bbdDelayFeedback in the mock chain. Identity scale
+      // (scales::bbdDelayFeedback): stored == dragged. The second drag must
+      // also land (no resync snap-back: resync reads the stored value, not
+      // the face). The engine-side repeat-count law lives in
+      // BbdDelayTest.RepeatCountVsFeedbackBench.
+      {"node-bbd-feedback-knob",
+       [](PluginRoot& root, MockBackend& be) {
+         auto* node = byHelpPrefix(root, "BBD Delay");
+         jassert(node != nullptr);
+         if (node == nullptr) return;
+         click(root, *node);
+         wait(400);
+         auto* fb = byHelpPrefix(root, "Feedback:");
+         jassert(fb != nullptr);
+         if (fb == nullptr) return;
+         dynamic_cast<Knob*>(fb)->driveEmit(0.88f);
+         wait(400);
+         jassert(std::abs(nodeLaneParam(be, 0, "bbdDelayFeedback") - 0.88) < 1e-3);
+         dynamic_cast<Knob*>(fb)->driveEmit(0.2f);
+         wait(400);
+         jassert(std::abs(nodeLaneParam(be, 0, "bbdDelayFeedback") - 0.2) < 1e-3);
+       }},
       {"node-studio-comp",
        [](PluginRoot& root, MockBackend& be) {
          // [studioCompressor, insert] -> select the Studio Comp node: the

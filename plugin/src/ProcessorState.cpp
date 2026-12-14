@@ -330,6 +330,13 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("bbdDelayWidth", block.bbdDelayWidth, nullptr);
       blockState.setProperty("bbdDelayGrain", block.bbdDelayGrain, nullptr);
       blockState.setProperty("bbdDelayDirt", block.bbdDelayDirt, nullptr);
+      blockState.setProperty("bbdDelayTime2", block.bbdDelayTime2, nullptr);
+      blockState.setProperty("bbdDelayTime3", block.bbdDelayTime3, nullptr);
+      blockState.setProperty("bbdDelayLevel2", block.bbdDelayLevel2, nullptr);
+      blockState.setProperty("bbdDelayLevel3", block.bbdDelayLevel3, nullptr);
+      blockState.setProperty("bbdDelayTap2", block.bbdDelayTap2, nullptr);
+      blockState.setProperty("bbdDelayTap3", block.bbdDelayTap3, nullptr);
+      blockState.setProperty("bbdDelayTap1", block.bbdDelayTap1, nullptr);
       // TapeEcho (EffectKind::TapeEcho) -- all stored 0..1 except age (0..2).
       blockState.setProperty("tapeEchoHead1", block.tapeEchoHead1, nullptr);
       blockState.setProperty("tapeEchoHead2", block.tapeEchoHead2, nullptr);
@@ -888,6 +895,13 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdDelayWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayWidth", 0.5)));
       block.bbdDelayGrain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayGrain", 0.0)));
       block.bbdDelayDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayDirt", 0.0)));
+      block.bbdDelayTime2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime2", 0.2)));
+      block.bbdDelayTime3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTime3", 0.3)));
+      block.bbdDelayLevel2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayLevel2", 1.0)));
+      block.bbdDelayLevel3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayLevel3", 1.0)));
+      block.bbdDelayTap2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTap2", 0.0)));
+      block.bbdDelayTap3 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTap3", 0.0)));
+      block.bbdDelayTap1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdDelayTap1", 1.0)));
       // TapeEcho (all 0..1 except age 0..2).
       block.tapeEchoHead1 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHead1", 1.0)));
       block.tapeEchoHead2 = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("tapeEchoHead2", 0.0)));
@@ -1297,7 +1311,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.overdrive.setParams(block.overdriveParams());
       block.retroReverb.setParams(block.retroReverbParams());
       block.studioCompressor.setParams(block.studioCompressorParams());
-      block.bbdDelay.setParams(block.bbdDelayParams());
+      // BbdDelay: NON-LATCHING restore of the mode wave (the TapeEcho
+      // precedent): setParamsFromState pre-syncs the mode latch edge so a
+      // restored Chip/Grit/... state does NOT re-fire its entry seed over the
+      // saved values.
+      block.bbdDelay.setParamsFromState(block.bbdDelayParams());
       // TapeEcho: NON-LATCHING restore of the mode wave (the RackDelay
       // precedent below): setParamsFromState pre-syncs the mode latch edge so
       // a restored Warped/Dirty/... state does NOT re-fire its entry seed

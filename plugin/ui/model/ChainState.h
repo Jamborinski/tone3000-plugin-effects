@@ -208,7 +208,7 @@ struct ChainItem {
   // All params normalised 0..1 except mode (mirrors ChainBlock.h defaults;
   // house rule: these parse defaults == ChainBlock == BbdDelay::Params ==
   // ProcessorState load fallbacks. Time law ms(t) = t*2000 -> 270 ms = 0.135).
-  int bbdDelayMode = 0;              // 0..3 (BbdDelay::kNumModes)
+  int bbdDelayMode = 0;              // 0..kNumModes-1 (BbdDelay::kNumModes = 9 mode wave)
   double bbdDelayTime = 0.135;       // 0..1 -> delay ms: 270 ms
   double bbdDelayFeedback = 0.3;     // 0..1 -> loop gain: 30%
   double bbdDelayTone = 0.5;         // 0..1 -> damping
@@ -217,6 +217,14 @@ struct ChainItem {
   double bbdDelayWidth = 0.5;        // 0..1 -> stereo width
   double bbdDelayGrain = 0.0;        // 0..1 -> allpass coloration (0 = clean digital default)
   double bbdDelayDirt = 0.0;         // 0..1 -> saturation
+  // Tap spine (the 2026-12 wave; mirrors ChainBlock.h -- appended after dirt).
+  double bbdDelayTime2 = 0.2;        // 0..1 -> tap 2 delay (same ms law)
+  double bbdDelayTime3 = 0.3;        // 0..1 -> tap 3 delay
+  double bbdDelayLevel2 = 1.0;       // 0..1 -> tap 2 read level
+  double bbdDelayLevel3 = 1.0;       // 0..1 -> tap 3 read level
+  double bbdDelayTap2 = 0.0;         // 0/1: tap 2 into the wet sum (default off)
+  double bbdDelayTap3 = 0.0;         // 0/1: tap 3 into the wet sum (default off)
+  double bbdDelayTap1 = 1.0;         // 0/1: the MAIN read into the wet sum (default ON)
   // Tape Echo (EffectKind::TapeEcho): three-head tape delay + spring reverb.
   // All params normalised 0..1 except age (0..2)
   // (mirrors ChainBlock.h defaults).

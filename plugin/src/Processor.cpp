@@ -806,6 +806,14 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
       juce::Decibels::decibelsToGain(
           ChainBlock::kTapeEchoModeTrimDb[juce::jlimit(
               0, TapeEcho::kNumModes - 1, block.tapeEchoMode)]));
+  // BbdDelay mode-wave trim: the same snap-on-prepare pattern -- a
+  // created/restored block starts at its own mode's level; later mode
+  // changes glide through processBbdDelayModeTrim's per-block retarget.
+  block.bbdDelayModeTrimGain.reset(chainRate, ChainBlock::kBbdDelayTrimTauSec);
+  block.bbdDelayModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(
+          ChainBlock::kBbdDelayModeTrimDb[juce::jlimit(
+              0, BbdDelay::kNumModes - 1, block.bbdDelayMode)]));
 
   // Q-F1: keep an armed dry delay line's capacity in step with the
   // chain-domain block size (the ring must span the glide delay plus one
@@ -1879,8 +1887,15 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       }
       else if (block->effectKind == EffectKind::StudioReverb)
         block->studioReverb.process(buffer);
-      else if (block->effectKind == EffectKind::BbdDelay)
+      else if (block->effectKind == EffectKind::BbdDelay) {
         block->bbdDelay.process(buffer);
+        // Mode-wave level parity (the TapeEcho precedent): wrapper-side,
+        // post-engine / pre-mix -- the engine's renders stay bit-identical
+        // (the pinned digests never see the trim); smoothed on mode change.
+        // Table + application live in ChainBlock.h's kBbdDelayModeTrimDb /
+        // processBbdDelayModeTrim.
+        block->processBbdDelayModeTrim(buffer, numChannels, numSamples);
+      }
       else if (block->effectKind == EffectKind::TapeEcho) {
         block->tapeEcho.process(buffer);
         // Mode-wave level parity (the RackDelay precedent): wrapper-side,

@@ -62,7 +62,23 @@ class BiquadBank {
     // Tone = brightness: tone 0..1 maps monotonically to the bank index
     // (0 = dark/400 Hz lowpass, 15 = bright/12 kHz). No damping scalar:
     // the Fb knob owns the decay (P2).
-    int idx = static_cast<int>(tone * (kBiquadBankSize - 1) + 0.5);
+    //
+    // 2026-12 repeat-retune (user: the repeats "seem weak vs the first sound
+    // and vs the other effects' feedback knobs"): the map is a cubic ease-out,
+    // NOT the old linear tone*15. The old linear mid (tone 0.5 -> idx 8,
+    // fc 2.45 kHz) ate the FIRST recirculation ~-13 dB on broadband material
+    // (cross-effect bench: r2-r1 -13.0 dB vs the -0.9..-2.5 dB sibling band),
+    // while a real BBD holds repeat LEVEL and degrades only COLOR per
+    // generation. The curve keeps both endpoints EXACT (0 -> idx 0 dark,
+    // 1 -> idx 15 bright), stays strictly monotonic, keeps a dark region
+    // below tone ~0.1 (0.1 -> idx 4, fc 991 Hz), and lands the factory mid
+    // at idx 13 (first bite ~-4.5 dB, sibling band; |H(8 kHz)| -3.5 dB/pass
+    // keeps the per-generation darkening). Per-entry |H| <= 1 is untouched:
+    // the 0.99 feedback cap still bounds the loop at every tone.
+    const double t = tone < 0.0 ? 0.0 : (tone > 1.0 ? 1.0 : tone);
+    const double u = 1.0 - t;
+    int idx =
+        static_cast<int>((1.0 - u * u * u) * (kBiquadBankSize - 1) + 0.5);
     if (idx < 0) idx = 0;
     if (idx >= kBiquadBankSize) idx = kBiquadBankSize - 1;
     if (idx != bankIndex_) {

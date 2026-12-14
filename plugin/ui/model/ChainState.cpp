@@ -234,6 +234,14 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdDelayWidth = num(v["params"], "bbdDelayWidth", 0.5);
     item.bbdDelayGrain = num(v["params"], "bbdDelayGrain", 0.0);
     item.bbdDelayDirt = num(v["params"], "bbdDelayDirt", 0.0);
+    // Tap spine: clamped 0..1 fractions (defaults == ChainBlock/ChainState).
+    item.bbdDelayTime2 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayTime2", 0.2));
+    item.bbdDelayTime3 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayTime3", 0.3));
+    item.bbdDelayLevel2 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayLevel2", 1.0));
+    item.bbdDelayLevel3 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayLevel3", 1.0));
+    item.bbdDelayTap2 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayTap2", 0.0));
+    item.bbdDelayTap3 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayTap3", 0.0));
+    item.bbdDelayTap1 = juce::jlimit(0.0, 1.0, num(v["params"], "bbdDelayTap1", 1.0));
     // Tape Echo block controls: 0..1 fractions (age 0..2) so the
     // displayed knob values survive UiClock resync.
     item.tapeEchoHead1 = juce::jlimit(0.0, 1.0, num(v["params"], "tapeEchoHead1", 1.0));
