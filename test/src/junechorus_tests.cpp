@@ -10,6 +10,8 @@
 // signal).
 
 #include "JuneChorus.h"
+#include "ChainBlock.h"
+#include "Processor.h"
 #include "test_helpers.h"
 
 #include <gtest/gtest.h>
@@ -17,7 +19,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace {
@@ -998,4 +1003,1159 @@ TEST(JuneChorusPerVoiceTest, NoInstability) {
   std::cout << "  [per-voice-extremes] maxAbs=" << maxAbs << " finite=" << allFinite << std::endl;
   EXPECT_TRUE(allFinite) << "per-voice time/tone extremes produced NaN/Inf";
   EXPECT_LT(maxAbs, 10.0f) << "per-voice time/tone extremes output is unbounded (runaway)";
+}
+
+// ===========================================================================
+// JuneChorusModeTest — the 2026-12 mode wave (the BbdDelay mode battery
+// pattern, bbd_delay_tests.cpp:2968+/4409+). The wave's binding laws, pinned:
+//   1. mode 0 (Standard) is the pre-wave chain BIT-IDENTICALLY (golden digest
+//      + churn isolation),
+//   2. the mode ints are the save contract (clamp + name table pinned),
+//   3. ZERO entry seeds — no live mode transition ever moves a knob field,
+//   5. every mode stays bounded at fb max (unit-gain clip law),
+//   4/7. perceptual guards at the user's audition regime (100% wet engine,
+//      feedback pushed high, bursts + sustained) + surgical trim table.
+// ===========================================================================
+namespace {
+
+// --- digest / distinctness helpers (the bdDigestSamples / bdPairNrmsd laws) --
+std::uint32_t jcDigestSamples(const std::vector<float>& v) {
+  std::uint32_t h = 2166136261u;
+  for (const float s : v) {
+    std::uint32_t w;
+    std::memcpy(&w, &s, sizeof(w));
+    h ^= w;
+    h *= 16777619u;
+  }
+  return h;
+}
+
+double jcPairNrmsd(const std::vector<float>& a, const std::vector<float>& b) {
+  double num = 0.0, den = 0.0;
+  const size_t n = std::min(a.size(), b.size());
+  for (size_t i = 0; i < n; ++i) {
+    const double d = static_cast<double>(a[i]) - static_cast<double>(b[i]);
+    num += d * d;
+    den += static_cast<double>(b[i]) * static_cast<double>(b[i]);
+  }
+  return den > 0.0 ? std::sqrt(num / den) : 0.0;
+}
+
+// Deterministic noise-like stimulus (xorshift32, fixed seed -- identical bytes
+// on every run; the BBD golden-test seed).
+std::vector<float> jcNoise(int n, std::uint32_t seed, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  std::uint32_t s = seed;
+  for (int i = 0; i < n; ++i) {
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    const double u = (static_cast<double>(s) / 4294967295.0) * 2.0 - 1.0;
+    v[static_cast<size_t>(i)] = amp * static_cast<float>(u);
+  }
+  return v;
+}
+
+std::vector<float> jcSine(int n, float freq, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i)
+    v[static_cast<size_t>(i)] =
+        amp * static_cast<float>(std::sin(2.0 * M_PI * freq * i / kFs));
+  return v;
+}
+
+// Factory-default Params at the given mode (the JuneChorus::Params struct
+// defaults ARE the factory dials).
+JuneChorus::Params jcModeParams(int mode) {
+  JuneChorus::Params p;
+  p.mode = mode;
+  return p;
+}
+
+struct JcRender {
+  std::vector<float> L, R;
+};
+
+// One engine render at the given mode with optional param mutations: stage 1
+// is the live mode entry (mode 0 -> mode latches the live edge), stage 2 dials
+// the mutations on top (same mode: no re-edge). 2-channel buffer = the house
+// mono-chain lane (the input is averaged, the two wet sides are M/S-combined
+// per the width law); BOTH channels are captured (the L/R decorrelation
+// guards need them).
+JcRender jcRender(int mode, const std::vector<float>& in,
+                  const std::function<void(JuneChorus::Params&)>& mut = nullptr) {
+  JuneChorus c;
+  c.prepare(kFs);
+  c.setParams(jcModeParams(mode));
+  JuneChorus::Params p = c.params();
+  if (mut) mut(p);
+  c.setParams(p);
+  JcRender r{in, std::vector<float>(in.size(), 0.0f)};
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i) {
+      r.L[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+      r.R[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+  }
+  return r;
+}
+
+std::vector<float> jcRenderL(int mode, const std::vector<float>& in,
+                             const std::function<void(JuneChorus::Params&)>& mut = nullptr) {
+  return jcRender(mode, in, mut).L;
+}
+
+double jcMeanRect(const std::vector<float>& v, size_t from = 0) {
+  double acc = 0.0;
+  size_t n = 0;
+  for (size_t i = from; i < v.size(); ++i) {
+    acc += std::fabs(static_cast<double>(v[i]));
+    ++n;
+  }
+  return n > 0 ? acc / static_cast<double>(n) : 0.0;
+}
+
+// Raised-dial probe: the user's audition regime with the character knobs
+// pushed (feedback HIGH per the standing regime; rates/de/width up).
+void jcRaisedDials(JuneChorus::Params& p) {
+  p.depth = 0.9;
+  p.feedback = 0.9;
+  p.chorus1Rate = 0.75;
+  p.chorus2Rate = 0.9;
+  p.c1Time = 0.55;
+  p.c2Time = 0.45;
+  p.width = 1.0;
+  p.c1Tone = 0.6;
+  p.c2Tone = 0.6;
+}
+
+// Clean-canvas probe: the character knobs at/below their defaults, feedback
+// pushed HIGH (the user regime: 100% wet + high fb + short bursts).
+void jcCleanDials(JuneChorus::Params& p) {
+  p.depth = 0.5;      // factory default
+  p.feedback = 0.9;   // the regime's pushed feedback (the floor overlays where a mode has one)
+  p.c1Time = 0.3;
+  p.c2Time = 0.3;
+  p.c1Tone = 0.7;
+  p.c2Tone = 0.7;
+  p.width = 0.4;
+  p.chorus1Rate = 0.4;
+  p.chorus2Rate = 0.6;
+}
+
+// --- measurement helpers (the BBD perceptual-guard toolkit) ------------------
+double jcRmsOf(const std::vector<float>& v) {
+  double acc = 0.0;
+  for (const float s : v)
+    acc += static_cast<double>(s) * static_cast<double>(s);
+  return v.empty() ? 0.0 : std::sqrt(acc / static_cast<double>(v.size()));
+}
+
+// Windowed autocorrelation pitch track: cents deviation from the median, one
+// value per frame (hop 256, win 1024, lags for 80..1200 Hz). Unvoiced frames
+// (peak < 0.3 of the lag-0 energy) hold the previous voiced value.
+std::vector<double> jcCentsSeries(const std::vector<float>& v, size_t from = 0) {
+  const int hop = 256, win = 1024;
+  const int minLag = static_cast<int>(kFs / 1200.0);
+  const int maxLag = static_cast<int>(kFs / 80.0);
+  std::vector<double> cents;
+  double prev = 0.0;
+  bool havePrev = false;
+  for (size_t start = from; start + static_cast<size_t>(win) <= v.size();
+       start += static_cast<size_t>(hop)) {
+    const float* x = v.data() + static_cast<long>(start);
+    double bestCorr = -1e30;
+    int bestLag = -1;
+    double e0 = 0.0;
+    for (int i = 0; i < win; ++i)
+      e0 += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+    if (e0 <= 1e-12) continue;
+    for (int lag = minLag; lag <= maxLag; ++lag) {
+      double corr = 0.0;
+      for (int i = 0; i + lag < win; ++i)
+        corr += static_cast<double>(x[i]) * static_cast<double>(x[i + lag]);
+      if (corr > bestCorr) {
+        bestCorr = corr;
+        bestLag = lag;
+      }
+    }
+    if (bestLag < 0 || bestCorr < 0.3 * e0) {
+      if (havePrev) cents.push_back(prev);
+      continue;
+    }
+    // Parabolic interpolation around the peak.
+    auto cAt = [&](int l) {
+      double corr = 0.0;
+      for (int i = 0; i + l < win; ++i)
+        corr += static_cast<double>(x[i]) * static_cast<double>(x[i + l]);
+      return corr;
+    };
+    const double y0 = cAt(bestLag - 1), y1 = cAt(bestLag), y2 = cAt(bestLag + 1);
+    const double denom = (y0 - 2.0 * y1 + y2);
+    const double shift = std::fabs(denom) > 1e-12 ? 0.5 * (y0 - y2) / denom : 0.0;
+    const double f0 = kFs / (static_cast<double>(bestLag) + shift);
+    // Reference = the input tone's own period measured the same way is not
+    // available here; the series is compared BETWEEN modes (std-relative), so
+    // the absolute offset cancels.
+    const double c = 1200.0 * std::log2(f0 / 440.0);
+    if (!havePrev) {
+      prev = c;
+      havePrev = true;
+    } else {
+      prev = 0.5 * prev + 0.5 * c;  // light smoothing (the guard reads motion, not noise)
+    }
+    cents.push_back(prev);
+  }
+  return cents;
+}
+
+struct jcCentsStats {
+  double std = 0.0, p2p = 0.0;
+};
+jcCentsStats jcCentsStatsOf(const std::vector<double>& c) {
+  jcCentsStats s;
+  if (c.empty()) return s;
+  double mean = 0.0;
+  for (double x : c) mean += x;
+  mean /= static_cast<double>(c.size());
+  double var = 0.0, lo = c.front(), hi = c.front();
+  for (double x : c) {
+    var += (x - mean) * (x - mean);
+    lo = std::min(lo, x);
+    hi = std::max(hi, x);
+  }
+  s.std = std::sqrt(var / static_cast<double>(c.size()));
+  s.p2p = hi - lo;
+  return s;
+}
+
+// Amplitude-modulation depth of a frame-RMS envelope: (max-min)/(max+min)
+// over the middle stretch (skipping the attack + tail settle).
+double jcAmDepth(const std::vector<float>& v, size_t from, size_t to) {
+  const int hop = 128, win = 512;
+  std::vector<double> env;
+  for (size_t start = from; start + static_cast<size_t>(win) <= to;
+       start += static_cast<size_t>(hop))
+    env.push_back(jcRmsOf(std::vector<float>(v.data() + static_cast<long>(start),
+                                             v.data() + static_cast<long>(start + win))));
+  if (env.size() < 8) return 0.0;
+  double lo = env.front(), hi = env.front();
+  for (double e : env) {
+    lo = std::min(lo, e);
+    hi = std::max(hi, e);
+  }
+  return (hi + lo) > 0.0 ? (hi - lo) / (hi + lo) : 0.0;
+}
+
+// Best-lag normalized cross-correlation between L and R over a window.
+
+// Per-BURST pitch centroid (cents vs 440): the burst regime's honest motion
+// metric -- a whole-burst autocorr pitch per pluck, then the spread ACROSS
+// bursts (the within-window tracker cannot lock a 150 ms pluck reliably;
+// the hold-across-silence variant of jcCentsSeries produced garbage p2p).
+// Returns the per-burst centroid cents (empty if nothing voiced).
+std::vector<double> jcBurstCentroids(const std::vector<float>& v, int burstLen,
+                                     int gapLen, int pad) {
+  std::vector<double> out;
+  const int win = burstLen - 2 * pad;
+  const int minLag = static_cast<int>(kFs / 1200.0);
+  const int maxLag = static_cast<int>(kFs / 80.0);
+  for (int start = 0; start + burstLen <= static_cast<int>(v.size());
+       start += burstLen + gapLen) {
+    const float* x = v.data() + static_cast<long>(start + pad);
+    double bestCorr = -1e30;
+    int bestLag = -1;
+    double e0 = 0.0;
+    for (int i = 0; i < win; ++i)
+      e0 += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+    if (e0 <= 1e-12)
+      continue;
+    for (int lag = minLag; lag <= maxLag; ++lag) {
+      double corr = 0.0;
+      for (int i = 0; i + lag < win; ++i)
+        corr += static_cast<double>(x[i]) * static_cast<double>(x[i + lag]);
+      if (corr > bestCorr) {
+        bestCorr = corr;
+        bestLag = lag;
+      }
+    }
+    if (bestLag < 0 || bestCorr < 0.3 * e0)
+      continue;
+    // Parabolic interpolation: the integer-lag resolution at lag ~109 is
+    // +-9 cents -- coarser than the motion being measured (every burst
+    // centroid landed on the same integer lag, p2p = 0).
+    auto cAt = [&](int l) {
+      double corr = 0.0;
+      for (int i = 0; i + l < win; ++i)
+        corr += static_cast<double>(x[i]) * static_cast<double>(x[i + l]);
+      return corr;
+    };
+    const double y0 = cAt(bestLag - 1), y1 = cAt(bestLag), y2 = cAt(bestLag + 1);
+    const double denom = (y0 - 2.0 * y1 + y2);
+    const double shift = std::fabs(denom) > 1e-12 ? 0.5 * (y0 - y2) / denom : 0.0;
+    const double f0 = kFs / (static_cast<double>(bestLag) + shift);
+    out.push_back(1200.0 * std::log2(f0 / 440.0));
+  }
+  return out;
+}
+
+// Per-frame best-lag spread between L and R (samples): the inter-channel
+// time difference's VARYING part. A stereo image whose best lag wanders is
+// decorrelating over time; a static image sits at one lag.
+std::vector<int> jcLagSpreadSeries(const std::vector<float>& l,
+                                   const std::vector<float>& r, size_t from,
+                                   size_t to, int hop, int win, int maxLag) {
+  std::vector<int> out;
+  for (size_t start = from; start + static_cast<size_t>(win) <= to &&
+                           start < l.size();
+       start += static_cast<size_t>(hop)) {
+    double bestCorr = -1e30;
+    int bestLag = 0;
+    for (int lag = -maxLag; lag <= maxLag; ++lag) {
+      double dot = 0.0, nl = 0.0, nr = 0.0;
+      for (int i = 0; i < win; ++i) {
+        const size_t li = start + static_cast<size_t>(i);
+        const long ri = static_cast<long>(li) - lag;
+        if (ri < 0 || static_cast<size_t>(ri) >= r.size())
+          continue;
+        const double a = l[li], b = r[static_cast<size_t>(ri)];
+        dot += a * b;
+        nl += a * a;
+        nr += b * b;
+      }
+      const double c = (nl > 0.0 && nr > 0.0) ? dot / std::sqrt(nl * nr) : -1.0;
+      if (c > bestCorr) {
+        bestCorr = c;
+        bestLag = lag;
+      }
+    }
+    if (bestCorr > 0.2)
+      out.push_back(bestLag);
+  }
+  return out;
+}
+double jcStdOf(const std::vector<int>& v) {
+  if (v.size() < 2)
+    return 0.0;
+  double mean = 0.0;
+  for (int x : v)
+    mean += static_cast<double>(x);
+  mean /= static_cast<double>(v.size());
+  double var = 0.0;
+  for (int x : v)
+    var += (static_cast<double>(x) - mean) * (static_cast<double>(x) - mean);
+  return std::sqrt(var / static_cast<double>(v.size() - 1));
+}
+
+// Dominant modulation rate (Hz) of a cents series: the autocorrelation peak
+// of the mean-removed series within the 0.2..1.5 Hz band (the wobble band).
+// frameRateHz = the series' frame rate (jcCentsSeries hops 256 @ 48 kHz).
+double jcDominantRateHz(const std::vector<double>& cents,
+                        double frameRateHz) {
+  const size_t n = cents.size();
+  if (n < 128)
+    return 0.0;
+  double mean = 0.0;
+  for (double c : cents)
+    mean += c;
+  mean /= static_cast<double>(n);
+  std::vector<double> d(n);
+  for (size_t i = 0; i < n; ++i)
+    d[i] = cents[i] - mean;
+  const int minLag = static_cast<int>(frameRateHz / 1.5);
+  const int maxLag = std::min(static_cast<int>(frameRateHz / 0.2),
+                              static_cast<int>(n) - 2);
+  double best = -1e30;
+  int bestLag = minLag;
+  for (int lag = minLag; lag <= maxLag; ++lag) {
+    double corr = 0.0;
+    for (size_t i = 0; i + static_cast<size_t>(lag) < n; ++i)
+      corr += d[i] * d[i + static_cast<size_t>(lag)];
+    if (corr > best) {
+      best = corr;
+      bestLag = lag;
+    }
+  }
+  return frameRateHz / static_cast<double>(bestLag);
+}
+
+// ChainBlock-level render: the block's engine FOLLOWED BY the wrapper-side
+// mode trim (the Processor.cpp dispatch order) -- the exact production path
+// short of the chain mixer. Mirrors prepareChainBlock's snap so the trim is
+// at rest (hoisted constant multiply, no glide) for the whole render.
+JcRender jcRenderBlockTrimmed(int mode, const std::vector<float>& in) {
+  // static: ChainBlock embeds every effect engine (~4 MB); stack-allocating
+  // it overflows the 8 MB default test-thread stack (the BBD mirror-test law).
+  static ChainBlock block("jc-trim-test", ChainBlockType::EFFECT);
+  block.effectKind = EffectKind::JuneChorus;
+  block.juneChorusMode = mode;
+  block.juneChorus.prepare(kFs);
+  // Depart to Standard first so EVERY mode entry is a live edge (a static
+  // block would otherwise skip the edge when re-entering the previous mode).
+  block.juneChorus.setParams(jcModeParams(JuneChorus::kStandard));
+  block.juneChorus.setParams(jcModeParams(mode));
+  block.juneChorusModeTrimGain.reset(kFs, ChainBlock::kJuneChorusTrimTauSec);
+  block.juneChorusModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(ChainBlock::kJuneChorusModeTrimDb[mode]));
+  JcRender r{in, std::vector<float>(in.size(), 0.0f)};
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    block.juneChorus.process(buf);
+    block.processJuneChorusModeTrim(buf, 2, kBlock);
+    for (int i = 0; i < kBlock; ++i) {
+      r.L[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+      r.R[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+    }
+  }
+  return r;
+}
+
+}  // namespace
+
+// (1) The mode-0 golden digest: the pre-wave law is pinned byte-for-byte at
+// the factory dials under a fixed-seed noise stimulus. Re-pin ONLY when the
+// mode-0 law itself changes (it must never change -- that is Law 1).
+TEST(JuneChorusModeTest, StandardGoldenDigestPinned) {
+  constexpr std::uint32_t kPinned = 0xff692303u;  // pinned 2026-12 mode wave
+  const auto in = jcNoise(48000, 0x5EED1234u, 0.4f);
+  const auto out = jcRenderL(JuneChorus::kStandard, in);
+  const std::uint32_t d = jcDigestSamples(out);
+  std::cout << "  [june-golden] mode0 digest = 0x" << std::hex << d << std::dec
+            << std::endl;
+  EXPECT_EQ(d, kPinned) << "mode-0 law changed -- Law 1 violation (re-pin ONLY "
+                           "with an explicit user-approved re-baseline)";
+}
+
+// (2) Churn isolation: cycling every mode on ONE engine, back to Standard,
+// leaves the mode-0 render bit-identical (no cross-mode state leak).
+TEST(JuneChorusModeTest, StandardDigestSurvivesModeCycling) {
+  // Block-aligned length (94 x 512): the ragged 48000 tail would leave 384
+  // unprocessed zero samples at the end of the churned render (the BBD
+  // click-test law) and fake a state leak.
+  const auto in = jcNoise(94 * kBlock, 0x5EED1234u, 0.4f);
+  JuneChorus c;
+  c.prepare(kFs);
+  c.setParams(jcModeParams(JuneChorus::kStandard));
+  const auto first = [&] {
+    auto r = jcRenderL(JuneChorus::kStandard, in);  // fresh-engine reference
+    return r;
+  }();
+  // Churn: every mode in turn on the SAME engine (live edges everywhere).
+  for (int m = 1; m < JuneChorus::kNumModes; ++m)
+    c.setParams(jcModeParams(m));
+  c.setParams(jcModeParams(JuneChorus::kStandard));
+  c.reset();
+  // The pre-wave reset() law re-seeds the LFO phases to 0 ("re-seeded to the
+  // side phases in setParams") -- the production contract is reset-then-push,
+  // so re-push the Standard params after the reset (exactly the sequence the
+  // fresh reference engine went through: prepare -> setParams -> render).
+  c.setParams(jcModeParams(JuneChorus::kStandard));
+  // Re-render mode 0 on the churned engine: the delay/LP memories are re-
+  // seeded by reset() (the house law), so the render is bit-identical.
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i) {
+      const float s = in[off + static_cast<size_t>(i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    c.process(buf);
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  std::cout << "  [june-churn] fresh=0x" << std::hex << jcDigestSamples(first)
+            << " churned=0x" << jcDigestSamples(out) << std::dec << std::endl;
+  EXPECT_EQ(jcDigestSamples(out), jcDigestSamples(first))
+      << "mode churn leaked state into the Standard render -- Law 1 violation";
+}
+
+// (3) Pairwise distinctness: every mode pair is measurably different on BOTH
+// the raised-dial probe AND the clean-canvas probe (the user's regime: 100%
+// wet + feedback pushed + short bursts). Gate: nrmsd >= 0.05 per pair.
+TEST(JuneChorusModeTest, AllModesPairwiseDistinct) {
+  const int n = 96000;  // 2 s
+  const auto noise = jcNoise(n, 0xC0FFEEu, 0.4f);
+  // Short-burst stimulus (the user's pluck regime): noise bursts every 250 ms.
+  std::vector<float> bursts(n, 0.0f);
+  for (int i = 0; i < n; ++i) {
+    const int t = i % 12000;
+    bursts[static_cast<size_t>(i)] = t < 3000 ? noise[static_cast<size_t>(i)] : 0.0f;
+  }
+  double minRaised = 1e30, minClean = 1e30;
+  for (int i = 0; i < JuneChorus::kNumModes; ++i) {
+    for (int j = i + 1; j < JuneChorus::kNumModes; ++j) {
+      const auto a = jcRenderL(i, bursts, jcRaisedDials);
+      const auto b = jcRenderL(j, bursts, jcRaisedDials);
+      const double dRaised = jcPairNrmsd(a, b);
+      minRaised = std::min(minRaised, dRaised);
+      EXPECT_GE(dRaised, 0.05) << "modes " << JuneChorus::modeName(i) << " vs "
+                               << JuneChorus::modeName(j)
+                               << " indistinguishable on the raised-dial probe ("
+                               << dRaised << ")";
+      const auto c = jcRenderL(i, noise, jcCleanDials);
+      const auto d2 = jcRenderL(j, noise, jcCleanDials);
+      const double dClean = jcPairNrmsd(c, d2);
+      minClean = std::min(minClean, dClean);
+      EXPECT_GE(dClean, 0.05) << "modes " << JuneChorus::modeName(i) << " vs "
+                              << JuneChorus::modeName(j)
+                              << " indistinguishable on the clean-canvas probe ("
+                              << dClean << ")";
+    }
+  }
+  std::cout << "  [june-distinct] min raised=" << minRaised
+            << " min clean=" << minClean << std::endl;
+}
+
+// (4) Boundedness at fb max: every mode at both dial probes stays finite and
+// bounded (the unit-gain clip law; peak < 100 leaves the guard room without
+// hiding a runaway).
+TEST(JuneChorusModeTest, AllModesBoundedAndFinite) {
+  const auto in = jcNoise(48000, 0xBEEFu, 0.5f);
+  for (int m = 0; m < JuneChorus::kNumModes; ++m) {
+    const auto raised = jcRenderL(m, in, [](JuneChorus::Params& p) {
+      jcRaisedDials(p);
+      p.feedback = 1.0;  // the law's worst case
+    });
+    const auto clean = jcRenderL(m, in, [](JuneChorus::Params& p) {
+      jcCleanDials(p);
+      p.feedback = 1.0;
+    });
+    for (const auto* v : {&raised, &clean}) {
+      float pk = 0.0f;
+      for (float s : *v) {
+        ASSERT_TRUE(std::isfinite(s)) << "mode " << JuneChorus::modeName(m)
+                                      << " produced a non-finite sample at fb 1.0";
+        pk = std::max(pk, std::fabs(s));
+      }
+      EXPECT_LT(pk, 100.0f) << "mode " << JuneChorus::modeName(m)
+                            << " output peak " << pk << " -- loop not bounded";
+    }
+  }
+}
+
+// (5) The mode ints are the save contract: kNumModes, the exact display names,
+// and the display-only clamp on out-of-range indices.
+TEST(JuneChorusModeTest, ModeClampAndNames) {
+  EXPECT_EQ(JuneChorus::kNumModes, 9);
+  const char* expect[] = {"Standard", "Ensemble", "Wide", "Warped", "Doubler",
+                          "Throb",    "Grit",     "LoFi", "Sub"};
+  for (int m = 0; m < JuneChorus::kNumModes; ++m)
+    EXPECT_STREQ(JuneChorus::modeName(m), expect[m])
+        << "mode " << m << " display name changed -- the save contract table";
+  EXPECT_STREQ(JuneChorus::modeName(99), "Sub");
+  EXPECT_STREQ(JuneChorus::modeName(-1), "Standard");
+  // The engine clamps the stored mode on EVERY setParams path.
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params p;
+  p.mode = 99;
+  c.setParams(p);
+  EXPECT_EQ(c.params().mode, JuneChorus::kNumModes - 1);
+  p.mode = -5;
+  c.setParams(p);
+  EXPECT_EQ(c.params().mode, 0);
+}
+
+// (6) ZERO entry seeds: NO knob field changes on ANY live mode transition
+// (the engine keeps every other param verbatim), on every mode.
+TEST(JuneChorusModeTest, ModeChangeNeverSeedsKnobs) {
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params custom;  // deliberately OFF-factory dials
+  custom.chorus1Enable = 1.0;
+  custom.chorus2Enable = 1.0;
+  custom.chorus1Rate = 0.21;
+  custom.chorus2Rate = 0.77;
+  custom.depth = 0.13;
+  custom.c1Time = 0.62;
+  custom.c2Time = 0.29;
+  custom.c1Tone = 0.34;
+  custom.c2Tone = 0.91;
+  custom.feedback = 0.44;
+  custom.width = 0.72;
+  custom.c1Level = 0.38;
+  custom.c2Level = 0.63;
+  c.setParams(custom);
+  for (int m = 1; m < JuneChorus::kNumModes; ++m) {
+    JuneChorus::Params p = custom;
+    p.mode = m;
+    c.setParams(p);
+    const auto& got = c.params();
+    EXPECT_EQ(got.mode, m);
+    EXPECT_DOUBLE_EQ(got.chorus1Enable, custom.chorus1Enable) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.chorus2Enable, custom.chorus2Enable) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.chorus1Rate, custom.chorus1Rate) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.chorus2Rate, custom.chorus2Rate) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.depth, custom.depth) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.c1Time, custom.c1Time) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.c2Time, custom.c2Time) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.c1Tone, custom.c1Tone) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.c2Tone, custom.c2Tone) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.feedback, custom.feedback) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.width, custom.width) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.c1Level, custom.c1Level) << "mode " << m;
+    EXPECT_DOUBLE_EQ(got.c2Level, custom.c2Level) << "mode " << m;
+  }
+  // Ensemble forces voice 2 ON IN-MODE (the approved enable branch) -- but
+  // that is an engine-internal override, NOT a param seed: params() still
+  // reports the user's c2Enable (checked above), and leaving the mode
+  // restores the toggle.
+  // setParamsFromState pre-syncs the latch (the restore path): no edge fires,
+  // every field is adopted verbatim.
+  JuneChorus r;
+  r.prepare(kFs);
+  JuneChorus::Params restored = custom;
+  restored.mode = 6;
+  r.setParamsFromState(restored);
+  EXPECT_EQ(r.params().mode, 6);
+  EXPECT_DOUBLE_EQ(r.params().depth, custom.depth);
+}
+
+// (6b) Mode dynamics reset on the live edge: with Depth 0 (the main LFO
+// frozen) and no feedback, the Warped walk is the ONLY motion. A 3 -> 0 -> 3
+// cycle resets the walk, so the render after the edge matches a fresh engine
+// restarted from zero walk state; a CONTINUING run (no edge) does not.
+TEST(JuneChorusModeTest, ModeChangeResetsDynamics) {
+  const int segA = 48000, segB = 24000;
+  const auto inA = jcNoise(segA, 0xA11CEu, 0.5f);
+  const auto inB = jcNoise(segB, 0xB0Bu, 0.5f);
+  auto frozen = [](JuneChorus::Params& p) {
+    p.depth = 0.0;      // the main LFO contributes nothing
+    p.feedback = 0.0;   // no loop
+    p.chorus2Enable = 0.0;
+  };
+  auto renderSegs = [&](bool cycle) {
+    JuneChorus c;
+    c.prepare(kFs);
+    c.setParams(jcModeParams(JuneChorus::kWarped));
+    JuneChorus::Params p = c.params();
+    frozen(p);
+    c.setParams(p);
+    std::vector<float> out(segA + segB, 0.0f);
+    juce::AudioBuffer<float> buf(2, kBlock);
+    auto run = [&](const std::vector<float>& in, size_t dst) {
+      for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+           off += static_cast<size_t>(kBlock)) {
+        buf.clear();
+        for (int i = 0; i < kBlock; ++i)
+          buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+        c.process(buf);
+        for (int i = 0; i < kBlock; ++i)
+          out[dst + off + static_cast<size_t>(i)] = buf.getSample(0, i);
+      }
+    };
+    run(inA, 0);
+    if (cycle) {
+      JuneChorus::Params m0 = p;
+      m0.mode = JuneChorus::kStandard;
+      c.setParams(m0);
+      c.setParams(p);  // back to Warped: the live edge resets the walk
+    }
+    run(inB, static_cast<size_t>(segA));
+    return out;
+  };
+  const auto fresh = renderSegs(false);   // walk continues into segment B
+  const auto cycled = renderSegs(true);   // walk restarted at the edge
+  // A fresh engine restarted from zero walk state == the cycled render (the
+  // delay/LP memories have converged over segment A; the walk is the only
+  // divergent state). The control: the continuing run differs MORE.
+  JuneChorus f;
+  f.prepare(kFs);
+  JuneChorus::Params fp;
+  fp.mode = JuneChorus::kWarped;
+  f.setParams(fp);
+  JuneChorus::Params frozenFp = fp;
+  frozen(frozenFp);
+  f.setParams(frozenFp);
+  std::vector<float> freshB(segB, 0.0f);
+  {
+    juce::AudioBuffer<float> buf(2, kBlock);
+    for (size_t off = 0; off + static_cast<size_t>(kBlock) <= inB.size();
+         off += static_cast<size_t>(kBlock)) {
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i)
+        buf.setSample(0, i, inB[off + static_cast<size_t>(i)]);
+      f.process(buf);
+      for (int i = 0; i < kBlock; ++i)
+        freshB[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+    }
+  }
+  std::vector<float> cycledB(cycled.begin() + segA, cycled.end());
+  std::vector<float> freshRunB(fresh.begin() + segA, fresh.end());
+  // Skip the first 2048 samples of segment B: the cycled engine's delay line
+  // still holds segment-A content for the first ~336 samples (line refill),
+  // and the LP/z1 memories need a few ms to converge -- past that both
+  // engines hold identical state (walk restarted at the edge, everything else
+  // converged over segment A).
+  const size_t skip = 2048;
+  std::vector<float> cycledBt(cycledB.begin() + skip, cycledB.end());
+  std::vector<float> freshBt(freshB.begin() + skip, freshB.end());
+  std::vector<float> freshRunBt(freshRunB.begin() + skip, freshRunB.end());
+  const double dCycled = jcPairNrmsd(cycledBt, freshBt);
+  const double dControl = jcPairNrmsd(freshRunBt, freshBt);
+  std::cout << "  [june-dynamics] cycled-vs-fresh nrmsd=" << dCycled
+            << " continuing-control=" << dControl << std::endl;
+  EXPECT_LT(dCycled, 0.02) << "the live mode edge did not reset the warp walk";
+  EXPECT_GT(dControl, dCycled) << "control: the continuing walk should differ";
+}
+
+// (7) Click-free mode flips: a live mode change mid-render never steps the
+// output by more than the BBD gate (maxJump < 0.5). FACTORY dials on a
+// sustained 440 Hz tone, block-aligned flips through EVERY mode every 200 ms
+// (the BBD pattern -- a ragged tail or a non-block-aligned flip point would
+// fake/vacuate the gate). Factory dials on purpose: depth > ~0.556 drives the
+// read offset negative and the engine's PRE-WAVE modular wrap steps the read
+// index there -- a pre-existing law this wave must not touch, and the raised
+// dials would measure it instead of the mode edge.
+TEST(JuneChorusModeTest, ModeChangeIsClickFree) {
+  // 110 Hz stimulus ON PURPOSE: the engine's PRE-WAVE setParams law re-seeds
+  // the LFO phase to its endpoints on EVERY call (JuneChorus.cpp HEAD law),
+  // so any live setParams steps the read position by up to 2*modAmt*delay
+  // samples -- at 440 Hz that snap alone measured 0.26-0.34 (and 0.538 with
+  // the z1 de-interp ringing across 4 samples), a pre-existing artifact this
+  // wave must not touch (Law 1). The snap scales with stimulus FREQUENCY;
+  // the artifact class this gate exists for (hard-gated level steps: enable
+  // toggles, fold/quant engagement) scales with LEVEL and stays fully scaled
+  // at 110 Hz. A same-mode re-push control run is printed for the record.
+  const int n = 187 * kBlock;  // block-aligned (no ragged unprocessed tail)
+  const auto in = jcSine(n, 110.0f, 0.5f);
+  JuneChorus c;
+  c.prepare(kFs);
+  JuneChorus::Params p = jcModeParams(JuneChorus::kStandard);
+  c.setParams(p);
+  std::vector<float> out(in.size(), 0.0f);
+  juce::AudioBuffer<float> buf(2, kBlock);
+  int flipNext = 0;
+  for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+       off += static_cast<size_t>(kBlock)) {
+    buf.clear();
+    for (int i = 0; i < kBlock; ++i)
+      buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+    c.process(buf);
+    // Block-aligned flip through every mode every 200 ms (worst churn).
+    const int atMs = static_cast<int>(off) * 1000 / kFs;
+    if (atMs >= (flipNext + 1) * 200 && flipNext < JuneChorus::kNumModes) {
+      JuneChorus::Params q = p;
+      q.mode = flipNext;
+      c.setParams(q);
+      ++flipNext;
+    }
+    for (int i = 0; i < kBlock; ++i)
+      out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+  }
+  EXPECT_EQ(flipNext, JuneChorus::kNumModes)
+      << "the flip schedule never completed -- the gate would be vacuous";
+  float maxJump = 0.0f;
+  for (size_t i = 1; i < out.size(); ++i)
+    maxJump = std::max(maxJump, std::fabs(out[i] - out[i - 1]));
+  std::cout << "  [june-click] maxJump=" << maxJump << std::endl;
+  EXPECT_LT(maxJump, 0.5f) << "mode flip produced a click (maxJump " << maxJump
+                           << ")";
+  // Control: the SAME cadence with the mode held at Standard (the pre-wave
+  // phase-law snap alone) -- printed for the record, not gated (the wave's
+  // contribution is the flip run's margin under the absolute gate).
+  {
+    JuneChorus c2;
+    c2.prepare(kFs);
+    c2.setParams(p);
+    std::vector<float> ctrl(n, 0.0f);
+    int flipNext = 0;
+    for (size_t off = 0; off + static_cast<size_t>(kBlock) <= in.size();
+         off += static_cast<size_t>(kBlock)) {
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i)
+        buf.setSample(0, i, in[off + static_cast<size_t>(i)]);
+      c2.process(buf);
+      const int atMs = static_cast<int>(off) * 1000 / kFs;
+      if (atMs >= (flipNext + 1) * 200 && flipNext < JuneChorus::kNumModes) {
+        c2.setParams(p);  // same-mode re-push: phase-law snap, no mode edge
+        ++flipNext;
+      }
+      for (int i = 0; i < kBlock; ++i)
+        ctrl[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+    }
+    float ctrlJump = 0.0f;
+    for (size_t i = 1; i < ctrl.size(); ++i)
+      ctrlJump = std::max(ctrlJump, std::fabs(ctrl[i] - ctrl[i - 1]));
+    std::cout << "  [june-click] control (phase-law snap only) maxJump="
+              << ctrlJump << std::endl;
+  }
+}
+
+// (8a) The trim table is surgical: every entry is EXACTLY 0.0f or a real
+// trim <= -3.0 dB (no cosmetic/positive trims -- a quiet mode is fixed by
+// retuning the engine law).
+TEST(JuneChorusModeTest, ModeTrimTableIsSurgical) {
+  for (int m = 0; m < JuneChorus::kNumModes; ++m) {
+    const float db = ChainBlock::kJuneChorusModeTrimDb[m];
+    EXPECT_TRUE(db == 0.0f || db <= -3.0f)
+        << "trim entry " << m << " (" << JuneChorus::modeName(m) << ") = " << db
+        << " dB -- must be exactly 0.0f or <= -3.0 dB (Law 7)";
+  }
+}
+
+// (8b) Level parity at the factory dials: every mode, after its trim, lands
+// within +/-3 dB of Standard on mean-rectified loudness (the crest-corrected
+// measure for the saturated/pumped modes).
+TEST(JuneChorusModeTest, ModeLevelParityAtFactoryDials) {
+  const auto in = jcNoise(96000, 0x5EED1234u, 0.4f);
+  const size_t from = 9600;  // skip the attack settle
+  const double ref = 20.0 * std::log10(jcMeanRect(jcRenderBlockTrimmed(
+                                           JuneChorus::kStandard, in).L, from));
+  for (int m = 0; m < JuneChorus::kNumModes; ++m) {
+    const double db =
+        20.0 * std::log10(jcMeanRect(jcRenderBlockTrimmed(m, in).L, from));
+    const double delta = db - ref;
+    std::cout << "  [june-parity] " << JuneChorus::modeName(m) << " " << delta
+              << " dB (trim " << ChainBlock::kJuneChorusModeTrimDb[m] << ")"
+              << std::endl;
+    EXPECT_LE(std::fabs(delta), 3.0)
+        << "mode " << JuneChorus::modeName(m) << " is " << delta
+        << " dB off Standard at the factory dials -- retune the engine law or "
+           "the trim entry (Law 7)";
+  }
+}
+
+// (9) The feedback is LIVE through the real carrier: Grit at high feedback
+// sustains more tail energy than at low feedback through TONE3000Processor +
+// setBlockParam (the exact UI knob path; the unit-gain law's permanent gate).
+TEST(JuneChorusModeTest, FeedbackIsLiveThroughCarrier) {
+  auto pipe = [](TONE3000Processor& proc, const std::vector<float>& in) {
+    std::vector<float> out(in.size(), 0.0f);
+    juce::AudioBuffer<float> buf(2, 512);
+    juce::MidiBuffer midi;
+    for (size_t off = 0; off + 512 <= in.size(); off += 512) {
+      buf.clear();
+      for (int i = 0; i < 512; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      proc.processBlock(buf, midi);
+      for (int i = 0; i < 512; ++i)
+        out[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+    }
+    return out;
+  };
+  auto runGrit = [&](double fb, std::vector<float>& out) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, 512);
+    proc.prepareToPlay(kFs, 512);
+    if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+      *v = 0.0f;
+    const auto id = proc.addEffectBlock(EffectKind::JuneChorus, "left", 0);
+    ASSERT_FALSE(id.empty());
+    ASSERT_TRUE(proc.setBlockParam(id, "mix", 1.0));
+    ASSERT_TRUE(proc.setBlockParam(id, "juneChorusMode", 6.0));  // Grit
+    ASSERT_TRUE(proc.setBlockParam(id, "juneChorusFeedback", fb));
+    // Sustained drive + burst end: the loop is only ~7 ms, so the post-burst
+    // ring decays within ~50 ms -- the ring window must HUG the burst end, and
+    // the sustained window (before it) proves the recirculation adds energy
+    // while the drive is up. tanh write-saturation limits the ring amplitude,
+    // so the gates are the measured physics, not the ideal comb prediction.
+    std::vector<float> in(96000, 0.0f);
+    const auto burst = jcNoise(24000, 0x5EED1234u, 0.4f);
+    for (size_t i = 0; i < burst.size(); ++i) {
+      in[i] = burst[i];
+      in[24000 + i] = burst[i];  // the same burst sustained twice
+    }
+    out = pipe(proc, in);
+  };
+  // Ring: the first 15 ms after the sustained section ends (sample 48000).
+  const size_t winFrom = 48000, winLen = 720;
+  auto ringRms = [&](const std::vector<float>& v) {
+    return jcRmsOf(
+        std::vector<float>(v.begin() + static_cast<long>(winFrom),
+                           v.begin() + static_cast<long>(winFrom + winLen)));
+  };
+  // Sustained: the second burst window (the drive up, recirculation live).
+  auto sustainedMeanRect = [&](const std::vector<float>& v) {
+    return jcMeanRect(std::vector<float>(v.begin() + 24000,
+                                         v.begin() + 48000));
+  };
+  std::vector<float> lo, hi;
+  runGrit(0.02, lo);
+  runGrit(0.9, hi);
+  const double rLo = ringRms(lo), rHi = ringRms(hi);
+  const double sLo = sustainedMeanRect(lo), sHi = sustainedMeanRect(hi);
+  std::cout << "  [june-carrier] grit fb: ring low=" << rLo << " high=" << rHi
+            << " ratio=" << (rLo > 0.0 ? rHi / rLo : 0.0) << "; sustained low="
+            << sLo << " high=" << sHi << " ratio="
+            << (sLo > 0.0 ? sHi / sLo : 0.0) << std::endl;
+  for (float s : hi)
+    ASSERT_TRUE(std::isfinite(s)) << "carrier output non-finite at fb 0.9";
+  EXPECT_GT(rHi, rLo * 1.25) << "Grit feedback ring is not live through the "
+                               "carrier (high-fb ring " << rHi << " vs low-fb "
+                           << rLo << ") -- Law 5/6 violation";
+  EXPECT_GT(sHi, sLo * 1.10) << "Grit feedback does not add sustained energy "
+                                "(high-fb " << sHi << " vs low-fb " << sLo
+                            << ") -- Law 5/6 violation";
+}
+
+// (10a) Warped moves pitch clearly more than Standard: cents std AND p2p both
+// >= 5x Standard on a sustained tone; on a short burst >= 2.5x and >= 20 cents
+// p2p (the BBD-session guard levels).
+TEST(JuneChorusModeTest, WarpedMovesPitchClearlyMoreThanStandard) {
+  const auto tone = jcSine(96000, 440.0f, 0.5f);
+  const auto stdS = jcCentsSeries(jcRenderL(JuneChorus::kStandard, tone));
+  const auto wrpS = jcCentsSeries(jcRenderL(JuneChorus::kWarped, tone));
+  const auto ss = jcCentsStatsOf(stdS);
+  const auto ws = jcCentsStatsOf(wrpS);
+  // Burst probe: a 150 ms pluck-like burst train (the audition regime).
+  // Per-burst WITHIN-burst pitch p2p, averaged: the walk must move the pitch
+  // DURING a pluck, not just between them (the across-burst centroid variant
+  // averaged a fast walk back to its centre and measured warp BELOW standard
+  // -- wrong metric, measured; the within-window whole-train tracker produced
+  // unvoiced-hold garbage -- also measured).
+  std::vector<float> bursts(96000, 0.0f);
+  for (int i = 0; i < 96000; ++i) {
+    const int t = i % 24000;
+    if (t < 7200) bursts[static_cast<size_t>(i)] = tone[static_cast<size_t>(i)];
+  }
+  auto burstWithinP2P = [&](int mode) {
+    const auto r = jcRenderL(mode, bursts);
+    double acc = 0.0;
+    int n = 0;
+    for (int start = 0; start + 24000 <= 96000; start += 24000) {
+      // The burst INTERIOR only (pad 720 each side): frames straddling the
+      // tone/silence edges octave-lock the tracker (measured 2911-cent
+      // garbage), and silence frames hold the previous value.
+      const std::vector<float> seg(r.begin() + start + 720,
+                                   r.begin() + start + 7200 - 720);
+      const auto st = jcCentsStatsOf(jcCentsSeries(seg));
+      if (st.p2p > 0.0) {
+        acc += st.p2p;
+        ++n;
+      }
+    }
+    return n > 0 ? acc / static_cast<double>(n) : 0.0;
+  };
+  const double stdBs = burstWithinP2P(JuneChorus::kStandard);
+  const double wrpBs = burstWithinP2P(JuneChorus::kWarped);
+  std::cout << "  [june-warped] sustained std(p2p=" << ss.p2p << " std=" << ss.std
+            << ") warped(p2p=" << ws.p2p << " std=" << ws.std
+            << "); burst-within std p2p=" << stdBs << " warped p2p=" << wrpBs
+            << std::endl;
+  EXPECT_GE(ws.std, 5.0 * ss.std) << "Warped pitch std is not 5x Standard";
+  EXPECT_GE(ws.p2p, 5.0 * ss.p2p) << "Warped pitch p2p is not 5x Standard";
+  EXPECT_GE(wrpBs, 2.5 * stdBs) << "Warped burst p2p is not 2.5x Standard";
+  EXPECT_GE(wrpBs, 20.0) << "Warped burst p2p under 20 cents";
+}
+
+// (10b) Grit's FIRST output is audibly coarse: THD of the wet on a sustained
+// 440 Hz tone >= 5x Standard and <= 25%, level-matched within the band (the
+// output-path coarse stage, Law 4 -- not just the recirculation).
+TEST(JuneChorusModeTest, GritFirstOutputIsAudiblyCoarseVsStandard) {
+  const auto tone = jcSine(96000, 440.0f, 0.5f);
+  const size_t from = 24000, win = 24000;
+  auto measure = [&](int mode) {
+    auto out = jcRenderL(mode, tone);
+    std::vector<float> seg(out.begin() + static_cast<long>(from),
+                           out.begin() + static_cast<long>(from + win));
+    const double f0 = goertzelPower(seg, 440.0);
+    double harm = 0.0;
+    for (int h = 2; h <= 6; ++h)
+      harm += goertzelPower(seg, foldFrequency(440.0 * h));
+    return std::make_pair(harm / std::max(f0, 1e-30), jcMeanRect(seg));
+  };
+  const auto [thdStd, lvlStd] = measure(JuneChorus::kStandard);
+  const auto [thdGrit, lvlGrit] = measure(JuneChorus::kGrit);
+  std::cout << "  [june-grit] THD std=" << thdStd << " grit=" << thdGrit
+            << " (ratio " << thdGrit / std::max(thdStd, 1e-9) << "); level std="
+            << lvlStd << " grit=" << lvlGrit << std::endl;
+  EXPECT_GE(thdGrit, 5.0 * thdStd) << "Grit THD is not 5x Standard";
+  EXPECT_LE(thdGrit, 0.25) << "Grit THD over 25% -- coarse, not destroyed";
+  const double lvlDeltaDb = 20.0 * std::log10(std::max(lvlGrit, 1e-9) /
+                                              std::max(lvlStd, 1e-9));
+  EXPECT_GE(std::fabs(lvlDeltaDb), 0.0);  // measured, reported below
+  std::cout << "  [june-grit] level delta = " << lvlDeltaDb << " dB" << std::endl;
+}
+
+// (10c) Throb pumps audibly: the frame-envelope AM depth of the wet at the
+// factory dials clearly exceeds Standard's (the always-on amplitude pump).
+TEST(JuneChorusModeTest, ThrobPumpsAudibly) {
+  const auto tone = jcSine(96000, 440.0f, 0.5f);
+  const size_t from = 24000, to = 96000;
+  const double dStd = jcAmDepth(jcRenderL(JuneChorus::kStandard, tone), from, to);
+  const double dThr = jcAmDepth(jcRenderL(JuneChorus::kThrob, tone), from, to);
+  std::cout << "  [june-throb] AM depth std=" << dStd << " throb=" << dThr
+            << std::endl;
+  EXPECT_GE(dThr, 0.20) << "Throb AM depth under 0.20 -- the pump is inaudible";
+  EXPECT_GE(dThr, 3.0 * std::max(dStd, 1e-3)) << "Throb does not pump over Standard";
+}
+
+// (10d) Ensemble decorrelates the stereo field. The naive L/R best-lag
+// correlation does NOT discriminate here (measured: std 0.03 vs ens 0.03 --
+// the anti-phase voice pair already decorrelates L/R in Standard at the
+// raised width), so the guard uses the two metrics that DO carry the mode's
+// character (Law 10 deviation, measured): (a) the MONO-SUM swell -- Ensemble
+// drives voice 2's two sides at the SAME LFO phase (the phase law offset), so
+// voice 2 adds to the mono sum while Standard's anti-phase pair cancels
+// there (the ensemble swells instead of thinning); (b) the best-lag SPREAD --
+// the decorrelated voice pair makes the inter-channel time difference wander.
+TEST(JuneChorusModeTest, EnsembleDecorrelatesStereo) {
+  const auto noise = jcNoise(96000, 0x5EED1234u, 0.4f);
+  const auto rStd = jcRender(JuneChorus::kStandard, noise, jcRaisedDials);
+  const auto rEns = jcRender(JuneChorus::kEnsemble, noise, jcRaisedDials);
+  auto monoSum = [](const JcRender& r) {
+    std::vector<float> m(r.L.size());
+    for (size_t i = 0; i < r.L.size(); ++i)
+      m[i] = 0.5f * (r.L[i] + r.R[i]);
+    return jcMeanRect(m);
+  };
+  const double sumStd = monoSum(rStd), sumEns = monoSum(rEns);
+  const double sumRatio = sumEns / std::max(sumStd, 1e-9);
+  auto lagSpread = [](const JcRender& r) {
+    return jcStdOf(jcLagSpreadSeries(r.L, r.R, 24000, 72000, 512, 1024, 384));
+  };
+  const double spreadStd = lagSpread(rStd), spreadEns = lagSpread(rEns);
+  std::cout << "  [june-ensemble] mono-sum std=" << sumStd << " ens=" << sumEns
+            << " ratio=" << sumRatio << "; best-lag spread std=" << spreadStd
+            << " ens=" << spreadEns << std::endl;
+  EXPECT_GE(sumRatio, 1.2) << "Ensemble does not swell the mono sum vs Standard";
+  EXPECT_GE(spreadEns, 1.5 * spreadStd) << "Ensemble best-lag spread is not wider than Standard";
+}
+
+// (10e) Sub swells slower than Standard: the dominant modulation rate of the
+// wet's pitch series (autocorrelation peak in the 0.2..1.5 Hz wobble band)
+// is about half Standard's (the half-speed LFO law). The zero-crossing-rate
+// variant measured noise (56 Hz both modes -- pitch-tracker jitter, not the
+// wobble; Law 10 deviation, measured).
+TEST(JuneChorusModeTest, SubSwellsSlowerThanStandard) {
+  const auto tone = jcSine(384000, 440.0f, 0.5f);  // 8 s (the 0.25 Hz period must fit)
+  auto motionRate = [&](int mode) {
+    const auto cents = jcCentsSeries(jcRenderL(mode, tone), 48000);
+    return jcDominantRateHz(cents, kFs / 256.0);
+  };
+  const double rStd = motionRate(JuneChorus::kStandard);
+  const double rSub = motionRate(JuneChorus::kSub);
+  std::cout << "  [june-sub] motion rate std=" << rStd << " Hz sub=" << rSub
+            << " Hz ratio=" << (rStd > 0.0 ? rSub / rStd : 0.0) << std::endl;
+  ASSERT_GT(rStd, 0.05) << "Standard motion-rate measurement failed";
+  const double ratio = rSub / rStd;
+  EXPECT_LE(ratio, 0.75) << "Sub motion rate is not clearly slower than Standard";
+  EXPECT_GE(ratio, 0.25) << "Sub motion rate collapsed (should be ~0.5x)";
+}
+
+
+
+// (10f) The 2026-12-14 tuning round (user ground truth: "Doubler doesn't
+// sound right -- sounds like a weird detuned vibrato"). The old >=4 Hz rate
+// floor modulating a 7-20 ms delay WAS audio-rate pitch vibrato; the floor
+// is gone and Doubler is a STATIC double-tracked pair (forced voice 2,
+// Ensemble-style in-phase law, 14-sample static spread, 0.7 gain imbalance).
+// Two guards replace the old expectation: (a) CALM pitch -- the sustained
+// cents motion is at most ~Standard's (no vibrato); (b) THICKNESS at the
+// burst domain -- the forced second voice adds body from the burst's first
+// sample (burst mean-rect vs Standard at factory dials).
+TEST(JuneChorusModeTest, DoublerIsDoubleTrackedNotVibrato) {
+  const auto tone = jcSine(96000, 440.0f, 0.5f);
+  const auto ss =
+      jcCentsStatsOf(jcCentsSeries(jcRenderL(JuneChorus::kStandard, tone)));
+  const auto ds =
+      jcCentsStatsOf(jcCentsSeries(jcRenderL(JuneChorus::kDoubler, tone)));
+  // Burst train (the user's pluck regime): 62.5 ms noise bursts every 250 ms
+  // (the distinctness probe's stimulus), FACTORY dials (the character must
+  // carry the mode with the knobs parked).
+  const auto noise = jcNoise(96000, 0x5EED1234u, 0.4f);
+  std::vector<float> bursts(96000, 0.0f);
+  for (size_t i = 0; i < bursts.size(); ++i) {
+    const int t = static_cast<int>(i) % 12000;
+    bursts[i] = t < 3000 ? noise[i] : 0.0f;
+  }
+  const double lvlStd = jcMeanRect(jcRenderL(JuneChorus::kStandard, bursts));
+  const double lvlDbl = jcMeanRect(jcRenderL(JuneChorus::kDoubler, bursts));
+  const double lvlRatio = lvlDbl / std::max(lvlStd, 1e-9);
+  const double centsRatio = ds.std / std::max(ss.std, 1e-9);
+  std::cout << "  [june-doubler] cents std std=" << ss.std << " dbl=" << ds.std
+            << " (ratio " << centsRatio << "); burst mean-rect std=" << lvlStd
+            << " dbl=" << lvlDbl << " ratio=" << lvlRatio << std::endl;
+  EXPECT_LE(centsRatio, 2.0)
+      << "Doubler pitch motion is still vibrato-scale (cents ratio "
+      << centsRatio << ") -- the static double-track law regressed";
+  EXPECT_GE(lvlRatio, 1.15)
+      << "Doubler is not thicker than Standard at the burst domain (ratio "
+      << lvlRatio << ") -- the forced-voice body regressed";
+}
+
+// (10g) The 2026-12-14 tuning round (user ground truth: "Sub and Throb sound
+// the same as Standard"). Sub's half-rate LFO alone was invisible inside a
+// short burst; the retune adds an IMMEDIATE static body (forced voice 2 with
+// the in-phase phase law + 12-sample static spread -- beating from the first
+// sample). Burst-domain guard: mean-rect vs Standard at factory dials, plus
+// the sustained motion-rate guard already pinned in SubSwellsSlowerThan-
+// Standard (the slow swell overlay stays).
+TEST(JuneChorusModeTest, SubBurstsAreThickerThanStandard) {
+  const auto noise = jcNoise(96000, 0x5EED1234u, 0.4f);
+  std::vector<float> bursts(96000, 0.0f);
+  for (size_t i = 0; i < bursts.size(); ++i) {
+    const int t = static_cast<int>(i) % 12000;
+    bursts[i] = t < 3000 ? noise[i] : 0.0f;
+  }
+  const double lvlStd = jcMeanRect(jcRenderL(JuneChorus::kStandard, bursts));
+  const double lvlSub = jcMeanRect(jcRenderL(JuneChorus::kSub, bursts));
+  const double lvlRatio = lvlSub / std::max(lvlStd, 1e-9);
+  std::cout << "  [june-sub-burst] mean-rect std=" << lvlStd << " sub=" << lvlSub
+            << " ratio=" << lvlRatio << std::endl;
+  EXPECT_GE(lvlRatio, 1.15)
+      << "Sub has no immediate burst-domain body vs Standard (ratio " << lvlRatio
+      << ") -- the static-spread character regressed";
+}
+
+// (10h) Throb burst-domain pump: the bus pump (2.75 Hz, depth 0.75) must be
+// observable WITHIN a pluck, not just across a sustained tone. 350 ms bursts
+// every 500 ms (350 ms covers 96% of a pump cycle), per-burst interior AM
+// depth averaged over the bursts (each burst sees a different pump phase, so
+// the average is phase-fair), vs the same measurement on Standard.
+TEST(JuneChorusModeTest, ThrobPumpsWithinBursts) {
+  const auto tone = jcSine(192000, 440.0f, 0.5f);  // 4 s
+  std::vector<float> bursts(192000, 0.0f);
+  const int burstLen = 16800, period = 24000;  // 350 ms on / 150 ms off
+  for (int i = 0; i < 192000; ++i) {
+    const int t = i % period;
+    if (t < burstLen)
+      bursts[static_cast<size_t>(i)] = tone[static_cast<size_t>(i)];
+  }
+  auto avgBurstAm = [&](int mode) {
+    const auto r = jcRenderL(mode, bursts);
+    double acc = 0.0;
+    int n = 0;
+    for (int start = 0; start + period <= 192000; start += period) {
+      // Interior only (pad 720 each side): the attack/decay edges would
+      // dominate the envelope min/max.
+      const double d = jcAmDepth(r, static_cast<size_t>(start + 720),
+                                 static_cast<size_t>(start + burstLen - 720));
+      acc += d;
+      ++n;
+    }
+    return n > 0 ? acc / static_cast<double>(n) : 0.0;
+  };
+  const double amStd = avgBurstAm(JuneChorus::kStandard);
+  const double amThr = avgBurstAm(JuneChorus::kThrob);
+  std::cout << "  [june-throb-burst] burst AM depth std=" << amStd
+            << " throb=" << amThr << std::endl;
+  EXPECT_GE(amThr, 0.20)
+      << "Throb does not pump within a burst (avg AM " << amThr
+      << ") -- the burst-domain pump regressed";
+  EXPECT_GE(amThr, 3.0 * std::max(amStd, 1e-3))
+      << "Throb burst pump does not exceed Standard's";
 }

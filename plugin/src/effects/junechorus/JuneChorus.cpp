@@ -8,13 +8,19 @@
 
 float JuneChorus::nextLfo(Voice& v) {
   // Triangle LFO: phase walks +-1, 4*rate per second.
-  if (v.lfoPhase >= 1.0f) {
-    v.lfoSign = -1.0f;
-  } else if (v.lfoPhase <= -1.0f) {
-    v.lfoSign = 1.0f;
+  return nextTri(v.lfoPhase, v.lfoSign, v.lfoStep);
+}
+
+float JuneChorus::nextTri(float& phase, float& sign, float step) {
+  // Triangle LFO: phase walks +-1, `step` per sample with the sign flip at the
+  // endpoints (the nextLfo law, standalone for the Warped walk LFOs).
+  if (phase >= 1.0f) {
+    sign = -1.0f;
+  } else if (phase <= -1.0f) {
+    sign = 1.0f;
   }
-  v.lfoPhase += v.lfoStep * v.lfoSign;
-  return v.lfoPhase;
+  phase += step * sign;
+  return phase;
 }
 
 float JuneChorus::processVoice(Voice& v, float in) {
@@ -32,8 +38,23 @@ float JuneChorus::processVoice(Voice& v, float in) {
   // < 0), so the read index is modular-wrapped to [0, length-1] to handle
   // both the negative and the positive-overflow cases.
   const float pairCoef = 1.0f - 2.0f * smoothModAmt_;
-  const float offset =
+  float offset =
       (nextLfo(v) * smoothModAmt_ + pairCoef) * v.delaySamples;
+
+  // Warped (hard-skip whole-term swap; M0 never runs this): a deterministic
+  // pitch wander -- NO PRNG (the engine's determinism is the test contract).
+  // Two triangle walkers at an irrational ratio (walker 1 runs at
+  // kWarpedBeatRatio of the main rate); their PRODUCT is a non-harmonic beat
+  // that never repeats in an audible window, one-pole smoothed (~90 ms) and
+  // bounded to +-warpAmp_ samples. The sides walk with OPPOSITE signs
+  // (warpSignBase, the L/R decorrelation law); warpAmp_ carries the mode depth
+  // floor (max(depth, kWarpedDepthFloor)*kWarpMaxSamples, set in setParams).
+  if (mode_ == kWarped) {
+    const float beat = nextTri(v.warpPhase, v.warpSign, v.warpStep) *
+                       nextTri(v.warpPhase2, v.warpSign2, v.warpStep2);
+    v.warpSmooth += warpCoef_ * (beat * v.warpSignBase * warpAmp_ - v.warpSmooth);
+    offset += v.warpSmooth;
+  }
 
   // Compute the read pointer based on the offset. The modular wrap bounds
   // readPos to [0, length-1] regardless of the sign or magnitude of offset.
@@ -59,9 +80,28 @@ float JuneChorus::processVoice(Voice& v, float in) {
   v.lpOut = (1.0f - p) * out + p * v.lpOut;
   out = v.lpOut;
 
+  // LoFi (hard-skip whole-term swap; M0 never runs this): a zero-order hold
+  // every kLoFiZohDiv samples (24 kHz at 48 kHz -- the deliberate re-aliasing
+  // IS the mode character) + the coarse quantiser on the held read. The read
+  // path IS the output path in this engine (read -> LP -> output AND the
+  // feedback write), so the hold/quant hits the FIRST signal, not just the
+  // recirculation (Law 4).
+  if (mode_ == kLoFi) {
+    if (++v.zohCnt >= kLoFiZohDiv) {
+      v.zohCnt = 0;
+      v.zohHold = out;
+    }
+    out = lofiQuant(v.zohHold);
+  }
+
   // Write the input + the feedback loop into the delay line and advance the
   // write pointer. smoothFb_ 0 (the default) is a no-op: lineInput == in.
-  const float lineInput = in + smoothFb_ * v.lastOut;
+  // Grit (hard-skip whole-term swap): the write saturates in the UNIT-GAIN
+  // form tanh(x*g)/g -- slope 1 at 0 so small passes never lose level (the
+  // old-law trap), and the loop stays bounded by fb_ <= 0.6 regardless.
+  float lineInput = in + smoothFb_ * v.lastOut;
+  if (mode_ == kGrit)
+    lineInput = softClipUnit(lineInput, kGritWriteDrive);
   v.line[static_cast<size_t>(v.writePos)] = lineInput;
   v.writePos = (v.writePos + 1 >= v.length) ? 0 : v.writePos + 1;
   v.lastOut = raw;  // the feedback tap: the line read this sample
@@ -97,6 +137,10 @@ void JuneChorus::prepare(double sampleRate) {
 
   // Sample-rate-independent smoothing rate: tau = 5 ms.
   smoothRate_ = 1.0f - std::exp(-1.0f / (0.005f * static_cast<float>(sampleRate_)));
+  // Warped walk one-pole: tau = kWarpedTauSec (the named tunable; the walk
+  // must pass its beat energy through -- a 90 ms pole muted a 7 ms-delay
+  // chorus's wander into inaudibility, measured).
+  warpCoef_ = 1.0f - std::exp(-1.0f / (kWarpedTauSec * static_cast<float>(sampleRate_)));
 
   setParams(params_);
   reset();
@@ -111,6 +155,15 @@ void JuneChorus::reset() {
   smoothWidth_ = widthTarget_;
   gain1_ = gain1Target_;
   gain2_ = gain2Target_;
+  // Mode wave: re-sync the live-edge latch + clear the mode dynamics state
+  // (the reset path never inherits a walk/pump phase from the previous state).
+  lastMode_ = params_.mode;
+  resetModeDynamics();
+  // Cold start: the transition ramps snap to their hard-skip endpoints.
+  forceV2Gain_ = 0.0f;
+  gritWetMix_ = 0.0f;
+  throbMix_ = 1.0f;
+  wideAdd_ = 0.0f;
 
   for (int side = 0; side < 2; ++side)
     for (int k = 0; k < 2; ++k) {
@@ -131,6 +184,15 @@ void JuneChorus::reset() {
 
 void JuneChorus::setLane(int lane) { lane_ = (lane > 0) ? 1 : 0; }
 
+void JuneChorus::setParamsFromState(const Params& in) {
+  // The non-latching restore path (the BbdDelay/TapeEcho precedent): sync the
+  // latch BEFORE setParams so a restored non-Standard state does not fire the
+  // live mode edge (resetModeDynamics) -- the saved numbers win, the mode
+  // dynamics start clean (reset() clears them anyway).
+  lastMode_ = juce::jlimit(0, kNumModes - 1, in.mode);
+  setParams(in);
+}
+
 void JuneChorus::setParams(const Params& in) {
   Params p = in;
   p.chorus1Enable = p.chorus1Enable >= 0.5 ? 1.0 : 0.0;
@@ -146,6 +208,15 @@ void JuneChorus::setParams(const Params& in) {
   p.width = juce::jlimit(0.0, 1.0, p.width);
   p.c1Level = juce::jlimit(0.0, 1.0, p.c1Level);
   p.c2Level = juce::jlimit(0.0, 1.0, p.c2Level);
+  p.mode = juce::jlimit(0, kNumModes - 1, p.mode);
+  // Mode edge (live UI/chain transition): the mode-gated dynamics reset here;
+  // the latch updates AFTER the check (the BBD law). setParamsFromState
+  // pre-syncs the latch on restore so this never fires on a state load.
+  const bool modeEdge = p.mode != lastMode_;
+  if (modeEdge)
+    resetModeDynamics();
+  lastMode_ = p.mode;
+  mode_ = p.mode;
   params_ = p;
 
   const double sr = sampleRate_ > 0.0 ? sampleRate_ : 48000.0;
@@ -157,29 +228,109 @@ void JuneChorus::setParams(const Params& in) {
   const double hz1 = std::max(0.05, p.chorus1Rate);
   const double hz2 = std::max(0.05, p.chorus2Rate);
 
+  // Ensemble (whole-term selects; ZERO knob seeds -- the knobs stay where the
+  // user put them): voice 2 is FORCED on in-mode (the approved enable branch
+  // override -- the M2 toggle returns when the mode changes), the voice-2 rate
+  // is detuned off voice 1, and the depth rides a floor.
+  double hz1Eff = hz1;
+  double hz2Eff = hz2;
+  double depthEff = p.depth;
+  double tone1Eff = p.c1Tone;
+  double tone2Eff = p.c2Tone;
+  double fbEff = p.feedback;
+  switch (static_cast<Mode>(mode_)) {
+    case kEnsemble:
+      depthEff = std::max(depthEff, static_cast<double>(kEnsembleDepthFloor));
+      hz2Eff = hz2 * kEnsembleRateDetune;
+      break;
+    case kWarped:
+      depthEff = std::max(depthEff, static_cast<double>(kWarpedDepthFloor));
+      break;
+    case kDoubler:
+      // The 2026-12-14 tuning round REMOVED the old >=4 Hz rate floor: on a
+      // 7-20 ms delay that floor WAS audio-rate pitch vibrato (the user's
+      // "weird detuned vibrato"). Doubler is now a STATIC double-track: the
+      // rates stay on the user's knobs (0..1 Hz, already shallow) and the
+      // character rides the forced voice 2 + the static spread + the gain
+      // imbalance (below, in the delay/phase/gain stages).
+      break;
+    case kGrit:
+      fbEff = std::max(fbEff, static_cast<double>(kGritFbFloor));
+      break;
+    case kLoFi:
+      tone1Eff = std::min(tone1Eff, static_cast<double>(kLoFiToneCeil));
+      tone2Eff = std::min(tone2Eff, static_cast<double>(kLoFiToneCeil));
+      break;
+    case kSub:
+      depthEff = std::max(depthEff, static_cast<double>(kSubDepthFloor));
+      hz1Eff *= kSubRateScale;
+      hz2Eff *= kSubRateScale;
+      break;
+    case kStandard:
+    case kWide:
+    case kThrob:
+    default:
+      break;
+  }
+
   enable_[0] = (p.chorus1Enable >= 0.5) ? 1 : 0;
   enable_[1] = (p.chorus2Enable >= 0.5) ? 1 : 0;
+  // Ensemble/Doubler/Sub force voice 2 on in-mode (the approved enable branch
+  // override, extended to the static double-track modes by the 2026-12-14
+  // tuning round) -- implemented in process() as the forceV2Gain_ ramp so the
+  // forced voice glides in/out across the mode edges instead of stepping (the
+  // M2 toggle returns when the mode changes; params() still reports the user's
+  // c2Enable -- the zero-seed law).
 
   // Depth: the LFO amount 0.3 at the 0.5 default (modAmount = depth*0.6)
   // and the read-position pair coefficient 0.4 (1.0 - 2.0*modAmount) --
   // together they reproduce the original (lfo*0.3 + 0.4) law bit-for-bit at
   // the defaults. modAmount 0 = a static read at the full base delay.
-  modAmt_ = static_cast<float>(p.depth * 0.6);
+  modAmt_ = static_cast<float>(depthEff * 0.6);
   pairCoef_ = 1.0f - 2.0f * modAmt_;
 
   // Per-voice time: 0..1 -> 1..18.14 ms (1.0 + time*120/7 = 7.0 ms at the
-  // 0.35 default); the lines are sized for the 20 ms max in prepare().
-  const float delay1 =
+  // 0.35 default); the lines are sized for the 20 ms max in prepare(). Wide
+  // (whole-term select) offsets voice 2's base delay a few samples for the
+  // inter-voice time spread.
+  float delay1 =
       static_cast<float>((1.0 + p.c1Time * (120.0 / 7.0)) * sr / 1000.0);
-  const float delay2 =
+  float delay2 =
       static_cast<float>((1.0 + p.c2Time * (120.0 / 7.0)) * sr / 1000.0);
+  if (mode_ == kWide)
+    delay2 += kWideSpreadSamples;
+  // Doubler/Sub (the 2026-12-14 tuning round): a SMALL STATIC spread against
+  // voice 1 -- the instant thickness/beating a short burst can hear from its
+  // first sample (no motion needed; Law 4).
+  if (mode_ == kDoubler)
+    delay2 += kDoublerSpreadSamples;
+  if (mode_ == kSub)
+    delay2 += kSubSpreadSamples;
 
   // Per-voice tone: 0..1 -> 0.682..0.99 LP cutoff (0.95 at the 0.87 default).
-  const float cut1 = 0.682f + 0.308f * static_cast<float>(p.c1Tone);
-  const float cut2 = 0.682f + 0.308f * static_cast<float>(p.c2Tone);
+  const float cut1 = 0.682f + 0.308f * static_cast<float>(tone1Eff);
+  const float cut2 = 0.682f + 0.308f * static_cast<float>(tone2Eff);
 
-  // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off).
-  fb_ = static_cast<float>(p.feedback * 0.6);
+  // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off). Grit rides
+  // the mode floor BEFORE the *0.6 cap, so the loop stays <= 0.6 (Law 5).
+  fb_ = static_cast<float>(fbEff * 0.6);
+
+  // Warped walk: amplitude = max(depth, floor)*kWarpMaxSamples (the floor was
+  // applied into depthEff), steps from the EFFECTIVE rates with the mode's own
+  // rate floor (a parked Rate knob still wanders); walker 1 at the golden-ratio
+  // beat, walker 2 at the walk rate; the side signs decorrelate L/R.
+  warpAmp_ = modAmt_ * kWarpMaxSamples;
+  const double warpRate = std::max(hz1Eff, kWarpedWalkRateFloorHz);
+  const float warpStep =
+      static_cast<float>(4.0 * warpRate * kWarpedBeatRatio / sr);
+  const float warpStep2 = static_cast<float>(4.0 * warpRate / sr);
+  for (int side = 0; side < 2; ++side)
+    for (int k = 0; k < 2; ++k) {
+      Voice& v = voices_[static_cast<size_t>(side)][static_cast<size_t>(k)];
+      v.warpSignBase = (side == 0) ? 1.0f : -1.0f;
+      v.warpStep = warpStep;
+      v.warpStep2 = warpStep2;
+    }
 
   // Phase law: voice 1 = L 1.0 / R -1.0, voice 2 = L -1.0 /
   // R 1.0 (the stock opposite-phase stereo). The two side pairs are the
@@ -191,18 +342,30 @@ void JuneChorus::setParams(const Params& in) {
   voices_[1][0].lfoPhase = -1.0f;   // stock: opposite phase
   voices_[0][1].lfoPhase = -1.0f;
   voices_[1][1].lfoPhase = 1.0f;    // stock: opposite phase
-  voices_[0][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
-  voices_[1][0].lfoStep = static_cast<float>(4.0 * hz1 / sr);
-  voices_[0][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
-  voices_[1][1].lfoStep = static_cast<float>(4.0 * hz2 / sr);
+  if (mode_ == kEnsemble || mode_ == kDoubler || mode_ == kSub) {
+    // Ensemble/Doubler/Sub (hard-skip whole-term swap of the phase law):
+    // voice 2's phase is offset from the stock anti-phase law -- the two
+    // voices no longer cancel on the averaged input (they ADD: the ensemble
+    // swells / the double-track and Sub thicken instead of thinning).
+    voices_[0][1].lfoPhase = -1.0f + 2.0f * kEnsemblePhaseOffset;
+    voices_[1][1].lfoPhase = 1.0f - 2.0f * kEnsemblePhaseOffset;
+  }
+  voices_[0][0].lfoStep = static_cast<float>(4.0 * hz1Eff / sr);
+  voices_[1][0].lfoStep = static_cast<float>(4.0 * hz1Eff / sr);
+  voices_[0][1].lfoStep = static_cast<float>(4.0 * hz2Eff / sr);
+  voices_[1][1].lfoStep = static_cast<float>(4.0 * hz2Eff / sr);
 
   // Width: the M/S side-gain target (smoothed in process toward this).
   // Clamped exactly like BbdChorus's width stage.
   widthTarget_ = juce::jlimit(0.0f, 1.0f, static_cast<float>(p.width));
 
   // Per-voice level: 0..1 -> gain 0..2 (0.5 = 1.0 = 0 dB, 0 = mute, 1 = +6 dB).
+  // Doubler (whole-term select): voice 2 runs quieter for the thickness
+  // imbalance (the doubled pair never phase-cancels into a thin mono).
   gain1Target_ = 2.0f * static_cast<float>(p.c1Level);
   gain2Target_ = 2.0f * static_cast<float>(p.c2Level);
+  if (mode_ == kDoubler)
+    gain2Target_ *= kDoublerVoiceGain;
 
   // The per-voice base delay + cutoff targets (7 ms / 0.95 at the defaults);
   // process() smooths each voice's delaySamples/smoothCutoff toward them.
@@ -230,17 +393,41 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
   // One voice pair per sample side: the side sum is voice 1 + voice 2
   // (each gated + DC-blocked on the running sum) at the 1.4 wet gain. The DRY is NOT added — the block's
   // surrounding Mix blends this wet against the dry copy (the house law).
+  // Throb/Grit ride mode-gated branches on the voice gains / the wet stage
+  // (hard-skip whole-term swaps; M0 never runs them).
   auto sideProc = [this](int side, float in, float& wet) {
+    // The Throb pump NO LONGER rides here (the 2026-12-14 tuning round moved
+    // it to the wet-bus OUTPUT stage, post-M/S -- there it was too shallow /
+    // slow and read as "same as Standard" at the user's regime).
+    const float g1 = gain1_, g2 = gain2_;
     float result = 0.0f;
     if (enable_[0] != 0) {
-      result += processVoice(voices_[static_cast<size_t>(side)][0], in) * gain1_;
+      result += processVoice(voices_[static_cast<size_t>(side)][0], in) * g1;
       dcTick(dcBlocks_[static_cast<size_t>(side)][0], &result);
     }
-    if (enable_[1] != 0) {
-      result += processVoice(voices_[static_cast<size_t>(side)][1], in) * gain2_;
+    // Voice 2: the hard user gate (M2 toggle) OR the forced-voice ramp
+    // (Ensemble/Doubler/Sub). forceV2Gain_ is exactly 0.0f outside those
+    // modes -> the whole block hard-skips (the M0 law); inside them the
+    // forced voice rides g2*forceV2Gain_ so it never steps in or out.
+    const bool v2hard = enable_[1] != 0;
+    const bool v2forced = forceV2Gain_ > 0.0f;
+    if (v2hard || v2forced) {
+      const float v2g = v2hard ? g2 : (g2 * forceV2Gain_);
+      result += processVoice(voices_[static_cast<size_t>(side)][1], in) * v2g;
       dcTick(dcBlocks_[static_cast<size_t>(side)][1], &result);
     }
     wet = result * kWetGain;
+    // Grit coarse OUTPUT stage (Law 4: the FIRST signal is audibly coarse --
+    // the read path IS the output path here). Output-side only: the feedback
+    // loop stability law stands on the write path alone. gritWetMix_ ramps
+    // the stage in/out across the Grit edges (fold/quant are level-discontinuous
+    // when hard-gated); at the endpoints it hard-skips, so M0 is untouched.
+    if (gritWetMix_ > 0.0f) {
+      const float staged = gritWetStage(wet);
+      wet = (gritWetMix_ >= 1.0f)
+                ? staged
+                : wet + gritWetMix_ * (staged - wet);
+    }
   };
 
   for (int i = 0; i < numSamples; ++i) {
@@ -255,6 +442,45 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
     for (auto& side : voices_)
       for (auto& v : side)
         v.delaySamples += (v.delayTarget - v.delaySamples) * smoothRate_;
+    // Throb pump phase + envelope carrier (hard-skip: M0 never advances it;
+    // the carrier glides to exactly 1.0f outside Throb so the gated multiply
+    // at the wet-bus output never runs there -- the M0 bit-identity law).
+    if (mode_ == kThrob) {
+      throbPhase_ += static_cast<float>(kThrobHz / sampleRate_);
+      if (throbPhase_ >= 1.0f)
+        throbPhase_ -= 1.0f;
+      throbMix_ = (1.0f - kThrobDepth *
+                            (0.5f - 0.5f * std::cos(6.2831853f * throbPhase_))) *
+                  kThrobMakeup;
+    } else if (throbMix_ != 1.0f) {
+      throbMix_ += (1.0f - throbMix_) * smoothRate_;
+      if (std::fabs(1.0f - throbMix_) < 1e-6f)
+        throbMix_ = 1.0f;
+    }
+    // Forced-voice-2 ramp (Ensemble/Doubler/Sub) + Grit wet-stage ramp
+    // (5 ms one-poles that snap to their hard-skip endpoints; see the member
+    // comments).
+    const bool forceV2 = (mode_ == JuneChorus::kEnsemble ||
+                          mode_ == JuneChorus::kDoubler ||
+                          mode_ == JuneChorus::kSub);
+    const float forceV2T = forceV2 ? 1.0f : 0.0f;
+    forceV2Gain_ += (forceV2T - forceV2Gain_) * smoothRate_;
+    if (forceV2Gain_ < 1e-6f)
+      forceV2Gain_ = 0.0f;
+    else if (forceV2Gain_ > 1.0f - 1e-6f)
+      forceV2Gain_ = 1.0f;
+    const float gritT = (mode_ == kGrit) ? 1.0f : 0.0f;
+    gritWetMix_ += (gritT - gritWetMix_) * smoothRate_;
+    if (gritWetMix_ < 1e-6f)
+      gritWetMix_ = 0.0f;
+    else if (gritWetMix_ > 1.0f - 1e-6f)
+      gritWetMix_ = 1.0f;
+    const float wideT = (mode_ == kWide) ? 1.0f : 0.0f;
+    wideAdd_ += (wideT - wideAdd_) * smoothRate_;
+    if (wideAdd_ < 1e-6f)
+      wideAdd_ = 0.0f;
+    else if (wideAdd_ > 1.0f - 1e-6f)
+      wideAdd_ = 1.0f;
 
     if (isStereo) {
       // Mono-chain input law (the lane law, mirrors TapeEcho): the input is
@@ -274,18 +500,38 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
       sideProc(1, avg, wet1);
       wet0 = std::isfinite(wet0) ? juce::jlimit(-10.0f, 10.0f, wet0) : 0.0f;
       wet1 = std::isfinite(wet1) ? juce::jlimit(-10.0f, 10.0f, wet1) : 0.0f;
-      const float g = 2.0f * smoothWidth_;
+      // Wide (ramped, hard-skip at the endpoint): the M/S side gain is
+      // boosted by kWideSideGainAdd (vs the stock law) -- wideAdd_ glides
+      // 0<->1 across the Wide edges (a hard +1.0 step on the side signal
+      // measured a 0.47 click at the edge); at exactly 0.0f the else branch
+      // IS the stock expression (the M0 bit-identity law). Mode still
+      // overlays (the Width knob keeps scaling the side on top).
+      const float g = (wideAdd_ > 0.0f)
+                          ? 2.0f * smoothWidth_ + wideAdd_ * kWideSideGainAdd
+                          : 2.0f * smoothWidth_;
       const float m = 0.5f * (wet0 + wet1);
       const float s = 0.5f * (wet0 - wet1);
       outL[i] = m + g * s;
       outR[i] = m - g * s;
+      // Throb (hard-skip at the endpoint): the downward-only pump rides the
+      // WHOLE wet-bus output (post-M/S) -- the ENTIRE signal pulses
+      // 1 .. 1-kThrobDepth (the 2026-12-14 tuning round: on the per-voice
+      // gains the pump read as "same as Standard" at the user's regime).
+      // throbMix_ glides to EXACTLY 1.0f outside Throb, so M0 and any settled
+      // non-Throb state are bit-identical and a Throb edge fades the pump over
+      // 5 ms instead of stepping.
+      if (throbMix_ != 1.0f) {
+        outL[i] *= throbMix_;
+        outR[i] *= throbMix_;
+      }
     } else {
       // Mono-chain lane: this lane is mono; the lane hint picks the L/R
       // voice pair.
       float wet = 0.0f;
       sideProc(lane_, inL[i], wet);
       wet = std::isfinite(wet) ? juce::jlimit(-10.0f, 10.0f, wet) : 0.0f;
-      outL[i] = wet;
+      // Throb: the same wet-bus pump (this lane's whole output).
+      outL[i] = (throbMix_ != 1.0f) ? wet * throbMix_ : wet;
     }
   }
 }

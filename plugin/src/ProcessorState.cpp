@@ -436,6 +436,7 @@ blockState.setProperty("juneChorusFeedback", block.juneChorusFeedback, nullptr);
 blockState.setProperty("juneChorusWidth", block.juneChorusWidth, nullptr);
 blockState.setProperty("juneChorusC1Level", block.juneChorusC1Level, nullptr);
 blockState.setProperty("juneChorusC2Level", block.juneChorusC2Level, nullptr);
+blockState.setProperty("juneChorusMode", block.juneChorusMode, nullptr);
       // BbdChorus (EffectKind::BbdChorus) -- all 0..1; the engine maps to
       // real units (see BbdChorus::applyParams).
 blockState.setProperty("bbdChorusMix", block.bbdChorusMix, nullptr);
@@ -1001,6 +1002,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.juneChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusWidth", 0.5)));
       block.juneChorusC1Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC1Level", 0.5)));
       block.juneChorusC2Level = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("juneChorusC2Level", 0.5)));
+      // The mode axis (the save contract): clamp to the enum range with a
+      // factory-0 fallback (the bbdDelayMode load pattern).
+      block.juneChorusMode = juce::jlimit(0, JuneChorus::kNumModes - 1, static_cast<int>(blockState.getProperty("juneChorusMode", 0)));
       // BbdChorus (all 0..1; the engine maps to real units).
       block.bbdChorusMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusMix", 0.5)));
       block.bbdChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDelay", 0.12)));
@@ -1326,7 +1330,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.timotheos.setParams(block.timotheosParams());
       block.echoBoost.setParams(block.echoBoostParams());
       block.uniMod.setParams(block.uniModParams());
-      block.juneChorus.setParams(block.juneChorusParams());
+      // JuneChorus: NON-LATCHING restore of the mode wave (the bbdDelay
+      // precedent above): setParamsFromState pre-syncs the mode latch edge so
+      // a restored Ensemble/Grit/... state does NOT fire the live mode edge
+      // dynamics over the saved values (the zero-seed wave has no seeds to
+      // re-fire, but the latch must still be clean before audio resumes).
+      block.juneChorus.setParamsFromState(block.juneChorusParams());
       block.bbdChorus.setParams(block.bbdChorusParams());
       // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
       // precedent above): setParamsFromState pre-syncs the mode latch edge so

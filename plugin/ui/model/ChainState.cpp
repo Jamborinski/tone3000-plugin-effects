@@ -351,6 +351,9 @@ ChainItem parseItem(const juce::var& v) {
     item.juneChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusWidth", 0.5));
     item.juneChorusC1Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC1Level", 0.5));
     item.juneChorusC2Level = juce::jlimit(0.0, 1.0, num(v["params"], "juneChorusC2Level", 0.5));
+    item.juneChorusMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(JuneChorus::kNumModes) - 1.0,
+        num(v["params"], "juneChorusMode", 0)));
     item.bbdChorusMix = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusMix", 0.5));
     item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.12));
     item.bbdChorusRegen = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusRegen", 0.08));

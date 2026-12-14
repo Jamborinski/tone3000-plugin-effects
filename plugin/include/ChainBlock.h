@@ -1209,13 +1209,83 @@ struct ChainBlock {
   double juneChorusWidth = 0.5;      // 0..1 -> house M/S side gain on the 2ch WET (0=mono, 0.5=stock/unity, 1=extended); decorrelates the two anti-phase voices on the averaged input (see JuneChorus.h)
   double juneChorusC1Level = 0.5;    // 0..1 per-voice gain (0.5 = 0 dB)
   double juneChorusC2Level = 0.5;    // 0..1 per-voice gain (0.5 = 0 dB)
+  int juneChorusMode = 0;            // 0..JuneChorus::kNumModes-1 (the mode axis; appended LAST -- matches JuneChorus::Params order)
   JuneChorus::Params juneChorusParams() const {
     // ORDER MUST MATCH JuneChorus::Params exactly (positional):
     // {chorus1Enable, chorus2Enable, chorus1Rate, chorus2Rate,
-    //  depth, c1Time, c2Time, c1Tone, c2Tone, feedback, width, c1Level, c2Level}.
+    //  depth, c1Time, c2Time, c1Tone, c2Tone, feedback, width, c1Level, c2Level, mode}.
     return {juneChorusC1Enable, juneChorusC2Enable, juneChorusC1Rate, juneChorusC2Rate,
             juneChorusDepth, juneChorusC1Time, juneChorusC2Time, juneChorusC1Tone, juneChorusC2Tone,
-            juneChorusFeedback, juneChorusWidth, juneChorusC1Level, juneChorusC2Level};
+            juneChorusFeedback, juneChorusWidth, juneChorusC1Level, juneChorusC2Level,
+            juneChorusMode};
+  }
+
+  // JuneChorus per-mode output trim (the kBbdDelayModeTrimDb pattern): a level
+  // parity band for the 2026-12 June Chorus mode wave. LAW: every entry is
+  // EXACTLY 0.0f or a real trim <= -3.0 dB (no cosmetic/positive trims -- a
+  // quiet mode is fixed by retuning the engine law); 0 dB entries are
+  // load-bearing -- x * 1.0f is bit-identical, so in-band modes pass through
+  // untouched (pinned by JuneChorusModeTest.ModeTrimTableIsSurgical).
+  // MEASURED at the factory dials vs Standard (ModeLevelParityAtFactoryDials
+  // printfs; mean-rectified/crest-corrected loudness for Grit/Throb);
+  // entries are set from data, not taste.
+  static constexpr float kJuneChorusModeTrimDb[JuneChorus::kNumModes] = {
+      0.0f,   // kStandard -- the reference level (0 dB by definition)
+      0.0f,   // kEnsemble -- measured +2.98 dB at factory dials (the forced
+              //             second voice removes the anti-phase cancellation):
+              //             inside the +-3 dB band, so NO trim (a trim entry
+              //             must be exactly 0 or <= -3 dB -- the surgical law)
+      -4.0f,  // kWide -- measured +3.91 dB (the boosted M/S side gain adds
+              //         level; loud mode -> surgical trim, engine law untouched)
+      0.0f,   // kWarped
+      0.0f,   // kDoubler -- measured +1.69 dB at factory dials after the
+              //            2026-12-14 static-double-track retune (the forced
+              //            second voice adds body): inside the +-3 dB band,
+              //            so NO trim (surgical law)
+      0.0f,   // kThrob -- the bus pump's mean is normalized to 1.0 in the
+              //         engine (kThrobMakeup), measured in-band at factory
+              //         dials after the 2026-12-14 retune: no trim needed
+      0.0f,   // kGrit -- measured -1.98 dB: inside the band, no trim
+      -5.25f, // kLoFi -- measured +5.22 dB (the quantiser grid lifts the mean
+              //          level at factory dials)
+      -3.0f,  // kSub -- measured +3.02 dB at factory dials after the
+              //        2026-12-14 static-spread retune (the forced second
+              //        voice adds body): surgical trim to the band edge
+  };
+  static constexpr double kJuneChorusTrimTauSec = 0.05;
+
+  // Live trim gain: the bbdDelayModeTrimGain idiom (a 50 ms ramp,
+  // snap-on-prepare in prepareChainBlock, per-block retarget from the
+  // persisted mode). Snapped so a created/restored block starts at its own
+  // mode's level; mode changes glide click-free through the ramp.
+  juce::LinearSmoothedValue<float> juneChorusModeTrimGain{1.0f};
+
+  // Apply the per-mode output trim right after juneChorus.process (Processor.cpp;
+  // the processBbdDelayModeTrim pattern): at rest the gain is a hoisted
+  // constant multiply; while the 50 ms ramp moves it, per-sample steps are
+  // click-free (the TapeEcho ModeTrimGlideIsClickFree law).
+  void processJuneChorusModeTrim(juce::AudioBuffer<float>& buffer, int numChannels,
+                                 int numSamples) {
+    const int mode = juce::jlimit(0, JuneChorus::kNumModes - 1, juneChorusMode);
+    juneChorusModeTrimGain.setTargetValue(
+        juce::Decibels::decibelsToGain(kJuneChorusModeTrimDb[mode]));
+    float* const pL = buffer.getWritePointer(0);
+    float* const pR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!juneChorusModeTrimGain.isSmoothing()) {
+      const float g = juneChorusModeTrimGain.getNextValue();
+      for (int i = 0; i < numSamples; ++i) {
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    } else {
+      for (int i = 0; i < numSamples; ++i) {
+        const float g = juneChorusModeTrimGain.getNextValue();
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    }
   }
   // BbdChorus (EffectKind::BbdChorus): the BBD Chorus effect block — a
   // 3-line port of the jpcima/ensemble-chorus DAFX-2010 bucket-brigade

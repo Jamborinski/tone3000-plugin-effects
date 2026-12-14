@@ -276,6 +276,26 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       // Drive:
       "pump -- a compandor-style slow pump (~0.8 Hz) modulates the feedback gain, downward-only so it is click-free; the loop breathes (entering re-seeds Fb)",
       "grit -- extra drive + a wavefold on the feedback write, always-on at Dirt 0 via a mode-internal drive floor that Dirt deepens; gritty and saturated, bounded by the fold (entering re-seeds Fb)"};
+  // JuneChorus's mode wave (2026-12; DISPLAY-ONLY grouping: Standard =
+  // Standard, Ensemble = Ensemble/Wide, Motion = Warped/Doubler/Sub,
+  // Character = Throb/Grit/LoFi -- the family menu in openModeMenu lists
+  // them in columns, the blurbs below in enum order). Zero entry seeds:
+  // no mode ever moves a knob -- the character is engine-internal floors
+  // the dials overlay.
+  static const char* jc[JuneChorus::kNumModes] = {
+      // Standard:
+      "standard -- the original dual-voice chorus law, bit-identical: two anti-phase voices, the stock stereo M/S combine",
+      // Ensemble:
+      "ensemble -- voice 2 is FORCED on, its LFO phase-offset and rate-detuned off voice 1 so the pair swells instead of cancelling; the depth rides an always-on floor (the M2 toggle returns when you leave the mode)",
+      "wide -- the stereo side-gain law is boosted (2*width + 1) and voice 2's base delay is offset a few samples for an inter-voice time spread; the Width knob still overlays",
+      // Motion:
+      "warped -- a deterministic two-rhythm pitch wander: an irrational-ratio triangle beat that never repeats in an audible window, decorrelated left/right; the depth rides a floor",
+      "doubler -- the LFO rates are floored at 4 Hz so the sweep stays in the thickening band, and voice 2 runs slightly quieter for the doubling imbalance",
+      "sub -- the LFO rates run at half speed under an always-on depth floor: a slow cinematic swell instead of a wobble",
+      // Character:
+      "throb -- an always-on amplitude pump (~1.2 Hz) breathes the wet level downward, compandor-style; the engine never stops pumping in-mode",
+      "grit -- the feedback write saturates at unit small-signal gain (no level collapse), the feedback rides an always-on floor, and a coarse fold-and-quant stage on the output keeps the first signal audibly gritty -- the Fb knob overlays",
+      "lofi -- a 24 kHz zero-order hold plus coarse quantisation on the read path, with the Tone knob capped dark so the mode never brightens out of character"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -287,6 +307,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "rackDelay") return rd[juce::jlimit(0, RackDelay::kNumModes - 1, m)];
   if (kind == "tapeEcho") return te[juce::jlimit(0, TapeEcho::kNumModes - 1, m)];
   if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
+  if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -1883,7 +1904,21 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
       st.addAndMakeVisible(*tbs[i]);
     }
   } else if (k == "juneChorus") {
-    modeLine = "Chorus";
+    // The June mode wave (2026-12): the mode line carries the ACTIVE mode
+    // name + a voice summary ("Ensemble · 1+2"), the bbdDelay mode-line idiom;
+    // it live-updates as the M1/M2 toggles flip (refreshModeLine runs on every
+    // same-block chain revision).
+    {
+      const int mode = juce::jlimit(
+          0, JuneChorus::kNumModes - 1, (int)std::lround(b.juneChorusMode));
+      juce::String voices;
+      if (b.juneChorusC1Enable >= 0.5) voices = "1";
+      if (b.juneChorusC2Enable >= 0.5) voices += "+2";
+      if (voices.isEmpty())
+        voices = "off";
+      modeLine = juce::String(JuneChorus::modeName(mode)) +
+                 juce::String(juce::CharPointer_UTF8(" \u00b7 ")) + voices;
+    }
     juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
     const char* tparams[2] = {"juneChorusC1Enable", "juneChorusC2Enable"};
     const char* tlabels[2] = {"M1", "M2"};
@@ -1909,6 +1944,21 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapD().setVisible(false);
     st.tapE().setVisible(false);
     st.tapeSync().setVisible(false);
+    // Preset bar (the 2026-12 mode wave): juneChorus carries its OWN branch
+    // (the shared reveal branch never sees it), so reveal the four preset
+    // buttons here -- the same wiring the bbdDelay branch uses (the Factory/
+    // Ensemble/Grit factory presets live in presetFactoryTable; user presets
+    // persist via t3k::presets::Store).
+    st.presetB().setButtonText("Presets");
+    st.presetB().setHelpText("Choose a preset (built-in or user)");
+    st.presetB().setVisible(true);
+    st.presetNameB().setHelpText("Rename the current user preset");
+    st.presetNameB().setVisible(true);
+    st.savePresetB().setHelpText("Save the current program + controls as a user preset");
+    st.savePresetB().setVisible(true);
+    st.deletePresetB().setHelpText("Delete the current user preset");
+    st.deletePresetB().setVisible(true);
+    updatePresetButtons();
   } else if (k == "bbdChorus") {
     // BBD Chorus: same 14-knob bbdChorusFull face as June Chorus + the Clean
     // gain-stage toggle (tapA slot) -> attenuate into the grain stage + make up after.
@@ -4033,6 +4083,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "bbdDelay")
     return ModeTableEntry{BbdDelay::kNumModes, "bbdDelayMode",
                           [](int m) { return juce::String(BbdDelay::modeName(m)); }};
+  if (kind == "juneChorus")
+    return ModeTableEntry{JuneChorus::kNumModes, "juneChorusMode",
+                          [](int m) { return juce::String(JuneChorus::modeName(m)); }};
   return std::nullopt;
 }
 }  // namespace
@@ -4271,6 +4324,32 @@ void NodeView::openModeMenu() {
     showStripMenu(std::move(cols), anchor);
     return;
   }
+  if (k == "juneChorus") {
+    // The 9 June modes as a 4-column family menu (the bbdDelay family layout):
+    // Standard (Standard alone -- the bit-identical reference law), Ensemble
+    // (Ensemble/Wide), Motion (Warped/Doubler/Sub), Character (Throb/Grit/
+    // LoFi). The category grouping is DISPLAY-ONLY: makeItem carries the true
+    // mode int, so the enum order and the save contract never move. The zero-
+    // seed wave means the plain setBlockParam is the whole action -- no knob
+    // is mirrored on a live mode switch.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[4] = {
+        {"Standard",  {0},       1},
+        {"Ensemble",  {1, 2},    2},
+        {"Motion",    {3, 4, 8}, 3},
+        {"Character", {5, 6, 7}, 3},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
   if (k == "studioreverb") {
     // Studio reverb: the 25 voices as a 5-column x 5-row grid in
     // StudioReverb::kModeDisplayOrder (display-only: Reverse Swell sits
@@ -4418,6 +4497,28 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"springModRate", b.springModRate},
         {"springWidth", b.springWidth},
         {"springModDepth", b.springModDepth},
+    };
+  if (b.effectKind.toStdString() == "juneChorus")
+    return {
+        // Mode wave (2026-12): juneChorusMode FIRST so the recall order is
+        // safe -- the zero-seed law means no mode transition re-seeds any
+        // field, but the mode key still leads (the bbdDelay rule) and every
+        // field is captured explicitly AFTER it. Key order mirrors
+        // ChainBlock.h's juneChorusParams() packer.
+        {"juneChorusMode", (double)b.juneChorusMode},
+        {"juneChorusC1Enable", b.juneChorusC1Enable},
+        {"juneChorusC2Enable", b.juneChorusC2Enable},
+        {"juneChorusC1Rate", b.juneChorusC1Rate},
+        {"juneChorusC2Rate", b.juneChorusC2Rate},
+        {"juneChorusDepth", b.juneChorusDepth},
+        {"juneChorusC1Time", b.juneChorusC1Time},
+        {"juneChorusC2Time", b.juneChorusC2Time},
+        {"juneChorusC1Tone", b.juneChorusC1Tone},
+        {"juneChorusC2Tone", b.juneChorusC2Tone},
+        {"juneChorusFeedback", b.juneChorusFeedback},
+        {"juneChorusWidth", b.juneChorusWidth},
+        {"juneChorusC1Level", b.juneChorusC1Level},
+        {"juneChorusC2Level", b.juneChorusC2Level},
     };
   if (b.effectKind.toStdString() == "bbdDelay")
     return {
@@ -4769,6 +4870,48 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"bbdDelayTap2", 0.0},
           {"bbdDelayTap3", 0.0},
           {"bbdDelayTap1", 1.0},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "juneChorus") {
+    // The 3 factory juneChorus presets (the 2026-12 mode wave): Factory =
+    // the engine defaults (mode 0, the bit-identical reference law),
+    // Ensemble = mode 1 + its character dials (depth up so the forced second
+    // voice swells, Fb a touch for body), Grit = mode 6 + character dials
+    // (feedback up -- the mode's floor is 0.3 and Fb overlays it --, tone
+    // darker). The zero-seed law means every preset carries ALL 14 june
+    // params with juneChorusMode FIRST (the bbdDelay rule); no mode ever
+    // moves a knob, so the captured dials ARE what runs.
+    struct JunePreset {
+      const char* name;
+      double mode, depth, feedback, c2Tone, width;
+    };
+    static const JunePreset kJunePresets[] = {
+        {"Factory",  0.0, 0.50, 0.00, 0.87, 0.5},
+        {"Ensemble", 1.0, 0.70, 0.15, 0.87, 0.6},
+        {"Grit",     6.0, 0.55, 0.35, 0.60, 0.5},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kJunePresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"juneChorusMode", p.mode},
+          {"juneChorusC1Enable", 1.0},
+          {"juneChorusC2Enable", 0.0},  // Ensemble forces voice 2 on IN-MODE; the saved toggle stays off (it returns when you leave the mode)
+          {"juneChorusC1Rate", 0.5},
+          {"juneChorusC2Rate", 0.83},
+          {"juneChorusDepth", p.depth},
+          {"juneChorusC1Time", 0.35},
+          {"juneChorusC2Time", 0.35},
+          {"juneChorusC1Tone", 0.87},
+          {"juneChorusC2Tone", p.c2Tone},
+          {"juneChorusFeedback", p.feedback},
+          {"juneChorusWidth", p.width},
+          {"juneChorusC1Level", 0.5},
+          {"juneChorusC2Level", 0.5},
       };
       out.push_back(std::move(pr));
     }

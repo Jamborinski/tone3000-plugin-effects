@@ -329,6 +329,7 @@ struct ChainItem {
   double juneChorusWidth = 0.5;      // 0..1 -> house M/S side gain on the 2ch WET (0=mono, 0.5=stock/unity, 1=extended); decorrelates the two anti-phase voices on the averaged input (see JuneChorus.h)
   double juneChorusC1Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   double juneChorusC2Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
+  int juneChorusMode = 0;              // 0..kNumModes-1 (JuneChorus::kNumModes = 9 mode wave)
   // BBD Chorus (EffectKind::BbdChorus): bucket-brigade chorus (jpcima
   // ensemble-chorus port). All params normalised 0..1; the engine maps to
   // real units (mirrors ChainBlock.h defaults).

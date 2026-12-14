@@ -164,6 +164,16 @@ const std::vector<KindSpec>& kindTable() {
       // addition (the brief's risk-5 note).
       {EffectKind::BbdDelay, "bbdDelay", "BbdDelay", true, "bbdDelayMode", 9, 1,
        kDelayRenderLen, 0.5, false, false, false, false, nullptr, true},
+      // JuneChorus: mode wave (2026-12): juneChorusMode (0..8) is the kind's
+      // mode axis -- a menu param outside paramsFor, so it rides the
+      // synthesized intModeAxis (all 9 modes pairwise-audible per
+      // junechorus_tests.cpp's AllModesPairwiseDistinct). The zero-seed law
+      // means no mode transition re-seeds any swept knob. The M2-gated knobs
+      // ride the companionTable (juneChorusC2Enable=1) -- Ensemble forces
+      // voice 2 on in-mode, but the knob sweeps run at mode 0 where C2 is
+      // off by default, so the companions stay load-bearing.
+      {EffectKind::JuneChorus, "juneChorus", "JuneChorus", true, "juneChorusMode", 9, 1,
+       kRenderLen, 0.5, false, false, false, false, nullptr, true},
       // TapeEcho: 1 s render -- the block is 100% wet (no dry path) and the
       // heads default to 270/513/743 ms, so a 0.25 s probe would render pure
       // silence for every knob. Mode wave (2026-12): tapeEchoMode (0..6) is
@@ -196,6 +206,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "retroreverb") b.retroReverbMode = mode;
   else if (std::string(kindString) == "rackreverb") b.rackReverbMode = mode;
   else if (std::string(kindString) == "bbdDelay") b.bbdDelayMode = mode;
+  else if (std::string(kindString) == "juneChorus") b.juneChorusMode = mode;
   else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
@@ -215,6 +226,14 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       {"tapeEchoReverbLevel", {{"tapeEchoRev", 1.0}}},
       {"tapeEchoDwell", {{"tapeEchoRev", 1.0}}},
       {"tapeEchoReverbPan", {{"tapeEchoRev", 1.0}}},
+      // JuneChorus voice-2 knobs: the M2-gated voice only renders when
+      // juneChorusC2Enable is on (default off; the knob sweeps run at mode 0
+      // where Ensemble's forced-on does not apply), so the sweep turns the
+      // companion on per the tapeEchoRev precedent.
+      {"juneChorusC2Rate", {{"juneChorusC2Enable", 1.0}}},
+      {"juneChorusC2Time", {{"juneChorusC2Enable", 1.0}}},
+      {"juneChorusC2Tone", {{"juneChorusC2Enable", 1.0}}},
+      {"juneChorusC2Level", {{"juneChorusC2Enable", 1.0}}},
       // StudioCompressor EQ: freq/Q only move the band when its gain leaves
       // 0 dB (StudioCompressor.cpp:255-261: lowDb=(gain-0.5)*24).
       {"studioCompressorEqLowFreq", {{"studioCompressorEqLowGain", 0.8}}},
@@ -785,6 +804,7 @@ T3K_SWEEP_KIND_TEST(TapeEcho)
 T3K_SWEEP_KIND_TEST(SpringReverb)
 T3K_SWEEP_KIND_TEST(OceanReverb)
 T3K_SWEEP_KIND_TEST(BbdDelay)
+T3K_SWEEP_KIND_TEST(JuneChorus)
 T3K_SWEEP_KIND_TEST(StudioReverb)
 T3K_SWEEP_KIND_TEST(StudioCompressor)
 T3K_SWEEP_KIND_TEST(UniMod)
